@@ -4,22 +4,6 @@
   "defaultAttemptBudgetMs": 12000,
   "providers": [
     {
-      "id": "videasy",
-      "upstreamHttp": null,
-      "upstreamReachable": false,
-      "resolveStatus": "exhausted",
-      "resolveMs": 30001,
-      "qualifiedForDefaultPlayback": false,
-      "failureCode": "cancelled",
-      "streams": 0,
-      "qualities": [],
-      "servers": [],
-      "audioLanguages": [],
-      "subtitleLanes": 0,
-      "effectiveStatus": "dead",
-      "note": "upstream unreachable — VidKing source cycling was cancelled"
-    },
-    {
       "id": "vidlink",
       "upstreamHttp": 200,
       "upstreamReachable": true,

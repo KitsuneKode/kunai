@@ -568,7 +568,7 @@ export function totalMetafileInputBytes(metafile: BunBuildMetafile): number {
 // one footer for the keys) on top measured 3,381,740 bytes: +3,510. No
 // dependency or asset. 3303 KiB leaves 532 bytes.
 // With #859 and the profile checks, Bun 1.4.5 measured 3,388,722 bytes:
-// +6,982 over #859 alone. 3310 KiB leaves 718 bytes.
+// +6,982 over #859 alone. 3310 KiB leaves 481 bytes.
 // Provider batch 2 (#863: the FileSuN movies/series and AnimeParadise anime
 // adapters with their registration and defaults) on top measured 3,392,883
 // bytes: +11,143. No dependency or asset. 3314 KiB leaves 653 bytes.
