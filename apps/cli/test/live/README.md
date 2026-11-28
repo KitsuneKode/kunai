@@ -7,9 +7,6 @@ Each smoke script creates an isolated temporary XDG profile for config, data, an
 Run them only when network access is intentional. Prefer one focused provider while debugging, then the full set once at the end of a release-candidate pass:
 
 ```sh
-bun run test:live:videasy
-bun run test:live:videasy -- --fixture=bloodhounds
-bun run test:live:videasy -- --suite
 bun run test:live:rivestream
 bun run test:live:vidlink
 bun run test:live:allanime "Kimetsu no Yaiba" SJms742bSTrcyJZay
@@ -17,8 +14,8 @@ bun run test:live:miruro 1159 21 "One Piece"
 bun run test:live:youtube
 bun run test:live:matrix
 bun run test:live:matrix anime
-bun run test:live:matrix videasy
-bun run test:live:mpv videasy          # proves decode, not probe-200
+bun run test:live:matrix vidlink
+bun run test:live:mpv vidlink          # proves decode, not probe-200
 bun run test:live:allmanga-crypto      # are the pinned mkissa constants still live?
 KUNAI_ANDROID_HANDOFF_PLAYER=vlc KUNAI_ANDROID_HANDOFF_URL="<direct-url>" \
   KUNAI_ANDROID_HANDOFF_BINARY="$(realpath ./dist/bin/kunai-android-arm64)" \
@@ -42,47 +39,14 @@ KUNAI_LIVE_RELEASE_SIGNOFF=1 \
   bun run test:live:release-signoff
 ```
 
-Stable fixtures: Dune (`438631`) via videasy, Dutton Ranch S01E01 (`299167`) via videasy,
-Kimetsu no Yaiba S01E01 (`SJms742bSTrcyJZay`) via allanime. Evidence keeps
+Stable fixtures include Inception (`27205`) via vidlink, Breaking Bad S01E01 via rivestream,
+and Kimetsu no Yaiba S01E01 (`SJms742bSTrcyJZay`) via allanime. Evidence keeps
 `configuredProvider` and `successfulProvider` separate, never embeds stream URLs / tokens /
 cookies / home paths, and is only acceptable within 24 hours of final approval when every
 lane is resolved and reachable.
 
 GitHub Actions: dispatch `.github/workflows/provider-matrix.yml` with `mode=release-signoff`
 to upload `release-provider-signoff-<run_id>`. Do not commit timestamped evidence JSON.
-
-### Videasy live smoke (functional + order + performance)
-
-Default fixture is **Dutton Ranch** (TMDB `299167`, Cineby catalog proof). The smoke asserts:
-
-| Check                       | Severity | Meaning                                           |
-| --------------------------- | -------- | ------------------------------------------------- |
-| stream resolved + reachable | hard     | Real URL + HEAD/range probe                       |
-| stream candidates > 0       | hard     | Decrypt/route produced playable rows              |
-| first probe Yoru/Neon/Sage  | hard     | Matches Cineby Servers UI catalog lead            |
-| Phase A probe order         | soft     | No inverted probes vs website order (Yoru→Neon→…) |
-| soft resolve budget (25s)   | soft     | Feels performative                                |
-| hard resolve budget (90s)   | hard     | Must not hang                                     |
-
-```sh
-# single (matrix default)
-bun run test:live:videasy
-
-# named fixture
-bun run test:live:videasy -- --fixture=study-group
-bun run test:live:videasy -- --fixture=bloodhounds
-bun run test:live:videasy -- --fixture=dune
-
-# multi-title suite
-bun run test:live:videasy:suite
-# or
-bun run test:live:videasy -- --suite
-
-# cold cache + relax hard budget on slow links
-KITSUNE_CLEAR_CACHE=1 KUNAI_VIDEASY_LIVE_RELAX=1 bun run test:live:videasy:suite
-```
-
-JSON includes `score: { functional, performative, ordered }`, `probeOrderLabels`, `selectedSourceLabel`, and per-check results. Unit tests for the assertion helpers live under `apps/cli/test/unit/live/videasy-live-assertions.test.ts` (no network).
 
 Use `KITSUNE_CLEAR_CACHE=1` only when the point of the run is to prove a cold-cache provider path. Do not loop live smokes while iterating; add or update unit/integration coverage around the deterministic seam instead.
 
@@ -101,7 +65,7 @@ For each run, the JSON payload should include:
 
 `bun run test:live:matrix` runs the focused provider smokes as one serial pass and emits a single
 JSON report. It covers every provider `loadProductionProviderModules()` registers, so a default
-lane cannot go dark without a red row. Pass a provider id (`videasy`, `rivestream`, `vidlink`,
+lane cannot go dark without a red row. Pass a provider id (`rivestream`, `vidlink`, `vidrock`,
 `allanime`, `miruro`, `youtube`) or media bucket (`movie`, `series`, `anime`, `youtube`)
 to narrow the matrix while debugging. Each smoke has
 a 45-second deadline so a provider outage returns a diagnostic report instead of hanging the pass.
@@ -123,7 +87,7 @@ checks exist for the difference:
 
 - `bun run test:live:mpv <provider>` decodes real frames with the production
   header split (referer/user-agent as dedicated options, everything else through
-  `http-header-fields`). Supports videasy, rivestream, vidlink, youtube.
+  `http-header-fields`). Supports rivestream, vidlink, vidrock, movy, and youtube.
 - `KUNAI_MATRIX_PLAYBACK=1 bun run test:live:matrix` runs the same matrix but
   swaps in that decode check wherever a provider supports it, so a `healthy` row
   means mpv opened the stream. The report says which kind of evidence it carries

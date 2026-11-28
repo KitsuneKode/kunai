@@ -156,7 +156,7 @@ async function seedProfile(home: string, env: NodeJS.ProcessEnv) {
         titleName: `Smoke Poster ${index + 1}`,
         mediaKind: "movie",
         contentType: "movie",
-        providerId: "videasy",
+        providerId: "vidlink",
         mode: "series",
         streamUrl: "https://example.invalid/poster-smoke.mp4",
         headers: {},

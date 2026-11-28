@@ -9,7 +9,7 @@
  * upstream.
  *
  *   bun test/live/provider-capability-audit.ts
- *   bun test/live/provider-capability-audit.ts videasy hianime
+ *   bun test/live/provider-capability-audit.ts vidlink hianime
  *
  * Environment:
  *   KUNAI_AUDIT_ARTIFACT=/path/report.json  write the redacted JSON report
@@ -54,14 +54,7 @@ import {
 } from "./provider-smoke";
 import { directSmokeArgs } from "./smoke-argv";
 
-const MOVIE_PROVIDER_IDS = [
-  "vidlink",
-  "movy",
-  "rivestream",
-  "vidrock",
-  "videasy",
-  "vidbolt",
-] as const;
+const MOVIE_PROVIDER_IDS = ["vidlink", "movy", "rivestream", "vidrock", "vidbolt"] as const;
 const ANIME_PROVIDER_IDS = [
   "hianime",
   "kickassanime",
