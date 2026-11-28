@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-11-28T06:30:00Z"
+lastReviewed: "2026-11-28T18:40:00Z"
 ---
 
 # Kunai — Provider Guide
@@ -1035,7 +1035,7 @@ never helps; the name has to resolve correctly the first time.
 - **One resolver per session**, `createDohResolver` in
   `packages/core/src/doh-resolver.ts`, built by
   `createProviderDnsResolver` in `apps/cli/src/container/bootstrap-providers.ts`
-  and gated on the live `providerDns` setting (default `doh`) plus
+  and gated on the live `providerDns` setting (default `system`; `doh` is opt-in) plus
   `KUNAI_DOH_DISABLE=1`. It queries Cloudflare's IP-literal endpoints
   (`1.1.1.1`, then `1.0.0.1`), caches answers for their TTL (30 s to 10 min),
   shares concurrent lookups, and opens a 10-minute breaker after two

@@ -32,7 +32,7 @@ export function normalizePrePlayConfirm<T>(value: T): PrePlayConfirmMode {
 
 /** Anything but an explicit "system" keeps the default, so a typo never disables the fix. */
 export function normalizeProviderDns<T>(value: T): "doh" | "system" {
-  return value === "system" ? "system" : "doh";
+  return value === "doh" ? "doh" : "system";
 }
 
 export function normalizeStartupPriority<T>(value: T): StartupPriority {

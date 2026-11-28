@@ -442,16 +442,16 @@ Source-checkout smoke and verification steps: [Debugging workflow](/docs/develop
 
 Some internet providers answer DNS lookups for streaming sites with a dead
 address, so a provider looks broken even though it works everywhere else.
-Kunai looks up provider site names through DNS-over-HTTPS (Cloudflare,
-`1.1.1.1`) to get past that, and falls back to your normal DNS when Cloudflare
-cannot be reached.
+This lookup is **off by default**. If you turn it on, Kunai looks up provider
+site names through DNS-over-HTTPS (Cloudflare, `1.1.1.1`) to get past that, and
+falls back to your normal DNS when Cloudflare cannot be reached.
 
 - Video is still looked up with your normal DNS, the same way your player does,
   so Kunai never approves a stream your player cannot open.
 - Local addresses (`localhost`, `*.lan`, `*.local`, IP addresses) and requests
   that go through an `HTTPS_PROXY` are never sent to Cloudflare.
-- Turn it off in **Settings › Sources › DNS-over-HTTPS**, or launch with
-  `KUNAI_DOH_DISABLE=1`.
+- Turn it on or off in **Settings › Sources › DNS-over-HTTPS**. `KUNAI_DOH_DISABLE=1`
+  forces it off for a launch.
 
 ## Stremio addons
 

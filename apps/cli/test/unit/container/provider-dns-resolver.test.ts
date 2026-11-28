@@ -33,19 +33,19 @@ describe("provider DNS setting", () => {
     expect(await forcedOff.resolve("api.example.com")).toBeNull();
   });
 
-  test("only an explicit system turns it off: a typo keeps DNS-over-HTTPS on", () => {
-    expect(normalizeProviderDns("sytem")).toBe("doh");
-    expect(normalizeProviderDns(undefined)).toBe("doh");
+  test("only an explicit doh turns it on: a typo fails closed to system DNS", () => {
+    expect(normalizeProviderDns("sytem")).toBe("system");
+    expect(normalizeProviderDns(undefined)).toBe("system");
     expect(normalizeModePatch({ providerDns: "system" }).providerDns).toBe("system");
     // A patch that does not mention the mode leaves it alone.
     expect("providerDns" in normalizeModePatch({ startupPriority: "fast" })).toBe(false);
   });
 
-  test("defaults on, and the Settings switch writes the two stored values", () => {
-    expect(DEFAULT_CONFIG.providerDns).toBe("doh");
+  test("defaults off, and the Settings switch writes the two stored values", () => {
+    expect(DEFAULT_CONFIG.providerDns).toBe("system");
     const row = providerDnsSettingsRows().find((candidate) => candidate.id === "providerDns");
     if (!row || row.kind !== "boolean") throw new Error("providerDns switch missing");
-    expect(row.read(DEFAULT_CONFIG)).toBe(true);
+    expect(row.read(DEFAULT_CONFIG)).toBe(false);
     expect(row.write(DEFAULT_CONFIG, false).providerDns).toBe("system");
     expect(row.write({ ...DEFAULT_CONFIG, providerDns: "system" }, true).providerDns).toBe("doh");
   });
