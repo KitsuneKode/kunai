@@ -7,6 +7,9 @@ version="${1:?usage: open-release-metadata-pr.sh <version>}"
 repo="${GITHUB_REPOSITORY:?}"
 branch="release/published-v${version}-${GITHUB_RUN_ID}"
 artifact=".release/kunai-v${version}.json"
+# Marking a release published regenerates its markdown ("Released <date>"),
+# so the review PR carries both halves of the release notes artifact.
+notes=".release/kunai-v${version}.md"
 
 # A retry of the metadata job reuses its existing PR instead of republishing or
 # overwriting a reviewer's branch. Publication has already been verified.
@@ -26,7 +29,7 @@ else
   status=$?
   [[ "$status" == 2 ]] || exit "$status"
   [[ -z "$(git diff --cached --name-only)" ]] || { echo 'Unexpected staged changes' >&2; exit 1; }
-  git add -- "$artifact" Formula/kunai.rb bucket/kunai.json apps/docs/lib/generated-release-notes.json
+  git add -- "$artifact" "$notes" Formula/kunai.rb bucket/kunai.json apps/docs/lib/generated-release-notes.json
   if git diff --cached --quiet; then
     echo 'No release metadata change to review.'
     exit 0

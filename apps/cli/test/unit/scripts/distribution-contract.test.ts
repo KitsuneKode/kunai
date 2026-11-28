@@ -204,6 +204,22 @@ describe("release workflow candidate-before-publication contract", () => {
   // v0.4.0 publish failed its own verify step that way, with every package
   // already live, because `2>/dev/null` hid the error. Registry checks run
   // from the runner's temp directory instead.
+  // set-release-status.ts rewrites only the JSON artifact, but the markdown
+  // carries the "Released <date>" line, so the guard failed the v0.4.0
+  // metadata job until notes were regenerated after the status change.
+  test("the metadata job regenerates release notes after marking the release published", () => {
+    const metadata = extractWorkflowJob(release, "metadata");
+    const status = metadata.indexOf("scripts/set-release-status.ts");
+    const regen = metadata.indexOf("bun run release:notes\n");
+    const sync = metadata.indexOf("apps/docs/scripts/sync-repo-content.ts");
+    const guard = metadata.indexOf("bun run release:notes:check");
+    expect(status).toBeGreaterThan(-1);
+    expect(regen).toBeGreaterThan(status);
+    // The docs sync reads the notes, so it must run after they are regenerated.
+    expect(sync).toBeGreaterThan(regen);
+    expect(guard).toBeGreaterThan(sync);
+  });
+
   test("registry verify and public smoke steps run npm outside the repo", () => {
     const publish = extractWorkflowJob(release, "publish");
     for (const name of [
