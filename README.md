@@ -4,8 +4,8 @@
 
 <h1>Kunai</h1>
 
-**Watch anime, movies, TV series and YouTube from your terminal.**
-Search, choose a source and play in mpv, with subtitles, resume and offline downloads.
+**A terminal playback shell for the media sources you choose.**
+Play in mpv, keep resume and downloads local, and drive search, recovery and subtitles from the keyboard.
 
 [![CI](https://github.com/KitsuneKode/kunai/actions/workflows/ci.yml/badge.svg)](https://github.com/KitsuneKode/kunai/actions/workflows/ci.yml)
 &nbsp;[![npm](https://img.shields.io/npm/v/@kitsunekode/kunai?color=ff8fb0&label=kunai&logo=npm)](https://www.npmjs.com/package/@kitsunekode/kunai)
@@ -33,7 +33,11 @@ kunai -S "Frieren"    # or search on launch
 ```
 
 Native binaries include their runtime. Kunai plays in mpv, or in VLC if that is
-what you have. It does not host or mirror media; see the [disclaimer](#disclaimer).
+what you have. It does not host or mirror media. Its clean-core direction is
+local files, Jellyfin-class servers, public-domain catalogs and user-added
+Stremio-protocol add-ons. The current v0.4.0 still ships transitional built-in
+streaming providers; user-added add-ons are the way forward. See the
+[disclaimer](#disclaimer).
 
 [Installation guide](https://kunai.kitsunekode.in/docs/users/install-and-update) ·
 [What you can do](https://kunai.kitsunekode.in/docs/users/what-you-can-do) ·
@@ -70,8 +74,11 @@ upstream service and your network.
 <a id="kunai-vs-ani-cli"></a>
 
 For viewers looking for an **ani-cli alternative**, Kunai brings anime and
-other video catalogs into a persistent terminal interface. It builds on tools
-such as ani-cli, mpv and yt-dlp; playback remains in mpv.
+other catalog-shaped media into a persistent terminal interface. It builds on
+tools such as ani-cli, mpv and yt-dlp; playback remains in mpv. Version 0.4.0
+still includes transitional built-in provider modules, but the project is
+moving toward user-chosen add-ons and legitimate media sources rather than
+bundled scrapers.
 
 ## Quick Start
 
@@ -248,9 +255,10 @@ AniSkip and VLC. Kunai is [MIT licensed](LICENSE).
 ## Disclaimer
 
 Kunai is a client-side playback tool. It does not host, upload, mirror, seed, or
-distribute video content. Streams and related assets are served by non-affiliated
-third-party providers. Use responsibly and in accordance with applicable laws and
-service terms.
+distribute video content. The current release can use non-affiliated third-party
+providers, while the clean-core direction is media you choose through local
+files, Jellyfin-class servers, public-domain catalogs and user-added add-ons.
+Use responsibly and in accordance with applicable laws and service terms.
 
 Catalog data and artwork for movies and series come from
 [TMDB](https://www.themoviedb.org). This product uses the TMDB API but is not

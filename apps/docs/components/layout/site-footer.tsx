@@ -133,7 +133,7 @@ export function SiteFooter() {
               <span className="text-[1.05rem] font-medium tracking-tight">Kunai</span>
             </Link>
             <p className="text-fd-muted-foreground m-0 text-sm leading-6 text-pretty">
-              Watch anime, movies, TV series and YouTube from your terminal with mpv.
+              Terminal mpv playback for the media sources you choose; Kunai hosts no media.
             </p>
           </div>
           <FooterColumn title="Docs" links={DOCS_LINKS} />

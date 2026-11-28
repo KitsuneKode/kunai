@@ -33,7 +33,7 @@ export async function GET() {
     `@cli-source-revision: ${provenance.cliSourceRevision}`,
     `@synced-at: ${provenance.syncedAt}`,
     "",
-    "> Complete Markdown documentation for Kunai, a terminal media client for anime, movies, TV series and YouTube with mpv playback, source switching, resume and offline downloads.",
+    "> Complete Markdown documentation for Kunai, a terminal media client with mpv playback, resume and offline downloads. The clean-core direction is user-added Stremio add-ons, local files, Jellyfin-class servers and public-domain catalogs; v0.4.0 still ships transitional built-in providers, and Kunai hosts no media.",
     "",
     `Site: ${docsCanonicalUrl("/")}`,
     `Index: ${docsSiteUrl}/llms.txt`,

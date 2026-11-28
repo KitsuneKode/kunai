@@ -124,8 +124,8 @@ export default function HomePageShell({
               <SectionHeading
                 variant="home"
                 animate={false}
-                title="Direct adapters on your machine."
-                description="Hover any row to inspect its capabilities, filter by lane, or jump straight into the preview terminal."
+                title="Today's built-in adapters, transitional by design."
+                description="These providers exist in v0.4.0 and are documented honestly. They are not the future direction: user-added Stremio add-ons are."
               />
               <ProviderSummaryCard summary={providerSummary} />
               <SpotlightField>

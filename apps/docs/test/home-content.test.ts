@@ -55,10 +55,13 @@ describe("docs home content", () => {
     expect(homeHero.kindsHint.key).toBe("Tab");
   });
 
-  test("provider count in highlights matches codegen", () => {
-    const highlight = homeHighlights.find((item) => item.label === "Direct providers");
+  test("transitional provider count and clean-core boundary stay explicit", () => {
+    const highlight = homeHighlights.find((item) => item.label === "Add-ons are the way forward");
     expect(highlight).toBeDefined();
     expect(highlight?.detail).toContain(String(codeMetadata.providerIds.length));
+    expect(highlight?.detail).toContain("transitional built-in providers");
+    expect(highlight?.detail).toContain("Stremio add-ons");
+    expect(highlight?.detail).toContain("never bundled scrapers");
     expect(codeMetadata.providerIds.length).toBeGreaterThan(0);
   });
 
