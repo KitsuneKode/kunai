@@ -18,7 +18,6 @@ const PLATFORM_ASSETS_PATH = path.join(ROOT, "apps/cli/src/services/update/platf
 const INTERNAL_PROVIDERS_PATH = path.join(ROOT, ".docs/providers.md");
 
 const MODULE_TO_ID: Record<string, string> = {
-  videasyProviderModule: "videasy",
   vidlinkProviderModule: "vidlink",
   rivestreamProviderModule: "rivestream",
   movyProviderModule: "movy",

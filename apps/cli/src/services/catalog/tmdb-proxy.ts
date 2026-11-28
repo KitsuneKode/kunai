@@ -10,7 +10,7 @@ import {
 } from "@/services/catalog/catalog-source-ledger";
 import { observeOnlineIfBound } from "@/services/network/network-observation";
 import { classifyNetworkFailure } from "@/services/network/NetworkStatus";
-import { VIDEASY_DB_BASE, VIDEASY_DB_BASES } from "@kunai/providers";
+import { TMDB_CATALOG_MIRROR_BASE, TMDB_CATALOG_MIRROR_BASES } from "@kunai/providers";
 import { isJsonObject, type JsonValue } from "@kunai/types";
 
 import {
@@ -20,7 +20,7 @@ import {
   type TmdbMirrorBudgetPolicy,
 } from "./tmdb-host-failure";
 
-export { VIDEASY_DB_BASE as TMDB_PROXY_BASE };
+export { TMDB_CATALOG_MIRROR_BASE as TMDB_PROXY_BASE };
 
 export const TMDB_DIRECT_BASE = "https://api.themoviedb.org/3";
 /**
@@ -159,7 +159,7 @@ const SESSION_CACHE_MAX = 500;
  * different DNS names so hostname-targeted interference cannot take out the
  * whole lane.
  */
-const TMDB_PROXY_HOSTS: readonly TmdbHost[] = VIDEASY_DB_BASES.map((base) => ({
+const TMDB_PROXY_HOSTS: readonly TmdbHost[] = TMDB_CATALOG_MIRROR_BASES.map((base) => ({
   base,
   needsApiKey: false,
 }));

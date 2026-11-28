@@ -10,7 +10,7 @@
 //   6. generate the public Node launcher package (launcher + manifest + license)
 //   7. chmod + size summary
 //
-// Runtime assets (VidKing WASM, mpv Lua bridge) are referenced from source via
+// Runtime assets (the mpv Lua bridge and mascot artwork) are referenced from source via
 // `import … with { type: "file" }`, so Bun emits them into dist/assets and
 // rewrites import paths. `bun build --compile` embeds them into binaries too.
 

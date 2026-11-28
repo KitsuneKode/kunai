@@ -1,8 +1,8 @@
 // =============================================================================
 // TMDB episode data — seasons, episode lists, names, air dates
 //
-// Uses api.videasy.to/3 (same TMDB-format proxy as search, no key needed).
-// Falls back to the direct TMDB API with the public project key.
+// Uses the TMDB-format catalog mirror chain (no key needed), then falls back
+// to direct TMDB when a key is available.
 // Results are memory-cached (per-session, never stale during a session).
 // =============================================================================
 

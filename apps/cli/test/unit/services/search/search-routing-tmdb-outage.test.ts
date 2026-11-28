@@ -28,7 +28,7 @@ const DUNE: SearchResult = {
 
 function tmdbService(search: SearchService["search"]): SearchService {
   return {
-    metadata: { id: "tmdb", name: "TMDB / Videasy", description: "" },
+    metadata: { id: "tmdb", name: "TMDB catalog mirror", description: "" },
     servesCatalog: "tmdb",
     compatibleProviders: [],
     search,

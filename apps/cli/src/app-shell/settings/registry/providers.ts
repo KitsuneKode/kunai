@@ -10,7 +10,7 @@ import {
   resolveYoutubeProviderOrder,
 } from "../provider-order";
 import type { SettingRowDef, SettingsRegistryContext } from "../types";
-import { configLabel, describeVideasySessionToken } from "./shared";
+import { configLabel } from "./shared";
 
 function providerEnumOptions(ctx: SettingsRegistryContext, kind: "series" | "anime" | "youtube") {
   const options =
@@ -139,52 +139,5 @@ export function providerSettingsRows(ctx: SettingsRegistryContext): SettingRowDe
     ...providerToggleRows(ctx, "series"),
     ...providerToggleRows(ctx, "anime"),
     ...providerToggleRows(ctx, "youtube"),
-    {
-      kind: "text",
-      id: "videasySessionToken",
-      label: configLabel("videasySessionToken"),
-      detail:
-        "Optional — only if Videasy blocks resolves. Mint once on cineplay.to; resolution stays direct HTTP (no browser at playback)",
-      placeholder: "Type your Videasy session token, then press Enter",
-      sensitive: true,
-      envOverride: "KUNAI_VIDEASY_SESSION_TOKEN",
-      read: (config) => config.videasySessionToken,
-      apply: (config, value) => ({ ...config, videasySessionToken: value.trim() }),
-      validate: (value) =>
-        !value.trim() || (value.trim().length >= 16 && !/\s/.test(value.trim()))
-          ? null
-          : "Type a Videasy session token, or clear to unset.",
-    },
-    {
-      kind: "enum",
-      id: "videasyAppId",
-      label: "Videasy session source",
-      detail: "Match the site where you created the optional session token",
-      options: [
-        {
-          value: "vidking",
-          label: "Vidking",
-          detail: "Use sessions minted by the public vidking.net embed player",
-        },
-        {
-          value: "bc-frontend",
-          label: "Cineplay",
-          detail: "Use sessions created by Cineplay playback pages",
-        },
-      ],
-      presentation: "submenu",
-      read: (config) => config.videasyAppId,
-      write: (config, value) =>
-        value === "bc-frontend"
-          ? { ...config, videasyAppId: "bc-frontend" }
-          : { ...config, videasyAppId: "vidking" },
-    },
-    {
-      kind: "status",
-      id: "videasySessionTokenStatus",
-      label: "Videasy session token status",
-      detail: describeVideasySessionToken(ctx.config),
-      tone: describeVideasySessionToken(ctx.config) === "missing" ? "warning" : "info",
-    },
   ];
 }

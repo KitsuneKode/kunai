@@ -28,8 +28,8 @@ export type SearchResult = {
   externalIds?: { readonly tmdbId?: string };
 };
 
-// db.videasy.to is the same TMDB-format API that powers Cineplay + Videasy.
-// No API key needed. Response is identical to TMDB /search/multi.
+// The catalog mirrors speak the TMDB /3 API. No API key is needed for the
+// mirror lane; responses match TMDB /search/multi.
 
 // Mapped-result cache on top of fetchTmdbJsonCached's JSON cache — the extra
 // layer buys case-insensitive dedup (path keys differ by raw casing). Same
@@ -73,7 +73,10 @@ async function fetchTmdbSearchJson(path: string, signal?: AbortSignal): Promise<
   }
 }
 
-export async function searchVideasy(query: string, signal?: AbortSignal): Promise<SearchResult[]> {
+export async function searchTmdbCatalog(
+  query: string,
+  signal?: AbortSignal,
+): Promise<SearchResult[]> {
   const key = query.toLowerCase().trim();
   const cached = cacheRead(key);
   if (cached !== undefined) return cached;
@@ -109,7 +112,7 @@ export async function searchVideasy(query: string, signal?: AbortSignal): Promis
   return results;
 }
 
-export type VideasyDiscoverPlan = {
+export type TmdbDiscoverPlan = {
   readonly urls: readonly { readonly url: string; readonly type: "movie" | "series" }[];
   readonly evidence: {
     readonly upstream: readonly string[];
@@ -117,12 +120,12 @@ export type VideasyDiscoverPlan = {
   };
 };
 
-export async function discoverVideasy(
+export async function discoverTmdbCatalog(
   intent: import("./domain/search/SearchIntent").SearchIntent,
   signal?: AbortSignal,
 ): Promise<SearchResult[]> {
-  const { urls } = buildVideasyDiscoverPlan(intent);
-  if (urls.length === 0) return searchVideasy(intent.query, signal);
+  const { urls } = buildTmdbDiscoverPlan(intent);
+  if (urls.length === 0) return searchTmdbCatalog(intent.query, signal);
 
   const responses = await Promise.allSettled(
     urls.map(async ({ url, type }) => {
@@ -181,15 +184,15 @@ export async function discoverVideasy(
   );
 }
 
-export function buildVideasyDiscoverUrls(
+export function buildTmdbDiscoverUrls(
   intent: import("./domain/search/SearchIntent").SearchIntent,
 ): readonly { readonly url: string; readonly type: "movie" | "series" }[] {
-  return buildVideasyDiscoverPlan(intent).urls;
+  return buildTmdbDiscoverPlan(intent).urls;
 }
 
-export function buildVideasyDiscoverPlan(
+export function buildTmdbDiscoverPlan(
   intent: import("./domain/search/SearchIntent").SearchIntent,
-): VideasyDiscoverPlan {
+): TmdbDiscoverPlan {
   if (intent.query.trim().length > 0) {
     return { urls: [], evidence: { upstream: [], unsupported: [] } };
   }
@@ -198,7 +201,7 @@ export function buildVideasyDiscoverPlan(
     return { urls: [], evidence: { upstream: [], unsupported: [] } };
   }
 
-  const urls: VideasyDiscoverPlan["urls"] = mediaTypes.map((mediaType) => {
+  const urls: TmdbDiscoverPlan["urls"] = mediaTypes.map((mediaType) => {
     const params = new URLSearchParams({
       language: "en-US",
       page: "1",

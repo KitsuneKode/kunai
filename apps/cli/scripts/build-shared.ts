@@ -641,7 +641,11 @@ export function totalMetafileInputBytes(metafile: BunBuildMetafile): number {
 // measured 3,449,390 bytes with Bun 1.4.5: +3,013 over 3,446,377. No
 // dependency or asset. 3369 KiB is the smallest whole-KiB budget over that
 // measurement and leaves 466 bytes.
-export const NPM_BUNDLE_BUDGET_KB = 3_369;
+// Retiring Videasy removed the patched WASM decryptor and the production
+// adapter. Bun 1.4.5 measured 3,388,959 bytes. 3310 KiB is the smallest
+// whole-KiB budget over that measurement and leaves 481 bytes; public launcher
+// budgets are unchanged.
+export const NPM_BUNDLE_BUDGET_KB = 3_310;
 
 /** Packed-size ratchet for the public Node launcher manifest, script, and license. */
 export const NPM_PACK_PACKED_BUDGET_BYTES = 32 * 1024;
