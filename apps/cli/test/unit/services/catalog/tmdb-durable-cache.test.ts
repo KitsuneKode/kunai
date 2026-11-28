@@ -150,7 +150,13 @@ describe("TMDB last-known-good for series structure", () => {
     await fetchTmdbJsonCached("/tv/2316");
     clearTmdbSessionCache();
     serve(() => new Response("{}", { status: 404 }));
-    await expect(fetchTmdbJsonCached("/tv/2316")).rejects.toThrow("404");
+    await expect(
+      fetchTmdbJsonCached("/tv/2316", undefined, 6_000, () => ({
+        key: "0123456789abcdef0123456789abcdef",
+        source: "legacy",
+        kind: "api-key",
+      })),
+    ).rejects.toThrow("404");
   });
 
   test("no saved copy: the outage error propagates as before", async () => {
