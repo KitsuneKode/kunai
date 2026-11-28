@@ -1142,7 +1142,12 @@ jobs:
       # the launcher would pass while a binary package was missing, which is the
       # one failure a user actually feels: npm treats an unresolvable optional
       # dependency as success, so the install "works" and the CLI has no binary.
+      # npm 11 refuses to run inside this checkout: the root package.json pins
+      # devEngines.packageManager to bun, so `npm view` exits EBADDEVENGINES.
+      # Both registry steps run from the runner temp directory. v0.4.0's first
+      # publish failed here with every package already live.
       - name: Verify npm package and every platform package
+        working-directory: ${{ runner.temp }}
         run: |
           set -euo pipefail
           VERSION="${{ needs.confirmation.outputs.version }}"
@@ -1162,13 +1167,14 @@ jobs:
           for PKG in "${PKGS[@]}"; do
             RESOLVED=""
             for _ in 1 2 3 4 5 6 7 8 9 10; do
-              if RESOLVED="$(npm view "${PKG}@${VERSION}" version 2>/dev/null)" && [[ -n "${RESOLVED}" ]]; then
+              if RESOLVED="$(npm view "${PKG}@${VERSION}" version 2>"${RUNNER_TEMP}/npm-view.err")" && [[ -n "${RESOLVED}" ]]; then
                 break
               fi
               RESOLVED=""
               sleep 15
             done
             if [[ -z "${RESOLVED}" ]]; then
+              cat "${RUNNER_TEMP}/npm-view.err" >&2 || true
               echo "::error::${PKG}@${VERSION} did not resolve after retries"
               exit 1
             fi
@@ -1182,6 +1188,7 @@ jobs:
       # the public registry, with no repo artifacts on PATH and no Bun involved.
       # This runs before tagging so a broken graph stops the release here.
       - name: Smoke the published package from the public registry
+        working-directory: ${{ runner.temp }}
         run: |
           set -euo pipefail
           VERSION="${{ needs.confirmation.outputs.version }}"
