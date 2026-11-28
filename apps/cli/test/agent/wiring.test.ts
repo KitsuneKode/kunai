@@ -1374,3 +1374,84 @@ describe("agent wiring · relaunch", () => {
     }
   }, 60_000);
 });
+
+describe("agent wiring · title control confirmation", () => {
+  it("arms a destructive history menu row, cancels with Esc, and confirms with y", async () => {
+    await withSession(
+      "wiring-title-control-confirm",
+      {
+        columns: 120,
+        rows: 32,
+        beforeMount({ container }) {
+          container.historyRepository.upsertProgress({
+            title: { id: "tmdb:fleetest-one", kind: "series", title: "Fleetest One" },
+            episode: { season: 1, episode: 2 },
+            positionSeconds: 120,
+            durationSeconds: 1200,
+            completed: false,
+            providerId: "videasy",
+            updatedAt: "2026-11-20T10:00:00.000Z",
+          });
+        },
+      },
+      async (s) => {
+        await s.waitForFrame((frame) => frame.includes("Search title"), "browse shell");
+        s.press(SETTINGS_KEY);
+        await s.waitForFrame((frame) => frame.includes("command"), "command palette");
+        s.press("history", K.enter);
+        await s.waitForFrame((frame) => frame.includes("Fleetest"), "history overlay");
+        await s.waitSettled();
+        s.press("m");
+        await s.waitForFrame(
+          (frame) => frame.includes("Where to start?") && frame.includes("This title"),
+          "title control menu",
+        );
+        s.press("2");
+        await s.waitForFrame((frame) => frame.includes("Mark unwatched"), "this title expanded");
+        for (let step = 0; step < 8; step += 1) {
+          const selected = s
+            .frame()
+            .split("\n")
+            .find((line) => line.includes("▌"));
+          if (selected?.includes("Mark unwatched")) break;
+          s.press(K.down);
+          await s.waitSettled();
+        }
+        s.press(K.enter);
+        await s.waitForFrame(
+          (frame) => frame.includes("[y] confirm") && frame.includes("[esc] cancel"),
+          "destructive row armed",
+        );
+        s.press(K.esc);
+        await s.waitForFrame(
+          (frame) => frame.includes("Where to start?") && !frame.includes("[y] confirm"),
+          "Escape cancels the confirmation",
+        );
+        for (let step = 0; step < 8; step += 1) {
+          const selected = s
+            .frame()
+            .split("\n")
+            .find((line) => line.includes("▌"));
+          if (selected?.includes("Mark unwatched")) break;
+          s.press(K.down);
+          await s.waitSettled();
+        }
+        s.press(K.enter);
+        await s.waitForFrame(
+          (frame) => frame.includes("[y] confirm"),
+          "destructive row armed again",
+        );
+        await s.waitSettled();
+        s.press("y");
+        await s.waitForFrame(
+          (frame) =>
+            frame.includes("History") &&
+            frame.includes("Fleetest") &&
+            !frame.includes("Where to start?"),
+          "y confirms the armed row and returns to history",
+        );
+        expect(s.inspect().history()).toHaveLength(1);
+      },
+    );
+  }, 45_000);
+});

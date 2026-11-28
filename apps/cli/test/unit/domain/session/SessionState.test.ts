@@ -492,6 +492,26 @@ describe("SessionState overlays", () => {
     ).toBe("root-overlay");
   });
 
+  test("a picker mounted over a root overlay takes the screen", () => {
+    let state = createInitialState("vidking", "allanime", {
+      anime: { audio: "original", subtitle: "en" },
+      series: { audio: "original", subtitle: "none" },
+      movie: { audio: "original", subtitle: "en" },
+    });
+    state = reduceState(state, {
+      type: "OPEN_OVERLAY",
+      overlay: { type: "history" },
+    });
+
+    expect(
+      resolveRootShellSurface(state, {
+        hasRootContent: true,
+        hasMountedScreen: false,
+        rootContentKind: "picker",
+      }),
+    ).toBe("root-content");
+  });
+
   test("mounted root content stays primary when no root-owned overlay is open", () => {
     const state = createInitialState("vidking", "allanime", {
       anime: { audio: "original", subtitle: "en" },
