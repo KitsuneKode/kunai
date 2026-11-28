@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-11-26T10:44:37Z"
+lastReviewed: "2026-11-28T18:35:25Z"
 ---
 
 # Tracker Sync
@@ -172,9 +172,10 @@ host, an explicit port, and exactly `/callback`.
 
 **TMDB** keys are owned by `services/catalog/tmdb-proxy.ts`. The shipped key is
 Kunai's own when release CI injects one at build time (`KUNAI_TMDB_BUILD_KEY` →
-`KUNAI_BUNDLED_TMDB_API_KEY`, see `bundledTmdbKeyDefine`), else a legacy public
-key borrowed from another project, which is due for removal.
-`KUNAI_TMDB_API_KEY` overrides both, for sync and for catalog requests alike.
+`KUNAI_BUNDLED_TMDB_API_KEY`, see `bundledTmdbKeyDefine`); no borrowed public
+key ships anymore, so a build without that secret is keyless until the user
+configures one. `KUNAI_TMDB_API_KEY` overrides the injected key, for sync and
+for catalog requests alike.
 The **TMDB key** setting (`tmdbApiKey`, Settings → Accounts, kept in the OS
 credential vault) is catalog-only: it accepts a v3 API key or a v4 read
 access token, sends catalog requests to TMDB directly before the keyless

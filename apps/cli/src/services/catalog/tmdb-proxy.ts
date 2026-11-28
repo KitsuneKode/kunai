@@ -31,12 +31,11 @@ export const TMDB_DIRECT_BASE = "https://api.themoviedb.org/3";
  */
 export const TMDB_ALT_BASE = "https://api.tmdb.org/3";
 /**
- * Borrowed public TMDB key (the luffy reference project's). It is not Kunai's:
- * its owner can revoke it at any time, which would take direct-TMDB search,
- * trending and recommendations down for every install at once. Kept only as
- * the last resort until a Kunai key is injected at build time.
+ * No borrowed public TMDB key ships in the tree. Direct TMDB needs either the
+ * user's own credential or Kunai's release-injected `KUNAI_BUNDLED_TMDB_API_KEY`;
+ * without one the keyless catalog mirrors are the only catalog lane.
  */
-export const LEGACY_PUBLIC_TMDB_API_KEY: string | null = "653bb8af90162bd98fc7ee32bcbbfb3d";
+export const LEGACY_PUBLIC_TMDB_API_KEY: string | null = null;
 
 /**
  * Which TMDB credential direct requests use, in order:
@@ -45,7 +44,7 @@ export const LEGACY_PUBLIC_TMDB_API_KEY: string | null = "653bb8af90162bd98fc7ee
  *    sends requests to TMDB itself first — nothing in between depends on Kunai.
  * 2. `KUNAI_BUNDLED_TMDB_API_KEY` — Kunai's key, inlined at release build time
  *    when CI provides `KUNAI_TMDB_BUILD_KEY` (see `RELEASE_DEFINE`).
- * 3. The legacy borrowed key, while it remains shipped.
+ * 3. Nothing. No borrowed third-party key ships.
  *
  * A user key TMDB rejects (401) is set aside for {@link USER_KEY_REJECTED_RETRY_MS}
  * and the shipped key serves meanwhile, so a typo never takes the catalog down.
@@ -106,10 +105,9 @@ export function resolveTmdbApiKey(
 }
 
 /**
- * The key Kunai itself ships: the build-time Kunai key, else the legacy key
- * while it remains here. The nullable seam is deliberate: retiring the legacy
- * key is changing the constant above to `null`; the routing below already
- * understands the resulting `none` credential instead of treating an empty key as real.
+ * The key Kunai itself ships: the build-time Kunai key, or `none` when the
+ * release secret was not injected. No borrowed fallback remains; the routing
+ * below treats `none` as keyless rather than sending an empty credential.
  */
 export function shippedTmdbApiKey(
   legacyKey: string | null = LEGACY_PUBLIC_TMDB_API_KEY,
@@ -655,7 +653,11 @@ export async function fetchTmdbJsonWithFallback(
   } finally {
     if (probing) halfOpenProbeInFlight = false;
   }
-  throw lastError ?? new Error("no TMDB hosts available");
+  const error = lastError ?? new Error("no TMDB hosts available");
+  if (resolveCredential().key === "") {
+    throw new Error(`${error.message}; no TMDB API key is configured for direct TMDB fallback`);
+  }
+  throw error;
 }
 
 export function isTmdbNetworkError(error: unknown): boolean {

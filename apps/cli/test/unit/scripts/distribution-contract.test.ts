@@ -250,6 +250,17 @@ describe("release workflow candidate-before-publication contract", () => {
     expect(job).not.toMatch(/continue-on-error:\s*true/);
   });
 
+  test("release candidate fails closed when the TMDB build key secret is absent or malformed", () => {
+    const job = candidate();
+    const guard = job.indexOf("- name: TMDB build key guard");
+    expect(guard).toBeGreaterThanOrEqual(0);
+    expect(guard).toBeLessThan(job.indexOf("- name: Package gate"));
+    expect(guard).toBeLessThan(job.indexOf("- name: Build all release binaries"));
+    expect(job).toContain("KUNAI_TMDB_BUILD_KEY is not configured");
+    expect(job).toContain("must be a 16-64 character alphanumeric TMDB v3 API key");
+    expect(job).toContain("exit 1");
+  });
+
   test("release candidate audits dependencies before artifact builds", () => {
     const job = candidate();
     const audit = job.indexOf("bun run audit:dependencies");

@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
 
-import { LEGACY_PUBLIC_TMDB_API_KEY } from "@/services/catalog/tmdb-proxy";
 import {
   resolveAniListAuth,
   resolveTmdbAuth,
@@ -149,10 +148,17 @@ describe("resolveAniListAuth", () => {
 });
 
 describe("resolveTmdbAuth", () => {
-  test("uses the shipped key when no override is set", () => {
+  test("reports missing by default when no override or injected key exists", () => {
     const resolution = resolveTmdbAuth({});
 
-    expect(resolution.apiKey).toBe(LEGACY_PUBLIC_TMDB_API_KEY);
+    expect(resolution.apiKey).toBeNull();
+    expect(resolution.availability).toEqual({ available: false, reason: "api-key-missing" });
+  });
+
+  test("uses an injected shipped key when one is present", () => {
+    const resolution = resolveTmdbAuth({}, "0123456789abcdef0123456789abcdef");
+
+    expect(resolution.apiKey).toBe("0123456789abcdef0123456789abcdef");
     expect(resolution.availability).toEqual({
       available: true,
       apiKeySource: "shipped-fallback",

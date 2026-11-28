@@ -140,8 +140,8 @@ export function smokeReleaseKeyDefine(
 /**
  * Kunai's own TMDB key, inlined only when release CI sets KUNAI_TMDB_BUILD_KEY.
  * Explicit opt-in: `env: "disable"` still keeps every other build-machine
- * variable out of published artifacts. Without it the runtime falls back to a
- * user key or the legacy key (`resolveTmdbApiKey`).
+ * variable out of published artifacts. Without it the runtime is keyless unless
+ * the user configures their own key (`resolveTmdbApiKey`).
  */
 export function bundledTmdbKeyDefine(key: string | undefined): ReleaseDefineMap {
   const trimmed = key?.trim();
