@@ -1,5 +1,7 @@
 # Kunai 0.4.0
 
+Released 2026-11-28
+
 A focused watching update: a two-screen first run, clearer search and
 recovery, five more providers, accurate source and subtitle controls, and safer
 persistence, downloads and native installation.
