@@ -2,7 +2,12 @@ import HomePageShell from "@/app/(home)/home-page-shell";
 import { UsageLine } from "@/components/home/usage-line";
 import { codeMetadata } from "@/lib/code-metadata";
 import { featuredCommands, summarizeProviders } from "@/lib/home-presenters";
-import { serializeJsonLd, softwareApplicationJsonLd, websiteJsonLd } from "@/lib/json-ld";
+import {
+  serializeJsonLd,
+  softwareApplicationJsonLd,
+  softwareSourceCodeJsonLd,
+  websiteJsonLd,
+} from "@/lib/json-ld";
 import { buildPageMetadata } from "@/lib/page-metadata";
 import { latestReleaseNotesArtifact } from "@/lib/release-notes";
 import type { Metadata } from "next";
@@ -20,14 +25,14 @@ export const revalidate = 3600;
  * and the thing anyone searching for this would actually type.
  */
 const HOME_DESCRIPTION =
-  "Watch anime, movies, TV series and YouTube from your terminal with mpv. Search, switch sources, resume playback and queue offline downloads.";
+  "Watch anime, movies, TV series and YouTube from your terminal with mpv. Kunai is moving toward local files, Jellyfin-class servers, public-domain catalogs and user-added Stremio add-ons; v0.4.0 still ships transitional built-in providers. It hosts no media.";
 
 export const metadata: Metadata = buildPageMetadata({
   title: "Kunai | Anime, movies & YouTube in your terminal",
   absoluteTitle: true,
   description: HOME_DESCRIPTION,
   socialDescription:
-    "Anime, movies, TV series and YouTube in one terminal client, with mpv playback, source switching and resume.",
+    "Terminal mpv playback for the media sources you choose. Add-ons are the way forward; v0.4.0 still ships transitional built-in providers.",
   path: "/",
 });
 
@@ -39,6 +44,7 @@ export default function HomePage() {
       version: publishedRelease?.version,
       description: HOME_DESCRIPTION,
     }),
+    softwareSourceCodeJsonLd({ version: publishedRelease?.version }),
   ];
   const paletteCommands = featuredCommands(codeMetadata.commands);
   const providerSummary = summarizeProviders(codeMetadata.providers);

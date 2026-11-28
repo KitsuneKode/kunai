@@ -110,21 +110,63 @@
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-spring-overshoot: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-breathe: cubic-bezier(0.37, 0, 0.63, 1);
   --dur-press: 140ms;
   --dur-pop: 180ms;
   --dur-panel: 240ms;
+  --dur-color: 150ms;
   --kunai-ease-out: var(--ease-out);
   --kunai-ease-drawer: var(--ease-drawer);
   --kunai-duration-fast: var(--dur-press);
   --kunai-duration-ui: var(--dur-pop);
 }
+/* Paper Sakura light theme. The historical dark values above stay in `:root` for
+   continuity, but `html:not(.dark)` is more specific and is what the server-first
+   light render uses until next-themes confirms the system preference. */
+html:not(.dark) {
+  color-scheme: light;
+  --color-fd-background: #faf6f1;
+  --color-fd-foreground: #211a20;
+  --color-fd-primary: #a72e57;
+  --color-fd-primary-foreground: #fffaf4;
+  --color-fd-border: color-mix(in oklab, #cdbdc8 78%, transparent);
+  --color-fd-muted: #f0e8e2;
+  --color-fd-muted-foreground: #5b505c;
+  --color-fd-accent: #eadde6;
+  --color-fd-accent-foreground: #211a20;
+  --color-fd-popover: #fffdfa;
+  --color-fd-popover-foreground: #211a20;
+  --color-fd-card: #fffdfa;
+  --color-fd-card-foreground: #211a20;
+  --color-fd-secondary: #f4ebe5;
+  --color-fd-secondary-foreground: #211a20;
+  --color-fd-ring: #a72e57;
+  --color-fd-overlay: rgba(55, 39, 48, 0.38);
+  --kunai-line-control: #6f6170;
+  --kunai-surface-elevated: #ffffff;
+  --kunai-accent-deep: #852142;
+  --kunai-accent-soft: #6f1f3b;
+  --kunai-accent-glow: rgba(167, 46, 87, 0.1);
+  --kunai-ok: #08744e;
+  --kunai-warning: #8a4d00;
+  --kunai-danger: #b42323;
+  --kunai-info: #075985;
+  --kunai-shadow-sm: inset 0 1px 0 rgb(255 255 255 / 0.72), 0 2px 10px rgb(77 48 60 / 0.1);
+  --kunai-shadow-md:
+    inset 0 1px 0 rgb(255 255 255 / 0.76), 0 10px 32px rgb(77 48 60 / 0.12),
+    0 28px 56px rgb(77 48 60 / 0.1);
+  --kunai-shadow-diffuse: 0 24px 64px -20px
+    color-mix(in oklab, var(--kunai-accent) 12%, transparent);
+}
 
 @media (prefers-reduced-motion: reduce) {
   :root {
     --dur-press: 0ms;
-    --dur-pop: 0ms;
-    --dur-panel: 0ms;
+    --dur-pop: 150ms;
+    --dur-panel: 150ms;
+    --dur-color: 150ms;
     --kunai-duration-fast: 0ms;
-    --kunai-duration-ui: 0ms;
+    --kunai-duration-ui: 150ms;
   }
 }

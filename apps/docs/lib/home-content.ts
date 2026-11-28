@@ -33,7 +33,7 @@ export const homeKinds = ["Anime", "Series", "Movies", "YouTube"] as const;
 export const homeHero = {
   title: "Watch anime, movies, series and YouTube from your terminal.",
   description:
-    "Find a title, choose a source and play in mpv. Keep subtitles, resume, offline downloads and playback recovery together in one keyboard-driven session.",
+    "Search a title, choose an available source and play in mpv, with local resume, offline downloads and playback recovery. v0.4.0 still ships transitional built-in providers; the way forward is a clean core for local files, Jellyfin-class servers, public-domain catalogs and Stremio add-ons you add yourself. Kunai hosts no media.",
   kinds: homeKinds,
   /** Earns its place by teaching a real hotkey rather than labelling the row. */
   kindsHint: { key: "Tab", label: "switches search mode" },
@@ -57,8 +57,8 @@ export const homeHighlights = [
       "Movies and TV series share series mode. Tab switches between series, anime and YouTube; /series, /anime and /youtube open one directly.",
   },
   {
-    label: "Direct providers",
-    detail: `${providerCount} provider modules resolve streams on your machine. Each source can offer different quality, audio and subtitle choices.`,
+    label: "Add-ons are the way forward",
+    detail: `v0.4.0 still ships ${providerCount} transitional built-in providers. The clean-core direction is user-added Stremio add-ons, local files, Jellyfin-class servers and public-domain catalogs — never bundled scrapers or hosted media.`,
   },
   {
     label: "Continue watching",
@@ -81,7 +81,7 @@ export const homeFlow: readonly HomeFlowStep[] = [
   {
     title: "Resolve locally",
     description:
-      "Kunai asks a provider for a stream it already serves and probes the candidate before handing its URL to mpv.",
+      "Kunai resolves the source you chose — today a transitional provider or an add-on — and probes the candidate before handing its URL to mpv.",
   },
   {
     title: "Play in mpv",
