@@ -79,7 +79,10 @@ if [[ -z "$EXISTING_LOCAL" ]]; then
 fi
 # The publish job checks out with persist-credentials: false, so authenticate
 # this one push with a per-command header rather than a credential written
-# into .git/config for every earlier `run` step to read.
-git -c "http.https://github.com/.extraheader=AUTHORIZATION: bearer ${GH_TOKEN:?}" \
+# into .git/config for every earlier `run` step to read. GitHub's git endpoint
+# takes HTTP Basic with the x-access-token user (what actions/checkout sends);
+# a `bearer` header is rejected and git dies on a username prompt.
+AUTH_BASIC="$(printf 'x-access-token:%s' "${GH_TOKEN:?}" | base64 | tr -d '\n')"
+git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${AUTH_BASIC}" \
 	push origin "refs/tags/$TAG"
 echo "pushed $TAG at $RELEASE_SHA"

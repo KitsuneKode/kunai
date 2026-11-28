@@ -198,6 +198,25 @@ describe("release workflow candidate-before-publication contract", () => {
   const nativePlatformsGate = () => extractWorkflowJob(release, "native-platforms-gate");
   const installerSmoke = () => extractWorkflowJob(release, "installer-smoke");
   const installerGate = () => extractWorkflowJob(release, "installer-gate");
+
+  // npm 11 refuses to run inside this repo: the root package.json declares
+  // devEngines.packageManager = bun, so `npm view` exits EBADDEVENGINES. The
+  // v0.4.0 publish failed its own verify step that way, with every package
+  // already live, because `2>/dev/null` hid the error. Registry checks run
+  // from the runner's temp directory instead.
+  test("registry verify and public smoke steps run npm outside the repo", () => {
+    const publish = extractWorkflowJob(release, "publish");
+    for (const name of [
+      "Verify npm package and every platform package",
+      "Smoke the published package from the public registry",
+    ]) {
+      const start = publish.indexOf(`- name: ${name}`);
+      expect(start, name).toBeGreaterThanOrEqual(0);
+      const next = publish.indexOf("\n      - name:", start + 1);
+      const step = publish.slice(start, next === -1 ? undefined : next);
+      expect(step, name).toContain("working-directory: ${{ runner.temp }}");
+    }
+  });
   const readmeCommandsGate = () => extractWorkflowJob(release, "readme-commands-gate");
   const liveProvidersGate = () => extractWorkflowJob(release, "live-providers-gate");
   const confirmation = () => extractWorkflowJob(release, "confirmation");
