@@ -1,12 +1,12 @@
 import { describe, expect, test } from "bun:test";
 
 import { normalizeSearchIntent } from "@/domain/search/SearchIntent";
-import { buildVideasyDiscoverPlan, buildVideasyDiscoverUrls, discoverVideasy } from "@/search";
+import { buildTmdbDiscoverPlan, buildTmdbDiscoverUrls, discoverTmdbCatalog } from "@/search";
 import { buildAniListSearchRequest } from "@/services/search/definitions/anilist";
 
 describe("advanced search builders", () => {
   test("builds queryless TMDB discover URLs from structured filters", () => {
-    const urls = buildVideasyDiscoverUrls(
+    const urls = buildTmdbDiscoverUrls(
       normalizeSearchIntent({
         query: "",
         mode: "series",
@@ -25,7 +25,7 @@ describe("advanced search builders", () => {
   });
 
   test("reports only the TMDB filters that can actually be pushed upstream", () => {
-    const plan = buildVideasyDiscoverPlan(
+    const plan = buildTmdbDiscoverPlan(
       normalizeSearchIntent({
         query: "",
         mode: "series",
@@ -42,7 +42,7 @@ describe("advanced search builders", () => {
   });
 
   test("keeps text TMDB search on the existing search endpoint", () => {
-    const urls = buildVideasyDiscoverUrls(
+    const urls = buildTmdbDiscoverUrls(
       normalizeSearchIntent({
         query: "Dune",
         mode: "series",
@@ -108,7 +108,7 @@ describe("advanced search builders", () => {
     }) as unknown as typeof fetch;
 
     try {
-      const results = await discoverVideasy(
+      const results = await discoverTmdbCatalog(
         normalizeSearchIntent({
           query: "",
           mode: "all",

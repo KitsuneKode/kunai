@@ -1,6 +1,6 @@
 ---
 status: draft
-lastReviewed: "2026-11-25T05:35:08Z"
+lastReviewed: "2026-11-28T18:22:31Z"
 ---
 
 # Review: performance, size and distribution (Gemini 4 Neon, 2026-11-25)
@@ -226,9 +226,9 @@ _Note on fast paths_: [main.ts:1590 already short-circuits `--version`, `--help`
 #### 2.4 — Compress or Retire VidKing `module1_patched.wasm` (256.8 KiB) + Remove Bundled Retired `anidb` (6.5 KiB)
 
 - **What**:
-  - `packages/providers/src/videasy/assets/module1_patched.wasm` (**256.8 KiB** uncompressed) + `@assemblyscript/loader` (**5.5 KiB**) are embedded in every binary even though Videasy is last in fallback order and marked broken/legacy in defaults.ts:41-48.
+  - The old `packages/providers/src/videasy/assets/module1_patched.wasm` was removed in the Videasy retirement; before removal it (**256.8 KiB** uncompressed) + `@assemblyscript/loader` (**5.5 KiB**) were embedded in every binary even though Videasy was last in fallback order and marked broken/legacy in defaults.ts:41-48.
   - Retired `anidb` (5 files, **6.5 KiB**) is still pulled into the bundle via packages/providers/src/index.ts:9-10 (already scheduled in road-to-9.5 W6 prune; confirmed still bundled at HEAD).
-- **Evidence**: Measured from `apps/cli/dist/assets/module1_patched.wasm` (262,965 B) and `kunai-linux-x64.meta.json`.
+- **Evidence**: Measured from the old `apps/cli/dist/assets/module1_patched.wasm` build artifact (262,965 B) and `kunai-linux-x64.meta.json`.
 - **Estimated impact**: **~6.5 KiB** immediately from removing `anidb`; **~100–150 KiB** raw asset reduction if `module1_patched.wasm` is gzip-compressed and lazily decompressed via `Bun.gunzipSync`, or **~262 KiB** if Videasy is retired.
 - **Effort**: **S**
 - **Risk**: Low.

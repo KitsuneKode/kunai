@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-11-28T06:30:00Z"
+lastReviewed: "2026-11-28T18:40:00Z"
 ---
 
 # Kunai — Provider Guide
@@ -59,7 +59,7 @@ apps/cli shell
 
 - `@kunai/types` — canonical TypeScript contracts: `ProviderModule`, `ProviderResolveResult`, `StreamCandidate`, `SubtitleCandidate`, `ProviderFailure`, `ResolveTrace`
 - `@kunai/core` — `ProviderEngine` (orchestration, retry, timeout, fallback), `CoreProviderManifest`, `defineProviderManifest`, `resolveWithFallback`, cache-policy helpers
-- `@kunai/providers` — direct-provider modules; the production roster is only what `loadProductionProviderModules()` registers (`videasy`, `vidlink`, `rivestream`, `vidrock`, `movy`, `allmanga`, `hianime`, `animegg`, `kickassanime`, `miruro`, `youtube`). The standalone `anidb` module was removed; the AniSkip MAL lookup helper (`packages/providers/src/shared/anidb-identity.ts`) and the retired-id config migration remain. Research/candidate modules stay out of the resolver until they pass the provider quality gate. Modules implement `CoreProviderModule` + shared helpers (`resolve-helpers.ts`, `subtitle-helpers.ts`, `source-inventory.ts`, `direct-stream-source.ts`) + manifests co-located with modules.
+- `@kunai/providers` — direct-provider modules; the production roster is only what `loadProductionProviderModules()` registers (`vidlink`, `movy`, `rivestream`, `vidrock`, `vidbolt`, `filesun`, `allmanga`, `hianime`, `animegg`, `kickassanime`, `miruro`, `anilight`, `anidap`, `animeparadise`, `youtube`). The standalone `anidb` and `videasy` modules were removed; the AniSkip MAL lookup helper (`packages/providers/src/shared/anidb-identity.ts`) and the retired-id config migration remain. Research/candidate modules stay out of the resolver until they pass the provider quality gate. Modules implement `CoreProviderModule` + shared helpers (`resolve-helpers.ts`, `subtitle-helpers.ts`, `source-inventory.ts`, `direct-stream-source.ts`) + manifests co-located with modules.
 - `@kunai/storage` — SQLite cache, history, health, source inventory, trace persistence
 - `@kunai/schemas` — Zod validation schemas for all shared types
 - `apps/cli` — Ink UX, mpv IPC, `ProviderRegistry` (engine compat wrapper), `provider-result-adapter`/`stream-request-adapter` (type conversion), playback orchestration
@@ -180,7 +180,7 @@ Providers share a persisted endpoint-health gate on `ProviderRuntimeContext.endp
 - **server-error** (persistent 5xx): quarantine ~1h, triggered by failures across ≥2 distinct titles **or** ≥3 consecutive failures on a single title. The single-title trigger exists because normal viewing stays on one title, so the distinct-title rule alone never fired in practice. A success clears the streak.
 - **transient** (timeout/network): in-memory cooldown only; never persisted.
 
-`runProviderCycle` skips quarantined candidates (`source:skipped`, reason `quarantined`) and records failures/successes by class. Videasy seeds deprecated routes (`1movies`, Sanji) into the gate; runtime quarantine can still learn new dead endpoints. VidLink participates per-endpoint across its two hard dependencies (`vidlink.pro` API and `enc-dec.app`): classified non-OK statuses feed the gate (429/403/timeout/network → transient, persistent 5xx → server-error), while 404 stays title-shaped and never records health evidence. AllManga keys its cycle candidates on the stream's own source host (`metadata.sourceHost`), so a mirror host that refuses the resolve-gate probe (`endpointScoped`) is quarantined once instead of being re-probed on every resolve; a host that merely lacks the title stays in the pool. A pinned title source is cleared when its endpoint is quarantined. Resolve-gate stream probes allow slow CDN timeouts (unverified) but fail on definitive 4xx/5xx; playback preflight re-resolves the same provider once with `intent: "refresh"` before cross-provider fallback.
+`runProviderCycle` skips quarantined candidates (`source:skipped`, reason `quarantined`) and records failures/successes by class. Runtime quarantine learns dead endpoints; no production provider ships curated route seeds. VidLink participates per-endpoint across its two hard dependencies (`vidlink.pro` API and `enc-dec.app`): classified non-OK statuses feed the gate (429/403/timeout/network → transient, persistent 5xx → server-error), while 404 stays title-shaped and never records health evidence. AllManga keys its cycle candidates on the stream's own source host (`metadata.sourceHost`), so a mirror host that refuses the resolve-gate probe (`endpointScoped`) is quarantined once instead of being re-probed on every resolve; a host that merely lacks the title stays in the pool. A pinned title source is cleared when its endpoint is quarantined. Resolve-gate stream probes allow slow CDN timeouts (unverified) but fail on definitive 4xx/5xx; playback preflight re-resolves the same provider once with `intent: "refresh"` before cross-provider fallback.
 
 The same module DNS-checks probe answers only on the platform `fetch` captured
 at load. A stubbed or injected `fetchImpl` owns its destinations, so unit tests
@@ -374,24 +374,23 @@ parse is done — argv is world-readable via `/proc/<pid>/cmdline`.
 **Per-candidate timeouts are clamped to the attempt budget.**
 `providerCycleCandidateTimeoutMs` (in `packages/core/src/provider-attempt-budget.ts`)
 holds a provider's chosen `candidateTimeoutMs` below the attempt timeout it runs
-inside. Miruro and Videasy both requested 20s inside a 12s `balanced` attempt, so
-the bound was unreachable and one hung mirror consumed the whole attempt with
-nothing attributable in the trace. Providers still pick their own value: Miruro
-wants a short bound so it can walk past a blocked mirror, Videasy wants a slow
-flavor to finish.
+inside. Miruro and the retired Videasy adapter both requested 20s inside a 12s
+`balanced` attempt, so the bound was unreachable and one hung mirror consumed the
+whole attempt with nothing attributable in the trace. Providers still pick their
+own value: Miruro wants a short bound so it can walk past a blocked mirror.
 
 Provider priority is user-configurable:
 
 - `provider` / `animeProvider` remain the default provider for a new session mode.
 - `providerPriority` controls movie/series fallback and picker order.
-  The shipped default is `["movy", "rivestream", "vidrock", "videasy"]` behind the
-  `vidlink` lane lead (`packages/config/src/defaults.ts`, provider-defaults
-  revision 8): Movy first (lane-local recovery; the one fallback that resolved
-  and streamed on the 2026-11-26 runs), then Rivestream (eleven-service local
-  cycle behind the shared resolve gate), VidRock (multi-lane AES-GCM payloads
-  behind the direct-stream gate), and Videasy last and still loaded
-  (session/turnstile-gated with a rotted `videasy.to` domain — registered, not
-  removed). The picker shows this same order and never re-sorts it by health;
+  The shipped default is `["movy", "rivestream", "vidrock", "vidbolt", "filesun"]`
+  behind the `vidlink` lane lead (`packages/config/src/defaults.ts`,
+  provider-defaults revision 13): Movy first (lane-local recovery; the one
+  fallback that resolved and streamed on the 2026-11-26 runs), then Rivestream
+  (eleven-service local cycle behind the shared resolve gate), VidRock
+  (multi-lane AES-GCM payloads behind the direct-stream gate), then the VidBolt
+  and FileSuN tails. Videasy was retired in revision 13 after its stream
+  deployment shut down; saved `videasy`/`vidking` lane entries are stripped. The picker shows this same order and never re-sorts it by health;
   what each row says about its provider is in
   [title-provider-health-and-cache-reset.md](./title-provider-health-and-cache-reset.md).
   Other unlisted providers stay reachable after configured entries unless
@@ -606,20 +605,8 @@ Keep Playwright when the real stream only appears after runtime JS, player boot 
 Providers must not import Playwright directly once runtime ports land. They should request a browser lease from the injected runtime port. The CLI or future daemon decides whether that runtime is available.
 
 Provider-specific secret material belongs behind runtime ports, not in
-`ProviderResolveInput`. For example, VidKing reads an optional
-`videasySessionToken` and paired `videasyAppId` from the runtime auth port so
-the CLI can use a user-provided Videasy browser session from `/settings` or
-`KUNAI_VIDEASY_SESSION_TOKEN` without threading the token through cache keys,
-mpv, support bundles, or generic provider request state. `videasyAppId` defaults
-to `bc-frontend` (the Cineplay/Bitcine client profile); set `vidking` only for
-vidking.net embeds. This is an
-attended session handoff only; do not add code that bypasses Turnstile or
-silently harvests browser tokens.
-
-Videasy/VidKing payloads arrive as the OpenSSL `Salted__` envelope that
-CryptoJS's passphrase-mode `AES.decrypt` consumes. That envelope is implemented
-locally in `packages/providers/src/shared/openssl-evp.ts` (EVP_BytesToKey, MD5,
-one iteration, AES-256-CBC with PKCS7); `crypto-js` is no longer a dependency.
+`ProviderResolveInput`, and must never enter cache keys, mpv argv, support
+bundles, or generic provider request state.
 
 ## Registration
 
@@ -797,7 +784,7 @@ only the contracts every provider must honour.
 | Movy                | [movy.md](./provider-dossiers/movy.md)                                                                                        |
 | Rivestream          | [rivestream.md](./provider-dossiers/rivestream.md)                                                                            |
 | VidRock             | [vidrock.md](./provider-dossiers/vidrock.md)                                                                                  |
-| Videasy             | [videasy.md](./provider-dossiers/videasy.md)                                                                                  |
+| Videasy (retired)   | [videasy.md](./provider-dossiers/videasy.md) — historical shutdown record                                                     |
 | HiAnime             | [hianime.md](./provider-dossiers/hianime.md)                                                                                  |
 | KickAssAnime        | [kickassanime.md](./provider-dossiers/kickassanime.md)                                                                        |
 | AnimeGG             | [animegg.md](./provider-dossiers/animegg.md)                                                                                  |
@@ -916,19 +903,23 @@ builds was released.
 A future lane-default change must bump the revision **and** add the previous
 default to the table — a bump alone stamps configs without changing them.
 
-| ID             | Content Types | Runtime     | Module Location                                 |
-| -------------- | ------------- | ----------- | ----------------------------------------------- |
-| `vidlink`      | movie, series | direct-http | `packages/providers/src/vidlink/direct.ts`      |
-| `rivestream`   | movie, series | direct-http | `packages/providers/src/rivestream/direct.ts`   |
-| `movy`         | movie, series | direct-http | `packages/providers/src/movy/direct.ts`         |
-| `videasy`      | movie, series | direct-http | `packages/providers/src/videasy/direct.ts`      |
-| `vidrock`      | movie, series | direct-http | `packages/providers/src/vidrock/direct.ts`      |
-| `animegg`      | anime         | direct-http | `packages/providers/src/animegg/direct.ts`      |
-| `kickassanime` | anime         | direct-http | `packages/providers/src/kickassanime/direct.ts` |
-| `allanime`     | anime         | direct-http | `packages/providers/src/allmanga/direct.ts`     |
-| `hianime`      | anime         | direct-http | `packages/providers/src/hianime/direct.ts`      |
-| `miruro`       | anime         | direct-http | `packages/providers/src/miruro/direct.ts`       |
-| `youtube`      | video         | direct-http | `packages/providers/src/youtube/direct.ts`      |
+| ID              | Content Types | Runtime     | Module Location                                  |
+| --------------- | ------------- | ----------- | ------------------------------------------------ |
+| `vidlink`       | movie, series | direct-http | `packages/providers/src/vidlink/direct.ts`       |
+| `rivestream`    | movie, series | direct-http | `packages/providers/src/rivestream/direct.ts`    |
+| `movy`          | movie, series | direct-http | `packages/providers/src/movy/direct.ts`          |
+| `vidrock`       | movie, series | direct-http | `packages/providers/src/vidrock/direct.ts`       |
+| `vidbolt`       | movie, series | direct-http | `packages/providers/src/vidbolt/direct.ts`       |
+| `filesun`       | movie, series | direct-http | `packages/providers/src/filesun/direct.ts`       |
+| `animegg`       | anime         | direct-http | `packages/providers/src/animegg/direct.ts`       |
+| `kickassanime`  | anime         | direct-http | `packages/providers/src/kickassanime/direct.ts`  |
+| `allanime`      | anime         | direct-http | `packages/providers/src/allmanga/direct.ts`      |
+| `hianime`       | anime         | direct-http | `packages/providers/src/hianime/direct.ts`       |
+| `miruro`        | anime         | direct-http | `packages/providers/src/miruro/direct.ts`        |
+| `anilight`      | anime         | direct-http | `packages/providers/src/anilight/direct.ts`      |
+| `anidap`        | anime         | direct-http | `packages/providers/src/anidap/direct.ts`        |
+| `animeparadise` | anime         | direct-http | `packages/providers/src/animeparadise/direct.ts` |
+| `youtube`       | video         | direct-http | `packages/providers/src/youtube/direct.ts`       |
 
 ### Anime catalog identity
 
@@ -999,7 +990,7 @@ continuations (AoT's `Season 3 Part 2` is not season 4). The contract:
 Per-adapter verdicts: **allmanga** — same contract when its
 entry mapping lands; **miruro** — already AniList-keyed, nothing needed;
 **hianime** — episode catalogs are season-flat, verdict: not applicable;
-**vidlink/videasy/youtube** — TMDB/movie lanes, not applicable.
+**vidlink/youtube** — TMDB/movie lanes, not applicable; the retired videasy adapter is no longer applicable either.
 
 ### Title identity persistence contract
 
@@ -1019,7 +1010,7 @@ Default hot path prefers provider-native episode titles:
 
 All active providers implement `CoreProviderModule` with `resolve(input, context) → ProviderResolveResult`. Resolution flows through `ProviderEngine` which handles retry, timeout, and fallback. Candidate providers can live in `packages/providers` or `.reference/experiments`, but they are not registered in `apps/cli/src/container/bootstrap-providers.ts` until they pass the quality gate.
 
-`vidking` remains accepted as a legacy config/cache alias for `videasy`.
+`vidking` remains a recognized legacy id only so persisted config can be migrated off the retired `videasy` adapter; it is not selectable.
 
 Legacy Playwright providers live under `.archive/legacy/apps/cli/src/providers/` as reference-only code.
 For current beta publish scope, Playwright is not a required runtime dependency.
@@ -1035,7 +1026,7 @@ never helps; the name has to resolve correctly the first time.
 - **One resolver per session**, `createDohResolver` in
   `packages/core/src/doh-resolver.ts`, built by
   `createProviderDnsResolver` in `apps/cli/src/container/bootstrap-providers.ts`
-  and gated on the live `providerDns` setting (default `doh`) plus
+  and gated on the live `providerDns` setting (default `system`; `doh` is opt-in) plus
   `KUNAI_DOH_DISABLE=1`. It queries Cloudflare's IP-literal endpoints
   (`1.1.1.1`, then `1.0.0.1`), caches answers for their TTL (30 s to 10 min),
   shares concurrent lookups, and opens a 10-minute breaker after two

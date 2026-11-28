@@ -10,7 +10,7 @@ import {
 } from "@/services/catalog/catalog-source-ledger";
 import { observeOnlineIfBound } from "@/services/network/network-observation";
 import { classifyNetworkFailure } from "@/services/network/NetworkStatus";
-import { VIDEASY_DB_BASE, VIDEASY_DB_BASES } from "@kunai/providers";
+import { TMDB_CATALOG_MIRROR_BASE, TMDB_CATALOG_MIRROR_BASES } from "@kunai/providers";
 import { isJsonObject, type JsonValue } from "@kunai/types";
 
 import {
@@ -20,7 +20,7 @@ import {
   type TmdbMirrorBudgetPolicy,
 } from "./tmdb-host-failure";
 
-export { VIDEASY_DB_BASE as TMDB_PROXY_BASE };
+export { TMDB_CATALOG_MIRROR_BASE as TMDB_PROXY_BASE };
 
 export const TMDB_DIRECT_BASE = "https://api.themoviedb.org/3";
 /**
@@ -31,12 +31,11 @@ export const TMDB_DIRECT_BASE = "https://api.themoviedb.org/3";
  */
 export const TMDB_ALT_BASE = "https://api.tmdb.org/3";
 /**
- * Borrowed public TMDB key (the luffy reference project's). It is not Kunai's:
- * its owner can revoke it at any time, which would take direct-TMDB search,
- * trending and recommendations down for every install at once. Kept only as
- * the last resort until a Kunai key is injected at build time.
+ * No borrowed public TMDB key ships in the tree. Direct TMDB needs either the
+ * user's own credential or Kunai's release-injected `KUNAI_BUNDLED_TMDB_API_KEY`;
+ * without one the keyless catalog mirrors are the only catalog lane.
  */
-export const LEGACY_PUBLIC_TMDB_API_KEY: string | null = "653bb8af90162bd98fc7ee32bcbbfb3d";
+export const LEGACY_PUBLIC_TMDB_API_KEY: string | null = null;
 
 /**
  * Which TMDB credential direct requests use, in order:
@@ -45,7 +44,7 @@ export const LEGACY_PUBLIC_TMDB_API_KEY: string | null = "653bb8af90162bd98fc7ee
  *    sends requests to TMDB itself first — nothing in between depends on Kunai.
  * 2. `KUNAI_BUNDLED_TMDB_API_KEY` — Kunai's key, inlined at release build time
  *    when CI provides `KUNAI_TMDB_BUILD_KEY` (see `RELEASE_DEFINE`).
- * 3. The legacy borrowed key, while it remains shipped.
+ * 3. Nothing. No borrowed third-party key ships.
  *
  * A user key TMDB rejects (401) is set aside for {@link USER_KEY_REJECTED_RETRY_MS}
  * and the shipped key serves meanwhile, so a typo never takes the catalog down.
@@ -106,10 +105,9 @@ export function resolveTmdbApiKey(
 }
 
 /**
- * The key Kunai itself ships: the build-time Kunai key, else the legacy key
- * while it remains here. The nullable seam is deliberate: retiring the legacy
- * key is changing the constant above to `null`; the routing below already
- * understands the resulting `none` credential instead of treating an empty key as real.
+ * The key Kunai itself ships: the build-time Kunai key, or `none` when the
+ * release secret was not injected. No borrowed fallback remains; the routing
+ * below treats `none` as keyless rather than sending an empty credential.
  */
 export function shippedTmdbApiKey(
   legacyKey: string | null = LEGACY_PUBLIC_TMDB_API_KEY,
@@ -159,7 +157,7 @@ const SESSION_CACHE_MAX = 500;
  * different DNS names so hostname-targeted interference cannot take out the
  * whole lane.
  */
-const TMDB_PROXY_HOSTS: readonly TmdbHost[] = VIDEASY_DB_BASES.map((base) => ({
+const TMDB_PROXY_HOSTS: readonly TmdbHost[] = TMDB_CATALOG_MIRROR_BASES.map((base) => ({
   base,
   needsApiKey: false,
 }));
@@ -365,6 +363,7 @@ export async function fetchTmdbJsonCached(
   path: string,
   signal?: AbortSignal,
   timeoutMs = DEFAULT_TIMEOUT_MS,
+  resolveCredential: () => TmdbApiKeyResolution = resolveTmdbApiKey,
 ): Promise<JsonValue> {
   const normalized = normalizePath(path);
   const now = Date.now();
@@ -380,7 +379,7 @@ export async function fetchTmdbJsonCached(
       const durable = isDurableTmdbPath(normalized) ? durableTmdbCache : null;
       let value: JsonValue;
       try {
-        value = await fetchTmdbJsonWithFallback(normalized, upstream, timeoutMs);
+        value = await fetchTmdbJsonWithFallback(normalized, upstream, timeoutMs, resolveCredential);
       } catch (error) {
         // Every host is unreachable: serve the last good answer for this exact
         // request. A definitive 4xx is TMDB's real answer and is never masked.
@@ -655,7 +654,13 @@ export async function fetchTmdbJsonWithFallback(
   } finally {
     if (probing) halfOpenProbeInFlight = false;
   }
-  throw lastError ?? new Error("no TMDB hosts available");
+  const error = lastError ?? new Error("no TMDB hosts available");
+  if (resolveCredential().key === "") {
+    throw new Error(
+      `${error.message}; no usable TMDB API key is configured for direct TMDB fallback`,
+    );
+  }
+  throw error;
 }
 
 export function isTmdbNetworkError(error: unknown): boolean {

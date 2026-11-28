@@ -33,7 +33,6 @@ export {
 } from "./shared/anidb-identity";
 export * from "./shared";
 export * from "./stremio-addon";
-export * from "./videasy";
 export * from "./vidbolt/direct";
 export * from "./vidbolt/manifest";
 export * from "./vidlink/direct";

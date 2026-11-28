@@ -35,6 +35,7 @@ describe("production provider defaults", () => {
     );
     const ids = modules.map((module) => module.providerId);
     expect(ids).not.toContain("anidb");
+    expect(ids).not.toContain("videasy");
   });
 
   test("every configured lane default is a registered production module", async () => {
@@ -119,7 +120,6 @@ describe("production provider defaults", () => {
       "movy",
       "rivestream",
       "vidbolt",
-      "videasy",
       "vidlink",
       "vidrock",
       "youtube",

@@ -40,14 +40,9 @@ export const DEFAULT_YOUTUBE_EXTRACTOR_ARGS = "youtube:player_client=visionos,we
 
 export const DEFAULT_CONFIG: KitsuneConfig = {
   defaultMode: "series",
-  // Series automatic lane (2026-09-27): VidLink leads. The videasy.to domain
-  // has rotted — api.videasy.to (the provider's TMDB-mirror DB and legacy
-  // endpoint host) no longer resolves at DNS, so title-metadata enrichment
-  // depends on the mirror chain. The wings stream endpoints on
-  // api.speedracelight.com answered CF 502 from 2026-09-21 and every player
-  // host (player.videasy.to, cineby.at, cineplay.to) is unreachable — Videasy
-  // stays registered and last in the order so an upstream revival needs no
-  // code change.
+  // Series automatic lane: VidLink leads. Videasy was retired from the
+  // production roster in revision 13 after its stream deployment shut down;
+  // the catalog mirrors are metadata infrastructure, not the scraper.
   provider: "vidlink",
   // HiAnime leads the anime lane. AniDB was removed from the production roster
   // when anidb.app began redirecting to an unrelated site (HTTP 302 to
@@ -56,23 +51,9 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   animeProvider: "hianime",
   youtubeProvider: "youtube",
   // `createProviderPrioritySnapshot` prepends `provider` to this array, so it
-  // holds the *rest* of the order — not the lane default. Rivestream leads the
-  // rest (twelve-service local cycle behind the shared resolve gate, so one
-  // dead mirror costs a candidate, not the lane); VidRock follows (multi-lane
-  // AES-GCM payloads behind the direct-stream gate). Movy is named explicitly
-  // ahead of Videasy: unlisted it floated behind a provider whose stream
-  // upstream is gone. Videasy
-  // stays named and last rather than floating: its session/turnstile path and
-  // rotted `videasy.to` domain make it the fallback, not the lead — registered,
-  // not removed.
-  // Revision 8 (2026-11-26 live runs, two each): Movy resolved and streamed;
-  // Rivestream timed out and VidRock's streams answered 502 every time, so Movy
-  // now follows VidLink and the failing pair sits behind it. Revision 9 appends
-  // VidBolt at the end until future live sweeps earn promotion.
-  // Revision 10 appends FileSuN (verified on the 2026-11-27 intake: direct
-  // *.vmpx.online HLS behind Atlantic's public lookup) as another tail
-  // fallback until future live sweeps earn promotion.
-  providerPriority: ["movy", "rivestream", "vidrock", "videasy", "vidbolt", "filesun"],
+  // holds the *rest* of the order — not the lane default. Revision 13 retires
+  // Videasy; the remaining order keeps the verified fallbacks ahead of the tail.
+  providerPriority: ["movy", "rivestream", "vidrock", "vidbolt", "filesun"],
   // Ordering, not an allowlist: every registered anime module stays reachable.
   // `createProviderPrioritySnapshot` prepends `animeProvider`, so this array
   // holds the *rest* of the order and must not repeat the lane default.
@@ -110,7 +91,8 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   // Revision 10 appends FileSuN to the series tail; the anime lane is unchanged.
   // Revision 11 appends AnimeParadise to the anime tail; the series lane is unchanged.
   // Revision 12 moves AllManga to the end of the anime fallback order.
-  providerDefaultsRevision: 12,
+  // Revision 13 retires Videasy from production and drops it from shipped defaults.
+  providerDefaultsRevision: 13,
   disabledProviders: [],
   stremioAddons: [],
   experimentalStremioAddons: false,
@@ -177,7 +159,7 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   autoCleanupWatched: false,
   recoveryMode: "guided",
   startupPriority: DEFAULT_STARTUP_PRIORITY,
-  providerDns: "doh",
+  providerDns: "system",
   hdrMode: "auto",
   mpvHwdec: "mpv-default",
   mpvAvsyncRecovery: true,

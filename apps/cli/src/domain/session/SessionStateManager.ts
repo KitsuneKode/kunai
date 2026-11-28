@@ -33,7 +33,7 @@ export interface SessionStateManagerDeps {
 
 export class SessionStateManagerImpl implements SessionStateManager {
   private state: SessionState = createInitialState(
-    "videasy",
+    "movy",
     "allanime",
     {
       anime: { audio: "original", subtitle: "en" },

@@ -179,6 +179,21 @@ jobs:
           mkdir -p artifacts/gates
           bun run ci 2>&1 | tee artifacts/gates/repository.log
 
+      - name: TMDB build key guard
+        env:
+          KUNAI_TMDB_BUILD_KEY: ${{ secrets.KUNAI_TMDB_BUILD_KEY }}
+        run: |
+          set -euo pipefail
+          KEY="${KUNAI_TMDB_BUILD_KEY//[[:space:]]/}"
+          if [[ -z "$KEY" ]]; then
+            echo "::error::KUNAI_TMDB_BUILD_KEY is not configured. Add the secret to the repository or release-production environment before running a release candidate; without it release binaries ship without a direct-TMDB credential."
+            exit 1
+          fi
+          if [[ ! "$KEY" =~ ^[A-Za-z0-9]{16,64}$ ]]; then
+            echo "::error::KUNAI_TMDB_BUILD_KEY must be a 16-64 character alphanumeric TMDB v3 API key; the candidate build would otherwise silently omit it."
+            exit 1
+          fi
+
       - name: Package gate
         env:
           KUNAI_TMDB_BUILD_KEY: ${{ secrets.KUNAI_TMDB_BUILD_KEY }}
@@ -196,7 +211,7 @@ jobs:
       - name: Build all release binaries
         env:
           # Kunai's own TMDB key, inlined by RELEASE_DEFINE (bundledTmdbKeyDefine).
-          # Unset or malformed → the build falls back to the legacy key.
+          # The TMDB build key guard above fails the candidate when it is absent or malformed.
           KUNAI_TMDB_BUILD_KEY: ${{ secrets.KUNAI_TMDB_BUILD_KEY }}
         run: bunx turbo run build:binaries --filter=@kitsunekode/kunai -- --jobs 2
 

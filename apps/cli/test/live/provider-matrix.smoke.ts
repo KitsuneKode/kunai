@@ -29,13 +29,6 @@ type MatrixEntry = {
 
 const MATRIX: readonly MatrixEntry[] = [
   {
-    provider: "videasy",
-    command: ["bun", "test/live/videasy-bloodhounds.smoke.ts"],
-    playbackCommand: ["bun", "test/live/mpv-playback.smoke.ts", "videasy"],
-    media: "series",
-    fixture: "Dutton Ranch S01E01 (Neon Phase A)",
-  },
-  {
     provider: "rivestream",
     command: ["bun", "-e", "await import('./test/live/rivestream-breakingbad.smoke.ts')"],
     playbackCommand: ["bun", "test/live/mpv-playback.smoke.ts", "rivestream"],

@@ -4,7 +4,7 @@
 // Public entry point: fetchTitleDetail(id, type, signal?)
 //   → Promise<TitleDetail>
 //
-// Fetches from TMDB (via db.videasy.to proxy with direct-API fallback) and
+// Fetches from TMDB (via the TMDB mirror chain with direct-API fallback) and
 // AniList in parallel, merges the results into the frozen TitleDetail contract
 // defined in domain/catalog/title-detail.ts, and caches the outcome so
 // repeated calls within a session are free.

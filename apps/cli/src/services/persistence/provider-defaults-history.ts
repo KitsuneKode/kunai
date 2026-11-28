@@ -214,13 +214,13 @@ const INHERITED_SERIES_DEFAULTS: readonly {
     provider: "vidlink",
     priorities: [["movy", "rivestream", "vidrock", "videasy", "vidbolt"]],
   },
-  // Revision 10 shipped the FileSuN tail. Revision 11 changes only the anime
-  // lane, so this pair still migrates.
-  {
-    revision: 10,
+  // Revision 10 shipped the FileSuN tail. Revisions 11-12 changed only the
+  // anime lane, so this pair still migrates. Revision 13 retires Videasy.
+  ...[10, 11, 12].map((revision) => ({
+    revision,
     provider: "vidlink",
     priorities: [["movy", "rivestream", "vidrock", "videasy", "vidbolt", "filesun"]],
-  },
+  })),
 ];
 
 /**

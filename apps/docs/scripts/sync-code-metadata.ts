@@ -39,7 +39,6 @@ type CliOptionMetadata = {
 };
 
 const PROVIDER_MODULE_DIR: Record<string, string> = {
-  videasyProviderModule: "videasy",
   vidlinkProviderModule: "vidlink",
   rivestreamProviderModule: "rivestream",
   movyProviderModule: "movy",
@@ -71,7 +70,6 @@ const PROVIDER_ID_CONSTANTS: Record<string, string> = {
   VIDBOLT_PROVIDER_ID: "vidbolt",
   FILESUN_PROVIDER_ID: "filesun",
   ANIMEPARADISE_PROVIDER_ID: "animeparadise",
-  VIDEOSY_PROVIDER_ID: "videasy",
   VIDLINK_PROVIDER_ID: "vidlink",
   YOUTUBE_PROVIDER_ID: "youtube",
 };

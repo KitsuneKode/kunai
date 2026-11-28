@@ -5,6 +5,7 @@ import {
   clearTmdbSessionCache,
   fetchTmdbJsonWithFallback,
   isPlausibleTmdbCredential,
+  LEGACY_PUBLIC_TMDB_API_KEY,
   resolveTmdbApiKey,
   setTmdbUserKeySource,
   shippedTmdbApiKey,
@@ -64,6 +65,13 @@ afterEach(() => {
   clearTmdbSessionCache();
 });
 
+describe("the shipped TMDB credential", () => {
+  test("ships no borrowed public legacy key", () => {
+    expect(LEGACY_PUBLIC_TMDB_API_KEY).toBeNull();
+    expect(resolveTmdbApiKey({})).toMatchObject({ key: "", source: "none" });
+  });
+});
+
 describe("the user's own TMDB key", () => {
   test("v3 keys and v4 read tokens are told apart; junk is not a credential", () => {
     expect(classifyTmdbCredential(V3_KEY)).toBe("api-key");
@@ -104,13 +112,10 @@ describe("the user's own TMDB key", () => {
       isDirect(url) ? new Response("{}", { status: 401 }) : Response.json({ via: "mirror" }),
     );
     expect(await fetchTmdbJsonWithFallback("/movie/550")).toEqual({ via: "mirror" });
-    // The refused user key is sent once; the other keyed host gets the shipped
-    // key (refused here too), and then a keyless mirror answers.
+    // The refused user key is sent once. With no shipped credential there is no
+    // second keyed attempt; a keyless mirror answers instead.
     const keyed = seen.filter((request) => isDirect(request.url));
-    expect(keyed.map((request) => request.url.includes(`api_key=${V3_KEY}`))).toEqual([
-      true,
-      false,
-    ]);
+    expect(keyed.map((request) => request.url.includes(`api_key=${V3_KEY}`))).toEqual([true]);
     expect(tmdbCredentialStatus()).toMatchObject({
       userKeyRejected: true,
       active: { source: expect.not.stringMatching(/^user$/) },
@@ -122,7 +127,8 @@ describe("the user's own TMDB key", () => {
     expect(resolveTmdbApiKey({}).source).toBe("user");
   });
 
-  test("after a user key is refused, the other TMDB host is tried with the shipped key", async () => {
+  test("after a user key is refused, the other TMDB host is tried with the bundled key", async () => {
+    process.env.KUNAI_BUNDLED_TMDB_API_KEY = "abcdef0123456789abcdef0123456789";
     setTmdbUserKeySource(() => V3_KEY);
     const seen = serve((url) => {
       if (!isDirect(url)) return new Response("down", { status: 503 });
@@ -223,7 +229,7 @@ describe("the bundled Kunai TMDB key", () => {
 
     await expect(
       fetchTmdbJsonWithFallback("/movie/550", undefined, 6_000, () => shippedTmdbApiKey(null)),
-    ).rejects.toThrow();
+    ).rejects.toThrow("no usable TMDB API key is configured for direct TMDB fallback");
     expect(seen.some((request) => isDirect(request.url))).toBe(false);
     expect(seen.length).toBeGreaterThan(0);
   });

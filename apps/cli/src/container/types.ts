@@ -62,7 +62,6 @@ import type { ProviderEndpointHealthService } from "../services/playback/Provide
 import type { SourceInventoryService } from "../services/playback/SourceInventoryService";
 import type { TitlePlaybackSourceService } from "../services/playback/TitlePlaybackSourceService";
 import type { TitleProviderHealthService } from "../services/playback/TitleProviderHealthService";
-import type { VideasyLazySourceProbeService } from "../services/playback/VideasyLazySourceProbeService";
 import type { DurablePlaylistService } from "../services/playlists/DurablePlaylistService";
 import type { PresenceService } from "../services/presence/PresenceService";
 import type { ProviderRegistry } from "../services/providers/ProviderRegistry";
@@ -117,7 +116,6 @@ export interface Container {
   readonly resolveTraceSink: ResolveTraceSink;
   readonly episodePlaybackSelection: EpisodePlaybackSelectionService;
   readonly titlePlaybackSource: TitlePlaybackSourceService;
-  readonly videasyLazySourceProbe: VideasyLazySourceProbeService;
   readonly playbackResolveWork: PlaybackResolveWorkService;
   readonly featureFlags: AttentionFeatureFlags;
   readonly providerHealth: ProviderHealthRepository;

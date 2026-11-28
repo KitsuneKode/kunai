@@ -20,11 +20,12 @@ For the short statement of what leaves your machine, see
 
 ## Provider Lookups
 
-To reach providers on networks that block them by DNS, Kunai asks Cloudflare's
-DNS-over-HTTPS service (`1.1.1.1`) for the addresses of provider sites. That
-lookup carries only the site name, never what you are watching. Video hosts,
-local addresses and proxied requests use your normal DNS. Turn it off in
-**Settings › Sources › DNS-over-HTTPS** or with `KUNAI_DOH_DISABLE=1`.
+Provider DNS-over-HTTPS is **off by default**. If you enable it, Kunai asks
+Cloudflare's DNS-over-HTTPS service (`1.1.1.1`) for the addresses of provider
+sites. That lookup carries only the site name, never what you are watching.
+Video hosts, local addresses and proxied requests use your normal DNS. Turn it
+on or off in **Settings › Sources › DNS-over-HTTPS**; `KUNAI_DOH_DISABLE=1`
+forces it off.
 
 ## Catalog Lookup Routing
 
@@ -34,10 +35,10 @@ TMDB. Kunai chooses the host order from the credential available:
 - **Your own TMDB key or Kunai's bundled release key:** ask TMDB directly first,
   using the official host and its same-API alias, then fall back to the keyless
   mirrors when the direct hosts are unavailable.
-- **No user or bundled key:** ask the keyless third-party mirrors first. Direct
-  TMDB remains a fallback only while a legacy borrowed public key is still
-  shipped; that borrowed key is not treated as a real Kunai credential, so the
-  order stays mirror-first until a user or bundled key exists.
+- **No user or bundled key:** ask the keyless third-party mirrors. No borrowed
+  public TMDB key ships, so direct TMDB is not attempted without a credential;
+  if the mirrors cannot answer, Kunai says that no TMDB key is configured for
+  the direct fallback.
 
 Credentials are never sent to the mirrors. A v3 `api_key` query value or a v4
 Bearer token appears only on direct TMDB requests. Mirror requests carry no TMDB
