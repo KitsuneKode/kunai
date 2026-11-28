@@ -211,10 +211,13 @@ describe("release workflow candidate-before-publication contract", () => {
     const metadata = extractWorkflowJob(release, "metadata");
     const status = metadata.indexOf("scripts/set-release-status.ts");
     const regen = metadata.indexOf("bun run release:notes\n");
+    const sync = metadata.indexOf("apps/docs/scripts/sync-repo-content.ts");
     const guard = metadata.indexOf("bun run release:notes:check");
     expect(status).toBeGreaterThan(-1);
     expect(regen).toBeGreaterThan(status);
-    expect(guard).toBeGreaterThan(regen);
+    // The docs sync reads the notes, so it must run after they are regenerated.
+    expect(sync).toBeGreaterThan(regen);
+    expect(guard).toBeGreaterThan(sync);
   });
 
   test("registry verify and public smoke steps run npm outside the repo", () => {
