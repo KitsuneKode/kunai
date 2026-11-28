@@ -4,6 +4,10 @@ html:has(.kunai-home) body {
   background-color: #0b0b0a;
 }
 
+html:has(.kunai-home):not(.dark) body {
+  background-color: #fffaf4;
+}
+
 .kunai-home,
 .kunai-drawer-stage,
 .kunai-drawer-scrim {
@@ -48,6 +52,37 @@ html:has(.kunai-home) body {
 
   /* Scoped display weight: 400 keeps Cormorant hairlines razor-sharp on carbon */
   --kunai-weight-display: 400;
+}
+
+/* Paper Sakura inversion of the same ink-stone architecture. Text tokens are
+   deliberately conservative: every body level is AA on every surface it touches. */
+html:not(.dark) .kunai-home,
+html:not(.dark) .kunai-drawer-stage,
+html:not(.dark) .kunai-drawer-scrim {
+  --home-well: #f7f1ea;
+  --home-ground: #fffaf4;
+  --home-band: #f6efe7;
+  --home-raise-1: #fffdfa;
+  --home-raise-2: #ffffff;
+  --home-raise-3: #f2e9e0;
+  --home-raise-4: #e7dbcf;
+  --home-text-1: #171411;
+  --home-text-2: #4f4942;
+  --home-text-3: #5f5850;
+  --home-text-4: #6c645a;
+  --home-hair: rgb(54 38 28 / 0.14);
+  --home-hair-strong: rgb(54 38 28 / 0.22);
+  --home-specular: inset 0 1px 0 rgb(255 255 255 / 0.72);
+  --home-line-control: #6f675e;
+  --home-lane-anime: #8c2ea8;
+  --home-lane-series: #087777;
+  --home-lane-movie: #806000;
+  --home-lane-yt: #075985;
+  --home-lane-kunai: #a72e57;
+  --home-float:
+    inset 0 0 0 1px var(--home-hair-strong), var(--home-specular),
+    0 4px 12px -4px rgb(63 38 48 / 0.12), 0 18px 40px -12px rgb(63 38 48 / 0.2);
+  --home-float-hi: var(--home-float), 0 36px 76px -22px rgb(63 38 48 / 0.22);
 }
 
 .kunai-home {

@@ -33,13 +33,16 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   interactiveWidget: "resizes-content",
-  themeColor: "#0b0b0a",
-  colorScheme: "dark",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#fffaf4" },
+    { media: "(prefers-color-scheme: dark)", color: "#0b0b0a" },
+  ],
+  colorScheme: "light dark",
 };
 
 export default function RootLayout({ children }: { readonly children: ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning className={`dark ${fontClassNames}`}>
+    <html lang="en" suppressHydrationWarning className={fontClassNames}>
       <body className="bg-fd-background text-fd-foreground flex min-h-screen flex-col antialiased">
         <RootProvider
           search={{
@@ -55,8 +58,8 @@ export default function RootLayout({ children }: { readonly children: ReactNode 
             },
           }}
           theme={{
-            forcedTheme: "dark",
-            enableSystem: false,
+            defaultTheme: "system",
+            enableSystem: true,
           }}
         >
           <TooltipProvider>{children}</TooltipProvider>

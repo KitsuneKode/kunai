@@ -66,15 +66,15 @@ export function HomeBento({ highlights, providers }: HomeBentoProps) {
 
       <Tile
         className="md:col-span-5"
-        label="Direct providers"
-        detail={byLabel.get("Direct providers")}
+        label="Add-ons are the way forward"
+        detail={byLabel.get("Add-ons are the way forward")}
       >
         <p className="mt-5 flex items-baseline gap-3">
           <span className="font-sans text-5xl leading-none font-semibold text-[var(--home-text-1)] tabular-nums">
             {providers.length}
           </span>
           <span className="text-sm text-[var(--home-text-3)]">
-            adapters, resolved on your machine
+            transitional built-in adapters in v0.4.0
           </span>
         </p>
         <ul className="m-0 mt-5 flex list-none flex-wrap gap-1.5 p-0">
