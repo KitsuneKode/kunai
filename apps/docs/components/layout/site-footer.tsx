@@ -53,6 +53,7 @@ const TRUST_LINKS: readonly FooterLink[] = [
   { href: "/privacy", label: "Privacy" },
   { href: "/docs/users/reliability-and-privacy", label: "Reliability & data" },
   { href: "/docs/users/supported-and-unsupported#disclaimer", label: "Disclaimer" },
+  { href: "/takedown", label: "Takedown" },
   { href: docsGithubIssuesUrl(), label: "Report an issue", external: true },
   { href: docsGithubRepoUrl(), label: "GitHub", external: true },
   {
