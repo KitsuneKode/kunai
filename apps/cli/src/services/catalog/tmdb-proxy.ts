@@ -363,6 +363,7 @@ export async function fetchTmdbJsonCached(
   path: string,
   signal?: AbortSignal,
   timeoutMs = DEFAULT_TIMEOUT_MS,
+  resolveCredential: () => TmdbApiKeyResolution = resolveTmdbApiKey,
 ): Promise<JsonValue> {
   const normalized = normalizePath(path);
   const now = Date.now();
@@ -378,7 +379,7 @@ export async function fetchTmdbJsonCached(
       const durable = isDurableTmdbPath(normalized) ? durableTmdbCache : null;
       let value: JsonValue;
       try {
-        value = await fetchTmdbJsonWithFallback(normalized, upstream, timeoutMs);
+        value = await fetchTmdbJsonWithFallback(normalized, upstream, timeoutMs, resolveCredential);
       } catch (error) {
         // Every host is unreachable: serve the last good answer for this exact
         // request. A definitive 4xx is TMDB's real answer and is never masked.

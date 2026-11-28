@@ -14,6 +14,15 @@ import {
 
 import { bundledTmdbKeyDefine } from "../../../../scripts/build-shared";
 
+/** The retired legacy credential shape, kept as a resolver fixture for the mirror/direct fallback tests. */
+function legacyCredential() {
+  return { key: "0123456789abcdef0123456789abcdef", source: "legacy", kind: "api-key" } as const;
+}
+
+function fetchWithLegacyKey(path: string) {
+  return fetchTmdbJsonCached(path, undefined, 6_000, legacyCredential);
+}
+
 // Hostname comparison, not a substring check: `"api.themoviedb.org"` inside a
 // URL is a substring match that `api.themoviedb.org.attacker.example` also
 // satisfies, which is exactly what CodeQL flags here.
@@ -83,8 +92,8 @@ describe("fetchTmdbJsonCached", () => {
     );
 
     const [first, second] = await Promise.all([
-      fetchTmdbJsonCached("/movie/1"),
-      fetchTmdbJsonCached("/movie/1"),
+      fetchWithLegacyKey("/movie/1"),
+      fetchWithLegacyKey("/movie/1"),
     ]);
 
     expect(first).toEqual({ ok: true });
@@ -105,8 +114,8 @@ describe("fetchTmdbJsonCached", () => {
       { preconnect: originalFetch.preconnect },
     );
 
-    const first = await fetchTmdbJsonCached("/tv/2");
-    const second = await fetchTmdbJsonCached("/tv/2");
+    const first = await fetchWithLegacyKey("/tv/2");
+    const second = await fetchWithLegacyKey("/tv/2");
 
     expect(first).toEqual({ count: 1 });
     expect(second).toEqual({ count: 1 });
@@ -134,8 +143,8 @@ describe("fetchTmdbJsonCached", () => {
       { preconnect: originalFetch.preconnect },
     );
 
-    await expect(fetchTmdbJsonCached("/movie/1")).resolves.toEqual({ ok: true });
-    await expect(fetchTmdbJsonCached("/tv/2")).resolves.toEqual({ ok: true });
+    await expect(fetchWithLegacyKey("/movie/1")).resolves.toEqual({ ok: true });
+    await expect(fetchWithLegacyKey("/tv/2")).resolves.toEqual({ ok: true });
 
     // Two proxy mirrors, each paid exactly once.
     expect(urls.filter((url) => !isTmdbApiUrl(url))).toHaveLength(2);
@@ -158,14 +167,14 @@ describe("fetchTmdbJsonCached", () => {
       { preconnect: originalFetch.preconnect },
     );
 
-    await expect(fetchTmdbJsonCached("/movie/1")).resolves.toEqual({ ok: true });
+    await expect(fetchWithLegacyKey("/movie/1")).resolves.toEqual({ ok: true });
     // both proxy mirrors + the canonical host dead → the alias answered.
     expect(urls).toHaveLength(4);
     expect(isTmdbAltUrl(urls[3]!)).toBe(true);
 
     // Breakers stick: the next call goes straight to the surviving host.
     urls.length = 0;
-    await expect(fetchTmdbJsonCached("/tv/2")).resolves.toEqual({ ok: true });
+    await expect(fetchWithLegacyKey("/tv/2")).resolves.toEqual({ ok: true });
     expect(urls).toHaveLength(1);
     expect(isTmdbAltUrl(urls[0]!)).toBe(true);
   });
@@ -189,14 +198,14 @@ describe("fetchTmdbJsonCached", () => {
     );
 
     // The network is down: every host fails once and enters its breaker.
-    await expect(fetchTmdbJsonCached("/movie/1")).rejects.toThrow();
+    await expect(fetchWithLegacyKey("/movie/1")).rejects.toThrow();
     expect(urls).toHaveLength(4);
 
     // The network is back. The old walker skipped every host and threw
     // without a request for five minutes; the probe recovers immediately.
     up = true;
     urls.length = 0;
-    await expect(fetchTmdbJsonCached("/movie/2")).resolves.toEqual({ ok: true });
+    await expect(fetchWithLegacyKey("/movie/2")).resolves.toEqual({ ok: true });
     expect(urls).toHaveLength(1);
   });
 
@@ -214,7 +223,7 @@ describe("fetchTmdbJsonCached", () => {
       },
       { preconnect: originalFetch.preconnect },
     );
-    await expect(fetchTmdbJsonCached("/movie/1")).rejects.toThrow();
+    await expect(fetchWithLegacyKey("/movie/1")).rejects.toThrow();
     up = true;
     requests = 0;
     const settled = await Promise.allSettled(
@@ -227,11 +236,11 @@ describe("fetchTmdbJsonCached", () => {
     // goes straight through instead of waiting out the window.
     clearTmdbSessionCache();
     up = false;
-    await expect(fetchTmdbJsonCached("/movie/2")).rejects.toThrow();
+    await expect(fetchWithLegacyKey("/movie/2")).rejects.toThrow();
     up = true;
-    await expect(fetchTmdbJsonCached("/missing")).rejects.toThrow("404");
+    await expect(fetchWithLegacyKey("/missing")).rejects.toThrow("404");
     requests = 0;
-    await expect(fetchTmdbJsonCached("/movie/3")).resolves.toEqual({ ok: true });
+    await expect(fetchWithLegacyKey("/movie/3")).resolves.toEqual({ ok: true });
     expect(requests).toBe(1);
   });
 
@@ -244,15 +253,15 @@ describe("fetchTmdbJsonCached", () => {
       },
       { preconnect: originalFetch.preconnect },
     );
-    await expect(fetchTmdbJsonCached("/movie/1")).rejects.toThrow();
+    await expect(fetchWithLegacyKey("/movie/1")).rejects.toThrow();
     // First half-open probe fails…
     requests = 0;
-    await expect(fetchTmdbJsonCached("/movie/2")).rejects.toThrow();
+    await expect(fetchWithLegacyKey("/movie/2")).rejects.toThrow();
     expect(requests).toBe(1);
     // …so the next requests in the window cost no network at all.
     requests = 0;
-    await expect(fetchTmdbJsonCached("/movie/3")).rejects.toThrow("recovery probe pending");
-    await expect(fetchTmdbJsonCached("/movie/4")).rejects.toThrow("recovery probe pending");
+    await expect(fetchWithLegacyKey("/movie/3")).rejects.toThrow("recovery probe pending");
+    await expect(fetchWithLegacyKey("/movie/4")).rejects.toThrow("recovery probe pending");
     expect(requests).toBe(0);
   });
 
@@ -270,7 +279,7 @@ describe("fetchTmdbJsonCached", () => {
       { preconnect: originalFetch.preconnect },
     );
 
-    await expect(fetchTmdbJsonCached("/movie/1")).rejects.toThrow("404");
+    await expect(fetchWithLegacyKey("/movie/1")).rejects.toThrow("404");
     // Same upstream data on every host — a 404 resolves identically
     // everywhere, so only the first host was asked.
     expect(urls).toHaveLength(1);
@@ -293,7 +302,7 @@ describe("fetchTmdbJsonCached", () => {
       { preconnect: originalFetch.preconnect },
     );
 
-    await expect(fetchTmdbJsonCached("/movie/1")).resolves.toEqual({ ok: true });
+    await expect(fetchWithLegacyKey("/movie/1")).resolves.toEqual({ ok: true });
     expect(urls).toHaveLength(4);
     expect(isTmdbAltUrl(urls[3]!)).toBe(true);
   });
@@ -323,7 +332,7 @@ describe("fetchTmdbJsonCached", () => {
 
     // The next caller still earns the proxy attempt — aborts are not evidence
     // the proxy is down.
-    await expect(fetchTmdbJsonCached("/tv/2")).resolves.toEqual({ ok: true });
+    await expect(fetchWithLegacyKey("/tv/2")).resolves.toEqual({ ok: true });
     expect(urls.some((url) => !isTmdbApiUrl(url))).toBe(true);
   });
 
@@ -385,7 +394,7 @@ describe("mirror host failures fall through to direct TMDB", () => {
         ? Response.json({ via: "direct" })
         : new Response("denied", { status: 401, headers: { "content-type": "text/plain" } }),
     );
-    await expect(fetchTmdbJsonCached("/movie/401")).resolves.toEqual({ via: "direct" });
+    await expect(fetchWithLegacyKey("/movie/401")).resolves.toEqual({ via: "direct" });
     const mirrors = seen.filter((request) => !isDirectHost(request.url));
     expect(mirrors.length).toBeGreaterThan(0);
     for (const request of mirrors) {
@@ -395,7 +404,7 @@ describe("mirror host failures fall through to direct TMDB", () => {
     expect(seen.some((request) => isTmdbApiUrl(request.url))).toBe(true);
 
     seen.length = 0;
-    await expect(fetchTmdbJsonCached("/movie/401-next")).resolves.toEqual({ via: "direct" });
+    await expect(fetchWithLegacyKey("/movie/401-next")).resolves.toEqual({ via: "direct" });
     expect(seen.every((request) => isDirectHost(request.url))).toBe(true);
   });
 
@@ -408,7 +417,7 @@ describe("mirror host failures fall through to direct TMDB", () => {
             headers: { "content-type": "text/html" },
           }),
     );
-    await expect(fetchTmdbJsonCached("/movie/403")).resolves.toEqual({ via: "direct" });
+    await expect(fetchWithLegacyKey("/movie/403")).resolves.toEqual({ via: "direct" });
     for (const request of seen.filter((entry) => !isDirectHost(entry.url))) {
       expect(request.url).not.toContain("api_key=");
       expect(request.authorization).toBeNull();
@@ -416,7 +425,7 @@ describe("mirror host failures fall through to direct TMDB", () => {
     expect(seen.some((request) => isDirectHost(request.url))).toBe(true);
 
     seen.length = 0;
-    await expect(fetchTmdbJsonCached("/movie/403-next")).resolves.toEqual({ via: "direct" });
+    await expect(fetchWithLegacyKey("/movie/403-next")).resolves.toEqual({ via: "direct" });
     expect(seen.every((request) => isDirectHost(request.url))).toBe(true);
   });
 
@@ -443,7 +452,7 @@ describe("mirror host failures fall through to direct TMDB", () => {
       { preconnect: originalFetch.preconnect },
     );
 
-    await expect(fetchTmdbJsonCached("/movie/html-404")).rejects.toThrow("404");
+    await expect(fetchWithLegacyKey("/movie/html-404")).rejects.toThrow("404");
     expect(urls.some((url) => !isDirectHost(url))).toBe(true);
     expect(urls.filter((url) => isTmdbApiUrl(url))).toHaveLength(1);
     expect(urls.filter((url) => isTmdbAltUrl(url))).toHaveLength(0);
@@ -470,7 +479,7 @@ describe("mirror host failures fall through to direct TMDB", () => {
       { preconnect: originalFetch.preconnect },
     );
 
-    await expect(fetchTmdbJsonCached("/movie/cancel-body")).resolves.toEqual({ via: "direct" });
+    await expect(fetchWithLegacyKey("/movie/cancel-body")).resolves.toEqual({ via: "direct" });
     expect(cancelled).toBeGreaterThan(0);
   });
 
@@ -507,7 +516,7 @@ describe("mirror host failures fall through to direct TMDB", () => {
       { preconnect: originalFetch.preconnect },
     );
 
-    const result = fetchTmdbJsonWithFallback("/movie/hang", undefined, 6_000, undefined, {
+    const result = fetchTmdbJsonWithFallback("/movie/hang", undefined, 6_000, legacyCredential, {
       now: () => clock,
       timers,
       budget: { maxTotalMirrorWaitMs: 2_500, perMirrorTimeoutMs: 1_500 },
@@ -563,11 +572,17 @@ describe("mirror host failures fall through to direct TMDB", () => {
       },
       clearTimeout(_id: number) {},
     };
-    const pending = fetchTmdbJsonWithFallback("/movie/slow-direct", undefined, 6_000, undefined, {
-      now: () => clock,
-      timers,
-      budget: { maxTotalMirrorWaitMs: 2_500, perMirrorTimeoutMs: 1_500 },
-    });
+    const pending = fetchTmdbJsonWithFallback(
+      "/movie/slow-direct",
+      undefined,
+      6_000,
+      legacyCredential,
+      {
+        now: () => clock,
+        timers,
+        budget: { maxTotalMirrorWaitMs: 2_500, perMirrorTimeoutMs: 1_500 },
+      },
+    );
     for (let step = 0; step < 8; step += 1) await Promise.resolve();
     clock = 3_000;
     gate.resolve();
@@ -604,7 +619,7 @@ describe("mirror host failures fall through to direct TMDB", () => {
       budget: { maxTotalMirrorWaitMs: 2_500, perMirrorTimeoutMs: 1_500 },
     };
     await expect(
-      fetchTmdbJsonWithFallback("/movie/breakers", undefined, 6_000, undefined, deps),
+      fetchTmdbJsonWithFallback("/movie/breakers", undefined, 6_000, legacyCredential, deps),
     ).rejects.toThrow();
 
     setTmdbUserKeySource(() => "0123456789abcdef0123456789abcdef");
@@ -619,7 +634,7 @@ describe("mirror host failures fall through to direct TMDB", () => {
     clock += 30_000;
     seen.length = 0;
     await expect(
-      fetchTmdbJsonWithFallback("/movie/probe-mirror", undefined, 6_000, undefined, deps),
+      fetchTmdbJsonWithFallback("/movie/probe-mirror", undefined, 6_000, legacyCredential, deps),
     ).resolves.toEqual({ via: "mirror" });
     expect(seen).toHaveLength(1);
     expect(isDirectHost(seen[0] ?? "")).toBe(false);
@@ -638,31 +653,25 @@ describe("mirror host failures fall through to direct TMDB", () => {
       { preconnect: originalFetch.preconnect },
     );
 
-    await expect(fetchTmdbJsonCached("/movie/down")).rejects.toThrow();
+    await expect(fetchWithLegacyKey("/movie/down")).rejects.toThrow();
     up = true;
     urls.length = 0;
-    await expect(fetchTmdbJsonCached("/movie/probe")).resolves.toEqual({ ok: true });
+    await expect(fetchWithLegacyKey("/movie/probe")).resolves.toEqual({ ok: true });
     expect(urls).toHaveLength(1);
     expect(isDirectHost(urls[0] ?? "")).toBe(true);
   });
 });
 
 describe("TMDB API key resolution", () => {
-  test("user key, then the build-time Kunai key, then the legacy key", () => {
+  test("user key, then the build-time Kunai key, then none", () => {
     const original = process.env.KUNAI_BUNDLED_TMDB_API_KEY;
     try {
       delete process.env.KUNAI_BUNDLED_TMDB_API_KEY;
-      if (LEGACY_PUBLIC_TMDB_API_KEY === null) {
-        throw new Error("legacy TMDB key fixture retired; update this resolution test");
-      }
-      expect(resolveTmdbApiKey({})).toEqual({
-        key: LEGACY_PUBLIC_TMDB_API_KEY,
-        source: "legacy",
-        kind: "api-key",
-      });
+      expect(LEGACY_PUBLIC_TMDB_API_KEY).toBeNull();
+      expect(resolveTmdbApiKey({})).toEqual({ key: "", source: "none", kind: "api-key" });
       expect(resolveTmdbApiKey({ KUNAI_TMDB_API_KEY: "  " })).toMatchObject({
-        key: LEGACY_PUBLIC_TMDB_API_KEY,
-        source: "legacy",
+        key: "",
+        source: "none",
       });
 
       process.env.KUNAI_BUNDLED_TMDB_API_KEY = "kunaikey1234567890";
