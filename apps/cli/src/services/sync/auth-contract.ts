@@ -187,9 +187,10 @@ export function resolveAniListAuth(env: NodeJS.ProcessEnv = process.env): AniLis
 /**
  * Decide whether TMDB Connect may be offered.
  *
- * TMDB v3 uses a public application key, so Kunai ships one and this is usually
- * available. `tmdb-proxy` owns that literal — it was duplicated in bootstrap,
- * which is how two copies drift. An explicitly empty or placeholder override
+ * TMDB v3 uses an application key. Release builds may inject Kunai's own key;
+ * development or keyless builds have no borrowed fallback, so Connect is
+ * unavailable until the user supplies one. `tmdb-proxy` owns the shipped
+ * credential seam. An explicitly empty or placeholder override
  * fails closed rather than falling back, because it means the user set out to
  * configure something and did not finish.
  */
