@@ -250,7 +250,8 @@ AniSkip and VLC. Kunai is [MIT licensed](LICENSE).
 Kunai is a client-side playback tool. It does not host, upload, mirror, seed, or
 distribute video content. Streams and related assets are served by non-affiliated
 third-party providers. Use responsibly and in accordance with applicable laws and
-service terms.
+service terms. Rights holders can read the
+[takedown and contact page](https://kunai.kitsunekode.in/docs/users/takedown).
 
 Catalog data and artwork for movies and series come from
 [TMDB](https://www.themoviedb.org). This product uses the TMDB API but is not
