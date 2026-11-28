@@ -229,7 +229,7 @@ describe("the bundled Kunai TMDB key", () => {
 
     await expect(
       fetchTmdbJsonWithFallback("/movie/550", undefined, 6_000, () => shippedTmdbApiKey(null)),
-    ).rejects.toThrow();
+    ).rejects.toThrow("no usable TMDB API key is configured for direct TMDB fallback");
     expect(seen.some((request) => isDirect(request.url))).toBe(false);
     expect(seen.length).toBeGreaterThan(0);
   });

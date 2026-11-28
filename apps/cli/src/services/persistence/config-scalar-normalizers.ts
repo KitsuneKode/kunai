@@ -30,7 +30,7 @@ export function normalizePrePlayConfirm<T>(value: T): PrePlayConfirmMode {
   return value === "when-choices" ? "when-choices" : value === "always" ? "always" : "off";
 }
 
-/** Anything but an explicit "system" keeps the default, so a typo never disables the fix. */
+/** Only an explicit "doh" opts in; unknown or malformed values fail closed to system DNS. */
 export function normalizeProviderDns<T>(value: T): "doh" | "system" {
   return value === "doh" ? "doh" : "system";
 }

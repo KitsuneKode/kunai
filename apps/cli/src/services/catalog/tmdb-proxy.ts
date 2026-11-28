@@ -656,7 +656,9 @@ export async function fetchTmdbJsonWithFallback(
   }
   const error = lastError ?? new Error("no TMDB hosts available");
   if (resolveCredential().key === "") {
-    throw new Error(`${error.message}; no TMDB API key is configured for direct TMDB fallback`);
+    throw new Error(
+      `${error.message}; no usable TMDB API key is configured for direct TMDB fallback`,
+    );
   }
   throw error;
 }
