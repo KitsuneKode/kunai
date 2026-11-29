@@ -12,6 +12,8 @@ import { Box, Text } from "ink";
 import React from "react";
 
 import type { BrowseFocusZone } from "./browse-focus-zone";
+import { companionMode } from "./companion-policy";
+import { searchLoaderSublabel } from "./kanna-voice";
 import { reducedMotionEnabled } from "./motion-policy";
 import { plainModeEnabled } from "./plain-mode";
 import { BLOOM_FRAMES, STATIC_PETAL, useFrameTick } from "./primitives/SakuraPetal";
@@ -92,10 +94,9 @@ function ColdStart({ width, rows }: { readonly width: number; readonly rows: num
 }
 
 function loaderSublabel(message: string): string {
-  const lower = message.toLowerCase();
-  if (lower.includes("trending")) return "Fetching what's popular right now";
-  if (lower.includes("recommend")) return "Building picks from your watch history";
-  return "Matching titles across the catalog · usually a few seconds";
+  // Kanna speaks through the loader's sublabel when the companion is on; the
+  // trending and recommendation lines stay as they are (kanna-voice owns both).
+  return searchLoaderSublabel(message, companionMode());
 }
 
 /** The body of Browse while a list is loading. */

@@ -713,7 +713,16 @@ export function totalMetafileInputBytes(metafile: BunBuildMetafile): number {
 // Plain quiet mode (#886) merged onto #877's confirmations: Bun measured dist/kunai.js at 3,478,330 bytes. No dependency
 // or asset. 3397 KiB is the smallest whole-KiB budget over that
 // measurement and leaves 198 bytes.
-export const NPM_BUNDLE_BUDGET_KB = 3_397;
+// Kanna alive (the Kitty animation builder and sprite lifetime, eight poses
+// wired to moments, ten voice pools, the copy-tier reaction line) on top
+// measured 3,335,892 bytes, +10,265. No dependency. Her art is sixteen file
+// assets — a still and a frame strip per pose, 288 KiB — embedded beside the
+// bundle and never inlined into it; what the bundle carries is a path string
+// each and the 1 KiB motion manifest. 3259 KiB leaves 1,324.
+// Kanna alive (#856) merged onto the shell v4 tree: Bun measured dist/kunai.js at 3,488,889 bytes. No dependency
+// or asset. 3408 KiB is the smallest whole-KiB budget over that
+// measurement and leaves 903 bytes.
+export const NPM_BUNDLE_BUDGET_KB = 3_408;
 
 /** Packed-size ratchet for the public Node launcher manifest, script, and license. */
 export const NPM_PACK_PACKED_BUDGET_BYTES = 32 * 1024;
