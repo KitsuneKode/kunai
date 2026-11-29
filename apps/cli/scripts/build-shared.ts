@@ -527,13 +527,202 @@ export function totalMetafileInputBytes(metafile: BunBuildMetafile): number {
 // release-backed next-episode rule for the row, `--continue`, History and
 // Calendar, plus the successor auto-launch) measured 3,325,627 bytes, +829;
 // 3249 KiB leaves 1,349. No dependency or asset.
+// The 2026-11-27 provider live-audit repair (Rivestream wrapper unwrapping,
+// HLS inventory expansion and backend demotion, plus the AllManga rotation
+// profile) measured 3,328,718 bytes after merging next-up and scoped stream
+// refusal evidence: +3,091 over that merged tree. No dependency or asset.
+// 3251 KiB leaves 306 bytes; public launcher budgets are unchanged.
+// Recording the failing redirect hop on probe errors (so refusal evidence
+// names the host that failed) measured 3,329,213 bytes: +495. No dependency
+// or asset. 3252 KiB leaves 835 bytes.
+// The pre-release player-capability rule (one mpv/VLC requirement across
+// startup, setup and doctor), credential-aware TMDB routing and the
+// browse-focus copy (#853) measured 3,332,573 bytes: +3,360. No dependency or
+// asset. 3255 KiB leaves 547 bytes.
+// Promptless-player resume, the Continue source `ask` choice, YouTube session
+// overrides and the Discover startup route (#852) on top measured 3,336,807
+// bytes: +4,234. No dependency or asset; the Continue picker stays lazy.
+// 3259 KiB leaves 409 bytes.
+// The dedicated desktop profile override, ownership checks, and scoped
+// maintenance on top of #853 and #852 measured 3,343,511 bytes with Bun 1.4.5:
+// +6,704 bytes, no dependency or asset. 3266 KiB leaves 873 bytes.
+// Separately, onboarding v4 (the two-screen quick setup, its machine verdict and consent
+// screen, the launch gate that skips setup for a named destination, the live
+// first Browse and the failure panel's Next row; #854) on top measured
+// 3,348,464 bytes: +11,657, all screen code and copy. No dependency or asset;
+// `splitting: false` means lazy loading cannot recover it. 3271 KiB leaves
+// 1,040 bytes.
+// The profile checks merged with onboarding v4 measured 3,355,286 bytes
+// with Bun 1.4.5: +6,822 over #854 alone. 3277 KiB leaves 362 bytes.
+// Separately, provider batch 1 (#862: the VidBolt, AniLight and Anidap adapters, their
+// registration and defaults, signed-HLS playlist handling, Malay subtitle
+// normalization and the local relay's handling of obfuscated media segments)
+// on top measured 3,378,230 bytes: +29,766, after sharing the provider JSON
+// transport, episode identity parsing and language-list normalization. No
+// dependency or asset. 3300 KiB leaves 970 bytes.
+// With #862 and the profile checks (including canonical layout comparisons),
+// Bun 1.4.5 measured 3,385,214 bytes: +6,984 over #862 alone.
+// 3306 KiB leaves 130 bytes.
+// Separately, the provider picker (#859: per-row status from the health,
+// quarantine and per-title failure stores, the manifest's known issues, and
+// one footer for the keys) on top measured 3,381,740 bytes: +3,510. No
+// dependency or asset. 3303 KiB leaves 532 bytes.
+// With #859 and the profile checks, Bun 1.4.5 measured 3,388,722 bytes:
+// +6,982 over #859 alone. 3310 KiB leaves 718 bytes.
+// Provider batch 2 (#863: the FileSuN movies/series and AnimeParadise anime
+// adapters with their registration and defaults) on top measured 3,392,883
+// bytes: +11,143. No dependency or asset. 3314 KiB leaves 653 bytes.
+// On #863 with the profile checks and bound launchers, Bun 1.4.5 measured
+// 3,402,019 bytes: +9,136 over #863 alone. 3323 KiB leaves 733 bytes.
+// The mpv hardware-decode probe and persistent A/V-sync recovery slice merged
+// onto provider batch 2 measured 3,410,109 bytes: +17,226. No dependency or
+// asset; the probe sample is embedded source data. 3331 KiB leaves 835 bytes.
+// Review fixes for setup/doctor reporting, probe-process termination, and
+// A/V-sync evidence guards measured 3,410,448 bytes: +339. No dependency or
+// asset. 3331 KiB leaves 496 bytes.
+// With the dedicated profile checks, launchers, and review fixes (#860),
+// Bun 1.4.5 measured 3,421,461 bytes: +11,013 over #861.
+// 3342 KiB leaves 747 bytes.
+// Windows executable evidence classification (#864) measured 3,429,306 bytes
+// with Bun 1.4.5: +7,845 over #860. The classifier must keep ownership-root,
+// symlink, 8.3, exact-marker, bounded-manifest, and sibling-version evidence in
+// the Windows startup path; no dependency or asset was added. 3349 KiB leaves
+// 70 bytes.
+// Shell-v4 quick wins were measured on their pre-merge branch: narrow
+// browse/palette/playback layout 3,327,248 bytes, tracks panel recovery
+// grammar 3,330,345 bytes, clean details-sheet overlay 3,331,426 bytes,
+// and the pre-#852 merged tree 3,332,234 bytes. The merged main+shell tree
+// measured 3,428,892 bytes with Bun 1.4.5: +7,431 over the profile/hwdec
+// main-line measurement, all shell/onboarding surface code and copy plus the
+// doctor text-module split. No dependency or asset. 3349 KiB is the smallest
+// whole-KiB budget over that measurement and leaves 484 bytes; public
+// launcher budgets are unchanged.
+// The shell-v4 failover banner, domain failure-class move, and playback-issue
+// panel measured 3,435,029 bytes with Bun 1.4.5: +6,137 over 3,428,892.
+// No dependency or asset. 3355 KiB is the smallest whole-KiB budget over that
+// measurement and leaves 491 bytes.
+// Merging #864's Windows executable evidence classifier onto that shell tree
+// measured 3,436,246 bytes with Bun 1.4.5: +7,354, no dependency or asset.
+// 3356 KiB is the smallest whole-KiB budget over the merged measurement and
+// leaves 298 bytes.
+// Catalog mirror fallback and cache generations (#746, #742, #743: host
+// classification, the cold-mirror wait, and generation-gated cache writes)
+// on top measured 3,425,214 bytes: +3,753. No dependency or asset.
+// 3345 KiB leaves 66 bytes.
+// The review fix (a per-process writer id beside the recommendation
+// generation, and isDefinitiveTmdbAnswer for the Stremio IMDb lookup) on
+// top measured 3,425,415 bytes: +201. No dependency or asset.
+// 3346 KiB leaves 889 bytes.
+// This branch merged with #857. Bun 1.4.5 measured dist/kunai.js at
+// 3,432,355 bytes: +3,463 over the #857 merged-tree measurement of
+// 3,428,892. No dependency or asset. 3352 KiB is the smallest whole-KiB
+// budget over that measurement and leaves 93 bytes.
+// Review round 2 (mirror wait counted only inside mirror attempts, a failed
+// direct half-open probe yielding to the earliest window, a season body
+// without an episodes array treated as a failed fetch, and a rejected
+// history genre lookup left uncached) measured 3,432,520 bytes: +165 over
+// 3,432,355. No dependency or asset. 3353 KiB is the smallest whole-KiB
+// budget over that measurement and leaves 952 bytes.
+// The catalog branch merged onto #864 (with its own malformed-season and
+// malformed-discover fixes) measured 3,440,023 bytes with Bun 1.4.5: +3,777
+// over the #864 merged tree. No dependency or asset. 3360 KiB is the smallest
+// whole-KiB budget over that measurement and leaves 617 bytes.
+// This branch (the failover banner, the playback-issue panel, and clearing a
+// mid-stream notice on the next playing status) merged onto that tree
+// measured 3,446,377 bytes with Bun 1.4.5: +6,354 over 3,440,023. No
+// dependency or asset. 3366 KiB is the smallest whole-KiB budget over that
+// measurement and leaves 407 bytes.
+// The shell-v4 compact picker / palette-ranking branch merged onto that catalog
+// tree measured 3,443,038 bytes with Bun 1.4.5: +3,015. No dependency or asset;
+// dead palette title chrome and the oversized shell files were trimmed first.
+// 3363 KiB is the smallest whole-KiB budget over that measurement and leaves
+// 674 bytes; public launcher budgets are unchanged.
+// Merging the compact-picker branch onto the failover-banner tree (#876)
+// measured 3,449,390 bytes with Bun 1.4.5: +3,013 over 3,446,377. No
+// dependency or asset. 3369 KiB is the smallest whole-KiB budget over that
+// measurement and leaves 466 bytes.
+// The settings effect-timing audit merged onto that tree measured 3,453,822
+// bytes with Bun 1.4.5: +4,432 over 3,449,390. The dead Discord open-url row
+// and summary helper were trimmed first; the remaining growth is required
+// per-row timing/config-key metadata, the fitted-row renderer, and env-lock
+// copy. No dependency or asset. 3373 KiB is the smallest whole-KiB budget
+// over that measurement and leaves 130 bytes.
+// Resolving the review findings on that branch measured 3,453,978 bytes with
+// Bun 1.4.5: +156 over 3,453,822. The growth is the compound-write metadata,
+// terminal-sanitization call, recursive snapshot canonicalizer, and comment
+// scanner. No dependency or asset. 3374 KiB is the smallest whole-KiB budget
+// over that measurement and leaves 998 bytes.
+// The shell-v4 offline-first branch measured 3,455,211 bytes with Bun 1.4.5:
+// +5,821 over 3,449,390. No dependency or asset; oversized shell files were
+// split during the change, so the increase is the offline policy and local
+// fallback behavior itself. 3375 KiB is the smallest whole-KiB budget over
+// that measurement and leaves 789 bytes.
+// Offline-first (#882) merged onto #880's settings audit: Bun measured dist/kunai.js at 3,460,250 bytes. No dependency
+// or asset. 3380 KiB is the smallest whole-KiB budget over that
+// measurement and leaves 870 bytes.
+// The review follow-up branch (shared catalog generation gate, real failover
+// harness coverage, and release-script CI smoke) measured 3,450,236 bytes with
+// Bun 1.4.5: +846 over 3,449,390. No dependency or asset. 3370 KiB is the
+// smallest whole-KiB budget over that measurement and leaves 644 bytes.
+// Review follow-ups (#884) merged onto #882's offline-first tree: Bun measured dist/kunai.js at 3,461,097 bytes. No dependency
+// or asset. 3380 KiB is the smallest whole-KiB budget over that
+// measurement and leaves 23 bytes.
+// Shell-v4 destructive confirmations (ConfirmStrip, the pure Esc stack, the
+// History/Up Next/Library/Downloads migrations, and the playlist inline
+// confirm) merged onto that catalog tree measured 3,450,020 bytes with Bun
+// 1.4.5: +9,997 over 3,440,023, all shared confirmation/input surface code.
+// No dependency or asset. 3370 KiB is the smallest whole-KiB budget over that
+// measurement and leaves 860 bytes; public launcher budgets are unchanged.
+// Merging the destructive-confirmation branch onto the compact-picker tree
+// (#878), with the two extracted list pickers unified into one
+// pickers/list-shell.tsx, measured 3,459,450 bytes with Bun 1.4.5: +10,060
+// over 3,449,390. No dependency or asset. 3379 KiB is the smallest whole-KiB
+// budget over that measurement and leaves 646 bytes.
+// The Esc-stack review fixes (plain confirm key, unique armed-row submit,
+// history deletion, and focused-filter Escape) measured 3,461,043 bytes with
+// Bun 1.4.5: +1,593 over 3,459,450. No dependency or asset. 3380 KiB is the
+// smallest whole-KiB budget over that measurement and leaves 77 bytes.
+// The second confirmation review (modified-key download confirm, compact
+// destructive shortcuts, and Downloads Escape) measured 3,461,429 bytes with
+// Bun 1.4.5: +386 over 3,461,043. No dependency or asset. 3381 KiB is the
+// smallest whole-KiB budget over that measurement and leaves 715 bytes.
+// Destructive confirmations (#877) merged onto #884: Bun measured dist/kunai.js at 3,473,276 bytes. No dependency
+// or asset. 3392 KiB is the smallest whole-KiB budget over that
+// measurement and leaves 132 bytes.
+// Distinct-host offline evidence (one refused host stays limited) measured 3,473,774 bytes with
+// Bun 1.4.5: +498 over 3,473,276. No dependency or asset. 3393 KiB is the smallest whole-KiB
+// budget over that measurement and leaves 658 bytes.
+// The Now Playing GO strip, framed poster tile, and playback header glyphs
+// measured 3,452,906 bytes with Bun 1.4.5: +3,050 over 3,449,856. No
+// dependency or asset; the deck reuses the footer width budget and the
+// details-sheet poster tile. 3372 KiB is the smallest whole-KiB budget over
+// that measurement and leaves 22 bytes.
+// Now Playing deck (#883) merged onto #884: Bun measured dist/kunai.js at 3,464,616 bytes. No dependency
+// or asset. 3384 KiB is the smallest whole-KiB budget over that
+// measurement and leaves 600 bytes.
+// Now Playing (#883) merged onto distinct-host offline evidence: Bun measured dist/kunai.js at 3,477,293 bytes.
+// No dependency or asset. 3396 KiB is the smallest whole-KiB budget over that
+// measurement and leaves 211 bytes.
+// Plain quiet policy (decorative timer gate, empty-field placeholder, and
+// plain download-confirmation and post-play labels) measured 3,450,028 bytes
+// with Bun 1.4.5: +638 over 3,449,390. No dependency or asset. 3370 KiB is the
+// smallest whole-KiB budget over that measurement and leaves 852 bytes.
+// Plain quiet mode and taste pass (#886) merged onto #883: Bun measured dist/kunai.js at 3,465,257 bytes. No dependency
+// or asset. 3385 KiB is the smallest whole-KiB budget over that
+// measurement and leaves 983 bytes.
+// Plain quiet mode (#886) merged onto #877's confirmations: Bun measured dist/kunai.js at 3,478,330 bytes. No dependency
+// or asset. 3397 KiB is the smallest whole-KiB budget over that
+// measurement and leaves 198 bytes.
 // Kanna alive (the Kitty animation builder and sprite lifetime, eight poses
 // wired to moments, ten voice pools, the copy-tier reaction line) on top
 // measured 3,335,892 bytes, +10,265. No dependency. Her art is sixteen file
 // assets — a still and a frame strip per pose, 288 KiB — embedded beside the
 // bundle and never inlined into it; what the bundle carries is a path string
 // each and the 1 KiB motion manifest. 3259 KiB leaves 1,324.
-export const NPM_BUNDLE_BUDGET_KB = 3_259;
+// Kanna alive (#856) merged onto the shell v4 tree: Bun measured dist/kunai.js at 3,488,889 bytes. No dependency
+// or asset. 3408 KiB is the smallest whole-KiB budget over that
+// measurement and leaves 903 bytes.
+export const NPM_BUNDLE_BUDGET_KB = 3_408;
 
 /** Packed-size ratchet for the public Node launcher manifest, script, and license. */
 export const NPM_PACK_PACKED_BUDGET_BYTES = 32 * 1024;

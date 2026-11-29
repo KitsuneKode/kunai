@@ -198,6 +198,41 @@ describe("release workflow candidate-before-publication contract", () => {
   const nativePlatformsGate = () => extractWorkflowJob(release, "native-platforms-gate");
   const installerSmoke = () => extractWorkflowJob(release, "installer-smoke");
   const installerGate = () => extractWorkflowJob(release, "installer-gate");
+
+  // npm 11 refuses to run inside this repo: the root package.json declares
+  // devEngines.packageManager = bun, so `npm view` exits EBADDEVENGINES. The
+  // v0.4.0 publish failed its own verify step that way, with every package
+  // already live, because `2>/dev/null` hid the error. Registry checks run
+  // from the runner's temp directory instead.
+  // set-release-status.ts rewrites only the JSON artifact, but the markdown
+  // carries the "Released <date>" line, so the guard failed the v0.4.0
+  // metadata job until notes were regenerated after the status change.
+  test("the metadata job regenerates release notes after marking the release published", () => {
+    const metadata = extractWorkflowJob(release, "metadata");
+    const status = metadata.indexOf("scripts/set-release-status.ts");
+    const regen = metadata.indexOf("bun run release:notes\n");
+    const sync = metadata.indexOf("apps/docs/scripts/sync-repo-content.ts");
+    const guard = metadata.indexOf("bun run release:notes:check");
+    expect(status).toBeGreaterThan(-1);
+    expect(regen).toBeGreaterThan(status);
+    // The docs sync reads the notes, so it must run after they are regenerated.
+    expect(sync).toBeGreaterThan(regen);
+    expect(guard).toBeGreaterThan(sync);
+  });
+
+  test("registry verify and public smoke steps run npm outside the repo", () => {
+    const publish = extractWorkflowJob(release, "publish");
+    for (const name of [
+      "Verify npm package and every platform package",
+      "Smoke the published package from the public registry",
+    ]) {
+      const start = publish.indexOf(`- name: ${name}`);
+      expect(start, name).toBeGreaterThanOrEqual(0);
+      const next = publish.indexOf("\n      - name:", start + 1);
+      const step = publish.slice(start, next === -1 ? undefined : next);
+      expect(step, name).toContain("working-directory: ${{ runner.temp }}");
+    }
+  });
   const readmeCommandsGate = () => extractWorkflowJob(release, "readme-commands-gate");
   const liveProvidersGate = () => extractWorkflowJob(release, "live-providers-gate");
   const confirmation = () => extractWorkflowJob(release, "confirmation");
@@ -751,7 +786,7 @@ describe("release workflow candidate-before-publication contract", () => {
   });
 
   test("trusted publication pins compatible Node and npm and prints both versions", () => {
-    expect(release).toContain('RELEASE_NODE_VERSION: "22.14.0"');
+    expect(release).toContain('RELEASE_NODE_VERSION: "22.18.0"');
     expect(release).toContain('RELEASE_NPM_VERSION: "11.5.1"');
     for (const job of [candidate(), publish()]) {
       expect(job).toContain("node-version: ${{ env.RELEASE_NODE_VERSION }}");

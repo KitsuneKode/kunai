@@ -31,6 +31,8 @@ const AUDITED_ANIMATED_FILES: ReadonlyMap<
   ["apps/cli/src/app-shell/primitives/KannaLine.tsx", { gate: "useFrameTick" }],
   ["apps/cli/src/app-shell/setup-shell.tsx", { gate: "useFrameTick" }],
   ["apps/cli/src/app-shell/setup/SetupScreens.tsx", { gate: "reducedMotionEnabled" }],
+  ["apps/cli/src/app-shell/setup/StartScreen.tsx", { gate: "reducedMotionEnabled" }],
+  ["apps/cli/src/app-shell/browse-first-run-ui.tsx", { gate: "reducedMotionEnabled" }],
   ["apps/cli/src/app-shell/exit-shell.tsx", { gate: "reducedMotionEnabled" }],
   ["apps/cli/src/app-shell/loading-shell-runtime.ts", { gate: "reducedMotionEnabled" }],
 ]);
@@ -42,6 +44,10 @@ const AUDITED_ANIMATED_FILES: ReadonlyMap<
  */
 const NON_ANIMATION_INTERVAL_FILES: ReadonlyMap<string, string> = new Map([
   ["apps/cli/src/app-shell/hooks/use-calendar-now.ts", "wall-clock minute refresh for air times"],
+  [
+    "apps/cli/src/app-shell/hooks/use-loading-elapsed.ts",
+    "loading elapsed clock for the 2s/10s/20s thresholds; plain mode wakes only at those marks",
+  ],
   ["apps/cli/src/app-shell/playback-mount-shell.tsx", "mpv playback position/status poll"],
   [
     "apps/cli/src/app-shell/ink-shell.tsx",
@@ -59,6 +65,14 @@ const NON_ANIMATION_INTERVAL_FILES: ReadonlyMap<string, string> = new Map([
   [
     "apps/cli/src/app-shell/checklist-shell.tsx",
     "confirm delay before submit, not a frame animation",
+  ],
+  [
+    "apps/cli/src/app-shell/pickers/list-shell.tsx",
+    "confirm delay before submit, not a frame animation",
+  ],
+  [
+    "apps/cli/src/app-shell/plain-mode.ts",
+    "decorative dismiss timer gated by plainTimerAllowed, not a glyph frame loop",
   ],
   ["apps/cli/src/app-shell/browse-shell.tsx", "action-feedback and search debounce timers"],
   [

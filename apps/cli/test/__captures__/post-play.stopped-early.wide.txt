@@ -1,33 +1,20 @@
 # post-play.stopped-early · wide (140×45)
- DR. STONE                                                                                         │
- S04E07                                                                                            │
+ DR. STONE                                                                                         │            ╭────────────╮
+ S04E07                                                                                            │            │            │
+                                                                                                   │            │            │
+ ⏸ stopped early                                                                                   │            │     D      │
+                                                                                                   │            │            │
+ ▌ ↵ Resume          same stream · same position [↵]                                               │            │            │
+   Episodes          open season list [e]                                                          │            │            │
+   Replay            rewatch from the start [r]                                                    │            ╰────────────╯
                                                                                                    │
- ⏸ stopped early                                                                                   │
-                                                                                                   │
- ╭────────────────────────────────────────────────────────────────────────────────────────────────╮│
- │ ▶ RESUME                                                                                       ││                  ❀
- │                                                                                                ││
- │                   resume S04E07  ·  18:49                                                      ││
- │                   same stream · same position                                                  ││
- │        DS         ↵ resume · e episodes                                                        ││
- │                                                                                                ││
- │                                                                                                ││
- │                                                                                                ││
- ╰────────────────────────────────────────────────────────────────────────────────────────────────╯│  ❀ series
+ ────────────────────────────────────── you might also like ───────────────────────────────────────│  ❀ series
                                                                                                    │  DR. STONE
- ▌ ↵ Resume          same stream · same position [↵]                                               │
-   Episodes          open season list [e]                                                          │  ── up next ──────────────────────
-   Replay            rewatch from the start [r]                                                    │
-                                                                                                   │               E32 · Challengers…
- ────────────────────────────────────── you might also like ───────────────────────────────────────│               autoplay
-                                                                                                   │       ❀
  ┌─────────────────────────────┐  ┌─────────────────────────────┐  ┌─────────────────────────────┐ │
- │                             │  │                             │  │                             │ │
+ │                             │  │                             │  │                             │ │  ── up next ──────────────────────
  │              F              │  │             VS              │  │             HD              │ │
- │                             │  │                             │  │                             │ │
- │ 1                           │  │ 2                           │  │ 3                           │ │
- │ Frieren                     │  │ Vinland Saga                │  │ Heavenly Delusion           │ │
+ │                             │  │                             │  │                             │ │               E32 · Challengers…
+ │ 1                           │  │ 2                           │  │ 3                           │ │               autoplay
+ │ Frieren                     │  │ Vinland Saga                │  │ Heavenly Delusion           │ │       ❀
  │ Slow-burn fantasy           │  │ 2019                        │  │ 2023                        │ │
  └─────────────────────────────┘  └─────────────────────────────┘  └─────────────────────────────┘ │
-                                                                                                   │
- ↑↓ move   ·   ↵ select   ·   1·2·3 picks   ·   x cancel                                           │

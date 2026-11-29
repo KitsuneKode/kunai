@@ -7,6 +7,9 @@ version="${1:?usage: open-release-metadata-pr.sh <version>}"
 repo="${GITHUB_REPOSITORY:?}"
 branch="release/published-v${version}-${GITHUB_RUN_ID}"
 artifact=".release/kunai-v${version}.json"
+# Marking a release published regenerates its markdown ("Released <date>"),
+# so the review PR carries both halves of the release notes artifact.
+notes=".release/kunai-v${version}.md"
 
 # A retry of the metadata job reuses its existing PR instead of republishing or
 # overwriting a reviewer's branch. Publication has already been verified.
@@ -26,7 +29,7 @@ else
   status=$?
   [[ "$status" == 2 ]] || exit "$status"
   [[ -z "$(git diff --cached --name-only)" ]] || { echo 'Unexpected staged changes' >&2; exit 1; }
-  git add -- "$artifact" Formula/kunai.rb bucket/kunai.json apps/docs/lib/generated-release-notes.json
+  git add -- "$artifact" "$notes" Formula/kunai.rb bucket/kunai.json apps/docs/lib/generated-release-notes.json
   if git diff --cached --quiet; then
     echo 'No release metadata change to review.'
     exit 0
@@ -35,8 +38,11 @@ else
   git commit -m "chore(release): mark v${version} published"
   # The job checks out with persist-credentials: false, so authenticate the
   # one push this script makes with a per-command header rather than writing
-  # the token into .git/config where every step could read it back.
-  git -c "http.https://github.com/.extraheader=AUTHORIZATION: bearer ${GH_TOKEN:?}" \
+  # the token into .git/config where every step could read it back. GitHub's
+  # git endpoint takes HTTP Basic with the x-access-token user; `bearer` is
+  # rejected and git dies on a username prompt.
+  auth_basic="$(printf 'x-access-token:%s' "${GH_TOKEN:?}" | base64 | tr -d '\n')"
+  git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${auth_basic}" \
     push origin "HEAD:refs/heads/${branch}"
 fi
 

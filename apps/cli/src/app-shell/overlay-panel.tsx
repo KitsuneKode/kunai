@@ -149,6 +149,13 @@ const EpisodePreviewRail = React.memo(function EpisodePreviewRail({
   );
 });
 
+export function overlayPickerBusyMessage(type: BrowseOverlay["type"]): string {
+  if (type === "provider") return "Updating provider…";
+  if (type === "history-picker") return "Loading history…";
+  if (type === "episode-picker") return "Loading episodes…";
+  return "Saving settings…";
+}
+
 export function OverlayPanel({
   overlay,
   width,
@@ -189,12 +196,7 @@ export function OverlayPanel({
     ? overlay.options.slice(optionWindowStart, optionWindowEnd)
     : [];
   const pickerAccent = palette.accent;
-  const pickerBusyMessage =
-    overlay.type === "provider"
-      ? "Updating provider…"
-      : overlay.type === "history-picker"
-        ? "Loading history…"
-        : "Saving settings…";
+  const pickerBusyMessage = overlayPickerBusyMessage(overlay.type);
   const pickerPreviewImageUrl = getOverlayPickerPreviewImageUrl(overlay);
   // Gate the poster pipeline on the settled selection so holding ↑/↓ through the
   // episode list never spawns a chafa/Kitty subprocess mid-navigation.
@@ -222,7 +224,7 @@ export function OverlayPanel({
 
   return (
     <Box marginTop={insideOverlay ? 0 : 1} flexDirection="column" paddingX={insideOverlay ? 0 : 1}>
-      {insideOverlay ? null : (
+      {insideOverlay || overlay.type === "details" ? null : (
         <>
           <Text color={palette.text} bold>
             {sanitizeTerminalText(overlay.title)}
@@ -359,7 +361,14 @@ export function OverlayPanel({
                             selected={selected}
                             accentColor={rowAccentColor}
                             pickerAccent={pickerAccent}
-                            labelColor={option.tone === "error" ? palette.dangerText : undefined}
+                            alignBadgeEnd={overlay.type === "provider"}
+                            // A failing provider is still a choice, not a destructive
+                            // row: its name stays neutral and the badge carries the state.
+                            labelColor={
+                              option.tone === "error" && overlay.type !== "provider"
+                                ? palette.dangerText
+                                : undefined
+                            }
                           />
                         </Text>
                         {isHistoryPicker && option.historyProgress ? (
@@ -388,23 +397,27 @@ export function OverlayPanel({
               />
             ) : null}
           </Box>
-          {overlay.busy || overlay.type !== "episode-picker" ? (
-            overlay.busy ? (
-              <LoadingState message={pickerBusyMessage} framed />
-            ) : (
-              <Box marginTop={1}>
-                <Text color={palette.dim}>
-                  {`${overlay.options.length} items  ·  ↑↓ choose · Enter select · Esc close`}
-                </Text>
-              </Box>
-            )
+          {/*
+            Only the notifications list still carries its keys here. The episode
+            and provider pickers get their count from the context strip and
+            their keys from the shell footer; a second copy was the same hint
+            said twice, with two different counts.
+          */}
+          {overlay.busy ? (
+            <LoadingState message={pickerBusyMessage} framed />
+          ) : overlay.type === "history-picker" ? (
+            <Box marginTop={1}>
+              <Text color={palette.dim}>
+                {`${overlay.options.length} items  ·  ↑↓ choose · Enter select · Esc close`}
+              </Text>
+            </Box>
           ) : null}
         </>
       ) : isLineOverlay && overlay.loading ? (
         <LoadingState message="Loading panel…" framed />
       ) : overlay.type === "details" && overlay.sheet ? (
         <Box marginTop={1} flexDirection="column">
-          <ScrollBox id="details-sheet:scroll" height={Math.max(10, maxLinesOverride ?? 18)}>
+          <ScrollBox id="details-sheet:scroll" height={Math.max(4, maxLinesOverride ?? 18)}>
             <DetailsSheet
               model={overlay.sheet}
               seasonsExpanded={overlay.seasonsExpanded ?? false}

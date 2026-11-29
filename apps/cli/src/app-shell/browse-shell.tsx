@@ -5,8 +5,9 @@ import { recordKeystroke, recordRender } from "@/app-shell/diagnostics/render-tr
 import { useCalendarNow } from "@/app-shell/hooks/use-calendar-now";
 import { useDwellPrefetch } from "@/app-shell/hooks/use-dwell-prefetch";
 import { useSettledValue } from "@/app-shell/hooks/use-settled-value";
-import { kannaDoneText, searchLoaderSublabel, type KannaDoneKind } from "@/app-shell/kanna-voice";
+import { kannaDoneText, type KannaDoneKind } from "@/app-shell/kanna-voice";
 import { useLineEditor } from "@/app-shell/line-editor";
+import { defaultPaletteSelectionIndex } from "@/app-shell/palette-ranking";
 import { useRootContentSuspended } from "@/app-shell/RootContentSuspension";
 import { requestAppShutdown } from "@/app/session/shutdown-request";
 import { matchLocalTitles, type LocalTitleEntry } from "@/domain/palette/local-title-index";
@@ -18,9 +19,8 @@ import {
   type ScoredSuggestion,
   type SearchSuggestion,
 } from "@/domain/search/suggestion-engine";
-import type { SearchResult, ShellMode } from "@/domain/types";
+import type { SearchResult } from "@/domain/types";
 import { fetchTitleDetail, peekTitleDetail } from "@/services/catalog/TitleDetailService";
-import type { KitsuneConfig } from "@/services/persistence/ConfigService";
 import {
   addSearchQuery,
   getSearchHistory,
@@ -52,6 +52,7 @@ import {
   parseBrowseFilterQuery,
   processBrowseSearchResults,
 } from "./browse-filters";
+import * as firstRun from "./browse-first-run-ui";
 import {
   browseFocusZoneReducer,
   createInitialBrowseFocusZone,
@@ -66,8 +67,10 @@ import {
   type BrowseFocusZoneContext,
   type BrowseFocusZoneEvent,
 } from "./browse-focus-zone";
+import { buildBrowseFooterModel } from "./browse-footer-actions";
 import { buildBrowseIdleReturnLoopModel, resolveIdleRowAction } from "./browse-idle-actions";
 import { setBrowseIdleRefreshListener } from "./browse-idle-context";
+import { browseFilterPlaceholder, browseIdleHint } from "./browse-placeholder-copy";
 import {
   browseResultStatusLine,
   buildPreviewRailModelFromBrowseOption,
@@ -79,6 +82,7 @@ import {
   normalizeBrowseCommandInput,
   resolveDetailsOverlaySubmitValue,
 } from "./browse-search-state";
+import type { BrowseShellProps, DetailsSheetLocalContext } from "./browse-shell-props";
 import {
   buildBrowseDetailsSheetSeed,
   formatBrowseShellError,
@@ -97,13 +101,12 @@ import {
   buildCalendarLoadingState,
   buildCalendarPreviewRailModel,
   buildCalendarRenderRows,
+  shouldOpenCalendarDetailsInsteadOfPlay,
   filterCalendarOptionsByDay,
   filterCalendarOptionsByType,
   windowCalendarRowsByLines,
-  type CalendarTypeTab,
 } from "./calendar-ui.model";
 import { sortCalendarOptions } from "./calendar-view";
-import type { AppCommandId, ResolvedAppCommand } from "./commands";
 import { momentForBrowseEmpty } from "./companion-moment";
 import { CompanionHost } from "./CompanionHost";
 import { DetailsSheetUI } from "./details-pane-ui";
@@ -114,28 +117,30 @@ import {
   resolveBrowseDetailsSecondary,
   type DetailsPanelData,
 } from "./details-panel";
-import {
-  buildDetailsSheet,
-  type DetailsSheetAvailability,
-  type DetailsSheetHistory,
-} from "./details-sheet.model";
+import { buildDetailsFetchErrorSheet, buildDetailsSheet } from "./details-sheet.model";
 import { useCalendarCursor, type CalendarKeyboardCursor } from "./hooks/use-calendar-cursor";
-import { useCalendarRoute, type CalendarRouteRequest } from "./hooks/use-calendar-route";
+import {
+  useCalendarRoute,
+  useCalendarSessionStatus,
+  type CalendarRouteRequest,
+} from "./hooks/use-calendar-route";
 import { useCalendarState } from "./hooks/use-calendar-state";
 import { resolveSuggestionDebounceMs, useSearchSuggestions } from "./hooks/use-search-suggestions";
-import { undisplayPlacementsKeepCache } from "./image-pane";
 import { resolveBrowseBindingEffect, resolveKeybinding } from "./keybinding-runtime";
-import { buildFooterActionsFromBindings } from "./keybindings";
 import {
   getBrowseChromeRows,
   getBrowseCommandPaletteMaxVisible,
+  getBrowseDetailsOverlayMaxLines,
   getBrowseListMaxVisible,
+  ROOT_CHROME_ROWS,
+  TRANSIENT_ROW_SLOTS,
 } from "./layout-policy";
 import { MouseTarget, useMouseEnabled, useMouseRegion } from "./mouse/MouseRegions";
+import { useOfflineBrowseCommands } from "./offline-mode-context";
 import type { BrowseOverlay } from "./overlay-panel";
 import { OverlayPanel } from "./overlay-panel";
-import { takePaletteTitleLaunch } from "./palette-title-launch";
 import { plainModeEnabled, selectionPrefix } from "./plain-mode";
+import { armDecorativeTimer, plainPlaceholder, plainTimerAllowed } from "./plain-mode";
 import { prefetchPosterSources } from "./poster-source-cache";
 import { suppressPosterWhileNavigating } from "./poster-types";
 import { computeMediaListRowLayout } from "./primitives/list-row-layout";
@@ -148,7 +153,6 @@ import {
 import { PreviewRail } from "./primitives/PreviewRail";
 import { shouldRenderPreviewRail } from "./primitives/PreviewRail.model";
 import { StateBlock } from "./primitives/StateBlock";
-import { mountRootContent } from "./root-content-state";
 import {
   getNotificationDetailsPending,
   subscribeNotificationDetails,
@@ -163,60 +167,27 @@ import {
   resolveHighlightedPaletteRow,
 } from "./shell-command-model";
 import { CommandPalette } from "./shell-command-ui";
-import { getCommandLabel, InputField } from "./shell-frame";
-import { ContextStrip, ResizeBlocker, ShellFooter, selectFooterActions } from "./shell-primitives";
+import { InputField } from "./shell-frame";
+import { ContextStrip, ResizeBlocker, ShellFooter } from "./shell-primitives";
+import {
+  clearRootContentTransitionFrame,
+  clearShellScreenArtifacts as clearShellScreen,
+} from "./shell-screen-clear";
 import { getWindowStart, measureColumns, sanitizeTerminalText } from "./shell-text";
 import { palette } from "./shell-theme";
 import { getSuggestionBandRowCount, SearchSuggestionBand } from "./suggestion-band-ui";
 import {
   toShellAction,
-  type FooterAction,
-  type BrowseIdleContextLoader,
   type BrowseShellOption,
-  type BrowseShellResult,
   type BrowseShellSearchResponse,
   type ShellAction,
 } from "./types";
 import { usePosterPreview } from "./use-poster-preview";
 import { useDebouncedViewportPolicy } from "./use-viewport-policy";
 
-function clearShellScreen() {
-  if (process.stdout.isTTY) {
-    // Placements must go (the frame is cleared), but source bytes stay warm:
-    // wiping the 48MB+32MB byte caches here refetches + redecodes every poster
-    // the moment the user returns. Full wipe is for session shutdown only.
-    undisplayPlacementsKeepCache();
-  }
-}
-
-function browseIdleHint(mode: ShellMode): string {
-  if (mode === "youtube") return "Search for a channel or video — or try /trending";
-  if (mode === "anime") return "Search for an anime — or try /trending";
-  return "Search for a title — or try /trending to see what's popular";
-}
-
-function browseEmptyDetail(mode: ShellMode, message: string): string | undefined {
-  if (!message.includes("trending")) return undefined;
-  if (mode === "youtube") {
-    return "Use type:playlist|video|channel to narrow · /filters for guided facets";
-  }
-  return "Use year:2022 or mode:anime to narrow · /filters for guided facets";
-}
-
-function browseFilterPlaceholder(mode: ShellMode): string {
-  if (mode === "youtube") return "type channel, playlist, video, downloaded…";
-  if (mode === "anime") return "type title, year, anime, downloaded…";
-  return "type title, year, movie, series, downloaded…";
-}
-
-type BrowseQueryDraft = { value: string; mode: ShellMode };
+export type { BrowseQueryDraft, DetailsSheetLocalContext } from "./browse-shell-props";
 
 const EMPTY_TITLE_ENTRIES: readonly LocalTitleEntry[] = [];
-
-export type DetailsSheetLocalContext = {
-  readonly history: DetailsSheetHistory | null;
-  readonly availability: DetailsSheetAvailability | null;
-};
 const NO_LOCAL_DETAILS: DetailsSheetLocalContext = { history: null, availability: null };
 
 export function BrowseShell<T>({
@@ -232,11 +203,13 @@ export function BrowseShell<T>({
   initialSelectedIndex,
   initialCalendarTypeTab,
   initialCalendarRoute,
+  startupPicks,
   placeholder,
-  commands,
+  commands: baseCommands,
   onSearch,
   onLoadCalendar,
   onCalendarAccepted,
+  onCalendarStatus,
   onLoadDiscovery,
   onLoadRecommendations,
   settings,
@@ -261,80 +234,9 @@ export function BrowseShell<T>({
   detailsContextFor,
   suggestionDebounceMs,
   localTitles,
-}: {
-  mode: ShellMode;
-  provider: string;
-  initialQuery?: string;
-  queryDraft?: BrowseQueryDraft;
-  initialResults?: readonly BrowseShellOption<T>[];
-  initialResultSubtitle?: string;
-  initialErrorMessage?: string;
-  /** The cause-named empty copy from a bootstrap search that found nothing. */
-  initialEmptyMessage?: string;
-  initialWarnings?: readonly string[];
-  initialSelectedIndex?: number;
-  initialCalendarTypeTab?: CalendarTypeTab;
-  /**
-   * Present when this open IS the calendar route. Route identity comes from
-   * here, never from whether the loaded options happen to contain calendar rows.
-   */
-  initialCalendarRoute?: CalendarRouteRequest;
-  placeholder: string;
-  commands: readonly ResolvedAppCommand[];
-  onSearch: (query: string) => Promise<BrowseShellSearchResponse<T>>;
-  onLoadCalendar?: (signal: AbortSignal) => Promise<BrowseShellSearchResponse<T>>;
-  onCalendarAccepted?: (
-    request: CalendarRouteRequest,
-    response: BrowseShellSearchResponse<T>,
-  ) => void;
-  onLoadDiscovery?: () => Promise<BrowseShellSearchResponse<T>>;
-  onLoadRecommendations?: () => Promise<BrowseShellSearchResponse<T>>;
-  settings?: KitsuneConfig;
-  onQueueSelected?: (value: T) => Promise<void> | void;
-  onWatchlistSelected?: (value: T) => Promise<void> | void;
-  /** Resolves to the message to flash, so add and remove can read differently. */
-  onFavoriteSelected?: (value: T) => Promise<string | void> | string | void;
-  /** Live lookup, re-read on every render so a toggle shows immediately. */
-  isFavorite?: (value: T) => boolean;
-  onFollowSelected?: (value: T) => Promise<void> | void;
-  onPlayTrailer?: (url: string) => void;
-  onOpenLink?: (url: string) => void;
-  onResolve: (action: ShellAction, value?: T) => void;
-  /** Enter landed on a JUMP TO title row. */
-  onTitlePick?: (entry: LocalTitleEntry) => void;
-  onSubmit: (value: T) => void;
-  onCancel: () => void;
-  /**
-   * Dwell prefetch: fired ~500ms after a result row stops moving, warming what
-   * Enter would pay (identity, detail, episode catalogs). Abortable via the
-   * passed signal; silent by contract.
-   */
-  onPrefetchOption?: (value: T, signal: AbortSignal) => void;
-  /**
-   * `z` while a session-undo entry is live. Routed here (not the keybinding
-   * registry) so overlays, command mode, and text focus each decide first —
-   * the callback itself no-ops when nothing is journaled.
-   */
-  onUndo?: () => void;
-  /** Fires when a command is picked from this shell's `/` palette. */
-  onPaletteCommand?: (commandId: AppCommandId) => void;
-  idleContext?: import("./types").BrowseIdleContext;
-  loadIdleContext?: BrowseIdleContextLoader;
-  /**
-   * Fast catalog suggest for the type-ahead band — one registry-service call,
-   * abortable; never the provider-lane search. Absent → local-only band.
-   */
-  onSuggest?: (query: string, signal: AbortSignal) => Promise<readonly SearchSuggestion<T>[]>;
-  /** Sync local corpus read (watched / followed / lists / playlists). */
-  loadLocalSuggestions?: () => readonly SearchSuggestion<T>[];
-  /** Your progress and offline state for a title, for the details sheet. */
-  detailsContextFor?: (titleId: string) => DetailsSheetLocalContext;
-  /** Test seam: keystroke → catalog-fetch debounce. Defaults to the standard delay. */
-  suggestionDebounceMs?: number;
-  /** Local title source — consulted once per palette open for the JUMP TO section. */
-  localTitles?: () => readonly LocalTitleEntry[];
-}) {
+}: BrowseShellProps<T>) {
   recordRender("browse");
+  const { commands, catalogSearchOptions, offlineMode } = useOfflineBrowseCommands(baseCommands);
   const viewport = useDebouncedViewportPolicy("browse", {
     zen: settings?.zenMode,
   });
@@ -358,14 +260,13 @@ export function BrowseShell<T>({
     () => matchLocalTitles(titleEntries, commandInput),
     [titleEntries, commandInput],
   );
-  // Transient confirmation for row actions (follow / queue / download) — without it,
-  // following a title looked like a no-op even though it persisted.
+  // Row actions flash a confirmation; plain mode leaves it up instead of clearing it.
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
   const actionFeedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const flashActionFeedback = useCallback((message: string) => {
     setActionFeedback(sanitizeTerminalText(message));
     if (actionFeedbackTimer.current) clearTimeout(actionFeedbackTimer.current);
-    actionFeedbackTimer.current = setTimeout(() => setActionFeedback(null), 2500);
+    armDecorativeTimer(actionFeedbackTimer, () => setActionFeedback(null), 2500);
   }, []);
   useEffect(
     () => () => {
@@ -377,7 +278,14 @@ export function BrowseShell<T>({
     value: commandInput,
     onChange: (nextValue) => {
       setCommandInput(nextValue);
-      setHighlightedCommandIndex(0);
+      setHighlightedCommandIndex(
+        defaultPaletteSelectionIndex(
+          nextValue,
+          commands,
+          matchLocalTitles(titleEntries, nextValue),
+          catalogSearchOptions,
+        ),
+      );
     },
     onRedraw: clearShellScreen,
   });
@@ -495,6 +403,7 @@ export function BrowseShell<T>({
   });
   const calendarRouteKind = calendarRouteState.state.kind;
   const calendarRoutePending = calendarRouteKind === "loading" || calendarRouteKind === "retrying";
+  useCalendarSessionStatus(calendarRouteKind, onCalendarStatus);
 
   useEffect(() => {
     if (!loadIdleContext) return;
@@ -503,7 +412,7 @@ export function BrowseShell<T>({
     let active = true;
     setIdleContextStatus("loading");
     const timer = setTimeout(() => {
-      if (active) setShowIdleLoadingHint(true);
+      if (active && plainTimerAllowed("functional")) setShowIdleLoadingHint(true);
     }, 150);
 
     void (async () => {
@@ -630,10 +539,18 @@ export function BrowseShell<T>({
   // Snapshot title entries once per open — the matcher stays a pure in-memory
   // index against this list, so a keystroke never hits storage.
   const openPalette = useCallback(() => {
-    setTitleEntries(localTitles?.() ?? EMPTY_TITLE_ENTRIES);
+    const entries = localTitles?.() ?? EMPTY_TITLE_ENTRIES;
+    setTitleEntries(entries);
     setCommandMode(true);
-    setHighlightedCommandIndex(0);
-  }, [localTitles]);
+    setHighlightedCommandIndex(
+      defaultPaletteSelectionIndex(
+        commandInput,
+        commands,
+        matchLocalTitles(entries, commandInput),
+        catalogSearchOptions,
+      ),
+    );
+  }, [catalogSearchOptions, commandInput, commands, localTitles]);
 
   const updateQuery = useCallback(
     (nextValue: string) => {
@@ -773,15 +690,19 @@ export function BrowseShell<T>({
       setEmptyMessage("Trending failed.");
     }
   };
-  const loadRecommendations = async () => {
+  const loadRecommendations = async (startup = false) => {
     if (!onLoadRecommendations) return;
-
+    const loadingLabel = startup ? firstRun.COLD_START_LABEL : "Loading recommendations…";
+    const emptyLabel = startup
+      ? firstRun.STARTUP_EMPTY_TITLE
+      : "Recommendations are unavailable right now.";
     const requestId = searchRequestGateRef.current.begin();
+    const isCurrent = () => mountedRef.current && searchRequestGateRef.current.isCurrent(requestId);
     setQuery("");
     setLastSearchedQuery("");
     setSearchState("loading");
     setErrorMessage(null);
-    setEmptyMessage("Loading recommendations…");
+    setEmptyMessage(loadingLabel);
     setOptions([]);
     setSelectedIndex(0);
     setResultSubtitle("");
@@ -791,46 +712,42 @@ export function BrowseShell<T>({
     leaveCalendarSurface();
 
     try {
-      const response = await onLoadRecommendations();
-      if (!mountedRef.current || !searchRequestGateRef.current.isCurrent(requestId)) return;
+      const response = await onLoadRecommendations(isCurrent);
+      if (!isCurrent()) return;
 
       // Cold cache: stay on the loading surface until the network refresh lands.
       // Warm cache: paint immediately, then soft-refresh in the background.
       if (response.options.length === 0 && response.revalidate) {
         setResultSubtitle(response.subtitle);
-        setEmptyMessage("Loading recommendations…");
+        setEmptyMessage(loadingLabel);
         const nextResponse = await response.revalidate;
-        if (!mountedRef.current || !searchRequestGateRef.current.isCurrent(requestId)) return;
+        if (!isCurrent()) return;
         setOptions(nextResponse.options);
         setSelectedIndex(0);
         setResultSubtitle(nextResponse.subtitle);
-        setEmptyMessage(nextResponse.emptyMessage ?? "Recommendations are unavailable right now.");
+        setEmptyMessage(startup ? emptyLabel : (nextResponse.emptyMessage ?? emptyLabel));
         setSearchState("ready");
-        setFocusZone(nextResponse.options.length > 0 ? "list" : "query");
+        setFocusZone(firstRun.picksFocusZone(nextResponse.options.length, startup));
         return;
       }
 
       setOptions(response.options);
       setSelectedIndex(0);
       setResultSubtitle(response.subtitle);
-      setEmptyMessage(response.emptyMessage ?? "Recommendations are unavailable right now.");
+      setEmptyMessage(startup ? emptyLabel : (response.emptyMessage ?? emptyLabel));
       setActiveFilterBadges([]);
       setSearchState("ready");
-      setFocusZone(response.options.length > 0 ? "list" : "query");
+      setFocusZone(firstRun.picksFocusZone(response.options.length, startup));
 
       if (response.revalidate) {
         void response.revalidate
           .then((nextResponse) => {
-            if (!mountedRef.current || !searchRequestGateRef.current.isCurrent(requestId)) {
-              return undefined;
-            }
+            if (!isCurrent()) return undefined;
             setOptions(nextResponse.options);
             setSelectedIndex(0);
             setResultSubtitle(nextResponse.subtitle);
-            setEmptyMessage(
-              nextResponse.emptyMessage ?? "Recommendations are unavailable right now.",
-            );
-            setFocusZone(nextResponse.options.length > 0 ? "list" : "query");
+            setEmptyMessage(nextResponse.emptyMessage ?? emptyLabel);
+            if (!startup) setFocusZone(nextResponse.options.length > 0 ? "list" : "query");
             return undefined;
           })
           .catch(() => {
@@ -839,7 +756,7 @@ export function BrowseShell<T>({
           });
       }
     } catch (error) {
-      if (!mountedRef.current || !searchRequestGateRef.current.isCurrent(requestId)) return;
+      if (!isCurrent()) return;
 
       setSearchState("error");
       setOptions([]);
@@ -849,9 +766,17 @@ export function BrowseShell<T>({
       setEmptyMessage("Recommendations failed.");
     }
   };
+  // Startup picks are mounted, not awaited: the field is live while they load.
+  // The ref holds the first render's loader, so the effect runs once, at mount.
+  const startupPicksRef = useRef(startupPicks ? loadRecommendations : null);
+  useEffect(() => {
+    void startupPicksRef.current?.(true);
+    startupPicksRef.current = null;
+  }, []);
 
   const closeOverlay = () => {
     detailRequestGateRef.current.invalidate();
+    clearRootContentTransitionFrame();
     setActiveOverlay(null);
     const restore = focusZoneBeforeOverlayRef.current;
     focusZoneBeforeOverlayRef.current = null;
@@ -931,10 +856,11 @@ export function BrowseShell<T>({
       const cached = titleId ? (peekTitleDetail(titleId, seed.type) ?? null) : null;
       const local = (titleId && detailsContextFor?.(titleId)) || NO_LOCAL_DETAILS;
 
+      clearRootContentTransitionFrame();
       setActiveOverlay({
         type: "details",
-        title: panel.title,
-        subtitle: panel.subtitle,
+        title: `Details · ${sanitizeTerminalText(panel.subtitle)}`,
+        subtitle: sanitizeTerminalText(panel.subtitle),
         lines: [],
         sheet: buildDetailsSheet({ seed, detail: cached, ...local }),
         seasonsExpanded: false,
@@ -967,7 +893,17 @@ export function BrowseShell<T>({
                 : current,
             );
           } catch {
-            // best-effort; the seeded header/synopsis stay, skeletons resolve to "—"
+            setActiveOverlay((current) =>
+              detailRequestGateRef.current.isCurrent(detailRequestId) &&
+              current &&
+              current.type === "details" &&
+              current.sheet
+                ? {
+                    ...current,
+                    sheet: buildDetailsFetchErrorSheet({ seed, ...local }),
+                  }
+                : current,
+            );
           }
         })();
       }
@@ -1050,6 +986,7 @@ export function BrowseShell<T>({
     return false;
   };
 
+  const coldStart = emptyMessage === firstRun.COLD_START_LABEL;
   const listFocused = isBrowseListFocused(focusZone);
   const resultFilterFocused = isBrowseFilterFocused(focusZone);
   const idleFocused = isBrowseIdleFocused(focusZone);
@@ -1104,6 +1041,7 @@ export function BrowseShell<T>({
     idleFocused,
     selectedIndex: idleSelectedIndex,
     showDiscoveryRowWhenEmpty: idleContextStatus === "ready",
+    offline: offlineMode.active,
   });
   const canFocusIdleRows =
     options.length === 0 &&
@@ -1296,6 +1234,7 @@ export function BrowseShell<T>({
   // Short terminals: collapse schedule chrome margins so the list keeps its rows.
   const denseChrome = viewport.rows < 28;
   const browseBreakpoint = viewport.breakpoint;
+  const denseInput = browseBreakpoint === "narrow";
   const wideBrowse = browseBreakpoint === "wide";
   const mediumBrowse = browseBreakpoint === "medium";
   const showCompanionLayout = wideBrowse || mediumBrowse;
@@ -1325,6 +1264,7 @@ export function BrowseShell<T>({
   const showCompanion =
     showCompanionLayout &&
     !compact &&
+    (wideBrowse || viewport.rows >= 34) &&
     !commandMode &&
     Boolean(selectedOption) &&
     (listFocused || idleFocused);
@@ -1387,10 +1327,14 @@ export function BrowseShell<T>({
     calendarTypeTab === "All" ? "calendar" : calendarTypeTab.toLowerCase();
   const suggestionMaxRows = Math.max(7, Math.min(12, viewport.rows - 20));
   const browseChromeRows = getBrowseChromeRows({
-    hasResultSubtitle: !ultraCompact && Boolean(resultStatus.primary || resultStatus.secondary),
+    hasResultSubtitle:
+      !ultraCompact &&
+      (!denseInput || Boolean(startupPicks)) &&
+      Boolean(resultStatus.primary || resultStatus.secondary),
     hasFilterBar: showResultFilterBar,
     hasFilterBadges: activeFilterBadges.length > 0 && !ultraCompact,
-    hasCalendarChrome: isCalendarView && calendarDays.length > 0 && !ultraCompact,
+    hasCalendarChrome:
+      isCalendarView && calendarRouteKind !== "error" && calendarDays.length > 0 && !ultraCompact,
     hasContextStrip: Boolean(activeOverlay || (queryDirty && displayOptions.length > 0)),
     hasQueryDirtyHint:
       queryDirty && displayOptions.length > 0 && !ultraCompact && !commandMode && !isCalendarView,
@@ -1401,8 +1345,15 @@ export function BrowseShell<T>({
       suggestionBandVisible && suggestionBandModel.rows.length > 0
         ? getSuggestionBandRowCount(suggestionBandModel, boundedSuggestionIndex, suggestionMaxRows)
         : 0,
+    denseInput,
   });
-  const maxVisible = getBrowseListMaxVisible(viewport.rows, browseChromeRows);
+  const maxVisible = getBrowseListMaxVisible(
+    viewport.rows,
+    browseChromeRows,
+    ROOT_CHROME_ROWS,
+    TRANSIENT_ROW_SLOTS,
+    denseInput ? "dense" : "normal",
+  );
   // The card follows the selected row at once; enriched details arrive when the
   // selection settles. Rendering only the settled data flashed "No selection"
   // over a row that was plainly selected.
@@ -1460,7 +1411,13 @@ export function BrowseShell<T>({
       submittedInput === commandInput
         ? titleMatches
         : matchLocalTitles(titleEntries, submittedInput);
-    const row = resolveHighlightedPaletteRow(submittedInput, commands, submittedTitles, index);
+    const row = resolveHighlightedPaletteRow(
+      submittedInput,
+      commands,
+      submittedTitles,
+      index,
+      catalogSearchOptions,
+    );
     if (row?.kind === "command" && row.command.enabled) {
       setCommandMode(false);
       onPaletteCommand?.(row.command.id);
@@ -1475,6 +1432,13 @@ export function BrowseShell<T>({
       setCommandInput("");
       setHighlightedCommandIndex(0);
       onTitlePick?.(row.match.entry);
+    }
+    if (row?.kind === "search" && !row.disabledReason) {
+      setCommandMode(false);
+      setCommandInput("");
+      setHighlightedCommandIndex(0);
+      setQuery(row.query);
+      void runSearch(row.query);
     }
   }
 
@@ -1596,7 +1560,12 @@ export function BrowseShell<T>({
         }
         return;
       }
-      const selectable = paletteSelectableCount(commandInput, commands, titleMatches);
+      const selectable = paletteSelectableCount(
+        commandInput,
+        commands,
+        titleMatches,
+        catalogSearchOptions,
+      );
       if (key.upArrow) {
         setHighlightedCommandIndex((current) => movePaletteSelection(selectable, current, -1));
         return;
@@ -1773,6 +1742,12 @@ export function BrowseShell<T>({
       ? (calendarKeyboardCursorRef.current.option ?? selectedOption)
       : selectedOption;
     if (listFocused && key.return && !key.shift && inputSelectedOption && searchState === "ready") {
+      if (isCalendarView) {
+        if (shouldOpenCalendarDetailsInsteadOfPlay(inputSelectedOption, calendarNow)) {
+          openDetailsOverlay();
+          return;
+        }
+      }
       onSubmit(inputSelectedOption.value);
       return;
     }
@@ -1806,8 +1781,6 @@ export function BrowseShell<T>({
       (listFocused && input.toLowerCase() === "d")
     ) {
       if (selectedOption && displayOptions.length > 0 && !queryDirty && searchState === "ready") {
-        // Carry the highlighted row: the download target is read out of session
-        // state, which only tracks the cursor for actions that report it.
         onResolve("download", selectedOption.value);
       }
       return;
@@ -2038,13 +2011,52 @@ export function BrowseShell<T>({
     }
   });
 
+  const footerModel = buildBrowseFooterModel({
+    detailsOpen: activeOverlay?.type === "details",
+    detailsCapabilities: {
+      play: Boolean(selectedOption && searchState === "ready"),
+      queue: Boolean(selectedOption && onQueueSelected),
+      watchlist: Boolean(selectedOption && onWatchlistSelected),
+      download: Boolean(selectedOption && searchState === "ready"),
+    },
+    calendarError: calendarRouteKind === "error",
+    listFocused,
+    idleFocused,
+    idleRowCanOpenMenu:
+      idleReturnLoopModel?.rows[idleSelectedIndex]?.id === "continue" ||
+      idleReturnLoopModel?.rows[idleSelectedIndex]?.id === "playlist-next",
+    canFocusIdleRows,
+    optionCount: options.length,
+    queryDirty,
+    searchState,
+    commands,
+    hasDiscovery: Boolean(onLoadDiscovery),
+    hasQueueHandler: Boolean(onQueueSelected),
+    hasWatchlistHandler: Boolean(onWatchlistSelected),
+    hasFavoriteHandler: Boolean(onFavoriteSelected),
+    hasFollowHandler: Boolean(onFollowSelected),
+    isCalendarView,
+    query,
+    resultSubtitle,
+    emptyMessage,
+    mouseHint: Boolean(
+      mouseEnabled && pointerActive && !isCalendarView && displayOptions.length > 0,
+    ),
+    mode: effectiveFooterMode,
+    terminalWidth: viewport.columns,
+    maxVisible: viewport.breakpoint === "narrow" ? 3 : 5,
+  });
+
   return (
     <Box flexDirection="column" flexGrow={1}>
       <Box flexDirection="column" flexGrow={1}>
         {/* Brand · destination · provider · mode · size live in the single
             AppHeader above — it also owns the global "searching" activity
             indicator, so no duplicate spinner is rendered here. */}
-        {!ultraCompact && (resultStatus.primary || resultStatus.secondary) ? (
+        {!activeOverlay &&
+        !ultraCompact &&
+        (!denseInput || Boolean(startupPicks)) &&
+        (resultStatus.primary || resultStatus.secondary) ? (
           <Box justifyContent="space-between">
             {resultStatus.primary ? (
               <Text color={palette.muted}>{resultStatus.primary}</Text>
@@ -2117,10 +2129,12 @@ export function BrowseShell<T>({
             <Text color={palette.accent}>◈ </Text>
             <Text color={palette.text}>schedule</Text>
             <Text color={palette.dim} dimColor>
-              {"  ·  ← → day  ·  ⇥ type  ·  ↵ open  ·  / commands"}
+              {calendarRouteKind === "error"
+                ? "  ·  r retry  ·  esc back  ·  / commands"
+                : "  ·  ← → day  ·  ⇥ type  ·  ↵ open  ·  / commands"}
             </Text>
           </Box>
-        ) : (
+        ) : activeOverlay ? null : (
           <>
             {structuredFilterChips.length > 0 && !ultraCompact ? (
               <Box marginTop={1} flexWrap="wrap">
@@ -2149,25 +2163,23 @@ export function BrowseShell<T>({
                 value={query}
                 onChange={updateQuery}
                 onSubmit={handleQuerySubmit}
-                placeholder={placeholder}
+                placeholder={plainPlaceholder(placeholder)}
                 focus={!commandMode && !resultFilterFocused && !listFocused && !idleFocused}
                 ghostSuffix={suggestionGhost?.suffix}
                 cursorRef={queryCursorRef}
-                hint={
-                  commandMode
-                    ? undefined
-                    : suggestionBandVisible && suggestionBandModel.rows.length > 0
-                      ? "↓ suggestions · → complete · esc dismiss · ↵ search"
-                      : displayOptions.length === 0
-                        ? canFocusIdleRows
-                          ? "Type a title · ↓ for you now · / commands"
-                          : "Type a title · / commands · /guide tour · /filters guided search"
-                        : listFocused
-                          ? undefined
-                          : "↓ results · / commands"
-                }
+                hint={firstRun.browseQueryHint({
+                  commandMode,
+                  suggesting: suggestionBandVisible && suggestionBandModel.rows.length > 0,
+                  optionCount: displayOptions.length,
+                  canFocusIdleRows,
+                  listFocused,
+                  queryEmpty: query.length === 0,
+                  loadingPicks: searchState === "loading" && coldStart,
+                })}
                 maxWidth={innerWidth}
                 onRedraw={clearShellScreen}
+                dense={denseInput}
+                showHintWhenDense={Boolean(startupPicks)}
                 ignoreInput={(input, key) => {
                   if (
                     /^[1-9]$/.test(input) &&
@@ -2226,13 +2238,10 @@ export function BrowseShell<T>({
           <Text color={palette.dim}>Query changed · Press Enter to refresh results</Text>
         ) : null}
 
-        <Box marginTop={1}>
-          <Text color={palette.dim} dimColor>
-            {"─".repeat(innerWidth)}
-          </Text>
-        </Box>
-
-        {isCalendarView && calendarDays.length > 0 && !ultraCompact ? (
+        {isCalendarView &&
+        calendarRouteKind !== "error" &&
+        calendarDays.length > 0 &&
+        !ultraCompact ? (
           <Box flexDirection="column">
             <CalendarTypeTabs
               activeTab={calendarTypeTab}
@@ -2261,7 +2270,15 @@ export function BrowseShell<T>({
             message="Resize terminal to browse results"
           />
         ) : activeOverlay ? (
-          <OverlayPanel overlay={activeOverlay} width={innerWidth} />
+          <OverlayPanel
+            overlay={activeOverlay}
+            width={innerWidth}
+            maxLinesOverride={
+              activeOverlay.type === "details"
+                ? getBrowseDetailsOverlayMaxLines(viewport.rows)
+                : undefined
+            }
+          />
         ) : calendarRoutePending ? (
           <Box marginTop={2} flexGrow={1} flexDirection="column">
             <SakuraLoader
@@ -2276,15 +2293,12 @@ export function BrowseShell<T>({
             width={Math.min(innerWidth, 72)}
           />
         ) : searchState === "loading" && !isCalendarView ? (
-          <Box marginTop={2} flexGrow={1} flexDirection="column">
-            <SakuraLoader
-              label={
-                emptyMessage.trim().length > 0 ? emptyMessage.replace(/\.\.\.$/, "…") : "Loading…"
-              }
-              sublabel={searchLoaderSublabel(emptyMessage, companionMode())}
-              active
-            />
-          </Box>
+          <firstRun.BrowseLoadingBlock
+            message={emptyMessage}
+            coldStart={coldStart}
+            width={innerWidth}
+            rows={viewport.rows}
+          />
         ) : displayOptions.length > 0 ? (
           <Box
             flexDirection={companionBesideList ? "row" : "column"}
@@ -2483,7 +2497,7 @@ export function BrowseShell<T>({
             <StateBlock
               model={{
                 kind: "empty",
-                title: `No results for "${lastSearchedQuery}"`,
+                title: firstRun.noResultsTitle(lastSearchedQuery, mode),
                 // `emptyMessage` names the cause when we know one — a provider
                 // outage and a typo used to render the same copy (#464).
                 detail:
@@ -2526,7 +2540,7 @@ export function BrowseShell<T>({
                 // renders as a blank surface between state transitions.
                 title:
                   emptyMessage || "Search for a title — or try /trending to see what's popular",
-                detail: browseEmptyDetail(mode, emptyMessage),
+                detail: firstRun.browseEmptyDetail(mode, emptyMessage),
               }}
               width={Math.min(innerWidth, 72)}
             />
@@ -2608,289 +2622,28 @@ export function BrowseShell<T>({
           cursor={commandEditor.cursor}
           commands={commands}
           highlightedIndex={highlightedCommandIndex}
+          catalogSearch
+          catalogSearchOffline={offlineMode.active}
           titleMatches={titleMatches}
           maxVisible={getBrowseCommandPaletteMaxVisible(
             viewport.rows,
-            Boolean(resultSubtitle && !viewport.ultraCompact),
+            Boolean(resultSubtitle && !viewport.ultraCompact && !denseInput),
             Boolean(activeFilterBadges.length > 0 && !viewport.ultraCompact),
           )}
           width={innerWidth}
         />
       ) : null}
 
-      {settings?.discoverShowOnStartup && (
-        <Text color={palette.dim}>/ recommendation · based on your history</Text>
-      )}
       {actionFeedback ? <Text color={palette.ok}>{`✓ ${actionFeedback}`}</Text> : null}
-      {(() => {
-        const browseBindingIds: string[] = [
-          ...(listFocused && searchState === "ready" ? ["browse-details"] : []),
-          // Ctrl+O works from the search box without stealing typing — advertise
-          // it when results exist and query still owns focus.
-          ...(options.length > 0 &&
-          !queryDirty &&
-          searchState === "ready" &&
-          !listFocused &&
-          !idleFocused
-            ? ["browse-details-ctrl"]
-            : []),
-          ...(listFocused && searchState === "ready" ? ["browse-title-control-menu"] : []),
-          ...(idleFocused &&
-          (idleReturnLoopModel?.rows[idleSelectedIndex]?.id === "continue" ||
-            idleReturnLoopModel?.rows[idleSelectedIndex]?.id === "playlist-next")
-            ? ["browse-title-control-menu"]
-            : []),
-          ...(listFocused && options.length > 0 && !queryDirty && searchState === "ready"
-            ? ["browse-filter"]
-            : []),
-          "browse-mode",
-          ...(onLoadDiscovery ? ["browse-trending"] : []),
-          ...(listFocused && options.length > 0 && !queryDirty
-            ? [
-                "browse-download",
-                ...(onQueueSelected ? ["browse-queue"] : []),
-                ...(onWatchlistSelected ? ["browse-watchlist"] : []),
-                ...(onFavoriteSelected ? ["browse-favorite"] : []),
-                ...(onFollowSelected ? ["browse-follow"] : []),
-              ]
-            : []),
-        ];
-        const allBrowseFooterActions: readonly FooterAction[] = [
-          {
-            key: "enter",
-            label: idleFocused ? "act" : listFocused ? "play" : "search",
-            action: "search",
-            primary: true,
-          },
-          {
-            key: "↑↓",
-            label: listFocused
-              ? "navigate · ↑↓ ends → search"
-              : idleFocused
-                ? "navigate · ↑↓ ends → search"
-                : canFocusIdleRows || options.length > 0
-                  ? "navigate · ↓ leave search"
-                  : "navigate",
-            action: "search",
-          },
-          ...buildFooterActionsFromBindings("browse", {
-            ids: browseBindingIds,
-            tail: false,
-            actions: {
-              "browse-details": "details",
-              "browse-details-ctrl": "details",
-              "browse-title-control-menu": "menu",
-              "browse-filter": "narrow-results",
-              "browse-mode": "toggle-mode",
-              "browse-trending": "trending",
-              "browse-download": "download",
-              "browse-queue": "up-next",
-              "browse-watchlist": "bookmark",
-              "browse-follow": "follow",
-            },
-            overrides: {
-              "browse-mode": {
-                label: getCommandLabel(commands, "toggle-mode", "switch mode"),
-              },
-            },
-          }),
-          { key: "/", label: "commands", action: "command-mode" },
-          {
-            key: "esc",
-            label: listFocused || idleFocused ? "→ search" : "clear/back",
-            action: "quit",
-          },
-        ];
-        const visibleBrowseFooterActions = selectFooterActions(
-          allBrowseFooterActions,
-          effectiveFooterMode,
-          viewport.columns,
-          viewport.breakpoint === "narrow" ? 3 : 5,
-        );
-        const browseTaskLabel = resolveBrowseDestinationLabel({
-          isCalendar: isCalendarView,
-          query,
-          resultSubtitle,
-          emptyMessage,
-          hasResults: options.length > 0,
-          searchState,
-        });
-        return (
-          <ShellFooter
-            taskLabel={
-              mouseEnabled && pointerActive && !isCalendarView && displayOptions.length > 0
-                ? "Click to select · click selection to open"
-                : browseTaskLabel
-            }
-            mode={effectiveFooterMode}
-            commandMode={commandMode}
-            actions={visibleBrowseFooterActions}
-            terminalWidth={viewport.columns}
-            maxVisible={viewport.breakpoint === "narrow" ? 3 : 5}
-            companionHint
-          />
-        );
-      })()}
+      <ShellFooter
+        taskLabel={footerModel.taskLabel}
+        mode={effectiveFooterMode}
+        commandMode={commandMode}
+        actions={footerModel.actions}
+        terminalWidth={viewport.columns}
+        maxVisible={viewport.breakpoint === "narrow" ? 3 : 5}
+        companionHint
+      />
     </Box>
   );
-}
-
-export function openBrowseShell<T>({
-  mode,
-  provider,
-  initialQuery,
-  queryDraft: sharedQueryDraft,
-  initialResults,
-  initialResultSubtitle,
-  initialErrorMessage,
-  initialEmptyMessage,
-  initialWarnings,
-  initialSelectedIndex,
-  initialCalendarTypeTab,
-  initialCalendarRoute,
-  placeholder,
-  commands,
-  onSearch,
-  onLoadCalendar,
-  onCalendarAccepted,
-  onLoadDiscovery,
-  onLoadRecommendations,
-  settings,
-  onQueueSelected,
-  onWatchlistSelected,
-  onFavoriteSelected,
-  isFavorite,
-  onFollowSelected,
-  onPlayTrailer,
-  onOpenLink,
-  onPrefetchOption,
-  onUndo,
-  onPaletteCommand,
-  idleContext,
-  loadIdleContext,
-  onSuggest,
-  loadLocalSuggestions,
-  detailsContextFor,
-  suggestionDebounceMs,
-  localTitles,
-  onTitlePick,
-}: {
-  mode: ShellMode;
-  provider: string;
-  initialQuery?: string;
-  queryDraft?: BrowseQueryDraft;
-  initialResults?: readonly BrowseShellOption<T>[];
-  initialResultSubtitle?: string;
-  initialErrorMessage?: string;
-  /** The cause-named empty copy from a bootstrap search that found nothing. */
-  initialEmptyMessage?: string;
-  initialWarnings?: readonly string[];
-  initialSelectedIndex?: number;
-  initialCalendarTypeTab?: CalendarTypeTab;
-  initialCalendarRoute?: CalendarRouteRequest;
-  placeholder: string;
-  commands: readonly ResolvedAppCommand[];
-  onSearch: (query: string) => Promise<BrowseShellSearchResponse<T>>;
-  onLoadCalendar?: (signal: AbortSignal) => Promise<BrowseShellSearchResponse<T>>;
-  onCalendarAccepted?: (
-    request: CalendarRouteRequest,
-    response: BrowseShellSearchResponse<T>,
-  ) => void;
-  onLoadDiscovery?: () => Promise<BrowseShellSearchResponse<T>>;
-  onLoadRecommendations?: () => Promise<BrowseShellSearchResponse<T>>;
-  settings?: KitsuneConfig;
-  onQueueSelected?: (value: T) => Promise<void> | void;
-  onWatchlistSelected?: (value: T) => Promise<void> | void;
-  /** Resolves to the message to flash, so add and remove can read differently. */
-  onFavoriteSelected?: (value: T) => Promise<string | void> | string | void;
-  /** Live lookup, re-read on every render so a toggle shows immediately. */
-  isFavorite?: (value: T) => boolean;
-  onFollowSelected?: (value: T) => Promise<void> | void;
-  onPlayTrailer?: (url: string) => void;
-  onOpenLink?: (url: string) => void;
-  onPrefetchOption?: (value: T, signal: AbortSignal) => void;
-  onUndo?: () => void;
-  /** Fires when a command is picked from this shell's `/` palette. */
-  onPaletteCommand?: (commandId: AppCommandId) => void;
-  idleContext?: import("./types").BrowseIdleContext;
-  loadIdleContext?: BrowseIdleContextLoader;
-  onSuggest?: (query: string, signal: AbortSignal) => Promise<readonly SearchSuggestion<T>[]>;
-  loadLocalSuggestions?: () => readonly SearchSuggestion<T>[];
-  detailsContextFor?: (titleId: string) => DetailsSheetLocalContext;
-  suggestionDebounceMs?: number;
-  /** Local title source — consulted once per palette open for the JUMP TO section. */
-  localTitles?: () => readonly LocalTitleEntry[];
-  /** Enter landed on a JUMP TO title row. */
-  onTitlePick?: (entry: LocalTitleEntry) => void;
-}): Promise<BrowseShellResult<T>> {
-  // A title picked from another surface (picker, loading) parks its launch
-  // here; the next browse mount resolves it instead of rendering.
-  const stagedLaunch = takePaletteTitleLaunch();
-  if (stagedLaunch) {
-    return Promise.resolve({ type: "launch-playback", launch: stagedLaunch });
-  }
-  const queryDraft = sharedQueryDraft ?? { value: initialQuery ?? "", mode };
-  if (queryDraft.mode !== mode) {
-    queryDraft.value = initialQuery ?? "";
-    queryDraft.mode = mode;
-  }
-  const session = mountRootContent<BrowseShellResult<T>>({
-    kind: "browse",
-    renderContent: (finish) => (
-      <BrowseShell
-        mode={mode}
-        provider={provider}
-        initialQuery={initialQuery}
-        queryDraft={queryDraft}
-        initialResults={initialResults}
-        initialResultSubtitle={initialResultSubtitle}
-        initialErrorMessage={initialErrorMessage}
-        initialEmptyMessage={initialEmptyMessage}
-        initialWarnings={initialWarnings}
-        initialSelectedIndex={initialSelectedIndex}
-        initialCalendarTypeTab={initialCalendarTypeTab}
-        initialCalendarRoute={initialCalendarRoute}
-        placeholder={placeholder}
-        commands={commands}
-        onSearch={onSearch}
-        onLoadCalendar={onLoadCalendar}
-        onCalendarAccepted={onCalendarAccepted}
-        onLoadDiscovery={onLoadDiscovery}
-        onLoadRecommendations={onLoadRecommendations}
-        settings={settings}
-        onQueueSelected={onQueueSelected}
-        onWatchlistSelected={onWatchlistSelected}
-        onFavoriteSelected={onFavoriteSelected}
-        isFavorite={isFavorite}
-        onFollowSelected={onFollowSelected}
-        onPlayTrailer={onPlayTrailer}
-        onOpenLink={onOpenLink}
-        onPrefetchOption={onPrefetchOption}
-        onUndo={onUndo}
-        onPaletteCommand={onPaletteCommand}
-        idleContext={idleContext}
-        loadIdleContext={loadIdleContext}
-        onSuggest={onSuggest}
-        loadLocalSuggestions={loadLocalSuggestions}
-        detailsContextFor={detailsContextFor}
-        suggestionDebounceMs={suggestionDebounceMs}
-        localTitles={localTitles}
-        onTitlePick={onTitlePick}
-        onResolve={(action, value) =>
-          finish(
-            value !== undefined ? { type: "action", action, value } : { type: "action", action },
-          )
-        }
-        onSubmit={(value) => finish({ type: "selected", value })}
-        onCancel={() => finish({ type: "cancelled" })}
-      />
-    ),
-    fallbackValue: { type: "cancelled" },
-    // A picker a detached overlay workflow mounts over browse resolves the
-    // mount as displaced, so SearchPhase remounts instead of reporting a
-    // cancel the user never made.
-    displacedValue: { type: "cancelled", displaced: true },
-  });
-
-  return session.result;
 }

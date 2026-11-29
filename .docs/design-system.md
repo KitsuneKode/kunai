@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-11-24T09:50:19Z"
+lastReviewed: "2026-11-28T18:40:00Z"
 ---
 
 # Kunai — Terminal Design System (Sakura)
@@ -95,7 +95,8 @@ Keep these composable; screen-specific policy lives in the caller.
 ### Shared shell components (Sakura rollout)
 
 - **`ClaudeTabRow`** (`apps/cli/src/app-shell/primitives/ClaudeTabRow.tsx`) — tier-1 tabs with `accentFill` active pill; used on History, Calendar type filters, and Stats. Prefer over ad-hoc tab text.
-- **`MediaListShell`** — list + `PreviewRail` two-pane layout; collapses rail on narrow terminals. Browse, Calendar, History, Discover, and Library queue rows should compose through it.
+- **`MediaListShell`** — list + `PreviewRail` two-pane layout; collapses rail on narrow terminals. Browse, Calendar, History, Discover, and Library queue rows should compose through it. The rail threshold is 120 terminal columns; below that the list owns the width.
+- **`ShellFooter` / `ContextStrip`** (`apps/cli/src/app-shell/shell-primitives.tsx`) — shared state and footer grammar. Footer callers pass only live actions; selection-dependent actions go through `emptySafeFooterActions` so empty queue, history, inbox, and tracks surfaces keep navigation/recovery keys but never advertise dead row actions.
 - **`ListRow` / `SectionGroup` / `ResumeCard`** — History makeover list rhythm (title · ep · status · recency) with resume card under selection.
 - **Calendar (locked)** — visual authority: [`.reference/design/cli/kunai-sakura-calendar-locked.html`](../.reference/design/cli/kunai-sakura-calendar-locked.html). Shipped shape: `ClaudeTabRow` type tabs + horizontal day strip + unified schedule rows (`calendar-ui.tsx`). Calendar is always scoped to one selected date (today or the first available date); it is not an all-days or week view.
 - **Discover** — hybrid list + preview rail per [`.reference/design/cli/surfaces/recommendations-viewer.md`](../.reference/design/cli/surfaces/recommendations-viewer.md); section header + **emphasized reason line** (`discover-reason.ts`) in the list, reason echoed in the rail note.
@@ -127,6 +128,7 @@ would miss wrapped dividers in the real app. Inside a root overlay
 difference. Narrow list surfaces stay full-width and actionable and drop their companion rail
 first; a wide surface adds one constrained rail driven by the settled selection, never by the raw
 cursor. Truncated cells always keep a one-column gutter before the next column.
+Details is a framed overlay rather than a second search screen: while it is open the browse query chrome is hidden, the sheet owns scrolling content, and browse owns one shared footer. Below the poster threshold the sheet drops decorative media before truncating title or synopsis. Tracks uses the same recovery grammar: current values stay readable, failed alternatives carry a concise reason, and narrow terminals collapse the section pane into a tab strip instead of overwriting rows.
 
 ### Failure motion
 
@@ -145,7 +147,7 @@ The design must read on a plain terminal, not only Kitty + truecolor + 178×41.
 
 Color is always paired with a glyph or word (`✓ complete`, `✗ failed`, `● ready`), so state survives color-blindness and 16-color terminals. Light (`paper-sakura`) and high-contrast (`high-contrast-dark`, `high-contrast-light`) themes live in `packages/design/src/palettes/` with WCAG 2.1 and APCA contrast helpers in `packages/design/src/contrast.ts`.
 
-Plain / screen-reader mode (`apps/cli/src/app-shell/plain-mode.ts`, activated by `--plain`, `KUNAI_PLAIN=1`, or `config.plainMode`) removes animations, box-drawing borders, decorative glyphs, companion art, and posters; stacks two-column views linearly; and announces selection, focus, active tabs, switches, progress, and state in explicit words. Glyphs and layout follow a settings change on the next frame. The screen buffer and mouse reporting are sampled at launch and change on the next launch. Every animated surface is gated on `reducedMotionEnabled()` (`apps/cli/src/app-shell/motion-policy.ts`) and guarded by `apps/cli/test/unit/app-shell/motion-policy-coverage.test.tsx`. `NO_COLOR` follows no-color.org (`isNoColorEnv` in `packages/design/src/color-resolution.ts`: empty string is treated as unset).
+Plain / screen-reader mode (`apps/cli/src/app-shell/plain-mode.ts`, activated by `--plain`, `KUNAI_PLAIN=1`, or `config.plainMode`) removes animations, box-drawing borders, decorative glyphs, companion art, and posters; stacks two-column views linearly; and announces selection, focus, active tabs, switches, progress, and state in explicit words. `shouldSuppressRedraw()` skips forced screen clears. `plainTimerAllowed("decorative" | "functional")` stops decorative timers and leaves search, resize, and persistence timers running. An empty field uses `plainPlaceholder()` so an example title is not spoken as typed text. Glyphs and layout follow a settings change on the next frame. The screen buffer and mouse reporting are sampled at launch and change on the next launch. Every animated surface is gated on `reducedMotionEnabled()` (`apps/cli/src/app-shell/motion-policy.ts`) and guarded by `apps/cli/test/unit/app-shell/motion-policy-coverage.test.tsx`. Decorative timers are guarded by `apps/cli/test/unit/app-shell/plain-mode-quietness.test.tsx`. `NO_COLOR` follows no-color.org (`isNoColorEnv` in `packages/design/src/color-resolution.ts`: empty string is treated as unset).
 
 ## Migration Note
 

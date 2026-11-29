@@ -19,12 +19,12 @@ import { openBrowseShell } from "@/app-shell/ink-shell";
 import { pickPaletteTitle } from "@/app-shell/palette-title-launch";
 import { chooseFromListShell } from "@/app-shell/pickers";
 import { getRootContentSession, waitForRootContentSlot } from "@/app-shell/root-content-state";
-import type { BrowseIdleContext, BrowseShellOption, ShellAction } from "@/app-shell/types";
+import type { BrowseIdleContext, ShellAction } from "@/app-shell/types";
 import {
   applyHistorySelectionProvider,
   episodeFromHistorySelection,
   prepareReplayTitleForProvider,
-  titleFromHistorySelection,
+  continueTitleFromHistorySelection,
 } from "@/app/bootstrap/launch-entry";
 import { titleInfoFromSearchResult, videoMetaFromSearchResult } from "@/app/bootstrap/title-info";
 import { mapAnimeDiscoveryResultToProviderNative } from "@/app/discover/anime-provider-mapping";
@@ -36,7 +36,6 @@ import { browseLibraryFilterAvailability } from "@/app/search/browse-local-filte
 import {
   chooseSearchResultTitle,
   describeSearchResultAvailability,
-  toBrowseResultOption,
 } from "@/app/search/browse-option-mappers";
 import { createBrowseSearchAbort } from "@/app/search/browse-search-abort";
 import { launchCalendarContinue } from "@/app/search/calendar-continue-launch";
@@ -44,12 +43,19 @@ import { isCalendarSearchResult, loadCalendarResults } from "@/app/search/calend
 import { detailsSheetContextFor } from "@/app/search/details-sheet-context";
 import { playTrailer } from "@/app/search/details-trailer";
 import { enrichSelectedTitleIdentity } from "@/app/search/enrich-selected-title";
+import { resolveOfflineSearchResponse } from "@/app/search/offline-search";
 import { prefetchBrowseEntrySelection } from "@/app/search/prefetch-browse-entry";
+import { buildSearchEmptyMessage } from "@/app/search/search-empty-message";
 import {
   buildSearchFailureNote,
   shouldRunBootstrapSearch,
 } from "@/app/search/search-failure-policy";
 import { buildSearchFilterChipOptions } from "@/app/search/search-filter-chips";
+import {
+  loadBrowseDisplayContext,
+  mapBrowseResultOption,
+} from "@/app/search/search-phase-browse-context";
+import { appendSearchFilterChip } from "@/app/search/search-phase-copy";
 import {
   adoptHistoryEntry,
   applySearchSelectionSessionRouting,
@@ -61,6 +67,7 @@ import {
   type SearchStartupRoute,
 } from "@/app/search/search-startup-policy";
 import { loadLocalSuggestionCorpus, toCatalogSuggestions } from "@/app/search/search-suggestions";
+import { spawnTrailerMpv } from "@/app/search/trailer-mpv";
 import type { Phase, PhaseResult, PhaseContext } from "@/app/session/Phase";
 import { kitsuneErrorFromUnknown } from "@/domain/kitsune-error-mapping";
 import {
@@ -74,12 +81,8 @@ import { countLabel } from "@/domain/text-display";
 import type { SearchResult, ShellMode, TitleInfo } from "@/domain/types";
 import { discoverMpvInvocation } from "@/infra/player/mpv-discovery";
 import { isAllowedMpvUrl } from "@/infra/player/mpv-playback-url";
-import { registerMpvProcess, type MpvChildProcess } from "@/infra/player/mpv-process-registry";
 import { openExternalUrl } from "@/infra/shell/open-external-url";
-import {
-  resultEnrichmentKey,
-  type ResultEnrichment,
-} from "@/services/catalog/ResultEnrichmentService";
+import { type ResultEnrichment } from "@/services/catalog/ResultEnrichmentService";
 import { readLatestHistoryByTitle } from "@/services/continuation/history-progress";
 import { recordCliStartupMilestone } from "@/services/diagnostics/cli-startup-milestone";
 import { buildSearchDiagnosticEvent } from "@/services/diagnostics/diagnostic-event-helpers";
@@ -111,33 +114,6 @@ const SEEDED_CALENDAR_TYPE_TABS: Partial<Record<ShellAction, CalendarTypeTab>> =
   "series-calendar": "TV",
   "tracked-calendar": "Tracked",
 };
-
-/**
- * The trailer window is detached mpv — no IPC socket, no session — so it lives
- * in the process registry instead: quit-time teardown kills it like the main
- * player, and a re-press replaces the running one rather than stacking
- * windows on a key mash.
- */
-let liveTrailerProcess: MpvChildProcess | null = null;
-
-function spawnTrailerMpv(argv: readonly string[], target: string): boolean {
-  if (liveTrailerProcess && liveTrailerProcess.exitCode === null) {
-    try {
-      liveTrailerProcess.kill("SIGTERM");
-    } catch {
-      // Already gone between the liveness check and the kill.
-    }
-  }
-  const proc = Bun.spawn([...argv, "--", target], {
-    stdout: "ignore",
-    stderr: "ignore",
-    stdin: "ignore",
-  });
-  liveTrailerProcess = proc;
-  const unregister = registerMpvProcess(proc);
-  void proc.exited.then(unregister, unregister);
-  return true;
-}
 
 export type SearchPhaseInput = {
   initialQuery?: string;
@@ -329,6 +305,7 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
       // the next BrowseShell open (which seeds the useCalendarState hook). Reset
       // after each open so a plain /calendar afterwards is not stuck on a filter.
       let pendingCalendarType: CalendarTypeTab | undefined;
+      let startupPicks = false;
 
       // The subtitle for the most recently loaded route (calendar/trending/surprise/
       // discover). Without this, an empty-query results view always showed the generic
@@ -420,7 +397,10 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
             pendingInitialRoute = undefined;
             continue;
           }
-          routeSubtitle = await loadSearchRoute(pendingInitialRoute, context);
+          // Startup picks are MOUNTED, not awaited, like the calendar: Browse
+          // opens with a live field and loads them underneath.
+          if (pendingInitialRoute === "recommendation") startupPicks = true;
+          else routeSubtitle = await loadSearchRoute(pendingInitialRoute, context);
           syncBrowseQueryDraft();
           pendingInitialRoute = undefined;
           continue;
@@ -473,7 +453,7 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
           pendingSearchSourceName = search.sourceName;
           pendingSearchWarnings = searchIntent.warnings;
           pendingSearchEmptyMessage =
-            search.results.length === 0 ? buildSearchEmptyMessage(search) : undefined;
+            search.results.length === 0 ? buildSearchEmptyMessage(search, searchMode) : undefined;
 
           logger.info("Bootstrap search complete", {
             query: searchIntent.intent.query,
@@ -606,6 +586,8 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
         pendingCalendarType = undefined;
         const openedCalendarRoute = pendingCalendarRoute;
         pendingCalendarRoute = undefined;
+        const openedStartupPicks = startupPicks;
+        startupPicks = false;
         // Fresh, not the loop-top snapshot: a bootstrap search dispatched its
         // results after that snapshot was taken, so reading it here handed the
         // shell an empty list while the state already held the hits.
@@ -656,9 +638,12 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
           onPaletteCommand: (commandId) => notePaletteCommand(container, "browse", commandId),
           initialCalendarTypeTab,
           initialCalendarRoute: openedCalendarRoute,
+          startupPicks: openedStartupPicks,
           initialErrorMessage: initialSearchError,
           onLoadCalendar: async (signal) => {
-            const bundle = await loadCalendarResults(container, signal);
+            const bundle = await loadCalendarResults(container, signal, {
+              offline: !container.connectivity.isOnline(),
+            });
             signal.throwIfAborted();
             const results = [...bundle.results];
             const display = await loadBrowseDisplayContext(container, results, { signal });
@@ -668,6 +653,11 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
               subtitle: bundle.subtitle,
               emptyMessage: bundle.emptyMessage,
             };
+          },
+          // Every non-success end of a calendar load reaches the session here,
+          // so the header's "Searching…" cannot outlive the request.
+          onCalendarStatus: (status) => {
+            stateManager.dispatch({ type: "SET_SEARCH_STATE", state: status });
           },
           // The single acceptance commit point: the hook calls this only after
           // mounted / current / not-aborted checks, so no superseded or cancelled
@@ -893,6 +883,10 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
             stateManager.dispatch({ type: "SET_SEARCH_STATE", state: "loading" });
 
             const searchMode = stateManager.getState().mode;
+            if (!container.connectivity.isOnline()) {
+              addSearchQuery(query, searchMode);
+              return resolveOfflineSearchResponse({ container, query, stateManager });
+            }
             let search: Awaited<ReturnType<typeof searchTitles>>;
             const searchAbort = createBrowseSearchAbort(context.signal);
             try {
@@ -966,7 +960,7 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
               localFilterBadges: search.evidence.local,
               unsupportedFilterBadges: search.evidence.unsupported,
               warnings: searchIntent.warnings,
-              emptyMessage: buildSearchEmptyMessage(search),
+              emptyMessage: buildSearchEmptyMessage(search, stateManager.getState().mode),
             };
           },
           onLoadDiscovery: async () => {
@@ -1020,15 +1014,15 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
               emptyMessage: "Trending is unavailable right now. Search still works normally.",
             };
           },
-          onLoadRecommendations: async () => {
+          onLoadRecommendations: async (isCurrent) => {
             stateManager.dispatch({ type: "SET_SEARCH_QUERY", query: "" });
             stateManager.dispatch({ type: "SET_SEARCH_STATE", state: "loading" });
             const toBrowseResponse = async (
               discover: Awaited<ReturnType<typeof loadDiscoverResults>>,
             ) => {
               const results = [...discover.results];
-              stateManager.dispatch({ type: "SET_SEARCH_RESULTS", results });
               const freshBrowseContext = await loadBrowseDisplayContext(container, results);
+              if (isCurrent()) stateManager.dispatch({ type: "SET_SEARCH_RESULTS", results });
               return {
                 options: results.map((r) =>
                   mapBrowseResultOption(container, freshBrowseContext, r),
@@ -1069,6 +1063,11 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
         });
         recordCliStartupMilestone(diagnosticsService, "browse-mounted");
         const outcome = await outcomePromise;
+        // An unmount aborts any calendar load still in flight and reports
+        // nothing, so a "loading" left behind belongs to no request.
+        if (stateManager.getState().searchState === "loading") {
+          stateManager.dispatch({ type: "SET_SEARCH_STATE", state: "idle" });
+        }
 
         // Leaving the calendar surface — stamp the visit so the next open marks
         // only releases that aired since now as "new". Done at this close event
@@ -1166,11 +1165,9 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
           }
 
           if (outcome.action === "download") {
-            if (outcome.value) {
-              syncSelectedResultIndex(stateManager, outcome.value);
-            }
+            if (outcome.value) syncSelectedResultIndex(stateManager, outcome.value);
             const { downloadSelectedResult } = await import("../../app-shell/workflows");
-            await downloadSelectedResult(container);
+            await downloadSelectedResult(container, outcome.value);
             continue;
           }
 
@@ -1217,7 +1214,7 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
                 applyHistorySelectionProvider(container, continueWatchingSelection);
                 const title = await prepareReplayTitleForProvider(
                   container,
-                  titleFromHistorySelection(continueWatchingSelection),
+                  continueTitleFromHistorySelection(continueWatchingSelection),
                   continueWatchingSelection.entry,
                 );
                 stateManager.dispatch({
@@ -1277,7 +1274,7 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
             applyHistorySelectionProvider(container, continueWatchingSelection);
             const title = await prepareReplayTitleForProvider(
               container,
-              titleFromHistorySelection(continueWatchingSelection),
+              continueTitleFromHistorySelection(continueWatchingSelection),
               continueWatchingSelection.entry,
             );
             stateManager.dispatch({ type: "SELECT_TITLE", title });
@@ -1533,99 +1530,4 @@ async function chooseSearchFilterChip(
     options,
   });
   return picked ?? null;
-}
-
-function appendSearchFilterChip(query: string, chip: string): string {
-  const trimmed = query.trim();
-  if (!trimmed) return chip;
-  if (trimmed.split(/\s+/).includes(chip)) return trimmed;
-  return `${trimmed} ${chip}`;
-}
-
-/**
- * An empty answer must say *why* when we know: providers that threw get named
- * (the lane failed over and still found nothing), an unsupported advanced
- * search says the catalog can't answer, and only a real "nothing matches"
- * keeps the generic copy (#464).
- */
-function buildSearchEmptyMessage(search: Awaited<ReturnType<typeof searchTitles>>): string {
-  const failures = search.providerSearchFailures;
-  if (failures && failures.length > 0) {
-    const names = [...new Set(failures.map((failure) => failure.providerId))].join(", ");
-    return `Provider search failed (${names}). Check /diagnostics or switch provider with /provider.`;
-  }
-  if (search.diagnosis?.code === "catalog-fallback") {
-    return "TMDB is unreachable and the backup catalog (Wikidata) found no match. Try the original title, or search again once TMDB is back.";
-  }
-  if (search.diagnosis?.code === "compatible-catalog-unavailable") {
-    return "The active provider can't answer a filtered search like this. Simplify the query or switch provider with /provider.";
-  }
-  return "No results found. Adjust the query and try again.";
-}
-
-type BrowseDisplayContext = {
-  readonly historyMap: Record<string, HistoryProgress>;
-  readonly enrichments: ReadonlyMap<string, ResultEnrichment>;
-  readonly queueTitleIds: ReadonlySet<string>;
-  readonly followPreferenceByTitleId: ReadonlyMap<string, FollowedTitlePreference>;
-};
-
-async function loadBrowseDisplayContext(
-  container: PhaseContext["container"],
-  results: readonly SearchResult[],
-  options?: {
-    readonly preloadedHistory?: Record<string, HistoryProgress>;
-    readonly signal?: AbortSignal;
-  },
-): Promise<BrowseDisplayContext> {
-  const historyMap =
-    options?.preloadedHistory ??
-    (() => {
-      try {
-        return readLatestHistoryByTitle(container.historyRepository);
-      } catch {
-        return {};
-      }
-    })();
-  const enrichments = await container.resultEnrichmentService
-    .enrichResults(results, { preloadedHistory: historyMap, signal: options?.signal })
-    .catch((error: unknown) => {
-      // A cancelled route must stay cancelled; only real enrichment failures
-      // degrade to "no badges".
-      if (error instanceof Error && error.name === "AbortError") throw error;
-      return new Map<string, ResultEnrichment>();
-    });
-  const queueTitleIds = new Set(
-    container.queueService
-      .getAll()
-      .filter((item) => !item.playedAt)
-      .map((item) => item.titleId),
-  );
-  const followPreferenceByTitleId = new Map<string, FollowedTitlePreference>();
-  for (const result of results) {
-    const preference = container.followedTitleRepository.get(result.id)?.preference;
-    if (preference && preference !== "implicit") {
-      followPreferenceByTitleId.set(result.id, preference);
-    }
-  }
-
-  return { historyMap, enrichments, queueTitleIds, followPreferenceByTitleId };
-}
-
-function mapBrowseResultOption(
-  container: PhaseContext["container"],
-  context: BrowseDisplayContext,
-  result: SearchResult,
-): BrowseShellOption<SearchResult> {
-  return toBrowseResultOption(
-    result,
-    context.historyMap[result.id] ?? null,
-    container.config.animeTitlePreference,
-    context.enrichments.get(resultEnrichmentKey(result)) ?? null,
-    container.listService,
-    {
-      followPreference: context.followPreferenceByTitleId.get(result.id),
-      inUpNextQueue: context.queueTitleIds.has(result.id),
-    },
-  );
 }

@@ -89,8 +89,9 @@ the vault automatically. A token is optional only for the local development
 server when it is bound to numeric loopback (`127.0.0.1` or `::1`).
 
 `KUNAI_RELAY_BASE_URL` and `KUNAI_RELAY_TOKEN` override local config for smoke
-tests and temporary sessions. The relay is metadata-only. Stream URLs always
-stay direct, and unknown legacy video-relay keys are ignored.
+tests and temporary sessions. Relay settings are read while providers are
+constructed, so changes apply on the next launch. The relay is metadata-only.
+Stream URLs always stay direct, and unknown legacy video-relay keys are ignored.
 
 ### Language and media profiles
 
@@ -109,14 +110,15 @@ Example (not the shipped defaults; those use `audio: "original"` and `quality: "
 {
   "animeLanguageProfile": { "audio": "ja", "subtitle": "en", "quality": "1080p" },
   "seriesLanguageProfile": { "audio": "en", "subtitle": "en", "quality": "best" },
-  "movieLanguageProfile": { "audio": "en", "subtitle": "en", "quality": "best" }
+  "movieLanguageProfile": { "audio": "en", "subtitle": "en", "quality": "best" },
+  "youtubeLanguageProfile": { "audio": "original", "subtitle": "en", "quality": "1080p" }
 }
 ```
 
 - `animeTitlePreference`: display English, romaji, native, or provider-native titles.
 - `favoriteSources`: pin preferred source/server names to the top of pickers.
 
-See [Media selection](/docs/users/media-selection) for how profiles flow into resolution and mpv.
+See [Media selection](/docs/users/media-selection) for how profiles flow into resolution and mpv. The per-run `--quality`, `--audio`, and `--sub` flags apply to all four profiles for that launch only, including YouTube; invalid values are usage errors before the shell starts.
 
 ### Playback and recovery
 
@@ -127,10 +129,10 @@ See [Media selection](/docs/users/media-selection) for how profiles flow into re
 | `skipIntro`, `skipRecap`, `skipPreview`, `skipCredits` | Auto-skip segments when timing metadata exists |
 | `recoveryMode` | `guided`, `fallback-first`, or `manual` |
 | `player` | Player when `--player` is not given: `auto` (default), `mpv`, or `vlc` (Android). Set it from Settings → Playback; applies on the next start |
-| `resumeStartChoicePrompt` | Resume vs start-over overlay when resuming mid-episode |
+| `resumeStartChoicePrompt` | Resume vs start-over overlay in persistent mpv; VLC and one-shot mpv use the same setting to honor a saved-position offer |
 | `quitNearEndBehavior` | What happens when you quit mpv near the natural end |
 | `quitNearEndThresholdMode` | When "near the end" starts: `credits-or-90-percent` (default), or a fixed percentage |
-| `continueSourcePreference` | Where Continue Watching resumes from: `auto` (default), `local`, `stream`, or `ask` |
+| `continueSourcePreference` | Where Continue Watching resumes from when both sources exist: `auto` (default), `local`, `stream`, or `ask`; non-interactive `ask` falls back to streaming |
 | `prePlayConfirm` | Open the Tracks sheet before launch: `off` (default), `when-choices`, or `always` |
 
 ### Shell density, accessibility, and themes
@@ -141,7 +143,7 @@ See [Media selection](/docs/users/media-selection) for how profiles flow into re
 | `zenMode` / `--zen` | Single-column, minimal chrome; all features still key-reachable |
 | `minimalMode` / `--minimal` | Collapse companion pane and dim header status |
 | `footerHints` | `detailed` or `minimal` footer guidance |
-| `discoverShowOnStartup` | Faint discover hint in browse footer when history exists |
+| `discoverShowOnStartup` | Open Discover/recommendations first on startup when no explicit launch target was supplied |
 | `discoverMode` | What `/discover` mixes: `auto` (default), `unified`, `anime-only` (anime series and films), or `series-only` |
 | `discoverItemLimit` | Rows the Discover tray shows (default `24`) |
 | `powerSaverMode` | Suppress background network and speculative work |
@@ -211,7 +213,7 @@ Kunai works without any key. Your own free TMDB key makes the catalog faster and
 2. Copy either the **API Key** or the **API Read Access Token**.
 3. Open **Settings → Accounts → Your API keys → TMDB key**, paste it, and press Enter.
 
-With your key, Kunai asks TMDB directly first. The key is stored in your system's credential store (macOS Keychain, Windows Credential Manager, or Secret Service on Linux) when one is available, not in `config.json`. If TMDB ever rejects it, Kunai keeps working on its fallbacks and `/diagnostics` says so under **Service keys**.
+With your key, Kunai asks TMDB directly first; Kunai's bundled release key uses the same direct-first order. Keyless installs ask the third-party mirrors first. Credentials never go to those mirrors. Your key is stored in your system's credential store (macOS Keychain, Windows Credential Manager, or Secret Service on Linux) when one is available, not in `config.json`. If TMDB ever rejects it, Kunai keeps working on its fallbacks and `/diagnostics` says so under **Service keys**.
 
 `KUNAI_TMDB_API_KEY` in your environment overrides the setting, and is also the key TMDB account sync uses.
 
@@ -231,6 +233,8 @@ Kunai always launches `mpv` for playback. You can forward diagnostic flags for a
 | `--mpv-clean` | Minimal mpv config for isolation testing |
 | `--no-user-mpv-config` | Ignore user mpv.conf for this run |
 | `--mpv-log-file <path>` | Write mpv log to a specific file |
+| `--mpv-hwdec <mode>` | Override hardware decoding for one run (`mpv-default`, `auto`, `auto-safe`, `auto-copy`, `off`, or an explicit mpv decoder) |
+| `--mpv-avsync-recovery <on\|off>` | Enable or disable sustained A/V-drift correction for one run |
 
 These are process flags; see [CLI Reference](/docs/users/cli-reference#mpv-and-diagnostics).
 
@@ -252,6 +256,8 @@ Config keys tune the Kunai Lua bridge script:
 | `mpvKunaiScriptOpts` | `--script-opts` entries for the bridge (e.g. `margin_bottom`, `chip_width`). An entry whose key or value contains `,` or `=` is dropped; mpv's option list cannot represent one |
 | `mpvInProcessStreamReconnect` | Reload same URL after network-read-dead stalls |
 | `mpvInProcessStreamReconnectMaxAttempts` | Max reload attempts per playback cycle (clamped 0–1; `0` disables reconnect) |
+| `mpvHwdec` | Hardware decoding preference: `mpv-default` (pass no override; default), `auto` (use cached probe evidence and pass mpv `auto-safe`), `auto-safe`, `auto-copy`, `off`, or an explicit mpv decoder such as `videotoolbox`. Applies when an mpv process starts |
+| `mpvAvsyncRecovery` | Correct sustained audio/video drift in supervised persistent mpv playback (default `true`) |
 
 Example `mpvKunaiScriptOpts`:
 
@@ -309,7 +315,7 @@ More: [Diagnostics and reporting](/docs/users/diagnostics-and-reporting).
 <Tabs items={["In-shell", "Manual edit"]}>
 <Tab value="In-shell">
 
-Use `/settings` or `/setup` for guided changes. Settings persist immediately to `config.json`.
+Use `/settings` or `/setup` for guided changes. Settings persist immediately to `config.json`; the focused row says whether the behavior applies now, on the next playback, or on the next launch. Environment-pinned rows show `(env)` and explain which variable must be unset instead of pretending the in-app edit worked.
 
 </Tab>
 <Tab value="Manual edit">

@@ -3,7 +3,12 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-import { getKunaiPaths, type StoragePlatform } from "@kunai/storage";
+import {
+  getKunaiPaths,
+  PROFILE_MARKER,
+  PROFILE_MARKER_CONTENT,
+  type StoragePlatform,
+} from "@kunai/storage";
 
 import { stripAnsi } from "../harness/render-capture";
 import { describePosixOnly as describe } from "../helpers/platform-gates";
@@ -79,6 +84,13 @@ async function launch(options: {
   tempRoots.push(root);
   const storage = storageRootEnv(root);
   const paths = getKunaiPaths({ platform: hostStoragePlatform(), homeDir: root, env: storage });
+  // The CLI refuses a nonempty KUNAI_CONFIG_DIR without the ownership marker
+  // (#860, #874): seed it before anything else under the profile root, as the
+  // other harnesses do.
+  if (paths.profileDir === undefined)
+    throw new Error("isolated profile env resolved no profile dir");
+  mkdirSync(paths.profileDir, { recursive: true });
+  writeFileSync(join(paths.profileDir, PROFILE_MARKER), PROFILE_MARKER_CONTENT);
   mkdirSync(paths.configDir, { recursive: true });
   writeFileSync(paths.configPath, `${JSON.stringify(onboardedConfig())}\n`);
 

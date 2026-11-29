@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import {
   chmod,
   mkdir,
@@ -21,7 +21,11 @@ import {
   writeInstallManifestUnderActivation,
 } from "@/services/update/install-manifest";
 import { tryAcquireActivationLock } from "@/services/update/native-installer/activation-lock";
-import { installLatest } from "@/services/update/native-installer/install-latest";
+import { cleanupOldVersions } from "@/services/update/native-installer/cleanup-versions";
+import {
+  drainInstallRetentionCleanups,
+  installLatest,
+} from "@/services/update/native-installer/install-latest";
 import {
   activationLockPath,
   getInstallLayoutPaths,
@@ -52,9 +56,13 @@ import { waitUntil } from "../../../../support/wait-until";
 
 const made: string[] = [];
 
+// Retention runs after installLatest returns and can recreate a lock directory
+// inside a layout this hook already removed. Wait for it, then remove
+// synchronously: `fs.promises.rm` has resolved while the directory was still there.
 afterEach(async () => {
+  await drainInstallRetentionCleanups();
   for (const dir of made.splice(0)) {
-    await rm(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true });
   }
 });
 
@@ -178,7 +186,15 @@ describe("installLatest", () => {
       expect(await readFile(manifestPath, "utf8")).toBe(newerManifest);
       await expectLauncherPointsTo(layout.launcherPath, versionBinaryPath(layout, "2.0.0"));
       expect(existsSync(stagingDirForVersion(layout, "1.0.0"))).toBe(false);
-      expect(await readdir(layout.transactionsDir)).toEqual([]);
+      // Force retention to win the race deterministically. Once settled, its
+      // abandoned-transaction pass prunes the now-empty directory; absent and
+      // empty are the same settled fact — no transaction records remain.
+      await drainInstallRetentionCleanups();
+      await cleanupOldVersions(layout);
+      const remainingTransactions = existsSync(layout.transactionsDir)
+        ? await readdir(layout.transactionsDir)
+        : [];
+      expect(remainingTransactions).toEqual([]);
     },
   );
 
@@ -225,6 +241,61 @@ describe("installLatest", () => {
       await installLatest(releaseFixture(layout, "2.0.0", "install-latest", "repaired binary")),
     ).toMatchObject({ status: "installed", version: "2.0.0" });
     expect(await readFile(layout.launcherPath, "utf8")).toBe("repaired binary");
+  });
+
+  test("a profile install refuses a foreign manifest launcher before publishing", async () => {
+    const { root, layout } = await makeLayout();
+    expect(await installLatest(releaseFixture(layout, "2.0.0", "explicit"))).toMatchObject({
+      status: "installed",
+    });
+    const manifestPath = join(layout.configDir, "install.json");
+    const manifest = await readFile(manifestPath, "utf8");
+    const versionPath = versionBinaryPath(layout, "2.0.0");
+    const metadataPath = versionMetadataPath(layout, "2.0.0");
+    const oldPayload = await readFile(versionPath);
+    const oldMetadata = await readFile(metadataPath);
+
+    // Same root as a profile, but a configured launcher the manifest never
+    // named — publication must refuse before rewriting the payload it would
+    // have claimed.
+    const profileLayout = {
+      ...layout,
+      profileDir: root,
+      launcherPath: join(root, "bin", "different-launcher"),
+    };
+    const result = await installLatest(
+      releaseFixture(profileLayout, "2.0.0", "explicit", "distinct binary"),
+    );
+    expect(result).toMatchObject({ status: "failed" });
+    if (result.status === "failed") {
+      expect(result.error).toContain("disagrees with the profile's configured launcher");
+    }
+    expect(await readFile(versionPath)).toEqual(oldPayload);
+    expect(await readFile(metadataPath)).toEqual(oldMetadata);
+    expect(await readFile(manifestPath, "utf8")).toBe(manifest);
+    await expectLauncherPointsTo(layout.launcherPath, versionPath);
+  });
+
+  test("a Windows profile refuses a payload too old to infer its profile", async () => {
+    const { root, layout } = await makeLayout();
+    const profileLayout = {
+      ...layout,
+      profileDir: root,
+      binaryFileName: "kunai.exe",
+    };
+    const result = await installLatest({
+      ...releaseFixture(profileLayout, "0.3.9", "explicit"),
+      fetchImpl: async () => {
+        throw new Error("fetch must never run for a gated version");
+      },
+    });
+    expect(result).toEqual({
+      status: "failed",
+      error: "Windows profile installs require Kunai 0.4.0 or later.",
+    });
+    // Nothing was published or claimed: no version store entry, no manifest.
+    expect(existsSync(versionBinaryPath(profileLayout, "0.3.9"))).toBe(false);
+    expect(existsSync(join(profileLayout.configDir, "install.json"))).toBe(false);
   });
 
   test("rollback can restore the verified version replaced by an upgrade", async () => {

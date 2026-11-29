@@ -65,6 +65,7 @@ import { TracksPanelShell } from "@/app-shell/tracks-panel-shell";
 import type { Container } from "@/container";
 import type { TitleDetail } from "@/domain/catalog/title-detail";
 import { createInitialState } from "@/domain/session/SessionState";
+import { emptyMpvHardwareAccelProbe } from "@/infra/player/mpv-hwaccel-probe";
 import { buildHelpText, parseArgs } from "@/main";
 import type { DiagnosticEvent } from "@/services/diagnostics/diagnostic-event";
 import type { OfflineLibraryEntry } from "@/services/offline/offline-library";
@@ -188,6 +189,8 @@ describe("plain / screen-reader rendering across every shell surface", () => {
     const missingMpvSnapshot: CapabilitySnapshot = {
       mpv: false,
       mpvRequired: true,
+      vlc: true,
+      vlcRequired: false,
       ytDlp: true,
       ffprobe: true,
       curl: { present: true, impersonates: true, profile: "chrome" },
@@ -198,6 +201,7 @@ describe("plain / screen-reader rendering across every shell surface", () => {
         available: false,
         reason: "test",
       },
+      mpvHardwareAccel: emptyMpvHardwareAccelProbe("mpv-not-found"),
       issues: [
         {
           id: "mpv-missing",
@@ -406,7 +410,7 @@ describe("plain / screen-reader rendering across every shell surface", () => {
 
     expect(frame).not.toMatch(DECORATIVE_NOISE);
     expect(frame).toContain("Search (focused): theme");
-    expect(frame).toContain("[selected] [on] Plain / screen-reader mode");
+    expect(frame).toContain("[selected] Plain / screen-reader mode: [on]");
     expect(frame).toContain("Theme: Paper Sakura (Light)");
   });
 
@@ -475,7 +479,7 @@ describe("plain / screen-reader rendering across every shell surface", () => {
 
     expect(frame).not.toMatch(DECORATIVE_NOISE);
     expect(frame).toContain("[done] Resolving");
-    expect(frame).toContain("[in progress] Providers");
+    expect(frame).toContain("[in progress] Checking VidLink");
     expect(frame).toContain("[pending] Buffering");
     expect(frame).toContain("[40%]");
     expect(frame).toContain("[selected] VidLink Primary [active]");
@@ -863,7 +867,7 @@ describe("plain / screen-reader rendering across every shell surface", () => {
     expect(frame).toContain("1 issue");
     expect(frame).toContain("more above");
     expect(frame).toContain("more below");
-    expect(frame).toContain("Warning: Press x again to delete Andor");
+    expect(frame).toContain("Confirm: Delete Andor and all local files?");
     expect(frame).not.toMatch(PLAIN_MODE_GLYPHS);
   });
 });
@@ -1330,7 +1334,7 @@ describe("plain mode glyph guard", () => {
       expect(frame).toContain("favourite: yes");
       expect(frame).toContain("[expanded]");
       expect(frame).toContain("[collapsed]");
-      expect(frame).toContain("Warning:");
+      expect(frame).toContain("Focus: Confirmation");
       expect(frame).toContain("1/1 ready");
       expect(frame).toContain("[protected]");
       expect(frame).toContain("33%");

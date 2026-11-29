@@ -35,9 +35,14 @@ export type DownloadManagerLayout = {
   readonly showRail: boolean;
 };
 
-export function buildDownloadManagerLayout(columns: number): DownloadManagerLayout {
+export function buildDownloadManagerLayout(
+  columns: number,
+  options: { readonly rail?: boolean } = {},
+): DownloadManagerLayout {
   const safeColumns = Math.max(1, Math.trunc(columns) || 0);
-  const showRail = safeColumns >= DOWNLOAD_MANAGER_RAIL_MIN_COLUMNS;
+  // `rail: false` is a caller that will not draw the rail (plain mode): it must
+  // not reserve the rail's columns either.
+  const showRail = options.rail !== false && safeColumns >= DOWNLOAD_MANAGER_RAIL_MIN_COLUMNS;
   if (!showRail) {
     // Narrow and medium layouts are a full-width list. There is no hidden
     // reservation: every column belongs to the rows.

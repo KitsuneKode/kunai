@@ -1,9 +1,12 @@
 import type { CalendarItem } from "@/domain/calendar/calendar-item";
 import type { TitleDetail } from "@/domain/catalog/title-detail";
+import type { PlaybackFailoverNotice } from "@/domain/playback/playback-failover-notice";
+import type { PlaybackFailureClass } from "@/domain/playback/playback-failure-class";
 import type { PlaybackProblem } from "@/domain/playback/playback-problem";
+import type { PlayerCapabilities } from "@/domain/playback/player-capabilities";
 import type { PostPlayState } from "@/domain/playback/post-play-state";
 import type { ReleaseFilter, WatchFilter } from "@/domain/search/SearchIntent";
-import type { EpisodeInfo, TitleInfo } from "@/domain/types";
+import type { EpisodeInfo, PlaybackTimingMetadata, TitleInfo } from "@/domain/types";
 
 import type { ResolvedAppCommand, AppCommandId } from "./commands";
 
@@ -131,6 +134,16 @@ export type FooterAction = {
   reason?: string;
   /** Mark as the single primary action — renders key in amber instead of dim. */
   primary?: boolean;
+  /** Needs a selected row/job/notification; hidden by emptySafeFooterActions on empty lists. */
+  requiresSelection?: boolean;
+  /** Navigation or safety chrome that keeps its narrow slot before primary-styled actions. */
+  narrowEssential?: boolean;
+  /**
+   * Explicit opt-in for mouse activation of a destructive-labeled chip. Used only
+   * by the armed ConfirmStrip, where the click has the same two-step semantics
+   * as pressing its key. Ordinary delete/remove/cancel chips stay keyboard-only.
+   */
+  allowMouseDestructive?: boolean;
 };
 
 export type PlaybackShellState = {
@@ -266,6 +279,10 @@ export type LoadingShellState = {
    * never be pattern-matched to infer failure.
    */
   problem?: PlaybackProblem | null;
+  /** Player failure class. Authoritative for recovery copy; never inferred from prose. */
+  failureClass?: PlaybackFailureClass | null;
+  /** Structured from→to switch. The shell renders it and does not rebuild it. */
+  failover?: PlaybackFailoverNotice | null;
   stopHint?: string;
   controlHint?: string;
   /** Inventory + autoplay/autoskip facts for the playing context strip. */
@@ -303,6 +320,10 @@ export type LoadingShellState = {
   footerMode?: ShellFooterMode;
   /** Playbacks that have already shown the on-screen key card; it retires past a few. */
   playbackKeysSessionsSeen?: number;
+  /** Player view the GO strip reads. Absent means managed mpv. */
+  playerCapabilities?: PlayerCapabilities;
+  /** Intro/recap/credits windows for the live `b` chip. */
+  skipTiming?: PlaybackTimingMetadata | null;
 };
 
 export type BrowseIdleContext = {

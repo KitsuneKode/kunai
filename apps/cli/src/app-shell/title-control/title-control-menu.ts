@@ -55,8 +55,11 @@ export function buildTitleControlMenuModel(ctx: TitleControlContext): TitleContr
 
 export type TitleControlMenuOption<T> = {
   readonly value: T;
+  /** Stable row identity consumed by destructive confirmation in ListShell. */
+  readonly id?: string;
   readonly label: string;
   readonly detail?: string;
+  readonly shortcut?: string;
   readonly disabled?: boolean;
   /** Carried per-option because the preview pane reads it off the selected row. */
   readonly previewImageUrl?: string;
@@ -102,12 +105,14 @@ export function titleControlMenuOptions(
     for (const action of group.actions) {
       options.push({
         value: action.id,
+        id: action.id,
         // A leading glyph makes the row scannable before it is read. Disabled
         // rows lose theirs: an unavailable action should not carry the same
         // visual weight as one you can actually pick.
         label: action.enabled && action.icon ? `${action.icon} ${action.label}` : action.label,
         detail: action.enabled ? action.detail : (action.reason ?? "Unavailable"),
         disabled: !action.enabled,
+        shortcut: action.shortcut,
         ...(action.destructive ? { destructive: true } : {}),
       });
     }

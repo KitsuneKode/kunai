@@ -20,9 +20,13 @@ export type ListShellActionContext = {
   readonly footerMode?: "detailed" | "minimal";
 };
 
-export type ShellOption<T> = {
+export type ListShellFilterPreference = "auto" | "always" | "never";
+
+type ShellOptionFields<T> = {
   readonly value: T;
   readonly label: string;
+  /** Compact-mode accelerator. Digits 1-9 also select rows positionally. */
+  readonly shortcut?: string;
   readonly detail?: string;
   readonly previewImageUrl?: string;
   /**
@@ -31,6 +35,21 @@ export type ShellOption<T> = {
    * rather than only after it.
    */
   readonly disabled?: boolean;
-  /** Discards data or resets state; rendered in a warning tone. */
-  readonly destructive?: boolean;
+  /** Imperative footer verb while armed (for example "remove" or "delete"). */
+  readonly confirmVerb?: string;
 };
+
+/**
+ * A destructive row must carry a stable id. Labels are not identities, so a
+ * missing id is a compile error instead of a silent refusal to arm.
+ */
+export type ShellOption<T> =
+  | (ShellOptionFields<T> & {
+      readonly destructive?: false;
+      /** Stable row identity. Labels are the fallback only for ordinary rows. */
+      readonly id?: string;
+    })
+  | (ShellOptionFields<T> & {
+      readonly destructive: true;
+      readonly id: string;
+    });

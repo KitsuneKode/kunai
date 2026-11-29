@@ -33,6 +33,67 @@ export type RootStatusSummary = {
 
 export type SyncHealth = "ok" | "warn" | "error" | "disconnected" | "paused";
 
+export function resolveShellRootStatus(
+  state: Pick<SessionState, "playbackStatus" | "searchState" | "view" | "currentTitle">,
+): string {
+  if (state.playbackStatus === "error") return "issue";
+  if (
+    state.playbackStatus === "paused" ||
+    state.playbackStatus === "buffering" ||
+    state.playbackStatus === "seeking" ||
+    state.playbackStatus === "stalled" ||
+    state.playbackStatus === "playing"
+  ) {
+    return state.playbackStatus;
+  }
+  if (
+    state.playbackStatus === "loading" ||
+    state.playbackStatus === "ready" ||
+    (state.playbackStatus === "idle" && state.view === "details" && state.currentTitle !== null)
+  ) {
+    return "resolving";
+  }
+  if (state.searchState === "loading") return "searching";
+  if (state.searchState === "error") return "issue";
+  return "ready";
+}
+
+export type RootHeaderStatus = {
+  readonly label: string;
+  readonly tone: ShellStatusTone;
+};
+
+function playbackHeader(rootStatus: string): RootHeaderStatus | null {
+  switch (rootStatus) {
+    case "playing":
+      return { label: "▸ playing", tone: "success" };
+    case "paused":
+      return { label: "⏸ paused", tone: "neutral" };
+    case "buffering":
+      return { label: "◌ buffering", tone: "warning" };
+    case "seeking":
+      return { label: "◌ seeking", tone: "warning" };
+    case "stalled":
+      return { label: "◌ stalled", tone: "warning" };
+    default:
+      return null;
+  }
+}
+
+export function headerStatusForRoot(
+  rootStatus: string,
+  debounced: RootHeaderStatus,
+): RootHeaderStatus {
+  if (rootStatus === "issue") return { label: "issue", tone: "error" };
+  if (rootStatus === "resolving") return { label: "Resolving…", tone: "warning" };
+  return playbackHeader(rootStatus) ?? debounced;
+}
+
+/** Plain-mode header drops the transport glyph so the word is the status. */
+export function plainHeaderStatusLabel(label: string): string {
+  return label.replace(/^[▸⏸◌]\s*/u, "");
+}
+
 function humanReadableRootStatus(raw: string): string {
   switch (raw) {
     case "playing":
@@ -54,6 +115,8 @@ function humanReadableRootStatus(raw: string): string {
       return "Resolving…";
     case "searching":
       return "Searching…";
+    case "issue":
+      return "issue";
     case "paused":
       return "Paused";
     default:
@@ -63,7 +126,7 @@ function humanReadableRootStatus(raw: string): string {
 }
 
 function headerTone(rootStatus: string): ShellStatusTone {
-  if (rootStatus === "error") return "error";
+  if (rootStatus === "error" || rootStatus === "issue") return "error";
   if (rootStatus === "playing" || rootStatus === "ready" || rootStatus === "idle") return "success";
   if (
     rootStatus === "searching" ||
@@ -113,7 +176,8 @@ export function buildRootStatusSummary({
     rootStatus === "seeking" ||
     rootStatus === "paused";
 
-  const headerLabel = humanReadableRootStatus(rootStatus);
+  const shellOffline = offlineMode || !networkAvailable;
+  const headerLabel = shellOffline ? "offline" : humanReadableRootStatus(rootStatus);
 
   // Crumb: show the provider actually serving the active stream when it differs from the
   // session selection (for example after recovery fallback or stale shell state).
@@ -247,7 +311,7 @@ export function buildRootStatusSummary({
   return {
     header: {
       label: headerLabel,
-      tone: headerTone(rootStatus),
+      tone: shellOffline ? "warning" : headerTone(rootStatus),
     },
     crumb,
     alert,

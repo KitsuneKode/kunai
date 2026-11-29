@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { createDismissTimerRegistry } from "@/app-shell/dismiss-timer-registry";
+import { setPlainModePreferenceSource } from "@/app-shell/plain-mode";
 
 function createTimerHarness() {
   const scheduled: Array<{ id: number; callback: () => void; delayMs: number }> = [];
@@ -23,6 +24,26 @@ function createTimerHarness() {
 }
 
 describe("dismiss timer registry", () => {
+  test("plain mode still dismisses alerts: a dismissal is functional, not decoration", () => {
+    const previous = process.env.KUNAI_PLAIN;
+    process.env.KUNAI_PLAIN = "1";
+    setPlainModePreferenceSource(() => false);
+    try {
+      const clock = createTimerHarness();
+      const registry = createDismissTimerRegistry(clock.timers);
+      let dismissed = false;
+      registry.schedule(() => {
+        dismissed = true;
+      }, 6_000);
+      expect(clock.scheduled).toHaveLength(1);
+      clock.scheduled[0]!.callback();
+      expect(dismissed).toBe(true);
+    } finally {
+      if (previous === undefined) delete process.env.KUNAI_PLAIN;
+      else process.env.KUNAI_PLAIN = previous;
+    }
+  });
+
   test("disposal clears every overlapping 6s and 10s dismissal", () => {
     const clock = createTimerHarness();
     const registry = createDismissTimerRegistry(clock.timers);

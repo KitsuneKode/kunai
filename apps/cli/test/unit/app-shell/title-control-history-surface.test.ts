@@ -1,9 +1,14 @@
 import { describe, expect, test } from "bun:test";
 
+import { toTitleControlShellOption } from "@/app-shell/title-control/open-title-control-menu";
 import {
   buildTitleControlActions,
   type TitleControlContext,
 } from "@/app-shell/title-control/title-control-actions";
+import {
+  buildTitleControlMenuModel,
+  titleControlMenuOptions,
+} from "@/app-shell/title-control/title-control-menu";
 
 function actionIds(context: TitleControlContext): string[] {
   return buildTitleControlActions(context).map((action) => action.id);
@@ -44,6 +49,24 @@ describe("history title-control surface", () => {
 
     expect(actions.find((action) => action.id === "mark-watched")?.enabled).toBe(true);
     expect(actions.find((action) => action.id === "mark-unwatched")?.enabled).toBe(true);
+  });
+
+  test("destructive history rows keep a stable id when they become shell options", () => {
+    const model = buildTitleControlMenuModel({
+      surface: "history",
+      hasTitle: true,
+      hasHistory: true,
+      downloadsEnabled: true,
+    });
+    const shellOptions = titleControlMenuOptions(model, new Set(["this-title"])).map(
+      toTitleControlShellOption,
+    );
+    const destructive = shellOptions.filter((option) => option.destructive === true);
+    expect(destructive.map((option) => option.id)).toContain("mark-unwatched");
+    for (const option of destructive) {
+      expect(option.id.trim().length).toBeGreaterThan(0);
+      expect(option.id).toBe(option.value);
+    }
   });
 
   test("omits actions that would target the session instead of the row", () => {

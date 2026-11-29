@@ -60,6 +60,58 @@ describe("resolveHeaderDestination", () => {
     ).toBe("Stats");
   });
 
+  test("post-playback names the post-play surface, not the queue overlay", () => {
+    expect(
+      resolveHeaderDestination({
+        state: baseState,
+        rootOverlay: null,
+        // SAFETY: deliberately partial test stub — the test only exercises the members it defines.
+        rootContent: { id: 3, kind: "post-playback", element: null as never },
+        browseDestinationLabel: "Browse",
+        playbackActive: false,
+      }),
+    ).toBe("Post-play");
+  });
+
+  test("playback that has not launched is Resolving, and a failure is Playback issue", () => {
+    expect(
+      resolveHeaderDestination({
+        state: { ...baseState, playbackStatus: "ready" },
+        rootOverlay: null,
+        rootContent: null,
+        browseDestinationLabel: "Search",
+        playbackActive: true,
+      }),
+    ).toBe("Resolving");
+    expect(
+      resolveHeaderDestination({
+        state: { ...baseState, playbackStatus: "loading" },
+        rootOverlay: null,
+        rootContent: null,
+        browseDestinationLabel: "Search",
+        playbackActive: false,
+      }),
+    ).toBe("Resolving");
+    expect(
+      resolveHeaderDestination({
+        state: { ...baseState, playbackStatus: "playing" },
+        rootOverlay: null,
+        rootContent: null,
+        browseDestinationLabel: "Search",
+        playbackActive: true,
+      }),
+    ).toBe("Now Playing");
+    expect(
+      resolveHeaderDestination({
+        state: { ...baseState, playbackStatus: "error" },
+        rootOverlay: null,
+        rootContent: null,
+        browseDestinationLabel: "Search",
+        playbackActive: false,
+      }),
+    ).toBe("Playback issue");
+  });
+
   test("browse destination only when browse is visible", () => {
     expect(
       resolveHeaderDestination({

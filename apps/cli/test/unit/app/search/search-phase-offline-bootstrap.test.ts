@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import type { openBrowseShell } from "@/app-shell/browse-shell";
+import type { openBrowseShell } from "@/app-shell/open-browse-shell";
 import { SearchPhase } from "@/app/search/SearchPhase";
 import type { Container } from "@/container";
 import { SessionStateManagerImpl } from "@/domain/session/SessionStateManager";
@@ -77,7 +77,7 @@ test("bootstrap network failure opens browse once with retained query and recove
   });
   expect(browseInput?.initialQuery).toBe("Bojack Horseman");
   expect(browseInput?.initialErrorMessage).toBe(
-    "Search failed: Unable to connect. Is the computer able to access the url? · retry or open /offline",
+    "Search failed: Unable to connect. Is the computer able to access the url? · retry",
   );
   const failures = diagnostics.filter(
     (event) =>
@@ -91,7 +91,7 @@ test("bootstrap network failure opens browse once with retained query and recove
     category: "search",
     context: {
       error: "Error: Unable to connect. Is the computer able to access the url?",
-      failureClass: "offline",
+      failureClass: "timeout",
       recommendedAction: "retry",
     },
   });

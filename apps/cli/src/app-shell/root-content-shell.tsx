@@ -1,10 +1,13 @@
 import type { Container } from "@/container";
 import { toErrorScenario } from "@/domain/playback/playback-problem";
+import type { OfflineMode } from "@/domain/session/offline-mode";
 import type { SessionState } from "@/domain/session/SessionState";
 import type { SessionStateManager } from "@/domain/session/SessionStateManager";
 import { Box } from "ink";
 import React from "react";
 
+import { OfflineModeProvider } from "./offline-mode-context";
+import { buildErrorNextStep, UNEXPLAINED_FAILURE_MESSAGE } from "./playback-error-next-step";
 import { buildPlaybackFailureWaterfall } from "./playback-failure-waterfall";
 import { PlaybackRootContent, type PlaybackRootContentInput } from "./playback-mount-shell";
 import { clearPlaybackShellError, peekPlaybackShellError } from "./playback-shell-error-capture";
@@ -15,6 +18,7 @@ import type { RootOwnedOverlay } from "./root-shell-state";
 import { ErrorShell, RootIdleShell } from "./root-status-shells";
 import { RootContentSuspension } from "./RootContentSuspension";
 import { RootOverlayLoader } from "./RootOverlayLoader";
+import { buildDependencyRows } from "./setup/dependency-rows";
 
 export type RootContentRendererContext = {
   readonly container: Container;
@@ -23,6 +27,7 @@ export type RootContentRendererContext = {
   readonly rootOverlay: RootOwnedOverlay | null;
   readonly playbackRootInput: PlaybackRootContentInput;
   readonly clearShellScreen: () => void;
+  readonly offlineMode: OfflineMode;
 };
 
 /**
@@ -72,9 +77,36 @@ export function renderErrorRootContent(
     recentEvents: container.diagnosticsService.getRecent(40),
   });
 
+  // The same row model setup and the startup strip read, so the command a
+  // failure names is the one this machine was already told about.
+  const snapshot = container.capabilitySnapshot;
+  const rows = snapshot ? buildDependencyRows(snapshot) : [];
+  const fixFor = (id: string) => rows.find((row) => row.id === id)?.fix ?? null;
+  const canRetry = true;
+  const canPickProvider = Boolean(state.currentTitle);
+  const dependencyCause = state.playbackProblem?.cause;
+  const recoveryAffordance =
+    dependencyCause !== "mpv-missing" &&
+    dependencyCause !== "vlc-missing" &&
+    dependencyCause !== "android-intent-launcher-missing" &&
+    dependencyCause !== "yt-dlp-missing";
+
   return (
     <ErrorShell
-      message={state.playbackError || "An unknown error occurred"}
+      message={
+        state.playbackError || state.playbackProblem?.userMessage || UNEXPLAINED_FAILURE_MESSAGE
+      }
+      nextStep={buildErrorNextStep({
+        problem: state.playbackProblem,
+        canRetry,
+        canPickProvider,
+        commands: {
+          player: fixFor(state.playbackProblem?.cause === "vlc-missing" ? "vlc" : "mpv"),
+          ytDlp: fixFor("yt-dlp"),
+          curlImpersonate: fixFor("curl-impersonate"),
+        },
+        curlImpersonates: snapshot?.curl.impersonates,
+      })}
       scenario={toErrorScenario(state.playbackProblem, {
         providerName:
           container.providerRegistry.get(state.provider)?.metadata.name ?? state.provider,
@@ -84,6 +116,17 @@ export function renderErrorRootContent(
       waterfall={playbackFailureWaterfall}
       debugEnabled={Boolean(container.debugTracePath)}
       debugError={peekPlaybackShellError()}
+      recoveryAffordance={recoveryAffordance}
+      onOpenTracks={
+        recoveryAffordance && state.stream
+          ? () => {
+              stateManager.dispatch({
+                type: "SET_PLAYBACK_RECOVERY_REQUEST",
+                request: "tracks",
+              });
+            }
+          : undefined
+      }
       onResolve={() => {
         clearPlaybackShellError();
         stateManager.dispatch({ type: "CLEAR_PLAYBACK_PROBLEM" });
@@ -126,6 +169,17 @@ export function RootContentBody({
   readonly resolved: ResolvedRootContent;
   readonly ctx: RootContentRendererContext;
 }): React.ReactElement | null {
+  return (
+    <OfflineModeProvider value={ctx.offlineMode}>
+      {renderRootContentBody(resolved, ctx)}
+    </OfflineModeProvider>
+  );
+}
+
+function renderRootContentBody(
+  resolved: ResolvedRootContent,
+  ctx: RootContentRendererContext,
+): React.ReactElement | null {
   switch (resolved.kind) {
     case "error":
       return renderErrorRootContent(ctx);

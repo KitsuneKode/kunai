@@ -5,7 +5,7 @@ function main() {
   const event = process.env.GITHUB_EVENT_NAME;
   const outputs = needs.changes?.outputs ?? {};
   const errors = [];
-  for (const key of ["cli", "installer", "docs", "doc-coverage", "analytics"]) {
+  for (const key of ["cli", "installer", "docs", "doc-coverage", "analytics", "release-scripts"]) {
     if (!["true", "false"].includes(outputs[key]))
       errors.push(`Invalid or missing path filter: ${key}`);
   }
@@ -32,6 +32,9 @@ function main() {
     "build-binaries": cli || installer,
     "installer-docker": installer,
     "installer-scenarios": installer,
+    // PR-only smoke of the release-only scripts (ci.yml `release-scripts`):
+    // required when a pull request touches them, an expected skip otherwise.
+    "release-scripts": !onMain && outputs["release-scripts"] === "true",
   };
   for (const [id, mustRun] of Object.entries(required)) {
     const result = needs[id]?.result;

@@ -1,4 +1,5 @@
 import { useLineEditor } from "@/app-shell/line-editor";
+import { defaultPaletteSelectionIndex } from "@/app-shell/palette-ranking";
 import { matchLocalTitles, type LocalTitleEntry } from "@/domain/palette/local-title-index";
 import { useInput } from "ink";
 import { useEffect, useMemo, useState } from "react";
@@ -28,8 +29,14 @@ export function useShellInput({
   onTitlePick,
   onPaletteCommand,
   onFooterAction,
+  onEscapeWhileOpen,
 }: {
   onFooterAction?: (action: FooterAction) => void;
+  /**
+   * Palette is open and a surface confirmation also owns Escape. Return true
+   * to cancel that confirmation and leave the palette open.
+   */
+  onEscapeWhileOpen?: () => boolean;
   footerActions: readonly FooterAction[];
   commands: readonly ResolvedAppCommand[];
   disabled?: boolean;
@@ -56,7 +63,13 @@ export function useShellInput({
     value: commandInput,
     onChange: (nextValue) => {
       setCommandInput(nextValue);
-      setHighlightedIndex(0);
+      setHighlightedIndex(
+        defaultPaletteSelectionIndex(
+          nextValue,
+          commands,
+          matchLocalTitles(titleEntries, nextValue),
+        ),
+      );
     },
   });
 
@@ -135,6 +148,7 @@ export function useShellInput({
 
     if (key.escape) {
       if (commandMode) {
+        if (onEscapeWhileOpen?.()) return;
         setCommandMode(false);
         setHighlightedIndex(0);
         return;

@@ -10,9 +10,15 @@
  */
 import { Database } from "bun:sqlite";
 import { describe, expect, it } from "bun:test";
+import { chmodSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { measureColumns } from "@/app-shell/shell-text";
+import { gatePlaybackDependencies } from "@/app/playback/playback-dependency-gate";
 import type { Container } from "@/container";
+import { VLC_CAPABILITIES } from "@/domain/playback/player-capabilities";
+import { probeCapabilities } from "@/ui";
+import { DownloadJobsRepository, RecommendationCacheRepository } from "@kunai/storage";
 import type { JsonObject } from "@kunai/types";
 
 import { createAgentSession, type AgentSession } from "./agent-driver";
@@ -20,6 +26,142 @@ import { K } from "./keys";
 import { onboardedConfig } from "./seed";
 
 const SETTINGS_KEY = "/";
+
+function occurrences(frame: string, needle: string): number {
+  return frame.split(needle).length - 1;
+}
+
+describe("agent wiring · recommendation refresh", () => {
+  it("keeps the highlighted search result as the download target after late picks arrive", async () => {
+    const picksRequested = Promise.withResolvers<void>();
+    const releasePicks = Promise.withResolvers<void>();
+    const picksMapped = Promise.withResolvers<void>();
+    let readResults: (() => readonly string[]) | undefined;
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = Object.assign(
+      async (url: Parameters<typeof fetch>[0]) => {
+        if (!String(url).includes("/trending/all/week")) throw new Error("fixture request only");
+        picksRequested.resolve();
+        await releasePicks.promise;
+        return Response.json({
+          results: [{ id: 854, media_type: "movie", title: "Late Recommendation" }],
+        });
+      },
+      { preconnect: originalFetch.preconnect },
+    );
+    try {
+      await withSession(
+        "wiring-late-picks",
+        {
+          network: "live",
+          bootstrap: { initialRoute: "recommendation" },
+          beforeMount({ container }) {
+            readResults = () => container.stateManager.getState().searchResults.map((r) => r.title);
+            container.downloadService.getEnqueueEligibility = () => ({ allowed: true });
+            const service = container.resultEnrichmentService;
+            const enrich = service.enrichResults.bind(service);
+            service.enrichResults = async (results, options) => {
+              const enriched = await enrich(results, options);
+              if (options?.preloadedHistory && results[0]?.title === "Late Recommendation") {
+                setImmediate(picksMapped.resolve);
+              }
+              return enriched;
+            };
+          },
+        },
+        async (s) => {
+          await s.waitForFrame((f) => f.includes("Finding something to watch"), "cold picks");
+          await picksRequested.promise;
+          s.press("smoke", K.enter);
+          await s.waitForFrame((f) => f.includes("▌ Smoke Movie"), "search results");
+          releasePicks.resolve();
+          await picksMapped.promise;
+          expect(s.frame()).toContain("▌ Smoke Movie");
+          s.press("d");
+          await s.waitForFrame((f) => /Download .+\?/u.test(f), "download confirmation");
+          expect(s.frame()).toContain("Download Smoke Movie?");
+          expect(readResults?.()).toEqual(["Smoke Movie", "Smoke Series"]);
+        },
+      );
+    } finally {
+      releasePicks.resolve();
+      globalThis.fetch = originalFetch;
+    }
+  });
+});
+
+describe("agent wiring · first-run browse focus", () => {
+  it("takes typed input on arrival and moves to picks only after Down", async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = Object.assign(
+      () => Promise.reject(new Error("network disabled for deterministic first-run focus test")),
+      { preconnect: originalFetch.preconnect },
+    );
+    try {
+      await withSession(
+        "wiring-first-run-focus",
+        {
+          columns: 54,
+          rows: 25,
+          network: "live",
+          bootstrap: { initialRoute: "recommendation" },
+          beforeMount({ container }) {
+            const now = Date.now();
+            new RecommendationCacheRepository(container.cacheDb).set(
+              "catalog:trending:series",
+              JSON.stringify({
+                cachedAt: now,
+                sourceId: "tmdb",
+                results: [
+                  {
+                    id: "tmdb:smoke-movie-1",
+                    type: "movie",
+                    title: "Smoke Movie",
+                    year: "2026",
+                    overview: "Compiled smoke movie",
+                    posterPath: null,
+                  },
+                ],
+              }),
+              new Date(now + 14 * 24 * 60 * 60 * 1000).toISOString(),
+              new Date(now).toISOString(),
+            );
+          },
+        },
+        async (s) => {
+          await s.waitForFrame(
+            (f) => f.includes("Search title") && f.includes("Smoke Movie"),
+            "first-run recommendation surface",
+            20_000,
+          );
+
+          expect(s.frame()).toContain("Type a title, then enter · ↓ picks");
+          s.press("x");
+          await s.waitForFrame((f) => /⌕\s+x/u.test(f), "typed into the initial query field");
+          s.press(K.backspace);
+          await s.waitForFrame((f) => f.includes("↓ picks"), "query cleared");
+          s.press(K.down);
+          await s.waitForFrame(
+            (f) => f.includes("results own keys · Esc search") && f.includes("▌ Smoke Movie"),
+            "Down puts focus on the recommendation",
+          );
+
+          s.press(K.esc);
+          await s.waitForFrame((f) => f.includes("↓ picks"), "Escape returns to search");
+          s.press("series");
+          await s.waitForFrame((f) => f.includes("Query changed"), "query draft accepted");
+          s.press(K.enter);
+          await s.waitForFrame(
+            (f) => f.includes("1 result · Smoke TMDB") && f.includes("▌ Smoke Series"),
+            "typed query searched",
+          );
+        },
+      );
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  }, 45_000);
+});
 
 async function withSession(
   label: string,
@@ -34,6 +176,86 @@ async function withSession(
     await session.dispose();
   }
 }
+
+async function openSettingsPanel(s: AgentSession): Promise<void> {
+  await s.waitForFrame((f) => f.includes("Search title"), "browse shell");
+  s.press(SETTINGS_KEY);
+  await s.waitForFrame(
+    (f) => f.includes("type a command") || f.includes("Command palette"),
+    "command palette",
+  );
+  s.press("settings", K.enter);
+  await s.waitForFrame(
+    (f) => f.includes("Settings") && f.includes("next launch"),
+    "settings panel with focused-row timing",
+  );
+  await s.waitSettled();
+}
+
+function expectFrameWithinWidth(frame: string, columns: number): void {
+  for (const line of frame.split("\n")) {
+    expect(measureColumns(line.trimEnd())).toBeLessThanOrEqual(columns);
+  }
+}
+
+describe("agent wiring · settings effect timing and narrow rows", () => {
+  it("keeps one focus glyph, uncollapsed rows, and a timing tag at 40x20", async () => {
+    await withSession("wiring-settings-40", { columns: 40, rows: 20 }, async (s) => {
+      await openSettingsPanel(s);
+      const frame = s.frame();
+      expectFrameWithinWidth(frame, 40);
+      expect(occurrences(frame, "▌")).toBe(1);
+      expect(frame).not.toContain("▌▸");
+      expect(frame).not.toContain("▌ ▸");
+      expect(frame).not.toContain("mode  mode");
+      expect(frame).toContain("next launch");
+    });
+  }, 30_000);
+
+  it("keeps one focus glyph, uncollapsed rows, and a timing tag at 120x32", async () => {
+    await withSession("wiring-settings-120", { columns: 120, rows: 32 }, async (s) => {
+      await openSettingsPanel(s);
+      const frame = s.frame();
+      expectFrameWithinWidth(frame, 120);
+      expect(occurrences(frame, "▌")).toBe(1);
+      expect(frame).not.toContain("▌▸");
+      expect(frame).not.toContain("▌ ▸");
+      expect(frame).not.toContain("mode  mode");
+      expect(frame).toContain("next launch");
+    });
+  }, 30_000);
+
+  it("plain mode fits 54x25 and an env-locked row explains itself without persisting", async () => {
+    await withSession(
+      "wiring-settings-env-lock",
+      { columns: 54, rows: 25, extraEnv: { KUNAI_PLAIN: "1" } },
+      async (s) => {
+        await openSettingsPanel(s);
+        expectFrameWithinWidth(s.frame(), 54);
+        expect(s.frame()).toContain("[selected]");
+        expect(s.frame()).toContain("next launch");
+
+        s.press(K.down, K.down, K.down);
+        await s.waitForFrame(
+          (f) => f.includes("[selected] Plain /") && f.includes("(env)"),
+          "env-locked plain-mode row focused",
+        );
+        await s.waitSettled();
+        const before = s.snapshot();
+        s.press(K.space);
+        await s.waitForFrame(
+          (f) => f.includes("Set by KUNAI_PLAIN; unset it to change here"),
+          "env-lock reason",
+        );
+
+        const delta = s.diffSince(before);
+        expect(delta.has("config.json")).toBe(false);
+        expect(s.inspect().config().plainMode).toBe(false);
+        expectFrameWithinWidth(s.frame(), 54);
+      },
+    );
+  }, 30_000);
+});
 
 describe("agent wiring · settings toggle", () => {
   it("footer hints: Minimal persists to config.json and back", async () => {
@@ -94,43 +316,118 @@ describe("agent wiring · settings toggle", () => {
   }, 30_000);
 });
 
-describe("agent wiring · queue", () => {
-  it("q enqueues the highlighted result; x removes it in Up Next", async () => {
-    await withSession("wiring-queue", {}, async (s) => {
-      await s.waitForFrame((f) => f.includes("Search title"), "browse shell");
-
-      s.press("movie", K.enter);
-      await s.waitForFrame((f) => f.includes("Smoke Movie"), "fixture results");
-
-      // `q` on the highlighted row — advertised as "up next" in the footer.
-      const before = s.inspect().queue().length;
-      s.press("q");
-      await s.waitForBackend((i) => i.queue().length === before + 1, "playlist_queue +1 after q");
-      const queued = s.inspect().queue();
-      expect(queued.at(-1)?.title_id).toBe("tmdb:smoke-movie-1");
-
-      // `Q` opens Up Next; `x` removes the selected row — reverse state. The
-      // predicate must name the overlay uniquely: "Smoke Movie" also appears
-      // on the results frame, which let the wait resolve before the overlay's
-      // input handler attached — x then dropped into the gap and removed
-      // nothing. waitSettled is the human beat between seeing the panel and
-      // pressing a key on it.
-      s.press("Q");
-      await s.waitForFrame((f) => f.includes("UP NEXT"), "up-next surface");
-      await s.waitSettled();
-      // `x` arms on first press (prompt names the row in the footer) and
-      // removes on the second — single-press removal would be one key away
-      // from an accident next to Ctrl+C.
-      s.press("x");
-      await s.waitForFrame((f) => f.includes("Press x again"), "remove confirm prompt");
-      await s.waitSettled();
-      s.press("x");
-      await s.waitForBackend(
-        (i) => i.queue().length === before,
-        "playlist_queue back to baseline after x",
-      );
+describe("agent wiring · destructive confirmations", () => {
+  function seedHistoryRows({ container }: { readonly container: Container }): void {
+    const base = {
+      episode: { season: 1, episode: 2 },
+      positionSeconds: 120,
+      durationSeconds: 1200,
+      completed: false,
+      providerId: "videasy",
+    };
+    container.historyRepository.upsertProgress({
+      title: { id: "fixture:fleetest-one", kind: "series", title: "Fleetest One" },
+      ...base,
+      updatedAt: "2026-11-20T10:00:00.000Z",
     });
-  }, 30_000);
+    container.historyRepository.upsertProgress({
+      title: { id: "fixture:fleetest-two", kind: "series", title: "Fleetest Two" },
+      ...base,
+      updatedAt: "2026-11-21T10:00:00.000Z",
+    });
+  }
+
+  for (const [columns, rows] of [
+    [120, 32],
+    [54, 25],
+    [40, 20],
+  ]) {
+    it(`History and Up Next arm, cancel, keep filters, and disarm on movement at ${columns}x${rows}`, async () => {
+      await withSession(
+        `wiring-confirm-strip-${columns}x${rows}`,
+        { columns, rows, beforeMount: seedHistoryRows },
+        async (s) => {
+          await s.waitForFrame((f) => f.includes("Search title"), "browse shell");
+
+          // Up Next: x arms, never deletes; Escape cancels the strip and keeps
+          // the overlay open; y is the only confirming key.
+          s.press("movie", K.enter);
+          await s.waitForFrame((f) => f.includes("Smoke Movie"), "fixture results");
+          const queueBaseline = s.inspect().queue().length;
+          s.press("q");
+          await s.waitForBackend(
+            (i) => i.queue().length === queueBaseline + 1,
+            "playlist_queue +1 after q",
+          );
+          s.press("Q");
+          await s.waitForFrame((f) => f.includes("UP NEXT"), "up-next surface");
+          await s.waitSettled();
+          s.press("x");
+          await s.waitForFrame(
+            (f) => f.includes("[y] remove") && f.includes("[esc] cancel"),
+            "up-next confirm footer",
+          );
+          expect(s.frame()).not.toContain("[enter] play");
+          s.press(K.esc);
+          await s.waitForFrame(
+            (f) => f.includes("UP NEXT") && f.includes("Smoke") && !f.includes("[y] remove"),
+            "Escape disarms while Up Next stays open",
+          );
+          expect(s.inspect().queue()).toHaveLength(queueBaseline + 1);
+          s.press("x");
+          await s.waitForFrame((f) => f.includes("[y] remove"), "up-next re-armed");
+          await s.waitSettled();
+          s.press("y");
+          await s.waitForBackend(
+            (i) => i.queue().length === queueBaseline,
+            "playlist_queue back to baseline after y",
+          );
+          s.press(K.esc);
+          await s.waitForFrame((f) => !f.includes("UP NEXT"), "queue closed");
+
+          // History: the armed strip owns the footer, Escape cancels it before
+          // the typed filter, and moving the selection disarms without deleting.
+          s.press(SETTINGS_KEY);
+          await s.waitForFrame((f) => f.includes("command"), "command palette");
+          s.press("history", K.enter);
+          await s.waitForFrame((f) => f.includes("Fleete"), "history overlay rows");
+          await s.waitSettled();
+          const historyBaseline = s.inspect().history().length;
+          s.press("x");
+          await s.waitForFrame(
+            (f) => f.includes("[y] delete") && f.includes("[esc] cancel"),
+            "history confirm footer",
+          );
+          expect(s.frame()).not.toContain("[enter] resume");
+          s.press(K.esc);
+          await s.waitForFrame(
+            (f) => f.includes("History") && f.includes("Fleete") && !f.includes("[y] delete"),
+            "Escape disarms while History stays open",
+          );
+          expect(s.inspect().history()).toHaveLength(historyBaseline);
+
+          s.press("ee");
+          await s.waitForFrame((f) => f.includes("Filter: ee"), "history filter typed");
+          s.press(K.delete);
+          await s.waitForFrame((f) => f.includes("[y] delete"), "confirm armed over filter");
+          s.press(K.esc);
+          await s.waitForFrame(
+            (f) => f.includes("Filter: ee") && !f.includes("[y] delete"),
+            "Escape cancels confirmation before clearing filter",
+          );
+
+          s.press(K.delete);
+          await s.waitForFrame((f) => f.includes("[y] delete"), "confirm re-armed");
+          s.press(K.down);
+          await s.waitForFrame(
+            (f) => !f.includes("[y] delete"),
+            "moving the selection disarms the confirmation",
+          );
+          expect(s.inspect().history()).toHaveLength(historyBaseline);
+        },
+      );
+    }, 60_000);
+  }
 });
 
 describe("agent wiring · session undo", () => {
@@ -185,12 +482,12 @@ describe("agent wiring · session undo", () => {
       s.press("Q");
       await s.waitForFrame((f) => f.includes("UP NEXT"), "up-next surface");
       await s.waitSettled();
-      // Destructive remove is two-press: first x arms the row-keyed confirm,
-      // the second executes and is what the undo journal must capture.
+      // Destructive remove is explicit: x arms the row-keyed strip and y is
+      // what the undo journal must capture.
       s.press("x");
-      await s.waitForFrame((f) => f.includes("again to remove"), "remove armed");
-      s.press("x");
-      await s.waitForBackend((i) => i.queue().length === 0, "x removed the row");
+      await s.waitForFrame((f) => f.includes("[y] remove"), "remove armed");
+      s.press("y");
+      await s.waitForBackend((i) => i.queue().length === 0, "y removed the row");
 
       s.press("z");
       await s.waitForBackend(
@@ -218,6 +515,291 @@ describe("agent wiring · post-play history", () => {
         "history_progress contains the played title",
       );
     });
+  }, 45_000);
+});
+
+describe("agent wiring · post-play shell v4 state", () => {
+  it("keeps stopped-early honest and inside a 40-column terminal", async () => {
+    await withSession(
+      "wiring-post-play-narrow",
+      { mpv: "fake", columns: 40, rows: 20 },
+      async (s) => {
+        await s.waitForFrame((f) => f.includes("Search title"), "browse shell");
+        s.press("movie", K.enter);
+        await s.waitForFrame((f) => f.includes("Smoke Movie"), "fixture results");
+        s.press(K.enter);
+        await s.waitForFrame((f) => f.includes("Post-play"), "post-play surface", 30_000);
+
+        const frame = s.frame();
+        expect(frame).toContain("Post-play");
+        expect(frame).not.toContain("Up Next");
+        expect(frame).toContain("[enter] resume");
+        expect(frame).not.toContain("x cancel");
+        expect(frame).not.toContain("▶ RESUME");
+        expect(occurrences(frame, "Resume")).toBeLessThanOrEqual(1);
+        for (const line of frame.split("\n")) {
+          expect(measureColumns(line.trimEnd())).toBeLessThanOrEqual(40);
+        }
+      },
+    );
+  }, 45_000);
+});
+
+describe("agent wiring · calendar error state", () => {
+  it("shows an issue header and dedicated retry footer without dead day chrome", async () => {
+    await withSession(
+      "wiring-calendar-error",
+      { providers: "none", columns: 120, rows: 32 },
+      async (s) => {
+        await s.waitForFrame((f) => f.includes("Search title"), "browse shell");
+        s.press("/", "calendar", K.enter);
+        await s.waitForFrame(
+          (f) => f.includes("Could not reach the release schedule") && f.includes("● issue"),
+          "settled calendar issue",
+        );
+        const frame = s.frame();
+        expect(frame).toContain("● issue");
+        expect(frame).not.toContain("● ready");
+        expect(frame).toContain("[r] retry");
+        expect(frame).toContain("[esc] back");
+        expect(frame).not.toContain("anime mode");
+        expect(frame).not.toContain("← → day");
+        expect(s.sessionState().searchState).toBe("error");
+      },
+    );
+  }, 45_000);
+});
+
+describe("agent wiring · shell v4 narrow layout", () => {
+  it("keeps 40-column search rows below the scroll affordance", async () => {
+    await withSession("wiring-browse-narrow", { columns: 40, rows: 22 }, async (s) => {
+      await s.waitForFrame((f) => f.includes("Search title"), "browse shell");
+      s.press("smoke", K.enter);
+      await s.waitForFrame((f) => f.includes("Smoke Movie"), "fixture results");
+
+      const frame = s.frame();
+      expect(frame).not.toContain("▼ ...e Movie");
+      expect(frame).toContain("Smoke Movie");
+      expect(frame).toContain("Smoke Series");
+      expect(frame).toContain("[/]");
+      for (const line of frame.split("\n")) {
+        expect(measureColumns(line.trimEnd())).toBeLessThanOrEqual(40);
+      }
+    });
+  }, 45_000);
+
+  it("shows a useful command palette window at 120 columns", async () => {
+    await withSession("wiring-palette-wide", { columns: 120, rows: 32 }, async (s) => {
+      await s.waitForFrame((f) => f.includes("Search title"), "browse shell");
+      s.press("/");
+      await s.waitForFrame((f) => f.includes("GLOBAL"), "browse command palette");
+
+      const commandRows = s
+        .frame()
+        .split("\n")
+        .filter((line) => /^\s+▌? \/[a-z]/u.test(line));
+      expect(commandRows.length).toBeGreaterThanOrEqual(6);
+    });
+  }, 45_000);
+
+  it("ranks a queued local-title prefix above fuzzy commands for /sm", async () => {
+    await withSession("wiring-palette-sm-title", { columns: 54, rows: 25 }, async (s) => {
+      await s.waitForFrame((f) => f.includes("Search title"), "browse shell");
+      s.press("movie", K.enter);
+      await s.waitForFrame((f) => f.includes("Smoke Movie"), "fixture results");
+      s.press("q");
+      await s.waitForBackend(
+        (i) => i.queue().some((row) => row.title_id === "tmdb:smoke-movie-1"),
+        "Smoke Movie queued",
+      );
+
+      s.press("/", "sm");
+      await s.waitForFrame(
+        (f) => f.includes("JUMP TO") && f.includes("Smoke Movie") && f.includes("/history"),
+        "ranked /sm palette",
+      );
+      const paletteFrame = s.frame().slice(s.frame().indexOf("JUMP TO"));
+      expect(paletteFrame.indexOf("Smoke Movie")).toBeGreaterThanOrEqual(0);
+      expect(paletteFrame.indexOf("/history")).toBeGreaterThanOrEqual(0);
+      expect(paletteFrame.indexOf("Smoke Movie")).toBeLessThan(paletteFrame.indexOf("/history"));
+
+      s.press(K.esc);
+      await s.waitForFrame((f) => !f.includes("JUMP TO"), "palette closed by Esc");
+      expect(s.inspect().queue()).toHaveLength(1);
+      expect(s.inspect().history()).toEqual([]);
+    });
+  }, 45_000);
+
+  it("offers catalog search for an unmatched query and Enter searches the current TMDB lane", async () => {
+    await withSession("wiring-palette-search-fallback", { columns: 120, rows: 32 }, async (s) => {
+      await s.waitForFrame((f) => f.includes("Search title"), "browse shell");
+      s.press("/", "frieren");
+      await s.waitForFrame(
+        (f) => f.includes('Search catalog for "frieren"'),
+        "catalog-search fallback row",
+      );
+
+      s.press(K.esc);
+      await s.waitForFrame(
+        (f) => !f.includes('Search catalog for "frieren"'),
+        "fallback palette closed by Esc",
+      );
+      expect(s.sessionState().searchState).toBe("idle");
+
+      // `/` reopens the surviving draft; typing it again would duplicate it.
+      s.press("/", K.enter);
+      await s.waitForFrame(
+        (f) => f.includes("Frieren: Beyond Journey's End") && f.includes("1 result"),
+        "frieren catalog results",
+      );
+      expect(s.sessionState().searchQuery).toBe("frieren");
+      expect(s.sessionState().searchState).toBe("ready");
+    });
+  }, 45_000);
+
+  it("uses the same catalog-search fallback in the anime lane", async () => {
+    await withSession(
+      "wiring-palette-search-fallback-anime",
+      { columns: 120, rows: 32 },
+      async (s) => {
+        await s.waitForFrame((f) => f.includes("Search title"), "browse shell");
+        s.press(K.tab);
+        await s.waitForFrame((f) => f.includes("anime"), "anime lane");
+        s.press("/", "frieren", K.enter);
+        await s.waitForFrame(
+          (f) => f.includes("Frieren: Beyond Journey's End") && f.includes("1 result"),
+          "anime frieren catalog results",
+        );
+        expect(s.sessionState().mode).toBe("anime");
+        expect(s.sessionState().searchQuery).toBe("frieren");
+      },
+    );
+  }, 45_000);
+
+  it("keeps the catalog-search fallback usable in plain mode", async () => {
+    await withSession(
+      "wiring-palette-search-fallback-plain",
+      { columns: 54, rows: 25, extraEnv: { KUNAI_PLAIN: "1" } },
+      async (s) => {
+        await s.waitForFrame((f) => f.includes("Search title"), "browse shell");
+        s.press("/", "frieren", K.enter);
+        await s.waitForFrame(
+          (f) => f.includes("Frieren: Beyond Journey's End") && f.includes("[selected]"),
+          "plain-mode frieren catalog results",
+        );
+        expect(s.sessionState().searchQuery).toBe("frieren");
+      },
+    );
+  }, 45_000);
+
+  it("keeps Where to start compact and escapable at 120x32", async () => {
+    await withSession(
+      "wiring-start-menu-compact-wide",
+      {
+        columns: 120,
+        rows: 32,
+        mpv: "fake",
+        beforeMount({ container }) {
+          container.historyRepository.upsertProgress({
+            title: { id: "tmdb:smoke-series-1", kind: "series", title: "Smoke Series" },
+            episode: { season: 1, episode: 1 },
+            positionSeconds: 1400,
+            durationSeconds: 1400,
+            completed: true,
+            providerId: "videasy",
+            updatedAt: "2026-11-20T10:00:00.000Z",
+          });
+        },
+      },
+      async (s) => {
+        await s.waitForFrame((f) => f.includes("Search title"), "browse shell");
+        s.press("series", K.enter);
+        await s.waitForFrame((f) => f.includes("Smoke Series"), "series fixture results");
+        s.press("m");
+        await s.waitForFrame((f) => f.includes("Where to start?"), "starting-point dialog");
+        const frame = s.frame();
+        expect(frame).not.toContain("Type to narrow this list");
+        expect(frame).not.toContain("Filter");
+
+        s.press(K.down);
+        await s.waitForFrame((f) => f.includes("▌ ☰ Pick"), "arrow moves compact selection");
+        s.press(K.esc);
+        await s.waitForFrame(
+          (f) => f.includes("Search title") && !f.includes("Where to start?"),
+          "Esc returns to browse without playback",
+        );
+        expect(
+          s
+            .inspect()
+            .history()
+            .filter((row) => row.title_id === "tmdb:smoke-series-1"),
+        ).toHaveLength(1);
+      },
+    );
+  }, 45_000);
+
+  it("keeps Where to start compact and number-keyed at 40x20", async () => {
+    await withSession(
+      "wiring-start-menu-compact-narrow",
+      {
+        columns: 40,
+        rows: 20,
+        mpv: "fake",
+        beforeMount({ container }) {
+          container.historyRepository.upsertProgress({
+            title: { id: "tmdb:smoke-series-1", kind: "series", title: "Smoke Series" },
+            episode: { season: 1, episode: 1 },
+            positionSeconds: 1400,
+            durationSeconds: 1400,
+            completed: true,
+            providerId: "videasy",
+            updatedAt: "2026-11-20T10:00:00.000Z",
+          });
+        },
+      },
+      async (s) => {
+        await s.waitForFrame((f) => f.includes("Search title"), "browse shell");
+        s.press("series", K.enter);
+        await s.waitForFrame((f) => f.includes("Smoke Series"), "series fixture results");
+        s.press("m");
+        await s.waitForFrame((f) => f.includes("Where to start?"), "starting-point dialog");
+        expect(s.frame()).not.toContain("Type to narrow this list");
+        expect(s.frame()).not.toContain("Filter");
+
+        s.press("2");
+        // The fixture has no season metadata, so the activated Pick flow
+        // cancels cleanly; the observable proof is that the key did not drop
+        // into the dialog as text — it ran row 2 and closed the menu.
+        await s.waitForFrame(
+          (f) => f.includes("Smoke Series") && !f.includes("Where to start?"),
+          "number shortcut activates Pick season/episode",
+        );
+      },
+    );
+  }, 45_000);
+
+  it("keeps the 40-column playback header intact and pins stop plus commands", async () => {
+    await withSession(
+      "wiring-playback-narrow",
+      { mpv: "fake", fakeMpvMode: "hold", columns: 40, rows: 20 },
+      async (s) => {
+        await s.waitForFrame((f) => f.includes("Search title"), "browse shell");
+        s.press("smoke", K.enter);
+        await s.waitForFrame((f) => f.includes("Smoke Movie"), "fixture results");
+        s.press(K.enter);
+        await s.waitForFrame((f) => f.includes("SRC"), "playback live", 30_000);
+
+        const frame = s.frame();
+        const header = frame.split("\n")[0] ?? "";
+        expect(measureColumns(header.trimEnd())).toBeLessThanOrEqual(40);
+        expect(header).toContain("🦊");
+        expect(header).toContain("playing");
+        expect(header).not.toContain("Now Playin●");
+        expect(frame).toContain("[q] stop");
+        expect(frame).toContain("[/]");
+        expect(frame).not.toContain("Playbackin mpv");
+      },
+    );
   }, 45_000);
 });
 
@@ -255,7 +837,7 @@ describe("agent wiring · next up on the home row", () => {
     // so reconciliation calls the title caught-up (nothing aired since the
     // last watch). The home row must still offer episode 2.
     const finishedAt = "2026-11-20T10:00:00.000Z";
-    const seedNextUp = (container: Container) => {
+    const seedNextUp = ({ container }: { readonly container: Container }) => {
       container.historyRepository.upsertProgress({
         title: { id: "tmdb:smoke-series-1", kind: "series", title: "Smoke Series" },
         episode: { season: 1, episode: 1 },
@@ -456,6 +1038,36 @@ describe("agent wiring · notifications inbox", () => {
   }, 60_000);
 });
 
+describe("agent wiring · details sheet", () => {
+  it("opens as a clean framed overlay with one footer and closes back to the row", async () => {
+    await withSession("wiring-details", { columns: 120, rows: 32 }, async (s) => {
+      await s.waitForFrame((f) => f.includes("Search title"), "browse shell");
+      s.press("movie", K.enter);
+      await s.waitForFrame((f) => f.includes("Smoke Movie"), "fixture results");
+
+      s.press("i");
+      await s.waitForFrame(
+        (f) => f.includes("Details · Smoke Movie") && !f.includes("Search title"),
+        "clean details sheet",
+      );
+      const detailsFrame = s.frame();
+      expect(detailsFrame).not.toContain("Smoke Movieer");
+      expect(detailsFrame).not.toContain("[i] details");
+      expect(detailsFrame).not.toContain("↵ play · q queue");
+      expect(detailsFrame).toContain("╭──────────────╮");
+      expect(detailsFrame).toContain("[enter] play");
+      expect(detailsFrame).toContain("[esc] close");
+
+      s.press(K.esc);
+      await s.waitForFrame(
+        (f) => f.includes("Search title") && f.includes("Smoke Movie") && !f.includes("Details ·"),
+        "details closes back to the highlighted result",
+      );
+      expect(s.frame()).not.toContain("Smoke Movieer");
+    });
+  }, 30_000);
+});
+
 describe("agent wiring · offline mode", () => {
   it("offline mode parks on the library instead of starving the session loop", async () => {
     // Regression for the livelock: offlineMode + empty query used to return a
@@ -484,6 +1096,56 @@ describe("agent wiring · offline mode", () => {
 });
 
 describe("agent wiring · playback failure", () => {
+  it.skipIf(process.platform !== "linux")(
+    "the VLC failure panel gives the Arch VLC command",
+    async () => {
+      let showFailure: (() => void) | undefined;
+      await withSession(
+        "wiring-vlc-install",
+        {
+          extraEnv: { PATH: process.env.PATH ?? "" },
+          async beforeMount({ container, profile }) {
+            const pacman = join(profile.rootDir, "pacman");
+            await Bun.write(pacman, "#!/bin/sh\nexit 0\n");
+            chmodSync(pacman, 0o755);
+            process.env.PATH = `${profile.rootDir}:${process.env.PATH}`;
+            const playerMode = { kind: "managed-vlc" } as const;
+            const capabilitySnapshot = await probeCapabilities({
+              playerMode,
+              which: () => null,
+              listPathEntries: () => [],
+              exists: () => false,
+            });
+            Object.assign(container, { capabilitySnapshot });
+            const gate = await gatePlaybackDependencies({
+              player: { isAvailable: async () => false },
+              playerMode,
+            });
+            if (gate.ok) throw new Error("VLC should be missing in this fixture");
+            showFailure = () => {
+              container.stateManager.dispatch({
+                type: "SET_PLAYBACK_PROBLEM",
+                problem: gate.problem,
+              });
+              container.stateManager.dispatch({ type: "SET_PLAYBACK_STATUS", status: "error" });
+            };
+          },
+        },
+        async (s) => {
+          await s.waitForFrame((f) => f.includes("Search title"), "browse shell");
+          showFailure?.();
+          await s.waitForFrame((f) => f.includes("Playback failed"), "VLC failure");
+          const panel = s.frame().split("Playback failed")[1];
+          expect(panel).toMatch(
+            /Next\s+install VLC, then press r[^\n]*\n[^\n]*sudo pacman -S vlc vlc-plugin-ffmpeg/u,
+          );
+          expect(panel).not.toContain("apt install");
+          expect(s.inspect().history()).toEqual([]);
+        },
+      );
+    },
+  );
+
   it("an exhausted startup failover still lets the session shut down", async () => {
     // Regression for the abort-blind error wait: showPlaybackError parked on a
     // stateManager.subscribe predicate that only a user dismissal could
@@ -510,6 +1172,745 @@ describe("agent wiring · playback failure", () => {
           "diagnostic_events records failover exhaustion",
           30_000,
         );
+      },
+    );
+  }, 45_000);
+});
+
+describe("agent wiring · first-run Browse", () => {
+  it("shows every cold-start shortcut at 40×16", async () => {
+    const refresh = Promise.withResolvers<void>();
+    await withSession(
+      "wiring-cold-start-floor",
+      {
+        columns: 40,
+        rows: 16,
+        bootstrap: { initialRoute: "recommendation" },
+        beforeMount({ container }) {
+          container.recommendationService.clearCache = () => refresh.promise;
+        },
+      },
+      async (s) => {
+        try {
+          await s.waitForFrame((f) => f.includes("Refreshing recommendation picks"), "cold cache");
+          expect(s.frame()).toContain("/trending · /calendar · /random");
+          expect(s.frame()).toContain("[enter] search");
+        } finally {
+          refresh.reject(new Error("fixture refresh ended"));
+        }
+      },
+    );
+  });
+
+  it("the field is live before the picks land, and a typed query searches", async () => {
+    // The landing a never-onboarded install gets. Picks used to be awaited
+    // before Browse mounted (no typing until the catalog answered) and then
+    // took focus when they arrived, so "type a title, press Enter" opened a
+    // recommendation. Whether the picks land before, during or after the
+    // typing below is exactly the race this must survive, so the scenario
+    // does not wait for them.
+    await withSession(
+      "wiring-first-browse",
+      { seed: "fresh", bootstrap: { initialRoute: "recommendation" }, mpv: "fake" },
+      async (s) => {
+        await s.waitForFrame((f) => f.includes("Search title"), "browse shell");
+        // Something to do is on screen with the field, not instead of it.
+        expect(s.frames().some((f) => f.includes("Or start here"))).toBe(true);
+
+        s.press("smoke", K.enter);
+        await s.waitForFrame((f) => f.includes("Smoke Movie"), "fixture results");
+        expect(s.frame()).toContain("2 results");
+        // Backend witness: Enter searched. Nothing was resolved or played.
+        expect(s.inspect().history()).toEqual([]);
+
+        // The reverse case: Enter on the result list is what plays.
+        s.press(K.enter);
+        await s.waitForBackend(
+          (i) => i.history().length > 0,
+          "history records the title the user chose",
+          30_000,
+        );
+        expect(s.inspect().history()[0]?.title_id).toBe("tmdb:smoke-movie-1");
+      },
+    );
+  }, 60_000);
+});
+
+describe("agent wiring · setup owns the machine verdict", () => {
+  it("/setup hides the shell's capability strip at 100×30, and Browse shows it again", async () => {
+    // On a machine missing mpv and ffmpeg the shell strip sat above setup,
+    // which already reports this machine, and pushed the frame past 30 rows:
+    // the terminal scrolled and the setup rows rendered one line off.
+    await withSession(
+      "wiring-setup-strip",
+      {
+        columns: 100,
+        rows: 30,
+        async beforeMount({ container }) {
+          const capabilitySnapshot = await probeCapabilities({
+            playerMode: { kind: "managed-mpv" },
+            which: () => null,
+            listPathEntries: () => [],
+            exists: () => false,
+          });
+          Object.assign(container, { capabilitySnapshot });
+        },
+      },
+      async (s) => {
+        const strip = "Everything else still works";
+        await s.waitForFrame((f) => f.includes("Search title"), "browse shell");
+        await s.waitForFrame((f) => f.includes(strip), "capability strip in Browse");
+
+        s.press("/");
+        await s.waitForFrame((f) => f.includes("command"), "command palette");
+        s.press("setup", K.enter);
+        await s.waitForFrame((f) => /setup \d⁄\d/u.test(f), "setup mounted");
+        expect(s.frame()).not.toContain(strip);
+        expect(s.frame().split("\n").length).toBeLessThanOrEqual(30);
+
+        s.press(K.esc);
+        await s.waitForFrame((f) => f.includes("Search title"), "back in browse");
+        await s.waitForFrame((f) => f.includes(strip), "strip returns outside setup");
+      },
+    );
+  }, 45_000);
+});
+
+describe("agent wiring · failover banner and startup failure", () => {
+  const viewports = [
+    { columns: 120, rows: 32, plain: false },
+    { columns: 54, rows: 25, plain: false },
+    { columns: 40, rows: 20, plain: false },
+    { columns: 80, rows: 24, plain: true },
+  ];
+
+  for (const viewport of viewports) {
+    const label = `${viewport.columns}x${viewport.rows}${viewport.plain ? " plain" : ""}`;
+
+    it(`startup failure stays on Playback issue at ${label}`, async () => {
+      await withSession(
+        `wiring-startup-failure-${viewport.columns}x${viewport.rows}${viewport.plain ? "-plain" : ""}`,
+        {
+          mpv: "fake",
+          fakeMpvMode: "fail-pre-loaded",
+          columns: viewport.columns,
+          rows: viewport.rows,
+          extraEnv: viewport.plain ? { KUNAI_PLAIN: "1" } : undefined,
+        },
+        async (s) => {
+          await s.waitForFrame((f) => f.includes("Search title"), "browse shell");
+          s.press("smoke", K.enter);
+          await s.waitForFrame((f) => f.includes("Smoke Movie"), "fixture results");
+          s.press(K.enter);
+          await s.waitForFrame(
+            (f) =>
+              f.includes("Playback issue") &&
+              f.includes("not marked watched") &&
+              f.includes("[r] recover") &&
+              (viewport.plain ? f.includes("Status: issue") : f.includes("● issue")),
+            "playback issue panel",
+            45_000,
+          );
+          const frame = s.frame();
+          expect(frame).not.toContain("Tracks");
+          expect(frame).not.toContain("● ready");
+        },
+      );
+    }, 70_000);
+
+    it(`resolving does not claim ready before launch at ${label}`, async () => {
+      await withSession(
+        `wiring-resolving-${viewport.columns}x${viewport.rows}${viewport.plain ? "-plain" : ""}`,
+        {
+          mpv: "fake",
+          fakeMpvMode: "hold",
+          columns: viewport.columns,
+          rows: viewport.rows,
+          extraEnv: viewport.plain ? { KUNAI_PLAIN: "1" } : undefined,
+        },
+        async (s) => {
+          await s.waitForFrame((f) => f.includes("Search title"), "browse shell");
+          s.press("smoke", K.enter);
+          await s.waitForFrame((f) => f.includes("Smoke Movie"), "fixture results");
+          s.press(K.enter);
+          await s.waitForFrame(
+            (f) => f.includes("Resolving") && !f.includes("● ready") && !f.includes("Now Playing"),
+            "resolving header",
+            30_000,
+          );
+          const resolvingFrames = s.frames().filter((frame) => frame.includes("Resolving"));
+          expect(resolvingFrames.length).toBeGreaterThan(0);
+          for (const frame of resolvingFrames) {
+            expect(frame).not.toContain("● ready");
+          }
+        },
+      );
+    }, 45_000);
+  }
+
+  for (const lane of [
+    {
+      id: "tmdb",
+      from: "Smoke Videasy",
+      to: "Smoke Series Fallback",
+      async drive(s: AgentSession) {
+        await s.waitForFrame((f) => f.includes("Search title"), "browse shell");
+        s.press("smoke", K.enter);
+        await s.waitForFrame((f) => f.includes("Smoke Movie"), "movie fixture results");
+        s.press(K.enter);
+      },
+    },
+    {
+      id: "anime",
+      from: "Smoke AllAnime",
+      to: "Smoke Anime Fallback",
+      async drive(s: AgentSession) {
+        await s.waitForFrame((f) => f.includes("Search title"), "browse shell");
+        s.press(K.tab);
+        await s.waitForFrame((f) => f.includes("anime"), "anime mode");
+        s.press("smoke", K.enter);
+        await s.waitForFrame((f) => f.includes("Smoke Anime"), "anime fixture results");
+        s.press(K.enter);
+        await s.waitForFrame((f) => f.includes("▌ Episode 7"), "anime episode picker");
+        await s.waitSettled();
+        s.press(K.enter);
+      },
+    },
+  ] as const) {
+    it(`mid-stream failover banner follows the real player death path in the ${lane.id} lane`, async () => {
+      let evidencePath = "";
+      await withSession(
+        `wiring-real-midstream-failover-${lane.id}`,
+        {
+          mpv: "fake",
+          fakeMpvMode: "die-mid-stream",
+          columns: 120,
+          rows: 32,
+          extraEnv: { KUNAI_SMOKE_FAILOVER_PROVIDERS: "1" },
+          beforeMount({ profile }) {
+            evidencePath = join(profile.rootDir, "fake-mpv-evidence.jsonl");
+          },
+        },
+        async (s) => {
+          await lane.drive(s);
+          const banner = `Switching from ${lane.from} to ${lane.to}`;
+          await s.waitForFrame(
+            (f) => f.includes(banner) && f.includes("12:34"),
+            "real recovery failover banner",
+            45_000,
+          );
+          expect(s.frame()).toContain("Holding position at 12:34");
+          expect(s.sessionState().playbackFailover?.tone).toBe("warn");
+          expect(s.frame()).not.toContain("sourceId");
+
+          await s.waitForFrame(
+            (f) => !f.includes(banner),
+            "banner clears after replacement source reports playing",
+            45_000,
+          );
+          expect(s.sessionState().playbackFailover).toBeNull();
+
+          const evidence = readFileSync(evidencePath, "utf8");
+          expect(occurrences(evidence, '"type":"end-file","reason":"error"')).toBe(1);
+          expect(occurrences(evidence, '"type":"mid-stream-load"')).toBe(2);
+          expect(evidence).toContain(
+            `${lane.to === "Smoke Series Fallback" ? "-series-fallback" : "-anime-fallback"}.mp4`,
+          );
+        },
+      );
+    }, 70_000);
+  }
+});
+
+describe("agent wiring · relaunch", () => {
+  it("starts playback after relaunch and keeps what the profile already stored", async () => {
+    // #848: relaunch() stopped the player, then built the next session on that
+    // same container, so the next play reached `ready` and never spawned mpv.
+    // A restart is a new container on the same profile directory. beforeMount
+    // does not run again, so this queue row is visible only if the profile survived.
+    const session = await createAgentSession({ label: "wiring-relaunch", mpv: "fake" });
+    try {
+      await session.waitForFrame((f) => f.includes("Search title"), "browse shell");
+      session.press("smoke", K.enter);
+      await session.waitForFrame((f) => f.includes("Smoke"), "fixture results");
+      await session.waitSettled();
+      session.press("q");
+      await session.waitForBackend(
+        (i) => i.queue().some((row) => row.title_id === "tmdb:smoke-movie-1"),
+        "queue row committed before relaunch",
+      );
+
+      const firstRelaunch = session.relaunch();
+      const overlappedRelaunch = session.relaunch();
+      await Promise.all([firstRelaunch, overlappedRelaunch]);
+      await session.waitForFrame((f) => f.includes("Search title"), "browse after relaunch");
+      // The overlapped call waited for the first. It did not retire a second container.
+      expect(session.containerDisposalCounts()).toEqual([1]);
+      expect(
+        session
+          .inspect()
+          .queue()
+          .some((row) => row.title_id === "tmdb:smoke-movie-1"),
+      ).toBe(true);
+
+      await session.waitSettled();
+      session.press("smoke", K.enter);
+      await session.waitForFrame((f) => f.includes("Smoke"), "fixture results after relaunch");
+      await session.waitSettled();
+      session.press(K.enter);
+      await session.waitForFrame((f) => f.includes("Post-play"), "post-play");
+      // The relaunch retired the container it stopped. The one that just played
+      // is still live, so dispose() has to retire that one — once.
+      expect(session.containerDisposalCounts()).toEqual([1]);
+      session.assertPrivacyClean();
+      await session.dispose();
+      expect(session.containerDisposalCounts()).toEqual([1, 1]);
+      await session.dispose();
+      expect(session.containerDisposalCounts()).toEqual([1, 1]);
+    } finally {
+      await session.dispose();
+    }
+  }, 60_000);
+});
+
+describe("agent wiring · plain quiet", () => {
+  it("keeps the idle browse field from looking typed at 120, 54, and 40 columns", async () => {
+    for (const [columns, rows] of [
+      [120, 32],
+      [54, 25],
+      [40, 20],
+    ] as const) {
+      await withSession(
+        `wiring-plain-quiet-browse-${columns}x${rows}`,
+        { columns, rows, extraEnv: { KUNAI_PLAIN: "1" } },
+        async (session) => {
+          await session.waitForFrame((frame) => frame.includes("Search title"), "plain browse");
+          const frame = session.frame();
+          expect(frame).toContain("(empty, e.g.");
+          expect(frame).toContain("Breaking Bad");
+          expect(frame).not.toMatch(/Search title \(focused\): Breaking Bad/);
+          expect(frame).not.toContain("❀");
+          expect(frame).not.toContain("╭");
+        },
+      );
+    }
+  }, 45_000);
+});
+
+describe("agent wiring · title control confirmation", () => {
+  it("arms a destructive history menu row, cancels with Esc, and confirms with y", async () => {
+    await withSession(
+      "wiring-title-control-confirm",
+      {
+        columns: 120,
+        rows: 32,
+        beforeMount({ container }) {
+          container.historyRepository.upsertProgress({
+            title: { id: "fixture:fleetest-one", kind: "series", title: "Fleetest One" },
+            episode: { season: 1, episode: 2 },
+            positionSeconds: 120,
+            durationSeconds: 1200,
+            completed: false,
+            providerId: "videasy",
+            updatedAt: "2026-11-20T10:00:00.000Z",
+          });
+        },
+      },
+      async (s) => {
+        await s.waitForFrame((frame) => frame.includes("Search title"), "browse shell");
+        s.press(SETTINGS_KEY);
+        await s.waitForFrame((frame) => frame.includes("command"), "command palette");
+        s.press("history", K.enter);
+        await s.waitForFrame((frame) => frame.includes("Fleetest"), "history overlay");
+        await s.waitSettled();
+        s.press("m");
+        await s.waitForFrame(
+          (frame) => frame.includes("Where to start?") && frame.includes("This title"),
+          "title control menu",
+        );
+        s.press("2");
+        await s.waitForFrame((frame) => frame.includes("Mark unwatched"), "this title expanded");
+        for (let step = 0; step < 8; step += 1) {
+          const selected = s
+            .frame()
+            .split("\n")
+            .find((line) => line.includes("▌"));
+          if (selected?.includes("Mark unwatched")) break;
+          s.press(K.down);
+          await s.waitSettled();
+        }
+        s.press(K.enter);
+        await s.waitForFrame(
+          (frame) => frame.includes("[y] confirm") && frame.includes("[esc] cancel"),
+          "destructive row armed",
+        );
+        s.press(K.esc);
+        await s.waitForFrame(
+          (frame) => frame.includes("Where to start?") && !frame.includes("[y] confirm"),
+          "Escape cancels the confirmation",
+        );
+        for (let step = 0; step < 8; step += 1) {
+          const selected = s
+            .frame()
+            .split("\n")
+            .find((line) => line.includes("▌"));
+          if (selected?.includes("Mark unwatched")) break;
+          s.press(K.down);
+          await s.waitSettled();
+        }
+        s.press(K.enter);
+        await s.waitForFrame(
+          (frame) => frame.includes("[y] confirm"),
+          "destructive row armed again",
+        );
+        await s.waitSettled();
+        s.press("y");
+        await s.waitForFrame(
+          (frame) =>
+            frame.includes("History") &&
+            frame.includes("Fleetest") &&
+            !frame.includes("Where to start?"),
+          "y confirms the armed row and returns to history",
+        );
+        expect(s.inspect().history()).toHaveLength(1);
+      },
+    );
+  }, 45_000);
+});
+
+function seedSeriesResume(container: Container): void {
+  container.historyRepository.upsertProgress({
+    title: { id: "tmdb:smoke-series-1", kind: "series", title: "Smoke Series" },
+    episode: { season: 1, episode: 2 },
+    positionSeconds: 100,
+    durationSeconds: 1400,
+    completed: false,
+    providerId: "videasy",
+    updatedAt: "2026-11-20T10:00:00.000Z",
+  });
+}
+
+function goStripLine(frame: string): string {
+  return frame.split("\n").find((line) => line.includes("GO  ")) ?? "";
+}
+
+function hasFloatingPetal(frame: string): boolean {
+  return frame.split("\n").some((line) => line.trim() === "❀" || line.trim() === "✿");
+}
+
+describe("agent wiring · now playing deck", () => {
+  async function openNowPlaying(s: AgentSession, query: string, title: string): Promise<void> {
+    await s.waitForFrame((f) => f.includes("Search title"), "browse shell");
+    s.press(query, K.enter);
+    await s.waitForFrame((f) => f.includes(title), "fixture results");
+    s.press(K.enter);
+    await s.waitForFrame(
+      (f) => f.includes("Now Playing") || f.includes("Where to start?") || f.includes("▌ Episode"),
+      "playback entry",
+      30_000,
+    );
+    if (s.frame().includes("Where to start?")) {
+      s.press("1");
+    } else if (s.frame().includes("▌ Episode") && !s.frame().includes("Now Playing")) {
+      await s.waitSettled();
+      s.press(K.enter);
+    }
+    await s.waitForFrame(
+      (f) =>
+        f.includes("Now Playing") && (f.includes("▸ playing") || f.includes("Status: playing")),
+      "now playing",
+      30_000,
+    );
+  }
+
+  it("shows a playing header, framed poster, and series GO strip at 120x32", async () => {
+    await withSession(
+      "wiring-now-playing-series",
+      {
+        mpv: "fake",
+        fakeMpvMode: "hold",
+        columns: 120,
+        rows: 32,
+        beforeMount({ container }) {
+          seedSeriesResume(container);
+        },
+      },
+      async (s) => {
+        await openNowPlaying(s, "series", "Smoke Series");
+        const frame = s.frame();
+        expect(frame).toContain("▸ playing");
+        expect(frame).not.toContain("● ready");
+        expect(hasFloatingPetal(frame)).toBe(false);
+        expect(frame).toContain("╭");
+        const strip = goStripLine(frame);
+        expect(strip).toContain("e episodes");
+        expect(strip).toContain("o tracks");
+        expect(measureColumns(strip.trimEnd())).toBeLessThanOrEqual(120);
+      },
+    );
+  }, 45_000);
+
+  it("a movie GO strip has no episode shortcuts", async () => {
+    await withSession(
+      "wiring-now-playing-movie",
+      { mpv: "fake", fakeMpvMode: "hold", columns: 120, rows: 32 },
+      async (s) => {
+        await openNowPlaying(s, "smoke", "Smoke Movie");
+        const strip = goStripLine(s.frame());
+        expect(strip).toContain("o tracks");
+        expect(strip).not.toContain("n next");
+        expect(strip).not.toContain("p prev");
+        expect(strip).not.toContain("e episodes");
+        expect(s.frame()).toContain("╭");
+        expect(hasFloatingPetal(s.frame())).toBe(false);
+      },
+    );
+  }, 45_000);
+
+  it("anime playback keeps the episode shortcut", async () => {
+    await withSession(
+      "wiring-now-playing-anime",
+      { mpv: "fake", fakeMpvMode: "hold", columns: 120, rows: 32 },
+      async (s) => {
+        await s.waitForFrame((f) => f.includes("Search title"), "browse shell");
+        s.press(K.tab);
+        await s.waitForFrame((f) => f.includes("anime"), "anime mode");
+        s.press("smoke", K.enter);
+        await s.waitForFrame((f) => f.includes("Smoke Anime"), "anime fixture");
+        s.press(K.enter);
+        await s.waitForFrame((f) => f.includes("▌ Episode 7"), "episode picker");
+        await s.waitSettled();
+        s.press(K.enter);
+        await s.waitForFrame(
+          (f) => f.includes("Now Playing") && f.includes("▸ playing"),
+          "now playing",
+          30_000,
+        );
+        expect(goStripLine(s.frame())).toContain("e episodes");
+      },
+    );
+  }, 45_000);
+
+  it("fits the GO strip on one line and drops the poster tile at 40x20", async () => {
+    await withSession(
+      "wiring-now-playing-narrow",
+      {
+        mpv: "fake",
+        fakeMpvMode: "hold",
+        columns: 40,
+        rows: 20,
+        beforeMount({ container }) {
+          seedSeriesResume(container);
+        },
+      },
+      async (s) => {
+        await openNowPlaying(s, "series", "Smoke Series");
+        const frame = s.frame();
+        const strip = goStripLine(frame);
+        expect(strip.length).toBeGreaterThan(0);
+        expect(measureColumns(strip.trimEnd())).toBeLessThanOrEqual(40);
+        expect(frame).not.toContain("╭");
+        expect(hasFloatingPetal(frame)).toBe(false);
+      },
+    );
+  }, 45_000);
+
+  it("keeps the playing header and a one-line GO strip at 54x25", async () => {
+    await withSession(
+      "wiring-now-playing-54",
+      {
+        mpv: "fake",
+        fakeMpvMode: "hold",
+        columns: 54,
+        rows: 25,
+        beforeMount({ container }) {
+          seedSeriesResume(container);
+        },
+      },
+      async (s) => {
+        await openNowPlaying(s, "series", "Smoke Series");
+        const frame = s.frame();
+        const strip = goStripLine(frame);
+        expect(frame).toContain("▸ playing");
+        expect(measureColumns(strip.trimEnd())).toBeLessThanOrEqual(54);
+        expect(strip).toContain("e episodes");
+        expect(hasFloatingPetal(frame)).toBe(false);
+      },
+    );
+  }, 45_000);
+
+  it("keeps the GO strip readable in plain mode", async () => {
+    await withSession(
+      "wiring-now-playing-plain",
+      {
+        mpv: "fake",
+        fakeMpvMode: "hold",
+        columns: 80,
+        rows: 24,
+        extraEnv: { KUNAI_PLAIN: "1" },
+        beforeMount({ container }) {
+          seedSeriesResume(container);
+        },
+      },
+      async (s) => {
+        await openNowPlaying(s, "series", "Smoke Series");
+        const frame = s.frame();
+        expect(frame).toContain("Status: playing");
+        const strip = goStripLine(frame);
+        expect(strip).toContain("e episodes");
+        expect(strip).not.toContain("▸");
+      },
+    );
+  }, 45_000);
+
+  it("VLC capabilities replace track shortcuts with one line", async () => {
+    await withSession(
+      "wiring-now-playing-vlc",
+      {
+        mpv: "fake",
+        fakeMpvMode: "hold",
+        columns: 120,
+        rows: 32,
+        beforeMount({ container }) {
+          seedSeriesResume(container);
+          Object.assign(container.player, { capabilities: VLC_CAPABILITIES });
+        },
+      },
+      async (s) => {
+        await openNowPlaying(s, "series", "Smoke Series");
+        const frame = s.frame();
+        expect(frame).toContain("▸ playing");
+        expect(frame).toContain("Track switches need mpv");
+        expect(goStripLine(frame)).not.toContain("o tracks");
+        expect(goStripLine(frame)).toContain("e episodes");
+      },
+    );
+  }, 45_000);
+});
+
+describe("agent wiring · offline-first shell", () => {
+  it("serves local search and guarded surfaces offline, then recovers online in-session", async () => {
+    let connectivity: Container["connectivity"] | undefined;
+    const seedOfflineLibrary = ({ container }: { readonly container: Container }) => {
+      connectivity = container.connectivity;
+      const now = new Date().toISOString();
+      const home = process.env.HOME;
+      if (!home) throw new Error("isolated HOME is required");
+      const outputPath = join(home, "offline-smoke.mp4");
+      void Bun.write(outputPath, "offline fixture");
+      const jobs = new DownloadJobsRepository(container.dataDb);
+      jobs.enqueue({
+        id: "offline-smoke-job",
+        titleId: "tmdb:smoke-movie-1",
+        titleName: "Smoke Movie",
+        mediaKind: "movie",
+        contentType: "movie",
+        providerId: "videasy",
+        streamUrl: "https://example.invalid/offline-smoke.mp4",
+        headers: {},
+        outputPath,
+        tempPath: `${outputPath}.tmp`,
+        createdAt: now,
+        updatedAt: now,
+      });
+      jobs.markRunning("offline-smoke-job", now);
+      jobs.complete("offline-smoke-job", now);
+      jobs.markArtifactValidated("offline-smoke-job", "ready", now);
+      const completed = jobs.get("offline-smoke-job");
+      if (!completed) throw new Error("completed offline seed missing");
+      container.offlineAssetService.adoptCompletedJob(completed);
+      container.historyRepository.upsertProgress({
+        title: { id: "tmdb:smoke-movie-1", kind: "movie", title: "Smoke Movie" },
+        positionSeconds: 20,
+        durationSeconds: 120,
+        completed: false,
+        providerId: "videasy",
+        updatedAt: now,
+      });
+      jobs.enqueue({
+        id: "offline-failed-job",
+        titleId: "tmdb:smoke-movie-2",
+        titleName: "Smoke Movie 2",
+        mediaKind: "movie",
+        contentType: "movie",
+        providerId: "videasy",
+        streamUrl: "https://example.invalid/offline-failed.mp4",
+        headers: {},
+        outputPath: join(home, "offline-failed.mp4"),
+        tempPath: join(home, "offline-failed.mp4.tmp"),
+        createdAt: now,
+        updatedAt: now,
+      });
+      jobs.markRunning("offline-failed-job", now);
+      jobs.fail("offline-failed-job", "network unreachable", false, now, "network");
+      connectivity.recordFailure("ENETUNREACH network is unreachable", "manual-refresh");
+    };
+
+    await withSession(
+      "wiring-offline-first",
+      { columns: 120, rows: 32, beforeMount: seedOfflineLibrary },
+      async (s) => {
+        await s.waitForFrame(
+          (f) => f.includes("⬇ offline") && !f.includes("Trending this week"),
+          "offline home shelves the downloaded row",
+        );
+        expect(s.frame()).toContain("offline");
+
+        s.press("/");
+        await s.waitForFrame((f) => f.includes("command"), "offline palette");
+        s.press("trending");
+        await s.waitForFrame((f) => f.includes("needs a connection"), "trending disabled offline");
+        s.press(
+          K.backspace,
+          K.backspace,
+          K.backspace,
+          K.backspace,
+          K.backspace,
+          K.backspace,
+          K.backspace,
+          K.backspace,
+        );
+        await s.waitSettled();
+        s.press("calendar", K.enter);
+        await s.waitForFrame(
+          (f) => f.includes("No cached schedule offline") || f.includes("cached"),
+          "calendar offline state",
+        );
+
+        s.press("/");
+        await s.waitForFrame((f) => f.includes("command"), "palette for downloads");
+        s.press("downloads", K.enter);
+        await s.waitForFrame((f) => f.includes("◌ waiting"), "download row paused offline");
+        expect(s.frame()).toContain("◌ waiting");
+
+        connectivity?.recordSuccess("manual-refresh");
+        await s.waitForFrame(
+          (f) => f.includes("[r] retry") && !f.includes("waiting for connection"),
+          "download retry returns online",
+        );
+        s.press(K.esc);
+        await s.waitSettled();
+        s.press(K.esc);
+        await s.waitSettled();
+
+        s.press(K.up, K.up);
+        await s.waitSettled();
+        connectivity?.recordFailure("ENETUNREACH network is unreachable", "manual-refresh");
+        s.press("smoke", K.enter);
+        await s.waitForFrame(
+          (f) => f.includes("Smoke Movie") && f.includes("catalog search needs a connection"),
+          "offline search local result",
+        );
+        expect(s.frame()).toContain("⬇ offline");
+
+        connectivity?.recordSuccess("manual-refresh");
+        s.press("/");
+        await s.waitForFrame((f) => f.includes("command"), "online palette");
+        s.press("trending");
+        await s.waitForFrame((f) => {
+          const paletteStart = f.indexOf("Tab autocomplete");
+          return paletteStart >= 0 && !f.slice(paletteStart).includes("needs a connection");
+        }, "trending command returns online");
       },
     );
   }, 45_000);

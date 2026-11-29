@@ -81,8 +81,10 @@ export function resolveRootShellSurface(
   const rootOverlay = getRootOwnedOverlay(state);
   if (state.playbackStatus === "error") {
     // Recovery must stay reachable while the phase waits for a retry. Closing
-    // the picker without a choice returns to the original failure.
-    return rootOverlay?.type === "provider_picker" ? "root-overlay" : "error";
+    // the picker or Tracks without a choice returns to the original failure.
+    return rootOverlay?.type === "provider_picker" || rootOverlay?.type === "tracks_panel"
+      ? "root-overlay"
+      : "error";
   }
   if (isPlaybackSessionActive(state.playbackStatus)) {
     if (rootOverlay) {
@@ -98,6 +100,12 @@ export function resolveRootShellSurface(
       return "root-content";
     }
     return "playback";
+  }
+  // A picker opened from an overlay (History `m`) has to cover that overlay.
+  // Leaving the surface on root-overlay paints History over the menu, so the
+  // confirmation never appears. Scoped to picker, same as playback.
+  if (hasRootContent && rootContentKind === "picker") {
+    return "root-content";
   }
   // Any root-owned overlay (tracks, season/episode/provider pickers, settings,
   // history, queue, help, …) opened while a root-content session (browse /

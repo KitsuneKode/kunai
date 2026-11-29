@@ -21,11 +21,11 @@ function makeObserver(offlineMode = false): {
 }
 
 describe("recordNetworkFailure", () => {
-  test("flips to offline on connectivity-class errors", () => {
+  test("a single host ENOTFOUND stays online", () => {
     const { container, connectivity } = makeObserver();
     recordNetworkFailure(container, new Error("getaddrinfo ENOTFOUND example.com"), "search-error");
-    expect(connectivity.getSnapshot().status).toBe("offline");
-    expect(connectivity.isOnline()).toBe(false);
+    expect(connectivity.getSnapshot().status).toBe("limited");
+    expect(connectivity.isOnline()).toBe(true);
   });
 
   test("ignores non-connectivity errors (no flapping on provider churn)", () => {
@@ -74,7 +74,8 @@ describe("observeOnline", () => {
         throw new Error("ECONNREFUSED");
       }),
     ).rejects.toThrow("ECONNREFUSED");
-    expect(connectivity.getSnapshot().status).toBe("offline");
+    expect(connectivity.getSnapshot().status).toBe("limited");
+    expect(connectivity.isOnline()).toBe(true);
   });
 });
 
