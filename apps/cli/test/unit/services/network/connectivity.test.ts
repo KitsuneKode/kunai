@@ -99,12 +99,21 @@ test("a single host ECONNREFUSED does not flip offline", () => {
   expect(connectivity.isOnline()).toBe(true);
 });
 
-test("failures across distinct hosts flip offline and one success recovers", () => {
+test("three provider DNS failures on distinct hosts stay limited", () => {
+  const connectivity = new Connectivity(() => false);
+  for (const host of ["vidking.example", "videasy.example", "allanime.example"]) {
+    connectivity.recordFailure(`getaddrinfo ENOTFOUND ${host}`, "provider-error");
+  }
+  expect(connectivity.getSnapshot().status).toBe("limited");
+  expect(connectivity.isOnline()).toBe(true);
+});
+
+test("three catalog failures on distinct hosts go offline and one success recovers", () => {
   const connectivity = new Connectivity(() => false);
   connectivity.recordFailure("getaddrinfo ENOTFOUND api.tmdb.org", "search-error");
-  connectivity.recordFailure("getaddrinfo ENOTFOUND image.tmdb.org", "poster-error");
+  connectivity.recordFailure("getaddrinfo ENOTFOUND graphql.anilist.co", "manual-refresh");
   expect(connectivity.isOnline()).toBe(true);
-  connectivity.recordFailure("ECONNREFUSED vidking.example", "provider-error");
+  connectivity.recordFailure("getaddrinfo ENOTFOUND api.themoviedb.org", "startup-probe");
   expect(connectivity.getSnapshot().status).toBe("offline");
   expect(connectivity.isOnline()).toBe(false);
 
@@ -113,5 +122,14 @@ test("failures across distinct hosts flip offline and one success recovers", () 
   expect(connectivity.isOnline()).toBe(true);
 
   connectivity.recordFailure("getaddrinfo ENOTFOUND api.tmdb.org", "search-error");
+  expect(connectivity.isOnline()).toBe(true);
+});
+
+test("a provider failure plus two catalog failures does not reach offline", () => {
+  const connectivity = new Connectivity(() => false);
+  connectivity.recordFailure("getaddrinfo ENOTFOUND vidking.example", "provider-error");
+  connectivity.recordFailure("getaddrinfo ENOTFOUND api.tmdb.org", "search-error");
+  connectivity.recordFailure("getaddrinfo ENOTFOUND graphql.anilist.co", "startup-probe");
+  expect(connectivity.getSnapshot().status).toBe("limited");
   expect(connectivity.isOnline()).toBe(true);
 });

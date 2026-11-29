@@ -58,14 +58,14 @@ export class Connectivity {
 
   recordFailure(message: string, evidence: NetworkEvidence): void {
     if (this.getOfflineMode()) return;
-    const classified = classifyNetworkFailure(message);
     if (isSystemOffline(message)) {
       this.publish("offline", evidence, message);
       return;
     }
-    if (classified !== "offline") {
-      // Timeouts and non-transport errors leave a working connection usable.
-      // An already-offline machine stays offline until a success.
+    const classified = classifyNetworkFailure(message);
+    // Provider, poster, and subtitle hosts are often DNS-sinkholed while the
+    // rest of the network works. They must not count toward a machine-wide outage.
+    if (classified !== "offline" || isEndpointScoped(evidence)) {
       const status = this.snapshot.status === "offline" ? "offline" : "limited";
       this.publish(status, evidence, message);
       return;
@@ -95,4 +95,10 @@ export class Connectivity {
       listener();
     }
   }
+}
+
+function isEndpointScoped(evidence: NetworkEvidence): boolean {
+  return (
+    evidence === "provider-error" || evidence === "poster-error" || evidence === "subtitle-error"
+  );
 }
