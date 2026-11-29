@@ -667,6 +667,31 @@ export function totalMetafileInputBytes(metafile: BunBuildMetafile): number {
 // Review follow-ups (#884) merged onto #882's offline-first tree: Bun measured dist/kunai.js at 3,461,097 bytes. No dependency
 // or asset. 3380 KiB is the smallest whole-KiB budget over that
 // measurement and leaves 23 bytes.
+// Shell-v4 destructive confirmations (ConfirmStrip, the pure Esc stack, the
+// History/Up Next/Library/Downloads migrations, and the playlist inline
+// confirm) merged onto that catalog tree measured 3,450,020 bytes with Bun
+// 1.4.5: +9,997 over 3,440,023, all shared confirmation/input surface code.
+// No dependency or asset. 3370 KiB is the smallest whole-KiB budget over that
+// measurement and leaves 860 bytes; public launcher budgets are unchanged.
+// Merging the destructive-confirmation branch onto the compact-picker tree
+// (#878), with the two extracted list pickers unified into one
+// pickers/list-shell.tsx, measured 3,459,450 bytes with Bun 1.4.5: +10,060
+// over 3,449,390. No dependency or asset. 3379 KiB is the smallest whole-KiB
+// budget over that measurement and leaves 646 bytes.
+// The Esc-stack review fixes (plain confirm key, unique armed-row submit,
+// history deletion, and focused-filter Escape) measured 3,461,043 bytes with
+// Bun 1.4.5: +1,593 over 3,459,450. No dependency or asset. 3380 KiB is the
+// smallest whole-KiB budget over that measurement and leaves 77 bytes.
+// The second confirmation review (modified-key download confirm, compact
+// destructive shortcuts, and Downloads Escape) measured 3,461,429 bytes with
+// Bun 1.4.5: +386 over 3,461,043. No dependency or asset. 3381 KiB is the
+// smallest whole-KiB budget over that measurement and leaves 715 bytes.
+// Destructive confirmations (#877) merged onto #884: Bun measured dist/kunai.js at 3,473,276 bytes. No dependency
+// or asset. 3392 KiB is the smallest whole-KiB budget over that
+// measurement and leaves 132 bytes.
+// Distinct-host offline evidence (one refused host stays limited) measured 3,473,774 bytes with
+// Bun 1.4.5: +498 over 3,473,276. No dependency or asset. 3393 KiB is the smallest whole-KiB
+// budget over that measurement and leaves 658 bytes.
 // The Now Playing GO strip, framed poster tile, and playback header glyphs
 // measured 3,452,906 bytes with Bun 1.4.5: +3,050 over 3,449,856. No
 // dependency or asset; the deck reuses the footer width budget and the
@@ -675,6 +700,9 @@ export function totalMetafileInputBytes(metafile: BunBuildMetafile): number {
 // Now Playing deck (#883) merged onto #884: Bun measured dist/kunai.js at 3,464,616 bytes. No dependency
 // or asset. 3384 KiB is the smallest whole-KiB budget over that
 // measurement and leaves 600 bytes.
+// Now Playing (#883) merged onto distinct-host offline evidence: Bun measured dist/kunai.js at 3,477,293 bytes.
+// No dependency or asset. 3396 KiB is the smallest whole-KiB budget over that
+// measurement and leaves 211 bytes.
 // Plain quiet policy (decorative timer gate, empty-field placeholder, and
 // plain download-confirmation and post-play labels) measured 3,450,028 bytes
 // with Bun 1.4.5: +638 over 3,449,390. No dependency or asset. 3370 KiB is the
@@ -682,7 +710,10 @@ export function totalMetafileInputBytes(metafile: BunBuildMetafile): number {
 // Plain quiet mode and taste pass (#886) merged onto #883: Bun measured dist/kunai.js at 3,465,257 bytes. No dependency
 // or asset. 3385 KiB is the smallest whole-KiB budget over that
 // measurement and leaves 983 bytes.
-export const NPM_BUNDLE_BUDGET_KB = 3_385;
+// Plain quiet mode (#886) merged onto #877's confirmations: Bun measured dist/kunai.js at 3,478,330 bytes. No dependency
+// or asset. 3397 KiB is the smallest whole-KiB budget over that
+// measurement and leaves 198 bytes.
+export const NPM_BUNDLE_BUDGET_KB = 3_397;
 
 /** Packed-size ratchet for the public Node launcher manifest, script, and license. */
 export const NPM_PACK_PACKED_BUDGET_BYTES = 32 * 1024;

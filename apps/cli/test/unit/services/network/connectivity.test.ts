@@ -11,8 +11,8 @@ describe("Connectivity", () => {
   });
   test("isOnline reflects offline mode intent over network reality", () => {
     const online = new Connectivity(() => false);
-    online.recordFailure("ENOTFOUND", "search-error");
-    expect(online.isOnline()).toBe(false);
+    online.recordFailure("ENOTFOUND api.example", "search-error");
+    expect(online.isOnline()).toBe(true);
 
     const offline = new Connectivity(() => true);
     offline.recordSuccess("search-error");
@@ -50,9 +50,9 @@ describe("Connectivity", () => {
       calls += 1;
     });
 
-    connectivity.recordFailure("ENOTFOUND", "search-error");
+    connectivity.recordFailure("ENOTFOUND api.example", "search-error");
     expect(calls).toBe(1);
-    expect(connectivity.isOnline()).toBe(false);
+    expect(connectivity.isOnline()).toBe(true);
   });
 
   test("notifyIntentChanged fires subscribers when offline mode toggles", () => {
@@ -83,4 +83,53 @@ test("an explicit system network outage still disables online work", () => {
   connectivity.recordFailure("connect ENETUNREACH", "provider-error");
   expect(connectivity.getSnapshot().status).toBe("offline");
   expect(connectivity.isOnline()).toBe(false);
+});
+
+test("a single host ECONNREFUSED does not flip offline", () => {
+  const connectivity = new Connectivity(() => false);
+  connectivity.recordFailure(
+    "ECONNREFUSED: Unable to connect. Is the computer able to access the url?",
+    "search-error",
+  );
+  connectivity.recordFailure(
+    "ECONNREFUSED: Unable to connect. Is the computer able to access the url?",
+    "poster-error",
+  );
+  expect(connectivity.getSnapshot().status).toBe("limited");
+  expect(connectivity.isOnline()).toBe(true);
+});
+
+test("three provider DNS failures on distinct hosts stay limited", () => {
+  const connectivity = new Connectivity(() => false);
+  for (const host of ["vidking.example", "videasy.example", "allanime.example"]) {
+    connectivity.recordFailure(`getaddrinfo ENOTFOUND ${host}`, "provider-error");
+  }
+  expect(connectivity.getSnapshot().status).toBe("limited");
+  expect(connectivity.isOnline()).toBe(true);
+});
+
+test("three catalog failures on distinct hosts go offline and one success recovers", () => {
+  const connectivity = new Connectivity(() => false);
+  connectivity.recordFailure("getaddrinfo ENOTFOUND api.tmdb.org", "search-error");
+  connectivity.recordFailure("getaddrinfo ENOTFOUND graphql.anilist.co", "manual-refresh");
+  expect(connectivity.isOnline()).toBe(true);
+  connectivity.recordFailure("getaddrinfo ENOTFOUND api.themoviedb.org", "startup-probe");
+  expect(connectivity.getSnapshot().status).toBe("offline");
+  expect(connectivity.isOnline()).toBe(false);
+
+  connectivity.recordSuccess("search-error");
+  expect(connectivity.getSnapshot().status).toBe("online");
+  expect(connectivity.isOnline()).toBe(true);
+
+  connectivity.recordFailure("getaddrinfo ENOTFOUND api.tmdb.org", "search-error");
+  expect(connectivity.isOnline()).toBe(true);
+});
+
+test("a provider failure plus two catalog failures does not reach offline", () => {
+  const connectivity = new Connectivity(() => false);
+  connectivity.recordFailure("getaddrinfo ENOTFOUND vidking.example", "provider-error");
+  connectivity.recordFailure("getaddrinfo ENOTFOUND api.tmdb.org", "search-error");
+  connectivity.recordFailure("getaddrinfo ENOTFOUND graphql.anilist.co", "startup-probe");
+  expect(connectivity.getSnapshot().status).toBe("limited");
+  expect(connectivity.isOnline()).toBe(true);
 });
