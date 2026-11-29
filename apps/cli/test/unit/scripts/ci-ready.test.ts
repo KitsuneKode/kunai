@@ -21,6 +21,7 @@ const ids = [
   "build-binaries",
   "installer-docker",
   "installer-scenarios",
+  "release-scripts",
 ];
 
 function fixture() {
@@ -39,6 +40,7 @@ function fixture() {
                 docs: "false",
                 "doc-coverage": "false",
                 analytics: "false",
+                "release-scripts": "false",
               }
             : {},
       },
@@ -66,6 +68,23 @@ for (const result of ["failure", "cancelled", "skipped", "unknown"]) {
     expect(check(needs).exitCode).toBe(1);
   });
 }
+
+test("a PR that touches release scripts must run the release script smoke", () => {
+  const needs = fixture();
+  needs.changes!.outputs["release-scripts"] = "true";
+  const skipped = check(needs);
+  expect(skipped.exitCode).toBe(1);
+  expect(skipped.stderr.toString()).toContain("release-scripts");
+  needs["release-scripts"]!.result = "success";
+  expect(check(needs).exitCode).toBe(0);
+});
+
+test("pushes to main skip the PR-only release script smoke", () => {
+  const needs = fixture();
+  for (const id of ids) if (needs[id]!.result === "skipped") needs[id]!.result = "success";
+  needs["release-scripts"]!.result = "skipped";
+  expect(check(needs, "push").exitCode).toBe(0);
+});
 
 test("rejects an unexpected skip after CLI changes", () => {
   const needs = fixture();
