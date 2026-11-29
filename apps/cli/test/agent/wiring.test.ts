@@ -325,12 +325,12 @@ describe("agent wiring · destructive confirmations", () => {
       providerId: "videasy",
     };
     container.historyRepository.upsertProgress({
-      title: { id: "tmdb:fleetest-one", kind: "series", title: "Fleetest One" },
+      title: { id: "fixture:fleetest-one", kind: "series", title: "Fleetest One" },
       ...base,
       updatedAt: "2026-11-20T10:00:00.000Z",
     });
     container.historyRepository.upsertProgress({
-      title: { id: "tmdb:fleetest-two", kind: "series", title: "Fleetest Two" },
+      title: { id: "fixture:fleetest-two", kind: "series", title: "Fleetest Two" },
       ...base,
       updatedAt: "2026-11-21T10:00:00.000Z",
     });
@@ -1481,7 +1481,7 @@ describe("agent wiring · title control confirmation", () => {
         rows: 32,
         beforeMount({ container }) {
           container.historyRepository.upsertProgress({
-            title: { id: "tmdb:fleetest-one", kind: "series", title: "Fleetest One" },
+            title: { id: "fixture:fleetest-one", kind: "series", title: "Fleetest One" },
             episode: { season: 1, episode: 2 },
             positionSeconds: 120,
             durationSeconds: 1200,

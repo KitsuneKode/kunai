@@ -22,7 +22,17 @@ describe("header connectivity reactivity", () => {
     });
     expect(onlineSummary.alert).toBeNull();
 
-    connectivity.recordFailure("ENOTFOUND", "search-error");
+    connectivity.recordFailure("ECONNREFUSED api.example", "search-error");
+    const limitedSummary = buildRootStatusSummary({
+      state,
+      currentViewLabel: "home",
+      rootStatus: "ready",
+      networkAvailable: connectivity.isOnline(),
+      offlineMode: false,
+    });
+    expect(limitedSummary.alert).toBeNull();
+
+    connectivity.recordFailure("ENETUNREACH", "search-error");
     const offlineSummary = buildRootStatusSummary({
       state,
       currentViewLabel: "home",
