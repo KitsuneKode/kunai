@@ -101,6 +101,12 @@ export function resolveRootShellSurface(
     }
     return "playback";
   }
+  // A picker opened from an overlay (History `m`) has to cover that overlay.
+  // Leaving the surface on root-overlay paints History over the menu, so the
+  // confirmation never appears. Scoped to picker, same as playback.
+  if (hasRootContent && rootContentKind === "picker") {
+    return "root-content";
+  }
   // Any root-owned overlay (tracks, season/episode/provider pickers, settings,
   // history, queue, help, …) opened while a root-content session (browse /
   // post-play / picker) is mounted must take over the whole terminal. The old

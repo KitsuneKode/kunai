@@ -59,6 +59,35 @@ const NETWORK_ERROR_PATTERNS = [
   "nodename nor servname",
 ];
 
+/** How many distinct hosts must fail before the machine is treated as offline. */
+export const OFFLINE_DISTINCT_HOST_THRESHOLD = 3;
+
+const FAILURE_HOST_PATTERNS = [
+  /https?:\/\/([^/\s:?#]+)/iu,
+  /enotfound\s+([^\s:/]+)/iu,
+  /econnrefused\s+([^\s:/]+)/iu,
+  /could not resolve host:?\s+([^\s:/]+)/iu,
+];
+
+/** Host named by a transport error, when the message includes one. */
+export function failureHost(message: string): string | undefined {
+  for (const pattern of FAILURE_HOST_PATTERNS) {
+    const host = pattern
+      .exec(message)?.[1]
+      ?.replace(/[.,;]+$/u, "")
+      .toLowerCase();
+    if (host) return host;
+  }
+  return undefined;
+}
+
+const SYSTEM_OFFLINE_PATTERN = /enetunreach|network is unreachable|err_internet_disconnected/iu;
+
+/** The OS or the transport says there is no route, not that one server refused. */
+export function isSystemOffline(message: string): boolean {
+  return SYSTEM_OFFLINE_PATTERN.test(message);
+}
+
 export function classifyNetworkFailure(message: string): NetworkStatus {
   const normalized = message.toLowerCase();
   if (NETWORK_ERROR_PATTERNS.some((pattern) => normalized.includes(pattern))) return "offline";

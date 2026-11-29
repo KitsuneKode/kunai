@@ -1,5 +1,8 @@
 import {
   classifyNetworkFailure,
+  failureHost,
+  isSystemOffline,
+  OFFLINE_DISTINCT_HOST_THRESHOLD,
   type NetworkEvidence,
   type NetworkSnapshot,
 } from "./NetworkStatus";
@@ -10,6 +13,7 @@ import {
  */
 export class Connectivity {
   private readonly subscribers = new Set<() => void>();
+  private readonly failedHosts = new Set<string>();
   private snapshot: NetworkSnapshot = {
     status: "online",
     checkedAt: Date.now(),
@@ -42,6 +46,7 @@ export class Connectivity {
 
   recordSuccess(evidence: NetworkEvidence = "startup-probe", message?: string): void {
     if (this.getOfflineMode()) return;
+    this.failedHosts.clear();
     this.snapshot = {
       status: "online",
       checkedAt: Date.now(),
@@ -53,19 +58,31 @@ export class Connectivity {
 
   recordFailure(message: string, evidence: NetworkEvidence): void {
     if (this.getOfflineMode()) return;
+    if (isSystemOffline(message)) {
+      this.publish("offline", evidence, message);
+      return;
+    }
     const classified = classifyNetworkFailure(message);
-    // A single upstream/CDN outage is not proof that the whole connection is down.
-    const endpointScoped =
-      evidence === "provider-error" || evidence === "poster-error" || evidence === "subtitle-error";
-    const systemOffline = /enetunreach|network is unreachable|err_internet_disconnected/i.test(
-      message,
-    );
-    const observedStatus =
-      classified === "unknown" || (endpointScoped && classified === "offline" && !systemOffline)
-        ? "limited"
-        : classified;
+    // Provider, poster, and subtitle hosts are often DNS-sinkholed while the
+    // rest of the network works. They must not count toward a machine-wide outage.
+    if (classified !== "offline" || isEndpointScoped(evidence)) {
+      const status = this.snapshot.status === "offline" ? "offline" : "limited";
+      this.publish(status, evidence, message);
+      return;
+    }
+    this.failedHosts.add(failureHost(message) ?? "unspecified");
+    const widespread = this.failedHosts.size >= OFFLINE_DISTINCT_HOST_THRESHOLD;
+    const status = this.snapshot.status === "offline" || widespread ? "offline" : "limited";
+    this.publish(status, evidence, message);
+  }
+
+  private publish(
+    status: NetworkSnapshot["status"],
+    evidence: NetworkEvidence,
+    message?: string,
+  ): void {
     this.snapshot = {
-      status: this.snapshot.status === "offline" ? "offline" : observedStatus,
+      status,
       checkedAt: Date.now(),
       evidence,
       message,
@@ -78,4 +95,10 @@ export class Connectivity {
       listener();
     }
   }
+}
+
+function isEndpointScoped(evidence: NetworkEvidence): boolean {
+  return (
+    evidence === "provider-error" || evidence === "poster-error" || evidence === "subtitle-error"
+  );
 }

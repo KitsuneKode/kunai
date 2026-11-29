@@ -1,3 +1,4 @@
+import type { ShellOption } from "@/app-shell/pickers/list-shell-types";
 import type { ShellAction } from "@/app-shell/types";
 import { resolveTitleProviderPreferenceForTitle } from "@/app/playback/playback-provider-switch";
 import type { Container } from "@/container";
@@ -16,6 +17,7 @@ import {
   titleControlMenuOptions,
   type TitleControlMenuExpandToken,
   type TitleControlMenuGroupId,
+  type TitleControlMenuOption,
 } from "./title-control-menu";
 
 export function buildTitleControlContext(
@@ -174,6 +176,25 @@ type TitleControlMenuOptions = {
   readonly canResume?: boolean;
 };
 
+/** Carry the action id onto the shell row. Destructive rows cannot arm without it. */
+export function toTitleControlShellOption<T extends string>(
+  option: TitleControlMenuOption<T>,
+): ShellOption<T> {
+  const row = {
+    value: option.value,
+    label: option.label,
+    detail: option.detail,
+    shortcut: option.shortcut,
+    disabled: option.disabled,
+    previewImageUrl: option.previewImageUrl,
+  };
+  if (option.destructive) {
+    return { ...row, destructive: true, id: option.id ?? option.value };
+  }
+  if (option.id) return { ...row, id: option.id };
+  return row;
+}
+
 /** Present title control and return the picked shell action without executing it. */
 export async function pickTitleControlShellAction(
   container: Container,
@@ -211,15 +232,7 @@ export async function pickTitleControlShellAction(
     const picked = await openListShell<TitleControlActionPick | TitleControlMenuExpandToken>({
       title: model.title,
       subtitle: model.subtitle,
-      options: menuOptions.map((option) => ({
-        value: option.value,
-        label: option.label,
-        detail: option.detail,
-        shortcut: option.shortcut,
-        disabled: option.disabled,
-        destructive: option.destructive,
-        previewImageUrl: option.previewImageUrl,
-      })),
+      options: menuOptions.map(toTitleControlShellOption),
       actionContext: buildPickerActionContext({
         container,
         taskLabel: "Choose starting point",
