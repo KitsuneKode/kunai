@@ -26,6 +26,7 @@ import {
 } from "./download-confirmation-profile";
 import { buildDownloadManagerLayout } from "./download-manager-view";
 import { useOverlayOrTerminalSize } from "./overlay-layout-context";
+import { plainModeEnabled, selectionPrefix } from "./plain-mode";
 import { PreviewRail } from "./primitives/PreviewRail";
 import type { PreviewRailModel } from "./primitives/PreviewRail.model";
 import { mountRootContent } from "./root-content-state";
@@ -187,7 +188,7 @@ export function DownloadConfirmationContent({
   // Same list/rail split the download manager uses, so the two surfaces cannot
   // drift and there is only one width reservation to reason about.
   const { cols } = useOverlayOrTerminalSize();
-  const layout = buildDownloadManagerLayout(cols);
+  const layout = buildDownloadManagerLayout(cols, { rail: !plainModeEnabled() });
 
   // The poster request identity: title artwork plus fixed geometry. Nothing
   // here reads `draft`, so no edit can re-key the fetch or replace the
@@ -326,10 +327,7 @@ export function DownloadConfirmationContent({
               >
                 <Box flexDirection="column">
                   <Text color={selected ? palette.accent : palette.text} bold={selected}>
-                    {truncateLine(
-                      `${selected ? "\u258c " : "  "}${action.label}`,
-                      layout.listWidth,
-                    )}
+                    {truncateLine(`${selectionPrefix(selected)}${action.label}`, layout.listWidth)}
                   </Text>
                   {selected ? (
                     <Text color={palette.muted} wrap="truncate">

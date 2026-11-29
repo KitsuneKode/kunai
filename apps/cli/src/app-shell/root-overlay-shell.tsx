@@ -179,6 +179,7 @@ import {
   type HistoryPickerOptionsContext,
   sortProvidersByConfigPriority,
 } from "./panel-data";
+import { plainTimerAllowed } from "./plain-mode";
 import { ConfirmStrip } from "./primitives/ConfirmStrip";
 import { confirmStripFooterActions, confirmStripOwnsInput } from "./primitives/ConfirmStrip.model";
 import { useConfirmStripController } from "./primitives/use-confirm-strip";
@@ -1109,9 +1110,8 @@ export function RootOverlayShell({
       cancelled = true;
     };
   }, [container, overlay.type, reloadHistoryOverlay]);
-
   useEffect(() => {
-    if (!overlayStatus) return undefined;
+    if (!overlayStatus || !plainTimerAllowed("decorative")) return undefined;
     const timer = setTimeout(() => setOverlayStatus(null), 2500);
     return () => clearTimeout(timer);
   }, [overlayStatus, setOverlayStatus]);

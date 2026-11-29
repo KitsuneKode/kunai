@@ -150,3 +150,16 @@ describe("buildDownloadManagerRailModel", () => {
     expect(facts.get("Status")).toContain("failed");
   });
 });
+
+describe("download layout without a rail", () => {
+  test("a caller that draws no rail gets every column for the list", () => {
+    // Plain mode hides the confirmation poster rail; its columns must not stay reserved.
+    expect(buildDownloadManagerLayout(140, { rail: false })).toEqual({
+      columns: 140,
+      listWidth: 140,
+      railWidth: 0,
+      showRail: false,
+    });
+    expect(buildDownloadManagerLayout(140).showRail).toBe(true);
+  });
+});

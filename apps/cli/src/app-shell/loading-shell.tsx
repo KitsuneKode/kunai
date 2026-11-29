@@ -11,6 +11,7 @@ import React from "react";
 import type { AppCommandId } from "./commands";
 import { momentForLoading } from "./companion-moment";
 import { CompanionHost } from "./CompanionHost";
+import { useLoadingElapsed as useElapsed } from "./hooks/use-loading-elapsed";
 import { usePlaybackPosterSurfaceCleanup } from "./image-pane";
 import { footerKeyFromBinding, KEYBINDINGS } from "./keybindings";
 import { buildLoadingFooterActions } from "./loading-shell-model";
@@ -33,7 +34,7 @@ import { buildMediaPanel } from "./media-panel-model";
 import { MediaPanel } from "./MediaPanel";
 import { MouseTarget } from "./mouse/MouseRegions";
 import { NowPlayingGoStrip } from "./now-playing-go-strip-ui";
-import { plainModeEnabled, plainStageStatus } from "./plain-mode";
+import { plainModeEnabled, plainStageStatus, plainTimerAllowed } from "./plain-mode";
 import { buildPlaybackRecoveryViewModel } from "./playback-recovery-view-model";
 import {
   applyPlaybackShellInputEffect,
@@ -71,19 +72,6 @@ function PlaybackShareControl({ onShare }: { readonly onShare: () => void }) {
   );
 }
 
-function useElapsed(active = true): number {
-  const [elapsed, setElapsed] = React.useState(0);
-  React.useEffect(() => {
-    if (!active) return undefined;
-    const start = Date.now();
-    const timer = setInterval(() => {
-      setElapsed(Math.floor((Date.now() - start) / 1000));
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [active]);
-  return elapsed;
-}
-
 function formatElapsed(seconds: number): string {
   // SAFETY: mpv stats can yield NaN/Infinity/negative before first progress.
   if (!Number.isFinite(seconds) || seconds < 0) return "0s";
@@ -98,7 +86,7 @@ function useRuntimeMemoryLine(refreshMs: number | null): string {
   );
 
   React.useEffect(() => {
-    if (refreshMs === null) {
+    if (refreshMs === null || !plainTimerAllowed("functional")) {
       setMemoryLine("");
       return undefined;
     }
@@ -131,7 +119,7 @@ function useRuntimeHealthLine(
   );
 
   React.useEffect(() => {
-    if (refreshMs === null) {
+    if (refreshMs === null || !plainTimerAllowed("functional")) {
       setHealthLine(undefined);
       return undefined;
     }
@@ -338,7 +326,7 @@ export const LoadingShell = React.memo(function LoadingShell({
   const terminalColumns = loadingViewport.columns;
   const barWidth = Math.min(48, Math.max(12, Math.floor(terminalColumns * 0.45)));
   React.useEffect(() => {
-    if (memoryPanelPinned) return undefined;
+    if (memoryPanelPinned || !plainTimerAllowed("decorative")) return undefined;
     if (!memoryPanelVisible) return undefined;
     const timer = setTimeout(() => {
       setMemoryPanelVisible(false);

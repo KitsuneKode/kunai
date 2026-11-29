@@ -1,3 +1,5 @@
+import { plainTimerAllowed } from "./plain-mode";
+
 export type DismissTimerOperations = {
   readonly setTimeout: (callback: () => void, delayMs: number) => unknown;
   readonly clearTimeout: (handle: unknown) => void;
@@ -30,6 +32,9 @@ export function createDismissTimerRegistry(
 
   return {
     schedule(callback, delayMs) {
+      // Dismissing an alert is functional: in plain mode a skipped timer would
+      // leave the alert on screen until the user acts.
+      if (!plainTimerAllowed("functional")) return;
       let handle: unknown;
       handle = timers.setTimeout(() => {
         active.delete(handle);
