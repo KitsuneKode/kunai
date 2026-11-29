@@ -1,6 +1,4 @@
----
-"@kitsunekode/kunai": patch
----
+# Kunai 0.4.1
 
 A shell polish update: one way to confirm and back out of anything, a useful
 app when the network is gone, a Now Playing deck that says what is playing, a
