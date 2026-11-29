@@ -32,7 +32,9 @@ export function createDismissTimerRegistry(
 
   return {
     schedule(callback, delayMs) {
-      if (!plainTimerAllowed("decorative")) return;
+      // Dismissing an alert is functional: in plain mode a skipped timer would
+      // leave the alert on screen until the user acts.
+      if (!plainTimerAllowed("functional")) return;
       let handle: unknown;
       handle = timers.setTimeout(() => {
         active.delete(handle);

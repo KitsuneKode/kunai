@@ -11,6 +11,7 @@ import React from "react";
 import type { AppCommandId } from "./commands";
 import { momentForLoading } from "./companion-moment";
 import { CompanionHost } from "./CompanionHost";
+import { useLoadingElapsed as useElapsed } from "./hooks/use-loading-elapsed";
 import { usePlaybackPosterSurfaceCleanup } from "./image-pane";
 import { footerKeyFromBinding, KEYBINDINGS } from "./keybindings";
 import { buildLoadingFooterActions } from "./loading-shell-model";
@@ -69,19 +70,6 @@ function PlaybackShareControl({ onShare }: { readonly onShare: () => void }) {
       <Text color={palette.textDim}>↗ Share</Text>
     </MouseTarget>
   );
-}
-
-function useElapsed(active = true): number {
-  const [elapsed, setElapsed] = React.useState(0);
-  React.useEffect(() => {
-    if (!active || !plainTimerAllowed("decorative")) return undefined;
-    const start = Date.now();
-    const timer = setInterval(() => {
-      setElapsed(Math.floor((Date.now() - start) / 1000));
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [active]);
-  return elapsed;
 }
 
 function formatElapsed(seconds: number): string {

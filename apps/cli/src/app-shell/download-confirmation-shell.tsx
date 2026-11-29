@@ -188,7 +188,7 @@ export function DownloadConfirmationContent({
   // Same list/rail split the download manager uses, so the two surfaces cannot
   // drift and there is only one width reservation to reason about.
   const { cols } = useOverlayOrTerminalSize();
-  const layout = buildDownloadManagerLayout(cols);
+  const layout = buildDownloadManagerLayout(cols, { rail: !plainModeEnabled() });
 
   // The poster request identity: title artwork plus fixed geometry. Nothing
   // here reads `draft`, so no edit can re-key the fetch or replace the
@@ -340,7 +340,7 @@ export function DownloadConfirmationContent({
           })}
         </Box>
       </Box>
-      {layout.showRail && !plainModeEnabled() ? (
+      {layout.showRail ? (
         <Box marginLeft={2}>
           <PreviewRail model={railModel} width={layout.railWidth} poster={poster} />
         </Box>

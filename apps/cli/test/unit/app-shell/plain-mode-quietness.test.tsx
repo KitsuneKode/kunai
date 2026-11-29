@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
 import { BrowseShell } from "@/app-shell/browse-shell";
+import { nextPlainElapsedMark } from "@/app-shell/hooks/use-loading-elapsed";
 import { LoadingShell } from "@/app-shell/loading-shell";
 import {
   plainPlaceholder,
@@ -115,6 +116,16 @@ describe("plain quiet policy", () => {
         ]),
       ),
     ).toEqual([]);
+  });
+
+  test("the plain loading clock still reaches every threshold the shell reacts to", () => {
+    // 2s provider line, 10s slow-source note, 20s stall recovery prompt: the
+    // prompt must still appear in plain mode, so the clock is functional.
+    expect(nextPlainElapsedMark(0)).toBe(2);
+    expect(nextPlainElapsedMark(2)).toBe(10);
+    expect(nextPlainElapsedMark(10)).toBe(20);
+    expect(nextPlainElapsedMark(20)).toBe(30);
+    expect(nextPlainElapsedMark(34)).toBe(40);
   });
 
   test("plain mode at 54x25 does not churn while idle or while loading", () => {
