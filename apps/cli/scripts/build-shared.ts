@@ -660,6 +660,13 @@ export function totalMetafileInputBytes(metafile: BunBuildMetafile): number {
 // Offline-first (#882) merged onto #880's settings audit: Bun measured dist/kunai.js at 3,460,250 bytes. No dependency
 // or asset. 3380 KiB is the smallest whole-KiB budget over that
 // measurement and leaves 870 bytes.
+// The review follow-up branch (shared catalog generation gate, real failover
+// harness coverage, and release-script CI smoke) measured 3,450,236 bytes with
+// Bun 1.4.5: +846 over 3,449,390. No dependency or asset. 3370 KiB is the
+// smallest whole-KiB budget over that measurement and leaves 644 bytes.
+// Review follow-ups (#884) merged onto #882's offline-first tree: Bun measured dist/kunai.js at 3,461,097 bytes. No dependency
+// or asset. 3380 KiB is the smallest whole-KiB budget over that
+// measurement and leaves 23 bytes.
 export const NPM_BUNDLE_BUDGET_KB = 3_380;
 
 /** Packed-size ratchet for the public Node launcher manifest, script, and license. */
