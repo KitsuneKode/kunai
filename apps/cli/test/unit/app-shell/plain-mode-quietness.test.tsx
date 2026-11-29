@@ -4,6 +4,12 @@ import { BrowseShell } from "@/app-shell/browse-shell";
 import { nextPlainElapsedMark } from "@/app-shell/hooks/use-loading-elapsed";
 import { LoadingShell } from "@/app-shell/loading-shell";
 import {
+  getLoadingDisclosure,
+  getProviderResolveWaitPresentation,
+  shouldShowLoadingElapsed,
+  shouldShowStallRecoveryPrompt,
+} from "@/app-shell/loading-shell-runtime";
+import {
   plainPlaceholder,
   plainTimerAllowed,
   setPlainModePreferenceSource,
@@ -122,10 +128,38 @@ describe("plain quiet policy", () => {
     // 2s provider line, 10s slow-source note, 20s stall recovery prompt: the
     // prompt must still appear in plain mode, so the clock is functional.
     expect(nextPlainElapsedMark(0)).toBe(2);
-    expect(nextPlainElapsedMark(2)).toBe(10);
+    expect(nextPlainElapsedMark(2)).toBe(5);
+    expect(nextPlainElapsedMark(5)).toBe(10);
     expect(nextPlainElapsedMark(10)).toBe(20);
     expect(nextPlainElapsedMark(20)).toBe(30);
     expect(nextPlainElapsedMark(34)).toBe(40);
+  });
+
+  test("every elapsed threshold the loading shell reacts to is a plain clock mark", () => {
+    // Walk 0..40s and record each second where an elapsed-driven output changes.
+    // The plain clock must wake on every one of them, or a disclosure, a slow-
+    // source note or the stall prompt would never appear in plain mode.
+    const snapshot = (seconds: number) =>
+      JSON.stringify([
+        getLoadingDisclosure(seconds, false, false),
+        getLoadingDisclosure(seconds, false, true),
+        getProviderResolveWaitPresentation({ elapsedSeconds: seconds }),
+        getProviderResolveWaitPresentation({ elapsedSeconds: seconds, fallbackAvailable: true }),
+        shouldShowLoadingElapsed("resolving", seconds),
+        shouldShowStallRecoveryPrompt({
+          operation: "resolving",
+          elapsedSeconds: seconds,
+          cancellable: false,
+          fallbackAvailable: false,
+        }),
+      ]);
+    const marks = new Set<number>();
+    for (let second = 0; second < 40; second = nextPlainElapsedMark(second)) marks.add(second);
+    marks.add(40);
+    for (let second = 1; second <= 40; second += 1) {
+      if (snapshot(second) !== snapshot(second - 1))
+        expect(marks.has(second), `${second}s`).toBe(true);
+    }
   });
 
   test("plain mode at 54x25 does not churn while idle or while loading", () => {

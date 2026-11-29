@@ -4,11 +4,13 @@ import { plainTimerAllowed } from "../plain-mode";
 
 /**
  * The loading shell only changes at these elapsed seconds: the provider line
- * (2s), the slow-source note (10s) and the stall recovery prompt (20s). In plain
+ * (2s), the elapsed timer and diagnostics (5s), the slow-source note (10s) and
+ * the stall recovery prompt (20s). plain-mode-quietness.test.tsx walks every
+ * second and fails if a new threshold is added without a mark here. In plain
  * mode the clock wakes only at these marks, then every 10s, so a screen reader is
  * not re-announced every second but every threshold still fires on time.
  */
-const PLAIN_ELAPSED_MARKS = [2, 10, 20] as const;
+const PLAIN_ELAPSED_MARKS = [2, 5, 10, 20] as const;
 
 export function nextPlainElapsedMark(seconds: number): number {
   for (const mark of PLAIN_ELAPSED_MARKS) if (mark > seconds) return mark;
