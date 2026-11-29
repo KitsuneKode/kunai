@@ -43,6 +43,10 @@ const AUDITED_ANIMATED_FILES: ReadonlyMap<
  */
 const NON_ANIMATION_INTERVAL_FILES: ReadonlyMap<string, string> = new Map([
   ["apps/cli/src/app-shell/hooks/use-calendar-now.ts", "wall-clock minute refresh for air times"],
+  [
+    "apps/cli/src/app-shell/hooks/use-loading-elapsed.ts",
+    "loading elapsed clock for the 2s/10s/20s thresholds; plain mode wakes only at those marks",
+  ],
   ["apps/cli/src/app-shell/playback-mount-shell.tsx", "mpv playback position/status poll"],
   [
     "apps/cli/src/app-shell/ink-shell.tsx",
