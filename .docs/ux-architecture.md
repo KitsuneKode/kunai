@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-11-28T14:34:58Z"
+lastReviewed: "2026-11-29T00:25:56Z"
 ---
 
 # Kunai — UX Architecture
@@ -195,7 +195,14 @@ Search query and command input remain valid uses of text fields.
 Settings secret and URL fields use a dedicated `inputMode` buffer in
 `apps/cli/src/app-shell/settings/` — never the shared picker `filterQuery`.
 Enter on a text row opens edit mode; a second Enter commits; Esc cancels.
-Rows overridden by env vars show an `(env)` badge and cannot be edited in-app.
+Every configurable registry row declares its persisted config keys and an
+effect-timing contract (`immediate`, `next-playback`, or `next-launch`) based
+on the real consumer. The focused row shows the short tag (`applies now`,
+`next playback`, or `next launch`). Rows are fitted to one terminal line at
+narrow widths: one focus glyph, the label truncates before the value, and the
+value never wraps. Rows overridden by env vars show an `(env)` badge and
+cannot be edited in-app; Space/Enter leaves config unchanged and explains the
+lock inline as `Set by KUNAI_…; unset it to change here`.
 
 ## Panels And Overlays
 
@@ -465,16 +472,16 @@ Short-lived playback feedback should use mpv OSD plus shell status text for non-
 
 ## Settings Behavior
 
-- settings apply immediately after a row interaction commits
+- committing a settings row writes config immediately; the runtime effect follows the row's declared effect timing
 - A rejected settings save reports its error in the shelf and diagnostics.
   Immediate, debounced, and final-on-close saves share one rejection boundary;
   a final save after the shelf closes records diagnostics without updating it.
 - `Esc` cancels active text input, backs out of submenus, or closes the
   settings shelf; it does not roll back values already applied to config
 - label settings by effect timing:
-  - immediate
+  - immediate / applies now
   - next playback
-  - requires re-resolve
+  - next launch
 - avoid restart-required settings unless there is no safer option
 - recovery behavior should be configurable through explicit user-facing patterns rather than buried in hardcoded fallback logic
 
@@ -629,10 +636,20 @@ authorize pointer activation.
 ## Watching hierarchy and feedback
 
 Now Playing leads with title and episode, real progress, source name and media
-facts. One footer owns the immediate controls: Tracks (`o`), quality (`k`),
-applicable episode navigation, stop and commands. Autoplay/autoskip remain in the
-status and command/help surfaces. Provider selection lives in Tracks and
-`/provider`. Full host/error/retry evidence belongs to diagnostics, not every row.
+facts. The header status is `headerStatusForRoot`: `▸ playing`, `⏸ paused`,
+`◌ buffering`, plus `◌ seeking` and `◌ stalled`. A GO strip under the facts
+lists only shortcuts that work on this screen, read from the player key
+registry: `n`/`p` when another episode exists, `b` when the playhead is inside
+a skippable segment and the player can seek (`autoSkip`), `e` for series and
+anime, `o` when track control can open. Chips that do not fit one row drop
+from the end, using the footer column budget. VLC and any other player without
+`trackControl` gets one line (`Track switches need mpv`) instead of `o`. The
+rail poster is a fixed framed tile — artwork, or the details-sheet initial —
+and terminals under 48 columns drop that tile. One footer owns the immediate
+controls: Tracks (`o`), quality (`k`), applicable episode navigation, stop and
+commands. Autoplay/autoskip remain in the status and command/help surfaces.
+Provider selection lives in Tracks and `/provider`. Full host/error/retry
+evidence belongs to diagnostics, not every row.
 
 Tracks uses a rose band for focus and a checkmark for the applied option. Labels
 and values reserve separate cell budgets; subtitle Off is first. Quality Auto

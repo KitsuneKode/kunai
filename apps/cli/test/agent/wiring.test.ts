@@ -10,14 +10,15 @@
  */
 import { Database } from "bun:sqlite";
 import { describe, expect, it } from "bun:test";
-import { chmodSync } from "node:fs";
+import { chmodSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { measureColumns } from "@/app-shell/shell-text";
 import { gatePlaybackDependencies } from "@/app/playback/playback-dependency-gate";
 import type { Container } from "@/container";
+import { VLC_CAPABILITIES } from "@/domain/playback/player-capabilities";
 import { probeCapabilities } from "@/ui";
-import { RecommendationCacheRepository } from "@kunai/storage";
+import { DownloadJobsRepository, RecommendationCacheRepository } from "@kunai/storage";
 import type { JsonObject } from "@kunai/types";
 
 import { createAgentSession, type AgentSession } from "./agent-driver";
@@ -175,6 +176,86 @@ async function withSession(
     await session.dispose();
   }
 }
+
+async function openSettingsPanel(s: AgentSession): Promise<void> {
+  await s.waitForFrame((f) => f.includes("Search title"), "browse shell");
+  s.press(SETTINGS_KEY);
+  await s.waitForFrame(
+    (f) => f.includes("type a command") || f.includes("Command palette"),
+    "command palette",
+  );
+  s.press("settings", K.enter);
+  await s.waitForFrame(
+    (f) => f.includes("Settings") && f.includes("next launch"),
+    "settings panel with focused-row timing",
+  );
+  await s.waitSettled();
+}
+
+function expectFrameWithinWidth(frame: string, columns: number): void {
+  for (const line of frame.split("\n")) {
+    expect(measureColumns(line.trimEnd())).toBeLessThanOrEqual(columns);
+  }
+}
+
+describe("agent wiring · settings effect timing and narrow rows", () => {
+  it("keeps one focus glyph, uncollapsed rows, and a timing tag at 40x20", async () => {
+    await withSession("wiring-settings-40", { columns: 40, rows: 20 }, async (s) => {
+      await openSettingsPanel(s);
+      const frame = s.frame();
+      expectFrameWithinWidth(frame, 40);
+      expect(occurrences(frame, "▌")).toBe(1);
+      expect(frame).not.toContain("▌▸");
+      expect(frame).not.toContain("▌ ▸");
+      expect(frame).not.toContain("mode  mode");
+      expect(frame).toContain("next launch");
+    });
+  }, 30_000);
+
+  it("keeps one focus glyph, uncollapsed rows, and a timing tag at 120x32", async () => {
+    await withSession("wiring-settings-120", { columns: 120, rows: 32 }, async (s) => {
+      await openSettingsPanel(s);
+      const frame = s.frame();
+      expectFrameWithinWidth(frame, 120);
+      expect(occurrences(frame, "▌")).toBe(1);
+      expect(frame).not.toContain("▌▸");
+      expect(frame).not.toContain("▌ ▸");
+      expect(frame).not.toContain("mode  mode");
+      expect(frame).toContain("next launch");
+    });
+  }, 30_000);
+
+  it("plain mode fits 54x25 and an env-locked row explains itself without persisting", async () => {
+    await withSession(
+      "wiring-settings-env-lock",
+      { columns: 54, rows: 25, extraEnv: { KUNAI_PLAIN: "1" } },
+      async (s) => {
+        await openSettingsPanel(s);
+        expectFrameWithinWidth(s.frame(), 54);
+        expect(s.frame()).toContain("[selected]");
+        expect(s.frame()).toContain("next launch");
+
+        s.press(K.down, K.down, K.down);
+        await s.waitForFrame(
+          (f) => f.includes("[selected] Plain /") && f.includes("(env)"),
+          "env-locked plain-mode row focused",
+        );
+        await s.waitSettled();
+        const before = s.snapshot();
+        s.press(K.space);
+        await s.waitForFrame(
+          (f) => f.includes("Set by KUNAI_PLAIN; unset it to change here"),
+          "env-lock reason",
+        );
+
+        const delta = s.diffSince(before);
+        expect(delta.has("config.json")).toBe(false);
+        expect(s.inspect().config().plainMode).toBe(false);
+        expectFrameWithinWidth(s.frame(), 54);
+      },
+    );
+  }, 30_000);
+});
 
 describe("agent wiring · settings toggle", () => {
   it("footer hints: Minimal persists to config.json and back", async () => {
@@ -637,7 +718,7 @@ describe("agent wiring · shell v4 narrow layout", () => {
         const header = frame.split("\n")[0] ?? "";
         expect(measureColumns(header.trimEnd())).toBeLessThanOrEqual(40);
         expect(header).toContain("🦊");
-        expect(header).toContain("Playing");
+        expect(header).toContain("playing");
         expect(header).not.toContain("Now Playin●");
         expect(frame).toContain("[q] stop");
         expect(frame).toContain("[/]");
@@ -1192,61 +1273,78 @@ describe("agent wiring · failover banner and startup failure", () => {
     }, 45_000);
   }
 
-  it("mid-stream failover banner names both providers and the preserved timestamp", async () => {
-    let showFailover: (() => void) | undefined;
-    let reportPlayingAgain: (() => void) | undefined;
-    await withSession(
-      "wiring-midstream-failover",
-      {
-        mpv: "fake",
-        fakeMpvMode: "hold",
-        columns: 120,
-        rows: 32,
-        beforeMount({ container }) {
-          showFailover = () => {
-            container.stateManager.dispatch({
-              type: "SET_PLAYBACK_FAILOVER",
-              failover: {
-                phase: "mid-stream",
-                fromLabel: "VidKing",
-                toLabel: "Rivestream",
-                preservedSeconds: 14 * 60 + 22,
-                tone: "warn",
-              },
-            });
-          };
-          reportPlayingAgain = () => {
-            container.stateManager.dispatch({ type: "SET_PLAYBACK_STATUS", status: "playing" });
-          };
-        },
-      },
-      async (s) => {
+  for (const lane of [
+    {
+      id: "tmdb",
+      from: "Smoke Videasy",
+      to: "Smoke Series Fallback",
+      async drive(s: AgentSession) {
         await s.waitForFrame((f) => f.includes("Search title"), "browse shell");
         s.press("smoke", K.enter);
-        await s.waitForFrame((f) => f.includes("Smoke Movie"), "fixture results");
+        await s.waitForFrame((f) => f.includes("Smoke Movie"), "movie fixture results");
         s.press(K.enter);
-        await s.waitForFrame((f) => f.includes("Now Playing"), "playback live", 30_000);
-        showFailover?.();
-        await s.waitForFrame(
-          (f) => f.includes("Switching from VidKing to Rivestream") && f.includes("14:22"),
-          "failover banner",
-        );
-        expect(s.frame()).toContain("Holding position at 14:22");
-        expect(s.sessionState().playbackFailover?.tone).toBe("warn");
-        expect(s.frame()).not.toContain("sourceId");
-        // Published while this session was already playing, so that dispatch
-        // leaves the banner up. The next playing status is what the player
-        // writes when the new source reports playback.
-        expect(s.sessionState().playbackFailover?.toLabel).toBe("Rivestream");
-        reportPlayingAgain?.();
-        await s.waitForFrame(
-          (f) => !f.includes("Switching from VidKing to Rivestream"),
-          "banner cleared after the player reports playing",
-        );
-        expect(s.sessionState().playbackFailover).toBeNull();
       },
-    );
-  }, 45_000);
+    },
+    {
+      id: "anime",
+      from: "Smoke AllAnime",
+      to: "Smoke Anime Fallback",
+      async drive(s: AgentSession) {
+        await s.waitForFrame((f) => f.includes("Search title"), "browse shell");
+        s.press(K.tab);
+        await s.waitForFrame((f) => f.includes("anime"), "anime mode");
+        s.press("smoke", K.enter);
+        await s.waitForFrame((f) => f.includes("Smoke Anime"), "anime fixture results");
+        s.press(K.enter);
+        await s.waitForFrame((f) => f.includes("▌ Episode 7"), "anime episode picker");
+        await s.waitSettled();
+        s.press(K.enter);
+      },
+    },
+  ] as const) {
+    it(`mid-stream failover banner follows the real player death path in the ${lane.id} lane`, async () => {
+      let evidencePath = "";
+      await withSession(
+        `wiring-real-midstream-failover-${lane.id}`,
+        {
+          mpv: "fake",
+          fakeMpvMode: "die-mid-stream",
+          columns: 120,
+          rows: 32,
+          extraEnv: { KUNAI_SMOKE_FAILOVER_PROVIDERS: "1" },
+          beforeMount({ profile }) {
+            evidencePath = join(profile.rootDir, "fake-mpv-evidence.jsonl");
+          },
+        },
+        async (s) => {
+          await lane.drive(s);
+          const banner = `Switching from ${lane.from} to ${lane.to}`;
+          await s.waitForFrame(
+            (f) => f.includes(banner) && f.includes("12:34"),
+            "real recovery failover banner",
+            45_000,
+          );
+          expect(s.frame()).toContain("Holding position at 12:34");
+          expect(s.sessionState().playbackFailover?.tone).toBe("warn");
+          expect(s.frame()).not.toContain("sourceId");
+
+          await s.waitForFrame(
+            (f) => !f.includes(banner),
+            "banner clears after replacement source reports playing",
+            45_000,
+          );
+          expect(s.sessionState().playbackFailover).toBeNull();
+
+          const evidence = readFileSync(evidencePath, "utf8");
+          expect(occurrences(evidence, '"type":"end-file","reason":"error"')).toBe(1);
+          expect(occurrences(evidence, '"type":"mid-stream-load"')).toBe(2);
+          expect(evidence).toContain(
+            `${lane.to === "Smoke Series Fallback" ? "-series-fallback" : "-anime-fallback"}.mp4`,
+          );
+        },
+      );
+    }, 70_000);
+  }
 });
 
 describe("agent wiring · relaunch", () => {
@@ -1321,5 +1419,343 @@ describe("agent wiring · plain quiet", () => {
         },
       );
     }
+  }, 45_000);
+});
+
+function seedSeriesResume(container: Container): void {
+  container.historyRepository.upsertProgress({
+    title: { id: "tmdb:smoke-series-1", kind: "series", title: "Smoke Series" },
+    episode: { season: 1, episode: 2 },
+    positionSeconds: 100,
+    durationSeconds: 1400,
+    completed: false,
+    providerId: "videasy",
+    updatedAt: "2026-11-20T10:00:00.000Z",
+  });
+}
+
+function goStripLine(frame: string): string {
+  return frame.split("\n").find((line) => line.includes("GO  ")) ?? "";
+}
+
+function hasFloatingPetal(frame: string): boolean {
+  return frame.split("\n").some((line) => line.trim() === "❀" || line.trim() === "✿");
+}
+
+describe("agent wiring · now playing deck", () => {
+  async function openNowPlaying(s: AgentSession, query: string, title: string): Promise<void> {
+    await s.waitForFrame((f) => f.includes("Search title"), "browse shell");
+    s.press(query, K.enter);
+    await s.waitForFrame((f) => f.includes(title), "fixture results");
+    s.press(K.enter);
+    await s.waitForFrame(
+      (f) => f.includes("Now Playing") || f.includes("Where to start?") || f.includes("▌ Episode"),
+      "playback entry",
+      30_000,
+    );
+    if (s.frame().includes("Where to start?")) {
+      s.press("1");
+    } else if (s.frame().includes("▌ Episode") && !s.frame().includes("Now Playing")) {
+      await s.waitSettled();
+      s.press(K.enter);
+    }
+    await s.waitForFrame(
+      (f) =>
+        f.includes("Now Playing") && (f.includes("▸ playing") || f.includes("Status: playing")),
+      "now playing",
+      30_000,
+    );
+  }
+
+  it("shows a playing header, framed poster, and series GO strip at 120x32", async () => {
+    await withSession(
+      "wiring-now-playing-series",
+      {
+        mpv: "fake",
+        fakeMpvMode: "hold",
+        columns: 120,
+        rows: 32,
+        beforeMount({ container }) {
+          seedSeriesResume(container);
+        },
+      },
+      async (s) => {
+        await openNowPlaying(s, "series", "Smoke Series");
+        const frame = s.frame();
+        expect(frame).toContain("▸ playing");
+        expect(frame).not.toContain("● ready");
+        expect(hasFloatingPetal(frame)).toBe(false);
+        expect(frame).toContain("╭");
+        const strip = goStripLine(frame);
+        expect(strip).toContain("e episodes");
+        expect(strip).toContain("o tracks");
+        expect(measureColumns(strip.trimEnd())).toBeLessThanOrEqual(120);
+      },
+    );
+  }, 45_000);
+
+  it("a movie GO strip has no episode shortcuts", async () => {
+    await withSession(
+      "wiring-now-playing-movie",
+      { mpv: "fake", fakeMpvMode: "hold", columns: 120, rows: 32 },
+      async (s) => {
+        await openNowPlaying(s, "smoke", "Smoke Movie");
+        const strip = goStripLine(s.frame());
+        expect(strip).toContain("o tracks");
+        expect(strip).not.toContain("n next");
+        expect(strip).not.toContain("p prev");
+        expect(strip).not.toContain("e episodes");
+        expect(s.frame()).toContain("╭");
+        expect(hasFloatingPetal(s.frame())).toBe(false);
+      },
+    );
+  }, 45_000);
+
+  it("anime playback keeps the episode shortcut", async () => {
+    await withSession(
+      "wiring-now-playing-anime",
+      { mpv: "fake", fakeMpvMode: "hold", columns: 120, rows: 32 },
+      async (s) => {
+        await s.waitForFrame((f) => f.includes("Search title"), "browse shell");
+        s.press(K.tab);
+        await s.waitForFrame((f) => f.includes("anime"), "anime mode");
+        s.press("smoke", K.enter);
+        await s.waitForFrame((f) => f.includes("Smoke Anime"), "anime fixture");
+        s.press(K.enter);
+        await s.waitForFrame((f) => f.includes("▌ Episode 7"), "episode picker");
+        await s.waitSettled();
+        s.press(K.enter);
+        await s.waitForFrame(
+          (f) => f.includes("Now Playing") && f.includes("▸ playing"),
+          "now playing",
+          30_000,
+        );
+        expect(goStripLine(s.frame())).toContain("e episodes");
+      },
+    );
+  }, 45_000);
+
+  it("fits the GO strip on one line and drops the poster tile at 40x20", async () => {
+    await withSession(
+      "wiring-now-playing-narrow",
+      {
+        mpv: "fake",
+        fakeMpvMode: "hold",
+        columns: 40,
+        rows: 20,
+        beforeMount({ container }) {
+          seedSeriesResume(container);
+        },
+      },
+      async (s) => {
+        await openNowPlaying(s, "series", "Smoke Series");
+        const frame = s.frame();
+        const strip = goStripLine(frame);
+        expect(strip.length).toBeGreaterThan(0);
+        expect(measureColumns(strip.trimEnd())).toBeLessThanOrEqual(40);
+        expect(frame).not.toContain("╭");
+        expect(hasFloatingPetal(frame)).toBe(false);
+      },
+    );
+  }, 45_000);
+
+  it("keeps the playing header and a one-line GO strip at 54x25", async () => {
+    await withSession(
+      "wiring-now-playing-54",
+      {
+        mpv: "fake",
+        fakeMpvMode: "hold",
+        columns: 54,
+        rows: 25,
+        beforeMount({ container }) {
+          seedSeriesResume(container);
+        },
+      },
+      async (s) => {
+        await openNowPlaying(s, "series", "Smoke Series");
+        const frame = s.frame();
+        const strip = goStripLine(frame);
+        expect(frame).toContain("▸ playing");
+        expect(measureColumns(strip.trimEnd())).toBeLessThanOrEqual(54);
+        expect(strip).toContain("e episodes");
+        expect(hasFloatingPetal(frame)).toBe(false);
+      },
+    );
+  }, 45_000);
+
+  it("keeps the GO strip readable in plain mode", async () => {
+    await withSession(
+      "wiring-now-playing-plain",
+      {
+        mpv: "fake",
+        fakeMpvMode: "hold",
+        columns: 80,
+        rows: 24,
+        extraEnv: { KUNAI_PLAIN: "1" },
+        beforeMount({ container }) {
+          seedSeriesResume(container);
+        },
+      },
+      async (s) => {
+        await openNowPlaying(s, "series", "Smoke Series");
+        const frame = s.frame();
+        expect(frame).toContain("Status: playing");
+        const strip = goStripLine(frame);
+        expect(strip).toContain("e episodes");
+        expect(strip).not.toContain("▸");
+      },
+    );
+  }, 45_000);
+
+  it("VLC capabilities replace track shortcuts with one line", async () => {
+    await withSession(
+      "wiring-now-playing-vlc",
+      {
+        mpv: "fake",
+        fakeMpvMode: "hold",
+        columns: 120,
+        rows: 32,
+        beforeMount({ container }) {
+          seedSeriesResume(container);
+          Object.assign(container.player, { capabilities: VLC_CAPABILITIES });
+        },
+      },
+      async (s) => {
+        await openNowPlaying(s, "series", "Smoke Series");
+        const frame = s.frame();
+        expect(frame).toContain("▸ playing");
+        expect(frame).toContain("Track switches need mpv");
+        expect(goStripLine(frame)).not.toContain("o tracks");
+        expect(goStripLine(frame)).toContain("e episodes");
+      },
+    );
+  }, 45_000);
+});
+
+describe("agent wiring · offline-first shell", () => {
+  it("serves local search and guarded surfaces offline, then recovers online in-session", async () => {
+    let connectivity: Container["connectivity"] | undefined;
+    const seedOfflineLibrary = ({ container }: { readonly container: Container }) => {
+      connectivity = container.connectivity;
+      const now = new Date().toISOString();
+      const home = process.env.HOME;
+      if (!home) throw new Error("isolated HOME is required");
+      const outputPath = join(home, "offline-smoke.mp4");
+      void Bun.write(outputPath, "offline fixture");
+      const jobs = new DownloadJobsRepository(container.dataDb);
+      jobs.enqueue({
+        id: "offline-smoke-job",
+        titleId: "tmdb:smoke-movie-1",
+        titleName: "Smoke Movie",
+        mediaKind: "movie",
+        contentType: "movie",
+        providerId: "videasy",
+        streamUrl: "https://example.invalid/offline-smoke.mp4",
+        headers: {},
+        outputPath,
+        tempPath: `${outputPath}.tmp`,
+        createdAt: now,
+        updatedAt: now,
+      });
+      jobs.markRunning("offline-smoke-job", now);
+      jobs.complete("offline-smoke-job", now);
+      jobs.markArtifactValidated("offline-smoke-job", "ready", now);
+      const completed = jobs.get("offline-smoke-job");
+      if (!completed) throw new Error("completed offline seed missing");
+      container.offlineAssetService.adoptCompletedJob(completed);
+      container.historyRepository.upsertProgress({
+        title: { id: "tmdb:smoke-movie-1", kind: "movie", title: "Smoke Movie" },
+        positionSeconds: 20,
+        durationSeconds: 120,
+        completed: false,
+        providerId: "videasy",
+        updatedAt: now,
+      });
+      jobs.enqueue({
+        id: "offline-failed-job",
+        titleId: "tmdb:smoke-movie-2",
+        titleName: "Smoke Movie 2",
+        mediaKind: "movie",
+        contentType: "movie",
+        providerId: "videasy",
+        streamUrl: "https://example.invalid/offline-failed.mp4",
+        headers: {},
+        outputPath: join(home, "offline-failed.mp4"),
+        tempPath: join(home, "offline-failed.mp4.tmp"),
+        createdAt: now,
+        updatedAt: now,
+      });
+      jobs.markRunning("offline-failed-job", now);
+      jobs.fail("offline-failed-job", "network unreachable", false, now, "network");
+      connectivity.recordFailure("ENETUNREACH network is unreachable", "manual-refresh");
+    };
+
+    await withSession(
+      "wiring-offline-first",
+      { columns: 120, rows: 32, beforeMount: seedOfflineLibrary },
+      async (s) => {
+        await s.waitForFrame(
+          (f) => f.includes("⬇ offline") && !f.includes("Trending this week"),
+          "offline home shelves the downloaded row",
+        );
+        expect(s.frame()).toContain("offline");
+
+        s.press("/");
+        await s.waitForFrame((f) => f.includes("command"), "offline palette");
+        s.press("trending");
+        await s.waitForFrame((f) => f.includes("needs a connection"), "trending disabled offline");
+        s.press(
+          K.backspace,
+          K.backspace,
+          K.backspace,
+          K.backspace,
+          K.backspace,
+          K.backspace,
+          K.backspace,
+          K.backspace,
+        );
+        await s.waitSettled();
+        s.press("calendar", K.enter);
+        await s.waitForFrame(
+          (f) => f.includes("No cached schedule offline") || f.includes("cached"),
+          "calendar offline state",
+        );
+
+        s.press("/");
+        await s.waitForFrame((f) => f.includes("command"), "palette for downloads");
+        s.press("downloads", K.enter);
+        await s.waitForFrame((f) => f.includes("◌ waiting"), "download row paused offline");
+        expect(s.frame()).toContain("◌ waiting");
+
+        connectivity?.recordSuccess("manual-refresh");
+        await s.waitForFrame(
+          (f) => f.includes("[r] retry") && !f.includes("waiting for connection"),
+          "download retry returns online",
+        );
+        s.press(K.esc);
+        await s.waitSettled();
+        s.press(K.esc);
+        await s.waitSettled();
+
+        s.press(K.up, K.up);
+        await s.waitSettled();
+        connectivity?.recordFailure("ENETUNREACH network is unreachable", "manual-refresh");
+        s.press("smoke", K.enter);
+        await s.waitForFrame(
+          (f) => f.includes("Smoke Movie") && f.includes("catalog search needs a connection"),
+          "offline search local result",
+        );
+        expect(s.frame()).toContain("⬇ offline");
+
+        connectivity?.recordSuccess("manual-refresh");
+        s.press("/");
+        await s.waitForFrame((f) => f.includes("command"), "online palette");
+        s.press("trending");
+        await s.waitForFrame((f) => {
+          const paletteStart = f.indexOf("Tab autocomplete");
+          return paletteStart >= 0 && !f.slice(paletteStart).includes("needs a connection");
+        }, "trending command returns online");
+      },
+    );
   }, 45_000);
 });
