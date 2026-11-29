@@ -11,8 +11,9 @@
  *   bun run scripts/set-release-status.ts 0.2.6 staged
  *   bun run scripts/set-release-status.ts 0.2.5 withdrawn
  *
- * Preserves assets and all note body fields. Only rewrites the JSON artifact
- * (markdown is status-agnostic).
+ * Preserves assets and all note body fields. Only rewrites the JSON artifact.
+ * The markdown is NOT status-agnostic (a published release gains a
+ * "Released <date>" line), so run `bun run release:notes` afterwards.
  */
 
 import { existsSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";

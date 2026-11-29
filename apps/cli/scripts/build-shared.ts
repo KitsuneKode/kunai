@@ -641,6 +641,32 @@ export function totalMetafileInputBytes(metafile: BunBuildMetafile): number {
 // measured 3,449,390 bytes with Bun 1.4.5: +3,013 over 3,446,377. No
 // dependency or asset. 3369 KiB is the smallest whole-KiB budget over that
 // measurement and leaves 466 bytes.
+// The settings effect-timing audit merged onto that tree measured 3,453,822
+// bytes with Bun 1.4.5: +4,432 over 3,449,390. The dead Discord open-url row
+// and summary helper were trimmed first; the remaining growth is required
+// per-row timing/config-key metadata, the fitted-row renderer, and env-lock
+// copy. No dependency or asset. 3373 KiB is the smallest whole-KiB budget
+// over that measurement and leaves 130 bytes.
+// Resolving the review findings on that branch measured 3,453,978 bytes with
+// Bun 1.4.5: +156 over 3,453,822. The growth is the compound-write metadata,
+// terminal-sanitization call, recursive snapshot canonicalizer, and comment
+// scanner. No dependency or asset. 3374 KiB is the smallest whole-KiB budget
+// over that measurement and leaves 998 bytes.
+// The shell-v4 offline-first branch measured 3,455,211 bytes with Bun 1.4.5:
+// +5,821 over 3,449,390. No dependency or asset; oversized shell files were
+// split during the change, so the increase is the offline policy and local
+// fallback behavior itself. 3375 KiB is the smallest whole-KiB budget over
+// that measurement and leaves 789 bytes.
+// Offline-first (#882) merged onto #880's settings audit: Bun measured dist/kunai.js at 3,460,250 bytes. No dependency
+// or asset. 3380 KiB is the smallest whole-KiB budget over that
+// measurement and leaves 870 bytes.
+// The review follow-up branch (shared catalog generation gate, real failover
+// harness coverage, and release-script CI smoke) measured 3,450,236 bytes with
+// Bun 1.4.5: +846 over 3,449,390. No dependency or asset. 3370 KiB is the
+// smallest whole-KiB budget over that measurement and leaves 644 bytes.
+// Review follow-ups (#884) merged onto #882's offline-first tree: Bun measured dist/kunai.js at 3,461,097 bytes. No dependency
+// or asset. 3380 KiB is the smallest whole-KiB budget over that
+// measurement and leaves 23 bytes.
 // Shell-v4 destructive confirmations (ConfirmStrip, the pure Esc stack, the
 // History/Up Next/Library/Downloads migrations, and the playlist inline
 // confirm) merged onto that catalog tree measured 3,450,020 bytes with Bun
@@ -660,7 +686,10 @@ export function totalMetafileInputBytes(metafile: BunBuildMetafile): number {
 // destructive shortcuts, and Downloads Escape) measured 3,461,429 bytes with
 // Bun 1.4.5: +386 over 3,461,043. No dependency or asset. 3381 KiB is the
 // smallest whole-KiB budget over that measurement and leaves 715 bytes.
-export const NPM_BUNDLE_BUDGET_KB = 3_381;
+// Destructive confirmations (#877) merged onto #884: Bun measured dist/kunai.js at 3,473,276 bytes. No dependency
+// or asset. 3392 KiB is the smallest whole-KiB budget over that
+// measurement and leaves 132 bytes.
+export const NPM_BUNDLE_BUDGET_KB = 3_392;
 
 /** Packed-size ratchet for the public Node launcher manifest, script, and license. */
 export const NPM_PACK_PACKED_BUDGET_BYTES = 32 * 1024;
