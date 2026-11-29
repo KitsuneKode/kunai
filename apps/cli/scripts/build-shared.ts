@@ -692,7 +692,18 @@ export function totalMetafileInputBytes(metafile: BunBuildMetafile): number {
 // Distinct-host offline evidence (one refused host stays limited) measured 3,473,774 bytes with
 // Bun 1.4.5: +498 over 3,473,276. No dependency or asset. 3393 KiB is the smallest whole-KiB
 // budget over that measurement and leaves 658 bytes.
-export const NPM_BUNDLE_BUDGET_KB = 3_393;
+// The Now Playing GO strip, framed poster tile, and playback header glyphs
+// measured 3,452,906 bytes with Bun 1.4.5: +3,050 over 3,449,856. No
+// dependency or asset; the deck reuses the footer width budget and the
+// details-sheet poster tile. 3372 KiB is the smallest whole-KiB budget over
+// that measurement and leaves 22 bytes.
+// Now Playing deck (#883) merged onto #884: Bun measured dist/kunai.js at 3,464,616 bytes. No dependency
+// or asset. 3384 KiB is the smallest whole-KiB budget over that
+// measurement and leaves 600 bytes.
+// Now Playing (#883) merged onto distinct-host offline evidence: Bun measured dist/kunai.js at 3,477,293 bytes.
+// No dependency or asset. 3396 KiB is the smallest whole-KiB budget over that
+// measurement and leaves 211 bytes.
+export const NPM_BUNDLE_BUDGET_KB = 3_396;
 
 /** Packed-size ratchet for the public Node launcher manifest, script, and license. */
 export const NPM_PACK_PACKED_BUDGET_BYTES = 32 * 1024;
