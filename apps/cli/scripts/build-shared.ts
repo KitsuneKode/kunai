@@ -722,7 +722,11 @@ export function totalMetafileInputBytes(metafile: BunBuildMetafile): number {
 // Kanna alive (#856) merged onto the shell v4 tree: Bun measured dist/kunai.js at 3,488,889 bytes. No dependency
 // or asset. 3408 KiB is the smallest whole-KiB budget over that
 // measurement and leaves 903 bytes.
-export const NPM_BUNDLE_BUDGET_KB = 3_408;
+// Sumi Sakura theme registration measured 3,489,973 bytes with Bun 1.4.5:
+// +1,084 over 3,488,889. No dependency or asset; the growth is the palette
+// object, registry copy, and theme-name union data. 3409 KiB is the smallest
+// whole-KiB budget over that measurement and leaves 843 bytes.
+export const NPM_BUNDLE_BUDGET_KB = 3_409;
 
 /** Packed-size ratchet for the public Node launcher manifest, script, and license. */
 export const NPM_PACK_PACKED_BUDGET_BYTES = 32 * 1024;
