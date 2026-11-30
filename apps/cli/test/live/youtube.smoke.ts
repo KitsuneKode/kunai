@@ -1,6 +1,6 @@
 import type { TitleInfo } from "@/domain/types";
 import { DEFAULT_YOUTUBE_EXTRACTOR_ARGS } from "@kunai/config";
-import { isStreamReachableForResolve, probeStreamReachability } from "@kunai/providers";
+import { probeStreamReachability } from "@kunai/providers";
 import { parseYoutubePlayerClients, youtubeQualityHeight } from "@kunai/providers/youtube";
 
 import {
@@ -9,6 +9,7 @@ import {
   providerSmokeError,
   providerSmokeProfilePayload,
   resolveProviderSmokeStream,
+  smokeStreamReachable,
 } from "./provider-smoke";
 
 /** Stable public-domain style fixture: Me at the zoo (first YouTube upload). */
@@ -99,7 +100,7 @@ const streamProbe = stream?.url
       timeoutMs: 5_000,
     })
   : null;
-const streamReachable = streamProbe ? isStreamReachableForResolve(streamProbe) : null;
+const streamReachable = streamProbe ? smokeStreamReachable(streamProbe) : null;
 
 const defaultPlayerClients = parseYoutubePlayerClients(DEFAULT_YOUTUBE_EXTRACTOR_ARGS);
 

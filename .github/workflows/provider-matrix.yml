@@ -21,6 +21,14 @@ on:
         options:
           - matrix
           - release-signoff
+      evidence:
+        description: "matrix evidence mode (matrix mode only)"
+        required: false
+        default: "reachability"
+        type: choice
+        options:
+          - reachability
+          - playback
   schedule:
     # Weekly Monday 06:15 UTC — sparse on purpose.
     - cron: "15 6 * * 1"
@@ -57,6 +65,34 @@ jobs:
       # challenge as zero results and signoff reports provider drift.
       - uses: ./.github/actions/setup-curl-impersonate
 
+      - name: Install mpv for playback evidence
+        if: github.event.inputs.evidence == 'playback'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq mpv
+          mpv --version | head -1
+
+      # The official yt-dlp executable bundles its YouTube plugins and uses
+      # Deno as its default JavaScript runtime. Pin the artifact and checksum:
+      # this workflow is evidence collection, not a place for moving latest bits.
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2
+        if: github.event.inputs.evidence == 'playback'
+        with:
+          deno-version: "2.9.8"
+
+      - name: Install yt-dlp for playback evidence
+        if: github.event.inputs.evidence == 'playback'
+        run: |
+          install_dir="$RUNNER_TEMP/provider-matrix-bin"
+          mkdir -p "$install_dir"
+          cd "$install_dir"
+          curl --fail --silent --show-error --location \
+            https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp --output yt-dlp
+          echo 'e8665ed64d6b9172773e812f891fb707a0cb1ee8d9ef4fc1acb00cabee4c5256  yt-dlp' | sha256sum --check --strict
+          chmod +x yt-dlp
+          ./yt-dlp --version
+          echo "$install_dir" >> "$GITHUB_PATH"
+
       - name: Run serial provider matrix
         id: matrix
         if: ${{ github.event_name == 'schedule' || github.event.inputs.mode != 'release-signoff' }}
@@ -67,6 +103,7 @@ jobs:
           # The selection arrives through the environment, never as shell source
           # (security review L2, #777), and each token is checked before use.
           PROVIDERS_INPUT: ${{ github.event.inputs.providers }}
+          KUNAI_MATRIX_PLAYBACK: ${{ github.event.inputs.evidence == 'playback' && '1' || '0' }}
         run: |
           set +e
           read -r -a providers <<< "${PROVIDERS_INPUT:-}"
@@ -137,13 +174,14 @@ jobs:
             `Generated: \`${report.generatedAt}\``,
             `Passed: ${report.summary?.passed ?? "?"}/${report.summary?.total ?? "?"}`,
             ``,
-            `| Provider | Lane | Fixture | Class | OK |`,
+            `| Provider | Lane | Evidence | Class | OK |`,
             `| --- | --- | --- | --- | --- |`,
             ...(report.results ?? []).map((row) =>
-              `| ${row.provider} | ${row.media} | ${row.fixture} | ${row.healthClass} | ${row.ok} |`,
+              `| ${row.provider} | ${row.media} | ${row.evidence} | ${row.healthClass} | ${row.ok} |`,
             ),
             ``,
             `byClass: \`${JSON.stringify(report.summary?.byClass ?? {})}\``,
+            `byEvidence: \`${JSON.stringify(report.summary?.byEvidence ?? {})}\``,
           ];
           fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${lines.join("\n")}\n`);
           NODE

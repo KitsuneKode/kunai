@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
 
-import { classifyProviderHealth, parseSmokePayload } from "../../live/provider-matrix-report";
+import {
+  classifyProviderHealth,
+  evidenceSatisfiesMatrixMode,
+  parseSmokePayload,
+  strongestSmokeEvidence,
+} from "../../live/provider-matrix-report";
 
 describe("parseSmokePayload", () => {
   test("reads a smoke that printed one JSON payload to stdout", () => {
@@ -106,6 +111,22 @@ describe("parseSmokePayload", () => {
   });
 });
 
+describe("evidenceSatisfiesMatrixMode", () => {
+  test("reachability mode requires positive stream bytes or stronger", () => {
+    expect(evidenceSatisfiesMatrixMode("reachability", false)).toBe(true);
+    expect(evidenceSatisfiesMatrixMode("playback", false)).toBe(true);
+    expect(evidenceSatisfiesMatrixMode("resolve", false)).toBe(false);
+    expect(evidenceSatisfiesMatrixMode("none", false)).toBe(false);
+  });
+
+  test("playback mode requires mpv decode evidence", () => {
+    expect(evidenceSatisfiesMatrixMode("playback", true)).toBe(true);
+    expect(evidenceSatisfiesMatrixMode("reachability", true)).toBe(false);
+    expect(evidenceSatisfiesMatrixMode("resolve", true)).toBe(false);
+    expect(evidenceSatisfiesMatrixMode("none", true)).toBe(false);
+  });
+});
+
 describe("classifyProviderHealth", () => {
   test("classifies a resolved provider as healthy", () => {
     expect(classifyProviderHealth({ ok: true, failureCodes: [] }, { timedOut: false })).toBe(
@@ -145,6 +166,24 @@ describe("classifyProviderHealth", () => {
     expect(classifyProviderHealth(result, { timedOut: false })).toBe("provider-drift");
   });
 
+  test("classifies an inconclusive reachability probe as environment evidence", () => {
+    const result = { ok: false, failureCodes: [], streamResolved: true, streamReachable: null };
+
+    expect(classifyProviderHealth(result, { timedOut: false })).toBe("environment-network");
+  });
+
+  test("does not erase playback failure classification as an inconclusive probe", () => {
+    const result = {
+      ok: false,
+      failureCodes: [],
+      streamResolved: true,
+      streamReachable: null,
+      mpv: { ok: false, exitCode: 2 },
+    };
+
+    expect(classifyProviderHealth(result, { timedOut: false })).toBe("provider-drift");
+  });
+
   test("an episode number is not an HTTP status", () => {
     // "episode 512" used to trip the bare 5xx pattern and file a missing
     // playable route as a network failure instead of provider drift.
@@ -155,5 +194,52 @@ describe("classifyProviderHealth", () => {
     };
 
     expect(classifyProviderHealth(result, { timedOut: false })).toBe("provider-drift");
+  });
+});
+
+describe("strongestSmokeEvidence", () => {
+  test("playback outranks reachability only when mpv actually decoded", () => {
+    expect(
+      strongestSmokeEvidence({
+        ok: true,
+        mpv: { ok: true, frames: 30 },
+        streamReachable: true,
+        streamResolved: true,
+      }),
+    ).toBe("playback");
+  });
+
+  test("a failed mpv verdict does not erase the reachability evidence below it", () => {
+    expect(
+      strongestSmokeEvidence({
+        ok: false,
+        mpv: { ok: false, reason: "mpv exited with code 2" },
+        streamReachable: true,
+        streamResolved: true,
+      }),
+    ).toBe("reachability");
+  });
+
+  test("stream resolution without a measured probe is resolve evidence", () => {
+    expect(strongestSmokeEvidence({ ok: true, streamResolved: true })).toBe("resolve");
+  });
+
+  test("no positive evidence is none", () => {
+    expect(strongestSmokeEvidence({ ok: false, streamResolved: false })).toBe("none");
+  });
+});
+
+describe("playback failure classification", () => {
+  test("an mpv verification timeout is environment evidence, not provider drift", () => {
+    expect(
+      classifyProviderHealth(
+        {
+          ok: false,
+          failureCodes: [],
+          mpv: { ok: false, reason: "mpv verify timed out before confirming the frame budget" },
+        },
+        { timedOut: false },
+      ),
+    ).toBe("environment-network");
   });
 });

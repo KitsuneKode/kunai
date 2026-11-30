@@ -42,8 +42,8 @@ KUNAI_LIVE_RELEASE_SIGNOFF=1 \
   bun run test:live:release-signoff
 ```
 
-Stable fixtures: Dune (`438631`) via videasy, Dutton Ranch S01E01 (`299167`) via videasy,
-Kimetsu no Yaiba S01E01 (`SJms742bSTrcyJZay`) via allanime. Evidence keeps
+Stable fixtures: Inception (`27205`) for the default movie route, Dutton Ranch S01E01 (`299167`)
+for the default series route, and Onigiri E01 for the default anime route. Evidence keeps
 `configuredProvider` and `successfulProvider` separate, never embeds stream URLs / tokens /
 cookies / home paths, and is only acceptable within 24 hours of final approval when every
 lane is resolved and reachable.
@@ -100,35 +100,49 @@ For each run, the JSON payload should include:
 - redacted diagnostics export path when a failure needs reporting
 
 `bun run test:live:matrix` runs the focused provider smokes as one serial pass and emits a single
-JSON report. It covers every provider `loadProductionProviderModules()` registers, so a default
-lane cannot go dark without a red row. Pass a provider id (`videasy`, `rivestream`, `vidlink`,
-`allanime`, `miruro`, `youtube`) or media bucket (`movie`, `series`, `anime`, `youtube`)
-to narrow the matrix while debugging. Each smoke has
+JSON report. It covers every provider `loadProductionProviderModules()` registers; the roster-parity
+unit test fails when a production provider is missing. Pass any production provider id or a media
+bucket (`movie`, `series`, `anime`, `youtube`) to narrow the matrix while debugging. Each smoke has
 a 45-second deadline so a provider outage returns a diagnostic report instead of hanging the pass.
 
-Each matrix row includes a `healthClass`:
+Each matrix row includes a `healthClass` and the strongest positive `evidence` the payload proved:
 
-| Class                 | Meaning                                                                       |
-| --------------------- | ----------------------------------------------------------------------------- |
-| `healthy`             | Stream resolved through `container.engine.resolve`                            |
-| `provider-drift`      | Upstream route/contract failure (404, exhausted, no playable source)          |
-| `environment-network` | Unreachable upstream: timeout, connect/DNS/TLS, WAF block, or 5xx/maintenance |
-| `harness-failure`     | No provider evidence at all — no payload parsed, or a deadline with none      |
+| Evidence       | Meaning                                                             |
+| -------------- | ------------------------------------------------------------------- |
+| `playback`     | mpv decoded frames from the selected stream                         |
+| `reachability` | the stream probe served bytes, but no decode proof exists           |
+| `resolve`      | a stream resolved, with no positive reachability or decode evidence |
+| `none`         | no positive stream evidence at all                                  |
+
+`ok` is not positive merely because a smoke exited zero: a skipped prerequisite such as missing
+yt-dlp is a red harness row, a normal row is not green without positive reachability or playback
+evidence, and a playback-mode row is not green unless its evidence is `playback`.
+
+| Class                 | Meaning                                                                                          |
+| --------------------- | ------------------------------------------------------------------------------------------------ |
+| `healthy`             | The row passed the evidence mode it was asked to prove                                           |
+| `provider-drift`      | Upstream route/contract failure (404, exhausted, no playable source)                             |
+| `environment-network` | Unreachable upstream: timeout, connect/DNS/TLS, WAF block, or 5xx/maintenance                    |
+| `harness-failure`     | No provider evidence at all — no payload parsed, a deadline with none, or a skipped prerequisite |
 
 ### Resolve gate and playback
 
-A green matrix row means _resolved and reachable_, which is not the same as
-playable — Rivestream passed for weeks on a stream mpv could not open. Two
-checks exist for the difference:
+A normal matrix row is not playback proof: `reachability` means bytes answered a probe, not that
+mpv could decode them — Rivestream passed for weeks on a stream mpv could not open. Two checks exist
+for the difference:
 
 - `bun run test:live:mpv <provider>` decodes real frames with the production
   header split (referer/user-agent as dedicated options, everything else through
-  `http-header-fields`). Supports videasy, rivestream, vidlink, youtube.
-- `KUNAI_MATRIX_PLAYBACK=1 bun run test:live:matrix` runs the same matrix but
-  swaps in that decode check wherever a provider supports it, so a `healthy` row
-  means mpv opened the stream. The report says which kind of evidence it carries
-  (`evidence: "playback"` vs `"reachability"`) and each row keeps its `mpv`
-  verdict. It needs mpv on PATH and is slower, so it stays opt-in.
+  `http-header-fields`). Every production provider has a fixture.
+- `KUNAI_MATRIX_PLAYBACK=1 bun run test:live:matrix` runs the same matrix with
+  those decode fixtures, so a `healthy` row means mpv opened the stream. Rows keep
+  their `mpv` verdict and the summary counts evidence kinds separately. It needs
+  mpv on PATH and is slower, so it stays opt-in.
+
+Playback fixtures prove resolve → mpv decode. They do not replace the normal
+smokes' provider-specific search, catalog, sub/dub, or quality assertions; judge a
+provider from both modes when those lanes matter.
+
 - `bun run test:live:allmanga-crypto` answers whether AllManga's pinned crypto
   is still the crypto upstream runs, and reads the bootstrap's own error
   taxonomy to say which half is stale (`unknown_build_id` = bump the id,

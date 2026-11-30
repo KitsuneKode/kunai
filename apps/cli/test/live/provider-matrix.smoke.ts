@@ -9,75 +9,19 @@ import { join, resolve } from "node:path";
 
 import { isJsonNumber, isJsonObject, isJsonString, type JsonValue } from "@kunai/types";
 
+import { PROVIDER_MATRIX_ENTRIES as MATRIX } from "./provider-matrix-entries";
+import type { ProviderMatrixEntry } from "./provider-matrix-entries";
 import {
   classifyProviderHealth,
+  evidenceSatisfiesMatrixMode,
   parseSmokePayload,
+  strongestSmokeEvidence,
+  type MatrixEvidenceKind,
   type ProviderHealthClass,
 } from "./provider-matrix-report";
 
-type MatrixEntry = {
-  readonly provider: string;
-  readonly command: readonly string[];
-  readonly media: string;
-  readonly fixture: string;
-  /**
-   * Command that also decodes frames in mpv. Its payload is a superset of the
-   * normal smoke's, so playback mode simply swaps the command.
-   */
-  readonly playbackCommand?: readonly string[];
-};
-
-const MATRIX: readonly MatrixEntry[] = [
-  {
-    provider: "videasy",
-    command: ["bun", "test/live/videasy-bloodhounds.smoke.ts"],
-    playbackCommand: ["bun", "test/live/mpv-playback.smoke.ts", "videasy"],
-    media: "series",
-    fixture: "Dutton Ranch S01E01 (Neon Phase A)",
-  },
-  {
-    provider: "rivestream",
-    command: ["bun", "-e", "await import('./test/live/rivestream-breakingbad.smoke.ts')"],
-    playbackCommand: ["bun", "test/live/mpv-playback.smoke.ts", "rivestream"],
-    media: "series",
-    fixture: "Breaking Bad S01E01",
-  },
-  {
-    provider: "vidlink",
-    command: ["bun", "test/live/vidlink-inception.smoke.ts"],
-    playbackCommand: ["bun", "test/live/mpv-playback.smoke.ts", "vidlink"],
-    media: "movie",
-    fixture: "Inception (DASH + playlist cookie)",
-  },
-  {
-    provider: "vidrock",
-    command: ["bun", "test/live/mpv-playback.smoke.ts", "vidrock"],
-    playbackCommand: ["bun", "test/live/mpv-playback.smoke.ts", "vidrock"],
-    media: "movie",
-    fixture: "Fight Club (Chrome UA + Referer/Origin)",
-  },
-  {
-    provider: "allanime",
-    command: ["bun", "-e", "await import('./test/live/allanime-demonslayer.smoke.ts')"],
-    media: "anime",
-    fixture: "Kimetsu no Yaiba S01E01",
-  },
-  {
-    provider: "miruro",
-    command: ["bun", "-e", "await import('./test/live/miruro-demonslayer.smoke.ts')"],
-    media: "anime",
-    fixture: "One Piece E1159",
-  },
-  {
-    provider: "youtube",
-    command: ["bun", "-e", "await import('./test/live/youtube.smoke.ts')"],
-    playbackCommand: ["bun", "test/live/mpv-playback.smoke.ts", "youtube"],
-    media: "youtube",
-    fixture: "Me at the zoo (jNQXAC9IVRw)",
-  },
-];
-
 const SMOKE_DEADLINE_MS = 45_000;
+const PLAYBACK_SMOKE_DEADLINE_MS = 75_000;
 /**
  * `healthy` normally means resolved and reachable, which is not the same as
  * playable — Rivestream passed for weeks on a stream mpv could not open. With
@@ -137,11 +81,11 @@ if (argv.some((arg) => arg.toLowerCase() === "release-signoff")) {
     const failed = results.filter((result) => !result.ok);
     const countOf = (healthClass: ProviderHealthClass) =>
       results.filter((result) => result.healthClass === healthClass).length;
+    const countEvidence = (evidence: MatrixEvidenceKind) =>
+      results.filter((result) => result.evidence === evidence).length;
     const report = {
       ok: failed.length === 0,
       generatedAt: new Date().toISOString(),
-      // What the run was asked for. Rows carry what each one actually proved,
-      // because providers without a decode fixture fall back to reachability.
       requestedEvidence: playbackModeEnabled() ? "playback" : "reachability",
       selectedProviders: selected.map((entry) => entry.provider),
       summary: {
@@ -153,6 +97,12 @@ if (argv.some((arg) => arg.toLowerCase() === "release-signoff")) {
           "provider-drift": countOf("provider-drift"),
           "environment-network": countOf("environment-network"),
           "harness-failure": countOf("harness-failure"),
+        },
+        byEvidence: {
+          playback: countEvidence("playback"),
+          reachability: countEvidence("reachability"),
+          resolve: countEvidence("resolve"),
+          none: countEvidence("none"),
         },
       },
       results,
@@ -177,8 +127,6 @@ function matrixArtifactPath(): string | undefined {
   return process.env.KUNAI_MATRIX_ARTIFACT?.trim();
 }
 
-type EvidenceKind = "playback" | "reachability";
-
 type MatrixScore = {
   readonly functional: boolean | null;
   readonly performative: boolean | null;
@@ -197,13 +145,14 @@ type MatrixResult = {
   readonly runtime: string | null;
   readonly cacheHit: boolean | null;
   readonly isolatedProfile: boolean | null;
+  readonly skipped: boolean;
   readonly failureCodes: readonly string[];
   readonly resolveDurationMs?: number | null;
   readonly streamReachable?: boolean | null;
   readonly selectedSourceLabel?: string | null;
   readonly probeOrderLabels?: readonly string[];
   readonly score?: MatrixScore | null;
-  readonly evidence: EvidenceKind;
+  readonly evidence: MatrixEvidenceKind;
   readonly mpv?: JsonValue;
   readonly stage?: JsonValue;
   readonly error?: string;
@@ -212,22 +161,19 @@ type MatrixResult = {
   readonly healthClass: ProviderHealthClass;
 };
 
-async function runMatrixEntry(entry: MatrixEntry): Promise<MatrixResult> {
-  // Not every provider has a decode fixture, so a playback run is a mix. The row
-  // records which command actually ran: claiming playback evidence for a
-  // provider that only answered the reachability smoke is the overclaim this
-  // field exists to prevent.
-  const playback = playbackModeEnabled() && entry.playbackCommand !== undefined;
-  const evidence: EvidenceKind = playback ? "playback" : "reachability";
-  const command = playback ? (entry.playbackCommand ?? entry.command) : entry.command;
-  const { stdout, stderr, exitCode, timedOut } = await runLiveSmoke(command);
+async function runMatrixEntry(entry: ProviderMatrixEntry): Promise<MatrixResult> {
+  const playbackRequested = playbackModeEnabled();
+  const command = playbackRequested ? entry.playbackCommand : entry.command;
+  const fixture = playbackRequested ? (entry.playbackFixture ?? entry.fixture) : entry.fixture;
+  const deadlineMs = playbackRequested ? PLAYBACK_SMOKE_DEADLINE_MS : SMOKE_DEADLINE_MS;
+  const { stdout, stderr, exitCode, timedOut } = await runLiveSmoke(command, deadlineMs);
   const parsed = parseSmokePayload(stdout, stderr);
 
   if (!parsed) {
     const result = {
       provider: entry.provider,
       media: entry.media,
-      fixture: entry.fixture,
+      fixture,
       ok: false,
       exitCode,
       streamResolved: null,
@@ -236,12 +182,13 @@ async function runMatrixEntry(entry: MatrixEntry): Promise<MatrixResult> {
       runtime: null,
       cacheHit: null,
       isolatedProfile: null,
+      skipped: false,
       // SAFETY: harness-failure rows are built empty; the mutable local never
       // escapes before the row is serialized.
       failureCodes: [] as string[],
-      evidence,
+      evidence: "none" as const,
       error: timedOut
-        ? "provider smoke exceeded the 45 second deadline"
+        ? `provider smoke exceeded the ${deadlineMs / 1_000} second deadline`
         : "provider smoke did not emit parseable JSON",
       rawStdout: stdout.trim().slice(0, 2_000),
       rawStderr: stderr.trim().slice(0, 2_000),
@@ -252,16 +199,18 @@ async function runMatrixEntry(entry: MatrixEntry): Promise<MatrixResult> {
     };
   }
 
-  // An early-exit smoke reports through `reason`; the resolve path uses
-  // `error`. Both are provider evidence, so the row carries whichever exists.
   const reason = stringOrNull(parsed.reason);
   const error = stringOrNull(parsed.error) ?? reason;
+  const evidence = strongestSmokeEvidence(parsed);
+  const skipped = parsed.skipped === true;
+  const evidenceSatisfied = evidenceSatisfiesMatrixMode(evidence, playbackRequested);
+  const ok = exitCode === 0 && parsed.ok === true && !skipped && evidenceSatisfied;
 
   const result = {
     provider: entry.provider,
     media: entry.media,
-    fixture: entry.fixture,
-    ok: exitCode === 0 && parsed.ok === true,
+    fixture,
+    ok,
     exitCode,
     streamResolved: booleanOrNull(parsed.streamResolved),
     streamCandidates: numberOrNull(parsed.streamCandidates),
@@ -269,6 +218,7 @@ async function runMatrixEntry(entry: MatrixEntry): Promise<MatrixResult> {
     runtime: stringOrNull(parsed.runtime),
     cacheHit: booleanOrNull(parsed.cacheHit),
     isolatedProfile: booleanOrNull(parsed.isolatedProfile),
+    skipped,
     failureCodes: stringArray(parsed.failureCodes),
     resolveDurationMs: numberOrNull(parsed.resolveDurationMs),
     streamReachable: booleanOrNull(parsed.streamReachable),
@@ -283,7 +233,7 @@ async function runMatrixEntry(entry: MatrixEntry): Promise<MatrixResult> {
 
   return {
     ...result,
-    healthClass: classifyProviderHealth(result, { timedOut }),
+    healthClass: classifyProviderHealth(result, { timedOut, harness: skipped }),
   };
 }
 
@@ -306,7 +256,10 @@ function redactVolatileText(value: string): string {
     .replace(/\/tmp\/[^\s"']+/gi, "/tmp/REDACTED");
 }
 
-async function runLiveSmoke(command: readonly string[]): Promise<{
+async function runLiveSmoke(
+  command: readonly string[],
+  deadlineMs: number,
+): Promise<{
   stdout: string;
   stderr: string;
   exitCode: number;
@@ -326,7 +279,7 @@ async function runLiveSmoke(command: readonly string[]): Promise<{
   const deadline = setTimeout(() => {
     timedOut = true;
     child.kill();
-  }, SMOKE_DEADLINE_MS);
+  }, deadlineMs);
 
   try {
     const [stdout, stderr, exitCode] = await Promise.all([
