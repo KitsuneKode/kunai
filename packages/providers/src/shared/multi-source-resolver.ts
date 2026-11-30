@@ -94,7 +94,10 @@ export interface MultiSourceResolverOptions {
    * stay on the default lenient gate.
    */
   readonly requireVerifiedStream?: boolean;
-  /** Maximum candidates the shared gate may probe, after selection ordering. */
+  /**
+   * Maximum actual probe attempts the shared gate may make. Candidates skipped
+   * because of prior host-scoped evidence do not consume this budget.
+   */
   readonly maxGateProbes?: number;
   readonly resolveGateTimeoutMs?: number;
   readonly episodeIdentity?: ProviderEpisodeIdentity;
@@ -367,12 +370,13 @@ export async function resolveMultiSourceProvider(
     const gateOrder = [
       selection.selected,
       ...selection.ordered.filter((stream) => stream.id !== selection.selected.id),
-    ].slice(0, options.maxGateProbes ?? 3);
+    ];
     const gated = await selectVerifiedStream({
       streams: gateOrder,
       context,
       signal: context.signal,
       requireVerifiedStream: options.requireVerifiedStream,
+      maxProbes: options.maxGateProbes ?? 3,
       ...(options.resolveGateTimeoutMs === undefined
         ? null
         : { timeoutMs: options.resolveGateTimeoutMs }),

@@ -48,7 +48,7 @@ function orderStreamsForStartup(
 ): StreamCandidate[] {
   const startupPriority = input.startupPriority ?? "balanced";
   const normalizedQualityPreference = normalizeQualityPreferenceToken(input.qualityPreference);
-  if (startupPriority === "fast") return [...streams];
+  if (startupPriority === "fast" && !normalizedQualityPreference) return [...streams];
 
   const targetRank =
     qualityPreferenceRank(normalizedQualityPreference) ??
@@ -153,13 +153,15 @@ export function selectReadyStream(
   const preferredQuality = normalizedQualityPreference
     ? selectStreamForQualityCeiling(ordered, normalizedQualityPreference)
     : undefined;
+  const keepProviderFirst =
+    useProviderReadyOrder || (startupPriority === "fast" && !normalizedQualityPreference);
   const selected =
     explicit ??
     favorite ??
     preferredQuality ??
-    // "fast" and provider-ready order keep streams[0] ranking; the startup
-    // order otherwise decides the quality target.
-    (startupPriority === "fast" || useProviderReadyOrder ? streams[0] : ordered[0]);
+    // Unpinned "fast" and provider-ready order keep streams[0] ranking; the
+    // startup order otherwise decides the quality target.
+    (keepProviderFirst ? streams[0] : ordered[0]);
 
   if (!selected) throw new Error("No ready stream candidates");
 

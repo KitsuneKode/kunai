@@ -55,6 +55,17 @@ describe("selectReadyStream", () => {
     expect(result.selected.id).toBe("720");
   });
 
+  test("fast with an explicit quality ceiling uses quality order, not provider order", () => {
+    const result = selectReadyStream(candidates, {
+      startupPriority: "fast",
+      qualityPreference: "1440p",
+    });
+
+    expect(result.selected.id).toBe("1080");
+    expect(result.ordered.map((stream) => stream.id)).toEqual(["1080", "720"]);
+    expect(result.decision.reason).toBe("fast-start");
+  });
+
   test("quality preference selects a matching ready quality (best match, not first hit)", () => {
     expect(
       selectReadyStream(candidates, { startupPriority: "balanced", qualityPreference: "720" })
