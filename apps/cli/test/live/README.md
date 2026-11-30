@@ -117,7 +117,9 @@ Each matrix row includes a `healthClass` and the strongest positive `evidence` t
 
 `ok` is not positive merely because a smoke exited zero: a skipped prerequisite such as missing
 yt-dlp is a red harness row, a normal row is not green without positive reachability or playback
-evidence, and a playback-mode row is not green unless its evidence is `playback`.
+evidence, and a playback-mode row is not green unless its evidence is `playback`. Playback evidence
+requires mpv's observed decoded-frame count to meet the frame budget; mpv can exit 0 when EOF wins
+first, so process exit alone is never enough.
 
 | Class                 | Meaning                                                                                          |
 | --------------------- | ------------------------------------------------------------------------------------------------ |
