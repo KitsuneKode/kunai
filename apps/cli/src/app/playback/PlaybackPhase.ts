@@ -114,8 +114,16 @@ export class PlaybackPhase implements Phase<TitleInfo, PlaybackOutcome> {
   }
 
   async execute(title: TitleInfo, context: PhaseContext): Promise<PhaseResult<PlaybackOutcome>> {
-    const { logger, player } = context.container;
+    const { logger, player, stateManager } = context.container;
     resetLateSubtitleLookups();
+    // Acknowledge the play intent before dependency, catalog, or episode work.
+    // The shell already knows title/provider here; quality arrives only when the
+    // resolve gate produces evidence, so this never presents a guessed stream as ready.
+    stateManager.dispatch({ type: "SET_PLAYBACK_STATUS", status: "loading" });
+    updatePlaybackFeedback(context, {
+      detail: "Preparing playback",
+      note: `Provider: ${stateManager.getState().provider}`,
+    });
     const session = createPlaybackPhaseSession(title, context, {
       ledger: this.ledger,
       prefetchTiming: this.timing.prefetchTiming,
