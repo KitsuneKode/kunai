@@ -161,7 +161,7 @@ describeBinary("compiled linux binary smoke", () => {
       (row) =>
         row.type === "spawn" &&
         Array.isArray(row.argv) &&
-        row.argv.some((arg) => typeof arg === "string" && arg.startsWith("--input-ipc-server=")),
+        row.argv.some((arg) => String(arg).startsWith("--input-ipc-server=")),
     );
     const pids = new Set(playbackSpawns.map((row) => row.pid));
     expect(pids.size).toBe(1);
