@@ -258,12 +258,15 @@ session exists" and includes the bootstrap states `loading`/`ready`, while
 `isPlaybackTransportStarted()` means "bootstrap is over" and does not. Surfaces
 deciding whether to keep a loading presentation need the latter.
 
-`PlaybackPhase` enters `loading` before dependency, catalog, or episode-choice
-work, so the shell acknowledges a play request with the title/provider it already
-knows instead of sitting silent through bootstrap latency. Until the startup
-timeline has real evidence, the stage rail remains at source discovery; provider,
-player, and buffering stages advance only from recorded resolve/launch/IPC
-milestones, never from elapsed time or optimism.
+Search selection announces the already-known title before provider-native
+mapping/catalog identity enrichment, and `PlaybackPhase` enters `loading` before
+dependency, catalog, or episode-choice work. The shell therefore acknowledges a
+play request with the title/provider it already knows instead of sitting silent
+through bootstrap latency. Until the startup timeline has real evidence, the
+stage rail remains at source discovery; provider, player, and buffering stages
+advance only from recorded resolve/launch/IPC milestones, never from elapsed
+time or optimism. Quality is shown only once resolve evidence selects a rung —
+the target preference is never presented as the shipped stream.
 
 ## Playback stats and UI
 
