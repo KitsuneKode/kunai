@@ -94,6 +94,32 @@ describe("PersistentSubtitleManager", () => {
     ]);
   });
 
+  test("stops queuing removals after mpv rejects a sub-remove command", async () => {
+    const { ipc, commands } = createFakeIpc("sub-remove");
+    const manager = new PersistentSubtitleManager();
+    manager.updateTrackList([
+      { id: 2, type: "sub", external: true },
+      { id: 4, type: "sub", external: true },
+    ]);
+
+    await expect(manager.removeExternalSubtitles(ipc)).resolves.toBe(false);
+
+    expect(commands).toEqual([["sub-remove", 2]]);
+    expect(manager.cachedExternalSubtitleIds()).toEqual([2, 4]);
+  });
+
+  test("successful removal clears the cached external ids instead of replaying them", async () => {
+    const { ipc, commands } = createFakeIpc();
+    const manager = new PersistentSubtitleManager();
+    manager.updateTrackList([{ id: 7, type: "sub", external: true }]);
+
+    await expect(manager.removeExternalSubtitles(ipc)).resolves.toBe(true);
+    await expect(manager.removeExternalSubtitles(ipc)).resolves.toBe(true);
+
+    expect(commands).toEqual([["sub-remove", 7]]);
+    expect(manager.cachedExternalSubtitleIds()).toEqual([]);
+  });
+
   test("replaces subtitle inventory and reports attached count", async () => {
     const { ipc, commands } = createFakeIpc();
     const manager = new PersistentSubtitleManager(() => true, fakeLocalize);

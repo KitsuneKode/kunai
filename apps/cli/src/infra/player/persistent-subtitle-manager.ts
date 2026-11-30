@@ -113,9 +113,10 @@ export class PersistentSubtitleManager {
 
     for (const trackId of this.externalSubtitleIds) {
       if (!isCurrent()) return false;
-      await ipcSession.send(["sub-remove", trackId], 1_000);
-      if (!isCurrent()) return false;
+      const result = await ipcSession.send(["sub-remove", trackId], 1_000);
+      if (!result.ok || !isCurrent()) return false;
     }
+    this.externalSubtitleIds = [];
     return true;
   }
 
