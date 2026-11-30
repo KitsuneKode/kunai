@@ -141,6 +141,7 @@ describe("selectReadyStream", () => {
       preferProviderReadyOrder: true,
     });
     expect(result.selected.id).toBe("720");
+    expect(result.ordered.map((stream) => stream.id)).toEqual(["720", "1080"]);
     expect(result.decision.reason).toBe("balanced-ready");
   });
 

@@ -40,7 +40,7 @@ import {
   createStreamId,
   createVariantCandidateFromStream,
 } from "../shared/source-inventory";
-import { orderStreamsForStartup, selectReadyStream } from "../shared/startup-selection";
+import { selectReadyStream } from "../shared/startup-selection";
 import { CHROME_124_USER_AGENT } from "../shared/user-agent";
 import { animeggManifest, ANIMEGG_PROVIDER_ID } from "./manifest";
 import {
@@ -369,16 +369,10 @@ export const animeggProviderModule: CoreProviderModule = {
     // Resolve gate: probe the selected stream with its own headers before
     // reporting success. Keep the chosen rung first (including fast/explicit
     // picks), then walk the remaining ladder by quality rather than page order.
-    const probeOrderedStreams = orderStreamsForStartup(streams, {
-      startupPriority: input.startupPriority,
-      ...(input.qualityPreference === undefined
-        ? null
-        : { qualityPreference: input.qualityPreference }),
-    });
     const gated = await selectVerifiedStream({
       streams: [
         selection.selected,
-        ...probeOrderedStreams.filter((stream) => stream.id !== selection.selected.id),
+        ...selection.ordered.filter((stream) => stream.id !== selection.selected.id),
       ].slice(0, 3),
       context,
       signal: context.signal,

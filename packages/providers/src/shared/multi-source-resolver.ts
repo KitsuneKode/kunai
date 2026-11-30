@@ -32,7 +32,7 @@ import {
   providerInventorySourceId,
   qualityRankFromLabel,
 } from "./source-inventory";
-import { orderStreamsForStartup, selectReadyStream } from "./startup-selection";
+import { selectReadyStream } from "./startup-selection";
 import {
   inferSubtitleFormat,
   normalizeIsoLanguageCode,
@@ -364,15 +364,9 @@ export async function resolveMultiSourceProvider(
       preferredSourceId: input.preferredSourceId,
       favoriteSourceNames: input.favoriteSourceNames,
     });
-    const probeOrderedStreams = orderStreamsForStartup(streams, {
-      startupPriority: input.startupPriority,
-      ...(input.qualityPreference === undefined
-        ? null
-        : { qualityPreference: input.qualityPreference }),
-    });
     const gateOrder = [
       selection.selected,
-      ...probeOrderedStreams.filter((stream) => stream.id !== selection.selected.id),
+      ...selection.ordered.filter((stream) => stream.id !== selection.selected.id),
     ].slice(0, options.maxGateProbes ?? 3);
     const gated = await selectVerifiedStream({
       streams: gateOrder,

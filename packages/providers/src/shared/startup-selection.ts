@@ -2,7 +2,6 @@ import type { ProviderSelectionDecision, StartupPriority, StreamCandidate } from
 
 export const BALANCED_QUALITY_WAIT_BUDGET_MS = 1_000;
 export const QUALITY_FIRST_WAIT_BUDGET_MS = 4_000;
-export const BALANCED_TARGET_QUALITY_RANK = 1_080;
 
 // Local copy (providers package is standalone — avoid an app-layer import). Mirrors
 // apps/cli/src/domain/playback/source-name.ts.
@@ -40,25 +39,20 @@ function compareTargetedQuality(
   return rightRank - leftRank;
 }
 
-export function orderStreamsForStartup(
+function orderStreamsForStartup(
   streams: readonly StreamCandidate[],
   input: {
     readonly startupPriority?: StartupPriority;
-    readonly qualityPreference?: string;
-    readonly preferProviderReadyOrder?: boolean;
+    readonly qualityPreference?: string | undefined;
   },
 ): StreamCandidate[] {
   const startupPriority = input.startupPriority ?? "balanced";
   const normalizedQualityPreference = normalizeQualityPreferenceToken(input.qualityPreference);
-  const useProviderReadyOrder =
-    input.preferProviderReadyOrder === true &&
-    startupPriority !== "quality-first" &&
-    !normalizedQualityPreference;
-  if (startupPriority === "fast" || useProviderReadyOrder) return [...streams];
+  if (startupPriority === "fast") return [...streams];
 
   const targetRank =
     qualityPreferenceRank(normalizedQualityPreference) ??
-    (startupPriority === "balanced" ? BALANCED_TARGET_QUALITY_RANK : undefined);
+    (startupPriority === "balanced" ? 1_080 : undefined);
   if (targetRank !== undefined) {
     return [...streams].sort((left, right) => compareTargetedQuality(left, right, targetRank));
   }
@@ -106,7 +100,11 @@ export function selectReadyStream(
      */
     readonly preferProviderReadyOrder?: boolean;
   },
-): { readonly selected: StreamCandidate; readonly decision: ProviderSelectionDecision } {
+): {
+  readonly selected: StreamCandidate;
+  readonly ordered: readonly StreamCandidate[];
+  readonly decision: ProviderSelectionDecision;
+} {
   const startupPriority = input.startupPriority ?? "balanced";
   const explicit = streams.find((stream) =>
     input.preferredStreamId
@@ -144,13 +142,12 @@ export function selectReadyStream(
     input.preferProviderReadyOrder === true &&
     startupPriority !== "quality-first" &&
     !normalizedQualityPreference;
-  const ordered = orderStreamsForStartup(streams, {
-    startupPriority,
-    ...(input.qualityPreference === undefined
-      ? null
-      : { qualityPreference: input.qualityPreference }),
-    preferProviderReadyOrder: input.preferProviderReadyOrder,
-  });
+  const ordered = useProviderReadyOrder
+    ? [...streams]
+    : orderStreamsForStartup(streams, {
+        startupPriority,
+        qualityPreference: input.qualityPreference,
+      });
   // Prefer the *best* matching quality (not the first includes hit), so "1080"
   // still wins when labels are "1080p" / "1080P" / "ORG 1080".
   const preferredQuality = normalizedQualityPreference
@@ -176,12 +173,13 @@ export function selectReadyStream(
           ? "fast-start"
           : startupPriority === "quality-first"
             ? "quality-first"
-            : (selected.qualityRank ?? 0) === BALANCED_TARGET_QUALITY_RANK
+            : (selected.qualityRank ?? 0) === 1_080
               ? "balanced-1080"
               : "balanced-ready";
 
   return {
     selected,
+    ordered,
     decision: {
       startupPriority,
       reason,
