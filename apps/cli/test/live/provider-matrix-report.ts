@@ -59,7 +59,8 @@ export function evidenceSatisfiesMatrixMode(
 // ("HTTP 503", "status: 500", "http/1.1 503"), which is how every provider in
 // the repo formats them.
 const UNREACHABLE_UPSTREAM =
-  /within \d+s|timed out|timeout|econn|enotfound|network|cannot connect|connection|403|waf|socket|maintenance|unavailable|unreachable|cloudflare|just a moment|challenge|blocked by|\b(?:http|status)\b[\s=:/]*(?:\d[\d.]*\s)?5\d{2}\b/;
+  /within \d+s|timed out|timeout|econn|enotfound|cannot connect|connection|403|waf|socket|maintenance|unavailable|unreachable|cloudflare|just a moment|challenge|blocked by|\b(?:http|status)\b[\s=:/]*(?:\d[\d.]*\s)?5\d{2}\b/;
+const GENERIC_NETWORK_FAILURE = /\bnetwork\b/;
 
 /** Text that means the upstream answered, but not with a route we can use. */
 const DRIFTED_ROUTE =
@@ -213,7 +214,11 @@ export function classifyProviderHealth(
     .toLowerCase();
 
   if (timedOut || UNREACHABLE_UPSTREAM.test(haystack)) return "environment-network";
+  // A 404 is an upstream answer, so it outranks the generic word "network" in
+  // provider errors such as "pipe network request failed: HTTP 404". Stronger
+  // network evidence (timeout/connect/WAF/5xx) still wins first.
   if (DRIFTED_ROUTE.test(haystack)) return "provider-drift";
+  if (GENERIC_NETWORK_FAILURE.test(haystack)) return "environment-network";
   if (
     result.streamResolved === true &&
     result.streamReachable === null &&

@@ -184,6 +184,35 @@ describe("classifyProviderHealth", () => {
     expect(classifyProviderHealth(result, { timedOut: false })).toBe("provider-drift");
   });
 
+  test("an HTTP 404 outranks generic network wording", () => {
+    // Miruro's pipe formats an upstream HTTP answer as "network request failed:
+    // HTTP 404". The server answered; calling that an environment failure hides
+    // provider route drift.
+    const result = {
+      ok: false,
+      failureCodes: [],
+      error: "Miruro pipe network request failed: HTTP 404",
+    };
+
+    expect(classifyProviderHealth(result, { timedOut: false })).toBe("provider-drift");
+  });
+
+  test("strong network evidence still outranks drift wording", () => {
+    const result = {
+      ok: false,
+      failureCodes: [],
+      error: "cloudflare challenge while fetching route HTTP 404",
+    };
+
+    expect(classifyProviderHealth(result, { timedOut: false })).toBe("environment-network");
+  });
+
+  test("generic network wording without an upstream answer stays environmental", () => {
+    const result = { ok: false, failureCodes: [], error: "network request failed" };
+
+    expect(classifyProviderHealth(result, { timedOut: false })).toBe("environment-network");
+  });
+
   test("an episode number is not an HTTP status", () => {
     // "episode 512" used to trip the bare 5xx pattern and file a missing
     // playable route as a network failure instead of provider drift.

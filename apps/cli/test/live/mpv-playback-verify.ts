@@ -16,7 +16,12 @@ export type MpvPlaybackHeaders = Record<string, string>;
 
 export type MpvPlaybackVerifyResult =
   | { readonly ok: true; readonly exitCode: number; readonly frames: number }
-  | { readonly ok: false; readonly exitCode: number | null; readonly reason: string };
+  | {
+      readonly ok: false;
+      readonly exitCode: number | null;
+      readonly reason: string;
+      readonly frames: number;
+    };
 
 function sanitizeMpvArg(value: string): string {
   return value.replace(/[\r\n]/g, "");
@@ -60,7 +65,7 @@ export function buildMpvPlaybackVerifyArgs(input: {
     "--force-window=no",
     "--vo=null",
     "--ao=null",
-    "--really-quiet",
+    "--term-status-msg=KUNAI_FRAME:${estimated-frame-number}",
     `--frames=${input.frames ?? 30}`,
     "--cache=yes",
   ];
@@ -161,10 +166,43 @@ function redactReason(reason: string): string {
 }
 
 /**
- * Spawn headless mpv and wait for decode. Success is exit 0 after decoding
- * up to `frames` frames. Non-zero exit, stderr `error`, or timeout kill is
- * a failed playback qualification even if the HTTP probe was reachable. A timeout
- * does not establish that zero frames decoded before the deadline.
+ * Count distinct frame numbers mpv reported through `--term-status-msg`.
+ * `--frames=N` is only a stop request: mpv still exits 0 when EOF reaches it
+ * first, so the exit code alone cannot prove the budget was decoded.
+ */
+export function countMpvDecodedFrames(stdout: string): number {
+  const frames = new Set<number>();
+  for (const match of stdout.matchAll(/KUNAI_FRAME:(\d+)/g)) {
+    const frame = Number(match[1]);
+    if (Number.isSafeInteger(frame)) frames.add(frame);
+  }
+  return frames.size;
+}
+
+async function collectStreamOutput(
+  stream: ReadableStream<Uint8Array>,
+  chunks: string[],
+): Promise<void> {
+  const reader = stream.getReader();
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(new TextDecoder().decode(value));
+    }
+  } catch {
+    // Process output is diagnostic evidence; a read failure must not hang verification.
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+/**
+ * Spawn headless mpv and wait for decode. Success requires exit 0 and at
+ * least `frames` distinct decoded-frame reports. Non-zero exit, a short EOF,
+ * or a timeout kill is a failed playback qualification even if the HTTP probe
+ * was reachable. A timeout does not establish that zero frames decoded before
+ * the deadline.
  */
 export async function verifyStreamPlaysInMpv(input: {
   readonly mpvBinary?: string;
@@ -175,31 +213,24 @@ export async function verifyStreamPlaysInMpv(input: {
 }): Promise<MpvPlaybackVerifyResult> {
   const mpvBinary = input.mpvBinary ?? Bun.which("mpv") ?? "mpv";
   if (!Bun.which(mpvBinary) && mpvBinary === "mpv") {
-    return { ok: false, exitCode: null, reason: "mpv missing on PATH" };
+    return { ok: false, exitCode: null, reason: "mpv missing on PATH", frames: 0 };
   }
   const timeoutMs = input.timeoutMs ?? 20_000;
   const args = buildMpvPlaybackVerifyArgs(input);
   const proc = Bun.spawn([mpvBinary, ...args], { stdout: "pipe", stderr: "pipe" });
 
+  const stdoutChunks: string[] = [];
   const stderrChunks: string[] = [];
-  const reader = proc.stderr.getReader();
-  const readStderr = (async () => {
-    try {
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        stderrChunks.push(new TextDecoder().decode(value));
-      }
-    } catch {
-      // Stderr is diagnostic only; a read failure must not fail verification.
-    } finally {
-      reader.releaseLock();
-    }
-  })();
+  const readStdout = collectStreamOutput(proc.stdout, stdoutChunks);
+  const readStderr = collectStreamOutput(proc.stderr, stderrChunks);
 
   const exitPromise = proc.exited.then((code) => ({ type: "exit" as const, code }));
-  const timeoutPromise = Bun.sleep(timeoutMs).then(() => ({ type: "timeout" as const }));
+  let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+  const timeoutPromise = new Promise<{ type: "timeout" }>((resolve) => {
+    timeoutHandle = setTimeout(() => resolve({ type: "timeout" }), timeoutMs);
+  });
   const outcome = await Promise.race([exitPromise, timeoutPromise]);
+  if (timeoutHandle !== undefined) clearTimeout(timeoutHandle);
   if (outcome.type === "timeout") {
     // SIGTERM alone is a request, not a guarantee. An mpv wedged on a stalled
     // socket can ignore it, and because stderr stays open while the process
@@ -223,20 +254,32 @@ export async function verifyStreamPlaysInMpv(input: {
       }
     }
     await proc.exited;
-    await readStderr;
+    await Promise.all([readStdout, readStderr]);
     return {
       ok: false,
       exitCode: null,
+      frames: countMpvDecodedFrames(stdoutChunks.join("")),
       reason: "mpv verify timed out before confirming the frame budget",
     };
   }
-  await readStderr;
+  await Promise.all([readStdout, readStderr]);
+  const requiredFrames = input.frames ?? 30;
+  const decodedFrames = countMpvDecodedFrames(stdoutChunks.join(""));
+  if (outcome.code === 0 && decodedFrames >= requiredFrames) {
+    return { ok: true, exitCode: 0, frames: decodedFrames };
+  }
   if (outcome.code === 0) {
-    return { ok: true, exitCode: 0, frames: input.frames ?? 30 };
+    return {
+      ok: false,
+      exitCode: 0,
+      frames: decodedFrames,
+      reason: `mpv exited 0 after decoding ${decodedFrames}/${requiredFrames} frames before EOF`,
+    };
   }
   return {
     ok: false,
     exitCode: outcome.code,
+    frames: decodedFrames,
     reason: redactReason(stderrChunks.join("").trim() || `mpv exited with code ${outcome.code}`),
   };
 }

@@ -103,7 +103,8 @@ For each run, the JSON payload should include:
 JSON report. It covers every provider `loadProductionProviderModules()` registers; the roster-parity
 unit test fails when a production provider is missing. Pass any production provider id or a media
 bucket (`movie`, `series`, `anime`, `youtube`) to narrow the matrix while debugging. Each smoke has
-a 45-second deadline so a provider outage returns a diagnostic report instead of hanging the pass.
+a 45-second deadline in the default mode and a 75-second deadline in playback mode, so a provider
+outage returns a diagnostic report instead of hanging the pass.
 
 Each matrix row includes a `healthClass` and the strongest positive `evidence` the payload proved:
 

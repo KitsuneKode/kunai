@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
 
-import { buildMpvPlaybackVerifyArgs, redactMpvArgsForLog } from "../../live/mpv-playback-verify";
+import {
+  buildMpvPlaybackVerifyArgs,
+  countMpvDecodedFrames,
+  redactMpvArgsForLog,
+} from "../../live/mpv-playback-verify";
 
 describe("mpv playback verify args", () => {
   test("splits referer/user-agent to dedicated options and the rest to header fields", () => {
@@ -38,9 +42,26 @@ describe("mpv playback verify args", () => {
       "--force-window=no",
       "--vo=null",
       "--ao=null",
-      "--really-quiet",
+      "--term-status-msg=KUNAI_FRAME:${estimated-frame-number}",
     ]);
     expect(args.at(-1)).toBe("https://cdn.example/v.m3u8");
+  });
+
+  test("counts distinct decoded frame markers without crediting repeats", () => {
+    const stdout = [
+      "VO: [null] 64x64 yuv420p",
+      "KUNAI_FRAME:0",
+      "KUNAI_FRAME:1",
+      "KUNAI_FRAME:1",
+      "KUNAI_FRAME:2",
+      "Exiting... (End of file)",
+    ].join("\n");
+
+    expect(countMpvDecodedFrames(stdout)).toBe(3);
+  });
+
+  test("counts no frames when mpv exits before decode evidence", () => {
+    expect(countMpvDecodedFrames("Exiting... (End of file)\n")).toBe(0);
   });
 
   test("mp4upload keeps its tls-verify exception", () => {
