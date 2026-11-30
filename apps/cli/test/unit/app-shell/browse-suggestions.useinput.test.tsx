@@ -16,6 +16,7 @@ import { join } from "node:path";
 import { BrowseShell } from "@/app-shell/browse-shell";
 import type { SearchSuggestion } from "@/domain/search/suggestion-engine";
 import type { SearchResult } from "@/domain/types";
+import { flushSearchHistory } from "@/services/persistence/search-history";
 import React, { act } from "react";
 
 import { render } from "../../harness/render-capture";
@@ -32,9 +33,16 @@ beforeAll(() => {
   restoreEnv = applyStorageRootEnv(storageRoot);
 });
 
-afterAll(() => {
-  restoreEnv();
-  rmSync(storageRoot, { recursive: true, force: true });
+afterAll(async () => {
+  // Search submission persists fire-and-forget. On Windows, deleting the profile
+  // before that queue drains can race the write/close and leave the root behind
+  // for the shared scratch leak check.
+  try {
+    await flushSearchHistory();
+  } finally {
+    restoreEnv();
+    rmSync(storageRoot, { recursive: true, force: true });
+  }
 });
 
 function searchResult(id: string, title: string): SearchResult {
