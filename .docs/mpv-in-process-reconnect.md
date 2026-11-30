@@ -168,7 +168,17 @@ for subtitle bookkeeping.
 ## Relationship to other recovery
 
 - **Provider refresh** (cache bust, new URL) and **Ctrl+r** in mpv remain the way to get a **fresh** resolve when the URL or lease is bad.
-- **Libavformat reconnect** flags (`--demuxer-lavf-o=…`) are complementary; they only help when the backend supports them.
+- **HTTP backend selection is probed once per mpv invocation.** mpv 0.42+
+  exposes `--curl-enabled`; when that option exists and defaults on, Kunai pins
+  `--curl-enabled=yes`; mpv's own curl retry machinery then applies. In that backend the
+  old libavformat `reconnect*` keys are never consumed — measured mpv 0.42 logs
+  `Could not set AVOption reconnect=…` for direct MP4 and for HLS segments alike
+  — so emitting them would be a silent no-op plus noise. curl retries apply only
+  to seekable transfers; non-seekable transfer failure remains the job of the
+  watchdog/in-process reload path above. Older mpv builds, builds whose curl
+  backend defaults off because of the nested-IO FFmpeg bug, and failed probes
+  keep the legacy `reconnect*` lavf ladder. The local-HLS protocol whitelist is
+  backend-independent and remains.
 - **`keep-open=always`** is **not** used: it can suppress `end-file` and break autoplay/session hand-off. Reconnect is explicit IPC instead.
 
 ## Generations and stale work

@@ -225,12 +225,18 @@ export const LIVE_DEMUXER_OPTIONS = {
 /**
  * The live half of `demuxer-lavf-o`, kept apart from {@link LIVE_DEMUXER_OPTIONS}
  * because that option is single-valued: setting it twice does not merge, the last
- * write wins. A live stream served from a materialized local HLS manifest needs
- * both the reconnect ladder and the protocol whitelist, so callers compose the
- * parts through {@link composeDemuxerLavfOptions} and set the option exactly once.
+ * write wins. A live stream served from a materialized local HLS manifest may
+ * need both the legacy reconnect ladder and the protocol whitelist, so callers
+ * compose the parts through {@link composeDemuxerLavfOptions} and set the
+ * option exactly once. mpv's curl backend omits the reconnect fragment because
+ * ffmpeg never consumes it there.
  */
 export const LIVE_DEMUXER_LAVF_OPTIONS =
   "reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_delay_max=3,reconnect_max_retries=5";
+export const FAST_VOD_DEMUXER_LAVF_OPTIONS =
+  "reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_delay_max=3,reconnect_max_retries=3";
+export const BALANCED_VOD_DEMUXER_LAVF_OPTIONS =
+  "reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_delay_max=10,reconnect_max_retries=8";
 
 /**
  * Join `demuxer-lavf-o` fragments into one value. The protocol whitelist is placed
@@ -258,6 +264,8 @@ export type PersistentLoadfileMediaOptions = {
   readonly chaptersFile?: string | null;
   /** Stremio addon file: confine this file's network behavior (see docs). */
   readonly stremioAddon?: boolean;
+  /** Probed mpv HTTP backend. Omitting it preserves the legacy lavf behavior for pure/test callers. */
+  readonly networkBackend?: "curl" | "lavf";
 };
 
 export function buildPersistentLoadfileOptions(
@@ -317,8 +325,9 @@ export function buildPersistentLoadfileOptions(
   } else if (isRemoteHlsManifestPlaybackUrl(url)) {
     loadOptions.ytdl = "no";
   }
+  const useCurlBackend = ytdlOptions?.networkBackend === "curl";
   const demuxerLavfOptions = composeDemuxerLavfOptions(
-    ytdlOptions?.isLive ? LIVE_DEMUXER_LAVF_OPTIONS : undefined,
+    !useCurlBackend && ytdlOptions?.isLive ? LIVE_DEMUXER_LAVF_OPTIONS : undefined,
     isLocalHlsManifestPlaybackUrl(url) ? LOCAL_HLS_DEMUXER_LAVF_OPTIONS : undefined,
   );
   if (demuxerLavfOptions) {

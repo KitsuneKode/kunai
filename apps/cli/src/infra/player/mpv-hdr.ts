@@ -2,6 +2,7 @@ import type { HdrMode } from "@kunai/config";
 import type { VideoDynamicRange } from "@kunai/types";
 
 import type { MpvInvocation } from "./mpv-discovery";
+import { runMpvProbeCommand } from "./mpv-probe-command";
 
 export interface MpvHdrCapability {
   readonly supportsGpuNext: boolean;
@@ -46,39 +47,7 @@ export function clearMpvHdrCapabilityCache(): void {
 async function defaultRunVoHelp(
   argv: readonly string[],
 ): Promise<{ readonly ok: boolean; readonly stdout: string }> {
-  try {
-    // --no-config: the probe only lists video outputs; it must not load the
-    // user's mpv.conf or scripts (slow, and a config error would read as "no gpu-next").
-    const proc = Bun.spawn([...argv, "--no-config", "--vo=help"], {
-      stdin: "ignore",
-      stdout: "pipe",
-      stderr: "ignore",
-    });
-    // The deadline bounds the whole probe, not just the process: after kill()
-    // a pipe is not guaranteed to reach EOF (notably on Windows), and an
-    // explicit HDR mode awaits this before mpv launches.
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const deadline = new Promise<{ readonly ok: boolean; readonly stdout: string }>((resolve) => {
-      timer = setTimeout(() => {
-        try {
-          proc.kill();
-        } catch {
-          // Process already exited.
-        }
-        resolve({ ok: false, stdout: "" });
-      }, GPU_NEXT_PROBE_TIMEOUT_MS);
-    });
-    const completed = Promise.all([new Response(proc.stdout).text(), proc.exited]).then(
-      ([stdout, code]) => ({ ok: code === 0, stdout }),
-    );
-    try {
-      return await Promise.race([completed, deadline]);
-    } finally {
-      clearTimeout(timer);
-    }
-  } catch {
-    return { ok: false, stdout: "" };
-  }
+  return await runMpvProbeCommand(argv, "--vo=help", GPU_NEXT_PROBE_TIMEOUT_MS);
 }
 
 /**

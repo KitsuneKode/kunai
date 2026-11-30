@@ -6,7 +6,7 @@ import type { PlaybackResult, SubtitleTrack } from "@/domain/types";
 import { createPrivateTempDir } from "@/infra/fs/temp-dir";
 import { scrubbedChildEnv } from "@/infra/os/child-env";
 import { discoverMpvInvocation } from "@/infra/player/mpv-discovery";
-import { probeMpvHdrCapability, resolveMpvHdrArgs } from "@/infra/player/mpv-hdr";
+import { resolveMpvHdrArgs } from "@/infra/player/mpv-hdr";
 import type { MpvIpcSession } from "@/infra/player/mpv-ipc";
 import { openMpvIpcSession, waitForMpvIpcEndpoint } from "@/infra/player/mpv-ipc";
 import {
@@ -35,9 +35,12 @@ import {
   type MpvTerminationResult,
 } from "@/infra/player/mpv-process-registry";
 import type { MpvRuntimeOptions } from "@/infra/player/mpv-runtime-options";
+import { resolveMpvRuntimeOptions } from "@/infra/player/mpv-runtime-probe";
 import { shouldApplyStartAtSeek } from "@/infra/player/mpv-start-seek";
 import {
   DEFAULT_MPV_YTDL_FORMAT,
+  BALANCED_VOD_DEMUXER_LAVF_OPTIONS,
+  FAST_VOD_DEMUXER_LAVF_OPTIONS,
   composeDemuxerLavfOptions,
   guardedYtdlRawOptions,
   LIVE_DEMUXER_LAVF_OPTIONS,
@@ -161,16 +164,7 @@ export async function launchMpv(opts: {
     if (!mpvInvocation) {
       throw new MpvLaunchError("dependency", "mpv is not installed or not found on PATH");
     }
-    // Only an explicit HDR mode emits gpu-next options; `auto` leaves mpv alone.
-    const needsHdrProbe =
-      opts.mpv?.supportsGpuNext === undefined &&
-      opts.mpv?.hdrMode !== undefined &&
-      opts.mpv.hdrMode !== "auto";
-    const hdrCapability = needsHdrProbe ? await probeMpvHdrCapability(mpvInvocation) : null;
-    const effectiveMpv: MpvRuntimeOptions | undefined =
-      hdrCapability !== null
-        ? { ...opts.mpv, supportsGpuNext: hdrCapability.supportsGpuNext }
-        : opts.mpv;
+    const effectiveMpv = await resolveMpvRuntimeOptions(opts.mpv, mpvInvocation);
     const launchSubs = await prepareLaunchSubtitles(opts, subtitleFiles);
     if (opts.abortSignal?.aborted)
       throw new PlaybackAbortedError("playback aborted before mpv launch");
@@ -855,30 +849,32 @@ export function buildMpvArgs(
   // `--demuxer-lavf-o` is single-valued: repeating it replaces the previous value
   // rather than merging. The local-HLS whitelist used to be pushed last and so
   // silently discarded whichever reconnect ladder had been chosen above. Collect
-  // the fragments and emit the option exactly once.
-  let reconnectLavfOptions: string;
+  // the fragments and emit the option exactly once. On mpv's curl backend the
+  // reconnect fragment is intentionally absent: ffmpeg never consumes it there
+  // and mpv logs one dead AVOption warning per key.
+  const useCurlBackend = config?.mpv?.networkBackend === "curl";
+  const fastStart = config?.mpv?.startupPriority === "fast";
+  let reconnectLavfOptions: string | undefined;
+  if (useCurlBackend) {
+    // Pin the probed backend so user mpv.conf cannot silently select lavf
+    // while Kunai omits the reconnect hints that backend still consumes.
+    args.push("--curl-enabled=yes");
+  }
   if (opts.isLive) {
     for (const [key, value] of Object.entries(LIVE_DEMUXER_OPTIONS)) {
       args.push(`--${key}=${value}`);
     }
-    reconnectLavfOptions = LIVE_DEMUXER_LAVF_OPTIONS;
+    if (!useCurlBackend) reconnectLavfOptions = LIVE_DEMUXER_LAVF_OPTIONS;
   } else {
     args.push("--cache-pause-wait=2");
-    const fastStart = config?.mpv?.startupPriority === "fast";
     if (fastStart) {
       args.push("--demuxer-readahead-secs=10");
       args.push("--demuxer-max-bytes=48MiB");
-      // Shorter reconnect window so dead CDNs fail fast into Kunai failover.
-      reconnectLavfOptions =
-        "reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_delay_max=3,reconnect_max_retries=3";
+      if (!useCurlBackend) reconnectLavfOptions = FAST_VOD_DEMUXER_LAVF_OPTIONS;
     } else {
       args.push("--demuxer-readahead-secs=60");
       args.push("--demuxer-max-bytes=200MiB");
-      // libavformat HTTP/HLS reconnect hints (backend-dependent). We still rely on IPC
-      // watchdogs + refresh/reload; keep-open=always is intentionally not used here because
-      // it can suppress end-file and stall autoplay/session hand-off (see keep-open=no above).
-      reconnectLavfOptions =
-        "reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_delay_max=10,reconnect_max_retries=8";
+      if (!useCurlBackend) reconnectLavfOptions = BALANCED_VOD_DEMUXER_LAVF_OPTIONS;
     }
   }
   // Materialized local HLS playlists reference remote HTTPS segments. libavformat defaults

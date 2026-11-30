@@ -735,6 +735,54 @@ describe("PersistentMpvSession fake IPC lifecycle harness", () => {
     ]);
   });
 
+  test("curl backend reaches spawn argv and autoplay loadfile without lavf reconnect hints", async () => {
+    const harness = createHarness();
+    const session = await PersistentMpvSession.create({
+      stream: createStream(),
+      options: { displayTitle: "Episode 1", primarySubtitle: null },
+      mpv: { networkBackend: "curl", startupPriority: "fast" },
+      // SAFETY: deliberately partial config stub — this test only exercises mpv option plumbing.
+      kitsuneConfig: {
+        mpvInProcessStreamReconnect: false,
+        mpvInProcessStreamReconnectMaxAttempts: 0,
+        mpvKunaiScriptOpts: "",
+      } as never,
+      onControlReady: () => {},
+      runtime: harness.runtime,
+    });
+    try {
+      expect(harness.argv).toContain("--curl-enabled=yes");
+      expect(harness.argv.some((arg) => arg.includes("reconnect="))).toBe(false);
+
+      harness.callbacks().onFileLoaded?.({ observedAt: 1 });
+      const firstPlayback = session.waitForCurrentPlayback();
+      harness.callbacks().onEndFile({ reason: "eof", observedAt: 2 });
+      await firstPlayback;
+
+      const nextPlayback = session.play(
+        createStream({ url: "https://video.example/episode-2.m3u8" }),
+        { displayTitle: "Episode 2", primarySubtitle: null },
+      );
+      await waitFor(() =>
+        harness.commands.some(
+          (command) =>
+            command[0] === "loadfile" && command[1] === "https://video.example/episode-2.m3u8",
+        ),
+      );
+      const load = harness.commands.find((command) => command[0] === "loadfile");
+      expect(load?.[4]).toMatchObject({ "demuxer-lavf-o-clr": "" });
+      expect(load?.[4]).not.toHaveProperty("curl-max-retries");
+      expect(JSON.stringify(load?.[4])).not.toContain("reconnect=");
+
+      harness.callbacks().onFileLoaded?.({ observedAt: 3 });
+      harness.callbacks().onEndFile({ reason: "eof", observedAt: 4 });
+      await nextPlayback;
+    } finally {
+      harness.endProcess();
+      await session.close();
+    }
+  });
+
   test("swaps origin across provider profiles on autoplay-chain loadfile", async () => {
     const harness = createHarness();
     const session = await PersistentMpvSession.create({

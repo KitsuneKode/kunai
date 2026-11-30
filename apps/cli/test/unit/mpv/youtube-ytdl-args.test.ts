@@ -206,10 +206,10 @@ describe("default player clients", () => {
 describe("demuxer-lavf-o composition", () => {
   const LOCAL_HLS = "/tmp/kunai/materialized/stream.m3u8";
 
-  test("a live local-HLS loadfile keeps both the reconnect ladder and the whitelist", () => {
+  test("a live local-HLS loadfile keeps both the legacy reconnect ladder and the whitelist", () => {
     // mpv's demuxer-lavf-o is single-valued, so writing it twice drops one set.
     // A live stream served from a materialized manifest needs the whitelist or every
-    // segment fails instantly, and needs the reconnect ladder or a blip ends playback.
+    // segment fails instantly, and needs the reconnect ladder or a blip ends playback when mpv uses the legacy lavf backend.
     const options = buildPersistentLoadfileOptions(LOCAL_HLS, 0, {}, { isLive: true });
     const value = options["demuxer-lavf-o"] ?? "";
     expect(value).toContain("reconnect_max_retries=5");
@@ -252,7 +252,7 @@ describe("demuxer-lavf-o composition", () => {
     expect(lavf[0]).toContain("protocol_whitelist=");
   });
 
-  test("a non-live local-HLS launch keeps its reconnect ladder too", () => {
+  test("a non-live local-HLS launch keeps its legacy reconnect ladder too", () => {
     // The whitelist used to be pushed last and replaced whichever ladder was chosen.
     const args = buildMpvArgs(
       {
