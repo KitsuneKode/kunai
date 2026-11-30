@@ -31,7 +31,7 @@ import { selectProviderEpisodeNumber } from "../shared/provider-episode-number";
 import { dropRefusedStreams, selectVerifiedStream } from "../shared/resolve-gate";
 import { createExhaustedResult, emitTraceEvent } from "../shared/resolve-helpers";
 import { finalizeCycleSourceInventory } from "../shared/source-inventory";
-import { selectReadyStream } from "../shared/startup-selection";
+import { orderStreamsForStartup, selectReadyStream } from "../shared/startup-selection";
 import { inferSubtitleFormat, normalizeIsoLanguageCode } from "../shared/subtitle-helpers";
 import { CHROME_124_USER_AGENT } from "../shared/user-agent";
 import {
@@ -590,10 +590,16 @@ export const hianimeProviderModule: CoreProviderModule = {
       // Resolve gate: probe the selected stream with its own headers before
       // reporting success, walking the rank-ordered remainder on refusal. A
       // definitively refused ladder ends exhausted — never a shipped "resolved".
+      const probeOrderedStreams = orderStreamsForStartup(streams, {
+        startupPriority: input.startupPriority,
+        ...(input.qualityPreference === undefined
+          ? null
+          : { qualityPreference: input.qualityPreference }),
+      });
       const gated = await selectVerifiedStream({
         streams: [
           selection.selected,
-          ...streams.filter((stream) => stream.id !== selection.selected.id),
+          ...probeOrderedStreams.filter((stream) => stream.id !== selection.selected.id),
         ].slice(0, 3),
         context,
         signal: context.signal,

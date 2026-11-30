@@ -61,7 +61,7 @@ import {
   qualityRankFromLabel,
   streamPresentationFields,
 } from "../shared/source-inventory";
-import { selectReadyStream } from "../shared/startup-selection";
+import { orderStreamsForStartup, selectReadyStream } from "../shared/startup-selection";
 import { inferSubtitleFormat, normalizeIsoLanguageCode } from "../shared/subtitle-helpers";
 import { createTimeoutSignal } from "../shared/timeout-signal";
 import { trimTrailingSlashes } from "../shared/trim-trailing-slashes";
@@ -661,9 +661,15 @@ export const rivestreamProviderModule: CoreProviderModule = {
         preferredSourceId: input.preferredSourceId,
       });
 
+      const probeOrderedStreams = orderStreamsForStartup(selectableStreams, {
+        startupPriority: input.startupPriority,
+        ...(input.qualityPreference === undefined
+          ? null
+          : { qualityPreference: input.qualityPreference }),
+      });
       const gated = await selectProbedFinalStream({
         selected: selection.selected,
-        selectableStreams,
+        selectableStreams: probeOrderedStreams,
         candidateGateStream,
         context,
         signal: context.signal,

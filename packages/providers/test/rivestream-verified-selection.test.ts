@@ -108,7 +108,7 @@ test("falls back to the candidate-gated stream when the bounded final probes fai
     {
       title: { id: "tmdb:550", tmdbId: "550", kind: "movie", title: "Fight Club" },
       mediaKind: "movie",
-      startupPriority: "balanced",
+      startupPriority: "quality-first",
       intent: "play",
       allowedRuntimes: ["direct-http"],
     },

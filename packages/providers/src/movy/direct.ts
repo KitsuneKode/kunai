@@ -53,7 +53,7 @@ import {
   qualityRankFromLabel,
   streamPresentationFields,
 } from "../shared/source-inventory";
-import { selectReadyStream } from "../shared/startup-selection";
+import { orderStreamsForStartup, selectReadyStream } from "../shared/startup-selection";
 import { inferSubtitleFormat, normalizeIsoLanguageCode } from "../shared/subtitle-helpers";
 import { trimTrailingSlashes } from "../shared/trim-trailing-slashes";
 import { CHROME_124_USER_AGENT } from "../shared/user-agent";
@@ -807,9 +807,15 @@ export async function resolveMovyDirect(
   // success is reported. URL-scoped refusals leave sibling rungs eligible, and
   // the walk continues through the rank-ordered remainder — a dead CDN lane
   // must end in an exhausted result, never a shipped "resolved".
+  const probeOrderedStreams = orderStreamsForStartup(selectableStreams, {
+    startupPriority: input.startupPriority,
+    ...(input.qualityPreference === undefined
+      ? null
+      : { qualityPreference: input.qualityPreference }),
+  });
   const gated = await selectProbedFinalStream({
     selected: selection.selected,
-    selectableStreams,
+    selectableStreams: probeOrderedStreams,
     candidateGateStream,
     context,
     signal: context.signal,

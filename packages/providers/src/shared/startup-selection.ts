@@ -2,6 +2,7 @@ import type { ProviderSelectionDecision, StartupPriority, StreamCandidate } from
 
 export const BALANCED_QUALITY_WAIT_BUDGET_MS = 1_000;
 export const QUALITY_FIRST_WAIT_BUDGET_MS = 4_000;
+export const BALANCED_TARGET_QUALITY_RANK = 1_080;
 
 // Local copy (providers package is standalone — avoid an app-layer import). Mirrors
 // apps/cli/src/domain/playback/source-name.ts.
@@ -13,6 +14,55 @@ function normalizeQualityPreferenceToken(value: string | undefined): string | un
   const token = value?.trim().toLowerCase();
   if (!token || token === "auto" || token === "best" || token === "max") return undefined;
   return token.replace(/\s+/g, "");
+}
+
+function qualityPreferenceRank(preference: string | undefined): number | undefined {
+  if (!preference) return undefined;
+  const rank = Number.parseInt(preference.replace(/p$/i, ""), 10);
+  return Number.isFinite(rank) && rank > 0 ? rank : undefined;
+}
+
+function qualityRank(stream: StreamCandidate): number {
+  return stream.qualityRank ?? 0;
+}
+
+function compareTargetedQuality(
+  left: StreamCandidate,
+  right: StreamCandidate,
+  targetRank: number,
+): number {
+  const leftRank = qualityRank(left);
+  const rightRank = qualityRank(right);
+  const leftAboveTarget = leftRank > targetRank;
+  const rightAboveTarget = rightRank > targetRank;
+  if (leftAboveTarget !== rightAboveTarget) return leftAboveTarget ? 1 : -1;
+  if (leftAboveTarget) return leftRank - rightRank;
+  return rightRank - leftRank;
+}
+
+export function orderStreamsForStartup(
+  streams: readonly StreamCandidate[],
+  input: {
+    readonly startupPriority?: StartupPriority;
+    readonly qualityPreference?: string;
+    readonly preferProviderReadyOrder?: boolean;
+  },
+): StreamCandidate[] {
+  const startupPriority = input.startupPriority ?? "balanced";
+  const normalizedQualityPreference = normalizeQualityPreferenceToken(input.qualityPreference);
+  const useProviderReadyOrder =
+    input.preferProviderReadyOrder === true &&
+    startupPriority !== "quality-first" &&
+    !normalizedQualityPreference;
+  if (startupPriority === "fast" || useProviderReadyOrder) return [...streams];
+
+  const targetRank =
+    qualityPreferenceRank(normalizedQualityPreference) ??
+    (startupPriority === "balanced" ? BALANCED_TARGET_QUALITY_RANK : undefined);
+  if (targetRank !== undefined) {
+    return [...streams].sort((left, right) => compareTargetedQuality(left, right, targetRank));
+  }
+  return [...streams].sort((left, right) => qualityRank(right) - qualityRank(left));
 }
 
 function streamMatchesQualityPreference(stream: StreamCandidate, preference: string): boolean {
@@ -90,25 +140,28 @@ export function selectReadyStream(
           })[0]
       : undefined;
   const normalizedQualityPreference = normalizeQualityPreferenceToken(input.qualityPreference);
-  const ordered = [...streams].sort(
-    (left, right) => (right.qualityRank ?? 0) - (left.qualityRank ?? 0),
-  );
-  // Prefer the *best* matching quality (not the first includes hit), so "1080"
-  // still wins when labels are "1080p" / "1080P" / "ORG 1080".
-  const preferredQuality =
-    normalizedQualityPreference && normalizedQualityPreference !== "best"
-      ? selectStreamForQualityCeiling(ordered, normalizedQualityPreference)
-      : undefined;
   const useProviderReadyOrder =
     input.preferProviderReadyOrder === true &&
     startupPriority !== "quality-first" &&
     !normalizedQualityPreference;
+  const ordered = orderStreamsForStartup(streams, {
+    startupPriority,
+    ...(input.qualityPreference === undefined
+      ? null
+      : { qualityPreference: input.qualityPreference }),
+    preferProviderReadyOrder: input.preferProviderReadyOrder,
+  });
+  // Prefer the *best* matching quality (not the first includes hit), so "1080"
+  // still wins when labels are "1080p" / "1080P" / "ORG 1080".
+  const preferredQuality = normalizedQualityPreference
+    ? selectStreamForQualityCeiling(ordered, normalizedQualityPreference)
+    : undefined;
   const selected =
     explicit ??
     favorite ??
     preferredQuality ??
-    // "fast" and provider-ready order keep streams[0] ranking.
-    // balanced/quality-first pick max rank unless preferProviderReadyOrder is set.
+    // "fast" and provider-ready order keep streams[0] ranking; the startup
+    // order otherwise decides the quality target.
     (startupPriority === "fast" || useProviderReadyOrder ? streams[0] : ordered[0]);
 
   if (!selected) throw new Error("No ready stream candidates");
@@ -123,7 +176,7 @@ export function selectReadyStream(
           ? "fast-start"
           : startupPriority === "quality-first"
             ? "quality-first"
-            : (selected.qualityRank ?? 0) >= 1080
+            : (selected.qualityRank ?? 0) === BALANCED_TARGET_QUALITY_RANK
               ? "balanced-1080"
               : "balanced-ready";
 

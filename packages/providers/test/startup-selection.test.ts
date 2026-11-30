@@ -10,8 +10,43 @@ describe("selectReadyStream", () => {
     streamCandidate({ id: "1080", qualityRank: 1080 }),
   ] as const satisfies readonly StreamCandidate[];
 
-  test("balanced selects the highest ready quality", () => {
+  test("balanced selects the highest ready quality at the 1080p target", () => {
     expect(selectReadyStream(candidates, { startupPriority: "balanced" }).selected.id).toBe("1080");
+  });
+
+  test("balanced does not drift above 1080p when a higher rung exists", () => {
+    const ladder = [
+      streamCandidate({ id: "720", qualityRank: 720 }),
+      streamCandidate({ id: "2160", qualityRank: 2160 }),
+      streamCandidate({ id: "1080", qualityRank: 1080 }),
+    ] as const satisfies readonly StreamCandidate[];
+
+    const result = selectReadyStream(ladder, { startupPriority: "balanced" });
+    expect(result.selected.id).toBe("1080");
+    expect(result.decision.reason).toBe("balanced-1080");
+  });
+
+  test("balanced prefers the highest at-or-below target before stepping above it", () => {
+    const ladder = [
+      streamCandidate({ id: "2160", qualityRank: 2160 }),
+      streamCandidate({ id: "720", qualityRank: 720 }),
+      streamCandidate({ id: "1440", qualityRank: 1440 }),
+    ] as const satisfies readonly StreamCandidate[];
+
+    const result = selectReadyStream(ladder, { startupPriority: "balanced" });
+    expect(result.selected.id).toBe("720");
+    expect(result.decision.reason).toBe("balanced-ready");
+  });
+
+  test("balanced uses the lowest above-target rung only when nothing at or below target exists", () => {
+    const ladder = [
+      streamCandidate({ id: "2160", qualityRank: 2160 }),
+      streamCandidate({ id: "1440", qualityRank: 1440 }),
+    ] as const satisfies readonly StreamCandidate[];
+
+    const result = selectReadyStream(ladder, { startupPriority: "balanced" });
+    expect(result.selected.id).toBe("1440");
+    expect(result.decision.reason).toBe("balanced-ready");
   });
 
   test("fast selects the first ready candidate (provider ready-order)", () => {
@@ -52,11 +87,27 @@ describe("selectReadyStream", () => {
     ).toBe("1080");
   });
 
-  test("best/auto quality preference falls through to highest rank", () => {
+  test("best/auto quality preference defers to the balanced target", () => {
+    const ladder = [
+      streamCandidate({ id: "2160", qualityRank: 2160 }),
+      streamCandidate({ id: "1080", qualityRank: 1080 }),
+    ] as const satisfies readonly StreamCandidate[];
+
     expect(
-      selectReadyStream(candidates, { startupPriority: "balanced", qualityPreference: "best" })
-        .selected.id,
+      selectReadyStream(ladder, { startupPriority: "balanced", qualityPreference: "best" }).selected
+        .id,
     ).toBe("1080");
+  });
+
+  test("quality-first still selects the highest ready quality", () => {
+    const ladder = [
+      streamCandidate({ id: "1080", qualityRank: 1080 }),
+      streamCandidate({ id: "2160", qualityRank: 2160 }),
+    ] as const satisfies readonly StreamCandidate[];
+
+    expect(selectReadyStream(ladder, { startupPriority: "quality-first" }).selected.id).toBe(
+      "2160",
+    );
   });
 
   test("quality-first records the foreground wait budget", () => {
