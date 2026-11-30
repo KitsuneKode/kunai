@@ -304,6 +304,30 @@ describe("resolvePlaybackResultDecision", () => {
         lastTrustedProgressSeconds: 0,
       }),
     ).toBe(false);
+
+    // The crash shape: mpv emitted one positive-but-trivial sample while dying
+    // (the compositor kill looked exactly like this), then quit a tenth of a
+    // second in. A positive sample is not proof of life — nothing here would
+    // even persist, and this session must never reach "movie complete".
+    expect(
+      didPlaybackStart({
+        watchedSeconds: 0.10475,
+        duration: 8888,
+        endReason: "quit",
+        lastTrustedProgressSeconds: 0.063042,
+      }),
+    ).toBe(false);
+
+    // Near-end quits are completion evidence, not a failed start, even when the
+    // film is short enough that ten seconds would clear the progress floor.
+    expect(
+      didPlaybackStart({
+        watchedSeconds: 170,
+        duration: 180,
+        endReason: "quit",
+        lastTrustedProgressSeconds: 170,
+      }),
+    ).toBe(true);
   });
 
   test("didPlaybackFailToStart detects load failures without treating user quit as failure", () => {

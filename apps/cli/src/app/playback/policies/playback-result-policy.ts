@@ -78,6 +78,24 @@ export function didPlaybackStart(result: PlaybackResult): boolean {
   // duration with no trusted progress as "never advanced", which is exactly the
   // shape an EOF with no IPC samples takes.
   if (result.endReason === "eof") return true;
+  // A quit below the evidence floor is not a start. mpv emits one or two
+  // sub-second progress samples while it is dying — a tenth of a second of
+  // decoded audio is technically a positive sample, so `isDidNotStartProgress`
+  // alone cannot tell "player crashed on the first frame" apart from "user
+  // watched and left". What can: nothing in the session would even persist.
+  // Below the resume floor there is no near-end evidence, no ten seconds of
+  // trusted progress, no half-minute watched — and a session like that must
+  // never reach the post-play fall-through that announces a completed movie.
+  if (
+    result.endReason === "quit" &&
+    !didPlaybackEndNearNaturalEnd(result) &&
+    result.duration > 0 &&
+    (result.lastTrustedProgressSeconds ?? 0) <= 10 &&
+    (result.lastNonZeroPositionSeconds ?? 0) <= 10 &&
+    result.watchedSeconds < 30
+  ) {
+    return false;
+  }
   return !isDidNotStartProgress(trustedProgressFromPlaybackResult(result));
 }
 
