@@ -1570,16 +1570,16 @@
     }
   ],
   "providerDefaults": {
-    "revision": 12,
+    "revision": 13,
     "series": {
       "defaultProvider": "vidlink",
-      "fallbackPriority": ["movy", "rivestream", "vidrock", "videasy", "vidbolt", "filesun"],
-      "order": ["vidlink", "movy", "rivestream", "vidrock", "videasy", "vidbolt", "filesun"]
+      "fallbackPriority": ["movy", "rivestream", "vidbolt", "videasy", "filesun", "vidrock"],
+      "order": ["vidlink", "movy", "rivestream", "vidbolt", "videasy", "filesun", "vidrock"]
     },
     "anime": {
       "defaultProvider": "hianime",
-      "fallbackPriority": ["kickassanime", "animegg", "miruro", "anilight", "anidap", "animeparadise", "allanime"],
-      "order": ["hianime", "kickassanime", "animegg", "miruro", "anilight", "anidap", "animeparadise", "allanime"]
+      "fallbackPriority": ["kickassanime", "anilight", "anidap", "animeparadise", "animegg", "miruro", "allanime"],
+      "order": ["hianime", "kickassanime", "anilight", "anidap", "animeparadise", "animegg", "miruro", "allanime"]
     },
     "youtube": {
       "defaultProvider": "youtube",
