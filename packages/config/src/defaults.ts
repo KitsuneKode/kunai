@@ -71,8 +71,11 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   // VidBolt at the end until future live sweeps earn promotion.
   // Revision 10 appends FileSuN (verified on the 2026-11-27 intake: direct
   // *.vmpx.online HLS behind Atlantic's public lookup) as another tail
-  // fallback until future live sweeps earn promotion.
-  providerPriority: ["movy", "rivestream", "vidrock", "videasy", "vidbolt", "filesun"],
+  // fallback until future live sweeps earn promotion. Revision 13 promotes
+  // VidBolt after it passed the full-matrix reachability sweep and moves
+  // VidRock last: its API resolves, but its CDN streams answered refused/502
+  // and mpv exited before decoding on 2026-11-30.
+  providerPriority: ["movy", "rivestream", "vidbolt", "videasy", "filesun", "vidrock"],
   // Ordering, not an allowlist: every registered anime module stays reachable.
   // `createProviderPrioritySnapshot` prepends `animeProvider`, so this array
   // holds the *rest* of the order and must not repeat the lane default.
@@ -88,14 +91,17 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   // as another tail fallback until future live sweeps earn promotion.
   // Revision 12 moves AllManga last. On 2026-11-28 the pinned build-193
   // profile still bootstrapped, and the catalog still loaded, but stream
-  // resolution stopped at a CAPTCHA before any probed stream.
+  // resolution stopped at a CAPTCHA before any probed stream. Revision 13
+  // promotes the three fallbacks that passed the 2026-11-30 full-matrix
+  // reachability sweep ahead of AnimeGG and Miruro, which produced no positive
+  // stream evidence from the same network.
   animeProviderPriority: [
     "kickassanime",
-    "animegg",
-    "miruro",
     "anilight",
     "anidap",
     "animeparadise",
+    "animegg",
+    "miruro",
     "allanime",
   ],
   // Bump alongside any lane-default change above; see `providerDefaultsRevision`.
@@ -110,7 +116,9 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   // Revision 10 appends FileSuN to the series tail; the anime lane is unchanged.
   // Revision 11 appends AnimeParadise to the anime tail; the series lane is unchanged.
   // Revision 12 moves AllManga to the end of the anime fallback order.
-  providerDefaultsRevision: 12,
+  // Revision 13 promotes live-verified VidBolt/AniLight/Anidap/AnimeParadise
+  // fallbacks and moves evidence-free VidRock/Miruro/AnimeGG behind them.
+  providerDefaultsRevision: 13,
   disabledProviders: [],
   stremioAddons: [],
   experimentalStremioAddons: false,

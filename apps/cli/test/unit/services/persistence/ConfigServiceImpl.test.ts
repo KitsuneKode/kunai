@@ -683,6 +683,52 @@ describe("ConfigServiceImpl", () => {
       expect((await ConfigServiceImpl.load(custom)).animeProviderPriority).toEqual(customOrder);
     });
 
+    test("revision 13 moves untouched revision-12 orders and leaves custom ones", async () => {
+      const untouched = new MemoryConfigStore({
+        provider: "vidlink",
+        providerPriority: ["movy", "rivestream", "vidrock", "videasy", "vidbolt", "filesun"],
+        animeProvider: "hianime",
+        animeProviderPriority: [
+          "kickassanime",
+          "animegg",
+          "miruro",
+          "anilight",
+          "anidap",
+          "animeparadise",
+          "allanime",
+        ],
+        providerDefaultsRevision: 12,
+      });
+      const migrated = await ConfigServiceImpl.load(untouched);
+      expect(migrated.providerPriority).toEqual([...DEFAULT_CONFIG.providerPriority]);
+      expect(migrated.animeProviderPriority).toEqual([...DEFAULT_CONFIG.animeProviderPriority]);
+      expect(migrated.providerPriority.at(-1)).toBe("vidrock");
+      expect((await untouched.load()).providerDefaultsRevision).toBe(
+        DEFAULT_CONFIG.providerDefaultsRevision,
+      );
+
+      const seriesChoice = ["vidrock", "movy", "rivestream", "videasy", "vidbolt", "filesun"];
+      const animeChoice = [
+        "miruro",
+        "kickassanime",
+        "animegg",
+        "anilight",
+        "anidap",
+        "animeparadise",
+        "allanime",
+      ];
+      const custom = new MemoryConfigStore({
+        provider: "vidlink",
+        providerPriority: seriesChoice,
+        animeProvider: "hianime",
+        animeProviderPriority: animeChoice,
+        providerDefaultsRevision: 12,
+      });
+      const kept = await ConfigServiceImpl.load(custom);
+      expect(kept.providerPriority).toEqual(seriesChoice);
+      expect(kept.animeProviderPriority).toEqual(animeChoice);
+    });
+
     test("revision 9 moves an untouched revision-7 order in both lanes, and only that", async () => {
       const untouched = new MemoryConfigStore({
         provider: "vidlink",
