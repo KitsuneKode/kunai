@@ -157,9 +157,13 @@ describeBinary("compiled linux binary smoke", () => {
     const fileLoaded = result.evidence.filter((row) => row.type === "file-loaded");
     expect(loadfiles.length).toBeGreaterThanOrEqual(1);
     expect(fileLoaded.length).toBeGreaterThanOrEqual(2);
-    const pids = new Set(
-      result.evidence.filter((row) => row.type === "spawn").map((row) => row.pid),
+    const playbackSpawns = result.evidence.filter(
+      (row) =>
+        row.type === "spawn" &&
+        Array.isArray(row.argv) &&
+        row.argv.some((arg) => String(arg).startsWith("--input-ipc-server=")),
     );
+    const pids = new Set(playbackSpawns.map((row) => row.pid));
     expect(pids.size).toBe(1);
   });
 

@@ -1,5 +1,7 @@
 import type { HdrMode, MpvHwdecMode } from "@kunai/config";
 
+import type { MpvNetworkBackend } from "./mpv-network-backend";
+
 export interface MpvRuntimeOptions {
   readonly debug?: boolean;
   readonly clean?: boolean;
@@ -20,4 +22,6 @@ export interface MpvRuntimeOptions {
   readonly hwdecBackend?: "auto-safe";
   /** True when the installed mpv binary advertises `vo=gpu-next` (probed once). */
   readonly supportsGpuNext?: boolean;
+  /** Probed HTTP backend. `curl` is mpv 0.42+; `lavf` keeps legacy reconnect AVOptions. */
+  readonly networkBackend?: MpvNetworkBackend;
 }
