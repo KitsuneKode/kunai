@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-11-27T21:31:00Z"
+lastReviewed: "2026-11-30T15:50:31Z"
 ---
 
 # mpv in-process stream reconnect (persistent session)
