@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-11-27T21:31:00Z"
+lastReviewed: "2026-11-30T13:39:16Z"
 ---
 
 # mpv in-process stream reconnect (persistent session)
@@ -257,6 +257,13 @@ distinct predicates in `SessionState.ts`: `isPlaybackSessionActive()` means "a
 session exists" and includes the bootstrap states `loading`/`ready`, while
 `isPlaybackTransportStarted()` means "bootstrap is over" and does not. Surfaces
 deciding whether to keep a loading presentation need the latter.
+
+`PlaybackPhase` enters `loading` before dependency, catalog, or episode-choice
+work, so the shell acknowledges a play request with the title/provider it already
+knows instead of sitting silent through bootstrap latency. Until the startup
+timeline has real evidence, the stage rail remains at source discovery; provider,
+player, and buffering stages advance only from recorded resolve/launch/IPC
+milestones, never from elapsed time or optimism.
 
 ## Playback stats and UI
 

@@ -122,6 +122,7 @@ describe("PlaybackPhase mpv dependency boundary", () => {
     let providerRegistryReads = 0;
     let historyReads = 0;
     const recorded: Array<{ message?: string; context?: Record<string, unknown> }> = [];
+    const dispatched: Array<{ type: string; status?: string; detail?: string | null }> = [];
 
     const context = {
       signal: new AbortController().signal,
@@ -152,7 +153,9 @@ describe("PlaybackPhase mpv dependency boundary", () => {
             currentEpisode: null,
             videoMeta: null,
           }),
-          dispatch: () => {},
+          dispatch: (event: { type: string; status?: string; detail?: string | null }) => {
+            dispatched.push(event);
+          },
           subscribe: () => () => {},
         },
         logger: { info: () => {}, error: () => {}, warn: () => {}, debug: () => {} },
@@ -221,6 +224,11 @@ describe("PlaybackPhase mpv dependency boundary", () => {
     );
 
     expect(result).toEqual({ status: "success", value: "back_to_results" });
+    expect(dispatched[0]).toMatchObject({ type: "SET_PLAYBACK_STATUS", status: "loading" });
+    expect(dispatched[1]).toMatchObject({
+      type: "SET_PLAYBACK_FEEDBACK",
+      detail: "Preparing playback",
+    });
     expect(providerResolveCalls).toBe(0);
     expect(historyCheckpointStarts).toBe(0);
     expect(providerRegistryReads).toBe(0);
