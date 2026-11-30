@@ -27,6 +27,9 @@ quiet plain mode, and Kanna drawn at the moments she belongs to.
   starts, and on failures or empty results. Kitty and Ghostty animate her
   natively; iTerm2, WezTerm and Sixel terminals show the still; every other
   terminal gets her line of text.
+- Sumi Sakura joins the theme picker as an opt-in dark theme translated from
+  the website: neutral ink-stone panels, paper-white text, and the same rare
+  sakura accent, tuned for terminal contrast rather than copied browser chrome.
 
 ### Fixes
 

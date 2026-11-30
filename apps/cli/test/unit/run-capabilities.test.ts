@@ -16,6 +16,7 @@ describe("runCapabilities", () => {
     expect(report.providers.length).toBeGreaterThanOrEqual(11);
     expect(report.themes).toContain("ember-dusk");
     expect(report.themes).toContain("nord");
+    expect(report.themes).toContain("sumi-sakura");
     expect(report.hdrModes).toEqual(["auto", "passthrough", "tone-map", "sdr-only"]);
     expect(report.mpvHwdecModes).toEqual([
       "mpv-default",

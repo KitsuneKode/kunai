@@ -139,9 +139,11 @@ describe("accessible light and high-contrast themes", () => {
     expect(all.some((theme) => theme.appearance === "light")).toBe(true);
     expect(all.some((theme) => theme.contrast === "high")).toBe(true);
     expect(isThemeName("paper-sakura")).toBe(true);
+    expect(isThemeName("sumi-sakura")).toBe(true);
     expect(isThemeName("high-contrast-dark")).toBe(true);
     expect(isThemeName("high-contrast-light")).toBe(true);
     expect(THEMES["paper-sakura"].appearance).toBe("light");
+    expect(THEMES["sumi-sakura"].appearance).toBe("dark");
     expect(THEMES["high-contrast-dark"].contrast).toBe("high");
     expect(THEMES["high-contrast-light"].appearance).toBe("light");
     expect(THEMES["high-contrast-light"].contrast).toBe("high");
@@ -164,6 +166,43 @@ describe("accessible light and high-contrast themes", () => {
       expect(
         wcagContrastRatio(p.lineControl, p[surface]),
         `paper-sakura lineControl on ${surface}`,
+      ).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  test("Sumi Sakura carries the website ink-stone neutrals and clears AA/APCA floors", () => {
+    const p = THEMES["sumi-sakura"].palette;
+    expect(p.bg).toBe("#0b0b0a");
+    expect(p.surface).toBe("#131311");
+    expect(p.surfaceElevated).toBe("#1b1b19");
+    expect(p.surfaceActive).toBe("#252522");
+    expect(p.raised).toBe("#302f2c");
+    expect(p.text).toBe("#f5f3ee");
+    expect(p.dim).toBe("#a5a29a");
+    expect(p.lineControl).toBe("#6b6861");
+    expect(p.accent).toBe("#ff8fb0");
+
+    for (const token of READABLE_TEXT_TOKENS) {
+      for (const surface of SURFACES) {
+        const wcag = wcagContrastRatio(p[token], p[surface]);
+        const apca = Math.abs(apcaContrastLc(p[token], p[surface]));
+        expect(wcag, `sumi-sakura ${token} on ${surface} WCAG`).toBeGreaterThanOrEqual(4.5);
+        expect(apca, `sumi-sakura ${token} on ${surface} APCA`).toBeGreaterThanOrEqual(57);
+      }
+    }
+    for (const token of READABLE_TEXT_TOKENS) {
+      expect(
+        wcagContrastRatio(p[token], p.raised),
+        `sumi-sakura ${token} on raised WCAG`,
+      ).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(Math.abs(apcaContrastLc(p.text, p.bg))).toBeGreaterThanOrEqual(90);
+    expect(Math.abs(apcaContrastLc(p.textDim, p.bg))).toBeGreaterThanOrEqual(75);
+    expect(Math.abs(apcaContrastLc(p.dim, p.bg))).toBeGreaterThanOrEqual(45);
+    for (const surface of CONTROL_SURFACES) {
+      expect(
+        wcagContrastRatio(p.lineControl, p[surface]),
+        `sumi-sakura lineControl on ${surface}`,
       ).toBeGreaterThanOrEqual(3);
     }
   });
