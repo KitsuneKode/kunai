@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-11-28T18:40:00Z"
+lastReviewed: "2026-11-30T18:44:43Z"
 ---
 
 # Kunai — Terminal Design System (Sakura)
@@ -24,6 +24,7 @@ Do not duplicate raw hex anywhere else. New code references semantic palette nam
 Users pick a theme in **Settings › General**, set `"theme"` in `config.json`, or override per run with `KUNAI_THEME`. Themes only recolor surfaces — the rules below (THE ONE RULE, semantic roles, Stats-only type hues) hold in every palette, so a theme is a palette swap, not a design fork.
 
 - Selection comes from `KitsuneConfig.theme` (`@kunai/config`); the registry in `@kunai/design` is the validator, unknown names fall back to `ember-dusk`.
+- `sumi-sakura` is the terminal translation of the website's Sumi & Sakura skin: neutral ink-stone surfaces, paper-white text, the same sakura accent, and no plum cast. It is still a palette swap, not a separate layout or typography system.
 - Degradation is palette-aware: Ember Dusk keeps its curated 256/16 fallback table; other themes quantize to nearest xterm-256 / ANSI name so a themed accent never leaks brand rose onto a degraded terminal.
 - Adding a token in `tokens.ts` makes every palette that lacks it a compile error — `ThemePalette` derives from `TokenName`.
 
@@ -145,7 +146,7 @@ The design must read on a plain terminal, not only Kitty + truecolor + 178×41.
 
 ## Accessibility
 
-Color is always paired with a glyph or word (`✓ complete`, `✗ failed`, `● ready`), so state survives color-blindness and 16-color terminals. Light (`paper-sakura`) and high-contrast (`high-contrast-dark`, `high-contrast-light`) themes live in `packages/design/src/palettes/` with WCAG 2.1 and APCA contrast helpers in `packages/design/src/contrast.ts`.
+Color is always paired with a glyph or word (`✓ complete`, `✗ failed`, `● ready`), so state survives color-blindness and 16-color terminals. Light (`paper-sakura`), website-neutral dark (`sumi-sakura`), and high-contrast (`high-contrast-dark`, `high-contrast-light`) themes live in `packages/design/src/palettes/` with WCAG 2.1 and APCA contrast helpers in `packages/design/src/contrast.ts`.
 
 Plain / screen-reader mode (`apps/cli/src/app-shell/plain-mode.ts`, activated by `--plain`, `KUNAI_PLAIN=1`, or `config.plainMode`) removes animations, box-drawing borders, decorative glyphs, companion art, and posters; stacks two-column views linearly; and announces selection, focus, active tabs, switches, progress, and state in explicit words. `shouldSuppressRedraw()` skips forced screen clears. `plainTimerAllowed("decorative" | "functional")` stops decorative timers and leaves search, resize, and persistence timers running. An empty field uses `plainPlaceholder()` so an example title is not spoken as typed text. Glyphs and layout follow a settings change on the next frame. The screen buffer and mouse reporting are sampled at launch and change on the next launch. Every animated surface is gated on `reducedMotionEnabled()` (`apps/cli/src/app-shell/motion-policy.ts`) and guarded by `apps/cli/test/unit/app-shell/motion-policy-coverage.test.tsx`. Decorative timers are guarded by `apps/cli/test/unit/app-shell/plain-mode-quietness.test.tsx`. `NO_COLOR` follows no-color.org (`isNoColorEnv` in `packages/design/src/color-resolution.ts`: empty string is treated as unset).
 

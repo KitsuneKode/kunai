@@ -7,6 +7,7 @@ import { kitsunebiPalette } from "./palettes/kitsunebi";
 import { nordPalette } from "./palettes/nord";
 import { paperSakuraPalette } from "./palettes/paper-sakura";
 import { rosePinePalette } from "./palettes/rose-pine";
+import { sumiSakuraPalette } from "./palettes/sumi-sakura";
 import { tokyoNightPalette } from "./palettes/tokyo-night";
 import type { ThemeDef, ThemeName } from "./theme-types";
 import { tokens as emberDuskPalette } from "./tokens";
@@ -37,6 +38,14 @@ export const THEMES = {
     appearance: "light",
     contrast: "standard",
     palette: paperSakuraPalette,
+  },
+  "sumi-sakura": {
+    name: "sumi-sakura",
+    label: "Sumi Sakura",
+    detail: "Website ink-stone surfaces, paper-white text, rare sakura accent",
+    appearance: "dark",
+    contrast: "standard",
+    palette: sumiSakuraPalette,
   },
   "high-contrast-dark": {
     name: "high-contrast-dark",
