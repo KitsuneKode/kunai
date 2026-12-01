@@ -26,8 +26,17 @@ function unwrapAffectedRun(command: string, wanted: string): string | undefined 
   for (const segment of command.split("&&")) {
     const args = segment.trim().split(/\s+/);
     const wrapperIndex = args.indexOf("scripts/ci-affected-run.ts");
+    if (wrapperIndex === -1) continue;
+    const gateIndex = args.indexOf("--gate", wrapperIndex + 1);
+    if (gateIndex !== -1) {
+      const firstFlag = args.findIndex((arg, index) => index > gateIndex && arg.startsWith("--"));
+      const endTasks = firstFlag === -1 ? args.length : firstFlag;
+      const tasks = args.slice(gateIndex + 1, endTasks);
+      if (!tasks.includes(wanted)) continue;
+      return ["turbo", "run", ...tasks, ...args.slice(endTasks)].join(" ").replaceAll('"', "");
+    }
     const task = args[wrapperIndex + 1];
-    if (wrapperIndex === -1 || task !== wanted) continue;
+    if (task !== wanted) continue;
     return ["turbo", "run", task, ...args.slice(wrapperIndex + 2)].join(" ").replaceAll('"', "");
   }
   return undefined;

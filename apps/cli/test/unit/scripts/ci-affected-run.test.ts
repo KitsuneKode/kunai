@@ -4,6 +4,7 @@ import {
   countAffectedTasks,
   needsFullRun,
   runAffectedOrFull,
+  runAffectedOrFullSelection,
 } from "../../../../../scripts/ci-affected-run";
 
 describe("needsFullRun", () => {
@@ -105,6 +106,45 @@ describe("runAffectedOrFull", () => {
       log: () => {},
     });
     expect(code).toBe(1);
+  });
+});
+
+describe("runAffectedOrFullSelection", () => {
+  test("the pre-push gate runs every task in one affected Turbo graph", () => {
+    const calls: { readonly tasks: readonly string[]; readonly args: readonly string[] }[] = [];
+    const tasks = ["typecheck", "lint", "//#lint:root", "fmt:check", "test"] as const;
+
+    const code = runAffectedOrFullSelection(tasks, ["--summarize"], process.env, {
+      countTasks: () => 5,
+      runTurbo: (selectedTasks, args) => {
+        calls.push({ tasks: selectedTasks, args });
+        return 0;
+      },
+      log: () => {},
+    });
+
+    expect(code).toBe(0);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.tasks).toEqual(tasks);
+    expect(calls[0]?.args).toEqual(["--affected", "--summarize"]);
+  });
+
+  test("the gate fallback also runs one full Turbo graph", () => {
+    const calls: { readonly tasks: readonly string[]; readonly args: readonly string[] }[] = [];
+    const tasks = ["typecheck", "lint", "//#lint:root", "fmt:check", "test"] as const;
+
+    runAffectedOrFullSelection(tasks, ["--summarize"], process.env, {
+      countTasks: () => 0,
+      runTurbo: (selectedTasks, args) => {
+        calls.push({ tasks: selectedTasks, args });
+        return 0;
+      },
+      log: () => {},
+    });
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.tasks).toEqual(tasks);
+    expect(calls[0]?.args).toEqual(["--summarize"]);
   });
 });
 
