@@ -17,6 +17,6 @@ export async function chooseTextInputShell({
   placeholder?: string;
   label?: string;
 }): Promise<string | null> {
-  const { openTextInputShell } = await import("@/app-shell/ink-shell");
+  const { openTextInputShell } = await import("@/app-shell/text-input-shell");
   return openTextInputShell({ title, subtitle, initialValue, placeholder, label });
 }
