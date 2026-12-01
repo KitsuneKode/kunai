@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-11-17"
+lastReviewed: "2026-12-01"
 ---
 
 # Kunai — Quickstart
