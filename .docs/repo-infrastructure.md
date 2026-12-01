@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-11-26T18:20:00Z"
+lastReviewed: "2026-12-01T12:49:02Z"
 ---
 
 # Kunai — Repo Infrastructure
@@ -232,21 +232,21 @@ The invariant is enforced two ways:
 
 **Parallel jobs** (`.github/workflows/ci.yml`):
 
-| Job                   | PR                                                                                          | Main         |
-| --------------------- | ------------------------------------------------------------------------------------------- | ------------ |
-| `fmt`                 | `scripts/ci-affected-run.ts fmt:check` + `fmt:root:check` for root-owned files              | full + root  |
-| `lint`                | `scripts/ci-affected-run.ts lint` + changed-file anti-slop advisory + count baseline        | full         |
-| `typecheck`           | `scripts/ci-affected-run.ts typecheck` (task is `cache: false` — always a real run)         | full         |
-| `test`                | `scripts/ci-affected-run.ts test` (CLI splits into cached `test:unit` + `test:integration`) | full         |
-| `windows-cli`         | CLI tests in two `--shard` halves + storage suite when CLI paths change                     | same on main |
-| `windows-binary`      | root typecheck + compiled binary through the Node npm launcher when CLI paths change        | same on main |
-| `macos-cli`           | CLI tests in two `--shard` halves + storage suite (native mpv) when CLI paths change        | same on main |
-| `macos-binary`        | root typecheck + compiled, unsigned-binary install smoke when CLI paths change              | same on main |
-| `agent-real-mpv`      | not run                                                                                     | L3 real-mpv  |
-| `build-cli`           | `bun run build` + `bun run pkg:check` when CLI paths change                                 | same on main |
-| `build-binaries`      | 2 Linux targets via Turbo when CLI/installer paths change                                   | same         |
-| `checks-docs`         | docs gate when docs paths change                                                            | same         |
-| `checks-doc-coverage` | `verify:doc-coverage` when a scanned code root or the feature map changes                   | same         |
+| Job                   | PR                                                                                                                                    | Main         |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| `fmt`                 | `scripts/ci-affected-run.ts fmt:check` + `fmt:root:check` for root-owned files                                                        | full + root  |
+| `lint`                | `scripts/ci-affected-run.ts lint` + changed-file anti-slop advisory + count baseline                                                  | full         |
+| `typecheck`           | `scripts/ci-affected-run.ts typecheck` (task is `cache: false` — always a real run)                                                   | full         |
+| `test`                | `scripts/ci-affected-run.ts test` (CLI splits into `test:unit` + `test:integration`; test tasks are deliberately uncached everywhere) | full         |
+| `windows-cli`         | CLI tests in two `--shard` halves + storage suite when CLI paths change                                                               | same on main |
+| `windows-binary`      | root typecheck + compiled binary through the Node npm launcher when CLI paths change                                                  | same on main |
+| `macos-cli`           | CLI tests in two `--shard` halves + storage suite (native mpv) when CLI paths change                                                  | same on main |
+| `macos-binary`        | root typecheck + compiled, unsigned-binary install smoke when CLI paths change                                                        | same on main |
+| `agent-real-mpv`      | not run                                                                                                                               | L3 real-mpv  |
+| `build-cli`           | `bun run build` + `bun run pkg:check` when CLI paths change                                                                           | same on main |
+| `build-binaries`      | 2 Linux targets via Turbo when CLI/installer paths change                                                                             | same         |
+| `checks-docs`         | docs gate when docs paths change                                                                                                      | same         |
+| `checks-doc-coverage` | `verify:doc-coverage` when a scanned code root or the feature map changes                                                             | same         |
 
 Format, lint, typecheck, and test jobs retain Turbo run summaries for seven days,
 including failed attempts. The Linux test job also retains its combined output;

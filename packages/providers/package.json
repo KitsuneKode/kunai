@@ -30,7 +30,7 @@
     "lint": "oxlint --deny-warnings .",
     "fmt": "oxfmt --write .",
     "fmt:check": "oxfmt --check .",
-    "test": "bun test test",
+    "test": "bun run ../../scripts/run-package-tests.ts 20000 test",
     "test:file": "bun test"
   },
   "dependencies": {
