@@ -166,13 +166,20 @@ function redactReason(reason: string): string {
     .slice(0, 500);
 }
 
-function redactedMpvStderr(stderr: string): string {
+function redactedMpvOutput(output: string): string {
   // ffmpeg debug output is needed for showinfo frame evidence, but network
   // backends can also print request headers at that level. Those lines never
   // belong in an artifact, even after URL redaction.
-  const withoutBackendDebug = stderr
+  const withoutBackendDebug = output
     .split("\n")
-    .filter((line) => !line.trimStart().startsWith("[ffmpeg"))
+    .filter((line) => {
+      if (!line.trimStart().startsWith("[ffmpeg")) return true;
+      const failureEvidence =
+        /\b(?:HTTP error|HTTP\/\d(?:\.\d)?\s+\d{3}|connection (?:refused|reset)|timed out|could not resolve|certificate|ssl|failed to open)\b/i;
+      const credentialEvidence =
+        /\b(?:cookie|authorization|proxy-authorization|x-api-key|x-auth[\w-]*|token)\s*[:=]/i;
+      return failureEvidence.test(line) && !credentialEvidence.test(line);
+    })
     .join("\n");
   return redactReason(withoutBackendDebug.trim());
 }
@@ -184,12 +191,25 @@ function redactedMpvStderr(stderr: string): string {
  * stdout or stderr, so callers pass both streams concatenated.
  */
 export function countMpvDecodedFrames(output: string): number {
-  const frames = new Set<number>();
+  let count = 0;
+  let highestInGeneration = -1;
+  const seenInGeneration = new Set<number>();
   for (const match of output.matchAll(/Parsed_showinfo_\d+: n:\s*(\d+)/g)) {
     const frame = Number(match[1]);
-    if (Number.isSafeInteger(frame)) frames.add(frame);
+    if (!Number.isSafeInteger(frame)) continue;
+    if (frame < highestInGeneration) {
+      // mpv can recreate the lavfi graph when input format parameters change;
+      // showinfo then restarts at n=0. A reset is a new generation, not a
+      // duplicate of the previous graph's frames.
+      highestInGeneration = -1;
+      seenInGeneration.clear();
+    }
+    if (seenInGeneration.has(frame)) continue;
+    seenInGeneration.add(frame);
+    highestInGeneration = Math.max(highestInGeneration, frame);
+    count += 1;
   }
-  return frames.size;
+  return count;
 }
 
 async function collectStreamOutput(
@@ -297,6 +317,8 @@ export async function verifyStreamPlaysInMpv(input: {
     ok: false,
     exitCode: outcome.code,
     frames: decodedFrames,
-    reason: redactedMpvStderr(stderrChunks.join("")) || `mpv exited with code ${outcome.code}`,
+    reason:
+      redactedMpvOutput(stdoutChunks.join("") + stderrChunks.join("")) ||
+      `mpv exited with code ${outcome.code}`,
   };
 }

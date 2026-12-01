@@ -61,6 +61,17 @@ describe("mpv playback verify args", () => {
     expect(countMpvDecodedFrames(output)).toBe(3);
   });
 
+  test("counts a reset showinfo counter as a new filter generation", () => {
+    const output = [
+      "[ffmpeg] Parsed_showinfo_0: n:   0 pts:      0 type:I",
+      "[ffmpeg] Parsed_showinfo_0: n:   1 pts:  40000 type:B",
+      "[ffmpeg] Parsed_showinfo_0: n:   0 pts:      0 type:I",
+      "[ffmpeg] Parsed_showinfo_0: n:   1 pts:  40000 type:B",
+    ].join("\n");
+
+    expect(countMpvDecodedFrames(output)).toBe(4);
+  });
+
   test("counts no frames without decoded-filter evidence", () => {
     expect(countMpvDecodedFrames("Exiting... (End of file)\n")).toBe(0);
   });
