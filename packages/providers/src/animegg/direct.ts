@@ -373,9 +373,10 @@ export const animeggProviderModule: CoreProviderModule = {
       streams: [
         selection.selected,
         ...selection.ordered.filter((stream) => stream.id !== selection.selected.id),
-      ].slice(0, 3),
+      ],
       context,
       signal: context.signal,
+      maxProbes: 3,
     });
     if (context.signal?.aborted) {
       return fail("cancelled", "AnimeGG resolve-gate probe was cancelled");

@@ -387,6 +387,65 @@ describe("hianime module resolve", () => {
     },
   );
 
+  test("a host-scoped refusal does not spend the probe budget on the dead host's sibling rungs", async () => {
+    clearHianimeCachesForTest();
+    // Balanced ordering groups one host's 1080/720/480 together. Pre-slicing
+    // the walk at three candidates means a dead host's full ladder is all the
+    // gate ever sees: the first probe condemns the host, the other two are
+    // skipped without probing, and the healthy host outside the slice is never
+    // tried. `maxProbes` must bound real probes instead.
+    const masterAcrossHosts = [
+      "#EXTM3U",
+      "#EXT-X-VERSION:4",
+      "#EXT-X-STREAM-INF:BANDWIDTH=5300000,RESOLUTION=1920x1080",
+      "https://deadhost.example/v/demo/sub/1080/index.m3u8",
+      "#EXT-X-STREAM-INF:BANDWIDTH=2500000,RESOLUTION=1280x720",
+      "https://deadhost.example/v/demo/sub/720/index.m3u8",
+      "#EXT-X-STREAM-INF:BANDWIDTH=1000000,RESOLUTION=854x480",
+      "https://deadhost.example/v/demo/sub/480/index.m3u8",
+      "#EXT-X-STREAM-INF:BANDWIDTH=900000,RESOLUTION=640x360",
+      "https://livehost.example/v/demo/sub/360/index.m3u8",
+    ].join("\n");
+    const liveMediaPlaylist = [
+      "#EXTM3U",
+      "#EXT-X-TARGETDURATION:6",
+      "#EXTINF:6.0,",
+      "seg1.ts",
+    ].join("\n");
+    const segment = new Uint8Array(1_200);
+    for (let offset = 0; offset + 188 < segment.byteLength; offset += 188) segment[offset] = 0x47;
+    let deadhostFetches = 0;
+    const result = await hianimeProviderModule.resolve(
+      {
+        title: { id: "naruto-1335", kind: "anime", title: "Naruto" },
+        episode: { episode: 1 },
+        mediaKind: "anime",
+        qualityPreference: "1080p",
+        intent: "play",
+        allowedRuntimes: ["direct-http"],
+      },
+      stubContext((url) => {
+        if (url.includes("deadhost.example")) {
+          deadhostFetches++;
+          throw new Error("getaddrinfo ENOTFOUND deadhost.example");
+        }
+        if (url.endsWith("master.m3u8")) return masterAcrossHosts;
+        if (url.includes("livehost.example") && url.endsWith("index.m3u8"))
+          return liveMediaPlaylist;
+        if (url.includes("livehost.example") && url.endsWith(".ts")) return new Response(segment);
+        return happyRouter(url);
+      }),
+    );
+
+    expect(result.status).toBe("resolved");
+    if (result.status !== "resolved") throw new Error("expected resolved");
+    const selected = result.streams.find((stream) => stream.id === result.selectedStreamId);
+    expect(selected?.url).toContain("livehost.example");
+    // Only the first dead-host rung is probed; its siblings are skipped on the
+    // host evidence instead of consuming further budget.
+    expect(deadhostFetches).toBe(1);
+  });
+
   test("resolves sub with ladder, subtitles, timing, and dual-mode inventory", async () => {
     clearHianimeCachesForTest();
     const result = await hianimeProviderModule.resolve(
