@@ -9,7 +9,7 @@
  * upstream.
  *
  *   bun test/live/provider-capability-audit.ts
- *   bun test/live/provider-capability-audit.ts videasy hianime
+ *   bun test/live/provider-capability-audit.ts vidlink hianime
  *
  * Environment:
  *   KUNAI_AUDIT_ARTIFACT=/path/report.json  write the redacted JSON report
@@ -59,8 +59,8 @@ const MOVIE_PROVIDER_IDS = [
   "movy",
   "rivestream",
   "vidrock",
-  "videasy",
   "vidbolt",
+  "filesun",
 ] as const;
 const ANIME_PROVIDER_IDS = [
   "hianime",
@@ -70,6 +70,7 @@ const ANIME_PROVIDER_IDS = [
   "allanime",
   "anilight",
   "anidap",
+  "animeparadise",
 ] as const;
 const YOUTUBE_PROVIDER_IDS = ["youtube"] as const;
 const ALL_PROVIDER_IDS = [
@@ -100,7 +101,10 @@ type AnimeFixture = {
   readonly key: string;
   readonly query: string;
   readonly episode: number;
-  readonly expectation: "long-running" | "recent";
+  readonly expectation:
+    | "long-running-continuity"
+    | "long-running-high-episode"
+    | "recent-continuity";
 };
 
 const MOVIE_FIXTURES: readonly MovieFixture[] = [
@@ -125,6 +129,13 @@ const SERIES_FIXTURES: readonly SeriesFixture[] = [
     episode: 1,
   },
   {
+    key: "breaking-bad-s01e02",
+    kind: "series",
+    title: { id: "1396", type: "series", name: "Breaking Bad" },
+    season: 1,
+    episode: 2,
+  },
+  {
     key: "dutton-ranch-s01e01",
     kind: "series",
     title: { id: "299167", type: "series", name: "Dutton Ranch" },
@@ -135,16 +146,22 @@ const SERIES_FIXTURES: readonly SeriesFixture[] = [
 
 const ANIME_FIXTURES: readonly AnimeFixture[] = [
   {
-    key: "one-piece-e1",
+    key: "one-piece-e2",
     query: "One Piece",
-    episode: 1,
-    expectation: "long-running",
+    episode: 2,
+    expectation: "long-running-continuity",
   },
   {
-    key: "dandadan-e1",
+    key: "one-piece-e1159",
+    query: "One Piece",
+    episode: 1159,
+    expectation: "long-running-high-episode",
+  },
+  {
+    key: "dandadan-e2",
     query: "Dandadan",
-    episode: 1,
-    expectation: "recent",
+    episode: 2,
+    expectation: "recent-continuity",
   },
 ];
 
@@ -286,6 +303,10 @@ type ProviderAudit = {
     readonly decodePngPath?: string;
     readonly fastestResolveMs?: number;
     readonly medianResolveMs?: number;
+    readonly fastestProbeMs?: number;
+    readonly medianProbeMs?: number;
+    readonly fastestDecodeMs?: number;
+    readonly medianDecodeMs?: number;
     readonly maxQualityRank: number;
     readonly servers: readonly string[];
     readonly streamHosts: readonly string[];
@@ -436,6 +457,14 @@ async function auditProvider(
     .map((item) => item.resolveDurationMs ?? 0)
     .sort((left, right) => left - right);
   const decode = cases.map((item) => item.resolve.decode).find((item) => item?.ok);
+  const probeLatencies = cases
+    .map((item) => item.resolve.probe?.durationMs)
+    .filter((value): value is number => typeof value === "number" && Number.isFinite(value))
+    .sort((left, right) => left - right);
+  const decodeLatencies = cases
+    .map((item) => item.resolve.decode?.durationMs)
+    .filter((value): value is number => typeof value === "number" && Number.isFinite(value))
+    .sort((left, right) => left - right);
   const aggregate: ProviderAudit["aggregate"] = {
     resolved: cases.filter((item) => item.resolve.ok).length,
     exhausted: cases.filter((item) => item.resolve.status === "exhausted").length,
@@ -455,6 +484,18 @@ async function auditProvider(
     Object.assign(aggregate, {
       fastestResolveMs: latencies[0],
       medianResolveMs: medianOfSorted(latencies),
+    });
+  }
+  if (probeLatencies.length > 0) {
+    Object.assign(aggregate, {
+      fastestProbeMs: probeLatencies[0],
+      medianProbeMs: medianOfSorted(probeLatencies),
+    });
+  }
+  if (decodeLatencies.length > 0) {
+    Object.assign(aggregate, {
+      fastestDecodeMs: decodeLatencies[0],
+      medianDecodeMs: medianOfSorted(decodeLatencies),
     });
   }
   return {

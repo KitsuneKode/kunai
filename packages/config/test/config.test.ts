@@ -108,7 +108,6 @@ describe("@kunai/config parse boundary", () => {
       "movy",
       "rivestream",
       "vidbolt",
-      "videasy",
       "filesun",
       "vidrock",
     ]);
@@ -135,7 +134,7 @@ describe("@kunai/config parse boundary", () => {
     // Load migrates an inherited old default only when the on-disk revision is
     // behind this one. Changing a default without bumping it strands every user
     // who saved a setting on the previous default.
-    expect(DEFAULT_CONFIG.providerDefaultsRevision).toBe(13);
+    expect(DEFAULT_CONFIG.providerDefaultsRevision).toBe(14);
   });
 
   test("no providers are disabled by default", () => {

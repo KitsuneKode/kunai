@@ -10,6 +10,8 @@ describe("retired production providers", () => {
   test("anidb is retired from the live roster but remains a known id", () => {
     expect(isRetiredProductionProviderId("anidb")).toBe(true);
     expect(isRetiredProductionProviderId(" AniDB ")).toBe(true);
+    expect(isRetiredProductionProviderId("videasy")).toBe(true);
+    expect(isRetiredProductionProviderId(" VidKing ")).toBe(true);
     expect(isRetiredProductionProviderId("hianime")).toBe(false);
   });
 
@@ -61,5 +63,26 @@ describe("retired production providers", () => {
     });
 
     expect(normalized.titleProviderPreferences).toEqual({ "title-b": "allanime" });
+  });
+  test("maps an explicit series lane selection off retired videasy", () => {
+    const titleProviderPreferences: Record<string, string> = {
+      "tmdb:550": "videasy",
+      "tmdb:27205": "vidlink",
+    };
+    const normalized = normalizeRetiredProductionProviderFields({
+      animeProvider: DEFAULT_CONFIG.animeProvider,
+      animeProviderPriority: [...DEFAULT_CONFIG.animeProviderPriority],
+      provider: "videasy",
+      providerPriority: ["movy", "videasy", "vidbolt"],
+      youtubeProvider: DEFAULT_CONFIG.youtubeProvider,
+      youtubeProviderPriority: [...DEFAULT_CONFIG.youtubeProviderPriority],
+      disabledProviders: ["videasy", "vidrock"],
+      titleProviderPreferences,
+    });
+
+    expect(normalized.provider).toBe(DEFAULT_CONFIG.provider);
+    expect(normalized.providerPriority).toEqual(["movy", "vidbolt"]);
+    expect(normalized.disabledProviders).toEqual(["vidrock"]);
+    expect(normalized.titleProviderPreferences).toEqual({ "tmdb:27205": "vidlink" });
   });
 });

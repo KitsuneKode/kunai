@@ -151,6 +151,7 @@ export interface KitsuneConfig {
    * behind it (2026-09-30). 6 = AniDB retired from production and dropped from
    * shipped anime defaults (2026-10-24). A bump needs the previous default added
    * to `INHERITED_ANIME_DEFAULTS` in ConfigServiceImpl, or it migrates nobody.
+   * 13 = Videasy retired from production and dropped from shipped series defaults.
    */
   providerDefaultsRevision?: number;
   youtubeLanguageProfile: MediaLanguageProfile;

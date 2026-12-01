@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-11-28T18:00:28Z"
+lastReviewed: "2026-12-01T06:27:26Z"
 ---
 
 # Kunai Release Reliability Gate
@@ -320,7 +320,7 @@ Then run one focused live smoke per provider family touched by the change.
 Series/movie direct providers:
 
 ```sh
-bun run test:live:videasy
+bun run test:live:vidlink
 bun run test:live:rivestream
 ```
 

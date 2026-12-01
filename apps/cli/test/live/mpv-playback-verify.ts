@@ -15,8 +15,21 @@
 export type MpvPlaybackHeaders = Record<string, string>;
 
 export type MpvPlaybackVerifyResult =
-  | { readonly ok: true; readonly exitCode: number; readonly frames: number }
-  | { readonly ok: false; readonly exitCode: number | null; readonly reason: string };
+  | {
+      readonly ok: true;
+      readonly exitCode: number;
+      readonly frames: number;
+      readonly durationMs: number;
+      readonly timeToFirstFrameMs: number | null;
+    }
+  | {
+      readonly ok: false;
+      readonly exitCode: number | null;
+      readonly reason: string;
+      readonly frames: number;
+      readonly durationMs: number;
+      readonly timeToFirstFrameMs: number | null;
+    };
 
 function sanitizeMpvArg(value: string): string {
   return value.replace(/[\r\n]/g, "");
@@ -60,9 +73,10 @@ export function buildMpvPlaybackVerifyArgs(input: {
     "--force-window=no",
     "--vo=null",
     "--ao=null",
-    "--really-quiet",
     `--frames=${input.frames ?? 30}`,
     "--cache=yes",
+    "--msg-level=ffmpeg=debug",
+    "--vf=lavfi=[showinfo]",
   ];
   if (referer) args.push(`--referrer=${sanitizeMpvArg(referer)}`);
   if (userAgent) args.push(`--user-agent=${sanitizeMpvArg(userAgent)}`);
@@ -160,11 +174,116 @@ function redactReason(reason: string): string {
     .slice(0, 500);
 }
 
+function redactedMpvOutput(output: string): string {
+  // ffmpeg debug output is needed for showinfo frame evidence, but network
+  // backends can also print request headers at that level. Those lines never
+  // belong in an artifact, even after URL redaction.
+  const withoutBackendDebug = output
+    .split("\n")
+    .filter((line) => {
+      if (!line.trimStart().startsWith("[ffmpeg")) return true;
+      const failureEvidence =
+        /\b(?:HTTP error|HTTP\/\d(?:\.\d)?\s+\d{3}|connection (?:refused|reset)|timed out|could not resolve|certificate|ssl|failed to open)\b/i;
+      const credentialEvidence =
+        /\b(?:cookie|authorization|proxy-authorization|x-api-key|x-auth[\w-]*|token)\s*[:=]/i;
+      return failureEvidence.test(line) && !credentialEvidence.test(line);
+    })
+    .join("\n");
+  return redactReason(withoutBackendDebug.trim());
+}
+
 /**
- * Spawn headless mpv and wait for decode. Success is exit 0 after decoding
- * up to `frames` frames. Non-zero exit, stderr `error`, or timeout kill is
- * a failed playback qualification even if the HTTP probe was reachable. A timeout
- * does not establish that zero frames decoded before the deadline.
+ * Incremental decoded-frame observer. mpv writes showinfo lines while the
+ * stream is still starting; feeding chunks live is what lets the verifier
+ * measure time-to-first-decoded-frame instead of only total process duration.
+ * Line fragments are buffered because process output is not line-aligned.
+ */
+export function createMpvDecodedFrameTracker(now: () => number = performance.now) {
+  let buffered = "";
+  let count = 0;
+  let highestInGeneration = -1;
+  let firstFrameAt: number | null = null;
+  const seenInGeneration = new Set<number>();
+
+  const observe = (text: string) => {
+    for (const match of text.matchAll(/Parsed_showinfo_\d+: n:\s*(\d+)/g)) {
+      const frame = Number(match[1]);
+      if (!Number.isSafeInteger(frame)) continue;
+      if (frame < highestInGeneration) {
+        // mpv can recreate the lavfi graph when input format parameters change;
+        // showinfo then restarts at n=0. A reset is a new generation, not a
+        // duplicate of the previous graph's frames.
+        highestInGeneration = -1;
+        seenInGeneration.clear();
+      }
+      if (seenInGeneration.has(frame)) continue;
+      seenInGeneration.add(frame);
+      highestInGeneration = Math.max(highestInGeneration, frame);
+      count += 1;
+      if (firstFrameAt === null) firstFrameAt = now();
+    }
+  };
+
+  return {
+    feed(chunk: string): void {
+      buffered += chunk;
+      const lines = buffered.split("\n");
+      buffered = lines.pop() ?? "";
+      for (const line of lines) observe(line);
+    },
+    finish(): void {
+      if (buffered) observe(buffered);
+      buffered = "";
+    },
+    get count(): number {
+      return count;
+    },
+    get firstFrameAt(): number | null {
+      return firstFrameAt;
+    },
+  };
+}
+
+/**
+ * Count distinct frame numbers ffmpeg's `showinfo` filter reported. Those are
+ * frames that actually entered mpv's decoded-video filter chain, not terminal
+ * status samples; mpv versions also differ in whether the log line lands on
+ * stdout or stderr, so callers pass both streams concatenated.
+ */
+export function countMpvDecodedFrames(output: string): number {
+  const tracker = createMpvDecodedFrameTracker();
+  tracker.feed(output);
+  tracker.finish();
+  return tracker.count;
+}
+
+async function collectStreamOutput(
+  stream: ReadableStream<Uint8Array>,
+  chunks: string[],
+  onChunk?: (chunk: string) => void,
+): Promise<void> {
+  const reader = stream.getReader();
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const chunk = new TextDecoder().decode(value);
+      chunks.push(chunk);
+      onChunk?.(chunk);
+    }
+  } catch {
+    // Process output is diagnostic evidence; a read failure must not hang verification.
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+/**
+ * Spawn headless mpv with ffmpeg's `showinfo` video filter and count the
+ * distinct decoded frames that enter the filter chain. Success requires exit 0
+ * and at least `frames` observed decoded frames. Non-zero exit, a short EOF, or
+ * a timeout kill is a failed playback qualification even if the HTTP probe was
+ * reachable. A timeout does not establish that zero frames decoded first.
  */
 export async function verifyStreamPlaysInMpv(input: {
   readonly mpvBinary?: string;
@@ -175,37 +294,55 @@ export async function verifyStreamPlaysInMpv(input: {
 }): Promise<MpvPlaybackVerifyResult> {
   const mpvBinary = input.mpvBinary ?? Bun.which("mpv") ?? "mpv";
   if (!Bun.which(mpvBinary) && mpvBinary === "mpv") {
-    return { ok: false, exitCode: null, reason: "mpv missing on PATH" };
+    return {
+      ok: false,
+      exitCode: null,
+      reason: "mpv missing on PATH",
+      frames: 0,
+      durationMs: 0,
+      timeToFirstFrameMs: null,
+    };
   }
   const timeoutMs = input.timeoutMs ?? 20_000;
   const args = buildMpvPlaybackVerifyArgs(input);
+  const startedAt = performance.now();
+  const elapsedMs = () => Math.max(0, Math.round(performance.now() - startedAt));
+  const frameTracker = createMpvDecodedFrameTracker();
   const proc = Bun.spawn([mpvBinary, ...args], { stdout: "pipe", stderr: "pipe" });
 
+  const stdoutChunks: string[] = [];
   const stderrChunks: string[] = [];
-  const reader = proc.stderr.getReader();
-  const readStderr = (async () => {
-    try {
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        stderrChunks.push(new TextDecoder().decode(value));
-      }
-    } catch {
-      // Stderr is diagnostic only; a read failure must not fail verification.
-    } finally {
-      reader.releaseLock();
-    }
-  })();
+  const readStdout = collectStreamOutput(proc.stdout, stdoutChunks, (chunk) =>
+    frameTracker.feed(chunk),
+  );
+  const readStderr = collectStreamOutput(proc.stderr, stderrChunks, (chunk) =>
+    frameTracker.feed(chunk),
+  );
 
   const exitPromise = proc.exited.then((code) => ({ type: "exit" as const, code }));
-  const timeoutPromise = Bun.sleep(timeoutMs).then(() => ({ type: "timeout" as const }));
+  let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+  const timeoutPromise = new Promise<{ type: "timeout" }>((resolve) => {
+    timeoutHandle = setTimeout(() => resolve({ type: "timeout" }), timeoutMs);
+  });
   const outcome = await Promise.race([exitPromise, timeoutPromise]);
+  if (timeoutHandle !== undefined) clearTimeout(timeoutHandle);
+
+  const finishOutput = async () => {
+    await Promise.all([readStdout, readStderr]);
+    frameTracker.finish();
+    return {
+      decodedFrames: frameTracker.count,
+      timeToFirstFrameMs:
+        frameTracker.firstFrameAt === null
+          ? null
+          : Math.max(0, Math.round(frameTracker.firstFrameAt - startedAt)),
+    };
+  };
+
   if (outcome.type === "timeout") {
     // SIGTERM alone is a request, not a guarantee. An mpv wedged on a stalled
-    // socket can ignore it, and because stderr stays open while the process
-    // lives, `await readStderr` would then never settle — the verifier would
-    // hang past its own timeout. Escalate, then wait for the process before
-    // waiting on its output.
+    // socket can ignore it, and because output stays open while the process
+    // lives, waiting on its streams would otherwise hang past the deadline.
     try {
       proc.kill("SIGTERM");
     } catch {
@@ -223,20 +360,47 @@ export async function verifyStreamPlaysInMpv(input: {
       }
     }
     await proc.exited;
-    await readStderr;
+    const outputEvidence = await finishOutput();
     return {
       ok: false,
       exitCode: null,
+      frames: outputEvidence.decodedFrames,
+      durationMs: elapsedMs(),
+      timeToFirstFrameMs: outputEvidence.timeToFirstFrameMs,
       reason: "mpv verify timed out before confirming the frame budget",
     };
   }
-  await readStderr;
+
+  const outputEvidence = await finishOutput();
+  const decodedFrames = outputEvidence.decodedFrames;
+  const requiredFrames = input.frames ?? 30;
+  if (outcome.code === 0 && decodedFrames >= requiredFrames) {
+    return {
+      ok: true,
+      exitCode: 0,
+      frames: decodedFrames,
+      durationMs: elapsedMs(),
+      timeToFirstFrameMs: outputEvidence.timeToFirstFrameMs,
+    };
+  }
   if (outcome.code === 0) {
-    return { ok: true, exitCode: 0, frames: input.frames ?? 30 };
+    return {
+      ok: false,
+      exitCode: 0,
+      frames: decodedFrames,
+      durationMs: elapsedMs(),
+      timeToFirstFrameMs: outputEvidence.timeToFirstFrameMs,
+      reason: `mpv exited 0 after decoding ${decodedFrames}/${requiredFrames} frames before EOF`,
+    };
   }
   return {
     ok: false,
     exitCode: outcome.code,
-    reason: redactReason(stderrChunks.join("").trim() || `mpv exited with code ${outcome.code}`),
+    frames: decodedFrames,
+    durationMs: elapsedMs(),
+    timeToFirstFrameMs: outputEvidence.timeToFirstFrameMs,
+    reason:
+      redactedMpvOutput(stdoutChunks.join("") + stderrChunks.join("")) ||
+      `mpv exited with code ${outcome.code}`,
   };
 }

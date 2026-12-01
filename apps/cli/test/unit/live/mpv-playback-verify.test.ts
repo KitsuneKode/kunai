@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
 
-import { buildMpvPlaybackVerifyArgs, redactMpvArgsForLog } from "../../live/mpv-playback-verify";
+import {
+  buildMpvPlaybackVerifyArgs,
+  countMpvDecodedFrames,
+  createMpvDecodedFrameTracker,
+  redactMpvArgsForLog,
+} from "../../live/mpv-playback-verify";
 
 describe("mpv playback verify args", () => {
   test("splits referer/user-agent to dedicated options and the rest to header fields", () => {
@@ -38,9 +43,60 @@ describe("mpv playback verify args", () => {
       "--force-window=no",
       "--vo=null",
       "--ao=null",
-      "--really-quiet",
+      "--frames=30",
     ]);
+    expect(args).toContain("--msg-level=ffmpeg=debug");
+    expect(args).toContain("--vf=lavfi=[showinfo]");
+    expect(args.some((arg) => arg.startsWith("--term-status-msg="))).toBe(false);
     expect(args.at(-1)).toBe("https://cdn.example/v.m3u8");
+  });
+
+  test("counts distinct showinfo frames without crediting repeated lines", () => {
+    const output = [
+      "[ffmpeg] Parsed_showinfo_0: n:   0 pts:      0 type:I",
+      "[ffmpeg] Parsed_showinfo_0: n:   1 pts:  40000 type:B",
+      "[ffmpeg] Parsed_showinfo_0: n:   1 pts:  40000 type:B",
+      "[ffmpeg] Parsed_showinfo_0: n:   2 pts:  80000 type:B",
+    ].join("\n");
+
+    expect(countMpvDecodedFrames(output)).toBe(3);
+  });
+
+  test("counts a reset showinfo counter as a new filter generation", () => {
+    const output = [
+      "[ffmpeg] Parsed_showinfo_0: n:   0 pts:      0 type:I",
+      "[ffmpeg] Parsed_showinfo_0: n:   1 pts:  40000 type:B",
+      "[ffmpeg] Parsed_showinfo_0: n:   0 pts:      0 type:I",
+      "[ffmpeg] Parsed_showinfo_0: n:   1 pts:  40000 type:B",
+    ].join("\n");
+
+    expect(countMpvDecodedFrames(output)).toBe(4);
+  });
+
+  test("counts no frames without decoded-filter evidence", () => {
+    expect(countMpvDecodedFrames("Exiting... (End of file)\n")).toBe(0);
+  });
+
+  test("tracks the first decoded frame across chunk boundaries", () => {
+    let now = 100;
+    const tracker = createMpvDecodedFrameTracker(() => now);
+    tracker.feed("[ffmpeg] Parsed_showinfo_0: n:");
+    now = 180;
+    tracker.feed("   0 pts: 0 type:I\n[ffmpeg] Parsed_showinfo_0: n:");
+    tracker.finish();
+
+    expect(tracker.count).toBe(1);
+    expect(tracker.firstFrameAt).toBe(180);
+  });
+
+  test("does not time a frame from a fragment that never becomes evidence", () => {
+    let now = 100;
+    const tracker = createMpvDecodedFrameTracker(() => now);
+    tracker.feed("[ffmpeg] Parsed_showinfo_0: n:");
+    tracker.finish();
+
+    expect(tracker.count).toBe(0);
+    expect(tracker.firstFrameAt).toBeNull();
   });
 
   test("mp4upload keeps its tls-verify exception", () => {

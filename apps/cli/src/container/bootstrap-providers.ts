@@ -65,7 +65,6 @@ export async function loadProductionProviderModules(
   userAddonModules: readonly CoreProviderModule[] = [],
 ): Promise<readonly CoreProviderModule[]> {
   const [
-    { videasyProviderModule },
     { vidlinkProviderModule },
     { vidrockProviderModule },
     { rivestreamProviderModule },
@@ -82,7 +81,6 @@ export async function loadProductionProviderModules(
     { animeparadiseProviderModule },
     { youtubeProviderModule },
   ] = await Promise.all([
-    import("@kunai/providers/videasy"),
     import("@kunai/providers/vidlink"),
     import("@kunai/providers/vidrock"),
     import("@kunai/providers/rivestream"),
@@ -102,7 +100,6 @@ export async function loadProductionProviderModules(
 
   return orderProviderModulesByPriority(
     [
-      videasyProviderModule,
       vidlinkProviderModule,
       vidrockProviderModule,
       rivestreamProviderModule,

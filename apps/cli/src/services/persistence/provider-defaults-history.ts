@@ -132,15 +132,16 @@ const INHERITED_ANIME_DEFAULTS: readonly {
     ],
   },
   // Revision 12 put AllManga last but still tried AnimeGG and Miruro before
-  // the three fallbacks that passed the 2026-11-30 matrix. Revision 13 moves
-  // the measured-working fallbacks ahead of them.
-  {
-    revision: 12,
+  // the three fallbacks that passed the 2026-11-30 matrix. Revision 13 changed
+  // only the series lane, so the same anime pair remained shipped there.
+  // Revision 14 moves the measured-working fallbacks ahead of them.
+  ...[12, 13].map((revision) => ({
+    revision,
     animeProvider: "hianime",
     priorities: [
       ["kickassanime", "animegg", "miruro", "anilight", "anidap", "animeparadise", "allanime"],
     ],
-  },
+  })),
 ];
 
 export function shouldMigrateInheritedAnimeDefaults(loaded: Partial<KitsuneConfig>): boolean {
@@ -231,6 +232,13 @@ const INHERITED_SERIES_DEFAULTS: readonly {
     provider: "vidlink",
     priorities: [["movy", "rivestream", "vidrock", "videasy", "vidbolt", "filesun"]],
   })),
+  // Revision 13 retired Videasy and dropped it from the shipped series list.
+  // Revision 14 promotes VidBolt ahead of FileSuN/VidRock and moves VidRock last.
+  {
+    revision: 13,
+    provider: "vidlink",
+    priorities: [["movy", "rivestream", "vidrock", "vidbolt", "filesun"]],
+  },
 ];
 
 /**

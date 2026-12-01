@@ -119,7 +119,6 @@ describe("production provider defaults", () => {
       "movy",
       "rivestream",
       "vidbolt",
-      "videasy",
       "vidlink",
       "vidrock",
       "youtube",

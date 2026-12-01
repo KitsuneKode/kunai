@@ -95,7 +95,6 @@ import { ProviderEndpointHealthService } from "../services/playback/ProviderEndp
 import { SourceInventoryService } from "../services/playback/SourceInventoryService";
 import { TitlePlaybackSourceService } from "../services/playback/TitlePlaybackSourceService";
 import { TitleProviderHealthService } from "../services/playback/TitleProviderHealthService";
-import { VideasyLazySourceProbeService } from "../services/playback/VideasyLazySourceProbeService";
 import { AniListAdapter } from "../services/sync/AniListAdapter";
 import {
   resolveAniListAuth,
@@ -165,7 +164,6 @@ export type PersistenceBootstrap = {
   readonly resolveTraceSink: ResolveTraceSink;
   readonly episodePlaybackSelection: EpisodePlaybackSelectionService;
   readonly titlePlaybackSource: TitlePlaybackSourceService;
-  readonly videasyLazySourceProbe: VideasyLazySourceProbeService;
   readonly storageMaintenance: StorageMaintenanceService;
   readonly listService: ListService;
   readonly queueService: QueueService;
@@ -303,15 +301,9 @@ export async function bootstrapPersistence(
   // and episodes, with TMDB numbering, when every TMDB host is down.
   setTmdbDurableCache(createTmdbDurableCache(recommendationCache));
   const providerHealth = new ProviderHealthRepository(cacheDb);
-  const { listDeprecatedVidkingEndpoints } = await import("@kunai/providers/videasy");
   const endpointHealth = new ProviderEndpointHealthService(
     new ProviderEndpointHealthRepository(cacheDb),
     () => new Date(),
-    listDeprecatedVidkingEndpoints().map((endpoint) => ({
-      providerId: "videasy",
-      endpoint,
-      failureClass: "route-dead" as const,
-    })),
   );
   const titleProviderHealth = new TitleProviderHealthService(
     new TitleProviderHealthRepository(cacheDb),
@@ -403,7 +395,6 @@ export async function bootstrapPersistence(
   const titlePlaybackSource = new TitlePlaybackSourceService(
     join(paths.configDir, "title-playback-sources.json"),
   );
-  const videasyLazySourceProbe = new VideasyLazySourceProbeService({ sourceInventory });
   const storageMaintenance = new StorageMaintenanceService({
     dataDb,
     cacheDb,
@@ -530,7 +521,6 @@ export async function bootstrapPersistence(
     resolveTraceSink,
     episodePlaybackSelection,
     titlePlaybackSource,
-    videasyLazySourceProbe,
     storageMaintenance,
     listService,
     queueService,
