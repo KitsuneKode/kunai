@@ -46,9 +46,7 @@ function stripRetiredProductionProviders(ids: readonly string[]): readonly strin
   return ids.filter((id) => !isRetiredProductionProviderId(id));
 }
 
-function normalizeTitleProviderPreferencesAfterRetirement(
-  value: Record<string, string>,
-): Record<string, string> {
+function normalizeTitleProviderPreferencesAfterRetirement(value: Record<string, string>) {
   const normalized: Record<string, string> = {};
   for (const [titleId, providerId] of Object.entries(value)) {
     if (isRetiredProductionProviderId(providerId)) continue;
