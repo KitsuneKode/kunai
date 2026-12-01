@@ -108,7 +108,7 @@
     "test:live:videasy": "bun run --cwd apps/cli test:live:videasy",
     "test:live:videasy:suite": "bun run --cwd apps/cli test:live:videasy:suite",
     "ci": "bun run ci:preflight && turbo run typecheck lint //#lint:root fmt:check test --summarize && bun run verify:parity-references && bun run verify:doc-coverage",
-    "ci:affected": "bun run ci:preflight && bun run scripts/ci-affected-run.ts typecheck --summarize && bun run scripts/ci-affected-run.ts lint \"//#lint:root\" --summarize && bun run scripts/ci-affected-run.ts fmt:check --summarize && bun run scripts/ci-affected-run.ts test --summarize",
+    "ci:affected": "bun run ci:preflight && bun run scripts/ci-affected-run.ts --gate typecheck lint \"//#lint:root\" fmt:check test --summarize",
     "build": "turbo run build build:binary:host --filter=@kitsunekode/kunai",
     "brand:social": "bun .reference/design/brand/generate-social-cards.mjs",
     "build:binaries": "turbo run build:binaries --filter=@kitsunekode/kunai",
