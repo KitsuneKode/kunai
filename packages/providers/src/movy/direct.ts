@@ -809,7 +809,7 @@ export async function resolveMovyDirect(
   // must end in an exhausted result, never a shipped "resolved".
   const gated = await selectProbedFinalStream({
     selected: selection.selected,
-    selectableStreams,
+    selectableStreams: selection.ordered,
     candidateGateStream,
     context,
     signal: context.signal,

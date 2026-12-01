@@ -506,7 +506,10 @@ test("Movy falls back to the candidate-gated stream when bounded final probes fa
     return new Response("not found", { status: 404 });
   });
 
-  const result = await movyProviderModule.resolve(MOVIE_INPUT, ctx);
+  const result = await movyProviderModule.resolve(
+    { ...MOVIE_INPUT, startupPriority: "quality-first" },
+    ctx,
+  );
 
   expect(result.status).toBe("resolved");
   const selected = result.streams.find((stream) => stream.id === result.selectedStreamId);

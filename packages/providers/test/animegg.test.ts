@@ -512,4 +512,67 @@ describe("AnimeGG resolve gate", () => {
       expect(result.trace.events?.some((event) => event.type === "provider:success")).toBe(false);
     },
   );
+
+  test("a host-scoped refusal does not spend the probe budget on the dead host's sibling rungs", async () => {
+    // Quality ordering groups one host's 1080/720/480 together. Pre-slicing
+    // the walk at three candidates means a dead host's ladder is all the gate
+    // ever sees: the first probe condemns the host, its siblings are skipped
+    // without probing, and the healthy host outside the slice is never tried.
+    // `maxProbes` must bound real probes instead.
+    const probes: string[] = [];
+    const embed =
+      "<script>var videoSources = [" +
+      '{file: "https://deadhost.example/1080.mp4", label: "1080p"},' +
+      '{file: "https://deadhost.example/720.mp4", label: "720p"},' +
+      '{file: "https://deadhost.example/480.mp4", label: "480p"},' +
+      '{file: "https://livehost.example/360.mp4", label: "360p"}];</script>';
+    const result = await animeggProviderModule.resolve(
+      {
+        title: {
+          id: "anilist:21",
+          kind: "anime",
+          title: "Owned fixture",
+          externalIds: { providerNativeIds: { animegg: "one-piece" } },
+        },
+        episode: { episode: 1 },
+        mediaKind: "anime",
+        intent: "play",
+        allowedRuntimes: ["direct-http"],
+        qualityPreference: "1080p",
+      },
+      {
+        now: () => "2026-10-04T00:00:00.000Z",
+        fetch: {
+          runtime: "direct-http",
+          fetch: async (input) => {
+            const url = String(input);
+            if (url.includes("/embed/")) return new Response(embed);
+            if (url.includes("deadhost.example")) {
+              probes.push(url);
+              throw new Error("getaddrinfo ENOTFOUND deadhost.example");
+            }
+            if (url.includes("livehost.example")) {
+              probes.push(url);
+              return new Response(null, {
+                headers: { "content-type": "video/mp4", "content-length": "1024" },
+              });
+            }
+            return new Response(EPISODE_HTML);
+          },
+        },
+      },
+    );
+
+    expect(result.status).toBe("resolved");
+    expect(result.streams.find((stream) => stream.id === result.selectedStreamId)?.url).toBe(
+      "https://livehost.example/360.mp4",
+    );
+    // The dead host's sibling rungs are never probed: host evidence already
+    // condemns them, and the budget belongs to candidates that can answer.
+    expect(
+      probes.filter(
+        (url) => url.includes("deadhost.example/720") || url.includes("deadhost.example/480"),
+      ),
+    ).toEqual([]);
+  });
 });
