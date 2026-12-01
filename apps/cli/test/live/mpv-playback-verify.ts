@@ -15,12 +15,20 @@
 export type MpvPlaybackHeaders = Record<string, string>;
 
 export type MpvPlaybackVerifyResult =
-  | { readonly ok: true; readonly exitCode: number; readonly frames: number }
+  | {
+      readonly ok: true;
+      readonly exitCode: number;
+      readonly frames: number;
+      readonly durationMs: number;
+      readonly timeToFirstFrameMs: number | null;
+    }
   | {
       readonly ok: false;
       readonly exitCode: number | null;
       readonly reason: string;
       readonly frames: number;
+      readonly durationMs: number;
+      readonly timeToFirstFrameMs: number | null;
     };
 
 function sanitizeMpvArg(value: string): string {
@@ -185,43 +193,83 @@ function redactedMpvOutput(output: string): string {
 }
 
 /**
+ * Incremental decoded-frame observer. mpv writes showinfo lines while the
+ * stream is still starting; feeding chunks live is what lets the verifier
+ * measure time-to-first-decoded-frame instead of only total process duration.
+ * Line fragments are buffered because process output is not line-aligned.
+ */
+export function createMpvDecodedFrameTracker(now: () => number = performance.now) {
+  let buffered = "";
+  let count = 0;
+  let highestInGeneration = -1;
+  let firstFrameAt: number | null = null;
+  const seenInGeneration = new Set<number>();
+
+  const observe = (text: string) => {
+    for (const match of text.matchAll(/Parsed_showinfo_\d+: n:\s*(\d+)/g)) {
+      const frame = Number(match[1]);
+      if (!Number.isSafeInteger(frame)) continue;
+      if (frame < highestInGeneration) {
+        // mpv can recreate the lavfi graph when input format parameters change;
+        // showinfo then restarts at n=0. A reset is a new generation, not a
+        // duplicate of the previous graph's frames.
+        highestInGeneration = -1;
+        seenInGeneration.clear();
+      }
+      if (seenInGeneration.has(frame)) continue;
+      seenInGeneration.add(frame);
+      highestInGeneration = Math.max(highestInGeneration, frame);
+      count += 1;
+      if (firstFrameAt === null) firstFrameAt = now();
+    }
+  };
+
+  return {
+    feed(chunk: string): void {
+      buffered += chunk;
+      const lines = buffered.split("\n");
+      buffered = lines.pop() ?? "";
+      for (const line of lines) observe(line);
+    },
+    finish(): void {
+      if (buffered) observe(buffered);
+      buffered = "";
+    },
+    get count(): number {
+      return count;
+    },
+    get firstFrameAt(): number | null {
+      return firstFrameAt;
+    },
+  };
+}
+
+/**
  * Count distinct frame numbers ffmpeg's `showinfo` filter reported. Those are
  * frames that actually entered mpv's decoded-video filter chain, not terminal
  * status samples; mpv versions also differ in whether the log line lands on
  * stdout or stderr, so callers pass both streams concatenated.
  */
 export function countMpvDecodedFrames(output: string): number {
-  let count = 0;
-  let highestInGeneration = -1;
-  const seenInGeneration = new Set<number>();
-  for (const match of output.matchAll(/Parsed_showinfo_\d+: n:\s*(\d+)/g)) {
-    const frame = Number(match[1]);
-    if (!Number.isSafeInteger(frame)) continue;
-    if (frame < highestInGeneration) {
-      // mpv can recreate the lavfi graph when input format parameters change;
-      // showinfo then restarts at n=0. A reset is a new generation, not a
-      // duplicate of the previous graph's frames.
-      highestInGeneration = -1;
-      seenInGeneration.clear();
-    }
-    if (seenInGeneration.has(frame)) continue;
-    seenInGeneration.add(frame);
-    highestInGeneration = Math.max(highestInGeneration, frame);
-    count += 1;
-  }
-  return count;
+  const tracker = createMpvDecodedFrameTracker();
+  tracker.feed(output);
+  tracker.finish();
+  return tracker.count;
 }
 
 async function collectStreamOutput(
   stream: ReadableStream<Uint8Array>,
   chunks: string[],
+  onChunk?: (chunk: string) => void,
 ): Promise<void> {
   const reader = stream.getReader();
   try {
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
-      chunks.push(new TextDecoder().decode(value));
+      const chunk = new TextDecoder().decode(value);
+      chunks.push(chunk);
+      onChunk?.(chunk);
     }
   } catch {
     // Process output is diagnostic evidence; a read failure must not hang verification.
@@ -246,16 +294,30 @@ export async function verifyStreamPlaysInMpv(input: {
 }): Promise<MpvPlaybackVerifyResult> {
   const mpvBinary = input.mpvBinary ?? Bun.which("mpv") ?? "mpv";
   if (!Bun.which(mpvBinary) && mpvBinary === "mpv") {
-    return { ok: false, exitCode: null, reason: "mpv missing on PATH", frames: 0 };
+    return {
+      ok: false,
+      exitCode: null,
+      reason: "mpv missing on PATH",
+      frames: 0,
+      durationMs: 0,
+      timeToFirstFrameMs: null,
+    };
   }
   const timeoutMs = input.timeoutMs ?? 20_000;
   const args = buildMpvPlaybackVerifyArgs(input);
+  const startedAt = performance.now();
+  const elapsedMs = () => Math.max(0, Math.round(performance.now() - startedAt));
+  const frameTracker = createMpvDecodedFrameTracker();
   const proc = Bun.spawn([mpvBinary, ...args], { stdout: "pipe", stderr: "pipe" });
 
   const stdoutChunks: string[] = [];
   const stderrChunks: string[] = [];
-  const readStdout = collectStreamOutput(proc.stdout, stdoutChunks);
-  const readStderr = collectStreamOutput(proc.stderr, stderrChunks);
+  const readStdout = collectStreamOutput(proc.stdout, stdoutChunks, (chunk) =>
+    frameTracker.feed(chunk),
+  );
+  const readStderr = collectStreamOutput(proc.stderr, stderrChunks, (chunk) =>
+    frameTracker.feed(chunk),
+  );
 
   const exitPromise = proc.exited.then((code) => ({ type: "exit" as const, code }));
   let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
@@ -267,7 +329,14 @@ export async function verifyStreamPlaysInMpv(input: {
 
   const finishOutput = async () => {
     await Promise.all([readStdout, readStderr]);
-    return countMpvDecodedFrames(stdoutChunks.join("") + stderrChunks.join(""));
+    frameTracker.finish();
+    return {
+      decodedFrames: frameTracker.count,
+      timeToFirstFrameMs:
+        frameTracker.firstFrameAt === null
+          ? null
+          : Math.max(0, Math.round(frameTracker.firstFrameAt - startedAt)),
+    };
   };
 
   if (outcome.type === "timeout") {
@@ -291,25 +360,36 @@ export async function verifyStreamPlaysInMpv(input: {
       }
     }
     await proc.exited;
-    const decodedFrames = await finishOutput();
+    const outputEvidence = await finishOutput();
     return {
       ok: false,
       exitCode: null,
-      frames: decodedFrames,
+      frames: outputEvidence.decodedFrames,
+      durationMs: elapsedMs(),
+      timeToFirstFrameMs: outputEvidence.timeToFirstFrameMs,
       reason: "mpv verify timed out before confirming the frame budget",
     };
   }
 
-  const decodedFrames = await finishOutput();
+  const outputEvidence = await finishOutput();
+  const decodedFrames = outputEvidence.decodedFrames;
   const requiredFrames = input.frames ?? 30;
   if (outcome.code === 0 && decodedFrames >= requiredFrames) {
-    return { ok: true, exitCode: 0, frames: decodedFrames };
+    return {
+      ok: true,
+      exitCode: 0,
+      frames: decodedFrames,
+      durationMs: elapsedMs(),
+      timeToFirstFrameMs: outputEvidence.timeToFirstFrameMs,
+    };
   }
   if (outcome.code === 0) {
     return {
       ok: false,
       exitCode: 0,
       frames: decodedFrames,
+      durationMs: elapsedMs(),
+      timeToFirstFrameMs: outputEvidence.timeToFirstFrameMs,
       reason: `mpv exited 0 after decoding ${decodedFrames}/${requiredFrames} frames before EOF`,
     };
   }
@@ -317,6 +397,8 @@ export async function verifyStreamPlaysInMpv(input: {
     ok: false,
     exitCode: outcome.code,
     frames: decodedFrames,
+    durationMs: elapsedMs(),
+    timeToFirstFrameMs: outputEvidence.timeToFirstFrameMs,
     reason:
       redactedMpvOutput(stdoutChunks.join("") + stderrChunks.join("")) ||
       `mpv exited with code ${outcome.code}`,

@@ -104,6 +104,7 @@ if (argv.some((arg) => arg.toLowerCase() === "release-signoff")) {
           resolve: countEvidence("resolve"),
           none: countEvidence("none"),
         },
+        latency: latencySummary(results),
       },
       results,
     };
@@ -121,6 +122,58 @@ if (argv.some((arg) => arg.toLowerCase() === "release-signoff")) {
 
     if (failed.length > 0) process.exitCode = 1;
   }
+}
+
+function finiteNumbers(values: readonly (number | null | undefined)[]): number[] {
+  return values.filter(
+    (value): value is number => typeof value === "number" && Number.isFinite(value),
+  );
+}
+
+function medianOfSorted(values: readonly number[]): number {
+  const middle = Math.floor(values.length / 2);
+  return values.length % 2 === 1
+    ? (values[middle] ?? 0)
+    : ((values[middle - 1] ?? 0) + (values[middle] ?? 0)) / 2;
+}
+
+function distributionMs(values: readonly number[]): {
+  readonly fastestMs: number;
+  readonly medianMs: number;
+  readonly slowestMs: number;
+} | null {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((left, right) => left - right);
+  return {
+    fastestMs: sorted[0] ?? 0,
+    medianMs: medianOfSorted(sorted),
+    slowestMs: sorted.at(-1) ?? 0,
+  };
+}
+
+function mpvMetric(
+  results: readonly MatrixResult[],
+  key: "timeToFirstFrameMs" | "durationMs",
+): number[] {
+  return finiteNumbers(
+    results.map((result) =>
+      isJsonObject(result.mpv) && isJsonNumber(result.mpv[key]) ? result.mpv[key] : null,
+    ),
+  );
+}
+
+function latencySummary(results: readonly MatrixResult[]): {
+  readonly smoke: ReturnType<typeof distributionMs>;
+  readonly resolve: ReturnType<typeof distributionMs>;
+  readonly mpvTotal: ReturnType<typeof distributionMs>;
+  readonly mpvTimeToFirstFrame: ReturnType<typeof distributionMs>;
+} {
+  return {
+    smoke: distributionMs(finiteNumbers(results.map((result) => result.smokeDurationMs))),
+    resolve: distributionMs(finiteNumbers(results.map((result) => result.resolveDurationMs))),
+    mpvTotal: distributionMs(mpvMetric(results, "durationMs")),
+    mpvTimeToFirstFrame: distributionMs(mpvMetric(results, "timeToFirstFrameMs")),
+  };
 }
 
 function matrixArtifactPath(): string | undefined {
@@ -148,6 +201,7 @@ type MatrixResult = {
   readonly skipped: boolean;
   readonly failureCodes: readonly string[];
   readonly resolveDurationMs?: number | null;
+  readonly smokeDurationMs: number;
   readonly streamReachable?: boolean | null;
   readonly selectedSourceLabel?: string | null;
   readonly probeOrderLabels?: readonly string[];
@@ -166,7 +220,10 @@ async function runMatrixEntry(entry: ProviderMatrixEntry): Promise<MatrixResult>
   const command = playbackRequested ? entry.playbackCommand : entry.command;
   const fixture = playbackRequested ? (entry.playbackFixture ?? entry.fixture) : entry.fixture;
   const deadlineMs = playbackRequested ? PLAYBACK_SMOKE_DEADLINE_MS : SMOKE_DEADLINE_MS;
-  const { stdout, stderr, exitCode, timedOut } = await runLiveSmoke(command, deadlineMs);
+  const { stdout, stderr, exitCode, timedOut, durationMs } = await runLiveSmoke(
+    command,
+    deadlineMs,
+  );
   const parsed = parseSmokePayload(stdout, stderr);
 
   if (!parsed) {
@@ -186,6 +243,7 @@ async function runMatrixEntry(entry: ProviderMatrixEntry): Promise<MatrixResult>
       // SAFETY: harness-failure rows are built empty; the mutable local never
       // escapes before the row is serialized.
       failureCodes: [] as string[],
+      smokeDurationMs: durationMs,
       evidence: "none" as const,
       error: timedOut
         ? `provider smoke exceeded the ${deadlineMs / 1_000} second deadline`
@@ -221,6 +279,7 @@ async function runMatrixEntry(entry: ProviderMatrixEntry): Promise<MatrixResult>
     skipped,
     failureCodes: stringArray(parsed.failureCodes),
     resolveDurationMs: numberOrNull(parsed.resolveDurationMs),
+    smokeDurationMs: durationMs,
     streamReachable: booleanOrNull(parsed.streamReachable),
     selectedSourceLabel: stringOrNull(parsed.selectedSourceLabel),
     probeOrderLabels: stringArray(parsed.probeOrderLabels),
@@ -264,7 +323,9 @@ async function runLiveSmoke(
   stderr: string;
   exitCode: number;
   timedOut: boolean;
+  durationMs: number;
 }> {
+  const startedAt = Date.now();
   const child = Bun.spawn([...command], {
     cwd: appRoot,
     env: process.env,
@@ -287,7 +348,13 @@ async function runLiveSmoke(
       new Response(child.stderr).text(),
       child.exited,
     ]);
-    return { stdout, stderr, exitCode: exitCode ?? 1, timedOut };
+    return {
+      stdout,
+      stderr,
+      exitCode: exitCode ?? 1,
+      timedOut,
+      durationMs: Date.now() - startedAt,
+    };
   } finally {
     clearTimeout(deadline);
   }

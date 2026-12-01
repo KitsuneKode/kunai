@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import {
   buildMpvPlaybackVerifyArgs,
   countMpvDecodedFrames,
+  createMpvDecodedFrameTracker,
   redactMpvArgsForLog,
 } from "../../live/mpv-playback-verify";
 
@@ -74,6 +75,28 @@ describe("mpv playback verify args", () => {
 
   test("counts no frames without decoded-filter evidence", () => {
     expect(countMpvDecodedFrames("Exiting... (End of file)\n")).toBe(0);
+  });
+
+  test("tracks the first decoded frame across chunk boundaries", () => {
+    let now = 100;
+    const tracker = createMpvDecodedFrameTracker(() => now);
+    tracker.feed("[ffmpeg] Parsed_showinfo_0: n:");
+    now = 180;
+    tracker.feed("   0 pts: 0 type:I\n[ffmpeg] Parsed_showinfo_0: n:");
+    tracker.finish();
+
+    expect(tracker.count).toBe(1);
+    expect(tracker.firstFrameAt).toBe(180);
+  });
+
+  test("does not time a frame from a fragment that never becomes evidence", () => {
+    let now = 100;
+    const tracker = createMpvDecodedFrameTracker(() => now);
+    tracker.feed("[ffmpeg] Parsed_showinfo_0: n:");
+    tracker.finish();
+
+    expect(tracker.count).toBe(0);
+    expect(tracker.firstFrameAt).toBeNull();
   });
 
   test("mp4upload keeps its tls-verify exception", () => {

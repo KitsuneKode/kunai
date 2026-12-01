@@ -121,7 +121,10 @@ evidence, and a playback-mode row is not green unless its evidence is `playback`
 requires mpv's observed decoded-frame count to meet the frame budget; mpv can exit 0 when EOF wins
 first, so process exit alone is never enough. The verifier counts frames entering ffmpeg's decoded-video
 filter chain (`showinfo`) across both mpv output streams rather than counting throttled terminal status
-samples.
+samples. Rows also carry `smokeDurationMs`; playback rows carry mpv `durationMs` and
+`timeToFirstFrameMs` when a decoded frame was observed. The report summary aggregates fastest/median/
+slowest smoke, resolve, total mpv, and time-to-first-frame latency so provider ordering can use measured
+startup cost rather than intuition.
 
 | Class                 | Meaning                                                                                          |
 | --------------------- | ------------------------------------------------------------------------------------------------ |
@@ -147,6 +150,12 @@ for the difference:
 Playback fixtures prove resolve → mpv decode. They do not replace the normal
 smokes' provider-specific search, catalog, sub/dub, or quality assertions; judge a
 provider from both modes when those lanes matter.
+
+`bun test/live/provider-capability-audit.ts` is the deeper opt-in audit. It covers the production roster
+without retired Videasy, measures provider search and episode-list latency where those contracts exist,
+runs movie and series fixtures including Breaking Bad S01E02, runs anime continuity fixtures beyond
+episode 1 (including a high-numbered One Piece case), records independent probe duration, and keeps one
+PNG decode proof per provider. Set `KUNAI_AUDIT_DECODE=0` for the faster resolve/probe-only pass.
 
 - `bun run test:live:allmanga-crypto` answers whether AllManga's pinned crypto
   is still the crypto upstream runs, and reads the bootstrap's own error

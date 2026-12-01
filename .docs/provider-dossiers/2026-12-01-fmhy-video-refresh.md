@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-01"
+lastReviewed: "2026-12-01T06:40:19Z"
 ---
 
 # FMHY Video Refresh — Provider Backend Intake Judgment (2026-12-01)
@@ -237,8 +237,10 @@ not intuition.
 
 ## What is still missing before “10 healthy providers” is real
 
-1. **Latency evidence.** The matrix proves decode, not speed. Record resolve time,
-   time-to-first-byte, and time-to-first-decoded-frame per provider.
+1. **Latency history.** The matrix and capability audit now record resolve,
+   probe, mpv total duration, and mpv time-to-first-decoded-frame. What is still
+   missing is repeated multi-run history; do not reorder providers from one fast
+   or slow run.
 2. **Episode correctness.** Most evidence is still episode 1. Add episode 2, a
    high-numbered long-running episode, and a season/absolute-numbering case.
 3. **Subtitle/audio correctness.** Verify that selected sub/dub and subtitle
