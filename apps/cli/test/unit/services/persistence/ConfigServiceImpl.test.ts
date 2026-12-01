@@ -172,7 +172,7 @@ describe("ConfigServiceImpl", () => {
     });
     const service = await ConfigServiceImpl.load(store);
 
-    expect(service.providerPriority).toEqual(["videasy", "rivestream"]);
+    expect(service.providerPriority).toEqual(["rivestream"]);
     expect(service.animeProviderPriority).toEqual(["miruro", "allanime"]);
 
     await service.update({
@@ -181,7 +181,7 @@ describe("ConfigServiceImpl", () => {
     });
     await service.save();
 
-    expect((await store.load()).providerPriority).toEqual(["vidlink", "videasy"]);
+    expect((await store.load()).providerPriority).toEqual(["vidlink"]);
     expect((await store.load()).animeProviderPriority).toEqual(["allanime", "miruro"]);
   });
 
@@ -192,8 +192,8 @@ describe("ConfigServiceImpl", () => {
     });
     const service = await ConfigServiceImpl.load(store);
 
-    expect(service.disabledProviders).toEqual(["videasy"]);
-    expect(service.getRaw().disabledProviders).toEqual(["videasy"]);
+    expect(service.disabledProviders).toEqual([]);
+    expect(service.getRaw().disabledProviders).toEqual([]);
 
     await service.update({ disabledProviders: [" miruro ", "anidb", "miruro"] });
     await service.save();
@@ -699,7 +699,7 @@ describe("ConfigServiceImpl", () => {
       );
 
       // A reordered list is a choice, even when it holds the same providers.
-      const chosen = ["vidrock", "rivestream", "movy", "videasy"];
+      const chosen = ["vidrock", "rivestream", "movy", "vidbolt"];
       const custom = new MemoryConfigStore({
         provider: "vidlink",
         providerPriority: chosen,
@@ -712,7 +712,7 @@ describe("ConfigServiceImpl", () => {
       expect(kept.animeProviderPriority).toEqual(["miruro", "animegg", "kickassanime", "allanime"]);
     });
 
-    test("upgrading the anime defaults preserves a revision-6 Videasy selection", async () => {
+    test("upgrading the anime defaults retires a revision-6 Videasy selection", async () => {
       const store = new MemoryConfigStore({
         provider: "videasy",
         providerPriority: ["rivestream", "vidlink"],
@@ -721,10 +721,10 @@ describe("ConfigServiceImpl", () => {
         providerDefaultsRevision: 6,
       });
       const service = await ConfigServiceImpl.load(store);
-      expect(service.provider).toBe("videasy");
+      expect(service.provider).toBe(DEFAULT_CONFIG.provider);
       expect(service.providerPriority).toEqual(["rivestream", "vidlink"]);
       expect(service.animeProviderPriority).toEqual(DEFAULT_CONFIG.animeProviderPriority);
-      expect((await store.load()).provider).toBe("videasy");
+      expect((await store.load()).provider).toBe(DEFAULT_CONFIG.provider);
     });
 
     test("maps a stamped AniDB re-pick at revision 1 to the live default", async () => {
@@ -781,29 +781,29 @@ describe("ConfigServiceImpl", () => {
     test("leaves a deliberate series provider pick alone but stamps the revision", async () => {
       const store = new MemoryConfigStore({
         provider: "rivestream",
-        providerPriority: ["vidlink", "videasy"],
+        providerPriority: ["vidlink", "vidrock"],
       });
       const service = await ConfigServiceImpl.load(store);
 
       expect(service.provider).toBe("rivestream");
-      expect(service.providerPriority).toEqual(["vidlink", "videasy"]);
+      expect(service.providerPriority).toEqual(["vidlink", "vidrock"]);
       expect(service.getRaw().providerDefaultsRevision).toBe(
         DEFAULT_CONFIG.providerDefaultsRevision,
       );
     });
 
-    test("leaves a reordered series list headed by videasy alone", async () => {
+    test("maps a reordered series list headed by retired videasy to the live default", async () => {
       const store = new MemoryConfigStore({
         provider: "videasy",
         providerPriority: ["vidlink", "rivestream"],
       });
       const service = await ConfigServiceImpl.load(store);
 
-      expect(service.provider).toBe("videasy");
+      expect(service.provider).toBe(DEFAULT_CONFIG.provider);
       expect(service.providerPriority).toEqual(["vidlink", "rivestream"]);
     });
 
-    test("does not re-migrate a stamped config whose user re-picked videasy", async () => {
+    test("maps a stamped config whose user re-picked retired videasy", async () => {
       const store = new MemoryConfigStore({
         provider: "videasy",
         providerPriority: ["rivestream", "vidlink"],
@@ -812,7 +812,7 @@ describe("ConfigServiceImpl", () => {
       await ConfigServiceImpl.load(store);
 
       const persisted = await store.load();
-      expect(persisted.provider).toBe("videasy");
+      expect(persisted.provider).toBe(DEFAULT_CONFIG.provider);
       expect(persisted.providerPriority).toEqual(["rivestream", "vidlink"]);
     });
 
@@ -868,7 +868,7 @@ describe("ConfigServiceImpl", () => {
       const service = await ConfigServiceImpl.load(store);
 
       expect(service.provider).toBe("vidlink");
-      expect(service.providerPriority).toEqual(["vidrock", "rivestream", "videasy"]);
+      expect(service.providerPriority).toEqual(["vidrock", "rivestream"]);
     });
 
     test("moves a revision-3 HiAnime anime pair to the current defaults", async () => {

@@ -107,9 +107,9 @@ describe("agent wiring · provider picker", () => {
       expect(rowOf(frame, "VidLink")).toMatch(/healthy · \dm ago/);
       expect(rowOf(frame, "Rivestream")).toMatch(/down · 5 failures · 1\dm ago/);
       expect(rowOf(frame, "Rivestream")).toContain("skipped in auto-fallback");
-      // Manifest: the two the audit found broken say so before anyone tries them.
-      expect(rowOf(frame, "Videasy")).toContain("every resolve times out");
-      expect(rowOf(frame, "Videasy")).toContain("known issue · 2026-11-27");
+      // Manifest: the broken upstream the audit found says so before anyone
+      // tries it. Videasy is retired and must not appear as a choice at all.
+      expect(frame).not.toContain("Videasy");
       expect(rowOf(frame, "VidRock")).toContain("streams answer HTTP 502");
       expect(rowOf(frame, "VidRock")).toContain("known issue · 2026-11-27");
       // The engine family is not a name either site is known by.

@@ -29,6 +29,20 @@ describe("production provider defaults", () => {
     expect(rootPackage.scripts["test:live:anidb"]).toBeUndefined();
   });
 
+  test("a stored Videasy session token is never offered to a live provider", async () => {
+    // Retirement means no production code path may read the legacy session
+    // keys: the settings rows are gone, and the bootstrap wires no auth port
+    // that answers for the retired family. Source-contract scan — the
+    // behavioral half is that nothing live queries `context.auth` at all.
+    const source = await Bun.file(
+      new URL("../../../src/container/bootstrap-providers.ts", import.meta.url),
+    ).text();
+    expect(source).not.toContain("videasySessionToken");
+    expect(source).not.toContain("videasyAppId");
+    expect(source).not.toContain("KUNAI_VIDEASY_SESSION_TOKEN");
+    expect(source).not.toContain("isVideasyFamilyProvider");
+  });
+
   test("retired adapters stay out of the live production roster", async () => {
     const modules = await loadProductionProviderModules(
       createProviderPrioritySnapshot(DEFAULT_CONFIG),
@@ -119,7 +133,6 @@ describe("production provider defaults", () => {
       "movy",
       "rivestream",
       "vidbolt",
-      "videasy",
       "vidlink",
       "vidrock",
       "youtube",

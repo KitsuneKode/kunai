@@ -1,13 +1,10 @@
 /**
  * Opt-in mpv decode check: resolve one matrix fixture, then prove mpv decodes it.
  *
- * Usage — one provider per run, and only the four with fixtures here. The
- * anime providers keep their own search-based smokes, so naming them prints the
- * supported list instead:
+ * Usage — one provider per run. Every production provider has a fixture here so
+ * the matrix can ask for decode evidence across the whole roster:
  *   bun run test:live:mpv videasy
- *   bun run test:live:mpv rivestream
- *   bun run test:live:mpv vidlink
- *   bun run test:live:mpv movy
+ *   bun run test:live:mpv hianime
  *   bun run test:live:mpv youtube
  *
  * Isolated temporary XDG profile (never touches live config/data/cache),
@@ -91,6 +88,122 @@ const FIXTURES = new Map<string, MpvFixture>([
     },
   ],
   [
+    "vidbolt",
+    {
+      title: { id: "550", type: "movie", name: "Fight Club" },
+      mode: "series",
+    },
+  ],
+  [
+    "filesun",
+    {
+      title: { id: "550", type: "movie", name: "Fight Club", year: "1999" },
+      mode: "series",
+    },
+  ],
+  [
+    "hianime",
+    {
+      title: { id: "naruto-1335", type: "series", name: "Naruto", isAnime: true },
+      mode: "anime",
+      season: 1,
+      episode: 1,
+    },
+  ],
+  [
+    "miruro",
+    {
+      title: {
+        id: "anilist:21",
+        type: "series",
+        name: "One Piece",
+        isAnime: true,
+        externalIds: { anilistId: "21" },
+      },
+      mode: "anime",
+      season: 1,
+      episode: 1159,
+    },
+  ],
+  [
+    "animegg",
+    {
+      title: { id: "animegg:naruto", type: "series", name: "Naruto", isAnime: true },
+      mode: "anime",
+      season: 1,
+      episode: 1,
+    },
+  ],
+  [
+    "kickassanime",
+    {
+      title: { id: "kickassanime:naruto", type: "series", name: "Naruto", isAnime: true },
+      mode: "anime",
+      season: 1,
+      episode: 1,
+    },
+  ],
+  [
+    "anilight",
+    {
+      title: {
+        id: "anilist:21",
+        type: "series",
+        name: "One Piece",
+        isAnime: true,
+        externalIds: { anilistId: "21" },
+      },
+      mode: "anime",
+      season: 1,
+      episode: 1,
+    },
+  ],
+  [
+    "anidap",
+    {
+      title: {
+        id: "anilist:21",
+        type: "series",
+        name: "One Piece",
+        isAnime: true,
+        externalIds: { anilistId: "21" },
+      },
+      mode: "anime",
+      season: 1,
+      episode: 1,
+    },
+  ],
+  [
+    "animeparadise",
+    {
+      title: {
+        id: "anilist:154587",
+        type: "series",
+        name: "Frieren: Beyond Journey’s End",
+        year: "2023",
+        isAnime: true,
+        externalIds: { anilistId: "154587" },
+      },
+      mode: "anime",
+      season: 1,
+      episode: 1,
+    },
+  ],
+  [
+    "allanime",
+    {
+      title: {
+        id: "SJms742bSTrcyJZay",
+        type: "series",
+        name: "Kimetsu no Yaiba",
+        isAnime: true,
+      },
+      mode: "anime",
+      season: 1,
+      episode: 1,
+    },
+  ],
+  [
     "youtube",
     {
       title: {
@@ -110,7 +223,7 @@ if (!fixture) {
     JSON.stringify({
       ok: false,
       provider: providerId,
-      reason: `mpv-playback supports ${[...FIXTURES.keys()].join(",")} (anime search fixtures stay in their own smokes)`,
+      reason: `mpv-playback supports ${[...FIXTURES.keys()].join(",")}`,
       ...providerSmokeProfilePayload(profile),
     }),
   );

@@ -1,7 +1,6 @@
 import {
   createDohResolver,
   createProviderEngine,
-  isVideasyFamilyProvider,
   orderProviderModulesByPriority,
   setProviderDohResolver,
   type CoreProviderModule,
@@ -65,7 +64,6 @@ export async function loadProductionProviderModules(
   userAddonModules: readonly CoreProviderModule[] = [],
 ): Promise<readonly CoreProviderModule[]> {
   const [
-    { videasyProviderModule },
     { vidlinkProviderModule },
     { vidrockProviderModule },
     { rivestreamProviderModule },
@@ -82,7 +80,6 @@ export async function loadProductionProviderModules(
     { animeparadiseProviderModule },
     { youtubeProviderModule },
   ] = await Promise.all([
-    import("@kunai/providers/videasy"),
     import("@kunai/providers/vidlink"),
     import("@kunai/providers/vidrock"),
     import("@kunai/providers/rivestream"),
@@ -102,7 +99,6 @@ export async function loadProductionProviderModules(
 
   return orderProviderModulesByPriority(
     [
-      videasyProviderModule,
       vidlinkProviderModule,
       vidrockProviderModule,
       rivestreamProviderModule,
@@ -193,22 +189,6 @@ export async function bootstrapProviders(
     endpointHealth,
     cache: providerCachePort,
     titleBridge: titleBridgePort,
-    auth: {
-      getSecret(providerId, key) {
-        if (!isVideasyFamilyProvider(providerId)) return undefined;
-        if (key === "videasySessionToken") {
-          return (
-            process.env.KUNAI_VIDEASY_SESSION_TOKEN?.trim() ||
-            config.videasySessionToken.trim() ||
-            undefined
-          );
-        }
-        if (key === "videasyAppId") {
-          return config.videasyAppId;
-        }
-        return undefined;
-      },
-    },
   });
 
   // An addon id is available only while the experimental feature is on and the

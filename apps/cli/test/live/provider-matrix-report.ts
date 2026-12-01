@@ -20,12 +20,12 @@ export type SmokePayload = JsonObject;
 
 /**
  * Release-evidence taxonomy for matrix rows. Default CI must not depend on these.
- * - healthy: stream resolved
+ * - healthy: the row proved the evidence mode it was asked to prove
  * - provider-drift: upstream contract/route failure while the harness ran
- * - environment-network: unreachable upstream — timeout, connect, DNS/TLS,
- *   WAF-shaped block, or a 5xx/maintenance response
+ * - environment-network: unreachable or inconclusive upstream — timeout,
+ *   connect, DNS/TLS, WAF-shaped block, or a 5xx/maintenance response
  * - harness-failure: no provider evidence at all (unparseable smoke output, or
- *   a matrix deadline that produced no payload)
+ *   a matrix deadline that produced no payload), or a skipped prerequisite
  *
  * ReleaseProviderSignoff.failureClass reuses provider-drift / environment-network /
  * harness-failure (null when the default route is resolved and reachable).
@@ -36,13 +36,31 @@ export type ProviderHealthClass =
   | "environment-network"
   | "harness-failure";
 
+export type MatrixEvidenceKind = "playback" | "reachability" | "resolve" | "none";
+
+export function strongestSmokeEvidence(payload: SmokePayload): MatrixEvidenceKind {
+  if (isJsonObject(payload.mpv) && payload.mpv.ok === true) return "playback";
+  if (payload.streamReachable === true) return "reachability";
+  if (payload.streamResolved === true) return "resolve";
+  return "none";
+}
+
+export function evidenceSatisfiesMatrixMode(
+  evidence: MatrixEvidenceKind,
+  playbackRequested: boolean,
+): boolean {
+  if (playbackRequested) return evidence === "playback";
+  return evidence === "playback" || evidence === "reachability";
+}
+
 /** Text that means the upstream never gave us a usable answer. */
 // A bare 5xx cannot count — "no playable source for episode 512" is provider
 // drift, not a network failure. Statuses only count in HTTP-status context
 // ("HTTP 503", "status: 500", "http/1.1 503"), which is how every provider in
 // the repo formats them.
 const UNREACHABLE_UPSTREAM =
-  /within \d+s|timed out|timeout|econn|enotfound|network|cannot connect|connection|403|waf|socket|maintenance|unavailable|unreachable|cloudflare|just a moment|challenge|blocked by|\b(?:http|status)\b[\s=:/]*(?:\d[\d.]*\s)?5\d{2}\b/;
+  /within \d+s|timed out|timeout|econn|enotfound|cannot connect|connection|403|waf|socket|maintenance|unavailable|unreachable|cloudflare|just a moment|challenge|blocked by|\b(?:http|status)\b[\s=:/]*(?:\d[\d.]*\s)?5\d{2}\b/;
+const GENERIC_NETWORK_FAILURE = /\bnetwork\b/;
 
 /** Text that means the upstream answered, but not with a route we can use. */
 const DRIFTED_ROUTE =
@@ -175,21 +193,38 @@ export function classifyProviderHealth(
     readonly error?: unknown;
     readonly reason?: unknown;
     readonly failureCodes?: readonly string[];
+    readonly streamResolved?: boolean | null;
+    readonly streamReachable?: boolean | null;
+    readonly mpv?: unknown;
   },
   { timedOut = false, harness = false }: { timedOut?: boolean; harness?: boolean } = {},
 ): ProviderHealthClass {
   if (result.ok === true) return "healthy";
   if (harness) return "harness-failure";
 
+  const mpvReason =
+    isJsonObject(result.mpv) && isJsonString(result.mpv.reason) ? result.mpv.reason : "";
   const haystack = [
     isJsonString(result.error) ? result.error : "",
     isJsonString(result.reason) ? result.reason : "",
+    mpvReason,
     ...(Array.isArray(result.failureCodes) ? result.failureCodes : []),
   ]
     .join(" ")
     .toLowerCase();
 
   if (timedOut || UNREACHABLE_UPSTREAM.test(haystack)) return "environment-network";
+  // A 404 is an upstream answer, so it outranks the generic word "network" in
+  // provider errors such as "pipe network request failed: HTTP 404". Stronger
+  // network evidence (timeout/connect/WAF/5xx) still wins first.
   if (DRIFTED_ROUTE.test(haystack)) return "provider-drift";
+  if (GENERIC_NETWORK_FAILURE.test(haystack)) return "environment-network";
+  if (
+    result.streamResolved === true &&
+    result.streamReachable === null &&
+    result.mpv === undefined
+  ) {
+    return "environment-network";
+  }
   return "provider-drift";
 }

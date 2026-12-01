@@ -1,5 +1,5 @@
 import type { TitleInfo } from "@/domain/types";
-import { isStreamReachableForResolve, probeStreamReachability } from "@kunai/providers";
+import { probeStreamReachability } from "@kunai/providers";
 
 import {
   buildProviderSmokePayload,
@@ -7,6 +7,7 @@ import {
   providerSmokeError,
   providerSmokeProfilePayload,
   resolveProviderSmokeStream,
+  smokeStreamReachable,
 } from "./provider-smoke";
 
 const profile = createProviderSmokeProfile("rivestream");
@@ -68,7 +69,7 @@ const streamProbe = stream?.url
       timeoutMs: 5_000,
     })
   : null;
-const streamReachable = streamProbe ? isStreamReachableForResolve(streamProbe) : null;
+const streamReachable = streamProbe ? smokeStreamReachable(streamProbe) : null;
 
 const payload = {
   ...buildProviderSmokePayload({

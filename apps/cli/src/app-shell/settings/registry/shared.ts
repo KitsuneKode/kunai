@@ -329,8 +329,3 @@ export function describeDiscordClientId(config: KitsuneConfig): string {
   if (config.presenceDiscordClientId?.trim()) return "configured";
   return "bundled default";
 }
-
-export function describeVideasySessionToken(config: KitsuneConfig): string {
-  if (process.env.KUNAI_VIDEASY_SESSION_TOKEN?.trim()) return "env";
-  return config.videasySessionToken?.trim() ? "configured" : "missing";
-}

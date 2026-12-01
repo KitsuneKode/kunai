@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-11-17"
+lastReviewed: "2026-12-01T10:44:58Z"
 ---
 
 # Kunai — Quickstart
@@ -213,20 +213,20 @@ Filters stack in one structured state. Unsupported filters are reported as local
 
 ## Environment
 
-| Var                           | Effect                                                            |
-| ----------------------------- | ----------------------------------------------------------------- |
-| `KITSUNE_DEBUG=1`             | Enable redacted structured debug logs on stderr, without logs.txt |
-| `KUNAI_DISCORD_CLIENT_ID`     | Discord application id for optional `presenceProvider: "discord"` |
-| `KUNAI_VIDEASY_SESSION_TOKEN` | Optional user-provided Videasy browser session token for VidKing  |
-| `KUNAI_RELAY_BASE_URL`        | Optional user-owned provider RPC relay base URL for metadata APIs |
-| `KUNAI_RELAY_TOKEN`           | Bearer token required for an internet-hosted provider relay       |
+| Var                           | Effect                                                                                          |
+| ----------------------------- | ----------------------------------------------------------------------------------------------- |
+| `KITSUNE_DEBUG=1`             | Enable redacted structured debug logs on stderr, without logs.txt                               |
+| `KUNAI_DISCORD_CLIENT_ID`     | Discord application id for optional `presenceProvider: "discord"`                               |
+| `KUNAI_VIDEASY_SESSION_TOKEN` | Lab-only Videasy session token for `.reference/experiments` harnesses (retired from production) |
+| `KUNAI_RELAY_BASE_URL`        | Optional user-owned provider RPC relay base URL for metadata APIs                               |
+| `KUNAI_RELAY_TOKEN`           | Bearer token required for an internet-hosted provider relay                                     |
 
-VidKing may report `Videasy requires a valid browser session` when Videasy's
-guarded API requires a session created by the website. Kunai can use a token you
-explicitly provide through `/settings` or `KUNAI_VIDEASY_SESSION_TOKEN`; it does
-not try to bypass browser challenges or solve Turnstile automatically. Set
-`Videasy session source` to `vidking` for vidking.net sessions or `bc-frontend`
-(Cineplay) for Cineplay/Bitcine sessions.
+Videasy is retired from production. The lab harnesses under
+`.reference/experiments` still exercise it, and they read a session token only
+from the `KUNAI_VIDEASY_SESSION_TOKEN` environment variable — there is no
+`/settings` path for it anymore. The harness does not try to bypass browser
+challenges or solve Turnstile automatically; `videasyAppId` is `bc-frontend`
+(Cineplay/Bitcine) unless a config predating the retirement pins `vidking`.
 
 **Mint a session (one-time, then reuse across episodes)**
 
@@ -242,7 +242,7 @@ Or from DevTools while [bitcine.tv](https://www.bitcine.tv) playback works:
 
 1. Network → filter `auth/session` or `sources-with-title`
 2. Copy `token` from the **200** `POST https://api.videasy.net/auth/session` JSON body, **or** the `x-session-token` request header on `sources-with-title`
-3. `/settings` → **Videasy session token** → paste; **Videasy session source** → `bc-frontend` for Cineplay/Bitcine (or `vidking` for vidking.net)
+3. Export the token for the lab harness: `export KUNAI_VIDEASY_SESSION_TOKEN=…` (Videasy is retired from production — the token only feeds `.reference/experiments` workflows now; `videasyAppId` defaults to `bc-frontend` for Cineplay/Bitcine, or `vidking` for vidking.net)
 
 Verify the API gate (no token → blocked):
 

@@ -366,14 +366,14 @@ describe("ConfigService.save debounce", () => {
     };
     const service = await ConfigServiceImpl.load(store);
 
-    await service.update({ provider: "vidking" });
+    await service.update({ provider: "movy" });
     const pending = service.save();
     await service.flushPending();
     await pending;
 
     expect(allReadsUnderLock).toBe(true);
     expect(wroteUnderLock).toBe(true);
-    expect(onDisk.provider).toBe("vidking");
+    expect(onDisk.provider).toBe("movy");
   });
 
   test("an unrelated dirty key does not read the on-disk token scrub as an intentional clear", async () => {

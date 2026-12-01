@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-10-24"
+lastReviewed: "2026-12-01"
 ---
 
 # Terminal pointer controls
@@ -60,8 +60,6 @@ remain available. With multiple registered choices, both controls return.
 Provider pickers list registered lane providers; reorder screens list the
 configured default plus fallbacks, rather than the whole roster. Their footer
 advertises selection and movement, while ordinary pickers advertise Enter.
-Videasy session credentials still reach the direct resolver; the session-source
-labels use the current site name while retaining persisted API identifiers.
 
 ## Setup, palette and navigation
 
