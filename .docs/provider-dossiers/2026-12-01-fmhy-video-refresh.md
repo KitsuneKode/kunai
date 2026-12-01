@@ -268,7 +268,8 @@ A candidate is production-ready only when all of these are true:
 3. Search/catalog/episode identity is correct for at least movie, series, or
    anime lane fixtures as applicable.
 4. Real mpv decodes the requested frame budget locally.
-5. Episode 1, episode 2, and one non-trivial episode-number case pass.
+5. For episodic lanes, episode 1, episode 2, and one non-trivial episode-number
+   case pass; movie-only candidates are exempt.
 6. Subtitle/audio behavior is verified where claimed.
 7. A middle seek decodes successfully.
 8. The provider is represented in the matrix, sweep, docs metadata, relay
