@@ -89,6 +89,22 @@ describe("mpv playback verify args", () => {
     expect(tracker.firstFrameAt).toBe(180);
   });
 
+  test("interleaved stdout and stderr fragments keep their own line buffers", () => {
+    const tracker = createMpvDecodedFrameTracker();
+    const stdout = tracker.sink();
+    const stderr = tracker.sink();
+
+    // mpv writes a frame line to stdout split across reads while stderr emits
+    // its own frame line in between. With one shared buffer the stderr chunk
+    // splices into the middle of the stdout line and both parses fail.
+    stdout.feed("[ffmpeg] Parsed_showinfo_0: n:");
+    stderr.feed("[ffmpeg] Parsed_showinfo_0: n:   7 pts: 1 type:B\n");
+    stdout.feed("   3 pts: 0 type:I\n");
+    tracker.finish();
+
+    expect(tracker.count).toBe(2);
+  });
+
   test("does not time a frame from a fragment that never becomes evidence", () => {
     let now = 100;
     const tracker = createMpvDecodedFrameTracker(() => now);

@@ -199,7 +199,6 @@ function redactedMpvOutput(output: string): string {
  * Line fragments are buffered because process output is not line-aligned.
  */
 export function createMpvDecodedFrameTracker(now: () => number = performance.now) {
-  let buffered = "";
   let count = 0;
   let highestInGeneration = -1;
   let firstFrameAt: number | null = null;
@@ -224,16 +223,39 @@ export function createMpvDecodedFrameTracker(now: () => number = performance.now
     }
   };
 
+  // stdout and stderr interleave in time but never inside a line: each
+  // stream needs its own partial-line buffer or a frame line split across
+  // the two parses as garbage and real decodes go uncounted.
+  const createSink = () => {
+    let buffered = "";
+    const sink = {
+      feed(chunk: string): void {
+        buffered += chunk;
+        const lines = buffered.split("\n");
+        buffered = lines.pop() ?? "";
+        for (const line of lines) observe(line);
+      },
+      finish(): void {
+        if (buffered) observe(buffered);
+        buffered = "";
+      },
+    };
+    return sink;
+  };
+
+  const sinks: ReturnType<typeof createSink>[] = [];
+  const sink = () => {
+    const next = createSink();
+    sinks.push(next);
+    return next;
+  };
+  const defaultSink = sink();
+
   return {
-    feed(chunk: string): void {
-      buffered += chunk;
-      const lines = buffered.split("\n");
-      buffered = lines.pop() ?? "";
-      for (const line of lines) observe(line);
-    },
+    feed: defaultSink.feed,
+    sink,
     finish(): void {
-      if (buffered) observe(buffered);
-      buffered = "";
+      for (const open of sinks) open.finish();
     },
     get count(): number {
       return count;
@@ -308,15 +330,17 @@ export async function verifyStreamPlaysInMpv(input: {
   const startedAt = performance.now();
   const elapsedMs = () => Math.max(0, Math.round(performance.now() - startedAt));
   const frameTracker = createMpvDecodedFrameTracker();
+  const stdoutSink = frameTracker.sink();
+  const stderrSink = frameTracker.sink();
   const proc = Bun.spawn([mpvBinary, ...args], { stdout: "pipe", stderr: "pipe" });
 
   const stdoutChunks: string[] = [];
   const stderrChunks: string[] = [];
   const readStdout = collectStreamOutput(proc.stdout, stdoutChunks, (chunk) =>
-    frameTracker.feed(chunk),
+    stdoutSink.feed(chunk),
   );
   const readStderr = collectStreamOutput(proc.stderr, stderrChunks, (chunk) =>
-    frameTracker.feed(chunk),
+    stderrSink.feed(chunk),
   );
 
   const exitPromise = proc.exited.then((code) => ({ type: "exit" as const, code }));
