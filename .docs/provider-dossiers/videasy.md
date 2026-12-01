@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-11-27"
+lastReviewed: "2026-12-01T06:27:46Z"
 ---
 
 # Provider: Videasy

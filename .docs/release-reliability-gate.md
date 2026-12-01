@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-11-28T18:00:28Z"
+lastReviewed: "2026-12-01T06:27:26Z"
 ---
 
 # Kunai Release Reliability Gate
