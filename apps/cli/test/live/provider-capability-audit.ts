@@ -459,11 +459,11 @@ async function auditProvider(
   const decode = cases.map((item) => item.resolve.decode).find((item) => item?.ok);
   const probeLatencies = cases
     .map((item) => item.resolve.probe?.durationMs)
-    .filter((value): value is number => typeof value === "number" && Number.isFinite(value))
+    .filter((value): value is number => value !== undefined && Number.isFinite(value))
     .sort((left, right) => left - right);
   const decodeLatencies = cases
     .map((item) => item.resolve.decode?.durationMs)
-    .filter((value): value is number => typeof value === "number" && Number.isFinite(value))
+    .filter((value): value is number => value !== undefined && Number.isFinite(value))
     .sort((left, right) => left - right);
   const aggregate: ProviderAudit["aggregate"] = {
     resolved: cases.filter((item) => item.resolve.ok).length,

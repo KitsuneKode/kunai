@@ -126,7 +126,7 @@ if (argv.some((arg) => arg.toLowerCase() === "release-signoff")) {
 
 function finiteNumbers(values: readonly (number | null | undefined)[]): number[] {
   return values.filter(
-    (value): value is number => typeof value === "number" && Number.isFinite(value),
+    (value): value is number => value !== null && value !== undefined && Number.isFinite(value),
   );
 }
 
@@ -162,12 +162,7 @@ function mpvMetric(
   );
 }
 
-function latencySummary(results: readonly MatrixResult[]): {
-  readonly smoke: ReturnType<typeof distributionMs>;
-  readonly resolve: ReturnType<typeof distributionMs>;
-  readonly mpvTotal: ReturnType<typeof distributionMs>;
-  readonly mpvTimeToFirstFrame: ReturnType<typeof distributionMs>;
-} {
+function latencySummary(results: readonly MatrixResult[]) {
   return {
     smoke: distributionMs(finiteNumbers(results.map((result) => result.smokeDurationMs))),
     resolve: distributionMs(finiteNumbers(results.map((result) => result.resolveDurationMs))),
