@@ -50,5 +50,18 @@ export function setDesignTheme(name: string | null | undefined): boolean {
   const next = resolveDesignTokens(detectedLevel, THEMES[name].palette);
   Object.assign(resolvedBox, next);
   activeThemeName = name;
+  for (const listener of themeListeners) listener();
   return true;
+}
+
+const themeListeners = new Set<() => void>();
+
+/**
+ * In-place token mutation is invisible to reactive subscribers, so a shell
+ * that paints `tokens` needs this signal to schedule its own frame after a
+ * theme swap. Returns the unsubscribe.
+ */
+export function subscribeDesignTheme(listener: () => void): () => void {
+  themeListeners.add(listener);
+  return () => themeListeners.delete(listener);
 }
