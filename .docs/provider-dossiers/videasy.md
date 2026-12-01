@@ -14,9 +14,9 @@ Ranch S01E01 each exhausted the 12 s audit budget with `Provider did not
 return a stream within 12s`.
 
 No media host, quality, audio, subtitle, probe, or decode evidence was
-produced. Keep Videasy registered as the last movie/series fallback rather
-than hiding it, but do not treat it as a working provider in capacity
-planning.
+produced. Videasy is now retired from the production roster: the module
+remains for fixtures, history ids, and migration coverage, but it is not a
+live fallback and must not count in capacity planning.
 
 ## Production status (2026-11-24)
 
@@ -25,8 +25,9 @@ configured front door. An anonymous check on November 24 timed out resolving
 `api.videasy.to`, timed out reaching `api.speedracelight.com`, and could not
 verify the TLS certificate for `player.videasy.to`. Videasy and VidKing
 [announced a shutdown](https://www.videasy.to/) for September 15, 2026. No
-public replacement for the stream API was verified. Videasy remains registered
-at the end of the default movie and series order.
+public replacement for the stream API was verified. Videasy was initially kept registered
+at the end of the default movie and series order; revision 13 later retired it
+from production.
 
 ## Catalog mirror (2026-11)
 

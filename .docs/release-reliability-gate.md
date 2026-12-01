@@ -320,7 +320,7 @@ Then run one focused live smoke per provider family touched by the change.
 Series/movie direct providers:
 
 ```sh
-bun run test:live:videasy
+bun run test:live:vidlink
 bun run test:live:rivestream
 ```
 

@@ -59,7 +59,7 @@ apps/cli shell
 
 - `@kunai/types` — canonical TypeScript contracts: `ProviderModule`, `ProviderResolveResult`, `StreamCandidate`, `SubtitleCandidate`, `ProviderFailure`, `ResolveTrace`
 - `@kunai/core` — `ProviderEngine` (orchestration, retry, timeout, fallback), `CoreProviderManifest`, `defineProviderManifest`, `resolveWithFallback`, cache-policy helpers
-- `@kunai/providers` — direct-provider modules; the production roster is only what `loadProductionProviderModules()` registers (`videasy`, `vidlink`, `rivestream`, `vidrock`, `movy`, `allmanga`, `hianime`, `animegg`, `kickassanime`, `miruro`, `youtube`). The standalone `anidb` module was removed; the AniSkip MAL lookup helper (`packages/providers/src/shared/anidb-identity.ts`) and the retired-id config migration remain. Research/candidate modules stay out of the resolver until they pass the provider quality gate. Modules implement `CoreProviderModule` + shared helpers (`resolve-helpers.ts`, `subtitle-helpers.ts`, `source-inventory.ts`, `direct-stream-source.ts`) + manifests co-located with modules.
+- `@kunai/providers` — direct-provider modules; the production roster is only what `loadProductionProviderModules()` registers (`vidlink`, `rivestream`, `vidrock`, `movy`, `vidbolt`, `filesun`, `allmanga`, `hianime`, `animegg`, `kickassanime`, `miruro`, `anilight`, `anidap`, `animeparadise`, `youtube`). The standalone `anidb` module and the dead `videasy` adapter are retired from production; their packages remain for fixtures, history ids, and migration helpers. The AniSkip MAL lookup helper (`packages/providers/src/shared/anidb-identity.ts`) and the retired-id config migration remain. Research/candidate modules stay out of the resolver until they pass the provider quality gate. Modules implement `CoreProviderModule` + shared helpers (`resolve-helpers.ts`, `subtitle-helpers.ts`, `source-inventory.ts`, `direct-stream-source.ts`) + manifests co-located with modules.
 - `@kunai/storage` — SQLite cache, history, health, source inventory, trace persistence
 - `@kunai/schemas` — Zod validation schemas for all shared types
 - `apps/cli` — Ink UX, mpv IPC, `ProviderRegistry` (engine compat wrapper), `provider-result-adapter`/`stream-request-adapter` (type conversion), playback orchestration
@@ -384,14 +384,13 @@ Provider priority is user-configurable:
 
 - `provider` / `animeProvider` remain the default provider for a new session mode.
 - `providerPriority` controls movie/series fallback and picker order.
-  The shipped default is `["movy", "rivestream", "vidrock", "videasy"]` behind the
-  `vidlink` lane lead (`packages/config/src/defaults.ts`, provider-defaults
-  revision 8): Movy first (lane-local recovery; the one fallback that resolved
-  and streamed on the 2026-11-26 runs), then Rivestream (eleven-service local
-  cycle behind the shared resolve gate), VidRock (multi-lane AES-GCM payloads
-  behind the direct-stream gate), and Videasy last and still loaded
-  (session/turnstile-gated with a rotted `videasy.to` domain — registered, not
-  removed). The picker shows this same order and never re-sorts it by health;
+  The shipped default is `["movy", "rivestream", "vidrock", "vidbolt", "filesun"]`
+  behind the `vidlink` lane lead (`packages/config/src/defaults.ts`,
+  provider-defaults revision 13). Videasy is no longer in automatic fallback:
+  its operator shutdown and repeated zero-evidence live audits made it a dead
+  upstream, so revision 13 retires it from production rather than presenting it
+  as a usable fallback. The picker shows the configured order and never
+  re-sorts it by health;
   what each row says about its provider is in
   [title-provider-health-and-cache-reset.md](./title-provider-health-and-cache-reset.md).
   Other unlisted providers stay reachable after configured entries unless
@@ -916,19 +915,23 @@ builds was released.
 A future lane-default change must bump the revision **and** add the previous
 default to the table — a bump alone stamps configs without changing them.
 
-| ID             | Content Types | Runtime     | Module Location                                 |
-| -------------- | ------------- | ----------- | ----------------------------------------------- |
-| `vidlink`      | movie, series | direct-http | `packages/providers/src/vidlink/direct.ts`      |
-| `rivestream`   | movie, series | direct-http | `packages/providers/src/rivestream/direct.ts`   |
-| `movy`         | movie, series | direct-http | `packages/providers/src/movy/direct.ts`         |
-| `videasy`      | movie, series | direct-http | `packages/providers/src/videasy/direct.ts`      |
-| `vidrock`      | movie, series | direct-http | `packages/providers/src/vidrock/direct.ts`      |
-| `animegg`      | anime         | direct-http | `packages/providers/src/animegg/direct.ts`      |
-| `kickassanime` | anime         | direct-http | `packages/providers/src/kickassanime/direct.ts` |
-| `allanime`     | anime         | direct-http | `packages/providers/src/allmanga/direct.ts`     |
-| `hianime`      | anime         | direct-http | `packages/providers/src/hianime/direct.ts`      |
-| `miruro`       | anime         | direct-http | `packages/providers/src/miruro/direct.ts`       |
-| `youtube`      | video         | direct-http | `packages/providers/src/youtube/direct.ts`      |
+| ID              | Content Types | Runtime     | Module Location                                  |
+| --------------- | ------------- | ----------- | ------------------------------------------------ |
+| `vidlink`       | movie, series | direct-http | `packages/providers/src/vidlink/direct.ts`       |
+| `rivestream`    | movie, series | direct-http | `packages/providers/src/rivestream/direct.ts`    |
+| `movy`          | movie, series | direct-http | `packages/providers/src/movy/direct.ts`          |
+| `vidrock`       | movie, series | direct-http | `packages/providers/src/vidrock/direct.ts`       |
+| `vidbolt`       | movie, series | direct-http | `packages/providers/src/vidbolt/direct.ts`       |
+| `filesun`       | movie, series | direct-http | `packages/providers/src/filesun/direct.ts`       |
+| `animegg`       | anime         | direct-http | `packages/providers/src/animegg/direct.ts`       |
+| `kickassanime`  | anime         | direct-http | `packages/providers/src/kickassanime/direct.ts`  |
+| `allanime`      | anime         | direct-http | `packages/providers/src/allmanga/direct.ts`      |
+| `hianime`       | anime         | direct-http | `packages/providers/src/hianime/direct.ts`       |
+| `miruro`        | anime         | direct-http | `packages/providers/src/miruro/direct.ts`        |
+| `anilight`      | anime         | direct-http | `packages/providers/src/anilight/direct.ts`      |
+| `anidap`        | anime         | direct-http | `packages/providers/src/anidap/direct.ts`        |
+| `animeparadise` | anime         | direct-http | `packages/providers/src/animeparadise/direct.ts` |
+| `youtube`       | video         | direct-http | `packages/providers/src/youtube/direct.ts`       |
 
 ### Anime catalog identity
 
@@ -1019,7 +1022,7 @@ Default hot path prefers provider-native episode titles:
 
 All active providers implement `CoreProviderModule` with `resolve(input, context) → ProviderResolveResult`. Resolution flows through `ProviderEngine` which handles retry, timeout, and fallback. Candidate providers can live in `packages/providers` or `.reference/experiments`, but they are not registered in `apps/cli/src/container/bootstrap-providers.ts` until they pass the quality gate.
 
-`vidking` remains accepted as a legacy config/cache alias for `videasy`.
+`vidking` remains accepted as a legacy config/cache alias for the retired `videasy` id; both ids normalize out of active lane selections and priority lists.
 
 Legacy Playwright providers live under `.archive/legacy/apps/cli/src/providers/` as reference-only code.
 For current beta publish scope, Playwright is not a required runtime dependency.

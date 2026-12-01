@@ -15,13 +15,6 @@ const mpvPlayback = (provider: string): readonly string[] => [
 
 export const PROVIDER_MATRIX_ENTRIES: readonly ProviderMatrixEntry[] = [
   {
-    provider: "videasy",
-    command: ["bun", "test/live/videasy-bloodhounds.smoke.ts"],
-    playbackCommand: mpvPlayback("videasy"),
-    media: "series",
-    fixture: "Dutton Ranch S01E01 (Neon Phase A)",
-  },
-  {
     provider: "rivestream",
     command: ["bun", "-e", "await import('./test/live/rivestream-breakingbad.smoke.ts')"],
     playbackCommand: mpvPlayback("rivestream"),

@@ -17,8 +17,8 @@ bun run test:live:miruro 1159 21 "One Piece"
 bun run test:live:youtube
 bun run test:live:matrix
 bun run test:live:matrix anime
-bun run test:live:matrix videasy
-bun run test:live:mpv videasy          # proves decode, not probe-200
+bun run test:live:matrix vidlink
+bun run test:live:mpv vidlink          # proves decode, not probe-200
 bun run test:live:allmanga-crypto      # are the pinned mkissa constants still live?
 KUNAI_ANDROID_HANDOFF_PLAYER=vlc KUNAI_ANDROID_HANDOFF_URL="<direct-url>" \
   KUNAI_ANDROID_HANDOFF_BINARY="$(realpath ./dist/bin/kunai-android-arm64)" \

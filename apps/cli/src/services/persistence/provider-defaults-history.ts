@@ -216,11 +216,11 @@ const INHERITED_SERIES_DEFAULTS: readonly {
   },
   // Revision 10 shipped the FileSuN tail. Revision 11 changes only the anime
   // lane, so this pair still migrates.
-  {
-    revision: 10,
+  ...[10, 11, 12].map((revision) => ({
+    revision,
     provider: "vidlink",
     priorities: [["movy", "rivestream", "vidrock", "videasy", "vidbolt", "filesun"]],
-  },
+  })),
 ];
 
 /**

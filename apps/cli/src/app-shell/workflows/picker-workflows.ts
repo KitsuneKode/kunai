@@ -23,7 +23,6 @@ import {
 } from "@/domain/playback/track-capabilities";
 import { nearestOptionIndex } from "@/domain/session/picker-model";
 import type { EpisodePickerOption, StreamInfo } from "@/domain/types";
-import { scheduleVideasyLazySourceProbesFromContainer } from "@/services/playback/schedule-videasy-lazy-probes";
 import { fetchEpisodes, fetchSeasonSummaries, type EpisodeInfo } from "@/tmdb";
 
 import {
@@ -101,31 +100,6 @@ export async function openTracksPanel(
       providerLabel: panelData.providerLabel,
     },
   });
-
-  if (stream) {
-    const phaseBAbort = new AbortController();
-    scheduleVideasyLazySourceProbesFromContainer(container, stream, {
-      signal: phaseBAbort.signal,
-      onInventoryUpdated: async (nextStream) => {
-        if (phaseBAbort.signal.aborted) return;
-        container.stateManager.dispatch({ type: "SET_STREAM", stream: nextStream });
-        const refreshed = await buildTracksPanelData(nextStream, container);
-        if (phaseBAbort.signal.aborted) return;
-        const refreshedGroups = options.failedCurrentReason
-          ? annotateCurrentTrackFailure(refreshed.groups, options.failedCurrentReason)
-          : refreshed.groups;
-        container.stateManager.dispatch({
-          type: "UPDATE_TRACKS_PANEL_GROUPS",
-          id,
-          groups: refreshedGroups,
-          providerLabel: refreshed.providerLabel,
-        });
-      },
-    });
-    const resolved = await waitForSessionPicker(container.stateManager, id);
-    phaseBAbort.abort();
-    return resolved ? decodeTrackSelection(resolved) : null;
-  }
 
   const resolved = await waitForSessionPicker(container.stateManager, id);
   return resolved ? decodeTrackSelection(resolved) : null;
