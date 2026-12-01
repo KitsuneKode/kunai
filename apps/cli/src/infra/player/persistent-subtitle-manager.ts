@@ -111,12 +111,26 @@ export class PersistentSubtitleManager {
     if (!ipcSession || !isCurrent()) return false;
     if (this.externalSubtitleIds.length === 0) return true;
 
-    for (const trackId of this.externalSubtitleIds) {
-      if (!isCurrent()) return false;
+    const ids = this.externalSubtitleIds;
+    const retry: number[] = [];
+    const abort = (index: number): false => {
+      this.externalSubtitleIds = [...retry, ...ids.slice(index)];
+      return false;
+    };
+
+    for (const [index, trackId] of ids.entries()) {
+      if (!isCurrent()) return abort(index);
       const result = await ipcSession.send(["sub-remove", trackId], 1_000);
-      if (!result.ok || !isCurrent()) return false;
+      if (!isCurrent()) return abort(index);
+      if (result.ok) continue;
+      if (result.error === "session closed" || result.error === "mpv IPC session is closed") {
+        return abort(index);
+      }
+      if (result.error === "timeout") {
+        retry.push(trackId);
+      }
     }
-    this.externalSubtitleIds = [];
+    this.externalSubtitleIds = retry;
     return true;
   }
 

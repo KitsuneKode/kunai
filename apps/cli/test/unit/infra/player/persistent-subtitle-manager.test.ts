@@ -94,7 +94,7 @@ describe("PersistentSubtitleManager", () => {
     ]);
   });
 
-  test("stops queuing removals after mpv rejects a sub-remove command", async () => {
+  test("drops a rejected sub-remove instead of replaying it or blocking the rest", async () => {
     const { ipc, commands } = createFakeIpc("sub-remove");
     const manager = new PersistentSubtitleManager();
     manager.updateTrackList([
@@ -102,7 +102,99 @@ describe("PersistentSubtitleManager", () => {
       { id: 4, type: "sub", external: true },
     ]);
 
-    await expect(manager.removeExternalSubtitles(ipc)).resolves.toBe(false);
+    await expect(manager.removeExternalSubtitles(ipc)).resolves.toBe(true);
+
+    expect(commands).toEqual([
+      ["sub-remove", 2],
+      ["sub-remove", 4],
+    ]);
+    expect(manager.cachedExternalSubtitleIds()).toEqual([]);
+  });
+
+  test("keeps only a timed-out sub-remove for the next cycle", async () => {
+    const commands: unknown[][] = [];
+    let timedOut = false;
+    const ipc: MpvIpcSession = {
+      async send(command) {
+        commands.push([...command]);
+        if (command[0] === "sub-remove" && command[1] === 4 && !timedOut) {
+          timedOut = true;
+          return { ok: false, command, requestId: commands.length, error: "timeout" };
+        }
+        return { ok: true, command, requestId: commands.length, response: {} };
+      },
+      sendUnchecked() {},
+      async close() {},
+    };
+    const manager = new PersistentSubtitleManager();
+    manager.updateTrackList([
+      { id: 2, type: "sub", external: true },
+      { id: 4, type: "sub", external: true },
+    ]);
+
+    await expect(manager.removeExternalSubtitles(ipc)).resolves.toBe(true);
+    expect(manager.cachedExternalSubtitleIds()).toEqual([4]);
+
+    await expect(manager.removeExternalSubtitles(ipc)).resolves.toBe(true);
+    expect(commands).toEqual([
+      ["sub-remove", 2],
+      ["sub-remove", 4],
+      ["sub-remove", 4],
+    ]);
+    expect(manager.cachedExternalSubtitleIds()).toEqual([]);
+  });
+
+  test("replacement still attaches when mpv refuses a stale sub-remove", async () => {
+    const { ipc, commands } = createFakeIpc("sub-remove");
+    const manager = new PersistentSubtitleManager(() => true, fakeLocalize);
+    manager.updateTrackList([{ id: 7, type: "sub", external: true }]);
+
+    await manager.replaceSubtitleInventory(ipc, "https://subs.example/main.vtt", [
+      {
+        url: "https://subs.example/main.vtt",
+        display: "English",
+        language: "en",
+        sourceKind: "external",
+        sourceName: "provider",
+      },
+    ]);
+
+    expect(commands).toEqual([
+      ["sub-remove", 7],
+      ["sub-add", "/local/main.vtt", "select", "English", "en"],
+    ]);
+  });
+
+  test("a closed session skips the replacement attach and keeps the ids", async () => {
+    const commands: unknown[][] = [];
+    const ipc: MpvIpcSession = {
+      async send(command) {
+        commands.push([...command]);
+        return {
+          ok: false,
+          command,
+          requestId: commands.length,
+          error: "session closed",
+        };
+      },
+      sendUnchecked() {},
+      async close() {},
+    };
+    const manager = new PersistentSubtitleManager(() => true, fakeLocalize);
+    manager.updateTrackList([
+      { id: 2, type: "sub", external: true },
+      { id: 4, type: "sub", external: true },
+    ]);
+
+    await manager.replaceSubtitleInventory(ipc, "https://subs.example/main.vtt", [
+      {
+        url: "https://subs.example/main.vtt",
+        display: "English",
+        language: "en",
+        sourceKind: "external",
+        sourceName: "provider",
+      },
+    ]);
 
     expect(commands).toEqual([["sub-remove", 2]]);
     expect(manager.cachedExternalSubtitleIds()).toEqual([2, 4]);
