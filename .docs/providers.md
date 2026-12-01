@@ -606,15 +606,16 @@ Keep Playwright when the real stream only appears after runtime JS, player boot 
 Providers must not import Playwright directly once runtime ports land. They should request a browser lease from the injected runtime port. The CLI or future daemon decides whether that runtime is available.
 
 Provider-specific secret material belongs behind runtime ports, not in
-`ProviderResolveInput`. For example, VidKing reads an optional
-`videasySessionToken` and paired `videasyAppId` from the runtime auth port so
-the CLI can use a user-provided Videasy browser session from `/settings` or
-`KUNAI_VIDEASY_SESSION_TOKEN` without threading the token through cache keys,
-mpv, support bundles, or generic provider request state. `videasyAppId` defaults
-to `bc-frontend` (the Cineplay/Bitcine client profile); set `vidking` only for
-vidking.net embeds. This is an
-attended session handoff only; do not add code that bypasses Turnstile or
-silently harvests browser tokens.
+`ProviderResolveInput`. The retired Videasy/VidKing adapter was the worked
+example: it read an optional `videasySessionToken` and paired `videasyAppId`
+from the runtime auth port so the CLI could use a user-provided browser session
+without threading the token through cache keys, mpv, support bundles, or generic
+provider request state. The pattern stands for any future provider that needs
+user secrets; the Videasy wiring itself is gone with the retirement — the
+adapter survives only as research-lab fixture material fed by
+`KUNAI_VIDEASY_SESSION_TOKEN` in `.reference/experiments`. Any attended session
+handoff stays manual; do not add code that bypasses Turnstile or silently
+harvests browser tokens.
 
 Videasy/VidKing payloads arrive as the OpenSSL `Salted__` envelope that
 CryptoJS's passphrase-mode `AES.decrypt` consumes. That envelope is implemented

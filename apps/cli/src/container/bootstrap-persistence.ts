@@ -431,17 +431,6 @@ export async function bootstrapPersistence(
     setDesignTheme(process.env.KUNAI_THEME ?? config.theme);
   }
 
-  if (config.videasyAppIdMigratedOnLoad) {
-    const { invalidateVideasyProviderCaches } =
-      await import("@/app/playback/videasy-cache-invalidation");
-    await invalidateVideasyProviderCaches({
-      cacheStore,
-      sourceInventory,
-      diagnostics: diagnosticsService,
-      reason: "videasyAppId auto-migration",
-    });
-  }
-
   // Sync is constructed after config loads: the drain reads live gates through
   // `SyncConfigPort` on every mutation, so it must close over the real config
   // service rather than a snapshot taken before it existed.

@@ -60,8 +60,6 @@ remain available. With multiple registered choices, both controls return.
 Provider pickers list registered lane providers; reorder screens list the
 configured default plus fallbacks, rather than the whole roster. Their footer
 advertises selection and movement, while ordinary pickers advertise Enter.
-Videasy session credentials still reach the direct resolver; the session-source
-labels use the current site name while retaining persisted API identifiers.
 
 ## Setup, palette and navigation
 

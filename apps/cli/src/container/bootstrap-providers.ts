@@ -1,7 +1,6 @@
 import {
   createDohResolver,
   createProviderEngine,
-  isVideasyFamilyProvider,
   orderProviderModulesByPriority,
   setProviderDohResolver,
   type CoreProviderModule,
@@ -190,22 +189,6 @@ export async function bootstrapProviders(
     endpointHealth,
     cache: providerCachePort,
     titleBridge: titleBridgePort,
-    auth: {
-      getSecret(providerId, key) {
-        if (!isVideasyFamilyProvider(providerId)) return undefined;
-        if (key === "videasySessionToken") {
-          return (
-            process.env.KUNAI_VIDEASY_SESSION_TOKEN?.trim() ||
-            config.videasySessionToken.trim() ||
-            undefined
-          );
-        }
-        if (key === "videasyAppId") {
-          return config.videasyAppId;
-        }
-        return undefined;
-      },
-    },
   });
 
   // An addon id is available only while the experimental feature is on and the

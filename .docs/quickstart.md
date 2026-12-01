@@ -242,7 +242,7 @@ Or from DevTools while [bitcine.tv](https://www.bitcine.tv) playback works:
 
 1. Network → filter `auth/session` or `sources-with-title`
 2. Copy `token` from the **200** `POST https://api.videasy.net/auth/session` JSON body, **or** the `x-session-token` request header on `sources-with-title`
-3. `/settings` → **Videasy session token** → paste; **Videasy session source** → `bc-frontend` for Cineplay/Bitcine (or `vidking` for vidking.net)
+3. Export the token for the lab harness: `export KUNAI_VIDEASY_SESSION_TOKEN=…` (Videasy is retired from production — the token only feeds `.reference/experiments` workflows now; `videasyAppId` defaults to `bc-frontend` for Cineplay/Bitcine, or `vidking` for vidking.net)
 
 Verify the API gate (no token → blocked):
 

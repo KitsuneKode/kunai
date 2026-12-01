@@ -289,8 +289,7 @@ export const CONFIG_METADATA = [
     section: "providers",
     effect: "next-resolve",
     privacy: "sensitive",
-    editable: true,
-    envOverride: "KUNAI_VIDEASY_SESSION_TOKEN",
+    editable: false,
   },
   {
     key: "providerRelay",
