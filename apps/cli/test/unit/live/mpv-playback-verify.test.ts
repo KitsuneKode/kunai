@@ -42,25 +42,26 @@ describe("mpv playback verify args", () => {
       "--force-window=no",
       "--vo=null",
       "--ao=null",
-      "--term-status-msg=KUNAI_FRAME:${estimated-frame-number}",
+      "--frames=30",
     ]);
+    expect(args).toContain("--msg-level=ffmpeg=debug");
+    expect(args).toContain("--vf=lavfi=[showinfo]");
+    expect(args.some((arg) => arg.startsWith("--term-status-msg="))).toBe(false);
     expect(args.at(-1)).toBe("https://cdn.example/v.m3u8");
   });
 
-  test("counts distinct decoded frame markers without crediting repeats", () => {
-    const stdout = [
-      "VO: [null] 64x64 yuv420p",
-      "KUNAI_FRAME:0",
-      "KUNAI_FRAME:1",
-      "KUNAI_FRAME:1",
-      "KUNAI_FRAME:2",
-      "Exiting... (End of file)",
+  test("counts distinct showinfo frames without crediting repeated lines", () => {
+    const output = [
+      "[ffmpeg] Parsed_showinfo_0: n:   0 pts:      0 type:I",
+      "[ffmpeg] Parsed_showinfo_0: n:   1 pts:  40000 type:B",
+      "[ffmpeg] Parsed_showinfo_0: n:   1 pts:  40000 type:B",
+      "[ffmpeg] Parsed_showinfo_0: n:   2 pts:  80000 type:B",
     ].join("\n");
 
-    expect(countMpvDecodedFrames(stdout)).toBe(3);
+    expect(countMpvDecodedFrames(output)).toBe(3);
   });
 
-  test("counts no frames when mpv exits before decode evidence", () => {
+  test("counts no frames without decoded-filter evidence", () => {
     expect(countMpvDecodedFrames("Exiting... (End of file)\n")).toBe(0);
   });
 

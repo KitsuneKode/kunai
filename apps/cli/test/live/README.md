@@ -119,7 +119,9 @@ Each matrix row includes a `healthClass` and the strongest positive `evidence` t
 yt-dlp is a red harness row, a normal row is not green without positive reachability or playback
 evidence, and a playback-mode row is not green unless its evidence is `playback`. Playback evidence
 requires mpv's observed decoded-frame count to meet the frame budget; mpv can exit 0 when EOF wins
-first, so process exit alone is never enough.
+first, so process exit alone is never enough. The verifier counts frames entering ffmpeg's decoded-video
+filter chain (`showinfo`) across both mpv output streams rather than counting throttled terminal status
+samples.
 
 | Class                 | Meaning                                                                                          |
 | --------------------- | ------------------------------------------------------------------------------------------------ |

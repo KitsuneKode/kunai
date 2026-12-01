@@ -65,9 +65,10 @@ export function buildMpvPlaybackVerifyArgs(input: {
     "--force-window=no",
     "--vo=null",
     "--ao=null",
-    "--term-status-msg=KUNAI_FRAME:${estimated-frame-number}",
     `--frames=${input.frames ?? 30}`,
     "--cache=yes",
+    "--msg-level=ffmpeg=debug",
+    "--vf=lavfi=[showinfo]",
   ];
   if (referer) args.push(`--referrer=${sanitizeMpvArg(referer)}`);
   if (userAgent) args.push(`--user-agent=${sanitizeMpvArg(userAgent)}`);
@@ -165,14 +166,26 @@ function redactReason(reason: string): string {
     .slice(0, 500);
 }
 
+function redactedMpvStderr(stderr: string): string {
+  // ffmpeg debug output is needed for showinfo frame evidence, but network
+  // backends can also print request headers at that level. Those lines never
+  // belong in an artifact, even after URL redaction.
+  const withoutBackendDebug = stderr
+    .split("\n")
+    .filter((line) => !line.trimStart().startsWith("[ffmpeg"))
+    .join("\n");
+  return redactReason(withoutBackendDebug.trim());
+}
+
 /**
- * Count distinct frame numbers mpv reported through `--term-status-msg`.
- * `--frames=N` is only a stop request: mpv still exits 0 when EOF reaches it
- * first, so the exit code alone cannot prove the budget was decoded.
+ * Count distinct frame numbers ffmpeg's `showinfo` filter reported. Those are
+ * frames that actually entered mpv's decoded-video filter chain, not terminal
+ * status samples; mpv versions also differ in whether the log line lands on
+ * stdout or stderr, so callers pass both streams concatenated.
  */
-export function countMpvDecodedFrames(stdout: string): number {
+export function countMpvDecodedFrames(output: string): number {
   const frames = new Set<number>();
-  for (const match of stdout.matchAll(/KUNAI_FRAME:(\d+)/g)) {
+  for (const match of output.matchAll(/Parsed_showinfo_\d+: n:\s*(\d+)/g)) {
     const frame = Number(match[1]);
     if (Number.isSafeInteger(frame)) frames.add(frame);
   }
@@ -198,11 +211,11 @@ async function collectStreamOutput(
 }
 
 /**
- * Spawn headless mpv and wait for decode. Success requires exit 0 and at
- * least `frames` distinct decoded-frame reports. Non-zero exit, a short EOF,
- * or a timeout kill is a failed playback qualification even if the HTTP probe
- * was reachable. A timeout does not establish that zero frames decoded before
- * the deadline.
+ * Spawn headless mpv with ffmpeg's `showinfo` video filter and count the
+ * distinct decoded frames that enter the filter chain. Success requires exit 0
+ * and at least `frames` observed decoded frames. Non-zero exit, a short EOF, or
+ * a timeout kill is a failed playback qualification even if the HTTP probe was
+ * reachable. A timeout does not establish that zero frames decoded first.
  */
 export async function verifyStreamPlaysInMpv(input: {
   readonly mpvBinary?: string;
@@ -231,12 +244,16 @@ export async function verifyStreamPlaysInMpv(input: {
   });
   const outcome = await Promise.race([exitPromise, timeoutPromise]);
   if (timeoutHandle !== undefined) clearTimeout(timeoutHandle);
+
+  const finishOutput = async () => {
+    await Promise.all([readStdout, readStderr]);
+    return countMpvDecodedFrames(stdoutChunks.join("") + stderrChunks.join(""));
+  };
+
   if (outcome.type === "timeout") {
     // SIGTERM alone is a request, not a guarantee. An mpv wedged on a stalled
-    // socket can ignore it, and because stderr stays open while the process
-    // lives, `await readStderr` would then never settle — the verifier would
-    // hang past its own timeout. Escalate, then wait for the process before
-    // waiting on its output.
+    // socket can ignore it, and because output stays open while the process
+    // lives, waiting on its streams would otherwise hang past the deadline.
     try {
       proc.kill("SIGTERM");
     } catch {
@@ -254,17 +271,17 @@ export async function verifyStreamPlaysInMpv(input: {
       }
     }
     await proc.exited;
-    await Promise.all([readStdout, readStderr]);
+    const decodedFrames = await finishOutput();
     return {
       ok: false,
       exitCode: null,
-      frames: countMpvDecodedFrames(stdoutChunks.join("")),
+      frames: decodedFrames,
       reason: "mpv verify timed out before confirming the frame budget",
     };
   }
-  await Promise.all([readStdout, readStderr]);
+
+  const decodedFrames = await finishOutput();
   const requiredFrames = input.frames ?? 30;
-  const decodedFrames = countMpvDecodedFrames(stdoutChunks.join(""));
   if (outcome.code === 0 && decodedFrames >= requiredFrames) {
     return { ok: true, exitCode: 0, frames: decodedFrames };
   }
@@ -280,6 +297,6 @@ export async function verifyStreamPlaysInMpv(input: {
     ok: false,
     exitCode: outcome.code,
     frames: decodedFrames,
-    reason: redactReason(stderrChunks.join("").trim() || `mpv exited with code ${outcome.code}`),
+    reason: redactedMpvStderr(stderrChunks.join("")) || `mpv exited with code ${outcome.code}`,
   };
 }
