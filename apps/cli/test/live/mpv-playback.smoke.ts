@@ -16,6 +16,7 @@ import type { TitleInfo } from "@/domain/types";
 import {
   buildMpvPlaybackVerifyArgs,
   redactMpvArgsForLog,
+  createMpvVerifyIpcPath,
   verifyStreamPlaysInMpv,
 } from "./mpv-playback-verify";
 import {
@@ -107,7 +108,7 @@ const FIXTURES = new Map<string, MpvFixture>([
       title: { id: "naruto-1335", type: "series", name: "Naruto", isAnime: true },
       mode: "anime",
       season: 1,
-      episode: 1,
+      episode: 2,
     },
   ],
   [
@@ -131,7 +132,7 @@ const FIXTURES = new Map<string, MpvFixture>([
       title: { id: "animegg:naruto", type: "series", name: "Naruto", isAnime: true },
       mode: "anime",
       season: 1,
-      episode: 1,
+      episode: 2,
     },
   ],
   [
@@ -140,7 +141,7 @@ const FIXTURES = new Map<string, MpvFixture>([
       title: { id: "kickassanime:naruto", type: "series", name: "Naruto", isAnime: true },
       mode: "anime",
       season: 1,
-      episode: 1,
+      episode: 2,
     },
   ],
   [
@@ -155,7 +156,7 @@ const FIXTURES = new Map<string, MpvFixture>([
       },
       mode: "anime",
       season: 1,
-      episode: 1,
+      episode: 2,
     },
   ],
   [
@@ -170,7 +171,7 @@ const FIXTURES = new Map<string, MpvFixture>([
       },
       mode: "anime",
       season: 1,
-      episode: 1,
+      episode: 2,
     },
   ],
   [
@@ -186,7 +187,7 @@ const FIXTURES = new Map<string, MpvFixture>([
       },
       mode: "anime",
       season: 1,
-      episode: 1,
+      episode: 2,
     },
   ],
   [
@@ -200,7 +201,7 @@ const FIXTURES = new Map<string, MpvFixture>([
       },
       mode: "anime",
       season: 1,
-      episode: 1,
+      episode: 2,
     },
   ],
   [
@@ -298,8 +299,28 @@ if (!stream?.url) {
   process.exit(1);
 }
 
-const mpvArgs = buildMpvPlaybackVerifyArgs({ url: stream.url, headers: stream.headers, frames });
-const mpv = await verifyStreamPlaysInMpv({ url: stream.url, headers: stream.headers, frames });
+const postSeekFrames = 8;
+const ipcPath = createMpvVerifyIpcPath();
+const subtitleUrls = [
+  ...(stream.subtitle ? [stream.subtitle] : []),
+  ...(stream.subtitleList ?? [])
+    .filter((track) => track.sourceKind !== "embedded")
+    .map((track) => track.url),
+].filter((url, index, urls) => url.trim() && urls.indexOf(url) === index);
+const verifyInput = {
+  url: stream.url,
+  headers: stream.headers,
+  frames,
+  seekFraction: 0.5,
+  postSeekFrames,
+  ipcPath,
+  subtitles: subtitleUrls,
+};
+const mpvArgs = buildMpvPlaybackVerifyArgs({
+  ...verifyInput,
+  frameBudget: frames + postSeekFrames,
+});
+const mpv = await verifyStreamPlaysInMpv(verifyInput);
 // Never log credential material: Cookie / signature values stay in the spawned
 // argv only. The report carries the redacted shape for review.
 const redactedMpvArgs = redactMpvArgsForLog(mpvArgs);
