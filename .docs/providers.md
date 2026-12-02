@@ -384,12 +384,13 @@ Provider priority is user-configurable:
 
 - `provider` / `animeProvider` remain the default provider for a new session mode.
 - `providerPriority` controls movie/series fallback and picker order.
-  The shipped default is `["movy", "rivestream", "vidrock", "vidbolt", "filesun"]`
+  The shipped default is `["movy", "rivestream", "vidbolt", "filesun", "vidrock"]`
   behind the `vidlink` lane lead (`packages/config/src/defaults.ts`,
-  provider-defaults revision 13). Videasy is no longer in automatic fallback:
+  provider-defaults revision 14). Videasy is no longer in automatic fallback:
   its operator shutdown and repeated zero-evidence live audits made it a dead
-  upstream, so revision 13 retires it from production rather than presenting it
-  as a usable fallback. The picker shows the configured order and never
+  upstream, so revision 13 retired it from production. Revision 14 then promotes
+  playback-proven VidBolt ahead of FileSuN/VidRock and moves VidRock last. The
+  picker shows the configured order and never
   re-sorts it by health;
   what each row says about its provider is in
   [title-provider-health-and-cache-reset.md](./title-provider-health-and-cache-reset.md).

@@ -51,20 +51,25 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   animeProvider: "hianime",
   youtubeProvider: "youtube",
   // `createProviderPrioritySnapshot` prepends `provider` to this array, so it
-  // holds the *rest* of the order — not the lane default. Rivestream leads the
-  // rest (twelve-service local cycle behind the shared resolve gate, so one
-  // dead mirror costs a candidate, not the lane); VidRock follows (multi-lane
-  // AES-GCM payloads behind the direct-stream gate). Movy is named explicitly
-  // ahead of the degraded pair. Videasy no longer appears here: revision 13
-  // retires it rather than keeping a dead upstream in automatic fallback.
+  // holds the *rest* of the order — not the lane default. Movy and Rivestream
+  // remain the first fallbacks until repeated latency evidence says otherwise;
+  // both have real mpv decode evidence. VidBolt follows them because it also
+  // decoded successfully and exposes richer server/subtitle inventory.
+  // Videasy no longer appears here: revision 13 retired it rather than keeping
+  // a dead upstream in automatic fallback.
   // Revision 8 (2026-11-26 live runs, two each): Movy resolved and streamed;
   // Rivestream timed out and VidRock's streams answered 502 every time, so Movy
   // now follows VidLink and the failing pair sits behind it. Revision 9 appends
   // VidBolt at the end until future live sweeps earn promotion.
   // Revision 10 appends FileSuN (verified on the 2026-11-27 intake: direct
   // *.vmpx.online HLS behind Atlantic's public lookup) as another tail
-  // fallback until future live sweeps earn promotion.
-  providerPriority: ["movy", "rivestream", "vidrock", "vidbolt", "filesun"],
+  // fallback until future live sweeps earn promotion. Revision 13 retires
+  // Videasy from production. Revision 14 promotes playback-proven VidBolt
+  // ahead of the evidence-free tail and moves VidRock last: its API resolves,
+  // but its CDN streams answered refused/502 and mpv exited before decoding on
+  // 2026-11-30. Movy/Rivestream/VidBolt are all playback-proven, so their
+  // relative order should be revisited only after repeated latency evidence.
+  providerPriority: ["movy", "rivestream", "vidbolt", "filesun", "vidrock"],
   // Ordering, not an allowlist: every registered anime module stays reachable.
   // `createProviderPrioritySnapshot` prepends `animeProvider`, so this array
   // holds the *rest* of the order and must not repeat the lane default.
@@ -80,14 +85,18 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   // as another tail fallback until future live sweeps earn promotion.
   // Revision 12 moves AllManga last. On 2026-11-28 the pinned build-193
   // profile still bootstrapped, and the catalog still loaded, but stream
-  // resolution stopped at a CAPTCHA before any probed stream.
+  // resolution stopped at a CAPTCHA before any probed stream. Revision 14
+  // promotes the three fallbacks that passed the 2026-11-30 full-matrix
+  // reachability sweep ahead of AnimeGG and Miruro. AnimeGG later passed mpv
+  // decode too, so its placement is about capability depth rather than absence
+  // of evidence; Miruro still has no positive playback evidence.
   animeProviderPriority: [
     "kickassanime",
-    "animegg",
-    "miruro",
     "anilight",
     "anidap",
     "animeparadise",
+    "animegg",
+    "miruro",
     "allanime",
   ],
   // Bump alongside any lane-default change above; see `providerDefaultsRevision`.
@@ -102,8 +111,12 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   // Revision 10 appends FileSuN to the series tail; the anime lane is unchanged.
   // Revision 11 appends AnimeParadise to the anime tail; the series lane is unchanged.
   // Revision 12 moves AllManga to the end of the anime fallback order.
-  // Revision 13 retires Videasy from production and drops it from shipped defaults.
-  providerDefaultsRevision: 13,
+  // Revision 13 retires Videasy from production; the anime lane is unchanged.
+  // Revision 14 promotes the three playback-proven AniLight/Anidap/AnimeParadise
+  // fallbacks ahead of AnimeGG and Miruro. AnimeGG later passed mpv decode too;
+  // it stays behind those richer subtitle/multi-source lanes rather than because
+  // it is evidence-free.
+  providerDefaultsRevision: 14,
   disabledProviders: [],
   stremioAddons: [],
   experimentalStremioAddons: false,

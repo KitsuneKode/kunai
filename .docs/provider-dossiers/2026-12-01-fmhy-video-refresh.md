@@ -202,16 +202,17 @@ That order is not evidence-optimal. Based on the latest real mpv evidence:
   dead globally.
 - `vidrock` — resolves but mpv exited before decode; weakest active evidence.
 
-Recommended target order, subject to measuring time-to-first-frame:
+Recommended safe order until repeated latency measurements exist:
 
 ```text
-vidlink → vidbolt → movy → rivestream → filesun → vidrock
+vidlink → movy → rivestream → vidbolt → filesun → vidrock
 ```
 
-PR #901 is directionally correct because it promotes VidBolt and moves VidRock
-to the tail, but it is conservative: current capability evidence justifies
-testing VidBolt immediately behind VidLink rather than behind both Movy and
-Rivestream.
+This is the revision-14 ordering PR: VidBolt moves ahead of the negative or
+inconclusive tail, while VidRock moves last. It deliberately does not reorder
+the three playback-proven Movy/Rivestream/VidBolt lanes by intuition. If repeated
+time-to-first-frame evidence shows VidBolt is faster, promote it behind VidLink
+in a later revision.
 
 ### Anime
 

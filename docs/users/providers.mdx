@@ -151,7 +151,7 @@ depends on the server and some subtitles are burned into the video.
 
 <ProviderDocSection id="vidbolt" title="VidBolt">
 
-**Adapter role:** last movies/series fallback. VidBolt enumerates server slots and quality variants, including multi-audio HLS lanes when the upstream master declares them.
+**Adapter role:** early movies/series fallback. VidBolt enumerates server slots and quality variants, including multi-audio HLS lanes when the upstream master declares them.
 
 **Config id:** `vidbolt`.
 
@@ -161,7 +161,7 @@ depends on the server and some subtitles are burned into the video.
 
 <ProviderDocSection id="filesun" title="FileSuN">
 
-**Adapter role:** final movies/series fallback. FileSuN looks the title and year up through Atlantic's public embed index and resolves the FileSuN slot's direct HLS.
+**Adapter role:** movies/series fallback. FileSuN looks the title and year up through Atlantic's public embed index and resolves the FileSuN slot's direct HLS.
 
 **Config id:** `filesun`.
 
@@ -171,7 +171,7 @@ depends on the server and some subtitles are burned into the video.
 
 <ProviderDocSection id="animeparadise" title="AnimeParadise">
 
-**Adapter role:** final anime fallback. AnimeParadise has its own AniList-mapped catalog, search, and episode list, and serves direct HLS from its media host.
+**Adapter role:** anime fallback. AnimeParadise has its own AniList-mapped catalog, search, and episode list, and serves direct HLS from its media host.
 
 **Config id:** `animeparadise`.
 
@@ -312,9 +312,17 @@ Configure order in `/settings` or `~/.config/kunai/config.json`:
 ```json
 {
   "provider": "vidlink",
-  "providerPriority": ["movy", "rivestream", "vidrock", "videasy"],
+  "providerPriority": ["movy", "rivestream", "vidbolt", "filesun", "vidrock"],
   "animeProvider": "hianime",
-  "animeProviderPriority": ["kickassanime", "animegg", "miruro", "allanime"]
+  "animeProviderPriority": [
+    "kickassanime",
+    "anilight",
+    "anidap",
+    "animeparadise",
+    "animegg",
+    "miruro",
+    "allanime"
+  ]
 }
 ```
 

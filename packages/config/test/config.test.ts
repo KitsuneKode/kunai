@@ -107,9 +107,9 @@ describe("@kunai/config parse boundary", () => {
     expect(DEFAULT_CONFIG.providerPriority).toEqual([
       "movy",
       "rivestream",
-      "vidrock",
       "vidbolt",
       "filesun",
+      "vidrock",
     ]);
   });
 
@@ -119,11 +119,11 @@ describe("@kunai/config parse boundary", () => {
     // prepends the lane default — so it must not repeat it.
     expect(DEFAULT_CONFIG.animeProviderPriority).toEqual([
       "kickassanime",
-      "animegg",
-      "miruro",
       "anilight",
       "anidap",
       "animeparadise",
+      "animegg",
+      "miruro",
       "allanime",
     ]);
     expect(DEFAULT_CONFIG.animeProviderPriority.at(-1)).toBe("allanime");
@@ -134,7 +134,7 @@ describe("@kunai/config parse boundary", () => {
     // Load migrates an inherited old default only when the on-disk revision is
     // behind this one. Changing a default without bumping it strands every user
     // who saved a setting on the previous default.
-    expect(DEFAULT_CONFIG.providerDefaultsRevision).toBe(13);
+    expect(DEFAULT_CONFIG.providerDefaultsRevision).toBe(14);
   });
 
   test("no providers are disabled by default", () => {
