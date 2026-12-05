@@ -918,18 +918,25 @@ async function handleReportIssue(container: Container): Promise<"handled"> {
   });
   if (!reportAction || reportAction === "cancel") return "handled";
   if (reportAction === "export-and-open") {
-    const { buildSupportBundleExportDiagnosticContext } =
-      await import("@/app-shell/export-local-support-bundle");
-    const written = await exportLocalSupportBundle(container, {
-      filePrefix: "kunai-diagnostics-report-",
-      prunePrefixes: ["kunai-diagnostics-report-", "kunai-support-bundle-"],
-    });
+    const [
+      { buildSupportBundleExportDiagnosticContext },
+      { readInstallManifest },
+      { detectInstallMethod },
+    ] = await Promise.all([
+      import("@/app-shell/export-local-support-bundle"),
+      import("@/services/update/install-manifest"),
+      import("@/services/update/install-method"),
+    ]);
+    const [written, manifest] = await Promise.all([
+      exportLocalSupportBundle(container, {
+        filePrefix: "kunai-diagnostics-report-",
+        prunePrefixes: ["kunai-diagnostics-report-", "kunai-support-bundle-"],
+      }),
+      readInstallManifest(),
+    ]);
     // The form's install-method dropdown is required; prefilling it from the
     // manifest saves the reporter a guess and keeps triage accurate.
-    const { readInstallManifest } = await import("@/services/update/install-manifest");
-    const { detectInstallMethod } = await import("@/services/update/install-method");
-    const installMethod =
-      (await readInstallManifest())?.method ?? detectInstallMethod({ fileExists: existsSync }).kind;
+    const installMethod = manifest?.method ?? detectInstallMethod({ fileExists: existsSync }).kind;
     const draft = buildIssueReportDraft({
       bundle: written.bundle,
       diagnosticsPath: written.fileName,
@@ -1384,9 +1391,11 @@ export async function resolveQuitWithDownloadQueue(
   }
 
   if (choice === "cancel") {
-    for (const job of container.downloadService.listActive(200)) {
-      await container.downloadService.abort(job.id);
-    }
+    await Promise.allSettled(
+      container.downloadService
+        .listActive(200)
+        .map((job) => container.downloadService.abort(job.id)),
+    );
     return "quit";
   }
 

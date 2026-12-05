@@ -172,20 +172,20 @@ async function probeStorageWritability(
     { label: "cache", path: layout.cacheDir },
   ];
 
-  const results: DoctorStorageInfo[] = [];
-  for (const target of targets) {
-    const exists = existsSync(target.path);
-    const probed = exists ? target.path : nodeDirname(target.path);
-    let writable = false;
-    try {
-      await access(probed, W_OK);
-      writable = true;
-    } catch {
-      writable = false;
-    }
-    results.push({ label: target.label, path: target.path, exists, writable });
-  }
-  return results;
+  return Promise.all(
+    targets.map(async (target) => {
+      const exists = existsSync(target.path);
+      const probed = exists ? target.path : nodeDirname(target.path);
+      let writable = false;
+      try {
+        await access(probed, W_OK);
+        writable = true;
+      } catch {
+        writable = false;
+      }
+      return { label: target.label, path: target.path, exists, writable };
+    }),
+  );
 }
 
 function pathsMatch(left: string, right: string, platform: NodeJS.Platform): boolean {
@@ -550,22 +550,23 @@ export async function buildDoctorReport(input: BuildDoctorReportInput = {}): Pro
   const launcher = await inspectLauncher(launcherPath, platform, fileExists);
 
   const versionIds = await listInstalledVersions(layout);
-  const versions: DoctorVersionInfo[] = [];
-  for (const version of versionIds) {
-    const path = versionBinaryPath(layout, version);
-    const verification = await verifyStoredVersion(layout, version);
-    versions.push({
-      version,
-      path,
-      active: loadedManifest?.activeVersion === version,
-      previous: loadedManifest?.previousVersion === version,
-      verification: verification.status,
-      ...(verification.status === "verified"
-        ? { artifactSha256: verification.metadata.artifactSha256 }
-        : {}),
-      ...("detail" in verification && verification.detail ? { detail: verification.detail } : {}),
-    });
-  }
+  const versions: DoctorVersionInfo[] = await Promise.all(
+    versionIds.map(async (version) => {
+      const path = versionBinaryPath(layout, version);
+      const verification = await verifyStoredVersion(layout, version);
+      return {
+        version,
+        path,
+        active: loadedManifest?.activeVersion === version,
+        previous: loadedManifest?.previousVersion === version,
+        verification: verification.status,
+        ...(verification.status === "verified"
+          ? { artifactSha256: verification.metadata.artifactSha256 }
+          : {}),
+        ...("detail" in verification && verification.detail ? { detail: verification.detail } : {}),
+      };
+    }),
+  );
 
   // Also surface a missing active version when the store has no matching dir.
   if (
@@ -599,13 +600,12 @@ export async function buildDoctorReport(input: BuildDoctorReportInput = {}): Pro
     }
   }
 
-  const locks: DoctorLockInfo[] = [];
-  for (const version of [...lockVersions].sort()) {
-    locks.push({
+  const locks: DoctorLockInfo[] = await Promise.all(
+    [...lockVersions].sort().map(async (version) => ({
       version,
       inspection: await inspectVersionLock(layout, version),
-    });
-  }
+    })),
+  );
 
   const transactions = [...(await listInstallTransactions(layout))];
 

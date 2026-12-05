@@ -11,7 +11,6 @@ import {
   buildTrackCapabilities,
   composeTrackPanelGroups,
   encodeCrossProviderSourceValue,
-  type TrackCapability,
   type TrackCapabilityGroup,
 } from "@/domain/playback/track-capabilities";
 import { providerPickerLanesForTitle, shellModeToProviderLane } from "@/domain/provider-lane";
@@ -79,33 +78,38 @@ async function appendCrossProviderSourceHints(
 
   if (compatible.length === 0) return groups;
 
-  const hintRows: TrackCapability[] = [];
-  for (const provider of compatible) {
-    const cached = await container.sourceInventory.get(
-      buildSourceInventoryCacheInput(
-        provider.id,
-        title,
-        episode,
-        mode,
-        config,
-        state.playbackTrackPreferences,
-      ),
-    );
-    if (!cached?.sources?.length) continue;
-    const selected = cached.streams.find((candidate) => candidate.id === cached.selectedStreamId);
-    const sourceId = selected?.sourceId ?? cached.sources[0]?.id;
-    if (!sourceId) continue;
-    const source = cached.sources.find((entry) => entry.id === sourceId);
-    hintRows.push({
-      section: "source",
-      label: source?.label ?? sourceId,
-      value: encodeCrossProviderSourceValue(provider.id, sourceId),
-      selected: false,
-      enabled: true,
-      detail: `${provider.name} · cached`,
-      risk: "normal",
-    });
-  }
+  const hintRows = (
+    await Promise.all(
+      compatible.map(async (provider) => {
+        const cached = await container.sourceInventory.get(
+          buildSourceInventoryCacheInput(
+            provider.id,
+            title,
+            episode,
+            mode,
+            config,
+            state.playbackTrackPreferences,
+          ),
+        );
+        if (!cached?.sources?.length) return null;
+        const selected = cached.streams.find(
+          (candidate) => candidate.id === cached.selectedStreamId,
+        );
+        const sourceId = selected?.sourceId ?? cached.sources[0]?.id;
+        if (!sourceId) return null;
+        const source = cached.sources.find((entry) => entry.id === sourceId);
+        return {
+          section: "source" as const,
+          label: source?.label ?? sourceId,
+          value: encodeCrossProviderSourceValue(provider.id, sourceId),
+          selected: false,
+          enabled: true,
+          detail: `${provider.name} · cached`,
+          risk: "normal" as const,
+        };
+      }),
+    )
+  ).filter((row) => row !== null);
 
   if (hintRows.length === 0) return groups;
 

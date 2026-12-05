@@ -54,13 +54,15 @@ export async function exportLocalSupportBundle(
     "kunai-support-bundle-",
     "kunai-diagnostics-export-",
   ];
-  for (const prefix of prunePrefixes) {
-    await pruneOldDiagnosticFiles({
-      dir: options.directory ?? process.cwd(),
-      prefix,
-      maxFiles: 10,
-    });
-  }
+  await Promise.all(
+    prunePrefixes.map((prefix) =>
+      pruneOldDiagnosticFiles({
+        dir: options.directory ?? process.cwd(),
+        prefix,
+        maxFiles: 10,
+      }),
+    ),
+  );
   return { ...written, bundle };
 }
 

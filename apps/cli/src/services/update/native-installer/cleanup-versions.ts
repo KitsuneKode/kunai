@@ -100,17 +100,17 @@ export async function cleanupOldVersions(
   }
 
   const versions = await listVersionDirs(layout.versionsDir);
-  const eligible: string[] = [];
-  for (const version of versions) {
-    if (await isVersionProtected(layout, version, protectedPaths)) continue;
-    eligible.push(version);
-  }
+  const protectedFlags = await Promise.all(
+    versions.map((version) => isVersionProtected(layout, version, protectedPaths)),
+  );
+  const eligible = versions.filter((_version, index) => !protectedFlags[index]);
 
   const toDelete = eligible.slice(VERSION_RETENTION_COUNT);
-  for (const version of toDelete) {
-    const dir = join(layout.versionsDir, version);
-    await rm(dir, { recursive: true, force: true }).catch(() => {});
-  }
+  await Promise.all(
+    toDelete.map((version) =>
+      rm(join(layout.versionsDir, version), { recursive: true, force: true }).catch(() => {}),
+    ),
+  );
 
   await cleanupOrphanStaging(layout);
   await cleanupTempInstallFiles(layout);
@@ -120,22 +120,25 @@ export async function cleanupOldVersions(
 async function cleanupOrphanStaging(layout: InstallLayoutPaths): Promise<void> {
   if (!existsSync(layout.stagingRoot)) return;
   const oneHourAgo = Date.now() - 3_600_000;
-  for (const entry of await readdir(layout.stagingRoot).catch(() => [] as string[])) {
-    const path = join(layout.stagingRoot, entry);
-    try {
-      const s = await stat(path);
-      // Age is the ONLY safe gate here. `cleanupOldVersions` runs fire-and-forget
-      // and from other processes, and a live install's staging dir is empty between
-      // `mkdir -p` and its first write — deleting empty dirs on sight would race it
-      // away. Successful and failed installs already prune themselves eagerly via
-      // `removeStagingAndPruneParents`, so this pass only reclaims true orphans.
-      if (s.mtimeMs < oneHourAgo) {
-        await rm(path, { recursive: true, force: true });
+  const stagingEntries = await readdir(layout.stagingRoot).catch(() => [] as string[]);
+  await Promise.all(
+    stagingEntries.map(async (entry) => {
+      const path = join(layout.stagingRoot, entry);
+      try {
+        const s = await stat(path);
+        // Age is the ONLY safe gate here. `cleanupOldVersions` runs fire-and-forget
+        // and from other processes, and a live install's staging dir is empty between
+        // `mkdir -p` and its first write — deleting empty dirs on sight would race it
+        // away. Successful and failed installs already prune themselves eagerly via
+        // `removeStagingAndPruneParents`, so this pass only reclaims true orphans.
+        if (s.mtimeMs < oneHourAgo) {
+          await rm(path, { recursive: true, force: true });
+        }
+      } catch {
+        // ignore
       }
-    } catch {
-      // ignore
-    }
-  }
+    }),
+  );
   // `rmdir` only succeeds when empty, so this cannot disturb an in-flight install.
   await rmdir(layout.stagingRoot).catch(() => {});
 }
@@ -146,10 +149,11 @@ async function cleanupTempInstallFiles(layout: InstallLayoutPaths): Promise<void
     const canonical = parseCanonicalVersion(version);
     if (!canonical) continue;
     const dir = join(layout.versionsDir, canonical);
-    for (const entry of await readdir(dir).catch(() => [] as string[])) {
-      if (entry.includes(".tmp.")) {
-        await rm(join(dir, entry), { force: true }).catch(() => {});
-      }
-    }
+    const tmpEntries = (await readdir(dir).catch(() => [] as string[])).filter((entry) =>
+      entry.includes(".tmp."),
+    );
+    await Promise.all(
+      tmpEntries.map((entry) => rm(join(dir, entry), { force: true }).catch(() => {})),
+    );
   }
 }

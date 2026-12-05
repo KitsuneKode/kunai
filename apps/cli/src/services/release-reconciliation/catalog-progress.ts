@@ -56,21 +56,24 @@ export async function loadCatalogProgress(
     ];
   });
 
-  const tmdbProgress: CatalogProgressResult[] = [];
-  for (const candidate of tmdb) {
-    if (workSignal.aborted || !candidate.anchorSeason) break;
-    const result = await catalog.getSeriesReleaseProgress(
-      {
-        source: "tmdb",
-        titleId: candidate.catalogId,
-        titleName: candidate.title,
-        type: "series",
-        season: candidate.anchorSeason,
-      },
-      workSignal,
-    );
-    if (result) tmdbProgress.push({ candidate, ...result });
-  }
+  const tmdbProgress = (
+    await Promise.all(
+      tmdb.map(async (candidate) => {
+        if (workSignal.aborted || !candidate.anchorSeason) return null;
+        const result = await catalog.getSeriesReleaseProgress(
+          {
+            source: "tmdb",
+            titleId: candidate.catalogId,
+            titleName: candidate.title,
+            type: "series",
+            season: candidate.anchorSeason,
+          },
+          workSignal,
+        );
+        return result ? { candidate, ...result } : null;
+      }),
+    )
+  ).filter((entry): entry is CatalogProgressResult => entry !== null);
 
   return [...anilistProgress, ...tmdbProgress];
 }

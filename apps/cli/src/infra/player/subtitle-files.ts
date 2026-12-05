@@ -122,9 +122,7 @@ export class SubtitleFiles {
     this.abort.abort();
     this.joiner.clear();
     await Promise.allSettled(this.inFlight);
-    for (const path of this.paths.values()) {
-      await unlink(path).catch(() => {});
-    }
+    await Promise.all([...this.paths.values()].map((path) => unlink(path).catch(() => {})));
     this.paths.clear();
     if (this.dirPromise) {
       const dir = await this.dirPromise.catch(() => null);
