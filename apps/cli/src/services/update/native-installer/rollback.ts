@@ -154,43 +154,45 @@ export async function listRollbackCandidates(
 ): Promise<readonly RollbackCandidate[]> {
   const manifest = await readInstallManifest(layout.configDir);
   const versions = await listInstalledVersions(layout);
-  const candidates: RollbackCandidate[] = [];
+  const candidates = (
+    await Promise.all(
+      versions.map(async (version) => {
+        // Payloads too old to infer their profile can never be rollback targets.
+        if (!canActivateProfileVersion(layout, version)) return null;
+        const verification = await verifyStoredVersion(layout, version);
+        if (verification.status !== "verified") return null;
 
-  for (const version of versions) {
-    // Payloads too old to infer their profile can never be rollback targets.
-    if (!canActivateProfileVersion(layout, version)) continue;
-    const verification = await verifyStoredVersion(layout, version);
-    if (verification.status !== "verified") continue;
+        const lock = await inspectVersionLock(layout, version);
+        if (lock.status === "active") return null;
 
-    const lock = await inspectVersionLock(layout, version);
-    if (lock.status === "active") continue;
-
-    candidates.push({
-      version,
-      versionPath: versionBinaryPath(layout, version),
-      target: verification.metadata.target,
-      artifactName: verification.metadata.artifactName,
-      artifactSha256: verification.metadata.artifactSha256,
-      sizeBytes: verification.metadata.sizeBytes,
-      sourceUrl: verification.metadata.sourceUrl,
-      ...(verification.metadata.archiveName
-        ? { archiveName: verification.metadata.archiveName }
-        : {}),
-      ...(verification.metadata.archiveSha256
-        ? { archiveSha256: verification.metadata.archiveSha256 }
-        : {}),
-      ...(verification.metadata.archiveSizeBytes !== undefined
-        ? { archiveSizeBytes: verification.metadata.archiveSizeBytes }
-        : {}),
-      ...(verification.metadata.archiveSourceUrl
-        ? { archiveSourceUrl: verification.metadata.archiveSourceUrl }
-        : {}),
-      installedAt: verification.metadata.installedAt,
-      active: manifest?.activeVersion === version,
-      previous: manifest?.previousVersion === version,
-      lockStatus: lock.status === "stale" ? "stale" : "missing",
-    });
-  }
+        return {
+          version,
+          versionPath: versionBinaryPath(layout, version),
+          target: verification.metadata.target,
+          artifactName: verification.metadata.artifactName,
+          artifactSha256: verification.metadata.artifactSha256,
+          sizeBytes: verification.metadata.sizeBytes,
+          sourceUrl: verification.metadata.sourceUrl,
+          ...(verification.metadata.archiveName
+            ? { archiveName: verification.metadata.archiveName }
+            : {}),
+          ...(verification.metadata.archiveSha256
+            ? { archiveSha256: verification.metadata.archiveSha256 }
+            : {}),
+          ...(verification.metadata.archiveSizeBytes !== undefined
+            ? { archiveSizeBytes: verification.metadata.archiveSizeBytes }
+            : {}),
+          ...(verification.metadata.archiveSourceUrl
+            ? { archiveSourceUrl: verification.metadata.archiveSourceUrl }
+            : {}),
+          installedAt: verification.metadata.installedAt,
+          active: manifest?.activeVersion === version,
+          previous: manifest?.previousVersion === version,
+          lockStatus: lock.status === "stale" ? "stale" : "missing",
+        };
+      }),
+    )
+  ).filter((candidate): candidate is RollbackCandidate => candidate !== null);
 
   return candidates;
 }

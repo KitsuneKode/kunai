@@ -57,11 +57,8 @@ const skipBudget = process.argv.includes("--no-budget");
 async function assetBytes(): Promise<number> {
   if (!existsSync(ASSETS)) return 0;
   const names = await readdir(ASSETS);
-  let total = 0;
-  for (const name of names) {
-    total += (await stat(join(ASSETS, name))).size;
-  }
-  return total;
+  const sizes = await Promise.all(names.map((name) => stat(join(ASSETS, name)).then((st) => st.size)));
+  return sizes.reduce((total, size) => total + size, 0);
 }
 
 async function cleanNpmDistArtifacts(): Promise<void> {

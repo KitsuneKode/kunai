@@ -245,12 +245,11 @@ export function createContainerMediaActionRouter(
     details: options.details,
     notifications: {
       dismissByItem: async (item) => {
-        for (const notice of container.notificationService.listActive()) {
-          const parsed = parseNotificationItemJson(notice.itemJson);
-          if (parsed?.titleId === item.titleId) {
-            await container.notificationService.dismiss(notice.dedupKey);
-          }
-        }
+        const dismissals = container.notificationService
+          .listActive()
+          .filter((notice) => parseNotificationItemJson(notice.itemJson)?.titleId === item.titleId)
+          .map((notice) => container.notificationService.dismiss(notice.dedupKey));
+        await Promise.all(dismissals);
       },
     },
   });

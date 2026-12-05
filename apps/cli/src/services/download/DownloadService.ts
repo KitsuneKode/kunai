@@ -469,31 +469,33 @@ export class DownloadService {
    * repair it in place instead.
    */
   async repairArtifactMetadata(jobIds: readonly string[]): Promise<number> {
-    let repaired = 0;
-    for (const jobId of jobIds) {
-      if (this.shutdownRequested) break;
-      const job = this.deps.repo.get(jobId);
-      if (!job?.outputPath) continue;
-      try {
-        const validation = await this.validateCompletedArtifact(job.outputPath);
-        const updatedAt = new Date().toISOString();
-        if (job.fileSize !== validation.fileSize) {
-          this.deps.repo.updateFileSize(jobId, validation.fileSize, updatedAt);
+    if (this.shutdownRequested) return 0;
+    const repairs = await Promise.all(
+      jobIds.map(async (jobId) => {
+        const job = this.deps.repo.get(jobId);
+        if (!job?.outputPath) return 0;
+        try {
+          const validation = await this.validateCompletedArtifact(job.outputPath);
+          const updatedAt = new Date().toISOString();
+          if (job.fileSize !== validation.fileSize) {
+            this.deps.repo.updateFileSize(jobId, validation.fileSize, updatedAt);
+          }
+          if (validation.durationMs !== undefined && job.durationMs !== validation.durationMs) {
+            this.deps.repo.updateOfflineMetadata(
+              jobId,
+              { durationMs: validation.durationMs },
+              updatedAt,
+            );
+            return 1;
+          }
+        } catch {
+          // A file that cannot be probed is a broken artifact, not a metadata
+          // gap; the artifact-status sweep owns that case and re-downloads it.
         }
-        if (validation.durationMs !== undefined && job.durationMs !== validation.durationMs) {
-          this.deps.repo.updateOfflineMetadata(
-            jobId,
-            { durationMs: validation.durationMs },
-            updatedAt,
-          );
-          repaired += 1;
-        }
-      } catch {
-        // A file that cannot be probed is a broken artifact, not a metadata
-        // gap; the artifact-status sweep owns that case and re-downloads it.
-      }
-    }
-    return repaired;
+        return 0;
+      }),
+    );
+    return repairs.reduce((total, repaired) => total + repaired, 0);
   }
 
   getEnqueueEligibility(): DownloadEnqueueEligibility {
@@ -735,35 +737,40 @@ export class DownloadService {
     let stillRepairable = 0;
     let failed = 0;
 
-    for (const job of jobs) {
-      try {
-        await this.repairSidecars(job);
-        const refreshed = this.deps.repo.get(job.id);
-        if (refreshed?.status === "completed" || refreshed?.status === "completed-with-notes") {
-          repaired += 1;
-        } else if (refreshed?.status === "repairable") {
-          stillRepairable += 1;
-        } else {
-          failed += 1;
-        }
-      } catch (error) {
-        failed += 1;
-        const message = error instanceof Error ? error.message : String(error);
-        this.deps.logger.warn("Download sidecar repair failed", {
-          jobId: job.id,
-          error: message,
-        });
-        this.deps.diagnostics?.record({
-          category: "download",
-          level: "warn",
-          operation: "download.artifact.repairable",
-          message: "Download sidecar repair failed",
-          context: {
+    const outcomes = await Promise.all(
+      jobs.map(async (job) => {
+        try {
+          await this.repairSidecars(job);
+          const refreshed = this.deps.repo.get(job.id);
+          if (refreshed?.status === "completed" || refreshed?.status === "completed-with-notes") {
+            return "repaired" as const;
+          }
+          if (refreshed?.status === "repairable") return "stillRepairable" as const;
+          return "failed" as const;
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          this.deps.logger.warn("Download sidecar repair failed", {
             jobId: job.id,
             error: message,
-          },
-        });
-      }
+          });
+          this.deps.diagnostics?.record({
+            category: "download",
+            level: "warn",
+            operation: "download.artifact.repairable",
+            message: "Download sidecar repair failed",
+            context: {
+              jobId: job.id,
+              error: message,
+            },
+          });
+          return "failed" as const;
+        }
+      }),
+    );
+    for (const outcome of outcomes) {
+      if (outcome === "repaired") repaired += 1;
+      else if (outcome === "stillRepairable") stillRepairable += 1;
+      else failed += 1;
     }
 
     this.deps.diagnostics?.record({

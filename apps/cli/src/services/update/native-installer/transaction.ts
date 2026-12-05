@@ -160,13 +160,15 @@ export async function listInstallTransactions(
   if (!existsSync(layout.transactionsDir)) return [];
   // SAFETY: readdir failure recovers as an empty listing of .json names.
   const entries = await readdir(layout.transactionsDir).catch(() => [] as string[]);
-  const records: InstallTransactionRecord[] = [];
-  for (const entry of entries) {
-    if (!entry.endsWith(".json")) continue;
-    const id = entry.slice(0, -".json".length);
-    const inspection = await inspectInstallTransaction(layout, id);
-    if (inspection.status === "present") records.push(inspection.record);
-  }
+  const jsonIds = entries
+    .filter((entry) => entry.endsWith(".json"))
+    .map((entry) => entry.slice(0, -".json".length));
+  const inspections = await Promise.all(
+    jsonIds.map((id) => inspectInstallTransaction(layout, id)),
+  );
+  const records = inspections.flatMap((inspection) =>
+    inspection.status === "present" ? [inspection.record] : [],
+  );
   return records.sort((a, b) => a.startedAt.localeCompare(b.startedAt));
 }
 
