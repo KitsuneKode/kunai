@@ -274,7 +274,13 @@ export function compileBinaryBuildOptions(
     },
   } as BunBuildOptions;
   if (bytecode) {
-    return { ...base, bytecode: true, format: "esm" };
+    return {
+      ...base,
+      bytecode: true,
+      format: "esm",
+      // Keep the startup win while leaving more room beneath the binary budget.
+      ...(target.triple === "bun-linux-x64" ? { bytecodeDepth: 2 } : {}),
+    };
   }
   return base;
 }

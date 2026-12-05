@@ -279,6 +279,11 @@ Overlay behavior should stay disciplined:
 
 ### Routed surfaces mount before they load
 
+`--offline` seeds the Library overlay before Ink mounts, so the first frame
+opens at the requested destination. An explicitly requested setup wizard
+keeps priority. Startup maintenance and history identity backfill wait for
+Ink to flush its first frame before entering the background scheduler.
+
 A surface that owns a route must exist before its I/O starts. The calendar is the reference
 implementation:
 
@@ -543,6 +548,11 @@ Autoplay and next/previous actions should follow real episode availability from 
 
 ## Visual And Motion Rules
 
+- fullscreen text and cell-based graphics use incremental Ink rendering with
+  a 60 FPS ceiling. Plain output and independently painted graphics use their
+  existing repaint paths
+- companion text is readable on the first frame. Brief reactions animate its
+  adjacent mark and stop their timers when they settle
 - polish should support comprehension, not distract from it
 - use subtle transitions for overlays, loaders, and status changes
 - keep motion interruptible and cheap

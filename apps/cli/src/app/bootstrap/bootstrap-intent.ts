@@ -1,4 +1,5 @@
 import { catalogExternalIds } from "@/app/bootstrap/catalog-ids";
+import { sanitizeTerminalText } from "@/domain/text-display";
 import { directIdTitleName } from "@/domain/types";
 import type { TitleInfo } from "@/domain/types";
 import type { CatalogNs } from "@kunai/types";
@@ -36,6 +37,22 @@ export type BootstrapLog =
       readonly namespace: string;
       readonly lane: "anime" | "youtube";
     };
+
+type BootstrapWarning = Exclude<BootstrapLog, { kind: "search" | "direct-title" }>;
+
+export function formatBootstrapWarning(entry: BootstrapWarning): string {
+  const id = sanitizeTerminalText(entry.id);
+  switch (entry.kind) {
+    case "anime-id-unsupported":
+      return `-i/--id is ignored in anime mode (${id}). Search by title or use a namespaced anime ID.`;
+    case "id-without-type":
+      return `-i/--id needs -t movie|series, so ${id} is ignored.`;
+    case "id-unknown-namespace":
+      return `Unknown ID namespace in ${id}. Use anilist:, mal:, tmdb:, youtube:, or a bare TMDB ID.`;
+    case "id-lane-conflict":
+      return `Ignored ${id}. The ${entry.namespace}: namespace conflicts with the selected media lane.`;
+  }
+}
 
 export interface BootstrapArgs {
   readonly search?: string;
@@ -201,9 +218,11 @@ export function formatBootstrapPlan(input: BootstrapPlanInput): readonly string[
   lines.push(`  surface:     ${input.route ?? (input.setup ? "setup" : "search")}`);
 
   if (intent.directTitle) {
-    lines.push(`  title:       ${intent.directTitle.id} (${intent.directTitle.type})`);
+    lines.push(
+      `  title:       ${sanitizeTerminalText(intent.directTitle.id)} (${intent.directTitle.type})`,
+    );
   } else if (intent.query) {
-    lines.push(`  query:       ${intent.query}`);
+    lines.push(`  query:       ${sanitizeTerminalText(intent.query)}`);
   } else {
     lines.push("  query:       (none — opens the shell)");
   }
@@ -224,11 +243,8 @@ export function formatBootstrapPlan(input: BootstrapPlanInput): readonly string[
   // Surface the same drops the launch path reports, so a dry run explains why a
   // flag will be ignored instead of leaving the user to discover it at runtime.
   for (const entry of intent.logs) {
-    if (entry.kind === "anime-id-unsupported") {
-      lines.push(`  warning:     -i/--id is ignored in anime mode (${entry.id})`);
-    }
-    if (entry.kind === "id-without-type") {
-      lines.push(`  warning:     -i/--id needs -t movie|series, so ${entry.id} is ignored`);
+    if (entry.kind !== "search" && entry.kind !== "direct-title") {
+      lines.push(`  warning:     ${formatBootstrapWarning(entry)}`);
     }
   }
 

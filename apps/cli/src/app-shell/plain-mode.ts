@@ -8,9 +8,10 @@
 //   - Explicit words for selection, focus, active tabs, toggles, progress, and states
 //
 // Activation precedence:
-//   1. `KUNAI_PLAIN` env var (per-run override: `1`/`true`/`yes`/`on` enables;
+//   1. Ink's screen-reader mode or a dumb terminal.
+//   2. `KUNAI_PLAIN` env var (per-run override: `1`/`true`/`yes`/`on` enables;
 //      `0`/`false`/`off`/`no` explicitly disables even if config enables it)
-//   2. Live config / session override (`--plain` launch flag or `config.plainMode`)
+//   3. Live config / session override (`--plain` launch flag or `config.plainMode`)
 
 const OFF_VALUES = new Set(["0", "false", "off", "no"]);
 
@@ -24,9 +25,13 @@ export function setPlainModePreferenceSource(source: () => boolean): void {
   preferenceSource = source;
 }
 
-/** Whether `KUNAI_PLAIN` is explicitly set to a non-empty value in the env. */
+export function terminalRequiresPlainMode(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.INK_SCREEN_READER === "true" || env.TERM === "dumb";
+}
+
+/** Whether terminal or environment settings take precedence over the preference. */
 export function plainModeEnvOverridden(env: NodeJS.ProcessEnv = process.env): boolean {
-  return (env.KUNAI_PLAIN ?? "").trim() !== "";
+  return terminalRequiresPlainMode(env) || (env.KUNAI_PLAIN ?? "").trim() !== "";
 }
 
 /**
@@ -34,10 +39,14 @@ export function plainModeEnvOverridden(env: NodeJS.ProcessEnv = process.env): bo
  * Read on every render rather than cached at module load so toggling in
  * Settings or changing `process.env.KUNAI_PLAIN` in tests applies immediately.
  */
-export function plainModeEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+export function plainModeEnabled(
+  env: NodeJS.ProcessEnv = process.env,
+  preference: () => boolean = preferenceSource,
+): boolean {
+  if (terminalRequiresPlainMode(env)) return true;
   const raw = env.KUNAI_PLAIN?.trim().toLowerCase() ?? "";
   if (raw !== "") return !OFF_VALUES.has(raw);
-  return preferenceSource();
+  return preference();
 }
 
 // ── Shared plain-mode presentation vocabulary ────────────────────────────────

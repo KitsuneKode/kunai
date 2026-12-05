@@ -1,14 +1,12 @@
 import { describe, expect, test } from "bun:test";
 
-import {
-  launchShellWithPostPaintStartupWork,
-  schedulePostPaintStartupWork,
-} from "@/app/bootstrap/post-paint-startup-work";
+import { schedulePostPaintStartupWork } from "@/app/bootstrap/post-paint-startup-work";
 import { BackgroundWorkScheduler } from "@/services/background/BackgroundWorkScheduler";
 
 describe("post-paint startup work", () => {
   test("runs storage then cleanup after separate post-shell yields at production concurrency", async () => {
     const order: string[] = [];
+    const firstFrame = Promise.withResolvers<void>();
     const releaseYield: Array<() => void> = [];
     let markCleanupYieldStarted!: () => void;
     const cleanupYieldStarted = new Promise<void>((resolve) => {
@@ -16,10 +14,9 @@ describe("post-paint startup work", () => {
     });
     const scheduler = new BackgroundWorkScheduler({ maxConcurrent: 2 });
 
-    const drain = launchShellWithPostPaintStartupWork({
+    const drain = schedulePostPaintStartupWork({
       scheduler,
-      launchShell: () => order.push("shell-launched"),
-      recordShellMounted: () => order.push("shell-mounted"),
+      firstFrame: firstFrame.promise,
       yieldToPaint: () => {
         const task = releaseYield.length === 0 ? "storage" : "cleanup";
         order.push(`yielded-${task}`);
@@ -44,22 +41,17 @@ describe("post-paint startup work", () => {
       ],
     });
 
+    expect(order).toEqual([]);
+    firstFrame.resolve();
     await Promise.resolve();
-    expect(order).toEqual(["shell-launched", "shell-mounted", "yielded-storage"]);
+    await Promise.resolve();
+    expect(order).toEqual(["yielded-storage"]);
     releaseYield[0]?.();
     await cleanupYieldStarted;
-    expect(order).toEqual([
-      "shell-launched",
-      "shell-mounted",
-      "yielded-storage",
-      "storage-maintenance",
-      "yielded-cleanup",
-    ]);
+    expect(order).toEqual(["yielded-storage", "storage-maintenance", "yielded-cleanup"]);
     releaseYield[1]?.();
     await drain;
     expect(order).toEqual([
-      "shell-launched",
-      "shell-mounted",
       "yielded-storage",
       "storage-maintenance",
       "yielded-cleanup",
