@@ -411,40 +411,49 @@ async function maybeRunDownloadMode(
   // resolve the catalog: a `-i/--id` launch wrote its placeholder into the job,
   // the offline library, and the file name on disk. Only a placeholder pays for
   // the lookup, and a failure leaves the title as it was.
-  const { fetchTitleDetail } = await import("@/services/catalog/TitleDetailService");
-  const { resolvePlaceholderTitle } = await import("@/app/bootstrap/resolve-placeholder-title");
+  const [{ fetchTitleDetail }, { resolvePlaceholderTitle }] = await Promise.all([
+    import("@/services/catalog/TitleDetailService"),
+    import("@/app/bootstrap/resolve-placeholder-title"),
+  ]);
   const downloadTitle = await resolvePlaceholderTitle(searchResult.value, {
     fetchDetail: fetchTitleDetail,
   });
 
-  const { DownloadOnlyPhase } = await import("@/app/playback/DownloadOnlyPhase");
-  const result = await new DownloadOnlyPhase({
-    prepareConfirmedTitle: async (title, context) => {
-      const state = context.container.stateManager.getState();
-      if (state.mode !== "anime") return title;
-      const selected =
-        state.searchResults.find((candidate) => candidate.id === title.id) ??
-        searchResultFromTitle(title);
-      const { mapAnimeDiscoveryResultToProviderNative } =
-        await import("@/app/discover/anime-provider-mapping");
-      const { chooseSearchResultTitle } = await import("@/app/search/browse-option-mappers");
-      const { titleInfoFromSearchResult } = await import("@/app/bootstrap/title-info");
-      const mapped = await mapAnimeDiscoveryResultToProviderNative(selected, {
-        mode: state.mode,
-        providerId: state.provider,
-        animeLanguageProfile: context.container.config.animeLanguageProfile,
-        providerRegistry: context.container.providerRegistry,
-        signal: context.signal,
-      });
-      return titleInfoFromSearchResult(
-        mapped,
-        chooseSearchResultTitle(mapped, context.container.config.animeTitlePreference),
-      );
-    },
-  }).execute(
-    { title: downloadTitle, outputDirectory: args.downloadPath },
-    { container, signal: new AbortController().signal },
-  );
+  const result = await (async () => {
+    const { DownloadOnlyPhase } = await import("@/app/playback/DownloadOnlyPhase");
+    return new DownloadOnlyPhase({
+      prepareConfirmedTitle: async (title, context) => {
+        const state = context.container.stateManager.getState();
+        if (state.mode !== "anime") return title;
+        const selected =
+          state.searchResults.find((candidate) => candidate.id === title.id) ??
+          searchResultFromTitle(title);
+        const [
+          { mapAnimeDiscoveryResultToProviderNative },
+          { chooseSearchResultTitle },
+          { titleInfoFromSearchResult },
+        ] = await Promise.all([
+          import("@/app/discover/anime-provider-mapping"),
+          import("@/app/search/browse-option-mappers"),
+          import("@/app/bootstrap/title-info"),
+        ]);
+        const mapped = await mapAnimeDiscoveryResultToProviderNative(selected, {
+          mode: state.mode,
+          providerId: state.provider,
+          animeLanguageProfile: context.container.config.animeLanguageProfile,
+          providerRegistry: context.container.providerRegistry,
+          signal: context.signal,
+        });
+        return titleInfoFromSearchResult(
+          mapped,
+          chooseSearchResultTitle(mapped, context.container.config.animeTitlePreference),
+        );
+      },
+    }).execute(
+      { title: downloadTitle, outputDirectory: args.downloadPath },
+      { container, signal: new AbortController().signal },
+    );
+  })();
   if (result.status === "error") {
     console.error(`Download queue failed: ${result.error.message}`);
     process.exitCode = 1;
@@ -861,10 +870,11 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
   // The acquisition promise is tracked so coordinated shutdown can await it
   // before releasing — a late lock must never survive the process.
   lifetimeLockReady = (async () => {
-    const { lockCurrentVersion, cleanupOldVersions } =
-      await import("./services/update/native-installer");
-    const { migrateInstallManifestAtStartup, readInstallManifest } =
-      await import("./services/update/install-manifest");
+    const [{ lockCurrentVersion, cleanupOldVersions }, { migrateInstallManifestAtStartup, readInstallManifest }] =
+      await Promise.all([
+        import("./services/update/native-installer"),
+        import("./services/update/install-manifest"),
+      ]);
     await migrateInstallManifestAtStartup();
     const manifest = await readInstallManifest();
     if (manifest?.method === "binary" || manifest?.versionedPath) {

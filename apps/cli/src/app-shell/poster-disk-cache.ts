@@ -72,16 +72,18 @@ async function pruneCache(dir: string): Promise<void> {
   let entries: { name: string; size: number; mtimeMs: number }[];
   try {
     const names = await readdir(dir);
-    entries = [];
-    for (const name of names) {
-      if (!name.endsWith(".poster")) continue;
-      try {
-        const st = await stat(join(dir, name));
-        if (st.isFile()) entries.push({ name, size: st.size, mtimeMs: st.mtimeMs });
-      } catch {
-        continue;
-      }
-    }
+    const posterNames = names.filter((name) => name.endsWith(".poster"));
+    const stats = await Promise.all(
+      posterNames.map(async (name) => {
+        try {
+          const st = await stat(join(dir, name));
+          return st.isFile() ? { name, size: st.size, mtimeMs: st.mtimeMs } : null;
+        } catch {
+          return null;
+        }
+      }),
+    );
+    entries = stats.filter((entry): entry is NonNullable<typeof entry> => entry !== null);
   } catch {
     return;
   }

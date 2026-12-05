@@ -73,9 +73,9 @@ export function GlimmerLabel({
       {chars.map((char, index) => {
         const distance = Math.abs(index - head);
         const color = distance === 0 ? highlight : distance === 1 ? palette.text : palette.muted;
+        const key = chars.slice(0, index);
         return (
-          // eslint-disable-next-line react/no-array-index-key -- fixed label, stable order
-          <Text key={`g-${index}`} color={color} bold={distance <= 1}>
+          <Text key={key.length > 0 ? key : "head"} color={color} bold={distance <= 1}>
             {char}
           </Text>
         );

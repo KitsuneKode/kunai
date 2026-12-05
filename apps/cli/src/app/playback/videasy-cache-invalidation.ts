@@ -18,8 +18,10 @@ export async function invalidateVideasyProviderCaches(input: {
     }
   }
 
-  const removedVideasy = await input.sourceInventory.deleteByProvider("videasy");
-  const removedVidking = await input.sourceInventory.deleteByProvider("vidking");
+  const [removedVideasy, removedVidking] = await Promise.all([
+    input.sourceInventory.deleteByProvider("videasy"),
+    input.sourceInventory.deleteByProvider("vidking"),
+  ]);
 
   input.diagnostics?.record({
     category: "cache",

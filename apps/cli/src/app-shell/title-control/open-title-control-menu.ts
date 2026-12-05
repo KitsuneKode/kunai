@@ -210,12 +210,14 @@ export async function pickTitleControlShellAction(
     return null;
   }
 
-  const { openListShell } = await import("@/app-shell/ink-shell");
-  // Import from the defining module, not the `workflows` barrel. The barrel
-  // re-exports history/picker/setup/shell workflows, so reaching it for this
-  // one helper pulled in shell-workflows.ts -- 110 KiB, the second-largest
-  // first-party input in the bundle -- on the first menu open.
-  const { buildPickerActionContext } = await import("@/app-shell/pickers");
+  const [{ openListShell }, { buildPickerActionContext }] = await Promise.all([
+    import("@/app-shell/ink-shell"),
+    // Import from the defining module, not the `workflows` barrel. The barrel
+    // re-exports history/picker/setup/shell workflows, so reaching it for this
+    // one helper pulled in shell-workflows.ts -- 110 KiB, the second-largest
+    // first-party input in the bundle -- on the first menu open.
+    import("@/app-shell/pickers"),
+  ]);
 
   let expanded = new Set<TitleControlMenuGroupId>();
   while (true) {
