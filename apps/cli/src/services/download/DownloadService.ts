@@ -33,7 +33,7 @@ import {
 } from "@/services/offline/offline-artwork-cache";
 import type { ConfigService } from "@/services/persistence/ConfigService";
 import { fetchRemoteSubtitle } from "@/services/playback/remote-subtitle-download";
-import { isStremioAddonProviderId } from "@kunai/providers";
+import { isStremioAddonProviderId } from "@kunai/providers/light";
 import {
   buildYoutubeYtdlProfile,
   getYoutubeProviderConfig,

@@ -22,7 +22,7 @@ import {
   verifySignedProviderManifest,
   type ProviderHotfixManifest,
   type SignedProviderManifestEnvelope,
-} from "@kunai/providers";
+} from "@kunai/providers/light";
 import { isJsonNumber, isJsonObject, isJsonString, type JsonValue } from "@kunai/types";
 
 import { fetchManifestResponse, releaseUnreadBody, type ManifestFetch } from "./manifest-fetch";
@@ -790,8 +790,6 @@ function mergeLanePriority(
   }
   return result;
 }
-
-export { getActiveProviderHotfixManifest, setActiveProviderHotfixManifest } from "@kunai/providers";
 
 export function applyHotfixToProviderBootstrap(
   priority: ProviderPriorityInput,

@@ -537,6 +537,7 @@ test("ProviderEngine falls back after a provider returns an exhausted empty resu
     code: "not-found",
     message: "empty provider had no streams",
   });
+  expect(resolved.result?.healthDelta?.resolveMs).toEqual(expect.any(Number));
 });
 
 test("ProviderEngine never invokes an incompatible fallback candidate", async () => {

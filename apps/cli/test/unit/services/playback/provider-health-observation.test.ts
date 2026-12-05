@@ -143,4 +143,19 @@ describe("computeProviderHealthUpdate", () => {
     expect(update.medianResolveMs).toBe(1234);
     expect(update.checkedAt).toBe(at);
   });
+
+  test("does not wipe stored resolve latency when a delta omits resolveMs", () => {
+    const withLatency = computeProviderHealthUpdate(undefined, {
+      providerId: "p",
+      outcome: "success",
+      at,
+      resolveMs: 900,
+    });
+    const without = computeProviderHealthUpdate(withLatency, {
+      providerId: "p",
+      outcome: "failure",
+      at,
+    });
+    expect(without.medianResolveMs).toBe(900);
+  });
 });

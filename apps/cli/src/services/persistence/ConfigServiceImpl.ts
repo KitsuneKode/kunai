@@ -19,7 +19,7 @@ import {
   retiredProductionProviderFieldsChanged,
   type StremioAddonConfigEntry,
 } from "@kunai/config";
-import { migrateLegacyProviderId } from "@kunai/providers";
+import { migrateLegacyProviderId } from "@kunai/providers/light";
 import { normalizeRelayBaseUrl as normalizeRelayBaseUrlValue } from "@kunai/relay";
 import {
   isJsonObject,

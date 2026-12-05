@@ -5,7 +5,6 @@ import {
   loadCachedProviderHotfixManifest,
   providerManifestBackupPath,
   rollbackCachedProviderHotfixManifest,
-  setActiveProviderHotfixManifest,
   type ManifestFetch,
 } from "@/services/providers/provider-hotfix-manifest";
 import {
@@ -13,6 +12,7 @@ import {
   type ExpiryScheduler,
 } from "@/services/providers/provider-registry-hotfix";
 import type { ProviderPriorityInput } from "@kunai/core";
+import { setActiveProviderHotfixManifest } from "@kunai/providers/light";
 
 export interface ProviderDefinitionsPriorityContainer {
   readonly config: { readonly getRaw: () => ReturnType<Container["config"]["getRaw"]> };

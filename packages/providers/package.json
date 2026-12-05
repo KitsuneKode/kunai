@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./light": "./src/light.ts",
     "./allmanga": "./src/allmanga/direct.ts",
     "./allmanga/crypto": "./src/allmanga/crypto.ts",
     "./anidap": "./src/anidap/direct.ts",
@@ -19,6 +20,7 @@
     "./rivestream": "./src/rivestream/direct.ts",
     "./stremio-addon": "./src/stremio-addon/index.ts",
     "./videasy": "./src/videasy/index.ts",
+    "./videasy/flavors": "./src/videasy/flavors.ts",
     "./vidlink": "./src/vidlink/direct.ts",
     "./vidbolt": "./src/vidbolt/direct.ts",
     "./movy": "./src/movy/direct.ts",
