@@ -163,9 +163,7 @@ export async function listInstallTransactions(
   const jsonIds = entries
     .filter((entry) => entry.endsWith(".json"))
     .map((entry) => entry.slice(0, -".json".length));
-  const inspections = await Promise.all(
-    jsonIds.map((id) => inspectInstallTransaction(layout, id)),
-  );
+  const inspections = await Promise.all(jsonIds.map((id) => inspectInstallTransaction(layout, id)));
   const records = inspections.flatMap((inspection) =>
     inspection.status === "present" ? [inspection.record] : [],
   );

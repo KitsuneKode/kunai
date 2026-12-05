@@ -495,7 +495,7 @@ export class DownloadService {
         return 0;
       }),
     );
-    return repairs.reduce((total, repaired) => total + repaired, 0);
+    return repairs.reduce((total: number, repaired) => total + repaired, 0);
   }
 
   getEnqueueEligibility(): DownloadEnqueueEligibility {

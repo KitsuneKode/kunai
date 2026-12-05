@@ -107,7 +107,9 @@ export async function cleanupOldVersions(
 
   const toDelete = eligible.slice(VERSION_RETENTION_COUNT);
   await Promise.all(
-    toDelete.map((version) => rm(join(layout.versionsDir, version), { recursive: true, force: true }).catch(() => {})),
+    toDelete.map((version) =>
+      rm(join(layout.versionsDir, version), { recursive: true, force: true }).catch(() => {}),
+    ),
   );
 
   await cleanupOrphanStaging(layout);

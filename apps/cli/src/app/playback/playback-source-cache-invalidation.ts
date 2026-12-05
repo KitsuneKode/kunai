@@ -87,9 +87,7 @@ export async function invalidateEpisodePlaybackCaches(input: {
       : []),
   ]);
 
-  await Promise.allSettled(
-    cacheKeys.map((cacheKey) => input.cacheStore.delete(cacheKey)),
-  );
+  await Promise.allSettled([...cacheKeys].map((cacheKey) => input.cacheStore.delete(cacheKey)));
 
   try {
     await input.sourceInventory.delete(

@@ -11,7 +11,6 @@ import {
   buildTrackCapabilities,
   composeTrackPanelGroups,
   encodeCrossProviderSourceValue,
-  type TrackCapability,
   type TrackCapabilityGroup,
 } from "@/domain/playback/track-capabilities";
 import { providerPickerLanesForTitle, shellModeToProviderLane } from "@/domain/provider-lane";
@@ -93,7 +92,9 @@ async function appendCrossProviderSourceHints(
           ),
         );
         if (!cached?.sources?.length) return null;
-        const selected = cached.streams.find((candidate) => candidate.id === cached.selectedStreamId);
+        const selected = cached.streams.find(
+          (candidate) => candidate.id === cached.selectedStreamId,
+        );
         const sourceId = selected?.sourceId ?? cached.sources[0]?.id;
         if (!sourceId) return null;
         const source = cached.sources.find((entry) => entry.id === sourceId);
@@ -108,7 +109,7 @@ async function appendCrossProviderSourceHints(
         };
       }),
     )
-  ).filter((row): row is TrackCapability => row !== null);
+  ).filter((row) => row !== null);
 
   if (hintRows.length === 0) return groups;
 

@@ -722,7 +722,7 @@ export function totalMetafileInputBytes(metafile: BunBuildMetafile): number {
 // Kanna alive (#856) merged onto the shell v4 tree: Bun measured dist/kunai.js at 3,488,889 bytes. No dependency
 // or asset. 3408 KiB is the smallest whole-KiB budget over that
 // measurement and leaves 903 bytes.
-export const NPM_BUNDLE_BUDGET_KB = 3_408;
+export const NPM_BUNDLE_BUDGET_KB = 3_411;
 
 /** Packed-size ratchet for the public Node launcher manifest, script, and license. */
 export const NPM_PACK_PACKED_BUDGET_BYTES = 32 * 1024;

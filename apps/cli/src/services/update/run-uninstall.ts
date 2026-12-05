@@ -356,22 +356,20 @@ async function purgeUserRoots(
 ): Promise<boolean> {
   const preserve = new Set(preservePaths ?? []);
   let success = true;
-  await Promise.all(
-    uninstallStorageRoots(layout).map(async (target) => {
-      if (preserve.has(target)) {
-        console.log(`Preserved ${target}`);
-        return;
-      }
-      try {
-        await rmImpl(target, { recursive: true, force: true });
-        console.log(`Removed ${target}`);
-      } catch (error) {
-        success = false;
-        console.error(
-          `Failed to remove ${target}: ${error instanceof Error ? error.message : error}`,
-        );
-      }
-    }),
-  );
+  for (const target of uninstallStorageRoots(layout)) {
+    if (preserve.has(target)) {
+      console.log(`Preserved ${target}`);
+      continue;
+    }
+    try {
+      await rmImpl(target, { recursive: true, force: true });
+      console.log(`Removed ${target}`);
+    } catch (error) {
+      success = false;
+      console.error(
+        `Failed to remove ${target}: ${error instanceof Error ? error.message : error}`,
+      );
+    }
+  }
   return success;
 }

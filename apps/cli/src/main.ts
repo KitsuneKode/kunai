@@ -861,11 +861,13 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
   // The acquisition promise is tracked so coordinated shutdown can await it
   // before releasing — a late lock must never survive the process.
   lifetimeLockReady = (async () => {
-    const [{ lockCurrentVersion, cleanupOldVersions }, { migrateInstallManifestAtStartup, readInstallManifest }] =
-      await Promise.all([
-        import("./services/update/native-installer"),
-        import("./services/update/install-manifest"),
-      ]);
+    const [
+      { lockCurrentVersion, cleanupOldVersions },
+      { migrateInstallManifestAtStartup, readInstallManifest },
+    ] = await Promise.all([
+      import("./services/update/native-installer"),
+      import("./services/update/install-manifest"),
+    ]);
     await migrateInstallManifestAtStartup();
     const manifest = await readInstallManifest();
     if (manifest?.method === "binary" || manifest?.versionedPath) {
@@ -1188,12 +1190,15 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
   // Runs even in offline mode — the health rows are local SQLite, not a
   // network probe — and deletes the stale row when the provider heals.
   try {
-    const [{ providerHealthNotice }, { providerPriorityForLane }, { resolveProviderLaneFromModule }] =
-      await Promise.all([
-        import("./services/playback/provider-health-notice"),
-        import("./domain/provider-lane"),
-        import("@kunai/core"),
-      ]);
+    const [
+      { providerHealthNotice },
+      { providerPriorityForLane },
+      { resolveProviderLaneFromModule },
+    ] = await Promise.all([
+      import("./services/playback/provider-health-notice"),
+      import("./domain/provider-lane"),
+      import("@kunai/core"),
+    ]);
     const laneDefaults: ReadonlyArray<{ id: string; lane: "series" | "anime" | "youtube" }> = [
       { id: config.provider, lane: "series" },
       { id: config.animeProvider, lane: "anime" },

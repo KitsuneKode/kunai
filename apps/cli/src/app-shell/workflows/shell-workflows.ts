@@ -918,12 +918,15 @@ async function handleReportIssue(container: Container): Promise<"handled"> {
   });
   if (!reportAction || reportAction === "cancel") return "handled";
   if (reportAction === "export-and-open") {
-    const [{ exportLocalSupportBundle }, { readInstallManifest }, { detectInstallMethod }] =
-      await Promise.all([
-        import("@/app-shell/export-local-support-bundle"),
-        import("@/services/update/install-manifest"),
-        import("@/services/update/install-method"),
-      ]);
+    const [
+      { buildSupportBundleExportDiagnosticContext },
+      { readInstallManifest },
+      { detectInstallMethod },
+    ] = await Promise.all([
+      import("@/app-shell/export-local-support-bundle"),
+      import("@/services/update/install-manifest"),
+      import("@/services/update/install-method"),
+    ]);
     const [written, manifest] = await Promise.all([
       exportLocalSupportBundle(container, {
         filePrefix: "kunai-diagnostics-report-",
@@ -933,8 +936,7 @@ async function handleReportIssue(container: Container): Promise<"handled"> {
     ]);
     // The form's install-method dropdown is required; prefilling it from the
     // manifest saves the reporter a guess and keeps triage accurate.
-    const installMethod =
-      manifest?.method ?? detectInstallMethod({ fileExists: existsSync }).kind;
+    const installMethod = manifest?.method ?? detectInstallMethod({ fileExists: existsSync }).kind;
     const draft = buildIssueReportDraft({
       bundle: written.bundle,
       diagnosticsPath: written.fileName,
@@ -1390,7 +1392,9 @@ export async function resolveQuitWithDownloadQueue(
 
   if (choice === "cancel") {
     await Promise.allSettled(
-      container.downloadService.listActive(200).map((job) => container.downloadService.abort(job.id)),
+      container.downloadService
+        .listActive(200)
+        .map((job) => container.downloadService.abort(job.id)),
     );
     return "quit";
   }
