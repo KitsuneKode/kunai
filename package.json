@@ -127,6 +127,8 @@
     "verify:build-pipeline:pr": "bun run scripts/verify-build-pipeline.ts --pr",
     "verify:build-pipeline:all-targets": "bun run scripts/verify-build-pipeline.ts --all-targets",
     "verify:readme:commands": "bun run scripts/verify-readme-commands.ts",
+    "agent-text:inventory": "bun run tools/agent-text-inventory/run-inventory.ts",
+    "agent-text:variants:check": "bun run tools/agent-text-ablation/scripts/build-ablation-variants.ts --check",
     "verify:doc-paths": "bun run scripts/verify-doc-paths.ts",
     "verify:docs-codegen": "bun run --cwd apps/docs verify:codegen",
     "wip:audit": "bun run scripts/wip-guard.ts audit",

@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-11-24T10:55:19Z"
+lastReviewed: "2026-12-05T09:20:00Z"
 ---
 
 # Kunai Runtime Boundary Map
@@ -29,17 +29,9 @@ These are not conventions — `apps/cli/test/unit/architecture/boundary-imports.
 fails the build on a new violation. Existing violations are baselined in that
 file with dated `DEBT` entries; adding to a baseline needs a reason in the diff.
 
-| Layer                    | Must not import                                                                                       |
-| ------------------------ | ----------------------------------------------------------------------------------------------------- |
-| `apps/cli/src/domain`    | `@/app`, `@/app-shell`, `@/services`                                                                  |
-| `apps/cli/src/infra`     | `@/app`, `@/app-shell`                                                                                |
-| `apps/cli/src/services`  | `@/app`, `@/app-shell`                                                                                |
-| `apps/cli/src/app-shell` | providers (`@kunai/providers`, `@/services/providers`) and player runtime (`@/infra/player`, `@/mpv`) |
-| Any non-shell layer      | `ink` directly                                                                                        |
-| Any active runtime root  | `.archive/legacy`, `.reference/experiments`                                                           |
-
-The same test also gates workspace dependencies per package, so a new
-`packages/*` dependency edge needs an allowlist entry.
+The import matrix and workspace package-direction allowlist live in
+`boundary-imports.test.ts` (do not duplicate them here — the test fails when the
+tree drifts).
 
 ## Ownership
 
@@ -85,15 +77,10 @@ surface it owns.
 
 ### Filename casing (locked)
 
-- **`.ts` logic modules:** kebab-case filenames (`playback-resolve-policy.ts`,
-  `download-service.ts`). Class export names stay PascalCase
-  (`export class DownloadService`).
-- **`.tsx` Ink components:** PascalCase (`ListRow.tsx`) or the shell suffixes
-  `*-shell.tsx` / `*-ui.tsx`.
-- **`.model.ts` companions:** PascalCase prefix matching the component
-  (`ListRow.model.ts`).
-- Existing PascalCase `.ts` service/phase files are migration debt. Rename them
-  only under the rename policy below; new `.ts` files must be kebab-case.
+Enforced by `filename-convention.test.ts`. New `.ts` logic modules are
+kebab-case; Ink surfaces use PascalCase or `*-shell.tsx` / `*-ui.tsx`. Legacy
+PascalCase `.ts` service files are migration debt — rename only under the policy
+below.
 
 ### Current confusing names
 

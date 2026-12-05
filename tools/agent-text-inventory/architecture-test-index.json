@@ -1,0 +1,12 @@
+{
+  "optionalInAgents": [
+    "documented-toolchain",
+    "file-size-ratchet",
+    "git-fixture-env",
+    "handoff-confirmation-order",
+    "keyed-joiner-ratchet",
+    "status-text-tokens",
+    "vhs-tape-isolation",
+    "workflow-supply-chain"
+  ]
+}
