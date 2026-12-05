@@ -10,7 +10,6 @@ import {
   type StoragePlatform,
 } from "@kunai/storage";
 
-import { stripAnsi } from "../harness/render-capture";
 import { describePosixOnly as describe } from "../helpers/platform-gates";
 import { buildPtyCommand } from "../helpers/pty-command";
 import { storageRootEnv } from "../helpers/storage-env";
@@ -132,7 +131,7 @@ async function launch(options: {
     "stty rows 40 cols 110;",
     "exec env -u TMUX -u STY -u ZELLIJ -u NO_COLOR -u CI -u KUNAI_PET -u KUNAI_PLAIN",
     "-u KUNAI_POSTER -u KUNAI_REDUCED_MOTION -u NO_MOTION -u KUNAI_IMAGE_PROTOCOL",
-    "-u SSH_CONNECTION -u SSH_TTY -u TERM_PROGRAM",
+    "-u SSH_CONNECTION -u SSH_TTY -u TERM_PROGRAM -u INK_SCREEN_READER",
     assignments,
     `bun src/main.ts ${options.args}`,
   ].join(" ");
@@ -292,14 +291,12 @@ describe("kanna on a kitty terminal", () => {
 
       // Clear the query, search for something the fixture has, and pick it.
       for (const key of ["\x7f", "\x7f", "\x7f", "\x7f"]) session.type(key);
-      await session.waitFor((text) => {
-        // The no-results body keeps quoting the submitted search, so the
-        // acknowledgement has to be the freshly redrawn input line itself.
-        const inputLine = stripAnsi(text.slice(empty.length))
-          .split(/\r?\n/u)
-          .find((line) => /⌕/u.test(line));
-        return inputLine !== undefined && !/zzzz/u.test(inputLine);
-      }, "a newly rendered empty query");
+      // The placeholder returns when the query is empty. Ink can redraw it
+      // without resending the unchanged search icon.
+      await session.waitFor(
+        (text) => text.slice(empty.length).includes("Breaking Bad"),
+        "the empty-query placeholder",
+      );
       const cleared = session.read().length;
       session.type("smoke");
       await session.waitFor((text) => text.slice(cleared).includes("smoke"), "the second query");

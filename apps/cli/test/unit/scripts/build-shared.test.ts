@@ -291,6 +291,7 @@ describe("release build shared options", () => {
     );
     expect(withBytecode.bytecode).toBe(true);
     expect(withBytecode.format).toBe("esm");
+    expect(withBytecode.bytecodeDepth).toBe(2);
   });
 });
 

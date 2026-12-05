@@ -1,64 +1,29 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, mock, test } from "bun:test";
 
-import { setPlainModePreferenceSource } from "@/app-shell/plain-mode";
 import {
   clearRootContentTransitionFrame,
-  recordMountedInkScreen,
-  resetMountedInkScreen,
+  setMountedFrameClear,
 } from "@/app-shell/shell-screen-clear";
 
-const CLEAR_SCREEN = "\x1b[2J\x1b[H";
-
 describe("shell-screen-clear", () => {
-  const savedPlain = process.env.KUNAI_PLAIN;
+  afterEach(() => setMountedFrameClear());
 
-  afterEach(() => {
-    resetMountedInkScreen();
-    setPlainModePreferenceSource(() => false);
-    if (savedPlain === undefined) delete process.env.KUNAI_PLAIN;
-    else process.env.KUNAI_PLAIN = savedPlain;
-  });
-
-  test("clearRootContentTransitionFrame is safe when stdout is not a TTY", () => {
-    expect(() => clearRootContentTransitionFrame()).not.toThrow();
-  });
-
-  test("plain mode undisplays placements and does not erase the primary screen", () => {
-    process.env.KUNAI_PLAIN = "1";
-    const joined = captureStdoutWrites(() => {
-      clearRootContentTransitionFrame();
-    });
-    expect(joined).not.toContain(CLEAR_SCREEN);
+  test("the text renderer keeps control of its cursor and frame", () => {
+    const joined = captureStdoutWrites(() => clearRootContentTransitionFrame());
     expect(joined).not.toContain("\x1b[2J");
+    expect(joined).not.toContain("\x1b[H");
   });
 
-  test("the alternate-screen shell still clears on a root-content transition", () => {
-    delete process.env.KUNAI_PLAIN;
-    setPlainModePreferenceSource(() => false);
-    const joined = captureStdoutWrites(() => {
-      clearRootContentTransitionFrame();
-    });
-    expect(joined).toContain(CLEAR_SCREEN);
-  });
-
-  test("a primary-screen root does not wipe after plain mode is turned off", () => {
-    recordMountedInkScreen(false);
-    delete process.env.KUNAI_PLAIN;
-    setPlainModePreferenceSource(() => false);
-    const joined = captureStdoutWrites(() => {
-      clearRootContentTransitionFrame();
-    });
-    expect(joined).not.toContain(CLEAR_SCREEN);
+  test("a mounted pixel overlay uses Ink's own frame clear and releases it on exit", () => {
+    const clearFrame = mock(() => {});
+    setMountedFrameClear(clearFrame);
+    const joined = captureStdoutWrites(() => clearRootContentTransitionFrame());
+    expect(clearFrame).toHaveBeenCalledTimes(1);
     expect(joined).not.toContain("\x1b[2J");
-  });
 
-  test("an alternate-screen root still clears after plain mode is turned on", () => {
-    recordMountedInkScreen(true);
-    process.env.KUNAI_PLAIN = "1";
-    const joined = captureStdoutWrites(() => {
-      clearRootContentTransitionFrame();
-    });
-    expect(joined).toContain(CLEAR_SCREEN);
+    setMountedFrameClear();
+    captureStdoutWrites(() => clearRootContentTransitionFrame());
+    expect(clearFrame).toHaveBeenCalledTimes(1);
   });
 });
 

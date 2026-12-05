@@ -1,25 +1,11 @@
-import { detectImageCapability } from "@/image";
 import {
   CELL_PIXEL_SIZE_QUERIES,
   cellPixelsFromReport,
   setTerminalCellPixels,
 } from "@/image/cell-size";
-import { canProbeTerminal } from "@/image/probe";
 
 import { MouseSplitStdin } from "./mouse-stdin";
 import { MouseDispatcher } from "./MouseRegions";
-
-/** Only graphics renderers need a pixel box. */
-export function shouldMeasurePosterCells(): boolean {
-  if (!canProbeTerminal()) return false;
-  const { renderer } = detectImageCapability();
-  return (
-    renderer === "kitty-native" ||
-    renderer === "kitty-direct" ||
-    renderer === "sixel" ||
-    renderer === "iterm-inline"
-  );
-}
 
 /** Own the TTY subscription and exit hook together; disposing either releases both. */
 export function startMouseSession(options: {
