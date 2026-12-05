@@ -44,7 +44,9 @@ function listDocFiles(dir: string): string[] {
     if (entry.isDirectory()) {
       // Published fumadocs surfaces only — skip plans/specs and local scratch.
       if (
-        (entry.name === "superpowers" || entry.name === "installer-reference") &&
+        (entry.name === "superpowers" ||
+          entry.name === "installer-reference" ||
+          entry.name === "research") &&
         path.basename(dir) === "docs"
       ) {
         continue;

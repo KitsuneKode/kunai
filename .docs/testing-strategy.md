@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-11-29T01:38:37Z"
+lastReviewed: "2026-12-05T08:30:00Z"
 ---
 
 # Kunai — Testing Strategy
@@ -348,12 +348,12 @@ caller shares:
 | `packages/storage` `test`     | 30000ms |
 
 `test:file` carries that baseline into CI's single-file invocations, including
-the PowerShell installer suite. `KUNAI_TEST_TIMEOUT_MS` still overrides the
-`apps/cli` unit/integration pair, because
-`run-default-tests.ts` appends its `--timeout=` after the scripted one and Bun
-applies the last flag on the command line. It does not reach
-`test:file`, `apps/docs`, or `packages/storage`, which is why those scripts
-and packages carry their own values.
+the PowerShell installer suite. `KUNAI_TEST_TIMEOUT_MS` overrides the budget for every Turbo suite that runs
+through `apps/cli/scripts/test-suite-run.ts` (`test:unit`, `test:integration`,
+`test:agent`, `test:future`, and `test:file`). Linux CI and the pre-push hook
+set it to `60000`; local dev defaults to `20000` when unset. It does not reach
+`apps/docs` or `packages/storage`, which carry their own script timeouts.
+`run-default-tests.ts` uses the same resolver for direct `bun test` invocations.
 
 Do not reach for the alternatives — both were tried and rejected:
 `bunfig.toml`'s `[test] timeout` is ignored outright by Bun 1.3.14, and a
