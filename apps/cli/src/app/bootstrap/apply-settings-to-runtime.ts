@@ -2,7 +2,7 @@ import type { Container } from "@/container";
 import type { KitsuneConfig } from "@/services/persistence/ConfigService";
 import { applyHotfixToProviderBootstrap } from "@/services/providers/provider-hotfix-manifest";
 import { createProviderPrioritySnapshot } from "@/services/providers/provider-priority";
-import { getActiveProviderHotfixManifest } from "@kunai/providers";
+import { getActiveProviderHotfixManifest } from "@kunai/providers/light";
 
 import { providerForLane } from "./lane-settings-sync";
 

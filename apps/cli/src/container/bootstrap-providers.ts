@@ -10,8 +10,9 @@ import {
   type ProviderEngine,
   type ProviderPriorityInput,
 } from "@kunai/core";
-import type { ProviderHotfixManifest } from "@kunai/providers";
-import { isStremioAddonProviderId } from "@kunai/providers";
+import type { ProviderHotfixManifest } from "@kunai/providers/light";
+import { isStremioAddonProviderId } from "@kunai/providers/light";
+import { getActiveProviderHotfixManifest } from "@kunai/providers/light";
 import { buildProviderRelayRegistry, createRelayFetchPort } from "@kunai/relay";
 import { ProviderCacheRepository } from "@kunai/storage";
 
@@ -32,7 +33,6 @@ import { StreamHealthService } from "../services/playback/StreamHealthService";
 import { createProviderCachePort } from "../services/providers/provider-cache-port";
 import {
   applyHotfixToProviderBootstrap,
-  getActiveProviderHotfixManifest,
   groupProvidersByLane,
   maybeUrgentProviderManifestRefresh,
 } from "../services/providers/provider-hotfix-manifest";

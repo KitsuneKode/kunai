@@ -1,4 +1,4 @@
-import { isSafeManifestHttpsUrl } from "@kunai/providers";
+import { isSafeManifestHttpsUrl } from "@kunai/providers/light";
 
 export type ManifestFetch = (input: string, init?: RequestInit) => Promise<Response>;
 

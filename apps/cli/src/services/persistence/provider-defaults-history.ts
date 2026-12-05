@@ -1,4 +1,4 @@
-import { migrateLegacyProviderId } from "@kunai/providers";
+import { migrateLegacyProviderId } from "@kunai/providers/light";
 import { isJsonString } from "@kunai/types";
 
 import type { KitsuneConfig } from "./ConfigService";
