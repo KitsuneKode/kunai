@@ -13,6 +13,8 @@
  */
 import { join } from "node:path";
 
+import { resolveTestTimeoutMs } from "./test-suite-timeout";
+
 if (process.env.TURBO_HASH) {
   process.exit(0);
 }
@@ -32,9 +34,8 @@ const extraArgs = process.argv.slice(2);
  * Raising the bound rather than special-casing tests keeps a genuine hang
  * failing — the job's own step timeout is the real ceiling.
  */
-function timeoutArgs(): string[] {
-  const timeoutMs = process.env.KUNAI_TEST_TIMEOUT_MS;
-  return timeoutMs ? ["--", `--timeout=${timeoutMs}`] : [];
+function timeoutMsFlag(): string {
+  return `--timeout=${resolveTestTimeoutMs()}`;
 }
 
 async function run(cmd: string[]): Promise<number> {
@@ -96,20 +97,15 @@ if (extraArgs.length > 0) {
       : ["bun", "test", "test/unit", "test/integration", ...extraArgs];
     // Explicit CLI flags override the baseline; CI's environment override wins
     // last, matching the no-argument suite path.
-    cmd.splice(2, 0, "--timeout=20000");
-    const timeoutMs = process.env.KUNAI_TEST_TIMEOUT_MS;
-    if (timeoutMs) {
-      const separator = cmd.indexOf("--", 2);
-      cmd.splice(separator < 0 ? cmd.length : separator, 0, `--timeout=${timeoutMs}`);
-    }
+    cmd.splice(2, 0, timeoutMsFlag());
     return cmd;
   };
   process.exit(await run(buildCmd()));
 }
 
-const unitCode = await run(["bun", "run", "test:unit", ...timeoutArgs()]);
+const unitCode = await run(["bun", "run", "test:unit"]);
 if (unitCode !== 0) {
   process.exit(unitCode);
 }
 
-process.exit(await run(["bun", "run", "test:integration", ...timeoutArgs()]));
+process.exit(await run(["bun", "run", "test:integration"]));
