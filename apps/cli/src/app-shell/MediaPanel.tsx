@@ -329,9 +329,8 @@ export const MediaPanel = React.memo(function MediaPanel({
         <>
           <SectionLabel label="synopsis" width={innerWidth} />
           <Box flexDirection="column">
-            {synopsisLines.map((line, index) => (
-              // eslint-disable-next-line react/no-array-index-key -- clamped, stable order
-              <Text key={`syn-${index}`} color={palette.textDim}>
+            {synopsisLines.map((line) => (
+              <Text key={line} color={palette.textDim}>
                 {line}
               </Text>
             ))}

@@ -152,8 +152,10 @@ async function listInstalledVersions(
 export async function listRollbackCandidates(
   layout: InstallLayoutPaths = getInstallLayoutPaths(),
 ): Promise<readonly RollbackCandidate[]> {
-  const manifest = await readInstallManifest(layout.configDir);
-  const versions = await listInstalledVersions(layout);
+  const [manifest, versions] = await Promise.all([
+    readInstallManifest(layout.configDir),
+    listInstalledVersions(layout),
+  ]);
   const candidates: RollbackCandidate[] = [];
 
   for (const version of versions) {

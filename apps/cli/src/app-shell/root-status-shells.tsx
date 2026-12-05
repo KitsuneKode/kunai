@@ -9,7 +9,7 @@ import { extractErrorDebugExcerpt } from "./error-debug-excerpt";
 import { MouseTarget } from "./mouse/MouseRegions";
 import { plainModeEnabled } from "./plain-mode";
 import type { ErrorNextStep } from "./playback-error-next-step";
-import { buildErrorRows, type ErrorRow, type ErrorRowTone } from "./playback-error-rows";
+import { buildErrorRows, rowText, type ErrorRow, type ErrorRowTone } from "./playback-error-rows";
 import type { PlaybackFailureWaterfallModel } from "./playback-failure-waterfall";
 import { SakuraLoader } from "./SakuraLoader";
 import { palette } from "./shell-theme";
@@ -147,12 +147,12 @@ function ErrorRowLine({
   return (
     <Text>
       {plain ? null : <Text color={palette.dangerDim}>│ </Text>}
-      {row.segments.map((segment, index) => {
+      {row.segments.map((segment) => {
         const text = truncateLine(segment.text, Math.max(0, remaining));
         remaining -= measureColumns(text);
+        const key = `${segment.tone}\0${segment.text}`;
         return (
-          // eslint-disable-next-line react/no-array-index-key -- error segments are positional
-          <Text key={index} color={toneColor(segment.tone)} bold={segment.tone === "danger-strong"}>
+          <Text key={key} color={toneColor(segment.tone)} bold={segment.tone === "danger-strong"}>
             {text}
           </Text>
         );
@@ -227,10 +227,9 @@ export function ErrorShell({
   const plain = plainModeEnabled();
   const content = (
     <>
-      {rows.map((row, index) => (
+      {rows.map((row) => (
         <ErrorRowLine
-          // eslint-disable-next-line react/no-array-index-key -- rows are positional by construction
-          key={`row-${index}`}
+          key={rowText(row)}
           row={row}
           width={width}
           plain={plain}

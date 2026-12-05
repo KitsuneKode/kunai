@@ -132,9 +132,11 @@ export type DiagnosticsOverlayPreparation = {
 };
 
 async function loadDiagnosticsOverlayPreparation(): Promise<DiagnosticsOverlayPreparation> {
-  const { recordDiagnosticsPanelMemorySample } = await import("./diagnostics-panel-source");
-  const { runYoutubeDiagnosticsProbes } =
-    await import("@/services/youtube/youtube-diagnostics-probes");
+  const [{ recordDiagnosticsPanelMemorySample }, { runYoutubeDiagnosticsProbes }] =
+    await Promise.all([
+      import("./diagnostics-panel-source"),
+      import("@/services/youtube/youtube-diagnostics-probes"),
+    ]);
   return {
     recordMemorySample: recordDiagnosticsPanelMemorySample,
     runYoutubeProbes: async (container) => {

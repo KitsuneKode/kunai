@@ -134,10 +134,11 @@ export async function prepareReplayTitleForProvider(
     };
   }
 
-  const { mapAnimeDiscoveryResultToProviderNative } =
-    await import("@/app/discover/anime-provider-mapping");
-  const { searchResultFromTitleInfo, titleInfoFromSearchResult } =
-    await import("@/app/bootstrap/title-info");
+  const [{ mapAnimeDiscoveryResultToProviderNative }, { searchResultFromTitleInfo, titleInfoFromSearchResult }] =
+    await Promise.all([
+      import("@/app/discover/anime-provider-mapping"),
+      import("@/app/bootstrap/title-info"),
+    ]);
 
   const discovery = searchResultFromTitleInfo(title);
   const mapped = await mapAnimeDiscoveryResultToProviderNative(discovery, {

@@ -881,9 +881,10 @@ async function handleClearHistory(container: Container): Promise<"handled"> {
 }
 
 async function handleExportDiagnostics(container: Container): Promise<"handled"> {
-  const { buildSupportBundleExportDiagnosticContext } =
-    await import("@/app-shell/export-local-support-bundle");
-  const written = await exportLocalSupportBundle(container);
+  const [{ buildSupportBundleExportDiagnosticContext }, written] = await Promise.all([
+    import("@/app-shell/export-local-support-bundle"),
+    exportLocalSupportBundle(container),
+  ]);
   container.diagnosticsService.record(
     buildUiDiagnosticEvent({
       operation: "export-diagnostics",
@@ -1047,9 +1048,12 @@ async function handleAnalytics(container: Container): Promise<"handled"> {
 }
 
 async function openUpdateShell(container: Container): Promise<void> {
-  const { getPendingRestartVersion } = await import("@/services/update/BinaryAutoUpdater");
-  const { getInstallDiagnostics } = await import("@/services/update/native-installer");
-  const { inspectInstallManifest } = await import("@/services/update/install-manifest");
+  const [{ getPendingRestartVersion }, { getInstallDiagnostics }, { inspectInstallManifest }] =
+    await Promise.all([
+      import("@/services/update/BinaryAutoUpdater"),
+      import("@/services/update/native-installer"),
+      import("@/services/update/install-manifest"),
+    ]);
 
   const inspection = await inspectInstallManifest();
   const manifest = inspection.status === "loaded" ? inspection.manifest : null;
@@ -1062,8 +1066,10 @@ async function openUpdateShell(container: Container): Promise<void> {
     await container.binaryAutoUpdater.runOnce({ force: true });
   }
 
-  const pending = await getPendingRestartVersion(updateCheck.currentVersion);
-  const diagnostics = await getInstallDiagnostics();
+  const [pending, diagnostics] = await Promise.all([
+    getPendingRestartVersion(updateCheck.currentVersion),
+    getInstallDiagnostics(),
+  ]);
   const diagText = diagnostics
     .filter((d) => d.code !== "ok")
     .map((d) => d.message)
@@ -1384,9 +1390,8 @@ export async function resolveQuitWithDownloadQueue(
   }
 
   if (choice === "cancel") {
-    for (const job of container.downloadService.listActive(200)) {
-      await container.downloadService.abort(job.id);
-    }
+    const jobs = container.downloadService.listActive(200);
+    await Promise.all(jobs.map((job) => container.downloadService.abort(job.id)));
     return "quit";
   }
 
