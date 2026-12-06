@@ -1,7 +1,7 @@
 import type { Container } from "@/container";
 import type { Key } from "ink";
 
-import { buildSettingsPage, listSettingsSectionLabels } from "./build-page";
+import { buildSettingsPage, listSettingsSectionLabels, terminalLockReason } from "./build-page";
 import { buildSettingsSubmenuView } from "./build-submenu";
 import {
   clampSelectedIndex,
@@ -131,6 +131,8 @@ function toggleBoolean(
   state: SettingsUiState,
   def: Extract<SettingRowDef, { kind: "boolean" }>,
 ): SettingsKeyResult {
+  const terminalLock = terminalLockReason(def);
+  if (terminalLock) return { handled: true, state: { ...state, error: terminalLock } };
   if (def.envOverride && process.env[def.envOverride]?.trim()) {
     return {
       handled: true,

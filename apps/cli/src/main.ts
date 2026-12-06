@@ -188,13 +188,7 @@ function getShutdownCoordinator(): ShutdownCoordinator {
   return shutdownCoordinator;
 }
 
-/**
- * `--offline` opens the library and then plays on: offline is a starting
- * surface, not a mode that owns the process. This deliberately does not end the
- * run, which is why it reports nothing — it used to return `false`
- * unconditionally while its caller branched on the result, so the exit path
- * behind that branch had never run.
- */
+/** Start at Library and continue into the normal session loop. */
 function openOfflineLibrary(
   args: { offline: boolean },
   container: Awaited<ReturnType<typeof createContainer>>,
@@ -1292,10 +1286,14 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
     });
   }
   const { waitForFirstFrame, exited } = launchSessionApp(container);
-  void exited.catch((error: unknown) => {
-    fatalExitError = error instanceof Error ? error : String(error);
-    return getShutdownCoordinator().request({ reason: "shell failure", exitCode: 1, fatal: true });
-  });
+  void (async () => {
+    try {
+      await exited;
+    } catch (error) {
+      fatalExitError = error instanceof Error ? error : String(error);
+      await getShutdownCoordinator().request({ reason: "shell failure", exitCode: 1, fatal: true });
+    }
+  })();
   recordCliStartupMilestone(container.diagnosticsService, "shell-mounted");
   runBackgroundTask({
     task: "startup.post-paint-maintenance",

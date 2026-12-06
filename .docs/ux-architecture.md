@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-11-29T00:45:00Z"
+lastReviewed: "2026-12-06"
 ---
 
 # Kunai — UX Architecture

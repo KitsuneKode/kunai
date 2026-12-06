@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-11-26T18:20:00Z"
+lastReviewed: "2026-12-06"
 ---
 
 # Kunai — Repo Infrastructure
@@ -319,10 +319,15 @@ the per-target budgets in `COMPILED_BINARY_BUDGET_MIB_BY_TARGET` (measured
 size plus ~3.5 MiB, each under the 128 MiB ceiling); raising one needs a new
 measurement in that table's comment.
 
-The glibc Linux x64 build limits bytecode to two nested function levels.
-In a 20-launch comparison on Linux x64, the same build was about 1.5 MiB
-smaller than full-depth bytecode. Offline Library start took about 13 ms
-longer, and `--help` took about the same time.
+The glibc Linux x64 build limits bytecode to two nested function levels,
+including with `KUNAI_COMPILE_BYTECODE=1`. To reproduce the depth comparison,
+build twice from the same tree with `compileBinaryBuildOptions` and bytecode
+enabled. Remove `bytecodeDepth` from the options passed to `Bun.build` for the
+full-depth build. Alternate the two binaries for 20 launches each in a
+120×36 Linux pseudoterminal with an isolated profile, posters, mouse tracking,
+and motion disabled. Time from spawn until the Library empty state appears
+with `--offline`. We accepted roughly 13 ms more at the median for a binary
+about 1.5 MiB smaller. `--help` timing was comparable.
 
 `bun run build` at the repo root runs `build` + `build:binary:host` in parallel.
 The public launcher resolves a platform package; `pkg:check` enforces its file

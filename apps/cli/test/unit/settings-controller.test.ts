@@ -67,6 +67,10 @@ function rowIndexFor(page: ReturnType<typeof buildSettingsPage>, id: string): nu
 
 test("KUNAI_PLAIN shows the effective plain-mode switch and refuses the toggle", () => {
   const saved = process.env.KUNAI_PLAIN;
+  const terminal = process.env.TERM;
+  const screenReader = process.env.INK_SCREEN_READER;
+  process.env.TERM = "xterm-256color";
+  process.env.INK_SCREEN_READER = "false";
   try {
     const cases = [
       { env: "1", stored: false, shown: "on" },
@@ -99,6 +103,40 @@ test("KUNAI_PLAIN shows the effective plain-mode switch and refuses the toggle",
   } finally {
     if (saved === undefined) delete process.env.KUNAI_PLAIN;
     else process.env.KUNAI_PLAIN = saved;
+    if (terminal === undefined) delete process.env.TERM;
+    else process.env.TERM = terminal;
+    if (screenReader === undefined) delete process.env.INK_SCREEN_READER;
+    else process.env.INK_SCREEN_READER = screenReader;
+  }
+});
+
+test("a terminal-imposed plain mode preserves the draft through keyboard and pointer activation", () => {
+  const previous = process.env.TERM;
+  process.env.TERM = "dumb";
+  try {
+    const draft = { ...baseConfig(), plainMode: true };
+    const registryCtx = mockRegistryCtx(draft);
+    const ctx = { container: registryCtx.container, registryCtx };
+    const section = listSettingsSectionLabels(registryCtx).indexOf("General");
+    const page = buildSettingsPage(registryCtx, { activeSectionIndex: section });
+    const state = {
+      ...createSettingsUiState(draft),
+      activeSectionIndex: section,
+      selectedIndex: rowIndexFor(page, "plainMode"),
+    };
+    const row = page.rows[state.selectedIndex];
+    expect(row?.disabledReason).toBe("The terminal requires plain output for this session.");
+    for (const result of [
+      handleSettingsKey("", inkKey({ return: true }), state, ctx),
+      handleSettingsPointer({ type: "row", id: "plainMode" }, state, ctx),
+    ]) {
+      expect(result.handled).toBe(true);
+      expect(result.state.draft).toBe(state.draft);
+      expect(result.persist).toBeUndefined();
+    }
+  } finally {
+    if (previous === undefined) delete process.env.TERM;
+    else process.env.TERM = previous;
   }
 });
 
