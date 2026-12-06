@@ -188,13 +188,7 @@ function getShutdownCoordinator(): ShutdownCoordinator {
   return shutdownCoordinator;
 }
 
-/**
- * `--offline` opens the library and then plays on: offline is a starting
- * surface, not a mode that owns the process. This deliberately does not end the
- * run, which is why it reports nothing — it used to return `false`
- * unconditionally while its caller branched on the result, so the exit path
- * behind that branch had never run.
- */
+/** Start at Library and continue into the normal session loop. */
 function openOfflineLibrary(
   args: { offline: boolean },
   container: Awaited<ReturnType<typeof createContainer>>,
@@ -878,7 +872,15 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
   // manifest, and config work instead of serializing in front of checkDeps.
   // It is still awaited below before anything writes to stdout, so the escape
   // query can never interleave into the dependency report.
+  const configPeekReady = import("@/app/bootstrap/startup-config-peek").then(
+    ({ readStartupConfigPeek }) => readStartupConfigPeek(),
+  );
   const graphicsProbeReady = (async () => {
+    const [configPeek, { plainModeEnabled }] = await Promise.all([
+      configPeekReady,
+      import("./app-shell/plain-mode"),
+    ]);
+    if (plainModeEnabled(process.env, () => args.plain || configPeek.plainMode === true)) return;
     const { initTerminalGraphicsProbe } = await import("./image/probe");
     await initTerminalGraphicsProbe();
   })().catch(() => {});
@@ -894,12 +896,13 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
     { createContainer, disposeContainer },
     { resolveSessionConfigOverrides },
     {
+      formatBootstrapWarning,
       hasExplicitStartupTarget,
       resolveBootstrapIntent,
       resolveLaunchMode,
       resolveStartupInitialRoute,
     },
-    { readStartupConfigPeek, resolveStartupMpvHwdecMode },
+    { resolveStartupMpvHwdecMode },
     { recordStartupPlayerDiagnostic },
   ] = await Promise.all([
     import("@/app/bootstrap/startup-setup"),
@@ -912,7 +915,7 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
     import("@/app/bootstrap/startup-config-peek"),
     import("@/app/bootstrap/startup-player-diagnostic"),
   ]);
-  const configJson = await readStartupConfigPeek();
+  const configJson = await configPeekReady;
   // Interactivity is part of the question: this decides whether `checkDeps`
   // stays silent because the wizard will show the same information visually.
   const hasDestination = launchHasDestination(args);
@@ -1093,47 +1096,12 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
       case "direct-title":
         logger.info("Bootstrap title requested", { id: entry.id, type: entry.type });
         break;
-      // These two drop the flag entirely. `logger.warn` writes nowhere without
-      // `--debug`, so the run looked like a normal launch and the id vanished --
-      // the "flag parsed and dropped" failure this codebase treats as a bug.
-      // Say so on stderr, then continue into the shell rather than exiting: the
-      // session is still usable, only the shortcut is not.
-      case "anime-id-unsupported":
-        logger.warn("Direct ID bootstrap is not supported for anime mode yet", { id: entry.id });
-        process.stderr.write(
-          `kunai: -i/--id is not supported in anime mode yet, so ${entry.id} was ignored.\n` +
-            `Search by name instead, or drop -a to open the id as a TMDB title.\n`,
-        );
+      default: {
+        const warning = formatBootstrapWarning(entry);
+        logger.warn(warning, { kind: entry.kind });
+        process.stderr.write(`kunai: ${warning}\n`);
         break;
-      case "id-without-type":
-        logger.warn("Ignoring direct ID without a supported --type", {
-          id: entry.id,
-          type: entry.type,
-        });
-        process.stderr.write(
-          `kunai: -i/--id ${entry.id} needs -t movie or -t series` +
-            `${entry.type ? ` (got: ${entry.type})` : ""}, so it was ignored.\n` +
-            `Try: kunai -i ${entry.id} -t movie\n`,
-        );
-        break;
-      case "id-unknown-namespace":
-        logger.warn("Ignoring direct ID with an unknown namespace", { id: entry.id });
-        process.stderr.write(
-          `kunai: -i/--id ${entry.id} uses an unknown namespace, so it was ignored.\n` +
-            `Supported: anilist:<id>, mal:<id>, tmdb:<id>, youtube:<id> — or a bare TMDB id.\n`,
-        );
-        break;
-      case "id-lane-conflict":
-        logger.warn("Direct ID namespace conflicts with the requested lane", {
-          id: entry.id,
-          namespace: entry.namespace,
-          lane: entry.lane,
-        });
-        process.stderr.write(
-          `kunai: -i/--id ${entry.id} is a ${entry.namespace}: id but ` +
-            `${entry.lane === "youtube" ? "-y/--youtube" : "-a/--anime"} selected the ${entry.lane} lane, so it was ignored.\n`,
-        );
-        break;
+      }
     }
   }
 
@@ -1297,11 +1265,12 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
   });
 
   const shellLoadStartedAt = args.debug ? performance.now() : 0;
+  if (!onboardingWillRun) openOfflineLibrary(args, container);
   const [
     { launchSessionApp },
     { recordCliStartupMilestone },
     { runBackgroundTask },
-    { launchShellWithPostPaintStartupWork },
+    { schedulePostPaintStartupWork },
     { SessionController },
   ] = await Promise.all([
     import("./app-shell/ink-shell"),
@@ -1316,18 +1285,26 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
       lazyImportMs: Math.round(performance.now() - shellLoadStartedAt),
     });
   }
+  const { waitForFirstFrame, exited } = launchSessionApp(container);
+  void (async () => {
+    try {
+      await exited;
+    } catch (error) {
+      fatalExitError = error instanceof Error ? error : String(error);
+      await getShutdownCoordinator().request({ reason: "shell failure", exitCode: 1, fatal: true });
+    }
+  })();
+  recordCliStartupMilestone(container.diagnosticsService, "shell-mounted");
   runBackgroundTask({
     task: "startup.post-paint-maintenance",
     category: "cache",
     diagnostics: container.diagnosticsService,
     logger,
-    run: launchShellWithPostPaintStartupWork({
+    run: schedulePostPaintStartupWork({
       scheduler: container.backgroundWorkScheduler,
-      launchShell: () => {
-        void launchSessionApp(container);
-      },
-      recordShellMounted: () =>
-        recordCliStartupMilestone(container.diagnosticsService, "shell-mounted"),
+      firstFrame: waitForFirstFrame().then(() =>
+        recordCliStartupMilestone(container.diagnosticsService, "shell-frame-flushed"),
+      ),
       tasks: [
         {
           id: "storage-maintenance",
@@ -1367,29 +1344,23 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
               },
             ]
           : []),
+        {
+          id: "history-identity-backfill",
+          run: async () => {
+            const { runHistoryIdentityEnrichBackfill } =
+              await import("./services/history-metadata/HistoryIdentityEnrichBackfill");
+            const stats = await runHistoryIdentityEnrichBackfill({
+              db: container.dataDb,
+              identity: container.catalogIdentityService,
+              log: args.debug ? (message) => logger.info(message) : undefined,
+            });
+            if (stats.enriched > 0) {
+              logger.info("History identity backfill", { ...stats });
+            }
+          },
+        },
       ],
     }),
-  });
-  // Must stay after first paint: the enrich loop and the consolidator it can
-  // trigger run synchronous SQLite work that would starve the awaited shell
-  // import and delay the first render.
-  runBackgroundTask({
-    task: "history.identity.enrich-backfill",
-    category: "cache",
-    diagnostics: container.diagnosticsService,
-    logger,
-    run: async () => {
-      const { runHistoryIdentityEnrichBackfill } =
-        await import("./services/history-metadata/HistoryIdentityEnrichBackfill");
-      const stats = await runHistoryIdentityEnrichBackfill({
-        db: container.dataDb,
-        identity: container.catalogIdentityService,
-        log: args.debug ? (message) => logger.info(message) : undefined,
-      });
-      if (stats.enriched > 0) {
-        logger.info("History identity backfill", { ...stats });
-      }
-    },
   });
   if (!config.offlineMode) {
     // One task, not one per adapter: identity refresh and delivery share a
@@ -1419,7 +1390,7 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
     hasDestination,
     loadSetupWorkflow: () => import("./app-shell/workflows/setup-workflows"),
   });
-  openOfflineLibrary(args, container);
+  if (onboardingWillRun) openOfflineLibrary(args, container);
   if (await maybeRunDownloadMode(args, container, bootstrapTitle)) {
     await shutdownShell();
     await disposeContainer(container);

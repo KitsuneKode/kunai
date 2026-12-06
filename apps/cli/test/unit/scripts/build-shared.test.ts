@@ -291,6 +291,17 @@ describe("release build shared options", () => {
     );
     expect(withBytecode.bytecode).toBe(true);
     expect(withBytecode.format).toBe("esm");
+    expect(withBytecode.bytecodeDepth).toBe(2);
+    for (const triple of ["bun-linux-x64-musl", "bun-linux-arm64", "bun-darwin-arm64"]) {
+      const other = compileBinaryBuildOptions(
+        root,
+        { triple, outfile: "/tmp/kunai" },
+        {
+          bytecode: true,
+        },
+      );
+      expect(other.bytecodeDepth).toBeUndefined();
+    }
   });
 });
 

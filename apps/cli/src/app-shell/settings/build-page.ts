@@ -1,4 +1,8 @@
-import { plainModeEnabled, plainModeEnvOverridden } from "@/app-shell/plain-mode";
+import {
+  plainModeEnabled,
+  plainModeEnvOverridden,
+  terminalRequiresPlainMode,
+} from "@/app-shell/plain-mode";
 import type { KitsuneConfig } from "@/services/persistence/ConfigService";
 
 import { isSettingVisible } from "./gates";
@@ -45,7 +49,14 @@ function envBadgeFor(def: SettingRowDef): string | undefined {
   return undefined;
 }
 
+export function terminalLockReason(def: SettingRowDef): string | undefined {
+  if (def.id === "plainMode" && terminalRequiresPlainMode())
+    return "The terminal requires plain output for this session.";
+}
+
 function disabledReasonFor(def: SettingRowDef): string | undefined {
+  const terminalLock = terminalLockReason(def);
+  if (terminalLock) return terminalLock;
   if (def.kind === "text" && def.envOverride && process.env[def.envOverride]?.trim()) {
     return `Unset ${def.envOverride} to edit this value in config`;
   }

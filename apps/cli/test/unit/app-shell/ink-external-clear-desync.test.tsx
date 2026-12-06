@@ -12,10 +12,8 @@ import { waitUntil } from "../../support/wait-until";
 // knowing invalidates that belief, and the erase then lands somewhere else
 // entirely.
 //
-// `clearRootContentTransitionFrame()` does exactly that on every root-content
-// transition (playback → post-play among them): a raw `ESC[2J ESC[H` straight
-// to stdout. This test pins the consequence so the coupling is visible in CI
-// rather than rediscovered from a screenshot. See .docs/debugging-map.md.
+// A raw `ESC[2J ESC[H` on a root-content transition used to cause this. The
+// shell now delegates frame clearing to Ink for transports that need it.
 
 class RecordingStdout extends EventEmitter {
   readonly isTTY = true;
@@ -82,7 +80,7 @@ async function renderThenExternallyClear(): Promise<string> {
     };
     await writesSettled("mount frame flushed");
     stdout.written = [];
-    // What the transition helper writes today, outside Ink's knowledge.
+    // Reproduce the old transition write outside Ink's knowledge.
     stdout.write(`${CLEAR_SCREEN}${HOME}`);
     instance.rerender(<Frame rows={3} />);
     await writesSettled("rerender frame flushed", 1);

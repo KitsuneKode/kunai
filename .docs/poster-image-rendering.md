@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-11-27T11:27:37Z"
+lastReviewed: "2026-12-06"
 ---
 
 # Poster and terminal image output
@@ -27,6 +27,7 @@ Use `@/image` or `apps/cli/src/image/index.ts` (the old `apps/cli/src/image.ts` 
 - **TTY / disable**: non-TTY stdout or `KUNAI_POSTER=0|false` → no posters.
 - **Overrides**: `KUNAI_IMAGE_PROTOCOL=auto|none|kitty|iterm|sixel|symbols|half-block` (invalid values fall back to auto with optional debug log). Overrides are resolved before every heuristic below and always win.
 - **Startup probe**: one Kitty-graphics query + DA1 is sent before Ink mounts (`image/probe.ts`). What the terminal _answers_ beats what its name implies — it is the only way to learn that a Windows Terminal is ≥1.22 or that an unrecognised terminal does sixel.
+- **Probe limits**: plain mode and disabled posters skip the probe. The probe bounds the accumulated reply and restores terminal input mode when it finishes or abandons the exchange.
 - **Multiplexers**: tmux 3.3+ can forward Kitty graphics when the pane's effective `allow-passthrough` option is `on` or `all`, and the outer terminal is Kitty or Ghostty or confirms Unicode placeholders. Add `set -g allow-passthrough on` to your tmux configuration. Kunai checks the attached client's terminal name because pane environment variables can outlive a reattach. It uses half-block for screen, Zellij, and tmux sessions without sufficient capability evidence.
 - **Native Sixel in tmux**: when Kitty passthrough is unavailable, tmux 3.4+ selects the measured Sixel overlay only if the running server advertises sixel in its own DA1 reply **and** the single attached client lists `sixel` in `#{client_termfeatures}`. tmux answers DA1 for itself in any sixel-enabled build, whatever the outer terminal can do, and replaces the image with the text `SIXEL IMAGE (WxH)` for a client that cannot draw it, so the DA1 answer alone is not enough. The query and the pixels go directly to tmux. `KUNAI_IMAGE_TMUX=0` controls Kitty passthrough only.
 - **Auto path**: Kitty/Ghostty → `kitty-native`; WezTerm with an accepted Kitty query → `kitty-direct` (not Konsole: it treats `d=I` like `d=i` and never frees stored image data, so it stays on its probe-confirmed sixel path); probe-confirmed Kitty on an unknown terminal → `kitty-native`; iTerm2 or VSCode ≥1.80 → `iterm-inline`; probe-confirmed sixel or WezTerm → `sixel`; otherwise **half-block**. Direct Kitty, iTerm2 and Sixel use measured post-frame overlays.
@@ -39,6 +40,7 @@ Use `@/image` or `apps/cli/src/image/index.ts` (the old `apps/cli/src/image.ts` 
 - **Graphics geometry** uses XTWINOPS after Ink enters raw input mode and again on SIGWINCH. A `CSI 16 t` cell report takes precedence over the `CSI 14 t` text-area pixel dimensions divided by the current grid. The input facade consumes these replies even when mouse tracking is disabled. Without a usable report the existing 10×20 pixel estimate applies. Measured cell dimensions participate in poster request and render-cache identity; half-block still uses two pixels per cell row.
 - **Graphics fit** prepares Kitty, Sixel and iTerm2 source pixels inside the measured cell rectangle while preserving aspect ratio. With a measured rectangle, iTerm2 draws the prepared PNG at its pixel dimensions. Sixel encodes against the same bounds used for preparation.
 - **Ink app shell**: graphics overlays reserve a blank measured Ink rectangle. They use absolute cursor movement after Ink frames and apply Yazi's three-move ConPTY workaround on Windows. Sixel and iTerm2 rely on Ink to clear a moved or removed pane. Direct Kitty uploads only after a pane is measured and places its image with `a=p`. Moving releases the old placement but keeps the upload. Removal, replacement, and shell exit explicitly delete the owned image ID.
+- **Frame changes**: Kitty placeholders and text-cell graphics can use incremental rendering. Sixel, iTerm2, and direct Kitty use full repaints. When those transports switch surfaces, the host clears the frame through Ink so its cursor and repaint bookkeeping remain synchronized.
 - **Now Playing**: unrelated one-second playback stats do not resend the framebuffer payload. Its high-frequency rail repaints only when the poster pane commits; history, browse, and other navigation surfaces repaint after Ink frames so a later metadata commit cannot erase a newly displayed cached poster.
 
 Details live in `apps/cli/src/image/capability.ts`.

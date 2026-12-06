@@ -6,6 +6,18 @@ import React from "react";
 import { render, stripAnsi } from "../../harness/render-capture";
 
 describe("KannaLine", () => {
+  test("shows the whole status immediately while working", () => {
+    const handle = render(<KannaLine line="Checking 字幕" tone="working" />, {
+      columns: 40,
+      rows: 20,
+    });
+    try {
+      expect(stripAnsi(handle.lastFrame() ?? "")).toContain("Checking 字幕");
+    } finally {
+      handle.unmount();
+    }
+  });
+
   test("truncates instead of wrapping into a 40-column footer", () => {
     const handle = render(
       <KannaLine line="checking which mirrors are awake, then choosing the calmest path" />,

@@ -2,7 +2,6 @@ import { Text } from "ink";
 import React from "react";
 
 import { companionFallbackGlyph } from "../companion-policy";
-import { reducedMotionEnabled } from "../motion-policy";
 import { measureColumns, truncateLine } from "../shell-text";
 import { palette } from "../shell-theme";
 import { useShellDimensions } from "../use-viewport-policy";
@@ -11,7 +10,7 @@ import { useFrameTick } from "./SakuraPetal";
 /**
  * How a line is delivered.
  *
- * - `resting` — she is waiting on you. One ear twitches now and then.
+ * - `resting` — she is waiting on you. One ear twitch, then stillness.
  * - `working` — she is doing something. The tail flicks once as the line lands.
  * - `settled` — it worked. The mark goes still and mint, like a finished petal.
  */
@@ -33,21 +32,15 @@ const TAIL = ["⠄", "⠤", "⠠", AT_REST] as const;
 const SETTLED = "·";
 
 const TWITCH_INTERVAL_MS = 300;
-/** One twitch per this many beats: 300ms of ear every 2.7 seconds. */
-const TWITCH_PERIOD = 9;
+const TWITCH_BEAT = 8;
 const TAIL_INTERVAL_MS = 90;
-const TYPE_INTERVAL_MS = 30;
-/** The whole line is on screen within this many beats — 300ms at most. */
-const TYPE_BEATS = 10;
 
 /**
  * One line from the companion, with the small motion that makes it hers.
  *
  * This is the reaction tier, and it lives in character cells on purpose: a
- * terminal that cannot host an image gets exactly the same twitch and the same
- * typed-on line as one that can, and it costs a cell of diff per beat rather
- * than an image upload. Reduced motion pins every clock to zero — the full line
- * and a still mark, from the first frame.
+ * terminal that cannot host an image gets the same reaction. The whole line
+ * arrives immediately and only the mark moves. Reduced motion keeps it still.
  *
  * `showGlyph` is off where the illustrated fox stands beside the line: one fox
  * per surface, never her picture and her emoji together.
@@ -65,14 +58,7 @@ export function KannaLine({
   readonly maxWidth?: number;
 }) {
   const { cols } = useShellDimensions();
-  // A resting line is already there when the surface appears: it sits under a
-  // title someone is reading, and text that assembles itself beside that is a
-  // distraction. A line that reports work types on, once, and stops — the host
-  // keys this component on the text, so a new line types and an old one never
-  // re-types.
-  const types = tone !== "resting" && !reducedMotionEnabled();
-  const typed = useFrameTick(types, TYPE_INTERVAL_MS, TYPE_BEATS);
-  const twitch = useFrameTick(tone === "resting", TWITCH_INTERVAL_MS);
+  const twitch = useFrameTick(tone === "resting", TWITCH_INTERVAL_MS, TWITCH_BEAT + 1);
   const flick = useFrameTick(tone === "working", TAIL_INTERVAL_MS, TAIL.length - 1);
 
   const prefixColumns = (showGlyph ? measureColumns(companionFallbackGlyph()) : 0) + 1;
@@ -81,13 +67,12 @@ export function KannaLine({
   // is already wrapping its chips.
   const width = Math.max(8, (maxWidth ?? cols) - prefixColumns - 1);
   const fitted = truncateLine(line, width);
-  const shown = types ? fitted.slice(0, Math.ceil((fitted.length * typed) / TYPE_BEATS)) : fitted;
   const mark =
     tone === "settled"
       ? SETTLED
       : tone === "working"
         ? (TAIL[flick] ?? AT_REST)
-        : twitch % TWITCH_PERIOD === TWITCH_PERIOD - 1
+        : twitch === TWITCH_BEAT
           ? EAR
           : AT_REST;
 
@@ -95,7 +80,7 @@ export function KannaLine({
     <Text color={palette.dim}>
       {showGlyph ? companionFallbackGlyph() : ""}
       <Text color={tone === "settled" ? palette.ok : palette.dim}>{mark}</Text>
-      {shown}
+      {fitted}
     </Text>
   );
 }

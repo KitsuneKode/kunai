@@ -23,7 +23,8 @@ import { requestAppShutdown } from "@/app/session/shutdown-request";
 import type { Container } from "@/container";
 import { deriveOfflineMode } from "@/domain/session/offline-mode";
 import type { SessionStateManager } from "@/domain/session/SessionStateManager";
-import { isKittyCompatible } from "@/image";
+import { detectImageCapability, isKittyCompatible } from "@/image";
+import { canProbeTerminal } from "@/image/probe";
 import { copyToClipboard } from "@/infra/clipboard";
 import { peekTitleDetail } from "@/services/catalog/TitleDetailService";
 import { presenceStatusDetail } from "@/services/presence/presence-status-line";
@@ -50,7 +51,7 @@ import {
 } from "./interactive-shell-state";
 import { helpSectionsForScope } from "./keybindings";
 import { ROOT_HORIZONTAL_PADDING } from "./layout-policy";
-import { shouldMeasurePosterCells, startMouseSession } from "./mouse/mouse-session";
+import { startMouseSession } from "./mouse/mouse-session";
 import { MouseDispatchProvider } from "./mouse/MouseRegions";
 import {
   createNotificationQueueState,
@@ -87,11 +88,7 @@ import {
 } from "./root-status-summary";
 import { InputField } from "./shell-frame";
 import { ShellFooter, TransientRowSlot } from "./shell-primitives";
-import {
-  clearShellScreenArtifacts,
-  recordMountedInkScreen,
-  resetMountedInkScreen,
-} from "./shell-screen-clear";
+import { clearShellScreenArtifacts, setMountedFrameClear } from "./shell-screen-clear";
 import { truncateLine } from "./shell-text";
 import { palette, statusColor } from "./shell-theme";
 import { sixelOverlayManager } from "./sixel-overlay";
@@ -353,11 +350,6 @@ export async function openPlaybackStreamSelectionPicker(
 export function useSessionState(stateManager: SessionStateManager) {
   return useSessionSelector(stateManager, (state) => state);
 }
-
-/**
- * Persistent root of the state-driven UI.
- * Holds the identity logo and renders the appropriate shell based on state.
- */
 
 /**
  * Exported for the agent-verification harness (`test/agent/agent-driver.ts`),
@@ -1296,9 +1288,9 @@ export function AppRoot({ container }: { container: Container }) {
 /**
  * Launches the persistent state-driven app shell.
  */
-export async function launchSessionApp(container: Container) {
+export function launchSessionApp(container: Container) {
   if (rootShellInk && rootShellExitPromise) {
-    return rootShellExitPromise;
+    return { waitForFirstFrame: rootShellInk.waitUntilRenderFlush, exited: rootShellExitPromise };
   }
 
   stdinManager.enterShell();
@@ -1315,9 +1307,12 @@ export async function launchSessionApp(container: Container) {
   // Plain mode disables both.
   const plain = plainModeEnabled();
   const alternateScreen = !plain;
-  // Sampled once. Settings can flip plain mode without remounting Ink, and
-  // root-content clears have to follow this buffer rather than the live flag.
-  recordMountedInkScreen(alternateScreen);
+  const renderer = plain ? "none" : detectImageCapability().renderer;
+  const pixelOverlay =
+    renderer === "kitty-direct" || renderer === "sixel" || renderer === "iterm-inline";
+  // These transports paint separately from Ink's text cells. Their old
+  // rectangles rely on a full repaint when a surface changes or shrinks.
+  const incrementalRendering = alternateScreen && Boolean(process.stdout.isTTY) && !pixelOverlay;
   let mouseSession: ReturnType<typeof startMouseSession> = null;
   try {
     mouseSession = startMouseSession({
@@ -1326,7 +1321,7 @@ export async function launchSessionApp(container: Container) {
       host: process,
       disabled: process.env.KUNAI_NO_MOUSE === "1" || plain,
       term: process.env.TERM,
-      measureCells: !plain && shouldMeasurePosterCells(),
+      measureCells: (pixelOverlay || renderer === "kitty-native") && canProbeTerminal(),
     });
     rootShellInk = render(
       mouseSession?.tracking ? (
@@ -1339,17 +1334,19 @@ export async function launchSessionApp(container: Container) {
       {
         exitOnCtrlC: false,
         alternateScreen,
+        incrementalRendering,
+        maxFps: incrementalRendering ? 60 : 30,
         // SAFETY: MouseSplitStdin implements the readable/read/setRawMode/isTTY
-        // subset Ink's stdin contract calls — verified against ink 7.x source.
+        // subset Ink's stdin contract calls.
         stdin: (mouseSession?.stdin ?? process.stdin) as NodeJS.ReadStream,
-        // Ink invokes this before writing the frame. The manager defers its paint
-        // to the next task, so sixel lands after the frame rather than inside it.
+        // Ink can still have a throttled write pending when onRender runs.
         onRender: () => sixelOverlayManager.afterInkRender(),
       },
     );
+    if (pixelOverlay) setMountedFrameClear(rootShellInk.clear);
   } catch (error) {
     mouseSession?.dispose();
-    resetMountedInkScreen();
+    setMountedFrameClear();
     clearInteractiveShellMounted();
     stdinManager.exitShell();
     throw error;
@@ -1362,7 +1359,7 @@ export async function launchSessionApp(container: Container) {
     sixelOverlayManager.discard();
     rootShellInk = null;
     rootShellExitPromise = null;
-    resetMountedInkScreen();
+    setMountedFrameClear();
     clearRootContentSession();
     clearInteractiveShellMounted();
     stdinManager.exitShell();
@@ -1370,7 +1367,7 @@ export async function launchSessionApp(container: Container) {
   // Preserve the returned rejection, while releasing ownership on both paths.
   void exitPromise.then(releaseShell, releaseShell);
 
-  return exitPromise;
+  return { waitForFirstFrame: rootShellInk.waitUntilRenderFlush, exited: exitPromise };
 }
 
 export async function shutdownSessionApp(): Promise<void> {

@@ -7,6 +7,7 @@ export type StartupConfigPeek = {
   readonly downloadOnboardingDismissed?: boolean;
   readonly defaultMode?: string;
   readonly player?: string;
+  readonly plainMode?: unknown;
   readonly mpvHwdec?: unknown;
 };
 
