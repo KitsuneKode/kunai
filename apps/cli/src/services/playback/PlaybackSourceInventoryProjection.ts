@@ -440,8 +440,12 @@ function projectLanguageOptions(
   selectedStream?: StreamCandidate,
 ): readonly PlaybackLanguageOptionView[] {
   const groups = new Map<string, MutableLanguageOption>();
+  const streamBySourceId = new Map<string, StreamCandidate>();
 
   for (const stream of result.streams) {
+    if (stream.sourceId && !streamBySourceId.has(stream.sourceId)) {
+      streamBySourceId.set(stream.sourceId, stream);
+    }
     for (const language of stream.audioLanguages ?? []) {
       addLanguageOption(groups, stream, "audio", language);
     }
@@ -475,7 +479,7 @@ function projectLanguageOptions(
 
   for (const subtitle of result.subtitles) {
     if (!subtitle.language) continue;
-    const pseudoStream = result.streams.find((stream) => stream.sourceId === subtitle.sourceId);
+    const pseudoStream = subtitle.sourceId ? streamBySourceId.get(subtitle.sourceId) : undefined;
     addLanguageOption(groups, pseudoStream, "subtitle", subtitle.language, [subtitle.label]);
   }
 
@@ -1056,18 +1060,17 @@ function formatLanguageLabel(language: string | undefined): string {
  * keeps its precise name (`en-US` stays "American English") while
  * `a.en` still resolves to "English" rather than being shouted back as `A.EN`.
  */
+const LANGUAGE_DISPLAY_NAMES = new Intl.DisplayNames(["en"], { type: "language" });
 function languageDisplayName(tag: string): string | undefined {
   const normalized = tag.trim();
   if (!normalized) return undefined;
-  const afterDot = normalized.includes(".")
-    ? normalized.slice(normalized.lastIndexOf(".") + 1)
-    : normalized;
+  const dot = normalized.lastIndexOf(".");
+  const afterDot = dot >= 0 ? normalized.slice(dot + 1) : normalized;
   const base = afterDot.toLowerCase().split(/[-_]/)[0] ?? "";
-
   for (const candidate of [normalized, afterDot, base]) {
     if (!candidate) continue;
     try {
-      const name = new Intl.DisplayNames(["en"], { type: "language" }).of(candidate);
+      const name = LANGUAGE_DISPLAY_NAMES.of(candidate);
       if (name) return name;
     } catch {
       // Not a language id. Fall through to the next, less specific candidate.
@@ -1075,18 +1078,10 @@ function languageDisplayName(tag: string): string | undefined {
   }
   return undefined;
 }
-
-function sortByStateThenLabel<T extends { state: PlaybackInventoryOptionState; label: string }>(
+const stateRank = (s: PlaybackInventoryOptionState) =>
+  s === "selected" ? 0 : s === "available" ? 1 : s === "skipped" ? 2 : s === "failed" ? 3 : 4;
+const sortByStateThenLabel = <T extends { state: PlaybackInventoryOptionState; label: string }>(
   left: T,
   right: T,
-): number {
-  return stateRank(left.state) - stateRank(right.state) || left.label.localeCompare(right.label);
-}
-
-function stateRank(state: PlaybackInventoryOptionState): number {
-  if (state === "selected") return 0;
-  if (state === "available") return 1;
-  if (state === "skipped") return 2;
-  if (state === "failed") return 3;
-  return 4;
-}
+): number =>
+  stateRank(left.state) - stateRank(right.state) || left.label.localeCompare(right.label);

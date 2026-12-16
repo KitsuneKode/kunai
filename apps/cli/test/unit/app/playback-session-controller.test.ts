@@ -304,6 +304,24 @@ describe("resolvePlaybackResultDecision", () => {
         lastTrustedProgressSeconds: 0,
       }),
     ).toBe(false);
+
+    expect(
+      didPlaybackStart({
+        watchedSeconds: 0.10475,
+        duration: 8888,
+        endReason: "quit",
+        lastTrustedProgressSeconds: 0.063042,
+      }),
+    ).toBe(false);
+
+    expect(
+      didPlaybackStart({
+        watchedSeconds: 170,
+        duration: 180,
+        endReason: "quit",
+        lastTrustedProgressSeconds: 170,
+      }),
+    ).toBe(true);
   });
 
   test("didPlaybackFailToStart detects load failures without treating user quit as failure", () => {
