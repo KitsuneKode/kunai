@@ -319,6 +319,11 @@ the per-target budgets in `COMPILED_BINARY_BUDGET_MIB_BY_TARGET` (measured
 size plus ~3.5 MiB, each under the 128 MiB ceiling); raising one needs a new
 measurement in that table's comment.
 
+The glibc Linux x64 build limits bytecode to two nested function levels.
+In a 20-launch comparison on Linux x64, the same build was about 1.5 MiB
+smaller than full-depth bytecode. Offline Library start took about 13 ms
+longer, and `--help` took about the same time.
+
 `bun run build` at the repo root runs `build` + `build:binary:host` in parallel.
 The public launcher resolves a platform package; `pkg:check` enforces its file
 allowlist and size budget. Both application build outputs project the CLI
