@@ -1,12 +1,22 @@
 import type { CoreProviderModule } from "@kunai/core";
-import type { ProviderResolveInput, ProviderRuntimeContext } from "@kunai/types";
+import {
+  httpStatusIsRetryable,
+  httpStatusToResolveErrorCode,
+  ProviderHttpError,
+  type ProviderResolveInput,
+  type ProviderRuntimeContext,
+} from "@kunai/types";
 
+import { providerFetch } from "../runtime/fetch";
+import { resolveTmdbCatalogId } from "../shared/catalog-id";
+import { directStreamFetchSignal } from "../shared/direct-stream-source";
 import {
   masterVariantsNeedSeparateAudio,
   parseHlsMasterMaxHeight,
   parseHlsMasterRenditions,
   parseHlsMasterVariants,
 } from "../shared/hls-ladder";
+import { readJsonObjectBody } from "../shared/json-body";
 import {
   resolveMultiSourceProvider,
   type MultiSourceEmptySourceInput,
@@ -14,7 +24,6 @@ import {
   type MultiSourceStreamInput,
   type MultiSourceSubtitleInput,
 } from "../shared/multi-source-resolver";
-import { createProviderJsonFetch } from "../shared/provider-json-fetch";
 import { normalizeIsoLanguageCode } from "../shared/subtitle-helpers";
 import { CHROME_137_USER_AGENT } from "../shared/user-agent";
 import { VIDBOLT_PROVIDER_ID, vidboltManifest } from "./manifest";
@@ -25,17 +34,68 @@ const VIDBOLT_API_BASE = "https://vidbolt.pro/api";
 const VIDBOLT_ORIGIN = "https://vidbolt.pro";
 const USER_AGENT = CHROME_137_USER_AGENT;
 const FETCH_TIMEOUT_MS = 20_000;
+const EMBED_TOKEN_TIMEOUT_MS = 6_000;
 const MAX_SERVER_STEPS = 8;
+const MAX_PLAYABLE_SERVERS = 2;
 
 type VidboltStreamHeaders = NonNullable<MultiSourceStreamInput["headers"]>;
 
-const fetchJson = createProviderJsonFetch({
-  providerId: VIDBOLT_PROVIDER_ID,
-  label: "VidBolt",
-  origin: VIDBOLT_ORIGIN,
-  userAgent: USER_AGENT,
-  timeoutMs: FETCH_TIMEOUT_MS,
-});
+async function fetchVidboltEmbedToken(
+  referer: string,
+  context: ProviderRuntimeContext,
+): Promise<string | undefined> {
+  try {
+    const response = await providerFetch(context, referer, {
+      headers: {
+        Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "User-Agent": USER_AGENT,
+      },
+      signal: directStreamFetchSignal(context.signal, EMBED_TOKEN_TIMEOUT_MS),
+    });
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => undefined);
+      return undefined;
+    }
+    const html = await response.text();
+    const match = /\bwindow\.__vbTok\s*=\s*["']([^"']{8,256})["']/.exec(html);
+    return match?.[1] || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function fetchVidboltResolveStep(
+  context: ProviderRuntimeContext,
+  url: string,
+  referer: string,
+  token: string | undefined,
+): Promise<VidboltResolveResponse | null> {
+  const response = await providerFetch(context, url, {
+    headers: {
+      Accept: "application/json",
+      Referer: referer,
+      "Sec-Fetch-Dest": "empty",
+      "Sec-Fetch-Mode": "cors",
+      "Sec-Fetch-Site": "same-origin",
+      "User-Agent": USER_AGENT,
+      ...(token ? { "x-vb-token": token } : null),
+    },
+    signal: directStreamFetchSignal(context.signal, FETCH_TIMEOUT_MS),
+  });
+  if (!response.ok) {
+    const status = response.status;
+    await response.body?.cancel().catch(() => undefined);
+    throw new ProviderHttpError({
+      providerId: VIDBOLT_PROVIDER_ID,
+      stage: "api",
+      status,
+      message: `VidBolt API returned HTTP ${status}`,
+      code: status === 410 ? "not-found" : httpStatusToResolveErrorCode(status),
+      retryable: httpStatusIsRetryable(status),
+    });
+  }
+  return readJsonObjectBody<VidboltResolveResponse>(response);
+}
 
 interface VidboltSourceEntry {
   readonly url?: string;
@@ -79,8 +139,11 @@ export function resolveVidboltDirect(input: ProviderResolveInput, context: Provi
   });
 }
 
-function vidboltApiUrl(input: ProviderResolveInput, excluded: readonly string[]): string {
-  const tmdbId = input.title.tmdbId ?? input.title.externalIds?.tmdbId;
+function vidboltApiUrl(
+  input: ProviderResolveInput,
+  tmdbId: number,
+  excluded: readonly string[],
+): string {
   const params = new URLSearchParams();
   if (input.mediaKind === "movie") {
     params.set("type", "movie");
@@ -108,20 +171,24 @@ async function fetchVidboltPayload(
   input: ProviderResolveInput,
   context: ProviderRuntimeContext,
 ): Promise<MultiSourceResolvePayload | null> {
+  const tmdbId = resolveTmdbCatalogId(input.title);
+  if (tmdbId === null) return null;
   const streams: MultiSourceStreamInput[] = [];
   const subtitles: MultiSourceSubtitleInput[] = [];
   const emptySources: MultiSourceEmptySourceInput[] = [];
   const excluded: string[] = [];
   const headers = streamHeaders();
+  const referer = refererFor(input, tmdbId);
+  const token = await fetchVidboltEmbedToken(referer, context);
+  let playableServers = 0;
 
   for (let step = 0; step < MAX_SERVER_STEPS; step += 1) {
     if (context.signal?.aborted) break;
-    const body = await fetchJson<VidboltResolveResponse>(
+    const body = await fetchVidboltResolveStep(
       context,
-      vidboltApiUrl(input, excluded),
-      "api",
-      { headers: { Referer: refererFor(input) } },
-      "API",
+      vidboltApiUrl(input, tmdbId, excluded),
+      referer,
+      token,
     );
     const stream = body?.stream;
     const server = stream?.server?.trim();
@@ -149,6 +216,9 @@ async function fetchVidboltPayload(
         label: server,
         host: hostOf(stream.sources?.[0]?.url),
       });
+    } else {
+      playableServers += 1;
+      if (playableServers >= MAX_PLAYABLE_SERVERS) break;
     }
   }
 
@@ -157,8 +227,7 @@ async function fetchVidboltPayload(
     : null;
 }
 
-function refererFor(input: ProviderResolveInput): string {
-  const tmdbId = input.title.tmdbId ?? input.title.externalIds?.tmdbId;
+function refererFor(input: ProviderResolveInput, tmdbId: number): string {
   if (input.mediaKind === "movie") return `${VIDBOLT_ORIGIN}/embed/movie/${tmdbId}`;
   return `${VIDBOLT_ORIGIN}/embed/tv/${tmdbId}/${input.episode?.season ?? 1}/${input.episode?.episode ?? 1}`;
 }

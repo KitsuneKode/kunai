@@ -17,6 +17,10 @@ import {
 
 const providerId = process.argv[2] ?? "";
 const config = {
+  moanatv: {
+    mode: "series" as const,
+    title: { id: "550", type: "movie" as const, name: "Fight Club", year: "1999" },
+  },
   vidbolt: {
     mode: "series" as const,
     title: { id: "550", type: "movie" as const, name: "Fight Club" },
@@ -32,6 +36,16 @@ const config = {
       type: "series" as const,
       name: "One Piece",
       externalIds: { anilistId: "21" },
+    },
+  },
+  animeonsen: {
+    mode: "anime" as const,
+    title: {
+      id: "anilist:154587",
+      type: "series" as const,
+      name: "Frieren: Beyond Journey’s End",
+      year: "2023",
+      externalIds: { anilistId: "154587", malId: "52991" },
     },
   },
   anidap: {
@@ -60,7 +74,7 @@ if (!config) {
     JSON.stringify({
       ok: false,
       stage: "argv",
-      reason: "expected vidbolt|filesun|anilight|anidap|animeparadise",
+      reason: "expected moanatv|vidbolt|filesun|anilight|animeonsen|anidap|animeparadise",
     }),
   );
   process.exit(1);

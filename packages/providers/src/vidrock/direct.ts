@@ -19,6 +19,7 @@ import { requireEffectiveProviderHost, getProviderCryptoOverride } from "../shar
 import { blockedLiteralTargetReason } from "../shared/stream-reachability";
 import { normalizeIsoLanguageCode } from "../shared/subtitle-helpers";
 import { trimTrailingSlashes } from "../shared/trim-trailing-slashes";
+import { fetchVdrkSubtitles } from "../shared/vdrk-subtitles";
 import { vidrockManifest, VIDROCK_PROVIDER_ID } from "./manifest";
 
 export { VIDROCK_PROVIDER_ID };
@@ -139,6 +140,11 @@ export function resolveVidrockDirect(
       const subtitles: DirectSubtitleInput[] = [];
       let ciphertextLanes = 0;
       let decryptFailures = 0;
+      const decryptedLanes: {
+        readonly name: string;
+        readonly url: string;
+        readonly audioLanguages: readonly string[] | undefined;
+      }[] = [];
       for (const [name, server] of Object.entries(
         data as Record<string, VidrockServerEntry | undefined>,
       )) {
@@ -158,66 +164,100 @@ export function resolveVidrockDirect(
         }
 
         const audio = normalizeIsoLanguageCode(server?.language ?? undefined);
-        const audioLanguages = audio ? [audio] : undefined;
+        decryptedLanes.push({
+          name,
+          url,
+          audioLanguages: audio ? [audio] : undefined,
+        });
+      }
 
-        if (url.includes("/playlist/")) {
-          let playlist: Awaited<ReturnType<typeof fetchPlaylist>>;
-          try {
-            // Playlist URLs live behind the same header gate as the segments:
-            // current-Chrome UA + vidrock.net Referer and Origin (verified
-            // 2026-10-13; even the UA minor version matters — Chrome/124 gets
-            // challenged where Chrome/126 is served).
-            playlist = await fetchPlaylist(url, ctx, {
-              "User-Agent": STREAM_USER_AGENT,
-              Referer: effectiveVidrockReferer(),
-              Origin: effectiveVidrockOrigin(),
-            });
-          } catch (error) {
-            if (ctx.signal?.aborted) throw error;
-            continue;
-          }
-          for (const item of playlist) {
-            streams.push({
-              url: item.url,
-              qualityHint: item.resolution,
-              serverLabel: name,
-              audioLanguages,
-            });
-          }
-          continue;
-        }
+      const [laneResults, sidecarSubtitles] = await Promise.all([
+        Promise.all(
+          decryptedLanes.map(async ({ name, url, audioLanguages }) => {
+            const laneStreams: DirectStreamInput[] = [];
+            const laneSubtitles: DirectSubtitleInput[] = [];
+            if (url.includes("/playlist/")) {
+              let playlist: Awaited<ReturnType<typeof fetchPlaylist>>;
+              try {
+                playlist = await fetchPlaylist(url, ctx, {
+                  "User-Agent": STREAM_USER_AGENT,
+                  Referer: effectiveVidrockReferer(),
+                  Origin: effectiveVidrockOrigin(),
+                });
+              } catch (error) {
+                if (ctx.signal?.aborted) throw error;
+                return { laneStreams, laneSubtitles };
+              }
+              for (const item of playlist) {
+                laneStreams.push({
+                  url: item.url,
+                  qualityHint: item.resolution,
+                  serverLabel: name,
+                  audioLanguages,
+                });
+              }
+              return { laneStreams, laneSubtitles };
+            }
 
-        // The worker path is opaque: inspect bounded, guarded response bytes
-        // rather than treating every workers.dev URL as an HLS stream.
-        const inventory = await expandHlsMasterInventory({
-          fetch: ctx.fetch?.fetch.bind(ctx.fetch) ?? fetch,
-          resolvesLocally: ctx.fetch?.resolvesLocally,
-          masterUrl: url,
+            const inventory = await expandHlsMasterInventory({
+              fetch: ctx.fetch?.fetch.bind(ctx.fetch) ?? fetch,
+              resolvesLocally: ctx.fetch?.resolvesLocally,
+              masterUrl: url,
+              headers: {
+                "user-agent": STREAM_USER_AGENT,
+                referer: effectiveVidrockReferer(),
+                origin: effectiveVidrockOrigin(),
+              },
+              signal: directStreamFetchSignal(ctx.signal, 4_000),
+            });
+            if (isHlsDeadHostStatus(inventory.probe.httpStatus)) {
+              return { laneStreams, laneSubtitles };
+            }
+            if (inventory.isHls) {
+              for (const track of inventory.subtitleTracks) {
+                laneSubtitles.push({
+                  url: track.url,
+                  language: track.language,
+                  label: track.label,
+                });
+              }
+              for (const variant of inventory.variants) {
+                laneStreams.push({
+                  url: variant.url,
+                  protocol: "hls",
+                  qualityHint: variant.qualityLabel,
+                  serverLabel: name,
+                  audioLanguages: inventory.audioLanguages.length
+                    ? inventory.audioLanguages
+                    : audioLanguages,
+                });
+              }
+            } else {
+              laneStreams.push({ url, serverLabel: name, audioLanguages });
+            }
+            return { laneStreams, laneSubtitles };
+          }),
+        ),
+        fetchVdrkSubtitles({
+          mediaKind: resolveInput.mediaKind === "series" ? "series" : "movie",
+          tmdbId,
+          season,
+          episode,
+          context: ctx,
           headers: {
             "user-agent": STREAM_USER_AGENT,
             referer: effectiveVidrockReferer(),
             origin: effectiveVidrockOrigin(),
           },
-          signal: directStreamFetchSignal(ctx.signal, 12_000),
-        });
-        if (isHlsDeadHostStatus(inventory.probe.httpStatus)) continue;
-        if (inventory.isHls) {
-          for (const track of inventory.subtitleTracks) {
-            subtitles.push({ url: track.url, language: track.language, label: track.label });
-          }
-          for (const variant of inventory.variants) {
-            streams.push({
-              url: variant.url,
-              protocol: "hls",
-              qualityHint: variant.qualityLabel,
-              serverLabel: name,
-              audioLanguages: inventory.audioLanguages.length
-                ? inventory.audioLanguages
-                : audioLanguages,
-            });
-          }
-        } else {
-          streams.push({ url, serverLabel: name, audioLanguages });
+        }),
+      ]);
+      for (const { laneStreams, laneSubtitles } of laneResults) {
+        streams.push(...laneStreams);
+        subtitles.push(...laneSubtitles);
+      }
+      if (subtitles.length === 0 && sidecarSubtitles.length > 0) {
+        for (const track of sidecarSubtitles) {
+          subtitles.push({ url: track.url, language: track.language, label: track.label });
         }
       }
       if (streams.length === 0) {

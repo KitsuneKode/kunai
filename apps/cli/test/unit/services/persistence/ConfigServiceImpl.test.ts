@@ -661,7 +661,7 @@ describe("ConfigServiceImpl", () => {
       const migrated = await ConfigServiceImpl.load(untouched);
       expect(migrated.providerPriority).toEqual([...DEFAULT_CONFIG.providerPriority]);
       expect(migrated.animeProviderPriority).toEqual([...DEFAULT_CONFIG.animeProviderPriority]);
-      expect(migrated.animeProviderPriority.at(-1)).toBe("allanime");
+      expect(migrated.animeProviderPriority.at(-1)).toBe("miruro");
       expect((await untouched.load()).providerDefaultsRevision).toBe(
         DEFAULT_CONFIG.providerDefaultsRevision,
       );

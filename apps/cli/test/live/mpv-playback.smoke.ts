@@ -91,6 +91,27 @@ const FIXTURES = new Map<string, MpvFixture>([
     },
   ],
   [
+    "moanatv",
+    {
+      title: { id: "550", type: "movie", name: "Fight Club" },
+      mode: "series",
+    },
+  ],
+  [
+    "animeonsen",
+    {
+      title: {
+        id: "anilist:154587",
+        type: "series",
+        name: "Frieren: Beyond Journey’s End",
+        externalIds: { anilistId: "154587", malId: "52991" },
+      },
+      mode: "anime",
+      season: 1,
+      episode: 1,
+    },
+  ],
+  [
     "youtube",
     {
       title: {

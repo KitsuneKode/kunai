@@ -9,7 +9,14 @@ import { PRODUCTION_PROVIDER_MATRIX } from "../../live/provider-matrix-entries";
 function argvFromLiveScript(script: string): string[] {
   const trimmed = script.trim();
   if (trimmed.startsWith("bun -e ")) {
-    return ["bun", "-e", trimmed.slice("bun -e ".length)];
+    let expr = trimmed.slice("bun -e ".length).trim();
+    if (
+      (expr.startsWith('"') && expr.endsWith('"')) ||
+      (expr.startsWith("'") && expr.endsWith("'"))
+    ) {
+      expr = expr.slice(1, -1);
+    }
+    return ["bun", "-e", expr];
   }
   return trimmed.split(/\s+/);
 }

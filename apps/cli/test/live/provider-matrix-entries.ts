@@ -47,6 +47,12 @@ export const PRODUCTION_PROVIDER_MATRIX: readonly ProviderMatrixEntry[] = [
     fixture: "Fight Club (Chrome UA + Referer/Origin)",
   },
   {
+    provider: "moanatv",
+    command: ["bun", "test/live/provider-batch1.smoke.ts", "moanatv"],
+    media: "movie",
+    fixture: "Fight Club (TMDB 550, 4K HDR10/multi-audio)",
+  },
+  {
     provider: "movy",
     command: ["bun", "test/live/movy-inception.smoke.ts"],
     playbackCommand: playback("movy"),
@@ -73,7 +79,7 @@ export const PRODUCTION_PROVIDER_MATRIX: readonly ProviderMatrixEntry[] = [
   },
   {
     provider: "miruro",
-    command: ["bun", "-e", "await import('./test/live/miruro-demonslayer.smoke.ts')"],
+    command: ["bun", "test/live/miruro-demonslayer.smoke.ts"],
     media: "anime",
     fixture: "One Piece E1159",
   },
@@ -102,6 +108,12 @@ export const PRODUCTION_PROVIDER_MATRIX: readonly ProviderMatrixEntry[] = [
     fixture: "One Piece (AniList 21)",
   },
   {
+    provider: "animeonsen",
+    command: ["bun", "test/live/provider-batch1.smoke.ts", "animeonsen"],
+    media: "anime",
+    fixture: "Frieren (MAL 52991, DASH + ASS softsubs)",
+  },
+  {
     provider: "animeparadise",
     command: ["bun", "test/live/provider-batch1.smoke.ts", "animeparadise"],
     media: "anime",
@@ -109,7 +121,7 @@ export const PRODUCTION_PROVIDER_MATRIX: readonly ProviderMatrixEntry[] = [
   },
   {
     provider: "allanime",
-    command: ["bun", "-e", "await import('./test/live/allanime-demonslayer.smoke.ts')"],
+    command: ["bun", "test/live/allanime-demonslayer.smoke.ts"],
     media: "anime",
     fixture: "Kimetsu no Yaiba S01E01",
   },

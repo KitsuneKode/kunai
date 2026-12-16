@@ -17,21 +17,28 @@ export function parseCompletePositiveDecimalId(value: string | undefined): numbe
   return Number.isSafeInteger(parsed) ? parsed : null;
 }
 
+function parseTmdbIdCandidate(value: string | number | undefined): number | null {
+  if (typeof value === "number") {
+    return Number.isSafeInteger(value) && value > 0 ? value : null;
+  }
+  if (typeof value !== "string" || value.length === 0) return null;
+  const normalized = value.startsWith(TMDB_ID_PREFIX) ? value.slice(TMDB_ID_PREFIX.length) : value;
+  return parseCompletePositiveDecimalId(normalized);
+}
+
 /**
  * The one TMDB identity reader for every TMDB-keyed provider.
  *
- * Accepts an explicit `title.tmdbId`, an exact `tmdb:` prefix, or a bare
- * complete decimal `title.id`. The bare form is load-bearing: `kunai -i 438631
- * -t movie` and the live provider smokes both pass a bare numeric id with no
- * `externalIds`, so failing closed on it would take the provider offline.
+ * Accepts an explicit `title.tmdbId`, `title.externalIds?.tmdbId`, an exact
+ * `tmdb:` prefix, or a bare complete decimal `title.id`. The bare form is
+ * load-bearing: `kunai -i 438631 -t movie` and the live provider smokes both
+ * pass a bare numeric id with no `externalIds`, so failing closed on it would
+ * take the provider offline.
  */
 export function resolveTmdbCatalogId(title: TitleIdentity): number | null {
-  const explicit = parseCompletePositiveDecimalId(title.tmdbId);
-  if (explicit !== null) return explicit;
-
-  if (title.id.startsWith(TMDB_ID_PREFIX)) {
-    return parseCompletePositiveDecimalId(title.id.slice(TMDB_ID_PREFIX.length));
-  }
-
-  return parseCompletePositiveDecimalId(title.id);
+  return (
+    parseTmdbIdCandidate(title.tmdbId) ??
+    parseTmdbIdCandidate(title.externalIds?.tmdbId) ??
+    parseTmdbIdCandidate(title.id)
+  );
 }
