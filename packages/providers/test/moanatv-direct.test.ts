@@ -43,14 +43,16 @@ function makeContext(
   handler: (url: string, init?: RequestInit) => Response | Promise<Response>,
 ): ProviderRuntimeContext {
   const mockFetch = async (input: string | URL | Request, init?: RequestInit) => {
-    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    const url = input instanceof URL ? input.href : input instanceof Request ? input.url : input;
     return handler(url, init);
   };
   return {
     now: () => "2027-01-15T00:00:00.000Z",
     fetch: {
       runtime: "direct-http",
+      // SAFETY: test double implements the standard Fetch call signature used by provider tests.
       fetch: mockFetch as typeof fetch,
+      // SAFETY: test double implements the standard Fetch call signature used by provider tests.
       probeFetch: mockFetch as typeof fetch,
       resolvesLocally: () => false,
     },

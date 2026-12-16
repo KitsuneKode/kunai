@@ -1,5 +1,7 @@
+import { isJsonString } from "@kunai/types";
 import type { ProviderId, ProviderRuntimeContext, SubtitleCandidate } from "@kunai/types";
 
+import { readJsonObjectBody } from "./json-body";
 import { inferSubtitleFormat, normalizeIsoLanguageCode } from "./subtitle-helpers";
 
 const VDRK_SUBTITLES_BASE = "https://sub.vdrk.site/v1";
@@ -86,24 +88,26 @@ async function fetchNatsukiSubtitles(input: {
       signal: input.signal,
     });
     if (!response.ok) return [];
-    const body = (await response.json()) as { readonly subtitles?: unknown };
+    const body = await readJsonObjectBody<{ readonly subtitles?: readonly RawNatsukiRow[] }>(
+      response,
+    );
     if (!Array.isArray(body?.subtitles)) return [];
     const rows: { url: string; label: string; langHint?: string }[] = [];
-    for (const row of body.subtitles as readonly RawNatsukiRow[]) {
-      if (typeof row?.url !== "string") continue;
+    for (const row of body.subtitles) {
+      if (!isJsonString(row?.url)) continue;
       const label =
-        typeof row.language === "string" && row.language.trim()
+        isJsonString(row.language) && row.language.trim()
           ? row.language.trim()
-          : typeof row.fileName === "string" && row.fileName.trim()
+          : isJsonString(row.fileName) && row.fileName.trim()
             ? row.fileName.trim()
-            : typeof row.langCode === "string"
+            : isJsonString(row.langCode)
               ? row.langCode.trim()
               : "";
       if (!label) continue;
       rows.push({
         url: row.url,
         label,
-        langHint: typeof row.langCode === "string" ? row.langCode : undefined,
+        langHint: isJsonString(row.langCode) ? row.langCode : undefined,
       });
     }
     return normalizeTrackList(rows);
@@ -145,13 +149,13 @@ export async function fetchVdrkSubtitles(input: {
       signal,
     });
     if (response.ok) {
-      const rows = (await response.json()) as unknown;
+      const rows = await readJsonObjectBody<readonly RawVdrkRow[]>(response);
       if (Array.isArray(rows)) {
         const parsed = normalizeTrackList(
-          (rows as readonly RawVdrkRow[])
+          rows
             .filter(
               (row): row is { readonly file: string; readonly label: string } =>
-                typeof row?.file === "string" && typeof row?.label === "string",
+                isJsonString(row?.file) && isJsonString(row?.label),
             )
             .map((row) => ({ url: row.file, label: row.label })),
         );

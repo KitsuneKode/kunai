@@ -18,11 +18,9 @@ export function parseCompletePositiveDecimalId(value: string | undefined): numbe
 }
 
 function parseTmdbIdCandidate(value: string | number | undefined): number | null {
-  if (typeof value === "number") {
-    return Number.isSafeInteger(value) && value > 0 ? value : null;
-  }
-  if (typeof value !== "string" || value.length === 0) return null;
-  const normalized = value.startsWith(TMDB_ID_PREFIX) ? value.slice(TMDB_ID_PREFIX.length) : value;
+  if (value === undefined) return null;
+  const raw = String(value);
+  const normalized = raw.startsWith(TMDB_ID_PREFIX) ? raw.slice(TMDB_ID_PREFIX.length) : raw;
   return parseCompletePositiveDecimalId(normalized);
 }
 

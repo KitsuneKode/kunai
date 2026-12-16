@@ -274,13 +274,16 @@ export function compileBinaryBuildOptions(
     },
   } as BunBuildOptions;
   if (bytecode) {
-    return {
+    const compiled: BunBuildOptions & { bytecodeDepth?: number } = {
       ...base,
       bytecode: true,
       format: "esm",
-      // Keep the startup win while leaving more room beneath the binary budget.
-      ...(target.triple === "bun-linux-x64" ? { bytecodeDepth: 2 } : {}),
     };
+    // Keep the startup win while leaving more room beneath the binary budget.
+    if (target.triple === "bun-linux-x64") {
+      compiled.bytecodeDepth = 2;
+    }
+    return compiled;
   }
   return base;
 }

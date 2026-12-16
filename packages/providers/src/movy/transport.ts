@@ -39,7 +39,7 @@ export function resetMovyTransportForTest(): void {
 
 function canUseLocalCurl(context: ProviderRuntimeContext, url: string): boolean {
   if (!context.fetch) return true;
-  if (typeof context.fetch.resolvesLocally !== "function") return false;
+  if (!context.fetch.resolvesLocally) return false;
   return context.fetch.resolvesLocally(url);
 }
 

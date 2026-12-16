@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-11-27T11:27:37Z"
+lastReviewed: "2026-12-17T00:00:00Z"
 ---
 
 # Poster and terminal image output

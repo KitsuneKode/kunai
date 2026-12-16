@@ -21,15 +21,15 @@ import { MOANATV_PROVIDER_ID, moanatvManifest } from "./manifest";
 export { MOANATV_PROVIDER_ID };
 
 const SITE = "https://moanatv.live";
-const STREAM_HEADERS: Record<string, string> = {
+const STREAM_HEADERS = {
   "User-Agent": CHROME_124_USER_AGENT,
   Referer: `${SITE}/`,
   Origin: SITE,
-};
-const API_HEADERS: Record<string, string> = {
+} satisfies Record<string, string>;
+const API_HEADERS = {
   ...STREAM_HEADERS,
   Accept: "application/json",
-};
+} satisfies Record<string, string>;
 
 const apiFetch = createDirectProviderResponseFetch(MOANATV_PROVIDER_ID, "MoanaTV", 3_500);
 const HLS_EXPAND_TIMEOUT_MS = 2_500;
@@ -94,7 +94,7 @@ interface MoanaRivestreamResponse {
 }
 
 function toAbsoluteUrl(raw: string | undefined): string | null {
-  if (!raw || typeof raw !== "string") return null;
+  if (!raw) return null;
   const trimmed = raw.trim();
   if (!trimmed) return null;
   if (trimmed.startsWith("/")) return `${SITE}${trimmed}`;
@@ -251,10 +251,9 @@ async function fetchCitadelFallback(input: {
     const rawUrl = toAbsoluteUrl(src?.url);
     if (!rawUrl) continue;
     const url = unwrapValhallaProxy(rawUrl);
-    const qualityParts =
-      typeof src.quality === "string"
-        ? src.quality.split("|").map((part: string) => part.trim())
-        : [];
+    const qualityParts = src.quality
+      ? src.quality.split("|").map((part: string) => part.trim())
+      : [];
     const parsedLang = qualityParts[1] ? normalizeIsoLanguageCode(qualityParts[1]) : undefined;
     streams.push({
       sourceKey: "citadel",
@@ -322,15 +321,15 @@ async function fetchPayload(
     .slice(0, MAX_PARALLEL_SERVERS);
 
   if (selectedServers.length > 0) {
+    type ServerResult = {
+      readonly server: (typeof MOANATV_PRIORITY_SERVERS)[number];
+      readonly streams: MultiSourceStreamInput[];
+      readonly subtitles: MultiSourceSubtitleInput[];
+    };
     const results = await Promise.all(
-      selectedServers.map(async (server) => {
+      selectedServers.map(async (server): Promise<ServerResult> => {
         const token = serversMap[server.id];
-        if (!token)
-          return {
-            server,
-            streams: [] as MultiSourceStreamInput[],
-            subtitles: [] as MultiSourceSubtitleInput[],
-          };
+        if (!token) return { server, streams: [], subtitles: [] };
         try {
           const response = await apiFetch(
             context,
@@ -338,21 +337,9 @@ async function fetchPayload(
             `server ${server.key}`,
             { headers: API_HEADERS },
           );
-          if (!response.ok) {
-            return {
-              server,
-              streams: [] as MultiSourceStreamInput[],
-              subtitles: [] as MultiSourceSubtitleInput[],
-            };
-          }
+          if (!response.ok) return { server, streams: [], subtitles: [] };
           const payload = await readJsonObjectBody<MoanaServerResponse>(response);
-          if (!payload?.sources?.length) {
-            return {
-              server,
-              streams: [] as MultiSourceStreamInput[],
-              subtitles: [] as MultiSourceSubtitleInput[],
-            };
-          }
+          if (!payload?.sources?.length) return { server, streams: [], subtitles: [] };
           const expanded = await expandServerSources({
             sourceKey: server.key,
             sourceLabel: server.label,
@@ -360,14 +347,10 @@ async function fetchPayload(
             subtitles: payload.subtitles ?? [],
             context,
           });
-          return { server, ...expanded };
+          return { server, streams: expanded.streams, subtitles: expanded.subtitles };
         } catch (error) {
           if (context.signal?.aborted) throw error;
-          return {
-            server,
-            streams: [] as MultiSourceStreamInput[],
-            subtitles: [] as MultiSourceSubtitleInput[],
-          };
+          return { server, streams: [], subtitles: [] };
         }
       }),
     );

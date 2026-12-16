@@ -1292,7 +1292,7 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
     });
   }
   const { waitForFirstFrame, exited } = launchSessionApp(container);
-  void exited.catch((error: unknown) => {
+  void exited.catch((error) => {
     fatalExitError = error instanceof Error ? error : String(error);
     return getShutdownCoordinator().request({ reason: "shell failure", exitCode: 1, fatal: true });
   });

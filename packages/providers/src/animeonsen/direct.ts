@@ -85,10 +85,9 @@ export function decodeAnimeOnsenSessionCookie(rawCookieValue: string): string | 
 }
 
 function extractSessionCookie(response: Response): string | undefined {
-  const setCookies =
-    typeof response.headers.getSetCookie === "function"
-      ? response.headers.getSetCookie()
-      : [response.headers.get("set-cookie") ?? ""];
+  const setCookies = response.headers.getSetCookie
+    ? response.headers.getSetCookie()
+    : [response.headers.get("set-cookie") ?? ""];
   for (const header of setCookies) {
     const match = /(?:^|;\s*)ao\.session=([^;]+)/.exec(header);
     if (match?.[1]) return match[1];
@@ -96,7 +95,7 @@ function extractSessionCookie(response: Response): string | undefined {
   return undefined;
 }
 
-function authHeaders(bearer: string): Record<string, string> {
+function authHeaders(bearer: string) {
   return {
     "User-Agent": CHROME_124_USER_AGENT,
     Authorization: `Bearer ${bearer}`,
@@ -235,7 +234,7 @@ function parseMaxMpdHeight(mpdXml: string): number | undefined {
 function parseSubtitles(
   subtitlesMap: Record<string, string> | undefined,
 ): MultiSourceSubtitleInput[] {
-  if (!subtitlesMap || typeof subtitlesMap !== "object") return [];
+  if (!subtitlesMap) return [];
   const rows: MultiSourceSubtitleInput[] = [];
   for (const [locale, url] of Object.entries(subtitlesMap)) {
     if (!isJsonString(url) || !url.startsWith("https://")) continue;

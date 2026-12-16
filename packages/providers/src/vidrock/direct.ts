@@ -16,6 +16,7 @@ import {
 } from "../shared/direct-stream-source";
 import { expandHlsMasterInventory, isHlsDeadHostStatus } from "../shared/hls-ladder";
 import { requireEffectiveProviderHost, getProviderCryptoOverride } from "../shared/hotfix-runtime";
+import { readJsonObjectBody } from "../shared/json-body";
 import { blockedLiteralTargetReason } from "../shared/stream-reachability";
 import { normalizeIsoLanguageCode } from "../shared/subtitle-helpers";
 import { trimTrailingSlashes } from "../shared/trim-trailing-slashes";
@@ -132,8 +133,9 @@ export function resolveVidrockDirect(
         });
       }
 
-      const data = (await response.json()) as unknown;
-      if (!data || typeof data !== "object" || Array.isArray(data)) return null;
+      const data =
+        await readJsonObjectBody<Record<string, VidrockServerEntry | undefined>>(response);
+      if (!data || Array.isArray(data)) return null;
 
       const key = await vidrockGcmKey();
       const streams: DirectStreamInput[] = [];
@@ -145,9 +147,7 @@ export function resolveVidrockDirect(
         readonly url: string;
         readonly audioLanguages: readonly string[] | undefined;
       }[] = [];
-      for (const [name, server] of Object.entries(
-        data as Record<string, VidrockServerEntry | undefined>,
-      )) {
+      for (const [name, server] of Object.entries(data)) {
         const ciphertext = server?.url;
         if (!ciphertext) continue;
         ciphertextLanes += 1;
