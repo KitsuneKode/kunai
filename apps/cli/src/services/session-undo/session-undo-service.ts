@@ -313,15 +313,16 @@ export class SessionUndoService {
     before: ReadonlyMap<string, HistoryProgress>,
   ): SessionUndoEntry | undefined {
     const after = this.captureHistory();
-    const changedKeys: string[] = [];
+    const changedKeySet = new Set<string>();
     for (const [key, row] of after) {
-      if (!sameUndoSnapshot(before.get(key), row)) changedKeys.push(key);
+      if (!sameUndoSnapshot(before.get(key), row)) changedKeySet.add(key);
     }
     for (const [key, row] of before) {
-      if (!sameUndoSnapshot(after.get(key), row) && !changedKeys.includes(key)) {
-        changedKeys.push(key);
+      if (!sameUndoSnapshot(after.get(key), row)) {
+        changedKeySet.add(key);
       }
     }
+    const changedKeys = [...changedKeySet];
     if (changedKeys.length === 0) return undefined;
     const historyRepository = this.deps.historyRepository;
     const capture = () => this.captureHistory();

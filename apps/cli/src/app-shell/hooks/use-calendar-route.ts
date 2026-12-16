@@ -15,7 +15,7 @@
 import { createLatestRequestGate } from "@/app-shell/browse-async";
 import type { CalendarTypeTab } from "@/app-shell/calendar-ui.model";
 import type { BrowseShellSearchResponse } from "@/app-shell/types";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 export type CalendarRouteRequest = {
   readonly kind: "calendar";
@@ -70,7 +70,9 @@ export function useCalendarSessionStatus(
   onStatus: ((status: CalendarSessionStatus) => void) | undefined,
 ): void {
   const statusRef = useRef(onStatus);
-  statusRef.current = onStatus;
+  useLayoutEffect(() => {
+    statusRef.current = onStatus;
+  });
   const previousKindRef = useRef<CalendarRouteKind | null>(null);
   useEffect(() => {
     const previous = previousKindRef.current;
@@ -122,13 +124,15 @@ export function useCalendarRoute<T>({
   // Props that change identity every render must not restart the request; the
   // effect keys off the request identity and its retry count alone.
   const loadRef = useRef(load);
-  loadRef.current = load;
   const acceptedRef = useRef(onAccepted);
-  acceptedRef.current = onAccepted;
   const requestRef = useRef(request);
-  requestRef.current = request;
+  useLayoutEffect(() => {
+    loadRef.current = load;
+    acceptedRef.current = onAccepted;
+    requestRef.current = request;
+  });
 
-  const gateRef = useRef(createLatestRequestGate());
+  const [gate] = useState(() => createLatestRequestGate());
   const controllerRef = useRef<AbortController | null>(null);
 
   const requestKey = request?.requestKey;
@@ -149,7 +153,7 @@ export function useCalendarRoute<T>({
     // Any previous attempt loses its claim the moment a new one begins, so a
     // completion that lands after this point cannot accept or paint.
     controllerRef.current?.abort();
-    gateRef.current.invalidate();
+    gate.invalidate();
 
     const activeRequest = requestRef.current;
     if (activeRequest === undefined) {
@@ -160,9 +164,8 @@ export function useCalendarRoute<T>({
 
     const controller = new AbortController();
     controllerRef.current = controller;
-    const token = gateRef.current.begin();
+    const token = gate.begin();
     let cleanedUp = false;
-    const stale = () => cleanedUp || controller.signal.aborted || !gateRef.current.isCurrent(token);
 
     setState({
       kind: retryCount > 0 ? "retrying" : "loading",
@@ -172,7 +175,7 @@ export function useCalendarRoute<T>({
     void (async () => {
       try {
         const response = await loadRef.current(controller.signal);
-        if (stale()) return;
+        if (cleanedUp || controller.signal.aborted || !gate.isCurrent(token)) return;
         // The single acceptance commit point for this request.
         acceptedRef.current(activeRequest, response);
         setState({
@@ -181,7 +184,7 @@ export function useCalendarRoute<T>({
           response,
         });
       } catch (error) {
-        if (stale()) return;
+        if (cleanedUp || controller.signal.aborted || !gate.isCurrent(token)) return;
         // An abort is a user decision, never a failure to report.
         if (isAbortError(error)) return;
         setState({
@@ -197,7 +200,7 @@ export function useCalendarRoute<T>({
       controller.abort();
     };
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- bumping retryCount is how the calendar load is retried
-  }, [requestKey, retryCount]);
+  }, [gate, requestKey, retryCount]);
 
   return { state, retry };
 }
