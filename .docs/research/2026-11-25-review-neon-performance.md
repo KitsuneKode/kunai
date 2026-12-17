@@ -1,6 +1,6 @@
 ---
 status: draft
-lastReviewed: "2026-11-25T05:35:08Z"
+lastReviewed: "2026-12-17T15:30:00Z"
 ---
 
 # Review: performance, size and distribution (Gemini 4 Neon, 2026-11-25)
