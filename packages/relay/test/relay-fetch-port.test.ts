@@ -286,6 +286,34 @@ test("a 5xx without relay provenance is deployment death, not an upstream verdic
   expect(calls).toEqual(["https://relay.example/rpc/allanime", "https://api.allanime.day/api"]);
 });
 
+test("deployment death reports once per port, not per request", async () => {
+  const deaths: Array<{ status: number }> = [];
+  const port = createRelayFetchPort({
+    relayConfig: { baseUrl: "https://relay.example/" },
+    registry,
+    onDeploymentDeath: (info) => deaths.push({ status: info.status }),
+    async fetch(input) {
+      if (String(input).includes("/rpc/")) {
+        return new Response("FUNCTION_INVOCATION_FAILED", { status: 500 });
+      }
+      return Response.json({ direct: true });
+    },
+  });
+
+  await port.fetch("https://api.allanime.day/api", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: "{}",
+  });
+  await port.fetch("https://api.allanime.day/api", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: "{}",
+  });
+
+  expect(deaths).toEqual([{ status: 500 }]);
+});
+
 test("a 5xx WITH relay provenance is a genuine upstream verdict and stays final", async () => {
   // Issue #460 stands: re-asking direct what a healthy relay already answered
   // would silently bypass the deployment the user configured.

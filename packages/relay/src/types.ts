@@ -112,6 +112,17 @@ export interface RelayFetchPortOptions {
    * the behaviour every caller had before. `probeFetch` ignores it.
    */
   readonly dohResolver?: DohResolver;
+  /**
+   * Fires when a relayed request falls back to direct because the relay
+   * deployment itself is dead (5xx without relay provenance), never for
+   * transport failures or genuine upstream verdicts. Once per port instance —
+   * callers that want coarser throttling wrap it.
+   */
+  readonly onDeploymentDeath?: (info: {
+    readonly providerId: string | undefined;
+    readonly upstreamUrl: string;
+    readonly status: number;
+  }) => void;
 }
 
 export type RelayFetchPort = ProviderFetchPort;

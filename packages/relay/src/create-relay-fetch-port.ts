@@ -19,6 +19,7 @@ export function createRelayFetchPort(options: RelayFetchPortOptions): RelayFetch
   const relay = resolveEffectiveProviderRelayConfig(options.relayConfig, options.env);
   const baseUrl = relay.baseUrl;
   const fallbackToDirect = relay.fallbackToDirect ?? true;
+  let deploymentDeathReported = false;
 
   // The synchronous half of the relay decision — everything except the
   // request-body decode. A URL that would not relay resolves its name on this
@@ -85,6 +86,18 @@ export function createRelayFetchPort(options: RelayFetchPortOptions): RelayFetch
           // already falls back on; treating it as a final upstream verdict
           // hard-poisons every relay-routed provider while the deployment
           // stays dead.
+          if (!deploymentDeathReported) {
+            deploymentDeathReported = true;
+            try {
+              options.onDeploymentDeath?.({
+                providerId: entry.providerId,
+                upstreamUrl: requestInfo.upstreamUrl,
+                status: response.status,
+              });
+            } catch {
+              // Diagnostics must never break resolution.
+            }
+          }
           return fetchImpl(input, init);
         }
         return markRelayedResponse(response);
