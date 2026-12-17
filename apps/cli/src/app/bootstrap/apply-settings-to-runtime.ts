@@ -122,27 +122,8 @@ export async function applySettingsToRuntime({
     await container.presence.disconnect("settings-changed");
   }
 
-  if (before.videasyAppId !== next.videasyAppId) {
-    await invalidateVideasyCaches(container, before, next);
-  }
-
   if (JSON.stringify(before.youtubeMetadata) !== JSON.stringify(next.youtubeMetadata)) {
     const { applyYoutubeProviderConfig } = await import("@/container/configure-youtube-provider");
     applyYoutubeProviderConfig(next, container.cacheDb, { purgeCache: true });
   }
-}
-
-async function invalidateVideasyCaches(
-  container: Container,
-  before: KitsuneConfig,
-  next: KitsuneConfig,
-): Promise<void> {
-  const { invalidateVideasyProviderCaches } =
-    await import("@/app/playback/videasy-cache-invalidation");
-  await invalidateVideasyProviderCaches({
-    cacheStore: container.cacheStore,
-    sourceInventory: container.sourceInventory,
-    diagnostics: container.diagnosticsService,
-    reason: `videasyAppId changed ${before.videasyAppId} -> ${next.videasyAppId}`,
-  });
 }

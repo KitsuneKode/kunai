@@ -13,6 +13,7 @@ import {
   formatTmdbSearchError,
   TMDB_PROXY_BASE,
 } from "@/services/catalog/tmdb-proxy";
+import { BoundedTtlCache } from "@kunai/core";
 
 export type SearchResult = {
   id: string;
@@ -28,8 +29,8 @@ export type SearchResult = {
   externalIds?: { readonly tmdbId?: string };
 };
 
-// db.videasy.to is the same TMDB-format API that powers Cineplay + Videasy.
-// No API key needed. Response is identical to TMDB /search/multi.
+// The catalog mirrors speak the TMDB /3 API. No API key is needed for the
+// mirror lane; responses match TMDB /search/multi.
 
 // Mapped-result cache on top of fetchTmdbJsonCached's JSON cache — the extra
 // layer buys case-insensitive dedup (path keys differ by raw casing). Same
@@ -37,33 +38,10 @@ export type SearchResult = {
 // queries cannot grow it forever.
 const RESULT_CACHE_TTL_MS = 2 * 60 * 1_000;
 const RESULT_CACHE_MAX = 100;
-const cache = new Map<string, { readonly expiresAt: number; readonly value: SearchResult[] }>();
-
-function cacheRead(key: string): SearchResult[] | undefined {
-  const entry = cache.get(key);
-  if (!entry) return undefined;
-  if (entry.expiresAt <= Date.now()) {
-    cache.delete(key);
-    return undefined;
-  }
-  return entry.value;
-}
-
-function cacheWrite(key: string, value: SearchResult[]): void {
-  // Overwriting an existing key frees no slot — only a new key can need one.
-  if (!cache.has(key) && cache.size >= RESULT_CACHE_MAX) {
-    let oldestKey: string | undefined;
-    let oldestExpiry = Number.POSITIVE_INFINITY;
-    for (const [entryKey, entry] of cache) {
-      if (entry.expiresAt < oldestExpiry) {
-        oldestExpiry = entry.expiresAt;
-        oldestKey = entryKey;
-      }
-    }
-    if (oldestKey !== undefined) cache.delete(oldestKey);
-  }
-  cache.set(key, { expiresAt: Date.now() + RESULT_CACHE_TTL_MS, value });
-}
+const cache = new BoundedTtlCache<string, SearchResult[]>({
+  ttlMs: RESULT_CACHE_TTL_MS,
+  maxEntries: RESULT_CACHE_MAX,
+});
 
 async function fetchTmdbSearchJson(path: string, signal?: AbortSignal): Promise<unknown> {
   try {
@@ -73,9 +51,12 @@ async function fetchTmdbSearchJson(path: string, signal?: AbortSignal): Promise<
   }
 }
 
-export async function searchVideasy(query: string, signal?: AbortSignal): Promise<SearchResult[]> {
+export async function searchTmdbCatalog(
+  query: string,
+  signal?: AbortSignal,
+): Promise<SearchResult[]> {
   const key = query.toLowerCase().trim();
-  const cached = cacheRead(key);
+  const cached = cache.get(key);
   if (cached !== undefined) return cached;
 
   let data: Record<string, unknown>;
@@ -105,11 +86,11 @@ export async function searchVideasy(query: string, signal?: AbortSignal): Promis
       externalIds: { tmdbId: String(r.id) },
     }));
 
-  cacheWrite(key, results);
+  cache.set(key, results);
   return results;
 }
 
-export type VideasyDiscoverPlan = {
+export type TmdbDiscoverPlan = {
   readonly urls: readonly { readonly url: string; readonly type: "movie" | "series" }[];
   readonly evidence: {
     readonly upstream: readonly string[];
@@ -117,12 +98,12 @@ export type VideasyDiscoverPlan = {
   };
 };
 
-export async function discoverVideasy(
+export async function discoverTmdbCatalog(
   intent: import("./domain/search/SearchIntent").SearchIntent,
   signal?: AbortSignal,
 ): Promise<SearchResult[]> {
-  const { urls } = buildVideasyDiscoverPlan(intent);
-  if (urls.length === 0) return searchVideasy(intent.query, signal);
+  const { urls } = buildTmdbDiscoverPlan(intent);
+  if (urls.length === 0) return searchTmdbCatalog(intent.query, signal);
 
   const responses = await Promise.allSettled(
     urls.map(async ({ url, type }) => {
@@ -181,15 +162,15 @@ export async function discoverVideasy(
   );
 }
 
-export function buildVideasyDiscoverUrls(
+export function buildTmdbDiscoverUrls(
   intent: import("./domain/search/SearchIntent").SearchIntent,
 ): readonly { readonly url: string; readonly type: "movie" | "series" }[] {
-  return buildVideasyDiscoverPlan(intent).urls;
+  return buildTmdbDiscoverPlan(intent).urls;
 }
 
-export function buildVideasyDiscoverPlan(
+export function buildTmdbDiscoverPlan(
   intent: import("./domain/search/SearchIntent").SearchIntent,
-): VideasyDiscoverPlan {
+): TmdbDiscoverPlan {
   if (intent.query.trim().length > 0) {
     return { urls: [], evidence: { upstream: [], unsupported: [] } };
   }
@@ -198,7 +179,7 @@ export function buildVideasyDiscoverPlan(
     return { urls: [], evidence: { upstream: [], unsupported: [] } };
   }
 
-  const urls: VideasyDiscoverPlan["urls"] = mediaTypes.map((mediaType) => {
+  const urls: TmdbDiscoverPlan["urls"] = mediaTypes.map((mediaType) => {
     const params = new URLSearchParams({
       language: "en-US",
       page: "1",

@@ -41,7 +41,7 @@ function metafile(inputs: readonly string[]): BunBuildMetafile {
 
 describe("release build shared guards", () => {
   test("allows production source graph inputs", () => {
-    const graph = metafile(["src/main.ts", "../../packages/providers/src/videasy/direct.ts"]);
+    const graph = metafile(["src/main.ts", "../../packages/providers/src/vidlink/direct.ts"]);
 
     expect(forbiddenReleaseInputs(graph)).toEqual([]);
     expect(() => assertNoForbiddenReleaseInputs(graph)).not.toThrow();
@@ -264,9 +264,9 @@ describe("release build shared options", () => {
     // Pinned on purpose: raising the ratchet has to be a deliberate edit with a
     // documented measurement in build-shared.ts, not a number that drifts up
     // whenever a bundle grows.
-    expect(NPM_BUNDLE_BUDGET_KB).toBe(3_434);
-    expect(() => assertNpmBundleBudget(3_516_416)).not.toThrow();
-    expect(() => assertNpmBundleBudget(3_516_417)).toThrow("budget 3434 KiB");
+    expect(NPM_BUNDLE_BUDGET_KB).toBe(3_374);
+    expect(() => assertNpmBundleBudget(3_454_976)).not.toThrow();
+    expect(() => assertNpmBundleBudget(3_454_977)).toThrow("budget 3374 KiB");
   });
 
   test("enforces per-target compiled binary size budget and supports bytecode opt-in", () => {

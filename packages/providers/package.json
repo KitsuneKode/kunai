@@ -20,7 +20,6 @@
     "./moanatv": "./src/moanatv/direct.ts",
     "./rivestream": "./src/rivestream/direct.ts",
     "./stremio-addon": "./src/stremio-addon/index.ts",
-    "./videasy": "./src/videasy/index.ts",
     "./vidlink": "./src/vidlink/direct.ts",
     "./vidbolt": "./src/vidbolt/direct.ts",
     "./movy": "./src/movy/direct.ts",
@@ -36,7 +35,6 @@
     "test:file": "bun test"
   },
   "dependencies": {
-    "@assemblyscript/loader": "catalog:providers",
     "@kunai/core": "workspace:*",
     "@kunai/types": "workspace:*",
     "zod": "catalog:"

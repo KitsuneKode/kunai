@@ -5,7 +5,6 @@ import {
   buildPlaybackSourceInventoryDiagnosticsSummary,
   projectPlaybackSourceInventory,
 } from "@/services/playback/PlaybackSourceInventoryProjection";
-import { flavorSourceId, listVidkingFlavors } from "@kunai/providers";
 import type { ProviderResolveResult, ProviderSourceCandidate, StreamCandidate } from "@kunai/types";
 
 const cachePolicy = {
@@ -200,50 +199,6 @@ test("projects series provider servers as source evidence and normalized audio s
     sourceIds: ["hindicast"],
   });
   expect(view.qualityOptions.map((option) => option.label)).toEqual(["1080p", "720p"]);
-});
-
-test("adds known VidKing flavor sources to the source picker model", () => {
-  const view = projectPlaybackSourceInventory({
-    status: "resolved",
-    providerId: "vidking",
-    selectedStreamId: "neon-1080",
-    streams: [
-      stream({
-        id: "neon-1080",
-        providerId: "vidking",
-        sourceId: flavorSourceId("cineby-neon"),
-        qualityLabel: "1080p",
-      }),
-    ],
-    sources: [
-      source({
-        id: flavorSourceId("cineby-neon"),
-        providerId: "vidking",
-        label: "Neon",
-        status: "selected",
-      }),
-    ],
-    subtitles: [],
-    trace: trace({ title: { id: "61700", kind: "series", title: "The Last of Us" } }),
-    failures: [],
-  });
-
-  const sourceIds = view.sourceGroups.map((group) => group.id);
-  const expectedSeriesFlavorIds = listVidkingFlavors()
-    .filter((flavor) => !flavor.moviesOnly)
-    .map((flavor) => flavorSourceId(flavor.id));
-
-  expect(sourceIds).toEqual(expect.arrayContaining(expectedSeriesFlavorIds));
-  expect(sourceIds).not.toContain(flavorSourceId("videasy-french"));
-  expect(
-    view.sourceGroups.find((group) => group.id === flavorSourceId("cineby-sage")),
-  ).toMatchObject({
-    label: "Sage",
-    state: "skipped",
-    audioLanguages: ["en"],
-    disabledReason: "Fresh resolve required to try this source.",
-    hints: expect.arrayContaining(["Original audio"]),
-  });
 });
 
 test("marks provider-failed alternate sources non-selectable even when streams exist", () => {

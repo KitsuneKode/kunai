@@ -35,7 +35,7 @@ describe("production provider manifests · known issue", () => {
   const declared = roster.filter((module) => module.manifest.knownIssue);
 
   test("only providers still broken in live audits declare knownIssue", () => {
-    expect(declared.map((module) => module.providerId).sort()).toEqual(["videasy"]);
+    expect(declared.map((module) => module.providerId).sort()).toEqual([]);
   });
 
   test("each claim is dated and reads as a clause in a picker row", () => {

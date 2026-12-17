@@ -23,11 +23,14 @@ export type AnimeEpisodeMetadata = {
 };
 
 const METADATA_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const METADATA_CACHE_MAX_ENTRIES = 256;
 const metadataCache = new TTLCache<string, Map<number, AnimeEpisodeMetadata>>(
   METADATA_CACHE_TTL_MS,
+  { maxEntries: METADATA_CACHE_MAX_ENTRIES },
 );
 const seededMetadataCache = new TTLCache<string, Map<number, AnimeEpisodeMetadata>>(
   METADATA_CACHE_TTL_MS,
+  { maxEntries: METADATA_CACHE_MAX_ENTRIES },
 );
 
 /** Default coverage threshold before skipping AniList/Jikan enrichment on listEpisodes. */

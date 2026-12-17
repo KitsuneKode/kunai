@@ -1,6 +1,6 @@
 import type { SearchResult, ShellMode, TitleAlias } from "@/domain/types";
 import type { ProviderRegistry } from "@/services/providers/ProviderRegistry";
-import { mergeProviderNativeId } from "@kunai/core";
+import { BoundedTtlCache, mergeProviderNativeId } from "@kunai/core";
 import {
   looksLikeAnidbShowId,
   resolveAnimeAudioIntent,
@@ -30,22 +30,16 @@ const ALLMANGA_UA =
  * is enough to stop the re-pay without pinning a stale miss forever.
  */
 const UNMAPPED_TTL_MS = 15 * 60 * 1000;
-const unmappedAnimeTitles = new Map<string, number>();
+const UNMAPPED_CACHE_MAX_ENTRIES = 512;
+const unmappedAnimeTitles = new BoundedTtlCache<string, true>({
+  ttlMs: UNMAPPED_TTL_MS,
+  maxEntries: UNMAPPED_CACHE_MAX_ENTRIES,
+});
 
 function unmappedKey(context: AnimeProviderMappingContext, result: SearchResult): string {
   // The search fan-out is preference-scoped: a title unmapped under dub is not
   // unmapped under sub.
   return `${context.providerId}|${context.animeLanguageProfile.audio}|${context.animeLanguageProfile.subtitle}|${result.id}`;
-}
-
-function isUnmapped(key: string): boolean {
-  const expiresAt = unmappedAnimeTitles.get(key);
-  if (expiresAt === undefined) return false;
-  if (expiresAt <= Date.now()) {
-    unmappedAnimeTitles.delete(key);
-    return false;
-  }
-  return true;
 }
 
 /** Test-only: drop the session's unmapped-title markers. */
@@ -73,7 +67,7 @@ export async function mapAnimeDiscoveryResultToProviderNative(
   }
 
   const negativeKey = unmappedKey(context, result);
-  if (isUnmapped(negativeKey)) {
+  if (unmappedAnimeTitles.has(negativeKey)) {
     return ensureAniListDiscoveryExternalIds(result);
   }
 
@@ -164,7 +158,7 @@ export async function mapAnimeDiscoveryResultToProviderNative(
   // again does not re-pay the serial search loop. An aborted run is not
   // evidence: do not mark when the caller cancelled mid-flight.
   if (!context.signal?.aborted) {
-    unmappedAnimeTitles.set(negativeKey, Date.now() + UNMAPPED_TTL_MS);
+    unmappedAnimeTitles.set(negativeKey, true);
   }
   return ensureAniListDiscoveryExternalIds(result);
 }

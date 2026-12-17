@@ -1,3 +1,4 @@
+import { setBoundedMapEntry } from "@kunai/core";
 import { providerHttpErrorForStatus } from "@kunai/types";
 
 import { blockedLiteralTargetReason } from "../shared/stream-reachability";
@@ -35,6 +36,8 @@ type CachedInstances = {
  * made every test in a file share one cache entry regardless of the URL each
  * one served.
  */
+const MAX_CACHED_INSTANCE_REGISTRIES = 32;
+const MAX_COOLDOWN_ENTRIES = 128;
 const cachedInstancesByUrl = new Map<string, CachedInstances>();
 const cooldownUntil = new Map<string, number>();
 
@@ -116,12 +119,22 @@ export async function fetchHealthyInvidiousInstances(
     return cachedInstances ? filterAvailableInstances(cachedInstances.instances, now) : [];
   }
 
-  cachedInstancesByUrl.set(instancesUrl, { fetchedAt: now, instances });
+  setBoundedMapEntry(
+    cachedInstancesByUrl,
+    instancesUrl,
+    { fetchedAt: now, instances },
+    MAX_CACHED_INSTANCE_REGISTRIES,
+  );
   return filterAvailableInstances(instances, now);
 }
 
 export function markInvidiousInstanceFailure(instanceUrl: string, now = Date.now()): void {
-  cooldownUntil.set(normalizeInstanceUrl(instanceUrl), now + INSTANCE_COOLDOWN_MS);
+  setBoundedMapEntry(
+    cooldownUntil,
+    normalizeInstanceUrl(instanceUrl),
+    now + INSTANCE_COOLDOWN_MS,
+    MAX_COOLDOWN_ENTRIES,
+  );
 }
 
 export async function pickInvidiousInstance(

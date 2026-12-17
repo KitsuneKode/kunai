@@ -33,7 +33,6 @@ import {
   verifySignedProviderManifest,
   type ProviderHotfixManifest,
 } from "../src/shared/manifest-bundle";
-import { effectiveWingsApiBases, WINGS_API_BASE } from "../src/videasy/direct";
 import {
   effectiveVidlinkApiBase,
   effectiveVidlinkEncDecBase,
@@ -345,7 +344,6 @@ describe("signed hot-update provider manifest bundle", () => {
             cryptoOverrides: { keyHex: newVidrockKey },
           },
           movy: { baseUrl: "https://api.movy.alt.test" },
-          videasy: { baseUrl: "https://wings.alt.test" },
           hianime: { baseUrl: "https://hianime.alt.test" },
           animegg: { baseUrl: "https://animegg.alt.test" },
           kickassanime: { baseUrl: "https://kaa.alt.test" },
@@ -378,7 +376,6 @@ describe("signed hot-update provider manifest bundle", () => {
             cryptoOverrides: { keyHex: newVidrockKey },
           },
           movy: { baseUrl: "https://api.movy.alt.test" },
-          videasy: { baseUrl: "https://wings.alt.test" },
           hianime: { baseUrl: "https://hianime.alt.test" },
           animegg: { baseUrl: "https://animegg.alt.test" },
           kickassanime: { baseUrl: "https://kaa.alt.test" },
@@ -389,7 +386,6 @@ describe("signed hot-update provider manifest bundle", () => {
     expect(effectiveVidrockApiBase()).toBe("https://vidrock.alt.test/api");
     expect(effectiveVidrockKeyHex()).toBe(newVidrockKey);
     expect(effectiveMovyApiBase()).toBe("https://api.movy.alt.test");
-    expect(effectiveWingsApiBases()[0]).toBe("https://wings.alt.test");
     expect(effectiveHianimeBase()).toBe("https://hianime.alt.test");
     expect(effectiveHianimeReferer()).toBe("https://hianime.alt.test/");
     expect(effectiveAnimeggBaseUrl()).toBe("https://animegg.alt.test");
@@ -401,7 +397,6 @@ describe("signed hot-update provider manifest bundle", () => {
     setActiveProviderHotfixManifest(null);
     expect(effectiveVidrockKeyHex()).toBe(VIDROCK_KEY_HEX);
     expect(effectiveMovyApiBase()).toBe(MOVY_API_BASE);
-    expect(effectiveWingsApiBases()[0]).toBe(WINGS_API_BASE);
     expect(effectiveHianimeBase()).toBe(HIANIME_BASE);
     expect(effectiveAnimeggBaseUrl()).toBe(ANIMEGG_BASE_URL);
   });

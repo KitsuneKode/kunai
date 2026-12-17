@@ -5,6 +5,7 @@ import {
 } from "@/domain/media/anilist-format";
 import type { SearchResult, TitleAlias } from "@/domain/types";
 import { AniListRequestError, postAniListGraphql } from "@/services/catalog/anilist-client";
+import { BoundedTtlCache } from "@kunai/core";
 import type { JsonObject } from "@kunai/types";
 
 type AniListTitle = {
@@ -31,7 +32,12 @@ type AniListMedia = {
   readonly synonyms?: readonly string[] | null;
 };
 
-const animeMetadataCache = new Map<string, readonly AniListMedia[]>();
+const ANIME_METADATA_CACHE_TTL_MS = 10 * 60 * 1_000;
+const ANIME_METADATA_CACHE_MAX_ENTRIES = 128;
+const animeMetadataCache = new BoundedTtlCache<string, readonly AniListMedia[]>({
+  ttlMs: ANIME_METADATA_CACHE_TTL_MS,
+  maxEntries: ANIME_METADATA_CACHE_MAX_ENTRIES,
+});
 
 export async function enrichAnimeSearchResultsWithAniList(
   query: string,

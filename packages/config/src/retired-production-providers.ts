@@ -2,9 +2,10 @@ import { DEFAULT_CONFIG } from "./defaults";
 
 /**
  * Production adapters removed from `loadProductionProviderModules()` but kept
- * in `@kunai/providers` for fixtures, history ids, and metadata helpers.
+ * in historical ids and metadata helpers. Videasy/vidking are listed together:
+ * vidking was the persisted legacy id for the same retired adapter.
  */
-export const RETIRED_PRODUCTION_PROVIDER_IDS = ["anidb"] as const;
+export const RETIRED_PRODUCTION_PROVIDER_IDS = ["anidb", "videasy", "vidking"] as const;
 
 export type RetiredProductionProviderId = (typeof RETIRED_PRODUCTION_PROVIDER_IDS)[number];
 

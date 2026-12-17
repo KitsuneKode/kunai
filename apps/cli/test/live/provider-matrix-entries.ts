@@ -19,13 +19,6 @@ function playback(provider: string): readonly string[] {
 
 export const PRODUCTION_PROVIDER_MATRIX: readonly ProviderMatrixEntry[] = [
   {
-    provider: "videasy",
-    command: ["bun", "test/live/videasy-bloodhounds.smoke.ts"],
-    playbackCommand: playback("videasy"),
-    media: "series",
-    fixture: "Dutton Ranch S01E01 (Neon Phase A)",
-  },
-  {
     provider: "rivestream",
     command: ["bun", "-e", "await import('./test/live/rivestream-breakingbad.smoke.ts')"],
     playbackCommand: playback("rivestream"),
