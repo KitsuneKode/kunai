@@ -17,7 +17,9 @@ structural cleanup of the largest provider adapters.
   crashed or unresponsive relay host (serverless platform failures included)
   now falls back to direct connections under `fallbackToDirect` instead of
   failing every relay-routed resolve. Genuine upstream failures through a
-  healthy relay stay final exactly as before.
+  healthy relay stay final exactly as before. When the fallback engages, a
+  warning in diagnostics names the real fix: redeploy the relay or turn it
+  off in settings → providers → relay.
 - **Provider health readings now age out.** One transient failure no longer
   stains a provider's picker row forever — failure evidence expires on the
   same horizon the status ladder already used, and aged-out rows say so
