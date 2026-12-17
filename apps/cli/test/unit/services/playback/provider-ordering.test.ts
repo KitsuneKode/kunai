@@ -27,6 +27,7 @@ function health(
     consecutiveFailures: 0,
     recentFailureRate: undefined,
     healedByTtl: false,
+    streakAgedOut: false,
   };
 }
 

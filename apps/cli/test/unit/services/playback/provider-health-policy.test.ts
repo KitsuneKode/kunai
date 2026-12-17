@@ -73,6 +73,63 @@ function rateHealth(overrides: Partial<ProviderHealth>): ProviderHealth {
   };
 }
 
+describe("failure streak ages out with its evidence", () => {
+  test("a single failure is live evidence within the hour", () => {
+    const effective = resolveEffectiveProviderHealth(
+      health("healthy", "2026-06-23T11:30:00.000Z", 1),
+      NOW,
+    );
+    expect(effective?.consecutiveFailures).toBe(1);
+    expect(effective?.streakAgedOut).toBe(false);
+  });
+
+  test("a single failure older than the degraded-heal horizon no longer stains", () => {
+    // Incoherence this pins: two failures (degraded) heal after one hour, so a
+    // lesser single failure must not outlive the evidence horizon either —
+    // yet before this policy it stained the picker forever.
+    const effective = resolveEffectiveProviderHealth(
+      health("healthy", "2026-06-22T22:00:00.000Z", 1),
+      NOW,
+    );
+    expect(effective?.consecutiveFailures).toBe(0);
+    expect(effective?.streakAgedOut).toBe(true);
+  });
+
+  test("the stored raw streak survives for audit even when aged out", () => {
+    const stored = health("healthy", "2026-06-22T22:00:00.000Z", 3);
+    const effective = resolveEffectiveProviderHealth(stored, NOW);
+    expect(effective?.consecutiveFailures).toBe(0);
+    expect(effective?.stored?.consecutiveFailures).toBe(3);
+  });
+
+  test("a fresh streak never ages out", () => {
+    const effective = resolveEffectiveProviderHealth(
+      health("healthy", "2026-06-23T11:59:00.000Z", 2),
+      NOW,
+    );
+    expect(effective?.consecutiveFailures).toBe(2);
+    expect(effective?.streakAgedOut).toBe(false);
+  });
+
+  test("down rows keep their streak while the down evidence lives", () => {
+    const effective = resolveEffectiveProviderHealth(
+      health("down", "2026-06-23T10:00:00.000Z", 7),
+      NOW,
+    );
+    expect(effective?.consecutiveFailures).toBe(7);
+    expect(effective?.streakAgedOut).toBe(false);
+  });
+
+  test("a zero streak reports no aging", () => {
+    const effective = resolveEffectiveProviderHealth(
+      health("healthy", "2026-06-22T22:00:00.000Z", 0),
+      NOW,
+    );
+    expect(effective?.consecutiveFailures).toBe(0);
+    expect(effective?.streakAgedOut).toBe(false);
+  });
+});
+
 describe("failure rate feeds effective status", () => {
   test("a provider failing nearly every attempt is not healthy", () => {
     const effective = resolveEffectiveProviderHealth(

@@ -130,19 +130,26 @@ export function resolveProviderPickerStatus(
         errorClass ? `${errorClass} on this title` : "failed on this title",
       );
     }
-    return state(
-      "success",
-      `healthy · ${age}`,
-      "healthy",
-      ["healthy", `last resolve succeeded ${age}`, quarantined],
-      quarantined,
-    );
+    if (!health.streakAgedOut) {
+      return state(
+        "success",
+        `healthy · ${age}`,
+        "healthy",
+        ["healthy", `last resolve succeeded ${age}`, quarantined],
+        quarantined,
+      );
+    }
+    // An aged-out streak falls through to the aged evidence copy below: the
+    // last recorded outcome was a failure, so "last resolve succeeded" would
+    // be a lie — but the stain is too old to keep warning about either.
   }
 
   // From here on there is no local evidence that the provider works. A corrupt
   // timestamp is not evidence of a failure at any particular time either.
   const agedOut =
-    health?.healedByTtl && age !== "unknown age" ? `last attempt failed ${age}` : null;
+    (health?.healedByTtl || health?.streakAgedOut) && age !== "unknown age"
+      ? `last attempt failed ${age}`
+      : null;
 
   if (knownIssue) {
     return state(
