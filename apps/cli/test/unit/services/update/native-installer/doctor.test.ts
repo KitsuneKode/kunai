@@ -623,6 +623,35 @@ describe("storage writability", () => {
     ]);
   });
 
+  test("a fresh nested profile can be created, but a file cannot serve as a directory", async () => {
+    const root = await mkdtemp(join(tmpdir(), "kunai-doctor-fresh-"));
+    made.push(root);
+    const missing = join(root, "new", "profile");
+    const file = join(root, "file");
+    await writeFile(file, "keep");
+    const layout = getInstallLayoutPaths({
+      configDir: join(missing, "config"),
+      dataDir: join(file, "data"),
+      cacheDir: file,
+      launcherPath: join(root, "bin", LAUNCHER_NAME),
+    });
+    const report = await buildDoctorReport({
+      layout,
+      now: () => FIXED_DATE,
+      runningExecutable: { path: layout.launcherPath, version: "1.0.0" },
+      pathValue: "",
+      fileExists: existsSync,
+      probeCapabilities: async () => emptyCapabilities(),
+    });
+    expect(report.storage.map(({ label, exists, writable }) => [label, exists, writable])).toEqual([
+      ["config", false, true],
+      ["data", false, false],
+      ["cache", true, false],
+    ]);
+    expect(await readdir(root)).toEqual(["file"]);
+    expect(await readFile(file, "utf8")).toBe("keep");
+  });
+
   test("the real probe reports a writable temp directory", async () => {
     // Exercises the default (non-injected) probe against a directory that
     // genuinely exists, so the access() path itself is covered.
