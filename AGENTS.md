@@ -53,12 +53,8 @@ working tree). Never delete local work that the audit lists without a backup.
 Each of these is enforced by a test or is expensive to get wrong.
 
 - **Layering is a test, not a convention.**
-  `apps/cli/test/unit/architecture/boundary-imports.test.ts` fails on a new
-  violation: `domain/` imports neither `app`, `app-shell`, nor `services`;
-  `infra/` and `services/` import neither `app` nor `app-shell`; `app-shell`
-  imports no provider or player runtime; nothing outside the shell imports
-  `ink`; no active code imports `.archive/legacy` or `.reference/experiments`.
-  Map in [.docs/runtime-boundary-map.md](.docs/runtime-boundary-map.md).
+  `apps/cli/test/unit/architecture/boundary-imports.test.ts` is authoritative;
+  placement judgment lives in [.docs/runtime-boundary-map.md](.docs/runtime-boundary-map.md).
 - **Entrypoints are app-scoped.** `apps/cli/src/main.ts` is the only desktop CLI
   entrypoint. `apps/mobile/src/entry.ts` is the only mobile entrypoint; neither
   app may import the other.
@@ -188,15 +184,10 @@ those, not from prose summaries.
 
 A landed plan does not stay in `.plans/`: move it to `.archive/plans/` and leave
 one roadmap row for the residue. A merged PR is the implementation record — do
-not keep a second checklist beside it. Doc rot here is almost always a directory
-move that leaves routing docs pointing at the old layout, so
-`bun run verify:doc-paths` checks every backticked path and relative link in
-`AGENTS.md` and `.docs/`, plus the mechanical half of the roadmap index: every
-`.plans/*.md` must be linked, and a LANDED row must point into `.archive/`.
-Every active or in-progress plan under `.plans/` must also carry a frontmatter
-`lastReviewed` ISO date no older than 45 days, or `verify:doc-paths` fails. Cite
-a removed file only with wording that says so ("the old `x.ts` was removed") —
-the verifier keys off that.
+not keep a second checklist beside it. Doc rot is usually a directory move that
+leaves stale links; run `bun run verify:doc-paths` after touching `AGENTS.md`,
+`.docs/`, or `.plans/` (the script enforces roadmap links, `lastReviewed`
+freshness, LANDED → `.archive/` targets, and removed-path wording).
 
 ## User data
 

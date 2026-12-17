@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-11-28T14:41:44Z"
+lastReviewed: "2026-12-05T09:20:00Z"
 ---
 
 # Kunai — Runtime Architecture
@@ -110,27 +110,15 @@ Identity (`ContentKind`: anime / series / movie / video) is the badge, history s
 
 ## Critical Invariants
 
-### Provider and anime invariants
+Provider and anime routing rules (`isAnimeProvider`, 1-based episode numbers, live
+provider set) are in `AGENTS.md` and covered by
+`bootstrap-providers.test.ts` / provider manifest tests — not duplicated here.
 
-- `isAnimeProvider: true` is what includes a provider in anime mode
-- Episode numbering in the UI is always 1-based
-- `packages/providers/src/allmanga/api-client.ts` should stay aligned with the specific ani-cli/AllManga-inspired API assumptions it implements unless the codebase deliberately chooses a new contract
-
-### AllManga-Compatible API-client invariants
-
-- `KNOWN_SOURCES = ["Default", "Yt-mp4", "S-mp4", "Luf-Mp4", "Fm-mp4", "Ak"]`
-- `hexDecode` mirrors ani-cli provider decoding logic
-- Episode source resolve uses persisted GET + `aaReq` AES-256-GCM attestation (`x-build-id`, epoch/build_id); missing `aaReq` yields `AA_CRYPTO_MISSING`
-- Response blob decrypt is `AES-256-CTR` with the ani-cli hex key (not SHA-256 of a passphrase)
-- The current blob layout is `1-byte version prefix + 12-byte IV + ciphertext + 16-byte footer`
-- IV is derived from bytes `1..12` of the provider blob
-- `counter[15] = 2`
-- `countryOrigin: "ALL"` is required for broad search coverage
-- `tobeparsed` stays out of the GraphQL selection set
-- `m3u8Referer` comes from the JSON response body, not the static config referer
-- Keep crypto constants aligned with ani-cli `origin/fix` (`get_aa_req`) when upstream rotates
-
-This parity policy only applies to the concrete AllAnime / AllManga-style API client and other deliberate compatibles. It is not a universal standard for every anime provider in the repo.
+AllManga crypto is checked against the **live mkissa chunk**, not ani-cli (v5
+deleted every AllAnime path). Recovery and constant layout live in
+[.docs/provider-dossiers/allmanga.md](provider-dossiers/allmanga.md);
+`packages/providers/test/allmanga.test.ts` and `bun run test:live:allmanga-crypto`
+gate rotation.
 
 ## Playback and Recovery
 

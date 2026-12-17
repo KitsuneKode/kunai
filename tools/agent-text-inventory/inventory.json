@@ -1,0 +1,1431 @@
+{
+  "generatedAt": "2026-12-05T09:01:41.038Z",
+  "fileCount": 175,
+  "totals": {
+    "bytes": 2456851,
+    "lines": 39506,
+    "restates-code": 9106,
+    "enforceable": 1128412,
+    "judgment": 86864,
+    "navigation": 1232469
+  },
+  "files": [
+    {
+      "path": ".docs/research/2026-11-25-review-neon-features.md",
+      "bytes": 80827,
+      "lines": 542,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".docs/providers.md",
+      "bytes": 77676,
+      "lines": 1078,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".docs/testing-strategy.md",
+      "bytes": 60677,
+      "lines": 1015,
+      "hasL3Banner": true,
+      "architectureTestMentions": [
+        "git-fixture-env",
+        "test-timeout-budget",
+        "no-real-test-sleep",
+        "vhs-tape-isolation"
+      ],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".plans/2026-10-08-release-readiness.md",
+      "bytes": 59968,
+      "lines": 298,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".docs/research/2026-11-25-review-neon-performance.md",
+      "bytes": 58156,
+      "lines": 396,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".plans/2026-09-11-analytics-ist-day-boundary.md",
+      "bytes": 49078,
+      "lines": 1116,
+      "hasL3Banner": false,
+      "architectureTestMentions": ["analytics-payload-drift"],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".plans/roadmap.md",
+      "bytes": 46544,
+      "lines": 337,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".docs/provider-dossiers/2026-11-27-fmhy-candidate-survey.md",
+      "bytes": 44509,
+      "lines": 266,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".docs/ux-architecture.md",
+      "bytes": 42421,
+      "lines": 698,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".plans/2026-11-28-stremio-like-client.md",
+      "bytes": 41421,
+      "lines": 495,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".docs/feature-map.md",
+      "bytes": 40151,
+      "lines": 220,
+      "hasL3Banner": true,
+      "architectureTestMentions": ["keyed-joiner-ratchet"],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".plans/codebase-architecture-sweep.md",
+      "bytes": 37556,
+      "lines": 719,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".docs/release-reliability-gate.md",
+      "bytes": 37233,
+      "lines": 712,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".docs/download-offline-onboarding.md",
+      "bytes": 36199,
+      "lines": 485,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".plans/2026-11-24-road-to-9-5.md",
+      "bytes": 35764,
+      "lines": 262,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".plans/2026-09-12-test-ci-audit.md",
+      "bytes": 35149,
+      "lines": 501,
+      "hasL3Banner": false,
+      "architectureTestMentions": ["test-timeout-budget"],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".docs/repo-infrastructure.md",
+      "bytes": 34925,
+      "lines": 568,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".plans/mobile-terminal-handoff-implementation.md",
+      "bytes": 34361,
+      "lines": 747,
+      "hasL3Banner": false,
+      "architectureTestMentions": ["contract-conformance", "boundary-imports"],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".plans/2026-11-27-youtube-done-right.md",
+      "bytes": 31957,
+      "lines": 316,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "judgment"
+    },
+    {
+      "path": ".docs/architecture.md",
+      "bytes": 31615,
+      "lines": 437,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".plans/2026-11-25-security-and-improvement-review.md",
+      "bytes": 31344,
+      "lines": 139,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".docs/provider-dossiers/tmdb-embed-aggregator-research.md",
+      "bytes": 30045,
+      "lines": 573,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".plans/mobile-app-runtime.md",
+      "bytes": 29034,
+      "lines": 716,
+      "hasL3Banner": false,
+      "architectureTestMentions": ["contract-conformance"],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".docs/analytics-privacy-contract.md",
+      "bytes": 28737,
+      "lines": 469,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".plans/2026-11-23-provider-platform.md",
+      "bytes": 28664,
+      "lines": 364,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".plans/turborepo-and-package-boundaries.md",
+      "bytes": 27309,
+      "lines": 578,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".docs/provider-dossiers/miruro.md",
+      "bytes": 26572,
+      "lines": 438,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".plans/kunai-principal-grill-qa.md",
+      "bytes": 26210,
+      "lines": 938,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".docs/keybindings.md",
+      "bytes": 25303,
+      "lines": 354,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".docs/playback-source-inventory-contract.md",
+      "bytes": 23903,
+      "lines": 414,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".docs/research/2026-11-25-review-sol-correctness.md",
+      "bytes": 23600,
+      "lines": 163,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".docs/recommendations-and-discover.md",
+      "bytes": 23369,
+      "lines": 322,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".docs/diagnostics-guide.md",
+      "bytes": 23248,
+      "lines": 377,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".docs/tracker-sync.md",
+      "bytes": 23109,
+      "lines": 397,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".docs/provider-dossiers/usage-matrix.md",
+      "bytes": 22867,
+      "lines": 158,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".docs/provider-dossiers/videasy.md",
+      "bytes": 22557,
+      "lines": 315,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".plans/ui-polish-and-image-protocol.md",
+      "bytes": 22254,
+      "lines": 527,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".docs/poster-image-rendering.md",
+      "bytes": 22051,
+      "lines": 262,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".plans/boundary-hardening-and-adaptive-downloads.md",
+      "bytes": 20138,
+      "lines": 365,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".docs/mpv-in-process-reconnect.md",
+      "bytes": 19660,
+      "lines": 304,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".docs/provider-dossiers/anidb-metadata-capabilities.md",
+      "bytes": 19577,
+      "lines": 232,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".plans/beta-ui-provider-runtime-hardening.md",
+      "bytes": 19434,
+      "lines": 551,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".plans/kunai-experience-and-growth-moat.md",
+      "bytes": 19432,
+      "lines": 761,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".plans/competitive-parity-and-growth.md",
+      "bytes": 19283,
+      "lines": 248,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".docs/provider-dossiers/allmanga.md",
+      "bytes": 18147,
+      "lines": 303,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".plans/kunai-architecture-and-cache-hardening.md",
+      "bytes": 18067,
+      "lines": 644,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".docs/provider-dossiers/hianime.md",
+      "bytes": 17186,
+      "lines": 286,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".plans/persistent-shell-implementation.md",
+      "bytes": 17173,
+      "lines": 442,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".docs/mobile-device-lab.md",
+      "bytes": 16481,
+      "lines": 438,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".plans/mobile-terminal-handoff.md",
+      "bytes": 16252,
+      "lines": 414,
+      "hasL3Banner": false,
+      "architectureTestMentions": ["contract-conformance"],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".plans/2026-10-03-queue-mobile-followup.md",
+      "bytes": 15417,
+      "lines": 249,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".docs/quickstart.md",
+      "bytes": 15250,
+      "lines": 336,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".docs/debugging-map.md",
+      "bytes": 15033,
+      "lines": 250,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".docs/playback-timing-and-aniskip.md",
+      "bytes": 14819,
+      "lines": 175,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".docs/design-system.md",
+      "bytes": 14612,
+      "lines": 185,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".plans/offline-provider-independent-playback.md",
+      "bytes": 14301,
+      "lines": 337,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".docs/runtime-boundary-map.md",
+      "bytes": 13913,
+      "lines": 234,
+      "hasL3Banner": true,
+      "architectureTestMentions": ["filename-convention", "boundary-imports"],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".docs/title-provider-health-and-cache-reset.md",
+      "bytes": 13908,
+      "lines": 223,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".docs/engineering-guide.md",
+      "bytes": 13769,
+      "lines": 252,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".plans/2026-11-24-analytics-credible-usage.md",
+      "bytes": 13499,
+      "lines": 209,
+      "hasL3Banner": false,
+      "architectureTestMentions": ["analytics-payload-drift"],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".agents/skills/verify-kunai/SKILL.md",
+      "bytes": 13462,
+      "lines": 219,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".docs/presence-integrations.md",
+      "bytes": 12770,
+      "lines": 201,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".plans/023-cli-surface-honesty.md",
+      "bytes": 12533,
+      "lines": 231,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".docs/features/stremio-addons.md",
+      "bytes": 12451,
+      "lines": 199,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".docs/provider-dossiers/2026-11-27-batch2-intake.md",
+      "bytes": 12368,
+      "lines": 48,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".plans/2026-08-18-user-docs-overhaul.md",
+      "bytes": 12259,
+      "lines": 115,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".docs/mobile-terminal-runtime.md",
+      "bytes": 12205,
+      "lines": 228,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": "AGENTS.md",
+      "bytes": 12184,
+      "lines": 217,
+      "hasL3Banner": false,
+      "architectureTestMentions": [
+        "analytics-payload-drift",
+        "analytics-endpoint-pin",
+        "contract-conformance",
+        "analytics-disclosure-once",
+        "boundary-imports"
+      ],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": "CLAUDE.md",
+      "bytes": 12184,
+      "lines": 217,
+      "hasL3Banner": false,
+      "architectureTestMentions": [
+        "analytics-payload-drift",
+        "analytics-endpoint-pin",
+        "contract-conformance",
+        "analytics-disclosure-once",
+        "boundary-imports"
+      ],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".plans/012-decompose-playback-phase.md",
+      "bytes": 11431,
+      "lines": 174,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "judgment"
+    },
+    {
+      "path": ".docs/architecture-v2.md",
+      "bytes": 11395,
+      "lines": 265,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".plans/021-provider-contract-enforcement.md",
+      "bytes": 11058,
+      "lines": 219,
+      "hasL3Banner": false,
+      "architectureTestMentions": ["contract-conformance"],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".plans/provider-resolve-hardening-handoff.md",
+      "bytes": 10895,
+      "lines": 249,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".plans/2026-11-24-players-vlc-iina-and-mobile-order.md",
+      "bytes": 10670,
+      "lines": 173,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".docs/provider-dossiers/anidb-runtime-contract.md",
+      "bytes": 10663,
+      "lines": 156,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".docs/provider-dossiers/kickassanime.md",
+      "bytes": 10260,
+      "lines": 195,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".plans/2026-11-28-post-v040-program.md",
+      "bytes": 10244,
+      "lines": 155,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".plans/006-startup-defer-network-and-providers.md",
+      "bytes": 10055,
+      "lines": 170,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "judgment"
+    },
+    {
+      "path": ".plans/fullscreen-root-shell-redesign.md",
+      "bytes": 10002,
+      "lines": 395,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".plans/kunai-beta-v1-scope-and-contracts.md",
+      "bytes": 9816,
+      "lines": 125,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".plans/022-shell-interaction-coherence.md",
+      "bytes": 9288,
+      "lines": 180,
+      "hasL3Banner": false,
+      "architectureTestMentions": ["contract-conformance"],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".plans/061-install-ps1-parity-gaps.md",
+      "bytes": 9216,
+      "lines": 194,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".docs/provider-dossiers/allanime-parity-history.md",
+      "bytes": 8976,
+      "lines": 158,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".plans/phase-1.8-single-mounted-content-tree.md",
+      "bytes": 8945,
+      "lines": 304,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "judgment"
+    },
+    {
+      "path": ".plans/010-characterization-tests-for-giants.md",
+      "bytes": 8940,
+      "lines": 108,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".plans/provider-hardening.md",
+      "bytes": 8856,
+      "lines": 204,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".docs/ui-redesign-playbook.md",
+      "bytes": 8849,
+      "lines": 263,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".plans/cli-structure-and-naming.md",
+      "bytes": 8621,
+      "lines": 162,
+      "hasL3Banner": false,
+      "architectureTestMentions": ["boundary-imports"],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".docs/glossary.md",
+      "bytes": 8549,
+      "lines": 185,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".plans/kunai-execution-passes-and-cli-modes.md",
+      "bytes": 8432,
+      "lines": 110,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "judgment"
+    },
+    {
+      "path": ".plans/062-post-install-cleanup-rejection.md",
+      "bytes": 8283,
+      "lines": 189,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".plans/2026-10-11-mobile-parity-and-phone-web.md",
+      "bytes": 8207,
+      "lines": 151,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".docs/provider-dossiers/rivestream.md",
+      "bytes": 8074,
+      "lines": 132,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".docs/provider-dossiers/movy.md",
+      "bytes": 7960,
+      "lines": 146,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".docs/player-dossiers/vlc.md",
+      "bytes": 7899,
+      "lines": 98,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".docs/provider-dossiers/animegg.md",
+      "bytes": 7858,
+      "lines": 157,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".docs/README.md",
+      "bytes": 7853,
+      "lines": 90,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".plans/2026-10-25-integration-and-test-safety.md",
+      "bytes": 7804,
+      "lines": 129,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".plans/013-split-ink-shell-host-surface.md",
+      "bytes": 7802,
+      "lines": 112,
+      "hasL3Banner": false,
+      "architectureTestMentions": ["boundary-imports"],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".plans/search-service.md",
+      "bytes": 7724,
+      "lines": 232,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".plans/2026-08-26-analytics-series-and-social-cards.md",
+      "bytes": 7569,
+      "lines": 154,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".plans/014-enforce-layering-boundaries.md",
+      "bytes": 7430,
+      "lines": 119,
+      "hasL3Banner": false,
+      "architectureTestMentions": ["boundary-imports"],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".docs/share-links.md",
+      "bytes": 7382,
+      "lines": 115,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".docs/provider-dossiers/headless-reverse-engineering-playbook.md",
+      "bytes": 6895,
+      "lines": 126,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".plans/044-namespace-mal-history-keys.md",
+      "bytes": 6859,
+      "lines": 131,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".plans/015-retire-legacy-flat-modules.md",
+      "bytes": 6856,
+      "lines": 104,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".plans/011-split-shell-workflows.md",
+      "bytes": 6757,
+      "lines": 123,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".docs/provider-dossiers/vidrock.md",
+      "bytes": 6610,
+      "lines": 111,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".docs/features/pointer-controls.md",
+      "bytes": 6504,
+      "lines": 107,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".plans/sakura-rollout.md",
+      "bytes": 6499,
+      "lines": 102,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".plans/2026-10-02-pr-stack-consolidation.md",
+      "bytes": 6460,
+      "lines": 86,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".plans/provider-playback-resilience.md",
+      "bytes": 6421,
+      "lines": 110,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".docs/provider-dossiers/vidlink.md",
+      "bytes": 6374,
+      "lines": 114,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".docs/provider-examples.md",
+      "bytes": 6292,
+      "lines": 165,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".plans/030-distribution-documentation-truth.md",
+      "bytes": 6282,
+      "lines": 87,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".plans/2026-10-23-watching-ux-coherence.md",
+      "bytes": 6243,
+      "lines": 100,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".plans/032-sync-identity-and-capability-truth.md",
+      "bytes": 6186,
+      "lines": 117,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".docs/lint-policy.md",
+      "bytes": 6015,
+      "lines": 115,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".plans/065-share-landing-cta-resilience.md",
+      "bytes": 5708,
+      "lines": 142,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".plans/resolve-ux-and-playwright-lifecycle.md",
+      "bytes": 5691,
+      "lines": 130,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "restates-code"
+    },
+    {
+      "path": ".plans/manga-reader-lane.md",
+      "bytes": 5645,
+      "lines": 82,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "judgment"
+    },
+    {
+      "path": ".plans/2026-10-24-watching-capability-recovery.md",
+      "bytes": 5593,
+      "lines": 89,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".docs/provider-dossiers/cineby.md",
+      "bytes": 5591,
+      "lines": 89,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".plans/poster-protocol-release-smokes.md",
+      "bytes": 5553,
+      "lines": 85,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".docs/agents/audit-findings-bar.md",
+      "bytes": 5390,
+      "lines": 100,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".docs/provider-intake.md",
+      "bytes": 5312,
+      "lines": 175,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".docs/provider-dossiers/youtube.md",
+      "bytes": 5196,
+      "lines": 103,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".docs/features/queue.md",
+      "bytes": 5063,
+      "lines": 93,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".plans/059-npm-update-notify-e2e.md",
+      "bytes": 5037,
+      "lines": 102,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".plans/045-repoint-title-id-references-on-merge.md",
+      "bytes": 4928,
+      "lines": 103,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".plans/060-first-paint-profile.md",
+      "bytes": 4813,
+      "lines": 103,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".docs/provider-dossiers/cloudflare-bypass-strategy.md",
+      "bytes": 4787,
+      "lines": 98,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".plans/2026-10-02-color-followups.md",
+      "bytes": 4756,
+      "lines": 42,
+      "hasL3Banner": false,
+      "architectureTestMentions": ["status-text-tokens"],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".plans/2026-11-27-launch-and-retention.md",
+      "bytes": 4631,
+      "lines": 92,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "judgment"
+    },
+    {
+      "path": ".plans/2026-11-27-kanna-residue.md",
+      "bytes": 4434,
+      "lines": 96,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".docs/adr/0003-concurrent-instance-state-ownership.md",
+      "bytes": 4430,
+      "lines": 62,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".plans/provider-result-contract.md",
+      "bytes": 4224,
+      "lines": 143,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "judgment"
+    },
+    {
+      "path": ".docs/provider-dossiers/bitcine.md",
+      "bytes": 4192,
+      "lines": 64,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".docs/adr/0001-personal-media-vocabulary.md",
+      "bytes": 4147,
+      "lines": 85,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".docs/provider-dossiers/vidbolt.md",
+      "bytes": 4141,
+      "lines": 55,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".agents/skills/verify-kunai/references/scenarios.md",
+      "bytes": 4138,
+      "lines": 33,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".docs/features/notifications.md",
+      "bytes": 4049,
+      "lines": 80,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".docs/provider-dossiers/anidap.md",
+      "bytes": 3809,
+      "lines": 51,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".docs/research/audit-2-ledger.md",
+      "bytes": 3723,
+      "lines": 37,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".docs/agents/issue-tracker.md",
+      "bytes": 3710,
+      "lines": 45,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".plans/063-docs-dev-dep-advisories.md",
+      "bytes": 3648,
+      "lines": 79,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".docs/research/anidb-provider-dossier.md",
+      "bytes": 3077,
+      "lines": 78,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".docs/adr/0005-gate-trustworthiness.md",
+      "bytes": 3060,
+      "lines": 65,
+      "hasL3Banner": true,
+      "architectureTestMentions": ["filename-convention", "contract-conformance", "boundary-imports"],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".docs/research/2026-12-05-agent-text-ablation-scorecard.md",
+      "bytes": 2967,
+      "lines": 72,
+      "hasL3Banner": true,
+      "architectureTestMentions": ["agents-enforcement-index", "boundary-imports"],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".docs/provider-dossiers/anilight.md",
+      "bytes": 2945,
+      "lines": 51,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".docs/provider-dossiers/provider-contract-recommendations.md",
+      "bytes": 2920,
+      "lines": 38,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".docs/templates/provider-api-pattern.md",
+      "bytes": 2856,
+      "lines": 82,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".docs/adr/0004-best-effort-side-channel-containment.md",
+      "bytes": 2732,
+      "lines": 62,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".docs/provider-dossiers/anikoto-candidate.md",
+      "bytes": 2707,
+      "lines": 57,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".docs/agents/domain.md",
+      "bytes": 2674,
+      "lines": 51,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".docs/features/download-removal.md",
+      "bytes": 2637,
+      "lines": 48,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".docs/features/privacy-and-storage.md",
+      "bytes": 2585,
+      "lines": 64,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".docs/provider-dossiers/anikai-candidate.md",
+      "bytes": 2521,
+      "lines": 43,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".docs/features/playlists.md",
+      "bytes": 2504,
+      "lines": 74,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".plans/2026-08-27-release-setup-and-oauth-hardening.md",
+      "bytes": 2463,
+      "lines": 53,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".plans/2026-10-02-share-moment-discoverability.md",
+      "bytes": 2416,
+      "lines": 38,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "restates-code"
+    },
+    {
+      "path": ".docs/templates/provider-research-dossier.md",
+      "bytes": 2365,
+      "lines": 128,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".docs/templates/provider-playwright-pattern.md",
+      "bytes": 2281,
+      "lines": 69,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".docs/adr/0002-browserless-provider-strategy.md",
+      "bytes": 2247,
+      "lines": 55,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".docs/provider-dossiers/braflix.md",
+      "bytes": 2221,
+      "lines": 44,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".plans/008-tui-timer-and-poster-perf.md",
+      "bytes": 2145,
+      "lines": 55,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".docs/provider-agent-workflow.md",
+      "bytes": 2131,
+      "lines": 62,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".docs/provider-dossiers/cineby-anime.md",
+      "bytes": 1903,
+      "lines": 43,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".plans/usage-analytics-redesign-design.md",
+      "bytes": 1786,
+      "lines": 33,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".docs/features/new-episode-tracking.md",
+      "bytes": 1748,
+      "lines": 46,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".plans/offline-artwork-cache-and-library-previews.md",
+      "bytes": 1624,
+      "lines": 47,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "enforceable"
+    },
+    {
+      "path": ".plans/2026-11-25-anitaku-provider.md",
+      "bytes": 1544,
+      "lines": 36,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "judgment"
+    },
+    {
+      "path": ".docs/agents/triage-labels.md",
+      "bytes": 1146,
+      "lines": 21,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    },
+    {
+      "path": ".plans/usage-analytics-redesign.md",
+      "bytes": 999,
+      "lines": 19,
+      "hasL3Banner": false,
+      "architectureTestMentions": [],
+      "heuristic": "restates-code"
+    },
+    {
+      "path": ".docs/prototypes.md",
+      "bytes": 919,
+      "lines": 23,
+      "hasL3Banner": true,
+      "architectureTestMentions": [],
+      "heuristic": "navigation"
+    }
+  ]
+}
