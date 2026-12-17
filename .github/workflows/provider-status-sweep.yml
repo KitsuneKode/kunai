@@ -38,6 +38,7 @@ jobs:
       - uses: ./.github/actions/setup-bun-monorepo
         with:
           turbo-cache-prefix: provider-status
+          skip-turbo-cache: "true"
 
       # The official yt-dlp executable bundles its YouTube plugins and uses
       # Deno as its default JavaScript runtime.

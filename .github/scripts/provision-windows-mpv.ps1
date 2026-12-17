@@ -42,6 +42,15 @@ function Get-VerifiedArchive {
     [int]$Attempts
   )
 
+  if (Test-Path -LiteralPath $Destination) {
+    $cachedSha256 = (Get-FileHash -LiteralPath $Destination -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($cachedSha256 -eq $ExpectedSha256) {
+      Write-Host "Using cached verified mpv $mpvVersion archive"
+      return
+    }
+    Write-Warning "Cached mpv archive checksum mismatch ($cachedSha256); re-downloading"
+  }
+
   for ($attempt = 1; $attempt -le $Attempts; $attempt++) {
     try {
       Remove-Item -LiteralPath $Destination -Force -ErrorAction SilentlyContinue
