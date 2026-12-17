@@ -1,3 +1,4 @@
+import { setBoundedMapEntry } from "@kunai/core";
 import { isRelayedResponse } from "@kunai/types";
 import type { ProviderRuntimeContext } from "@kunai/types";
 
@@ -24,13 +25,7 @@ export function getMovyCachedSeed(cacheKey: string, now = Date.now()): string | 
 }
 
 export function setMovyCachedSeed(cacheKey: string, seed: string, ttlMs: number): void {
-  seedCache.delete(cacheKey);
-  seedCache.set(cacheKey, { seed, expiresAt: Date.now() + ttlMs });
-  while (seedCache.size > SEED_CACHE_MAX) {
-    const oldest = seedCache.keys().next();
-    if (oldest.done) break;
-    seedCache.delete(oldest.value);
-  }
+  setBoundedMapEntry(seedCache, cacheKey, { seed, expiresAt: Date.now() + ttlMs }, SEED_CACHE_MAX);
 }
 
 export function invalidateMovyCachedSeed(cacheKey: string): void {
