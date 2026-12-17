@@ -444,6 +444,22 @@ export function isCloudflareBlockBody(body: string): boolean {
   return CLOUDFLARE_BLOCK_MARKERS.some((marker) => window.includes(marker));
 }
 
+export type ParsedCurlStatusOutput =
+  | { readonly ok: true; readonly status: number; readonly body: string }
+  | { readonly ok: false; readonly reason: "missing-marker" | "invalid-status" };
+
+/**
+ * Parse stdout written with `-w "${marker}%{http_code}"` from a zero-exit curl run.
+ * Single source shared across curl-impersonate providers.
+ */
+export function parseCurlStatusOutput(stdout: string, marker: string): ParsedCurlStatusOutput {
+  const index = stdout.lastIndexOf(marker);
+  if (index < 0) return { ok: false, reason: "missing-marker" };
+  const status = Number.parseInt(stdout.slice(index + marker.length).trim(), 10);
+  if (!Number.isFinite(status) || status <= 0) return { ok: false, reason: "invalid-status" };
+  return { ok: true, status, body: stdout.slice(0, index) };
+}
+
 /** Test-only: drop the memoized PATH scan. */
 export const __testing = {
   resetPathCache(): void {

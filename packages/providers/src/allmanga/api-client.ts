@@ -33,6 +33,12 @@ import {
 } from "./crypto";
 import { ALLMANGA_EPISODE_QUERY } from "./episode-query";
 import { ALLANIME_PROVIDER_ID } from "./manifest";
+import {
+  fetchMp4UploadLinks,
+  isMp4UploadSource,
+  parseHttpUrl,
+  resolveDirectStreamReferer,
+} from "./mp4upload";
 
 export {
   ALLMANGA_BOOTSTRAP_URL,
@@ -144,97 +150,19 @@ export type AllMangaSourceLane = "baseline" | "ak-only";
  * Referer/Origin `https://mkissa.to`. Rate-limit bursts still get a soft retry.
  */
 
-const HEX: Record<string, string> = {
-  "79": "A",
-  "7a": "B",
-  "7b": "C",
-  "7c": "D",
-  "7d": "E",
-  "7e": "F",
-  "7f": "G",
-  "70": "H",
-  "71": "I",
-  "72": "J",
-  "73": "K",
-  "74": "L",
-  "75": "M",
-  "76": "N",
-  "77": "O",
-  "68": "P",
-  "69": "Q",
-  "6a": "R",
-  "6b": "S",
-  "6c": "T",
-  "6d": "U",
-  "6e": "V",
-  "6f": "W",
-  "60": "X",
-  "61": "Y",
-  "62": "Z",
-  "59": "a",
-  "5a": "b",
-  "5b": "c",
-  "5c": "d",
-  "5d": "e",
-  "5e": "f",
-  "5f": "g",
-  "50": "h",
-  "51": "i",
-  "52": "j",
-  "53": "k",
-  "54": "l",
-  "55": "m",
-  "56": "n",
-  "57": "o",
-  "48": "p",
-  "49": "q",
-  "4a": "r",
-  "4b": "s",
-  "4c": "t",
-  "4d": "u",
-  "4e": "v",
-  "4f": "w",
-  "40": "x",
-  "41": "y",
-  "42": "z",
-  "08": "0",
-  "09": "1",
-  "0a": "2",
-  "0b": "3",
-  "0c": "4",
-  "0d": "5",
-  "0e": "6",
-  "0f": "7",
-  "00": "8",
-  "01": "9",
-  "15": "-",
-  "16": ".",
-  "67": "_",
-  "46": "~",
-  "02": ":",
-  "17": "/",
-  "07": "?",
-  "1b": "#",
-  "63": "[",
-  "65": "]",
-  "78": "@",
-  "19": "!",
-  "1c": "$",
-  "1e": "&",
-  "10": "(",
-  "11": ")",
-  "12": "*",
-  "13": "+",
-  "14": ",",
-  "03": ";",
-  "05": "=",
-  "1d": "%",
-};
+// AllManga's `clock` URL alphabet is RFC-3986 URL characters XORed with 0x38.
+const ALLMANGA_HEX_ALPHABET =
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~:/?#[]@!$&()*+,;=%";
+const HEX: Record<string, string> = Object.fromEntries(
+  Array.from(ALLMANGA_HEX_ALPHABET, (ch) => [
+    (ch.charCodeAt(0) ^ 0x38).toString(16).padStart(2, "0"),
+    ch,
+  ]),
+);
 
 // ani-cli handles Default/Yt-mp4/S-mp4/Mp4 upstream; Fm-mp4 (filemoon) was
 // removed upstream in b8032b7 and no longer ships a compatible payload.
 const KNOWN_SOURCES = new Set(["Default", "Yt-mp4", "S-mp4", "Mp4", "Luf-Mp4", "Ak"]);
-const MP4UPLOAD_REFERER = "https://www.mp4upload.com";
 export const ALLMANGA_BASELINE_ADAPTER_WAIT_BUDGET_MS = 1_500;
 const ALLMANGA_AK_DEFERRED_TTL_MS = 5 * 60_000;
 const ALLMANGA_AK_DEFERRED_MAX_ENTRIES = 128;
@@ -1522,58 +1450,6 @@ async function fetchStreamLinks(
   return links;
 }
 
-/**
- * ani-cli `get_links` mp4upload branch: scrape the embed HTML for `src: "…"`,
- * then play with referrer https://www.mp4upload.com (+ tls-verify=no at mpv).
- */
-async function fetchMp4UploadLinks(
-  embedUrl: string,
-  siteReferer: string,
-  ua: string,
-  context: ProviderRuntimeContext,
-  signal?: AbortSignal,
-): Promise<StreamLink[]> {
-  const response = await providerFetch(context, embedUrl, {
-    signal: createTimeoutSignal(signal, 10_000),
-    headers: { Referer: siteReferer, "User-Agent": ua },
-  });
-  if (!response.ok) return [];
-
-  const html = await response.text();
-  // Match ani-cli: sed -nE 's|.*src: "([^"]*)"[[:space:]]*|Mp4Upload >\1|p'
-  const match = /src:\s*"([^"]+)"/.exec(html);
-  const videoUrl = match?.[1]?.trim();
-  if (!videoUrl || !/^https?:\/\//i.test(videoUrl)) return [];
-
-  return [
-    {
-      url: videoUrl,
-      quality: "Mp4",
-      sourceName: "Mp4",
-      referer: MP4UPLOAD_REFERER,
-      protocol: "mp4",
-      container: "mp4",
-    },
-  ];
-}
-
-function isMp4UploadHost(url: string): boolean {
-  const parsed = parseHttpUrl(url);
-  if (!parsed) return false;
-  const host = parsed.hostname.toLowerCase();
-  return host === "mp4upload.com" || host.endsWith(".mp4upload.com");
-}
-
-function isMp4UploadSource(sourceName: string, decodedUrl: string): boolean {
-  return sourceName === "Mp4" || isMp4UploadHost(decodedUrl);
-}
-
-function resolveDirectStreamReferer(decodedUrl: string, siteReferer: string): string | undefined {
-  if (decodedUrl.includes("tools.fast4speed.rsvp")) return siteReferer;
-  if (isMp4UploadHost(decodedUrl)) return MP4UPLOAD_REFERER;
-  return undefined;
-}
-
 type AkRawRepresentation = {
   readonly url?: string;
   readonly link?: string;
@@ -1775,15 +1651,6 @@ async function fetchM3u8Variants({
     referer,
     subtitle,
   }));
-}
-
-function parseHttpUrl(url: string): URL | null {
-  try {
-    const parsed = new URL(url);
-    return parsed.protocol === "http:" || parsed.protocol === "https:" ? parsed : null;
-  } catch {
-    return null;
-  }
 }
 
 function linkIsWixmpRepackager(link: string): boolean {
