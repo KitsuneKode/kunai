@@ -31,6 +31,15 @@ export function createPlaybackWatchdog(
     slowNetworkAfterMs?: number;
     /** Media-clock seconds without a frame, after frames had started, before `video-lost`. */
     videoLostAfterSeconds?: number;
+    /**
+     * Total wall-clock ms the media position may stay frozen (not paused, not
+     * seeking) before the stall escalates to a `progress` kind — the action
+     * tier that reconnect/failover consumes. Byte-level evidence is not the
+     * ground truth here: a server trickling init segments keeps cacheSpeed
+     * positive forever while the user watches a frozen frame, so only the
+     * media clock decides.
+     */
+    progressEscalateAfterMs?: number;
   },
 ): PlaybackWatchdog {
   const intervalMs = options?.intervalMs ?? 2_500;
@@ -42,6 +51,7 @@ export function createPlaybackWatchdog(
   const networkSampleEveryMs = options?.networkSampleEveryMs ?? 2_500;
   const slowNetworkAfterMs = options?.slowNetworkAfterMs ?? 6_000;
   const videoLostAfterSeconds = options?.videoLostAfterSeconds ?? VIDEO_DECODE_GRACE_SECONDS;
+  const progressEscalateAfterMs = options?.progressEscalateAfterMs ?? 30_000;
   let latest: PlayerStatsSample | null = null;
   let hasProgress = false;
   let lastPosition = 0;
@@ -62,6 +72,7 @@ export function createPlaybackWatchdog(
   let hadDecodedVideo = false;
   let videoLostAtPosition: number | null = null;
   let emittedVideoLost = false;
+  let emittedProgressEscalation = false;
 
   const observeVideoOutput = (sample: PlayerStatsSample) => {
     if (hasDecodedVideo(sample)) {
@@ -137,6 +148,22 @@ export function createPlaybackWatchdog(
 
     seekingSince = null;
     emittedSeekStall = false;
+
+    // Ground-truth backstop, checked before either stall path: whatever the
+    // bytes are doing — and a trickling server can keep cacheSpeed positive
+    // forever — a media clock frozen this long means the user is watching a
+    // frozen frame. Escalate exactly once per freeze; recovery or a reload
+    // resets the latch through the progress clock.
+    const positionFrozenForMs = now - lastProgressAt;
+    if (positionFrozenForMs >= progressEscalateAfterMs && !emittedProgressEscalation) {
+      emittedProgressEscalation = true;
+      emit({
+        type: "stream-stalled",
+        secondsWithoutProgress: Math.round(positionFrozenForMs / 1000),
+        stallKind: "progress",
+        duringStartup: !hasProgress,
+      });
+    }
 
     if (latest.pausedForCache) {
       bufferingSince ??= now;
@@ -299,6 +326,7 @@ export function createPlaybackWatchdog(
       hadDecodedVideo = false;
       videoLostAtPosition = null;
       emittedVideoLost = false;
+      emittedProgressEscalation = false;
     },
     stop() {
       clearInterval(timer);

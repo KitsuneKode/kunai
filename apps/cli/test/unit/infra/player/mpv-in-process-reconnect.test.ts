@@ -67,13 +67,40 @@ describe("unrecoverableStallEvent", () => {
       stallKind: "network-read-dead",
       secondsWithoutProgress: 9,
     });
+    // The kindless feedback-tier stall (first emission at the feedback
+    // horizon) does not escalate — only the sustained-freeze escalation,
+    // which carries the "progress" kind, may spend the reconnect budget.
     expect(
       unrecoverableStallEvent({
         type: "stream-stalled",
-        stallKind: "progress",
-        secondsWithoutProgress: 20,
+        secondsWithoutProgress: 12,
       }),
     ).toBeNull();
     expect(unrecoverableStallEvent({ type: "playback-started" })).toBeNull();
+  });
+});
+
+describe("progress-kind stall escalation", () => {
+  test("a progress stall is a watchdog reconnect trigger", () => {
+    expect(
+      unrecoverableStallEvent({
+        type: "stream-stalled",
+        secondsWithoutProgress: 30,
+        stallKind: "progress",
+      }),
+    ).toEqual({
+      type: "stream-unrecoverable",
+      stallKind: "progress",
+      secondsWithoutProgress: 30,
+    });
+  });
+
+  test("a kindless feedback-tier stall still does not escalate", () => {
+    expect(
+      unrecoverableStallEvent({
+        type: "stream-stalled",
+        secondsWithoutProgress: 12,
+      }),
+    ).toBeNull();
   });
 });

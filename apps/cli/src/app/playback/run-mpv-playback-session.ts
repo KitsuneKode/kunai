@@ -236,7 +236,13 @@ export async function runMpvPlaybackSession(
           ? {
               detail: `Stream stopped at ${formatTimestamp(reason.positionSeconds)} — switching source`,
               note: [
-                `${reason.evidence.stallKind === "video-lost" ? "video stopped decoding" : "no data from the server"} for ${reason.evidence.secondsWithoutProgress}s, reload did not help`,
+                `${
+                  reason.evidence.stallKind === "video-lost"
+                    ? "video stopped decoding"
+                    : reason.evidence.stallKind === "progress"
+                      ? "playback stayed frozen"
+                      : "no data from the server"
+                } for ${reason.evidence.secondsWithoutProgress}s, reload did not help`,
                 route,
                 "resumes here · o source · ⇧F fallback",
               ]

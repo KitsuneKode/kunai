@@ -62,7 +62,7 @@ export type PlayerPlaybackEvent =
        * Only another source can continue the episode, from the same position.
        */
       type: "stream-unrecoverable";
-      stallKind: "network-read-dead" | "video-lost";
+      stallKind: "network-read-dead" | "video-lost" | "progress";
       secondsWithoutProgress: number;
     }
   | {
