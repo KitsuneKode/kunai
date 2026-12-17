@@ -72,7 +72,7 @@ import {
   resolveEffectiveProviderHealth,
 } from "@/services/playback/provider-health-policy";
 import type { ResolveAttempt } from "@kunai/core";
-import { isStremioAddonProviderId } from "@kunai/providers";
+import { isStremioAddonProviderId } from "@kunai/providers/light";
 import type { ProviderFailure, ProviderId } from "@kunai/types";
 
 export type AcquiredEpisodeStream =

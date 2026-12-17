@@ -20,6 +20,7 @@ import {
 } from "./provider-attempt-cancellation";
 import { isOfflineNetworkFailure } from "./provider-failure-classifier";
 import { resolveProviderIdAlias } from "./provider-id-aliases";
+import { elapsedMs, withAttemptResolveMs } from "./provider-resolve-timing";
 import type { CoreProviderModule } from "./provider-sdk";
 import { createProviderRuntimeContext } from "./provider-sdk";
 import {
@@ -277,14 +278,15 @@ export class ProviderEngine {
         const finishedAt = this.now();
 
         if (result && isProviderResolveResultResolved(result)) {
+          const elapsed = elapsedMs(startedAt, finishedAt);
           observer?.({
             type: "provider-attempt-succeeded",
             providerId,
             attempt,
             at: finishedAt,
-            elapsedMs: elapsedMs(startedAt, finishedAt),
+            elapsedMs: elapsed,
           });
-          return result;
+          return withAttemptResolveMs(result, providerId, finishedAt, "success", elapsed);
         }
 
         failureError = result ? createProviderResolveFailureError(result) : null;
@@ -848,6 +850,7 @@ function createTimeoutResolveResult({
       providerId,
       outcome: "failure",
       at: endedAt,
+      resolveMs: elapsedMs(startedAt, endedAt),
     },
   };
 }
@@ -865,13 +868,6 @@ function failureFromResolveError(
     retryable: true,
     at,
   };
-}
-
-function elapsedMs(startedAt: string, finishedAt: string): number {
-  const started = Date.parse(startedAt);
-  const finished = Date.parse(finishedAt);
-  if (!Number.isFinite(started) || !Number.isFinite(finished)) return 0;
-  return Math.max(0, finished - started);
 }
 
 function resolveFetchPort(

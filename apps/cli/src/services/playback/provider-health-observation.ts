@@ -66,7 +66,7 @@ export function computeProviderHealthUpdate(
     providerId: delta.providerId,
     status: consecutiveFailures >= 5 ? "down" : consecutiveFailures >= 2 ? "degraded" : "healthy",
     checkedAt: delta.at,
-    medianResolveMs: delta.resolveMs,
+    medianResolveMs: delta.resolveMs ?? existing?.medianResolveMs,
     recentFailureRate: nextFailureRate(existing?.recentFailureRate, !succeeded),
     observations: nextObservations(existing?.observations),
     consecutiveFailures,

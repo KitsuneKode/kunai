@@ -25,7 +25,7 @@ import {
 import { discoverVlcBinary } from "@/infra/player/vlc/vlc-launch";
 import { redactDiagnosticValue, resolveRedactionHomeDir } from "@/services/diagnostics/redaction";
 import type { MpvHwdecMode } from "@kunai/config";
-import { resolveAnidbCurl } from "@kunai/providers";
+import { resolveAnidbCurl } from "@kunai/providers/light";
 import { getKunaiPaths } from "@kunai/storage";
 import { isJsonString } from "@kunai/types";
 

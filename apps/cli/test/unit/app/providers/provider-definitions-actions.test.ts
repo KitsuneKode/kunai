@@ -11,12 +11,13 @@ import {
   updateProviderDefinitionsFromShell,
   type ProviderDefinitionsUpdateContainer,
 } from "@/app/providers/provider-definitions-actions";
+import { DEFAULT_CONFIG } from "@kunai/config";
 import {
   getActiveProviderHotfixManifest,
   setActiveProviderHotfixManifest,
-} from "@/services/providers/provider-hotfix-manifest";
-import { DEFAULT_CONFIG } from "@kunai/config";
-import { signProviderManifest, type ProviderHotfixManifest } from "@kunai/providers";
+  signProviderManifest,
+  type ProviderHotfixManifest,
+} from "@kunai/providers/light";
 
 const NOW_MS = Date.parse("2026-11-22T00:00:00.000Z");
 const tempDirs: string[] = [];

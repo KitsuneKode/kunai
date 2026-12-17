@@ -36,8 +36,8 @@ import {
   isOfflineNetworkFailure,
   orderProviderModulesByPriority,
 } from "@kunai/core";
-import { isOrgOnlyProviderResolveResult, isStremioAddonProviderId } from "@kunai/providers";
-import type { StreamHealthPhase } from "@kunai/providers";
+import { isOrgOnlyProviderResolveResult, type StreamHealthPhase } from "@kunai/providers";
+import { isStremioAddonProviderId } from "@kunai/providers/light";
 import type { CatalogCrosswalkRepository, ProviderHealthRepository } from "@kunai/storage";
 import type {
   MediaKind,

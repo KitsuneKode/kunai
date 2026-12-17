@@ -303,7 +303,7 @@ export async function bootstrapPersistence(
   // and episodes, with TMDB numbering, when every TMDB host is down.
   setTmdbDurableCache(createTmdbDurableCache(recommendationCache));
   const providerHealth = new ProviderHealthRepository(cacheDb);
-  const { listDeprecatedVidkingEndpoints } = await import("@kunai/providers/videasy");
+  const { listDeprecatedVidkingEndpoints } = await import("@kunai/providers/videasy/flavors");
   const endpointHealth = new ProviderEndpointHealthService(
     new ProviderEndpointHealthRepository(cacheDb),
     () => new Date(),

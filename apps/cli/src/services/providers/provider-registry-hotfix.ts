@@ -1,10 +1,8 @@
 import type { KitsuneConfig } from "@/services/persistence/ConfigService";
-import {
-  applyHotfixToProviderBootstrap,
-  getActiveProviderHotfixManifest,
-} from "@/services/providers/provider-hotfix-manifest";
+import { applyHotfixToProviderBootstrap } from "@/services/providers/provider-hotfix-manifest";
 import { createProviderPrioritySnapshot } from "@/services/providers/provider-priority";
 import type { ProviderPriorityInput } from "@kunai/core";
+import { getActiveProviderHotfixManifest } from "@kunai/providers/light";
 
 /** What reloading the registry needs: raw config and the registry's priority setter. */
 export interface ProviderRegistryHotfixTarget {
