@@ -125,7 +125,6 @@ const PASCAL_CASE_TS_ALLOWLIST = new Set<string>([
   "services/playback/StreamHealthService.ts",
   "services/playback/TitlePlaybackSourceService.ts",
   "services/playback/TitleProviderHealthService.ts",
-  "services/playback/VideasyLazySourceProbeService.ts",
   "services/playlists/DurablePlaylistService.ts",
   "services/playlists/KunaiPlaylistFormat.ts",
   "services/playlists/PlaylistProjectionService.ts",

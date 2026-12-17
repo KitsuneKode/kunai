@@ -4,6 +4,7 @@ import {
   createResolveTrace,
   createTraceStep,
   runProviderCycle,
+  setBoundedMapEntry,
   type CoreProviderModule,
   providerCycleCandidateTimeoutMs,
 } from "@kunai/core";
@@ -123,16 +124,15 @@ export function setMiruroPipeRetrySleepForTest(
   miruroPipeRetrySleepImpl = sleep ?? sleepAbortable;
 }
 
-// Keyed by binary path — the resolved candidate can change if PATH changes
-// mid-process, and probing bare "curl" could report features of a different
-// binary than the one pipeCall spawns.
+// Keyed by binary path so PATH changes do not reuse another curl binary's probe.
+const CURL_HTTP2_PROBE_MAX_ENTRIES = 16;
 const curlHttp2Probes = new Map<string, Promise<boolean>>();
 
 function detectCurlHttp2Support(curlPath: string): Promise<boolean> {
   let probe = curlHttp2Probes.get(curlPath);
   if (probe === undefined) {
     probe = probeCurlHttp2Support(curlPath);
-    curlHttp2Probes.set(curlPath, probe);
+    setBoundedMapEntry(curlHttp2Probes, curlPath, probe, CURL_HTTP2_PROBE_MAX_ENTRIES);
   }
   return probe;
 }

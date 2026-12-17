@@ -1,7 +1,7 @@
 // RecommendationServiceImpl
 //
 // TMDB-backed recommendation service with SQLite cache.
-// Falls back from videasy proxy to direct TMDB API on failure.
+// Falls back from the TMDB mirror chain to the direct TMDB API on failure.
 
 import type { ContentType, SearchResult } from "@/domain/types";
 import { createCacheGenerationGate } from "@/infra/concurrency/cache-generation";

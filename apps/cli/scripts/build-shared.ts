@@ -577,7 +577,7 @@ export function totalMetafileInputBytes(metafile: BunBuildMetafile): number {
 // one footer for the keys) on top measured 3,381,740 bytes: +3,510. No
 // dependency or asset. 3303 KiB leaves 532 bytes.
 // With #859 and the profile checks, Bun 1.4.5 measured 3,388,722 bytes:
-// +6,982 over #859 alone. 3310 KiB leaves 718 bytes.
+// +6,982 over #859 alone. 3310 KiB leaves 481 bytes.
 // Provider batch 2 (#863: the FileSuN movies/series and AnimeParadise anime
 // adapters with their registration and defaults) on top measured 3,392,883
 // bytes: +11,143. No dependency or asset. 3314 KiB leaves 653 bytes.
@@ -747,7 +747,12 @@ export function totalMetafileInputBytes(metafile: BunBuildMetafile): number {
 // perf/correctness fixes): Bun measured dist/kunai.js at 3,515,695 bytes
 // (+6,883, no new dependency). 3434 KiB is the smallest whole-KiB budget over
 // that measurement and leaves 721 bytes.
-export const NPM_BUNDLE_BUDGET_KB = 3_434;
+// Retiring dead Videasy (patched WASM decryptor + adapter + probes) and
+// consolidating bounded session caches into `@kunai/core`: Bun 1.4.5 measured
+// dist/kunai.js at 3,454,223 bytes (-61,472 over 3,515,695, plus 262,931 bytes
+// of WASM asset removed). 3374 KiB is the smallest whole-KiB budget over that
+// measurement and leaves 753 bytes; public launcher budgets are unchanged.
+export const NPM_BUNDLE_BUDGET_KB = 3_374;
 
 /** Packed-size ratchet for the public Node launcher manifest, script, and license. */
 export const NPM_PACK_PACKED_BUDGET_BYTES = 32 * 1024;

@@ -159,7 +159,7 @@ describe("forbiddenNpmPackPath", () => {
     expect(forbiddenNpmPackPath("dist/kunai.mjs")).toMatch(/allowlist/);
     expect(forbiddenNpmPackPath("dist/postinstall.js")).toMatch(/allowlist/);
     // Assets are embedded in each platform binary, so they are dead weight here.
-    expect(forbiddenNpmPackPath("dist/assets/module1_patched-x88202mw.wasm")).toMatch(/allowlist/);
+    expect(forbiddenNpmPackPath("dist/assets/kunai-bridge-x88202mw.lua")).toMatch(/allowlist/);
   });
 
   test("rejects compiled binaries and analyze artifacts", () => {

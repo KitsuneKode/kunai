@@ -228,8 +228,8 @@ const INHERITED_SERIES_DEFAULTS: readonly {
     provider: "vidlink",
     priorities: [["movy", "rivestream", "vidrock", "videasy", "vidbolt"]],
   },
-  // Revision 10 shipped the FileSuN tail. Revision 11 changes only the anime
-  // lane, so this pair still migrates.
+  // Revision 10 shipped the FileSuN tail. Revisions 11-12 changed only the
+  // anime lane, so this pair still migrates.
   ...[10, 11, 12].map((revision) => ({
     revision,
     provider: "vidlink",
@@ -239,6 +239,11 @@ const INHERITED_SERIES_DEFAULTS: readonly {
     revision: 13,
     provider: "vidlink",
     priorities: [["vidbolt", "movy", "vidrock", "rivestream", "filesun", "videasy"]],
+  },
+  {
+    revision: 14,
+    provider: "vidlink",
+    priorities: [["moanatv", "vidbolt", "movy", "vidrock", "rivestream", "filesun", "videasy"]],
   },
 ];
 
