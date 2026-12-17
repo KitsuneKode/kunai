@@ -31,11 +31,13 @@ import { allmangaProviderModule } from "../src/allmanga/direct";
 import { anidapProviderModule } from "../src/anidap/direct";
 import { anilightProviderModule } from "../src/anilight/direct";
 import { animeggProviderModule } from "../src/animegg/direct";
+import { animeonsenProviderModule } from "../src/animeonsen/direct";
 import { animeparadiseProviderModule } from "../src/animeparadise/direct";
 import { filesunProviderModule } from "../src/filesun/direct";
 import { hianimeProviderModule } from "../src/hianime/direct";
 import { kickassanimeProviderModule } from "../src/kickassanime/direct";
 import { miruroProviderModule } from "../src/miruro/direct";
+import { moanatvProviderModule } from "../src/moanatv/direct";
 import { movyProviderModule } from "../src/movy/direct";
 import { rivestreamProviderModule } from "../src/rivestream/direct";
 import { vidboltProviderModule } from "../src/vidbolt/direct";
@@ -188,6 +190,12 @@ export const PROBES: readonly ProbeSpec[] = [
     input: MOVIE_INPUT,
   },
   {
+    id: "moanatv",
+    module: moanatvProviderModule,
+    frontDoor: "https://moanatv.live",
+    input: MOVIE_INPUT,
+  },
+  {
     id: "movy",
     module: movyProviderModule,
     frontDoor: "https://api.wecollege.net",
@@ -238,6 +246,12 @@ export const PROBES: readonly ProbeSpec[] = [
     module: anidapProviderModule,
     frontDoor: "https://anidap.lol",
     input: ONE_PIECE_ANILIST,
+  },
+  {
+    id: "animeonsen",
+    module: animeonsenProviderModule,
+    frontDoor: "https://api.animeonsen.xyz",
+    input: FRIEREN_ANILIST,
   },
   {
     // Frieren is the title the 2026-11-27 intake verified end to end; the

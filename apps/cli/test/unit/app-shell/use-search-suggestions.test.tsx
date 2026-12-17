@@ -14,7 +14,7 @@ import {
 } from "@/app-shell/hooks/use-search-suggestions";
 import type { SearchSuggestion } from "@/domain/search/suggestion-engine";
 import { Text } from "ink";
-import React, { act, useState } from "react";
+import React, { act, useLayoutEffect, useState } from "react";
 
 import { render } from "../../harness/render-capture";
 
@@ -97,7 +97,9 @@ function Harness({
     debounceMs: 300,
     timers,
   });
-  onControl?.({ setQuery });
+  useLayoutEffect(() => {
+    onControl?.({ setQuery });
+  }, [onControl]);
   return <Text>{`pending:${pending} ids:${suggestions.map((entry) => entry.id).join(",")}`}</Text>;
 }
 

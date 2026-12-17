@@ -72,7 +72,7 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   // Revision 10 appends FileSuN (verified on the 2026-11-27 intake: direct
   // *.vmpx.online HLS behind Atlantic's public lookup) as another tail
   // fallback until future live sweeps earn promotion.
-  providerPriority: ["movy", "rivestream", "vidrock", "videasy", "vidbolt", "filesun"],
+  providerPriority: ["moanatv", "vidbolt", "movy", "vidrock", "rivestream", "filesun", "videasy"],
   // Ordering, not an allowlist: every registered anime module stays reachable.
   // `createProviderPrioritySnapshot` prepends `animeProvider`, so this array
   // holds the *rest* of the order and must not repeat the lane default.
@@ -90,13 +90,14 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   // profile still bootstrapped, and the catalog still loaded, but stream
   // resolution stopped at a CAPTCHA before any probed stream.
   animeProviderPriority: [
-    "kickassanime",
-    "animegg",
-    "miruro",
+    "allanime",
     "anilight",
+    "animeonsen",
+    "animegg",
+    "kickassanime",
     "anidap",
     "animeparadise",
-    "allanime",
+    "miruro",
   ],
   // Bump alongside any lane-default change above; see `providerDefaultsRevision`.
   // Revision 3 leads with VidLink + HiAnime and covers both lanes.
@@ -110,7 +111,7 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   // Revision 10 appends FileSuN to the series tail; the anime lane is unchanged.
   // Revision 11 appends AnimeParadise to the anime tail; the series lane is unchanged.
   // Revision 12 moves AllManga to the end of the anime fallback order.
-  providerDefaultsRevision: 12,
+  providerDefaultsRevision: 14,
   disabledProviders: [],
   stremioAddons: [],
   experimentalStremioAddons: false,

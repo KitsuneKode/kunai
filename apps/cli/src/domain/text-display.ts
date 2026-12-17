@@ -37,18 +37,18 @@ function takeColumns(clean: string, budget: number): string {
 
 export function padColumnsEnd(value: string, targetColumns: number): string {
   const clean = sanitizeTerminalText(value);
-  return `${clean}${" ".repeat(Math.max(0, targetColumns - measureColumns(clean)))}`;
+  return `${clean}${" ".repeat(Math.max(0, targetColumns - Bun.stringWidth(clean)))}`;
 }
 
 export function padColumnsStart(value: string, targetColumns: number): string {
   const clean = sanitizeTerminalText(value);
-  return `${" ".repeat(Math.max(0, targetColumns - measureColumns(clean)))}${clean}`;
+  return `${" ".repeat(Math.max(0, targetColumns - Bun.stringWidth(clean)))}${clean}`;
 }
 
 export function truncateLine(value: string, maxLength: number): string {
   if (maxLength <= 0) return "";
   const clean = sanitizeTerminalText(value);
-  if (measureColumns(clean) <= maxLength) return clean;
+  if (Bun.stringWidth(clean) <= maxLength) return clean;
   if (maxLength <= 1) return ELLIPSIS;
 
   return `${takeColumns(clean, maxLength - 1)}${ELLIPSIS}`;
@@ -75,7 +75,7 @@ export function dedupeEpisodeLabel(episodeNumber: number, name: string | undefin
 export function truncateAtWord(value: string, maxLength: number): string {
   if (maxLength <= 0) return "";
   const clean = sanitizeTerminalText(value);
-  if (measureColumns(clean) <= maxLength) return clean;
+  if (Bun.stringWidth(clean) <= maxLength) return clean;
   if (maxLength <= 1) return ELLIPSIS;
 
   const output = takeColumns(clean, maxLength - 1);

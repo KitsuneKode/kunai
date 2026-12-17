@@ -16,7 +16,9 @@ export function usePlayerKeyRequests(
   onToggleMemory: () => void,
 ): void {
   const latest = React.useRef({ input, onToggleMemory });
-  latest.current = { input, onToggleMemory };
+  React.useLayoutEffect(() => {
+    latest.current = { input, onToggleMemory };
+  });
   React.useEffect(
     () =>
       subscribePlayerKeyRequests((bindingId) => {

@@ -140,7 +140,7 @@ An explicit `KUNAI_PET` outranks the stored preference: `/pet` will say so rathe
 
 ## Reduced motion
 
-Every animation on this site and in the terminal is gated on a reduced-motion preference: your system's on the site, and `KUNAI_REDUCED_MOTION=1` or `NO_MOTION=1` in the terminal. With it on she holds still everywhere. In the terminal that is literal: one drawing is sent and no animation frames follow, the line appears whole instead of typing on, and the cell beside her glyph stays empty.
+Kanna's status line appears in full as soon as it changes. A brief movement beside the glyph accompanies a new reaction and then settles. On the site, Kanna follows your system's reduced-motion preference. In the terminal, `KUNAI_REDUCED_MOTION=1` or `NO_MOTION=1` keeps her drawing and reaction mark still.
 
 The roaming fox on this site is the exception: she is not frozen, she is not rendered at all. Something that follows your pointer has no still version worth showing, so `KunaiFoxRoamer` returns nothing under reduced motion and the stylesheet hides her as a second guard. Every other surface keeps its artwork; only the movement stops.
 

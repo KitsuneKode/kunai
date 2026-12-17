@@ -32,12 +32,11 @@ export function providerHealthNotice(input: {
 
   if (!isDown(input.configuredProvider)) return null;
 
+  const loadedSet = new Set(input.loadedProviders);
   const suggested =
     input.providerPriority.find(
       (providerId) =>
-        providerId !== input.configuredProvider &&
-        input.loadedProviders.includes(providerId) &&
-        !isDown(providerId),
+        providerId !== input.configuredProvider && loadedSet.has(providerId) && !isDown(providerId),
     ) ??
     input.loadedProviders.find(
       (providerId) => providerId !== input.configuredProvider && !isDown(providerId),

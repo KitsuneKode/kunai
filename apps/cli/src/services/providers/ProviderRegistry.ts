@@ -223,11 +223,12 @@ export class ProviderRegistryImpl implements ProviderRegistry {
       this.registered().filter((provider) => provider.metadata.providerLane === lane),
     );
     const laneProviders = this.enabledInLane(registeredInLane);
+    const laneProviderSet = new Set(laneProviders);
     const preferred = this.getPriorityForLane(lane)
       .map((providerId) => this.providersById.get(resolveProviderId(providerId)))
       .find(
         (provider) =>
-          provider && provider.metadata.providerLane === lane && laneProviders.includes(provider),
+          provider && provider.metadata.providerLane === lane && laneProviderSet.has(provider),
       );
 
     if (preferred) return preferred;

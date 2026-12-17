@@ -240,101 +240,102 @@ export function usePosterPreview(
         previousGeometry.current.cellPixels !== cellPixels);
     previousGeometry.current = { rows, cols, cellPixels };
 
+    let cancelled = false;
+    const abort = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    let spinnerTimer: ReturnType<typeof setTimeout> | undefined;
+
     if (!url || !effectiveEnabled) {
       releaseOwnedPlacement(placementSlot, preserveTerminalImages);
       dispatch({ type: "reset", posterState: url ? "unavailable" : "idle" });
-      return undefined;
-    }
-
-    // Chafa / denied-Kitty paths must still drop a prior Kitty for this slot so
-    // a sibling (hero) can own the budget without a ghost rail image.
-    if (placementSlot && (inkEmbedded || !allowKitty) && !preserveTerminalImages) {
-      releasePosterPlacement(placementSlot);
-    }
-
-    // A Kitty placement is anchored to terminal cells. Keep the previous image while
-    // changing titles, but clear this slot immediately when its geometry becomes invalid.
-    // Geometry changes on a slotted preview only release this slot; unslotted previews
-    // still use a global wipe because placeholders may misalign everywhere after resize.
-    if (geometryChanged) {
-      if (placementSlot && !preserveTerminalImages) {
+    } else {
+      // Chafa / denied-Kitty paths must still drop a prior Kitty for this slot so
+      // a sibling (hero) can own the budget without a ghost rail image.
+      if (placementSlot && (inkEmbedded || !allowKitty) && !preserveTerminalImages) {
         releasePosterPlacement(placementSlot);
-      } else if (!preserveTerminalImages && !placementSlot) {
-        undisplayRenderedPosterImages();
       }
-    }
 
-    let cancelled = false;
-    const abort = new AbortController();
-    let retryTimer: ReturnType<typeof setTimeout> | undefined;
-    let spinnerTimer: ReturnType<typeof setTimeout> | undefined;
-    const scheduleRetry = () => {
-      const key = requestKey ?? url;
-      if (retryBudget.current.key !== key) {
-        retryBudget.current = { key, attempts: 0 };
+      // A Kitty placement is anchored to terminal cells. Keep the previous image while
+      // changing titles, but clear this slot immediately when its geometry becomes invalid.
+      // Geometry changes on a slotted preview only release this slot; unslotted previews
+      // still use a global wipe because placeholders may misalign everywhere after resize.
+      if (geometryChanged) {
+        if (placementSlot && !preserveTerminalImages) {
+          releasePosterPlacement(placementSlot);
+        } else if (!preserveTerminalImages && !placementSlot) {
+          undisplayRenderedPosterImages();
+        }
       }
-      const attempt = retryBudget.current.attempts;
-      if (attempt >= POSTER_RETRY_DELAYS_MS.length) return;
-      retryBudget.current.attempts = attempt + 1;
-      retryTimer = setTimeout(() => {
-        if (!cancelled) bumpRetryToken();
-      }, POSTER_RETRY_DELAYS_MS[attempt]);
-    };
-    // Defer both the "loading" commit and the fetch until the debounce fires.
-    // Dispatching "loading" immediately on enable forced an extra Ink frame on
-    // every selection change (calendar mini-posters, rail previews) even when the
-    // fetch was about to be cancelled by the next keystroke.
-    const timer = setTimeout(() => {
-      if (cancelled) return;
-      // Do NOT global-wipe before fetch. Slot registration replaces the previous
-      // imageId for this slot; siblings keep their placements.
-      dispatch({ type: "loading", sourceKey: requestKey ?? undefined });
-      const fetchOptions = {
-        rows,
-        cols,
-        variant,
-        allowKitty,
-        allowSixel,
-        inkEmbedded,
-        placementSlot,
+
+      const scheduleRetry = () => {
+        const key = requestKey ?? url;
+        if (retryBudget.current.key !== key) {
+          retryBudget.current = { key, attempts: 0 };
+        }
+        const attempt = retryBudget.current.attempts;
+        if (attempt >= POSTER_RETRY_DELAYS_MS.length) return;
+        retryBudget.current.attempts = attempt + 1;
+        retryTimer = setTimeout(() => {
+          if (!cancelled) bumpRetryToken();
+        }, POSTER_RETRY_DELAYS_MS[attempt]);
       };
-      // Arm the spinner only for a genuine cache miss. A cached poster paints on
-      // the next frame, so spinning for it would flash on every revisit — the
-      // exact "spinner on every navigation move" this policy exists to avoid.
-      if (!isPosterCached(url, fetchOptions)) {
-        spinnerTimer = setTimeout(() => {
-          if (!cancelled && !abort.signal.aborted) dispatch({ type: "spinner" });
-        }, POSTER_SPINNER_DELAY_MS);
-      }
-      fetchPoster(url, { ...fetchOptions, signal: abort.signal })
-        .then((result) => {
-          if (cancelled || abort.signal.aborted) return undefined;
-          if (result.kind === "none") {
+      // Defer both the "loading" commit and the fetch until the debounce fires.
+      // Dispatching "loading" immediately on enable forced an extra Ink frame on
+      // every selection change (calendar mini-posters, rail previews) even when the
+      // fetch was about to be cancelled by the next keystroke.
+      timer = setTimeout(() => {
+        if (cancelled) return;
+        // Do NOT global-wipe before fetch. Slot registration replaces the previous
+        // imageId for this slot; siblings keep their placements.
+        dispatch({ type: "loading", sourceKey: requestKey ?? undefined });
+        const fetchOptions = {
+          rows,
+          cols,
+          variant,
+          allowKitty,
+          allowSixel,
+          inkEmbedded,
+          placementSlot,
+        };
+        // Arm the spinner only for a genuine cache miss. A cached poster paints on
+        // the next frame, so spinning for it would flash on every revisit — the
+        // exact "spinner on every navigation move" this policy exists to avoid.
+        if (!isPosterCached(url, fetchOptions)) {
+          spinnerTimer = setTimeout(() => {
+            if (!cancelled && !abort.signal.aborted) dispatch({ type: "spinner" });
+          }, POSTER_SPINNER_DELAY_MS);
+        }
+        fetchPoster(url, { ...fetchOptions, signal: abort.signal })
+          .then((result) => {
+            if (cancelled || abort.signal.aborted) return undefined;
+            if (result.kind === "none") {
+              scheduleRetry();
+            } else {
+              retryBudget.current = { key: null, attempts: 0 };
+            }
+            startTransition(() =>
+              dispatch({ type: "resolved", result, sourceKey: requestKey ?? undefined }),
+            );
+            return undefined;
+          })
+          .catch(() => {
+            if (cancelled || abort.signal.aborted) return;
             scheduleRetry();
-          } else {
-            retryBudget.current = { key: null, attempts: 0 };
-          }
-          startTransition(() =>
-            dispatch({ type: "resolved", result, sourceKey: requestKey ?? undefined }),
-          );
-          return undefined;
-        })
-        .catch(() => {
-          if (cancelled || abort.signal.aborted) return;
-          scheduleRetry();
-          startTransition(() => dispatch({ type: "reset", posterState: "unavailable" }));
-        })
-        // Settled either way: stop the arming timer so a slow-but-successful
-        // fetch cannot raise a spinner over an image that already painted.
-        .finally(() => {
-          if (spinnerTimer !== undefined) clearTimeout(spinnerTimer);
-        });
-    }, debounceMs);
+            startTransition(() => dispatch({ type: "reset", posterState: "unavailable" }));
+          })
+          // Settled either way: stop the arming timer so a slow-but-successful
+          // fetch cannot raise a spinner over an image that already painted.
+          .finally(() => {
+            if (spinnerTimer !== undefined) clearTimeout(spinnerTimer);
+          });
+      }, debounceMs);
+    }
 
     return () => {
       cancelled = true;
       abort.abort();
-      clearTimeout(timer);
+      if (timer !== undefined) clearTimeout(timer);
       if (retryTimer !== undefined) clearTimeout(retryTimer);
       if (spinnerTimer !== undefined) clearTimeout(spinnerTimer);
       // Do not release the slot here — the incoming effect's fetch registers a
