@@ -12,19 +12,17 @@ export async function resolveMpvRuntimeOptions(
   options: MpvRuntimeOptions | undefined,
   invocation: MpvInvocation | null,
 ): Promise<ResolvedMpvRuntimeOptions> {
-  const probeHdr =
-    invocation !== null &&
-    options?.supportsGpuNext === undefined &&
-    options?.hdrMode !== undefined &&
-    options.hdrMode !== "auto";
-  const probeNetwork = invocation !== null && options?.networkBackend === undefined;
-  const [hdrCapability, networkBackend] = await Promise.all([
-    probeHdr && invocation ? probeMpvHdrCapability(invocation) : null,
-    probeNetwork && invocation ? probeMpvNetworkBackend(invocation) : null,
-  ]);
+  const [hdrCapability, networkBackend] = invocation
+    ? await Promise.all([
+        options?.supportsGpuNext === undefined && (options?.hdrMode ?? "auto") !== "auto"
+          ? probeMpvHdrCapability(invocation)
+          : null,
+        options?.networkBackend ?? probeMpvNetworkBackend(invocation),
+      ])
+    : [null, options?.networkBackend];
   return {
     ...options,
-    networkBackend: options?.networkBackend ?? networkBackend ?? "lavf",
+    networkBackend: networkBackend ?? "lavf",
     ...(hdrCapability ? { supportsGpuNext: hdrCapability.supportsGpuNext } : null),
   };
 }

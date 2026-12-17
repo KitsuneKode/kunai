@@ -5,6 +5,8 @@ import {
   parseMpvListOptionsCurlBackendEnabled,
   probeMpvNetworkBackend,
 } from "@/infra/player/mpv-network-backend";
+import { runMpvProbeCommand } from "@/infra/player/mpv-probe-command";
+import { resolveMpvRuntimeOptions } from "@/infra/player/mpv-runtime-probe";
 import { buildPersistentLoadfileOptions } from "@/infra/player/mpv-stream-http-headers";
 import { buildMpvArgs } from "@/mpv";
 
@@ -41,6 +43,26 @@ describe("mpv network backend probe", () => {
     expect(await probeMpvNetworkBackend(invocation, runListOptions)).toBe("curl");
     expect(await probeMpvNetworkBackend(invocation, runListOptions)).toBe("curl");
     expect(calls).toBe(2);
+  });
+
+  test("null invocation and missing probe executable fail closed to lavf", async () => {
+    expect(await probeMpvNetworkBackend(null)).toBe("lavf");
+    expect(
+      await runMpvProbeCommand(["kunai-nonexistent-mpv-probe-binary"], "--list-options"),
+    ).toEqual({
+      ok: false,
+      stdout: "",
+    });
+    expect(await resolveMpvRuntimeOptions(undefined, null)).toEqual({ networkBackend: "lavf" });
+    expect(
+      await resolveMpvRuntimeOptions({ networkBackend: "curl", hdrMode: "passthrough" }, null),
+    ).toEqual({ networkBackend: "curl", hdrMode: "passthrough" });
+    expect(
+      await resolveMpvRuntimeOptions(
+        { networkBackend: "curl", hdrMode: "auto" },
+        { argv: ["kunai-nonexistent-mpv-probe-binary"], via: "path" },
+      ),
+    ).toEqual({ networkBackend: "curl", hdrMode: "auto" });
   });
 });
 

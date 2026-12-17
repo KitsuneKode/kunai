@@ -4,8 +4,10 @@ export type MpvProbeCommandResult = { readonly ok: boolean; readonly stdout: str
 export async function runMpvProbeCommand(
   argv: readonly string[],
   probeArg: "--vo=help" | "--list-options",
-  timeoutMs: number,
+  timeoutMs = 1_500,
 ): Promise<MpvProbeCommandResult> {
+  const failed: MpvProbeCommandResult = { ok: false, stdout: "" };
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     // --no-config: the probe only inspects static capabilities; it must not load
     // the user's mpv.conf or scripts (slow, and a config error would read as absence).
@@ -17,7 +19,6 @@ export async function runMpvProbeCommand(
     // The deadline bounds the whole probe, not just the process: after kill()
     // a pipe is not guaranteed to reach EOF (notably on Windows), and playback
     // startup awaits this before mpv launches.
-    let timer: ReturnType<typeof setTimeout> | undefined;
     const deadline = new Promise<MpvProbeCommandResult>((resolve) => {
       timer = setTimeout(() => {
         try {
@@ -25,18 +26,16 @@ export async function runMpvProbeCommand(
         } catch {
           // Process already exited.
         }
-        resolve({ ok: false, stdout: "" });
+        resolve(failed);
       }, timeoutMs);
     });
     const completed = Promise.all([new Response(proc.stdout).text(), proc.exited]).then(
       ([stdout, code]) => ({ ok: code === 0, stdout }),
     );
-    try {
-      return await Promise.race([completed, deadline]);
-    } finally {
-      clearTimeout(timer);
-    }
+    return await Promise.race([completed, deadline]);
   } catch {
-    return { ok: false, stdout: "" };
+    return failed;
+  } finally {
+    clearTimeout(timer);
   }
 }

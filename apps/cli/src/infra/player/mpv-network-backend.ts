@@ -12,18 +12,14 @@ type RunListOptions = (
   argv: readonly string[],
 ) => Promise<{ readonly ok: boolean; readonly stdout: string }>;
 
-const cache = new Map<string, MpvNetworkBackend>();
+let cache: Map<string, MpvNetworkBackend> | undefined;
 
 export function parseMpvListOptionsCurlBackendEnabled(stdout: string): boolean {
   return /^\s*--curl-enabled\s+Flag\s+\(default:\s*yes\)\s*$/im.test(stdout);
 }
 
 export function clearMpvNetworkBackendCapabilityCache(): void {
-  cache.clear();
-}
-
-async function defaultRunListOptions(argv: readonly string[]) {
-  return await runMpvProbeCommand(argv, "--list-options", 1_500);
+  cache?.clear();
 }
 
 /**
@@ -36,15 +32,18 @@ async function defaultRunListOptions(argv: readonly string[]) {
  */
 export async function probeMpvNetworkBackend(
   invocation: MpvInvocation | null,
-  runListOptions: RunListOptions = defaultRunListOptions,
+  runListOptions?: RunListOptions,
 ): Promise<MpvNetworkBackend> {
   if (!invocation) return "lavf";
   const key = invocation.argv.join("\0");
-  const cached = cache.get(key);
+  const store = (cache ??= new Map());
+  const cached = store.get(key);
   if (cached) return cached;
-  const result = await runListOptions(invocation.argv);
+  const result = await (runListOptions
+    ? runListOptions(invocation.argv)
+    : runMpvProbeCommand(invocation.argv, "--list-options"));
   const backend: MpvNetworkBackend =
     result.ok && parseMpvListOptionsCurlBackendEnabled(result.stdout) ? "curl" : "lavf";
-  cache.set(key, backend);
+  store.set(key, backend);
   return backend;
 }
