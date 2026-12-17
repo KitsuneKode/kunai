@@ -1797,7 +1797,9 @@ discard_launcher_snapshot() {
 
 detect_musl() {
 	[[ "$(uname -s)" == Linux ]] || return 1
-	if grep -qi musl <<<"$(ldd --version 2>&1)"; then return 0; fi
+	case "$(ldd --version 2>&1)" in
+	*[Mm][Uu][Ss][Ll]*) return 0 ;;
+	esac
 	if [[ -r /proc/self/maps ]] && grep -q musl /proc/self/maps 2>/dev/null; then return 0; fi
 	return 1
 }
