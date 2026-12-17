@@ -316,6 +316,12 @@ export function buildEpisodePickerOption({
     badge = "▸";
     tone = "warning";
   }
+  // Provider catalogs (HiAnime, AniLight, AniDAP) ship detail "Episode N"
+  // beside a label that already reads "Episode N" — rendering both repeated
+  // the row text. A detail that is the label, or a prefix of it, carries no
+  // information of its own and is dropped here, at the composition seam,
+  // because other consumers read the same field as a synopsis fallback.
+  const informativeDetail = baseDetail && !label.startsWith(baseDetail) ? baseDetail : undefined;
   return {
     value: providerEpisodeIdentity
       ? `${season}:${episode}:${encodeProviderEpisodeIdentity(providerEpisodeIdentity)}`
@@ -327,7 +333,7 @@ export function buildEpisodePickerOption({
       undefined,
       releaseBadge,
       offlineDownloaded ? "↓ offline" : undefined,
-      baseDetail,
+      informativeDetail,
     ),
     previewBody,
     previewImageUrl,
