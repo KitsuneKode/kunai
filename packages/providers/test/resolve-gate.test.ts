@@ -272,6 +272,54 @@ describe("selectVerifiedStream", () => {
     );
   });
 
+  test("host-skipped siblings do not consume the probe budget", async () => {
+    const probed: string[] = [];
+    const { context } = contextRecording((url) => {
+      probed.push(url);
+      if (url.includes("dead.example")) {
+        throw new Error("getaddrinfo ENOTFOUND dead.example");
+      }
+      return new Response(null, { status: 200 });
+    });
+
+    const result = await selectVerifiedStream({
+      streams: [
+        stream("a", "https://dead.example/1080.mp4"),
+        stream("b", "https://dead.example/720.mp4"),
+        stream("c", "https://live.example/480.mp4"),
+      ],
+      context,
+      maxProbes: 2,
+    });
+
+    expect(result.accepted).toBe(true);
+    expect(result.accepted === true && result.stream.id).toBe("c");
+    expect(new Set(probed)).toEqual(
+      new Set(["https://dead.example/1080.mp4", "https://live.example/480.mp4"]),
+    );
+  });
+
+  test("the probe budget stops the walk after actual attempts", async () => {
+    const probed: string[] = [];
+    const { context } = contextRecording((url) => {
+      probed.push(url);
+      return new Response("forbidden", { status: 403 });
+    });
+
+    const result = await selectVerifiedStream({
+      streams: [
+        stream("a", "https://a.example/1080.mp4"),
+        stream("b", "https://b.example/720.mp4"),
+        stream("c", "https://c.example/480.mp4"),
+      ],
+      context,
+      maxProbes: 1,
+    });
+
+    expect(result.accepted).toBe(false);
+    expect(new Set(probed)).toEqual(new Set(["https://a.example/1080.mp4"]));
+  });
+
   test("a cross-host HLS variant failure does not suppress siblings on the master host", async () => {
     const masterUrl = "https://master.example/master.m3u8";
     const variantHostUrl = "https://dead-variant.example/720.m3u8";

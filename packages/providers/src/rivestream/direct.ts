@@ -663,7 +663,7 @@ export const rivestreamProviderModule: CoreProviderModule = {
 
       const gated = await selectProbedFinalStream({
         selected: selection.selected,
-        selectableStreams,
+        selectableStreams: selection.ordered,
         candidateGateStream,
         context,
         signal: context.signal,

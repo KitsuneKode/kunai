@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-11-28T06:30:00Z"
+lastReviewed: "2026-11-30T13:24:20Z"
 ---
 
 # Kunai — Provider Guide
@@ -450,7 +450,7 @@ Subtitle policy:
 
 Startup priority policy:
 
-- `balanced` is the default and prefers a ready 1080p-or-better candidate when available without extra foreground work.
+- `balanced` is the default and targets ready 1080p playback without extra foreground work: higher rungs do not win merely because they exist, and playback steps above 1080p only when nothing at or below that target is ready.
 - `fast` selects the first validated ready stream from the provider-local cycle, even if returned inventory is displayed quality-sorted.
 - `quality-first` may spend a bounded foreground budget on richer candidates such as AllManga `Ak`, but required fallback work is not bounded away when baseline candidates are unusable.
 - Startup priority is part of stream-result cache, source-inventory, and resolve-work identity so `fast` and `quality-first` results do not masquerade as each other.
