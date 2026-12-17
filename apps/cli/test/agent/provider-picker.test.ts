@@ -107,9 +107,8 @@ describe("agent wiring · provider picker", () => {
       expect(rowOf(frame, "VidLink")).toMatch(/healthy · \dm ago/);
       expect(rowOf(frame, "Rivestream")).toMatch(/down · 5 failures · 1\dm ago/);
       expect(rowOf(frame, "Rivestream")).toContain("skipped in auto-fallback");
-      // Manifest: Videasy is still audited broken and says so before anyone tries it.
-      expect(rowOf(frame, "Videasy")).toContain("every resolve times out");
-      expect(rowOf(frame, "Videasy")).toContain("known issue · 2026-11-27");
+      // Retired Videasy is gone from the shipped production roster.
+      expect(frame).not.toContain("Videasy");
       expect(rowOf(frame, "VidRock")).toContain("not checked yet");
       // The engine family is not a name either site is known by.
       expect(frame).not.toContain("P-Stream");
@@ -143,14 +142,13 @@ describe("agent wiring · provider picker", () => {
         /Rivestream · down · 5 failures, last 1\dm ago · skipped in auto-fallback · 1 endpoint quarantined · Enter still tries it/,
       );
 
-      await highlight(s, "Videasy");
-      expect(s.frame()).toContain(
-        "Videasy · known issue since 2026-11-27: every resolve times out · not checked on this device",
-      );
       s.press(K.enter);
-      // The pick lands: the shell is now on Videasy. This entry is "switch for
-      // this session", so the saved default is, correctly, still Movy.
-      await s.waitForFrame((f) => f.includes("series · Videasy"), "shell switched to Videasy");
+      // The pick lands: the shell is now on Rivestream even though it is down.
+      // This entry is "switch for this session", so the saved default is still Movy.
+      await s.waitForFrame(
+        (f) => f.includes("series · Rivestream"),
+        "shell switched to Rivestream",
+      );
       expect(s.frame()).not.toContain("Type to narrow providers");
       expect(s.inspect().config().provider).toBe("movy");
     });
@@ -190,7 +188,7 @@ describe("agent wiring · provider picker", () => {
       expect(frame).toContain("[enter] switch");
       expect(frame).toContain("[/] commands");
       expect(rowOf(frame, "VidLink")).toMatch(/healthy · \dm ago/);
-      expect(rowOf(frame, "Videasy")).toContain("known issue");
+      expect(rowOf(frame, "Rivestream")).toMatch(/down · 5 failures · 1\dm ago/);
     });
   }, 30_000);
 });
