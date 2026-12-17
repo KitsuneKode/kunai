@@ -1638,7 +1638,9 @@ release_activation_lock() {
 begin_transaction() {
 	local id="$1" kind="$2" version="$3" staging="$4" path="$5"
 	mkdir -p "$(dirname "$path")"
-	cat >"$path" <<JSON
+	# Cleanup scans *.json across versions. Publish only a complete record so
+	# it cannot mistake a partial write for an abandoned transaction.
+	cat >"$path.tmp" <<JSON
 {
   "schemaVersion": 1,
   "id": "$(json_escape "$id")",
@@ -1649,11 +1651,12 @@ begin_transaction() {
   "startedAt": "$(iso_now)"
 }
 JSON
+	mv -f "$path.tmp" "$path"
 }
 
 finish_transaction() {
 	local path="$1"
-	rm -f "$path"
+	rm -f "$path" "$path.tmp"
 }
 
 # Does this path genuinely live under our staging root?
@@ -1712,11 +1715,11 @@ cleanup_abandoned_transactions() {
 	local path holder staging_dir
 	for path in "$txn_dir"/*.json; do
 		[[ -f "$path" ]] || continue
-		holder="$(sed -n 's/.*"pid"[[:space:]]*:[[:space:]]*\([0-9]*\).*/\1/p' "$path" | head -1)"
+		holder="$(sed -n 's/.*"pid"[[:space:]]*:[[:space:]]*\([0-9]*\).*/\1/p' "$path" 2>/dev/null | head -1)" || continue
 		if [[ -n "$holder" ]] && kill -0 "$holder" 2>/dev/null; then
 			continue
 		fi
-		staging_dir="$(sed -n 's/.*"stagingDir"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$path" | head -1)"
+		staging_dir="$(sed -n 's/.*"stagingDir"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$path" 2>/dev/null | head -1)" || continue
 		if is_inside_staging_root "$staging_dir"; then
 			rm -rf "$staging_dir" 2>/dev/null || true
 			rmdir "$(dirname "$staging_dir")" 2>/dev/null || true
@@ -1724,7 +1727,8 @@ cleanup_abandoned_transactions() {
 		rm -f "$path"
 	done
 	rmdir "$CACHE_DIR/staging" 2>/dev/null || true
-	rmdir "$txn_dir" 2>/dev/null || true
+	# Another version may be between mkdir and its first transaction write.
+	# The transaction directory is shared, even under a per-version lock.
 }
 
 activate_launcher() {
@@ -1793,7 +1797,7 @@ discard_launcher_snapshot() {
 
 detect_musl() {
 	[[ "$(uname -s)" == Linux ]] || return 1
-	if ldd --version 2>&1 | grep -qi musl; then return 0; fi
+	if grep -qi musl <<<"$(ldd --version 2>&1)"; then return 0; fi
 	if [[ -r /proc/self/maps ]] && grep -q musl /proc/self/maps 2>/dev/null; then return 0; fi
 	return 1
 }

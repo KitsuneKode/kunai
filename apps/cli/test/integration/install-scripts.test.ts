@@ -431,6 +431,26 @@ describe("install.sh dry-run", () => {
     }
   });
 
+  test("musl identification survives a nonzero ldd version exit", () => {
+    const sandbox = createInstallerSandbox("install-sh-musl");
+    try {
+      installCommandShim(
+        sandbox.root,
+        "uname",
+        '#!/bin/sh\nif [ "$1" = "-s" ]; then echo Linux; else echo x86_64; fi\n',
+      );
+      installCommandShim(sandbox.root, "ldd", "#!/bin/sh\necho 'musl libc' >&2\nexit 1\n");
+      const result = runInstallSh(["--dry-run", "--yes", "--skip-deps", "--version", "9.8.7"], {
+        ...sandbox.env,
+        PATH: `${sandbox.root}${delimiter}${sandbox.env.PATH ?? ""}`,
+      });
+      expect(result.status).toBe(0);
+      expect(result.stdout).toContain("Downloading kunai-linux-x64-musl");
+    } finally {
+      sandbox.cleanup();
+    }
+  });
+
   test("macOS arm64 selects and reports the darwin-arm64 target", () => {
     const result = runInstallShForDarwin("arm64");
 
@@ -1733,6 +1753,49 @@ describe("install.sh lifecycle contract", () => {
           expect(existsSync(oldBinary)).toBe(true);
         },
       );
+    } finally {
+      sandbox.cleanup();
+    }
+  });
+
+  test("another version's cleanup cannot interrupt transaction publication", () => {
+    const source = readFileSync(INSTALL_SH, "utf8");
+    const start = source.indexOf("begin_transaction() {");
+    const end = source.indexOf("activate_launcher() {", start);
+    expect(start).toBeGreaterThan(0);
+    expect(end).toBeGreaterThan(start);
+    const sandbox = createInstallerSandbox("install-sh-transaction-publish");
+    try {
+      // Exercise both interleavings without sleeps. A second version may run
+      // cleanup after mkdir or just as the first shell opens its output file.
+      for (const pause of ["mkdir", "cat"]) {
+        const script = `set -eu
+DATA_DIR="$KUNAI_DATA_DIR"
+CACHE_DIR="$KUNAI_CACHE_DIR"
+${source.slice(start, end)}
+json_escape() { printf '%s' "$1"; }
+iso_now() { printf '%s' now; }
+mkdir() {
+  command mkdir "$@"
+  if [[ "$pause" == mkdir ]]; then cleanup_abandoned_transactions; fi
+}
+cat() {
+  if [[ "$pause" == cat ]]; then cleanup_abandoned_transactions; fi
+  command cat "$@"
+}
+record="$DATA_DIR/transactions/$pause.json"
+begin_transaction "$pause" install 9.8.7 "$CACHE_DIR/staging/9.8.7/txn" "$record"
+command cat "$record"
+finish_transaction "$record"
+`;
+        const result = spawnSync("bash", ["-c", script], {
+          encoding: "utf8",
+          env: { ...sandbox.env, pause },
+        });
+        expect(result.status, result.stderr).toBe(0);
+        expect(JSON.parse(result.stdout)).toMatchObject({ id: pause, version: "9.8.7" });
+        expect(readdirSync(join(sandbox.dataDir, "transactions"))).toEqual([]);
+      }
     } finally {
       sandbox.cleanup();
     }
