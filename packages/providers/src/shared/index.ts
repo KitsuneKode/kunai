@@ -21,3 +21,4 @@ export * from "./hotfix-runtime";
 export * from "./source-inventory";
 export * from "./subtitle-helpers";
 export * from "./remote-subtitle";
+export * from "./vdrk-subtitles";

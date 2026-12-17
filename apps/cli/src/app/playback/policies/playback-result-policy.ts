@@ -78,6 +78,16 @@ export function didPlaybackStart(result: PlaybackResult): boolean {
   // duration with no trusted progress as "never advanced", which is exactly the
   // shape an EOF with no IPC samples takes.
   if (result.endReason === "eof") return true;
+  if (
+    result.endReason === "quit" &&
+    !didPlaybackEndNearNaturalEnd(result) &&
+    result.duration > 0 &&
+    (result.lastTrustedProgressSeconds ?? 0) <= 10 &&
+    (result.lastNonZeroPositionSeconds ?? 0) <= 10 &&
+    result.watchedSeconds < 30
+  ) {
+    return false;
+  }
   return !isDidNotStartProgress(trustedProgressFromPlaybackResult(result));
 }
 

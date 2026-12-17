@@ -274,7 +274,16 @@ export function compileBinaryBuildOptions(
     },
   } as BunBuildOptions;
   if (bytecode) {
-    return { ...base, bytecode: true, format: "esm" };
+    const compiled: BunBuildOptions & { bytecodeDepth?: number } = {
+      ...base,
+      bytecode: true,
+      format: "esm",
+    };
+    // Keep the startup win while leaving more room beneath the binary budget.
+    if (target.triple === "bun-linux-x64") {
+      compiled.bytecodeDepth = 2;
+    }
+    return compiled;
   }
   return base;
 }
@@ -722,7 +731,23 @@ export function totalMetafileInputBytes(metafile: BunBuildMetafile): number {
 // Kanna alive (#856) merged onto the shell v4 tree: Bun measured dist/kunai.js at 3,488,889 bytes. No dependency
 // or asset. 3408 KiB is the smallest whole-KiB budget over that
 // measurement and leaves 903 bytes.
-export const NPM_BUNDLE_BUDGET_KB = 3_408;
+// Provider recovery (AniLight probeFetch session alignment, VidBolt embed
+// x-vb-token, Movy curl-impersonate + live lane pruning, VidRock/Anidap
+// parallel expansion, Revision 13 defaults): Bun measured dist/kunai.js at
+// 3,492,871 bytes (+3,982, no new dependency). 3412 KiB is the smallest
+// whole-KiB budget over that measurement and leaves 1,017 bytes.
+// FMHY/Wotaku wave (MoanaTV 4K HDR10/multi-audio + AnimeOnsen self-hosted
+// DASH/ASS + shared sub.vdrk.site sidecar subtitles + AnimeParadise
+// context-scoped Next-Action cache + Revision 14 defaults): Bun measured
+// dist/kunai.js at 3,508,812 bytes (+15,941, no new dependency). 3427 KiB is
+// the smallest whole-KiB budget over that measurement and leaves 436 bytes.
+// Reliability & UI hardening wave (tmdb: prefix normalization, Natsuki
+// subtitle fallback, MoanaTV Citadel language parsing, mouse dispatcher
+// wheel/hover pass-through, OAuth bridge HTML/script escaping, React Doctor
+// perf/correctness fixes): Bun measured dist/kunai.js at 3,515,695 bytes
+// (+6,883, no new dependency). 3434 KiB is the smallest whole-KiB budget over
+// that measurement and leaves 721 bytes.
+export const NPM_BUNDLE_BUDGET_KB = 3_434;
 
 /** Packed-size ratchet for the public Node launcher manifest, script, and license. */
 export const NPM_PACK_PACKED_BUDGET_BYTES = 32 * 1024;

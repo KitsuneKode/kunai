@@ -69,6 +69,18 @@ describe("resolveAutoPickIndex", () => {
  * On the launch path it parsed and did nothing.
  */
 describe("--dry-run plan", () => {
+  test("keeps terminal control characters out of the printed query", () => {
+    const args = parse(["-S", "Du\u001b[0mne", "--dry-run"]);
+    const text = formatBootstrapPlan({
+      intent: resolveBootstrapIntent(args),
+      mode: "movie/series",
+      download: args.download,
+      setup: args.setup,
+    }).join("\n");
+    expect(text).toContain("Dune");
+    expect(text).not.toContain("\u001b");
+  });
+
   test("reports the query, surface and that nothing auto-plays", () => {
     const args = parse(["-S", "Dune", "--dry-run"]);
     const lines = formatBootstrapPlan({

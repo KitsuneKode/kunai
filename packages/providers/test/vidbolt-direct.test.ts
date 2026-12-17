@@ -91,6 +91,53 @@ describe("VidBolt direct resolver", () => {
     expect(result.failures[0]?.code).toBe("unsupported-title");
   });
 
+  test("sends the embed x-vb-token and same-origin fetch headers without Origin on GET", async () => {
+    const seenHeaders: Record<string, string>[] = [];
+    const ctx = contextReturning((url, init) => {
+      if (url === "https://vidbolt.pro/embed/movie/550") {
+        return new Response(
+          `<script>window.__vbTok="1797500291876.testTokenValue123456";</script>`,
+          { status: 200, headers: { "content-type": "text/html" } },
+        );
+      }
+      if (url.startsWith("https://vidbolt.pro/api/resolve")) {
+        const hdrs: Record<string, string> = {};
+        new Headers(init?.headers).forEach((v, k) => {
+          hdrs[k.toLowerCase()] = v;
+        });
+        seenHeaders.push(hdrs);
+        const exclude = new URL(url).searchParams.get("exclude") ?? "";
+        const step = fixture.steps.find((candidate) => candidate.exclude === exclude);
+        return Response.json(step?.body ?? { stream: null });
+      }
+      if (url.endsWith("/index.m3u8")) {
+        return new Response(MASTER, {
+          status: 200,
+          headers: { "content-type": "application/vnd.apple.mpegurl" },
+        });
+      }
+      if (url.endsWith("/video_1080p.m3u8") || url.endsWith("/video_720p.m3u8")) {
+        return new Response(MEDIA_PLAYLIST, {
+          status: 200,
+          headers: { "content-type": "application/vnd.apple.mpegurl" },
+        });
+      }
+      if (url.endsWith("/seg-1.ts")) {
+        return new Response(SEGMENT_BYTES, {
+          status: 206,
+          headers: { "content-type": "video/mp2t", "content-range": "bytes 0-2047/2048" },
+        });
+      }
+      return new Response("fixture miss", { status: 404 });
+    });
+
+    const result = await vidboltProviderModule.resolve(INPUT, ctx);
+    expect(result.status).toBe("resolved");
+    expect(seenHeaders[0]?.["x-vb-token"]).toBe("1797500291876.testTokenValue123456");
+    expect(seenHeaders[0]?.["sec-fetch-site"]).toBe("same-origin");
+    expect(seenHeaders[0]?.origin).toBeUndefined();
+  });
+
   test("classifies a Cloudflare HTML API challenge as blocked rather than a title miss", async () => {
     const ctx = contextReturning(
       () =>
@@ -102,5 +149,44 @@ describe("VidBolt direct resolver", () => {
     const result = await vidboltProviderModule.resolve(INPUT, ctx);
     expect(result.status).toBe("exhausted");
     expect(result.failures[0]?.code).toBe("blocked");
+  });
+
+  test("strips tmdb: prefix from title.tmdbId before calling the VidBolt API", async () => {
+    const requestedUrls: string[] = [];
+    const ctx = contextReturning((url) => {
+      requestedUrls.push(url);
+      if (url.startsWith("https://vidbolt.pro/api/resolve")) {
+        const exclude = new URL(url).searchParams.get("exclude") ?? "";
+        const step = fixture.steps.find((candidate) => candidate.exclude === exclude);
+        return Response.json(step?.body ?? { stream: null });
+      }
+      if (url.endsWith("/index.m3u8")) {
+        return new Response(MASTER, {
+          status: 200,
+          headers: { "content-type": "application/vnd.apple.mpegurl" },
+        });
+      }
+      if (url.endsWith("/video_1080p.m3u8") || url.endsWith("/video_720p.m3u8")) {
+        return new Response(MEDIA_PLAYLIST, {
+          status: 200,
+          headers: { "content-type": "application/vnd.apple.mpegurl" },
+        });
+      }
+      if (url.endsWith("/seg-1.ts")) {
+        return new Response(SEGMENT_BYTES, {
+          status: 206,
+          headers: { "content-type": "video/mp2t", "content-range": "bytes 0-2047/2048" },
+        });
+      }
+      return new Response("fixture miss", { status: 404 });
+    });
+
+    const result = await vidboltProviderModule.resolve(
+      { ...INPUT, title: { ...INPUT.title, id: "tmdb:550", tmdbId: "tmdb:550" } },
+      ctx,
+    );
+    expect(result.status).toBe("resolved");
+    expect(requestedUrls.some((u) => u.includes("id=550"))).toBe(true);
+    expect(requestedUrls.some((u) => u.includes("tmdb%3A") || u.includes("tmdb:"))).toBe(false);
   });
 });
