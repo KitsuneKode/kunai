@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { HomeBento } from "../components/home/home-bento";
 import { HomeOpenSource } from "../components/home/home-open-source";
+import { HomeWhyTerminal } from "../components/home/home-why-terminal";
 import type { HomeProviderMetadata } from "../components/home/types";
 import { ProjectCard } from "../components/home/workshop-showcase";
 import { SiteFooter } from "../components/layout/site-footer";
@@ -53,6 +54,17 @@ describe("HomeBento", () => {
   });
 
   test("ships no client JavaScript: it is plain server markup", () => {
+    expect(html).not.toContain("<script");
+  });
+});
+
+describe("HomeWhyTerminal", () => {
+  const html = renderToStaticMarkup(<HomeWhyTerminal providerCount={18} />);
+
+  test("contrasts browser tabs against Kunai + mpv with real provider count and no client JS", () => {
+    expect(html).toContain("Browser + streaming sites");
+    expect(html).toContain("Kunai + mpv");
+    expect(html).toContain("18 direct providers");
     expect(html).not.toContain("<script");
   });
 });
