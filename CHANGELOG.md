@@ -31,6 +31,18 @@ structural cleanup of the largest provider adapters.
 - VidLink's decrypted-stream memory cache no longer grows past its cap when
   re-reading persisted entries, and playback completion math rejects
   NaN/Infinity durations instead of corrupting watch state.
+- **KickAssAnime resolves through its latest domain rotation.** The old
+  domain still answers but redirects every API call to the new one; Kunai now
+  reads the redirect by hand, adopts the rotation only when the target is
+  shaped like every KickAssAnime domain so far, and re-asks with the original
+  verb instead of following into a rewritten 404.
+- **The anime lane default moves to AniLight.** HiAnime remains first fallback
+  and keeps serving networks that reach it, but it now Cloudflare-blocks some
+  network positions structurally — the release signoff failed its anime lane
+  from datacenter egress twice while passing every lane residentially. AniLight
+  resolves and probes from every vantage with full sub+dub coverage, so fresh
+  installs and inherited defaults move; a provider you chose yourself is never
+  touched. KickAssAnime rejoins the front of the fallback order behind HiAnime.
 
 ### Internal
 

@@ -145,6 +145,41 @@ const INHERITED_ANIME_DEFAULTS: readonly {
       ["allanime", "anilight", "animegg", "kickassanime", "anidap", "animeparadise", "miruro"],
     ],
   },
+  // Revisions 14 and 15 touched the series lane; the anime pair on disk is the
+  // revision-13 lead with AnimeOnsen inserted. Neither shipped in a release
+  // before revision 16, but dev builds wrote it.
+  {
+    revision: 14,
+    animeProvider: "hianime",
+    priorities: [
+      [
+        "allanime",
+        "anilight",
+        "animeonsen",
+        "animegg",
+        "kickassanime",
+        "anidap",
+        "animeparadise",
+        "miruro",
+      ],
+    ],
+  },
+  {
+    revision: 15,
+    animeProvider: "hianime",
+    priorities: [
+      [
+        "allanime",
+        "anilight",
+        "animeonsen",
+        "animegg",
+        "kickassanime",
+        "anidap",
+        "animeparadise",
+        "miruro",
+      ],
+    ],
+  },
 ];
 
 export function shouldMigrateInheritedAnimeDefaults(loaded: Partial<KitsuneConfig>): boolean {

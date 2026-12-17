@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-17T15:30:00Z"
+lastReviewed: "2026-12-17T18:20:00Z"
 ---
 
 # Kunai — Provider Guide
@@ -802,10 +802,17 @@ Active providers are registered in `apps/cli/src/container/bootstrap-providers.t
 `loadProductionProviderModules()`. A module existing under `packages/providers/src/` does not make
 it live, and release signoff derives its cases from that list plus the configured lane defaults.
 
-`hianime` is the **default** anime provider (`animeProvider: "hianime"`,
-`animeProviderPriority: ["kickassanime", "animegg", "miruro", "anilight", "anidap", "animeparadise", "allanime"]`,
-provider-defaults revision 12). Revision 8 put KickAssAnime ahead of AnimeGG after it
-resolved and streamed on every 2026-11-26 run. The lead moved off AniDB when anidb.app stopped
+`anilight` is the **default** anime provider (`animeProvider: "anilight"`,
+`animeProviderPriority: ["hianime", "kickassanime", "animegg", "animeonsen", "anidap", "animeparadise", "allanime", "miruro"]`,
+provider-defaults revision 16). Revision 16 moved the lane default off HiAnime:
+HiAnime is the richer residential provider but Cloudflare-blocks datacenter egress
+structurally — the 2026-12-17 release signoff failed its anime lane from GitHub
+runners twice while every lane passed residentially — and users behind filtered
+networks share that vantage shape, while AniLight resolved and probed from every
+vantage with full sub+dub coverage. HiAnime stays first fallback so networks that
+reach it keep its depth; KickAssAnime rejoins the front after the redirect-rotation
+fix, and captcha-gated AllAnime and blackholed Miruro sit at the tail. The lead
+originally moved off AniDB when anidb.app stopped
 serving the old origin (HTTP 302 to an unrelated site, 2026-10-24), matching
 ani-cli's earlier move to HiAnime (c99221d). The AniDB provider module was
 removed; the MAL lookup for AniSkip still handles historic catalog IDs.
@@ -925,7 +932,7 @@ default to the table — a bump alone stamps configs without changing them.
 
 Provider manifests expose `catalogIdentity` (`provider-native` | `anilist` | `tmdb`) via `resolveProviderCatalogIdentity()` in `@kunai/core`.
 
-- **KickAssAnime (`kickassanime`)** — `provider-native`; the first anime fallback behind HiAnime in the shipped default. Slugs are
+- **KickAssAnime (`kickassanime`)** — `provider-native`; the second anime fallback behind HiAnime in the shipped default (revision 16). Slugs are
   `name-<4 hex>` (`sousou-no-frieren-2d15`), and only that shape is accepted as a native id, so an
   AniList id or another site's slug is never sent as one. A title from any other catalog is matched
   by name and year — exactly one hit, or the provider steps aside — and the slug is then stored
@@ -939,7 +946,8 @@ Provider manifests expose `catalogIdentity` (`provider-native` | `anilist` | `tm
   results are remapped to opaque AllAnime show ids before resolve; `externalIds.anilistId` is
   preserved on merge. An AllAnime lookup may populate only `providerNativeIds.allanime`.
 - **Miruro** — `anilist`. Discovery ids stay numeric AniList ids; no AllManga Tier-1 remapping runs.
-- **HiAnime (`hianime`)** — `provider-native`, the anime lane default. Native
+- **HiAnime (`hianime`)** — `provider-native`, first anime fallback behind the
+  AniLight lane default since revision 16. Native
   ids are `slug-positiveNumericSuffix` (same shape
   as AniDB); discovery searches by title and remaps to the matched slug.
   A HiAnime lookup populates only `providerNativeIds.hianime`.

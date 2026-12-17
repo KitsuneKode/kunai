@@ -48,7 +48,15 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   // when anidb.app began redirecting to an unrelated site (HTTP 302 to
   // anilab.so, 2026-10-24); ani-cli had already moved to HiAnime (c99221d).
   // The package remains for fixtures and historic ids — not live resolve.
-  animeProvider: "hianime",
+  // Revision 16 moves the lane default to AniLight. HiAnime is the richer
+  // residential provider but now Cloudflare-blocks datacenter egress
+  // structurally (the 2026-12-17 release signoff failed its anime lane from
+  // GitHub runners twice while passing every lane residentially), and users
+  // behind filtered networks — VPNs, corporate egress, some ISPs — share that
+  // vantage shape. AniLight resolved and probed from every vantage in the
+  // same sweeps with full sub+dub coverage. HiAnime stays first fallback, so
+  // networks that reach it keep its depth.
+  animeProvider: "anilight",
   youtubeProvider: "youtube",
   // `createProviderPrioritySnapshot` prepends `provider` to this array, so it
   // holds the *rest* of the order — not the lane default. Revision 15 retires
@@ -71,13 +79,13 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   // profile still bootstrapped, and the catalog still loaded, but stream
   // resolution stopped at a CAPTCHA before any probed stream.
   animeProviderPriority: [
-    "allanime",
-    "anilight",
-    "animeonsen",
-    "animegg",
+    "hianime",
     "kickassanime",
+    "animegg",
+    "animeonsen",
     "anidap",
     "animeparadise",
+    "allanime",
     "miruro",
   ],
   // Bump alongside any lane-default change above; see `providerDefaultsRevision`.
@@ -93,7 +101,11 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   // Revision 11 appends AnimeParadise to the anime tail; the series lane is unchanged.
   // Revision 12 moves AllManga to the end of the anime fallback order.
   // Revision 15 retires Videasy from production and drops it from shipped defaults.
-  providerDefaultsRevision: 15,
+  // Revision 16 moves the anime lane default to AniLight (see above), leads
+  // the fallback tail with HiAnime, re-promotes KickAssAnime behind it after
+  // the redirect-rotation fix, and demotes captcha-gated AllAnime and
+  // blackholed Miruro to the tail.
+  providerDefaultsRevision: 16,
   disabledProviders: [],
   stremioAddons: [],
   experimentalStremioAddons: false,
