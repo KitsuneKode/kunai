@@ -34,7 +34,7 @@
   "packages/core/src/provider-engine.ts": 828,
   "packages/providers/src/allmanga/api-client.ts": 1504,
   "packages/providers/src/allmanga/direct.ts": 1006,
-  "packages/providers/src/miruro/direct.ts": 2081,
+  "packages/providers/src/miruro/direct.ts": 1935,
   "packages/providers/src/movy/direct.ts": 912,
   "packages/providers/src/rivestream/direct.ts": 1274,
   "packages/providers/src/shared/stream-reachability.ts": 856,
