@@ -752,7 +752,10 @@ export function totalMetafileInputBytes(metafile: BunBuildMetafile): number {
 // dist/kunai.js at 3,454,223 bytes (-61,472 over 3,515,695, plus 262,931 bytes
 // of WASM asset removed). 3374 KiB is the smallest whole-KiB budget over that
 // measurement and leaves 753 bytes; public launcher budgets are unchanged.
-export const NPM_BUNDLE_BUDGET_KB = 3_374;
+// The revision-16 anime-default rotation added the inherited revision-14/15
+// migration pairs to shipped data: Bun 1.4.5 measured 3,455,263 bytes, 287
+// over. 3375 KiB is the smallest whole-KiB budget over that measurement.
+export const NPM_BUNDLE_BUDGET_KB = 3_375;
 
 /** Packed-size ratchet for the public Node launcher manifest, script, and license. */
 export const NPM_PACK_PACKED_BUDGET_BYTES = 32 * 1024;

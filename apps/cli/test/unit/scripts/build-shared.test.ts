@@ -264,9 +264,11 @@ describe("release build shared options", () => {
     // Pinned on purpose: raising the ratchet has to be a deliberate edit with a
     // documented measurement in build-shared.ts, not a number that drifts up
     // whenever a bundle grows.
-    expect(NPM_BUNDLE_BUDGET_KB).toBe(3_374);
-    expect(() => assertNpmBundleBudget(3_454_976)).not.toThrow();
-    expect(() => assertNpmBundleBudget(3_454_977)).toThrow("budget 3374 KiB");
+    // Last raised 3374 → 3375 for the revision-16 inherited-defaults migration
+    // data, measured at 3,455,263 bytes with Bun 1.4.5 (see build-shared.ts).
+    expect(NPM_BUNDLE_BUDGET_KB).toBe(3_375);
+    expect(() => assertNpmBundleBudget(3_456_000)).not.toThrow();
+    expect(() => assertNpmBundleBudget(3_456_001)).toThrow("budget 3375 KiB");
   });
 
   test("enforces per-target compiled binary size budget and supports bytecode opt-in", () => {
