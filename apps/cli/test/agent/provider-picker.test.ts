@@ -67,7 +67,7 @@ function rowOf(frame: string, name: string): string {
 /** Walk the selection to a provider by name; the footer's text line says which row is highlighted. */
 async function highlight(s: AgentSession, name: string): Promise<void> {
   const highlighted = (frame: string) => frame.includes(`\n ${name} · `);
-  for (let presses = 0; presses < 6 && !highlighted(s.frame()); presses += 1) {
+  for (let presses = 0; presses < 12 && !highlighted(s.frame()); presses += 1) {
     const before = s.frame();
     s.press(K.down);
     await s.waitForFrame((frame) => frame !== before, `selection moved toward ${name}`);
@@ -107,11 +107,10 @@ describe("agent wiring · provider picker", () => {
       expect(rowOf(frame, "VidLink")).toMatch(/healthy · \dm ago/);
       expect(rowOf(frame, "Rivestream")).toMatch(/down · 5 failures · 1\dm ago/);
       expect(rowOf(frame, "Rivestream")).toContain("skipped in auto-fallback");
-      // Manifest: the two the audit found broken say so before anyone tries them.
+      // Manifest: Videasy is still audited broken and says so before anyone tries it.
       expect(rowOf(frame, "Videasy")).toContain("every resolve times out");
       expect(rowOf(frame, "Videasy")).toContain("known issue · 2026-11-27");
-      expect(rowOf(frame, "VidRock")).toContain("streams answer HTTP 502");
-      expect(rowOf(frame, "VidRock")).toContain("known issue · 2026-11-27");
+      expect(rowOf(frame, "VidRock")).toContain("not checked yet");
       // The engine family is not a name either site is known by.
       expect(frame).not.toContain("P-Stream");
       expect(rowOf(frame, "Movy")).toContain("Known as movy.sx");
@@ -144,14 +143,14 @@ describe("agent wiring · provider picker", () => {
         /Rivestream · down · 5 failures, last 1\dm ago · skipped in auto-fallback · 1 endpoint quarantined · Enter still tries it/,
       );
 
-      await highlight(s, "VidRock");
+      await highlight(s, "Videasy");
       expect(s.frame()).toContain(
-        "VidRock · known issue since 2026-11-27: streams answer HTTP 502 · not checked on this device",
+        "Videasy · known issue since 2026-11-27: every resolve times out · not checked on this device",
       );
       s.press(K.enter);
-      // The pick lands: the shell is now on VidRock. This entry is "switch for
+      // The pick lands: the shell is now on Videasy. This entry is "switch for
       // this session", so the saved default is, correctly, still Movy.
-      await s.waitForFrame((f) => f.includes("series · VidRock"), "shell switched to VidRock");
+      await s.waitForFrame((f) => f.includes("series · Videasy"), "shell switched to Videasy");
       expect(s.frame()).not.toContain("Type to narrow providers");
       expect(s.inspect().config().provider).toBe("movy");
     });
@@ -191,7 +190,7 @@ describe("agent wiring · provider picker", () => {
       expect(frame).toContain("[enter] switch");
       expect(frame).toContain("[/] commands");
       expect(rowOf(frame, "VidLink")).toMatch(/healthy · \dm ago/);
-      expect(rowOf(frame, "VidRock")).toContain("known issue");
+      expect(rowOf(frame, "Videasy")).toContain("known issue");
     });
   }, 30_000);
 });

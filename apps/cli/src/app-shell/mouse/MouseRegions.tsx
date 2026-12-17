@@ -111,14 +111,26 @@ export class MouseDispatcher {
   private hit(event: MouseEvent): MouseRegion | null {
     let best: MouseRegion | null = null;
     for (const region of this.regions.values()) {
-      // A scroll container must not intercept its rows' clicks just because
-      // the parent's layout effect registered after its children.
+      // Match only regions that can actually handle this event kind so a scroll
+      // container never swallows clicks/hover on its rows, and clickable rows
+      // never swallow wheel scrolling on their enclosing scroll container.
       if (
         (event.kind === "press" || event.kind === "release") &&
         !region.handlers.onClick &&
         !region.handlers.onRightClick
-      )
+      ) {
         continue;
+      }
+      if (event.kind === "wheel" && !region.handlers.onWheel) {
+        continue;
+      }
+      if (
+        event.kind === "drag" &&
+        !region.handlers.onClick &&
+        !region.handlers.onInteractionChange
+      ) {
+        continue;
+      }
       const { rect } = region;
       if (
         event.x < rect.x ||

@@ -130,7 +130,7 @@ describe("resolveMovyDirect", () => {
         ...contextReturning((url, init) => {
           if (url.includes("/seed"))
             return new Response(JSON.stringify({ seed: FIXTURE.seed, ttlMs: 30000 }));
-          if (url.includes("/miami/sources")) return new Response(FIXTURE.body);
+          if (url.includes("/berlin/sources")) return new Response(FIXTURE.body);
           if (outcome === "cancelled" && init?.redirect === "manual") controller.abort();
           return new Response("fixture refusal", { status: 403 });
         }),
@@ -169,7 +169,7 @@ describe("resolveMovyDirect", () => {
       if (url.includes("/seed")) {
         return new Response(JSON.stringify({ seed: FIXTURE.seed, ttlMs: 30000 }), { status: 200 });
       }
-      if (url.includes("/miami/sources")) {
+      if (url.includes("/berlin/sources")) {
         return new Response(FIXTURE.body, { status: 200 });
       }
       return new Response(JSON.stringify({ error: "Error", message: "lane down" }), {
@@ -183,7 +183,7 @@ describe("resolveMovyDirect", () => {
     // Every lane stays visible for server switching in the tracks panel.
     expect(result.sources?.length).toBe(MOVY_LANES.length);
     expect(
-      result.sources?.some((s) => s.id === "source:movy:miami" && s.status === "selected"),
+      result.sources?.some((s) => s.id === "source:movy:berlin" && s.status === "selected"),
     ).toBe(true);
   });
 
@@ -193,7 +193,7 @@ describe("resolveMovyDirect", () => {
     const endpointHealth: EndpointHealthPort = {
       shouldTry: (_providerId, endpoint) => {
         seen.push(endpoint);
-        return endpoint !== "miami";
+        return endpoint !== "berlin";
       },
       recordSuccess: () => {},
       recordFailure: () => {},
@@ -207,7 +207,7 @@ describe("resolveMovyDirect", () => {
             status: 200,
           });
         }
-        if (url.includes("/atlanta/sources")) {
+        if (url.includes("/paris/sources")) {
           return new Response(FIXTURE.body, { status: 200 });
         }
         return new Response(JSON.stringify({ error: "Error", message: "lane down" }), {
@@ -219,10 +219,10 @@ describe("resolveMovyDirect", () => {
 
     const result = await movyProviderModule.resolve(MOVIE_INPUT, ctx);
     expect(result.status).toBe("resolved");
-    // Health was consulted for miami, but the quarantined lane was never
+    // Health was consulted for berlin, but the quarantined lane was never
     // asked over HTTP — the cycle skipped it before any sources fetch.
-    expect(seen).toContain("miami");
-    expect(requestedLanes).not.toContain("miami");
+    expect(seen).toContain("berlin");
+    expect(requestedLanes).not.toContain("berlin");
   });
 
   test("reports quarantine honestly when every lane is skipped", async () => {
@@ -342,19 +342,21 @@ describe("buildMovyCycleCandidates", () => {
   test("produces one candidate per lane in lane order", () => {
     const candidates = buildMovyCycleCandidates(MOVY_LANES);
     expect(candidates.length).toBe(MOVY_LANES.length);
-    expect(candidates[0]?.serverId).toBe("miami");
+    expect(candidates[0]?.serverId).toBe("berlin");
   });
 
   test("removed upstream lanes stay out of the roster", () => {
     // Upstream deleted the denver route (404 "Route GET:/denver/… not found"
     // since 2026-10-13) — keeping it would burn every resolve's first cycle.
     expect(MOVY_LANES).not.toContain("denver");
-    // Ladders before Auto-only: the first success wins the cycle, so the
-    // 4K/ladder lanes (miami, boise, atlanta) must precede Auto-only lanes.
+    expect(MOVY_LANES).not.toContain("atlanta");
+    expect(MOVY_LANES).not.toContain("orlando");
+    expect(MOVY_LANES).not.toContain("tampa");
+    // Fast/4K ladder lanes lead ahead of Auto-only lanes.
     const order = [...MOVY_LANES];
+    expect(order.indexOf("berlin")).toBeLessThan(order.indexOf("boise"));
     expect(order.indexOf("miami")).toBeLessThan(order.indexOf("portland"));
-    expect(order.indexOf("boise")).toBeLessThan(order.indexOf("paris"));
-    expect(order.indexOf("atlanta")).toBeLessThan(order.indexOf("portland"));
+    expect(order.indexOf("berlin")).toBeLessThan(order.indexOf("portland"));
   });
 
   test("preferred source outranks lane order", () => {

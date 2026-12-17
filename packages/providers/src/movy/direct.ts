@@ -23,7 +23,7 @@ import type {
   SubtitleCandidate,
 } from "@kunai/types";
 
-import { ProviderHttpError, providerFetch } from "../runtime/fetch";
+import { ProviderHttpError } from "../runtime/fetch";
 import { resolveTmdbCatalogId } from "../shared/catalog-id";
 import { expandHlsMasterInventory, isHlsDeadHostStatus } from "../shared/hls-ladder";
 import { requireEffectiveProviderHost } from "../shared/hotfix-runtime";
@@ -56,9 +56,17 @@ import {
 import { selectReadyStream } from "../shared/startup-selection";
 import { inferSubtitleFormat, normalizeIsoLanguageCode } from "../shared/subtitle-helpers";
 import { trimTrailingSlashes } from "../shared/trim-trailing-slashes";
-import { CHROME_124_USER_AGENT } from "../shared/user-agent";
+import { CHROME_124_USER_AGENT as USER_AGENT } from "../shared/user-agent";
+import { enrichVdrkSubtitleCandidates } from "../shared/vdrk-subtitles";
 import { movyManifest, MOVY_PROVIDER_ID } from "./manifest";
 import { decryptMovyPayload, MovyDecryptError } from "./streamcrypto";
+import {
+  getMovyCachedSeed,
+  invalidateMovyCachedSeed,
+  movyApiFetch,
+  resetMovyTransportForTest,
+  setMovyCachedSeed,
+} from "./transport";
 
 export { MOVY_PROVIDER_ID };
 
@@ -77,34 +85,24 @@ export function effectiveMovyApiBase(): string {
   return trimTrailingSlashes(requireEffectiveProviderHost(MOVY_PROVIDER_ID, [MOVY_API_BASE]));
 }
 
-const USER_AGENT = CHROME_124_USER_AGENT;
-
 /**
  * Lane order mirrors the site's own picker. Every lane is tried in order;
  * individual lanes fail independently (a dead upstream scraper 500s without
  * taking the whole provider down).
  */
 export const MOVY_LANES = [
-  // Ladder-first (live-verified 2026-10-13 on TMDB 550 with the module's own
-  // decrypt): miami/boise carry 1080p/720p/480p/2160p, atlanta 1080p/720p/360p.
-  // `denver` was removed here — upstream answers 404 "Route GET:/denver/…
-  // not found", so every resolve burned its first cycle on a dead route.
-  // Auto-only and flaky lanes keep their old relative order behind the ladders.
-  "miami",
+  "berlin",
+  "paris",
+  "dallas",
   "boise",
-  "atlanta",
+  "miami",
   "phoenix",
   "munich",
   "seattle",
   "portland",
-  "paris",
   "cancun",
   "austin",
-  "dallas",
   "delhi",
-  "orlando",
-  "tampa",
-  "berlin",
 ] as const;
 
 export type MovyLane = (typeof MOVY_LANES)[number];
@@ -127,10 +125,6 @@ type MovySourcesPayload = {
   }[];
 };
 
-/** Per-mediaId seed cache — seeds carry a ~30 s server TTL. */
-const seedCache = new Map<string, { seed: string; expiresAt: number }>();
-const SEED_CACHE_MAX = 64;
-const SEED_EXPIRY_HEADROOM_MS = 5_000;
 const MOVY_CANDIDATE_TIMEOUT_MS = 15_000;
 /** Mirrors the shared engine's probe cap: three candidates inside one budget. */
 const MOVY_RESOLVE_GATE_MAX_PROBES = 3;
@@ -154,14 +148,15 @@ async function fetchMovySeed(
 ): Promise<string> {
   const apiBase = effectiveMovyApiBase();
   const cacheKey = `${apiBase}|${mediaId}`;
-  const now = Date.now();
-  const cached = seedCache.get(cacheKey);
-  if (cached && cached.expiresAt - SEED_EXPIRY_HEADROOM_MS > now) return cached.seed;
+  const cached = getMovyCachedSeed(cacheKey);
+  if (cached) return cached;
 
-  const response = await providerFetch(context, `${apiBase}/seed?mediaId=${mediaId}`, {
-    headers: { "User-Agent": USER_AGENT, Referer: MOVY_REFERER, Origin: MOVY_ORIGIN },
+  const response = await movyApiFetch(
+    context,
+    `${apiBase}/seed?mediaId=${mediaId}`,
+    { "User-Agent": USER_AGENT, Referer: MOVY_REFERER, Origin: MOVY_ORIGIN },
     signal,
-  });
+  );
   if (!response.ok) {
     throw new ProviderHttpError({
       message: `seed request failed: HTTP ${response.status}`,
@@ -183,27 +178,17 @@ async function fetchMovySeed(
   }
   const ttlMs =
     isJsonNumber(body.ttlMs) && Number.isFinite(body.ttlMs) && body.ttlMs > 0 ? body.ttlMs : 30_000;
-
-  seedCache.delete(cacheKey);
-  seedCache.set(cacheKey, {
-    seed: body.seed,
-    expiresAt: Date.now() + ttlMs,
-  });
-  while (seedCache.size > SEED_CACHE_MAX) {
-    const oldest = seedCache.keys().next();
-    if (oldest.done) break;
-    seedCache.delete(oldest.value);
-  }
+  setMovyCachedSeed(cacheKey, body.seed, ttlMs);
   return body.seed;
 }
 
 function invalidateMovySeed(mediaId: number): void {
-  seedCache.delete(`${effectiveMovyApiBase()}|${mediaId}`);
+  invalidateMovyCachedSeed(`${effectiveMovyApiBase()}|${mediaId}`);
 }
 
 /** Test seam — the seed cache is module state and must not leak between cases. */
 export function clearMovySeedCacheForTest(): void {
-  seedCache.clear();
+  resetMovyTransportForTest();
 }
 
 async function fetchMovyLaneSources(
@@ -218,18 +203,16 @@ async function fetchMovyLaneSources(
   for (let attempt = 0; attempt < 2; attempt++) {
     const seed = await fetchMovySeed(context, mediaId, signal);
     const query = new URLSearchParams({ ...params, enc: "2", seed });
-    const response = await providerFetch(
+    const response = await movyApiFetch(
       context,
       `${effectiveMovyApiBase()}/${lane}/sources?${query}`,
       {
-        headers: {
-          "User-Agent": USER_AGENT,
-          Referer: MOVY_REFERER,
-          Origin: MOVY_ORIGIN,
-          Accept: "*/*",
-        },
-        signal,
+        "User-Agent": USER_AGENT,
+        Referer: MOVY_REFERER,
+        Origin: MOVY_ORIGIN,
+        Accept: "*/*",
       },
+      signal,
     );
     if (response.status === 401 && attempt === 0) {
       invalidateMovySeed(mediaId);
@@ -361,12 +344,17 @@ async function resolveMovyLaneCandidate({
             },
           ];
         }
+        const expandTimeout = AbortSignal.timeout(2_500);
+        const parentSignal = signal ?? context.signal;
+        const expandSignal = parentSignal
+          ? AbortSignal.any([parentSignal, expandTimeout])
+          : expandTimeout;
         const inventory = await expandHlsMasterInventory({
           fetch: context.fetch?.fetch.bind(context.fetch) ?? fetch,
           resolvesLocally: context.fetch?.resolvesLocally,
           masterUrl: source.url,
           headers: { referer: MOVY_REFERER, "user-agent": USER_AGENT },
-          signal: signal ?? context.signal,
+          signal: expandSignal,
         });
         if (isHlsDeadHostStatus(inventory.probe.httpStatus)) return [];
         for (const track of inventory.subtitleTracks) {
@@ -844,6 +832,16 @@ export async function resolveMovyDirect(
 
   const selectedStream = gated.stream;
   const shippedStreams = dropRefusedStreams(streams, gated.refusals);
+  const enrichedSubtitles = await enrichVdrkSubtitleCandidates({
+    existing: subtitles,
+    providerId: MOVY_PROVIDER_ID,
+    sourceId: selectedStream.sourceId,
+    mediaKind: input.mediaKind,
+    tmdbId,
+    season,
+    episode,
+    context,
+  });
   const selectedSource = {
     ...createSourceCandidateFromStream({
       providerId: MOVY_PROVIDER_ID,
@@ -878,7 +876,7 @@ export async function resolveMovyDirect(
     }),
     streams: shippedStreams,
     variants: dropRefusedVariants(variants, shippedStreams),
-    subtitles,
+    subtitles: enrichedSubtitles,
     cachePolicy,
     trace: createResolveTrace({
       title: input.title,

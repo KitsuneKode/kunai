@@ -152,11 +152,20 @@ function formatEpisodeCode(item: CalendarScheduleInput): string {
   return "";
 }
 
+const CALENDAR_TIME_FORMATTER = new Intl.DateTimeFormat(undefined, {
+  hour: "numeric",
+  minute: "2-digit",
+});
+const CALENDAR_WEEKDAY_FORMATTER = new Intl.DateTimeFormat(undefined, { weekday: "short" });
+const CALENDAR_DAY_FORMATTER = new Intl.DateTimeFormat(undefined, { day: "numeric" });
+const CALENDAR_SHORT_DATE_FORMATTER = new Intl.DateTimeFormat(undefined, {
+  month: "short",
+  day: "numeric",
+});
+
 function formatTime(item: CalendarScheduleInput): string | null {
   if (!item.releaseAt || item.releasePrecision !== "timestamp") return null;
-  return new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(
-    new Date(item.releaseAt),
-  );
+  return CALENDAR_TIME_FORMATTER.format(new Date(item.releaseAt));
 }
 
 function formatStatusLabel(input: {
@@ -203,10 +212,8 @@ function formatGroupLabel(releaseAt: string | null, nowMs: number): string {
   if (!releaseAt) return "DATE TBA";
   const release = new Date(releaseAt);
   if (Number.isNaN(release.getTime())) return "DATE TBA";
-  const weekday = new Intl.DateTimeFormat(undefined, { weekday: "short" })
-    .format(release)
-    .toUpperCase();
-  const day = new Intl.DateTimeFormat(undefined, { day: "numeric" }).format(release);
+  const weekday = CALENDAR_WEEKDAY_FORMATTER.format(release).toUpperCase();
+  const day = CALENDAR_DAY_FORMATTER.format(release);
   const base = `${weekday} ${day}`;
   if (isSameLocalDay(releaseAt, nowMs)) return `${base} · Today`;
   const tomorrow = new Date(nowMs);
@@ -216,9 +223,7 @@ function formatGroupLabel(releaseAt: string | null, nowMs: number): string {
 }
 
 function formatShortDate(releaseAt: string): string {
-  return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).format(
-    new Date(releaseAt),
-  );
+  return CALENDAR_SHORT_DATE_FORMATTER.format(new Date(releaseAt));
 }
 
 function formatDayKey(releaseAt: string | null): string | null {
