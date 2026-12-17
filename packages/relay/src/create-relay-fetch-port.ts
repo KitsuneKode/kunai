@@ -1,12 +1,8 @@
-import {
-  RELAY_SERVER_HEADER,
-  RELAYED_RESPONSE_HEADER,
-  relayErrorCodeFromResponse,
-} from "@kunai/types";
+import { RELAYED_RESPONSE_HEADER, relayErrorCodeFromResponse } from "@kunai/types";
 
 import { createDohFetch } from "./doh-transport";
 import { resolveEffectiveProviderRelayConfig } from "./resolve-relay-config";
-import type { RelayRpcRequest } from "./types";
+import { RELAY_SERVER_HEADER, type RelayRpcRequest } from "./types";
 import type { RelayFetch, RelayFetchPort, RelayFetchPortOptions } from "./types";
 
 type RelayHeadersInit = ConstructorParameters<typeof Headers>[0];

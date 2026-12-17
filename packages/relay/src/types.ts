@@ -120,4 +120,12 @@ export const DEFAULT_MAX_REQUEST_BODY_BYTES = 64 * 1024;
 export const DEFAULT_MAX_RESPONSE_BODY_BYTES = 2 * 1024 * 1024;
 export const DEFAULT_MAX_REDIRECTS = 5;
 export const DEFAULT_RELAY_TIMEOUT_MS = 20_000;
-export { RELAY_ERROR_CODE_HEADER, RELAY_SERVER_HEADER } from "@kunai/types";
+export { RELAY_ERROR_CODE_HEADER } from "@kunai/types";
+
+/**
+ * Header the relay stamps on every response it produces (value "1"). Absence
+ * on a 5xx from the relay URL means the relay software never ran — deployment
+ * death, not an upstream verdict. Relay-protocol-internal: only the relay
+ * package reads it, so it lives here rather than in the shared types index.
+ */
+export const RELAY_SERVER_HEADER = "X-Kunai-Relay";
