@@ -33,6 +33,12 @@
     re-reading persisted entries, and playback completion math rejects
     NaN/Infinity durations instead of corrupting watch state.
 
+- **KickAssAnime resolves through its latest domain rotation.** The old
+  domain still answers but redirects every API call to the new one; Kunai now
+  reads the redirect by hand, adopts the rotation only when the target is
+  shaped like every KickAssAnime domain so far, and re-asks with the original
+  verb instead of following into a rewritten 404.
+
   ### Internal
   - The three largest provider adapters were decomposed into single-owner
     modules (miruro −27%, allmanga −18%, rivestream −10%), executable

@@ -108,7 +108,7 @@ async function kaaFetch(
   path: string,
   init: { readonly method?: "GET" | "POST"; readonly body?: unknown },
 ): Promise<Response> {
-  const attempt = (base: string) =>
+  const attemptOnce = (base: string) =>
     requester(context)(`${base}${path}`, {
       method: init.method ?? "GET",
       headers: {
@@ -119,8 +119,21 @@ async function kaaFetch(
         ...(init.body !== undefined ? { "content-type": "application/json" } : {}),
       },
       ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
+      // The domain rotates by redirecting a still-answering old host, not just
+      // by going dark. Auto-following rewrites POST to GET and the API answers
+      // 404, so the hop is read by hand and re-issued with the original verb.
+      redirect: "manual",
       signal: directStreamFetchSignal(context.signal, KAA_FETCH_TIMEOUT_MS),
     });
+  const attempt = async (base: string) => {
+    const response = await attemptOnce(base);
+    if (response.status < 300 || response.status >= 400) return response;
+    const rotated = trustedKaaRotationTarget(response.headers.get("location") ?? "", base);
+    if (!rotated) return response;
+    void response.body?.cancel().catch(() => {});
+    currentBase = rotated;
+    return attemptOnce(rotated);
+  };
   const activeBase = effectiveKaaBase();
   try {
     return await attempt(activeBase);
@@ -144,6 +157,28 @@ async function kaaFetch(
 }
 
 /**
+ * A redirect target worth adopting as the new base: https, shaped like every
+ * rotation so far (`kaa.<tld>` / `kickass-anime.<tld>`), and not a loop back
+ * onto the base that issued it. Old domains lapse and get bought, so the
+ * shape check is the whole trust decision — following blindly would hand
+ * whoever holds the name next every stream URL and header mpv receives.
+ */
+function trustedKaaRotationTarget(location: string, base: string): string | null {
+  let target: URL;
+  try {
+    target = new URL(location, base);
+  } catch {
+    return null;
+  }
+  if (target.protocol !== "https:" || !KAA_HOST_PATTERN.test(target.hostname)) return null;
+  try {
+    return target.origin === new URL(base).origin ? null : target.origin;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Where the alias points now, read from its redirect without following it.
  *
  * The alias is an old domain, and old domains lapse and get bought. Following
@@ -163,9 +198,7 @@ export async function discoverKaaBase(context: ProviderRuntimeContext): Promise<
     void response.body?.cancel().catch(() => {});
     const location = response.headers.get("location");
     if (response.status < 300 || response.status >= 400 || !location) return null;
-    const target = new URL(location, REDIRECTING_ALIAS);
-    if (target.protocol !== "https:" || !KAA_HOST_PATTERN.test(target.hostname)) return null;
-    return target.origin === new URL(REDIRECTING_ALIAS).origin ? null : target.origin;
+    return trustedKaaRotationTarget(location, REDIRECTING_ALIAS);
   } catch {
     return null;
   }
