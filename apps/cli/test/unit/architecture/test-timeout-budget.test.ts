@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 import { resolve } from "node:path";
 
+import { DEFAULT_TEST_TIMEOUT_MS } from "../../../scripts/test-suite-timeout";
+
 /**
  * Bun's default per-test timeout is 5000ms. That is too low for the docs
  * idempotence test, which runs code generation twice under parallel Turbo load,
@@ -47,10 +49,21 @@ test("suite scripts that touch SQLite or spawn shells carry an explicit per-test
   const providers = await scriptsOf("../../../../../packages/providers/package.json");
   const core = await scriptsOf("../../../../../packages/core/package.json");
 
-  const budgeted: ReadonlyArray<readonly [string, string | undefined]> = [
+  const cliSuites: ReadonlyArray<readonly [string, string | undefined]> = [
     ["apps/cli test:file", cli["test:file"]],
     ["apps/cli test:unit", cli["test:unit"]],
     ["apps/cli test:integration", cli["test:integration"]],
+    ["apps/cli test:agent", cli["test:agent"]],
+  ];
+
+  for (const [label, script] of cliSuites) {
+    expect(script, `${label} must exist`).toBeString();
+    expect(script, `${label} must use the shared suite runner`).toContain("test-suite-run.ts");
+  }
+
+  expect(DEFAULT_TEST_TIMEOUT_MS).toBeGreaterThanOrEqual(MINIMUM_TIMEOUT_MS);
+
+  const packageSuites: ReadonlyArray<readonly [string, string | undefined]> = [
     ["apps/docs test", docs.test],
     ["packages/storage test", storage.test],
     ["apps/mobile test", mobile.test],
@@ -59,7 +72,7 @@ test("suite scripts that touch SQLite or spawn shells carry an explicit per-test
     ["packages/core test", core.test],
   ];
 
-  for (const [label, script] of budgeted) {
+  for (const [label, script] of packageSuites) {
     expect(script, `${label} must exist`).toBeString();
     const timeout = timeoutOf(script ?? "");
     expect(timeout, `${label} must set --timeout explicitly`).not.toBeNull();

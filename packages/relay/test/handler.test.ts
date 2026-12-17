@@ -1306,3 +1306,47 @@ test("handleRpcRequest does not wait on a body cancel that never settles", async
   );
   expect(response.status).toBe(502);
 });
+
+test("every relay-produced response carries relay provenance", async () => {
+  // The fetch port distinguishes "upstream failed through a healthy relay"
+  // from "the deployment itself is dead" by this header — a serverless crash
+  // page never ran the relay software, so it can never carry it.
+  const okResponse = await handleRpcRequest(
+    rpcRequest({ method: "POST", upstreamUrl: "https://api.allanime.day/api" }),
+    {
+      providerId: "allanime",
+      registry: providerRegistry,
+      authorization: localLoopbackAuthorization,
+      async transport() {
+        return new Response("upstream-body", { status: 200 });
+      },
+    },
+  );
+  expect(okResponse.headers.get("X-Kunai-Relay")).toBe("1");
+
+  const errorResponse = await handleRpcRequest(
+    rpcRequest({ method: "POST", upstreamUrl: "https://api.allanime.day/api" }),
+    {
+      providerId: "allanime",
+      registry: providerRegistry,
+      authorization: localLoopbackAuthorization,
+      async transport() {
+        throw new Error("socket exploded");
+      },
+    },
+  );
+  expect(errorResponse.headers.get("X-Kunai-Relay")).toBe("1");
+
+  const refusalResponse = await handleRpcRequest(
+    rpcRequest({ method: "POST", upstreamUrl: "https://api.allanime.day/api" }),
+    {
+      providerId: "videasy",
+      registry: providerRegistry,
+      authorization: localLoopbackAuthorization,
+      async transport() {
+        return new Response("never", { status: 200 });
+      },
+    },
+  );
+  expect(refusalResponse.headers.get("X-Kunai-Relay")).toBe("1");
+});

@@ -1,12 +1,12 @@
 /**
  * Opt-in mpv decode check: resolve one matrix fixture, then prove mpv decodes it.
  *
- * Usage — one provider per run, and only the four with fixtures here. The
+ * Usage — one provider per run, and one of the providers with fixtures here. The
  * anime providers keep their own search-based smokes, so naming them prints the
  * supported list instead:
- *   bun run test:live:mpv videasy
- *   bun run test:live:mpv rivestream
  *   bun run test:live:mpv vidlink
+ *   bun run test:live:mpv rivestream
+ *   bun run test:live:mpv vidrock
  *   bun run test:live:mpv movy
  *   bun run test:live:mpv youtube
  *
@@ -52,15 +52,6 @@ type MpvFixture = {
 
 const FIXTURES = new Map<string, MpvFixture>([
   [
-    "videasy",
-    {
-      title: { id: "299167", type: "series", name: "Dutton Ranch" },
-      mode: "series",
-      season: 1,
-      episode: 1,
-    },
-  ],
-  [
     "rivestream",
     {
       title: { id: "1396", type: "series", name: "Breaking Bad" },
@@ -88,6 +79,27 @@ const FIXTURES = new Map<string, MpvFixture>([
     {
       title: { id: "550", type: "movie", name: "Fight Club" },
       mode: "series",
+    },
+  ],
+  [
+    "moanatv",
+    {
+      title: { id: "550", type: "movie", name: "Fight Club" },
+      mode: "series",
+    },
+  ],
+  [
+    "animeonsen",
+    {
+      title: {
+        id: "anilist:154587",
+        type: "series",
+        name: "Frieren: Beyond Journey’s End",
+        externalIds: { anilistId: "154587", malId: "52991" },
+      },
+      mode: "anime",
+      season: 1,
+      episode: 1,
     },
   ],
   [

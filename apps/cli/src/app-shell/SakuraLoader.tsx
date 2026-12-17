@@ -10,7 +10,7 @@
 // one motion policy across the app.
 
 import { Box, Text } from "ink";
-import React from "react";
+import React, { useMemo } from "react";
 
 import { reducedMotionEnabled } from "./motion-policy";
 import { plainModeEnabled } from "./plain-mode";
@@ -22,6 +22,7 @@ const SHIMMER_INTERVAL_MS = 110;
 const BLOOM_INTERVAL_MS = 150;
 /** Side petals drift in/out on alternating beats around the center bloom. */
 const SIDE_PETAL = "✿";
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
 // ── Glimmer label ──────────────────────────────────────────────────────────
 // A bright window sweeps left→right→left across the label; the rest sits in
@@ -37,14 +38,13 @@ export function GlimmerLabel({
   readonly stalled: boolean;
 }) {
   // SAFETY: [...label] splits ZWJ emoji/combining marks into fragments.
-  const segments = [
-    ...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(label),
-  ].map((part) => part.segment);
-  const chars = segments.length > 0 ? segments : [...label];
-  const span = Math.max(1, chars.length);
   const plain = plainModeEnabled();
-  const tick = useFrameTick(active && !plain, SHIMMER_INTERVAL_MS);
   const animate = active && !reducedMotionEnabled();
+  const tick = useFrameTick(animate, SHIMMER_INTERVAL_MS);
+  const chars = useMemo(
+    () => (animate ? Array.from(graphemes.segment(label), (part) => part.segment) : []),
+    [animate, label],
+  );
   const highlight = stalled ? palette.warn : palette.accent;
 
   if (plain) {
@@ -64,6 +64,7 @@ export function GlimmerLabel({
   }
 
   // Ping-pong the bright index across the label so it sweeps back and forth.
+  const span = Math.max(1, chars.length);
   const cycle = span * 2 - 2 || 1;
   const pos = tick % cycle;
   const head = pos < span ? pos : cycle - pos;

@@ -964,6 +964,44 @@ describe("kickassanimeProviderModule", () => {
     ]);
   });
 
+  test("a live domain redirecting its API re-asks the rotation target with the original verb", async () => {
+    // kaa.lt stopped being the site but still answers: every API call 301s to
+    // the current domain. Auto-following rewrites POST to GET and the API 404s
+    // — the matrix failure of 2026-12-17. The redirect itself names the new
+    // base; only the trusted kaa.* shape may be adopted.
+    const requests: string[] = [];
+    const moved = catalogRoute();
+    const route: Route = (url, init) => {
+      if (url.startsWith("https://kaa.lt/")) return redirectTo("https://kaa.al/");
+      return moved(url.replace("https://kaa.al/", "https://kaa.lt/"), init);
+    };
+
+    const results = await kickassanimeProviderModule.search?.(
+      { query: "frieren" },
+      contextWith(route, requests),
+    );
+
+    expect(results?.[0]?.posterPath).toBe(
+      "https://kaa.al/image/poster/sousou-no-frieren-f6d4-hq.webp",
+    );
+    expect(requests).toEqual([
+      "POST https://kaa.lt/api/fsearch",
+      "POST https://kaa.al/api/fsearch",
+    ]);
+  });
+
+  test("a redirect to an untrusted host is never adopted", async () => {
+    const requests: string[] = [];
+    const route: Route = (url) => {
+      if (url.startsWith("https://kaa.lt/")) return redirectTo("https://evil.example/");
+      return new Response("<html></html>");
+    };
+    await expect(
+      kickassanimeProviderModule.search?.({ query: "frieren" }, contextWith(route, requests)),
+    ).rejects.toThrow();
+    expect(requests.filter((r) => r.includes("evil.example"))).toEqual([]);
+  });
+
   test("an alias that answers without redirecting is no new domain", async () => {
     const route: Route = (url) => {
       if (url.startsWith("https://kaa.lt/")) throw new TypeError("fetch failed");

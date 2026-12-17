@@ -57,6 +57,29 @@ describe("provider picker status · unchecked", () => {
     expect(status.tone).toBe("neutral");
     expect(status.badge).toBe("not checked yet");
   });
+
+  test("one stale failure does not stain the row and does not lie about success", () => {
+    // A single failure 14h old: the picker must neither keep the warning
+    // (the degraded status two failures would produce heals in one hour) nor
+    // fall through to "healthy · last resolve succeeded", which never happened.
+    const status = statusOf({ stored: stored("healthy", minutesAgo(14 * 60), 1) });
+    expect(status.tone).toBe("neutral");
+    expect(status.badge).toBe("not rechecked · failed 14h ago");
+    expect(status.explanation).toContain("it will be tried again");
+    expect(status.explanation).not.toContain("succeeded");
+  });
+
+  test("one fresh failure still warns within the evidence horizon", () => {
+    const status = statusOf({ stored: stored("healthy", minutesAgo(30), 1) });
+    expect(status.tone).toBe("warning");
+    expect(status.badge).toContain("1 failure");
+  });
+
+  test("a genuine success keeps the healthy reading even when old", () => {
+    const status = statusOf({ stored: stored("healthy", minutesAgo(14 * 60), 0) });
+    expect(status.tone).toBe("success");
+    expect(status.badge).toContain("healthy");
+  });
 });
 
 describe("provider picker status · healthy", () => {

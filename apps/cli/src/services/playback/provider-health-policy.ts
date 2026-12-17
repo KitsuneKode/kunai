@@ -10,6 +10,12 @@ export type EffectiveProviderHealth = {
   readonly consecutiveFailures: number | undefined;
   readonly recentFailureRate: number | undefined;
   readonly healedByTtl: boolean;
+  /**
+   * The stored row carried a failure streak, but it is older than the horizon
+   * the status it implies would survive — so it no longer counts as live
+   * evidence. The raw streak remains on `stored` for audit.
+   */
+  readonly streakAgedOut: boolean;
 };
 
 const DEGRADED_HEAL_MS = 60 * 60 * 1000;
@@ -55,16 +61,27 @@ export function resolveEffectiveProviderHealth(
   const effectiveStatus =
     agedStatus === "healthy" && hasSustainedFailures(stored) ? "degraded" : agedStatus;
 
+  const rawStreak = stored.consecutiveFailures ?? 0;
+  // A failure streak is evidence with a half-life: two failures read as
+  // `degraded`, which heals after an hour — so a lesser single failure must
+  // not outlive that horizon either, yet an unbounded streak previously
+  // stained the picker and the planner forever. `down` rows are exempt here
+  // because the down verdict already carries its own (longer) TTL ladder and
+  // the streak is part of its story while that story is live.
+  const streakLive = stored.status === "down" || ageMs < DEGRADED_HEAL_MS || rawStreak <= 0;
+  const effectiveStreak = streakLive ? stored.consecutiveFailures : 0;
+
   return {
     providerId: stored.providerId,
     stored,
     effectiveStatus,
     checkedAt: stored.checkedAt,
-    consecutiveFailures: stored.consecutiveFailures,
+    consecutiveFailures: effectiveStreak,
     recentFailureRate: stored.recentFailureRate,
     // Keyed off the aged status, not the final one: being demoted by the
     // failure rate is not healing and must not render as "(was healthy)".
     healedByTtl: agedStatus !== stored.status,
+    streakAgedOut: rawStreak > 0 && !streakLive,
   };
 }
 

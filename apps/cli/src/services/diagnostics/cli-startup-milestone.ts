@@ -4,6 +4,7 @@ import type { DiagnosticsService } from "./DiagnosticsService";
 export type CliStartupMilestone =
   | "shell-module-loaded"
   | "shell-mounted"
+  | "shell-frame-flushed"
   | "browse-mounted"
   | "idle-context-ready"
   | "idle-context-failed";

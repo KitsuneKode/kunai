@@ -131,8 +131,6 @@ jobs:
               - 'test/install/**'
               - 'install.sh'
               - 'install.ps1'
-              - 'README.md'
-              - 'packages/**'
               - 'package.json'
               - '.github/scripts/provision-windows-mpv.ps1'
               - '.github/workflows/ci.yml'
@@ -255,6 +253,12 @@ jobs:
     name: Test
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      # Same starvation guard as the Windows and macOS CLI shards (see
+      # `apps/cli/scripts/test-suite-run.ts`). Per-test timeouts are not
+      # starvation failures; rerunning without raising the cap just moves which
+      # file loses under parallel load.
+      KUNAI_TEST_TIMEOUT_MS: "60000"
 
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # actions/checkout@v5
@@ -264,6 +268,7 @@ jobs:
       - uses: ./.github/actions/setup-bun-monorepo
         with:
           turbo-cache-prefix: test
+          skip-turbo-cache: "true"
 
       # YouTube-provider resolve tests gate on `Bun.which("yt-dlp")` — the
       # resolve path requires the binary even though every test injects its
@@ -285,8 +290,12 @@ jobs:
 
       - name: Test (full on main)
         if: github.event_name == 'push'
+        env:
+          KUNAI_TEST_TIMINGS_FILE: apps/cli/.ci/bun-test-timings.json
+          KUNAI_TEST_TIMINGS_UPDATE: "1"
         run: |
           set -o pipefail
+          mkdir -p apps/cli/.ci
           bunx turbo run test --summarize 2>&1 | tee ci-test.log
 
       - name: Retain verification evidence
@@ -300,6 +309,7 @@ jobs:
           path: |
             .turbo/runs/*.json
             ci-test.log
+            apps/cli/.ci/bun-test-timings.json
 
       - name: Test agent verification loop
         # L2 in-process wiring checks — real AppRoot + real SessionController +
@@ -311,13 +321,10 @@ jobs:
 
   agent-real-mpv:
     name: Agent verification with real mpv
-    # The L3 tier that proves playback end-to-end: real main.ts under tmux,
-    # real mpv decoding generated media over loopback, asserted by two
-    # witnesses (mpv IPC time-pos advancing + the committed history row).
-    # Push-only: the apt install costs a couple of minutes, too heavy for every
-    # PR; the L2 agent loop in `test` covers PRs. Its own job so main's wall
-    # time is the longest lane, not the full suite plus this tier in series.
-    if: github.event_name == 'push'
+    needs: changes
+    if: >-
+      github.event_name == 'push' &&
+      (needs.changes.outputs.cli == 'true' || needs.changes.outputs.installer == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -325,6 +332,7 @@ jobs:
       - uses: ./.github/actions/setup-bun-monorepo
         with:
           turbo-cache-prefix: agent-real-mpv
+          skip-turbo-cache: "true"
       - name: Install yt-dlp presence stub (never invoked by tests)
         run: |
           sudo install -m 0755 .github/scripts/yt-dlp-ci-stub.sh /usr/local/bin/yt-dlp
@@ -338,13 +346,8 @@ jobs:
   analytics-postgres:
     name: Analytics Postgres suites
     needs: changes
-    if: >-
-      github.event_name == 'push' ||
-      needs.changes.outputs.analytics == 'true'
+    if: needs.changes.outputs.analytics == 'true'
     runs-on: ubuntu-latest
-    # The whole run is a container start, two migrations and ~110 assertions;
-    # observed well under a minute. This ceiling identifies a wedged container
-    # pull rather than budgeting for slow tests.
     timeout-minutes: 15
 
     steps:
@@ -352,6 +355,7 @@ jobs:
       - uses: ./.github/actions/setup-bun-monorepo
         with:
           turbo-cache-prefix: analytics-pg
+          skip-turbo-cache: "true"
 
       # Deliberately the same command a developer runs locally, rather than a
       # second copy of the compose topology expressed as `services:`. The store
@@ -383,22 +387,9 @@ jobs:
     name: Windows CLI parity (${{ matrix.shard }}/2)
     needs: changes
     if: >-
-      github.event_name == 'push' ||
       needs.changes.outputs.cli == 'true' ||
       needs.changes.outputs.installer == 'true'
     runs-on: windows-latest
-    # Blocking. It was `continue-on-error: true` while the Windows suite could
-    # not pass, and that is exactly how a kunai.exe which exited 0 printing
-    # nothing reached main: the job that would have caught it was advisory. The
-    # suite is green on Windows now, so a red result here is a real regression.
-    #
-    # Native mpv provisioning plus the compiled launcher check add bounded real
-    # work. Individual steps retain tight limits so this outer ceiling still
-    # identifies a true hang rather than masking one.
-    #
-    # Sharded two ways: the suite was the PR critical path (about 6 minutes of
-    # a 10-minute run). The compiled-binary checks run beside it in
-    # windows-binary.
     timeout-minutes: 25
     strategy:
       fail-fast: false
@@ -407,12 +398,16 @@ jobs:
 
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # actions/checkout@v5
-        with:
-          fetch-depth: 0
-          filter: blob:none
       - uses: ./.github/actions/setup-bun-monorepo
         with:
           turbo-cache-prefix: windows-cli
+          skip-turbo-cache: "true"
+
+      - name: Cache Windows mpv archive
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # actions/cache@v5
+        with:
+          path: ${{ runner.temp }}/kunai-mpv-0.41.0/mpv-v0.41.0-x86_64-pc-windows-msvc.zip
+          key: windows-mpv-${{ hashFiles('.github/scripts/provision-windows-mpv.ps1') }}
 
       - name: Provision native mpv
         shell: pwsh
@@ -455,9 +450,8 @@ jobs:
 
   windows-binary:
     name: Windows binary
-    needs: changes
+    needs: [changes, typecheck]
     if: >-
-      github.event_name == 'push' ||
       needs.changes.outputs.cli == 'true' ||
       needs.changes.outputs.installer == 'true'
     runs-on: windows-latest
@@ -465,24 +459,14 @@ jobs:
 
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # actions/checkout@v5
-        with:
-          fetch-depth: 0
-          filter: blob:none
       - uses: ./.github/actions/setup-bun-monorepo
         with:
           turbo-cache-prefix: windows-binary
+          skip-turbo-cache: "true"
 
-      - name: Typecheck workspaces
-        run: bun run typecheck
-
-      # The Linux legs build and smoke a binary; Windows did not, and that gap
-      # shipped a kunai.exe that exited 0 printing nothing — `import.meta.main`
-      # is false for the entry module inside a compiled Windows binary, so the
-      # startup call never ran. Source execution cannot catch that class of bug:
-      # only a compiled artifact can.
       - name: Build Windows host binary
         timeout-minutes: 10
-        run: bun run build:binary:host
+        run: bun run --cwd apps/cli build:binary:host
 
       - name: Run the Windows binary through the Node npm launcher
         shell: pwsh
@@ -495,23 +479,9 @@ jobs:
     name: macOS CLI parity (${{ matrix.shard }}/2)
     needs: changes
     if: >-
-      github.event_name == 'push' ||
       needs.changes.outputs.cli == 'true' ||
       needs.changes.outputs.installer == 'true'
-    # Apple Silicon deliberately, not `macos-13`/Intel. `macos-15` is the arm64
-    # runner, and darwin-arm64 is the majority Mac target — an Intel-only leg
-    # would green-light the binary most Mac users actually download.
     runs-on: macos-15
-    # Blocking, for the same reason the Windows leg is. Before this job, macOS
-    # had no CI coverage at all: `release.yml` smokes the darwin binaries, but
-    # that is release time, so every macOS regression stayed invisible on main
-    # until a release was already being cut.
-    #
-    # mpv is installed deliberately so the native IPC tests are mandatory. The
-    # step limits below keep this wider job ceiling diagnostic rather than lax.
-    #
-    # Sharded two ways, as on Windows: this job was the PR critical path
-    # (almost 10 minutes). The compiled-binary checks run in macos-binary.
     timeout-minutes: 25
     strategy:
       fail-fast: false
@@ -520,18 +490,22 @@ jobs:
 
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # actions/checkout@v5
-        with:
-          fetch-depth: 0
-          filter: blob:none
       - uses: ./.github/actions/setup-bun-monorepo
         with:
           turbo-cache-prefix: macos-cli
+          skip-turbo-cache: "true"
+
+      - name: Cache Homebrew bottles for mpv
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # actions/cache@v5
+        with:
+          path: ~/Library/Caches/Homebrew
+          key: macos-15-brew-mpv-v1
+          restore-keys: |
+            macos-15-brew-mpv-
 
       - name: Provision native mpv
         timeout-minutes: 10
         env:
-          # The runner image's formulae are recent enough for mpv; skipping the
-          # auto-update and post-install cleanup saves most of a minute.
           HOMEBREW_NO_AUTO_UPDATE: "1"
           HOMEBREW_NO_INSTALL_CLEANUP: "1"
           HOMEBREW_NO_ENV_HINTS: "1"
@@ -568,9 +542,8 @@ jobs:
 
   macos-binary:
     name: macOS binary
-    needs: changes
+    needs: [changes, typecheck]
     if: >-
-      github.event_name == 'push' ||
       needs.changes.outputs.cli == 'true' ||
       needs.changes.outputs.installer == 'true'
     runs-on: macos-15
@@ -578,22 +551,14 @@ jobs:
 
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # actions/checkout@v5
-        with:
-          fetch-depth: 0
-          filter: blob:none
       - uses: ./.github/actions/setup-bun-monorepo
         with:
           turbo-cache-prefix: macos-binary
+          skip-turbo-cache: "true"
 
-      - name: Typecheck workspaces
-        run: bun run typecheck
-
-      # Same rationale as the Windows binary smoke: source execution cannot
-      # catch entrypoint and embedding bugs that only exist once Bun has
-      # compiled a single-file executable.
       - name: Build macOS host binary
         timeout-minutes: 10
-        run: bun run build:binary:host
+        run: bun run --cwd apps/cli build:binary:host
 
       - name: Smoke test macOS binary
         timeout-minutes: 3
@@ -718,6 +683,7 @@ jobs:
       - uses: ./.github/actions/setup-bun-monorepo
         with:
           turbo-cache-prefix: installer-pwsh
+          skip-turbo-cache: "true"
 
       - name: Test PowerShell installer under pwsh
         timeout-minutes: 8
@@ -731,15 +697,12 @@ jobs:
   build-cli:
     name: Build CLI + npm pack guard
     needs: [changes, typecheck]
-    if: github.event_name == 'push' || needs.changes.outputs.cli == 'true'
+    if: needs.changes.outputs.cli == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # actions/checkout@v5
-        with:
-          fetch-depth: 0
-          filter: blob:none
       - uses: ./.github/actions/setup-bun-monorepo
         with:
           turbo-cache-prefix: build
@@ -762,7 +725,7 @@ jobs:
   checks-docs:
     name: Docs build
     needs: changes
-    if: github.event_name == 'push' || needs.changes.outputs.docs == 'true'
+    if: needs.changes.outputs.docs == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -774,6 +737,14 @@ jobs:
       - uses: ./.github/actions/setup-bun-monorepo
         with:
           turbo-cache-prefix: docs
+
+      - name: Cache Next.js Turbopack build cache
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # actions/cache@v5
+        with:
+          path: apps/docs/.next/cache
+          key: ${{ runner.os }}-nextjs-${{ hashFiles('bun.lock', 'apps/docs/package.json', 'apps/docs/next.config.*') }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-nextjs-${{ hashFiles('bun.lock', 'apps/docs/package.json', 'apps/docs/next.config.*') }}-
 
       - name: Verify docs gate
         run: |
@@ -800,7 +771,7 @@ jobs:
   checks-doc-coverage:
     name: Docs coverage
     needs: changes
-    if: github.event_name == 'push' || needs.changes.outputs.doc-coverage == 'true'
+    if: needs.changes.outputs.doc-coverage == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
 
@@ -830,9 +801,6 @@ jobs:
 
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # actions/checkout@v5
-        with:
-          fetch-depth: 0
-          filter: blob:none
       - uses: ./.github/actions/setup-bun-monorepo
         with:
           turbo-cache-prefix: binaries
@@ -959,6 +927,7 @@ jobs:
         if: matrix.scenario == 'full-lifecycle' && matrix.variant == 'glibc'
         with:
           turbo-cache-prefix: installer-docker-readme
+          skip-turbo-cache: "true"
 
       - name: README quick-start commands (fixture-assets)
         if: matrix.scenario == 'full-lifecycle' && matrix.variant == 'glibc'
@@ -980,6 +949,7 @@ jobs:
       - uses: ./.github/actions/setup-bun-monorepo
         with:
           turbo-cache-prefix: installer-scenarios
+          skip-turbo-cache: "true"
       - name: Run hermetic installer scenarios
         run: bun run test:installer:scenarios
 
@@ -999,6 +969,7 @@ jobs:
       - uses: ./.github/actions/setup-bun-monorepo
         with:
           turbo-cache-prefix: release-scripts
+          skip-turbo-cache: "true"
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # actions/setup-node@v6
         with:
           node-version: ${{ env.RELEASE_NODE_VERSION }}

@@ -14,7 +14,7 @@ const CURL_ARGV_SITES = [
   // anidb identity builds one argv array: the `-sL` anime-page fetch.
   { file: "src/shared/anidb-identity.ts", url: "url", occurrences: 1 },
   { file: "src/hianime/client.ts", url: "url", occurrences: 1 },
-  { file: "src/miruro/direct.ts", url: "url", occurrences: 1 },
+  { file: "src/miruro/pipe-transport.ts", url: "url", occurrences: 1 },
 ] as const;
 
 for (const site of CURL_ARGV_SITES) {

@@ -12,6 +12,12 @@ function configureTestEnvironment(): void {
   /** Block xdg-open / browser spawns during `bun test` unless a test opts out explicitly. */
   process.env.KUNAI_DISABLE_EXTERNAL_URL ??= "1";
 
+  // Ink layout fixtures exercise the interactive terminal. Plain-mode tests
+  // supply their own terminal capabilities, independent of the parent shell.
+  if (process.env.TERM === "dumb") process.env.TERM = "xterm-256color";
+  delete process.env.INK_SCREEN_READER;
+  delete process.env.KUNAI_PLAIN;
+
   // Bun 1.4+ `--parallel` injects FORCE_COLOR=1 into worker processes under a PTY,
   // which overrides NO_COLOR inside supports-color/chalk and breaks Ink frame
   // assertions that expect plain text. Strip FORCE_COLOR and set NO_COLOR=1 unless

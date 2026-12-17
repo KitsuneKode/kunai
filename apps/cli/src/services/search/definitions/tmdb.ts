@@ -1,17 +1,17 @@
 // TMDB Search Service Adapter
 //
-// Wraps the Videasy-backed TMDB search helper into the SearchService interface.
+// Wraps the TMDB mirror-backed search helper into the SearchService interface.
 
 import type { SearchResult, TitleInfo, SearchMetadata } from "@/domain/types";
-import { discoverVideasy, searchVideasy } from "@/search";
+import { discoverTmdbCatalog, searchTmdbCatalog } from "@/search";
 
 import type { SearchService, SearchDeps } from "../SearchService";
 
 export class TMDBSearchService implements SearchService {
   readonly metadata: SearchMetadata = {
     id: "tmdb",
-    name: "TMDB / Videasy",
-    description: "TMDB proxy (db.videasy.to) - movies, series, no API key",
+    name: "TMDB catalog mirror",
+    description: "TMDB-format catalog mirror — movies and series, no API key required",
   };
 
   readonly servesCatalog = "tmdb" as const;
@@ -28,8 +28,8 @@ export class TMDBSearchService implements SearchService {
 
     try {
       const results = intent
-        ? await discoverVideasy(intent, signal)
-        : await searchVideasy(query, signal);
+        ? await discoverTmdbCatalog(intent, signal)
+        : await searchTmdbCatalog(query, signal);
       this.deps.logger.info("TMDB search complete", { query, count: results.length });
       return results;
     } catch (e) {

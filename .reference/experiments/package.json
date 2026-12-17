@@ -8,7 +8,6 @@
     "list": "find scratchpads -maxdepth 1 -mindepth 1 -type d | sort",
     "vidking:0ram": "bun scratchpads/provider-vidking/vidking-0-ram-scraper.ts",
     "vidking:headless": "bun scratchpads/provider-vidking/vidking-headless.ts",
-    "videasy:mint": "bun scripts/videasy-attended-mint.ts bitcine",
     "rivestream:headless": "bun scratchpads/provider-rivestream/rivestream-headless.ts",
     "anikai:headless": "bun scratchpads/provider-anikai/anikai-headless.ts",
     "miruro:headless": "bun scratchpads/provider-miruro/miruro-headless.ts",

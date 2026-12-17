@@ -150,14 +150,41 @@ function bridgeAck(): Response {
  * is then rewritten to drop the fragment, keeping the token out of history, and
  * nothing is ever written into the visible document.
  */
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (ch) => {
+    switch (ch) {
+      case "&":
+        return "&amp;";
+      case "<":
+        return "&lt;";
+      case ">":
+        return "&gt;";
+      case '"':
+        return "&quot;";
+      default:
+        return "&#39;";
+    }
+  });
+}
+
+function serializeScriptString(value: string): string {
+  return JSON.stringify(value)
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/&/g, "\\u0026");
+}
+
 function bridgePage(collectPath: string, serviceName: string): Response {
+  const safeServiceHtml = escapeHtml(serviceName);
+  const safeCollectPathJs = serializeScriptString(collectPath);
+  const safeServiceJs = serializeScriptString(serviceName);
   const html = `<!doctype html><meta charset="utf-8"><title>Kunai</title>
-<p id="m">Completing ${serviceName} authorization…</p>
+<p id="m">Completing ${safeServiceHtml} authorization…</p>
 <script>
 (async () => {
   const hash = location.hash.slice(1);
   try {
-    await fetch(${JSON.stringify(collectPath)}, {
+    await fetch(${safeCollectPathJs}, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: hash,
@@ -165,7 +192,7 @@ function bridgePage(collectPath: string, serviceName: string): Response {
     });
     history.replaceState(null, "", location.pathname);
     document.getElementById("m").textContent =
-      ${JSON.stringify(serviceName)} + " authorization complete. You can close this tab.";
+      ${safeServiceJs} + " authorization complete. You can close this tab.";
   } catch {
     document.getElementById("m").textContent =
       "Could not reach Kunai. Return to the terminal and try again.";

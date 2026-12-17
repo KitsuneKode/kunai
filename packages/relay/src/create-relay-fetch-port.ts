@@ -2,7 +2,7 @@ import { RELAYED_RESPONSE_HEADER, relayErrorCodeFromResponse } from "@kunai/type
 
 import { createDohFetch } from "./doh-transport";
 import { resolveEffectiveProviderRelayConfig } from "./resolve-relay-config";
-import type { RelayRpcRequest } from "./types";
+import { RELAY_SERVER_HEADER, type RelayRpcRequest } from "./types";
 import type { RelayFetch, RelayFetchPort, RelayFetchPortOptions } from "./types";
 
 type RelayHeadersInit = ConstructorParameters<typeof Headers>[0];
@@ -19,6 +19,7 @@ export function createRelayFetchPort(options: RelayFetchPortOptions): RelayFetch
   const relay = resolveEffectiveProviderRelayConfig(options.relayConfig, options.env);
   const baseUrl = relay.baseUrl;
   const fallbackToDirect = relay.fallbackToDirect ?? true;
+  let deploymentDeathReported = false;
 
   // The synchronous half of the relay decision — everything except the
   // request-body decode. A URL that would not relay resolves its name on this
@@ -77,6 +78,28 @@ export function createRelayFetchPort(options: RelayFetchPortOptions): RelayFetch
         if (fallbackToDirect && isRelayLocalRefusal(response)) {
           return fetchImpl(input, init);
         }
+        if (fallbackToDirect && isDeploymentDeathResponse(response)) {
+          // A 5xx from the relay URL without relay provenance never ran the
+          // relay software — a crashed serverless deployment, a platform
+          // error page, a wrong host. That is infrastructure failure in the
+          // same sense as an unreachable socket, which the catch below
+          // already falls back on; treating it as a final upstream verdict
+          // hard-poisons every relay-routed provider while the deployment
+          // stays dead.
+          if (!deploymentDeathReported) {
+            deploymentDeathReported = true;
+            try {
+              options.onDeploymentDeath?.({
+                providerId: entry.providerId,
+                upstreamUrl: requestInfo.upstreamUrl,
+                status: response.status,
+              });
+            } catch {
+              // Diagnostics must never break resolution.
+            }
+          }
+          return fetchImpl(input, init);
+        }
         return markRelayedResponse(response);
       } catch (error) {
         if (!fallbackToDirect) throw error;
@@ -132,6 +155,17 @@ const RELAY_LOCAL_REFUSAL_CODES: ReadonlySet<string> = new Set([
   "unauthorized",
   "bad-request",
 ]);
+
+/**
+ * True when a response from the relay URL cannot have been produced by the
+ * relay software at all: server-class status, yet none of the provenance the
+ * relay stamps on everything it emits. A healthy relay forwarding even an
+ * upstream 500 carries the provenance header, so this never misfires on a
+ * genuine relayed verdict.
+ */
+function isDeploymentDeathResponse(response: Response): boolean {
+  return response.status >= 500 && response.headers.get(RELAY_SERVER_HEADER) === null;
+}
 
 function isRelayLocalRefusal(response: Response): boolean {
   // Header only — never the body. At this boundary an untrusted upstream body

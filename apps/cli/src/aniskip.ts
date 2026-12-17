@@ -8,6 +8,7 @@ import {
 import { dbg } from "@/logger";
 import { postAniListGraphql } from "@/services/catalog/anilist-client";
 import { fetchArmIdGraph } from "@/services/catalog/arm-client";
+import { setBoundedMapEntry } from "@kunai/core";
 import { fetchAnidbMalId } from "@kunai/providers";
 import { isJsonNumber, isJsonObject } from "@kunai/types";
 import type { ProviderExternalIds } from "@kunai/types";
@@ -48,12 +49,7 @@ const malIdFromAllAnimeShowCache = new Map<string, number | null>();
 const ANISKIP_MAP_CAP = 256;
 
 function setCapped<K, V>(map: Map<K, V>, key: K, value: V): void {
-  if (!map.has(key) && map.size >= ANISKIP_MAP_CAP) {
-    // Map iterates insertion-ordered — the first key is the oldest write.
-    const oldest = map.keys().next().value;
-    if (oldest !== undefined) map.delete(oldest);
-  }
-  map.set(key, value);
+  setBoundedMapEntry(map, key, value, ANISKIP_MAP_CAP);
 }
 
 /**

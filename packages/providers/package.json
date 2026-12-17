@@ -12,13 +12,14 @@
     "./anilight": "./src/anilight/direct.ts",
     "./hianime": "./src/hianime/direct.ts",
     "./animegg": "./src/animegg/direct.ts",
+    "./animeonsen": "./src/animeonsen/direct.ts",
     "./animeparadise": "./src/animeparadise/direct.ts",
     "./filesun": "./src/filesun/direct.ts",
     "./kickassanime": "./src/kickassanime/direct.ts",
     "./miruro": "./src/miruro/direct.ts",
+    "./moanatv": "./src/moanatv/direct.ts",
     "./rivestream": "./src/rivestream/direct.ts",
     "./stremio-addon": "./src/stremio-addon/index.ts",
-    "./videasy": "./src/videasy/index.ts",
     "./vidlink": "./src/vidlink/direct.ts",
     "./vidbolt": "./src/vidbolt/direct.ts",
     "./movy": "./src/movy/direct.ts",
@@ -34,7 +35,6 @@
     "test:file": "bun test"
   },
   "dependencies": {
-    "@assemblyscript/loader": "catalog:providers",
     "@kunai/core": "workspace:*",
     "@kunai/types": "workspace:*",
     "zod": "catalog:"

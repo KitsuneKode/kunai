@@ -445,7 +445,7 @@ function hasOfflineSignature(
 }
 
 const SESSION_GUARD_PATTERN =
-  /session_missing|session_invalid|session_expired|turnstile_failed|guarded_session_invalid|valid browser session|x-session-token|videasy session/i;
+  /session_missing|session_invalid|session_expired|turnstile_failed|guarded_session_invalid|valid browser session/i;
 
 /**
  * Hint copy for a failure that carries a geo-block signature. The detector

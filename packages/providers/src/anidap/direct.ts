@@ -35,6 +35,7 @@ const GRAPHQL_URL = "https://graphql.anidap.lol/graphql";
 const REST_BASE = "https://chad.anidap.lol/rest/api";
 const SITE_ORIGIN = "https://anidap.lol";
 const FETCH_TIMEOUT_MS = 20_000;
+const SOURCE_SLOT_TIMEOUT_MS = 4_500;
 const USER_AGENT = CHROME_137_USER_AGENT;
 
 const optionalString = z
@@ -148,6 +149,14 @@ const fetchJson = createProviderJsonFetch({
   origin: SITE_ORIGIN,
   userAgent: USER_AGENT,
   timeoutMs: FETCH_TIMEOUT_MS,
+});
+
+const fetchSlotJson = createProviderJsonFetch({
+  providerId: ANIDAP_PROVIDER_ID,
+  label: "Anidap",
+  origin: SITE_ORIGIN,
+  userAgent: USER_AGENT,
+  timeoutMs: SOURCE_SLOT_TIMEOUT_MS,
 });
 
 type AnidapGraphqlVariables = { readonly q: string } | { readonly value: number };
@@ -329,7 +338,7 @@ async function fetchSources(
     type: input.slot.mode,
     providerId: input.slot.id,
   });
-  return fetchJson<AnidapSourcesPayload>(
+  return fetchSlotJson<AnidapSourcesPayload>(
     context,
     `${REST_BASE}/sources?${params.toString()}`,
     `sources ${input.slot.id}`,
@@ -449,7 +458,10 @@ async function fetchAnidapPayload(
   const episode =
     episodeNumberFromProviderIdentity(input.episode, ANIDAP_PROVIDER_ID) ??
     selectProviderEpisodeNumber(input.episode);
-  const episodes = await fetchEpisodes(slug, context);
+  const [episodes, slots] = await Promise.all([
+    fetchEpisodes(slug, context),
+    fetchServers(slug, episode, context),
+  ]);
   const episodeRow = episodes.find((row) => row.number === episode);
   if (!episodeRow) return null;
   const preferredSource = /^source:anidap:(sub|dub)[-_]([a-z0-9-]+)$/.exec(
@@ -481,7 +493,6 @@ async function fetchAnidapPayload(
     });
   }
 
-  const slots = await fetchServers(slug, episode, context);
   let modeSlots = slots.filter((slot) => slot.mode === mode);
   const preferredServerId = preferredSource?.[2];
   modeSlots = [

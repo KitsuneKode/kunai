@@ -15,6 +15,7 @@ import {
   DEFAULT_MAX_RESPONSE_BODY_BYTES,
   DEFAULT_RELAY_TIMEOUT_MS,
   RELAY_ERROR_CODE_HEADER,
+  RELAY_SERVER_HEADER,
   type RelayErrorCode,
   type RelayHandlerOptions,
   type RelayRpcErrorBody,
@@ -385,6 +386,9 @@ function filteredResponseHeaders(source: Headers): Headers {
     const value = source.get(name);
     if (value && name !== "content-length") headers.set(name, value);
   }
+  // Provenance: the port reads this to tell a healthy relay's forwarded
+  // verdict apart from a dead deployment's platform error page.
+  headers.set(RELAY_SERVER_HEADER, "1");
   return headers;
 }
 
@@ -405,6 +409,7 @@ export function relayError(
     status,
     headers: {
       [RELAY_ERROR_CODE_HEADER]: code,
+      [RELAY_SERVER_HEADER]: "1",
     },
   });
 }

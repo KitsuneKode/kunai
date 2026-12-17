@@ -39,13 +39,14 @@ type CliOptionMetadata = {
 };
 
 const PROVIDER_MODULE_DIR: Record<string, string> = {
-  videasyProviderModule: "videasy",
   vidlinkProviderModule: "vidlink",
   rivestreamProviderModule: "rivestream",
+  moanatvProviderModule: "moanatv",
   movyProviderModule: "movy",
   vidrockProviderModule: "vidrock",
   vidboltProviderModule: "vidbolt",
   filesunProviderModule: "filesun",
+  animeonsenProviderModule: "animeonsen",
   animeparadiseProviderModule: "animeparadise",
   allmangaProviderModule: "allmanga",
   hianimeProviderModule: "hianime",
@@ -65,13 +66,14 @@ const PROVIDER_ID_CONSTANTS: Record<string, string> = {
   HIANIME_PROVIDER_ID: "hianime",
   KICKASSANIME_PROVIDER_ID: "kickassanime",
   MIRURO_PROVIDER_ID: "miruro",
+  MOANATV_PROVIDER_ID: "moanatv",
   MOVY_PROVIDER_ID: "movy",
   RIVESTREAM_PROVIDER_ID: "rivestream",
   VIDROCK_PROVIDER_ID: "vidrock",
   VIDBOLT_PROVIDER_ID: "vidbolt",
   FILESUN_PROVIDER_ID: "filesun",
+  ANIMEONSEN_PROVIDER_ID: "animeonsen",
   ANIMEPARADISE_PROVIDER_ID: "animeparadise",
-  VIDEOSY_PROVIDER_ID: "videasy",
   VIDLINK_PROVIDER_ID: "vidlink",
   YOUTUBE_PROVIDER_ID: "youtube",
 };

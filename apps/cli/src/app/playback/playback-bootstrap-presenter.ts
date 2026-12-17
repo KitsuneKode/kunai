@@ -83,6 +83,8 @@ export function mapStartupStageToLoadingStage(
       : "starting-playback";
   }
 
+  if (startupStage === null) return "finding-stream";
+
   switch (startupStage) {
     case "resolve-started":
       return "finding-stream";

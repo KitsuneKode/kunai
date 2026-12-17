@@ -141,6 +141,62 @@ describe("computeProviderHealthUpdate", () => {
       resolveMs: 1234,
     });
     expect(update.medianResolveMs).toBe(1234);
+    expect(update.recentResolveMsSamples).toEqual([1234]);
     expect(update.checkedAt).toBe(at);
+  });
+
+  test("aggregates a rolling median so a single spike does not overwrite latency", () => {
+    let current = computeProviderHealthUpdate(undefined, {
+      providerId: "p",
+      outcome: "success",
+      at,
+      resolveMs: 100,
+    });
+    current = computeProviderHealthUpdate(current, {
+      providerId: "p",
+      outcome: "success",
+      at,
+      resolveMs: 100,
+    });
+    current = computeProviderHealthUpdate(current, {
+      providerId: "p",
+      outcome: "timeout",
+      at,
+      resolveMs: 10_000,
+    });
+    expect(current.medianResolveMs).toBe(100);
+    expect(current.recentResolveMsSamples).toEqual([100, 100, 10_000]);
+
+    // An outcome without resolveMs retains prior median instead of wiping it.
+    const noTiming = computeProviderHealthUpdate(current, {
+      providerId: "p",
+      outcome: "failure",
+      at,
+    });
+    expect(noTiming.medianResolveMs).toBe(100);
+    expect(noTiming.recentResolveMsSamples).toEqual([100, 100, 10_000]);
+  });
+
+  test("caps rolling resolve samples at 7 entries and seeds from legacy medianResolveMs", () => {
+    let current = computeProviderHealthUpdate(
+      {
+        providerId: "p",
+        status: "healthy",
+        checkedAt: at,
+        medianResolveMs: 500,
+      },
+      { providerId: "p", outcome: "success", at, resolveMs: 900 },
+    );
+    expect(current.medianResolveMs).toBe(700);
+    for (const ms of [200, 210, 220, 230, 240, 250, 260]) {
+      current = computeProviderHealthUpdate(current, {
+        providerId: "p",
+        outcome: "success",
+        at,
+        resolveMs: ms,
+      });
+    }
+    expect(current.recentResolveMsSamples).toEqual([200, 210, 220, 230, 240, 250, 260]);
+    expect(current.medianResolveMs).toBe(230);
   });
 });

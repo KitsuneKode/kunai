@@ -29,6 +29,7 @@ jobs:
       - uses: ./.github/actions/setup-bun-monorepo
         with:
           turbo-cache-prefix: allmanga-canary
+          skip-turbo-cache: "true"
       - uses: ./.github/actions/setup-curl-impersonate
       - name: Run AllManga crypto freshness smoke
         id: smoke

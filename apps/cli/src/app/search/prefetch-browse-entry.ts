@@ -18,6 +18,7 @@
 
 import { titleInfoFromSearchResult } from "@/app/bootstrap/title-info";
 import { mapAnimeDiscoveryResultToProviderNative } from "@/app/discover/anime-provider-mapping";
+import { playbackLanguageProfile } from "@/app/playback/playback-profile-context";
 import { chooseSearchResultTitle } from "@/app/search/browse-option-mappers";
 import { enrichSelectedTitleIdentity } from "@/app/search/enrich-selected-title";
 import { resolveShellModeForSearchResult } from "@/app/search/search-selection-routing";
@@ -30,7 +31,8 @@ import { fetchSeriesData } from "@/tmdb";
 export type BrowseEntryPrefetchContainer = Pick<
   Container,
   "connectivity" | "config" | "catalogIdentityService" | "providerRegistry" | "historyRepository"
->;
+> &
+  Partial<Pick<Container, "playbackResolveWork" | "stateManager">>;
 
 /**
  * Injectable seam for tests — the codebase convention over `mock.module`,
@@ -144,6 +146,43 @@ export async function prefetchBrowseEntrySelection(args: {
         })?.season;
         tasks.push(loaders.fetchSeries(title.id, historySeason));
       }
+    } else if (
+      title.type === "movie" &&
+      !isAnime &&
+      container.playbackResolveWork &&
+      container.config.getRaw
+    ) {
+      // Movies go straight from Enter to playback with no episode picker in
+      // between. Warming the stream on a rested row populates the exact stream
+      // cache PlaybackPhase reads (and joins in-flight if Enter lands early),
+      // while aborting immediately when the cursor moves away.
+      const profile = playbackLanguageProfile({
+        mode: selectionMode,
+        title,
+        config: container.config.getRaw(),
+        overrides: container.stateManager?.getState().playbackTrackPreferences,
+      });
+      const streamProviderId =
+        selectionMode === args.fallbackMode
+          ? args.providerId
+          : (container.providerRegistry.getDefault(false)?.metadata.id ?? args.providerId);
+      tasks.push(
+        container.playbackResolveWork.prefetch(
+          {
+            title,
+            episode: { season: 1, episode: 1 },
+            mode: selectionMode,
+            providerId: streamProviderId,
+            audioPreference: profile.audio,
+            subtitlePreference: profile.subtitle,
+            qualityPreference: profile.quality,
+            startupPriority: container.config.startupPriority,
+            recoveryMode: container.config.recoveryMode,
+            signal,
+          },
+          { intentKind: "prefetch", budgetLane: "background" },
+        ),
+      );
     }
 
     await Promise.allSettled(tasks);

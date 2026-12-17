@@ -146,11 +146,17 @@ export async function selectVerifiedStream<
   signal,
   timeoutMs,
   requireVerifiedStream,
+  maxProbes,
 }: {
   readonly streams: readonly TStream[];
   readonly context: ProviderRuntimeContext;
   readonly signal?: AbortSignal;
   readonly timeoutMs?: number;
+  /**
+   * Bound actual probe attempts. Candidates skipped because prior host-scoped
+   * evidence already condemns them do not consume this budget.
+   */
+  readonly maxProbes?: number;
   /**
    * Strict opt-in: only a positively verified probe accepts — an accepted but
    * unverified verdict (timeout, skipped, non-definitive refusal) rejects.
@@ -161,10 +167,13 @@ export async function selectVerifiedStream<
   readonly requireVerifiedStream?: boolean;
 }): Promise<VerifiedStreamSelection<TStream>> {
   let firstReason: string | undefined;
+  let probes = 0;
   const refusals = new Set<string>();
 
   for (const stream of streams) {
     if (isStreamRefused(stream, refusals)) continue;
+    if (maxProbes !== undefined && probes >= maxProbes) break;
+    probes += 1;
 
     const verdict = await verifyCandidateStream({
       stream,
@@ -250,11 +259,14 @@ export async function selectProbedFinalStream<
   readonly timeoutMs?: number;
   readonly maxProbes: number;
 }): Promise<ProbedFinalStreamSelection<TStream>> {
-  const gateOrder = [selected, ...selectableStreams.filter((stream) => stream !== selected)].slice(
-    0,
+  const gateOrder = [selected, ...selectableStreams.filter((stream) => stream !== selected)];
+  const gated = await selectVerifiedStream({
+    streams: gateOrder,
+    context,
+    signal,
+    timeoutMs,
     maxProbes,
-  );
-  const gated = await selectVerifiedStream({ streams: gateOrder, context, signal, timeoutMs });
+  });
   if (gated.accepted) return gated;
 
   if (

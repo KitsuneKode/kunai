@@ -1,4 +1,7 @@
-export const MAX_PROBE_BODY_BYTES = 256 * 1024;
+// Feature-length 4K VOD HLS media playlists with proxied signed segment URLs
+// routinely reach ~480–700 KiB; 1 MiB keeps probes strictly bounded while
+// admitting real multi-hour feature manifests.
+export const MAX_PROBE_BODY_BYTES = 1024 * 1024;
 
 /**
  * Read a full body as text only when it fits `maxBytes`; returns `null` on

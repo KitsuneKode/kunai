@@ -25,10 +25,10 @@ export const SEARCH_SERVICE_DEFINITIONS: SearchServiceDefinition[] = [
     id: "tmdb",
     metadata: {
       id: "tmdb",
-      name: "TMDB / Videasy",
-      description: "TMDB proxy (db.videasy.to) - movies, series, no API key",
+      name: "TMDB catalog mirror",
+      description: "TMDB-format catalog mirror — movies and series, no API key required",
     },
-    // videasy, vidlink, rivestream and any future provider resolving TMDB ids
+    // vidlink, rivestream and any future provider resolving TMDB ids
     // match via catalog identity — no list maintenance.
     servesCatalog: "tmdb",
     compatibleProviders: [],

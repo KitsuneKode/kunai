@@ -511,4 +511,126 @@ describe("playback-watchdog", () => {
       watchdog.stop();
     });
   });
+
+  test("a sustained position freeze escalates to a progress-kind stall", () => {
+    const events: PlayerPlaybackEvent[] = [];
+    const watchdog = createPlaybackWatchdog((event) => events.push(event), {
+      stallAfterMs: 1_000,
+      progressEscalateAfterMs: 3_000,
+    });
+    watchdog.observe({
+      source: "ipc",
+      observedAt: 0,
+      positionSeconds: 0.063,
+      durationSeconds: 8961,
+    });
+    // 1.1s in: the feedback-tier stall fires, still without a stall kind.
+    nowMs = 1_100;
+    runTimers();
+    const tier1 = events.filter((event) => event.type === "stream-stalled");
+    expect(tier1).toHaveLength(1);
+    expect(tier1[0]?.stallKind).toBeUndefined();
+    // 3.1s of frozen clock: the escalation tier fires with stallKind progress.
+    nowMs = 3_100;
+    runTimers();
+    const escalations = events.filter(
+      (event) => event.type === "stream-stalled" && event.stallKind === "progress",
+    );
+    expect(escalations).toHaveLength(1);
+    watchdog.stop();
+  });
+
+  test("escalation fires even when cache bytes keep trickling", () => {
+    // The Infinity War freeze shape: paused-for-cache with cacheSpeed > 0
+    // resets the cache-stall clock forever, but the media position — the
+    // ground truth of "is the user watching anything" — never advances.
+    const events: PlayerPlaybackEvent[] = [];
+    const watchdog = createPlaybackWatchdog((event) => events.push(event), {
+      stallAfterMs: 1_000,
+      cacheStallAfterMs: 2_000,
+      progressEscalateAfterMs: 3_000,
+    });
+    watchdog.observe({
+      source: "ipc",
+      observedAt: 0,
+      positionSeconds: 0.063,
+      durationSeconds: 8961,
+      pausedForCache: true,
+      demuxerViaNetwork: true,
+      cacheSpeedBytesPerSecond: 400,
+      demuxerCacheDurationSeconds: 2,
+    });
+    // bytes keep trickling — each sample reports cacheSpeed > 0
+    for (let t = 500; t <= 3_600; t += 500) {
+      nowMs = t;
+      watchdog.observe({
+        source: "ipc",
+        observedAt: t,
+        positionSeconds: 0.063,
+        durationSeconds: 8961,
+        pausedForCache: true,
+        demuxerViaNetwork: true,
+        cacheSpeedBytesPerSecond: 400,
+        demuxerCacheDurationSeconds: 2,
+      });
+      runTimers();
+    }
+    const escalations = events.filter(
+      (event) => event.type === "stream-stalled" && event.stallKind === "progress",
+    );
+    expect(escalations).toHaveLength(1);
+    watchdog.stop();
+  });
+
+  test("progress before the escalation horizon prevents escalation", () => {
+    const events: PlayerPlaybackEvent[] = [];
+    const watchdog = createPlaybackWatchdog((event) => events.push(event), {
+      stallAfterMs: 1_000,
+      progressEscalateAfterMs: 3_000,
+    });
+    watchdog.observe({
+      source: "ipc",
+      observedAt: 0,
+      positionSeconds: 10,
+      durationSeconds: 100,
+    });
+    nowMs = 1_100;
+    runTimers();
+    nowMs = 2_000;
+    watchdog.observe({
+      source: "ipc",
+      observedAt: 2_000,
+      positionSeconds: 11,
+      durationSeconds: 100,
+    });
+    nowMs = 3_100;
+    runTimers();
+    const escalations = events.filter(
+      (event) => event.type === "stream-stalled" && event.stallKind === "progress",
+    );
+    expect(escalations).toHaveLength(0);
+    watchdog.stop();
+  });
+
+  test("a user pause does not escalate", () => {
+    const events: PlayerPlaybackEvent[] = [];
+    const watchdog = createPlaybackWatchdog((event) => events.push(event), {
+      stallAfterMs: 1_000,
+      progressEscalateAfterMs: 3_000,
+    });
+    watchdog.observe({
+      source: "ipc",
+      observedAt: 0,
+      positionSeconds: 10,
+      durationSeconds: 100,
+      paused: true,
+    });
+    nowMs = 5_000;
+    runTimers();
+    const escalations = events.filter(
+      (event) => event.type === "stream-stalled" && event.stallKind === "progress",
+    );
+    expect(escalations).toHaveLength(0);
+    watchdog.stop();
+  });
 });

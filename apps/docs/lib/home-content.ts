@@ -33,7 +33,7 @@ export const homeKinds = ["Anime", "Series", "Movies", "YouTube"] as const;
 export const homeHero = {
   title: "Watch anime, movies, series and YouTube from your terminal.",
   description:
-    "Find a title, choose a source and play in mpv. Keep subtitles, resume, offline downloads and playback recovery together in one keyboard-driven session.",
+    "No browser tabs, popups, or pre-roll ads. Search, choose a source, and play straight in mpv — with subtitles, resume, offline downloads, and automatic recovery in one keyboard-driven session.",
   kinds: homeKinds,
   /** Earns its place by teaching a real hotkey rather than labelling the row. */
   kindsHint: { key: "Tab", label: "switches search mode" },
