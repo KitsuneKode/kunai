@@ -609,6 +609,17 @@ export interface ProviderFetchPort {
  */
 export const RELAYED_RESPONSE_HEADER = "X-Kunai-Relayed";
 
+/**
+ * Header the relay stamps on every response its software produces — forwarded
+ * upstream answers and relay-generated errors alike (value "1"). Its absence
+ * on a response from the relay URL means the relay never ran for that request:
+ * a dead serverless deployment, a platform crash page, or a wrong host. The
+ * fetch port reads it to tell deployment death (fall back direct under
+ * `fallbackToDirect`) apart from a genuine upstream verdict relayed in good
+ * health (final, per the #460 contract).
+ */
+export const RELAY_SERVER_HEADER = "X-Kunai-Relay";
+
 /** True when this response was produced by the relay rather than a local fetch. */
 export function isRelayedResponse(response: Response): boolean {
   return response.headers.get(RELAYED_RESPONSE_HEADER) === "1";

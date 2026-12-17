@@ -146,7 +146,14 @@ test.each([
   },
 );
 
-test("createRelayFetchPort does not fall back for an unmarked upstream HTTP failure", async () => {
+test("an upstream cannot control fallback even with a forged relay-error body", async () => {
+  // Security invariant: the relay stamps provenance when it forwards, so an
+  // upstream-verdict response always arrives WITH the header — the upstream
+  // cannot strip what the relay adds afterwards, and a body smuggling a fake
+  // relay-error code controls nothing. What remains genuinely ambiguous is a
+  // stale (pre-provenance) relay deployment; there a 5xx reads as deployment
+  // death, an accepted documented skew since fallbackToDirect is the user's
+  // own opt-in and the alternative is permanent resolution failure.
   const calls: string[] = [];
   const port = createRelayFetchPort({
     relayConfig: { baseUrl: "https://relay.example", fallbackToDirect: true },
@@ -160,7 +167,7 @@ test("createRelayFetchPort does not fall back for an unmarked upstream HTTP fail
             message: "Untrusted upstream body must not control fallback",
           },
         },
-        { status: 503 },
+        { status: 503, headers: { "X-Kunai-Relay": "1" } },
       );
     },
   });
@@ -246,4 +253,82 @@ test("resolvesLocally tracks which side of the port answers a URL", () => {
     fetch: async () => Response.json({}),
   });
   expect(directOnly.resolvesLocally?.("https://api.allanime.day/api")).toBe(true);
+});
+
+test("a 5xx without relay provenance is deployment death, not an upstream verdict — falls back direct", async () => {
+  // Vercel FUNCTION_INVOCATION_FAILED / platform 502s never ran the relay
+  // software, so they carry none of its provenance. Treating them as final
+  // relayed answers hard-poisons every relay-routed provider for as long as
+  // the deployment stays dead — observed in production with a crashed
+  // serverless deployment failing every anime resolve for days.
+  const calls: string[] = [];
+  const port = createRelayFetchPort({
+    relayConfig: { baseUrl: "https://relay.example/" },
+    registry,
+    async fetch(input) {
+      const url = String(input);
+      calls.push(url);
+      if (url.includes("/rpc/")) {
+        // Platform death: an HTML error page, no relay provenance at all.
+        return new Response("FUNCTION_INVOCATION_FAILED", { status: 500 });
+      }
+      return Response.json({ direct: true });
+    },
+  });
+
+  const response = await port.fetch("https://api.allanime.day/api", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: '{"query":"x"}',
+  });
+
+  expect(await response.json()).toEqual({ direct: true });
+  expect(calls).toEqual(["https://relay.example/rpc/allanime", "https://api.allanime.day/api"]);
+});
+
+test("a 5xx WITH relay provenance is a genuine upstream verdict and stays final", async () => {
+  // Issue #460 stands: re-asking direct what a healthy relay already answered
+  // would silently bypass the deployment the user configured.
+  const calls: string[] = [];
+  const port = createRelayFetchPort({
+    relayConfig: { baseUrl: "https://relay.example/" },
+    registry,
+    async fetch(input) {
+      const url = String(input);
+      calls.push(url);
+      if (url.includes("/rpc/")) {
+        return new Response("upstream cloudflare 500", {
+          status: 500,
+          headers: { "X-Kunai-Relay": "1" },
+        });
+      }
+      return Response.json({ direct: true });
+    },
+  });
+
+  const response = await port.fetch("https://api.allanime.day/api", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: '{"query":"x"}',
+  });
+
+  expect(response.status).toBe(500);
+  expect(calls).toEqual(["https://relay.example/rpc/allanime"]);
+});
+
+test("deployment death still final when fallbackToDirect is off", async () => {
+  const port = createRelayFetchPort({
+    relayConfig: { baseUrl: "https://relay.example/", fallbackToDirect: false },
+    registry,
+    async fetch() {
+      return new Response("FUNCTION_INVOCATION_FAILED", { status: 502 });
+    },
+  });
+
+  const response = await port.fetch("https://api.allanime.day/api", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: '{"query":"x"}',
+  });
+  expect(response.status).toBe(502);
 });
