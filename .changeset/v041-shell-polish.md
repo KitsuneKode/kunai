@@ -8,6 +8,16 @@ quiet plain mode, and Kanna drawn at the moments she belongs to.
 
 ### Highlights
 
+- **Expanded direct provider roster & Revision 14 defaults:** Added **MoanaTV**
+  (4K HDR10 + multi-audio + 30+ subtitle tracks) and **AnimeOnsen** (self-hosted
+  MPEG-DASH + native ASS softsubs), promoted fast verified backends to the front
+  of Movie/TV and Anime lanes, tightened cold-start hedging budgets, wired
+  speculative movie stream prefetch on browse dwell, and fixed rolling median
+  latency tracking for adaptive fallback ordering.
+- **Playback reliability & Wayland `mpv` stability:** Fixed first-frame Wayland
+  `mpv` crashes, eliminated pre-launch timing stalls on fallback wins, unlocked
+  feature-length 4K HLS playlist probing (1 MiB bounded probe cap), and fixed
+  `tmdb:<id>` prefix normalization for new releases.
 - Every destructive action (removing from History, Up Next, Library,
   Downloads or a playlist) now asks the same way: an inline `[y] / [esc]`
   strip on the row itself, never a full-screen modal. Escape backs out one

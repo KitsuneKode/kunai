@@ -1323,8 +1323,8 @@ export function launchSessionApp(container: Container) {
         alternateScreen,
         incrementalRendering,
         maxFps: incrementalRendering ? 60 : 30,
-        // SAFETY: MouseSplitStdin implements the readable/read/setRawMode/isTTY
-        // subset Ink's stdin contract calls.
+        kittyKeyboard: plain ? { mode: "disabled" } : { mode: "auto" },
+        // SAFETY: MouseSplitStdin implements Ink's readable/read/setRawMode/isTTY stdin subset.
         stdin: (mouseSession?.stdin ?? process.stdin) as NodeJS.ReadStream,
         // Ink can still have a throttled write pending when onRender runs.
         onRender: () => sixelOverlayManager.afterInkRender(),

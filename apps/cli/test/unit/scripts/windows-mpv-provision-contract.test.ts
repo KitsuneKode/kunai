@@ -12,7 +12,7 @@ describe("Windows mpv CI provisioning contract", () => {
 
   test("uses the checked-in provisioner instead of a mutable package-manager feed", () => {
     const provisionerReferences = workflow.match(/.github\/scripts\/provision-windows-mpv\.ps1/g);
-    expect(provisionerReferences).toHaveLength(2);
+    expect(provisionerReferences).toHaveLength(3);
     expect(workflow).not.toMatch(/choco(?:latey)?\s+install\s+mpv/i);
     expect(workflow).not.toMatch(/scoop\s+install\s+mpv/i);
   });

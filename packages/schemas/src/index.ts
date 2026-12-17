@@ -365,6 +365,7 @@ export const providerHealthSchema = z.object({
   status: z.enum(["healthy", "degraded", "down", "unknown"]),
   checkedAt: z.iso.datetime(),
   medianResolveMs: z.number().nonnegative().optional(),
+  recentResolveMsSamples: z.array(z.number().nonnegative()).max(7).optional(),
   recentFailureRate: z.number().min(0).max(1).optional(),
   observations: z.number().int().nonnegative().optional(),
   consecutiveFailures: z.number().int().nonnegative().optional(),

@@ -43,6 +43,50 @@ export function nextObservations(previous: number | undefined): number {
   return Math.floor(previous) + 1;
 }
 
+/** Maximum rolling window of resolve latency samples kept for median calculation. */
+export const MAX_RESOLVE_MS_SAMPLES = 7;
+
+function sanitizeResolveMs(value: number | undefined): number | undefined {
+  if (value === undefined || !Number.isFinite(value) || value < 0) return undefined;
+  return Math.round(value);
+}
+
+function computeMedian(samples: readonly number[]): number | undefined {
+  if (samples.length === 0) return undefined;
+  const sorted = [...samples].sort((left, right) => left - right);
+  const middle = Math.floor(sorted.length / 2);
+  if (sorted.length % 2 === 1) return sorted[middle];
+  const left = sorted[middle - 1] ?? 0;
+  const right = sorted[middle] ?? 0;
+  return Math.round((left + right) / 2);
+}
+
+interface ResolveLatencySummary {
+  readonly medianResolveMs?: number;
+  readonly recentResolveMsSamples?: readonly number[];
+}
+
+function nextResolveLatency(
+  existing: ProviderHealth | undefined,
+  sample: number | undefined,
+): ResolveLatencySummary {
+  const priorRaw =
+    existing?.recentResolveMsSamples ??
+    (existing?.medianResolveMs !== undefined ? [existing.medianResolveMs] : []);
+  const prior = priorRaw
+    .map(sanitizeResolveMs)
+    .filter((value): value is number => value !== undefined)
+    .slice(-MAX_RESOLVE_MS_SAMPLES);
+  const cleanSample = sanitizeResolveMs(sample);
+  const samples =
+    cleanSample !== undefined ? [...prior, cleanSample].slice(-MAX_RESOLVE_MS_SAMPLES) : prior;
+  if (samples.length === 0) return {};
+  return {
+    medianResolveMs: computeMedian(samples),
+    recentResolveMsSamples: samples,
+  };
+}
+
 /**
  * Fold one resolve outcome into a provider's stored health record.
  *
@@ -61,12 +105,13 @@ export function computeProviderHealthUpdate(
   const clearsStreak = succeeded || delta.outcome === "stalled";
 
   const consecutiveFailures = clearsStreak ? 0 : (existing?.consecutiveFailures ?? 0) + 1;
+  const latency = nextResolveLatency(existing, delta.resolveMs);
 
   return {
     providerId: delta.providerId,
     status: consecutiveFailures >= 5 ? "down" : consecutiveFailures >= 2 ? "degraded" : "healthy",
     checkedAt: delta.at,
-    medianResolveMs: delta.resolveMs,
+    ...latency,
     recentFailureRate: nextFailureRate(existing?.recentFailureRate, !succeeded),
     observations: nextObservations(existing?.observations),
     consecutiveFailures,

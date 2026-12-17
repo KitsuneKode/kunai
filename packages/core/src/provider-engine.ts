@@ -18,6 +18,12 @@ import {
   guardEndpointHealthAgainstCancellation,
   ProviderAttemptTimeoutError,
 } from "./provider-attempt-cancellation";
+import {
+  createTimeoutResolveResult,
+  elapsedMs,
+  failureFromResolveError,
+  withAttemptResolveMs,
+} from "./provider-engine-helpers";
 import { isOfflineNetworkFailure } from "./provider-failure-classifier";
 import { resolveProviderIdAlias } from "./provider-id-aliases";
 import type { CoreProviderModule } from "./provider-sdk";
@@ -277,14 +283,15 @@ export class ProviderEngine {
         const finishedAt = this.now();
 
         if (result && isProviderResolveResultResolved(result)) {
+          const durationMs = elapsedMs(startedAt, finishedAt);
           observer?.({
             type: "provider-attempt-succeeded",
             providerId,
             attempt,
             at: finishedAt,
-            elapsedMs: elapsedMs(startedAt, finishedAt),
+            elapsedMs: durationMs,
           });
-          return result;
+          return withAttemptResolveMs(result, durationMs);
         }
 
         failureError = result ? createProviderResolveFailureError(result) : null;
@@ -806,72 +813,6 @@ export class ProviderEngine {
   private abortError(): Error {
     return new ProviderResolveAbortError();
   }
-}
-
-function createTimeoutResolveResult({
-  input,
-  providerId,
-  startedAt,
-  endedAt,
-  events,
-  failure,
-}: {
-  readonly input: ProviderResolveInput;
-  readonly providerId: ProviderId;
-  readonly startedAt: string;
-  readonly endedAt: string;
-  readonly events: readonly ProviderTraceEvent[];
-  readonly failure: ProviderFailure;
-}): ProviderResolveResult {
-  return {
-    status: "exhausted",
-    providerId,
-    streams: [],
-    subtitles: [],
-    sources: [],
-    variants: [],
-    trace: {
-      id: `trace:${providerId}:timeout:${Date.parse(startedAt) || 0}`,
-      startedAt,
-      endedAt,
-      title: input.title,
-      episode: input.episode,
-      selectedProviderId: providerId,
-      cacheHit: false,
-      runtime: input.allowedRuntimes[0],
-      steps: [],
-      events,
-      failures: [failure],
-    },
-    failures: [failure],
-    healthDelta: {
-      providerId,
-      outcome: "failure",
-      at: endedAt,
-    },
-  };
-}
-
-function failureFromResolveError(
-  error: unknown,
-  providerId: ProviderId,
-  at: string,
-): ProviderFailure {
-  if (error instanceof ProviderResolveFailureError) return error.failure;
-  return {
-    providerId,
-    code: "unknown",
-    message: error instanceof Error ? error.message : String(error),
-    retryable: true,
-    at,
-  };
-}
-
-function elapsedMs(startedAt: string, finishedAt: string): number {
-  const started = Date.parse(startedAt);
-  const finished = Date.parse(finishedAt);
-  if (!Number.isFinite(started) || !Number.isFinite(finished)) return 0;
-  return Math.max(0, finished - started);
 }
 
 function resolveFetchPort(

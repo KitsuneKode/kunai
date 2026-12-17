@@ -48,6 +48,7 @@ const turbopackRoot = (() => {
 /** @type {import('next').NextConfig} */
 const config = {
   reactStrictMode: true,
+  poweredByHeader: false,
   // `next dev` otherwise rewrites this app's AGENTS.md (gitignored) with a block that sends
   // agents into next's own node_modules docs. false makes dev strip that block.
   agentRules: false,

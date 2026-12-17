@@ -35,5 +35,6 @@ jobs:
       - uses: ./.github/actions/setup-bun-monorepo
         with:
           turbo-cache-prefix: time-rot
+          skip-turbo-cache: "true"
       - name: Run the suite 180 days ahead
         run: bun run --cwd apps/cli test:future
