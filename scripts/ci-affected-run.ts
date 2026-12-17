@@ -57,13 +57,14 @@ export function needsFullRun(affectedTaskCount: number): boolean {
 
 /** How many tasks `--affected` selects for `task`. Never throws. */
 export function countAffectedTasks(
-  task: string,
+  tasks: string | readonly string[],
   passthrough: readonly string[],
   env: NodeJS.ProcessEnv = process.env,
 ): number {
+  const taskList = Array.isArray(tasks) ? tasks : [tasks];
   const result = spawnSync(
     "bunx",
-    ["turbo", "run", task, "--affected", "--dry=json", ...passthrough],
+    ["turbo", "run", ...taskList, "--affected", "--dry=json", ...passthrough],
     { encoding: "utf8", env },
   );
   if (result.error !== undefined || typeof result.stdout !== "string") return 0;
@@ -79,11 +80,11 @@ export function countAffectedTasks(
 
 /** Run `task` for real, returning turbo's exit code. */
 function runTurbo(
-  task: string,
+  tasks: readonly string[],
   args: readonly string[],
   env: NodeJS.ProcessEnv = process.env,
 ): number {
-  const result = spawnSync("bunx", ["turbo", "run", task, ...args], {
+  const result = spawnSync("bunx", ["turbo", "run", ...tasks, ...args], {
     stdio: "inherit",
     env,
   });
@@ -102,13 +103,13 @@ function runTurbo(
  * `README.md`.
  */
 export type CiAffectedRunDeps = {
-  readonly countTasks: (task: string, passthrough: readonly string[]) => number;
-  readonly runTurbo: (task: string, args: readonly string[]) => number;
+  readonly countTasks: (tasks: readonly string[], passthrough: readonly string[]) => number;
+  readonly runTurbo: (tasks: readonly string[], args: readonly string[]) => number;
   readonly log?: (message: string) => void;
 };
 
-export function runAffectedOrFull(
-  task: string,
+export function runAffectedOrFullSelection(
+  tasks: readonly string[],
   passthrough: readonly string[] = [],
   env: NodeJS.ProcessEnv = process.env,
   deps?: Partial<CiAffectedRunDeps>,
@@ -116,21 +117,46 @@ export function runAffectedOrFull(
   const countTasks = deps?.countTasks ?? ((t, p) => countAffectedTasks(t, p, env));
   const run = deps?.runTurbo ?? ((t, a) => runTurbo(t, a, env));
   const log = deps?.log ?? ((message: string) => process.stdout.write(message));
+  const label = tasks.map((task) => `\`${task}\``).join(" ");
 
-  const selected = countTasks(task, passthrough);
+  const selected = countTasks(tasks, passthrough);
   if (!needsFullRun(selected)) {
-    log(`ci-affected-run: ${selected} affected task(s) for \`${task}\`; running affected only.\n`);
-    return run(task, ["--affected", ...passthrough]);
+    log(
+      `ci-affected-run: ${selected} affected task(s) for ${label}; running affected only in one Turbo graph.\n`,
+    );
+    return run(tasks, ["--affected", ...passthrough]);
   }
   log(
-    `ci-affected-run: no workspace package is affected by this change, so \`${task}\` ` +
+    `ci-affected-run: no workspace package is affected by this change, so ${label} ` +
       `--affected would run zero tasks and report success. Running the full graph.\n`,
   );
-  return run(task, [...passthrough]);
+  return run(tasks, [...passthrough]);
+}
+
+export function runAffectedOrFull(
+  task: string,
+  passthrough: readonly string[] = [],
+  env: NodeJS.ProcessEnv = process.env,
+  deps?: Partial<CiAffectedRunDeps>,
+): number {
+  return runAffectedOrFullSelection([task], passthrough, env, deps);
 }
 
 if (import.meta.main) {
-  const [task, ...passthrough] = process.argv.slice(2);
+  const args = process.argv.slice(2);
+  if (args[0] === "--gate") {
+    const rest = args.slice(1);
+    const firstFlag = rest.findIndex((arg) => arg.startsWith("--"));
+    const tasks = firstFlag === -1 ? rest : rest.slice(0, firstFlag);
+    const passthrough = firstFlag === -1 ? [] : rest.slice(firstFlag);
+    if (tasks.length === 0) {
+      process.stderr.write("usage: ci-affected-run.ts --gate <task...> [extra turbo args...]\n");
+      process.exit(2);
+    }
+    process.exit(runAffectedOrFullSelection(tasks, passthrough));
+  }
+
+  const [task, ...passthrough] = args;
   if (task === undefined || task.startsWith("-")) {
     process.stderr.write("usage: ci-affected-run.ts <task> [extra turbo args...]\n");
     process.exit(2);
