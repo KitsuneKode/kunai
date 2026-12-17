@@ -255,6 +255,12 @@ jobs:
     name: Test
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      # Same starvation guard as the Windows and macOS CLI shards (see
+      # `apps/cli/scripts/test-suite-run.ts`). Per-test timeouts are not
+      # starvation failures; rerunning without raising the cap just moves which
+      # file loses under parallel load.
+      KUNAI_TEST_TIMEOUT_MS: "60000"
 
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # actions/checkout@v5
@@ -285,8 +291,12 @@ jobs:
 
       - name: Test (full on main)
         if: github.event_name == 'push'
+        env:
+          KUNAI_TEST_TIMINGS_FILE: apps/cli/.ci/bun-test-timings.json
+          KUNAI_TEST_TIMINGS_UPDATE: "1"
         run: |
           set -o pipefail
+          mkdir -p apps/cli/.ci
           bunx turbo run test --summarize 2>&1 | tee ci-test.log
 
       - name: Retain verification evidence
@@ -300,6 +310,7 @@ jobs:
           path: |
             .turbo/runs/*.json
             ci-test.log
+            apps/cli/.ci/bun-test-timings.json
 
       - name: Test agent verification loop
         # L2 in-process wiring checks — real AppRoot + real SessionController +

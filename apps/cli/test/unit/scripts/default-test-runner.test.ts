@@ -18,6 +18,14 @@ beforeEach(async () => {
   `,
   );
   await Bun.write(
+    join(root, "scripts/test-suite-timeout.ts"),
+    Bun.file(resolve(import.meta.dir, "../../../scripts/test-suite-timeout.ts")),
+  );
+  await Bun.write(
+    join(root, "scripts/test-suite-run.ts"),
+    Bun.file(resolve(import.meta.dir, "../../../scripts/test-suite-run.ts")),
+  );
+  await Bun.write(
     join(root, "scripts/run-default-tests.ts"),
     Bun.file(resolve(import.meta.dir, "../../../scripts/run-default-tests.ts")),
   );
@@ -25,8 +33,8 @@ beforeEach(async () => {
     join(root, "package.json"),
     JSON.stringify({
       scripts: {
-        "test:unit": "bun test test/unit --timeout=20000",
-        "test:integration": "bun test test/integration --timeout=20000",
+        "test:unit": "bun run scripts/test-suite-run.ts unit",
+        "test:integration": "bun run scripts/test-suite-run.ts integration",
       },
     }),
   );
@@ -112,7 +120,7 @@ for (const [args, env, expected] of [
   [
     ["test/unit/probe.test.ts", "--timeout=12345"],
     { KUNAI_TEST_TIMEOUT_MS: "23456" },
-    ["--timeout=20000", "--timeout=12345", "--timeout=23456"],
+    ["--timeout=23456", "--timeout=12345"],
   ],
 ] as const) {
   test(`focused timeout precedence: ${JSON.stringify({ args, env })}`, async () => {
