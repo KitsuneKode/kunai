@@ -107,10 +107,15 @@ export function describeHistoryReturnLoopDetail(input: {
   return "pick up from history";
 }
 
+const SHORT_RELEASE_DATE_FORMATTER = new Intl.DateTimeFormat(undefined, {
+  month: "short",
+  day: "numeric",
+});
+
 function formatShortReleaseDate(releaseAt: string): string {
   const date = new Date(releaseAt);
   if (Number.isNaN(date.getTime())) return "later";
-  return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).format(date);
+  return SHORT_RELEASE_DATE_FORMATTER.format(date);
 }
 
 export function buildRootHistorySelection(

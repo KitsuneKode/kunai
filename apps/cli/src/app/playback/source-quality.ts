@@ -723,9 +723,8 @@ function buildLanguageTrackOptionFromProjection(
   option: PlaybackLanguageOptionView,
   result: NonNullable<StreamInfo["providerResolveResult"]>,
 ): readonly MediaTrackPickerOption[] {
-  const candidate = result.streams.find((streamCandidate) =>
-    option.streamIds.includes(streamCandidate.id),
-  );
+  const streamIdSet = new Set(option.streamIds);
+  const candidate = result.streams.find((streamCandidate) => streamIdSet.has(streamCandidate.id));
   if (!candidate?.url || !option.language) return [];
   const sourceLabel = describeProjectedSourceLabel(candidate, result);
   const quality = candidate.qualityLabel ?? candidate.container ?? candidate.id;
@@ -788,13 +787,14 @@ function describeProjectedSourceDetail(
   group: PlaybackSourceGroupView,
   result: NonNullable<StreamInfo["providerResolveResult"]>,
 ): string {
+  const sourceIdSet = new Set(group.sourceIds);
   return describeSourceDetail(
     [...group.hints, group.disabledReason, group.nativeLabels.join("/")],
     result.streams.filter((candidate) =>
-      candidate.sourceId ? group.sourceIds.includes(candidate.sourceId) : false,
+      candidate.sourceId ? sourceIdSet.has(candidate.sourceId) : false,
     ),
     result.subtitles.filter((subtitle) =>
-      subtitle.sourceId ? group.sourceIds.includes(subtitle.sourceId) : false,
+      subtitle.sourceId ? sourceIdSet.has(subtitle.sourceId) : false,
     ),
   );
 }

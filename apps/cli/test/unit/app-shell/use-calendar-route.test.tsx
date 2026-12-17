@@ -16,7 +16,7 @@ import {
 } from "@/app-shell/hooks/use-calendar-route";
 import type { BrowseShellOption, BrowseShellSearchResponse } from "@/app-shell/types";
 import { Text } from "ink";
-import React, { act, useState } from "react";
+import React, { act, useLayoutEffect, useState } from "react";
 
 import { render } from "../../harness/render-capture";
 
@@ -84,8 +84,10 @@ function Harness({
     load,
     onAccepted: onAccepted ?? (() => {}),
   });
-  onState?.(route.state);
-  onControl?.({ retry: route.retry, setRequest });
+  useLayoutEffect(() => {
+    onState?.(route.state);
+    onControl?.({ retry: route.retry, setRequest });
+  }, [onControl, onState, route.retry, route.state]);
   const detail =
     route.state.kind === "success" || route.state.kind === "empty"
       ? `${route.state.response.options.length}|${route.state.response.subtitle}`

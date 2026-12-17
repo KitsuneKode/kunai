@@ -69,10 +69,9 @@ export function resolveEscStack(
   layers: readonly EscLayer[],
   options?: { readonly cancelActive?: boolean },
 ): EscAction {
-  const activeLayers = layers.filter(layerIsActive);
+  const activeKinds = new Set(layers.filter(layerIsActive).map((layer) => layer.kind));
   for (const kind of ESC_LAYER_PRIORITY) {
-    const layer = activeLayers.find((candidate) => candidate.kind === kind);
-    if (!layer) continue;
+    if (!activeKinds.has(kind)) continue;
     if (options?.cancelActive === false && kind !== "confirm" && kind !== "filter") {
       return "no-op";
     }

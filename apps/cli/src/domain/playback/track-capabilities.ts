@@ -187,6 +187,8 @@ const LANGUAGE_FLAG: Readonly<Record<string, string>> = {
   vi: "🇻🇳",
 };
 
+const LANGUAGE_DISPLAY_NAMES = new Intl.DisplayNames(["en"], { type: "language" });
+
 /** "en" → "🇺🇸 English audio". Returns undefined when no language is known. */
 export function serverAudioBadge(
   audioLanguages: readonly string[] | undefined,
@@ -197,7 +199,7 @@ export function serverAudioBadge(
   const flag = LANGUAGE_FLAG[base] ?? "🌐";
   let name: string;
   try {
-    name = new Intl.DisplayNames(["en"], { type: "language" }).of(base) ?? base.toUpperCase();
+    name = LANGUAGE_DISPLAY_NAMES.of(base) ?? base.toUpperCase();
   } catch {
     name = base.toUpperCase();
   }

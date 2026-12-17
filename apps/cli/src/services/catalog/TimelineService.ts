@@ -114,9 +114,11 @@ function isSameLocalDay(releaseAt: string, nowMs: number): boolean {
   );
 }
 
+const TIMELINE_SHORT_DATE_FORMATTER = new Intl.DateTimeFormat("en", {
+  month: "short",
+  day: "numeric",
+});
+
 function formatShortDate(releaseAt: string): string {
-  return new Intl.DateTimeFormat("en", {
-    month: "short",
-    day: "numeric",
-  }).format(new Date(releaseAt));
+  return TIMELINE_SHORT_DATE_FORMATTER.format(new Date(releaseAt));
 }

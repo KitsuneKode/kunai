@@ -1,6 +1,6 @@
 import { Box, measureElement, Text } from "ink";
 import type { DOMElement } from "ink";
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 import type { PosterResult } from "./poster-types";
 import { sixelOverlayManager } from "./sixel-overlay";
@@ -20,8 +20,7 @@ export function SixelPosterPane({
   const ref = useRef<DOMElement>(null);
   // Owner token for this mount: slotted overlay ids are shared across
   // surfaces, so unmount cleanup must only release its own registration.
-  const owner = useRef(Math.random().toString(36).slice(2));
-  const ownerId = owner.current;
+  const [ownerId] = useState(() => Math.random().toString(36).slice(2));
 
   useEffect(() => {
     return () => sixelOverlayManager.unregister(poster.overlayId, ownerId);

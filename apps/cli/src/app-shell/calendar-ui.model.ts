@@ -179,6 +179,11 @@ export function calendarWeekKeyFromIsoDay(isoKey: string): string {
   return formatLocalDayKey(date);
 }
 
+const WEEK_HEADER_DATE_FORMATTER = new Intl.DateTimeFormat(undefined, {
+  month: "short",
+  day: "numeric",
+});
+
 export function calendarWeekHeaderLabel(weekKey: string, nowMs: number = Date.now()): string {
   const thisWeekKey = calendarWeekKeyFromIsoDay(calendarLocalDayKey(nowMs));
   if (weekKey === thisWeekKey) return "This week";
@@ -187,8 +192,7 @@ export function calendarWeekHeaderLabel(weekKey: string, nowMs: number = Date.no
   if (weekKey === formatLocalDayKey(nextWeekDate)) return "Next week";
   const weekStart = new Date(`${weekKey}T00:00:00`);
   if (Number.isNaN(weekStart.getTime())) return weekKey;
-  const formatter = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
-  return `Week of ${formatter.format(weekStart)}`;
+  return `Week of ${WEEK_HEADER_DATE_FORMATTER.format(weekStart)}`;
 }
 
 export function filterCalendarOptionsByDay<T>(

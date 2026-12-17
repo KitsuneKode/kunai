@@ -47,24 +47,26 @@ export function ExitShell({ onDone }: { onDone: () => void }) {
   );
 
   useEffect(() => {
+    const timers: ReturnType<typeof setTimeout>[] = [];
     if (still) {
       onDone();
-      return undefined;
+    } else {
+      const steps: ExitStep[] = ["footer-gone", "fox", "closing", "done"];
+      for (const s of steps) {
+        const timer = setTimeout(() => {
+          setStep(s);
+          if (s === "done") onDone();
+        }, timings[s]);
+        timer.unref?.();
+        timers.push(timer);
+      }
     }
 
-    const timers: ReturnType<typeof setTimeout>[] = [];
-
-    const steps: ExitStep[] = ["footer-gone", "fox", "closing", "done"];
-    steps.forEach((s) => {
-      const timer = setTimeout(() => {
-        setStep(s);
-        if (s === "done") onDone();
-      }, timings[s]);
-      timer.unref?.();
-      timers.push(timer);
-    });
-
-    return () => timers.forEach(clearTimeout);
+    return () => {
+      for (const timer of timers) {
+        clearTimeout(timer);
+      }
+    };
   }, [onDone, still, timings]);
 
   if (plain) {

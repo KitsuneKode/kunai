@@ -201,12 +201,20 @@ export class HandoffPlayerService implements PlayerService {
 }
 
 function collectHandoffSubtitles(stream: StreamInfo): readonly string[] {
+  const seen = new Set<string>();
   const urls: string[] = [];
-  if (stream.subtitle?.trim()) urls.push(stream.subtitle.trim());
+  const primary = stream.subtitle?.trim();
+  if (primary) {
+    seen.add(primary);
+    urls.push(primary);
+  }
   for (const track of stream.subtitleList ?? []) {
     if (track.sourceKind === "embedded") continue;
     const url = track.url.trim();
-    if (url && !urls.includes(url)) urls.push(url);
+    if (url && !seen.has(url)) {
+      seen.add(url);
+      urls.push(url);
+    }
   }
   return urls;
 }

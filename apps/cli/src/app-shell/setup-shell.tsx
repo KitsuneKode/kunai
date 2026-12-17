@@ -16,7 +16,7 @@ import {
 import type { AnalyticsPayload } from "@/services/analytics/usage-analytics-service";
 import type { CapabilitySnapshot } from "@/ui";
 import { Box, Text, useInput } from "ink";
-import React, { useMemo, useRef, useState } from "react";
+import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { ROOT_HORIZONTAL_PADDING } from "./layout-policy";
 import { useFrameTick } from "./primitives/SakuraPetal";
@@ -655,11 +655,9 @@ export function SetupShell({
           applyScreenRecommendation();
           advance();
         }
-      } else if (key === "m") {
-        if (screen === "start") openFullSetup();
-      } else if (key === "S") {
-        if (screen !== "analytics") acceptRemainingDefaults();
-      } else if (key === "a") applyLanguageProfileToAll();
+      } else if (key === "m" && screen === "start") openFullSetup();
+      else if (key === "S" && screen !== "analytics") acceptRemainingDefaults();
+      else if (key === "a") applyLanguageProfileToAll();
       else if (key === "tab") setLanguageLane((current) => cycleSetupLanguageLane(current, 1));
       else if (key === "←→")
         setLangFocus((current) => (current === "audio" ? "subtitle" : "audio"));
@@ -687,7 +685,9 @@ export function SetupShell({
   // The handlers close over this render's state, so the latest set is kept in
   // a ref and the context gets one stable object that delegates to it: click
   // targets do not re-render just because setup did.
-  pointerRef.current = latestPointer;
+  useLayoutEffect(() => {
+    pointerRef.current = latestPointer;
+  });
 
   return (
     <SetupPointerContext.Provider value={pointer}>
