@@ -10,16 +10,18 @@ export function cleanEpisodeSynopsis(overview: string | undefined): string | und
   return trimmed.replace(/\s+/g, " ");
 }
 
+const EPISODE_AIR_DATE_FORMATTER = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+});
+
 export function formatEpisodeAirDate(airDate: string | undefined): string | undefined {
   const trimmed = airDate?.trim() ?? "";
   if (!trimmed) return undefined;
   const parsed = Date.parse(`${trimmed}T12:00:00`);
   if (!Number.isFinite(parsed)) return trimmed;
-  return new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  }).format(parsed);
+  return EPISODE_AIR_DATE_FORMATTER.format(parsed);
 }
 
 export function formatEpisodePickerLabel(

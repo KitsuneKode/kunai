@@ -464,6 +464,8 @@ export async function createAgentSession(options: AgentSessionOptions): Promise<
     }
 
     const env: Record<string, string> = {
+      TERM: "xterm-256color",
+      INK_SCREEN_READER: "false",
       KUNAI_POSTER: "0",
       KUNAI_REDUCED_MOTION: "1",
       KUNAI_DISABLE_EXTERNAL_URL: "1",

@@ -918,18 +918,20 @@ async function handleReportIssue(container: Container): Promise<"handled"> {
   });
   if (!reportAction || reportAction === "cancel") return "handled";
   if (reportAction === "export-and-open") {
-    const { buildSupportBundleExportDiagnosticContext } =
-      await import("@/app-shell/export-local-support-bundle");
-    const written = await exportLocalSupportBundle(container, {
-      filePrefix: "kunai-diagnostics-report-",
-      prunePrefixes: ["kunai-diagnostics-report-", "kunai-support-bundle-"],
-    });
-    // The form's install-method dropdown is required; prefilling it from the
-    // manifest saves the reporter a guess and keeps triage accurate.
-    const { readInstallManifest } = await import("@/services/update/install-manifest");
-    const { detectInstallMethod } = await import("@/services/update/install-method");
+    const [bundleMod, written, manifestMod, methodMod] = await Promise.all([
+      import("@/app-shell/export-local-support-bundle"),
+      exportLocalSupportBundle(container, {
+        filePrefix: "kunai-diagnostics-report-",
+        prunePrefixes: ["kunai-diagnostics-report-", "kunai-support-bundle-"],
+      }),
+      // The form's install-method dropdown is required; prefilling it from the
+      // manifest saves the reporter a guess and keeps triage accurate.
+      import("@/services/update/install-manifest"),
+      import("@/services/update/install-method"),
+    ]);
     const installMethod =
-      (await readInstallManifest())?.method ?? detectInstallMethod({ fileExists: existsSync }).kind;
+      (await manifestMod.readInstallManifest())?.method ??
+      methodMod.detectInstallMethod({ fileExists: existsSync }).kind;
     const draft = buildIssueReportDraft({
       bundle: written.bundle,
       diagnosticsPath: written.fileName,
@@ -943,7 +945,7 @@ async function handleReportIssue(container: Container): Promise<"handled"> {
         recommendedAction: "none",
         message: `Diagnostics report bundle exported to ${written.fileName}`,
         context: {
-          ...buildSupportBundleExportDiagnosticContext(written.fileName),
+          ...bundleMod.buildSupportBundleExportDiagnosticContext(written.fileName),
           issueTitle: draft.title,
         },
       }),
@@ -1047,43 +1049,38 @@ async function handleAnalytics(container: Container): Promise<"handled"> {
 }
 
 async function openUpdateShell(container: Container): Promise<void> {
-  const { getPendingRestartVersion } = await import("@/services/update/BinaryAutoUpdater");
-  const { getInstallDiagnostics } = await import("@/services/update/native-installer");
-  const { inspectInstallManifest } = await import("@/services/update/install-manifest");
-
-  const inspection = await inspectInstallManifest();
-  const manifest = inspection.status === "loaded" ? inspection.manifest : null;
-  const channel = manifest?.method ?? "unknown";
-  const config = container.config.getRaw();
-
-  const updateCheck = await container.updateService.checkForUpdate({ force: true });
-
-  if (channel === "binary" && config.autoApplyBinaryUpdates) {
-    await container.binaryAutoUpdater.runOnce({ force: true });
-  }
-
-  const pending = await getPendingRestartVersion(updateCheck.currentVersion);
-  const diagnostics = await getInstallDiagnostics();
+  const [updaterMod, installerMod, manifestMod] = await Promise.all([
+    import("@/services/update/BinaryAutoUpdater"),
+    import("@/services/update/native-installer"),
+    import("@/services/update/install-manifest"),
+  ]);
+  const [inspection, updateCheck] = await Promise.all([
+    manifestMod.inspectInstallManifest(),
+    container.updateService.checkForUpdate({ force: true }),
+  ]);
+  const autoApply = container.config.getRaw().autoApplyBinaryUpdates;
+  const channel =
+    inspection.status === "loaded" ? (inspection.manifest?.method ?? "unknown") : "unknown";
+  if (channel === "binary" && autoApply) await container.binaryAutoUpdater.runOnce({ force: true });
+  const [pending, diagnostics] = await Promise.all([
+    updaterMod.getPendingRestartVersion(updateCheck.currentVersion),
+    installerMod.getInstallDiagnostics(),
+  ]);
   const diagText = diagnostics
     .filter((d) => d.code !== "ok")
     .map((d) => d.message)
     .join(" · ");
 
-  let status: string;
-  if (pending) {
-    status = `Kunai ${pending} is ready on disk. Restart to use it (running ${updateCheck.currentVersion}).`;
-  } else if (updateCheck.status === "update-available") {
-    status = `Kunai ${updateCheck.latestVersion} is available. Current ${updateCheck.currentVersion}.`;
-  } else if (updateCheck.status === "up-to-date") {
-    status = `Kunai is up to date (${updateCheck.currentVersion}).`;
-  } else if (updateCheck.status === "error") {
-    status = `Update check failed: ${updateCheck.error ?? "unknown error"}`;
-  } else {
-    status = `Update checks are ${updateCheck.status}.`;
-  }
-
+  const status = pending
+    ? `Kunai ${pending} is ready on disk. Restart to use it (running ${updateCheck.currentVersion}).`
+    : updateCheck.status === "update-available"
+      ? `Kunai ${updateCheck.latestVersion} is available. Current ${updateCheck.currentVersion}.`
+      : updateCheck.status === "up-to-date"
+        ? `Kunai is up to date (${updateCheck.currentVersion}).`
+        : updateCheck.status === "error"
+          ? `Update check failed: ${updateCheck.error ?? "unknown error"}`
+          : `Update checks are ${updateCheck.status}.`;
   const subtitle = [status, updateCheck.guidance, diagText].filter(Boolean).join("  ·  ");
-  const autoApply = config.autoApplyBinaryUpdates;
 
   const choice = await chooseFromListShell({
     title: "Update",

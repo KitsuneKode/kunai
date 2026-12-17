@@ -28,10 +28,20 @@ function searchResult(overrides: Partial<SearchResult> = {}): SearchResult {
   };
 }
 
+type StreamPrefetchFn = NonNullable<
+  BrowseEntryPrefetchContainer["playbackResolveWork"]
+>["prefetch"];
+type StreamPrefetchInput = Parameters<StreamPrefetchFn>[0];
+type StreamPrefetchRequest = Parameters<StreamPrefetchFn>[1];
+
 function makeContainer(args: {
   readonly online?: boolean;
   readonly historySeason?: number;
   readonly onListEpisodes?: (title: TitleInfo) => Promise<readonly ProviderEpisodeOption[] | null>;
+  readonly onPrefetchStream?: (
+    input: StreamPrefetchInput,
+    request: StreamPrefetchRequest,
+  ) => Promise<null>;
 }): BrowseEntryPrefetchContainer {
   const listCalls: TitleInfo[] = [];
   const onListEpisodes = args.onListEpisodes;
@@ -44,13 +54,22 @@ function makeContainer(args: {
         }
       : undefined,
   };
+  const rawConfig = {
+    animeLanguageProfile: { audio: "ja", subtitle: "en", quality: "1080p" },
+    seriesLanguageProfile: { audio: "en", subtitle: "en", quality: "1080p" },
+    movieLanguageProfile: { audio: "en", subtitle: "en", quality: "1080p" },
+    youtubeLanguageProfile: { audio: "en", subtitle: "en", quality: "1080p" },
+  };
   // SAFETY: deliberately partial stub — prefetch reads only the members
   // defined here; the rest of the container is unused in these tests.
   return {
     connectivity: { isOnline: () => args.online !== false },
     config: {
-      animeLanguageProfile: { audio: "ja", subtitle: "en" },
+      animeLanguageProfile: rawConfig.animeLanguageProfile,
       animeTitlePreference: "provider",
+      startupPriority: "balanced",
+      recoveryMode: "guided",
+      getRaw: () => rawConfig,
     },
     catalogIdentityService: { enrich: async () => ({}) },
     providerRegistry: {
@@ -61,6 +80,7 @@ function makeContainer(args: {
       getLatestForTitleIdentity: () =>
         args.historySeason !== undefined ? { season: args.historySeason } : undefined,
     },
+    playbackResolveWork: args.onPrefetchStream ? { prefetch: args.onPrefetchStream } : undefined,
   } as never;
 }
 
@@ -174,19 +194,84 @@ describe("prefetchBrowseEntrySelection", () => {
     expect(calls.mapAnime).toBe(0);
   });
 
-  test("movies warm detail only — no season/episode axis exists", async () => {
+  test("movies warm detail and background stream cache — no season/episode axis exists", async () => {
     const { calls, loaders } = noopLoaders();
+    const streamPrefetches: { input: StreamPrefetchInput; lane: string }[] = [];
+    const controller = new AbortController();
     await prefetchBrowseEntrySelection({
-      container: makeContainer({}),
+      container: makeContainer({
+        onPrefetchStream: async (input, request) => {
+          streamPrefetches.push({ input, lane: request.budgetLane });
+          return null;
+        },
+      }),
       result: searchResult({ type: "movie" }),
       fallbackMode: "series",
-      providerId: "vidking",
-      signal: signal(),
+      providerId: "vidlink",
+      signal: controller.signal,
       warmedAnimeEpisodeCaches: new Set(),
       loaders,
     });
     expect(calls.fetchDetail).toEqual([{ id: "tmdb:42", type: "movie" }]);
     expect(calls.fetchSeries).toHaveLength(0);
+    expect(streamPrefetches).toHaveLength(1);
+    expect(streamPrefetches[0]?.lane).toBe("background");
+    expect(streamPrefetches[0]?.input).toMatchObject({
+      episode: { season: 1, episode: 1 },
+      mode: "series",
+      providerId: "vidlink",
+      audioPreference: "en",
+      subtitlePreference: "en",
+      qualityPreference: "1080p",
+      signal: controller.signal,
+    });
+  });
+
+  test("series and anime movies do not trigger speculative TMDB movie stream prefetch", async () => {
+    const { loaders } = noopLoaders();
+    let prefetches = 0;
+    const container = makeContainer({
+      onPrefetchStream: async () => {
+        prefetches += 1;
+        return null;
+      },
+    });
+    await prefetchBrowseEntrySelection({
+      container,
+      result: searchResult({ type: "series" }),
+      fallbackMode: "series",
+      providerId: "vidlink",
+      signal: signal(),
+      warmedAnimeEpisodeCaches: new Set(),
+      loaders,
+    });
+    await prefetchBrowseEntrySelection({
+      container,
+      result: searchResult({ type: "movie", isAnime: true }),
+      fallbackMode: "anime",
+      providerId: "hianime",
+      signal: signal(),
+      warmedAnimeEpisodeCaches: new Set(),
+      loaders,
+    });
+    expect(prefetches).toBe(0);
+  });
+
+  test("stream prefetch failure is swallowed silently", async () => {
+    const { loaders } = noopLoaders();
+    await expect(
+      prefetchBrowseEntrySelection({
+        container: makeContainer({
+          onPrefetchStream: () => Promise.reject(new Error("provider down")),
+        }),
+        result: searchResult({ type: "movie" }),
+        fallbackMode: "series",
+        providerId: "vidlink",
+        signal: signal(),
+        warmedAnimeEpisodeCaches: new Set(),
+        loaders,
+      }),
+    ).resolves.toBeUndefined();
   });
 
   test("anime rows warm the provider-native episode catalog once per session", async () => {

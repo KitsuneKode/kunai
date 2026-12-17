@@ -195,10 +195,12 @@ function normalizedCatalogAirDate(airDate: string | undefined): string | null {
   return trimmed.length > 0 ? trimmed : null;
 }
 
+const CATALOG_AIR_DATE_FORMATTER = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+
 export function formatCatalogAirDateLabel(airDate: string): string {
   const t = new Date(airDate).getTime();
   if (Number.isNaN(t)) return airDate;
-  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(t);
+  return CATALOG_AIR_DATE_FORMATTER.format(t);
 }
 
 async function resolveCatalogUpcomingNext(

@@ -393,6 +393,13 @@ function buildVisibleItems(
   windowEnd: number,
 ): HistoryRenderItem[] {
   const visibleIds = new Set(flatRows.slice(windowStart, windowEnd).map((row) => row.titleId));
+  const flatIndexByTitleId = new Map<string, number>();
+  for (let i = 0; i < flatRows.length; i += 1) {
+    const candidate = flatRows[i];
+    if (candidate && !flatIndexByTitleId.has(candidate.titleId)) {
+      flatIndexByTitleId.set(candidate.titleId, i);
+    }
+  }
   const items: HistoryRenderItem[] = [];
   for (const section of sections) {
     const visibleRows = section.rows.filter((row) => visibleIds.has(row.titleId));
@@ -401,7 +408,7 @@ function buildVisibleItems(
       items.push({ kind: "section", label: section.label.toUpperCase() });
     }
     for (const row of visibleRows) {
-      const flatIndex = flatRows.findIndex((candidate) => candidate.titleId === row.titleId);
+      const flatIndex = flatIndexByTitleId.get(row.titleId) ?? -1;
       items.push({
         kind: "row",
         row,

@@ -26,7 +26,6 @@ import { shouldFetchPlaybackTiming } from "@/app/playback/playback-timing-fetch-
 import {
   playbackTimingCacheKey,
   retryTimingInBackground,
-  getPlaybackTimingMetadata,
 } from "@/app/playback/playback-timing-lookup";
 import { recentPlaybackStreamKey } from "@/app/playback/recent-playback-stream";
 import {
@@ -65,7 +64,6 @@ export async function readyEpisodeStream(
   const { container } = context;
   const { stateManager, config } = container;
   const { currentEpisode, sourceAuthority, sourceProviderId, recordStartupMark } = attempt;
-  const { controller: resolveController } = attempt.resolve;
   const { playbackNetworkAllowed, configuredTimingProviderId, timingFetch } = episodeContext;
   const { stream, streamProvenance, prefetchWasPrepared } = acquired;
   if (container.player.capabilities.observation === "managed") {
@@ -86,29 +84,23 @@ export async function readyEpisodeStream(
         })
       : { successfulProviderId: sourceProviderId, nextEpisodeProviderId: sourceProviderId };
 
-  // Await timing — stream resolve takes much longer so this is nearly free.
-  // If IntroDB timed out and returned null, schedule a background retry that
-  // injects timing into the running player once it arrives.
+  // Await timing — stream resolve takes much longer so this is nearly free when
+  // the configured provider won. If fallback switched providers, avoid starting
+  // a brand-new synchronous network roundtrip before mpv launches: check the
+  // in-memory timing cache and let `retryTimingInBackground` inject timing into
+  // the running player once it arrives.
   recordStartupMark("timing-wait-started", stream);
   const successfulTimingProviderId = providerHandoff.successfulProviderId;
+  const fallbackCacheKey = playbackTimingCacheKey(
+    title,
+    currentEpisode,
+    successfulTimingProviderId,
+  );
   const fetchedPlaybackTiming =
     run.localEpisodeTiming ??
     (successfulTimingProviderId === configuredTimingProviderId
       ? await timingFetch
-      : shouldFetchPlaybackTiming({
-            networkAllowed: playbackNetworkAllowed,
-            hasTiming: false,
-          })
-        ? await getPlaybackTimingMetadata(
-            title,
-            currentEpisode,
-            playbackTimingByEpisode,
-            resolveController.signal,
-            stateManager.getState().mode === "anime",
-            successfulTimingProviderId,
-            container.diagnosticsService,
-          )
-        : null);
+      : (playbackTimingByEpisode.get(fallbackCacheKey) ?? null));
   run.localEpisodeTiming = null;
   recordStartupMark("timing-ready", stream);
   const playbackTiming = mergeTimingMetadata(

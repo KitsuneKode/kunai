@@ -10,7 +10,7 @@ import {
   SUGGESTION_MIN_QUERY_LENGTH,
   type SearchSuggestion,
 } from "@/domain/search/suggestion-engine";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { createLatestRequestGate } from "../browse-async";
 
@@ -62,17 +62,18 @@ export function useSearchSuggestions<TValue>(input: {
     readonly suggestions: readonly SearchSuggestion<TValue>[];
   } | null>(null);
   const [pending, setPending] = useState(false);
-  const gateRef = useRef(createLatestRequestGate());
+  const [gate] = useState(() => createLatestRequestGate());
   const abortRef = useRef<AbortController | null>(null);
   // Callers pass an inline closure — putting it in the effect deps would
   // reschedule the debounce on EVERY render and the catalog section would
   // skeleton-loop forever. A ref keeps the latest loader without retriggering.
   const onSuggestRef = useRef(input.onSuggest);
-  onSuggestRef.current = input.onSuggest;
+  useLayoutEffect(() => {
+    onSuggestRef.current = input.onSuggest;
+  });
 
   useEffect(() => {
     const onSuggest = onSuggestRef.current;
-    const gate = gateRef.current;
     const requestId = gate.begin();
     if (!enabled || !onSuggest || query.trim().length < SUGGESTION_MIN_QUERY_LENGTH) {
       setResult(null);
@@ -112,7 +113,7 @@ export function useSearchSuggestions<TValue>(input: {
       abortRef.current?.abort();
       abortRef.current = null;
     };
-  }, [query, enabled, scopeKey, debounceMs, timers]);
+  }, [query, enabled, scopeKey, debounceMs, timers, gate]);
 
   // Passive effects run after a commit: never expose the previous scope's rows
   // during that first render, even when its request already completed.
