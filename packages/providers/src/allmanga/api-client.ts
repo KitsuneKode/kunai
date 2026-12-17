@@ -19,6 +19,12 @@ import { expandHlsMasterInventory, isHlsDeadHostStatus } from "../shared/hls-lad
 import { TTLCache } from "../shared/provider-cache";
 import { createTimeoutSignal, sleepAbortable } from "../shared/timeout-signal";
 import {
+  clearAllMangaAkDeferredRegistry,
+  fetchAkLinks,
+  releaseAllMangaAkDeferredLocator,
+} from "./ak-lane";
+import { readProviderCacheClock, resetAllMangaClock, setAllMangaClockForTest } from "./cache-clock";
+import {
   ALLMANGA_BUILD_ID,
   ALLMANGA_CRYPTO_MATERIAL_TTL_MS,
   ALLMANGA_KEY_HEX,
@@ -33,6 +39,12 @@ import {
 } from "./crypto";
 import { ALLMANGA_EPISODE_QUERY } from "./episode-query";
 import { ALLANIME_PROVIDER_ID } from "./manifest";
+import {
+  fetchMp4UploadLinks,
+  isMp4UploadSource,
+  parseHttpUrl,
+  resolveDirectStreamReferer,
+} from "./mp4upload";
 
 export {
   ALLMANGA_BOOTSTRAP_URL,
@@ -116,27 +128,14 @@ export type StreamLink = {
   readonly deferredLocator?: string;
 };
 
-export type AllMangaAkRepresentation = {
-  readonly url: string;
-  readonly mimeType?: string;
-  readonly codecs?: string;
-  readonly width?: number;
-  readonly height?: number;
-  readonly bandwidth?: number;
-  readonly audioSamplingRate?: number;
-  readonly frameRate?: string | number;
-  readonly language?: string;
-  readonly indexRange?: string;
-  readonly initializationRange?: string;
-};
-
-export type AllMangaAkDeferredDescriptor = {
-  readonly video: AllMangaAkRepresentation;
-  readonly audio: AllMangaAkRepresentation;
-  readonly duration?: number;
-};
-
 export type AllMangaSourceLane = "baseline" | "ak-only";
+
+export {
+  registerAllMangaAkDeferredDescriptor,
+  releaseAllMangaAkDeferredLocator,
+  resolveAllMangaAkDeferredLocator,
+} from "./ak-lane";
+export type { AllMangaAkDeferredDescriptor, AllMangaAkRepresentation } from "./ak-lane";
 
 /**
  * AllManga crypto lives in `./crypto.ts` (mkissa rotating buildId + bootstrap).
@@ -144,136 +143,26 @@ export type AllMangaSourceLane = "baseline" | "ak-only";
  * Referer/Origin `https://mkissa.to`. Rate-limit bursts still get a soft retry.
  */
 
-const HEX: Record<string, string> = {
-  "79": "A",
-  "7a": "B",
-  "7b": "C",
-  "7c": "D",
-  "7d": "E",
-  "7e": "F",
-  "7f": "G",
-  "70": "H",
-  "71": "I",
-  "72": "J",
-  "73": "K",
-  "74": "L",
-  "75": "M",
-  "76": "N",
-  "77": "O",
-  "68": "P",
-  "69": "Q",
-  "6a": "R",
-  "6b": "S",
-  "6c": "T",
-  "6d": "U",
-  "6e": "V",
-  "6f": "W",
-  "60": "X",
-  "61": "Y",
-  "62": "Z",
-  "59": "a",
-  "5a": "b",
-  "5b": "c",
-  "5c": "d",
-  "5d": "e",
-  "5e": "f",
-  "5f": "g",
-  "50": "h",
-  "51": "i",
-  "52": "j",
-  "53": "k",
-  "54": "l",
-  "55": "m",
-  "56": "n",
-  "57": "o",
-  "48": "p",
-  "49": "q",
-  "4a": "r",
-  "4b": "s",
-  "4c": "t",
-  "4d": "u",
-  "4e": "v",
-  "4f": "w",
-  "40": "x",
-  "41": "y",
-  "42": "z",
-  "08": "0",
-  "09": "1",
-  "0a": "2",
-  "0b": "3",
-  "0c": "4",
-  "0d": "5",
-  "0e": "6",
-  "0f": "7",
-  "00": "8",
-  "01": "9",
-  "15": "-",
-  "16": ".",
-  "67": "_",
-  "46": "~",
-  "02": ":",
-  "17": "/",
-  "07": "?",
-  "1b": "#",
-  "63": "[",
-  "65": "]",
-  "78": "@",
-  "19": "!",
-  "1c": "$",
-  "1e": "&",
-  "10": "(",
-  "11": ")",
-  "12": "*",
-  "13": "+",
-  "14": ",",
-  "03": ";",
-  "05": "=",
-  "1d": "%",
-};
+// AllManga's `clock` URL alphabet is RFC-3986 URL characters XORed with 0x38.
+const ALLMANGA_HEX_ALPHABET =
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~:/?#[]@!$&()*+,;=%";
+const HEX: Record<string, string> = Object.fromEntries(
+  Array.from(ALLMANGA_HEX_ALPHABET, (ch) => [
+    (ch.charCodeAt(0) ^ 0x38).toString(16).padStart(2, "0"),
+    ch,
+  ]),
+);
 
 // ani-cli handles Default/Yt-mp4/S-mp4/Mp4 upstream; Fm-mp4 (filemoon) was
 // removed upstream in b8032b7 and no longer ships a compatible payload.
 const KNOWN_SOURCES = new Set(["Default", "Yt-mp4", "S-mp4", "Mp4", "Luf-Mp4", "Ak"]);
-const MP4UPLOAD_REFERER = "https://www.mp4upload.com";
 export const ALLMANGA_BASELINE_ADAPTER_WAIT_BUDGET_MS = 1_500;
-const ALLMANGA_AK_DEFERRED_TTL_MS = 5 * 60_000;
-const ALLMANGA_AK_DEFERRED_MAX_ENTRIES = 128;
-let providerCacheNow = Date.now;
-const readProviderCacheClock = () => providerCacheNow();
-const akDeferredRegistry = new TTLCache<string, AllMangaAkDeferredDescriptor>(
-  ALLMANGA_AK_DEFERRED_TTL_MS,
-  {
-    maxEntries: ALLMANGA_AK_DEFERRED_MAX_ENTRIES,
-    now: readProviderCacheClock,
-  },
-);
-let akDeferredCounter = 0;
-
-export function registerAllMangaAkDeferredDescriptor(
-  descriptor: AllMangaAkDeferredDescriptor,
-): string {
-  akDeferredCounter += 1;
-  const locator = `allmanga-ak:${providerCacheNow().toString(36)}-${akDeferredCounter.toString(36)}`;
-  akDeferredRegistry.set(locator, descriptor);
-  return locator;
-}
-
-export function resolveAllMangaAkDeferredLocator(
-  locator: string,
-): AllMangaAkDeferredDescriptor | null {
-  return akDeferredRegistry.get(locator) ?? null;
-}
-
-export function releaseAllMangaAkDeferredLocator(locator: string): void {
-  akDeferredRegistry.delete(locator);
-}
 
 export function setAllMangaProviderCacheClockForTest(now: () => number): void {
   showCatalogCache.clear();
   sourceCache.clear();
-  akDeferredRegistry.clear();
-  akDeferredCounter = 0;
-  providerCacheNow = now;
+  clearAllMangaAkDeferredRegistry();
+  setAllMangaClockForTest(now);
 }
 
 export function hexDecode(encoded: string): string {
@@ -575,9 +464,8 @@ const sourceCache = new TTLCache<string, StreamLink[]>(300_000, {
 export function clearAllMangaProviderCachesForTest(): void {
   showCatalogCache.clear();
   sourceCache.clear();
-  akDeferredRegistry.clear();
-  akDeferredCounter = 0;
-  providerCacheNow = Date.now;
+  clearAllMangaAkDeferredRegistry();
+  resetAllMangaClock();
   cachedCryptoMaterial = null;
   cryptoMaterialOverrideForTest = null;
   persistedQueryGetMissedBuildId = null;
@@ -1522,218 +1410,6 @@ async function fetchStreamLinks(
   return links;
 }
 
-/**
- * ani-cli `get_links` mp4upload branch: scrape the embed HTML for `src: "…"`,
- * then play with referrer https://www.mp4upload.com (+ tls-verify=no at mpv).
- */
-async function fetchMp4UploadLinks(
-  embedUrl: string,
-  siteReferer: string,
-  ua: string,
-  context: ProviderRuntimeContext,
-  signal?: AbortSignal,
-): Promise<StreamLink[]> {
-  const response = await providerFetch(context, embedUrl, {
-    signal: createTimeoutSignal(signal, 10_000),
-    headers: { Referer: siteReferer, "User-Agent": ua },
-  });
-  if (!response.ok) return [];
-
-  const html = await response.text();
-  // Match ani-cli: sed -nE 's|.*src: "([^"]*)"[[:space:]]*|Mp4Upload >\1|p'
-  const match = /src:\s*"([^"]+)"/.exec(html);
-  const videoUrl = match?.[1]?.trim();
-  if (!videoUrl || !/^https?:\/\//i.test(videoUrl)) return [];
-
-  return [
-    {
-      url: videoUrl,
-      quality: "Mp4",
-      sourceName: "Mp4",
-      referer: MP4UPLOAD_REFERER,
-      protocol: "mp4",
-      container: "mp4",
-    },
-  ];
-}
-
-function isMp4UploadHost(url: string): boolean {
-  const parsed = parseHttpUrl(url);
-  if (!parsed) return false;
-  const host = parsed.hostname.toLowerCase();
-  return host === "mp4upload.com" || host.endsWith(".mp4upload.com");
-}
-
-function isMp4UploadSource(sourceName: string, decodedUrl: string): boolean {
-  return sourceName === "Mp4" || isMp4UploadHost(decodedUrl);
-}
-
-function resolveDirectStreamReferer(decodedUrl: string, siteReferer: string): string | undefined {
-  if (decodedUrl.includes("tools.fast4speed.rsvp")) return siteReferer;
-  if (isMp4UploadHost(decodedUrl)) return MP4UPLOAD_REFERER;
-  return undefined;
-}
-
-type AkRawRepresentation = {
-  readonly url?: string;
-  readonly link?: string;
-  readonly mimeType?: string;
-  readonly codecs?: string;
-  readonly width?: number;
-  readonly height?: number;
-  readonly bandwidth?: number;
-  readonly audioSamplingRate?: number;
-  readonly frameRate?: string | number;
-  readonly language?: string;
-  readonly lang?: string;
-  readonly segmentBase?: {
-    readonly indexRange?: string;
-    readonly Initialization?: { readonly range?: string };
-    readonly initialization?: { readonly range?: string };
-  };
-  readonly indexRange?: string;
-  readonly initRange?: string;
-  readonly initialization?: { readonly range?: string } | string;
-};
-
-type AkSubtitle = {
-  readonly lang?: string;
-  readonly language?: string;
-  readonly src?: string;
-  readonly url?: string;
-};
-
-async function fetchAkLinks(
-  apiPath: string,
-  referer: string,
-  ua: string,
-  context: ProviderRuntimeContext,
-  signal?: AbortSignal,
-): Promise<StreamLink[]> {
-  const response = await providerFetch(context, `https://allanime.day${apiPath}`, {
-    signal: createTimeoutSignal(signal, 15_000),
-    headers: { Referer: referer, "User-Agent": ua },
-  });
-  if (!response.ok) {
-    throw createProviderHttpError(response, {
-      providerId: ALLANIME_PROVIDER_ID,
-      stage: "episode-source-links",
-    });
-  }
-
-  let body = await response.text();
-  body = body.replace(/\\u002F/g, "/").replace(/\\\//g, "/");
-  const payload = JSON.parse(body) as {
-    links?: Array<{
-      dash?: boolean;
-      rawUrls?: {
-        vids?: AkRawRepresentation[];
-        audios?: AkRawRepresentation[];
-        subtitles?: AkSubtitle[];
-        duration?: number;
-      };
-      subtitles?: AkSubtitle[];
-    }>;
-    subtitles?: AkSubtitle[];
-  };
-
-  const dashLink =
-    payload.links?.find((link) => link.dash && link.rawUrls) ??
-    payload.links?.find((link) => link.rawUrls);
-  const rawUrls = dashLink?.rawUrls;
-  const video = selectAkVideo(rawUrls?.vids ?? []);
-  const audio = selectAkAudio(rawUrls?.audios ?? []);
-  if (!video || !audio) return [];
-
-  const subtitles = normalizeAkSubtitles(
-    rawUrls?.subtitles ?? dashLink?.subtitles ?? payload.subtitles ?? [],
-  );
-  const deferredLocator = registerAllMangaAkDeferredDescriptor({
-    video,
-    audio,
-    duration: rawUrls?.duration,
-  });
-
-  return [
-    {
-      url: deferredLocator,
-      deferredLocator,
-      quality: `${video.height ?? "auto"}p`,
-      referer,
-      subtitles,
-      subtitle: subtitles.find((subtitle) => subtitle.lang.toLowerCase().startsWith("en"))?.src,
-      protocol: "dash",
-      container: "mpd",
-    },
-  ];
-}
-
-function selectAkVideo(
-  representations: readonly AkRawRepresentation[],
-): AllMangaAkRepresentation | null {
-  return (
-    representations
-      .map(normalizeAkRepresentation)
-      .filter((rep): rep is AllMangaAkRepresentation => Boolean(rep?.url))
-      .sort((left, right) => {
-        const leftScore =
-          (left.height === 1080 ? 10_000_000 : 0) +
-          (left.bandwidth ?? 0) +
-          (left.height ?? 0) * 1000;
-        const rightScore =
-          (right.height === 1080 ? 10_000_000 : 0) +
-          (right.bandwidth ?? 0) +
-          (right.height ?? 0) * 1000;
-        return rightScore - leftScore;
-      })[0] ?? null
-  );
-}
-
-function selectAkAudio(
-  representations: readonly AkRawRepresentation[],
-): AllMangaAkRepresentation | null {
-  return (
-    representations
-      .map(normalizeAkRepresentation)
-      .filter((rep): rep is AllMangaAkRepresentation => Boolean(rep?.url))
-      .sort((left, right) => (right.bandwidth ?? 0) - (left.bandwidth ?? 0))[0] ?? null
-  );
-}
-
-function normalizeAkRepresentation(rep: AkRawRepresentation): AllMangaAkRepresentation | null {
-  const url = rep.url ?? rep.link;
-  if (!url) return null;
-  return {
-    url,
-    mimeType: rep.mimeType,
-    codecs: rep.codecs,
-    width: rep.width,
-    height: rep.height,
-    bandwidth: rep.bandwidth,
-    audioSamplingRate: rep.audioSamplingRate,
-    frameRate: rep.frameRate,
-    language: rep.language ?? rep.lang,
-    indexRange: rep.segmentBase?.indexRange ?? rep.indexRange,
-    initializationRange:
-      typeof rep.initialization === "string"
-        ? rep.initialization
-        : (rep.segmentBase?.Initialization?.range ??
-          rep.segmentBase?.initialization?.range ??
-          rep.initialization?.range ??
-          rep.initRange),
-  };
-}
-
-function normalizeAkSubtitles(
-  subtitles: readonly AkSubtitle[],
-): Array<{ lang: string; src: string }> {
-  return subtitles.flatMap((subtitle) => {
-    const src = subtitle.src ?? subtitle.url;
-    if (!src) return [];
-    return [{ lang: subtitle.lang ?? subtitle.language ?? "unknown", src }];
-  });
-}
-
 async function fetchM3u8Variants({
   context,
   url,
@@ -1775,15 +1451,6 @@ async function fetchM3u8Variants({
     referer,
     subtitle,
   }));
-}
-
-function parseHttpUrl(url: string): URL | null {
-  try {
-    const parsed = new URL(url);
-    return parsed.protocol === "http:" || parsed.protocol === "https:" ? parsed : null;
-  } catch {
-    return null;
-  }
 }
 
 function linkIsWixmpRepackager(link: string): boolean {

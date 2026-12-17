@@ -6,7 +6,7 @@ import {
 } from "@/domain/search/SearchIntent";
 import { describeSearchIntentFilters } from "@/domain/search/SearchIntentParser";
 import type { ProviderLane, SearchResult, ShellMode } from "@/domain/types";
-import { buildVideasyDiscoverPlan } from "@/search";
+import { buildTmdbDiscoverPlan } from "@/search";
 import {
   recordFallbackCatalogAnswer,
   recordPrimaryCatalogAnswer,
@@ -578,7 +578,7 @@ function getUpstreamFilterKeys(
       ? "mode"
       : null;
   if (sourceId === "tmdb") {
-    return [modeKey, ...buildVideasyDiscoverPlan(intent).evidence.upstream].filter(
+    return [modeKey, ...buildTmdbDiscoverPlan(intent).evidence.upstream].filter(
       (value): value is string => Boolean(value),
     );
   }
@@ -623,7 +623,7 @@ function getUnsupportedFilterKeys(intent: SearchIntent, sourceId: string): reado
   const { filters } = intent;
   const tmdbUnsupported =
     sourceId === "tmdb" && intent.query.trim().length === 0
-      ? buildVideasyDiscoverPlan(intent).evidence.unsupported
+      ? buildTmdbDiscoverPlan(intent).evidence.unsupported
       : [];
   return [
     ...tmdbUnsupported,

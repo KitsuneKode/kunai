@@ -492,11 +492,9 @@ export interface ProviderHealth {
   readonly status: "healthy" | "degraded" | "down" | "unknown";
   readonly checkedAt: string;
   readonly medianResolveMs?: number;
+  readonly recentResolveMsSamples?: readonly number[];
   readonly recentFailureRate?: number;
-  /**
-   * How many outcomes back `recentFailureRate`. A rate derived from one or two
-   * attempts is not evidence; consumers gate on this before acting.
-   */
+  /** Outcomes backing `recentFailureRate`; consumers gate on sample depth before acting. */
   readonly observations?: number;
   readonly consecutiveFailures?: number;
   readonly subtitleSuccessRate?: number;

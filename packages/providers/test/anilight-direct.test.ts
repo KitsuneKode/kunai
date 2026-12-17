@@ -99,6 +99,49 @@ describe("AniLight direct resolver", () => {
     expect(result.sources?.some((source) => source.label === "Sub kira")).toBe(true);
   });
 
+  test("uses probeFetch for source session and sources so the signed media token matches player network family", async () => {
+    const probeUrls: string[] = [];
+    const metadataUrls: string[] = [];
+    const respond = (url: string) => {
+      if (url.includes("/anime/check-exists")) return Response.json(fixture.checkExists);
+      if (url.includes("/sources/session")) return Response.json(fixture.session);
+      if (url.includes("/watch/sousou-no-frieren")) return Response.json(fixture.watch);
+      if (url.includes("/sources?") && url.includes("backup=true")) {
+        return Response.json({ ...fixture.sources, sources: [], tracks: [] });
+      }
+      if (url.includes("/sources?")) return Response.json(fixture.sources);
+      if (url.startsWith("https://media.satella.buzz/e/")) {
+        return new Response(new Uint8Array(2048), {
+          status: 206,
+          headers: { "content-type": "video/mp4", "content-range": "bytes 0-2047/352648456" },
+        });
+      }
+      return new Response("fixture miss", { status: 404 });
+    };
+    const ctx: ProviderRuntimeContext = {
+      providerId: "anilight",
+      now: () => "2026-11-27T00:00:00.000Z",
+      fetch: {
+        runtime: "direct-http",
+        fetch: async (url) => {
+          const href = url instanceof URL ? url.href : url instanceof Request ? url.url : url;
+          metadataUrls.push(href);
+          return respond(href);
+        },
+        probeFetch: async (url) => {
+          const href = url instanceof URL ? url.href : url instanceof Request ? url.url : url;
+          probeUrls.push(href);
+          return respond(href);
+        },
+      },
+    };
+    const result = await anilightProviderModule.resolve(INPUT, ctx);
+    expect(result.status).toBe("resolved");
+    expect(probeUrls.some((url) => url.includes("/sources/session"))).toBe(true);
+    expect(probeUrls.some((url) => url.includes("/sources?"))).toBe(true);
+    expect(metadataUrls.some((url) => url.includes("/sources/session"))).toBe(false);
+  });
+
   test("fails closed when the requested dub is unavailable", async () => {
     const ctx = contextReturning((url) => {
       if (url.includes("/anime/check-exists")) return Response.json(fixture.checkExists);

@@ -1,4 +1,4 @@
-import type { CoreProviderModule } from "@kunai/core";
+import { type CoreProviderModule, setBoundedMapEntry } from "@kunai/core";
 import type {
   EndpointFailureClass,
   ProviderResolveInput,
@@ -217,13 +217,12 @@ function rememberEncDecResult(
   result: string,
 ): void {
   // Refresh insertion order so re-encrypted ids are treated as recently used.
-  encDecCache.delete(cacheKey);
-  encDecCache.set(cacheKey, { result, expiresAt: Date.now() + ENC_DEC_CACHE_TTL_MS });
-  while (encDecCache.size > ENC_DEC_CACHE_MAX_ENTRIES) {
-    const oldest = encDecCache.keys().next();
-    if (oldest.done) break;
-    encDecCache.delete(oldest.value);
-  }
+  setBoundedMapEntry(
+    encDecCache,
+    cacheKey,
+    { result, expiresAt: Date.now() + ENC_DEC_CACHE_TTL_MS },
+    ENC_DEC_CACHE_MAX_ENTRIES,
+  );
   void context.cache
     ?.write(ENC_DEC_PERSIST_NAMESPACE, cacheKey, result, ENC_DEC_CACHE_TTL_MS)
     .catch(() => {});
@@ -488,10 +487,12 @@ async function encryptTmdbId(
   if (persisted) {
     // L1 only — re-writing the port entry here would restart its TTL and let a
     // repeatedly-read value outlive the 30-minute window indefinitely.
-    encDecCache.set(cacheKey, {
-      result: persisted,
-      expiresAt: Date.now() + ENC_DEC_CACHE_TTL_MS,
-    });
+    setBoundedMapEntry(
+      encDecCache,
+      cacheKey,
+      { result: persisted, expiresAt: Date.now() + ENC_DEC_CACHE_TTL_MS },
+      ENC_DEC_CACHE_MAX_ENTRIES,
+    );
     return persisted;
   }
 

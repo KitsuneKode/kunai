@@ -1,6 +1,7 @@
 import { expect, spyOn, test } from "bun:test";
 
 import { AppRoot, openPlaybackStreamSelectionPicker } from "@/app-shell/ink-shell";
+import { plainModeEnabled } from "@/app-shell/plain-mode";
 import { forceSettleAllRootContent } from "@/app-shell/root-content-state";
 import { resolveTracksPanelPick } from "@/app/playback/tracks-panel-pick";
 import { disposeContainer } from "@/container/dispose-container";
@@ -131,7 +132,7 @@ test.each(["provider", "attached"] as const)(
       expect(container.stateManager.getState().stream?.subtitle).toBe(subtitleUrl);
       expect(container.stateManager.getState().playbackTrackPreferences.subtitle).toBe("fr");
       const second = await open();
-      expect(handle.lastFrame()).toContain("✓ French");
+      expect(handle.lastFrame()).toContain(plainModeEnabled() ? "French [active]" : "✓ French");
       // Off is always first and receives initial focus in the subtitle pane.
       handle.stdin.enqueue("\r");
       let secondDone = false;

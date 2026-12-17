@@ -442,6 +442,67 @@ describe("MouseDispatcher", () => {
     expect(consumed).toBe(false);
     expect(hits).toEqual([]);
   });
+
+  test("wheel events pass through clickable rows to the enclosing scroll container", () => {
+    const dispatcher = new MouseDispatcher();
+    const events: string[] = [];
+    dispatcher.register(
+      "scroll-list",
+      { x: 1, y: 1, width: 40, height: 20 },
+      {
+        onWheel: (dir) => events.push(`wheel:${dir}`),
+      },
+    );
+    dispatcher.register(
+      "row-1",
+      { x: 1, y: 2, width: 40, height: 1 },
+      {
+        onClick: () => events.push("click:row-1"),
+      },
+    );
+    const consumed = dispatcher.dispatch({
+      x: 5,
+      y: 2,
+      button: "wheel-down",
+      kind: "wheel",
+      ctrl: false,
+      shift: false,
+      alt: false,
+    });
+    expect(consumed).toBe(true);
+    expect(events).toEqual(["wheel:down"]);
+  });
+
+  test("hover events ignore wheel-only scroll containers stacked after clickable rows", () => {
+    const dispatcher = new MouseDispatcher();
+    const states: string[] = [];
+    dispatcher.register(
+      "row-1",
+      { x: 1, y: 2, width: 40, height: 1 },
+      {
+        onClick: () => {},
+        onInteractionChange: (state) => states.push(state),
+      },
+    );
+    dispatcher.register(
+      "scroll-list",
+      { x: 1, y: 1, width: 40, height: 20 },
+      {
+        onWheel: () => {},
+      },
+    );
+    const consumed = dispatcher.dispatch({
+      x: 5,
+      y: 2,
+      button: "none",
+      kind: "drag",
+      ctrl: false,
+      shift: false,
+      alt: false,
+    });
+    expect(consumed).toBe(true);
+    expect(states).toEqual(["hover"]);
+  });
 });
 
 // ---------------------------------------------------------------------------

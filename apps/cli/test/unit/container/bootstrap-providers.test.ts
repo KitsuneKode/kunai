@@ -35,6 +35,7 @@ describe("production provider defaults", () => {
     );
     const ids = modules.map((module) => module.providerId);
     expect(ids).not.toContain("anidb");
+    expect(ids).not.toContain("videasy");
   });
 
   test("every configured lane default is a registered production module", async () => {
@@ -45,8 +46,9 @@ describe("production provider defaults", () => {
 
     expect(DEFAULT_CONFIG.provider).toBe("vidlink");
     // The anime lane default must be a provider that answers — search only
-    // queries the configured default.
-    expect(DEFAULT_CONFIG.animeProvider).toBe("hianime");
+    // queries the configured default. AniLight answers from every network
+    // vantage; HiAnime stays first fallback (2026-12-17 rotation, revision 16).
+    expect(DEFAULT_CONFIG.animeProvider).toBe("anilight");
     expect(ids).toContain(DEFAULT_CONFIG.provider);
     expect(ids).toContain(DEFAULT_CONFIG.animeProvider);
     expect(ids).toContain(DEFAULT_CONFIG.youtubeProvider);
@@ -57,15 +59,22 @@ describe("production provider defaults", () => {
   });
 
   test("the production lane leads and fallback order account for the default attempt budget", async () => {
-    // Successful resolves from the 2026-11-26 local live runs (revision 8).
-    // Rivestream timed out and VidRock's streams answered 502 on every run, so
-    // neither appears. Movie/series share an order and the probe uses a movie
-    // fixture. Frozen so the daily publication cannot change this test.
+    // Successful resolves from the 2026-12-16 local live matrix (revision 13).
+    // Videasy, FileSuN, Rivestream, and Miruro failed and sit at the lane
+    // tails; every lane lead and first fallback comes from this healthy set.
     const resolved = [
-      { id: "vidlink", streams: 1, ms: 1_902 },
-      { id: "movy", streams: 4, ms: 5_364 },
-      { id: "hianime", streams: 1, ms: 9_365 },
-      { id: "kickassanime", streams: 1, ms: 7_546 },
+      { id: "vidlink", streams: 1, ms: 2_305 },
+      { id: "moanatv", streams: 6, ms: 1_364 },
+      { id: "vidbolt", streams: 11, ms: 6_013 },
+      { id: "movy", streams: 3, ms: 1_220 },
+      { id: "vidrock", streams: 6, ms: 7_187 },
+      { id: "hianime", streams: 1, ms: 4_613 },
+      { id: "allanime", streams: 4, ms: 2_555 },
+      { id: "anilight", streams: 2, ms: 4_430 },
+      { id: "animeonsen", streams: 1, ms: 2_787 },
+      { id: "animegg", streams: 1, ms: 3_708 },
+      { id: "kickassanime", streams: 1, ms: 6_225 },
+      { id: "anidap", streams: 4, ms: 7_817 },
     ];
     const qualified = new Set(
       resolved
@@ -111,15 +120,16 @@ describe("production provider defaults", () => {
       "anidap",
       "anilight",
       "animegg",
+      "animeonsen",
       "animeparadise",
       "filesun",
       "hianime",
       "kickassanime",
       "miruro",
+      "moanatv",
       "movy",
       "rivestream",
       "vidbolt",
-      "videasy",
       "vidlink",
       "vidrock",
       "youtube",

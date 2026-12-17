@@ -527,26 +527,27 @@ function PlaybackShell({
     .filter((item): item is string => Boolean(item))
     .join("  ·  ");
   const recommendations = state.recommendationRailItems ?? [];
-  const [liveRecommendations, setLiveRecommendations] =
-    useState<readonly PlaybackRecommendationRailItem[]>(recommendations);
-
-  useEffect(() => {
-    setLiveRecommendations(state.recommendationRailItems ?? []);
-  }, [state.recommendationRailItems]);
+  const [railRecommendations, setRailRecommendations] = useState<
+    readonly PlaybackRecommendationRailItem[] | null
+  >(null);
 
   useEffect(() => {
     if (!recommendationRail || !state.postPlayState) return undefined;
     const syncFromRail = () => {
       const loaded = recommendationRail.loadedItems;
       if (loaded && loaded.length > 0) {
-        setLiveRecommendations(postPlaybackRecommendationItemsToRailItems(loaded));
+        setRailRecommendations(postPlaybackRecommendationItemsToRailItems(loaded));
+      } else {
+        setRailRecommendations(null);
       }
     };
     syncFromRail();
     return recommendationRail.subscribe(syncFromRail);
   }, [recommendationRail, state.postPlayState]);
 
-  const activeRecommendations = state.postPlayState ? liveRecommendations : recommendations;
+  const activeRecommendations = state.postPlayState
+    ? (railRecommendations ?? recommendations)
+    : recommendations;
   const postPlayView = buildPostPlayView({
     title: state.title,
     episodeLabel: state.episodeLabel ?? "",

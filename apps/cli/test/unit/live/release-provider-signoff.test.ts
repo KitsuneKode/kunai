@@ -262,14 +262,14 @@ describe("release provider route derivation", () => {
   test("derives signoff providers from production defaults", () => {
     const cases = buildReleaseProviderRouteCases(DEFAULT_CONFIG, [
       "vidlink",
-      "hianime",
+      "anilight",
       "anidb",
       "youtube",
     ]);
     expect(cases.map((route) => [route.lane, route.configuredProvider])).toEqual([
       ["movie", "vidlink"],
       ["series", "vidlink"],
-      ["anime", "hianime"],
+      ["anime", "anilight"],
     ]);
   });
 
@@ -292,8 +292,8 @@ describe("release provider route derivation", () => {
           lane: "anime",
           configuredProvider: "anidb",
           mode: "anime",
-          searchQuery: "Onigiri",
-          expectedTitle: "Onigiri",
+          searchQuery: "Naruto",
+          expectedTitle: "Naruto",
           season: 1,
           episode: 1,
         },
@@ -301,7 +301,7 @@ describe("release provider route derivation", () => {
         { search: async () => [] } as never,
         { audio: "original", subtitle: "en" },
       ),
-    ).rejects.toThrow('Default anime provider "anidb" search returned zero results for "Onigiri"');
+    ).rejects.toThrow('Default anime provider "anidb" search returned zero results for "Naruto"');
   });
 
   test("default anime search returning null reports transport failure, not drift", async () => {
@@ -313,8 +313,8 @@ describe("release provider route derivation", () => {
           lane: "anime",
           configuredProvider: "anidb",
           mode: "anime",
-          searchQuery: "Onigiri",
-          expectedTitle: "Onigiri",
+          searchQuery: "Naruto",
+          expectedTitle: "Naruto",
           season: 1,
           episode: 1,
         },
@@ -322,13 +322,13 @@ describe("release provider route derivation", () => {
         { search: async () => null } as never,
         { audio: "original", subtitle: "en" },
       ),
-    ).rejects.toThrow('Default anime provider "anidb" search transport failed for "Onigiri"');
+    ).rejects.toThrow('Default anime provider "anidb" search transport failed for "Naruto"');
     expect(
       classifyReleaseSignoffFailure({
         resolved: false,
         streamReachable: null,
         error:
-          'Default anime provider "anidb" search transport failed for "Onigiri" (provider unreachable)',
+          'Default anime provider "anidb" search transport failed for "Naruto" (provider unreachable)',
       }),
     ).toBe("environment-network");
   });
@@ -339,27 +339,27 @@ describe("release provider route derivation", () => {
         lane: "anime",
         configuredProvider: "anidb",
         mode: "anime",
-        searchQuery: "Onigiri",
-        expectedTitle: "Onigiri",
+        searchQuery: "Naruto",
+        expectedTitle: "Naruto",
         season: 1,
         episode: 1,
       },
       {
         search: async () => [
-          { id: "other-1", type: "series", title: "Onigiri Tabetai" },
+          { id: "other-1", type: "series", title: "Naruto Spinoff" },
           {
-            id: "onigiri-3942",
+            id: "naruto-3942",
             type: "series",
-            title: "Onigiri",
-            externalIds: { providerNativeIds: { anidb: "onigiri-3942" } },
+            title: "Naruto",
+            externalIds: { providerNativeIds: { anidb: "naruto-3942" } },
           },
         ],
       } as never,
       { audio: "original", subtitle: "en" },
     );
 
-    expect(title.id).toBe("onigiri-3942");
-    expect(title.externalIds?.providerNativeIds?.anidb).toBe("onigiri-3942");
+    expect(title.id).toBe("naruto-3942");
+    expect(title.externalIds?.providerNativeIds?.anidb).toBe("naruto-3942");
   });
 
   // A provider id with no search of its own, keyed on the AniList catalog.
@@ -367,8 +367,8 @@ describe("release provider route derivation", () => {
     lane: "anime",
     configuredProvider: "catalog-only",
     mode: "anime",
-    searchQuery: "Onigiri",
-    expectedTitle: "Onigiri",
+    searchQuery: "Naruto",
+    expectedTitle: "Naruto",
     season: 1,
     episode: 1,
   } as const;
@@ -385,8 +385,8 @@ describe("release provider route derivation", () => {
         // from catalog rows, and each row below sets all three.
         catalog: {
           search: async () => [
-            { id: "anilist:1", type: "series", title: "Onigiri Tabetai" },
-            { id: "anilist:21828", type: "series", title: "Onigiri" },
+            { id: "anilist:1", type: "series", title: "Naruto Spinoff" },
+            { id: "anilist:21828", type: "series", title: "Naruto" },
           ],
         } as never,
       },
@@ -404,7 +404,7 @@ describe("release provider route derivation", () => {
         { catalog: { search: async () => [] } },
       ),
     ).rejects.toThrow(
-      'Default anime provider "catalog-only" search returned zero results for "Onigiri"',
+      'Default anime provider "catalog-only" search returned zero results for "Naruto"',
     );
   });
 

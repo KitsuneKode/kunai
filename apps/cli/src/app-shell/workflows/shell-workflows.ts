@@ -19,7 +19,6 @@ import {
   formatExternalOpenFallbackNote,
   noteForExternalOpenFailure,
 } from "@/app-shell/external-open-fallback";
-import { openSessionProviderPicker } from "@/app-shell/provider-picker-overlay";
 import {
   cancelRootLibraryPlaybackLaunch,
   waitForRootLibraryPlaybackLaunch,
@@ -37,9 +36,6 @@ import type { Container } from "@/container";
 import { projectWatchProgress } from "@/domain/continuation/watch-progress";
 import { isTitleLevelContent } from "@/domain/media/content-kind";
 import { normalizeMediaKind, presentMedia } from "@/domain/media/media-presentation";
-import { toggleProviderSwitch } from "@/domain/provider/provider-switches";
-import { planEpisodeQueue } from "@/domain/queue/QueuePlanner";
-import type { SessionState } from "@/domain/session/SessionState";
 import { isPlaybackSessionActive } from "@/domain/session/SessionState";
 import { parsePlaybackTargetRef } from "@/domain/share/playback-target-ref";
 import type { EpisodeInfo as PlaybackEpisodeInfo, SearchResult, TitleInfo } from "@/domain/types";
@@ -66,19 +62,30 @@ import {
   mirrorListMembershipChange,
 } from "@/services/media-actions/create-container-media-action-router";
 import type { DownloadJobRecord } from "@/services/storage/storage-read-models";
-import type { SyncPushSummary } from "@/services/sync/SyncService";
-import { fetchEpisodes } from "@/tmdb";
-import type { MediaKind } from "@kunai/types";
 
 import { cancelRootOverlay } from "../cancel-root-overlay";
-import { persistSettingsDraft } from "../settings/persist";
-import { openTrackerConnectShell } from "../tracker-connect-shell";
 import type { ShellAction } from "../types";
 import { relativeHistoryDate } from "./history-workflows";
 import { promptPlaylistName } from "./playlist-name-prompt";
+import {
+  handleForgetTitleProviderPreference,
+  handleProvidersHub,
+  handleResetProviderHealth,
+} from "./provider-workflows";
+import {
+  handlePlaylistAdd,
+  handleQueueSeason,
+  resolveCurrentMediaKind,
+  resolveSeasonEpisodesForQueue,
+} from "./queue-workflows";
 import { openSetupWizardFromShell } from "./setup-workflows";
 import { shareTarget } from "./share-workflow";
-import { disconnectNamedTracker } from "./tracker-connect";
+import {
+  handleSync,
+  handleSyncConnectAniList,
+  handleSyncConnectTmdb,
+  handleSyncDisconnect,
+} from "./sync-workflows";
 
 export function waitForOverlayClose(
   stateManager: import("@/domain/session/SessionStateManager").SessionStateManager,
@@ -491,171 +498,6 @@ async function handleDiagnostics(container: Container): Promise<"handled"> {
   return "handled";
 }
 
-async function handleProviderPicker(container: Container): Promise<"handled"> {
-  await openSessionProviderPicker(container);
-  return "handled";
-}
-
-type ProvidersHubChoice = "session" | "defaults" | "toggle" | "definitions";
-
-/** Single entry for /providers: session switch, sticky defaults, switches, or signed definitions. */
-async function handleProvidersHub(container: Container): Promise<"handled"> {
-  const state = container.stateManager.getState();
-  const currentName =
-    container.providerRegistry.get(state.provider)?.metadata.name ?? state.provider;
-  const laneLabel =
-    state.mode === "anime" ? "anime" : state.mode === "youtube" ? "YouTube" : "series";
-  const disabledCount = container.config.getRaw().disabledProviders.length;
-
-  const choice = await chooseFromListShell<ProvidersHubChoice>({
-    title: "Providers",
-    subtitle: `${currentName} · ${laneLabel}${disabledCount > 0 ? ` · ${disabledCount} off` : ""} · session, defaults, switches, or definitions`,
-    actionContext: buildPickerActionContext({
-      container,
-      taskLabel: "Choose provider action",
-      allowed: ["settings", "history", "diagnostics", "help", "about", "quit"],
-    }),
-    options: [
-      {
-        value: "session" as const,
-        label: "Switch for this session",
-        detail: `Change the active ${laneLabel} provider until you quit or switch again`,
-      },
-      {
-        value: "defaults" as const,
-        label: "Set defaults & priority",
-        detail: "Sticky defaults and fallback order in settings",
-      },
-      {
-        value: "toggle" as const,
-        label: "Turn providers on/off",
-        detail: "Enable or disable providers for resolve and fallback",
-      },
-      {
-        value: "definitions" as const,
-        label: "Provider definitions (update / rollback)",
-        detail: "Inspect signed hotfix revision, check for updates, or roll back",
-      },
-    ],
-  });
-
-  if (choice === "session") return handleProviderPicker(container);
-  if (choice === "defaults") {
-    return handleSettings(container, { initialSectionId: "section:providers" });
-  }
-  if (choice === "toggle") {
-    return handleProviderToggles(container);
-  }
-  if (choice === "definitions") {
-    return handleProviderDefinitions(container);
-  }
-  return "handled";
-}
-
-type ProviderDefinitionsAction = "update" | "rollback" | "back";
-
-/** Inspect, update, or roll back signed provider definitions from inside the TUI. */
-async function handleProviderDefinitions(container: Container): Promise<"handled"> {
-  const {
-    readProviderDefinitionsSnapshot,
-    rollbackProviderDefinitionsFromShell,
-    updateProviderDefinitionsFromShell,
-  } = await import("@/app/providers/provider-definitions-actions");
-
-  let statusNote = "";
-  for (;;) {
-    const snapshot = readProviderDefinitionsSnapshot();
-    const revLine =
-      snapshot.activeRevision !== null && snapshot.activeExpiresAt
-        ? `Active rev ${snapshot.activeRevision} · expires ${snapshot.activeExpiresAt.slice(0, 10)}`
-        : "Bundled definitions (no signed hotfix active)";
-    const backupLine =
-      snapshot.backupRevision !== null
-        ? `Rollback available → rev ${snapshot.backupRevision}`
-        : "No backup revision on disk";
-    const action = await chooseFromListShell<ProviderDefinitionsAction>({
-      title: "Provider definitions",
-      subtitle: statusNote ? `${revLine} · ${statusNote}` : `${revLine} · ${backupLine}`,
-      actionContext: buildPickerActionContext({
-        container,
-        taskLabel: "Manage provider definitions",
-        allowed: ["settings", "diagnostics", "help", "quit"],
-      }),
-      options: [
-        {
-          value: "update",
-          label: "Check & apply signed update",
-          detail: container.config.getRaw().offlineMode
-            ? "Offline mode is enabled — disable offline mode to fetch updates"
-            : "Fetch, verify Ed25519 signature, and hot-reload provider definitions",
-        },
-        {
-          value: "rollback",
-          label: "Roll back to previous definitions",
-          detail: backupLine,
-        },
-        {
-          value: "back",
-          label: "Done",
-          detail: "Return to Kunai",
-        },
-      ],
-    });
-    if (!action || action === "back") return "handled";
-
-    if (action === "update") {
-      statusNote = await updateProviderDefinitionsFromShell(container);
-      continue;
-    }
-
-    if (action === "rollback") {
-      statusNote = await rollbackProviderDefinitionsFromShell(container);
-    }
-  }
-}
-
-/** Loop a per-provider on/off checklist until dismissed. */
-async function handleProviderToggles(container: Container): Promise<"handled"> {
-  const state = container.stateManager.getState();
-  const lane = state.mode === "anime" ? "anime" : state.mode === "youtube" ? "youtube" : "series";
-  const laneIds = container.providerRegistry
-    .getAllIds()
-    .filter((id) => container.providerRegistry.getMetadata(id)?.providerLane === lane);
-  for (;;) {
-    const disabled = new Set(
-      container.config.getRaw().disabledProviders.map((entry) => entry.trim().toLowerCase()),
-    );
-    const picked = await chooseFromListShell<string>({
-      title: "Providers on/off",
-      subtitle: `${lane} lane · Enter toggles, Esc done`,
-      actionContext: buildPickerActionContext({
-        container,
-        taskLabel: "Toggle provider",
-        allowed: ["settings", "history", "diagnostics", "help", "about", "quit"],
-      }),
-      options: laneIds.map((id) => {
-        const name = container.providerRegistry.get(id)?.metadata.name ?? id;
-        const off = disabled.has(id.toLowerCase());
-        return {
-          value: id,
-          label: `${off ? "○" : "●"} ${name}`,
-          detail: off ? "Off — skipped in resolve and fallback" : "On",
-        };
-      }),
-    });
-    if (!picked) return "handled";
-    // Same write path as Settings (`persistSettingsDraft` →
-    // `applySettingsToRuntime`): a bare `config.update` would persist the
-    // switch but leave the live registry serving the old enabled set.
-    const config = container.config.getRaw();
-    await persistSettingsDraft(
-      container,
-      { ...config, disabledProviders: toggleProviderSwitch(config.disabledProviders, picked) },
-      config,
-    );
-  }
-}
-
 async function handleSettings(
   container: Container,
   options: { readonly initialSectionId?: string } = {},
@@ -663,42 +505,6 @@ async function handleSettings(
   await openRootOwnedOverlay(container, {
     type: "settings",
     ...(options.initialSectionId ? { initialSectionId: options.initialSectionId } : {}),
-  });
-  return "handled";
-}
-
-async function handleResetProviderHealth(container: Container): Promise<"handled"> {
-  const { applyProviderHealthResetScope, buildProviderHealthResetOptions } =
-    await import("@/services/playback/provider-health-reset");
-  const scope = await chooseFromListShell({
-    title: "Reset provider health?",
-    subtitle:
-      "Forgets down/degraded status so auto-fallback can try those providers again. Does not clear cached stream URLs.",
-    options: buildProviderHealthResetOptions(container),
-  });
-  if (!scope) return "handled";
-  await applyProviderHealthResetScope(container, scope);
-  return "handled";
-}
-
-async function handleForgetTitleProviderPreference(container: Container): Promise<"handled"> {
-  const state = container.stateManager.getState();
-  const title = state.currentTitle;
-  if (!title) {
-    container.stateManager.dispatch({
-      type: "SET_PLAYBACK_FEEDBACK",
-      note: "Select a title first.",
-    });
-    return "handled";
-  }
-
-  const { clearTitleProviderPreference } = await import("@/app/playback/playback-provider-switch");
-  const cleared = await clearTitleProviderPreference(container, title, state.mode);
-  container.stateManager.dispatch({
-    type: "SET_PLAYBACK_FEEDBACK",
-    note: cleared
-      ? `Forgot provider preference for ${title.name}.`
-      : `No saved provider preference for ${title.name}.`,
   });
   return "handled";
 }
@@ -918,18 +724,20 @@ async function handleReportIssue(container: Container): Promise<"handled"> {
   });
   if (!reportAction || reportAction === "cancel") return "handled";
   if (reportAction === "export-and-open") {
-    const { buildSupportBundleExportDiagnosticContext } =
-      await import("@/app-shell/export-local-support-bundle");
-    const written = await exportLocalSupportBundle(container, {
-      filePrefix: "kunai-diagnostics-report-",
-      prunePrefixes: ["kunai-diagnostics-report-", "kunai-support-bundle-"],
-    });
-    // The form's install-method dropdown is required; prefilling it from the
-    // manifest saves the reporter a guess and keeps triage accurate.
-    const { readInstallManifest } = await import("@/services/update/install-manifest");
-    const { detectInstallMethod } = await import("@/services/update/install-method");
+    const [bundleMod, written, manifestMod, methodMod] = await Promise.all([
+      import("@/app-shell/export-local-support-bundle"),
+      exportLocalSupportBundle(container, {
+        filePrefix: "kunai-diagnostics-report-",
+        prunePrefixes: ["kunai-diagnostics-report-", "kunai-support-bundle-"],
+      }),
+      // The form's install-method dropdown is required; prefilling it from the
+      // manifest saves the reporter a guess and keeps triage accurate.
+      import("@/services/update/install-manifest"),
+      import("@/services/update/install-method"),
+    ]);
     const installMethod =
-      (await readInstallManifest())?.method ?? detectInstallMethod({ fileExists: existsSync }).kind;
+      (await manifestMod.readInstallManifest())?.method ??
+      methodMod.detectInstallMethod({ fileExists: existsSync }).kind;
     const draft = buildIssueReportDraft({
       bundle: written.bundle,
       diagnosticsPath: written.fileName,
@@ -943,7 +751,7 @@ async function handleReportIssue(container: Container): Promise<"handled"> {
         recommendedAction: "none",
         message: `Diagnostics report bundle exported to ${written.fileName}`,
         context: {
-          ...buildSupportBundleExportDiagnosticContext(written.fileName),
+          ...bundleMod.buildSupportBundleExportDiagnosticContext(written.fileName),
           issueTitle: draft.title,
         },
       }),
@@ -1047,43 +855,38 @@ async function handleAnalytics(container: Container): Promise<"handled"> {
 }
 
 async function openUpdateShell(container: Container): Promise<void> {
-  const { getPendingRestartVersion } = await import("@/services/update/BinaryAutoUpdater");
-  const { getInstallDiagnostics } = await import("@/services/update/native-installer");
-  const { inspectInstallManifest } = await import("@/services/update/install-manifest");
-
-  const inspection = await inspectInstallManifest();
-  const manifest = inspection.status === "loaded" ? inspection.manifest : null;
-  const channel = manifest?.method ?? "unknown";
-  const config = container.config.getRaw();
-
-  const updateCheck = await container.updateService.checkForUpdate({ force: true });
-
-  if (channel === "binary" && config.autoApplyBinaryUpdates) {
-    await container.binaryAutoUpdater.runOnce({ force: true });
-  }
-
-  const pending = await getPendingRestartVersion(updateCheck.currentVersion);
-  const diagnostics = await getInstallDiagnostics();
+  const [updaterMod, installerMod, manifestMod] = await Promise.all([
+    import("@/services/update/BinaryAutoUpdater"),
+    import("@/services/update/native-installer"),
+    import("@/services/update/install-manifest"),
+  ]);
+  const [inspection, updateCheck] = await Promise.all([
+    manifestMod.inspectInstallManifest(),
+    container.updateService.checkForUpdate({ force: true }),
+  ]);
+  const autoApply = container.config.getRaw().autoApplyBinaryUpdates;
+  const channel =
+    inspection.status === "loaded" ? (inspection.manifest?.method ?? "unknown") : "unknown";
+  if (channel === "binary" && autoApply) await container.binaryAutoUpdater.runOnce({ force: true });
+  const [pending, diagnostics] = await Promise.all([
+    updaterMod.getPendingRestartVersion(updateCheck.currentVersion),
+    installerMod.getInstallDiagnostics(),
+  ]);
   const diagText = diagnostics
     .filter((d) => d.code !== "ok")
     .map((d) => d.message)
     .join(" · ");
 
-  let status: string;
-  if (pending) {
-    status = `Kunai ${pending} is ready on disk. Restart to use it (running ${updateCheck.currentVersion}).`;
-  } else if (updateCheck.status === "update-available") {
-    status = `Kunai ${updateCheck.latestVersion} is available. Current ${updateCheck.currentVersion}.`;
-  } else if (updateCheck.status === "up-to-date") {
-    status = `Kunai is up to date (${updateCheck.currentVersion}).`;
-  } else if (updateCheck.status === "error") {
-    status = `Update check failed: ${updateCheck.error ?? "unknown error"}`;
-  } else {
-    status = `Update checks are ${updateCheck.status}.`;
-  }
-
+  const status = pending
+    ? `Kunai ${pending} is ready on disk. Restart to use it (running ${updateCheck.currentVersion}).`
+    : updateCheck.status === "update-available"
+      ? `Kunai ${updateCheck.latestVersion} is available. Current ${updateCheck.currentVersion}.`
+      : updateCheck.status === "up-to-date"
+        ? `Kunai is up to date (${updateCheck.currentVersion}).`
+        : updateCheck.status === "error"
+          ? `Update check failed: ${updateCheck.error ?? "unknown error"}`
+          : `Update checks are ${updateCheck.status}.`;
   const subtitle = [status, updateCheck.guidance, diagText].filter(Boolean).join("  ·  ");
-  const autoApply = config.autoApplyBinaryUpdates;
 
   const choice = await chooseFromListShell({
     title: "Update",
@@ -1693,13 +1496,6 @@ async function handleMarkUpToEpisode(container: Container): Promise<"handled"> {
     note: `Marked ${count} episode(s) in season ${currentEpisode.season} through E${throughEpisode} as watched.`,
   });
   return "handled";
-}
-
-function resolveCurrentMediaKind(state: SessionState): MediaKind {
-  const title = state.currentTitle;
-  if (state.mode === "anime" || title?.isAnime === true) return "anime";
-  if (state.mode === "youtube") return "video";
-  return title?.type === "movie" ? "movie" : "series";
 }
 
 /** Open a Kunai app link, HTTPS share link, or compact code from the clipboard. */
@@ -2529,302 +2325,10 @@ function describeStaleness(lastActivityAt: string): string {
   return `${days} days ago`;
 }
 
-async function handlePlaylistAdd(container: Container): Promise<"handled"> {
-  const { stateManager, queueService } = container;
-  const state = stateManager.getState();
-
-  const title = state.currentTitle;
-  if (!title) {
-    stateManager.dispatch({
-      type: "SET_PLAYBACK_FEEDBACK",
-      note: "No current title to add to Up Next.",
-    });
-    return "handled";
-  }
-
-  const enqueue = () =>
-    queueService.enqueueMediaItem(
-      {
-        title: title.name,
-        mediaKind: resolveCurrentMediaKind(state),
-        contentType: title.type,
-        externalIds: title.externalIds,
-        titleId: title.id,
-        season: state.currentEpisode?.season,
-        episode: state.currentEpisode?.episode,
-      },
-      { placement: "end", source: "manual" },
-    );
-  if (container.sessionUndo) {
-    container.sessionUndo.withQueueChange("added to queue", "queue add", enqueue);
-  } else {
-    enqueue();
-  }
-
-  stateManager.dispatch({
-    type: "SET_PLAYBACK_FEEDBACK",
-    note: `Added "${title.name}" to Up Next.`,
-  });
-  return "handled";
-}
-
-async function handleQueueSeason(container: Container): Promise<"handled"> {
-  const { stateManager, queueService } = container;
-  const state = stateManager.getState();
-  const title = state.currentTitle;
-  const currentEpisode = state.currentEpisode;
-
-  if (!title || title.type !== "series" || !currentEpisode) {
-    stateManager.dispatch({
-      type: "SET_PLAYBACK_FEEDBACK",
-      note: "Select a series episode before queueing the rest of the season.",
-    });
-    return "handled";
-  }
-
-  const seasonEpisodes = await resolveSeasonEpisodesForQueue(container, title, currentEpisode);
-  const plan = planEpisodeQueue({
-    scope: { type: "current-season-remaining" },
-    currentEpisode,
-    seasonEpisodes,
-  });
-
-  if (plan.episodes.length === 0) {
-    stateManager.dispatch({
-      type: "SET_PLAYBACK_FEEDBACK",
-      note: "No remaining episodes in this season to queue.",
-    });
-    return "handled";
-  }
-
-  const mediaKind = resolveCurrentMediaKind(state);
-  const enqueueSeason = () => {
-    for (const episode of plan.episodes) {
-      queueService.enqueue({
-        title: title.name,
-        mediaKind,
-        titleId: title.id,
-        season: episode.season,
-        episode: episode.episode,
-        source: "queue-season",
-      });
-    }
-  };
-  if (container.sessionUndo) {
-    container.sessionUndo.withQueueChange(
-      `queued ${plan.episodes.length} episode(s)`,
-      "season queue",
-      enqueueSeason,
-    );
-  } else {
-    enqueueSeason();
-  }
-
-  stateManager.dispatch({
-    type: "SET_PLAYBACK_FEEDBACK",
-    note: `Queued ${plan.episodes.length} episode(s) from season ${currentEpisode.season}.`,
-  });
-  return "handled";
-}
-
-async function resolveSeasonEpisodesForQueue(
-  container: Container,
-  title: TitleInfo,
-  currentEpisode: PlaybackEpisodeInfo,
-): Promise<readonly PlaybackEpisodeInfo[] | null> {
-  const state = container.stateManager.getState();
-  if (state.mode === "anime") {
-    const provider = container.providerRegistry.get(state.provider);
-    if (!provider?.listEpisodes) return null;
-    const episodes = await provider.listEpisodes({ title });
-    if (!episodes?.length) return null;
-    return [...episodes]
-      .sort((left, right) => left.index - right.index)
-      .map((episode) => ({
-        season: currentEpisode.season,
-        episode: episode.index,
-        name: episode.name,
-      }));
-  }
-
-  const episodes = await fetchEpisodes(title.id, currentEpisode.season);
-  if (!episodes) return null;
-  return episodes.map((episode) => ({
-    season: currentEpisode.season,
-    episode: episode.number,
-    name: episode.name,
-    airDate: episode.airDate,
-    overview: episode.overview,
-  }));
-}
-
 // ─── Stats ──────────────────────────────────────────────────────────────────────
 
 async function handleStats(container: Container): Promise<"handled"> {
   const { openStatsShell } = await import("../ink-shell");
   await openStatsShell(container);
-  return "handled";
-}
-
-// ─── Sync ────────────────────────────────────────────────────────────────────────
-
-/** One phrasing for a drained batch, so connect and sync-now cannot disagree. */
-function describeSyncSummary(summary: SyncPushSummary): string {
-  if (summary.connected === 0) return "No services connected.";
-  if (summary.failed > 0) {
-    return `Sync finished with ${summary.failed} failed operation(s).${summary.failures[0] ? ` ${summary.failures[0]}` : ""}`;
-  }
-  return `Synced ${summary.succeeded} operation(s) to ${summary.connected} service${summary.connected === 1 ? "" : "s"}.`;
-}
-
-async function handleSync(container: Container): Promise<"handled"> {
-  const { syncService } = container;
-  const actionContext = buildPickerActionContext({ container, taskLabel: "Sync" });
-
-  while (true) {
-    const adapters = syncService.adapters;
-
-    type SyncAction =
-      | { type: "connect"; id: string }
-      | { type: "disconnect"; id: string }
-      | { type: "push-now" }
-      | { type: "back" };
-
-    const options: ShellOption<SyncAction>[] = [
-      ...adapters.map((adapter) => {
-        const connection = adapter.getConnection();
-        const who = connection.state === "disconnected" ? "" : (connection.username ?? "");
-        // A refused credential is offered for reconnection, not disconnection:
-        // the account is still linked, it just cannot be written to.
-        const action: SyncAction =
-          connection.state === "connected"
-            ? { type: "disconnect", id: adapter.id }
-            : { type: "connect", id: adapter.id };
-        const label =
-          connection.state === "connected"
-            ? `${adapter.displayName}  ·  connected${who ? ` as @${who}` : ""}`
-            : connection.state === "needs-reauth"
-              ? `${adapter.displayName}  ·  sign-in expired`
-              : `${adapter.displayName}  ·  not connected`;
-        return {
-          value: action,
-          label,
-          detail:
-            connection.state === "connected"
-              ? "Select to disconnect"
-              : connection.state === "needs-reauth"
-                ? "Queued changes are held until you sign in again"
-                : "Select to connect",
-        };
-      }),
-      { value: { type: "push-now" as const }, label: "Sync now" },
-      { value: { type: "back" as const }, label: "Back" },
-    ];
-
-    const connectedCount = adapters.filter((a) => a.getConnection().state === "connected").length;
-    const subtitle =
-      connectedCount > 0
-        ? `${connectedCount} service${connectedCount === 1 ? "" : "s"} connected`
-        : "No sync services connected. Select a service to link your account.";
-
-    const picked = await chooseFromListShell({
-      title: "Sync",
-      subtitle,
-      actionContext,
-      options,
-    });
-
-    if (!picked || picked.type === "back") return "handled";
-
-    if (picked.type === "push-now") {
-      // Use historyRepository directly to get HistoryProgress — no lossy adapter mapping.
-      const entries = container.historyRepository.listRecent(20);
-
-      container.stateManager.dispatch({
-        type: "SET_PLAYBACK_FEEDBACK",
-        note: `Syncing ${entries.length} entries…`,
-      });
-
-      // One call for the whole batch. The old loop pushed each entry through a
-      // per-entry compatibility path, which bypassed the outbox entirely: work
-      // that failed was simply lost instead of being retried.
-      const result = await syncService.syncNow(entries);
-
-      container.stateManager.dispatch({
-        type: "SET_PLAYBACK_FEEDBACK",
-        note:
-          result.status === "already-running"
-            ? `Sync already running; ${result.enqueued} new operation(s) remain pending.`
-            : describeSyncSummary(result.summary),
-      });
-      continue;
-    }
-
-    if (picked.type === "connect") {
-      const adapter = adapters.find((a) => a.id === picked.id);
-      if (!adapter) continue;
-      await openTrackerConnectShell(container, adapter.id);
-      continue;
-    }
-
-    if (picked.type === "disconnect") {
-      const adapter = adapters.find((a) => a.id === picked.id);
-      if (!adapter) continue;
-
-      const confirm = await chooseFromListShell({
-        title: `Disconnect ${adapter.displayName}?`,
-        subtitle: "Your local history will be kept",
-        actionContext,
-        options: [
-          { value: true, label: `Yes, disconnect ${adapter.displayName}` },
-          { value: false, label: "Cancel" },
-        ],
-      });
-
-      if (confirm) {
-        await disconnectNamedTracker(container, adapter);
-      }
-      continue;
-    }
-  }
-}
-
-async function handleSyncConnectAniList(container: Container): Promise<"handled"> {
-  await openTrackerConnectShell(container, "anilist");
-  return "handled";
-}
-
-async function handleSyncConnectTmdb(container: Container): Promise<"handled"> {
-  await openTrackerConnectShell(container, "tmdb");
-  return "handled";
-}
-
-async function handleSyncDisconnect(container: Container): Promise<"handled"> {
-  const connected = container.syncService.adapters.filter(
-    (adapter) => adapter.getConnection().state === "connected",
-  );
-  if (connected.length === 0) {
-    container.stateManager.dispatch({
-      type: "SET_PLAYBACK_FEEDBACK",
-      note: "No connected sync services to disconnect.",
-    });
-    return "handled";
-  }
-  const picked = await chooseFromListShell({
-    title: "Disconnect sync",
-    subtitle: "Choose the connected account to remove from this device",
-    actionContext: buildPickerActionContext({ container, taskLabel: "Disconnect sync" }),
-    options: connected.map((adapter) => {
-      const connection = adapter.getConnection();
-      return {
-        value: adapter.id,
-        label: `Disconnect ${adapter.displayName}`,
-        detail: connection.state === "connected" ? connection.username : undefined,
-      };
-    }),
-  });
-  const adapter = connected.find((candidate) => candidate.id === picked);
-  if (!adapter) return "handled";
-  await disconnectNamedTracker(container, adapter);
   return "handled";
 }

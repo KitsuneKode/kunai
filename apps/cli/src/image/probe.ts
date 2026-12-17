@@ -28,6 +28,14 @@ export type TerminalGraphicsSupport = {
 
 const KITTY_PLACEHOLDER_QUERY = "\x1b_Ga=q,i=31,e=T,U=1\x1b\\";
 const SIXEL_COLOR_REGISTER_QUERY = "\x1b[?1;1;0S";
+const MAX_GRAPHICS_REPLY_LENGTH = 4096;
+
+function postersDisabled(env: NodeJS.ProcessEnv): boolean {
+  return (
+    /^(0|false)$/i.test(env.KUNAI_POSTER ?? "") ||
+    env.KUNAI_IMAGE_PROTOCOL?.trim().toLowerCase() === "none"
+  );
+}
 
 function canQuerySixelColorRegisters(env: NodeJS.ProcessEnv): boolean {
   return (
@@ -82,7 +90,7 @@ export function canProbeTerminal(
 ): boolean {
   // Writing a query to a non-TTY dumps escape bytes into the user's pipe.
   if (!stdin.isTTY || !stdout.isTTY) return false;
-  if (env.KUNAI_IMAGE_PROBE && ["0", "false"].includes(env.KUNAI_IMAGE_PROBE.toLowerCase())) {
+  if (postersDisabled(env) || /^(0|false)$/i.test(env.KUNAI_IMAGE_PROBE ?? "")) {
     return false;
   }
   // CI never has a terminal worth asking, and `dumb` cannot answer.
@@ -181,16 +189,10 @@ export async function probeTerminalGraphics(
   try {
     return await new Promise<TerminalGraphicsSupport | null>((resolve) => {
       let buffer = "";
-      // The timeout and the DA1 reply race each other. Clearing the timer and
-      // detaching the listener already makes a second call unreachable in
-      // practice, but that is emergent from cleanup ordering rather than
-      // stated — an explicit latch keeps the single-settle guarantee local.
       let settled = false;
       const finish = (value: TerminalGraphicsSupport | null): void => {
         if (settled) return;
         settled = true;
-        if (timer) clearTimeout(timer);
-        if (onData) stdin.off("data", onData);
         // The `settled` latch above makes this reachable exactly once; the rule
         // is syntactic and cannot see it.
         // oxlint-disable-next-line no-multiple-resolved
@@ -200,6 +202,11 @@ export async function probeTerminalGraphics(
       let answer: TerminalGraphicsSupport | null = fallback;
       let requestedColorRegisters = false;
       onData = (chunk) => {
+        if (settled) return;
+        if (buffer.length + chunk.length > MAX_GRAPHICS_REPLY_LENGTH) {
+          finish(answer);
+          return;
+        }
         buffer += Buffer.isBuffer(chunk) ? chunk.toString("latin1") : chunk;
         // The DA1 reply terminates the exchange; replies can arrive split
         // across reads, so only settle once the terminator is present.
@@ -237,9 +244,9 @@ export async function probeTerminalGraphics(
         if (!wrapped || placeholders) finish(answer);
       };
 
-      stdin.setRawMode?.(true);
-      stdin.resume();
+      if (!wasRaw) stdin.setRawMode?.(true);
       stdin.on("data", onData);
+      stdin.resume();
 
       // A terminal that answers nothing must cost this once, not block startup.
       timer = setTimeout(() => finish(answer), options.timeoutMs ?? defaultProbeTimeoutMs());
@@ -249,9 +256,13 @@ export async function probeTerminalGraphics(
     debugImage(`Terminal graphics probe failed: ${String(error)}`);
     return fallback;
   } finally {
-    // Unconditional: a thrown probe must never strand the terminal in raw mode.
-    if (!wasRaw) stdin.setRawMode?.(false);
-    stdin.pause();
+    clearTimeout(timer);
+    if (onData) stdin.off("data", onData);
+    try {
+      if (!wasRaw) stdin.setRawMode?.(false);
+    } finally {
+      stdin.pause();
+    }
   }
 }
 
@@ -259,10 +270,8 @@ export async function probeTerminalGraphics(
 export async function initTerminalGraphicsProbe(options?: {
   readonly timeoutMs?: number;
 }): Promise<TerminalGraphicsSupport | null> {
-  const tmux =
-    process.stdin.isTTY && process.stdout.isTTY
-      ? await readTmuxGraphicsContext(process.env)
-      : undefined;
+  if (!process.stdin.isTTY || !process.stdout.isTTY || postersDisabled(process.env)) return null;
+  const tmux = await readTmuxGraphicsContext(process.env);
   const result = await probeTerminalGraphics({ ...options, tmux });
   if (result) {
     probed = result;

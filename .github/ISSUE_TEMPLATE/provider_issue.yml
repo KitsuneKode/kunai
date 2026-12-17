@@ -11,8 +11,8 @@ body:
     id: provider
     attributes:
       label: Provider ID
-      description: The provider ID shown in the source picker (e.g. `vidking`, `cineby`, `allanime`).
-      placeholder: "e.g. vidking"
+      description: The provider ID shown in the source picker (e.g. `vidlink`, `cineby`, `allanime`).
+      placeholder: "e.g. vidlink"
     validations:
       required: true
 

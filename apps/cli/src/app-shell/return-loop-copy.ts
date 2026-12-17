@@ -15,6 +15,12 @@ function localDayStart(ms: number): number {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 }
 
+const SINCE_VISIT_WEEKDAY_FORMATTER = new Intl.DateTimeFormat(undefined, { weekday: "long" });
+const SINCE_VISIT_SHORT_DATE_FORMATTER = new Intl.DateTimeFormat(undefined, {
+  month: "short",
+  day: "numeric",
+});
+
 /**
  * "since Tuesday"-style anchor for the new-since-visit strip: today /
  * yesterday / weekday inside the last week / short date beyond it.
@@ -27,13 +33,9 @@ export function formatSinceVisitDayLabel(sinceMs: number, nowMs: number): string
   if (deltaDays <= 0) return "since today";
   if (deltaDays === 1) return "since yesterday";
   if (deltaDays < 7) {
-    return `since ${new Intl.DateTimeFormat(undefined, { weekday: "long" }).format(
-      new Date(sinceMs),
-    )}`;
+    return `since ${SINCE_VISIT_WEEKDAY_FORMATTER.format(new Date(sinceMs))}`;
   }
-  return `since ${new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).format(
-    new Date(sinceMs),
-  )}`;
+  return `since ${SINCE_VISIT_SHORT_DATE_FORMATTER.format(new Date(sinceMs))}`;
 }
 
 /** The strip line itself — terse, no exclamation (kanna voice). */

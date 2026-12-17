@@ -209,9 +209,30 @@ async function fetchWatch(
   return parsed.success ? parsed.data : null;
 }
 
+function playerNetworkContext(context: ProviderRuntimeContext): ProviderRuntimeContext {
+  const probeFetch = context.fetch?.probeFetch;
+  if (!probeFetch || !context.fetch) return context;
+  const fallbackFetch = context.fetch.fetch.bind(context.fetch);
+  const boundProbe = probeFetch.bind(context.fetch);
+  return {
+    ...context,
+    fetch: {
+      ...context.fetch,
+      fetch: async (input, init) => {
+        try {
+          return await boundProbe(input, init);
+        } catch (error) {
+          if (init?.signal?.aborted || context.signal?.aborted) throw error;
+          return fallbackFetch(input, init);
+        }
+      },
+    },
+  };
+}
+
 async function createSourceSession(context: ProviderRuntimeContext): Promise<string> {
   const data = await fetchJson<{ sessionToken?: string }>(
-    context,
+    playerNetworkContext(context),
     `${API_BASE}/sources/session`,
     "source session",
     { method: "POST", body: "{}", headers: { "Content-Type": "application/json" } },
@@ -245,7 +266,7 @@ async function fetchSources(
   });
   if (input.backup) params.set("backup", "true");
   return fetchJson<AniLightSourcesPayload>(
-    context,
+    playerNetworkContext(context),
     `${API_BASE}/sources?${params.toString()}`,
     input.backup ? "backup sources" : "sources",
     { headers: { "x-source-session": input.sessionToken } },
@@ -377,24 +398,40 @@ async function fetchAnilightPayload(
   const sessionToken = await createSourceSession(context);
   const streams: MultiSourceStreamInput[] = [];
   const subtitles: MultiSourceSubtitleInput[] = [];
-  const primary = await fetchSources(context, {
-    slug: show.slug,
-    episode: requestedEpisode,
-    language: mode,
-    backup: false,
-    sessionToken,
-  });
-  collectSources(primary, { mode, backup: false, episode: requestedEpisode }, streams, subtitles);
-  try {
-    const backup = await fetchSources(context, {
+  const [primaryOutcome, backupOutcome] = await Promise.allSettled([
+    fetchSources(context, {
+      slug: show.slug,
+      episode: requestedEpisode,
+      language: mode,
+      backup: false,
+      sessionToken,
+    }),
+    fetchSources(context, {
       slug: show.slug,
       episode: requestedEpisode,
       language: mode,
       backup: true,
       sessionToken,
-    });
-    collectSources(backup, { mode, backup: true, episode: requestedEpisode }, streams, subtitles);
-  } catch (error) {
+    }),
+  ]);
+  if (primaryOutcome.status === "rejected") {
+    throw primaryOutcome.reason;
+  }
+  collectSources(
+    primaryOutcome.value,
+    { mode, backup: false, episode: requestedEpisode },
+    streams,
+    subtitles,
+  );
+  if (backupOutcome.status === "fulfilled") {
+    collectSources(
+      backupOutcome.value,
+      { mode, backup: true, episode: requestedEpisode },
+      streams,
+      subtitles,
+    );
+  } else {
+    const error = backupOutcome.reason;
     if (error instanceof ProviderHttpError && error.code === "not-found") {
       // Backup absence is normal catalog shape, not a failure of the primary row.
     } else if (!(error instanceof ProviderHttpError)) {

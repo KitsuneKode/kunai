@@ -92,8 +92,8 @@ function droppedFooterActions(
   const offered: readonly FooterAction[] = petHintPinned
     ? [...actions, { key: "/pet", label: "kanna", action: "pet" }]
     : actions;
-  const shown = selectFooterActions(offered, "detailed", columns);
-  return actions.filter((action) => !shown.includes(action));
+  const shown = new Set(selectFooterActions(offered, "detailed", columns));
+  return actions.filter((action) => !shown.has(action));
 }
 
 /**

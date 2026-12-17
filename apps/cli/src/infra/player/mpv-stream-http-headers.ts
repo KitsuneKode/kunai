@@ -231,12 +231,12 @@ export const LIVE_DEMUXER_OPTIONS = {
  * option exactly once. mpv's curl backend omits the reconnect fragment because
  * ffmpeg never consumes it there.
  */
-export const LIVE_DEMUXER_LAVF_OPTIONS =
-  "reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_delay_max=3,reconnect_max_retries=5";
-export const FAST_VOD_DEMUXER_LAVF_OPTIONS =
-  "reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_delay_max=3,reconnect_max_retries=3";
-export const BALANCED_VOD_DEMUXER_LAVF_OPTIONS =
-  "reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_delay_max=10,reconnect_max_retries=8";
+function reconnectOptions(delaySeconds: number, retries: number): string {
+  return `reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_delay_max=${delaySeconds},reconnect_max_retries=${retries}`;
+}
+export const LIVE_DEMUXER_LAVF_OPTIONS = reconnectOptions(3, 5);
+export const FAST_VOD_DEMUXER_LAVF_OPTIONS = reconnectOptions(3, 3);
+export const BALANCED_VOD_DEMUXER_LAVF_OPTIONS = reconnectOptions(10, 8);
 
 /**
  * Join `demuxer-lavf-o` fragments into one value. The protocol whitelist is placed

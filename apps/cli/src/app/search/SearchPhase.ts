@@ -26,8 +26,6 @@ import {
   prepareReplayTitleForProvider,
   continueTitleFromHistorySelection,
 } from "@/app/bootstrap/launch-entry";
-import { titleInfoFromSearchResult, videoMetaFromSearchResult } from "@/app/bootstrap/title-info";
-import { mapAnimeDiscoveryResultToProviderNative } from "@/app/discover/anime-provider-mapping";
 import { loadDiscoverResults } from "@/app/discover/discover-results";
 import { describeTrendingSource, loadDiscoverySection } from "@/app/discover/discovery-lists";
 import { loadRandomResults, loadSurpriseResults } from "@/app/discover/random-results";
@@ -42,8 +40,8 @@ import { launchCalendarContinue } from "@/app/search/calendar-continue-launch";
 import { isCalendarSearchResult, loadCalendarResults } from "@/app/search/calendar-results";
 import { detailsSheetContextFor } from "@/app/search/details-sheet-context";
 import { playTrailer } from "@/app/search/details-trailer";
-import { enrichSelectedTitleIdentity } from "@/app/search/enrich-selected-title";
 import { resolveOfflineSearchResponse } from "@/app/search/offline-search";
+import { resolvePlaybackTitleFromSearchSelection } from "@/app/search/optimistic-playback-start";
 import { prefetchBrowseEntrySelection } from "@/app/search/prefetch-browse-entry";
 import { buildSearchEmptyMessage } from "@/app/search/search-empty-message";
 import {
@@ -510,27 +508,13 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
             if (selected) {
               stateManager.dispatch({ type: "SELECT_RESULT", index: idx });
               const selectionMode = applySearchSelectionSessionRouting(container, selected);
-              const mapped = await mapAnimeDiscoveryResultToProviderNative(selected, {
-                mode: selectionMode,
-                providerId: stateManager.getState().provider,
-                animeLanguageProfile: container.config.animeLanguageProfile,
-                providerRegistry,
-                signal: context.signal,
-              });
-              const title = await enrichSelectedTitleIdentity(
-                container.catalogIdentityService,
-                titleInfoFromSearchResult(
-                  mapped,
-                  chooseSearchResultTitle(mapped, container.config.animeTitlePreference),
-                ),
+              const title = await resolvePlaybackTitleFromSearchSelection(
+                container,
+                selected,
                 selectionMode,
                 context.signal,
+                false,
               );
-              stateManager.dispatch({
-                type: "SELECT_TITLE",
-                title,
-                videoMeta: videoMetaFromSearchResult(mapped),
-              });
               return { status: "success", value: title };
             }
           }
@@ -1179,31 +1163,15 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
               const deferAnimeProviderMapping =
                 !!input && "deferAnimeProviderMapping" in input && input.deferAnimeProviderMapping;
               const selectionMode = applySearchSelectionSessionRouting(container, originalSelected);
-              const selected = deferAnimeProviderMapping
-                ? originalSelected
-                : await mapAnimeDiscoveryResultToProviderNative(originalSelected, {
-                    mode: selectionMode,
-                    providerId: stateManager.getState().provider,
-                    animeLanguageProfile: container.config.animeLanguageProfile,
-                    providerRegistry,
-                    signal: context.signal,
-                  });
               syncSelectedResultIndex(stateManager, originalSelected);
-              const title = await enrichSelectedTitleIdentity(
-                container.catalogIdentityService,
-                titleInfoFromSearchResult(
-                  selected,
-                  chooseSearchResultTitle(selected, container.config.animeTitlePreference),
-                ),
+              const menuTitle = await resolvePlaybackTitleFromSearchSelection(
+                container,
+                originalSelected,
                 selectionMode,
                 context.signal,
+                deferAnimeProviderMapping === true,
+                true,
               );
-              const menuTitle = { ...title, forceStartingMenu: true };
-              stateManager.dispatch({
-                type: "SELECT_TITLE",
-                title: menuTitle,
-                videoMeta: videoMetaFromSearchResult(selected),
-              });
               return { status: "success", value: menuTitle };
             }
 
@@ -1382,33 +1350,15 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
         const deferAnimeProviderMapping =
           !!input && "deferAnimeProviderMapping" in input && input.deferAnimeProviderMapping;
         const selectionMode = applySearchSelectionSessionRouting(container, originalSelected);
-        const selected = deferAnimeProviderMapping
-          ? originalSelected
-          : await mapAnimeDiscoveryResultToProviderNative(originalSelected, {
-              mode: selectionMode,
-              providerId: stateManager.getState().provider,
-              animeLanguageProfile: container.config.animeLanguageProfile,
-              providerRegistry,
-              signal: context.signal,
-            });
         syncSelectedResultIndex(stateManager, originalSelected);
 
-        // Convert SearchResult to TitleInfo
-        const title = await enrichSelectedTitleIdentity(
-          container.catalogIdentityService,
-          titleInfoFromSearchResult(
-            selected,
-            chooseSearchResultTitle(selected, container.config.animeTitlePreference),
-          ),
+        const title = await resolvePlaybackTitleFromSearchSelection(
+          container,
+          originalSelected,
           selectionMode,
           context.signal,
+          deferAnimeProviderMapping === true,
         );
-
-        stateManager.dispatch({
-          type: "SELECT_TITLE",
-          title,
-          videoMeta: videoMetaFromSearchResult(selected),
-        });
 
         return { status: "success", value: title };
       }

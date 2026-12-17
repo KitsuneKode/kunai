@@ -21,6 +21,7 @@ function timelineEvent(stage: string): DiagnosticEvent {
 
 describe("playback-bootstrap-presenter", () => {
   test("keeps source discovery active until resolve actually completes", () => {
+    expect(mapStartupStageToLoadingStage(null, "loading")).toBe("finding-stream");
     expect(mapStartupStageToLoadingStage("resolve-started", "loading")).toBe("finding-stream");
     expect(mapStartupStageToLoadingStage("player-ready", "loading")).toBe("starting-playback");
   });

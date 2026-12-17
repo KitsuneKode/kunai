@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-11-30T15:50:31Z"
+lastReviewed: "2026-12-17T18:42:00Z"
 ---
 
 # mpv in-process stream reconnect (persistent session)
@@ -168,17 +168,12 @@ for subtitle bookkeeping.
 ## Relationship to other recovery
 
 - **Provider refresh** (cache bust, new URL) and **Ctrl+r** in mpv remain the way to get a **fresh** resolve when the URL or lease is bad.
-- **HTTP backend selection is probed once per mpv invocation.** mpv 0.42+
-  exposes `--curl-enabled`; when that option exists and defaults on, Kunai pins
-  `--curl-enabled=yes`; mpv's own curl retry machinery then applies. In that backend the
-  old libavformat `reconnect*` keys are never consumed — measured mpv 0.42 logs
-  `Could not set AVOption reconnect=…` for direct MP4 and for HLS segments alike
-  — so emitting them would be a silent no-op plus noise. curl retries apply only
-  to seekable transfers; non-seekable transfer failure remains the job of the
-  watchdog/in-process reload path above. Older mpv builds, builds whose curl
-  backend defaults off because of the nested-IO FFmpeg bug, and failed probes
-  keep the legacy `reconnect*` lavf ladder. The local-HLS protocol whitelist is
-  backend-independent and remains.
+- **HTTP backend selection.** Kunai checks the options exposed by each mpv
+  command once per process. When curl defaults to on, Kunai pins
+  `--curl-enabled=yes` and omits the unused FFmpeg reconnect flags. Builds
+  without that default and failed probes keep the existing FFmpeg retry
+  settings. Both paths retain the local HLS protocol whitelist and the
+  watchdog described above.
 - **`keep-open=always`** is **not** used: it can suppress `end-file` and break autoplay/session hand-off. Reconnect is explicit IPC instead.
 
 ## Generations and stale work
@@ -267,6 +262,16 @@ distinct predicates in `SessionState.ts`: `isPlaybackSessionActive()` means "a
 session exists" and includes the bootstrap states `loading`/`ready`, while
 `isPlaybackTransportStarted()` means "bootstrap is over" and does not. Surfaces
 deciding whether to keep a loading presentation need the latter.
+
+Search selection announces the already-known title before provider-native
+mapping/catalog identity enrichment, and `PlaybackPhase` enters `loading` before
+dependency, catalog, or episode-choice work. The shell therefore acknowledges a
+play request with the title/provider it already knows instead of sitting silent
+through bootstrap latency. Until the startup timeline has real evidence, the
+stage rail remains at source discovery; provider, player, and buffering stages
+advance only from recorded resolve/launch/IPC milestones, never from elapsed
+time or optimism. Quality is shown only once resolve evidence selects a rung —
+the target preference is never presented as the shipped stream.
 
 ## Playback stats and UI
 

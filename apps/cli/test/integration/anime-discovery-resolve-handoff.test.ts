@@ -173,7 +173,7 @@ describe("anime discovery → resolve handoff (CLI-shaped)", () => {
       titleProviderPreferences: { "anilist:151807": "anidb" },
     });
     const providerId = container.config.getRaw().animeProvider;
-    expect(providerId).toBe("hianime");
+    expect(providerId).toBe("anilight");
     expect(container.providerRegistry.getManifest("anidb")).toBeUndefined();
     expect(container.providerRegistry.getMetadata(providerId)?.isAnimeProvider).toBe(true);
     expect(container.config.getRaw().titleProviderPreferences["anilist:151807"]).toBeUndefined();

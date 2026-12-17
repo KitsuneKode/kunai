@@ -108,22 +108,22 @@ test("fails closed on missing filter output or dependency", () => {
   expect(check(needs).exitCode).toBe(1);
 });
 
-test("main requires native, docs and analytics even without matching paths", () => {
-  expect(check(fixture(), "push").exitCode).toBe(1);
-  const needs = fixture();
+test("main honors path filters for docs-only pushes and requires agent-real-mpv on CLI pushes", () => {
+  expect(check(fixture(), "push").exitCode).toBe(0);
+  const cliPush = fixture();
+  cliPush.changes!.outputs.cli = "true";
+  expect(check(cliPush, "push").exitCode).toBe(1);
   for (const id of [
-    "analytics-postgres",
     "agent-real-mpv",
     "windows-cli",
     "windows-binary",
     "macos-cli",
     "macos-binary",
     "build-cli",
-    "checks-docs",
-    "checks-doc-coverage",
+    "build-binaries",
   ])
-    needs[id]!.result = "success";
-  expect(check(needs, "push").exitCode).toBe(0);
+    cliPush[id]!.result = "success";
+  expect(check(cliPush, "push").exitCode).toBe(0);
 });
 
 test("aggregate waits for every job and evaluates failures without running after workflow cancellation", async () => {

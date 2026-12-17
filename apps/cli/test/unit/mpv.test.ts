@@ -57,7 +57,7 @@ test("buildMpvArgs attaches full subtitle inventory during initial launch", () =
   expect(args).toContain("--ytdl=no");
   expect(args).toContain("--keep-open=no");
   expect(args).toContain("--idle=no");
-  expect(args).toContain("--force-window=immediate");
+  expect(args).toContain("--force-window=yes");
   expect(args).toContain("--resume-playback=no");
   expect(args).toContain("--autofit-larger=90%x90%");
   expect(args).toContain("--cache=yes");
@@ -208,7 +208,7 @@ test("buildMpvArgs keeps mpv alive between files for persistent autoplay chains"
 
   expect(args).toContain("--keep-open=no");
   expect(args).toContain("--idle=yes");
-  expect(args).toContain("--force-window=immediate");
+  expect(args).toContain("--force-window=yes");
 });
 
 test("shouldAbortLaunchForDefinitivePreflight aborts only before IPC takes over", () => {
