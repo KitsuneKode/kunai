@@ -368,7 +368,6 @@ describe("contract conformance", () => {
     };
 
     const modules = await Promise.all([
-      import("@kunai/providers/videasy"),
       import("@kunai/providers/vidlink"),
       import("@kunai/providers/rivestream"),
       import("@kunai/providers/movy"),

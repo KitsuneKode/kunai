@@ -227,6 +227,15 @@ describe("classifyProviderHealth", () => {
 });
 
 describe("strongestSmokeEvidence", () => {
+  test("a success flag without a positive decoded frame count is insufficient", () => {
+    for (const frames of [0, -1, 0.5, "30", null]) {
+      expect(strongestSmokeEvidence({ mpv: { ok: true, frames } })).toBe("none");
+    }
+    expect(strongestSmokeEvidence({ mpv: { ok: true }, streamReachable: true })).toBe(
+      "reachability",
+    );
+  });
+
   test("playback outranks reachability only when mpv actually decoded", () => {
     expect(
       strongestSmokeEvidence({

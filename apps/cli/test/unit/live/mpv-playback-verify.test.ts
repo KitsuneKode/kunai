@@ -27,6 +27,12 @@ describe("mpv playback verify args", () => {
     expect(args.slice(-2)).toEqual(["--", "https://cdn.example/watch/master.m3u8"]);
   });
 
+  test("invalid frame budgets cannot pass a decode check", () => {
+    for (const frames of [0, -1, 0.25, Number.NaN, Infinity]) {
+      expect(() => buildMpvPlaybackVerifyArgs({ url: "fixture.mp4", frames })).toThrow(RangeError);
+    }
+  });
+
   test("drops comma-bearing values mpv cannot represent", () => {
     const args = buildMpvPlaybackVerifyArgs({
       url: "https://cdn.example/v.m3u8",

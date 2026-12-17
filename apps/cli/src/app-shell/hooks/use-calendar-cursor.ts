@@ -5,7 +5,7 @@
 // than in state; every move here writes that ref first, then the state.
 
 import type { BrowseShellOption } from "@/app-shell/types";
-import { useCallback, useMemo, useRef, type MutableRefObject } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, type MutableRefObject } from "react";
 
 import type { CalendarDay, CalendarTypeTab } from "../calendar-ui.model";
 import { decideRowTap } from "../mouse/row-tap";
@@ -51,7 +51,9 @@ export type CalendarCursor = {
  */
 export function useCalendarCursor<T>(input: CalendarCursorInput<T>): CalendarCursor {
   const latest = useRef(input);
-  latest.current = input;
+  useLayoutEffect(() => {
+    latest.current = input;
+  });
   const previousTap = useRef<BrowseShellOption<T> | null>(null);
 
   const selectDay = useCallback((dayKey: string) => {

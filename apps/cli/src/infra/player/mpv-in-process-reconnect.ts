@@ -4,6 +4,7 @@ import type { PlayerPlaybackEvent } from "./PlayerService";
 export type InProcessReconnectTrigger =
   | "network-read-dead"
   | "video-lost"
+  | "progress"
   | "premature-eof"
   | "error";
 
@@ -14,13 +15,13 @@ export type InProcessReconnectTrigger =
  */
 export type WatchdogReconnectTrigger = Extract<
   InProcessReconnectTrigger,
-  "network-read-dead" | "video-lost"
+  "network-read-dead" | "video-lost" | "progress"
 >;
 
 export function isWatchdogReconnectTrigger(
   trigger: string | undefined,
 ): trigger is WatchdogReconnectTrigger {
-  return trigger === "network-read-dead" || trigger === "video-lost";
+  return trigger === "network-read-dead" || trigger === "video-lost" || trigger === "progress";
 }
 
 export function watchdogReconnectTrigger(

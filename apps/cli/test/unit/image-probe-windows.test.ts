@@ -64,6 +64,30 @@ describe("canProbeTerminal on Windows", () => {
 });
 
 describe("probeTerminalGraphics", () => {
+  test("releases the reply listener when writing the query fails", async () => {
+    const stdin = new FakeStdin();
+    const stdout = {
+      isTTY: true,
+      write() {
+        throw new Error("terminal closed");
+      },
+    };
+    expect(await probeTerminalGraphics({ stdin, stdout, env: { TERM: "xterm" } })).toBeNull();
+    expect(stdin.listenerCount("data")).toBe(0);
+    expect(stdin.rawModeCalls).toEqual([true, false]);
+  });
+
+  test("bounds a malformed reply and releases the terminal", async () => {
+    const stdin = new FakeStdin();
+    const stdout = fakeStdout();
+    const result = probeTerminalGraphics({ stdin, stdout, env: { TERM: "xterm" } });
+    stdin.emit("data", "x".repeat(3072));
+    stdin.emit("data", "y".repeat(2048));
+    expect(await result).toBeNull();
+    expect(stdin.rawModeCalls).toEqual([true, false]);
+    expect(stdin.listenerCount("data")).toBe(0);
+  });
+
   test("queries color registers after xterm affirms Sixel in DA1", async () => {
     const stdin = new FakeStdin();
     const writes: string[] = [];

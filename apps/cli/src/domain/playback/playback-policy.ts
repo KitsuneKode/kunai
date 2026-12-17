@@ -66,7 +66,7 @@ export function getCompletionThresholdSeconds(
   timing?: PlaybackTimingMetadata | null,
   thresholdMode: QuitNearEndThresholdMode = "credits-or-90-percent",
 ): number {
-  if (duration <= 0) return 0;
+  if (!Number.isFinite(duration) || duration <= 0) return 0;
 
   if (thresholdMode === "seconds-only") {
     return Math.max(0, duration - 5);
@@ -98,7 +98,9 @@ export function didPlaybackReachCompletionThreshold(
       : result.watchedSeconds;
 
   return (
+    Number.isFinite(result.duration) &&
     result.duration > 0 &&
+    Number.isFinite(watchedSeconds) &&
     watchedSeconds > 0 &&
     watchedSeconds >= getCompletionThresholdSeconds(result.duration, timing, thresholdMode)
   );
@@ -195,10 +197,12 @@ function normalizedCatalogAirDate(airDate: string | undefined): string | null {
   return trimmed.length > 0 ? trimmed : null;
 }
 
+const CATALOG_AIR_DATE_FORMATTER = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+
 export function formatCatalogAirDateLabel(airDate: string): string {
   const t = new Date(airDate).getTime();
   if (Number.isNaN(t)) return airDate;
-  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(t);
+  return CATALOG_AIR_DATE_FORMATTER.format(t);
 }
 
 async function resolveCatalogUpcomingNext(

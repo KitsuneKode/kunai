@@ -1,17 +1,19 @@
 {
-  "version": "0.4.0",
-  "cliVersion": "0.4.0",
+  "version": "0.4.1",
+  "cliVersion": "0.4.1",
   "commandCount": 85,
   "providerIds": [
     "vidlink",
     "vidrock",
     "rivestream",
+    "moanatv",
     "movy",
     "vidbolt",
     "filesun",
     "hianime",
     "miruro",
     "animegg",
+    "animeonsen",
     "kickassanime",
     "anilight",
     "anidap",
@@ -62,6 +64,20 @@
       "mediaKinds": ["movie", "series"],
       "capabilities": ["source-resolve", "subtitle-resolve", "multi-source", "quality-ranked"],
       "notes": ["Bypasses Playwright entirely by generating the 32-bit MurmurHash signature natively in Node.js."]
+    },
+    {
+      "id": "moanatv",
+      "displayName": "MoanaTV",
+      "description": "4K HDR10 and multi-audio movies and series through MoanaTV direct multi-server HLS",
+      "domain": "moanatv.live",
+      "recommended": true,
+      "mediaKinds": ["movie", "series"],
+      "capabilities": ["source-resolve", "subtitle-resolve", "quality-ranked"],
+      "notes": [
+        "FMHY-starred multi-server 4K/HDR10 and multi-audio movie/TV backend.",
+        "Fetches signed server tokens via /api/v/l with /api/rivestream Citadel fallback.",
+        "Local HTTP only: no browser, credentials, or relay."
+      ]
     },
     {
       "id": "movy",
@@ -180,6 +196,20 @@
         "No Cloudflare challenge on any of the four documents; the four HTML documents need no referer.",
         "A title found in another catalog is matched against /search/?q= by name — title and alt titles, exactly one hit — and the slug is remembered on the title bridge. `title.id` is never trusted as a slug: AnimeGG slugs are plain kebab, so a same-shaped id from elsewhere (or AniList's numeric 21) would reach /series/<id>. Alt titles are split on both `,` and `;` — Frieren's English name sits after a semicolon.",
         "The STREAM does need one. Without a referer the CDN refuses the hand-off and mpv writes no frame; with the episode page as referer it plays. animegg.org 302s either way, so a status check on the /play URL cannot see this — only the player can."
+      ]
+    },
+    {
+      "id": "animeonsen",
+      "displayName": "AnimeOnsen",
+      "description": "Anime through AnimeOnsen's original self-hosted v4 JSON API, MPEG-DASH, and native ASS softsubs",
+      "domain": "animeonsen.xyz",
+      "recommended": true,
+      "mediaKinds": ["anime"],
+      "capabilities": ["search", "episode-list", "source-resolve", "subtitle-resolve", "quality-ranked"],
+      "notes": [
+        "Self-hosted anime origin independent of HiAnime/Anidap/AllAnime mirrors.",
+        "Pure JSON v4 search & video endpoints verified against MAL identity.",
+        "Ships direct MPEG-DASH manifests and multi-language native ASS softsubs."
       ]
     },
     {
@@ -1548,16 +1578,35 @@
     }
   ],
   "providerDefaults": {
-    "revision": 13,
+    "revision": 16,
     "series": {
       "defaultProvider": "vidlink",
-      "fallbackPriority": ["movy", "rivestream", "vidrock", "vidbolt", "filesun"],
-      "order": ["vidlink", "movy", "rivestream", "vidrock", "vidbolt", "filesun"]
+      "fallbackPriority": ["moanatv", "vidbolt", "movy", "vidrock", "rivestream", "filesun"],
+      "order": ["vidlink", "moanatv", "vidbolt", "movy", "vidrock", "rivestream", "filesun"]
     },
     "anime": {
-      "defaultProvider": "hianime",
-      "fallbackPriority": ["kickassanime", "animegg", "miruro", "anilight", "anidap", "animeparadise", "allanime"],
-      "order": ["hianime", "kickassanime", "animegg", "miruro", "anilight", "anidap", "animeparadise", "allanime"]
+      "defaultProvider": "anilight",
+      "fallbackPriority": [
+        "hianime",
+        "kickassanime",
+        "animegg",
+        "animeonsen",
+        "anidap",
+        "animeparadise",
+        "allanime",
+        "miruro"
+      ],
+      "order": [
+        "anilight",
+        "hianime",
+        "kickassanime",
+        "animegg",
+        "animeonsen",
+        "anidap",
+        "animeparadise",
+        "allanime",
+        "miruro"
+      ]
     },
     "youtube": {
       "defaultProvider": "youtube",

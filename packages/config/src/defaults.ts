@@ -40,31 +40,28 @@ export const DEFAULT_YOUTUBE_EXTRACTOR_ARGS = "youtube:player_client=visionos,we
 
 export const DEFAULT_CONFIG: KitsuneConfig = {
   defaultMode: "series",
-  // Series automatic lane: VidLink leads. Videasy is retired from the
-  // production roster after its operator shutdown and repeated zero-evidence
-  // live audits; the module remains only for fixtures and historical ids.
+  // Series automatic lane: VidLink leads. Videasy was retired from the
+  // production roster in revision 15 after its stream deployment shut down;
+  // the catalog mirrors are metadata infrastructure, not the scraper.
   provider: "vidlink",
   // HiAnime leads the anime lane. AniDB was removed from the production roster
   // when anidb.app began redirecting to an unrelated site (HTTP 302 to
   // anilab.so, 2026-10-24); ani-cli had already moved to HiAnime (c99221d).
   // The package remains for fixtures and historic ids — not live resolve.
-  animeProvider: "hianime",
+  // Revision 16 moves the lane default to AniLight. HiAnime is the richer
+  // residential provider but now Cloudflare-blocks datacenter egress
+  // structurally (the 2026-12-17 release signoff failed its anime lane from
+  // GitHub runners twice while passing every lane residentially), and users
+  // behind filtered networks — VPNs, corporate egress, some ISPs — share that
+  // vantage shape. AniLight resolved and probed from every vantage in the
+  // same sweeps with full sub+dub coverage. HiAnime stays first fallback, so
+  // networks that reach it keep its depth.
+  animeProvider: "anilight",
   youtubeProvider: "youtube",
   // `createProviderPrioritySnapshot` prepends `provider` to this array, so it
-  // holds the *rest* of the order — not the lane default. Rivestream leads the
-  // rest (twelve-service local cycle behind the shared resolve gate, so one
-  // dead mirror costs a candidate, not the lane); VidRock follows (multi-lane
-  // AES-GCM payloads behind the direct-stream gate). Movy is named explicitly
-  // ahead of the degraded pair. Videasy no longer appears here: revision 13
-  // retires it rather than keeping a dead upstream in automatic fallback.
-  // Revision 8 (2026-11-26 live runs, two each): Movy resolved and streamed;
-  // Rivestream timed out and VidRock's streams answered 502 every time, so Movy
-  // now follows VidLink and the failing pair sits behind it. Revision 9 appends
-  // VidBolt at the end until future live sweeps earn promotion.
-  // Revision 10 appends FileSuN (verified on the 2026-11-27 intake: direct
-  // *.vmpx.online HLS behind Atlantic's public lookup) as another tail
-  // fallback until future live sweeps earn promotion.
-  providerPriority: ["movy", "rivestream", "vidrock", "vidbolt", "filesun"],
+  // holds the *rest* of the order — not the lane default. Revision 15 retires
+  // Videasy; the remaining order keeps the Revision 14 verified fallbacks ahead of the tail.
+  providerPriority: ["moanatv", "vidbolt", "movy", "vidrock", "rivestream", "filesun"],
   // Ordering, not an allowlist: every registered anime module stays reachable.
   // `createProviderPrioritySnapshot` prepends `animeProvider`, so this array
   // holds the *rest* of the order and must not repeat the lane default.
@@ -82,13 +79,14 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   // profile still bootstrapped, and the catalog still loaded, but stream
   // resolution stopped at a CAPTCHA before any probed stream.
   animeProviderPriority: [
+    "hianime",
     "kickassanime",
     "animegg",
-    "miruro",
-    "anilight",
+    "animeonsen",
     "anidap",
     "animeparadise",
     "allanime",
+    "miruro",
   ],
   // Bump alongside any lane-default change above; see `providerDefaultsRevision`.
   // Revision 3 leads with VidLink + HiAnime and covers both lanes.
@@ -102,8 +100,12 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   // Revision 10 appends FileSuN to the series tail; the anime lane is unchanged.
   // Revision 11 appends AnimeParadise to the anime tail; the series lane is unchanged.
   // Revision 12 moves AllManga to the end of the anime fallback order.
-  // Revision 13 retires Videasy from production and drops it from shipped defaults.
-  providerDefaultsRevision: 13,
+  // Revision 15 retires Videasy from production and drops it from shipped defaults.
+  // Revision 16 moves the anime lane default to AniLight (see above), leads
+  // the fallback tail with HiAnime, re-promotes KickAssAnime behind it after
+  // the redirect-rotation fix, and demotes captcha-gated AllAnime and
+  // blackholed Miruro to the tail.
+  providerDefaultsRevision: 16,
   disabledProviders: [],
   stremioAddons: [],
   experimentalStremioAddons: false,

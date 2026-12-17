@@ -213,43 +213,14 @@ Filters stack in one structured state. Unsupported filters are reported as local
 
 ## Environment
 
-| Var                           | Effect                                                                                          |
-| ----------------------------- | ----------------------------------------------------------------------------------------------- |
-| `KITSUNE_DEBUG=1`             | Enable redacted structured debug logs on stderr, without logs.txt                               |
-| `KUNAI_DISCORD_CLIENT_ID`     | Discord application id for optional `presenceProvider: "discord"`                               |
-| `KUNAI_VIDEASY_SESSION_TOKEN` | Lab-only Videasy session token for `.reference/experiments` harnesses (retired from production) |
-| `KUNAI_RELAY_BASE_URL`        | Optional user-owned provider RPC relay base URL for metadata APIs                               |
-| `KUNAI_RELAY_TOKEN`           | Bearer token required for an internet-hosted provider relay                                     |
+| Var                       | Effect                                                            |
+| ------------------------- | ----------------------------------------------------------------- |
+| `KITSUNE_DEBUG=1`         | Enable redacted structured debug logs on stderr, without logs.txt |
+| `KUNAI_DISCORD_CLIENT_ID` | Discord application id for optional `presenceProvider: "discord"` |
+| `KUNAI_RELAY_BASE_URL`    | Optional user-owned provider RPC relay base URL for metadata APIs |
+| `KUNAI_RELAY_TOKEN`       | Bearer token required for an internet-hosted provider relay       |
 
-Videasy is retired from production. The lab harnesses under
-`.reference/experiments` still exercise it, and they read a session token only
-from the `KUNAI_VIDEASY_SESSION_TOKEN` environment variable — there is no
-`/settings` path for it anymore. The harness does not try to bypass browser
-challenges or solve Turnstile automatically; `videasyAppId` is `bc-frontend`
-(Cineplay/Bitcine) unless a config predating the retirement pins `vidking`.
-
-**Mint a session (one-time, then reuse across episodes)**
-
-```sh
-cd .reference/experiments
-bun run videasy:mint tv 61700 1 3   # opens bitcine.tv; complete Turnstile if prompted
-```
-
-From a fresh clone, run `bun run experiments:install` once at the repo root before
-using `.reference/experiments` scripts.
-
-Or from DevTools while [bitcine.tv](https://www.bitcine.tv) playback works:
-
-1. Network → filter `auth/session` or `sources-with-title`
-2. Copy `token` from the **200** `POST https://api.videasy.net/auth/session` JSON body, **or** the `x-session-token` request header on `sources-with-title`
-3. Export the token for the lab harness: `export KUNAI_VIDEASY_SESSION_TOKEN=…` (Videasy is retired from production — the token only feeds `.reference/experiments` workflows now; `videasyAppId` defaults to `bc-frontend` for Cineplay/Bitcine, or `vidking` for vidking.net)
-
-Verify the API gate (no token → blocked):
-
-```sh
-curl -sS "https://api.videasy.net/mb-flix/sources-with-title?tmdbId=61700&mediaType=tv&seasonId=1&episodeId=3&title=test"
-# {"error":"session_missing"}
-```
+Videasy and VidKing are retired. No session token or browser setup is required.
 
 ### Provider Geo Relay
 

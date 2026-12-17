@@ -6,7 +6,7 @@ import {
   resolveProviderTitleIdentity,
   type ProviderCatalogIdentity,
 } from "@kunai/core";
-import { normalizeLegacyVideasySourceId, resolveAnimeAudioIntent } from "@kunai/providers";
+import { resolveAnimeAudioIntent } from "@kunai/providers";
 import type {
   EpisodeIdentity,
   MediaKind,
@@ -143,7 +143,7 @@ function adaptResolveLane(args: {
 function normalizeOptionalId(value: string | undefined): string | undefined {
   const normalized = value?.trim();
   if (!normalized) return undefined;
-  return normalizeLegacyVideasySourceId(normalized);
+  return normalized;
 }
 
 function normalizeQualityPreference(value: string | undefined): string | undefined {

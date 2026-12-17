@@ -404,7 +404,7 @@ describe("ConfigService.save debounce", () => {
     };
     const service = await ConfigServiceImpl.load(store, vault);
 
-    await service.update({ provider: "vidking" });
+    await service.update({ provider: "movy" });
     const pending = service.save();
     await service.flushPending();
     await pending;

@@ -131,6 +131,55 @@ const INHERITED_ANIME_DEFAULTS: readonly {
       ["kickassanime", "animegg", "miruro", "allanime", "anilight", "anidap", "animeparadise"],
     ],
   },
+  {
+    revision: 12,
+    animeProvider: "hianime",
+    priorities: [
+      ["kickassanime", "animegg", "miruro", "anilight", "anidap", "animeparadise", "allanime"],
+    ],
+  },
+  {
+    revision: 13,
+    animeProvider: "hianime",
+    priorities: [
+      ["allanime", "anilight", "animegg", "kickassanime", "anidap", "animeparadise", "miruro"],
+    ],
+  },
+  // Revisions 14 and 15 touched the series lane; the anime pair on disk is the
+  // revision-13 lead with AnimeOnsen inserted. Neither shipped in a release
+  // before revision 16, but dev builds wrote it.
+  {
+    revision: 14,
+    animeProvider: "hianime",
+    priorities: [
+      [
+        "allanime",
+        "anilight",
+        "animeonsen",
+        "animegg",
+        "kickassanime",
+        "anidap",
+        "animeparadise",
+        "miruro",
+      ],
+    ],
+  },
+  {
+    revision: 15,
+    animeProvider: "hianime",
+    priorities: [
+      [
+        "allanime",
+        "anilight",
+        "animeonsen",
+        "animegg",
+        "kickassanime",
+        "anidap",
+        "animeparadise",
+        "miruro",
+      ],
+    ],
+  },
 ];
 
 export function shouldMigrateInheritedAnimeDefaults(loaded: Partial<KitsuneConfig>): boolean {
@@ -214,13 +263,23 @@ const INHERITED_SERIES_DEFAULTS: readonly {
     provider: "vidlink",
     priorities: [["movy", "rivestream", "vidrock", "videasy", "vidbolt"]],
   },
-  // Revision 10 shipped the FileSuN tail. Revision 11 changes only the anime
-  // lane, so this pair still migrates.
+  // Revision 10 shipped the FileSuN tail. Revisions 11-12 changed only the
+  // anime lane, so this pair still migrates.
   ...[10, 11, 12].map((revision) => ({
     revision,
     provider: "vidlink",
     priorities: [["movy", "rivestream", "vidrock", "videasy", "vidbolt", "filesun"]],
   })),
+  {
+    revision: 13,
+    provider: "vidlink",
+    priorities: [["vidbolt", "movy", "vidrock", "rivestream", "filesun", "videasy"]],
+  },
+  {
+    revision: 14,
+    provider: "vidlink",
+    priorities: [["moanatv", "vidbolt", "movy", "vidrock", "rivestream", "filesun", "videasy"]],
+  },
 ];
 
 /**

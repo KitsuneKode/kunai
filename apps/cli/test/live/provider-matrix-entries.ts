@@ -13,7 +13,7 @@ const mpvPlayback = (provider: string): readonly string[] => [
   provider,
 ];
 
-export const PROVIDER_MATRIX_ENTRIES: readonly ProviderMatrixEntry[] = [
+export const PRODUCTION_PROVIDER_MATRIX: readonly ProviderMatrixEntry[] = [
   {
     provider: "rivestream",
     command: ["bun", "-e", "await import('./test/live/rivestream-breakingbad.smoke.ts')"],
@@ -35,6 +35,13 @@ export const PROVIDER_MATRIX_ENTRIES: readonly ProviderMatrixEntry[] = [
     media: "movie",
     fixture: "Inception (TLS-gated lanes)",
     playbackFixture: "Fight Club (TLS-gated lanes)",
+  },
+  {
+    provider: "moanatv",
+    command: ["bun", "test/live/provider-batch1.smoke.ts", "moanatv"],
+    playbackCommand: mpvPlayback("moanatv"),
+    media: "movie",
+    fixture: "Fight Club (TMDB 550, 4K HDR10/multi-audio)",
   },
   {
     provider: "movy",
@@ -67,7 +74,7 @@ export const PROVIDER_MATRIX_ENTRIES: readonly ProviderMatrixEntry[] = [
   },
   {
     provider: "miruro",
-    command: ["bun", "-e", "await import('./test/live/miruro-demonslayer.smoke.ts')"],
+    command: ["bun", "test/live/miruro-demonslayer.smoke.ts"],
     playbackCommand: mpvPlayback("miruro"),
     media: "anime",
     fixture: "One Piece E1159",
@@ -101,6 +108,13 @@ export const PROVIDER_MATRIX_ENTRIES: readonly ProviderMatrixEntry[] = [
     fixture: "One Piece E01",
   },
   {
+    provider: "animeonsen",
+    command: ["bun", "test/live/provider-batch1.smoke.ts", "animeonsen"],
+    playbackCommand: mpvPlayback("animeonsen"),
+    media: "anime",
+    fixture: "Frieren (MAL 52991, DASH + ASS softsubs)",
+  },
+  {
     provider: "animeparadise",
     command: ["bun", "test/live/provider-batch1.smoke.ts", "animeparadise"],
     playbackCommand: mpvPlayback("animeparadise"),
@@ -109,7 +123,7 @@ export const PROVIDER_MATRIX_ENTRIES: readonly ProviderMatrixEntry[] = [
   },
   {
     provider: "allanime",
-    command: ["bun", "-e", "await import('./test/live/allanime-demonslayer.smoke.ts')"],
+    command: ["bun", "test/live/allanime-demonslayer.smoke.ts"],
     playbackCommand: mpvPlayback("allanime"),
     media: "anime",
     fixture: "Kimetsu no Yaiba E01",

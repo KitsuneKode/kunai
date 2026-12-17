@@ -3,7 +3,7 @@
  *
  * Usage — one provider per run. Every production provider has a fixture here so
  * the matrix can ask for decode evidence across the whole roster:
- *   bun run test:live:mpv videasy
+ *   bun run test:live:mpv moanatv
  *   bun run test:live:mpv hianime
  *   bun run test:live:mpv youtube
  *
@@ -11,8 +11,7 @@
  * headless mpv (`--vo=null --ao=null --frames=30`), 20s deadline. Prints one
  * redacted JSON line: no stream URLs, cookies, or /tmp paths.
  */
-import type { TitleInfo } from "@/domain/types";
-
+import { MPV_PLAYBACK_FIXTURES as FIXTURES } from "./mpv-playback-fixtures";
 import {
   buildMpvPlaybackVerifyArgs,
   redactMpvArgsForLog,
@@ -31,7 +30,9 @@ const profile = createProviderSmokeProfile("mpv-playback");
 const args = directSmokeArgs();
 const providerId = (args[0] ?? "vidlink").toLowerCase();
 function mpvFrameBudget(): number {
-  return Number(process.env.KUNAI_MPV_FRAMES ?? "30") || 30;
+  const frames = Number(process.env.KUNAI_MPV_FRAMES ?? "30");
+  if (!Number.isSafeInteger(frames) || frames < 1) throw new RangeError("Invalid KUNAI_MPV_FRAMES");
+  return frames;
 }
 
 function mpvOnPath(): boolean {
@@ -39,183 +40,6 @@ function mpvOnPath(): boolean {
 }
 
 const frames = mpvFrameBudget();
-
-type MpvFixture = {
-  title: TitleInfo;
-  mode: "series" | "anime" | "youtube";
-  season?: number;
-  episode?: number;
-};
-
-const FIXTURES = new Map<string, MpvFixture>([
-  [
-    "videasy",
-    {
-      title: { id: "299167", type: "series", name: "Dutton Ranch" },
-      mode: "series",
-      season: 1,
-      episode: 1,
-    },
-  ],
-  [
-    "rivestream",
-    {
-      title: { id: "1396", type: "series", name: "Breaking Bad" },
-      mode: "series",
-      season: 1,
-      episode: 1,
-    },
-  ],
-  [
-    "vidlink",
-    {
-      title: { id: "27205", type: "movie", name: "Inception" },
-      mode: "series",
-    },
-  ],
-  [
-    "vidrock",
-    {
-      title: { id: "550", type: "movie", name: "Fight Club" },
-      mode: "series",
-    },
-  ],
-  [
-    "movy",
-    {
-      title: { id: "550", type: "movie", name: "Fight Club" },
-      mode: "series",
-    },
-  ],
-  [
-    "vidbolt",
-    {
-      title: { id: "550", type: "movie", name: "Fight Club" },
-      mode: "series",
-    },
-  ],
-  [
-    "filesun",
-    {
-      title: { id: "550", type: "movie", name: "Fight Club", year: "1999" },
-      mode: "series",
-    },
-  ],
-  [
-    "hianime",
-    {
-      title: { id: "naruto-1335", type: "series", name: "Naruto", isAnime: true },
-      mode: "anime",
-      season: 1,
-      episode: 1,
-    },
-  ],
-  [
-    "miruro",
-    {
-      title: {
-        id: "anilist:21",
-        type: "series",
-        name: "One Piece",
-        isAnime: true,
-        externalIds: { anilistId: "21" },
-      },
-      mode: "anime",
-      season: 1,
-      episode: 1159,
-    },
-  ],
-  [
-    "animegg",
-    {
-      title: { id: "animegg:naruto", type: "series", name: "Naruto", isAnime: true },
-      mode: "anime",
-      season: 1,
-      episode: 1,
-    },
-  ],
-  [
-    "kickassanime",
-    {
-      title: { id: "kickassanime:naruto", type: "series", name: "Naruto", isAnime: true },
-      mode: "anime",
-      season: 1,
-      episode: 1,
-    },
-  ],
-  [
-    "anilight",
-    {
-      title: {
-        id: "anilist:21",
-        type: "series",
-        name: "One Piece",
-        isAnime: true,
-        externalIds: { anilistId: "21" },
-      },
-      mode: "anime",
-      season: 1,
-      episode: 1,
-    },
-  ],
-  [
-    "anidap",
-    {
-      title: {
-        id: "anilist:21",
-        type: "series",
-        name: "One Piece",
-        isAnime: true,
-        externalIds: { anilistId: "21" },
-      },
-      mode: "anime",
-      season: 1,
-      episode: 1,
-    },
-  ],
-  [
-    "animeparadise",
-    {
-      title: {
-        id: "anilist:154587",
-        type: "series",
-        name: "Frieren: Beyond Journey’s End",
-        year: "2023",
-        isAnime: true,
-        externalIds: { anilistId: "154587" },
-      },
-      mode: "anime",
-      season: 1,
-      episode: 1,
-    },
-  ],
-  [
-    "allanime",
-    {
-      title: {
-        id: "SJms742bSTrcyJZay",
-        type: "series",
-        name: "Kimetsu no Yaiba",
-        isAnime: true,
-      },
-      mode: "anime",
-      season: 1,
-      episode: 1,
-    },
-  ],
-  [
-    "youtube",
-    {
-      title: {
-        id: "youtube:jNQXAC9IVRw",
-        type: "movie",
-        name: "Me at the zoo",
-        externalIds: { youtubeId: "jNQXAC9IVRw" },
-      },
-      mode: "youtube",
-    },
-  ],
-]);
 
 const fixture = FIXTURES.get(providerId);
 if (!fixture) {
@@ -257,6 +81,12 @@ if (!container.providerRegistry.get(providerId)) {
   process.exit(1);
 }
 
+const language =
+  fixture.mode === "anime"
+    ? container.config.animeLanguageProfile
+    : fixture.mode === "youtube"
+      ? container.config.youtubeLanguageProfile
+      : container.config.seriesLanguageProfile;
 let resolveError: Error | null = null;
 const resolved = await resolveProviderSmokeStream({
   container,
@@ -267,8 +97,8 @@ const resolved = await resolveProviderSmokeStream({
     ...(fixture.season && fixture.episode
       ? { episode: { season: fixture.season, episode: fixture.episode } }
       : null),
-    audioPreference: container.config.seriesLanguageProfile.audio,
-    subtitlePreference: container.config.seriesLanguageProfile.subtitle,
+    audioPreference: language.audio,
+    subtitlePreference: language.subtitle,
   },
 }).catch((error) => {
   resolveError = error instanceof Error ? error : new Error(String(error));

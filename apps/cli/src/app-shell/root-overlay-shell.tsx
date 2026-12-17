@@ -8,8 +8,6 @@ import {
   playbackIntentFromMediaItem,
 } from "@/app/playback/notification-media-session";
 import type { Container } from "@/container";
-import type { HistoryReleaseSignal } from "@/domain/continuation/history-bucket";
-import type { ContinueHistoryRelease } from "@/domain/continuation/history-reconciliation";
 import type { LocalTitleMatch } from "@/domain/palette/local-title-index";
 import { sortByFavorites, toggleFavoriteSource } from "@/domain/playback/source-name";
 import {
@@ -30,15 +28,8 @@ import { isPlaybackSessionActive, type SessionState } from "@/domain/session/Ses
 import { countLabel, truncateLine } from "@/domain/text-display";
 import type { SearchResult } from "@/domain/types";
 import { openExternalUrlAndWait } from "@/infra/shell/open-external-url";
-import { projectionFromViewDecision } from "@/services/continuation/continuation-policy";
 import type { ContinueSourcePreference } from "@/services/continuation/continuation-source";
-import { continuationSignalsForHistoryEntry } from "@/services/continuation/history-continuation-signals";
-import {
-  historyContentType,
-  isFinished,
-  readLatestHistoryByTitle,
-} from "@/services/continuation/history-progress";
-import { continueReleaseFromProjection } from "@/services/continuation/release-next-episode";
+import { isFinished, readLatestHistoryByTitle } from "@/services/continuation/history-progress";
 import { buildUiDiagnosticEvent } from "@/services/diagnostics/diagnostic-event-helpers";
 import { readCatalogBoundsForHistoryEntries } from "@/services/history-metadata/history-catalog-seed";
 import { createContainerMediaActionRouter } from "@/services/media-actions/create-container-media-action-router";
@@ -66,6 +57,13 @@ import { cancelAllRootOverlays, cancelRootOverlay } from "./cancel-root-overlay"
 import { resolveCommandContext, resolveCommands } from "./commands";
 import { diagnosticsVisibleRows } from "./diagnostics-dashboard-model";
 import { useOfflineMode } from "./offline-mode-context";
+import {
+  findDiagnosticsSpanIdNearScroll,
+  HELP_SCOPE_LABELS,
+  readCachedHistoryNextReleases,
+  readCachedHistoryProjections,
+  readCachedHistoryReleaseSignals,
+} from "./root-overlay-history-projections";
 import { sanitizeTerminalText } from "./shell-text";
 import { describeUnmanagedUpdate } from "./update-notification-copy";
 
@@ -132,7 +130,7 @@ import {
   type HistoryTypeFilter,
 } from "./history-view";
 import { routeOverlayInput } from "./input-router";
-import { helpSectionsForScope, type KeyScope } from "./keybindings";
+import { helpSectionsForScope } from "./keybindings";
 import {
   getOverlayContentViewport,
   getOverlayHostChromeRows,
@@ -263,22 +261,6 @@ export { buildHelpTabRows, HELP_TABS, helpTabRows, HelpShell } from "./help-shel
 /** Stable empty favorites reference for non-tracks overlays (keeps effect deps referentially stable). */
 const EMPTY_TRACKS_FAVORITES: readonly string[] = [];
 
-/** Human-readable scope labels for the help overlay header. */
-const HELP_SCOPE_LABELS = {
-  global: "global",
-  editing: "editing",
-  browse: "browse",
-  search: "search",
-  loading: "loading",
-  library: "library",
-  player: "playing",
-  postPlayback: "post-play",
-  stats: "stats",
-  queue: "queue",
-  history: "history",
-  notifications: "notifications",
-} satisfies Record<KeyScope, string>;
-
 function wrapOverlayLayout(
   layout: OverlayLayoutValue,
   node: ReactNode,
@@ -293,133 +275,6 @@ function wrapOverlayLayout(
       </PaletteTitleMatchesProvider>
     </OverlayLayoutProvider>
   );
-}
-
-/** Prefer the span header at scrollIndex; otherwise the nearest header above. */
-function findDiagnosticsSpanIdNearScroll(
-  lines: readonly { readonly spanId?: string }[],
-  scrollIndex: number,
-): string | null {
-  if (lines.length === 0) return null;
-  const start = Math.max(0, Math.min(scrollIndex, lines.length - 1));
-  for (let i = start; i >= 0; i -= 1) {
-    const spanId = lines[i]?.spanId;
-    if (spanId) return spanId;
-  }
-  for (let i = start + 1; i < lines.length; i += 1) {
-    const spanId = lines[i]?.spanId;
-    if (spanId) return spanId;
-  }
-  return null;
-}
-
-function readCachedHistoryNextReleases(
-  entries: ReadonlyArray<[string, RootHistorySelection["entry"]]>,
-  cachedProgress: ReadonlyMap<
-    string,
-    import("@/services/storage/storage-read-models").ReleaseProgressProjection
-  >,
-): NonNullable<HistoryPickerOptionsContext["nextReleases"]> {
-  const releases = new Map<string, ContinueHistoryRelease>();
-  for (const [titleId, entry] of entries) {
-    const release = continueReleaseFromProjection(cachedProgress.get(titleId), entry);
-    if (release) releases.set(titleId, release);
-  }
-  return releases;
-}
-
-function readCachedHistoryReleaseSignals(
-  entries: ReadonlyArray<[string, RootHistorySelection["entry"]]>,
-  cachedProgress: ReadonlyMap<
-    string,
-    import("@/services/storage/storage-read-models").ReleaseProgressProjection
-  >,
-): NonNullable<HistoryPickerOptionsContext["releaseSignals"]> {
-  const signals = new Map<string, HistoryReleaseSignal>();
-  for (const [titleId] of entries) {
-    const projection = cachedProgress.get(titleId);
-    if (!projection) continue;
-    signals.set(titleId, {
-      status: projection.status,
-      newEpisodeCount: projection.newEpisodeCount,
-      latestKnownReleaseAt: projection.latestKnownReleaseAt ?? null,
-      latestAiredEpisode: projection.latestAiredEpisode ?? null,
-    });
-  }
-  return signals;
-}
-
-function readCachedHistoryProjections(
-  entries: ReadonlyArray<[string, RootHistorySelection["entry"]]>,
-  container: Container,
-  cachedProgress: ReadonlyMap<
-    string,
-    import("@/services/storage/storage-read-models").ReleaseProgressProjection
-  >,
-  catalogBounds: ReadonlyMap<
-    string,
-    import("@/domain/continuation/catalog-episode-bounds").CatalogEpisodeBounds
-  >,
-): NonNullable<HistoryPickerOptionsContext["projections"]> {
-  const titleIds = entries.map(([titleId]) => titleId);
-  const policies = new Map(
-    container.offlineTitlePolicies
-      .listByTitleIds(titleIds)
-      .map((policy) => [policy.titleId, policy]),
-  );
-  const nextReadyCursors: Array<{ titleId: string; season: number; episode: number }> = [];
-  for (const [titleId, entry] of entries) {
-    if (historyContentType(entry) !== "series") continue;
-    nextReadyCursors.push({
-      titleId,
-      season: entry.season ?? 1,
-      episode: entry.episode ?? entry.absoluteEpisode ?? 1,
-    });
-  }
-  const nextReadyAssets =
-    container.offlineAssetService.listNextReadyByTitleCursors(nextReadyCursors);
-  const nextReadyByTitle = new Map<string, { season: number; episode: number; jobId?: string }>();
-  for (const asset of nextReadyAssets) {
-    if (asset.season === undefined || asset.episode === undefined) continue;
-    nextReadyByTitle.set(asset.titleId, {
-      season: asset.season,
-      episode: asset.episode,
-      jobId: asset.originJobId,
-    });
-  }
-  const projections = new Map();
-  for (const [titleId, entry] of entries) {
-    const releaseProgress = cachedProgress.get(titleId);
-    const nextRelease = continueReleaseFromProjection(releaseProgress, entry);
-    const policy = policies.get(titleId);
-    const offline =
-      policy || nextReadyByTitle.has(titleId)
-        ? {
-            enrolled: policy?.enrolled === true,
-            readyNextEpisodes: (() => {
-              const nextReady = nextReadyByTitle.get(titleId);
-              return nextReady ? [nextReady] : [];
-            })(),
-          }
-        : null;
-    projections.set(
-      titleId,
-      projectionFromViewDecision(
-        container.continueWatchingService.titleDecision(
-          titleId,
-          continuationSignalsForHistoryEntry({
-            titleId,
-            entry,
-            nextRelease,
-            releaseProgress,
-            offline,
-            catalogBounds: catalogBounds.get(titleId) ?? null,
-          }),
-        ),
-      ),
-    );
-  }
-  return projections;
 }
 
 export function RootOverlayShell({

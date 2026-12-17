@@ -62,6 +62,8 @@ describe("canProbeTerminal", () => {
     expect(canProbeTerminal({}, tty, tty)).toBe(false);
     expect(canProbeTerminal({ TERM: "xterm", KUNAI_IMAGE_PROBE: "0" }, tty, tty)).toBe(false);
     expect(canProbeTerminal({ TERM: "xterm", KUNAI_IMAGE_PROBE: "false" }, tty, tty)).toBe(false);
+    expect(canProbeTerminal({ TERM: "xterm", KUNAI_POSTER: "0" }, tty, tty)).toBe(false);
+    expect(canProbeTerminal({ TERM: "xterm", KUNAI_IMAGE_PROTOCOL: "none" }, tty, tty)).toBe(false);
   });
 
   // TERM is a Unix convention. Treating its absence as "not worth asking" meant

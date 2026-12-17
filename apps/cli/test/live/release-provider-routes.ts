@@ -26,8 +26,8 @@ export type ReleaseProviderRouteCase =
       readonly lane: "anime";
       readonly configuredProvider: string;
       readonly mode: "anime";
-      readonly searchQuery: "Onigiri";
-      readonly expectedTitle: "Onigiri";
+      readonly searchQuery: "Naruto";
+      readonly expectedTitle: "Naruto";
       readonly season: 1;
       readonly episode: 1;
     };
@@ -66,8 +66,12 @@ export function buildReleaseProviderRouteCases(
       lane: "anime",
       configuredProvider: config.animeProvider,
       mode: "anime",
-      searchQuery: "Onigiri",
-      expectedTitle: "Onigiri",
+      // A franchise every anime provider carries. The fixture was Onigiri
+      // while HiAnime was the lane default, but it is not findable through
+      // AniLight's AniList-bridged search — a fixture that only one provider
+      // can answer files a rotation as drift.
+      searchQuery: "Naruto",
+      expectedTitle: "Naruto",
       season: 1,
       episode: 1,
     },

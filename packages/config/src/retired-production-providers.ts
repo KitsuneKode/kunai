@@ -2,7 +2,8 @@ import { DEFAULT_CONFIG } from "./defaults";
 
 /**
  * Production adapters removed from `loadProductionProviderModules()` but kept
- * in `@kunai/providers` for fixtures, history ids, and metadata helpers.
+ * in historical ids and metadata helpers. Videasy/vidking are listed together:
+ * vidking was the persisted legacy id for the same retired adapter.
  */
 export const RETIRED_PRODUCTION_PROVIDER_IDS = ["anidb", "videasy", "vidking"] as const;
 
@@ -46,7 +47,9 @@ function stripRetiredProductionProviders(ids: readonly string[]): readonly strin
   return ids.filter((id) => !isRetiredProductionProviderId(id));
 }
 
-function normalizeTitleProviderPreferencesAfterRetirement(value: Record<string, string>) {
+function normalizeTitleProviderPreferencesAfterRetirement(
+  value: Record<string, string>,
+): Record<string, string> {
   const normalized: Record<string, string> = {};
   for (const [titleId, providerId] of Object.entries(value)) {
     if (isRetiredProductionProviderId(providerId)) continue;

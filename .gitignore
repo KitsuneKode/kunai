@@ -24,6 +24,7 @@ dist
 *.tgz
 # VHS tape outputs — screen recordings for docs/issues, never verified
 # baselines. Named `captures/`, not `golden/`, because nothing diffs them.
+apps/cli/.ci/bun-test-timings.json
 apps/cli/test/vhs/captures/
 kunai-demo.tape
 

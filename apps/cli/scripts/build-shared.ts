@@ -274,7 +274,16 @@ export function compileBinaryBuildOptions(
     },
   } as BunBuildOptions;
   if (bytecode) {
-    return { ...base, bytecode: true, format: "esm" };
+    const compiled: BunBuildOptions & { bytecodeDepth?: number } = {
+      ...base,
+      bytecode: true,
+      format: "esm",
+    };
+    // Keep the startup win while leaving more room beneath the binary budget.
+    if (target.triple === "bun-linux-x64") {
+      compiled.bytecodeDepth = 2;
+    }
+    return compiled;
   }
   return base;
 }
@@ -568,7 +577,7 @@ export function totalMetafileInputBytes(metafile: BunBuildMetafile): number {
 // one footer for the keys) on top measured 3,381,740 bytes: +3,510. No
 // dependency or asset. 3303 KiB leaves 532 bytes.
 // With #859 and the profile checks, Bun 1.4.5 measured 3,388,722 bytes:
-// +6,982 over #859 alone. 3310 KiB leaves 718 bytes.
+// +6,982 over #859 alone. 3310 KiB leaves 481 bytes.
 // Provider batch 2 (#863: the FileSuN movies/series and AnimeParadise anime
 // adapters with their registration and defaults) on top measured 3,392,883
 // bytes: +11,143. No dependency or asset. 3314 KiB leaves 653 bytes.
@@ -722,7 +731,31 @@ export function totalMetafileInputBytes(metafile: BunBuildMetafile): number {
 // Kanna alive (#856) merged onto the shell v4 tree: Bun measured dist/kunai.js at 3,488,889 bytes. No dependency
 // or asset. 3408 KiB is the smallest whole-KiB budget over that
 // measurement and leaves 903 bytes.
-export const NPM_BUNDLE_BUDGET_KB = 3_408;
+// Provider recovery (AniLight probeFetch session alignment, VidBolt embed
+// x-vb-token, Movy curl-impersonate + live lane pruning, VidRock/Anidap
+// parallel expansion, Revision 13 defaults): Bun measured dist/kunai.js at
+// 3,492,871 bytes (+3,982, no new dependency). 3412 KiB is the smallest
+// whole-KiB budget over that measurement and leaves 1,017 bytes.
+// FMHY/Wotaku wave (MoanaTV 4K HDR10/multi-audio + AnimeOnsen self-hosted
+// DASH/ASS + shared sub.vdrk.site sidecar subtitles + AnimeParadise
+// context-scoped Next-Action cache + Revision 14 defaults): Bun measured
+// dist/kunai.js at 3,508,812 bytes (+15,941, no new dependency). 3427 KiB is
+// the smallest whole-KiB budget over that measurement and leaves 436 bytes.
+// Reliability & UI hardening wave (tmdb: prefix normalization, Natsuki
+// subtitle fallback, MoanaTV Citadel language parsing, mouse dispatcher
+// wheel/hover pass-through, OAuth bridge HTML/script escaping, React Doctor
+// perf/correctness fixes): Bun measured dist/kunai.js at 3,515,695 bytes
+// (+6,883, no new dependency). 3434 KiB is the smallest whole-KiB budget over
+// that measurement and leaves 721 bytes.
+// Retiring dead Videasy (patched WASM decryptor + adapter + probes) and
+// consolidating bounded session caches into `@kunai/core`: Bun 1.4.5 measured
+// dist/kunai.js at 3,454,223 bytes (-61,472 over 3,515,695, plus 262,931 bytes
+// of WASM asset removed). 3374 KiB is the smallest whole-KiB budget over that
+// measurement and leaves 753 bytes; public launcher budgets are unchanged.
+// The revision-16 anime-default rotation added the inherited revision-14/15
+// migration pairs to shipped data: Bun 1.4.5 measured 3,455,263 bytes, 287
+// over. 3375 KiB is the smallest whole-KiB budget over that measurement.
+export const NPM_BUNDLE_BUDGET_KB = 3_375;
 
 /** Packed-size ratchet for the public Node launcher manifest, script, and license. */
 export const NPM_PACK_PACKED_BUDGET_BYTES = 32 * 1024;

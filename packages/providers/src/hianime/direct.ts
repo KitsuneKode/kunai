@@ -593,10 +593,11 @@ export const hianimeProviderModule: CoreProviderModule = {
       const gated = await selectVerifiedStream({
         streams: [
           selection.selected,
-          ...streams.filter((stream) => stream.id !== selection.selected.id),
-        ].slice(0, 3),
+          ...selection.ordered.filter((stream) => stream.id !== selection.selected.id),
+        ],
         context,
         signal: context.signal,
+        maxProbes: 3,
       });
       if (context.signal?.aborted) {
         return createExhaustedResult(

@@ -23,12 +23,13 @@ import { requestAppShutdown } from "@/app/session/shutdown-request";
 import type { Container } from "@/container";
 import { deriveOfflineMode } from "@/domain/session/offline-mode";
 import type { SessionStateManager } from "@/domain/session/SessionStateManager";
-import { isKittyCompatible } from "@/image";
+import { detectImageCapability, isKittyCompatible } from "@/image";
+import { canProbeTerminal } from "@/image/probe";
 import { copyToClipboard } from "@/infra/clipboard";
 import { peekTitleDetail } from "@/services/catalog/TitleDetailService";
 import { presenceStatusDetail } from "@/services/presence/presence-status-line";
 import { Box, Text, render, useInput } from "ink";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { openActivePlaybackEpisodePicker } from "./active-playback-episode-picker";
 import {
@@ -50,7 +51,7 @@ import {
 } from "./interactive-shell-state";
 import { helpSectionsForScope } from "./keybindings";
 import { ROOT_HORIZONTAL_PADDING } from "./layout-policy";
-import { shouldMeasurePosterCells, startMouseSession } from "./mouse/mouse-session";
+import { startMouseSession } from "./mouse/mouse-session";
 import { MouseDispatchProvider } from "./mouse/MouseRegions";
 import {
   createNotificationQueueState,
@@ -87,11 +88,7 @@ import {
 } from "./root-status-summary";
 import { InputField } from "./shell-frame";
 import { ShellFooter, TransientRowSlot } from "./shell-primitives";
-import {
-  clearShellScreenArtifacts,
-  recordMountedInkScreen,
-  resetMountedInkScreen,
-} from "./shell-screen-clear";
+import { clearShellScreenArtifacts, setMountedFrameClear } from "./shell-screen-clear";
 import { truncateLine } from "./shell-text";
 import { palette, statusColor } from "./shell-theme";
 import { sixelOverlayManager } from "./sixel-overlay";
@@ -355,11 +352,6 @@ export function useSessionState(stateManager: SessionStateManager) {
 }
 
 /**
- * Persistent root of the state-driven UI.
- * Holds the identity logo and renders the appropriate shell based on state.
- */
-
-/**
  * Exported for the agent-verification harness (`test/agent/agent-driver.ts`),
  * which mounts the root shell against a real container in-process.
  * `launchSessionApp` remains the only production mount — it owns
@@ -416,48 +408,40 @@ export function AppRoot({ container }: { container: Container }) {
     readonly text: string;
     readonly tone: ShellStatusTone;
   } | null>(null);
-  const undoLineTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
+    let undoLineTimer: ReturnType<typeof setTimeout> | null = null;
     const refreshUndoLine = () => {
       const strip = container.sessionUndo?.peekStrip(Date.now()) ?? null;
       setUndoLine(strip ? { text: strip.text, tone: strip.tone } : null);
-      if (undoLineTimerRef.current) {
-        clearTimeout(undoLineTimerRef.current);
-        undoLineTimerRef.current = null;
+      if (undoLineTimer) {
+        clearTimeout(undoLineTimer);
+        undoLineTimer = null;
       }
       if (strip) {
-        undoLineTimerRef.current = setTimeout(
-          refreshUndoLine,
-          Math.max(0, strip.expiresAt - Date.now()),
-        );
+        undoLineTimer = setTimeout(refreshUndoLine, Math.max(0, strip.expiresAt - Date.now()));
       }
     };
     refreshUndoLine();
-    const unsubscribe = container.sessionUndo?.subscribe(refreshUndoLine);
+    const unsubscribe = container.sessionUndo
+      ? container.sessionUndo.subscribe(refreshUndoLine)
+      : null;
     return () => {
-      unsubscribe?.();
-      if (undoLineTimerRef.current) {
-        clearTimeout(undoLineTimerRef.current);
-        undoLineTimerRef.current = null;
-      }
+      if (unsubscribe) unsubscribe();
+      if (undoLineTimer) clearTimeout(undoLineTimer);
     };
   }, [container.sessionUndo]);
   const notificationSeenKeysRef = useRef<ReadonlySet<string>>(new Set());
-  const notificationQueueRef = useRef(createNotificationQueueState());
+  const [notificationQueueRef] = useState(() => ({ current: createNotificationQueueState() }));
   const notificationQueueTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Memoized bell snapshot: listActive hits the repo, so the bell must not
   // scan per render. The subscription refreshes it on change; the 1Hz poll
   // below is the backstop for changes that bypass notify (markRead etc.).
-  const notificationSnapshotSigRef = useRef<string | null>(null);
   const [activeNotificationSnapshot, setActiveNotificationSnapshot] = useState<
     ReturnType<Container["notificationService"]["listActive"]>
-  >(() => {
-    const active = container.notificationService.listActive(200, 0);
-    // Seed the poll signature from the same scan so the 1Hz backstop does
-    // not setState (and re-render) on its first tick with identical content.
-    notificationSnapshotSigRef.current = notificationSnapshotSig(active);
-    return active;
-  });
+  >(() => container.notificationService.listActive(200, 0));
+  const [notificationSnapshotSigRef] = useState<{ current: string | null }>(() => ({
+    current: notificationSnapshotSig(activeNotificationSnapshot),
+  }));
 
   const [weeklyDigestLine, setWeeklyDigestLine] = useState<string | null>(null);
 
@@ -609,7 +593,7 @@ export function AppRoot({ container }: { container: Container }) {
         clearTimeout(notificationQueueTimerRef.current);
       }
     };
-  }, [container.notificationService]);
+  }, [container.notificationService, notificationQueueRef, notificationSnapshotSigRef]);
 
   useEffect(() => {
     const lastShown = container.config.lastWeeklyDigestShownAt;
@@ -643,9 +627,10 @@ export function AppRoot({ container }: { container: Container }) {
   // buffer cleanly otherwise). A manual `\x1b[2J\x1b[H` here double-clears and
   // forces a blank intermediate frame, so it is intentionally omitted — see the
   // clearShellScreen doctrine above.
-  const presenceBootTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latestPresenceProviderRef = useRef(container.config.presenceProvider);
-  latestPresenceProviderRef.current = container.config.presenceProvider;
+  useLayoutEffect(() => {
+    latestPresenceProviderRef.current = container.config.presenceProvider;
+  });
   const [presenceBootLine, setPresenceBootLine] = useState<{
     readonly text: string;
     readonly tone: ShellStatusTone;
@@ -684,55 +669,47 @@ export function AppRoot({ container }: { container: Container }) {
   const presenceProvider = container.config.presenceProvider;
   const presenceDiscordClientId = container.config.presenceDiscordClientId;
   useEffect(() => {
-    const clearPresenceBootTimer = () => {
-      if (presenceBootTimerRef.current) {
-        clearTimeout(presenceBootTimerRef.current);
-        presenceBootTimerRef.current = null;
-      }
-    };
-
-    clearPresenceBootTimer();
-    if (presenceProvider !== "discord") {
-      return () => {
-        clearPresenceBootTimer();
-      };
-    }
-
+    let presenceBootTimer: ReturnType<typeof setTimeout> | null = null;
     let cancelled = false;
-    void (async () => {
-      const snapshot = await container.presence.connect();
-      if (cancelled) return;
-      if (latestPresenceProviderRef.current !== "discord") return;
+    if (presenceProvider === "discord") {
+      void (async () => {
+        const snapshot = await container.presence.connect();
+        if (cancelled) return;
+        if (latestPresenceProviderRef.current !== "discord") return;
 
-      clearPresenceBootTimer();
-      if (snapshot.status === "ready") {
-        setPresenceBootLine({ text: "Discord presence · connected", tone: "success" });
-      } else if (snapshot.status === "disabled") {
-        return;
-      } else {
-        // Presence is opt-in, so if Discord is enabled but can't connect
-        // ("unavailable" / error), a transient warning is accurate feedback — it
-        // auto-dismisses after ~6s, warning the user without nagging.
-        // `detail` already leads with the status for an unavailable provider, so
-        // composing it here is what produced "unavailable · unavailable · …".
-        const composed = presenceStatusDetail(snapshot.status, snapshot.detail, " · ");
-        const detail = composed.length > 56 ? `${composed.slice(0, 53).trimEnd()}…` : composed;
-        const tone: ShellStatusTone = snapshot.status === "error" ? "error" : "warning";
-        setPresenceBootLine({
-          text: `Discord presence · ${detail}`,
-          tone,
-        });
-      }
+        if (presenceBootTimer) {
+          clearTimeout(presenceBootTimer);
+          presenceBootTimer = null;
+        }
+        if (snapshot.status === "ready") {
+          setPresenceBootLine({ text: "Discord presence · connected", tone: "success" });
+        } else if (snapshot.status === "disabled") {
+          return;
+        } else {
+          // Presence is opt-in, so if Discord is enabled but can't connect
+          // ("unavailable" / error), a transient warning is accurate feedback — it
+          // auto-dismisses after ~6s, warning the user without nagging.
+          // `detail` already leads with the status for an unavailable provider, so
+          // composing it here is what produced "unavailable · unavailable · …".
+          const composed = presenceStatusDetail(snapshot.status, snapshot.detail, " · ");
+          const detail = composed.length > 56 ? `${composed.slice(0, 53).trimEnd()}…` : composed;
+          const tone: ShellStatusTone = snapshot.status === "error" ? "error" : "warning";
+          setPresenceBootLine({
+            text: `Discord presence · ${detail}`,
+            tone,
+          });
+        }
 
-      presenceBootTimerRef.current = setTimeout(() => {
-        presenceBootTimerRef.current = null;
-        setPresenceBootLine(null);
-      }, 6200);
-    })();
+        presenceBootTimer = setTimeout(() => {
+          presenceBootTimer = null;
+          setPresenceBootLine(null);
+        }, 6200);
+      })();
+    }
 
     return () => {
       cancelled = true;
-      clearPresenceBootTimer();
+      if (presenceBootTimer) clearTimeout(presenceBootTimer);
     };
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- a presence setting change must re-run the boot status check
   }, [container.presence, presenceDiscordClientId, presenceProvider]);
@@ -854,7 +831,9 @@ export function AppRoot({ container }: { container: Container }) {
     ],
   );
   const stateRef = useRef(state);
-  stateRef.current = state;
+  useLayoutEffect(() => {
+    stateRef.current = state;
+  });
   const [rootStatusSummary, setRootStatusSummary] = useState(() =>
     buildRootStatusSummary({
       state,
@@ -1296,9 +1275,9 @@ export function AppRoot({ container }: { container: Container }) {
 /**
  * Launches the persistent state-driven app shell.
  */
-export async function launchSessionApp(container: Container) {
+export function launchSessionApp(container: Container) {
   if (rootShellInk && rootShellExitPromise) {
-    return rootShellExitPromise;
+    return { waitForFirstFrame: rootShellInk.waitUntilRenderFlush, exited: rootShellExitPromise };
   }
 
   stdinManager.enterShell();
@@ -1315,9 +1294,12 @@ export async function launchSessionApp(container: Container) {
   // Plain mode disables both.
   const plain = plainModeEnabled();
   const alternateScreen = !plain;
-  // Sampled once. Settings can flip plain mode without remounting Ink, and
-  // root-content clears have to follow this buffer rather than the live flag.
-  recordMountedInkScreen(alternateScreen);
+  const renderer = plain ? "none" : detectImageCapability().renderer;
+  const pixelOverlay =
+    renderer === "kitty-direct" || renderer === "sixel" || renderer === "iterm-inline";
+  // These transports paint separately from Ink's text cells. Their old
+  // rectangles rely on a full repaint when a surface changes or shrinks.
+  const incrementalRendering = alternateScreen && Boolean(process.stdout.isTTY) && !pixelOverlay;
   let mouseSession: ReturnType<typeof startMouseSession> = null;
   try {
     mouseSession = startMouseSession({
@@ -1326,7 +1308,7 @@ export async function launchSessionApp(container: Container) {
       host: process,
       disabled: process.env.KUNAI_NO_MOUSE === "1" || plain,
       term: process.env.TERM,
-      measureCells: !plain && shouldMeasurePosterCells(),
+      measureCells: (pixelOverlay || renderer === "kitty-native") && canProbeTerminal(),
     });
     rootShellInk = render(
       mouseSession?.tracking ? (
@@ -1339,17 +1321,19 @@ export async function launchSessionApp(container: Container) {
       {
         exitOnCtrlC: false,
         alternateScreen,
-        // SAFETY: MouseSplitStdin implements the readable/read/setRawMode/isTTY
-        // subset Ink's stdin contract calls — verified against ink 7.x source.
+        incrementalRendering,
+        maxFps: incrementalRendering ? 60 : 30,
+        kittyKeyboard: plain ? { mode: "disabled" } : { mode: "auto" },
+        // SAFETY: MouseSplitStdin implements Ink's readable/read/setRawMode/isTTY stdin subset.
         stdin: (mouseSession?.stdin ?? process.stdin) as NodeJS.ReadStream,
-        // Ink invokes this before writing the frame. The manager defers its paint
-        // to the next task, so sixel lands after the frame rather than inside it.
+        // Ink can still have a throttled write pending when onRender runs.
         onRender: () => sixelOverlayManager.afterInkRender(),
       },
     );
+    if (pixelOverlay) setMountedFrameClear(rootShellInk.clear);
   } catch (error) {
     mouseSession?.dispose();
-    resetMountedInkScreen();
+    setMountedFrameClear();
     clearInteractiveShellMounted();
     stdinManager.exitShell();
     throw error;
@@ -1362,7 +1346,7 @@ export async function launchSessionApp(container: Container) {
     sixelOverlayManager.discard();
     rootShellInk = null;
     rootShellExitPromise = null;
-    resetMountedInkScreen();
+    setMountedFrameClear();
     clearRootContentSession();
     clearInteractiveShellMounted();
     stdinManager.exitShell();
@@ -1370,7 +1354,7 @@ export async function launchSessionApp(container: Container) {
   // Preserve the returned rejection, while releasing ownership on both paths.
   void exitPromise.then(releaseShell, releaseShell);
 
-  return exitPromise;
+  return { waitForFirstFrame: rootShellInk.waitUntilRenderFlush, exited: exitPromise };
 }
 
 export async function shutdownSessionApp(): Promise<void> {

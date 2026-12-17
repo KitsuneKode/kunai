@@ -23,7 +23,6 @@ import {
 import type { CacheStore } from "@/services/persistence/CacheStore";
 import { providerResolveResultToStreamInfo } from "@/services/providers/provider-result-adapter";
 import { streamRequestToResolveInput } from "@/services/providers/stream-request-adapter";
-import { isVideasyFamilyProvider } from "@kunai/core";
 import {
   resolveProviderCatalogIdentity,
   resolveProviderId,
@@ -36,7 +35,7 @@ import {
   isOfflineNetworkFailure,
   orderProviderModulesByPriority,
 } from "@kunai/core";
-import { isOrgOnlyProviderResolveResult, isStremioAddonProviderId } from "@kunai/providers";
+import { isStremioAddonProviderId } from "@kunai/providers";
 import type { StreamHealthPhase } from "@kunai/providers";
 import type { CatalogCrosswalkRepository, ProviderHealthRepository } from "@kunai/storage";
 import type {
@@ -448,16 +447,7 @@ export class PlaybackResolveService {
       inventoryMatchesSelection(inventoryResult, input) &&
       isAdmittedProducer(inventoryResult.providerId)
     ) {
-      if (
-        isVideasyFamilyProvider(input.providerId) &&
-        isOrgOnlyProviderResolveResult(inventoryResult)
-      ) {
-        await this.deleteSourceInventory(inventoryInput);
-        input.onFeedback?.({
-          note: "Stale ORG-only cache cleared — try o source or purge episode cache",
-        });
-        input.onEvent?.({ type: "cache-stale", providerId: input.providerId });
-      } else if (providerResultHasDeferredStream(inventoryResult)) {
+      if (providerResultHasDeferredStream(inventoryResult)) {
         await this.deleteSourceInventory(inventoryInput);
       } else {
         const inventoryStream = providerResolveResultToStreamInfo({
@@ -1248,9 +1238,6 @@ export function endpointCandidatesForPinnedSource(
   const prefix = `source:${providerId}:`;
   if (normalized.startsWith(prefix)) {
     candidates.add(normalized.slice(prefix.length));
-  }
-  if (isVideasyFamilyProvider(providerId)) {
-    candidates.add(normalized.replace(/^source:(videasy|vidking):/, ""));
   }
   return [...candidates];
 }

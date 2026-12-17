@@ -67,12 +67,14 @@ export async function loadProductionProviderModules(
     { vidlinkProviderModule },
     { vidrockProviderModule },
     { rivestreamProviderModule },
+    { moanatvProviderModule },
     { movyProviderModule },
     { vidboltProviderModule },
     { filesunProviderModule },
     { allmangaProviderModule },
     { hianimeProviderModule },
     { animeggProviderModule },
+    { animeonsenProviderModule },
     { kickassanimeProviderModule },
     { miruroProviderModule },
     { anilightProviderModule },
@@ -83,12 +85,14 @@ export async function loadProductionProviderModules(
     import("@kunai/providers/vidlink"),
     import("@kunai/providers/vidrock"),
     import("@kunai/providers/rivestream"),
+    import("@kunai/providers/moanatv"),
     import("@kunai/providers/movy"),
     import("@kunai/providers/vidbolt"),
     import("@kunai/providers/filesun"),
     import("@kunai/providers/allmanga"),
     import("@kunai/providers/hianime"),
     import("@kunai/providers/animegg"),
+    import("@kunai/providers/animeonsen"),
     import("@kunai/providers/kickassanime"),
     import("@kunai/providers/miruro"),
     import("@kunai/providers/anilight"),
@@ -102,12 +106,14 @@ export async function loadProductionProviderModules(
       vidlinkProviderModule,
       vidrockProviderModule,
       rivestreamProviderModule,
+      moanatvProviderModule,
       movyProviderModule,
       vidboltProviderModule,
       filesunProviderModule,
       hianimeProviderModule,
       miruroProviderModule,
       animeggProviderModule,
+      animeonsenProviderModule,
       kickassanimeProviderModule,
       anilightProviderModule,
       anidapProviderModule,
@@ -166,6 +172,21 @@ export async function bootstrapProviders(
   );
   // curl-impersonate fetchers read the same resolver, so they share its cache and breaker.
   setProviderDohResolver(dohResolver);
+  // One relay serves every relay-routed provider, so its death is reported
+  // once per startup across all of them, not once per provider port.
+  let relayDeathReportedAt = 0;
+  const reportRelayDeploymentDeath = () => {
+    const now = Date.now();
+    if (now - relayDeathReportedAt < 30 * 60 * 1000) return;
+    relayDeathReportedAt = now;
+    diagnosticsService.record({
+      category: "network",
+      level: "warn",
+      operation: "provider-relay.deployment-death",
+      message:
+        "The configured provider relay is unreachable or broken; relay-routed providers are falling back to direct connections. Redeploy the relay or turn it off in settings → providers → relay.",
+    });
+  };
   const createProviderFetchPort = (providerId: (typeof providerModules)[number]["providerId"]) =>
     createRelayFetchPort({
       providerId,
@@ -176,6 +197,7 @@ export async function bootstrapProviders(
         baseUrl: process.env.KUNAI_RELAY_BASE_URL,
         token: process.env.KUNAI_RELAY_TOKEN,
       },
+      onDeploymentDeath: reportRelayDeploymentDeath,
     });
   const providerCachePort = createProviderCachePort(
     new ProviderCacheRepository(persistence.cacheDb),

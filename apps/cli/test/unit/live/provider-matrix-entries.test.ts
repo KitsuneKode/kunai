@@ -4,21 +4,23 @@ import { loadProductionProviderModules } from "@/container/bootstrap-providers";
 import { createProviderPrioritySnapshot } from "@/services/providers/provider-priority";
 import { DEFAULT_CONFIG } from "@kunai/config";
 
-import { PROVIDER_MATRIX_ENTRIES } from "../../live/provider-matrix-entries";
+import { MPV_PLAYBACK_FIXTURES } from "../../live/mpv-playback-fixtures";
+import { PRODUCTION_PROVIDER_MATRIX } from "../../live/provider-matrix-entries";
 
 describe("provider matrix roster coverage", () => {
-  test("the matrix covers exactly the production provider roster", async () => {
-    const modules = await loadProductionProviderModules(
-      createProviderPrioritySnapshot(DEFAULT_CONFIG),
+  test("decode fixtures cover exactly the current matrix", () => {
+    expect([...MPV_PLAYBACK_FIXTURES.keys()].sort()).toEqual(
+      PRODUCTION_PROVIDER_MATRIX.map((row) => row.provider).sort(),
     );
-
-    expect(PROVIDER_MATRIX_ENTRIES.map((entry) => entry.provider).sort()).toEqual(
-      modules.map((module) => module.providerId).sort(),
-    );
+    for (const row of PRODUCTION_PROVIDER_MATRIX) {
+      const fixture = MPV_PLAYBACK_FIXTURES.get(row.provider);
+      expect(fixture?.mode).toBe(row.media === "movie" ? "series" : row.media);
+      if (row.media === "anime") expect(fixture?.episode).toBeGreaterThan(0);
+    }
   });
 
   test("every matrix row has a reachability command and a playback decode command", () => {
-    for (const entry of PROVIDER_MATRIX_ENTRIES) {
+    for (const entry of PRODUCTION_PROVIDER_MATRIX) {
       expect(entry.command[0]).toBe("bun");
       expect(entry.playbackCommand[0]).toBe("bun");
       expect(entry.playbackCommand).toContain("test/live/mpv-playback.smoke.ts");
@@ -34,7 +36,7 @@ describe("provider matrix roster coverage", () => {
       modules.map((module) => [module.providerId, module]),
     );
 
-    for (const entry of PROVIDER_MATRIX_ENTRIES) {
+    for (const entry of PRODUCTION_PROVIDER_MATRIX) {
       const module = byId.get(entry.provider);
       expect(module, `${entry.provider} is registered`).toBeDefined();
       const kinds = module?.manifest.mediaKinds ?? [];

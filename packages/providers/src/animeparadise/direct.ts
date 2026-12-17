@@ -33,6 +33,11 @@ const EPISODE_UID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const OPAQUE_LOCATOR = /^[A-Za-z0-9_-]{1,2048}$/;
 
 const get = createDirectProviderResponseFetch(ANIMEPARADISE_PROVIDER_ID, "AnimeParadise", 6_000);
+const ACTION_CACHE_TTL_MS = 30 * 60_000;
+const actionCacheByContext = new WeakMap<
+  ProviderRuntimeContext,
+  { readonly actionId: string; readonly cachedAt: number }
+>();
 
 interface AnimeRow {
   readonly _id?: string;
@@ -158,7 +163,15 @@ function numberOf(row: EpisodeRow): number | undefined {
 async function episodeAction(
   watch: string,
   context: ProviderRuntimeContext,
+  forceRefresh = false,
 ): Promise<string | undefined> {
+  const nowMs = Date.parse(context.now()) || Date.now();
+  if (!forceRefresh) {
+    const cached = actionCacheByContext.get(context);
+    if (cached && nowMs - cached.cachedAt < ACTION_CACHE_TTL_MS) {
+      return cached.actionId;
+    }
+  }
   const html = await (await get(context, watch, "watch")).text();
   const watchModule = /I\[\d+,\[([^\]]+)\],\\"WatchProvider\\"\]/.exec(html)?.[1];
   if (!watchModule) return undefined;
@@ -174,9 +187,33 @@ async function episodeAction(
     const id = /createServerReference\)\("([a-f0-9]{42})",[^;]{0,250},"getEpisode"\)/.exec(
       bundle,
     )?.[1];
-    if (id) return id;
+    if (id) {
+      actionCacheByContext.set(context, { actionId: id, cachedAt: nowMs });
+      return id;
+    }
   }
   return undefined;
+}
+
+async function postEpisodeAction(
+  watch: string,
+  uid: string,
+  id: string,
+  action: string,
+  context: ProviderRuntimeContext,
+) {
+  const flight = await get(context, watch, "episode action", {
+    method: "POST",
+    headers: {
+      Accept: "text/x-component",
+      "Content-Type": "text/plain;charset=UTF-8",
+      Origin: SITE,
+      Referer: watch,
+      "Next-Action": action,
+    },
+    body: JSON.stringify([uid, id]),
+  });
+  return flightEpisode(await flight.text(), uid, id);
 }
 
 function flightEpisode(body: string, uid: string, id: string) {
@@ -247,20 +284,17 @@ async function fetchPayload(
   const uid = row?.uid;
   if (!uid || !EPISODE_UID.test(uid)) return null;
   const watch = `${SITE}/watch/${uid}?${new URLSearchParams({ origin: id })}`;
+  const hadCachedAction = actionCacheByContext.has(context);
   const action = await episodeAction(watch, context);
   if (!action) return null;
-  const flight = await get(context, watch, "episode action", {
-    method: "POST",
-    headers: {
-      Accept: "text/x-component",
-      "Content-Type": "text/plain;charset=UTF-8",
-      Origin: SITE,
-      Referer: watch,
-      "Next-Action": action,
-    },
-    body: JSON.stringify([uid, id]),
-  });
-  const result = flightEpisode(await flight.text(), uid, id);
+  let result = await postEpisodeAction(watch, uid, id, action, context);
+  if (!result && hadCachedAction) {
+    actionCacheByContext.delete(context);
+    const refreshedAction = await episodeAction(watch, context, true);
+    if (refreshedAction && refreshedAction !== action) {
+      result = await postEpisodeAction(watch, uid, id, refreshedAction, context);
+    }
+  }
   if (!result || !isJsonString(result.streamLink)) return null;
   const url = `${MEDIA}/m3u8?${new URLSearchParams({ url: result.streamLink })}`;
   const master = await (await get(context, url, "manifest", { headers: HEADERS })).text();

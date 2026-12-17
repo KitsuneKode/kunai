@@ -61,6 +61,7 @@ const MOVIE_PROVIDER_IDS = [
   "vidrock",
   "vidbolt",
   "filesun",
+  "moanatv",
 ] as const;
 const ANIME_PROVIDER_IDS = [
   "hianime",
@@ -71,6 +72,7 @@ const ANIME_PROVIDER_IDS = [
   "anilight",
   "anidap",
   "animeparadise",
+  "animeonsen",
 ] as const;
 const YOUTUBE_PROVIDER_IDS = ["youtube"] as const;
 const ALL_PROVIDER_IDS = [

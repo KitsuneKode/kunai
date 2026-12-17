@@ -9,7 +9,7 @@ import { join, resolve } from "node:path";
 
 import { isJsonNumber, isJsonObject, isJsonString, type JsonValue } from "@kunai/types";
 
-import { PROVIDER_MATRIX_ENTRIES as MATRIX } from "./provider-matrix-entries";
+import { PRODUCTION_PROVIDER_MATRIX as MATRIX } from "./provider-matrix-entries";
 import type { ProviderMatrixEntry } from "./provider-matrix-entries";
 import {
   classifyProviderHealth,
@@ -257,7 +257,7 @@ async function runMatrixEntry(entry: ProviderMatrixEntry): Promise<MatrixResult>
   const evidence = strongestSmokeEvidence(parsed);
   const skipped = parsed.skipped === true;
   const evidenceSatisfied = evidenceSatisfiesMatrixMode(evidence, playbackRequested);
-  const ok = exitCode === 0 && parsed.ok === true && !skipped && evidenceSatisfied;
+  const ok = !timedOut && exitCode === 0 && parsed.ok === true && !skipped && evidenceSatisfied;
 
   const result = {
     provider: entry.provider,

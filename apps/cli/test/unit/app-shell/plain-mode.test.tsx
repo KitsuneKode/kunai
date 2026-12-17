@@ -102,6 +102,11 @@ afterEach(() => {
 });
 
 describe("plain mode policy, flag, env, and setting", () => {
+  test("dumb and Ink screen-reader terminals keep the quiet shell", () => {
+    expect(plainModeEnabled({ TERM: "dumb", KUNAI_PLAIN: "0" })).toBe(true);
+    expect(plainModeEnabled({ INK_SCREEN_READER: "true", KUNAI_PLAIN: "0" })).toBe(true);
+  });
+
   test("precedence: KUNAI_PLAIN overrides stored preference; unset falls back to preference", () => {
     setPlainModePreferenceSource(() => false);
     expect(plainModeEnabled({})).toBe(false);

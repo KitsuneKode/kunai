@@ -54,6 +54,9 @@ export function buildMpvPlaybackVerifyArgs(input: {
   readonly frames?: number;
   readonly timeoutMs?: number;
 }): string[] {
+  const frames = input.frames ?? 30;
+  if (!Number.isSafeInteger(frames) || frames < 1)
+    throw new RangeError("Expected a positive mpv frame count");
   const headers = input.headers ?? {};
   const referer = pickHeader(headers, "referer");
   const userAgent = pickHeader(headers, "user-agent");
@@ -73,7 +76,7 @@ export function buildMpvPlaybackVerifyArgs(input: {
     "--force-window=no",
     "--vo=null",
     "--ao=null",
-    `--frames=${input.frames ?? 30}`,
+    `--frames=${frames}`,
     "--cache=yes",
     "--msg-level=ffmpeg=debug",
     "--vf=lavfi=[showinfo]",

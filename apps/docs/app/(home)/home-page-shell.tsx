@@ -7,6 +7,7 @@ import { HomeOpenSource } from "@/components/home/home-open-source";
 import { HomeStarCta } from "@/components/home/home-star-cta";
 import { HomeTerminalIsland } from "@/components/home/home-terminal-island";
 import { HomeTerminalStatic } from "@/components/home/home-terminal-static";
+import { HomeWhyTerminal } from "@/components/home/home-why-terminal";
 import { ProviderSummaryCard } from "@/components/home/provider-summary-card";
 import { StartHereCards } from "@/components/home/start-here-cards";
 import type { HomeCommandMetadata, HomeProviderMetadata } from "@/components/home/types";
@@ -102,6 +103,14 @@ export default function HomePageShell({
           description="It all runs from one keyboard-driven session, and providers, history and recovery are each one command away."
         />
         <HomeFlowTimeline steps={homeFlow} />
+      </section>
+
+      <section className="kunai-home-compare kunai-flow-section">
+        <SectionHeading
+          title="Skip the browser tabs, popups, and dead embeds."
+          description="Keep the player you already trust and let Kunai handle search, subtitles, failover, and resume locally."
+        />
+        <HomeWhyTerminal providerCount={providers.length} />
       </section>
 
       <section className="kunai-home-highlights kunai-flow-section">

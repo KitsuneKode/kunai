@@ -3,7 +3,6 @@ import { expect, jest, test } from "bun:test";
 import {
   assertRuntimeAllowed,
   assertManifestHasRuntimePort,
-  buildVidkingEmbedUrl,
   createProviderCachePolicy,
   createProviderRuntimeContext,
   createProviderTraceEvent,
@@ -196,21 +195,6 @@ test("vidking manifest declares capability, cache, and runtime boundaries", () =
   expect(directPort.browserSafe).toBe(false);
 
   expect(vidkingManifest.runtimePorts.map((port) => port.runtime)).toEqual(["direct-http"]);
-});
-
-test("vidking embed URL builder preserves direct-provider route shape", () => {
-  expect(buildVidkingEmbedUrl({ id: "438631", mediaKind: "movie" })).toBe(
-    "https://www.vidking.net/embed/movie/438631?autoPlay=true",
-  );
-  expect(buildVidkingEmbedUrl({ id: "1396", mediaKind: "series", season: 1, episode: 5 })).toBe(
-    "https://www.vidking.net/embed/tv/1396/1/5?autoPlay=true&episodeSelector=false&nextEpisode=false",
-  );
-});
-
-test("vidking embed URL builder rejects incomplete series inputs", () => {
-  expect(() => buildVidkingEmbedUrl({ id: "1396", mediaKind: "series", season: 1 })).toThrow(
-    "VidKing requires season and episode",
-  );
 });
 
 test("active direct providers declare cache and runtime boundaries", () => {

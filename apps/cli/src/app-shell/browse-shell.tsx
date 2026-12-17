@@ -31,6 +31,7 @@ import { Box, Text, useInput, type DOMElement } from "ink";
 import React, {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -361,8 +362,8 @@ export function BrowseShell<T>({
     hasFilterBar: false,
     canFocusIdle: false,
   });
-  const searchRequestGateRef = useRef(createLatestRequestGate());
-  const detailRequestGateRef = useRef(createLatestRequestGate());
+  const [searchRequestGateRef] = useState(() => ({ current: createLatestRequestGate() }));
+  const [detailRequestGateRef] = useState(() => ({ current: createLatestRequestGate() }));
   const [idleContextRequestGate] = useState(() => createLatestRequestGate());
   const mountedRef = useRef(true);
 
@@ -392,10 +393,7 @@ export function BrowseShell<T>({
     },
     [onCalendarAccepted],
   );
-  const noCalendarLoader = useCallback(
-    () => Promise.resolve<BrowseShellSearchResponse<T>>({ options: [], subtitle: "" }),
-    [],
-  );
+  const noCalendarLoader = useCallback(async () => ({ options: [], subtitle: "" }), []);
   const calendarRouteState = useCalendarRoute<T>({
     request: calendarRoute,
     load: onLoadCalendar ?? noCalendarLoader,
@@ -444,7 +442,7 @@ export function BrowseShell<T>({
       void (async () => {
         try {
           const next = await loadIdleContext();
-          setActiveIdleContext(next);
+          if (mountedRef.current) setActiveIdleContext(next);
         } catch {
           // best-effort refresh after history mutations
         }
@@ -628,7 +626,7 @@ export function BrowseShell<T>({
         setEmptyMessage("Search failed.");
       }
     },
-    [mode, query, onSearch, leaveCalendarSurface],
+    [mode, query, onSearch, leaveCalendarSurface, searchRequestGateRef],
   );
 
   const clearStructuredFilterChip = useCallback(
@@ -908,7 +906,7 @@ export function BrowseShell<T>({
         })();
       }
     },
-    [selectedOption, mode, focusZone, detailsContextFor],
+    [selectedOption, mode, focusZone, detailsContextFor, detailRequestGateRef],
   );
 
   const runMutationWithFeedback = useCallback(
@@ -1056,12 +1054,6 @@ export function BrowseShell<T>({
     !isCalendarView &&
     !viewport.ultraCompact &&
     (filterModeOpen || resultFilter.length > 0);
-
-  focusZoneContextRef.current = {
-    hasResults: displayOptions.length > 0,
-    hasFilterBar: showResultFilterBar,
-    canFocusIdle: canFocusIdleRows,
-  };
 
   // ── Type-ahead suggestion band ───────────────────────────────────────────
   // Anchored under the query field: local rows score instantly, the fast
@@ -1402,7 +1394,14 @@ export function BrowseShell<T>({
     maxVisible,
     calendarWindowStartRef.current,
   );
-  calendarWindowStartRef.current = calendarWindow.start;
+  useLayoutEffect(() => {
+    focusZoneContextRef.current = {
+      hasResults: displayOptions.length > 0,
+      hasFilterBar: showResultFilterBar,
+      canFocusIdle: canFocusIdleRows,
+    };
+    calendarWindowStartRef.current = calendarWindow.start;
+  });
   const visibleCalendarRows = calendarRenderRows.slice(calendarWindow.start, calendarWindow.end);
 
   function activateBrowsePalette(index: number) {

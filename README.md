@@ -4,8 +4,8 @@
 
 <h1>Kunai</h1>
 
-**Watch anime, movies, TV series and YouTube from your terminal.**
-Search, choose a source and play in mpv, with subtitles, resume and offline downloads.
+**Watch anime, movies, TV series and YouTube from your terminal — no browser tabs, no popups, no ads.**
+Search across 18 direct providers and play straight in `mpv`, with 4K/HDR10, ASS/SRT subtitles, inline terminal posters, resume, automatic failover and offline downloads.
 
 [![CI](https://github.com/KitsuneKode/kunai/actions/workflows/ci.yml/badge.svg)](https://github.com/KitsuneKode/kunai/actions/workflows/ci.yml)
 &nbsp;[![npm](https://img.shields.io/npm/v/@kitsunekode/kunai?color=ff8fb0&label=kunai&logo=npm)](https://www.npmjs.com/package/@kitsunekode/kunai)
@@ -56,8 +56,19 @@ upstream service and your network.
 
 ## Why Kunai
 
+Skip heavy browser tabs, popup overlays, and dead embeds. Kunai runs as a self-contained native binary (no Node or Bun runtime required) and hands verified direct streams straight to hardware-decoded `mpv`.
+
+|                       | Browser + streaming sites             | Single-purpose TUIs                | **Kunai**                                                                                              |
+| --------------------- | ------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| **Catalogs**          | Separate sites per lane               | Usually YouTube-only or anime-only | **Movies, TV series, anime & YouTube** in one shell (`Tab` switches lane)                              |
+| **Playback**          | Browser video + ads/popups            | `mpv` launch & exit                | **Persistent `mpv` IPC** (or VLC fallback), Wayland-safe, 4K/HDR10, ASS/SRT softsubs, AniSkip          |
+| **Reliability**       | Hunt mirrors manually when one stalls | Single backend                     | **18 direct providers**, cold-start hedging, and live `/fallback` (`Shift+F`) without restarting `mpv` |
+| **Library & Offline** | Scattered tabs & accounts             | Minimal or none                    | **Local SQLite** resume, Up Next, Watchlist, Playlists, Release Calendar & offline `/library`          |
+| **Terminal Polish**   | N/A                                   | Plain menus                        | Inline **Kitty / Ghostty / Sixel / iTerm2** posters, mouse + keyboard, screen-reader `--plain` mode    |
+
 - **Find something to watch.** Search anime, movies, TV series and
-  YouTube. Preview details before opening a result.
+  YouTube. Preview details and inline posters before opening a result — dwelling
+  on a movie pre-warms its lead stream so `Enter` starts faster.
 - **Recover when playback stalls.** Refresh the current stream, choose
   another source or try the next compatible provider without restarting.
 - **Continue watching.** Resume from local history, arrange Up Next,

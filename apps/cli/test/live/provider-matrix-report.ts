@@ -14,7 +14,7 @@
  * nothing" — hiding a healthy provider and an upstream outage alike.
  */
 
-import { isJsonObject, isJsonString, type JsonObject } from "@kunai/types";
+import { isJsonNumber, isJsonObject, isJsonString, type JsonObject } from "@kunai/types";
 
 export type SmokePayload = JsonObject;
 
@@ -39,7 +39,15 @@ export type ProviderHealthClass =
 export type MatrixEvidenceKind = "playback" | "reachability" | "resolve" | "none";
 
 export function strongestSmokeEvidence(payload: SmokePayload): MatrixEvidenceKind {
-  if (isJsonObject(payload.mpv) && payload.mpv.ok === true) return "playback";
+  const { mpv } = payload;
+  if (
+    isJsonObject(mpv) &&
+    mpv.ok === true &&
+    isJsonNumber(mpv.frames) &&
+    Number.isSafeInteger(mpv.frames) &&
+    mpv.frames > 0
+  )
+    return "playback";
   if (payload.streamReachable === true) return "reachability";
   if (payload.streamResolved === true) return "resolve";
   return "none";
