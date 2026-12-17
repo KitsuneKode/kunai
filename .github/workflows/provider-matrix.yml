@@ -39,6 +39,7 @@ concurrency:
 
 permissions:
   contents: read
+  issues: write
 
 env:
   # Automated builds and installed-binary checks must never create analytics identities.
@@ -216,6 +217,59 @@ jobs:
           NODE
         env:
           KUNAI_MATRIX_ARTIFACT: ${{ github.workspace }}/artifacts/release-provider-signoff.json
+
+      - name: Update provider-health tracking issue
+        if: ${{ always() && github.event_name == 'schedule' && hashFiles('artifacts/provider-matrix.json') != '' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          KUNAI_MATRIX_ARTIFACT: ${{ github.workspace }}/artifacts/provider-matrix.json
+          MATRIX_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          node <<'NODE'
+          const fs = require("node:fs");
+          const path = process.env.KUNAI_MATRIX_ARTIFACT || "artifacts/provider-matrix.json";
+          const report = JSON.parse(fs.readFileSync(path, "utf8"));
+          const fmt = (bucket) =>
+            bucket ? `${bucket.fastestMs}/${bucket.medianMs}/${bucket.slowestMs}ms` : "—";
+          const latency = report.summary?.latency ?? {};
+          const rows = (report.results ?? []).map((row) =>
+            `| ${row.provider} | ${row.media} | ${row.evidence} | ${row.healthClass} | ${row.ok} | ${row.resolveDurationMs ?? "—"}ms | ${row.smokeDurationMs ?? "—"}ms |`,
+          );
+          const body = [
+            `## Provider matrix ${report.generatedAt}`,
+            ``,
+            `Run: ${process.env.MATRIX_RUN_URL}`,
+            `Evidence mode: \`${report.requestedEvidence}\``,
+            `Passed: ${report.summary?.passed ?? "?"}/${report.summary?.total ?? "?"}`,
+            ``,
+            `| Provider | Lane | Evidence | Class | OK | Resolve | Smoke |`,
+            `| --- | --- | --- | --- | --- | ---: | ---: |`,
+            ...rows,
+            ``,
+            `Class counts: \`${JSON.stringify(report.summary?.byClass ?? {})}\``,
+            `Evidence counts: \`${JSON.stringify(report.summary?.byEvidence ?? {})}\``,
+            ``,
+            `Latency fastest/median/slowest:`,
+            `- smoke: ${fmt(latency.smoke)}`,
+            `- resolve: ${fmt(latency.resolve)}`,
+            `- mpv total: ${fmt(latency.mpvTotal)}`,
+            `- mpv first decoded frame: ${fmt(latency.mpvTimeToFirstFrame)}`,
+            ``,
+            `This issue is the durable provider-health log. Each scheduled run appends a comment and refreshes this body with the latest matrix; artifacts expire.`,
+          ].join("\n");
+          fs.writeFileSync("/tmp/provider-health.md", `${body}\n`);
+          NODE
+          title="[provider-matrix] weekly provider health"
+          issue="$(gh issue list --state all --search "in:title $title" --json number,title --jq --arg title "$title" '.[] | select(.title == $title) | .number' | head -n 1)"
+          if [ -z "$issue" ]; then
+            issue_url="$(gh issue create --title "$title" --body-file /tmp/provider-health.md)"
+            issue="${issue_url##*/}"
+          else
+            gh issue reopen "$issue" >/dev/null 2>&1 || true
+            gh issue edit "$issue" --body-file /tmp/provider-health.md >/dev/null
+          fi
+          gh issue comment "$issue" --body-file /tmp/provider-health.md >/dev/null
+          echo "Updated provider-health tracking issue #$issue"
 
       - name: Upload redacted matrix artifact
         if: ${{ always() && (github.event_name == 'schedule' || github.event.inputs.mode != 'release-signoff') }}
