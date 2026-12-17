@@ -242,12 +242,18 @@ not intuition.
    probe, mpv total duration, and mpv time-to-first-decoded-frame. What is still
    missing is repeated multi-run history; do not reorder providers from one fast
    or slow run.
-2. **Episode correctness.** Most evidence is still episode 1. Add episode 2, a
-   high-numbered long-running episode, and a season/absolute-numbering case.
-3. **Subtitle/audio correctness.** Verify that selected sub/dub and subtitle
-   language actually reach mpv, not merely that a manifest advertises them.
-4. **Seek and sustained playback.** Decode after a middle seek and continue for
-   at least 60–120 seconds.
+2. **Episode correctness.** Playback fixtures now move beyond episode 1 for
+   the regular anime rows and retain One Piece E1159 as the high-numbered case.
+   What remains unproven is season/absolute-numbering correctness and semantic
+   confirmation that the decoded video is the intended episode rather than an
+   off-by-one neighbor.
+3. **Subtitle/audio correctness.** The playback verifier now attaches external
+   subtitle URLs the same way production does and records mpv's decoded
+   audio/subtitle track inventory. What remains unproven is language correctness
+   of the selected track against the user's requested sub/dub preference.
+4. **Seek and sustained playback.** The playback verifier now requires an
+   acknowledged midpoint seek and decoded frames after that seek. What remains
+   missing is sustained 60–120 second playback evidence.
 5. **Multi-region classification.** Separate provider death from local ISP,
    Cloudflare, CAPTCHA, and hosted-runner egress failures.
 6. **Persistent health history.** One run cannot support ordering decisions.

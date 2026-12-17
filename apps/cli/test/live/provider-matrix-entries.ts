@@ -64,6 +64,7 @@ export const PROVIDER_MATRIX_ENTRIES: readonly ProviderMatrixEntry[] = [
     playbackCommand: mpvPlayback("hianime"),
     media: "anime",
     fixture: "Naruto E01 sub+dub",
+    playbackFixture: "Naruto E02 sub+dub",
   },
   {
     provider: "miruro",
@@ -78,6 +79,7 @@ export const PROVIDER_MATRIX_ENTRIES: readonly ProviderMatrixEntry[] = [
     playbackCommand: mpvPlayback("animegg"),
     media: "anime",
     fixture: "Naruto E01",
+    playbackFixture: "Naruto E02",
   },
   {
     provider: "kickassanime",
@@ -85,6 +87,7 @@ export const PROVIDER_MATRIX_ENTRIES: readonly ProviderMatrixEntry[] = [
     playbackCommand: mpvPlayback("kickassanime"),
     media: "anime",
     fixture: "Naruto E01",
+    playbackFixture: "Naruto E02",
   },
   {
     provider: "anilight",
@@ -92,6 +95,7 @@ export const PROVIDER_MATRIX_ENTRIES: readonly ProviderMatrixEntry[] = [
     playbackCommand: mpvPlayback("anilight"),
     media: "anime",
     fixture: "One Piece E01",
+    playbackFixture: "One Piece E02",
   },
   {
     provider: "anidap",
@@ -99,6 +103,7 @@ export const PROVIDER_MATRIX_ENTRIES: readonly ProviderMatrixEntry[] = [
     playbackCommand: mpvPlayback("anidap"),
     media: "anime",
     fixture: "One Piece E01",
+    playbackFixture: "One Piece E02",
   },
   {
     provider: "animeparadise",
@@ -106,6 +111,7 @@ export const PROVIDER_MATRIX_ENTRIES: readonly ProviderMatrixEntry[] = [
     playbackCommand: mpvPlayback("animeparadise"),
     media: "anime",
     fixture: "Frieren: Beyond Journey’s End E01",
+    playbackFixture: "Frieren: Beyond Journey’s End E02",
   },
   {
     provider: "allanime",
@@ -113,6 +119,7 @@ export const PROVIDER_MATRIX_ENTRIES: readonly ProviderMatrixEntry[] = [
     playbackCommand: mpvPlayback("allanime"),
     media: "anime",
     fixture: "Kimetsu no Yaiba E01",
+    playbackFixture: "Kimetsu no Yaiba E02",
   },
   {
     provider: "youtube",

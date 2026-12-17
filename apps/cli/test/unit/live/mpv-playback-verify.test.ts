@@ -1,9 +1,12 @@
 import { describe, expect, test } from "bun:test";
 
 import {
+  buildMpvIpcMessage,
   buildMpvPlaybackVerifyArgs,
+  buildMpvSeekIpcMessage,
   countMpvDecodedFrames,
   createMpvDecodedFrameTracker,
+  parseMpvTrackInventory,
   redactMpvArgsForLog,
 } from "../../live/mpv-playback-verify";
 
@@ -25,6 +28,75 @@ describe("mpv playback verify args", () => {
       "--http-header-fields=Origin: https://provider.example,Cookie: session=abc",
     );
     expect(args.slice(-2)).toEqual(["--", "https://cdn.example/watch/master.m3u8"]);
+  });
+
+  test("adds the IPC server and uses the full pre/post-seek frame budget", () => {
+    const args = buildMpvPlaybackVerifyArgs({
+      url: "https://cdn.example/v.m3u8",
+      frames: 30,
+      frameBudget: 38,
+      ipcPath: "/tmp/kunai-mpv-verify-test.sock",
+    });
+
+    expect(args).toContain("--frames=38");
+    expect(args).toContain("--input-ipc-server=/tmp/kunai-mpv-verify-test.sock");
+  });
+
+  test("external subtitles are attached like production and redacted in reports", () => {
+    const args = buildMpvPlaybackVerifyArgs({
+      url: "https://cdn.example/v.m3u8",
+      subtitles: ["https://subs.example/en.vtt?token=secret"],
+    });
+
+    expect(args).toContain("--sub-file=https://subs.example/en.vtt?token=secret");
+    const redacted = redactMpvArgsForLog(args).join(" ");
+    expect(redacted).toContain("--sub-file=REDACTED");
+    expect(redacted).not.toContain("secret");
+  });
+
+  test("log redaction keeps the temporary IPC path out of reports", () => {
+    const args = buildMpvPlaybackVerifyArgs({
+      url: "https://cdn.example/v.m3u8",
+      ipcPath: "/tmp/kunai-mpv-verify-secret.sock",
+    });
+
+    const redacted = redactMpvArgsForLog(args).join(" ");
+    expect(redacted).toContain("--input-ipc-server=REDACTED");
+    expect(redacted).not.toContain("kunai-mpv-verify-secret");
+  });
+
+  test("builds an absolute mpv seek IPC command", () => {
+    expect(buildMpvSeekIpcMessage(12.5)).toBe(
+      '{"command":["seek",12.5,"absolute"],"request_id":1}\n',
+    );
+    expect(buildMpvIpcMessage(["get_property", "duration"], 2)).toBe(
+      '{"command":["get_property","duration"],"request_id":2}\n',
+    );
+  });
+
+  test("parses audio and subtitle inventory from the mpv track list", () => {
+    const inventory = parseMpvTrackInventory([
+      { type: "video", selected: true },
+      { type: "audio", lang: "eng", selected: true },
+      { type: "audio", lang: "jpn" },
+      { type: "sub", lang: "eng", selected: true },
+      { type: "sub", lang: "spa" },
+    ]);
+
+    expect(inventory).toEqual({
+      videoTracks: 1,
+      audioTracks: 2,
+      subtitleTracks: 2,
+      audioLanguages: ["eng", "jpn"],
+      subtitleLanguages: ["eng", "spa"],
+      selectedAudioLanguage: "eng",
+      selectedSubtitleLanguage: "eng",
+    });
+  });
+
+  test("rejects a non-array mpv track list without inventing evidence", () => {
+    expect(parseMpvTrackInventory(null)).toBeNull();
+    expect(parseMpvTrackInventory({ type: "video" })).toBeNull();
   });
 
   test("drops comma-bearing values mpv cannot represent", () => {
