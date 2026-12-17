@@ -172,6 +172,20 @@ code. Explicit `KUNAI_RELAY_*` values still override stored values.
 
 Use `apps/relay-server/README.md` for Vercel deployment and security notes.
 
+Relay failure semantics:
+
+- A relayed 5xx **with** relay provenance (`X-Kunai-Relay`) is a genuine
+  upstream verdict and stays final — the relay was healthy, the upstream
+  failed. Per-provider relay error bodies follow the `relayError` contract.
+- A relayed 5xx **without** that provenance never ran the relay software — a
+  crashed serverless deployment, a platform error page, a wrong host. Under
+  `fallbackToDirect` (default on) the port falls back to a direct connection,
+  and a `provider-relay.deployment-death` warning lands in diagnostics naming
+  the real fix: redeploy the relay or turn it off.
+- Socket-level unreachable relays have always fallen back the same way; the
+  provenance check extends that to deployments that answer HTTP but never
+  execute.
+
 ### Endpoint quarantine (dead mirrors)
 
 Providers share a persisted endpoint-health gate on `ProviderRuntimeContext.endpointHealth`:
