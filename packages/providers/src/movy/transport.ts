@@ -1,9 +1,15 @@
+import { setBoundedMapEntry } from "@kunai/core";
 import { isRelayedResponse } from "@kunai/types";
 import type { ProviderRuntimeContext } from "@kunai/types";
 
 import { providerFetch } from "../runtime/fetch";
 import { scrubbedChildEnv } from "../shared/child-env";
-import { curlArgvHead, curlTransportArgs, resolveCurlCandidate } from "../shared/curl-impersonate";
+import {
+  curlArgvHead,
+  curlTransportArgs,
+  parseCurlStatusOutput,
+  resolveCurlCandidate,
+} from "../shared/curl-impersonate";
 
 const MOVY_CURL_STATUS_MARKER = "\n__MOVY_HTTP_STATUS__:";
 const DEFAULT_MOVY_REFERER = "https://www.movy.sx/";
@@ -19,13 +25,7 @@ export function getMovyCachedSeed(cacheKey: string, now = Date.now()): string | 
 }
 
 export function setMovyCachedSeed(cacheKey: string, seed: string, ttlMs: number): void {
-  seedCache.delete(cacheKey);
-  seedCache.set(cacheKey, { seed, expiresAt: Date.now() + ttlMs });
-  while (seedCache.size > SEED_CACHE_MAX) {
-    const oldest = seedCache.keys().next();
-    if (oldest.done) break;
-    seedCache.delete(oldest.value);
-  }
+  setBoundedMapEntry(seedCache, cacheKey, { seed, expiresAt: Date.now() + ttlMs }, SEED_CACHE_MAX);
 }
 
 export function invalidateMovyCachedSeed(cacheKey: string): void {
@@ -92,15 +92,10 @@ async function fetchMovyViaCurl(
         ? signal.reason
         : new DOMException("Aborted", "AbortError");
     }
-    const markerIndex = stdout.lastIndexOf(MOVY_CURL_STATUS_MARKER);
-    if (exitCode !== 0 || markerIndex === -1) return null;
-    const status = Number.parseInt(
-      stdout.slice(markerIndex + MOVY_CURL_STATUS_MARKER.length).trim(),
-      10,
-    );
-    if (!Number.isFinite(status) || status <= 0) return null;
-    const body = stdout.slice(0, markerIndex);
-    return new Response(body, { status });
+    if (exitCode !== 0) return null;
+    const parsed = parseCurlStatusOutput(stdout, MOVY_CURL_STATUS_MARKER);
+    if (!parsed.ok) return null;
+    return new Response(parsed.body, { status: parsed.status });
   } finally {
     signal?.removeEventListener("abort", onAbort);
   }

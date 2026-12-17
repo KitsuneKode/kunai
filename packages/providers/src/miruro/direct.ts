@@ -1,10 +1,10 @@
 import {
+  combineAbortSignals,
   createProviderCycleFailureError,
   createProviderCachePolicy,
   createResolveTrace,
   createTraceStep,
   runProviderCycle,
-  setBoundedMapEntry,
   type CoreProviderModule,
   providerCycleCandidateTimeoutMs,
 } from "@kunai/core";
@@ -22,7 +22,6 @@ import type {
   ResolveErrorCode,
   ProviderVariantCandidate,
   StreamCandidate,
-  SubtitleCandidate,
   TitleIdentity,
 } from "@kunai/types";
 import { ProviderHttpError, providerHttpErrorForStatus } from "@kunai/types";
@@ -46,20 +45,12 @@ import {
   formatAnimeSourceDetail,
   miruroSubtitleDeliveryToMode,
 } from "../shared/anime-source-presentation";
-import { scrubbedChildEnv } from "../shared/child-env";
-import {
-  curlArgvHead,
-  curlTransportArgs,
-  isCloudflareBlockBody,
-  isCloudflareChallengeText,
-  resolveCurlCandidate,
-} from "../shared/curl-impersonate";
 import {
   expandHlsMasterInventory,
   isHlsDeadHostStatus,
   looksLikeHlsMasterUrl,
 } from "../shared/hls-ladder";
-import { isJsonNumber, isJsonObject, isJsonString, type JsonObject } from "../shared/json-value";
+import { isJsonNumber, isJsonString, type JsonObject } from "../shared/json-value";
 import { TTLCache } from "../shared/provider-cache";
 import { appendCycleEventsToResult, cycleExhaustionFailure } from "../shared/provider-cycle";
 import { selectProviderEpisodeNumber } from "../shared/provider-episode-number";
@@ -70,8 +61,6 @@ import {
   isStreamReachabilityVerified,
   type StreamReachabilityProbeResult,
 } from "../shared/stream-reachability";
-import { inferSubtitleFormat, normalizeIsoLanguageCode } from "../shared/subtitle-helpers";
-import { sleepAbortable } from "../shared/timeout-signal";
 import { CHROME_124_USER_AGENT } from "../shared/user-agent";
 import { miruroManifest, MIRURO_PROVIDER_ID, MIRURO_SERVER_TRY_ORDER } from "./manifest";
 import {
@@ -79,10 +68,50 @@ import {
   miruroPipeBaseUrls,
   recordMiruroMirrorSuccess,
 } from "./mirrors";
+import {
+  bytesToBase64url,
+  decodeMiruroPipePayload,
+  MiruroPipeDecodeError,
+  type MiruroPipeDecodeFailureCode,
+  type MiruroPipeExpectedKind,
+  type MiruroSearchMedia,
+} from "./pipe-codec";
+import {
+  buildMiruroPipeHeaders,
+  describeMiruroPipeFailure,
+  fetchMiruroPipeBody,
+  interpretMiruroCurlResult,
+  isMiruroObfuscatedPipeBody,
+  MIRURO_REFERER,
+  setMiruroPipeRetrySleepForTest,
+} from "./pipe-transport";
+import {
+  createMiruroServerProfile,
+  createMiruroSubtitles,
+  createMiruroTimingMetadata,
+  displayMiruroSourceLabel,
+  firstMiruroThumbnailUrl,
+  hostOf,
+  miruroInventoryHost,
+  resolveMiruroPlaybackHost,
+  resolveMiruroSubtitlePresentation,
+} from "./presentation";
+import { isMiruroPlaceholderStream, rankMiruroStreams } from "./stream-ranking";
 
-export { MIRURO_PROVIDER_ID, MIRURO_SERVER_TRY_ORDER };
-/** Canonical site origin (browser uses www; bare host redirects). */
-export const MIRURO_REFERER = "https://www.miruro.bz/";
+export {
+  decodeMiruroPipePayload,
+  describeMiruroPipeFailure,
+  fetchMiruroPipeBody,
+  interpretMiruroCurlResult,
+  MIRURO_PROVIDER_ID,
+  MIRURO_REFERER,
+  MIRURO_SERVER_TRY_ORDER,
+  MiruroPipeDecodeError,
+  setMiruroPipeRetrySleepForTest,
+  type MiruroPipeDecodeFailureCode,
+  type MiruroPipeExpectedKind,
+  type MiruroSearchMedia,
+};
 /**
  * The statically known pipe hosts. `mirrors.ts` owns the live order and can add
  * mirrors Miruro's status page lists; this stays as the cold-start fallback.
@@ -113,44 +142,6 @@ const USER_AGENT = CHROME_124_USER_AGENT;
 const MIRURO_CANDIDATE_TIMEOUT_MS = 5_000;
 const PIPE_KEY = "71951034f8fbcf53d89db52ceb3dc22c";
 
-let miruroPipeRetrySleepImpl: (ms: number, signal?: AbortSignal) => Promise<void> = sleepAbortable;
-
-const miruroPipeRetrySleep = (ms: number, signal?: AbortSignal) =>
-  miruroPipeRetrySleepImpl(ms, signal);
-
-export function setMiruroPipeRetrySleepForTest(
-  sleep: ((ms: number, signal?: AbortSignal) => Promise<void>) | null,
-): void {
-  miruroPipeRetrySleepImpl = sleep ?? sleepAbortable;
-}
-
-// Keyed by binary path so PATH changes do not reuse another curl binary's probe.
-const CURL_HTTP2_PROBE_MAX_ENTRIES = 16;
-const curlHttp2Probes = new Map<string, Promise<boolean>>();
-
-function detectCurlHttp2Support(curlPath: string): Promise<boolean> {
-  let probe = curlHttp2Probes.get(curlPath);
-  if (probe === undefined) {
-    probe = probeCurlHttp2Support(curlPath);
-    setBoundedMapEntry(curlHttp2Probes, curlPath, probe, CURL_HTTP2_PROBE_MAX_ENTRIES);
-  }
-  return probe;
-}
-
-async function probeCurlHttp2Support(curlPath: string): Promise<boolean> {
-  try {
-    const proc = Bun.spawn([curlPath, "--version"], {
-      stdout: "pipe",
-      stderr: "ignore",
-      env: scrubbedChildEnv(),
-    });
-    const [features, exitCode] = await Promise.all([new Response(proc.stdout).text(), proc.exited]);
-    return exitCode === 0 && /\bHTTP2\b/i.test(features);
-  } catch {
-    return false;
-  }
-}
-
 /**
  * Ceilings for the module-level caches. They were unbounded, so a long anime
  * session accumulated one entry per title/episode probed and never freed them —
@@ -179,7 +170,7 @@ export function clearMiruroCachesForTest(): void {
   sourceCache.clear();
 }
 
-type MiruroPipeStream = {
+export type MiruroPipeStream = {
   readonly url?: string;
   readonly type?: "hls" | "embed" | "mp4";
   readonly quality?: string;
@@ -211,7 +202,7 @@ export type MiruroSourcesResponse = {
   readonly download?: string;
 };
 
-type MiruroPipeSubtitle = {
+export type MiruroPipeSubtitle = {
   readonly url?: string;
   readonly file?: string;
   readonly lang?: string;
@@ -219,7 +210,7 @@ type MiruroPipeSubtitle = {
   readonly label?: string;
 };
 
-type MiruroPipeThumbnail = {
+export type MiruroPipeThumbnail = {
   readonly url?: string;
   readonly file?: string;
   readonly type?: string;
@@ -285,18 +276,6 @@ type MiruroCycleCandidateMetadata = {
   readonly subtitleDelivery: MiruroSubtitleDelivery;
   readonly sourceDetail?: string;
 };
-
-function base64urlToBytes(s: string): Uint8Array {
-  const pad = (4 - (s.length % 4)) % 4;
-  const b64 = s.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat(pad);
-  return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-}
-
-function bytesToBase64url(bytes: Uint8Array): string {
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
 
 export function createMiruroPipeRequestUrls(
   encodedPayload: string,
@@ -572,66 +551,6 @@ export async function createMiruroResultFromPayload({
   };
 }
 
-function createMiruroSubtitles(
-  subtitles: readonly MiruroPipeSubtitle[] | undefined,
-  sourceId: string,
-  cachePolicy: CachePolicy,
-): SubtitleCandidate[] {
-  return (subtitles ?? []).flatMap((subtitle) => {
-    const url = subtitle.url ?? subtitle.file;
-    if (!url) return [];
-    const rawLanguage = subtitle.lang ?? subtitle.language ?? subtitle.label ?? "unknown";
-    return [
-      {
-        id: `subtitle:${MIRURO_PROVIDER_ID}:${Bun.hash(url).toString(36)}`,
-        providerId: MIRURO_PROVIDER_ID,
-        sourceId,
-        url,
-        language: normalizeIsoLanguageCode(rawLanguage),
-        label: subtitle.label ?? rawLanguage,
-        format: inferSubtitleFormat(url),
-        source: "provider" as const,
-        confidence: 0.9,
-        cachePolicy: { ...cachePolicy, ttlClass: "subtitle-list" as const },
-      },
-    ];
-  });
-}
-
-function firstMiruroThumbnailUrl(
-  thumbnails: readonly MiruroPipeThumbnail[] | undefined,
-): string | undefined {
-  const thumbnail = thumbnails?.find((entry) => entry.url || entry.file);
-  return thumbnail?.url ?? thumbnail?.file;
-}
-
-type MiruroTimingSegment = { readonly start: number; readonly end: number };
-
-type MiruroTimingMetadata = {
-  intro?: MiruroTimingSegment;
-  outro?: MiruroTimingSegment;
-};
-
-function createMiruroTimingMetadata(
-  sourceData: MiruroSourcesResponse,
-): MiruroTimingMetadata | null {
-  const metadata: MiruroTimingMetadata = {};
-  const intro = normalizeMiruroTimingSegment(sourceData.intro);
-  const outro = normalizeMiruroTimingSegment(sourceData.outro);
-  if (intro) metadata.intro = intro;
-  if (outro) metadata.outro = outro;
-  return Object.keys(metadata).length > 0 ? metadata : null;
-}
-
-function normalizeMiruroTimingSegment(
-  segment: MiruroTimingSegment | undefined,
-): MiruroTimingSegment | null {
-  if (!segment) return null;
-  if (!Number.isFinite(segment.start) || !Number.isFinite(segment.end)) return null;
-  if (segment.end <= segment.start) return null;
-  return { start: segment.start, end: segment.end };
-}
-
 function sortMiruroProviderEntries(
   entries: readonly (readonly [string, MiruroProviderEntry | undefined])[],
 ): readonly (readonly [string, MiruroProviderEntry | undefined])[] {
@@ -824,15 +743,6 @@ function buildMiruroSourceInventoryCandidates(
   });
 }
 
-/** Canonical inventory host — matches MIRURO_REFERER / browser origin. */
-function miruroInventoryHost(): string {
-  try {
-    return new URL(MIRURO_REFERER).hostname;
-  } catch {
-    return "www.miruro.bz";
-  }
-}
-
 function findMiruroEpisodeEntry(
   episodeList: readonly MiruroEpisodeEntry[] | undefined,
   episodeNum: number,
@@ -961,7 +871,7 @@ async function expandMiruroPipeStreams(
         })(),
       };
       const expandSignal = AbortSignal.timeout(1_500);
-      const combinedSignal = signal ? anySignal(signal, expandSignal) : expandSignal;
+      const combinedSignal = signal ? combineAbortSignals([signal, expandSignal]) : expandSignal;
       return expandHlsMasterInventory({
         fetch: fetchImpl,
         resolvesLocally: context?.fetch?.resolvesLocally,
@@ -1016,345 +926,6 @@ async function expandMiruroPipeStreams(
   }
 
   return { streams: out, deadHosts };
-}
-
-function hostOf(url: string | undefined): string {
-  if (!url) return "unknown-host";
-  try {
-    return new URL(url).host;
-  } catch {
-    return "unknown-host";
-  }
-}
-
-function anySignal(...signals: AbortSignal[]): AbortSignal {
-  const controller = new AbortController();
-  const removers: Array<() => void> = [];
-  const cleanup = () => {
-    for (const remove of removers.splice(0)) remove();
-  };
-  for (const s of signals) {
-    if (s.aborted) {
-      cleanup();
-      controller.abort(s.reason);
-      return controller.signal;
-    }
-    const listener = () => {
-      cleanup();
-      controller.abort(s.reason);
-    };
-    s.addEventListener("abort", listener, { once: true });
-    removers.push(() => s.removeEventListener("abort", listener));
-  }
-  return controller.signal;
-}
-
-function displayMiruroSourceLabel(
-  serverProfile: MiruroServerProfile,
-  audioCategory: MiruroAudioCategory,
-): string {
-  return miruroCharacterLabel(serverProfile.id, audioCategory);
-}
-
-function createMiruroServerProfile(
-  providerKey: string,
-  audioCategory: MiruroAudioCategory = "sub",
-): MiruroServerProfile {
-  return {
-    id: providerKey,
-    label: miruroTechnicalServerLabel(providerKey),
-    // Align with catalog defaults: sub assumes hardsub until pipe proves soft.
-    subtitleDelivery: audioCategory === "sub" ? "hardcoded" : "unknown",
-    hardSubLanguage: audioCategory === "sub" ? "en" : undefined,
-  };
-}
-
-type MiruroSubtitlePresentation = {
-  readonly subtitleDelivery: MiruroSubtitleDelivery;
-  readonly hardSubLanguage?: string;
-  readonly subtitleLanguages?: readonly string[];
-  readonly includeExternalSubtitles: boolean;
-};
-
-function resolveMiruroSubtitlePresentation(
-  audioCategory: MiruroAudioCategory,
-  sourceData: MiruroSourcesResponse,
-  preferredSubtitleLanguage?: string,
-): MiruroSubtitlePresentation {
-  const pipeSubtitles = (sourceData.subtitles ?? []).filter(
-    (subtitle) => subtitle.url || subtitle.file,
-  );
-  if (pipeSubtitles.length > 0) {
-    const subtitleLanguages = [
-      ...new Set(
-        pipeSubtitles
-          .map((subtitle) =>
-            normalizeIsoLanguageCode(
-              subtitle.lang ?? subtitle.language ?? subtitle.label ?? "unknown",
-            ),
-          )
-          .filter((language): language is string => Boolean(language)),
-      ),
-    ];
-    return {
-      subtitleDelivery: "embedded",
-      subtitleLanguages,
-      includeExternalSubtitles: true,
-    };
-  }
-
-  if (audioCategory === "sub") {
-    return {
-      subtitleDelivery: "hardcoded",
-      hardSubLanguage: normalizeIsoLanguageCode(preferredSubtitleLanguage ?? "en") ?? "en",
-      includeExternalSubtitles: false,
-    };
-  }
-
-  return {
-    subtitleDelivery: "unknown",
-    includeExternalSubtitles: false,
-  };
-}
-
-function resolveMiruroPlaybackHost(streamUrl: string | undefined): string {
-  if (!streamUrl) return miruroInventoryHost();
-  try {
-    return new URL(streamUrl).hostname;
-  } catch {
-    return miruroInventoryHost();
-  }
-}
-
-function rankMiruroStreams(streams: readonly MiruroPipeStream[]): MiruroPipeStream[] {
-  return streams
-    .map((stream, index) => ({ stream, index }))
-    .sort((a, b) => {
-      const activeDelta = Number(b.stream.isActive === true) - Number(a.stream.isActive === true);
-      if (activeDelta !== 0) return activeDelta;
-      const cdnDelta = Number(isMiruroCdnStream(b.stream)) - Number(isMiruroCdnStream(a.stream));
-      if (cdnDelta !== 0) return cdnDelta;
-      const qualityDelta =
-        qualityRankFromMiruroStream(b.stream) - qualityRankFromMiruroStream(a.stream);
-      if (qualityDelta !== 0) return qualityDelta;
-      return a.index - b.index;
-    })
-    .map(({ stream }) => stream);
-}
-
-function isMiruroCdnStream(stream: MiruroPipeStream): boolean {
-  if (!stream.url) return false;
-  try {
-    const host = new URL(stream.url).hostname.toLowerCase();
-    return host.includes("uwucdn") || host.includes("owocdn");
-  } catch {
-    return false;
-  }
-}
-
-/**
- * `bonk`'s CDN (ibyteimg.com) is image-only and serves PNG placeholders for
- * video segments — such streams must never count as a successful resolve.
- */
-function isMiruroPlaceholderStream(stream: MiruroPipeStream): boolean {
-  if (!stream.url) return false;
-  try {
-    return new URL(stream.url).hostname.toLowerCase().includes("ibyteimg");
-  } catch {
-    return false;
-  }
-}
-
-function qualityRankFromMiruroStream(stream: MiruroPipeStream): number {
-  return animeQualityFields(stream.quality, stream.resolution?.height).qualityRank;
-}
-
-function xorDecrypt(encrypted: Uint8Array, key: Uint8Array): Uint8Array {
-  const result = new Uint8Array(encrypted.length);
-  for (let i = 0; i < encrypted.length; i++) {
-    result[i] = (encrypted[i] ?? 0) ^ (key[i % key.length] ?? 0);
-  }
-  return result;
-}
-
-/** Which endpoint contract a pipe body is expected to satisfy. */
-export type MiruroPipeExpectedKind = "episodes" | "sources" | "search";
-
-/**
- * One row of the pipe's `search` endpoint. Miruro relays AniList's catalog, so
- * this is AniList's Media shape — which is what lets the search keep working
- * when AniList's own API is down, while still yielding AniList ids.
- */
-export type MiruroSearchMedia = {
-  readonly id?: number;
-  readonly idMal?: number | null;
-  readonly type?: string | null;
-  readonly format?: string | null;
-  readonly status?: string | null;
-  readonly isAdult?: boolean | null;
-  readonly episodes?: number | null;
-  readonly duration?: number | null;
-  readonly averageScore?: number | null;
-  readonly popularity?: number | null;
-  readonly seasonYear?: number | null;
-  readonly startDate?: { readonly year?: number | null } | null;
-  readonly description?: string | null;
-  readonly title?: {
-    readonly english?: string | null;
-    readonly romaji?: string | null;
-    readonly native?: string | null;
-    readonly userPreferred?: string | null;
-  } | null;
-  readonly coverImage?: {
-    readonly extraLarge?: string | null;
-    readonly large?: string | null;
-  } | null;
-  readonly bannerImage?: string | null;
-};
-
-/**
- * One code per decode stage. A rotated key, a bumped obfuscation version, and a
- * reshaped endpoint payload all look like "provider returned nothing" without
- * these, which is exactly the silent exhaustion this provider used to produce.
- */
-export type MiruroPipeDecodeFailureCode =
-  | "pipe-key-missing"
-  | "pipe-version-mismatch"
-  | "pipe-base64-invalid"
-  | "pipe-xor-gunzip-failed"
-  | "pipe-json-syntax-invalid"
-  | "pipe-json-shape-invalid";
-
-/**
- * The message is the stage code and nothing else. Key hex, the encrypted body,
- * decrypted plaintext, and native parser messages (which quote body bytes) must
- * never reach a log line or a provider failure.
- */
-export class MiruroPipeDecodeError extends Error {
-  readonly code: MiruroPipeDecodeFailureCode;
-
-  constructor(code: MiruroPipeDecodeFailureCode) {
-    super(code);
-    this.name = "MiruroPipeDecodeError";
-    this.code = code;
-  }
-}
-
-/** The only obfuscation version this decoder understands. */
-const MIRURO_PIPE_OBFUSCATION_VERSION = "2";
-
-/**
- * `base64url(xor(gzipHeader, PIPE_KEY))` — present only on gzipped bodies, which
- * is why the `x-obfuscated` header is still required for plain ones.
- */
-const MIRURO_PIPE_GZIP_BODY_PREFIX = "bh4YNPj7";
-
-function parsePipeKey(keyHex: string | undefined): Uint8Array | null {
-  if (!keyHex || !/^(?:[0-9a-fA-F]{2})+$/.test(keyHex)) return null;
-  return new Uint8Array((keyHex.match(/.{2}/g) ?? []).map((byte) => parseInt(byte, 16)));
-}
-
-function isRecord<T>(value: T): value is T & JsonObject {
-  return isJsonObject(value);
-}
-
-const MIRURO_EPISODES_KEYS = ["providers", "mappings"] as const;
-const MIRURO_SOURCES_KEYS = [
-  "streams",
-  "subtitles",
-  "thumbnails",
-  "intro",
-  "outro",
-  "download",
-] as const;
-
-function isMiruroEpisodesResponse<T>(value: T): value is T & MiruroEpisodesResponse {
-  if (!isRecord(value)) return false;
-  if (MIRURO_SOURCES_KEYS.some((key) => key in value)) return false;
-  if (!MIRURO_EPISODES_KEYS.some((key) => key in value)) return false;
-  if ("providers" in value && !isRecord(value.providers)) return false;
-  if ("mappings" in value && !isRecord(value.mappings)) return false;
-  return true;
-}
-
-function isMiruroSearchResponse<T>(value: T): value is T & readonly MiruroSearchMedia[] {
-  // An empty list is a legitimate "no matches", not a shape failure.
-  return Array.isArray(value) && value.every((row) => isRecord(row) && isJsonNumber(row.id));
-}
-
-function isMiruroSourcesResponse<T>(value: T): value is T & MiruroSourcesResponse {
-  if (!isRecord(value)) return false;
-  if (MIRURO_EPISODES_KEYS.some((key) => key in value)) return false;
-  if (!MIRURO_SOURCES_KEYS.some((key) => key in value)) return false;
-  if ("streams" in value && !Array.isArray(value.streams)) return false;
-  if ("subtitles" in value && !Array.isArray(value.subtitles)) return false;
-  return true;
-}
-
-/**
- * Decode one obfuscated pipe body. Every stage that can fail — key, version,
- * base64, XOR/gunzip, JSON syntax, endpoint schema — raises its own code, so a
- * key rotation is never mistaken for a Cloudflare block or an empty catalog.
- */
-export function decodeMiruroPipePayload(input: {
-  readonly body: string;
-  readonly obfuscationVersion: string | null;
-  readonly expectedKind: MiruroPipeExpectedKind;
-  readonly keyHex?: string;
-}): MiruroEpisodesResponse | MiruroSourcesResponse | readonly MiruroSearchMedia[] {
-  const key = parsePipeKey(input.keyHex);
-  if (!key) throw new MiruroPipeDecodeError("pipe-key-missing");
-
-  const versionMatches =
-    input.obfuscationVersion === MIRURO_PIPE_OBFUSCATION_VERSION ||
-    (input.obfuscationVersion === null && input.body.startsWith(MIRURO_PIPE_GZIP_BODY_PREFIX));
-  if (!versionMatches) throw new MiruroPipeDecodeError("pipe-version-mismatch");
-
-  let encrypted: Uint8Array;
-  try {
-    encrypted = base64urlToBytes(input.body);
-  } catch {
-    throw new MiruroPipeDecodeError("pipe-base64-invalid");
-  }
-
-  let json: string;
-  try {
-    const decrypted = xorDecrypt(encrypted, key);
-    // SAFETY: decrypted.buffer is the Uint8Array's own backing buffer, which
-    // gunzipSync requires as an ArrayBuffer.
-    json =
-      decrypted[0] === 31 && decrypted[1] === 139
-        ? new TextDecoder().decode(Bun.gunzipSync(decrypted.buffer as ArrayBuffer))
-        : new TextDecoder().decode(decrypted);
-  } catch {
-    throw new MiruroPipeDecodeError("pipe-xor-gunzip-failed");
-  }
-
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(json);
-  } catch {
-    throw new MiruroPipeDecodeError("pipe-json-syntax-invalid");
-  }
-
-  if (input.expectedKind === "episodes") {
-    if (!isMiruroEpisodesResponse(parsed)) {
-      throw new MiruroPipeDecodeError("pipe-json-shape-invalid");
-    }
-    return parsed;
-  }
-
-  if (input.expectedKind === "search") {
-    if (!isMiruroSearchResponse(parsed)) {
-      throw new MiruroPipeDecodeError("pipe-json-shape-invalid");
-    }
-    return parsed;
-  }
-
-  if (!isMiruroSourcesResponse(parsed)) {
-    throw new MiruroPipeDecodeError("pipe-json-shape-invalid");
-  }
-  return parsed;
 }
 
 const MIRURO_ANILIST_ID_PREFIX = "anilist:";
@@ -1567,286 +1138,6 @@ export async function fetchMiruroEpisodeCatalog(
       artwork: thumbnail ? { thumbnailUrl: thumbnail } : undefined,
     };
   });
-}
-
-function isMiruroObfuscatedPipeBody(body: string, xObfuscated: string | null): boolean {
-  return body.startsWith("bh4YNPj7") || xObfuscated === "2";
-}
-
-function isHtmlBody(body: string): boolean {
-  const head = body.slice(0, 200).toLowerCase();
-  return head.includes("<!doctype html") || head.includes("<html");
-}
-
-/**
- * Upstream-unavailable statuses the mirror returns when one of its own backing
- * servers is down. These are per-server facts, never evidence about the mirror's
- * reachability, so they must not count toward the WAF fail-fast.
- */
-const MIRURO_UPSTREAM_UNAVAILABLE_STATUSES = new Set([444, 502, 503, 504]);
-
-export function describeMiruroPipeFailure(status: number, body: string): string {
-  if (isCloudflareBlockBody(body)) return `HTTP ${status} (cloudflare html)`;
-  if (MIRURO_UPSTREAM_UNAVAILABLE_STATUSES.has(status)) {
-    return `HTTP ${status} (upstream server unavailable)`;
-  }
-  return `HTTP ${status}`;
-}
-
-function buildMiruroPipeHeaders(baseUrl: string, referer?: string) {
-  const origin = baseUrl.replace(/\/$/, "");
-  return {
-    "User-Agent": USER_AGENT,
-    Accept: "application/json, text/plain, */*",
-    "Accept-Language": "en-US,en;q=0.9",
-    Referer: referer?.trim() || `${origin}/`,
-    Origin: origin,
-    "sec-ch-ua": '"Chromium";v="124", "Google Chrome";v="124", "Not-A.Brand";v="99"',
-    "sec-ch-ua-mobile": "?0",
-    "sec-ch-ua-platform": '"Windows"',
-    "sec-fetch-dest": "empty",
-    "sec-fetch-mode": "cors",
-    "sec-fetch-site": "same-origin",
-  };
-}
-
-const MIRURO_CURL_STATUS_MARKER = "\n__KUNAI_CURL_STATUS__:";
-const MIRURO_CURL_STATUS_WRITE_OUT = "\n__KUNAI_CURL_STATUS__:%{http_code}";
-/** Abort only when throughput collapses below this for `STALL_SECONDS`. */
-const MIRURO_CURL_MIN_BYTES_PER_SECOND = 1024;
-const MIRURO_CURL_STALL_SECONDS = 5;
-/** Backstop only; the engine's attempt timeout is the real bound. */
-const MIRURO_CURL_MAX_SECONDS = 25;
-const MIRURO_CURL_CONNECT_SECONDS = 5;
-
-/**
- * Read one curl invocation's outcome.
- *
- * curl writes its `-w` status line even when the transfer aborts part-way, so
- * the presence of the marker is **not** proof of a complete body. Trusting it
- * let a truncated multi-megabyte episode catalog through as a healthy HTTP 200,
- * and the decoder then reported that transport failure as `pipe-xor-gunzip-failed`.
- * A non-zero exit means the body is partial — refuse it.
- */
-type MiruroCurlResult = { readonly status: number; readonly text: string };
-
-export function interpretMiruroCurlResult(input: {
-  readonly exitCode: number;
-  readonly stdout: string;
-  readonly stderr: string;
-}): MiruroCurlResult {
-  if (input.exitCode !== 0) {
-    throw new Error(input.stderr.trim() || `curl exit ${input.exitCode}`);
-  }
-
-  const index = input.stdout.lastIndexOf(MIRURO_CURL_STATUS_MARKER);
-  if (index < 0) {
-    throw new Error(input.stderr.trim() || "curl returned without an HTTP response");
-  }
-
-  const status = Number.parseInt(
-    input.stdout.slice(index + MIRURO_CURL_STATUS_MARKER.length).trim(),
-    10,
-  );
-  if (!Number.isFinite(status) || status <= 0) {
-    throw new Error(input.stderr.trim() || "curl returned without an HTTP status");
-  }
-
-  return { status, text: input.stdout.slice(0, index) };
-}
-
-/**
- * Bun/Node fetch often gets CF 403 HTML on /api/secure/pipe while the same URL works
- * with curl --http2 (browser network capture on www.miruro.bz). Prefer native fetch,
- * then fall back to curl HTTP/2 when available.
- *
- * When `wafLikely` is set (prior mirror already returned CF HTML), skip the long curl
- * wait — curl rarely clears a region-wide WAF block and burns the resolve budget.
- */
-export async function fetchMiruroPipeBody(
-  url: string,
-  headers: Record<string, string>,
-  signal?: AbortSignal,
-  fetchPort?: ProviderRuntimeContext["fetch"],
-  options: { readonly wafLikely?: boolean } = {},
-): Promise<{
-  readonly status: number;
-  readonly text: string;
-  readonly xObfuscated: string | null;
-  readonly cloudflareHtml: boolean;
-}> {
-  const requester = fetchPort?.fetch.bind(fetchPort) ?? fetch;
-  // Always bound the fetch, even when the caller passes a signal — a stalled
-  // pipe connection must not hang the whole resolve. The signal bounds the
-  // whole leg including the single CF-challenge retry below.
-  const timeoutSignal = AbortSignal.timeout(options.wafLikely ? 3_000 : 8_000);
-  const requestSignal = signal ? anySignal(signal, timeoutSignal) : timeoutSignal;
-
-  // The pipe's managed challenge is intermittent — a challenged response on an
-  // otherwise-healthy window clears on a plain refetch often enough to be
-  // worth one cheap retry before paying for a curl subprocess. wafLikely
-  // means a sibling mirror already saw a challenge, so don't re-poll.
-  let response: Response | undefined;
-  let responseText = "";
-  const attempts = options.wafLikely ? 1 : 2;
-  for (let attempt = 1; attempt <= attempts; attempt++) {
-    response = await requester(url, { signal: requestSignal, headers });
-    responseText = await response.text();
-    const challenged = response.status === 403 || isCloudflareChallengeText(responseText);
-    if (!challenged || attempt === attempts) break;
-    await miruroPipeRetrySleep(400 + Math.floor(Math.random() * 400), requestSignal);
-    if (requestSignal.aborted) break;
-  }
-  // An abort landing inside the retry sleep resolves it rather than rejecting
-  // — without this check the challenged response would fall through to the
-  // curl fallback, whose abort listener on an already-dead signal never fires
-  // and the subprocess would run to --max-time after the caller walked away.
-  if (requestSignal.aborted) {
-    throw signal?.reason instanceof Error
-      ? signal.reason
-      : new DOMException("Aborted", "AbortError");
-  }
-  if (response === undefined) {
-    throw new Error("Miruro pipe fetch did not produce a response");
-  }
-  if (
-    response.ok &&
-    isMiruroObfuscatedPipeBody(responseText, response.headers.get("x-obfuscated"))
-  ) {
-    return {
-      status: response.status,
-      text: responseText,
-      xObfuscated: response.headers.get("x-obfuscated"),
-      cloudflareHtml: false,
-    };
-  }
-  // Curl is a response-level Cloudflare fallback, not a retry for transport
-  // failures. Request exceptions propagate to pipeCall's next-mirror loop.
-  if (
-    response.ok &&
-    !isHtmlBody(responseText) &&
-    !isMiruroObfuscatedPipeBody(responseText, response.headers.get("x-obfuscated"))
-  ) {
-    return {
-      status: response.status,
-      text: responseText,
-      xObfuscated: response.headers.get("x-obfuscated"),
-      cloudflareHtml: false,
-    };
-  }
-
-  const fetchWasCloudflare = isCloudflareBlockBody(responseText);
-
-  // Region-wide WAF: do not spend 20s of curl on every remaining mirror.
-  if (options.wafLikely && fetchWasCloudflare) {
-    return {
-      status: response.status || 403,
-      text: responseText,
-      xObfuscated: null,
-      cloudflareHtml: true,
-    };
-  }
-
-  const curl = resolveCurlCandidate();
-  if (!curl) {
-    return {
-      status: response.status || 403,
-      text: responseText,
-      xObfuscated: null,
-      cloudflareHtml: fetchWasCloudflare,
-    };
-  }
-
-  const hasCurlHttp2 = await detectCurlHttp2Support(curl.path);
-  const args = [
-    ...curlArgvHead(curl),
-    ...(await curlTransportArgs(curl, url, signal)),
-    "-sS",
-    ...(hasCurlHttp2 ? ["--http2"] : []),
-    "-L",
-    "--max-redirs",
-    "3",
-    "-A",
-    headers["User-Agent"] ?? USER_AGENT,
-    "-H",
-    `Accept: ${headers.Accept ?? "*/*"}`,
-    "-H",
-    `Accept-Language: ${headers["Accept-Language"] ?? "en-US,en;q=0.9"}`,
-    "-H",
-    `Referer: ${headers.Referer ?? MIRURO_REFERER}`,
-    "-H",
-    `Origin: ${headers.Origin ?? "https://www.miruro.bz"}`,
-    "-H",
-    "sec-fetch-dest: empty",
-    "-H",
-    "sec-fetch-mode: cors",
-    "-H",
-    "sec-fetch-site: same-origin",
-    "-w",
-    MIRURO_CURL_STATUS_WRITE_OUT,
-    // A long-running series' episode catalog is multiple megabytes, so a flat
-    // wall-clock cap truncates a perfectly healthy transfer. Bound the stall
-    // instead: abort only when throughput collapses. The engine's own attempt
-    // timeout still caps total time, and the ceiling is a backstop.
-    "--speed-limit",
-    String(MIRURO_CURL_MIN_BYTES_PER_SECOND),
-    "--speed-time",
-    String(MIRURO_CURL_STALL_SECONDS),
-    // The stall bound above starts counting only once bytes flow, so a mirror
-    // whose TCP connect hangs would otherwise hold the whole `--max-time`. With
-    // several mirrors to get through, that is the difference between trying the
-    // next one and losing the attempt budget to one unreachable host.
-    "--connect-timeout",
-    String(MIRURO_CURL_CONNECT_SECONDS),
-    "--max-time",
-    String(MIRURO_CURL_MAX_SECONDS),
-    // Everything after `--` is an operand, never an option. The URL comes from
-    // an upstream JSON payload, so without this a value beginning with `-`
-    // would be read as curl flags rather than as the address to fetch.
-    "--",
-    url,
-  ];
-
-  // `signal` goes to Bun.spawn itself rather than an addEventListener after
-  // spawn: an abort landing between the aborted-check above and a listener
-  // registration would never fire, leaving curl to run out --max-time with no
-  // caller. Bun kills the child the moment the signal aborts, whenever that is.
-  const proc = Bun.spawn(args, {
-    stdout: "pipe",
-    stderr: "pipe",
-    signal,
-    env: scrubbedChildEnv(),
-  });
-  try {
-    const raw = await new Response(proc.stdout).text();
-    const stderr = await new Response(proc.stderr).text();
-    const exit = await proc.exited;
-    if (signal?.aborted) {
-      // An AbortError-class throw is what the cycle classifier recognizes as
-      // user cancellation — a plain Error("aborted") reads as candidate-unknown.
-      throw signal.reason instanceof Error
-        ? signal.reason
-        : new DOMException("Aborted", "AbortError");
-    }
-    const { status, text } = interpretMiruroCurlResult({
-      exitCode: exit,
-      stdout: raw,
-      stderr,
-    });
-    return {
-      status,
-      text,
-      xObfuscated: isMiruroObfuscatedPipeBody(text, null) ? "2" : null,
-      cloudflareHtml: isCloudflareBlockBody(text),
-    };
-  } catch (error) {
-    try {
-      proc.kill();
-    } catch {
-      // Already exited.
-    }
-    throw error;
-  }
 }
 
 async function pipeCall(
@@ -2107,7 +1398,7 @@ export async function probeMiruroBackendDown(
     const response = await requester(url, {
       method: "GET",
       headers: { ...headers, Range: "bytes=0-0" },
-      signal: signal ? anySignal(signal, timeout) : timeout,
+      signal: signal ? combineAbortSignals([signal, timeout]) : timeout,
     });
     void response.body?.cancel().catch(() => {});
     // A redirect to another host means the backend answered and handed us on;

@@ -13,8 +13,11 @@ const DEFAULT_UA =
 const ANILIST_GRAPHQL = "https://graphql.anilist.co";
 const ANILIST_BRIDGE_TIMEOUT_MS = 12_000;
 const ANILIST_BRIDGE_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const ANILIST_BRIDGE_CACHE_MAX_ENTRIES = 256;
 
-const anilistBridgeCache = new TTLCache<string, string>(ANILIST_BRIDGE_CACHE_TTL_MS);
+const anilistBridgeCache = new TTLCache<string, string>(ANILIST_BRIDGE_CACHE_TTL_MS, {
+  maxEntries: ANILIST_BRIDGE_CACHE_MAX_ENTRIES,
+});
 
 export class AllMangaBridgeTransportError extends Error {
   constructor(anilistId: string) {

@@ -34,7 +34,7 @@ const ALLOWED_PROMISE_MAPS = new Map<string, string>([
     "A memo local to one playback start (`episodeLoadCache`): each season's episode list is fetched once for that start and the settled answer is the point; fetchEpisodes takes no signal and the table dies with the start.",
   ],
   [
-    "packages/providers/src/miruro/direct.ts",
+    "packages/providers/src/miruro/pipe-transport.ts",
     "A process-lifetime memo of a curl feature probe, not an in-flight join: the settled answer is the cache.",
   ],
   [
