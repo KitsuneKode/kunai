@@ -3,16 +3,35 @@
 .kunai-surface-shell {
   border-radius: var(--kunai-radius-shell);
   padding: var(--kunai-shell-pad);
-  background: color-mix(in oklab, var(--kunai-surface-strong) 55%, transparent);
-  border: 1px solid color-mix(in oklab, white 6%, transparent);
+  background: color-mix(in oklab, var(--kunai-surface-strong) 58%, transparent);
+  border: 1px solid color-mix(in oklab, white 8%, transparent);
   box-shadow: var(--kunai-shadow-sm);
+}
+
+.kunai-surface-shell--featured {
+  background: linear-gradient(
+    160deg,
+    color-mix(in oklab, var(--kunai-accent) 14%, var(--kunai-surface-strong)),
+    color-mix(in oklab, var(--kunai-surface-strong) 62%, transparent) 55%
+  );
+  border-color: color-mix(in oklab, var(--kunai-accent) 34%, transparent);
+  box-shadow: var(--kunai-shadow-diffuse), var(--kunai-shadow-sm);
 }
 
 .kunai-surface-shell__inner {
   border-radius: calc(var(--kunai-radius-shell) - var(--kunai-shell-pad));
   border: 1px solid var(--kunai-line);
-  background: color-mix(in oklab, var(--kunai-surface) 94%, transparent);
-  box-shadow: inset 0 1px 0 color-mix(in oklab, white 4%, transparent);
+  background: color-mix(in oklab, var(--kunai-surface) 95%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in oklab, white 6%, transparent);
+}
+
+.kunai-surface-shell--featured .kunai-surface-shell__inner {
+  border-color: color-mix(in oklab, var(--kunai-accent) 26%, var(--kunai-line));
+  background: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--kunai-accent) 4%, var(--kunai-surface)),
+    color-mix(in oklab, var(--kunai-surface) 96%, transparent) 48%
+  );
 }
 
 .kunai-surface-inset {
@@ -40,11 +59,22 @@
   gap: 0.5rem;
   border-radius: var(--kunai-radius-inner);
   border: 1px solid var(--kunai-line);
-  background: color-mix(in oklab, var(--kunai-surface) 88%, transparent);
+  background: color-mix(in oklab, var(--kunai-surface) 90%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in oklab, white 5%, transparent);
   padding: 0.5rem 0.75rem;
   font-family: var(--font-mono), ui-monospace, monospace;
   font-size: var(--kunai-text-caption);
-  color: color-mix(in oklab, var(--color-fd-foreground) 82%, transparent);
+  color: color-mix(in oklab, var(--color-fd-foreground) 88%, transparent);
+  transition:
+    border-color var(--kunai-duration-fast) var(--kunai-ease-out),
+    background var(--kunai-duration-fast) var(--kunai-ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .kunai-code-row:hover {
+    border-color: color-mix(in oklab, var(--kunai-accent) 36%, var(--kunai-line));
+    background: color-mix(in oklab, var(--kunai-surface-elevated) 82%, transparent);
+  }
 }
 
 .kunai-code-row > * {
