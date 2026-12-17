@@ -1637,10 +1637,13 @@ release_activation_lock() {
 
 begin_transaction() {
 	local id="$1" kind="$2" version="$3" staging="$4" path="$5"
-	mkdir -p "$(dirname "$path")"
-	# Cleanup scans *.json across versions. Publish only a complete record so
-	# it cannot mistake a partial write for an abandoned transaction.
-	cat >"$path.tmp" <<JSON
+	local dir="${path%/*}" attempt
+	# Older installers and native retention may prune the empty directory
+	# after mkdir. Match the native writer's three attempts for that race.
+	for attempt in 1 2 3; do
+		mkdir -p "$dir" || return 1
+		if {
+			cat >"$path.tmp" <<JSON
 {
   "schemaVersion": 1,
   "id": "$(json_escape "$id")",
@@ -1651,7 +1654,16 @@ begin_transaction() {
   "startedAt": "$(iso_now)"
 }
 JSON
-	mv -f "$path.tmp" "$path"
+		} 2>/dev/null; then
+			# Readers scan *.json. Publish only a complete record.
+			mv -f "$path.tmp" "$path"
+			return
+		fi
+		if [[ -d "$dir" || "$attempt" == 3 ]]; then
+			printf 'Could not write installer transaction %s\n' "$path" >&2
+			return 1
+		fi
+	done
 }
 
 finish_transaction() {
@@ -1712,7 +1724,22 @@ is_inside_staging_root() {
 cleanup_abandoned_transactions() {
 	local txn_dir="$DATA_DIR/transactions"
 	[[ -d "$txn_dir" ]] || return 0
-	local path holder staging_dir
+	local path holder staging_dir id
+	# A hard stop before rename bypasses the EXIT trap. Only unlink our own
+	# unpublished record. Never use its contents to authorize staging removal.
+	for path in "$txn_dir"/*.json.tmp; do
+		[[ -f "$path" && ! -L "$path" ]] || continue
+		id="${path##*/}"
+		id="${id%.json.tmp}"
+		[[ "$id" =~ ^[1-9][0-9]*-([1-9][0-9]{0,8})$ ]] || continue
+		holder="${BASH_REMATCH[1]}"
+		if kill -0 "$holder" 2>/dev/null || ps -p "$holder" >/dev/null 2>&1; then
+			continue
+		fi
+		grep -Fxq "  \"id\": \"$id\"," "$path" 2>/dev/null || continue
+		grep -Fxq "  \"pid\": $holder," "$path" 2>/dev/null || continue
+		rm -f "$path"
+	done
 	for path in "$txn_dir"/*.json; do
 		[[ -f "$path" ]] || continue
 		holder="$(sed -n 's/.*"pid"[[:space:]]*:[[:space:]]*\([0-9]*\).*/\1/p' "$path" 2>/dev/null | head -1)" || continue

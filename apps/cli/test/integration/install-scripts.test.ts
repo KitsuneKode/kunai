@@ -1758,26 +1758,36 @@ describe("install.sh lifecycle contract", () => {
     }
   });
 
-  test("another version's cleanup cannot interrupt transaction publication", () => {
+  function transactionScript(): string {
     const source = readFileSync(INSTALL_SH, "utf8");
     const start = source.indexOf("begin_transaction() {");
     const end = source.indexOf("activate_launcher() {", start);
     expect(start).toBeGreaterThan(0);
     expect(end).toBeGreaterThan(start);
-    const sandbox = createInstallerSandbox("install-sh-transaction-publish");
-    try {
-      // Exercise both interleavings without sleeps. A second version may run
-      // cleanup after mkdir or just as the first shell opens its output file.
-      for (const pause of ["mkdir", "cat"]) {
-        const script = `set -eu
+    return `set -eu
 DATA_DIR="$KUNAI_DATA_DIR"
 CACHE_DIR="$KUNAI_CACHE_DIR"
 ${source.slice(start, end)}
 json_escape() { printf '%s' "$1"; }
 iso_now() { printf '%s' now; }
+`;
+  }
+
+  test("another version's cleanup cannot interrupt transaction publication", () => {
+    const sandbox = createInstallerSandbox("install-sh-transaction-publish");
+    try {
+      // Simulate shell cleanup at mkdir and file open, plus native retention
+      // removing the empty directory twice before the third attempt succeeds.
+      for (const pause of ["mkdir", "cat", "prune"]) {
+        const script = `${transactionScript()}
+prunes=0
 mkdir() {
   command mkdir "$@"
   if [[ "$pause" == mkdir ]]; then cleanup_abandoned_transactions; fi
+  if [[ "$pause" == prune && "$prunes" -lt 2 ]]; then
+    rmdir "$DATA_DIR/transactions"
+    prunes=$((prunes + 1))
+  fi
 }
 cat() {
   if [[ "$pause" == cat ]]; then cleanup_abandoned_transactions; fi
@@ -1796,6 +1806,49 @@ finish_transaction "$record"
         expect(JSON.parse(result.stdout)).toMatchObject({ id: pause, version: "9.8.7" });
         expect(readdirSync(join(sandbox.dataDir, "transactions"))).toEqual([]);
       }
+    } finally {
+      sandbox.cleanup();
+    }
+  });
+
+  test("a retry reclaims only a dead shell's unpublished record", () => {
+    const sandbox = createInstallerSandbox("install-sh-transaction-retry");
+    const dir = join(sandbox.dataDir, "transactions");
+    try {
+      const script = transactionScript();
+      // Stop before rename without running the installer's EXIT trap.
+      const writer = spawnSync(
+        "bash",
+        [
+          "-c",
+          `${script}
+mv() {
+  cleanup_abandoned_transactions
+  test -f "$2"
+  exit 77
+}
+id="$(date +%s)-$$"
+begin_transaction "$id" install 9.8.7 "$CACHE_DIR/staging/9.8.7/txn" "$DATA_DIR/transactions/$id.json"
+`,
+        ],
+        { encoding: "utf8", env: sandbox.env },
+      );
+      expect(writer.status, writer.stderr).toBe(77);
+      const [temp = ""] = readdirSync(dir);
+      expect(temp).toEndWith(`-${writer.pid}.json.tmp`);
+      const record = join(dir, temp);
+      const other = join(dir, `1000000000-${writer.pid}.json.tmp`);
+      writeFileSync(other, "unrelated file");
+      const link = join(dir, `1000000001-${writer.pid}.json.tmp`);
+      symlinkSync(record, link);
+      const retry = spawnSync("bash", ["-c", `${script}\ncleanup_abandoned_transactions`], {
+        encoding: "utf8",
+        env: sandbox.env,
+      });
+      expect(retry.status, retry.stderr).toBe(0);
+      expect(existsSync(record)).toBe(false);
+      expect(readFileSync(other, "utf8")).toBe("unrelated file");
+      expect(readlinkSync(link)).toBe(record);
     } finally {
       sandbox.cleanup();
     }
