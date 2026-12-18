@@ -67,7 +67,11 @@ On top of the check, addon files — and only addon files — are handed to mpv
 inside a file-local block: `--stream-lavf-o=max_redirects=0`,
 `--load-unsafe-playlists=no`, `--tls-verify=yes`, and `ytdl=no` per file
 (including the first file in a persistent session; one-shot launches disable
-it for the process). `max_redirects` exists in
+it for the process). When the capability probe detects `curl-enabled`, Kunai
+sets it to `no` for that file so the FFmpeg redirect limit applies. This also
+covers a user enabling curl on a build where it defaults to off. If the probe
+fails, Kunai still requests `curl-enabled=no` for addons. Older mpv builds
+may reject that option. `max_redirects` exists in
 FFmpeg's HTTP protocol in 8.1+ and the 7.1.4 backport (not 8.0 or 7.1
 initial); `stream-lavf-o` is the option mpv's top-level HTTP stream reads.
 These are best-effort confinement on known-good builds, not a sandbox.

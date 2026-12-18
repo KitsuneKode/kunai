@@ -18,6 +18,7 @@ import {
   shouldUnlinkUnixSocket,
 } from "@/infra/player/mpv-ipc-endpoint";
 import { mpvIpcFailureEvents } from "@/infra/player/mpv-ipc-failure-events";
+import { shouldDisableCurlForAddon } from "@/infra/player/mpv-network-backend";
 import {
   createPlaybackProgressThrottleState,
   shouldEmitPlaybackProgress,
@@ -852,14 +853,10 @@ export function buildMpvArgs(
   // the fragments and emit the option exactly once. On mpv's curl backend the
   // reconnect fragment is intentionally absent: ffmpeg never consumes it there
   // and mpv logs one dead AVOption warning per key.
-  const useCurlBackend = config?.mpv?.networkBackend === "curl";
+  const backend = config?.mpv?.networkBackend;
+  const useCurlBackend = backend === "curl" && !opts.stremioAddon;
   const fastStart = config?.mpv?.startupPriority === "fast";
   let reconnectLavfOptions: string | undefined;
-  if (useCurlBackend) {
-    // Pin the probed backend so user mpv.conf cannot silently select lavf
-    // while Kunai omits the reconnect hints that backend still consumes.
-    args.push("--curl-enabled=yes");
-  }
   if (opts.isLive) {
     for (const [key, value] of Object.entries(LIVE_DEMUXER_OPTIONS)) {
       args.push(`--${key}=${value}`);
@@ -931,6 +928,8 @@ export function buildMpvArgs(
     args.push(
       "--{",
       ...(config?.persistent ? requestOptions : []),
+      // Only lavf consumes max_redirects. Restore the configured backend on the next file.
+      ...(shouldDisableCurlForAddon(backend) ? ["--curl-enabled=no"] : []),
       "--stream-lavf-o=max_redirects=0",
       "--load-unsafe-playlists=no",
       "--tls-verify=yes",

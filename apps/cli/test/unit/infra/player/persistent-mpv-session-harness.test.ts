@@ -751,7 +751,7 @@ describe("PersistentMpvSession fake IPC lifecycle harness", () => {
       runtime: harness.runtime,
     });
     try {
-      expect(harness.argv).toContain("--curl-enabled=yes");
+      expect(harness.argv).not.toContain("--curl-enabled=yes");
       expect(harness.argv.some((arg) => arg.includes("reconnect="))).toBe(false);
 
       harness.callbacks().onFileLoaded?.({ observedAt: 1 });
@@ -1918,6 +1918,7 @@ describe("PersistentMpvSession addon strict preflight", () => {
     harness.runtime.checkAddonPreflight = async () => ({ status: "reachable" });
     const session = await PersistentMpvSession.create({
       stream: createStream(),
+      mpv: { networkBackend: "curl" },
       options: { displayTitle: "Episode 1", primarySubtitle: null },
       // SAFETY: fixture supplies only the reconnect flag it exercises.
       kitsuneConfig: { mpvInProcessStreamReconnect: false } as never,
@@ -1941,6 +1942,7 @@ describe("PersistentMpvSession addon strict preflight", () => {
       const loads = harness.commands.filter((command) => command[0] === "loadfile");
       expect(loads).toHaveLength(1);
       expect(loads[0]?.[4]).toMatchObject({
+        "curl-enabled": "no",
         "stream-lavf-o": "max_redirects=0",
         "load-unsafe-playlists": "no",
         "tls-verify": "yes",

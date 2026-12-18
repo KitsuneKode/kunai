@@ -1,3 +1,5 @@
+import { scrubbedChildEnv } from "@/infra/os/child-env";
+
 export type MpvProbeCommandResult = { readonly ok: boolean; readonly stdout: string };
 
 /** Run one bounded, config-free mpv capability probe and capture stdout. */
@@ -12,6 +14,7 @@ export async function runMpvProbeCommand(
     // --no-config: the probe only inspects static capabilities; it must not load
     // the user's mpv.conf or scripts (slow, and a config error would read as absence).
     const proc = Bun.spawn([...argv, "--no-config", probeArg], {
+      env: scrubbedChildEnv(),
       stdin: "ignore",
       stdout: "pipe",
       stderr: "ignore",

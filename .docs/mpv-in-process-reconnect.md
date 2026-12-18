@@ -169,11 +169,13 @@ for subtitle bookkeeping.
 
 - **Provider refresh** (cache bust, new URL) and **Ctrl+r** in mpv remain the way to get a **fresh** resolve when the URL or lease is bad.
 - **HTTP backend selection.** Kunai checks the options exposed by each mpv
-  command once per process. When curl defaults to on, Kunai pins
-  `--curl-enabled=yes` and omits the unused FFmpeg reconnect flags. Builds
-  without that default and failed probes keep the existing FFmpeg retry
-  settings. Both paths retain the local HLS protocol whitelist and the
-  watchdog described above.
+  command once per process without loading user configuration. For ordinary
+  streams, Kunai leaves backend selection to mpv. It omits FFmpeg reconnect
+  hints on curl-default builds, even if a user later selects FFmpeg in
+  `mpv.conf`. Other builds and failed probes keep the existing retry settings.
+  For addon files, Kunai disables curl locally unless the probe reports
+  a build without the option so FFmpeg can enforce its redirect limit. Both paths retain the
+  local HLS protocol whitelist and the watchdog described above.
 - **`keep-open=always`** is **not** used: it can suppress `end-file` and break autoplay/session hand-off. Reconnect is explicit IPC instead.
 
 ## Generations and stale work

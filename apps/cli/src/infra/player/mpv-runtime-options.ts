@@ -22,6 +22,6 @@ export interface MpvRuntimeOptions {
   readonly hwdecBackend?: "auto-safe";
   /** True when the installed mpv binary advertises `vo=gpu-next` (probed once). */
   readonly supportsGpuNext?: boolean;
-  /** Probed HTTP backend. `curl` is mpv 0.42+; `lavf` keeps legacy reconnect AVOptions. */
+  /** Build default from --list-options. User configuration can override it. */
   readonly networkBackend?: MpvNetworkBackend;
 }

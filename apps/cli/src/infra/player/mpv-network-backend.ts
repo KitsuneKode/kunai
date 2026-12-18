@@ -7,15 +7,28 @@
 import type { MpvInvocation } from "./mpv-discovery";
 import { runMpvProbeCommand } from "./mpv-probe-command";
 
-export type MpvNetworkBackend = "curl" | "lavf";
+// Distinguish a disabled default from an older build that rejects the option.
+// A user config can enable curl on a build where it defaults to off.
+export type MpvNetworkBackend = "curl" | "curl-off" | "lavf" | "unknown";
 type RunListOptions = (
   argv: readonly string[],
 ) => Promise<{ readonly ok: boolean; readonly stdout: string }>;
 
 let cache: Map<string, MpvNetworkBackend> | undefined;
 
-export function parseMpvListOptionsCurlBackendEnabled(stdout: string): boolean {
-  return /^\s*--curl-enabled\s+Flag\s+\(default:\s*yes\)\s*$/im.test(stdout);
+export function parseMpvNetworkBackend(stdout: string): MpvNetworkBackend {
+  const flag = /^\s*--curl-enabled\s+Flag\s+\(default:\s*(yes|no)\)\s*$/im.exec(stdout);
+  if (!flag) {
+    if (/^\s*--curl-enabled\b/im.test(stdout)) return "unknown";
+    return /^\s*--\w/m.test(stdout) ? "lavf" : "unknown";
+  }
+  return flag[1]?.toLowerCase() === "yes" ? "curl" : "curl-off";
+}
+
+export function shouldDisableCurlForAddon(backend: MpvNetworkBackend | undefined): boolean {
+  // A timeout cannot prove curl is absent. Prefer an unsupported-option
+  // error on an unprobed old build to following an addon redirect.
+  return backend !== undefined && backend !== "lavf";
 }
 
 export function clearMpvNetworkBackendCapabilityCache(): void {
@@ -23,12 +36,8 @@ export function clearMpvNetworkBackendCapabilityCache(): void {
 }
 
 /**
- * Resolve the network backend mpv will use for Kunai-managed playback.
- * `curl` is selected only when mpv both exposes `--curl-enabled` and defaults
- * it on; builds that default it off because of the nested-IO FFmpeg bug stay
- * on the legacy lavf ladder. Even failed probes are cached for this process:
- * a false negative only preserves the old behavior, while re-spawning a slow
- * flatpak probe on every playback would be a startup regression.
+ * Inspect the build default without loading user settings. Cache even failed
+ * probes to avoid re-spawning a slow Flatpak launcher on every playback.
  */
 export async function probeMpvNetworkBackend(
   invocation: MpvInvocation | null,
@@ -42,8 +51,7 @@ export async function probeMpvNetworkBackend(
   const result = await (runListOptions
     ? runListOptions(invocation.argv)
     : runMpvProbeCommand(invocation.argv, "--list-options"));
-  const backend: MpvNetworkBackend =
-    result.ok && parseMpvListOptionsCurlBackendEnabled(result.stdout) ? "curl" : "lavf";
+  const backend = result.ok ? parseMpvNetworkBackend(result.stdout) : "unknown";
   store.set(key, backend);
   return backend;
 }

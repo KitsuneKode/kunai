@@ -1,3 +1,4 @@
+import { shouldDisableCurlForAddon, type MpvNetworkBackend } from "./mpv-network-backend";
 import {
   isAllowedMpvUrl,
   isLocalHlsManifestPlaybackUrl,
@@ -236,7 +237,7 @@ export type PersistentLoadfileMediaOptions = {
   /** Stremio addon file: confine this file's network behavior (see docs). */
   readonly stremioAddon?: boolean;
   /** Probed mpv HTTP backend. Omitting it preserves the legacy lavf behavior for pure/test callers. */
-  readonly networkBackend?: "curl" | "lavf";
+  readonly networkBackend?: MpvNetworkBackend;
 };
 
 export function buildPersistentLoadfileOptions(
@@ -296,7 +297,7 @@ export function buildPersistentLoadfileOptions(
   } else if (isRemoteHlsManifestPlaybackUrl(url)) {
     loadOptions.ytdl = "no";
   }
-  const useCurlBackend = ytdlOptions?.networkBackend === "curl";
+  const useCurlBackend = ytdlOptions?.networkBackend === "curl" && !ytdlOptions.stremioAddon;
   const demuxerLavfOptions = composeDemuxerLavfOptions(
     !useCurlBackend && ytdlOptions?.isLive ? LIVE_DEMUXER_LAVF_OPTIONS : undefined,
     isLocalHlsManifestPlaybackUrl(url) ? LOCAL_HLS_DEMUXER_LAVF_OPTIONS : undefined,
@@ -316,6 +317,7 @@ export function buildPersistentLoadfileOptions(
     // 8.1+/7.1.4's HTTP protocol (unknown builds may ignore it — the strict
     // preflight is the guarantee), and the rest fence off playlists and the
     // mp4upload TLS exception for this file only.
+    if (shouldDisableCurlForAddon(ytdlOptions.networkBackend)) loadOptions["curl-enabled"] = "no";
     loadOptions["stream-lavf-o"] = "max_redirects=0";
     loadOptions["load-unsafe-playlists"] = "no";
     loadOptions["tls-verify"] = "yes";
