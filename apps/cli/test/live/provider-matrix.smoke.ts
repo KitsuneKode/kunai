@@ -5,7 +5,7 @@
  * Report shaping (payload parsing, health classification) lives in
  * ./provider-matrix-report.ts so it can be unit-tested without the network.
  */
-import { join, resolve } from "node:path";
+import { resolve } from "node:path";
 
 import { isJsonNumber, isJsonObject, isJsonString, type JsonValue } from "@kunai/types";
 
@@ -19,6 +19,7 @@ import {
   type MatrixEvidenceKind,
   type ProviderHealthClass,
 } from "./provider-matrix-report";
+import { runLiveSmoke } from "./provider-matrix-runner";
 
 const SMOKE_DEADLINE_MS = 45_000;
 const PLAYBACK_SMOKE_DEADLINE_MS = 75_000;
@@ -31,7 +32,6 @@ const PLAYBACK_SMOKE_DEADLINE_MS = 75_000;
 function playbackModeEnabled(): boolean {
   return process.env.KUNAI_MATRIX_PLAYBACK === "1";
 }
-const appRoot = join(import.meta.dir, "../..");
 
 // Default movie/series/anime release evidence uses ReleaseProviderSignoff
 // (apps/cli/test/live/release-provider-signoff.smoke.ts), not this full matrix.
@@ -298,51 +298,6 @@ function redactVolatileText(value: string): string {
     )
     .replace(/https?:\/\/[^\s"']+/gi, "https://REDACTED")
     .replace(/\/tmp\/[^\s"']+/gi, "/tmp/REDACTED");
-}
-
-async function runLiveSmoke(
-  command: readonly string[],
-  deadlineMs: number,
-): Promise<{
-  stdout: string;
-  stderr: string;
-  exitCode: number;
-  timedOut: boolean;
-  durationMs: number;
-}> {
-  const startedAt = Date.now();
-  const child = Bun.spawn([...command], {
-    cwd: appRoot,
-    env: process.env,
-    stdin: "ignore",
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-
-  let timedOut = false;
-  // setTimeout, not Bun.sleep: the deadline has to be cancellable when the
-  // smoke finishes first, or the matrix waits 45s on every healthy provider.
-  const deadline = setTimeout(() => {
-    timedOut = true;
-    child.kill();
-  }, deadlineMs);
-
-  try {
-    const [stdout, stderr, exitCode] = await Promise.all([
-      new Response(child.stdout).text(),
-      new Response(child.stderr).text(),
-      child.exited,
-    ]);
-    return {
-      stdout,
-      stderr,
-      exitCode: exitCode ?? 1,
-      timedOut,
-      durationMs: Date.now() - startedAt,
-    };
-  } finally {
-    clearTimeout(deadline);
-  }
 }
 
 function booleanOrNull<T>(value: T): boolean | null {

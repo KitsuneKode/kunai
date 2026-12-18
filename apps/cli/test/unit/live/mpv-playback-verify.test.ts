@@ -6,6 +6,7 @@ import { createPrivateTempDir } from "@/infra/fs/temp-dir";
 
 import {
   buildMpvPlaybackRequest,
+  captureMpvFrame,
   countMpvDecodedFrames,
   createMpvDecodedFrameTracker,
   mpvSmokeDiagnostics,
@@ -13,6 +14,7 @@ import {
   verifyStreamPlaysInMpv,
 } from "../../live/mpv-playback-verify";
 import { classifyProviderHealth } from "../../live/provider-matrix-report";
+import { runLiveSmoke } from "../../live/provider-matrix-runner";
 
 describe("mpv playback verify args", () => {
   test("splits referer/user-agent to dedicated options and the rest to header fields", () => {
@@ -208,7 +210,7 @@ describe("mpv playback verify args", () => {
   });
 
   test.skipIf(process.platform === "win32")(
-    "spawn passes a protected include, then removes it even on failure",
+    "frame counts and PNG captures use protected includes and clean up on failure and success",
     async () => {
       const dir = await createPrivateTempDir("fake-player");
       const mpvBinary = join(dir, "fake-mpv");
@@ -226,6 +228,12 @@ describe("mpv playback verify args", () => {
             "if ((statSync(path).mode & 0o777) !== 0o600 || (statSync(dirname(path)).mode & 0o777) !== 0o700) process.exit(11);",
             "if (!(await Bun.file(path).text()).includes('Cookie: session=fixture-secret')) process.exit(12);",
             "if ((await Bun.stdin.text()).trim() !== 'https://cdn.example/?sig=fixture-secret') process.exit(13);",
+            "if (process.argv.includes('--vo=image')) {",
+            "  if (!process.argv.includes('--frames=1') || !process.argv.includes('--ytdl=no')) process.exit(14);",
+            "  if (!(await Bun.file(path).text()).includes('Authorization: Bearer fixture-secret')) process.exit(15);",
+            "  console.error('fixture-secret');",
+            "  process.exit(0);",
+            "}",
             "console.log('noise'.repeat(200));",
             "console.error('[ffmpeg] HTTP error 503');",
             "process.exit(2);",
@@ -240,6 +248,18 @@ describe("mpv playback verify args", () => {
         expect(result).toMatchObject({ ok: false, exitCode: 2, reason: "HTTP 503" });
         const path = await Bun.file(record).text();
         expect(await Bun.file(path).exists()).toBe(false);
+        const capture = await captureMpvFrame(
+          mpvBinary,
+          {
+            url: "https://cdn.example/?sig=fixture-secret",
+            headers: { Cookie: "session=fixture-secret", Authorization: "Bearer fixture-secret" },
+          },
+          { directory: dir },
+        );
+        expect(capture).toEqual({ type: "exit", code: 0 });
+        const pngPath = await Bun.file(record).text();
+        expect(pngPath).not.toBe(path);
+        expect(await Bun.file(pngPath).exists()).toBe(false);
       } finally {
         await rm(dir, { recursive: true, force: true });
       }
@@ -305,4 +325,45 @@ test("resolution failures retain measured attempts without raw provider diagnost
     lastTraceEvent: null,
     sourceAttempts: [],
   });
+});
+
+test.skipIf(process.platform === "win32")(
+  "matrix removes private files when the smoke cannot run its exit handler",
+  async () => {
+    const result = await runLiveSmoke(
+      [
+        process.execPath,
+        "-e",
+        `
+    import { writeFileSync, writeSync } from "node:fs";
+    import { join } from "node:path";
+    import { createProviderSmokeProfile } from "./test/live/provider-smoke";
+    import { createPrivateTempDir } from "./src/infra/fs/temp-dir";
+    createProviderSmokeProfile("interrupt");
+    const path = join(await createPrivateTempDir("playback-verify"), "request.conf");
+    writeFileSync(path, "fixture", { mode: 0o600 });
+    writeSync(1, path);
+    process.kill(process.pid, "SIGKILL");
+  `,
+      ],
+      10_000,
+    );
+    expect(result.timedOut).toBe(false);
+    expect(result.stdout).toContain("kunai-matrix-");
+    expect(result.stdout).toEndWith("request.conf");
+    expect(await Bun.file(result.stdout).exists()).toBe(false);
+  },
+);
+
+test("PNG capture only sets a YouTube format for a YouTube fixture", () => {
+  const png = { directory: "frames", youtubeFormat: "313+ba" };
+  const url = "https://www.youtube.com/watch?v=fixture";
+  const { args, conf } = buildMpvPlaybackRequest({ url }, png);
+  expect(conf).toContain("ytdl-format=%6%313+ba");
+  expect(args).toContain("--vo-image-format=png");
+  expect(args).not.toContain("--ytdl=no");
+  expect(() => buildMpvPlaybackRequest({ url: "https://example.org" }, png)).toThrow();
+  expect(() =>
+    buildMpvPlaybackRequest({ url }, { ...png, youtubeFormat: "313\ninclude=file" }),
+  ).toThrow();
 });

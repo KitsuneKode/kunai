@@ -36,16 +36,13 @@ import { titleInfoFromSearchResult } from "@/app/bootstrap/title-info";
 import type { SearchResult, StreamInfo, TitleInfo } from "@/domain/types";
 import { decodePng } from "@/image/decode";
 import { startHlsRelay, streamNeedsHlsRelay } from "@/infra/player/hls-relay";
-import {
-  guardedYtdlRawOptions,
-  normalizeStreamHttpHeaders,
-} from "@/infra/player/mpv-stream-http-headers";
 import { materializePlaybackMediaForPlayback } from "@/services/playback/playback-media-materializer";
 import { summarizeProviderTraceEvents } from "@kunai/core";
 import { isHlsPlaylistUrl, probeStreamReachability } from "@kunai/providers";
 import { isJsonString } from "@kunai/types";
 import type { ProviderResolveResult, StreamCandidate } from "@kunai/types";
 
+import { captureMpvFrame } from "./mpv-playback-verify";
 import {
   createProviderSmokeProfile,
   providerSmokeError,
@@ -964,65 +961,15 @@ async function decodeFirstFrame(input: {
     }
     const targetName = `${sanitizeFileName(input.key)}.png`;
     const targetPath = join(input.framesRoot, targetName);
-    const headers = normalizeStreamHttpHeaders(stream.headers);
-    const headerFields = [
-      ...(headers.origin ? [`Origin: ${headers.origin}`] : []),
-      ...headers.extraFields,
-    ];
-    const args = [
-      "--no-config",
-      "--force-window=no",
-      "--ao=null",
-      "--vo=image",
-      "--vo-image-format=png",
-      `--vo-image-outdir=${outputDir}`,
-      // Zero is often a fade-in black frame even when the stream is healthy.
-      // Ten seconds is needlessly expensive on a non-seekable relayed lane,
-      // where mpv must download and discard everything before the target.
-      "--start=2",
-      "--frames=1",
-      "--cache=yes",
-      "--really-quiet",
-      ...(headers.referer ? [`--referrer=${cleanMpvArg(headers.referer)}`] : []),
-      ...(headers.userAgent ? [`--user-agent=${cleanMpvArg(headers.userAgent)}`] : []),
-      ...(headerFields.length > 0
-        ? [`--http-header-fields=${cleanMpvArg(headerFields.join(","))}`]
-        : []),
-      ...(stream.requiresYtdl
-        ? [
-            "--ytdl=yes",
-            `--ytdl-format=${stream.ytdlFormat ?? "bv*+ba/b/ba"}`,
-            `--ytdl-raw-options=${guardedYtdlRawOptions(stream.ytdlRawOptions)}`,
-          ]
-        : []),
-      ...(isMp4uploadHost(hostnameOf(stream.url)) ? ["--tls-verify=no"] : []),
-      "--",
-      stream.url,
-    ];
-    const child = Bun.spawn([mpv, ...args], { stdout: "pipe", stderr: "pipe" });
-    const timeoutMs = 45_000;
-    const outcome = await Promise.race([
-      child.exited.then((exitCode) => ({ type: "exit" as const, exitCode })),
-      Bun.sleep(timeoutMs).then(() => ({ type: "timeout" as const })),
-    ]);
+    const outcome = await captureMpvFrame(
+      mpv,
+      { url: stream.url, headers: stream.headers },
+      {
+        directory: outputDir,
+        youtubeFormat: stream.requiresYtdl ? (stream.ytdlFormat ?? "bv*+ba/b/ba") : undefined,
+      },
+    );
     if (outcome.type === "timeout") {
-      try {
-        child.kill("SIGTERM");
-      } catch {
-        // Already exited.
-      }
-      const exited = await Promise.race([
-        child.exited.then(() => true),
-        Bun.sleep(2_000).then(() => false),
-      ]);
-      if (!exited) {
-        try {
-          child.kill("SIGKILL");
-        } catch {
-          // Already exited.
-        }
-      }
-      await child.exited;
       return {
         attempted: true,
         ok: false,
@@ -1035,13 +982,10 @@ async function decodeFirstFrame(input: {
       .filter((name) => name.toLowerCase().endsWith(".png"))
       .sort();
     if (written.length === 0) {
-      const stderr = await new Response(child.stderr).text();
       return {
         attempted: true,
         ok: false,
-        reason: redactText(
-          stderr.trim() || `mpv exited ${outcome.exitCode} without writing a PNG frame`,
-        ).slice(0, 500),
+        reason: `mpv exited ${outcome.code} without writing a PNG frame`,
         durationMs: Date.now() - started,
       };
     }
@@ -1066,11 +1010,11 @@ async function decodeFirstFrame(input: {
       ...dimensions,
       durationMs: Date.now() - started,
     };
-  } catch (error) {
+  } catch {
     return {
       attempted: true,
       ok: false,
-      reason: redactText(errorMessage(error)),
+      reason: "Could not prepare or decode the PNG frame",
       durationMs: Date.now() - started,
     };
   } finally {
@@ -1225,10 +1169,6 @@ function isNetworkGuardRefusal(reason: string): boolean {
   );
 }
 
-function isMp4uploadHost(hostname: string): boolean {
-  return hostname === "mp4upload.com" || hostname.endsWith(".mp4upload.com");
-}
-
 function findSelectedStreamCandidate(
   stream: StreamInfo,
   result: ProviderResolveResult | null,
@@ -1250,10 +1190,6 @@ function redactText(value: string): string {
       .replace(/\/Users\/[^\s"')]+/g, "/Users/REDACTED")
       .replace(/[A-Z]:\\Users\\[^\s"')]+/gi, "C:\\Users\\REDACTED")
   );
-}
-
-function cleanMpvArg(value: string): string {
-  return value.replace(/[\r\n]/g, "");
 }
 
 function sanitizeFileName(value: string): string {

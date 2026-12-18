@@ -66,7 +66,7 @@ jobs:
       - uses: ./.github/actions/setup-curl-impersonate
 
       - name: Install mpv for playback evidence
-        if: github.event.inputs.evidence == 'playback'
+        if: github.event.inputs.mode == 'matrix' && github.event.inputs.evidence == 'playback'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq mpv
@@ -76,12 +76,12 @@ jobs:
       # Deno as its default JavaScript runtime. Pin the artifact and checksum:
       # this workflow is evidence collection, not a place for moving latest bits.
       - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2
-        if: github.event.inputs.evidence == 'playback'
+        if: github.event.inputs.mode == 'matrix' && github.event.inputs.evidence == 'playback'
         with:
           deno-version: "2.9.8"
 
       - name: Install yt-dlp for playback evidence
-        if: github.event.inputs.evidence == 'playback'
+        if: github.event.inputs.mode == 'matrix' && github.event.inputs.evidence == 'playback'
         run: |
           install_dir="$RUNNER_TEMP/provider-matrix-bin"
           mkdir -p "$install_dir"

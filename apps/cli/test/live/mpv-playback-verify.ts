@@ -66,7 +66,7 @@ function publicOrigin(value: string): string {
 }
 
 /** Only args go to the process list. Never serialize the private configuration. */
-export function buildMpvPlaybackRequest(input: PlaybackInput) {
+export function buildMpvPlaybackRequest(input: PlaybackInput, png?: PngOutput) {
   const frames = input.frames ?? 30;
   if (!Number.isSafeInteger(frames) || frames < 1)
     throw new RangeError("Expected a positive mpv frame count");
@@ -94,13 +94,22 @@ export function buildMpvPlaybackRequest(input: PlaybackInput) {
   const args = [
     "--no-config",
     "--force-window=no",
-    "--vo=null",
+    png ? "--vo=image" : "--vo=null",
     "--ao=null",
-    `--frames=${frames}`,
+    `--frames=${png ? 1 : frames}`,
     "--cache=yes",
-    "--msg-level=ffmpeg=debug",
-    "--vf=lavfi=[showinfo]",
   ];
+  if (png) {
+    // Avoid the opening fade without downloading ten seconds on non-seekable relays.
+    args.push(
+      "--vo-image-format=png",
+      `--vo-image-outdir=${png.directory}`,
+      "--start=2",
+      "--really-quiet",
+    );
+  } else {
+    args.push("--msg-level=ffmpeg=debug", "--vf=lavfi=[showinfo]");
+  }
   // A failed direct stream would otherwise be retried by an external extractor
   // with the signed URL in its own command line and no provider headers.
   if (
@@ -108,16 +117,21 @@ export function buildMpvPlaybackRequest(input: PlaybackInput) {
     !/^https?:\/\/(?:(?:www|m)\.)?(?:youtube\.com|youtu\.be)\//i.test(input.url)
   )
     args.push("--ytdl=no");
-  if (input.youtube4kFormat !== undefined) {
+  if (png?.youtubeFormat !== undefined) {
+    if (args.includes("--ytdl=no") || /[\r\n]/.test(png.youtubeFormat))
+      throw new Error("Expected a YouTube fixture");
+    add("ytdl-format", png.youtubeFormat, "REDACTED");
+  }
+  if (input.youtube4kFormat !== undefined || png?.youtubeFormat !== undefined) {
     // Never pass profile credentials or arbitrary extractor options to yt-dlp.
-    if (args.includes("--ytdl=no") || !/^\d{1,5}(?:\+ba)?$/.test(input.youtube4kFormat))
-      throw new Error("Expected an explicit YouTube video format");
+    if (input.youtube4kFormat !== undefined) {
+      if (args.includes("--ytdl=no") || !/^\d{1,5}(?:\+ba)?$/.test(input.youtube4kFormat))
+        throw new Error("Expected an explicit YouTube video format");
+      args.push(`--ytdl-format=${input.youtube4kFormat}`);
+    }
     const [client] = parseYoutubePlayerClients(DEFAULT_YOUTUBE_EXTRACTOR_ARGS);
     if (!client || !/^[a-z0-9_-]+$/.test(client)) throw new Error("Missing YouTube fixture client");
-    args.push(
-      `--ytdl-format=${input.youtube4kFormat}`,
-      `--ytdl-raw-options=ignore-config=,extractor-args=youtube:player_client=${client}`,
-    );
+    args.push(`--ytdl-raw-options=ignore-config=,extractor-args=youtube:player_client=${client}`);
   }
   if (shouldDisableMpvTlsVerify(input.url, input.headers)) args.push("--tls-verify=no");
   // A one-line playlist on stdin also keeps signed stream URLs out of argv.
@@ -320,7 +334,19 @@ export async function verifyStreamPlaysInMpv(
       timeToFirstFrameMs: null,
     };
   }
-  const { args, conf } = buildMpvPlaybackRequest(input);
+  return withPrivateMpvRequest(input, undefined, (args, stdin) =>
+    runMpv(input, mpvBinary, args, stdin),
+  );
+}
+
+type PngOutput = { readonly directory: string; readonly youtubeFormat?: string };
+
+async function withPrivateMpvRequest<T>(
+  input: PlaybackInput,
+  png: PngOutput | undefined,
+  run: (args: string[], stdin: Blob) => Promise<T>,
+): Promise<T> {
+  const { args, conf } = buildMpvPlaybackRequest(input, png);
   const dir = conf ? await createPrivateTempDir("playback-verify") : null;
   try {
     if (dir) {
@@ -328,7 +354,7 @@ export async function verifyStreamPlaysInMpv(
       await writeFile(path, conf, { mode: 0o600, flag: "wx" });
       args.push(`--include=${path}`);
     }
-    return await runMpv(input, mpvBinary, args);
+    return await run(args, new Blob([input.url, "\n"]));
   } finally {
     if (dir) await rm(dir, { recursive: true, force: true });
   }
@@ -338,6 +364,7 @@ async function runMpv(
   input: PlaybackInput,
   mpvBinary: string,
   args: string[],
+  stdin: Blob,
 ): Promise<MpvPlaybackVerifyResult> {
   const timeoutMs = input.timeoutMs ?? 20_000;
   const startedAt = performance.now();
@@ -350,7 +377,7 @@ async function runMpv(
   const stderrSink = frameTracker.sink();
   const proc = Bun.spawn([mpvBinary, ...args], {
     env: scrubbedChildEnv(),
-    stdin: new Blob([input.url, "\n"]),
+    stdin,
     stdout: "pipe",
     stderr: "pipe",
   });
@@ -364,14 +391,7 @@ async function runMpv(
     stderrSink.feed(chunk),
   );
 
-  const exitPromise = proc.exited.then((code) => ({ type: "exit" as const, code }));
-  let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
-  const timeoutPromise = new Promise<{ type: "timeout" }>((resolve) => {
-    timeoutHandle = setTimeout(() => resolve({ type: "timeout" }), timeoutMs);
-  });
-  const outcome = await Promise.race([exitPromise, timeoutPromise]);
-  if (timeoutHandle !== undefined) clearTimeout(timeoutHandle);
-
+  const outcome = await waitForMpv(proc, timeoutMs);
   const finishOutput = async () => {
     await Promise.all([readStdout, readStderr]);
     frameTracker.finish();
@@ -385,26 +405,6 @@ async function runMpv(
   };
 
   if (outcome.type === "timeout") {
-    // SIGTERM alone is a request, not a guarantee. An mpv wedged on a stalled
-    // socket can ignore it, and because output stays open while the process
-    // lives, waiting on its streams would otherwise hang past the deadline.
-    try {
-      proc.kill("SIGTERM");
-    } catch {
-      // Already exited between the race and the kill.
-    }
-    const exitedInGrace = await Promise.race([
-      proc.exited.then(() => true),
-      Bun.sleep(MPV_SIGTERM_GRACE_MS).then(() => false),
-    ]);
-    if (!exitedInGrace) {
-      try {
-        proc.kill("SIGKILL");
-      } catch {
-        // Exited during the grace period.
-      }
-    }
-    await proc.exited;
     const outputEvidence = await finishOutput();
     return {
       ok: false,
@@ -448,4 +448,51 @@ async function runMpv(
       redactedMpvOutput(stdoutChunks.join("") + "\n" + stderrChunks.join("")) ||
       `mpv exited with code ${outcome.code}`,
   };
+}
+
+/** PNG evidence is the artifact. Never pass raw decoder output to the audit report. */
+export async function captureMpvFrame(mpv: string, input: PlaybackInput, png: PngOutput) {
+  return withPrivateMpvRequest(input, png, (args, stdin) => {
+    const proc = Bun.spawn([mpv, ...args], {
+      env: scrubbedChildEnv(),
+      stdin,
+      stdout: "ignore",
+      stderr: "ignore",
+    });
+    return waitForMpv(proc, input.timeoutMs ?? 45_000);
+  });
+}
+
+async function waitForMpv(proc: Pick<Bun.Subprocess, "exited" | "kill">, timeoutMs: number) {
+  const exitPromise = proc.exited.then((code) => ({ type: "exit" as const, code }));
+  let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+  const timeoutPromise = new Promise<{ type: "timeout" }>((resolve) => {
+    timeoutHandle = setTimeout(() => resolve({ type: "timeout" }), timeoutMs);
+  });
+  const outcome = await Promise.race([exitPromise, timeoutPromise]);
+  if (timeoutHandle !== undefined) clearTimeout(timeoutHandle);
+
+  if (outcome.type === "timeout") {
+    // SIGTERM alone is a request, not a guarantee. An mpv wedged on a stalled
+    // socket can ignore it, and because output stays open while the process
+    // lives, waiting on its streams would otherwise hang past the deadline.
+    try {
+      proc.kill("SIGTERM");
+    } catch {
+      // Already exited between the race and the kill.
+    }
+    const exitedInGrace = await Promise.race([
+      proc.exited.then(() => true),
+      Bun.sleep(MPV_SIGTERM_GRACE_MS).then(() => false),
+    ]);
+    if (!exitedInGrace) {
+      try {
+        proc.kill("SIGKILL");
+      } catch {
+        // Exited during the grace period.
+      }
+    }
+    await proc.exited;
+  }
+  return outcome;
 }
