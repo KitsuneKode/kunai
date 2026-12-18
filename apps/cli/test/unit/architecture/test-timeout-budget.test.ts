@@ -32,14 +32,22 @@ async function scriptsOf(relativePath: string): Promise<Record<string, string>> 
 }
 
 function timeoutOf(script: string): number | null {
-  const match = /--timeout[= ](\d+)/.exec(script);
-  return match?.[1] ? Number(match[1]) : null;
+  const direct = /--timeout[= ](\d+)/.exec(script);
+  if (direct?.[1]) return Number(direct[1]);
+  // The shared runner carries the budget as its floor argument; the floor is
+  // the value every caller gets when KUNAI_TEST_TIMEOUT_MS is unset.
+  const runner = /run-package-tests\.ts\s+(\d+)/.exec(script);
+  return runner?.[1] ? Number(runner[1]) : null;
 }
 
 test("suite scripts that touch SQLite or spawn shells carry an explicit per-test timeout", async () => {
   const cli = await scriptsOf("../../../package.json");
   const docs = await scriptsOf("../../../../docs/package.json");
   const storage = await scriptsOf("../../../../../packages/storage/package.json");
+
+  const mobile = await scriptsOf("../../../../mobile/package.json");
+  const providers = await scriptsOf("../../../../../packages/providers/package.json");
+  const core = await scriptsOf("../../../../../packages/core/package.json");
 
   const cliSuites: ReadonlyArray<readonly [string, string | undefined]> = [
     ["apps/cli test:file", cli["test:file"]],
@@ -55,12 +63,16 @@ test("suite scripts that touch SQLite or spawn shells carry an explicit per-test
 
   expect(DEFAULT_TEST_TIMEOUT_MS).toBeGreaterThanOrEqual(MINIMUM_TIMEOUT_MS);
 
-  const inlineTimeoutScripts: ReadonlyArray<readonly [string, string | undefined]> = [
+  const packageSuites: ReadonlyArray<readonly [string, string | undefined]> = [
     ["apps/docs test", docs.test],
     ["packages/storage test", storage.test],
+    ["apps/mobile test", mobile.test],
+    ["apps/mobile test:integration", mobile["test:integration"]],
+    ["packages/providers test", providers.test],
+    ["packages/core test", core.test],
   ];
 
-  for (const [label, script] of inlineTimeoutScripts) {
+  for (const [label, script] of packageSuites) {
     expect(script, `${label} must exist`).toBeString();
     const timeout = timeoutOf(script ?? "");
     expect(timeout, `${label} must set --timeout explicitly`).not.toBeNull();

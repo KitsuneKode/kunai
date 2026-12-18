@@ -1,8 +1,10 @@
 import { existsSync, constants as fsConstants } from "node:fs";
-import { access, readdir, readlink } from "node:fs/promises";
+import { access, lstat, readdir, readlink, stat } from "node:fs/promises";
 import { dirname as nodeDirname, win32 } from "node:path";
 
-const { W_OK } = fsConstants;
+import { errorCode } from "@/infra/fs/errno";
+
+const { W_OK, X_OK } = fsConstants;
 
 import {
   detectPlayerPlatform,
@@ -151,12 +153,12 @@ export type BuildDoctorReportInput = {
 /**
  * Probe the directories Kunai owns, without writing to them.
  *
- * `access(W_OK)` rather than a temp-file round trip on purpose: doctor is
+ * `access(W_OK | X_OK)` rather than a temp-file round trip on purpose: doctor is
  * documented as read-only, and creating a probe file in a directory the user is
  * asking us to diagnose is exactly the kind of side effect that turns a
  * diagnostic into a second bug report. A missing directory is not a failure —
- * Kunai creates these lazily — so the parent is checked instead, since that is
- * what the creation will actually need.
+ * Kunai creates these lazily. Check the nearest existing directory, even
+ * when the profile root itself has yet to be created.
  *
  * Paths come from the layout the report was built with, never from
  * `getKunaiPaths()` directly. Re-deriving them ignored the caller's layout and
@@ -175,13 +177,26 @@ async function probeStorageWritability(
   const results: DoctorStorageInfo[] = [];
   for (const target of targets) {
     const exists = existsSync(target.path);
-    const probed = exists ? target.path : nodeDirname(target.path);
+    let probed = target.path;
     let writable = false;
-    try {
-      await access(probed, W_OK);
-      writable = true;
-    } catch {
-      writable = false;
+    for (;;) {
+      try {
+        // Only a missing entry allows climbing. A dangling link occupies its name.
+        await lstat(probed);
+      } catch (error) {
+        const parent = nodeDirname(probed);
+        if (errorCode(error) !== "ENOENT" || parent === probed) break;
+        probed = parent;
+        continue;
+      }
+      try {
+        if (!(await stat(probed)).isDirectory()) break;
+        await access(probed, W_OK | X_OK);
+        writable = true;
+      } catch {
+        // A dangling link or an inaccessible directory blocks recursive mkdir.
+      }
+      break;
     }
     results.push({ label: target.label, path: target.path, exists, writable });
   }

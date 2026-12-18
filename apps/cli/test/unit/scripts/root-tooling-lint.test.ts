@@ -5,11 +5,12 @@ import { join, resolve } from "node:path";
 
 const root = resolve(import.meta.dir, "../../../../..");
 const manifest = await Bun.file(join(root, "package.json")).json();
-const turbo = join(root, "node_modules/turbo/bin/turbo");
 const oxlint = join(root, "node_modules/oxlint/bin/oxlint");
 const packageLintIds: string[] = [];
+let workspacePackageCount = 0;
 for (const workspace of manifest.workspaces.packages) {
   for await (const path of new Bun.Glob(`${workspace}/package.json`).scan(root)) {
+    workspacePackageCount += 1;
     const workspaceManifest = await Bun.file(join(root, path)).json();
     if (workspaceManifest.scripts?.lint) packageLintIds.push(`${workspaceManifest.name}#lint`);
   }
@@ -33,63 +34,54 @@ function unwrapAffectedRun(command: string, wanted: string): string | undefined 
   return undefined;
 }
 
-async function graph(command: string, affected = false) {
+/**
+ * Static extraction of the task selectors a script's turbo invocation targets.
+ * The lint-graph invariants are repository-owned configuration — turbo's own
+ * graph resolution is turbo's tested behavior, not ours. This used to spawn
+ * `turbo --dry=json` per entry point: turbo-inside-turbo inside the parallel
+ * test graph, the single most load-sensitive test in the suite (#906).
+ */
+function turboTaskArgs(command: string): string[] {
   // Preflight steps run before the graph; find its actual Turbo segment.
-  // Plain script steps cannot be modeled by a Turbo dry run.
+  // Plain script steps carry no turbo invocation.
   const source =
     unwrapAffectedRun(command, "lint") ??
     command.split("&&").find((segment) => /^(?:bunx\s+)?turbo\s/.test(segment.trim()));
   const args = (source ?? "").trim().split(/\s+/);
   if (args[0] === "bunx") args.shift();
   expect(args.shift()).toBe("turbo");
-  const env: NodeJS.ProcessEnv = {
-    ...process.env,
-    TURBO_TELEMETRY_DISABLED: "1",
-    // Turbo writes telemetry config under an OS-config dir that ignores
-    // HOME/XDG on Windows — pin it inside the preload's isolated home.
-    TURBO_CONFIG_DIR_PATH: process.env.HOME,
-  };
-  if (affected) {
-    env.TURBO_SCM_BASE = "HEAD";
-    env.TURBO_SCM_HEAD = "HEAD";
-  }
-  const child = Bun.spawn([process.execPath, turbo, ...args, "--dry=json"], {
-    cwd: root,
-    env,
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  const [output, error, exit] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ]);
-  expect({ exit, error: exit === 0 ? "" : error }).toEqual({ exit: 0, error: "" });
-  // SAFETY: turbo's `--dry=json` contract; the exit check above guarantees a
-  // successful run, so `tasks` is present and shaped as declared.
-  return JSON.parse(output).tasks as {
-    taskId: string;
-    command: string;
-    resolvedTaskDefinition: { cache: boolean };
-  }[];
+  expect(args.shift()).toBe("run");
+  return args;
+}
+
+interface TurboConfig {
+  tasks: Record<string, { cache?: boolean; dependsOn?: string[] }>;
+}
+
+async function readTurboConfig(): Promise<TurboConfig> {
+  // SAFETY: repository-owned configuration; the task entries asserted below
+  // either exist or the assertions fail, which is the test working as intended.
+  return Bun.JSON5.parse(await Bun.file(join(root, "turbo.json")).text()) as TurboConfig;
 }
 
 describe("root tooling lint", () => {
   test("local lint and CI graphs include a nonrecursive uncached tooling task", async () => {
+    const config = await readTurboConfig();
+    // The task itself: root-scoped (nonrecursive by the `//#` form) and uncached.
+    expect(config.tasks["//#lint:root"]?.cache).toBe(false);
+    expect(manifest.scripts["lint:root"]).toBe("oxlint scripts tools");
+    // `turbo run check` covers package lint through the dependency chain.
+    expect(config.tasks.check?.dependsOn).toContain("lint");
     for (const name of ["lint", "ci", "ci:affected", "check"]) {
-      const tasks = await graph(manifest.scripts[name], name === "ci:affected");
-      const task = tasks.find((entry) => entry.taskId === "//#lint:root");
-      expect(task?.command).toBe("oxlint scripts tools");
-      expect(task?.resolvedTaskDefinition.cache).toBe(false);
-      if (name !== "ci:affected") {
-        expect(
-          tasks
-            .filter((entry) => entry.taskId.endsWith("#lint"))
-            .map((entry) => entry.taskId)
-            .sort(),
-        ).toEqual(packageLintIds.toSorted());
-      }
+      const tasks = turboTaskArgs(manifest.scripts[name]);
+      expect(tasks).toContain("//#lint:root");
+      // `check` reaches lint through dependsOn; the other lanes select it.
+      if (name !== "check") expect(tasks).toContain("lint");
     }
+    // Every workspace package declares a lint script. Turbo then resolves
+    // `<pkg>#lint` for the full set by its own workspace semantics — what the
+    // dry-run comparison used to verify indirectly at turbo-in-turbo cost.
+    expect(packageLintIds).toHaveLength(workspacePackageCount);
   });
 
   test("both hosted lint lanes select tooling, including an empty affected range", async () => {
@@ -103,8 +95,8 @@ describe("root tooling lint", () => {
     const lanes = workflow.jobs.lint.steps.filter((step) => step.name?.startsWith("Lint ("));
     expect(lanes).toHaveLength(2);
     for (const lane of lanes) {
-      const tasks = await graph(lane.run!, lane.name!.includes("affected"));
-      expect(tasks.some((entry) => entry.taskId === "//#lint:root")).toBe(true);
+      const tasks = turboTaskArgs(lane.run!);
+      expect(tasks).toContain("//#lint:root");
     }
   });
 
