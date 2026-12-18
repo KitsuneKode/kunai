@@ -140,6 +140,45 @@ describe("buildEpisodePickerOption", () => {
     expect(option.tone).toBe("success");
     expect(option.badge).toBe("✓");
   });
+
+  test("drops a baseDetail that repeats the label verbatim", () => {
+    // HiAnime/AniLight/AniDAP catalog rows carry detail "Episode N" next to a
+    // label that already reads "Episode N" — rendering both duplicated the row
+    // text in the live picker.
+    const option = buildEpisodePickerOption({
+      season: 1,
+      episode: 1,
+      label: "Episode 1",
+      baseDetail: "Episode 1",
+      current: false,
+    });
+
+    expect(option.detail).toBeUndefined();
+  });
+
+  test("drops a baseDetail that is a prefix of a titled label", () => {
+    const option = buildEpisodePickerOption({
+      season: 1,
+      episode: 1,
+      label: "Episode 1 · Enter: Naruto Uzumaki!",
+      baseDetail: "Episode 1",
+      current: false,
+    });
+
+    expect(option.detail).toBeUndefined();
+  });
+
+  test("keeps a baseDetail that adds information beyond the label", () => {
+    const option = buildEpisodePickerOption({
+      season: 1,
+      episode: 1,
+      label: "Episode 1",
+      baseDetail: "aired Oct 2002",
+      current: false,
+    });
+
+    expect(option.detail).toBe("aired Oct 2002");
+  });
 });
 
 describe("buildPlaybackEpisodePickerOptions", () => {

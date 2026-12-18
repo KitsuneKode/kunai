@@ -1,5 +1,7 @@
 # Kunai 0.4.1
 
+Released 2026-12-17
+
 Stop replaying external-subtitle removals after mpv rejects one or after the
 removal has already succeeded.
 
