@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 2,
+  "status": "staged",
+  "publishedAt": null,
+  "packageName": "@kitsunekode/kunai",
+  "version": "0.4.2",
+  "tag": "v0.4.2",
+  "title": "Kunai 0.4.2",
+  "date": null,
+  "summary": "Respect mpv’s configured HTTP backend during ordinary playback and omit unused\nFFmpeg reconnect hints on curl-default builds. Keep addon files on FFmpeg when\ncurl support is detected so the redirect limit applies. Filter credentials from\nmpv capability probes using the same rules as playback.\n\nMake installation more reliable on Linux and macOS.",
+  "sections": [
+    {
+      "title": "Fixes",
+      "body": "- Installing two versions at once can no longer discard an in-progress transaction while checking for abandoned downloads.\n- Retrying an interrupted installation cleans up abandoned temporary records and tolerates concurrent removal of the empty transaction directory.\n- The Linux installer recognizes musl when `ldd --version` prints its identity and exits with an error.\n\nOffer Korean audio and subtitles in setup, settings and shell completions.\nShow named dubs separately in Tracks and keep each language paired with its own source labels.\nKeep the current resolution when switching languages if a matching stream is available.\nPrefer a marked original audio track over a default dub in mpv and show measured\nresolve times on healthy provider rows.\n\nSwitch to a waiting provider after a full attempt timeout. Keep trying alternatives\nwhen two providers share one unreachable DNS host or a provider cancels itself.\n\nUse YouTube's available audio languages when choosing a track, preserve explicit\nformat choices, and recognize portrait video and 4K labels when applying quality limits.\n\nFix first-run permission checks in `kunai doctor`.",
+      "items": [
+        "Installing two versions at once can no longer discard an in-progress transaction while checking for abandoned downloads.",
+        "Retrying an interrupted installation cleans up abandoned temporary records and tolerates concurrent removal of the empty transaction directory.",
+        "The Linux installer recognizes musl when `ldd --version` prints its identity and exits with an error."
+      ]
+    },
+    {
+      "title": "Fixes",
+      "body": "- A new profile can start inside nested folders that do not exist yet. Doctor checks the nearest existing directory without writing files and reports paths blocked by regular files.\n\nRemove shared TMDB credentials from release builds. Catalog browsing uses keyless mirrors by default. For direct lookups, add a key in Settings → Accounts. To connect a TMDB account, set `KUNAI_TMDB_API_KEY` and restart Kunai. Existing sessions stay on disk while the key is missing.",
+      "items": [
+        "A new profile can start inside nested folders that do not exist yet. Doctor checks the nearest existing directory without writing files and reports paths blocked by regular files."
+      ]
+    }
+  ],
+  "changelogBody": "Respect mpv’s configured HTTP backend during ordinary playback and omit unused\nFFmpeg reconnect hints on curl-default builds. Keep addon files on FFmpeg when\ncurl support is detected so the redirect limit applies. Filter credentials from\nmpv capability probes using the same rules as playback.\n\nMake installation more reliable on Linux and macOS.\n\n### Fixes\n\n- Installing two versions at once can no longer discard an in-progress transaction while checking for abandoned downloads.\n- Retrying an interrupted installation cleans up abandoned temporary records and tolerates concurrent removal of the empty transaction directory.\n- The Linux installer recognizes musl when `ldd --version` prints its identity and exits with an error.\n\nOffer Korean audio and subtitles in setup, settings and shell completions.\nShow named dubs separately in Tracks and keep each language paired with its own source labels.\nKeep the current resolution when switching languages if a matching stream is available.\nPrefer a marked original audio track over a default dub in mpv and show measured\nresolve times on healthy provider rows.\n\nSwitch to a waiting provider after a full attempt timeout. Keep trying alternatives\nwhen two providers share one unreachable DNS host or a provider cancels itself.\n\nUse YouTube's available audio languages when choosing a track, preserve explicit\nformat choices, and recognize portrait video and 4K labels when applying quality limits.\n\nFix first-run permission checks in `kunai doctor`.\n\n### Fixes\n\n- A new profile can start inside nested folders that do not exist yet. Doctor checks the nearest existing directory without writing files and reports paths blocked by regular files.\n\nRemove shared TMDB credentials from release builds. Catalog browsing uses keyless mirrors by default. For direct lookups, add a key in Settings → Accounts. To connect a TMDB account, set `KUNAI_TMDB_API_KEY` and restart Kunai. Existing sessions stay on disk while the key is missing.",
+  "install": {
+    "npm": "npm install -g @kitsunekode/kunai@0.4.2",
+    "bunx": "bunx @kitsunekode/kunai@0.4.2",
+    "binaryLatest": "https://github.com/KitsuneKode/kunai/releases/latest"
+  }
+}
