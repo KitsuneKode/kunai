@@ -108,16 +108,19 @@ if (argv.some((arg) => arg.toLowerCase() === "release-signoff")) {
       },
       results,
     };
-    console.log(JSON.stringify(report, null, 2));
+    // The hosted job publishes both the console and the artifact.
+    const publicReport = JSON.stringify(
+      report,
+      (_key, value: JsonValue) => (isJsonString(value) ? redactVolatileText(value) : value),
+      2,
+    );
+    console.log(publicReport);
 
     const artifactPath = matrixArtifactPath();
     if (artifactPath) {
       // Bun.write creates missing parent directories, so the artifact path can
       // point anywhere the workflow chooses.
-      await Bun.write(
-        resolve(artifactPath),
-        `${JSON.stringify(redactMatrixReport(report), null, 2)}\n`,
-      );
+      await Bun.write(resolve(artifactPath), publicReport + "\n");
     }
 
     if (failed.length > 0) process.exitCode = 1;
@@ -205,8 +208,6 @@ type MatrixResult = {
   readonly mpv?: JsonValue;
   readonly stage?: JsonValue;
   readonly error?: string;
-  readonly rawStdout?: string;
-  readonly rawStderr?: string;
   readonly healthClass: ProviderHealthClass;
 };
 
@@ -243,8 +244,6 @@ async function runMatrixEntry(entry: ProviderMatrixEntry): Promise<MatrixResult>
       error: timedOut
         ? `provider smoke exceeded the ${deadlineMs / 1_000} second deadline`
         : "provider smoke did not emit parseable JSON",
-      rawStdout: stdout.trim().slice(0, 2_000),
-      rawStderr: stderr.trim().slice(0, 2_000),
     };
     return {
       ...result,
@@ -291,21 +290,12 @@ async function runMatrixEntry(entry: ProviderMatrixEntry): Promise<MatrixResult>
   };
 }
 
-function redactMatrixReport<T extends { readonly results: readonly MatrixResult[] }>(report: T) {
-  return {
-    ...report,
-    results: report.results.map((result) => {
-      const { rawStdout: _rawStdout, rawStderr: _rawStderr, ...rest } = result;
-      return {
-        ...rest,
-        error: isJsonString(rest.error) ? redactVolatileText(rest.error) : rest.error,
-      };
-    }),
-  };
-}
-
 function redactVolatileText(value: string): string {
   return value
+    .replace(
+      /\b(?:cookie|authorization|proxy-authorization|x-api-key|x-auth[\w-]*|token)\s*[:=].*/gi,
+      "REDACTED",
+    )
     .replace(/https?:\/\/[^\s"']+/gi, "https://REDACTED")
     .replace(/\/tmp\/[^\s"']+/gi, "/tmp/REDACTED");
 }

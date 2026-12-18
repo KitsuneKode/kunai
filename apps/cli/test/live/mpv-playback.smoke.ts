@@ -13,20 +13,19 @@
  */
 import { MPV_PLAYBACK_FIXTURES as FIXTURES } from "./mpv-playback-fixtures";
 import {
-  buildMpvPlaybackVerifyArgs,
-  redactMpvArgsForLog,
+  buildMpvPlaybackRequest,
+  redactedMpvOutput,
   verifyStreamPlaysInMpv,
 } from "./mpv-playback-verify";
 import {
   buildProviderSmokePayload,
   createProviderSmokeProfile,
   providerSmokeError,
-  providerSmokeProfilePayload,
   resolveProviderSmokeStream,
 } from "./provider-smoke";
 import { directSmokeArgs } from "./smoke-argv";
 
-const profile = createProviderSmokeProfile("mpv-playback");
+createProviderSmokeProfile("mpv-playback");
 const args = directSmokeArgs();
 const providerId = (args[0] ?? "vidlink").toLowerCase();
 function mpvFrameBudget(): number {
@@ -48,7 +47,7 @@ if (!fixture) {
       ok: false,
       provider: providerId,
       reason: `mpv-playback supports ${[...FIXTURES.keys()].join(",")}`,
-      ...providerSmokeProfilePayload(profile),
+      isolatedProfile: true,
     }),
   );
   process.exit(1);
@@ -61,7 +60,7 @@ if (!mpvOnPath()) {
       skipped: true,
       provider: providerId,
       reason: "mpv missing on PATH",
-      ...providerSmokeProfilePayload(profile),
+      isolatedProfile: true,
     }),
   );
   process.exit(0);
@@ -75,7 +74,7 @@ if (!container.providerRegistry.get(providerId)) {
       ok: false,
       provider: providerId,
       reason: `missing_${providerId}`,
-      ...providerSmokeProfilePayload(profile),
+      isolatedProfile: true,
     }),
   );
   process.exit(1);
@@ -106,7 +105,7 @@ const resolved = await resolveProviderSmokeStream({
 });
 
 const stream = resolved.stream;
-const base = buildProviderSmokePayload({
+const { selectedSubtitleUrl: _subtitle, ...base } = buildProviderSmokePayload({
   provider: providerId,
   title: fixture.title,
   season: fixture.season,
@@ -116,23 +115,28 @@ const base = buildProviderSmokePayload({
 });
 
 if (!stream?.url) {
+  const failure = resolveError ? providerSmokeError(resolveError) : null;
   console.log(
     JSON.stringify({
       ...base,
-      ...(resolveError ? providerSmokeError(resolveError) : null),
+      ...(failure
+        ? {
+            error: redactedMpvOutput(failure.error ?? ""),
+            failureCodes: failure.failureCodes,
+            streamCandidates: failure.streamCandidates,
+          }
+        : null),
       mpv: { ok: false, reason: "nothing resolved to hand to mpv" },
       mpvArgs: [],
-      ...providerSmokeProfilePayload(profile),
+      isolatedProfile: true,
     }),
   );
   process.exit(1);
 }
 
-const mpvArgs = buildMpvPlaybackVerifyArgs({ url: stream.url, headers: stream.headers, frames });
-const mpv = await verifyStreamPlaysInMpv({ url: stream.url, headers: stream.headers, frames });
-// Never log credential material: Cookie / signature values stay in the spawned
-// argv only. The report carries the redacted shape for review.
-const redactedMpvArgs = redactMpvArgsForLog(mpvArgs);
+const request = { url: stream.url, headers: stream.headers, frames };
+const mpv = await verifyStreamPlaysInMpv(request);
+const { reportArgs } = buildMpvPlaybackRequest(request);
 const ok = base.ok && mpv.ok;
 console.log(
   JSON.stringify({
@@ -142,9 +146,9 @@ console.log(
     // the resolve-time verdict here promotes a stream mpv could not open.
     ok,
     mpv,
-    mpvArgs: redactedMpvArgs.slice(0, -2),
+    mpvArgs: reportArgs,
     mpvUrlHost: base.streamHost,
-    ...providerSmokeProfilePayload(profile),
+    isolatedProfile: true,
   }),
 );
 process.exit(ok ? 0 : 1);

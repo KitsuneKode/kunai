@@ -71,6 +71,7 @@ export const PRODUCTION_PROVIDER_MATRIX: readonly ProviderMatrixEntry[] = [
     playbackCommand: mpvPlayback("hianime"),
     media: "anime",
     fixture: "Naruto E01 sub+dub",
+    playbackFixture: "Naruto E01 (one configured audio preference)",
   },
   {
     provider: "miruro",

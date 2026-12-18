@@ -1,15 +1,21 @@
 import { describe, expect, test } from "bun:test";
+import { chmod, rm } from "node:fs/promises";
+import { join } from "node:path";
+
+import { createPrivateTempDir } from "@/infra/fs/temp-dir";
 
 import {
-  buildMpvPlaybackVerifyArgs,
+  buildMpvPlaybackRequest,
   countMpvDecodedFrames,
   createMpvDecodedFrameTracker,
-  redactMpvArgsForLog,
+  redactedMpvOutput,
+  verifyStreamPlaysInMpv,
 } from "../../live/mpv-playback-verify";
+import { classifyProviderHealth } from "../../live/provider-matrix-report";
 
 describe("mpv playback verify args", () => {
   test("splits referer/user-agent to dedicated options and the rest to header fields", () => {
-    const args = buildMpvPlaybackVerifyArgs({
+    const { args, conf } = buildMpvPlaybackRequest({
       url: "https://cdn.example/watch/master.m3u8",
       headers: {
         referer: "https://provider.example/title",
@@ -19,31 +25,30 @@ describe("mpv playback verify args", () => {
       },
       frames: 30,
     });
-    expect(args).toContain("--referrer=https://provider.example/title");
-    expect(args).toContain("--user-agent=kunai-test/1.0");
-    expect(args).toContain(
-      "--http-header-fields=Origin: https://provider.example,Cookie: session=abc",
-    );
-    expect(args.slice(-2)).toEqual(["--", "https://cdn.example/watch/master.m3u8"]);
+    expect(conf).toContain("referrer=%30%https://provider.example/title\n");
+    expect(conf).toContain("user-agent=%14%kunai-test/1.0\n");
+    expect(conf).toContain("Origin: https://provider.example,Cookie: session=abc\n");
+    expect(args.join(" ")).not.toContain("session=abc");
+    expect(args.at(-1)).toBe("--playlist=-");
   });
 
   test("invalid frame budgets cannot pass a decode check", () => {
     for (const frames of [0, -1, 0.25, Number.NaN, Infinity]) {
-      expect(() => buildMpvPlaybackVerifyArgs({ url: "fixture.mp4", frames })).toThrow(RangeError);
+      expect(() => buildMpvPlaybackRequest({ url: "fixture.mp4", frames })).toThrow(RangeError);
     }
   });
 
   test("drops comma-bearing values mpv cannot represent", () => {
-    const args = buildMpvPlaybackVerifyArgs({
+    const { conf } = buildMpvPlaybackRequest({
       url: "https://cdn.example/v.m3u8",
       headers: { Cookie: "a=1, b=2", referer: "https://provider.example" },
     });
-    expect(args.some((arg) => arg.includes("a=1"))).toBe(false);
-    expect(args).toContain("--referrer=https://provider.example");
+    expect(conf).not.toContain("a=1");
+    expect(conf).toContain("https://provider.example");
   });
 
-  test("headless decode flags come first and URL is last", () => {
-    const args = buildMpvPlaybackVerifyArgs({ url: "https://cdn.example/v.m3u8" });
+  test("headless decode flags come first and the URL stays off argv", () => {
+    const { args } = buildMpvPlaybackRequest({ url: "https://cdn.example/v.m3u8" });
     expect(args.slice(0, 5)).toEqual([
       "--no-config",
       "--force-window=no",
@@ -54,7 +59,9 @@ describe("mpv playback verify args", () => {
     expect(args).toContain("--msg-level=ffmpeg=debug");
     expect(args).toContain("--vf=lavfi=[showinfo]");
     expect(args.some((arg) => arg.startsWith("--term-status-msg="))).toBe(false);
-    expect(args.at(-1)).toBe("https://cdn.example/v.m3u8");
+    expect(args.at(-1)).toBe("--playlist=-");
+    expect(args).toContain("--ytdl=no");
+    expect(args.join(" ")).not.toContain("cdn.example");
   });
 
   test("counts distinct showinfo frames without crediting repeated lines", () => {
@@ -122,71 +129,119 @@ describe("mpv playback verify args", () => {
   });
 
   test("mp4upload keeps its tls-verify exception", () => {
-    const args = buildMpvPlaybackVerifyArgs({ url: "https://s1.mp4upload.com/file.mp4" });
+    const { args } = buildMpvPlaybackRequest({ url: "https://s1.mp4upload.com/file.mp4" });
     expect(args).toContain("--tls-verify=no");
   });
 
-  test("log redaction keeps cookie values out of reports", () => {
-    const args = buildMpvPlaybackVerifyArgs({
-      url: "https://cdn.example/v.m3u8",
-      headers: { Cookie: "CloudFront-Signature=secret" },
-    });
-    expect(args.some((arg) => arg.includes("secret"))).toBe(true);
-    const redacted = redactMpvArgsForLog(args);
-    expect(redacted.some((arg) => arg.includes("secret"))).toBe(false);
-    expect(redacted.some((arg) => arg.includes("Cookie: REDACTED"))).toBe(true);
-  });
-
-  test("redacts every credential-bearing header, not just Cookie", () => {
-    // Cookie was the only name handled, so an Authorization or API-key header
-    // rode into the report in the clear.
-    const args = buildMpvPlaybackVerifyArgs({
-      url: "https://cdn.example/master.m3u8",
+  test("keeps private headers and signed URLs out of both argv and the report", () => {
+    const { args, conf, reportArgs } = buildMpvPlaybackRequest({
+      url: "https://cdn.example/master.m3u8?token=fixture-secret",
       headers: {
-        Origin: "https://player.example",
-        Authorization: "Bearer super-secret-token",
-        "X-Api-Key": "k-9f3c2211",
+        Cookie: "CloudFront-Signature=fixture-secret",
+        Authorization: "Bearer fixture-secret",
+        "X-Api-Key": "fixture-secret",
+        "X-Custom": "fixture-secret",
+        "user-agent": "é #1",
+        Origin: "https://www.vidking.net",
+        referer: "https://site.example/watch?token=fixture-secret",
       },
     });
-
-    const joined = redactMpvArgsForLog(args).join(" ");
-
-    expect(joined).not.toContain("super-secret-token");
-    expect(joined).not.toContain("k-9f3c2211");
+    expect(conf).toContain("Cookie: CloudFront-Signature=fixture-secret");
+    expect(conf).toContain("Authorization: Bearer fixture-secret");
+    expect(conf).toContain("user-agent=%5%é #1");
+    expect(args.join(" ")).not.toContain("fixture-secret");
+    const report = reportArgs.join(" ");
+    expect(report).not.toContain("fixture-secret");
+    expect(report).toContain("Origin: https://www.vidking.net");
+    expect(report).not.toContain("vidking.net/");
+    expect(report).toContain("--referrer=https://site.example");
+    expect(report).toContain("Cookie: REDACTED");
   });
 
-  test("leaves an unsigned value byte-identical to what was sent", () => {
-    // The report is read as a record of the actual request; URL normalisation
-    // (an empty path becoming "/") would make it disagree with the wire.
-    const args = buildMpvPlaybackVerifyArgs({
-      url: "https://cdn.example/master.m3u8",
-      headers: { Origin: "https://www.vidking.net" },
-    });
-
-    expect(redactMpvArgsForLog(args).join(" ")).toContain("Origin: https://www.vidking.net");
-    expect(redactMpvArgsForLog(args).join(" ")).not.toContain("vidking.net/");
+  test("rejects extra playlist entries and keeps extractor fallback limited to YouTube", () => {
+    expect(() =>
+      buildMpvPlaybackRequest({ url: "https://cdn.example/a\nhttps://cdn.example/b" }),
+    ).toThrow();
+    expect(
+      buildMpvPlaybackRequest({ url: "https://www.youtube.com/watch?v=fixture" }).args,
+    ).not.toContain("--ytdl=no");
+    expect(
+      buildMpvPlaybackRequest({ url: "https://cdn.example/?ref=youtube.com/watch" }).args,
+    ).toContain("--ytdl=no");
+    expect(buildMpvPlaybackRequest({ url: "https://notmp4upload.com/a.mp4" }).args).not.toContain(
+      "--tls-verify=no",
+    );
   });
 
-  test("keeps non-credential header values readable", () => {
-    // The report is a review artifact: `Origin: …` is what proved the Videasy
-    // CDN fix, so blanket redaction would remove the evidence it exists for.
-    const args = buildMpvPlaybackVerifyArgs({
-      url: "https://cdn.example/master.m3u8",
-      headers: { Origin: "https://player.example" },
-    });
-
-    expect(redactMpvArgsForLog(args).join(" ")).toContain("Origin: https://player.example");
+  test("selects actual HTTP failures before truncation without echoing request details", () => {
+    for (const [line, health] of [
+      ["Failed to open stream (HTTP error 503 Service Unavailable)", "environment-network"],
+      ["HTTP/1.1 403 Forbidden", "environment-network"],
+      ["HTTP error 404 Not Found", "provider-drift"],
+      ["Could not resolve host", "environment-network"],
+    ] as const) {
+      const reason = redactedMpvOutput(
+        [
+          "noise".repeat(300),
+          "[ffmpeg] HTTP/1.1 200 OK",
+          "Authorization: Bearer fixture-secret",
+          "[ffmpeg] Cookie: fixture-secret",
+          "[ffmpeg] " + line + " https://example.invalid/?sig=fixture-secret",
+        ].join("\n"),
+      );
+      expect(reason).not.toContain("fixture-secret");
+      expect(reason).not.toContain("noise");
+      expect(reason).not.toContain("200");
+      expect(reason.length).toBeGreaterThan(0);
+      expect(classifyProviderHealth({ mpv: { ok: false, reason } })).toBe(health);
+    }
   });
 
-  test("redacts a signed referer without losing which site it names", () => {
-    const args = buildMpvPlaybackVerifyArgs({
-      url: "https://cdn.example/master.m3u8",
-      headers: { referer: "https://site.example/watch?token=abcdef123456&sig=zzz" },
-    });
-
-    const joined = redactMpvArgsForLog(args).join(" ");
-
-    expect(joined).not.toContain("abcdef123456");
-    expect(joined).toContain("site.example");
+  test("safe terminal lines are the fallback when backend diagnostics carry no failure", () => {
+    const reason = redactedMpvOutput(
+      "Cookie: fixture-secret\n[ffmpeg] fixture-secret\nDecoder unavailable https://example.invalid/fixture-secret",
+    );
+    expect(reason).toContain("Decoder unavailable");
+    expect(reason).not.toContain("fixture-secret");
+    expect(redactedMpvOutput("a".repeat(700))).toHaveLength(500);
   });
+
+  test.skipIf(process.platform === "win32")(
+    "spawn passes a protected include, then removes it even on failure",
+    async () => {
+      const dir = await createPrivateTempDir("fake-player");
+      const mpvBinary = join(dir, "fake-mpv");
+      const record = join(dir, "include-path");
+      try {
+        await Bun.write(
+          mpvBinary,
+          [
+            "#!/usr/bin/env bun",
+            "import { statSync } from 'node:fs';",
+            "import { dirname, join } from 'node:path';",
+            "const path = process.argv.find(a => a.startsWith('--include=')).slice(10);",
+            "await Bun.write(join(import.meta.dir, 'include-path'), path);",
+            "if (process.argv.join(' ').includes('fixture-secret')) process.exit(10);",
+            "if ((statSync(path).mode & 0o777) !== 0o600 || (statSync(dirname(path)).mode & 0o777) !== 0o700) process.exit(11);",
+            "if (!(await Bun.file(path).text()).includes('Cookie: session=fixture-secret')) process.exit(12);",
+            "if ((await Bun.stdin.text()).trim() !== 'https://cdn.example/?sig=fixture-secret') process.exit(13);",
+            "console.log('noise'.repeat(200));",
+            "console.error('[ffmpeg] HTTP error 503');",
+            "process.exit(2);",
+          ].join("\n"),
+        );
+        await chmod(mpvBinary, 0o700);
+        const result = await verifyStreamPlaysInMpv({
+          mpvBinary,
+          url: "https://cdn.example/?sig=fixture-secret",
+          headers: { Cookie: "session=fixture-secret" },
+        });
+        expect(result).toMatchObject({ ok: false, exitCode: 2, reason: "HTTP 503" });
+        const path = await Bun.file(record).text();
+        expect(await Bun.file(path).exists()).toBe(false);
+      } finally {
+        await rm(dir, { recursive: true, force: true });
+      }
+    },
+  );
 });

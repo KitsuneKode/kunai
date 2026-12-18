@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-17T21:11:13Z"
+lastReviewed: "2026-12-18T06:49:05Z"
 ---
 
 # Kunai — Provider Guide
@@ -946,7 +946,7 @@ Provider manifests expose `catalogIdentity` (`provider-native` | `anilist` | `tm
   manually selectable. AniList-backed discovery
   results are remapped to opaque AllAnime show ids before resolve; `externalIds.anilistId` is
   preserved on merge. An AllAnime lookup may populate only `providerNativeIds.allanime`.
-- **AnimeOnsen (`animeonsen`)** — `anilist`. The resolver checks the MAL id when available. Keep it in playback fixtures so the selected series can be verified.
+- **AnimeOnsen (`animeonsen`)** — `anilist`. The resolver compares the expected MAL ID with the response only when the response includes one. The playback fixture verifies decoding. Check the content separately to confirm the selected series.
 - **Miruro** — `anilist`. Discovery ids stay numeric AniList ids; no AllManga Tier-1 remapping runs.
 - **HiAnime (`hianime`)** — `provider-native`, first anime fallback behind the
   AniLight lane default since revision 16. Native

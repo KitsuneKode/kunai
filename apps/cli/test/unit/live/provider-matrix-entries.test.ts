@@ -28,6 +28,12 @@ describe("provider matrix roster coverage", () => {
     }
   });
 
+  test("only the focused HiAnime smoke covers both audio preferences", () => {
+    const row = PRODUCTION_PROVIDER_MATRIX.find((entry) => entry.provider === "hianime");
+    expect(row?.fixture).toBe("Naruto E01 sub+dub");
+    expect(row?.playbackFixture).toBe("Naruto E01 (one configured audio preference)");
+  });
+
   test("matrix lanes stay inside the provider manifest media kinds", async () => {
     const modules = await loadProductionProviderModules(
       createProviderPrioritySnapshot(DEFAULT_CONFIG),

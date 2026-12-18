@@ -67,7 +67,7 @@ export function evidenceSatisfiesMatrixMode(
 // ("HTTP 503", "status: 500", "http/1.1 503"), which is how every provider in
 // the repo formats them.
 const UNREACHABLE_UPSTREAM =
-  /within \d+s|timed out|timeout|econn|enotfound|cannot connect|connection|403|waf|socket|maintenance|unavailable|unreachable|cloudflare|just a moment|challenge|blocked by|\b(?:http|status)\b[\s=:/]*(?:\d[\d.]*\s)?5\d{2}\b/;
+  /within \d+s|timed out|timeout|could not resolve|certificate|\bssl\b|econn|enotfound|cannot connect|connection|403|waf|socket|maintenance|unavailable|unreachable|cloudflare|just a moment|challenge|blocked by|\b(?:http|status)\b[\s=:/]*(?:\d[\d.]*\s)?5\d{2}\b/;
 const GENERIC_NETWORK_FAILURE = /\bnetwork\b/;
 
 /** Text that means the upstream answered, but not with a route we can use. */

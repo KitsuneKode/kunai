@@ -2,7 +2,7 @@
 
 Live provider tests are opt-in reality checks. They are useful when provider drift, CDN behavior, subtitle availability, or a release candidate needs confirmation, but they must not be required for the default test path.
 
-Each smoke script creates an isolated temporary XDG profile for config, data, and cache. The JSON output includes `isolatedProfile: true` and a `/tmp/kunai-live-*` `profileRoot` so reviewers can verify it did not touch the real application database.
+Each smoke script creates an isolated temporary XDG profile for config, data, and cache. The playback smoke omits the temporary path. Other smokes’ JSON output includes `isolatedProfile: true` and a `/tmp/kunai-live-*` `profileRoot` so reviewers can verify it did not touch the real application database.
 
 Run them only when network access is intentional. Prefer one focused provider while debugging, then the full set once at the end of a release-candidate pass:
 
@@ -105,7 +105,10 @@ for the difference:
 
 - `bun run test:live:mpv <provider>` decodes real frames with the production
   header split (referer/user-agent as dedicated options, everything else through
-  `http-header-fields`). Every production provider has a fixture.
+  `http-header-fields`). The verifier sends the URL on stdin and writes request
+  options to a private mpv include file for the lifetime of the check. The report
+  keeps the Origin and referrer sites and masks other header values.
+  Every production provider has a fixture.
 - `KUNAI_MATRIX_PLAYBACK=1 bun run test:live:matrix` runs the same matrix with
   those decode fixtures, so a `healthy` row means mpv opened the stream. Rows keep
   their `mpv` verdict and the summary counts evidence kinds separately. It needs
