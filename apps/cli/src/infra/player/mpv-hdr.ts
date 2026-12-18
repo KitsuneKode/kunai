@@ -2,6 +2,7 @@ import type { HdrMode } from "@kunai/config";
 import type { VideoDynamicRange } from "@kunai/types";
 
 import type { MpvInvocation } from "./mpv-discovery";
+import { runMpvProbeCommand } from "./mpv-probe-command";
 
 export interface MpvHdrCapability {
   readonly supportsGpuNext: boolean;
@@ -21,8 +22,7 @@ export interface ResolveMpvHdrArgsInput {
   readonly supportsGpuNext?: boolean;
 }
 
-const GPU_NEXT_PROBE_TIMEOUT_MS = 1_500;
-const gpuNextCapabilityCache = new Map<string, MpvHdrCapability>();
+let gpuNextCapabilityCache: Map<string, MpvHdrCapability> | undefined;
 
 export function isHdrDynamicRange(value: VideoDynamicRange | undefined): boolean {
   return value === "hdr10" || value === "hlg" || value === "dolby-vision";
@@ -40,45 +40,7 @@ export function parseMpvVoHelpSupportsGpuNext(stdout: string): boolean {
 }
 
 export function clearMpvHdrCapabilityCache(): void {
-  gpuNextCapabilityCache.clear();
-}
-
-async function defaultRunVoHelp(
-  argv: readonly string[],
-): Promise<{ readonly ok: boolean; readonly stdout: string }> {
-  try {
-    // --no-config: the probe only lists video outputs; it must not load the
-    // user's mpv.conf or scripts (slow, and a config error would read as "no gpu-next").
-    const proc = Bun.spawn([...argv, "--no-config", "--vo=help"], {
-      stdin: "ignore",
-      stdout: "pipe",
-      stderr: "ignore",
-    });
-    // The deadline bounds the whole probe, not just the process: after kill()
-    // a pipe is not guaranteed to reach EOF (notably on Windows), and an
-    // explicit HDR mode awaits this before mpv launches.
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const deadline = new Promise<{ readonly ok: boolean; readonly stdout: string }>((resolve) => {
-      timer = setTimeout(() => {
-        try {
-          proc.kill();
-        } catch {
-          // Process already exited.
-        }
-        resolve({ ok: false, stdout: "" });
-      }, GPU_NEXT_PROBE_TIMEOUT_MS);
-    });
-    const completed = Promise.all([new Response(proc.stdout).text(), proc.exited]).then(
-      ([stdout, code]) => ({ ok: code === 0, stdout }),
-    );
-    try {
-      return await Promise.race([completed, deadline]);
-    } finally {
-      clearTimeout(timer);
-    }
-  } catch {
-    return { ok: false, stdout: "" };
-  }
+  gpuNextCapabilityCache?.clear();
 }
 
 /**
@@ -92,11 +54,12 @@ export async function probeMpvHdrCapability(
 ): Promise<MpvHdrCapability> {
   if (!invocation) return { supportsGpuNext: false, probed: false };
   const cacheKey = invocation.argv.join("\0");
-  const cache = deps.cache ?? (deps.runHelp ? null : gpuNextCapabilityCache);
+  const cache = deps.cache ?? (deps.runHelp ? null : (gpuNextCapabilityCache ??= new Map()));
   const cached = cache?.get(cacheKey);
   if (cached) return cached;
-  const runHelp = deps.runHelp ?? defaultRunVoHelp;
-  const result = await runHelp(invocation.argv);
+  const result = await (deps.runHelp
+    ? deps.runHelp(invocation.argv)
+    : runMpvProbeCommand(invocation.argv, "--vo=help"));
   const capability: MpvHdrCapability = {
     supportsGpuNext: result.ok && parseMpvVoHelpSupportsGpuNext(result.stdout),
     probed: result.ok,
@@ -111,14 +74,6 @@ export async function probeMpvHdrCapability(
 }
 
 /**
- * SDR output target. `--target-colorspace-hint=no` only stops signalling the
- * display; a `target-trc=pq` in the user's mpv.conf would still render PQ, so
- * the SDR modes pin primaries and transfer explicitly. Both options predate
- * gpu-next, so they are safe on legacy mpv too.
- */
-const SDR_TARGET_ARGS = ["--target-prim=bt.709", "--target-trc=bt.1886"] as const;
-
-/**
  * Pure mpv CLI argument builder for HDR playback.
  *
  * - `auto` emits nothing. mpv already tone-maps HDR on SDR displays, and a
@@ -130,31 +85,21 @@ const SDR_TARGET_ARGS = ["--target-prim=bt.709", "--target-trc=bt.1886"] as cons
  *   found `vo=gpu-next` (mpv >= 0.35); older builds reject an unknown
  *   `--tone-mapping` value as a fatal option error.
  * - `tone-map` and `sdr-only` produce the same output; `sdr-only` additionally
- *   prefers SDR variants when a source is picked (see source-quality).
+ *   prefers SDR variants when a source is picked (see source-quality). Both pin
+ *   BT.709/BT.1886 primaries and transfer so a `target-trc=pq` in mpv.conf
+ *   cannot keep HDR output, and both options predate gpu-next.
  * - `--gamut-mapping-mode` is left at mpv's default (perceptual since 0.36);
  *   naming a value 0.35 does not know would abort launch.
  */
 export function resolveMpvHdrArgs(input: ResolveMpvHdrArgsInput): readonly string[] {
   const mode: HdrMode = input.hdrMode ?? "auto";
+  const isSdr = mode === "tone-map" || mode === "sdr-only";
+  if (mode !== "passthrough" && !isSdr) return [];
   const canGpuNext = input.supportsGpuNext === true;
-
-  if (mode === "passthrough") {
-    return canGpuNext
-      ? ["--vo=gpu-next", "--target-colorspace-hint=yes", "--hdr-compute-peak=yes"]
-      : ["--hdr-compute-peak=yes"];
-  }
-
-  if (mode === "tone-map" || mode === "sdr-only") {
-    return canGpuNext
-      ? [
-          "--vo=gpu-next",
-          "--target-colorspace-hint=no",
-          ...SDR_TARGET_ARGS,
-          "--tone-mapping=bt.2446a",
-          "--hdr-compute-peak=yes",
-        ]
-      : [...SDR_TARGET_ARGS, "--hdr-compute-peak=yes"];
-  }
-
-  return [];
+  return [
+    ...(canGpuNext ? ["--vo=gpu-next", `--target-colorspace-hint=${isSdr ? "no" : "yes"}`] : []),
+    ...(isSdr ? ["--target-prim=bt.709", "--target-trc=bt.1886"] : []),
+    ...(isSdr && canGpuNext ? ["--tone-mapping=bt.2446a"] : []),
+    "--hdr-compute-peak=yes",
+  ];
 }

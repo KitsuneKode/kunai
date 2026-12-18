@@ -1,3 +1,4 @@
+import { shouldDisableCurlForAddon, type MpvNetworkBackend } from "./mpv-network-backend";
 import {
   isAllowedMpvUrl,
   isLocalHlsManifestPlaybackUrl,
@@ -17,8 +18,7 @@ export const DEFAULT_MPV_YTDL_FORMAT = "bv*+ba/b/ba";
 /** mpv's hook otherwise requests subtitles itself and opens their URLs directly. */
 export function guardedYtdlRawOptions(rawOptions?: string): string {
   const raw = rawOptions?.trim();
-  const suppression = "sub-langs=%4%(?!),ignore-config=";
-  return raw ? `${raw},${suppression}` : suppression;
+  return `${raw ? `${raw},` : ""}sub-langs=%4%(?!),ignore-config=`;
 }
 
 export const LOCAL_HLS_DEMUXER_LAVF_OPTIONS =
@@ -34,15 +34,13 @@ export const LOCAL_HLS_DEMUXER_LAVF_OPTIONS =
  */
 export function toMpvLanguageToken(
   value: string | undefined,
-  options: { forSubtitle: boolean },
+  { forSubtitle }: { forSubtitle: boolean },
 ): string | null {
   const normalized = value?.trim().toLowerCase();
-  if (!normalized) return null;
-  if (normalized === "original" || (!options.forSubtitle && normalized === "sub")) return "orig";
-  if (!options.forSubtitle && normalized === "dub") return "en";
-  if (options.forSubtitle && normalized === "none") return "no";
-  if (normalized === "interactive" || normalized === "fzf") return null;
-  return normalized;
+  if (!normalized || normalized === "interactive" || normalized === "fzf") return null;
+  if (normalized === "original" || (!forSubtitle && normalized === "sub")) return "orig";
+  if (!forSubtitle && normalized === "dub") return "en";
+  return forSubtitle && normalized === "none" ? "no" : normalized;
 }
 
 export type NormalizedStreamHttpHeaders = {
@@ -70,9 +68,6 @@ export type NormalizedStreamHttpHeaders = {
   readonly droppedFields: readonly string[];
 };
 
-/** Headers mpv sets through dedicated options rather than the header list. */
-const DEDICATED_HEADER_NAMES = new Set(["referer", "user-agent", "origin"]);
-
 /**
  * RFC 7230 token: the characters a header name may contain.
  *
@@ -90,55 +85,33 @@ const HEADER_NAME_PATTERN = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
 export function normalizeStreamHttpHeaders(
   headers: Record<string, string> | undefined,
 ): NormalizedStreamHttpHeaders {
-  const source = headers ?? {};
-  // HTTP header names are case-insensitive, and the dedicated-option lookups
-  // below used to read two spellings each while the extraFields loop excluded
-  // every spelling via `toLowerCase()`. A provider emitting `REFERER` therefore
-  // lost it twice over: not matched as the referer, and not forwarded as a
-  // header either. No provider in the tree spells it that way today, so this is
-  // a trap for the next one rather than a live bug — but it fails silently,
-  // which is the expensive kind.
-  // The exact lowercase spelling still wins when both are present, which is what
-  // `source.referer ?? source.Referer` did; anything else is decided by key
-  // order, and object key order is not a contract a provider should depend on.
-  const dedicated = (canonical: string): string | undefined => {
-    if (typeof source[canonical] === "string") return source[canonical];
-    for (const [name, value] of Object.entries(source)) {
-      if (name.toLowerCase() === canonical) return value;
-    }
-    return undefined;
-  };
-  const referer = dedicated("referer");
-  const userAgent = dedicated("user-agent");
-  const origin = dedicated("origin");
-  const sanitize = (value: string | undefined, pattern: RegExp): string | undefined => {
-    if (value === undefined) return undefined;
-    const sanitized = value.trim().replace(pattern, "");
-    return sanitized.length > 0 ? sanitized : undefined;
-  };
-  // The whitespace-only User-Agent below is a retired contract, kept as the
-  // sanitizer's regression case: until 2026-10-13 vidrock's CDN hosts dropped
-  // any real UA and only accepted an effectively-empty one, spelled " "
-  // because ffmpeg cannot express an absent header. The hosts flipped to
-  // requiring a current-Chrome UA plus Referer/Origin, and providers now ship
-  // real UAs — but the sanitizer must still preserve an all-whitespace value
-  // (trimming it to nothing would silently delete the header) while stripping
-  // CR/LF.
-  const sanitizeUserAgent = (value: string | undefined): string | undefined => {
-    if (value === undefined) return undefined;
-    const sanitized = value.replace(/[\r\n]/g, "");
-    return sanitized.length > 0 ? sanitized : undefined;
-  };
+  // HTTP header names are case-insensitive; exact lowercase wins when both are
+  // present, otherwise key order decides. Whitespace-only User-Agent is
+  // preserved (retired vidrock contract, live sanitizer regression case) while
+  // stripping CR/LF.
+  const dedicated: Record<string, string | undefined> = {};
   const extraFields: string[] = [];
   const droppedFields: string[] = [];
-  for (const [rawName, value] of Object.entries(source)) {
+  const strip = (value: string | undefined, pattern = /[\r\n]/g): string | undefined =>
+    value?.trim().replace(pattern, "") || undefined;
+
+  for (const [rawName, value] of Object.entries(headers ?? {})) {
     const name = rawName.trim();
-    if (DEDICATED_HEADER_NAMES.has(name.toLowerCase())) continue;
+    const lower = name.toLowerCase();
+    if (lower === "referer" || lower === "user-agent" || lower === "origin") {
+      if (
+        rawName === lower ||
+        (rawName.toLowerCase() === lower && dedicated[lower] === undefined)
+      ) {
+        dedicated[lower] = value;
+      }
+      continue;
+    }
     if (!HEADER_NAME_PATTERN.test(name)) {
       droppedFields.push(name);
       continue;
     }
-    const cleaned = sanitize(value, /[\r\n]/g);
+    const cleaned = strip(value);
     if (!cleaned) continue;
     // mpv separates this list on commas and offers no escape, so a value
     // containing one cannot be represented. Dropping the header is honest;
@@ -153,9 +126,9 @@ export function normalizeStreamHttpHeaders(
   }
 
   return {
-    referer: sanitize(referer, /[\r\n]/g),
-    userAgent: sanitizeUserAgent(userAgent),
-    origin: sanitize(origin, /[\r\n,]/g),
+    referer: strip(dedicated.referer),
+    userAgent: dedicated["user-agent"]?.replace(/[\r\n]/g, "") || undefined,
+    origin: strip(dedicated.origin, /[\r\n,]/g),
     extraFields,
     droppedFields,
   };
@@ -225,12 +198,18 @@ export const LIVE_DEMUXER_OPTIONS = {
 /**
  * The live half of `demuxer-lavf-o`, kept apart from {@link LIVE_DEMUXER_OPTIONS}
  * because that option is single-valued: setting it twice does not merge, the last
- * write wins. A live stream served from a materialized local HLS manifest needs
- * both the reconnect ladder and the protocol whitelist, so callers compose the
- * parts through {@link composeDemuxerLavfOptions} and set the option exactly once.
+ * write wins. A live stream served from a materialized local HLS manifest may
+ * need both the legacy reconnect ladder and the protocol whitelist, so callers
+ * compose the parts through {@link composeDemuxerLavfOptions} and set the
+ * option exactly once. mpv's curl backend omits the reconnect fragment because
+ * ffmpeg never consumes it there.
  */
-export const LIVE_DEMUXER_LAVF_OPTIONS =
-  "reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_delay_max=3,reconnect_max_retries=5";
+function reconnectOptions(delaySeconds: number, retries: number): string {
+  return `reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_delay_max=${delaySeconds},reconnect_max_retries=${retries}`;
+}
+export const LIVE_DEMUXER_LAVF_OPTIONS = reconnectOptions(3, 5);
+export const FAST_VOD_DEMUXER_LAVF_OPTIONS = reconnectOptions(3, 3);
+export const BALANCED_VOD_DEMUXER_LAVF_OPTIONS = reconnectOptions(10, 8);
 
 /**
  * Join `demuxer-lavf-o` fragments into one value. The protocol whitelist is placed
@@ -240,8 +219,7 @@ export const LIVE_DEMUXER_LAVF_OPTIONS =
 export function composeDemuxerLavfOptions(
   ...parts: readonly (string | undefined)[]
 ): string | undefined {
-  const present = parts.filter((part): part is string => Boolean(part?.trim()));
-  return present.length > 0 ? present.join(",") : undefined;
+  return parts.filter((part): part is string => Boolean(part?.trim())).join(",") || undefined;
 }
 
 /** Per-file media options a persistent `loadfile` carries alongside the URL. */
@@ -258,6 +236,8 @@ export type PersistentLoadfileMediaOptions = {
   readonly chaptersFile?: string | null;
   /** Stremio addon file: confine this file's network behavior (see docs). */
   readonly stremioAddon?: boolean;
+  /** Probed mpv HTTP backend. Omitting it preserves the legacy lavf behavior for pure/test callers. */
+  readonly networkBackend?: MpvNetworkBackend;
 };
 
 export function buildPersistentLoadfileOptions(
@@ -277,7 +257,7 @@ export function buildPersistentLoadfileOptions(
   if (userAgent) {
     loadOptions["user-agent"] = userAgent;
   }
-  const headerFields = [...(origin ? [`Origin: ${origin}`] : []), ...extraFields];
+  const headerFields = origin ? [`Origin: ${origin}`, ...extraFields] : extraFields;
   if (headerFields.length > 0) {
     loadOptions["http-header-fields"] = headerFields.join(",");
   } else {
@@ -317,8 +297,9 @@ export function buildPersistentLoadfileOptions(
   } else if (isRemoteHlsManifestPlaybackUrl(url)) {
     loadOptions.ytdl = "no";
   }
+  const useCurlBackend = ytdlOptions?.networkBackend === "curl" && !ytdlOptions.stremioAddon;
   const demuxerLavfOptions = composeDemuxerLavfOptions(
-    ytdlOptions?.isLive ? LIVE_DEMUXER_LAVF_OPTIONS : undefined,
+    !useCurlBackend && ytdlOptions?.isLive ? LIVE_DEMUXER_LAVF_OPTIONS : undefined,
     isLocalHlsManifestPlaybackUrl(url) ? LOCAL_HLS_DEMUXER_LAVF_OPTIONS : undefined,
   );
   if (demuxerLavfOptions) {
@@ -336,6 +317,7 @@ export function buildPersistentLoadfileOptions(
     // 8.1+/7.1.4's HTTP protocol (unknown builds may ignore it — the strict
     // preflight is the guarantee), and the rest fence off playlists and the
     // mp4upload TLS exception for this file only.
+    if (shouldDisableCurlForAddon(ytdlOptions.networkBackend)) loadOptions["curl-enabled"] = "no";
     loadOptions["stream-lavf-o"] = "max_redirects=0";
     loadOptions["load-unsafe-playlists"] = "no";
     loadOptions["tls-verify"] = "yes";
