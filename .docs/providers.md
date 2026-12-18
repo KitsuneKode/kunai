@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-17T18:20:00Z"
+lastReviewed: "2026-12-18T06:49:05Z"
 ---
 
 # Kunai — Provider Guide
@@ -59,7 +59,7 @@ apps/cli shell
 
 - `@kunai/types` — canonical TypeScript contracts: `ProviderModule`, `ProviderResolveResult`, `StreamCandidate`, `SubtitleCandidate`, `ProviderFailure`, `ResolveTrace`
 - `@kunai/core` — `ProviderEngine` (orchestration, retry, timeout, fallback), `CoreProviderManifest`, `defineProviderManifest`, `resolveWithFallback`, cache-policy helpers
-- `@kunai/providers` — direct-provider modules; the production roster is only what `loadProductionProviderModules()` registers (`vidlink`, `movy`, `rivestream`, `vidrock`, `vidbolt`, `filesun`, `allmanga`, `hianime`, `animegg`, `kickassanime`, `miruro`, `anilight`, `anidap`, `animeparadise`, `youtube`). The standalone `anidb` and `videasy` modules were removed; the AniSkip MAL lookup helper (`packages/providers/src/shared/anidb-identity.ts`) and the retired-id config migration remain. Research/candidate modules stay out of the resolver until they pass the provider quality gate. Modules implement `CoreProviderModule` + shared helpers (`resolve-helpers.ts`, `subtitle-helpers.ts`, `source-inventory.ts`, `direct-stream-source.ts`) + manifests co-located with modules.
+- `@kunai/providers` — direct-provider modules; the production roster is only what `loadProductionProviderModules()` registers (see the [production matrix](../apps/cli/test/live/provider-matrix-entries.ts) for tested IDs). The standalone `anidb` and `videasy` modules were removed; the AniSkip MAL lookup helper (`packages/providers/src/shared/anidb-identity.ts`) and the retired-id config migration remain. Research/candidate modules stay out of the resolver until they pass the provider quality gate. Modules implement `CoreProviderModule` + shared helpers (`resolve-helpers.ts`, `subtitle-helpers.ts`, `source-inventory.ts`, `direct-stream-source.ts`) + manifests co-located with modules.
 - `@kunai/storage` — SQLite cache, history, health, source inventory, trace persistence
 - `@kunai/schemas` — Zod validation schemas for all shared types
 - `apps/cli` — Ink UX, mpv IPC, `ProviderRegistry` (engine compat wrapper), `provider-result-adapter`/`stream-request-adapter` (type conversion), playback orchestration
@@ -383,15 +383,11 @@ Provider priority is user-configurable:
 
 - `provider` / `animeProvider` remain the default provider for a new session mode.
 - `providerPriority` controls movie/series fallback and picker order.
-  The shipped default is `["movy", "rivestream", "vidrock", "vidbolt", "filesun"]`
-  behind the `vidlink` lane lead (`packages/config/src/defaults.ts`,
-  provider-defaults revision 13): Movy first (lane-local recovery; the one
-  fallback that resolved and streamed on the 2026-11-26 runs), then Rivestream
-  (eleven-service local cycle behind the shared resolve gate), VidRock
-  (multi-lane AES-GCM payloads behind the direct-stream gate), then the VidBolt
-  and FileSuN tails. Videasy was retired in revision 13 after its stream
-  deployment shut down; saved `videasy`/`vidking` lane entries are stripped. The picker shows this same order and never re-sorts it by health;
-  what each row says about its provider is in
+  New profiles start with `vidlink`. The fallback order in
+  `packages/config/src/defaults.ts` is `["moanatv", "vidbolt", "movy", "vidrock", "rivestream", "filesun"]`.
+  Revision 15 retired Videasy and removed saved `videasy` and `vidking` entries.
+  The picker preserves configured order regardless of provider health. For
+  what each row says about its provider, see
   [title-provider-health-and-cache-reset.md](./title-provider-health-and-cache-reset.md).
   Other unlisted providers stay reachable after configured entries unless
   explicitly switched off.
@@ -793,14 +789,17 @@ only the contracts every provider must honour.
 | YouTube             | [youtube.md](./provider-dossiers/youtube.md)                                                                                  |
 
 Cineby is not a production provider. The standalone Cineby and RGShows
-research modules were removed; the live Cineby-named Videasy flavors remain.
+research modules were removed. Videasy is retired.
 The [Cineby](./provider-dossiers/cineby.md) and
 [Cineby Anime](./provider-dossiers/cineby-anime.md) dossiers are research
 material, not active contracts.
 
 Active providers are registered in `apps/cli/src/container/bootstrap-providers.ts` via
 `loadProductionProviderModules()`. A module existing under `packages/providers/src/` does not make
-it live, and release signoff derives its cases from that list plus the configured lane defaults.
+it live. The [provider matrix](../apps/cli/test/live/provider-matrix-entries.ts) covers all 17 registered IDs.
+Use its reachability results to diagnose resolution and HTTP failures. For playback evidence,
+check the [mpv fixtures](../apps/cli/test/live/mpv-playback-fixtures.ts) and require a successful
+decode of the requested frame count. Record a skipped player check as unverified.
 
 `anilight` is the **default** anime provider (`animeProvider: "anilight"`,
 `animeProviderPriority: ["hianime", "kickassanime", "animegg", "animeonsen", "anidap", "animeparadise", "allanime", "miruro"]`,
@@ -913,11 +912,13 @@ default to the table — a bump alone stamps configs without changing them.
 | ID              | Content Types | Runtime     | Module Location                                  |
 | --------------- | ------------- | ----------- | ------------------------------------------------ |
 | `vidlink`       | movie, series | direct-http | `packages/providers/src/vidlink/direct.ts`       |
+| `moanatv`       | movie, series | direct-http | `packages/providers/src/moanatv/direct.ts`       |
 | `rivestream`    | movie, series | direct-http | `packages/providers/src/rivestream/direct.ts`    |
 | `movy`          | movie, series | direct-http | `packages/providers/src/movy/direct.ts`          |
 | `vidrock`       | movie, series | direct-http | `packages/providers/src/vidrock/direct.ts`       |
 | `vidbolt`       | movie, series | direct-http | `packages/providers/src/vidbolt/direct.ts`       |
 | `filesun`       | movie, series | direct-http | `packages/providers/src/filesun/direct.ts`       |
+| `animeonsen`    | anime         | direct-http | `packages/providers/src/animeonsen/direct.ts`    |
 | `animegg`       | anime         | direct-http | `packages/providers/src/animegg/direct.ts`       |
 | `kickassanime`  | anime         | direct-http | `packages/providers/src/kickassanime/direct.ts`  |
 | `allanime`      | anime         | direct-http | `packages/providers/src/allmanga/direct.ts`      |
@@ -945,6 +946,7 @@ Provider manifests expose `catalogIdentity` (`provider-native` | `anilist` | `tm
   manually selectable. AniList-backed discovery
   results are remapped to opaque AllAnime show ids before resolve; `externalIds.anilistId` is
   preserved on merge. An AllAnime lookup may populate only `providerNativeIds.allanime`.
+- **AnimeOnsen (`animeonsen`)** — `anilist`. The resolver compares the expected MAL ID with the response only when the response includes one. The playback fixture verifies decoding. Check the content separately to confirm the selected series.
 - **Miruro** — `anilist`. Discovery ids stay numeric AniList ids; no AllManga Tier-1 remapping runs.
 - **HiAnime (`hianime`)** — `provider-native`, first anime fallback behind the
   AniLight lane default since revision 16. Native

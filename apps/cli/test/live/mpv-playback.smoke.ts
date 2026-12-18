@@ -1,40 +1,38 @@
 /**
  * Opt-in mpv decode check: resolve one matrix fixture, then prove mpv decodes it.
  *
- * Usage — one provider per run, and one of the providers with fixtures here. The
- * anime providers keep their own search-based smokes, so naming them prints the
- * supported list instead:
- *   bun run test:live:mpv vidlink
- *   bun run test:live:mpv rivestream
- *   bun run test:live:mpv vidrock
- *   bun run test:live:mpv movy
+ * Usage — one provider per run. Every production provider has a fixture here so
+ * the matrix can ask for decode evidence across the whole roster:
+ *   bun run test:live:mpv moanatv
+ *   bun run test:live:mpv hianime
  *   bun run test:live:mpv youtube
+ *   bun run test:live:mpv youtube --4k
  *
  * Isolated temporary XDG profile (never touches live config/data/cache),
  * headless mpv (`--vo=null --ao=null --frames=30`), 20s deadline. Prints one
  * redacted JSON line: no stream URLs, cookies, or /tmp paths.
  */
-import type { TitleInfo } from "@/domain/types";
-
+import { MPV_PLAYBACK_FIXTURES as FIXTURES } from "./mpv-playback-fixtures";
 import {
-  buildMpvPlaybackVerifyArgs,
-  redactMpvArgsForLog,
+  buildMpvPlaybackRequest,
+  mpvSmokeDiagnostics,
   verifyStreamPlaysInMpv,
 } from "./mpv-playback-verify";
 import {
   buildProviderSmokePayload,
   createProviderSmokeProfile,
   providerSmokeError,
-  providerSmokeProfilePayload,
   resolveProviderSmokeStream,
 } from "./provider-smoke";
 import { directSmokeArgs } from "./smoke-argv";
 
-const profile = createProviderSmokeProfile("mpv-playback");
+createProviderSmokeProfile("mpv-playback");
 const args = directSmokeArgs();
 const providerId = (args[0] ?? "vidlink").toLowerCase();
 function mpvFrameBudget(): number {
-  return Number(process.env.KUNAI_MPV_FRAMES ?? "30") || 30;
+  const frames = Number(process.env.KUNAI_MPV_FRAMES ?? "30");
+  if (!Number.isSafeInteger(frames) || frames < 1) throw new RangeError("Invalid KUNAI_MPV_FRAMES");
+  return frames;
 }
 
 function mpvOnPath(): boolean {
@@ -43,87 +41,28 @@ function mpvOnPath(): boolean {
 
 const frames = mpvFrameBudget();
 
-type MpvFixture = {
-  title: TitleInfo;
-  mode: "series" | "anime" | "youtube";
-  season?: number;
-  episode?: number;
-};
-
-const FIXTURES = new Map<string, MpvFixture>([
-  [
-    "rivestream",
-    {
-      title: { id: "1396", type: "series", name: "Breaking Bad" },
-      mode: "series",
-      season: 1,
-      episode: 1,
-    },
-  ],
-  [
-    "vidlink",
-    {
-      title: { id: "27205", type: "movie", name: "Inception" },
-      mode: "series",
-    },
-  ],
-  [
-    "vidrock",
-    {
-      title: { id: "550", type: "movie", name: "Fight Club" },
-      mode: "series",
-    },
-  ],
-  [
-    "movy",
-    {
-      title: { id: "550", type: "movie", name: "Fight Club" },
-      mode: "series",
-    },
-  ],
-  [
-    "moanatv",
-    {
-      title: { id: "550", type: "movie", name: "Fight Club" },
-      mode: "series",
-    },
-  ],
-  [
-    "animeonsen",
-    {
+const require4k = args[1] === "--4k";
+if (require4k && providerId !== "youtube") throw new Error("--4k requires the YouTube fixture");
+const fixture = require4k
+  ? {
+      mode: "youtube" as const,
       title: {
-        id: "anilist:154587",
-        type: "series",
-        name: "Frieren: Beyond Journey’s End",
-        externalIds: { anilistId: "154587", malId: "52991" },
+        id: "youtube:aqz-KE-bpKQ",
+        type: "movie" as const,
+        name: "Big Buck Bunny 60fps 4K",
+        externalIds: { youtubeId: "aqz-KE-bpKQ" },
       },
-      mode: "anime",
-      season: 1,
-      episode: 1,
-    },
-  ],
-  [
-    "youtube",
-    {
-      title: {
-        id: "youtube:jNQXAC9IVRw",
-        type: "movie",
-        name: "Me at the zoo",
-        externalIds: { youtubeId: "jNQXAC9IVRw" },
-      },
-      mode: "youtube",
-    },
-  ],
-]);
-
-const fixture = FIXTURES.get(providerId);
+      season: undefined,
+      episode: undefined,
+    }
+  : FIXTURES.get(providerId);
 if (!fixture) {
   console.log(
     JSON.stringify({
       ok: false,
       provider: providerId,
-      reason: `mpv-playback supports ${[...FIXTURES.keys()].join(",")} (anime search fixtures stay in their own smokes)`,
-      ...providerSmokeProfilePayload(profile),
+      reason: `mpv-playback supports ${[...FIXTURES.keys()].join(",")}`,
+      isolatedProfile: true,
     }),
   );
   process.exit(1);
@@ -136,7 +75,7 @@ if (!mpvOnPath()) {
       skipped: true,
       provider: providerId,
       reason: "mpv missing on PATH",
-      ...providerSmokeProfilePayload(profile),
+      isolatedProfile: true,
     }),
   );
   process.exit(0);
@@ -150,12 +89,18 @@ if (!container.providerRegistry.get(providerId)) {
       ok: false,
       provider: providerId,
       reason: `missing_${providerId}`,
-      ...providerSmokeProfilePayload(profile),
+      isolatedProfile: true,
     }),
   );
   process.exit(1);
 }
 
+const language =
+  fixture.mode === "anime"
+    ? container.config.animeLanguageProfile
+    : fixture.mode === "youtube"
+      ? container.config.youtubeLanguageProfile
+      : container.config.seriesLanguageProfile;
 let resolveError: Error | null = null;
 const resolved = await resolveProviderSmokeStream({
   container,
@@ -166,8 +111,9 @@ const resolved = await resolveProviderSmokeStream({
     ...(fixture.season && fixture.episode
       ? { episode: { season: fixture.season, episode: fixture.episode } }
       : null),
-    audioPreference: container.config.seriesLanguageProfile.audio,
-    subtitlePreference: container.config.seriesLanguageProfile.subtitle,
+    qualityPreference: require4k ? "2160p" : undefined,
+    audioPreference: language.audio,
+    subtitlePreference: language.subtitle,
   },
 }).catch((error) => {
   resolveError = error instanceof Error ? error : new Error(String(error));
@@ -175,7 +121,7 @@ const resolved = await resolveProviderSmokeStream({
 });
 
 const stream = resolved.stream;
-const base = buildProviderSmokePayload({
+const { selectedSubtitleUrl: _subtitle, ...base } = buildProviderSmokePayload({
   provider: providerId,
   title: fixture.title,
   season: fixture.season,
@@ -185,35 +131,43 @@ const base = buildProviderSmokePayload({
 });
 
 if (!stream?.url) {
+  const failure = resolveError ? providerSmokeError(resolveError) : base;
   console.log(
     JSON.stringify({
       ...base,
-      ...(resolveError ? providerSmokeError(resolveError) : null),
+      ...mpvSmokeDiagnostics(failure),
       mpv: { ok: false, reason: "nothing resolved to hand to mpv" },
       mpvArgs: [],
-      ...providerSmokeProfilePayload(profile),
+      isolatedProfile: true,
     }),
   );
   process.exit(1);
 }
 
-const mpvArgs = buildMpvPlaybackVerifyArgs({ url: stream.url, headers: stream.headers, frames });
-const mpv = await verifyStreamPlaysInMpv({ url: stream.url, headers: stream.headers, frames });
-// Never log credential material: Cookie / signature values stay in the spawned
-// argv only. The report carries the redacted shape for review.
-const redactedMpvArgs = redactMpvArgsForLog(mpvArgs);
+if (require4k && !stream.ytdlFormat) throw new Error("No YouTube 4K format resolved");
+const request = {
+  url: stream.url,
+  headers: stream.headers,
+  frames,
+  youtube4kFormat: require4k ? stream.ytdlFormat : undefined,
+  timeoutMs: require4k ? 60_000 : undefined,
+};
+const mpv = await verifyStreamPlaysInMpv(request);
+const { reportArgs } = buildMpvPlaybackRequest(request);
 const ok = base.ok && mpv.ok;
 console.log(
   JSON.stringify({
     ...base,
+    ...mpvSmokeDiagnostics(base),
     // After `...base`, whose `ok` means only "a stream resolved". The matrix
     // reads this field and labels the row `evidence: "playback"`, so leaving
     // the resolve-time verdict here promotes a stream mpv could not open.
     ok,
     mpv,
-    mpvArgs: redactedMpvArgs.slice(0, -2),
+    requiredFrameSize: require4k ? "3840x2160" : undefined,
+    mpvArgs: reportArgs,
     mpvUrlHost: base.streamHost,
-    ...providerSmokeProfilePayload(profile),
+    isolatedProfile: true,
   }),
 );
 process.exit(ok ? 0 : 1);
