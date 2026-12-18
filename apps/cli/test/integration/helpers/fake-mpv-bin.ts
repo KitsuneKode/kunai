@@ -242,6 +242,11 @@ async function main(): Promise<void> {
     process.exit(0);
   }
 
+  if (argv.includes("--list-options")) {
+    process.stdout.write(" --curl-enabled Flag (default: yes)\n");
+    process.exit(0);
+  }
+
   const socketPath = parseSocketPath(argv);
   const mode = modeFromEnv();
   const initialUrl =

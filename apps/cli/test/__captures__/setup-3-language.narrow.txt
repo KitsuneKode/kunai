@@ -11,6 +11,7 @@
      English                           Pick each time
      Japanese                          None
      Hindi                             Hindi
+     Korean                            Korean
      Portuguese                        Portuguese
      Spanish                           Arabic
      French                            German

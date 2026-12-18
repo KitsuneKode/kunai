@@ -22,6 +22,8 @@ import {
   normalizeStreamHttpHeaders,
   shouldDisableMpvTlsVerify,
 } from "@/infra/player/mpv-stream-http-headers";
+import { DEFAULT_YOUTUBE_EXTRACTOR_ARGS } from "@kunai/config";
+import { parseYoutubePlayerClients } from "@kunai/providers/youtube";
 
 export type MpvPlaybackHeaders = Record<string, string>;
 
@@ -47,6 +49,7 @@ type PlaybackInput = {
   readonly headers?: MpvPlaybackHeaders;
   readonly frames?: number;
   readonly timeoutMs?: number;
+  readonly youtube4kFormat?: string;
 };
 
 function publicOrigin(value: string): string {
@@ -102,6 +105,17 @@ export function buildMpvPlaybackRequest(input: PlaybackInput) {
     !/^https?:\/\/(?:(?:www|m)\.)?(?:youtube\.com|youtu\.be)\//i.test(input.url)
   )
     args.push("--ytdl=no");
+  if (input.youtube4kFormat !== undefined) {
+    // Never pass profile credentials or arbitrary extractor options to yt-dlp.
+    if (args.includes("--ytdl=no") || !/^\d{1,5}(?:\+ba)?$/.test(input.youtube4kFormat))
+      throw new Error("Expected an explicit YouTube video format");
+    const [client] = parseYoutubePlayerClients(DEFAULT_YOUTUBE_EXTRACTOR_ARGS);
+    if (!client || !/^[a-z0-9_-]+$/.test(client)) throw new Error("Missing YouTube fixture client");
+    args.push(
+      `--ytdl-format=${input.youtube4kFormat}`,
+      `--ytdl-raw-options=ignore-config=,extractor-args=youtube:player_client=${client}`,
+    );
+  }
   if (shouldDisableMpvTlsVerify(input.url, input.headers)) args.push("--tls-verify=no");
   // A one-line playlist on stdin also keeps signed stream URLs out of argv.
   args.push("--playlist=-");
@@ -144,14 +158,21 @@ export function redactedMpvOutput(output: string): string {
  * measure time-to-first-decoded-frame instead of only total process duration.
  * Line fragments are buffered because process output is not line-aligned.
  */
-export function createMpvDecodedFrameTracker(now: () => number = performance.now) {
+export function createMpvDecodedFrameTracker(
+  now: () => number = performance.now,
+  require4k = false,
+) {
   let count = 0;
   let highestInGeneration = -1;
   let firstFrameAt: number | null = null;
   const seenInGeneration = new Set<number>();
 
   const observe = (text: string) => {
-    for (const match of text.matchAll(/Parsed_showinfo_\d+: n:\s*(\d+)/g)) {
+    const pattern = require4k
+      ? /Parsed_showinfo_\d+: n:\s*(\d+)([^\r\n]*)/g
+      : /Parsed_showinfo_\d+: n:\s*(\d+)/g;
+    for (const match of text.matchAll(pattern)) {
+      if (require4k && !/\bs:3840x2160\b/.test(match[2] ?? "")) continue;
       const frame = Number(match[1]);
       if (!Number.isSafeInteger(frame)) continue;
       if (frame < highestInGeneration) {
@@ -291,7 +312,10 @@ async function runMpv(
   const timeoutMs = input.timeoutMs ?? 20_000;
   const startedAt = performance.now();
   const elapsedMs = () => Math.max(0, Math.round(performance.now() - startedAt));
-  const frameTracker = createMpvDecodedFrameTracker();
+  const frameTracker = createMpvDecodedFrameTracker(
+    performance.now,
+    input.youtube4kFormat !== undefined,
+  );
   const stdoutSink = frameTracker.sink();
   const stderrSink = frameTracker.sink();
   const proc = Bun.spawn([mpvBinary, ...args], {

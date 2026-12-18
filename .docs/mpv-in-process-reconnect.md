@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-11-30T13:39:16Z"
+lastReviewed: "2026-12-18T05:40:56Z"
 ---
 
 # mpv in-process stream reconnect (persistent session)
@@ -168,7 +168,15 @@ for subtitle bookkeeping.
 ## Relationship to other recovery
 
 - **Provider refresh** (cache bust, new URL) and **Ctrl+r** in mpv remain the way to get a **fresh** resolve when the URL or lease is bad.
-- **Libavformat reconnect** flags (`--demuxer-lavf-o=…`) are complementary; they only help when the backend supports them.
+- **HTTP backend selection.** Kunai checks the options exposed by each mpv
+  command once per process without loading user configuration. For ordinary
+  streams, Kunai leaves backend selection to mpv. It omits FFmpeg reconnect
+  hints on curl-default builds, even if a user later selects FFmpeg in
+  `mpv.conf`. Other builds and failed probes keep the existing retry settings.
+  For [addon files](./features/stremio-addons.md), Kunai disables curl for
+  that file so FFmpeg can enforce its redirect limit. It omits the flag on
+  builds known to lack the option. Both paths retain the local HLS protocol
+  whitelist and the watchdog described above.
 - **`keep-open=always`** is **not** used: it can suppress `end-file` and break autoplay/session hand-off. Reconnect is explicit IPC instead.
 
 ## Generations and stale work

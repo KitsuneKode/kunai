@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-11-28T12:30:00Z"
+lastReviewed: "2026-12-18T05:40:56Z"
 ---
 
 # Stremio addons
@@ -63,14 +63,19 @@ received, and agree with Content-Length when supplied. An EBML header must
 carry a WebM or Matroska DocType; a complete MP4-family response must contain
 a recognized top-level box after ftyp and no truncated boxes.
 
-On top of the check, addon files — and only addon files — are handed to mpv
-inside a file-local block: `--stream-lavf-o=max_redirects=0`,
-`--load-unsafe-playlists=no`, `--tls-verify=yes`, and `ytdl=no` per file
-(including the first file in a persistent session; one-shot launches disable
-it for the process). `max_redirects` exists in
-FFmpeg's HTTP protocol in 8.1+ and the 7.1.4 backport (not 8.0 or 7.1
-initial); `stream-lavf-o` is the option mpv's top-level HTTP stream reads.
-These are best-effort confinement on known-good builds, not a sandbox.
+Kunai applies the same restrictions to an addon's first file, each IPC
+replacement and each reconnect. It sets `stream-lavf-o=max_redirects=0`,
+`load-unsafe-playlists=no` and `tls-verify=yes` for that file. Persistent
+sessions also set `ytdl=no` per addon file. One-shot addon launches disable
+yt-dlp for the process.
+
+Only FFmpeg consumes the lavf redirect limit. Kunai sets `curl-enabled=no`
+for the addon file even when the build defaults curl to off, since a user
+configuration can turn it on. Kunai omits that flag when the options list
+shows a build without curl. If the probe fails, Kunai still requests the
+flag and an older mpv may reject it. Ordinary files keep the user's backend
+selection. FFmpeg's HTTP protocol supports `max_redirects` in 8.1+ and the
+7.1.4 backport. Older versions can still follow redirects.
 
 The initial persistent file's request headers are file-local, like each IPC
 replacement. mpv restores its baseline when the file ends. Addon streams are

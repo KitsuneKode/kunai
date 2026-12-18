@@ -245,3 +245,28 @@ describe("mpv playback verify args", () => {
     },
   );
 });
+
+test("4K verification counts only matching decoded frames across fragmented output", () => {
+  const t = createMpvDecodedFrameTracker(() => 19, true);
+  t.feed("Parsed_showinfo_0: n: 0 pts: 0 s:1920x1080\nnoise s:3840x2160\n");
+  expect(t.count).toBe(0);
+  expect(t.firstFrameAt).toBeNull();
+  t.feed("Parsed_showinfo_0: n: 1 pts: 1 s:3840x");
+  t.feed("2160 type:I\nParsed_showinfo_0: n: 2 s:3840x21600\n");
+  t.finish();
+  expect(t.count).toBe(1);
+  expect(t.firstFrameAt).toBe(19);
+});
+
+test("4K verification pins an explicit format and refuses foreign URLs or options", () => {
+  const request = { url: "https://www.youtube.com/watch?v=fixture", youtube4kFormat: "313+ba" };
+  const { args } = buildMpvPlaybackRequest(request);
+  expect(args).toContain("--ytdl-format=313+ba");
+  expect(args).toContain(
+    "--ytdl-raw-options=ignore-config=,extractor-args=youtube:player_client=visionos",
+  );
+  expect(() => buildMpvPlaybackRequest({ ...request, url: "https://example.org/" })).toThrow();
+  expect(() =>
+    buildMpvPlaybackRequest({ ...request, youtube4kFormat: "313+ba,config=bad" }),
+  ).toThrow();
+});

@@ -8,9 +8,9 @@
     "lint": "oxlint .",
     "fmt": "oxfmt --write .",
     "fmt:check": "oxfmt --check .",
-    "test": "bun test test",
-    "test:unit": "bun test test/unit",
-    "test:integration": "bun test test/integration",
+    "test": "bun run ../../scripts/run-package-tests.ts 20000 test",
+    "test:unit": "bun run ../../scripts/run-package-tests.ts 20000 test/unit",
+    "test:integration": "bun run ../../scripts/run-package-tests.ts 20000 test/integration",
     "test:live:mobile-host-proof": "bun test/live/device-host-proof.ts"
   },
   "devDependencies": {

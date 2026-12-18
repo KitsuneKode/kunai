@@ -6,6 +6,7 @@
  *   bun run test:live:mpv moanatv
  *   bun run test:live:mpv hianime
  *   bun run test:live:mpv youtube
+ *   bun run test:live:mpv youtube --4k
  *
  * Isolated temporary XDG profile (never touches live config/data/cache),
  * headless mpv (`--vo=null --ao=null --frames=30`), 20s deadline. Prints one
@@ -40,7 +41,21 @@ function mpvOnPath(): boolean {
 
 const frames = mpvFrameBudget();
 
-const fixture = FIXTURES.get(providerId);
+const require4k = args[1] === "--4k";
+if (require4k && providerId !== "youtube") throw new Error("--4k requires the YouTube fixture");
+const fixture = require4k
+  ? {
+      mode: "youtube" as const,
+      title: {
+        id: "youtube:aqz-KE-bpKQ",
+        type: "movie" as const,
+        name: "Big Buck Bunny 60fps 4K",
+        externalIds: { youtubeId: "aqz-KE-bpKQ" },
+      },
+      season: undefined,
+      episode: undefined,
+    }
+  : FIXTURES.get(providerId);
 if (!fixture) {
   console.log(
     JSON.stringify({
@@ -96,6 +111,7 @@ const resolved = await resolveProviderSmokeStream({
     ...(fixture.season && fixture.episode
       ? { episode: { season: fixture.season, episode: fixture.episode } }
       : null),
+    qualityPreference: require4k ? "2160p" : undefined,
     audioPreference: language.audio,
     subtitlePreference: language.subtitle,
   },
@@ -134,7 +150,14 @@ if (!stream?.url) {
   process.exit(1);
 }
 
-const request = { url: stream.url, headers: stream.headers, frames };
+if (require4k && !stream.ytdlFormat) throw new Error("No YouTube 4K format resolved");
+const request = {
+  url: stream.url,
+  headers: stream.headers,
+  frames,
+  youtube4kFormat: require4k ? stream.ytdlFormat : undefined,
+  timeoutMs: require4k ? 60_000 : undefined,
+};
 const mpv = await verifyStreamPlaysInMpv(request);
 const { reportArgs } = buildMpvPlaybackRequest(request);
 const ok = base.ok && mpv.ok;
@@ -146,6 +169,7 @@ console.log(
     // the resolve-time verdict here promotes a stream mpv could not open.
     ok,
     mpv,
+    requiredFrameSize: require4k ? "3840x2160" : undefined,
     mpvArgs: reportArgs,
     mpvUrlHost: base.streamHost,
     isolatedProfile: true,

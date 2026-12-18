@@ -193,17 +193,17 @@ const LANGUAGE_DISPLAY_NAMES = new Intl.DisplayNames(["en"], { type: "language" 
 export function serverAudioBadge(
   audioLanguages: readonly string[] | undefined,
 ): string | undefined {
-  const code = audioLanguages?.[0];
-  if (!code) return undefined;
-  const base = code.toLowerCase().split("-")[0] ?? code.toLowerCase();
-  const flag = LANGUAGE_FLAG[base] ?? "🌐";
-  let name: string;
-  try {
-    name = LANGUAGE_DISPLAY_NAMES.of(base) ?? base.toUpperCase();
-  } catch {
-    name = base.toUpperCase();
+  const names = new Set<string>();
+  let flag = "🌐";
+  for (const code of audioLanguages ?? []) {
+    const base = code.trim().toLowerCase().split(/[-_]/)[0];
+    if (!base || !/^[a-z]{2,3}$/.test(base)) continue;
+    if (!names.size) flag = LANGUAGE_FLAG[base] ?? flag;
+    names.add(LANGUAGE_DISPLAY_NAMES.of(base) ?? base.toUpperCase());
   }
-  return `${flag} ${name} audio`;
+  if (!names.size) return undefined;
+  const more = names.size > 3 ? ` +${names.size - 3}` : "";
+  return `${names.size === 1 ? flag : "🌐"} ${[...names].slice(0, 3).join(", ")}${more} audio`;
 }
 
 /**
@@ -240,7 +240,9 @@ export function buildTrackCapabilities(
     // catalog metadata, not proof of English dub — rely on flavor hints instead.
     const primaryAudio = group.audioLanguages?.[0]?.toLowerCase().split("-")[0];
     const audioBadge =
-      primaryAudio && primaryAudio !== "en" ? serverAudioBadge(group.audioLanguages) : undefined;
+      primaryAudio === "en" && group.audioLanguages.length === 1
+        ? undefined
+        : serverAudioBadge(group.audioLanguages);
     const statusBadge = sourceStatusBadge(group.state);
     const baseDetail = detailFromHintsAndNativeLabels(group.hints, group.nativeLabels, group.label);
     push({
@@ -268,37 +270,18 @@ export function buildTrackCapabilities(
     });
   }
 
-  const audioModeRows = new Map<string, TrackCapability>();
-  for (const mode of options.availableAudioModes ?? []) {
-    const selected =
-      options.currentPresentation === mode ||
-      (mode === "sub" &&
-        (options.currentPresentation === "raw" || options.currentPresentation === undefined) &&
-        view.selected?.presentation === "sub") ||
-      (mode === "dub" && view.selected?.presentation === "dub");
-    audioModeRows.set(mode, {
-      section: "audio",
-      label: mode === "dub" ? "Dub" : "Sub",
-      value: `${AUDIO_MODE_VALUE_PREFIX}${mode}`,
-      selected,
-      enabled: !selected,
-      detail: mode === "dub" ? "English audio" : "Japanese audio · hardsub when available",
-      risk: "normal",
-    });
-  }
-
+  // A mode can describe multiple languages. Prefer concrete stream choices
+  // whenever we have them, keeping a generic switch for unresolved modes.
+  const audioModes = new Set(options.availableAudioModes);
   for (const option of view.languageOptions) {
     if (option.role !== "audio" && option.role !== "hardsub") continue;
-    if (option.role === "audio" && audioModeRows.size > 0) {
-      const mode =
-        option.presentation === "dub" ? "dub" : option.presentation === "sub" ? "sub" : null;
-      if (mode && audioModeRows.has(mode)) {
-        const row = audioModeRows.get(mode);
-        if (row && option.state === "selected") {
-          audioModeRows.set(mode, { ...row, selected: true, enabled: false });
-        }
-        continue;
-      }
+    if (
+      option.role === "audio" &&
+      option.streamIds.length &&
+      (option.state === "selected" || option.state === "available") &&
+      (option.presentation === "dub" || option.presentation === "sub")
+    ) {
+      audioModes.delete(option.presentation);
     }
     push({
       section: option.role,
@@ -307,15 +290,25 @@ export function buildTrackCapabilities(
       label: option.label,
       value: option.streamIds[0] ?? option.id,
       selected: option.state === "selected",
-      enabled: option.state === "available",
+      enabled: option.state === "available" && option.streamIds.length > 0,
       reason: option.disabledReason,
       detail: detailFromNativeLabels(option.nativeLabels, option.label),
       risk: riskFromState(option.state),
     });
   }
 
-  for (const row of audioModeRows.values()) {
-    push(row);
+  for (const mode of audioModes) {
+    const selected =
+      (options.currentPresentation === "raw" ? undefined : options.currentPresentation) ??
+      view.selected?.presentation;
+    push({
+      section: "audio",
+      label: mode === "dub" ? "Dub" : "Sub",
+      value: `${AUDIO_MODE_VALUE_PREFIX}${mode}`,
+      selected: selected === mode,
+      enabled: selected !== mode,
+      risk: "normal",
+    });
   }
 
   const subtitleOptions = [...view.subtitleOptions].sort(

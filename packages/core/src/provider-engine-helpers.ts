@@ -53,6 +53,37 @@ export function createTimeoutResolveResult({
   };
 }
 
+/** Errors from the engine's own attempt timer, as opposed to a provider's inner timeouts. */
+const attemptTimeoutErrors = new WeakSet<ProviderResolveFailureError>();
+
+export function createAttemptTimeoutError(
+  input: ProviderResolveInput,
+  providerId: ProviderId,
+  startedAt: string,
+  at: string,
+  events: readonly ProviderTraceEvent[],
+  timeoutMs: number,
+): ProviderResolveFailureError {
+  const failure: ProviderFailure = {
+    providerId,
+    code: "timeout",
+    message: `Provider did not return a stream within ${Math.round(timeoutMs / 1000)}s`,
+    retryable: true,
+    at,
+  };
+  const error = new ProviderResolveFailureError(
+    failure,
+    createTimeoutResolveResult({ input, providerId, startedAt, endedAt: at, events, failure }),
+  );
+  attemptTimeoutErrors.add(error);
+  return error;
+}
+
+/** True only when the attempt ran its full window, so a retry would cost another one. */
+export function isAttemptTimeoutError(error: ProviderResolveFailureError | null): boolean {
+  return error !== null && attemptTimeoutErrors.has(error);
+}
+
 export function withAttemptResolveMs(
   result: ProviderResolveResult,
   durationMs: number,

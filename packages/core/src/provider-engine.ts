@@ -19,9 +19,10 @@ import {
   ProviderAttemptTimeoutError,
 } from "./provider-attempt-cancellation";
 import {
-  createTimeoutResolveResult,
+  createAttemptTimeoutError,
   elapsedMs,
   failureFromResolveError,
+  isAttemptTimeoutError,
   withAttemptResolveMs,
 } from "./provider-engine-helpers";
 import { isOfflineNetworkFailure } from "./provider-failure-classifier";
@@ -254,6 +255,7 @@ export class ProviderEngine {
     providerId: ProviderId,
     signal?: AbortSignal,
     observer?: ProviderEngineObserver,
+    hasFallback?: () => boolean,
   ): Promise<ProviderResolveResult> {
     const resolvedProviderId = resolveProviderId(providerId);
     const module = this.modulesById.get(resolvedProviderId);
@@ -329,13 +331,14 @@ export class ProviderEngine {
 
       if (signal?.aborted) throw this.abortError();
 
-      // Offline evidence caps this provider's budget early, but does not skip
-      // retries entirely — a lone resolver blip deserves one more attempt.
-      const offlineBudgetSpent =
-        isOfflineNetworkFailure(failure) &&
-        attempt >= Math.min(this.maxAttempts, OFFLINE_EVIDENCE_MAX_ATTEMPTS);
-
-      if (attempt >= this.maxAttempts || !failure.retryable || offlineBudgetSpent) {
+      // Offline evidence caps this provider's budget early (a lone resolver blip
+      // still earns one more attempt). Our own attempt timeout already spent a
+      // whole window, so a waiting fallback candidate gets the next one instead.
+      const budgetSpent =
+        (isOfflineNetworkFailure(failure) &&
+          attempt >= Math.min(this.maxAttempts, OFFLINE_EVIDENCE_MAX_ATTEMPTS)) ||
+        (isAttemptTimeoutError(failureError) && hasFallback?.() === true);
+      if (attempt >= this.maxAttempts || !failure.retryable || budgetSpent) {
         if (failureError) throw failureError;
         throw new ProviderResolveFailureError({
           providerId,
@@ -372,7 +375,7 @@ export class ProviderEngine {
   ): Promise<ProviderEngineResolveOutput> {
     const usable = candidateIds.filter((id): id is ProviderId => Boolean(id));
     if (this.hedgeDelayMs <= 0 || usable.length <= 1) {
-      return this.resolveSequentially(input, candidateIds, signal, observer);
+      return this.resolveSequentially(input, usable, signal, observer);
     }
     return this.resolveHedged(input, usable, signal, observer);
   }
@@ -388,11 +391,11 @@ export class ProviderEngine {
 
     for (let index = 0; index < candidateIds.length; index++) {
       const providerId = candidateIds[index];
-      if (!providerId) continue;
-      if (signal?.aborted) break;
+      if (!providerId || signal?.aborted) break;
 
       try {
-        const result = await this.resolve(input, providerId, signal, observer);
+        const queued = () => index + 1 < candidateIds.length;
+        const result = await this.resolve(input, providerId, signal, observer, queued);
         attempts.push({ providerId, result });
         return { result, providerId, attempts };
       } catch (error) {
@@ -496,7 +499,6 @@ export class ProviderEngine {
     const offlineEvidence = new OfflineEvidenceTracker(this.consecutiveOfflineThreshold);
     const inFlight = new Map<number, InFlight>();
     let nextIndex = 0;
-    let halted = false;
 
     // Attempts settle out of order under hedging; callers still expect them in
     // candidate order, same as the sequential path.
@@ -558,10 +560,11 @@ export class ProviderEngine {
         providerId,
         controller.signal,
         observer,
+        () => offlineEvidence.verdict !== "offline" && nextIndex < candidateIds.length,
       ).then(
         (result): Settlement => ({ kind: "success", index, providerId, result }),
         (error): Settlement => {
-          if (error instanceof ProviderResolveAbortError || signal?.aborted) {
+          if (controller.signal.aborted || signal?.aborted) {
             return { kind: "aborted", index, providerId };
           }
           const failure: ProviderFailure =
@@ -604,7 +607,7 @@ export class ProviderEngine {
         if (signal?.aborted) break;
 
         const canHedge =
-          !halted &&
+          offlineEvidence.verdict !== "offline" &&
           nextIndex < candidateIds.length &&
           inFlight.size < this.maxConcurrentCandidates;
 
@@ -668,7 +671,9 @@ export class ProviderEngine {
         });
 
         if (offlineEvidence.record(providerId, outcome.failure) === "offline") {
-          halted = true;
+          // An outstanding response may still prove connectivity. Only report
+          // skipped providers once no pending attempt can change the verdict.
+          if (inFlight.size) continue;
           const skipped = candidateIds.slice(nextIndex);
           if (skipped.length > 0) {
             observer?.({
@@ -680,8 +685,6 @@ export class ProviderEngine {
               failure: outcome.failure,
             });
           }
-          // Candidates already in flight keep running — they may still succeed
-          // and disprove the offline verdict. Only new launches stop.
           continue;
         }
 
@@ -751,29 +754,19 @@ export class ProviderEngine {
         operation,
         new Promise<ProviderResolveResult | null>((_, reject) => {
           timeout = setTimeout(() => {
-            // Typed so the health guard can tell "this endpoint was too slow"
-            // (real evidence) from "we cancelled this attempt" (not evidence).
-            attemptController.abort(new ProviderAttemptTimeoutError());
-            const failure: ProviderFailure = {
-              providerId: module.providerId,
-              code: "timeout",
-              message: `Provider did not return a stream within ${Math.round(this.attemptTimeoutMs / 1000)}s`,
-              retryable: true,
-              at: this.now(),
-            };
             reject(
-              new ProviderResolveFailureError(
-                failure,
-                createTimeoutResolveResult({
-                  input,
-                  providerId: module.providerId,
-                  startedAt,
-                  endedAt: failure.at,
-                  events: traceEvents,
-                  failure,
-                }),
+              createAttemptTimeoutError(
+                input,
+                module.providerId,
+                startedAt,
+                this.now(),
+                traceEvents,
+                this.attemptTimeoutMs,
               ),
             );
+            // Reject first, or a provider rejecting synchronously on abort wins
+            // the race. Typed so the health guard sees "too slow", not a cancel.
+            attemptController.abort(new ProviderAttemptTimeoutError());
           }, this.attemptTimeoutMs);
 
           onAbortReject = () => {
@@ -783,11 +776,6 @@ export class ProviderEngine {
           signal?.addEventListener("abort", onAbortReject, { once: true });
         }),
       ]);
-    } catch (error) {
-      if (error instanceof ProviderResolveFailureError) {
-        throw error;
-      }
-      throw error;
     } finally {
       signal?.removeEventListener("abort", onParentAbort);
       if (onAbortReject) signal?.removeEventListener("abort", onAbortReject);

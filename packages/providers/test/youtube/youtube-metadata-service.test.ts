@@ -57,4 +57,37 @@ describe("createYoutubeMetadataService", () => {
     expect(service.get("vid3")?.title).toBe("Direct");
     expect(service.get("missing")).toBeNull();
   });
+
+  test("caches normalized metadata in memory when no external cache port is provided", async () => {
+    let calls = 0;
+    const service = createYoutubeMetadataService({
+      extract: async () => {
+        calls += 1;
+        return {
+          id: "vid4",
+          title: "Memoized",
+          formats: [{ format_id: "313", height: 2160, vcodec: "vp9", acodec: "none" }],
+        };
+      },
+    });
+
+    const first = await service.getOrFetch("vid4", "https://youtube.com/watch?v=vid4");
+    const second = await service.getOrFetch("vid4", "https://youtube.com/watch?v=vid4");
+    expect(calls).toBe(1);
+    expect(second).toEqual(first);
+    expect(service.get("vid4")?.title).toBe("Memoized");
+  });
+});
+
+test("in-memory metadata expires and live events stay fresh", async () => {
+  let now = 0;
+  const service = createYoutubeMetadataService({
+    now: () => now,
+    extract: async (id) => ({ id, is_live: id === "live", formats: [] }),
+  });
+  for (const id of ["vod", "live"]) await service.getOrFetch(id, id);
+  expect(service.get("live")).toBeNull();
+  expect(service.get("vod")?.videoId).toBe("vod");
+  now = 15 * 60 * 1000;
+  expect(service.get("vod")).toBeNull();
 });

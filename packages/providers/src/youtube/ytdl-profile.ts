@@ -9,6 +9,7 @@ import {
 
 export type YoutubeYtdlProfileInput = YoutubeYtdlOptionsInput & {
   readonly qualityLabel?: string;
+  readonly audioLanguage?: string;
   readonly forDownload?: boolean;
 };
 
@@ -22,8 +23,8 @@ export type YoutubeYtdlProfile = {
 
 export function buildYoutubeYtdlProfile(input: YoutubeYtdlProfileInput): YoutubeYtdlProfile {
   const formatSelector = input.isLive
-    ? defaultYtdlPlaybackFormat()
-    : buildYtdlFormatSelector(input.qualityLabel ?? "1080p");
+    ? defaultYtdlPlaybackFormat(input.audioLanguage)
+    : buildYtdlFormatSelector(input.qualityLabel ?? "1080p", input.audioLanguage);
   const cliArgs = [...buildYoutubeYtdlCliArgs(input)];
   if (input.forDownload) {
     cliArgs.push(

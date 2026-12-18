@@ -45,12 +45,14 @@ import type {
   YoutubeMetadataCachePort,
   YoutubeMetadataService,
   YoutubeVideoMetadata,
+  YoutubeVideoQuality,
 } from "./youtube-metadata";
 import { createYoutubeMetadataService } from "./youtube-metadata-service";
 import {
   buildExactYtdlFormatSelector,
   buildYtdlFormatSelector,
   defaultYtdlPlaybackFormat,
+  normalizeYoutubeAudioLanguage,
 } from "./yt-dlp-metadata";
 import { parseYoutubePlayerClients, withYoutubePlayerClient } from "./ytdl-options";
 
@@ -98,6 +100,24 @@ export function configureYoutubeProvider(config: YoutubeProviderConfig): void {
   globalYoutubeConfig = { ...config, metadataService };
 }
 
+async function tryPipedSearch(
+  query: string,
+  context: ProviderRuntimeContext,
+  kind: YouTubeResultKind | undefined,
+): Promise<readonly ProviderSearchResult[] | null> {
+  if (!globalYoutubeConfig.pipedApiUrl?.trim()) return null;
+  try {
+    const piped = await pipedSearch(query, {
+      apiBaseUrl: globalYoutubeConfig.pipedApiUrl,
+      signal: context.signal,
+    });
+    const mapped = filterYoutubeResultKind(mapPipedSearchResults(piped.items), kind);
+    return mapped.length > 0 ? mapped : null;
+  } catch {
+    return null;
+  }
+}
+
 async function searchYoutube(
   input: ProviderSearchInput,
   context: ProviderRuntimeContext,
@@ -116,20 +136,8 @@ async function searchYoutube(
     // simply has no Shorts.
     const ytsearch = await searchYoutubeViaYtsearch(query, context, "short");
     if (ytsearch) return ytsearch;
-    if (globalYoutubeConfig.pipedApiUrl?.trim()) {
-      try {
-        const piped = await pipedSearch(query, {
-          apiBaseUrl: globalYoutubeConfig.pipedApiUrl,
-          signal: context.signal,
-        });
-        const mapped = mapPipedSearchResults(piped.items).filter(
-          (result) => result.resultKind === "short",
-        );
-        if (mapped.length > 0) return mapped;
-      } catch {
-        // fall through to Invidious for forks that expose Shorts there
-      }
-    }
+    const piped = await tryPipedSearch(query, context, "short");
+    if (piped) return piped;
   }
 
   try {
@@ -139,21 +147,8 @@ async function searchYoutube(
     });
     return filterYoutubeResultKind(mapInvidiousSearchResults(items), input.preferredResultKind);
   } catch (invidiousError) {
-    if (globalYoutubeConfig.pipedApiUrl?.trim()) {
-      try {
-        const piped = await pipedSearch(query, {
-          apiBaseUrl: globalYoutubeConfig.pipedApiUrl,
-          signal: context.signal,
-        });
-        const mapped = filterYoutubeResultKind(
-          mapPipedSearchResults(piped.items),
-          input.preferredResultKind,
-        );
-        if (mapped.length > 0) return mapped;
-      } catch {
-        // fall through
-      }
-    }
+    const piped = await tryPipedSearch(query, context, input.preferredResultKind);
+    if (piped) return piped;
 
     if (context.signal?.aborted) return null;
 
@@ -199,96 +194,110 @@ export function youtubeSearchTarget(
   return `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}&sp=${YOUTUBE_SHORTS_SEARCH_FILTER}`;
 }
 
+async function spawnFlatPlaylistLines(
+  limit: number,
+  targetArgs: readonly [string, string],
+  context: ProviderRuntimeContext,
+): Promise<readonly string[] | null> {
+  if (!Bun.which("yt-dlp", { PATH: process.env.PATH })) return null;
+  try {
+    const proc = await spawnYtDlpWithTimeout({
+      args: [
+        "--flat-playlist",
+        "--dump-json",
+        "--no-warnings",
+        "--playlist-end",
+        String(limit),
+        ...targetArgs,
+      ],
+      signal: context.signal,
+      timeoutMs: 30_000,
+    });
+    if (proc.exitCode !== 0 || !proc.stdout.trim()) return null;
+    return proc.stdout
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean);
+  } catch {
+    return null;
+  }
+}
+
 async function searchYoutubeViaYtsearch(
   query: string,
   context: ProviderRuntimeContext,
   requestedKind?: YouTubeResultKind,
 ): Promise<readonly ProviderSearchResult[] | null> {
-  if (!Bun.which("yt-dlp", { PATH: process.env.PATH })) return null;
+  // Operand boundary, matching every other yt-dlp invocation.
+  const lines = await spawnFlatPlaylistLines(
+    YTSEARCH_RESULT_LIMIT,
+    ["--", youtubeSearchTarget(query, requestedKind)],
+    context,
+  );
+  if (!lines) return null;
 
-  const args = [
-    "--flat-playlist",
-    "--dump-json",
-    "--no-warnings",
-    "--playlist-end",
-    String(YTSEARCH_RESULT_LIMIT),
-    // Operand boundary, matching every other yt-dlp invocation.
-    "--",
-    youtubeSearchTarget(query, requestedKind),
-  ];
-  try {
-    const proc = await spawnYtDlpWithTimeout({ args, signal: context.signal, timeoutMs: 30_000 });
-    if (proc.exitCode !== 0 || !proc.stdout.trim()) return null;
-
-    const lines = proc.stdout
-      .split("\n")
-      .map((line) => line.trim())
-      .filter(Boolean);
-    const results: ProviderSearchResult[] = [];
-    for (const line of lines) {
-      try {
-        const entry = JSON.parse(line) as {
-          id?: string;
-          title?: string;
-          duration?: number;
-          uploader?: string;
-          channel_id?: string;
-          view_count?: number;
-          upload_date?: string;
-          timestamp?: number;
-          release_timestamp?: number;
-          thumbnail?: string;
-          // `--flat-playlist` emits `url`; the full-extraction fields are absent.
-          // Reading only those meant a `/shorts/` result was still labelled a video.
-          url?: string;
-          webpage_url?: string;
-          original_url?: string;
-          is_short?: boolean;
-          is_live?: boolean;
-          live_status?: string;
-        };
-        if (!entry.id || !entry.title) continue;
-        // `--flat-playlist` returns `thumbnail: null` on every entry (the images live
-        // in a `thumbnails[]` array it does not flatten), so without this fallback the
-        // whole yt-dlp search lane renders with empty posters.
-        const poster = entry.thumbnail ?? youtubeThumbnailUrl(entry.id);
-        results.push({
-          id: toYoutubeVideoCatalogId(entry.id),
-          type: "movie",
-          title: entry.title,
-          overview: "",
-          posterPath: poster,
-          metadataSource: "yt-dlp",
-          durationSeconds: entry.duration,
-          channelTitle: entry.uploader,
-          channelId: entry.channel_id,
-          viewCount: entry.view_count,
-          publishedAt: parseUploadDate(entry),
-          liveStatus: mapYtDlpLiveStatus(entry.is_live, entry.live_status),
-          resultKind:
-            entry.is_short === true ||
-            [entry.url, entry.webpage_url, entry.original_url].some((url) =>
-              /\/shorts\//i.test(url ?? ""),
-            )
-              ? "short"
-              : "video",
-          externalIds: { youtubeId: entry.id, youtubeChannelId: entry.channel_id },
-          artwork: {
-            thumbnailUrl: poster,
-            posterUrl: poster,
-          },
-        });
-      } catch {
-        // skip malformed line
-      }
+  const results: ProviderSearchResult[] = [];
+  for (const line of lines) {
+    try {
+      const entry = JSON.parse(line) as {
+        id?: string;
+        title?: string;
+        duration?: number;
+        uploader?: string;
+        channel_id?: string;
+        view_count?: number;
+        upload_date?: string;
+        timestamp?: number;
+        release_timestamp?: number;
+        thumbnail?: string;
+        // `--flat-playlist` emits `url`; the full-extraction fields are absent.
+        // Reading only those meant a `/shorts/` result was still labelled a video.
+        url?: string;
+        webpage_url?: string;
+        original_url?: string;
+        is_short?: boolean;
+        is_live?: boolean;
+        live_status?: string;
+      };
+      if (!entry.id || !entry.title) continue;
+      // `--flat-playlist` returns `thumbnail: null` on every entry (the images live
+      // in a `thumbnails[]` array it does not flatten), so without this fallback the
+      // whole yt-dlp search lane renders with empty posters.
+      const poster = entry.thumbnail ?? youtubeThumbnailUrl(entry.id);
+      results.push({
+        id: toYoutubeVideoCatalogId(entry.id),
+        type: "movie",
+        title: entry.title,
+        overview: "",
+        posterPath: poster,
+        metadataSource: "yt-dlp",
+        durationSeconds: entry.duration,
+        channelTitle: entry.uploader,
+        channelId: entry.channel_id,
+        viewCount: entry.view_count,
+        publishedAt: parseUploadDate(entry),
+        liveStatus: mapYtDlpLiveStatus(entry.is_live, entry.live_status),
+        resultKind:
+          entry.is_short === true ||
+          [entry.url, entry.webpage_url, entry.original_url].some((url) =>
+            /\/shorts\//i.test(url ?? ""),
+          )
+            ? "short"
+            : "video",
+        externalIds: { youtubeId: entry.id, youtubeChannelId: entry.channel_id },
+        artwork: {
+          thumbnailUrl: poster,
+          posterUrl: poster,
+        },
+      });
+    } catch {
+      // skip malformed line
     }
-    // An empty array means "this search ran and found nothing"; `null` is reserved
-    // for "the search could not run". The Shorts caller relies on that distinction
-    // so a genuine no-Shorts answer is not mistaken for a dead lane.
-    return filterYoutubeResultKind(results, requestedKind);
-  } catch {
-    return null;
   }
+  // An empty array means "this search ran and found nothing"; `null` is reserved
+  // for "the search could not run". The Shorts caller relies on that distinction
+  // so a genuine no-Shorts answer is not mistaken for a dead lane.
+  return filterYoutubeResultKind(results, requestedKind);
 }
 
 /**
@@ -305,6 +314,10 @@ export function mapYtDlpLiveStatus(isLive?: boolean, liveStatus?: string): YouTu
   return "none";
 }
 
+function formatEpisodeLabel(index: number, durationSeconds?: number): string {
+  return `#${index}${durationSeconds ? ` · ${formatDurationSeconds(durationSeconds)}` : ""}`;
+}
+
 async function listYoutubeEpisodes(
   input: Parameters<NonNullable<CoreProviderModule["listEpisodes"]>>[0],
   context: ProviderRuntimeContext,
@@ -318,7 +331,7 @@ async function listYoutubeEpisodes(
       });
       return (playlist.videos ?? []).map((video, index) => ({
         index: video.index ?? index + 1,
-        label: `#${video.index ?? index + 1}${video.lengthSeconds ? ` · ${formatDurationSeconds(video.lengthSeconds)}` : ""}`,
+        label: formatEpisodeLabel(video.index ?? index + 1, video.lengthSeconds),
         name: video.title,
         detail: video.title,
         totalEpisodeCount: playlist.videoCount ?? playlist.videos?.length,
@@ -342,7 +355,7 @@ async function listYoutubeEpisodes(
       const channelVideos = channel.latestVideos ?? channel.videos ?? [];
       return channelVideos.map((video, index) => ({
         index: index + 1,
-        label: `#${index + 1}${video.lengthSeconds ? ` · ${formatDurationSeconds(video.lengthSeconds)}` : ""}`,
+        label: formatEpisodeLabel(index + 1, video.lengthSeconds),
         name: video.title,
         detail: video.title,
         externalIds: video.videoId ? { youtubeId: video.videoId } : undefined,
@@ -370,46 +383,27 @@ async function listYoutubeEpisodesViaYtdlp(
   pageUrl: string,
   context: ProviderRuntimeContext,
 ): Promise<readonly ProviderEpisodeOption[] | null> {
-  if (!Bun.which("yt-dlp", { PATH: process.env.PATH })) return null;
-  try {
-    const proc = await spawnYtDlpWithTimeout({
-      args: [
-        "--flat-playlist",
-        "--dump-json",
-        "--no-warnings",
-        "--playlist-end",
-        String(YTDLP_EPISODE_LIST_LIMIT),
-        "--",
-        pageUrl,
-      ],
-      signal: context.signal,
-      timeoutMs: 30_000,
-    });
-    if (proc.exitCode !== 0 || !proc.stdout.trim()) return null;
-    const episodes: ProviderEpisodeOption[] = [];
-    for (const line of proc.stdout.split("\n")) {
-      const trimmed = line.trim();
-      if (!trimmed) continue;
-      try {
-        // SAFETY: yt-dlp emits playlist JSON; required identity fields are checked before use.
-        const entry = JSON.parse(trimmed) as { id?: string; title?: string; duration?: number };
-        if (!entry.id || !entry.title) continue;
-        const index = episodes.length + 1;
-        episodes.push({
-          index,
-          label: `#${index}${entry.duration ? ` · ${formatDurationSeconds(entry.duration)}` : ""}`,
-          name: entry.title,
-          detail: entry.title,
-          externalIds: { youtubeId: entry.id },
-        });
-      } catch {
-        // skip malformed line
-      }
+  const lines = await spawnFlatPlaylistLines(YTDLP_EPISODE_LIST_LIMIT, ["--", pageUrl], context);
+  if (!lines) return null;
+  const episodes: ProviderEpisodeOption[] = [];
+  for (const trimmed of lines) {
+    try {
+      // SAFETY: yt-dlp emits playlist JSON; required identity fields are checked before use.
+      const entry = JSON.parse(trimmed) as { id?: string; title?: string; duration?: number };
+      if (!entry.id || !entry.title) continue;
+      const index = episodes.length + 1;
+      episodes.push({
+        index,
+        label: formatEpisodeLabel(index, entry.duration),
+        name: entry.title,
+        detail: entry.title,
+        externalIds: { youtubeId: entry.id },
+      });
+    } catch {
+      // skip malformed line
     }
-    return episodes;
-  } catch {
-    return null;
   }
+  return episodes;
 }
 
 async function loadYtDlpVideoInfo(
@@ -419,8 +413,6 @@ async function loadYtDlpVideoInfo(
 ): Promise<YoutubeVideoMetadata | null> {
   const service = globalYoutubeConfig.metadataService;
   if (!service) return null;
-
-  if (!Bun.which("yt-dlp", { PATH: process.env.PATH })) return null;
 
   return service.getOrFetch(videoId, watchUrl, { signal: context.signal });
 }
@@ -544,7 +536,7 @@ async function resolveYoutube(
       input.qualityPreference && input.qualityPreference !== "best"
         ? input.qualityPreference
         : "best";
-    const qualityLabels =
+    const qualityLabels: readonly YoutubeVideoQuality[] =
       mappedFormats.length > 0
         ? mappedFormats
         : [
@@ -564,13 +556,13 @@ async function resolveYoutube(
     const playerClients = parseYoutubePlayerClients(globalYoutubeConfig.extractorArgs);
     const lanes =
       playerClients.length > 0
-        ? playerClients.map((client) => ({
+        ? playerClients.map((client, index) => ({
             client,
             sourceId: `source:${YOUTUBE_PROVIDER_ID}:${client}`,
             label:
-              playerClients.indexOf(client) === 0
+              index === 0
                 ? "YouTube · primary connection"
-                : `YouTube · fallback connection ${playerClients.indexOf(client)}`,
+                : `YouTube · fallback connection ${index}`,
             extractorArgs: withYoutubePlayerClient(globalYoutubeConfig.extractorArgs, client),
           }))
         : [
@@ -587,29 +579,46 @@ async function resolveYoutube(
         ? `stream:${YOUTUBE_PROVIDER_ID}:${videoId}:${client}:${formatId}`
         : `stream:${YOUTUBE_PROVIDER_ID}:${videoId}:${formatId}`;
 
+    const audioLangs = ytInfo?.audioLanguages;
+    const preferredAudio = normalizeYoutubeAudioLanguage(input.preferredAudioLanguage);
+    const preparedQualities = qualityLabels.map((entry) => ({
+      entry,
+      variantId: `variant:${YOUTUBE_PROVIDER_ID}:${entry.formatId}`,
+      ytdlFormat:
+        mappedFormats.length > 0
+          ? buildExactYtdlFormatSelector(entry.formatId, entry.hasAudio, preferredAudio)
+          : isLive
+            ? defaultYtdlPlaybackFormat(preferredAudio)
+            : buildYtdlFormatSelector(entry.label, preferredAudio),
+      audioLanguages:
+        entry.hasAudio === true
+          ? entry.language
+            ? [entry.language]
+            : audioLangs?.length === 1
+              ? audioLangs
+              : undefined
+          : audioLangs,
+    }));
+
     const streams: StreamCandidate[] = lanes.flatMap((lane, laneIndex) =>
-      qualityLabels.map((entry) => ({
+      preparedQualities.map(({ entry, variantId, ytdlFormat, audioLanguages }) => ({
         id: streamId(entry.formatId, lane.client),
         providerId: YOUTUBE_PROVIDER_ID,
         sourceId: lane.sourceId,
-        variantId: `variant:${YOUTUBE_PROVIDER_ID}:${entry.formatId}`,
+        variantId,
         url: watchUrl,
         protocol: "youtube" as const,
         container: "unknown" as const,
         qualityLabel: entry.label,
         qualityRank: entry.rank,
+        audioLanguages,
         requiresYtdl: true,
         headers: {},
         // Later lanes are fallbacks, so rank them below the first.
         confidence: (ytInfo ? 0.95 : 0.85) - laneIndex * 0.05,
         cachePolicy,
         metadata: {
-          ytdlFormat:
-            mappedFormats.length > 0
-              ? buildExactYtdlFormatSelector(entry.formatId, entry.hasAudio)
-              : isLive
-                ? defaultYtdlPlaybackFormat()
-                : buildYtdlFormatSelector(entry.label),
+          ytdlFormat,
           formatId: mappedFormats.length > 0 ? entry.formatId : undefined,
           // Read back by the player so each lane asks yt-dlp for its own client
           // rather than the global default.
@@ -634,16 +643,19 @@ async function resolveYoutube(
 
     // One variant per quality, listing that quality's stream in every lane so the
     // failover order is preserved when a viewer picks a specific quality.
-    const variants: ProviderVariantCandidate[] = qualityLabels.map((entry) => ({
-      id: `variant:${YOUTUBE_PROVIDER_ID}:${entry.formatId}`,
-      providerId: YOUTUBE_PROVIDER_ID,
-      sourceId: primaryLane?.sourceId ?? `source:${YOUTUBE_PROVIDER_ID}:youtube`,
-      qualityLabel: entry.label,
-      qualityRank: entry.rank,
-      protocol: "youtube",
-      streamIds: lanes.map((lane) => streamId(entry.formatId, lane.client)),
-      confidence: 0.9,
-    }));
+    const variants: ProviderVariantCandidate[] = preparedQualities.map(
+      ({ entry, variantId, audioLanguages }) => ({
+        id: variantId,
+        providerId: YOUTUBE_PROVIDER_ID,
+        sourceId: primaryLane?.sourceId ?? `source:${YOUTUBE_PROVIDER_ID}:youtube`,
+        qualityLabel: entry.label,
+        qualityRank: entry.rank,
+        audioLanguages,
+        protocol: "youtube",
+        streamIds: lanes.map((lane) => streamId(entry.formatId, lane.client)),
+        confidence: 0.9,
+      }),
+    );
 
     const subtitles: SubtitleCandidate[] = mapYoutubeMetadataSubtitles(
       ytInfo,

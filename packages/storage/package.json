@@ -13,7 +13,7 @@
     "lint": "oxlint .",
     "fmt": "oxfmt --write .",
     "fmt:check": "oxfmt --check .",
-    "test": "bun test test --timeout=30000",
+    "test": "bun run ../../scripts/run-package-tests.ts 30000 test",
     "test:file": "bun test"
   },
   "dependencies": {

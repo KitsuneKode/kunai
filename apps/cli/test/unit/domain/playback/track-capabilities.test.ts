@@ -388,3 +388,64 @@ describe("track panel rows + navigation", () => {
     expect(selectableCapabilityAt(factGroups, 0)).toBeNull();
   });
 });
+
+test("shows distinct dub languages, preserves stream targets and offers an unresolved sub switch", () => {
+  const [audio] = buildTrackCapabilities(
+    view({
+      languageOptions: ["hi", "ko"].map((language) => ({
+        role: "audio",
+        id: "audio:" + language,
+        label: "Audio " + language,
+        language,
+        presentation: "dub",
+        streamIds: [language + "-2160"],
+        sourceIds: [],
+        nativeLabels: [],
+        state: language === "hi" ? "selected" : "available",
+        candidateCount: 1,
+        restartRequired: language !== "hi",
+      })),
+    }),
+    { availableAudioModes: ["sub", "dub"], currentPresentation: "dub" },
+  );
+  expect(audio?.rows.map((r) => [r.value, r.enabled])).toEqual([
+    ["hi-2160", false],
+    ["ko-2160", true],
+    ["audio-mode:sub", true],
+  ]);
+  expect(audio?.rows[2]?.detail).toBeUndefined();
+});
+
+test("an English first entry does not hide Hindi and Korean audio", () => {
+  const [sources] = buildTrackCapabilities(
+    view({ sourceGroups: [sourceGroup({ audioLanguages: ["en", "hi", "ko"] })] }),
+  );
+  expect(sources?.rows[0]?.detail).toContain("English, Hindi, Korean audio");
+});
+
+test("a failed language does not hide the generic dub switch", () => {
+  const [audio] = buildTrackCapabilities(
+    view({
+      languageOptions: [
+        {
+          role: "audio",
+          id: "audio:hi",
+          label: "Hindi",
+          language: "hi",
+          presentation: "dub",
+          streamIds: ["failed-hi"],
+          sourceIds: [],
+          nativeLabels: [],
+          state: "failed",
+          candidateCount: 1,
+          restartRequired: true,
+        },
+      ],
+    }),
+    { availableAudioModes: ["dub"], currentPresentation: "sub" },
+  );
+  expect(audio?.rows.map((r) => [r.value, r.enabled])).toEqual([
+    ["failed-hi", false],
+    ["audio-mode:dub", true],
+  ]);
+});

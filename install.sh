@@ -1637,8 +1637,13 @@ release_activation_lock() {
 
 begin_transaction() {
 	local id="$1" kind="$2" version="$3" staging="$4" path="$5"
-	mkdir -p "$(dirname "$path")"
-	cat >"$path" <<JSON
+	local dir="${path%/*}" attempt
+	# Older installers and native retention may prune the empty directory
+	# after mkdir. Match the native writer's three attempts for that race.
+	for attempt in 1 2 3; do
+		mkdir -p "$dir" || return 1
+		if {
+			cat >"$path.tmp" <<JSON
 {
   "schemaVersion": 1,
   "id": "$(json_escape "$id")",
@@ -1649,11 +1654,21 @@ begin_transaction() {
   "startedAt": "$(iso_now)"
 }
 JSON
+		} 2>/dev/null; then
+			# Readers scan *.json. Publish only a complete record.
+			mv -f "$path.tmp" "$path"
+			return
+		fi
+		if [[ -d "$dir" || "$attempt" == 3 ]]; then
+			printf 'Could not write installer transaction %s\n' "$path" >&2
+			return 1
+		fi
+	done
 }
 
 finish_transaction() {
 	local path="$1"
-	rm -f "$path"
+	rm -f "$path" "$path.tmp"
 }
 
 # Does this path genuinely live under our staging root?
@@ -1709,14 +1724,29 @@ is_inside_staging_root() {
 cleanup_abandoned_transactions() {
 	local txn_dir="$DATA_DIR/transactions"
 	[[ -d "$txn_dir" ]] || return 0
-	local path holder staging_dir
+	local path holder staging_dir id
+	# A hard stop before rename bypasses the EXIT trap. Only unlink our own
+	# unpublished record. Never use its contents to authorize staging removal.
+	for path in "$txn_dir"/*.json.tmp; do
+		[[ -f "$path" && ! -L "$path" ]] || continue
+		id="${path##*/}"
+		id="${id%.json.tmp}"
+		[[ "$id" =~ ^[1-9][0-9]*-([1-9][0-9]{0,8})$ ]] || continue
+		holder="${BASH_REMATCH[1]}"
+		if kill -0 "$holder" 2>/dev/null || ps -p "$holder" >/dev/null 2>&1; then
+			continue
+		fi
+		grep -Fxq "  \"id\": \"$id\"," "$path" 2>/dev/null || continue
+		grep -Fxq "  \"pid\": $holder," "$path" 2>/dev/null || continue
+		rm -f "$path"
+	done
 	for path in "$txn_dir"/*.json; do
 		[[ -f "$path" ]] || continue
-		holder="$(sed -n 's/.*"pid"[[:space:]]*:[[:space:]]*\([0-9]*\).*/\1/p' "$path" | head -1)"
+		holder="$(sed -n 's/.*"pid"[[:space:]]*:[[:space:]]*\([0-9]*\).*/\1/p' "$path" 2>/dev/null | head -1)" || continue
 		if [[ -n "$holder" ]] && kill -0 "$holder" 2>/dev/null; then
 			continue
 		fi
-		staging_dir="$(sed -n 's/.*"stagingDir"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$path" | head -1)"
+		staging_dir="$(sed -n 's/.*"stagingDir"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$path" 2>/dev/null | head -1)" || continue
 		if is_inside_staging_root "$staging_dir"; then
 			rm -rf "$staging_dir" 2>/dev/null || true
 			rmdir "$(dirname "$staging_dir")" 2>/dev/null || true
@@ -1724,7 +1754,8 @@ cleanup_abandoned_transactions() {
 		rm -f "$path"
 	done
 	rmdir "$CACHE_DIR/staging" 2>/dev/null || true
-	rmdir "$txn_dir" 2>/dev/null || true
+	# Another version may be between mkdir and its first transaction write.
+	# The transaction directory is shared, even under a per-version lock.
 }
 
 activate_launcher() {
@@ -1793,7 +1824,9 @@ discard_launcher_snapshot() {
 
 detect_musl() {
 	[[ "$(uname -s)" == Linux ]] || return 1
-	if ldd --version 2>&1 | grep -qi musl; then return 0; fi
+	case "$(ldd --version 2>&1)" in
+	*[Mm][Uu][Ss][Ll]*) return 0 ;;
+	esac
 	if [[ -r /proc/self/maps ]] && grep -q musl /proc/self/maps 2>/dev/null; then return 0; fi
 	return 1
 }

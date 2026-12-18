@@ -1,4 +1,9 @@
 import { ADDONS_SUBCOMMANDS, CLI_SUBCOMMANDS, KNOWN_FLAGS, VALUE_FLAGS } from "@/cli-args";
+import {
+  AUDIO_PREFERENCE_OPTIONS,
+  PROVIDER_QUALITY_PREFERENCE_OPTIONS,
+  SUBTITLE_PREFERENCE_OPTIONS,
+} from "@/domain/media/media-preferences";
 import { HDR_MODES, MPV_HWDEC_MODES } from "@kunai/config";
 
 /**
@@ -47,9 +52,9 @@ function allFlags(): readonly string[] {
 }
 
 const TYPE_VALUES = ["movie", "tv"] as const;
-const QUALITY_VALUES = ["best", "2160p", "1440p", "1080p", "720p", "480p"] as const;
-const AUDIO_VALUES = ["original", "en", "ja", "hi", "pt", "es", "fr", "de", "dub"] as const;
-const SUB_VALUES = ["en", "interactive", "none", "hi", "pt", "ar", "de", "es", "fr", "ja"] as const;
+const QUALITY_VALUES = PROVIDER_QUALITY_PREFERENCE_OPTIONS.map((o) => o.value);
+const AUDIO_VALUES = AUDIO_PREFERENCE_OPTIONS.map((o) => o.value);
+const SUB_VALUES = SUBTITLE_PREFERENCE_OPTIONS.map((o) => o.value);
 const PLAYER_VALUES = ["auto", "mpv", "vlc"] as const;
 const HDR_VALUES = HDR_MODES;
 const MPV_HWDEC_VALUES = MPV_HWDEC_MODES;

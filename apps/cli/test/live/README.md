@@ -109,6 +109,10 @@ for the difference:
   options to a private mpv include file for the lifetime of the check. The report
   keeps the Origin and referrer sites and masks other header values.
   Every production provider has a fixture.
+- `bun run test:live:mpv youtube --4k` checks Blender’s Big Buck Bunny fixture.
+  The opt-in check gives mpv 60 seconds and counts only 3840×2160 frames.
+  The regular YouTube smoke uses a smaller sample. A listed 4K rendition
+  alone cannot pass this decode check.
 - `KUNAI_MATRIX_PLAYBACK=1 bun run test:live:matrix` runs the same matrix with
   those decode fixtures, so a `healthy` row means mpv opened the stream. Rows keep
   their `mpv` verdict and the summary counts evidence kinds separately. It needs

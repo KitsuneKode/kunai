@@ -42,7 +42,6 @@ import {
 } from "./kunai-mpv-bridge";
 import { MpvAvsyncController } from "./mpv-avsync-controller";
 import { discoverMpvInvocation } from "./mpv-discovery";
-import { probeMpvHdrCapability } from "./mpv-hdr";
 import {
   computeInProcessReconnectSeek,
   isSameUrlRetryWorthwhile,
@@ -66,9 +65,11 @@ import {
   shouldUnlinkUnixSocket,
 } from "./mpv-ipc-endpoint";
 import { mpvIpcFailureEvents } from "./mpv-ipc-failure-events";
+import type { MpvNetworkBackend } from "./mpv-network-backend";
 import { shouldEmitPlaybackProgress } from "./mpv-playback-kernel";
 import { needsMpvNetworkPreflight, type MpvUrlKind } from "./mpv-playback-url";
 import type { MpvRuntimeOptions } from "./mpv-runtime-options";
+import { resolveMpvRuntimeOptions } from "./mpv-runtime-probe";
 import {
   applyEndFileEvent,
   createPlayerStatsState,
@@ -197,6 +198,7 @@ export class PersistentMpvSession {
     observeWatchdog: (sample) => this.watchdog?.observe(sample),
   });
   private alive = false;
+  private mpvNetworkBackend: MpvNetworkBackend = "lavf";
   private currentControl: ActivePlayerControl;
   private hasLoadedFile = false;
   /**
@@ -522,6 +524,7 @@ export class PersistentMpvSession {
               subtitlePreference: options.subtitlePreference,
               chaptersFile: this.currentChaptersFilePath,
               stremioAddon: addon,
+              networkBackend: this.mpvNetworkBackend,
             },
           ),
           3_000,
@@ -708,25 +711,15 @@ export class PersistentMpvSession {
     // file-loaded/end-file or process exit — `releaseInitialConf` covers all
     // three, and create()'s catch covers errors before spawn.
     this.initialConfCleanup = sensitiveConf?.cleanup ?? null;
-    // Only an explicit HDR mode emits gpu-next options; `auto` leaves mpv alone.
-    const needsHdrProbe =
-      mpvOptions?.supportsGpuNext === undefined &&
-      this.runtime.spawn === defaultPersistentMpvSessionRuntime.spawn &&
-      mpvOptions?.hdrMode !== undefined &&
-      mpvOptions.hdrMode !== "auto";
-    const mpvProbeInvocation = needsHdrProbe
+    const canProbeMpv = this.runtime.spawn === defaultPersistentMpvSessionRuntime.spawn;
+    const mpvProbeInvocation = canProbeMpv
       ? discoverMpvInvocation({
           which: this.runtime.which,
           ...(this.runtime.exists && { exists: this.runtime.exists }),
         })
       : null;
-    const hdrCapability = mpvProbeInvocation
-      ? await probeMpvHdrCapability(mpvProbeInvocation)
-      : null;
-    const effectiveMpvOptions: MpvRuntimeOptions | undefined =
-      hdrCapability !== null
-        ? { ...mpvOptions, supportsGpuNext: hdrCapability.supportsGpuNext }
-        : mpvOptions;
+    const effectiveMpvOptions = await resolveMpvRuntimeOptions(mpvOptions, mpvProbeInvocation);
+    this.mpvNetworkBackend = effectiveMpvOptions.networkBackend;
     const launchSubs = await prepareLaunchSubtitles(
       { ...this.initialOptions, subtitle: this.initialOptions.primarySubtitle },
       this.subtitleFiles(),
@@ -1916,6 +1909,7 @@ export class PersistentMpvSession {
             subtitlePreference: opts.subtitlePreference,
             chaptersFile: this.currentChaptersFilePath ?? undefined,
             stremioAddon: reconnectAddon,
+            networkBackend: this.mpvNetworkBackend,
           },
         ),
         12_000,

@@ -12,7 +12,7 @@
     "lint": "oxlint .",
     "fmt": "oxfmt --write .",
     "fmt:check": "oxfmt --check .",
-    "test": "bun test test"
+    "test": "bun run ../../scripts/run-package-tests.ts 20000 test"
   },
   "dependencies": {
     "@kunai/types": "workspace:*",

@@ -144,7 +144,11 @@ export function findForbiddenIosOutputTokens(source: string): readonly string[] 
 export async function waitForMobileHostProof(
   completion: Promise<void>,
   label: string,
-  timeoutMs = 5_000,
+  // Node startup plus prompt output under full parallel-graph load can take
+  // seconds; 5s raced bun's own default test timeout and lost the suite on
+  // loaded machines (#906). The suite budget is the real ceiling — this
+  // deadline only shapes the error for a genuinely hung artifact.
+  timeoutMs = 15_000,
 ): Promise<void> {
   let timeout: ReturnType<typeof setTimeout> | undefined;
   const deadline = new Promise<never>((_resolve, reject) => {

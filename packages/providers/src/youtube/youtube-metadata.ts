@@ -6,6 +6,7 @@ export type YoutubeVideoQuality = {
   readonly rank: number;
   readonly formatId: string;
   readonly hasAudio?: boolean;
+  readonly language?: string;
 };
 
 export type YoutubeVideoSubtitle = {
@@ -29,6 +30,7 @@ export type YoutubeVideoMetadata = {
   readonly isLive?: boolean;
   readonly liveStatus?: string;
   readonly qualities: readonly YoutubeVideoQuality[];
+  readonly audioLanguages?: readonly string[];
   readonly subtitles: readonly YoutubeVideoSubtitle[];
 };
 
