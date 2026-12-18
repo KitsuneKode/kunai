@@ -23,7 +23,10 @@ import {
   shouldDisableMpvTlsVerify,
 } from "@/infra/player/mpv-stream-http-headers";
 import { DEFAULT_YOUTUBE_EXTRACTOR_ARGS } from "@kunai/config";
+import type { ProviderTraceEventSummary } from "@kunai/core";
 import { parseYoutubePlayerClients } from "@kunai/providers/youtube";
+
+import type { ProviderSmokePayload } from "./provider-smoke";
 
 export type MpvPlaybackHeaders = Record<string, string>;
 
@@ -150,6 +153,33 @@ export function redactedMpvOutput(output: string): string {
     .replace(/https?:\/\/[^\s"'\\]+/gi, "https://REDACTED")
     .replace(/(?:\/(?:tmp|home|Users)\/|[a-z]:\\Users\\)[^\s"']+/gi, "REDACTED")
     .slice(0, 500);
+}
+
+// Both resolved and failed attempts may contain provider-supplied messages,
+// signed stream identifiers or server names. Only publish structural evidence.
+function traceTiming({ type, attempt, durationMs }: ProviderTraceEventSummary) {
+  return { type, attempt, durationMs };
+}
+
+export function mpvSmokeDiagnostics(
+  evidence: Pick<
+    ProviderSmokePayload,
+    | "error"
+    | "failureCodes"
+    | "streamCandidates"
+    | "traceEventCount"
+    | "lastTraceEvent"
+    | "sourceAttempts"
+  >,
+) {
+  return {
+    error: evidence.error ? redactedMpvOutput(evidence.error) : undefined,
+    failureCodes: evidence.failureCodes,
+    streamCandidates: evidence.streamCandidates,
+    traceEventCount: evidence.traceEventCount,
+    lastTraceEvent: evidence.lastTraceEvent ? traceTiming(evidence.lastTraceEvent) : null,
+    sourceAttempts: evidence.sourceAttempts?.map(traceTiming) ?? [],
+  };
 }
 
 /**

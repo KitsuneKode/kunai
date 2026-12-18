@@ -8,6 +8,7 @@ import {
   buildMpvPlaybackRequest,
   countMpvDecodedFrames,
   createMpvDecodedFrameTracker,
+  mpvSmokeDiagnostics,
   redactedMpvOutput,
   verifyStreamPlaysInMpv,
 } from "../../live/mpv-playback-verify";
@@ -269,4 +270,39 @@ test("4K verification pins an explicit format and refuses foreign URLs or option
   expect(() =>
     buildMpvPlaybackRequest({ ...request, youtube4kFormat: "313+ba,config=bad" }),
   ).toThrow();
+});
+
+test("resolution failures retain measured attempts without raw provider diagnostics", () => {
+  const event = {
+    type: "source:failed" as const,
+    at: new Date().toISOString(),
+    message: "private trace detail",
+    streamId: "https://media.example/?signed=private",
+    serverId: "private server",
+    attempt: 2,
+    durationMs: 385,
+  };
+  const failure = {
+    error: "HTTP error 403 https://media.example/?signed=private",
+    failureMessages: ["private upstream message"],
+    failureCodes: ["network-error"],
+    streamCandidates: 0,
+    traceEventCount: 3,
+    lastTraceEvent: event,
+    sourceAttempts: [event],
+  };
+  const timing = { type: "source:failed" as const, attempt: 2, durationMs: 385 };
+  expect(mpvSmokeDiagnostics(failure)).toEqual({
+    error: "HTTP 403",
+    failureCodes: ["network-error"],
+    streamCandidates: 0,
+    traceEventCount: 3,
+    lastTraceEvent: timing,
+    sourceAttempts: [timing],
+  });
+  expect(mpvSmokeDiagnostics({ traceEventCount: 0, failureCodes: [] })).toMatchObject({
+    traceEventCount: 0,
+    lastTraceEvent: null,
+    sourceAttempts: [],
+  });
 });

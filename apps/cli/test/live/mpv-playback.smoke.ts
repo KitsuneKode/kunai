@@ -15,7 +15,7 @@
 import { MPV_PLAYBACK_FIXTURES as FIXTURES } from "./mpv-playback-fixtures";
 import {
   buildMpvPlaybackRequest,
-  redactedMpvOutput,
+  mpvSmokeDiagnostics,
   verifyStreamPlaysInMpv,
 } from "./mpv-playback-verify";
 import {
@@ -131,17 +131,11 @@ const { selectedSubtitleUrl: _subtitle, ...base } = buildProviderSmokePayload({
 });
 
 if (!stream?.url) {
-  const failure = resolveError ? providerSmokeError(resolveError) : null;
+  const failure = resolveError ? providerSmokeError(resolveError) : base;
   console.log(
     JSON.stringify({
       ...base,
-      ...(failure
-        ? {
-            error: redactedMpvOutput(failure.error ?? ""),
-            failureCodes: failure.failureCodes,
-            streamCandidates: failure.streamCandidates,
-          }
-        : null),
+      ...mpvSmokeDiagnostics(failure),
       mpv: { ok: false, reason: "nothing resolved to hand to mpv" },
       mpvArgs: [],
       isolatedProfile: true,
@@ -164,6 +158,7 @@ const ok = base.ok && mpv.ok;
 console.log(
   JSON.stringify({
     ...base,
+    ...mpvSmokeDiagnostics(base),
     // After `...base`, whose `ok` means only "a stream resolved". The matrix
     // reads this field and labels the row `evidence: "playback"`, so leaving
     // the resolve-time verdict here promotes a stream mpv could not open.
