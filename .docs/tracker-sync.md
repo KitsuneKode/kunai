@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-11-26T10:44:37Z"
+lastReviewed: "2026-12-18"
 ---
 
 # Tracker Sync
@@ -170,20 +170,15 @@ than inheriting the shipped one — which the other application would reject wit
 nothing useful to say about why. The redirect URI must be `http`, a loopback
 host, an explicit port, and exactly `/callback`.
 
-**TMDB** keys are owned by `services/catalog/tmdb-proxy.ts`. The shipped key is
-Kunai's own when release CI injects one at build time (`KUNAI_TMDB_BUILD_KEY` →
-`KUNAI_BUNDLED_TMDB_API_KEY`, see `bundledTmdbKeyDefine`), else a legacy public
-key borrowed from another project, which is due for removal.
-`KUNAI_TMDB_API_KEY` overrides both, for sync and for catalog requests alike.
-The **TMDB key** setting (`tmdbApiKey`, Settings → Accounts, kept in the OS
-credential vault) is catalog-only: it accepts a v3 API key or a v4 read
-access token, sends catalog requests to TMDB directly before the keyless
-mirrors, and a key TMDB refuses (401) is set aside for 10 minutes while the
-shipped key and mirrors serve. Sync keeps the env/shipped key, because a TMDB
-session belongs to the key that created it.
-For sync, an explicitly empty or placeholder override fails closed rather than
-silently falling back; catalog requests treat a blank value as unset, because
-the proxy hosts need no key and failing closed there would blank search.
+**TMDB** sync requires `KUNAI_TMDB_API_KEY` at startup. With it unset or
+invalid, queued writes stay pending without spending attempts. Restoring the key
+at startup resumes delivery when the next retry falls due. Saved sessions can
+still be disconnected locally through Settings or the sync menu. Changing the
+application key can require reconnecting. Catalog requests use the environment
+key first, then the catalog-only **TMDB key** in Settings → Accounts. Both
+accept a v3 API key or v4 read access token. Without a key, or during the
+ten-minute cooldown after a 401, the catalog uses keyless mirrors. Release
+builds contain no shared TMDB key.
 
 Connecting mints a request token, opens the approval page, then **polls**
 `authentication/session/new` until TMDB stops answering `401`. There is no

@@ -29,15 +29,18 @@ local addresses and proxied requests use your normal DNS. Turn it off in
 ## Catalog Lookup Routing
 
 Movie and series search, trending, recommendations, and episode metadata use
-TMDB. Kunai chooses the host order from the credential available:
+TMDB. Without a key, Kunai asks two third-party catalog mirrors. If both are
+unavailable, a new lookup can fail. For direct access, add your TMDB API key
+or read token in **Settings › Accounts**, or set `KUNAI_TMDB_API_KEY`.
+The environment variable takes precedence. Kunai tries TMDB directly first
+and can fall back to the mirrors. If TMDB rejects your key, Kunai sets it
+aside for ten minutes or until you change it.
 
-- **Your own TMDB key or Kunai's bundled release key:** ask TMDB directly first,
-  using the official host and its same-API alias, then fall back to the keyless
-  mirrors when the direct hosts are unavailable.
-- **No user or bundled key:** ask the keyless third-party mirrors first. Direct
-  TMDB remains a fallback only while a legacy borrowed public key is still
-  shipped; that borrowed key is not treated as a real Kunai credential, so the
-  order stays mirror-first until a user or bundled key exists.
+TMDB account sync requires `KUNAI_TMDB_API_KEY` at startup. The key in
+Settings is for catalog lookups only. Without a startup key, queued changes
+wait until you restore the key and restart Kunai. You can still disconnect
+locally from the Sync menu. If your previous session used a
+different application key, reconnect your account.
 
 Credentials are never sent to the mirrors. A v3 `api_key` query value or a v4
 Bearer token appears only on direct TMDB requests. Mirror requests carry no TMDB

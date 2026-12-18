@@ -2,12 +2,7 @@ import { isPlausibleTmdbCredential } from "@/services/catalog/tmdb-proxy";
 
 import type { SettingRowDef, SettingsRegistryContext } from "../types";
 
-/**
- * Keys the user owns. Each is optional: without it Kunai uses its own release
- * key or a keyless source. With it, requests go to the service directly on the
- * user's own free quota, so they never depend on a key Kunai ships. Values are
- * kept in the OS credential vault when one is available.
- */
+/** Personal credentials are kept in the OS vault when available. */
 export function keySettingsRows(_ctx: SettingsRegistryContext): SettingRowDef[] {
   return [
     {

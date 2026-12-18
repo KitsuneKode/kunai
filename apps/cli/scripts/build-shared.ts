@@ -142,7 +142,6 @@ export function releaseDefine(
 ): ReleaseDefineMap {
   return {
     ...RELEASE_DEFINE,
-    ...bundledTmdbKeyDefine(env.KUNAI_TMDB_BUILD_KEY),
     ...smokeReleaseKeyDefine(env.KUNAI_SMOKE_RELEASE_KEY_SPKI, env.GITHUB_WORKFLOW),
   };
 }
@@ -169,18 +168,6 @@ export function smokeReleaseKeyDefine(
     throw new Error("KUNAI_SMOKE_RELEASE_KEY_SPKI must be a base64 Ed25519 SPKI (60 characters)");
   }
   return { "import.meta.kunaiReleasePublicKey": JSON.stringify(trimmed) };
-}
-
-/**
- * Kunai's own TMDB key, inlined only when release CI sets KUNAI_TMDB_BUILD_KEY.
- * Explicit opt-in: `env: "disable"` still keeps every other build-machine
- * variable out of published artifacts. Without it the runtime falls back to a
- * user key or the legacy key (`resolveTmdbApiKey`).
- */
-export function bundledTmdbKeyDefine(key: string | undefined): ReleaseDefineMap {
-  const trimmed = key?.trim();
-  if (!trimmed || !/^[A-Za-z0-9]{16,64}$/.test(trimmed)) return {};
-  return { "process.env.KUNAI_BUNDLED_TMDB_API_KEY": JSON.stringify(trimmed) };
 }
 
 /**

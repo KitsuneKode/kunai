@@ -40,13 +40,14 @@ export interface SyncCapabilities {
 }
 
 /**
- * Whether a tracker is usable, as three distinct states rather than a boolean.
+ * An unavailable tracker can retain a local link without usable credentials.
  * "Connected" and "needs reauth" both hold a username but mean opposite things
  * for delivery, and collapsing them is what makes a queue spin against a token
  * the server has already rejected.
  */
 export type ConnectionState =
   | { readonly state: "disconnected" }
+  | { readonly state: "unavailable"; readonly savedSession: boolean }
   | {
       readonly state: "connected";
       readonly username?: string;
@@ -57,6 +58,13 @@ export type ConnectionState =
       readonly username?: string;
       readonly reason: string;
     };
+
+export function canDisconnect(connection: ConnectionState): boolean {
+  return (
+    connection.state === "connected" ||
+    (connection.state === "unavailable" && connection.savedSession)
+  );
+}
 
 export const disconnectedConnection = (): Extract<ConnectionState, { state: "disconnected" }> => ({
   state: "disconnected",

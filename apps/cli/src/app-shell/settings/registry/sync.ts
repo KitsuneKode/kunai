@@ -1,6 +1,7 @@
+import { TMDB_CONNECT_HINT } from "@/services/sync/auth-contract";
 import { describePauseState, pauseUntil, resolvePauseState } from "@/services/sync/sync-pause";
 import type { SyncAdapter } from "@/services/sync/SyncAdapter";
-import type { ConnectionState, TrackerId } from "@/services/sync/types";
+import { canDisconnect, type ConnectionState, type TrackerId } from "@/services/sync/types";
 
 import { connectNamedTracker, disconnectNamedTracker } from "../../workflows/tracker-connect";
 import type { SettingRowDef, SettingsRegistryContext } from "../types";
@@ -13,10 +14,12 @@ import type { SettingRowDef, SettingsRegistryContext } from "../types";
  * opinions about what is connectable, and the one the user sees is the wrong one.
  */
 
-function connectionSummary(connection: ConnectionState): {
+interface ConnectionSummary {
   detail: string;
   tone: "success" | "warning" | "info";
-} {
+}
+
+function connectionSummary(connection: ConnectionState): ConnectionSummary {
   switch (connection.state) {
     case "connected":
       return {
@@ -28,6 +31,8 @@ function connectionSummary(connection: ConnectionState): {
         detail: "sign-in expired — queued changes are held until you connect again",
         tone: "warning",
       };
+    case "unavailable":
+      return { detail: "Sync unavailable", tone: "warning" };
     case "disconnected":
       return { detail: "not connected", tone: "info" };
   }
@@ -45,6 +50,7 @@ function capabilitySummary(adapter: SyncAdapter): string {
 function unavailableDetail(ctx: SettingsRegistryContext, tracker: TrackerId): string | null {
   const availability = ctx.sync.authAvailability[tracker];
   if (availability.available) return null;
+  if (tracker === "tmdb") return TMDB_CONNECT_HINT;
   return `unavailable: ${availability.reason}`;
 }
 
@@ -60,7 +66,7 @@ function trackerRows(ctx: SettingsRegistryContext, adapter: SyncAdapter): Settin
   const connection = adapter.getConnection();
   const summary = connectionSummary(connection);
   const unavailable = unavailableDetail(ctx, tracker);
-  const connected = connection.state === "connected";
+  const removable = canDisconnect(connection);
 
   return [
     {
@@ -73,13 +79,13 @@ function trackerRows(ctx: SettingsRegistryContext, adapter: SyncAdapter): Settin
     {
       kind: "action",
       id: `sync:${tracker}:connection`,
-      label: connected ? `Disconnect ${adapter.displayName}` : `Connect ${adapter.displayName}`,
-      detail: unavailable
-        ? "Authorization is not available; see the status above"
-        : connected
-          ? "Sign out locally. Your history and queued changes are kept."
+      label: removable ? `Disconnect ${adapter.displayName}` : `Connect ${adapter.displayName}`,
+      detail: removable
+        ? "Sign out locally. Your history and queued changes are kept."
+        : unavailable
+          ? "Authorization is not available. See the status above."
           : "Opens your browser to approve. Nothing to configure.",
-      ...(connected ? { tone: "danger" as const } : {}),
+      ...(removable ? { tone: "danger" as const } : {}),
       cancellable: true,
       run: async (context, options) => {
         const service = context.container.syncService;
@@ -90,7 +96,7 @@ function trackerRows(ctx: SettingsRegistryContext, adapter: SyncAdapter): Settin
         const fallbackController = new AbortController();
         const signal = options?.signal ?? fallbackController.signal;
 
-        if (target.getConnection().state === "connected") {
+        if (canDisconnect(target.getConnection())) {
           await disconnectNamedTracker(context.container, target, { signal });
           return `Disconnected ${adapter.displayName}.`;
         }

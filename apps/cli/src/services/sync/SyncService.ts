@@ -694,14 +694,14 @@ export class SyncService {
     // Re-read config here, immediately before the external call, so disabling a
     // tracker stops the very next write instead of the next session.
     const gate = (await this.config.read()).sync[adapter.id];
-    if (!gate?.enabled || !allowedByConfig(operation, gate)) {
-      // Legacy rows may predate opt-in. Hold them briefly rather than putting
-      // them straight back at the head of every batch, where they could starve
-      // another eligible tracker forever.
+    const unavailable = adapter.getConnection().state === "unavailable";
+    if (unavailable || !gate?.enabled || !allowedByConfig(operation, gate)) {
+      // Hold without consuming attempts or starving other trackers. Missing
+      // startup credentials can recover on restart without interactive reauth.
       this.outbox.hold({
         item: claim,
         notBefore: new Date(this.now().getTime() + DISABLED_RECHECK_MS),
-        errorCode: "disabled-by-config",
+        errorCode: unavailable ? "auth-unavailable" : "disabled-by-config",
         now: this.now(),
       });
       return { transition: "applied", bucket: "released" };

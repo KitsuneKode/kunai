@@ -5,6 +5,7 @@ import {
 } from "@/app-shell/pickers";
 import type { Container } from "@/container";
 import type { SyncPushSummary } from "@/services/sync/SyncService";
+import { canDisconnect } from "@/services/sync/types";
 
 import { openTrackerConnectShell } from "../tracker-connect-shell";
 import { disconnectNamedTracker } from "./tracker-connect";
@@ -34,7 +35,14 @@ export async function handleSync(container: Container): Promise<"handled"> {
     const options: ShellOption<SyncAction>[] = [
       ...adapters.map((adapter) => {
         const connection = adapter.getConnection();
-        const who = connection.state === "disconnected" ? "" : (connection.username ?? "");
+        if (connection.state === "unavailable" && connection.savedSession) {
+          return {
+            value: { type: "disconnect", id: adapter.id } as const,
+            label: `${adapter.displayName}  ·  sync paused`,
+            detail: "Select to disconnect locally",
+          };
+        }
+        const who = connection.state === "connected" ? connection.username : undefined;
         // A refused credential is offered for reconnection, not disconnection:
         // the account is still linked, it just cannot be written to.
         const action: SyncAction =
@@ -141,8 +149,8 @@ export async function handleSyncConnectTmdb(container: Container): Promise<"hand
 }
 
 export async function handleSyncDisconnect(container: Container): Promise<"handled"> {
-  const connected = container.syncService.adapters.filter(
-    (adapter) => adapter.getConnection().state === "connected",
+  const connected = container.syncService.adapters.filter((adapter) =>
+    canDisconnect(adapter.getConnection()),
   );
   if (connected.length === 0) {
     container.stateManager.dispatch({

@@ -1,5 +1,3 @@
-import { shippedTmdbApiKey } from "@/services/catalog/tmdb-proxy";
-
 /**
  * Whether a tracker's authorization flow can even be started, and if not, why.
  *
@@ -24,7 +22,7 @@ export type AniListAuthAvailability =
 export type TmdbAuthAvailability =
   | {
       readonly available: true;
-      readonly apiKeySource: "environment" | "shipped-fallback";
+      readonly apiKeySource: "environment";
     }
   | {
       readonly available: false;
@@ -184,37 +182,20 @@ export function resolveAniListAuth(env: NodeJS.ProcessEnv = process.env): AniLis
   };
 }
 
-/**
- * Decide whether TMDB Connect may be offered.
- *
- * TMDB v3 uses a public application key, so Kunai ships one and this is usually
- * available. `tmdb-proxy` owns that literal — it was duplicated in bootstrap,
- * which is how two copies drift. An explicitly empty or placeholder override
- * fails closed rather than falling back, because it means the user set out to
- * configure something and did not finish.
- */
-export function resolveTmdbAuth(
-  env: NodeJS.ProcessEnv = process.env,
-  shippedApiKey: string | null = shippedTmdbApiKey().key,
-): TmdbAuthResolution {
-  const override = env.KUNAI_TMDB_API_KEY;
-  if (override !== undefined) {
-    const value = meaningful(override);
-    if (!value) {
-      return { availability: { available: false, reason: "api-key-invalid" }, apiKey: null };
-    }
+export const TMDB_CONNECT_HINT = "Set KUNAI_TMDB_API_KEY and restart Kunai to connect.";
+
+/** Sync sessions belong to the application key used to create them. */
+export function resolveTmdbAuth(env: NodeJS.ProcessEnv = process.env): TmdbAuthResolution {
+  const raw = env.KUNAI_TMDB_API_KEY;
+  const apiKey = meaningful(raw);
+  if (!apiKey) {
     return {
-      availability: { available: true, apiKeySource: "environment" },
-      apiKey: value,
+      availability: {
+        available: false,
+        reason: raw === undefined ? "api-key-missing" : "api-key-invalid",
+      },
+      apiKey: null,
     };
   }
-
-  const shipped = meaningful(shippedApiKey ?? undefined);
-  if (!shipped) {
-    return { availability: { available: false, reason: "api-key-missing" }, apiKey: null };
-  }
-  return {
-    availability: { available: true, apiKeySource: "shipped-fallback" },
-    apiKey: shipped,
-  };
+  return { availability: { available: true, apiKeySource: "environment" }, apiKey };
 }

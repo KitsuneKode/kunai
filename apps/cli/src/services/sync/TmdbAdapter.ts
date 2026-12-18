@@ -3,6 +3,7 @@ import { openExternalUrl } from "@/infra/shell/open-external-url";
 import { classifyTmdbCredential } from "@/services/catalog/tmdb-proxy";
 
 import type { SyncTokenStore } from "../persistence/SyncTokenStore";
+import { TMDB_CONNECT_HINT } from "./auth-contract";
 import type { TrackerOperation } from "./operations";
 import { TrackerRateLimiter } from "./rate-limit";
 import { outcomeForAbortedRequest, startRequestDeadline } from "./request-deadline";
@@ -75,11 +76,12 @@ export class TmdbAdapter implements SyncAdapter {
   private accountId: string | undefined;
   /** Display only. Storing this *as* the account id is what broke every write. */
   private username: string | undefined;
+  private dormantSession = false;
   private sessionId: string | undefined;
   private readonly limiter = new TrackerRateLimiter();
 
   constructor(
-    private readonly tokenStore: SyncTokenStore,
+    private readonly tokenStore: Pick<SyncTokenStore, "load" | "patchTmdb">,
     private readonly apiKey: string,
     private readonly fetchImpl: TmdbFetch = (input, init) => fetch(input, init),
   ) {}
@@ -144,7 +146,12 @@ export class TmdbAdapter implements SyncAdapter {
   }
 
   async init(): Promise<void> {
+    // Keep a saved session dormant while its application key is unavailable.
     const tokens = await this.tokenStore.load();
+    if (!this.apiKey) {
+      this.dormantSession = Boolean(tokens.tmdb);
+      return;
+    }
     if (tokens.tmdb) {
       this.sessionId = tokens.tmdb.sessionId;
       this.accountId = tokens.tmdb.accountId;
@@ -157,6 +164,7 @@ export class TmdbAdapter implements SyncAdapter {
   }
 
   getConnection(): ConnectionState {
+    if (!this.apiKey) return { state: "unavailable", savedSession: this.dormantSession };
     if (!this.sessionId) return disconnectedConnection();
     return connectedConnection(this.username ?? this.accountId);
   }
@@ -190,6 +198,7 @@ export class TmdbAdapter implements SyncAdapter {
   }
 
   async connect({ signal, onPrompt }: SyncConnectOptions): Promise<SyncResult> {
+    if (!this.apiKey) return { ok: false, error: TMDB_CONNECT_HINT };
     try {
       let tokenRes: Response;
       try {
@@ -291,6 +300,7 @@ export class TmdbAdapter implements SyncAdapter {
     this.accountId = undefined;
     this.username = undefined;
     await this.tokenStore.patchTmdb(undefined);
+    this.dormantSession = false;
   }
 
   /**

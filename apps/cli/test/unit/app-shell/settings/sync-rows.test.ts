@@ -41,7 +41,7 @@ const availableAuth: SyncAuthAvailability = {
     redirectUri: "http://127.0.0.1:43863/callback",
     clientIdSource: "shipped-default",
   },
-  tmdb: { available: true, apiKeySource: "shipped-fallback" },
+  tmdb: { available: true, apiKeySource: "environment" },
 };
 
 function context(overrides: {
@@ -113,6 +113,14 @@ describe("syncSettingsRows capability truth", () => {
 });
 
 describe("syncSettingsRows connection truth", () => {
+  test("explains how to enable TMDB sync without exposing a credential", () => {
+    const ctx = context({
+      adapters: [adapter("tmdb", { state: "disconnected" }, TMDB_CAPS)],
+      authAvailability: { ...availableAuth, tmdb: { available: false, reason: "api-key-missing" } },
+    });
+    expect(rowById(ctx, "sync:tmdb:status")?.detail).toContain("KUNAI_TMDB_API_KEY");
+  });
+
   test("offers Connect when disconnected and Disconnect when connected", () => {
     const off = rowById(
       context({ adapters: [adapter("anilist", { state: "disconnected" }, ANILIST_CAPS)] }),
@@ -155,6 +163,21 @@ describe("syncSettingsRows connection truth", () => {
    * The only input to whether Connect is offerable is the resolved availability.
    * Settings must never re-derive it from the environment.
    */
+  test("a missing key still offers local disconnect for a saved TMDB link", () => {
+    for (const savedSession of [true, false]) {
+      const ctx = context({
+        adapters: [adapter("tmdb", { state: "unavailable", savedSession }, TMDB_CAPS)],
+        authAvailability: {
+          ...availableAuth,
+          tmdb: { available: false, reason: "api-key-missing" },
+        },
+      });
+      const action = rowById(ctx, "sync:tmdb:connection");
+      expect(action?.label).toBe(savedSession ? "Disconnect TMDB" : "Connect TMDB");
+      if (savedSession) expect(action?.detail).toContain("locally");
+    }
+  });
+
   test("reports an unavailable tracker with its bounded reason", () => {
     const ctx = context({
       adapters: [adapter("anilist", { state: "disconnected" }, ANILIST_CAPS)],

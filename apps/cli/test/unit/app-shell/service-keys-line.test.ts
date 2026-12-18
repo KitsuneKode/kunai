@@ -25,11 +25,12 @@ describe("service keys in /diagnostics and settings", () => {
 
     const rejected = describeServiceKeys({
       tmdb: {
-        active: { key: "k", source: "legacy", kind: "api-key" },
+        active: { key: "", source: "none", kind: "api-key" },
         userKeyRejected: true,
       },
       wyzieConfigured: false,
     });
+    expect(rejected.detail).toContain("keyless mirrors");
     expect(rejected.tone).toBe("warning");
     expect(rejected.detail).toContain("TMDB rejected your key (401)");
     expect(rejected.detail).toContain("no Wyzie key");
