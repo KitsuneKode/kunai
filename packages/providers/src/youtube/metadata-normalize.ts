@@ -5,7 +5,11 @@ import {
   type YoutubeVideoMetadata,
   type YoutubeVideoSubtitle,
 } from "./youtube-metadata";
-import { mapYtDlpFormatsToQualityLabels, type YtDlpVideoInfo } from "./yt-dlp-metadata";
+import {
+  extractYoutubeAudioLanguages,
+  mapYtDlpFormatsToQualityLabels,
+  type YtDlpVideoInfo,
+} from "./yt-dlp-metadata";
 
 export function parseUploadDate(info: YtDlpVideoInfo): string | undefined {
   if (typeof info.release_timestamp === "number" && Number.isFinite(info.release_timestamp)) {
@@ -28,6 +32,7 @@ export function normalizeYtDlpVideoInfo(
   videoId: string,
 ): YoutubeVideoMetadata {
   const qualities = mapYtDlpFormatsToQualityLabels(info.formats);
+  const audioLanguages = extractYoutubeAudioLanguages(info.formats, info.language);
   return {
     schemaVersion: YOUTUBE_METADATA_SCHEMA_VERSION,
     videoId: info.id ?? videoId,
@@ -42,6 +47,7 @@ export function normalizeYtDlpVideoInfo(
     isLive: info.is_live === true,
     liveStatus: info.live_status,
     qualities,
+    ...(audioLanguages.length > 0 ? { audioLanguages } : undefined),
     subtitles: mapSubtitleTracks(info),
   };
 }
@@ -86,34 +92,21 @@ export function parseCachedYoutubeMetadata(
 }
 
 function mapSubtitleTracks(info: YtDlpVideoInfo): readonly YoutubeVideoSubtitle[] {
-  const manual = info.subtitles ?? {};
-  const automatic = info.automatic_captions ?? {};
   const subtitles: YoutubeVideoSubtitle[] = [];
   const seen = new Set<string>();
+  const groups: readonly (readonly ["manual" | "auto", YtDlpVideoInfo["subtitles"]])[] = [
+    ["manual", info.subtitles],
+    ["auto", info.automatic_captions],
+  ];
 
-  for (const [language, tracks] of Object.entries(manual)) {
-    const track = tracks[tracks.length - 1];
-    if (!track?.url || seen.has(language)) continue;
-    seen.add(language);
-    subtitles.push({
-      language,
-      ext: track.ext,
-      url: track.url,
-      source: "manual",
-    });
-  }
-
-  for (const [language, tracks] of Object.entries(automatic)) {
-    if (seen.has(language)) continue;
-    const track = tracks[tracks.length - 1];
-    if (!track?.url) continue;
-    seen.add(language);
-    subtitles.push({
-      language,
-      ext: track.ext,
-      url: track.url,
-      source: "auto",
-    });
+  for (const [source, bucket] of groups) {
+    for (const [language, tracks] of Object.entries(bucket ?? {})) {
+      if (seen.has(language)) continue;
+      const track = tracks[tracks.length - 1];
+      if (!track?.url) continue;
+      seen.add(language);
+      subtitles.push({ language, ext: track.ext, url: track.url, source });
+    }
   }
 
   return subtitles;

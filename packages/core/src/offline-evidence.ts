@@ -16,7 +16,7 @@ export const DEFAULT_CONSECUTIVE_OFFLINE_THRESHOLD = 2;
  * `isOfflineNetworkFailure` matches substrings in an error message, so a single
  * hit proves almost nothing: a DNS hiccup on one provider's domain looks
  * identical to a dead uplink. Evidence only becomes a verdict once *distinct*
- * providers — meaning distinct domains — fail the same way back to back.
+ * providers fail back to back. Two adapters can share a DNS host.
  *
  * Tracking a set of provider ids rather than a counter is deliberate: retrying
  * the same unreachable host must not accumulate evidence about the uplink.
@@ -27,6 +27,8 @@ export const DEFAULT_CONSECUTIVE_OFFLINE_THRESHOLD = 2;
 export class OfflineEvidenceTracker {
   private readonly threshold: number;
   private readonly providersWithEvidence = new Set<ProviderId>();
+
+  private readonly failedHosts = new Set<string>();
 
   constructor(threshold: number = DEFAULT_CONSECUTIVE_OFFLINE_THRESHOLD) {
     this.threshold = Math.max(1, Math.floor(threshold));
@@ -45,6 +47,7 @@ export class OfflineEvidenceTracker {
   /** Any completed exchange proves the uplink works — discard prior evidence. */
   recordReachable(): void {
     this.providersWithEvidence.clear();
+    this.failedHosts.clear();
   }
 
   record(
@@ -55,7 +58,14 @@ export class OfflineEvidenceTracker {
       this.recordReachable();
       return "online";
     }
-    this.providersWithEvidence.add(providerId);
+    // Count repeated DNS failures on the same host only once, even across
+    // adapters. Unknown hosts retain the existing per-provider behavior.
+    const host = /\b(?:ENOTFOUND|EAI_AGAIN)\s+([a-z0-9.-]+)/i
+      .exec(failure.message)?.[1]
+      ?.toLowerCase()
+      .replace(/\.$/, "");
+    if (!host || !this.failedHosts.has(host)) this.providersWithEvidence.add(providerId);
+    if (host) this.failedHosts.add(host);
     return this.verdict;
   }
 }

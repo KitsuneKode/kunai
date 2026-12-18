@@ -25,13 +25,16 @@ export const AUDIO_PREFERENCE_OPTIONS: readonly MediaPreferenceOption[] = [
     label: "Original",
     detail: "Use the language the title was made in",
   },
-  { value: "en", label: "English", detail: "Prefer English audio when available" },
-  { value: "ja", label: "Japanese", detail: "Prefer Japanese audio when available" },
-  { value: "hi", label: "Hindi", detail: "Prefer Hindi audio when available (Movy / Rivestream)" },
-  { value: "pt", label: "Portuguese", detail: "Prefer Portuguese audio when available" },
-  { value: "es", label: "Spanish", detail: "Prefer Spanish audio when available" },
-  { value: "fr", label: "French", detail: "Prefer French audio when available" },
-  { value: "de", label: "German", detail: "Prefer German audio when available" },
+  ...Object.entries({
+    en: "English",
+    ja: "Japanese",
+    hi: "Hindi",
+    ko: "Korean",
+    pt: "Portuguese",
+    es: "Spanish",
+    fr: "French",
+    de: "German",
+  }).map(([value, label]) => ({ value, label, detail: `Prefer ${label} audio when available` })),
   { value: "dub", label: "Any dub", detail: "Prefer any dubbed track over the original" },
 ];
 
@@ -39,13 +42,16 @@ export const SUBTITLE_PREFERENCE_OPTIONS: readonly MediaPreferenceOption[] = [
   { value: "en", label: "English", detail: "English subtitles by default" },
   { value: "interactive", label: "Pick each time", detail: "Choose subtitles per episode" },
   { value: "none", label: "None", detail: "No subtitles unless you turn them on" },
-  { value: "hi", label: "Hindi", detail: "Hindi subtitles" },
-  { value: "pt", label: "Portuguese", detail: "Portuguese subtitles" },
-  { value: "ar", label: "Arabic", detail: "Arabic subtitles" },
-  { value: "de", label: "German", detail: "German subtitles" },
-  { value: "es", label: "Spanish", detail: "Spanish subtitles" },
-  { value: "fr", label: "French", detail: "French subtitles" },
-  { value: "ja", label: "Japanese", detail: "Japanese subtitles" },
+  ...Object.entries({
+    hi: "Hindi",
+    ko: "Korean",
+    pt: "Portuguese",
+    ar: "Arabic",
+    de: "German",
+    es: "Spanish",
+    fr: "French",
+    ja: "Japanese",
+  }).map(([value, label]) => ({ value, label, detail: `${label} subtitles` })),
 ];
 
 /**

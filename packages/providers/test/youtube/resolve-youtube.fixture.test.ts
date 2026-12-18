@@ -223,3 +223,106 @@ ytdlpTest(
     expect(result.sources?.[1]?.label).toBe("YouTube · fallback connection 1");
   },
 );
+
+ytdlpTest(
+  "preserves 4K explicit formats, alternate audio preference, and audio inventory without extra fetches",
+  async () => {
+    const metadata = normalizeYtDlpVideoInfo(
+      {
+        id: FIXTURE_VIDEO_ID,
+        title: "4K Multi-Audio",
+        formats: [
+          {
+            format_id: "401",
+            width: 3840,
+            height: 2160,
+            vcodec: "av01.0.12M.08",
+            acodec: "none",
+            fps: 60,
+            tbr: 18000,
+          },
+          {
+            format_id: "313",
+            width: 2160,
+            height: 3840,
+            vcodec: "vp9",
+            acodec: "none",
+            fps: 30,
+            tbr: 15000,
+          },
+          {
+            format_id: "18",
+            width: 640,
+            height: 360,
+            vcodec: "avc1",
+            acodec: "mp4a",
+            language: "en",
+          },
+          {
+            format_id: "251",
+            vcodec: "none",
+            acodec: "opus",
+            language: "en-US",
+            language_preference: 10,
+          },
+          {
+            format_id: "251-1",
+            vcodec: "none",
+            acodec: "opus",
+            language: "es-419",
+            language_preference: -1,
+          },
+          {
+            format_id: "251-2",
+            vcodec: "none",
+            acodec: "opus",
+            language: "ja",
+            language_preference: -1,
+          },
+        ],
+      },
+      FIXTURE_VIDEO_ID,
+    );
+    let fetches = 0;
+    configureYoutubeProvider({
+      extractorArgs: "youtube:player_client=visionos,web",
+      metadataService: {
+        get: () => metadata,
+        getOrFetch: async () => {
+          fetches += 1;
+          return metadata;
+        },
+      },
+    });
+    const resolve = youtubeProviderModule.resolve;
+    if (!resolve) throw new Error("YouTube provider resolve adapter is not configured");
+
+    const esResult = await resolve(
+      { ...buildResolveInput(), qualityPreference: "4K", preferredAudioLanguage: "es" },
+      TEST_CONTEXT,
+    );
+    const selected4k = esResult.streams.find((stream) => stream.id === esResult.selectedStreamId);
+    expect(selected4k?.metadata?.formatId).toBe("401");
+    expect(selected4k?.metadata?.ytdlFormat).toBe("401+ba[language~='(?i)^es(?:[-_]|$)']/401+ba");
+    expect(selected4k?.audioLanguages).toEqual(["en", "es", "ja"]);
+    expect(
+      esResult.streams.find((stream) => stream.metadata?.formatId === "18")?.audioLanguages,
+    ).toEqual(["en"]);
+    expect(
+      esResult.streams.find((stream) => stream.metadata?.formatId === "18")?.metadata?.ytdlFormat,
+    ).toBe("18");
+
+    // Explicit format id selection preserves #313 (portrait 4K) and switches audio cleanly.
+    const explicitResult = await resolve(
+      { ...buildResolveInput(), qualityPreference: "#313", preferredAudioLanguage: "ja" },
+      TEST_CONTEXT,
+    );
+    const selected313 = explicitResult.streams.find(
+      (stream) => stream.id === explicitResult.selectedStreamId,
+    );
+    expect(selected313?.qualityRank).toBe(2160);
+    expect(selected313?.metadata?.formatId).toBe("313");
+    expect(selected313?.metadata?.ytdlFormat).toBe("313+ba[language~='(?i)^ja(?:[-_]|$)']/313+ba");
+    expect(fetches).toBe(2);
+  },
+);

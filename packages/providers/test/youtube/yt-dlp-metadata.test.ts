@@ -4,8 +4,11 @@ import type { YtDlpProcess } from "../../src/youtube/spawn-ytdlp";
 import {
   buildExactYtdlFormatSelector,
   buildYtdlFormatSelector,
+  defaultYtdlPlaybackFormat,
+  extractYoutubeAudioLanguages,
   extractYtDlpVideoInfo,
   mapYtDlpFormatsToQualityLabels,
+  normalizeYoutubeAudioLanguage,
 } from "../../src/youtube/yt-dlp-metadata";
 
 describe("buildExactYtdlFormatSelector", () => {
@@ -20,6 +23,41 @@ describe("buildExactYtdlFormatSelector", () => {
       expect(() => buildExactYtdlFormatSelector(id)).toThrow();
     }
   });
+
+  test("prefers alternate audio language while preserving the explicit video format", () => {
+    expect(buildExactYtdlFormatSelector("313", false, "es-419")).toBe(
+      "313+ba[language~='(?i)^es(?:[-_]|$)']/313+ba",
+    );
+    expect(buildExactYtdlFormatSelector("248", undefined, "Japanese")).toBe(
+      "248+ba[language~='(?i)^ja(?:[-_]|$)']/248+ba/248",
+    );
+    expect(buildExactYtdlFormatSelector("18", true, "es")).toBe("18");
+    expect(buildExactYtdlFormatSelector("313", false, "original")).toBe("313+ba");
+    expect(buildExactYtdlFormatSelector("313", false, "es/best")).toBe("313+ba");
+  });
+});
+
+describe("normalizeYoutubeAudioLanguage", () => {
+  test("normalizes ISO and regional tags and rejects modes or injection", () => {
+    expect(normalizeYoutubeAudioLanguage("es")).toBe("es");
+    expect(normalizeYoutubeAudioLanguage("ES-419")).toBe("es");
+    expect(normalizeYoutubeAudioLanguage("en_US")).toBe("en");
+    expect(normalizeYoutubeAudioLanguage("jpn")).toBe("ja");
+    expect(normalizeYoutubeAudioLanguage("Spanish")).toBe("es");
+    for (const ignored of [
+      undefined,
+      "",
+      "original",
+      "dub",
+      "auto",
+      "none",
+      "es/best",
+      "es-419/best",
+      "es']",
+    ]) {
+      expect(normalizeYoutubeAudioLanguage(ignored)).toBeUndefined();
+    }
+  });
 });
 
 describe("buildYtdlFormatSelector", () => {
@@ -31,7 +69,7 @@ describe("buildYtdlFormatSelector", () => {
     expect(buildYtdlFormatSelector("")).toBe(def);
   });
 
-  test("builds height ceiling with DASH merge for numeric qualities", () => {
+  test("builds height ceiling with DASH merge for numeric qualities and 4K/audio variants", () => {
     expect(buildYtdlFormatSelector("1080p")).toBe(
       "bv*[height<=?1080]+ba/bv*[height<=?1080]/bv*+ba/b/ba",
     );
@@ -41,6 +79,54 @@ describe("buildYtdlFormatSelector", () => {
     expect(buildYtdlFormatSelector("4K")).toBe(
       "bv*[height<=?2160]+ba/bv*[height<=?2160]/bv*+ba/b/ba",
     );
+    expect(buildYtdlFormatSelector("4K HDR")).toBe(
+      "bv*[height<=?2160]+ba/bv*[height<=?2160]/bv*+ba/b/ba",
+    );
+    expect(defaultYtdlPlaybackFormat("es")).toBe(
+      "bv*+ba[language~='(?i)^es(?:[-_]|$)']/bv*+ba/b/ba",
+    );
+    expect(buildYtdlFormatSelector("4K", "es")).toBe(
+      "bv*[height<=?2160]+ba[language~='(?i)^es(?:[-_]|$)']/bv*[height<=?2160]+ba/bv*[height<=?2160]/bv*+ba[language~='(?i)^es(?:[-_]|$)']/bv*+ba/b/ba",
+    );
+  });
+});
+
+describe("extractYoutubeAudioLanguages", () => {
+  test("collects unique audio languages ordered by preference and falls back to video language", () => {
+    expect(
+      extractYoutubeAudioLanguages([
+        { format_id: "313", height: 2160, vcodec: "vp9", acodec: "none", language: "fr" },
+        {
+          format_id: "251-1",
+          vcodec: "none",
+          acodec: "opus",
+          language: "es-419",
+          language_preference: -1,
+        },
+        {
+          format_id: "251",
+          vcodec: "none",
+          acodec: "opus",
+          language: "en-US",
+          language_preference: 10,
+        },
+        {
+          format_id: "140-1",
+          vcodec: "none",
+          acodec: "mp4a",
+          language: "es-ES",
+          language_preference: -1,
+        },
+        {
+          format_id: "251-2",
+          vcodec: "none",
+          acodec: "opus",
+          language: "ja",
+          language_preference: -1,
+        },
+      ]),
+    ).toEqual(["en", "es", "ja"]);
+    expect(extractYoutubeAudioLanguages([], "ja-JP")).toEqual(["ja"]);
   });
 });
 
@@ -72,6 +158,28 @@ describe("mapYtDlpFormatsToQualityLabels", () => {
     expect(mapped[2]).toMatchObject({ formatId: "18", rank: 360 });
     expect(mapped[0]).toMatchObject({ hasAudio: false });
     expect(mapped[2]).toMatchObject({ hasAudio: true });
+  });
+
+  test("uses canonical short-edge resolution on portrait 4K/1080p formats and keeps muxed language", () => {
+    const mapped = mapYtDlpFormatsToQualityLabels([
+      { format_id: "313", width: 2160, height: 3840, vcodec: "vp9", acodec: "none", fps: 60 },
+      { format_id: "137", width: 1080, height: 1920, vcodec: "avc1", acodec: "none", fps: 30 },
+      {
+        format_id: "18",
+        width: 640,
+        height: 360,
+        vcodec: "avc1",
+        acodec: "mp4a",
+        language: "en-US",
+      },
+    ]);
+    expect(mapped.map((entry) => [entry.formatId, entry.rank])).toEqual([
+      ["313", 2160],
+      ["137", 1080],
+      ["18", 360],
+    ]);
+    expect(mapped[0]?.label).toContain("2160p");
+    expect(mapped[2]?.language).toBe("en");
   });
 });
 

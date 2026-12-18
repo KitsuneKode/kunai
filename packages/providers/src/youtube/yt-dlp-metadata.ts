@@ -1,5 +1,6 @@
 import { isJsonString } from "@kunai/types";
 
+import { normalizeIsoLanguageCode } from "../shared/subtitle-helpers";
 import { youtubeQualityHeight } from "./quality-selection";
 import { spawnYtDlpWithTimeout, type YtDlpSpawn } from "./spawn-ytdlp";
 import { buildYoutubeYtdlCliArgs } from "./ytdl-options";
@@ -11,6 +12,9 @@ export type YtDlpFormatInfo = {
   readonly width?: number;
   readonly vcodec?: string;
   readonly acodec?: string;
+  readonly language?: string;
+  readonly language_preference?: number;
+  readonly abr?: number;
   readonly tbr?: number;
   readonly fps?: number;
   readonly format?: string;
@@ -31,6 +35,7 @@ export type YtDlpVideoInfo = {
   readonly release_timestamp?: number;
   readonly is_live?: boolean;
   readonly live_status?: string;
+  readonly language?: string;
   readonly formats?: readonly YtDlpFormatInfo[];
   readonly subtitles?: Record<string, readonly { readonly ext?: string; readonly url?: string }[]>;
   readonly automatic_captions?: Record<
@@ -74,30 +79,58 @@ export async function extractYtDlpVideoInfo(
   return JSON.parse(proc.stdout) as YtDlpVideoInfo;
 }
 
-export function defaultYtdlPlaybackFormat(): string {
+const BASE_YTDL_PLAYBACK_FORMAT = "bv*+ba/b/ba";
+
+/**
+ * Normalize a requested or discovered audio language into a strict 2-letter ISO code.
+ * Rejects mode keywords (`original`, `dub`) and any selector-injection characters.
+ */
+export function normalizeYoutubeAudioLanguage(language: string | undefined): string | undefined {
+  const raw = language?.trim().toLowerCase();
+  if (!raw) return undefined;
+  if (/^[a-z]{2}$/.test(raw)) return raw;
+  const tag = /^([a-z]{2,3})(?:[-_][a-z0-9]{2,8})+$/.exec(raw);
+  if (tag?.[1]) return tag[1].length === 2 ? tag[1] : normalizeIsoLanguageCode(tag[1]);
+  return normalizeIsoLanguageCode(raw);
+}
+
+function audioPrefFilter(audioLanguage: string | undefined): string | undefined {
+  const lang = normalizeYoutubeAudioLanguage(audioLanguage);
+  return lang ? `ba[language~='(?i)^${lang}(?:[-_]|$)']` : undefined;
+}
+
+export function defaultYtdlPlaybackFormat(audioLanguage?: string): string {
   // yt-dlp's own documented default. `bv*` means "best format that contains
   // video" — `bv`/`bestvideo` is video-*only* (`best*[acodec=none]`), which drops
   // the pre-merged renditions YouTube serves for live HLS and for older uploads.
-  return "bv*+ba/b/ba";
+  const pref = audioPrefFilter(audioLanguage);
+  return pref ? `bv*+${pref}/${BASE_YTDL_PLAYBACK_FORMAT}` : BASE_YTDL_PLAYBACK_FORMAT;
 }
 
-export function buildYtdlFormatSelector(qualityLabel?: string): string {
-  if (!qualityLabel) return defaultYtdlPlaybackFormat();
+export function buildYtdlFormatSelector(qualityLabel?: string, audioLanguage?: string): string {
+  const fallback = defaultYtdlPlaybackFormat(audioLanguage);
   const height = youtubeQualityHeight(qualityLabel);
-  if (!height) return defaultYtdlPlaybackFormat();
+  if (!height) return fallback;
   // `height<=?H` keeps formats whose height YouTube did not report (live HLS
   // renditions, mainly) instead of rejecting them. The ceiling is repeated on the
   // second alternative on purpose: without it a failed merge silently promotes the
   // viewer to the best available rendition, so asking for 480p could yield 2160p.
-  return `bv*[height<=?${height}]+ba/bv*[height<=?${height}]/${defaultYtdlPlaybackFormat()}`;
+  const pref = audioPrefFilter(audioLanguage);
+  const cap = `bv*[height<=?${height}]`;
+  return `${pref ? `${cap}+${pref}/` : ""}${cap}+ba/${cap}/${fallback}`;
 }
 
 /** Pin a discovered rendition. Never silently replace a missing exact format with best. */
-export function buildExactYtdlFormatSelector(formatId: string, hasAudio?: boolean): string {
+export function buildExactYtdlFormatSelector(
+  formatId: string,
+  hasAudio?: boolean,
+  audioLanguage?: string,
+): string {
   if (!/^[\w.-]+$/.test(formatId)) throw new Error("Invalid YouTube format id");
   if (hasAudio === true) return formatId;
-  if (hasAudio === false) return `${formatId}+ba`;
-  return `${formatId}+ba/${formatId}`;
+  const pref = audioPrefFilter(audioLanguage);
+  const base = `${pref ? `${formatId}+${pref}/` : ""}${formatId}+ba`;
+  return hasAudio === false ? base : `${base}/${formatId}`;
 }
 
 function codecLabel(codec: string | undefined): string | undefined {
@@ -109,47 +142,86 @@ function codecLabel(codec: string | undefined): string | undefined {
   return codec;
 }
 
+export function extractYoutubeAudioLanguages(
+  formats: readonly YtDlpFormatInfo[] | undefined,
+  fallbackLanguage?: string,
+): readonly string[] {
+  const rankByLang = new Map<string, number>();
+  for (const format of formats ?? []) {
+    if (!format.acodec || format.acodec === "none") continue;
+    const lang = normalizeYoutubeAudioLanguage(format.language);
+    if (!lang) continue;
+    const pref =
+      format.language_preference !== undefined && Number.isFinite(format.language_preference)
+        ? format.language_preference
+        : 0;
+    const prev = rankByLang.get(lang);
+    if (prev === undefined || pref > prev) rankByLang.set(lang, pref);
+  }
+  if (rankByLang.size === 0) {
+    const fallback = normalizeYoutubeAudioLanguage(fallbackLanguage);
+    return fallback ? [fallback] : [];
+  }
+  return [...rankByLang.entries()].sort((a, b) => b[1] - a[1]).map(([lang]) => lang);
+}
+
+function isPositiveFinite(value: number | undefined): value is number {
+  return value !== undefined && Number.isFinite(value) && value > 0;
+}
+
 export function mapYtDlpFormatsToQualityLabels(
   formats: readonly YtDlpFormatInfo[] | undefined,
 ): readonly import("./youtube-metadata").YoutubeVideoQuality[] {
-  const videoFormats = (formats ?? []).filter(
-    (format): format is YtDlpFormatInfo & { readonly height: number; readonly format_id: string } =>
-      Number.isFinite(format.height) &&
-      (format.height ?? 0) > 0 &&
+  const videoFormats: {
+    readonly format: YtDlpFormatInfo;
+    readonly formatId: string;
+    readonly height: number;
+  }[] = [];
+  for (const format of formats ?? []) {
+    const rawHeight = format.height;
+    const formatId = format.format_id;
+    if (
+      isPositiveFinite(rawHeight) &&
       isJsonString(format.vcodec) &&
       format.vcodec !== "none" &&
-      isJsonString(format.format_id) &&
-      /^[\w.-]+$/.test(format.format_id),
-  );
-  // Prefer height, then frame rate and bitrate; id breaks ties deterministically.
+      isJsonString(formatId) &&
+      /^[\w.-]+$/.test(formatId)
+    ) {
+      videoFormats.push({
+        format,
+        formatId,
+        height: isPositiveFinite(format.width) ? Math.min(format.width, rawHeight) : rawHeight,
+      });
+    }
+  }
+  // Prefer canonical resolution height, then frame rate and bitrate; id breaks ties deterministically.
   videoFormats.sort(
     (a, b) =>
-      (b.height ?? 0) - (a.height ?? 0) ||
-      (b.fps ?? 0) - (a.fps ?? 0) ||
-      (b.tbr ?? 0) - (a.tbr ?? 0) ||
-      (a.format_id ?? "").localeCompare(b.format_id ?? ""),
+      b.height - a.height ||
+      (b.format.fps ?? 0) - (a.format.fps ?? 0) ||
+      (b.format.tbr ?? 0) - (a.format.tbr ?? 0) ||
+      a.formatId.localeCompare(b.formatId),
   );
   const seen = new Set<string>();
-  return videoFormats.flatMap((format) => {
-    const formatId = format.format_id;
-    if (seen.has(formatId)) return [];
+  const out: import("./youtube-metadata").YoutubeVideoQuality[] = [];
+  for (const { format, formatId, height } of videoFormats) {
+    if (seen.has(formatId)) continue;
     seen.add(formatId);
-    const height = format.height;
-    const fps =
-      Number.isFinite(format.fps) && (format.fps ?? 0) > 0 ? `${format.fps}fps` : undefined;
-    const bitrate =
-      Number.isFinite(format.tbr) && (format.tbr ?? 0) > 0
-        ? `${Number(((format.tbr ?? 0) / 1000).toFixed(2))} Mb/s`
-        : undefined;
-    return [
-      {
-        label: [`${height}p`, codecLabel(format.vcodec), fps, bitrate, `#${formatId}`]
-          .filter(Boolean)
-          .join(" · "),
-        rank: height,
-        formatId,
-        hasAudio: format.acodec ? format.acodec !== "none" : undefined,
-      },
-    ];
-  });
+    const fps = isPositiveFinite(format.fps) ? `${format.fps}fps` : undefined;
+    const bitrate = isPositiveFinite(format.tbr)
+      ? `${Number((format.tbr / 1000).toFixed(2))} Mb/s`
+      : undefined;
+    const hasAudio = format.acodec ? format.acodec !== "none" : undefined;
+    const language = hasAudio === true ? normalizeYoutubeAudioLanguage(format.language) : undefined;
+    out.push({
+      label: [`${height}p`, codecLabel(format.vcodec), fps, bitrate, `#${formatId}`]
+        .filter(Boolean)
+        .join(" · "),
+      rank: height,
+      formatId,
+      hasAudio,
+      ...(language ? { language } : undefined),
+    });
+  }
+  return out;
 }

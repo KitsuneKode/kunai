@@ -117,6 +117,26 @@ describe("youtube resolve on metadata failure", () => {
     },
   );
 
+  ytdlpTest(
+    "a transient failure preserves 4K HDR ceiling and preferred alternate audio language",
+    async () => {
+      configureYoutubeProvider({
+        metadataService: failingService("ERROR: unable to download webpage: HTTP Error 503"),
+      });
+
+      const result = await resolveYoutube({
+        ...buildInput("4K HDR"),
+        preferredAudioLanguage: "ja",
+      });
+      const selected = result.streams.find((stream) => stream.id === result.selectedStreamId);
+      expect(selected?.qualityRank).toBe(2160);
+      expect(selected?.metadata?.ytdlFormat).toBe(
+        "bv*[height<=?2160]+ba[language~='(?i)^ja(?:[-_]|$)']/bv*[height<=?2160]+ba/bv*[height<=?2160]/bv*+ba[language~='(?i)^ja(?:[-_]|$)']/bv*+ba/b/ba",
+      );
+      expect(selected?.metadata?.metadataUnavailable).toBe(true);
+    },
+  );
+
   ytdlpTest("a requested quality absent from the ladder rounds down, not up", async () => {
     const seeded = normalizeYtDlpVideoInfo(
       {

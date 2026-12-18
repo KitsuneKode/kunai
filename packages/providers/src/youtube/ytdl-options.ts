@@ -117,51 +117,37 @@ export function withYoutubePlayerClient(extractorArgs: string | undefined, clien
   );
 }
 
+function commonYoutubeYtdlEntries(options: YoutubeYtdlOptionsInput): [string, string][] {
+  const entries: [string, string][] = [];
+  const push = (flag: string, value: string | undefined) => {
+    const trimmed = value?.trim();
+    if (trimmed) entries.push([flag, trimmed]);
+  };
+  push("cookies-from-browser", options.cookiesFromBrowser);
+  push("cookies", options.cookiesFile);
+  push("extractor-args", appendYoutubePoToken(options.extractorArgs, options.poToken));
+  push("sponsorblock-remove", options.sponsorblockRemove);
+  return entries;
+}
+
 /** Build yt-dlp CLI args shared by metadata extract, download, and mpv raw-options. */
 export function buildYoutubeYtdlCliArgs(options: YoutubeYtdlOptionsInput): string[] {
   const args: string[] = [];
-  if (options.cookiesFromBrowser?.trim()) {
-    args.push("--cookies-from-browser", options.cookiesFromBrowser.trim());
+  for (const [flag, value] of commonYoutubeYtdlEntries(options)) {
+    args.push(`--${flag}`, value);
   }
-  if (options.cookiesFile?.trim()) {
-    args.push("--cookies", options.cookiesFile.trim());
-  }
-  const extractorArgs = appendYoutubePoToken(options.extractorArgs, options.poToken);
-  if (extractorArgs?.trim()) {
-    args.push("--extractor-args", extractorArgs.trim());
-  }
-  if (options.sponsorblockRemove?.trim()) {
-    args.push("--sponsorblock-remove", options.sponsorblockRemove.trim());
-  }
-  if (options.isLive) {
-    args.push("--no-live-from-start");
-  }
+  if (options.isLive) args.push("--no-live-from-start");
   const subLangs = toYoutubeSubtitlePreferenceTokens(options.subtitleLanguage).ytdlpSubLangs;
-  if (subLangs) {
-    args.push("--sub-langs", subLangs);
-  }
+  if (subLangs) args.push("--sub-langs", subLangs);
   return args;
 }
 
 /** mpv --ytdl-raw-options values (comma-separated key=value pairs per flag). */
 export function buildYoutubeMpvYtdlRawOptions(options: YoutubeYtdlOptionsInput): readonly string[] {
-  const raw: string[] = [];
-  if (options.cookiesFromBrowser?.trim()) {
-    raw.push(formatMpvKeyValueOption("cookies-from-browser", options.cookiesFromBrowser.trim()));
-  }
-  if (options.cookiesFile?.trim()) {
-    raw.push(formatMpvKeyValueOption("cookies", options.cookiesFile.trim()));
-  }
-  const extractorArgs = appendYoutubePoToken(options.extractorArgs, options.poToken);
-  if (extractorArgs?.trim()) {
-    raw.push(formatMpvKeyValueOption("extractor-args", extractorArgs.trim()));
-  }
-  if (options.sponsorblockRemove?.trim()) {
-    raw.push(formatMpvKeyValueOption("sponsorblock-remove", options.sponsorblockRemove.trim()));
-  }
-  if (options.isLive) {
-    raw.push("no-live-from-start=");
-  }
+  const raw = commonYoutubeYtdlEntries(options).map(([key, value]) =>
+    formatMpvKeyValueOption(key, value),
+  );
+  if (options.isLive) raw.push("no-live-from-start=");
   return raw;
 }
 

@@ -80,36 +80,59 @@ function mapLiveStatus(item: LiveStatusSource): YouTubeLiveStatus {
   return "none";
 }
 
+function buildInvidiousVideoResult(
+  item: {
+    readonly videoId: string;
+    readonly title: string;
+    readonly author?: string;
+    readonly authorId?: string;
+    readonly description?: string;
+    readonly viewCount?: number;
+    readonly published?: number;
+    readonly publishedText?: string;
+    readonly lengthSeconds?: number;
+    readonly liveNow?: boolean;
+    readonly liveStatus?: string;
+    readonly isShort?: boolean;
+    readonly url?: string;
+    readonly paid?: boolean;
+    readonly premium?: boolean;
+    readonly videoThumbnails?: InvidiousSearchVideo["videoThumbnails"];
+  },
+  includeEmptyChannelId: boolean,
+): ProviderSearchResult {
+  const poster = pickInvidiousThumbnail(item.videoThumbnails) ?? youtubeThumbnailUrl(item.videoId);
+  return {
+    id: toYoutubeVideoCatalogId(item.videoId),
+    type: "movie",
+    title: item.title,
+    year: publishedYearFromEpochSeconds(item.published),
+    overview: item.description ?? "",
+    posterPath: poster,
+    metadataSource: "Invidious",
+    durationSeconds: item.lengthSeconds,
+    channelTitle: item.author,
+    channelId: item.authorId,
+    viewCount: item.viewCount,
+    publishedAt: publishedAtFromEpochSeconds(item.published),
+    liveStatus: mapLiveStatus(item),
+    ...(item.premium !== undefined ? { premium: item.premium } : undefined),
+    ...(item.paid !== undefined ? { paid: item.paid } : undefined),
+    resultKind: item.isShort === true || /\/shorts\//i.test(item.url ?? "") ? "short" : "video",
+    externalIds: {
+      youtubeId: item.videoId,
+      ...(includeEmptyChannelId || item.authorId ? { youtubeChannelId: item.authorId } : {}),
+    },
+    artwork: {
+      thumbnailUrl: poster,
+      posterUrl: poster,
+    },
+  };
+}
+
 export function mapInvidiousSearchItem(item: InvidiousSearchItem): ProviderSearchResult | null {
   if (item.type === "video") {
-    const poster =
-      pickInvidiousThumbnail(item.videoThumbnails) ?? youtubeThumbnailUrl(item.videoId);
-    return {
-      id: toYoutubeVideoCatalogId(item.videoId),
-      type: "movie",
-      title: item.title,
-      year: publishedYearFromEpochSeconds(item.published),
-      overview: item.description ?? "",
-      posterPath: poster,
-      metadataSource: "Invidious",
-      durationSeconds: item.lengthSeconds,
-      channelTitle: item.author,
-      channelId: item.authorId,
-      viewCount: item.viewCount,
-      publishedAt: publishedAtFromEpochSeconds(item.published),
-      liveStatus: mapLiveStatus(item),
-      premium: item.premium,
-      paid: item.paid,
-      resultKind: item.isShort === true || /\/shorts\//i.test(item.url ?? "") ? "short" : "video",
-      externalIds: {
-        youtubeId: item.videoId,
-        youtubeChannelId: item.authorId,
-      },
-      artwork: {
-        thumbnailUrl: poster,
-        posterUrl: poster,
-      },
-    };
+    return buildInvidiousVideoResult(item, true);
   }
 
   if (item.type === "playlist") {
@@ -183,7 +206,7 @@ export function mapPipedSearchItem(item: PipedSearchItem): ProviderSearchResult 
     channelId: channelId ?? undefined,
     viewCount: item.views,
     publishedAt: uploadedMs ? new Date(uploadedMs).toISOString() : undefined,
-    liveStatus: mapPipedLiveStatus(item),
+    liveStatus: mapLiveStatus({ liveNow: item.isLive === true, liveStatus: item.liveStatus }),
     resultKind: item.isShort || /\/shorts\//i.test(item.url ?? "") ? "short" : "video",
     externalIds: {
       youtubeId: videoId,
@@ -196,16 +219,6 @@ export function mapPipedSearchItem(item: PipedSearchItem): ProviderSearchResult 
   };
 }
 
-function mapPipedLiveStatus(
-  item: Pick<PipedSearchItem, "isLive" | "liveStatus">,
-): YouTubeLiveStatus {
-  const status = item.liveStatus?.trim().toLowerCase();
-  if (item.isLive === true || status === "live" || status === "is_live") return "live";
-  if (status === "upcoming" || status === "is_upcoming") return "upcoming";
-  if (status === "post_live" || status === "was_live") return "post_live";
-  return "none";
-}
-
 /** Extract a channel id from Piped `uploaderUrl` paths like `/channel/UCxxx`. */
 export function extractPipedChannelId(uploaderUrl: string | undefined): string | null {
   if (!uploaderUrl?.trim()) return null;
@@ -214,12 +227,22 @@ export function extractPipedChannelId(uploaderUrl: string | undefined): string |
   return match?.[1] ?? null;
 }
 
+function mapNonNull<T>(
+  items: readonly T[] | undefined,
+  mapper: (item: T) => ProviderSearchResult | null,
+): readonly ProviderSearchResult[] {
+  const out: ProviderSearchResult[] = [];
+  for (const item of items ?? []) {
+    const mapped = mapper(item);
+    if (mapped) out.push(mapped);
+  }
+  return out;
+}
+
 export function mapInvidiousSearchResults(
   items: readonly InvidiousSearchItem[],
 ): readonly ProviderSearchResult[] {
-  return items
-    .map((item) => mapInvidiousSearchItem(item))
-    .filter((item): item is ProviderSearchResult => item !== null);
+  return mapNonNull(items, mapInvidiousSearchItem);
 }
 
 /** Map a related/recommended video stub from `/api/v1/videos/{id}`. */
@@ -229,54 +252,24 @@ export function mapInvidiousRecommendedVideo(
   const videoId = item.videoId?.trim();
   const title = item.title?.trim();
   if (!videoId || !title) return null;
-  const poster = pickInvidiousThumbnail(item.videoThumbnails) ?? youtubeThumbnailUrl(videoId);
-  return {
-    id: toYoutubeVideoCatalogId(videoId),
-    type: "movie",
-    title,
-    year: publishedYearFromEpochSeconds(item.published),
-    overview: "",
-    posterPath: poster,
-    metadataSource: "Invidious",
-    durationSeconds: item.lengthSeconds,
-    channelTitle: item.author,
-    channelId: item.authorId,
-    viewCount: item.viewCount,
-    publishedAt: publishedAtFromEpochSeconds(item.published),
-    liveStatus: mapLiveStatus(item),
-    resultKind: item.isShort === true || /\/shorts\//i.test(item.url ?? "") ? "short" : "video",
-    externalIds: {
-      youtubeId: videoId,
-      ...(item.authorId ? { youtubeChannelId: item.authorId } : {}),
-    },
-    artwork: {
-      posterUrl: poster,
-      thumbnailUrl: poster,
-    },
-  };
+  return buildInvidiousVideoResult({ ...item, videoId, title }, false);
 }
 
 export function mapInvidiousRecommendedVideos(
   items: readonly InvidiousRecommendedVideo[] | undefined,
 ): readonly ProviderSearchResult[] {
-  return (items ?? [])
-    .map((item) => mapInvidiousRecommendedVideo(item))
-    .filter((item): item is ProviderSearchResult => item !== null);
+  return mapNonNull(items, mapInvidiousRecommendedVideo);
 }
 
 /** Trending endpoint returns video objects (same shape as search videos). */
 export function mapInvidiousTrendingVideos(
   items: readonly InvidiousSearchVideo[],
 ): readonly ProviderSearchResult[] {
-  return items
-    .map((item) => mapInvidiousSearchItem({ ...item, type: "video" }))
-    .filter((item): item is ProviderSearchResult => item !== null);
+  return mapNonNull(items, (item) => buildInvidiousVideoResult(item, true));
 }
 
 export function mapPipedSearchResults(
   items: readonly PipedSearchItem[] | undefined,
 ): readonly ProviderSearchResult[] {
-  return (items ?? [])
-    .map((item) => mapPipedSearchItem(item))
-    .filter((item): item is ProviderSearchResult => item !== null);
+  return mapNonNull(items, mapPipedSearchItem);
 }

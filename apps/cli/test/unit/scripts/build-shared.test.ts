@@ -8,6 +8,7 @@ import { RELEASE_BINARY_TARGETS } from "@/services/update/platform-assets";
 import releaseKey from "@/services/update/release-key.json";
 
 import {
+  sharedAnsiStylesPlugin,
   bytecodeByDefault,
   COMPILED_BINARY_BUDGET_MIB_BY_TARGET,
   assertCompiledBinaryBudget,
@@ -326,3 +327,83 @@ function nextTurn(): Promise<void> {
     setTimeout(resolve, 0);
   });
 }
+
+test("deduplicates ansi-styles across chalk, wrap-ansi, and slice-ansi with identical output", async () => {
+  const CLI_ROOT = join(import.meta.dir, "../../..");
+  const sandbox = await mkdtemp(join(tmpdir(), "kunai-ansi-dedupe-"));
+  try {
+    await mkdir(join(sandbox, "src"));
+    const entry = join(sandbox, "src/entry.ts");
+    const inkEntry = Bun.resolveSync("ink", join(CLI_ROOT, "package.json"));
+    const chalkEntry = Bun.resolveSync("chalk", inkEntry);
+    const wrapAnsiEntry = Bun.resolveSync("wrap-ansi", inkEntry);
+    const sliceAnsiEntry = Bun.resolveSync("slice-ansi", inkEntry);
+    await Bun.write(
+      entry,
+      [
+        `import chalk from ${JSON.stringify(chalkEntry)};`,
+        `import wrapAnsi from ${JSON.stringify(wrapAnsiEntry)};`,
+        `import sliceAnsi from ${JSON.stringify(sliceAnsiEntry)};`,
+        "chalk.level = 3; const colored = chalk.bgGray.bold.hex('#ff8888')('韓国語 hello world');",
+        "console.log(JSON.stringify({",
+        "  wrapped: wrapAnsi(colored, 6),",
+        "  sliced: sliceAnsi(colored, 0, 5),",
+        "}));",
+      ].join("\n"),
+    );
+
+    const buildAndRun = async (dedupe: boolean) => {
+      const built = await Bun.build({
+        entrypoints: [entry],
+        target: "bun",
+        format: "esm",
+        minify: true,
+        metafile: true,
+        plugins: dedupe ? [sharedAnsiStylesPlugin(CLI_ROOT)] : [],
+      });
+      expect(built.success).toBe(true);
+      const graph = requireBuildMetafile(built.metafile);
+      const ansiInputs = Object.keys(graph.inputs).filter((input) => input.includes("ansi-styles"));
+      const outFile = join(sandbox, dedupe ? "deduped.js" : "raw.js");
+      const firstOutput = built.outputs[0];
+      if (!firstOutput) throw new Error("Expected Bun.build to emit an output artifact");
+      await Bun.write(outFile, firstOutput);
+      const proc = Bun.spawn([process.execPath, outFile], { stdout: "pipe", stderr: "pipe" });
+      const [code, stdout, stderr] = await Promise.all([
+        proc.exited,
+        new Response(proc.stdout).text(),
+        new Response(proc.stderr).text(),
+      ]);
+      expect(code).toBe(0);
+      expect(stderr).toBe("");
+      return { ansiInputs, stdout };
+    };
+
+    const raw = await buildAndRun(false);
+    const deduped = await buildAndRun(true);
+    expect(raw.ansiInputs.length).toBeGreaterThan(1);
+    expect(deduped.ansiInputs).toHaveLength(raw.ansiInputs.length - 1);
+    expect(raw.stdout).toContain("\\u001b");
+    expect(deduped.stdout).toBe(raw.stdout);
+  } finally {
+    await rm(sandbox, { recursive: true, force: true });
+  }
+});
+
+test("Ink's optional debugger cannot connect from a release", async () => {
+  const root = join(import.meta.dir, "../../..");
+  const ink = Bun.resolveSync("ink", join(root, "package.json"));
+  const built = await Bun.build({
+    ...releaseBuildBaseOptions(root),
+    entrypoints: [ink],
+  });
+  expect(built.success).toBe(true);
+  const inputs = Object.keys(requireBuildMetafile(built.metafile).inputs);
+  expect(inputs.some((path) => path.includes("react-devtools-core-stub"))).toBe(true);
+  expect(
+    inputs.filter(
+      (path) =>
+        path.endsWith("is-devtools-reachable.js") || path.endsWith("devtools-window-polyfill.js"),
+    ),
+  ).toEqual([]);
+});

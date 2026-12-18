@@ -7,7 +7,7 @@
 // Keeping release stubs, defines, and graph guards in one place avoids drift
 // between the two outputs (a previous bug: `bun build --compile` could not
 // resolve `react-devtools-core` because it lacked the bundle's stub plugin).
-import { statSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { isJsonString } from "@kunai/types";
@@ -40,6 +40,40 @@ export function reactDevtoolsStubPlugin(root: string): BunPlugin {
     name: "kunai-release-stubs",
     setup(build) {
       build.onResolve({ filter: /^react-devtools-core$/ }, () => ({ path: stub }));
+      // Ink checks process.env['DEV'] at runtime. Stub its optional bootstrap
+      // too so a release can never probe the local DevTools server.
+      build.onResolve({ filter: /^\.\/devtools\.js$/ }, ({ importer }) =>
+        /[\\/]ink[\\/]build[\\/]reconciler\.js$/.test(importer) ? { path: stub } : undefined,
+      );
+    },
+  };
+}
+
+/**
+ * Chalk vendors the same ANSI style tables that slice-ansi already loads.
+ * Share only the tested pair. Leave wrap-ansi on its own v6 implementation
+ * and fall back to normal resolution for other versions and test fixtures.
+ */
+export function sharedAnsiStylesPlugin(root: string): BunPlugin {
+  return {
+    name: "kunai-shared-ansi-styles",
+    setup(build) {
+      try {
+        const ink = Bun.resolveSync("ink", join(root, "package.json"));
+        const chalk = Bun.resolveSync("chalk", ink);
+        const styles = Bun.resolveSync("ansi-styles", Bun.resolveSync("slice-ansi", ink));
+        const version = (file: string) => JSON.parse(readFileSync(file, "utf8")).version;
+        if (
+          version(resolve(chalk, "../../package.json")) !== "6.0.1" ||
+          version(resolve(styles, "../package.json")) !== "7.0.0"
+        )
+          return;
+        build.onResolve({ filter: /^#ansi-styles$/ }, ({ importer }) =>
+          importer === chalk ? { path: styles } : undefined,
+        );
+      } catch {
+        // No dependency tree at this build root.
+      }
     },
   };
 }
@@ -186,7 +220,11 @@ export function releaseBuildBaseOptions(
     // Kunai reads KUNAI_* and other process.env at runtime — never inline the
     // build machine's environment into published artifacts.
     env: "disable",
-    plugins: [reactDevtoolsStubPlugin(root), cliVersionManifestPlugin(root)],
+    plugins: [
+      reactDevtoolsStubPlugin(root),
+      cliVersionManifestPlugin(root),
+      sharedAnsiStylesPlugin(root),
+    ],
     metafile: true,
     tsconfig: join(root, "tsconfig.json"),
   };
