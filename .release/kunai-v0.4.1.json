@@ -1,12 +1,12 @@
 {
   "schemaVersion": 2,
-  "status": "staged",
-  "publishedAt": null,
+  "status": "published",
+  "publishedAt": "2026-12-17T20:29:51Z",
   "packageName": "@kitsunekode/kunai",
   "version": "0.4.1",
   "tag": "v0.4.1",
   "title": "Kunai 0.4.1",
-  "date": null,
+  "date": "2026-12-17",
   "summary": "Stop replaying external-subtitle removals after mpv rejects one or after the\nremoval has already succeeded.\n\nPlayback rescue, relay outage fallback, and honest provider health — plus a\nstructural cleanup of the largest provider adapters.",
   "sections": [
     {
