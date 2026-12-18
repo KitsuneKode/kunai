@@ -1,0 +1,276 @@
+import { afterEach, beforeEach, expect, jest, test } from "bun:test";
+
+import {
+  createProviderEngine,
+  defineProviderManifest,
+  type CoreProviderModule,
+  type ProviderEngineEvent,
+  type ProviderEngineOptions,
+} from "../src/index";
+import { ProviderResolveAbortError } from "../src/resolver";
+
+// A timed-out attempt already spent the whole attempt window. Retrying it buys
+// the same window again while an untried candidate waits, which is how one hung
+// provider used to eat 24s of the 45s balanced budget. These tests drive the
+// engine's own attempt timer with fake time, so nothing waits on the wall clock.
+
+const INPUT = {
+  title: { id: "550", kind: "movie", title: "Demo" },
+  mediaKind: "movie",
+  intent: "play",
+  allowedRuntimes: ["direct-http"],
+} as const;
+
+function manifest(id: string) {
+  return defineProviderManifest({
+    id,
+    displayName: id,
+    description: "Test",
+    domain: `${id}.example.test`,
+    recommended: true,
+    mediaKinds: ["movie", "series"],
+    capabilities: ["source-resolve"],
+    runtimePorts: [
+      {
+        runtime: "direct-http",
+        operations: ["resolve-stream"],
+        browserSafe: false,
+        relaySafe: false,
+        localOnly: true,
+      },
+    ],
+    cachePolicy: { ttlClass: "stream-manifest", scope: "local", keyParts: ["provider"] },
+    browserSafe: false,
+    relaySafe: false,
+  });
+}
+
+/** Never answers on its own; settles only when the engine aborts it. */
+function hungModule(id: string): CoreProviderModule {
+  return {
+    providerId: id,
+    manifest: manifest(id),
+    resolve: (_input, context) =>
+      new Promise((_resolve, reject) => {
+        context.signal?.addEventListener("abort", () => reject(new Error(`${id} aborted`)), {
+          once: true,
+        });
+      }),
+  };
+}
+
+function instantModule(id: string): CoreProviderModule {
+  return {
+    providerId: id,
+    manifest: manifest(id),
+    async resolve(input, context) {
+      return {
+        status: "resolved",
+        providerId: id,
+        selectedStreamId: `stream:${id}`,
+        streams: [
+          {
+            id: `stream:${id}`,
+            providerId: id,
+            url: `https://cdn.example.test/${id}.m3u8`,
+            protocol: "hls",
+            confidence: 0.9,
+            cachePolicy: { ttlClass: "stream-manifest", scope: "local", keyParts: [] },
+          },
+        ],
+        subtitles: [],
+        trace: {
+          id: `trace:${id}`,
+          startedAt: context.now(),
+          title: input.title,
+          cacheHit: false,
+          steps: [],
+          failures: [],
+        },
+        failures: [],
+      };
+    },
+  };
+}
+
+const ATTEMPT_TIMEOUT_MS = 1_000;
+
+function engineWith(
+  modules: readonly CoreProviderModule[],
+  options: Partial<ProviderEngineOptions> = {},
+) {
+  return createProviderEngine({
+    modules,
+    maxAttempts: 2,
+    attemptTimeoutMs: ATTEMPT_TIMEOUT_MS,
+    retryDelayMs: 0,
+    ...options,
+  });
+}
+
+/** Advance fake time in small steps until the resolve settles; returns ms spent. */
+async function runWithFakeTime<T>(pending: Promise<T>): Promise<{ value: T; elapsedMs: number }> {
+  const stepMs = 50;
+  const state = { settled: false };
+  pending.then(
+    () => (state.settled = true),
+    () => (state.settled = true),
+  );
+  let elapsedMs = 0;
+  for (let step = 0; step < 200 && !state.settled; step += 1) {
+    for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
+    if (state.settled) break;
+    jest.advanceTimersByTime(stepMs);
+    elapsedMs += stepMs;
+  }
+  return { value: await pending, elapsedMs };
+}
+
+function attemptsStarted(events: readonly ProviderEngineEvent[], providerId: string): number {
+  return events.filter(
+    (event) => event.type === "provider-attempt-started" && event.providerId === providerId,
+  ).length;
+}
+
+beforeEach(() => {
+  jest.useFakeTimers();
+});
+
+afterEach(() => {
+  jest.useRealTimers();
+});
+
+test("sequential fallback moves on after a timeout instead of retrying the hung provider", async () => {
+  const events: ProviderEngineEvent[] = [];
+  const engine = engineWith([hungModule("hung"), instantModule("backup")]);
+
+  const { value, elapsedMs } = await runWithFakeTime(
+    engine.resolveWithFallback(INPUT, ["hung", "backup"], undefined, (event) => events.push(event)),
+  );
+
+  expect(value.providerId).toBe("backup");
+  expect(attemptsStarted(events, "hung")).toBe(1);
+  expect(value.attempts[0]?.failure?.code).toBe("timeout");
+  // The timeout result keeps its trace so diagnostics still see what happened.
+  expect(value.attempts[0]?.result?.healthDelta?.outcome).toBe("timeout");
+  expect(elapsedMs).toBeLessThan(2 * ATTEMPT_TIMEOUT_MS);
+});
+
+test("hedged fallback hands a timed-out slot to the next untried candidate", async () => {
+  const events: ProviderEngineEvent[] = [];
+  const engine = engineWith([hungModule("hung-a"), hungModule("hung-b"), instantModule("backup")], {
+    hedgeDelayMs: 100,
+    maxConcurrentCandidates: 2,
+  });
+
+  const { value, elapsedMs } = await runWithFakeTime(
+    engine.resolveWithFallback(INPUT, ["hung-a", "hung-b", "backup"], undefined, (event) =>
+      events.push(event),
+    ),
+  );
+
+  expect(value.providerId).toBe("backup");
+  expect(attemptsStarted(events, "hung-a")).toBe(1);
+  expect(elapsedMs).toBeLessThan(2 * ATTEMPT_TIMEOUT_MS);
+});
+
+test("the last candidate keeps its full retry budget after a timeout", async () => {
+  const events: ProviderEngineEvent[] = [];
+  const engine = engineWith([hungModule("first"), hungModule("only-left")]);
+
+  const { value } = await runWithFakeTime(
+    engine.resolveWithFallback(INPUT, ["first", "only-left"], undefined, (event) =>
+      events.push(event),
+    ),
+  );
+
+  expect(value.result).toBeNull();
+  expect(attemptsStarted(events, "first")).toBe(1);
+  // Nothing waits behind it, so a retry costs no other provider its chance.
+  expect(attemptsStarted(events, "only-left")).toBe(2);
+});
+
+test("a direct single-provider resolve still retries a timeout", async () => {
+  const events: ProviderEngineEvent[] = [];
+  const engine = engineWith([hungModule("solo")]);
+
+  const outcome = runWithFakeTime(
+    engine.resolve(INPUT, "solo", undefined, (event) => events.push(event)),
+  );
+
+  await expect(outcome).rejects.toMatchObject({ failure: { code: "timeout" } });
+  expect(attemptsStarted(events, "solo")).toBe(2);
+});
+
+function failingModule(id: string, error: Error): CoreProviderModule {
+  return {
+    ...instantModule(id),
+    async resolve() {
+      throw error;
+    },
+  };
+}
+
+test.each([0, 100])(
+  "shared DNS failures do not cut off the next backend (hedge %i)",
+  async (hedgeDelayMs) => {
+    const engine = engineWith(
+      [
+        failingModule("primary", new Error("getaddrinfo ENOTFOUND cdn.example.test")),
+        failingModule("mirror", new Error("getaddrinfo EAI_AGAIN CDN.EXAMPLE.TEST.")),
+        instantModule("backup"),
+      ],
+      { hedgeDelayMs, maxAttempts: 1 },
+    );
+    const { value } = await runWithFakeTime(
+      engine.resolveWithFallback(INPUT, ["primary", "mirror", "backup"]),
+    );
+    expect(value.providerId).toBe("backup");
+  },
+);
+
+test("an in-flight response restores hedging without reporting a false halt", async () => {
+  const events: ProviderEngineEvent[] = [];
+  const slow = Promise.withResolvers<never>();
+  const engine = engineWith(
+    [
+      { ...instantModule("slow"), resolve: () => slow.promise },
+      failingModule("offline", new Error("getaddrinfo ENOTFOUND cdn.example.test")),
+      hungModule("hung"),
+      instantModule("backup"),
+    ],
+    {
+      hedgeDelayMs: 100,
+      maxAttempts: 1,
+      consecutiveOfflineThreshold: 1,
+      maxConcurrentCandidates: 2,
+    },
+  );
+  const pending = engine.resolveWithFallback(
+    INPUT,
+    ["slow", "offline", "hung", "backup"],
+    undefined,
+    (event) => events.push(event),
+  );
+  jest.advanceTimersByTime(100);
+  for (let i = 0; i < 20; i++) await Promise.resolve();
+  expect(
+    events.some(
+      (event) => event.type === "provider-attempt-failed" && event.providerId === "offline",
+    ),
+  ).toBe(true);
+  slow.reject(new Error("HTTP 404"));
+  const { value, elapsedMs } = await runWithFakeTime(pending);
+  expect(value.providerId).toBe("backup");
+  expect(elapsedMs).toBeLessThan(ATTEMPT_TIMEOUT_MS);
+  expect(events.some((event) => event.type === "provider-fallback-halted")).toBe(false);
+});
+
+test("a provider cancelling itself still gives the backup a chance", async () => {
+  const engine = engineWith(
+    [failingModule("cancel", new ProviderResolveAbortError()), instantModule("backup")],
+    { hedgeDelayMs: 100 },
+  );
+  const { value } = await runWithFakeTime(engine.resolveWithFallback(INPUT, ["cancel", "backup"]));
+  expect(value.providerId).toBe("backup");
+});

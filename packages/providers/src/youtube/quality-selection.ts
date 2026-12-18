@@ -8,12 +8,11 @@ export type YoutubeQualityEntry = {
 export function youtubeQualityHeight(label: string | undefined): number | undefined {
   if (!label) return undefined;
   const trimmed = label.trim().toLowerCase();
-  if (trimmed === "4k" || trimmed === "2160p") return 2160;
-  if (trimmed === "8k" || trimmed === "4320p") return 4320;
-  const match = trimmed.match(/(\d{3,4})\s*p/i);
-  if (!match?.[1]) return undefined;
-  const height = Number.parseInt(match[1], 10);
-  return Number.isFinite(height) && height > 0 ? height : undefined;
+  if (/\b8k\d*\b/.test(trimmed)) return 4320;
+  if (/\b(?:4k\d*|uhd)\b/.test(trimmed)) return 2160;
+  if (/\b(?:2k\d*|qhd)\b/.test(trimmed)) return 1440;
+  const match = /(\d{3,4})\s*p/.exec(trimmed);
+  return match?.[1] ? Number.parseInt(match[1], 10) || undefined : undefined;
 }
 
 /**
@@ -35,12 +34,14 @@ export function selectYoutubeQuality(
 ): YoutubeQualityEntry | undefined {
   const first = entries[0];
   if (!first) return undefined;
-  if (!qualityPreference || qualityPreference === "best") return first;
+  const pref = qualityPreference?.trim();
+  if (!pref || pref === "best" || pref === "auto") return first;
 
-  const exact = entries.find((entry) => entry.label === qualityPreference);
+  const formatId = pref.startsWith("#") ? pref.slice(1) : pref;
+  const exact = entries.find((entry) => entry.label === pref || entry.formatId === formatId);
   if (exact) return exact;
 
-  const ceiling = youtubeQualityHeight(qualityPreference);
+  const ceiling = youtubeQualityHeight(pref);
   if (ceiling === undefined) return first;
 
   let bestUnderCeiling: YoutubeQualityEntry | undefined;

@@ -73,3 +73,9 @@ describe("renderCompletionScript", () => {
     expect(renderCompletionScript("powershell")).toContain("-CommandName kunai");
   });
 });
+
+test("Korean audio and subtitle preferences reach every completion shell", () => {
+  for (const shell of COMPLETION_SHELLS) {
+    expect(renderCompletionScript(shell).match(/\bko\b/g)?.length).toBeGreaterThanOrEqual(2);
+  }
+});

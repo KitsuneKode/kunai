@@ -219,3 +219,17 @@ test("every compact badge fits beside a provider name at the 40-column floor", (
     expect(status.compactBadge.length).toBeLessThanOrEqual(11);
   }
 });
+
+test("a healthy row reports measured resolve time without claiming playback speed", () => {
+  const record = stored("healthy", minutesAgo(1), 0, { medianResolveMs: 1255 });
+  const status = statusOf({ stored: record });
+  expect(status.reason).toBe("median resolve 1.3 s");
+  expect(status.explanation).toContain("median resolve 1.3 s");
+  expect(statusOf({ stored: { ...record, medianResolveMs: 370 } }).reason).toBe(
+    "median resolve 370 ms",
+  );
+  expect(statusOf({ stored: { ...record, medianResolveMs: NaN } }).reason).toBeUndefined();
+  expect(
+    statusOf({ stored: { ...record, status: "down", consecutiveFailures: 5 } }).explanation,
+  ).not.toContain("median resolve");
+});

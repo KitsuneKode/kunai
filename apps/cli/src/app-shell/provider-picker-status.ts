@@ -131,12 +131,17 @@ export function resolveProviderPickerStatus(
       );
     }
     if (!health.streakAgedOut) {
+      const ms = health.stored?.medianResolveMs;
+      const speed =
+        ms && Number.isFinite(ms) && ms > 0
+          ? `median resolve ${ms < 1000 ? ms + " ms" : (ms / 1000).toFixed(1) + " s"}`
+          : null;
       return state(
         "success",
         `healthy · ${age}`,
         "healthy",
-        ["healthy", `last resolve succeeded ${age}`, quarantined],
-        quarantined,
+        ["healthy", `last resolve succeeded ${age}`, speed, quarantined],
+        join([quarantined, speed]) || null,
       );
     }
     // An aged-out streak falls through to the aged evidence copy below: the

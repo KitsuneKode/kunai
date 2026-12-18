@@ -307,6 +307,21 @@ pcall(function()
 	end
 end)
 
+-- "orig" is Kunai's preference, not a language tag in the media. Select an
+-- explicitly marked original before mpv chooses a default dub. Keep manual
+-- track IDs, disabled audio and the next file's selection untouched.
+mp.add_hook("on_preloaded", 50, function()
+	if mp.get_property("options/alang") ~= "orig" or mp.get_property("options/aid") ~= "auto" then
+		return
+	end
+	for _, track in ipairs(mp.get_property_native("track-list", {})) do
+		if track.type == "audio" and track.original and not track.external and not track.commentary then
+			mp.set_property("file-local-options/aid", tostring(track.id))
+			return
+		end
+	end
+end)
+
 mp.register_event("file-loaded", function()
 	mp.set_property("user-data/kunai-loading", "")
 	mp.set_property("user-data/kunai-resume-at", 0)

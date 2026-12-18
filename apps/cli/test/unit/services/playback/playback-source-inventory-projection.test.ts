@@ -669,3 +669,56 @@ test("YouTube qualities share client fallback lanes and retain the selected conn
   });
   expect(view.qualityOptions[1]?.streamIds[0]).toBe("web-248");
 });
+
+test("audio evidence selects its actual stream and keeps per-language labels separate", () => {
+  const view = projectPlaybackSourceInventory({
+    status: "resolved",
+    providerId: "allanime",
+    selectedStreamId: "a",
+    streams: [
+      stream({
+        id: "a",
+        audioLanguages: ["hi"],
+        languageEvidence: [
+          { role: "audio", normalizedLanguage: "hi", nativeLabel: "Hindi" },
+          { role: "audio", normalizedLanguage: "ko", nativeLabel: "Korean" },
+        ],
+      }),
+    ],
+    subtitles: [],
+    trace: trace(),
+    failures: [],
+  });
+  expect(view.languageOptions.find((o) => o.language === "ko")).toMatchObject({
+    state: "selected",
+    nativeLabels: ["Korean"],
+    streamIds: ["a"],
+    restartRequired: false,
+  });
+  expect(view.languageOptions.find((o) => o.language === "hi")).toMatchObject({
+    candidateCount: 1,
+    nativeLabels: ["Hindi"],
+  });
+});
+
+test("a dub switch keeps 4K when available without reordering the provider response", () => {
+  const streams = [
+    stream({ id: "ko-low", qualityRank: 720, audioLanguages: ["ko"] }),
+    stream({ id: "ja-4k", qualityRank: 2160, audioLanguages: ["ja"] }),
+    stream({ id: "ko-4k", qualityRank: 2160, audioLanguages: ["ko"] }),
+  ];
+  const view = projectPlaybackSourceInventory({
+    status: "resolved",
+    providerId: "allanime",
+    selectedStreamId: "ja-4k",
+    streams,
+    subtitles: [],
+    trace: trace(),
+    failures: [],
+  });
+  expect(view.languageOptions.find((o) => o.language === "ko")?.streamIds).toEqual([
+    "ko-4k",
+    "ko-low",
+  ]);
+  expect(streams[0]?.id).toBe("ko-low");
+});

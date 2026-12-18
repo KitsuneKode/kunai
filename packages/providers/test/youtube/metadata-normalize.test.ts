@@ -54,6 +54,35 @@ describe("normalizeYtDlpVideoInfo", () => {
     expect(metadata.subtitles.find((track) => track.language === "en")?.source).toBe("manual");
     expect(metadata.subtitles.find((track) => track.language === "es")?.source).toBe("auto");
   });
+
+  test("extracts alternate audio languages from the same yt-dlp payload without bumping schema", () => {
+    const metadata = normalizeYtDlpVideoInfo(
+      {
+        id: "multiAudio1",
+        title: "Multi Audio",
+        formats: [
+          { format_id: "313", width: 3840, height: 2160, vcodec: "vp9", acodec: "none" },
+          {
+            format_id: "251",
+            vcodec: "none",
+            acodec: "opus",
+            language: "en-US",
+            language_preference: 10,
+          },
+          {
+            format_id: "251-1",
+            vcodec: "none",
+            acodec: "opus",
+            language: "es-419",
+            language_preference: -1,
+          },
+        ],
+      },
+      "multiAudio1",
+    );
+    expect(metadata.schemaVersion).toBe(4);
+    expect(metadata.audioLanguages).toEqual(["en", "es"]);
+  });
 });
 
 describe("parseCachedYoutubeMetadata", () => {
@@ -139,5 +168,21 @@ describe("parseCachedYoutubeMetadata schema drift", () => {
     expect(parsed?.durationSeconds).toBe(754);
     expect(parsed?.publishedAt).toBe("2024-01-15T00:00:00.000Z");
     expect(parsed?.qualities).toHaveLength(1);
+    expect(parsed?.audioLanguages).toBeUndefined();
+  });
+
+  test("a current payload with audioLanguages preserves them without refetching", () => {
+    const current = JSON.stringify({
+      schemaVersion: YOUTUBE_METADATA_SCHEMA_VERSION,
+      videoId: "abc123",
+      qualities: [{ label: "2160p · VP9 · #313", formatId: "313", rank: 2160, hasAudio: false }],
+      audioLanguages: ["en", "es", "ja"],
+      subtitles: [],
+    });
+    expect(parseCachedYoutubeMetadata(current, "abc123")?.audioLanguages).toEqual([
+      "en",
+      "es",
+      "ja",
+    ]);
   });
 });

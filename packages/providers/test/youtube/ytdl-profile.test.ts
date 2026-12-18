@@ -45,4 +45,11 @@ describe("buildYoutubeYtdlProfile", () => {
     expect(profile.formatSelector).toBe("bv*+ba/b/ba");
     expect(profile.cliArgs).toContain("--no-live-from-start");
   });
+
+  test("applies preferred audio language to both VOD and live format selectors", () => {
+    const vod = buildYoutubeYtdlProfile({ qualityLabel: "4K", audioLanguage: "es-419" });
+    expect(vod.formatSelector).toContain("bv*[height<=?2160]+ba[language~='(?i)^es(?:[-_]|$)']/");
+    const live = buildYoutubeYtdlProfile({ isLive: true, audioLanguage: "ja" });
+    expect(live.formatSelector).toBe("bv*+ba[language~='(?i)^ja(?:[-_]|$)']/bv*+ba/b/ba");
+  });
 });

@@ -442,37 +442,36 @@ function projectLanguageOptions(
   const groups = new Map<string, MutableLanguageOption>();
   const streamBySourceId = new Map<string, StreamCandidate>();
 
-  for (const stream of result.streams) {
+  // When switching languages keep the current quality if a matching stream
+  // exists, preserving provider order for all equally suitable candidates.
+  const rank = selectedStream?.qualityRank;
+  const streams = rank
+    ? [...result.streams].sort(
+        (a, b) => Number(b.qualityRank === rank) - Number(a.qualityRank === rank),
+      )
+    : result.streams;
+  for (const stream of streams) {
     if (stream.sourceId && !streamBySourceId.has(stream.sourceId)) {
       streamBySourceId.set(stream.sourceId, stream);
     }
-    for (const language of stream.audioLanguages ?? []) {
-      addLanguageOption(groups, stream, "audio", language);
-    }
-    for (const language of languagesFromEvidence(stream.languageEvidence, "audio")) {
-      addLanguageOption(
-        groups,
-        stream,
-        "audio",
-        language,
-        nativeLanguageLabels(stream.languageEvidence, "audio"),
-      );
-    }
-    if (stream.hardSubLanguage) {
-      addLanguageOption(groups, stream, "hardsub", stream.hardSubLanguage);
-    }
-    for (const language of stream.subtitleLanguages ?? []) {
-      addLanguageOption(groups, stream, "subtitle", language);
-    }
-    for (const role of ["subtitle", "hardsub"] as const) {
-      for (const language of languagesFromEvidence(stream.languageEvidence, role)) {
-        addLanguageOption(
-          groups,
-          stream,
-          role,
-          language,
-          nativeLanguageLabels(stream.languageEvidence, role),
-        );
+    for (const role of ["audio", "hardsub", "subtitle"] as const) {
+      const declared =
+        role === "audio"
+          ? stream.audioLanguages
+          : role === "subtitle"
+            ? stream.subtitleLanguages
+            : [stream.hardSubLanguage];
+      const labels = new Map<string, Set<string>>();
+      for (const tag of declared ?? []) if (tag) labels.set(tag, new Set());
+      for (const item of stream.languageEvidence ?? []) {
+        const tag = item.normalizedLanguage;
+        if (item.role !== role || !tag) continue;
+        const names = labels.get(tag) ?? new Set<string>();
+        if (item.nativeLabel) names.add(item.nativeLabel);
+        labels.set(tag, names);
+      }
+      for (const [language, names] of labels) {
+        addLanguageOption(groups, stream, role, language, [...names]);
       }
     }
   }
@@ -539,10 +538,9 @@ function freezeLanguageOption(
 ): PlaybackLanguageOptionView {
   const selected =
     selectedStream &&
-    ((option.role === "audio" && selectedStream.audioLanguages?.includes(option.language ?? "")) ||
-      (option.role === "hardsub" && selectedStream.hardSubLanguage === option.language) ||
-      (option.role === "subtitle" &&
-        selectedStream.subtitleLanguages?.includes(option.language ?? "")));
+    option.streamIds.has(selectedStream.id) &&
+    (option.role !== "subtitle" ||
+      selectedStream.subtitleLanguages?.includes(option.language ?? ""));
   return {
     ...option,
     state: selected ? "selected" : option.state,

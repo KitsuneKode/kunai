@@ -5,12 +5,13 @@ import {
   configureYoutubeProvider,
   createYoutubeMetadataService,
   parseCachedYoutubeMetadata,
+  YOUTUBE_METADATA_TTL_MS,
   YOUTUBE_METADATA_SCHEMA_VERSION,
 } from "@kunai/providers/youtube";
 import type { YoutubeVideoMetadata } from "@kunai/providers/youtube";
 import { YoutubeMetadataCacheRepository, type KunaiDatabase } from "@kunai/storage";
 
-export const YOUTUBE_METADATA_TTL_MS = 15 * 60 * 1000;
+export { YOUTUBE_METADATA_TTL_MS };
 
 function computeYoutubeConfigFingerprint(meta: KitsuneConfig["youtubeMetadata"]): string {
   const poToken = meta?.poToken ?? "";
