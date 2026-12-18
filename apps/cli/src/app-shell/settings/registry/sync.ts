@@ -1,3 +1,4 @@
+import { TMDB_CONNECT_HINT } from "@/services/sync/auth-contract";
 import { describePauseState, pauseUntil, resolvePauseState } from "@/services/sync/sync-pause";
 import type { SyncAdapter } from "@/services/sync/SyncAdapter";
 import type { ConnectionState, TrackerId } from "@/services/sync/types";
@@ -45,6 +46,7 @@ function capabilitySummary(adapter: SyncAdapter): string {
 function unavailableDetail(ctx: SettingsRegistryContext, tracker: TrackerId): string | null {
   const availability = ctx.sync.authAvailability[tracker];
   if (availability.available) return null;
+  if (tracker === "tmdb") return TMDB_CONNECT_HINT;
   return `unavailable: ${availability.reason}`;
 }
 

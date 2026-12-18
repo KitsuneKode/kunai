@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
 
-import { LEGACY_PUBLIC_TMDB_API_KEY } from "@/services/catalog/tmdb-proxy";
 import {
   resolveAniListAuth,
   resolveTmdbAuth,
@@ -149,16 +148,6 @@ describe("resolveAniListAuth", () => {
 });
 
 describe("resolveTmdbAuth", () => {
-  test("uses the shipped key when no override is set", () => {
-    const resolution = resolveTmdbAuth({});
-
-    expect(resolution.apiKey).toBe(LEGACY_PUBLIC_TMDB_API_KEY);
-    expect(resolution.availability).toEqual({
-      available: true,
-      apiKeySource: "shipped-fallback",
-    });
-  });
-
   test("prefers a valid environment override", () => {
     const resolution = resolveTmdbAuth({ KUNAI_TMDB_API_KEY: "override-key" });
 
@@ -181,8 +170,8 @@ describe("resolveTmdbAuth", () => {
     }
   });
 
-  test("reports missing when there is no override and no shipped key", () => {
-    const resolution = resolveTmdbAuth({}, null);
+  test("requires an explicit application key for sync", () => {
+    const resolution = resolveTmdbAuth({});
 
     expect(resolution.availability).toEqual({ available: false, reason: "api-key-missing" });
     expect(resolution.apiKey).toBeNull();

@@ -173,12 +173,10 @@ export interface ServiceKeysStatus {
 export function describeServiceKeys(status: ServiceKeysStatus): ShellPanelLine {
   const { active, userKeyRejected } = status.tmdb;
   const tmdb = userKeyRejected
-    ? `TMDB rejected your key (401) — using ${active.source === "kunai" ? "Kunai's key" : "the fallback key"} until you fix it in Settings → Accounts`
+    ? "TMDB rejected your key (401) — using keyless mirrors. Check KUNAI_TMDB_API_KEY or Settings → Accounts."
     : active.source === "user"
       ? `TMDB: your ${active.kind === "bearer" ? "read token" : "key"} (${active.origin === "env" ? "KUNAI_TMDB_API_KEY" : "settings"}), direct to TMDB`
-      : active.source === "kunai"
-        ? "TMDB: Kunai's key — add your own free key in Settings → Accounts for independent quota"
-        : "TMDB: no personal or Kunai key — add your own free key in Settings → Accounts";
+      : "TMDB: keyless mirrors — add a key in Settings → Accounts for direct search";
   const subtitles = status.wyzieConfigured
     ? "subtitle search: your Wyzie key"
     : "subtitle search: no Wyzie key (online subtitle search off)";

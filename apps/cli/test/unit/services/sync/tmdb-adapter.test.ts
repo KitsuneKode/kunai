@@ -304,6 +304,22 @@ describe("TmdbAdapter.connect reachability", () => {
     patchTmdb: async () => {},
   } as unknown as SyncTokenStore;
 
+  test("without a key a stored session stays dormant and reconnect sends no requests", async () => {
+    const { calls, fetchImpl } = recordingFetch();
+    const adapter = new TmdbAdapter(connectedTokenStore, "", fetchImpl);
+    await adapter.init();
+    expect(adapter.isConnected()).toBe(false);
+    await adapter.refreshIdentity();
+    expect(await adapter.connect(signal())).toMatchObject({
+      ok: false,
+      error: expect.stringContaining("KUNAI_TMDB_API_KEY"),
+    });
+    expect(calls).toEqual([]);
+    const restored = new TmdbAdapter(connectedTokenStore, "test-key", fetchImpl);
+    await restored.init();
+    expect(restored.isConnected()).toBe(true);
+  });
+
   test("reports an unreachable TMDB instead of hanging", async () => {
     const adapter = new TmdbAdapter(unreachable, "test-key", async () => {
       throw new Error("getaddrinfo ENOTFOUND api.themoviedb.org");

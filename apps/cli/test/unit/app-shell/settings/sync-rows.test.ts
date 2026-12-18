@@ -41,7 +41,7 @@ const availableAuth: SyncAuthAvailability = {
     redirectUri: "http://127.0.0.1:43863/callback",
     clientIdSource: "shipped-default",
   },
-  tmdb: { available: true, apiKeySource: "shipped-fallback" },
+  tmdb: { available: true, apiKeySource: "environment" },
 };
 
 function context(overrides: {
@@ -113,6 +113,14 @@ describe("syncSettingsRows capability truth", () => {
 });
 
 describe("syncSettingsRows connection truth", () => {
+  test("explains how to enable TMDB sync without exposing a credential", () => {
+    const ctx = context({
+      adapters: [adapter("tmdb", { state: "disconnected" }, TMDB_CAPS)],
+      authAvailability: { ...availableAuth, tmdb: { available: false, reason: "api-key-missing" } },
+    });
+    expect(rowById(ctx, "sync:tmdb:status")?.detail).toContain("KUNAI_TMDB_API_KEY");
+  });
+
   test("offers Connect when disconnected and Disconnect when connected", () => {
     const off = rowById(
       context({ adapters: [adapter("anilist", { state: "disconnected" }, ANILIST_CAPS)] }),

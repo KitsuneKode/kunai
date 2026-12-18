@@ -900,7 +900,7 @@ function settingsRegistry(): SettingsRegistryContext {
           redirectUri: SHIPPED_ANILIST_REDIRECT_URI,
           clientIdSource: "shipped-default" as const,
         },
-        tmdb: { available: true as const, apiKeySource: "shipped-fallback" as const },
+        tmdb: { available: true as const, apiKeySource: "environment" as const },
       },
       status: {
         connected: 0,

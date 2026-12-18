@@ -95,17 +95,17 @@
         ".next/**",
         "!.next/cache/**"
       ],
-      "env": ["KUNAI_BUILD_ANALYZE", "KUNAI_TMDB_BUILD_KEY"]
+      "env": ["KUNAI_BUILD_ANALYZE"]
     },
     "build:binary:host": {
       "dependsOn": ["^typecheck", "typecheck"],
       "outputs": ["dist/bin/kunai-*", "dist/bin/SHA256SUMS", "dist/bin/SHA256SUMS.archives", "dist/bin/*.meta.json"],
-      "env": ["KUNAI_BUILD_ANALYZE", "KUNAI_TMDB_BUILD_KEY"]
+      "env": ["KUNAI_BUILD_ANALYZE"]
     },
     "build:binaries": {
       "dependsOn": ["^typecheck", "typecheck"],
       "outputs": ["dist/bin/**"],
-      "env": ["KUNAI_BUILD_ANALYZE", "KUNAI_TMDB_BUILD_KEY", "KUNAI_SMOKE_RELEASE_KEY_SPKI"],
+      "env": ["KUNAI_BUILD_ANALYZE", "KUNAI_SMOKE_RELEASE_KEY_SPKI"],
       "passThroughEnv": ["GITHUB_WORKFLOW"]
     },
     "check": {

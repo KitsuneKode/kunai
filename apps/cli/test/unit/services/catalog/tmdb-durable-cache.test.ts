@@ -149,7 +149,7 @@ describe("TMDB last-known-good for series structure", () => {
     serve(() => Response.json(show));
     await fetchTmdbJsonCached("/tv/2316");
     clearTmdbSessionCache();
-    serve(() => new Response("{}", { status: 404 }));
+    serve(() => Response.json({}, { status: 404 }));
     await expect(fetchTmdbJsonCached("/tv/2316")).rejects.toThrow("404");
   });
 

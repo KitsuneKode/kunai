@@ -3,6 +3,7 @@ import { openExternalUrl } from "@/infra/shell/open-external-url";
 import { classifyTmdbCredential } from "@/services/catalog/tmdb-proxy";
 
 import type { SyncTokenStore } from "../persistence/SyncTokenStore";
+import { TMDB_CONNECT_HINT } from "./auth-contract";
 import type { TrackerOperation } from "./operations";
 import { TrackerRateLimiter } from "./rate-limit";
 import { outcomeForAbortedRequest, startRequestDeadline } from "./request-deadline";
@@ -144,6 +145,8 @@ export class TmdbAdapter implements SyncAdapter {
   }
 
   async init(): Promise<void> {
+    // Keep a saved session dormant while its application key is unavailable.
+    if (!this.apiKey) return;
     const tokens = await this.tokenStore.load();
     if (tokens.tmdb) {
       this.sessionId = tokens.tmdb.sessionId;
@@ -190,6 +193,7 @@ export class TmdbAdapter implements SyncAdapter {
   }
 
   async connect({ signal, onPrompt }: SyncConnectOptions): Promise<SyncResult> {
+    if (!this.apiKey) return { ok: false, error: TMDB_CONNECT_HINT };
     try {
       let tokenRes: Response;
       try {

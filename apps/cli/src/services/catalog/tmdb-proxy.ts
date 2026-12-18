@@ -30,29 +30,10 @@ export const TMDB_DIRECT_BASE = "https://api.themoviedb.org/3";
  * still resolves to CloudFront. Same API key, same payloads.
  */
 export const TMDB_ALT_BASE = "https://api.tmdb.org/3";
-/**
- * Borrowed public TMDB key (the luffy reference project's). It is not Kunai's:
- * its owner can revoke it at any time, which would take direct-TMDB search,
- * trending and recommendations down for every install at once. Kept only as
- * the last resort until a Kunai key is injected at build time.
- */
-export const LEGACY_PUBLIC_TMDB_API_KEY: string | null = "653bb8af90162bd98fc7ee32bcbbfb3d";
-
-/**
- * Which TMDB credential direct requests use, in order:
- * 1. The user's own key: `KUNAI_TMDB_API_KEY`, else the `tmdbApiKey` setting
- *    (kept in the OS credential vault). Their own quota and terms, and it
- *    sends requests to TMDB itself first — nothing in between depends on Kunai.
- * 2. `KUNAI_BUNDLED_TMDB_API_KEY` — Kunai's key, inlined at release build time
- *    when CI provides `KUNAI_TMDB_BUILD_KEY` (see `RELEASE_DEFINE`).
- * 3. The legacy borrowed key, while it remains shipped.
- *
- * A user key TMDB rejects (401) is set aside for {@link USER_KEY_REJECTED_RETRY_MS}
- * and the shipped key serves meanwhile, so a typo never takes the catalog down.
- */
+/** Only runtime user credentials may authorize direct catalog requests. */
 export interface TmdbApiKeyResolution {
   readonly key: string;
-  readonly source: "user" | "kunai" | "legacy" | "none";
+  readonly source: "user" | "none";
   /** v3 keys ride in the `api_key` query; v4 read tokens in `Authorization`. */
   readonly kind: TmdbCredentialKind;
   /** Where a user key came from. */
@@ -102,22 +83,6 @@ export function resolveTmdbApiKey(
       origin: fromEnv ? "env" : "settings",
     };
   }
-  return shippedTmdbApiKey();
-}
-
-/**
- * The key Kunai itself ships: the build-time Kunai key, else the legacy key
- * while it remains here. The nullable seam is deliberate: retiring the legacy
- * key is changing the constant above to `null`; the routing below already
- * understands the resulting `none` credential instead of treating an empty key as real.
- */
-export function shippedTmdbApiKey(
-  legacyKey: string | null = LEGACY_PUBLIC_TMDB_API_KEY,
-): TmdbApiKeyResolution {
-  const bundled = process.env.KUNAI_BUNDLED_TMDB_API_KEY?.trim();
-  if (bundled) return { key: bundled, source: "kunai", kind: classifyTmdbCredential(bundled) };
-  const legacy = legacyKey?.trim();
-  if (legacy) return { key: legacy, source: "legacy", kind: "api-key" };
   return { key: "", source: "none", kind: "api-key" };
 }
 
@@ -166,12 +131,6 @@ const TMDB_PROXY_HOSTS: readonly TmdbHost[] = TMDB_CATALOG_MIRROR_BASES.map((bas
 const TMDB_DIRECT_HOST: TmdbHost = { base: TMDB_DIRECT_BASE, needsApiKey: true };
 const TMDB_ALT_HOST: TmdbHost = { base: TMDB_ALT_BASE, needsApiKey: true };
 
-const TMDB_KEYLESS_FIRST: readonly TmdbHost[] = [
-  ...TMDB_PROXY_HOSTS,
-  TMDB_DIRECT_HOST,
-  TMDB_ALT_HOST,
-];
-/** With a real key (the user's or Kunai's bundled key), TMDB itself is asked first. */
 const TMDB_DIRECT_FIRST: readonly TmdbHost[] = [
   TMDB_DIRECT_HOST,
   TMDB_ALT_HOST,
@@ -179,8 +138,7 @@ const TMDB_DIRECT_FIRST: readonly TmdbHost[] = [
 ];
 
 function tmdbHostOrder(resolveCredential: () => TmdbApiKeyResolution): readonly TmdbHost[] {
-  const source = resolveCredential().source;
-  return source === "user" || source === "kunai" ? TMDB_DIRECT_FIRST : TMDB_KEYLESS_FIRST;
+  return resolveCredential().key ? TMDB_DIRECT_FIRST : TMDB_PROXY_HOSTS;
 }
 
 /** A keyed host answered 401: the credential, not the request, was refused. */
@@ -504,11 +462,8 @@ function probeHost(
   const byWindow = [...probeable].sort(
     (left, right) => (hostRetryAfter.get(left.base) ?? 0) - (hostRetryAfter.get(right.base) ?? 0),
   );
-  if (preferDirect && credentialKey !== "") {
-    const direct = byWindow.find((host) => host.needsApiKey);
-    if (direct) return direct;
-  }
-  return byWindow[0];
+  const keyed = preferDirect && credentialKey !== "";
+  return byWindow.find((host) => host.needsApiKey === keyed) ?? byWindow[0];
 }
 
 /**
@@ -540,9 +495,7 @@ export async function fetchTmdbJsonWithFallback(
   let mirrorWaitMs = 0;
   let lastError: Error | null = null;
 
-  const hosts = tmdbHostOrder(resolveCredential).filter(
-    (host) => !host.needsApiKey || resolveCredential().key !== "",
-  );
+  const hosts = tmdbHostOrder(resolveCredential);
   const resting = (host: TmdbHost) => now < (rateLimitedUntil.get(host.base) ?? 0);
   const eligible = hosts.filter(
     (host) => now >= (hostRetryAfter.get(host.base) ?? 0) && !resting(host),
@@ -553,7 +506,7 @@ export async function fetchTmdbJsonWithFallback(
     // Half-open: every host is inside its breaker window. One request probes
     // a host; concurrent requests fail fast instead of each sending their own
     // probe. A credential prefers the direct host, unless the previous probe
-    // was a direct host that failed; then the earliest window is used so a
+    // was a direct host that failed. Prefer a different route then so a
     // recovered mirror can answer. A rate-limited host keeps its rest.
     const probeable = hosts.filter((host) => !resting(host));
     if (probeable.length === 0) throw new Error("TMDB hosts rate limited");
@@ -582,9 +535,6 @@ export async function fetchTmdbJsonWithFallback(
   try {
     for (const host of candidates) {
       if (host.needsApiKey && resolveCredential().key === "") continue;
-      // Skip a keyed host only while it would send the refused credential. A
-      // refused user key is set aside below, so the next keyed host retries
-      // with the shipped key instead of being skipped.
       if (host.needsApiKey && refusedKey !== null && resolveCredential().key === refusedKey) {
         continue;
       }
@@ -618,9 +568,7 @@ export async function fetchTmdbJsonWithFallback(
         });
         if (kind === "caller-abort") throw normalizedError;
         if (kind === "credential-rejected" && error instanceof TmdbCredentialRejectedError) {
-          // The host answered, so its breaker closes. A bad key is not the
-          // request's answer: keyless mirrors can still serve it, and a user
-          // key is set aside so the shipped key serves until it is fixed.
+          // A rejected credential still leaves the keyless mirrors available.
           hostRetryAfter.delete(host.base);
           nextHalfOpenProbeAt = 0;
           refusedKey = error.credential.key;
