@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-17T18:42:00Z"
+lastReviewed: "2026-12-18T05:40:56Z"
 ---
 
 # mpv in-process stream reconnect (persistent session)
@@ -173,9 +173,10 @@ for subtitle bookkeeping.
   streams, Kunai leaves backend selection to mpv. It omits FFmpeg reconnect
   hints on curl-default builds, even if a user later selects FFmpeg in
   `mpv.conf`. Other builds and failed probes keep the existing retry settings.
-  For addon files, Kunai disables curl locally unless the probe reports
-  a build without the option so FFmpeg can enforce its redirect limit. Both paths retain the
-  local HLS protocol whitelist and the watchdog described above.
+  For [addon files](./features/stremio-addons.md), Kunai disables curl for
+  that file so FFmpeg can enforce its redirect limit. It omits the flag on
+  builds known to lack the option. Both paths retain the local HLS protocol
+  whitelist and the watchdog described above.
 - **`keep-open=always`** is **not** used: it can suppress `end-file` and break autoplay/session hand-off. Reconnect is explicit IPC instead.
 
 ## Generations and stale work
