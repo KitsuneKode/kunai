@@ -37,7 +37,9 @@ and can fall back to the mirrors. If TMDB rejects your key, Kunai sets it
 aside for ten minutes or until you change it.
 
 TMDB account sync requires `KUNAI_TMDB_API_KEY` at startup. The key in
-Settings is for catalog lookups only. If your previous session used a
+Settings is for catalog lookups only. Without a startup key, queued changes
+wait until you restore the key and restart Kunai. You can still disconnect
+locally from the Sync menu. If your previous session used a
 different application key, reconnect your account.
 
 Credentials are never sent to the mirrors. A v3 `api_key` query value or a v4

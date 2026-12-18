@@ -1,16 +1,16 @@
 import { describe, expect, test } from "bun:test";
 
-import type { SyncTokenStore } from "@/services/persistence/SyncTokenStore";
+import type { TmdbTokens } from "@/services/persistence/SyncTokenStore";
 import { TmdbAdapter } from "@/services/sync/TmdbAdapter";
 
-const tokenStore = { load: async () => ({}) } as unknown as SyncTokenStore;
+const tokenStore = { load: async () => ({}), patchTmdb: async () => {} };
 
 const connectedTokenStore = {
   load: async () => ({
     tmdb: { sessionId: "session-1", accountId: "12345", username: "kitsune" },
   }),
   patchTmdb: async () => {},
-} as unknown as SyncTokenStore;
+};
 
 const movieTarget = { tracker: "tmdb", tmdbId: 550, mediaKind: "movie" } as const;
 const seriesTarget = { tracker: "tmdb", tmdbId: 1396, mediaKind: "series" } as const;
@@ -220,13 +220,13 @@ describe("TmdbAdapter.disconnect", () => {
  */
 describe("TmdbAdapter.refreshIdentity", () => {
   function legacyStore() {
-    const patched: unknown[] = [];
+    const patched: (TmdbTokens | undefined)[] = [];
     const store = {
       load: async () => ({ tmdb: { sessionId: "session-1", accountId: "kitsune" } }),
-      patchTmdb: async (data: unknown) => {
+      patchTmdb: async (data: TmdbTokens | undefined) => {
         patched.push(data);
       },
-    } as unknown as SyncTokenStore;
+    };
     return { patched, store };
   }
 
@@ -302,13 +302,14 @@ describe("TmdbAdapter.connect reachability", () => {
   const unreachable = {
     load: async () => ({}),
     patchTmdb: async () => {},
-  } as unknown as SyncTokenStore;
+  };
 
   test("without a key a stored session stays dormant and reconnect sends no requests", async () => {
     const { calls, fetchImpl } = recordingFetch();
     const adapter = new TmdbAdapter(connectedTokenStore, "", fetchImpl);
     await adapter.init();
     expect(adapter.isConnected()).toBe(false);
+    expect(adapter.getConnection()).toEqual({ state: "unavailable", savedSession: true });
     await adapter.refreshIdentity();
     expect(await adapter.connect(signal())).toMatchObject({
       ok: false,
@@ -318,6 +319,26 @@ describe("TmdbAdapter.connect reachability", () => {
     const restored = new TmdbAdapter(connectedTokenStore, "test-key", fetchImpl);
     await restored.init();
     expect(restored.isConnected()).toBe(true);
+  });
+
+  test("a dormant session can be removed locally without contacting TMDB", async () => {
+    const { calls, fetchImpl } = recordingFetch();
+    let removed = false;
+    const store = {
+      load: async () => (removed ? {} : connectedTokenStore.load()),
+      patchTmdb: async (value: TmdbTokens | undefined) => {
+        removed = value === undefined;
+      },
+    };
+    const adapter = new TmdbAdapter(store, "", fetchImpl);
+    await adapter.init();
+    expect(adapter.getConnection()).toEqual({ state: "unavailable", savedSession: true });
+    await adapter.disconnect();
+    expect(adapter.getConnection()).toEqual({ state: "unavailable", savedSession: false });
+    const restored = new TmdbAdapter(store, "test-key", fetchImpl);
+    await restored.init();
+    expect(restored.isConnected()).toBe(false);
+    expect(calls).toEqual([]);
   });
 
   test("reports an unreachable TMDB instead of hanging", async () => {

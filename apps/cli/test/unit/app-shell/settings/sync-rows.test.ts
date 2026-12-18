@@ -163,6 +163,21 @@ describe("syncSettingsRows connection truth", () => {
    * The only input to whether Connect is offerable is the resolved availability.
    * Settings must never re-derive it from the environment.
    */
+  test("a missing key still offers local disconnect for a saved TMDB link", () => {
+    for (const savedSession of [true, false]) {
+      const ctx = context({
+        adapters: [adapter("tmdb", { state: "unavailable", savedSession }, TMDB_CAPS)],
+        authAvailability: {
+          ...availableAuth,
+          tmdb: { available: false, reason: "api-key-missing" },
+        },
+      });
+      const action = rowById(ctx, "sync:tmdb:connection");
+      expect(action?.label).toBe(savedSession ? "Disconnect TMDB" : "Connect TMDB");
+      if (savedSession) expect(action?.detail).toContain("locally");
+    }
+  });
+
   test("reports an unavailable tracker with its bounded reason", () => {
     const ctx = context({
       adapters: [adapter("anilist", { state: "disconnected" }, ANILIST_CAPS)],

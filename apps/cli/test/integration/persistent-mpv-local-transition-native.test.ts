@@ -206,7 +206,8 @@ for (const [startsExceptional, baseline] of [
       await Bun.write(mediaPath, pcmWav(1_000, 440));
       // Real Kunai options are constructed for remote hosts. Only transport is
       // redirected, before opening: no DNS, provider or certificate fixture.
-      // file-loaded observes mpv's effective option while that file is active.
+      // Block playback while sampling both sets of file-local options. A queued
+      // file-loaded callback can run across EOF and observe restored defaults.
       const luaString = (value: string) =>
         `"${value.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
       await Bun.write(
@@ -215,7 +216,7 @@ for (const [startsExceptional, baseline] of [
       mp.add_hook("on_load", 1, function()
         mp.set_property("stream-open-filename", ${luaString(mediaPath)})
       end)
-      mp.register_event("file-loaded", function()
+      mp.add_hook("on_preloaded", 50, function()
         local file = assert(io.open(${luaString(observationsPath)}, "a"))
         file:write(mp.get_property("options/tls-verify") .. "\\n")
         file:close()

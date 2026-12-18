@@ -171,7 +171,9 @@ nothing useful to say about why. The redirect URI must be `http`, a loopback
 host, an explicit port, and exactly `/callback`.
 
 **TMDB** sync requires `KUNAI_TMDB_API_KEY` at startup. With it unset or
-invalid, Connect is unavailable and saved sessions stay on disk. Changing the
+invalid, queued writes stay pending without spending attempts. Restoring the key
+at startup resumes delivery when the next retry falls due. Saved sessions can
+still be disconnected locally through Settings or the sync menu. Changing the
 application key can require reconnecting. Catalog requests use the environment
 key first, then the catalog-only **TMDB key** in Settings → Accounts. Both
 accept a v3 API key or v4 read access token. Without a key, or during the

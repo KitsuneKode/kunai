@@ -560,6 +560,46 @@ describe("SyncService drain", () => {
     expect(summary.released).toBe(1);
   });
 
+  test("missing startup credentials hold writes until a keyed restart without reauth", async () => {
+    const repo = outbox();
+    const tmdb = adapter("tmdb", () => syncNeedsReauth("not-connected"));
+    const anilist = adapter("anilist");
+    const config = configPort();
+    const service = createSyncService({
+      adapters: [
+        {
+          ...tmdb.adapter,
+          isConnected: () => false,
+          getConnection: () => ({ state: "unavailable", savedSession: true }),
+        },
+        anilist.adapter,
+      ],
+      outbox: repo,
+      config,
+    });
+    seedOperation(repo, {
+      ...anilistFavourite,
+      target: { tracker: "tmdb", tmdbId: 550, mediaKind: "movie" },
+    });
+    seedOperation(repo, anilistFavourite);
+    expect(await service.drain()).toMatchObject({ released: 1, succeeded: 1 });
+    expect(tmdb.calls).toHaveLength(0);
+    expect(repo.counts()).toMatchObject({ pending: 1, needsReauth: 0 });
+    expect((await service.drain()).claimed).toBe(0);
+    await service.shutdown();
+
+    const restored = adapter("tmdb");
+    const restarted = createSyncService({
+      adapters: [restored.adapter],
+      outbox: repo,
+      config,
+      now: () => new Date(Date.now() + 61_000),
+    });
+    expect((await restarted.drain()).succeeded).toBe(1);
+    expect(restored.calls).toHaveLength(1);
+    expect(repo.counts().pending).toBe(0);
+  });
+
   /** A disabled tracker parks work; it must not burn the retry budget. */
   test("a disabled tracker leaves attempts unchanged", async () => {
     const repo = outbox();
