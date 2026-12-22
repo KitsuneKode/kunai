@@ -4,6 +4,8 @@ import {
   buildRandomResultBundle,
   buildRandomResultTray,
   buildStratifiedRandomPool,
+  loadRandomResults,
+  loadSurpriseResults,
   pickSurpriseCandidate,
 } from "@/app/discover/random-results";
 import type { SearchResult } from "@/domain/types";
@@ -107,6 +109,34 @@ test("pickSurpriseCandidate prefers poster-backed picks", () => {
   ];
 
   expect(pickSurpriseCandidate(pool, () => 0)?.title).toBe("Poster pick");
+});
+
+test("loadRandomResults and loadSurpriseResults report network failures with next steps", async () => {
+  const fakeContainer = {
+    stateManager: { getState: () => ({ mode: "series" }) },
+    config: { discoverItemLimit: 12 },
+  } as unknown as Parameters<typeof loadRandomResults>[0];
+  const failing = async () => {
+    throw new Error("ENETUNREACH");
+  };
+
+  const randomBundle = await loadRandomResults(fakeContainer, {
+    loaders: { loadTrending: failing, loadDiscover: failing, loadSurprise: failing },
+  });
+  expect(randomBundle.results).toHaveLength(0);
+  expect(randomBundle.subtitle).toBe("Random unavailable");
+  expect(randomBundle.errorMessage).toContain("ENETUNREACH");
+  expect(randomBundle.errorMessage).toContain("/random");
+  expect(randomBundle.errorMessage).toContain("/library");
+
+  const surpriseBundle = await loadSurpriseResults(fakeContainer, {
+    loaders: { loadTrending: failing, loadSurprise: failing },
+  });
+  expect(surpriseBundle.results).toHaveLength(0);
+  expect(surpriseBundle.subtitle).toBe("Surprise unavailable");
+  expect(surpriseBundle.errorMessage).toContain("ENETUNREACH");
+  expect(surpriseBundle.errorMessage).toContain("/surprise");
+  expect(surpriseBundle.errorMessage).toContain("/library");
 });
 
 test("a configured tray size is honoured instead of the old hard five-item clamp", () => {

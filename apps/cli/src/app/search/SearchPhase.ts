@@ -398,7 +398,12 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
           // Startup picks are MOUNTED, not awaited, like the calendar: Browse
           // opens with a live field and loads them underneath.
           if (pendingInitialRoute === "recommendation") startupPicks = true;
-          else routeSubtitle = await loadSearchRoute(pendingInitialRoute, context);
+          else {
+            const loaded = await loadSearchRoute(pendingInitialRoute, context);
+            routeSubtitle = loaded.subtitle;
+            pendingSearchEmptyMessage = loaded.emptyMessage;
+            initialSearchError = loaded.errorMessage;
+          }
           syncBrowseQueryDraft();
           pendingInitialRoute = undefined;
           continue;
@@ -1290,7 +1295,10 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
           }
 
           if (outcome.action === "recommendation") {
-            routeSubtitle = await loadSearchRoute("recommendation", context);
+            const loaded = await loadSearchRoute("recommendation", context);
+            routeSubtitle = loaded.subtitle;
+            pendingSearchEmptyMessage = loaded.emptyMessage;
+            initialSearchError = loaded.errorMessage;
             syncBrowseQueryDraft();
             continue;
           }
@@ -1305,7 +1313,10 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
             outcome.action === "random" ||
             outcome.action === "surprise"
           ) {
-            routeSubtitle = await loadSearchRoute(outcome.action, context);
+            const loaded = await loadSearchRoute(outcome.action, context);
+            routeSubtitle = loaded.subtitle;
+            pendingSearchEmptyMessage = loaded.emptyMessage;
+            initialSearchError = loaded.errorMessage;
             syncBrowseQueryDraft();
             continue;
           }
@@ -1401,7 +1412,7 @@ async function loadSearchRoute(
   // loads under its own surface (see `beginCalendarRoute`).
   route: Exclude<NonNullable<SearchPhaseInput["initialRoute"]>, "history" | CalendarStartupRoute>,
   context: PhaseContext,
-): Promise<string | undefined> {
+): Promise<{ subtitle?: string; emptyMessage?: string; errorMessage?: string }> {
   const { container } = context;
   const { stateManager, diagnosticsService, logger } = container;
   stateManager.dispatch({ type: "SET_SEARCH_QUERY", query: "" });
@@ -1429,8 +1440,16 @@ async function loadSearchRoute(
           : await loadDiscoverResults(container);
 
   const results = [...bundle.results];
+  const errorMessage =
+    results.length === 0 && "errorMessage" in bundle && typeof bundle.errorMessage === "string"
+      ? bundle.errorMessage
+      : undefined;
+  const emptyMessage =
+    results.length === 0 && "emptyMessage" in bundle && typeof bundle.emptyMessage === "string"
+      ? bundle.emptyMessage
+      : undefined;
   stateManager.dispatch({ type: "SET_SEARCH_RESULTS", results });
-  stateManager.dispatch({ type: "SET_SEARCH_STATE", state: "ready" });
+  stateManager.dispatch({ type: "SET_SEARCH_STATE", state: errorMessage ? "error" : "ready" });
   if (results.length > 0) {
     stateManager.dispatch({ type: "SELECT_RESULT", index: 0 });
   }
@@ -1443,10 +1462,10 @@ async function loadSearchRoute(
   diagnosticsService.record(
     buildSearchDiagnosticEvent({
       operation: "search.route.loaded",
-      status: "succeeded",
-      severity: "healthy",
-      recommendedAction: "none",
-      message: "Search route loaded",
+      status: errorMessage ? "failed" : "succeeded",
+      severity: errorMessage ? "recoverable" : "healthy",
+      recommendedAction: errorMessage ? "retry" : "none",
+      message: errorMessage ?? "Search route loaded",
       context: {
         route,
         mode,
@@ -1455,7 +1474,12 @@ async function loadSearchRoute(
     }),
   );
 
-  return "subtitle" in bundle && typeof bundle.subtitle === "string" ? bundle.subtitle : undefined;
+  return {
+    subtitle:
+      "subtitle" in bundle && typeof bundle.subtitle === "string" ? bundle.subtitle : undefined,
+    emptyMessage,
+    errorMessage,
+  };
 }
 
 async function chooseSearchFilterChip(
