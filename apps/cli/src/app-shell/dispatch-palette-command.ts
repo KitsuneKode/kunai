@@ -108,20 +108,11 @@ async function routeNotificationsInbox(
   if (!container.featureFlags.attentionInbox) {
     container.stateManager.dispatch({
       type: "SET_PLAYBACK_FEEDBACK",
-      note: "Attention inbox is disabled.",
+      note: "Notifications are turned off.",
     });
     return "handled";
   }
-  const { outcome } = await workflows.openNotifications(container);
-  if (outcome?.kind === "playback") {
-    return {
-      type: "history-entry",
-      title: outcome.title,
-      episode: outcome.episode,
-    };
-  }
-  // "details" outcomes are already staged for browse-shell's subscriber by the
-  // row executor; there is nothing left for this route to do.
+  await workflows.openOverlay(container, { type: "notifications" });
   return "handled";
 }
 

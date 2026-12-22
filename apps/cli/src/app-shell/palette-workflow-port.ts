@@ -1,6 +1,6 @@
 import type { Container } from "@/container";
 
-import type { NotificationOverlayOutcome, RootOwnedOverlay } from "./root-overlay-bridge";
+import type { RootOwnedOverlay } from "./root-overlay-bridge";
 import type { QueuePlaybackLaunch } from "./root-queue-bridge";
 import type { ShellAction } from "./types";
 import type { ShellWorkflowResult } from "./workflows/shell-workflows";
@@ -16,10 +16,7 @@ export type PaletteWorkflowLoaders = {
     Pick<typeof import("./workflows/first-run"), "openMachineCheck">
   >;
   readonly loadOverlayBridge: () => Promise<
-    Pick<
-      typeof import("./root-overlay-bridge"),
-      "openDiagnosticsOverlay" | "openNotificationsOverlay" | "openRootOwnedOverlay"
-    >
+    Pick<typeof import("./root-overlay-bridge"), "openDiagnosticsOverlay" | "openRootOwnedOverlay">
   >;
   readonly loadQueueBridge: () => Promise<
     Pick<typeof import("./root-queue-bridge"), "waitForRootQueueSelection">
@@ -51,9 +48,6 @@ export interface PaletteWorkflowPort {
   runAction(action: ShellAction, container: Container): Promise<ShellWorkflowResult>;
   openOverlay(container: Container, overlay: RootOwnedOverlay): Promise<void>;
   openDiagnostics(container: Container, source: string): Promise<void>;
-  openNotifications(container: Container): Promise<{
-    readonly outcome: NotificationOverlayOutcome | null;
-  }>;
   waitForQueueSelection(): Promise<QueuePlaybackLaunch | null>;
 }
 
@@ -80,10 +74,6 @@ export function createPaletteWorkflowPort(
     async openDiagnostics(container, source) {
       const { openDiagnosticsOverlay } = await resolved.loadOverlayBridge();
       await openDiagnosticsOverlay(container, source);
-    },
-    async openNotifications(container) {
-      const { openNotificationsOverlay } = await resolved.loadOverlayBridge();
-      return openNotificationsOverlay(container);
     },
     async waitForQueueSelection() {
       const { waitForRootQueueSelection } = await resolved.loadQueueBridge();
