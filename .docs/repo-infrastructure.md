@@ -315,7 +315,7 @@ missing one fails the release. AOT builds also leave out the parts of Bun that
 Kunai never calls (`UNUSED_BUN_FEATURES`): a call to one throws
 `ERR_FEATURE_REMOVED`, in release binaries only, so
 `removed-bun-features.test.ts` rejects such code. They lay startup code out by
-`scripts/startup.aot-order`; run `bun run build:startup-order` after a change to
+`apps/cli/scripts/startup.aot-order`; run `bun run build:startup-order` after a change to
 what a launch loads. On Linux x64 an AOT build starts in under half
 the time of a bytecode one, a quarter of a plain one, and uses less than half
 the memory. A Linux or macOS target compiled elsewhere carries JSC bytecode
