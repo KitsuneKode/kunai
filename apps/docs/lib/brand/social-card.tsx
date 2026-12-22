@@ -7,16 +7,27 @@ export const SOCIAL_SIZE = { width: 1200, height: 630 } as const;
 
 const DISPLAY = Uint8Array.from(Buffer.from(socialAssets.font, "base64")).buffer;
 
-/** The longest line that still fits at each size, largest first. */
-const HEADLINE_SIZES = [
-  { upTo: 13, px: 108 },
-  { upTo: 17, px: 88 },
-  { upTo: 22, px: 68 },
-] as const;
+/** The card's width inside its side padding. */
+const TEXT_WIDTH = 1200 - 2 * 64;
+const LARGEST = 108;
 
+/**
+ * How wide Dela Gothic One sets a letter, in em, rounded up per group.
+ * Anything not listed, such as a kanji or an emoji, is allowed the widest.
+ */
+function letterWidth(letter: string): number {
+  if (/[\s.,:;!'’|()[\]ijlI]/.test(letter)) return 0.67;
+  if (/[a-ln-vx-z-]/.test(letter)) return 0.76;
+  if (/[A-LN-VX-Z0-9&?…]/.test(letter)) return 0.97;
+  return 1.12;
+}
+
+/** The largest size at which every line stays inside the card. */
 export function headlineSize(lines: readonly string[]): number {
-  const longest = Math.max(...lines.map((line) => line.length));
-  return HEADLINE_SIZES.find((size) => longest <= size.upTo)?.px ?? 56;
+  const widest = Math.max(
+    ...lines.map((line) => [...line].reduce((sum, letter) => sum + letterWidth(letter), 0)),
+  );
+  return Math.min(LARGEST, Math.floor(TEXT_WIDTH / widest));
 }
 
 type SocialCard = {

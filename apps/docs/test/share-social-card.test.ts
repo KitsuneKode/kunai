@@ -120,20 +120,27 @@ describe("share presentation is shared with the landing page", () => {
     expect(decodePlaybackTargetWebCode("not-a-real-code")).toBeNull();
   });
 
-  test("says the second a link opens at, and stays quiet when it opens at the start", () => {
+  test("says the second a link opens at, and stays quiet when it names none", () => {
     expect(startFor({ ...ref, startSeconds: 83 })).toBe("from 1:23");
     expect(startFor({ ...ref, startSeconds: 3725 })).toBe("from 1:02:05");
-    expect(startFor({ ...ref, startSeconds: 0 })).toBeNull();
+    expect(startFor({ ...ref, startSeconds: 0 })).toBe("from the start");
     expect(startFor(ref)).toBeNull();
   });
 });
 
 describe("headlineSize", () => {
-  test("a longer line is set smaller, so it never leaves the card", () => {
-    // Dela Gothic averages about 0.62 em a letter; the card has 1072 px for text.
-    for (const length of [4, 13, 14, 17, 18, 22]) {
-      expect(headlineSize(["x".repeat(length)]) * 0.7 * length).toBeLessThan(1072);
+  test("even the widest letters stay inside the card", () => {
+    // Dela Gothic One sets W at 1.1 em; the card has 1072 px for text.
+    for (const length of [1, 4, 10, 13, 17, 22]) {
+      expect(headlineSize(["W".repeat(length)]) * 1.1 * length).toBeLessThanOrEqual(1072);
     }
-    expect(headlineSize(["Dune"])).toBeGreaterThan(headlineSize(["Attack on Titan The"]));
+  });
+
+  test("the longest line sets the size, and a short title is not shrunk", () => {
+    expect(headlineSize(["Dune"])).toBe(108);
+    expect(headlineSize(["Dune", "Attack on Titan The"])).toBe(
+      headlineSize(["Attack on Titan The"]),
+    );
+    expect(headlineSize(["Attack on Titan The"])).toBeLessThan(108);
   });
 });

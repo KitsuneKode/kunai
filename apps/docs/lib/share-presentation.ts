@@ -25,10 +25,16 @@ export function positionFor(ref: PlaybackTargetRef): string {
   return ref.kind === "movie" ? "Film" : ref.kind === "video" ? "Video" : "Series";
 }
 
-/** The second the link opens at, or nothing when it opens at the start. */
+/**
+ * The second the link opens at, or nothing when it does not name one.
+ *
+ * Zero is named on purpose: such a link starts over, where a link without a
+ * time picks up from the reader's own history.
+ */
 export function startFor(ref: PlaybackTargetRef): string | null {
-  const seconds = Math.floor(ref.startSeconds ?? 0);
-  if (seconds <= 0) return null;
+  if (ref.startSeconds === undefined) return null;
+  const seconds = Math.floor(ref.startSeconds);
+  if (seconds <= 0) return "from the start";
   const pad = (value: number) => String(value).padStart(2, "0");
   const [h, m, s] = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60];
   return `from ${h > 0 ? `${h}:${pad(m)}` : m}:${pad(s)}`;

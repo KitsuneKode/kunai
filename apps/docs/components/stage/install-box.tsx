@@ -19,25 +19,27 @@ const no = () => false;
 /**
  * The install command, and the one thing this site wants a visitor to do.
  *
- * Both commands are in the served HTML so a reader without JavaScript, and a
- * crawler, can still get either one.
+ * Both commands are in the served HTML, and the stylesheet shows both when
+ * scripts are off, so every reader can get either one.
  */
 export function InstallBox({ id }: { readonly id?: string }) {
   const windows = useSyncExternalStore(never, isWindows, no);
   const phone = useSyncExternalStore(never, isPhone, no);
   const [chosen, setChosen] = useState<System | null>(null);
-  const [status, setStatus] = useState<"idle" | "copied" | "selected">("idle");
+  /** Which command was taken, so switching systems never says "Copied" for the other one. */
+  const [taken, setTaken] = useState<{ system: System; how: "copied" | "selected" } | null>(null);
   const timer = useRef<number | undefined>(undefined);
   const command = useRef<HTMLElement>(null);
   const system: System = chosen ?? (windows ? "windows" : "unix");
+  const status = taken?.system === system ? taken.how : "idle";
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
   const copy = async () => {
-    const show = (next: "copied" | "selected") => {
-      setStatus(next);
+    const show = (how: "copied" | "selected") => {
+      setTaken({ system, how });
       window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => setStatus("idle"), 2200);
+      timer.current = window.setTimeout(() => setTaken(null), 2200);
     };
     const copied = await copyAndAnnounce(homeHero.installCommands[system], "install", {
       writeText: (value) => navigator.clipboard.writeText(value),
@@ -72,7 +74,7 @@ export function InstallBox({ id }: { readonly id?: string }) {
           <code
             key={entry.id}
             ref={system === entry.id ? command : undefined}
-            hidden={system !== entry.id}
+            data-other={system === entry.id ? undefined : ""}
           >
             {homeHero.installCommands[entry.id]}
           </code>

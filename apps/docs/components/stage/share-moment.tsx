@@ -15,11 +15,12 @@ const clock = (seconds: number) =>
  */
 export function ShareMoment() {
   const [seconds, setSeconds] = useState(330);
-  const [copied, setCopied] = useState(false);
+  const [copiedLink, setCopiedLink] = useState<string | null>(null);
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
   const link = sintelLink(seconds);
+  const copied = copiedLink === link;
   const frame = SINTEL_FRAMES.findLastIndex((at) => at <= seconds);
   const at = Math.max(0, frame);
 
@@ -27,9 +28,9 @@ export function ShareMoment() {
     copyAndAnnounce(link, "share", {
       writeText: (value) => navigator.clipboard.writeText(value),
       onCopied: () => {
-        setCopied(true);
+        setCopiedLink(link);
         window.clearTimeout(timer.current);
-        timer.current = window.setTimeout(() => setCopied(false), 2200);
+        timer.current = window.setTimeout(() => setCopiedLink(null), 2200);
       },
       announce: () => {},
     });

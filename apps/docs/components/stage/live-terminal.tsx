@@ -39,10 +39,10 @@ type StageTerminalProps = {
 function StageTerminal({ label, rows, mode, tier = "kitty", onReady, onSay }: StageTerminalProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const term = useRef<Term | null>(null);
-  const callbacks = useRef({ onReady, onSay });
+  const latest = useRef({ tier, onReady, onSay });
 
   useEffect(() => {
-    callbacks.current = { onReady, onSay };
+    latest.current = { tier, onReady, onSay };
   });
 
   useEffect(() => {
@@ -55,10 +55,10 @@ function StageTerminal({ label, rows, mode, tier = "kitty", onReady, onSay }: St
       if (gone) return;
       const made = new TermClass(element, {
         ...fit(rows),
-        tier,
+        tier: latest.current.tier,
         still: mode === "home",
         say: (text) => {
-          if (document.activeElement === element) callbacks.current.onSay?.(text);
+          if (document.activeElement === element) latest.current.onSay?.(text);
         },
       });
       term.current = made;
@@ -69,7 +69,7 @@ function StageTerminal({ label, rows, mode, tier = "kitty", onReady, onSay }: St
       } else {
         made.first = "orbit";
         made.go("open");
-        callbacks.current.onReady?.(made);
+        latest.current.onReady?.(made);
       }
       element.setAttribute("data-ready", "");
     };
@@ -98,8 +98,6 @@ function StageTerminal({ label, rows, mode, tier = "kitty", onReady, onSay }: St
       term.current?.destroy();
       term.current = null;
     };
-    // The tier is applied by the effect below, without starting over.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
   }, [mode, rows]);
 
   useEffect(() => {

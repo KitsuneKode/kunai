@@ -15,7 +15,8 @@ export function useInView<T extends Element>(
     if (!element) return;
     const observer = new IntersectionObserver(
       ([entry]) => {
-        const visible = entry?.isIntersecting ?? false;
+        // The first report can say "intersecting" well short of the threshold.
+        const visible = !!entry?.isIntersecting && entry.intersectionRatio >= threshold;
         setInView(visible);
         if (visible && once) observer.disconnect();
       },

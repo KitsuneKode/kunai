@@ -226,6 +226,25 @@
   user-select: all;
 }
 
+/* Not the hidden attribute: Tailwind's reset would win over the rule below. */
+.stage-install__row code[data-other] {
+  display: none;
+}
+@media (scripting: none) {
+  .stage-install__row {
+    flex-direction: column;
+  }
+  .stage-install__row code[data-other] {
+    display: block;
+  }
+  .stage-install__row code {
+    align-self: stretch;
+  }
+  .stage-install button {
+    display: none;
+  }
+}
+
 /* ---- Terminal windows ---- */
 .stage-window {
   position: relative;
@@ -243,15 +262,22 @@
 .stage-window canvas {
   display: block;
   width: 100%;
-  aspect-ratio: 120 / 72;
+  /* Columns / (rows x 2.08), the height the drawn terminal will take. */
+  aspect-ratio: 120 / 74.88;
   outline: 0;
   touch-action: pan-y;
 }
 .stage-window[data-rows="32"] canvas {
-  aspect-ratio: 120 / 64;
+  aspect-ratio: 120 / 66.56;
 }
 .stage-window canvas[data-ready] {
   aspect-ratio: auto;
+}
+/* Below the width where the terminal itself switches to 46 columns. */
+@media (max-width: 619px) {
+  .stage-window canvas:not([data-ready]) {
+    aspect-ratio: 46 / 66.56;
+  }
 }
 .stage-try,
 .stage-tiers {
@@ -1121,10 +1147,6 @@
   }
   .stage-install__row code {
     align-self: stretch;
-  }
-  .stage-window canvas,
-  .stage-window[data-rows="32"] canvas {
-    aspect-ratio: 46 / 64;
   }
   .stage-try__note {
     margin-left: 0;

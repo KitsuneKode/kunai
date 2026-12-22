@@ -52,6 +52,12 @@ function ValidShareLanding({ shared }: { readonly shared: ParsedKunaiShare }) {
             <p>
               {positionFor(ref)}
               {start ? `, ${start}` : ""}
+              {ref.anchor.by === "search" ? (
+                <>
+                  <br />
+                  Kunai will search for this title and open the first match.
+                </>
+              ) : null}
             </p>
             <a className="stage-button" href={encodePlaybackTargetRef(ref, action)}>
               {action === "download" ? "Download in Kunai" : "Open in Kunai"}

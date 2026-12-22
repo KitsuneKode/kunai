@@ -90,6 +90,11 @@ const SHELF = [
     ],
   ],
 ];
+const OFFLINE = [
+  ["lantern", 5, 0, 24],
+  ["lantern", 4, 0.62, 9],
+  ["orbit", 0, 0.48, 58],
+];
 const EPS = [
   "The Sea Gives Back",
   "A Boat Without Oars",
@@ -523,7 +528,9 @@ export class Term {
       return true;
     }
     if (v === "home" || v === "offline") {
-      const R = SHELF[s.row][1];
+      const off = v === "offline",
+        R = off ? OFFLINE : SHELF[s.row][1];
+      if (off && (k === "ArrowUp" || k === "ArrowDown")) return true;
       if (k === "ArrowUp") {
         s.row = Math.max(0, s.row - 1);
         s.sel = 0;
@@ -1211,13 +1218,7 @@ export class Term {
       W = this.cols,
       H = this.rows,
       x = this.px,
-      R = off
-        ? [
-            ["lantern", 5, 0.0, 24],
-            ["lantern", 4, 0.62, 9],
-            ["orbit", 0, 0.48, 58],
-          ]
-        : SHELF[s.row][1];
+      R = off ? OFFLINE : SHELF[s.row][1];
     s.sel = Math.min(s.sel, R.length - 1);
     const [id, ep, p, m] = R[s.sel],
       t = Art.by[id],
@@ -1505,6 +1506,8 @@ export class Term {
       const dt = Math.min(0.1, (now - (this.last || now)) / 1000);
       this.last = now;
       this.draw(dt);
+      // Drawing can move to the next view, which starts its own loop.
+      if (this.raf) return;
       if (this.seen && (this.anim || this.cut)) this.raf = requestAnimationFrame(f);
       else if (this.seen && this.slow) this.raf = setTimeout(() => requestAnimationFrame(f), 250);
       else this.last = 0;
@@ -1544,8 +1547,11 @@ export class Term {
     if (this.s.cmd) this.palette();
     this.paint();
     if (this.s.v === "home" || this.s.v === "search") this.warm();
-    if (this.say && this.told !== v + this.s.sel + this.s.q) {
-      this.told = v + this.s.sel + this.s.q;
+    // Everything a key can change. Playback time is left out, so it is not read aloud.
+    const { sel, q, lane, row, ep, dsel, pick, paused } = this.s;
+    const now = [v, sel, q, lane, row, ep, dsel, pick, paused].join();
+    if (this.say && this.told !== now) {
+      this.told = now;
       this.say(this.text());
     }
   }

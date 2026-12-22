@@ -38,6 +38,24 @@ test("share landing renders a catalog episode with install and app handoff actio
   expect(html).not.toContain("q=");
 });
 
+test("share landing says when a link only searches, and never for an exact match", async () => {
+  const render = async (anchor: Parameters<typeof encodePlaybackTargetWebUrl>[0]["anchor"]) => {
+    const url = encodePlaybackTargetWebUrl(
+      { anchor, kind: "series", title: "Breaking Bad", startSeconds: 0 },
+      "play",
+    );
+    return renderToStaticMarkup(
+      await SharePage({ params: Promise.resolve({ code: webCode(url) }) }),
+    );
+  };
+  const searched = await render({ by: "search", query: "Breaking Bad" });
+  const exact = await render({ by: "catalog", ns: "tmdb", id: "1396" });
+
+  expect(searched).toContain("open the first match");
+  expect(exact).not.toContain("open the first match");
+  expect(exact).toContain("from the start");
+});
+
 test("malformed or truncated share codes render recovery guidance instead of throwing", async () => {
   const html = renderToStaticMarkup(
     await SharePage({ params: Promise.resolve({ code: "v1.truncated" }) }),

@@ -136,8 +136,8 @@ a version. `kunai uninstall` keeps your history unless you add `--purge`.
 
 ## Privacy
 
-History, lists and downloads stay on your machine. AniList, TMDB and Discord are
-used only if you connect them. If you turn usage counting on, it never includes
+History, lists and downloads stay on your machine. Kunai looks titles up
+on AniList and TMDB. List syncing and Discord are used only if you turn them on. If you turn usage counting on, it never includes
 titles, searches, sources, stream links or file paths.
 [Read what is stored and sent](https://kunai.kitsunekode.in/docs/users/reliability-and-privacy)
 

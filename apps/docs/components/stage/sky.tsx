@@ -24,7 +24,10 @@ export function Sky() {
     if (!matchMedia("(hover: hover) and (prefers-reduced-motion: no-preference)").matches) return;
 
     let frame = 0;
-    const hide = () => layer.removeAttribute("data-lens");
+    const hide = () => {
+      cancelAnimationFrame(frame);
+      layer.removeAttribute("data-lens");
+    };
     const move = (event: PointerEvent) => {
       if (!(event.target instanceof Element) || event.target.closest("[data-sky-still]")) {
         hide();
