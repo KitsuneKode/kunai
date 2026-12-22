@@ -63,11 +63,17 @@ async function build(master: string, cut: (typeof CUTS)[keyof typeof CUTS]) {
       master,
       `${out}.webp`,
     ),
+    // Smaller than the WebP, for browsers that read it. The colour tags keep the pink the pink.
+    ffmpeg(
+      `-i ${INPUT} -frames:v 1 -vf ${size},scale=${cut.poster}:-2:out_color_matrix=bt601:out_range=pc,format=yuvj420p -c:v libaom-av1 -still-picture 1 -crf 32 -cpu-used 4 -color_primaries bt709 -color_trc iec61966-2-1 -colorspace smpte170m -color_range pc`,
+      master,
+      `${out}.avif`,
+    ),
   ]);
   const probe = "ffprobe -v error -show_entries format=duration -of default=nw=1:nk=1";
   const seconds = Number(await run([...probe.split(" "), `${out}.mp4`]));
   const files: Record<string, string> = {};
-  for (const type of ["mp4", "webm", "webp"]) {
+  for (const type of ["mp4", "webm", "webp", "avif"]) {
     const hash = new Bun.CryptoHasher("sha256");
     hash.update(await Bun.file(`${out}.${type}`).arrayBuffer());
     files[`${cut.file}.${type}`] = hash.digest("hex").slice(0, 16);

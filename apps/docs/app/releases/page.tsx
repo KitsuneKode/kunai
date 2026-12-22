@@ -31,7 +31,7 @@ export default function ReleaseNotesPage() {
         <p className="text-fd-muted-foreground max-w-3xl text-base leading-7">
           What changed in each version. Run <code className="font-mono text-sm">kunai upgrade</code>{" "}
           to get the newest one. Something got worse?{" "}
-          <Link href="/feedback" className="text-fd-primary underline-offset-4 hover:underline">
+          <Link href="/feedback" className="text-fd-primary underline underline-offset-4">
             Tell us
           </Link>
           .

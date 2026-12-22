@@ -7,6 +7,13 @@ import { useInView } from "./use-in-view";
 
 type Connection = { readonly saveData?: boolean };
 
+/**
+ * How long after the page has loaded the clip first moves. The entrance is over
+ * by then, and the browser has drawn the first screen: started earlier, the page
+ * can freeze for most of a second while the video waits for the graphics process.
+ */
+const FIRST_PLAY_MS = 1500;
+
 /** Someone who asked for less motion, or to save data, starts it themselves. */
 function wantsQuiet(): boolean {
   // SAFETY: `connection` is not in every browser, so it is read as possibly missing.
@@ -38,7 +45,8 @@ export function Recording() {
     if (stopped || wantsQuiet()) return;
     let timer = 0;
     const play = () => {
-      timer = window.setTimeout(() => void element.play().catch(() => {}), 300);
+      const wait = element.currentTime > 0 ? 0 : FIRST_PLAY_MS;
+      timer = window.setTimeout(() => void element.play().catch(() => {}), wait);
     };
     if (document.readyState === "complete") play();
     else addEventListener("load", play, { once: true });
@@ -83,10 +91,18 @@ export function Recording() {
       <picture>
         <source
           media="(max-width: 860px)"
+          type="image/avif"
+          srcSet="/stage/recording-tall.avif"
+          width={720}
+          height={900}
+        />
+        <source
+          media="(max-width: 860px)"
           srcSet="/stage/recording-tall.webp"
           width={720}
           height={900}
         />
+        <source type="image/avif" srcSet="/stage/recording.avif" />
         <img
           src="/stage/recording.webp"
           alt="Kunai in a terminal: a film to resume, its artwork, and a row of posters."
