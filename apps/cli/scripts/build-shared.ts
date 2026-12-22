@@ -1078,33 +1078,40 @@ export const COMPILED_BINARY_BUDGET_MIB = 120;
 
 /**
  * Per-target compiled binary ceilings (MiB), enforced by build-binaries.
- * Measured 2026-11-24 (Bun 1.4.4) plus ~3.5 MiB headroom, bytecode where
- * {@link bytecodeByDefault}: darwin-arm64 99.8, darwin-x64 108.3, linux-x64
- * 118.7, linux-arm64 118.8, linux-x64-musl 112.6, linux-arm64-musl 111.6;
- * plain: windows-x64 113.4, windows-arm64 99.0, android-arm64 112.6,
- * android-x64 117.8. linux-x64 is ahead-of-time compiled since 2026-12-23
- * (Bun 1.5.0) and measured 66.9; `KUNAI_COMPILE_AOT=0` needs about 97. Every value stays under the 128 MiB ceiling shipped
- * updaters enforce. Raising one is a deliberate edit with a new measurement.
+ * Measured 2026-12-23 (Bun 1.5.0, `build-binaries.yml`) plus about 4 MiB:
+ * built natively, darwin-arm64 57.1, darwin-x64 59.1, linux-x64 66.9,
+ * linux-arm64 68.3, windows-arm64 85.3, windows-x64 86.8; cross-compiled,
+ * linux-arm64-musl 83.2, linux-x64-musl 86.7, android-arm64 88.2,
+ * android-x64 94.4. Shipped updaters refuse anything over 128 MiB. Raising one
+ * is a deliberate edit with a new measurement.
  */
 export const COMPILED_BINARY_BUDGET_MIB_BY_TARGET = new Map([
-  ["darwin-arm64", 104],
-  ["darwin-x64", 112],
-  ["linux-arm64", 122],
-  ["linux-arm64-musl", 115],
+  ["darwin-arm64", 61],
+  ["darwin-x64", 63],
+  ["linux-arm64", 72],
+  ["linux-arm64-musl", 87],
   ["linux-x64", 71],
-  ["linux-x64-musl", 116],
-  ["android-arm64", 116],
-  ["android-x64", 121],
-  ["windows-x64", 117],
-  ["windows-arm64", 103],
+  ["linux-x64-musl", 91],
+  ["android-arm64", 92],
+  ["android-x64", 98],
+  ["windows-x64", 91],
+  ["windows-arm64", 89],
 ]);
 
 export function compiledBinaryBudgetMib(targetId: string): number {
   return COMPILED_BINARY_BUDGET_MIB_BY_TARGET.get(targetId) ?? COMPILED_BINARY_BUDGET_MIB;
 }
 
-export function assertCompiledBinaryBudget(targetId: string, bytes: number): void {
-  const budgetMib = compiledBinaryBudgetMib(targetId);
+/**
+ * `standIn` is a target that releases build natively, compiled here from another
+ * machine. It never ships and is much larger, so only the general ceiling holds.
+ */
+export function assertCompiledBinaryBudget(
+  targetId: string,
+  bytes: number,
+  { standIn = false }: { readonly standIn?: boolean } = {},
+): void {
+  const budgetMib = standIn ? COMPILED_BINARY_BUDGET_MIB : compiledBinaryBudgetMib(targetId);
   const budgetBytes = budgetMib * 1024 * 1024;
   if (bytes <= budgetBytes) return;
   throw new Error(

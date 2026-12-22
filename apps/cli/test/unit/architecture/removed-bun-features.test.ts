@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 
 import {
   compileBinaryBuildOptions,
@@ -91,7 +91,7 @@ test("only ahead-of-time builds drop features; the others name the watchdog work
     remove: UNUSED_BUN_FEATURES,
   });
   expect(existsSync(releaseCompileFlags(native).aotOrder!)).toBe(true);
-  expect(releaseCompileFlags(native).aotOrder).toEndWith(STARTUP_ORDER_FILE);
+  expect(basename(releaseCompileFlags(native).aotOrder!)).toBe(basename(STARTUP_ORDER_FILE));
 
   const crossCompiled = compileBinaryBuildOptions(CLI_ROOT, target, { aot: false });
   expect(releaseCompileFlags(crossCompiled).trim).toEqual({ locales: ["en"] });

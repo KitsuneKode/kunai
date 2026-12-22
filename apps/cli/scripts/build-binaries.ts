@@ -144,7 +144,10 @@ async function compileTarget(
   await chmod(outfile, 0o755).catch(() => {});
   // The per-target budget is the early warning; the 128 MiB updater ceiling
   // checked later by the archive step is the hard wall.
-  assertCompiledBinaryBudget(target.id, (await stat(outfile)).size);
+  const shipsAheadOfTime = target.id === "linux-x64" || NATIVE_BUILD_TARGETS.includes(target.id);
+  assertCompiledBinaryBudget(target.id, (await stat(outfile)).size, {
+    standIn: shipsAheadOfTime && !compileOpts.aot,
+  });
 
   return {
     target,

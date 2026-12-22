@@ -327,7 +327,7 @@ stay plain because every published updater refuses a binary over 128 MiB
 windows-x64 at 124.6 MiB and android-x64 at 129.1 MiB. `KUNAI_COMPILE_BYTECODE=1`
 or `=0` overrides the default for A/B measurement. `build-binaries` enforces
 the per-target budgets in `COMPILED_BINARY_BUDGET_MIB_BY_TARGET` (measured
-size plus ~3.5 MiB, each under the 128 MiB ceiling); raising one needs a new
+size plus about 4 MiB, each under the 128 MiB ceiling); raising one needs a new
 measurement in that table's comment.
 
 The glibc Linux x64 build limits bytecode to two nested function levels.

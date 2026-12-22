@@ -288,6 +288,10 @@ describe("release build shared options", () => {
     expect(() => assertCompiledBinaryBudget("linux-x64", linuxBudgetBytes + 1)).toThrow(
       `budget ${linuxBudgetMib} MiB`,
     );
+    // Compiled on another machine it never ships, so only the general ceiling holds.
+    expect(() =>
+      assertCompiledBinaryBudget("linux-x64", linuxBudgetBytes + 1, { standIn: true }),
+    ).not.toThrow();
     const darwinBudgetBytes = darwinBudgetMib * 1024 * 1024;
     expect(() => assertCompiledBinaryBudget("darwin-arm64", darwinBudgetBytes + 1)).toThrow(
       `budget ${darwinBudgetMib} MiB`,
