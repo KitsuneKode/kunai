@@ -98,14 +98,9 @@ local function stop_loading_animation()
 	loading_started_wall = nil
 end
 
+-- Quiet while things go well; a long wait says so once.
 local function loading_hint_for_time(elapsed)
-	local hints = {
-		"Contacting stream providers and validating playback links.",
-		"Playback begins automatically once the stream is ready.",
-		"High-quality streams take a moment to initialize.",
-	}
-	local idx = math.floor((elapsed or 0) / 2.3) % #hints
-	return hints[idx + 1]
+	return elapsed >= 8.0 and "Still working on it" or ""
 end
 
 local function sync_kunai_loading_text(raw)
@@ -137,23 +132,14 @@ local function draw_kunai_loading_overlay()
 	local cy = math.floor(h / 2)
 	local elapsed = math.max(0, mp.get_time() - loading_started_wall)
 
-	-- Strip the "Kunai · " routing prefix so the main text is the actual title/action.
-	local display = kunai_loading_text
-	do
-		local prefix = "kunai \xc2\xb7 "
-		if display:lower():sub(1, #prefix) == prefix then
-			display = kunai_loading_text:sub(#prefix + 1)
-		end
-		-- Remove trailing ellipsis (… or ...) and whitespace.
-		display = display:gsub("\xe2\x80\xa6$", ""):gsub("%.%.%.$", ""):match("^%s*(.-)%s*$") or display
-	end
+	-- The dots already say it is moving: drop a trailing ellipsis (… or ...).
+	local display = kunai_loading_text:gsub("\xe2\x80\xa6$", ""):gsub("%.%.%.$", "")
 
 	local main_fs = clamp(math.floor(h * 0.052), 30, 54)
 	local sub_fs = clamp(math.floor(h * 0.022), 13, 20)
 	local brand_fs = clamp(math.floor(h * 0.014), 9, 12)
 
-	-- Cycling hint appears only after 3 s to avoid noise on fast loads.
-	local hint_line = elapsed >= 3.0 and esc_ass(loading_hint_for_time(elapsed)) or ""
+	local hint_line = esc_ass(loading_hint_for_time(elapsed))
 
 	local main_y = math.floor(cy - h * 0.02)
 	local hint_y = math.floor(cy + h * 0.09)
@@ -311,9 +297,9 @@ pcall(function()
 	if kunai_loading_text == "" then
 		local mt = mp.get_property("media-title", "")
 		if mt == "" or mt == "-" then
-			mt = "Connecting to stream"
+			mt = "Opening the stream"
 		end
-		mp.set_property("user-data/kunai-loading", "Kunai \xc2\xb7 " .. mt)
+		mp.set_property("user-data/kunai-loading", mt)
 	end
 end)
 
@@ -343,6 +329,8 @@ local resume_overlay = mp.create_osd_overlay("ass-events")
 resume_overlay.z = 1650
 
 local resume_prompt_timer = nil
+local RESUME_SECONDS = 8
+local resume_deadline = 0
 
 local function clear_resume_prompt_bindings()
 	pcall(function()
@@ -471,12 +459,12 @@ local function draw_resume_prompt(at_sec)
 	if label == "" then
 		label = format_hms(at_sec)
 	end
-	local title = user_text("user-data/kunai-resume-title", "Kunai")
+	local title = user_text("user-data/kunai-resume-title", "")
 
 	local line1 = esc_ass(title)
 	local line2 = esc_ass("Resume at " .. label)
-	local line3 = esc_ass("from where you left off")
-	local line4 = esc_ass("[Enter] / click resume   ·   [Esc] / right-click dismiss")
+	local line3 = esc_ass("Resuming in " .. tostring(math.max(0, math.ceil(resume_deadline - mp.get_time()))) .. " s")
+	local line4 = esc_ass("Enter  resume now        Esc  start over")
 
 	-- Join with a real newline so each block is a SEPARATE ASS event with its own
 	-- \pos/\an. Using "\\N" (an in-event line break) collapses everything into one
@@ -509,7 +497,7 @@ local function draw_resume_prompt(at_sec)
 		)
 		.. ass_nl
 		.. string.format(
-			"{\\an5\\alpha&H20&\\bord1\\blur1\\fnSans\\fs%d\\pos(%d,%d)\\c&HDDDDDD&}%s",
+			"{\\an5\\alpha&H00&\\bord2\\blur1\\fnSans\\fs%d\\pos(%d,%d)\\c&HDDDDDD&}%s",
 			sub_fs,
 			cx,
 			card_y + math.floor(card_h * 0.65),
@@ -540,6 +528,7 @@ local function show_resume_prompt(at_sec)
 		stop_loading_animation()
 	end
 	hide_resume_prompt()
+	resume_deadline = mp.get_time() + RESUME_SECONDS
 	draw_resume_prompt(at_sec)
 	clear_resume_prompt_bindings()
 	mp.add_forced_key_binding("Ctrl+r", "kunai-resume-r", function()
@@ -557,7 +546,7 @@ local function show_resume_prompt(at_sec)
 	-- The card reads "Resume at mm:ss", so clicking it resumes. A left click
 	-- used to dismiss it and play from 0:00 — the opposite of what the card
 	-- offers. Clicks elsewhere on the video do nothing; ESC or a right click
-	-- dismiss ("keep playing from where it loaded", same as the auto-timeout).
+	-- start over. Left alone, it resumes: nobody loses their place by not looking.
 	-- All are scoped to while the prompt is shown (cleared on hide).
 	mp.add_forced_key_binding("ESC", "kunai-resume-esc", function()
 		commit_resume_choice("start")
@@ -579,9 +568,12 @@ local function show_resume_prompt(at_sec)
 		commit_resume_choice("resume")
 	end)
 
-	resume_prompt_timer = mp.add_timeout(12, function()
-		resume_prompt_timer = nil
-		commit_resume_choice("start")
+	resume_prompt_timer = mp.add_periodic_timer(0.5, function()
+		if mp.get_time() >= resume_deadline then
+			commit_resume_choice("resume")
+			return
+		end
+		draw_resume_prompt(at_sec)
 	end)
 end
 
@@ -833,16 +825,16 @@ function draw_prompt_frame()
 	local fill_w = math.max(0, math.floor(bar_w * p))
 
 	local label = prompt_label
-	if label == "" or label == "SKIP" then
-		label = "Skip Intro"
+	if label == "" then
+		label = "Skip intro"
 	end
 	label = esc_ass(label)
 
 	local subline
 	if prompt_is_auto then
-		subline = "Auto-skip in " .. tostring(sec) .. "s"
+		subline = "Skipping in " .. tostring(sec) .. " s"
 	else
-		subline = sec > 0 and ("Click or press B  ·  " .. tostring(sec) .. "s") or "Click or press B"
+		subline = "Press b or click"
 	end
 	subline = esc_ass(subline)
 
@@ -977,9 +969,9 @@ local function restart_skip_prompt()
 
 	prompt_is_auto = user_text("user-data/kunai-skip-auto") == "1"
 
-	prompt_label = user_text("user-data/kunai-skip-label", "Skip Intro")
+	prompt_label = user_text("user-data/kunai-skip-label", "Skip intro")
 	if prompt_label == "" then
-		prompt_label = "Skip Intro"
+		prompt_label = "Skip intro"
 	end
 
 	local ms = mp.get_property_number("user-data/kunai-skip-prompt-ms", 0)
@@ -1054,10 +1046,9 @@ local function navigation_allowed(action)
 end
 
 local function show_navigation_blocked(action)
-	local message = action == "next" and "Kunai · No next episode" or "Kunai · No previous episode"
-	local reason = navigation_block_reason(action)
-	if reason and reason ~= "" then
-		message = message .. " · " .. reason
+	local message = navigation_block_reason(action)
+	if message == "" then
+		message = action == "next" and "This is the last episode" or "This is the first episode"
 	end
 	mp.osd_message(message, 2.5)
 end
@@ -1068,7 +1059,7 @@ local function start_episode_transition(action)
 		return
 	end
 	local noun = action == "next" and "next" or "previous"
-	mp.set_property("user-data/kunai-loading", "Kunai · Loading " .. noun .. " episode…")
+	mp.set_property("user-data/kunai-loading", "Loading the " .. noun .. " episode")
 	sync_kunai_loading_text(mp.get_property_native("user-data/kunai-loading"))
 	draw_kunai_loading_overlay()
 	signal(action)
@@ -1090,17 +1081,17 @@ local function do_skip()
 end
 
 local function do_quality()
-	mp.osd_message("Kunai · Select quality in the terminal", 2.5)
+	mp.osd_message("Pick the quality in the terminal", 2.5)
 	signal("quality")
 end
 
 local function do_source()
-	mp.osd_message("Kunai · Select server in the terminal", 2.5)
+	mp.osd_message("Pick a source in the terminal", 2.5)
 	signal("source")
 end
 
 local function do_cycle_source()
-	mp.set_property("user-data/kunai-loading", "Kunai · Cycling server / source…")
+	mp.set_property("user-data/kunai-loading", "Trying the next source")
 	sync_kunai_loading_text(mp.get_property_native("user-data/kunai-loading"))
 	draw_kunai_loading_overlay()
 	signal("cycle-source")
@@ -1123,7 +1114,7 @@ local function do_cycle_audio()
 		mp.commandv("cycle", "audio")
 		return
 	end
-	mp.set_property("user-data/kunai-loading", "Kunai · Toggling Sub / Dub…")
+	mp.set_property("user-data/kunai-loading", "Switching between sub and dub")
 	sync_kunai_loading_text(mp.get_property_native("user-data/kunai-loading"))
 	draw_kunai_loading_overlay()
 	signal("cycle-audio")
@@ -1131,7 +1122,7 @@ local function do_cycle_audio()
 end
 
 local function do_refresh()
-	mp.set_property("user-data/kunai-loading", "Kunai · Refreshing stream (same episode)…")
+	mp.set_property("user-data/kunai-loading", "Reloading the stream")
 	sync_kunai_loading_text(mp.get_property_native("user-data/kunai-loading"))
 	draw_kunai_loading_overlay()
 	signal("refresh")
@@ -1139,9 +1130,113 @@ local function do_refresh()
 end
 
 local function do_copy_share()
-	mp.osd_message("Kunai · Copying share link…", 2)
+	mp.osd_message("Copying a link to this moment", 2)
 	signal("copy-share")
 end
+
+-- `?`: what the keys do, over the video. mpv's own `?` lists every binding it
+-- has; this lists the ones people use, and stays until it is dismissed.
+local help_overlay = mp.create_osd_overlay("ass-events")
+help_overlay.z = 1800
+local help_open = false
+
+local function help_rows()
+	local rows = {}
+	local function add(key, does)
+		rows[#rows + 1] = { key, does }
+	end
+	local episodes = navigation_allowed("next") or navigation_allowed("previous")
+	add("space", "pause")
+	if episodes then
+		add("n   p", "next, previous episode")
+		add("e", "pick an episode")
+	end
+	add("b", "skip intro, recap or credits")
+	add("o", "source")
+	add("k", "quality")
+	add("v   j", "hide subtitles, change language")
+	add("A", "sound, sub or dub")
+	add("ctrl+r", "reload the stream")
+	add("ctrl+shift+s", "copy a link to this moment")
+	add("q", "stop")
+	return rows
+end
+
+local function draw_help()
+	local dim = mp.get_property_native("osd-dimensions", {})
+	local w = dim.w or 1280
+	local h = dim.h or 720
+	local rows = help_rows()
+	-- Sized from the height, then held to the width, so a small window still fits.
+	local fs = clamp(math.floor(math.min(h * 0.032, w * 0.03)), 11, 34)
+	local line = math.floor(fs * 1.6)
+	local pad = math.floor(fs * 1.5)
+	local key_w = math.floor(fs * 6.6)
+	local card_w = math.min(w, key_w + math.floor(fs * 15.5) + pad * 2)
+	local card_h = math.min(h, line * #rows + pad * 2 - (line - fs))
+	local x = math.floor((w - card_w) / 2)
+	local y = math.floor((h - card_h) / 2)
+	local parts = {
+		string.format(
+			"{\\an7\\pos(%d,%d)\\bord0\\shad0\\1c&H101010&\\1a&H18&\\p1}%s{\\p0}",
+			x,
+			y,
+			resume_card_path(card_w, card_h, math.floor(fs * 0.7))
+		),
+	}
+	for index, row in ipairs(rows) do
+		local row_y = y + pad + (index - 1) * line
+		parts[#parts + 1] = string.format(
+			"{\\an7\\pos(%d,%d)\\bord0\\shad0\\fnSans\\b1\\fs%d\\1c&HFFFFFF&}%s",
+			x + pad,
+			row_y,
+			fs,
+			esc_ass(row[1])
+		)
+		parts[#parts + 1] = string.format(
+			"{\\an7\\pos(%d,%d)\\bord0\\shad0\\fnSans\\b0\\fs%d\\1c&HD0D0D0&}%s",
+			x + pad + key_w,
+			row_y,
+			fs,
+			esc_ass(row[2])
+		)
+	end
+	help_overlay.res_x = w
+	help_overlay.res_y = h
+	help_overlay.data = table.concat(parts, "\n")
+	help_overlay:update()
+end
+
+local function close_help()
+	if not help_open then
+		return
+	end
+	help_open = false
+	mp.remove_key_binding("kunai-help-esc")
+	mp.remove_key_binding("kunai-help-click")
+	help_overlay.data = ""
+	help_overlay:remove()
+end
+
+local function toggle_help()
+	if help_open then
+		close_help()
+		return
+	end
+	help_open = true
+	draw_help()
+	mp.add_forced_key_binding("ESC", "kunai-help-esc", close_help)
+	mp.add_forced_key_binding("MBTN_LEFT", "kunai-help-click", close_help)
+end
+
+mp.observe_property("osd-dimensions", "native", function()
+	if help_open then
+		draw_help()
+	end
+end)
+mp.register_event("end-file", close_help)
+
+mp.add_forced_key_binding("?", "kunai-help", toggle_help, { repeatable = false })
 
 mp.add_forced_key_binding("ctrl+shift+s", "kunai-copy-share", do_copy_share, { repeatable = false })
 

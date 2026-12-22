@@ -43,7 +43,7 @@ export async function notifyMpvTerminalFailure(
   await dismissMpvTransitionOverlay(playerControl);
   const active = playerControl.getActive();
   if (!active?.showOsdMessage) return;
-  await active.showOsdMessage(`Kunai · ${message}`, MPV_TERMINAL_OSD_MS);
+  await active.showOsdMessage(message, MPV_TERMINAL_OSD_MS);
 }
 
 export async function releasePersistentMpvForTerminalFailure(input: {

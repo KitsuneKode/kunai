@@ -52,12 +52,12 @@ test("playback startup timing ends at first trusted progress", () => {
 // Characterization coverage for the full player-event feedback surface: this
 // locks what the shell tells the user across resolve -> play -> post-play.
 
-test("labels media materialization by container kind", () => {
+test("does not name the container it is preparing", () => {
   expect(describe({ type: "media-materialized", kind: "dash-mpd" }).detail).toBe(
-    "Preparing DASH media",
+    "Getting it ready",
   );
   expect(describe({ type: "media-materialized", kind: "hls-manifest" }).detail).toBe(
-    "Preparing HLS playlist for mpv",
+    "Getting it ready",
   );
 });
 
@@ -78,7 +78,7 @@ test("distinguishes a dead network read from generic stall", () => {
     stallKind: "network-read-dead",
     secondsWithoutProgress: 12,
   });
-  expect(dead.detail).toBe("Stream stalled");
+  expect(dead.detail).toBe("The stream stopped");
   expect(dead.note).toContain("The source stopped sending video");
 
   const stalled = describe({
@@ -86,16 +86,16 @@ test("distinguishes a dead network read from generic stall", () => {
     stallKind: "progress",
     secondsWithoutProgress: 8,
   });
-  expect(stalled.detail).toBe("Stream stalled");
-  expect(stalled.note).toContain("Stuck for 8s");
+  expect(stalled.detail).toBe("The stream stopped");
+  expect(stalled.note).toContain("Nothing new for 8 s");
 });
 
 test("narrates in-process reconnect phases", () => {
   expect(describe({ type: "mpv-in-process-reconnect", phase: "started", attempt: 1 }).detail).toBe(
-    "Reloading same stream in mpv",
+    "Reloading the stream",
   );
   expect(describe({ type: "mpv-in-process-reconnect", phase: "complete", attempt: 2 }).detail).toBe(
-    "Reload finished",
+    "Playing again",
   );
   expect(
     describe({
@@ -104,12 +104,12 @@ test("narrates in-process reconnect phases", () => {
       attempt: 3,
       detail: "socket gone",
     }),
-  ).toEqual({ detail: "Reload failed", note: "Attempt 3 · socket gone" });
+  ).toEqual({ detail: "Reloading did not work" });
 });
 
 test("reports subtitle inventory and segment skips", () => {
   expect(describe({ type: "subtitle-inventory-ready", trackCount: 3 }).note).toContain(
-    "3 alternate subtitle tracks are ready",
+    "3 subtitle tracks attached",
   );
   expect(describe({ type: "subtitle-inventory-ready", trackCount: 0 }).note).toBe(
     "Primary subtitle is ready",
@@ -122,13 +122,13 @@ test("reports subtitle inventory and segment skips", () => {
   );
 });
 
-test("surfaces player control failures verbatim", () => {
+test("says a player control failure without internals", () => {
   expect(
     describe({ type: "ipc-command-failed", command: "set_property", error: "timeout" }).note,
-  ).toBe("Player command failed: set_property (timeout)");
+  ).toBe("The player did not take that. Try once more.");
   expect(describe({ type: "ipc-stalled", command: "get_property", error: "timeout" })).toEqual({
-    detail: "mpv is not answering",
-    note: "No reply to get_property. The video may still be playing.",
+    detail: "The player is not answering",
+    note: "The video may still be playing.",
   });
 });
 
@@ -139,8 +139,8 @@ test("returns empty descriptors for silent stats", () => {
 test("startup starvation uses patient buffering copy while a genuine stall remains actionable", () => {
   expect(
     describe({ type: "stream-stalled", secondsWithoutProgress: 9, duringStartup: true }).detail,
-  ).toBe("Waiting for the first frame");
+  ).toBe("Waiting for the picture");
   expect(describe({ type: "stream-stalled", secondsWithoutProgress: 9 }).detail).toBe(
-    "Stream stalled",
+    "The stream stopped",
   );
 });
