@@ -44,7 +44,7 @@ export async function askInTurn<C, R>(
       index,
       ask(candidate, scope).then(
         (results) => settle({ results: results ?? [] }),
-        (error: unknown) => settle({ error }),
+        (error) => settle({ error }),
       ),
     );
   };
