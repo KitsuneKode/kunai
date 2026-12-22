@@ -699,7 +699,7 @@ export function SetupShell({
           totalSteps={order.length}
           footer={footer}
           footerOverride={
-            confirmingAbort ? (
+            confirmingAbort && rows <= 24 ? (
               <Text wrap="truncate">
                 <Text color={palette.dangerText} bold>
                   Press esc again to quit without saving
@@ -785,6 +785,11 @@ export function SetupShell({
               summary={summaryLines(buildPrefs(analyticsDecision))}
               outstanding={outstandingLines(depRows)}
             />
+          ) : null}
+          {confirmingAbort && rows > 24 ? (
+            <Text color={palette.dangerText} bold>
+              Press esc again to quit without saving — any other key stays.
+            </Text>
           ) : null}
         </SetupFrame>
       </ViewportResizeGate>
