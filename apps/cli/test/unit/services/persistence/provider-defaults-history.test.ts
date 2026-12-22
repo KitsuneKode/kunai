@@ -109,4 +109,29 @@ describe("provider-defaults-history", () => {
       }),
     ).toBe(false);
   });
+
+  test("a settings file v0.4.1 wrote moves off MoanaTV and gains AniZone", () => {
+    const written = {
+      providerDefaultsRevision: 16,
+      provider: "vidlink",
+      providerPriority: ["moanatv", "vidbolt", "movy", "vidrock", "rivestream", "filesun"],
+      animeProvider: "anilight",
+      animeProviderPriority: [
+        "hianime",
+        "kickassanime",
+        "animegg",
+        "animeonsen",
+        "anidap",
+        "animeparadise",
+        "allanime",
+        "miruro",
+      ],
+    };
+    expect(shouldMigrateInheritedSeriesDefaults(written)).toBe(true);
+    expect(shouldMigrateInheritedAnimeDefaults(written)).toBe(true);
+    // Any order of one's own is a choice, and stays.
+    expect(
+      shouldMigrateInheritedSeriesDefaults({ ...written, providerPriority: ["movy", "vidrock"] }),
+    ).toBe(false);
+  });
 });

@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-17T19:05:00Z"
+lastReviewed: "2026-12-22T15:11:40Z"
 ---
 
 # Kunai — Repo Infrastructure
@@ -254,7 +254,7 @@ including failed attempts. The Linux test job also retains its combined output;
 names include the run attempt so retries retain distinct evidence.
 
 Formatting runs independently of typecheck. Provider registration changes in
-`apps/cli/src/container/bootstrap-providers.ts` reach the docs freshness gate;
+`packages/providers/src/roster.ts` reach the docs freshness gate;
 `apps/cli/test/unit/scripts/ci-ready.test.ts` guards that selection.
 
 `checks-doc-coverage` is separate from `checks-docs` on purpose. Its trigger is

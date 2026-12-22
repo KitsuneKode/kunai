@@ -6,7 +6,6 @@
     "vidlink",
     "vidrock",
     "rivestream",
-    "moanatv",
     "movy",
     "vidbolt",
     "filesun",
@@ -65,20 +64,6 @@
       "mediaKinds": ["movie", "series"],
       "capabilities": ["source-resolve", "subtitle-resolve", "multi-source", "quality-ranked"],
       "notes": ["Bypasses Playwright entirely by generating the 32-bit MurmurHash signature natively in Node.js."]
-    },
-    {
-      "id": "moanatv",
-      "displayName": "MoanaTV",
-      "description": "4K HDR10 and multi-audio movies and series through MoanaTV direct multi-server HLS",
-      "domain": "moanatv.live",
-      "recommended": true,
-      "mediaKinds": ["movie", "series"],
-      "capabilities": ["source-resolve", "subtitle-resolve", "quality-ranked"],
-      "notes": [
-        "FMHY-starred multi-server 4K/HDR10 and multi-audio movie/TV backend.",
-        "Fetches signed server tokens via /api/v/l with /api/rivestream Citadel fallback.",
-        "Local HTTP only: no browser, credentials, or relay."
-      ]
     },
     {
       "id": "movy",
@@ -1546,11 +1531,11 @@
     }
   ],
   "providerDefaults": {
-    "revision": 17,
+    "revision": 18,
     "series": {
       "defaultProvider": "vidlink",
-      "fallbackPriority": ["moanatv", "rivestream", "vidrock", "movy", "vidbolt", "filesun"],
-      "order": ["vidlink", "moanatv", "rivestream", "vidrock", "movy", "vidbolt", "filesun"]
+      "fallbackPriority": ["rivestream", "movy", "vidrock", "vidbolt", "filesun"],
+      "order": ["vidlink", "rivestream", "movy", "vidrock", "vidbolt", "filesun"]
     },
     "anime": {
       "defaultProvider": "anilight",

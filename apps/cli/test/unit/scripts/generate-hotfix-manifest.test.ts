@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { PROBES } from "../../../../../packages/providers/scripts/provider-status-sweep";
 import {
   buildHotfixManifestDraft,
   parseObservedProviderStatusRows,
@@ -23,11 +24,11 @@ describe("generate-hotfix-manifest", () => {
   test("ranks healthy providers first, demotes down hosts, and never bricks an all-down lane", () => {
     const rows = parseObservedProviderStatusRows({
       providers: [
-        { id: "vidlink", lane: "series", status: "down" },
-        { id: "movy", lane: "series", status: "ok" },
-        { id: "rivestream", lane: "series", status: "degraded" },
-        { id: "hianime", lane: "anime", status: "down" },
-        { id: "allanime", lane: "anime", status: "down" },
+        { id: "vidlink", lane: "series", effectiveStatus: "down" },
+        { id: "movy", lane: "series", effectiveStatus: "healthy" },
+        { id: "rivestream", lane: "series", effectiveStatus: "degraded" },
+        { id: "hianime", lane: "anime", effectiveStatus: "down" },
+        { id: "allanime", lane: "anime", effectiveStatus: "down" },
       ],
     });
 
@@ -48,6 +49,38 @@ describe("generate-hotfix-manifest", () => {
     expect(manifest.providers.allanime).toBeUndefined();
   });
 
+  test("the sweep's own file format is understood, and an empty one is refused", () => {
+    // The generator once read `status`; the sweep writes `effectiveStatus`. It saw no rows at all.
+    const [probe] = PROBES;
+    const rows = parseObservedProviderStatusRows({
+      providers: PROBES.map(({ id, lane }) => ({ id, lane, effectiveStatus: "healthy" })),
+    });
+    expect(rows).toHaveLength(PROBES.length);
+    expect(rows[0]?.id).toBe(probe?.id);
+
+    const dir = mkdtempSync(join(tmpdir(), "kunai-gen-hotfix-"));
+    tempDirs.push(dir);
+    const statusPath = join(dir, "status.json");
+    writeFileSync(statusPath, JSON.stringify({ providers: [{ id: "movy", status: "healthy" }] }));
+    const out = join(dir, "draft.json");
+    expect(
+      runGenerateHotfixManifestCli(["--revision", "1", "--in", statusPath, "--out", out]).code,
+    ).toBe(1);
+  });
+
+  test("a site that only refused GitHub's servers keeps its place", () => {
+    const manifest = buildHotfixManifestDraft({
+      revision: 1,
+      nowMs: Date.parse("2026-11-22T00:00:00.000Z"),
+      rows: [
+        { id: "vidlink", lane: "series", status: "blocked" },
+        { id: "movy", lane: "series", status: "degraded" },
+        { id: "rivestream", lane: "series", status: "healthy" },
+      ],
+    });
+    expect(manifest.lanePriorities?.series).toEqual(["vidlink", "rivestream", "movy"]);
+  });
+
   test("CLI generates a draft that passes sign-provider-manifest sign and verify round-trip", () => {
     const dir = mkdtempSync(join(tmpdir(), "kunai-gen-hotfix-"));
     tempDirs.push(dir);
@@ -62,9 +95,9 @@ describe("generate-hotfix-manifest", () => {
       statusPath,
       JSON.stringify({
         providers: [
-          { id: "hianime", lane: "anime", status: "ok" },
-          { id: "kickassanime", lane: "anime", status: "ok" },
-          { id: "movy", lane: "series", status: "ok" },
+          { id: "hianime", lane: "anime", effectiveStatus: "healthy" },
+          { id: "kickassanime", lane: "anime", effectiveStatus: "healthy" },
+          { id: "movy", lane: "series", effectiveStatus: "healthy" },
         ],
       }),
       "utf8",

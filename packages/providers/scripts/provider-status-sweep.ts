@@ -27,28 +27,9 @@ import {
   type StreamCandidate,
 } from "@kunai/types";
 
-import { allmangaProviderModule } from "../src/allmanga/direct";
-import { anidapProviderModule } from "../src/anidap/direct";
-import { anilightProviderModule } from "../src/anilight/direct";
-import { animeggProviderModule } from "../src/animegg/direct";
-import { animeonsenProviderModule } from "../src/animeonsen/direct";
-import { animeparadiseProviderModule } from "../src/animeparadise/direct";
-import { anizoneProviderModule } from "../src/anizone/direct";
-import { filesunProviderModule } from "../src/filesun/direct";
-import { hianimeProviderModule } from "../src/hianime/direct";
-import { kickassanimeProviderModule } from "../src/kickassanime/direct";
-import { miruroProviderModule } from "../src/miruro/direct";
-import { moanatvProviderModule } from "../src/moanatv/direct";
-import { movyProviderModule } from "../src/movy/direct";
-import { rivestreamProviderModule } from "../src/rivestream/direct";
-import { vidboltProviderModule } from "../src/vidbolt/direct";
-import { vidlinkProviderModule } from "../src/vidlink/direct";
-import { vidrockProviderModule } from "../src/vidrock/direct";
-import {
-  configureYoutubeProvider,
-  createYoutubeMetadataService,
-  youtubeProviderModule,
-} from "../src/youtube/index";
+import { PROVIDER_ROSTER, type ProviderLane } from "../src/roster";
+import { configureYoutubeProvider, createYoutubeMetadataService } from "../src/youtube/index";
+import { FRONT_DOORS } from "./front-doors";
 
 const OUTPUT_PATH = path.resolve(
   import.meta.dir,
@@ -63,6 +44,7 @@ export type SweepStatus = "healthy" | "degraded" | "blocked" | "down" | "dead";
 
 interface ProviderRow {
   readonly id: string;
+  readonly lane: ProviderLane;
   readonly upstreamHttp: number | null;
   readonly upstreamReachable: boolean;
   readonly resolveStatus: string;
@@ -156,130 +138,38 @@ const YOUTUBE_INPUT: ProviderResolveInput = {
 
 interface ProbeSpec {
   readonly id: string;
+  readonly lane: ProviderLane;
   readonly module: Pick<ProviderModule, "resolve">;
   readonly frontDoor: string;
   readonly input: ProviderResolveInput;
 }
 
-// Exported for the roster-parity test in apps/cli — a production module with no
-// probe row is invisible on the status board. Guarded below so importing this
-// list never runs the sweep itself.
-export const PROBES: readonly ProbeSpec[] = [
-  {
-    id: "vidlink",
-    module: vidlinkProviderModule,
-    frontDoor: "https://vidlink.pro",
-    input: MOVIE_INPUT,
-  },
-  {
-    id: "rivestream",
-    module: rivestreamProviderModule,
-    frontDoor: "https://www.rivestream.app",
-    input: MOVIE_INPUT,
-  },
-  {
-    id: "vidrock",
-    module: vidrockProviderModule,
-    frontDoor: "https://vidrock.net",
-    input: MOVIE_INPUT,
-  },
-  {
-    id: "moanatv",
-    module: moanatvProviderModule,
-    frontDoor: "https://moanatv.live",
-    input: MOVIE_INPUT,
-  },
-  {
-    id: "movy",
-    module: movyProviderModule,
-    frontDoor: "https://api.wecollege.net",
-    input: MOVIE_INPUT,
-  },
-  {
-    id: "vidbolt",
-    module: vidboltProviderModule,
-    frontDoor: "https://vidbolt.pro",
-    input: MOVIE_INPUT,
-  },
-  {
-    // FileSuN's Atlantic lookup is title+year addressed, so the shared movie
-    // fixture gains the year the intake verified (Fight Club, 1999).
-    id: "filesun",
-    module: filesunProviderModule,
-    frontDoor: "https://pal.hls.lol",
-    input: { ...MOVIE_INPUT, title: { ...MOVIE_INPUT.title, year: 1999 } },
-  },
-  {
-    // The provider id is "allanime" (AllAnime upstream); "allmanga" is the
-    // module's internal directory name, not the id rows carry.
-    id: "allanime",
-    module: allmangaProviderModule,
-    frontDoor: "https://api.allanime.day",
-    input: ALLMANGA_ONE_PIECE,
-  },
-  {
-    id: "hianime",
-    module: hianimeProviderModule,
-    frontDoor: "https://hianime.fm",
-    input: ONE_PIECE_ANILIST,
-  },
-  {
-    id: "miruro",
-    module: miruroProviderModule,
-    frontDoor: "https://www.miruro.bz",
-    input: ONE_PIECE_ANILIST,
-  },
-  {
-    id: "anilight",
-    module: anilightProviderModule,
-    frontDoor: "https://api.anilight.live",
-    input: ONE_PIECE_ANILIST,
-  },
-  {
-    id: "anidap",
-    module: anidapProviderModule,
-    frontDoor: "https://anidap.lol",
-    input: ONE_PIECE_ANILIST,
-  },
-  {
-    id: "animeonsen",
-    module: animeonsenProviderModule,
-    frontDoor: "https://api.animeonsen.xyz",
-    input: FRIEREN_ANILIST,
-  },
-  {
-    // Frieren is the title the 2026-11-27 intake verified end to end; the
-    // sequel row in the same catalog is what makes the year/aliases load-bearing.
-    id: "animeparadise",
-    module: animeparadiseProviderModule,
-    frontDoor: "https://api.animeparadise.moe",
-    input: FRIEREN_ANILIST,
-  },
-  {
-    id: "anizone",
-    module: anizoneProviderModule,
-    frontDoor: "https://anizone.to",
-    input: ONE_PIECE_ANILIST,
-  },
-  {
-    id: "animegg",
-    module: animeggProviderModule,
-    frontDoor: "https://www.animegg.org",
-    input: ONE_PIECE_ANILIST,
-  },
-  {
-    id: "kickassanime",
-    module: kickassanimeProviderModule,
-    frontDoor: "https://kaa.al",
-    input: ONE_PIECE_ANILIST,
-  },
-  {
-    id: "youtube",
-    module: youtubeProviderModule,
-    frontDoor: "https://www.youtube.com",
-    input: YOUTUBE_INPUT,
-  },
-];
+const LANE_FIXTURE = {
+  series: MOVIE_INPUT,
+  anime: ONE_PIECE_ANILIST,
+  youtube: YOUTUBE_INPUT,
+} satisfies Record<ProviderLane, ProviderResolveInput>;
+
+/** Sources whose catalogue does not answer the lane's usual title. */
+const OWN_FIXTURE: Readonly<Record<string, ProviderResolveInput>> = {
+  // Looked up by title and year, so the shared film gains its year.
+  filesun: { ...MOVIE_INPUT, title: { ...MOVIE_INPUT.title, year: 1999 } },
+  allanime: ALLMANGA_ONE_PIECE,
+  animeonsen: FRIEREN_ANILIST,
+  // The sequel in the same catalogue is what makes the year and aliases load-bearing.
+  animeparadise: FRIEREN_ANILIST,
+};
+
+// Exported for the roster tests. Guarded below so importing this never runs the sweep.
+export const PROBES: readonly ProbeSpec[] = await Promise.all(
+  PROVIDER_ROSTER.map(async ({ id, lane, load }) => ({
+    id,
+    lane,
+    frontDoor: FRONT_DOORS[id],
+    module: await load(),
+    input: OWN_FIXTURE[id] ?? LANE_FIXTURE[lane],
+  })),
+);
 
 async function probeFrontDoor(url: string): Promise<number | null> {
   try {
@@ -424,6 +314,7 @@ async function probe(spec: ProbeSpec): Promise<ProviderRow> {
       streams.filter((s) => (s.subtitleLanguages?.length ?? 0) > 0).length;
     return {
       id: spec.id,
+      lane: spec.lane,
       upstreamHttp,
       upstreamReachable: upstreamHttp !== null && upstreamHttp < 500,
       resolveStatus: result.status,
@@ -443,6 +334,7 @@ async function probe(spec: ProbeSpec): Promise<ProviderRow> {
     const classified = classify(upstreamHttp, "error", 0, failureCode);
     return {
       id: spec.id,
+      lane: spec.lane,
       upstreamHttp,
       upstreamReachable: upstreamHttp !== null && upstreamHttp < 500,
       resolveStatus: "error",

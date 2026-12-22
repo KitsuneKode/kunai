@@ -37,6 +37,8 @@ export type MpvPlaybackVerifyResult =
       readonly frames: number;
       readonly durationMs: number;
       readonly timeToFirstFrameMs: number | null;
+      /** Null when the stream does not say. */
+      readonly mediaSeconds: number | null;
     }
   | {
       readonly ok: false;
@@ -63,6 +65,14 @@ function publicOrigin(value: string): string {
     // An opaque provider value is not safe to print.
   }
   return "REDACTED";
+}
+
+const MEDIA_SECONDS_MARK = "kunai-media-seconds=";
+
+/** The length mpv reported once the file was open. */
+export function readMediaSeconds(output: string): number | null {
+  const match = output.match(/kunai-media-seconds=(\d+(?:\.\d+)?)/);
+  return match ? Number(match[1]) : null;
 }
 
 /** Only args go to the process list. Never serialize the private configuration. */
@@ -108,7 +118,11 @@ export function buildMpvPlaybackRequest(input: PlaybackInput, png?: PngOutput) {
       "--really-quiet",
     );
   } else {
-    args.push("--msg-level=ffmpeg=debug", "--vf=lavfi=[showinfo]");
+    args.push(
+      "--msg-level=ffmpeg=debug",
+      "--vf=lavfi=[showinfo]",
+      `--term-playing-msg=${MEDIA_SECONDS_MARK}\${=duration}`,
+    );
   }
   // A failed direct stream would otherwise be retried by an external extractor
   // with the signed URL in its own command line and no provider headers.
@@ -426,6 +440,7 @@ async function runMpv(
       frames: decodedFrames,
       durationMs: elapsedMs(),
       timeToFirstFrameMs: outputEvidence.timeToFirstFrameMs,
+      mediaSeconds: readMediaSeconds(`${stdoutChunks.join("")}\n${stderrChunks.join("")}`),
     };
   }
   if (outcome.code === 0) {

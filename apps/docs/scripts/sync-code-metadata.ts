@@ -38,27 +38,6 @@ type CliOptionMetadata = {
   readonly description: string;
 };
 
-const PROVIDER_MODULE_DIR: Record<string, string> = {
-  vidlinkProviderModule: "vidlink",
-  rivestreamProviderModule: "rivestream",
-  moanatvProviderModule: "moanatv",
-  movyProviderModule: "movy",
-  vidrockProviderModule: "vidrock",
-  vidboltProviderModule: "vidbolt",
-  filesunProviderModule: "filesun",
-  animeonsenProviderModule: "animeonsen",
-  animeparadiseProviderModule: "animeparadise",
-  allmangaProviderModule: "allmanga",
-  hianimeProviderModule: "hianime",
-  animeggProviderModule: "animegg",
-  kickassanimeProviderModule: "kickassanime",
-  miruroProviderModule: "miruro",
-  anilightProviderModule: "anilight",
-  anidapProviderModule: "anidap",
-  anizoneProviderModule: "anizone",
-  youtubeProviderModule: "youtube",
-};
-
 const PROVIDER_ID_CONSTANTS: Record<string, string> = {
   ALLANIME_PROVIDER_ID: "allanime",
   ANIDAP_PROVIDER_ID: "anidap",
@@ -68,7 +47,6 @@ const PROVIDER_ID_CONSTANTS: Record<string, string> = {
   HIANIME_PROVIDER_ID: "hianime",
   KICKASSANIME_PROVIDER_ID: "kickassanime",
   MIRURO_PROVIDER_ID: "miruro",
-  MOANATV_PROVIDER_ID: "moanatv",
   MOVY_PROVIDER_ID: "movy",
   RIVESTREAM_PROVIDER_ID: "rivestream",
   VIDROCK_PROVIDER_ID: "vidrock",
@@ -134,35 +112,18 @@ function parseManifest(manifestPath: string, fallbackDir: string): ProviderMetad
   };
 }
 
-function syncProvidersFromContainer(): ProviderMetadata[] {
-  const containerPath = path.join(ROOT_DIR, "apps/cli/src/container/bootstrap-providers.ts");
-  const content = fs.readFileSync(containerPath, "utf-8");
-  const arrayMatch = content.match(/orderProviderModulesByPriority\(\s*\[([\s\S]*?)\]\s*,/);
-  if (!arrayMatch) {
-    throw new Error(
-      "Could not parse providerModules from apps/cli/src/container/bootstrap-providers.ts",
-    );
-  }
-
-  const moduleNames = [...arrayMatch[1].matchAll(/(\w+ProviderModule)/g)].map((m) => m[1]);
-  if (moduleNames.length === 0) {
-    throw new Error("No provider modules found in bootstrap-providers.ts");
-  }
-
-  const providers: ProviderMetadata[] = [];
-  for (const moduleName of moduleNames) {
-    const dir = PROVIDER_MODULE_DIR[moduleName];
-    if (!dir) {
-      throw new Error(`Unknown provider module in bootstrap-providers.ts: ${moduleName}`);
-    }
+function syncProvidersFromRoster(): ProviderMetadata[] {
+  const rosterPath = path.join(ROOT_DIR, "packages/providers/src/roster.ts");
+  const content = fs.readFileSync(rosterPath, "utf-8");
+  const dirs = [...content.matchAll(/import\("\.\/([a-z0-9-]+)\//g)].map((m) => m[1]);
+  if (dirs.length === 0) throw new Error("No providers found in packages/providers/src/roster.ts");
+  return dirs.map((dir) => {
     const manifestPath = path.join(ROOT_DIR, `packages/providers/src/${dir}/manifest.ts`);
     if (!fs.existsSync(manifestPath)) {
       throw new Error(`Missing manifest for registered provider: ${manifestPath}`);
     }
-    providers.push(parseManifest(manifestPath, dir));
-  }
-
-  return providers;
+    return parseManifest(manifestPath, dir);
+  });
 }
 
 function syncCommands(): CommandMetadata[] {
@@ -493,7 +454,7 @@ function readPackageVersion(): string {
 }
 
 export function buildMetadata(): Record<string, unknown> {
-  const providers = syncProvidersFromContainer();
+  const providers = syncProvidersFromRoster();
   const commands = syncCommands();
   const cliOptions = syncCliOptionsFromHelp();
   const version = readPackageVersion();

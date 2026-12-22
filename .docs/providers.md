@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-18T06:49:05Z"
+lastReviewed: "2026-12-22T15:11:40Z"
 ---
 
 # Kunai — Provider Guide
@@ -18,20 +18,24 @@ For **auto-skip timing** (IntroDB + AniSkip), **MAL / catalog identity** for ani
 ## Published status observations
 
 The scheduled `.github/workflows/provider-status-sweep.yml` writes the configured
-live probe results to `apps/docs/lib/generated-provider-status.json`. A roster
-parity test keeps the probes aligned with the desktop production registry.
+live probe results to `apps/docs/lib/generated-provider-status.json`. The probes
+read `PROVIDER_ROSTER`, so they cannot drift from what the app ships.
 The sweep allows 30 seconds for a resolve and records whether it returned
 streams before the configured default attempt budget (12 seconds on Balanced).
 Qualification describes that fixture and runner, before player handoff. An
 explicit resolver refusal takes precedence over the front-door HEAD hint, and
 URLs and query strings are stripped before publishing notes or logging them.
 
-`.github/scripts/publish-provider-status.sh` snapshots that output and publishes
-only the status artifact from a fresh detached worktree at the dispatch branch's
-current remote head. Probe/runtime edits are never committed, reset, stashed or
-rebased. Commit and push hooks are disabled only for those bot commands. A
-concurrent branch advance triggers up to three clean attempts; a newer remote
-observation wins over an older candidate. Identical observations are idempotent.
+`.github/scripts/publish-provider-status.sh` uploads that file to the
+`provider-status` prerelease. It never commits: `main` accepts changes only
+through pull requests, so the daily commit it used to make was refused. The
+newer observation wins, and publishing the same one twice changes nothing. The
+status page reads the published file hourly and falls back to the copy in the
+repository. If the scheduled sweep itself breaks, the workflow opens one issue.
+
+Before a release, or when users report failures, run `bun run providers:check`.
+It plays a few seconds from every source on your own network and exits 1 when
+fewer than ten play.
 
 `generatedAt` is the actual sweep observation time and advances after a new
 sweep even when every provider stays healthy. A daily freshness update is
@@ -384,8 +388,10 @@ Provider priority is user-configurable:
 - `provider` / `animeProvider` remain the default provider for a new session mode.
 - `providerPriority` controls movie/series fallback and picker order.
   New profiles start with `vidlink`. The fallback order in
-  `packages/config/src/defaults.ts` is `["moanatv", "vidbolt", "movy", "vidrock", "rivestream", "filesun"]`.
+  `packages/config/src/defaults.ts` is `["rivestream", "movy", "vidrock", "vidbolt", "filesun"]`.
   Revision 15 retired Videasy and removed saved `videasy` and `vidking` entries.
+  Revision 18 retired MoanaTV: it answers other apps with a fifteen second
+  notice asking people to watch on its own site, for every title.
   The picker preserves configured order regardless of provider health. For
   what each row says about its provider, see
   [title-provider-health-and-cache-reset.md](./title-provider-health-and-cache-reset.md).
@@ -609,8 +615,9 @@ bundles, or generic provider request state.
 - Implement provider module in `packages/providers/src/<provider>/direct.ts` implementing `CoreProviderModule`
 - Define manifest in `packages/providers/src/<provider>/manifest.ts` using `defineProviderManifest`
 - Export from `packages/providers/src/index.ts`
-- Register the module in `apps/cli/src/container/bootstrap-providers.ts` —
-  `loadProductionProviderModules()` is the single production provider list
+- Add one entry to `PROVIDER_ROSTER` in `packages/providers/src/roster.ts`. The app, the daily
+  status sweep, the hotfix generator, and the docs all read that list
+- Run `bun run providers:check <id>` and see it play a real frame
 - The `ProviderRegistry` (engine compat wrapper) is built automatically from engine modules
 
 No separate CLI adapter file is needed. The `createProviderFromModule()` factory in `apps/cli/src/services/providers/Provider.ts` creates the CLI `Provider` wrapper with `metadata`, `canHandle`, and optional `search`/`listEpisodes`; stream resolution runs through the engine path (`module.resolve(input, context)`), never through the wrapper.
@@ -647,7 +654,7 @@ Use `.reference/experiments/scratchpads/provider-*` as the research lab. The rep
 2. Define the manifest in `packages/providers/src/<provider>/manifest.ts` using `defineProviderManifest`
 3. Implement `CoreProviderModule.resolve(input, context)` returning `ProviderResolveResult`
 4. Export from `packages/providers/src/index.ts`
-5. Register the module in `apps/cli/src/container/bootstrap-providers.ts` via `loadProductionProviderModules()`
+5. Add one entry to `PROVIDER_ROSTER` in `packages/providers/src/roster.ts`
 
 Minimal shape (using shared helpers):
 
@@ -794,9 +801,9 @@ The [Cineby](./provider-dossiers/cineby.md) and
 [Cineby Anime](./provider-dossiers/cineby-anime.md) dossiers are research
 material, not active contracts.
 
-Active providers are registered in `apps/cli/src/container/bootstrap-providers.ts` via
-`loadProductionProviderModules()`. A module existing under `packages/providers/src/` does not make
-it live. The [provider matrix](../apps/cli/test/live/provider-matrix-entries.ts) covers all 17 registered IDs.
+Active providers are the entries of `PROVIDER_ROSTER` in `packages/providers/src/roster.ts`;
+`loadProductionProviderModules()` loads them. A module existing under `packages/providers/src/` does not make
+it live. The [provider matrix](../apps/cli/test/live/provider-matrix-entries.ts) covers every registered ID.
 Use its reachability results to diagnose resolution and HTTP failures. For playback evidence,
 check the [mpv fixtures](../apps/cli/test/live/mpv-playback-fixtures.ts) and require a successful
 decode of the requested frame count. Record a skipped player check as unverified.
@@ -912,7 +919,6 @@ default to the table — a bump alone stamps configs without changing them.
 | ID              | Content Types | Runtime     | Module Location                                  |
 | --------------- | ------------- | ----------- | ------------------------------------------------ |
 | `vidlink`       | movie, series | direct-http | `packages/providers/src/vidlink/direct.ts`       |
-| `moanatv`       | movie, series | direct-http | `packages/providers/src/moanatv/direct.ts`       |
 | `rivestream`    | movie, series | direct-http | `packages/providers/src/rivestream/direct.ts`    |
 | `movy`          | movie, series | direct-http | `packages/providers/src/movy/direct.ts`          |
 | `vidrock`       | movie, series | direct-http | `packages/providers/src/vidrock/direct.ts`       |
@@ -1018,7 +1024,7 @@ Default hot path prefers provider-native episode titles:
 - **Miruro** — pipe `episodes` entries (title, description, image, airDate). When ≥80% of catalog episodes have titles after merge, AniList/Jikan enrichment is skipped.
 - **AllAnime** — resolve-time `tobeparsed` `episodeInfo` seeds a per-show cache; `listEpisodes` uses seeded metadata when coverage is sufficient, otherwise falls back to AniList/Jikan via `fetchAnimeEpisodeMetadataByNumber` (deprecated for default hot path, kept for sparse catalogs and filler/recap flags).
 
-All active providers implement `CoreProviderModule` with `resolve(input, context) → ProviderResolveResult`. Resolution flows through `ProviderEngine` which handles retry, timeout, and fallback. Candidate providers can live in `packages/providers` or `.reference/experiments`, but they are not registered in `apps/cli/src/container/bootstrap-providers.ts` until they pass the quality gate.
+All active providers implement `CoreProviderModule` with `resolve(input, context) → ProviderResolveResult`. Resolution flows through `ProviderEngine` which handles retry, timeout, and fallback. Candidate providers can live in `packages/providers` or `.reference/experiments`, but they do not join `PROVIDER_ROSTER` until they pass the quality gate.
 
 `vidking` remains a recognized legacy id only so persisted config can be migrated off the retired `videasy` adapter; it is not selectable.
 

@@ -46,13 +46,6 @@ export const MPV_PLAYBACK_FIXTURES = new Map<string, MpvFixture>([
     },
   ],
   [
-    "moanatv",
-    {
-      title: { id: "550", type: "movie", name: "Fight Club", year: "1999" },
-      mode: "series",
-    },
-  ],
-  [
     "filesun",
     {
       title: { id: "550", type: "movie", name: "Fight Club", year: "1999" },

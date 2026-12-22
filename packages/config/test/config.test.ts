@@ -105,10 +105,9 @@ describe("@kunai/config parse boundary", () => {
   test("defaults put VidLink first in the series automatic lane", () => {
     expect(DEFAULT_CONFIG.provider).toBe("vidlink");
     expect(DEFAULT_CONFIG.providerPriority).toEqual([
-      "moanatv",
       "rivestream",
-      "vidrock",
       "movy",
+      "vidrock",
       "vidbolt",
       "filesun",
     ]);
@@ -137,7 +136,7 @@ describe("@kunai/config parse boundary", () => {
     // Load migrates an inherited old default only when the on-disk revision is
     // behind this one. Changing a default without bumping it strands every user
     // who saved a setting on the previous default.
-    expect(DEFAULT_CONFIG.providerDefaultsRevision).toBe(17);
+    expect(DEFAULT_CONFIG.providerDefaultsRevision).toBe(18);
   });
 
   test("no providers are disabled by default", () => {

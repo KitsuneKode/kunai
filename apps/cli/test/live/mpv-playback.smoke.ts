@@ -3,7 +3,7 @@
  *
  * Usage — one provider per run. Every production provider has a fixture here so
  * the matrix can ask for decode evidence across the whole roster:
- *   bun run test:live:mpv moanatv
+ *   bun run test:live:mpv vidlink
  *   bun run test:live:mpv hianime
  *   bun run test:live:mpv youtube
  *   bun run test:live:mpv youtube --4k
@@ -40,6 +40,8 @@ function mpvOnPath(): boolean {
 }
 
 const frames = mpvFrameBudget();
+/** Every film and episode fixture runs at least twenty minutes. */
+const SHORTEST_FIXTURE_SECONDS = 15 * 60;
 
 const require4k = args[1] === "--4k";
 if (require4k && providerId !== "youtube") throw new Error("--4k requires the YouTube fixture");
@@ -154,7 +156,12 @@ const request = {
 };
 const mpv = await verifyStreamPlaysInMpv(request);
 const { reportArgs } = buildMpvPlaybackRequest(request);
-const ok = base.ok && mpv.ok;
+// Decoded frames prove a video, not the right one. MoanaTV passed on a
+// fifteen second notice.
+const mediaSeconds = mpv.ok ? mpv.mediaSeconds : null;
+const placeholder =
+  fixture.mode !== "youtube" && mediaSeconds !== null && mediaSeconds < SHORTEST_FIXTURE_SECONDS;
+const ok = base.ok && mpv.ok && !placeholder;
 console.log(
   JSON.stringify({
     ...base,
@@ -163,6 +170,9 @@ console.log(
     // reads this field and labels the row `evidence: "playback"`, so leaving
     // the resolve-time verdict here promotes a stream mpv could not open.
     ok,
+    ...(placeholder
+      ? { error: `Sent a ${Math.round(mediaSeconds ?? 0)} s clip, not the title` }
+      : null),
     mpv,
     requiredFrameSize: require4k ? "3840x2160" : undefined,
     mpvArgs: reportArgs,

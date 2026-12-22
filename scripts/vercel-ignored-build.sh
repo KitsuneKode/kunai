@@ -21,7 +21,7 @@
 #   # extend this list if sync-code-metadata.ts learns new inputs.
 #   bash "$(git rev-parse --show-toplevel)/scripts/vercel-ignored-build.sh" \
 #     apps/docs docs packages/design packages/types package.json bun.lock \
-#     apps/cli/src/cli-args.ts apps/cli/src/container/bootstrap-providers.ts \
+#     apps/cli/src/cli-args.ts packages/providers/src/roster.ts \
 #     apps/cli/src/domain/session/command-registry.ts \
 #     apps/cli/src/app-shell/keybindings.ts
 #

@@ -36,6 +36,7 @@ import { describePlaybackSubtitleStatus } from "@/app/playback/subtitle-status";
 import type { PhaseContext } from "@/app/session/Phase";
 import { classifyPersistedKind } from "@/domain/media/content-kind";
 import { enrichExternalIdsWithVideoMeta } from "@/domain/media/video-meta";
+import { rejectPlaceholderClip } from "@/domain/playback/placeholder-clip";
 import {
   type TitleInfo,
   type EpisodeInfo,
@@ -463,6 +464,9 @@ export async function playEpisode(
       },
       localPlaybackSource: run.localPlaybackSource ?? undefined,
     });
+    // Videos and local files can honestly be this short; a source's film cannot.
+    if (attempt.sourceAuthority.kind === "provider" && stateManager.getState().mode !== "youtube")
+      result = rejectPlaceholderClip(result);
     if (isDetachedHandoffResult(result)) {
       queueAttempt?.rollbackIfUnacknowledged(
         "playback-aborted",

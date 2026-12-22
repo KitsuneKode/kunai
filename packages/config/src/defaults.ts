@@ -61,7 +61,7 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   // `createProviderPrioritySnapshot` prepends `provider` to this array, so it
   // holds the *rest* of the order — not the lane default. Ordered by 2026-12-22
   // live probe results (working/verified first, CF/403-blocked tail last).
-  providerPriority: ["moanatv", "rivestream", "vidrock", "movy", "vidbolt", "filesun"],
+  providerPriority: ["rivestream", "movy", "vidrock", "vidbolt", "filesun"],
   // Ordering, not an allowlist: every registered anime module stays reachable.
   // `createProviderPrioritySnapshot` prepends `animeProvider`, so this array
   // holds the *rest* of the order and must not repeat the lane default.
@@ -115,7 +115,9 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   // blackholed Miruro to the tail.
   // Revision 17 registers AniZone as the first anime fallback behind AniLight
   // and orders the remaining anime lane from live segment-probe results.
-  providerDefaultsRevision: 17,
+  // Revision 18 retires MoanaTV, which sends other apps a notice instead of
+  // the film, and puts Rivestream and Movy first behind VidLink.
+  providerDefaultsRevision: 18,
   disabledProviders: [],
   stremioAddons: [],
   experimentalStremioAddons: false,
