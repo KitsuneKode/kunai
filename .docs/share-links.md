@@ -72,7 +72,7 @@ inherits the previous lane's provider chain.
 - `/watch` — parse HTTPS, `kunai://`, or compact clipboard input, resolve, launch with `startSeconds`
 - `kunai --open <url>` — trusted launch (no protocol confirmation)
 - `kunai --handoff-url <url>` — OS protocol handler path (confirmation required)
-- Post-play **Share link** action and history **Copy share link**
+- Post-play **Share** action and history **Copy share link**
 - mpv `Ctrl+Shift+S` — copy the HTTPS link at live `time-pos`
 - Discord Rich Presence — **Play on Kunai** button carrying the https web-share URL, plus an https catalog button; the `kunai://` ref also stays in presence text (Discord only allows http(s) button URLs, so the play button uses the web route)
 

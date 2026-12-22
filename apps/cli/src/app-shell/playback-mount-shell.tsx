@@ -520,7 +520,6 @@ function PlaybackShell({
     postPlayState,
     recommendations: activeRecommendations,
     totalEpisodes: state.totalEpisodes,
-    watchedEpisodes: state.watchedEpisodes,
     currentSeason: state.currentSeason ?? state.season,
     titleDetail: state.titleDetail,
     titleType: state.titleType,
@@ -680,7 +679,6 @@ function PlaybackShell({
           postPlayState={postPlayState}
           recommendations={activeRecommendations}
           totalEpisodes={state.totalEpisodes}
-          watchedEpisodes={state.watchedEpisodes}
           currentSeason={state.currentSeason ?? state.season}
           titleType={state.titleType}
           posterUrl={state.posterUrl}

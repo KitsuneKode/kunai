@@ -189,7 +189,6 @@ export type PlaybackShellState = {
    */
   readonly queueNextEntryId?: string;
   readonly totalEpisodes?: number;
-  readonly watchedEpisodes?: number;
   readonly currentSeason?: number;
   /** Current episode number — feeds the season-aware media panel art chain. */
   readonly currentEpisode?: number;
@@ -221,6 +220,8 @@ export type PlaybackRecommendationRailItem = {
   readonly overview?: string;
   readonly posterPath?: string | null;
   readonly episodeCount?: number;
+  /** Heads the picks this one came with: "More like Severance". */
+  readonly pickReason?: string;
   readonly externalIds?: import("@/domain/types").SearchResult["externalIds"];
   readonly channelId?: string;
   readonly channelTitle?: string;

@@ -505,7 +505,7 @@ describe("agent wiring · post-play history", () => {
       s.press(K.enter);
       // Fake-mpv playback runs a real process spawn + EOF path — on a loaded
       // CI runner that exceeds the default 10s frame budget.
-      await s.waitForFrame((f) => f.includes("Stopped early"), "post-play surface", 30_000);
+      await s.waitForFrame((f) => f.includes("Stopped at"), "post-play surface", 30_000);
 
       await s.waitForBackend(
         (i) => i.history().some((row) => row.title_id === "tmdb:smoke-movie-1"),
@@ -525,7 +525,7 @@ describe("agent wiring · post-play shell v4 state", () => {
         s.press("movie", K.enter);
         await s.waitForFrame((f) => f.includes("Smoke Movie"), "fixture results");
         s.press(K.enter);
-        await s.waitForFrame((f) => f.includes("Stopped early"), "post-play surface", 30_000);
+        await s.waitForFrame((f) => f.includes("Stopped at"), "post-play surface", 30_000);
 
         const frame = s.frame();
         expect(frame).not.toContain("Up Next");
@@ -810,7 +810,7 @@ describe("agent wiring · anime episode picker", () => {
       await s.waitForFrame((f) => f.includes("▌ Episode 7"), "episode picker with a cursor");
       await s.waitSettled();
       s.press(K.enter);
-      await s.waitForFrame((f) => f.includes("Stopped early"), "post-play surface", 30_000);
+      await s.waitForFrame((f) => f.includes("Stopped at"), "post-play surface", 30_000);
 
       await s.waitForBackend(
         (i) =>
@@ -868,7 +868,7 @@ describe("agent wiring · next up on the home row", () => {
       await s.waitSettled();
 
       s.press(K.enter);
-      await s.waitForFrame((f) => f.includes("Stopped early"), "post-play surface", 30_000);
+      await s.waitForFrame((f) => f.includes("Stopped at"), "post-play surface", 30_000);
 
       await s.waitForBackend(
         (i) =>
@@ -948,7 +948,7 @@ describe("agent wiring · notifications inbox", () => {
       await s.waitSettled();
 
       s.press(K.enter);
-      await s.waitForFrame((f) => f.includes("Stopped early"), "post-play surface", 30_000);
+      await s.waitForFrame((f) => f.includes("Stopped at"), "post-play surface", 30_000);
 
       await s.waitForBackend(
         (i) =>
@@ -1432,7 +1432,7 @@ describe("agent wiring · relaunch", () => {
       await session.waitForFrame((f) => f.includes("Smoke"), "fixture results after relaunch");
       await session.waitSettled();
       session.press(K.enter);
-      await session.waitForFrame((f) => f.includes("Stopped early"), "post-play");
+      await session.waitForFrame((f) => f.includes("Stopped at"), "post-play");
       // The relaunch retired the container it stopped. The one that just played
       // is still live, so dispose() has to retire that one — once.
       expect(session.containerDisposalCounts()).toEqual([1]);

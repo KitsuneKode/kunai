@@ -6,7 +6,7 @@
   "apps/cli/src/app-shell/root-overlay-shell.tsx": 2361,
   "apps/cli/src/app-shell/workflows/shell-workflows.ts": 2278,
   "apps/cli/src/app/playback/playback-stream-acquire.ts": 884,
-  "apps/cli/src/app/playback/run-post-playback-menu.ts": 1012,
+  "apps/cli/src/app/playback/run-post-playback-menu.ts": 997,
   "apps/cli/src/app/search/SearchPhase.ts": 1261,
   "apps/cli/src/domain/session/command-registry.ts": 1417,
   "apps/cli/src/domain/session/SessionState.ts": 969,

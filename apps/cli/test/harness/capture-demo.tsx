@@ -26,7 +26,6 @@ const base: PostPlayShellProps = {
   postPlayState: { kind: "mid-series" },
   recommendations: recs,
   totalEpisodes: 12,
-  watchedEpisodes: 7,
   currentSeason: 4,
 };
 

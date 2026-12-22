@@ -1,5 +1,6 @@
-import { buildDiscoverSections } from "@/app/discover/discover-sections";
+import { buildDiscoverSections, shortTitle } from "@/app/discover/discover-sections";
 import { loadDiscoveryList } from "@/app/discover/discovery-lists";
+import { readSeenTitles } from "@/app/discover/seen-titles";
 import type { Container } from "@/container";
 import type { SearchResult, ShellMode, TitleInfo } from "@/domain/types";
 import { loadAnimeRecommendationsForMedia } from "@/services/catalog/CatalogDiscoveryService";
@@ -15,6 +16,8 @@ export interface PostPlaybackRecommendationItem {
   readonly overview?: string;
   readonly posterPath?: string | null;
   readonly episodeCount?: number;
+  /** What this came from, as a heading: "More like Severance". */
+  readonly pickReason?: string;
   readonly externalIds?: SearchResult["externalIds"];
   readonly channelId?: string;
   readonly channelTitle?: string;
@@ -35,6 +38,7 @@ export function postPlaybackRecommendationItemsToRailItems(
     ...(item.overview ? { overview: item.overview } : {}),
     ...(item.posterPath !== undefined ? { posterPath: item.posterPath } : {}),
     ...(item.episodeCount ? { episodeCount: item.episodeCount } : {}),
+    ...(item.pickReason ? { pickReason: item.pickReason } : {}),
     ...(item.externalIds ? { externalIds: item.externalIds } : {}),
     ...(item.channelId ? { channelId: item.channelId } : {}),
     ...(item.channelTitle ? { channelTitle: item.channelTitle } : {}),
@@ -306,36 +310,55 @@ export async function loadPostPlaybackRecommendationItems(
       .catch(() => []);
   }
 
-  if (mode !== "anime" && isTmdbLikeId(title.id)) {
-    const direct = await container.recommendationService
-      .getForTitle(title.id, title.type)
-      .then((section) => dedupeRecommendationItems(section.items, title.name))
-      .catch(() => []);
-    if (direct.length > 0) return direct;
-  }
+  // Similar titles first: what just ended is the best guess at what is next.
+  const alike = dedupeRecommendationItems(
+    await loadPicksLike(container, title, mode).catch(() => []),
+    title.name,
+  );
+  if (alike.length > 0) return alike;
 
   if (mode === "anime") {
-    // Per-title similar titles first — the episode that just ended is the
-    // anchor. AniList media ids are the anime lane's catalog ids; a title
-    // without a numeric id (or an upstream miss) falls through to trending.
-    const anilistId = title.externalIds?.anilistId ?? title.id;
-    const similar = await loadAnimeRecommendationsForMedia(anilistId)
-      .then((items) => dedupeRecommendationItems(items, title.name))
-      .catch(() => []);
-    if (similar.length > 0) return similar;
+    const { isNew } = readSeenTitles(container);
     return loadDiscoveryList("anime")
-      .then((items) => dedupeRecommendationItems(items, title.name))
+      .then((items) => dedupeRecommendationItems(items.filter(isNew), title.name))
+      .then((items) => items.map((item) => ({ ...item, pickReason: POPULAR })))
       .catch(() => []);
   }
-
   return buildDiscoverSections(container, { light: true })
     .then((sections) =>
-      dedupeRecommendationItems(
-        sections.flatMap((section) => section.items),
-        title.name,
+      sections.flatMap((section) =>
+        section.items.map((item) => ({ ...item, pickReason: section.label })),
       ),
     )
+    .then((items) => dedupeRecommendationItems(items, title.name))
     .catch(() => []);
+}
+
+const POPULAR = "Popular this week";
+
+/** Titles like this one that are not in the history and were not turned down. */
+export async function loadPicksLike(
+  container: Parameters<typeof readSeenTitles>[0] & Pick<Container, "recommendationService">,
+  title: TitleInfo,
+  mode: ShellMode,
+): Promise<readonly SearchResult[]> {
+  const similar = await loadSimilarTitles(container, title, mode);
+  const { isNew } = readSeenTitles(container);
+  const pickReason = `More like ${shortTitle(title.name)}`;
+  return similar.filter(isNew).map((item) => ({ ...item, pickReason }));
+}
+
+async function loadSimilarTitles(
+  container: Pick<Container, "recommendationService">,
+  title: TitleInfo,
+  mode: ShellMode,
+): Promise<readonly SearchResult[]> {
+  if (mode === "anime") {
+    return loadAnimeRecommendationsForMedia(title.externalIds?.anilistId ?? title.id);
+  }
+  const tmdbId = title.externalIds?.tmdbId ?? /^(?:tmdb:)?(\d+)$/u.exec(title.id)?.[1];
+  if (!tmdbId) return [];
+  return (await container.recommendationService.getForTitle(tmdbId, title.type)).items;
 }
 
 function dedupeRecommendationItems(
@@ -360,6 +383,7 @@ function dedupeRecommendationItems(
       overview: item.overview,
       posterPath: item.posterPath,
       ...(item.episodeCount ? { episodeCount: item.episodeCount } : {}),
+      ...(item.pickReason ? { pickReason: item.pickReason } : {}),
       ...(item.externalIds ? { externalIds: item.externalIds } : {}),
       ...(item.channelId ? { channelId: item.channelId } : {}),
       ...(item.channelTitle ? { channelTitle: item.channelTitle } : {}),
@@ -375,8 +399,4 @@ function normalizeRecommendationName(name: string): string {
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, " ");
-}
-
-function isTmdbLikeId(id: string): boolean {
-  return /^\d+$/.test(id);
 }

@@ -134,7 +134,7 @@ export function withFreshnessLabel(
 }
 
 /** "Frieren: Beyond Journey's End" is Frieren to anyone who watched it. */
-function shortTitle(title: string): string {
+export function shortTitle(title: string): string {
   const [name = title] = title.split(/: | - /);
   return name.length >= 4 ? name : title;
 }

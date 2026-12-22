@@ -110,7 +110,6 @@ function createDeps(overrides: Partial<PostPlaybackMenuDeps> = {}): TestDeps {
     historyRepository: {
       listByTitle: () => [],
     } as unknown as PostPlaybackMenuDeps["historyRepository"],
-    readWatchedEntries: () => [],
     diagnosticsService: {
       record: () => {},
     } as unknown as PostPlaybackMenuDeps["diagnosticsService"],
@@ -217,10 +216,7 @@ describe("runPostPlaybackMenu", () => {
     expect(effects).toEqual([]);
   });
 
-  test("season progress reads history AFTER the episode played, and one total feeds both lines", async () => {
-    // Reproduces the post-play screen showing "E08 of 200" beside "0 / 201 · 0%":
-    // the count came from a pre-playback snapshot (empty on a first watch) and the
-    // two totals came from two different sources.
+  test("the episode total is what can be played, not what the catalog lists", async () => {
     const run = createRun();
     const iteration = createBaseIteration({
       episodeAvailability: {
@@ -242,12 +238,8 @@ describe("runPostPlaybackMenu", () => {
       initialIndex: 0,
     };
 
-    let seenState: { totalEpisodes?: number; watchedEpisodes?: number; episodeLabel?: string } = {};
+    let seenState: { totalEpisodes?: number; episodeLabel?: string } = {};
     const deps = createDeps({
-      readWatchedEntries: () =>
-        [{ season: 1, episode: 8 }] as unknown as ReturnType<
-          PostPlaybackMenuDeps["readWatchedEntries"]
-        >,
       openPlaybackShell: async (input) => {
         seenState = input.state;
         return "quit";
@@ -266,9 +258,8 @@ describe("runPostPlaybackMenu", () => {
       deps,
     );
 
-    expect(seenState.watchedEpisodes).toBe(8);
     expect(seenState.totalEpisodes).toBe(200);
-    expect(seenState.episodeLabel).toContain("of 200");
+    expect(seenState.episodeLabel).toBe("Episode 8");
   });
 
   test("near-end auto-next uses stopAfterCurrentAtMenuEntry snapshot (B1)", async () => {

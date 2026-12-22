@@ -425,7 +425,6 @@ describe("plain / screen-reader rendering across every shell surface", () => {
           postPlayState={{ kind: "mid-series" }}
           selectedActionIndex={0}
           totalEpisodes={12}
-          watchedEpisodes={3}
         />
         <TracksPanelShell
           width={120}
@@ -1071,7 +1070,6 @@ describe("plain mode glyph guard", () => {
             postPlayState={{ kind: "mid-series" }}
             selectedActionIndex={0}
             totalEpisodes={12}
-            watchedEpisodes={3}
           />
           <HelpShell
             sections={[
