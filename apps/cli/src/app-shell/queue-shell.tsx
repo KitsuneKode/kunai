@@ -7,7 +7,7 @@ import { buildMediaListRowColumns, computeMediaListRowLayout } from "./primitive
 import { ListRow } from "./primitives/ListRow";
 import { MediaListShell } from "./primitives/MediaListShell";
 import { MiniPosterTile } from "./primitives/MiniPosterTile";
-import type { PreviewFact } from "./primitives/PreviewRail.model";
+import { shouldRenderPreviewRail, type PreviewFact } from "./primitives/PreviewRail.model";
 import { SectionGroup } from "./primitives/SectionGroup";
 import { StateBlock } from "./primitives/StateBlock";
 import type { QueueView, QueueViewRow } from "./queue-view";
@@ -106,11 +106,12 @@ export function QueueShell({
   };
   const visibleCount = Math.max(1, maxRows ?? view.rows.length);
   const start = getWindowStart(view.selectedIndex, view.rows.length, visibleCount);
+  const showRail = shouldRenderPreviewRail({ columns, hasModel: view.rail !== null });
   // Single Kitty hero for the selected item (same mechanism as history's rail).
   const { poster: railPoster } = useRailPoster(view.rail?.posterUrl, {
     rows: 12,
     cols: 26,
-    enabled: columns >= 124,
+    enabled: showRail,
     variant: "detail",
   });
 
