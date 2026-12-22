@@ -2,6 +2,7 @@
 import "./global.css";
 import { PrivacyAnalytics } from "@/components/analytics/privacy-analytics";
 import { PrivacySpeedInsights } from "@/components/analytics/privacy-speed-insights";
+import { Kanna } from "@/components/brand/kanna";
 import { NavCompact } from "@/components/layout/nav-compact";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { MotionProvider } from "@/components/providers/motion-provider";
@@ -68,6 +69,7 @@ export default function RootLayout({ children }: { readonly children: ReactNode 
           <SiteFooter />
         </RootProvider>
         <NavCompact />
+        <Kanna />
         <PrivacyAnalytics />
         <PrivacySpeedInsights />
       </body>

@@ -35,6 +35,11 @@ export function titleScale(title: string, width: number, wanted: number): number
   return 1;
 }
 
+/** How many rows tall each title on screen is really drawn, which Ink cannot tell. */
+const drawnScale = new WeakMap<DOMElement, number>();
+
+export const titleScaleOf = (node: DOMElement): number => drawnScale.get(node) ?? 1;
+
 const sgr = (layer: 38 | 48, color: Rgb | null): string =>
   color ? `\x1b[${layer};2;${color.join(";")}m` : "";
 
@@ -81,6 +86,7 @@ export function StageTitle({
 
   useEffect(() => () => sixelOverlayManager.unregister(OVERLAY_ID), []);
   useEffect(() => {
+    if (ref.current) drawnScale.set(ref.current, scale);
     if (!sequence || !ref.current) {
       sixelOverlayManager.unregister(OVERLAY_ID);
       return;

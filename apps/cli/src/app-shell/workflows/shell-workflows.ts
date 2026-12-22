@@ -7,11 +7,11 @@ import {
   type ShellOption,
 } from "@/app-shell/pickers";
 
+import { bringKanna, toggleKanna } from "./kanna-workflow";
 import { exportDurablePlaylist, importDurablePlaylist } from "./playlist-exchange-workflow";
 import { editPlaylistItems } from "./playlist-items-workflow";
 
 export { buildPickerActionContext };
-import { companionFallbackGlyph, companionToggleable } from "@/app-shell/companion-policy";
 import { shellFeedbackTimers } from "@/app-shell/dismiss-timer-registry";
 import { exportLocalSupportBundle } from "@/app-shell/export-local-support-bundle";
 import {
@@ -294,7 +294,8 @@ const actionHandlers: Record<string, ActionHandler | undefined> = {
     c.stateManager.dispatch({ type: "TOGGLE_COMPANION_PANE" });
     return "handled";
   },
-  pet: async (c) => handleCompanionToggle(c),
+  pet: (c) => toggleKanna(c),
+  "call-kanna": (c) => bringKanna(c),
   "mark-anime": (c) => handleMarkKind(c, "anime"),
   "mark-series": (c) => handleMarkKind(c, "series"),
   share: (c) => handleShare(c),
@@ -504,32 +505,6 @@ async function handleSettings(
   await openRootOwnedOverlay(container, {
     type: "settings",
     ...(options.initialSectionId ? { initialSectionId: options.initialSectionId } : {}),
-  });
-  return "handled";
-}
-
-/**
- * `/pet` — the in-app way back for Kanna. The toggle writes the persisted
- * `companionPet` preference; `companion-policy`'s preference source reads it
- * live, so she appears/disappears on the next render without a restart.
- */
-async function handleCompanionToggle(container: Container): Promise<"handled"> {
-  if (!companionToggleable()) {
-    container.stateManager.dispatch({
-      type: "SET_PLAYBACK_FEEDBACK",
-      note: "KUNAI_PET decides this for now. Unset it to change her here.",
-    });
-    return "handled";
-  }
-  const next = container.config.companionPet === "off" ? "auto" : "off";
-  await container.config.update({ companionPet: next });
-  await container.config.save();
-  container.stateManager.dispatch({
-    type: "SET_PLAYBACK_FEEDBACK",
-    note:
-      next === "off"
-        ? "Kanna is resting. /pet brings her back."
-        : `${companionFallbackGlyph()} Kanna is back.`,
   });
   return "handled";
 }

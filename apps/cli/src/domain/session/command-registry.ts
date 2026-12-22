@@ -39,6 +39,7 @@ export type AppCommandId =
   | "update"
   | "image-pane"
   | "pet"
+  | "call-kanna"
   | "toggle-autoplay"
   | "toggle-autoskip"
   | "stop-after-current"
@@ -128,6 +129,7 @@ export const COMMAND_CONTEXTS = {
     "theme",
     "image-pane",
     "pet",
+    "call-kanna",
     "sync",
     "providers",
     "presence",
@@ -539,8 +541,14 @@ export const COMMANDS: readonly AppCommand[] = [
   {
     id: "pet",
     label: "Companion",
-    aliases: ["pet", "kanna", "companion", "mascot", "fox"],
-    description: "Show or hide Kanna, the fox on empty and error screens",
+    aliases: ["pet", "companion", "mascot", "fox"],
+    description: "Show or hide Kanna, the fox who lives in Kunai",
+  },
+  {
+    id: "call-kanna",
+    label: "Call Kanna",
+    aliases: ["kanna", "call", "here", "call-kanna"],
+    description: "Bring Kanna over, or back if she is hidden",
   },
   {
     id: "toggle-autoplay",
@@ -1091,6 +1099,7 @@ function resolveCommandState(id: AppCommandId, state: SessionState): ResolvedCom
     // /pet stays available even when an env pin makes it a no-op — the handler
     // says why, which teaches more than a disabled row.
     case "pet":
+    case "call-kanna":
       return { enabled: true };
 
     case "details":

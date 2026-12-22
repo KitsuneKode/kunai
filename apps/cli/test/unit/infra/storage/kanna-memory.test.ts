@@ -1,0 +1,29 @@
+import { describe, expect, test } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { readKannaMemory, writeKannaMemory } from "@/infra/storage/kanna-memory";
+
+describe("what Kanna remembers", () => {
+  test("survives a restart, and nonsense is forgotten", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "kunai-kanna-"));
+    const path = join(dir, "kanna.json");
+    try {
+      expect(await readKannaMemory(path)).toBeUndefined();
+      const memory = { pets: 3, lastSeen: 12, spot: { ledge: "33.0", at: 0.5 } };
+      await writeKannaMemory(memory, path);
+      expect(await readKannaMemory(path)).toEqual(memory);
+      await Bun.write(path, '{"pets":"lots"}');
+      expect(await readKannaMemory(path)).toBeUndefined();
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("a profile that cannot be written is not an error", async () => {
+    const memory = { pets: 0, lastSeen: 0, spot: null };
+    await writeKannaMemory(memory, "/dev/null/kanna.json");
+    expect(await readKannaMemory("/dev/null/kanna.json")).toBeUndefined();
+  });
+});

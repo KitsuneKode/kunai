@@ -49,6 +49,7 @@ export type ShellAction =
   | "update"
   | "image-pane"
   | "pet"
+  | "call-kanna"
   | "toggle-autoplay"
   | "toggle-autoskip"
   | "stop-after-current"
@@ -557,6 +558,7 @@ export function toShellAction(commandId: AppCommandId): ShellAction {
     case "update":
     case "image-pane":
     case "pet":
+    case "call-kanna":
     case "toggle-autoplay":
     case "toggle-autoskip":
     case "stop-after-current":

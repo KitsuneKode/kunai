@@ -297,12 +297,13 @@ describe("kanna on a kitty terminal", () => {
       await session.waitFor((text) => text.includes("zzzz"), "the typed query");
       session.type("\r");
       const empty = await session.waitFor(
-        (text) => text.includes("No match for") && animated(text),
+        // Peek's loop is seven beats: six frames. No other pose has that many,
+        // and the one she wore while searching can still be playing here.
+        (text) =>
+          text.includes("No match for") && framesFor(text, playing(text) ?? "").length === 6,
         "peek on the no-results surface",
       );
       const peek = playing(empty);
-      // Peek's loop is seven beats: six frames. No other pose has that many.
-      expect(framesFor(empty, peek)).toHaveLength(6);
 
       // Clear the query, search for something the fixture has, and pick it.
       for (const key of ["\x7f", "\x7f", "\x7f", "\x7f"]) session.type(key);

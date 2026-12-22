@@ -8,14 +8,6 @@
   color: var(--kunai-accent);
 }
 
-.kunai-roamer[data-paused="true"] * {
-  animation-play-state: paused;
-}
-
-.kunai-roamer[data-paused="true"] .kunai-roamer__bubble {
-  animation: none;
-}
-
 /* Cut by the bottom of the page, like a title card sliding out of frame. */
 .kunai-footer-wordmark {
   position: relative;

@@ -57,6 +57,7 @@ export const PALETTE_WORKFLOW_ACTIONS: ReadonlySet<ShellAction> = new Set([
   // without these the palette lists them, highlights them, and drops the Enter.
   "image-pane",
   "pet",
+  "call-kanna",
   "theme",
   "watch",
   "providers",

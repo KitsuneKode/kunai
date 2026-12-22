@@ -77,10 +77,31 @@ back to auto with a debug line. tmux always uses chunked transmission, including
 when `file` is requested. Each chunk and delete is wrapped in tmux passthrough,
 while the Unicode placeholders travel through the normal text grid.
 
+## Kanna on the screen
+
+In a local Kitty or Ghostty window of at least 50 by 18 cells she walks about
+instead of sitting in a slot. `KannaRoam` is mounted once, at the root, and
+`CompanionHost` draws no picture while it runs.
+
+- **What she wants** comes from the shared state machine in
+  `packages/design/src/kanna`, the same one the site uses.
+- **Where she may stand** is read, not declared. `kanna/screen.ts` walks the tree
+  Ink has just drawn and finds edges with clear cells above them, so no screen
+  has to know about her. A title drawn at several times its size reports that
+  through `titleScaleOf`.
+- **Drawing her** is `kanna/painter.ts`. A strip is transmitted once. A step is one
+  `a=p` with a source rectangle and `z=-1`: above painted cells, below letters.
+  Sitting and sleeping are terminal animations, so they write nothing.
+- **She yields to typing.** A key puts her next step off by 60 ms.
+- `poster-renderer` tells her when every image was wiped. Exit, unmount and a
+  resize delete what she sent.
+
+Tmux, SSH, a small window and the terminals below keep the sprite in its slot.
+
 ## The companion sprite
 
-Kanna is the one image in the shell that is not a poster, and on Kitty and
-Ghostty she does not go through the poster pipeline. `app-shell/kanna-sprite.ts`
+Where she does not walk about, Kanna is still the one image in the shell that is
+not a poster, and on Kitty and Ghostty she does not go through the poster pipeline. `app-shell/kanna-sprite.ts`
 owns her and `image/kitty-animation.ts` builds what it sends.
 
 **Placed by text.** Ink erases and redraws its whole frame on every render, so
