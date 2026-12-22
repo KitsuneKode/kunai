@@ -522,13 +522,14 @@ function LibraryTab({
   const rowWidth = listWidth;
   const rowLayout = computeMediaListRowLayout(rowWidth, { hasEpisode: true });
 
+  const compactLibrary = (viewport.rows ?? 24) <= 22;
   const list = (
     <Box flexDirection="column" flexGrow={1}>
-      <Box marginBottom={1}>
+      <Box marginBottom={compactLibrary ? 0 : 1} flexShrink={0}>
         <Text color={palette.dim}>{shelf.summary}</Text>
       </Box>
       {filterFocused || filterQuery.length > 0 ? (
-        <Box marginBottom={1}>
+        <Box marginBottom={1} flexShrink={0}>
           <Text color={palette.accent}>Filter: </Text>
           <Text color={palette.text} bold>
             {`${filterQuery}▏`}
@@ -540,7 +541,13 @@ function LibraryTab({
       ) : null}
       {items.map((item) => {
         if (item.kind === "section") {
-          return <SectionGroup key={`section-${item.label}`} label={item.label} marginTop={1} />;
+          return (
+            <SectionGroup
+              key={`section-${item.label}`}
+              label={item.label}
+              marginTop={compactLibrary ? 0 : 1}
+            />
+          );
         }
         const { row, selected } = item;
         const title = formatLibraryTitle(
@@ -553,6 +560,8 @@ function LibraryTab({
           <MouseTarget
             key={row.group.key}
             id={`library:row:${row.group.key}`}
+            flexShrink={0}
+            flexDirection="column"
             onWheel={(direction) => {
               if (confirmStripBlocksPointer(confirm.getState().kind)) return;
               scrollTitles(direction);
@@ -589,7 +598,7 @@ function LibraryTab({
         <Text color={palette.dim}>{plainModeEnabled() ? "more below" : " ▼ ..."}</Text>
       ) : null}
       <ConfirmStrip state={confirm.state} width={rowWidth} />
-      {selectedOfflineGroup && !confirmStripOwnsInput(confirm.state) ? (
+      {selectedOfflineGroup && !confirmStripOwnsInput(confirm.state) && !compactLibrary ? (
         <ResumeCard
           {...libraryResumeCardCopy(selectedOfflineGroup)}
           width={Math.min(rowWidth, 56)}
