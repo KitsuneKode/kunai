@@ -268,7 +268,7 @@ export function InputField({
   const plain = plainModeEnabled();
   if (plain) {
     return (
-      <Box marginTop={1} flexDirection="column">
+      <Box marginTop={1} flexDirection="column" flexShrink={0}>
         <Text color={palette.text} bold={focus}>
           {`${label}${focus ? " (focused)" : ""}: ${value || placeholder || ""}`}
         </Text>
@@ -279,8 +279,8 @@ export function InputField({
 
   if (dense) {
     return (
-      <Box marginTop={1} flexDirection="column">
-        <Box paddingX={1}>
+      <Box marginTop={1} flexDirection="column" flexShrink={0}>
+        <Box paddingX={1} flexShrink={0}>
           <Text color={focus ? palette.accent : palette.dim}>{focus ? "⌕ " : "› "}</Text>
           <LineEditorText
             value={value}
@@ -291,13 +291,13 @@ export function InputField({
             ghostSuffix={ghostSuffix}
           />
         </Box>
-        <Box>
+        <Box flexShrink={0}>
           <Text color={focus ? palette.accent : palette.dim} dimColor>
             {"─".repeat(Math.max(4, fieldWidth))}
           </Text>
         </Box>
         {showHintWhenDense && renderedHint ? (
-          <Box marginTop={1}>
+          <Box marginTop={1} flexShrink={0}>
             <Text color={palette.dim} dimColor>
               {renderedHint}
             </Text>
@@ -308,12 +308,12 @@ export function InputField({
   }
 
   return (
-    <Box marginTop={1} flexDirection="column">
-      <Box>
+    <Box marginTop={1} flexDirection="column" flexShrink={0}>
+      <Box flexShrink={0}>
         <Text color={palette.muted}>{label}</Text>
       </Box>
-      <Box marginTop={1} flexDirection="column">
-        <Box paddingX={1}>
+      <Box marginTop={1} flexDirection="column" flexShrink={0}>
+        <Box paddingX={1} flexShrink={0}>
           <Text color={focus ? palette.accent : palette.dim}>{focus ? "⌕ " : "› "}</Text>
           <LineEditorText
             value={value}
@@ -324,14 +324,14 @@ export function InputField({
             ghostSuffix={ghostSuffix}
           />
         </Box>
-        <Box>
+        <Box flexShrink={0}>
           <Text color={focus ? palette.accent : palette.dim} dimColor>
             {"─".repeat(Math.max(4, fieldWidth))}
           </Text>
         </Box>
       </Box>
       {renderedHint ? (
-        <Box marginTop={1}>
+        <Box marginTop={1} flexShrink={0}>
           <Text color={palette.dim} dimColor>
             {renderedHint}
           </Text>

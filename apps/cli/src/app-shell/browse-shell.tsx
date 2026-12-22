@@ -2174,6 +2174,8 @@ export function BrowseShell<T>({
             <MouseTarget
               id="browse:search"
               active={pointerActive}
+              flexShrink={0}
+              flexDirection="column"
               onClick={() => dispatchFocusZone({ type: "focus-query" })}
             >
               <InputField
@@ -2552,6 +2554,8 @@ export function BrowseShell<T>({
               marginTop={1}
             />
           </Box>
+        ) : suggestionBandVisible && suggestionBandModel.rows.length > 0 ? (
+          <Box flexGrow={1} />
         ) : (
           <Box marginTop={1} flexGrow={1} flexDirection="column">
             <StateBlock
