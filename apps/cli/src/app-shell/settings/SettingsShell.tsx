@@ -17,6 +17,13 @@ import { SettingsOverlay } from "./SettingsOverlay";
 import { createSettingsUiState } from "./state";
 import type { SettingsUiState } from "./types";
 
+export function isSettingsCancelKey(
+  input: string,
+  key: { readonly escape?: boolean; readonly ctrl?: boolean; readonly meta?: boolean },
+): boolean {
+  return Boolean(key.escape) || (!key.ctrl && !key.meta && input.toLowerCase() === "q");
+}
+
 export function SettingsShell({
   container,
   width,
@@ -251,7 +258,7 @@ export function SettingsShell({
       if (state.busy || activeActionRef.current) {
         const activeDef = activeActionId ? page.defById.get(activeActionId) : null;
         if (
-          (key.escape || input.toLowerCase() === "q") &&
+          isSettingsCancelKey(input, key) &&
           activeDef?.kind === "action" &&
           activeDef.cancellable
         ) {

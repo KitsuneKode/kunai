@@ -56,12 +56,15 @@ describe("buildErrorRows", () => {
     expect(hint?.segments[0]?.tone).toBe("accent");
   });
 
-  test("renders provider-session", () => {
+  test("renders provider-session without pointing at the removed Videasy token setting", () => {
     const lines = linesOf({
       ...base,
       scenario: { kind: "provider-session", providerName: "Videasy" },
     });
     expect(lines).toContain("●  Videasy session required");
+    expect(lines).toContain("/fallback for another provider");
+    expect(lines.join("\n")).not.toContain("session token");
+    expect(lines.join("\n")).not.toContain("/settings");
   });
 
   test("renders title-unavailable", () => {

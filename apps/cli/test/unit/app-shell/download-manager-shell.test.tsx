@@ -423,3 +423,47 @@ async function pressEscape(handle: { stdin: { enqueue: (data: string) => void } 
     await new Promise((resolve) => setTimeout(resolve, 60));
   });
 }
+
+test("Ctrl and Meta chords do not trigger l or a shortcuts", async () => {
+  const fixture = createContainerFixture();
+  fixture.setFailedJobs([queuedJob({ id: "repair-1", status: "repairable" })]);
+  let libraryNavigations = 0;
+  let repairCalls = 0;
+  fixture.container.downloadService.repairRepairableSidecars = async () => {
+    repairCalls += 1;
+    return { checked: 1, repaired: 1, stillRepairable: 0, failed: 0 };
+  };
+  const handle = render(
+    <DownloadManagerContent
+      container={fixture.container}
+      onClose={() => undefined}
+      onNavigateToLibrary={() => {
+        libraryNavigations += 1;
+      }}
+    />,
+    { columns: 120, rows: 35 },
+  );
+  try {
+    fixture.emit({ type: "enqueued" });
+    await act(async () => {
+      handle.stdin.enqueue("\x0c"); // Ctrl+L
+      handle.stdin.enqueue("\x1bl"); // Meta+L
+      handle.stdin.enqueue("\x01"); // Ctrl+A
+      handle.stdin.enqueue("\x1ba"); // Meta+A
+    });
+    expect(libraryNavigations).toBe(0);
+    expect(repairCalls).toBe(0);
+
+    await act(async () => {
+      handle.stdin.enqueue("a");
+    });
+    expect(repairCalls).toBe(1);
+
+    await act(async () => {
+      handle.stdin.enqueue("l");
+    });
+    expect(libraryNavigations).toBe(1);
+  } finally {
+    handle.unmount();
+  }
+});

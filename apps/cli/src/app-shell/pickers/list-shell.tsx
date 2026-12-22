@@ -14,7 +14,7 @@ import type {
 import { requestAppShutdown } from "@/app/session/shutdown-request";
 import { matchLocalTitles, type LocalTitleEntry } from "@/domain/palette/local-title-index";
 import { Box, Text, useInput } from "ink";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { resolveEscStack, type EscLayer } from "../esc-stack";
 import { useSettledValue } from "../hooks/use-settled-value";
@@ -105,6 +105,30 @@ export function ListShell<T>({
 }) {
   const [index, setIndex] = useState(initialSelectedIndex ?? 0);
   const [confirmed, setConfirmed] = useState(false);
+  const submitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clearPendingSubmit = () => {
+    if (submitTimer.current !== null) {
+      clearTimeout(submitTimer.current);
+      submitTimer.current = null;
+    }
+  };
+  const scheduleSubmit = (value: T) => {
+    clearPendingSubmit();
+    setConfirmed(true);
+    submitTimer.current = setTimeout(() => {
+      submitTimer.current = null;
+      onSubmit(value);
+    }, 150);
+  };
+  useEffect(
+    () => () => {
+      if (submitTimer.current !== null) {
+        clearTimeout(submitTimer.current);
+        submitTimer.current = null;
+      }
+    },
+    [],
+  );
   const confirm = useConfirmStripController();
   const [filterQuery, setFilterQuery] = useState(initialFilter ?? "");
   const [commandMode, setCommandMode] = useState(false);
@@ -285,7 +309,10 @@ export function ListShell<T>({
         setHighlightedCommandIndex(0);
       }
       if (action === "clear-filter") setFilterQuery("");
-      if (action === "cancel-picker") onCancel();
+      if (action === "cancel-picker") {
+        clearPendingSubmit();
+        onCancel();
+      }
       return;
     }
 
@@ -296,8 +323,7 @@ export function ListShell<T>({
       const confirmation = confirm.transition({ type: "confirm" });
       const resolved = resolveArmedListOption(filteredOptions, confirmation.effect?.targetId);
       if (resolved.kind === "one") {
-        setConfirmed(true);
-        setTimeout(() => onSubmit(resolved.option.value), 150);
+        scheduleSubmit(resolved.option.value);
       } else {
         confirm.transition({
           type: "fail",
@@ -379,8 +405,7 @@ export function ListShell<T>({
             });
           }
         } else {
-          setConfirmed(true);
-          setTimeout(() => onSubmit(shortcutOption.value), 150);
+          scheduleSubmit(shortcutOption.value);
         }
       }
       return;
@@ -403,8 +428,7 @@ export function ListShell<T>({
           });
           return;
         }
-        setConfirmed(true);
-        setTimeout(() => onSubmit(selected.value), 150);
+        scheduleSubmit(selected.value);
       }
       return;
     }

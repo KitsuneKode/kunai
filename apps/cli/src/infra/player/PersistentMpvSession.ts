@@ -123,7 +123,14 @@ const IN_PROCESS_RECONNECT_MAX_BACKOFF_MS = 16_000;
  */
 const RECONNECT_ATTEMPT_CEILING = 12;
 
-type MpvProcess = Pick<Bun.Subprocess, "exited" | "killed" | "exitCode" | "kill">;
+type MpvProcess = Pick<Bun.Subprocess, "exited" | "killed" | "exitCode" | "kill"> & {
+  readonly signalCode?: Bun.Subprocess["signalCode"];
+};
+function readMpvExitSignal(proc: MpvProcess | null): NodeJS.Signals | null {
+  if (!proc) return null;
+  if ("signalCode" in proc) return typeof proc.signalCode === "string" ? proc.signalCode : null;
+  return proc.killed ? ("SIGTERM" as NodeJS.Signals) : null;
+}
 
 const defaultPersistentMpvSessionRuntime: PersistentMpvSessionRuntime = {
   which: (command) => whichLive(command),
@@ -663,11 +670,7 @@ export class PersistentMpvSession {
 
     await this.handleProcessTermination({
       code: target?.exitCode ?? (closed ? 0 : null),
-      signal: target?.killed
-        ? ("SIGTERM" as NodeJS.Signals)
-        : closed
-          ? null
-          : ("SIGKILL" as NodeJS.Signals),
+      signal: readMpvExitSignal(target) ?? (closed ? null : ("SIGKILL" as NodeJS.Signals)),
     });
   }
 
@@ -829,32 +832,28 @@ export class PersistentMpvSession {
     this.resetCycleState();
     this.onControlReady(this.currentControl);
 
-    proc.exited.then((code) => {
-      void this.handleProcessTermination({
-        code,
-        signal: proc.killed ? ("SIGTERM" as NodeJS.Signals) : null,
-      });
-      return undefined;
-    });
+    proc.exited.then(
+      (code) => void this.handleProcessTermination({ code, signal: readMpvExitSignal(proc) }),
+    );
 
     {
       const ipcBootstrapStarted = Date.now();
-      const ready = await this.runtime.waitForIpcEndpoint(this.ipcEndpoint, 5_000);
-      // The session was closed while this wait was outstanding; opening IPC now
-      // would resurrect a process that is already being torn down.
-      if (this.retired) return;
-      const waitedMs = Date.now() - ipcBootstrapStarted;
-      if (!ready) {
+      const failBootstrap = async (error: string) => {
         this.currentCycleOptions().onPlaybackEvent?.({
           type: "ipc-command-failed",
           command: "ipc-bootstrap",
-          error: `IPC endpoint was not ready after ${waitedMs}ms at ${ipcServerCliArg(this.ipcEndpoint)}.${mpvIpcBootstrapDiagnosticsHintSuffix()}`,
+          error,
         });
         await this.terminateAfterIpcBootstrapFailure(proc);
-        return;
-      }
-
-      let openedIpcSession: MpvIpcSession;
+      };
+      const ready = await this.runtime.waitForIpcEndpoint(this.ipcEndpoint, 5_000);
+      if (this.retired) return;
+      if (!ready)
+        return failBootstrap(
+          `IPC endpoint was not ready after ${Date.now() - ipcBootstrapStarted}ms at ${ipcServerCliArg(this.ipcEndpoint)}.${mpvIpcBootstrapDiagnosticsHintSuffix()}`,
+        );
+      let ipcClosed = false;
+      let openedIpcSession: MpvIpcSession | undefined;
       try {
         openedIpcSession = await this.runtime.openIpcSession({
           endpoint: this.ipcEndpoint,
@@ -864,9 +863,8 @@ export class PersistentMpvSession {
             this.propertyRouter.handlePropertyUpdate(update);
           },
           onPlaybackRestart: () => this.avsyncController.notePlaybackRestart(),
-          onEndFile: ({ reason, fileError, observedAt }) => {
-            void this.handlePlaybackEnded(reason, observedAt, fileError);
-          },
+          onEndFile: ({ reason, fileError, observedAt }) =>
+            void this.handlePlaybackEnded(reason, observedAt, fileError),
           onFileLoaded: () => {
             void this.releaseInitialConf();
             const pending = this.pendingFileLoad;
@@ -891,24 +889,26 @@ export class PersistentMpvSession {
             const emit = this.currentCycleOptions().onPlaybackEvent;
             for (const event of mpvIpcFailureEvents(result, isSubtitleIpcCommand)) emit?.(event);
           },
+          onClose: () => {
+            ipcClosed = true;
+            if (openedIpcSession && this.ipcSession === openedIpcSession) this.ipcSession = null;
+          },
         });
       } catch (error) {
         const totalMs = Date.now() - ipcBootstrapStarted;
         const message = error instanceof Error ? error.message : String(error);
-        this.currentCycleOptions().onPlaybackEvent?.({
-          type: "ipc-command-failed",
-          command: "ipc-bootstrap",
-          error: `${message} (${totalMs}ms total)${mpvIpcBootstrapDiagnosticsHintSuffix()}`,
-        });
-        await this.terminateAfterIpcBootstrapFailure(proc);
-        return;
+        return failBootstrap(
+          `${message} (${totalMs}ms total)${mpvIpcBootstrapDiagnosticsHintSuffix()}`,
+        );
       }
-
       if (this.retired) {
-        // Close the handle we just created exactly once and install nothing.
         await openedIpcSession.close().catch(() => {});
         return;
       }
+      if (ipcClosed)
+        return failBootstrap(
+          `IPC session closed before bootstrap completed${mpvIpcBootstrapDiagnosticsHintSuffix()}`,
+        );
       this.ipcSession = openedIpcSession;
 
       dbg("mpv-ipc", "ipc-bootstrap-complete", {

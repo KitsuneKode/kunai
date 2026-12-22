@@ -1,7 +1,8 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 
 import { HistoryShell } from "@/app-shell/history-shell";
 import type { HistoryView, HistoryViewRow } from "@/app-shell/history-view";
+import * as useRailPosterModule from "@/app-shell/hooks/use-rail-poster";
 import React from "react";
 
 import { captureFrame } from "../../harness/render-capture";
@@ -115,4 +116,26 @@ test("wide history rail clamps list rows inside terminal width", () => {
     .split("\n")
     .filter((line) => line.trim().length > 0 && line.length > columns);
   expect(overflowing).toHaveLength(0);
+});
+
+test("enables rail poster at the same 120-column threshold as the preview rail", () => {
+  const seen: Array<boolean | undefined> = [];
+  const spy = spyOn(useRailPosterModule, "useRailPoster").mockImplementation((_url, opts) => {
+    seen.push(opts.enabled);
+    return { poster: { kind: "none" }, posterState: "idle", spinner: false, navigating: false };
+  });
+  try {
+    const rail = {
+      title: "The Eminence in Shadow",
+      subtitle: "S01E07",
+      posterUrl: "https://img.example/poster.jpg",
+      posterState: "none" as const,
+      facts: [{ label: "Next", value: "resume where you left off", tone: "success" as const }],
+    };
+    renderHistory({ rail }, { columns: 119 });
+    renderHistory({ rail }, { columns: 120 });
+    expect(seen).toEqual([false, true]);
+  } finally {
+    spy.mockRestore();
+  }
 });

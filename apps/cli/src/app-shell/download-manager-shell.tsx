@@ -418,11 +418,12 @@ export function DownloadManagerContent({
         if (key.upArrow || key.downArrow) confirm.transition({ type: "cancel" });
         return;
       }
-      if ((key.tab || input === "1" || input === "l") && onNavigateToLibrary) {
+      const plainKey = !key.ctrl && !key.meta;
+      if ((key.tab || (plainKey && (input === "1" || input === "l"))) && onNavigateToLibrary) {
         onNavigateToLibrary();
         return;
       }
-      if (input.toLowerCase() === "a") {
+      if (plainKey && input.toLowerCase() === "a") {
         if (repairSweepRunning) return;
         const repairableCount = failedJobs.filter((job) => job.status === "repairable").length;
         if (repairableCount === 0) return;
