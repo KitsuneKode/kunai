@@ -4,6 +4,7 @@ import {
   buildPersistentLoadfileOptions,
   DEFAULT_MPV_YTDL_FORMAT,
   LIVE_DEMUXER_LAVF_OPTIONS,
+  toYoutubeMpvSlang,
 } from "@/infra/player/mpv-stream-http-headers";
 import { buildMpvArgs } from "@/mpv";
 import { DEFAULT_CONFIG, DEFAULT_YOUTUBE_EXTRACTOR_ARGS } from "@kunai/config";
@@ -12,6 +13,7 @@ import {
   defaultYtdlPlaybackFormat,
   joinMpvYtdlRawOptions,
   parseYoutubePlayerClients,
+  toYoutubeSubtitlePreferenceTokens,
   withYoutubePlayerClient,
 } from "@kunai/providers/youtube";
 
@@ -178,6 +180,63 @@ describe("live streams on the persistent session", () => {
     // Importing the provider barrel here would pull it into the launcher bundle, so
     // the constant is duplicated on purpose and this guards the drift.
     expect(DEFAULT_MPV_YTDL_FORMAT).toBe(defaultYtdlPlaybackFormat());
+  });
+
+  test("persistent YouTube loadfile matches initial spawn subtitle preference and fallback", () => {
+    for (const pref of [
+      "en",
+      "en-US",
+      "english",
+      "es",
+      "jpn",
+      "ger",
+      "none",
+      "original",
+      "interactive",
+      "",
+      undefined,
+    ]) {
+      expect(toYoutubeMpvSlang(pref)).toBe(toYoutubeSubtitlePreferenceTokens(pref).mpvSlang);
+    }
+
+    const en = buildPersistentLoadfileOptions(
+      "https://www.youtube.com/watch?v=abc",
+      0,
+      {},
+      { requiresYtdl: true, subtitlePreference: "en" },
+    );
+    expect(en.slang).toBe("en,eng,en.*,eng.*");
+    expect(en.sid).toBe("auto");
+    expect(en["subs-fallback"]).toBe("default");
+
+    const orig = buildPersistentLoadfileOptions(
+      "https://www.youtube.com/watch?v=abc",
+      0,
+      {},
+      { requiresYtdl: true, subtitlePreference: "original" },
+    );
+    expect(orig.slang).toBe("orig");
+    expect(orig.sid).toBe("auto");
+    expect(orig["subs-fallback"]).toBeUndefined();
+
+    const off = buildPersistentLoadfileOptions(
+      "https://www.youtube.com/watch?v=abc",
+      0,
+      {},
+      { requiresYtdl: true, subtitlePreference: "none" },
+    );
+    expect(off.slang).toBe("no");
+    expect(off.sid).toBe("no");
+    expect(off["subs-fallback"]).toBeUndefined();
+
+    const nonYoutube = buildPersistentLoadfileOptions(
+      "https://cdn.example/master.m3u8",
+      0,
+      {},
+      { subtitlePreference: "en" },
+    );
+    expect(nonYoutube.slang).toBe("en");
+    expect(nonYoutube["subs-fallback"]).toBeUndefined();
   });
 });
 

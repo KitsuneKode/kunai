@@ -102,7 +102,7 @@ const RULES: readonly Rule[] = [
       /removed by the uploader/i,
       /video (?:has been|was) removed/i,
       /no longer available/i,
-      /video unavailable/i,
+      /video(?: is)? unavailable/i,
       /account associated with this video has been terminated/i,
     ],
   },
