@@ -117,7 +117,8 @@ export function buildDetailsSheet(input: {
     typeLabel,
     seed.year !== undefined ? sanitizeTerminalText(seed.year) : undefined,
     typeof score === "number" ? `★${score.toFixed(1)}` : undefined,
-    status,
+    // A film that is out is simply a film; only a series can still be going.
+    seed.type === "movie" ? undefined : status,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -125,7 +126,7 @@ export function buildDetailsSheet(input: {
   const episodeCount = detail?.episodeCount ?? seed.episodeCount;
   const episodes =
     episodeCount !== undefined
-      ? `${episodeCount} eps${detail?.seasonCount ? ` · ${detail.seasonCount} seasons` : ""}`
+      ? `${episodeCount} eps${detail?.seasonCount ? `, ${detail.seasonCount} ${detail.seasonCount === 1 ? "season" : "seasons"}` : ""}`
       : undefined;
   const synopsisText = detail?.synopsis ?? seed.synopsis ?? "";
 

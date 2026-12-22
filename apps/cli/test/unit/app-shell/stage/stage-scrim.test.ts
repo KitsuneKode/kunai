@@ -29,7 +29,15 @@ describe("stage artwork shade", () => {
   test("text on the left sits on near-ground pixels while the right keeps the picture", () => {
     const at = shade();
     expect(at(0, 12)).toBeLessThan(50);
-    expect(at(95, 12)).toBeGreaterThan(200);
+    expect(at(95, 12)).toBeGreaterThan(180);
+  });
+
+  test("white artwork is dark enough to read on wherever a title page writes", () => {
+    const at = shade({ look: "title" });
+    // The synopsis column ends near 57% of the width.
+    for (const x of [0, 20, 40, 56]) expect(at(x, 12)).toBeLessThan(90);
+    // The result count sits at the right edge, on the tab row.
+    expect(shade({ look: "results" })(95, 6)).toBeLessThan(80);
   });
 
   test("the picture has ended by the bottom row", () => {
@@ -49,7 +57,7 @@ describe("stage artwork shade", () => {
   test("a poster is placed on the right instead of stretched across", () => {
     const at = shade({ image: white(100, 200) });
     expect(at(30, 12)).toBe(GROUND[0]);
-    expect(at(95, 12)).toBeGreaterThan(200);
+    expect(at(95, 12)).toBeGreaterThan(180);
   });
 
   test("transparent artwork shows the ground", () => {

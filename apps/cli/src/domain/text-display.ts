@@ -105,7 +105,8 @@ export function wrapText(value: string, width: number, maxLines: number): string
 
     if (current.length > 0) lines.push(current);
     if (lines.length === maxLines) {
-      lines[maxLines - 1] = truncateLine(lines[maxLines - 1] ?? "", width);
+      // More was said than fits: the last line has to admit it.
+      lines[maxLines - 1] = truncateAtWord(`${current} ${word}`, width);
       return lines;
     }
     current = word;

@@ -154,7 +154,7 @@ describe("toBrowseResultOption", () => {
 
     const option = toBrowseResultOption(result);
 
-    expect(option.previewMeta).toContain("sub/dub audio · hardsub available");
+    expect(option.previewMeta).toContain("sub and dub, burned-in subs");
     expect(option.previewFacts?.find((fact) => fact.label === "Audio and subtitles")).toMatchObject(
       {
         detail: "sub/dub audio available  ·  hardsub evidence from provider search",

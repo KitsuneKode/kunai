@@ -23,8 +23,8 @@ type Shade = {
   readonly left: { readonly to: number; readonly stops: readonly Stop[] };
   /** Top to bottom, starting this far down. */
   readonly bottom: { readonly from: number; readonly stops: readonly Stop[] };
-  /** Top edge, where the search line sits. */
-  readonly top?: { readonly to: number; readonly cover: number };
+  /** Top edge, where the search line and the tabs sit: full cover down to `hold`, gone by `to`. */
+  readonly top?: { readonly hold: number; readonly to: number; readonly cover: number };
 };
 
 const SHADES = {
@@ -33,7 +33,7 @@ const SHADES = {
       to: 0.8,
       stops: [
         [0, 0.93],
-        [0.45, 0.74],
+        [0.65, 0.8],
         [1, 0],
       ],
     },
@@ -45,14 +45,14 @@ const SHADES = {
         [1, 1],
       ],
     },
-    top: { to: 0.2, cover: 0.95 },
+    top: { hold: 0.07, to: 0.24, cover: 0.7 },
   },
   title: {
     left: {
       to: 0.8,
       stops: [
         [0, 0.93],
-        [0.45, 0.74],
+        [0.65, 0.8],
         [1, 0],
       ],
     },
@@ -64,7 +64,7 @@ const SHADES = {
         [1, 1],
       ],
     },
-    top: { to: 0.2, cover: 0.95 },
+    top: { hold: 0.07, to: 0.24, cover: 0.7 },
   },
   results: {
     left: {
@@ -84,7 +84,7 @@ const SHADES = {
         [1, 0.96],
       ],
     },
-    top: { to: 0.2, cover: 0.9 },
+    top: { hold: 0.13, to: 0.36, cover: 0.7 },
   },
   heavy: {
     flat: 0.62,
@@ -183,6 +183,13 @@ export type StageShadeInput = {
   readonly ground: Rgb;
 };
 
+const HIGHLIGHT_FROM = 150;
+
+/** Snow and bright skies glare in a dark terminal and swallow text; ease them down. */
+function softenHighlight(value: number): number {
+  return value <= HIGHLIGHT_FROM ? value : HIGHLIGHT_FROM + (value - HIGHLIGHT_FROM) * 0.4;
+}
+
 /** Crop to fill, shade toward the ground, and return opaque RGB. */
 export function shadeStageArtwork(input: StageShadeInput): Uint8Array {
   const { image, width, height, ground } = input;
@@ -215,7 +222,10 @@ export function shadeStageArtwork(input: StageShadeInput): Uint8Array {
     if (at >= shade.bottom.from) {
       keep *= 1 - coverAt(shade.bottom.stops, (at - shade.bottom.from) / (1 - shade.bottom.from));
     }
-    if (shade.top && at < shade.top.to) keep *= 1 - shade.top.cover * (1 - at / shade.top.to);
+    if (shade.top && at < shade.top.to) {
+      const { hold, to, cover } = shade.top;
+      keep *= 1 - cover * Math.min(1, (to - at) / (to - hold));
+    }
     keepY[y] = keep;
   }
 
@@ -237,7 +247,7 @@ export function shadeStageArtwork(input: StageShadeInput): Uint8Array {
         const mix = keep * ((rgba[at + 3] ?? 255) / 255);
         for (let channel = 0; channel < 3; channel += 1) {
           const base = ground[channel] ?? 0;
-          out[offset + channel] = base + ((rgba[at + channel] ?? base) - base) * mix;
+          out[offset + channel] = base + (softenHighlight(rgba[at + channel] ?? base) - base) * mix;
         }
       }
       offset += 3;

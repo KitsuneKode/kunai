@@ -430,11 +430,12 @@ function formatAnimeAvailability(result: SearchResult): string | undefined {
   if (result.type !== "series") return undefined;
   const parts: string[] = [];
   if (result.availableAudioModes?.length) {
-    parts.push(`${result.availableAudioModes.join("/")} audio`);
+    parts.push(result.availableAudioModes.join(" and "));
   }
-  if (result.subtitleAvailability === "hardsub") parts.push("hardsub available");
-  if (result.subtitleAvailability === "softsub") parts.push("soft subs available");
-  return parts.length > 0 ? parts.join(" · ") : undefined;
+  if (result.subtitleAvailability === "hardsub") parts.push("burned-in subs");
+  // "sub" already says it has subtitles.
+  if (result.subtitleAvailability === "softsub" && parts.length === 0) parts.push("subs");
+  return parts.length > 0 ? parts.join(", ") : undefined;
 }
 
 export function chooseSearchResultTitle(

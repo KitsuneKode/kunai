@@ -71,6 +71,11 @@ test("wrapText strips injection before wrapping", () => {
   expect(lines[0]).toContain("hello worldagain");
 });
 
+test("wrapped text that was cut says so", () => {
+  expect(wrapText("one two three four five six", 9, 2)).toEqual(["one two", "three…"]);
+  expect(wrapText("one two three", 9, 2)).toEqual(["one two", "three"]);
+});
+
 test("clipped prose ends on a word, with no dangling punctuation", () => {
   expect(clipProse("Short.", 20)).toBe("Short.");
   expect(clipProse("Paul must travel, alone, to the most dangerous planet", 26)).toBe(
