@@ -2730,3 +2730,32 @@ describe("PersistentMpvSession process exit signals", () => {
     await session.close();
   });
 });
+
+describe("PersistentMpvSession IPC socket drop", () => {
+  test("isReusable becomes false when the IPC socket closes while mpv is still alive", async () => {
+    const harness = createHarness();
+    const session = await PersistentMpvSession.create({
+      stream: createStream({ url: "https://video.example/ipc-drop.m3u8" }),
+      options: {
+        displayTitle: "IPC drop test",
+        primarySubtitle: null,
+        onPlaybackEvent: () => {},
+      },
+      kitsuneConfig: {
+        mpvInProcessStreamReconnect: false,
+        mpvInProcessStreamReconnectMaxAttempts: 0,
+        mpvKunaiScriptOpts: "",
+      } as never,
+      onControlReady() {},
+      runtime: harness.runtime,
+    });
+    try {
+      expect(session.isReusable()).toBe(true);
+      harness.callbacks().onClose?.("session closed");
+      expect(session.isReusable()).toBe(false);
+    } finally {
+      harness.endProcess();
+      await session.close();
+    }
+  });
+});

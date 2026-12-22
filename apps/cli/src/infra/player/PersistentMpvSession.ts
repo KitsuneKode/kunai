@@ -858,7 +858,8 @@ export class PersistentMpvSession {
         return;
       }
 
-      let openedIpcSession: MpvIpcSession;
+      let ipcClosed = false;
+      let openedIpcSession: MpvIpcSession | undefined;
       try {
         openedIpcSession = await this.runtime.openIpcSession({
           endpoint: this.ipcEndpoint,
@@ -895,6 +896,12 @@ export class PersistentMpvSession {
             const emit = this.currentCycleOptions().onPlaybackEvent;
             for (const event of mpvIpcFailureEvents(result, isSubtitleIpcCommand)) emit?.(event);
           },
+          onClose: () => {
+            ipcClosed = true;
+            if (openedIpcSession && this.ipcSession === openedIpcSession) {
+              this.ipcSession = null;
+            }
+          },
         });
       } catch (error) {
         const totalMs = Date.now() - ipcBootstrapStarted;
@@ -911,6 +918,15 @@ export class PersistentMpvSession {
       if (this.retired) {
         // Close the handle we just created exactly once and install nothing.
         await openedIpcSession.close().catch(() => {});
+        return;
+      }
+      if (ipcClosed) {
+        this.currentCycleOptions().onPlaybackEvent?.({
+          type: "ipc-command-failed",
+          command: "ipc-bootstrap",
+          error: `IPC session closed before bootstrap completed${mpvIpcBootstrapDiagnosticsHintSuffix()}`,
+        });
+        await this.terminateAfterIpcBootstrapFailure(proc);
         return;
       }
       this.ipcSession = openedIpcSession;

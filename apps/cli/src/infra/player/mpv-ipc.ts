@@ -74,6 +74,8 @@ export type MpvIpcSessionOptions = {
    * a reply (no value yet), not a failure to report.
    */
   onCommandResult?: (result: MpvIpcCommandResult) => void;
+  /** Fires once when the IPC socket closes or fails, after pending commands drain. */
+  onClose?: (error: string) => void;
   closeTimers?: MpvIpcCloseTimers;
   commandTimers?: MpvIpcCloseTimers;
 };
@@ -232,6 +234,7 @@ export async function openMpvIpcSession(options: MpvIpcSessionOptions): Promise<
     writes.length = 0;
     queuedBytes = 0;
     drainPending(error, timedOutRequestId);
+    options.onClose?.(error);
   };
 
   const flushWrites = (sock: Bun.Socket<SocketState>) => {
