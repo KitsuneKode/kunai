@@ -31,6 +31,7 @@ import {
   type SignedSourcePackManifest,
   type SourcePackManifest,
 } from "@kunai/providers/pack";
+import type { JsonValue } from "@kunai/types";
 
 import {
   buildSourcePack,
@@ -81,7 +82,7 @@ function store(overrides: Partial<SourcePackStore> = {}): SourcePackStore {
 /** A pack with one source that answers with `says`. */
 function script(says: string, id = "vidlink"): string {
   return `kunaiHost.provide(async () => [{ providerId: "${id}", manifest: { id: "${id}" },
-    resolve: async () => ({ says: ${JSON.stringify(says)} }) }]);`;
+    resolve: async () => { throw new Error(${JSON.stringify(says)}); } }]);`;
 }
 
 function publish(
@@ -105,12 +106,17 @@ function publish(
   return signed;
 }
 
-async function answer(modules: readonly CoreProviderModule[] | undefined): Promise<unknown> {
-  // SAFETY: the fake sources above ignore both arguments and return `{ says }`.
-  const result = (await modules?.[0]?.resolve({} as never, {} as never)) as unknown as
-    | { says: string }
-    | undefined;
-  return result?.says;
+/** What the first source says: the fakes here answer by failing with that text. */
+async function answer(
+  modules: readonly CoreProviderModule[] | undefined,
+): Promise<string | undefined> {
+  try {
+    // SAFETY: the fakes ignore both arguments.
+    await modules?.[0]?.resolve({} as never, {} as never);
+  } catch (error) {
+    return error instanceof Error ? error.message : undefined;
+  }
+  return undefined;
 }
 
 test("a signed newer pack is downloaded, runs, and is still there on the next start", async () => {
@@ -244,13 +250,12 @@ test("a pack for another app version is left alone, and only a person hears why"
 });
 
 function fake(says: string, extra: Partial<CoreProviderModule> = {}): CoreProviderModule {
-  // SAFETY: only the fields a wrapper forwards.
   return {
     providerId: "vidlink",
-    manifest: { id: "vidlink", displayName: says },
-    resolve: async () => ({ says }),
+    manifest: { ...vidrockProviderModule.manifest, displayName: says },
+    resolve: () => Promise.reject(new Error(says)),
     ...extra,
-  } as unknown as CoreProviderModule;
+  };
 }
 
 test("a running call finishes on its version; the next call uses the new one", async () => {
@@ -258,10 +263,10 @@ test("a running call finishes on its version; the next call uses the new one", a
   const live = createLiveSources(
     [
       fake("bundled", {
-        resolve: (async () => {
+        resolve: async () => {
           await gate.promise;
-          return { says: "bundled" };
-        }) as unknown as CoreProviderModule["resolve"],
+          throw new Error("bundled");
+        },
       }),
     ],
     async () => {},
@@ -331,8 +336,8 @@ test("kunai providers: update, verify, rollback and reset cover the pack", async
         output += text;
       },
     });
-    // SAFETY: the command prints one JSON object; each field is asserted below.
-    return { code, answer: JSON.parse(output) as Record<string, unknown> };
+    // SAFETY: JSON.parse returns JSON values; every field is asserted below.
+    return { code, answer: JSON.parse(output) as JsonValue };
   };
 
   publish(2_000, script("fixed"));
@@ -340,12 +345,14 @@ test("kunai providers: update, verify, rollback and reset cover the pack", async
     code: 0,
     answer: { ok: true, sourcePack: { status: "updated", revision: 2_000 } },
   });
-  expect((await run("verify")).answer.sourcePack).toEqual({
-    supported: true,
-    status: "active",
-    revision: 2_000,
-    bundledRevision: BUNDLED,
-    sources: ["vidlink"],
+  expect((await run("verify")).answer).toMatchObject({
+    sourcePack: {
+      supported: true,
+      status: "active",
+      revision: 2_000,
+      bundledRevision: BUNDLED,
+      sources: ["vidlink"],
+    },
   });
   expect(await run("rollback")).toMatchObject({
     code: 0,
@@ -375,29 +382,30 @@ test("the real pack: every source loads, and shares hotfixes and errors with the
   const vidrock = update.modules.find((module) => module.providerId === "vidrock");
   expect(vidrock).not.toBe(vidrockProviderModule);
   let fetched = 0;
-  const watch = () =>
-    vidrock
-      ?.resolve(
+  const watch = async () => {
+    try {
+      return await vidrock?.resolve(
         {
           title: { id: "438631", kind: "movie", title: "Dune" },
           mediaKind: "movie",
           intent: "play",
           allowedRuntimes: ["direct-http"],
-        } as never,
+        },
         createProviderRuntimeContext({
           providerId: "vidrock",
           fetch: {
+            runtime: "direct-http",
             fetch: async () => {
               fetched += 1;
               return new Response("", { status: 404 });
             },
-          } as never,
+          },
         }),
-      )
-      .then(
-        (value) => value,
-        (error: unknown) => error,
       );
+    } catch (error) {
+      return error;
+    }
+  };
   await watch();
   expect(fetched).toBeGreaterThan(0);
 

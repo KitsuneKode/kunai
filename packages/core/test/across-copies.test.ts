@@ -39,13 +39,13 @@ test("unrelated values and unregistered subclasses keep normal instanceof rules"
   class Special extends ProviderResolveFailureError {}
   expect(new Error("x")).not.toBeInstanceOf(ProviderResolveFailureError);
   expect({ name: "ProviderResolveFailureError" }).not.toBeInstanceOf(ProviderResolveFailureError);
-  expect(null as unknown).not.toBeInstanceOf(ProviderResolveFailureError);
+  expect(null).not.toBeInstanceOf(ProviderResolveFailureError);
   expect(new ProviderResolveFailureError(failure)).not.toBeInstanceOf(Special);
   expect(new Special(failure)).toBeInstanceOf(Special);
 });
 
 test("a timeout raised by the app still counts against the endpoint inside a pack", () => {
-  const abortedWith = (reason: unknown) => {
+  const abortedWith = (reason: Error) => {
     const controller = new AbortController();
     controller.abort(reason);
     return controller.signal;
