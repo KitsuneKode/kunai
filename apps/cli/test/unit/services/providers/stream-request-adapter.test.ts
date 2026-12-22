@@ -416,3 +416,23 @@ test("forwards non-anime audio languages and strips sentinel subtitle preference
   expect(originalMovie.preferredAudioLanguage).toBeUndefined();
   expect(originalMovie.preferredSubtitleLanguage).toBe("pt");
 });
+
+test("a title's other names reach the source, once each, in both identity shapes", () => {
+  const request = {
+    title: {
+      id: "anilist:97940",
+      type: "series" as const,
+      name: "Black Clover Season 2",
+      titleAliases: [
+        { kind: "romaji" as const, value: "Black Clover 2nd Season" },
+        { kind: "synonym" as const, value: "Black Clover 2nd Season" },
+      ],
+    },
+    audioPreference: "original",
+    subtitlePreference: "en",
+  };
+  for (const catalogIdentity of [undefined, "anilist" as const]) {
+    const input = streamRequestToResolveInput(request, "anime", "play", catalogIdentity);
+    expect(input.title.aliases).toEqual(["Black Clover 2nd Season"]);
+  }
+});
