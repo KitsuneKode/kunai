@@ -60,6 +60,17 @@ describe("stage artwork shade", () => {
     expect(at(95, 12)).toBeGreaterThan(180);
   });
 
+  test("a hard edge is blended, so drawn lines do not turn into stairs", () => {
+    // Three black columns, then a white one: the edge lands where nothing is shaded.
+    const rgba = new Uint8Array(4 * 2 * 4).fill(255);
+    for (const y of [0, 1]) rgba.fill(0, y * 16, y * 16 + 12);
+    for (const y of [0, 1]) for (const x of [0, 1, 2]) rgba[(y * 4 + x) * 4 + 3] = 255;
+    const at = shade({ look: "open", image: { width: 4, height: 2, rgba } });
+    const across = Array.from({ length: 20 }, (_, index) => at(67 + index, 20));
+    expect(new Set(across).size).toBeGreaterThan(12);
+    expect(across).toEqual(across.toSorted((a, b) => a - b));
+  });
+
   test("transparent artwork shows the ground", () => {
     expect(shade({ image: white(200, 100, 0) })(95, 12)).toBe(GROUND[0]);
   });
