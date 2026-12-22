@@ -70,17 +70,17 @@ export async function openPostPlaybackRecommendationActionPanel({
       {
         value: { type: "queue" as const, item },
         label: `Queue  ·  ${titleLabel}`,
-        detail: "Add to queue without resolving a stream",
+        detail: "Play it later",
       },
       {
         value: { type: "download" as const, item },
         label: `Download  ·  ${titleLabel}`,
-        detail: "Confirm before provider resolution  ·  will not autoplay",
+        detail: "Asks first",
       },
       {
         value: { type: "details" as const, item },
         label: `Details  ·  ${titleLabel}`,
-        detail: "Show cached metadata  ·  no provider calls",
+        detail: "Read about it",
       },
       { value: { type: "back" as const }, label: "Back" },
     ],
@@ -115,7 +115,7 @@ export async function openRecommendationDetailsPanel(
   const { openListShell } = await import("../../app-shell/ink-shell");
   await openListShell<number>({
     title: item.title,
-    subtitle: "Cached recommendation details · no provider calls",
+    subtitle: "About this title",
     actionContext: buildPickerActionContext({
       container,
       taskLabel: `Details: ${item.title}`,
@@ -157,7 +157,7 @@ export async function confirmAndDownloadPostPlaybackRecommendation(
   const { openListShell } = await import("../../app-shell/ink-shell");
   const confirmed = await openListShell<boolean>({
     title: `Download ${item.title}?`,
-    subtitle: "This may contact the provider to resolve playable streams. It will not autoplay.",
+    subtitle: "Kunai will look for a stream. It won't start playing.",
     actionContext: buildPickerActionContext({
       container,
       taskLabel: `Download: ${item.title}`,
@@ -166,12 +166,12 @@ export async function confirmAndDownloadPostPlaybackRecommendation(
       {
         value: false,
         label: "Back",
-        detail: "No provider calls, no download queued",
+        detail: "Go back",
       },
       {
         value: true,
         label: "Queue download",
-        detail: "Resolve provider stream only after this confirmation",
+        detail: "Look for a stream to download",
       },
     ],
   });

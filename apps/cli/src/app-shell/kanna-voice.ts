@@ -56,7 +56,7 @@ const LINES = {
   // A query went out. Unbothered: she has done this before.
   searching: ["on it.", "sniffing around.", "having a look."],
   // Providers are being tried. Matter-of-fact, and names that there are several.
-  resolving: ["a few providers deep.", "checking which mirrors are awake.", "running them down."],
+  resolving: ["trying a few sources.", "seeing which ones are awake.", "running them down."],
   // One provider failed and others remain. A shrug, then the next one.
   "dead-end": ["that one's a dead end.", "mirror's down, on to the next.", "no good, moving on."],
   // A stream resolved after one of those. Quietly pleased, never triumphant.

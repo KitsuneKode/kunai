@@ -7,10 +7,9 @@ export function QuickStartSteps() {
   return (
     <Steps>
       <Step>
-        <h3 className="text-fd-foreground m-0 text-lg font-medium">Install the binary</h3>
+        <h3 className="text-fd-foreground m-0 text-lg font-medium">Install Kunai</h3>
         <p className="text-fd-muted-foreground mt-2 text-sm leading-relaxed">
-          Preferred path (self-contained binary, no Bun or Node required). Bootstrap script differs
-          by OS:
+          Run the command for your system. You don&apos;t need Node or Bun.
         </p>
         <div className="mt-2">
           <DynamicCodeBlock
@@ -25,22 +24,15 @@ kunai --version`}
           />
         </div>
         <p className="text-fd-muted-foreground mt-2 text-sm leading-relaxed">
-          The Unix installer links <code>~/.local/bin/kunai</code>. If that directory is not on{" "}
-          <code>PATH</code>, the script prints the export to add; it does not rewrite your shell
-          profile. Windows places the launcher under <code>%LOCALAPPDATA%\kunai\bin</code>. Then run{" "}
-          <code>kunai doctor</code>. Bun/npm globals and source checkouts are secondary. See{" "}
+          Homebrew, Scoop, Arch, npm and manual downloads are in{" "}
           <Link href="/docs/users/install-and-update">Install and update</Link>.
         </p>
       </Step>
       <Step>
-        <h3 className="text-fd-foreground m-0 text-lg font-medium">
-          Install a player, then run setup
-        </h3>
+        <h3 className="text-fd-foreground m-0 text-lg font-medium">Install a player</h3>
         <p className="text-fd-muted-foreground mt-2 text-sm leading-relaxed">
-          Playback needs <code>mpv</code> (recommended) or desktop VLC. With the default{" "}
-          <code>--player auto</code>, Kunai uses mpv when it is on <code>PATH</code> and VLC
-          otherwise. Setup and browsing work without either; only playback needs one. Kunai looks
-          for <code>mpv</code> / <code>mpv.exe</code>, not <code>mpvnet.exe</code>.
+          Kunai plays video in <code>mpv</code>, or in VLC if you have that instead. Skip this if
+          you already have one.
         </p>
         <div className="mt-2">
           <DynamicCodeBlock
@@ -53,29 +45,22 @@ sudo dnf install mpv      # Fedora
 # macOS
 brew install mpv
 
-# Windows: binary on PATH must be named mpv.exe
-winget install mpv
-
-mpv --version
-kunai doctor
-kunai --setup`}
+# Windows
+winget install mpv`}
           />
         </div>
       </Step>
       <Step>
         <h3 className="text-fd-foreground m-0 text-lg font-medium">Search and pick a title</h3>
         <p className="text-fd-muted-foreground mt-2 text-sm leading-relaxed">
-          Start with <code>kunai -S &quot;Dune&quot;</code>. Select a result, choose an episode when
-          needed, let Kunai resolve a provider stream, then confirm mpv startup. Search shows
-          results; it does not auto-play unless you add <code>--jump</code> or <code>-q</code>.
+          Type <code>kunai</code>, then a title. Pick a result, choose an episode if it has any, and
+          the video opens.
         </p>
       </Step>
       <Step>
-        <h3 className="text-fd-foreground m-0 text-lg font-medium">Learn recovery early</h3>
+        <h3 className="text-fd-foreground m-0 text-lg font-medium">If a video stops</h3>
         <p className="text-fd-muted-foreground mt-2 text-sm leading-relaxed">
-          Press <code>/</code> for the palette. If playback stalls: <code>/recover</code> refreshes
-          the current provider, <code>/fallback</code> or <code>⇧F</code> tries the next compatible
-          provider, <code>/diagnostics</code> shows evidence.
+          Press <code>r</code> to try again, or <code>Shift+F</code> for the next source.
         </p>
       </Step>
     </Steps>

@@ -33,7 +33,7 @@ export interface SearchSuggestion<TValue = unknown> {
   readonly id: string;
   readonly title: string;
   readonly source: SuggestionSource;
-  /** Right-aligned dim metadata ("2021 · Movie · 12 eps"). */
+  /** Right-aligned dim metadata ("2021 · Film · 12 eps"). */
   readonly meta?: string;
   /** Provenance badge for local rows ("watched", "♥ your list", a list name). */
   readonly badge?: string;

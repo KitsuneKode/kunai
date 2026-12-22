@@ -209,7 +209,7 @@ const ACTION_SPECS: readonly ActionSpec[] = [
         ? ctx.hasTitle
           ? enabled()
           : disabled("Select a title first")
-        : disabled("Not available on this surface"),
+        : disabled("Not available here"),
   },
   {
     id: "resume",
@@ -312,29 +312,29 @@ const ACTION_SPECS: readonly ActionSpec[] = [
     when: (ctx) =>
       ctx.hasStreamCandidates || ctx.hasResolvedStream
         ? enabled()
-        : disabled("Resolve a stream first"),
+        : disabled("Wait until a stream is ready"),
   },
   {
     id: "quality",
     label: "Choose quality",
     group: "primary",
     shellAction: "quality",
-    when: (ctx) => (ctx.hasResolvedStream ? enabled() : disabled("Resolve a stream first")),
+    when: (ctx) => (ctx.hasResolvedStream ? enabled() : disabled("Wait until a stream is ready")),
   },
   {
     id: "lazy-resolve-source",
-    label: "Resolve & choose source",
-    detail: "Background resolve without starting mpv",
+    label: "Find streams and choose",
+    detail: "Look for streams without playing",
     group: "primary",
     shellAction: "recompute",
     when: (ctx) => {
       if (ctx.surface === "browse" || ctx.surface === "library") {
-        return disabled("Start playback to resolve sources");
+        return disabled("Play something first");
       }
       if (ctx.surface === "loading" || ctx.surface === "playing" || ctx.surface === "post-play") {
         return enabled();
       }
-      return disabled("Not available on this surface");
+      return disabled("Not available here");
     },
   },
   {
@@ -355,25 +355,24 @@ const ACTION_SPECS: readonly ActionSpec[] = [
     when: (ctx) =>
       (ctx.surface === "loading" || ctx.surface === "post-play") && (ctx.providerCount ?? 0) > 1
         ? enabled()
-        : disabled("No alternate provider available"),
+        : disabled("No other source"),
   },
   {
     id: "switch-provider",
     label: "Switch provider",
     group: "providers-data",
     shellAction: "provider",
-    when: (ctx) =>
-      (ctx.providerCount ?? 0) > 1 ? enabled() : disabled("Only one provider is available"),
+    when: (ctx) => ((ctx.providerCount ?? 0) > 1 ? enabled() : disabled("Only one source here")),
   },
   {
     id: "recompute-sources",
-    label: "Recompute sources",
+    label: "Refresh streams",
     group: "providers-data",
     shellAction: "recompute",
     when: (ctx) =>
       ctx.surface === "loading" || ctx.surface === "playing" || ctx.surface === "post-play"
         ? enabled()
-        : disabled("Start playback to recompute sources"),
+        : disabled("Start playing something first"),
   },
   {
     id: "purge-episode-cache",
@@ -394,13 +393,13 @@ const ACTION_SPECS: readonly ActionSpec[] = [
   },
   {
     id: "reset-provider-health",
-    label: "Reset provider health",
+    label: "Forget source failures",
     group: "providers-data",
     shellAction: "reset-provider-health",
     when: (ctx) =>
       ctx.failedProvider || (ctx.providerCount ?? 0) > 0
         ? enabled()
-        : disabled("No provider health data to reset"),
+        : disabled("No failures to forget"),
   },
   {
     id: "clear-cache",
@@ -412,13 +411,13 @@ const ACTION_SPECS: readonly ActionSpec[] = [
   {
     id: "forget-title-provider-preference",
     label: "Forget preference for this title",
-    detail: "Clear the sticky provider pin for this title only",
+    detail: "Stop preferring one source for this title",
     group: "providers-data",
     shellAction: "forget-title-provider-preference",
     when: (ctx) =>
       ctx.hasTitle && ctx.hasTitleProviderPreference
         ? enabled()
-        : disabled("No saved provider preference for this title"),
+        : disabled("No preferred source for this title"),
   },
   {
     id: "download",

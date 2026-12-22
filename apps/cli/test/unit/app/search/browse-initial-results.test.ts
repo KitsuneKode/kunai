@@ -7,7 +7,7 @@ const OPTIONS: readonly BrowseShellOption<string>[] = [
   {
     value: "movie",
     label: "A Movie",
-    previewMeta: ["Movie", "2024"],
+    previewMeta: ["Film", "2024"],
     localFilterFacts: { mediaType: "movie" },
   },
   {

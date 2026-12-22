@@ -31,7 +31,7 @@ export function buildSearchFilterChipOptions(context: {
           { value: "type:channel", label: "YouTube · Channels", detail: "Only channels" },
         ]
       : [
-          { value: "type:movie", label: "Type · Movies", detail: "Only movies" },
+          { value: "type:movie", label: "Type · Films", detail: "Only films" },
           { value: "type:series", label: "Type · Series", detail: "Only TV / series" },
         ]),
     // ── Cross-mode switches (skip the one you are already in) ──

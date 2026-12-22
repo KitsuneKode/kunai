@@ -56,8 +56,7 @@ function classifyProblem(problem: PlaybackProblem): ProviderResolveUserStateCopy
     return {
       state: "network-unstable",
       title: "Network looks unstable",
-      detail:
-        "Kunai paused provider fallback so a local connection problem is not blamed on a source.",
+      detail: "Check your connection. Kunai stopped trying other sources.",
     };
   }
   if (NO_SOURCE_CAUSES.has(problem.cause)) {
@@ -71,9 +70,8 @@ function classifyProblem(problem: PlaybackProblem): ProviderResolveUserStateCopy
   if (PROVIDER_TITLE_CAUSES.has(problem.cause)) {
     return {
       state: "provider-title-issue",
-      title: "Provider issue for this title",
-      detail:
-        "This provider has failed repeatedly for this title; other titles may still work normally.",
+      title: "This source has a problem",
+      detail: "It keeps failing for this title. Other titles may still work.",
     };
   }
   if (SLOW_CAUSES.has(problem.cause)) {
@@ -107,8 +105,7 @@ export function classifyProviderResolveUserState(
     return {
       state: "trying-another-source",
       title: "Trying another provider",
-      detail:
-        "The previous provider did not resolve cleanly. Kunai is trying a compatible alternative.",
+      detail: "The last source didn't work, so Kunai is trying another.",
     };
   }
 

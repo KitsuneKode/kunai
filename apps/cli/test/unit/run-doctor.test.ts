@@ -159,7 +159,7 @@ describe("runDoctor", () => {
             {
               id: "mpv-missing",
               severity: "degraded",
-              message: "mpv not found — required for playback (shell still available).",
+              message: "mpv not found. You can look around, but nothing will play.",
               install: MPV_INSTALL,
               remediation: [],
             },
@@ -194,7 +194,7 @@ describe("runDoctor", () => {
             {
               id: "yt-dlp-missing",
               severity: "degraded",
-              message: "yt-dlp not found — YouTube playback and downloads require yt-dlp.",
+              message: "yt-dlp not found. YouTube needs it.",
               install: YT_DLP_INSTALL,
               remediation: [],
             },
@@ -242,7 +242,7 @@ describe("runDoctor", () => {
           {
             id: "yt-dlp-missing",
             severity: "degraded" as const,
-            message: "yt-dlp not found — YouTube playback and downloads require yt-dlp.",
+            message: "yt-dlp not found. YouTube needs it.",
             install: YT_DLP_INSTALL,
             remediation: [],
           },

@@ -210,7 +210,7 @@ describe("resolveShareTarget", () => {
       },
       container,
     );
-    expect(out.note).toContain("not an anime provider");
+    expect(out.note).toContain("doesn't have anime here");
   });
 
   it("preserves portable catalog ids when anime mapping returns the same id", async () => {

@@ -67,7 +67,7 @@ describe("buildPlaybackFailureWaterfall", () => {
     });
 
     expect(model).toMatchObject({
-      title: "Source attempts",
+      title: "What Kunai tried",
       rows: [
         { label: "mb-flix", status: "failed", detail: "candidate-empty" },
         { label: "cdn", status: "failed", detail: "timeout" },
@@ -98,7 +98,7 @@ describe("buildPlaybackFailureWaterfall", () => {
     });
 
     expect(model).toMatchObject({
-      title: "Provider attempts",
+      title: "What Kunai tried",
       rows: [
         { label: "videasy", status: "failed", detail: "provider-empty" },
         { label: "rivestream", status: "succeeded", detail: null },
@@ -168,7 +168,7 @@ describe("buildPlaybackFailureWaterfall", () => {
     });
 
     expect(model).toMatchObject({
-      title: "Source attempts",
+      title: "What Kunai tried",
       rows: [
         { label: "wings-cdn · seed", status: "failed", detail: "seed-unavailable" },
         { label: "wings-neon2 · seed", status: "running", detail: "tried" },

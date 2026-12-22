@@ -49,13 +49,13 @@ describe("toBrowseResultOption", () => {
           tone: "neutral",
         },
         {
-          label: "Favourite",
-          detail: "Not favourited · f to add",
+          label: "Favorite",
+          detail: "f to add",
           tone: "neutral",
         },
         {
           label: "Metadata source",
-          detail: "provider response",
+          detail: "the source",
           tone: "neutral",
         },
         {
@@ -70,7 +70,7 @@ describe("toBrowseResultOption", () => {
           tone: "neutral",
         },
         {
-          label: "Provider detail page",
+          label: "About",
           detail: "Overview available",
           tone: "success",
         },
@@ -117,7 +117,7 @@ describe("toBrowseResultOption", () => {
       previewImageUrl: "https://img.example/demon.jpg",
       previewFacts: [
         { label: "Watchlist", detail: "Not saved · /bookmark to add", tone: "neutral" },
-        { label: "Favourite", detail: "Not favourited · f to add", tone: "neutral" },
+        { label: "Favorite", detail: "f to add", tone: "neutral" },
         { label: "Metadata source", detail: "AniList", tone: "success" },
         {
           label: "Title aliases",
@@ -131,8 +131,8 @@ describe("toBrowseResultOption", () => {
           tone: "neutral",
         },
         {
-          label: "Provider detail page",
-          detail: "Provider did not return overview text",
+          label: "About",
+          detail: "No description",
           tone: "warning",
         },
         { label: "Image source", detail: "Poster URL available from AniList", tone: "success" },
@@ -157,7 +157,7 @@ describe("toBrowseResultOption", () => {
     expect(option.previewMeta).toContain("sub and dub, burned-in subs");
     expect(option.previewFacts?.find((fact) => fact.label === "Audio and subtitles")).toMatchObject(
       {
-        detail: "sub/dub audio available  ·  hardsub evidence from provider search",
+        detail: "sub/dub audio available  ·  subtitles burned in, says the source",
         tone: "success",
       },
     );

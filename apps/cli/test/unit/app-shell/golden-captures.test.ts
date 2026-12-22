@@ -115,10 +115,10 @@ describe("PR 4 capture width budget", () => {
   test("wide downloads show the selected-job rail and canonical position labels", async () => {
     const content = await readFile(path.join(CAPTURE_DIR, "downloads.wide.txt"), "utf8");
     expect(content).toContain("Status");
-    // Series keep SxxExx, anime keep episode-only, movies stay quiet "Movie".
+    // Series keep SxxExx, anime keep episode-only, movies stay quiet "Film".
     expect(content).toMatch(/S\d\dE\d\d/);
     expect(content).toMatch(/(^|[^S\d])E\d\d/m);
-    expect(content).toContain("Movie");
+    expect(content).toContain("Film");
   });
 
   test("no download capture invents a synthetic movie episode", async () => {
@@ -130,7 +130,7 @@ describe("PR 4 capture width budget", () => {
       // Narrow truncates the title column, so only the widths that can show the
       // whole label are asserted on it. What matters at every width is that the
       // synthetic S01E01 never appears.
-      if (width !== "narrow") expect(movieLine).toContain("Movie");
+      if (width !== "narrow") expect(movieLine).toContain("Film");
     }
   });
 

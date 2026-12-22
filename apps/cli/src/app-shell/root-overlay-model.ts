@@ -151,7 +151,7 @@ export function getRootOverlaySubtitle({
   if (overlay.type === "tracks_panel") {
     if (overlay.providerLabel) return overlay.providerLabel;
     const provider = state.provider;
-    return provider ? `Provider ${provider}` : "Choose source, quality, or audio";
+    return provider ? `Source: ${provider}` : "Choose source, quality, or audio";
   }
-  return `Current provider ${state.provider}`;
+  return `Using ${state.provider}`;
 }

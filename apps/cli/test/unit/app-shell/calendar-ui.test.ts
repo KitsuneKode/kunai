@@ -533,7 +533,7 @@ test("buildCalendarPreviewRailModel avoids watch-now copy for resolving rows", (
     overview: "S01E02",
   });
   const model = buildCalendarPreviewRailModel(option, "none");
-  expect(model?.overview).toContain("will not offer playback until a provider source is available");
+  expect(model?.overview).toContain("no source has it yet");
   expect(model?.facts.some((fact) => fact.value.includes("Watch now"))).toBe(false);
 });
 
@@ -554,7 +554,7 @@ test("buildCalendarPreviewRailModel explains continuation-ready rows", () => {
     },
   });
   const model = buildCalendarPreviewRailModel(option, "none");
-  expect(model?.overview).toContain("same continuation decision as History's Continue tab");
+  expect(model?.overview).toContain("pick up where you left off");
   expect(model?.facts).toContainEqual({
     label: "Action",
     value: "Enter to continue",
@@ -566,7 +566,7 @@ test("buildCalendarErrorState offers catalog refresh without provider lookup", (
   const model = buildCalendarErrorState("network failed");
   expect(model.actions?.[0]).toMatchObject({
     id: "retry-calendar",
-    detail: "Retry catalog metadata without touching providers",
+    detail: "Try loading the schedule again",
   });
 });
 

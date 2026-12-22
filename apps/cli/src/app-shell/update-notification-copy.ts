@@ -12,5 +12,5 @@ export function describeUnmanagedUpdate(
   const action = resolveNotificationUpdateAction({ channel, currentVersion, latestVersion });
   if (action.kind === "run-command") return action.message;
   if (action.kind === "open-release-page") return action.message;
-  return "This install is managed elsewhere — update through the tool that installed Kunai.";
+  return "Update Kunai with the tool you installed it with.";
 }

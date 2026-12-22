@@ -79,7 +79,7 @@ export function buildPlaybackRecoveryViewModel(
   actions.push({
     id: "diagnostics",
     label: "Diagnostics",
-    detail: "Open trace and playback evidence",
+    detail: "See what happened",
     shortcut: "d",
     tone: "muted",
   });
@@ -90,16 +90,15 @@ export function buildPlaybackRecoveryViewModel(
       ? "Playback did not start"
       : noSource
         ? "No playable source found"
-        : (classified?.title ?? "Provider issue for this title");
+        : (classified?.title ?? "This source has a problem");
 
   return {
     state: {
       kind: hardFailure ? "error" : "info",
       title,
       detail: hardFailure
-        ? "Progress is preserved. Kunai will not mark this episode watched until playback recovers."
-        : (classified?.detail ??
-          "Kunai is trying a safer path. You can fallback or inspect diagnostics."),
+        ? "Your place is saved, and this episode is not marked watched."
+        : (classified?.detail ?? "Try another source, or open Diagnostics to see what happened."),
       actions,
     },
     actions,

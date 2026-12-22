@@ -24,13 +24,13 @@ export const homeKinds = [
 export const homeHero = {
   title: "Type a title, watch it in mpv",
   description:
-    "Kunai finds anime, films, series and YouTube on third-party sites, and checks the stream plays before it opens.",
+    "Search anime, films, series and YouTube in your terminal. Kunai finds a stream on third-party sites and checks that it plays.",
   installCommands: { unix: CANONICAL_INSTALL, windows: NATIVE_INSTALL_PS1 },
   fine: "Free and open source. Plays in mpv or VLC.",
 } as const;
 
 export const homeRecording = {
-  title: "This is a terminal. Your browser stays closed.",
+  title: "Watch Kunai find a film and play it",
   credit: "Recorded in Kitty. Waits are trimmed. Films by Blender Studio, CC BY.",
 } as const;
 
@@ -52,7 +52,7 @@ export const homeRace = {
 
 export const homeShare = {
   title: "Send someone this exact moment",
-  line: "Press Ctrl+Shift+S while you watch. The link opens at that second.",
+  line: "Press Ctrl+Shift+S in mpv to copy a link that opens at that second.",
 } as const;
 
 export const homeOffline = {
@@ -74,8 +74,7 @@ export type HomeQuestion = {
 export const homeQuestions: readonly HomeQuestion[] = [
   {
     question: "What does the installer do?",
-    answer:
-      "It checks the download against its checksum and puts one program in ~/.local/bin. It refuses to run as root.",
+    answer: "It checks the download and installs one program for your user only.",
     link: { label: "Read the script", href: "/install.sh" },
   },
   {

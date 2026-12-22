@@ -610,7 +610,7 @@ export class PlaybackResolveService {
         })
         .join(", ");
       input.onFeedback?.({
-        note: `${skippedNames} skipped in auto-fallback — /reset-provider-health to retry`,
+        note: `${skippedNames} skipped: failed before. /reset-provider-health tries again`,
       });
     }
 
@@ -621,12 +621,12 @@ export class PlaybackResolveService {
 
     input.onFeedback?.({
       detail: compatibleIds[0]
-        ? `Resolving via ${this.deps.engine.getManifest(compatibleIds[0])?.displayName ?? compatibleIds[0]}`
-        : "No enabled providers available",
+        ? `Trying ${this.deps.engine.getManifest(compatibleIds[0])?.displayName ?? compatibleIds[0]}`
+        : "Every source is turned off",
       note:
         compatibleIds.length > 0
           ? (candidatePlan.orderNote ?? describeProviderResolveProviderNote(false))
-          : "Enable a provider in Settings to retry.",
+          : "Turn one on in /settings, then try again.",
     });
     input.onEvent?.({
       type: "provider-resolve-started",
@@ -897,7 +897,7 @@ export class PlaybackResolveService {
         .delete({ providerId: input.providerId, titleId: input.title.id })
         .catch(() => undefined);
       input.onFeedback?.({
-        note: "Preferred source unavailable — using default mirrors",
+        note: "Your usual stream is gone, so Kunai picked another",
       });
       return;
     }
@@ -1220,7 +1220,7 @@ function buildProviderTimeline(
       at: nextTimelineOrder(),
       userSummary:
         policy === "guided-action"
-          ? "Provider needs your choice before Kunai can continue."
+          ? "This source needs you to choose first."
           : "No playable stream found after trying available providers.",
     });
   }

@@ -90,7 +90,7 @@ export function projectPlaybackSubtitleState(
   }
 
   if (!stream) {
-    return { kind: "missing", label: "subtitles not resolved yet", tone: "info" };
+    return { kind: "missing", label: "no subtitles yet", tone: "info" };
   }
 
   const hardSubLanguages = hardSubInventory(stream);

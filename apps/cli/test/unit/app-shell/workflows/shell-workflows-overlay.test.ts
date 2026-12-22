@@ -111,7 +111,7 @@ describe("enqueueCurrentPlaybackDownload feedback", () => {
 
     await expect(enqueueCurrentPlaybackDownload({ container, reason: "test" })).resolves.toBe(true);
 
-    expect(notes[0]).toBe("Download queued: Dune: Part Two · Movie");
+    expect(notes[0]).toBe("Download queued: Dune: Part Two · Film");
     expect(notes[0]).not.toContain("S01E01");
   });
 
@@ -185,15 +185,15 @@ describe("enqueueCurrentPlaybackDownload feedback", () => {
       const queued = createTrackedDownload();
       await enqueueCurrentPlaybackDownload({ container: queued.container, reason: "test" });
       jest.advanceTimersByTime(2_999);
-      expect(queued.notes).toEqual(["Download queued: Dune: Part Two · Movie"]);
+      expect(queued.notes).toEqual(["Download queued: Dune: Part Two · Film"]);
       jest.advanceTimersByTime(1);
-      expect(queued.notes).toEqual(["Download queued: Dune: Part Two · Movie", null]);
+      expect(queued.notes).toEqual(["Download queued: Dune: Part Two · Film", null]);
 
       const cancelled = createTrackedDownload();
       await enqueueCurrentPlaybackDownload({ container: cancelled.container, reason: "test" });
       shellFeedbackTimers.dispose();
       jest.advanceTimersByTime(3_000);
-      expect(cancelled.notes).toEqual(["Download queued: Dune: Part Two · Movie"]);
+      expect(cancelled.notes).toEqual(["Download queued: Dune: Part Two · Film"]);
     } finally {
       shellFeedbackTimers.dispose();
       jest.useRealTimers();

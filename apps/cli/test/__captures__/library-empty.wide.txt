@@ -2,10 +2,9 @@
 
  Library   Downloads Tab switch
 
-downloads on · runway: title opt-in
 
 · No offline titles yet
-Queue downloads from playback with / → Download current episode.
+Open a title and choose Download, or type /download while watching.
 
 Switch to Downloads (Tab) to see active downloads
 
@@ -14,4 +13,4 @@ Library
 
 [Tab] Tab → Downloads  [esc] close  [/] commands
 
-Missing or broken artifacts: press x to remove, then re-add via /download.
+Broken download? Press x to remove it, then download it again.

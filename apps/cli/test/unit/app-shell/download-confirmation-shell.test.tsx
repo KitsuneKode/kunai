@@ -71,7 +71,7 @@ describe("DownloadConfirmationContent", () => {
       const frame = stripAnsi(handle.lastFrame() ?? "");
       expect(frame).toContain("Dune: Part Two");
       expect(frame).toContain("1 movie");
-      expect(frame).toContain("Movie");
+      expect(frame).toContain("Film");
       expect(frame).not.toContain("S01E01");
       // Movies have no runway or cleanup controls.
       expect(frame).not.toContain("Keep ready ahead");
@@ -128,7 +128,7 @@ describe("DownloadConfirmationContent", () => {
     try {
       await activate(handle, "Quality:");
       await activate(handle, "Audio:");
-      await activate(handle, "Artwork:");
+      await activate(handle, "Poster:");
       await activate(handle, "Queue download");
 
       expect(confirmed).not.toBeNull();

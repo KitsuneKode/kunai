@@ -45,7 +45,7 @@ describe("provider resolve wait presentation", () => {
     });
     expect(result.message).toContain("Slow source");
     expect(result.tone).toBe("warning");
-    expect(result.footerTask).toContain("fallback");
+    expect(result.footerTask).toContain("next source");
   });
 
   test("elapsed 10-19 shows taking-longer hint", () => {

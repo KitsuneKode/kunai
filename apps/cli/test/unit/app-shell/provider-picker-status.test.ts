@@ -41,7 +41,7 @@ describe("provider picker status · unchecked", () => {
     const status = statusOf({});
     expect(status.tone).toBe("neutral");
     expect(status.badge).toBe("not checked yet");
-    expect(status.explanation).toContain("no resolve recorded on this device");
+    expect(status.explanation).toContain("never used on this computer");
   });
 
   test("a failure that aged out of fallback's way is not a success", () => {
@@ -61,7 +61,7 @@ describe("provider picker status · unchecked", () => {
   test("one stale failure does not stain the row and does not lie about success", () => {
     // A single failure 14h old: the picker must neither keep the warning
     // (the degraded status two failures would produce heals in one hour) nor
-    // fall through to "healthy · last resolve succeeded", which never happened.
+    // fall through to "healthy · last worked", which never happened.
     const status = statusOf({ stored: stored("healthy", minutesAgo(14 * 60), 1) });
     expect(status.tone).toBe("neutral");
     expect(status.badge).toBe("not rechecked · failed 14h ago");
@@ -110,7 +110,7 @@ describe("provider picker status · failing and quarantined", () => {
     const status = statusOf({ stored: stored("healthy", minutesAgo(6), 1) });
     expect(status.tone).toBe("warning");
     expect(status.badge).toBe("1 failure · 6m ago");
-    expect(status.explanation).toBe("last resolve failed 6m ago · still used in auto-fallback");
+    expect(status.explanation).toBe("last try failed 6m ago · still used in auto-fallback");
   });
 
   test("degraded names the streak and that fallback still uses it", () => {
@@ -128,7 +128,7 @@ describe("provider picker status · failing and quarantined", () => {
     });
     expect(status.tone).toBe("warning");
     expect(status.badge).toBe("degraded · 5m ago");
-    expect(status.explanation).toContain("degraded · most recent resolves failed, last 5m ago");
+    expect(status.explanation).toContain("degraded · mostly failing, last 5m ago");
   });
 
   test("down reads down, says it is skipped, and stays selectable", () => {
@@ -158,7 +158,7 @@ describe("provider picker status · failing and quarantined", () => {
     expect(status.badge).toBe("failing on this title");
     expect(status.reason).toBe("timeout on this title");
     expect(status.explanation).toBe(
-      "2 failures on this title (timeout) · healthy elsewhere, last resolve 30m ago",
+      "2 failures on this title (timeout) · works elsewhere, last tried 30m ago",
     );
   });
 
@@ -223,10 +223,10 @@ test("every compact badge fits beside a provider name at the 40-column floor", (
 test("a healthy row reports measured resolve time without claiming playback speed", () => {
   const record = stored("healthy", minutesAgo(1), 0, { medianResolveMs: 1255 });
   const status = statusOf({ stored: record });
-  expect(status.reason).toBe("median resolve 1.3 s");
-  expect(status.explanation).toContain("median resolve 1.3 s");
+  expect(status.reason).toBe("usually ready in 1.3 s");
+  expect(status.explanation).toContain("usually ready in 1.3 s");
   expect(statusOf({ stored: { ...record, medianResolveMs: 370 } }).reason).toBe(
-    "median resolve 370 ms",
+    "usually ready in 370 ms",
   );
   expect(statusOf({ stored: { ...record, medianResolveMs: NaN } }).reason).toBeUndefined();
   expect(

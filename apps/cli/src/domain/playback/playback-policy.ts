@@ -251,7 +251,7 @@ export function describeAutoplayCatalogCaughtUpBanner(
   }
   if (upcoming) {
     const tag = seasonEpisodeTag(upcoming.season, upcoming.episode);
-    return `Autoplay paused: caught up through released episodes. Next listed ${tag} — air date unknown in metadata.`;
+    return `Autoplay paused: caught up through released episodes. Next listed ${tag} has no air date yet.`;
   }
   return "Autoplay paused: no further released episodes; catalog does not list a future instalment.";
 }
@@ -400,9 +400,9 @@ function describeSeriesNextUnavailableReason(
     return "Already at the latest released episode.";
   }
   if (availability.animeNextReleaseUnknown) {
-    return "Next episode is not listed in the catalog yet (release timing is unknown). Try Refresh after the provider updates.";
+    return "The next episode isn't listed yet. Check again later.";
   }
-  return "You're at the last episode in this provider catalog. Anime release timing is rarely listed ahead of playable sources.";
+  return "That's the last episode this source has.";
 }
 
 export function toEpisodeNavigationState(

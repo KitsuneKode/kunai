@@ -156,7 +156,7 @@ export async function acquireEpisodeStream(
   }
   if (sourceAuthority.kind === "provider") {
     updatePlaybackFeedback(context, {
-      detail: "Resolving provider stream",
+      detail: "Finding a stream",
       note: "Esc cancel · returns to results",
     });
 
@@ -188,7 +188,7 @@ export async function acquireEpisodeStream(
     if (sourceRefreshDecision?.kind === "cooldown") {
       updatePlaybackFeedback(context, {
         detail: sourceRefreshDecision.message,
-        note: "The current stream can be reused without another provider lookup.",
+        note: "The stream is still good, so Kunai keeps it.",
       });
       diagnosticsService.record({
         ...playbackCorrelation,
@@ -211,8 +211,8 @@ export async function acquireEpisodeStream(
             : "playback.refresh.requested",
         message:
           sourceRefreshDecision.kind === "recover"
-            ? "Recovering current provider source"
-            : "Refreshing current provider source",
+            ? "Reloading this source"
+            : "Reloading this source",
         providerId: sourceProviderId,
         titleId: title.id,
         season: currentEpisode.season,
@@ -413,7 +413,7 @@ export async function acquireEpisodeStream(
             if (event.type === "fresh-source-failed-using-cache") {
               updatePlaybackFeedback(context, {
                 detail: "No fresher source found. Continuing current stream.",
-                note: "The cached stream stayed available, so playback can resume.",
+                note: "The stream still works, so it carries on.",
               });
               return;
             }
@@ -443,7 +443,7 @@ export async function acquireEpisodeStream(
                     fromProviderName: engineProviderName(engineEvent.fromProviderId),
                     toProviderName: engineProviderName(engineEvent.toProviderId),
                   }),
-                  note: "⇧F skips ahead if this provider stalls too.",
+                  note: "⇧F skips to the next source.",
                 });
               } else if (engineEvent.type === "provider-hedge-started") {
                 updatePlaybackFeedback(context, {
@@ -550,8 +550,8 @@ export async function acquireEpisodeStream(
           },
         });
         updatePlaybackFeedback(context, {
-          detail: `${requestedName} did not resolve for this episode`,
-          note: "Pick another provider, or set Settings → Recovery mode to Balanced recovery.",
+          detail: `${requestedName} doesn't have this episode`,
+          note: "Pick another source with /provider.",
         });
         stream = null;
       }
@@ -611,13 +611,13 @@ export async function acquireEpisodeStream(
         host.ledger.current?.alignProvider(hop.providerId);
         const fallbackName = providerRegistry.get(hop.providerId)?.metadata.name ?? hop.providerId;
         updatePlaybackFeedback(context, {
-          note: `Using ${fallbackName} for this session. /provider to switch back, then /recompute.`,
+          note: `Using ${fallbackName} for now. /provider changes it.`,
         });
       } else if (pendingUserProviderSwitch) {
         const streamProviderId = resolveStreamProviderId(stream);
         if (streamProviderId && streamProviderId === configuredProviderId) {
           updatePlaybackFeedback(context, {
-            note: `Resolving via ${providerRegistry.get(configuredProviderId)?.metadata.name ?? configuredProviderId}.`,
+            note: `Trying ${providerRegistry.get(configuredProviderId)?.metadata.name ?? configuredProviderId}.`,
           });
         }
       }
@@ -794,7 +794,7 @@ export async function acquireEpisodeStream(
             });
             updatePlaybackFeedback(context, {
               detail: `Trying ${fallback.metadata.name ?? fallback.metadata.id}…`,
-              note: "Fallback provider selected for the rest of this session",
+              note: "Kunai uses it until you quit",
             });
             diagnosticsService.record({
               category: "provider",
@@ -817,8 +817,8 @@ export async function acquireEpisodeStream(
           run.autoSourceRecoverAttempts = 0;
           invalidateRecentEpisodeStream(currentEpisode);
           updatePlaybackFeedback(context, {
-            detail: "Retrying with fresh provider sources…",
-            note: "Cached failures and stale source inventory are bypassed for this attempt.",
+            detail: "Trying again from the start…",
+            note: "Kunai ignores what it saved last time.",
           });
           return { kind: "exit", step: NEXT_ITERATION };
         }
@@ -862,7 +862,7 @@ export async function acquireEpisodeStream(
         host.ledger.current?.alignProvider(hop.providerId);
         const fallbackName = providerRegistry.get(hop.providerId)?.metadata.name ?? hop.providerId;
         updatePlaybackFeedback(context, {
-          note: `Using ${fallbackName} for this session. /provider to switch back, then /recompute.`,
+          note: `Using ${fallbackName} for now. /provider changes it.`,
         });
       }
     }

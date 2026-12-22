@@ -223,7 +223,7 @@ export async function runMpvPlaybackSession(
     hooks.onFeedback(
       reason.kind === "video-not-decoding"
         ? {
-            detail: "Video isn't decoding — trying next source",
+            detail: "mpv can't show this video. Trying another source",
             note: [
               `${reason.evidence.codec ? `${reason.evidence.codec} ` : ""}video produced no frames in ${reason.evidence.secondsWithoutVideo}s of playback`,
               route,
@@ -234,7 +234,7 @@ export async function runMpvPlaybackSession(
           }
         : reason.kind === "stream-dead"
           ? {
-              detail: `Stream stopped at ${formatTimestamp(reason.positionSeconds)} — switching source`,
+              detail: `Stream stopped at ${formatTimestamp(reason.positionSeconds)}. Trying another source`,
               note: [
                 `${
                   reason.evidence.stallKind === "video-lost"
@@ -252,8 +252,8 @@ export async function runMpvPlaybackSession(
           : {
               detail:
                 reason.kind === "no-bytes"
-                  ? "Server sent nothing — trying next source"
-                  : "Startup stalled — trying next source",
+                  ? "The server sent nothing. Trying another source"
+                  : "The video didn't start. Trying another source",
               note: [
                 reason.kind === "no-bytes"
                   ? `startup-stall: no data from the server within ${reason.timeoutMs / 1000}s`

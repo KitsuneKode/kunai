@@ -16,13 +16,13 @@ export type CalendarDay = {
   readonly isToday: boolean;
 };
 
-export type CalendarTypeTab = "All" | "Anime" | "TV" | "Movies" | "Tracked";
+export type CalendarTypeTab = "All" | "Anime" | "TV" | "Films" | "Tracked";
 
 export const CALENDAR_TYPE_TABS: readonly CalendarTypeTab[] = [
   "All",
   "Anime",
   "TV",
-  "Movies",
+  "Films",
   "Tracked",
 ] as const;
 
@@ -260,7 +260,7 @@ export function filterCalendarOptionsByType(
 
 function matchesCalendarType(result: SearchResult, tab: CalendarTypeTab): boolean {
   const kind = result.calendar?.contentKind;
-  if (tab === "Movies") return kind === "movie";
+  if (tab === "Films") return kind === "movie";
   if (tab === "Anime") return kind === "anime";
   if (tab === "TV") return kind === "series";
   return true;
@@ -505,9 +505,9 @@ export function buildCalendarPreviewRailModel(
     subtitle: [option.previewMeta?.[0], option.previewMeta?.[1]].filter(Boolean).join(" · "),
     overview:
       state === "resolving" || state === "missed"
-        ? "This episode has aired on the schedule. Kunai will not offer playback until a provider source is available."
+        ? "This episode has aired, but no source has it yet."
         : state === "continue-ready"
-          ? "This release matches your continuation state. Enter uses the same continuation decision as History's Continue tab."
+          ? "Press Enter to pick up where you left off."
           : option.previewBody,
     posterUrl: option.previewImageUrl,
     posterState,
@@ -519,8 +519,7 @@ export function buildCalendarLoadingState(retrying = false): StateBlockModel {
   return {
     kind: "loading",
     title: retrying ? "Retrying release schedule" : "Loading release schedule",
-    detail:
-      "Fetching this week's airing window from catalog metadata. Provider checks happen only when you open a release.",
+    detail: "Loading this week's episodes.",
   };
 }
 
@@ -551,7 +550,7 @@ export function buildCalendarErrorState(message: string): StateBlockModel {
       {
         id: "retry-calendar",
         label: "Refresh schedule",
-        detail: "Retry catalog metadata without touching providers",
+        detail: "Try loading the schedule again",
         shortcut: "r",
         tone: "warning",
       },

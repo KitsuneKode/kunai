@@ -95,7 +95,7 @@ export function planUpgrade(input: PlanUpgradeInput): UpgradePlan {
       return {
         kind: "manual",
         message:
-          "Installed by your system package manager — update with it (Arch: `yay -Syu kunai-bin` or your AUR helper).",
+          "Your package manager installed Kunai. Update it there (Arch: yay -Syu kunai-bin).",
       };
     default:
       return { kind: "manual", message: "Unknown install method; upgrade manually." };

@@ -330,7 +330,7 @@ export async function recoverAfterPlayback(
       }
       updatePlaybackFeedback(context, {
         detail: recoveryExhaustedDetail(result),
-        note: "Press o for sources, ⇧F for fallback, r to retry, or /diagnostics for details",
+        note: "Press r to try again, ⇧F for the next source, or o to choose",
       });
       skipRefreshContinue = true;
     } else if (stepDown) {
@@ -467,7 +467,7 @@ export async function recoverAfterPlayback(
         }
         updatePlaybackFeedback(context, {
           detail: recoveryExhaustedDetail(result),
-          note: "Press o for sources, ⇧F for fallback, r to retry, or /diagnostics for details",
+          note: "Press r to try again, ⇧F for the next source, or o to choose",
         });
         skipRefreshContinue = true;
       }
@@ -634,7 +634,7 @@ export async function recoverAfterPlayback(
       }),
     );
     updatePlaybackFeedback(context, {
-      note: "No untried provider left to fall back to. Press o for sources or /diagnostics.",
+      note: "Every source was tried. Press o for streams, or see /diagnostics.",
     });
     // Keep the pending start intent for this episode; re-resolve instead of falling
     // through to auto-advance / post-playback with a poisoned resume offset.

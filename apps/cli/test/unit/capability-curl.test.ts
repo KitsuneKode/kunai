@@ -97,8 +97,7 @@ describe("probeCapabilities — curl for the default anime provider", () => {
     expect(issue?.severity).toBe("degraded");
     // The message has to name what actually breaks; "curl not found" alone
     // gives the user no reason to care.
-    expect(issue?.message).toContain("HiAnime");
-    expect(issue?.message).toContain("Miruro");
+    expect(issue?.message).toContain("anime search may come back empty");
     expect(issue?.message).not.toContain("AniDB");
     expect(issue?.remediation.length).toBeGreaterThan(0);
     // Only one curl issue at a time, or the notice reads as two problems.

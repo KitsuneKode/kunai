@@ -436,7 +436,7 @@ test("surfaces exhausted provider failures as warnings and disabled retry contro
   });
   expect(view.sourceGroups.find((group) => group.id === "blocked-source")).toMatchObject({
     state: "failed",
-    disabledReason: "Source failed during resolve — try another mirror.",
+    disabledReason: "This stream failed. Try another.",
   });
 });
 

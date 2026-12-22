@@ -3,7 +3,7 @@
                                                                                                             │                            │
 ▌ Severance · S02E04                                ↓ downloading    ███████████████┈┈┈┈┈┈┈┈┈          63%  │             SE             │
   Frieren: Beyond Journey's End · E29               ○ queued                                     — waiting  │                            │
-  Dune: Part Two · Movie                            ○ queued                                     — waiting  │                            │
+  Dune: Part Two · Film                             ○ queued                                     — waiting  │                            │
   Arcane · S01E09                                   ◇ repairable                                   sidecar  ╰────────────────────────────╯
 
 x to abort  ·  a to repair all                                                                              Severance

@@ -31,7 +31,7 @@ describe("resolveDownloadIntentItems", () => {
   test("a movie ignores any carried season and episode rather than persisting a slot", () => {
     expect(
       resolveDownloadIntentItems({
-        title: { id: "tmdb:1", type: "movie", name: "Movie" },
+        title: { id: "tmdb:1", type: "movie", name: "Film" },
         mediaKind: "movie",
         season: 4,
         episode: 9,
@@ -96,7 +96,7 @@ describe("resolveDownloadIntentItems", () => {
     // A movie carried on a "series"-shaped TitleInfo is still title-level.
     expect(
       resolveDownloadIntentItems({
-        title: { id: "tmdb:1", type: "series", name: "Movie" },
+        title: { id: "tmdb:1", type: "series", name: "Film" },
         mediaKind: "movie",
         season: 1,
         episode: 1,
@@ -346,7 +346,7 @@ describe("commitDownloadIntent authoritative kind", () => {
 
     await expect(
       commitDownloadIntent(container, {
-        title: { id: "tmdb:1", type: "movie", name: "Movie" },
+        title: { id: "tmdb:1", type: "movie", name: "Film" },
         mediaKind: "movie",
         items: [],
         profile: SERIES_PROFILE,

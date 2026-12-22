@@ -69,7 +69,7 @@ export function buildDetailsPanelDataFromBrowseOption<T>(
   }
 
   const meta = option.previewMeta ?? [];
-  const typeLabel = meta.find((value) => value === "Series" || value === "Movie");
+  const typeLabel = meta.find((value) => value === "Series" || value === "Film");
   const year = meta.find((value) => /^\d{4}$/.test(value));
   const genres = meta.filter(
     (value) =>
@@ -81,7 +81,7 @@ export function buildDetailsPanelDataFromBrowseOption<T>(
   return {
     primary: {
       title: option.previewTitle ?? option.label,
-      type: typeLabel === "Movie" ? "movie" : "series",
+      type: typeLabel === "Film" ? "movie" : "series",
       year,
       genres: genres.length > 0 ? genres.slice(0, 3) : undefined,
       synopsis: option.previewBody || undefined,
@@ -162,7 +162,7 @@ export function resolveBrowseDetailsSecondary<T>(
 
 const LOCAL_FACT_LABELS = new Set(["Local progress", "Offline"]);
 const RELEASE_FACT_LABELS = new Set(["Release", "Watch history"]);
-const MANAGEMENT_FACT_LABELS = new Set(["Watchlist", "Favourite", "Release follow", "Up Next"]);
+const MANAGEMENT_FACT_LABELS = new Set(["Watchlist", "Favorite", "Release follow", "Up Next"]);
 
 export type BrowseDetailsPanel = {
   title: string;
@@ -252,7 +252,7 @@ export function buildBrowseDetailsPanel<T>(
 
 function resolveOptionMediaType<T>(option: BrowseShellOption<T>): "movie" | "series" {
   const meta = option.previewMeta ?? [];
-  if (meta.includes("Movie")) return "movie";
+  if (meta.includes("Film")) return "movie";
   if (isSearchResultValue(option.value)) return option.value.type === "movie" ? "movie" : "series";
   return "series";
 }

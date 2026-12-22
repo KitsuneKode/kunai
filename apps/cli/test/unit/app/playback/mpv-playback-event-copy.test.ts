@@ -20,7 +20,7 @@ test("distinguishes a slow network source from ordinary buffering", () => {
       secondsBuffering: 1,
     }),
   ).toEqual({
-    detail: "Building playback buffer",
+    detail: "Buffering",
     note: "1s buffering",
   });
   expect(
@@ -30,7 +30,7 @@ test("distinguishes a slow network source from ordinary buffering", () => {
       secondsBuffering: 6,
     }),
   ).toEqual({
-    detail: "Slow source (network read)",
+    detail: "This source is slow",
     note: "6s buffering",
   });
 });
@@ -63,12 +63,12 @@ test("labels media materialization by container kind", () => {
 
 test("formats network buffering percent and cache-ahead", () => {
   expect(describe({ type: "network-buffering", percent: 42.4, cacheAheadSeconds: 3.2 })).toEqual({
-    detail: "Building playback buffer",
-    note: "42% / 3.2s cached ahead",
+    detail: "Buffering",
+    note: "42% / 3.2s ready",
   });
   expect(describe({ type: "network-buffering" })).toEqual({
-    detail: "Building playback buffer",
-    note: "Filling demuxer cache",
+    detail: "Buffering",
+    note: "Loading more video",
   });
 });
 
@@ -78,8 +78,8 @@ test("distinguishes a dead network read from generic stall", () => {
     stallKind: "network-read-dead",
     secondsWithoutProgress: 12,
   });
-  expect(dead.detail).toBe("Stream stalled (network read idle)");
-  expect(dead.note).toContain("Demuxer underrun with no incoming bytes");
+  expect(dead.detail).toBe("Stream stalled");
+  expect(dead.note).toContain("The source stopped sending video");
 
   const stalled = describe({
     type: "stream-stalled",
@@ -87,7 +87,7 @@ test("distinguishes a dead network read from generic stall", () => {
     secondsWithoutProgress: 8,
   });
   expect(stalled.detail).toBe("Stream stalled");
-  expect(stalled.note).toContain("No playback progress for 8s");
+  expect(stalled.note).toContain("Stuck for 8s");
 });
 
 test("narrates in-process reconnect phases", () => {
@@ -127,8 +127,8 @@ test("surfaces player control failures verbatim", () => {
     describe({ type: "ipc-command-failed", command: "set_property", error: "timeout" }).note,
   ).toBe("Player command failed: set_property (timeout)");
   expect(describe({ type: "ipc-stalled", command: "get_property", error: "timeout" })).toEqual({
-    detail: "Player control stalled",
-    note: "mpv did not answer get_property; playback may still be alive",
+    detail: "mpv is not answering",
+    note: "No reply to get_property. The video may still be playing.",
   });
 });
 

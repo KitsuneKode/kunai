@@ -417,7 +417,7 @@ describe("buildNotificationsView projection", () => {
    * has to agree with the queue, the library and the download toast.
    */
   it.each([
-    ["movie", 1, 1, "Movie"],
+    ["movie", 1, 1, "Film"],
     ["series", 1, 6, "S01E06"],
     ["anime", 1, 6, "E06"],
     ["video", 1, 1, "Video"],

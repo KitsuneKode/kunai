@@ -237,7 +237,7 @@ describe("command registry contexts", () => {
     expect(resolveCommands(state, ["playlist-add"])[0]).toMatchObject({
       id: "playlist-add",
       enabled: false,
-      reason: "Select a title before adding it to Up Next.",
+      reason: "Pick a title first.",
     });
   });
 
@@ -251,22 +251,22 @@ describe("command registry contexts", () => {
     expect(resolveCommands(state, ["bookmark"])[0]).toMatchObject({
       id: "bookmark",
       enabled: false,
-      reason: "Play or select a title before bookmarking it.",
+      reason: "Pick a title first.",
     });
     expect(resolveCommands(state, ["follow"])[0]).toMatchObject({
       id: "follow",
       enabled: false,
-      reason: "Play or select a title before following releases.",
+      reason: "Pick a title first.",
     });
     expect(resolveCommands(state, ["mute"])[0]).toMatchObject({
       id: "mute",
       enabled: false,
-      reason: "Play or select a title before muting releases.",
+      reason: "Pick a title first.",
     });
     expect(resolveCommands(state, ["mark-watched"])[0]).toMatchObject({
       id: "mark-watched",
       enabled: false,
-      reason: "Play or select a title before marking it watched.",
+      reason: "Pick a title first.",
     });
   });
 
@@ -297,7 +297,7 @@ describe("command registry contexts", () => {
     ).toEqual([
       expect.objectContaining({
         id: "downloads",
-        label: "Download Queue",
+        label: "Downloads",
       }),
       expect.objectContaining({
         id: "playlists",
@@ -305,11 +305,11 @@ describe("command registry contexts", () => {
       }),
       expect.objectContaining({
         id: "up-next",
-        label: "Up Next",
+        label: "Queue",
       }),
       expect.objectContaining({
         id: "playlist-add",
-        label: "Add to Up Next",
+        label: "Add to Queue",
       }),
       expect.objectContaining({
         id: "recommendation",

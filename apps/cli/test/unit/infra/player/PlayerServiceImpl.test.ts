@@ -959,7 +959,7 @@ describe("PlayerServiceImpl shutdown", () => {
   });
 
   test.each([
-    ["movie", 1, 1, "Dune: Part Two  ·  Movie  ·  local"],
+    ["movie", 1, 1, "Dune: Part Two  ·  Film  ·  local"],
     ["series", 1, 3, "Dune: Part Two  ·  S01E03  ·  local"],
     ["anime", 1, 3, "Dune: Part Two  ·  E03  ·  local"],
     ["video", 1, 1, "Dune: Part Two  ·  Video  ·  local"],

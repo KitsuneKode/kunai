@@ -24,7 +24,7 @@ irm https://kunai.kitsunekode.in/install.ps1 | iex
 ```
 
 ```bash
-kunai                 # two questions, then titles to pick from
+kunai                 # search for something to watch
 kunai -S "Frieren"    # or go straight to a search
 ```
 
@@ -44,10 +44,10 @@ kunai -S "Frieren"    # or go straight to a search
 
 ## What it does
 
-- **Four catalogs, one prompt.** Anime, films, series and YouTube. `Tab` switches between them.
+- **Everything in one search.** Press `Tab` to switch between series and films, anime, and YouTube.
 - **A stream dies, you keep watching.** Press `r` for a fresh stream or `Shift+F` for the next source.
 - **It remembers.** Resume where you stopped, play the next episode, follow a series, keep a watchlist.
-- **It works on a train.** Download episodes and play them from the library with no connection.
+- **Watch offline.** Download episodes and play them with no connection.
 - **Posters in your terminal.** Full pictures in Kitty and Ghostty, sixel or colour blocks elsewhere, and `--plain` for screen readers.
 - **Share a moment.** `Ctrl+Shift+S` in mpv copies a link that opens at that second.
 - **Private by default.** No account. History stays on your machine. Usage counting is off until you turn it on.

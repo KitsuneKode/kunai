@@ -284,7 +284,7 @@ export async function probeCapabilities(
       id: "mpv-missing",
       // Missing mpv blocks playback only — setup and non-playback shell still mount.
       severity: "degraded",
-      message: "mpv not found — required for playback (shell still available).",
+      message: "mpv not found. You can look around, but nothing will play.",
       install: MPV_INSTALL,
       remediation: buildRemediationLines(MPV_INSTALL),
     });
@@ -295,7 +295,7 @@ export async function probeCapabilities(
       id: "vlc-missing",
       // Missing VLC blocks playback only — setup and non-playback shell still mount.
       severity: "degraded",
-      message: "VLC not found — required for playback (shell still available).",
+      message: "VLC not found. You can look around, but nothing will play.",
       install: VLC_INSTALL,
       remediation: buildRemediationLines(VLC_INSTALL),
     });
@@ -306,8 +306,8 @@ export async function probeCapabilities(
       id: "yt-dlp-missing",
       severity: requireYtDlp ? "fatal" : "degraded",
       message: requireYtDlp
-        ? "yt-dlp not found — required for YouTube mode playback and downloads."
-        : "yt-dlp not found — YouTube playback and downloads require yt-dlp.",
+        ? "yt-dlp not found. YouTube needs it."
+        : "yt-dlp not found. YouTube needs it.",
       install: YT_DLP_INSTALL,
       remediation: buildRemediationLines(YT_DLP_INSTALL),
     });
@@ -325,8 +325,7 @@ export async function probeCapabilities(
     issues.push({
       id: "ffmpeg-missing",
       severity: "degraded",
-      message:
-        "ffmpeg not found — yt-dlp cannot merge separate video and audio, so YouTube and downloads quietly cap at a lower quality.",
+      message: "ffmpeg not found. YouTube and downloads stay at a lower quality without it.",
       install: FFMPEG_INSTALL,
       remediation: buildRemediationLines(FFMPEG_INSTALL),
     });
@@ -354,13 +353,12 @@ export async function probeCapabilities(
       // shell — but it is the *default* anime route, so silence here means the
       // user sees an empty HiAnime or Miruro search with no explanation.
       severity: "degraded",
-      message:
-        "curl not found — the anime providers (HiAnime, Miruro) sit behind Cloudflare and need it; anime search may return nothing without it.",
+      message: "curl not found. Some anime sources need it, so anime search may come back empty.",
       install: CURL_INSTALL,
       remediation: [
         ...buildRemediationLines(CURL_INSTALL),
         "",
-        "Better — a curl-impersonate build matches a real browser handshake:",
+        "Better: curl-impersonate, which those sites accept:",
         ...buildRemediationLines(CURL_IMPERSONATE_INSTALL),
       ],
     });
@@ -373,7 +371,7 @@ export async function probeCapabilities(
       // way to learn why the anime providers returned nothing.
       severity: "degraded",
       message:
-        "Only plain curl found — Cloudflare fingerprints the TLS handshake, so HiAnime and Miruro may still be challenged. A curl-impersonate build matches a real browser.",
+        "Only plain curl found. Some anime sources turn it away. They accept curl-impersonate.",
       install: CURL_IMPERSONATE_INSTALL,
       remediation: buildRemediationLines(CURL_IMPERSONATE_INSTALL),
     });

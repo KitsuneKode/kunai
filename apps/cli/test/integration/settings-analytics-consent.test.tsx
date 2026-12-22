@@ -215,7 +215,7 @@ test("closing Settings inside the save debounce still persists the pending chang
 
   try {
     expect(config.getRaw().defaultMode).toBe("series");
-    // Open the first row's submenu (Default startup mode), pick "anime".
+    // Open the first row's submenu (Start on), pick "anime".
     handle.stdin.enqueue("\r");
     handle.stdin.enqueue("\x1b[B");
     handle.stdin.enqueue("\r");

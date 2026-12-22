@@ -63,7 +63,7 @@ describe("offline-library helpers", () => {
     ).toBe("Example  ·  S02E08");
   });
 
-  test("formatOfflineJobListingTitle presents a legacy synthetic movie row as Movie", () => {
+  test("formatOfflineJobListingTitle presents a legacy synthetic movie row as Film", () => {
     const listing = formatOfflineJobListingTitle(
       minimalJob({
         id: "1",
@@ -74,7 +74,7 @@ describe("offline-library helpers", () => {
         outputPath: "/o.mp4",
       }),
     );
-    expect(listing).toBe("Dune: Part Two  ·  Movie");
+    expect(listing).toBe("Dune: Part Two  ·  Film");
     expect(listing).not.toContain("S01E01");
   });
 

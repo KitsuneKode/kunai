@@ -50,7 +50,7 @@ const CORPUS_BOUNDS = {
 
 function kindLabel(mediaKind: string): string {
   if (mediaKind === "anime") return "Anime";
-  if (mediaKind === "movie") return "Movie";
+  if (mediaKind === "movie") return "Film";
   if (mediaKind === "video") return "Video";
   return "Series";
 }

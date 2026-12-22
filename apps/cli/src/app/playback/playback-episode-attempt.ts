@@ -94,7 +94,7 @@ export function armEpisodeResolve(
             control.abortIntent === "fallback"
               ? "Trying the next compatible provider"
               : control.abortIntent === "retry"
-                ? "Refreshing provider sources"
+                ? "Looking for streams again"
                 : "Returning to results",
         });
       }

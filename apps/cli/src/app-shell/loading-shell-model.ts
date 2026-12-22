@@ -46,7 +46,7 @@ const STARTUP_STAGE_COPY: Record<PlaybackStartupStage, string> = {
   "episode-bootstrap-started": "Preparing episode context",
   "timing-fetch-started": "Fetching skip timing",
   "episode-context-ready": "Loading episode metadata",
-  "resolve-started": "Resolving provider stream",
+  "resolve-started": "Finding a stream",
   "resolve-complete": "Verifying stream availability",
   "timing-wait-started": "Waiting for skip timing",
   "timing-ready": "Skip timing ready",
@@ -63,7 +63,7 @@ const STARTUP_STAGE_COPY: Record<PlaybackStartupStage, string> = {
 const YOUTUBE_STARTUP_STAGE_COPY: Partial<Record<PlaybackStartupStage, string>> = {
   "episode-bootstrap-started": "Preparing YouTube selection",
   "episode-context-ready": "Loading YouTube metadata",
-  "resolve-started": "Resolving YouTube metadata and watch URL",
+  "resolve-started": "Opening YouTube",
   "resolve-complete": "YouTube stream options ready",
   "stream-prepared": "Preparing yt-dlp playback arguments",
   "media-materialized": "YouTube watch URL ready for mpv",
@@ -94,7 +94,7 @@ export function resolveHonestLoadingStageDetail(input: {
 export function buildLoadingFooterActions(state: LoadingShellState): readonly FooterAction[] {
   const bindings = KEYBINDINGS;
   const fallbackLabel = state.fallbackProviderName
-    ? `fallback ${state.fallbackProviderName}`
+    ? `next: ${state.fallbackProviderName}`
     : "fallback";
   const isSeriesPlayback =
     state.titleType !== "movie" &&

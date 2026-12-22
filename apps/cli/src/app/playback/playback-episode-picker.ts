@@ -173,7 +173,7 @@ export async function buildPlaybackEpisodePickerOptions({
   if (episodes === null) {
     return {
       options: [],
-      subtitle: `${title.name}  ·  S${String(currentEpisode.season).padStart(2, "0")}  ·  episode list unavailable — check the connection and retry`,
+      subtitle: `${title.name}  ·  S${String(currentEpisode.season).padStart(2, "0")}  ·  couldn't load the episodes, check your connection`,
       initialIndex: 0,
     };
   }

@@ -73,7 +73,7 @@ export const SPONSOR_FUNDS = [
   },
   {
     title: "A small server",
-    body: "It counts the people who opted in to usage counting, and nothing else.",
+    body: "It counts installs, only for people who said yes.",
   },
   {
     title: "Testing and guides",

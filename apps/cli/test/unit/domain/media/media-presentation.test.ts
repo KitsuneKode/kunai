@@ -13,7 +13,7 @@ describe("presentMedia", () => {
       }),
     ).toEqual({
       title: "Dune: Part Two",
-      kindLabel: "Movie",
+      kindLabel: "Film",
       position: { kind: "title" },
       positionLabel: null,
       titleWithPosition: "Dune: Part Two",

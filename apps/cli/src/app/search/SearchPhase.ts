@@ -784,7 +784,7 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
             // Read the state back rather than assuming which way it went: the
             // list is the authority, and the message has to match what is now
             // true or the next keypress reads as a no-op.
-            const favourited = container.listService.isInFavorites(item.titleId);
+            const added = container.listService.isInFavorites(item.titleId);
             const title = chooseSearchResultTitle(result, container.config.animeTitlePreference);
             // The mirror ran during `router.run`, so this resolve hits the warm
             // crosswalk and reports the same targets the enqueue used. Saying
@@ -794,9 +794,9 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
             const reach =
               describeMirrorTargets(targets) ??
               (container.syncService.getConnectedAdapters().length > 0
-                ? "saved here only — no tracker id for this title"
+                ? "saved here only, trackers don't list it"
                 : null);
-            const note = favourited ? `♥ Favourited ${title}` : `Removed ${title} from favourites`;
+            const note = `${added ? "♥ Added" : "Removed"} ${title} ${added ? "to" : "from"} favorites`;
             stateManager.dispatch({
               type: "SET_PLAYBACK_FEEDBACK",
               note: reach ? `${note} · ${reach}` : `${note}.`,
@@ -1411,7 +1411,7 @@ async function chooseSearchFilterChip(
     title: "Filter by category",
     subtitle: currentQuery.trim()
       ? `Adds to "${currentQuery.trim()}"  ·  type to narrow chips`
-      : "Pick a category — type to narrow (e.g. 'genre', 'year', 'rating').",
+      : "Pick a filter, or type its name (genre, year, rating).",
     options,
   });
   return picked ?? null;

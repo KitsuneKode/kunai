@@ -8,7 +8,7 @@
  Startup, appearance, language, and discover preferences
 
  STARTUP & SHELL ──────────────────────────────────────────────────────
-   Default startup mode · Series mode
+   Start on · Series & films
    Footer hints · Detailed
    Theme · Sumi Sakura
    Plain / screen-reader mode · ○ off
@@ -17,7 +17,7 @@
    Reset tips
 
  LANGUAGE & SUBTITLES ─────────────────────────────────────────────────
- Preferred audio/subtitle tracks when a provider exposes choices
+ The audio, subtitles and quality to pick when there is a choice
    Anime audio · Original
    Anime subtitles · English
    Anime quality · Best available

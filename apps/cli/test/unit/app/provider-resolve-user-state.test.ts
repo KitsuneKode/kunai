@@ -53,10 +53,10 @@ describe("provider resolve user state", () => {
       "Slow source",
     );
     expect(classifyProviderResolveUserState({ problem: problem("provider-session") })?.title).toBe(
-      "Provider issue for this title",
+      "This source has a problem",
     );
     expect(classifyProviderResolveUserState({ problem: problem("provider-access") })?.title).toBe(
-      "Provider issue for this title",
+      "This source has a problem",
     );
   });
 

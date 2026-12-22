@@ -15,7 +15,7 @@ const providers: readonly ProviderMetadata[] = [
   {
     id: "allanime",
     name: "AllAnime",
-    description: "Anime provider",
+    description: "Anime source",
     isAnimeProvider: true,
     isYoutubeProvider: false,
     providerLane: "anime",

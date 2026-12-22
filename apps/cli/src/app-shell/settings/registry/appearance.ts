@@ -16,7 +16,7 @@ export function appearanceSettingsRows(_ctx?: SettingsRegistryContext): SettingR
       effectTiming: "immediate",
       configKeys: ["theme"],
       label: "Theme",
-      detail: "Shell color palette — applies immediately, saved for next launch",
+      detail: "Changes straight away",
       options: listThemes().map((theme) => ({
         value: theme.name,
         label: theme.label,

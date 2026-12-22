@@ -103,7 +103,7 @@ function formatRating(rating: number | null | undefined): string | undefined {
 }
 
 function kindLabel(kind: CalendarItem["contentKind"]): string {
-  return kind === "anime" ? "Anime" : kind === "movie" ? "Movie" : "Series";
+  return kind === "anime" ? "Anime" : kind === "movie" ? "Film" : "Series";
 }
 
 function toCalendarBrowseOption(
@@ -124,7 +124,7 @@ function toCalendarBrowseOption(
     calendar,
     previewTitle: result.title,
     previewMeta: [
-      calendar ? kindLabel(calendar.contentKind) : result.type === "series" ? "Series" : "Movie",
+      calendar ? kindLabel(calendar.contentKind) : result.type === "series" ? "Series" : "Film",
       result.year || undefined,
       calendar?.display.time ?? undefined,
       formatRating(result.rating),
@@ -201,7 +201,7 @@ export function toBrowseResultOption(
       ? "Anime"
       : result.type === "series"
         ? "Series"
-        : "Movie";
+        : "Film";
   const meta = [
     contentLabel,
     isYoutubeResult ? undefined : result.year || undefined,
@@ -261,7 +261,7 @@ export function toBrowseResultOption(
       ...(isYoutubeResult ? youtubePreviewFacts(result, contentLabel) : []),
       {
         label: "Metadata source",
-        detail: result.metadataSource ?? "provider response",
+        detail: result.metadataSource ?? "the source",
         tone: result.metadataSource ? ("success" as const) : ("neutral" as const),
       },
       {
@@ -278,8 +278,8 @@ export function toBrowseResultOption(
             : ("neutral" as const),
       },
       {
-        label: "Provider detail page",
-        detail: overview ? "Overview available" : "Provider did not return overview text",
+        label: "About",
+        detail: overview ? "Overview available" : "No description",
         tone: overview ? ("success" as const) : ("warning" as const),
       },
       {
@@ -358,8 +358,8 @@ function buildManagementFacts(
   // it the panel described one half of the same pair of lists.
   const inFavorites = listService?.isInFavorites(result.id) ?? false;
   facts.push({
-    label: "Favourite",
-    detail: inFavorites ? "♥ Favourited · f to remove" : "Not favourited · f to add",
+    label: "Favorite",
+    detail: inFavorites ? "♥ In favorites · f to remove" : "f to add",
     tone: inFavorites ? "success" : "neutral",
   });
 
@@ -418,9 +418,9 @@ export function describeSearchResultAvailability(result: SearchResult): string {
     : "audio availability unknown until resolve";
   const subtitles =
     result.subtitleAvailability === "hardsub"
-      ? "hardsub evidence from provider search"
+      ? "subtitles burned in, says the source"
       : result.subtitleAvailability === "softsub"
-        ? "soft subtitle evidence from provider search"
+        ? "separate subtitles, says the source"
         : "subtitle availability unknown until resolve";
   return `${audio}  ·  ${subtitles}`;
 }

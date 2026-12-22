@@ -181,7 +181,7 @@ export function updateGuidanceForInstallMethod(method: InstallMethod): string {
     case "scoop":
       return "Scoop install detected. Update with `scoop update kunai`.";
     case "system-package":
-      return "Installed by your system package manager — update with it (Arch: `yay -Syu kunai-bin` or your AUR helper).";
+      return "Your package manager installed Kunai. Update it there (Arch: yay -Syu kunai-bin).";
     case "unknown":
       return "Unknown install method. Check how Kunai was installed before updating manually.";
   }

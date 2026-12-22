@@ -16,8 +16,8 @@ export function relaySettingsRows(ctx: SettingsRegistryContext): SettingRowDef[]
     {
       kind: "subheading",
       id: "subheading:relay",
-      label: "Provider relay",
-      detail: "User-owned RPC relay for geo-blocked provider metadata; playback stays direct",
+      label: "Relay",
+      detail: "A server you run, for sources blocked in your region. Video never goes through it",
       configKeys: ["providerRelay"],
     },
     {
@@ -26,8 +26,7 @@ export function relaySettingsRows(ctx: SettingsRegistryContext): SettingRowDef[]
       effectTiming: "next-launch",
       configKeys: ["providerRelay"],
       label: "Relay enabled",
-      detail:
-        "Master switch — off uses direct provider fetches even when a relay URL is configured",
+      detail: "Off means Kunai asks sources directly, even with a relay address set",
       read: (config) => config.providerRelay.enabled !== false,
       write: (config, value) => ({
         ...config,
@@ -83,7 +82,7 @@ export function relaySettingsRows(ctx: SettingsRegistryContext): SettingRowDef[]
       effectTiming: "next-launch",
       configKeys: ["providerRelay"],
       label: "Relay fallback",
-      detail: "On: retry direct fetch when relay RPC fails. Off: fail the resolve instead",
+      detail: "Ask the source directly when the relay fails",
       read: (config) => config.providerRelay.fallbackToDirect !== false,
       write: (config, value) => ({
         ...config,
@@ -96,7 +95,7 @@ export function relaySettingsRows(ctx: SettingsRegistryContext): SettingRowDef[]
       effectTiming: "next-launch",
       configKeys: ["providerRelay"],
       label: "Relay providers",
-      detail: "Choose which relay-capable providers route metadata through your relay",
+      detail: "Which sources use your relay",
       summarize: (config) => describeProviderRelayProviders(config),
       buildChoices: (choiceCtx) =>
         RELAY_CAPABLE_PROVIDER_OPTIONS.map((option) => {
@@ -134,8 +133,8 @@ export function providerDnsSettingsRows(): SettingRowDef[] {
     {
       kind: "subheading",
       id: "subheading:provider-dns",
-      label: "Provider lookups",
-      detail: "How Kunai finds provider sites when your network's DNS blocks them",
+      label: "Find sources through",
+      detail: "What to do when your network hides a source",
       configKeys: ["providerDns"],
     },
     {
@@ -145,7 +144,7 @@ export function providerDnsSettingsRows(): SettingRowDef[] {
       configKeys: ["providerDns"],
       label: "DNS-over-HTTPS",
       detail:
-        "On: provider site names are looked up through Cloudflare (1.1.1.1), falling back to your system DNS. Off: system DNS only. Video always uses system DNS",
+        "On: look up source addresses with Cloudflare (1.1.1.1), then your own DNS. Video always uses your own DNS",
       envOverride: "KUNAI_DOH_DISABLE",
       read: (config) => config.providerDns !== "system",
       write: (config, value) => ({ ...config, providerDns: value ? "doh" : "system" }),

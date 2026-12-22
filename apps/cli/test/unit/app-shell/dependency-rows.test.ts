@@ -261,7 +261,7 @@ describe("buildDependencyRows", () => {
     });
     const row = buildDependencyRows(broken).find((r) => r.id === "curl-impersonate");
     expect(row?.state).toBe("degraded");
-    expect(row?.detail).toContain("cannot execute");
+    expect(row?.detail).toContain("won't run");
     expect(row?.fix).not.toBeNull();
   });
 

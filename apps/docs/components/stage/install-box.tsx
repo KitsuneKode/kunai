@@ -8,7 +8,7 @@ type System = keyof typeof homeHero.installCommands;
 
 const SYSTEMS = [
   { id: "unix", label: "Linux and macOS" },
-  { id: "windows", label: "Windows" },
+  { id: "windows", label: "Windows (PowerShell)" },
 ] as const satisfies readonly { readonly id: System; readonly label: string }[];
 
 const never = () => () => {};

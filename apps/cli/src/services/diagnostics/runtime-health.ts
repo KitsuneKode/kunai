@@ -402,7 +402,7 @@ export function buildRuntimeHealthSnapshot(input: {
       input.networkAvailable === false
         ? {
             label: "Network",
-            detail: "offline — streaming and metadata requests are unreachable",
+            detail: "offline",
             tone: "error",
           }
         : summarizePlaybackNetworkHealth(input.recentEvents),

@@ -17,7 +17,7 @@ const commands: readonly ResolvedAppCommand[] = [
     id: "filters",
     label: "Search Filters",
     aliases: ["filters"],
-    description: "Show supported search filter syntax",
+    description: "Narrow a search by year, genre, rating and more",
     enabled: true,
   },
   {
@@ -120,9 +120,9 @@ describe("command picker model", () => {
   test("tab completion completes the current best match before cycling", () => {
     const calendarCommand: ResolvedAppCommand = {
       id: "calendar",
-      label: "Release Calendar",
+      label: "Schedule",
       aliases: ["calendar", "schedule"],
-      description: "Anime and series release schedule",
+      description: "New episodes, day by day",
       enabled: true,
     };
     const playlistCommand: ResolvedAppCommand = {
@@ -150,7 +150,7 @@ describe("command picker model", () => {
       id: "continue",
       label: "Continue Watching",
       aliases: ["continue", "c"],
-      description: "Open unfinished and recent watch progress",
+      description: "Pick up something you started",
       enabled: true,
     };
 

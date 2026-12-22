@@ -78,7 +78,7 @@ function ResultLine({
 }) {
   const plain = plainModeEnabled();
   const mark = selected ? (plain ? "> " : "▌ ") : "  ";
-  const end = [favorite ? (plain ? "favourite" : "♥") : "", row.year ?? ""]
+  const end = [favorite ? (plain ? "favorite" : "♥") : "", row.year ?? ""]
     .filter(Boolean)
     .join(" ");
   const endWidth = end ? measureColumns(end) + 2 : 0;

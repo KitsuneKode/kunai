@@ -129,7 +129,7 @@ test("rotate hands the rotation to the analytics service and names the new id", 
 
   expect(rotations).toBe(1);
   expect(String(message)).toContain("aaaaaaaa");
-  expect(String(message)).toContain("cannot be linked");
+  expect(String(message)).toContain("can't be linked");
 });
 
 test("the id line survives a config that never wrote installId", () => {

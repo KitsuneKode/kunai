@@ -63,7 +63,7 @@ function ValidShareLanding({ shared }: { readonly shared: ParsedKunaiShare }) {
               {action === "download" ? "Download in Kunai" : "Open in Kunai"}
             </a>
             <h2>No Kunai yet?</h2>
-            <p>Install it, then open this link again.</p>
+            <p>Install Kunai and copy this link. Then type /watch in Kunai.</p>
             <InstallBox />
             <p className="stage-fine">
               This page stores nothing. Anyone with the link can see the title.{" "}

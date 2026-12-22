@@ -13,7 +13,7 @@ function parse(argv: string[]) {
 }
 
 /**
- * `--zen` is documented as a layout ("Zen mode (bare, ani-cli-style)") and
+ * `--zen` is documented as a layout ("Almost nothing on screen, like ani-cli") and
  * `docs/users/cli-reference.mdx` enumerates the flags that auto-play —
  * `--jump` and `--quick` — without listing `--zen`. It nonetheless set
  * `quick`, which `resolveBootstrapIntent` reads as "auto-pick result #1", so

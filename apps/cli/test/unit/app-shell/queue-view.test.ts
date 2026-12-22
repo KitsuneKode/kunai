@@ -92,7 +92,7 @@ describe("buildQueueView", () => {
   test("movie media kind labels as Movie", () => {
     const entries = [entry({ id: "m", title: "Film", mediaKind: "movie" })];
     const v = buildQueueView({ entries, ...base });
-    expect(v.rows[0]!.episodeLabel).toBe("Movie");
+    expect(v.rows[0]!.episodeLabel).toBe("Film");
   });
 
   test("a legacy movie row with a synthetic season 1 episode 1 still reads as Movie", () => {
@@ -100,7 +100,7 @@ describe("buildQueueView", () => {
       entry({ id: "m", title: "Dune: Part Two", mediaKind: "movie", season: 1, episode: 1 }),
     ];
     const v = buildQueueView({ entries, ...base });
-    expect(v.rows[0]!.episodeLabel).toBe("Movie");
+    expect(v.rows[0]!.episodeLabel).toBe("Film");
     expect(v.rows[0]!.episodeLabel).not.toContain("S01E01");
   });
 
@@ -113,7 +113,7 @@ describe("buildQueueView", () => {
     ];
     const v = buildQueueView({ entries, ...base });
     const labels = Object.fromEntries(v.rows.map((row) => [row.id, row.episodeLabel]));
-    expect(labels.movie).toBe("Movie");
+    expect(labels.movie).toBe("Film");
     expect(labels.series).toBe("S01E03");
     expect(labels.anime).toBe("E03");
     expect(labels.video).toBe("Video");

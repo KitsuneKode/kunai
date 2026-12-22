@@ -67,7 +67,7 @@ export async function applyTrackPickRestart(input: {
       requiresFreshResolve: false,
       notice: resolved.applied
         ? `Subtitles: ${resolved.label}`
-        : "Couldn't switch subtitles — the player rejected the track.",
+        : "Couldn't switch subtitles: mpv refused the file.",
     };
   }
 

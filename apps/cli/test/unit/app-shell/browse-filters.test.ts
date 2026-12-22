@@ -19,7 +19,7 @@ const OPTIONS: readonly BrowseShellOption<string>[] = [
   {
     value: "el-camino",
     label: "El Camino",
-    previewMeta: ["Movie", "2019"],
+    previewMeta: ["Film", "2019"],
     previewRating: "7.3/10 TMDB",
     localFilterFacts: { mediaType: "movie" },
   },
@@ -199,7 +199,7 @@ describe("browse filters", () => {
         previewMeta: ["Series"],
         localFilterFacts: { mediaType: "series" },
       },
-      { value: "b", label: "B", previewMeta: ["Movie"], localFilterFacts: { mediaType: "movie" } },
+      { value: "b", label: "B", previewMeta: ["Film"], localFilterFacts: { mediaType: "movie" } },
     ];
     // No row carries a `downloaded` fact — the filter dimension is skipped so the
     // list is kept intact (the honest "unsupported" badge is surfaced elsewhere)
@@ -219,7 +219,7 @@ describe("browse filters", () => {
         previewMeta: ["Series"],
         localFilterFacts: { mediaType: "series" },
       },
-      { value: "b", label: "B", previewMeta: ["Movie"], localFilterFacts: { mediaType: "movie" } },
+      { value: "b", label: "B", previewMeta: ["Film"], localFilterFacts: { mediaType: "movie" } },
     ];
     expect(
       applyBrowseResultFilters(options, parseBrowseFilterQuery("type:playlist").filters).map(

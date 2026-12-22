@@ -57,7 +57,7 @@ export function RootIdleShell({ state }: { state: SessionState }) {
       <Box flexDirection="column" flexGrow={1}>
         <SakuraLoader
           label={`Preparing ${titleName}…`}
-          sublabel="Resolving sources · esc to cancel"
+          sublabel="Finding a stream · esc to cancel"
         />
       </Box>
     );

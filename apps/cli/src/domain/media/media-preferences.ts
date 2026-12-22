@@ -64,7 +64,7 @@ export const PROVIDER_QUALITY_PREFERENCE_OPTIONS: readonly MediaPreferenceOption
   { value: "best", label: "Best available", detail: "Highest resolution the source offers" },
   { value: "2160p", label: "2160p (4K)", detail: "4K UHD ceiling when the source offers it" },
   { value: "1440p", label: "1440p", detail: "QHD ceiling for high-DPI displays" },
-  { value: "1080p", label: "1080p", detail: "Full HD ceiling — balances quality and bandwidth" },
+  { value: "1080p", label: "1080p", detail: "Full HD at most" },
   { value: "720p", label: "720p", detail: "HD ceiling for slower connections" },
   { value: "480p", label: "480p", detail: "SD ceiling for tight bandwidth" },
 ];
