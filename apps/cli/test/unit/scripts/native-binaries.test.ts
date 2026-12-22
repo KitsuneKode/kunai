@@ -22,10 +22,9 @@ type Workflow = {
 };
 
 async function workflow(name: string): Promise<Workflow> {
-  const parsed: Workflow = Bun.YAML.parse(
-    await Bun.file(join(REPO_ROOT, ".github/workflows", name)).text(),
-  );
-  return parsed;
+  const text = await Bun.file(join(REPO_ROOT, ".github/workflows", name)).text();
+  // SAFETY: repository-owned YAML; the assertions below read only these fields.
+  return Bun.YAML.parse(text) as Workflow;
 }
 
 test("the native workflow builds exactly the targets the release takes prebuilt", async () => {
