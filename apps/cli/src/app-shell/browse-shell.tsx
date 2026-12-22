@@ -253,7 +253,12 @@ export function BrowseShell<T>({
   // list, so nothing re-renders on its own when the underlying row changes.
   // Only the setter is needed — the count itself is never read.
   const [, setFavoriteTick] = useState(0);
-  const [commandMode, setCommandMode] = useState(false);
+  const [commandMode, setCommandModeState] = useState(false);
+  const commandModeRef = useRef(false);
+  const setCommandMode = useCallback((next: boolean) => {
+    commandModeRef.current = next;
+    setCommandModeState(next);
+  }, []);
   const [commandInput, setCommandInput] = useState("");
   const [highlightedCommandIndex, setHighlightedCommandIndex] = useState(0);
   const [titleEntries, setTitleEntries] = useState<readonly LocalTitleEntry[]>([]);
@@ -536,19 +541,29 @@ export function BrowseShell<T>({
 
   // Snapshot title entries once per open — the matcher stays a pure in-memory
   // index against this list, so a keystroke never hits storage.
-  const openPalette = useCallback(() => {
-    const entries = localTitles?.() ?? EMPTY_TITLE_ENTRIES;
-    setTitleEntries(entries);
-    setCommandMode(true);
-    setHighlightedCommandIndex(
-      defaultPaletteSelectionIndex(
-        commandInput,
-        commands,
-        matchLocalTitles(entries, commandInput),
-        catalogSearchOptions,
-      ),
-    );
-  }, [catalogSearchOptions, commandInput, commands, localTitles]);
+  const openPalette = useCallback(
+    (initialCommandInput?: string) => {
+      const entries = localTitles?.() ?? EMPTY_TITLE_ENTRIES;
+      const nextCommandInput = initialCommandInput ?? commandEditor.getValue();
+      setTitleEntries(entries);
+      // Flip synchronously before React commits `commandMode`: Ink delivers
+      // every useInput handler on the same tick, so rapid keystrokes after `/`
+      // would otherwise leak into the still-focused search InputField.
+      setCommandMode(true);
+      if (initialCommandInput !== undefined) {
+        commandEditor.setValue(initialCommandInput);
+      }
+      setHighlightedCommandIndex(
+        defaultPaletteSelectionIndex(
+          nextCommandInput,
+          commands,
+          matchLocalTitles(entries, nextCommandInput),
+          catalogSearchOptions,
+        ),
+      );
+    },
+    [catalogSearchOptions, commandEditor, commands, localTitles, setCommandMode],
+  );
 
   const updateQuery = useCallback(
     (nextValue: string) => {
@@ -558,7 +573,7 @@ export function BrowseShell<T>({
       // A new draft invalidates the band highlight — never the dismissal.
       setSuggestionIndex(-1);
       if (normalized.openCommandPalette) {
-        openPalette();
+        openPalette(normalized.commandInput);
       }
       // Emptying the draft is not a gesture — backspacing to retype must not
       // fire a discovery reload or move focus. Restoring trending is deliberate
@@ -906,7 +921,7 @@ export function BrowseShell<T>({
         })();
       }
     },
-    [selectedOption, mode, focusZone, detailsContextFor, detailRequestGateRef],
+    [selectedOption, mode, focusZone, detailsContextFor, detailRequestGateRef, setCommandMode],
   );
 
   const runMutationWithFeedback = useCallback(
@@ -1530,8 +1545,13 @@ export function BrowseShell<T>({
       return;
     }
 
-    if (commandMode) {
-      const matches = getCommandMatches(commandInput, commands);
+    if (commandMode || commandModeRef.current) {
+      const liveCommandInput = commandEditor.getValue();
+      const liveTitleMatches =
+        liveCommandInput === commandInput
+          ? titleMatches
+          : matchLocalTitles(titleEntries, liveCommandInput);
+      const matches = getCommandMatches(liveCommandInput, commands);
 
       if (key.escape) {
         // Close only — the draft survives so a `/` reopen resumes the query,
@@ -1541,14 +1561,12 @@ export function BrowseShell<T>({
         return;
       }
       if (key.return) {
-        activateBrowsePalette(
-          commandEditor.getValue() === commandInput ? highlightedCommandIndex : 0,
-        );
+        activateBrowsePalette(liveCommandInput === commandInput ? highlightedCommandIndex : 0);
         return;
       }
       if (key.tab) {
         const target = getCommandAutocompleteTarget(
-          commandInput,
+          liveCommandInput,
           commands,
           highlightedCommandIndex,
         );
@@ -1560,9 +1578,9 @@ export function BrowseShell<T>({
         return;
       }
       const selectable = paletteSelectableCount(
-        commandInput,
+        liveCommandInput,
         commands,
-        titleMatches,
+        liveTitleMatches,
         catalogSearchOptions,
       );
       if (key.upArrow) {
@@ -1577,8 +1595,9 @@ export function BrowseShell<T>({
       return;
     }
 
-    if (input === "/") {
-      openPalette();
+    if (input.startsWith("/") && !key.ctrl && !key.meta) {
+      const tail = input.slice(1).replaceAll("/", "");
+      openPalette(tail.length > 0 ? tail : undefined);
       return;
     }
 
@@ -2180,6 +2199,9 @@ export function BrowseShell<T>({
                 dense={denseInput}
                 showHintWhenDense={Boolean(startupPicks)}
                 ignoreInput={(input, key) => {
+                  if (commandModeRef.current || (input.startsWith("/") && !key.ctrl && !key.meta)) {
+                    return true;
+                  }
                   if (
                     /^[1-9]$/.test(input) &&
                     query.length === 0 &&
