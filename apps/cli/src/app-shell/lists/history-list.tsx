@@ -31,7 +31,7 @@ import { minutesLeft, watchedShare } from "../stage/home-titles";
 import type { StageTab } from "../stage/stage-parts";
 import { useListHost, useRemembered } from "./list-host-context";
 import { REMOVE_ACTION, type ListAction, type ListRow } from "./list-model";
-import { dayGroup, episodeLabel, kindLabel, whenLabel } from "./list-words";
+import { dayGroup, dayLabel, episodeLabel, kindLabel } from "./list-words";
 import { playHistorySelection } from "./play-history-selection";
 import { StageList } from "./stage-list";
 import { titleActions } from "./title-actions";
@@ -166,7 +166,7 @@ export function historyRow(
   return {
     title: entry.title,
     part: target.part,
-    end: whenLabel(entry.updatedAt, now),
+    end: dayLabel(entry.updatedAt, now),
     kind: kindLabel(correctedHistoryMediaKind(entry)),
     facts: facts.filter(Boolean).join(", "),
     tone: fresh && target.state === "next" ? "accent" : undefined,

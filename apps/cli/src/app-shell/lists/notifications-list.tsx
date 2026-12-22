@@ -10,7 +10,7 @@ import {
   parseNotificationJobId,
   parseNotificationMediaItem,
 } from "@/services/notifications/notification-item";
-import { settleWatchedNotices } from "@/services/notifications/settle-watched-notices";
+import { settleNotices } from "@/services/notifications/settle-notices";
 import React, { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
 import { historyDataFor, historyTarget, playLabel } from "./history-list";
@@ -43,7 +43,7 @@ export function NotificationsList({ container }: { readonly container: Container
     // oxlint-disable-next-line react/memo-dependencies, react-hooks/exhaustive-deps -- `revision` says a notice changed
   }, [fresh, notices, revision]);
 
-  useEffect(() => settleWatchedNotices(container), [container]);
+  useEffect(() => settleNotices(container), [container]);
   useEffect(() => {
     if (notices.countUnread() > 0) notices.markAllRead();
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- `revision` says a notice changed

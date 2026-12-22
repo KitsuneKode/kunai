@@ -150,9 +150,9 @@ export function savedRow(
   return {
     title: item.title,
     kind: kindLabel(item.mediaKind),
-    facts: airs ? `Next episode ${airs}` : "Not started",
+    facts: airs ? `Next episode ${airs}` : "",
     quiet: saved.muted,
-    about: [airs ? `Next episode ${airs}` : "Not started"],
+    about: airs ? [`Next episode ${airs}`] : [],
     art: {
       titleId: item.titleId,
       titleType: item.mediaKind === "video" ? undefined : item.contentType,
@@ -271,9 +271,9 @@ export function SavedList({
 const EMPTY = {
   watchlist: {
     title: "Nothing saved yet",
-    line: "Press b on any title in search to keep it here.",
+    line: "Choose Save in a title's details and it waits here.",
   },
-  favorites: { title: "No favorites yet", line: "Press f on any title in search to keep it here." },
+  favorites: { title: "No favorites yet", line: "Type /favorite on any title to keep it here." },
   following: {
     title: "Not following anything yet",
     line: "Follow a series and its new episodes show on home, here and in the calendar.",

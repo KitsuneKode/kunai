@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 
 import { groupNotices, noticeRow, noticeText } from "@/app-shell/lists/notifications-model";
-import { settleWatchedNotices } from "@/services/notifications/settle-watched-notices";
+import { settleNotices } from "@/services/notifications/settle-notices";
 import type { NotificationRecord } from "@kunai/storage";
 
 function episode(titleId: string, number: number, kind = "new-episode"): NotificationRecord {
@@ -60,7 +60,7 @@ test("a finished download and a failed one stay two lines", () => {
 
 test("an episode you have watched since is no longer news", () => {
   const archived: string[] = [];
-  const settle = settleWatchedNotices as (ports: unknown) => void;
+  const settle = settleNotices as (ports: unknown) => void;
   settle({
     notificationService: {
       listAllActive: () => [
@@ -70,6 +70,7 @@ test("an episode you have watched since is no longer news", () => {
       ],
       archive: (key: string) => archived.push(key),
     },
+    updateService: { currentVersion: "0.5.0" },
     historyRepository: {
       listByTitleIds: () => [
         { titleId: "Dark", season: 1, episode: 6, completed: true, positionSeconds: 0 },
@@ -78,4 +79,22 @@ test("an episode you have watched since is no longer news", () => {
     },
   });
   expect(archived).toEqual(["new-episode:Dark:6"]);
+});
+
+test("only the newest version you do not have yet is worth a line", () => {
+  const archived: string[] = [];
+  const settle = settleNotices as (ports: unknown) => void;
+  settle({
+    updateService: { currentVersion: "0.5.0" },
+    notificationService: {
+      listAllActive: () =>
+        ["0.4.9", "0.5.0", "0.5.1", "0.10.0"].map((version) => ({
+          dedupKey: `app-update:${version}`,
+          kind: "app-update",
+        })),
+      archive: (key: string) => archived.push(key),
+    },
+    historyRepository: { listByTitleIds: () => [] },
+  });
+  expect(archived).toEqual(["app-update:0.4.9", "app-update:0.5.0", "app-update:0.5.1"]);
 });

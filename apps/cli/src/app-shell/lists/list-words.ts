@@ -64,6 +64,12 @@ export function whenLabel(iso: string | undefined, now: number): string {
     : DATE_YEAR.format(at);
 }
 
+/** The same under a day's own heading, which has already said which day. */
+export function dayLabel(iso: string, now: number): string {
+  const at = Date.parse(iso);
+  return Number.isFinite(at) && daysBetween(at, now) === 1 ? TIME.format(at) : whenLabel(iso, now);
+}
+
 /** The heading a past date falls under. */
 export function dayGroup(iso: string, now: number): string {
   const at = Date.parse(iso);
