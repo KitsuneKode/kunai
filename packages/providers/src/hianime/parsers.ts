@@ -11,8 +11,8 @@ import { chooseProviderSearchMatch } from "../shared/provider-title-match";
 import { trimTrailingSlashes } from "../shared/trim-trailing-slashes";
 import { CHROME_124_USER_AGENT } from "../shared/user-agent";
 
-export const HIANIME_BASE = "https://hianime.at";
-export const HIANIME_REFERER = "https://hianime.at/";
+export const HIANIME_BASE = "https://hianime.fm";
+export const HIANIME_REFERER = "https://hianime.fm/";
 
 export function effectiveHianimeBase(): string {
   return trimTrailingSlashes(requireEffectiveProviderHost("hianime", [HIANIME_BASE]));

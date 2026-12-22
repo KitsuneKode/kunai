@@ -70,6 +70,37 @@ describe("parseMiruroStatusMirrors", () => {
     expect(names).not.toContain("streaming server");
   });
 
+  test("reads the renamed 'miruro mirrors' group observed on status.miruro.com", () => {
+    const renamed = {
+      publicGroupList: [
+        {
+          name: "miruro mirrors",
+          monitorList: [
+            { id: 10, name: "miruro.to" },
+            { id: 11, name: "miruro.cx" },
+            { id: 12, name: "miruro.bz" },
+          ],
+        },
+        {
+          name: "Streaming & Other",
+          monitorList: [{ id: 13, name: "Streaming Node 1" }],
+        },
+      ],
+    };
+    const beats = {
+      heartbeatList: {
+        "10": [{ status: 0 }],
+        "11": [{ status: 1 }],
+        "12": [{ status: 1 }],
+      },
+    };
+    expect(parseMiruroStatusMirrors(renamed, beats)).toEqual([
+      { name: "miruro.to", up: false },
+      { name: "miruro.cx", up: true },
+      { name: "miruro.bz", up: true },
+    ]);
+  });
+
   test("refuses a name that is not one of Miruro's own hosts", () => {
     // The status page is a remote document; a name it supplies must never turn
     // into a host Kunai sends pipe requests to.

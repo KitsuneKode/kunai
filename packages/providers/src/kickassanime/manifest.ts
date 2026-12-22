@@ -5,8 +5,8 @@ export const KICKASSANIME_PROVIDER_ID = "kickassanime" as const;
 export const kickassanimeManifest = defineProviderManifest({
   id: KICKASSANIME_PROVIDER_ID,
   displayName: "KickAssAnime",
-  aliases: ["KAA"],
-  domain: "kaa.lt",
+  aliases: ["KAA", "kaa.al", "kaa.lt"],
+  domain: "kaa.al",
   description: "Independent anime source — HLS with separate subtitle tracks, sub and dub",
   recommended: true,
   mediaKinds: ["anime"],
@@ -48,7 +48,7 @@ export const kickassanimeManifest = defineProviderManifest({
   browserSafe: false,
   relaySafe: true,
   relayProfile: {
-    upstreamHosts: ["kaa.lt", "kickass-anime.ro", "krussdomi.com"],
+    upstreamHosts: ["kaa.al", "kaa.lt", "kickass-anime.ro", "krussdomi.com"],
   },
   notes: [
     "2026-09-11: added as a second anime source independent of Miruro, and the only one that ships subtitles as separate tracks rather than burned in.",
