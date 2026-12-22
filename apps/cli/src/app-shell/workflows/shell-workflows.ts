@@ -65,6 +65,7 @@ import type { DownloadJobRecord } from "@/services/storage/storage-read-models";
 
 import { cancelRootOverlay } from "../cancel-root-overlay";
 import type { ShellAction } from "../types";
+import { openMachineCheck } from "./first-run";
 import { relativeHistoryDate } from "./history-workflows";
 import { promptPlaylistName } from "./playlist-name-prompt";
 import {
@@ -78,7 +79,7 @@ import {
   resolveCurrentMediaKind,
   resolveSeasonEpisodesForQueue,
 } from "./queue-workflows";
-import { openSetupWizardFromShell } from "./setup-workflows";
+import { resolveQuit } from "./quit-workflow";
 import { shareTarget } from "./share-workflow";
 import {
   handleSync,
@@ -232,7 +233,7 @@ async function handleTitleControlMenu(container: Container): Promise<"handled"> 
 }
 
 const actionHandlers: Record<string, ActionHandler | undefined> = {
-  quit: (c) => resolveQuitWithDownloadQueue(c),
+  quit: (c) => resolveQuit(c),
   continue: (c) => handleContinue(c),
   history: (c) => handleHistory(c),
   download: (c) => {
@@ -277,7 +278,7 @@ const actionHandlers: Record<string, ActionHandler | undefined> = {
   analytics: (c) => handleAnalytics(c),
   "analytics-show": (c) => handleAnalyticsShow(c),
   setup: async (container) => {
-    await openSetupWizardFromShell(container, { force: true, closeOverlays: true });
+    await openMachineCheck(container);
     return "handled";
   },
   "clear-cache": (c) => handleClearCache(c),
@@ -1141,59 +1142,6 @@ async function resolveTimingSnapshot(container: Container) {
         | null
         | undefined) ?? null)
     : null;
-}
-
-export async function resolveQuitWithDownloadQueue(
-  container: Container,
-): Promise<"handled" | "quit" | "unhandled"> {
-  if (!container.downloadService.hasActiveJobs()) {
-    return "quit";
-  }
-
-  const { openListShell } = await import("../ink-shell");
-  const choice = await openListShell({
-    title: "Active downloads running",
-    subtitle: "Choose whether to keep, wait, or cancel downloads before quitting",
-    options: [
-      {
-        value: "keep" as const,
-        label: "Quit and keep downloads queued",
-        detail: "Download queue stays in SQLite; processing resumes when Kunai runs again",
-      },
-      {
-        value: "wait" as const,
-        label: "Wait for downloads to finish, then quit",
-        detail: "Process queued and running jobs before exiting",
-      },
-      {
-        value: "cancel" as const,
-        label: "Cancel active downloads, then quit",
-        detail: "Abort queued/running jobs and remove temp files",
-      },
-      {
-        value: "stay" as const,
-        label: "Stay in Kunai",
-      },
-    ],
-  });
-
-  if (!choice || choice === "stay") {
-    return "handled";
-  }
-
-  if (choice === "wait") {
-    await container.downloadService.drainQueue();
-    return "quit";
-  }
-
-  if (choice === "cancel") {
-    for (const job of container.downloadService.listActive(200)) {
-      await container.downloadService.abort(job.id);
-    }
-    return "quit";
-  }
-
-  return "quit";
 }
 
 // ─── Watchlist ─────────────────────────────────────────────────────────────────

@@ -4,8 +4,7 @@
  * with `capture-pane` — the actual screen a user sees, colors and all. SQLite
  * truth comes from the same seeded profile the app is writing to.
  *
- * Why tmux and not a piped child process: `main.ts` gates on TTY (setup
- * wizard, Ink raw-mode input, alt-screen). `tmux send-keys` types through the
+ * Why tmux and not a piped child process: `main.ts` gates on TTY (Ink raw-mode input, alt-screen). `tmux send-keys` types through the
  * terminal layer exactly like a human; `capture-pane` reads the composed
  * screen rather than the output stream, so Ink's alt-screen/redraw model needs
  * no special handling. `remain-on-exit` keeps the final frame readable after
@@ -47,7 +46,7 @@ export interface TmuxSessionOptions {
   readonly name?: string;
   readonly columns?: number;
   readonly rows?: number;
-  /** Seeded onboarded config by default; "fresh" lands in the setup wizard. */
+  /** Seeded onboarded config by default; "fresh" writes none. */
   readonly seed?: "onboarded" | "fresh";
   /** Extra env for the launched process (KUNAI_* seams, PATH overrides). */
   readonly env?: Record<string, string>;

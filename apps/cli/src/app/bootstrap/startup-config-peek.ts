@@ -3,8 +3,6 @@ import { getKunaiPaths } from "@kunai/storage";
 
 /** Small pre-container config read used only for startup routing and dependency interpretation. */
 export type StartupConfigPeek = {
-  readonly onboardingVersion?: number;
-  readonly downloadOnboardingDismissed?: boolean;
   readonly defaultMode?: string;
   readonly player?: string;
   readonly plainMode?: unknown;

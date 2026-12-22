@@ -210,7 +210,7 @@ describe("momentForBrowseEmpty", () => {
 
   test("a search that found nothing is a different frame, and she looks for it", () => {
     expect(momentForBrowseEmpty({ ...base, kind: "no-results", mode: "graphics" })).toBe("missing");
-    expect(read("browse-shell.tsx")).toContain('kind: "no-results"');
+    expect(read("browse-shell.tsx")).toContain('emptyMoment("no-results")');
   });
 
   test("failure leads here too — an error surface outranks an empty frame", () => {
@@ -245,8 +245,8 @@ describe("no moment is a dead letter", () => {
     const sources = [
       "browse-shell.tsx",
       "loading-shell.tsx",
-      "setup-shell.tsx",
-      "setup/SetupScreens.tsx",
+      "stage/player-missing.tsx",
+      "stage/machine-check.tsx",
       "exit-shell.tsx",
     ]
       .map((file) => read(file))
@@ -268,12 +268,12 @@ describe("single ownership", () => {
     // The invariant the whole module exists for. Sixteen `StateBlock` sites and
     // three shells that render several each mean per-surface pets are several
     // components each believing they own the one Kitty placement slot — which
-    // is the bug the setup wizard shipped, twice.
+    // is the bug setup once shipped, twice.
     const offenders: string[] = [];
     for (const file of [
       "browse-shell.tsx",
-      "setup/SetupFrame.tsx",
-      "setup/SetupScreens.tsx",
+      "stage/player-missing.tsx",
+      "stage/machine-check.tsx",
       "exit-shell.tsx",
       "loading-shell.tsx",
       "primitives/StateBlock.tsx",
@@ -305,8 +305,8 @@ describe("single ownership", () => {
     // `loading-shell.tsx` that no `KUNAI_PET=off` check gated.
     const offenders: string[] = [];
     for (const file of [
-      "setup/SetupFrame.tsx",
-      "setup/SetupScreens.tsx",
+      "stage/player-missing.tsx",
+      "stage/machine-check.tsx",
       "exit-shell.tsx",
       "loading-shell.tsx",
     ]) {
@@ -318,14 +318,6 @@ describe("single ownership", () => {
       }
     }
     expect(offenders).toEqual([]);
-  });
-
-  test("the setup frame stands down where the screen inside draws its own", () => {
-    // She draws on the two first screens only; every other screen, the review
-    // among them, gets `null` so the frame never stacks a second one.
-    expect(read("setup-shell.tsx")).toMatch(
-      /companion=\{\s*screen === "deps" \|\| \(screen === "start" && density === "wide" && !machineOpen\)\s*\? "setup"\s*: null\s*\}/u,
-    );
   });
 });
 

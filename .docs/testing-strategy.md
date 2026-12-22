@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-05T08:30:00Z"
+lastReviewed: "2026-12-22T13:34:58Z"
 ---
 
 # Kunai — Testing Strategy
@@ -601,8 +601,8 @@ Use VHS for terminal UX capture and review, not as the only proof that behavior 
 Every tape launches through `apps/cli/test/vhs/isolated-kunai.sh` (the CLI, or
 `--harness <script>` for a fixture harness). The recorder shell is not a
 `bun test` worker, so the preload's real-profile guard does not cover it; the
-wrapper redirects HOME, XDG, APPDATA and TMPDIR into a sandbox seeded past
-onboarding with analytics unset, and removes it on exit. VHS can kill the
+wrapper redirects HOME, XDG, APPDATA and TMPDIR into a sandbox with
+analytics unset, and removes it on exit. VHS can kill the
 wrapper before its trap runs when a tape ends mid-program, so each sandbox
 records its owner PID and the next launch sweeps sandboxes whose owner is gone.
 `apps/cli/test/unit/architecture/vhs-tape-isolation.test.ts` fails a tape that
@@ -719,9 +719,9 @@ and proves playback with two independent witnesses — mpv IPC `time-pos`
 advancing AND Kunai's own `history_progress` row. CI runs it on pushes to
 main (the Test job installs mpv/ffmpeg/tmux); elsewhere absence prints a skip
 line. The same Test job runs `bun run test:agent` on PRs — L2 is in-process,
-no external tools needed. `onboarding.test.ts` drives the real setup wizard
-over tmux (fresh seed → s → S → Enter → `onboardingVersion` committed,
-`analytics` still `unset`) and self-gates on `Bun.which("tmux")`.
+no external tools needed. `onboarding.test.ts` drives a real first
+session over tmux (fresh seed → search field → `/quit`, with `analytics` still
+`unset`) and self-gates on `Bun.which("tmux")`.
 
 The real-mpv local-transition test waits for the subscribed `pause=true`
 property before issuing its first unpause command. An open IPC pipe alone

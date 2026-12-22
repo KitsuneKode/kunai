@@ -59,7 +59,8 @@ export function RootIdleShell({ state }: { state: SessionState }) {
       </Box>
     );
   }
-  const hasSession = !!currentTitle;
+  // Between two pages, or before the first: a greeting here only flashes past.
+  if (!currentTitle) return null;
   const currentEpisode =
     state.currentEpisode && showsEpisodeLabel(currentTitle)
       ? `S${String(state.currentEpisode.season).padStart(2, "0")}E${String(
@@ -70,40 +71,25 @@ export function RootIdleShell({ state }: { state: SessionState }) {
   const plain = plainModeEnabled();
   return (
     <Box flexDirection="column" flexGrow={1}>
-      {hasSession ? (
-        <Box flexDirection="column" gap={0}>
-          <Text color={palette.dim}>{resolveContentKind(currentTitle, state.mode)}</Text>
-          <Box marginTop={1}>
-            <Text color={palette.accent}>{plain ? "Paused: " : "⏸  "}</Text>
-            <Text color={palette.text} bold>
-              {currentTitle?.name?.trim()
-                ? truncateLine(currentTitle.name.trim(), 60)
-                : "Current session"}
-            </Text>
-            {currentEpisode ? <Text color={palette.muted}>{`  ${currentEpisode}`}</Text> : null}
-          </Box>
-          <Box marginTop={1}>
-            <Text color={palette.dim}>
-              {plain
-                ? "/history to continue, /calendar for today, / for commands"
-                : "/history to continue  ·  /calendar for today  ·  / for commands"}
-            </Text>
-          </Box>
-        </Box>
-      ) : (
-        <Box flexDirection="column" gap={0}>
+      <Box flexDirection="column" gap={0}>
+        <Text color={palette.dim}>{resolveContentKind(currentTitle, state.mode)}</Text>
+        <Box marginTop={1}>
+          <Text color={palette.accent}>{plain ? "Paused: " : "⏸  "}</Text>
           <Text color={palette.text} bold>
-            {plain ? "Welcome to Kunai" : "◈  welcome to kunai"}
+            {currentTitle?.name?.trim()
+              ? truncateLine(currentTitle.name.trim(), 60)
+              : "Current session"}
           </Text>
-          <Box marginTop={1}>
-            <Text color={palette.dim}>
-              {plain
-                ? "Search for a title to begin, /guide for the tour, /discover for recommendations"
-                : "search for a title to begin  ·  /guide for the tour  ·  /discover for recommendations"}
-            </Text>
-          </Box>
+          {currentEpisode ? <Text color={palette.muted}>{`  ${currentEpisode}`}</Text> : null}
         </Box>
-      )}
+        <Box marginTop={1}>
+          <Text color={palette.dim}>
+            {plain
+              ? "/history to continue, /calendar for today, / for commands"
+              : "/history to continue  ·  /calendar for today  ·  / for commands"}
+          </Text>
+        </Box>
+      </Box>
     </Box>
   );
 }

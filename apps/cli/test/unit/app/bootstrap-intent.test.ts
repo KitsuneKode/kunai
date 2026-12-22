@@ -116,7 +116,6 @@ describe("resolveStartupInitialRoute", () => {
     expect(
       resolveStartupInitialRoute({
         discoverShowOnStartup: true,
-        freshInstall: false,
         hasExplicitTarget: false,
       }),
     ).toBe("recommendation");
@@ -126,7 +125,6 @@ describe("resolveStartupInitialRoute", () => {
     expect(
       resolveStartupInitialRoute({
         discoverShowOnStartup: true,
-        freshInstall: false,
         hasExplicitTarget: true,
       }),
     ).toBeUndefined();
@@ -134,24 +132,15 @@ describe("resolveStartupInitialRoute", () => {
       resolveStartupInitialRoute({
         explicitRoute: "calendar",
         discoverShowOnStartup: true,
-        freshInstall: false,
         hasExplicitTarget: false,
       }),
     ).toBe("calendar");
   });
 
-  test("keeps the first-install Discover landing and stays off by default otherwise", () => {
+  test("opens on the home view unless the setting says otherwise", () => {
     expect(
       resolveStartupInitialRoute({
         discoverShowOnStartup: false,
-        freshInstall: true,
-        hasExplicitTarget: false,
-      }),
-    ).toBe("recommendation");
-    expect(
-      resolveStartupInitialRoute({
-        discoverShowOnStartup: false,
-        freshInstall: false,
         hasExplicitTarget: false,
       }),
     ).toBeUndefined();

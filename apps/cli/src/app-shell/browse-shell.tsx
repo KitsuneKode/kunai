@@ -167,6 +167,7 @@ import { StageBackdrop, supportsStageBackdrop } from "./stage/stage-backdrop";
 import { browseStageKeys, LANES, type BrowseStage } from "./stage/stage-browse-keys";
 import { detailsActions, StageDetails, type DetailsAction } from "./stage/stage-details";
 import { homeCardOption, homeUsesPosters, StageHome } from "./stage/stage-home";
+import { OPEN_EXAMPLES, StageOpen, useOpenArtwork } from "./stage/stage-open";
 import { StageKeyRow, stageMargin, StageTabs } from "./stage/stage-parts";
 import { resultRowHeight, StageResults } from "./stage/stage-results";
 import { useStageMounted } from "./stage/stage-store";
@@ -961,7 +962,6 @@ export function BrowseShell<T>({
     return false;
   };
 
-  const coldStart = emptyMessage === firstRun.COLD_START_LABEL;
   const listFocused = isBrowseListFocused(focusZone);
   const resultFilterFocused = isBrowseFilterFocused(focusZone);
 
@@ -1024,14 +1024,16 @@ export function BrowseShell<T>({
     () =>
       buildHomeShelves(activeIdleContext, {
         offline: offlineMode.active,
-        ready: idleContextStatus !== "loading",
         nowMs: homeOpenedAt,
       }),
-    [activeIdleContext, offlineMode.active, idleContextStatus, homeOpenedAt],
+    [activeIdleContext, offlineMode.active, homeOpenedAt],
   );
   const homeAt = clampHomePosition(shelves, homePosition);
   const onHome =
     !isCalendarView && options.length === 0 && searchState === "idle" && query.length === 0;
+  /** Nothing watched, saved or queued yet: Home is a place to type. */
+  const opening = onHome && shelves.length === 0 && idleContextStatus !== "loading";
+  const openArtwork = useOpenArtwork(mode, { wanted: opening && !offlineMode.active });
   const homeCard = onHome ? shelves[homeAt.shelf]?.cards[homeAt.card] : undefined;
   const homeOption = useMemo(
     // SAFETY: a home card is a catalog title; Browse only ever holds SearchResult rows beside it.
@@ -1361,6 +1363,13 @@ export function BrowseShell<T>({
   useStageMounted(onStage && !rootContentSuspended && viewport.breakpoint !== "blocked");
   // Short terminals: collapse schedule chrome margins so the list keeps its rows.
   const denseChrome = viewport.rows < 28;
+  const emptyMoment = (kind: "empty" | "error" | "no-results") =>
+    momentForBrowseEmpty({
+      kind,
+      hasArtwork: kind === "empty" && backdrop,
+      cramped: denseChrome,
+      mode: companionMode(),
+    });
   const denseInput = viewport.breakpoint === "narrow";
   const wideBrowse = viewport.breakpoint === "wide";
   const margin = plain ? 0 : stageMargin(viewport.columns);
@@ -1391,7 +1400,7 @@ export function BrowseShell<T>({
           externalIds: shownValue?.externalIds,
           isAnime: shownValue?.isAnime ?? mode === "anime",
         }
-      : undefined,
+      : openArtwork,
     { online: !offlineMode.active },
   );
   // Beside the words only where it cannot go behind them.
@@ -1939,6 +1948,7 @@ export function BrowseShell<T>({
         openDetails(homeOption, homeCard);
         return;
       }
+      if (opening && key.downArrow) return void loadDiscovery();
       if (moveHome(key)) return;
     }
 
@@ -2025,7 +2035,9 @@ export function BrowseShell<T>({
       : resultFilterFocused
         ? { kind: "narrow" }
         : onHome
-          ? { kind: "home", verb: homeCard?.verb, details: homeOption !== undefined }
+          ? opening
+            ? { kind: "open" }
+            : { kind: "home", verb: homeCard?.verb, details: homeOption !== undefined }
           : searchState === "loading"
             ? { kind: "loading" }
             : listFocused
@@ -2285,29 +2297,14 @@ export function BrowseShell<T>({
         onSelect={setHomePosition}
         onRun={runHomeCard}
       />
-      {shelves.length === 0 ? (
-        <CompanionHost
-          moment={momentForBrowseEmpty({
-            kind: "empty",
-            hasArtwork: idleContextStatus === "loading",
-            cramped: denseChrome,
-            mode: companionMode(),
-          })}
-          rows={4}
-        />
-      ) : null}
+      {opening ? <CompanionHost moment={emptyMoment("empty")} rows={4} /> : null}
       {showIdleLoadingHint ? <Text color={palette.muted}>Loading your titles…</Text> : null}
       {idleContextStatus === "error" ? (
         <Text color={palette.warn}>Could not read your history. Search still works.</Text>
       ) : null}
     </>
   ) : searchState === "loading" ? (
-    <firstRun.BrowseLoadingBlock
-      message={emptyMessage}
-      coldStart={coldStart}
-      width={stageWidth}
-      rows={viewport.rows}
-    />
+    <firstRun.BrowseLoadingBlock message={emptyMessage} />
   ) : displayOptions.length > 0 ? (
     <Box ref={resultsMouseRef} flexDirection="column" flexGrow={1}>
       <StageResults
@@ -2349,16 +2346,7 @@ export function BrowseShell<T>({
       <Text color={palette.dangerText}>
         {sanitizeTerminalText(errorMessage ?? "Something went wrong while loading results.")}
       </Text>
-      <CompanionHost
-        moment={momentForBrowseEmpty({
-          kind: "error",
-          hasArtwork: false,
-          cramped: denseChrome,
-          mode: companionMode(),
-        })}
-        rows={3}
-        marginTop={1}
-      />
+      <CompanionHost moment={emptyMoment("error")} rows={3} marginTop={1} />
     </Box>
   ) : searchState === "ready" ? (
     <Box flexDirection="column">
@@ -2375,16 +2363,7 @@ export function BrowseShell<T>({
             : "Try fewer words."
           : (firstRun.browseEmptyDetail(emptyMessage) ?? "")}
       </Text>
-      <CompanionHost
-        moment={momentForBrowseEmpty({
-          kind: "no-results",
-          hasArtwork: false,
-          cramped: denseChrome,
-          mode: companionMode(),
-        })}
-        rows={4}
-        marginTop={1}
-      />
+      <CompanionHost moment={emptyMoment("no-results")} rows={4} marginTop={1} />
     </Box>
   ) : null;
 
@@ -2407,6 +2386,9 @@ export function BrowseShell<T>({
         rows={viewport.rows}
         active={!rootContentSuspended && !viewport.zen}
       />
+      {opening && !commandMode ? (
+        <StageOpen prompt={placeholder} width={stageWidth} rows={stageRows} />
+      ) : null}
       {details || commandMode ? null : (
         <Box justifyContent="space-between" flexShrink={0}>
           <MouseTarget
@@ -2422,7 +2404,13 @@ export function BrowseShell<T>({
               value={query}
               onChange={updateQuery}
               onSubmit={handleQuerySubmit}
-              placeholder={plainPlaceholder(offlineMode.active ? "Search downloads" : placeholder)}
+              placeholder={plainPlaceholder(
+                offlineMode.active
+                  ? "Search downloads"
+                  : opening
+                    ? OPEN_EXAMPLES[mode]
+                    : placeholder,
+              )}
               focus={!commandMode && !details && !resultFilterFocused && !listFocused}
               ghostSuffix={suggestionGhost?.suffix}
               cursorRef={queryCursorRef}
@@ -2475,7 +2463,7 @@ export function BrowseShell<T>({
           <Text color={offlineMode.active ? palette.warn : palette.muted}>
             {offlineMode.active
               ? "Offline"
-              : onHome
+              : onHome && !opening
                 ? (LANES.find((lane) => lane.id === mode)?.label ?? "")
                 : ""}
           </Text>
@@ -2491,7 +2479,7 @@ export function BrowseShell<T>({
               width={stageWidth}
             />
           ) : null}
-          {onHome ? null : lanes}
+          {onHome && !opening ? null : lanes}
           {showResultFilterBar ? (
             <InputField
               line

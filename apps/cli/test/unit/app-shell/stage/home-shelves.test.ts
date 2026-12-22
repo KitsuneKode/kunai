@@ -78,9 +78,8 @@ describe("home shelves", () => {
     expect(cards(context).map((card) => card.id)).toEqual(["continue"]);
   });
 
-  test("a fresh profile is offered what is popular, once the local reads are done", () => {
-    expect(shelfIds(buildHomeShelves(undefined, online))).toEqual(["popular"]);
-    expect(buildHomeShelves(undefined, { ...online, ready: false })).toEqual([]);
+  test("with nothing of theirs to show there are no shelves", () => {
+    expect(buildHomeShelves(undefined, online)).toEqual([]);
   });
 
   test("offline shows only what is on this computer", () => {

@@ -52,12 +52,6 @@ else
   TARGET="$CLI_ROOT/src/main.ts"
 fi
 
-# A fresh profile would otherwise open the setup wizard on every tape
-# (`shouldRunSetupWizard` gates on `onboardingVersion < ONBOARDED_FLOOR`), so
-# the offline and palette tapes would never reach their surface. `--setup`
-# forces the wizard regardless, so setup.tape is unaffected. The value tracks
-# ONBOARDING_VERSION in src/app/bootstrap/startup-setup.ts, not the floor:
-# seeding the floor would re-open the wizard the moment the floor is raised.
 # Analytics stays unset with an empty installId: only an explicit keystroke may
 # turn it on, and a tape is not a keystroke. DO_NOT_TRACK backs that up.
 # The seed goes where the profile root resolves it on every platform:
@@ -66,7 +60,6 @@ mkdir -p "$SANDBOX/profile/config" "$SANDBOX/tmp"
 printf '%s\n' kunai-profile-v1 > "$SANDBOX/profile/.kunai-profile"
 cat > "$SANDBOX/profile/config/config.json" <<'JSON'
 {
-  "onboardingVersion": 3,
   "analytics": "unset",
   "analyticsNoticeShown": true,
   "installId": "",

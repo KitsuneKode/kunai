@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
-import { AnalyticsDisclosureBanner } from "@/app-shell/AnalyticsDisclosureBanner";
 import { CalendarDayStrip, CalendarScheduleRow, CalendarTypeTabs } from "@/app-shell/calendar-ui";
 import { CapabilityIssueStrip } from "@/app-shell/CapabilityIssueStrip";
 import { companionMode, companionToggleable } from "@/app-shell/companion-policy";
@@ -48,14 +47,6 @@ import { appearanceSettingsRows } from "@/app-shell/settings/registry/appearance
 import { SettingsOverlay } from "@/app-shell/settings/SettingsOverlay";
 import { createSettingsUiState } from "@/app-shell/settings/state";
 import type { SettingsRegistryContext } from "@/app-shell/settings/types";
-import { ChoiceRow, SetupFrame, ToggleRow } from "@/app-shell/setup/SetupFrame";
-import {
-  DependencyScreen,
-  DoneScreen,
-  LanguageScreen,
-  LibraryScreen,
-  ModeScreen,
-} from "@/app-shell/setup/SetupScreens";
 import { CommandPalette } from "@/app-shell/shell-command-ui";
 import { InputField } from "@/app-shell/shell-frame";
 import { Footer } from "@/app-shell/shell-primitives";
@@ -76,6 +67,7 @@ import { DEFAULT_CONFIG } from "@kunai/config";
 import { Box, Text } from "ink";
 import { act } from "react";
 
+import { pageFixtures } from "../../harness/capture-pages";
 import { captureFrame, render, stripAnsi } from "../../harness/render-capture";
 import { readRepoFile } from "../../support/repo-scan";
 
@@ -219,12 +211,10 @@ describe("plain / screen-reader rendering across every shell surface", () => {
     };
     const banners = captureFrame(
       <Box flexDirection="column">
-        <AnalyticsDisclosureBanner width={80} />
         <CapabilityIssueStrip
           snapshot={missingMpvSnapshot}
           mode="series"
           downloadsEnabled={false}
-          width={80}
         />
         <Footer
           taskLabel="Choose a title"
@@ -253,7 +243,6 @@ describe("plain / screen-reader rendering across every shell surface", () => {
     expect(controls).toContain("Try searching.");
     expect(controls).toContain("Loading: Fetching catalog");
     expect(controls).toContain("Loading: Resolving sources");
-    expect(banners).toContain("Notice: Anonymous usage analytics is not enabled");
     expect(banners).toContain("Warning:");
     expect(banners).toContain("Actions: [enter] play, [/] commands");
   });
@@ -342,7 +331,6 @@ describe("plain / screen-reader rendering across every shell surface", () => {
     expect(frame).toContain("Preview: Dune: Part Two");
     expect(frame).toContain("Rating: 8.3");
     expect(frame).toContain("Loading suggestions...");
-    expect(frame).toContain("Welcome to Kunai");
   });
 
   test("details surfaces: the title page and the calendar pane", () => {
@@ -489,47 +477,8 @@ describe("plain / screen-reader rendering across every shell surface", () => {
     expect(frame).toContain("Kunai closed. See you next time.");
   });
 
-  test("setup wizard, command palette, and overlays announce selection and state as text", () => {
+  test("command palette and overlays announce selection and state as text", () => {
     enablePlainMode();
-    const setupFrame = captureFrame(
-      <SetupFrame
-        width={80}
-        context="welcome"
-        step={0}
-        totalSteps={6}
-        footer={[{ key: "enter", label: "continue" }]}
-      >
-        <DependencyScreen
-          rows={[
-            {
-              id: "mpv",
-              name: "mpv",
-              state: "ok",
-              detail: "0.38",
-              role: "player",
-              fix: null,
-              scope: "always",
-            },
-            {
-              id: "ytdlp",
-              name: "yt-dlp",
-              state: "blocking",
-              detail: "missing",
-              role: "downloads",
-              fix: null,
-              scope: "downloads",
-            },
-          ]}
-          selected={0}
-          rechecking={false}
-          tick={0}
-          showFix={false}
-        />
-        <ChoiceRow label="Anime" detail="AniList catalog" selected badge="← recommended" />
-        <ToggleRow label="Autoplay next" detail="Play next episode" on selected />
-      </SetupFrame>,
-      { columns: 100, rows: 40 },
-    );
     const paletteFrame = captureFrame(
       <CommandPalette
         input="set"
@@ -612,14 +561,10 @@ describe("plain / screen-reader rendering across every shell surface", () => {
       { columns: 100, rows: 45 },
     );
 
-    for (const frame of [setupFrame, paletteFrame, overlayFrame]) {
+    for (const frame of [paletteFrame, overlayFrame]) {
       expect(frame.length).toBeGreaterThan(0);
       expect(frame).not.toMatch(DECORATIVE_NOISE);
     }
-    expect(setupFrame).toContain("[selected] [ok] mpv: 0.38");
-    expect(setupFrame).toContain("[missing] yt-dlp: missing");
-    expect(setupFrame).toContain("(recommended)");
-    expect(setupFrame).toContain("[selected] [on] Autoplay next");
     expect(paletteFrame).toContain("Command palette (focused): /set");
     expect(paletteFrame).toContain("[selected] /settings — Open settings");
     expect(overlayFrame).toContain("[selected] VidLink");
@@ -628,7 +573,7 @@ describe("plain / screen-reader rendering across every shell surface", () => {
     expect(overlayFrame).toContain("No playable source found");
   });
 
-  test("help, language, and done setup screens are one column of words", () => {
+  test("help and the full-screen pages are one column of words", () => {
     enablePlainMode();
     const help = captureFrame(
       <HelpShell
@@ -658,37 +603,9 @@ describe("plain / screen-reader rendering across every shell surface", () => {
       />,
       { columns: 80, rows: 24 },
     );
-    const setup = captureFrame(
-      <>
-        <LanguageScreen
-          lanes={[
-            { value: "series", label: "Shows" },
-            { value: "anime", label: "Anime" },
-          ]}
-          activeLane="anime"
-          audioOptions={[
-            { value: "ja", label: "Japanese", detail: "Original audio" },
-            { value: "en", label: "English", detail: "Dub" },
-          ]}
-          subtitleOptions={[
-            { value: "en", label: "English", detail: "English subtitles" },
-            { value: "off", label: "Off", detail: "No subtitles" },
-          ]}
-          audioIndex={0}
-          subtitleIndex={0}
-          focus="audio"
-          contentWidth={70}
-        />
-        <DoneScreen
-          headline="Ready to watch"
-          summary={[{ ok: true, label: "Player", detail: "mpv found" }]}
-          outstanding={[{ ok: false, label: "Downloads", detail: "yt-dlp missing" }]}
-        />
-      </>,
-      { columns: 80, rows: 40 },
-    );
+    const pages = pageFixtures().map(([, node]) => captureFrame(node, { columns: 80, rows: 24 }));
 
-    for (const frame of [help, setup]) {
+    for (const frame of [help, ...pages]) {
       expect(frame.length).toBeGreaterThan(0);
       expect(frame).not.toMatch(DECORATIVE_NOISE);
     }
@@ -700,16 +617,10 @@ describe("plain / screen-reader rendering across every shell surface", () => {
     const questionLine = helpLines.find((line) => line.includes("Show this help"));
     expect(questionLine).toBeDefined();
     expect(questionLine).not.toContain("Cycle sections");
-    expect(setup).toContain("[active] Anime");
-    expect(setup).toContain("[active] Audio");
-    expect(setup).toContain("[selected] Japanese");
-    expect(setup).toContain("[current] English");
-    expect(setup).toContain("Subtitles");
-    const audioLine = setup.split("\n").find((line) => line.includes("Audio"));
-    expect(audioLine).not.toContain("Subtitles");
-    expect(setup).toContain("[ok] Player");
-    expect(setup).toContain("[warning] Downloads");
-    expect(setup).not.toContain("❀");
+    const [count = "", , machine = ""] = pages;
+    expect(count).toContain("y  Yes, count me");
+    expect(machine).toContain("> missing yt-dlp");
+    expect(machine).toContain("ok      mpv");
   });
 
   test("playing, diagnostics, downloads, calendar, and library drop decorative glyphs", () => {
@@ -1267,56 +1178,6 @@ describe("plain mode glyph guard", () => {
               lines: diagnosticSpanLines(),
             }}
           />
-          <DependencyScreen
-            rows={[
-              {
-                id: "mpv",
-                name: "mpv",
-                state: "ok",
-                detail: "0.38",
-                role: "player",
-                fix: null,
-                scope: "always",
-              },
-            ]}
-            selected={0}
-            rechecking={false}
-            tick={0}
-            showFix={false}
-          />
-          <ModeScreen selected={0} />
-          <LanguageScreen
-            lanes={[{ value: "series", label: "Shows" }]}
-            activeLane="series"
-            audioOptions={[{ value: "ja", label: "Japanese", detail: "Original" }]}
-            subtitleOptions={[
-              { value: "en", label: "English", detail: "Subtitles" },
-              { value: "off", label: "Off", detail: "None" },
-            ]}
-            audioIndex={0}
-            subtitleIndex={0}
-            focus="audio"
-          />
-          <LibraryScreen
-            toggles={{
-              downloadsEnabled: true,
-              downloadQuality: "1080p",
-              autoNext: true,
-              skipIntro: false,
-              skipCredits: false,
-              connectAniList: false,
-              connectTmdb: false,
-              presenceDiscord: false,
-            }}
-            selected={0}
-            ytDlpReady
-            downloadPath="/tmp/kunai"
-          />
-          <DoneScreen
-            headline="Ready"
-            summary={[{ ok: true, label: "Player", detail: "mpv found" }]}
-            outstanding={[{ ok: false, label: "Downloads", detail: "yt-dlp missing" }]}
-          />
         </>,
         { columns, rows: 48 },
       );
@@ -1338,13 +1199,11 @@ describe("plain mode glyph guard", () => {
       expect(frame).toContain("[expanded]");
       expect(frame).toContain("[collapsed]");
       expect(frame).toContain("Focus: Confirmation");
-      expect(frame).toContain("1/1 ready");
       expect(frame).toContain("[protected]");
       expect(frame).toContain("33%");
       expect(frame).toContain("1 issue");
       expect(frame).toContain("more above");
       expect(frame).toContain("more below");
-      expect(frame).toContain("[current] English");
       expect(frame).toContain("[active]");
       expect(frame).toContain("(today)");
       expect(frame).toContain("previous");

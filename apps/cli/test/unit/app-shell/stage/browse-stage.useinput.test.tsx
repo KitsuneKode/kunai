@@ -115,6 +115,33 @@ describe("home", () => {
   });
 });
 
+describe("nothing watched yet", () => {
+  test("the first letter lands in the field, and Enter searches", () => {
+    using shell = mount();
+    expect(shell.frame()).toContain("like Dune");
+    shell.burst("d", "u", "n", "e", ENTER);
+    expect(shell.calls).toEqual(["search:dune"]);
+  });
+
+  test("Down opens what is popular", async () => {
+    const asked: string[] = [];
+    using shell = mount({
+      onLoadDiscovery: async () => {
+        asked.push("popular");
+        return { options: [], subtitle: "" };
+      },
+    });
+    await shell.press(DOWN);
+    expect(asked).toEqual(["popular"]);
+  });
+
+  test("Enter with nothing typed does nothing", async () => {
+    using shell = mount();
+    await shell.press(ENTER);
+    expect(shell.calls).toEqual([]);
+  });
+});
+
 describe("results", () => {
   test.each(["q", "w", "i", "d", "m", "f", "z", "W", "?"])(
     "%s on the list starts a search instead of acting on the row",

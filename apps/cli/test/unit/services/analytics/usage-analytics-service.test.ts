@@ -288,8 +288,25 @@ describe("consentPatch", () => {
   });
 });
 
+describe("shouldAsk", () => {
+  test.each([
+    ["never answered, at a terminal", {}, {}, true, true],
+    ["never answered, no terminal", {}, {}, false, false],
+    ["said yes", { analytics: "enabled", installId: UUID }, {}, true, false],
+    ["said no", { analytics: "disabled" }, {}, true, false],
+    ["told by an older version", { analyticsNoticeShown: true }, {}, true, false],
+    ["DO_NOT_TRACK", {}, { DO_NOT_TRACK: "1" }, true, false],
+    ["CI", {}, { CI: "true" }, true, false],
+    ["CI=0", {}, { CI: "0" }, true, true],
+  ] as const)("%s", (_, stored, env, isInteractive, expected) => {
+    const config = makeConfig({ analytics: "unset", ...stored });
+    expect(makeService(config, { env }).shouldAsk({ isInteractive })).toBe(expected);
+    expect(config.saveCount).toBe(0);
+  });
+});
+
 describe("onSessionStart", () => {
-  test("an unconsented interactive run requests the notice without persisting or sending", async () => {
+  test("an unconsented interactive run writes nothing and sends nothing", async () => {
     const config = makeConfig({ analytics: "unset" });
     const calls: string[] = [];
     const service = makeService(config, {
@@ -302,14 +319,14 @@ describe("onSessionStart", () => {
     const outcome = await service.onSessionStart({ isInteractive: true });
     await settleBackgroundPing();
 
-    expect(outcome).toEqual({ kind: "needs-disclosure" });
+    expect(outcome).toEqual({ kind: "quiet" });
     expect(calls).toEqual([]);
     expect(config.rawRef.analytics).toBe("unset");
     expect(config.rawRef.installId).toBe("");
     expect(config.saveCount).toBe(0);
   });
 
-  test("the launch after disclosure does send", async () => {
+  test("the launch after a yes does send", async () => {
     const config = makeConfig({ analytics: "enabled", installId: UUID });
     const calls: string[] = [];
     const service = makeService(config, {
@@ -348,20 +365,6 @@ describe("onSessionStart", () => {
     expect(await service.onSessionStart({ isInteractive: false })).toEqual({ kind: "quiet" });
     await settleBackgroundPing();
     expect(calls).toEqual([]);
-  });
-
-  test("recording the upgrader notice leaves analytics unset and prevents another prompt", async () => {
-    const config = makeConfig({ analytics: "unset", installId: "" });
-    const service = makeService(config);
-
-    await service.markNoticeShown();
-
-    expect(config.rawRef).toMatchObject({
-      analytics: "unset",
-      installId: "",
-      analyticsNoticeShown: true,
-    });
-    expect(await service.onSessionStart({ isInteractive: true })).toEqual({ kind: "quiet" });
   });
 
   test("env block rewrites a stale enabled config to disabled and clears the id", async () => {
@@ -602,7 +605,7 @@ describe("the wire carries a monthly HMAC, never the stored id", () => {
 
   test("the preview shows what is actually sent, not the stored id", async () => {
     // `/analytics show` renders this under "Exact JSON that would be sent", and
-    // the setup screen shows the same shape. Previewing the raw UUID would make
+    // the consent page shows the same shape. Previewing the raw UUID would make
     // that disclosure false on the one surface whose entire job is telling the
     // user what leaves their machine.
     const config = makeConfig({

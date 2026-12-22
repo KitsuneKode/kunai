@@ -24,7 +24,14 @@ export type StageKey = {
   readonly press?: string;
 };
 
-export const PRESS = { enter: "\r", escape: "\x1b", tab: "\t", slash: "/", space: " " } as const;
+export const PRESS = {
+  enter: "\r",
+  escape: "\x1b",
+  tab: "\t",
+  down: "\x1b[B",
+  slash: "/",
+  space: " ",
+} as const;
 
 /** Keep the hints that fit, in order; the first is the one that matters most. */
 export function fitStageKeys(keys: readonly StageKey[], width: number): readonly StageKey[] {

@@ -7,7 +7,6 @@ import { setPlainModePreferenceSource } from "@/app-shell/plain-mode";
 import { LoadingState } from "@/app-shell/primitives/LoadingState";
 import { SakuraPetal } from "@/app-shell/primitives/SakuraPetal";
 import { GlimmerLabel, SakuraBloom, SakuraLoader } from "@/app-shell/SakuraLoader";
-import { DependencyScreen } from "@/app-shell/setup/SetupScreens";
 
 import { simulateTicks } from "../../harness/render-capture";
 import { collectSourceFiles, readRepoFile } from "../../support/repo-scan";
@@ -29,10 +28,6 @@ const AUDITED_ANIMATED_FILES: ReadonlyMap<
   ["apps/cli/src/app-shell/primitives/LoadingState.tsx", { gate: "reducedMotionEnabled" }],
   ["apps/cli/src/app-shell/SakuraLoader.tsx", { gate: "reducedMotionEnabled" }],
   ["apps/cli/src/app-shell/primitives/KannaLine.tsx", { gate: "useFrameTick" }],
-  ["apps/cli/src/app-shell/setup-shell.tsx", { gate: "useFrameTick" }],
-  ["apps/cli/src/app-shell/setup/SetupScreens.tsx", { gate: "reducedMotionEnabled" }],
-  ["apps/cli/src/app-shell/setup/StartScreen.tsx", { gate: "reducedMotionEnabled" }],
-  ["apps/cli/src/app-shell/browse-first-run-ui.tsx", { gate: "reducedMotionEnabled" }],
   ["apps/cli/src/app-shell/exit-shell.tsx", { gate: "reducedMotionEnabled" }],
   ["apps/cli/src/app-shell/loading-shell-runtime.ts", { gate: "reducedMotionEnabled" }],
 ]);
@@ -48,6 +43,7 @@ const NON_ANIMATION_INTERVAL_FILES: ReadonlyMap<string, string> = new Map([
     "apps/cli/src/app-shell/hooks/use-loading-elapsed.ts",
     "loading elapsed clock for the 2s/10s/20s thresholds; plain mode wakes only at those marks",
   ],
+  ["apps/cli/src/app-shell/stage/player-missing.tsx", "looks for an installed player"],
   ["apps/cli/src/app-shell/playback-mount-shell.tsx", "mpv playback position/status poll"],
   [
     "apps/cli/src/app-shell/ink-shell.tsx",
@@ -275,27 +271,6 @@ describe("every animated surface stays still under reduced motion and plain mode
           <LoadingShell
             key="shell"
             state={{ title: "Motion audit", operation: "resolving", stage: "finding-stream" }}
-          />,
-        ],
-        [
-          "DependencyScreen",
-          <DependencyScreen
-            key="deps"
-            rows={[
-              {
-                id: "mpv",
-                name: "mpv",
-                state: "ok",
-                detail: "found",
-                role: "player",
-                fix: null,
-                scope: "always",
-              },
-            ]}
-            selected={0}
-            rechecking
-            tick={0}
-            showFix={false}
           />,
         ],
       ] as const;

@@ -10,7 +10,7 @@ import type { KannaMoment } from "./kanna-voice";
  * companion, every one of them would also be deciding it owned the single
  * Kitty placement slot — and `registerKittyPlacement` deletes the previous
  * image when a different one claims a slot, so two concurrent owners erase each
- * other on every render. That is not hypothetical: the setup wizard shipped
+ * other on every render. That is not hypothetical: setup once shipped
  * exactly that bug, and it stayed invisible until the two were given separate
  * slots and the duplicate became visible instead.
  *
@@ -19,9 +19,9 @@ import type { KannaMoment } from "./kanna-voice";
  * one, because there is only ever one drawer.
  */
 export type CompanionMoment =
-  /** The setup wizard, mid-flow. */
+  /** Nothing here can play video, and she waits for it to be installed. */
   | "setup"
-  /** The setup summary — the waiting is over. */
+  /** The machine check, with everything found. */
   | "settled"
   /** Providers are racing for a stream. */
   | "seeking"

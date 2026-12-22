@@ -315,9 +315,9 @@ export type AppCommandGroup = "Core" | "Playback" | "Attention" | "Advanced" | "
 export const COMMANDS: readonly AppCommand[] = [
   {
     id: "setup",
-    label: "Setup Wizard",
+    label: "This Computer",
     aliases: ["setup", "onboarding", "wizard"],
-    description: "Configure downloads and offline defaults",
+    description: "Check for mpv, yt-dlp and the rest",
   },
   {
     id: "download",

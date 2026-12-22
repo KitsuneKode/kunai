@@ -30,7 +30,7 @@ export type KittyPlacementSlot =
   | "details-sheet"
   | "generic"
   // One companion, one slot. `CompanionHost` is the only thing that draws one,
-  // so concurrent owners — which is what made the setup wizard's two pets erase
+  // so concurrent owners — which is what made setup's two pets erase
   // each other — are not expressible any more.
   | "companion";
 

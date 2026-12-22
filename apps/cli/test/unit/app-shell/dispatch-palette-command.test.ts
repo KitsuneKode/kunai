@@ -16,7 +16,7 @@ import type { StateTransition } from "@/domain/session/SessionState";
 // `openRootOwnedOverlay` that never dispatched. Whether that broke anything
 // depended on test-file load order, so the suite passed on Linux and failed on
 // Windows for the same commit. The port keeps every swap local to this file.
-const openSetupWizardFromShell = mock(async () => "completed" as const);
+const openMachineCheck = mock(async () => undefined);
 const handleShellAction = mock(async () => "handled" as const);
 const openRootOwnedOverlay = mock(async () => {});
 const openDiagnosticsOverlay = mock(async () => {});
@@ -34,12 +34,9 @@ function createTestPort(): PaletteWorkflowPort {
     loadShellWorkflows: async () => ({
       ...(await import("@/app-shell/workflows/shell-workflows")),
       handleShellAction,
-      resolveQuitWithDownloadQueue: async () => "handled" as const,
     }),
-    loadSetupWorkflow: async () => ({
-      ...(await import("@/app-shell/workflows/setup-workflows")),
-      openSetupWizardFromShell,
-    }),
+    loadQuitWorkflow: async () => ({ resolveQuit: async () => "handled" as const }),
+    loadFirstRun: async () => ({ openMachineCheck }),
     loadOverlayBridge: async () => ({
       ...(await import("@/app-shell/root-overlay-bridge")),
       openRootOwnedOverlay,
@@ -57,7 +54,7 @@ function createTestPort(): PaletteWorkflowPort {
 const port = createTestPort();
 
 afterEach(() => {
-  openSetupWizardFromShell.mockClear();
+  openMachineCheck.mockClear();
   handleShellAction.mockClear();
   openRootOwnedOverlay.mockClear();
   openDiagnosticsOverlay.mockClear();
@@ -68,7 +65,7 @@ afterEach(() => {
 });
 
 describe("dispatchPaletteCommand", () => {
-  test("setup routes through the dedicated wizard once, not generic shell workflows", async () => {
+  test("setup opens the machine check once, not generic shell workflows", async () => {
     const container = { stateManager: { dispatch: () => {} } };
 
     const browseResult = await dispatchPaletteCommand(
@@ -90,11 +87,8 @@ describe("dispatchPaletteCommand", () => {
 
     expect(browseResult).toBe("handled");
     expect(playbackResult).toBe("handled");
-    expect(openSetupWizardFromShell).toHaveBeenCalledTimes(2);
-    expect(openSetupWizardFromShell).toHaveBeenCalledWith(container, {
-      force: true,
-      closeOverlays: true,
-    });
+    expect(openMachineCheck).toHaveBeenCalledTimes(2);
+    expect(openMachineCheck).toHaveBeenCalledWith(container);
     expect(handleShellAction).not.toHaveBeenCalled();
   });
 

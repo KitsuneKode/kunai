@@ -155,12 +155,6 @@ export interface Container {
   readonly updateService: UpdateService;
   readonly binaryAutoUpdater: BinaryAutoUpdater;
   readonly usageAnalytics: UsageAnalyticsService;
-  /**
-   * Set when the analytics notice has not been shown yet. The shell reads it
-   * once on mount, shows the banner, and clears it. Mutable because the
-   * decision is made in a startup task and consumed by the shell.
-   */
-  analyticsDisclosurePending: boolean;
 
   // Lists, playlist, stats, and sync
   readonly listRepository: ListRepository;
@@ -190,7 +184,8 @@ export interface Container {
   /** CLI-driven shell density; minimal forces a minimal footer regardless of saved config. */
   readonly shellChrome: ShellChrome;
   /** Startup capability checks captured before container bootstrap. */
-  readonly capabilitySnapshot: CapabilitySnapshot | null;
+  /** Replaced when the machine is checked again. */
+  capabilitySnapshot: CapabilitySnapshot | null;
   /** Runtime-selected player implementation; consumed by playback and presentation policies. */
   readonly playerMode: PlayerMode;
   /** JSONL diagnostics trace path when --debug-json or --debug-session is active. */

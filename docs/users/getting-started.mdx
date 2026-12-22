@@ -1,6 +1,6 @@
 ---
 title: Getting Started
-description: Install Kunai, play something with one command, and learn what the two-question first run asks, with the exact commands for your platform.
+description: Install Kunai, play something with one command, and see what the first run looks like, with the exact commands for your platform.
 ---
 
 Kunai is a terminal-first media shell. You search for a title, pick what to watch, Kunai resolves a direct-provider stream on your machine, and hands playback to `mpv`, or to VLC when VLC is installed and `mpv` is not. The shell stays alive so you can recover, continue, or pick something else without restarting.
@@ -31,20 +31,17 @@ The shortest path is one command:
 kunai -q -S "Dune"
 ```
 
-`-q` plays the top result. Without it, `-S` opens search results: select a title, pick an episode when prompted, and wait for the stream to resolve. A launch that names what to open (`-S`, `-i`, `--continue`, `--history`, a share link) goes straight there and does not stop for setup, so `kunai --setup` in the block above is optional.
+`-q` plays the top result. Without it, `-S` opens search results: select a title, pick an episode when prompted, and wait for the stream to resolve. A launch that names what to open (`-S`, `-i`, `--continue`, `--history`, a share link) goes straight there. `kunai --setup` in the block above is optional: it shows what this computer has and what is missing.
 
-## What the first run asks
+## The first run
 
-A bare `kunai` on a new machine shows two screens, then Browse.
+There is nothing to set up. `kunai` opens on the search field: type a title and press Enter, or press `↓` for what is popular. `Tab` switches between shows & films, anime and YouTube, and Kunai opens in the lane you picked until you have watched something. After that, change it in `/settings`.
 
-1. **What do you watch most?** Shows & movies, anime, or YouTube. It sets where Kunai starts; `Tab` switches lanes any time. Under the choices, one line says whether this machine can play: `✓ Ready to play in mpv`, or what is missing with the one command that installs it. Install it in another terminal and press `r` to check again. `d` shows everything Kunai looked for.
-2. **Share anonymous usage?** Neither answer is pre-selected and Enter does nothing until you pick one with `↑` `↓`. `s` is "don't share". Nothing is sent unless you choose to share, and you can change it in `/settings`. See [Reliability and privacy](/docs/users/reliability-and-privacy).
+If no video player is installed, Kunai says so first and shows the command that installs one. Run it in another terminal and Kunai goes on by itself. `Esc` browses without a player.
 
-Quick setup saves your mode and usage choice. Press `m` on the first screen to join the full setup at Language, screen 3 of 6. Run `/setup` or `kunai --setup` to start at Dependencies and see all six screens. If you leave the first screen with `esc`, Kunai offers setup again the next time you launch it.
+When you leave with `/quit`, Kunai asks once whether to count this install, and shows the whole message it would send. `y` is yes, `n` or `Esc` is no. Nothing is sent unless you say yes, and you can change it in `/settings`. See [Reliability and privacy](/docs/users/reliability-and-privacy).
 
-Browse opens with the cursor in the search field. Type a title and press Enter. Home shows what you were watching, what is new and what you saved; the arrow keys move through it and Enter plays.
-
-If no video player is installed, setup and browsing still work; only playback is blocked, and the failure says which command installs one.
+Once you have watched something, Home shows it, with what is new and what you saved. The arrow keys move through it and Enter plays.
 
 ## Other install methods
 

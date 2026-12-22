@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-22T00:00:00Z"
+lastReviewed: "2026-12-22T13:34:58Z"
 ---
 
 # Kunai — UX Architecture
@@ -300,8 +300,7 @@ Overlay behavior should stay disciplined:
 ### Routed surfaces mount before they load
 
 `--offline` seeds the Library overlay before Ink mounts, so the first frame
-opens at the requested destination. An explicitly requested setup wizard
-keeps priority. Startup maintenance and history identity backfill wait for
+opens at the requested destination. `--setup` keeps priority. Startup maintenance and history identity backfill wait for
 Ink to flush its first frame before entering the background scheduler.
 
 A surface that owns a route must exist before its I/O starts. The calendar is the reference

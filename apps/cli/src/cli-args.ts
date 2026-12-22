@@ -92,7 +92,7 @@ LAUNCH
       --calendar             Open the release calendar
       --random               Open the random picks tray
       --download             Download a title without playback (-S or -i required)
-      --onboarding, --setup  Run the guided onboarding wizard
+      --onboarding, --setup  Check for mpv, yt-dlp and the rest
 
 DISPLAY
   -m, --minimal              Minimal chrome

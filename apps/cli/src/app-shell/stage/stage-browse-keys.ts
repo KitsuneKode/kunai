@@ -8,6 +8,7 @@ import type { ShellMode } from "@/domain/types";
 import { PRESS, type StageKey } from "./stage-parts";
 
 export type BrowseStage =
+  | { readonly kind: "open" }
   | { readonly kind: "home"; readonly verb?: string; readonly details: boolean }
   | { readonly kind: "typing"; readonly suggesting: boolean; readonly results: boolean }
   | { readonly kind: "results" }
@@ -37,6 +38,8 @@ const COMMANDS: StageKey = { key: "/", label: "commands", press: PRESS.slash };
 export function browseStageKeys(stage: BrowseStage, mode: ShellMode): readonly StageKey[] {
   const lane: StageKey = { key: "Tab", label: nextLane(mode), press: PRESS.tab };
   switch (stage.kind) {
+    case "open":
+      return [{ key: "↓", label: "popular now", press: PRESS.down }, lane, COMMANDS];
     case "home":
       return [
         ...(stage.verb ? [enter(stage.verb.toLowerCase())] : []),

@@ -31,7 +31,7 @@ export type HomeCard = {
   readonly run: HomeRun;
 };
 
-export type HomeShelfId = "continue" | "new" | "saved" | "downloaded" | "popular";
+export type HomeShelfId = "continue" | "new" | "saved" | "downloaded";
 
 export type HomeShelf = {
   readonly id: HomeShelfId;
@@ -187,8 +187,6 @@ export function buildHomeShelves(
   options: {
     /** Only local copies can play. Everything that needs a stream is left out. */
     readonly offline: boolean;
-    /** The local reads finished, so an empty answer means a fresh profile. */
-    readonly ready: boolean;
     readonly nowMs: number;
   },
 ): readonly HomeShelf[] {
@@ -207,24 +205,13 @@ export function buildHomeShelves(
       ]),
     ];
   }
-  const shelves = context
+  return context
     ? [
         shelf("continue", "Continue", continueCards(context)),
         shelf("new", "New", newCards(context, options.nowMs)),
         shelf("saved", "Saved", savedCards(context)),
       ].filter((candidate) => candidate.cards.length > 0)
     : [];
-  if (shelves.length > 0 || !options.ready) return shelves;
-  return [
-    shelf("popular", "Popular", [
-      {
-        id: "trending",
-        title: "Trending this week",
-        verb: "Open",
-        run: act("trending"),
-      },
-    ]),
-  ];
 }
 
 export type HomePosition = { readonly shelf: number; readonly card: number };

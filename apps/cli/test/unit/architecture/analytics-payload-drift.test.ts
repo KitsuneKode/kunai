@@ -171,8 +171,8 @@ describe("analytics payload documentation drift", () => {
       expect(body).toMatch(/not (a (claim of )?)?joint (k-)?anonymity/i);
     });
 
-    test(`${label} states that the notice cannot send before consent`, () => {
-      expect(prose(path).toLowerCase()).toMatch(/before consent|notice does not.*send/);
+    test(`${label} states that nothing is sent before a yes`, () => {
+      expect(prose(path).toLowerCase()).toMatch(/before consent|before you say yes/);
     });
 
     test(`${label} points at the settings switch that reverses the choice`, () => {

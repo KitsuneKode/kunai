@@ -259,9 +259,7 @@ export interface KitsuneConfig {
   offlineDefaultRunwayTarget: number;
   autoCleanupGraceDays: number;
   protectedDownloadJobIds: readonly string[];
-  onboardingVersion: number;
   downloadPath: string;
-  downloadOnboardingDismissed: boolean;
   /**
    * Playbacks that have shown the on-screen key card. It retires itself after a
    * few, so the keys are learnable without opening `?` or the docs, without

@@ -2,7 +2,7 @@
 title: Kunai CLI Keybindings
 description: Screen-by-screen keybinding map for the Kunai terminal shell.
 status: current
-lastReviewed: "2026-12-22T00:00:00Z"
+lastReviewed: "2026-12-22T13:34:58Z"
 ---
 
 # Kunai CLI Keybindings
@@ -119,18 +119,13 @@ behavior. Mouse tracking is disabled automatically for piped input/output and
 `TERM=dumb`. Terminal selection shortcuts vary by emulator; use the opt-out
 when its modifier gesture does not permit selecting or copying text.
 
-## Setup Wizard
+## Full-Screen Pages
 
-The language screen keeps a separate audio/subtitle profile for Shows, Movies,
-Anime, and YouTube. `Tab` and `Shift+Tab` cycle profiles, `←` / `→` choose the
-audio or subtitle column, and `↑` / `↓` choose a value. Press `a` to copy the
-active profile to all four lanes. On the playback screen, `Space` toggles the
-selected setting; factory defaults are off and `s` applies the recommended
-all-on playback defaults for that screen and advances. `S` accepts every
-remaining recommendation at once and jumps to the final screen. Neither key
-saves: the final screen summarizes every profile and toggle, and only `Enter`
-there writes configuration. On the analytics screen both keys record `disabled`,
-because a skip may never opt anyone in.
+| Page                | Keys                                                                      |
+| ------------------- | ------------------------------------------------------------------------- |
+| A player is missing | `Enter` check now, `c` copy the command, `Esc` browse anyway              |
+| `/setup`            | `Enter` check again, `↑` `↓` choose, `c` copy, `s` settings, `Esc` done   |
+| Count this install? | `y` yes, `n` or `Esc` no. Every other key, `Enter` included, does nothing |
 
 ## Active Playback
 

@@ -1,3 +1,4 @@
+import type { Container } from "@/container";
 import {
   getModeSwitchTarget,
   type ModeSwitchDirection,
@@ -51,4 +52,19 @@ export function switchSessionMode(
 ): void {
   const target = getModeSwitchTarget(stateManager.getState(), direction);
   setSessionLane(stateManager, target.mode, providerRegistry);
+}
+
+/**
+ * Until something has been watched, the lane someone picks is the one Kunai
+ * opens in next time. After that the lane in /settings decides, so a detour
+ * into anime for one evening does not move the front door.
+ */
+export async function rememberFirstLane(
+  container: Pick<Container, "config" | "historyRepository" | "stateManager">,
+): Promise<void> {
+  const { mode } = container.stateManager.getState();
+  if (container.config.defaultMode === mode) return;
+  if (container.historyRepository.listRecent(1).length > 0) return;
+  await container.config.update({ defaultMode: mode });
+  await container.config.save();
 }

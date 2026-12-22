@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-11-28T16:16:33Z"
+lastReviewed: "2026-12-22T13:34:58Z"
 ---
 
 # Kunai — Download, Offline Library, And Onboarding
@@ -30,7 +30,7 @@ The feature must not make startup slower or more fragile.
 
 | Layer             | Responsibility                                                                                               |
 | ----------------- | ------------------------------------------------------------------------------------------------------------ |
-| Onboarding wizard | First-run dependency checks, opt-in features, setup rerun                                                    |
+| First run         | A page when the player is missing; `/setup` for what this computer has                                       |
 | Feature gate      | Pure capability checks such as downloads enabled and `yt-dlp` available                                      |
 | Download service  | Queue, yt-dlp process lifecycle, progress, retries, SQLite state                                             |
 | Media artifacts   | Persist poster URL, cached IntroDB/AniSkip timing, duration, subtitles, and optional poster-artwork sidecars |
@@ -40,118 +40,38 @@ The feature must not make startup slower or more fragile.
 
 Layering rule: UI asks services for capability/state; services do not render UI.
 
-## Setup Wizard Behavior
+## First Run
 
-Two flows, chosen by how setup was reached (`SetupFlow` in
-`apps/cli/src/app-shell/setup/setup-model.ts`):
+There is no setup to finish. A new install opens on the search field, and
+everything the old wizard asked is a setting with a default. Three pages exist
+beside it, all in `apps/cli/src/app-shell/stage/` and mounted by
+`apps/cli/src/app-shell/workflows/first-run.ts`:
 
-- **`quick` — a first launch.** Two screens: what you watch plus a one-line
-  machine verdict, then usage ping. It ends in Browse, with no review screen.
-- **`full` starts from `/setup` or `kunai --setup`.** The six screens are
-  Dependencies, Mode, Language, Playback and Downloads, Usage Ping, and Done.
-  Pressing `m` on the first quick screen joins the full flow at Language, screen 3 of 6.
+- **`PlayerMissing`** shows at launch only when the player this session needs
+  (mpv, or VLC where that is the resolved player) is not there. It gives the
+  install command for this machine, looks again every two seconds with path
+  lookups only, and goes on by itself once the player appears. `Esc` browses
+  without one. `--download` never shows it: a download needs no player.
+- **`MachineCheck`** is `/setup` and `kunai --setup`: every dependency, what is
+  missing, and the one command for it. It writes no config.
+- **`CountInstall`** asks about usage analytics as a session ends. Its rules are
+  in [analytics-privacy-contract.md](analytics-privacy-contract.md).
 
-Implementation is `apps/cli/src/app-shell/setup-shell.tsx`; the write map is
-`runSetupWizard` in `apps/cli/src/app-shell/workflows/setup-workflows.ts`, which
-picks `full` when forced and `quick` otherwise. The design board is
-`.reference/design/cli/kunai-onboarding-v4.html`.
+Behavior worth keeping:
 
-- **A launch that names its destination skips setup.** `-S`, `-i`, `--continue`,
-  `--history`, `--offline`, `--download`, a startup route or a share link goes
-  where it was told (`launchHasDestination` in
-  `apps/cli/src/app/bootstrap/startup-setup.ts`). Nothing about onboarding is
-  written, so the next bare `kunai` still offers setup, and analytics stays
-  `unset` — off — until the consent screen is answered. `--setup` still wins.
-- **Quick setup saves mode, the consent answer, and onboarding completion.**
-  The full flow also saves language, playback, download, presence, and tracker choices.
-- **The machine verdict follows the highlighted lane.** `buildSetupVerdict`
-  (`apps/cli/src/app-shell/setup/setup-verdict.ts`) reduces the dependency rows
-  to "is there a player" plus the one dependency the lane under the cursor
-  leans on: `curl-impersonate` for anime, `yt-dlp` for YouTube. `d` opens the
-  full table in place and `r` re-probes.
-- **Layout follows rows as well as columns.** `setupDensity` picks `wide`,
-  `narrow` or `tiny` from the space the screen really gets. A setup screen that
-  is too tall does not scroll, it drops rows, so each layout is chosen only
-  where all of it fits. At the size floor the consent screen truncates every
-  line instead of wrapping, and `p` opens the payload's values as a view that
-  swallows every key until it closes.
-
-- **Every control hydrates from the live config.** `wizardInitialStateFromConfig`
-  reads mode, language, playback toggles, download enablement and quality,
-  `sync.<tracker>.enabled`, and the presence provider. A rerun therefore shows
-  what is really set, and completing it writes back exactly what the screens
-  showed. Hydrated download enablement is clamped to whether `yt-dlp` is
-  actually present, the same clamp `[r]` re-probe applies.
-- **`s` applies this screen's recommendation and advances.** It resets only the
-  current screen's decision — mode to shows, every language lane to its own
-  recommendation, playback to all on, quality to 1080p. Standing decisions (account links, downloads
-  enablement, presence) have no recommendation other than what the user already
-  has, so `s` never flips one.
-- **`S` accepts every remaining recommendation and finishes.** On the consent
-  screen it stops instead of passing through.
-- **`esc`/`q` discard.** Free from the first screen, because nothing has been
-  decided; past it they ask once and a second press confirms. Any other key
-  stands the prompt down and is consumed.
-- **The onboarding gate moves only when the user engaged.** An abort from the
-  first screen leaves `onboardingVersion` below the onboarded floor so the next
-  launch offers setup again; an abort after answering records the offer and
-  touches nothing else.
-- **Each media lane keeps its own language profile.** The language screen edits
-  one lane at a time — `Tab`/`Shift+Tab` cycle Shows, Movies, Anime, and YouTube,
-  `←`/`→` switches audio or subtitles, and `↑`/`↓` chooses — and every lane is hydrated from,
-  and written back to, its own `*LanguageProfile`. Two earlier shapes were both
-  wrong: writing anime only left films and shows on original audio for a user who
-  picked English and skipped YouTube entirely (#229); writing one answer to all
-  four then flattened per-lane values that `/settings` → General lets you set
-  independently, so a rerun silently discarded them. Fields the screen does not
-  ask about — `quality` — are preserved per lane. Press `a` to copy the active
-  lane's audio and subtitle choices to all four lanes; changing any lane later
-  remains independent.
-- **Playback toggles show what the config holds.** On a fresh install that is
-  autoplay, intro skipping and credit skipping on. In the full flow, press `s`
-  to apply the recommended all-on playback defaults, or `S` to accept every
-  remaining recommendation and jump to the final review. Neither key writes
-  configuration — `S` opens the review screen, and the wizard saves only when
-  you press Enter there. In the quick flow there is nothing left to accept, so
-  `S` on the first screen only moves on.
-- **Analytics is keystroke-gated, in both flows.** Consent is recorded when the user presses a
-  key on the consent screen, never when they arrive on it. In the quick flow
-  that screen is the last one, so the answering keystroke also finishes setup;
-  the answer is handed to the finish call directly rather than read back from
-  state. Arriving and stepping
-  back leaves the value `unchanged`, which is neither an opt-in nor an opt-out.
-  See [analytics-privacy-contract.md](analytics-privacy-contract.md).
-- **Account links run after config commits, and only report success.**
-  `sync.<tracker>.enabled` flips true only once `connect()` returns ok, so a
-  standing "yes" in config always has a token behind it. An already-connected
-  adapter short-circuits rather than opening a second browser round-trip, and no
-  abort path connects anything.
-- **A link attempt is a screen you can leave.** Approval happens in a browser and
-  can take as long as the user takes, so the wait is an owned surface
-  (`apps/cli/src/app-shell/tracker-connect-shell.tsx`) that reports progress,
-  takes `esc`/`q` to cancel, and offers `r` to retry a failure. The abort reaches
-  the adapter through a real `AbortSignal`: the call previously passed
-  `new AbortController().signal` — a signal from a controller nobody held, so
-  cancelling was impossible and the wizard sat on an unresponsive screen until
-  the tracker's own deadline expired. A cancelled attempt leaves sync disabled
-  and says nothing further; only a genuine failure suggests
-  `/sync-connect-<tracker>`.
-- **One restore point per setup run.** Before a completing run writes, the
-  current config is copied to `config.json.pre-setup.bak` — but only when the
-  patch actually changes a field the user would miss (`RESTORABLE_SETUP_FIELDS`
-  in `apps/cli/src/services/persistence/pre-setup-snapshot.ts`). Onboarding
-  bookkeeping and analytics consent are deliberately not among them. The write is
-  best effort and never blocks setup; `/settings` → Privacy & System → _Undo the last
-  setup run_ restores it.
-- **What setup writes applies now.** A completing run and _Undo the last setup
-  run_ both write through `applySettingsToRuntime`, the path Settings uses, so
-  the chosen mode, language profiles, providers, theme and presence take effect
-  in the same session. A bare config write used to leave a first-run user who
-  picked Anime in Movies & Series until restart. Analytics passes through the
-  consent service there, unchanged: only an explicit choice reaches it.
-- **Presence follows the toggle both ways.** It hydrates from config, so an
-  unticked Discord toggle writes `off`; writing the current value back made
-  turning presence off from setup impossible.
+- **The first lane is remembered.** Until something has been watched, picking a
+  lane saves it as `defaultMode` (`rememberFirstLane` in
+  `apps/cli/src/app/session/mode-switch.ts`). After that only Settings moves it.
+- **`capabilitySnapshot` is replaced by each check**, so a player installed while
+  Kunai runs is used in that session.
+- **A tracker link attempt is a screen you can leave**
+  (`apps/cli/src/app-shell/tracker-connect-shell.tsx`): `Esc` aborts the adapter
+  through a real `AbortSignal` and leaves sync off. `sync.<tracker>.enabled`
+  turns on only once `connect()` returns ok.
+- **An older version's restore point still restores.** Setup used to copy the
+  config to `config.json.pre-setup.bak` before rewriting it. Nothing writes that
+  file now; `/settings` → Privacy & System still offers it when it exists, with
+  every consent key stripped (`readPreSetupSnapshot`).
 
 ## Desired Download Behavior
 
@@ -448,12 +368,10 @@ was looked up as `tmdb:1339713` and a healthy file reported "Downloaded file una
 Keep config flat unless the config model is deliberately refactored:
 
 - Current:
-  - `onboardingVersion`
   - `downloadsEnabled`
   - `downloadPath`
-  - `downloadOnboardingDismissed`
 - Planned follow-up fields:
-  - `suppressOfflinePrompt` (or keep `downloadOnboardingDismissed` as the canonical equivalent)
+  - `suppressOfflinePrompt`
   - `autoSkip`
 
 Current offline follow-up is indexed in [the roadmap](../.plans/roadmap.md). Do

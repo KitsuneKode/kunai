@@ -6,7 +6,6 @@ import {
   resolveStartupInitialRoute,
   type BootstrapArgs,
 } from "@/app/bootstrap/bootstrap-intent";
-import { isBelowOnboardedFloor } from "@/app/bootstrap/startup-setup";
 import type { KunaiShareAction, PlaybackTargetRef } from "@/domain/share/playback-target-ref";
 import { getKunaiPaths } from "@kunai/storage";
 
@@ -35,13 +34,11 @@ export async function formatLaunchDryRunPlan(
 ): Promise<readonly string[]> {
   const configJson = await (async (): Promise<{
     discoverShowOnStartup?: boolean;
-    onboardingVersion?: number;
   }> => {
     try {
-      // SAFETY: config.json is locally written JSON; both optional fields are validated by the boolean/number consumers below.
+      // SAFETY: config.json is locally written JSON; the optional field is validated by the boolean check below.
       return (await Bun.file(getKunaiPaths().configPath).json()) as {
         discoverShowOnStartup?: boolean;
-        onboardingVersion?: number;
       };
     } catch {
       return {};
@@ -55,7 +52,6 @@ export async function formatLaunchDryRunPlan(
       resolveLaunchSurfaceName(args) ??
       resolveStartupInitialRoute({
         discoverShowOnStartup: configJson.discoverShowOnStartup === true,
-        freshInstall: isBelowOnboardedFloor(configJson.onboardingVersion ?? 0),
         hasExplicitTarget: Boolean(intent.query || intent.directTitle || pendingShareLaunch),
       }),
     shareAction: pendingShareLaunch?.action,

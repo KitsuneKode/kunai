@@ -90,19 +90,13 @@ export function simulatedCommandScript(
     wait(300);
     log("\nReady. Check commands bar for offline sync schedules.");
   } else if (cmdText.startsWith("/setup") || cmdText === "setup" || cmdText.includes("setup")) {
-    log("[SETUP] Initializing Setup Wizard...");
+    log("Checking this computer...");
     wait(400);
-    log("Checking dependencies...");
+    log("  mpv: found");
+    log("  yt-dlp: found");
+    log("  posters: found");
     wait(300);
-    log("  mpv: OK (0.38.0)");
-    log("  posters (kitty graphics): OK");
-    log("  sqlite3: OK");
-    wait(400);
-    log("Configure default media directories:");
-    log("  Download path: ~/Downloads/kunai");
-    log("  Cache DB limit: 512MB");
-    wait(300);
-    log("Configuration atomic-written to ~/.config/kunai/config.json");
+    log("Everything is here.");
   } else if (cmdText.startsWith("/recover") || cmdText === "recover") {
     log("[RECOVERY] Recovery sequence initiated.");
     wait(300);

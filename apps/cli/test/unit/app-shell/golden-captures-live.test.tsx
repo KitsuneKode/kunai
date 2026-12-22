@@ -8,14 +8,9 @@ import { postPlayFixtures } from "../../harness/capture-demo";
 import { DownloadsCapture } from "../../harness/capture-downloads";
 import { historyContinueNode } from "../../harness/capture-history";
 import { libraryCaptureFixture, POPULATED_ENTRIES } from "../../harness/capture-library";
+import { PAGE_ROWS, pageFixtures } from "../../harness/capture-pages";
 import { playbackErrorNode } from "../../harness/capture-playback-error";
 import { settingsFixtures } from "../../harness/capture-settings";
-import {
-  QUICK_SETUP_SCREENS,
-  SETUP_ROWS,
-  SETUP_SCREENS,
-  setupFrameAt,
-} from "../../harness/capture-setup";
 import { statsFixtures } from "../../harness/capture-stats";
 import {
   CAPTURE_WIDTHS,
@@ -167,28 +162,11 @@ describe("committed captures match a live re-render", () => {
     });
   }
 
-  for (const [index, name] of SETUP_SCREENS.entries()) {
-    test(`setup-${index + 1}-${name}`, async () => {
+  for (const [name, node] of pageFixtures()) {
+    test(name, async () => {
+      const frames = captureAllWidths(node, PAGE_ROWS);
       for (const width of WIDTHS) {
-        await expectLiveMatch(
-          `setup-${index + 1}-${name}`,
-          width,
-          SETUP_ROWS,
-          setupFrameAt(index, CAPTURE_WIDTHS[width]),
-        );
-      }
-    });
-  }
-
-  for (const [index, name] of QUICK_SETUP_SCREENS.entries()) {
-    test(`setup-quick-${index + 1}-${name}`, async () => {
-      for (const width of WIDTHS) {
-        await expectLiveMatch(
-          `setup-quick-${index + 1}-${name}`,
-          width,
-          SETUP_ROWS,
-          setupFrameAt(index, CAPTURE_WIDTHS[width], "quick"),
-        );
+        await expectLiveMatch(name, width, PAGE_ROWS, frames[width]);
       }
     });
   }
