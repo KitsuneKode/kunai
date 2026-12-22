@@ -196,3 +196,24 @@ test("NotificationRepository: dismissed notices leave the active list and counts
   expect(r.countActive()).toBe(2);
   expect(r.countUnread()).toBe(2);
 });
+
+test("NotificationRepository: putting one away and taking it back keeps its place", () => {
+  const r = repo();
+  r.upsert(base("a", "2026-06-14T01:00:00.000Z"));
+  r.upsert(base("b", "2026-06-14T02:00:00.000Z"));
+  const before = r.listAllActive();
+  r.archive("a", "2026-06-14T05:00:00.000Z");
+  r.unarchive("a");
+  expect(r.listAllActive()).toEqual(before);
+});
+
+test("NotificationRepository: hasKeyUnder sees deleted notices, and never a longer neighbour", () => {
+  const r = repo();
+  r.upsert(base("new-episode:tmdb:1:1:2", "2026-06-14T01:00:00.000Z"));
+  r.upsert(base("new-episode:tmdb:100%:1:1", "2026-06-14T01:00:00.000Z"));
+  expect(r.hasKeyUnder("new-episode:tmdb:1:1")).toBe(true);
+  expect(r.hasKeyUnder("new-episode:tmdb:10")).toBe(false);
+  expect(r.hasKeyUnder("new-episode:tmdb:1%")).toBe(false);
+  r.deleteByDedupKey("new-episode:tmdb:1:1:2", "2026-06-14T03:00:00.000Z");
+  expect(r.hasKeyUnder("new-episode:tmdb:1:1")).toBe(true);
+});

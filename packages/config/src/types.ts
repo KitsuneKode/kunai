@@ -293,6 +293,8 @@ export interface KitsuneConfig {
   analyticsRetryAfter: number;
   /** Optional operator-configured analytics ingest URL. Empty disables sending. */
   analyticsEndpoint: string;
+  /** Also show notices on the desktop. Off until someone turns it on. */
+  desktopNotifications: boolean;
   updateChecksEnabled: boolean;
   autoApplyBinaryUpdates: boolean;
   updateCheckIntervalDays: number;

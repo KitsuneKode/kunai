@@ -69,6 +69,16 @@ export function generalSettingsRows(ctx: SettingsRegistryContext): SettingRowDef
     },
     {
       kind: "boolean",
+      id: "desktopNotifications",
+      effectTiming: "immediate",
+      configKeys: ["desktopNotifications"],
+      label: "Desktop notifications",
+      detail: "New episodes, finished downloads and updates, while Kunai is open",
+      read: (config) => config.desktopNotifications,
+      write: (config, value) => ({ ...config, desktopNotifications: value }),
+    },
+    {
+      kind: "boolean",
       id: "tipsEnabled",
       effectTiming: "immediate",
       configKeys: ["tipsEnabled"],
