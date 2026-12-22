@@ -329,14 +329,22 @@ async function listYoutubeEpisodes(
         preferredInstanceUrl: globalYoutubeConfig.invidiousInstanceUrl,
         signal: context.signal,
       });
-      return (playlist.videos ?? []).map((video, index) => ({
-        index: video.index ?? index + 1,
-        label: formatEpisodeLabel(video.index ?? index + 1, video.lengthSeconds),
-        name: video.title,
-        detail: video.title,
-        totalEpisodeCount: playlist.videoCount ?? playlist.videos?.length,
-        externalIds: video.videoId ? { youtubeId: video.videoId } : undefined,
-      }));
+      return (playlist.videos ?? []).map((video, index) => {
+        // Invidious `/api/v1/playlists/:id` returns 0-based `index`, whereas Kunai
+        // numbers episodes 1-based across the UI and yt-dlp fallback.
+        const episodeIndex =
+          typeof video.index === "number" && Number.isFinite(video.index) && video.index >= 0
+            ? video.index + 1
+            : index + 1;
+        return {
+          index: episodeIndex,
+          label: formatEpisodeLabel(episodeIndex, video.lengthSeconds),
+          name: video.title,
+          detail: video.title,
+          totalEpisodeCount: playlist.videoCount ?? playlist.videos?.length,
+          externalIds: video.videoId ? { youtubeId: video.videoId } : undefined,
+        };
+      });
     } catch {
       // The public instance pool is thin — fall through to local yt-dlp.
     }

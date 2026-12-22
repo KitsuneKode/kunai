@@ -77,6 +77,15 @@ describe("youtube metadata failure classification", () => {
     );
     expect(classified.terminal).toBe(true);
     expect(classified.code).toBe("not-found");
+
+    // Captured verbatim from `yt-dlp 2026.12.12 -J` (2026-12-22): the extra
+    // "is" bypassed `/video unavailable/i` and turned hard failures into
+    // `status: "resolved"`.
+    const current = classifyYoutubeMetadataFailure(
+      new Error("ERROR: [youtube] AAAAAAAAAAA: This video is unavailable"),
+    );
+    expect(current.terminal).toBe(true);
+    expect(current.code).toBe("not-found");
   });
 
   test("an unrecognised failure stays transient rather than guessing", () => {

@@ -182,6 +182,7 @@ async function requestInvidiousJson<T>(
       headers: { Accept: "application/json" },
     });
     if (!response.ok) {
+      await response.body?.cancel().catch(() => undefined);
       throw providerHttpErrorForStatus({
         status: response.status,
         message: `Invidious request failed (${response.status})`,
