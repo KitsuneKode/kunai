@@ -9,140 +9,38 @@
 // Something more important replaces the script; otherwise it runs to its end and
 // she decides again from her needs.
 
-import { clipMs, type KannaAction, type KannaClips } from "./contract";
+import { clipMs, type KannaAction } from "./contract";
+import {
+  act,
+  between,
+  clamp,
+  distance,
+  FOREVER,
+  go,
+  isLate,
+  leapTo,
+  ledgeOf,
+  NAP_AFTER,
+  MINUTE,
+  RANK,
+  SECOND,
+  watch,
+  type Beat,
+  type Gait,
+  type KannaEnv,
+  type KannaEvent,
+  type KannaLedge,
+  type KannaMemory,
+  type KannaScene,
+  type KannaState,
+  type KannaView,
+  type Point,
+  type Posture,
+  type Rank,
+} from "./state";
+import { canHunt, decide, hunt } from "./wishes";
 
-/** An edge she can stand on. `left` and `right` are where her middle may be. */
-export type KannaLedge = {
-  readonly id: string;
-  readonly left: number;
-  readonly right: number;
-  readonly y: number;
-};
-
-/** What the person is in the middle of. */
-export type KannaScene = "free" | "searching" | "found" | "failed" | "watching";
-
-export type KannaEvent =
-  | { readonly type: "tick" }
-  | { readonly type: "world"; readonly ledges: readonly KannaLedge[] }
-  /** She appears on a ledge, looking over its edge first. */
-  | { readonly type: "arrive"; readonly ledge: string; readonly x: number }
-  | { readonly type: "pointer"; readonly x: number; readonly y: number }
-  /** The thing the person has selected. */
-  | { readonly type: "focus"; readonly x: number; readonly y: number }
-  /** Typing or scrolling: the person is here, and busy. */
-  | { readonly type: "input" }
-  | { readonly type: "pet" }
-  | { readonly type: "grab" }
-  | { readonly type: "drag"; readonly x: number; readonly y: number }
-  | { readonly type: "drop" }
-  | { readonly type: "scene"; readonly scene: KannaScene }
-  | { readonly type: "cheer" }
-  | { readonly type: "call" };
-
-/** The little she keeps between visits. */
-export type KannaMemory = {
-  readonly pets: number;
-  readonly lastSeen: number;
-  /** Where she was last petted or put down: she likes it there. */
-  readonly spot: { readonly ledge: string; readonly at: number } | null;
-};
-
-export type KannaEnv = {
-  readonly now: number;
-  /** 0 to 1, exclusive of 1. */
-  readonly random: () => number;
-  /** Local hour, 0 to 23. */
-  readonly hour: number;
-  readonly clips: KannaClips;
-};
-
-type Point = { readonly x: number; readonly y: number };
-type Sighting = Point & { readonly at: number };
-type Gait = "walk" | "run" | "carry";
-type Posture = "stand" | "sit" | "lie";
-
-type Beat =
-  | {
-      readonly kind: "act";
-      readonly action: KannaAction;
-      readonly ms?: number;
-      /** 2 plays it twice as fast, -2 twice as fast and backwards. */
-      readonly rate?: number;
-    }
-  /** Eyes on whatever has her attention, for as long as it keeps moving. */
-  | { readonly kind: "watch"; readonly ms: number }
-  | { readonly kind: "go"; readonly x: number; readonly gait: Gait }
-  | { readonly kind: "leap"; readonly ledge: string; readonly x: number };
-
-type Leap = {
-  readonly from: Point;
-  readonly to: Point;
-  readonly ledge: string;
-  readonly peak: number;
-  readonly startedAt: number;
-  readonly ms: number;
-};
-
-/** Higher replaces lower; equal replaces too. */
-const RANK = { idle: 0, notice: 1, scene: 2, touch: 3, held: 4 } as const;
-type Rank = (typeof RANK)[keyof typeof RANK];
-
-export type KannaState = {
-  readonly at: number;
-  /** Her height on screen. Every distance and speed below is measured in it. */
-  readonly size: number;
-  readonly ledges: readonly KannaLedge[];
-  readonly ledge: string | null;
-  readonly x: number;
-  readonly y: number;
-  readonly facing: 1 | -1;
-  readonly speed: number;
-  /** Ground covered in this gait: her legs turn with it, not with the clock. */
-  readonly travelled: number;
-  readonly action: KannaAction;
-  readonly actionAt: number;
-  readonly rate: number;
-  readonly posture: Posture;
-  readonly beat: Beat | null;
-  readonly beatAt: number;
-  readonly beatEnds: number;
-  readonly plan: readonly Beat[];
-  readonly rank: Rank;
-  readonly leap: Leap | null;
-  readonly falling: number | null;
-  readonly held: boolean;
-  /** When her feet last came down, so a host can soften the landing. */
-  readonly landedAt: number;
-  readonly energy: number;
-  readonly boredom: number;
-  readonly curiosity: number;
-  readonly attention: Sighting | null;
-  readonly pointer: Sighting | null;
-  readonly activeAt: number;
-  readonly startledAt: number;
-  readonly scene: KannaScene;
-  /** The scene changed and she has not reacted to it yet. */
-  readonly news: boolean;
-  readonly memory: KannaMemory;
-};
-
-export type KannaView = {
-  readonly x: number;
-  readonly y: number;
-  readonly facing: 1 | -1;
-  readonly action: KannaAction;
-  readonly frame: number;
-  /** How fast the strip plays; below zero it plays backwards. */
-  readonly rate: number;
-  /** She is changing place, so her position is worth drawing again. */
-  readonly moving: boolean;
-};
-
-const SECOND = 1000;
-const MINUTE = 60 * SECOND;
 const DAY = 24 * 60 * MINUTE;
-const FOREVER = Number.POSITIVE_INFINITY;
 
 /** Frames of ground per second. */
 const PACE: Readonly<Record<Gait, number>> = { walk: 0.56, run: 1.9, carry: 0.95 };
@@ -151,25 +49,14 @@ const PACE: Readonly<Record<Gait, number>> = { walk: 0.56, run: 1.9, carry: 0.95
  * are planted. Measured from the strips: with any other number she would skate.
  */
 const STRIDE: Readonly<Record<Gait, number>> = { walk: 0.27, run: 0.675, carry: 0.27 };
-/** How far she carries what she found. */
-const TRIP = 5;
-/** Further than this and she runs. */
-const STROLL = 2.6;
 /** Full speed is reached in a fifth of a second, and lost as gently. */
 const PUSH_OFF = 5;
-/** How far she can see, and how far she will jump, in body heights. */
+/** How far she can see, in body heights. */
 const SIGHT = 9;
-const LEAP_ACROSS = 6;
-const LEAP_UP = 5;
-const LEAP_DOWN = 9;
 const FALL_PULL = 26;
 /** Share of a leap spent crouched before it, and settling after it. */
 const CROUCH = 0.24;
 const SETTLE = 0.16;
-
-const NAP_AFTER = 75 * SECOND;
-const NAP_AFTER_LATE = 35 * SECOND;
-const NAP_WHILE_WATCHING = 50 * SECOND;
 /** How long her head stays turned before the rest of her follows. */
 const TURN_AFTER = 550;
 /** Even a moving thing gets dull. */
@@ -190,6 +77,7 @@ const POSTURE: Partial<Record<KannaAction, Posture>> = {
   wake: "stand",
   sleep: "lie",
 };
+
 /** These end with her head turned or low, so it comes back before anything else. */
 const HELD_POSE: ReadonlySet<KannaAction> = new Set<KannaAction>([
   "look-up",
@@ -199,64 +87,6 @@ const HELD_POSE: ReadonlySet<KannaAction> = new Set<KannaAction>([
   "tilt",
   "sad",
 ]);
-
-export function createKanna(options: {
-  readonly now: number;
-  readonly size: number;
-  readonly memory?: KannaMemory;
-}): KannaState {
-  const { now, size } = options;
-  return {
-    at: now,
-    size,
-    ledges: [],
-    ledge: null,
-    x: 0,
-    y: 0,
-    facing: 1,
-    speed: 0,
-    travelled: 0,
-    action: "idle",
-    actionAt: now,
-    rate: 1,
-    posture: "sit",
-    beat: null,
-    beatAt: now,
-    beatEnds: now,
-    plan: [],
-    rank: RANK.idle,
-    leap: null,
-    falling: null,
-    held: false,
-    landedAt: Number.NEGATIVE_INFINITY,
-    energy: 0.8,
-    boredom: 0,
-    curiosity: 0.9,
-    attention: null,
-    pointer: null,
-    activeAt: now,
-    startledAt: Number.NEGATIVE_INFINITY,
-    scene: "free",
-    news: false,
-    memory: options.memory ?? { pets: 0, lastSeen: 0, spot: null },
-  };
-}
-
-const clamp = (value: number, low: number, high: number): number =>
-  Math.min(Math.max(value, low), high);
-
-const isLate = (hour: number): boolean => hour >= 23 || hour < 6;
-
-const between = (env: KannaEnv, low: number, high: number): number =>
-  low + env.random() * (high - low);
-
-function ledgeOf(state: KannaState, id = state.ledge): KannaLedge | undefined {
-  return state.ledges.find((ledge) => ledge.id === id);
-}
-
-function act(action: KannaAction, ms?: number): Beat {
-  return ms === undefined ? { kind: "act", action } : { kind: "act", action, ms };
-}
 
 const sitDown: Beat = { kind: "act", action: "sit", rate: 2 };
 const standUp: Beat = { kind: "act", action: "sit", rate: -2.4 };
@@ -292,21 +122,6 @@ function bridge(state: KannaState, beat: Beat): readonly Beat[] {
   return to === "lie" ? [...up, curlUp] : up;
 }
 
-function watch(ms: number): Beat {
-  return { kind: "watch", ms };
-}
-
-function go(state: KannaState, x: number, gait?: Gait): Beat {
-  const ledge = ledgeOf(state);
-  const to = ledge ? clamp(x, ledge.left, ledge.right) : x;
-  const far = Math.abs(to - state.x) > STROLL * state.size;
-  return { kind: "go", gait: gait ?? (far ? "run" : "walk"), x: to };
-}
-
-function leapTo(ledge: KannaLedge, x: number): Beat {
-  return { kind: "leap", ledge: ledge.id, x: clamp(x, ledge.left, ledge.right) };
-}
-
 /** Start a script, unless something more important is still going on. */
 function perform(state: KannaState, rank: Rank, plan: readonly Beat[]): KannaState {
   const airborne = state.held || state.leap !== null || state.falling !== null;
@@ -325,151 +140,6 @@ function lookAt(state: KannaState, point: Point): KannaAction {
   const down = point.y - (state.y - state.size * 0.6);
   if (Math.abs(down) > Math.abs(across) * 0.9) return down < 0 ? "look-up" : "look-down";
   return across < 0 ? "look-left" : "look-right";
-}
-
-function distance(state: KannaState, point: Point): number {
-  return Math.hypot(point.x - state.x, point.y - (state.y - state.size / 2)) / state.size;
-}
-
-/** The other ledges she could jump to from where she stands. */
-function reachable(state: KannaState): readonly KannaLedge[] {
-  const { size } = state;
-  return state.ledges.filter((ledge) => {
-    if (ledge.id === state.ledge) return false;
-    const across = Math.abs(clamp(state.x, ledge.left, ledge.right) - state.x) / size;
-    const up = (state.y - ledge.y) / size;
-    return across <= LEAP_ACROSS && up <= LEAP_UP && up >= -LEAP_DOWN;
-  });
-}
-
-// ── What she decides when nobody is asking anything of her ──────────────────
-
-type Wish = { readonly weight: number; readonly plan: () => readonly Beat[] };
-
-function choose(env: KannaEnv, wishes: readonly Wish[]): readonly Beat[] {
-  const total = wishes.reduce((sum, wish) => sum + wish.weight, 0);
-  let roll = env.random() * total;
-  for (const wish of wishes) {
-    roll -= wish.weight;
-    if (roll < 0) return wish.plan();
-  }
-  return [act("idle", 3 * SECOND)];
-}
-
-/** Low enough and close enough to be worth stalking, with room to run up. */
-function canHunt(state: KannaState, ledge: KannaLedge, prey: Point): boolean {
-  const { size } = state;
-  const inReach = prey.x > ledge.left - size && prey.x < ledge.right + size;
-  const low = prey.y > state.y - size * 3 && prey.y < state.y + size;
-  return inReach && low && ledge.right - ledge.left > size * 2 && state.energy > 0.2;
-}
-
-/** Creep up, wiggle, pounce, and find out it was only a cursor. */
-function hunt(state: KannaState, env: KannaEnv, ledge: KannaLedge): readonly Beat[] {
-  const prey = state.pointer ?? state;
-  const side = prey.x < state.x ? -1 : 1;
-  const landing = clamp(prey.x, ledge.left, ledge.right);
-  return [
-    watch(500),
-    go(state, landing - side * state.size * 1.7, "walk"),
-    act("tilt", between(env, 350, 700)),
-    leapTo(ledge, landing),
-    act("bat"),
-    act(env.random() < 0.6 ? "happy" : "tilt"),
-    act("idle", between(env, 2, 4) * SECOND),
-  ];
-}
-
-function favouriteSpot(state: KannaState, ledge: KannaLedge): number | null {
-  const { spot } = state.memory;
-  return spot?.ledge === ledge.id ? ledge.left + spot.at * (ledge.right - ledge.left) : null;
-}
-
-function goToBed(state: KannaState, ledge: KannaLedge): readonly Beat[] {
-  const bed = favouriteSpot(state, ledge) ?? state.x;
-  const far = Math.abs(bed - state.x) > state.size;
-  return [...(far ? [go(state, bed)] : []), act("idle", 1200), act("yawn"), act("sleep", FOREVER)];
-}
-
-function freeTime(state: KannaState, env: KannaEnv, ledge: KannaLedge): readonly Beat[] {
-  const { size, boredom, curiosity, energy, pointer: prey } = state;
-  const late = isLate(env.hour);
-  const alone = env.now - state.activeAt;
-  if (alone > (late ? NAP_AFTER_LATE : NAP_AFTER) || energy < 0.12) return goToBed(state, ledge);
-
-  const room = (ledge.right - ledge.left) / size;
-  const others = reachable(state);
-  const sees = prey !== null && env.now - prey.at < 4 * SECOND && canHunt(state, ledge, prey);
-  const sit = act("idle", between(env, 2.5, 6.5) * SECOND);
-
-  return choose(env, [
-    { weight: 1.6, plan: () => [sit] },
-    {
-      weight: room > 1 ? 0.5 + curiosity * 1.6 : 0,
-      plan: () => {
-        const spot = env.random() < 0.35 ? favouriteSpot(state, ledge) : null;
-        const target = spot ?? between(env, ledge.left, ledge.right);
-        const sniffs = env.random() < 0.45;
-        return [go(state, target), ...(sniffs ? [act("sniff", 1400)] : []), sit];
-      },
-    },
-    {
-      weight: others.length > 0 ? curiosity * 1.8 : 0,
-      plan: () => {
-        const next = others[Math.floor(env.random() * others.length)];
-        if (!next) return [sit];
-        const look = act(next.y < state.y ? "look-up" : "look-down", 650);
-        const x = state.x + between(env, -2, 2) * size;
-        return [look, leapTo(next, x), act("sniff", 900), sit];
-      },
-    },
-    {
-      weight: sees ? boredom * 5 : 0,
-      plan: () => hunt(state, env, ledge),
-    },
-    {
-      // A burst of running for no reason at all, which every cat owner knows.
-      weight: room > 5 && energy > 0.6 && !late ? boredom * 0.5 : 0,
-      plan: () => {
-        const far = state.x - ledge.left > ledge.right - state.x ? ledge.left : ledge.right;
-        return [act("startled"), go(state, far, "run"), go(state, state.x, "run"), act("tilt")];
-      },
-    },
-    { weight: 0.35, plan: () => [act(env.random() < 0.5 ? "look-up" : "look-left", 1500), sit] },
-    { weight: boredom * 0.5, plan: () => [act("bat"), sit] },
-    { weight: late || energy < 0.35 ? 0.9 : 0.08, plan: () => [act("yawn"), sit] },
-  ]);
-}
-
-/** Nose down, back and forth, for as long as the search runs. */
-function sniffAbout(state: KannaState, env: KannaEnv, ledge: KannaLedge): readonly Beat[] {
-  const step = between(env, 0.5, 1.3) * state.size;
-  const onward = state.x + state.facing * step;
-  const turns = onward < ledge.left || onward > ledge.right;
-  const x = turns ? state.x - state.facing * step : onward;
-  return [go(state, x, "walk"), act("sniff", between(env, 900, 1900))];
-}
-
-function decide(state: KannaState, env: KannaEnv, ledge: KannaLedge): readonly Beat[] {
-  switch (state.scene) {
-    case "searching":
-      return sniffAbout(state, env, ledge);
-    case "found": {
-      if (!state.news) return [act("idle", 2 * SECOND)];
-      // Off with a dart in her mouth, towards wherever there is room to show it.
-      const way = ledge.right - state.x > state.size * 2 ? 1 : -1;
-      const trip = go(state, state.x + way * TRIP * state.size, "carry");
-      return [...(state.posture === "sit" ? [act("happy", 600)] : []), trip, act("idle", 1500)];
-    }
-    case "failed":
-      return state.news ? [act("sad", 2600), act("idle", 1200)] : freeTime(state, env, ledge);
-    case "watching":
-      return env.now - state.activeAt > NAP_WHILE_WATCHING || state.energy < 0.3
-        ? [act("yawn"), act("sleep", FOREVER)]
-        : [act("idle", between(env, 6, 14) * SECOND)];
-    case "free":
-      return freeTime(state, env, ledge);
-  }
 }
 
 // ── The body ────────────────────────────────────────────────────────────────

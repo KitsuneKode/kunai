@@ -5,18 +5,16 @@
 // her next decision while she rests, and nothing at all while she sleeps or
 // while nobody can see her. Stopping it leaves nothing behind.
 
+import { kannaRestMs, kannaStep, kannaView } from "./brain";
+import type { KannaAction, KannaClip, KannaClips } from "./contract";
 import {
   createKanna,
-  kannaRestMs,
-  kannaStep,
-  kannaView,
   type KannaEnv,
   type KannaEvent,
   type KannaMemory,
   type KannaState,
   type KannaView,
-} from "./brain";
-import type { KannaAction, KannaClip, KannaClips } from "./contract";
+} from "./state";
 
 export type KannaStage = {
   readonly now: () => number;
