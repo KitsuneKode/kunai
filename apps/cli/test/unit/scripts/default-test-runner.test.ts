@@ -50,6 +50,10 @@ beforeEach(async () => {
       `import {test} from "bun:test"; test("selected probe", () => { console.log("EXECUTED_${lane}"); });`,
     );
   }
+  await Bun.write(
+    join(root, "test/integration/release-build.test.ts"),
+    `import {test} from "bun:test"; test("selected probe", () => {});`,
+  );
 });
 afterEach(async () => {
   await rm(root, { recursive: true, force: true });

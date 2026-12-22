@@ -6,11 +6,21 @@
  * runner the suite was 298 s of a 321 s job. Separate processes, rather than
  * Bun's `--parallel` workers, because the native mpv tests need a process each.
  */
-import { join } from "node:path";
-
 /** Measured seconds per slow file, so no lane collects all of them. */
 export const INTEGRATION_TIMINGS_FILE = "test/integration-timings.json";
 const MAX_LANES = 3;
+
+/**
+ * These build into or read the checkout's own `dist/`. Two at once delete each
+ * other's output, so they share one process of their own.
+ */
+export const SHARED_DIST_FILES: readonly string[] = [
+  "compiled-binary-smoke",
+  "native-installer-docker",
+  "npm-global-install",
+  "npm-pack-guard",
+  "release-build",
+].map((name) => `test/integration/${name}.test.ts`);
 
 export type Shard = { readonly index: number; readonly count: number };
 
@@ -42,24 +52,33 @@ export function laneShards(shard: Shard, lanes: number): readonly Shard[] {
   }));
 }
 
+/** The arguments of every process one shard starts; shard 1 also owns the `dist/` files. */
+export function laneCommands(shard: Shard, lanes: number): readonly (readonly string[])[] {
+  const commands: (readonly string[])[] = laneShards(shard, lanes).map((lane) => [
+    "test/integration",
+    ...SHARED_DIST_FILES.map((file) => `--path-ignore-patterns=${file}`),
+    `--shard=${lane.index}/${lane.count}`,
+    `--timings=${INTEGRATION_TIMINGS_FILE}`,
+  ]);
+  return shard.index === 1 ? [...commands, SHARED_DIST_FILES] : commands;
+}
+
 /**
  * Output is held per lane and printed whole, so two files never interleave.
  * An interrupted run (a CI step timeout) prints what every lane had so far.
  */
 export async function runIntegrationLanes(
   command: readonly string[],
-  shards: readonly Shard[],
+  laneArgs: readonly (readonly string[])[],
   cwd: string,
 ): Promise<number> {
-  const lanes = shards.map((shard) => {
-    const child = Bun.spawn(
-      [
-        ...command,
-        `--shard=${shard.index}/${shard.count}`,
-        `--timings=${join(cwd, INTEGRATION_TIMINGS_FILE)}`,
-      ],
-      { cwd, stdout: "pipe", stderr: "pipe", stdin: "ignore" },
-    );
+  const lanes = laneArgs.map((args) => {
+    const child = Bun.spawn([...command, ...args], {
+      cwd,
+      stdout: "pipe",
+      stderr: "pipe",
+      stdin: "ignore",
+    });
     const chunks: Uint8Array[] = [];
     const collect = async (stream: ReadableStream<Uint8Array>) => {
       for await (const chunk of stream) chunks.push(chunk);

@@ -368,6 +368,8 @@ dropped. Step-level `timeout-minutes` in CI stays the real hang detector.
 child process. `apps/cli/test/integration-timings.json` holds a duration per
 file so the slow ones land in different lanes, and in different CI shards. Any
 argument that narrows the run, such as a path or `-t`, keeps it in one process.
+Tests that use the checkout's own `dist/` run together in a separate process
+(`SHARED_DIST_FILES`), because two builds at once delete each other's output.
 A new file works without an entry. When a file becomes slow, set its entry to
 its worst time across the CI systems; a local measurement does not show how slow
 `pwsh` is on Windows.

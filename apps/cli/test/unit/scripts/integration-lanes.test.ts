@@ -1,13 +1,15 @@
 import { expect, test } from "bun:test";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import {
   INTEGRATION_TIMINGS_FILE,
   integrationLaneCount,
+  laneCommands,
   laneShards,
   runIntegrationLanes,
   shardForLanes,
+  SHARED_DIST_FILES,
 } from "../../../scripts/integration-lanes";
 
 const CLI_ROOT = resolve(import.meta.dir, "../../..");
@@ -31,11 +33,10 @@ test("the lanes of every CI shard cover each file exactly once", () => {
 });
 
 test("a failure in any lane fails the run", async () => {
-  const shards = laneShards({ index: 1, count: 1 }, 2);
   const run = (failing: string) =>
     runIntegrationLanes(
       [process.execPath, "-e", `process.exit(process.argv.includes("${failing}") ? 3 : 0)`, "--"],
-      shards,
+      [["--shard=1/2"], ["--shard=2/2"]],
       CLI_ROOT,
     );
   expect(await run("--shard=9/9")).toBe(0);
@@ -48,4 +49,21 @@ test("every timed file still exists", async () => {
     join(CLI_ROOT, INTEGRATION_TIMINGS_FILE),
   ).json();
   expect(Object.keys(files).filter((file) => !existsSync(join(CLI_ROOT, file)))).toEqual([]);
+});
+
+test("files that use the checkout's dist run together, once, and in no other lane", () => {
+  const usesDist = /_?ROOT, "dist/;
+  const directory = join(CLI_ROOT, "test/integration");
+  const found = readdirSync(directory)
+    .filter((name) => name.includes(".test."))
+    .filter((name) => usesDist.test(readFileSync(join(directory, name), "utf8")))
+    .map((name) => `test/integration/${name}`);
+  expect(found.filter((file) => !SHARED_DIST_FILES.includes(file))).toEqual([]);
+
+  const first = laneCommands({ index: 1, count: 2 }, 2);
+  const second = laneCommands({ index: 2, count: 2 }, 2);
+  expect([...first, ...second].filter((args) => args === SHARED_DIST_FILES)).toHaveLength(1);
+  for (const args of [...first.slice(0, 2), ...second]) {
+    for (const file of SHARED_DIST_FILES) expect(args).toContain(`--path-ignore-patterns=${file}`);
+  }
 });
