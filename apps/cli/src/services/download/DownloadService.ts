@@ -2963,7 +2963,11 @@ export function analyzeDownloadFailure(message: string): DownloadFailureAnalysis
   if (isDiskExhaustionMessage(normalized)) {
     return { failureKind: "disk-full", retryable: false };
   }
-  if (normalized.includes("download aborted") || normalized.includes("aborted")) {
+  if (
+    normalized === "aborted" ||
+    normalized.includes("download aborted") ||
+    normalized.includes("operation was aborted")
+  ) {
     return { failureKind: "aborted", retryable: false };
   }
   if (

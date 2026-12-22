@@ -123,4 +123,33 @@ describe("disk exhaustion", () => {
       retryable: true,
     });
   });
+
+  test("classifies connection aborts as retryable network failures, not user aborts", () => {
+    expect(
+      analyzeDownloadFailure(
+        "('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))",
+      ),
+    ).toEqual({ failureKind: "network", retryable: true });
+    expect(
+      analyzeDownloadFailure(
+        "[WinError 10053] An established connection was aborted by the software in your host machine",
+      ),
+    ).toEqual({ failureKind: "network", retryable: true });
+    expect(analyzeDownloadFailure("connection aborted")).toEqual({
+      failureKind: "network",
+      retryable: true,
+    });
+    expect(analyzeDownloadFailure("download aborted")).toEqual({
+      failureKind: "aborted",
+      retryable: false,
+    });
+    expect(analyzeDownloadFailure("download aborted by user")).toEqual({
+      failureKind: "aborted",
+      retryable: false,
+    });
+    expect(analyzeDownloadFailure("This operation was aborted")).toEqual({
+      failureKind: "aborted",
+      retryable: false,
+    });
+  });
 });
