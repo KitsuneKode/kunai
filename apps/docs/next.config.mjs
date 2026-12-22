@@ -62,6 +62,10 @@ const config = {
   // tracing root and turbopack root must agree, or Next ignores turbopack.root.
   outputFileTracingRoot: turbopackRoot,
   turbopack: { root: turbopackRoot },
+  // Vercel restores `.next/cache` from an earlier deployment, and Turbopack then
+  // served a stale global.css that imported a deleted stylesheet, failing the
+  // build. A cold build is short, so start clean instead of trusting that cache.
+  experimental: { turbopackFileSystemCacheForBuild: false },
   // No outputFileTracingIncludes: nothing is read at request time any more.
   // `.release/*.json`, `docs/`, and the OG mascot are baked into
   // `lib/generated-*.json` by `scripts/sync-repo-content.ts`, and every route
