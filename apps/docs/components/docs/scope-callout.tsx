@@ -20,8 +20,8 @@ const copy: Record<
         install a self-contained binary, so you need neither Bun nor Node. The Bun and npm installs
         also work; npm needs Node on <code>PATH</code>.
         <br />
-        <strong>Playback.</strong> You need <strong>mpv</strong> to play anything. Setup and
-        browsing work without it.
+        <strong>Playback.</strong> You need <strong>mpv</strong> or VLC to play anything. Setup and
+        browsing work without one.
         <br />
         <strong>Providers.</strong> Kunai is a client-side tool. It does not host, mirror or
         distribute video. Streams come from third-party providers it is not affiliated with, so use

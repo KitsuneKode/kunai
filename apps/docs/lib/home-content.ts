@@ -36,7 +36,13 @@ export const homeRecording = {
 
 /** Real source names, so the race on the page is between sources Kunai ships. */
 export function raceSources(count = 4): readonly string[] {
-  return codeMetadata.providers.slice(0, count).map((provider) => provider.displayName);
+  // The order Kunai tries films and series in, from the shipped defaults.
+  const names = new Map<string, string>(
+    codeMetadata.providers.map((provider) => [provider.id, provider.displayName]),
+  );
+  return codeMetadata.providerDefaults.series.order
+    .slice(0, count)
+    .map((id) => names.get(id) ?? id);
 }
 
 export const homeRace = {

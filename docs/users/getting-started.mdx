@@ -3,9 +3,7 @@ title: Getting Started
 description: Install Kunai, play something with one command, and see what the first run looks like, with the exact commands for your platform.
 ---
 
-Kunai is a terminal-first media shell. You search for a title, pick what to watch, Kunai resolves a direct-provider stream on your machine, and hands playback to `mpv`, or to VLC when VLC is installed and `mpv` is not. The shell stays alive so you can recover, continue, or pick something else without restarting.
-
-**Who this is for:** anyone installing Kunai for the first time.
+Kunai runs in your terminal. Search for a title and pick what to watch. Kunai finds a stream and opens it in `mpv`, or in VLC if that is the player you have. Kunai stays open behind the video, so the next episode or a different source is one key away.
 
 <ScopeCallout variant="beta" />
 
@@ -13,7 +11,7 @@ Kunai is a terminal-first media shell. You search for a title, pick what to watc
 
 <QuickStartSteps />
 
-Preferred Linux/macOS bootstrap (same command the steps above use):
+The same steps as one block, for Linux and macOS:
 
 ```sh
 curl -fsSL https://kunai.kitsunekode.in/install.sh | bash
@@ -31,7 +29,7 @@ The shortest path is one command:
 kunai -q -S "Dune"
 ```
 
-`-q` plays the top result. Without it, `-S` opens search results: select a title, pick an episode when prompted, and wait for the stream to resolve. A launch that names what to open (`-S`, `-i`, `--continue`, `--history`, a share link) goes straight there. `kunai --setup` in the block above is optional: it shows what this computer has and what is missing.
+`-q` plays the top result. Without it, `-S` opens search results: select a title, pick an episode when prompted, and playback starts. A launch that names what to open (`-S`, `-i`, `--continue`, `--history`, a share link) goes straight there. `kunai --setup` in the block above is optional: it shows what this computer has and what is missing.
 
 ## The first run
 
@@ -45,7 +43,7 @@ Once you have watched something, Home shows it, with what is new and what you sa
 
 ## Other install methods
 
-Use these tabs only when you need a different channel. Source checkout is contributor-oriented.
+Pick one of these if you already manage tools with npm or Bun. The source checkout is for contributors.
 
 <Tabs items={["npm global", "Bun global", "Source checkout"]}>
 <Tab value="npm global">
