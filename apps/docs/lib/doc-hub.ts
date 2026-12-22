@@ -12,7 +12,7 @@ export type DocHubGroup = {
   readonly items: readonly DocHubCard[];
 };
 
-const USER_GROUP_IDS: readonly DocNavGroup[] = ["setup", "daily", "offline", "trust"];
+const USER_GROUP_IDS: readonly DocNavGroup[] = ["setup", "systems", "daily", "offline", "trust"];
 const DEVELOPER_GROUP_IDS: readonly DocNavGroup[] = ["develop"];
 
 function groupsFor(ids: readonly DocNavGroup[]): readonly DocHubGroup[] {

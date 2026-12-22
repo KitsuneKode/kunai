@@ -1,4 +1,6 @@
 import { codeMetadata } from "@/lib/code-metadata";
+import { docsGithubRepoUrl } from "@/lib/docs-github";
+import { CANONICAL_INSTALL, NATIVE_INSTALL_PS1 } from "@/lib/install-commands";
 import { provenance } from "@/lib/provenance";
 import { publishedReleaseNotesArtifacts, releasePath } from "@/lib/release-notes";
 import { docsSiteUrl } from "@/lib/site";
@@ -10,32 +12,43 @@ export async function GET() {
   const pages = source.getPages();
   const releases = publishedReleaseNotesArtifacts();
   const lines = [
-    "# Kunai Docs",
+    "# Kunai",
+    "",
+    "> Kunai is a free, open-source terminal program for Linux, macOS and Windows. It searches anime, films, series and YouTube, finds a stream on third-party sites, checks that it plays, and opens it in mpv or VLC.",
     "",
     `@doc-version: ${codeMetadata.cliVersion}`,
     `@cli-source-revision: ${provenance.cliSourceRevision}`,
     `@synced-at: ${provenance.syncedAt}`,
     "",
-    "> Kunai is a terminal media client for anime, movies, TV series and YouTube, with mpv playback, source switching, resume and offline downloads.",
+    "## Facts",
     "",
-    `Site: ${docsSiteUrl}`,
+    `- Install on Linux and macOS: \`${CANONICAL_INSTALL}\``,
+    `- Install on Windows (PowerShell): \`${NATIVE_INSTALL_PS1}\``,
+    "- Needs mpv or VLC. YouTube needs mpv and yt-dlp. Downloads need yt-dlp.",
+    "- Linux is supported. macOS and Windows x64 are in beta. Windows ARM64 and Android in Termux are experimental.",
+    "- MIT licensed, with no account and no paid tier. Usage counting is off until a person turns it on.",
+    "- Kunai hosts no video. Availability, quality and subtitles depend on the third-party sites.",
+    `- Source code: ${docsGithubRepoUrl()}`,
     "",
     "## Pages",
     "",
-    `- [Kunai](${docsSiteUrl}/): Search anime, movies, TV series and YouTube; play in mpv and manage sources, subtitles, resume and offline downloads`,
+    `- [Kunai](${docsSiteUrl}/): What it does, a recording of it, and the install command`,
+    `- [Help](${docsSiteUrl}/help): What to press when something goes wrong, by symptom`,
     ...pages.map(
       (page) => `- [${page.data.title}](${docsSiteUrl}${page.url}): ${page.data.description}`,
     ),
     "",
-    `- [Release notes](${docsSiteUrl}/releases): Changelog generated from release artifacts`,
+    "## Project",
+    "",
+    `- [Release notes](${docsSiteUrl}/releases): What changed in each version`,
     ...releases.map(
       (release) =>
         `- [${release.title}](${docsSiteUrl}${releasePath(release.tag)}): ${release.tag}`,
     ),
-    `- [Feedback](${docsSiteUrl}/feedback): File bugs, provider issues, and feature requests on GitHub`,
-    `- [Usage analytics](${docsSiteUrl}/analytics): Public usage pulse and opt-in rules`,
-    `- [Privacy](${docsSiteUrl}/privacy): What leaves your machine, site telemetry, and third parties`,
-    `- [Support Kunai](${docsSiteUrl}/support): Ways to support development and report problems`,
+    `- [Feedback](${docsSiteUrl}/feedback): Report a bug or a broken source, or suggest something`,
+    `- [Usage analytics](${docsSiteUrl}/analytics): Public counts, from people who said yes`,
+    `- [Privacy](${docsSiteUrl}/privacy): What leaves your machine, what this site sends, and third parties`,
+    `- [Support Kunai](${docsSiteUrl}/support): Sponsor the project, or help for free`,
     "",
   ];
 

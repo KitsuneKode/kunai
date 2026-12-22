@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-10-27T17:19:27Z"
+lastReviewed: "2026-12-23"
 ---
 
 # Kunai — UI Redesign Playbook
@@ -231,16 +231,20 @@ Sweep, kittymux and JS Questions Lab link to their maintained websites. Sweep
 and kittymux use copies of their websites' `og.png` social images; JS Questions
 Lab uses its GitHub repository social image, labelled as a repository preview
 rather than a website screenshot. These assets were retrieved on 2026-10-27.
-The home cards retain a separate GitHub source link.
+The cards on `/support` retain a separate GitHub source link.
 
-`apps/docs/components/layout/project-link-preview.tsx` adds a supplementary
-preview to the compact footer links using the installed Base UI Preview Card.
-Mouse hover and keyboard focus open it after a short intent delay; Escape or
-leaving the link closes it. Touch activation follows the native link without
-requiring an extra tap. The portal avoids footer clipping, and positioning
-flips within the viewport. The popup contains no additional interactive links
-or essential information; the named native anchor remains usable before
-hydration. Local media is requested only when the popup mounts, with fixed
-geometry and a readable fallback on image failure. Reduced motion retains
-only the opacity transition. No third party screenshot API receives visitors'
-link interests.
+The footer links to these projects are plain links. The hover preview they once had
+(`project-link-preview.tsx`) was removed on 2026-12-23: it added a script to every
+page and showed nothing the linked page does not.
+
+## The site outside the docs pages
+
+Every page except `/docs` uses `apps/docs/components/layout/site-frame.tsx`: one bar, then
+the page. The docs framework, its search dialog and its theme code load in
+`apps/docs/app/docs/layout.tsx` and nowhere else.
+
+Kanna has one mount, `apps/docs/components/brand/kanna.tsx`, in the root layout. Painted scenes with her
+go in `apps/docs/lib/scene-slots.ts`; a slot left at `null` keeps the art the page has.
+
+`bun run recording <wide> [tall]` in `apps/docs` builds every file of the clip on the home
+page. `bun run sponsors` writes the sponsors in `apps/docs/lib/sponsors.ts` into the README.

@@ -41,6 +41,8 @@ export function ShareMoment() {
         <img
           src="/stage/sintel.webp"
           alt={`Sintel at ${clock(seconds)}`}
+          width={2560}
+          height={1088}
           loading="lazy"
           style={{ transform: `translate(${(at % 4) * -25}%, ${Math.floor(at / 4) * -25}%)` }}
         />

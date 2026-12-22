@@ -242,10 +242,30 @@ describe("hls manifest materializer", () => {
       const url = "https://cdn.example/ep1/play?id=7";
       const best = () => new Response("#EXTM3U\n#EXT-X-ENDLIST");
       expect(await materialize(best, { url })).toBeNull();
-      // SAFETY: deliberately partial test stub — only the stream list is read.
-      const providerResolveResult = {
-        streams: [{ url, protocol: "hls" }],
-      } as unknown as StreamInfo["providerResolveResult"];
+      const providerResolveResult: StreamInfo["providerResolveResult"] = {
+        status: "resolved",
+        providerId: "movy",
+        streams: [
+          {
+            id: "best",
+            providerId: "movy",
+            url,
+            protocol: "hls",
+            confidence: 1,
+            cachePolicy: { ttlClass: "stream-manifest", scope: "memory", keyParts: [] },
+          },
+        ],
+        subtitles: [],
+        failures: [],
+        trace: {
+          id: "trace-1",
+          startedAt: "2026-04-29T00:00:00.000Z",
+          title: { id: "tmdb:1", kind: "movie", title: "Example" },
+          cacheHit: false,
+          steps: [],
+          failures: [],
+        },
+      };
       expect(await materialize(best, { url, providerResolveResult })).toContain("1080.m3u8");
     });
   });

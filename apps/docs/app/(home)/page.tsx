@@ -1,22 +1,23 @@
 import HomePageShell from "@/app/(home)/home-page-shell";
-import { serializeJsonLd, softwareApplicationJsonLd, websiteJsonLd } from "@/lib/json-ld";
+import { JsonLd } from "@/components/layout/json-ld";
+import recording from "@/lib/generated-recording.json";
+import { softwareApplicationJsonLd, videoObjectJsonLd, websiteJsonLd } from "@/lib/json-ld";
 import { buildPageMetadata } from "@/lib/page-metadata";
 import { latestReleaseNotesArtifact } from "@/lib/release-notes";
 import type { Metadata } from "next";
 
 /**
- * The one string most people read before deciding whether to keep reading.
+ * The one string most people read before deciding whether to open the page.
  *
- * It used to say "terminal client for third-party streams", which describes the
- * architecture to someone who already knows what Kunai is. What it plays —
- * anime, series, movies, YouTube — is both the thing a visitor wants to know
- * and the thing anyone searching for this would actually type.
+ * It names the four things people search for and the place they are typing it,
+ * "terminal", because that is how anyone looking for this phrases it. See the
+ * keyword map in `.docs/research/2026-12-23-site-research.md`.
  */
 const HOME_DESCRIPTION =
-  "Search anime, films, series and YouTube from your terminal, check the stream plays, and watch it in mpv. Resume, share a moment and download. Free and open source.";
+  "Search anime, films, series and YouTube in your terminal and watch in mpv. Kunai checks that a stream plays first. Free, open source, for Linux, macOS and Windows.";
 
 export const metadata: Metadata = buildPageMetadata({
-  title: "Kunai: watch anime, films, series and YouTube in mpv",
+  title: "Kunai: watch anime, films and YouTube in your terminal",
   absoluteTitle: true,
   description: HOME_DESCRIPTION,
   socialDescription: "Type a title in your terminal, watch it in mpv.",
@@ -24,19 +25,22 @@ export const metadata: Metadata = buildPageMetadata({
 });
 
 export default function HomePage() {
-  const jsonLd = [
-    websiteJsonLd(),
-    softwareApplicationJsonLd({
-      version: latestReleaseNotesArtifact()?.version,
-      description: HOME_DESCRIPTION,
-    }),
-  ];
-
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
+      <JsonLd
+        data={[
+          websiteJsonLd(),
+          softwareApplicationJsonLd({
+            version: latestReleaseNotesArtifact()?.version,
+            description: HOME_DESCRIPTION,
+          }),
+          videoObjectJsonLd({
+            name: "Kunai finds a film and plays it in mpv",
+            description: "A search in Kunai inside Kitty, which then plays the film in mpv.",
+            recordedOn: recording.recordedOn,
+            seconds: recording.seconds,
+          }),
+        ]}
       />
       <HomePageShell />
     </>

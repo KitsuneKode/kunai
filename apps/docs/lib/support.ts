@@ -4,7 +4,7 @@ import { docsGithubIssueTemplateUrl, docsGithubRepoUrl } from "./docs-github";
  * Everything the support surfaces say about backing Kunai, in one place.
  *
  * The home page, the `/support` page and the footer all read from here, so a
- * changed sponsor link or a new sponsor is one edit. `.github/FUNDING.yml`
+ * changed sponsor link is one edit. The sponsors themselves are in `sponsors.ts`. `.github/FUNDING.yml`
  * cannot import this, which is why `apps/docs/test/support.test.tsx` pins the
  * two together.
  */
@@ -13,22 +13,6 @@ export const SPONSOR_URL = "https://github.com/sponsors/KitsuneKode";
 
 /** The site path `.github/FUNDING.yml` points its custom button at. */
 export const SUPPORT_PATH = "/support";
-
-export type Sponsor = {
-  readonly name: string;
-  /** Where the name links. Omit for a sponsor who prefers a plain name. */
-  readonly url?: string;
-};
-
-/**
- * Who has sponsored, by their own choice.
- *
- * A committed list rather than a live fetch: a sponsor's name on a public page
- * is something they agree to, so it is added by hand, and the page never goes
- * blank or leaks a private sponsor because an API call failed. Empty is the
- * true state today and the page says so instead of hiding the section.
- */
-export const sponsors: readonly Sponsor[] = [];
 
 export type SupportWay = {
   readonly title: string;

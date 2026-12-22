@@ -56,7 +56,7 @@ const ACTIONS = [
 
 export default function FeedbackPage() {
   return (
-    <main className="stage">
+    <main id="content" className="stage">
       <section className="stage-in stage-section">
         <div className="stage-head">
           <h1>Tell us what happened</h1>

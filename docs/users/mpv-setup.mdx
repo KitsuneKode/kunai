@@ -1,0 +1,114 @@
+---
+title: Install and set up mpv
+searchTitle: "How to install mpv on Windows, macOS and Linux"
+description: "Install mpv on Windows, macOS, Arch, Ubuntu, Fedora or Alpine, put it on your PATH, and check that a terminal app like Kunai can find it."
+---
+
+mpv is a free video player with almost no buttons. Kunai opens each video in it. If you already have VLC, Kunai can use that for everything except YouTube.
+
+## Install it
+
+<Tabs items={["Windows", "macOS", "Arch", "Debian, Ubuntu", "Fedora", "Alpine"]}>
+<Tab value="Windows">
+
+```powershell
+winget install --id mpv-player.mpv-CI.MSVC -e
+```
+
+Or with Scoop:
+
+```powershell
+scoop bucket add extras
+scoop install extras/mpv
+```
+
+</Tab>
+<Tab value="macOS">
+
+```sh
+brew install mpv
+```
+
+IINA is a different app. Kunai needs the `mpv` command.
+
+</Tab>
+<Tab value="Arch">
+
+```sh
+sudo pacman -S mpv
+```
+
+</Tab>
+<Tab value="Debian, Ubuntu">
+
+```sh
+sudo apt install mpv
+```
+
+</Tab>
+<Tab value="Fedora">
+
+```sh
+sudo dnf install mpv
+```
+
+</Tab>
+<Tab value="Alpine">
+
+```sh
+apk add mpv
+```
+
+</Tab>
+</Tabs>
+
+## Check that it works
+
+Open a **new** terminal and run:
+
+```sh
+mpv --version
+```
+
+A version number means it is ready. Start `kunai` and play something.
+
+## If mpv is not found
+
+An installer adds mpv to your PATH, the list of folders your terminal looks in. A terminal that was already open keeps the old list.
+
+1. Close every terminal window and open one again.
+2. On Windows, run `where.exe mpv`. It must print a path ending in `mpv.exe`. mpv.net is a different app and is not enough.
+3. If you unpacked mpv by hand, add its folder to your PATH: search the Start menu for "environment variables", edit **Path** for your user, and add the folder that holds `mpv.exe`.
+4. Run `kunai doctor`. It says which player it found.
+
+Inside WSL, mpv has to be installed in WSL. Kunai there cannot see the Windows one. See [WSL](/docs/users/platforms#wsl).
+
+## Settings worth having
+
+mpv reads `~/.config/mpv/mpv.conf` on Linux and macOS, and `%APPDATA%\mpv\mpv.conf` on Windows. Create it if it is not there.
+
+```ini
+hwdec=auto-safe        # let the graphics card do the work
+sub-font-size=48       # larger subtitles
+volume=80              # start quieter
+```
+
+Kunai uses your mpv settings, and can also pass options of its own. See [Customization](/docs/users/customization).
+
+## Keys in mpv
+
+| Key            | What it does                           |
+| -------------- | -------------------------------------- |
+| `Space`        | Pause                                  |
+| `←` `→`        | Back or forward 5 seconds              |
+| `9` `0`        | Quieter or louder                      |
+| `f`            | Full screen                            |
+| `v`            | Show or hide subtitles                 |
+| `j`            | Next subtitle track                    |
+| `Ctrl+Shift+S` | Copy a link to this second, with Kunai |
+| `q`            | Close                                  |
+
+## Next
+
+- [Get started with Kunai](/docs/users/getting-started)
+- [The player never opens](/help#no-player)

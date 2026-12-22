@@ -1,0 +1,52 @@
+---
+title: Watch YouTube in your terminal
+searchTitle: "How to watch YouTube in your terminal with mpv"
+description: "Search YouTube from the terminal and play it in mpv with Kunai: videos, Shorts, playlists and live streams, with the quality you choose and no Google account."
+---
+
+Kunai searches YouTube and plays the video in mpv. It keeps your place, and it does not need a Google account.
+
+```sh
+kunai -y -S "live coding"
+```
+
+Inside Kunai, press `Tab` until you reach YouTube.
+
+## What you need
+
+- mpv. YouTube does not play in VLC yet. See [mpv setup](/docs/users/mpv-setup).
+- [yt-dlp](https://github.com/yt-dlp/yt-dlp#installation), which reads the video from YouTube. On Windows, the Kunai installer adds it.
+
+`kunai --setup` shows whether both are there.
+
+## What you can play
+
+| Kind      | How                                                       |
+| --------- | --------------------------------------------------------- |
+| Videos    | Search and press Enter                                    |
+| Shorts    | Add `type:short` to the search                            |
+| Playlists | Open one and pick a video                                 |
+| Live      | Marked **LIVE** in the results. Starts at the live moment |
+| Channels  | Open one and pick a video                                 |
+
+## Choose the quality
+
+Press `k` while a video plays, or say it once:
+
+```sh
+kunai -y --quality 720p -S "live coding"
+```
+
+To keep a choice, set the YouTube quality in `/settings`.
+
+## When YouTube stops working
+
+YouTube changes often, and yt-dlp follows a few days behind.
+
+1. Update yt-dlp the way you installed it.
+2. Press `r` in Kunai to try again.
+3. If it asks you to sign in or confirm your age, Kunai can pass on cookies from your browser. Read [what that means](/docs/users/providers#youtube) first.
+
+## What it does not do
+
+Kunai does not get around paid videos, private videos or DRM, and it does not promise to remove adverts. Skipping sponsor parts is off until you turn it on in `/settings`.

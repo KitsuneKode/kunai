@@ -1,5 +1,5 @@
 ---
-title: Downloads and Offline
+title: Downloads and offline
 description: Queue Kunai downloads, play local files, manage the offline library, clean up finished jobs, and diagnose a download that stalled or failed to resume.
 status: beta
 ---

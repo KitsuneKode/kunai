@@ -13,7 +13,6 @@
  */
 import type { TitleInfo } from "@/domain/types";
 import { PROVIDER_ROSTER } from "@kunai/providers/roster";
-import { isJsonObject, type JsonValue } from "@kunai/types";
 
 const AT_ONCE = 3;
 const TITLES_AT_ONCE = 2;
@@ -219,8 +218,7 @@ async function sweepSource(id: string, lane: keyof typeof TITLES): Promise<void>
 function readAnswer(line: string): Answer | null {
   if (!line.startsWith("SWEEP ")) return null;
   // SAFETY: printed by `sweepSource` above, in this same file.
-  const value = JSON.parse(line.slice(6)) as JsonValue;
-  return isJsonObject(value) ? (value as unknown as Answer) : null;
+  return JSON.parse(line.slice(6)) as Answer;
 }
 
 function report(lane: string, sources: readonly string[], answers: readonly Answer[]): string {

@@ -7,8 +7,18 @@ import { renderToStaticMarkup } from "react-dom/server";
 import HomePageShell from "../app/(home)/home-page-shell";
 import SupportPage from "../app/support/page";
 import { SiteFooter } from "../components/layout/site-footer";
+import { SponsorStrip } from "../components/support/sponsor-strip";
 import { SponsorWall } from "../components/support/sponsor-wall";
-import { SPONSOR_URL, SUPPORT_PATH, sponsors, supportWays } from "../lib/support";
+import { docsSiteUrl } from "../lib/site";
+import {
+  readmeSponsors,
+  type Sponsor,
+  sponsors,
+  sponsorsFor,
+  tiers,
+  withSponsors,
+} from "../lib/sponsors";
+import { SPONSOR_URL, SUPPORT_PATH, supportWays } from "../lib/support";
 
 /** The workshop list fetches, so it stays at its fallback here. */
 const supportMarkup = () => renderToStaticMarkup(<SupportPage />);
@@ -36,7 +46,10 @@ describe("SponsorWall", () => {
   test("a populated list names each sponsor and links only those with a url", () => {
     const html = renderToStaticMarkup(
       <SponsorWall
-        sponsors={[{ name: "Acme Anime Club", url: "https://example.test/" }, { name: "A friend" }]}
+        sponsors={[
+          { name: "Acme Anime Club", tier: "boat", url: "https://example.test/" },
+          { name: "A friend", tier: "lantern" },
+        ]}
       />,
     );
     expect(html).not.toContain("No sponsors yet");
@@ -50,9 +63,54 @@ describe("SponsorWall", () => {
   test("the committed list is what the page renders", () => {
     // Guards the declaration -> reader seam: adding a sponsor to the list must
     // be enough for them to appear, with no second place to edit.
-    const html = renderToStaticMarkup(<SponsorWall sponsors={sponsors} />);
+    const html = renderToStaticMarkup(<SponsorWall sponsors={sponsorsFor("support")} />);
     if (sponsors.length === 0) expect(html).toContain("No sponsors yet");
     for (const sponsor of sponsors) expect(html).toContain(sponsor.name);
+  });
+});
+
+describe("where a sponsor is shown", () => {
+  const list: readonly Sponsor[] = [
+    { name: "A friend", tier: "lantern" },
+    { name: "Boat Works", tier: "boat", logo: "/sponsors/boat.svg" },
+    { name: "Moon & Co", tier: "moon", url: "https://example.test/?a=1&b=2" },
+  ];
+  const names = (place: Parameters<typeof sponsorsFor>[0]) =>
+    sponsorsFor(place, list).map((sponsor) => sponsor.name);
+
+  test("each tier appears where its card says, the leading ones first", () => {
+    expect(names("home")).toEqual(["Moon & Co"]);
+    expect(names("readme")).toEqual(["Moon & Co", "Boat Works"]);
+    expect(names("support")).toEqual(["Moon & Co", "Boat Works", "A friend"]);
+  });
+
+  test("the home page keeps a place for the next one", () => {
+    const html = renderToStaticMarkup(<SponsorStrip sponsors={sponsorsFor("home", list)} />);
+    expect(html).toContain("Moon &amp; Co");
+    expect(html).toContain("Your logo here");
+    expect(html).toContain('rel="sponsored');
+  });
+
+  test("the README shows logos and names, and nothing outside its markers moves", () => {
+    const block = readmeSponsors(docsSiteUrl, list);
+    expect(block).toContain(`src="${docsSiteUrl}/sponsors/boat.svg"`);
+    expect(block).toContain("Moon &amp; Co");
+    expect(block).not.toContain("A friend");
+    const empty = `before\n${readmeSponsors(docsSiteUrl, [])}\nafter\n`;
+    expect(withSponsors(empty, block)).toBe(`before\n${block}\nafter\n`);
+    expect(() => withSponsors("no markers", block)).toThrow("sponsors:start");
+  });
+
+  test("the committed README shows the committed list", () => {
+    const readme = fs.readFileSync(path.join(REPO_ROOT, "README.md"), "utf-8");
+    // Out of date? Run `bun run sponsors` in apps/docs.
+    expect(readme).toContain(readmeSponsors(docsSiteUrl));
+  });
+
+  test("a logo in the list is a file in the repo", () => {
+    for (const { logo } of sponsors) {
+      if (logo) expect(fs.existsSync(path.join(REPO_ROOT, "apps/docs/public", logo))).toBe(true);
+    }
   });
 });
 
@@ -62,10 +120,11 @@ describe("support entry points", () => {
     expect(renderToStaticMarkup(<SiteFooter />)).toContain(`href="${SUPPORT_PATH}"`);
   });
 
-  test("the support page asks for money once and says the link leaves the site", () => {
+  test("the support page asks at the top and beside what it gives, and says the link leaves", () => {
     const html = supportMarkup();
-    expect(html.split(SPONSOR_URL)).toHaveLength(2);
+    expect(html.split(SPONSOR_URL)).toHaveLength(3);
     expect(html).toMatch(/Sponsor on GitHub.*opens in a new tab/);
+    for (const tier of tiers) for (const gift of tier.gives) expect(html).toContain(gift);
   });
 
   test("it promises that nothing is held back from people who do not pay", () => {

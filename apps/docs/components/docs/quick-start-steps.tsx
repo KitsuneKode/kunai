@@ -1,7 +1,16 @@
 import { NATIVE_INSTALL_PS1, NATIVE_INSTALL_SH } from "@/lib/install-commands";
 import { DynamicCodeBlock } from "fumadocs-ui/components/dynamic-codeblock";
 import { Step, Steps } from "fumadocs-ui/components/steps";
+import { Tab, Tabs } from "fumadocs-ui/components/tabs";
 import Link from "next/link";
+
+const PLAYERS = [
+  { system: "Arch", command: "sudo pacman -S mpv" },
+  { system: "Debian, Ubuntu", command: "sudo apt install mpv" },
+  { system: "Fedora", command: "sudo dnf install mpv" },
+  { system: "macOS", command: "brew install mpv" },
+  { system: "Windows", command: "winget install --id mpv-player.mpv-CI.MSVC -e" },
+] as const;
 
 export function QuickStartSteps() {
   return (
@@ -11,18 +20,14 @@ export function QuickStartSteps() {
         <p className="text-fd-muted-foreground mt-2 text-sm leading-relaxed">
           Run the command for your system. You don&apos;t need Node or Bun.
         </p>
-        <div className="mt-2">
-          <DynamicCodeBlock
-            lang="bash"
-            code={`# Linux / macOS
-${NATIVE_INSTALL_SH}
-
-# Windows (PowerShell)
-${NATIVE_INSTALL_PS1}
-
-kunai --version`}
-          />
-        </div>
+        <Tabs items={["Linux, macOS", "Windows"]} className="mt-3">
+          <Tab value="Linux, macOS">
+            <DynamicCodeBlock lang="bash" code={NATIVE_INSTALL_SH} />
+          </Tab>
+          <Tab value="Windows">
+            <DynamicCodeBlock lang="powershell" code={NATIVE_INSTALL_PS1} />
+          </Tab>
+        </Tabs>
         <p className="text-fd-muted-foreground mt-2 text-sm leading-relaxed">
           Homebrew, Scoop, Arch, npm and manual downloads are in{" "}
           <Link href="/docs/users/install-and-update">Install and update</Link>.
@@ -34,21 +39,16 @@ kunai --version`}
           Kunai plays video in <code>mpv</code>, or in VLC if you have that instead. Skip this if
           you already have one.
         </p>
-        <div className="mt-2">
-          <DynamicCodeBlock
-            lang="bash"
-            code={`# Linux
-sudo pacman -S mpv        # Arch
-sudo apt install mpv      # Debian/Ubuntu
-sudo dnf install mpv      # Fedora
-
-# macOS
-brew install mpv
-
-# Windows
-winget install mpv`}
-          />
-        </div>
+        <Tabs items={PLAYERS.map((player) => player.system)} className="mt-3">
+          {PLAYERS.map((player) => (
+            <Tab key={player.system} value={player.system}>
+              <DynamicCodeBlock lang="bash" code={player.command} />
+            </Tab>
+          ))}
+        </Tabs>
+        <p className="text-fd-muted-foreground mt-2 text-sm leading-relaxed">
+          Kunai can&apos;t find it? See <Link href="/docs/users/mpv-setup">Install mpv</Link>.
+        </p>
       </Step>
       <Step>
         <h3 className="text-fd-foreground m-0 text-lg font-medium">Search and pick a title</h3>

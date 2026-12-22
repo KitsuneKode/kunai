@@ -16,9 +16,9 @@ export function websiteJsonLd() {
   return {
     "@context": "https://schema.org",
     "@type": "WebSite",
-    name: "Kunai Docs",
+    name: "Kunai",
     url: docsSiteUrl,
-    description: "Guides for Kunai playback, recovery, offline use, diagnostics, and reliability.",
+    description: "Watch anime, films, series and YouTube from your terminal, in mpv.",
   };
 }
 
@@ -103,6 +103,36 @@ export function breadcrumbListJsonLd(
       name: item.name,
       item: item.url,
     })),
+  };
+}
+
+/** The trail for a page one step below home. */
+export function pageBreadcrumbJsonLd(name: string, path: string) {
+  return breadcrumbListJsonLd([
+    { name: "Kunai", url: docsSiteUrl },
+    { name, url: `${docsSiteUrl}${path}` },
+  ]);
+}
+
+/**
+ * The clip at the top of the home page. Google shows a video result only for a
+ * page whose main subject is the video, so this describes, it does not promise.
+ */
+export function videoObjectJsonLd(input: {
+  readonly name: string;
+  readonly description: string;
+  readonly recordedOn: string;
+  readonly seconds: number;
+}) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "VideoObject",
+    name: input.name,
+    description: input.description,
+    thumbnailUrl: `${docsSiteUrl}/stage/recording.webp`,
+    contentUrl: `${docsSiteUrl}/stage/recording.mp4`,
+    uploadDate: input.recordedOn,
+    duration: `PT${Math.round(input.seconds)}S`,
   };
 }
 

@@ -17,7 +17,10 @@ export default function Error({
   }, [error]);
 
   return (
-    <main className="mx-auto flex min-h-[60vh] w-full max-w-lg flex-col items-center justify-center gap-6 px-6 text-center">
+    <main
+      id="content"
+      className="mx-auto flex min-h-[60vh] w-full max-w-lg flex-col items-center justify-center gap-6 px-6 text-center"
+    >
       <p className="kunai-type-caption">Something went wrong</p>
       <h1 className="kunai-type-title text-2xl">This page failed to load</h1>
       <p className="text-fd-muted-foreground text-sm text-pretty">

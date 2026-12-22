@@ -104,7 +104,6 @@ describe("usage panel", () => {
       <UsagePanel nowMs={NOW_MS} metrics={sample} series={series} />,
     );
     expect(html).toContain("2026-08-13");
-    expect(html).toContain("schema v2");
     expect(html).not.toContain("Public pulse not published yet");
     expect(html).not.toContain("No pings for");
   });

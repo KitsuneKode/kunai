@@ -5,13 +5,9 @@ import { PrivacySpeedInsights } from "@/components/analytics/privacy-speed-insig
 import { Kanna } from "@/components/brand/kanna";
 import { NavCompact } from "@/components/layout/nav-compact";
 import { SiteFooter } from "@/components/layout/site-footer";
-import { MotionProvider } from "@/components/providers/motion-provider";
-import { LazySearchDialog } from "@/components/search/lazy-search-dialog";
-import { TooltipProvider } from "@/components/ui/tooltip";
 import { fontClassNames } from "@/lib/fonts";
 /* eslint-enable import/no-unassigned-import */
 import { docsSiteUrl } from "@/lib/site";
-import { RootProvider } from "fumadocs-ui/provider/next";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 
@@ -19,11 +15,11 @@ export function generateMetadata(): Metadata {
   const metadata: Metadata = {
     metadataBase: new URL(docsSiteUrl),
     title: {
-      default: "Kunai Docs",
+      default: "Kunai",
       template: "%s | Kunai",
     },
     description:
-      "Install Kunai and play anime, movies, TV series and YouTube in mpv. Find guides for search, subtitles, source recovery, offline downloads and privacy.",
+      "Install Kunai and play anime, films, series and YouTube in mpv. Find guides for search, subtitles, source recovery, offline downloads and privacy.",
   };
   if (process.env.VERCEL_ENV === "preview") metadata.robots = { index: false, follow: true };
   return metadata;
@@ -34,40 +30,17 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   interactiveWidget: "resizes-content",
-  themeColor: "#100b0f",
+  themeColor: "#090a2a",
   colorScheme: "dark",
 };
 
 export default function RootLayout({ children }: { readonly children: ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning className={`dark ${fontClassNames}`}>
+    <html lang="en" className={`dark ${fontClassNames}`}>
       <body className="bg-fd-background text-fd-foreground flex min-h-screen flex-col antialiased">
-        <RootProvider
-          search={{
-            SearchDialog: LazySearchDialog,
-            links: [
-              ["Getting started", "/docs/users/getting-started"],
-              ["Troubleshooting", "/docs/users/troubleshooting"],
-              ["CLI Reference", "/docs/users/cli-reference"],
-              ["Documentation index", "/docs"],
-            ],
-            options: {
-              api: "/api/search",
-            },
-          }}
-          theme={{
-            forcedTheme: "dark",
-            enableSystem: false,
-          }}
-        >
-          <MotionProvider>
-            <TooltipProvider>{children}</TooltipProvider>
-          </MotionProvider>
-          {/* Site-wide footer — a direct DOM child of body (the providers
-              render no element), so `mt-auto` pins it to the fold on short
-              pages and it sits after the page chrome on every route. */}
-          <SiteFooter />
-        </RootProvider>
+        {children}
+        {/* A direct child of body, so `mt-auto` pins it to the fold on short pages. */}
+        <SiteFooter />
         <NavCompact />
         <Kanna />
         <PrivacyAnalytics />

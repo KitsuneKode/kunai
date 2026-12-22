@@ -1,0 +1,63 @@
+---
+title: Kunai and ani-cli
+searchTitle: "Looking for an ani-cli alternative? Kunai compared"
+description: "An honest comparison of Kunai and ani-cli: what each one plays, where the streams come from, subtitles, Windows setup, and which to choose."
+---
+
+Both find a stream and open it in your player, from the terminal. [ani-cli](https://github.com/pystardust/ani-cli) is a shell script for anime, and it is the reason Kunai exists. Kunai is a program that also plays films, series and YouTube.
+
+## Which one to choose
+
+**Choose ani-cli if** you only watch anime, you like a small script you can read in one sitting, or you use an iPhone, a Steam Deck or BSD. It has setup guides for all of those.
+
+**Choose Kunai if** you also watch films, series or YouTube, you want another source when one fails, or you want posters, history, a calendar and downloads in one place.
+
+You can have both. They do not touch each other's files.
+
+## Side by side
+
+| What you compare        | ani-cli                                  | Kunai                                                           |
+| ----------------------- | ---------------------------------------- | --------------------------------------------------------------- |
+| Plays                   | Anime                                    | Anime, films, series, YouTube                                   |
+| Where streams come from | One site, Miruro                         | More than ten sites, tried in turn                              |
+| When a stream fails     | Wait for an update                       | Checks the stream first, then tries the next site               |
+| Subtitles               | English                                  | Whatever the site offers, chosen in the app                     |
+| Sub or dub              | Both, with `--dub`                       | Both, with `--dub` or a saved choice                            |
+| Skip openings           | With the ani-skip add-on, not on Windows | Built in, when timings exist                                    |
+| Downloads               | One episode or a range, to a folder      | A queue in the background, with a library to play from          |
+| Players                 | mpv, VLC, IINA                           | mpv, VLC. YouTube needs mpv                                     |
+| Watch together          | Yes, with Syncplay                       | No. You can [share a link](/docs/users/share-links) to a moment |
+| What it needs to run    | `fzf`, `curl` and other shell tools      | Nothing besides a player                                        |
+| Windows                 | Through Git Bash, or in WSL              | Runs in PowerShell. Beta                                        |
+| Android                 | In Termux                                | In Termux. Experimental                                         |
+| Price and licence       | Free, GPL-3.0                            | Free, MIT                                                       |
+
+The ani-cli column comes from [its README](https://github.com/pystardust/ani-cli#readme), read on December 23, 2026. If it has changed, [tell us](https://github.com/KitsuneKode/kunai/issues) and we will correct this page.
+
+## Coming from ani-cli
+
+| In ani-cli               | In Kunai                               |
+| ------------------------ | -------------------------------------- |
+| `ani-cli frieren`        | `kunai -a -S "Frieren"`                |
+| `ani-cli -c`             | `kunai --continue`                     |
+| `ani-cli --dub frieren`  | `kunai -a --dub -S "Frieren"`          |
+| `ani-cli -q 720 frieren` | `kunai -a --quality 720p -S "Frieren"` |
+| `ani-cli -d frieren`     | `kunai -a --download -S "Frieren"`     |
+| `ani-cli --vlc frieren`  | `kunai -a --player vlc -S "Frieren"`   |
+| `ani-cli -U`             | `kunai upgrade`                        |
+
+Kunai does not read ani-cli's history. Your first run starts empty.
+
+## Other tools
+
+- [Viu](https://github.com/viu-media/viu) is built around an AniList account.
+- [mov-cli](https://github.com/mov-cli/mov-cli) plays films and series through plugins. Its README says it is no longer maintained.
+
+## Try it
+
+```sh
+curl -fsSL https://kunai.kitsunekode.in/install.sh | bash
+kunai -a -S "Frieren"
+```
+
+On Windows, use the command in [Kunai on Windows](/docs/users/windows). To remove Kunai later, run `kunai uninstall`.

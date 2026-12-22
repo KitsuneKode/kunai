@@ -1,0 +1,80 @@
+---
+title: Kunai on Linux
+searchTitle: "Watch anime and films from the Linux terminal with Kunai"
+description: "Watch anime, films, series and YouTube from a Linux terminal. Install Kunai and mpv on Arch, Ubuntu, Debian, Fedora or Alpine, and get full posters."
+---
+
+Linux is where Kunai is made and tested most. It supports x64 and ARM64, with glibc or musl.
+
+## Install
+
+First a player. mpv is the best choice; VLC works too, except for YouTube.
+
+<Tabs items={["Arch", "Debian, Ubuntu", "Fedora", "Alpine"]}>
+<Tab value="Arch">
+
+```sh
+sudo pacman -S mpv yt-dlp
+```
+
+</Tab>
+<Tab value="Debian, Ubuntu">
+
+```sh
+sudo apt install mpv yt-dlp
+```
+
+</Tab>
+<Tab value="Fedora">
+
+```sh
+sudo dnf install mpv yt-dlp
+```
+
+</Tab>
+<Tab value="Alpine">
+
+```sh
+apk add libstdc++ libgcc mpv yt-dlp ffmpeg
+```
+
+</Tab>
+</Tabs>
+
+Then Kunai:
+
+```sh
+curl -fsSL https://kunai.kitsunekode.in/install.sh | bash
+kunai
+```
+
+It goes into `~/.local/bin` and does not need root. There is also a package for Arch, and one for npm: see [all the ways to install](/docs/users/install-and-update).
+
+YouTube and downloads use yt-dlp. A distribution's own version can be old. If YouTube stops working, [install the newest one](https://github.com/yt-dlp/yt-dlp#installation).
+
+## Full pictures
+
+Kitty and Ghostty show full posters with no setup. Others:
+
+| Terminal          | What to do                                                                    |
+| ----------------- | ----------------------------------------------------------------------------- |
+| WezTerm           | Set `enable_kitty_graphics = true` in its config                              |
+| Konsole           | Nothing. Kunai uses sixel, in Konsole and wherever else a terminal reports it |
+| tmux 3.3 or later | Add `set -g allow-passthrough on`, and run it in Kitty or Ghostty             |
+| Anything else     | You get coloured blocks. `kunai --plain` turns pictures off                   |
+
+## If something goes wrong
+
+- **`kunai: command not found`:** open a new terminal, or run the `export` line the installer printed.
+- **VLC opens but shows nothing on Arch:** install `vlc-plugin-ffmpeg`.
+- **Anime searches come back empty:** see [Anime searches that find nothing](/docs/users/platforms#anime-searches-that-find-nothing).
+
+`kunai doctor` checks the install. Everything else is on [Help](/help).
+
+## Remove it
+
+```sh
+kunai uninstall
+```
+
+Your history stays unless you add `--purge`.

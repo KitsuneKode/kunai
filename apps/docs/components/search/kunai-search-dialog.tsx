@@ -1,5 +1,6 @@
 "use client";
 
+import { rankSearch } from "@/lib/rank-search";
 import { useDocsSearch } from "fumadocs-core/search/client";
 import { staticClient } from "fumadocs-core/search/client/orama-static";
 import {
@@ -50,7 +51,7 @@ export function KunaiSearchDialog({
 
   const listItems =
     query.data && query.data !== "empty"
-      ? query.data
+      ? rankSearch(query.data, search)
       : search.trim().length === 0
         ? defaultItems
         : [];

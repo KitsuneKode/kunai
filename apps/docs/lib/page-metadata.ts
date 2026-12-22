@@ -15,7 +15,7 @@ export const SOCIAL_IMAGE = {
   url: "/opengraph-image",
   width: 1200,
   height: 630,
-  alt: "Kunai: Kanna, the rose kitsune, above a row of anime, series, and movie marks",
+  alt: "Kunai: type a title, watch it in mpv",
 } as const;
 
 /** Same card, dedicated Twitter file-convention route. */
@@ -90,7 +90,7 @@ export function buildPageMetadata(input: PageMetadataInput): Metadata {
       description: socialDescription,
       url,
       type: input.type ?? "website",
-      siteName: "Kunai Docs",
+      siteName: "Kunai",
       ...(ownImage
         ? { images: [ownImage] }
         : input.socialImage === "segment"

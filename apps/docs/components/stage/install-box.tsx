@@ -8,12 +8,11 @@ type System = keyof typeof homeHero.installCommands;
 
 const SYSTEMS = [
   { id: "unix", label: "Linux and macOS" },
-  { id: "windows", label: "Windows (PowerShell)" },
+  { id: "windows", label: "Windows" },
 ] as const satisfies readonly { readonly id: System; readonly label: string }[];
 
 const never = () => () => {};
 const isWindows = () => /Windows/i.test(navigator.userAgent);
-const isPhone = () => /Android|iPhone|iPad/i.test(navigator.userAgent);
 const no = () => false;
 
 /**
@@ -24,7 +23,6 @@ const no = () => false;
  */
 export function InstallBox({ id }: { readonly id?: string }) {
   const windows = useSyncExternalStore(never, isWindows, no);
-  const phone = useSyncExternalStore(never, isPhone, no);
   const [chosen, setChosen] = useState<System | null>(null);
   /** Which command was taken, so switching systems never says "Copied" for the other one. */
   const [taken, setTaken] = useState<{ system: System; how: "copied" | "selected" } | null>(null);
@@ -52,8 +50,7 @@ export function InstallBox({ id }: { readonly id?: string }) {
     show("selected");
   };
 
-  const idle = phone ? "Copy for your computer" : "Copy command";
-  const label = { idle, copied: "Copied", selected: "Selected. Press Ctrl+C" }[status];
+  const label = { idle: "Copy", copied: "Copied", selected: "Press Ctrl+C" }[status];
 
   return (
     <div className="stage-install" id={id}>
@@ -79,7 +76,12 @@ export function InstallBox({ id }: { readonly id?: string }) {
             {homeHero.installCommands[entry.id]}
           </code>
         ))}
-        <button type="button" className="stage-button" onClick={() => void copy()}>
+        <button
+          type="button"
+          className="stage-button"
+          aria-label={status === "idle" ? "Copy install command" : label}
+          onClick={() => void copy()}
+        >
           <span key={label}>{label}</span>
         </button>
       </div>

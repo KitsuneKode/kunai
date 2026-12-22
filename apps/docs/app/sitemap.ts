@@ -1,21 +1,48 @@
+import path from "node:path";
+
 import { indexableReleaseNotesArtifacts, releasePath } from "@/lib/release-notes";
 import { docsSiteUrl } from "@/lib/site";
 import { source } from "@/lib/source";
+import { createDocLastModified } from "@/scripts/doc-last-modified";
 import type { MetadataRoute } from "next";
 
 export const dynamic = "force-static";
 
-export default function sitemap(): MetadataRoute.Sitemap {
+/** The files whose words make each hand-written page, relative to the repo root. */
+const PAGE_FILES = {
+  "": ["apps/docs/lib/home-content.ts", "apps/docs/app/(home)/home-page-shell.tsx"],
+  "/support": [
+    "apps/docs/app/support/page.tsx",
+    "apps/docs/lib/support.ts",
+    "apps/docs/lib/sponsors.ts",
+  ],
+  "/help": ["apps/docs/lib/help-content.ts"],
+  "/privacy": ["apps/docs/app/privacy/page.tsx"],
+} as const;
+
+type LastModified = ReturnType<typeof createDocLastModified>;
+
+/** The newest commit to any of a page's files, or nothing when history is missing. */
+async function newestChange(
+  lastModified: LastModified,
+  files: readonly string[],
+): Promise<Date | undefined> {
+  const dates = (await Promise.all(files.map(lastModified))).filter((date) => date !== undefined);
+  return dates.toSorted((a, b) => b.getTime() - a.getTime())[0];
+}
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const pages = source.getPages();
+  const lastModified = createDocLastModified(
+    path.resolve(/* turbopackIgnore: true */ process.cwd(), "../.."),
+  );
   // Withdrawn releases keep their page but leave the sitemap: the point of a
   // withdrawal is to stop people arriving at that version.
   const releases = indexableReleaseNotesArtifacts();
 
   // lastModified only carries dates with a real source of truth: release
-  // pages get their publishedAt and doc pages their known git-modified date.
-  // Home does not borrow the date of an unrelated guide. Pages whose
-  // content is fixed (privacy, support) omit lastmod rather than claim a
-  // date that isn't theirs. /analytics and /feedback carry noindex and stay
+  // pages get their publishedAt, and every other page the last commit to the
+  // files its words live in. No history, no date. /analytics and /feedback carry noindex and stay
   // out of the sitemap entirely. No priority/changefreq: crawlers ignore both.
   const releaseDates = releases
     .map((release) => release.publishedAt ?? release.date)
@@ -24,22 +51,18 @@ export default function sitemap(): MetadataRoute.Sitemap {
     .filter((time) => Number.isFinite(time));
   const latestRelease = releaseDates.length ? Math.max(...releaseDates) : null;
 
+  const pagesByHand = await Promise.all(
+    Object.entries(PAGE_FILES).map(async ([url, files]) => ({
+      url: `${docsSiteUrl}${url}`,
+      lastModified: await newestChange(lastModified, files),
+    })),
+  );
+
   return [
-    {
-      url: docsSiteUrl,
-    },
+    ...pagesByHand,
     {
       url: `${docsSiteUrl}/releases`,
       lastModified: latestRelease ? new Date(latestRelease) : undefined,
-    },
-    {
-      url: `${docsSiteUrl}/support`,
-    },
-    {
-      url: `${docsSiteUrl}/help`,
-    },
-    {
-      url: `${docsSiteUrl}/privacy`,
     },
     ...releases.map((release) => ({
       url: `${docsSiteUrl}${releasePath(release.tag)}`,

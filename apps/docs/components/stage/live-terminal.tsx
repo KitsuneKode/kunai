@@ -3,47 +3,75 @@
 import { useEffect, useRef, useState } from "react";
 
 import { Art } from "./art";
-import type { Term, TermTier } from "./term";
+import type { Term, TermTheme, TermTier } from "./term";
 
 const NARROW = 620;
-const fit = (rows: number) => (innerWidth < NARROW ? { cols: 46, rows: 32 } : { cols: 120, rows });
+const fit = () => (innerWidth < NARROW ? { cols: 46, rows: 32 } : { cols: 120, rows: 36 });
 
-let artwork: Promise<void> | undefined;
-const redraws = new Set<() => void>();
+/** Places in the app, in the order a first evening reaches them. */
+const PLACES = [
+  { id: "search", label: "Search", show: (term: Term) => term.go("search", { q: "moth" }) },
+  { id: "play", label: "Play", show: (term: Term) => term.play("lantern", 1) },
+  { id: "calendar", label: "Calendar", show: (term: Term) => term.go("calendar") },
+  { id: "queue", label: "Queue", show: (term: Term) => term.go("queue") },
+  { id: "downloads", label: "Downloads", show: (term: Term) => term.go("down") },
+  { id: "sync", label: "Sync", show: (term: Term) => term.go("sync") },
+] as const;
 
-/** One download for every terminal on the page, whenever the first one starts. */
-function loadArtwork(onReady: () => void): () => void {
-  redraws.add(onReady);
-  artwork ??= Promise.resolve(
-    Art.load(() => {
-      for (const redraw of redraws) redraw();
-    }),
+const TIERS = [
+  { id: "kitty", label: "Kitty, Ghostty" },
+  { id: "cells", label: "Most terminals" },
+  { id: "text", label: "Text only" },
+] as const satisfies readonly { readonly id: TermTier; readonly label: string }[];
+
+const THEMES = [
+  { id: "sumi", label: "Dark" },
+  { id: "paper", label: "Light" },
+] as const satisfies readonly { readonly id: TermTheme; readonly label: string }[];
+
+/** Screen readers hand every key to the drawn terminal, and `say` reads its screens out. */
+const KEYS_ARE_ITS_OWN = { role: "application" } as const;
+
+function Choice<Id extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  readonly label: string;
+  readonly options: readonly { readonly id: Id; readonly label: string }[];
+  readonly value: Id;
+  readonly onChange: (id: Id) => void;
+}) {
+  return (
+    <fieldset className="stage-choice">
+      <legend>{label}</legend>
+      {options.map((option) => (
+        <button
+          key={option.id}
+          type="button"
+          aria-pressed={value === option.id}
+          onClick={() => onChange(option.id)}
+        >
+          {option.label}
+        </button>
+      ))}
+    </fieldset>
   );
-  return () => redraws.delete(onReady);
 }
 
-type StageTerminalProps = {
-  readonly label: string;
-  readonly rows: number;
-  /** `playable` takes keys and pointers; `home` is one drawn screen. */
-  readonly mode: "playable" | "home";
-  readonly tier?: TermTier;
-  readonly onReady?: (term: Term) => void;
-  readonly onSay?: (text: string) => void;
-};
-
 /**
- * The drawn terminal. Its code is only fetched as it nears the screen, and
- * until then the server-rendered prompt behind it holds the same space.
+ * Kunai, drawn in the page and ready for keys, a mouse or a thumb.
+ *
+ * Its code is fetched only as it nears the screen; until then a still prompt
+ * holds the same space.
  */
-function StageTerminal({ label, rows, mode, tier = "kitty", onReady, onSay }: StageTerminalProps) {
+export function PlayableTerminal() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const term = useRef<Term | null>(null);
-  const latest = useRef({ tier, onReady, onSay });
-
-  useEffect(() => {
-    latest.current = { tier, onReady, onSay };
-  });
+  const [said, setSaid] = useState("");
+  const [tier, setTier] = useState<TermTier>("kitty");
+  const [theme, setTheme] = useState<TermTheme>("sumi");
 
   useEffect(() => {
     const element = canvas.current;
@@ -54,23 +82,15 @@ function StageTerminal({ label, rows, mode, tier = "kitty", onReady, onSay }: St
       const [{ Term: TermClass }] = await Promise.all([import("./term"), document.fonts.ready]);
       if (gone) return;
       const made = new TermClass(element, {
-        ...fit(rows),
-        tier: latest.current.tier,
-        still: mode === "home",
+        ...fit(),
         say: (text) => {
-          if (document.activeElement === element) latest.current.onSay?.(text);
+          if (document.activeElement === element) setSaid(text);
         },
       });
       term.current = made;
-      release = loadArtwork(() => made.fresh());
-      if (mode === "home") {
-        Object.assign(made.s, { v: "home", row: 1, sel: 0 });
-        made.draw();
-      } else {
-        made.first = "orbit";
-        made.go("open");
-        latest.current.onReady?.(made);
-      }
+      release = Art.watch(() => made.fresh());
+      made.first = "orbit";
+      made.go("open");
       element.setAttribute("data-ready", "");
     };
     const near = new IntersectionObserver(
@@ -87,7 +107,7 @@ function StageTerminal({ label, rows, mode, tier = "kitty", onReady, onSay }: St
     const resize = () => {
       if (innerWidth === width) return;
       width = innerWidth;
-      term.current?.set(fit(rows));
+      term.current?.set(fit());
     };
     addEventListener("resize", resize);
     return () => {
@@ -98,89 +118,43 @@ function StageTerminal({ label, rows, mode, tier = "kitty", onReady, onSay }: St
       term.current?.destroy();
       term.current = null;
     };
-  }, [mode, rows]);
+  }, []);
 
   useEffect(() => {
-    term.current?.set({ tier });
-  }, [tier]);
+    term.current?.set({ tier, theme });
+  }, [tier, theme]);
 
-  return (
-    <div className="stage-window" data-rows={rows}>
-      <canvas
-        ref={canvas}
-        {...(mode === "playable" ? { role: "application" } : { role: "img" })}
-        aria-label={label}
-      />
-    </div>
-  );
-}
-
-export function PlayableTerminal() {
-  const term = useRef<Term | null>(null);
-  const [said, setSaid] = useState("");
-
-  const run = (action: (term: Term) => void) => () => {
+  const visit = (show: (term: Term) => void) => () => {
     if (!term.current) return;
-    action(term.current);
-    term.current.canvas.focus({ preventScroll: true });
+    show(term.current);
+    const { canvas: drawn } = term.current;
+    drawn.focus({ preventScroll: true });
+    drawn.scrollIntoView({ block: "nearest" });
   };
 
   return (
-    <div data-sky-still="">
-      <StageTerminal
-        mode="playable"
-        rows={36}
-        label="Playable preview of the Kunai terminal. Type to search, arrow keys to choose, Enter to play."
-        onReady={(made) => {
-          term.current = made;
-        }}
-        onSay={setSaid}
-      />
-      <div className="stage-try">
-        <span>Go on, type in it. Or</span>
-        <button type="button" onClick={run((t) => t.go("search", { q: "moth" }))}>
-          Search for “moth”
-        </button>
-        <button type="button" onClick={run((t) => t.play("lantern", 1))}>
-          Play Lantern Tide
-        </button>
-        <span className="stage-try__note">A preview. Its titles are invented.</span>
+    <div className="stage-try">
+      <fieldset className="stage-places" aria-label="Go to">
+        {PLACES.map((place) => (
+          <button key={place.id} type="button" onClick={visit(place.show)}>
+            {place.label}
+          </button>
+        ))}
+      </fieldset>
+      <div className="stage-window" data-theme={theme}>
+        <canvas
+          ref={canvas}
+          {...KEYS_ARE_ITS_OWN}
+          aria-label="Playable preview of Kunai. Type to search, arrow keys to choose, Enter to play."
+        />
+      </div>
+      <div className="stage-looks">
+        <Choice label="Pictures" options={TIERS} value={tier} onChange={setTier} />
+        <Choice label="Theme" options={THEMES} value={theme} onChange={setTheme} />
       </div>
       <div className="sr-only" aria-live="polite">
         {said}
       </div>
     </div>
-  );
-}
-
-const TIERS = [
-  { id: "kitty", label: "Kitty, Ghostty" },
-  { id: "cells", label: "Most terminals" },
-  { id: "text", label: "Text only" },
-] as const satisfies readonly { readonly id: TermTier; readonly label: string }[];
-
-export function TerminalTiers() {
-  const [tier, setTier] = useState<TermTier>("kitty");
-  return (
-    <>
-      <fieldset className="stage-tiers" aria-label="Terminal picture support">
-        {TIERS.map((entry) => (
-          <button
-            key={entry.id}
-            type="button"
-            aria-pressed={tier === entry.id}
-            onClick={() => setTier(entry.id)}
-          >
-            {entry.label}
-          </button>
-        ))}
-      </fieldset>
-      <StageTerminal
-        mode="home"
-        rows={32}
-        tier={tier}
-        label={`The Kunai home screen in ${TIERS.find((entry) => entry.id === tier)?.label}`}
-      />
-    </>
   );
 }
