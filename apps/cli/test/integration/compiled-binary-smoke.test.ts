@@ -81,6 +81,26 @@ describeBinary("compiled linux binary smoke", () => {
     expect(result.stdout.toString().trim()).toMatch(/^kunai \d+\.\d+\.\d+/);
   });
 
+  test("the memory guard's worker is in the binary and stops a runaway", async () => {
+    const profile = createCompiledSmokeProfile();
+    profiles.push(profile);
+    // Any real process is over a 1 MB cap, so the first sample ends it.
+    const child = Bun.spawn([GLIBC_BIN], {
+      cwd: profile.root,
+      env: {
+        PATH: process.env.PATH ?? "/usr/bin:/bin",
+        HOME: profile.root,
+        KUNAI_CONFIG_DIR: join(profile.root, "guard"),
+        TERM: "xterm-256color",
+        DO_NOT_TRACK: "1",
+        KUNAI_MEM_CAP_MB: "1",
+      },
+      terminal: { cols: 100, rows: 30 },
+    });
+    await child.exited;
+    expect(child.signalCode).toBe("SIGKILL");
+  });
+
   test.skipIf(!fullReleaseSet())(
     "dist/bin satisfies the exact 30-file release asset contract",
     () => {

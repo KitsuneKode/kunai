@@ -1488,12 +1488,12 @@ export async function startCli(argv = process.argv.slice(2)): Promise<void> {
   if (!(await prepareCliProfile(argv, FAST_PATH_SUBCOMMANDS, fastPath))) return;
   if (fastPath) return runCli(argv);
   setupSignalHandlers();
-  // Always-on memory safety net: a separate-thread watchdog that SIGKILLs a
-  // runaway even when the main event loop is jammed (the closed-terminal case).
+  // Memory safety net on its own thread: it SIGKILLs a runaway even when this loop is jammed.
   const { installMemoryWatchdog } = await import("./infra/diagnostics/memory-watchdog");
-  installMemoryWatchdog();
-  // Opt-in event-loop lag monitor for the input-stall hunt (inert unless
-  // KUNAI_LOOP_MONITOR=1). Logs main-thread jams to ./loop-monitor.log.
+  installMemoryWatchdog(
+    () => new Worker(new URL("./infra/diagnostics/memory-watchdog-worker.ts", import.meta.url)),
+  );
+  // Opt-in (KUNAI_LOOP_MONITOR=1): logs main-thread jams to ./loop-monitor.log.
   const { installEventLoopMonitor } = await import("./infra/diagnostics/event-loop-monitor");
   installEventLoopMonitor();
   // Opt-in heap profiler for the anime-mode memory-runaway hunt (inert otherwise).
