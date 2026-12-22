@@ -61,3 +61,33 @@ export function useStageArtwork(
 
   return subject ? url : undefined;
 }
+
+/** A list row keeps no poster, so the catalog is asked for one. */
+export function useTitlePoster(
+  subject: StageArtworkSubject,
+  options: { readonly online: boolean },
+): string | undefined {
+  const { titleId, titleType, posterUrl, externalIds, isAnime } = subject;
+  const cached = titleId && titleType ? peekTitleDetail(titleId, titleType)?.artwork?.poster : "";
+  const [found, setFound] = useState<{ readonly titleId: string; readonly url?: string }>();
+  const wanted = !posterUrl && !cached && options.online && titleId && titleType;
+
+  useEffect(() => {
+    if (!wanted || !titleId || !titleType || !plainTimerAllowed("decorative")) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      void fetchTitleDetail(titleId, titleType, controller.signal, { externalIds, isAnime })
+        .then((detail) => {
+          if (!controller.signal.aborted) setFound({ titleId, url: detail.artwork?.poster });
+          return undefined;
+        })
+        .catch(() => undefined);
+    }, REST_MS);
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [wanted, titleId, titleType, externalIds, isAnime]);
+
+  return posterUrl ?? (cached || (found?.titleId === titleId ? found?.url : undefined));
+}

@@ -56,6 +56,7 @@ export function SixelPosterPane({
         kitty: poster.kitty,
         repaintAfterInkRender,
         owner: ownerId,
+        measure: () => (ref.current ? measureElement(ref.current) : null),
       });
     }
     // No dependency list: a sibling's line wrap can move this pane without

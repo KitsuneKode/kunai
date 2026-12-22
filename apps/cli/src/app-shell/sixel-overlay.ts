@@ -21,6 +21,11 @@ type SixelOverlay = {
    * registration, never a survivor's.
    */
   readonly owner?: string | number;
+  /**
+   * Where the reserved pane is now. A sibling above it can grow or leave
+   * without re-rendering the pane, so its own effect never hears about the move.
+   */
+  readonly measure?: () => SixelRect | null;
 };
 
 const ESC = "\x1b";
@@ -122,7 +127,11 @@ export class SixelOverlayManager {
    * poster continuously on ConPTY.
    */
   afterInkRender(): void {
-    for (const [id, overlay] of this.desired) {
+    for (const [id, registered] of this.desired) {
+      const rect = registered.measure?.();
+      const moved = rect && rect.width > 0 && rect.height > 0 && !sameRect(rect, registered.rect);
+      const overlay = moved ? { ...registered, rect } : registered;
+      if (moved) this.desired.set(id, overlay);
       if (overlay.repaintAfterInkRender !== false) {
         this.dirty.add(id);
         this.scheduleFlush();

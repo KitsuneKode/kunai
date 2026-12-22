@@ -142,6 +142,24 @@ describe("sixel overlay placement", () => {
     expect(writes[0]).toContain("new-pixels");
   });
 
+  test("follows a pane that a sibling moved", async () => {
+    const writes: string[] = [];
+    overlayTesting.runtime.isWindows = () => false;
+    overlayTesting.runtime.write = (text) => {
+      writes.push(text);
+    };
+    const manager = new SixelOverlayManager();
+    let y = 8;
+    const measure = () => ({ x: 4, y, width: 20, height: 2 });
+    manager.register("title", { rect: measure(), sixel: "BIG", measure });
+    await nextTurn();
+    writes.length = 0;
+    y = 3;
+    manager.afterInkRender();
+    await nextTurn();
+    expect(writes.join("")).toContain("\x1b[4;5HBIG");
+  });
+
   test("draws a Kitty picture's successor before deleting it", async () => {
     const writes: string[] = [];
     overlayTesting.runtime.isWindows = () => false;

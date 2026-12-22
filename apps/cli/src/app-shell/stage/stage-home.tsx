@@ -19,6 +19,7 @@ import { usePosterPreview } from "../use-poster-preview";
 import type { HomeCard, HomePosition, HomeShelf } from "./home-shelves";
 import { StageBar, StageButton, StageTabs } from "./stage-parts";
 import { StageTitle } from "./stage-title";
+import { useTitlePoster } from "./use-stage-artwork";
 
 const POSTER_SLOTS = [
   "home-poster-0",
@@ -84,17 +85,24 @@ function HomePoster({
   rows,
   columns,
   selected,
+  online,
 }: {
   readonly card: HomeCard;
   readonly slot: KittyPlacementSlot;
   readonly rows: number;
   readonly columns: number;
   readonly selected: boolean;
+  readonly online: boolean;
 }) {
-  const { poster } = usePosterPreview(card.posterUrl, {
+  const entry = card.run.kind === "title" ? card.run.entry : undefined;
+  const posterUrl = useTitlePoster(
+    { ...card, externalIds: entry?.externalIds, isAnime: entry?.mediaKind === "anime" },
+    { online },
+  );
+  const { poster } = usePosterPreview(posterUrl, {
     rows,
     cols: columns,
-    enabled: Boolean(card.posterUrl),
+    enabled: Boolean(posterUrl),
     variant: "preview",
     // Eight sixel images repainted after every frame is a slideshow; blocks are not.
     allowSixel: false,
@@ -155,6 +163,7 @@ export function StageHome({
   width,
   rows,
   posters,
+  online,
   active,
   onSelect,
   onRun,
@@ -167,6 +176,7 @@ export function StageHome({
   readonly rows: number;
   /** The terminal can show artwork; otherwise cards are rows of text. */
   readonly posters: boolean;
+  readonly online: boolean;
   readonly active: boolean;
   readonly onSelect: (position: HomePosition) => void;
   readonly onRun: (card: HomeCard) => void;
@@ -249,6 +259,7 @@ export function StageHome({
                     rows={posterRows}
                     columns={posterColumns}
                     selected={selected}
+                    online={online}
                   />
                 ) : (
                   <CardRow card={item} selected={selected} width={width} />

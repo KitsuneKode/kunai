@@ -52,7 +52,9 @@ export function toResultRow(option: BrowseShellOption<unknown>): ResultRow {
     kind,
     tint,
     facts: [
-      ...rest.filter((fact) => fact !== value.year && fact !== "[wl]"),
+      ...rest
+        .filter((fact) => fact !== value.year && fact !== "[wl]")
+        .map((fact) => fact.replace(/^(\d+(?:\.\d)?)\/10 TMDB$/, "★ $1")),
       option.previewBadge === "wl" ? "Saved" : undefined,
     ]
       .filter((fact): fact is string => Boolean(fact))
@@ -87,9 +89,11 @@ function ResultLine({
   const ground = selected && !plain ? palette.surfaceActive : undefined;
   const pad = nameWidth - measureColumns(title) - (original ? measureColumns(original) + 2 : 0);
   return (
-    <Box flexDirection="column" marginBottom={gap ? 1 : 0}>
+    <Box flexDirection="column" flexShrink={0} marginBottom={gap ? 1 : 0}>
       <Box width={width} backgroundColor={ground}>
-        <Text color={palette.accent}>{mark}</Text>
+        <Box flexShrink={0}>
+          <Text color={palette.accent}>{mark}</Text>
+        </Box>
         <Text wrap="truncate" color={palette.muted}>
           <Text bold color={palette.text}>
             {title}
@@ -100,7 +104,9 @@ function ResultLine({
         </Text>
       </Box>
       <Box width={width} backgroundColor={ground}>
-        <Text color={palette.accent}>{mark}</Text>
+        <Box flexShrink={0}>
+          <Text color={palette.accent}>{mark}</Text>
+        </Box>
         <Text wrap="truncate" color={palette.textDim}>
           <Text color={contentTintColor(row.tint)}>{row.kind}</Text>
           {row.facts ? `  ${row.facts}` : ""}
@@ -160,7 +166,7 @@ export function StageResults<T>({
     .join(", ");
 
   return (
-    <Box flexGrow={1} justifyContent="space-between">
+    <Box flexGrow={1} justifyContent="space-between" overflow="hidden">
       <Box flexDirection="column" width={listWidth} flexShrink={0}>
         {plain ? (
           <Text>{`Results list, ${selectedIndex + 1} of ${total}${listFocused ? "" : ", search focused"}`}</Text>
@@ -175,6 +181,7 @@ export function StageResults<T>({
               onWheel={onWheel}
               onHover={() => onRowHover(index)}
               onClick={() => onRowClick(index)}
+              flexShrink={0}
             >
               <ResultLine
                 row={toResultRow(option)}

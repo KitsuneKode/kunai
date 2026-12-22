@@ -45,7 +45,7 @@ const SHADES = {
         [1, 1],
       ],
     },
-    top: { to: 0.16, cover: 0.75 },
+    top: { to: 0.2, cover: 0.95 },
   },
   title: {
     left: {
@@ -64,7 +64,7 @@ const SHADES = {
         [1, 1],
       ],
     },
-    top: { to: 0.16, cover: 0.75 },
+    top: { to: 0.2, cover: 0.95 },
   },
   results: {
     left: {
@@ -84,7 +84,7 @@ const SHADES = {
         [1, 0.96],
       ],
     },
-    top: { to: 0.12, cover: 0.6 },
+    top: { to: 0.2, cover: 0.9 },
   },
   heavy: {
     flat: 0.62,

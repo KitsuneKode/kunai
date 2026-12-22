@@ -82,9 +82,10 @@ export function StageTitle({
       sixelOverlayManager.unregister(OVERLAY_ID);
       return;
     }
-    const rect = measureElement(ref.current);
-    if (rect.width <= 0 || rect.height <= 0) return;
-    sixelOverlayManager.register(OVERLAY_ID, { rect, sixel: sequence });
+    const measure = () => (ref.current ? measureElement(ref.current) : null);
+    const rect = measure();
+    if (!rect || rect.width <= 0 || rect.height <= 0) return;
+    sixelOverlayManager.register(OVERLAY_ID, { rect, sixel: sequence, measure });
     // No dependency list: a sibling can move this row without changing its props.
   });
 

@@ -1,6 +1,7 @@
 import { catalogBackdropArtwork } from "@/domain/catalog/resolve-catalog-poster-url";
 import { stripHtml } from "@/domain/catalog/strip-html";
 import { anilistCatalogStructure } from "@/domain/media/anilist-format";
+import { clipProse } from "@/domain/text-display";
 import type { SearchResult, ShellMode, TitleAlias } from "@/domain/types";
 import { createCacheGenerationGate } from "@/infra/concurrency/cache-generation";
 import type { CacheGenerationToken } from "@/infra/concurrency/cache-generation";
@@ -541,9 +542,7 @@ async function loadTmdbDiscoveryList(signal?: AbortSignal): Promise<SearchResult
   if (!data || !Array.isArray(data.results)) {
     throw new DiscoveryUnavailableError("TMDB trending", "malformed payload");
   }
-  const rawResults = data.results;
-
-  return rawResults
+  return data.results
     .map(readRecord)
     .filter((record) => record.media_type === "movie" || record.media_type === "tv")
     .slice(0, 12)
@@ -556,7 +555,7 @@ async function loadTmdbDiscoveryList(signal?: AbortSignal): Promise<SearchResult
         year:
           (readString(record.release_date) || readString(record.first_air_date)).split("-")[0] ||
           "?",
-        overview: readString(record.overview).slice(0, 240),
+        overview: clipProse(readString(record.overview)),
         posterPath: readString(record.poster_path) || null,
         posterSource: readString(record.poster_path) ? "TMDB" : undefined,
         artwork: catalogBackdropArtwork(readString(record.backdrop_path)),
@@ -590,8 +589,7 @@ async function loadTmdbSurpriseList(
   if (!data || !Array.isArray(data.results)) {
     throw new DiscoveryUnavailableError("TMDB surprise", "malformed payload");
   }
-  const rawResults = data.results;
-  return rawResults
+  return data.results
     .map(readRecord)
     .filter((record) => record.id !== null && record.id !== undefined)
     .slice(0, 20)
@@ -605,7 +603,7 @@ async function loadTmdbSurpriseList(
         year:
           (readString(record.release_date) || readString(record.first_air_date)).split("-")[0] ||
           "?",
-        overview: readString(record.overview).slice(0, 240),
+        overview: clipProse(readString(record.overview)),
         posterPath,
         posterSource: posterPath ? "TMDB" : undefined,
         artwork: catalogBackdropArtwork(readString(record.backdrop_path)),
@@ -823,7 +821,7 @@ function anilistMediaToSearchResult(media: AniListDiscoveryMedia): SearchResult 
     title,
     titleAliases: aliases,
     year: media.startDate?.year ? String(media.startDate.year) : "",
-    overview: stripHtml(media.description ?? "").slice(0, 240),
+    overview: clipProse(stripHtml(media.description ?? "")),
     posterPath,
     posterSource: posterPath ? "AniList" : undefined,
     artwork: catalogBackdropArtwork(media.bannerImage),

@@ -8,6 +8,7 @@
 
 import { stripHtml } from "@/domain/catalog/strip-html";
 import { anilistCatalogStructure } from "@/domain/media/anilist-format";
+import { clipProse } from "@/domain/text-display";
 import type { SearchResult, TitleAlias } from "@/domain/types";
 import { withTimeoutSignal } from "@/infra/abort/timeout-signal";
 import { fetchArmIdGraph, type ArmIdGraph } from "@/services/catalog/arm-client";
@@ -108,7 +109,7 @@ export function jikanAnimeToSearchResult(
     title,
     titleAliases: aliases,
     year: year ? String(year) : "",
-    overview: stripHtml(anime.synopsis ?? "").slice(0, 240),
+    overview: clipProse(stripHtml(anime.synopsis ?? "")),
     posterPath,
     posterSource: posterPath ? "MyAnimeList" : undefined,
     metadataSource: "MyAnimeList trending (Jikan)",

@@ -251,8 +251,7 @@ export function BrowseShell<T>({
     zen: settings?.zenMode,
   });
   const [query, setQueryState] = useState(() => queryDraft?.value ?? initialQuery ?? "");
-  // Keys can arrive faster than React paints; Enter has to see the text typed
-  // just before it.
+  // Enter has to see keys that arrived before React painted them.
   const queryRef = useRef(query);
   const setQuery = useCallback(
     (nextQuery: string) => {
@@ -2281,6 +2280,7 @@ export function BrowseShell<T>({
         width={stageWidth}
         rows={stageRows - 5}
         posters={homePosters}
+        online={!offlineMode.active}
         active={pointerActive}
         onSelect={setHomePosition}
         onRun={runHomeCard}

@@ -134,3 +134,12 @@ export function getWindowStart(selectedIndex: number, total: number, windowSize:
 export function countLabel(count: number, singular: string, plural = `${singular}s`): string {
   return `${count} ${count === 1 ? singular : plural}`;
 }
+
+/** Prose cut to `max` characters at the end of a word. */
+export function clipProse(text: string, max = 280): string {
+  const clean = text.trim();
+  if (clean.length <= max) return clean;
+  const cut = clean.slice(0, max - 1);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > max / 2 ? cut.slice(0, space) : cut).replace(/[\s,;:.–—-]+$/, "")}${ELLIPSIS}`;
+}
