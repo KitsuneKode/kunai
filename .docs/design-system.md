@@ -23,7 +23,7 @@ Do not duplicate raw hex anywhere else. New code references semantic palette nam
 
 Users pick a theme in **Settings › General**, set `"theme"` in `config.json`, or override per run with `KUNAI_THEME`. Themes only recolor surfaces — the rules below (THE ONE RULE, semantic roles, Stats-only type hues) hold in every palette, so a theme is a palette swap, not a design fork.
 
-- Selection comes from `KitsuneConfig.theme` (`@kunai/config`); the registry in `@kunai/design` is the validator, unknown names fall back to `ember-dusk`.
+- Selection comes from `KitsuneConfig.theme` (`@kunai/config`); the registry in `@kunai/design` is the validator, unknown names fall back to `sumi-sakura`.
 - `sumi-sakura` is the terminal translation of the website's Sumi & Sakura skin: neutral ink-stone surfaces, paper-white text, the same sakura accent, and no plum cast. It is still a palette swap, not a separate layout or typography system.
 - Degradation is palette-aware: Ember Dusk keeps its curated 256/16 fallback table; other themes quantize to nearest xterm-256 / ANSI name so a themed accent never leaks brand rose onto a degraded terminal.
 - Adding a token in `tokens.ts` makes every palette that lacks it a compile error — `ThemePalette` derives from `TokenName`.
