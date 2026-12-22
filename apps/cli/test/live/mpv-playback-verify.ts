@@ -17,8 +17,9 @@ import { join } from "node:path";
 
 import { createPrivateTempDir } from "@/infra/fs/temp-dir";
 import { scrubbedChildEnv } from "@/infra/os/child-env";
-import { isYoutubeWatchUrl } from "@/infra/player/mpv-playback-url";
+import { isLocalHlsManifestPlaybackUrl, isYoutubeWatchUrl } from "@/infra/player/mpv-playback-url";
 import {
+  LOCAL_HLS_DEMUXER_LAVF_OPTIONS,
   normalizeStreamHttpHeaders,
   shouldDisableMpvTlsVerify,
 } from "@/infra/player/mpv-stream-http-headers";
@@ -108,6 +109,9 @@ export function buildMpvPlaybackRequest(input: PlaybackInput, png?: PngOutput) {
     "--ao=null",
     `--frames=${png ? 1 : frames}`,
     "--cache=yes",
+    ...(isLocalHlsManifestPlaybackUrl(input.url)
+      ? [`--demuxer-lavf-o=${LOCAL_HLS_DEMUXER_LAVF_OPTIONS}`]
+      : []),
   ];
   if (png) {
     // Avoid the opening fade without downloading ten seconds on non-seekable relays.

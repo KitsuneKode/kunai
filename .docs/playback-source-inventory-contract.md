@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-11-25T20:14:06Z"
+lastReviewed: "2026-12-23"
 ---
 
 # Playback Source Inventory Contract
@@ -398,10 +398,21 @@ remain file-local observations rather than saved language preferences.
 
 ## Local manifest materialization
 
-Some streams reach mpv as a local file instead of their URL: an HLS playlist
-whose CDN uses host-root segment paths mpv's partial read mishandles
+Some streams reach mpv as a local file instead of their URL: a finished HLS
+playlist, which Kunai has already downloaded to check it
 (`services/playback/hls-manifest-materializer.ts`), and AllManga Ak's deferred
 DASH pair written as an MPD (`services/playback/deferred-media-materializer.ts`).
+A live playlist, or one a relay must fetch, stays remote.
+
+A master playlist is also cut down first (`quickStartHlsMaster` in
+`packages/providers/src/shared/hls-quick-start.ts`), because FFmpeg opens every
+quality and every audio track in it, one after another, before the first frame.
+What stays: the highest bandwidth, which mpv picks anyway, and the default
+audio, the language asked for, Japanese and English. All audio stays when there
+are two tracks or fewer, or when the language asked for is not named. The full
+list is used when that one quality is dead or live. Measured on Linux on
+2026-12-23 with Frieren: KickAssAnime 21.7 s to 8 s, AniZone 5.3 s to 3.1 s.
+
 The file is local; what it names is not, so two rules hold:
 
 - Every reference is made absolute against the URL the playlist was finally

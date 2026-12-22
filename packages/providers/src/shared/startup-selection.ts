@@ -1,4 +1,9 @@
-import type { ProviderSelectionDecision, StartupPriority, StreamCandidate } from "@kunai/types";
+import type {
+  ProviderResolveInput,
+  ProviderSelectionDecision,
+  StartupPriority,
+  StreamCandidate,
+} from "@kunai/types";
 
 export const BALANCED_QUALITY_WAIT_BUDGET_MS = 1_000;
 export const QUALITY_FIRST_WAIT_BUDGET_MS = 4_000;
@@ -195,4 +200,24 @@ export function selectReadyStream(
       enrichmentLane: startupPriority === "quality-first" ? "optional-foreground" : "required",
     },
   };
+}
+
+/** `selectReadyStream` for a request: best quality first, unless speed was asked for. */
+export function selectRequestedStream(
+  streams: readonly StreamCandidate[],
+  input: Pick<
+    ProviderResolveInput,
+    "startupPriority" | "qualityPreference" | "preferredStreamId" | "preferredSourceId"
+  >,
+): ReturnType<typeof selectReadyStream> {
+  const ranked =
+    input.startupPriority === "fast"
+      ? streams
+      : [...streams].sort((a, b) => (b.qualityRank ?? 0) - (a.qualityRank ?? 0));
+  return selectReadyStream(ranked, {
+    startupPriority: input.startupPriority,
+    qualityPreference: input.qualityPreference,
+    preferredStreamId: input.preferredStreamId,
+    preferredSourceId: input.preferredSourceId,
+  });
 }

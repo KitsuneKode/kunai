@@ -53,7 +53,7 @@ import {
   qualityRankFromLabel,
   streamPresentationFields,
 } from "../shared/source-inventory";
-import { selectReadyStream } from "../shared/startup-selection";
+import { selectRequestedStream } from "../shared/startup-selection";
 import { inferSubtitleFormat, normalizeIsoLanguageCode } from "../shared/subtitle-helpers";
 import { trimTrailingSlashes } from "../shared/trim-trailing-slashes";
 import { CHROME_124_USER_AGENT as USER_AGENT } from "../shared/user-agent";
@@ -288,6 +288,7 @@ type MovyResolvedCandidate = {
   readonly variants: readonly ProviderVariantCandidate[];
   readonly subtitles: readonly SubtitleCandidate[];
   readonly candidateGateStream: StreamCandidate;
+  readonly candidateGateVerified: boolean;
 };
 
 async function resolveMovyLaneCandidate({
@@ -299,6 +300,8 @@ async function resolveMovyLaneCandidate({
   tmdbId,
   signal,
   gateTimeoutMs,
+  input,
+  lookUpSubtitles,
 }: {
   readonly candidate: ProviderCycleCandidate;
   readonly lane: MovyLane;
@@ -308,6 +311,8 @@ async function resolveMovyLaneCandidate({
   readonly tmdbId: number;
   readonly signal?: AbortSignal;
   readonly gateTimeoutMs: number;
+  readonly input: ProviderResolveInput;
+  readonly lookUpSubtitles: () => Promise<readonly SubtitleCandidate[]>;
 }): Promise<MovyResolvedCandidate> {
   const sourceId = candidate.sourceId ?? providerInventorySourceId(MOVY_PROVIDER_ID, lane);
   const displayLabel = `Movy ${lane}`;
@@ -471,13 +476,26 @@ async function resolveMovyLaneCandidate({
     });
   }
 
+  if (streams.length === 0) {
+    throw createProviderCycleFailureError(candidate, {
+      failureClass: "candidate-empty",
+      message: `Movy lane ${lane} returned only dead playlists`,
+      retryable: true,
+      at: context.now(),
+    });
+  }
+  // The lookup and the probe wait on different hosts, so they run together.
+  if (subtitles.length === 0) void lookUpSubtitles();
+
   // Probe before accepting the lane: a lane payload can carry dead mirrors
   // (the status sweep caught a Denver source answering 404), and reporting it
   // unprobed is the videasy failure shape — success claimed for a stream that
   // cannot play. The gate only rejects on a definitive refusal; a slow or
-  // non-committal host still ships.
+  // non-committal host still ships. The stream about to be played goes first,
+  // so its proof also serves the final gate.
+  const { selected, ordered } = selectRequestedStream(streams, input);
   const selection = await selectVerifiedStream({
-    streams,
+    streams: [selected, ...ordered.filter((stream) => stream !== selected)],
     context,
     signal,
     timeoutMs: gateTimeoutMs,
@@ -505,6 +523,7 @@ async function resolveMovyLaneCandidate({
     variants: gatedVariants,
     subtitles: [...new Map(subtitles.map((subtitle) => [subtitle.url, subtitle])).values()],
     candidateGateStream: selection.stream,
+    candidateGateVerified: selection.verified,
   };
 }
 
@@ -595,6 +614,7 @@ export async function resolveMovyDirect(
     });
   }
 
+  const mediaKind = input.mediaKind;
   const startedAt = context.now();
   const events: ProviderTraceEvent[] = [];
   const failures: ProviderFailure[] = [];
@@ -644,6 +664,18 @@ export async function resolveMovyDirect(
   );
   const gateTimeoutMs = resolveGateBudgetMs(candidateTimeoutMs);
 
+  let sidecarSubtitles: Promise<readonly SubtitleCandidate[]> | undefined;
+  const lookUpSubtitles = () =>
+    (sidecarSubtitles ??= enrichVdrkSubtitleCandidates({
+      existing: [],
+      providerId: MOVY_PROVIDER_ID,
+      mediaKind,
+      tmdbId,
+      season,
+      episode,
+      context,
+    }));
+
   const cycleResult = await runProviderCycle({
     providerId: MOVY_PROVIDER_ID,
     candidates: cycleCandidates,
@@ -675,6 +707,8 @@ export async function resolveMovyDirect(
           // socket until TCP timeout.
           signal: candidateContext.signal,
           gateTimeoutMs,
+          input,
+          lookUpSubtitles,
         });
       } catch (error) {
         // resolveMovyLaneCandidate already classifies its own failures (e.g.
@@ -777,19 +811,14 @@ export async function resolveMovyDirect(
     subtitles,
     provider: laneUsed,
     candidateGateStream,
+    candidateGateVerified,
   } = cycleResult.selected;
   const streams = [...selectedStreams];
   const variants = [...selectedVariants];
   streams.sort((a, b) => (b.qualityRank || 0) - (a.qualityRank || 0));
   variants.sort((a, b) => (b.qualityRank || 0) - (a.qualityRank || 0));
 
-  const selectableStreams = input.startupPriority === "fast" ? selectedStreams : streams;
-  const selection = selectReadyStream(selectableStreams, {
-    startupPriority: input.startupPriority,
-    qualityPreference: input.qualityPreference,
-    preferredStreamId: input.preferredStreamId,
-    preferredSourceId: input.preferredSourceId,
-  });
+  const selection = selectRequestedStream(selectedStreams, input);
 
   // Resolve gate: the chosen stream is probed with its own headers before any
   // success is reported. URL-scoped refusals leave sibling rungs eligible, and
@@ -799,6 +828,7 @@ export async function resolveMovyDirect(
     selected: selection.selected,
     selectableStreams: selection.ordered,
     candidateGateStream,
+    candidateGateVerified,
     context,
     signal: context.signal,
     timeoutMs: gateTimeoutMs,
@@ -832,16 +862,13 @@ export async function resolveMovyDirect(
 
   const selectedStream = gated.stream;
   const shippedStreams = dropRefusedStreams(streams, gated.refusals);
-  const enrichedSubtitles = await enrichVdrkSubtitleCandidates({
-    existing: subtitles,
-    providerId: MOVY_PROVIDER_ID,
-    sourceId: selectedStream.sourceId,
-    mediaKind: input.mediaKind,
-    tmdbId,
-    season,
-    episode,
-    context,
-  });
+  const enrichedSubtitles =
+    subtitles.length > 0
+      ? subtitles
+      : (await lookUpSubtitles()).map((subtitle) => ({
+          ...subtitle,
+          sourceId: selectedStream.sourceId,
+        }));
   const selectedSource = {
     ...createSourceCandidateFromStream({
       providerId: MOVY_PROVIDER_ID,

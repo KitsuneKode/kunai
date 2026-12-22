@@ -8,7 +8,10 @@ import { streamNeedsHlsRelay } from "@/infra/player/hls-relay";
 import {
   absolutizeHlsManifest,
   fetchGuardedStreamTarget,
+  isHlsMasterPlaylist,
   isHlsPlaylistUrl,
+  quickStartHlsMaster,
+  resolveHlsPlaylistUrl,
   shouldMaterializeHlsManifest,
 } from "@kunai/providers";
 
@@ -18,6 +21,8 @@ export type MaterializedHlsManifest = {
 };
 
 const HLS_FETCH_TIMEOUT_MS = 30_000;
+/** A slower answer than this costs more than the shorter playlist saves. */
+const QUICK_START_CHECK_TIMEOUT_MS = 5_000;
 /** Manifests are kilobytes; a body past this is a hostile or broken endpoint. */
 const MAX_MANIFEST_BYTES = 2 * 1024 * 1024;
 
@@ -30,7 +35,9 @@ export {
 
 /**
  * Why materialization was skipped. Materializing is an optimization (rewrite
- * host-root segment paths so ffmpeg/mpv parses large playlists). Transport
+ * host-root segment paths so ffmpeg/mpv parses large playlists, drop the
+ * qualities and languages ffmpeg would open before the first frame, and save
+ * mpv a second download of a list already in hand). Transport
  * failures fall through because mpv may negotiate them differently, while a
  * terminal HTTP response is surfaced to the player boundary so it can reject a
  * known-dead URL before opening a black player window.
@@ -51,9 +58,10 @@ export async function materializeHlsManifestForPlayback(
   stream: StreamInfo,
   onSkipped?: (reason: HlsMaterializeSkipReason, detail?: string, httpStatus?: number) => void,
   callerSignal?: AbortSignal,
+  audioPreference?: string,
 ): Promise<MaterializedHlsManifest | null> {
   const manifestUrl = stream.url;
-  if (!manifestUrl?.startsWith("http") || !isHlsPlaylistUrl(manifestUrl)) {
+  if (!manifestUrl?.startsWith("http") || !isHlsStream(stream)) {
     onSkipped?.("not-hls");
     return null;
   }
@@ -118,14 +126,25 @@ export async function materializeHlsManifestForPlayback(
     deadline.release();
   }
 
-  if (!shouldMaterializeHlsManifest(manifestUrl, manifestText)) {
+  const quickStart = await checkedQuickStart(
+    manifestText,
+    manifestBaseUrl,
+    headers,
+    audioPreference,
+    callerSignal,
+  );
+  if (
+    !quickStart &&
+    !isCompletePlaylist(manifestText) &&
+    !shouldMaterializeHlsManifest(manifestUrl, manifestText)
+  ) {
     onSkipped?.("not-needed");
     return null;
   }
 
   const dir = await createPrivateTempDir("hls");
   const playlistPath = join(dir, "playlist.m3u8");
-  const absolutized = absolutizeHlsManifest(manifestText, manifestBaseUrl);
+  const absolutized = absolutizeHlsManifest(quickStart ?? manifestText, manifestBaseUrl);
   // Signed CDN URLs land in this file — keep it owner-only like the mpv IPC
   // socket dir, not world-readable in a shared tmp.
   await writeFile(playlistPath, absolutized, { encoding: "utf8", mode: 0o600 });
@@ -140,6 +159,61 @@ export async function materializeHlsManifestForPlayback(
     },
   };
 }
+
+/** A list that will not change, so mpv need not download it a second time. */
+function isCompletePlaylist(manifestText: string): boolean {
+  return (
+    manifestText.trimStart().startsWith("#EXTM3U") &&
+    (manifestText.includes("#EXT-X-ENDLIST") || isHlsMasterPlaylist(manifestText))
+  );
+}
+
+/** Many sources serve playlists from addresses with no `.m3u8`, and say so. */
+function isHlsStream(stream: StreamInfo): boolean {
+  return (
+    isHlsPlaylistUrl(stream.url) ||
+    stream.providerResolveResult?.streams.some(
+      (candidate) => candidate.url === stream.url && candidate.protocol === "hls",
+    ) === true
+  );
+}
+
+/**
+ * The shorter master, once its one quality is known to answer. With the full
+ * list ffmpeg skips a dead quality and plays another, so a dead or live one
+ * keeps the full list.
+ */
+async function checkedQuickStart(
+  manifestText: string,
+  manifestBaseUrl: string,
+  headers: Record<string, string>,
+  audioPreference: string | undefined,
+  callerSignal: AbortSignal | undefined,
+): Promise<string | null> {
+  const master = quickStartHlsMaster(manifestText, audioPreference);
+  if (!master) return null;
+  const deadline = createDeadlineSignal(callerSignal, QUICK_START_CHECK_TIMEOUT_MS);
+  try {
+    const outcome = await fetchGuardedStreamTarget({
+      fetchImpl: fetch,
+      url: resolveHlsPlaylistUrl(manifestBaseUrl, master.variantUri),
+      init: { headers: { accept: "*/*", ...headers } },
+      signal: deadline.signal,
+    });
+    if (outcome.kind !== "response") return null;
+    if (!outcome.response.ok) {
+      await outcome.response.body?.cancel().catch(() => undefined);
+      return null;
+    }
+    const variant = await readBodyCapped(outcome.response);
+    return variant?.includes("#EXT-X-ENDLIST") ? master.text : null;
+  } catch {
+    return null;
+  } finally {
+    deadline.release();
+  }
+}
+
 async function readBodyCapped(response: Response): Promise<string | null> {
   const body = response.body;
   if (!body) return null;
