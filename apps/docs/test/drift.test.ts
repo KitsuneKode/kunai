@@ -33,6 +33,7 @@ const MODULE_TO_ID: Record<string, string> = {
   kickassanimeProviderModule: "kickassanime",
   miruroProviderModule: "miruro",
   anilightProviderModule: "anilight",
+  anizoneProviderModule: "anizone",
   anidapProviderModule: "anidap",
   youtubeProviderModule: "youtube",
 };
