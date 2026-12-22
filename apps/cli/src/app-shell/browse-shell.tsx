@@ -2578,6 +2578,7 @@ export function BrowseShell<T>({
                 title:
                   emptyMessage || "Search for a title — or try /trending to see what's popular",
                 detail: firstRun.browseEmptyDetail(mode, emptyMessage),
+                suppressCompanion: Boolean(idleReturnLoopModel?.rows.length),
               }}
               width={Math.min(innerWidth, 72)}
             />

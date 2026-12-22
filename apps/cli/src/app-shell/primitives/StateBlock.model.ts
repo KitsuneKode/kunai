@@ -8,6 +8,8 @@ export type StateBlockModel = {
   readonly title: string;
   readonly detail?: string;
   readonly actions?: readonly ActionRowModel[];
+  /** Suppress the companion voice line (e.g. when sibling rows are shown below). */
+  readonly suppressCompanion?: boolean;
 };
 
 export function getStateBlockGlyph(kind: StateBlockKind): string {
