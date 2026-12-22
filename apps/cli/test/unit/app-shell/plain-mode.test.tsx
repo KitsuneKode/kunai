@@ -541,7 +541,11 @@ describe("plain / screen-reader rendering across every shell surface", () => {
           selectedIndex={0}
           rows={[{ id: "retry", label: "Retry", detail: "Try again", shortcut: "r" }]}
         />
-        <ErrorShell message="No playable source found" onResolve={() => {}} />
+        <ErrorShell
+          view={{ headline: "No source has this right now", actions: ["retry", "back"] }}
+          details={[]}
+          onResolve={() => {}}
+        />
       </Box>,
       { columns: 100, rows: 45 },
     );
@@ -555,7 +559,7 @@ describe("plain / screen-reader rendering across every shell surface", () => {
     expect(overlayFrame).toContain("[selected] VidLink");
     expect(overlayFrame).toContain("[selected] /settings — Open preferences");
     expect(overlayFrame).toContain("[selected] Retry");
-    expect(overlayFrame).toContain("No playable source found");
+    expect(overlayFrame).toContain("No source has this right now");
   });
 
   test("help and the full-screen pages are one column of words", () => {
@@ -675,9 +679,9 @@ describe("plain / screen-reader rendering across every shell surface", () => {
 
     expect(frame).not.toMatch(DECORATIVE_NOISE);
     expect(frame).toContain("Buffering");
-    expect(frame).toContain("Next: S01E02");
+    expect(frame).toContain("Next: Episode 2");
     expect(frame).toContain("Warning: Stream stalled");
-    expect(frame).toContain("Next: S01E03");
+    expect(frame).toContain("Next: Episode 3");
     expect(frame).toContain("Verdict");
     expect(frame).not.toContain("───");
     expect(frame).toContain("[downloading]");
@@ -725,11 +729,10 @@ describe("plain / screen-reader rendering across every shell surface", () => {
       { columns: 140, rows: 40 },
     );
 
-    expect(frame).toContain("Next: S01E02");
+    expect(frame).toContain("Next: Episode 2");
     expect(frame).toContain("Next: Aftershow");
     expect(frame).toContain("Live\n");
     expect(frame).toContain("in favorites");
-    expect(frame).toContain("S01E02");
     expect(frame).not.toContain("QX");
     expect(frame).not.toMatch(PLAIN_MODE_GLYPHS);
   });
@@ -1131,7 +1134,7 @@ describe("plain mode glyph guard", () => {
       const libraryFrame = await libraryShelfFrames(columns);
       const frame = [staticFrame, downloadFrame, libraryFrame].join("\n");
 
-      expect(frame).toContain("Next: S01E02");
+      expect(frame).toContain("Next: Episode 2");
       expect(frame).toContain("in favorites");
       expect(frame).toContain("[expanded]");
       expect(frame).toContain("[collapsed]");

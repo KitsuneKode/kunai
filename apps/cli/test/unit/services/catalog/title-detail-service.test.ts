@@ -614,7 +614,7 @@ describe("TitleDetailService — graceful degradation", () => {
     const detail = await fetchTitleDetail("tmdb:1", "movie");
     expect(detail.id).toBe("tmdb:1");
     expect(detail.type).toBe("movie");
-    expect(detail.title).toBe("Unknown");
+    expect(detail.title).toBe("");
 
     restore();
   });
@@ -635,7 +635,7 @@ describe("TitleDetailService — graceful degradation", () => {
     });
 
     const degraded = await fetchTitleDetail("tmdb:701", "movie");
-    expect(degraded.title).toBe("Unknown");
+    expect(degraded.title).toBe("");
     expect(peekTitleDetail("tmdb:701", "movie")).toBeUndefined();
 
     // Clear TMDB proxy host breaker state, then verify the next call succeeds
@@ -650,7 +650,7 @@ describe("TitleDetailService — graceful degradation", () => {
     const abortController = new AbortController();
     abortController.abort();
     const aborted = await fetchTitleDetail("tmdb:702", "movie", abortController.signal);
-    expect(aborted.title).toBe("Unknown");
+    expect(aborted.title).toBe("");
     expect(peekTitleDetail("tmdb:702", "movie")).toBeUndefined();
 
     restore();

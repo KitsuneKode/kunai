@@ -53,8 +53,8 @@ describe("playback failover copy", () => {
       tone: "warn",
     });
     expect(failoverBannerCopy(mid)).toEqual({
-      headline: "Switching from VidKing to Rivestream",
-      detail: "Holding position at 14:22",
+      headline: "VidKing didn't work. Trying Rivestream.",
+      detail: "Starts again at 14:22",
     });
   });
 

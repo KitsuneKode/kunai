@@ -164,7 +164,7 @@ export async function fetchTitleDetail(
   const resolved = await resolveTitleDetail(id, type, signal, hints);
   const detail = resolved.detail;
   // A detail built while a catalog was unreachable, rate-limited, or aborted
-  // produces an empty placeholder ("Unknown") with no contributing sources;
+  // produces an empty placeholder with no contributing sources;
   // caching it would hide the title's metadata for the full TTL after recovery.
   // A transient failure of either catalog, or of an undated-season check, is
   // the same kind of hole: the other title's failure must not count here.
@@ -310,8 +310,8 @@ function mergeDetails(
   // Prefer AniList title for anime, TMDB title for everything else
   const title =
     artworkKind === "anime"
-      ? (anilist?.title ?? tmdb?.title ?? "Unknown")
-      : (tmdb?.title ?? anilist?.title ?? "Unknown");
+      ? (anilist?.title ?? tmdb?.title ?? "")
+      : (tmdb?.title ?? anilist?.title ?? "");
 
   const synopsis =
     artworkKind === "anime"

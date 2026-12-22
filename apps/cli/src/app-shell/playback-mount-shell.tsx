@@ -15,6 +15,7 @@ import {
   showsEpisodeLabel,
 } from "@/domain/media/content-kind";
 import type { MediaItemIdentity } from "@/domain/media/media-item-identity";
+import { spokenSeasonEpisode } from "@/domain/media/spoken-episode";
 import { isPlaybackFailureClass } from "@/domain/playback/playback-failure-class";
 import {
   describePlaybackStatsSnapshot,
@@ -421,10 +422,9 @@ export function PlaybackRootContent(input: PlaybackRootContentInput) {
 }
 
 export function buildPlaybackSubtitleLine(state: SessionState): string | undefined {
-  return state.currentEpisode && showsEpisodeLabel(state.currentTitle)
-    ? `S${String(state.currentEpisode.season).padStart(2, "0")}E${String(
-        state.currentEpisode.episode,
-      ).padStart(2, "0")}`
+  const { currentEpisode, currentTitle } = state;
+  return currentEpisode && showsEpisodeLabel(currentTitle)
+    ? spokenSeasonEpisode(currentEpisode.season, currentEpisode.episode)
     : undefined;
 }
 

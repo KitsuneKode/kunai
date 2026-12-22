@@ -145,10 +145,8 @@ export function buildLoadingFooterActions(state: LoadingShellState): readonly Fo
   return [
     ...(state.cancellable
       ? [
-          footerActionFromBinding("player-stop", "quit", bindings, {
-            label: "cancel",
-            primary: true,
-          }),
+          // Esc cancels everywhere else, so it is the key to name. q still works.
+          { key: "Esc", label: "cancel", action: "quit", primary: true } as const,
         ]
       : []),
     ...(state.commands?.some((command) => command.id === "provider")

@@ -72,6 +72,10 @@ const NON_ANIMATION_INTERVAL_FILES: ReadonlyMap<string, string> = new Map([
   ],
   ["apps/cli/src/app-shell/browse-shell.tsx", "action-feedback and search debounce timers"],
   [
+    "apps/cli/src/app-shell/stage/stage-backdrop.tsx",
+    "one-shot handover before an unclaimed picture is dropped",
+  ],
+  [
     "apps/cli/src/app-shell/mouse/mouse-stdin.ts",
     "coalesce a partial mouse report, not a frame animation",
   ],

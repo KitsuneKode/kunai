@@ -442,7 +442,7 @@ export const LoadingShell = React.memo(function LoadingShell({
           rows={stageRows}
           favorite={isFavorite?.() ?? false}
           poster={poster}
-          trouble={playbackTroubleActive ? (loadingIssue ?? "Stream stalled") : null}
+          trouble={playbackTroubleActive ? (loadingIssue ?? "The stream stopped") : null}
           canSkip={
             Boolean(onSkipSegment) &&
             (state.playerCapabilities ?? MANAGED_MPV_CAPABILITIES).autoSkip

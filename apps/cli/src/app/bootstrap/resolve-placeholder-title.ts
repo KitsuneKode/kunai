@@ -3,6 +3,7 @@ import { isCatalogAddressableTitleId, type TitleDetail } from "@/domain/catalog/
 import type { ContentType, TitleInfo } from "@/domain/types";
 import type { TitleDetailHints } from "@/services/catalog/TitleDetailService";
 import { isPlaceholderTitleName } from "@kunai/core";
+import type { HistoryRepository } from "@kunai/storage";
 
 export type PlaceholderTitleResolverDeps = {
   readonly fetchDetail: (
@@ -43,4 +44,19 @@ export async function resolvePlaceholderTitle(
   } catch {
     return title;
   }
+}
+
+/** A title launched by id that was watched before shows its name at once, catalog or not. */
+export function nameFromHistory(
+  title: TitleInfo,
+  history: Pick<HistoryRepository, "getLatestForTitleIdentity">,
+): TitleInfo {
+  if (!isPlaceholderTitleName(title.name, title.id)) return title;
+  const known = history.getLatestForTitleIdentity({
+    id: title.id,
+    kind: title.isAnime ? "anime" : title.type,
+    externalIds: title.externalIds,
+  });
+  if (!known || isPlaceholderTitleName(known.title, title.id)) return title;
+  return { ...title, name: known.title };
 }

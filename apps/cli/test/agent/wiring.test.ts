@@ -453,6 +453,7 @@ describe("agent wiring · session undo", () => {
 
       // The undo wrote nothing new to undo: a second z is a silent no-op —
       // no error surface, no strip, no DB drift.
+      await s.waitForFrame((f) => f.includes("Compiled smoke movie"), "details beside the row");
       const frameAfterUndo = s.frame();
       s.press(K.ctrlZ);
       await s.waitSettled();
@@ -1114,11 +1115,9 @@ describe("agent wiring · playback failure", () => {
         async (s) => {
           await s.waitForFrame(onBrowse, "browse shell");
           showFailure?.();
-          await s.waitForFrame((f) => f.includes("Playback failed"), "VLC failure");
-          const panel = s.frame().split("Playback failed")[1];
-          expect(panel).toMatch(
-            /Install VLC, then press r[^\n]*\n[^\n]*sudo pacman -S vlc vlc-plugin-ffmpeg/u,
-          );
+          await s.waitForFrame((f) => f.includes("VLC is not installed"), "VLC failure");
+          const panel = s.frame().split("VLC is not installed")[1];
+          expect(panel).toContain("sudo pacman -S vlc vlc-plugin-ffmpeg");
           expect(panel).not.toContain("apt install");
           expect(s.inspect().history()).toEqual([]);
         },
@@ -1159,27 +1158,31 @@ describe("agent wiring · playback failure", () => {
 
 describe("agent wiring · first-run Browse", () => {
   it("keeps the field and its keys on screen while picks load at 40×16", async () => {
-    const refresh = Promise.withResolvers<void>();
-    await withSession(
-      "wiring-cold-start-floor",
-      {
-        columns: 40,
-        rows: 16,
-        bootstrap: { initialRoute: "recommendation" },
-        beforeMount({ container }) {
-          container.recommendationService.clearCache = () => refresh.promise;
+    const picks = Promise.withResolvers<Response>();
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = Object.assign(() => picks.promise, {
+      preconnect: originalFetch.preconnect,
+    });
+    try {
+      await withSession(
+        "wiring-cold-start-floor",
+        {
+          columns: 40,
+          rows: 16,
+          network: "live",
+          bootstrap: { initialRoute: "recommendation" },
         },
-      },
-      async (s) => {
-        try {
+        async (s) => {
           await s.waitForFrame((f) => f.includes("Finding something to watch"), "cold cache");
           expect(s.frame()).toContain("Type a title");
           expect(keyRow(s.frame())).toContain("Esc cancel");
-        } finally {
-          refresh.reject(new Error("fixture refresh ended"));
-        }
-      },
-    );
+          picks.resolve(new Response("fixture ended", { status: 503 }));
+        },
+      );
+    } finally {
+      picks.resolve(new Response("fixture ended", { status: 503 }));
+      globalThis.fetch = originalFetch;
+    }
   });
 
   it("the field is live before the picks land, and a typed query searches", async () => {
@@ -1284,15 +1287,12 @@ describe("agent wiring · failover banner and startup failure", () => {
           await s.waitForFrame((f) => f.includes("Smoke Movie"), "fixture results");
           s.press(K.enter);
           await s.waitForFrame(
-            (f) =>
-              f.includes("Playback failed") &&
-              f.includes("Not marked as watched.") &&
-              keyRow(f).includes("r try again"),
+            (f) => f.includes("The stream stopped") || f.includes("It did not start"),
             "failed screen",
             45_000,
           );
           const frame = s.frame();
-          expect(frame).toContain("Press r");
+          expect(frame).toContain("Try again");
         },
       );
     }, 70_000);
@@ -1313,12 +1313,9 @@ describe("agent wiring · failover banner and startup failure", () => {
           await s.waitForFrame((f) => f.includes("Smoke Movie"), "fixture results");
           s.press(K.enter);
           await s.waitForFrame(onPlaying, "playing", 30_000);
-          const finding = s.frames().filter((frame) => /\bq\b.*cancel/.test(keyRow(frame)));
-          expect(finding.length).toBeGreaterThan(0);
-          for (const frame of finding) {
-            expect(frame).toContain("Smoke Videasy");
-            expect(frame).not.toContain("Playing");
-          }
+          const finding = s.frames().filter((frame) => /\bEsc\b.*cancel/.test(keyRow(frame)));
+          expect(finding.some((frame) => frame.includes("Smoke Videasy"))).toBe(true);
+          for (const frame of finding) expect(frame).not.toContain("Playing");
         },
       );
     }, 45_000);

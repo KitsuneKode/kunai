@@ -30,8 +30,8 @@ describe("RootIdleShell", () => {
     // SELECT_TITLE sets view:"details" with playbackStatus idle; this window is
     // the resolve gap that previously showed a static, loader-less screen.
     const out = frame(idleState({ currentTitle: TITLE, view: "details" }));
-    expect(out).toContain("Preparing The Rookie");
-    expect(out).toContain("Finding a stream");
+    expect(out).toContain("The Rookie");
+    expect(out).toContain("Getting ready…");
   });
 
   test("a resting paused session shows the resume hints, not a loader", () => {
@@ -39,13 +39,13 @@ describe("RootIdleShell", () => {
     // SELECT_EPISODE), so the loader must not appear on the resume screen.
     const out = frame(idleState({ currentTitle: TITLE, view: "playback" }));
     expect(out).toContain("/history to continue");
-    expect(out).not.toContain("Preparing");
+    expect(out).not.toContain("Getting ready");
   });
 
   test("a bootstrap search still shows the searching loader", () => {
     const out = frame(idleState({ view: "search", searchState: "loading", searchQuery: "dune" }));
     expect(out).toContain("Searching dune");
-    expect(out).not.toContain("Preparing");
+    expect(out).not.toContain("Getting ready");
   });
 
   test("nothing is drawn before the first page", () => {

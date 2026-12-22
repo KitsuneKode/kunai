@@ -116,8 +116,8 @@ export function getProviderResolveWaitPresentation(input: {
     const sourceHint = "o source · ";
     return {
       message: input.stageDetail
-        ? `${input.stageDetail} · ${slowSource?.title ?? "Slow source"}`
-        : `${slowSource?.title ?? "Slow source"}. Still trying.`,
+        ? `${input.stageDetail} · ${slowSource?.title ?? "This source is slow"}`
+        : `${slowSource?.title ?? "This source is slow"}. Still trying.`,
       tone: "warning",
       footerTask: `Slow source  ·  ${sourceHint}${fallbackHint}Esc cancel · d diagnostics`,
     };

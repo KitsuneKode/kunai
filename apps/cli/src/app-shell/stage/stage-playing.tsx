@@ -3,6 +3,7 @@
 // The video is in another window, so this shows where it is, what comes next,
 // and the keys. Nothing here moves except the time.
 
+import { spokenEpisode } from "@/domain/media/spoken-episode";
 import { MANAGED_MPV_CAPABILITIES } from "@/domain/playback/player-capabilities";
 import { formatTimestamp } from "@/services/continuation/history-progress";
 import { Box, Text } from "ink";
@@ -146,7 +147,11 @@ export function StagePlaying({
           <Box flexDirection="column">
             <StageFact
               label="Next"
-              value={next ? [next.number, next.name].filter(Boolean).join(", ") : undefined}
+              value={
+                next
+                  ? [next.number, next.name && spokenEpisode(next.name)].filter(Boolean).join(", ")
+                  : undefined
+              }
               width={textWidth}
             />
             <StageFact label="Audio" value={state.audioTrack} width={textWidth} />

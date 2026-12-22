@@ -5,9 +5,13 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { resolvePlaceholderTitle } from "@/app/bootstrap/resolve-placeholder-title";
+import {
+  nameFromHistory,
+  resolvePlaceholderTitle,
+} from "@/app/bootstrap/resolve-placeholder-title";
 import type { TitleDetail } from "@/domain/catalog/title-detail";
 import type { TitleInfo } from "@/domain/types";
+import type { HistoryProgress } from "@kunai/storage";
 
 const duneDetail: TitleDetail = {
   id: "438631",
@@ -80,5 +84,19 @@ describe("resolvePlaceholderTitle", () => {
     );
 
     expect(asked).toEqual([{ id: "anilist:21", type: "series", isAnime: true }]);
+  });
+});
+
+describe("nameFromHistory", () => {
+  const watched = (title: string) => ({
+    getLatestForTitleIdentity: () => ({ title }) as HistoryProgress,
+  });
+
+  test("a title watched before keeps its name when the catalog is down", () => {
+    expect(nameFromHistory(placeholder, watched("Dune")).name).toBe("Dune");
+  });
+
+  test("a placeholder that reached history is not a name", () => {
+    expect(nameFromHistory(placeholder, watched("TMDB 438631"))).toBe(placeholder);
   });
 });

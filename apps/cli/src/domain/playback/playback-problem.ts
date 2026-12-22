@@ -3,13 +3,6 @@ import { classifyProviderFailure, isOfflineNetworkFailure } from "@kunai/core";
 import { detectGeoBlockedProviderResponse } from "@kunai/relay";
 import type { ProviderFailure } from "@kunai/types";
 
-export type ErrorScenario =
-  | { kind: "provider-timeout"; providerName: string; elapsedSec: number }
-  | { kind: "stream-broken"; attempt: number; maxAttempts: number }
-  | { kind: "network-offline" }
-  | { kind: "provider-session"; providerName: string }
-  | { kind: "title-unavailable"; title: string };
-
 export type PlaybackProblemStage =
   | "provider-resolve"
   | "stream-open"
@@ -357,53 +350,6 @@ export function buildPlayerFailureProblem(failureClass: PlaybackFailureClass): P
         recommendedAction: "wait",
         secondaryActions: [],
       };
-  }
-}
-
-export type ErrorScenarioContext = {
-  readonly providerName?: string;
-  readonly title?: string;
-  readonly resolveRetryCount?: number;
-};
-
-export function toErrorScenario(
-  problem: PlaybackProblem | null | undefined,
-  context: ErrorScenarioContext = {},
-): ErrorScenario | undefined {
-  if (!problem) return undefined;
-
-  const attempt = Math.max(1, (context.resolveRetryCount ?? 0) + 1);
-
-  switch (problem.cause) {
-    case "provider-timeout":
-      return {
-        kind: "provider-timeout",
-        providerName: context.providerName ?? "provider",
-        elapsedSec: 30,
-      };
-    case "network":
-    case "network-offline":
-      return { kind: "network-offline" };
-    case "provider-session":
-      return {
-        kind: "provider-session",
-        providerName: context.providerName ?? "provider",
-      };
-    // These causes describe extraction, access, or local handoff failures, not
-    // catalog absence. Render the problem's actionable message verbatim.
-    case "no-stream":
-    case "provider-access":
-    case "offline-file-unavailable":
-    case "local-playback-failed":
-      return undefined;
-    case "expired-stream":
-    case "seek-stuck":
-    case "ipc-stuck":
-    case "player-exited":
-    case "network-buffering":
-      return { kind: "stream-broken", attempt, maxAttempts: 3 };
-    default:
-      return undefined;
   }
 }
 

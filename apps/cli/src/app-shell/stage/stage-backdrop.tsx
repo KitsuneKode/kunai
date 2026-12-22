@@ -14,9 +14,9 @@ import {
 import { debugImage } from "@/image/debug";
 import { buildKittyRasterTransmission } from "@/image/kitty-transport";
 import { preparePoster } from "@/image/native-image";
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
-import { plainModeEnabled } from "../plain-mode";
+import { plainModeEnabled, plainTimerAllowed } from "../plain-mode";
 import { allocKittyImageId, onTerminalImagesWiped } from "../poster-renderer";
 import { fetchPosterSource } from "../poster-source-cache";
 import { palette } from "../shell-theme";
@@ -31,6 +31,37 @@ const FALLBACK_CELL: CellPixels = { width: 10, height: 20 };
 /** Shaded artwork has no fine detail left to lose; half size sends a quarter of the bytes. */
 const DETAIL = 0.5;
 const MAX_WIDTH_PX = 960;
+
+/** Long enough for the next screen to mount and claim the picture; too short to notice. */
+const HANDOVER_MS = 150;
+
+/**
+ * One picture, passed from screen to screen. A screen that goes away leaves it
+ * up for a moment, so the next one takes over without a black frame between.
+ */
+let owner: symbol | null = null;
+let pictureUrl: string | null = null;
+let handover: ReturnType<typeof setTimeout> | undefined;
+
+function dropPicture(): void {
+  clearTimeout(handover);
+  owner = null;
+  pictureUrl = null;
+  setStagePicture(false);
+  sixelOverlayManager.unregister(OVERLAY_ID);
+}
+
+function claimPicture(token: symbol): void {
+  clearTimeout(handover);
+  owner = token;
+}
+
+function leavePicture(token: symbol): void {
+  if (owner !== token) return;
+  clearTimeout(handover);
+  if (pictureUrl === null || !plainTimerAllowed("functional")) dropPicture();
+  else handover = setTimeout(dropPicture, HANDOVER_MS);
+}
 
 export function supportsStageBackdrop(): boolean {
   if (plainModeEnabled()) return false;
@@ -61,19 +92,16 @@ export function StageBackdrop({
   const shown = active && supportsStageBackdrop() ? url : undefined;
   const ground = palette.bg;
 
-  useEffect(() => {
-    return () => {
-      setStagePicture(false);
-      sixelOverlayManager.unregister(OVERLAY_ID);
-    };
-  }, []);
+  const [token] = useState(() => Symbol("stage-backdrop"));
+
+  useEffect(() => () => leavePicture(token), [token]);
 
   useEffect(() => {
     if (!shown) {
-      setStagePicture(false);
-      sixelOverlayManager.unregister(OVERLAY_ID);
+      leavePicture(token);
       return;
     }
+    claimPicture(token);
     const controller = new AbortController();
     const paint = async () => {
       const color = parseHexColor(ground);
@@ -85,7 +113,9 @@ export function StageBackdrop({
       const { signal } = controller;
 
       const source = await fetchPosterSource(shown, { cols: columns, variant: "detail", signal });
-      if (!source || signal.aborted) return;
+      if (signal.aborted) return;
+      // Nothing to replace the last screen's picture with, so it goes.
+      if (!source) return pictureUrl === shown ? undefined : dropPicture();
       const longest = Math.max(width, height) * 2;
       const prepared = await preparePoster(
         source.bytes,
@@ -110,6 +140,7 @@ export function StageBackdrop({
         kitty: { imageId, transmission },
         repaintAfterInkRender: false,
       });
+      pictureUrl = shown;
       setStagePicture(true);
     };
     const repaint = () => {
@@ -122,7 +153,7 @@ export function StageBackdrop({
       unsubscribe();
       controller.abort();
     };
-  }, [shown, look, columns, rows, cell, ground]);
+  }, [shown, look, columns, rows, cell, ground, token]);
 
   return null;
 }

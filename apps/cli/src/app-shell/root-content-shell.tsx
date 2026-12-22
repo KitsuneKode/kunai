@@ -1,5 +1,4 @@
 import type { Container } from "@/container";
-import { toErrorScenario } from "@/domain/playback/playback-problem";
 import type { OfflineMode } from "@/domain/session/offline-mode";
 import type { SessionState } from "@/domain/session/SessionState";
 import type { SessionStateManager } from "@/domain/session/SessionStateManager";
@@ -7,8 +6,9 @@ import { Box } from "ink";
 import React from "react";
 
 import { buildDependencyRows } from "./dependency-rows";
+import { extractErrorDebugExcerpt } from "./error-debug-excerpt";
 import { OfflineModeProvider } from "./offline-mode-context";
-import { buildErrorNextStep, UNEXPLAINED_FAILURE_MESSAGE } from "./playback-error-next-step";
+import { buildFailureView, failureDetailLines } from "./playback-failure-view";
 import { buildPlaybackFailureWaterfall } from "./playback-failure-waterfall";
 import { PlaybackRootContent, type PlaybackRootContentInput } from "./playback-mount-shell";
 import { clearPlaybackShellError, peekPlaybackShellError } from "./playback-shell-error-capture";
@@ -68,59 +68,51 @@ export function renderRootOverlayContent(
   );
 }
 
+function isMissingTool(cause: string | undefined): boolean {
+  return cause !== undefined && cause.endsWith("-missing");
+}
+
 export function renderErrorRootContent(
   ctx: Pick<RootContentRendererContext, "container" | "state" | "stateManager">,
 ): React.ReactElement {
   const { state, container, stateManager } = ctx;
-  const playbackFailureWaterfall = buildPlaybackFailureWaterfall({
-    state,
-    recentEvents: container.diagnosticsService.getRecent(40),
-  });
-
   // The same row model setup and the startup strip read, so the command a
   // failure names is the one this machine was already told about.
   const snapshot = container.capabilitySnapshot;
   const rows = snapshot ? buildDependencyRows(snapshot) : [];
   const fixFor = (id: string) => rows.find((row) => row.id === id)?.fix ?? null;
-  const canRetry = true;
-  const canPickProvider = Boolean(state.currentTitle);
-  const dependencyCause = state.playbackProblem?.cause;
-  const recoveryAffordance =
-    dependencyCause !== "mpv-missing" &&
-    dependencyCause !== "vlc-missing" &&
-    dependencyCause !== "android-intent-launcher-missing" &&
-    dependencyCause !== "yt-dlp-missing";
+  const problem = state.playbackProblem;
+  const canOpenTracks = Boolean(state.stream) && !isMissingTool(problem?.cause);
+  const message = state.playbackError || problem?.userMessage;
 
   return (
     <ErrorShell
       title={state.currentTitle?.name}
       artworkUrl={state.currentTitle?.posterUrl}
-      message={
-        state.playbackError || state.playbackProblem?.userMessage || UNEXPLAINED_FAILURE_MESSAGE
-      }
-      nextStep={buildErrorNextStep({
-        problem: state.playbackProblem,
-        canRetry,
-        canPickProvider,
+      view={buildFailureView({
+        problem,
+        message,
+        source: container.providerRegistry.get(state.provider)?.metadata.name,
+        can: { retry: true, source: Boolean(state.currentTitle), tracks: canOpenTracks },
         commands: {
-          player: fixFor(state.playbackProblem?.cause === "vlc-missing" ? "vlc" : "mpv"),
+          player: fixFor(problem?.cause === "vlc-missing" ? "vlc" : "mpv"),
           ytDlp: fixFor("yt-dlp"),
           curlImpersonate: fixFor("curl-impersonate"),
         },
         curlImpersonates: snapshot?.curl.impersonates,
       })}
-      scenario={toErrorScenario(state.playbackProblem, {
-        providerName:
-          container.providerRegistry.get(state.provider)?.metadata.name ?? state.provider,
-        title: state.currentTitle?.name,
-        resolveRetryCount: state.resolveRetryCount,
+      details={failureDetailLines({
+        message,
+        waterfall: buildPlaybackFailureWaterfall({
+          state,
+          recentEvents: container.diagnosticsService.getRecent(40),
+        }),
+        debugExcerpt: container.debugTracePath
+          ? extractErrorDebugExcerpt(peekPlaybackShellError())
+          : null,
       })}
-      waterfall={playbackFailureWaterfall}
-      debugEnabled={Boolean(container.debugTracePath)}
-      debugError={peekPlaybackShellError()}
-      recoveryAffordance={recoveryAffordance}
       onOpenTracks={
-        recoveryAffordance && state.stream
+        canOpenTracks
           ? () => {
               stateManager.dispatch({
                 type: "SET_PLAYBACK_RECOVERY_REQUEST",
@@ -156,8 +148,11 @@ export function renderErrorRootContent(
   );
 }
 
-export function renderIdleRootContent(state: SessionState): React.ReactElement {
-  return <RootIdleShell state={state} />;
+export function renderIdleRootContent(
+  state: SessionState,
+  sourceName?: string,
+): React.ReactElement {
+  return <RootIdleShell state={state} sourceName={sourceName} />;
 }
 
 export function renderPlaybackRootContent(input: PlaybackRootContentInput): React.ReactElement {
@@ -199,9 +194,9 @@ function renderRootContentBody(
     case "overlay":
       return ctx.rootOverlay
         ? renderRootOverlayContent(ctx.rootOverlay, ctx)
-        : renderIdleRootContent(ctx.state);
+        : renderIdleRootContent(ctx.state, ctx.playbackRootInput.activeProvider?.metadata.name);
     case "idle":
     default:
-      return renderIdleRootContent(ctx.state);
+      return renderIdleRootContent(ctx.state, ctx.playbackRootInput.activeProvider?.metadata.name);
   }
 }
