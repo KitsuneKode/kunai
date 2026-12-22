@@ -388,8 +388,10 @@ Provider priority is user-configurable:
 - `provider` / `animeProvider` remain the default provider for a new session mode.
 - `providerPriority` controls movie/series fallback and picker order.
   New profiles start with `vidlink`. The fallback order in
-  `packages/config/src/defaults.ts` is `["moanatv", "vidbolt", "movy", "vidrock", "rivestream", "filesun"]`.
+  `packages/config/src/defaults.ts` is `["rivestream", "movy", "vidrock", "vidbolt", "filesun"]`.
   Revision 15 retired Videasy and removed saved `videasy` and `vidking` entries.
+  Revision 18 retired MoanaTV: it answers other apps with a fifteen second
+  notice asking people to watch on its own site, for every title.
   The picker preserves configured order regardless of provider health. For
   what each row says about its provider, see
   [title-provider-health-and-cache-reset.md](./title-provider-health-and-cache-reset.md).
@@ -917,7 +919,6 @@ default to the table — a bump alone stamps configs without changing them.
 | ID              | Content Types | Runtime     | Module Location                                  |
 | --------------- | ------------- | ----------- | ------------------------------------------------ |
 | `vidlink`       | movie, series | direct-http | `packages/providers/src/vidlink/direct.ts`       |
-| `moanatv`       | movie, series | direct-http | `packages/providers/src/moanatv/direct.ts`       |
 | `rivestream`    | movie, series | direct-http | `packages/providers/src/rivestream/direct.ts`    |
 | `movy`          | movie, series | direct-http | `packages/providers/src/movy/direct.ts`          |
 | `vidrock`       | movie, series | direct-http | `packages/providers/src/vidrock/direct.ts`       |

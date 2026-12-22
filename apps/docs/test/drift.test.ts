@@ -10,33 +10,11 @@ import { source } from "../lib/source";
 
 const ROOT = path.resolve(import.meta.dir, "../../..");
 const DOCS_ROOT = path.join(ROOT, "docs");
-const PROVIDER_BOOTSTRAP_PATH = path.join(ROOT, "apps/cli/src/container/bootstrap-providers.ts");
+const PROVIDER_ROSTER_PATH = path.join(ROOT, "packages/providers/src/roster.ts");
 const REGISTRY_PATH = path.join(ROOT, "apps/cli/src/domain/session/command-registry.ts");
-const SYNC_SCRIPT_PATH = path.join(ROOT, "apps/docs/scripts/sync-code-metadata.ts");
 const DEFAULT_CONFIG_PATH = path.join(ROOT, "packages/config/src/defaults.ts");
 const PLATFORM_ASSETS_PATH = path.join(ROOT, "apps/cli/src/services/update/platform-assets.ts");
 const INTERNAL_PROVIDERS_PATH = path.join(ROOT, ".docs/providers.md");
-
-const MODULE_TO_ID: Record<string, string> = {
-  vidlinkProviderModule: "vidlink",
-  rivestreamProviderModule: "rivestream",
-  moanatvProviderModule: "moanatv",
-  movyProviderModule: "movy",
-  vidrockProviderModule: "vidrock",
-  vidboltProviderModule: "vidbolt",
-  filesunProviderModule: "filesun",
-  animeparadiseProviderModule: "animeparadise",
-  allmangaProviderModule: "allanime",
-  hianimeProviderModule: "hianime",
-  animeggProviderModule: "animegg",
-  animeonsenProviderModule: "animeonsen",
-  kickassanimeProviderModule: "kickassanime",
-  miruroProviderModule: "miruro",
-  anilightProviderModule: "anilight",
-  anizoneProviderModule: "anizone",
-  anidapProviderModule: "anidap",
-  youtubeProviderModule: "youtube",
-};
 
 function listDocFiles(dir: string): string[] {
   const entries = fs.readdirSync(dir, { withFileTypes: true });
@@ -63,39 +41,22 @@ function listDocFiles(dir: string): string[] {
   return files;
 }
 
-function parseContainerProviderModules(content: string): string[] {
-  const arrayMatch = content.match(/orderProviderModulesByPriority\(\s*\[([\s\S]*?)\]\s*,/);
-  if (!arrayMatch?.[1]) return [];
-  return [...arrayMatch[1].matchAll(/(\w+ProviderModule)/g)]
-    .map((match) => match[1])
-    .filter((name): name is string => Boolean(name));
-}
-
 function readMetaPages(metaPath: string): string[] {
   const meta = JSON.parse(fs.readFileSync(metaPath, "utf-8")) as { pages?: string[] };
   return meta.pages ?? [];
 }
 
 describe("docs codegen drift", () => {
-  test("provider ids match provider bootstrap registration order", () => {
-    const providerBootstrap = fs.readFileSync(PROVIDER_BOOTSTRAP_PATH, "utf-8");
-    const modules = parseContainerProviderModules(providerBootstrap);
-    const expectedIds = modules
-      .map((module) => MODULE_TO_ID[module])
-      .filter((id): id is string => Boolean(id));
+  test("provider ids match the shipped roster, in order", () => {
+    // Read as text: the docs site does not depend on the providers package.
+    const roster = fs.readFileSync(PROVIDER_ROSTER_PATH, "utf-8");
+    const expectedIds = [...roster.matchAll(/^ {4}id: "([^"]+)"/gm)].flatMap(([, id]) => id ?? []);
+    expect(expectedIds.length).toBeGreaterThan(9);
 
-    expect(codeMetadata.providerIds).toEqual(expectedIds);
-    expect(codeMetadata.providers.map((provider) => provider.id)).toEqual(expectedIds);
-  });
-
-  test("sync script provider map covers every bootstrap module", () => {
-    const providerBootstrap = fs.readFileSync(PROVIDER_BOOTSTRAP_PATH, "utf-8");
-    const syncScript = fs.readFileSync(SYNC_SCRIPT_PATH, "utf-8");
-    const modules = parseContainerProviderModules(providerBootstrap);
-
-    for (const moduleName of modules) {
-      expect(syncScript).toContain(`${moduleName}:`);
-    }
+    expect<readonly string[]>(codeMetadata.providerIds).toEqual(expectedIds);
+    expect<readonly string[]>(codeMetadata.providers.map((provider) => provider.id)).toEqual(
+      expectedIds,
+    );
   });
 
   test("provider lane order metadata matches config defaults", () => {

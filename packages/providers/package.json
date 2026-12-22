@@ -18,7 +18,6 @@
     "./filesun": "./src/filesun/direct.ts",
     "./kickassanime": "./src/kickassanime/direct.ts",
     "./miruro": "./src/miruro/direct.ts",
-    "./moanatv": "./src/moanatv/direct.ts",
     "./roster": "./src/roster.ts",
     "./rivestream": "./src/rivestream/direct.ts",
     "./stremio-addon": "./src/stremio-addon/index.ts",

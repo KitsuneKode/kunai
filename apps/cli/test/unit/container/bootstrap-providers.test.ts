@@ -74,11 +74,11 @@ describe("production provider defaults", () => {
 
   test("the production lane leads and fallback order account for the default attempt budget", async () => {
     // Successful resolves from the 2026-12-16 local live matrix (revision 13).
-    // Videasy, FileSuN, Rivestream, and Miruro failed and sit at the lane
-    // tails; every lane lead and first fallback comes from this healthy set.
+    // Rivestream failed that day and is from 2026-12-22 instead (revision 18),
+    // when it answered every run and was the quickest of the lane.
     const resolved = [
       { id: "vidlink", streams: 1, ms: 2_305 },
-      { id: "moanatv", streams: 6, ms: 1_364 },
+      { id: "rivestream", streams: 1, ms: 4_230 },
       { id: "vidbolt", streams: 11, ms: 6_013 },
       { id: "movy", streams: 3, ms: 1_220 },
       { id: "vidrock", streams: 6, ms: 7_187 },
@@ -142,7 +142,6 @@ describe("production provider defaults", () => {
       "hianime",
       "kickassanime",
       "miruro",
-      "moanatv",
       "movy",
       "rivestream",
       "vidbolt",

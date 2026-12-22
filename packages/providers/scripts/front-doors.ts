@@ -7,7 +7,6 @@ export const FRONT_DOORS = {
   vidlink: "https://vidlink.pro",
   vidrock: "https://vidrock.net",
   rivestream: "https://www.rivestream.app",
-  moanatv: "https://moanatv.live",
   movy: "https://api.wecollege.net",
   vidbolt: "https://vidbolt.pro",
   filesun: "https://pal.hls.lol",

@@ -75,10 +75,10 @@ describe("generate-hotfix-manifest", () => {
       rows: [
         { id: "vidlink", lane: "series", status: "blocked" },
         { id: "movy", lane: "series", status: "degraded" },
-        { id: "moanatv", lane: "series", status: "healthy" },
+        { id: "rivestream", lane: "series", status: "healthy" },
       ],
     });
-    expect(manifest.lanePriorities?.series).toEqual(["vidlink", "moanatv", "movy"]);
+    expect(manifest.lanePriorities?.series).toEqual(["vidlink", "rivestream", "movy"]);
   });
 
   test("CLI generates a draft that passes sign-provider-manifest sign and verify round-trip", () => {

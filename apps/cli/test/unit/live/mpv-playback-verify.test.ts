@@ -11,6 +11,7 @@ import {
   createMpvDecodedFrameTracker,
   mpvSmokeDiagnostics,
   redactedMpvOutput,
+  readMediaSeconds,
   verifyStreamPlaysInMpv,
 } from "../../live/mpv-playback-verify";
 import { classifyProviderHealth } from "../../live/provider-matrix-report";
@@ -366,4 +367,9 @@ test("PNG capture only sets a YouTube format for a YouTube fixture", () => {
   expect(() =>
     buildMpvPlaybackRequest({ url }, { ...png, youtubeFormat: "313\ninclude=file" }),
   ).toThrow();
+});
+
+test("the stream's length is read, so a short notice cannot pass as a film", () => {
+  expect(readMediaSeconds("[ffmpeg] noise\nkunai-media-seconds=15.018667\n")).toBeCloseTo(15.02);
+  expect(readMediaSeconds("kunai-media-seconds=\n")).toBeNull();
 });

@@ -37,13 +37,6 @@ export const PRODUCTION_PROVIDER_MATRIX: readonly ProviderMatrixEntry[] = [
     playbackFixture: "Fight Club (TLS-gated lanes)",
   },
   {
-    provider: "moanatv",
-    command: ["bun", "test/live/provider-batch1.smoke.ts", "moanatv"],
-    playbackCommand: mpvPlayback("moanatv"),
-    media: "movie",
-    fixture: "Fight Club (TMDB 550, 4K HDR10/multi-audio)",
-  },
-  {
     provider: "movy",
     command: ["bun", "test/live/movy-inception.smoke.ts"],
     playbackCommand: mpvPlayback("movy"),

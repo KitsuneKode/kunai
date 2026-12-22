@@ -17,10 +17,6 @@ import {
 
 const providerId = process.argv[2] ?? "";
 const config = {
-  moanatv: {
-    mode: "series" as const,
-    title: { id: "550", type: "movie" as const, name: "Fight Club", year: "1999" },
-  },
   vidbolt: {
     mode: "series" as const,
     title: { id: "550", type: "movie" as const, name: "Fight Club" },
@@ -84,7 +80,7 @@ if (!config) {
     JSON.stringify({
       ok: false,
       stage: "argv",
-      reason: "expected moanatv|vidbolt|filesun|anilight|animeonsen|anidap|animeparadise|anizone",
+      reason: "expected vidbolt|filesun|anilight|animeonsen|anidap|animeparadise|anizone",
     }),
   );
   process.exit(1);

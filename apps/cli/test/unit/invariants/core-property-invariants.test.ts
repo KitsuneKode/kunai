@@ -268,7 +268,7 @@ describe("formal & property-based core invariants", () => {
 
     const baseModules: readonly CoreProviderModule[] = [
       fakeModule("vidlink", ["movie", "series"]),
-      fakeModule("moanatv", ["movie", "series"]),
+      fakeModule("vidrock", ["movie", "series"]),
       fakeModule("movy", ["movie", "series"]),
       fakeModule("rivestream", ["movie", "series"]),
       fakeModule("hianime", ["anime"]),

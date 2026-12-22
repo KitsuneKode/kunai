@@ -180,6 +180,23 @@ const INHERITED_ANIME_DEFAULTS: readonly {
       ],
     ],
   },
+  // Revision 16 shipped in v0.4.1, before AniZone existed.
+  {
+    revision: 16,
+    animeProvider: "anilight",
+    priorities: [
+      [
+        "hianime",
+        "kickassanime",
+        "animegg",
+        "animeonsen",
+        "anidap",
+        "animeparadise",
+        "allanime",
+        "miruro",
+      ],
+    ],
+  },
 ];
 
 export function shouldMigrateInheritedAnimeDefaults(loaded: Partial<KitsuneConfig>): boolean {
@@ -279,6 +296,17 @@ const INHERITED_SERIES_DEFAULTS: readonly {
     revision: 14,
     provider: "vidlink",
     priorities: [["moanatv", "vidbolt", "movy", "vidrock", "rivestream", "filesun", "videasy"]],
+  },
+  // Revisions 15-16 dropped Videasy; 16 is what v0.4.1 wrote. MoanaTV led it.
+  ...[15, 16].map((revision) => ({
+    revision,
+    provider: "vidlink",
+    priorities: [["moanatv", "vidbolt", "movy", "vidrock", "rivestream", "filesun"]],
+  })),
+  {
+    revision: 17,
+    provider: "vidlink",
+    priorities: [["moanatv", "rivestream", "vidrock", "movy", "vidbolt", "filesun"]],
   },
 ];
 

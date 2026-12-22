@@ -47,7 +47,6 @@ const PROVIDER_ID_CONSTANTS: Record<string, string> = {
   HIANIME_PROVIDER_ID: "hianime",
   KICKASSANIME_PROVIDER_ID: "kickassanime",
   MIRURO_PROVIDER_ID: "miruro",
-  MOANATV_PROVIDER_ID: "moanatv",
   MOVY_PROVIDER_ID: "movy",
   RIVESTREAM_PROVIDER_ID: "rivestream",
   VIDROCK_PROVIDER_ID: "vidrock",

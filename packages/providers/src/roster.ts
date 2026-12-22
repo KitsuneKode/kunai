@@ -37,11 +37,6 @@ export const PROVIDER_ROSTER = [
     load: async () => (await import("./rivestream/direct")).rivestreamProviderModule,
   },
   {
-    id: "moanatv",
-    lane: "series",
-    load: async () => (await import("./moanatv/direct")).moanatvProviderModule,
-  },
-  {
     id: "movy",
     lane: "series",
     load: async () => (await import("./movy/direct")).movyProviderModule,
