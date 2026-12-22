@@ -44,12 +44,12 @@ export type TrackCapabilityGroup = {
 };
 
 const SECTION_TITLES: Record<TrackCapabilitySection, string> = {
-  provider: "Provider",
-  source: "Source",
+  provider: "Source",
+  source: "Server",
   quality: "Quality",
   audio: "Audio",
   subtitle: "Subtitles",
-  hardsub: "Hardsub",
+  hardsub: "Burned in",
 };
 
 const SECTION_ORDER_SERIES: readonly TrackCapabilitySection[] = [
@@ -331,7 +331,7 @@ export function buildTrackCapabilities(
       enabled: pickable,
       reason: pickable
         ? option.disabledReason
-        : (option.disabledReason ?? "attached in mpv · switch in the player"),
+        : (option.disabledReason ?? "Switch this one in the player"),
       detail: detailFromNativeLabels(option.nativeLabels, option.label),
       risk: riskFromState(option.state),
     });

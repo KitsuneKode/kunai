@@ -1,402 +1,151 @@
 import { describe, expect, test } from "bun:test";
 
-import { createInitialTracksNav } from "@/app-shell/tracks-panel-nav";
-import { TracksPanelShell } from "@/app-shell/tracks-panel-shell";
-import type { TrackCapabilityGroup } from "@/domain/playback/track-capabilities";
+import { openTracks } from "@/app-shell/tracks-panel-nav";
+import { TracksPanelShell, trackWords } from "@/app-shell/tracks-panel-shell";
+import type { TrackCapability, TrackCapabilityGroup } from "@/domain/playback/track-capabilities";
 import React from "react";
 
 import { captureFrame } from "../../harness/render-capture";
 import { renderWithPointer } from "../../support/pointer-render";
 
-const groups: TrackCapabilityGroup[] = [
-  {
-    section: "source",
-    title: "Source",
-    selectable: true,
-    rows: [
-      {
-        section: "source",
-        label: "Neon",
-        value: "neon",
-        selected: true,
-        enabled: false,
-        risk: "normal",
-      },
-      {
-        section: "source",
-        label: "Fade",
-        value: "fade",
-        selected: false,
-        enabled: true,
-        risk: "normal",
-      },
-    ],
-  },
-  {
-    section: "quality",
-    title: "Quality",
-    selectable: true,
-    rows: [
-      {
-        section: "quality",
-        label: "1080p",
-        value: "q1080",
-        selected: true,
-        enabled: false,
-        risk: "normal",
-      },
-    ],
-  },
-];
-
-describe("TracksPanelShell two-pane", () => {
-  test("keeps section values separated and hides repeated state/route diagnostics", () => {
-    const noisy: TrackCapabilityGroup[] = [
-      {
-        section: "subtitle",
-        title: "Subtitles",
-        selectable: true,
-        rows: [
-          {
-            section: "subtitle",
-            label: "English",
-            value: "en",
-            selected: true,
-            enabled: false,
-            risk: "normal",
-          },
-        ],
-      },
-      {
-        section: "source",
-        title: "Source",
-        selectable: true,
-        rows: [
-          {
-            section: "source",
-            label: "Citadel",
-            value: "citadel",
-            selected: true,
-            enabled: false,
-            risk: "normal",
-            detail: "playing · Rivestream · Citadel · selected · host rivestream.app",
-          },
-        ],
-      },
-    ];
-    const frame = captureFrame(
-      <TracksPanelShell
-        groups={noisy}
-        width={100}
-        nav={{ focusedPane: "options", sectionIndex: 1, optionIndex: 0 }}
-      />,
-      { columns: 100 },
-    );
-    expect(frame).toMatch(/Subtitles\s+English/);
-    expect(frame).not.toContain("host rivestream.app");
-    expect(frame).not.toContain("current");
-  });
-  test("shows counts header and a ♥ on a favorited source", () => {
-    const frame = captureFrame(
-      <TracksPanelShell
-        groups={groups}
-        width={80}
-        nav={createInitialTracksNav({})}
-        favorites={["fade"]}
-        providerLabel="vidlink"
-      />,
-      { columns: 80 },
-    );
-    expect(frame).toContain("2 sources · 1 quality · vidlink");
-    expect(frame).toContain("♥");
-    expect(frame).toContain("Fade");
-  });
-
-  test("narrow width falls back to single column (shows rows, no crash)", () => {
-    const frame = captureFrame(
-      <TracksPanelShell groups={groups} width={40} nav={createInitialTracksNav({})} />,
-      { columns: 40 },
-    );
-    expect(frame).toContain("Neon");
-  });
-
-  test("keeps current section values readable at 120 columns", () => {
-    const smoke: TrackCapabilityGroup[] = [
-      {
-        section: "provider",
-        title: "Provider",
-        selectable: true,
-        rows: [
-          {
-            section: "provider",
-            label: "SmokeServer",
-            value: "smoke",
-            selected: true,
-            enabled: false,
-            risk: "normal",
-          },
-          {
-            section: "provider",
-            label: "Fallback",
-            value: "fallback",
-            selected: false,
-            enabled: true,
-            risk: "normal",
-          },
-        ],
-      },
-    ];
-    const frame = captureFrame(
-      <TracksPanelShell groups={smoke} width={120} nav={createInitialTracksNav({})} />,
-      { columns: 120 },
-    );
-
-    expect(frame).toMatch(/Provider\s+SmokeServer/);
-    expect(frame).not.toMatch(/Provider\s+SmokeSer…/);
-  });
-
-  test("failed rows carry a concise recovery reason", () => {
-    const failed: TrackCapabilityGroup[] = [
-      {
-        section: "source",
-        title: "Source",
-        selectable: true,
-        rows: [
-          {
-            section: "source",
-            label: "Killjoy",
-            value: "killjoy",
-            selected: false,
-            enabled: true,
-            risk: "failed",
-            reason: "Source timed out during resolve — try another mirror.",
-          },
-        ],
-      },
-    ];
-    const frame = captureFrame(
-      <TracksPanelShell
-        groups={failed}
-        width={100}
-        nav={{ focusedPane: "options", sectionIndex: 0, optionIndex: 0 }}
-      />,
-      { columns: 100 },
-    );
-
-    expect(frame).toContain("Killjoy");
-    expect(frame).toContain("resolve timeout");
-  });
-
-  test("narrow width shows a section tab strip and a useful slice of the focused section", () => {
-    const many: TrackCapabilityGroup[] = [
-      {
-        section: "source",
-        title: "Source",
-        selectable: true,
-        rows: Array.from({ length: 16 }, (_, index) => ({
-          section: "source" as const,
-          label: `Server ${index}`,
-          value: `server-${index}`,
-          selected: index === 0,
-          enabled: index !== 0,
-          risk: "normal" as const,
-        })),
-      },
-      {
-        section: "quality",
-        title: "Quality",
-        selectable: false,
-        rows: [],
-      },
-      {
-        section: "subtitle",
-        title: "Subtitles",
-        selectable: false,
-        rows: [],
-      },
-    ];
-    const frame = captureFrame(
-      <TracksPanelShell
-        groups={many}
-        width={54}
-        height={25}
-        nav={{ focusedPane: "options", sectionIndex: 0, optionIndex: 0 }}
-      />,
-      { columns: 54, rows: 25 },
-    );
-
-    expect(frame).toContain("[Src]");
-    expect(frame).toContain("Qual");
-    expect(frame).toContain("Subs");
-    for (const index of [0, 1, 2, 3, 4, 5]) {
-      expect(frame).toContain(`Server ${index}`);
-    }
-  });
-
-  test("empty groups renders a graceful message", () => {
-    const frame = captureFrame(<TracksPanelShell groups={[]} width={80} />, { columns: 80 });
-    expect(frame).toContain("No stream details");
-  });
-
-  test("a provider-supplied label cannot inject terminal escapes", () => {
-    // Labels come from upstream HTML/JSON — an escape-bearing label must never
-    // reach the tty or it can move the cursor or redraw over the shell.
-    const hostile: TrackCapabilityGroup[] = [
-      {
-        section: "source",
-        title: "Source",
-        selectable: true,
-        rows: [
-          {
-            section: "source",
-            label: "Evil[2J[0;0H Label",
-            value: "evil",
-            selected: true,
-            enabled: true,
-            risk: "normal",
-          },
-        ],
-      },
-    ];
-    const frame = captureFrame(
-      <TracksPanelShell groups={hostile} width={80} nav={createInitialTracksNav({})} />,
-      { columns: 80 },
-    );
-    expect(frame).toContain("Evil");
-    expect(frame).toContain("Label");
-    expect(frame).not.toContain("[2J");
-    expect(frame).not.toContain("[0;0H");
-  });
+const row = (over: Partial<TrackCapability> & { label: string }): TrackCapability => ({
+  section: "source",
+  value: over.label,
+  selected: false,
+  enabled: true,
+  risk: "normal",
+  ...over,
 });
 
-describe("TracksPanelShell subtitle grid", () => {
-  const subtitleGroup = (labels: readonly string[]): TrackCapabilityGroup[] => [
-    {
-      section: "subtitle",
-      title: "Subtitle",
-      selectable: true,
-      rows: labels.map((label, index) => ({
-        section: "subtitle" as const,
-        label,
-        value: `sub-${String(index)}`,
-        selected: index === 0,
-        enabled: true,
-        risk: "normal" as const,
-      })),
-    },
-  ];
+const servers: TrackCapabilityGroup = {
+  section: "source",
+  title: "Server",
+  selectable: true,
+  rows: [
+    row({ label: "Neon", selected: true, enabled: false, detail: "host cdn-1 · 1080p" }),
+    row({ label: "Fade" }),
+    row({ label: "Yoru", risk: "failed", reason: "Source timed out during resolve" }),
+  ],
+};
 
-  test("stays inside its height for a long merged list", () => {
-    // The grid used to render every row regardless of the height it was given,
-    // so an external-search merge drew past the bottom of the panel and over
-    // whatever sat below it.
+const subtitles = (labels: readonly string[]): TrackCapabilityGroup => ({
+  section: "subtitle",
+  title: "Subtitles",
+  selectable: true,
+  rows: labels.map((label, index) =>
+    row({ section: "subtitle", label, value: String(index), selected: index === 0 }),
+  ),
+});
+
+function panel(
+  groups: readonly TrackCapabilityGroup[],
+  over: Partial<React.ComponentProps<typeof TracksPanelShell>> = {},
+) {
+  return (
+    <TracksPanelShell
+      title="Severance"
+      line="Season 2, episode 4"
+      groups={groups}
+      nav={openTracks(groups, [])}
+      favorites={[]}
+      columns={100}
+      rows={30}
+      {...over}
+    />
+  );
+}
+
+describe("TracksPanelShell", () => {
+  test("shows what plays, what else there is, and what failed", () => {
+    const frame = captureFrame(panel([servers, subtitles(["English"])]), { columns: 100 });
+    expect(frame).toContain("Severance");
+    expect(frame).toContain("Season 2, episode 4");
+    expect(frame).toMatch(/Server\s+Subtitles/u);
+    expect(frame).toMatch(/▌ Neon\s+1080p, playing/u);
+    expect(frame).toMatch(/Yoru\s+took too long/u);
+    expect(frame).not.toContain("cdn-1");
+  });
+
+  test("Enter is offered only where it does something", () => {
+    const groups = [servers];
+    const at = (optionIndex: number) =>
+      captureFrame(panel(groups, { nav: { sectionIndex: 0, optionIndex } }), { columns: 100 });
+    expect(at(0)).not.toContain("Enter");
+    expect(at(1)).toContain("Enter use");
+    expect(at(2)).toContain("Enter try again");
+  });
+
+  test("a favorite server moves up and carries its heart", () => {
+    const frame = captureFrame(panel([servers], { favorites: ["fade"] }), { columns: 100 });
+    expect(frame.indexOf("Fade")).toBeLessThan(frame.indexOf("Neon"));
+    expect(frame).toContain("♥");
+  });
+
+  test.each([
+    [40, 16],
+    [60, 20],
+    [80, 24],
+    [140, 40],
+  ])("a thousand subtitles stay inside %d by %d with the cursor in view", (columns, rows) => {
+    const groups = [servers, subtitles(Array.from({ length: 1000 }, (_, i) => `Track ${i}`))];
     const frame = captureFrame(
-      <TracksPanelShell
-        groups={subtitleGroup(Array.from({ length: 60 }, (_, i) => `Track ${String(i)}`))}
-        width={80}
-        height={20}
-        nav={{ focusedPane: "options", sectionIndex: 0, optionIndex: 44 }}
-        favorites={[]}
-        providerLabel="videasy"
-      />,
-      { columns: 84 },
+      panel(groups, { columns, rows, nav: { sectionIndex: 1, optionIndex: 744 } }),
+      { columns, rows },
     );
-
-    expect(frame.split("\n").length).toBeLessThanOrEqual(20);
-    // The focused cell is on screen, with the rest accounted for above it.
-    expect(frame).toContain("Track 44");
+    const lines = frame.split("\n");
+    expect(lines.length).toBeLessThanOrEqual(rows);
+    expect(lines.every((line) => Bun.stringWidth(line) <= columns)).toBe(true);
+    expect(frame).toContain("▌ Track 744");
     expect(frame).toContain("more");
   });
 
   test("keeps repeated language names tellable apart", () => {
-    const frame = captureFrame(
-      <TracksPanelShell
-        groups={subtitleGroup(["English", "English", "English", "Spanish"])}
-        width={80}
-        height={20}
-        nav={{ focusedPane: "options", sectionIndex: 0, optionIndex: 0 }}
-        favorites={[]}
-        providerLabel="videasy"
-      />,
-      { columns: 84 },
-    );
-
+    const frame = captureFrame(panel([subtitles(["English", "English", "Spanish"])]), {
+      columns: 100,
+    });
     expect(frame).toContain("English #1");
     expect(frame).toContain("English #2");
-    expect(frame).toContain("English #3");
-    // A label with no twin is left alone.
-    expect(frame).toContain("Spanish");
     expect(frame).not.toContain("Spanish #");
   });
 
-  test("caps the narrow stacked view instead of drawing past the terminal", () => {
-    // The stacked fallback rendered every section's rows with no height budget
-    // at all, so a merged subtitle list overflowed a narrow terminal entirely.
-    const frame = captureFrame(
-      <TracksPanelShell
-        groups={subtitleGroup(Array.from({ length: 40 }, (_, i) => `Track ${String(i)}`))}
-        width={40}
-        height={16}
-        nav={{ focusedPane: "options", sectionIndex: 0, optionIndex: 0 }}
-        favorites={[]}
-        providerLabel="videasy"
-      />,
-      { columns: 44 },
-    );
+  test("nothing playing says so", () => {
+    expect(captureFrame(panel([]), { columns: 80 })).toContain("once something is playing");
+  });
 
-    expect(frame.split("\n").length).toBeLessThanOrEqual(16);
-    expect(frame).toContain("more");
+  test("a label from upstream cannot move the cursor", () => {
+    const groups = [{ ...servers, rows: [row({ label: "Evil\u001b[2J\u001b[0;0H Label" })] }];
+    const frame = captureFrame(panel(groups), { columns: 80 });
+    expect(frame).toContain("Evil");
+    expect(frame).not.toContain("[2J");
+  });
+
+  test("clicks reach the tab and the row", () => {
+    const calls: string[] = [];
+    const ui = renderWithPointer(
+      panel([servers, subtitles(["English"])], {
+        pointer: {
+          section: (section) => calls.push(section),
+          option: (section, value) => calls.push(`${section}:${value}`),
+          move: (move) => calls.push(move),
+        },
+      }),
+      { columns: 100 },
+    );
+    try {
+      ui.click("tracks:option:source:Fade");
+      ui.click("stage:tab:subtitle");
+      expect(calls).toEqual(["source:Fade", "subtitle"]);
+    } finally {
+      ui.unmount();
+    }
   });
 });
 
-test.each([50, 80, 140])("tracks options report their semantic value at %i columns", (width) => {
-  const selected: string[] = [];
-  const handle = renderWithPointer(
-    <TracksPanelShell
-      groups={groups}
-      width={width}
-      pointer={{
-        section: (section) => selected.push(section),
-        option: (section, value) => selected.push(`${section}:${value}`),
-        scroll: () => {},
-      }}
-    />,
-    { columns: width },
+test("the words after a name", () => {
+  expect(trackWords(row({ label: "a", risk: "fallback" }))).toBe("not tried");
+  expect(trackWords(row({ label: "a", risk: "unavailable", enabled: false }))).toBe(
+    "not available",
   );
-  try {
-    handle.click("tracks:option:source:fade");
-    expect(selected).toEqual(["source:fade"]);
-  } finally {
-    handle.unmount();
-  }
-});
-
-test("narrow Tracks follows the last focused subtitle rather than hiding it", () => {
-  const subtitles: TrackCapabilityGroup[] = [
-    {
-      section: "subtitle",
-      title: "Subtitles",
-      selectable: true,
-      rows: Array.from({ length: 1000 }, (_, index) => ({
-        section: "subtitle" as const,
-        label: `Caption ${index}`,
-        value: String(index),
-        enabled: true,
-        selected: false,
-        risk: "normal" as const,
-      })),
-    },
-  ];
-  const frame = captureFrame(
-    <TracksPanelShell
-      groups={subtitles}
-      width={50}
-      height={30}
-      nav={{ focusedPane: "options", sectionIndex: 0, optionIndex: 999 }}
-    />,
-    { columns: 50, rows: 30 },
-  );
-  expect(frame).toContain("▌ Caption 999");
-  expect(frame).not.toContain("widen the terminal");
-  expect(frame.split("\n").every((line) => Bun.stringWidth(line) <= 50)).toBe(true);
+  expect(trackWords(row({ label: "a", risk: "failed", selected: true }))).toBe("didn't work");
+  expect(trackWords(row({ label: "a" }))).toBe("");
 });

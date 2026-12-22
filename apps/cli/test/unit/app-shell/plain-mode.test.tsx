@@ -427,10 +427,11 @@ describe("plain / screen-reader rendering across every shell surface", () => {
           totalEpisodes={12}
         />
         <TracksPanelShell
-          width={120}
-          height={20}
-          showNavHint
-          nav={{ focusedPane: "options", sectionIndex: 0, optionIndex: 0 }}
+          title="Andor"
+          columns={120}
+          rows={24}
+          favorites={[]}
+          nav={{ sectionIndex: 0, optionIndex: 0 }}
           groups={[
             {
               section: "source",
@@ -457,7 +458,7 @@ describe("plain / screen-reader rendering across every shell surface", () => {
     expect(frame).not.toMatch(DECORATIVE_NOISE);
     expect(frame).toContain("Source: checking it plays");
     expect(frame).toContain("[Next episode]");
-    expect(frame).toContain("[selected] VidLink Primary [active]");
+    expect(frame).toMatch(/> VidLink Primary +playing/);
     expect(frame).toContain("Kunai closed. See you next time.");
   });
 

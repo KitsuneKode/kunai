@@ -1,7 +1,6 @@
 import { expect, spyOn, test } from "bun:test";
 
 import { AppRoot, openPlaybackStreamSelectionPicker } from "@/app-shell/ink-shell";
-import { plainModeEnabled } from "@/app-shell/plain-mode";
 import { forceSettleAllRootContent } from "@/app-shell/root-content-state";
 import { resolveTracksPanelPick } from "@/app/playback/tracks-panel-pick";
 import { disposeContainer } from "@/container/dispose-container";
@@ -107,7 +106,7 @@ test.each(["provider", "attached"] as const)(
     try {
       const first = await open();
       expect(handle.lastFrame()).toContain("French");
-      handle.stdin.enqueue("\u001b[C");
+      handle.stdin.enqueue("\u001b[B");
       await act(async () => {});
       handle.stdin.enqueue("\r");
       let firstDone = false;
@@ -132,8 +131,10 @@ test.each(["provider", "attached"] as const)(
       expect(container.stateManager.getState().stream?.subtitle).toBe(subtitleUrl);
       expect(container.stateManager.getState().playbackTrackPreferences.subtitle).toBe("fr");
       const second = await open();
-      expect(handle.lastFrame()).toContain(plainModeEnabled() ? "French [active]" : "✓ French");
-      // Off is always first and receives initial focus in the subtitle pane.
+      expect(handle.lastFrame()).toMatch(/French.*playing/);
+      // The list opens on what is playing; Off sits above it.
+      handle.stdin.enqueue("\u001b[A");
+      await act(async () => {});
       handle.stdin.enqueue("\r");
       let secondDone = false;
       void second.pending.then(

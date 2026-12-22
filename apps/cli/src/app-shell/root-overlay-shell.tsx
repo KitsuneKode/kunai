@@ -8,8 +8,9 @@ import {
   playbackIntentFromMediaItem,
 } from "@/app/playback/notification-media-session";
 import type { Container } from "@/container";
+import { spokenSeasonEpisode } from "@/domain/media/spoken-episode";
 import type { LocalTitleMatch } from "@/domain/palette/local-title-index";
-import { sortByFavorites, toggleFavoriteSource } from "@/domain/playback/source-name";
+import { toggleFavoriteSource } from "@/domain/playback/source-name";
 import {
   encodeTrackSelection,
   type TrackCapability,
@@ -158,7 +159,6 @@ import {
   historyFooterActions,
   notificationsFooterActions,
   queueFooterActions,
-  tracksFooterActions,
 } from "./overlay-footer-actions";
 import {
   cancelOverlayConfirmationOnEscape as cancelConfirmOnEscape,
@@ -230,10 +230,11 @@ import {
 import { ContextStrip, ShellFooter, ViewportResizeGate } from "./shell-primitives";
 import { palette } from "./shell-theme";
 import { pickerArtwork, pickerKeys, StagePicker } from "./stage/stage-picker";
-import { tracksNavigationColumns } from "./tracks-panel-layout";
 import {
-  createInitialTracksNav,
-  tracksPanelNavReducer,
+  moveInTracks,
+  openTracks,
+  trackRows,
+  tracksMoveFor,
   type TracksNavState,
 } from "./tracks-panel-nav";
 import { TracksPanelShell } from "./tracks-panel-shell";
@@ -325,13 +326,6 @@ export function RootOverlayShell({
           providerOptions.findIndex((option) => option.value === overlay.currentProvider),
         )
       : 0;
-  const tracksInitialSectionIndex =
-    overlay.type === "tracks_panel"
-      ? Math.max(
-          0,
-          overlay.groups.findIndex((group) => group.section === overlay.initialSection),
-        )
-      : 0;
   const initialHistoryTab =
     overlay.type === "history"
       ? historyTabFromLegacy(overlay.initialFilterMode ?? "all")
@@ -345,11 +339,9 @@ export function RootOverlayShell({
     overlay.type === "provider_picker" ? providerInitialIndex : overlayInitialIndex,
   );
   const [tracksNav, setTracksNav] = useState<TracksNavState>(() =>
-    createInitialTracksNav({
-      initialSectionIndex: tracksInitialSectionIndex,
-      focusedPane:
-        overlay.type === "tracks_panel" && overlay.initialSection ? "options" : "sections",
-    }),
+    overlay.type === "tracks_panel"
+      ? openTracks(overlay.groups, overlay.favorites, overlay.initialSection)
+      : { sectionIndex: 0, optionIndex: 0 },
   );
   const [tracksFavorites, setTracksFavorites] = useState<readonly string[]>(
     overlay.type === "tracks_panel" ? overlay.favorites : EMPTY_TRACKS_FAVORITES,
@@ -1172,12 +1164,6 @@ export function RootOverlayShell({
     })();
   };
 
-  const sortedTrackRows = (section: TrackCapabilitySection) => {
-    const match = trackGroups.find((group) => group.section === section);
-    return match?.section === "source"
-      ? sortByFavorites(match.rows, tracksFavorites, (row) => row.label)
-      : (match?.rows ?? []);
-  };
   const activateTrack = (row: TrackCapability, pointer = false) => {
     if (overlay.type !== "tracks_panel" || (!pointer && Date.now() < tracksFrozenUntil)) return;
     if (!row.enabled) {
@@ -1194,17 +1180,13 @@ export function RootOverlayShell({
   };
   const selectTrackOption = (section: TrackCapabilitySection, value: string) => {
     const sectionIndex = trackGroups.findIndex((group) => group.section === section);
-    const sectionRows = sortedTrackRows(section);
-    const optionIndex = sectionRows.findIndex((candidate) => candidate.value === value);
-    const row = sectionRows[optionIndex];
-    if (sectionIndex < 0 || !row) return;
-    if (
-      tracksNav.focusedPane !== "options" ||
-      sectionIndex !== tracksNav.sectionIndex ||
-      optionIndex !== tracksNav.optionIndex
-    ) {
-      setTracksNav({ focusedPane: "options", sectionIndex, optionIndex });
-    } else activateTrack(row, true);
+    const listed = trackRows(trackGroups[sectionIndex], tracksFavorites);
+    const optionIndex = listed.findIndex((candidate) => candidate.value === value);
+    const row = listed[optionIndex];
+    if (!row) return;
+    if (sectionIndex === tracksNav.sectionIndex && optionIndex === tracksNav.optionIndex) {
+      activateTrack(row, true);
+    } else setTracksNav({ sectionIndex, optionIndex });
   };
 
   const activateQueueRow = (row: QueueViewRow) => {
@@ -1364,91 +1346,34 @@ export function RootOverlayShell({
       return;
     }
     if (overlay.type === "tracks_panel") {
-      // Nested two-pane: sections (left) ⇄ options (right). Selection resolves
-      // through the picker bridge (RESOLVE/CANCEL_PICKER). See tracks-panel-nav.ts.
-      const focusedGroup = trackGroups[tracksNav.sectionIndex];
-      // Subtitles render as a grid, so the cursor has to step by the same number
-      // of columns the renderer draws — otherwise "down" walks sideways.
-      const navCtx = {
-        sectionCount: trackGroups.length,
-        optionCount: focusedGroup?.rows.length ?? 0,
-        gridColumns: tracksNavigationColumns(overlayLayout.contentColumns, focusedGroup?.section),
-      };
-      const inSubtitleGrid = tracksNav.focusedPane === "options" && navCtx.gridColumns > 1;
-
       if (key.escape) {
-        const backAction = resolveEscStack([
-          ...(tracksNav.focusedPane === "options" ? [{ kind: "nested-pane" } as const] : []),
-          { kind: "picker" },
-        ]);
-        if (backAction === "exit-pane") {
-          setTracksNav((nav) => tracksPanelNavReducer(nav, { type: "exit-section" }, navCtx));
-        } else if (backAction === "cancel-picker") {
-          container.stateManager.dispatch({ type: "CLOSE_TOP_OVERLAY" });
-          container.stateManager.dispatch({ type: "CANCEL_PICKER", id: overlay.id });
-        }
+        container.stateManager.dispatch({ type: "CLOSE_TOP_OVERLAY" });
+        container.stateManager.dispatch({ type: "CANCEL_PICKER", id: overlay.id });
         return;
       }
-      if (key.leftArrow && tracksNav.focusedPane === "options") {
-        // Inside a grid row, left moves one cell; only at the row start does it
-        // mean "leave the pane".
-        const atRowStart = tracksNav.optionIndex % navCtx.gridColumns === 0;
-        setTracksNav((nav) =>
-          tracksPanelNavReducer(
-            nav,
-            { type: inSubtitleGrid && !atRowStart ? "left" : "exit-section" },
-            navCtx,
-          ),
-        );
+      const move = tracksMoveFor(input, key);
+      if (move) {
+        setTracksNav((nav) => moveInTracks(nav, move, trackGroups, tracksFavorites));
         return;
       }
-      if (key.rightArrow && tracksNav.focusedPane === "sections") {
-        setTracksNav((nav) => tracksPanelNavReducer(nav, { type: "enter-section" }, navCtx));
+      const group = trackGroups[tracksNav.sectionIndex];
+      const row = trackRows(group, tracksFavorites)[tracksNav.optionIndex];
+      if (!row) return;
+      if (input === "f" && row.section === "source") {
+        const next = toggleFavoriteSource(tracksFavorites, row.label);
+        setTracksFavorites(next);
+        // update() is memory-only; without the save() the favourite is gone at
+        // next launch and the panel only appears to remember it.
+        void container.config
+          .update({ favoriteSources: next })
+          .then(() => container.config.save())
+          .catch(() => undefined);
+        // The row moves to its new place, and the cursor goes with it.
+        const optionIndex = trackRows(group, next).findIndex(({ value }) => value === row.value);
+        setTracksNav((nav) => ({ ...nav, optionIndex: Math.max(0, optionIndex) }));
         return;
       }
-      if (key.rightArrow && inSubtitleGrid) {
-        setTracksNav((nav) => tracksPanelNavReducer(nav, { type: "right" }, navCtx));
-        return;
-      }
-      if (key.upArrow || key.downArrow || input === "j" || input === "k") {
-        const down = key.downArrow || input === "j";
-        setTracksNav((nav) => tracksPanelNavReducer(nav, { type: down ? "down" : "up" }, navCtx));
-        return;
-      }
-      if (input === "f" && focusedGroup?.section === "source") {
-        const sorted = sortByFavorites(focusedGroup.rows, tracksFavorites, (r) => r.label);
-        const row = sorted[tracksNav.optionIndex];
-        if (row) {
-          const next = toggleFavoriteSource(tracksFavorites, row.label);
-          setTracksFavorites(next);
-          // update() is memory-only; without the save() the favourite is gone at
-          // next launch and the panel only appears to remember it.
-          void container.config
-            .update({ favoriteSources: next })
-            .then(() => container.config.save())
-            .catch(() => undefined);
-        }
-        return;
-      }
-      if (key.return) {
-        if (Date.now() < tracksFrozenUntil) return;
-        if (tracksNav.focusedPane === "sections") {
-          setTracksNav((nav) => tracksPanelNavReducer(nav, { type: "enter-section" }, navCtx));
-          return;
-        }
-        const sorted =
-          focusedGroup?.section === "source"
-            ? sortByFavorites(focusedGroup.rows, tracksFavorites, (r) => r.label)
-            : (focusedGroup?.rows ?? []);
-        const safeOptionIndex = Math.min(
-          Math.max(0, tracksNav.optionIndex),
-          Math.max(0, sorted.length - 1),
-        );
-        const row = sorted[safeOptionIndex];
-        if (!focusedGroup || !row) return;
-        activateTrack(row);
-        return;
-      }
+      if (key.return) activateTrack(row);
       return;
     }
     if (key.escape) {
@@ -2188,67 +2113,35 @@ export function RootOverlayShell({
   }
 
   if (overlay.type === "tracks_panel") {
-    const tracksHasSwitchable = trackGroups.some((group) => group.rows.some((row) => row.enabled));
     return wrapWithLayout(
       <Box flexDirection="column" flexGrow={1}>
-        {effectiveSubtitle.trim() ? (
-          <ContextStrip items={[{ label: effectiveSubtitle, tone: "neutral" }]} />
-        ) : null}
         <TracksPanelShell
-          onBack={
-            commandMode
-              ? undefined
-              : () => container.stateManager.dispatch({ type: "CANCEL_PICKER", id: overlay.id })
+          title={state.currentTitle?.name ?? "Now playing"}
+          line={
+            state.currentTitle?.type === "series" && state.currentEpisode
+              ? spokenSeasonEpisode(state.currentEpisode.season, state.currentEpisode.episode)
+              : undefined
           }
+          status={overlayStatus ?? undefined}
           groups={trackGroups}
           nav={tracksNav}
+          favorites={tracksFavorites}
+          artwork={pickerArtwork(state)}
+          online={!offlineMode.active}
+          columns={cols}
+          rows={rows}
+          covered={commandMode}
           pointer={
             commandMode
               ? undefined
               : {
-                  section: (section) => {
-                    const sectionIndex = trackGroups.findIndex(
-                      (group) => group.section === section,
-                    );
-                    if (sectionIndex >= 0)
-                      setTracksNav({ focusedPane: "options", sectionIndex, optionIndex: 0 });
-                  },
+                  section: (section) =>
+                    setTracksNav(openTracks(trackGroups, tracksFavorites, section)),
                   option: selectTrackOption,
-                  scroll: (section, direction) => {
-                    const sectionIndex = trackGroups.findIndex(
-                      (group) => group.section === section,
-                    );
-                    if (sectionIndex < 0) return;
-                    const group = trackGroups[sectionIndex];
-                    const sectionRows = sortedTrackRows(section);
-                    const context = {
-                      sectionCount: trackGroups.length,
-                      optionCount: sectionRows.length,
-                      gridColumns: tracksNavigationColumns(
-                        overlayLayout.contentColumns,
-                        group?.section,
-                      ),
-                    };
-                    setTracksNav((current) =>
-                      tracksPanelNavReducer(
-                        {
-                          ...current,
-                          focusedPane: "options",
-                          sectionIndex,
-                          optionIndex:
-                            current.sectionIndex === sectionIndex ? current.optionIndex : 0,
-                        },
-                        { type: direction === "up" ? "up" : "down" },
-                        context,
-                      ),
-                    );
-                  },
+                  move: (move) =>
+                    setTracksNav((nav) => moveInTracks(nav, move, trackGroups, tracksFavorites)),
                 }
           }
-          favorites={tracksFavorites}
-          providerLabel={overlay.type === "tracks_panel" ? overlay.providerLabel : undefined}
-          width={overlayLayout.contentColumns}
-          height={overlayLayout.contentRows}
         />
         {commandMode ? (
           <CommandPalette
@@ -2258,16 +2151,6 @@ export function RootOverlayShell({
             highlightedIndex={highlightedIndex}
           />
         ) : null}
-        <ShellFooter
-          taskLabel={`Tracks · ${tracksNav.focusedPane}`}
-          actions={tracksFooterActions({
-            hasSwitchable: tracksHasSwitchable,
-            sourceSectionActive: trackGroups[tracksNav.sectionIndex]?.section === "source",
-          })}
-          mode="detailed"
-          commandMode={commandMode}
-          companionHint
-        />
       </Box>,
     );
   }

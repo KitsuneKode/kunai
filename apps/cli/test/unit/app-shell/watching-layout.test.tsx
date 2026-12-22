@@ -113,18 +113,20 @@ for (const width of [48, 72, 100, 140]) {
       for (const sectionIndex of [0, 1, 2]) {
         const frame = captureFrame(
           <TracksPanelShell
+            title="Severance"
+            line="Season 2, episode 4"
             groups={groups}
-            width={width}
-            height={20}
-            nav={{ focusedPane: "options", sectionIndex, optionIndex: 0 }}
-            onBack={() => {}}
+            favorites={[]}
+            columns={width}
+            rows={24}
+            nav={{ sectionIndex, optionIndex: 0 }}
           />,
           { columns: width, rows: 24 },
         );
         expect(frame.split("\n").every((line) => Bun.stringWidth(line) <= width)).toBe(true);
-        expect(frame.split("\n").length).toBeLessThanOrEqual(20);
+        expect(frame.split("\n").length).toBeLessThanOrEqual(24);
         expect(frame).not.toContain("private-cdn.example");
-        expect(frame).toContain("← Back");
+        expect(frame).toContain("Esc back");
         if (process.env.KUNAI_UX_CAPTURE_DIR)
           await Bun.write(
             `${process.env.KUNAI_UX_CAPTURE_DIR}/tracks-${name}-${width}-${sectionIndex}.txt`,

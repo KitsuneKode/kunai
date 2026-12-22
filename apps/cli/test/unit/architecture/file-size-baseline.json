@@ -3,7 +3,7 @@
   "apps/cli/src/app-shell/ink-shell.tsx": 1830,
   "apps/cli/src/app-shell/keybindings.ts": 1130,
   "apps/cli/src/app-shell/panel-data.ts": 834,
-  "apps/cli/src/app-shell/root-overlay-shell.tsx": 2340,
+  "apps/cli/src/app-shell/root-overlay-shell.tsx": 2223,
   "apps/cli/src/app-shell/workflows/shell-workflows.ts": 2278,
   "apps/cli/src/app/playback/playback-stream-acquire.ts": 884,
   "apps/cli/src/app/playback/run-post-playback-menu.ts": 997,

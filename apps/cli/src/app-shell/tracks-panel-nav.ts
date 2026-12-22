@@ -1,108 +1,87 @@
-// Pure nested-navigation reducer for the Tracks panel.
-//
-// Mirrors browse-focus-zone.ts. Two panes: "sections" (left, the category list)
-// and "options" (right, the focused section's rows). Indices are clamped against
-// a context-provided count; the reducer never reads the capability groups directly.
+// Where the cursor is in the tracks list. ←→ changes the kind of thing,
+// ↑↓ the choice. Pure: the panel and the key handler share it.
 
-export type TracksNavPane = "sections" | "options";
+import { isFavoriteSource, sortByFavorites } from "@/domain/playback/source-name";
+import type {
+  TrackCapability,
+  TrackCapabilityGroup,
+  TrackCapabilitySection,
+} from "@/domain/playback/track-capabilities";
 
 export type TracksNavState = {
-  readonly focusedPane: TracksNavPane;
   readonly sectionIndex: number;
   readonly optionIndex: number;
 };
 
-export type TracksNavContext = {
-  readonly sectionCount: number;
-  /** Number of rows in the currently focused section. */
-  readonly optionCount: number;
-  /**
-   * Cells per row when the focused section renders as a grid (subtitles).
-   * Omitted or 1 for list sections. Up/down step by this, so the cursor lands
-   * on the cell that is visually below rather than the next one across.
-   */
-  readonly gridColumns?: number;
-};
+export type TracksMove = "up" | "down" | "left" | "right";
 
-export type TracksNavEvent =
-  | { readonly type: "up" }
-  | { readonly type: "down" }
-  | { readonly type: "left" }
-  | { readonly type: "right" }
-  | { readonly type: "enter-section" }
-  | { readonly type: "exit-section" };
-
-const clamp = (value: number, max: number): number => Math.max(0, Math.min(value, max));
-
-export function createInitialTracksNav(input: {
-  readonly initialSectionIndex?: number;
-  readonly focusedPane?: TracksNavPane;
-}): TracksNavState {
-  return {
-    focusedPane: input.focusedPane ?? "sections",
-    sectionIndex: Math.max(0, input.initialSectionIndex ?? 0),
-    optionIndex: 0,
-  };
+/** The rows as shown: favorite servers first, everything else as it came. */
+export function trackRows(
+  group: TrackCapabilityGroup | undefined,
+  favorites: readonly string[],
+): readonly TrackCapability[] {
+  if (!group) return [];
+  return group.section === "source"
+    ? sortByFavorites(group.rows, favorites, (row) => row.label)
+    : group.rows;
 }
 
-export function tracksPanelNavReducer(
-  state: TracksNavState,
-  event: TracksNavEvent,
-  ctx: TracksNavContext,
+export function isFavoriteTrack(row: TrackCapability, favorites: readonly string[]): boolean {
+  return row.section === "source" && isFavoriteSource(favorites, row.label);
+}
+
+/** A section opens on what is playing now. */
+export function openTracksSection(
+  groups: readonly TrackCapabilityGroup[],
+  sectionIndex: number,
+  favorites: readonly string[],
 ): TracksNavState {
-  const columns = Math.max(1, Math.floor(ctx.gridColumns ?? 1));
+  const index = Math.max(0, Math.min(sectionIndex, groups.length - 1));
+  const playing = trackRows(groups[index], favorites).findIndex((row) => row.selected);
+  return { sectionIndex: index, optionIndex: Math.max(0, playing) };
+}
 
-  // A section with one choice (the common single-source provider) or none has
-  // nowhere for ↑/↓ to go, and clamping made the arrows look dead while the
-  // alternatives sat one section away. Step to the neighbouring section and
-  // keep the options pane focused, so ↑ then ↓ reaches another provider.
-  if (
-    state.focusedPane === "options" &&
-    ctx.optionCount <= 1 &&
-    (event.type === "up" || event.type === "down")
-  ) {
-    return {
-      ...state,
-      sectionIndex: clamp(
-        state.sectionIndex + (event.type === "down" ? 1 : -1),
-        ctx.sectionCount - 1,
-      ),
-      optionIndex: 0,
-    };
-  }
+export function openTracks(
+  groups: readonly TrackCapabilityGroup[],
+  favorites: readonly string[],
+  section?: TrackCapabilitySection,
+): TracksNavState {
+  const asked = groups.findIndex((group) => group.section === section);
+  const useful = groups.findIndex((group) => group.selectable);
+  return openTracksSection(groups, asked >= 0 ? asked : Math.max(0, useful), favorites);
+}
 
-  switch (event.type) {
-    case "down":
-      return state.focusedPane === "sections"
-        ? { ...state, sectionIndex: clamp(state.sectionIndex + 1, ctx.sectionCount - 1) }
-        : { ...state, optionIndex: clamp(state.optionIndex + columns, ctx.optionCount - 1) };
-    case "up":
-      return state.focusedPane === "sections"
-        ? { ...state, sectionIndex: clamp(state.sectionIndex - 1, ctx.sectionCount - 1) }
-        : {
-            ...state,
-            // Above the first row there is nowhere to go; staying put beats
-            // jumping to a far-away cell the clamp would otherwise pick.
-            optionIndex:
-              state.optionIndex < columns
-                ? state.optionIndex
-                : clamp(state.optionIndex - columns, ctx.optionCount - 1),
-          };
-    case "right":
-      // Only meaningful inside a grid row; list sections have one cell per row.
-      return state.focusedPane === "options" && columns > 1
-        ? { ...state, optionIndex: clamp(state.optionIndex + 1, ctx.optionCount - 1) }
-        : state;
-    case "left":
-      return state.focusedPane === "options" && columns > 1 && state.optionIndex % columns !== 0
-        ? { ...state, optionIndex: clamp(state.optionIndex - 1, ctx.optionCount - 1) }
-        : state;
-    case "enter-section":
-      if (ctx.optionCount <= 0) return state;
-      return { ...state, focusedPane: "options", optionIndex: 0 };
-    case "exit-section":
-      return { ...state, focusedPane: "sections", optionIndex: 0 };
-    default:
-      return state;
+export function moveInTracks(
+  state: TracksNavState,
+  move: TracksMove,
+  groups: readonly TrackCapabilityGroup[],
+  favorites: readonly string[],
+): TracksNavState {
+  if (groups.length === 0) return state;
+  if (move === "left" || move === "right") {
+    const next = (state.sectionIndex + (move === "left" ? -1 : 1) + groups.length) % groups.length;
+    return openTracksSection(groups, next, favorites);
   }
+  const last = Math.max(0, (groups[state.sectionIndex]?.rows.length ?? 0) - 1);
+  const optionIndex = Math.max(0, Math.min(last, state.optionIndex + (move === "up" ? -1 : 1)));
+  return { ...state, optionIndex };
+}
+
+/** ←→ or Tab for the kind, ↑↓ or j and k for the choice. */
+export function tracksMoveFor(
+  input: string,
+  key: {
+    readonly upArrow?: boolean;
+    readonly downArrow?: boolean;
+    readonly leftArrow?: boolean;
+    readonly rightArrow?: boolean;
+    readonly tab?: boolean;
+    readonly shift?: boolean;
+  },
+): TracksMove | null {
+  if (key.leftArrow || (key.tab && key.shift)) return "left";
+  if (key.rightArrow || key.tab) return "right";
+  if (key.upArrow || input === "k") return "up";
+  if (key.downArrow || input === "j") return "down";
+  return null;
 }
