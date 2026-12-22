@@ -27,10 +27,11 @@ function history(patch: Partial<HistoryProgress> = {}): HistoryProgress {
 }
 
 describe("catalog episode bounds", () => {
-  test("detects when the anchor reached the catalog end", () => {
+  test("detects when the anchor reached or passed the catalog end", () => {
     const bounds = catalogBoundsFromEpisodeCount(1, 12);
     expect(isAtOrPastCatalogEnd({ season: 1, episode: 12 }, bounds)).toBe(true);
     expect(optimisticNextEpisodeWithinBounds({ season: 1, episode: 12 }, bounds)).toBeNull();
+    expect(optimisticNextEpisodeWithinBounds({ season: 2, episode: 1 }, bounds)).toBeNull();
   });
 
   test("still offers the next episode when the catalog has room", () => {
