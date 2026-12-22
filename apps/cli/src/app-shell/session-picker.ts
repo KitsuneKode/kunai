@@ -19,13 +19,14 @@ type PickerOverlayInput =
       readonly type: "episode_picker";
       readonly season: number;
       readonly initialIndex?: number;
+      readonly canSwitchSeason?: boolean;
     } & PickerOverlayInputBase)
   | ({ readonly type: "recommendation_picker" } & PickerOverlayInputBase);
 
 export type SessionPickerOverlay = PickerModalOverlayState;
 
 /**
- * Reserved episode-picker resolution: the user pressed `s` to switch seasons.
+ * Reserved episode-picker resolution: the user pressed Tab to switch seasons.
  * Callers that open an episode picker should treat this value as "open the
  * season picker and re-open episodes", never as an episode number. Callers
  * that don't know it fail safe: it decodes as no valid episode → cancel.

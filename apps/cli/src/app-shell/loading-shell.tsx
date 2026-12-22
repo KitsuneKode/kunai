@@ -398,6 +398,7 @@ export const LoadingShell = React.memo(function LoadingShell({
       letterKeysHandledExternally
       escapeAction={null}
       onFooterAction={(action) => {
+        if (action.key === "Esc") return onCancel?.();
         const shiftedFallback = action.key === "⇧F";
         const effect = resolvePlaybackShellInput(
           shiftedFallback ? "F" : action.key,

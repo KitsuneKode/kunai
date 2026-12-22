@@ -1,5 +1,6 @@
 import { SEARCH_BROWSE_COMMAND_IDS } from "@/app-shell/search-browse-command-ids";
 import type { Container } from "@/container";
+import { resolveCatalogPosterUrl } from "@/domain/catalog/resolve-catalog-poster-url";
 import type { SessionState } from "@/domain/session/SessionState";
 import type { EpisodeInfo, TitleInfo } from "@/domain/types";
 
@@ -154,6 +155,8 @@ export async function routePlaybackShellAction({
       value: r.id,
       label: r.title,
       detail: r.pickReason ?? r.year,
+      previewBody: r.overview,
+      previewImageUrl: resolveCatalogPosterUrl(r.posterPath, { tmdbSize: "w342" }) ?? undefined,
     }));
     void openSessionPicker(stateManager, {
       type: "recommendation_picker",

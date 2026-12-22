@@ -29,7 +29,7 @@ import { countLabel, truncateLine } from "@/domain/text-display";
 import type { SearchResult } from "@/domain/types";
 import { openExternalUrlAndWait } from "@/infra/shell/open-external-url";
 import type { ContinueSourcePreference } from "@/services/continuation/continuation-source";
-import { isFinished, readLatestHistoryByTitle } from "@/services/continuation/history-progress";
+import { readLatestHistoryByTitle } from "@/services/continuation/history-progress";
 import { buildUiDiagnosticEvent } from "@/services/diagnostics/diagnostic-event-helpers";
 import { readCatalogBoundsForHistoryEntries } from "@/services/history-metadata/history-catalog-seed";
 import { createContainerMediaActionRouter } from "@/services/media-actions/create-container-media-action-router";
@@ -56,6 +56,7 @@ import { requestBrowseIdleContextRefresh } from "./browse-idle-context";
 import { cancelAllRootOverlays, cancelRootOverlay } from "./cancel-root-overlay";
 import { resolveCommandContext, resolveCommands } from "./commands";
 import { diagnosticsVisibleRows } from "./diagnostics-dashboard-model";
+import { toggleEpisodeWatched, withMarks } from "./episode-picker-mark";
 import { isUndoKey } from "./keybinding-runtime";
 import { useOfflineMode } from "./offline-mode-context";
 import {
@@ -228,6 +229,7 @@ import {
 } from "./shell-command-ui";
 import { ContextStrip, ShellFooter, ViewportResizeGate } from "./shell-primitives";
 import { palette } from "./shell-theme";
+import { pickerArtwork, pickerKeys, StagePicker } from "./stage/stage-picker";
 import { tracksNavigationColumns } from "./tracks-panel-layout";
 import {
   createInitialTracksNav,
@@ -540,6 +542,7 @@ export function RootOverlayShell({
           ? diagnosticsLines
           : [];
   const lines = overlay.type === "history" ? (asyncLines ?? []) : staticLines;
+  const [episodeMarks, setEpisodeMarks] = useState<ReadonlyMap<string, boolean>>(new Map());
   const genericPickerOptions = useMemo(
     () =>
       overlay.type === "season_picker" ||
@@ -560,12 +563,16 @@ export function RootOverlayShell({
   );
   const filteredGenericPickerOptions = useMemo(
     () =>
-      rankFuzzyMatches(genericPickerOptions, pickerFilterQuery, (option) => [
-        { value: option.label, weight: 0 },
-        { value: option.detail, weight: 8 },
-        { value: option.badge, weight: 12 },
-      ]),
-    [genericPickerOptions, pickerFilterQuery],
+      rankFuzzyMatches(
+        withMarks(genericPickerOptions, episodeMarks),
+        pickerFilterQuery,
+        (option) => [
+          { value: option.label, weight: 0 },
+          { value: option.detail, weight: 8 },
+          { value: option.badge, weight: 12 },
+        ],
+      ),
+    [genericPickerOptions, episodeMarks, pickerFilterQuery],
   );
   // Up Next queue: bumping the tick after a mutation (reorder/remove/clear/restore)
   // recomputes the view from the service's fresh getAll().
@@ -624,14 +631,6 @@ export function RootOverlayShell({
       ? providerPickerFooter(filteredProviderOptions, selectedIndex, filterQuery, cols)
       : null;
   const footerActions: readonly FooterAction[] = providerFooter?.actions ?? [
-    // Media pickers carry their nav keys in the footer so the title can be the
-    // single hint line (no duplicate "Type to filter, Enter to select" guidance).
-    ...(isRootMediaPickerOverlay(overlay)
-      ? ([
-          { key: "↑↓", label: "select", action: "details" as const },
-          { key: "enter", label: "open", action: "details" as const, primary: true },
-        ] satisfies readonly FooterAction[])
-      : []),
     ...(overlay.type === "diagnostics"
       ? ([{ key: "e", label: "export bundle", primary: true }] satisfies readonly FooterAction[])
       : []),
@@ -1689,67 +1688,22 @@ export function RootOverlayShell({
       return;
     }
     if (isRootChoiceOverlay(overlay)) {
-      // Episode picker: `m` TOGGLES the highlighted episode watched/unwatched
-      // (writes completed history via the shared action router — single source of
-      // truth). Intercepted before the filter editor so it is an action, not a
-      // typed filter character.
-      if (
-        overlay.type === "episode_picker" &&
-        input.toLowerCase() === "m" &&
-        !key.ctrl &&
-        !key.meta
-      ) {
-        const pickerState = container.stateManager.getState();
-        const pickerTitle = pickerState.currentTitle;
-        const optionValue = filteredGenericPickerOptions[pickerSelectedIndex]?.value;
-        if (pickerTitle && optionValue) {
-          const [seasonRaw, episodeRaw] = optionValue.split(":");
-          const season = Number(seasonRaw);
-          const episode = Number(episodeRaw);
-          if (Number.isFinite(season) && Number.isFinite(episode)) {
-            const mediaKind = pickerState.mode === "anime" ? "anime" : pickerTitle.type;
-            const progress = container.historyRepository.getProgress(
-              { id: pickerTitle.id, kind: mediaKind, title: pickerTitle.name },
-              { season, episode },
-            );
-            const alreadyWatched = progress ? isFinished(progress) : false;
-            void createContainerMediaActionRouter(container).run({
-              actionId: alreadyWatched ? "mark-unwatched" : "mark-watched",
-              item: {
-                titleId: pickerTitle.id,
-                title: pickerTitle.name,
-                mediaKind,
-                season,
-                episode,
-              },
-              source: "episode-picker",
-            });
-            setOverlayStatus(
-              `Marked S${String(season).padStart(2, "0")}E${String(episode).padStart(2, "0")} ${
-                alreadyWatched ? "unwatched" : "watched"
-              }`,
-            );
-          }
+      if (overlay.type === "episode_picker" && overlay.id) {
+        // A space before any letter finds nothing, so it is free to mark.
+        const value = filteredGenericPickerOptions[pickerSelectedIndex]?.value;
+        if (input === " " && pickerFilterQuery === "" && value) {
+          const watched = toggleEpisodeWatched(container, value, overlay.season);
+          if (watched !== null) setEpisodeMarks((marks) => new Map(marks).set(value, watched));
+          return;
         }
-        return;
-      }
-      // Episode picker: `s` jumps to the season picker without hunting for Esc.
-      // Resolves the picker with a reserved value the opener maps to "switch
-      // season"; interception happens before the filter editor so it acts as a
-      // shortcut, not a typed filter character.
-      if (
-        overlay.type === "episode_picker" &&
-        input.toLowerCase() === "s" &&
-        !key.ctrl &&
-        !key.meta &&
-        overlay.id
-      ) {
-        container.stateManager.dispatch({
-          type: "RESOLVE_PICKER",
-          id: overlay.id,
-          value: EPISODE_PICKER_SWITCH_SEASON,
-        });
-        return;
+        if (key.tab && overlay.canSwitchSeason) {
+          container.stateManager.dispatch({
+            type: "RESOLVE_PICKER",
+            id: overlay.id,
+            value: EPISODE_PICKER_SWITCH_SEASON,
+          });
+          return;
+        }
       }
       // With nothing to undo, the key still reaches the filter as text.
       if (isUndoKey(input, key) && container.sessionUndo?.hasLiveUndo()) {
@@ -1805,37 +1759,66 @@ export function RootOverlayShell({
               ),
               busy: false,
             }
-          : overlay.type === "season_picker" ||
-              overlay.type === "episode_picker" ||
-              overlay.type === "subtitle_picker" ||
-              overlay.type === "recommendation_picker"
+          : overlay.type === "help" || overlay.type === "about" || overlay.type === "diagnostics"
             ? {
-                type: "episode-picker",
+                type: overlay.type,
                 title,
                 subtitle: effectiveSubtitle,
-                options: filteredGenericPickerOptions,
-                filterQuery: pickerFilterQuery,
-                selectedIndex: Math.min(
-                  pickerSelectedIndex,
-                  Math.max(filteredGenericPickerOptions.length - 1, 0),
-                ),
-                busy: false,
+                lines,
+                scrollIndex,
               }
-            : overlay.type === "help" || overlay.type === "about" || overlay.type === "diagnostics"
-              ? {
-                  type: overlay.type,
-                  title,
-                  subtitle: effectiveSubtitle,
-                  lines,
-                  scrollIndex,
-                }
-              : {
-                  type: "help",
-                  title: "Help",
-                  subtitle: "Global commands, editing, filtering, and shell behavior",
-                  lines: buildHelpPanelLines(),
-                  scrollIndex: 0,
-                };
+            : {
+                type: "help",
+                title: "Help",
+                subtitle: "Global commands, editing, filtering, and shell behavior",
+                lines: buildHelpPanelLines(),
+                scrollIndex: 0,
+              };
+
+  if (isRootMediaPickerOverlay(overlay)) {
+    const picked = filteredGenericPickerOptions[pickerSelectedIndex];
+    return wrapWithLayout(
+      <Box flexDirection="column" flexGrow={1}>
+        <StagePicker
+          kind={overlay.type}
+          title={state.currentTitle?.name ?? title}
+          season={
+            overlay.type === "episode_picker" && state.mode !== "anime" ? overlay.season : undefined
+          }
+          artwork={pickerArtwork(state)}
+          online={!offlineMode.active}
+          options={filteredGenericPickerOptions}
+          total={genericPickerOptions.length}
+          emptyMessage={overlay.emptyMessage}
+          selectedIndex={Math.min(
+            pickerSelectedIndex,
+            Math.max(filteredGenericPickerOptions.length - 1, 0),
+          )}
+          filter={pickerFilterQuery}
+          keys={pickerKeys({
+            kind: overlay.type,
+            filtering: pickerFilterQuery !== "",
+            hasRows: filteredGenericPickerOptions.length > 0,
+            canSwitchSeason: overlay.type === "episode_picker" && overlay.canSwitchSeason === true,
+            canMark: overlay.type === "episode_picker" && state.currentTitle !== null,
+            watched: picked?.tone === "success",
+          })}
+          columns={cols}
+          rows={rows}
+          covered={commandMode}
+          taps={pickerActions.taps}
+        />
+        {commandMode ? (
+          <CommandPalette
+            input={commandInput}
+            cursor={commandCursor}
+            commands={commands}
+            highlightedIndex={highlightedIndex}
+          />
+        ) : null}
+      </Box>,
+    );
+  }
 
   if (overlay.type === "downloads") {
     return wrapWithLayout(
@@ -2311,9 +2294,7 @@ export function RootOverlayShell({
                         ? notificationActionDedupKey
                           ? countLabel(filteredNotificationActionOptions.length, "action")
                           : countLabel(filteredNotificationOptions.length, "option")
-                        : isRootMediaPickerOverlay(overlay)
-                          ? countLabel(filteredGenericPickerOptions.length, "option")
-                          : `${Math.min(scrollIndex + maxLines, lines.length)}/${lines.length} lines`,
+                        : `${Math.min(scrollIndex + maxLines, lines.length)}/${lines.length} lines`,
                   tone: "info" as const,
                 },
               ]
@@ -2347,9 +2328,7 @@ export function RootOverlayShell({
                 ? notificationActionDedupKey
                   ? "Enter runs · Esc returns"
                   : "Enter acts · a actions · x dismisses"
-                : isRootMediaPickerOverlay(overlay)
-                  ? title
-                  : "Esc closes"
+                : "Esc closes"
         }
         actions={footerActions}
         mode="detailed"

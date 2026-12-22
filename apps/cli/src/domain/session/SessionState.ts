@@ -35,6 +35,7 @@ import {
   type ResponsiveLayoutState,
   type ViewportSize,
 } from "./layout";
+import type { OverlayPickerOption, PickerOverlayState } from "./picker-overlay";
 import { reducePlaybackSessionTransition } from "./session-playback-transition";
 
 export type ShellMode = "series" | "anime" | "youtube";
@@ -106,23 +107,7 @@ export interface EpisodeNavigationState {
   readonly nextSeasonUnavailableReason?: string;
 }
 
-export interface OverlayPickerOption {
-  readonly value: string;
-  readonly label: string;
-  readonly detail?: string;
-  readonly previewBody?: string;
-  readonly previewImageUrl?: string;
-  readonly tone?: "neutral" | "info" | "success" | "warning" | "error";
-  readonly badge?: string;
-}
-
-export type PickerOverlayState = {
-  readonly id?: string;
-  readonly options: readonly OverlayPickerOption[];
-  readonly selectedIndex?: number;
-  readonly filterQuery?: string;
-  readonly emptyMessage?: string;
-};
+export type { OverlayPickerOption, PickerOverlayState } from "./picker-overlay";
 
 export type OverlayState =
   | { type: "settings"; initialSectionId?: string }

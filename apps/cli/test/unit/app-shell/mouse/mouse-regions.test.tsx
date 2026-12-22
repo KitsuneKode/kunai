@@ -758,7 +758,7 @@ describe("clickable shared footer", () => {
         />,
       );
       try {
-        const r = target(h, operation === "playing" ? "o" : "q");
+        const r = target(h, operation === "playing" ? "o" : "Esc");
         h.click(r.x, r.y);
         expect(calls).toEqual([operation === "playing" ? "tracks" : "cancel"]);
       } finally {
@@ -891,7 +891,7 @@ describe("footer feedback and ownership regressions", () => {
         />,
       );
       try {
-        const r = region(h, "q");
+        const r = region(h, operation === "playing" ? "q" : "Esc");
         h.click(r.x, r.y);
         expect(calls).toEqual([operation === "playing" ? "stop" : "cancel"]);
       } finally {
