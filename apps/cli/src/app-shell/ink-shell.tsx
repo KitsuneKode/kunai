@@ -1446,10 +1446,7 @@ export function StatsShell({
       return;
     }
     const plainKey = !key.ctrl && !key.meta;
-    if (key.escape || (plainKey && input === "q")) {
-      onBack();
-      return;
-    }
+    if (key.escape || (plainKey && input === "q")) return onBack();
     // Three independent axes live here. Tab/⇧Tab belong to the tab strip that
     // is visibly on screen — they used to drive range and type respectively,
     // putting forward/back of one cycle onto two unrelated filters,

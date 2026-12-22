@@ -403,9 +403,7 @@ async function launchMpvInner(
   opts.onControlReady?.(control);
   emitPlaybackEvent({ type: "mpv-process-started" });
 
-  // Preserve the kernel exit signal so crashes (e.g. SIGSEGV) are not
-  // misreported as SIGTERM, and normal exits (Bun sets `killed=true` once
-  // exited) keep `signal: null` so they are not misclassified.
+  // Preserve kernel exit signal (e.g. SIGSEGV); Bun sets killed=true on exit 0.
   const exitPromise = mpv.exited.then((code) => ({
     code,
     signal: typeof mpv.signalCode === "string" ? mpv.signalCode : null,
