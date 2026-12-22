@@ -5,6 +5,7 @@ export * from "./anime-metadata";
 export * from "./anime-source-presentation";
 export * from "./known-catalog";
 export * from "./hls-manifest";
+export * from "./hls-quick-start";
 export * from "./hls-ladder";
 export * from "./json-body";
 export * from "./direct-stream-source";

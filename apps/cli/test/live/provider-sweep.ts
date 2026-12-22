@@ -19,6 +19,7 @@ const AT_ONCE = 3;
 const TITLES_AT_ONCE = 2;
 const PLAY_DEADLINE_MS = 30_000;
 const APP_DEADLINE_MS = 60_000;
+const APP_RETRIES = 2;
 /** Stands for the whole app instead of one source. */
 const APP = "app";
 
@@ -98,6 +99,7 @@ type Answer = {
   readonly from?: string;
   readonly plays: boolean;
   readonly waitMs?: number;
+  readonly tries?: number;
   readonly problem?: string;
 };
 
@@ -106,6 +108,8 @@ async function sweepSource(id: string, lane: keyof typeof TITLES): Promise<void>
   const { createProviderSmokeProfile, providerSmokeError, resolveProviderSmokeStream } =
     await import("./provider-smoke");
   const { verifyStreamPlaysInMpv } = await import("./mpv-playback-verify");
+  const { materializePlaybackMediaForPlayback } =
+    await import("@/services/playback/playback-media-materializer");
   createProviderSmokeProfile(`sweep-${id}`);
   const { createContainer } = await import("@/container");
   const container = await createContainer({ debug: false });
@@ -116,35 +120,45 @@ async function sweepSource(id: string, lane: keyof typeof TITLES): Promise<void>
       : container.config.seriesLanguageProfile;
   };
 
-  const resolveAsTheApp = async (title: TitleInfo, season: number, episode: number) => {
+  const resolveAsTheApp = async (
+    title: TitleInfo,
+    season: number,
+    episode: number,
+    dead: readonly string[],
+  ) => {
     const languages = profileFor(title);
-    const startedAt = Date.now();
-    const output = await container.playbackResolveWork.resolve({
-      title,
-      episode: { season, episode },
-      mode: lane,
-      providerId: lane === "anime" ? container.config.animeProvider : container.config.provider,
-      audioPreference: languages.audio,
-      subtitlePreference: languages.subtitle,
-      qualityPreference: languages.quality,
-      startupPriority: container.config.startupPriority,
-      recoveryMode: container.config.recoveryMode,
-      signal: AbortSignal.timeout(APP_DEADLINE_MS),
-    });
-    return {
-      stream: output.stream,
-      resolveDurationMs: Date.now() - startedAt,
-      from: output.providerId,
-    };
+    const output = await container.playbackResolveWork.resolve(
+      {
+        title,
+        episode: { season, episode },
+        mode: lane,
+        providerId: lane === "anime" ? container.config.animeProvider : container.config.provider,
+        audioPreference: languages.audio,
+        subtitlePreference: languages.subtitle,
+        qualityPreference: languages.quality,
+        startupPriority: container.config.startupPriority,
+        recoveryMode: container.config.recoveryMode,
+        signal: AbortSignal.timeout(APP_DEADLINE_MS),
+        blockedStreamUrls: dead,
+      },
+      { intentKind: "playback", budgetLane: "user-blocking" },
+    );
+    return { stream: output.stream, from: output.providerId };
   };
 
-  const play = async ({ title, season, episode, minutes }: SweepTitle): Promise<Answer> => {
+  /** `dead` are streams that did not start: the app skips those and asks again. */
+  const play = async (
+    wanted: SweepTitle,
+    startedAt = Date.now(),
+    dead: readonly string[] = [],
+  ): Promise<Answer> => {
+    const { title, season, episode, minutes } = wanted;
     const row = { source: id, title: title.name };
     const languages = profileFor(title);
     try {
       const resolved =
         id === APP
-          ? await resolveAsTheApp(title, season ?? 1, episode ?? 1)
+          ? await resolveAsTheApp(title, season ?? 1, episode ?? 1, dead)
           : await resolveProviderSmokeStream({
               container,
               providerId: id,
@@ -157,15 +171,25 @@ async function sweepSource(id: string, lane: keyof typeof TITLES): Promise<void>
                 qualityPreference: languages.quality,
               },
             });
-      const { stream, resolveDurationMs } = resolved;
+      const { stream } = resolved;
       const from = "from" in resolved ? resolved.from : undefined;
       if (!stream?.url) return { ...row, plays: false, problem: "no stream" };
+      const media = await materializePlaybackMediaForPlayback(
+        stream,
+        undefined,
+        undefined,
+        languages.audio,
+      );
+      const openedAt = Date.now();
       const shown = await verifyStreamPlaysInMpv({
-        url: stream.url,
-        headers: stream.headers,
+        url: media.stream.url,
+        headers: media.stream.headers,
         frames: 10,
         timeoutMs: PLAY_DEADLINE_MS,
-      });
+      }).finally(media.cleanup);
+      if (!shown.ok && id === APP && dead.length < APP_RETRIES) {
+        return await play(wanted, startedAt, [...dead, stream.url]);
+      }
       if (!shown.ok) {
         return { ...row, from, plays: false, problem: `no picture: ${shown.reason}` };
       }
@@ -173,8 +197,8 @@ async function sweepSource(id: string, lane: keyof typeof TITLES): Promise<void>
         const problem = `only ${Math.round(shown.mediaSeconds)} s long`;
         return { ...row, from, plays: false, problem };
       }
-      const waitMs = resolveDurationMs + (shown.timeToFirstFrameMs ?? 0);
-      return { ...row, from, plays: true, waitMs };
+      const waitMs = openedAt - startedAt + (shown.timeToFirstFrameMs ?? 0);
+      return { ...row, from, plays: true, waitMs, tries: dead.length + 1 };
     } catch (error) {
       const failure = providerSmokeError(error);
       const problem = failure.failureMessages?.[0] ?? failure.error;
@@ -215,7 +239,9 @@ function report(lane: string, sources: readonly string[], answers: readonly Answ
     for (const title of titles) {
       const row = of(source, title);
       if (row?.plays && source === APP) {
-        lines.push(`      ${title}: ${((row.waitMs ?? 0) / 1_000).toFixed(1)} s from ${row.from}`);
+        const again = row.tries === 1 ? "" : `, try ${row.tries}`;
+        const seconds = ((row.waitMs ?? 0) / 1_000).toFixed(1);
+        lines.push(`      ${title}: ${seconds} s from ${row.from}${again}`);
       }
       if (!row?.plays) lines.push(`      ${title}: ${row?.problem ?? "no answer"}`);
     }
