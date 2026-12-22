@@ -7,6 +7,17 @@ lastReviewed: "2026-12-22"
 
 > Agent-facing (L3). Never linked from published docs. Users: see `docs/users/`.
 
+## Live five-title check (2026-12-22)
+
+- `bun run providers:check rivestream`: **plays** (13.5 s).
+- Five-title matrix (isolated profile, mpv 30-frame decode + 60 s frame inspection):
+  - Dune: Part Two (2024): **played**, 9949 s, 1920×804 clean frame (`cdn2.ngcloud.app`, `resolveMs=9428`).
+  - Casablanca (1942): failed — `primevids` hit `ECONNRESET`, then `kaizo` hit `RIVESTREAM_SOURCE_TIMEOUT_MS` (3.5 s), which intentionally stopped the walk.
+  - Severance S02E01 (2025): **played**, 2934 s, 1920×804 clean frame (`cdn2.ngcloud.app`, `resolveMs=10352`).
+  - Seinfeld S01E01 (1989): **played**, 1394 s, 1280×720 (`media.vumeto.live`, `resolveMs=16684`; 60 s frame landed on a black transition, retry hit `primevids` failure before re-capturing).
+  - Parasite (2019, ko): **played**, 7909 s, 1920×800 clean frame (`cdn2.ngcloud.app`, `resolveMs=9760`).
+- Independence note: Rivestream served `cdn2.ngcloud.app` on Dune: Part Two, Severance S02E01, and Parasite — overlapping VidRock's host on those three titles.
+
 ## Live capability audit (2026-12-22)
 
 **Status: working on 2/3 fixtures after refreshing the static service list.**

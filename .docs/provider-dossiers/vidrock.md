@@ -1,11 +1,24 @@
 ---
 status: current
-lastReviewed: "2026-11-27"
+lastReviewed: "2026-12-22"
 ---
 
 # Provider: VidRock
 
 > Agent-facing (L3). Never linked from published docs. Users: see `docs/users/`.
+
+## Live five-title check (2026-12-22)
+
+**Status: working on 3/5 titles; `cdn2.ngcloud.app` plays cleanly at 1080p, older titles fall back to `Nova` decoy segments.**
+
+- `bun run providers:check vidrock`: **plays** (9.0 s).
+- Five-title matrix (isolated profile, mpv 30-frame decode + 60 s frame inspection):
+  - Dune: Part Two (2024): **played**, 9949 s, 1920×804 clean frame (`cdn2.ngcloud.app`, `resolveMs=5902`).
+  - Casablanca (1942): failed — only `Nova` populated; resolve gate rejected `planetaryodyssey.xyz` as `image-container decoy, not media` (`image/webp`, `RIFF@...WEBPVP8X`).
+  - Severance S02E01 (2025): **played**, 2934 s, 1920×804 clean frame (`cdn2.ngcloud.app`, `resolveMs=14536`).
+  - Seinfeld S01E01 (1989): resolved raw master playlist from `Nova` (`planetaryodyssey.xyz`), then failed in `mpv` (`(png 5000 kbps)` / `(webp 3000 kbps)` invalid data). Follow-up probe confirmed both variants serve `image/png` and `image/webp` decoy headers that the resolve gate rejects when probed.
+  - Parasite (2019, ko): **played**, 7909 s, 1920×800 clean frame (`cdn2.ngcloud.app`, `resolveMs=4599`).
+- Note: `cdn2.ngcloud.app` is shared with Rivestream on Dune: Part Two, Severance S02E01, and Parasite.
 
 ## Live capability audit (2026-11-27)
 

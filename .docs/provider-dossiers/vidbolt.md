@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-11-27"
+lastReviewed: "2026-12-22"
 ---
 
 # VidBolt dossier
@@ -33,6 +33,15 @@ Two playback-layer facts matter beyond the JSON API:
 - Rousav serves valid MPEG-TS bytes from obfuscated object names such as `.jpg` and `.js`. FFmpeg's extension validation rejects those segment URLs before the demuxer can inspect the bytes. The local HLS relay therefore presents media segments to mpv as `.ts` and caption resources as `.vtt` while preserving the original upstream URL in its encoded target. The audit decode uses the same production playback materializer and relay path as normal playback.
 
 This is the difference between an API-only green and actual playback.
+
+## Live evidence — 2026-12-22
+
+**Status: blocked (HTTP 403 / embed route 404).**
+
+- `bun run providers:check vidbolt` failed with `HTTP 403` (`blocked`).
+- `https://vidbolt.pro/embed/movie/550` (as well as `/movie/550` and `/tv/1396/1/1`) now returns **HTTP 404 Not Found**, so `fetchVidboltEmbedToken` cannot fetch `window.__vbTok` / `x-vb-token`.
+- Uncached requests to `https://vidbolt.pro/api/resolve` (e.g. `type=tv&id=1396&season=1&episode=1` and `exclude=orion`) return **HTTP 403 `{"error":"Forbidden"}`**. One `type=movie&id=550` request returned HTTP 200 from Cloudflare edge cache (`cache-control: public, max-age=0, s-maxage=300`).
+- No token/access-control workaround was attempted.
 
 ## Live evidence — 2026-11-27
 

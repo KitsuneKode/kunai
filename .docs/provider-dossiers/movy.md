@@ -1,11 +1,24 @@
 ---
 status: current
-lastReviewed: "2026-11-27"
+lastReviewed: "2026-12-22"
 ---
 
 # Provider: Movy
 
 > Agent-facing (L3). Never linked from published docs. Users: see `docs/users/`.
+
+## Live five-title check (2026-12-22)
+
+**Status: strong — 4/5 played within the 12 s matrix pass, 5/5 playable on follow-up, independent media hosts.**
+
+- `bun run providers:check movy`: **plays** (16.7 s).
+- Five-title matrix (isolated profile, mpv 30-frame decode + 60 s frame inspection):
+  - Dune: Part Two (2024): **played**, 9948 s, 1281×536 clean frame (`sun2.warmsquare.top`, `resolveMs=24233`).
+  - Casablanca (1942): **played**, 6154 s, 986×720 clean frame (`sun2.warmsquare.top`, `resolveMs=7662`).
+  - Severance S02E01 (2025): **played**, 2934 s, 1281×536 clean frame (`free.finepulfe.xyz`, `resolveMs=7160`).
+  - Seinfeld S01E01 (1989): timed out at 12 s in the initial matrix pass; follow-up resolved in 23.2 s and **played** 32 frames (`1394 s`, 1920×1080, `moon.goldenkite.top`; 60 s frame was a black transition).
+  - Parasite (2019, ko): **played**, 7948 s, 1920×1080 clean frame (`moon.goldenkite.top`, `resolveMs=6496`).
+- All observed hosts (`sun2.warmsquare.top`, `free.finepulfe.xyz`, `moon.goldenkite.top`) are independent of VidLink (`sbcdn7.hakunaymatata.com`) and VidRock/Rivestream (`cdn2.ngcloud.app`).
 
 ## Live capability audit (2026-11-27)
 
