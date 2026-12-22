@@ -123,6 +123,13 @@ export const PRODUCTION_PROVIDER_MATRIX: readonly ProviderMatrixEntry[] = [
     fixture: "Frieren: Beyond Journey’s End E01",
   },
   {
+    provider: "anizone",
+    command: ["bun", "test/live/provider-batch1.smoke.ts", "anizone"],
+    playbackCommand: mpvPlayback("anizone"),
+    media: "anime",
+    fixture: "One Piece E01 (AES-128 HLS, multi-audio + softsubs)",
+  },
+  {
     provider: "allanime",
     command: ["bun", "test/live/allanime-demonslayer.smoke.ts"],
     playbackCommand: mpvPlayback("allanime"),

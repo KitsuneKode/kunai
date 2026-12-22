@@ -116,4 +116,56 @@ describe("Anidap direct resolver", () => {
       /^https:\/\/hls\.dramavideo\.se\/media\/[0-9a-f]+&origin=https:\/\/kem\.clvd\.xyz\/$/,
     );
   });
+
+  test("skips a 502 primary server slot and resolves the next verified server", async () => {
+    const ctx = contextReturning((url, init) => {
+      if (url === "https://graphql.anidap.lol/graphql") {
+        const body = init?.body ? String(init.body) : "";
+        if (body.includes("searchAnime")) {
+          return Response.json({ data: { searchAnime: { items: [fixture.anime] } } });
+        }
+        return Response.json({ data: { anime: fixture.anime } });
+      }
+      if (url.includes("/rest/api/episodes")) return Response.json(fixture.episodes);
+      if (url.includes("/rest/api/servers")) return Response.json(fixture.servers);
+      if (url.includes("/rest/api/sources") && url.includes("providerId=nero")) {
+        return Response.json(fixture.sources["sub-nero"]);
+      }
+      if (url.includes("/rest/api/sources") && url.includes("providerId=yuki")) {
+        return Response.json(fixture.sources["sub-yuki"]);
+      }
+      // First server's playlist returns 502 while the second server serves real media.
+      if (url === fixture.sources["sub-nero"].sources[0]?.url) {
+        return new Response("bad gateway", { status: 502 });
+      }
+      if (url.endsWith("/master.m3u8")) {
+        return new Response(
+          "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1000000,RESOLUTION=1280x720\nvideo.m3u8\n",
+          {
+            status: 200,
+            headers: { "content-type": "application/vnd.apple.mpegurl" },
+          },
+        );
+      }
+      if (url.endsWith("/video.m3u8")) {
+        return new Response("#EXTM3U\n#EXTINF:6.0,\nseg-1.ts\n", {
+          status: 200,
+          headers: { "content-type": "application/vnd.apple.mpegurl" },
+        });
+      }
+      if (url.endsWith("/seg-1.ts")) {
+        return new Response(new Uint8Array(2048), {
+          status: 206,
+          headers: { "content-type": "video/mp2t", "content-range": "bytes 0-2047/2048" },
+        });
+      }
+      return new Response("fixture miss", { status: 404 });
+    });
+    const result = await anidapProviderModule.resolve(INPUT, ctx);
+    expect(result.status).toBe("resolved");
+    expect(result.streamReachabilityVerified).toBe(true);
+    expect(result.streams.find((s) => s.id === result.selectedStreamId)?.sourceId).toBe(
+      "source:anidap:sub_yuki",
+    );
+  });
 });

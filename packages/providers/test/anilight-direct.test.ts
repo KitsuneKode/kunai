@@ -90,6 +90,10 @@ describe("AniLight direct resolver", () => {
       protocol: "mp4",
       presentation: "sub",
       qualityLabel: "1080p",
+      headers: {
+        Referer: "https://anilight.live/",
+        Origin: "https://anilight.live",
+      },
     });
     expect(result.streams[0]?.audioLanguages).toEqual(["ja"]);
     expect(result.subtitles.map((subtitle) => subtitle.language)).toEqual(
@@ -159,5 +163,37 @@ describe("AniLight direct resolver", () => {
     );
     expect(result.status).toBe("exhausted");
     expect(result.failures[0]?.message).toContain("no dub audio");
+  });
+
+  test("sends Referer and Origin on media proxy probes so satella does not return client_network_mismatch", async () => {
+    const ctx = contextReturning((url, init) => {
+      if (url.includes("/anime/check-exists")) return Response.json(fixture.checkExists);
+      if (url.includes("/sources/session")) return Response.json(fixture.session);
+      if (url.includes("/watch/sousou-no-frieren")) return Response.json(fixture.watch);
+      if (url.includes("/sources?") && url.includes("backup=true")) {
+        return Response.json({ ...fixture.sources, sources: [], tracks: [] });
+      }
+      if (url.includes("/sources?")) return Response.json(fixture.sources);
+      if (url.startsWith("https://media.satella.buzz/e/")) {
+        const headers = new Headers(init?.headers);
+        if (
+          headers.get("referer") !== "https://anilight.live/" ||
+          headers.get("origin") !== "https://anilight.live"
+        ) {
+          return Response.json({ error: "client_network_mismatch" }, { status: 403 });
+        }
+        return new Response(new Uint8Array(2048), {
+          status: 206,
+          headers: {
+            "content-type": "video/mp4",
+            "content-range": "bytes 0-2047/352648456",
+          },
+        });
+      }
+      return new Response("fixture miss", { status: 404 });
+    });
+    const result = await anilightProviderModule.resolve(INPUT, ctx);
+    expect(result.status).toBe("resolved");
+    expect(result.streamReachabilityVerified).toBe(true);
   });
 });

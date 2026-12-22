@@ -78,12 +78,20 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   // Revision 12 moves AllManga last. On 2026-11-28 the pinned build-193
   // profile still bootstrapped, and the catalog still loaded, but stream
   // resolution stopped at a CAPTCHA before any probed stream.
+  // Revision 17 promotes AniZone (independent AES-128 HLS origin with
+  // multi-audio renditions and soft subs, 4/4 segment-probed in 2.3-3.8s)
+  // directly behind AniLight (4/4 segment-probed in 2.0-5.1s after header
+  // fix), orders KickAssAnime (3/4, 1080p, 6.1-7.5s), Anidap (4/4 after strict
+  // gate, 6.3-17.4s), HiAnime (3/4 after hianime.fm, 3.4-18.2s), and AnimeGG
+  // (2/4, 4.2-6.8s) ahead of failing/gated tails (AnimeOnsen 401 anon,
+  // AnimeParadise timeout, AllManga CAPTCHA, Miruro CF-403).
   animeProviderPriority: [
-    "hianime",
+    "anizone",
     "kickassanime",
+    "anidap",
+    "hianime",
     "animegg",
     "animeonsen",
-    "anidap",
     "animeparadise",
     "allanime",
     "miruro",
@@ -105,7 +113,9 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   // the fallback tail with HiAnime, re-promotes KickAssAnime behind it after
   // the redirect-rotation fix, and demotes captcha-gated AllAnime and
   // blackholed Miruro to the tail.
-  providerDefaultsRevision: 16,
+  // Revision 17 registers AniZone as the first anime fallback behind AniLight
+  // and orders the remaining anime lane from live segment-probe results.
+  providerDefaultsRevision: 17,
   disabledProviders: [],
   stremioAddons: [],
   experimentalStremioAddons: false,

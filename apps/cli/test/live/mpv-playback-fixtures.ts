@@ -164,6 +164,22 @@ export const MPV_PLAYBACK_FIXTURES = new Map<string, MpvFixture>([
     },
   ],
   [
+    "anizone",
+    {
+      title: {
+        id: "anilist:21",
+        type: "series",
+        name: "One Piece",
+        year: "1999",
+        isAnime: true,
+        externalIds: { anilistId: "21" },
+      },
+      mode: "anime",
+      season: 1,
+      episode: 1,
+    },
+  ],
+  [
     "allanime",
     {
       title: {

@@ -80,6 +80,7 @@ export async function loadProductionProviderModules(
     { anilightProviderModule },
     { anidapProviderModule },
     { animeparadiseProviderModule },
+    { anizoneProviderModule },
     { youtubeProviderModule },
   ] = await Promise.all([
     import("@kunai/providers/vidlink"),
@@ -98,6 +99,7 @@ export async function loadProductionProviderModules(
     import("@kunai/providers/anilight"),
     import("@kunai/providers/anidap"),
     import("@kunai/providers/animeparadise"),
+    import("@kunai/providers/anizone"),
     import("@kunai/providers/youtube"),
   ]);
 
@@ -116,6 +118,7 @@ export async function loadProductionProviderModules(
       animeonsenProviderModule,
       kickassanimeProviderModule,
       anilightProviderModule,
+      anizoneProviderModule,
       anidapProviderModule,
       animeparadiseProviderModule,
       // Registered, and last in the default anime order (revision 12). Stream

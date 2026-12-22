@@ -33,6 +33,7 @@ export function clearAllMangaAnilistBridgeCacheForTest(): void {
 export function looksLikeAllMangaOpaqueShowId(showId: string): boolean {
   const normalized = showId.replace(/^allanime:/, "").trim();
   if (!normalized) return false;
+  if (/^(?:anilist|mal|tmdb|imdb|kitsu):/i.test(normalized)) return false;
   return !/^\d+$/.test(normalized);
 }
 

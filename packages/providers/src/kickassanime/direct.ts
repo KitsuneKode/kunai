@@ -60,7 +60,7 @@ import {
 
 export { KICKASSANIME_PROVIDER_ID };
 
-const PRIMARY_BASE = "https://kaa.lt";
+const PRIMARY_BASE = "https://kaa.al";
 /** Still redirects to whatever the current domain is; asked only when kaa.lt fails. */
 const REDIRECTING_ALIAS = "https://kickass-anime.ro/";
 const KAA_FETCH_TIMEOUT_MS = 12_000;
@@ -340,14 +340,16 @@ function titleKey(value: string): string {
  */
 export function matchKaaShow(
   rows: readonly KaaSearchResult[],
-  title: Pick<TitleIdentity, "title" | "year">,
+  title: { readonly title: TitleIdentity["title"]; readonly year?: number | string },
 ): string | null {
   const wanted = titleKey(title.title);
   if (!wanted) return null;
   const hits = rows.filter((row) => {
     const names = [row.title, row.englishTitle].flatMap((name) => (name ? [titleKey(name)] : []));
     if (!names.includes(wanted)) return false;
-    return title.year === undefined || row.year === undefined || row.year === title.year;
+    return (
+      title.year === undefined || row.year === undefined || String(row.year) === String(title.year)
+    );
   });
   return hits.length === 1 ? (hits[0]?.slug ?? null) : null;
 }

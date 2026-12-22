@@ -53,6 +53,16 @@ export type MiruroMirrorStatus = {
 
 type StatusFetch = (input: string, init?: RequestInit) => Promise<Response>;
 
+/**
+ * Accept both the historical "mirrors" group name and the renamed
+ * "miruro mirrors" group name observed on status.miruro.com (2026-12-22).
+ */
+function isMiruroMirrorGroup(name: unknown): boolean {
+  if (typeof name !== "string") return false;
+  const normalized = name.trim().toLowerCase();
+  return normalized === "mirrors" || normalized === "miruro mirrors";
+}
+
 export function parseMiruroStatusMirrors(page: unknown, heartbeat: unknown): MiruroMirrorStatus[] {
   if (!isJsonObject(page) || !Array.isArray(page.publicGroupList)) return [];
   const beats =
@@ -60,7 +70,11 @@ export function parseMiruroStatusMirrors(page: unknown, heartbeat: unknown): Mir
 
   const mirrors: MiruroMirrorStatus[] = [];
   for (const group of page.publicGroupList) {
-    if (!isJsonObject(group) || group.name !== "mirrors" || !Array.isArray(group.monitorList))
+    if (
+      !isJsonObject(group) ||
+      !isMiruroMirrorGroup(group.name) ||
+      !Array.isArray(group.monitorList)
+    )
       continue;
     for (const monitor of group.monitorList) {
       if (!isJsonObject(monitor)) continue;

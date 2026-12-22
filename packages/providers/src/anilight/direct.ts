@@ -344,6 +344,10 @@ function collectSources(
         presentation: input.mode,
         subtitleDelivery: subtitleLanguages.length > 0 ? "external" : undefined,
         subtitleLanguages,
+        headers: {
+          Referer: `${SITE_ORIGIN}/`,
+          Origin: SITE_ORIGIN,
+        },
         metadata: {
           audioMode: input.mode,
           upstreamProvider: upstream,
