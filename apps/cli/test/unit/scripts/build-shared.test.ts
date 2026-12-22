@@ -9,6 +9,7 @@ import releaseKey from "@/services/update/release-key.json";
 
 import {
   sharedAnsiStylesPlugin,
+  aotByDefault,
   bytecodeByDefault,
   COMPILED_BINARY_BUDGET_MIB_BY_TARGET,
   assertCompiledBinaryBudget,
@@ -16,6 +17,7 @@ import {
   assertNpmBundleBudget,
   COMPILED_BINARY_BUDGET_MIB,
   compiledBinaryBudgetMib,
+  hostCompileTriple,
   NPM_BUNDLE_BUDGET_KB,
   forbiddenReleaseInputs,
   formatBuildSize,
@@ -28,6 +30,7 @@ import {
   resolveBuildConcurrency,
   smokeReleaseKeyDefine,
   topReleaseInputs,
+  trimFor,
   type BunBuildMetafile,
 } from "../../../scripts/build-shared";
 
@@ -290,15 +293,87 @@ describe("release build shared options", () => {
     const withBytecode = compileBinaryBuildOptions(
       root,
       { triple: "bun-linux-x64", outfile: "/tmp/kunai" },
-      { bytecode: true },
+      { aot: false, bytecode: true },
     );
     expect(withBytecode.bytecode).toBe(true);
     expect(withBytecode.format).toBe("esm");
     expect(withBytecode.bytecodeDepth).toBe(2);
+    expect((withBytecode.compile as { aot?: boolean; trim?: boolean }).aot).toBeUndefined();
+    expect((withBytecode.compile as { aot?: boolean; trim?: boolean }).trim).toBe(true);
+
+    const withAot = compileBinaryBuildOptions(
+      root,
+      { triple: "bun-linux-x64", outfile: "/tmp/kunai" },
+      { aot: true },
+    );
+    expect(withAot.bytecode).toBeUndefined();
+    expect((withAot.compile as { aot?: boolean; trim?: boolean }).aot).toBe(true);
+    expect((withAot.compile as { aot?: boolean; trim?: boolean }).trim).toBe(true);
+
+    const withoutTrim = compileBinaryBuildOptions(
+      root,
+      { triple: "bun-linux-x64", outfile: "/tmp/kunai" },
+      { aot: true, trim: false },
+    );
+    expect((withoutTrim.compile as { aot?: boolean; trim?: boolean }).trim).toBeUndefined();
   });
 });
 
-describe("bytecode and size budgets per release target", () => {
+describe("AOT, trim, bytecode and size budgets per release target", () => {
+  test("hostCompileTriple maps native hosts and skips unsupported platforms", () => {
+    expect(hostCompileTriple({ platform: "linux", arch: "x64", musl: false })).toBe(
+      "bun-linux-x64",
+    );
+    expect(hostCompileTriple({ platform: "linux", arch: "x64", musl: true })).toBe(
+      "bun-linux-x64-musl",
+    );
+    expect(hostCompileTriple({ platform: "linux", arch: "arm64", musl: false })).toBe(
+      "bun-linux-arm64",
+    );
+    expect(hostCompileTriple({ platform: "linux", arch: "arm64", musl: true })).toBe(
+      "bun-linux-arm64-musl",
+    );
+    expect(hostCompileTriple({ platform: "darwin", arch: "arm64" })).toBe("bun-darwin-arm64");
+    expect(hostCompileTriple({ platform: "darwin", arch: "x64" })).toBe("bun-darwin-x64");
+    expect(hostCompileTriple({ platform: "win32", arch: "x64" })).toBe("bun-windows-x64");
+    expect(hostCompileTriple({ platform: "win32", arch: "arm64" })).toBe("bun-windows-arm64");
+    expect(hostCompileTriple({ platform: "freebsd", arch: "x64" })).toBeUndefined();
+  });
+
+  test("aotByDefault enables AOT only when target matches the host runner", () => {
+    expect(aotByDefault("bun-linux-x64", "bun-linux-x64")).toBe(true);
+    expect(aotByDefault("bun-linux-x64-musl", "bun-linux-x64")).toBe(false);
+    expect(aotByDefault("bun-darwin-arm64", "bun-linux-x64")).toBe(false);
+    expect(aotByDefault("bun-linux-arm64-android", "bun-linux-x64")).toBe(false);
+    expect(aotByDefault("bun-linux-x64", null)).toBe(false);
+  });
+
+  test("KUNAI_COMPILE_AOT=0 disables AOT for host builds", () => {
+    const prev = process.env.KUNAI_COMPILE_AOT;
+    const hostTriple = hostCompileTriple();
+    expect(hostTriple).toBeDefined();
+    try {
+      process.env.KUNAI_COMPILE_AOT = "0";
+      const opts = compileBinaryBuildOptions("/repo/apps/cli", {
+        triple: hostTriple!,
+        outfile: "/tmp/kunai",
+      });
+      expect((opts.compile as { aot?: boolean; trim?: boolean }).aot).toBeUndefined();
+      expect((opts.compile as { aot?: boolean; trim?: boolean }).trim).toBe(true);
+    } finally {
+      if (prev === undefined) delete process.env.KUNAI_COMPILE_AOT;
+      else process.env.KUNAI_COMPILE_AOT = prev;
+    }
+  });
+
+  test("trimFor defaults to true and respects explicit and env overrides", () => {
+    expect(trimFor(undefined, {})).toBe(true);
+    expect(trimFor(undefined, { KUNAI_COMPILE_TRIM: "0" })).toBe(false);
+    expect(trimFor(undefined, { KUNAI_COMPILE_TRIM: "1" })).toBe(true);
+    expect(trimFor(false, { KUNAI_COMPILE_TRIM: "1" })).toBe(false);
+    expect(trimFor(true, { KUNAI_COMPILE_TRIM: "0" })).toBe(true);
+  });
+
   test("bytecode is on for Linux and macOS, off for Windows and Android", () => {
     const onByDefault = RELEASE_BINARY_TARGETS.filter((target) => bytecodeByDefault(target.triple))
       .map((target) => target.id)

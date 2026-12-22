@@ -13,6 +13,7 @@ import { join, resolve } from "node:path";
 import { isJsonString } from "@kunai/types";
 import type { BunPlugin } from "bun";
 
+import { isMuslEnvironmentSync } from "../src/services/update/native-installer/musl";
 import releaseKey from "../src/services/update/release-key.json";
 
 export type BunBuildMetafile = NonNullable<Awaited<ReturnType<typeof Bun.build>>["metafile"]>;
@@ -248,15 +249,89 @@ export function npmBundleBuildOptions(
   };
 }
 
+export interface CompileHostInfo {
+  readonly platform: NodeJS.Platform;
+  readonly arch: string;
+  readonly musl?: boolean;
+}
+
 /**
- * Targets compiled with JSC bytecode by default. Measured 2026-11-24 on
+ * Returns the Bun compile target triple matching the given host, or undefined
+ * when the host has no matching release target triple.
+ */
+export function hostCompileTriple(
+  host: CompileHostInfo = {
+    platform: process.platform,
+    arch: process.arch,
+    musl: process.platform === "linux" ? isMuslEnvironmentSync(process.platform) : false,
+  },
+): string | undefined {
+  const { platform, arch } = host;
+  if (arch !== "x64" && arch !== "arm64") return undefined;
+  if (platform === "linux") {
+    return host.musl ? `bun-linux-${arch}-musl` : `bun-linux-${arch}`;
+  }
+  if (platform === "darwin") return `bun-darwin-${arch}`;
+  if (platform === "win32") return `bun-windows-${arch}`;
+  return undefined;
+}
+
+/**
+ * Bun 1.5 `compile.aot` only compiles for the platform it runs on and rejects
+ * cross-compilation. Enable AOT by default whenever the target matches the host
+ * runner; cross-compiled targets fall back to bytecode/plain with `trim: true`.
+ */
+export function aotByDefault(
+  triple: string,
+  hostTriple: string | null = hostCompileTriple() ?? null,
+): boolean {
+  return hostTriple !== null && triple === hostTriple;
+}
+
+/**
+ * `KUNAI_COMPILE_AOT=1` forces AOT on, `=0` forces it off (falling back to
+ * bytecode/plain + trim for A/B measurement or emergency rollback); anything
+ * else uses {@link aotByDefault}.
+ */
+function aotFor(
+  triple: string,
+  explicit: boolean | undefined,
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): boolean {
+  if (explicit !== undefined) return explicit;
+  const override = env.KUNAI_COMPILE_AOT;
+  if (override === "1") return true;
+  if (override === "0") return false;
+  return aotByDefault(triple);
+}
+
+/**
+ * Bun 1.5 untrimmed binaries exceed the 128 MiB updater ceiling
+ * (`MAX_RELEASE_BINARY_BYTES`): linux-x64 plain is 157.4 MiB and bytecode is
+ * 167.9 MiB. `trim: true` brings every target (AOT, bytecode, and plain) under
+ * 107 MiB. Set `KUNAI_COMPILE_TRIM=0` only for local A/B measurement.
+ */
+export function trimFor(
+  explicit: boolean | undefined,
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): boolean {
+  if (explicit !== undefined) return explicit;
+  const override = env.KUNAI_COMPILE_TRIM;
+  if (override === "1") return true;
+  if (override === "0") return false;
+  return true;
+}
+
+/**
+ * Targets compiled with JSC bytecode by default when AOT is unavailable
+ * (cross-compilation or `KUNAI_COMPILE_AOT=0`). Measured 2026-11-24 on
  * linux-x64: shell mounted in ~220 ms instead of ~340 ms, `--help` in 0.02–0.04 s
  * instead of 0.10 s, and ~28% less memory, for ~11 MiB more per binary.
  *
- * Left out on purpose: every shipped updater refuses a binary over 128 MiB
- * (`MAX_RELEASE_BINARY_BYTES`, baked into published binaries), and bytecode
- * puts windows-x64 at 124.6 MiB and android-x64 at 129.1 MiB. Windows and
- * Android stay plain until that ceiling can move.
+ * Left out on purpose until runtime-verified on Windows and Android: even
+ * though Bun 1.5 `--trim` brings bytecode+trim under 128 MiB on all 10 targets
+ * (windows-x64 105.2 MiB, android-x64 106.2 MiB), Windows and Android keep
+ * plain+trim until tested on native hardware.
  */
 const BYTECODE_TRIPLE = /^bun-(?:linux-(?:x64|arm64)(?:-musl)?|darwin-(?:x64|arm64))$/;
 
@@ -280,25 +355,29 @@ function bytecodeFor(triple: string, explicit: boolean | undefined): boolean {
 export function compileBinaryBuildOptions(
   root: string,
   target: { readonly triple: string; readonly outfile: string },
-  options: { readonly bytecode?: boolean } = {},
+  options: { readonly bytecode?: boolean; readonly aot?: boolean; readonly trim?: boolean } = {},
 ): BunBuildOptions {
-  const bytecode = bytecodeFor(target.triple, options.bytecode);
+  const aot = aotFor(target.triple, options.aot);
+  const trim = trimFor(options.trim);
+  const compileOptions: Record<string, unknown> = {
+    target: target.triple,
+    outfile: target.outfile,
+    // `autoloadBunfig` must stay false: when true, compiled executables boot as the
+    // Bun CLI (bun --version, bun upgrade, …) instead of running the entrypoint.
+    autoloadBunfig: false,
+    autoloadDotenv: false,
+    ...(aot ? { aot: true } : {}),
+    ...(trim ? { trim: true } : {}),
+  };
   // SAFETY: target.triple is a validated ReleaseBinaryTarget triple; Bun's CompileTarget union is narrower than string.
   const base = {
     ...releaseBuildBaseOptions(root),
     entrypoints: [join(root, CLI_ENTRY)],
     sourcemap: "none",
     minify: true,
-    // `autoloadBunfig` must stay false: when true, compiled executables boot as the
-    // Bun CLI (bun --version, bun upgrade, …) instead of running the entrypoint.
-    compile: {
-      target: target.triple,
-      outfile: target.outfile,
-      autoloadBunfig: false,
-      autoloadDotenv: false,
-    },
+    compile: compileOptions,
   } as BunBuildOptions;
-  if (bytecode) {
+  if (!aot && bytecodeFor(target.triple, options.bytecode)) {
     const compiled: BunBuildOptions & { bytecodeDepth?: number } = {
       ...base,
       bytecode: true,
