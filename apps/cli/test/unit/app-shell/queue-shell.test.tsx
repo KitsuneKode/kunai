@@ -123,7 +123,7 @@ test("enables rail poster at the same 120-column threshold as the preview rail",
   const seen: Array<boolean | undefined> = [];
   const spy = spyOn(useRailPosterModule, "useRailPoster").mockImplementation((_url, opts) => {
     seen.push(opts.enabled);
-    return { poster: { kind: "none" }, posterState: "none", spinner: false, navigating: false };
+    return { poster: { kind: "none" }, posterState: "idle", spinner: false, navigating: false };
   });
   try {
     const view = buildQueueView({
