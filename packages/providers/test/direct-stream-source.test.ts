@@ -263,4 +263,25 @@ describe("direct stream resolve gate", () => {
     });
     expect(missing.status).toBe("exhausted");
   });
+
+  test("infers subtitle formats from signed URLs and bare format tokens", async () => {
+    const result = await resolveDirectStreamSource({
+      providerId: "vidlink",
+      host: "vidlink.pro",
+      label: "VidLink",
+      input: createInput(),
+      context: createContext(async () => new Response("ok")),
+      fetchPayload: async () => ({
+        streams: THREE_STREAMS.streams,
+        subtitles: [
+          { url: "https://cdn.example/en.vtt?token=abc&sig=123", language: "en" },
+          { url: "https://cdn.example/es?token=xyz", language: "es", type: "srt" },
+          { url: "https://cdn.example/de#cue", language: "de", type: ".ass" },
+        ],
+      }),
+    });
+
+    expect(result.status).toBe("resolved");
+    expect(result.subtitles.map((sub) => sub.format)).toEqual(["vtt", "srt", "ass"]);
+  });
 });

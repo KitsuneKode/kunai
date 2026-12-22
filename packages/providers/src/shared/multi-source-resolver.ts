@@ -38,6 +38,7 @@ import {
   normalizeIsoLanguageCode,
   normalizeIsoLanguageList,
 } from "./subtitle-helpers";
+import { isTimeoutError } from "./timeout-signal";
 
 /** One already-located media URL a small multi-server adapter can hand to the shared resolver. */
 export interface MultiSourceStreamInput {
@@ -471,7 +472,7 @@ export async function resolveMultiSourceProvider(
       );
     }
     const httpError = error instanceof ProviderHttpError ? error : undefined;
-    const timedOut = error instanceof Error && /timed out|timeout/i.test(error.message);
+    const timedOut = isTimeoutError(error);
     const failure: ProviderFailure = {
       providerId,
       code: httpError?.code ?? (timedOut ? "timeout" : "network-error"),

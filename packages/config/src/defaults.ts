@@ -59,9 +59,9 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   animeProvider: "anilight",
   youtubeProvider: "youtube",
   // `createProviderPrioritySnapshot` prepends `provider` to this array, so it
-  // holds the *rest* of the order — not the lane default. Revision 15 retires
-  // Videasy; the remaining order keeps the Revision 14 verified fallbacks ahead of the tail.
-  providerPriority: ["moanatv", "vidbolt", "movy", "vidrock", "rivestream", "filesun"],
+  // holds the *rest* of the order — not the lane default. Ordered by 2026-12-22
+  // live probe results (working/verified first, CF/403-blocked tail last).
+  providerPriority: ["moanatv", "rivestream", "vidrock", "movy", "vidbolt", "filesun"],
   // Ordering, not an allowlist: every registered anime module stays reachable.
   // `createProviderPrioritySnapshot` prepends `animeProvider`, so this array
   // holds the *rest* of the order and must not repeat the lane default.
