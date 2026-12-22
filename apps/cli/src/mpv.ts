@@ -23,9 +23,9 @@ import {
   createPlaybackProgressThrottleState,
   shouldEmitPlaybackProgress,
 } from "@/infra/player/mpv-playback-kernel";
-import { isLocalHlsManifestPlaybackUrl } from "@/infra/player/mpv-playback-url";
 import {
   isAllowedMpvUrl,
+  isLocalHlsManifestPlaybackUrl,
   isLocalSubtitlePath,
   type MpvUrlKind,
 } from "@/infra/player/mpv-playback-url";
@@ -60,8 +60,7 @@ import {
 import { isJsonString } from "@kunai/types";
 
 export { shouldApplyStartAtSeek };
-export { isLocalHlsManifestPlaybackUrl } from "@/infra/player/mpv-playback-url";
-export { isAllowedMpvUrl, type MpvUrlKind } from "@/infra/player/mpv-playback-url";
+export { isAllowedMpvUrl, isLocalHlsManifestPlaybackUrl, type MpvUrlKind };
 import { mpvHwdecArgs } from "@/infra/player/mpv-hwdec-args";
 import { unrecoverableStallEvent } from "@/infra/player/mpv-in-process-reconnect";
 import { MpvLaunchError } from "@/infra/player/mpv-launch-error";

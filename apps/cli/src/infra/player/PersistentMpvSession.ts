@@ -128,9 +128,8 @@ type MpvProcess = Pick<Bun.Subprocess, "exited" | "killed" | "exitCode" | "kill"
   readonly signalCode?: Bun.Subprocess["signalCode"];
 };
 function readMpvExitSignal(proc: MpvProcess | null): NodeJS.Signals | null {
-  if (!proc) return null;
-  if (proc.signalCode !== undefined) return isJsonString(proc.signalCode) ? proc.signalCode : null;
-  return proc.killed ? "SIGTERM" : null;
+  if (proc?.signalCode === undefined) return proc?.killed ? "SIGTERM" : null;
+  return isJsonString(proc.signalCode) ? proc.signalCode : null;
 }
 
 const defaultPersistentMpvSessionRuntime: PersistentMpvSessionRuntime = {
