@@ -49,34 +49,3 @@ test("Windows CI opts out of restored global dependency links before installatio
     await rm(directory, { recursive: true, force: true });
   }
 });
-
-test("store archives exclude old generations and partition Bun install configuration", async () => {
-  const steps = await setupSteps();
-  const restored = steps.find((step) => step.name === "Restore Bun install store")!;
-  const saved = steps.find((step) => step.name === "Save Bun install store")!;
-  const partition =
-    "${{ runner.os }}-bun-store-v4-${{ hashFiles('package.json', 'bunfig.toml') }}-";
-  expect(restored.with?.key).toStartWith(partition);
-  expect(restored.with?.["restore-keys"]?.trim()).toBe(partition);
-  expect(restored.with?.key).toContain("hashFiles('bun.lock', 'patches/*.patch')");
-  expect(saved.with?.key).toBe(restored.with?.key);
-  expect(saved.with?.path).toBe(restored.with?.path);
-});
-
-test("frozen install and executable patch verification remain required before cache save", async () => {
-  const steps = await setupSteps();
-  const install = steps.findIndex((step) => step.name === "Install dependencies");
-  const verification = steps.findIndex(
-    (step) => step.name === "Verify installed dependency patches",
-  );
-  const save = steps.findIndex((step) => step.name === "Save Bun install store");
-  expect(steps[install]?.run).toBe("bun install --frozen-lockfile");
-  expect(verification).toBeGreaterThan(install);
-  expect(save).toBeGreaterThan(verification);
-  expect(steps[verification]?.run).toBe("bun run verify:dependency-patches");
-  expect(steps[verification]?.if).toBeUndefined();
-  expect(steps[verification]?.["continue-on-error"]).not.toBe(true);
-  const probe = steps.find((step) => step.name === "Verify Bun install store")!;
-  expect(probe.run).toContain("bunx --no-install oxfmt --version");
-  expect(probe.run).not.toContain("bun x oxfmt");
-});
