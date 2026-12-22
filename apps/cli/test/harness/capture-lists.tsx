@@ -140,9 +140,7 @@ export function ListCapture({ surface }: { readonly surface: (typeof LIST_SURFAC
 }
 
 if (import.meta.main) {
-  process.env.KUNAI_POSTER = "0";
-  process.env.KUNAI_PET = "off";
-  process.env.KUNAI_REDUCED_MOTION = "1";
+  Object.assign(process.env, { KUNAI_POSTER: "0", KUNAI_PET: "off", KUNAI_REDUCED_MOTION: "1" });
   for (const surface of LIST_SURFACES) {
     await captureSurface(surface, <ListCapture surface={surface} />);
   }
