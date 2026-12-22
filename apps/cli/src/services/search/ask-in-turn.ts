@@ -34,19 +34,15 @@ export async function askInTurn<C, R>(
   const stop = new AbortController();
   const scope = signal ? AbortSignal.any([signal, stop.signal]) : stop.signal;
   const outcomes = new Map<number, Outcome<R>>();
-  const running = new Map<number, Promise<void>>();
+  const running = new Set<Promise<void>>();
   const start = (index: number, candidate: C) => {
-    const settle = (outcome: Outcome<R>) => {
-      outcomes.set(index, outcome);
-      running.delete(index);
-    };
-    running.set(
-      index,
-      ask(candidate, scope).then(
-        (results) => settle({ results: results ?? [] }),
-        (error) => settle({ error }),
-      ),
-    );
+    const turn: Promise<void> = ask(candidate, scope)
+      .then(
+        (results) => outcomes.set(index, { results: results ?? [] }),
+        (error) => outcomes.set(index, { error }),
+      )
+      .then(() => void running.delete(turn));
+    running.add(turn);
   };
   const failures = () =>
     candidates.flatMap((candidate, index) => {
@@ -75,7 +71,7 @@ export async function askInTurn<C, R>(
       }
       const settledBefore = outcomes.size;
       const timer = new AbortController();
-      const waits: Promise<void>[] = [...running.values()];
+      const waits: Promise<void>[] = [...running];
       if (upcoming !== undefined)
         waits.push(delay(headStartMs, AbortSignal.any([scope, timer.signal])));
       await Promise.race(waits);
