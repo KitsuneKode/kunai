@@ -44,8 +44,8 @@ test("a failure in any lane fails the run", async () => {
 });
 
 test("every timed file still exists", async () => {
-  const { files } = (await Bun.file(join(CLI_ROOT, INTEGRATION_TIMINGS_FILE)).json()) as {
-    files: Record<string, number>;
-  };
+  const { files }: { files: Record<string, number> } = await Bun.file(
+    join(CLI_ROOT, INTEGRATION_TIMINGS_FILE),
+  ).json();
   expect(Object.keys(files).filter((file) => !existsSync(join(CLI_ROOT, file)))).toEqual([]);
 });

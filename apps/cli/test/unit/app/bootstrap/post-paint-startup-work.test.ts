@@ -133,7 +133,7 @@ describe("post-paint startup work", () => {
 
 describe("first screen", () => {
   function contentSlot() {
-    let session: object | null = null;
+    let session: { readonly id: number } | null = null;
     const listeners = new Set<() => void>();
     return {
       getRootContentSession: () => session,
@@ -141,8 +141,8 @@ describe("first screen", () => {
         listeners.add(listener);
         return () => listeners.delete(listener);
       },
-      set: (next: object | null) => {
-        session = next;
+      mount: () => {
+        session = { id: 1 };
         for (const listener of listeners) listener();
       },
       listeners,
@@ -166,7 +166,7 @@ describe("first screen", () => {
 
     await firstFrame.promise;
     expect(order).toEqual(["frame", "first-frame"]);
-    slot.set({});
+    slot.mount();
     await drawn;
     expect(order).toEqual(["frame", "first-frame", "frame", "drawn"]);
     expect(slot.listeners.size).toBe(0);

@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-22T13:34:58Z"
+lastReviewed: "2026-12-22T20:07:30Z"
 ---
 
 # Kunai — Testing Strategy
@@ -522,7 +522,7 @@ Keep these few and high-signal.
   restart restores that row first, shell returns to Up Next after playback
 
 ```sh
-bun run --cwd apps/cli test:integration -- test/integration/queue-playback-lifecycle.test.ts
+bun run --cwd apps/cli test:file -- test/integration/queue-playback-lifecycle.test.ts
 ```
 
 #### Native installer Docker smoke
@@ -541,7 +541,7 @@ bun run test:installer:docker
 **CI job order** (`.github/workflows/ci.yml`):
 
 1. `changes` — path filter (`cli` vs `installer`)
-2. `checks` — typecheck, lint, test, npm build (always)
+2. `fmt`, `lint`, `typecheck`, `test` — separate jobs, always
 3. `build-binaries` — linux glibc + musl when `cli` or `installer` paths change; uploads artifact
 4. `installer-docker` — only when `installer` paths change; reuses binaries artifact, caches Docker images, runs `run-local.sh --skip-build --skip-image-build`
 
@@ -728,8 +728,8 @@ delay, so nothing races a clock.
 mp4 over `Bun.serve`, remaps a fixture stream URL via `KUNAI_SMOKE_MEDIA_BASE`,
 and proves playback with two independent witnesses — mpv IPC `time-pos`
 advancing AND Kunai's own `history_progress` row. CI runs it on pushes to
-main (the Test job installs mpv/ffmpeg/tmux); elsewhere absence prints a skip
-line. The same Test job runs `bun run test:agent` on PRs — L2 is in-process,
+main (the `agent-real-mpv` job installs mpv/ffmpeg/tmux); elsewhere absence
+prints a skip line. The Test job runs `bun run test:agent` on PRs — L2 is in-process,
 no external tools needed. `onboarding.test.ts` drives a real first
 session over tmux (fresh seed → search field → `/quit`, with `analytics` still
 `unset`) and self-gates on `Bun.which("tmux")`.

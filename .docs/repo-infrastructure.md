@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-22T15:11:40Z"
+lastReviewed: "2026-12-22T20:07:30Z"
 ---
 
 # Kunai — Repo Infrastructure
@@ -46,9 +46,8 @@ or `next` tags.
 
 The November 24 refresh checks every production-workspace direct dependency
 against its registry stable tag; `bun outdated -r` reports nothing. Bun is
-1.4.5 (a security release: TLS, DNS, fetch, HTTP/3 and SQLite 3.54); the
-package-manager declaration, `@types/bun` and CI (`bun-version-file`) agree,
-and the runtime floor stays `>=1.4.4`. **Ink 8** is adopted: the bundle is
+1.5.0; the package-manager declaration, `@types/bun`, the runtime floor and CI
+(`bun-version-file`) agree. **Ink 8** is adopted: the bundle is
 3,202,977 bytes, inside the 3,135 KiB cap. Its breaking changes were checked:
 React 19.3+ (already), numeric `minWidth`/`maxWidth` (no string widths here),
 generic stream types (`use-viewport-policy` reads its own `ResizeSource`), and
@@ -307,7 +306,11 @@ silently fetch another formatter version.
   (`dist/bin/**`): `.tar.gz` and `.tar.zst` for Linux/macOS/Android, `.zip`
   for Windows
 
-**Compiled binaries** carry JSC bytecode on Linux and macOS
+**Compiled binaries** are trimmed (`trimFor`), and Linux ones keep only English
+ICU data (`trimOptionFor`). A target that matches the build machine is compiled
+ahead of time (`aotByDefault`); Bun cannot do that for another platform, so of
+the release binaries, which one Linux x64 runner builds, only `linux-x64` gets
+it. The other Linux and macOS targets carry JSC bytecode instead
 (`bytecodeByDefault` in `apps/cli/scripts/build-shared.ts`): measured on
 linux-x64, the shell mounts in ~220 ms instead of ~340 ms and `--help` runs in
 0.02–0.04 s instead of 0.10 s, for ~11 MiB more per binary. Windows and Android
@@ -372,7 +375,7 @@ boundaries use the downloaded files directly without a rebuild, native copy, or
 recompression. GitHub downloads may discard the raw binary's executable mode,
 so the Linux smoke restores that filesystem metadata after byte verification;
 the canonical `0755` mode inside tar archives remains independently verified.
-The candidate job then creates GitHub artifact attestations for the exact 22
+The candidate job then creates GitHub artifact attestations for the exact 30
 verified paths. Confirmation and publication fail closed unless every file
 verifies against `KitsuneKode/kunai/.github/workflows/release.yml`, the main
 branch ref, and the current release commit. The verifier also rejects extra or

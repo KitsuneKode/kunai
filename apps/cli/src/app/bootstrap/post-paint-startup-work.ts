@@ -17,7 +17,7 @@ export type PostPaintStartupWorkInput = {
 
 /** The root shell's content slot, passed in so this module needs no shell import. */
 export type FirstScreenContent = {
-  readonly getRootContentSession: () => object | null;
+  readonly getRootContentSession: () => { readonly id: number } | null;
   readonly subscribeRootContentSession: (listener: () => void) => () => void;
 };
 
