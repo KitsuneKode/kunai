@@ -10,33 +10,6 @@
     --fd-sidebar-width: 18rem;
     --fd-toc-width: 17rem;
   }
-
-  /* Clear over the sea, solid once the page has moved under it (see `NavCompact`). */
-  /* The layout is a centred grid that would otherwise hold the bar to its own column. */
-  #nd-home-layout #nd-nav {
-    position: sticky;
-    inset-block-start: 0;
-    z-index: 40;
-    width: 100%;
-    max-width: none;
-    margin-inline: 0;
-    background: transparent;
-    border: none;
-    box-shadow: none;
-    backdrop-filter: none;
-  }
-
-  #nd-home-layout #nd-nav > div {
-    border: 0;
-    background: transparent !important;
-    box-shadow: none;
-    backdrop-filter: none;
-    transition: background-color 240ms var(--ease-out);
-  }
-
-  html[data-nav-compact="true"] #nd-home-layout #nd-nav > div {
-    background: color-mix(in oklab, var(--kunai-bg) 94%, transparent) !important;
-  }
 }
 
 /* Mobile: never force desktop sidebar/TOC column math */
@@ -95,11 +68,6 @@
   color: var(--kunai-accent);
   background: color-mix(in oklab, var(--kunai-accent) 11%, transparent);
   font-weight: var(--kunai-weight-semibold);
-}
-
-/* Home product hops: color-only active (no thick inset rail competing with page tree) */
-#nd-home-layout #nd-nav a[data-active="true"] {
-  border-inline-start: none;
 }
 
 /* Page title hierarchy */
