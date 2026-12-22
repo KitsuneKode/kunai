@@ -1,7 +1,7 @@
 import { clearRootContentTransitionFrame } from "@/app-shell/shell-screen-clear";
 import type { SessionState } from "@/domain/session/SessionState";
 import type { ReactElement } from "react";
-import { useSyncExternalStore } from "react";
+import { createElement, Fragment, useSyncExternalStore } from "react";
 
 import { plainTimerAllowed } from "./plain-mode";
 import { resolveRootShellSurface, type RootShellSurface } from "./root-shell-state";
@@ -281,7 +281,9 @@ export function mountRootContent<TResult>({
   setRootContentSession({
     id: sessionId,
     kind,
-    element: renderContent(settle),
+    // Keyed: the finished screen is still painted when the next one mounts, and
+    // two browse screens in a row must not share their state.
+    element: createElement(Fragment, { key: sessionId }, renderContent(settle)),
     ...(headerLabel ? { headerLabel } : null),
     ownsMachineVerdict,
   });
