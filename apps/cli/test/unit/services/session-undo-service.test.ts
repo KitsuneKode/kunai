@@ -62,7 +62,7 @@ describe("SessionUndoService — queue", () => {
     sessionUndo.recordQueueChange("added to queue", "queue add", before);
 
     expect(sessionUndo.hasLiveUndo()).toBe(true);
-    expect(sessionUndo.peekStrip(Date.now())?.text).toBe("added to queue · Ctrl+Z undo");
+    expect(sessionUndo.peekStrip(Date.now())?.text).toBe("Added to queue · Ctrl+Z undo");
 
     const outcome = sessionUndo.undoLatest();
     expect(outcome.kind).toBe("undone");
@@ -169,7 +169,7 @@ describe("SessionUndoService — queue", () => {
     expect(queueRepository.getById(b.id)).toBeUndefined();
     expect(queueRepository.getById(a.id)?.status).toBe("played");
     // The strip says why instead of pretending.
-    expect(sessionUndo.peekStrip(Date.now())?.text).toContain("can't undo");
+    expect(sessionUndo.peekStrip(Date.now())?.text).toContain("Could not undo");
   });
 
   test("withQueueChange returns the wrapped result and records once", () => {
@@ -410,9 +410,9 @@ describe("SessionUndoService — strip + window", () => {
     queueRepository.enqueue(queueInput("a"));
     sessionUndo.recordQueueChange("added to queue", "queue add", before);
 
-    expect(sessionUndo.peekStrip(now)?.text).toBe("added to queue · Ctrl+Z undo");
+    expect(sessionUndo.peekStrip(now)?.text).toBe("Added to queue · Ctrl+Z undo");
     sessionUndo.undoLatest();
-    expect(sessionUndo.peekStrip(now)?.text).toBe("undid queue add");
+    expect(sessionUndo.peekStrip(now)?.text).toBe("Undid queue add");
     expect(sessionUndo.peekStrip(now)?.tone).toBe("success");
     // The outcome line expires independently and then nothing is left.
     now += 5_000;
@@ -441,12 +441,12 @@ describe("SessionUndoService — strip + window", () => {
     queueRepository.enqueue(queueInput("a"));
     sessionUndo.recordQueueChange("added to queue", "queue add", before);
     sessionUndo.undoLatest();
-    expect(sessionUndo.peekStrip(now)?.text).toBe("undid queue add");
+    expect(sessionUndo.peekStrip(now)?.text).toBe("Undid queue add");
 
     const before2 = sessionUndo.captureQueue();
     queueRepository.enqueue(queueInput("b"));
     sessionUndo.recordQueueChange("added to queue", "queue add", before2);
-    expect(sessionUndo.peekStrip(now)?.text).toBe("added to queue · Ctrl+Z undo");
+    expect(sessionUndo.peekStrip(now)?.text).toBe("Added to queue · Ctrl+Z undo");
   });
 
   test("subscribers fire on record and on undo", () => {

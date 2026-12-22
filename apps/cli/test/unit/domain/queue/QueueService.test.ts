@@ -306,7 +306,7 @@ test("prepareForShutdown closes an empty session", () => {
   db.close();
 });
 
-test("moveUpInQueue / moveDownInQueue reorder the full persisted queue list", () => {
+test("moveToTop puts an unplayed item first, and says when there is nothing to do", () => {
   const db = openKunaiDatabase(":memory:");
   runMigrations(db, "data");
   const repo = new QueueRepository(db);
@@ -324,75 +324,7 @@ test("moveUpInQueue / moveDownInQueue reorder the full persisted queue list", ()
       source: "manual",
       sessionId: "s",
     });
-  const done = enqueue("done");
-  const _a = enqueue("a");
-  const b = enqueue("b");
-  repo.markPlayed(done.id);
-
-  const service = new QueueService(repo, "s");
-  expect(service.moveUpInQueue(b.id)).toBe(true);
-  expect(service.getAll().map((item) => item.titleId)).toEqual(["done", "b", "a"]);
-  expect(service.moveDownInQueue(done.id)).toBe(true);
-  expect(service.getAll().map((item) => item.titleId)).toEqual(["b", "done", "a"]);
-
-  db.close();
-});
-
-test("moveUp / moveDown reorder unplayed queue items and clamp at the ends", () => {
-  const db = openKunaiDatabase(":memory:");
-  runMigrations(db, "data");
-  const repo = new QueueRepository(db);
-  repo.createQueueSession({
-    id: "s",
-    status: "active",
-    createdAt: "2026-05-17T00:00:00.000Z",
-    updatedAt: "2026-05-17T00:00:00.000Z",
-  });
-  const enqueue = (titleId: string) =>
-    repo.enqueue({
-      title: titleId,
-      mediaKind: "series",
-      titleId,
-      source: "manual",
-      sessionId: "s",
-    });
-  const a = enqueue("a");
-  enqueue("b");
-  const c = enqueue("c");
-
-  const service = new QueueService(repo, "s");
-  expect(service.getUnplayed().map((i) => i.titleId)).toEqual(["a", "b", "c"]);
-
-  // Move c up one → a, c, b.
-  expect(service.moveDown(a.id)).toBe(true);
-  expect(service.getUnplayed().map((i) => i.titleId)).toEqual(["b", "a", "c"]);
-
-  // Clamp: first item can't move up, last can't move down.
-  expect(service.moveUp(service.getUnplayed()[0]!.id)).toBe(false);
-  expect(service.moveDown(c.id)).toBe(false);
-
-  db.close();
-});
-
-test("moveToTop / moveToBottom jump unplayed items to the ends and clamp", () => {
-  const db = openKunaiDatabase(":memory:");
-  runMigrations(db, "data");
-  const repo = new QueueRepository(db);
-  repo.createQueueSession({
-    id: "s",
-    status: "active",
-    createdAt: "2026-05-17T00:00:00.000Z",
-    updatedAt: "2026-05-17T00:00:00.000Z",
-  });
-  const enqueue = (titleId: string) =>
-    repo.enqueue({
-      title: titleId,
-      mediaKind: "series",
-      titleId,
-      source: "manual",
-      sessionId: "s",
-    });
-  const a = enqueue("a");
+  enqueue("a");
   enqueue("b");
   const c = enqueue("c");
 
@@ -403,18 +335,13 @@ test("moveToTop / moveToBottom jump unplayed items to the ends and clamp", () =>
   expect(service.moveToTop(c.id)).toBe(true);
   expect(service.getUnplayed().map((i) => i.titleId)).toEqual(["c", "a", "b"]);
 
-  // a → bottom.
-  expect(service.moveToBottom(a.id)).toBe(true);
-  expect(service.getUnplayed().map((i) => i.titleId)).toEqual(["c", "b", "a"]);
-
-  // No-op when already at the requested end.
+  // Already there.
   expect(service.moveToTop(service.getUnplayed()[0]!.id)).toBe(false);
-  expect(service.moveToBottom(service.getUnplayed()[2]!.id)).toBe(false);
 
   db.close();
 });
 
-test("moveToTop keeps played items ahead of the unplayed tail", () => {
+test("moveToTop leaves what already played alone", () => {
   const db = openKunaiDatabase(":memory:");
   runMigrations(db, "data");
   const repo = new QueueRepository(db);
@@ -439,8 +366,8 @@ test("moveToTop keeps played items ahead of the unplayed tail", () => {
 
   const service = new QueueService(repo, "s");
   expect(service.moveToTop(y.id)).toBe(true);
-  // Played item stays first overall; y is now first among unplayed.
-  expect(service.getAll().map((i) => i.titleId)).toEqual(["done", "y", "x"]);
+  expect(service.getUnplayed().map((i) => i.titleId)).toEqual(["y", "x"]);
+  expect(service.getAll().find((i) => i.titleId === "done")?.status).toBe("played");
   expect(service.getUnplayed().map((i) => i.titleId)).toEqual(["y", "x"]);
 
   db.close();

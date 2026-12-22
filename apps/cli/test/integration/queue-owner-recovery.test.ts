@@ -56,12 +56,13 @@ async function startupReport() {
   }
 }
 
-test("second startup retains live and foreign queues and never autoplays", async () => {
+test("second startup leaves live and foreign queues alone and never autoplays", async () => {
   const result = await startupReport();
   expect(result.live).toBe("active");
   expect(result.foreign).toBe("active");
   expect(result.retainedRows).toHaveLength(1);
-  expect(result.newRows).toEqual([]);
+  // Only the queue whose owner is gone came along, waiting, not playing.
+  expect(result.newRows.map((row) => row.status)).toEqual(["pending"]);
   expect(result.currentTitle).toBeNull();
 });
 
@@ -70,6 +71,7 @@ test.skipIf(process.platform !== "linux")(
   async () => {
     const result = await startupReport();
     expect(result.ownStartId).toBeTruthy();
-    expect(result.reused).toBe("recoverable");
+    // Recovered, then continued here: the queue it became is this session's.
+    expect(result.reused).toBe("closed");
   },
 );
