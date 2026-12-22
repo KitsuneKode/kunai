@@ -208,16 +208,18 @@ describePwsh("install.ps1 lifecycle contract", () => {
             body: "gone",
             status: 404,
           },
+          "/download/v9.8.7/SHA256SUMS": {
+            body: `${"0".repeat(64)}  ${asset}\n`,
+          },
         },
-        async (baseUrl) => {
-          const started = Date.now();
+        async (baseUrl, { requests }) => {
           const result = await runInstallPs1Async(["-Yes", "-SkipDeps", "-Version", "9.8.7"], {
             ...sandbox.env,
             KUNAI_DL_BASE: baseUrl,
             KUNAI_DOWNLOAD_RETRY_BASE_MS: "200",
           });
           expect(result.status).not.toBe(0);
-          expect(Date.now() - started).toBeLessThan(5_000);
+          expect(requests.filter((path) => path.endsWith(asset))).toHaveLength(1);
           expect(existsSync(join(sandbox.binDir, "kunai.cmd"))).toBe(false);
         },
       );
