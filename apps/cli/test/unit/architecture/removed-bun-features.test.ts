@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { basename, join, resolve } from "node:path";
+import { basename, join, relative, resolve } from "node:path";
 
 import {
   compileBinaryBuildOptions,
@@ -76,12 +76,14 @@ test("every removed Bun feature has a pattern that would catch its use", () => {
   expect(Object.keys(REMOVED_API).sort()).toEqual([...UNUSED_BUN_FEATURES].sort());
 });
 
+const repoPath = (path: string) => relative(REPO_ROOT, path).replaceAll("\\", "/");
+
 test("shipped code uses no Bun feature that release binaries leave out", () => {
   const uses = shippedSources().flatMap((path) => {
     const source = readFileSync(path, "utf8").replace(/^\s*(?:\/\/|\/?\*).*$/gm, "");
     return Object.entries(REMOVED_API)
       .filter(([, pattern]) => pattern.test(source))
-      .map(([feature]) => `${path.slice(REPO_ROOT.length + 1)}: ${feature}`);
+      .map(([feature]) => `${repoPath(path)}: ${feature}`);
   });
   expect(uses).toEqual([]);
 });
@@ -89,7 +91,7 @@ test("shipped code uses no Bun feature that release binaries leave out", () => {
 test("only the source pack host turns text into code", () => {
   const uses = shippedSources()
     .filter((path) => RUNS_TEXT_AS_CODE.test(readFileSync(path, "utf8")))
-    .map((path) => path.slice(REPO_ROOT.length + 1));
+    .map(repoPath);
   expect(uses).toEqual(["packages/providers/src/pack/host.ts"]);
 });
 
