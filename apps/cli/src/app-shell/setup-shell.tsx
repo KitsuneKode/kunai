@@ -698,6 +698,16 @@ export function SetupShell({
           step={screenIdx}
           totalSteps={order.length}
           footer={footer}
+          footerOverride={
+            confirmingAbort ? (
+              <Text wrap="truncate">
+                <Text color={palette.dangerText} bold>
+                  Press esc again to quit without saving
+                </Text>
+                <Text color={palette.muted}> — any other key stays.</Text>
+              </Text>
+            ) : undefined
+          }
           dense={density === "tiny"}
           // The summary screen draws its own, in a pose that means the waiting is
           // over. The frame would otherwise stack a second one above it. She
@@ -775,15 +785,6 @@ export function SetupShell({
               summary={summaryLines(buildPrefs(analyticsDecision))}
               outstanding={outstandingLines(depRows)}
             />
-          ) : null}
-
-          {confirmingAbort ? (
-            <Box marginTop={1}>
-              <Text color={palette.dangerText} bold>
-                Press esc again to quit without saving
-              </Text>
-              <Text color={palette.muted}> — any other key stays.</Text>
-            </Box>
           ) : null}
         </SetupFrame>
       </ViewportResizeGate>
