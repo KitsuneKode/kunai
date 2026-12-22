@@ -42,7 +42,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (!page) notFound();
 
   return buildPageMetadata({
-    title: page.data.title,
+    title: page.data.searchTitle ?? page.data.title,
+    absoluteTitle: page.data.searchTitle !== undefined,
     description: page.data.description ?? "",
     path: page.url,
     type: "article",
@@ -66,7 +67,7 @@ export default async function Page({ params }: PageProps) {
   const editUrl = docsEditUrl(page.path);
   const lastModified = readLastModified(page.data);
   const isIndexHub = page.path === "index.mdx" || page.path.endsWith("/index.mdx");
-  const pageStatus = (page.data as { status?: string }).status;
+  const pageStatus = page.data.status;
   const navGroup = navGroupForHref(page.url);
   const articleJsonLd = techArticleJsonLd({
     title: page.data.title,
@@ -75,8 +76,9 @@ export default async function Page({ params }: PageProps) {
     ...(lastModified ? { dateModified: lastModified.toISOString() } : {}),
   });
   const breadcrumbJsonLd = breadcrumbListJsonLd([
-    { name: "Kunai Docs", url: docsCanonicalUrl("/docs") },
-    { name: page.data.title, url: docsCanonicalUrl(page.url) },
+    { name: "Kunai", url: docsCanonicalUrl("/") },
+    { name: "Docs", url: docsCanonicalUrl("/docs") },
+    ...(page.url === "/docs" ? [] : [{ name: page.data.title, url: docsCanonicalUrl(page.url) }]),
   ]);
   const faqJsonLd =
     page.data.info.path === "users/troubleshooting.mdx"

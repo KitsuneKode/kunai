@@ -1,0 +1,58 @@
+---
+title: Kunai on Windows
+searchTitle: "Watch anime and films in Windows Terminal with Kunai"
+description: "Watch anime, films, series and YouTube from Windows Terminal. Install Kunai and mpv with two PowerShell commands, with no Git Bash and no WSL."
+---
+
+Kunai runs in Windows Terminal with PowerShell. You do not need Git Bash or WSL. Support for x64 is in beta, and ARM64 is experimental.
+
+## Install
+
+Open Windows Terminal and run these two commands:
+
+```powershell
+irm https://kunai.kitsunekode.in/install.ps1 | iex
+winget install --id mpv-player.mpv-CI.MSVC -e
+```
+
+The first installs Kunai for your user only. It also adds yt-dlp, which YouTube and downloads need. The second installs mpv, the player.
+
+Open a **new** terminal window, then:
+
+```powershell
+kunai
+```
+
+Type a title, press Enter, and press Enter again to play.
+
+You can use [Scoop](/docs/users/install-and-update) too.
+
+## If something is missing
+
+| You see                        | Do this                                                                                                         |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| `kunai` is not recognized      | Open a new terminal. If it stays, add `%LOCALAPPDATA%\kunai\bin` to your PATH                                   |
+| Kunai says there is no player  | Run `where.exe mpv`. If it prints nothing, follow [mpv setup](/docs/users/mpv-setup)                            |
+| SmartScreen warns you          | Kunai is not code-signed yet. Read [why, and what to do](/docs/users/install-and-update#unsigned-binaries-beta) |
+| Pictures are blocks            | See [Pictures in your terminal](#pictures-in-your-terminal)                                                     |
+| Anime searches come back empty | See [Anime searches that find nothing](/docs/users/platforms#anime-searches-that-find-nothing)                  |
+
+`kunai doctor` checks most of this for you.
+
+## Pictures in your terminal
+
+Kunai draws posters as well as your terminal can. Where a terminal cannot show pictures, you get coloured blocks. Nothing needs installing. For plain text only, start with `kunai --plain`.
+
+## Good to know
+
+- History and downloads live in `%LOCALAPPDATA%\kunai`. Settings live in `%APPDATA%\kunai`.
+- Links that start with `kunai://` do not open by themselves on Windows. Use `kunai --open` with the link.
+- Windows and WSL are two separate installs, each with its own player and history. If you use WSL, follow [the WSL steps](/docs/users/platforms#wsl).
+
+## Remove it
+
+```powershell
+kunai uninstall
+```
+
+Your history stays unless you add `--purge`.

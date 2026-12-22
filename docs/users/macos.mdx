@@ -1,0 +1,54 @@
+---
+title: Kunai on macOS
+searchTitle: "Watch anime and films from the Mac terminal with Kunai"
+description: "Watch anime, films, series and YouTube from the terminal on a Mac. Install Kunai and mpv with Homebrew or one command, on Apple silicon and Intel."
+---
+
+Kunai runs in Terminal, iTerm2, Ghostty, Kitty and others, on Apple silicon and Intel. macOS support is in beta.
+
+## Install
+
+With Homebrew, everything in one go:
+
+```sh
+brew tap kitsunekode/kunai https://github.com/KitsuneKode/kunai
+brew install kitsunekode/kunai/kunai mpv yt-dlp
+```
+
+Or with the installer:
+
+```sh
+curl -fsSL https://kunai.kitsunekode.in/install.sh | bash
+brew install mpv yt-dlp
+```
+
+mpv plays the video. yt-dlp is for YouTube and downloads. If you prefer VLC, install that instead of mpv.
+
+Then start it:
+
+```sh
+kunai
+```
+
+## Which terminal
+
+Ghostty and Kitty show full pictures, and so does iTerm2. The built-in Terminal shows coloured blocks. Everything else works the same in all of them.
+
+## If something goes wrong
+
+| You see                                    | Do this                                                                                                                                 |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `killed: 9`                                | Your Mac refused an unsigned program. Run the installer again, or read [the fix](/docs/users/install-and-update#unsigned-binaries-beta) |
+| "cannot be opened" after a manual download | Run `xattr -dr com.apple.quarantine ~/.local/bin/kunai`                                                                                 |
+| The installer asks for OpenSSL             | Run `brew install openssl@3`. macOS ships a different one                                                                               |
+| Kunai says there is no player              | Run `mpv --version`. IINA does not count: Kunai needs the `mpv` command                                                                 |
+
+`kunai doctor` checks the install for you.
+
+## Good to know
+
+Links that start with `kunai://` do not open by themselves on macOS. Use `kunai --open` with the link.
+
+## Remove it
+
+Run `brew uninstall kunai`, or `kunai uninstall` if you used the installer. Your history stays unless you add `--purge` to the second one.
