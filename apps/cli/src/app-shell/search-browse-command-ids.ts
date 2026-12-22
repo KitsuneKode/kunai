@@ -34,6 +34,7 @@ export const SEARCH_BROWSE_COMMAND_IDS = [
   "settings",
   "image-pane",
   "pet",
+  "call-kanna",
   "theme",
   "trending",
   "random",

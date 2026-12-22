@@ -46,6 +46,8 @@ import {
   clearInteractiveShellMounted,
   markInteractiveShellMounted,
 } from "./interactive-shell-state";
+import { KannaRoam } from "./kanna/KannaRoam";
+import { kannaAfterInkRender } from "./kanna/roaming";
 import { helpSectionsForScope } from "./keybindings";
 import { ROOT_HORIZONTAL_PADDING } from "./layout-policy";
 import { startMouseSession } from "./mouse/mouse-session";
@@ -1153,6 +1155,7 @@ export function AppRoot({ container }: { container: Container }) {
       paddingX={plain ? 0 : ROOT_HORIZONTAL_PADDING}
       paddingY={0}
     >
+      <KannaRoam state={state} />
       {/* Single canonical header: brand · destination pill · crumb · status · size */}
       {stage.mounted > 0 || (resolvedRootContent.kind === "idle" && !state.currentTitle) ? null : (
         <AppHeader
@@ -1276,7 +1279,10 @@ export function launchSessionApp(container: Container) {
         // SAFETY: MouseSplitStdin implements Ink's readable/read/setRawMode/isTTY stdin subset.
         stdin: (mouseSession?.stdin ?? process.stdin) as NodeJS.ReadStream,
         // Ink can still have a throttled write pending when onRender runs.
-        onRender: () => sixelOverlayManager.afterInkRender(),
+        onRender: () => {
+          sixelOverlayManager.afterInkRender();
+          kannaAfterInkRender();
+        },
       },
     );
     if (pixelOverlay) setMountedFrameClear(rootShellInk.clear);

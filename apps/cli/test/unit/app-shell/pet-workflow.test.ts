@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 
 import { companionMode, setCompanionPreferenceSource } from "@/app-shell/companion-policy";
+import { kannaIsOut } from "@/app-shell/kanna/roaming";
 import { handleShellAction } from "@/app-shell/workflows";
 
 import { createContainerFixture } from "../../support/container-fixture";
@@ -117,5 +118,37 @@ describe("pet workflow action", () => {
     withRealTty(() => {
       expect(companionMode()).toBe("off");
     });
+  });
+});
+
+describe("calling her", () => {
+  const call = (container: Parameters<typeof handleShellAction>[0]["container"]) =>
+    withRealTty(() => handleShellAction({ action: "call-kanna", container }));
+
+  test("brings her over when she is out, and never sends her away", async () => {
+    const { container, stored, saves } = containerWithPet("auto");
+    let called = 0;
+    const goHome = kannaIsOut({ drawn: () => undefined, call: () => called++ });
+    await call(container);
+    await call(container);
+    goHome();
+    expect(called).toBe(2);
+    expect(stored.companionPet).toBe("auto");
+    expect(saves).toEqual([]);
+  });
+
+  test("brings her back when she was hidden", async () => {
+    const { container, stored } = containerWithPet("off");
+    await call(container);
+    expect(stored.companionPet).toBe("auto");
+  });
+
+  test("says where she walks when this terminal cannot show it", async () => {
+    const { container, stateManager } = containerWithPet("auto");
+    const dispatch = spyOn(stateManager, "dispatch");
+    await call(container);
+    expect(dispatch).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "SET_PLAYBACK_FEEDBACK" }),
+    );
   });
 });

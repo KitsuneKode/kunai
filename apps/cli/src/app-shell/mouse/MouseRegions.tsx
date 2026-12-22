@@ -51,6 +51,8 @@ type MouseRegion = {
 export class MouseDispatcher {
   /** Presses keys as if typed (the session wires its stdin facade here). */
   pressKey: ((keys: string) => void) | null = null;
+  /** Kanna hears the pointer first. True when a click was on her. */
+  companion: ((event: MouseEvent) => boolean) | null = null;
   private regions = new Map<string, MouseRegion>();
   private orderCounter = 0;
   /** Press target held until release decides click vs miss. */
@@ -94,6 +96,7 @@ export class MouseDispatcher {
   }
 
   clear(): void {
+    this.companion = null;
     this.cancelPress();
     this.hover(null);
     this.regions.clear();
@@ -146,6 +149,7 @@ export class MouseDispatcher {
   }
 
   dispatch(event: MouseEvent): boolean {
+    if (this.companion?.(event)) return true;
     const region = this.hit(event);
 
     if (event.kind === "press") {
