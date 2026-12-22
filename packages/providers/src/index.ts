@@ -13,6 +13,8 @@ export * from "./animeonsen/direct";
 export * from "./animeonsen/manifest";
 export * from "./animeparadise/direct";
 export * from "./animeparadise/manifest";
+export * from "./anizone/direct";
+export * from "./anizone/manifest";
 export * from "./filesun/direct";
 export * from "./filesun/manifest";
 export * from "./hianime/direct";

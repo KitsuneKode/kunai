@@ -119,11 +119,12 @@ describe("@kunai/config parse boundary", () => {
     // The array holds the rest of the order — `createProviderPrioritySnapshot`
     // prepends the lane default — so it must not repeat it.
     expect(DEFAULT_CONFIG.animeProviderPriority).toEqual([
-      "hianime",
+      "anizone",
       "kickassanime",
+      "anidap",
+      "hianime",
       "animegg",
       "animeonsen",
-      "anidap",
       "animeparadise",
       "allanime",
       "miruro",
@@ -136,7 +137,7 @@ describe("@kunai/config parse boundary", () => {
     // Load migrates an inherited old default only when the on-disk revision is
     // behind this one. Changing a default without bumping it strands every user
     // who saved a setting on the previous default.
-    expect(DEFAULT_CONFIG.providerDefaultsRevision).toBe(16);
+    expect(DEFAULT_CONFIG.providerDefaultsRevision).toBe(17);
   });
 
   test("no providers are disabled by default", () => {

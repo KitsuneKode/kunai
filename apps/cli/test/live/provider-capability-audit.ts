@@ -69,6 +69,7 @@ const ANIME_PROVIDER_IDS = [
   "anilight",
   "anidap",
   "animeparadise",
+  "anizone",
   "animeonsen",
 ] as const;
 const YOUTUBE_PROVIDER_IDS = ["youtube"] as const;
