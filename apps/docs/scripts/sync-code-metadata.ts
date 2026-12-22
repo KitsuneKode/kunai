@@ -55,6 +55,7 @@ const PROVIDER_MODULE_DIR: Record<string, string> = {
   miruroProviderModule: "miruro",
   anilightProviderModule: "anilight",
   anidapProviderModule: "anidap",
+  anizoneProviderModule: "anizone",
   youtubeProviderModule: "youtube",
 };
 
@@ -63,6 +64,7 @@ const PROVIDER_ID_CONSTANTS: Record<string, string> = {
   ANIDAP_PROVIDER_ID: "anidap",
   ANILIGHT_PROVIDER_ID: "anilight",
   ANIMEGG_PROVIDER_ID: "animegg",
+  ANIZONE_PROVIDER_ID: "anizone",
   HIANIME_PROVIDER_ID: "hianime",
   KICKASSANIME_PROVIDER_ID: "kickassanime",
   MIRURO_PROVIDER_ID: "miruro",
