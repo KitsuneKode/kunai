@@ -4,7 +4,7 @@ import { loadRandomResults, loadSurpriseResults } from "@/app/discover/random-re
 import type { PhaseContext } from "@/app/session/Phase";
 import { buildSearchDiagnosticEvent } from "@/services/diagnostics/diagnostic-event-helpers";
 
-import type { CalendarStartupRoute, SearchPhaseInput } from "./search-startup-policy";
+export type SearchRouteKind = "recommendation" | "trending" | "random" | "surprise";
 
 export type LoadedSearchRoute = {
   readonly subtitle?: string;
@@ -15,7 +15,7 @@ export type LoadedSearchRoute = {
 export async function loadSearchRoute(
   // The calendar deliberately does NOT route through here: it mounts first and
   // loads under its own surface (see `beginCalendarRoute`).
-  route: Exclude<NonNullable<SearchPhaseInput["initialRoute"]>, "history" | CalendarStartupRoute>,
+  route: SearchRouteKind,
   context: PhaseContext,
 ): Promise<LoadedSearchRoute> {
   const { container } = context;

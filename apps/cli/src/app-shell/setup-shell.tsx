@@ -15,7 +15,7 @@ import {
 } from "@/domain/media/media-preferences";
 import type { AnalyticsPayload } from "@/services/analytics/usage-analytics-service";
 import type { CapabilitySnapshot } from "@/ui";
-import { Text, useInput } from "ink";
+import { useInput } from "ink";
 import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { ROOT_HORIZONTAL_PADDING } from "./layout-policy";
@@ -53,7 +53,6 @@ import {
 } from "./setup/SetupScreens";
 import { MACHINE_FOOTER, MACHINE_INTRO, StartScreen, startFooter } from "./setup/StartScreen";
 import { ViewportResizeGate } from "./shell-primitives";
-import { palette } from "./shell-theme";
 import { useDebouncedViewportPolicy, useShellDimensions } from "./use-viewport-policy";
 
 export {
@@ -698,16 +697,8 @@ export function SetupShell({
           step={screenIdx}
           totalSteps={order.length}
           footer={footer}
-          footerOverride={
-            confirmingAbort && rows <= 24 ? (
-              <Text wrap="truncate">
-                <Text color={palette.dangerText} bold>
-                  Press esc again to quit without saving
-                </Text>
-                <Text color={palette.muted}> — any other key stays.</Text>
-              </Text>
-            ) : undefined
-          }
+          confirmingAbort={confirmingAbort}
+          compactAbort={rows <= 24}
           dense={density === "tiny"}
           // The summary screen draws its own, in a pose that means the waiting is
           // over. The frame would otherwise stack a second one above it. She
@@ -785,11 +776,6 @@ export function SetupShell({
               summary={summaryLines(buildPrefs(analyticsDecision))}
               outstanding={outstandingLines(depRows)}
             />
-          ) : null}
-          {confirmingAbort && rows > 24 ? (
-            <Text color={palette.dangerText} bold>
-              Press esc again to quit without saving — any other key stays.
-            </Text>
           ) : null}
         </SetupFrame>
       </ViewportResizeGate>
