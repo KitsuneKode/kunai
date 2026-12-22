@@ -103,6 +103,7 @@
         "shadcn": "^4.22.1",
         "tailwindcss": "catalog:web",
         "typescript": "catalog:",
+        "zod": "catalog:",
       },
     },
     "apps/mobile": {

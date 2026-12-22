@@ -20,18 +20,22 @@ const PAGE_FILES = {
   "/privacy": ["apps/docs/app/privacy/page.tsx"],
 } as const;
 
-const lastModified = createDocLastModified(
-  path.resolve(/* turbopackIgnore: true */ process.cwd(), "../.."),
-);
+type LastModified = ReturnType<typeof createDocLastModified>;
 
 /** The newest commit to any of a page's files, or nothing when history is missing. */
-async function newestChange(files: readonly string[]): Promise<Date | undefined> {
+async function newestChange(
+  lastModified: LastModified,
+  files: readonly string[],
+): Promise<Date | undefined> {
   const dates = (await Promise.all(files.map(lastModified))).filter((date) => date !== undefined);
   return dates.toSorted((a, b) => b.getTime() - a.getTime())[0];
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const pages = source.getPages();
+  const lastModified = createDocLastModified(
+    path.resolve(/* turbopackIgnore: true */ process.cwd(), "../.."),
+  );
   // Withdrawn releases keep their page but leave the sitemap: the point of a
   // withdrawal is to stop people arriving at that version.
   const releases = indexableReleaseNotesArtifacts();
@@ -50,7 +54,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const pagesByHand = await Promise.all(
     Object.entries(PAGE_FILES).map(async ([url, files]) => ({
       url: `${docsSiteUrl}${url}`,
-      lastModified: await newestChange(files),
+      lastModified: await newestChange(lastModified, files),
     })),
   );
 

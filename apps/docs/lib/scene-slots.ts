@@ -14,9 +14,14 @@ export type SceneSlot = {
   readonly alt?: string;
 };
 
-export const sceneSlots: Readonly<
-  Record<"homeEnd" | "help" | "support" | "lost", SceneSlot | null>
-> = {
+type SceneSlots = {
+  readonly homeEnd: SceneSlot | null;
+  readonly help: SceneSlot | null;
+  readonly support: SceneSlot | null;
+  readonly lost: SceneSlot | null;
+};
+
+export const sceneSlots: SceneSlots = {
   homeEnd: null,
   help: null,
   support: null,

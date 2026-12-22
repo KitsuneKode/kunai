@@ -58,7 +58,7 @@ export const tiers: readonly Tier[] = [
   },
 ];
 
-const RANK: Readonly<Record<TierId, number>> = { moon: 0, boat: 1, lantern: 2 };
+const RANK = { moon: 0, boat: 1, lantern: 2 } satisfies Record<TierId, number>;
 
 /** The sponsors a place shows, the leading ones first. */
 export function sponsorsFor(place: Place, list: readonly Sponsor[] = sponsors): readonly Sponsor[] {

@@ -20,8 +20,9 @@ export function rankSearch<T extends Result>(results: readonly T[], search: stri
   }
   const named = ([page]: T[]) => {
     // Matches arrive marked, for example `Kunai on <mark>Windows</mark>`.
-    const title =
-      typeof page?.content === "string" ? page.content.replace(/<[^>]*>/g, "").toLowerCase() : "";
+    const title = String(page?.content ?? "")
+      .replace(/<[^>]*>/g, "")
+      .toLowerCase();
     return words.length > 0 && words.every((word) => title.includes(word));
   };
   return [...groups.filter(named), ...groups.filter((group) => !named(group))].flat();

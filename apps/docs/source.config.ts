@@ -3,6 +3,7 @@ import path from "node:path";
 import { pageSchema } from "fumadocs-core/source/schema";
 import { defineConfig, defineDocs } from "fumadocs-mdx/config";
 import lastModified from "fumadocs-mdx/plugins/last-modified";
+import { z } from "zod";
 
 import { createDocLastModified } from "./scripts/doc-last-modified";
 
@@ -17,8 +18,8 @@ export const docs = defineDocs({
   docs: {
     schema: pageSchema.extend({
       /** What a results page shows, when people search in other words than the page's title. */
-      searchTitle: pageSchema.shape.title.optional(),
-      status: pageSchema.shape.title.optional(),
+      searchTitle: z.string().optional(),
+      status: z.string().optional(),
     }),
     files: ["index.mdx", "users/**/*.{md,mdx}", "developer/**/*.{md,mdx}"],
   },
