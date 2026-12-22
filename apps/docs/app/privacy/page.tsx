@@ -40,22 +40,24 @@ function Section({
 }
 
 function Li({ children }: { readonly children: React.ReactNode }) {
-  return <li className="text-fd-muted-foreground text-sm leading-7">— {children}</li>;
+  return <li className="text-fd-muted-foreground text-sm leading-7">{children}</li>;
 }
 
 function Ul({ children }: { readonly children: React.ReactNode }) {
-  return <ul className="m-0 grid list-none gap-2 p-0">{children}</ul>;
+  return <ul className="m-0 grid list-disc gap-2 ps-5">{children}</ul>;
 }
 
 export default function PrivacyPage() {
   return (
-    <main className="kunai-home relative mx-auto flex w-full max-w-5xl flex-1 flex-col gap-10 px-6 py-14 md:px-10">
+    <main
+      id="content"
+      className="kunai-home relative mx-auto flex w-full max-w-5xl flex-1 flex-col gap-10 px-6 py-14 md:px-10"
+    >
       <header className="border-fd-border flex flex-col gap-4 border-b pb-8">
         <h1 className="kunai-display-title max-w-none text-4xl md:text-5xl">Privacy policy</h1>
         <p className="text-fd-muted-foreground max-w-3xl text-base leading-7">
-          Kunai is a fun open-source project — a bet on how far a terminal and a hobby codebase can
-          actually go. Nobody here wants to know what you watch, and the architecture is built so
-          nobody can.
+          Kunai is a hobby open-source project. Nobody here wants to know what you watch, and it is
+          built so nobody can.
         </p>
         <p className="text-fd-muted-foreground m-0 text-xs">
           Last updated October 2, 2026. Effective October 2, 2026.
@@ -100,7 +102,9 @@ export default function PrivacyPage() {
       <Section n={4} title="What never leaves">
         <P>
           The CLI is local-first. Watch history, lists, the queue, downloads, searches, stream URLs,
-          and file paths stay on your machine. No accounts. No sync. Kunai does not upload them.
+          and file paths stay on your machine. There is no Kunai account, and Kunai does not upload
+          them. If you connect AniList or TMDB yourself, Kunai sends your progress and lists there,
+          until you disconnect.
         </P>
         <P>
           Diagnostics stay local. An exported bundle is redacted on the way out: no stream URLs, no
@@ -143,7 +147,7 @@ export default function PrivacyPage() {
           Pings go to <code className="font-mono text-xs">analytics.kunai.kitsunekode.in</code>. You
           can point them at a self-hosted https endpoint instead. The ingest server has no code path
           that reads a client IP address. Raw rows are deleted after 35 days. The lifetime figure
-          outlives those rows — it is a cumulative count of observations, not of unique people, and
+          outlives those rows. It is a cumulative count of observations, not of unique people, and
           reinstalls, rotated ids, and invented ids all move it.
         </P>
         <P>
@@ -170,8 +174,8 @@ export default function PrivacyPage() {
         <P>
           The docs website, not the app, sends page views to Vercel Analytics and web-vitals to
           Vercel Speed Insights. Cookieless. No cross-site tracking. URLs under{" "}
-          <code className="font-mono text-xs">/w/</code> are share links that name a watched title —
-          they are filtered out before the send.
+          <code className="font-mono text-xs">/w/</code> are share links that name a watched title,
+          so they are filtered out before anything is sent.
         </P>
         <P>Kanna wanders this site; she does not take notes.</P>
       </Section>
@@ -179,9 +183,9 @@ export default function PrivacyPage() {
       <Section n={7} title="Third parties">
         <Ul>
           <Li>
-            Stream providers receive your request directly — search, playback, and downloads
-            included — and they see your IP address. No proxy and no relay in front of the video.
-            That is the design.
+            Stream providers receive your request directly, for search, playback and downloads, and
+            they see your IP address. No proxy and no relay in front of the video. That is the
+            design.
           </Li>
           <Li>
             Discord Rich Presence is off by default. On, it uses local IPC to the Discord app on
@@ -228,7 +232,7 @@ export default function PrivacyPage() {
           Kunai is a client-side playback tool. It does not host, upload, mirror, seed, or
           distribute content. Streams come from non-affiliated third-party providers. There is no
           guarantee of provider uptime, catalog, legal availability, or subtitle accuracy. Copyright
-          belongs to the providers. Beta software, hobby project, no warranty — the full text lives
+          belongs to the providers. Beta software, hobby project, no warranty. The full text lives
           at{" "}
           <Link
             href="/docs/users/supported-and-unsupported#disclaimer"
@@ -256,8 +260,8 @@ export default function PrivacyPage() {
 
       <Section n={14} title="Contact">
         <P>
-          Something here that reads wrong — or worse, a claim the code does not keep — is a bug
-          report, not a support ticket:{" "}
+          Something here reads wrong, or the code does not keep a promise made here? Report it as a
+          bug:{" "}
           <a
             href={docsGithubIssuesUrl()}
             rel="noreferrer"

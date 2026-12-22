@@ -48,7 +48,22 @@ export const helpSymptoms: readonly HelpSymptom[] = [
     ],
     more: {
       label: "Install mpv on your system",
-      href: "/docs/users/troubleshooting#mpv-missing-or-not-found",
+      href: "/docs/users/mpv-setup",
+    },
+  },
+  {
+    id: "no-results",
+    title: "A search finds nothing",
+    fixes: [
+      {
+        press: "Tab",
+        does: "Switches between series and films, anime, and YouTube. Search again there.",
+      },
+      { press: "kunai doctor", does: "Says whether an anime site may be refusing your network." },
+    ],
+    more: {
+      label: "Anime searches that find nothing",
+      href: "/docs/users/platforms#anime-searches-that-find-nothing",
     },
   },
   {
@@ -73,7 +88,10 @@ export const helpSymptoms: readonly HelpSymptom[] = [
         does: "Add this to your tmux settings. It needs tmux 3.3 or later, inside Kitty or Ghostty.",
       },
     ],
-    more: { label: "What each terminal can draw", href: "/docs/users/platforms" },
+    more: {
+      label: "What each terminal can draw",
+      href: "/docs/users/platforms#pictures-in-your-terminal",
+    },
   },
   {
     id: "install",

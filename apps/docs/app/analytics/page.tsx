@@ -40,7 +40,10 @@ export default async function AnalyticsPage() {
       breakpoint would flip a four-up row to two columns while the column
       itself never changed width.
     */
-    <main className="kunai-home @container/analytics relative mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-6 py-14 md:px-10">
+    <main
+      id="content"
+      className="kunai-home @container/analytics relative mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-6 py-14 md:px-10"
+    >
       <header className="border-border flex flex-col gap-4 border-b pb-8">
         <h1 className="kunai-display-title max-w-none text-4xl md:text-5xl">Usage analytics</h1>
         <p className="text-muted-foreground max-w-3xl text-base leading-7 text-pretty">
