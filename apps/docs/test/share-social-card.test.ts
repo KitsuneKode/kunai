@@ -2,9 +2,9 @@ import { describe, expect, test } from "bun:test";
 
 import { decodePlaybackTargetWebCode, encodePlaybackTargetShortCode } from "@kunai/types";
 
-import { isKindCrewActive } from "../lib/brand/social-card";
+import { headlineSize } from "../lib/brand/social-card";
 import { clipLine, splitHeadline as splitHeadlineWith } from "../lib/brand/split-headline";
-import { catalogFor, initialFor, positionFor, titleFor } from "../lib/share-presentation";
+import { positionFor, startFor, titleFor } from "../lib/share-presentation";
 
 /** The share card's empty-title fallback, which these cases were written against. */
 const splitHeadline = (title: string) => splitHeadlineWith(title, "Shared with Kunai");
@@ -103,7 +103,7 @@ describe("share presentation is shared with the landing page", () => {
     episode: 4,
   } as const;
 
-  test("a round-tripped code presents the same title, position and catalog", () => {
+  test("a round-tripped code presents the same title and position", () => {
     const code = encodePlaybackTargetShortCode(ref);
     expect(code).not.toBeNull();
     if (!code) return;
@@ -114,34 +114,26 @@ describe("share presentation is shared with the landing page", () => {
 
     expect(titleFor(decoded.ref)).toBe("Frieren");
     expect(positionFor(decoded.ref)).toBe("Season 1 · Episode 4");
-    expect(catalogFor(decoded.ref)).toBe("ANILIST · 154587");
   });
 
   test("a damaged code decodes to null so the card can fall back", () => {
     expect(decodePlaybackTargetWebCode("not-a-real-code")).toBeNull();
   });
 
-  test("initialFor survives a title that is only whitespace", () => {
-    expect(initialFor("   ")).toBe("K");
+  test("says the second a link opens at, and stays quiet when it opens at the start", () => {
+    expect(startFor({ ...ref, startSeconds: 83 })).toBe("from 1:23");
+    expect(startFor({ ...ref, startSeconds: 3725 })).toBe("from 1:02:05");
+    expect(startFor({ ...ref, startSeconds: 0 })).toBeNull();
+    expect(startFor(ref)).toBeNull();
   });
 });
 
-describe("kind crew on social cards", () => {
-  test("docs cards show every companion", () => {
-    expect(isKindCrewActive(undefined, "anime")).toBe(true);
-    expect(isKindCrewActive(undefined, "series")).toBe(true);
-    expect(isKindCrewActive(undefined, "movie")).toBe(true);
-  });
-
-  test("a share lights the matching companion", () => {
-    expect(isKindCrewActive("anime", "anime")).toBe(true);
-    expect(isKindCrewActive("anime", "movie")).toBe(false);
-    expect(isKindCrewActive("series", "series")).toBe(true);
-    expect(isKindCrewActive("movie", "movie")).toBe(true);
-  });
-
-  test("a youtube video share uses the movie companion", () => {
-    expect(isKindCrewActive("video", "movie")).toBe(true);
-    expect(isKindCrewActive("video", "anime")).toBe(false);
+describe("headlineSize", () => {
+  test("a longer line is set smaller, so it never leaves the card", () => {
+    // Dela Gothic averages about 0.62 em a letter; the card has 1072 px for text.
+    for (const length of [4, 13, 14, 17, 18, 22]) {
+      expect(headlineSize(["x".repeat(length)]) * 0.7 * length).toBeLessThan(1072);
+    }
+    expect(headlineSize(["Dune"])).toBeGreaterThan(headlineSize(["Attack on Titan The"]));
   });
 });

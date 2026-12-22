@@ -3,18 +3,12 @@ title: Developer
 description: "Debug Kunai with evidence rather than guesswork: traces and diagnostics, responsible live provider checks, and the release steps that keep docs honest."
 ---
 
-<DocsHubIntro
-  pill="Contributor docs"
-  lead="Evidence-first debugging, responsible live-provider checks, and documentation that stays aligned with the CLI."
-  sublead="Assume you can run Kunai from source, read traces, and tell manual live smokes apart from automated unit tests."
-/>
+<DocsHubIntro lead="Fix a source, test a change, ship a guide." art="cedar" />
 
 <Callout type="warn" title="Live provider traffic is manual">
   Provider scrapers hit real third-party endpoints. Live checks belong in explicit smoke scripts and
   local debugging, not in docs builds, CI, or background jobs triggered by reading documentation.
 </Callout>
-
-## Guides
 
 <DocSectionCards group="develop" />
 

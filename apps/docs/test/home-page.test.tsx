@@ -1,0 +1,61 @@
+import { describe, expect, test } from "bun:test";
+import fs from "node:fs";
+import path from "node:path";
+
+import { renderToStaticMarkup } from "react-dom/server";
+
+import HomePageShell from "../app/(home)/home-page-shell";
+import { codeMetadata } from "../lib/code-metadata";
+import { homeKinds, homeQuestions, raceSources } from "../lib/home-content";
+import { NATIVE_INSTALL_PS1, NATIVE_INSTALL_SH } from "../lib/install-commands";
+
+const PUBLIC = path.resolve(import.meta.dir, "../public");
+
+/** What a crawler, or a visitor with scripts off, is served. */
+const html = renderToStaticMarkup(<HomePageShell />);
+const text = html.replace(/<[^>]+>/g, " ").toLowerCase();
+
+describe("home page", () => {
+  test("has one h1", () => {
+    expect(html.match(/<h1/g)).toHaveLength(1);
+  });
+
+  test("serves both install commands before any script runs", () => {
+    expect(html).toContain(NATIVE_INSTALL_SH);
+    expect(html).toContain(NATIVE_INSTALL_PS1);
+  });
+
+  test("names every kind of thing Kunai plays, and where the video comes from", () => {
+    for (const kind of homeKinds) expect(text).toContain(kind.title.toLowerCase());
+    expect(text).toContain("third-party");
+  });
+
+  test("the race is between sources Kunai ships, and the count is the real one", () => {
+    const shipped = new Set(codeMetadata.providers.map((provider) => provider.displayName));
+    expect(raceSources()).toHaveLength(4);
+    for (const name of raceSources()) {
+      expect(shipped.has(name)).toBe(true);
+      expect(html).toContain(name);
+    }
+    expect(text).toContain(`${codeMetadata.providerIds.length} sources`);
+  });
+
+  test("answers are in the served page and each links to more", () => {
+    for (const item of homeQuestions) {
+      expect(text).toContain(item.question.toLowerCase());
+      expect(html).toContain(`href="${item.link.href}"`);
+    }
+  });
+
+  test("every picture and video it asks for exists", () => {
+    const files = [...html.matchAll(/(?:src|srcSet|poster)="(\/[^"?]+)"/g)].map(
+      (match) => match[1],
+    );
+    expect(files.length).toBeGreaterThan(8);
+    for (const file of files) expect(fs.existsSync(path.join(PUBLIC, file!)), file).toBe(true);
+  });
+
+  test("credits the open films it shows", () => {
+    expect(html).toContain("CC BY");
+  });
+});

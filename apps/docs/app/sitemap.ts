@@ -36,6 +36,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
       url: `${docsSiteUrl}/support`,
     },
     {
+      url: `${docsSiteUrl}/help`,
+    },
+    {
       url: `${docsSiteUrl}/privacy`,
     },
     ...releases.map((release) => ({

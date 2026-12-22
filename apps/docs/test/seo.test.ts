@@ -5,7 +5,6 @@ import path from "node:path";
 import { codeMetadata } from "../lib/code-metadata";
 import { docNavEntries } from "../lib/doc-navigation";
 import { navGroupForHref } from "../lib/doc-page-nav";
-import { BUN_GLOBAL_INSTALL } from "../lib/install-commands";
 import { source } from "../lib/source";
 
 const DOCS_APP_ROOT = path.resolve(import.meta.dir, "..");
@@ -120,16 +119,6 @@ describe("docs SEO drift", () => {
     for (const symptom of readYamlSymptoms()) {
       expect(troubleshooting.toLowerCase()).toContain(symptom.anchor.toLowerCase());
     }
-  });
-
-  test("home shell includes crawlable hero heading", () => {
-    const shell = fs.readFileSync(
-      path.join(DOCS_APP_ROOT, "components/home/home-hero-static.tsx"),
-      "utf-8",
-    );
-    expect(shell).toContain("<h1");
-    expect(shell).toContain("CANONICAL_INSTALL");
-    expect(BUN_GLOBAL_INSTALL).toBe("bun install -g @kitsunekode/kunai");
   });
 
   test("glossary is registered in users meta.json", () => {

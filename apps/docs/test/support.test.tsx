@@ -4,10 +4,14 @@ import path from "node:path";
 
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { HomeOpenSource } from "../components/home/home-open-source";
+import HomePageShell from "../app/(home)/home-page-shell";
+import SupportPage from "../app/support/page";
 import { SiteFooter } from "../components/layout/site-footer";
 import { SponsorWall } from "../components/support/sponsor-wall";
 import { SPONSOR_URL, SUPPORT_PATH, sponsors, supportWays } from "../lib/support";
+
+/** The workshop list fetches, so it stays at its fallback here. */
+const supportMarkup = () => renderToStaticMarkup(<SupportPage />);
 
 const REPO_ROOT = path.resolve(import.meta.dir, "../../..");
 
@@ -25,11 +29,8 @@ describe("FUNDING.yml", () => {
 });
 
 describe("SponsorWall", () => {
-  test("an empty list says so and offers the action that fills it", () => {
-    const html = renderToStaticMarkup(<SponsorWall sponsors={[]} />);
-    expect(html).toContain("No sponsors yet");
-    expect(html).toContain(SPONSOR_URL);
-    expect(html).toContain('rel="noreferrer noopener"');
+  test("an empty list says so", () => {
+    expect(renderToStaticMarkup(<SponsorWall sponsors={[]} />)).toContain("No sponsors yet");
   });
 
   test("a populated list names each sponsor and links only those with a url", () => {
@@ -56,16 +57,19 @@ describe("SponsorWall", () => {
 });
 
 describe("support entry points", () => {
-  test("the home section and the footer both reach the support page", () => {
-    expect(renderToStaticMarkup(<HomeOpenSource />)).toContain(`href="${SUPPORT_PATH}"`);
+  test("the home page and the footer both reach the support page", () => {
+    expect(renderToStaticMarkup(<HomePageShell />)).toContain(`href="${SUPPORT_PATH}"`);
     expect(renderToStaticMarkup(<SiteFooter />)).toContain(`href="${SUPPORT_PATH}"`);
   });
 
-  test("the home section opens sponsorship in a new tab and says so to assistive tech", () => {
-    const html = renderToStaticMarkup(<HomeOpenSource />);
-    expect(html).toContain(SPONSOR_URL);
-    expect(html).toContain('target="_blank"');
-    expect(html).toContain("opens GitHub Sponsors in a new tab");
+  test("the support page asks for money once and says the link leaves the site", () => {
+    const html = supportMarkup();
+    expect(html.split(SPONSOR_URL)).toHaveLength(2);
+    expect(html).toMatch(/Sponsor on GitHub.*opens in a new tab/);
+  });
+
+  test("it promises that nothing is held back from people who do not pay", () => {
+    expect(supportMarkup()).toContain("no paid tier");
   });
 
   test("every way to help names where it goes", () => {

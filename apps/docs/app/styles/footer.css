@@ -16,28 +16,29 @@
   animation: none;
 }
 
+/* Cut by the bottom of the page, like a title card sliding out of frame. */
 .kunai-footer-wordmark {
   position: relative;
   isolation: isolate;
   overflow: clip;
-  font-family: var(--font-sans), sans-serif;
-  font-size: clamp(5rem, 34vw, 27rem);
-  font-weight: 650;
-  line-height: 0.9;
-  letter-spacing: -0.075em;
+  height: 0.62em;
+  margin-top: 1rem;
+  font-family: var(--font-display), sans-serif;
+  font-size: clamp(6rem, 30vw, 34rem);
+  line-height: 0.82;
+  letter-spacing: -0.03em;
   text-align: center;
-  color: color-mix(in oklch, var(--color-fd-foreground) 9%, var(--kunai-bg));
-  padding-block: 0.08em;
+  text-transform: capitalize;
+  color: #14153f;
   user-select: none;
 }
 
 .kunai-footer-wordmark__light {
   position: absolute;
   inset: 0;
-  padding-block: inherit;
-  color: color-mix(in oklch, var(--kunai-accent) 60%, var(--color-fd-foreground));
+  color: var(--kunai-accent);
   mask-image: radial-gradient(
-    180px circle at var(--wordmark-x, 50%) var(--wordmark-y, 50%),
+    260px circle at var(--wordmark-x, 50%) var(--wordmark-y, 50%),
     black,
     transparent
   );

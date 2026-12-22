@@ -1,15 +1,8 @@
 import HomePageShell from "@/app/(home)/home-page-shell";
-import { UsageLine } from "@/components/home/usage-line";
-import { codeMetadata } from "@/lib/code-metadata";
-import { featuredCommands, summarizeProviders } from "@/lib/home-presenters";
 import { serializeJsonLd, softwareApplicationJsonLd, websiteJsonLd } from "@/lib/json-ld";
 import { buildPageMetadata } from "@/lib/page-metadata";
 import { latestReleaseNotesArtifact } from "@/lib/release-notes";
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
-
-/** Allow hourly refresh of the quiet usage metrics line without a full rebuild. */
-export const revalidate = 3600;
 
 /**
  * The one string most people read before deciding whether to keep reading.
@@ -20,29 +13,24 @@ export const revalidate = 3600;
  * and the thing anyone searching for this would actually type.
  */
 const HOME_DESCRIPTION =
-  "Watch anime, movies, TV series and YouTube from your terminal with mpv. Search, switch sources, resume playback and queue offline downloads.";
+  "Search anime, films, series and YouTube from your terminal, check the stream plays, and watch it in mpv. Resume, share a moment and download. Free and open source.";
 
 export const metadata: Metadata = buildPageMetadata({
-  title: "Kunai | Anime, movies & YouTube in your terminal",
+  title: "Kunai: watch anime, films, series and YouTube in mpv",
   absoluteTitle: true,
   description: HOME_DESCRIPTION,
-  socialDescription:
-    "Anime, movies, TV series and YouTube in one terminal client, with mpv playback, source switching and resume.",
+  socialDescription: "Type a title in your terminal, watch it in mpv.",
   path: "/",
 });
 
 export default function HomePage() {
-  const publishedRelease = latestReleaseNotesArtifact();
   const jsonLd = [
     websiteJsonLd(),
     softwareApplicationJsonLd({
-      version: publishedRelease?.version,
+      version: latestReleaseNotesArtifact()?.version,
       description: HOME_DESCRIPTION,
     }),
   ];
-  const paletteCommands = featuredCommands(codeMetadata.commands);
-  const providerSummary = summarizeProviders(codeMetadata.providers);
-  const usageLine: ReactNode = <UsageLine />;
 
   return (
     <>
@@ -50,16 +38,7 @@ export default function HomePage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
-      <HomePageShell
-        providers={codeMetadata.providers}
-        paletteCommands={paletteCommands}
-        allCommands={codeMetadata.commands}
-        providerSummary={providerSummary}
-        cliVersion={codeMetadata.cliVersion}
-        publishedVersion={publishedRelease?.version}
-        runtimeBaseline={codeMetadata.runtimeBaseline}
-        usageLine={usageLine}
-      />
+      <HomePageShell />
     </>
   );
 }

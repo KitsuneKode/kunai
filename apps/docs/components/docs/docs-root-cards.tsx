@@ -1,18 +1,34 @@
-import { docsRootCards } from "@/lib/doc-hub";
-import { Card, Cards } from "fumadocs-ui/components/card";
+import { stagePicture } from "@/components/stage/art";
+import { HELP_PATH } from "@/lib/help-content";
+import Link from "next/link";
 
+const DOORS = [
+  {
+    href: "/docs/users/getting-started",
+    title: "Start watching",
+    line: "Install and play a first title.",
+    art: "moth",
+  },
+  {
+    href: "/docs/users/commands-and-shortcuts",
+    title: "Learn the keys",
+    line: "Shortcuts and slash commands.",
+    art: "orbit",
+  },
+  { href: HELP_PATH, title: "Fix a problem", line: "Start from what you see.", art: "cedar" },
+] as const;
+
+/** The three reasons people open the docs. */
 export function DocsRootCards() {
   return (
-    <Cards className="not-prose my-6 grid auto-rows-fr grid-cols-1 gap-3 sm:grid-cols-2">
-      {docsRootCards.map((item) => (
-        <Card
-          key={item.href}
-          href={item.href}
-          title={item.title}
-          description={item.description}
-          className="kunai-fd-card h-full"
-        />
+    <div className="kunai-docs-doors not-prose">
+      {DOORS.map((door) => (
+        <Link key={door.href} href={door.href}>
+          <img src={stagePicture(door.art, "door")} alt="" />
+          <strong>{door.title}</strong>
+          <span>{door.line}</span>
+        </Link>
       ))}
-    </Cards>
+    </div>
   );
 }

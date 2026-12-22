@@ -129,10 +129,6 @@
   line-height: 1.5;
 }
 
-.kunai-final-fox {
-  flex: none;
-}
-
 /* ── Reactive marks ─────────────────────────────────────────────────────────
    Every fox the reader can put a pointer on answers to it. The small marks —
    nav, sidebar — are not animated, so a plain transform is enough and costs no
@@ -252,32 +248,6 @@ a:focus-visible .kunai-nav-title .kunai-fox {
    with a small sink puts them on the frame instead of above it. Pointer events
    pass through: the live fox reads the pointer from `window`, and a mascot that
    eats clicks over the window chrome is in the way. */
-
-.kunai-hero-terminal-wrap {
-  position: relative;
-  /* Headroom for the fox, so she is never clipped by the page chrome above. */
-  padding-top: 5.25rem;
-}
-
-.kunai-hero-perch {
-  position: absolute;
-  right: clamp(1rem, 4%, 2.25rem);
-  /* Her feet are drawn a little above the bottom of the still, so a small
-     sink puts them on the ledge rather than hovering over it. */
-  top: calc(5.25rem - 104px + 0.55rem);
-  z-index: 2;
-  pointer-events: none;
-}
-
-@media (max-width: 639.98px) {
-  /* A smaller fox on a phone, where the window is narrow and she would
-     otherwise cover the title bar. */
-  .kunai-hero-perch {
-    right: 0.75rem;
-    scale: 0.78;
-    transform-origin: 100% 100%;
-  }
-}
 
 /* ── Footer patrol ──────────────────────────────────────────────────────────
    A zero-height lane along the top border of the footer. The fox's feet sit on

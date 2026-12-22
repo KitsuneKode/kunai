@@ -26,43 +26,20 @@ describe("docs shell", () => {
 
     expect(isValidElement(options.nav?.title)).toBe(true);
     expect(options.nav?.url).toBe("/");
-    // `githubUrl` must stay unset. fumadocs expands it into an icon link item
-    // that renders in the docs sidebar, where GithubStarCta already lives — the
-    // two stacked as a bare unlabelled pill above a labelled one. The star CTAs
-    // are the GitHub entry points now, and they carry the count.
+    // `githubUrl` must stay unset: fumadocs would add a bare icon to the docs
+    // sidebar, right above the labelled star button.
     expect(options.githubUrl).toBeUndefined();
-    expect(links.some((link) => "url" in link && isGithubUrl(link.url))).toBe(false);
+    const sidebar = links.filter((link) => link.on !== "nav");
+    expect(sidebar.some((link) => "url" in link && isGithubUrl(link.url))).toBe(false);
 
-    expect(links).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          text: "Overview",
-          url: "/docs",
-          active: "url",
-        }),
-        expect.objectContaining({
-          text: "Guides",
-          url: "/docs/users",
-          active: "nested-url",
-        }),
-        expect.objectContaining({
-          text: "Debug",
-          url: "/docs/developer",
-        }),
-        expect.objectContaining({
-          text: "Releases",
-          url: "/releases",
-        }),
-        expect.objectContaining({
-          text: "Support",
-          url: "/support",
-        }),
-        expect.objectContaining({
-          text: "Analytics",
-          url: "/analytics",
-        }),
-      ]),
-    );
+    const topBar = links.filter((link) => link.on !== "menu");
+    expect(topBar.map((link) => ("url" in link ? link.url : ""))).toEqual([
+      "/docs",
+      "/help",
+      "/releases",
+      "/support",
+      "https://github.com/KitsuneKode/kunai",
+    ]);
   });
 
   /**

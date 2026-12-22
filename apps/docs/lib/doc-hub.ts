@@ -1,4 +1,4 @@
-import { docNavEntries, hubGroups, hubRootCards, type DocNavGroup } from "./doc-navigation";
+import { docNavEntries, hubGroups, type DocNavGroup } from "./doc-navigation";
 
 export type DocHubCard = {
   readonly title: string;
@@ -8,13 +8,9 @@ export type DocHubCard = {
 
 export type DocHubGroup = {
   readonly id: string;
-  readonly eyebrow: string;
   readonly title: string;
-  readonly description: string;
   readonly items: readonly DocHubCard[];
 };
-
-export const docsRootCards: readonly DocHubCard[] = hubRootCards();
 
 const USER_GROUP_IDS: readonly DocNavGroup[] = ["setup", "daily", "offline", "trust"];
 const DEVELOPER_GROUP_IDS: readonly DocNavGroup[] = ["develop"];
@@ -25,9 +21,7 @@ function groupsFor(ids: readonly DocNavGroup[]): readonly DocHubGroup[] {
     .filter((group) => wanted.has(group.id))
     .map((group) => ({
       id: group.id,
-      eyebrow: group.eyebrow,
       title: group.title,
-      description: group.description,
       items: group.items.map(({ title, href, description }) => ({ title, href, description })),
     }));
 }

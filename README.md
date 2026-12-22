@@ -1,19 +1,17 @@
 <div align="center">
 
-<img src=".reference/design/brand/kunai-readme-hero.svg" alt="Kunai terminal media client" width="680" />
+<img src=".reference/design/brand/readme-banner.webp" alt="Kunai: type a title, watch it in mpv" width="100%" />
 
 <h1>Kunai</h1>
 
-**Watch anime, movies, TV series and YouTube from your terminal — no browser tabs, no popups, no ads.**
-Search across 18 direct providers and play straight in `mpv`, with 4K/HDR10, ASS/SRT subtitles, inline terminal posters, resume, automatic failover and offline downloads.
+**Watch anime, films, series and YouTube from your terminal.**<br />
+Kunai finds a stream on third-party sites, checks that it plays, and opens it in `mpv` or VLC.
 
 [![CI](https://github.com/KitsuneKode/kunai/actions/workflows/ci.yml/badge.svg)](https://github.com/KitsuneKode/kunai/actions/workflows/ci.yml)
-&nbsp;[![npm](https://img.shields.io/npm/v/@kitsunekode/kunai?color=ff8fb0&label=kunai&logo=npm)](https://www.npmjs.com/package/@kitsunekode/kunai)
-&nbsp;![built with](https://img.shields.io/badge/built%20with-Bun-ff8fb0)
-&nbsp;![player](https://img.shields.io/badge/player-mpv-4fd1c5)
-&nbsp;[![license](https://img.shields.io/badge/license-MIT-968a98)](LICENSE)
+[![npm](https://img.shields.io/npm/v/@kitsunekode/kunai?color=ff8fb0&label=version)](https://www.npmjs.com/package/@kitsunekode/kunai)
+[![MIT license](https://img.shields.io/badge/license-MIT-7b79c9)](LICENSE)
 
-**Linux / macOS**
+**Linux and macOS**
 
 ```bash
 curl -fsSL https://kunai.kitsunekode.in/install.sh | bash
@@ -25,137 +23,66 @@ curl -fsSL https://kunai.kitsunekode.in/install.sh | bash
 irm https://kunai.kitsunekode.in/install.ps1 | iex
 ```
 
-Then run:
-
 ```bash
-kunai                 # first run: a short setup, then titles to pick from
-kunai -S "Frieren"    # or search on launch
+kunai                 # two questions, then titles to pick from
+kunai -S "Frieren"    # or go straight to a search
 ```
 
-Native binaries include their runtime. Kunai plays in mpv, or in VLC if that is
-what you have. It does not host or mirror media; see the [disclaimer](#disclaimer).
+<img src=".reference/design/brand/readme-demo.webp" alt="A search for the film Sintel in Kunai, which then plays in mpv" width="100%" />
 
-[Installation guide](https://kunai.kitsunekode.in/docs/users/install-and-update) ·
-[What you can do](https://kunai.kitsunekode.in/docs/users/what-you-can-do) ·
-[Release notes](https://kunai.kitsunekode.in/releases)
+<sub>Recorded in Kitty, waits trimmed. Films by <a href="https://studio.blender.org">Blender Studio</a>, CC BY.</sub>
 
-![Kunai walkthrough: type a search, preview a title, choose an episode and recover playback](.reference/design/brand/demo-ui-walkthrough.gif)
-
-[Watch the MP4 walkthrough](.reference/design/brand/demo-ui-walkthrough.mp4)
+[Try it in your browser](https://kunai.kitsunekode.in) ·
+[Documentation](https://kunai.kitsunekode.in/docs) ·
+[Help](https://kunai.kitsunekode.in/help) ·
+[Releases](https://kunai.kitsunekode.in/releases)
 
 </div>
 
-Kunai keeps search, title details, episodes and playback controls in one
-keyboard-driven terminal session. The shell stays open while mpv plays, so you
-can switch sources, manage Up Next or find your next video.
-
-Kunai is in beta. This README describes the current source; check the
-[release notes](https://kunai.kitsunekode.in/releases) for the published version.
-Provider availability, subtitles and quality choices depend on the title,
-upstream service and your network.
-
-## Why Kunai
-
-Skip heavy browser tabs, popup overlays, and dead embeds. Kunai runs as a self-contained native binary (no Node or Bun runtime required) and hands verified direct streams straight to hardware-decoded `mpv`.
-
-|                       | Browser + streaming sites             | Single-purpose TUIs                | **Kunai**                                                                                              |
-| --------------------- | ------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| **Catalogs**          | Separate sites per lane               | Usually YouTube-only or anime-only | **Movies, TV series, anime & YouTube** in one shell (`Tab` switches lane)                              |
-| **Playback**          | Browser video + ads/popups            | `mpv` launch & exit                | **Persistent `mpv` IPC** (or VLC fallback), Wayland-safe, 4K/HDR10, ASS/SRT softsubs, AniSkip          |
-| **Reliability**       | Hunt mirrors manually when one stalls | Single backend                     | **18 direct providers**, cold-start hedging, and live `/fallback` (`Shift+F`) without restarting `mpv` |
-| **Library & Offline** | Scattered tabs & accounts             | Minimal or none                    | **Local SQLite** resume, Up Next, Watchlist, Playlists, Release Calendar & offline `/library`          |
-| **Terminal Polish**   | N/A                                   | Plain menus                        | Inline **Kitty / Ghostty / Sixel / iTerm2** posters, mouse + keyboard, screen-reader `--plain` mode    |
-
-- **Find something to watch.** Search anime, movies, TV series and
-  YouTube. Preview details and inline posters before opening a result — dwelling
-  on a movie pre-warms its lead stream so `Enter` starts faster.
-- **Recover when playback stalls.** Refresh the current stream, choose
-  another source or try the next compatible provider without restarting.
-- **Continue watching.** Resume from local history, arrange Up Next,
-  save a Watchlist and organize Playlists.
-- **Watch offline.** Queue supported media for offline use, then play
-  downloaded media from Library.
-- **Use the controls you prefer.** Navigate with the keyboard or supported
-  mouse controls. Each screen shows its available shortcuts.
-
+<a id="features"></a>
 <a id="kunai-vs-ani-cli"></a>
 
-For viewers looking for an **ani-cli alternative**, Kunai brings anime and
-other video catalogs into a persistent terminal interface. It builds on tools
-such as ani-cli, mpv and yt-dlp; playback remains in mpv.
+## What it does
+
+- **Four catalogs, one prompt.** Anime, films, series and YouTube. `Tab` switches between them.
+- **A stream dies, you keep watching.** Press `r` for a fresh stream or `Shift+F` for the next source.
+- **It remembers.** Resume where you stopped, play the next episode, follow a series, keep a watchlist.
+- **It works on a train.** Download episodes and play them from the library with no connection.
+- **Posters in your terminal.** Full pictures in Kitty and Ghostty, sixel or colour blocks elsewhere, and `--plain` for screen readers.
+- **Share a moment.** `Ctrl+Shift+S` in mpv copies a link that opens at that second.
+- **Private by default.** No account. History stays on your machine. Usage counting is off until you turn it on.
+
+Kunai is in beta. What a title offers, from quality to subtitles, depends on the site it comes from.
 
 ## Quick Start
 
-### Install Kunai
-
-Use the native installer for a self-contained binary:
+### Install
 
 ```bash
 curl -fsSL https://kunai.kitsunekode.in/install.sh | bash
 ```
 
-```powershell
-irm https://kunai.kitsunekode.in/install.ps1 | iex
-```
+The installer checks the download against its checksum and puts one program in
+`~/.local/bin`. You do not need Node or Bun.
 
-Or use npm with Node on your PATH:
-
-```bash
-npm install -g @kitsunekode/kunai
-```
-
-Native binaries need no separate Bun or Node installation. The npm and Bun
-global-package channels use a Node launcher and need Node on your PATH.
-
-For Homebrew on macOS or Linux, add the in-repo tap and install Kunai:
-
-```sh
-brew tap kitsunekode/kunai https://github.com/KitsuneKode/kunai
-brew install kitsunekode/kunai/kunai
-```
-
-For Scoop on Windows:
-
-```powershell
-scoop bucket add kunai https://github.com/KitsuneKode/kunai
-scoop install kunai/kunai
-```
-
-Use `brew upgrade kunai` or `scoop update kunai` to update these installs,
-including v0.3.0.
-
-Starting with v0.4.0, signed releases also carry the Arch Linux recipe:
-
-```sh
-mkdir kunai-bin && cd kunai-bin
-gh release download v0.4.0 -R KitsuneKode/kunai -p PKGBUILD
-less PKGBUILD
-makepkg -si
-```
+Homebrew, Scoop, Arch, npm and manual downloads are in the
+[install guide](https://kunai.kitsunekode.in/docs/users/install-and-update).
 
 <a id="dependencies-by-platform"></a>
 
-### Install Playback Tools
-
-| Tool                                                    | When you need it                                    |
-| ------------------------------------------------------- | --------------------------------------------------- |
-| [mpv](https://mpv.io/installation/)                     | Desktop playback                                    |
-| [yt-dlp](https://github.com/yt-dlp/yt-dlp#installation) | YouTube playback and offline downloads              |
-| ffprobe, included with FFmpeg                           | Download validation where available                 |
-| curl-impersonate                                        | Providers that require an impersonating HTTP client |
-
-Install mpv with your package manager:
+### Get a player
 
 ```bash
-sudo pacman -S mpv                              # Arch Linux
-sudo apt install mpv                            # Debian / Ubuntu
-brew install mpv                                # macOS
-winget install --id mpv-player.mpv-CI.MSVC -e     # Windows
+sudo pacman -S mpv                               # Arch Linux
+sudo apt install mpv                             # Debian, Ubuntu
+brew install mpv                                 # macOS
+winget install --id mpv-player.mpv-CI.MSVC -e    # Windows
 ```
 
-See the [installation guide](https://kunai.kitsunekode.in/docs/users/install-and-update)
-for optional tools and the [platform guide](https://kunai.kitsunekode.in/docs/users/platforms)
-for support levels, Alpine, WSL and terminal images.
+YouTube and downloads also need [yt-dlp](https://github.com/yt-dlp/yt-dlp#installation).
+The [platform guide](https://kunai.kitsunekode.in/docs/users/platforms) covers WSL,
+Alpine and terminal pictures. Android in Termux is
+[experimental](https://kunai.kitsunekode.in/docs/users/mobile-preview).
 
 ### Verify
 
@@ -166,95 +93,65 @@ kunai --setup
 kunai -S "Dune"
 ```
 
-### Search and Resume
+### Ways to start
 
 ```bash
-kunai -q -S "Dune"          # search and play the top result
-kunai                       # browse; the first run asks two questions
+kunai --continue            # pick up an unfinished title
 kunai -a -S "Demon Slayer"  # search anime
 kunai -y -S "live coding"   # search YouTube
-kunai --continue            # resume an unfinished title
+kunai -q -S "Dune"          # play the top result
+kunai --offline             # open your downloads
 ```
-
-`-q` plays the top result. Without it, a search opens results; select a title
-to play. A command that names what to open skips setup, so `kunai --setup`
-above is optional: a bare `kunai` asks what you watch most and whether to share
-an anonymous usage ping, then opens Browse with the cursor in the search field.
-
-<a id="features"></a>
-
-## Watching, Organized
-
-| Workflow                | What Kunai provides                                                       |
-| ----------------------- | ------------------------------------------------------------------------- |
-| Search and previews     | Type-ahead suggestions, title details and mode-specific search history    |
-| Sources and tracks      | Provider, source, quality, audio and subtitle choices where available     |
-| Continue watching       | Local resume positions and episode navigation                             |
-| Up Next                 | A recoverable playback order, separate from saved Playlists               |
-| Watchlist and Playlists | Save titles for later and organize named collections                      |
-| Downloads and Library   | Opt-in download jobs and local playback                                   |
-| Discovery               | Recommendations and release-calendar views when catalog data is available |
-| Autoskip                | Intro, recap and credits controls when supported timing data exists       |
-| Personalization         | Themes, contextual tips and optional Discord Rich Presence                |
-
-Read the [feature guide](https://kunai.kitsunekode.in/docs/users/what-you-can-do)
-for supported workflows and limitations. Mobile terminal work is
-[experimental](https://kunai.kitsunekode.in/docs/users/mobile-preview).
 
 <a id="inside-the-shell"></a>
 
-### Controls to Start With
+## Keys worth knowing
 
-```text
-/             command palette
-Tab           switch between series, anime and YouTube modes
-o             open Tracks during playback
-k             choose quality during playback
-r             recover the current stream
-Shift+F       try the next compatible provider
-Ctrl+Shift+S  copy a link that starts at this moment (in mpv)
-Ctrl+C        quit
-```
+| Key            | What it does                             |
+| -------------- | ---------------------------------------- |
+| `/`            | Open every command                       |
+| `Tab`          | Switch between series, anime and YouTube |
+| `r`            | Get a fresh stream                       |
+| `Shift+F`      | Try the next source                      |
+| `o`            | Choose source, audio and subtitles       |
+| `k`            | Choose quality                           |
+| `Ctrl+Shift+S` | Copy a link to this second (in mpv)      |
+| `Ctrl+C`       | Quit                                     |
 
-Movies and TV series share series mode. The footer shows the shortcuts for the
-screen you are using. See [commands and shortcuts](https://kunai.kitsunekode.in/docs/users/commands-and-shortcuts)
-for the full list.
-
-## Local Data and Optional Integrations
-
-History, Up Next, Playlists and download records are stored on your machine.
-Kunai does not require a Kunai account. Optional AniList and TMDB integrations
-send progress to the service you connect; Discord presence is opt-in.
-
-Usage analytics requires explicit consent. It does not include titles,
-queries, providers, stream URLs or file paths. See
-[reliability and privacy](https://kunai.kitsunekode.in/docs/users/reliability-and-privacy).
+Films and series share one mode. The bottom row shows the keys for the screen
+you are on, and most of them can be clicked.
+[All keys and commands](https://kunai.kitsunekode.in/docs/users/commands-and-shortcuts)
 
 <a id="docs"></a>
 
-## Get Help and Keep Kunai Updated
+## When something goes wrong
 
-- [Troubleshooting](https://kunai.kitsunekode.in/docs/users/troubleshooting): find a recovery step for your symptom.
-- [Providers](https://kunai.kitsunekode.in/docs/users/providers): understand source capabilities and availability.
-- [Downloads and offline](https://kunai.kitsunekode.in/docs/users/downloads-and-offline): manage jobs and local media.
-- [Customization](https://kunai.kitsunekode.in/docs/users/customization): set language, quality and theme preferences.
-- [Diagnostics](https://kunai.kitsunekode.in/docs/users/diagnostics-and-reporting): inspect and export a redacted report.
+1. Open [Help](https://kunai.kitsunekode.in/help) and pick what you see.
+2. Run `kunai doctor` for install problems.
+3. Run `/export-diagnostics` in Kunai, read the file, and attach it to a
+   [report](https://github.com/KitsuneKode/kunai/issues/new/choose).
 
-Run `kunai doctor` to check installation and tool discovery.
-Keep it current with `kunai upgrade`, which follows your install channel.
-`kunai uninstall` keeps your data unless you explicitly add `--purge`.
+`kunai upgrade` updates Kunai the way you installed it. `kunai rollback` goes back
+a version. `kunai uninstall` keeps your history unless you add `--purge`.
 
-## Contribute
+## Privacy
 
-Provider fixes, platform testing, accessibility improvements and clear bug
-reports help Kunai stay useful. Read [CONTRIBUTING.md](CONTRIBUTING.md) before
-opening a change, or [report an issue](https://github.com/KitsuneKode/kunai/issues).
+History, lists and downloads stay on your machine. AniList, TMDB and Discord are
+used only if you connect them. If you turn usage counting on, it never includes
+titles, searches, sources, stream links or file paths.
+[Read what is stored and sent](https://kunai.kitsunekode.in/docs/users/reliability-and-privacy)
 
-Kanna, Kunai's fox, appears during setup and in the shell. Read
-[Kanna's guide](https://kunai.kitsunekode.in/docs/users/kanna) for her controls.
+## Help keep it working
 
-Built with Bun, TypeScript, React and Ink, with help from mpv, yt-dlp, ani-cli,
-AniSkip and VLC. Kunai is [MIT licensed](LICENSE).
+Streaming sites change often. The most useful thing you can send is
+[a report of a source that broke](https://github.com/KitsuneKode/kunai/issues/new?template=provider_issue.yml).
+Code and guide fixes are welcome too: start with [CONTRIBUTING.md](CONTRIBUTING.md).
+If Kunai is part of your evenings, you can [sponsor it](https://kunai.kitsunekode.in/support).
+
+Built on [mpv](https://mpv.io), [yt-dlp](https://github.com/yt-dlp/yt-dlp),
+[AniSkip](https://aniskip.com) and [VLC](https://www.videolan.org/vlc/), after the
+example of [ani-cli](https://github.com/pystardust/ani-cli). Written with Bun,
+TypeScript and Ink. [MIT licensed](LICENSE).
 
 ## Disclaimer
 
