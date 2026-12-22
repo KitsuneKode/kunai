@@ -125,6 +125,15 @@ export const CONFIG_METADATA = [
     options: ["doh", "system"],
   },
   {
+    key: "sourceUpdates",
+    label: "Source updates",
+    section: "providers",
+    effect: "immediate",
+    privacy: "local",
+    editable: true,
+    options: ["on", "off"],
+  },
+  {
     key: "startupPriority",
     label: "Startup priority",
     section: "playback",

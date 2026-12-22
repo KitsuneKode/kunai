@@ -27,3 +27,8 @@ export function defaultManifestUrl(
   if (env.KUNAI_PROVIDER_MANIFEST_PUBKEYS?.trim()) return undefined;
   return Object.keys(pinnedManifestPublicKeys()).length > 0 ? pin.url : undefined;
 }
+
+/** Source packs sit beside the pinned manifest, on the same prerelease. */
+export function sourcePackUrl(file: string): string {
+  return new URL(file, pin.url).toString();
+}

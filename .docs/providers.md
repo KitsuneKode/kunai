@@ -222,6 +222,50 @@ same CDN. `not-found` remains in the trace for title-level recovery, but carries
 no provider availability failure delta. Transport, timeout and server failures
 continue to report provider health evidence.
 
+### Source packs
+
+A source can be fixed without an app release. Every merge to `main` that touches
+the sources can be published as one signed file, and installed apps pick it up
+on their own. This is the default way to ship a source fix; the hotfix manifest
+below is for the smaller case of moving a host or switching a source off.
+
+- **What is in it.** All sources except YouTube (`SOURCE_ROSTER` in
+  `packages/providers/src/source-roster.ts`), bundled into one script of about
+  120 KB. A pack updates sources the app already ships. A new source still needs
+  a release, because the app holds its name, order and settings.
+- **Contract.** `packages/providers/src/pack/` is the whole boundary.
+  `format.ts` is the manifest, `host.ts` the only things a pack may import
+  (`PACK_BUILTINS`, `PACK_BUN_APIS`). Apps already installed cannot be changed,
+  so the build refuses a pack that needs anything else. Raising
+  `SOURCE_PACK_API` cuts older apps off from updates; do it only when there is
+  no other way.
+- **Shared state.** A pack carries its own copy of `@kunai/core`, so an app and
+  a pack would each have their own hotfix manifest and error classes. What must
+  be one goes through `packages/core/src/across-copies.ts`.
+- **Trust.** It is code, so it is signed with the release key, not the manifest
+  key. The app checks the signature, then the checksum, then runs it
+  (`apps/cli/src/services/providers/source-pack.ts`). Only
+  `packages/providers/src/pack/host.ts` may turn text into code
+  (`removed-bun-features.test.ts`).
+- **Newer wins.** A revision is the commit time of the build. The app knows its
+  own (`import.meta.kunaiSourcesRevision`), so an app update quietly retires an
+  older pack. A checkout has no revision and ignores packs.
+- **When it is fetched.** After the first screen is up, at most every six hours;
+  when a source goes down, at most every 15 minutes; and on
+  `kunai providers update` or Settings, Source updates. The new sources take
+  over without a restart, and a stream that is already resolving keeps the old
+  ones (`source-updates.ts`, `live-sources.ts`).
+- **Ways back.** `kunai providers rollback` returns to the previous pack, then to
+  the bundled sources, and automatic updates stay off until someone asks for
+  one. `reset` removes packs. "Fix sources automatically" in Settings turns the
+  whole thing off. A pack that does not load is refused for good and the bundled
+  sources stay.
+- **Publishing.** `.github/workflows/source-pack.yml` builds the pack, tries
+  every source, and waits for approval of `release-production`. It then signs,
+  runs the pack in the newest released app, and uploads to the
+  `provider-manifest` release. CI runs a pack in a compiled binary on every
+  change, since only a compiled binary can prove that it works.
+
 ### Signed provider hotfix manifest
 
 Upstream hosts and crypto constants rotate faster than binaries ship, so a

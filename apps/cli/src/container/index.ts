@@ -33,6 +33,7 @@ export async function createContainer(options?: ContainerOptions): Promise<Conta
     engine: providers.engine,
     providerRegistry: providers.providerRegistry,
     playbackResolveWork: providers.playbackResolveWork,
+    sourceUpdates: providers.sourceUpdates,
     ...services,
   };
 

@@ -10,7 +10,9 @@ import { source } from "../lib/source";
 
 const ROOT = path.resolve(import.meta.dir, "../../..");
 const DOCS_ROOT = path.join(ROOT, "docs");
-const PROVIDER_ROSTER_PATH = path.join(ROOT, "packages/providers/src/roster.ts");
+const PROVIDER_ROSTER_PATHS = ["source-roster.ts", "roster.ts"].map((file) =>
+  path.join(ROOT, "packages/providers/src", file),
+);
 const REGISTRY_PATH = path.join(ROOT, "apps/cli/src/domain/session/command-registry.ts");
 const DEFAULT_CONFIG_PATH = path.join(ROOT, "packages/config/src/defaults.ts");
 const PLATFORM_ASSETS_PATH = path.join(ROOT, "apps/cli/src/services/update/platform-assets.ts");
@@ -49,7 +51,7 @@ function readMetaPages(metaPath: string): string[] {
 describe("docs codegen drift", () => {
   test("provider ids match the shipped roster, in order", () => {
     // Read as text: the docs site does not depend on the providers package.
-    const roster = fs.readFileSync(PROVIDER_ROSTER_PATH, "utf-8");
+    const roster = PROVIDER_ROSTER_PATHS.map((file) => fs.readFileSync(file, "utf-8")).join("\n");
     const expectedIds = [...roster.matchAll(/^ {4}id: "([^"]+)"/gm)].flatMap(([, id]) => id ?? []);
     expect(expectedIds.length).toBeGreaterThan(9);
 

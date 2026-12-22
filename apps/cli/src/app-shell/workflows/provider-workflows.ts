@@ -7,14 +7,14 @@ import { toggleProviderSwitch } from "@/domain/provider/provider-switches";
 import { persistSettingsDraft } from "../settings/persist";
 
 type ProvidersHubChoice = "session" | "defaults" | "toggle" | "definitions";
-type ProviderDefinitionsAction = "update" | "rollback" | "back";
+type SourceUpdatesAction = "update" | "undo" | "back";
 
 export async function handleProviderPicker(container: Container): Promise<"handled"> {
   await openSessionProviderPicker(container);
   return "handled";
 }
 
-/** Single entry for /providers: session switch, sticky defaults, switches, or signed definitions. */
+/** Single entry for /providers: session switch, sticky defaults, switches, or updates. */
 export async function handleProvidersHub(container: Container): Promise<"handled"> {
   const state = container.stateManager.getState();
   const currentName =
@@ -25,7 +25,7 @@ export async function handleProvidersHub(container: Container): Promise<"handled
 
   const choice = await chooseFromListShell<ProvidersHubChoice>({
     title: "Providers",
-    subtitle: `${currentName} · ${laneLabel}${disabledCount > 0 ? ` · ${disabledCount} off` : ""} · session, defaults, switches, or definitions`,
+    subtitle: `${currentName} · ${laneLabel}${disabledCount > 0 ? ` · ${disabledCount} off` : ""} · session, defaults, switches, or updates`,
     actionContext: buildPickerActionContext({
       container,
       taskLabel: "Sources",
@@ -50,7 +50,7 @@ export async function handleProvidersHub(container: Container): Promise<"handled
       {
         value: "definitions",
         label: "Source updates",
-        detail: "Inspect signed hotfix revision, check for updates, or roll back",
+        detail: "Get the latest fixes, or undo one",
       },
     ],
   });
@@ -64,32 +64,24 @@ export async function handleProvidersHub(container: Container): Promise<"handled
     return "handled";
   }
   if (choice === "toggle") return handleProviderToggles(container);
-  if (choice === "definitions") return handleProviderDefinitions(container);
+  if (choice === "definitions") return handleSourceUpdates(container);
   return "handled";
 }
 
-/** Inspect, update, or roll back signed provider definitions from inside the TUI. */
-async function handleProviderDefinitions(container: Container): Promise<"handled"> {
-  const {
-    readProviderDefinitionsSnapshot,
-    rollbackProviderDefinitionsFromShell,
-    updateProviderDefinitionsFromShell,
-  } = await import("@/app/providers/provider-definitions-actions");
-
-  let statusNote = "";
+/** See which sources are in use, check for fixes, or undo the last update. */
+async function handleSourceUpdates(container: Container): Promise<"handled"> {
+  const { checkForSourceUpdates, undoSourceUpdate } =
+    await import("@/app/providers/source-refresh");
+  let note = "";
   for (;;) {
-    const snapshot = readProviderDefinitionsSnapshot();
-    const revLine =
-      snapshot.activeRevision !== null && snapshot.activeExpiresAt
-        ? `Active rev ${snapshot.activeRevision} · expires ${snapshot.activeExpiresAt.slice(0, 10)}`
-        : "Bundled definitions (no signed hotfix active)";
-    const backupLine =
-      snapshot.backupRevision !== null
-        ? `Rollback available → rev ${snapshot.backupRevision}`
-        : "No backup revision on disk";
-    const action = await chooseFromListShell<ProviderDefinitionsAction>({
+    const { offlineMode, sourceUpdates } = container.config.getRaw();
+    const revision = container.sourceUpdates.revision();
+    const inUse = revision
+      ? `Updated ${new Date(revision * 1000).toLocaleDateString()}`
+      : "The sources this version came with";
+    const action = await chooseFromListShell<SourceUpdatesAction>({
       title: "Source updates",
-      subtitle: statusNote ? `${revLine} · ${statusNote}` : `${revLine} · ${backupLine}`,
+      subtitle: note ? `${inUse} · ${note}` : inUse,
       actionContext: buildPickerActionContext({
         container,
         taskLabel: "Source updates",
@@ -98,33 +90,26 @@ async function handleProviderDefinitions(container: Container): Promise<"handled
       options: [
         {
           value: "update",
-          label: "Check & apply signed update",
-          detail: container.config.getRaw().offlineMode
-            ? "Offline mode is on. Turn it off to fetch updates"
-            : "Get the latest fixes for sources now",
+          label: "Check now",
+          detail: offlineMode
+            ? "Offline mode is on. Turn it off to check"
+            : sourceUpdates
+              ? "Kunai also checks by itself every few hours"
+              : "Automatic checks are off in Settings › Sources",
         },
         {
-          value: "rollback",
-          label: "Roll back to previous definitions",
-          detail: backupLine,
+          value: "undo",
+          label: "Undo the last update",
+          detail: "Use this if a source got worse",
         },
-        {
-          value: "back",
-          label: "Done",
-          detail: "Return to Kunai",
-        },
+        { value: "back", label: "Done", detail: "Return to Kunai" },
       ],
     });
     if (!action || action === "back") return "handled";
-
-    if (action === "update") {
-      statusNote = await updateProviderDefinitionsFromShell(container);
-      continue;
-    }
-
-    if (action === "rollback") {
-      statusNote = await rollbackProviderDefinitionsFromShell(container);
-    }
+    note =
+      action === "update"
+        ? await checkForSourceUpdates(container)
+        : await undoSourceUpdate(container);
   }
 }
 

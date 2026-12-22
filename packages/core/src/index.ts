@@ -13,6 +13,7 @@ export * from "./title-identity";
 export * from "./provider-priority";
 export * from "./provider-sdk";
 export * from "./providers/factory";
+export * from "./across-copies";
 export * from "./resolver";
 export * from "./trace";
 export * from "./trace-summary";

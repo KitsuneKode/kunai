@@ -32,7 +32,6 @@ const REMOVED_API = {
   http2: /["'](?:node:)?http2["']/,
   http3: /\bhttp3: *true/,
   inspector: /["']node:inspector/,
-  interpreter: /\bnew Function\(|(?<![.\w])eval\(|\bBun\.Transpiler\b|\bnew Worker\((?!new URL\(")/,
   json5: /\bBun\.JSON5\b/,
   jsonc: /\bBun\.JSONC\b/,
   jsonl: /\bBun\.JSONL\b/,
@@ -58,6 +57,10 @@ const REMOVED_API = {
   yaml: /\bBun\.YAML\b/,
 } satisfies Record<string, RegExp>;
 
+/** Kept for downloaded source packs, whose signature is checked first. */
+const RUNS_TEXT_AS_CODE =
+  /\bnew Function\(|(?<![.\w])eval\(|\bBun\.Transpiler\b|\bnew Worker\((?!new URL\(")/;
+
 function shippedSources(): readonly string[] {
   const packages = readdirSync(join(REPO_ROOT, "packages")).map((name) =>
     join(REPO_ROOT, "packages", name, "src"),
@@ -81,6 +84,13 @@ test("shipped code uses no Bun feature that release binaries leave out", () => {
       .map(([feature]) => `${path.slice(REPO_ROOT.length + 1)}: ${feature}`);
   });
   expect(uses).toEqual([]);
+});
+
+test("only the source pack host turns text into code", () => {
+  const uses = shippedSources()
+    .filter((path) => RUNS_TEXT_AS_CODE.test(readFileSync(path, "utf8")))
+    .map((path) => path.slice(REPO_ROOT.length + 1));
+  expect(uses).toEqual(["packages/providers/src/pack/host.ts"]);
 });
 
 test("only ahead-of-time builds drop features; the others name the watchdog worker", () => {

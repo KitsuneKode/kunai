@@ -1285,36 +1285,13 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
           id: "download-cleanup-scan",
           run: () => maybeRunAutoCleanupDownloads(container),
         },
-        ...(!config.offlineMode
-          ? [
-              {
-                id: "provider-manifest-refresh",
-                run: async () => {
-                  const { groupProvidersByLane, maybeBackgroundRefreshProviderManifest } =
-                    await import("./services/providers/provider-hotfix-manifest");
-                  const outcome = await maybeBackgroundRefreshProviderManifest({
-                    knownProvidersByLane: groupProvidersByLane(container.engine.modules),
-                  });
-                  if (outcome === "updated") {
-                    const { getActiveProviderHotfixManifest } = await import("@kunai/providers");
-                    const { reloadProviderRegistryPriority } =
-                      await import("@/app/providers/provider-definitions-actions");
-                    const activeManifest = getActiveProviderHotfixManifest();
-                    reloadProviderRegistryPriority(container);
-                    if (activeManifest) {
-                      container.notificationService.recordSignals([
-                        {
-                          type: "provider-manifest-updated",
-                          revision: activeManifest.revision,
-                          updatedProviders: Object.keys(activeManifest.providers),
-                        },
-                      ]);
-                    }
-                  }
-                },
-              },
-            ]
-          : []),
+        {
+          id: "source-refresh",
+          run: async () => {
+            const { refreshSourcesAfterStartup } = await import("@/app/providers/source-refresh");
+            await refreshSourcesAfterStartup(container);
+          },
+        },
         {
           id: "history-identity-backfill",
           run: async () => {

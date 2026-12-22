@@ -826,6 +826,17 @@ jobs:
           grep -q '^kunai ' /tmp/kunai-version.txt
           ./apps/cli/dist/bin/kunai-linux-x64 --help >/dev/null
 
+      # Only a compiled binary can show that it still runs downloaded sources:
+      # one missing piece of Bun would strand every install on its bundled ones.
+      - name: Run a signed source pack in the compiled binary
+        run: |
+          set -euo pipefail
+          pack="$RUNNER_TEMP/source-pack"
+          bun run scripts/source-pack.ts build --out "$pack" --revision "$(date +%s)"
+          KUNAI_CHECKSUM_SIGNING_KEY="$(cat "$RUNNER_TEMP/release-smoke-key.pem")" \
+            bun run scripts/source-pack.ts sign --in "$pack"
+          bun run scripts/source-pack.ts check --in "$pack" --binary apps/cli/dist/bin/kunai-linux-x64
+
       - name: Ship the smoke signing key with the binaries
         if: needs.changes.outputs.installer == 'true'
         run: cp "$RUNNER_TEMP/release-smoke-key.pem" apps/cli/dist/bin/release-smoke-key.pem

@@ -319,6 +319,16 @@ bun run scripts/set-release-status.ts <version> published <UTC-ISO>
 
 Then focused release-artifact tests and `release:notes:check` run before a narrow PR containing `.release/kunai-v<version>.json` is opened against main. The branch is keyed by version and workflow run ID, so retrying the metadata job reuses its review branch. Main is updated only through review and required checks. GitHub may require a maintainer to approve workflow runs for this bot-created PR.
 
+## Ship a source fix without a release
+
+Merge the fix. The "Source updates" workflow builds the sources, tries each one
+and lists the result in its summary, then waits. Approve the
+`release-production` deployment and installed apps get the fix within six hours,
+or as soon as they notice that the source is down.
+
+If a published pack is bad, revert the commit and approve the next run. To stop
+new installs of it at once: `gh release delete-asset provider-manifest sources.json`.
+
 ## Enroll the release signing key
 
 **Quick path:** `bun scripts/setup-signing-keys.ts` does every step below for

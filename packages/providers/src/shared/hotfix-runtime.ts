@@ -1,3 +1,5 @@
+import { sharedAcrossCopies } from "@kunai/core";
+
 import {
   mergeProviderMirrors,
   resolveProviderHotfixEntry,
@@ -5,7 +7,12 @@ import {
   type ProviderHotfixManifest,
 } from "./manifest-bundle";
 
-let activeHotfixManifest: ProviderHotfixManifest | null = null;
+const active = sharedAcrossCopies<{ manifest: ProviderHotfixManifest | null }>(
+  "hotfix-manifest",
+  () => ({
+    manifest: null,
+  }),
+);
 
 /**
  * Installs a verified Tier-1 provider hotfix manifest for the current process.
@@ -13,19 +20,19 @@ let activeHotfixManifest: ProviderHotfixManifest | null = null;
  * or `null` to reset to bundled defaults.
  */
 export function setActiveProviderHotfixManifest(manifest: ProviderHotfixManifest | null): void {
-  activeHotfixManifest = manifest;
+  active.manifest = manifest;
 }
 
 export function getActiveProviderHotfixManifest(
   nowMs: number = Date.now(),
 ): ProviderHotfixManifest | null {
-  if (!activeHotfixManifest) return null;
-  const expiresAtMs = Date.parse(activeHotfixManifest.expiresAt);
+  if (!active.manifest) return null;
+  const expiresAtMs = Date.parse(active.manifest.expiresAt);
   if (Number.isFinite(expiresAtMs) && expiresAtMs <= nowMs) {
-    activeHotfixManifest = null;
+    active.manifest = null;
     return null;
   }
-  return activeHotfixManifest;
+  return active.manifest;
 }
 
 export function getProviderHotfixEntry(providerId: string): ProviderHotfixEntry | null {

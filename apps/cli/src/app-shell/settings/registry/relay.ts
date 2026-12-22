@@ -14,6 +14,16 @@ export function relaySettingsRows(ctx: SettingsRegistryContext): SettingRowDef[]
   return [
     ...providerDnsSettingsRows(),
     {
+      kind: "boolean",
+      id: "sourceUpdates",
+      effectTiming: "immediate",
+      configKeys: ["sourceUpdates"],
+      label: "Fix sources automatically",
+      detail: "Gets fixes signed by Kunai between releases. Off: only when you ask",
+      read: (config) => config.sourceUpdates,
+      write: (config, value) => ({ ...config, sourceUpdates: value }),
+    },
+    {
       kind: "subheading",
       id: "subheading:relay",
       label: "Relay",

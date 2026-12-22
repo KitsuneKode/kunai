@@ -1,5 +1,7 @@
 import type { ProviderFailure, ProviderId, ProviderResolveResult } from "@kunai/types";
 
+import { recognizeAcrossCopies } from "./across-copies";
+
 export interface ResolveCandidate<TStream> {
   readonly providerId: ProviderId;
   readonly preferred?: boolean;
@@ -35,6 +37,7 @@ export class ProviderResolveFailureError extends Error {
     this.name = "ProviderResolveFailureError";
   }
 }
+recognizeAcrossCopies(ProviderResolveFailureError, "resolve-failure");
 
 /**
  * Thrown specifically when provider resolution is aborted (user cancel or timeout).
@@ -52,6 +55,7 @@ export class ProviderResolveAbortError extends ProviderResolveFailureError {
     this.name = "ProviderResolveAbortError";
   }
 }
+recognizeAcrossCopies(ProviderResolveAbortError, "resolve-abort");
 
 export function createProviderResolveFailureError(
   result: ProviderResolveResult,

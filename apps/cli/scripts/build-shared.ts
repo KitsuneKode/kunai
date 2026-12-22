@@ -140,12 +140,27 @@ export const RELEASE_DEFINE: ReleaseDefineMap = {
   "process.env.NODE_ENV": '"production"',
 };
 
+/**
+ * When the bundled sources were last known good: the commit time of this
+ * checkout. A downloaded source pack must be newer (`services/providers/source-pack.ts`).
+ * Without git the build has no answer and ignores packs.
+ */
+function sourcesRevisionDefine(): ReleaseDefineMap {
+  const { stdout, success } = Bun.spawnSync(["git", "log", "-1", "--format=%ct"], {
+    cwd: import.meta.dir,
+    stderr: "ignore",
+  });
+  const revision = success ? stdout.toString().trim() : "";
+  return /^\d+$/.test(revision) ? { "import.meta.kunaiSourcesRevision": revision } : {};
+}
+
 /** `RELEASE_DEFINE` plus build-time opt-ins read from the build environment. */
 export function releaseDefine(
   env: Readonly<Record<string, string | undefined>> = process.env,
 ): ReleaseDefineMap {
   return {
     ...RELEASE_DEFINE,
+    ...sourcesRevisionDefine(),
     ...smokeReleaseKeyDefine(env.KUNAI_SMOKE_RELEASE_KEY_SPKI, env.GITHUB_WORKFLOW),
   };
 }
@@ -371,8 +386,11 @@ function bytecodeFor(triple: string, explicit: boolean | undefined): boolean {
  * Parts of Bun that Kunai never calls. Naming them matters: `process` and
  * emitters pass through Ink and React, so the compiler cannot prove that these
  * are unused and keeps them, 17 MB on Linux x64. A call to one throws
- * `ERR_FEATURE_REMOVED`. `interpreter` also means no `eval`, `new Function` or
- * worker made from text.
+ * `ERR_FEATURE_REMOVED`.
+ *
+ * `interpreter` (`eval`, `new Function`) stays, for 7.6 MiB: it runs downloaded
+ * source packs (`services/providers/source-pack.ts`), which fix a source without
+ * a release. Nothing else may use it.
  */
 export const UNUSED_BUN_FEATURES: readonly string[] = [
   "archive",
@@ -389,7 +407,6 @@ export const UNUSED_BUN_FEATURES: readonly string[] = [
   "http2",
   "http3",
   "inspector",
-  "interpreter",
   "json5",
   "jsonc",
   "jsonl",
@@ -1082,20 +1099,21 @@ export const COMPILED_BINARY_BUDGET_MIB = 120;
  * built natively, darwin-arm64 57.1, darwin-x64 59.1, linux-x64 66.9,
  * linux-arm64 68.3, windows-arm64 85.3, windows-x64 86.8; cross-compiled,
  * linux-arm64-musl 83.2, linux-x64-musl 86.7, android-arm64 88.2,
- * android-x64 94.4. Shipped updaters refuse anything over 128 MiB. Raising one
+ * android-x64 94.4. The native ones were then given 8 MiB more: they keep Bun's
+ * interpreter, 7.6 MiB, to run source packs. Shipped updaters refuse anything over 128 MiB. Raising one
  * is a deliberate edit with a new measurement.
  */
 export const COMPILED_BINARY_BUDGET_MIB_BY_TARGET = new Map([
-  ["darwin-arm64", 61],
-  ["darwin-x64", 63],
-  ["linux-arm64", 72],
+  ["darwin-arm64", 69],
+  ["darwin-x64", 71],
+  ["linux-arm64", 80],
   ["linux-arm64-musl", 87],
-  ["linux-x64", 71],
+  ["linux-x64", 79],
   ["linux-x64-musl", 91],
   ["android-arm64", 92],
   ["android-x64", 98],
-  ["windows-x64", 91],
-  ["windows-arm64", 89],
+  ["windows-x64", 99],
+  ["windows-arm64", 97],
 ]);
 
 export function compiledBinaryBudgetMib(targetId: string): number {

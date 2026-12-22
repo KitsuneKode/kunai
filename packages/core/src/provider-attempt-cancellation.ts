@@ -1,5 +1,7 @@
 import type { EndpointHealthPort } from "@kunai/types";
 
+import { recognizeAcrossCopies } from "./across-copies";
+
 /**
  * Why an attempt's signal aborted.
  *
@@ -20,6 +22,7 @@ export class ProviderAttemptTimeoutError extends Error {
     this.name = "ProviderAttemptTimeoutError";
   }
 }
+recognizeAcrossCopies(ProviderAttemptTimeoutError, "attempt-timeout");
 
 /**
  * Was this attempt cancelled from outside, rather than timing out on its own?

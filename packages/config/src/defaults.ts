@@ -170,6 +170,7 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   recoveryMode: "guided",
   startupPriority: DEFAULT_STARTUP_PRIORITY,
   providerDns: "doh",
+  sourceUpdates: true,
   hdrMode: "auto",
   mpvHwdec: "mpv-default",
   mpvAvsyncRecovery: true,

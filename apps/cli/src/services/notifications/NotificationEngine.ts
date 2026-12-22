@@ -278,11 +278,11 @@ export function deriveNotifications(
       const summary =
         changed.length > 0
           ? `Updated ${changed.slice(0, 4).join(", ")}${changed.length > 4 ? ` (+${changed.length - 4})` : ""}.`
-          : "Sources were updated.";
+          : "Kunai picked up fixes for its sources.";
       derived.push({
         dedupKey: `provider-manifest-updated:${signal.revision}`,
         kind: "provider-manifest-updated",
-        title: `Sources updated · rev ${signal.revision}`,
+        title: "Sources updated",
         body: `${summary} What you're watching isn't affected. To undo: kunai providers rollback.`,
         createdAt: input.now,
         updatedAt: input.now,

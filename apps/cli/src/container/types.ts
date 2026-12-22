@@ -65,6 +65,7 @@ import type { TitleProviderHealthService } from "../services/playback/TitleProvi
 import type { DurablePlaylistService } from "../services/playlists/DurablePlaylistService";
 import type { PresenceService } from "../services/presence/PresenceService";
 import type { ProviderRegistry } from "../services/providers/ProviderRegistry";
+import type { SourceUpdates } from "../services/providers/source-updates";
 import type { RecommendationService } from "../services/recommendations/RecommendationService";
 import type { ReleaseProgressWriter } from "../services/release-reconciliation/ReleaseProgressWriter";
 import type { ReleaseReconciliationService } from "../services/release-reconciliation/ReleaseReconciliationService";
@@ -93,6 +94,7 @@ export interface Container {
   // Engine and registries
   readonly engine: ProviderEngine;
   readonly providerRegistry: ProviderRegistry;
+  readonly sourceUpdates: SourceUpdates;
   readonly searchRegistry: SearchRegistry;
 
   // Infrastructure

@@ -1,0 +1,147 @@
+name: Source updates
+
+# Ships a source fix without an app release. A merge that touches the sources
+# builds them into one signed file, which installed apps fetch and run
+# (.docs/providers.md, "Source packs"). Approving the `release-production`
+# deployment is the only manual step.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "packages/providers/src/**"
+      - "packages/core/src/**"
+      - "packages/types/src/**"
+      - "scripts/source-pack.ts"
+  workflow_dispatch:
+
+# A newer merge replaces one that still waits for approval.
+concurrency:
+  group: source-pack
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  DO_NOT_TRACK: "1"
+  # The first release that can run a pack.
+  FIRST_VERSION: "0.5.0"
+
+jobs:
+  build:
+    name: Build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      release: ${{ steps.release.outputs.tag }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # actions/checkout@v5
+
+      - name: Find the released app
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="$(gh release view --json tagName --jq .tagName)"
+          oldest="$(printf '%s\n' "$FIRST_VERSION" "${tag#v}" | sort -V | head -1)"
+          if [[ "$oldest" == "$FIRST_VERSION" ]]; then
+            echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::$tag cannot run source updates yet; nothing to publish"
+          fi
+
+      - uses: ./.github/actions/setup-bun-monorepo
+        with:
+          turbo-cache-prefix: source-pack
+          skip-turbo-cache: "true"
+
+      - name: Build the sources
+        run: bun run scripts/source-pack.ts build --out .source-pack
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # actions/upload-artifact@v7
+        with:
+          name: source-pack
+          path: .source-pack
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
+
+  # Evidence for whoever approves. Sites block GitHub's machines often enough
+  # that a red row here is a question, not a verdict, so it never fails the run.
+  live:
+    name: Try the sources
+    needs: build
+    if: needs.build.outputs.release != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # actions/checkout@v5
+      - uses: ./.github/actions/setup-bun-monorepo
+        with:
+          turbo-cache-prefix: source-pack-live
+          skip-turbo-cache: "true"
+      - uses: ./.github/actions/setup-curl-impersonate
+      - name: Run every source once
+        working-directory: apps/cli
+        env:
+          KUNAI_MATRIX_ARTIFACT: ${{ runner.temp }}/matrix.json
+        run: |
+          bun run test:live:matrix || true
+          test -s "$KUNAI_MATRIX_ARTIFACT"
+          jq -r '"### Sources, tried from GitHub", "", "| Source | Plays | |", "| --- | --- | --- |",
+            (.results[] | "| \(.provider) | \(if .ok then "yes" else "no" end) | \(.healthClass) |")' \
+            "$KUNAI_MATRIX_ARTIFACT" >> "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    name: Sign and publish
+    needs: [build, live]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.build.outputs.release != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release-production
+    permissions:
+      contents: write # uploads to the provider-manifest release
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-bun-monorepo
+        with:
+          turbo-cache-prefix: source-pack-publish
+          skip-turbo-cache: "true"
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # actions/download-artifact@v8
+        with:
+          name: source-pack
+          path: .source-pack
+
+      - name: Sign with the release key
+        env:
+          KUNAI_CHECKSUM_SIGNING_KEY: ${{ secrets.KUNAI_CHECKSUM_SIGNING_KEY }}
+        run: bun run scripts/source-pack.ts sign --in .source-pack
+
+      - name: Run it in the released app
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.build.outputs.release }}
+        run: |
+          set -euo pipefail
+          gh release download "$RELEASE_TAG" --dir .released --pattern kunai-linux-x64 --pattern SHA256SUMS
+          (cd .released && sha256sum --check --strict --ignore-missing SHA256SUMS)
+          chmod +x .released/kunai-linux-x64
+          bun run scripts/source-pack.ts check --in .source-pack --binary .released/kunai-linux-x64
+
+      # The manifest names the file, so the file goes first.
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release upload provider-manifest .source-pack/sources-*.js.gz --clobber
+          gh release upload provider-manifest .source-pack/sources.json --clobber
+          jq -r '"Published \(.manifest.sources | length) sources from \(.manifest.commit)."' \
+            .source-pack/sources.json >> "$GITHUB_STEP_SUMMARY"

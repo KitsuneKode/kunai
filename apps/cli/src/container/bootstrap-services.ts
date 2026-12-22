@@ -83,6 +83,7 @@ export type ServicesBootstrap = Omit<
   | "engine"
   | "providerRegistry"
   | "playbackResolveWork"
+  | "sourceUpdates"
 >;
 
 export function bootstrapServices(input: {

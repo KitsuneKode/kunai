@@ -335,6 +335,7 @@ export class ConfigServiceImpl implements ConfigService {
       prePlayConfirm: normalizePrePlayConfirm(loaded.prePlayConfirm),
       startupPriority: normalizeStartupPriority(loaded.startupPriority),
       providerDns: normalizeProviderDns(loaded.providerDns),
+      sourceUpdates: loaded.sourceUpdates !== false,
       hdrMode: normalizeHdrMode(loaded.hdrMode),
       mpvHwdec: normalizeMpvHwdec(loaded.mpvHwdec),
       mpvAvsyncRecovery: loaded.mpvAvsyncRecovery !== false,
@@ -1428,7 +1429,6 @@ function shouldPersistVideasyAppIdMigration(
 
 function normalizeVideasyAppId<T>(value: T, sessionToken = ""): KitsuneConfig["videasyAppId"] {
   const appId = typeof value === "string" ? value.trim() : "";
-  if (appId === "bc-frontend") return "bc-frontend";
   // Legacy persisted default before Cineplay became primary. Without a paired vidking.net
   // session token, the vidking app id resolves embed-tier HLS that stalls in mpv.
   if (appId === "vidking" && normalizeOptionalSecret(sessionToken)) return "vidking";

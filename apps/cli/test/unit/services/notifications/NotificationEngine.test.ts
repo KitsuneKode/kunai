@@ -229,7 +229,7 @@ test("provider-manifest-updated derives one notice per revision with rollback gu
 
   expect(n?.kind).toBe("provider-manifest-updated");
   expect(n?.dedupKey).toBe("provider-manifest-updated:42");
-  expect(n?.title).toContain("rev 42");
+  expect(n?.title).toBe("Sources updated");
   expect(n?.body).toContain("allanime, rivestream");
   expect(n?.body).toContain("kunai providers rollback");
 });

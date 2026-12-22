@@ -25,7 +25,12 @@ import {
 } from "@kunai/providers";
 import { isJsonNumber, isJsonObject, isJsonString, type JsonValue } from "@kunai/types";
 
-import { fetchManifestResponse, releaseUnreadBody, type ManifestFetch } from "./manifest-fetch";
+import {
+  fetchManifestResponse,
+  readResponseBytesBounded,
+  releaseUnreadBody,
+  type ManifestFetch,
+} from "./manifest-fetch";
 import { defaultManifestUrl, pinnedManifestPublicKeys } from "./provider-manifest-pin";
 
 export const PROVIDER_MANIFEST_FILENAME = "providers-manifest.json";
@@ -122,7 +127,7 @@ const MANIFEST_LOCK_STALE_MS = 30_000;
 const MANIFEST_LOCK_TIMEOUT_MS = 5_000;
 const inProcessManifestLocks = new Map<string, Promise<void>>();
 
-async function withManifestLock<T>(statePath: string, run: () => Promise<T>): Promise<T> {
+export async function withManifestLock<T>(statePath: string, run: () => Promise<T>): Promise<T> {
   const previous = inProcessManifestLocks.get(statePath) ?? Promise.resolve();
   let releaseInProcess: () => void = () => {};
   const current = new Promise<void>((resolve) => {
@@ -325,49 +330,6 @@ export function loadCachedProviderHotfixManifest(
   };
 }
 
-async function readResponseTextBounded(response: Response, maxBytes: number): Promise<string> {
-  const contentLengthHeader = response.headers.get("content-length");
-  if (contentLengthHeader) {
-    const declared = Number(contentLengthHeader);
-    if (Number.isFinite(declared) && declared > maxBytes) {
-      await releaseUnreadBody(response);
-      throw new Error(`Manifest exceeds maximum size (${maxBytes} bytes)`);
-    }
-  }
-  if (!response.body) {
-    const text = await response.text();
-    if (Buffer.byteLength(text, "utf8") > maxBytes) {
-      throw new Error(`Manifest exceeds maximum size (${maxBytes} bytes)`);
-    }
-    return text;
-  }
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (!value) continue;
-      total += value.byteLength;
-      if (total > maxBytes) {
-        await reader.cancel();
-        throw new Error(`Manifest exceeds maximum size (${maxBytes} bytes)`);
-      }
-      chunks.push(value);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  const combined = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    combined.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return new TextDecoder("utf-8", { fatal: true }).decode(combined);
-}
-
 function checkManifestDoesNotBrickAnyLane(
   manifest: ProviderHotfixManifest,
   knownProvidersByLane:
@@ -436,7 +398,9 @@ export async function fetchAndCacheProviderHotfixManifest(options: {
         reason: `Manifest fetch failed with HTTP ${response.status}`,
       };
     }
-    const text = await readResponseTextBounded(response, maxBytes);
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(
+      await readResponseBytesBounded(response, maxBytes),
+    );
     parsed = parseJsonPayload(text);
   } catch (error) {
     const detail = deadline.signal.aborted

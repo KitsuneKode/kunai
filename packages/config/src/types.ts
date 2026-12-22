@@ -241,6 +241,8 @@ export interface KitsuneConfig {
    * the OS resolver only. Media hosts always use system DNS, like the player.
    */
   providerDns: "doh" | "system";
+  /** Fetch signed source fixes between releases. Off: only when asked. */
+  sourceUpdates: boolean;
   hdrMode: HdrMode;
   /**
    * Managed mpv hardware decoding. `mpv-default` emits no Kunai `--hwdec`
