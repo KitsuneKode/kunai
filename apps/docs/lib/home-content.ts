@@ -41,7 +41,7 @@ export function raceSources(count = 4): readonly string[] {
 
 export const homeRace = {
   title: "Sources race. The first that plays wins.",
-  line: `${codeMetadata.providerIds.length} sources. If one is down or stalls, Kunai moves to the next.`,
+  line: "More than ten sources. If one is down or stalls, Kunai moves to the next.",
 } as const;
 
 export const homeShare = {

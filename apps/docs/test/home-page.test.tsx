@@ -37,7 +37,9 @@ describe("home page", () => {
       expect(shipped.has(name)).toBe(true);
       expect(html).toContain(name);
     }
-    expect(text).toContain(`${codeMetadata.providerIds.length} sources`);
+    // The page says "more than ten"; the roster has to keep that true.
+    expect(text).toContain("more than ten sources");
+    expect(codeMetadata.providerIds.length).toBeGreaterThan(10);
   });
 
   test("answers are in the served page and each links to more", () => {
