@@ -9,8 +9,10 @@ import { LOCAL_HLS_DEMUXER_LAVF_OPTIONS } from "@/infra/player/mpv-stream-http-h
 import type { PersistentMpvSessionRuntime } from "@/infra/player/persistent-mpv-runtime";
 import { PersistentMpvSession } from "@/infra/player/PersistentMpvSession";
 import type { PlayerPlaybackEvent } from "@/infra/player/PlayerService";
+import type { KitsuneConfig } from "@/services/persistence/ConfigService";
 import { fetchRemoteSubtitle } from "@/services/playback/remote-subtitle-download";
 
+import { testDouble } from "../../../harness/test-double";
 import { applyStorageRootEnv } from "../../../helpers/storage-env";
 import { waitUntil } from "../../../support/wait-until";
 
@@ -2639,9 +2641,11 @@ describe("PersistentMpvSession process exit signals", () => {
         resolveExit = resolve;
       }),
       killed: true,
-      exitCode: null as number | null,
-      signalCode: "SIGSEGV" as NodeJS.Signals | null,
+      exitCode: null,
+      signalCode: "SIGSEGV",
       kill() {},
+    } satisfies ReturnType<PersistentMpvSessionRuntime["spawn"]> & {
+      signalCode: NodeJS.Signals | null;
     };
     const runtime: PersistentMpvSessionRuntime = {
       which: () => "/usr/bin/mpv",
@@ -2665,11 +2669,11 @@ describe("PersistentMpvSession process exit signals", () => {
         primarySubtitle: null,
         onPlaybackEvent: () => {},
       },
-      kitsuneConfig: {
+      kitsuneConfig: testDouble<KitsuneConfig>({
         mpvInProcessStreamReconnect: false,
         mpvInProcessStreamReconnectMaxAttempts: 0,
-        mpvKunaiScriptOpts: "",
-      } as never,
+        mpvKunaiScriptOpts: {},
+      }),
       onControlReady() {},
       runtime,
     });
@@ -2688,9 +2692,11 @@ describe("PersistentMpvSession process exit signals", () => {
         resolveExit = resolve;
       }),
       killed: true,
-      exitCode: 0 as number | null,
-      signalCode: null as NodeJS.Signals | null,
+      exitCode: 0,
+      signalCode: null,
       kill() {},
+    } satisfies ReturnType<PersistentMpvSessionRuntime["spawn"]> & {
+      signalCode: NodeJS.Signals | null;
     };
     const runtime: PersistentMpvSessionRuntime = {
       which: () => "/usr/bin/mpv",
@@ -2714,11 +2720,11 @@ describe("PersistentMpvSession process exit signals", () => {
         primarySubtitle: null,
         onPlaybackEvent: () => {},
       },
-      kitsuneConfig: {
+      kitsuneConfig: testDouble<KitsuneConfig>({
         mpvInProcessStreamReconnect: false,
         mpvInProcessStreamReconnectMaxAttempts: 0,
-        mpvKunaiScriptOpts: "",
-      } as never,
+        mpvKunaiScriptOpts: {},
+      }),
       onControlReady() {},
       runtime,
     });
@@ -2741,11 +2747,11 @@ describe("PersistentMpvSession IPC socket drop", () => {
         primarySubtitle: null,
         onPlaybackEvent: () => {},
       },
-      kitsuneConfig: {
+      kitsuneConfig: testDouble<KitsuneConfig>({
         mpvInProcessStreamReconnect: false,
         mpvInProcessStreamReconnectMaxAttempts: 0,
-        mpvKunaiScriptOpts: "",
-      } as never,
+        mpvKunaiScriptOpts: {},
+      }),
       onControlReady() {},
       runtime: harness.runtime,
     });

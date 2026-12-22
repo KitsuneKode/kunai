@@ -1,6 +1,7 @@
 import type { TitleInfo } from "@/domain/types";
 import { DEFAULT_YOUTUBE_EXTRACTOR_ARGS } from "@kunai/config";
 import { parseYoutubePlayerClients, youtubeQualityHeight } from "@kunai/providers/youtube";
+import { isJsonString } from "@kunai/types";
 
 import { verifyStreamPlaysInMpv } from "./mpv-playback-verify";
 import {
@@ -92,9 +93,9 @@ const { stream, resolveDurationMs } = await resolveProviderSmokeStream({
     return { stream: null, resolveDurationMs: null };
   });
 
-const hasMpv = Boolean(Bun.which("mpv"));
+const hasMpv = () => Boolean(Bun.which("mpv"));
 const mpvPlayback =
-  stream?.url && hasMpv
+  stream?.url && hasMpv()
     ? await verifyStreamPlaysInMpv({
         url: stream.url,
         headers: stream.headers,
@@ -242,11 +243,11 @@ const topQualityStream = qualityResolve?.result.streams.find(
   (candidate) => candidate.qualityRank === 2160 && candidate.url,
 );
 const topYtdlFormat =
-  typeof topQualityStream?.metadata?.ytdlFormat === "string" &&
+  isJsonString(topQualityStream?.metadata?.ytdlFormat) &&
   /^\d{1,5}(?:\+ba)?$/.test(topQualityStream.metadata.ytdlFormat)
     ? topQualityStream.metadata.ytdlFormat
     : undefined;
-if (topQualityStream?.url && topYtdlFormat && hasMpv) {
+if (topQualityStream?.url && topYtdlFormat && hasMpv()) {
   const qualityMpvPlayback = await verifyStreamPlaysInMpv({
     url: topQualityStream.url,
     headers: topQualityStream.headers,

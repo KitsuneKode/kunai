@@ -16,17 +16,21 @@ type ScheduledTimer = {
 function installFakeTimers() {
   const scheduled: ScheduledTimer[] = [];
   const origSetTimeout = globalThis.setTimeout;
-  let nextId = 1;
+  const origClearTimeout = globalThis.clearTimeout;
 
+  // SAFETY: setTimeout's overloads cannot be written as one arrow; this one takes every call shape.
   const setSpy = spyOn(globalThis, "setTimeout").mockImplementation(
     Object.assign(
       (callback: (...args: unknown[]) => void, delay?: number, ...args: unknown[]) => {
+        // A real handle, cleared at once: identity is all the fake needs from it.
+        const handle = origSetTimeout(() => {}, 0);
+        origClearTimeout(handle);
         const entry: ScheduledTimer = {
           delay: Number(delay ?? 0),
           fired: false,
           cancelled: false,
           callback: () => callback(...args),
-          handle: nextId++ as unknown as ReturnType<typeof setTimeout>,
+          handle,
         };
         scheduled.push(entry);
         return entry.handle;

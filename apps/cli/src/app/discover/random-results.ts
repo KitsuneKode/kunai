@@ -16,16 +16,17 @@ export type RandomResultOptions = {
   readonly loaders?: RandomResultLoaders;
 };
 
-function formatSourceError(error: unknown): string {
-  const raw = error instanceof Error ? error.message : String(error ?? "");
-  const collapsed = raw.replace(/\s+/g, " ").trim();
+type LightDiscover = Pick<DiscoverResultBundle, "results" | "errorMessage">;
+
+function formatSourceError(error: Error | undefined): string {
+  const collapsed = (error?.message ?? "").replace(/\s+/g, " ").trim();
   if (!collapsed) return "network error";
   return collapsed.length > 80 ? `${collapsed.slice(0, 77)}...` : collapsed;
 }
 
 function buildDiscoveryFailureBundle(
   kind: "random" | "surprise",
-  errors: readonly unknown[],
+  errors: readonly Error[],
 ): DiscoverResultBundle {
   const reason = formatSourceError(errors[0]);
   const label = kind === "random" ? "random picks" : "a surprise pick";
@@ -48,16 +49,16 @@ export async function loadRandomResults(
   const trendingLoader = options.loaders?.loadTrending ?? loadDiscoveryList;
   const discoverLoader = options.loaders?.loadDiscover ?? loadDiscoverResults;
   const surpriseLoader = options.loaders?.loadSurprise ?? loadSurpriseList;
-  const errors: unknown[] = [];
+  const errors: Error[] = [];
 
   // YouTube: never mix TMDB discover into the tray — trending + surprise only.
   if (mode === "youtube") {
     const [trending, surprise] = await Promise.all([
-      trendingLoader(mode, options.signal).catch((error: unknown): SearchResult[] => {
+      trendingLoader(mode, options.signal).catch((error: Error): SearchResult[] => {
         errors.push(error);
         return [];
       }),
-      surpriseLoader(mode, options.signal, { random }).catch((error: unknown): SearchResult[] => {
+      surpriseLoader(mode, options.signal, { random }).catch((error: Error): SearchResult[] => {
         errors.push(error);
         return [];
       }),
@@ -70,17 +71,17 @@ export async function loadRandomResults(
   }
 
   const [trending, lightDiscover, surprise] = await Promise.all([
-    trendingLoader(mode, options.signal).catch((error: unknown): SearchResult[] => {
+    trendingLoader(mode, options.signal).catch((error: Error): SearchResult[] => {
       errors.push(error);
       return [];
     }),
     // Degrades like its two siblings. Without this catch one failing source took
     // down the whole command, while the empty-state copy promised the opposite.
-    discoverLoader(container, { light: true }).catch((error: unknown) => {
+    discoverLoader(container, { light: true }).catch((error: Error): LightDiscover => {
       errors.push(error);
-      return { results: [] as SearchResult[], errorMessage: undefined as string | undefined };
+      return { results: [] };
     }),
-    surpriseLoader(mode, options.signal, { random }).catch((error: unknown): SearchResult[] => {
+    surpriseLoader(mode, options.signal, { random }).catch((error: Error): SearchResult[] => {
       errors.push(error);
       return [];
     }),
@@ -104,13 +105,13 @@ export async function loadSurpriseResults(
   const random = options.random ?? Math.random;
   const trendingLoader = options.loaders?.loadTrending ?? loadDiscoveryList;
   const surpriseLoader = options.loaders?.loadSurprise ?? loadSurpriseList;
-  const errors: unknown[] = [];
+  const errors: Error[] = [];
   const [surprise, trending] = await Promise.all([
-    surpriseLoader(mode, options.signal, { random }).catch((error: unknown): SearchResult[] => {
+    surpriseLoader(mode, options.signal, { random }).catch((error: Error): SearchResult[] => {
       errors.push(error);
       return [];
     }),
-    trendingLoader(mode, options.signal).catch((error: unknown): SearchResult[] => {
+    trendingLoader(mode, options.signal).catch((error: Error): SearchResult[] => {
       errors.push(error);
       return [];
     }),

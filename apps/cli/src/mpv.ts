@@ -57,6 +57,7 @@ import {
   joinMpvScriptOpts,
   toYoutubeSubtitlePreferenceTokens,
 } from "@kunai/providers/youtube";
+import { isJsonString } from "@kunai/types";
 
 export { shouldApplyStartAtSeek };
 export { isLocalHlsManifestPlaybackUrl } from "@/infra/player/mpv-playback-url";
@@ -406,7 +407,7 @@ async function launchMpvInner(
   // Preserve kernel exit signal (e.g. SIGSEGV); Bun sets killed=true on exit 0.
   const exitPromise = mpv.exited.then((code) => ({
     code,
-    signal: typeof mpv.signalCode === "string" ? mpv.signalCode : null,
+    signal: isJsonString(mpv.signalCode) ? mpv.signalCode : null,
   }));
 
   const preflight = launchPreflight(opts).then((result) => {

@@ -32,6 +32,7 @@ import {
   formatBuildSize,
   mapWithConcurrency,
   printBuildSizeTable,
+  releaseCompileFlags,
   requireBuildMetafile,
   resolveBuildConcurrency,
   topReleaseInputs,
@@ -87,10 +88,10 @@ async function compileTarget(
 ): Promise<CompileResult> {
   const outfile = join(outputDirectory, target.out);
   const buildOptions = compileBinaryBuildOptions(ROOT, { triple: target.triple, outfile });
-  const compileOpts = buildOptions.compile as { aot?: boolean; trim?: boolean } | undefined;
+  const compileOpts = releaseCompileFlags(buildOptions);
   const mode = [
-    compileOpts?.aot ? "aot" : buildOptions.bytecode ? "bytecode" : "plain",
-    compileOpts?.trim ? "trim" : null,
+    compileOpts.aot ? "aot" : buildOptions.bytecode ? "bytecode" : "plain",
+    compileOpts.trim ? "trim" : null,
   ]
     .filter(Boolean)
     .join("+");

@@ -74,20 +74,22 @@ function requester(context: ProviderRuntimeContext) {
   return context.fetch?.fetch.bind(context.fetch) ?? fetch;
 }
 
-export function selectAnizoneAudio(
-  renditions: readonly HlsAudioRendition[],
-  wanted: "sub" | "dub",
-): {
+export interface AnizoneAudioChoice {
   readonly presentation: "sub" | "dub";
   readonly language: string;
   readonly nativeLabel?: string;
-} {
+}
+
+export function selectAnizoneAudio(
+  renditions: readonly HlsAudioRendition[],
+  wanted: "sub" | "dub",
+): AnizoneAudioChoice {
   const english = renditions.find((track) => /^en/i.test(track.language ?? ""));
   if (wanted === "dub" && english) {
     return {
       presentation: "dub",
       language: "en",
-      ...(english.name ? { nativeLabel: english.name } : {}),
+      nativeLabel: english.name || undefined,
     };
   }
   const japanese = renditions.find((track) => /^ja/i.test(track.language ?? ""));
@@ -96,7 +98,7 @@ export function selectAnizoneAudio(
   return {
     presentation: "sub",
     language,
-    ...(fallback?.name ? { nativeLabel: fallback.name } : {}),
+    nativeLabel: fallback?.name || undefined,
   };
 }
 
@@ -199,16 +201,14 @@ export const anizoneProviderModule: CoreProviderModule = {
         id: row.slug,
         type: row.type?.toLowerCase() === "movie" ? "movie" : "series",
         title: row.title,
-        ...(row.englishTitle ? { englishTitle: row.englishTitle } : {}),
-        ...(row.altNames.length > 0 ? { altNames: row.altNames } : {}),
-        ...(row.year ? { year: String(row.year) } : {}),
-        ...(row.episodeCount ? { episodeCount: row.episodeCount } : {}),
+        englishTitle: row.englishTitle,
+        altNames: row.altNames.length > 0 ? row.altNames : undefined,
+        year: row.year ? String(row.year) : undefined,
+        episodeCount: row.episodeCount,
         metadataSource: "AniZone",
         posterPath: row.coverUrl ?? null,
         subtitleAvailability: "softsub",
-        ...(row.coverUrl
-          ? { artwork: { posterUrl: row.coverUrl, thumbnailUrl: row.coverUrl } }
-          : {}),
+        artwork: row.coverUrl ? { posterUrl: row.coverUrl, thumbnailUrl: row.coverUrl } : undefined,
         externalIds: { providerNativeIds: { [ANIZONE_PROVIDER_ID]: row.slug } },
       }));
     } catch {
@@ -236,7 +236,7 @@ export const anizoneProviderModule: CoreProviderModule = {
         options.push({
           index,
           label: formatAnimeEpisodeLabel(index, entry?.title),
-          ...(entry?.title ? { name: entry.title } : {}),
+          name: entry?.title,
           totalEpisodeCount: total,
           providerEpisodeIdentity: {
             providerId: ANIZONE_PROVIDER_ID,
@@ -269,7 +269,7 @@ export const anizoneProviderModule: CoreProviderModule = {
         { cachePolicy, events, startedAt },
       );
 
-    const failRequest = (error: unknown, stage: string) => {
+    const failRequest = <E>(error: E, stage: string) => {
       if (context.signal?.aborted) return fail("cancelled", "AniZone resolve cancelled");
       if (error instanceof ProviderHttpError) {
         return fail(error.code, `AniZone ${stage} failed: ${error.message}`, error.retryable);
@@ -374,10 +374,7 @@ export const anizoneProviderModule: CoreProviderModule = {
     ];
     const artwork =
       payload.snapshotUrl || payload.storyboardUrl
-        ? {
-            ...(payload.snapshotUrl ? { thumbnailUrl: payload.snapshotUrl } : {}),
-            ...(payload.storyboardUrl ? { seekBarVttUrl: payload.storyboardUrl } : {}),
-          }
+        ? { thumbnailUrl: payload.snapshotUrl, seekBarVttUrl: payload.storyboardUrl }
         : input.episode?.artwork;
 
     const stream: StreamCandidate = {
@@ -398,21 +395,20 @@ export const anizoneProviderModule: CoreProviderModule = {
       dynamicRange,
       presentation: selected.presentation,
       audioLanguages: [selected.language],
-      ...(selected.nativeLabel
-        ? {
-            languageEvidence: [
-              {
-                role: "audio" as const,
-                normalizedLanguage: selected.language,
-                nativeLabel: selected.nativeLabel,
-              },
-            ],
-          }
-        : {}),
+      languageEvidence: selected.nativeLabel
+        ? [
+            {
+              role: "audio",
+              normalizedLanguage: selected.language,
+              nativeLabel: selected.nativeLabel,
+            },
+          ]
+        : undefined,
       flavorLabel: selected.presentation === "dub" ? "Dub" : "Sub",
       serverName: "AniZone",
-      ...(subtitles.length > 0 ? { subtitleDelivery: "external" as const, subtitleLanguages } : {}),
-      ...(artwork ? { artwork } : {}),
+      subtitleDelivery: subtitles.length > 0 ? "external" : undefined,
+      subtitleLanguages: subtitles.length > 0 ? subtitleLanguages : undefined,
+      artwork,
       confidence: 0.92,
       cachePolicy,
     };
@@ -465,7 +461,7 @@ export const anizoneProviderModule: CoreProviderModule = {
       subtitles,
       failures: [],
       release: input.episode?.release,
-      ...(artwork ? { artwork } : {}),
+      artwork,
       externalIds: {
         anilistId: input.title.externalIds?.anilistId ?? input.title.anilistId,
         providerNativeIds: { [ANIZONE_PROVIDER_ID]: located.slug },

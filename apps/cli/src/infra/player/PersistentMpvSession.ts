@@ -32,6 +32,7 @@ import {
   isStremioPlayback,
 } from "@/services/playback/stream-health-check";
 import { MPV_IN_PROCESS_RECONNECT_MAX_ATTEMPTS } from "@kunai/config";
+import { isJsonString } from "@kunai/types";
 
 import { whichLive } from "../os/which";
 import {
@@ -128,8 +129,8 @@ type MpvProcess = Pick<Bun.Subprocess, "exited" | "killed" | "exitCode" | "kill"
 };
 function readMpvExitSignal(proc: MpvProcess | null): NodeJS.Signals | null {
   if (!proc) return null;
-  if ("signalCode" in proc) return typeof proc.signalCode === "string" ? proc.signalCode : null;
-  return proc.killed ? ("SIGTERM" as NodeJS.Signals) : null;
+  if (proc.signalCode !== undefined) return isJsonString(proc.signalCode) ? proc.signalCode : null;
+  return proc.killed ? "SIGTERM" : null;
 }
 
 const defaultPersistentMpvSessionRuntime: PersistentMpvSessionRuntime = {
@@ -670,7 +671,7 @@ export class PersistentMpvSession {
 
     await this.handleProcessTermination({
       code: target?.exitCode ?? (closed ? 0 : null),
-      signal: readMpvExitSignal(target) ?? (closed ? null : ("SIGKILL" as NodeJS.Signals)),
+      signal: readMpvExitSignal(target) ?? (closed ? null : "SIGKILL"),
     });
   }
 

@@ -8,6 +8,7 @@ import type { StatsService, WatchStats } from "@/domain/lists/StatsService";
 import React, { act } from "react";
 
 import { render, stripAnsi } from "../../harness/render-capture";
+import { testDouble } from "../../harness/test-double";
 
 const EMPTY_STATS: WatchStats = {
   streakDays: 0,
@@ -31,11 +32,11 @@ const EMPTY_STATS: WatchStats = {
   genreAffinityNote: null,
 };
 
-const fakeStatsService = {
+const fakeStatsService = testDouble<StatsService>({
   getStats: () => EMPTY_STATS,
-  fetchGenreBreakdown: async () => null,
+  fetchGenreBreakdown: async () => ({ genres: [], resolvedTitles: 0 }),
   applyGenreBreakdown: (stats: WatchStats) => stats,
-} as unknown as StatsService;
+});
 
 describe("unmodified letter shortcuts ignore Ctrl and Meta", () => {
   test("ShareQrShell ignores Ctrl+Q and Meta+Q but backs out on plain q", async () => {

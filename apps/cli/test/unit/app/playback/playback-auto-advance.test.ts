@@ -11,10 +11,13 @@ import { NEXT_ITERATION, type PlaybackLoopState } from "@/app/playback/playback-
 import { createPlaybackSessionState } from "@/app/playback/playback-session-controller";
 import { startFromBeginning } from "@/app/playback/playback-start-intent";
 import type { ReadyEpisodeStream } from "@/app/playback/playback-stream-ready";
+import type { Container } from "@/container";
 import { planMediaQueuePlacement } from "@/domain/queue/QueuePlanner";
 import { createInitialState, reduceState } from "@/domain/session/SessionState";
 import type { PlaybackResult } from "@/domain/types";
 import type { QueueEntry } from "@kunai/storage";
+
+import { testDouble } from "../../../harness/test-double";
 
 let sleepSpy: ReturnType<typeof spyOn<typeof Bun, "sleep">> | null = null;
 
@@ -36,7 +39,7 @@ function eofResult(): PlaybackResult {
 }
 
 function makeQueueEntry(priority: number): QueueEntry {
-  return {
+  return testDouble<QueueEntry>({
     id: "q-1",
     title: "Next Show",
     titleId: "tmdb:99",
@@ -44,7 +47,7 @@ function makeQueueEntry(priority: number): QueueEntry {
     season: 1,
     episode: 2,
     priority,
-  } as QueueEntry;
+  });
 }
 
 function createHarness(options: {
@@ -71,7 +74,7 @@ function createHarness(options: {
   const dispatched: unknown[] = [];
   const diagnostics: string[] = [];
 
-  const container = {
+  const container = testDouble<Container>({
     stateManager: {
       getState: () => state,
       dispatch: (action: Parameters<typeof reduceState>[1]) => {
@@ -83,7 +86,7 @@ function createHarness(options: {
     },
     logger: { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} },
     config: {
-      quitNearEndBehavior: "auto-next",
+      quitNearEndBehavior: "continue",
       quitNearEndThresholdMode: "credits-or-90-percent",
       autoplayRecommendations: false,
     },
@@ -98,11 +101,12 @@ function createHarness(options: {
         return options.queueHead ?? undefined;
       },
       beginPlayback: (id: string) => ({
-        queueId: id,
-        startedAt: "2026-01-01T00:00:00.000Z",
+        queueEntryId: id,
+        titleId: options.queueHead?.titleId,
       }),
-      rollbackBeforeStart: (intent: unknown, failure: unknown) => {
+      rollbackBeforeStart: (intent, failure) => {
         rollbacks.push({ intent, failure });
+        return true;
       },
     },
     player: {
@@ -116,17 +120,10 @@ function createHarness(options: {
       consumePendingEpisodeSelection: () => null,
       consumePendingTitleSelection: () => null,
     },
-    presenceService: {
-      clearPlayback: async () => {},
-    },
-    recommendationService: {
-      getRecommendations: async () => [],
-    },
-    catalogScheduleService: undefined,
-  };
+  });
 
   const abortController = new AbortController();
-  const loop = {
+  const loop = testDouble<PlaybackLoopState>({
     context: {
       container,
       signal: abortController.signal,
@@ -141,7 +138,6 @@ function createHarness(options: {
         }
         return options.countdownResult ?? "continue";
       },
-      updateFeedback: () => {},
     },
     title: { id: "tmdb:1", name: "Current Show", type: "series" },
     run: {
@@ -149,7 +145,7 @@ function createHarness(options: {
         ...createPlaybackSessionState({ autoNextEnabled: true }),
         stopAfterCurrent: options.stopAfterCurrent ?? false,
       },
-      pendingStart: null,
+      pendingStart: startFromBeginning(),
     },
     episodePrefetch: {
       hasReadyFor: () => false,
@@ -157,19 +153,19 @@ function createHarness(options: {
         suspendedReason = reason;
       },
     },
-    navigatePlaybackEpisode: async (episode: unknown, opts: unknown) => {
+    navigatePlaybackEpisode: async (episode, opts) => {
       navigated.push({ episode, opts });
       return startFromBeginning();
     },
-  } as unknown as PlaybackLoopState;
+  });
 
-  const attempt = {
+  const attempt = testDouble<EpisodeAttempt>({
     currentEpisode: { season: 1, episode: 1 },
     resolvedProviderId: "vidlink",
     playbackIterationAbort: new AbortController(),
-  } as unknown as EpisodeAttempt;
+  });
 
-  const episodeContext = {
+  const episodeContext = testDouble<EpisodeContext>({
     episodeAvailability: {
       nextEpisode: { season: 1, episode: 2 },
       previousEpisode: null,
@@ -182,18 +178,18 @@ function createHarness(options: {
       episode,
       providerId,
     }),
-  } as unknown as EpisodeContext;
+  });
 
-  const ready = {
+  const ready = testDouble<ReadyEpisodeStream>({
     effectiveTiming: { current: null },
-  } as unknown as ReadyEpisodeStream;
+  });
 
-  const prefetch = {
-    handoffNextEpisodePrefetch: async (target: unknown) => {
+  const prefetch = testDouble<NextEpisodePrefetch>({
+    handoffNextEpisodePrefetch: async (target) => {
       handedOff.push(target);
     },
     prefetchedRecommendationItems: null,
-  } as unknown as NextEpisodePrefetch;
+  });
 
   return {
     loop,

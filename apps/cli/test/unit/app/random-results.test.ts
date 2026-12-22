@@ -10,6 +10,8 @@ import {
 } from "@/app/discover/random-results";
 import type { SearchResult } from "@/domain/types";
 
+import { testDouble } from "../../harness/test-double";
+
 const results: SearchResult[] = Array.from({ length: 6 }, (_, index) => ({
   id: String(index + 1),
   type: "series",
@@ -112,10 +114,10 @@ test("pickSurpriseCandidate prefers poster-backed picks", () => {
 });
 
 test("loadRandomResults and loadSurpriseResults report network failures with next steps", async () => {
-  const fakeContainer = {
+  const fakeContainer = testDouble<Parameters<typeof loadRandomResults>[0]>({
     stateManager: { getState: () => ({ mode: "series" }) },
     config: { discoverItemLimit: 12 },
-  } as unknown as Parameters<typeof loadRandomResults>[0];
+  });
   const failing = async () => {
     throw new Error("ENETUNREACH");
   };

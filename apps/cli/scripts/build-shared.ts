@@ -351,6 +351,24 @@ function bytecodeFor(triple: string, explicit: boolean | undefined): boolean {
   return bytecodeByDefault(triple);
 }
 
+/** `compile` as this repo sends it: `aot` and `trim` are Bun 1.5 flags its types do not list yet. */
+interface ReleaseCompileOptions {
+  readonly target: string;
+  readonly outfile: string;
+  readonly autoloadBunfig: boolean;
+  readonly autoloadDotenv: boolean;
+  readonly aot?: boolean;
+  readonly trim?: boolean;
+}
+
+/** Read the AOT and trim flags back from options `compileBinaryBuildOptions` built. */
+export function releaseCompileFlags(
+  options: BunBuildOptions,
+): Pick<ReleaseCompileOptions, "aot" | "trim"> {
+  // SAFETY: only compileBinaryBuildOptions fills `compile` here, always as ReleaseCompileOptions.
+  return options.compile as Pick<ReleaseCompileOptions, "aot" | "trim">;
+}
+
 /** Bun.build options for a single compiled binary target. */
 export function compileBinaryBuildOptions(
   root: string,
@@ -359,15 +377,15 @@ export function compileBinaryBuildOptions(
 ): BunBuildOptions {
   const aot = aotFor(target.triple, options.aot);
   const trim = trimFor(options.trim);
-  const compileOptions: Record<string, unknown> = {
+  const compileOptions: ReleaseCompileOptions = {
     target: target.triple,
     outfile: target.outfile,
     // `autoloadBunfig` must stay false: when true, compiled executables boot as the
     // Bun CLI (bun --version, bun upgrade, …) instead of running the entrypoint.
     autoloadBunfig: false,
     autoloadDotenv: false,
-    ...(aot ? { aot: true } : {}),
-    ...(trim ? { trim: true } : {}),
+    aot: aot || undefined,
+    trim: trim || undefined,
   };
   // SAFETY: target.triple is a validated ReleaseBinaryTarget triple; Bun's CompileTarget union is narrower than string.
   const base = {
