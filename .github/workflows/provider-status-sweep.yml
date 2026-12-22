@@ -1,9 +1,8 @@
 name: Provider status sweep
 
 # Daily upstream health check: resolves a known-good title through every
-# configured provider probe from the runner's network and commits the result
-# to apps/docs/lib/generated-provider-status.json, which the docs site's
-# provider-status page renders.
+# source in the roster from the runner's network and publishes the result as an
+# asset of the `provider-status` release, which the docs site's status page reads.
 #
 # Scheduled on purpose: upstream status is a property of the providers, not of
 # any PR, and the sweep needs real network time (up to ~4 min worst case).
@@ -16,7 +15,8 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write # commits the refreshed status JSON
+  contents: write # replaces the status asset on its release
+  issues: write # says so when this job breaks
 
 # One sweep at a time: a second run overlapping the first would race the
 # status-file commit, and the loser wastes a full provider-probe cycle.
@@ -67,5 +67,22 @@ jobs:
       - name: Format the observed status
         run: bun x oxfmt --write apps/docs/lib/generated-provider-status.json
 
-      - name: Commit the status file if it changed
+      - name: Publish the observed status
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash .github/scripts/publish-provider-status.sh
+
+      # This job once failed every day for a month and nobody noticed: the page
+      # simply kept its last date. One open issue at a time.
+      - name: Report a broken sweep
+        if: failure() && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title='The daily source check is failing'
+          open="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"$title\"" --json number --jq length)"
+          if [ "$open" -eq 0 ]; then
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" \
+              --body "The status page is no longer being updated. First failing run: $RUN_URL"
+          fi

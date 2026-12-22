@@ -7,7 +7,7 @@
  *
  * Safety invariants:
  * - Never disables every provider in any lane (anime / series / youtube).
- * - Preserves manual/curated priority order among healthy ("ok") providers and
+ * - Preserves manual/curated priority order among healthy providers and
  *   demotes dead/degraded providers behind them rather than bricking a lane.
  * - Enforces schema validation via `isValidProviderHotfixManifest` before writing.
  *
@@ -17,6 +17,7 @@
 
 import { readFileSync, writeFileSync } from "node:fs";
 
+import { DEFAULT_CONFIG } from "../packages/config/src/defaults";
 import {
   isValidProviderHotfixManifest,
   type ProviderHotfixEntry,
@@ -35,7 +36,7 @@ export interface GenerateHotfixManifestOptions {
   readonly revision: number;
   readonly nowMs?: number;
   readonly lifetimeDays?: number;
-  /** Disable providers whose status is explicitly "down" or "broken" when at least one sibling in the lane is healthy. */
+  /** Disable providers whose status is explicitly "down" or "dead" when at least one sibling in the lane is healthy. */
   readonly disableDownWhenSiblingOk?: boolean;
 }
 
@@ -64,17 +65,42 @@ export function parseObservedProviderStatusRows(raw: JsonValue): ObservedProvide
     if (!isJsonObject(item)) continue;
     const id = isJsonString(item.id) ? item.id.trim().toLowerCase() : "";
     const laneRaw = isJsonString(item.lane) ? item.lane.trim().toLowerCase() : "";
-    const status = isJsonString(item.status) ? item.status.trim().toLowerCase() : "unknown";
+    // The sweep's own field. Reading `status` here matched nothing it writes.
+    const status = isJsonString(item.effectiveStatus)
+      ? item.effectiveStatus.trim().toLowerCase()
+      : "unknown";
     if (!id || !isLane(laneRaw)) continue;
     rows.push({ id, lane: laneRaw, status });
   }
   return rows;
 }
 
+/**
+ * `blocked` keeps its place. It means the site refused GitHub's servers, which
+ * says nothing about people at home; demoting on it would bury sources that work.
+ */
 function statusRank(status: string): number {
-  if (status === "ok" || status === "healthy") return 0;
-  if (status === "degraded" || status === "blocked") return 1;
+  if (status === "healthy" || status === "blocked") return 0;
+  if (status === "degraded") return 1;
   return 2;
+}
+
+/** The sweep lists sources in roster order; people get the shipped priority. */
+function inShippedOrder(
+  rows: readonly ObservedProviderStatusRow[],
+): readonly ObservedProviderStatusRow[] {
+  const order = [
+    DEFAULT_CONFIG.provider,
+    ...DEFAULT_CONFIG.providerPriority,
+    DEFAULT_CONFIG.animeProvider,
+    ...DEFAULT_CONFIG.animeProviderPriority,
+    ...DEFAULT_CONFIG.youtubeProviderPriority,
+  ];
+  const place = (id: string) => {
+    const at = order.indexOf(id);
+    return at < 0 ? order.length : at;
+  };
+  return [...rows].sort((a, b) => place(a.id) - place(b.id));
 }
 
 interface MutableLaneBuckets {
@@ -113,12 +139,10 @@ export function buildHotfixManifestDraft(
   const providers: Record<string, ProviderHotfixEntry> = {};
   if (options.disableDownWhenSiblingOk) {
     for (const laneRows of [byLane.anime, byLane.series, byLane.youtube]) {
-      const hasHealthySibling = laneRows.some(
-        (row) => row.status === "ok" || row.status === "healthy",
-      );
+      const hasHealthySibling = laneRows.some((row) => row.status === "healthy");
       if (!hasHealthySibling) continue;
       for (const row of laneRows) {
-        if (row.status === "down" || row.status === "broken" || row.status === "dead") {
+        if (row.status === "down" || row.status === "dead") {
           providers[row.id] = { disabled: true };
         }
       }
@@ -182,7 +206,13 @@ export function runGenerateHotfixManifestCli(argv: readonly string[]): GenerateH
   }
 
   const raw = parseJsonValue(readFileSync(inPath, "utf8"));
-  const rows = parseObservedProviderStatusRows(raw);
+  const rows = inShippedOrder(parseObservedProviderStatusRows(raw));
+  if (rows.length === 0) {
+    return {
+      code: 1,
+      output: `No usable provider rows in ${inPath}; refusing to write an empty manifest.\n`,
+    };
+  }
   const manifest = buildHotfixManifestDraft({
     rows,
     revision,

@@ -24,7 +24,7 @@ Read the repo entry points:
   Before changing provider crypto, decoder constants, or AllManga/AllAnime parity logic, compare
   against the local ani-cli reference checkout documented in `CLAUDE.md`. Provider modules live in
   `packages/providers/src/*/direct.ts`; the production registry is wired in
-  `apps/cli/src/container/bootstrap-providers.ts`.
+  `packages/providers/src/roster.ts`.
 </Callout>
 
 ## Fork and setup
@@ -77,17 +77,17 @@ All three should pass before you open a PR. Run `bun run fmt` if formatting fail
 
 ## Project layout (quick map)
 
-| Path                                            | Purpose                                      |
-| ----------------------------------------------- | -------------------------------------------- |
-| `apps/cli/src/main.ts`                          | Canonical CLI entrypoint                     |
-| `apps/cli/src/app-shell/`                       | Ink shell, command bar, overlays             |
-| `apps/cli/src/container/bootstrap-providers.ts` | Production provider registry                 |
-| `packages/providers/`                           | Direct provider modules                      |
-| `packages/storage/`                             | SQLite history, cache, downloads             |
-| `apps/cli/test/unit/`                           | Unit tests                                   |
-| `apps/cli/test/integration/`                    | Integration tests                            |
-| `apps/cli/test/live/`                           | Opt-in live provider smokes                  |
-| `docs/`                                         | User and developer documentation (this site) |
+| Path                               | Purpose                                      |
+| ---------------------------------- | -------------------------------------------- |
+| `apps/cli/src/main.ts`             | Canonical CLI entrypoint                     |
+| `apps/cli/src/app-shell/`          | Ink shell, command bar, overlays             |
+| `packages/providers/src/roster.ts` | Production provider registry                 |
+| `packages/providers/`              | Direct provider modules                      |
+| `packages/storage/`                | SQLite history, cache, downloads             |
+| `apps/cli/test/unit/`              | Unit tests                                   |
+| `apps/cli/test/integration/`       | Integration tests                            |
+| `apps/cli/test/live/`              | Opt-in live provider smokes                  |
+| `docs/`                            | User and developer documentation (this site) |
 
 ## Running tests
 
@@ -187,7 +187,7 @@ Run `bun run build` for features that touch build-only paths or release packagin
 ### Provider PRs additionally
 
 - Note which live smoke you ran (if any).
-- Do not register candidate providers in `bootstrap-providers.ts` until they pass the quality gate.
+- Do not register candidate providers in `roster.ts` until they pass the quality gate.
 - Document temporary divergence from ani-cli parity in provider docs or plans when unavoidable.
 
 ### Docs PRs

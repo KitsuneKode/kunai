@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-11-24"
+lastReviewed: "2026-12-22T15:11:40Z"
 ---
 
 # Kunai — Glossary
@@ -165,9 +165,8 @@ Offline is a _source_, not a separate pipeline.
 ## Provider vs production provider
 
 A module existing under `packages/providers/src/` does **not** make it live.
-Production providers are exactly those returned by
-`loadProductionProviderModules()` in
-`apps/cli/src/container/bootstrap-providers.ts`. This is an `AGENTS.md`
+Production providers are exactly the entries of `PROVIDER_ROSTER` in
+`packages/providers/src/roster.ts`, loaded by `loadProductionProviderModules()`. This is an `AGENTS.md`
 non-negotiable.
 
 Treat anything else under `packages/providers/src/` as research until it appears

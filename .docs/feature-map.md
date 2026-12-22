@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-11-29T01:38:37Z"
+lastReviewed: "2026-12-22T15:11:40Z"
 ---
 
 # Feature Map
@@ -78,7 +78,7 @@ cli-args.ts → main.ts → container/ → app/bootstrap → app/session (Sessio
 
 | Feature                                      | Owned by                                                                                                                                                                                                                          | Docs                                                                                                   |
 | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Production registry                          | `apps/cli/src/container/bootstrap-providers.ts` — `loadProductionProviderModules()`                                                                                                                                               | [providers.md](./providers.md)                                                                         |
+| Production registry                          | `packages/providers/src/roster.ts` — `PROVIDER_ROSTER`; loaded by `loadProductionProviderModules()`                                                                                                                               | [providers.md](./providers.md)                                                                         |
 | CLI-side provider adapters                   | `apps/cli/src/services/providers/*` — `ProviderRegistry` (engine compat wrapper), priority, lanes, relay settings, request/result adapters                                                                                        | [providers.md](./providers.md)                                                                         |
 | Attempt timeline, failure classification     | `apps/cli/src/domain/provider/*` — pure classification of what a failed attempt means                                                                                                                                             | [debugging-map.md](./debugging-map.md)                                                                 |
 | Resolve engine, fallback, hedging            | `packages/core/src/provider-engine.ts`                                                                                                                                                                                            | [providers.md](./providers.md)                                                                         |

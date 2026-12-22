@@ -53,7 +53,7 @@ export type ProviderBootstrap = {
 };
 
 /**
- * The single production provider list. Exported so contract tests can prove the
+ * Loads the shipped roster (`@kunai/providers/roster`). Exported so contract tests can prove the
  * configured lane defaults are actually registered without building a second
  * registry that could drift from this one.
  */
@@ -63,72 +63,13 @@ export async function loadProductionProviderModules(
   // is what this returns when the argument is left out.
   userAddonModules: readonly CoreProviderModule[] = [],
 ): Promise<readonly CoreProviderModule[]> {
-  const [
-    { vidlinkProviderModule },
-    { vidrockProviderModule },
-    { rivestreamProviderModule },
-    { moanatvProviderModule },
-    { movyProviderModule },
-    { vidboltProviderModule },
-    { filesunProviderModule },
-    { allmangaProviderModule },
-    { hianimeProviderModule },
-    { animeggProviderModule },
-    { animeonsenProviderModule },
-    { kickassanimeProviderModule },
-    { miruroProviderModule },
-    { anilightProviderModule },
-    { anidapProviderModule },
-    { animeparadiseProviderModule },
-    { anizoneProviderModule },
-    { youtubeProviderModule },
-  ] = await Promise.all([
-    import("@kunai/providers/vidlink"),
-    import("@kunai/providers/vidrock"),
-    import("@kunai/providers/rivestream"),
-    import("@kunai/providers/moanatv"),
-    import("@kunai/providers/movy"),
-    import("@kunai/providers/vidbolt"),
-    import("@kunai/providers/filesun"),
-    import("@kunai/providers/allmanga"),
-    import("@kunai/providers/hianime"),
-    import("@kunai/providers/animegg"),
-    import("@kunai/providers/animeonsen"),
-    import("@kunai/providers/kickassanime"),
-    import("@kunai/providers/miruro"),
-    import("@kunai/providers/anilight"),
-    import("@kunai/providers/anidap"),
-    import("@kunai/providers/animeparadise"),
-    import("@kunai/providers/anizone"),
-    import("@kunai/providers/youtube"),
-  ]);
+  const { PROVIDER_ROSTER } = await import("@kunai/providers/roster");
+  const bundledModules = await Promise.all(PROVIDER_ROSTER.map((entry) => entry.load()));
 
   return orderProviderModulesByPriority(
-    [
-      vidlinkProviderModule,
-      vidrockProviderModule,
-      rivestreamProviderModule,
-      moanatvProviderModule,
-      movyProviderModule,
-      vidboltProviderModule,
-      filesunProviderModule,
-      hianimeProviderModule,
-      miruroProviderModule,
-      animeggProviderModule,
-      animeonsenProviderModule,
-      kickassanimeProviderModule,
-      anilightProviderModule,
-      anizoneProviderModule,
-      anidapProviderModule,
-      animeparadiseProviderModule,
-      // Registered, and last in the default anime order (revision 12). Stream
-      // resolution is CAPTCHA-blocked; the priority list is what places it.
-      allmangaProviderModule,
-      youtubeProviderModule,
-      // After the bundled providers: an addon the user has not placed in their
-      // provider order is a fallback, never the default.
-      ...userAddonModules,
-    ],
+    // Addons go last: one the user has not placed in their provider order is a
+    // fallback, never the default.
+    [...bundledModules, ...userAddonModules],
     providerPriority,
   );
 }

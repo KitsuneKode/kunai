@@ -73,6 +73,7 @@
     "test:live:discord": "bun -e \"await import('./test/live/discord-presence.smoke.ts')\"",
     "test:live:miruro": "bun test/live/miruro-demonslayer.smoke.ts",
     "test:live:matrix": "bun test/live/provider-matrix.smoke.ts",
+    "providers:check": "bun test/live/provider-check.ts",
     "test:live:release-signoff": "bun -e \"await import('./test/live/release-provider-signoff.smoke.ts')\"",
     "test:live:youtube": "bun -e \"await import('./test/live/youtube.smoke.ts')\"",
     "test:live:providers": "bun run test:live:vidlink && bun run test:live:moanatv && bun run test:live:movy && bun run test:live:rivestream && bun run test:live:vidrock && bun run test:live:hianime && bun run test:live:allanime && bun run test:live:animegg && bun run test:live:kickassanime && bun run test:live:miruro && bun run test:live:vidbolt && bun run test:live:filesun && bun run test:live:anilight && bun run test:live:animeonsen && bun run test:live:anidap && bun run test:live:animeparadise && bun run test:live:anizone && bun run test:live:youtube",

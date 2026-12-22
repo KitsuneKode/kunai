@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-11-28T14:41:44Z"
+lastReviewed: "2026-12-22T15:11:40Z"
 ---
 
 # Kunai — Runtime Architecture
@@ -79,7 +79,7 @@ Diagnostics note:
 
 ## Provider Model
 
-Active beta providers implement `CoreProviderModule` in `packages/providers/src/*/direct.ts` and are registered in `apps/cli/src/container/bootstrap-providers.ts` — `loadProductionProviderModules()` lazily imports each module, then `createProviderEngine({ modules: [...] })` builds the engine. The CLI `ProviderRegistry` is a compatibility wrapper over the engine.
+Active beta providers implement `CoreProviderModule` in `packages/providers/src/*/direct.ts` and are listed in `packages/providers/src/roster.ts` — `loadProductionProviderModules()` lazily imports each module, then `createProviderEngine({ modules: [...] })` builds the engine. The CLI `ProviderRegistry` is a compatibility wrapper over the engine.
 
 A module existing under `packages/providers/src/` does **not** make it a production provider; only membership in `loadProductionProviderModules()` does.
 
@@ -284,7 +284,7 @@ unimplemented pending a separately approved runtime proof.
 
 Production resolution is browserless by default:
 
-1. `apps/cli/src/container/bootstrap-providers.ts` (`loadProductionProviderModules()`) selects the registered provider modules.
+1. `packages/providers/src/roster.ts` (`PROVIDER_ROSTER`, loaded by `loadProductionProviderModules()`) selects the registered provider modules.
 2. `apps/cli/src/services/playback/PlaybackResolveService.ts` coordinates cache, inventory, health, and fallback policy.
 3. `packages/core` runs the bounded provider engine.
 4. `packages/providers/src/*/direct.ts` returns stream, subtitle, source, and trace facts.

@@ -41,7 +41,7 @@ Wire it to code that reads it, and make it possible to turn off again. Cover eve
 
 <important if="you are adding or changing a provider">
 
-- The live providers are exactly what `loadProductionProviderModules()` returns in `apps/cli/src/container/bootstrap-providers.ts`.
+- The live providers are exactly the entries of `PROVIDER_ROSTER` in `packages/providers/src/roster.ts`.
 - Episodes count from 1 in the UI. `isAnimeProvider: true` selects anime mode.
 - The relay carries metadata only, and its URL stays empty by default: a published binary can't be changed.
 - AllManga keys rotate about monthly. Run `bun run test:live:allmanga-crypto` and follow [.docs/provider-dossiers/allmanga.md](.docs/provider-dossiers/allmanga.md).

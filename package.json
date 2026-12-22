@@ -97,6 +97,7 @@
     "test:live:discord": "bun run --cwd apps/cli test:live:discord",
     "test:live:miruro": "bun run --cwd apps/cli test:live:miruro",
     "test:live:matrix": "bun run --cwd apps/cli test:live:matrix",
+    "providers:check": "bun run --cwd apps/cli providers:check",
     "test:live:vidlink": "bun run --cwd apps/cli test:live:vidlink",
     "test:live:release-signoff": "bun run --cwd apps/cli test:live:release-signoff",
     "test:live:youtube": "bun run --cwd apps/cli test:live:youtube",

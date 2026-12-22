@@ -1,6 +1,6 @@
 import {
   displayStatus,
-  providerStatus,
+  loadProviderStatus,
   type ProviderDisplayStatus,
   type ProviderSweepStatus,
 } from "@/lib/provider-status";
@@ -40,7 +40,8 @@ function checkedAgo(iso: string): string {
   return `${Math.round(hours / 24)}d ago`;
 }
 
-export function ProviderStatusBoard() {
+export async function ProviderStatusBoard() {
+  const providerStatus = await loadProviderStatus();
   const rows = [...providerStatus.providers].sort(
     (a, b) =>
       GROUP_ORDER[displayStatus(a.effectiveStatus)] -

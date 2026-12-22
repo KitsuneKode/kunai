@@ -143,7 +143,7 @@ test("aggregate waits for every job and evaluates failures without running after
 for (const [path, expected] of [
   ["apps/cli/src/main.ts", ["cli", "doc-coverage"]],
   ["docs/users/quickstart.mdx", ["docs"]],
-  ["apps/cli/src/container/bootstrap-providers.ts", ["cli", "docs", "doc-coverage"]],
+  ["packages/providers/src/roster.ts", ["cli", "docs", "doc-coverage"]],
   ["install.sh", ["installer"]],
   ["package.json", ["cli", "docs", "installer", "analytics"]],
   ["scripts/ci-ready.mjs", ["cli"]],
