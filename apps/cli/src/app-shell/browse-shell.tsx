@@ -2296,15 +2296,7 @@ export function BrowseShell<T>({
           </Box>
         ) : null}
 
-        {viewport.breakpoint === "blocked" ? (
-          <ResizeBlocker
-            columns={viewport.columns}
-            rows={viewport.rows}
-            minColumns={minColumns}
-            minRows={minRows}
-            message="Resize terminal to browse results"
-          />
-        ) : activeOverlay ? (
+        {activeOverlay ? (
           <OverlayPanel
             overlay={activeOverlay}
             width={innerWidth}

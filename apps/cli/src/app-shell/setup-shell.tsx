@@ -15,7 +15,7 @@ import {
 } from "@/domain/media/media-preferences";
 import type { AnalyticsPayload } from "@/services/analytics/usage-analytics-service";
 import type { CapabilitySnapshot } from "@/ui";
-import { Box, Text, useInput } from "ink";
+import { Text, useInput } from "ink";
 import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { ROOT_HORIZONTAL_PADDING } from "./layout-policy";
