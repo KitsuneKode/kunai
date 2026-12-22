@@ -419,7 +419,45 @@ export async function bootstrapPersistence(
       });
     },
   });
-  const config = await ConfigServiceImpl.load(configStore, credentialVault);
+  const anilistAuth = resolveAniListAuth();
+  const tmdbAuth = resolveTmdbAuth();
+  const syncAuthAvailability: SyncAuthAvailability = {
+    anilist: anilistAuth.availability,
+    tmdb: tmdbAuth.availability,
+  };
+
+  // Config vault hydration and sync adapter init read disjoint vault keys and
+  // each can spawn OS keychain/secret-tool subprocesses; run them in parallel
+  // so boot pays one round trip instead of two.
+  const syncBootstrap = (async () => {
+    await migrateSyncTokensToVault({ paths, vault: credentialVault });
+    const syncTokenStore = new SyncTokenStore(
+      paths,
+      credentialVault.backend === "file"
+        ? realSyncTokenFileIo
+        : vaultSyncTokenFileIo(credentialVault),
+    );
+    const anilistAdapter = new AniListAdapter(syncTokenStore, undefined, anilistAuth);
+    const tmdbAdapter = new TmdbAdapter(syncTokenStore, tmdbAuth.apiKey ?? "");
+    await initSyncAdapters([anilistAdapter, tmdbAdapter], (trackerId) => {
+      const message =
+        "Tracker credentials could not be read; stored data kept. Repair them, then reconnect.";
+      logger.warn(message, { trackerId });
+      diagnosticsService.record({
+        level: "warn",
+        category: "runtime",
+        operation: "sync.credentials.unavailable",
+        message,
+        context: { trackerId },
+      });
+    });
+    return { syncTokenStore, anilistAdapter, tmdbAdapter };
+  })();
+
+  const [config, { syncTokenStore, anilistAdapter, tmdbAdapter }] = await Promise.all([
+    ConfigServiceImpl.load(configStore, credentialVault),
+    syncBootstrap,
+  ]);
   // Read live per request, so a key saved in settings applies without a restart.
   setTmdbUserKeySource(() => config.tmdbApiKey);
 
@@ -437,34 +475,6 @@ export async function bootstrapPersistence(
   // Auth is resolved once, here, and injected. Adapters and settings then read
   // the same decision instead of each interpreting the environment, which is
   // how a Connect button comes to be offered for a flow that cannot start.
-  const anilistAuth = resolveAniListAuth();
-  const tmdbAuth = resolveTmdbAuth();
-  const syncAuthAvailability: SyncAuthAvailability = {
-    anilist: anilistAuth.availability,
-    tmdb: tmdbAuth.availability,
-  };
-
-  await migrateSyncTokensToVault({ paths, vault: credentialVault });
-  const syncTokenStore = new SyncTokenStore(
-    paths,
-    credentialVault.backend === "file"
-      ? realSyncTokenFileIo
-      : vaultSyncTokenFileIo(credentialVault),
-  );
-  const anilistAdapter = new AniListAdapter(syncTokenStore, undefined, anilistAuth);
-  const tmdbAdapter = new TmdbAdapter(syncTokenStore, tmdbAuth.apiKey ?? "");
-  await initSyncAdapters([anilistAdapter, tmdbAdapter], (trackerId) => {
-    const message =
-      "Tracker credentials could not be read; stored data kept. Repair them, then reconnect.";
-    logger.warn(message, { trackerId });
-    diagnosticsService.record({
-      level: "warn",
-      category: "runtime",
-      operation: "sync.credentials.unavailable",
-      message,
-      context: { trackerId },
-    });
-  });
   const syncService = new SyncService({
     adapters: [anilistAdapter, tmdbAdapter],
     outbox: new SyncOutboxRepository(dataDb),
