@@ -149,7 +149,7 @@ export function letKannaRoam(host: KannaRoamerHost): KannaRoamer {
     }
     keeper.send({ type: "arrive", ledge: ledge.id, x });
     keeper.resume();
-    void painter.warm(["sit", "idle", "walk", "run"], keeper.state().facing);
+    void painter.warm(["sit", "idle", "happy", "walk", "run"], keeper.state().facing);
   }
 
   /**
