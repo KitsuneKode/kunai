@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-22"
+lastReviewed: "2026-12-22T17:30:27Z"
 ---
 
 # AniZone Provider Dossier
@@ -27,9 +27,9 @@ lastReviewed: "2026-12-22"
 
 - **Root causes found:**
   1. AniZone stores apostrophes as ASCII backticks (e.g. ``Frieren: Beyond Journey`s End``), and `/anime?search=` returns `[]` for ASCII apostrophe queries.
-  2. `locateAnizoneShow` only searched `title.title`, never retrying `title.aliases` or a colon prefix (`"Frieren"` for `"Frieren: Beyond Journey's End"`). `apps/cli` does not currently populate `TitleIdentity.aliases` from `TitleInfo.altNames`, so `"Black Clover Season 2"` still cannot match AniZone's `"Black Clover 2nd Season"` without upstream alias forwarding.
+  2. `locateAnizoneShow` only searched `title.title`, never retrying `title.aliases` or a colon prefix (`"Frieren"` for `"Frieren: Beyond Journey's End"`). The CLI now forwards a title's other names (`titleToCoreIdentity`), which is what lets a season listed under a different spelling match.
 - **Fix:** Normalized word-internal backticks to `'` in `site.ts` and updated `locateAnizoneShow` to try up to 3 distinct queries (`title.title`, `title.aliases`, and colon prefix when `>= 3` chars), keeping strict `matchProviderCatalogTitle` matching.
-- **5-title matrix:** 4/5 played on `seiryuu.vid-cdn.xyz`: One Piece E1100 (`6.7 s` resolve / `6.2 s` mpv, 1431 s, 1920x1080 PNG verified), Cowboy Bebop E1 (`3.2 s` / `17.7 s`, 1483 s), Your Name. (`2.7 s` / `6.0 s`, 6388 s), Frieren E1 dub (`6.6 s` / `13.0 s`, 1560 s, `en`). Black Clover S2 E1 missed only because `TitleIdentity.aliases` is not populated from CLI `altNames`; searching `"Black Clover 2nd Season"` directly returns `pplul9jk`.
+- **5-title matrix:** 4/5 played on `seiryuu.vid-cdn.xyz`: One Piece E1100 (`6.7 s` resolve / `6.2 s` mpv, 1431 s, 1920x1080 PNG verified), Cowboy Bebop E1 (`3.2 s` / `17.7 s`, 1483 s), Your Name. (`2.7 s` / `6.0 s`, 6388 s), Frieren E1 dub (`6.6 s` / `13.0 s`, 1560 s, `en`). Black Clover S2 E1 missed because the CLI did not forward aliases at the time of the run; searching `"Black Clover 2nd Season"` directly returns `pplul9jk`.
 
 ## Live Measurement (2026-12-22)
 
