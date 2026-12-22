@@ -90,8 +90,8 @@ export function parseSignedSourcePackManifest(
     return null;
   }
   const ids = sources.filter(
-    (id) => isJsonString(id) && /^[a-z0-9][a-z0-9-]{0,39}$/.test(id),
-  ) as string[];
+    (id): id is string => isJsonString(id) && /^[a-z0-9][a-z0-9-]{0,39}$/.test(id),
+  );
   if (ids.length === 0 || ids.length !== sources.length) return null;
   return {
     signature: raw.signature,

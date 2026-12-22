@@ -72,7 +72,7 @@ export async function runSourcePack(
     },
   };
   new Function("kunaiHost", "Bun", code)(host, PACK_BUN_APIS);
-  // `provide` runs inside the pack, which the compiler cannot see.
+  // SAFETY: `provide` ran inside the pack, where the compiler cannot see the assignment.
   const provided = load as (() => Promise<readonly CoreProviderModule[]>) | null;
   if (!provided) throw new Error("the pack has no sources");
   const modules = await provided();
@@ -81,7 +81,7 @@ export async function runSourcePack(
     throw new Error(`the pack holds ${found.join(", ")}, not ${expectedIds.join(", ")}`);
   }
   for (const module of modules) {
-    if (module.manifest?.id !== module.providerId || typeof module.resolve !== "function") {
+    if (module.manifest?.id !== module.providerId || !(module.resolve instanceof Function)) {
       throw new Error(`${module.providerId} is not a usable source`);
     }
   }

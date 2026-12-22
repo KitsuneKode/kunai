@@ -7,16 +7,15 @@
  * Installed apps keep running packs built years later. Never change what an
  * existing key holds; add a new key instead.
  */
-const registry: Record<symbol, unknown> = globalThis;
 
 /** One mutable object per `key`, whichever copy asks for it first. */
 export function sharedAcrossCopies<T extends object>(key: string, create: () => T): T {
   const symbol = Symbol.for(`kunai.shared.${key}`);
-  // SAFETY: only this function writes the symbol, always with the T its key stands for.
-  const existing = registry[symbol] as T | undefined;
+  // Only this function writes the symbol, always with the T its key stands for.
+  const existing: T | undefined = Object.getOwnPropertyDescriptor(globalThis, symbol)?.value;
   if (existing) return existing;
   const created = create();
-  registry[symbol] = created;
+  Object.defineProperty(globalThis, symbol, { value: created });
   return created;
 }
 
@@ -29,7 +28,7 @@ export function recognizeAcrossCopies(
 ): void {
   Object.defineProperty(errorClass.prototype, ERROR_KIND, { value: kind });
   Object.defineProperty(errorClass, Symbol.hasInstance, {
-    value(this: unknown, value: unknown): boolean {
+    value(this: Function, value: Error | null | undefined): boolean {
       // A subclass inherits this method but did not register a kind of its own.
       if (this !== errorClass) return Function.prototype[Symbol.hasInstance].call(this, value);
       if (!(value instanceof Error)) return false;

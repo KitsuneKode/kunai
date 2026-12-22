@@ -121,3 +121,14 @@ export function normalizeModePatch(partial: Partial<KitsuneConfig>): Partial<Kit
     ...(partial.mpvHwdec !== undefined ? { mpvHwdec: normalizeMpvHwdec(partial.mpvHwdec) } : null),
   };
 }
+
+export function normalizeVideasyAppId<T>(
+  value: T,
+  sessionToken = "",
+): KitsuneConfig["videasyAppId"] {
+  const appId = typeof value === "string" ? value.trim() : "";
+  // Legacy persisted default before Cineplay became primary. Without a paired vidking.net
+  // session token, the vidking app id resolves embed-tier HLS that stalls in mpv.
+  if (appId === "vidking" && normalizeOptionalSecret(sessionToken)) return "vidking";
+  return "bc-frontend";
+}

@@ -191,7 +191,7 @@ export async function runProvidersCommand(options: RunProvidersCommandOptions): 
     const sourcePack = {
       status: pack.status,
       revision: activeSourcePack(packs)?.revision ?? null,
-      ...(pack.status === "failed" ? { reason: pack.reason } : {}),
+      reason: pack.status === "failed" ? pack.reason : undefined,
     };
     if (!options.json) {
       if (pack.status === "updated") write("Updated the sources.\n");

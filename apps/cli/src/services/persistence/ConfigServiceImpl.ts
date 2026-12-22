@@ -52,6 +52,7 @@ import {
   normalizeRunwayTarget,
   normalizeStartupPriority,
   normalizeStringList,
+  normalizeVideasyAppId,
   normalizeVideasySessionExpiresAt,
   isExpiredVideasySession,
 } from "./config-scalar-normalizers";
@@ -969,6 +970,10 @@ export class ConfigServiceImpl implements ConfigService {
     return this.config.providerDns;
   }
 
+  get sourceUpdates(): boolean {
+    return this.config.sourceUpdates;
+  }
+
   get player(): KitsuneConfig["player"] {
     return this.config.player;
   }
@@ -1425,14 +1430,6 @@ function shouldPersistVideasyAppIdMigration(
     !normalizeOptionalSecret(loaded.videasySessionToken) &&
     normalized.videasyAppId === "bc-frontend"
   );
-}
-
-function normalizeVideasyAppId<T>(value: T, sessionToken = ""): KitsuneConfig["videasyAppId"] {
-  const appId = typeof value === "string" ? value.trim() : "";
-  // Legacy persisted default before Cineplay became primary. Without a paired vidking.net
-  // session token, the vidking app id resolves embed-tier HLS that stalls in mpv.
-  if (appId === "vidking" && normalizeOptionalSecret(sessionToken)) return "vidking";
-  return "bc-frontend";
 }
 
 /** An update split into what to persist and which launch-flag fields stay overridden. */
