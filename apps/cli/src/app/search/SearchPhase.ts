@@ -1,8 +1,5 @@
 // =============================================================================
-// Search Phase
-//
-// Handles search input → results → title selection.
-// Returns the selected title or cancellation/quit signals.
+// Search Phase — handles search input → results → title selection.
 // =============================================================================
 
 import {
@@ -26,6 +23,8 @@ import {
   prepareReplayTitleForProvider,
   continueTitleFromHistorySelection,
 } from "@/app/bootstrap/launch-entry";
+import { loadDiscoverResults } from "@/app/discover/discover-results";
+import { describeTrendingSource, loadDiscoverySection } from "@/app/discover/discovery-lists";
 import { buildBrowseInitialResults } from "@/app/search/browse-initial-results";
 import { browseLibraryFilterAvailability } from "@/app/search/browse-local-filter-facts";
 import {
@@ -59,7 +58,6 @@ import {
 import {
   isCalendarStartupRoute,
   shouldDeferBrowseIdleContext,
-  type CalendarStartupRoute,
   type SearchStartupRoute,
 } from "@/app/search/search-startup-policy";
 import { loadLocalSuggestionCorpus, toCatalogSuggestions } from "@/app/search/search-suggestions";
