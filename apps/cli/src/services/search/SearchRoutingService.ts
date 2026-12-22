@@ -16,6 +16,7 @@ import { searchWikidataTmdbTitles } from "@/services/catalog/wikidata-search";
 import type { ProviderRegistry } from "@/services/providers/ProviderRegistry";
 
 import { enrichAnimeSearchResultsWithAniList } from "./anime-metadata";
+import { askInTurn } from "./ask-in-turn";
 import type { SearchRegistry } from "./SearchRegistry";
 
 export type SearchRoutingContext = {
@@ -230,31 +231,29 @@ export async function searchTitles(
         ),
     ];
 
-    for (const candidate of laneCandidates) {
-      if (!candidate.search) continue;
-      let results: readonly SearchResult[] | null | undefined;
-      try {
-        results = await candidate.search(
+    const { won, failures } = await askInTurn(
+      laneCandidates.filter((candidate) => candidate.search),
+      async (candidate, signal) =>
+        candidate.search?.(
           query,
           {
             audioPreference: context.animeLanguageProfile.audio,
             subtitlePreference: context.animeLanguageProfile.subtitle,
           },
-          context.signal,
-        );
-      } catch (error) {
-        if (context.signal?.aborted) throw error;
-        providerSearchFailures.push({
-          providerId: candidate.metadata.id,
-          message: error instanceof Error ? error.message : String(error),
-        });
-        continue;
-      }
+          signal,
+        ),
+      { signal: context.signal },
+    );
+    for (const { candidate, error } of failures)
+      providerSearchFailures.push({
+        providerId: candidate.metadata.id,
+        message: error instanceof Error ? error.message : String(error),
+      });
 
-      // An honest empty answer is a catalog verdict, not an outage — hand the
-      // query to the registry catalog exactly as before.
-      if (!results || results.length === 0) break;
-
+    // An honest empty answer is a catalog verdict, not an outage — hand the
+    // query to the registry catalog exactly as before.
+    if (won && won.results.length > 0) {
+      const { candidate, results } = won;
       const normalized = results.map(normalizeProviderSearchResult);
 
       // Skip AniList enrichment when provider already supplied rich metadata.
