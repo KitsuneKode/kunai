@@ -1,0 +1,99 @@
+import { describe, expect, test } from "bun:test";
+
+import type { ProviderResolveInput, ProviderRuntimeContext } from "@kunai/types";
+
+import { cineruvProviderModule } from "../src/cineruv/direct";
+import fixture from "./fixtures/cineruv/stream-movie.json";
+
+const INPUT: ProviderResolveInput = {
+  title: { id: "tmdb:550", kind: "movie", title: "Fight Club", year: 1999, tmdbId: "550" },
+  episode: { season: 1, episode: 1 },
+  mediaKind: "movie",
+  intent: "play",
+  allowedRuntimes: ["direct-http"],
+};
+
+const PLAYLIST = "#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:6.0,\nseg-1.ts\n";
+const SEGMENT = new Uint8Array(2048);
+
+function contextWith(
+  handler?: (url: string, init?: RequestInit) => Response | undefined,
+): ProviderRuntimeContext {
+  return {
+    providerId: "cineruv",
+    now: () => "2026-12-22T00:00:00.000Z",
+    fetch: {
+      runtime: "direct-http",
+      fetch: async (url: string | URL | Request, init?: RequestInit) => {
+        const href = url instanceof Request ? url.url : url.toString();
+        const override = handler?.(href, init);
+        if (override) return override;
+        if (href.startsWith("https://api.cineruv.website/api/stream")) {
+          return Response.json(fixture);
+        }
+        if (href.includes("/api/proxy/master.m3u8")) {
+          return new Response(PLAYLIST, {
+            status: 200,
+            headers: { "content-type": "application/vnd.apple.mpegurl" },
+          });
+        }
+        if (href.endsWith("/seg-1.ts")) {
+          return new Response(SEGMENT, {
+            status: 206,
+            headers: { "content-type": "video/mp2t", "content-range": "bytes 0-2047/2048" },
+          });
+        }
+        return new Response("miss", { status: 404 });
+      },
+    },
+  };
+}
+
+describe("Cineruv direct resolver", () => {
+  test("resolves movie streams, filters vidrock duplicates, and keeps verified subtitles", async () => {
+    const result = await cineruvProviderModule.resolve(INPUT, contextWith());
+
+    expect(result.status).toBe("resolved");
+    expect(result.streamReachabilityVerified).toBe(true);
+    expect(result.streams.some((s) => s.sourceId?.includes("vidrock"))).toBe(false);
+    expect(result.streams.map((s) => s.qualityLabel)).toContain("2160p");
+    expect(result.streams.map((s) => s.qualityLabel)).toContain("1080p");
+    expect(result.subtitles).toHaveLength(1);
+    expect(result.subtitles[0]?.language).toBe("en");
+  });
+
+  test("addresses TV episodes with season and episode query params", async () => {
+    const seen: string[] = [];
+    const result = await cineruvProviderModule.resolve(
+      {
+        title: { id: "tmdb:1396", kind: "series", title: "Breaking Bad", tmdbId: "1396" },
+        episode: { season: 2, episode: 4 },
+        mediaKind: "series",
+        intent: "play",
+        allowedRuntimes: ["direct-http"],
+      },
+      contextWith((url) => {
+        seen.push(url);
+        return undefined;
+      }),
+    );
+
+    expect(result.status).toBe("resolved");
+    const streamUrl = new URL(seen.find((u) => u.includes("/api/stream")) ?? "");
+    expect(streamUrl.searchParams.get("type")).toBe("tv");
+    expect(streamUrl.searchParams.get("season")).toBe("2");
+    expect(streamUrl.searchParams.get("episode")).toBe("4");
+  });
+
+  test("fails closed when every media segment refuses", async () => {
+    const result = await cineruvProviderModule.resolve(
+      INPUT,
+      contextWith((url) =>
+        url.endsWith("/seg-1.ts") ? new Response("forbidden", { status: 403 }) : undefined,
+      ),
+    );
+
+    expect(result.status).not.toBe("resolved");
+    expect(result.streams).toEqual([]);
+  });
+});

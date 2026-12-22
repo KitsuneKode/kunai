@@ -157,9 +157,9 @@ describe("docs codegen drift", () => {
     expect(activeEnd).toBeGreaterThan(activeStart);
     expect(activeSection).not.toContain("| AniDB");
     expect(content).toContain(
-      '`animeProviderPriority: ["hianime", "kickassanime", "animegg", "animeonsen", "anidap", "animeparadise", "allanime", "miruro"]`',
+      '`animeProviderPriority: ["anizone", "hianime", "anidap", "kickassanime", "animegg", "allanime", "miruro"]`',
     );
-    expect(content).toContain("provider-defaults revision 16");
+    expect(content).toContain("provider-defaults revision 19");
   });
 
   test("command count matches registry parse", () => {

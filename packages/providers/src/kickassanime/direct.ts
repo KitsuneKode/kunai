@@ -257,8 +257,13 @@ export function selectKaaAudio(
     };
   }
   // `--alang=orig` resolves to whichever track the manifest marks DEFAULT, so
-  // that track is what a sub actually plays — not necessarily Japanese.
-  const fallback = renditions.find((track) => track.isDefault) ?? renditions[0];
+  // that track is what a sub actually plays — not necessarily Japanese. When no
+  // track is marked DEFAULT (e.g. Cowboy Bebop lists English before Japanese
+  // with neither flagged), prefer the original Japanese track for sub.
+  const fallback =
+    renditions.find((track) => track.isDefault) ??
+    renditions.find((track) => /^ja/i.test(track.language ?? "")) ??
+    renditions[0];
   const language = normalizeIsoLanguageCode(fallback?.language) ?? "ja";
   return {
     presentation: "sub",
@@ -319,6 +324,9 @@ export function resolveKaaSlug(title: TitleIdentity): string | null {
 
 const KAA_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*-[0-9a-f]{4}$/;
 
+/** A title nobody lists must fail quickly, whatever the number of its other names. */
+const MAX_TITLE_SEARCHES = 3;
+
 function titleKey(value: string): string {
   return (
     value
@@ -340,13 +348,17 @@ function titleKey(value: string): string {
  */
 export function matchKaaShow(
   rows: readonly KaaSearchResult[],
-  title: { readonly title: TitleIdentity["title"]; readonly year?: number | string },
+  title: {
+    readonly title: TitleIdentity["title"];
+    readonly aliases?: TitleIdentity["aliases"];
+    readonly year?: number | string;
+  },
 ): string | null {
-  const wanted = titleKey(title.title);
-  if (!wanted) return null;
+  const wanted = new Set([title.title, ...(title.aliases ?? [])].map(titleKey).filter(Boolean));
+  if (wanted.size === 0) return null;
   const hits = rows.filter((row) => {
     const names = [row.title, row.englishTitle].flatMap((name) => (name ? [titleKey(name)] : []));
-    if (!names.includes(wanted)) return false;
+    if (!names.some((name) => wanted.has(name))) return false;
     return (
       title.year === undefined || row.year === undefined || String(row.year) === String(title.year)
     );
@@ -374,12 +386,19 @@ async function locateKaaShow(
   const remembered = bridgeKey ? context.titleBridge?.get(bridgeKey) : undefined;
   if (remembered && KAA_SLUG_PATTERN.test(remembered)) return remembered;
 
-  const query = title.title.trim();
-  if (!query) return null;
-  const rows = parseKaaSearchResults(
-    await fetchJson(context, "/api/fsearch", { method: "POST", body: { query, page: 1 } }),
+  // The site's search takes a name literally: a curly apostrophe finds nothing,
+  // and some shows only surface under their romaji name.
+  const queries = [title.title, ...(title.aliases ?? [])].map((name) =>
+    name.replace(/[\u2018\u2019`]/g, "'").trim(),
   );
-  const slug = matchKaaShow(rows, title);
+  let slug: string | null = null;
+  for (const query of [...new Set(queries)].filter(Boolean).slice(0, MAX_TITLE_SEARCHES)) {
+    const rows = parseKaaSearchResults(
+      await fetchJson(context, "/api/fsearch", { method: "POST", body: { query, page: 1 } }),
+    );
+    slug = matchKaaShow(rows, title);
+    if (slug) break;
+  }
   if (!slug) return null;
   if (bridgeKey) context.titleBridge?.set({ ...bridgeKey, nativeId: slug });
   emitTraceEvent(events, context, {
@@ -543,7 +562,7 @@ export const kickassanimeProviderModule: CoreProviderModule = {
             : parseKaaEpisodePage(
                 await fetchJson(
                   context,
-                  `/api/show/${slug}/episodes?ep=${pageNumber}&lang=${locale}`,
+                  `/api/show/${slug}/episodes?page=${pageNumber}&lang=${locale}`,
                 ),
               );
         const hit = page.episodes.find((row) => row.number === episode);

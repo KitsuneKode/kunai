@@ -8,6 +8,7 @@ import type {
 
 import {
   clearVidlinkEncDecCacheForTest,
+  mergeVidlinkStreamHeaders,
   parseVidlinkRetryAfterMs,
   resolveVidlinkDirect,
   setVidlinkRetrySleepForTest,
@@ -553,5 +554,41 @@ describe("vidlink 429 backoff", () => {
     } finally {
       setVidlinkRetrySleepForTest(null);
     }
+  });
+});
+
+describe("mergeVidlinkStreamHeaders", () => {
+  test("upstream title-case headers override lowercase defaults without duplicates", () => {
+    const merged = mergeVidlinkStreamHeaders({
+      playlistHeaders: {
+        Cookie: COOKIE,
+        Referer: "https://cdn-referer.example/",
+        Origin: "https://cdn-referer.example",
+      },
+      headers: {
+        "User-Agent": "CustomUA/1.0",
+      },
+    });
+
+    expect(merged).toEqual({
+      Referer: "https://cdn-referer.example/",
+      Origin: "https://cdn-referer.example",
+      "User-Agent": "CustomUA/1.0",
+      Cookie: COOKIE,
+    });
+    expect("referer" in merged).toBe(false);
+    expect("origin" in merged).toBe(false);
+    expect("user-agent" in merged).toBe(false);
+  });
+
+  test("stream.headers overrides playlistHeaders case-insensitively", () => {
+    const merged = mergeVidlinkStreamHeaders({
+      playlistHeaders: { Referer: "https://playlist.example/", Cookie: COOKIE },
+      headers: { referer: "https://override.example/" },
+    });
+
+    expect(merged.referer).toBe("https://override.example/");
+    expect("Referer" in merged).toBe(false);
+    expect(merged.Cookie).toBe(COOKIE);
   });
 });

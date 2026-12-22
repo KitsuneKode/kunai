@@ -18,6 +18,7 @@ import {
   type MultiSourceStreamInput,
   type MultiSourceSubtitleInput,
 } from "../shared/multi-source-resolver";
+import { TTLCache } from "../shared/provider-cache";
 import {
   episodeNumberFromProviderIdentity,
   selectProviderEpisodeNumber,
@@ -33,7 +34,26 @@ export { ANILIGHT_PROVIDER_ID };
 const API_BASE = "https://api.anilight.live/api";
 const SITE_ORIGIN = "https://anilight.live";
 const FETCH_TIMEOUT_MS = 20_000;
+const WATCH_CACHE_TTL_MS = 5 * 60_000;
+const WATCH_CACHE_MAX_ENTRIES = 64;
 const USER_AGENT = CHROME_137_USER_AGENT;
+
+const watchCacheByContext = new WeakMap<
+  ProviderRuntimeContext,
+  TTLCache<string, AniLightWatchPayload>
+>();
+
+function watchCacheFor(context: ProviderRuntimeContext): TTLCache<string, AniLightWatchPayload> {
+  let cache = watchCacheByContext.get(context);
+  if (!cache) {
+    cache = new TTLCache<string, AniLightWatchPayload>(WATCH_CACHE_TTL_MS, {
+      maxEntries: WATCH_CACHE_MAX_ENTRIES,
+      now: () => Date.parse(context.now()) || Date.now(),
+    });
+    watchCacheByContext.set(context, cache);
+  }
+  return cache;
+}
 
 type AniLightTitle = {
   readonly romaji?: string;
@@ -129,7 +149,7 @@ async function checkExists(
   context: ProviderRuntimeContext,
 ): Promise<string | null> {
   const data = await fetchJson<{ exists?: boolean; slug?: string }>(
-    context,
+    playerNetworkContext(context),
     `${API_BASE}/anime/check-exists?anilistId=${encodeURIComponent(anilistId)}`,
     "anilist lookup",
   );
@@ -138,7 +158,7 @@ async function checkExists(
 
 async function searchRows(query: string, context: ProviderRuntimeContext) {
   const rows = await fetchJson<readonly AniLightAnimeRow[]>(
-    context,
+    playerNetworkContext(context),
     `${API_BASE}/search?q=${encodeURIComponent(query)}&hideAdult=true`,
     "search",
   );
@@ -200,13 +220,18 @@ async function fetchWatch(
   slug: string,
   context: ProviderRuntimeContext,
 ): Promise<AniLightWatchPayload | null> {
+  const cache = watchCacheFor(context);
+  const cached = cache.get(slug);
+  if (cached) return cached;
   const body = await fetchJson<unknown>(
-    context,
+    playerNetworkContext(context),
     `${API_BASE}/watch/${encodeURIComponent(slug)}`,
     "episode catalog",
   );
   const parsed = aniLightWatchPayloadSchema.safeParse(body);
-  return parsed.success ? parsed.data : null;
+  if (!parsed.success) return null;
+  cache.set(slug, parsed.data);
+  return parsed.data;
 }
 
 function playerNetworkContext(context: ProviderRuntimeContext): ProviderRuntimeContext {

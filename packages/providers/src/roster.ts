@@ -42,14 +42,14 @@ export const PROVIDER_ROSTER = [
     load: async () => (await import("./movy/direct")).movyProviderModule,
   },
   {
-    id: "vidbolt",
+    id: "cineruv",
     lane: "series",
-    load: async () => (await import("./vidbolt/direct")).vidboltProviderModule,
+    load: async () => (await import("./cineruv/direct")).cineruvProviderModule,
   },
   {
-    id: "filesun",
+    id: "modiplay",
     lane: "series",
-    load: async () => (await import("./filesun/direct")).filesunProviderModule,
+    load: async () => (await import("./modiplay/direct")).modiplayProviderModule,
   },
   {
     id: "hianime",
@@ -65,11 +65,6 @@ export const PROVIDER_ROSTER = [
     id: "animegg",
     lane: "anime",
     load: async () => (await import("./animegg/direct")).animeggProviderModule,
-  },
-  {
-    id: "animeonsen",
-    lane: "anime",
-    load: async () => (await import("./animeonsen/direct")).animeonsenProviderModule,
   },
   {
     id: "kickassanime",
@@ -90,11 +85,6 @@ export const PROVIDER_ROSTER = [
     id: "anidap",
     lane: "anime",
     load: async () => (await import("./anidap/direct")).anidapProviderModule,
-  },
-  {
-    id: "animeparadise",
-    lane: "anime",
-    load: async () => (await import("./animeparadise/direct")).animeparadiseProviderModule,
   },
   // AllAnime is the upstream; "allmanga" is only the directory name.
   {

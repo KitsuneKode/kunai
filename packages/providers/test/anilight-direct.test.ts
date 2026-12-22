@@ -144,6 +144,38 @@ describe("AniLight direct resolver", () => {
     expect(probeUrls.some((url) => url.includes("/sources/session"))).toBe(true);
     expect(probeUrls.some((url) => url.includes("/sources?"))).toBe(true);
     expect(metadataUrls.some((url) => url.includes("/sources/session"))).toBe(false);
+    expect(probeUrls.some((url) => url.includes("/anime/check-exists"))).toBe(true);
+    expect(probeUrls.some((url) => url.includes("/watch/sousou-no-frieren"))).toBe(true);
+  });
+
+  test("caches watch episode payloads per context across listEpisodes and resolve", async () => {
+    let watchFetches = 0;
+    const ctx = contextReturning((url) => {
+      if (url.includes("/anime/check-exists")) return Response.json(fixture.checkExists);
+      if (url.includes("/sources/session")) return Response.json(fixture.session);
+      if (url.includes("/watch/sousou-no-frieren")) {
+        watchFetches += 1;
+        return Response.json(fixture.watch);
+      }
+      if (url.includes("/sources?") && url.includes("backup=true")) {
+        return Response.json({ ...fixture.sources, sources: [], tracks: [] });
+      }
+      if (url.includes("/sources?")) return Response.json(fixture.sources);
+      if (url.startsWith("https://media.satella.buzz/e/")) {
+        return new Response(new Uint8Array(2048), {
+          status: 206,
+          headers: { "content-type": "video/mp4", "content-range": "bytes 0-2047/352648456" },
+        });
+      }
+      return new Response("fixture miss", { status: 404 });
+    });
+
+    const episodes = await anilightProviderModule.listEpisodes?.({ title: INPUT.title }, ctx);
+    const resolved = await anilightProviderModule.resolve(INPUT, ctx);
+
+    expect(episodes?.length).toBeGreaterThan(0);
+    expect(resolved.status).toBe("resolved");
+    expect(watchFetches).toBe(1);
   });
 
   test("fails closed when the requested dub is unavailable", async () => {

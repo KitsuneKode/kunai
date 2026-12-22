@@ -109,21 +109,6 @@ const ALLMANGA_ONE_PIECE: ProviderResolveInput = {
   episode: { season: 1, episode: 1 },
 };
 
-const FRIEREN_ANILIST: ProviderResolveInput = {
-  allowedRuntimes: ["direct-http"],
-  intent: "play",
-  mediaKind: "anime",
-  title: {
-    id: "anilist:154587",
-    kind: "anime",
-    title: "Frieren: Beyond Journey's End",
-    year: 2023,
-    anilistId: "154587",
-    aliases: ["Sousou no Frieren"],
-  },
-  episode: { season: 1, episode: 1 },
-};
-
 const YOUTUBE_INPUT: ProviderResolveInput = {
   allowedRuntimes: ["direct-http"],
   intent: "play",
@@ -152,12 +137,7 @@ const LANE_FIXTURE = {
 
 /** Sources whose catalogue does not answer the lane's usual title. */
 const OWN_FIXTURE: Readonly<Record<string, ProviderResolveInput>> = {
-  // Looked up by title and year, so the shared film gains its year.
-  filesun: { ...MOVIE_INPUT, title: { ...MOVIE_INPUT.title, year: 1999 } },
   allanime: ALLMANGA_ONE_PIECE,
-  animeonsen: FRIEREN_ANILIST,
-  // The sequel in the same catalogue is what makes the year and aliases load-bearing.
-  animeparadise: FRIEREN_ANILIST,
 };
 
 // Exported for the roster tests. Guarded below so importing this never runs the sweep.
