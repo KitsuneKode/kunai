@@ -350,7 +350,9 @@ describe("release workflow candidate-before-publication contract", () => {
     expect(cand).toContain("upload-artifact");
     expect(cand).toMatch(/bun pm pack|release:pack/);
     expect(pub).toContain("download-artifact");
-    expect(release.indexOf("upload-artifact")).toBeLessThan(release.indexOf("download-artifact"));
+    expect(release.indexOf(cand) + cand.lastIndexOf("upload-artifact")).toBeLessThan(
+      release.indexOf(pub) + pub.indexOf("download-artifact"),
+    );
   });
 
   test("candidate isolates and verifies the exact native payload immediately before upload", () => {

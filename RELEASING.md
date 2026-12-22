@@ -159,9 +159,10 @@ Job **`candidate`** (no publish):
 
 1. Asserts `inputs.version` equals `apps/cli/package.json` `version`
 2. `bun run ci` → `build` → `pkg:check` → real npm global install → `guard` → `release:notes:check`
-3. Builds all ten release binaries plus their deterministic archives,
-   verifies the exact 22 native files listed below, and runs compiled binary
-   smoke
+3. Takes the five binaries that job **`native-binaries`** built on macOS,
+   Windows and Linux ARM runners, builds the other five here, adds the
+   deterministic archives, verifies the exact 30 native files listed below, and
+   runs compiled binary smoke
 4. Builds the ten exact-version npm platform packages and preserves their
    tarballs, then runs `bun run release:pack` to preserve the launcher as
    `.release-candidate/kunai-npm.tgz`

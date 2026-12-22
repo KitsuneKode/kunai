@@ -308,9 +308,12 @@ silently fetch another formatter version.
 
 **Compiled binaries** are trimmed (`trimFor`), and Linux ones keep only English
 ICU data (`trimOptionFor`). A target that matches the build machine is compiled
-ahead of time (`aotByDefault`); Bun cannot do that for another platform, so of
-the release binaries, which one Linux x64 runner builds, only `linux-x64` gets
-it. The other Linux and macOS targets carry JSC bytecode instead
+ahead of time (`aotByDefault`). Bun cannot do that for another platform, so
+`.github/workflows/native-binaries.yml` builds the `NATIVE_BUILD_TARGETS` on
+their own runners and `build-binaries --prebuilt` takes them from there; a
+missing one fails the release. On Linux x64 an AOT build starts in under half
+the time of a bytecode one, a quarter of a plain one, and uses less than half
+the memory. A Linux or macOS target compiled elsewhere carries JSC bytecode
 (`bytecodeByDefault` in `apps/cli/scripts/build-shared.ts`): measured on
 linux-x64, the shell mounts in ~220 ms instead of ~340 ms and `--help` runs in
 0.02–0.04 s instead of 0.10 s, for ~11 MiB more per binary. Windows and Android

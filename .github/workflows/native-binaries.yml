@@ -1,0 +1,78 @@
+name: Native binaries
+
+# Bun can only compile ahead of time for the machine it runs on. A release
+# built on one Linux x64 runner therefore shipped every Mac, Windows and ARM
+# user the slow build: a plain binary takes about four times as long to start
+# and uses more than twice the memory. Each target here is built on its own
+# kind of machine and handed to the caller, which verifies, archives and
+# attests it with the rest.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  # Automated builds and installed-binary checks must never create analytics identities.
+  DO_NOT_TRACK: "1"
+
+jobs:
+  build:
+    name: Build ${{ matrix.id }} natively
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: true
+      matrix:
+        # Keep in step with NATIVE_BUILD_TARGETS in apps/cli/scripts/build-shared.ts.
+        include:
+          - id: linux-arm64
+            runner: ubuntu-24.04-arm
+            binary: kunai-linux-arm64
+          - id: darwin-x64
+            runner: macos-15-intel
+            binary: kunai-darwin-x64
+          - id: darwin-arm64
+            runner: macos-15
+            binary: kunai-darwin-arm64
+          - id: windows-x64
+            runner: windows-latest
+            binary: kunai-windows-x64.exe
+          - id: windows-arm64
+            runner: windows-11-arm
+            binary: kunai-windows-arm64.exe
+
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # actions/checkout@v5
+      - uses: ./.github/actions/setup-bun-monorepo
+        with:
+          turbo-cache-prefix: native-${{ matrix.id }}
+          skip-turbo-cache: "true"
+
+      # Not through Turbo: its cache key does not include the machine, so a
+      # hit could hand back a binary another platform cross-compiled.
+      - name: Build ahead of time
+        shell: bash
+        env:
+          TARGET_ID: ${{ matrix.id }}
+          KUNAI_COMPILE_AOT: "1"
+        run: bun run --cwd apps/cli build:binaries --only "$TARGET_ID"
+
+      - name: Start it
+        shell: bash
+        env:
+          BINARY: ${{ matrix.binary }}
+        run: |
+          set -euo pipefail
+          expected="$(bun -e 'console.log(require("./apps/cli/package.json").version)')"
+          "apps/cli/dist/bin/${BINARY}" --version | tee version.txt
+          grep -qF "$expected" version.txt
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # actions/upload-artifact@v7
+        with:
+          name: native-binary-${{ matrix.id }}
+          path: apps/cli/dist/bin/${{ matrix.binary }}
+          if-no-files-found: error
+          retention-days: 7

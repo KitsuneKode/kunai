@@ -14,9 +14,11 @@
 //   bun run scripts/build-binaries.ts --only linux-x64 --only linux-x64-musl
 //   bun run scripts/build-binaries.ts --jobs 4 --analyze
 //   bun run scripts/build-binaries.ts --output-directory /tmp/kunai-binaries
+//   bun run scripts/build-binaries.ts --prebuilt .native-binaries
+//     take the NATIVE_BUILD_TARGETS from there instead of cross-compiling them
 
 import { existsSync } from "node:fs";
-import { chmod, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, copyFile, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 
 import {
@@ -31,6 +33,7 @@ import {
   compileBinaryBuildOptions,
   formatBuildSize,
   mapWithConcurrency,
+  NATIVE_BUILD_TARGETS,
   printBuildSizeTable,
   releaseCompileFlags,
   requireBuildMetafile,
@@ -43,14 +46,12 @@ const ROOT = join(import.meta.dirname, "..");
 const REPO_ROOT = join(ROOT, "../..");
 const DEFAULT_OUT = join(ROOT, "dist/bin");
 
-function resolveOutputDirectory(): string {
-  for (let index = 0; index < process.argv.length; index++) {
-    if (process.argv[index] !== "--output-directory") continue;
-    const value = process.argv[index + 1];
-    if (!value) throw new Error("[binaries] --output-directory requires a path");
-    return resolve(value);
-  }
-  return DEFAULT_OUT;
+function directoryFlag(flag: string): string | undefined {
+  const index = process.argv.indexOf(flag);
+  if (index < 0) return undefined;
+  const value = process.argv[index + 1];
+  if (!value) throw new Error(`[binaries] ${flag} requires a path`);
+  return resolve(value);
 }
 
 function selectedTargets() {
@@ -80,6 +81,28 @@ type CompileResult = {
   readonly bytes: number;
   readonly graphBytes: number;
 };
+
+/**
+ * Use a binary its own platform compiled. A missing one stops the build:
+ * cross-compiling it instead would quietly ship the slow version.
+ */
+async function takePrebuilt(
+  target: (typeof RELEASE_BINARY_TARGETS)[number],
+  prebuiltDirectory: string,
+  outputDirectory: string,
+): Promise<CompileResult> {
+  const source = join(prebuiltDirectory, target.out);
+  if (!existsSync(source)) {
+    throw new Error(`[binaries] ${target.id} must be built natively, but ${source} is missing`);
+  }
+  const outfile = join(outputDirectory, target.out);
+  await copyFile(source, outfile);
+  await chmod(outfile, 0o755);
+  const { size } = await stat(outfile);
+  assertCompiledBinaryBudget(target.id, size);
+  console.log(`[binaries] took ${target.out} from the native build`);
+  return { target, bytes: size, graphBytes: 0 };
+}
 
 async function compileTarget(
   target: (typeof RELEASE_BINARY_TARGETS)[number],
@@ -136,7 +159,8 @@ async function main(): Promise<void> {
   const incremental = process.argv.includes("--only");
   const analyze = process.argv.includes("--analyze") || process.env.KUNAI_BUILD_ANALYZE === "1";
   const jobs = resolveBuildConcurrency(process.argv);
-  const out = resolveOutputDirectory();
+  const out = directoryFlag("--output-directory") ?? DEFAULT_OUT;
+  const prebuilt = directoryFlag("--prebuilt");
 
   if (!incremental) {
     if (out === DEFAULT_OUT) {
@@ -150,7 +174,9 @@ async function main(): Promise<void> {
   await mkdir(out, { recursive: true });
 
   const results = await mapWithConcurrency(targets, jobs, (target) =>
-    compileTarget(target, analyze, out),
+    prebuilt && NATIVE_BUILD_TARGETS.includes(target.id)
+      ? takePrebuilt(target, prebuilt, out)
+      : compileTarget(target, analyze, out),
   );
 
   const retainedTargets = await buildReleaseArchives(out, targets);

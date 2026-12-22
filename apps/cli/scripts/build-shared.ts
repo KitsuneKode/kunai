@@ -289,6 +289,19 @@ export function aotByDefault(
 }
 
 /**
+ * Release targets built on their own kind of runner so they get AOT too
+ * (`.github/workflows/native-binaries.yml`). `linux-x64` is the release
+ * runner itself. musl and Android have no such runner and stay cross-compiled.
+ */
+export const NATIVE_BUILD_TARGETS: readonly string[] = [
+  "linux-arm64",
+  "darwin-x64",
+  "darwin-arm64",
+  "windows-x64",
+  "windows-arm64",
+];
+
+/**
  * `KUNAI_COMPILE_AOT=1` forces AOT on, `=0` forces it off (falling back to
  * bytecode/plain + trim for A/B measurement or emergency rollback); anything
  * else uses {@link aotByDefault}.
