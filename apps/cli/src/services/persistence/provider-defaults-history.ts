@@ -198,7 +198,7 @@ const INHERITED_ANIME_DEFAULTS: readonly {
     ],
   },
   // Revisions 17-18 added AniZone. Revision 19 retires AnimeOnsen and
-  // AnimeParadise and orders the rest by five titles each.
+  // AnimeParadise and orders the rest by twelve titles each.
   ...[17, 18].map((revision) => ({
     revision,
     animeProvider: "anilight",

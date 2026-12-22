@@ -1511,13 +1511,13 @@
     "revision": 19,
     "series": {
       "defaultProvider": "movy",
-      "fallbackPriority": ["cineruv", "vidrock", "rivestream", "vidlink", "modiplay"],
-      "order": ["movy", "cineruv", "vidrock", "rivestream", "vidlink", "modiplay"]
+      "fallbackPriority": ["vidrock", "cineruv", "vidlink", "rivestream", "modiplay"],
+      "order": ["movy", "vidrock", "cineruv", "vidlink", "rivestream", "modiplay"]
     },
     "anime": {
       "defaultProvider": "anilight",
-      "fallbackPriority": ["anizone", "hianime", "anidap", "kickassanime", "animegg", "allanime", "miruro"],
-      "order": ["anilight", "anizone", "hianime", "anidap", "kickassanime", "animegg", "allanime", "miruro"]
+      "fallbackPriority": ["anizone", "anidap", "kickassanime", "hianime", "animegg", "allanime", "miruro"],
+      "order": ["anilight", "anizone", "anidap", "kickassanime", "hianime", "animegg", "allanime", "miruro"]
     },
     "youtube": {
       "defaultProvider": "youtube",
