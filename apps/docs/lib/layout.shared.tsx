@@ -1,4 +1,4 @@
-import { KannaRestoreButton } from "@/components/brand/kanna-restore-button";
+import { KannaBedButton } from "@/components/brand/kanna";
 import { DocsSidebarBanner } from "@/components/layout/docs-sidebar-banner";
 import { GithubStarCta } from "@/components/layout/github-star-cta";
 import { NavTitle } from "@/components/layout/nav-title";
@@ -55,7 +55,7 @@ export const docsSidebar: NonNullable<DocsLayoutProps["sidebar"]> = {
   footer: (
     <>
       <GithubStarCta />
-      <KannaRestoreButton />
+      <KannaBedButton className="text-fd-muted-foreground hover:text-fd-accent-foreground hover:bg-fd-accent mt-1 w-fit rounded-md px-2 py-1 text-xs transition-colors" />
     </>
   ),
 };

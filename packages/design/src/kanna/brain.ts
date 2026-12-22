@@ -152,6 +152,8 @@ const SETTLE = 0.16;
 const NAP_AFTER = 75 * SECOND;
 const NAP_AFTER_LATE = 35 * SECOND;
 const NAP_WHILE_WATCHING = 50 * SECOND;
+/** How long her head stays turned before the rest of her follows. */
+const TURN_AFTER = 550;
 /** Even a moving thing gets dull. */
 const STARE = 5 * SECOND;
 /** Gone this long and she makes something of you coming back. */
@@ -538,7 +540,7 @@ function newWish(state: KannaState, env: KannaEnv, ledge: KannaLedge): KannaStat
 function followWithEyes(state: KannaState, now: number): KannaState {
   if (state.beat?.kind !== "watch" || !state.attention) return state;
   const look = lookAt(state, state.attention);
-  if (look !== "look-left" || state.action !== "look-left" || now - state.actionAt < 550) {
+  if (look !== "look-left" || state.action !== "look-left" || now - state.actionAt < TURN_AFTER) {
     return setAction(state, look, now);
   }
   return { ...state, facing: state.facing === 1 ? -1 : 1, action: "look-right", actionAt: now };
@@ -815,12 +817,15 @@ export function kannaView(state: KannaState, env: KannaEnv): KannaView {
 }
 
 /**
- * How long a host may sleep before she needs another tick: zero while she moves
- * or watches something, otherwise until her next decision. A host that can play
- * a resting strip by itself has nothing to do in between.
+ * How long a host may sleep before she needs another tick: zero while she moves,
+ * otherwise until her next decision. A host that can play a resting strip by
+ * itself has nothing to do in between.
  */
 export function kannaRestMs(state: KannaState, env: KannaEnv): number {
+  if (kannaView(state, env).moving) return 0;
   if (state.ledge === null) return FOREVER;
-  if (!state.beat || state.beat.kind === "watch" || kannaView(state, env).moving) return 0;
-  return Math.max(0, state.beatEnds - env.now);
+  if (!state.beat) return 0;
+  const left = Math.max(0, state.beatEnds - env.now);
+  // Something behind her makes her turn round, so that is checked in between.
+  return state.beat.kind === "watch" ? Math.min(left, TURN_AFTER) : left;
 }

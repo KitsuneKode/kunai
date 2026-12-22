@@ -1,5 +1,5 @@
+import { KannaAtHome, KannaBedButton } from "@/components/brand/kanna";
 import { KunaiFox } from "@/components/brand/kunai-fox";
-import { KunaiFoxPatrol } from "@/components/brand/kunai-fox-patrol";
 import { codeMetadata } from "@/lib/code-metadata";
 import { docsGithubIssuesUrl, docsGithubRepoUrl } from "@/lib/docs-github";
 import { HELP_PATH } from "@/lib/help-content";
@@ -121,6 +121,7 @@ function FooterColumn({
 export function SiteFooter() {
   return (
     <footer className="kunai-site-footer relative mt-auto">
+      <KannaAtHome />
       <div className="mx-auto flex w-full max-w-[80rem] flex-col gap-12 px-5 pt-20 pb-8">
         <div className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 lg:grid-cols-5">
           <div className="col-span-2 flex max-w-xs flex-col gap-3 sm:col-span-3 lg:col-span-1">
@@ -145,7 +146,7 @@ export function SiteFooter() {
           <p className="m-0">
             © {COPYRIGHT_YEAR} KitsuneKode. Docs for Kunai v{codeMetadata.cliVersion}.
           </p>
-          <KunaiFoxPatrol />
+          <KannaBedButton />
         </div>
       </div>
       <FooterWordmark />
