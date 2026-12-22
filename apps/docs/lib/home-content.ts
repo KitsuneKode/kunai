@@ -1,4 +1,5 @@
 import { codeMetadata } from "./code-metadata";
+import { docsGithubRepoUrl } from "./docs-github";
 import { CANONICAL_INSTALL, NATIVE_INSTALL_PS1 } from "./install-commands";
 
 /**
@@ -11,27 +12,19 @@ import { CANONICAL_INSTALL, NATIVE_INSTALL_PS1 } from "./install-commands";
 
 /** Films and shows share one search mode; the page still names all four kinds. */
 export const homeKinds = [
-  {
-    title: "Anime",
-    line: "Sub or dub. Openings are skipped when timings exist.",
-    art: "moth",
-  },
+  { title: "Anime", line: "Sub or dub, with openings skipped when timings exist.", art: "moth" },
   { title: "Series", line: "Opens where you stopped, then lines up the next.", art: "bus" },
-  { title: "Films", line: "Pick the quality, audio and subtitles.", art: "salt" },
+  { title: "Films", line: "Choose the quality, audio and subtitles.", art: "salt" },
   { title: "YouTube", line: "Videos, Shorts and playlists.", art: "bridge" },
 ] as const;
 
 export const homeHero = {
   title: "Type a title, watch it in mpv",
   description:
-    "Search anime, films, series and YouTube in your terminal. Kunai finds a stream on third-party sites and checks that it plays.",
+    "Anime, films, series and YouTube, from your terminal. Kunai finds a stream on third-party sites and checks that it plays.",
   installCommands: { unix: CANONICAL_INSTALL, windows: NATIVE_INSTALL_PS1 },
-  fine: "Free and open source. Plays in mpv or VLC.",
-} as const;
-
-export const homeRecording = {
-  title: "Watch Kunai find a film and play it",
-  credit: "Recorded in Kitty. Waits are trimmed. Films by Blender Studio, CC BY.",
+  fine: "Free, open source, no account. Plays in mpv or VLC.",
+  credit: "Recorded in Kitty, waits trimmed. Films by Blender Studio, CC BY.",
 } as const;
 
 /** Real source names, so the race on the page is between sources Kunai ships. */
@@ -50,6 +43,31 @@ export const homeRace = {
   line: "More than ten sources. If one is down or stalls, Kunai moves to the next.",
 } as const;
 
+/** Why it is safe to paste a command from a stranger, each with its proof. */
+export const homeTrust = [
+  {
+    title: "Open source",
+    line: "MIT licensed. Every line is public.",
+    link: { label: "Read the code", href: docsGithubRepoUrl() },
+  },
+  {
+    title: "No account",
+    line: "History stays on your machine. Usage counting is off until you say yes.",
+    link: { label: "What it sends", href: "/privacy" },
+  },
+  {
+    title: "Checked download",
+    line: "The installer compares the file with its published checksum before it runs.",
+    link: { label: "Read the script", href: "/install.sh" },
+  },
+] as const;
+
+export const homeTry = {
+  title: "Go on, type in it",
+  line: "Keys, mouse or thumb. It draws the best pictures your terminal can show, in any of twelve themes.",
+  note: "A preview. Its titles are invented.",
+} as const;
+
 export const homeShare = {
   title: "Send someone this exact moment",
   line: "Press Ctrl+Shift+S in mpv to copy a link that opens at that second.",
@@ -60,11 +78,6 @@ export const homeOffline = {
   line: "Downloads run in the background and play with no connection.",
 } as const;
 
-export const homeTerminals = {
-  title: "Works in any terminal, shines in Kitty and Ghostty",
-  line: "Arrow keys, mouse or touchpad. Kunai uses the best pictures your terminal can draw.",
-} as const;
-
 export type HomeQuestion = {
   readonly question: string;
   readonly answer: string;
@@ -73,26 +86,26 @@ export type HomeQuestion = {
 
 export const homeQuestions: readonly HomeQuestion[] = [
   {
-    question: "What does the installer do?",
-    answer: "It checks the download and installs one program for your user only.",
-    link: { label: "Read the script", href: "/install.sh" },
-  },
-  {
     question: "What do I need?",
     answer:
-      "Linux, macOS or Windows, and mpv or VLC. YouTube and downloads also need yt-dlp. Android in Termux is experimental.",
-    link: { label: "See supported platforms", href: "/docs/users/platforms" },
+      "Linux, macOS or Windows, and mpv or VLC. YouTube needs mpv and yt-dlp, and downloads need yt-dlp. Android is experimental.",
+    link: { label: "Set up your system", href: "/docs/users/platforms" },
   },
   {
-    question: "What does it send about me?",
+    question: "Where does the video come from?",
     answer:
-      "Usage counting is off unless you say yes, and never includes titles, searches or sources. History stays on your machine. Searches and streams still reach the sites that serve them.",
-    link: { label: "Read about privacy", href: "/privacy" },
+      "Sites Kunai does not run. It hosts nothing: it looks a title up, finds a stream and hands it to your player.",
+    link: { label: "What works and what does not", href: "/docs/users/supported-and-unsupported" },
+  },
+  {
+    question: "How is it different from ani-cli?",
+    answer:
+      "ani-cli is a small script for anime. Kunai also plays films, series and YouTube, and changes source when one fails.",
+    link: { label: "Compare them", href: "/docs/users/kunai-and-ani-cli" },
   },
   {
     question: "What does it cost?",
-    answer:
-      "Nothing. Every feature is free for everyone, and sponsors help keep the sources working.",
+    answer: "Nothing. Every feature is free for everyone.",
     link: { label: "Support Kunai", href: "/support" },
   },
   {

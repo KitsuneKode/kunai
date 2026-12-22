@@ -43,7 +43,7 @@ function ValidShareLanding({ shared }: { readonly shared: ParsedKunaiShare }) {
   const poster = shared.presentation?.posterUrl;
 
   return (
-    <main className="stage">
+    <main id="content" className="stage">
       <section className="stage-page stage-shared">
         <ShareArt />
         <div className="stage-in">
@@ -90,7 +90,7 @@ function ShareArt() {
 
 function InvalidShareLanding() {
   return (
-    <main className="stage">
+    <main id="content" className="stage">
       <section className="stage-page stage-shared">
         <ShareArt />
         <div className="stage-in">
