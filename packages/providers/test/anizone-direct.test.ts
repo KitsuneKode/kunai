@@ -13,7 +13,7 @@ import { parseHlsMasterAudioRenditions } from "../src/shared/hls-ladder";
 
 const NOW = "2026-12-22T00:00:00.000Z";
 
-function escapeForJsSingleQuoted(value: unknown): string {
+function escapeForJsSingleQuoted<T>(value: T): string {
   return JSON.stringify(value).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
 }
 

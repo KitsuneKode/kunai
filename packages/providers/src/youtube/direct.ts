@@ -333,7 +333,7 @@ async function listYoutubeEpisodes(
         // Invidious `/api/v1/playlists/:id` returns 0-based `index`, whereas Kunai
         // numbers episodes 1-based across the UI and yt-dlp fallback.
         const episodeIndex =
-          typeof video.index === "number" && Number.isFinite(video.index) && video.index >= 0
+          video.index !== undefined && Number.isInteger(video.index) && video.index >= 0
             ? video.index + 1
             : index + 1;
         return {

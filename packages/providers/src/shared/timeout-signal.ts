@@ -8,7 +8,7 @@ export {
 } from "@kunai/core";
 
 /** Match AbortSignal timeouts/aborts (by DOMException/Error name) and timeout messages. */
-export function isTimeoutError(error: unknown): boolean {
+export function isTimeoutError<E>(error: E): boolean {
   if (!(error instanceof Error)) return false;
   if (error.name === "TimeoutError" || error.name === "AbortError") return true;
   return /timed out|timeout/i.test(error.message);

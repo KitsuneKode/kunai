@@ -23,9 +23,9 @@ import {
   createPlaybackProgressThrottleState,
   shouldEmitPlaybackProgress,
 } from "@/infra/player/mpv-playback-kernel";
-import { isLocalHlsManifestPlaybackUrl } from "@/infra/player/mpv-playback-url";
 import {
   isAllowedMpvUrl,
+  isLocalHlsManifestPlaybackUrl,
   isLocalSubtitlePath,
   type MpvUrlKind,
 } from "@/infra/player/mpv-playback-url";
@@ -57,10 +57,10 @@ import {
   joinMpvScriptOpts,
   toYoutubeSubtitlePreferenceTokens,
 } from "@kunai/providers/youtube";
+import { isJsonString } from "@kunai/types";
 
 export { shouldApplyStartAtSeek };
-export { isLocalHlsManifestPlaybackUrl } from "@/infra/player/mpv-playback-url";
-export { isAllowedMpvUrl, type MpvUrlKind } from "@/infra/player/mpv-playback-url";
+export { isAllowedMpvUrl, isLocalHlsManifestPlaybackUrl, type MpvUrlKind };
 import { mpvHwdecArgs } from "@/infra/player/mpv-hwdec-args";
 import { unrecoverableStallEvent } from "@/infra/player/mpv-in-process-reconnect";
 import { MpvLaunchError } from "@/infra/player/mpv-launch-error";
@@ -406,7 +406,7 @@ async function launchMpvInner(
   // Preserve kernel exit signal (e.g. SIGSEGV); Bun sets killed=true on exit 0.
   const exitPromise = mpv.exited.then((code) => ({
     code,
-    signal: typeof mpv.signalCode === "string" ? mpv.signalCode : null,
+    signal: isJsonString(mpv.signalCode) ? mpv.signalCode : null,
   }));
 
   const preflight = launchPreflight(opts).then((result) => {

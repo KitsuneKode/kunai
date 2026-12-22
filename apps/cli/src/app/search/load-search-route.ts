@@ -2,6 +2,7 @@ import { loadDiscoverResults } from "@/app/discover/discover-results";
 import { describeTrendingSource, loadDiscoverySection } from "@/app/discover/discovery-lists";
 import { loadRandomResults, loadSurpriseResults } from "@/app/discover/random-results";
 import type { PhaseContext } from "@/app/session/Phase";
+import type { SearchResult } from "@/domain/types";
 import { buildSearchDiagnosticEvent } from "@/services/diagnostics/diagnostic-event-helpers";
 
 export type SearchRouteKind = "recommendation" | "trending" | "random" | "surprise";
@@ -24,7 +25,7 @@ export async function loadSearchRoute(
   stateManager.dispatch({ type: "SET_SEARCH_STATE", state: "loading" });
 
   const mode = stateManager.getState().mode;
-  const bundle =
+  const bundle: LoadedSearchRoute & { readonly results: readonly SearchResult[] } =
     route === "trending"
       ? {
           ...(await loadDiscoverySection(mode, context.signal).then(
@@ -45,14 +46,8 @@ export async function loadSearchRoute(
           : await loadDiscoverResults(container);
 
   const results = [...bundle.results];
-  const errorMessage =
-    results.length === 0 && "errorMessage" in bundle && typeof bundle.errorMessage === "string"
-      ? bundle.errorMessage
-      : undefined;
-  const emptyMessage =
-    results.length === 0 && "emptyMessage" in bundle && typeof bundle.emptyMessage === "string"
-      ? bundle.emptyMessage
-      : undefined;
+  const errorMessage = results.length === 0 ? bundle.errorMessage : undefined;
+  const emptyMessage = results.length === 0 ? bundle.emptyMessage : undefined;
   stateManager.dispatch({ type: "SET_SEARCH_RESULTS", results });
   stateManager.dispatch({ type: "SET_SEARCH_STATE", state: errorMessage ? "error" : "ready" });
   if (results.length > 0) {
@@ -80,8 +75,7 @@ export async function loadSearchRoute(
   );
 
   return {
-    subtitle:
-      "subtitle" in bundle && typeof bundle.subtitle === "string" ? bundle.subtitle : undefined,
+    subtitle: bundle.subtitle,
     emptyMessage,
     errorMessage,
   };

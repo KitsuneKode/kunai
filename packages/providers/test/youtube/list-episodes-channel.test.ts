@@ -24,6 +24,7 @@ describe("listYoutubeEpisodes channel", () => {
 
   test("maps latestVideos from channel root response", async () => {
     configureYoutubeProvider({ invidiousInstanceUrl: preferred });
+    // SAFETY: the stub covers the one call shape listEpisodes makes; `preconnect` is never used.
     globalThis.fetch = (async (input) => {
       const url = String(input);
       if (url.startsWith(`${preferred}/api/v1/channels/`)) {
@@ -61,6 +62,7 @@ describe("listYoutubeEpisodes channel", () => {
 
   test("normalizes Invidious 0-based playlist indices to 1-based episode numbers", async () => {
     configureYoutubeProvider({ invidiousInstanceUrl: preferred });
+    // SAFETY: the stub covers the one call shape listEpisodes makes; `preconnect` is never used.
     globalThis.fetch = (async (input) => {
       const url = String(input);
       if (url.startsWith(`${preferred}/api/v1/playlists/`)) {

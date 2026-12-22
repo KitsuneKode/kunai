@@ -25,6 +25,7 @@ import {
   compileBinaryBuildOptions,
   npmBundleBuildOptions,
   releaseBuildBaseOptions,
+  releaseCompileFlags,
   releaseDefine,
   requireBuildMetafile,
   resolveBuildConcurrency,
@@ -268,11 +269,11 @@ describe("release build shared options", () => {
     // Pinned on purpose: raising the ratchet has to be a deliberate edit with a
     // documented measurement in build-shared.ts, not a number that drifts up
     // whenever a bundle grows.
-    // Last raised 3374 → 3375 for the revision-16 inherited-defaults migration
-    // data, measured at 3,455,263 bytes with Bun 1.4.5 (see build-shared.ts).
-    expect(NPM_BUNDLE_BUDGET_KB).toBe(3_375);
-    expect(() => assertNpmBundleBudget(3_456_000)).not.toThrow();
-    expect(() => assertNpmBundleBudget(3_456_001)).toThrow("budget 3375 KiB");
+    // Last raised 3375 → 3391 for the AniZone origin and the TUI, player and
+    // YouTube fixes, measured with Bun 1.5.0 (see build-shared.ts).
+    expect(NPM_BUNDLE_BUDGET_KB).toBe(3_391);
+    expect(() => assertNpmBundleBudget(3_472_384)).not.toThrow();
+    expect(() => assertNpmBundleBudget(3_472_385)).toThrow("budget 3391 KiB");
   });
 
   test("enforces per-target compiled binary size budget and supports bytecode opt-in", () => {
@@ -298,8 +299,8 @@ describe("release build shared options", () => {
     expect(withBytecode.bytecode).toBe(true);
     expect(withBytecode.format).toBe("esm");
     expect(withBytecode.bytecodeDepth).toBe(2);
-    expect((withBytecode.compile as { aot?: boolean; trim?: boolean }).aot).toBeUndefined();
-    expect((withBytecode.compile as { aot?: boolean; trim?: boolean }).trim).toBe(true);
+    expect(releaseCompileFlags(withBytecode).aot).toBeUndefined();
+    expect(releaseCompileFlags(withBytecode).trim).toBe(true);
 
     const withAot = compileBinaryBuildOptions(
       root,
@@ -307,15 +308,15 @@ describe("release build shared options", () => {
       { aot: true },
     );
     expect(withAot.bytecode).toBeUndefined();
-    expect((withAot.compile as { aot?: boolean; trim?: boolean }).aot).toBe(true);
-    expect((withAot.compile as { aot?: boolean; trim?: boolean }).trim).toBe(true);
+    expect(releaseCompileFlags(withAot).aot).toBe(true);
+    expect(releaseCompileFlags(withAot).trim).toBe(true);
 
     const withoutTrim = compileBinaryBuildOptions(
       root,
       { triple: "bun-linux-x64", outfile: "/tmp/kunai" },
       { aot: true, trim: false },
     );
-    expect((withoutTrim.compile as { aot?: boolean; trim?: boolean }).trim).toBeUndefined();
+    expect(releaseCompileFlags(withoutTrim).trim).toBeUndefined();
   });
 });
 
@@ -358,8 +359,8 @@ describe("AOT, trim, bytecode and size budgets per release target", () => {
         triple: hostTriple!,
         outfile: "/tmp/kunai",
       });
-      expect((opts.compile as { aot?: boolean; trim?: boolean }).aot).toBeUndefined();
-      expect((opts.compile as { aot?: boolean; trim?: boolean }).trim).toBe(true);
+      expect(releaseCompileFlags(opts).aot).toBeUndefined();
+      expect(releaseCompileFlags(opts).trim).toBe(true);
     } finally {
       if (prev === undefined) delete process.env.KUNAI_COMPILE_AOT;
       else process.env.KUNAI_COMPILE_AOT = prev;

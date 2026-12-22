@@ -18,7 +18,7 @@
  */
 
 import { getEffectiveProviderMirrors, getProviderHotfixEntry } from "../shared/hotfix-runtime";
-import { isJsonObject } from "../shared/json-value";
+import { isJsonObject, isJsonString } from "../shared/json-value";
 import { normalizeMirrorUrl } from "../shared/manifest-bundle";
 
 export const MIRURO_KNOWN_PIPE_BASE_URLS = [
@@ -57,8 +57,8 @@ type StatusFetch = (input: string, init?: RequestInit) => Promise<Response>;
  * Accept both the historical "mirrors" group name and the renamed
  * "miruro mirrors" group name observed on status.miruro.com (2026-12-22).
  */
-function isMiruroMirrorGroup(name: unknown): boolean {
-  if (typeof name !== "string") return false;
+function isMiruroMirrorGroup<T>(name: T): boolean {
+  if (!isJsonString(name)) return false;
   const normalized = name.trim().toLowerCase();
   return normalized === "mirrors" || normalized === "miruro mirrors";
 }

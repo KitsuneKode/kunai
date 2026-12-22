@@ -8,6 +8,11 @@
 
 import { isJsonNumber, isJsonObject, isJsonString, type JsonObject } from "../shared/json-value";
 
+interface AnizoneTitleList {
+  readonly english?: string;
+  readonly altNames: readonly string[];
+}
+
 export interface AnizoneSearchResult {
   readonly slug: string;
   readonly title: string;
@@ -73,7 +78,7 @@ function extractEmbeddedJsonBlocks(html: string): unknown[] {
   return results;
 }
 
-function safeHttpsUrl(value: unknown): string | undefined {
+function safeHttpsUrl<T>(value: T): string | undefined {
   if (!isJsonString(value)) return undefined;
   const trimmed = value.trim();
   if (!trimmed.startsWith("https://")) return undefined;
@@ -86,7 +91,7 @@ function safeHttpsUrl(value: unknown): string | undefined {
   }
 }
 
-function extractTitleList(raw: unknown): { english?: string; altNames: string[] } {
+function extractTitleList<T>(raw: T): AnizoneTitleList {
   if (!isJsonObject(raw)) return { altNames: [] };
   const altNames: string[] = [];
   const seen = new Set<string>();
@@ -104,7 +109,11 @@ function extractTitleList(raw: unknown): { english?: string; altNames: string[] 
   return { english, altNames };
 }
 
-function positiveInt(value: unknown): number | undefined {
+function trimmedText<T>(value: T): string | undefined {
+  return isJsonString(value) ? value.trim() : undefined;
+}
+
+function positiveInt<T>(value: T): number | undefined {
   return isJsonNumber(value) && Number.isInteger(value) && value > 0 ? value : undefined;
 }
 
@@ -137,12 +146,12 @@ export function parseAnizoneSearchResults(html: string): AnizoneSearchResult[] {
     rows.push({
       slug,
       title,
-      ...(english && english !== title ? { englishTitle: english } : {}),
+      englishTitle: english === title ? undefined : english,
       altNames,
-      ...(type ? { type } : {}),
-      ...(year ? { year } : {}),
-      ...(episodeCount ? { episodeCount } : {}),
-      ...(coverUrl ? { coverUrl } : {}),
+      type: type || undefined,
+      year,
+      episodeCount,
+      coverUrl,
     });
   }
   return rows;
@@ -167,14 +176,14 @@ export function parseAnizoneSeriesEpisodes(html: string): AnizoneSeriesEpisode[]
       if (!Number.isSafeInteger(number) || number <= 0) continue;
       const { english, altNames } = extractTitleList(row.title_list);
       const title = english ?? altNames[0];
-      episodes.push({ number, slug, ...(title ? { title } : {}) });
+      episodes.push({ number, slug, title });
     }
     if (episodes.length > 0) return episodes;
   }
   return [];
 }
 
-function isMediaPayloadObject(value: unknown): value is JsonObject {
+function isMediaPayloadObject<T>(value: T): value is T & JsonObject {
   return isJsonObject(value) && isJsonString(value.src) && value.src.includes(".m3u8");
 }
 
@@ -194,22 +203,19 @@ export function parseAnizoneEpisodePayload(html: string): AnizoneEpisodePayload 
         if (!url) continue;
         subtitles.push({
           url,
-          ...(isJsonString(track.language) ? { language: track.language.trim() } : {}),
-          ...(isJsonString(track.title) ? { title: track.title.trim() } : {}),
-          ...(isJsonString(track.format) ? { format: track.format.trim() } : {}),
-          ...(track.default === true ? { isDefault: true } : {}),
+          language: trimmedText(track.language),
+          title: trimmedText(track.title),
+          format: trimmedText(track.format),
+          isDefault: track.default === true ? true : undefined,
         });
       }
     }
-    const snapshotUrl = safeHttpsUrl(block.snapshot);
-    const storyboardUrl = safeHttpsUrl(block.storyboard);
-    const chapterUrl = safeHttpsUrl(block.chapter);
     return {
       manifestUrl,
       subtitles,
-      ...(snapshotUrl ? { snapshotUrl } : {}),
-      ...(storyboardUrl ? { storyboardUrl } : {}),
-      ...(chapterUrl ? { chapterUrl } : {}),
+      snapshotUrl: safeHttpsUrl(block.snapshot),
+      storyboardUrl: safeHttpsUrl(block.storyboard),
+      chapterUrl: safeHttpsUrl(block.chapter),
     };
   }
   return null;
