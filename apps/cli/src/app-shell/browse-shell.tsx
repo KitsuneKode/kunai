@@ -103,6 +103,8 @@ import {
   type CalendarRouteRequest,
 } from "./hooks/use-calendar-route";
 import { useCalendarState } from "./hooks/use-calendar-state";
+import { useFlashMessage } from "./hooks/use-flash-message";
+import { useHiddenTitles } from "./hooks/use-hidden-titles";
 import { resolveSuggestionDebounceMs } from "./hooks/use-search-suggestions";
 import { useSuggestionBand } from "./hooks/use-suggestion-band";
 import {
@@ -115,7 +117,7 @@ import {
 import { MouseTarget, useMouseRegion } from "./mouse/MouseRegions";
 import { useOfflineBrowseCommands } from "./offline-mode-context";
 import { plainModeEnabled } from "./plain-mode";
-import { armDecorativeTimer, plainPlaceholder, plainTimerAllowed } from "./plain-mode";
+import { plainPlaceholder, plainTimerAllowed } from "./plain-mode";
 import { prefetchPosterSources } from "./poster-source-cache";
 import { suppressPosterWhileNavigating } from "./poster-types";
 import { PreviewRail } from "./primitives/PreviewRail";
@@ -143,7 +145,12 @@ import {
 import { getWindowStart, sanitizeTerminalText, truncateLine } from "./shell-text";
 import { palette } from "./shell-theme";
 import { failedSteps, noResultsSteps, type BrowseNextStep } from "./stage/browse-next-steps";
-import { isRowCommand, withRowCommands, type RowCommand } from "./stage/browse-row-command";
+import {
+  isRowCommand,
+  rowCommandForChord,
+  withRowCommands,
+  type RowCommand,
+} from "./stage/browse-row-command";
 import {
   buildHomeShelves,
   clampHomePosition,
@@ -216,7 +223,9 @@ export function BrowseShell<T>({
   onWatchlistSelected,
   onFavoriteSelected,
   isFavorite,
+  isSaved,
   onFollowSelected,
+  hiddenTitles,
   onPlayTrailer,
   onOpenLink,
   onResolve,
@@ -270,20 +279,7 @@ export function BrowseShell<T>({
     () => matchLocalTitles(titleEntries, commandInput),
     [titleEntries, commandInput],
   );
-  // Row actions flash a confirmation; plain mode leaves it up instead of clearing it.
-  const [actionFeedback, setActionFeedback] = useState<string | null>(null);
-  const actionFeedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const flashActionFeedback = useCallback((message: string) => {
-    setActionFeedback(sanitizeTerminalText(message));
-    if (actionFeedbackTimer.current) clearTimeout(actionFeedbackTimer.current);
-    armDecorativeTimer(actionFeedbackTimer, () => setActionFeedback(null), 2500);
-  }, []);
-  useEffect(
-    () => () => {
-      if (actionFeedbackTimer.current) clearTimeout(actionFeedbackTimer.current);
-    },
-    [],
-  );
+  const [actionFeedback, flashActionFeedback] = useFlashMessage();
   const commandEditor = useLineEditor({
     value: commandInput,
     onChange: (nextValue) => {
@@ -495,9 +491,10 @@ export function BrowseShell<T>({
     resetCalendar();
   }, [resetCalendar]);
 
+  const openOptions = useHiddenTitles(options, hiddenTitles, lastSearchedQuery === "");
   const narrowedOptions = useMemo(
-    () => filterBrowseOptionsByResultFilter(options, resultFilter),
-    [options, resultFilter],
+    () => filterBrowseOptionsByResultFilter(openOptions, resultFilter),
+    [openOptions, resultFilter],
   );
   const structuredFilterChips = useMemo(() => getStructuredFilterChips(query), [query]);
   const calendarOptionsForDay = useCallback(
@@ -697,49 +694,33 @@ export function BrowseShell<T>({
 
   const loadDiscovery = async () => {
     if (!onLoadDiscovery) return;
-    const isCurrent = beginList("Loading trending…");
+    const isCurrent = beginList("Finding what is popular…");
     lastListRef.current = "trending";
     setQuery("");
     setLastSearchedQuery("");
     try {
       const response = await onLoadDiscovery();
       if (isCurrent())
-        showList(response, response.emptyMessage ?? "Trending is unavailable right now.");
+        showList(response, response.emptyMessage ?? "Could not load what is popular.");
     } catch (error) {
       if (isCurrent()) failList(error instanceof Error ? error : new Error(String(error)));
     }
   };
   const loadRecommendations = async (startup = false) => {
     if (!onLoadRecommendations) return;
-    const loadingLabel = startup ? firstRun.COLD_START_LABEL : "Loading recommendations…";
-    const emptyLabel = startup
-      ? firstRun.STARTUP_EMPTY_TITLE
-      : "Recommendations are unavailable right now.";
+    const loadingLabel = startup ? firstRun.COLD_START_LABEL : "Finding picks for you…";
+    const emptyLabel = startup ? firstRun.STARTUP_EMPTY_TITLE : "Could not load your picks.";
     const isCurrent = beginList(loadingLabel);
     lastListRef.current = startup ? "startup-picks" : "picks";
     setQuery("");
     setLastSearchedQuery("");
-    const show = (response: BrowseShellSearchResponse<T>) =>
+    try {
+      const response = await onLoadRecommendations(isCurrent);
+      if (!isCurrent()) return;
       showList(
         response,
         startup ? emptyLabel : (response.emptyMessage ?? emptyLabel),
         firstRun.picksFocusZone(response.options.length, startup),
-      );
-
-    try {
-      const response = await onLoadRecommendations(isCurrent);
-      if (!isCurrent()) return;
-      // Cold cache: stay on the loading surface until the network refresh lands.
-      if (response.options.length === 0 && response.revalidate) {
-        const fresh = await response.revalidate;
-        if (isCurrent()) show(fresh);
-        return;
-      }
-      // Warm cache: paint now, refresh behind it. A failed refresh keeps the list.
-      show(response);
-      void response.revalidate?.then(
-        (fresh) => (isCurrent() ? show(fresh) : undefined),
-        () => undefined,
       );
     } catch (error) {
       if (isCurrent()) failList(error instanceof Error ? error : new Error(String(error)));
@@ -1025,6 +1006,7 @@ export function BrowseShell<T>({
         if (command === "bookmark") return Boolean(onWatchlistSelected);
         if (command === "favorite") return Boolean(onFavoriteSelected);
         if (command === "follow") return Boolean(onFollowSelected);
+        if (command === "not-interested") return Boolean(hiddenTitles);
         if (command === "playlist-add") return Boolean(onQueueSelected);
         return true;
       }),
@@ -1034,6 +1016,7 @@ export function BrowseShell<T>({
       onWatchlistSelected,
       onFavoriteSelected,
       onFollowSelected,
+      hiddenTitles,
       onQueueSelected,
     ],
   );
@@ -1098,6 +1081,11 @@ export function BrowseShell<T>({
           `Updated favorites for ${name}`,
           "Could not update favorites",
         );
+        return true;
+      case "not-interested":
+        if (!hiddenTitles) return false;
+        if (details) closeDetails();
+        flashActionFeedback(hiddenTitles.toggle(value));
         return true;
       case "follow":
         if (!onFollowSelected) return false;
@@ -1642,6 +1630,11 @@ export function BrowseShell<T>({
       onUndo?.();
       return;
     }
+    const chordCommand = rowCommandForChord(input, key);
+    if (chordCommand) {
+      if (focusOption) runRowCommand(chordCommand, focusOption);
+      return;
+    }
 
     if (details) {
       if (key.escape) {
@@ -1947,7 +1940,7 @@ export function BrowseShell<T>({
           : searchState === "loading"
             ? { kind: "loading" }
             : listFocused
-              ? { kind: "results" }
+              ? { kind: "results", suggested: lastSearchedQuery === "" }
               : suggesting || queryDirty || searchState === "idle"
                 ? { kind: "typing", suggesting, results: displayOptions.length > 0 }
                 : searchState === "error"
@@ -2223,6 +2216,7 @@ export function BrowseShell<T>({
         synopsis={settledOption?.previewBody}
         active={pointerActive}
         isFavorite={isFavorite}
+        isSaved={isSaved}
         onWheel={scrollResults}
         onRowHover={(index) => {
           if (index === boundedSelectedIndex && listFocused) return;

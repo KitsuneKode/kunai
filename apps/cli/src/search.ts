@@ -1,6 +1,6 @@
 import { catalogBackdropArtwork } from "@/domain/catalog/resolve-catalog-poster-url";
 import { clipProse } from "@/domain/text-display";
-import { isAnimeLikely } from "@/services/anime-classifier";
+import { classifyRecordAnime } from "@/services/anime-classifier";
 // Search service registry
 //
 // A SearchService wraps a search endpoint so the UI knows:
@@ -374,19 +374,6 @@ function readSearchRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : {};
-}
-
-/** Deterministic anime tag for a raw TMDB record (search has original_language + genre_ids). */
-function classifyRecordAnime(r: Record<string, unknown>): boolean {
-  return isAnimeLikely({
-    original_language: typeof r.original_language === "string" ? r.original_language : undefined,
-    genre_ids: Array.isArray(r.genre_ids)
-      ? r.genre_ids.filter((g): g is number => typeof g === "number")
-      : undefined,
-    origin_country: Array.isArray(r.origin_country)
-      ? r.origin_country.filter((c): c is string => typeof c === "string")
-      : undefined,
-  }).isAnime;
 }
 
 function readString(value: unknown): string {

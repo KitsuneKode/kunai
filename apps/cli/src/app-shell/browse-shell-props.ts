@@ -13,6 +13,7 @@ import type {
   BrowseLaneCarry,
   BrowseShellOption,
   BrowseShellSearchResponse,
+  HiddenTitlesControl,
   ShellAction,
 } from "@/app-shell/types";
 import type { LocalTitleEntry } from "@/domain/palette/local-title-index";
@@ -61,12 +62,17 @@ export type BrowseShellProps<T> = {
   onLoadRecommendations?: (isCurrent: () => boolean) => Promise<BrowseShellSearchResponse<T>>;
   settings?: KitsuneConfig;
   onQueueSelected?: (value: T) => Promise<void> | void;
-  onWatchlistSelected?: (value: T) => Promise<void> | void;
+  /** Saves the title, or takes it off again; resolves to the line to show. */
+  onWatchlistSelected?: (value: T) => Promise<string | void> | string | void;
+  /** Live lookup, like `isFavorite`. */
+  isSaved?: (value: T) => boolean;
   /** Resolves to the message to flash, so add and remove can read differently. */
   onFavoriteSelected?: (value: T) => Promise<string | void> | string | void;
   /** Live lookup, re-read on every render so a toggle shows immediately. */
   isFavorite?: (value: T) => boolean;
   onFollowSelected?: (value: T) => Promise<void> | void;
+  /** Titles kept out of suggestions, and the way to change that. */
+  hiddenTitles?: HiddenTitlesControl<T>;
   onPlayTrailer?: (url: string) => void;
   onOpenLink?: (url: string) => void;
   onResolve: (action: ShellAction, value?: T, carry?: BrowseLaneCarry) => void;

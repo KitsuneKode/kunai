@@ -28,6 +28,7 @@ export interface MediaActionRouterDeps {
   };
   readonly watchlist?: {
     readonly addToWatchlist: (item: MediaItemIdentity) => Promise<void> | void;
+    readonly toggleWatchlist?: (item: MediaItemIdentity) => Promise<unknown> | unknown;
   };
   readonly favorites?: {
     /** Reports which way it went, so the caller can say so without re-reading. */
@@ -153,6 +154,12 @@ export class MediaActionRouter {
       }
       case "add-to-watchlist": {
         const executor = this.deps.watchlist?.addToWatchlist;
+        if (!executor) return unsupported(input.actionId);
+        await executor(input.item);
+        return handled(input.actionId);
+      }
+      case "toggle-watchlist": {
+        const executor = this.deps.watchlist?.toggleWatchlist;
         if (!executor) return unsupported(input.actionId);
         await executor(input.item);
         return handled(input.actionId);

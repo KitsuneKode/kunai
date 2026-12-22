@@ -1,6 +1,7 @@
 import { loadDiscoverResults } from "@/app/discover/discover-results";
-import { describeTrendingSource, loadDiscoverySection } from "@/app/discover/discovery-lists";
+import { describeTrending, loadDiscoverySection } from "@/app/discover/discovery-lists";
 import { loadRandomResults, loadSurpriseResults } from "@/app/discover/random-results";
+import { readSeenTitles } from "@/app/discover/seen-titles";
 import type { PhaseContext } from "@/app/session/Phase";
 import type { SearchResult } from "@/domain/types";
 import { buildSearchDiagnosticEvent } from "@/services/diagnostics/diagnostic-event-helpers";
@@ -30,12 +31,12 @@ export async function loadSearchRoute(
       ? {
           ...(await loadDiscoverySection(mode, context.signal).then(
             (section) => ({
-              results: [...section.results],
-              subtitle: `${describeTrendingSource(section)} trending`,
+              results: section.results.filter(readSeenTitles(container).isOpen),
+              subtitle: describeTrending(section),
             }),
             (error: Error) => {
               if (context.signal.aborted) throw error;
-              return { results: [], subtitle: "Trending unavailable" };
+              return { results: [], subtitle: "Popular this week" };
             },
           )),
         }
@@ -43,7 +44,11 @@ export async function loadSearchRoute(
         ? await loadSurpriseResults(container, { signal: context.signal })
         : route === "random"
           ? await loadRandomResults(container, { signal: context.signal })
-          : await loadDiscoverResults(container);
+          : await loadDiscoverResults(container).catch((error: Error) => {
+              if (context.signal.aborted) throw error;
+              const errorMessage = "Could not load your picks.";
+              return { results: [], subtitle: "For you", errorMessage, emptyMessage: errorMessage };
+            });
 
   const results = [...bundle.results];
   const errorMessage = results.length === 0 ? bundle.errorMessage : undefined;

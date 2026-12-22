@@ -26,10 +26,8 @@ import {
 import { buildBrowseInitialResults } from "@/app/search/browse-initial-results";
 import { browseLists } from "@/app/search/browse-lists";
 import { browseLibraryFilterAvailability } from "@/app/search/browse-local-filter-facts";
-import {
-  chooseSearchResultTitle,
-  describeSearchResultAvailability,
-} from "@/app/search/browse-option-mappers";
+import { describeSearchResultAvailability } from "@/app/search/browse-option-mappers";
+import { browseRowMutations } from "@/app/search/browse-row-mutations";
 import { runBrowseSearch, type BrowseSearch } from "@/app/search/browse-search";
 import { createBrowseSearchAbort } from "@/app/search/browse-search-abort";
 import { launchCalendarContinue } from "@/app/search/calendar-continue-launch";
@@ -64,10 +62,7 @@ import { loadLocalSuggestionCorpus, toCatalogSuggestions } from "@/app/search/se
 import { spawnTrailerMpv } from "@/app/search/trailer-mpv";
 import type { Phase, PhaseResult, PhaseContext } from "@/app/session/Phase";
 import { kitsuneErrorFromUnknown } from "@/domain/kitsune-error-mapping";
-import {
-  mediaItemFromSearchResult,
-  titleInfoFromQueueEntry,
-} from "@/domain/media/media-item-adapters";
+import { titleInfoFromQueueEntry } from "@/domain/media/media-item-adapters";
 import { createSearchIntentEngine } from "@/domain/search/SearchIntentEngine";
 import { ensureSessionProviderMatchesLane } from "@/domain/session/session-display";
 import type { SessionStateManager } from "@/domain/session/SessionStateManager";
@@ -81,7 +76,6 @@ import { readLatestHistoryByTitle } from "@/services/continuation/history-progre
 import { recordCliStartupMilestone } from "@/services/diagnostics/cli-startup-milestone";
 import { buildSearchDiagnosticEvent } from "@/services/diagnostics/diagnostic-event-helpers";
 import { seedCaughtUpReleaseProgressFromCatalogCount } from "@/services/history-metadata/history-catalog-seed";
-import { createContainerMediaActionRouter } from "@/services/media-actions/create-container-media-action-router";
 import { observeOnline } from "@/services/network/network-observation";
 import { collectLocalTitleEntries } from "@/services/palette/collect-local-titles";
 import { addSearchQuery } from "@/services/persistence/search-history";
@@ -91,7 +85,6 @@ import {
 } from "@/services/release-reconciliation/enqueue-release-reconciliation";
 import { searchTitles, type SearchFilterEvidence } from "@/services/search/SearchRoutingService";
 import { suggestCatalogTitles } from "@/services/search/suggest-titles";
-import { describeMirrorTargets, resolveMirrorTargets } from "@/services/sync/mirror-targets";
 import type { FollowedTitlePreference, HistoryProgress } from "@kunai/storage";
 
 /**
@@ -692,7 +685,7 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
           initialEmptyMessage,
           placeholder: syncedState.mode === "youtube" ? "Type a video or channel" : "Type a title",
           commands: resolveCommands(syncedState, SEARCH_BROWSE_COMMAND_IDS, {
-            excludeGroups: ["Experimental"],
+            hideExperimental: true,
           }),
           localTitles: () => collectLocalTitleEntries(container),
           onTitlePick: (entry) => pickPaletteTitle(container, entry),
@@ -750,70 +743,7 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
           onUndo: () => {
             container.sessionUndo?.undoLatest();
           },
-          onQueueSelected: async (result) => {
-            const router = createContainerMediaActionRouter(container);
-            await router.run({
-              actionId: "add-to-up-next",
-              item: mediaItemFromSearchResult(result),
-              source: "search",
-            });
-            stateManager.dispatch({
-              type: "SET_PLAYBACK_FEEDBACK",
-              note: `Added ${chooseSearchResultTitle(result, container.config.animeTitlePreference)} to Up Next.`,
-            });
-          },
-          onWatchlistSelected: async (result) => {
-            const router = createContainerMediaActionRouter(container);
-            await router.run({
-              actionId: "add-to-watchlist",
-              item: mediaItemFromSearchResult(result),
-              source: "search",
-            });
-            stateManager.dispatch({
-              type: "SET_PLAYBACK_FEEDBACK",
-              note: `Added ${chooseSearchResultTitle(result, container.config.animeTitlePreference)} to Watchlist.`,
-            });
-          },
-          isFavorite: (result) =>
-            container.listService.isInFavorites(mediaItemFromSearchResult(result).titleId),
-          onFavoriteSelected: async (result) => {
-            const router = createContainerMediaActionRouter(container);
-            const item = mediaItemFromSearchResult(result);
-            await router.run({ actionId: "toggle-favorite", item, source: "search" });
-            // Read the state back rather than assuming which way it went: the
-            // list is the authority, and the message has to match what is now
-            // true or the next keypress reads as a no-op.
-            const added = container.listService.isInFavorites(item.titleId);
-            const title = chooseSearchResultTitle(result, container.config.animeTitlePreference);
-            // The mirror ran during `router.run`, so this resolve hits the warm
-            // crosswalk and reports the same targets the enqueue used. Saying
-            // "saved here only" is the whole point: a title no tracker can
-            // address used to look exactly like one that synced.
-            const targets = await resolveMirrorTargets(container, item);
-            const reach =
-              describeMirrorTargets(targets) ??
-              (container.syncService.getConnectedAdapters().length > 0
-                ? "saved here only, trackers don't list it"
-                : null);
-            const note = `${added ? "♥ Added" : "Removed"} ${title} ${added ? "to" : "from"} favorites`;
-            stateManager.dispatch({
-              type: "SET_PLAYBACK_FEEDBACK",
-              note: reach ? `${note} · ${reach}` : `${note}.`,
-            });
-            return reach ? `${note} · ${reach}` : `${note}.`;
-          },
-          onFollowSelected: async (result) => {
-            const router = createContainerMediaActionRouter(container);
-            await router.run({
-              actionId: "follow",
-              item: mediaItemFromSearchResult(result),
-              source: "search",
-            });
-            stateManager.dispatch({
-              type: "SET_PLAYBACK_FEEDBACK",
-              note: `Following ${chooseSearchResultTitle(result, container.config.animeTitlePreference)}.`,
-            });
-          },
+          ...browseRowMutations(container),
           onPlayTrailer: (url) => {
             void playTrailer(
               {
@@ -942,7 +872,6 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
             container,
             signal: context.signal,
             toOption: (result, display) => mapBrowseResultOption(container, display, result),
-            mountContext: browseContext,
           }),
         });
         recordCliStartupMilestone(diagnosticsService, "browse-mounted");

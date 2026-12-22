@@ -1,6 +1,7 @@
 import type { BrowseShellOption, BrowseShellSearchResponse } from "@/app-shell/types";
 import { loadDiscoverResults } from "@/app/discover/discover-results";
-import { describeTrendingSource, loadDiscoverySection } from "@/app/discover/discovery-lists";
+import { describeTrending, loadDiscoverySection } from "@/app/discover/discovery-lists";
+import { readSeenTitles } from "@/app/discover/seen-titles";
 import type { Container } from "@/container";
 import type { SearchResult } from "@/domain/types";
 import { buildSearchDiagnosticEvent } from "@/services/diagnostics/diagnostic-event-helpers";
@@ -20,7 +21,6 @@ export function browseLists({
   container,
   signal,
   toOption,
-  mountContext,
 }: {
   readonly container: Container;
   readonly signal: AbortSignal;
@@ -28,8 +28,6 @@ export function browseLists({
     result: SearchResult,
     display: DisplayContext,
   ) => BrowseShellOption<SearchResult>;
-  /** Facts about the rows on screen when browse opened. */
-  readonly mountContext: DisplayContext;
 }): {
   readonly onLoadDiscovery: () => Promise<Response>;
   readonly onLoadRecommendations: (isCurrent: () => boolean) => Promise<Response>;
@@ -55,10 +53,10 @@ export function browseLists({
           // into a phase the user had already left.
           if (signal.aborted) throw error;
           recordNetworkFailure(container, error, "search-error");
-          return { results: [], sourceId: "none" };
+          return { results: [], sourceId: "none", staleSince: undefined };
         },
       );
-      const results = [...section.results];
+      const results = section.results.filter(readSeenTitles(container).isOpen);
 
       logger.info("Discovery list loaded", {
         mode,
@@ -82,50 +80,25 @@ export function browseLists({
       const freshBrowseContext = await loadBrowseDisplayContext(container, results);
       return {
         options: results.map((r) => toOption(r, freshBrowseContext)),
-        subtitle: `${results.length} trending · ${describeTrendingSource(section)}`,
-        emptyMessage: "Trending is unavailable right now. Search still works normally.",
+        subtitle: describeTrending(section),
+        emptyMessage: "Could not load what is popular.",
       };
     },
+    // The service keeps each answer for a day and falls back to the last good
+    // one, so a second visit opens at once and an outage still has picks.
     onLoadRecommendations: async (isCurrent) => {
       stateManager.dispatch({ type: "SET_SEARCH_QUERY", query: "" });
       stateManager.dispatch({ type: "SET_SEARCH_STATE", state: "loading" });
-      const toBrowseResponse = async (
-        discover: Awaited<ReturnType<typeof loadDiscoverResults>>,
-      ) => {
-        const results = [...discover.results];
-        const freshBrowseContext = await loadBrowseDisplayContext(container, results);
-        if (isCurrent()) stateManager.dispatch({ type: "SET_SEARCH_RESULTS", results });
-        return {
-          options: results.map((r) => toOption(r, freshBrowseContext)),
-          subtitle: discover.subtitle,
-          emptyMessage: discover.emptyMessage,
-        };
-      };
-
-      // SWR: immediately return cached/in-memory discover list if present, then refresh in background.
-      const currentResults = stateManager.getState().searchResults;
-      const hasDiscoverLoaded = stateManager.getState().searchQuery.trim().length === 0;
-      const warmResponse =
-        hasDiscoverLoaded && currentResults.length > 0
-          ? {
-              options: currentResults.map((r) => toOption(r, mountContext)),
-              subtitle: `${currentResults.length} recommendation picks · cached`,
-              emptyMessage: "No recommendations available.",
-            }
-          : {
-              options: [],
-              subtitle: "Refreshing recommendation picks…",
-              emptyMessage: "Recommendations are loading in the background.",
-            };
-
+      const picks = await observeOnline(container, "search-error", () =>
+        loadDiscoverResults(container),
+      );
+      const results = [...picks.results];
+      const display = await loadBrowseDisplayContext(container, results);
+      if (isCurrent()) stateManager.dispatch({ type: "SET_SEARCH_RESULTS", results });
       return {
-        ...warmResponse,
-        revalidate: (async () => {
-          const discover = await observeOnline(container, "search-error", () =>
-            loadDiscoverResults(container, { refresh: true }),
-          );
-          return toBrowseResponse(discover);
-        })(),
+        options: results.map((result) => toOption(result, display)),
+        subtitle: picks.subtitle,
+        emptyMessage: picks.emptyMessage,
       };
     },
   };

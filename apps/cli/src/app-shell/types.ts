@@ -68,6 +68,7 @@ export type ShellAction =
   | "share-qr"
   | "bookmark"
   | "favorite"
+  | "not-interested"
   | "follow"
   | "unfollow"
   | "mute"
@@ -437,7 +438,14 @@ export type BrowseShellSearchResponse<T> = {
   warnings?: readonly string[];
   /** The title searched instead of a misspelled one that found nothing. */
   correctedTo?: string;
-  revalidate?: Promise<BrowseShellSearchResponse<T>>;
+};
+
+/** Titles kept out of suggestions. `toggle` answers with the line to show. */
+export type HiddenTitlesControl<T> = {
+  readonly subscribe: (listener: () => void) => () => void;
+  readonly version: () => number;
+  readonly has: (value: T) => boolean;
+  readonly toggle: (value: T) => string;
 };
 
 export type ShellPanelLine = {
@@ -610,6 +618,7 @@ export function toShellAction(commandId: AppCommandId): ShellAction {
     case "share-qr":
     case "bookmark":
     case "favorite":
+    case "not-interested":
     case "follow":
     case "unfollow":
     case "mute":

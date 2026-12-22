@@ -99,6 +99,7 @@ describe("command registry — full surface coverage", () => {
       "youtube-mode",
       "details",
       "favorite",
+      "not-interested",
       "image-pane",
       "next-season",
       "clear-cache",

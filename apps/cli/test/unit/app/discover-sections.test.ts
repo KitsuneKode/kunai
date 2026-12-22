@@ -63,7 +63,7 @@ const loaders = (similar: Record<string, readonly SearchResult[]>) => ({
 
 // Neon features review #11: anime Discover had only a trending rail.
 describe("anime Discover personal rails", () => {
-  test("because-you-watched and watch-pattern come from AniList similar titles", async () => {
+  test("every recent title gets its own reason from AniList similar titles", async () => {
     const fixture = container("anime", [
       finished("21", "Frieren", "allanime", "2026-02-02T00:00:00.000Z"),
       finished("30", "Dandadan", "allanime", "2026-02-01T00:00:00.000Z"),
@@ -77,12 +77,12 @@ describe("anime Discover personal rails", () => {
 
     expect(sections.map((section) => section.label)).toEqual([
       "Because you watched Frieren",
-      "Anime trending this week",
-      "From your watch pattern",
+      "Because you watched Dandadan",
+      "Popular this week",
     ]);
     // Titles already in history are not recommended back.
     expect(sections[0]?.items.map((item) => item.id)).toEqual(["100"]);
-    expect(sections[2]?.items.map((item) => item.id)).toEqual(["200"]);
+    expect(sections[1]?.items.map((item) => item.id)).toEqual(["200"]);
   });
 
   test("series mode anchors on the newest finished series, not a newer anime", async () => {
@@ -94,5 +94,73 @@ describe("anime Discover personal rails", () => {
 
     expect(sections[0]?.label).toBe("Because you watched Breaking Bad");
     expect(fixture.tmdbAsked).toEqual(["1396"]);
+  });
+
+  test("a history row filed as tmdb:123 still seeds and still counts as seen", async () => {
+    const fixture = container("series", [
+      finished("tmdb:1396", "Breaking Bad", "vidking", "2026-02-01T00:00:00.000Z"),
+    ]);
+    const sections = await buildDiscoverSections(fixture.value, {
+      loaders: {
+        ...loaders({}),
+        trending: async () => ({
+          results: [result("1396", "Breaking Bad"), result("trend")],
+          sourceId: "test",
+        }),
+      },
+    });
+
+    expect(fixture.tmdbAsked).toEqual(["1396"]);
+    expect(sections.at(-1)?.items.map((item) => item.id)).toEqual(["trend"]);
+  });
+
+  test("a title you said no to is gone from every section", async () => {
+    const fixture = container("series", [
+      finished("1396", "Breaking Bad", "vidking", "2026-02-01T00:00:00.000Z"),
+    ]);
+    const sections = await buildDiscoverSections(fixture.value, {
+      loaders: loaders({}),
+      isHidden: (keys) => keys.some((key) => /tmdb-rec|trend/.test(key)),
+    });
+
+    expect(sections.flatMap((section) => section.items)).toEqual([]);
+  });
+
+  test("the picks and the titles behind them change from one day to the next", async () => {
+    const history = ["a", "b", "c", "d", "e"].map((name, index) =>
+      finished(`${index + 1}`, name, "vidking", `2026-02-0${9 - index}T00:00:00.000Z`),
+    );
+    const labels = async (now: number) =>
+      (
+        await buildDiscoverSections(container("series", history).value, {
+          loaders: loaders({}),
+          now,
+        })
+      ).map((section) => section.label);
+    const day = 24 * 60 * 60 * 1000;
+
+    const today = await labels(day * 100);
+    expect(await labels(day * 100 + day / 2)).toEqual(today);
+    expect(await labels(day * 101)).not.toEqual(today);
+    // What you watched last always leads.
+    expect(today[0]).toBe("Because you watched a");
+  });
+
+  test("a dead catalog with nothing personal to show is a failure, not an empty taste", async () => {
+    const down = {
+      ...loaders({}),
+      trending: async () => {
+        throw new Error("offline");
+      },
+    };
+    await expect(
+      buildDiscoverSections(container("series", []).value, { loaders: down }),
+    ).rejects.toThrow("offline");
+    const sections = await buildDiscoverSections(
+      container("series", [finished("1396", "Breaking Bad", "vidking", "2026-02-01T00:00:00.000Z")])
+        .value,
+      { loaders: down },
+    );
+    expect(sections[0]?.label).toBe("Because you watched Breaking Bad");
   });
 });

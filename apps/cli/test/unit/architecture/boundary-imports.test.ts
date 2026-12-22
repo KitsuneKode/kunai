@@ -155,6 +155,10 @@ const ALLOWED_APP_SHELL_IMPORTS_BY_FILE = new Map<string, readonly string[]>([
   // Type-only; moved out of SearchPhase.
   ["apps/cli/src/app/search/browse-lists.ts", ["@/app-shell/types"]],
   [
+    "apps/cli/src/app/search/browse-row-mutations.ts",
+    ["@/app-shell/browse-shell-props", "@/app-shell/types"],
+  ],
+  [
     "apps/cli/src/app/search/browse-initial-results.ts",
     ["@/app-shell/browse-filters", "@/app-shell/types"],
   ],
