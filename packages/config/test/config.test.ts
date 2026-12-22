@@ -106,10 +106,10 @@ describe("@kunai/config parse boundary", () => {
     expect(DEFAULT_CONFIG.provider).toBe("vidlink");
     expect(DEFAULT_CONFIG.providerPriority).toEqual([
       "moanatv",
-      "vidbolt",
-      "movy",
-      "vidrock",
       "rivestream",
+      "vidrock",
+      "movy",
+      "vidbolt",
       "filesun",
     ]);
   });
