@@ -29,6 +29,7 @@ import {
 
 import { PROVIDER_ROSTER, type ProviderLane } from "../src/roster";
 import { configureYoutubeProvider, createYoutubeMetadataService } from "../src/youtube/index";
+import { FRONT_DOORS } from "./front-doors";
 
 const OUTPUT_PATH = path.resolve(
   import.meta.dir,
@@ -161,10 +162,10 @@ const OWN_FIXTURE: Readonly<Record<string, ProviderResolveInput>> = {
 
 // Exported for the roster tests. Guarded below so importing this never runs the sweep.
 export const PROBES: readonly ProbeSpec[] = await Promise.all(
-  PROVIDER_ROSTER.map(async ({ id, lane, frontDoor, load }) => ({
+  PROVIDER_ROSTER.map(async ({ id, lane, load }) => ({
     id,
     lane,
-    frontDoor,
+    frontDoor: FRONT_DOORS[id],
     module: await load(),
     input: OWN_FIXTURE[id] ?? LANE_FIXTURE[lane],
   })),
