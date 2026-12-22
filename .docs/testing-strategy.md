@@ -287,9 +287,7 @@ real capability gate (`KUNAI_POSTER=0`), and async surfaces settle a fixture-own
 Harnesses:
 
 ```sh
-bun run apps/cli/test/harness/capture-downloads.tsx
-bun run apps/cli/test/harness/capture-calendar.tsx
-bun run apps/cli/test/harness/capture-library.tsx
+bun run apps/cli/test/harness/capture-lists.tsx
 ```
 
 ### Settings capture
@@ -426,7 +424,7 @@ added the following tests and removed the following dead tests.
 | `apps/cli/test/unit/app-shell/post-play-h.useinput.test.tsx`            | P0-2 regression: `h` from the post-play surface routes to `onResolve("history")`; Ctrl+H does not; overlay-blocked `h` is dropped.                                                                                |
 | `apps/cli/test/unit/app-shell/command-registry.coverage.test.ts`        | Every command id is reachable from at least one surface; aliases are globally unique; picker overlays only expose `diagnostics` + `help`.                                                                         |
 | `apps/cli/test/unit/app-shell/resize-blocker.test.tsx`                  | The 60-col / 20-row blocked breakpoint, ResizeBlocker surface, and the resize-sequence harness path.                                                                                                              |
-| `apps/cli/test/unit/app-shell/library-repair.test.ts`                   | B11: missing/invalid-file artifacts surface a status, a group issue count, and a footer explainer that tells the user to press `x` and re-add via `/download`.                                                    |
+| `apps/cli/test/unit/app-shell/lists/downloads-model.test.ts`            | A download with a missing or broken file says so in plain words and offers to download it again.                                                                                                                  |
 | `apps/cli/test/unit/app-shell/loading-shell-runtime.test.ts` (extended) | `shouldShowStallRecoveryPrompt` for the eternal-spinner case (no fallback, not cancellable, ≥ 20s).                                                                                                               |
 
 ### Tests removed in the audit pass

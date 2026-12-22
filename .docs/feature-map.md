@@ -71,7 +71,7 @@ cli-args.ts → main.ts → container/ → app/bootstrap → app/session (Sessio
 | TMDB season/episode metadata          | `apps/cli/src/tmdb.ts`, `apps/cli/src/services/catalog/*`                                                                                                                                                                | [architecture.md](./architecture.md)                                         |
 | Anime identity / title reconciliation | `apps/cli/src/domain/catalog/*`, `packages/storage` `catalog-crosswalk`                                                                                                                                                  | [architecture.md](./architecture.md)                                         |
 | `/discover`, `/trending`, `/random`   | `apps/cli/src/app/discover/*`, `services/recommendations/*`                                                                                                                                                              | [recommendations-and-discover.md](./recommendations-and-discover.md)         |
-| `/calendar`, release schedules        | `apps/cli/src/domain/calendar/*`, `services/release-reconciliation/*`                                                                                                                                                    | [recommendations-and-discover.md](./recommendations-and-discover.md)         |
+| `/calendar`, release schedules        | `apps/cli/src/app-shell/lists/calendar-*`, `domain/calendar/*`, `services/release-reconciliation/*`                                                                                                                      | [recommendations-and-discover.md](./recommendations-and-discover.md)         |
 | AniList / TMDB account sync           | `apps/cli/src/services/sync/*`                                                                                                                                                                                           | `docs/users/reliability-and-privacy.mdx`                                     |
 
 ## Providers and resolution
@@ -119,29 +119,31 @@ callbacks. See [features/pointer-controls.md](./features/pointer-controls.md).
 
 ## Library and personal state
 
+The screens for all of these are `apps/cli/src/app-shell/lists/*`: one list (`stage-list.tsx`), one file per surface, one way to play from any of them (`launch-from-list.ts`).
+
 Vocabulary is locked — see [adr/0001-personal-media-vocabulary.md](./adr/0001-personal-media-vocabulary.md).
 Do not reuse these nouns for anything else.
 
-| Feature                        | Owned by                                                                                                                                             | Docs                                                                                   |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| History + continue             | `packages/storage` `history`, `apps/cli/src/services/continuation/*`, `domain/continuation/*` (`ContinuationEngine`, watch-progress, catalog bounds) | [features/new-episode-tracking.md](./features/new-episode-tracking.md)                 |
-| History identity repair        | `apps/cli/src/services/history-metadata/*` — consolidator, healer, ledger backfill for rows whose title identity drifted                             | [title-provider-health-and-cache-reset.md](./title-provider-health-and-cache-reset.md) |
-| Row-scoped media actions       | `apps/cli/src/services/media-actions/MediaActionRouter.ts` — routes an action at a specific media item rather than session state                     | [runtime-boundary-map.md](./runtime-boundary-map.md)                                   |
-| Watchlist / playlists          | `packages/storage` `lists`, `playlists`; `services/playlists/*`                                                                                      | [features/playlists.md](./features/playlists.md)                                       |
-| Up Next queue                  | `packages/storage` `queue`, `apps/cli/src/domain/queue/*`                                                                                            | [features/queue.md](./features/queue.md)                                               |
-| Follow / new-episode attention | `packages/storage` `followed-titles`; `services/attention/*`                                                                                         | [features/new-episode-tracking.md](./features/new-episode-tracking.md)                 |
-| Notifications inbox            | `packages/storage` `notifications`; `services/notifications/*`                                                                                       | [features/notifications.md](./features/notifications.md)                               |
-| Watch stats                    | `packages/storage` `watch-stats`                                                                                                                     | [features/privacy-and-storage.md](./features/privacy-and-storage.md)                   |
-| Lists and stats domain         | `apps/cli/src/domain/lists/*` — `ListService`, `StatsService`, genre stats, formatting                                                               | [features/playlists.md](./features/playlists.md)                                       |
-| Session undo (`Ctrl+Z`)        | `apps/cli/src/domain/undo/session-undo-journal.ts` (bounded LIFO + expiry), `apps/cli/src/services/session-undo/*` (capture/revert via repos)        | [ux-architecture.md](./ux-architecture.md)                                             |
+| Feature                        | Owned by                                                                                                                                      | Docs                                                                                   |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| History + continue             | `packages/storage` `history`, `apps/cli/src/services/continuation/*`, `domain/continuation/*` (watch-progress, buckets, catalog bounds)       | [features/new-episode-tracking.md](./features/new-episode-tracking.md)                 |
+| History identity repair        | `apps/cli/src/services/history-metadata/*` — consolidator, healer, ledger backfill for rows whose title identity drifted                      | [title-provider-health-and-cache-reset.md](./title-provider-health-and-cache-reset.md) |
+| Row-scoped media actions       | `apps/cli/src/services/media-actions/MediaActionRouter.ts` — routes an action at a specific media item rather than session state              | [runtime-boundary-map.md](./runtime-boundary-map.md)                                   |
+| Watchlist / playlists          | `packages/storage` `lists`, `playlists`; `services/playlists/*`                                                                               | [features/playlists.md](./features/playlists.md)                                       |
+| Up Next queue                  | `packages/storage` `queue`, `apps/cli/src/domain/queue/*`                                                                                     | [features/queue.md](./features/queue.md)                                               |
+| Follow / new-episode attention | `packages/storage` `followed-titles`; `services/attention/*`                                                                                  | [features/new-episode-tracking.md](./features/new-episode-tracking.md)                 |
+| Notifications inbox            | `packages/storage` `notifications`; `services/notifications/*`                                                                                | [features/notifications.md](./features/notifications.md)                               |
+| Watch stats                    | `packages/storage` `watch-stats`                                                                                                              | [features/privacy-and-storage.md](./features/privacy-and-storage.md)                   |
+| Lists and stats domain         | `apps/cli/src/domain/lists/*` — `ListService`, `StatsService`, genre stats, formatting                                                        | [features/playlists.md](./features/playlists.md)                                       |
+| Session undo (`Ctrl+Z`)        | `apps/cli/src/domain/undo/session-undo-journal.ts` (bounded LIFO + expiry), `apps/cli/src/services/session-undo/*` (capture/revert via repos) | [ux-architecture.md](./ux-architecture.md)                                             |
 
 ## Offline and downloads
 
-| Feature                       | Owned by                                                                                                                          | Docs                                                               |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| Download jobs                 | `apps/cli/src/services/download/*`, `services/ytdlp/*`                                                                            | [download-offline-onboarding.md](./download-offline-onboarding.md) |
-| Offline library + assets      | `apps/cli/src/services/offline/*`, `app/offline/*`, `domain/offline/OfflineLibraryEngine.ts`, `packages/storage` `offline-assets` | [download-offline-onboarding.md](./download-offline-onboarding.md) |
-| Network status / offline mode | `apps/cli/src/services/network/*`                                                                                                 | [download-offline-onboarding.md](./download-offline-onboarding.md) |
+| Feature                       | Owned by                                                                                | Docs                                                               |
+| ----------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Download jobs                 | `apps/cli/src/services/download/*`, `services/ytdlp/*`                                  | [download-offline-onboarding.md](./download-offline-onboarding.md) |
+| Offline library + assets      | `apps/cli/src/services/offline/*`, `app/offline/*`, `packages/storage` `offline-assets` | [download-offline-onboarding.md](./download-offline-onboarding.md) |
+| Network status / offline mode | `apps/cli/src/services/network/*`                                                       | [download-offline-onboarding.md](./download-offline-onboarding.md) |
 
 Download removal and retained-file feedback: [features/download-removal.md](./features/download-removal.md).
 

@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-11-25T09:40:28Z"
+lastReviewed: "2026-12-23"
 ---
 
 # Download removal
@@ -34,13 +34,12 @@ not authorize removal of a retired worker's staging files.
 `deleteDownloads` collects one result per selection, including persistence
 errors. Library, Downloads, their command workflows, and the offline action
 router remove only successfully removed or already absent records from local UI
-state and display retained reasons. Downloads confirmation uses the job id,
-so a list refresh cannot transfer confirmation to another row. `X` explicitly
-removes only the record and keeps local files; `x` removes completed artifacts
-and their record, or only the record for failed/queued jobs. Confirmation tracks
-both the job id and removal mode. The footer states which action will occur,
-once (the row no longer repeats it). Esc cancels an armed confirmation and
-keeps Downloads open; a second Esc closes it.
+state and display retained reasons. In Downloads, `Del` (or the last action
+under `→`) asks once in place of the actions; Enter deletes and Esc keeps it.
+The question belongs to that title or job, so a list refresh cannot move it to
+another row. It removes completed artifacts and their record, or only the record
+for failed and queued jobs. A pointer reaches it only through the menu and its
+own confirm step, never by clicking a row.
 
 This contract applies to anime, movies, series, and YouTube jobs on all desktop
 platforms. It does not implement abandoned staging-directory collection or

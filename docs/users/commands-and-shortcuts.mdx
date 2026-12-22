@@ -22,23 +22,24 @@ deliberately reduced public reference generated from the keybinding registry.
 ## Global Commands
 
 - `/search` starts a new search.
-- `/history` opens recent playback progress.
+- `/history` opens what you watched, one row per title. Enter carries on.
 - `/watchlist` opens the built-in watch-later list.
-- `/playlists` opens durable saved playlists. Pick one to load it into the queue,
-  edit its items (move or remove), rename, export or delete it.
-- `/up-next` opens the current playback order.
+- `/playlists` opens your playlists. Enter plays one from where you are in it;
+  `→` shuffles it, opens it to change, renames, saves it to a file or deletes it.
+- `/up-next` opens what plays next. A queue from the last two weeks is still there
+  when you come back.
 - `/playlist-add` adds the selected or active title to the queue.
 - `/queue-season` queues the rest of the current season after the selected episode.
 - `/image` toggles the image and details companion pane when the terminal supports it.
-- `/library` opens the offline library with completed local downloads.
+- `/library` opens what you downloaded. It plays without a connection.
 - `/play-local` switches the current episode to its verified offline download.
 - `/watch-online` switches the current episode back to online provider streaming.
-- `/downloads` opens active, queued, failed, and retryable download jobs.
-- `/notifications` opens the notification inbox.
+- `/downloads` opens what is still downloading and what failed.
+- `/notifications` opens new episodes, downloads and updates.
 - `/provider` opens the provider picker without changing provider until confirmed.
 - `/follow`, `/unfollow`, and `/mute` change release attention for the current title.
 - `/bookmark` adds or removes the current title from Watchlist.
-- `/calendar` opens release calendar results.
+- `/calendar` opens what is out today and this week, your titles first.
 - `/discover` and `/recommendation` open recommendation surfaces without autoplay.
 - `/filters` opens guided search facets (type, year, library, and more).
 - `/share` copies a catalog-anchored HTTPS play link to the clipboard.
@@ -88,19 +89,40 @@ The pointer highlights the title under it, and a click plays that title.
 Click the search field to resume typing. Scrolling over results stops at the
 first and last title. Keyboard arrows keep their usual navigation behavior.
 
-Library, Queue, History, Notifications, Downloads, `/guide`, the schedule,
-Tracks, Settings, and the season, episode, subtitle, provider, and
-recommendation pickers use the same select-then-activate gesture: the first
-click moves the cursor, a second click on that row acts like Enter. Click
-Library tabs, schedule type tabs, or schedule dates to switch views. Tracks and
-Settings focus a choice before activating it. In a checklist (picking several
-episodes to download), one click checks or unchecks a row, and the footer's
-confirm button submits.
+In the calendar, history, Up Next, playlists, saved titles, downloads and
+notifications, pointing at a row puts it in focus, a click selects it and a
+second click does what Enter does. A right click shows everything else you can
+do with it. In Up Next and playlists you can drag a row to move it.
+
+`/guide`, Tracks, Settings, and the season, episode, subtitle, provider and
+recommendation pickers select on the first click and act on the second. In a
+checklist (picking several episodes to download), one click checks or unchecks
+a row, and the footer's confirm button submits.
 
 On a phone, the first tap highlights a title or row and the second tap opens it,
 so a stray tap only moves the cursor.
-Usage analytics requires Enter; mouse clicks never grant consent. Mouse navigation
-never deletes files or removes queued items.
+Usage analytics requires Enter; mouse clicks never grant consent. Clicking a row
+never deletes a file or clears the queue: that takes the row's menu and a yes.
+
+## Your lists
+
+The calendar, history, Up Next, playlists, saved titles, downloads and
+notifications share one set of keys:
+
+| Key            | Action                                 |
+| -------------- | -------------------------------------- |
+| Letters        | Find a title in the list               |
+| `Enter`        | Play, resume or open                   |
+| `→` or `Space` | Everything else you can do with it     |
+| `Tab` / `⇧Tab` | Next / previous tab                    |
+| `⇧↑` / `⇧↓`    | Move it, in Up Next and playlists      |
+| `Del`          | Remove it (deleting a file asks first) |
+| `Ctrl+Z`       | Undo                                   |
+| `Esc`          | Clear what you typed, then close       |
+
+What you started keeps going, then Up Next. A series plays to its end before the
+queue takes over, and Up Next shows it standing in its place. Drag a title above
+it, or choose "Play next", to have it play first.
 
 Elsewhere, click a key hint in the footer, or an action row, to press that key.
 Post-play choices, recovery options, the details sheet actions and the download
