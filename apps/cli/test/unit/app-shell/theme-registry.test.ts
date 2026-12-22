@@ -69,7 +69,11 @@ describe("setDesignTheme live swap", () => {
     expect(setDesignTheme("nord")).toBe(true);
     expect(tokens).toBe(reference); // identity preserved — no re-import needed
     expect(tokens.accent).toBe(expectedAccent("nord"));
-    expect(tokens.accent).not.toBe(before);
+    if (detectedLevel !== "none") {
+      expect(tokens.accent).not.toBe(before);
+    } else {
+      expect(tokens.accent).toBe("");
+    }
     expect(getDesignThemeName()).toBe("nord");
   });
 

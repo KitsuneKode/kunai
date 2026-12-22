@@ -82,6 +82,7 @@ export const ListRow = React.memo(function ListRow({
               wrap="truncate"
               color={col.color ?? (selected ? palette.text : palette.textDim)}
               bold={selected && index === flexColumnIndex}
+              inverse={selected && palette.accentFill === ""}
               dimColor={col.dim ?? !selected}
             >
               {padded}

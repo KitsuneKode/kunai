@@ -210,6 +210,7 @@ function mixHexColors(leftHex: string, rightHex: string, ratio: number): string 
 export function statsHeatCellColor(intensityIndex: number, tintHex: string): string {
   if (intensityIndex <= 0) return heatColor(0);
   const intensity = heatColor(intensityIndex);
+  if (!tintHex || !intensity) return "";
   const mixRatio = 0.28 + (intensityIndex / 4) * 0.52;
   return mixHexColors(tintHex, intensity, mixRatio);
 }
@@ -234,6 +235,9 @@ export function resolveStatsTintColor(input: {
     input.mix.video > 0,
   ].filter(Boolean).length;
   if (activeKinds >= 2) {
+    if (!palette.typeAnime || !palette.typeSeries || !palette.typeMovie || !palette.accent) {
+      return "";
+    }
     let blended = parseHexColor(palette.typeAnime);
     blended = mixRgb(blended, parseHexColor(palette.typeSeries), input.mix.series / total);
     blended = mixRgb(blended, parseHexColor(palette.typeMovie), input.mix.movie / total);
