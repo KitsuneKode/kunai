@@ -249,14 +249,6 @@ Lab uses its GitHub repository social image, labelled as a repository preview
 rather than a website screenshot. These assets were retrieved on 2026-10-27.
 The home cards retain a separate GitHub source link.
 
-`apps/docs/components/layout/project-link-preview.tsx` adds a supplementary
-preview to the compact footer links using the installed Base UI Preview Card.
-Mouse hover and keyboard focus open it after a short intent delay; Escape or
-leaving the link closes it. Touch activation follows the native link without
-requiring an extra tap. The portal avoids footer clipping, and positioning
-flips within the viewport. The popup contains no additional interactive links
-or essential information; the named native anchor remains usable before
-hydration. Local media is requested only when the popup mounts, with fixed
-geometry and a readable fallback on image failure. Reduced motion retains
-only the opacity transition. No third party screenshot API receives visitors'
-link interests.
+The footer links to these projects are plain links. The hover preview they once had
+(`project-link-preview.tsx`) was removed on 2026-12-23: it added a script to every
+page and showed nothing the linked page does not.
