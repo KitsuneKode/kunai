@@ -10,7 +10,6 @@ import {
   vidrockProviderModule,
   miruroProviderModule,
   rivestreamProviderModule,
-  vidboltProviderModule,
   vidlinkProviderModule,
 } from "@kunai/providers";
 import { buildProviderRelayRegistry } from "@kunai/relay";
@@ -28,7 +27,6 @@ export const relayProviderModules = [
   vidrockProviderModule,
   rivestreamProviderModule,
   movyProviderModule,
-  vidboltProviderModule,
   allmangaProviderModule,
   hianimeProviderModule,
   animeggProviderModule,

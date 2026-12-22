@@ -83,6 +83,31 @@ describe("createDohResolver", () => {
     expect(seen).toContain("198.51.100.2");
   });
 
+  test("a v4 answer ends the lookup without waiting for v6 or a stuck endpoint", async () => {
+    const abandoned: string[] = [];
+    const resolver = createDohResolver({
+      endpoints: ["https://198.51.100.1/dns-query", "https://198.51.100.2/dns-query"],
+      timeoutSignal: () => new AbortController().signal,
+      fetch: (input, init) => {
+        const url = new URL(input);
+        const query = `${url.host} ${url.searchParams.get("type")}`;
+        if (query === "198.51.100.2 1") return Promise.resolve(dnsJson([A("203.0.113.8")]));
+        // Never answers: only being told to stop ends it.
+        return new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => {
+            abandoned.push(query);
+            reject(init.signal?.reason);
+          });
+        });
+      },
+    });
+    expect(await resolver.resolve("half-stuck.example")).toEqual([
+      { address: "203.0.113.8", family: 4 },
+    ]);
+    expect(abandoned.toSorted()).toEqual(["198.51.100.1 1", "198.51.100.1 28", "198.51.100.2 28"]);
+    expect(resolver.stats().lastFailure).toBeUndefined();
+  });
+
   test("an unreachable DoH endpoint opens the breaker; lookups go straight to system DNS", async () => {
     let clock = 0;
     let calls = 0;

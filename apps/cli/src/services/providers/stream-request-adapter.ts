@@ -199,8 +199,14 @@ export function titleToCoreIdentity(
     kindOverride ?? (mode === "youtube" ? "video" : mode === "anime" ? "anime" : title.type);
   const year = title.year ? Number.parseInt(title.year, 10) || undefined : undefined;
 
+  // Sources that search by name need every known spelling: a site may list the
+  // show only under its romaji or season-specific title.
+  const aliases = title.titleAliases?.length
+    ? { aliases: [...new Set(title.titleAliases.map((alias) => alias.value))] }
+    : null;
+
   if (catalogIdentity) {
-    return resolveProviderTitleIdentity(
+    const identity = resolveProviderTitleIdentity(
       {
         id: title.id,
         kind,
@@ -211,6 +217,7 @@ export function titleToCoreIdentity(
       catalogIdentity,
       providerId,
     );
+    return { ...identity, ...aliases };
   }
 
   return {
@@ -223,6 +230,7 @@ export function titleToCoreIdentity(
     imdbId: title.externalIds?.imdbId,
     malId: title.externalIds?.malId,
     externalIds: title.externalIds,
+    ...aliases,
   };
 }
 

@@ -152,12 +152,7 @@ const LANE_FIXTURE = {
 
 /** Sources whose catalogue does not answer the lane's usual title. */
 const OWN_FIXTURE: Readonly<Record<string, ProviderResolveInput>> = {
-  // Looked up by title and year, so the shared film gains its year.
-  filesun: { ...MOVIE_INPUT, title: { ...MOVIE_INPUT.title, year: 1999 } },
   allanime: ALLMANGA_ONE_PIECE,
-  animeonsen: FRIEREN_ANILIST,
-  // The sequel in the same catalogue is what makes the year and aliases load-bearing.
-  animeparadise: FRIEREN_ANILIST,
 };
 
 // Exported for the roster tests. Guarded below so importing this never runs the sweep.

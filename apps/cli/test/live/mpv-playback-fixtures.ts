@@ -39,20 +39,6 @@ export const MPV_PLAYBACK_FIXTURES = new Map<string, MpvFixture>([
     },
   ],
   [
-    "vidbolt",
-    {
-      title: { id: "550", type: "movie", name: "Fight Club" },
-      mode: "series",
-    },
-  ],
-  [
-    "filesun",
-    {
-      title: { id: "550", type: "movie", name: "Fight Club", year: "1999" },
-      mode: "series",
-    },
-  ],
-  [
     "hianime",
     {
       title: { id: "naruto-1335", type: "series", name: "Naruto", isAnime: true },
@@ -118,38 +104,6 @@ export const MPV_PLAYBACK_FIXTURES = new Map<string, MpvFixture>([
         name: "One Piece",
         isAnime: true,
         externalIds: { anilistId: "21" },
-      },
-      mode: "anime",
-      season: 1,
-      episode: 1,
-    },
-  ],
-  [
-    "animeonsen",
-    {
-      title: {
-        id: "anilist:154587",
-        type: "series",
-        name: "Frieren: Beyond Journey’s End",
-        year: "2023",
-        isAnime: true,
-        externalIds: { anilistId: "154587", malId: "52991" },
-      },
-      mode: "anime",
-      season: 1,
-      episode: 1,
-    },
-  ],
-  [
-    "animeparadise",
-    {
-      title: {
-        id: "anilist:154587",
-        type: "series",
-        name: "Frieren: Beyond Journey’s End",
-        year: "2023",
-        isAnime: true,
-        externalIds: { anilistId: "154587" },
       },
       mode: "anime",
       season: 1,

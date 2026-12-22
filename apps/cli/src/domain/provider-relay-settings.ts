@@ -23,7 +23,6 @@ export const RELAY_CAPABLE_PROVIDER_OPTIONS = [
   { value: "rivestream", label: "Rivestream" },
   { value: "movy", label: "Movy" },
   { value: "vidrock", label: "VidRock" },
-  { value: "vidbolt", label: "VidBolt" },
 ] as const;
 
 export type RelayCapableProviderId = (typeof RELAY_CAPABLE_PROVIDER_OPTIONS)[number]["value"];

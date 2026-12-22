@@ -45,20 +45,6 @@ export const PRODUCTION_PROVIDER_MATRIX: readonly ProviderMatrixEntry[] = [
     playbackFixture: "Fight Club (XOR-decrypted sources)",
   },
   {
-    provider: "vidbolt",
-    command: ["bun", "test/live/provider-batch1.smoke.ts", "vidbolt"],
-    playbackCommand: mpvPlayback("vidbolt"),
-    media: "movie",
-    fixture: "Fight Club",
-  },
-  {
-    provider: "filesun",
-    command: ["bun", "test/live/provider-batch1.smoke.ts", "filesun"],
-    playbackCommand: mpvPlayback("filesun"),
-    media: "movie",
-    fixture: "Fight Club (1999)",
-  },
-  {
     provider: "hianime",
     command: ["bun", "test/live/hianime-naruto.smoke.ts"],
     playbackCommand: mpvPlayback("hianime"),
@@ -100,20 +86,6 @@ export const PRODUCTION_PROVIDER_MATRIX: readonly ProviderMatrixEntry[] = [
     playbackCommand: mpvPlayback("anidap"),
     media: "anime",
     fixture: "One Piece E01",
-  },
-  {
-    provider: "animeonsen",
-    command: ["bun", "test/live/provider-batch1.smoke.ts", "animeonsen"],
-    playbackCommand: mpvPlayback("animeonsen"),
-    media: "anime",
-    fixture: "Frieren (MAL 52991, DASH + ASS softsubs)",
-  },
-  {
-    provider: "animeparadise",
-    command: ["bun", "test/live/provider-batch1.smoke.ts", "animeparadise"],
-    playbackCommand: mpvPlayback("animeparadise"),
-    media: "anime",
-    fixture: "Frieren: Beyond Journey’s End E01",
   },
   {
     provider: "anizone",

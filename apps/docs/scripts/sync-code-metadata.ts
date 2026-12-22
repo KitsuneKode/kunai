@@ -50,10 +50,6 @@ const PROVIDER_ID_CONSTANTS: Record<string, string> = {
   MOVY_PROVIDER_ID: "movy",
   RIVESTREAM_PROVIDER_ID: "rivestream",
   VIDROCK_PROVIDER_ID: "vidrock",
-  VIDBOLT_PROVIDER_ID: "vidbolt",
-  FILESUN_PROVIDER_ID: "filesun",
-  ANIMEONSEN_PROVIDER_ID: "animeonsen",
-  ANIMEPARADISE_PROVIDER_ID: "animeparadise",
   VIDLINK_PROVIDER_ID: "vidlink",
   YOUTUBE_PROVIDER_ID: "youtube",
 };

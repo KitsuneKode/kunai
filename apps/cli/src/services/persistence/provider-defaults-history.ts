@@ -197,6 +197,25 @@ const INHERITED_ANIME_DEFAULTS: readonly {
       ],
     ],
   },
+  // Revisions 17-18 added AniZone. Revision 19 retires AnimeOnsen and
+  // AnimeParadise and orders the rest by five titles each.
+  ...[17, 18].map((revision) => ({
+    revision,
+    animeProvider: "anilight",
+    priorities: [
+      [
+        "anizone",
+        "kickassanime",
+        "anidap",
+        "hianime",
+        "animegg",
+        "animeonsen",
+        "animeparadise",
+        "allanime",
+        "miruro",
+      ],
+    ],
+  })),
 ];
 
 export function shouldMigrateInheritedAnimeDefaults(loaded: Partial<KitsuneConfig>): boolean {
@@ -307,6 +326,13 @@ const INHERITED_SERIES_DEFAULTS: readonly {
     revision: 17,
     provider: "vidlink",
     priorities: [["moanatv", "rivestream", "vidrock", "movy", "vidbolt", "filesun"]],
+  },
+  // Revision 19 leads with Movy, which played five of five titles; VidLink
+  // played one, slowed by the key service it depends on.
+  {
+    revision: 18,
+    provider: "vidlink",
+    priorities: [["rivestream", "movy", "vidrock", "vidbolt", "filesun"]],
   },
 ];
 
