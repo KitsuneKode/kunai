@@ -7,7 +7,7 @@ import { buildMediaListRowColumns, computeMediaListRowLayout } from "./primitive
 import { ListRow } from "./primitives/ListRow";
 import { MediaListShell } from "./primitives/MediaListShell";
 import { MiniPosterTile } from "./primitives/MiniPosterTile";
-import type { PreviewFact } from "./primitives/PreviewRail.model";
+import { shouldRenderPreviewRail, type PreviewFact } from "./primitives/PreviewRail.model";
 import { SectionGroup } from "./primitives/SectionGroup";
 import { StateBlock } from "./primitives/StateBlock";
 import type { QueueView, QueueViewRow } from "./queue-view";
@@ -23,7 +23,8 @@ function QueueRow({
   readonly selected: boolean;
   readonly rowWidth: number;
 }) {
-  const innerWidth = Math.max(16, rowWidth - 5);
+  const showTile = rowWidth >= 28;
+  const innerWidth = Math.max(16, showTile ? rowWidth - 5 : rowWidth);
   const layout = computeMediaListRowLayout(innerWidth, { hasEpisode: true });
   const stateLabel =
     row.state === "starting"
@@ -39,9 +40,11 @@ function QueueRow({
     row.state === "starting" ? palette.accent : row.failureNote ? palette.warn : palette.muted;
   return (
     <Box flexDirection="row">
-      <Box width={5}>
-        <MiniPosterTile url={row.posterUrl} title={row.title} enabled={selected} />
-      </Box>
+      {showTile ? (
+        <Box width={5}>
+          <MiniPosterTile url={row.posterUrl} title={row.title} enabled={selected} />
+        </Box>
+      ) : null}
       <Box flexGrow={1}>
         <ListRow
           selected={selected}
@@ -106,11 +109,12 @@ export function QueueShell({
   };
   const visibleCount = Math.max(1, maxRows ?? view.rows.length);
   const start = getWindowStart(view.selectedIndex, view.rows.length, visibleCount);
+  const showRail = shouldRenderPreviewRail({ columns, hasModel: view.rail !== null });
   // Single Kitty hero for the selected item (same mechanism as history's rail).
   const { poster: railPoster } = useRailPoster(view.rail?.posterUrl, {
     rows: 12,
     cols: 26,
-    enabled: columns >= 124,
+    enabled: showRail,
     variant: "detail",
   });
 

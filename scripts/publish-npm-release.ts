@@ -742,7 +742,7 @@ export const defaultCommandPort: CommandPort = async (request) => {
     cwd: request.cwd ?? ROOT,
   });
   return {
-    exitCode: process.exitCode,
+    exitCode: process.exitCode ?? 1,
     stdout: process.stdout.toString(),
     stderr: process.stderr.toString(),
   };

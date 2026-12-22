@@ -1,0 +1,30 @@
+---
+status: current
+lastReviewed: "2026-12-22"
+---
+
+# AniZone Provider Dossier
+
+> Agent-facing (L3). Never linked from published docs.
+
+- **Provider ID:** `anizone`
+- **Module:** `packages/providers/src/anizone/` (`manifest.ts`, `site.ts`, `direct.ts`)
+- **Primary domain:** `https://anizone.to`
+- **Media CDN:** `https://seiryuu.vid-cdn.xyz` (independent of all other Kunai providers)
+- **Access:** Plain HTTP GET — zero Cloudflare challenge, zero Turnstile, zero login, zero client-side crypto.
+
+## Endpoints
+
+1. **Search:** `GET https://anizone.to/anime?search=<query>`
+   - Returns HTML containing Alpine `items: JSON.parse('...')` with `slug`, `main_title`, `title_list`, `type`, `start_year`, `episode_count`, and `cover`.
+2. **Episode list:** `GET https://anizone.to/anime/<slug>`
+   - Embeds the first 24 episodes (`slug`, `title_list`) in `JSON.parse('...')`. Long-running series extend up to `episode_count` (verified One Piece ep 500 returns HTTP 200 directly).
+3. **Episode stream:** `GET https://anizone.to/anime/<slug>/<ep>`
+   - Embeds player `JSON.parse('...')` with `src` (`master.m3u8`), `subtitles[]` (`.srt`), `chapter` (`.vtt`), `snapshot`, and `storyboard`.
+4. **Media:** Standard AES-128 HLS (`#EXT-X-KEY:METHOD=AES-128`) requiring `Referer: https://anizone.to/` and `Origin: https://anizone.to`. The master playlist is kept whole so `mpv` selects both video resolution and audio language rendition.
+
+## Live Measurement (2026-12-22)
+
+- **One Piece ep 1 (`uyyyn4kf`, 1184 eps):** search 1.2s, episodes 1.7s, sub 3.8s (480p HLS, `ja` audio, 4 softsubs), dub 3.5s (480p HLS, `en` audio, 4 softsubs). Key HTTP 200 (16 B), segment HTTP 206 (`video/mp2t`, 65,536 B).
+- **Dandadan ep 1 (`47tr68c3`, 12 eps):** search 0.6s, episodes 2.1s, sub 2.9s (1080p HLS, `ja` audio, 18 sub langs / 32 tracks), dub 2.3s (1080p HLS, `en` audio, 18 sub langs / 32 tracks). Master carries 9 audio renditions (`ja`, `en`, `de`, `es-419`, `es`, `fr`, `it`, `pt-BR`, `th`).
+- **mpv decode (`--vo=null --ao=null --frames=30 --start=10`):** exit 0, A-V sync `0.000`.

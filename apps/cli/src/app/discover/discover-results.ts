@@ -13,6 +13,7 @@ export type DiscoverResultBundle = {
   readonly results: readonly SearchResult[];
   readonly subtitle: string;
   readonly emptyMessage: string;
+  readonly errorMessage?: string;
 };
 
 export async function loadDiscoverResults(

@@ -13,7 +13,7 @@
     ],
     "catalog": {
       "typescript": "^7.0.2",
-      "@types/bun": "1.4.5",
+      "@types/bun": "1.5.0",
       "@types/node": "^26.6.5",
       "@types/react": "^19.3.0",
       "@types/react-dom": "^19.3.0",
@@ -216,19 +216,19 @@
   "devEngines": {
     "packageManager": {
       "name": "bun",
-      "version": "1.4.5",
+      "version": "1.5.0",
       "onFail": "error"
     },
     "runtime": {
       "name": "bun",
-      "version": ">=1.4.4",
+      "version": ">=1.5.0",
       "onFail": "error"
     }
   },
   "engines": {
-    "bun": ">=1.4.4"
+    "bun": ">=1.5.0"
   },
-  "packageManager": "bun@1.4.5",
+  "packageManager": "bun@1.5.0",
   "patchedDependencies": {
     "braces@3.0.3": "patches/braces@3.0.3.patch"
   },

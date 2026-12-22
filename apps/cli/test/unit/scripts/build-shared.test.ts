@@ -9,6 +9,7 @@ import releaseKey from "@/services/update/release-key.json";
 
 import {
   sharedAnsiStylesPlugin,
+  aotByDefault,
   bytecodeByDefault,
   COMPILED_BINARY_BUDGET_MIB_BY_TARGET,
   assertCompiledBinaryBudget,
@@ -16,6 +17,7 @@ import {
   assertNpmBundleBudget,
   COMPILED_BINARY_BUDGET_MIB,
   compiledBinaryBudgetMib,
+  hostCompileTriple,
   NPM_BUNDLE_BUDGET_KB,
   forbiddenReleaseInputs,
   formatBuildSize,
@@ -23,11 +25,13 @@ import {
   compileBinaryBuildOptions,
   npmBundleBuildOptions,
   releaseBuildBaseOptions,
+  releaseCompileFlags,
   releaseDefine,
   requireBuildMetafile,
   resolveBuildConcurrency,
   smokeReleaseKeyDefine,
   topReleaseInputs,
+  trimFor,
   type BunBuildMetafile,
 } from "../../../scripts/build-shared";
 
@@ -265,11 +269,11 @@ describe("release build shared options", () => {
     // Pinned on purpose: raising the ratchet has to be a deliberate edit with a
     // documented measurement in build-shared.ts, not a number that drifts up
     // whenever a bundle grows.
-    // Last raised 3374 → 3375 for the revision-16 inherited-defaults migration
-    // data, measured at 3,455,263 bytes with Bun 1.4.5 (see build-shared.ts).
-    expect(NPM_BUNDLE_BUDGET_KB).toBe(3_375);
-    expect(() => assertNpmBundleBudget(3_456_000)).not.toThrow();
-    expect(() => assertNpmBundleBudget(3_456_001)).toThrow("budget 3375 KiB");
+    // Last raised 3375 → 3391 for the AniZone origin and the TUI, player and
+    // YouTube fixes, measured with Bun 1.5.0 (see build-shared.ts).
+    expect(NPM_BUNDLE_BUDGET_KB).toBe(3_391);
+    expect(() => assertNpmBundleBudget(3_472_384)).not.toThrow();
+    expect(() => assertNpmBundleBudget(3_472_385)).toThrow("budget 3391 KiB");
   });
 
   test("enforces per-target compiled binary size budget and supports bytecode opt-in", () => {
@@ -290,15 +294,87 @@ describe("release build shared options", () => {
     const withBytecode = compileBinaryBuildOptions(
       root,
       { triple: "bun-linux-x64", outfile: "/tmp/kunai" },
-      { bytecode: true },
+      { aot: false, bytecode: true },
     );
     expect(withBytecode.bytecode).toBe(true);
     expect(withBytecode.format).toBe("esm");
     expect(withBytecode.bytecodeDepth).toBe(2);
+    expect(releaseCompileFlags(withBytecode).aot).toBeUndefined();
+    expect(releaseCompileFlags(withBytecode).trim).toBe(true);
+
+    const withAot = compileBinaryBuildOptions(
+      root,
+      { triple: "bun-linux-x64", outfile: "/tmp/kunai" },
+      { aot: true },
+    );
+    expect(withAot.bytecode).toBeUndefined();
+    expect(releaseCompileFlags(withAot).aot).toBe(true);
+    expect(releaseCompileFlags(withAot).trim).toBe(true);
+
+    const withoutTrim = compileBinaryBuildOptions(
+      root,
+      { triple: "bun-linux-x64", outfile: "/tmp/kunai" },
+      { aot: true, trim: false },
+    );
+    expect(releaseCompileFlags(withoutTrim).trim).toBeUndefined();
   });
 });
 
-describe("bytecode and size budgets per release target", () => {
+describe("AOT, trim, bytecode and size budgets per release target", () => {
+  test("hostCompileTriple maps native hosts and skips unsupported platforms", () => {
+    expect(hostCompileTriple({ platform: "linux", arch: "x64", musl: false })).toBe(
+      "bun-linux-x64",
+    );
+    expect(hostCompileTriple({ platform: "linux", arch: "x64", musl: true })).toBe(
+      "bun-linux-x64-musl",
+    );
+    expect(hostCompileTriple({ platform: "linux", arch: "arm64", musl: false })).toBe(
+      "bun-linux-arm64",
+    );
+    expect(hostCompileTriple({ platform: "linux", arch: "arm64", musl: true })).toBe(
+      "bun-linux-arm64-musl",
+    );
+    expect(hostCompileTriple({ platform: "darwin", arch: "arm64" })).toBe("bun-darwin-arm64");
+    expect(hostCompileTriple({ platform: "darwin", arch: "x64" })).toBe("bun-darwin-x64");
+    expect(hostCompileTriple({ platform: "win32", arch: "x64" })).toBe("bun-windows-x64");
+    expect(hostCompileTriple({ platform: "win32", arch: "arm64" })).toBe("bun-windows-arm64");
+    expect(hostCompileTriple({ platform: "freebsd", arch: "x64" })).toBeUndefined();
+  });
+
+  test("aotByDefault enables AOT only when target matches the host runner", () => {
+    expect(aotByDefault("bun-linux-x64", "bun-linux-x64")).toBe(true);
+    expect(aotByDefault("bun-linux-x64-musl", "bun-linux-x64")).toBe(false);
+    expect(aotByDefault("bun-darwin-arm64", "bun-linux-x64")).toBe(false);
+    expect(aotByDefault("bun-linux-arm64-android", "bun-linux-x64")).toBe(false);
+    expect(aotByDefault("bun-linux-x64", null)).toBe(false);
+  });
+
+  test("KUNAI_COMPILE_AOT=0 disables AOT for host builds", () => {
+    const prev = process.env.KUNAI_COMPILE_AOT;
+    const hostTriple = hostCompileTriple();
+    expect(hostTriple).toBeDefined();
+    try {
+      process.env.KUNAI_COMPILE_AOT = "0";
+      const opts = compileBinaryBuildOptions("/repo/apps/cli", {
+        triple: hostTriple!,
+        outfile: "/tmp/kunai",
+      });
+      expect(releaseCompileFlags(opts).aot).toBeUndefined();
+      expect(releaseCompileFlags(opts).trim).toBe(true);
+    } finally {
+      if (prev === undefined) delete process.env.KUNAI_COMPILE_AOT;
+      else process.env.KUNAI_COMPILE_AOT = prev;
+    }
+  });
+
+  test("trimFor defaults to true and respects explicit and env overrides", () => {
+    expect(trimFor(undefined, {})).toBe(true);
+    expect(trimFor(undefined, { KUNAI_COMPILE_TRIM: "0" })).toBe(false);
+    expect(trimFor(undefined, { KUNAI_COMPILE_TRIM: "1" })).toBe(true);
+    expect(trimFor(false, { KUNAI_COMPILE_TRIM: "1" })).toBe(false);
+    expect(trimFor(true, { KUNAI_COMPILE_TRIM: "0" })).toBe(true);
+  });
+
   test("bytecode is on for Linux and macOS, off for Windows and Android", () => {
     const onByDefault = RELEASE_BINARY_TARGETS.filter((target) => bytecodeByDefault(target.triple))
       .map((target) => target.id)

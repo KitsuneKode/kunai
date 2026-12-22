@@ -7,6 +7,15 @@ import {
 } from "@/services/playback/ResolveResultCommitPolicy";
 
 describe("ResolveResultCommitPolicy", () => {
+  test("discards empty resolve results even when the signal is still active", () => {
+    expect(
+      decideResolveResultCommit({
+        hasResolvedStream: false,
+        signalAborted: false,
+      }),
+    ).toEqual({ action: "discard", reason: "empty-result" });
+  });
+
   test("persists a complete resolved inventory when resolve was not aborted", () => {
     expect(
       decideResolveResultCommit({

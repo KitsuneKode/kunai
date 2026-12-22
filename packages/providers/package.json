@@ -14,6 +14,7 @@
     "./animegg": "./src/animegg/direct.ts",
     "./animeonsen": "./src/animeonsen/direct.ts",
     "./animeparadise": "./src/animeparadise/direct.ts",
+    "./anizone": "./src/anizone/direct.ts",
     "./filesun": "./src/filesun/direct.ts",
     "./kickassanime": "./src/kickassanime/direct.ts",
     "./miruro": "./src/miruro/direct.ts",

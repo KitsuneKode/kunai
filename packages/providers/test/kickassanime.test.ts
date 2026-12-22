@@ -362,6 +362,14 @@ describe("matchKaaShow", () => {
     expect(matchKaaShow(rows, { title: "Sousou no Frieren", year: 2031 })).toBeNull();
   });
 
+  test("matches numeric API years against string TitleIdentity years", () => {
+    // TitleIdentity.year is a string ("2023") while /api/fsearch returns a number (2023).
+    expect(matchKaaShow(rows, { title: "Frieren: Beyond Journey's End", year: "2023" })).toBe(
+      "sousou-no-frieren-2d15",
+    );
+    expect(matchKaaShow(rows, { title: "Sousou no Frieren", year: "2031" })).toBeNull();
+  });
+
   test("two rows with the name is no match, not the first of them", () => {
     const first = rows[0];
     if (!first) throw new Error("fixture rows empty");
@@ -544,7 +552,7 @@ describe("kickassanimeProviderModule", () => {
       year: "2023",
       metadataSource: "KickAssAnime",
       availableAudioModes: ["sub", "dub"],
-      posterPath: "https://kaa.lt/image/poster/sousou-no-frieren-f6d4-hq.webp",
+      posterPath: "https://kaa.al/image/poster/sousou-no-frieren-f6d4-hq.webp",
       externalIds: { providerNativeIds: { kickassanime: "sousou-no-frieren-2d15" } },
     });
     expect(results?.[1]?.availableAudioModes).toEqual(["sub"]);
@@ -591,7 +599,7 @@ describe("kickassanimeProviderModule", () => {
       name: "The Journey's End",
       totalEpisodeCount: 3,
       artwork: {
-        thumbnailUrl: "https://kaa.lt/image/thumbnail/642602549d33f3e832425f22/ep-1-ad5b-hq.webp",
+        thumbnailUrl: "https://kaa.al/image/thumbnail/642602549d33f3e832425f22/ep-1-ad5b-hq.webp",
       },
     });
     expect(episodes?.[2]?.name).toBeUndefined();
@@ -636,7 +644,7 @@ describe("kickassanimeProviderModule", () => {
       { role: "audio", normalizedLanguage: "en", nativeLabel: "English" },
     ]);
     expect(requests).toContain(
-      "GET https://kaa.lt/api/show/sousou-no-frieren-2d15/episode/ep-1-aa83b7",
+      "GET https://kaa.al/api/show/sousou-no-frieren-2d15/episode/ep-1-aa83b7",
     );
     expect(result.trace.events?.some((event) => event.type === "audio:fallback")).toBe(false);
   });
@@ -739,10 +747,10 @@ describe("kickassanimeProviderModule", () => {
       contextWith(catalogRoute(), requests),
     );
     expect(requests).toContain(
-      "GET https://kaa.lt/api/show/sousou-no-frieren-2d15/episodes?ep=2&lang=ja-JP",
+      "GET https://kaa.al/api/show/sousou-no-frieren-2d15/episodes?ep=2&lang=ja-JP",
     );
     expect(requests).toContain(
-      "GET https://kaa.lt/api/show/sousou-no-frieren-2d15/episode/ep-3-c0ffee",
+      "GET https://kaa.al/api/show/sousou-no-frieren-2d15/episode/ep-3-c0ffee",
     );
   });
 
@@ -944,7 +952,7 @@ describe("kickassanimeProviderModule", () => {
     const requests: string[] = [];
     const moved = catalogRoute();
     const route: Route = (url, init) => {
-      if (url.startsWith("https://kaa.lt/")) throw new TypeError("fetch failed");
+      if (url.startsWith("https://kaa.al/")) throw new TypeError("fetch failed");
       if (url === "https://kickass-anime.ro/") return redirectTo("https://kaa.new/");
       return moved(url.replace("https://kaa.new/", "https://kaa.lt/"), init);
     };
@@ -958,7 +966,7 @@ describe("kickassanimeProviderModule", () => {
       "https://kaa.new/image/poster/sousou-no-frieren-f6d4-hq.webp",
     );
     expect(requests).toEqual([
-      "POST https://kaa.lt/api/fsearch",
+      "POST https://kaa.al/api/fsearch",
       "GET https://kickass-anime.ro/",
       "POST https://kaa.new/api/fsearch",
     ]);
@@ -972,8 +980,8 @@ describe("kickassanimeProviderModule", () => {
     const requests: string[] = [];
     const moved = catalogRoute();
     const route: Route = (url, init) => {
-      if (url.startsWith("https://kaa.lt/")) return redirectTo("https://kaa.al/");
-      return moved(url.replace("https://kaa.al/", "https://kaa.lt/"), init);
+      if (url.startsWith("https://kaa.al/")) return redirectTo("https://kaa.next/");
+      return moved(url.replace("https://kaa.next/", "https://kaa.lt/"), init);
     };
 
     const results = await kickassanimeProviderModule.search?.(
@@ -982,18 +990,18 @@ describe("kickassanimeProviderModule", () => {
     );
 
     expect(results?.[0]?.posterPath).toBe(
-      "https://kaa.al/image/poster/sousou-no-frieren-f6d4-hq.webp",
+      "https://kaa.next/image/poster/sousou-no-frieren-f6d4-hq.webp",
     );
     expect(requests).toEqual([
-      "POST https://kaa.lt/api/fsearch",
       "POST https://kaa.al/api/fsearch",
+      "POST https://kaa.next/api/fsearch",
     ]);
   });
 
   test("a redirect to an untrusted host is never adopted", async () => {
     const requests: string[] = [];
     const route: Route = (url) => {
-      if (url.startsWith("https://kaa.lt/")) return redirectTo("https://evil.example/");
+      if (url.startsWith("https://kaa.al/")) return redirectTo("https://evil.example/");
       return new Response("<html></html>");
     };
     await expect(
@@ -1004,7 +1012,7 @@ describe("kickassanimeProviderModule", () => {
 
   test("an alias that answers without redirecting is no new domain", async () => {
     const route: Route = (url) => {
-      if (url.startsWith("https://kaa.lt/")) throw new TypeError("fetch failed");
+      if (url.startsWith("https://kaa.al/")) throw new TypeError("fetch failed");
       return new Response("<html></html>");
     };
     await expect(

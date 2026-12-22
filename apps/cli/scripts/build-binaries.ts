@@ -32,6 +32,7 @@ import {
   formatBuildSize,
   mapWithConcurrency,
   printBuildSizeTable,
+  releaseCompileFlags,
   requireBuildMetafile,
   resolveBuildConcurrency,
   topReleaseInputs,
@@ -86,11 +87,17 @@ async function compileTarget(
   outputDirectory: string,
 ): Promise<CompileResult> {
   const outfile = join(outputDirectory, target.out);
-  console.log(`[binaries] compiling ${target.out} (${target.triple}) ...`);
+  const buildOptions = compileBinaryBuildOptions(ROOT, { triple: target.triple, outfile });
+  const compileOpts = releaseCompileFlags(buildOptions);
+  const mode = [
+    compileOpts.aot ? "aot" : buildOptions.bytecode ? "bytecode" : "plain",
+    compileOpts.trim ? "trim" : null,
+  ]
+    .filter(Boolean)
+    .join("+");
+  console.log(`[binaries] compiling ${target.out} (${target.triple}, ${mode}) ...`);
 
-  const result = await Bun.build(
-    compileBinaryBuildOptions(ROOT, { triple: target.triple, outfile }),
-  );
+  const result = await Bun.build(buildOptions);
 
   if (!result.success) {
     for (const log of result.logs) console.error(log);

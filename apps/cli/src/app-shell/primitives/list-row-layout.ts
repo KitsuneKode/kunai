@@ -59,7 +59,7 @@ export function computeMediaListRowLayout(
   } = {},
 ): MediaListRowLayout {
   const hasEpisode = options.hasEpisode ?? true;
-  const hasRecency = options.hasRecency ?? false;
+  const hasRecency = (options.hasRecency ?? false) && rowWidth >= 36;
   const statusShare = options.statusShare ?? 0.24;
   return {
     titleWidth: 12,
@@ -72,11 +72,14 @@ export function computeMediaListRowLayout(
 
 /** Download queue rows: flex title + state + progress bar + meta. */
 export function computeQueueRowLayout(shellWidth: number): QueueRowLayout {
-  const stateWidth = 16;
-  const progressWidth = Math.min(24, Math.max(18, Math.floor(shellWidth * 0.28)));
-  const metaWidth = 12;
+  const narrow = shellWidth < 72;
+  const stateWidth = narrow ? 11 : 16;
+  const progressWidth = narrow
+    ? Math.max(8, Math.min(12, Math.floor(shellWidth * 0.18)))
+    : Math.min(24, Math.max(18, Math.floor(shellWidth * 0.28)));
+  const metaWidth = narrow ? 10 : 12;
   return {
-    titleWidth: 12,
+    titleWidth: narrow ? 8 : 12,
     stateWidth,
     progressWidth,
     metaWidth,

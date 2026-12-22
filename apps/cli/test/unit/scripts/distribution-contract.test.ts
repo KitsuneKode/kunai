@@ -829,7 +829,7 @@ describe("release:pack script contract", () => {
       keywords: ["cli", "mpv"],
       homepage: "https://github.com/KitsuneKode/kunai#readme",
       bugs: { url: "https://github.com/KitsuneKode/kunai/issues" },
-      license: "MIT",
+      license: "MIT" as const,
       author: "kitsunekode",
       repository: { type: "git", url: "https://github.com/KitsuneKode/kunai" },
       publishConfig: { access: "public", provenance: true } as const,

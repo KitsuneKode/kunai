@@ -623,8 +623,11 @@ export class ConfigServiceImpl implements ConfigService {
       // When this process has updated keys, write per-key over the CURRENT
       // file rather than our loaded-at-boot snapshot. The merge window shrinks
       // a lost-update race from the session's lifetime to one read→write pair
-      // — and the lockfile closes that pair against sibling instances; a
-      // store.load() failure falls back to the whole-document write.
+      // — and the lockfile closes that pair against sibling instances.
+      // FileStorage already quarantines corrupt JSON / unreadable files (and
+      // diverts writes to .recovered files), so a thrown store.load() means a
+      // transient or unexpected read failure: abort the write and keep
+      // dirtyKeys intact rather than clobbering disk with the boot snapshot.
       let toWrite = config;
       let mergedKeys: ReadonlySet<keyof KitsuneConfig> | null = null;
       let mergedValues: Partial<KitsuneConfig> | null = null;
@@ -632,38 +635,29 @@ export class ConfigServiceImpl implements ConfigService {
         toWrite = config;
       } else if (this.dirtyKeys.size > 0) {
         mergedKeys = new Set(this.dirtyKeys);
-        try {
-          const onDisk = await this.store.load();
-          const live = { ...DEFAULT_CONFIG, ...onDisk };
-          const dirtySubset: Partial<KitsuneConfig> = {};
-          const persistedSubset: Partial<KitsuneConfig> = {};
-          for (const key of mergedKeys) {
-            Object.assign(dirtySubset, { [key]: config[key] });
-            const value = this.dirtyLeaves.persistedValue(key, config[key], onDisk[key]);
-            Object.assign(persistedSubset, { [key]: value });
-          }
-          toWrite = preserveUnchangedNestedDiskSecrets(
-            { ...live, ...persistedSubset },
-            onDisk,
-            mergedKeys,
-            this.dirtyVaultFields,
-          );
-          mergedValues = dirtySubset;
-        } catch {
-          toWrite = config;
-          mergedKeys = null;
+        const onDisk = await this.store.load();
+        const live = { ...DEFAULT_CONFIG, ...onDisk };
+        const dirtySubset: Partial<KitsuneConfig> = {};
+        const persistedSubset: Partial<KitsuneConfig> = {};
+        for (const key of mergedKeys) {
+          Object.assign(dirtySubset, { [key]: config[key] });
+          const value = this.dirtyLeaves.persistedValue(key, config[key], onDisk[key]);
+          Object.assign(persistedSubset, { [key]: value });
         }
+        toWrite = preserveUnchangedNestedDiskSecrets(
+          { ...live, ...persistedSubset },
+          onDisk,
+          mergedKeys,
+          this.dirtyVaultFields,
+        );
+        mergedValues = dirtySubset;
       } else {
         // Nothing session-dirty: writing the boot snapshot whole would revert
         // keys another instance persisted after our last read. Refreshing over
         // the live file is a no-op content-wise that still self-heals a
         // deleted or truncated config.json.
-        try {
-          const onDisk = await this.store.load();
-          toWrite = { ...DEFAULT_CONFIG, ...onDisk };
-        } catch {
-          toWrite = config;
-        }
+        const onDisk = await this.store.load();
+        toWrite = { ...DEFAULT_CONFIG, ...onDisk };
       }
       // Blank only fields whose vault copy matches the value being written. The
       // scrub set reflects this instance's view; a sibling whose vault write

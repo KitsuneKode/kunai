@@ -33,6 +33,7 @@ import { anilightProviderModule } from "../src/anilight/direct";
 import { animeggProviderModule } from "../src/animegg/direct";
 import { animeonsenProviderModule } from "../src/animeonsen/direct";
 import { animeparadiseProviderModule } from "../src/animeparadise/direct";
+import { anizoneProviderModule } from "../src/anizone/direct";
 import { filesunProviderModule } from "../src/filesun/direct";
 import { hianimeProviderModule } from "../src/hianime/direct";
 import { kickassanimeProviderModule } from "../src/kickassanime/direct";
@@ -219,7 +220,7 @@ export const PROBES: readonly ProbeSpec[] = [
   {
     id: "hianime",
     module: hianimeProviderModule,
-    frontDoor: "https://hianime.at",
+    frontDoor: "https://hianime.fm",
     input: ONE_PIECE_ANILIST,
   },
   {
@@ -255,6 +256,12 @@ export const PROBES: readonly ProbeSpec[] = [
     input: FRIEREN_ANILIST,
   },
   {
+    id: "anizone",
+    module: anizoneProviderModule,
+    frontDoor: "https://anizone.to",
+    input: ONE_PIECE_ANILIST,
+  },
+  {
     id: "animegg",
     module: animeggProviderModule,
     frontDoor: "https://www.animegg.org",
@@ -263,7 +270,7 @@ export const PROBES: readonly ProbeSpec[] = [
   {
     id: "kickassanime",
     module: kickassanimeProviderModule,
-    frontDoor: "https://kaa.lt",
+    frontDoor: "https://kaa.al",
     input: ONE_PIECE_ANILIST,
   },
   {

@@ -110,10 +110,9 @@ const USER_AGENT = CHROME_124_USER_AGENT;
 const RIVESTREAM_CACHE_BUSTER_PROVIDERS = new Set(["primevids", "citadel"]);
 const RIVESTREAM_PROVIDER_SERVICES_TTL_MS = 24 * 60 * 60 * 1000;
 /**
- * `/api/providers` sometimes never answers. The static list is that same
- * discovery snapshot, so a hung list must not spend the 12s attempt budget.
+ * `/api/providers` sometimes takes 2–3s; a tighter limit falls back to stale names.
  */
-const RIVESTREAM_DISCOVERY_TIMEOUT_MS = 1_500;
+const RIVESTREAM_DISCOVERY_TIMEOUT_MS = 3_000;
 /**
  * The cycle is sequential and stops at the first playable server. Opening
  * more than that next server stalls scrapper.rivestream.app, so nothing else
@@ -133,36 +132,36 @@ export const RIVESTREAM_SOURCE_TIMEOUT_MS = 3_500;
 /**
  * Last-resort list for when service discovery is unreachable.
  *
- * Captured from `GET /api/providers` on 2026-11-12. The previous list still
- * named hosts the scraper no longer returns (`apex`, `horizon`, `flowcast`,
- * `hindicast`, `guru`, `ophim`). A stale fallback is worse than a short one —
- * every name here costs a request when discovery is already failing.
- *
- * `prometheus` is omitted because it is demoted (see
- * `RIVESTREAM_DEMOTED_BACKENDS`). `primevids` returned sources for Breaking Bad
- * and Inception on the same day, so it is back in discovery order.
+ * Captured from `GET /api/providers` on 2026-12-22, fastest live responders
+ * first. Retired names cost a request each: `riven` led the old list and hung
+ * the whole resolve. `horizon` (6s timeout) and `faye` (bumper only) are omitted.
  *
  * Exported for the prune regression test — a re-added dead name must fail
  * loudly here, not as wasted live attempts.
  */
 export const RIVESTREAM_STATIC_PROVIDER_SERVICES = [
-  "riven",
-  "apogee",
-  "vanguard",
-  "oberon",
-  "electra",
+  "kaizo",
+  "citadel",
+  "vaultis",
   "fortress",
   "kismet",
-  "rift",
-  "valiant",
-  "sentinel",
-  "mirage",
+  "phantom",
+  "ridge",
+  "riona",
+  "auris",
+  "bellatrix",
+  "meteora",
   "lumen",
   "pulse",
+  "primetime",
   "primevids",
-  "citadel",
-  "apollo",
   "asiacloud",
+  "astron",
+  "cynis",
+  "ionis",
+  "nomis",
+  "cinevo",
+  "rune",
 ] as const;
 let providerServicesCache:
   | {

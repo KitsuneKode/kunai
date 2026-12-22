@@ -1,8 +1,5 @@
 // =============================================================================
-// Search Phase
-//
-// Handles search input → results → title selection.
-// Returns the selected title or cancellation/quit signals.
+// Search Phase — handles search input → results → title selection.
 // =============================================================================
 
 import {
@@ -28,7 +25,6 @@ import {
 } from "@/app/bootstrap/launch-entry";
 import { loadDiscoverResults } from "@/app/discover/discover-results";
 import { describeTrendingSource, loadDiscoverySection } from "@/app/discover/discovery-lists";
-import { loadRandomResults, loadSurpriseResults } from "@/app/discover/random-results";
 import { buildBrowseInitialResults } from "@/app/search/browse-initial-results";
 import { browseLibraryFilterAvailability } from "@/app/search/browse-local-filter-facts";
 import {
@@ -40,6 +36,7 @@ import { launchCalendarContinue } from "@/app/search/calendar-continue-launch";
 import { isCalendarSearchResult, loadCalendarResults } from "@/app/search/calendar-results";
 import { detailsSheetContextFor } from "@/app/search/details-sheet-context";
 import { playTrailer } from "@/app/search/details-trailer";
+import { loadSearchRoute } from "@/app/search/load-search-route";
 import { resolveOfflineSearchResponse } from "@/app/search/offline-search";
 import { resolvePlaybackTitleFromSearchSelection } from "@/app/search/optimistic-playback-start";
 import { prefetchBrowseEntrySelection } from "@/app/search/prefetch-browse-entry";
@@ -61,7 +58,6 @@ import {
 import {
   isCalendarStartupRoute,
   shouldDeferBrowseIdleContext,
-  type CalendarStartupRoute,
   type SearchStartupRoute,
 } from "@/app/search/search-startup-policy";
 import { loadLocalSuggestionCorpus, toCatalogSuggestions } from "@/app/search/search-suggestions";
@@ -398,7 +394,12 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
           // Startup picks are MOUNTED, not awaited, like the calendar: Browse
           // opens with a live field and loads them underneath.
           if (pendingInitialRoute === "recommendation") startupPicks = true;
-          else routeSubtitle = await loadSearchRoute(pendingInitialRoute, context);
+          else {
+            const loaded = await loadSearchRoute(pendingInitialRoute, context);
+            routeSubtitle = loaded.subtitle;
+            pendingSearchEmptyMessage = loaded.emptyMessage;
+            initialSearchError = loaded.errorMessage;
+          }
           syncBrowseQueryDraft();
           pendingInitialRoute = undefined;
           continue;
@@ -1290,7 +1291,10 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
           }
 
           if (outcome.action === "recommendation") {
-            routeSubtitle = await loadSearchRoute("recommendation", context);
+            const loaded = await loadSearchRoute("recommendation", context);
+            routeSubtitle = loaded.subtitle;
+            pendingSearchEmptyMessage = loaded.emptyMessage;
+            initialSearchError = loaded.errorMessage;
             syncBrowseQueryDraft();
             continue;
           }
@@ -1305,7 +1309,10 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
             outcome.action === "random" ||
             outcome.action === "surprise"
           ) {
-            routeSubtitle = await loadSearchRoute(outcome.action, context);
+            const loaded = await loadSearchRoute(outcome.action, context);
+            routeSubtitle = loaded.subtitle;
+            pendingSearchEmptyMessage = loaded.emptyMessage;
+            initialSearchError = loaded.errorMessage;
             syncBrowseQueryDraft();
             continue;
           }
@@ -1394,68 +1401,6 @@ function syncSelectedResultIndex(
   if (selectedIndex >= 0) {
     stateManager.dispatch({ type: "SELECT_RESULT", index: selectedIndex });
   }
-}
-
-async function loadSearchRoute(
-  // The calendar deliberately does NOT route through here: it mounts first and
-  // loads under its own surface (see `beginCalendarRoute`).
-  route: Exclude<NonNullable<SearchPhaseInput["initialRoute"]>, "history" | CalendarStartupRoute>,
-  context: PhaseContext,
-): Promise<string | undefined> {
-  const { container } = context;
-  const { stateManager, diagnosticsService, logger } = container;
-  stateManager.dispatch({ type: "SET_SEARCH_QUERY", query: "" });
-  stateManager.dispatch({ type: "SET_SEARCH_STATE", state: "loading" });
-
-  const mode = stateManager.getState().mode;
-  const bundle =
-    route === "trending"
-      ? {
-          ...(await loadDiscoverySection(mode, context.signal).then(
-            (section) => ({
-              results: [...section.results],
-              subtitle: `${describeTrendingSource(section)} trending`,
-            }),
-            (error: Error) => {
-              if (context.signal.aborted) throw error;
-              return { results: [], subtitle: "Trending unavailable" };
-            },
-          )),
-        }
-      : route === "surprise"
-        ? await loadSurpriseResults(container, { signal: context.signal })
-        : route === "random"
-          ? await loadRandomResults(container, { signal: context.signal })
-          : await loadDiscoverResults(container);
-
-  const results = [...bundle.results];
-  stateManager.dispatch({ type: "SET_SEARCH_RESULTS", results });
-  stateManager.dispatch({ type: "SET_SEARCH_STATE", state: "ready" });
-  if (results.length > 0) {
-    stateManager.dispatch({ type: "SELECT_RESULT", index: 0 });
-  }
-
-  logger.info("Search route loaded", {
-    route,
-    mode,
-    count: results.length,
-  });
-  diagnosticsService.record(
-    buildSearchDiagnosticEvent({
-      operation: "search.route.loaded",
-      status: "succeeded",
-      severity: "healthy",
-      recommendedAction: "none",
-      message: "Search route loaded",
-      context: {
-        route,
-        mode,
-        count: results.length,
-      },
-    }),
-  );
-
-  return "subtitle" in bundle && typeof bundle.subtitle === "string" ? bundle.subtitle : undefined;
 }
 
 async function chooseSearchFilterChip(

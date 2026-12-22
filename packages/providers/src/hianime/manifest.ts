@@ -8,9 +8,9 @@ export const HIANIME_SUPPORTED_SERVER = "ZokoAnime" as const;
 export const hianimeManifest = defineProviderManifest({
   id: HIANIME_PROVIDER_ID,
   displayName: "HiAnime",
-  aliases: ["hianime.at"],
+  aliases: ["hianime.fm", "hianime.at"],
   description: "Anime episodes in sub and dub via HiAnime (ani-cli parity lane)",
-  domain: "hianime.at",
+  domain: "hianime.fm",
   // The shipped anime-lane default — anidb.app answers 503 at the origin.
   recommended: true,
   mediaKinds: ["anime"],
@@ -64,7 +64,7 @@ export const hianimeManifest = defineProviderManifest({
     // host rotation stays relay-routed via suffix match). Megaplay/VidTube
     // embed hosts decode for the observed-servers trace but are never fetched
     // (ZokoAnime is the only resolved server), so they stay out.
-    upstreamHosts: ["hianime.at", "zokoanime.video", "aniwatchtv.uk"],
+    upstreamHosts: ["hianime.fm", "hianime.at", "zokoanime.video", "aniwatchtv.uk"],
   },
   notes: [
     "Reference ani-cli v5.1.6 (separate HLS audio remains in the master for mpv): /search, /api/theme/episode/list + servers, ZokoAnime embed window.__P base64(XOR(json, otaku-embed-v1)) → HLS master. Curl-path failures name the layer (no HTTP response vs HTTP NNN) per upstream #1902. Pin: scripts/parity-references.json.",

@@ -3,11 +3,42 @@ import type { SearchResult } from "@/domain/types";
 import { loadDiscoverResults, type DiscoverResultBundle } from "./discover-results";
 import { loadDiscoveryList, loadSurpriseList } from "./discovery-lists";
 
+export type RandomResultLoaders = {
+  readonly loadTrending?: typeof loadDiscoveryList;
+  readonly loadDiscover?: typeof loadDiscoverResults;
+  readonly loadSurprise?: typeof loadSurpriseList;
+};
+
 export type RandomResultOptions = {
   readonly count?: number;
   readonly random?: () => number;
   readonly signal?: AbortSignal;
+  readonly loaders?: RandomResultLoaders;
 };
+
+type LightDiscover = Pick<DiscoverResultBundle, "results" | "errorMessage">;
+
+function formatSourceError(error: Error | undefined): string {
+  const collapsed = (error?.message ?? "").replace(/\s+/g, " ").trim();
+  if (!collapsed) return "network error";
+  return collapsed.length > 80 ? `${collapsed.slice(0, 77)}...` : collapsed;
+}
+
+function buildDiscoveryFailureBundle(
+  kind: "random" | "surprise",
+  errors: readonly Error[],
+): DiscoverResultBundle {
+  const reason = formatSourceError(errors[0]);
+  const label = kind === "random" ? "random picks" : "a surprise pick";
+  const retryCmd = kind === "random" ? "/random" : "/surprise";
+  const message = `Couldn't load ${label} (${reason}). Check your connection and retry ${retryCmd}, or open /library for offline titles.`;
+  return {
+    results: [],
+    subtitle: `${kind === "random" ? "Random" : "Surprise"} unavailable`,
+    emptyMessage: message,
+    errorMessage: message,
+  };
+}
 
 export async function loadRandomResults(
   container: Parameters<typeof loadDiscoverResults>[0],
@@ -15,28 +46,54 @@ export async function loadRandomResults(
 ): Promise<DiscoverResultBundle> {
   const mode = container.stateManager.getState().mode;
   const random = options.random ?? Math.random;
+  const trendingLoader = options.loaders?.loadTrending ?? loadDiscoveryList;
+  const discoverLoader = options.loaders?.loadDiscover ?? loadDiscoverResults;
+  const surpriseLoader = options.loaders?.loadSurprise ?? loadSurpriseList;
+  const errors: Error[] = [];
 
   // YouTube: never mix TMDB discover into the tray — trending + surprise only.
   if (mode === "youtube") {
     const [trending, surprise] = await Promise.all([
-      loadDiscoveryList(mode, options.signal).catch((): SearchResult[] => []),
-      loadSurpriseList(mode, options.signal, { random }).catch((): SearchResult[] => []),
+      trendingLoader(mode, options.signal).catch((error: Error): SearchResult[] => {
+        errors.push(error);
+        return [];
+      }),
+      surpriseLoader(mode, options.signal, { random }).catch((error: Error): SearchResult[] => {
+        errors.push(error);
+        return [];
+      }),
     ]);
     const pool = buildStratifiedRandomPool(trending, [], surprise, random);
+    if (pool.length === 0 && errors.length > 0) {
+      return buildDiscoveryFailureBundle("random", errors);
+    }
     return buildRandomResultBundle(pool, withConfiguredCount(container, options));
   }
 
   const [trending, lightDiscover, surprise] = await Promise.all([
-    loadDiscoveryList(mode, options.signal).catch((): SearchResult[] => []),
+    trendingLoader(mode, options.signal).catch((error: Error): SearchResult[] => {
+      errors.push(error);
+      return [];
+    }),
     // Degrades like its two siblings. Without this catch one failing source took
     // down the whole command, while the empty-state copy promised the opposite.
-    loadDiscoverResults(container, { light: true }).catch(() => ({
-      results: [] as SearchResult[],
-    })),
-    loadSurpriseList(mode, options.signal, { random }).catch((): SearchResult[] => []),
+    discoverLoader(container, { light: true }).catch((error: Error): LightDiscover => {
+      errors.push(error);
+      return { results: [] };
+    }),
+    surpriseLoader(mode, options.signal, { random }).catch((error: Error): SearchResult[] => {
+      errors.push(error);
+      return [];
+    }),
   ]);
+  if (lightDiscover.results.length === 0 && lightDiscover.errorMessage) {
+    errors.push(new Error(lightDiscover.errorMessage));
+  }
 
   const pool = buildStratifiedRandomPool(trending, lightDiscover.results, surprise, random);
+  if (pool.length === 0 && errors.length > 0) {
+    return buildDiscoveryFailureBundle("random", errors);
+  }
   return buildRandomResultBundle(pool, withConfiguredCount(container, options));
 }
 
@@ -46,13 +103,25 @@ export async function loadSurpriseResults(
 ): Promise<DiscoverResultBundle> {
   const mode = container.stateManager.getState().mode;
   const random = options.random ?? Math.random;
+  const trendingLoader = options.loaders?.loadTrending ?? loadDiscoveryList;
+  const surpriseLoader = options.loaders?.loadSurprise ?? loadSurpriseList;
+  const errors: Error[] = [];
   const [surprise, trending] = await Promise.all([
-    loadSurpriseList(mode, options.signal, { random }).catch((): SearchResult[] => []),
-    loadDiscoveryList(mode, options.signal).catch((): SearchResult[] => []),
+    surpriseLoader(mode, options.signal, { random }).catch((error: Error): SearchResult[] => {
+      errors.push(error);
+      return [];
+    }),
+    trendingLoader(mode, options.signal).catch((error: Error): SearchResult[] => {
+      errors.push(error);
+      return [];
+    }),
   ]);
 
   const pick = pickSurpriseCandidate([...surprise, ...trending], random);
   const results = pick ? [stampSpinPick(pick, "Surprise pick")] : [];
+  if (results.length === 0 && errors.length > 0) {
+    return buildDiscoveryFailureBundle("surprise", errors);
+  }
 
   return {
     results,

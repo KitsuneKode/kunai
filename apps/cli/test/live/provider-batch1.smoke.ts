@@ -67,6 +67,16 @@ const config = {
       externalIds: { anilistId: "154587" },
     },
   },
+  anizone: {
+    mode: "anime" as const,
+    title: {
+      id: "anilist:21",
+      type: "series" as const,
+      name: "One Piece",
+      year: "1999",
+      externalIds: { anilistId: "21" },
+    },
+  },
 }[providerId];
 
 if (!config) {
@@ -74,7 +84,7 @@ if (!config) {
     JSON.stringify({
       ok: false,
       stage: "argv",
-      reason: "expected moanatv|vidbolt|filesun|anilight|animeonsen|anidap|animeparadise",
+      reason: "expected moanatv|vidbolt|filesun|anilight|animeonsen|anidap|animeparadise|anizone",
     }),
   );
   process.exit(1);

@@ -1,11 +1,32 @@
 ---
 status: current
-lastReviewed: "2026-11-27"
+lastReviewed: "2026-12-22"
 ---
 
 # Provider: Rivestream
 
 > Agent-facing (L3). Never linked from published docs. Users: see `docs/users/`.
+
+## Live capability audit (2026-12-22)
+
+**Status: working on 2/3 fixtures after refreshing the static service list.**
+When `/api/providers` discovery timed out at 1.5s or reset, the stale static
+list started with retired `riven`, aborting all 3 resolves at 5.0s. Raising
+`RIVESTREAM_DISCOVERY_TIMEOUT_MS` to 3s and updating
+`RIVESTREAM_STATIC_PROVIDER_SERVICES` to the live 2026-12-22 roster led by
+`kaizo`, `citadel`, and `vaultis` (omitting `horizon` 6s timeout and `faye`
+bumper-only HLS) restored verified resolution:
+
+- Fight Club (TMDB 550): resolved in 4.24s, HLS via `proxy.kaizoku.site`,
+  resolve-gate verified.
+- Breaking Bad S01E01 (TMDB 1396): resolved in 4.10s, HLS via
+  `proxy.kaizoku.site`, resolve-gate verified.
+- Dune: Part Two (TMDB 693134): timed out at 3.5s on `kaizo` due to
+  intermittent scraper stalls/resets.
+- Backend independence note: `vaultis` wraps `sbcdn7.hakunaymatata.com` (same
+  CDN family as VidLink); `kaizo` serves `proxy.kaizoku.site` /
+  `img1.hscow.com` (independent). `www.rivestream.app` HTML now returns a
+  Cloudflare challenge, while `scrapper.rivestream.app` remains reachable.
 
 ## Live capability audit (2026-11-27)
 

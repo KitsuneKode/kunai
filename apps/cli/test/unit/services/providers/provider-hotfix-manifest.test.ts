@@ -30,6 +30,8 @@ import {
 import { defaultManifestUrl } from "@/services/providers/provider-manifest-pin";
 import { runProvidersCommand } from "@/services/providers/run-providers-command";
 import {
+  ALLMANGA_EPOCH,
+  ALLMANGA_EPOCH_MS,
   getActiveProviderHotfixManifest,
   setActiveProviderHotfixManifest,
   signProviderManifest,
@@ -38,7 +40,14 @@ import {
 } from "@kunai/providers";
 import type { JsonValue } from "@kunai/types";
 
-const NOW_MS = Date.parse("2026-11-22T00:00:00.000Z");
+const DAY_MS = 24 * 60 * 60 * 1000;
+// Anchor manifest fixtures to the active clock (real or shifted by test:future)
+// so generatedAt/expiresAt stay a valid 32-day window and agree with wall-clock
+// readers inside `providers verify`.
+const NOW_MS = Date.now();
+const PINNED_EPOCH_MS = ALLMANGA_EPOCH * ALLMANGA_EPOCH_MS;
+const GENERATED_AT = new Date(NOW_MS - 2 * DAY_MS).toISOString();
+const EXPIRES_AT = new Date(NOW_MS + 30 * DAY_MS).toISOString();
 const tempDirs: string[] = [];
 
 afterEach(() => {
@@ -67,8 +76,8 @@ function makeManifest(overrides?: Partial<ProviderHotfixManifest>): ProviderHotf
   return {
     schemaVersion: 1,
     revision: 4,
-    generatedAt: "2026-11-20T00:00:00.000Z",
-    expiresAt: "2026-12-20T00:00:00.000Z",
+    generatedAt: GENERATED_AT,
+    expiresAt: EXPIRES_AT,
     lanePriorities: {
       series: ["movy", "vidrock"],
       anime: ["hianime", "kickassanime"],
@@ -275,7 +284,11 @@ describe("provider hotfix manifest runtime", () => {
     const reset = await resetCachedProviderHotfixManifest({ path: cachePath, includeBackup: true });
     expect(reset.removed).toBe(true);
     expect(
-      loadCachedProviderHotfixManifest({ path: cachePath, trustedPublicKeysById: keys }).status,
+      loadCachedProviderHotfixManifest({
+        path: cachePath,
+        trustedPublicKeysById: keys,
+        nowMs: NOW_MS,
+      }).status,
     ).toBe("absent");
   });
 
@@ -482,13 +495,15 @@ describe("provider hotfix manifest runtime", () => {
     expect(first).toBe("updated");
     expect(getActiveProviderHotfixManifest(NOW_MS)?.revision).toBe(4);
 
-    // Fresh cached file skips within minIntervalMs.
+    // Fresh cached file skips within minIntervalMs. Align mtime with NOW_MS so
+    // the check never depends on kernel wall clock vs. a shifted Date.now().
+    utimesSync(cachePath, new Date(NOW_MS), new Date(NOW_MS));
     let calls = 0;
     const skipped = await maybeBackgroundRefreshProviderManifest({
       url: "https://manifests.kunai.test/providers.json",
       trustedPublicKeysById: keys,
       path: cachePath,
-      nowMs: Date.now() + 1_000,
+      nowMs: NOW_MS + 1_000,
       minIntervalMs: 60_000,
       fetchImpl: async () => {
         calls += 1;
@@ -550,7 +565,7 @@ describe("provider hotfix manifest runtime", () => {
       subcommand: "verify",
       json: true,
       cachePath,
-      nowMs: NOW_MS,
+      nowMs: PINNED_EPOCH_MS,
       write: (chunk) => {
         freshOut += chunk;
       },

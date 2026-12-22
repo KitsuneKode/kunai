@@ -192,3 +192,49 @@ test("an explicit clear deletes a token added by another window after hydration"
   await saved;
   expect(token).toBeUndefined();
 });
+
+test("save failure during store.load() never overwrites disk edits and stays retryable", async () => {
+  let disk: Partial<KitsuneConfig> = {
+    ...DEFAULT_CONFIG,
+    footerHints: "detailed",
+    autoplayRecommendations: false,
+  };
+  let failLoad = false;
+  let saves = 0;
+  const store = {
+    load: async () => {
+      if (failLoad) throw new Error("transient read error");
+      return { ...disk };
+    },
+    save: async (value: KitsuneConfig) => {
+      saves += 1;
+      disk = { ...value };
+    },
+    reset: async () => {},
+  };
+  const config = await ConfigServiceImpl.load(store);
+  // Another instance (or hand edit) updates an unrelated key on disk.
+  disk = { ...disk, footerHints: "minimal" };
+
+  // With dirty keys: must not clobber disk with boot snapshot, and must keep dirty key.
+  await config.update({ autoplayRecommendations: true });
+  failLoad = true;
+  await expect(config.save()).rejects.toThrow("transient read error");
+  expect(saves).toBe(0);
+  expect(disk.footerHints).toBe("minimal");
+  expect(disk.autoplayRecommendations).toBe(false);
+
+  // Recovery retry merges the retained dirty key over the live disk edit.
+  failLoad = false;
+  await config.save();
+  expect(saves).toBe(1);
+  expect(disk.footerHints).toBe("minimal");
+  expect(disk.autoplayRecommendations).toBe(true);
+
+  // Without dirty keys: a failed refresh read must also refuse to clobber disk.
+  disk = { ...disk, footerHints: "detailed" };
+  failLoad = true;
+  await expect(config.save()).rejects.toThrow("transient read error");
+  expect(saves).toBe(1);
+  expect(disk.footerHints).toBe("detailed");
+});

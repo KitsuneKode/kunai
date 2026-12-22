@@ -56,7 +56,7 @@ export function HistoryShell({
   const { poster: railPoster } = useRailPoster(railPosterUrl, {
     rows: 12,
     cols: 26,
-    enabled: columns >= 124,
+    enabled: showRail,
   });
   const selectedItem = view.items.find(
     (item): item is Extract<HistoryView["items"][number], { kind: "row" }> =>

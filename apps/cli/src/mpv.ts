@@ -23,9 +23,9 @@ import {
   createPlaybackProgressThrottleState,
   shouldEmitPlaybackProgress,
 } from "@/infra/player/mpv-playback-kernel";
-import { isLocalHlsManifestPlaybackUrl } from "@/infra/player/mpv-playback-url";
 import {
   isAllowedMpvUrl,
+  isLocalHlsManifestPlaybackUrl,
   isLocalSubtitlePath,
   type MpvUrlKind,
 } from "@/infra/player/mpv-playback-url";
@@ -57,10 +57,10 @@ import {
   joinMpvScriptOpts,
   toYoutubeSubtitlePreferenceTokens,
 } from "@kunai/providers/youtube";
+import { isJsonString } from "@kunai/types";
 
 export { shouldApplyStartAtSeek };
-export { isLocalHlsManifestPlaybackUrl } from "@/infra/player/mpv-playback-url";
-export { isAllowedMpvUrl, type MpvUrlKind } from "@/infra/player/mpv-playback-url";
+export { isAllowedMpvUrl, isLocalHlsManifestPlaybackUrl, type MpvUrlKind };
 import { mpvHwdecArgs } from "@/infra/player/mpv-hwdec-args";
 import { unrecoverableStallEvent } from "@/infra/player/mpv-in-process-reconnect";
 import { MpvLaunchError } from "@/infra/player/mpv-launch-error";
@@ -403,11 +403,10 @@ async function launchMpvInner(
   opts.onControlReady?.(control);
   emitPlaybackEvent({ type: "mpv-process-started" });
 
-  // `killed` survives into recordPlayerExit as the exit signal, so a process we
-  // terminated can never be promoted to a natural eof downstream.
+  // Preserve kernel exit signal (e.g. SIGSEGV); Bun sets killed=true on exit 0.
   const exitPromise = mpv.exited.then((code) => ({
     code,
-    signal: mpv.killed ? ("SIGTERM" as NodeJS.Signals) : null,
+    signal: isJsonString(mpv.signalCode) ? mpv.signalCode : null,
   }));
 
   const preflight = launchPreflight(opts).then((result) => {

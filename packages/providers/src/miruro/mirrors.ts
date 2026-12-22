@@ -18,7 +18,7 @@
  */
 
 import { getEffectiveProviderMirrors, getProviderHotfixEntry } from "../shared/hotfix-runtime";
-import { isJsonObject } from "../shared/json-value";
+import { isJsonObject, isJsonString } from "../shared/json-value";
 import { normalizeMirrorUrl } from "../shared/manifest-bundle";
 
 export const MIRURO_KNOWN_PIPE_BASE_URLS = [
@@ -53,6 +53,16 @@ export type MiruroMirrorStatus = {
 
 type StatusFetch = (input: string, init?: RequestInit) => Promise<Response>;
 
+/**
+ * Accept both the historical "mirrors" group name and the renamed
+ * "miruro mirrors" group name observed on status.miruro.com (2026-12-22).
+ */
+function isMiruroMirrorGroup<T>(name: T): boolean {
+  if (!isJsonString(name)) return false;
+  const normalized = name.trim().toLowerCase();
+  return normalized === "mirrors" || normalized === "miruro mirrors";
+}
+
 export function parseMiruroStatusMirrors(page: unknown, heartbeat: unknown): MiruroMirrorStatus[] {
   if (!isJsonObject(page) || !Array.isArray(page.publicGroupList)) return [];
   const beats =
@@ -60,7 +70,11 @@ export function parseMiruroStatusMirrors(page: unknown, heartbeat: unknown): Mir
 
   const mirrors: MiruroMirrorStatus[] = [];
   for (const group of page.publicGroupList) {
-    if (!isJsonObject(group) || group.name !== "mirrors" || !Array.isArray(group.monitorList))
+    if (
+      !isJsonObject(group) ||
+      !isMiruroMirrorGroup(group.name) ||
+      !Array.isArray(group.monitorList)
+    )
       continue;
     for (const monitor of group.monitorList) {
       if (!isJsonObject(monitor)) continue;

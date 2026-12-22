@@ -123,7 +123,7 @@ describe("design color resolution", () => {
     });
 
     test("explicit user intent still wins over the Windows default", () => {
-      expect(detectTerminalColorLevel({ OS: "Windows_NT", NO_COLOR: "1" })).toBe("16");
+      expect(detectTerminalColorLevel({ OS: "Windows_NT", NO_COLOR: "1" })).toBe("none");
       expect(detectTerminalColorLevel({ OS: "Windows_NT", FORCE_COLOR: "1" })).toBe("16");
       // A real TERM means the Unix hints already classified it.
       expect(detectTerminalColorLevel({ OS: "Windows_NT", TERM: "xterm" })).toBe("16");
@@ -149,7 +149,7 @@ describe("design color resolution", () => {
       expect(detectTerminalColorLevel({ OS: "Windows_NT", NO_COLOR: "" })).toBe("truecolor");
     });
 
-    test("any non-empty NO_COLOR degrades truecolor and 256-color to 16", () => {
+    test("any non-empty NO_COLOR and FORCE_COLOR=0 disable color tokens entirely", () => {
       for (const value of ["1", "0", "yes", "anything"]) {
         expect(
           detectTerminalColorLevel({
@@ -157,8 +157,21 @@ describe("design color resolution", () => {
             TERM: "xterm-256color",
             NO_COLOR: value,
           }),
-        ).toBe("16");
+        ).toBe("none");
       }
+      expect(
+        detectTerminalColorLevel({
+          COLORTERM: "truecolor",
+          TERM: "xterm-256color",
+          FORCE_COLOR: "0",
+        }),
+      ).toBe("none");
+      const none = resolveDesignTokens("none");
+      expect(none.accent).toBe("");
+      expect(none.bg).toBe("");
+      expect(none.text).toBe("");
+      expect(none.accentFill).toBe("");
+      expect(none.heatRamp).toEqual(["", "", "", "", ""]);
     });
   });
 });

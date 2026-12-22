@@ -1,15 +1,15 @@
 import type { TitleInfo } from "@/domain/types";
 import { DEFAULT_YOUTUBE_EXTRACTOR_ARGS } from "@kunai/config";
-import { probeStreamReachability } from "@kunai/providers";
 import { parseYoutubePlayerClients, youtubeQualityHeight } from "@kunai/providers/youtube";
+import { isJsonString } from "@kunai/types";
 
+import { verifyStreamPlaysInMpv } from "./mpv-playback-verify";
 import {
   buildProviderSmokePayload,
   createProviderSmokeProfile,
   providerSmokeError,
   providerSmokeProfilePayload,
   resolveProviderSmokeStream,
-  smokeStreamReachable,
 } from "./provider-smoke";
 
 /** Stable public-domain style fixture: Me at the zoo (first YouTube upload). */
@@ -93,14 +93,17 @@ const { stream, resolveDurationMs } = await resolveProviderSmokeStream({
     return { stream: null, resolveDurationMs: null };
   });
 
-const streamProbe = stream?.url
-  ? await probeStreamReachability({
-      url: stream.url,
-      headers: stream.headers,
-      timeoutMs: 5_000,
-    })
-  : null;
-const streamReachable = streamProbe ? smokeStreamReachable(streamProbe) : null;
+const hasMpv = () => Boolean(Bun.which("mpv"));
+const mpvPlayback =
+  stream?.url && hasMpv()
+    ? await verifyStreamPlaysInMpv({
+        url: stream.url,
+        headers: stream.headers,
+        frames: 10,
+        timeoutMs: 30_000,
+      })
+    : null;
+const streamReachable = mpvPlayback ? mpvPlayback.ok : null;
 
 const defaultPlayerClients = parseYoutubePlayerClients(DEFAULT_YOUTUBE_EXTRACTOR_ARGS);
 
@@ -117,16 +120,15 @@ console.log(
     skipped: false,
     failureCodes,
     defaultPlayerClients,
-    streamProbe,
+    mpvPlayback,
     streamReachable,
     error: resolveError instanceof Error ? resolveError.message : undefined,
     ...providerSmokeProfilePayload(profile),
   }),
 );
 
-// A resolved URL that does not serve bytes is the false green this probe
-// exists to catch, so a *measured* failure fails the smoke. `null` means the
-// probe never ran, which `payload.ok` already covers.
+// Probing the watch URL only fetches an HTML page. Playback qualification
+// requires mpv to actually decode frames from the resolved stream.
 if (!payload.ok || streamReachable === false) {
   console.error(providerSmokeError(payload));
   process.exit(1);
@@ -232,6 +234,43 @@ if (maxLadderHeight === null || maxLadderHeight < MIN_EXPECTED_HEIGHT) {
     qualityLabels,
     hint: "A ladder that stops at or below 360p means every requested player client had its formats skipped for a missing GVS PO token.",
   });
+}
+
+// Prove the high-quality ladder actually decodes in mpv rather than trusting
+// metadata alone. Only pass youtube4kFormat when the resolved selector is a
+// single numeric format id (with optional +ba) that the verifier enforces.
+const topQualityStream = qualityResolve?.result.streams.find(
+  (candidate) => candidate.qualityRank === 2160 && candidate.url,
+);
+const topYtdlFormat =
+  isJsonString(topQualityStream?.metadata?.ytdlFormat) &&
+  /^\d{1,5}(?:\+ba)?$/.test(topQualityStream.metadata.ytdlFormat)
+    ? topQualityStream.metadata.ytdlFormat
+    : undefined;
+if (topQualityStream?.url && topYtdlFormat && hasMpv()) {
+  const qualityMpvPlayback = await verifyStreamPlaysInMpv({
+    url: topQualityStream.url,
+    headers: topQualityStream.headers,
+    frames: 5,
+    timeoutMs: 30_000,
+    youtube4kFormat: topYtdlFormat,
+  });
+  console.log(
+    JSON.stringify({
+      ok: qualityMpvPlayback.ok,
+      check: "quality-mpv-decode",
+      titleId: qualityTitle.id,
+      ytdlFormat: topYtdlFormat,
+      mpvPlayback: qualityMpvPlayback,
+    }),
+  );
+  if (!qualityMpvPlayback.ok) {
+    qualityFailures.push({
+      reason: "quality_fixture_mpv_decode_failed",
+      ytdlFormat: topYtdlFormat,
+      mpvReason: qualityMpvPlayback.reason,
+    });
+  }
 }
 
 // Measured against real YouTube on 2026-08-27 with yt-dlp 2026.08.19 and no PO

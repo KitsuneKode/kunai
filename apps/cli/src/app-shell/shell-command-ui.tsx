@@ -53,7 +53,7 @@ export function LineEditorText({
     }
     return (
       <>
-        <Text backgroundColor={palette.accent} color={palette.bg}>
+        <Text backgroundColor={palette.accent} color={palette.bg} inverse={palette.accent === ""}>
           {" "}
         </Text>
         {visiblePlaceholder ? <Text color={palette.dim}>{visiblePlaceholder}</Text> : null}
@@ -78,7 +78,7 @@ export function LineEditorText({
   return (
     <>
       <Text color={palette.text}>{before}</Text>
-      <Text backgroundColor={palette.accent} color={palette.bg}>
+      <Text backgroundColor={palette.accent} color={palette.bg} inverse={palette.accent === ""}>
         {visibleCursor}
       </Text>
       <Text color={palette.text}>{after}</Text>

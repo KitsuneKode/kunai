@@ -44,6 +44,8 @@ type FakeSocketHarness = {
   readonly end: () => number;
   readonly terminate: () => number;
   readonly emitData: (chunk: Buffer) => void;
+  readonly emitClose: () => void;
+  readonly emitError: (error: Error) => void;
   readonly written: () => readonly string[];
   readonly drain: () => void;
   readonly setWriteLimit: (limit: number) => void;
@@ -64,6 +66,7 @@ async function withFakeMpvSocket(
   let currentSocketHandler: {
     data?(socket: FakeSocket, data: Buffer): void;
     close?(socket: FakeSocket): void;
+    error?(socket: FakeSocket, error: Error): void;
     drain?(socket: FakeSocket): void;
   } | null = null;
 
@@ -73,6 +76,7 @@ async function withFakeMpvSocket(
       socket: {
         data?(socket: FakeSocket, data: Buffer): void;
         close(socket: FakeSocket): void;
+        error?(socket: FakeSocket, error: Error): void;
         drain?(socket: FakeSocket): void;
       };
     };
@@ -106,6 +110,16 @@ async function withFakeMpvSocket(
       emitData: (chunk: Buffer) => {
         if (!currentSocket || !currentSocketHandler?.data) throw new Error("Socket not connected");
         currentSocketHandler.data(currentSocket, chunk);
+      },
+      emitClose: () => {
+        if (!currentSocket || !currentSocketHandler?.close) throw new Error("Socket not connected");
+        currentSocket.readyState = 0;
+        currentSocketHandler.close(currentSocket);
+      },
+      emitError: (error: Error) => {
+        if (!currentSocket || !currentSocketHandler?.error) throw new Error("Socket not connected");
+        currentSocket.readyState = 0;
+        currentSocketHandler.error(currentSocket, error);
       },
       written: () => writtenPayloads,
       setWriteLimit: (limit) => {
@@ -634,3 +648,37 @@ test.each([false, true])(
     });
   },
 );
+
+test("onClose fires exactly once when the socket drops or errors", async () => {
+  await withFakeMpvSocket(true, async ({ emitClose, emitError }) => {
+    const closedReasons: string[] = [];
+    const session = await openMpvIpcSession({
+      endpoint: { kind: "unix_socket", path: "fixture" },
+      onPropertyUpdate() {},
+      onEndFile() {},
+      onClose(reason) {
+        closedReasons.push(reason);
+      },
+    });
+    emitClose();
+    emitError(new Error("late error"));
+    await session.close();
+    expect(closedReasons).toEqual(["session closed"]);
+  });
+
+  await withFakeMpvSocket(true, async ({ emitError, emitClose }) => {
+    const closedReasons: string[] = [];
+    const session = await openMpvIpcSession({
+      endpoint: { kind: "unix_socket", path: "fixture" },
+      onPropertyUpdate() {},
+      onEndFile() {},
+      onClose(reason) {
+        closedReasons.push(reason);
+      },
+    });
+    emitError(new Error("broken pipe"));
+    emitClose();
+    await session.close();
+    expect(closedReasons).toEqual(["socket error"]);
+  });
+});

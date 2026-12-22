@@ -24,8 +24,8 @@ import {
   normalizeQualityLabel,
   qualityRankFromLabel,
 } from "./source-inventory";
-import { normalizeIsoLanguageCode } from "./subtitle-helpers";
-import { createTimeoutSignal } from "./timeout-signal";
+import { inferSubtitleFormat, normalizeIsoLanguageCode } from "./subtitle-helpers";
+import { createTimeoutSignal, isTimeoutError } from "./timeout-signal";
 
 /**
  * Shared engine for "P-Stream-style" direct-stream providers (vidlink, vidrock,
@@ -489,12 +489,6 @@ export function directStreamFetchSignal(signal: AbortSignal | undefined, ms: num
   return createTimeoutSignal(signal, ms);
 }
 
-function isTimeoutError(error: unknown): boolean {
-  if (!(error instanceof Error)) return false;
-  if (error.name === "TimeoutError" || error.name === "AbortError") return true;
-  return /timed out|timeout/i.test(error.message);
-}
-
 function inferProtocol(url: string): StreamCandidate["protocol"] {
   const lower = url.toLowerCase();
   if (lower.includes(".m3u8")) return "hls";
@@ -507,14 +501,6 @@ function containerForProtocol(protocol: StreamCandidate["protocol"]): StreamCand
   if (protocol === "hls") return "m3u8";
   if (protocol === "dash") return "mpd";
   if (protocol === "mp4") return "mp4";
-  return "unknown";
-}
-
-function inferSubtitleFormat(url: string, type?: string): SubtitleCandidate["format"] {
-  const lower = (type ?? url).toLowerCase();
-  if (lower.endsWith(".srt") || lower === "srt") return "srt";
-  if (lower.endsWith(".vtt") || lower === "vtt") return "vtt";
-  if (lower.endsWith(".ass")) return "ass";
   return "unknown";
 }
 

@@ -118,6 +118,8 @@ export function SetupFrame({
   step,
   totalSteps,
   footer,
+  confirmingAbort = false,
+  compactAbort = false,
   children,
   companion = "setup",
   dense = false,
@@ -127,6 +129,8 @@ export function SetupFrame({
   readonly step: number;
   readonly totalSteps: number;
   readonly footer: readonly FooterKey[];
+  readonly confirmingAbort?: boolean;
+  readonly compactAbort?: boolean;
   readonly children: React.ReactNode;
   /**
    * The moment the frame reports, or `null` when the screen inside draws its
@@ -182,15 +186,33 @@ export function SetupFrame({
             left an empty row behind — which is not "retired entirely". */}
         <CompanionHost moment={companion} rows={4} marginBottom={1} />
         {children}
+        {confirmingAbort && !compactAbort ? (
+          <Text color={palette.dangerText} bold>
+            Press esc again to quit without saving — any other key stays.
+          </Text>
+        ) : null}
       </Box>
 
       <FrameBar
         top={false}
         width={width}
-        left={<FooterKeys parts={footer} />}
+        left={
+          confirmingAbort && compactAbort ? (
+            <Text wrap="truncate">
+              <Text color={palette.dangerText} bold>
+                Press esc again to quit without saving
+              </Text>
+              <Text color={palette.muted}> — any other key stays.</Text>
+            </Text>
+          ) : (
+            <FooterKeys parts={footer} />
+          )
+        }
         // The surface label yields first: at the size floor it collides with
         // the last key hint, and the header already names the surface.
-        right={dense ? null : <Text color={palette.dim}>Setup</Text>}
+        right={
+          dense || (confirmingAbort && compactAbort) ? null : <Text color={palette.dim}>Setup</Text>
+        }
       />
     </Box>
   );

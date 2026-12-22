@@ -82,7 +82,7 @@ describe("FileStorage default path resolution", () => {
   test("an unknown key still throws, and exists() still answers false", async () => {
     const storage = new FileStorage({ config: "/tmp/kunai-unused.json" });
 
-    expect(storage.read("nope")).rejects.toThrow("Unknown storage key: nope");
+    await expect(storage.read("nope")).rejects.toThrow("Unknown storage key: nope");
     expect(await storage.exists("nope")).toBe(false);
   });
 });

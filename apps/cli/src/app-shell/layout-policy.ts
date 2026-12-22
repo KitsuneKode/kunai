@@ -183,13 +183,13 @@ const OVERLAY_CONTEXT_STRIP_ROWS = 1;
 const OVERLAY_COMMAND_PALETTE_ROWS = 4;
 const OVERLAY_DEDICATED_SHELL_HEADER_ROWS = 2;
 const OVERLAY_INK_BUFFER_ROWS = 2;
-const BROWSE_INK_BUFFER_ROWS = 3;
+const BROWSE_INK_BUFFER_ROWS = 1;
 const SCROLL_AFFORDANCE_ROWS = 2;
 
 const OVERLAY_PANEL_CHROME_BY_KIND: Record<OverlayPanelKind, number> = {
-  picker: 5,
+  picker: 8,
   line: 4,
-  dedicated: 6,
+  dedicated: 4,
   tracks: 1,
 };
 
@@ -276,7 +276,6 @@ export function getOverlayContentViewport(input: {
       TRANSIENT_ROW_SLOTS -
       input.overlayChromeRows -
       footerRows -
-      BROWSE_INK_BUFFER_ROWS -
       SCROLL_AFFORDANCE_ROWS -
       OVERLAY_INK_BUFFER_ROWS,
   );
@@ -322,9 +321,9 @@ export function getBrowseDetailsOverlayMaxLines(terminalRows: number): number {
   return Math.max(4, Math.min(18, terminalRows - reservedRows));
 }
 
-const BROWSE_BASE_CHROME_ROWS = 10;
+const BROWSE_BASE_CHROME_ROWS = 7;
 const BROWSE_DENSE_BASE_CHROME_ROWS = 5;
-const BROWSE_FOOTER_ROWS = 5;
+const BROWSE_FOOTER_ROWS = 3;
 const BROWSE_DENSE_FOOTER_ROWS = 3;
 const BROWSE_DENSE_INK_BUFFER_ROWS = 1;
 const BROWSE_DENSE_ROOT_CHROME_ROWS = 3;
@@ -373,9 +372,9 @@ export function getBrowseListMaxVisible(
   return Math.max(1, Math.min(18, available));
 }
 
-const PICKER_BASE_CHROME_ROWS = 8;
-const PICKER_FOOTER_ROWS = 5;
-const PICKER_INK_BUFFER_ROWS = 3;
+const PICKER_BASE_CHROME_ROWS = 4;
+const PICKER_FOOTER_ROWS = 3;
+const PICKER_INK_BUFFER_ROWS = 1;
 
 export function getPickerChromeRows(flags: {
   readonly hasSubtitle: boolean;

@@ -235,6 +235,8 @@ describe("resolveAllMangaShowId", () => {
   test("detects catalog ids masquerading as show ids", () => {
     expect(looksLikeAllMangaOpaqueShowId("bxCKTnota29uSRnZw")).toBe(true);
     expect(looksLikeAllMangaOpaqueShowId("20431")).toBe(false);
+    expect(looksLikeAllMangaOpaqueShowId("anilist:21")).toBe(false);
+    expect(looksLikeAllMangaOpaqueShowId("mal:21")).toBe(false);
     expect(isCatalogIdPassedAsShowId("20431", "20431")).toBe(true);
   });
 

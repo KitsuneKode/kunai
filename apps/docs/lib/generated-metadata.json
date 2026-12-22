@@ -16,6 +16,7 @@
     "animeonsen",
     "kickassanime",
     "anilight",
+    "anizone",
     "anidap",
     "animeparadise",
     "allanime",
@@ -126,7 +127,7 @@
       "id": "hianime",
       "displayName": "HiAnime",
       "description": "Anime episodes in sub and dub via HiAnime (ani-cli parity lane)",
-      "domain": "hianime.at",
+      "domain": "hianime.fm",
       "recommended": true,
       "mediaKinds": ["anime"],
       "capabilities": [
@@ -216,7 +217,7 @@
       "id": "kickassanime",
       "displayName": "KickAssAnime",
       "description": "Independent anime source — HLS with separate subtitle tracks, sub and dub",
-      "domain": "kaa.lt",
+      "domain": "kaa.al",
       "recommended": true,
       "mediaKinds": ["anime"],
       "capabilities": ["search", "episode-list", "source-resolve", "subtitle-resolve", "quality-ranked"],
@@ -251,6 +252,21 @@
         "Browserless AniList bridge: /api/anime/check-exists?anilistId= resolves the provider slug, /api/watch/{slug} carries episode availability, and /api/sources uses a short-lived x-source-session token.",
         "Sub and dub are separate audio presentations; a missing requested mode fails closed rather than silently substituting the other audio.",
         "Opaque upstream media tokens are played through the provider-declared streamProxies (/e/{token}); caption tokens use /api/proxy/captions?token=... ."
+      ]
+    },
+    {
+      "id": "anizone",
+      "displayName": "AniZone",
+      "description": "Independent anime origin — AES-128 HLS with multi-audio renditions and multi-language soft subtitles",
+      "domain": "anizone.to",
+      "recommended": true,
+      "mediaKinds": ["anime"],
+      "capabilities": ["search", "episode-list", "source-resolve", "subtitle-resolve", "quality-ranked"],
+      "notes": [
+        "2026-12-22: added as an independent self-hosted anime origin (CDN: seiryuu.vid-cdn.xyz). Plain HTTP GET with zero Cloudflare challenges, zero Turnstile, zero login, and zero client-side crypto.",
+        "Search (`GET /anime?search=<query>`) embeds catalog items inside Alpine `items: JSON.parse('...')`. Episode pages (`GET /anime/<slug>/<ep>`) embed the player payload JSON with `src` (master.m3u8), `subtitles[]` (.srt), `chapter` (.vtt), `snapshot`, and `storyboard`.",
+        "Streams are standard AES-128 HLS (`#EXT-X-KEY:METHOD=AES-128`), played natively by mpv. The master playlist is kept whole (never split into video-only rungs) because audio lives in `#EXT-X-MEDIA:TYPE=AUDIO` renditions (e.g. Dandadan carries ja/en/de/es-419/es/fr/it/pt-BR/th).",
+        "Sub/dub availability is determined by inspecting the master playlist's real audio renditions; a dub request on a sub-only master emits `audio:fallback` rather than silently relabelling Japanese as English."
       ]
     },
     {
@@ -1167,7 +1183,7 @@
     }
   ],
   "runtimeBaseline": {
-    "bun": "1.4.4",
+    "bun": "1.5.0",
     "mpv": "0.38+"
   },
   "shortcuts": [
@@ -1578,31 +1594,33 @@
     }
   ],
   "providerDefaults": {
-    "revision": 16,
+    "revision": 17,
     "series": {
       "defaultProvider": "vidlink",
-      "fallbackPriority": ["moanatv", "vidbolt", "movy", "vidrock", "rivestream", "filesun"],
-      "order": ["vidlink", "moanatv", "vidbolt", "movy", "vidrock", "rivestream", "filesun"]
+      "fallbackPriority": ["moanatv", "rivestream", "vidrock", "movy", "vidbolt", "filesun"],
+      "order": ["vidlink", "moanatv", "rivestream", "vidrock", "movy", "vidbolt", "filesun"]
     },
     "anime": {
       "defaultProvider": "anilight",
       "fallbackPriority": [
-        "hianime",
+        "anizone",
         "kickassanime",
+        "anidap",
+        "hianime",
         "animegg",
         "animeonsen",
-        "anidap",
         "animeparadise",
         "allanime",
         "miruro"
       ],
       "order": [
         "anilight",
-        "hianime",
+        "anizone",
         "kickassanime",
+        "anidap",
+        "hianime",
         "animegg",
         "animeonsen",
-        "anidap",
         "animeparadise",
         "allanime",
         "miruro"

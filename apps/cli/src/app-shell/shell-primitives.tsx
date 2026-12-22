@@ -401,14 +401,18 @@ export const ResizeBlocker = React.memo(function ResizeBlocker({
   message?: string;
 }) {
   return (
-    <Box marginTop={1} flexDirection="column" paddingX={1}>
-      <Text color={palette.accentDeep}>{message}</Text>
-      <Text color={palette.muted}>
+    <Box marginTop={1} flexDirection="column" paddingX={1} flexShrink={0}>
+      <Text color={palette.accentDeep} wrap="truncate">
+        {message}
+      </Text>
+      <Text color={palette.muted} wrap="truncate">
         {`Terminal is ${columns}×${rows}  ·  needs ${minColumns}×${minRows}`}
       </Text>
-      <Text color={palette.dim}>Zoom out or resize the terminal window.</Text>
-      <Box marginTop={1}>
-        <Text color={palette.dim} dimColor>
+      <Text color={palette.dim} wrap="truncate">
+        Zoom out or resize the terminal window.
+      </Text>
+      <Box marginTop={1} flexShrink={0}>
+        <Text color={palette.dim} dimColor wrap="truncate">
           {plainBrandLabel()}
         </Text>
       </Box>

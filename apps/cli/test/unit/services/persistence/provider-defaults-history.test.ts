@@ -1,0 +1,112 @@
+import { describe, expect, test } from "bun:test";
+
+import {
+  CURRENT_PROVIDER_DEFAULTS_REVISION,
+  readProviderDefaultsRevision,
+  shouldMigrateInheritedAnimeDefaults,
+  shouldMigrateInheritedSeriesDefaults,
+} from "@/services/persistence/provider-defaults-history";
+
+describe("provider-defaults-history", () => {
+  test("readProviderDefaultsRevision returns finite numeric revisions and 0 otherwise", () => {
+    expect(readProviderDefaultsRevision({})).toBe(0);
+    expect(readProviderDefaultsRevision({ providerDefaultsRevision: Number.NaN })).toBe(0);
+    expect(
+      readProviderDefaultsRevision({ providerDefaultsRevision: Number.POSITIVE_INFINITY }),
+    ).toBe(0);
+    expect(readProviderDefaultsRevision({ providerDefaultsRevision: 7 })).toBe(7);
+  });
+
+  test("shouldMigrateInheritedAnimeDefaults matches exact revision-tagged defaults only", () => {
+    expect(
+      shouldMigrateInheritedAnimeDefaults({
+        providerDefaultsRevision: 0,
+        animeProvider: "anidb",
+      }),
+    ).toBe(true);
+    expect(
+      shouldMigrateInheritedAnimeDefaults({
+        providerDefaultsRevision: 0,
+        animeProvider: "anidb",
+        animeProviderPriority: ["anidb", "allanime"],
+      }),
+    ).toBe(true);
+    // Customized order must be left alone.
+    expect(
+      shouldMigrateInheritedAnimeDefaults({
+        providerDefaultsRevision: 0,
+        animeProvider: "anidb",
+        animeProviderPriority: ["allanime", "anidb"],
+      }),
+    ).toBe(false);
+    // Same pair stamped under a later revision is treated as a deliberate re-pick.
+    expect(
+      shouldMigrateInheritedAnimeDefaults({
+        providerDefaultsRevision: 1,
+        animeProvider: "anidb",
+        animeProviderPriority: ["anidb", "allanime"],
+      }),
+    ).toBe(false);
+    // Revision already at or above current never migrates.
+    expect(
+      shouldMigrateInheritedAnimeDefaults({
+        providerDefaultsRevision: CURRENT_PROVIDER_DEFAULTS_REVISION,
+        animeProvider: "anidb",
+      }),
+    ).toBe(false);
+  });
+
+  test("shouldMigrateInheritedSeriesDefaults handles legacy videasy/vidking and revision pairs", () => {
+    // Missing/unreadable priority cannot protect dead videasy default prior to revision 6.
+    expect(
+      shouldMigrateInheritedSeriesDefaults({
+        providerDefaultsRevision: 0,
+        provider: "videasy",
+      }),
+    ).toBe(true);
+    expect(
+      shouldMigrateInheritedSeriesDefaults({
+        providerDefaultsRevision: 0,
+        provider: "vidking",
+        providerPriority: ["rivestream", "vidlink"],
+      }),
+    ).toBe(true);
+    // Custom list alongside videasy stays intact.
+    expect(
+      shouldMigrateInheritedSeriesDefaults({
+        providerDefaultsRevision: 0,
+        provider: "videasy",
+        providerPriority: ["vidlink", "movy"],
+      }),
+    ).toBe(false);
+    // At revision 6+, videasy could be a deliberate re-pick.
+    expect(
+      shouldMigrateInheritedSeriesDefaults({
+        providerDefaultsRevision: 6,
+        provider: "videasy",
+      }),
+    ).toBe(false);
+    // Non-videasy shipped pair migrates only on matching revision and exact priority order.
+    expect(
+      shouldMigrateInheritedSeriesDefaults({
+        providerDefaultsRevision: 3,
+        provider: "vidlink",
+        providerPriority: ["rivestream", "vidrock", "videasy"],
+      }),
+    ).toBe(true);
+    expect(
+      shouldMigrateInheritedSeriesDefaults({
+        providerDefaultsRevision: 3,
+        provider: "vidlink",
+        providerPriority: ["vidrock", "rivestream", "videasy"],
+      }),
+    ).toBe(false);
+    expect(
+      shouldMigrateInheritedSeriesDefaults({
+        providerDefaultsRevision: CURRENT_PROVIDER_DEFAULTS_REVISION,
+        provider: "vidlink",
+        providerPriority: ["rivestream", "vidrock", "videasy"],
+      }),
+    ).toBe(false);
+  });
+});

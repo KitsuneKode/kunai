@@ -15,6 +15,7 @@ export const RELAY_CAPABLE_PROVIDER_OPTIONS = [
   { value: "anidap", label: "Anidap" },
   { value: "anilight", label: "AniLight" },
   { value: "animegg", label: "AnimeGG" },
+  { value: "anizone", label: "AniZone" },
   { value: "hianime", label: "HiAnime" },
   { value: "kickassanime", label: "KickAssAnime" },
   { value: "miruro", label: "Miruro" },

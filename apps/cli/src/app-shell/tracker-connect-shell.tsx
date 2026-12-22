@@ -90,12 +90,13 @@ export function TrackerConnectShell({
   }, [attempt, connect, finishOnce]);
 
   useInput((input, key) => {
-    if (key.escape || input.toLowerCase() === "q") {
+    const plainKey = !key.ctrl && !key.meta;
+    if (key.escape || (plainKey && input.toLowerCase() === "q")) {
       controllerRef.current?.abort();
       finishOnce({ status: "cancelled" });
       return;
     }
-    if (phase.kind === "failed" && input.toLowerCase() === "r") {
+    if (phase.kind === "failed" && plainKey && input.toLowerCase() === "r") {
       setAttempt((current) => current + 1);
     }
   });

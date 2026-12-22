@@ -32,6 +32,129 @@ export const LOCAL_HLS_DEMUXER_LAVF_OPTIONS =
  * Japanese track, so asking for a dub played the sub with nothing said. "dub"
  * is English here — the same mapping providers use to pick a dub catalog.
  */
+const YOUTUBE_ISO_639_2_ALIASES: ReadonlyMap<string, string> = new Map(
+  Object.entries({
+    en: "eng",
+    es: "spa",
+    fr: "fra",
+    de: "deu",
+    it: "ita",
+    pt: "por",
+    ru: "rus",
+    ja: "jpn",
+    ko: "kor",
+    zh: "zho",
+    ar: "ara",
+    hi: "hin",
+    nl: "nld",
+    pl: "pol",
+    tr: "tur",
+    sv: "swe",
+    da: "dan",
+    fi: "fin",
+    no: "nor",
+    cs: "ces",
+    hu: "hun",
+    ro: "ron",
+    th: "tha",
+    vi: "vie",
+    id: "ind",
+    he: "heb",
+    uk: "ukr",
+    el: "ell",
+  }),
+);
+
+const YOUTUBE_ISO_639_1_MAP: ReadonlyMap<string, string> = new Map(
+  Object.entries({
+    eng: "en",
+    english: "en",
+    ara: "ar",
+    arabic: "ar",
+    spa: "es",
+    spanish: "es",
+    fre: "fr",
+    fra: "fr",
+    french: "fr",
+    ger: "de",
+    deu: "de",
+    german: "de",
+    jpn: "ja",
+    japanese: "ja",
+    ita: "it",
+    italian: "it",
+    por: "pt",
+    ptb: "pt",
+    portuguese: "pt",
+    rus: "ru",
+    russian: "ru",
+    kor: "ko",
+    korean: "ko",
+    zho: "zh",
+    chi: "zh",
+    chinese: "zh",
+    nld: "nl",
+    dut: "nl",
+    dutch: "nl",
+    pol: "pl",
+    polish: "pl",
+    tur: "tr",
+    turkish: "tr",
+    swe: "sv",
+    swedish: "sv",
+    dan: "da",
+    danish: "da",
+    fin: "fi",
+    finnish: "fi",
+    nor: "no",
+    norwegian: "no",
+    ces: "cs",
+    cze: "cs",
+    czech: "cs",
+    hun: "hu",
+    hungarian: "hu",
+    ron: "ro",
+    rum: "ro",
+    romanian: "ro",
+    tha: "th",
+    thai: "th",
+    vie: "vi",
+    vietnamese: "vi",
+    ind: "id",
+    indonesian: "id",
+    heb: "he",
+    hebrew: "he",
+    hin: "hi",
+    hindi: "hi",
+    ukr: "uk",
+    ukrainian: "uk",
+    ell: "el",
+    gre: "el",
+    greek: "el",
+  }),
+);
+
+/**
+ * Mirrors `toYoutubeSubtitlePreferenceTokens(preference).mpvSlang` in
+ * `@kunai/providers/youtube` so `infra/player` stays decoupled from the
+ * provider package. Parity is asserted in `youtube-ytdl-args.test.ts`.
+ */
+export function toYoutubeMpvSlang(preference: string | undefined): string | null {
+  const raw = preference?.trim().toLowerCase();
+  if (!raw || raw === "interactive" || raw === "fzf") return null;
+  if (raw === "none") return "no";
+  if (raw === "original") return "orig";
+  const base = raw.split(/[-_]/)[0] ?? raw;
+  const iso1 =
+    YOUTUBE_ISO_639_1_MAP.get(raw) ??
+    (/^[a-z]{2}$/.test(base) ? base : undefined) ??
+    YOUTUBE_ISO_639_1_MAP.get(base) ??
+    raw;
+  const iso3 = YOUTUBE_ISO_639_2_ALIASES.get(iso1);
+  const variants = iso3 ? [iso1, iso3, `${iso1}.*`, `${iso3}.*`] : [iso1, `${iso1}.*`];
+  return [...new Set(variants)].join(",");
+}
+
 export function toMpvLanguageToken(
   value: string | undefined,
   { forSubtitle }: { forSubtitle: boolean },
@@ -168,6 +291,7 @@ export type PersistentLoadfileOptions = {
   readonly alang?: string;
   readonly slang?: string;
   readonly sid?: "no" | "auto";
+  readonly "subs-fallback"?: "no" | "default" | "yes";
   readonly "chapters-file"?: string;
   /** mpv's `--ytdl` is a yes/no flag: whether ytdl_hook runs at all. */
   readonly ytdl?: string;
@@ -275,15 +399,23 @@ export function buildPersistentLoadfileOptions(
   // that started on sub kept choosing Japanese after the user switched to dub.
   // Every provider but KickAssAnime serves the two as separate URLs, which is
   // why the stale option never showed.
+  const isYoutube = isYoutubeWatchUrl(url) || Boolean(ytdlOptions?.requiresYtdl);
   const alang = toMpvLanguageToken(ytdlOptions?.audioPreference, { forSubtitle: false });
   if (alang) loadOptions.alang = alang;
-  const slang = toMpvLanguageToken(ytdlOptions?.subtitlePreference, { forSubtitle: true });
-  if (slang) loadOptions.slang = slang;
+  const slang = isYoutube
+    ? toYoutubeMpvSlang(ytdlOptions?.subtitlePreference)
+    : toMpvLanguageToken(ytdlOptions?.subtitlePreference, { forSubtitle: true });
+  if (slang) {
+    loadOptions.slang = slang;
+    if (isYoutube && slang !== "no" && slang !== "orig") {
+      loadOptions["subs-fallback"] = "default";
+    }
+  }
   // A language preference cannot disable subtitle decoding. Reset the per-file
   // selection as well, so Off from a previous file cannot leak into the next.
   if (ytdlOptions?.subtitlePreference) loadOptions.sid = slang === "no" ? "no" : "auto";
 
-  if (isYoutubeWatchUrl(url) || ytdlOptions?.requiresYtdl) {
+  if (isYoutube) {
     // `ytdl` is a yes/no flag and `ytdl-format` is the selector, so assigning
     // the format to `ytdl` silently discarded the user's quality ceiling on the
     // persistent session: a loadfile carrying a `height<=144` selector still

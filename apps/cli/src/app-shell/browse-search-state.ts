@@ -107,12 +107,16 @@ export function resolveDetailsOverlaySubmitValue<TValue>({
 export function normalizeBrowseCommandInput(nextValue: string): {
   readonly value: string;
   readonly openCommandPalette: boolean;
+  readonly commandInput?: string;
 } {
-  if (!nextValue.includes("/")) {
+  const slashIndex = nextValue.indexOf("/");
+  if (slashIndex === -1) {
     return { value: nextValue, openCommandPalette: false };
   }
+  const commandInput = nextValue.slice(slashIndex + 1).replaceAll("/", "");
   return {
-    value: nextValue.replaceAll("/", ""),
+    value: nextValue.slice(0, slashIndex),
     openCommandPalette: true,
+    ...(commandInput.length > 0 ? { commandInput } : null),
   };
 }

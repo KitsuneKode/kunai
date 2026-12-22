@@ -627,6 +627,8 @@ export const anidapProviderModule: CoreProviderModule = {
       supportedMediaKinds: ["anime"],
       unsupportedMessage: "Anidap only supports anime",
       traceMessage: "Resolved Anidap server-slot stream",
+      requireVerifiedStream: true,
+      maxGateProbes: 4,
       fetchPayload: () => fetchAnidapPayload(input, context),
     });
   },

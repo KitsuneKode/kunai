@@ -292,8 +292,8 @@ describe("HandoffPlayerService", () => {
       { ...STREAM, requiresYtdl: true },
       { url: STREAM.url, displayTitle: "Example" },
     );
-    expect(attempt).rejects.toBeInstanceOf(HandoffPlaybackError);
-    expect(attempt).rejects.toMatchObject({
+    await expect(attempt).rejects.toBeInstanceOf(HandoffPlaybackError);
+    await expect(attempt).rejects.toMatchObject({
       reason: "unsupported-stream",
       blockers: ["yt-dlp-required"],
     });
@@ -306,7 +306,7 @@ describe("HandoffPlayerService", () => {
       target: "chooser",
       runtime: { which: () => null, spawn: () => ({ exited: Promise.resolve(0) }) },
     });
-    expect(
+    await expect(
       missingLauncher.play(STREAM, { url: STREAM.url, displayTitle: "Example" }),
     ).rejects.toMatchObject({ reason: "intent-launcher-missing" });
 
@@ -314,7 +314,7 @@ describe("HandoffPlayerService", () => {
       target: "vlc",
       runtime: runtime(1, "Error type 3: Activity class does not exist"),
     });
-    expect(
+    await expect(
       missingVlc.play(STREAM, { url: STREAM.url, displayTitle: "Example" }),
     ).rejects.toMatchObject({ reason: "player-not-installed" });
   });
@@ -325,11 +325,11 @@ describe("HandoffPlayerService", () => {
     expect(await player.releasePersistentSession()).toBeUndefined();
     expect(player.killActiveMpvProcessesSync()).toBeUndefined();
     player.beginShutdown();
-    expect(player.play(STREAM, { url: STREAM.url, displayTitle: "Example" })).rejects.toMatchObject(
-      {
-        reason: "player-shutting-down",
-      },
-    );
+    await expect(
+      player.play(STREAM, { url: STREAM.url, displayTitle: "Example" }),
+    ).rejects.toMatchObject({
+      reason: "player-shutting-down",
+    });
   });
 
   test("fails local playback explicitly", async () => {
@@ -344,7 +344,7 @@ describe("HandoffPlayerService", () => {
       filePath: "/tmp/example.mkv",
     } satisfies LocalPlaybackSource;
 
-    expect(player.playLocal({ source })).rejects.toMatchObject({
+    await expect(player.playLocal({ source })).rejects.toMatchObject({
       reason: "local-source-unsupported",
     });
   });

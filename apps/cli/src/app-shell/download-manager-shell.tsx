@@ -418,11 +418,12 @@ export function DownloadManagerContent({
         if (key.upArrow || key.downArrow) confirm.transition({ type: "cancel" });
         return;
       }
-      if ((key.tab || input === "1" || input === "l") && onNavigateToLibrary) {
+      const plainKey = !key.ctrl && !key.meta;
+      if ((key.tab || (plainKey && (input === "1" || input === "l"))) && onNavigateToLibrary) {
         onNavigateToLibrary();
         return;
       }
-      if (input.toLowerCase() === "a") {
+      if (plainKey && input.toLowerCase() === "a") {
         if (repairSweepRunning) return;
         const repairableCount = failedJobs.filter((job) => job.status === "repairable").length;
         if (repairableCount === 0) return;
@@ -498,9 +499,15 @@ export function DownloadManagerContent({
     );
   }
 
+  const colGap = 1;
   const titleCol = Math.max(
-    20,
-    shellWidth - 2 - queueLayout.stateWidth - queueLayout.progressWidth - queueLayout.metaWidth - 4,
+    8,
+    shellWidth -
+      2 -
+      queueLayout.stateWidth -
+      queueLayout.progressWidth -
+      queueLayout.metaWidth -
+      colGap * 3,
   );
 
   const renderJob = (job: DownloadJobRecord, index: number) => {
@@ -523,12 +530,11 @@ export function DownloadManagerContent({
       season: job.season,
       episode: job.episode,
     });
-    // titleCol - 1 leaves a guaranteed gutter: a title that exactly fills its
-    // column otherwise butts against the state chip ("…○ queued") and reads as
-    // one corrupted word at 72 columns.
+    // Truncate to titleCol; marginRight guarantees a real one-column gutter
+    // before the state chip even for double-width CJK titles.
     const titleLine = truncateLine(
       `${job.titleName} · ${positionLabel ?? kindLabel}`,
-      Math.max(1, titleCol - 1),
+      Math.max(1, titleCol),
     );
 
     const plain = plainModeEnabled();
@@ -563,7 +569,7 @@ export function DownloadManagerContent({
             <Text color={isSelected ? palette.accent : palette.dim}>
               {selectionPrefix(isSelected, plain)}
             </Text>
-            <Box width={titleCol} overflow="hidden">
+            <Box width={titleCol} marginRight={colGap} flexShrink={0} overflow="hidden">
               <Text
                 wrap="truncate"
                 color={isSelected ? palette.text : palette.textDim}
@@ -572,17 +578,27 @@ export function DownloadManagerContent({
                 {titleLine}
               </Text>
             </Box>
-            <Box width={queueLayout.stateWidth} overflow="hidden">
+            <Box
+              width={queueLayout.stateWidth}
+              marginRight={colGap}
+              flexShrink={0}
+              overflow="hidden"
+            >
               <Text wrap="truncate" color={displayState.color}>
-                {truncateLine(displayState.label, queueLayout.stateWidth - 1)}
+                {truncateLine(displayState.label, queueLayout.stateWidth)}
               </Text>
             </Box>
-            <Box width={queueLayout.progressWidth}>
+            <Box
+              width={queueLayout.progressWidth}
+              marginRight={colGap}
+              flexShrink={0}
+              overflow="hidden"
+            >
               {job.status === "running" ? (
                 <ProgressBar
                   value={progressBarValue(job)}
                   max={100}
-                  width={queueLayout.progressWidth - 2}
+                  width={Math.max(4, queueLayout.progressWidth)}
                   color={progressBarColor(job)}
                 />
               ) : (
@@ -593,6 +609,7 @@ export function DownloadManagerContent({
             </Box>
             <Box
               width={queueLayout.metaWidth}
+              flexShrink={0}
               flexDirection="row"
               justifyContent="flex-end"
               overflow="hidden"

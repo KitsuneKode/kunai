@@ -1,5 +1,6 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 
+import * as useRailPosterModule from "@/app-shell/hooks/use-rail-poster";
 import { QueueShell } from "@/app-shell/queue-shell";
 import { buildQueueView } from "@/app-shell/queue-view";
 import type { QueueEntry } from "@kunai/storage";
@@ -115,6 +116,31 @@ test("queue pointer regions carry stable row IDs and disappear without an owner"
     expect(disabled.dispatcher.size).toBe(0);
   } finally {
     disabled.unmount();
+  }
+});
+
+test("enables rail poster at the same 120-column threshold as the preview rail", () => {
+  const seen: Array<boolean | undefined> = [];
+  const spy = spyOn(useRailPosterModule, "useRailPoster").mockImplementation((_url, opts) => {
+    seen.push(opts.enabled);
+    return { poster: { kind: "none" }, posterState: "idle", spinner: false, navigating: false };
+  });
+  try {
+    const view = buildQueueView({
+      entries: [entry("1", "The Eminence in Shadow", 2, 8)],
+      selectedId: "1",
+      resolvePoster: () => "https://img.example/poster.jpg",
+      recoverableSessions: 0,
+    });
+    for (const cols of [119, 120]) {
+      captureFrame(
+        <QueueShell view={view} columns={cols} listWidth={cols - 8} rowWidth={cols - 12} />,
+        { columns: cols },
+      );
+    }
+    expect(seen).toEqual([false, true]);
+  } finally {
+    spy.mockRestore();
   }
 });
 
