@@ -19,6 +19,8 @@ import {
   hasProviderConfirmedAvailability,
   parsePreviewTimeTodayMs,
   resolveCalendarSelectedDayKey,
+  buildCalendarEmptyState,
+  calendarNotice,
   windowCalendarDayStrip,
 } from "@/app-shell/calendar-ui.model";
 import type { BrowseShellOption } from "@/app-shell/types";
@@ -582,4 +584,17 @@ test("compactCalendarStatusLabel shortens aired copy for narrow status cells", (
 test("computeCalendarRowLayout keeps a fixed episode slot for column alignment", () => {
   expect(computeCalendarRowLayout(80).episodeWidth).toBe(8);
   expect(computeCalendarRowLayout(80).timeWidth).toBe(7);
+});
+
+test("the schedule notice keeps its age and missing sources, not the item count", () => {
+  expect(calendarNotice("12 releases · cached 3h ago · anime schedule unavailable")).toBe(
+    "cached 3h ago, anime schedule unavailable",
+  );
+  expect(calendarNotice("12 releases this week")).toBe("");
+});
+
+test("an empty schedule repeats the loader's own reason", () => {
+  const offline = "No cached schedule offline.";
+  expect(buildCalendarEmptyState("today", offline).detail).toBe(offline);
+  expect(buildCalendarEmptyState("today").detail).not.toBe(offline);
 });

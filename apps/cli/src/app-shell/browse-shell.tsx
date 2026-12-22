@@ -79,12 +79,7 @@ import {
   MIN_RESULTS_FOR_LOCAL_FILTER,
   PREVIEW_POSTER_ROWS,
 } from "./browse-shell-view";
-import {
-  CalendarDayStrip,
-  CalendarScheduleRow,
-  CalendarScheduleStatus,
-  CalendarTypeTabs,
-} from "./calendar-ui";
+import { CalendarHeader, CalendarScheduleRow, CalendarScheduleStatus } from "./calendar-ui";
 import {
   buildCalendarEmptyState,
   calendarNotice,
@@ -2104,28 +2099,17 @@ export function BrowseShell<T>({
       <Box flexDirection="column" flexGrow={1}>
         <Box flexDirection="column" flexGrow={1}>
           {calendarRouteKind !== "error" && calendarDays.length > 0 ? (
-            <Box flexDirection="column">
-              <CalendarTypeTabs
-                activeTab={calendarTypeTab}
-                compact={compact}
-                maxWidth={listWidth}
-                dense={denseChrome}
-                onSelect={pointerActive ? calendarCursor.selectType : undefined}
-              />
-              <CalendarDayStrip
-                days={calendarDays}
-                selectedDayKey={calendarDayFilter}
-                narrow={viewport.breakpoint === "narrow"}
-                maxWidth={listWidth}
-                dense={denseChrome}
-                onSelect={pointerActive ? calendarCursor.selectDay : undefined}
-              />
-              {calendarNotice(resultSubtitle) ? (
-                <Text color={palette.muted}>
-                  {truncateLine(calendarNotice(resultSubtitle), listWidth)}
-                </Text>
-              ) : null}
-            </Box>
+            <CalendarHeader
+              activeTab={calendarTypeTab}
+              days={calendarDays}
+              selectedDayKey={calendarDayFilter}
+              notice={calendarNotice(resultSubtitle)}
+              compact={compact}
+              narrow={viewport.breakpoint === "narrow"}
+              maxWidth={listWidth}
+              dense={denseChrome}
+              cursor={pointerActive ? calendarCursor : undefined}
+            />
           ) : null}
           {calendarRoutePending ? (
             <Box marginTop={2} flexGrow={1} flexDirection="column">

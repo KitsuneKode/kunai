@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-11-27T13:02:09Z"
+lastReviewed: "2026-12-22T15:00:00Z"
 ---
 
 # Kunai Debugging Map
@@ -125,9 +125,9 @@ Reported on the post-play rail: the `❀ anime` badge, the title row, and the
 values (`2006urite`, `★ 8.5tion`) in a colour no element on that surface uses.
 
 **Do not debug this in the model or the component.** That layer is ruled out and
-pinned by `apps/cli/test/unit/app-shell/media-panel-rail-frame.test.tsx`: the
-rendered frame carries every section, ends each fact value at the value, and
-emits no line wider than the rail it was given, at every rail width. A correct
+was pinned by a frame test (removed with the post-play rail itself, 2026-12): the
+rendered frame carried every section, ended each fact value at the value, and
+emitted no line wider than the rail it was given, at every rail width. A correct
 frame reaching a wrong screen means the fault is in the **write path**, so
 search there:
 
@@ -139,7 +139,7 @@ writer to stdout, and three things in this app are not Ink.
 
 | Suspect                                                                                       | How it was ruled out                                                                                                                                                                                                                                                                                                                                       |
 | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The model and the component                                                                   | `media-panel-rail-frame.test.tsx` pins the rendered frame: every section present, each fact value ending at the value, no line wider than the rail, at all four rail widths.                                                                                                                                                                               |
+| The model and the component                                                                   | The rail's frame test pinned the rendered frame: every section present, each fact value ending at the value, no line wider than the rail, at all four rail widths.                                                                                                                                                                                         |
 | `clearRootContentTransitionFrame()` — the raw `ESC[2J ESC[H` on every root-content transition | Drove the real `mountRootContent` transition under a PTY and replayed the bytes through a terminal emulator. Screen was clean: header plus all four rows of the new surface, no stale cells. The `ESC[2J` blanks what the misaimed erase misses, and Ink re-synchronizes on the next frame.                                                                |
 | Ink frames interleaving into a chunked Kitty upload                                           | The chunk loop in `image/kitty-transport.ts` yields to the event loop every 8 chunks, and the graphics protocol requires one transmission's chunks to be contiguous. Measured with both writers instrumented and Ink re-rendering on a 4 ms timer: **0 foreign writes** landed between the 14 chunks. Ink's 30 fps throttle is far slower than the yields. |
 

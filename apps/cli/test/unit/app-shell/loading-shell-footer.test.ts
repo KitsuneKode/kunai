@@ -86,9 +86,9 @@ test("movie footer offers only applicable playback navigation", () => {
     isSeriesPlayback: false,
   });
   expect(actions.map((action) => action.action)).toEqual([
+    "quit",
     "source",
     "quality",
-    "quit",
     "command-mode",
   ]);
 });
