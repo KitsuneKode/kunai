@@ -1,11 +1,15 @@
 ---
 status: current
-lastReviewed: "2026-11-27"
+lastReviewed: "2026-12-22"
 ---
 
 # Provider: Miruro
 
 > Agent-facing (L3). Never linked from published docs. Users: see `docs/users/`.
+
+## Live check (2026-12-22)
+
+- **Status: blocked / unreachable from this network.** `status.miruro.com` reports all 4 mirrors up (`miruro.to`, `miruro.tv`, `miruro.cx`, `miruro.bz`), and `www.miruro.com` links to `https://www.miruro.cx`. From this network, `miruro.bz`, `miruro.ru`, and `miruro.cx` all return HTTP 403 (`Attention Required! | Cloudflare`), including `/api/secure/pipe`, while `miruro.to` and `miruro.tv` time out on TCP connect (8 s). `miruro-demonslayer.smoke.ts` hit the 12 s deadline while waiting through metadata/pipe attempts. No local fix bypasses Cloudflare 403.
 
 ## Live capability audit (2026-11-27)
 

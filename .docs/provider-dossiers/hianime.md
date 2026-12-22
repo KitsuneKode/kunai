@@ -1,12 +1,16 @@
 ---
 status: current
-lastReviewed: "2026-11-27"
+lastReviewed: "2026-12-22"
 ---
 
 # Provider Research Dossier — HiAnime (`hianime`)
 
 > Agent-facing (L3). Live material: responses recorded 2026-09-13 against
 > `hianime.at` with plain curl + Chrome 124 UA. No browser, no auth, no account.
+
+## Live verification (2026-12-22)
+
+- **5-title matrix:** 5/5 played on `hls.dramahot.top`: Black Clover S2 E1 (`20.1 s` cold resolve / `6.4 s` mpv, 1430 s, 1920x1080 PNG verified — carries subtle top-right `h!anime.at` watermark), One Piece E1100 (`8.4 s` / `3.4 s`, 1443 s), Cowboy Bebop E1 (`4.8 s` / `8.8 s`, 1483 s), Your Name. (`5.0 s` / `5.8 s`, 6396 s), Frieren E1 dub (`9.1 s` / `5.6 s`, 1560 s, `en`).
 
 ## Live capability audit (2026-11-27)
 

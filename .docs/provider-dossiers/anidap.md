@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-11-27"
+lastReviewed: "2026-12-22"
 ---
 
 # Anidap dossier
@@ -26,6 +26,10 @@ GraphQL root queries include `anime`, `searchAnime`, and `catalogAnime`; catalog
 - `GET /rest/api/sources?id={slug}&epNum={episode}&type=sub|dub&providerId={server}`
 
 The adapter exposes sub and dub server slots separately, preserves provider-supplied media headers on the exact stream candidate, maps subtitle tracks, and keeps provider-native `ep:{number}` episode identities. It implements the public player's structural rewrites needed for relative/special lanes but does not use browser-only CORS proxies for ordinary direct HLS because mpv does not need browser CORS mediation.
+
+## Live verification — 2026-12-22
+
+- **5-title matrix:** 5/5 played: Black Clover S2 E1 (`8.8 s` resolve / `6.4 s` mpv, 1430 s, `fetch1.nexabloom.top`, 1920x1080 PNG verified, no watermark), One Piece E1100 (`20.3 s` / `6.3 s`, 1431 s, `s-91.megavid.se`), Cowboy Bebop E1 (`6.8 s` / `5.2 s`, 1483 s, `s-91.megavid.se`), Your Name. (`6.8 s` / `4.1 s`, 6396 s, `s-91.megavid.se`), Frieren E1 dub (`7.2 s` / `4.6 s`, 1561 s, `s-91.megavid.se`, `en`).
 
 ## Live evidence — 2026-11-27
 

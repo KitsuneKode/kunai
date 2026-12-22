@@ -142,20 +142,38 @@ async function locateAnizoneShow(
   const remembered = bridgeKey ? context.titleBridge?.get(bridgeKey) : undefined;
   if (remembered && SAFE_SLUG.test(remembered)) return { slug: remembered };
 
-  const query = title.title.trim();
-  if (!query) return null;
-  const rows = await searchRows(context, query);
-  const match = matchProviderCatalogTitle(
-    rows.map((row) => ({
-      slug: row.slug,
-      row,
-      title: row.title,
-      englishTitle: row.englishTitle,
-      altNames: row.altNames,
-      year: row.year,
-    })),
-    { title: query, year: title.year, altNames: title.aliases },
-  );
+  const primary = title.title.trim();
+  const colonPrefix = primary.includes(":") ? primary.split(":")[0]?.trim() : undefined;
+  const queries = [
+    ...new Set(
+      [
+        primary,
+        ...(title.aliases ?? []),
+        ...(colonPrefix && colonPrefix.length >= 3 ? [colonPrefix] : []),
+      ]
+        .map((q) => q.trim())
+        .filter(Boolean),
+    ),
+  ].slice(0, 3);
+  if (queries.length === 0) return null;
+
+  let match: { readonly slug: string; readonly row: AnizoneSearchResult } | null = null;
+  for (const query of queries) {
+    const rows = await searchRows(context, query);
+    if (rows.length === 0) continue;
+    match = matchProviderCatalogTitle(
+      rows.map((row) => ({
+        slug: row.slug,
+        row,
+        title: row.title,
+        englishTitle: row.englishTitle,
+        altNames: row.altNames,
+        year: row.year,
+      })),
+      { title: title.title.trim(), year: title.year, altNames: title.aliases },
+    );
+    if (match) break;
+  }
   if (!match) return null;
   if (bridgeKey) context.titleBridge?.set({ ...bridgeKey, nativeId: match.slug });
   if (events) {
