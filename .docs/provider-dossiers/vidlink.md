@@ -1,11 +1,24 @@
 ---
 status: current
-lastReviewed: "2026-11-27"
+lastReviewed: "2026-12-22"
 ---
 
 # Provider: VidLink (`vidlink`)
 
 > Agent-facing (L3). Never linked from published docs. Users: see `docs/users/`.
+
+## Live five-title check (2026-12-22)
+
+**Status: degraded by slow `enc-dec.app` encryption and upstream `type: "file"` 429s.**
+
+- `bun run providers:check vidlink` timed out (`Provider did not return a stream within 12s`). Direct timing showed `vidlink.pro/api/b` answered in 411–3219 ms while `enc-dec.app/api/enc-vidlink` took 1.9–19.0 s (and timed out past 10–20 s on `Casablanca`).
+- Five-title matrix (isolated profile, mpv 30-frame decode + 60 s frame inspection):
+  - Dune: Part Two (2024): **played**, 9947 s, 1150×480 watermarked frame (`sbcdn7.hakunaymatata.com`, 13 subs, `resolveMs=17839`).
+  - Casablanca (1942): failed — `HTTP 429` on selected stream; follow-up API check timed out on `enc-dec.app`.
+  - Severance S02E01 (2025): failed — timed out at 12 s (`enc-dec.app` took 8.98 s; API returned `type: "hls"` with `playlistHeaders` containing `Cookie`, `Referer`, and `Origin`).
+  - Seinfeld S01E01 (1989): failed — API returned `stream: null`.
+  - Parasite (2019, ko): failed — `HTTP 429`; API returned `type: "file"` on `bcdnxw.hakunaymatata.com` even with `x-playback-environment: webkit`.
+- Adapter fix applied: `mergeVidlinkStreamHeaders` now merges default headers with `stream.playlistHeaders` and `stream.headers` case-insensitively. Previously, spreading title-case `Referer`/`Origin`/`User-Agent` onto lowercase defaults left duplicate keys that `normalizeStreamHttpHeaders` dropped in favor of the lowercase default.
 
 ## Live capability audit (2026-11-27)
 

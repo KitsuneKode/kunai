@@ -41,7 +41,7 @@ export type DohFetch = (input: string, init?: RequestInit) => Promise<Response>;
 
 export interface DohResolverOptions {
   readonly fetch?: DohFetch;
-  /** Tried in order; IP literals so the resolver itself needs no DNS. */
+  /** Asked at the same time, first answer wins; IP literals so the resolver itself needs no DNS. */
   readonly endpoints?: readonly string[];
   readonly queryTimeoutMs?: number;
   readonly now?: () => number;
@@ -159,10 +159,11 @@ export function createDohResolver(options: DohResolverOptions = {}): DohResolver
     endpoint: string,
     host: string,
     type: number,
+    settled: AbortSignal,
     signal: AbortSignal | undefined,
   ): Promise<QueryOutcome> => {
     const timeout = timeoutSignal(queryTimeoutMs);
-    const combined = signal ? AbortSignal.any([signal, timeout]) : timeout;
+    const combined = AbortSignal.any(signal ? [signal, settled, timeout] : [settled, timeout]);
     try {
       const response = await fetchImpl(
         `${endpoint}?name=${encodeURIComponent(host)}&type=${type}`,
@@ -183,20 +184,44 @@ export function createDohResolver(options: DohResolverOptions = {}): DohResolver
     }
   };
 
-  const queryType = async (host: string, type: number, signal?: AbortSignal) => {
-    let last: QueryOutcome = { kind: "unreachable", reason: "no endpoint" };
-    for (const endpoint of endpoints) {
-      last = await queryOne(endpoint, host, type, signal);
-      if (last.kind === "answer") return last;
+  /** The first endpoint to answer wins; a failure only counts once all have failed. */
+  const queryType = async (
+    host: string,
+    type: number,
+    settled: AbortSignal,
+    signal?: AbortSignal,
+  ): Promise<QueryOutcome> => {
+    const failures: QueryOutcome[] = [];
+    const answers = endpoints.map(async (endpoint) => {
+      const outcome = await queryOne(endpoint, host, type, settled, signal);
+      if (outcome.kind === "answer") return outcome;
+      failures.push(outcome);
+      throw new Error(outcome.reason);
+    });
+    try {
+      return await Promise.any(answers);
+    } catch (error) {
+      if (signal?.aborted) throw signal.reason ?? error;
+      return failures[0] ?? { kind: "unreachable", reason: "no endpoint" };
     }
-    return last;
   };
 
   const lookup = async (host: string, signal?: AbortSignal) => {
-    const [v4, v6] = await Promise.all([
-      queryType(host, RECORD_A, signal),
-      queryType(host, RECORD_AAAA, signal),
-    ]);
+    // Aborted once the lookup is decided, so slower queries stop there.
+    const settled = new AbortController();
+    try {
+      const v6Query = queryType(host, RECORD_AAAA, settled.signal, signal);
+      // Usually nobody waits for this one: a v4 answer ends the lookup.
+      v6Query.catch(() => undefined);
+      const v4 = await queryType(host, RECORD_A, settled.signal, signal);
+      const v4Answered = v4.kind === "answer" && v4.addresses.length > 0;
+      return settle(host, v4, v4Answered ? v4 : await v6Query);
+    } finally {
+      settled.abort();
+    }
+  };
+
+  const settle = (host: string, v4: QueryOutcome, v6: QueryOutcome) => {
     if (v4.kind === "unreachable" && v6.kind === "unreachable") {
       consecutiveFailures += 1;
       lastFailure = v4.reason;

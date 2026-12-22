@@ -1,0 +1,53 @@
+{
+  "capturedFrom": "GET https://api.cineruv.website/api/stream?tmdbId=550&type=movie (redacted)",
+  "success": true,
+  "language": "en",
+  "primarySources": [
+    {
+      "id": "cinejoy-ultra-nebula-0",
+      "name": "CineJoy Ultra • Nebula (1080p Ultra FHD (Master))",
+      "url": "https://api.cineruv.website/api/proxy/master.m3u8?url=redacted-nebula",
+      "type": "hls",
+      "quality": "1080p Full HD (4.7 Mbps)"
+    },
+    {
+      "id": "vidzee-dcloud",
+      "name": "VidZee • Studio Master (1080p DCloud)",
+      "url": "https://api.cineruv.website/api/proxy/master.m3u8?url=redacted-vidzee",
+      "type": "hls",
+      "quality": "1080p Ultra FHD (Master)"
+    },
+    {
+      "id": "vidrock-nova",
+      "name": "VidRock • Nova (1080p)",
+      "url": "https://api.cineruv.website/api/proxy/master.m3u8?url=redacted-vidrock",
+      "type": "hls",
+      "quality": "1080p"
+    }
+  ],
+  "allProviders": {
+    "cinejoyPolaris": [
+      {
+        "id": "cinejoy-polaris-polaris-0",
+        "name": "CineJoy Polaris (4K Ultra HD)",
+        "url": "https://api.cineruv.website/api/proxy/master.m3u8?url=redacted-polaris",
+        "type": "hls",
+        "quality": "4K Ultra HD"
+      }
+    ]
+  },
+  "subtitles": [
+    {
+      "url": "https://subs.example/cineruv/english.vtt",
+      "language": "en",
+      "label": "EN",
+      "format": "vtt"
+    },
+    {
+      "url": "https://subs.example/cineruv/catalan.vtt",
+      "language": "und",
+      "label": "UND",
+      "format": "vtt"
+    }
+  ]
+}

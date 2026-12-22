@@ -1,17 +1,17 @@
 import { defineProviderManifest } from "@kunai/core";
 
-export const FILESUN_PROVIDER_ID = "filesun" as const;
+export const CINERUV_PROVIDER_ID = "cineruv" as const;
 
-export const filesunManifest = defineProviderManifest({
-  id: FILESUN_PROVIDER_ID,
-  displayName: "FileSuN",
-  aliases: ["embedsun.cc"],
-  description: "Movies and series through Atlantic's public embed lookup, FileSuN slot",
-  domain: "embedsun.cc",
+export const cineruvManifest = defineProviderManifest({
+  id: CINERUV_PROVIDER_ID,
+  displayName: "Cineruv",
+  aliases: ["cineruv.website", "api.cineruv.website"],
+  description: "Movies and series through Cineruv's multi-source API (CineJoy, VidZee, VidNest)",
+  domain: "cineruv.website",
   recommended: false,
   mediaKinds: ["movie", "series"],
   catalogIdentity: "tmdb",
-  capabilities: ["source-resolve", "subtitle-resolve", "quality-ranked"],
+  capabilities: ["source-resolve", "subtitle-resolve", "multi-source", "quality-ranked"],
   runtimePorts: [
     {
       runtime: "direct-http",
@@ -26,7 +26,7 @@ export const filesunManifest = defineProviderManifest({
     scope: "local",
     keyParts: [
       "provider",
-      FILESUN_PROVIDER_ID,
+      CINERUV_PROVIDER_ID,
       "media-kind",
       "title",
       "season",
@@ -43,8 +43,9 @@ export const filesunManifest = defineProviderManifest({
   browserSafe: false,
   relaySafe: false,
   notes: [
-    "Atlantic title/year lookup; TV coordinates are 1-based.",
-    "Only the FileSuN embed is verified and resolved; direct HLS with captions.",
+    "Unencrypted TMDB-addressed JSON API: GET api.cineruv.website/api/stream.",
+    "Filters out vidrock-* lanes so it stays independent of Kunai's existing VidRock provider.",
+    "Ships CineJoy Ultra/Polaris, VidZee, and VidNest HLS streams with soft VTT subtitles.",
     "Local HTTP only: no browser, credentials, or relay.",
   ],
 });

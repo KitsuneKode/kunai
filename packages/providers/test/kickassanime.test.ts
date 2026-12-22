@@ -370,6 +370,12 @@ describe("matchKaaShow", () => {
     expect(matchKaaShow(rows, { title: "Sousou no Frieren", year: "2031" })).toBeNull();
   });
 
+  test("another known name matches, and one unrelated row is still no match", () => {
+    const title = { title: "Frieren", aliases: ["Sousou no Frieren"], year: 2023 };
+    expect(matchKaaShow(rows, title)).toBe("sousou-no-frieren-2d15");
+    expect(matchKaaShow(rows, { ...title, aliases: ["Something Else"] })).toBeNull();
+  });
+
   test("two rows with the name is no match, not the first of them", () => {
     const first = rows[0];
     if (!first) throw new Error("fixture rows empty");
@@ -466,7 +472,7 @@ function catalogRoute(
     if (parsed.pathname === "/api/fsearch") return json(SEARCH_BODY);
     if (parsed.pathname === "/api/show/sousou-no-frieren-2d15/episodes") {
       const dub = parsed.searchParams.get("lang") === "en-US";
-      const page = parsed.searchParams.get("ep");
+      const page = parsed.searchParams.get("page") ?? parsed.searchParams.get("ep");
       const pages = dub
         ? [{ number: 1, eps: [1, 2] }]
         : [
@@ -747,11 +753,27 @@ describe("kickassanimeProviderModule", () => {
       contextWith(catalogRoute(), requests),
     );
     expect(requests).toContain(
-      "GET https://kaa.al/api/show/sousou-no-frieren-2d15/episodes?ep=2&lang=ja-JP",
+      "GET https://kaa.al/api/show/sousou-no-frieren-2d15/episodes?page=2&lang=ja-JP",
     );
     expect(requests).toContain(
       "GET https://kaa.al/api/show/sousou-no-frieren-2d15/episode/ep-3-c0ffee",
     );
+  });
+
+  test("prefers Japanese over English for sub when neither rendition is marked DEFAULT", () => {
+    expect(
+      selectKaaAudio(
+        [
+          { name: "English 5.1 Surround", language: "English", isDefault: false },
+          { name: "Japanese 5.1 Surround", language: "Japanese", isDefault: false },
+        ],
+        "sub",
+      ),
+    ).toEqual({
+      presentation: "sub",
+      language: "ja",
+      nativeLabel: "Japanese 5.1 Surround",
+    });
   });
 
   test("an episode past the run is not found, not a guess", async () => {

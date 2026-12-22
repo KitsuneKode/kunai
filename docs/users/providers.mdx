@@ -25,13 +25,15 @@ Default provider order is generated from the shipped config defaults:
 
 Videasy was retired as a stream provider after its operator announced shutdown. Saved `videasy` or legacy `vidking` selections are removed from provider order on launch, and a lane that pointed at Videasy returns to the current default. The TMDB-format catalog mirror that shared the Videasy infrastructure remains metadata-only; it is not a stream provider.
 
+FileSuN, VidBolt, AnimeOnsen, and AnimeParadise were retired on December 22, 2026. FileSuN's operator asks apps not to use it; the other three no longer answer Kunai.
+
 <ProviderDocSection id="vidlink" title="VidLink">
 
-**Adapter role:** registered default for movies and series; also carries the best subtitle inventory of the lane.
+**Adapter role:** registered movies/series fallback; also carries the best subtitle inventory of the lane.
 
 **Config id:** `vidlink`.
 
-**Caveats:** subtitle language coverage is not guaranteed for every title.
+**Caveats:** the service refuses requests when many arrive at once, so it can fail for a minute and then work again. Subtitle language coverage is not guaranteed for every title.
 
 </ProviderDocSection>
 
@@ -61,8 +63,7 @@ Videasy was retired as a stream provider after its operator announced shutdown. 
 
 **Config id:** `kickassanime`.
 
-**Caveats:** the provider denied access from the sweep runner. If it accepts your network, you can
-select it in anime mode. Use `/tracks` to switch available subtitle languages. When an episode
+**Caveats:** its video server is slower than the others, so playback takes longer to start. Use `/tracks` to switch available subtitle languages. When an episode
 has no English audio, Kunai reports the fallback to subbed playback in the trace.
 
 </ProviderDocSection>
@@ -74,9 +75,8 @@ catalogue and serves sub and dub from separate episode tabs.
 
 **Config id:** `animegg`.
 
-**Sweep result:** on November 23, 2026, AnimeGG was the only anime fallback to return streams.
-It took 21.9 seconds, exceeding the default 12-second attempt budget. Its independent
-catalogue and that result are why it stays first among the fallbacks.
+**Sweep result:** on December 22, 2026, AnimeGG did not answer within the default 12-second
+attempt budget, so it is tried after the sources that did.
 
 **Caveats:** anime mode must be active. Subtitles are burned into the picture on subbed episodes, so
 there is no separate subtitle track to switch. Not every show has a dub, and Kunai says so in the
@@ -87,13 +87,13 @@ when more than one of its shows could be the one you picked, it steps aside rath
 
 <ProviderDocSection id="movy" title="Movy">
 
-**Adapter role:** registered movies/series fallback. Each upstream lane is a separate source that
+**Adapter role:** the default for movies and series. Each upstream lane is a separate source that
 you can select with `/source`.
 
 **Config id:** `movy`.
 
-**Caveats:** the website can load while the stream API denies access. The sweep observed HTTP 403
-before any source could be fetched.
+**Caveats:** some data-centre networks and VPNs are refused with HTTP 403. Kunai then moves to the
+next source.
 
 </ProviderDocSection>
 
@@ -111,7 +111,7 @@ stream authorization is out of date.
 
 <ProviderDocSection id="hianime" title="HiAnime">
 
-**Adapter role:** the default anime provider. HiAnime has its own catalogue and
+**Adapter role:** registered anime fallback. HiAnime has its own catalogue and
 search. It resolves the ZokoAnime
 server for each episode, the same one ani-cli uses, and hands the HLS ladder and subtitle tracks
 to the player.
@@ -139,39 +139,29 @@ depends on the server and some subtitles are burned into the video.
 
 </ProviderDocSection>
 
-<ProviderDocSection id="vidbolt" title="VidBolt">
+<ProviderDocSection id="cineruv" title="Cineruv">
 
-**Adapter role:** last movies/series fallback. VidBolt enumerates server slots and quality variants, including multi-audio HLS lanes when the upstream master declares them.
+**Adapter role:** the first movies/series fallback. Cineruv lists several independent servers per title, each selectable with `/source`, usually at 1080p with soft subtitles.
 
-**Config id:** `vidbolt`.
+**Config id:** `cineruv`.
 
-**Caveats:** some HLS CDNs sign every playlist. Kunai materializes the master playlist so playlist credentials reach child renditions; if the upstream rotates that shape, playback can fail even while title resolution still works.
-
-</ProviderDocSection>
-
-<ProviderDocSection id="filesun" title="FileSuN">
-
-**Adapter role:** final movies/series fallback. FileSuN looks the title and year up through Atlantic's public embed index and resolves the FileSuN slot's direct HLS.
-
-**Config id:** `filesun`.
-
-**Caveats:** one verified server; other advertised embed slots are observed but not resolved. Availability depends on an exact title and year, so a title whose release year disagrees with your catalog's may miss. Subtitles are per title and not guaranteed; no multiaudio inventory was measured.
+**Caveats:** the first answer for a title can take ten seconds or more. Some servers carry a slightly shorter cut of a film.
 
 </ProviderDocSection>
 
-<ProviderDocSection id="animeparadise" title="AnimeParadise">
+<ProviderDocSection id="modiplay" title="ModiPlay">
 
-**Adapter role:** final anime fallback. AnimeParadise has its own AniList-mapped catalog, search, and episode list, and serves direct HLS from its media host.
+**Adapter role:** last movies/series fallback. ModiPlay serves one 1080p stream per title, often with both Hindi and English audio.
 
-**Config id:** `animeparadise`.
+**Config id:** `modiplay`.
 
-**Caveats:** sub only; no dub was verified. A title only resolves when the catalog confirms the same AniList/MAL mapping you selected, so a sequel or a different cut can miss rather than play the wrong show. Subtitle languages vary by episode.
+**Caveats:** its catalogue is smaller than the others, so expect it to miss newer titles. It has no separate subtitle files.
 
 </ProviderDocSection>
 
 <ProviderDocSection id="anilight" title="AniLight">
 
-**Adapter role:** anime fallback after AllManga. AniLight uses its own AniList-backed catalogue and separate sub/dub source queries.
+**Adapter role:** the default anime provider. AniLight uses its own AniList-backed catalogue and separate sub/dub source queries.
 
 **Config id:** `anilight`.
 
@@ -181,7 +171,7 @@ depends on the server and some subtitles are burned into the video.
 
 <ProviderDocSection id="anidap" title="Anidap">
 
-**Adapter role:** final anime fallback. Anidap exposes multiple sub and dub server slots with provider-supplied playback headers.
+**Adapter role:** registered anime fallback. Anidap exposes multiple sub and dub server slots with provider-supplied playback headers.
 
 **Config id:** `anidap`.
 
@@ -301,10 +291,10 @@ Configure order in `/settings` or `~/.config/kunai/config.json`:
 
 ```json
 {
-  "provider": "vidlink",
-  "providerPriority": ["movy", "rivestream", "vidrock", "vidbolt", "filesun"],
-  "animeProvider": "hianime",
-  "animeProviderPriority": ["kickassanime", "animegg", "miruro", "allanime"]
+  "provider": "movy",
+  "providerPriority": ["cineruv", "vidrock", "rivestream", "vidlink", "modiplay"],
+  "animeProvider": "anilight",
+  "animeProviderPriority": ["anizone", "hianime", "anidap", "kickassanime"]
 }
 ```
 
@@ -314,7 +304,7 @@ sets the order, it does not decide who is included.
 
 On the first launch after updating, Kunai upgrades a saved anime order if the provider and
 priority list exactly match the defaults for that configuration's revision. Custom orders are
-preserved. A saved AniDB selection maps to HiAnime, retired AniDB entries are removed, and retired Videasy/vidking entries are removed from every lane.
+preserved. Retired providers are removed from every list, and a mode that pointed at one returns to the current default.
 
 Rules:
 

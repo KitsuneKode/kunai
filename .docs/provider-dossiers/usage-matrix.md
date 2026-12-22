@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-11-28T06:20:00Z"
+lastReviewed: "2026-12-22T17:30:05Z"
 ---
 
 # Provider Usage Matrix
@@ -8,6 +8,32 @@ lastReviewed: "2026-11-28T06:20:00Z"
 > Agent-facing (L3). Never linked from published docs. Users: see `docs/users/`.
 
 This document normalizes and compares behavior across all Kunai provider engines to guide the Architecture V2 implementation.
+
+## Current capacity: 2026-12-22
+
+This section wins over the older sweeps below. Each source resolved the listed
+number of titles and the chosen stream answered; `bun run providers:check` also
+decoded picture from all twelve on the same day.
+
+| Lane         | Source       | Played | Usual resolve | Note                                         |
+| ------------ | ------------ | ------ | ------------- | -------------------------------------------- |
+| movie/series | Movy         | 6 of 6 | 4 to 9 s      | leads the lane                               |
+| movie/series | Cineruv      | 6 of 6 | 5 to 17 s     | several independent servers                  |
+| movie/series | VidRock      | 4 of 6 | 4 to 7 s      |                                              |
+| movie/series | Rivestream   | 4 of 6 | 7 to 20 s     |                                              |
+| movie/series | VidLink      | 4 of 6 | 5 to 6 s      | HTTP 429 in bursts from its key service      |
+| movie/series | ModiPlay     | 3 of 6 | 5 to 18 s     | smaller catalogue, hosts of its own          |
+| anime        | AniLight     | 5 of 5 | 2 to 4 s      | leads the lane; one of ten tries failed      |
+| anime        | AniZone      | 5 of 5 | 3 to 5 s      |                                              |
+| anime        | HiAnime      | 5 of 5 | 5 to 16 s     |                                              |
+| anime        | Anidap       | 5 of 5 | 6 to 10 s     |                                              |
+| anime        | KickAssAnime | 5 of 5 | 7 to 9 s      | after its search was given plain apostrophes |
+| youtube      | YouTube      | 1 of 1 | 8 s           |                                              |
+
+AnimeGG (slow origin), AllManga (CAPTCHA) and Miruro (unreachable) failed and do
+not count. FileSuN, VidBolt, AnimeOnsen and AnimeParadise are retired. Vidly was
+built and dropped: its site rules shut automated clients out of the pages the
+adapter would read, and the site blocks them.
 
 ## Elite Findings & Strategic Adjustments
 

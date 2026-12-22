@@ -1,6 +1,6 @@
 # settings-main · narrow (72×45)
  Settings
- series default  ·  discover auto  ·  series vidlink  ·  anime anilight
+ series default  ·  discover auto  ·  series movy  ·  anime anilight
   General   Sources  Playback & Offline  Accounts & Sync  Privacy & System
 
 

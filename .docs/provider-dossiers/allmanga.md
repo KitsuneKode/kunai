@@ -1,11 +1,15 @@
 ---
 status: current
-lastReviewed: "2026-11-28"
+lastReviewed: "2026-12-22"
 ---
 
 # Provider: AllManga / AllAnime
 
 > Agent-facing (L3). Never linked from published docs. Users: see `docs/users/`.
+
+## Live check (2026-12-22)
+
+- Confirmed unchanged: `bun run test:live:allmanga-crypto` returned `diagnosis: "current"`, HTTP 200, `pinnedBuildId: "193"`, `pinnedEpoch: 5`, `liveEpoch: 5`, `epochsBehind: 0`. `allanime-demonslayer.smoke.ts` loaded 11 episodes for _Kimetsu no Yaiba_ and stopped at `AllAnime requires a captcha for stream sources from this network.` Not worked around.
 
 ## Live check (2026-11-28)
 

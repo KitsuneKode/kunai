@@ -291,6 +291,52 @@ describe("anizoneProviderModule", () => {
     expect(fallbackRes.trace.events?.some((e) => e.type === "audio:fallback")).toBe(true);
   });
 
+  test("normalizes backtick apostrophes and retries search with title aliases", async () => {
+    const queries: string[] = [];
+    const frierenHtml = `<html><body><div x-data="{ items: JSON.parse('${escapeForJsSingleQuoted([
+      {
+        slug: "mdkytdqp",
+        main_title: "Sousou no Frieren",
+        title_list: { "1": "Frieren: Beyond Journey`s End", "2": "Sousou no Frieren" },
+        type: "TV Series",
+        start_year: 2023,
+        episode_count: 28,
+      },
+    ])}') }"></div></body></html>`;
+    const parsed = parseAnizoneSearchResults(frierenHtml);
+    expect(parsed[0]?.englishTitle).toBe("Frieren: Beyond Journey's End");
+
+    const ctx = contextReturning((url) => {
+      if (url.includes("/anime?search=")) {
+        const q = new URL(url).searchParams.get("search") ?? "";
+        queries.push(q);
+        return new Response(q === "Frieren" ? frierenHtml : "<html></html>");
+      }
+      if (url === "https://anizone.to/anime/mdkytdqp/1") return new Response(EPISODE_HTML);
+      if (url.endsWith("/master.m3u8")) return new Response(MULTI_AUDIO_MASTER);
+      if (url.endsWith(".m3u8")) return new Response(MEDIA_PLAYLIST);
+      return new Response(new Uint8Array(2048).fill(0x47), {
+        status: 206,
+        headers: { "content-type": "video/mp2t", "content-range": "bytes 0-2047/2048" },
+      });
+    });
+    const res = await anizoneProviderModule.resolve(
+      {
+        ...INPUT,
+        title: {
+          id: "anilist:154587",
+          kind: "anime",
+          title: "Frieren: Beyond Journey's End",
+          year: 2023,
+          anilistId: "154587",
+        },
+      },
+      ctx,
+    );
+    expect(queries).toEqual(["Frieren: Beyond Journey's End", "Frieren"]);
+    expect(res.status).toBe("resolved");
+  });
+
   test("fails cleanly on refused stream host, schema drift, and non-anime titles", async () => {
     const deadStreamCtx = contextReturning((url) => {
       if (url.includes("/anime?search=")) return new Response(SEARCH_HTML);

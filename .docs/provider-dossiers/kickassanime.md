@@ -1,11 +1,17 @@
 ---
 status: current
-lastReviewed: "2026-11-27"
+lastReviewed: "2026-12-22"
 ---
 
 # Provider: KickAssAnime
 
 > Agent-facing (L3). Never linked from published docs. Users: see `docs/users/`.
+
+## Live verification & fixes (2026-12-22)
+
+- **Pagination bug fixed:** `/api/show/<slug>/episodes` treats `?ep=` as an _episode number_ and `?page=` as a _page number_. Passing `?ep=12` returned `current_page: 1` (episodes 1–100), breaking every episode above 100 (including One Piece E1100). Switched the page-lookup request to `?page=${pageNumber}`.
+- **Sub audio selection fixed:** Cowboy Bebop's master lists `English` before `Japanese` with neither flagged `DEFAULT=YES`, so `selectKaaAudio` previously labelled a sub request as `en`. Now prefers `ja*` when no rendition is marked `DEFAULT`.
+- **5-title matrix:** 5/5 played on `hls.krussdomi.com`: Black Clover S2 E1 (`10.1 s` resolve / `18.3 s` mpv, 1430 s, 1920x1080 PNG verified), One Piece E1100 (`8.8 s` / `13.4 s`, 1431 s), Cowboy Bebop E1 (`6.8 s` / `10.5 s`, 1483 s, `ja`), Your Name. (`7.8 s` / `14.5 s`, 6396 s), Frieren E1 dub (`10.5 s` / `32.0 s` with 40 s timeout, `30.4 s` TTFF, 1560 s, `en`). Note: `hls.krussdomi.com` startup is notably slower than AniLight, HiAnime, and Anidap.
 
 ## Live capability audit (2026-11-27)
 

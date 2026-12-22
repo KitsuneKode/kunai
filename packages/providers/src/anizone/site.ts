@@ -91,6 +91,11 @@ function safeHttpsUrl<T>(value: T): string | undefined {
   }
 }
 
+function normalizeAnizoneApostrophes(value: string): string {
+  // AniZone stores apostrophes as ASCII backticks (e.g. "Journey`s End").
+  return value.replace(/([A-Za-z])`([A-Za-z])/g, "$1'$2");
+}
+
 function extractTitleList<T>(raw: T): AnizoneTitleList {
   if (!isJsonObject(raw)) return { altNames: [] };
   const altNames: string[] = [];
@@ -98,7 +103,7 @@ function extractTitleList<T>(raw: T): AnizoneTitleList {
   let english: string | undefined;
   for (const [key, value] of Object.entries(raw)) {
     if (!isJsonString(value)) continue;
-    const trimmed = value.trim();
+    const trimmed = normalizeAnizoneApostrophes(value.trim());
     if (!trimmed) continue;
     if (key === "1" && !english) english = trimmed;
     if (!seen.has(trimmed)) {
@@ -135,7 +140,9 @@ export function parseAnizoneSearchResults(html: string): AnizoneSearchResult[] {
   for (const entry of parsed) {
     if (!isJsonObject(entry)) continue;
     const slug = isJsonString(entry.slug) ? entry.slug.trim() : "";
-    const title = isJsonString(entry.main_title) ? entry.main_title.trim() : "";
+    const title = isJsonString(entry.main_title)
+      ? normalizeAnizoneApostrophes(entry.main_title.trim())
+      : "";
     if (!slug || !SAFE_SLUG.test(slug) || !title || seen.has(slug)) continue;
     seen.add(slug);
     const { english, altNames } = extractTitleList(entry.title_list);

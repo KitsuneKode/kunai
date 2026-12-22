@@ -56,8 +56,8 @@ const MOVIE_PROVIDER_IDS = [
   "movy",
   "rivestream",
   "vidrock",
-  "vidbolt",
-  "filesun",
+  "cineruv",
+  "modiplay",
 ] as const;
 const ANIME_PROVIDER_IDS = [
   "hianime",
@@ -67,9 +67,7 @@ const ANIME_PROVIDER_IDS = [
   "allanime",
   "anilight",
   "anidap",
-  "animeparadise",
   "anizone",
-  "animeonsen",
 ] as const;
 const YOUTUBE_PROVIDER_IDS = ["youtube"] as const;
 const ALL_PROVIDER_IDS = [

@@ -1,11 +1,15 @@
 ---
 status: current
-lastReviewed: "2026-11-27"
+lastReviewed: "2026-12-22"
 ---
 
 # Provider: AnimeGG
 
 > Agent-facing (L3). Never linked from published docs. Users: see `docs/users/`.
+
+## Live verification (2026-12-22)
+
+- **Status: intermittent / slow origin.** 0/5 played in the 5-title matrix: Black Clover S2 E1, One Piece E1100, Your Name., and Frieren E1 dub all aborted during search (`~24.3 s`, 2 × 12 s attempts); Cowboy Bebop E1 hit the 12 s resolve timeout. Direct curl probes against `www.animegg.org/search/?q=One+Piece` confirmed it is not a UA block — responses ranged from `2.45 s` to `5.19 s` to `>8 s` timeout for both plain and Chrome 124 UAs.
 
 ## Live capability audit (2026-11-27)
 

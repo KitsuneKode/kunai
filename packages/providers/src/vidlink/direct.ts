@@ -249,6 +249,26 @@ interface VidlinkStream {
   };
 }
 
+export function mergeVidlinkStreamHeaders(
+  stream: Pick<VidlinkStream, "playlistHeaders" | "headers">,
+): Record<string, string> {
+  const byLower = new Map<string, [string, string]>();
+  const setAll = (source: Record<string, string> | undefined) => {
+    if (!source) return;
+    for (const [name, value] of Object.entries(source)) {
+      byLower.set(name.toLowerCase(), [name, value]);
+    }
+  };
+  setAll({
+    referer: effectiveVidlinkReferer(),
+    origin: effectiveVidlinkOrigin(),
+    "user-agent": USER_AGENT,
+  });
+  setAll(stream.playlistHeaders);
+  setAll(stream.headers);
+  return Object.fromEntries(byLower.values());
+}
+
 export const vidlinkProviderModule: CoreProviderModule = {
   providerId: VIDLINK_PROVIDER_ID,
   manifest: vidlinkManifest,
@@ -292,13 +312,7 @@ export function resolveVidlinkDirect(
         }
       }
       if (stream.playlist) {
-        const playlistHeaders = {
-          referer: effectiveVidlinkReferer(),
-          origin: effectiveVidlinkOrigin(),
-          "user-agent": USER_AGENT,
-          ...stream.playlistHeaders,
-          ...stream.headers,
-        };
+        const playlistHeaders = mergeVidlinkStreamHeaders(stream);
         if (looksLikeHlsMasterUrl(stream.playlist) || /\.m3u8(?:[?#]|$)/i.test(stream.playlist)) {
           const inventory = await expandHlsMasterInventory({
             resolvesLocally: ctx.fetch?.resolvesLocally,
@@ -362,16 +376,7 @@ export function resolveVidlinkDirect(
           })),
           ...manifestSubtitles,
         ],
-        headers: {
-          referer: effectiveVidlinkReferer(),
-          origin: effectiveVidlinkOrigin(),
-          "user-agent": USER_AGENT,
-          // The CloudFront cookie belongs on every request for this stream —
-          // the manifest, its segments, and the resolve-gate probe. Dropping it
-          // is a 403 from sacdn.hakunaymatata.com.
-          ...stream.playlistHeaders,
-          ...stream.headers,
-        },
+        headers: mergeVidlinkStreamHeaders(stream),
       };
       return payload;
     },
