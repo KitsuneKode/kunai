@@ -121,6 +121,8 @@ jobs:
               - 'apps/cli/test/integration/compiled-binary-smoke.test.ts'
               - 'apps/cli/test/integration/install-scripts.test.ts'
               - 'apps/cli/test/integration/install-scripts-pwsh.test.ts'
+              - 'apps/cli/test/integration/install-scripts-pwsh-lifecycle.test.ts'
+              - 'apps/cli/test/integration/helpers/install-pwsh-harness.ts'
               - 'apps/cli/test/integration/helpers/installer-script-harness.ts'
               - 'apps/cli/test/integration/helpers/readme-command-harness.ts'
               - 'apps/cli/test/integration/readme-commands.test.ts'
@@ -290,12 +292,8 @@ jobs:
 
       - name: Test (full on main)
         if: github.event_name == 'push'
-        env:
-          KUNAI_TEST_TIMINGS_FILE: apps/cli/.ci/bun-test-timings.json
-          KUNAI_TEST_TIMINGS_UPDATE: "1"
         run: |
           set -o pipefail
-          mkdir -p apps/cli/.ci
           bunx turbo run test --summarize 2>&1 | tee ci-test.log
 
       - name: Retain verification evidence
@@ -309,7 +307,6 @@ jobs:
           path: |
             .turbo/runs/*.json
             ci-test.log
-            apps/cli/.ci/bun-test-timings.json
 
       - name: Test agent verification loop
         # L2 in-process wiring checks — real AppRoot + real SessionController +
@@ -435,7 +432,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Test Windows storage lifecycle
-        if: matrix.shard == 1
+        # Shard 2: the first one always holds the slowest file (install.ps1).
+        if: matrix.shard == 2
         # SQLite handles and temp-directory teardown have Windows-specific
         # locking semantics that the Linux package leg cannot exercise.
         #
@@ -534,7 +532,7 @@ jobs:
           bun run --cwd apps/cli test:integration --shard=${{ matrix.shard }}/2 --timeout=60000
 
       - name: Test storage lifecycle
-        if: matrix.shard == 1
+        if: matrix.shard == 2
         # APFS is case-insensitive by default while ext4 is not, so path and
         # temp-directory handling can diverge from the Linux leg here.
         timeout-minutes: 3
@@ -692,7 +690,7 @@ jobs:
           # Fail loudly if the suite silently skips: a green "0 fail" from a
           # skipped file is the failure mode this step exists to prevent.
           pwsh -NoProfile -Command 'exit 0'
-          bun run --cwd apps/cli test:file -- test/integration/install-scripts-pwsh.test.ts
+          bun run --cwd apps/cli test:file -- test/integration/install-scripts-pwsh.test.ts test/integration/install-scripts-pwsh-lifecycle.test.ts
 
   build-cli:
     name: Build CLI + npm pack guard

@@ -26,6 +26,11 @@ beforeEach(async () => {
     Bun.file(resolve(import.meta.dir, "../../../scripts/test-suite-run.ts")),
   );
   await Bun.write(
+    join(root, "scripts/integration-lanes.ts"),
+    Bun.file(resolve(import.meta.dir, "../../../scripts/integration-lanes.ts")),
+  );
+  await Bun.write(join(root, "test/integration-timings.json"), '{"version":1,"files":{}}');
+  await Bun.write(
     join(root, "scripts/run-default-tests.ts"),
     Bun.file(resolve(import.meta.dir, "../../../scripts/run-default-tests.ts")),
   );

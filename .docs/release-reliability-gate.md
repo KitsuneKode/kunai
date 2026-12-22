@@ -275,7 +275,8 @@ bun run --cwd apps/cli test:file -- \
   test/unit/services/update/native-installer/native-uninstall.test.ts \
   test/unit/services/update/native-installer/install-diagnostic.test.ts \
   test/integration/install-scripts.test.ts \
-  test/integration/install-scripts-pwsh.test.ts
+  test/integration/install-scripts-pwsh.test.ts \
+  test/integration/install-scripts-pwsh-lifecycle.test.ts
 ```
 
 The PowerShell integration suite skips when `pwsh` is unavailable locally;

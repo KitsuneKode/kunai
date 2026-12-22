@@ -40,4 +40,4 @@ exec docker run --rm \
 	    pwsh --version
 	    cd /repo
 	    bun install --frozen-lockfile
-	    bun run --cwd apps/cli test:file -- test/integration/install-scripts-pwsh.test.ts'
+	    bun run --cwd apps/cli test:file -- test/integration/install-scripts-pwsh.test.ts test/integration/install-scripts-pwsh-lifecycle.test.ts'

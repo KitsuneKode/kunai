@@ -361,6 +361,17 @@ per-file `jest.setTimeout` covers only the file it sits in, which is useless
 when the failing test moves. `test-timeout-budget.test.ts` fails if a budget is
 dropped. Step-level `timeout-minutes` in CI stays the real hang detector.
 
+### Integration lanes
+
+`test:integration` runs as up to three `bun test` processes side by side
+(`apps/cli/scripts/integration-lanes.ts`), because most of its files wait on a
+child process. `apps/cli/test/integration-timings.json` holds a duration per
+file so the slow ones land in different lanes, and in different CI shards. Any
+argument that narrows the run, such as a path or `-t`, keeps it in one process.
+A new file works without an entry. When a file becomes slow, set its entry to
+its worst time across the CI systems; a local measurement does not show how slow
+`pwsh` is on Windows.
+
 ### Determinism: prefer `simulateTicks` over `countCommits`
 
 For asynchronous process tests, await a fixture-owned process-start promise
@@ -536,7 +547,7 @@ bun run test:installer:docker
 
 Local equivalent: `KUNAI_INSTALLER_DOCKER=1 bun run test:installer:docker`
 
-**PowerShell installer dry-run** (`apps/cli/test/integration/install-scripts-pwsh.test.ts`):
+**PowerShell installer dry-run** (`apps/cli/test/integration/install-scripts-pwsh.test.ts`; activation, PATH, and package-manager cases are in `install-scripts-pwsh-lifecycle.test.ts`):
 
 - Spawns `pwsh -File install.ps1 -DryRun` (no downloads, no sandbox directories)
 - Localhost release fixtures cover empty assets and missing `SHA256SUMS` entries

@@ -351,22 +351,36 @@ function bytecodeFor(triple: string, explicit: boolean | undefined): boolean {
   return bytecodeByDefault(triple);
 }
 
-/** `compile` as this repo sends it: `aot` and `trim` are Bun 1.5 flags its types do not list yet. */
+/**
+ * What `--trim` keeps besides the code Kunai reaches.
+ *
+ * Bun on Linux formats with en-US whatever `LANG` says, so the other ICU
+ * locales are dead weight there. macOS uses the system ICU, and a Windows build
+ * without the user's locale exits at start, so both keep the default.
+ */
+export function trimOptionFor(triple: string): true | { readonly locales: readonly string[] } {
+  return triple.startsWith("bun-linux-") && !triple.endsWith("-android")
+    ? { locales: ["en"] }
+    : true;
+}
+
+/** `compile` as this repo sends it: these are Bun 1.5 flags its types do not list yet. */
 interface ReleaseCompileOptions {
   readonly target: string;
   readonly outfile: string;
   readonly autoloadBunfig: boolean;
   readonly autoloadDotenv: boolean;
   readonly aot?: boolean;
-  readonly trim?: boolean;
+  readonly trim?: true | { readonly locales: readonly string[] };
+  readonly functionSource?: boolean;
 }
 
-/** Read the AOT and trim flags back from options `compileBinaryBuildOptions` built. */
+/** Read the size and AOT flags back from options `compileBinaryBuildOptions` built. */
 export function releaseCompileFlags(
   options: BunBuildOptions,
-): Pick<ReleaseCompileOptions, "aot" | "trim"> {
+): Pick<ReleaseCompileOptions, "aot" | "trim" | "functionSource"> {
   // SAFETY: only compileBinaryBuildOptions fills `compile` here, always as ReleaseCompileOptions.
-  return options.compile as Pick<ReleaseCompileOptions, "aot" | "trim">;
+  return options.compile as Pick<ReleaseCompileOptions, "aot" | "trim" | "functionSource">;
 }
 
 /** Bun.build options for a single compiled binary target. */
@@ -385,7 +399,9 @@ export function compileBinaryBuildOptions(
     autoloadBunfig: false,
     autoloadDotenv: false,
     aot: aot || undefined,
-    trim: trim || undefined,
+    trim: trim ? trimOptionFor(target.triple) : undefined,
+    // Nothing in Kunai reads a function's source text, so AOT need not ship it.
+    functionSource: aot ? false : undefined,
   };
   // SAFETY: target.triple is a validated ReleaseBinaryTarget triple; Bun's CompileTarget union is narrower than string.
   const base = {

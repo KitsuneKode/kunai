@@ -399,7 +399,7 @@ protocol; release promotion and attestation remain downstream protected gates.
 `windows-cli` is a blocking `windows-latest` job, sharded two ways. Each shard
 provisions native mpv, so the real named-pipe IPC contract is mandatory, and
 runs its half of the CLI unit and integration files (`--shard=N/2` through the
-`test:unit` / `test:integration` scripts, so unit stays `--parallel`). Shard 1
+`test:unit` / `test:integration` scripts, so unit stays `--parallel`). Shard 2
 also runs the storage package suite, including Windows SQLite teardown.
 `windows-binary` runs the workspace typecheck and the compiled Windows binary
 through the plain Node npm launcher with Bun absent from the child PATH. The

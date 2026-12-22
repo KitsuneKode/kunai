@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { BrowseShell } from "@/app-shell/browse-shell";
 import type { SearchSuggestion } from "@/domain/search/suggestion-engine";
 import type { SearchResult } from "@/domain/types";
+import { flushSearchHistory } from "@/services/persistence/search-history";
 import React, { act } from "react";
 
 import { render } from "../../harness/render-capture";
@@ -22,7 +23,10 @@ beforeAll(() => {
   restoreEnv = applyStorageRootEnv(storageRoot);
 });
 
-afterAll(() => {
+afterAll(async () => {
+  // The submitted query is saved in the background; removing the root first
+  // lets that write bring it back.
+  await flushSearchHistory();
   restoreEnv();
   rmSync(storageRoot, { recursive: true, force: true });
 });
