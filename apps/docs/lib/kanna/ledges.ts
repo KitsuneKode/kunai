@@ -14,29 +14,29 @@ export type Box = {
   readonly bottom: number;
 };
 
-/** Every element with a top edge you can see. */
+/** Every element whose top edge you can see. */
 const EDGES = [
   "footer.kunai-site-footer",
-  ".stage-install__row",
+  ".stage-install",
+  ".stage-window",
+  ".stage-recording__frame",
+  ".stage-share__film",
   ".stage-kinds article",
-  ".stage figure",
-  ".stage details",
-  "[data-kanna-edge]",
+  ".stage-train",
+  ".stage-questions",
   "article figure",
   "article table",
   "article blockquote",
-  "article [data-card]",
-  "article [class*='card']",
+  "article .border[class*='rounded-']",
   ".kunai-fox-banner",
-  "main > section",
 ].join(",");
 
-/** What she must never stand in front of. */
-const CONTENT =
-  "h1,h2,h3,h4,h5,h6,p,a,button,summary,code,pre,img,picture,video,canvas,li,label,input,select,td,th,dt,dd,svg";
+/** What she must never stand in front of, besides words. */
+const CONTENT = "a,button,summary,input,select,label,pre,img,picture,video,canvas,svg";
 
 /** Chrome that stays put while the page moves under it. */
-const FIXED = "header,#nd-nav,#nd-subnav,#nd-sidebar,#nd-toc,[role='dialog'],.kanna";
+const FIXED =
+  "header,script,style,noscript,[hidden],#nd-nav,#nd-subnav,#nd-sidebar,#nd-toc,[role='dialog'],.kanna";
 
 /** Her body is narrower than her frame; this much of it needs clear air. */
 const BODY_WIDTH = 0.72;
@@ -92,13 +92,26 @@ function boxOf(rect: DOMRect): Box {
   };
 }
 
-/** Words take the lines they are set on, not the column they are set in. */
-function textBoxes(element: Element, range: Range): readonly Box[] {
-  range.selectNodeContents(element);
-  return [...range.getClientRects()].map(boxOf);
+/**
+ * Every line of words on the page, wherever it is written. Words take the lines
+ * they are set on, not the column they are set in.
+ */
+function* linesOfText(wanted: (box: Box) => boolean): Generator<Box> {
+  const range = document.createRange();
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const parent = node.parentElement;
+    if (!parent || !node.nodeValue?.trim() || parent.closest(FIXED)) continue;
+    range.selectNodeContents(node);
+    for (const rect of range.getClientRects()) {
+      const box = boxOf(rect);
+      // Words for screen readers only are a pixel wide.
+      if (rect.width > 2 && wanted(box)) yield box;
+    }
+  }
 }
 
-const TEXT = /^(H[1-6]|P|LI|DT|DD|SUMMARY)$/;
+const PICTURE = /^(IMG|PICTURE|CANVAS|VIDEO|SVG)$/i;
 
 /** Read the page once. Call it when the page is idle, never while it scrolls. */
 export function findLedges(size: number): readonly KannaLedge[] {
@@ -115,15 +128,23 @@ export function findLedges(size: number): readonly KannaLedge[] {
   }
   const near = (box: Box) =>
     edges.some((edge) => box.bottom > edge.box.top - size && box.top < edge.box.top);
-  const range = document.createRange();
-  const content: Box[] = [];
+  // A picture that holds a whole edge is behind it, not above it.
+  const isBackdrop = (box: Box) =>
+    edges.some(
+      ({ box: edge }) =>
+        box.top <= edge.top - size &&
+        box.bottom > edge.top &&
+        box.left <= edge.left &&
+        box.right >= edge.right,
+    );
+  const content = [...linesOfText(near)];
   for (const element of document.querySelectorAll(CONTENT)) {
     const box = boxOf(element.getBoundingClientRect());
     if (box.right <= box.left || !near(box) || element.closest(FIXED)) continue;
-    if (TEXT.test(element.tagName)) content.push(...textBoxes(element, range));
-    else content.push(box);
+    // A card that is a link reaches below its own edge; what is above it is clear.
+    if (edges.some((edge) => edge.element === element)) continue;
+    if (!PICTURE.test(element.tagName) || !isBackdrop(box)) content.push(box);
   }
-  range.detach();
   return toLedges(
     edges.map((edge) => edge.box),
     content,

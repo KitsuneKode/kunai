@@ -211,6 +211,10 @@ a:focus-visible .kunai-nav-title .kunai-fox {
   height: 100%;
 }
 
+.kanna[data-paused] .kanna__sprite > img {
+  animation-play-state: paused !important;
+}
+
 .kanna[data-facing="left"] .kanna__sprite {
   transform: scaleX(-1);
 }
@@ -317,7 +321,7 @@ a:focus-visible .kunai-nav-title .kunai-fox {
   top: calc(76px * -0.89);
   width: 76px;
   height: 76px;
-  background: url("/brand/kanna/sit.webp") 0 0 / auto 100% no-repeat;
+  background: url("/brand/kanna/idle.webp") 0 0 / auto 100% no-repeat;
 }
 
 .kunai-footer-kanna > span[data-pose="sleep"] {

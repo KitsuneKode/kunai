@@ -64,9 +64,8 @@ export function Kanna() {
   }, [whereabouts]);
 
   // A new page has new edges, even when it happens to be exactly as tall.
-  // oxlint-disable-next-line react/exhaustive-effect-dependencies -- deliberate re-run trigger
   useEffect(() => {
-    window.dispatchEvent(new Event("kunai:page"));
+    window.dispatchEvent(new CustomEvent("kunai:page", { detail: pathname }));
   }, [pathname]);
 
   return null;

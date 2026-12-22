@@ -1,13 +1,12 @@
 import { describe, expect, test } from "bun:test";
 
+import frames from "../../../apps/docs/lib/kanna-frames.json";
 import {
   createKanna,
-  KANNA_ACTIONS,
   kannaRestMs,
   kannaStep,
   kannaView,
   type KannaAction,
-  type KannaClip,
   type KannaClips,
   type KannaEvent,
   type KannaLedge,
@@ -15,16 +14,7 @@ import {
   type KannaState,
 } from "../src/kanna";
 
-const LOOPING = new Set<KannaAction>(["idle", "sit", "sleep", "walk", "run", "sniff", "carry"]);
-const clip = (action: KannaAction): KannaClip => ({
-  frames: 8,
-  fps: 8,
-  loop: LOOPING.has(action),
-});
-// SAFETY: every action is listed, so the record is complete.
-const CLIPS = Object.fromEntries(
-  KANNA_ACTIONS.map((action) => [action, clip(action)]),
-) as KannaClips;
+const CLIPS: KannaClips = frames.actions;
 
 const FLOOR: KannaLedge = { id: "floor", left: 50, right: 1950, y: 1000 };
 const SHELF: KannaLedge = { id: "shelf", left: 400, right: 900, y: 800 };
@@ -94,7 +84,7 @@ class Room {
   /** Past the entrance, sitting about. */
   settled(): this {
     do this.run(6000);
-    while (this.state.action !== "sit" || this.state.rank !== 0);
+    while (this.state.action !== "idle" || this.state.rank !== 0);
     this.seen.length = 0;
     return this;
   }
@@ -113,6 +103,26 @@ describe("arriving", () => {
     room.run(6000);
     expect(room.seen).toContain("celebrate");
     expect(new Room().run(6000).seen).not.toContain("celebrate");
+  });
+});
+
+describe("her body", () => {
+  test("never swaps standing, sitting and lying down without moving between them", () => {
+    const seated = new Set<KannaAction>(["idle", "happy", "bat", "yawn", "tilt", "sad"]);
+    const upright = new Set<KannaAction>(["walk", "run", "carry", "sniff"]);
+    for (const seed of [3, 11, 29]) {
+      const room = new Room({ seed }).settled();
+      let previous = room.state.action;
+      room.run(400_000, () => {
+        const { action } = room.state;
+        if (room.now % 45_000 < FRAME_MS) room.send({ type: "input" });
+        const pair = `${previous} to ${action}`;
+        if (seated.has(previous)) expect(upright.has(action), pair).toBe(false);
+        if (upright.has(previous)) expect(seated.has(action), pair).toBe(false);
+        if (action === "sleep" && previous !== "sleep") expect(previous).toBe("wake");
+        previous = action;
+      });
+    }
   });
 });
 
@@ -264,8 +274,7 @@ describe("the hunt for a stream", () => {
     room.send({ type: "scene", scene: "watching" }).run(600);
     expect(room.view.action).toBe("carry");
     room.run(30_000);
-    expect(room.state.x).toBe(FLOOR.right);
-    expect(room.view.action).toBe("sit");
+    expect(room.view.action).toBe("idle");
     room.run(90_000);
     expect(room.view.action).toBe("sleep");
   });
@@ -274,7 +283,7 @@ describe("the hunt for a stream", () => {
     const room = new Room({ ledges: [FLOOR] }).settled();
     room.send({ type: "scene", scene: "searching" }).run(3000);
     room.send({ type: "scene", scene: "failed" }).run(200);
-    room.send({ type: "scene", scene: "searching" }).run(200);
+    room.send({ type: "scene", scene: "searching" }).run(1000);
     expect(room.view.action).toBe("sad");
     room.seen.length = 0;
     room.run(8000);

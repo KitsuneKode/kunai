@@ -9,7 +9,6 @@
  * stands on and costs nothing.
  */
 import {
-  kannaArt,
   keepKanna,
   type KannaAction,
   type KannaKeeper,
@@ -21,7 +20,6 @@ import frames from "../kanna-frames.json";
 import { bedtime, recall, remember } from "./bedtime";
 import { findLedges } from "./ledges";
 
-const ART = kannaArt(frames);
 const SMALL_SCREEN = "(max-width: 640px)";
 /** A finger or mouse that moved this far is carrying her, not petting her. */
 const CARRY_PX = 6;
@@ -42,29 +40,38 @@ function element(className: string, parent: Element): HTMLElement {
 /** One picture per strip, kept once loaded. The last good one stays up until then. */
 function createSprite(host: HTMLElement) {
   const strips = new Map<KannaAction, HTMLImageElement>();
+  const ready = new Set<HTMLImageElement>();
   let shown: HTMLImageElement | null = null;
   let wanted: KannaAction = "idle";
 
   function strip(action: KannaAction): HTMLImageElement {
-    const name = ART.strip(action);
-    const known = strips.get(name);
+    const known = strips.get(action);
     if (known) return known;
     const image = new Image();
     image.alt = "";
     image.draggable = false;
-    image.decoding = "async";
+    // Drawn in the same frame it is shown in, or she blinks out between two strips.
+    image.decoding = "sync";
     image.hidden = true;
-    image.style.width = `${ART.clips[name].frames * 100}%`;
-    image.src = `/brand/kanna/${name}.webp`;
-    image.addEventListener("load", () => reveal(), { once: true });
-    strips.set(name, image);
+    image.style.width = `${frames.actions[action].frames * 100}%`;
+    image.src = `/brand/kanna/${action}.webp`;
+    image.decode().then(
+      () => {
+        ready.add(image);
+        reveal();
+        return undefined;
+      },
+      // Taken off the page, or no such picture: the one she is wearing stays.
+      () => undefined,
+    );
+    strips.set(action, image);
     host.append(image);
     return image;
   }
 
   function reveal(): void {
-    const next = strips.get(ART.strip(wanted));
-    if (!next?.complete || next === shown) return;
+    const next = strips.get(wanted);
+    if (!next || !ready.has(next) || next === shown) return;
     if (shown) shown.hidden = true;
     next.hidden = false;
     shown = next;
@@ -77,7 +84,7 @@ function createSprite(host: HTMLElement) {
     show(view: KannaView, again: boolean) {
       wanted = view.action;
       const image = strip(view.action);
-      const clip = ART.clips[view.action];
+      const clip = frames.actions[view.action];
       const last = -((clip.frames - 1) / clip.frames) * 100;
       if (view.moving) {
         image.style.animation = "none";
@@ -88,8 +95,9 @@ function createSprite(host: HTMLElement) {
         if (again) void image.offsetWidth;
         image.style.setProperty("--kanna-last", `${last}%`);
         image.style.transform = "";
-        const seconds = clip.frames / clip.fps;
-        image.style.animation = `kanna-strip ${seconds}s steps(${clip.frames}, jump-none) ${clip.loop ? "infinite" : "both"}`;
+        const seconds = clip.frames / clip.fps / Math.abs(view.rate);
+        const way = view.rate < 0 ? "reverse" : "normal";
+        image.style.animation = `kanna-strip ${seconds}s steps(${clip.frames}, jump-none) ${clip.loop ? "infinite" : "both"} ${way}`;
       }
       reveal();
     },
@@ -105,7 +113,7 @@ export function letKannaOut(parent: HTMLElement): Undo {
   const root = element("kanna", parent);
   root.setAttribute("aria-hidden", "true");
   root.style.setProperty("--kanna-size", `${size}px`);
-  root.style.setProperty("--kanna-feet", `${ART.baseline / ART.frameSize}`);
+  root.style.setProperty("--kanna-feet", `${frames.baseline / frames.frameSize}`);
   const body = element("kanna__body", root);
   const shadow = element("kanna__shadow", body);
   const lean = element("kanna__lean", body);
@@ -192,7 +200,7 @@ export function letKannaOut(parent: HTMLElement): Undo {
       plays: () => true,
       draw,
     },
-    { clips: ART.clips, size, memory: recall(window.localStorage) },
+    { clips: frames.actions, size, memory: recall(window.localStorage) },
   );
   undo.push(() => keeper.stop());
 
@@ -217,7 +225,7 @@ export function letKannaOut(parent: HTMLElement): Undo {
     if (!ledge) return;
     // An observer reports her arrival a moment later; she needs to be awake for it.
     onScreen = true;
-    keeper.resume();
+    wait();
     const { spot } = keeper.state().memory;
     const at = spot?.ledge === ledge.id ? spot.at : Math.random() < 0.5 ? 0.12 : 0.88;
     keeper.send({
@@ -228,7 +236,9 @@ export function letKannaOut(parent: HTMLElement): Undo {
   }
 
   function wait(): void {
-    if (onScreen && !document.hidden) keeper.resume();
+    const seen = onScreen && !document.hidden;
+    root.toggleAttribute("data-paused", !seen);
+    if (seen) keeper.resume();
     else keeper.pause();
   }
 
@@ -298,7 +308,10 @@ export function letKannaOut(parent: HTMLElement): Undo {
     if (!grip) return;
     if (!grip.carried) keeper.send({ type: "grab" });
     grip.carried = true;
-    keeper.send({ type: "drag", x, y: y + size * 0.62 });
+    // Held inside the page, or carrying her past its side would make it scroll.
+    const side = size / 2;
+    const inside = Math.min(Math.max(x, side), document.documentElement.clientWidth - side);
+    keeper.send({ type: "drag", x: inside, y: y + size * 0.62 });
   }
 
   function letGo(petted: boolean): void {
@@ -339,8 +352,10 @@ export function letKannaOut(parent: HTMLElement): Undo {
   listen(hand, "contextmenu", (event: Event) => event.preventDefault(), {});
   listen(bed, "click", () => bedtime.set(true));
 
-  sprite.warm(["peek", "tilt", "sit", "walk"]);
+  sprite.warm(["peek", "pounce", "tilt", "sit", "idle"]);
   survey();
+  // The rest of what she needs to get about, once her entrance has loaded.
+  timer()(2500, () => sprite.warm(["walk", "run", "sniff", "happy", "look-left", "look-right"]));
 
   return () => {
     remember(window.localStorage, keeper.state().memory);
