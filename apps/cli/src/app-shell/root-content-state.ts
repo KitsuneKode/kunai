@@ -3,6 +3,7 @@ import type { SessionState } from "@/domain/session/SessionState";
 import type { ReactElement } from "react";
 import { useSyncExternalStore } from "react";
 
+import { plainTimerAllowed } from "./plain-mode";
 import { resolveRootShellSurface, type RootShellSurface } from "./root-shell-state";
 
 export type RootContentKind = "browse" | "loading" | "playback" | "post-playback" | "picker";
@@ -61,16 +62,39 @@ export function subscribeRootContentSession(subscriber: () => void): () => void 
   };
 }
 
-function setRootContentSession(session: RootContentSession | null): void {
+/**
+ * How long a screen that has finished stays painted while the next one is
+ * prepared. Changing lane or starting a title used to show an empty terminal
+ * for that moment. The next screen replaces it at once.
+ */
+const HOLD_LAST_SCREEN_MS = 300;
+
+/** What the shell paints: the live session, or the one that just finished. */
+let paintedSession: RootContentSession | null = null;
+let releaseHeldScreen: ReturnType<typeof setTimeout> | null = null;
+
+function setRootContentSession(session: RootContentSession | null, hold = false): void {
   rootContentSession = session;
+  if (releaseHeldScreen) clearTimeout(releaseHeldScreen);
+  releaseHeldScreen = null;
+  if (session || !hold || !plainTimerAllowed("functional")) {
+    paintedSession = session;
+  } else {
+    releaseHeldScreen = setTimeout(() => {
+      releaseHeldScreen = null;
+      paintedSession = null;
+      notifyRootContentSubscribers();
+    }, HOLD_LAST_SCREEN_MS);
+    releaseHeldScreen.unref?.();
+  }
   notifyRootContentSubscribers();
 }
 
 export function useRootContentSession(): RootContentSession | null {
   return useSyncExternalStore(
     subscribeRootContentSession,
-    getRootContentSession,
-    getRootContentSession,
+    () => paintedSession,
+    () => paintedSession,
   );
 }
 
@@ -238,7 +262,7 @@ export function mountRootContent<TResult>({
     pendingRootContentMounts.delete(pendingMount);
 
     if (rootContentSession?.id === sessionId) {
-      setRootContentSession(null);
+      setRootContentSession(null, isRetainableRootContentKind(kind));
     }
 
     resolveResult(value);

@@ -10,6 +10,7 @@ import type {
 } from "@/app-shell/hooks/use-calendar-route";
 import type {
   BrowseIdleContextLoader,
+  BrowseLaneCarry,
   BrowseShellOption,
   BrowseShellSearchResponse,
   ShellAction,
@@ -45,6 +46,8 @@ export type BrowseShellProps<T> = {
    */
   initialCalendarRoute?: CalendarRouteRequest;
   startupPicks?: boolean;
+  /** Search the draft as soon as the shell opens: it came along from another lane. */
+  searchOnOpen?: boolean;
   placeholder: string;
   commands: readonly ResolvedAppCommand[];
   onSearch: (query: string) => Promise<BrowseShellSearchResponse<T>>;
@@ -66,7 +69,7 @@ export type BrowseShellProps<T> = {
   onFollowSelected?: (value: T) => Promise<void> | void;
   onPlayTrailer?: (url: string) => void;
   onOpenLink?: (url: string) => void;
-  onResolve: (action: ShellAction, value?: T) => void;
+  onResolve: (action: ShellAction, value?: T, carry?: BrowseLaneCarry) => void;
   /** Enter landed on a JUMP TO title row. */
   onTitlePick?: (entry: LocalTitleEntry) => void;
   onSubmit: (value: T) => void;

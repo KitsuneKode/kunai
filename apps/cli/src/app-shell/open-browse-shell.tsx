@@ -30,6 +30,7 @@ export function openBrowseShell<T>({
   initialCalendarTypeTab,
   initialCalendarRoute,
   startupPicks,
+  searchOnOpen,
   placeholder,
   commands,
   onSearch,
@@ -72,6 +73,7 @@ export function openBrowseShell<T>({
   initialCalendarTypeTab?: CalendarTypeTab;
   initialCalendarRoute?: CalendarRouteRequest;
   startupPicks?: boolean;
+  searchOnOpen?: boolean;
   placeholder: string;
   commands: readonly ResolvedAppCommand[];
   onSearch: (query: string) => Promise<BrowseShellSearchResponse<T>>;
@@ -137,6 +139,7 @@ export function openBrowseShell<T>({
         initialCalendarTypeTab={initialCalendarTypeTab}
         initialCalendarRoute={initialCalendarRoute}
         startupPicks={startupPicks}
+        searchOnOpen={searchOnOpen}
         placeholder={placeholder}
         commands={commands}
         onSearch={onSearch}
@@ -164,10 +167,13 @@ export function openBrowseShell<T>({
         suggestionDebounceMs={suggestionDebounceMs}
         localTitles={localTitles}
         onTitlePick={onTitlePick}
-        onResolve={(action, value) =>
-          finish(
-            value !== undefined ? { type: "action", action, value } : { type: "action", action },
-          )
+        onResolve={(action, value, carry) =>
+          finish({
+            type: "action",
+            action,
+            ...(value !== undefined ? { value } : null),
+            ...(carry ? { carry } : null),
+          })
         }
         onSubmit={(value) => finish({ type: "selected", value })}
         onCancel={() => finish({ type: "cancelled" })}

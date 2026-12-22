@@ -4,6 +4,7 @@
 // queue, downloads, the release cache and the watchlist. A card says what it
 // is, how far along, and what Enter does. Nothing on it fetches.
 
+import { spokenEpisode as sayEpisode } from "@/domain/media/spoken-episode";
 import type { LocalTitleEntry } from "@/domain/palette/local-title-index";
 
 import { formatNewSinceVisitLine, formatReadyForYouNowMeta } from "../return-loop-copy";
@@ -39,17 +40,9 @@ export type HomeShelf = {
   readonly cards: readonly HomeCard[];
 };
 
-const SEASON_EPISODE = /^S(\d+)E(\d+)$/;
-
 /** `S01E04` as a person says it. A code we do not know is shown as it came. */
 export function spokenEpisode(code: string | undefined): string | undefined {
-  if (!code) return undefined;
-  const clean = sanitizeTerminalText(code);
-  const match = SEASON_EPISODE.exec(clean);
-  if (!match) return clean;
-  const season = Number(match[1]);
-  const episode = `pisode ${Number(match[2])}`;
-  return season > 1 ? `Season ${season}, e${episode}` : `E${episode}`;
+  return code ? sayEpisode(sanitizeTerminalText(code)) : undefined;
 }
 
 const act = (action: ShellAction): HomeRun => ({ kind: "action", action });

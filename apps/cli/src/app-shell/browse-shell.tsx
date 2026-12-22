@@ -12,21 +12,10 @@ import { useRootContentSuspended } from "@/app-shell/RootContentSuspension";
 import { requestAppShutdown } from "@/app/session/shutdown-request";
 import { matchLocalTitles, type LocalTitleEntry } from "@/domain/palette/local-title-index";
 import type { FilterStateKey } from "@/domain/search/SearchIntent";
-import {
-  buildSuggestionBand,
-  ghostCompletionSuffix,
-  shouldShowSuggestionBand,
-  type ScoredSuggestion,
-  type SearchSuggestion,
-} from "@/domain/search/suggestion-engine";
+import type { ScoredSuggestion } from "@/domain/search/suggestion-engine";
 import type { SearchResult } from "@/domain/types";
 import { fetchTitleDetail, peekTitleDetail } from "@/services/catalog/TitleDetailService";
-import {
-  addSearchQuery,
-  getSearchHistory,
-  refreshSearchHistory,
-  subscribeSearchHistory,
-} from "@/services/persistence/search-history";
+import { addSearchQuery } from "@/services/persistence/search-history";
 import { Box, Text, useInput, type DOMElement } from "ink";
 import React, {
   useCallback,
@@ -114,7 +103,8 @@ import {
   type CalendarRouteRequest,
 } from "./hooks/use-calendar-route";
 import { useCalendarState } from "./hooks/use-calendar-state";
-import { resolveSuggestionDebounceMs, useSearchSuggestions } from "./hooks/use-search-suggestions";
+import { resolveSuggestionDebounceMs } from "./hooks/use-search-suggestions";
+import { useSuggestionBand } from "./hooks/use-suggestion-band";
 import {
   getBrowseChromeRows,
   getBrowseCommandPaletteMaxVisible,
@@ -152,6 +142,7 @@ import {
 } from "./shell-screen-clear";
 import { getWindowStart, sanitizeTerminalText, truncateLine } from "./shell-text";
 import { palette } from "./shell-theme";
+import { failedSteps, noResultsSteps, type BrowseNextStep } from "./stage/browse-next-steps";
 import { isRowCommand, withRowCommands, type RowCommand } from "./stage/browse-row-command";
 import {
   buildHomeShelves,
@@ -162,6 +153,7 @@ import {
 import { StageBackdrop, supportsStageBackdrop } from "./stage/stage-backdrop";
 import { browseStageKeys, LANES, type BrowseStage } from "./stage/stage-browse-keys";
 import { detailsActions, StageDetails, type DetailsAction } from "./stage/stage-details";
+import { StageEmpty } from "./stage/stage-empty";
 import { homeCardOption, homeUsesPosters, StageHome } from "./stage/stage-home";
 import { OPEN_EXAMPLES, StageOpen, useOpenArtwork } from "./stage/stage-open";
 import { StageKeyRow, stageMargin, StageTabs } from "./stage/stage-parts";
@@ -171,6 +163,7 @@ import { useStageArtwork } from "./stage/use-stage-artwork";
 import { getSuggestionBandRowCount, SearchSuggestionBand } from "./suggestion-band-ui";
 import {
   toShellAction,
+  type BrowseLaneCarry,
   type BrowseShellOption,
   type BrowseShellSearchResponse,
   type ShellAction,
@@ -180,9 +173,11 @@ import { useDebouncedViewportPolicy } from "./use-viewport-policy";
 
 export type { BrowseQueryDraft, DetailsSheetLocalContext } from "./browse-shell-props";
 
+const NO_STEPS: readonly BrowseNextStep[] = [];
 const EMPTY_TITLE_ENTRIES: readonly LocalTitleEntry[] = [];
 const NO_LOCAL_DETAILS: DetailsSheetLocalContext = { history: null, availability: null };
-const UNKNOWN_CAUSE = "No results found.";
+const UNKNOWN_CAUSE = "Try fewer words.";
+const OUTAGE = /not answer/u;
 
 /** The title a details view is about, and what Enter does with it. */
 type DetailsTarget<T> = {
@@ -207,6 +202,7 @@ export function BrowseShell<T>({
   initialCalendarTypeTab,
   initialCalendarRoute,
   startupPicks,
+  searchOnOpen,
   placeholder,
   commands: baseCommands,
   onSearch,
@@ -308,25 +304,23 @@ export function BrowseShell<T>({
   const [selectedIndex, setSelectedIndex] = useState(initialSelectedIndex ?? 0);
   const [resultSubtitle, setResultSubtitle] = useState(initialResultSubtitle ?? "");
   const [searchState, setSearchState] = useState<"idle" | "loading" | "ready" | "error">(
-    initialErrorMessage ? "error" : initialResults && initialResults.length > 0 ? "ready" : "idle",
+    searchOnOpen
+      ? "loading"
+      : initialErrorMessage
+        ? "error"
+        : initialResults && initialResults.length > 0
+          ? "ready"
+          : "idle",
   );
   const [lastSearchedQuery, setLastSearchedQuery] = useState(
     initialResults && initialResults.length > 0 ? (initialQuery ?? "") : "",
   );
-  const [historyIndex, setHistoryIndex] = useState(-1);
-  const [historyRevision, setHistoryRevision] = useState(0);
-  useEffect(() => {
-    const unsubscribe = subscribeSearchHistory(() => setHistoryRevision((value) => value + 1));
-    void refreshSearchHistory(mode);
-    return unsubscribe;
-  }, [mode]);
-  const [draftQuery, setDraftQuery] = useState("");
-  // Suggestion band (type-ahead dropdown under the query field): the highlight
-  // is band-local state, never a focus zone — typing keeps editing the draft.
-  // Esc sets `suggestionDismissedQuery` to the draft it closed on; the next
-  // keystroke changes the draft and the band returns.
-  const [suggestionIndex, setSuggestionIndex] = useState(-1);
-  const [suggestionDismissedQuery, setSuggestionDismissedQuery] = useState<string | null>(null);
+  /** Which button is selected when a list came back empty. */
+  const [nextStep, setNextStep] = useState(0);
+  /** The list asked for last, so a failed one can be asked for again. */
+  const lastListRef = useRef<"trending" | "picks" | "startup-picks" | { readonly query: string }>(
+    "trending",
+  );
   const queryCursorRef = useRef(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(initialErrorMessage ?? null);
   const [emptyMessage, setEmptyMessage] = useState(
@@ -565,13 +559,25 @@ export function BrowseShell<T>({
     [catalogSearchOptions, commandEditor, localTitles, setCommandMode],
   );
 
+  const band = useSuggestionBand<T>({
+    query,
+    submittedQuery: lastSearchedQuery,
+    mode,
+    provider,
+    blocked: commandMode || isCalendarView || viewport.ultraCompact || details !== null,
+    searching: searchState === "loading",
+    onSuggest,
+    loadLocalSuggestions,
+    debounceMs: resolveSuggestionDebounceMs(suggestionDebounceMs),
+  });
+  const { reset: resetBand } = band;
+
   const updateQuery = useCallback(
     (nextValue: string) => {
       const normalized = normalizeBrowseCommandInput(nextValue);
       setQuery(normalized.value);
-      setHistoryIndex(-1);
       // A new draft invalidates the band highlight — never the dismissal.
-      setSuggestionIndex(-1);
+      resetBand();
       if (normalized.openCommandPalette) {
         openPalette(normalized.commandInput);
       }
@@ -579,7 +585,44 @@ export function BrowseShell<T>({
       // fire a discovery reload or move focus. Restoring trending is deliberate
       // and lives on the Esc ladder (query → clear text, results → clearResults).
     },
-    [openPalette, setQuery],
+    [openPalette, setQuery, resetBand],
+  );
+
+  /** Clears the list and says what is coming. Late answers fail `isCurrent`. */
+  const beginList = useCallback(
+    (message: string) => {
+      const requestId = searchRequestGateRef.current.begin();
+      setSearchState("loading");
+      setFocusZone("query");
+      setErrorMessage(null);
+      setEmptyMessage(message);
+      // Drop prior rows so the loading surface wins over a stale list.
+      setOptions([]);
+      setSelectedIndex(0);
+      setNextStep(0);
+      resetBand();
+      setResultSubtitle("");
+      setSearchWarnings([]);
+      leaveCalendarSurface();
+      return () => mountedRef.current && searchRequestGateRef.current.isCurrent(requestId);
+    },
+    [leaveCalendarSurface, searchRequestGateRef, resetBand],
+  );
+  const failList = useCallback((error: Error) => {
+    if (error.name === "AbortError") return;
+    setSearchState("error");
+    setErrorMessage(formatBrowseShellError(error));
+  }, []);
+  const showList = useCallback(
+    (response: BrowseShellSearchResponse<T>, whenEmpty: string, focus?: BrowseFocusZone) => {
+      setOptions(response.options);
+      setSelectedIndex(0);
+      setResultSubtitle(response.subtitle);
+      setEmptyMessage(whenEmpty);
+      setSearchState("ready");
+      setFocusZone(focus ?? (response.options.length > 0 ? "list" : "query"));
+    },
+    [],
   );
 
   const runSearch = useCallback(
@@ -591,20 +634,12 @@ export function BrowseShell<T>({
       const hasFilters = hasBrowseResultFilters(parsedQuery.filters);
       if (rawQuery.length === 0 || (trimmed.length === 0 && !hasFilters)) return;
 
-      const requestId = searchRequestGateRef.current.begin();
-      setSearchState("loading");
-      setFocusZone("query");
-      setErrorMessage(null);
-      setEmptyMessage(`Searching for “${rawQuery}”…`);
-      // Drop prior rows so the loading surface wins over a stale list.
-      setOptions([]);
-      setSelectedIndex(0);
-      setResultSubtitle("");
-      leaveCalendarSurface();
-
+      const isCurrent = beginList(`Searching for “${rawQuery}”…`);
+      lastListRef.current = { query: rawQuery };
+      setLastSearchedQuery(rawQuery);
       try {
         const response = await onSearch(rawQuery);
-        if (!mountedRef.current || !searchRequestGateRef.current.isCurrent(requestId)) return;
+        if (!isCurrent()) return;
         const processed = processBrowseSearchResults(response, parsedQuery);
         const activeBadges = [
           ...processed.upstreamFilterBadges.map((badge) => `upstream ${badge}`),
@@ -613,34 +648,31 @@ export function BrowseShell<T>({
         ];
         const filterSuffix = activeBadges.length > 0 ? `  ·  ${activeBadges.join(", ")}` : "";
 
-        setLastSearchedQuery(rawQuery);
+        // The box shows what was searched; the line beside it says why it changed.
+        const corrected = processed.options.length > 0 ? response.correctedTo : undefined;
+        if (corrected) setQuery(corrected);
+        setLastSearchedQuery(corrected ?? rawQuery);
         setResultFilter("");
         setFilterModeOpen(false);
-        addSearchQuery(rawQuery, mode);
-        setOptions(processed.options);
-        setSelectedIndex(0);
-        setResultSubtitle(`${response.subtitle}${filterSuffix}`);
-        setEmptyMessage(
+        addSearchQuery(corrected ?? rawQuery, mode);
+        showList(
+          {
+            ...response,
+            options: processed.options,
+            subtitle: corrected
+              ? `Nothing for “${rawQuery}”`
+              : `${response.subtitle}${filterSuffix}`,
+          },
           activeBadges.length > 0
             ? "No results matched those filters."
-            : (response.emptyMessage ?? "No results found."),
+            : (response.emptyMessage ?? UNKNOWN_CAUSE),
         );
         setSearchWarnings(response.warnings ?? []);
-        setSearchState("ready");
-        setFocusZone(processed.options.length > 0 ? "list" : "query");
       } catch (error) {
-        if (!mountedRef.current || !searchRequestGateRef.current.isCurrent(requestId)) return;
-        if (error instanceof Error && error.name === "AbortError") return;
-
-        setSearchState("error");
-        setOptions([]);
-        setSelectedIndex(0);
-        setFocusZone("query");
-        setErrorMessage(formatBrowseShellError(error));
-        setEmptyMessage("Search failed.");
+        if (isCurrent()) failList(error instanceof Error ? error : new Error(String(error)));
       }
     },
-    [mode, query, onSearch, leaveCalendarSurface, searchRequestGateRef],
+    [mode, query, onSearch, beginList, showList, failList, setQuery],
   );
 
   const clearStructuredFilterChip = useCallback(
@@ -665,39 +697,16 @@ export function BrowseShell<T>({
 
   const loadDiscovery = async () => {
     if (!onLoadDiscovery) return;
-
-    const requestId = searchRequestGateRef.current.begin();
+    const isCurrent = beginList("Loading trending…");
+    lastListRef.current = "trending";
     setQuery("");
     setLastSearchedQuery("");
-    setSearchState("loading");
-    setErrorMessage(null);
-    setEmptyMessage("Loading trending…");
-    setOptions([]);
-    setSelectedIndex(0);
-    setResultSubtitle("");
-    setSearchWarnings([]);
-    setFocusZone("query");
-    leaveCalendarSurface();
-
     try {
       const response = await onLoadDiscovery();
-      if (!mountedRef.current || !searchRequestGateRef.current.isCurrent(requestId)) return;
-
-      setOptions(response.options);
-      setSelectedIndex(0);
-      setResultSubtitle(response.subtitle);
-      setEmptyMessage(response.emptyMessage ?? "Trending is unavailable right now.");
-      setSearchState("ready");
-      setFocusZone(response.options.length > 0 ? "list" : "query");
+      if (isCurrent())
+        showList(response, response.emptyMessage ?? "Trending is unavailable right now.");
     } catch (error) {
-      if (!mountedRef.current || !searchRequestGateRef.current.isCurrent(requestId)) return;
-
-      setSearchState("error");
-      setOptions([]);
-      setSelectedIndex(0);
-      setFocusZone("query");
-      setErrorMessage(formatBrowseShellError(error));
-      setEmptyMessage("Trending failed.");
+      if (isCurrent()) failList(error instanceof Error ? error : new Error(String(error)));
     }
   };
   const loadRecommendations = async (startup = false) => {
@@ -706,80 +715,44 @@ export function BrowseShell<T>({
     const emptyLabel = startup
       ? firstRun.STARTUP_EMPTY_TITLE
       : "Recommendations are unavailable right now.";
-    const requestId = searchRequestGateRef.current.begin();
-    const isCurrent = () => mountedRef.current && searchRequestGateRef.current.isCurrent(requestId);
+    const isCurrent = beginList(loadingLabel);
+    lastListRef.current = startup ? "startup-picks" : "picks";
     setQuery("");
     setLastSearchedQuery("");
-    setSearchState("loading");
-    setErrorMessage(null);
-    setEmptyMessage(loadingLabel);
-    setOptions([]);
-    setSelectedIndex(0);
-    setResultSubtitle("");
-    setSearchWarnings([]);
-    setFocusZone("query");
-    leaveCalendarSurface();
+    const show = (response: BrowseShellSearchResponse<T>) =>
+      showList(
+        response,
+        startup ? emptyLabel : (response.emptyMessage ?? emptyLabel),
+        firstRun.picksFocusZone(response.options.length, startup),
+      );
 
     try {
       const response = await onLoadRecommendations(isCurrent);
       if (!isCurrent()) return;
-
       // Cold cache: stay on the loading surface until the network refresh lands.
-      // Warm cache: paint immediately, then soft-refresh in the background.
       if (response.options.length === 0 && response.revalidate) {
-        setResultSubtitle(response.subtitle);
-        setEmptyMessage(loadingLabel);
-        const nextResponse = await response.revalidate;
-        if (!isCurrent()) return;
-        setOptions(nextResponse.options);
-        setSelectedIndex(0);
-        setResultSubtitle(nextResponse.subtitle);
-        setEmptyMessage(startup ? emptyLabel : (nextResponse.emptyMessage ?? emptyLabel));
-        setSearchState("ready");
-        setFocusZone(firstRun.picksFocusZone(nextResponse.options.length, startup));
+        const fresh = await response.revalidate;
+        if (isCurrent()) show(fresh);
         return;
       }
-
-      setOptions(response.options);
-      setSelectedIndex(0);
-      setResultSubtitle(response.subtitle);
-      setEmptyMessage(startup ? emptyLabel : (response.emptyMessage ?? emptyLabel));
-      setSearchState("ready");
-      setFocusZone(firstRun.picksFocusZone(response.options.length, startup));
-
-      if (response.revalidate) {
-        void response.revalidate
-          .then((nextResponse) => {
-            if (!isCurrent()) return undefined;
-            setOptions(nextResponse.options);
-            setSelectedIndex(0);
-            setResultSubtitle(nextResponse.subtitle);
-            setEmptyMessage(nextResponse.emptyMessage ?? emptyLabel);
-            if (!startup) setFocusZone(nextResponse.options.length > 0 ? "list" : "query");
-            return undefined;
-          })
-          .catch(() => {
-            // keep current recommendation results; background revalidation is best-effort
-            return undefined;
-          });
-      }
+      // Warm cache: paint now, refresh behind it. A failed refresh keeps the list.
+      show(response);
+      void response.revalidate?.then(
+        (fresh) => (isCurrent() ? show(fresh) : undefined),
+        () => undefined,
+      );
     } catch (error) {
-      if (!isCurrent()) return;
-
-      setSearchState("error");
-      setOptions([]);
-      setSelectedIndex(0);
-      setFocusZone("query");
-      setErrorMessage(formatBrowseShellError(error));
-      setEmptyMessage("Recommendations failed.");
+      if (isCurrent()) failList(error instanceof Error ? error : new Error(String(error)));
     }
   };
   // Startup picks are mounted, not awaited: the field is live while they load.
   // The ref holds the first render's loader, so the effect runs once, at mount.
-  const startupPicksRef = useRef(startupPicks ? loadRecommendations : null);
+  const onOpenRef = useRef(
+    startupPicks ? () => loadRecommendations(true) : searchOnOpen ? () => runSearch() : null,
+  );
   useEffect(() => {
-    void startupPicksRef.current?.(true);
-    startupPicksRef.current = null;
+    void onOpenRef.current?.();
+    onOpenRef.current = null;
   }, []);
 
   const closeDetails = useCallback(() => {
@@ -1182,82 +1155,10 @@ export function BrowseShell<T>({
     !viewport.ultraCompact &&
     (filterModeOpen || resultFilter.length > 0);
 
-  // ── Type-ahead suggestion band ───────────────────────────────────────────
-  // Anchored under the query field: local rows score instantly, the fast
-  // catalog lane answers after a debounce, and stale responses can never
-  // overwrite a newer keystroke (request gate + abort in the hook).
-  const suggestionBandVisible = shouldShowSuggestionBand({
-    query,
-    submittedQuery: lastSearchedQuery,
-    commandMode,
-    calendarView: isCalendarView,
-    ultraCompact: viewport.ultraCompact,
-    overlayActive: details !== null,
-    searching: searchState === "loading",
-    dismissedForQuery: suggestionDismissedQuery,
-  });
-
-  useEffect(() => {
-    if (suggestionBandVisible) void refreshSearchHistory(mode);
-  }, [suggestionBandVisible, mode]);
-
-  const { suggestions: catalogSuggestions, pending: suggestionsPending } = useSearchSuggestions<T>({
-    query,
-    enabled: suggestionBandVisible,
-    scopeKey: `${mode}:${provider}`,
-    onSuggest,
-    debounceMs: resolveSuggestionDebounceMs(suggestionDebounceMs),
-  });
-
-  const localSuggestionCorpus = useMemo<readonly SearchSuggestion<T>[]>(() => {
-    if (!suggestionBandVisible) return [];
-    const history = getSearchHistory(mode).map((entry, index): SearchSuggestion<T> => ({
-      id: `history:${index}:${entry}`,
-      title: entry,
-      source: "query-history",
-      commitQuery: entry,
-      // History order IS recency — index 0 is the freshest search.
-      recencyMs: -index,
-    }));
-    try {
-      return [...history, ...(loadLocalSuggestions?.() ?? [])];
-    } catch {
-      return history;
-    }
-    // The corpus is a snapshot per band-open, not per keystroke — re-reading
-    // SQLite on every character is wasted work the scorer never sees.
-    // oxlint-disable-next-line react/memo-dependencies, react-hooks/exhaustive-deps -- the corpus is a snapshot per band-open; historyRevision refreshes it
-  }, [suggestionBandVisible, loadLocalSuggestions, historyRevision, mode]);
-
-  const suggestionBandModel = useMemo(
-    () =>
-      buildSuggestionBand<T>({
-        query,
-        local: localSuggestionCorpus,
-        remote: catalogSuggestions,
-        remotePending: suggestionsPending,
-      }),
-    [query, localSuggestionCorpus, catalogSuggestions, suggestionsPending],
-  );
-
-  const boundedSuggestionIndex =
-    suggestionIndex < 0
-      ? -1
-      : Math.min(suggestionIndex, Math.max(0, suggestionBandModel.items.length - 1));
-
-  const suggestionGhost = useMemo(() => {
-    if (!suggestionBandVisible) return undefined;
-    const top = suggestionBandModel.items[0]?.suggestion;
-    if (!top) return undefined;
-    const suffix = ghostCompletionSuffix(query, top.title);
-    if (!suffix) return undefined;
-    return { suffix, full: top.commitQuery ?? top.title };
-  }, [suggestionBandVisible, suggestionBandModel, query]);
-
   const commitSuggestion = useCallback(
     (entry: ScoredSuggestion<T>) => {
       const suggestion = entry.suggestion;
-      setSuggestionIndex(-1);
+      resetBand();
       if (suggestion.value !== undefined) {
         // Title row — identical to Enter on the matching results-list row.
         onSubmit(suggestion.value);
@@ -1265,10 +1166,9 @@ export function BrowseShell<T>({
       }
       const nextQuery = suggestion.commitQuery ?? suggestion.title;
       setQuery(nextQuery);
-      setHistoryIndex(-1);
       void runSearch(nextQuery);
     },
-    [onSubmit, runSearch, setQuery],
+    [onSubmit, runSearch, setQuery, resetBand],
   );
 
   // Never strand focus on a list that has emptied — hand focus back to query.
@@ -1457,8 +1357,8 @@ export function BrowseShell<T>({
   const calendarEmptyModeLabel =
     calendarTypeTab === "All" ? "calendar" : calendarTypeTab.toLowerCase();
   const suggestionMaxRows = Math.max(5, Math.min(10, viewport.rows - 14));
-  const suggestionRows = suggestionBandVisible
-    ? getSuggestionBandRowCount(suggestionBandModel, suggestionMaxRows)
+  const suggestionRows = band.visible
+    ? getSuggestionBandRowCount(band.model, suggestionMaxRows) + 1
     : 0;
   const chipsShown = structuredFilterChips.length > 0;
   // Search line, lanes, the gaps around the body, and the key row.
@@ -1638,6 +1538,32 @@ export function BrowseShell<T>({
     setFocusZone("query");
     updateQuery(typedBeforePaint.current);
   };
+  /** Tab takes the words along: a miss in one lane is often a hit in the next. */
+  const laneCarry = (): BrowseLaneCarry | undefined => {
+    const words = query.trim();
+    return words ? { query: words, run: !queryDirty && searchState !== "idle" } : undefined;
+  };
+  const noMatch =
+    searchState === "ready" && displayOptions.length === 0 && lastSearchedQuery.length > 0;
+  const nextSteps =
+    queryDirty || calendarSurface
+      ? NO_STEPS
+      : noMatch && options.length === 0
+        ? noResultsSteps(mode, OUTAGE.test(emptyMessage))
+        : searchState === "error"
+          ? failedSteps(!offlineMode.active)
+          : NO_STEPS;
+  const runNextStep = (step: BrowseNextStep | undefined) => {
+    if (step?.id === "retry") {
+      const last = lastListRef.current;
+      if (typeof last === "object") void runSearch(last.query);
+      else if (last === "trending") void loadDiscovery();
+      else void loadRecommendations(last === "startup-picks");
+    }
+    if (step?.id === "popular") void loadDiscovery();
+    if (step?.id === "lane")
+      onResolve(`${step.lane}-mode`, undefined, { query: lastSearchedQuery, run: true });
+  };
   /** The calendar moves its cursor ahead of React during a burst of arrows. */
   const calendarTarget = () => calendarKeyboardCursorRef.current.option ?? selectedOption;
 
@@ -1762,19 +1688,17 @@ export function BrowseShell<T>({
     // the current draft before the usual ladder resumes. Because this only runs
     // in the query zone, the field's own Enter→submit below still owns a plain
     // Enter — the band only swallows it when a row is highlighted.
-    if (suggestionBandVisible && isBrowseQueryFocused(focusZone)) {
-      const highlightedSuggestion =
-        boundedSuggestionIndex >= 0 ? suggestionBandModel.items[boundedSuggestionIndex] : undefined;
+    if (band.visible && isBrowseQueryFocused(focusZone)) {
+      const highlightedSuggestion = band.index >= 0 ? band.model.items[band.index] : undefined;
 
       if (key.escape) {
-        setSuggestionDismissedQuery(query);
-        setSuggestionIndex(-1);
+        band.dismiss();
         return;
       }
       // Tab accepts the ghost completion at end-of-line (→ is handled through
       // the field's ignoreInput). Otherwise Tab keeps toggling modes.
-      if (key.tab && !key.shift && suggestionGhost && queryCursorRef.current >= query.length) {
-        setQuery(suggestionGhost.full);
+      if (key.tab && !key.shift && band.ghost && queryCursorRef.current >= query.length) {
+        setQuery(band.ghost.full);
         return;
       }
       // Details on the highlighted suggestion ride the same chords the results
@@ -1795,17 +1719,27 @@ export function BrowseShell<T>({
         commitSuggestion(highlightedSuggestion);
         return;
       }
-      if (key.downArrow && suggestionBandModel.items.length > 0) {
-        if (boundedSuggestionIndex < suggestionBandModel.items.length - 1) {
-          setSuggestionIndex(boundedSuggestionIndex + 1);
+      if (key.downArrow && band.model.items.length > 0) {
+        if (band.index < band.model.items.length - 1) {
+          band.setIndex(band.index + 1);
           return;
         }
         // Bottom edge: leave the band and let the normal ↓ path continue
         // (results → arrow-down, empty → idle rows / query history).
-        setSuggestionIndex(-1);
+        band.setIndex(-1);
       }
-      if (key.upArrow && boundedSuggestionIndex >= 0) {
-        setSuggestionIndex(boundedSuggestionIndex - 1);
+      if (key.upArrow && band.index >= 0) {
+        if (band.recent && band.index === 0) band.dismiss();
+        else band.setIndex(band.index - 1);
+        return;
+      }
+    }
+
+    if (nextSteps.length > 0) {
+      if (key.return && !key.shift) return runNextStep(nextSteps[nextStep]);
+      if (key.leftArrow || key.rightArrow) {
+        const step = key.leftArrow ? -1 : 1;
+        setNextStep((nextStep + step + nextSteps.length) % nextSteps.length);
         return;
       }
     }
@@ -1864,7 +1798,7 @@ export function BrowseShell<T>({
     if (key.tab) {
       // Tab forward, Shift+Tab back — the same pairing the calendar type tabs
       // use, so a three-mode cycle never has to be walked the long way round.
-      onResolve(key.shift ? "toggle-mode-reverse" : "toggle-mode");
+      onResolve(key.shift ? "toggle-mode-reverse" : "toggle-mode", undefined, laneCarry());
       return;
     }
 
@@ -1988,34 +1922,10 @@ export function BrowseShell<T>({
       return;
     }
 
-    if (key.upArrow && options.length === 0) {
-      const history = getSearchHistory(mode);
-      if (history.length === 0) return;
-      const nextIndex = historyIndex + 1;
-      if (nextIndex >= history.length) return;
-      if (historyIndex === -1) setDraftQuery(query);
-      setHistoryIndex(nextIndex);
-      setQuery(history[nextIndex] ?? "");
-      return;
-    }
-
-    if (key.downArrow && options.length === 0) {
-      if (historyIndex <= 0) {
-        setHistoryIndex(-1);
-        setQuery(draftQuery);
-        return;
-      }
-      const history = getSearchHistory(mode);
-      const nextIndex = historyIndex - 1;
-      setHistoryIndex(nextIndex);
-      setQuery(history[nextIndex] ?? "");
-      return;
-    }
+    if (key.upArrow && query.length === 0) band.openRecent();
   });
 
-  const suggesting = suggestionRows > 0;
-  const noMatch =
-    searchState === "ready" && displayOptions.length === 0 && lastSearchedQuery.length > 0;
+  const suggesting = suggestionRows > 1;
   const stage: BrowseStage = details
     ? {
         kind: "details",
@@ -2247,7 +2157,7 @@ export function BrowseShell<T>({
         active={pointerActive}
         onSelect={(lane) => {
           const picked = LANES.find((candidate) => candidate.id === lane);
-          if (picked && picked.id !== mode) onResolve(`${picked.id}-mode`);
+          if (picked && picked.id !== mode) onResolve(`${picked.id}-mode`, undefined, laneCarry());
         }}
       />
       {resultStatus.primary && stageWidth >= 72 ? (
@@ -2332,32 +2242,31 @@ export function BrowseShell<T>({
       />
     </Box>
   ) : searchState === "error" ? (
-    <Box flexDirection="column">
-      <Text bold color={palette.text}>
-        Search failed
-      </Text>
-      <Text color={palette.dangerText}>
-        {sanitizeTerminalText(errorMessage ?? "Something went wrong while loading results.")}
-      </Text>
+    <StageEmpty
+      title={sanitizeTerminalText(errorMessage ?? "Something went wrong.")}
+      steps={nextSteps}
+      selected={nextStep}
+      active={pointerActive}
+      onRun={runNextStep}
+    >
       <CompanionHost moment={emptyMoment("error")} rows={3} marginTop={1} />
-    </Box>
+    </StageEmpty>
   ) : searchState === "ready" ? (
-    <Box flexDirection="column">
-      <Text bold color={palette.text}>
-        {noMatch
+    <StageEmpty
+      title={
+        noMatch
           ? firstRun.noResultsTitle(sanitizeTerminalText(lastSearchedQuery), mode)
-          : emptyMessage}
-      </Text>
-      <Text color={palette.muted}>
-        {/* The message names the cause when we know one: an outage is not a typo. */}
-        {noMatch
-          ? emptyMessage && emptyMessage !== UNKNOWN_CAUSE
-            ? emptyMessage
-            : "Try fewer words."
-          : (firstRun.browseEmptyDetail(emptyMessage) ?? "")}
-      </Text>
+          : emptyMessage
+      }
+      // The message names the cause when we know one: an outage is not a typo.
+      detail={noMatch ? emptyMessage : firstRun.browseEmptyDetail(emptyMessage)}
+      steps={nextSteps}
+      selected={nextStep}
+      active={pointerActive}
+      onRun={runNextStep}
+    >
       <CompanionHost moment={emptyMoment("no-results")} rows={4} marginTop={1} />
-    </Box>
+    </StageEmpty>
   ) : null;
 
   return (
@@ -2400,12 +2309,10 @@ export function BrowseShell<T>({
               placeholder={plainPlaceholder(
                 offlineMode.active
                   ? "Search downloads"
-                  : opening
-                    ? OPEN_EXAMPLES[mode]
-                    : placeholder,
+                  : `${opening ? OPEN_EXAMPLES[mode] : placeholder}${band.hasRecent && !band.visible ? "   ↑ recent" : ""}`,
               )}
               focus={!commandMode && !details && !resultFilterFocused && !listFocused}
-              ghostSuffix={suggestionGhost?.suffix}
+              ghostSuffix={band.ghost?.suffix}
               cursorRef={queryCursorRef}
               maxWidth={stageWidth - 16}
               onRedraw={clearShellScreen}
@@ -2439,14 +2346,18 @@ export function BrowseShell<T>({
                 // this field and the shell handler. While a band row is
                 // highlighted the parent owns Enter; the field must not also
                 // submit the raw draft as a second, competing search.
-                if (key.return && suggestionBandVisible && boundedSuggestionIndex >= 0) {
+                if (key.return && band.visible && band.index >= 0) {
+                  return true;
+                }
+                // The buttons under an empty list take Enter and ← →.
+                if (nextSteps.length > 0 && (key.return || key.leftArrow || key.rightArrow)) {
                   return true;
                 }
                 // Band open: → at end-of-line accepts the ghost completion
                 // instead of the editor's no-op cursor move. (Tab is reserved
                 // by the parent handler, which owns the mode toggle.)
-                if (key.rightArrow && suggestionGhost && queryCursorRef.current >= query.length) {
-                  setQuery(suggestionGhost.full);
+                if (key.rightArrow && band.ghost && queryCursorRef.current >= query.length) {
+                  setQuery(band.ghost.full);
                   return true;
                 }
                 return false;
@@ -2465,12 +2376,17 @@ export function BrowseShell<T>({
       {commandMode || details ? null : (
         <>
           {suggesting ? (
-            <SearchSuggestionBand
-              model={suggestionBandModel}
-              maxRows={suggestionMaxRows}
-              selectedIndex={boundedSuggestionIndex}
-              width={stageWidth}
-            />
+            <Box marginTop={1} flexShrink={0}>
+              <SearchSuggestionBand
+                model={band.model}
+                maxRows={suggestionMaxRows}
+                selectedIndex={band.index}
+                width={stageWidth}
+                active={pointerActive}
+                onHover={band.setIndex}
+                onPick={commitSuggestion}
+              />
+            </Box>
           ) : null}
           {onHome && !opening ? null : lanes}
           {showResultFilterBar ? (

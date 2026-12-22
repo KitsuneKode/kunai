@@ -152,6 +152,8 @@ const ALLOWED_APP_SHELL_IMPORTS_BY_FILE = new Map<string, readonly string[]>([
   // DEBT (2026-07-21): browse filtering/projection helpers and their types are
   // shell-owned but consumed by app/search. Type-only for the two `types` edges.
   ["apps/cli/src/app/search/browse-local-filter-facts.ts", ["@/app-shell/types"]],
+  // Type-only; moved out of SearchPhase.
+  ["apps/cli/src/app/search/browse-lists.ts", ["@/app-shell/types"]],
   [
     "apps/cli/src/app/search/browse-initial-results.ts",
     ["@/app-shell/browse-filters", "@/app-shell/types"],

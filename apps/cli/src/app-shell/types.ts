@@ -435,6 +435,8 @@ export type BrowseShellSearchResponse<T> = {
   unsupportedFilterBadges?: readonly string[];
   /** Calm parser corrections/warnings surfaced in the shell (e.g. type:anime alias). */
   warnings?: readonly string[];
+  /** The title searched instead of a misspelled one that found nothing. */
+  correctedTo?: string;
   revalidate?: Promise<BrowseShellSearchResponse<T>>;
 };
 
@@ -460,9 +462,18 @@ export type ShellPickerOption<T> = {
   historyProgress?: { readonly percentage: number; readonly completed: boolean };
 };
 
+/** What was typed, taken along to another lane; `run` when it had been searched. */
+export type BrowseLaneCarry = { readonly query: string; readonly run: boolean };
+
 export type BrowseShellResult<T> =
   | { type: "selected"; value: T }
-  | { type: "action"; action: ShellAction; value?: T }
+  | {
+      type: "action";
+      action: ShellAction;
+      value?: T;
+      /** The words in the search box, for an action that changes lane. */
+      carry?: BrowseLaneCarry;
+    }
   /**
    * Leave the browse surface and start playing this exact title/episode.
    *

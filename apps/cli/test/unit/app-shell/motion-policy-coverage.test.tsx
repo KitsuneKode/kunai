@@ -98,6 +98,10 @@ const NON_ANIMATION_INTERVAL_FILES: ReadonlyMap<string, string> = new Map([
   ["apps/cli/src/app-shell/sixel-overlay.ts", "flush a queued sixel paint after Ink's frame"],
   ["apps/cli/src/app-shell/settings/SettingsShell.tsx", "debounce settings draft persistence"],
   ["apps/cli/src/app-shell/root-overlay-shell.tsx", "clear a transient overlay status line"],
+  [
+    "apps/cli/src/app-shell/root-content-state.ts",
+    "let go of the finished screen when no other follows",
+  ],
 ]);
 
 const ANIMATION_SIGNAL_REGEX =
