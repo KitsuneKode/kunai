@@ -60,7 +60,7 @@ interface GenerationEntry<T> {
 // (clearTmdbSessionCache) drops them and a late answer cannot overwrite a newer one.
 const epCache = new Map<string, GenerationEntry<EpisodeInfo[]>>();
 const seasonCache = new Map<string, GenerationEntry<SeasonSummary[]>>();
-const showLanguageCache = new Map<string, string>();
+const originalLanguageCache = new Map<string, string>();
 
 function readCurrent<T>(map: Map<string, GenerationEntry<T>>, key: string): T | undefined {
   const entry = map.get(key);
@@ -79,7 +79,7 @@ function setBounded<K, V>(map: Map<K, V>, key: K, value: V, max = MAX_TMDB_CACHE
 export function clearTmdbMemoryCachesForTest(): void {
   epCache.clear();
   seasonCache.clear();
-  showLanguageCache.clear();
+  originalLanguageCache.clear();
 }
 
 function mapTmdbEpisodeRows(rows: readonly Record<string, unknown>[]): EpisodeInfo[] {
@@ -99,13 +99,20 @@ function mapTmdbEpisodeRows(rows: readonly Record<string, unknown>[]): EpisodeIn
   });
 }
 
-async function resolveShowOriginalLanguage(tmdbId: string): Promise<string | null> {
-  const cached = showLanguageCache.get(tmdbId);
+/** The two-letter language a film or series was made in; null when the catalog cannot say. */
+export async function resolveOriginalLanguage(
+  kind: "movie" | "tv",
+  tmdbId: string,
+): Promise<string | null> {
+  const key = `${kind}:${tmdbId}`;
+  const cached = originalLanguageCache.get(key);
   if (cached !== undefined) return cached || null;
   try {
-    const data = await fetchTmdbJsonCached(`/tv/${tmdbId}?language=en-US`);
-    const language = readString(readRecord(data).original_language);
-    setBounded(showLanguageCache, tmdbId, language);
+    const data = await fetchTmdbJsonCached(`/${kind}/${tmdbId}?language=en-US`);
+    const code = readString(readRecord(data).original_language);
+    // The catalog's own code for Cantonese, which no player knows.
+    const language = code === "cn" ? "zh" : code;
+    setBounded(originalLanguageCache, key, language);
     return language || null;
   } catch {
     // Transient failure must not poison the session permanently with an empty sentinel
@@ -126,7 +133,7 @@ async function enrichEpisodesWithOriginalLanguage(
   ).length;
   if (needsName === 0 && needsOverview === 0) return [...episodes];
 
-  const language = await resolveShowOriginalLanguage(tmdbId);
+  const language = await resolveOriginalLanguage("tv", tmdbId);
   if (!language || language === "en") return [...episodes];
 
   try {
