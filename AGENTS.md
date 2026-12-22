@@ -1,49 +1,60 @@
 # Kunai
 
-Terminal-first Bun CLI that resolves direct video streams (anime, movies, TV series, YouTube) and hands them off to `mpv`. `CLAUDE.md` is a symlink to this file — edit this one.
+Terminal-first Bun CLI that finds direct video streams (anime, series, movies, YouTube) and plays them in `mpv`. TypeScript, Ink, SQLite, Turborepo. `CLAUDE.md` is a symlink to this file.
 
-Code is the source of truth. Route through [.docs/feature-map.md](.docs/feature-map.md) before grepping, and read only the 1–2 deep docs relevant to your change (full index: [.docs/README.md](.docs/README.md)).
+## Project map
 
-## Commands
+- `apps/cli` - the CLI: `domain/` rules, `services/` and `infra/` I/O, `app/` flows, `app-shell/` Ink UI
+- `apps/docs` - public site, with its content in `docs/`
+- `packages/providers` - stream sources; `packages/storage` - user paths and SQLite
+- `.docs/` - current internal docs; `.plans/` - unfinished work; `.archive/` - history, never cite it
+
+To find the files behind a feature, search [.docs/feature-map.md](.docs/feature-map.md) for its name. It is long, so don't read it whole.
+
+## Never
+
+- Touch the real user profile. Run the app by hand with `KUNAI_CONFIG_DIR` set, or `storageRootEnv` in a harness.
+- Run raw `bun test`. `bun run test` isolates the profile.
+- Turn analytics on without an explicit keystroke from the user. A skip or default must not create an `installId`.
+- Report a stream you did not probe with `verifyCandidateStream`.
+- Delete a branch, worktree or stash before `bun run wip:audit` and `bun run wip:backup`.
+
+<important if="you need to run, build, test, lint or format">
 
 ```sh
-bun run dev                       # interactive shell (-S "Dune", -i 438631 -t movie, -a, --debug)
-bun run dev:relay                 # local metadata-only relay server
-bun run typecheck                 # TS 7 typecheck across all workspaces (turbo-cached)
-bun run lint                      # oxlint across workspaces + root scripts
-bun run fmt                       # oxfmt across workspaces + root
-bun run test                      # never run raw `bun test` — preload isolates user profile
-bun run build                     # npm bundle + host binary (catches build-only errors)
-bun run verify:doc-paths          # run when editing AGENTS.md or .docs/
-bun run wip:audit                 # run before deleting branches, worktrees, or stashes (then wip:backup)
+bun run dev              # run the app (-S "Dune", -i 438631 -t movie, -a for anime, --debug)
+bun run dev:relay        # local relay server
+bun run typecheck        # also: lint, fmt
+bun run test             # everything; test:cli:file <paths> for chosen CLI tests
+bun run build            # finds errors the typecheck misses
+bun run verify:doc-paths # after editing this file or .docs/
+bun run wip:audit        # work that exists only here; wip:backup saves it
 ```
 
-Use `--force` (`bunx turbo run typecheck lint test --force`) or per-package runs before claiming a release-grade green gate. Tests must never rely on real sleeps or hardcoded dates.
-
-## Four Hard Hazards
-
-1. **Never touch the real user profile.** Tests run under preload isolation; standalone harnesses must use `storageRootEnv` or `KUNAI_CONFIG_DIR`.
-2. **Never enable analytics without an explicit user keystroke.** Skips, defaults, or non-interactive paths must never create `installId` or send events ([.docs/analytics-privacy-contract.md](.docs/analytics-privacy-contract.md)).
-3. **Never ship a shared relay URL.** `providerRelay.baseUrl` stays empty by default — published binaries are immutable.
-4. **Never report a stream you did not probe.** Every direct provider stream must pass `verifyCandidateStream` (`packages/providers/test/provider-resolve-gate-coverage.test.ts`).
-
-## Architecture Invariants
-
-- **Layering** (enforced by `apps/cli/test/unit/architecture/boundary-imports.test.ts`): `domain/` never imports `app`/`app-shell`/`services`; `infra/` and `services/` never import `app`/`app-shell`; `app-shell/` never imports provider/player runtime; only the shell imports `ink`; `apps/cli/src/main.ts` and `apps/mobile/src/entry.ts` never cross-import. Map: [.docs/runtime-boundary-map.md](.docs/runtime-boundary-map.md).
-- **Providers:** Live production providers are strictly what `loadProductionProviderModules()` returns in `apps/cli/src/container/bootstrap-providers.ts`. Episodes are 1-based in UI; `isAnimeProvider: true` selects anime mode; relay (`packages/relay`, `apps/relay-server`) is metadata-only.
-- **No silent no-ops:** Every added flag, setting, or capability must have a real consumer, reverse state (enable/disable), and coverage across applicable entry points, anime+TMDB lanes, and Linux/macOS/Windows.
-- **User paths:** Always resolve via `getKunaiPaths()` in `packages/storage/src/paths.ts` — never hardcode `~/.config`. SQLite (`kunai-data.sqlite`, `kunai-cache.sqlite`) owns history and cache.
-
-<important if="editing Bun file/process paths or compiled binary assets">
-Prefer Bun APIs (`Bun.spawn`, `Bun.which`, `Bun.file`/`Bun.write`, `writeAtomicJson` in `apps/cli/src/infra/fs/atomic-write.ts`). Keep Node `fs` for atomic replace, append, and mpv socket probes. Embedded binary assets resolve to `/$bunfs/...` (`Bun.write` handles them; Node `fs.copyFile` does not). Keep `setTimeout` (not `Bun.sleep`) for cancellable mpv IPC deadlines.
+Results are cached. Before calling a release green, run `bunx turbo run typecheck lint test --force`.
 </important>
 
-<important if="touching AllManga crypto or provider playback">
-`packages/providers/src/allmanga/api-client.ts` and `crypto.ts` track the live upstream mkissa chunk (monthly rotations). Run `bun run test:live:allmanga-crypto` and follow [.docs/provider-dossiers/allmanga.md](.docs/provider-dossiers/allmanga.md).
+<important if="you are adding a flag, setting or capability">
+
+Wire it to code that reads it, and make it possible to turn off again. Cover every entry point it applies to, both anime and TMDB titles, and Linux, macOS and Windows.
 </important>
 
-<important if="editing analytics, docs, or filing audit issues">
-- Analytics changes: read [.docs/analytics-privacy-contract.md](.docs/analytics-privacy-contract.md) (gated by `analytics-*` architecture tests).
-- Docs authority: `.docs/` (current), `.plans/` (unfinished intent, indexed by `.plans/roadmap.md`), `.reference/` (live reference, never imported), `.archive/` (no authority — never cite), `docs/` (public site in `apps/docs`).
-- Issues & audits: read [.docs/agents/audit-findings-bar.md](.docs/agents/audit-findings-bar.md) before filing or acting on audit findings.
+<important if="you are adding or changing a provider">
+
+- The live providers are exactly what `loadProductionProviderModules()` returns in `apps/cli/src/container/bootstrap-providers.ts`.
+- Episodes count from 1 in the UI. `isAnimeProvider: true` selects anime mode.
+- The relay carries metadata only, and its URL stays empty by default: a published binary can't be changed.
+- AllManga keys rotate about monthly. Run `bun run test:live:allmanga-crypto` and follow [.docs/provider-dossiers/allmanga.md](.docs/provider-dossiers/allmanga.md).
 </important>
+
+<important if="you are reading or writing user files, or assets inside the compiled binary">
+
+- Get user paths from `getKunaiPaths()` in `packages/storage/src/paths.ts`.
+- Embedded assets live under `/$bunfs/`. `Bun.write` can copy them; Node's `fs.copyFile` can't.
+</important>
+
+Read first, only when it applies:
+
+- Moving code between layers: [.docs/runtime-boundary-map.md](.docs/runtime-boundary-map.md)
+- Analytics or the consent question: [.docs/analytics-privacy-contract.md](.docs/analytics-privacy-contract.md)
+- Filing or acting on an audit finding: [.docs/agents/audit-findings-bar.md](.docs/agents/audit-findings-bar.md)
