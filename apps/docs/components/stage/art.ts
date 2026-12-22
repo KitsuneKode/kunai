@@ -113,7 +113,7 @@ const TITLES: readonly StageTitle[] = [
   },
 ];
 
-type Shape = "wide" | "tall";
+type Crop = "wide" | "tall";
 type Options = {
   readonly letter?: boolean | undefined;
   /** Moves the view inside a wider picture, so one picture gives many episode stills. */
@@ -129,22 +129,22 @@ const by: Readonly<Record<string, StageTitle>> = Object.fromEntries(
 );
 
 /** `door` is a small crop for the three tiles on the docs page. */
-export const stagePicture = (id: string, shape: Shape | "door") => `/stage/${id}-${shape}.webp`;
+export const stagePicture = (id: string, crop: Crop | "door") => `/stage/${id}-${crop}.webp`;
 
 /** Fetches every picture, calling back as each title is ready to draw. */
 function load(onReady: (id: string) => void): void {
   for (const { id } of TITLES) {
     let waiting = 2;
-    for (const shape of ["wide", "tall"] satisfies Shape[]) {
+    for (const crop of ["wide", "tall"] satisfies Crop[]) {
       const image = new Image();
       image.addEventListener("load", () => {
-        pictures.set(`${id}-${shape}`, image);
+        pictures.set(`${id}-${crop}`, image);
         waiting -= 1;
         if (waiting > 0) return;
         cache.clear();
         onReady(id);
       });
-      image.src = stagePicture(id, shape);
+      image.src = stagePicture(id, crop);
     }
   }
 }

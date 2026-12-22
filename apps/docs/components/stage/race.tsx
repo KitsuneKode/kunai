@@ -26,6 +26,7 @@ export function Race({ sources }: { readonly sources: readonly string[] }) {
           <li
             key={run.reach}
             data-end={run.ends === "Plays" ? "won" : run.ends === "No stream" ? "failed" : "late"}
+            // SAFETY: a custom property is valid CSS; React's style type does not list them.
             style={{ "--reach": run.reach } as CSSProperties}
           >
             <span>{sources[index]}</span>
