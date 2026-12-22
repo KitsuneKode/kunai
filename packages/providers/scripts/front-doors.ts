@@ -3,7 +3,7 @@
 // because the app never reads it. A source without one does not typecheck.
 import type { ProductionProviderId } from "../src/roster";
 
-export const FRONT_DOORS: Readonly<Record<ProductionProviderId, string>> = {
+export const FRONT_DOORS = {
   vidlink: "https://vidlink.pro",
   vidrock: "https://vidrock.net",
   rivestream: "https://www.rivestream.app",
@@ -22,4 +22,4 @@ export const FRONT_DOORS: Readonly<Record<ProductionProviderId, string>> = {
   animeparadise: "https://api.animeparadise.moe",
   allanime: "https://api.allanime.day",
   youtube: "https://www.youtube.com",
-};
+} as const satisfies Readonly<Record<ProductionProviderId, string>>;
