@@ -53,7 +53,7 @@ export default function PrivacyPage() {
       id="content"
       className="kunai-home relative mx-auto flex w-full max-w-5xl flex-1 flex-col gap-10 px-6 py-14 md:px-10"
     >
-      <header className="border-fd-border flex flex-col gap-4 border-b pb-8">
+      <header className="border-fd-border flex flex-col gap-4">
         <h1 className="kunai-display-title max-w-none text-4xl md:text-5xl">Privacy policy</h1>
         <p className="text-fd-muted-foreground max-w-3xl text-base leading-7">
           Kunai is a hobby open-source project. Nobody here wants to know what you watch, and it is

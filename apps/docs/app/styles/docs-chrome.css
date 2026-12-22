@@ -8,6 +8,13 @@
 @media (min-width: 768px) {
   #nd-docs-layout {
     --fd-sidebar-width: 18rem;
+    --fd-toc-width: 0px;
+  }
+}
+
+/* The list of headings is a column only from here; below, it is a menu above the page. */
+@media (min-width: 1280px) {
+  #nd-docs-layout {
     --fd-toc-width: 17rem;
   }
 }
@@ -73,7 +80,8 @@
 /* Page title hierarchy */
 #nd-docs-layout h1 {
   font-family: var(--font-display), var(--font-sans), sans-serif;
-  font-size: var(--kunai-text-display);
+  /* Long single words, such as "Documentation", must fit a 320 px phone. */
+  font-size: min(var(--kunai-text-display), 11vw);
   font-weight: var(--kunai-weight-display);
   line-height: var(--kunai-leading-tight);
   letter-spacing: -0.01em;

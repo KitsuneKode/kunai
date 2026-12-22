@@ -13,9 +13,8 @@ export const metadata: Metadata = buildPageMetadata({
   title: "Kunai usage analytics: public install pulse by version and OS",
   absoluteTitle: true,
   description:
-    "Kunai’s public usage pulse: aggregate install counts by version, OS, and architecture, the exact opt-in ping payload, and the privacy limits that bound it.",
-  socialDescription:
-    "Public aggregate counts only: never titles, queries, or install UUIDs on this page.",
+    "How many people use Kunai, by day, version and system. Counted only when someone says yes, with the exact message it sends and what it never includes.",
+  socialDescription: "Totals only. Never what anyone watched or searched for.",
   noindex: true,
   path: "/analytics",
 });
