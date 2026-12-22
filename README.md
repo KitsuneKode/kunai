@@ -80,9 +80,11 @@ winget install --id mpv-player.mpv-CI.MSVC -e    # Windows
 ```
 
 YouTube and downloads also need [yt-dlp](https://github.com/yt-dlp/yt-dlp#installation).
-The [platform guide](https://kunai.kitsunekode.in/docs/users/platforms) covers WSL,
-Alpine and terminal pictures. Android in Termux is
-[experimental](https://kunai.kitsunekode.in/docs/users/mobile-preview).
+There are short guides for [Windows](https://kunai.kitsunekode.in/docs/users/windows),
+[macOS](https://kunai.kitsunekode.in/docs/users/macos) and
+[Linux](https://kunai.kitsunekode.in/docs/users/linux). The
+[platform guide](https://kunai.kitsunekode.in/docs/users/platforms) covers WSL and terminal pictures. Android in Termux is
+[experimental](https://kunai.kitsunekode.in/docs/users/android).
 
 ### Verify
 
@@ -148,9 +150,16 @@ Streaming sites change often. The most useful thing you can send is
 Code and guide fixes are welcome too: start with [CONTRIBUTING.md](CONTRIBUTING.md).
 If Kunai is part of your evenings, you can [sponsor it](https://kunai.kitsunekode.in/support).
 
+<!-- sponsors:start -->
+
+No company sponsors Kunai yet. [Your logo could be here](https://kunai.kitsunekode.in/support).
+
+<!-- sponsors:end -->
+
 Built on [mpv](https://mpv.io), [yt-dlp](https://github.com/yt-dlp/yt-dlp),
 [AniSkip](https://aniskip.com) and [VLC](https://www.videolan.org/vlc/), after the
-example of [ani-cli](https://github.com/pystardust/ani-cli). Written with Bun,
+example of [ani-cli](https://github.com/pystardust/ani-cli)
+([how they compare](https://kunai.kitsunekode.in/docs/users/kunai-and-ani-cli)). Written with Bun,
 TypeScript and Ink. [MIT licensed](LICENSE).
 
 ## Disclaimer
