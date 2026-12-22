@@ -158,7 +158,7 @@ test("the machine check replaces what the session believed", async () => {
   const { value } = container({ snapshot: WITHOUT_MPV });
   const done = openMachineCheck(value, probeOf(READY_MACHINE));
   const shown = await page();
-  expect(shown.frame).toContain("Everything is here");
+  expect(shown.frame).toContain("Ready to play");
   await shown.press(ESC);
   await done;
   expect(value.capabilitySnapshot).toBe(READY_MACHINE);

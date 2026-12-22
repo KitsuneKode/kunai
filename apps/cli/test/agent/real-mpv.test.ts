@@ -13,6 +13,7 @@
  */
 import { describe, expect, it } from "bun:test";
 
+import { onBrowse } from "./frame-match";
 import { realMpvStatus, startRealMpvSession } from "./real-mpv";
 
 const status = realMpvStatus();
@@ -34,7 +35,7 @@ describe("agent driver · real mpv tier", () => {
       });
       try {
         const s = rm.session;
-        await s.waitFor((f) => f.includes("Search title"), "browse shell");
+        await s.waitFor(onBrowse, "browse shell");
         await s.send("smoke", "\r");
         await s.waitFor((f) => f.includes("Smoke Movie"), "fixture results");
         await s.send("\r");

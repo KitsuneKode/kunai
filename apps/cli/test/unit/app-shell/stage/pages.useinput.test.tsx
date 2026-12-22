@@ -195,7 +195,7 @@ describe("the machine check", () => {
     await page.press("c");
     expect(page.seen).toEqual(["copy sudo pacman -S yt-dlp"]);
     await page.press(ENTER);
-    expect(page.frame()).toContain("Everything is here");
+    expect(page.frame()).toContain("Ready to play");
     expect(page.frame()).not.toContain("pacman");
   });
 

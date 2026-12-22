@@ -11,6 +11,7 @@ export const K = {
   right: "\x1b[C",
   left: "\x1b[D",
   ctrlC: "\x03",
+  ctrlZ: "\x1a",
 } as const;
 
 /** Human-readable form for transcripts: `enter`, `esc`, or the literal text. */

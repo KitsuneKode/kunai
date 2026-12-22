@@ -119,19 +119,22 @@ export function buildLoadingFooterActions(state: LoadingShellState): readonly Fo
       ...(reachable && state.hasNextEpisode
         ? [footerActionFromBinding("player-next", "next", bindings, { primary: true })]
         : []),
+      // Ahead of the rest: a narrow row drops keys from the end.
+      footerActionFromBinding("player-stop", "quit", bindings, { label: "stop" }),
       ...(reachable && player.trackControl
         ? [
             footerActionFromBinding("player-source", "source", bindings, {
               label: "tracks",
               primary: !state.hasNextEpisode,
             }),
-            footerActionFromBinding("player-quality", "quality", bindings),
           ]
         : []),
       ...(isSeriesPlayback
         ? [footerActionFromBinding("player-episode", "pick-episode", bindings)]
         : []),
-      footerActionFromBinding("player-stop", "quit", bindings, { label: "stop" }),
+      ...(reachable && player.trackControl
+        ? [footerActionFromBinding("player-quality", "quality", bindings)]
+        : []),
       ...(reachable && state.hasPreviousEpisode
         ? [footerActionFromBinding("player-previous", "previous", bindings)]
         : []),

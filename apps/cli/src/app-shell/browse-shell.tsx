@@ -87,6 +87,7 @@ import {
 } from "./calendar-ui";
 import {
   buildCalendarEmptyState,
+  calendarNotice,
   buildCalendarErrorState,
   buildCalendarLoadingState,
   buildCalendarPreviewRailModel,
@@ -2119,6 +2120,11 @@ export function BrowseShell<T>({
                 dense={denseChrome}
                 onSelect={pointerActive ? calendarCursor.selectDay : undefined}
               />
+              {calendarNotice(resultSubtitle) ? (
+                <Text color={palette.muted}>
+                  {truncateLine(calendarNotice(resultSubtitle), listWidth)}
+                </Text>
+              ) : null}
             </Box>
           ) : null}
           {calendarRoutePending ? (
@@ -2231,7 +2237,10 @@ export function BrowseShell<T>({
               model={
                 searchState === "loading"
                   ? buildCalendarLoadingState()
-                  : buildCalendarEmptyState(calendarEmptyModeLabel)
+                  : buildCalendarEmptyState(
+                      calendarEmptyModeLabel,
+                      options.length === 0 ? emptyMessage : undefined,
+                    )
               }
               width={Math.min(innerWidth, 72)}
             />

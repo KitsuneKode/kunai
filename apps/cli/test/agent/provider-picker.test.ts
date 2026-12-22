@@ -13,6 +13,7 @@ import type { Container } from "@/container";
 import { DEFAULT_CONFIG } from "@kunai/config";
 
 import { createAgentSession, type AgentSession } from "./agent-driver";
+import { onBrowse } from "./frame-match";
 import { K } from "./keys";
 import { onboardedConfig } from "./seed";
 
@@ -38,7 +39,7 @@ function seedObservedHealth(container: Container): void {
 }
 
 async function openProviderPicker(s: AgentSession): Promise<void> {
-  await s.waitForFrame((f) => f.includes("Search title"), "browse shell");
+  await s.waitForFrame(onBrowse, "browse shell");
   // The browse footer already says "commands", so the palette is waited on by
   // its own title, and "/" is pressed only once the shell has settled: sent
   // into the first frame it is dropped and "provider" lands in the search box.
@@ -145,10 +146,8 @@ describe("agent wiring · provider picker", () => {
       s.press(K.enter);
       // The pick lands: the shell is now on Rivestream even though it is down.
       // This entry is "switch for this session", so the saved default is still Movy.
-      await s.waitForFrame(
-        (f) => f.includes("series · Rivestream"),
-        "shell switched to Rivestream",
-      );
+      await s.waitForFrame(onBrowse, "back in browse");
+      expect(s.sessionState().provider).toBe("rivestream");
       expect(s.frame()).not.toContain("Type to narrow providers");
       expect(s.inspect().config().provider).toBe("movy");
     });

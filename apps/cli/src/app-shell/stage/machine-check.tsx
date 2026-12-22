@@ -33,7 +33,7 @@ export function machineRows(
 
 export function machineTitle(rows: readonly ScopedDependencyRow[]): string {
   const missing = rows.filter((row) => row.state !== "ok" && row.fix);
-  if (missing.length === 0) return "Everything is here";
+  if (missing.length === 0) return "Ready to play";
   return missing.length === 1
     ? `${missing[0]?.name} is missing`
     : `${missing.length} things missing`;
