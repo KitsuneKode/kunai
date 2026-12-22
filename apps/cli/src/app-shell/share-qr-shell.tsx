@@ -17,7 +17,7 @@ export function buildTerminalShareQr(url: string): string | null {
   }
 }
 
-function ShareQrShell({
+export function ShareQrShell({
   title,
   url,
   shortCode,
@@ -35,7 +35,9 @@ function ShareQrShell({
   const minimumRows = qrLines.length + 5;
 
   useInput((input, key) => {
-    if (key.escape || key.return || input.toLowerCase() === "q") onBack();
+    if (key.escape || key.return || (!key.ctrl && !key.meta && input.toLowerCase() === "q")) {
+      onBack();
+    }
   });
 
   if (!qr) {

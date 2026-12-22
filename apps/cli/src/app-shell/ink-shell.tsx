@@ -1381,7 +1381,7 @@ export { openBrowseShell } from "./open-browse-shell";
 
 // ─── StatsShell ─────────────────────────────────────────────────────────────
 
-function StatsShell({
+export function StatsShell({
   statsService,
   statsFormatter,
   exportDir,
@@ -1445,7 +1445,8 @@ function StatsShell({
       requestAppShutdown({ reason: "SIGINT", exitCode: 130 });
       return;
     }
-    if (key.escape || input === "q") {
+    const plainKey = !key.ctrl && !key.meta;
+    if (key.escape || (plainKey && input === "q")) {
       onBack();
       return;
     }
@@ -1457,7 +1458,7 @@ function StatsShell({
     // types used to take four presses — and each has exactly one control.
     const step = (index: number, length: number, delta: number): number =>
       (index + delta + length) % length;
-    if (input === "?") {
+    if (plainKey && input === "?") {
       // Stats is a root view, not an overlay, so the shared `?` overlay has no
       // state to select it from and pressing `?` here did nothing at all. The
       // surface owns its hint row already; it owns the expanded list too, built
@@ -1469,7 +1470,7 @@ function StatsShell({
       setTabIdx((i) => step(i, STATS_TABS.length, key.shift ? -1 : 1));
       return;
     }
-    if (input === "r" || input === "R") {
+    if (plainKey && (input === "r" || input === "R")) {
       setRangeIdx((i) => step(i, STATS_RANGES.length, input === "R" ? -1 : 1));
       return;
     }
@@ -1477,10 +1478,10 @@ function StatsShell({
       setKindIdx((i) => step(i, STATS_KINDS.length, key.leftArrow ? -1 : 1));
       return;
     }
-    if (input === "1") setRangeIdx(0);
-    else if (input === "2") setRangeIdx(1);
-    else if (input === "3") setRangeIdx(2);
-    else if (input === "s") {
+    if (plainKey && input === "1") setRangeIdx(0);
+    else if (plainKey && input === "2") setRangeIdx(1);
+    else if (plainKey && input === "3") setRangeIdx(2);
+    else if (plainKey && input === "s") {
       const shareText = [
         statsFormatter.formatSummaryLine(stats),
         statsFormatter.formatWeeklyDigest(stats),
@@ -1494,7 +1495,7 @@ function StatsShell({
         setCopiedFlash(ok ? "Copied to clipboard!" : "Copy failed — clipboard tool not found");
         setTimeout(() => setCopiedFlash(null), 2_000);
       })();
-    } else if (input === "e") {
+    } else if (plainKey && input === "e") {
       void (async () => {
         const dir = join(exportDir, "stats");
         await mkdir(dir, { recursive: true });

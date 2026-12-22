@@ -77,3 +77,42 @@ test("a failed tracker handoff stays visible and retries in place", async () => 
     handle.unmount();
   }
 });
+
+test("Ctrl and Meta chords do not cancel or retry tracker connect", async () => {
+  let attempts = 0;
+  let connectSignal: AbortSignal | undefined;
+  const results: TrackerConnectOutcome[] = [];
+  const handle = render(
+    <TrackerConnectShell
+      trackerName="TMDB"
+      connect={async (signal) => {
+        connectSignal = signal;
+        attempts += 1;
+        return { status: "failed", error: "Temporary failure." };
+      }}
+      finish={(result) => results.push(result)}
+    />,
+    { columns: 100, rows: 32 },
+  );
+
+  try {
+    await act(async () => flushMicrotasks());
+    expect(attempts).toBe(1);
+
+    handle.stdin.enqueue("\x11"); // Ctrl+Q
+    handle.stdin.enqueue("\x1bq"); // Meta+Q
+    handle.stdin.enqueue("\x12"); // Ctrl+R
+    handle.stdin.enqueue("\x1br"); // Meta+R
+    await act(async () => flushMicrotasks());
+
+    expect(connectSignal?.aborted).toBe(false);
+    expect(results).toHaveLength(0);
+    expect(attempts).toBe(1);
+
+    handle.stdin.enqueue("q");
+    await act(async () => flushMicrotasks());
+    expect(results).toEqual([{ status: "cancelled" }]);
+  } finally {
+    handle.unmount();
+  }
+});
