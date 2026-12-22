@@ -179,9 +179,9 @@ function cinemaWhen(out: boolean, day: number, at: number): string {
 }
 
 const TIE_WORDS = {
-  following: "Following",
-  saved: "On your watchlist",
-  watching: "Watching",
+  following: "following",
+  saved: "on your watchlist",
+  watching: "watching",
 } as const satisfies Record<CalendarTie, string>;
 
 export function calendarPart(item: CalendarItem): string | undefined {
@@ -214,7 +214,7 @@ export function calendarRow(entry: CalendarEntry, now: number): ListRow {
     part: calendarPart(item),
     end: at !== undefined && hasClock(item) ? CLOCK.format(at) : undefined,
     kind: kindLabel(item.contentKind),
-    facts: [state, tie && !watched ? TIE_WORDS[tie] : ""].filter(Boolean).join(", "),
+    facts: sentence([state, tie && !watched ? TIE_WORDS[tie] : ""].filter(Boolean).join(", ")),
     tone: tie && out && !watched ? "accent" : undefined,
     quiet: watched,
     about: [

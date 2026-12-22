@@ -250,11 +250,13 @@ export function CalendarList({
     <StageList
       name="Calendar"
       aside={
-        loading
+        loading && entries.length > 0
           ? "Checking for changes"
           : saved
             ? `From ${whenLabel(new Date(saved).toISOString(), now)}`
-            : yoursToday(entries)
+            : loading
+              ? undefined
+              : yoursToday(entries)
       }
       tabs={TABS}
       tab={tab}

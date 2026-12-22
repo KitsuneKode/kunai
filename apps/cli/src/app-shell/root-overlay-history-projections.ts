@@ -106,6 +106,11 @@ export function readCachedHistoryProjections(
     });
   }
   const projections = new Map();
+  // One read for the whole list: a query per title is most of the wait on a long history.
+  const rowsByTitle = Map.groupBy(
+    container.historyRepository.listByTitleIds(titleIds),
+    (row) => row.titleId,
+  );
   for (const [titleId, entry] of entries) {
     const releaseProgress = cachedProgress.get(titleId);
     const nextRelease = continueReleaseFromProjection(releaseProgress, entry);
@@ -133,6 +138,7 @@ export function readCachedHistoryProjections(
             offline,
             catalogBounds: catalogBounds.get(titleId) ?? null,
           }),
+          rowsByTitle.get(titleId) ?? [],
         ),
       ),
     );

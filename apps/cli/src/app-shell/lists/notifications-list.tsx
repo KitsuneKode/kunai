@@ -190,7 +190,8 @@ export function NotificationsList({ container }: { readonly container: Container
     ...(groups.length > 1
       ? [{ id: "clear", label: "Dismiss all", run: () => putAway(groups) }]
       : []),
-    ...(desktop || canShowDesktopNotice()
+    // Not in an empty inbox, where it would be the one thing Enter does.
+    ...(groups.length > 0 && (desktop || canShowDesktopNotice())
       ? [
           {
             id: "desktop",
