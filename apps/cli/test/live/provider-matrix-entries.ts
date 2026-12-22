@@ -45,6 +45,20 @@ export const PRODUCTION_PROVIDER_MATRIX: readonly ProviderMatrixEntry[] = [
     playbackFixture: "Fight Club (XOR-decrypted sources)",
   },
   {
+    provider: "cineruv",
+    command: ["bun", "test/live/provider-batch1.smoke.ts", "cineruv"],
+    playbackCommand: mpvPlayback("cineruv"),
+    media: "movie",
+    fixture: "Fight Club (1999)",
+  },
+  {
+    provider: "modiplay",
+    command: ["bun", "test/live/provider-batch1.smoke.ts", "modiplay"],
+    playbackCommand: mpvPlayback("modiplay"),
+    media: "movie",
+    fixture: "Fight Club (1999)",
+  },
+  {
     provider: "hianime",
     command: ["bun", "test/live/hianime-naruto.smoke.ts"],
     playbackCommand: mpvPlayback("hianime"),

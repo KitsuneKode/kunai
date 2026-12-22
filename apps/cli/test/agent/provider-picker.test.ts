@@ -119,7 +119,7 @@ describe("agent wiring · provider picker", () => {
       // Every shipped movies/series provider: the lane lead plus its fallbacks.
       const shipped = new Set([DEFAULT_CONFIG.provider, ...DEFAULT_CONFIG.providerPriority]);
       expect(frame.match(/\d+ (options|items)\b/g)).toEqual([`${shipped.size} options`]);
-      expect(rowOf(frame, "VidBolt")).toContain("not checked yet");
+      expect(rowOf(frame, "Cineruv")).toContain("not checked yet");
       expect(frame).not.toContain("Type to filter");
       expect(frame).not.toContain("Enter select");
       expect(frame).toContain("Movy  ·  current · not checked yet");

@@ -40,10 +40,10 @@ export const DEFAULT_YOUTUBE_EXTRACTOR_ARGS = "youtube:player_client=visionos,we
 
 export const DEFAULT_CONFIG: KitsuneConfig = {
   defaultMode: "series",
-  // Series automatic lane: VidLink leads. Videasy was retired from the
-  // production roster in revision 15 after its stream deployment shut down;
-  // the catalog mirrors are metadata infrastructure, not the scraper.
-  provider: "vidlink",
+  // Movy leads films and series: it played every one of six titles in the
+  // 2026-12-22 sweep, in 4 to 9 seconds. VidLink led until revision 19, but the
+  // key service it depends on refuses requests in bursts.
+  provider: "movy",
   // HiAnime leads the anime lane. AniDB was removed from the production roster
   // when anidb.app began redirecting to an unrelated site (HTTP 302 to
   // anilab.so, 2026-10-24); ani-cli had already moved to HiAnime (c99221d).
@@ -59,40 +59,23 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   animeProvider: "anilight",
   youtubeProvider: "youtube",
   // `createProviderPrioritySnapshot` prepends `provider` to this array, so it
-  // holds the *rest* of the order — not the lane default. Ordered by 2026-12-22
-  // live probe results (working/verified first, CF/403-blocked tail last).
-  providerPriority: ["rivestream", "movy", "vidrock", "vidbolt", "filesun"],
+  // holds the *rest* of the order, not the lane default. Same sweep, six titles
+  // each: Cineruv 6, VidRock 4, Rivestream 4, VidLink 4, ModiPlay 3 (a smaller
+  // catalogue, but on hosts none of the others use).
+  providerPriority: ["cineruv", "vidrock", "rivestream", "vidlink", "modiplay"],
   // Ordering, not an allowlist: every registered anime module stays reachable.
   // `createProviderPrioritySnapshot` prepends `animeProvider`, so this array
   // holds the *rest* of the order and must not repeat the lane default.
-  // On 2026-11-23 HiAnime fit the default attempt budget. AnimeGG was the
-  // only fallback to resolve, in 21.9s. KickAssAnime and Miruro refused the
-  // runner's requests, and AllManga's stream bootstrap was stale.
-  // Revision 8: KickAssAnime resolved and streamed on every 2026-11-26 run and
-  // AnimeGG on one of two; Miruro (404) and AllManga (#724) stay behind them.
-  // Revision 9 appends AniLight and Anidap at the end until future live sweeps
-  // earn promotion.
-  // Revision 11 appends AnimeParadise (verified on the 2026-11-27 intake:
-  // direct stream.animeparadise.moe HLS behind its own AniList-mapped catalog)
-  // as another tail fallback until future live sweeps earn promotion.
-  // Revision 12 moves AllManga last. On 2026-11-28 the pinned build-193
-  // profile still bootstrapped, and the catalog still loaded, but stream
-  // resolution stopped at a CAPTCHA before any probed stream.
-  // Revision 17 promotes AniZone (independent AES-128 HLS origin with
-  // multi-audio renditions and soft subs, 4/4 segment-probed in 2.3-3.8s)
-  // directly behind AniLight (4/4 segment-probed in 2.0-5.1s after header
-  // fix), orders KickAssAnime (3/4, 1080p, 6.1-7.5s), Anidap (4/4 after strict
-  // gate, 6.3-17.4s), HiAnime (3/4 after hianime.fm, 3.4-18.2s), and AnimeGG
-  // (2/4, 4.2-6.8s) ahead of failing/gated tails (AnimeOnsen 401 anon,
-  // AnimeParadise timeout, AllManga CAPTCHA, Miruro CF-403).
+  // 2026-12-22, five titles each: AniZone, HiAnime and Anidap played all five,
+  // KickAssAnime played all it was asked for once it searched plain names. The
+  // last three failed that day (slow origin, CAPTCHA, unreachable) and stay
+  // because they can answer from other networks.
   animeProviderPriority: [
     "anizone",
-    "kickassanime",
-    "anidap",
     "hianime",
+    "anidap",
+    "kickassanime",
     "animegg",
-    "animeonsen",
-    "animeparadise",
     "allanime",
     "miruro",
   ],
@@ -117,7 +100,9 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   // and orders the remaining anime lane from live segment-probe results.
   // Revision 18 retires MoanaTV, which sends other apps a notice instead of
   // the film, and puts Rivestream and Movy first behind VidLink.
-  providerDefaultsRevision: 18,
+  // Revision 19 leads with Movy, adds Cineruv and ModiPlay, and retires FileSuN
+  // (its operator asks apps to stay away), VidBolt, AnimeOnsen and AnimeParadise.
+  providerDefaultsRevision: 19,
   disabledProviders: [],
   stremioAddons: [],
   experimentalStremioAddons: false,

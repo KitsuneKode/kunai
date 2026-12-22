@@ -51,7 +51,14 @@ import {
 } from "./provider-smoke";
 import { directSmokeArgs } from "./smoke-argv";
 
-const MOVIE_PROVIDER_IDS = ["vidlink", "movy", "rivestream", "vidrock"] as const;
+const MOVIE_PROVIDER_IDS = [
+  "vidlink",
+  "movy",
+  "rivestream",
+  "vidrock",
+  "cineruv",
+  "modiplay",
+] as const;
 const ANIME_PROVIDER_IDS = [
   "hianime",
   "kickassanime",

@@ -36,7 +36,7 @@ describe("retired production providers", () => {
       animeProvider: DEFAULT_CONFIG.animeProvider,
       animeProviderPriority: [...DEFAULT_CONFIG.animeProviderPriority],
       provider: "vidking",
-      providerPriority: ["movy", "videasy", "vidbolt"],
+      providerPriority: ["movy", "videasy", "vidrock", "filesun"],
       youtubeProvider: DEFAULT_CONFIG.youtubeProvider,
       youtubeProviderPriority: [...DEFAULT_CONFIG.youtubeProviderPriority],
       disabledProviders: ["videasy"],
@@ -44,7 +44,7 @@ describe("retired production providers", () => {
     });
 
     expect(normalized.provider).toBe(DEFAULT_CONFIG.provider);
-    expect(normalized.providerPriority).toEqual(["movy", "vidbolt"]);
+    expect(normalized.providerPriority).toEqual(["movy", "vidrock"]);
     expect(normalized.disabledProviders).toEqual([]);
     expect(normalized.titleProviderPreferences).toEqual({});
   });

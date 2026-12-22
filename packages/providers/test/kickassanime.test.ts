@@ -370,6 +370,12 @@ describe("matchKaaShow", () => {
     expect(matchKaaShow(rows, { title: "Sousou no Frieren", year: "2031" })).toBeNull();
   });
 
+  test("another known name matches, and one unrelated row is still no match", () => {
+    const title = { title: "Frieren", aliases: ["Sousou no Frieren"], year: 2023 };
+    expect(matchKaaShow(rows, title)).toBe("sousou-no-frieren-2d15");
+    expect(matchKaaShow(rows, { ...title, aliases: ["Something Else"] })).toBeNull();
+  });
+
   test("two rows with the name is no match, not the first of them", () => {
     const first = rows[0];
     if (!first) throw new Error("fixture rows empty");

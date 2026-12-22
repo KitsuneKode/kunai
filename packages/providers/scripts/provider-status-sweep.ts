@@ -109,21 +109,6 @@ const ALLMANGA_ONE_PIECE: ProviderResolveInput = {
   episode: { season: 1, episode: 1 },
 };
 
-const FRIEREN_ANILIST: ProviderResolveInput = {
-  allowedRuntimes: ["direct-http"],
-  intent: "play",
-  mediaKind: "anime",
-  title: {
-    id: "anilist:154587",
-    kind: "anime",
-    title: "Frieren: Beyond Journey's End",
-    year: 2023,
-    anilistId: "154587",
-    aliases: ["Sousou no Frieren"],
-  },
-  episode: { season: 1, episode: 1 },
-};
-
 const YOUTUBE_INPUT: ProviderResolveInput = {
   allowedRuntimes: ["direct-http"],
   intent: "play",

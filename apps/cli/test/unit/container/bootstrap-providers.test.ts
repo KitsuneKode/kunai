@@ -58,7 +58,7 @@ describe("production provider defaults", () => {
     );
     const ids = modules.map((module) => module.providerId);
 
-    expect(DEFAULT_CONFIG.provider).toBe("vidlink");
+    expect(DEFAULT_CONFIG.provider).toBe("movy");
     // The anime lane default must be a provider that answers — search only
     // queries the configured default. AniLight answers from every network
     // vantage; HiAnime stays first fallback (2026-12-17 rotation, revision 16).
@@ -73,21 +73,20 @@ describe("production provider defaults", () => {
   });
 
   test("the production lane leads and fallback order account for the default attempt budget", async () => {
-    // Successful resolves from the 2026-12-16 local live matrix (revision 13).
-    // Rivestream failed that day and is from 2026-12-22 instead (revision 18),
-    // when it answered every run and was the quickest of the lane.
+    // Middle resolve time over the titles each source played on 2026-12-22
+    // (revision 19). Sources that failed that day are left out.
     const resolved = [
-      { id: "vidlink", streams: 1, ms: 2_305 },
-      { id: "rivestream", streams: 1, ms: 4_230 },
-      { id: "movy", streams: 3, ms: 1_220 },
-      { id: "vidrock", streams: 6, ms: 7_187 },
-      { id: "hianime", streams: 1, ms: 4_613 },
-      { id: "allanime", streams: 4, ms: 2_555 },
-      { id: "anilight", streams: 2, ms: 4_430 },
-      { id: "anizone", streams: 1, ms: 2_903 },
-      { id: "animegg", streams: 1, ms: 3_708 },
-      { id: "kickassanime", streams: 1, ms: 6_225 },
-      { id: "anidap", streams: 4, ms: 7_817 },
+      { id: "movy", streams: 3, ms: 6_655 },
+      { id: "cineruv", streams: 3, ms: 5_615 },
+      { id: "vidrock", streams: 6, ms: 4_352 },
+      { id: "rivestream", streams: 1, ms: 9_338 },
+      { id: "vidlink", streams: 1, ms: 5_240 },
+      { id: "modiplay", streams: 1, ms: 5_409 },
+      { id: "anilight", streams: 2, ms: 2_142 },
+      { id: "anizone", streams: 1, ms: 4_193 },
+      { id: "hianime", streams: 1, ms: 5_353 },
+      { id: "anidap", streams: 4, ms: 8_618 },
+      { id: "kickassanime", streams: 1, ms: 8_139 },
     ];
     const qualified = new Set(
       resolved
@@ -134,9 +133,11 @@ describe("production provider defaults", () => {
       "anilight",
       "animegg",
       "anizone",
+      "cineruv",
       "hianime",
       "kickassanime",
       "miruro",
+      "modiplay",
       "movy",
       "rivestream",
       "vidlink",

@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-22T15:11:40Z"
+lastReviewed: "2026-12-22"
 ---
 
 # Kunai — Provider Guide
@@ -387,11 +387,13 @@ Provider priority is user-configurable:
 
 - `provider` / `animeProvider` remain the default provider for a new session mode.
 - `providerPriority` controls movie/series fallback and picker order.
-  New profiles start with `vidlink`. The fallback order in
-  `packages/config/src/defaults.ts` is `["rivestream", "movy", "vidrock", "vidbolt", "filesun"]`.
+  New profiles start with `movy`. The fallback order in
+  `packages/config/src/defaults.ts` is `["cineruv", "vidrock", "rivestream", "vidlink", "modiplay"]`.
   Revision 15 retired Videasy and removed saved `videasy` and `vidking` entries.
   Revision 18 retired MoanaTV: it answers other apps with a fifteen second
   notice asking people to watch on its own site, for every title.
+  Revision 19 leads with Movy and retired FileSuN (its operator asks apps to
+  stay away), VidBolt, AnimeOnsen and AnimeParadise (none plays any more).
   The picker preserves configured order regardless of provider health. For
   what each row says about its provider, see
   [title-provider-health-and-cache-reset.md](./title-provider-health-and-cache-reset.md).
@@ -809,15 +811,15 @@ check the [mpv fixtures](../apps/cli/test/live/mpv-playback-fixtures.ts) and req
 decode of the requested frame count. Record a skipped player check as unverified.
 
 `anilight` is the **default** anime provider (`animeProvider: "anilight"`,
-`animeProviderPriority: ["hianime", "kickassanime", "animegg", "animeonsen", "anidap", "animeparadise", "allanime", "miruro"]`,
-provider-defaults revision 16). Revision 16 moved the lane default off HiAnime:
+`animeProviderPriority: ["anizone", "hianime", "anidap", "kickassanime", "animegg", "allanime", "miruro"]`,
+provider-defaults revision 19). Revision 16 moved the lane default off HiAnime:
 HiAnime is the richer residential provider but Cloudflare-blocks datacenter egress
 structurally — the 2026-12-17 release signoff failed its anime lane from GitHub
 runners twice while every lane passed residentially — and users behind filtered
 networks share that vantage shape, while AniLight resolved and probed from every
-vantage with full sub+dub coverage. HiAnime stays first fallback so networks that
-reach it keep its depth; KickAssAnime rejoins the front after the redirect-rotation
-fix, and captcha-gated AllAnime and blackholed Miruro sit at the tail. The lead
+vantage with full sub+dub coverage. Revision 19 orders the fallbacks by
+five titles each on 2026-12-22; captcha-gated AllAnime and unreachable Miruro sit
+at the tail. The lead
 originally moved off AniDB when anidb.app stopped
 serving the old origin (HTTP 302 to an unrelated site, 2026-10-24), matching
 ani-cli's earlier move to HiAnime (c99221d). The AniDB provider module was
@@ -916,30 +918,29 @@ builds was released.
 A future lane-default change must bump the revision **and** add the previous
 default to the table — a bump alone stamps configs without changing them.
 
-| ID              | Content Types | Runtime     | Module Location                                  |
-| --------------- | ------------- | ----------- | ------------------------------------------------ |
-| `vidlink`       | movie, series | direct-http | `packages/providers/src/vidlink/direct.ts`       |
-| `rivestream`    | movie, series | direct-http | `packages/providers/src/rivestream/direct.ts`    |
-| `movy`          | movie, series | direct-http | `packages/providers/src/movy/direct.ts`          |
-| `vidrock`       | movie, series | direct-http | `packages/providers/src/vidrock/direct.ts`       |
-| `vidbolt`       | movie, series | direct-http | `packages/providers/src/vidbolt/direct.ts`       |
-| `filesun`       | movie, series | direct-http | `packages/providers/src/filesun/direct.ts`       |
-| `animeonsen`    | anime         | direct-http | `packages/providers/src/animeonsen/direct.ts`    |
-| `animegg`       | anime         | direct-http | `packages/providers/src/animegg/direct.ts`       |
-| `kickassanime`  | anime         | direct-http | `packages/providers/src/kickassanime/direct.ts`  |
-| `allanime`      | anime         | direct-http | `packages/providers/src/allmanga/direct.ts`      |
-| `hianime`       | anime         | direct-http | `packages/providers/src/hianime/direct.ts`       |
-| `miruro`        | anime         | direct-http | `packages/providers/src/miruro/direct.ts`        |
-| `anilight`      | anime         | direct-http | `packages/providers/src/anilight/direct.ts`      |
-| `anidap`        | anime         | direct-http | `packages/providers/src/anidap/direct.ts`        |
-| `animeparadise` | anime         | direct-http | `packages/providers/src/animeparadise/direct.ts` |
-| `youtube`       | video         | direct-http | `packages/providers/src/youtube/direct.ts`       |
+| ID             | Content Types | Runtime     | Module Location                                 |
+| -------------- | ------------- | ----------- | ----------------------------------------------- |
+| `vidlink`      | movie, series | direct-http | `packages/providers/src/vidlink/direct.ts`      |
+| `rivestream`   | movie, series | direct-http | `packages/providers/src/rivestream/direct.ts`   |
+| `movy`         | movie, series | direct-http | `packages/providers/src/movy/direct.ts`         |
+| `vidrock`      | movie, series | direct-http | `packages/providers/src/vidrock/direct.ts`      |
+| `cineruv`      | movie, series | direct-http | `packages/providers/src/cineruv/direct.ts`      |
+| `modiplay`     | movie, series | direct-http | `packages/providers/src/modiplay/direct.ts`     |
+| `anizone`      | anime         | direct-http | `packages/providers/src/anizone/direct.ts`      |
+| `animegg`      | anime         | direct-http | `packages/providers/src/animegg/direct.ts`      |
+| `kickassanime` | anime         | direct-http | `packages/providers/src/kickassanime/direct.ts` |
+| `allanime`     | anime         | direct-http | `packages/providers/src/allmanga/direct.ts`     |
+| `hianime`      | anime         | direct-http | `packages/providers/src/hianime/direct.ts`      |
+| `miruro`       | anime         | direct-http | `packages/providers/src/miruro/direct.ts`       |
+| `anilight`     | anime         | direct-http | `packages/providers/src/anilight/direct.ts`     |
+| `anidap`       | anime         | direct-http | `packages/providers/src/anidap/direct.ts`       |
+| `youtube`      | video         | direct-http | `packages/providers/src/youtube/direct.ts`      |
 
 ### Anime catalog identity
 
 Provider manifests expose `catalogIdentity` (`provider-native` | `anilist` | `tmdb`) via `resolveProviderCatalogIdentity()` in `@kunai/core`.
 
-- **KickAssAnime (`kickassanime`)** — `provider-native`; the second anime fallback behind HiAnime in the shipped default (revision 16). Slugs are
+- **KickAssAnime (`kickassanime`)** — `provider-native`. Slugs are
   `name-<4 hex>` (`sousou-no-frieren-2d15`), and only that shape is accepted as a native id, so an
   AniList id or another site's slug is never sent as one. A title from any other catalog is matched
   by name and year — exactly one hit, or the provider steps aside — and the slug is then stored
@@ -952,10 +953,8 @@ Provider manifests expose `catalogIdentity` (`provider-native` | `anilist` | `tm
   manually selectable. AniList-backed discovery
   results are remapped to opaque AllAnime show ids before resolve; `externalIds.anilistId` is
   preserved on merge. An AllAnime lookup may populate only `providerNativeIds.allanime`.
-- **AnimeOnsen (`animeonsen`)** — `anilist`. The resolver compares the expected MAL ID with the response only when the response includes one. The playback fixture verifies decoding. Check the content separately to confirm the selected series.
 - **Miruro** — `anilist`. Discovery ids stay numeric AniList ids; no AllManga Tier-1 remapping runs.
-- **HiAnime (`hianime`)** — `provider-native`, first anime fallback behind the
-  AniLight lane default since revision 16. Native
+- **HiAnime (`hianime`)** — `provider-native`. Native
   ids are `slug-positiveNumericSuffix` (same shape
   as AniDB); discovery searches by title and remaps to the matched slug.
   A HiAnime lookup populates only `providerNativeIds.hianime`.

@@ -17,6 +17,14 @@ import {
 
 const providerId = process.argv[2] ?? "";
 const config = {
+  cineruv: {
+    mode: "series" as const,
+    title: { id: "550", type: "movie" as const, name: "Fight Club", year: "1999" },
+  },
+  modiplay: {
+    mode: "series" as const,
+    title: { id: "550", type: "movie" as const, name: "Fight Club", year: "1999" },
+  },
   anilight: {
     mode: "anime" as const,
     title: {
@@ -52,7 +60,7 @@ if (!config) {
     JSON.stringify({
       ok: false,
       stage: "argv",
-      reason: "expected anilight|anidap|anizone",
+      reason: "expected cineruv|modiplay|anilight|anidap|anizone",
     }),
   );
   process.exit(1);

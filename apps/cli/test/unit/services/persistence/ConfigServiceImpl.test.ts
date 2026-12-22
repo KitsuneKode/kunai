@@ -663,15 +663,7 @@ describe("ConfigServiceImpl", () => {
         DEFAULT_CONFIG.providerDefaultsRevision,
       );
 
-      const customOrder = [
-        "allanime",
-        "kickassanime",
-        "animegg",
-        "miruro",
-        "anilight",
-        "anidap",
-        "animeparadise",
-      ];
+      const customOrder = ["allanime", "kickassanime", "animegg", "miruro", "anilight", "anidap"];
       const custom = new MemoryConfigStore({
         animeProvider: "hianime",
         animeProviderPriority: customOrder,

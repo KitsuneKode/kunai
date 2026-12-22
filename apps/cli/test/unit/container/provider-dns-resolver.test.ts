@@ -74,8 +74,8 @@ describe("provider DNS setting", () => {
       );
       const all = Promise.all([1, 2, 3].map(() => resolver.resolve("shared.example.com")));
       await Promise.resolve();
-      // One A and one AAAA query for three callers.
-      expect(started).toBe(2);
+      // One A and one AAAA query at each of the two endpoints, for three callers.
+      expect(started).toBe(4);
       release();
       const answers = await all;
       expect(answers.every((answer) => answer?.[0]?.address === "203.0.113.9")).toBe(true);

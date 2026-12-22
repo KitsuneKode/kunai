@@ -8,6 +8,8 @@ export const FRONT_DOORS = {
   vidrock: "https://vidrock.net",
   rivestream: "https://www.rivestream.app",
   movy: "https://api.wecollege.net",
+  cineruv: "https://api.cineruv.website",
+  modiplay: "https://rozgarlelo.modiplay.xyz",
   hianime: "https://hianime.fm",
   miruro: "https://www.miruro.bz",
   animegg: "https://www.animegg.org",
