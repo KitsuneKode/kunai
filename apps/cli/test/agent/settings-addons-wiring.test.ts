@@ -9,6 +9,7 @@ import { describe, expect, it } from "bun:test";
 import { isJsonString } from "@kunai/types";
 
 import { createAgentSession, type AgentSession } from "./agent-driver";
+import { onBrowse } from "./frame-match";
 import { K } from "./keys";
 
 async function withSession(
@@ -28,7 +29,7 @@ async function withSession(
 describe("agent wiring · stremio addons opt-in", () => {
   it("enable writes flag+ack through the real Settings pipeline; disable keeps them", async () => {
     await withSession("wiring-addons-opt-in", {}, async (s) => {
-      await s.waitForFrame((f) => f.includes("Search title"), "browse shell");
+      await s.waitForFrame(onBrowse, "browse shell");
 
       s.press("/");
       await s.waitForFrame((f) => f.includes("command"), "command palette");

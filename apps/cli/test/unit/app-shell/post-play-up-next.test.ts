@@ -18,7 +18,7 @@ test("up-next prefers the episode-chain next when present", () => {
     nextEpisodeLabel: "S01 E07 — Next One",
     queueNextLabel: "Some Queued Movie",
   });
-  expect(view.upNext?.label).toContain("E07");
+  expect(view.nextUpHero?.label).toContain("E07");
 });
 
 test("up-next reflects paused autoplay state", () => {
@@ -28,21 +28,7 @@ test("up-next reflects paused autoplay state", () => {
     autoplayPaused: true,
   });
 
-  expect(view.upNext?.meta).toContain("autoplay paused");
-  expect(view.actions[0]?.detail).toContain("autoplay paused");
-});
-
-test("mid-series post-play surfaces session controls", () => {
-  const view = buildPostPlayView({
-    ...base,
-    autoskipPaused: true,
-    stopAfterCurrent: true,
-  });
-
-  const sessionRow = view.actions.find((action) => action.id === "session-controls");
-  expect(sessionRow?.shortcut).toBe("a · u · x");
-  expect(sessionRow?.detail).toContain("autoskip paused");
-  expect(sessionRow?.detail).toContain("chain stops after next play");
+  expect(view.nextUpHero?.meta).toContain("autoplay off");
 });
 
 test("up-next falls back to the cross-title queue head when there is no next episode", () => {
@@ -52,8 +38,8 @@ test("up-next falls back to the cross-title queue head when there is no next epi
     nextEpisodeLabel: undefined,
     queueNextLabel: "Some Queued Movie",
   });
-  expect(view.upNext?.label).toContain("Some Queued Movie");
-  expect(view.upNext?.meta.toLowerCase()).toContain("queue");
+  expect(view.nextUpHero?.label).toContain("Some Queued Movie");
+  expect(view.nextUpHero?.meta).toContain("queue");
 });
 
 test("up-next is absent when neither a next episode nor a queue head exists", () => {
@@ -63,7 +49,7 @@ test("up-next is absent when neither a next episode nor a queue head exists", ()
     nextEpisodeLabel: undefined,
     queueNextLabel: undefined,
   });
-  expect(view.upNext).toBeUndefined();
+  expect(view.nextUpHero).toBeUndefined();
 });
 
 test("series-complete with a queued item puts queue-next first and resolves Enter to that id", () => {

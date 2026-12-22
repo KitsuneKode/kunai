@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "bun:test";
 
 import { createAgentSession, type AgentSession } from "./agent-driver";
+import { onPlaying } from "./frame-match";
 
 describe("agent driver boot", () => {
   let session: AgentSession | null = null;
@@ -27,11 +28,10 @@ it("L2 shell uses the seeded movie subtitle profile, matching main startup", asy
     await s.waitForFrame((frame) => frame.includes("Smoke Movie"), "fixture results");
     s.press("\r");
     await s.waitForFrame(
-      (frame) => frame.includes("Now Playing") && frame.includes("subs off"),
+      (frame) => onPlaying(frame) && /Subtitles\s+off/.test(frame),
       "playing surface",
     );
     expect(s.inspect().config().movieLanguageProfile).toMatchObject({ subtitle: "none" });
-    expect(s.frame()).toContain("subs off");
   } finally {
     await s.dispose();
   }

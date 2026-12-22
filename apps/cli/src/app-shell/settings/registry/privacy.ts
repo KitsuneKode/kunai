@@ -1,6 +1,6 @@
 import type { KitsuneConfig } from "@/services/persistence/ConfigService";
 
-import { formatRelativeTime } from "../../media-panel-model";
+import { formatRelativeTime } from "../../human-time";
 import type { SettingRowDef, SettingsRegistryContext } from "../types";
 import { storageSettingsRows } from "./storage";
 import { updateSettingsRows } from "./updates";

@@ -40,7 +40,7 @@ describe("toBrowseResultOption", () => {
       label: "Demon Slayer (2019)",
       detail: "Series · A young swordsman joins the demon slayer corps.",
       previewTitle: "Demon Slayer",
-      previewMeta: ["Series", "2019", "26 episodes", "audio unknown · subs unknown", "8.5/10 TMDB"],
+      previewMeta: ["Series", "2019", "26 episodes", "8.5/10 TMDB"],
       previewBadge: undefined,
       previewFacts: [
         {
@@ -154,7 +154,7 @@ describe("toBrowseResultOption", () => {
 
     const option = toBrowseResultOption(result);
 
-    expect(option.previewMeta).toContain("sub/dub audio · hardsub available");
+    expect(option.previewMeta).toContain("sub and dub, burned-in subs");
     expect(option.previewFacts?.find((fact) => fact.label === "Audio and subtitles")).toMatchObject(
       {
         detail: "sub/dub audio available  ·  hardsub evidence from provider search",

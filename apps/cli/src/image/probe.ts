@@ -23,6 +23,8 @@ export type TerminalGraphicsSupport = {
   readonly kittyGraphics: boolean;
   readonly kittyQueryAccepted?: true;
   readonly kittyPlaceholders?: boolean;
+  /** The terminal draws text at several times its size (Kitty's OSC 66). */
+  readonly textSizing?: true;
   readonly tmux?: TmuxGraphicsContext;
 };
 
@@ -47,6 +49,30 @@ function hasKittyPlaceholderReply(reply: string): boolean {
   // oxlint-disable-next-line eslint/no-control-regex -- reply contains literal ESC
   const keys = /\x1b_G([^;\x1b]+);OK\x1b\\/.exec(reply)?.[1]?.split(",");
   return !!keys?.includes("i=31") && keys.includes("e=T") && keys.includes("U=1");
+}
+
+/** Asks for the terminal's name and version. Kitty has no other way to say which it is. */
+const VERSION_QUERY = "\x1b[>q";
+/** The first Kitty release with the text sizing protocol. */
+const TEXT_SIZING_VERSION = [0, 40] as const;
+
+/**
+ * Ghostty and others accept the sequence and draw nothing, so support is only
+ * believed from Kitty naming itself with a new enough version.
+ */
+export function supportsTextSizing(reply: string): boolean {
+  // oxlint-disable-next-line eslint/no-control-regex -- the terminal reply contains a literal ESC
+  const version = /\x1bP>\|kitty\((\d+)\.(\d+)/.exec(reply);
+  if (!version) return false;
+  const major = Number(version[1]);
+  return (
+    major > TEXT_SIZING_VERSION[0] ||
+    (major === TEXT_SIZING_VERSION[0] && Number(version[2]) >= TEXT_SIZING_VERSION[1])
+  );
+}
+
+function asksForVersion(env: NodeJS.ProcessEnv): boolean {
+  return Boolean(env.KITTY_WINDOW_ID) || env.TERM === "xterm-kitty";
 }
 
 /** Primary Device Attributes. A conforming terminal replies `ESC [ ? … c`. */
@@ -180,7 +206,9 @@ export async function probeTerminalGraphics(
     ? wrapped
       ? wrapTmuxPassthrough(KITTY_PLACEHOLDER_QUERY)
       : ""
-    : KITTY_QUERY;
+    : asksForVersion(env)
+      ? VERSION_QUERY + KITTY_QUERY
+      : KITTY_QUERY;
 
   const wasRaw = stdin.isRaw === true;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -222,7 +250,9 @@ export async function probeTerminalGraphics(
               kittyPlaceholders: placeholders,
               tmux,
             }
-          : parsed;
+          : supportsTextSizing(buffer)
+            ? { ...parsed, textSizing: true }
+            : parsed;
         if (answer.sixel && !requestedColorRegisters && canQuerySixelColorRegisters(env)) {
           requestedColorRegisters = true;
           try {

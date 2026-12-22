@@ -38,6 +38,16 @@ local prompt_total_sec = 3
 local prompt_hover_armed = false
 local prompt_hover_check_timer = nil
 
+-- Text the CLI stored in user-data. `mp.get_property` returns it JSON-encoded,
+-- quotes included, so it matches nothing and shows the quotes on screen.
+local function user_text(name, default)
+	local value = mp.get_property_native(name)
+	if type(value) == "string" then
+		return value
+	end
+	return default
+end
+
 local function signal(action)
 	mp.set_property("user-data/kunai-request", action)
 end
@@ -457,11 +467,11 @@ local function draw_resume_prompt(at_sec)
 	local sub_fs = clamp(math.floor(h * 0.023), 15, 22)
 	local key_fs = clamp(math.floor(h * 0.026), 18, 28)
 
-	local label = mp.get_property("user-data/kunai-resume-label", "")
+	local label = user_text("user-data/kunai-resume-label", "")
 	if label == "" then
 		label = format_hms(at_sec)
 	end
-	local title = mp.get_property("user-data/kunai-resume-title", "Kunai")
+	local title = user_text("user-data/kunai-resume-title", "Kunai")
 
 	local line1 = esc_ass(title)
 	local line2 = esc_ass("Resume at " .. label)
@@ -965,9 +975,9 @@ local function restart_skip_prompt()
 		return
 	end
 
-	prompt_is_auto = mp.get_property("user-data/kunai-skip-auto") == "1"
+	prompt_is_auto = user_text("user-data/kunai-skip-auto") == "1"
 
-	prompt_label = mp.get_property("user-data/kunai-skip-label", "Skip Intro")
+	prompt_label = user_text("user-data/kunai-skip-label", "Skip Intro")
 	if prompt_label == "" then
 		prompt_label = "Skip Intro"
 	end
@@ -1031,9 +1041,9 @@ end)
 
 local function navigation_block_reason(action)
 	if action == "next" then
-		return mp.get_property("user-data/kunai-next-unavailable", "")
+		return user_text("user-data/kunai-next-unavailable", "")
 	end
-	return mp.get_property("user-data/kunai-previous-unavailable", "")
+	return user_text("user-data/kunai-previous-unavailable", "")
 end
 
 local function navigation_allowed(action)

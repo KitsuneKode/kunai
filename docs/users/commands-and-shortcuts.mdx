@@ -17,7 +17,7 @@ deliberately reduced public reference generated from the keybinding registry.
 - **Up Next:** current playback order (`/up-next`; `/queue` is a compatibility alias)
 - **Downloads:** offline download jobs (`/downloads`)
 - **Follow / Unfollow / Mute:** release attention, not saved-for-later state
-- **Favourites:** browse `f` stars a row; it is not Watchlist and not Up Next
+- **Favourites:** `/favourite` stars the title in focus; it is not Watchlist and not Up Next
 
 ## Global Commands
 
@@ -84,7 +84,7 @@ context. Close the overlay to return where you were.
 
 ## Mouse in search results
 
-Click a result to select it, then click the selected result again to open it.
+The pointer highlights the title under it, and a click plays that title.
 Click the search field to resume typing. Scrolling over results stops at the
 first and last title. Keyboard arrows keep their usual navigation behavior.
 
@@ -97,8 +97,8 @@ Settings focus a choice before activating it. In a checklist (picking several
 episodes to download), one click checks or unchecks a row, and the footer's
 confirm button submits.
 
-On a phone, Termux sends a tap as a click, so the same gesture works with your
-finger, and a stray tap only moves the cursor.
+On a phone, the first tap highlights a title or row and the second tap opens it,
+so a stray tap only moves the cursor.
 Usage analytics requires Enter; mouse clicks never grant consent. Mouse navigation
 never deletes files or removes queued items.
 

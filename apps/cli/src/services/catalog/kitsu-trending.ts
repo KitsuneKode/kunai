@@ -10,6 +10,7 @@
 
 import { stripHtml } from "@/domain/catalog/strip-html";
 import { anilistCatalogStructure } from "@/domain/media/anilist-format";
+import { clipProse } from "@/domain/text-display";
 import type { SearchResult, TitleAlias } from "@/domain/types";
 import { withTimeoutSignal } from "@/infra/abort/timeout-signal";
 
@@ -138,7 +139,7 @@ export function kitsuAnimeToSearchResult(
     title,
     titleAliases: aliases,
     year: attributes.startDate?.slice(0, 4) ?? "",
-    overview: stripHtml(attributes.synopsis ?? "").slice(0, 240),
+    overview: clipProse(stripHtml(attributes.synopsis ?? "")),
     posterPath,
     posterSource: posterPath ? "Kitsu" : undefined,
     metadataSource: "Kitsu airing now",

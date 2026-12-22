@@ -1,3 +1,5 @@
+import { catalogBackdropArtwork } from "@/domain/catalog/resolve-catalog-poster-url";
+import { clipProse } from "@/domain/text-display";
 import { isAnimeLikely } from "@/services/anime-classifier";
 // Search service registry
 //
@@ -14,6 +16,7 @@ import {
   TMDB_PROXY_BASE,
 } from "@/services/catalog/tmdb-proxy";
 import { BoundedTtlCache } from "@kunai/core";
+import type { ProviderArtworkInfo } from "@kunai/types";
 
 export type SearchResult = {
   id: string;
@@ -22,6 +25,7 @@ export type SearchResult = {
   year: string;
   overview: string;
   posterPath: string | null;
+  artwork?: ProviderArtworkInfo;
   rating?: number | null;
   popularity?: number | null;
   /** Deterministic anime detection (anime-classifier) for routing + badge. */
@@ -78,8 +82,9 @@ export async function searchTmdbCatalog(
       type: (r.media_type === "tv" ? "series" : "movie") as "movie" | "series",
       title: readString(r.title) || readString(r.name) || "Unknown",
       year: (readString(r.release_date) || readString(r.first_air_date)).split("-")[0] || "?",
-      overview: readString(r.overview).slice(0, 120),
+      overview: clipProse(readString(r.overview)),
       posterPath: readString(r.poster_path) || null,
+      artwork: catalogBackdropArtwork(readString(r.backdrop_path)),
       rating: typeof r.vote_average === "number" ? r.vote_average : null,
       popularity: typeof r.popularity === "number" ? r.popularity : null,
       isAnime: classifyRecordAnime(r),
@@ -123,8 +128,9 @@ export async function discoverTmdbCatalog(
               (readString(record.release_date) || readString(record.first_air_date)).split(
                 "-",
               )[0] || "?",
-            overview: readString(record.overview).slice(0, 120),
+            overview: clipProse(readString(record.overview)),
             posterPath,
+            artwork: catalogBackdropArtwork(readString(record.backdrop_path)),
             rating: typeof record.vote_average === "number" ? record.vote_average : null,
             popularity: typeof record.popularity === "number" ? record.popularity : null,
             isAnime: classifyRecordAnime(record),

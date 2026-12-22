@@ -105,7 +105,8 @@ export function wrapText(value: string, width: number, maxLines: number): string
 
     if (current.length > 0) lines.push(current);
     if (lines.length === maxLines) {
-      lines[maxLines - 1] = truncateLine(lines[maxLines - 1] ?? "", width);
+      // More was said than fits: the last line has to admit it.
+      lines[maxLines - 1] = truncateAtWord(`${current} ${word}`, width);
       return lines;
     }
     current = word;
@@ -133,4 +134,13 @@ export function getWindowStart(selectedIndex: number, total: number, windowSize:
 /** "1 result", "3 results" — a count with the noun it agrees with. */
 export function countLabel(count: number, singular: string, plural = `${singular}s`): string {
   return `${count} ${count === 1 ? singular : plural}`;
+}
+
+/** Prose cut to `max` characters at the end of a word. */
+export function clipProse(text: string, max = 280): string {
+  const clean = text.trim();
+  if (clean.length <= max) return clean;
+  const cut = clean.slice(0, max - 1);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > max / 2 ? cut.slice(0, space) : cut).replace(/[\s,;:.–—-]+$/, "")}${ELLIPSIS}`;
 }

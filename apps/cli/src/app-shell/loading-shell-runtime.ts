@@ -2,8 +2,7 @@ import { classifyProviderResolveUserState } from "@/app/playback/provider-resolv
 import type { PlaybackProblem } from "@/domain/playback/playback-problem";
 
 import { reducedMotionEnabled } from "./motion-policy";
-import { sanitizeTerminalText } from "./shell-text";
-import type { LoadingShellStage, LoadingShellState, ShellStatusTone } from "./types";
+import type { LoadingShellState, ShellStatusTone } from "./types";
 
 export type LoadingShellTimerPolicy = {
   readonly animate: boolean;
@@ -45,13 +44,6 @@ export function stallRecoveryPromptDetail(input: { canOpenDiagnostics: boolean }
   return input.canOpenDiagnostics ? `${base} Diagnostics may help: try \`/diagnostics\`.` : base;
 }
 
-export function shouldShowLoadingElapsed(
-  operation: LoadingShellState["operation"],
-  elapsedSeconds: number,
-): boolean {
-  return !isPlaybackSupervisionOperation(operation) && elapsedSeconds >= 2;
-}
-
 export function getLoadingShellTimerPolicy(input: {
   operation: LoadingShellState["operation"];
   memoryPanelVisible?: boolean;
@@ -69,121 +61,6 @@ export function getLoadingShellTimerPolicy(input: {
     runtimeHealthRefreshMs: input.runtimeHealthVisible ? 2_000 : null,
     freezeWhenOffscreen: offscreen || !animate,
   };
-}
-
-export function shouldShowPlaybackRuntimeStrip(input: {
-  operation: LoadingShellState["operation"];
-  memoryPanelVisible: boolean;
-  hasMemoryLine: boolean;
-  hasRuntimeHealthLine: boolean;
-}): boolean {
-  return (
-    input.operation === "playing" &&
-    ((input.memoryPanelVisible && input.hasMemoryLine) || input.hasRuntimeHealthLine)
-  );
-}
-
-// ── 4-stage loading UX ──────────────────────────────────────────────────────
-
-// "preparing-provider" is emitted from AppRoot LoadingShell while playbackStatus is "loading".
-// Will be connected when provider-resolution traces are plumbed in.
-const STAGE_ORDER: readonly LoadingShellStage[] = [
-  "finding-stream",
-  "preparing-provider",
-  "preparing-player",
-  "starting-playback",
-];
-
-const STAGE_GLYPHS: Record<LoadingShellStage, string> = {
-  "finding-stream": "◐",
-  "preparing-provider": "◓",
-  "preparing-player": "◑",
-  "starting-playback": "◒",
-};
-
-const STAGE_LABELS: Record<LoadingShellStage, string> = {
-  "finding-stream": "Resolving",
-  "preparing-provider": "Providers",
-  "preparing-player": "Player",
-  "starting-playback": "Buffering",
-};
-
-export type StageRailItem = {
-  label: string;
-  glyph: string;
-  tone: "neutral" | "info" | "success" | "warning" | "error";
-};
-
-export function resolveStageFromOperation(
-  operation: LoadingShellState["operation"],
-  explicitStage?: LoadingShellState["stage"],
-): LoadingShellState["stage"] {
-  if (explicitStage) return explicitStage;
-  switch (operation) {
-    case "resolving":
-      return "finding-stream";
-    case "loading":
-      return "preparing-provider";
-    case "playing":
-      return "starting-playback";
-    default:
-      return "finding-stream";
-  }
-}
-
-export function stageLabel(stage: LoadingShellState["stage"]): string {
-  switch (stage) {
-    case "finding-stream":
-      return "finding stream";
-    case "preparing-provider":
-      return "preparing providers";
-    case "preparing-player":
-      return "preparing player";
-    case "starting-playback":
-      return "starting playback";
-    default:
-      return "loading";
-  }
-}
-
-export function stageDescription(stage: LoadingShellState["stage"]): string {
-  switch (stage) {
-    case "finding-stream":
-      return "Resolving title metadata, provider data, direct links, and subtitles.";
-    case "preparing-provider":
-      return "Selecting provider, resolving direct links, and verifying stream availability.";
-    case "preparing-player":
-      return "Loading skip timing, building player arguments, and opening IPC socket.";
-    case "starting-playback":
-      return "Launching mpv, validating stream, and waiting for ready signal.";
-    default:
-      return "Preparing playback context.";
-  }
-}
-
-export function renderStageRail(
-  activeStage: LoadingShellStage,
-  latestIssue: string | null | undefined,
-  headline?: string | null,
-): StageRailItem[] {
-  const issue = normalizeLoadingIssue(latestIssue);
-  const activeIdx = STAGE_ORDER.indexOf(activeStage);
-  // Unknown stage: treat as first stage active to avoid silent all-neutral rail
-  const safeIdx = activeIdx === -1 ? 0 : activeIdx;
-  const activeLabel = headline?.trim() || "";
-  return STAGE_ORDER.map((stage, i) => {
-    if (i < safeIdx) {
-      return { label: STAGE_LABELS[stage], glyph: "✓", tone: "success" };
-    }
-    if (i === safeIdx) {
-      return {
-        label: activeLabel || STAGE_LABELS[stage],
-        glyph: STAGE_GLYPHS[stage],
-        tone: issue ? "warning" : "info",
-      };
-    }
-    return { label: STAGE_LABELS[stage], glyph: "·", tone: "neutral" };
-  });
 }
 
 export type ProviderResolveWaitPresentation = {
@@ -240,7 +117,7 @@ export function getProviderResolveWaitPresentation(input: {
     return {
       message: input.stageDetail
         ? `${input.stageDetail} · ${slowSource?.title ?? "Slow source"}`
-        : `${slowSource?.title ?? "Slow source"}. Try another source, fallback, or diagnostics.`,
+        : `${slowSource?.title ?? "Slow source"}. Still trying.`,
       tone: "warning",
       footerTask: `Slow source  ·  ${sourceHint}${fallbackHint}Esc cancel · d diagnostics`,
     };
@@ -289,70 +166,4 @@ export function normalizeLoadingIssue(issue: string | null | undefined): string 
     return null;
   }
   return trimmed;
-}
-
-export function normalizeProviderDetail(detail: string | null | undefined): string | null {
-  const trimmed = detail?.trim();
-  if (!trimmed) return null;
-  // Provider-supplied detail can carry ANSI colors, newlines, or control
-  // characters that shatter the loading shell's one-line slots — strip them
-  // at this boundary so every consumer stays terminal-safe.
-  return (
-    sanitizeTerminalText(trimmed)
-      .replace(/^provider:\s*/i, "")
-      .trim() || null
-  );
-}
-
-// ── Progressive disclosure for loading shell ─────────────────────────────
-
-export type LoadingDisclosureState = {
-  readonly showProvider: boolean;
-  readonly showProgress: boolean;
-  readonly showElapsed: boolean;
-  readonly showDiagnostics: boolean;
-  readonly showIssue: boolean;
-  readonly showSubtitleStatus: boolean;
-};
-
-/**
- * Returns what information should be visible in the loading shell based on
- * elapsed time. The goal is to start calm and reveal more as the wait extends.
- *
- * Gates:
- * - 0-2s:  stage label + dot matrix only
- * - 2s+:   add provider detail + progress (if available) + subtitle status
- * - 5s+:   add elapsed timer + diagnostics trace + memory
- * - Issue:  immediately surface warning regardless of elapsed time
- */
-export function getLoadingDisclosure(
-  elapsedSeconds: number,
-  hasIssue: boolean,
-  hasProgress: boolean,
-): LoadingDisclosureState {
-  return {
-    showProvider: elapsedSeconds >= 2,
-    showProgress: hasProgress,
-    showElapsed: elapsedSeconds >= 5,
-    showDiagnostics: elapsedSeconds >= 5,
-    showIssue: hasIssue,
-    showSubtitleStatus: elapsedSeconds >= 2,
-  };
-}
-
-export function getStageAnimationVariant(
-  stage: LoadingShellState["stage"],
-): "flux-columns" | "echo-ring" | "neon-drift" | "core-spiral" | "pulse-grid" {
-  switch (stage) {
-    case "finding-stream":
-      return "echo-ring";
-    case "preparing-provider":
-      return "pulse-grid";
-    case "preparing-player":
-      return "neon-drift";
-    case "starting-playback":
-      return "core-spiral";
-    default:
-      return "flux-columns";
-  }
 }

@@ -2,44 +2,30 @@ import { describe, expect, test } from "bun:test";
 
 import {
   browseFocusZoneReducer,
-  createInitialBrowseFocusZone,
   isBrowseFilterFocused,
-  isBrowseIdleFocused,
   isBrowseListFocused,
   isBrowseQueryFocused,
-  isBrowseTextInputZone,
+  isTypedCharacter,
   type BrowseFocusZoneContext,
 } from "@/app-shell/browse-focus-zone";
 
 const withResults: BrowseFocusZoneContext = {
   hasResults: true,
   hasFilterBar: true,
-  canFocusIdle: false,
 };
 
-const idleOnly: BrowseFocusZoneContext = {
+const nothingLoaded: BrowseFocusZoneContext = {
   hasResults: false,
   hasFilterBar: false,
-  canFocusIdle: true,
 };
-
-describe("createInitialBrowseFocusZone", () => {
-  test("defaults to query", () => {
-    expect(createInitialBrowseFocusZone()).toBe("query");
-  });
-
-  test("can start on idle continue row", () => {
-    expect(createInitialBrowseFocusZone({ startIdle: true })).toBe("idle");
-  });
-});
 
 describe("browseFocusZoneReducer", () => {
   test("↓ from query enters list when results exist", () => {
     expect(browseFocusZoneReducer("query", { type: "arrow-down" }, withResults)).toBe("list");
   });
 
-  test("↓ from query enters idle when no results but continue row is available", () => {
-    expect(browseFocusZoneReducer("query", { type: "arrow-down" }, idleOnly)).toBe("idle");
+  test("↓ from query stays put with nothing below it", () => {
+    expect(browseFocusZoneReducer("query", { type: "arrow-down" }, nothingLoaded)).toBe("query");
   });
 
   test("↑ at top of list keeps list focus so the shell can wrap to the last row", () => {
@@ -75,22 +61,18 @@ describe("browseFocusZoneReducer", () => {
     ).toBe("query");
   });
 
-  test("escape steps back from list, filter, and idle to query", () => {
+  test("escape steps back from list and filter to query", () => {
     expect(browseFocusZoneReducer("list", { type: "escape" }, withResults)).toBe("query");
     expect(browseFocusZoneReducer("filter", { type: "escape" }, withResults)).toBe("query");
-    expect(browseFocusZoneReducer("idle", { type: "escape" }, idleOnly)).toBe("query");
   });
 
-  test("empty results pull focus out of list/filter/idle", () => {
+  test("empty results pull focus out of list and filter", () => {
     // BrowseShell skips applying this event while `isCalendarView` — an empty
     // calendar day must keep list focus so the next ↑/↓ is not a dead key.
     expect(browseFocusZoneReducer("list", { type: "results-became-empty" }, withResults)).toBe(
       "query",
     );
     expect(browseFocusZoneReducer("filter", { type: "clear-results" }, withResults)).toBe("query");
-    expect(browseFocusZoneReducer("idle", { type: "results-became-empty" }, idleOnly)).toBe(
-      "query",
-    );
   });
 
   test("↓ from filter enters list when results exist", () => {
@@ -98,9 +80,8 @@ describe("browseFocusZoneReducer", () => {
   });
 
   test("explicit focus helpers respect context gates", () => {
-    expect(browseFocusZoneReducer("query", { type: "focus-list" }, idleOnly)).toBe("query");
-    expect(browseFocusZoneReducer("query", { type: "focus-filter" }, idleOnly)).toBe("query");
-    expect(browseFocusZoneReducer("query", { type: "focus-idle" }, withResults)).toBe("query");
+    expect(browseFocusZoneReducer("query", { type: "focus-list" }, nothingLoaded)).toBe("query");
+    expect(browseFocusZoneReducer("query", { type: "focus-filter" }, nothingLoaded)).toBe("query");
   });
 });
 
@@ -109,9 +90,15 @@ describe("browse focus zone helpers", () => {
     expect(isBrowseQueryFocused("query")).toBe(true);
     expect(isBrowseListFocused("list")).toBe(true);
     expect(isBrowseFilterFocused("filter")).toBe(true);
-    expect(isBrowseIdleFocused("idle")).toBe(true);
-    expect(isBrowseTextInputZone("query")).toBe(true);
-    expect(isBrowseTextInputZone("filter")).toBe(true);
-    expect(isBrowseTextInputZone("list")).toBe(false);
+  });
+
+  test("typed text is anything printable, in any script, and never a chord or control byte", () => {
+    for (const typed of ["a", "Q", "9", "?", "é", "鬼", "dune"]) {
+      expect(isTypedCharacter(typed, {})).toBe(true);
+    }
+    expect(isTypedCharacter("", {})).toBe(false);
+    expect(isTypedCharacter("\x1b", {})).toBe(false);
+    expect(isTypedCharacter("d", { ctrl: true })).toBe(false);
+    expect(isTypedCharacter("d", { meta: true })).toBe(false);
   });
 });

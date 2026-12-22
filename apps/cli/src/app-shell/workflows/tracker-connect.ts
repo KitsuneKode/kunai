@@ -127,18 +127,6 @@ export async function disconnectNamedTracker(
 }
 
 /**
- * Turn a linked tracker's sync on. Setup calls this for an account that was
- * already connected when the user ticked it: the tick is the request.
- */
-export async function turnOnTrackerSync(
-  container: Container,
-  tracker: "anilist" | "tmdb",
-): Promise<void> {
-  const adapter = container.syncService.adapters.find((candidate) => candidate.id === tracker);
-  if (adapter) await setTrackerSync(container, tracker, adapter.capabilities, true);
-}
-
-/**
  * The sync switches a link or unlink implies. On: sync itself, episode
  * progress where the tracker has it, and lists where it can hold them. Off:
  * the main switch only, so a later reconnect starts from the user's choices.

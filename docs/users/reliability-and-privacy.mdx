@@ -113,16 +113,12 @@ or a download artifact was validated.
 Anonymous usage analytics are **yours to turn on or off at any time**, in
 **Settings → Privacy & System → Usage analytics**.
 
-On a fresh install, setup asks you directly, and it does not lean either way:
-neither "Share anonymous usage" nor "Don't share" is pre-selected or marked as
-recommended, and each takes its own keystroke. The screen shows the exact ping
-it would send, built from the same code that sends it. Nothing is enabled until
-you choose to share on that screen. Skipping setup leaves analytics **off**: no
-default, accept-all, or non-interactive path can turn it on for you. Existing
-installs get one non-blocking recommendation explaining the payload; that
-notice does not enable analytics, create an id, or send anything. No analytics
-requests run before you enable it, in a non-interactive terminal, or when
-`DO_NOT_TRACK=1` or `CI=true`.
+Kunai asks once, when you leave with `/quit`. The page shows the whole message
+it would send, built from the same code that sends it. Neither answer is pre-selected: only the explicit choice `y` is yes,
+`n` or `Esc` is no, and no skip, click or other key can turn it on. Leaving with `Ctrl+C` answers nothing
+and analytics stay **off**. No analytics requests run before you say yes, in a
+non-interactive terminal, or when `DO_NOT_TRACK=1` or `CI=true`; with those set
+Kunai does not ask either.
 
 When on, Kunai sends at most one tiny ping per day. The whole body is
 `{ id, cohort, day, version, os, arch }`:

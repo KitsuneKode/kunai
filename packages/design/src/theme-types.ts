@@ -14,6 +14,7 @@ export type ThemePalette = Record<Exclude<TokenName, "heatRamp">, string> & {
 export const THEME_NAMES = [
   "ember-dusk",
   "paper-sakura",
+  "sumi-sakura",
   "high-contrast-dark",
   "high-contrast-light",
   "kitsunebi",

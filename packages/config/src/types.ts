@@ -259,15 +259,7 @@ export interface KitsuneConfig {
   offlineDefaultRunwayTarget: number;
   autoCleanupGraceDays: number;
   protectedDownloadJobIds: readonly string[];
-  onboardingVersion: number;
   downloadPath: string;
-  downloadOnboardingDismissed: boolean;
-  /**
-   * Playbacks that have shown the on-screen key card. It retires itself after a
-   * few, so the keys are learnable without opening `?` or the docs, without
-   * becoming permanent furniture for someone who already knows them.
-   */
-  playbackKeysSessionsSeen: number;
   /**
    * Whether the one-line contextual shortcut hints may appear at all. Disabling
    * is the way out of the feature entirely — the seen set is kept so turning

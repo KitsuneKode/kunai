@@ -66,8 +66,8 @@ const LINES = {
   handoff: ["over to the player.", "it's yours.", "handing it off."],
   // Picking up mid-episode. She remembers without making a thing of it.
   resume: ["picking up where you left off.", "back where you stopped.", "same spot as before."],
-  // Setup, once. Welcoming, still brief.
-  "first-run": ["let's get you set up.", "one look around, then we start.", "this part is quick."],
+  // A player has to be installed first. No hurry.
+  "first-run": ["i can wait.", "take your time.", "just this one thing."],
   // On the way out. Warm, three words.
   goodbye: ["see you.", "go rest.", "until next time."],
   // No network. States it, and says what still works.

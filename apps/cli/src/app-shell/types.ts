@@ -67,6 +67,7 @@ export type ShellAction =
   | "share"
   | "share-qr"
   | "bookmark"
+  | "favorite"
   | "follow"
   | "unfollow"
   | "mute"
@@ -257,6 +258,10 @@ export type LoadingShellState = {
   hasStreamCandidates?: boolean;
   autoskipPaused?: boolean;
   autoplayPaused?: boolean;
+  stopAfterCurrent?: boolean;
+  paused?: boolean;
+  /** Counting down to the next thing. Takes the whole screen while it runs. */
+  autoNext?: import("@/domain/playback/auto-next-notice").AutoNextNotice | null;
   isSeriesPlayback?: boolean;
   fallbackProviderName?: string;
   /** Playback supervision stats (populated when operation === "playing"). */
@@ -285,12 +290,8 @@ export type LoadingShellState = {
   failover?: PlaybackFailoverNotice | null;
   stopHint?: string;
   controlHint?: string;
-  /** Inventory + autoplay/autoskip facts for the playing context strip. */
-  playbackFactsStrip?: string;
   /** Active source line (flavor · provider · host). */
   playbackSourceLine?: string;
-  /** Compact live-key legend under playback facts. */
-  playbackKeysHint?: string;
   /** Hint when both offline and online copies exist for the current episode. */
   sourceToggleHint?: string;
   /** Rich catalog metadata for the playing right rail. */
@@ -318,15 +319,28 @@ export type LoadingShellState = {
     entry: import("@/domain/palette/local-title-index").LocalTitleEntry,
   ) => void;
   footerMode?: ShellFooterMode;
-  /** Playbacks that have already shown the on-screen key card; it retires past a few. */
-  playbackKeysSessionsSeen?: number;
   /** Player view the GO strip reads. Absent means managed mpv. */
   playerCapabilities?: PlayerCapabilities;
   /** Intro/recap/credits windows for the live `b` chip. */
   skipTiming?: PlaybackTimingMetadata | null;
 };
 
+/** A title one of the home shelves can start, with what is known about it locally. */
+export type HomeTitle = {
+  readonly entry: import("@/domain/palette/local-title-index").LocalTitleEntry;
+  readonly ep?: string;
+  readonly note?: string;
+  readonly progress?: number;
+  readonly posterUrl?: string;
+};
+
 export type BrowseIdleContext = {
+  /** More titles behind the lead rows below, newest first. */
+  shelves?: {
+    readonly unfinished: readonly HomeTitle[];
+    readonly fresh: readonly HomeTitle[];
+    readonly saved: readonly HomeTitle[];
+  };
   playlistNext?: {
     title: string;
     ep?: string;
@@ -344,8 +358,12 @@ export type BrowseIdleContext = {
     mediaKind?: "movie" | "series" | "video";
     /** The last episode is finished and `ep` is the next one, not a resume. */
     nextUp?: boolean;
+    /** Watched share of the episode being resumed, 0 to 1. */
+    progress?: number;
+    posterUrl?: string;
   };
   offlineReadyNext?: {
+    posterUrl?: string;
     title: string;
     ep?: string;
     titleId?: string;
@@ -580,6 +598,7 @@ export function toShellAction(commandId: AppCommandId): ShellAction {
     case "share":
     case "share-qr":
     case "bookmark":
+    case "favorite":
     case "follow":
     case "unfollow":
     case "mute":

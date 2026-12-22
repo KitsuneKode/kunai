@@ -3,28 +3,11 @@ import { describe, expect, test } from "bun:test";
 import { buildErrorRows, rowText } from "@/app-shell/playback-error-rows";
 import { measureColumns } from "@/domain/text-display";
 
-const base = { message: "An unknown error occurred", canRetry: true };
+const base = { message: "An unknown error occurred" };
 
 const linesOf = (input: Parameters<typeof buildErrorRows>[0]) => buildErrorRows(input).map(rowText);
 
 describe("buildErrorRows", () => {
-  test("always opens with the headline and closes with the actions row", () => {
-    const lines = linesOf(base);
-    expect(lines[0]).toBe("Playback failed");
-    expect(lines.at(-1)).toBe("r retry  ·  Enter / Esc dismiss");
-  });
-
-  test("the headline is the only danger-strong row", () => {
-    const rows = buildErrorRows(base);
-    const strong = rows.filter((row) => row.segments.some((s) => s.tone === "danger-strong"));
-    expect(strong).toHaveLength(1);
-    expect(rowText(strong[0]!)).toBe("Playback failed");
-  });
-
-  test("drops the retry hint when retry is unavailable", () => {
-    expect(linesOf({ ...base, canRetry: false }).at(-1)).toBe("Enter / Esc to continue");
-  });
-
   test("falls back to the raw message when there is no scenario", () => {
     expect(linesOf(base)).toContain("An unknown error occurred");
   });
@@ -34,9 +17,8 @@ describe("buildErrorRows", () => {
       ...base,
       scenario: { kind: "provider-timeout", providerName: "allmanga", elapsedSec: 12 },
     });
-    expect(lines).toContain("✗  timed out after 12s");
-    expect(lines).toContain("allmanga");
-    // What to press belongs to the `Next` row, not to the scenario's own rows.
+    expect(lines[0]).toBe("allmanga did not answer in 12 s.");
+    // What to press belongs to the next step, not to the scenario's own rows.
     expect(lines.join("\n")).not.toContain("/fallback");
   });
 
@@ -45,14 +27,13 @@ describe("buildErrorRows", () => {
       ...base,
       scenario: { kind: "stream-broken", attempt: 2, maxAttempts: 3 },
     });
-    expect(lines).toContain("✗  stream interrupted");
-    expect(lines).toContain("attempt 2 of 3");
+    expect(lines[0]).toBe("The stream stopped, attempt 2 of 3.");
   });
 
   test("renders network-offline, keeping the library hint on accent", () => {
     const rows = buildErrorRows({ ...base, scenario: { kind: "network-offline" } });
-    expect(rows.map(rowText)).toContain("○  offline");
-    const hint = rows.find((row) => rowText(row) === "/library for downloaded titles");
+    expect(rows.map(rowText)).toContain("You're offline.");
+    const hint = rows.find((row) => rowText(row) === "/library has your downloads");
     expect(hint?.segments[0]?.tone).toBe("accent");
   });
 
@@ -61,8 +42,7 @@ describe("buildErrorRows", () => {
       ...base,
       scenario: { kind: "provider-session", providerName: "Videasy" },
     });
-    expect(lines).toContain("●  Videasy session required");
-    expect(lines).toContain("/fallback for another provider");
+    expect(lines[0]).toBe("Videasy needs you to sign in.");
     expect(lines.join("\n")).not.toContain("session token");
     expect(lines.join("\n")).not.toContain("/settings");
   });
@@ -72,7 +52,7 @@ describe("buildErrorRows", () => {
       ...base,
       scenario: { kind: "title-unavailable", title: "Dune" },
     });
-    expect(lines).toContain("◌  Dune not found");
+    expect(lines).toContain("Dune was not found.");
   });
 
   test("renders the waterfall with status-toned markers", () => {
@@ -90,8 +70,8 @@ describe("buildErrorRows", () => {
     });
     const lines = rows.map(rowText);
     expect(lines).toContain("Source attempts");
-    expect(lines).toContain("✓ search  ·  0.4s");
-    expect(lines).toContain("x resolve  ·  timed out");
+    expect(lines).toContain("✓ search  0.4s");
+    expect(lines).toContain("x resolve  timed out");
     expect(lines).toContain("· play");
 
     const succeeded = rows.find((row) => rowText(row).startsWith("✓ search"));
@@ -109,7 +89,7 @@ describe("buildErrorRows", () => {
         rows: [{ label: "search", detail: null, status: "failed" }],
       },
     });
-    expect(lines).toContain("Provider attempts  ·  more in /diagnostics");
+    expect(lines).toContain("Provider attempts, more in /diagnostics");
   });
 
   test("appends the debug excerpt when present, and omits it otherwise", () => {
@@ -145,7 +125,7 @@ describe("buildErrorRows", () => {
     expect(lines).toContain(message);
   });
 
-  test("a longer panel produces more rows, which lengthens the fall", () => {
+  test("every part of a failure adds its own rows", () => {
     const short = buildErrorRows(base).length;
     const long = buildErrorRows({
       ...base,
@@ -172,14 +152,14 @@ describe("buildErrorRows", () => {
       expect(line).not.toContain("\x1b");
       expect(line).not.toContain("\x07");
     }
-    expect(lines).toContain("videasy");
+    expect(lines[0]).toBe("videasy did not answer in 12 s.");
 
     const titleLines = linesOf({
       ...base,
       scenario: { kind: "title-unavailable", title: `Dune\x1b]0;pwned\x07` },
     });
     // The whole OSC sequence (introducer, payload, terminator) is removed.
-    expect(titleLines).toContain("◌  Dune not found");
+    expect(titleLines).toContain("Dune was not found.");
   });
 
   test("strips terminal escapes from waterfall labels and details", () => {
@@ -205,7 +185,7 @@ describe("buildErrorRows", () => {
       expect(line).not.toContain("\x1b");
       expect(line).not.toContain("\x07");
     }
-    expect(lines).toContain("x videasy  ·  token");
+    expect(lines).toContain("x videasy  token");
   });
 
   test("blank title falls back instead of rendering an empty subject", () => {
@@ -213,7 +193,7 @@ describe("buildErrorRows", () => {
       ...base,
       scenario: { kind: "title-unavailable", title: "   " },
     });
-    expect(lines).toContain("◌  This title not found");
+    expect(lines).toContain("This title was not found.");
   });
 
   test("unbounded waterfall labels truncate instead of clipping mid-panel", () => {

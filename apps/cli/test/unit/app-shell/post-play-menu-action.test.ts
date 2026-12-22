@@ -12,8 +12,6 @@ describe("post-play menu actions", () => {
       resolvePostPlayMenuAction({
         id: "resume",
         label: "Resume",
-        detail: "",
-        shortcut: "↵",
         primary: true,
       }),
     ).toBe("resume");
@@ -21,8 +19,6 @@ describe("post-play menu actions", () => {
       resolvePostPlayMenuAction({
         id: "next",
         label: "Next episode",
-        detail: "",
-        shortcut: "↵ n",
         primary: true,
       }),
     ).toBe("next");
@@ -30,8 +26,6 @@ describe("post-play menu actions", () => {
       resolvePostPlayMenuAction({
         id: "bookmark",
         label: "Bookmark",
-        detail: "",
-        shortcut: "w",
         primary: true,
       }),
     ).toBe("bookmark");
@@ -39,8 +33,6 @@ describe("post-play menu actions", () => {
       resolvePostPlayMenuAction({
         id: "session-controls",
         label: "Session",
-        detail: "",
-        shortcut: "a",
         primary: false,
       }),
     ).toBeNull();
@@ -64,8 +56,6 @@ describe("post-play menu actions", () => {
       resolvePostPlayMenuAction({
         id: "queue-next",
         label: "Play queued",
-        detail: "Queued Show · S01E02",
-        shortcut: "↵ n",
         primary: true,
         queueEntryId: "qe-advertised",
       }),
@@ -74,8 +64,6 @@ describe("post-play menu actions", () => {
       resolvePostPlayMenuAction({
         id: "queue-next",
         label: "Play queued",
-        detail: "missing id",
-        shortcut: "↵ n",
         primary: true,
       }),
     ).toBeNull();

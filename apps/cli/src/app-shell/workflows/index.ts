@@ -10,12 +10,8 @@ export {
   openThemePicker,
   openTracksPanel,
 } from "./picker-workflows";
-export {
-  confirmProtocolHandoff,
-  openSetupWizardFromShell,
-  runSetupWizard,
-  type SetupWizardResult,
-} from "./setup-workflows";
+export { askForMissingPlayer, confirmProtocolHandoff, openMachineCheck } from "./first-run";
+export { resolveQuit } from "./quit-workflow";
 export {
   buildPickerActionContext,
   downloadSelectedResult,
@@ -23,7 +19,6 @@ export {
   handleShellAction,
   runShellWorkflowFromOverlay,
   queueMoreOfflineTitleEpisodes,
-  resolveQuitWithDownloadQueue,
   waitForOverlayClose,
   type ShellWorkflowResult,
 } from "./shell-workflows";

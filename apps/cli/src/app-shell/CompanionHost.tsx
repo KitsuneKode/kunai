@@ -31,7 +31,7 @@ function toneFor(moment: CompanionMoment): KannaLineTone {
  * sixteen `StateBlock` mount sites and three shells that render several each,
  * per-surface pets meant several components each believing they owned the
  * single Kitty slot, and the registry deletes the previous image whenever a
- * different one claims a slot. The setup wizard shipped that bug in both of its
+ * different one claims a slot. Setup once shipped that bug in both of its
  * forms — first as two pets erasing each other, then, once they had separate
  * slots, as two of her stacked on one screen.
  *

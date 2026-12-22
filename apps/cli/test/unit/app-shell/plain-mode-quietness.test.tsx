@@ -4,9 +4,7 @@ import { BrowseShell } from "@/app-shell/browse-shell";
 import { nextPlainElapsedMark } from "@/app-shell/hooks/use-loading-elapsed";
 import { LoadingShell } from "@/app-shell/loading-shell";
 import {
-  getLoadingDisclosure,
   getProviderResolveWaitPresentation,
-  shouldShowLoadingElapsed,
   shouldShowStallRecoveryPrompt,
 } from "@/app-shell/loading-shell-runtime";
 import {
@@ -48,6 +46,7 @@ const FUNCTIONAL_OR_MOTION_TIMERS: ReadonlyMap<string, string> = new Map([
   ["apps/cli/src/app-shell/primitives/LoadingState.tsx", "spinner gated by reduced motion"],
   ["apps/cli/src/app-shell/primitives/SakuraPetal.tsx", "petal frames gated by reduced motion"],
   ["apps/cli/src/app-shell/sixel-overlay.ts", "flush a queued sixel paint"],
+  ["apps/cli/src/app-shell/stage/player-missing.tsx", "looks for an installed player"],
   ["apps/cli/src/app-shell/use-poster-preview.ts", "poster fetch debounce"],
   ["apps/cli/src/app-shell/use-viewport-policy.ts", "debounce terminal resize"],
 ]);
@@ -141,11 +140,9 @@ describe("plain quiet policy", () => {
     // source note or the stall prompt would never appear in plain mode.
     const snapshot = (seconds: number) =>
       JSON.stringify([
-        getLoadingDisclosure(seconds, false, false),
-        getLoadingDisclosure(seconds, false, true),
         getProviderResolveWaitPresentation({ elapsedSeconds: seconds }),
         getProviderResolveWaitPresentation({ elapsedSeconds: seconds, fallbackAvailable: true }),
-        shouldShowLoadingElapsed("resolving", seconds),
+        seconds >= 5,
         shouldShowStallRecoveryPrompt({
           operation: "resolving",
           elapsedSeconds: seconds,

@@ -68,7 +68,7 @@ describe("playback walkthrough scenes", () => {
     const postPlay = postPlayProps("series");
     expect(postPlay.postPlayState.kind).toBe("mid-series");
     expect(postPlay.nextEpisodeLabel).toContain("Aldhani");
-    expect(postPlayProps("anime").contentKind).toBe("anime");
+    expect(postPlayProps("anime").nextEpisodeLabel).toContain("Phantoms");
     expect(clampPostPlayActionIndex(-1)).toBe(0);
     expect(clampPostPlayActionIndex(9)).toBe(4);
   });

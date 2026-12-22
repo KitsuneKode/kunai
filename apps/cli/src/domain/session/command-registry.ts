@@ -57,6 +57,7 @@ export type AppCommandId =
   | "share-qr"
   | "watch"
   | "bookmark"
+  | "favorite"
   | "follow"
   | "unfollow"
   | "mute"
@@ -314,9 +315,9 @@ export type AppCommandGroup = "Core" | "Playback" | "Attention" | "Advanced" | "
 export const COMMANDS: readonly AppCommand[] = [
   {
     id: "setup",
-    label: "Setup Wizard",
+    label: "This Computer",
     aliases: ["setup", "onboarding", "wizard"],
-    description: "Configure downloads and offline defaults",
+    description: "Check for mpv, yt-dlp and the rest",
   },
   {
     id: "download",
@@ -663,6 +664,12 @@ export const COMMANDS: readonly AppCommand[] = [
     label: "Bookmark Current",
     aliases: ["bookmark", "bookmarks-add", "save-current", "watchlist-add"],
     description: "Save or unsave the current title in your watchlist",
+  },
+  {
+    id: "favorite",
+    label: "Favourite",
+    aliases: ["favourite", "favorite", "unfavourite", "love"],
+    description: "Add or remove the highlighted title from your favourites",
   },
   {
     id: "follow",
@@ -1283,30 +1290,11 @@ function resolveCommandState(id: AppCommandId, state: SessionState): ResolvedCom
           };
 
     case "source":
-      if (!hasEpisode) {
-        return {
-          enabled: false,
-          reason: "Start playback before source selection is available.",
-        };
-      }
-      if (resolving && !hasStreamCandidates) {
-        return {
-          enabled: false,
-          reason: "Wait for stream resolution to finish first.",
-        };
-      }
-      return hasStreamCandidates
-        ? { enabled: true }
-        : {
-            enabled: false,
-            reason: "No provider source candidates were exposed for this stream.",
-          };
-
     case "quality":
       if (!hasEpisode) {
         return {
           enabled: false,
-          reason: "Start playback before quality selection is available.",
+          reason: `Start playback before ${id} selection is available.`,
         };
       }
       if (resolving && !hasStreamCandidates) {
@@ -1319,7 +1307,7 @@ function resolveCommandState(id: AppCommandId, state: SessionState): ResolvedCom
         ? { enabled: true }
         : {
             enabled: false,
-            reason: "No quality candidates were exposed for this stream.",
+            reason: `No ${id === "source" ? "provider source" : "quality"} candidates were exposed for this stream.`,
           };
 
     case "memory":
@@ -1329,6 +1317,10 @@ function resolveCommandState(id: AppCommandId, state: SessionState): ResolvedCom
             enabled: false,
             reason: "Memory overlay is available during active playback.",
           };
+
+    case "favorite":
+      // Only Browse offers it, and Browse enables it for the title in focus.
+      return { enabled: false, reason: "Highlight a title first." };
 
     case "mark-anime":
     case "mark-series":

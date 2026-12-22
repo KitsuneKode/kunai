@@ -148,10 +148,7 @@ export type AnalyticsConsentChoice = "enabled" | "disabled";
  * `services/` and the disclosure lives in `app-shell/` — so it returns an
  * instruction instead of reaching across the boundary.
  */
-export type SessionStartOutcome =
-  | { readonly kind: "needs-disclosure" }
-  | { readonly kind: "quiet" }
-  | { readonly kind: "pinged" };
+export type SessionStartOutcome = { readonly kind: "quiet" } | { readonly kind: "pinged" };
 
 export type AnalyticsFetch = (
   input: string | URL | Request,
@@ -201,8 +198,8 @@ export class UsageAnalyticsService {
   }
 
   /**
-   * The config keys a consent choice implies. Pure, so the setup wizard can
-   * fold it into its single batched write instead of becoming a second writer.
+   * The config keys a consent choice implies. Pure, so a
+   * caller saving more than consent can fold it into one write.
    */
   consentPatch(choice: AnalyticsConsentChoice): Partial<KitsuneConfig> {
     const blocked = envBlockFlag(this.env) !== null;
@@ -271,10 +268,15 @@ export class UsageAnalyticsService {
     await this.deps.pingLog.remove().catch(() => undefined);
   }
 
-  /** Records the non-interactive upgrader recommendation without granting consent. */
-  async markNoticeShown(): Promise<void> {
-    await this.deps.config.update({ analyticsNoticeShown: true });
-    await this.deps.config.save();
+  /**
+   * Whether leaving this session is the moment to ask. False once answered,
+   * once an older version said its piece, and wherever `yes` could not be kept.
+   */
+  shouldAsk(options: { readonly isInteractive: boolean }): boolean {
+    const { analytics, analyticsNoticeShown } = this.deps.config.getRaw();
+    if (analyticsNoticeShown) return false;
+    const state = resolveConsentState({ env: this.env, stored: analytics, ...options });
+    return state.kind === "awaiting-disclosure";
   }
 
   /**
@@ -298,15 +300,8 @@ export class UsageAnalyticsService {
   /**
    * The one entry point `main.ts` calls. All branching lives here.
    *
-   * An unconsented interactive run raises a non-blocking recommendation. The
-   * caller records that it was shown, but cannot enable analytics or mint an
-   * id; only a later explicit enable may make a future session eligible.
-   *
-   * Awaits no network. The ping is fired in the background so the caller can
-   * `await` this before mounting the shell and get a deterministic
-   * `needs-disclosure` answer — the disclosure flag is read during render with
-   * no subscription, so it must be settled before the first paint rather than
-   * racing it.
+   * Awaits no network. The ping is fired in the background, so the caller can
+   * `await` this before mounting the shell without holding up the first paint.
    */
   async onSessionStart(options: { readonly isInteractive: boolean }): Promise<SessionStartOutcome> {
     const state = resolveConsentState({
@@ -331,11 +326,6 @@ export class UsageAnalyticsService {
     void this.settleLocalPingLog();
     if (!canPersistEnabled(state)) return { kind: "quiet" };
 
-    if (state.kind === "awaiting-disclosure") {
-      return this.deps.config.getRaw().analyticsNoticeShown
-        ? { kind: "quiet" }
-        : { kind: "needs-disclosure" };
-    }
     if (!canSend(state)) return { kind: "quiet" };
 
     this.pingInBackground(options);

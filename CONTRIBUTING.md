@@ -151,7 +151,7 @@ The README gifs are generated with [VHS](https://github.com/charmbracelet/vhs)
 network-free surface, so they regenerate deterministically:
 
 ```bash
-bun run --cwd apps/cli test:vhs:setup     # setup wizard
+bun run --cwd apps/cli test:vhs:setup     # what this computer has
 bun run --cwd apps/cli test:vhs:offline   # offline library + download queue
 bun run --cwd apps/cli test:vhs:palette   # command-palette tour
 bun run --cwd apps/cli test:vhs:playback  # series + anime play walkthrough

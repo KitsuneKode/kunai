@@ -38,6 +38,55 @@ export function CalendarScheduleStatus({
   );
 }
 
+/** Type tabs, day strip, and what the reader must know about the schedule's source. */
+export function CalendarHeader({
+  activeTab,
+  days,
+  selectedDayKey,
+  notice,
+  compact,
+  narrow,
+  maxWidth,
+  dense,
+  cursor,
+}: {
+  readonly activeTab: CalendarTypeTab;
+  readonly days: readonly CalendarDay[];
+  readonly selectedDayKey: string | null;
+  readonly notice: string;
+  readonly compact: boolean;
+  readonly narrow: boolean;
+  readonly maxWidth: number;
+  readonly dense: boolean;
+  /** Absent = not tappable. */
+  readonly cursor?: Pick<CalendarCursor, "selectDay" | "selectType">;
+}) {
+  return (
+    <Box flexDirection="column">
+      <CalendarTypeTabs
+        activeTab={activeTab}
+        compact={compact}
+        maxWidth={maxWidth}
+        dense={dense}
+        onSelect={cursor?.selectType}
+      />
+      <CalendarDayStrip
+        days={days}
+        selectedDayKey={selectedDayKey}
+        narrow={narrow}
+        maxWidth={maxWidth}
+        dense={dense}
+        onSelect={cursor?.selectDay}
+      />
+      {notice ? (
+        <Text color={palette.muted} wrap="truncate-end">
+          {notice}
+        </Text>
+      ) : null}
+    </Box>
+  );
+}
+
 export function CalendarDayStrip({
   days,
   selectedDayKey,

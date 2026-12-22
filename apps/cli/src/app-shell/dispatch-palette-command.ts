@@ -1,4 +1,4 @@
-import { setSessionLane, switchSessionMode } from "@/app/session/mode-switch";
+import { rememberFirstLane, setSessionLane, switchSessionMode } from "@/app/session/mode-switch";
 import type { Container } from "@/container";
 
 import { resolveHistorySelectionLaunch } from "./history-selection-launch";
@@ -180,18 +180,22 @@ export async function dispatchPaletteCommand(
       container.providerRegistry,
       action === "toggle-mode-reverse" ? "backward" : "forward",
     );
+    await rememberFirstLane(container);
     return "mode-switch";
   }
   if (action === "series-mode") {
     setSessionLane(stateManager, "series", container.providerRegistry);
+    await rememberFirstLane(container);
     return "mode-switch";
   }
   if (action === "anime-mode") {
     setSessionLane(stateManager, "anime", container.providerRegistry);
+    await rememberFirstLane(container);
     return "mode-switch";
   }
   if (action === "youtube-mode") {
     setSessionLane(stateManager, "youtube", container.providerRegistry);
+    await rememberFirstLane(container);
     return "mode-switch";
   }
   if (action === "help") {

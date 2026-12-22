@@ -10,7 +10,6 @@ import {
   buildStreamPickerOptions,
   buildStreamInventoryView,
   decodeMediaTrackPickerSelection,
-  formatPlaybackSessionFactsStrip,
   isCurrentStreamSelection,
   streamSelectionFromSource,
   streamSelectionFromStream,
@@ -319,21 +318,6 @@ test("buildPlaybackControlSummary exposes compact hybrid UI affordances", () => 
   expect(summary.detail).toContain("quality 1080p/720p/480p");
   expect(summary.detail).toContain("audio ja/en");
   expect(summary.detail).toContain("soft subs en/fr");
-});
-
-test("formatPlaybackSessionFactsStrip surfaces stream inventory only", () => {
-  const strip = formatPlaybackSessionFactsStrip({
-    stream: streamWithSubtitles,
-    autoplayPaused: false,
-    autoskipPaused: true,
-    canToggleAutoplay: true,
-    stopAfterCurrent: true,
-    isSeries: true,
-  });
-
-  expect(strip).toContain("2 sources");
-  expect(strip).not.toContain("autoplay");
-  expect(strip).not.toContain("autoskip");
 });
 
 test("buildPlaybackControlSummary keeps one-off direct streams compact", () => {

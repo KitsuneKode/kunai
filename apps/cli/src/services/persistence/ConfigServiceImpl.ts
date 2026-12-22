@@ -1011,20 +1011,8 @@ export class ConfigServiceImpl implements ConfigService {
     return { ...this.config.titleProviderPreferences };
   }
 
-  get onboardingVersion(): number {
-    return this.config.onboardingVersion;
-  }
-
   get downloadPath(): string {
     return this.config.downloadPath;
-  }
-
-  get downloadOnboardingDismissed(): boolean {
-    return this.config.downloadOnboardingDismissed;
-  }
-
-  get playbackKeysSessionsSeen(): number {
-    return this.config.playbackKeysSessionsSeen;
   }
 
   get tipsEnabled(): boolean {

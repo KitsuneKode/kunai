@@ -11,8 +11,8 @@ export function frameMatcher(needle: string): (frame: string) => boolean {
 }
 
 /**
- * The surface's advertised key contract — the `[x] label` hints in footers and
- * headers. Extracted mechanically so a key plan is built from what the surface
+ * The surface's advertised key contract: `[x] label` hints, and the bare
+ * `x label   y label` key row at the foot of a stage screen. Extracted mechanically so a key plan is built from what the surface
  * claims to support, not guessed.
  */
 export function advertisedKeys(frame: string): readonly string[] {
@@ -21,11 +21,32 @@ export function advertisedKeys(frame: string): readonly string[] {
     const key = match[1];
     if (key !== undefined) keys.add(key);
   }
+  const footer = frame.trimEnd().split("\n").at(-1)?.trim() ?? "";
+  const hints = footer.split(/ {3,}/).map((hint) => /^(\S+) [a-z]/i.exec(hint)?.[1]);
+  if (hints.length > 1 && hints.every((key) => key !== undefined)) {
+    for (const key of hints) if (key !== undefined && !key.startsWith("[")) keys.add(key);
+  }
   return [...keys].sort();
+}
+
+/** Browse is up: nothing else draws its search field. */
+export function onBrowse(frame: string): boolean {
+  return frame.includes("❯") || /^Search \(focused\)/m.test(frame);
+}
+
+/** The remote is up: only the playing screen counts down what is left. */
+export function onPlaying(frame: string): boolean {
+  return /\d:\d\d left/.test(frame);
+}
+
+/** The key row at the foot of a stage screen. */
+export function keyRow(frame: string): string {
+  return frame.trimEnd().split("\n").at(-1) ?? "";
 }
 
 /** A painted interactive surface, rather than a brand in startup output. */
 export function bootSurface(frame: string): string | null {
+  if (onBrowse(frame)) return "Browse";
   if (!/\[[^\]\n]+\]/.test(frame)) return null;
   if (/setup\s+\d+⁄\d+/.test(frame)) return "Setup";
   return (

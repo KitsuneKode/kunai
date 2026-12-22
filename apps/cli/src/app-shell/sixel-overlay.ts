@@ -21,6 +21,11 @@ type SixelOverlay = {
    * registration, never a survivor's.
    */
   readonly owner?: string | number;
+  /**
+   * Where the reserved pane is now. A sibling above it can grow or leave
+   * without re-rendering the pane, so its own effect never hears about the move.
+   */
+  readonly measure?: () => SixelRect | null;
 };
 
 const ESC = "\x1b";
@@ -122,7 +127,11 @@ export class SixelOverlayManager {
    * poster continuously on ConPTY.
    */
   afterInkRender(): void {
-    for (const [id, overlay] of this.desired) {
+    for (const [id, registered] of this.desired) {
+      const rect = registered.measure?.();
+      const moved = rect && rect.width > 0 && rect.height > 0 && !sameRect(rect, registered.rect);
+      const overlay = moved ? { ...registered, rect } : registered;
+      if (moved) this.desired.set(id, overlay);
       if (overlay.repaintAfterInkRender !== false) {
         this.dirty.add(id);
         this.scheduleFlush();
@@ -216,11 +225,15 @@ export class SixelOverlayManager {
       // Effects run after Ink committed the frame that removed or moved the
       // reserved pane. Ink has therefore already cleared the old cells. A late
       // explicit erase here would punch holes through the newly rendered UI.
+      // A replaced Kitty image goes only after its successor is on screen: a
+      // full-size upload takes long enough that deleting first showed a gap.
+      const replaced: KittyOverlayImage[] = [];
       for (const [id, shown] of this.shown) {
         const next = this.desired.get(id);
         if (shown.kitty) {
           if (shown.kitty.imageId !== next?.kitty?.imageId) {
-            this.deleteKittyOverlay(shown.kitty, true);
+            if (next?.kitty && sameRect(shown.rect, next.rect)) replaced.push(shown.kitty);
+            else this.deleteKittyOverlay(shown.kitty, true);
             this.shown.delete(id);
           } else if (next && !sameRect(shown.rect, next.rect)) {
             this.deleteKittyOverlay(shown.kitty, false);
@@ -247,6 +260,7 @@ export class SixelOverlayManager {
         this.shown.set(id, overlay);
         this.dirty.delete(id);
       }
+      for (const image of replaced) this.deleteKittyOverlay(image, true);
     } catch (error) {
       debugImage(`sixel overlay failed: ${error instanceof Error ? error.message : String(error)}`);
     } finally {

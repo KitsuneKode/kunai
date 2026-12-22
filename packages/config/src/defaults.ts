@@ -141,8 +141,8 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   footerHints: "detailed",
   companionPet: "auto",
   // `DEFAULT_THEME_NAME` in `@kunai/design`, duplicated as a literal: config
-  // cannot import design (boundary allowlist). Ember Dusk stays the default.
-  theme: "ember-dusk",
+  // cannot import design (boundary allowlist).
+  theme: "sumi-sakura",
   quitNearEndBehavior: "continue",
   continueSourcePreference: "auto",
   prePlayConfirm: "off",
@@ -193,10 +193,7 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   offlineDefaultRunwayTarget: DEFAULT_OFFLINE_RUNWAY_TARGET,
   autoCleanupGraceDays: 7,
   protectedDownloadJobIds: [],
-  onboardingVersion: 0,
   downloadPath: "",
-  downloadOnboardingDismissed: false,
-  playbackKeysSessionsSeen: 0,
   tipsEnabled: true,
   seenTips: [],
   analytics: "unset",

@@ -1,5 +1,7 @@
+import { catalogBackdropArtwork } from "@/domain/catalog/resolve-catalog-poster-url";
 import { stripHtml } from "@/domain/catalog/strip-html";
 import { anilistCatalogStructure } from "@/domain/media/anilist-format";
+import { clipProse } from "@/domain/text-display";
 import type { SearchResult, ShellMode, TitleAlias } from "@/domain/types";
 import { createCacheGenerationGate } from "@/infra/concurrency/cache-generation";
 import type { CacheGenerationToken } from "@/infra/concurrency/cache-generation";
@@ -540,9 +542,7 @@ async function loadTmdbDiscoveryList(signal?: AbortSignal): Promise<SearchResult
   if (!data || !Array.isArray(data.results)) {
     throw new DiscoveryUnavailableError("TMDB trending", "malformed payload");
   }
-  const rawResults = data.results;
-
-  return rawResults
+  return data.results
     .map(readRecord)
     .filter((record) => record.media_type === "movie" || record.media_type === "tv")
     .slice(0, 12)
@@ -555,9 +555,10 @@ async function loadTmdbDiscoveryList(signal?: AbortSignal): Promise<SearchResult
         year:
           (readString(record.release_date) || readString(record.first_air_date)).split("-")[0] ||
           "?",
-        overview: readString(record.overview).slice(0, 240),
+        overview: clipProse(readString(record.overview)),
         posterPath: readString(record.poster_path) || null,
         posterSource: readString(record.poster_path) ? "TMDB" : undefined,
+        artwork: catalogBackdropArtwork(readString(record.backdrop_path)),
         metadataSource: "TMDB trending",
         rating: typeof record.vote_average === "number" ? record.vote_average : null,
         popularity: typeof record.popularity === "number" ? record.popularity : null,
@@ -588,8 +589,7 @@ async function loadTmdbSurpriseList(
   if (!data || !Array.isArray(data.results)) {
     throw new DiscoveryUnavailableError("TMDB surprise", "malformed payload");
   }
-  const rawResults = data.results;
-  return rawResults
+  return data.results
     .map(readRecord)
     .filter((record) => record.id !== null && record.id !== undefined)
     .slice(0, 20)
@@ -603,9 +603,10 @@ async function loadTmdbSurpriseList(
         year:
           (readString(record.release_date) || readString(record.first_air_date)).split("-")[0] ||
           "?",
-        overview: readString(record.overview).slice(0, 240),
+        overview: clipProse(readString(record.overview)),
         posterPath,
         posterSource: posterPath ? "TMDB" : undefined,
+        artwork: catalogBackdropArtwork(readString(record.backdrop_path)),
         metadataSource: `TMDB surprise · ${sortBy.replace(".desc", "")}`,
         rating: typeof record.vote_average === "number" ? record.vote_average : null,
         popularity: typeof record.popularity === "number" ? record.popularity : null,
@@ -617,6 +618,7 @@ const ANILIST_MEDIA_FIELDS = `
         id
         title{romaji english native}
         coverImage{extraLarge large}
+        bannerImage
         description(asHtml:false)
         episodes
         format
@@ -717,17 +719,7 @@ async function loadAnimeSurpriseList(
   const gqlQuery = `query($page:Int,$sort:[MediaSort],$genre:String){
     Page(page:$page, perPage:20){
       media(type:ANIME, sort:$sort, genre:$genre, status_not:NOT_YET_RELEASED, isAdult:false){
-        id
-        title{romaji english native}
-        coverImage{extraLarge large}
-        description(asHtml:false)
-        episodes
-        format
-        duration
-        averageScore
-        popularity
-        startDate{year}
-        synonyms
+${ANILIST_MEDIA_FIELDS}
       }
     }
   }`;
@@ -802,6 +794,7 @@ type AniListDiscoveryMedia = {
     readonly extraLarge?: string | null;
     readonly large?: string | null;
   } | null;
+  readonly bannerImage?: string | null;
   readonly description?: string | null;
   readonly episodes?: number | null;
   readonly format?: string | null;
@@ -828,9 +821,10 @@ function anilistMediaToSearchResult(media: AniListDiscoveryMedia): SearchResult 
     title,
     titleAliases: aliases,
     year: media.startDate?.year ? String(media.startDate.year) : "",
-    overview: stripHtml(media.description ?? "").slice(0, 240),
+    overview: clipProse(stripHtml(media.description ?? "")),
     posterPath,
     posterSource: posterPath ? "AniList" : undefined,
+    artwork: catalogBackdropArtwork(media.bannerImage),
     metadataSource: "AniList trending",
     rating: typeof media.averageScore === "number" ? media.averageScore / 10 : null,
     popularity: media.popularity ?? null,

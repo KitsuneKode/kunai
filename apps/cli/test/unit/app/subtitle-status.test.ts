@@ -2,7 +2,6 @@ import { expect, test } from "bun:test";
 
 import {
   describePlaybackSubtitleStatus,
-  playbackSubtitleStatusTone,
   projectPlaybackSubtitleState,
 } from "@/app/playback/subtitle-status";
 import type { StreamInfo } from "@/domain/types";
@@ -48,20 +47,6 @@ const hardsubStream: StreamInfo = {
     failures: [],
   },
 };
-
-test("waiting and explicit Off subtitle statuses remain informational", () => {
-  for (const status of [
-    "subtitles not resolved yet",
-    "subtitle lookup pending",
-    "subtitles disabled",
-    "subtitles off in mpv",
-    "subtitles hidden in mpv",
-  ]) {
-    expect(playbackSubtitleStatusTone(status)).toBe("info");
-  }
-  expect(playbackSubtitleStatusTone("subtitle playing")).toBe("success");
-  expect(playbackSubtitleStatusTone("subtitles not found")).toBe("warning");
-});
 
 test("describePlaybackSubtitleStatus treats hardsub inventory as subtitles available", () => {
   expect(describePlaybackSubtitleStatus(hardsubStream, "en")).toBe("hardsub en");

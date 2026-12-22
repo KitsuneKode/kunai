@@ -4,14 +4,9 @@ import {
   getLoadingShellTimerPolicy,
   getProviderResolveWaitPresentation,
   normalizeLoadingIssue,
-  normalizeProviderDetail,
-  renderStageRail,
-  shouldShowPlaybackRuntimeStrip,
-  shouldShowLoadingElapsed,
   shouldShowStallRecoveryPrompt,
   stallRecoveryPromptDetail,
 } from "@/app-shell/loading-shell-runtime";
-import type { LoadingShellStage } from "@/app-shell/types";
 import {
   formatRuntimeMemory,
   parseProcStatus,
@@ -30,7 +25,6 @@ describe("loading shell runtime policy", () => {
     expect(policy.memoryRefreshMs).toBeNull();
     expect(policy.runtimeHealthRefreshMs).toBeNull();
     expect(policy.freezeWhenOffscreen).toBe(true);
-    expect(shouldShowLoadingElapsed("playing", 600)).toBe(false);
   });
 
   test("visible memory panel refreshes runtime panels while playback remains otherwise static", () => {
@@ -46,17 +40,6 @@ describe("loading shell runtime policy", () => {
     expect(policy.runtimeHealthRefreshMs).toBe(2_000);
   });
 
-  test("playback runtime strip is visible when memory is requested during active playback", () => {
-    expect(
-      shouldShowPlaybackRuntimeStrip({
-        operation: "playing",
-        memoryPanelVisible: true,
-        hasMemoryLine: true,
-        hasRuntimeHealthLine: false,
-      }),
-    ).toBe(true);
-  });
-
   test("loading keeps short-lived animation and elapsed timers", () => {
     const policy = getLoadingShellTimerPolicy({
       operation: "loading",
@@ -68,7 +51,6 @@ describe("loading shell runtime policy", () => {
     expect(policy.memoryRefreshMs).toBeNull();
     expect(policy.runtimeHealthRefreshMs).toBeNull();
     expect(policy.freezeWhenOffscreen).toBe(false);
-    expect(shouldShowLoadingElapsed("loading", 12)).toBe(true);
   });
 
   test("offscreen hint freezes loader reconciliation", () => {
@@ -137,7 +119,7 @@ describe("loading shell runtime policy", () => {
         fallbackAvailable: true,
       }),
     ).toEqual({
-      message: "Slow source. Try another source, fallback, or diagnostics.",
+      message: "Slow source. Still trying.",
       tone: "warning",
       footerTask: "Slow source  ·  o source · ⇧F fallback · Esc cancel · d diagnostics",
     });
@@ -188,24 +170,6 @@ describe("loading shell runtime policy", () => {
         stageDetail: "Trying Rivestream fallback",
       }).message,
     ).toBe("Trying Rivestream fallback");
-  });
-
-  test("provider detail avoids duplicate Provider labels", () => {
-    expect(normalizeProviderDetail("Provider: vidking · direct-http")).toBe(
-      "vidking · direct-http",
-    );
-    expect(normalizeProviderDetail("vidking · direct-http")).toBe("vidking · direct-http");
-  });
-
-  test("provider detail strips terminal escapes and control characters", () => {
-    // Provider-supplied text reaches this one-line slot raw; ANSI colors,
-    // newlines, or bidi controls must not shatter the loading shell layout.
-    expect(normalizeProviderDetail("Provider: \x1b[31mvidking\x1b[0m · slow\nretry")).toBe(
-      "vidking · slowretry",
-    );
-    expect(normalizeProviderDetail("a\u202eb\u200fz")).toBe("abz");
-    expect(normalizeProviderDetail("   ")).toBeNull();
-    expect(normalizeProviderDetail(null)).toBeNull();
   });
 
   test("stall prompt mentions diagnostics only when command actions are available", () => {
@@ -325,35 +289,4 @@ describe("shouldShowStallRecoveryPrompt — P0-10 no-escape spinner", () => {
   });
 });
 
-describe("renderStageRail — 4-stage spec", () => {
-  test("active stage uses ◐/◓/◑/◒ glyph prefix", () => {
-    const items = renderStageRail("finding-stream", null);
-    const activeItem = items.find((i) => i.tone === "info" || i.tone === "warning");
-    expect(activeItem?.glyph).toMatch(/[◐◓◑◒]/u);
-  });
-
-  test("completed stages show ✓ prefix", () => {
-    const items = renderStageRail("preparing-player", null);
-    const done = items.filter((i) => i.tone === "success");
-    expect(done.length).toBeGreaterThan(0);
-    done.forEach((i) => expect(i.glyph).toBe("✓"));
-  });
-
-  test("pending stages show · prefix in dim tone", () => {
-    const items = renderStageRail("finding-stream", null);
-    const pending = items.filter((i) => i.tone === "neutral");
-    expect(pending.length).toBeGreaterThan(0);
-    pending.forEach((i) => expect(i.glyph).toBe("·"));
-  });
-
-  test("unknown stage falls back to first stage as active", () => {
-    const items = renderStageRail("unknown-stage" as LoadingShellStage, null);
-    expect(items[0]?.tone).toBe("info");
-    expect(items[1]?.tone).toBe("neutral");
-  });
-});
-
-test("provider detail removes ANSI-prefixed labels and empty labels", () => {
-  expect(normalizeProviderDetail("Provider:")).toBeNull();
-  expect(normalizeProviderDetail("\x1b[31mProvider: \x1b[0mMovy")).toBe("Movy");
-});
+describe("renderStageRail — 4-stage spec", () => {});

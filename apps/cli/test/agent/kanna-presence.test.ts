@@ -1,5 +1,12 @@
 import { afterEach, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -78,6 +85,8 @@ async function launch(options: {
   readonly env?: Record<string, string>;
   /** Keep stdin open so the run can be typed into. */
   readonly interactive?: boolean;
+  /** Nothing to play with: the launch stops on the page that says so. */
+  readonly noPlayer?: boolean;
 }): Promise<Session> {
   const root = mkdtempSync(join(tmpdir(), "kunai-kanna-"));
   tempRoots.push(root);
@@ -97,11 +106,13 @@ async function launch(options: {
   // the developer's real mpv, opened on a fixture URL.
   const shimDir = join(root, "shim");
   mkdirSync(shimDir, { recursive: true });
-  writeFileSync(
-    join(shimDir, "mpv"),
-    `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(fakeMpv)} "$@"\n`,
-    { mode: 0o755 },
-  );
+  symlinkSync(process.execPath, join(shimDir, "bun"));
+  if (!options.noPlayer)
+    writeFileSync(
+      join(shimDir, "mpv"),
+      `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(fakeMpv)} "$@"\n`,
+      { mode: 0o755 },
+    );
 
   const gate = join(root, "resolve.gate");
   const env = {
@@ -111,7 +122,7 @@ async function launch(options: {
     KUNAI_SMOKE_RESOLVE_HOLD: gate,
     KUNAI_DISABLE_EXTERNAL_URL: "1",
     KUNAI_FAKE_MPV_MODE: "hold",
-    PATH: `${shimDir}:${process.env.PATH ?? ""}`,
+    PATH: options.noPlayer ? shimDir : `${shimDir}:${process.env.PATH ?? ""}`,
     KITTY_WINDOW_ID: "1",
     TERM: "xterm-kitty",
     ...options.env,
@@ -188,7 +199,7 @@ function uploads(bytes: string): string[] {
 
 const idOf = (keys: string) => /(?:^|,)i=(\d+)/u.exec(keys)?.[1];
 
-const FIRST_RUN = /let's get you set up\.|one look around, then we start\.|this part is quick\./u;
+const FIRST_RUN = /i can wait\.|take your time\.|just this one thing\./u;
 const RESOLVING = /a few providers deep\.|checking which mirrors are awake\.|running them down\./u;
 const animated = (text: string) =>
   uploads(text).some((keys) => keys.startsWith("a=a,") && keys.includes("s=3"));
@@ -207,9 +218,9 @@ const playing = (bytes: string) =>
 
 describe("kanna on a kitty terminal", () => {
   test(
-    "the setup wizard draws wait, animated by the terminal, and deletes it on exit",
+    "a missing player draws wait, animated by the terminal, and deletes it on exit",
     async () => {
-      const session = await launch({ args: "--setup" });
+      const session = await launch({ args: "", noPlayer: true });
       // The upload is written first and the cells on the render after it, so
       // "drawn" is both: the loop running and Ink having printed where.
       const bytes = await session.waitFor(
@@ -222,10 +233,10 @@ describe("kanna on a kitty terminal", () => {
       expect(id).toBeDefined();
       const transmit = sent.find((keys) => keys.startsWith("a=t,") && idOf(keys) === id);
       // Sent, never displayed by the transmit: the cells place her.
-      expect(transmit).toMatch(/^a=t,f=32,s=80,v=80,i=\d+,q=2/u);
+      expect(transmit).toMatch(/^a=t,f=32,s=100,v=100,i=\d+,q=2/u);
       expect(sent.some((keys) => keys.startsWith("a=T"))).toBe(false);
-      // Four rows of an unmeasured 10x20 cell: an 8x4 box, an 80px square.
-      expect(sent).toContain(`a=p,U=1,i=${id},c=8,r=4,q=2`);
+      // Five rows of an unmeasured 10x20 cell: a 10x5 box, a 100px square.
+      expect(sent).toContain(`a=p,U=1,i=${id},c=10,r=5,q=2`);
       // Wait's loop is four beats, so three frames follow the transmit.
       const frames = framesFor(bytes, id);
       expect(frames).toHaveLength(3);
@@ -250,7 +261,11 @@ describe("kanna on a kitty terminal", () => {
   test(
     "reduced motion sends one drawing and no frames",
     async () => {
-      const session = await launch({ args: "--setup", env: { KUNAI_REDUCED_MOTION: "1" } });
+      const session = await launch({
+        args: "",
+        noPlayer: true,
+        env: { KUNAI_REDUCED_MOTION: "1" },
+      });
       const bytes = await session.waitFor(
         (text) => text.includes(PLACEHOLDER),
         "the placeholder cells",
@@ -274,15 +289,15 @@ describe("kanna on a kitty terminal", () => {
     "a typed hunt: peek over an empty search, then seek through the provider race",
     async () => {
       const session = await launch({ args: "", interactive: true });
-      await session.waitFor((text) => text.includes("Search title"), "the browse shell");
+      await session.waitFor((text) => text.includes("like Dune"), "the search field");
 
       // Keys go in one transition at a time: a query and its Enter written
       // together arrive as a single chunk and read as pasted text.
       session.type("zzzz");
-      await session.waitFor((text) => text.includes("search anyway"), "the typed query");
+      await session.waitFor((text) => text.includes("zzzz"), "the typed query");
       session.type("\r");
       const empty = await session.waitFor(
-        (text) => text.includes("No results for") && animated(text),
+        (text) => text.includes("No match for") && animated(text),
         "peek on the no-results surface",
       );
       const peek = playing(empty);
@@ -294,7 +309,7 @@ describe("kanna on a kitty terminal", () => {
       // The placeholder returns when the query is empty. Ink can redraw it
       // without resending the unchanged search icon.
       await session.waitFor(
-        (text) => text.slice(empty.length).includes("Breaking Bad"),
+        (text) => text.slice(empty.length).includes("Type a title"),
         "the empty-query placeholder",
       );
       const cleared = session.read().length;
@@ -332,15 +347,15 @@ describe("kanna on a kitty terminal", () => {
 
 describe("kanna switched off", () => {
   for (const [name, options, plain] of [
-    ["KUNAI_PET=off", { args: "--setup", env: { KUNAI_PET: "off" } }, false],
-    ["--plain", { args: "--setup --plain" }, true],
-    ["KUNAI_PLAIN=1", { args: "--setup", env: { KUNAI_PLAIN: "1" } }, true],
+    ["KUNAI_PET=off", { args: "", noPlayer: true, env: { KUNAI_PET: "off" } }, false],
+    ["--plain", { args: "--plain", noPlayer: true }, true],
+    ["KUNAI_PLAIN=1", { args: "", noPlayer: true, env: { KUNAI_PLAIN: "1" } }, true],
   ] as const) {
     test(
       `${name} sends no image, no placeholder cell and no line`,
       async () => {
         const session = await launch(options);
-        await session.waitFor((text) => /mpv|ffmpeg|yt-dlp/u.test(text), "the setup wizard");
+        await session.waitFor((text) => text.includes("mpv is missing"), "the missing player page");
         await session.stop("SIGINT");
         const bytes = session.read();
         expect(uploads(bytes).filter((keys) => !keys.startsWith("a=d,"))).toEqual([]);
@@ -358,7 +373,8 @@ describe("kanna switched off", () => {
     "a terminal with no graphics protocol gets the glyph and the line, and no escapes",
     async () => {
       const session = await launch({
-        args: "--setup",
+        args: "",
+        noPlayer: true,
         env: { KITTY_WINDOW_ID: "", TERM: "xterm-256color", KUNAI_IMAGE_PROTOCOL: "none" },
       });
       const bytes = await session.waitFor((text) => FIRST_RUN.test(text), "her first-run line");

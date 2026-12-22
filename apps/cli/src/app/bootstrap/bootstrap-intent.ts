@@ -161,12 +161,11 @@ export type StartupInitialRoute = "recommendation" | "calendar" | "random";
 export function resolveStartupInitialRoute(input: {
   readonly explicitRoute?: StartupInitialRoute;
   readonly discoverShowOnStartup: boolean;
-  readonly freshInstall: boolean;
   readonly hasExplicitTarget: boolean;
 }): StartupInitialRoute | undefined {
   if (input.explicitRoute) return input.explicitRoute;
   if (input.hasExplicitTarget) return undefined;
-  if (input.freshInstall || input.discoverShowOnStartup) return "recommendation";
+  if (input.discoverShowOnStartup) return "recommendation";
   return undefined;
 }
 

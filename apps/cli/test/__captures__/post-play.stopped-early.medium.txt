@@ -1,15 +1,15 @@
 # post-play.stopped-early · medium (100×45)
- DR. STONE
- S04E07
 
- ⏸ stopped early
 
- ▌ ↵ Resume          same stream · same position [↵]
-   Episodes          open season list [e]
-   Replay            rewatch from the start [r]
 
- ─────────────────────────── you might also like ────────────────────────────
 
- F    1 Frieren · Slow-burn fantasy
- VS   2 Vinland Saga · 2019
- HD   3 Heavenly Delusion · 2023
+
+DR. STONE  S04E07
+Stopped early
+
+ Enter  Resume   Episodes   Replay
+
+You might also like
+1  Frieren  Slow-burn fantasy
+2  Vinland Saga  2019
+3  Heavenly Delusion  2023

@@ -1,10 +1,6 @@
 import { Box, Text } from "ink";
 import React from "react";
 
-import { DetailsSheetUI } from "./details-pane-ui";
-import type { DetailsPanelData } from "./details-panel";
-import { DetailsSheet } from "./details-sheet-ui";
-import type { DetailsSheetModel } from "./details-sheet.model";
 import { useSettledValue } from "./hooks/use-settled-value";
 import { MouseTarget } from "./mouse/MouseRegions";
 import { useRowTap } from "./mouse/row-tap";
@@ -20,7 +16,6 @@ import { PosterInitialBlock } from "./poster-initial-block";
 import { suppressPosterWhileNavigating, type PosterResult } from "./poster-types";
 import { LoadingState } from "./primitives/LoadingState";
 import { SakuraPetal } from "./primitives/SakuraPetal";
-import { ScrollBox } from "./primitives/ScrollBox";
 import {
   getWindowStart,
   padColumnsEnd,
@@ -56,14 +51,10 @@ const HistoryProgressBar = React.memo(function HistoryProgressBar({
 
 export type BrowseOverlay =
   | {
-      type: "help" | "about" | "diagnostics" | "history" | "details";
+      type: "help" | "about" | "diagnostics" | "history";
       title: string;
       subtitle: string;
       lines: readonly ShellPanelLine[];
-      detailData?: DetailsPanelData;
-      /** Rich details sheet model — preferred over detailData when present. */
-      sheet?: DetailsSheetModel;
-      seasonsExpanded?: boolean;
       imageUrl?: string;
       loading?: boolean;
       scrollIndex?: number;
@@ -186,8 +177,7 @@ export function OverlayPanel({
     overlay.type === "help" ||
     overlay.type === "about" ||
     overlay.type === "diagnostics" ||
-    overlay.type === "history" ||
-    overlay.type === "details";
+    overlay.type === "history";
   const optionWindowStart = isPickerOverlay
     ? getWindowStart(overlay.selectedIndex, overlay.options.length, maxLines)
     : 0;
@@ -224,7 +214,7 @@ export function OverlayPanel({
 
   return (
     <Box marginTop={insideOverlay ? 0 : 1} flexDirection="column" paddingX={insideOverlay ? 0 : 1}>
-      {insideOverlay || overlay.type === "details" ? null : (
+      {insideOverlay ? null : (
         <>
           <Text color={palette.text} bold>
             {sanitizeTerminalText(overlay.title)}
@@ -415,29 +405,6 @@ export function OverlayPanel({
         </>
       ) : isLineOverlay && overlay.loading ? (
         <LoadingState message="Loading panel…" framed />
-      ) : overlay.type === "details" && overlay.sheet ? (
-        <Box marginTop={1} flexDirection="column">
-          <ScrollBox id="details-sheet:scroll" height={Math.max(4, maxLinesOverride ?? 18)}>
-            <DetailsSheet
-              model={overlay.sheet}
-              seasonsExpanded={overlay.seasonsExpanded ?? false}
-              width={contentWidth}
-            />
-          </ScrollBox>
-        </Box>
-      ) : overlay.type === "details" && overlay.detailData ? (
-        <Box marginTop={1} flexDirection="column">
-          <DetailsSheetUI
-            data={overlay.detailData}
-            lines={overlay.lines}
-            width={contentWidth}
-            scrollIndex={overlay.scrollIndex ?? 0}
-            maxVisibleLines={Math.max(10, maxLinesOverride ?? 18)}
-          />
-          <Box marginTop={1}>
-            <Text color={palette.dim}>↑↓ scroll · Enter play · / commands · Esc close</Text>
-          </Box>
-        </Box>
       ) : isLineOverlay ? (
         <Box marginTop={1} flexDirection="column">
           {overlay.lines

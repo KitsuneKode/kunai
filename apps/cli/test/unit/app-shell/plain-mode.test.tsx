@@ -1,11 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
-import { AnalyticsDisclosureBanner } from "@/app-shell/AnalyticsDisclosureBanner";
 import { CalendarDayStrip, CalendarScheduleRow, CalendarTypeTabs } from "@/app-shell/calendar-ui";
 import { CapabilityIssueStrip } from "@/app-shell/CapabilityIssueStrip";
 import { companionMode, companionToggleable } from "@/app-shell/companion-policy";
-import { DetailsSheetUI, TitleDetailSheetUI } from "@/app-shell/details-pane-ui";
-import { DetailsSheet } from "@/app-shell/details-sheet-ui";
+import { DetailsSheetUI } from "@/app-shell/details-pane-ui";
 import {
   buildDiagnosticsPanelModel,
   flattenDiagnosticsPanelSpans,
@@ -19,7 +17,6 @@ import { compactProgressBar } from "@/app-shell/format/bar";
 import { GuideShell } from "@/app-shell/guide-shell";
 import { LibraryShell, libraryResumeCardCopy } from "@/app-shell/library-shell";
 import { LoadingShell } from "@/app-shell/loading-shell";
-import { MediaPanel } from "@/app-shell/MediaPanel";
 import { reducedMotionEnabled } from "@/app-shell/motion-policy";
 import { OverlayLayoutProvider } from "@/app-shell/overlay-layout-context";
 import { OverlayPanel } from "@/app-shell/overlay-panel";
@@ -49,17 +46,10 @@ import { appearanceSettingsRows } from "@/app-shell/settings/registry/appearance
 import { SettingsOverlay } from "@/app-shell/settings/SettingsOverlay";
 import { createSettingsUiState } from "@/app-shell/settings/state";
 import type { SettingsRegistryContext } from "@/app-shell/settings/types";
-import { ChoiceRow, SetupFrame, ToggleRow } from "@/app-shell/setup/SetupFrame";
-import {
-  DependencyScreen,
-  DoneScreen,
-  LanguageScreen,
-  LibraryScreen,
-  ModeScreen,
-} from "@/app-shell/setup/SetupScreens";
 import { CommandPalette } from "@/app-shell/shell-command-ui";
 import { InputField } from "@/app-shell/shell-frame";
 import { Footer } from "@/app-shell/shell-primitives";
+import { StageDetails } from "@/app-shell/stage/stage-details";
 import { SearchSuggestionBand } from "@/app-shell/suggestion-band-ui";
 import { TracksPanelShell } from "@/app-shell/tracks-panel-shell";
 import type { Container } from "@/container";
@@ -76,6 +66,7 @@ import { DEFAULT_CONFIG } from "@kunai/config";
 import { Box, Text } from "ink";
 import { act } from "react";
 
+import { pageFixtures } from "../../harness/capture-pages";
 import { captureFrame, render, stripAnsi } from "../../harness/render-capture";
 import { readRepoFile } from "../../support/repo-scan";
 
@@ -219,12 +210,10 @@ describe("plain / screen-reader rendering across every shell surface", () => {
     };
     const banners = captureFrame(
       <Box flexDirection="column">
-        <AnalyticsDisclosureBanner width={80} />
         <CapabilityIssueStrip
           snapshot={missingMpvSnapshot}
           mode="series"
           downloadsEnabled={false}
-          width={80}
         />
         <Footer
           taskLabel="Choose a title"
@@ -253,7 +242,6 @@ describe("plain / screen-reader rendering across every shell surface", () => {
     expect(controls).toContain("Try searching.");
     expect(controls).toContain("Loading: Fetching catalog");
     expect(controls).toContain("Loading: Resolving sources");
-    expect(banners).toContain("Notice: Anonymous usage analytics is not enabled");
     expect(banners).toContain("Warning:");
     expect(banners).toContain("Actions: [enter] play, [/] commands");
   });
@@ -342,17 +330,23 @@ describe("plain / screen-reader rendering across every shell surface", () => {
     expect(frame).toContain("Preview: Dune: Part Two");
     expect(frame).toContain("Rating: 8.3");
     expect(frame).toContain("Loading suggestions...");
-    expect(frame).toContain("Welcome to Kunai");
   });
 
-  test("details surfaces: DetailsSheet, DetailsSheetUI, and TitleDetailSheetUI", () => {
+  test("details surfaces: the title page and the calendar pane", () => {
     enablePlainMode();
     const frame = captureFrame(
       <>
-        <DetailsSheet
+        <StageDetails
           width={80}
-          seasonsExpanded={false}
-          model={{
+          rows={30}
+          active
+          actions={[
+            { id: "play", label: "Play" },
+            { id: "trailer", label: "Trailer" },
+          ]}
+          selected={0}
+          onRun={() => {}}
+          sheet={{
             header: { title: "Severance", metaLine: "Series · 2022", genres: ["Sci-Fi"] },
             your: { providers: ["vidlink"], subs: ["en"], offline: false },
             synopsis: { text: "", loading: true },
@@ -371,24 +365,15 @@ describe("plain / screen-reader rendering across every shell surface", () => {
           }}
           lines={[{ label: "Runtime", detail: "116 min" }]}
         />
-        <TitleDetailSheetUI
-          width={76}
-          detail={{
-            id: "1",
-            title: "Arrival",
-            type: "movie",
-            year: "2016",
-            synopsis: "A linguist communicates with extraterrestrials.",
-          }}
-        />
       </>,
       { columns: 100, rows: 60 },
     );
 
     expect(frame).not.toMatch(DECORATIVE_NOISE);
-    expect(frame).toContain("Loading...");
-    expect(frame).toContain("1 seasons (collapsed, press s to toggle)");
-    expect(frame).toContain("Trailer (t)");
+    expect(frame).toContain("Severance");
+    expect(frame).toContain("Loading details...");
+    expect(frame).toContain("[Play]");
+    expect(frame).toContain("19 eps");
   });
 
   test("settings rows & search bar announce state and selection in words", () => {
@@ -419,7 +404,7 @@ describe("plain / screen-reader rendering across every shell surface", () => {
     expect(frame).toContain("Theme: Paper Sakura (Light)");
   });
 
-  test("playback status, MediaPanel, PostPlayShell, TracksPanelShell, and ExitShell", () => {
+  test("playback status, PostPlayShell, TracksPanelShell, and ExitShell", () => {
     enablePlainMode();
     const frame = captureFrame(
       <>
@@ -429,20 +414,8 @@ describe("plain / screen-reader rendering across every shell surface", () => {
             subtitle: "S01E01",
             operation: "resolving",
             stage: "preparing-provider",
-            stageDetail: "Checking VidLink",
+
             progress: 40,
-          }}
-        />
-        <MediaPanel
-          railWidth={40}
-          placementSlot="playing-rail"
-          model={{
-            kind: "series",
-            kindBadge: "Series",
-            title: "Andor",
-            facts: [{ label: "Provider", value: "vidlink" }],
-            miniCards: [],
-            progress: { percent: 40, label: "40%" },
           }}
         />
         <PostPlayShell
@@ -483,55 +456,14 @@ describe("plain / screen-reader rendering across every shell surface", () => {
     );
 
     expect(frame).not.toMatch(DECORATIVE_NOISE);
-    expect(frame).toContain("[done] Resolving");
-    expect(frame).toContain("[in progress] Checking VidLink");
-    expect(frame).toContain("[pending] Buffering");
-    expect(frame).toContain("[40%]");
+    expect(frame).toContain("Source: checking it plays");
+    expect(frame).toContain("[Next episode]");
     expect(frame).toContain("[selected] VidLink Primary [active]");
     expect(frame).toContain("Kunai closed. See you next time.");
   });
 
-  test("setup wizard, command palette, and overlays announce selection and state as text", () => {
+  test("command palette and overlays announce selection and state as text", () => {
     enablePlainMode();
-    const setupFrame = captureFrame(
-      <SetupFrame
-        width={80}
-        context="welcome"
-        step={0}
-        totalSteps={6}
-        footer={[{ key: "enter", label: "continue" }]}
-      >
-        <DependencyScreen
-          rows={[
-            {
-              id: "mpv",
-              name: "mpv",
-              state: "ok",
-              detail: "0.38",
-              role: "player",
-              fix: null,
-              scope: "always",
-            },
-            {
-              id: "ytdlp",
-              name: "yt-dlp",
-              state: "blocking",
-              detail: "missing",
-              role: "downloads",
-              fix: null,
-              scope: "downloads",
-            },
-          ]}
-          selected={0}
-          rechecking={false}
-          tick={0}
-          showFix={false}
-        />
-        <ChoiceRow label="Anime" detail="AniList catalog" selected badge="← recommended" />
-        <ToggleRow label="Autoplay next" detail="Play next episode" on selected />
-      </SetupFrame>,
-      { columns: 100, rows: 40 },
-    );
     const paletteFrame = captureFrame(
       <CommandPalette
         input="set"
@@ -614,14 +546,10 @@ describe("plain / screen-reader rendering across every shell surface", () => {
       { columns: 100, rows: 45 },
     );
 
-    for (const frame of [setupFrame, paletteFrame, overlayFrame]) {
+    for (const frame of [paletteFrame, overlayFrame]) {
       expect(frame.length).toBeGreaterThan(0);
       expect(frame).not.toMatch(DECORATIVE_NOISE);
     }
-    expect(setupFrame).toContain("[selected] [ok] mpv: 0.38");
-    expect(setupFrame).toContain("[missing] yt-dlp: missing");
-    expect(setupFrame).toContain("(recommended)");
-    expect(setupFrame).toContain("[selected] [on] Autoplay next");
     expect(paletteFrame).toContain("Command palette (focused): /set");
     expect(paletteFrame).toContain("[selected] /settings — Open settings");
     expect(overlayFrame).toContain("[selected] VidLink");
@@ -630,7 +558,7 @@ describe("plain / screen-reader rendering across every shell surface", () => {
     expect(overlayFrame).toContain("No playable source found");
   });
 
-  test("help, language, and done setup screens are one column of words", () => {
+  test("help and the full-screen pages are one column of words", () => {
     enablePlainMode();
     const help = captureFrame(
       <HelpShell
@@ -660,37 +588,9 @@ describe("plain / screen-reader rendering across every shell surface", () => {
       />,
       { columns: 80, rows: 24 },
     );
-    const setup = captureFrame(
-      <>
-        <LanguageScreen
-          lanes={[
-            { value: "series", label: "Shows" },
-            { value: "anime", label: "Anime" },
-          ]}
-          activeLane="anime"
-          audioOptions={[
-            { value: "ja", label: "Japanese", detail: "Original audio" },
-            { value: "en", label: "English", detail: "Dub" },
-          ]}
-          subtitleOptions={[
-            { value: "en", label: "English", detail: "English subtitles" },
-            { value: "off", label: "Off", detail: "No subtitles" },
-          ]}
-          audioIndex={0}
-          subtitleIndex={0}
-          focus="audio"
-          contentWidth={70}
-        />
-        <DoneScreen
-          headline="Ready to watch"
-          summary={[{ ok: true, label: "Player", detail: "mpv found" }]}
-          outstanding={[{ ok: false, label: "Downloads", detail: "yt-dlp missing" }]}
-        />
-      </>,
-      { columns: 80, rows: 40 },
-    );
+    const pages = pageFixtures().map(([, node]) => captureFrame(node, { columns: 80, rows: 24 }));
 
-    for (const frame of [help, setup]) {
+    for (const frame of [help, ...pages]) {
       expect(frame.length).toBeGreaterThan(0);
       expect(frame).not.toMatch(DECORATIVE_NOISE);
     }
@@ -702,16 +602,10 @@ describe("plain / screen-reader rendering across every shell surface", () => {
     const questionLine = helpLines.find((line) => line.includes("Show this help"));
     expect(questionLine).toBeDefined();
     expect(questionLine).not.toContain("Cycle sections");
-    expect(setup).toContain("[active] Anime");
-    expect(setup).toContain("[active] Audio");
-    expect(setup).toContain("[selected] Japanese");
-    expect(setup).toContain("[current] English");
-    expect(setup).toContain("Subtitles");
-    const audioLine = setup.split("\n").find((line) => line.includes("Audio"));
-    expect(audioLine).not.toContain("Subtitles");
-    expect(setup).toContain("[ok] Player");
-    expect(setup).toContain("[warning] Downloads");
-    expect(setup).not.toContain("❀");
+    const [count = "", , machine = ""] = pages;
+    expect(count).toContain("y  Yes, count me");
+    expect(machine).toContain("> missing yt-dlp");
+    expect(machine).toContain("ok      mpv");
   });
 
   test("playing, diagnostics, downloads, calendar, and library drop decorative glyphs", () => {
@@ -780,10 +674,10 @@ describe("plain / screen-reader rendering across every shell surface", () => {
     );
 
     expect(frame).not.toMatch(DECORATIVE_NOISE);
-    expect(frame).toContain("[buffering] buffer");
-    expect(frame).toContain("Up next: S01E02");
+    expect(frame).toContain("Buffering");
+    expect(frame).toContain("Next: S01E02");
     expect(frame).toContain("Warning: Stream stalled");
-    expect(frame).toContain("Up next: S01E03");
+    expect(frame).toContain("Next: S01E03");
     expect(frame).toContain("Verdict");
     expect(frame).not.toContain("───");
     expect(frame).toContain("[downloading]");
@@ -827,38 +721,14 @@ describe("plain / screen-reader rendering across every shell surface", () => {
             upNextLabel: "Aftershow",
           }}
         />
-        <MediaPanel
-          railWidth={36}
-          placementSlot="playing-rail"
-          model={{
-            kind: "series",
-            kindBadge: "series",
-            title: "Quartz Xenon",
-            posterUrl: "https://img.example/poster.jpg",
-            facts: [
-              { label: "score", value: "★ 8.7" },
-              { label: "live", value: "● live", tone: "error" },
-              { label: "♥", value: "favourite", tone: "success" },
-            ],
-            miniCards: [
-              {
-                kind: "next",
-                section: "up next",
-                label: "S01E02",
-                thumbUrl: "https://img.example/thumb.jpg",
-              },
-            ],
-          }}
-        />
       </>,
       { columns: 140, rows: 40 },
     );
 
-    expect(frame).toContain("Up next: S01E02");
-    expect(frame).toContain("Up next: Aftershow");
-    expect(frame).toContain("score: 8.7");
-    expect(frame).toContain("[live]");
-    expect(frame).toContain("favourite: yes");
+    expect(frame).toContain("Next: S01E02");
+    expect(frame).toContain("Next: Aftershow");
+    expect(frame).toContain("Live\n");
+    expect(frame).toContain("in favourites");
     expect(frame).toContain("S01E02");
     expect(frame).not.toContain("QX");
     expect(frame).not.toMatch(PLAIN_MODE_GLYPHS);
@@ -1195,33 +1065,10 @@ describe("plain mode glyph guard", () => {
             nextEpisodeThumbUrl="https://img.example/next.jpg"
             posterUrl="https://img.example/poster.jpg"
             titleDetail={seriesDetail}
-            isFavorite
             postPlayState={{ kind: "mid-series" }}
             selectedActionIndex={0}
             totalEpisodes={12}
             watchedEpisodes={3}
-          />
-          <MediaPanel
-            railWidth={36}
-            placementSlot="postplay-rail"
-            model={{
-              kind: "series",
-              kindBadge: "series",
-              title: "Quartz Xenon",
-              facts: [
-                { label: "score", value: "★ 8.7" },
-                { label: "live", value: "● live", tone: "error" },
-                { label: "♥", value: "favourite", tone: "success" },
-              ],
-              miniCards: [
-                {
-                  kind: "next",
-                  section: "up next",
-                  label: "S01E02",
-                  thumbUrl: "https://img.example/thumb.jpg",
-                },
-              ],
-            }}
           />
           <HelpShell
             sections={[
@@ -1269,56 +1116,6 @@ describe("plain mode glyph guard", () => {
               lines: diagnosticSpanLines(),
             }}
           />
-          <DependencyScreen
-            rows={[
-              {
-                id: "mpv",
-                name: "mpv",
-                state: "ok",
-                detail: "0.38",
-                role: "player",
-                fix: null,
-                scope: "always",
-              },
-            ]}
-            selected={0}
-            rechecking={false}
-            tick={0}
-            showFix={false}
-          />
-          <ModeScreen selected={0} />
-          <LanguageScreen
-            lanes={[{ value: "series", label: "Shows" }]}
-            activeLane="series"
-            audioOptions={[{ value: "ja", label: "Japanese", detail: "Original" }]}
-            subtitleOptions={[
-              { value: "en", label: "English", detail: "Subtitles" },
-              { value: "off", label: "Off", detail: "None" },
-            ]}
-            audioIndex={0}
-            subtitleIndex={0}
-            focus="audio"
-          />
-          <LibraryScreen
-            toggles={{
-              downloadsEnabled: true,
-              downloadQuality: "1080p",
-              autoNext: true,
-              skipIntro: false,
-              skipCredits: false,
-              connectAniList: false,
-              connectTmdb: false,
-              presenceDiscord: false,
-            }}
-            selected={0}
-            ytDlpReady
-            downloadPath="/tmp/kunai"
-          />
-          <DoneScreen
-            headline="Ready"
-            summary={[{ ok: true, label: "Player", detail: "mpv found" }]}
-            outstanding={[{ ok: false, label: "Downloads", detail: "yt-dlp missing" }]}
-          />
         </>,
         { columns, rows: 48 },
       );
@@ -1334,19 +1131,16 @@ describe("plain mode glyph guard", () => {
       const libraryFrame = await libraryShelfFrames(columns);
       const frame = [staticFrame, downloadFrame, libraryFrame].join("\n");
 
-      expect(frame).toContain("Up next: S01E02");
-      expect(frame).toContain("score: 8.7");
-      expect(frame).toContain("favourite: yes");
+      expect(frame).toContain("Next: S01E02");
+      expect(frame).toContain("in favourites");
       expect(frame).toContain("[expanded]");
       expect(frame).toContain("[collapsed]");
       expect(frame).toContain("Focus: Confirmation");
-      expect(frame).toContain("1/1 ready");
       expect(frame).toContain("[protected]");
       expect(frame).toContain("33%");
       expect(frame).toContain("1 issue");
       expect(frame).toContain("more above");
       expect(frame).toContain("more below");
-      expect(frame).toContain("[current] English");
       expect(frame).toContain("[active]");
       expect(frame).toContain("(today)");
       expect(frame).toContain("previous");

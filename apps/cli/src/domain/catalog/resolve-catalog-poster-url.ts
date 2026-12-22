@@ -1,3 +1,5 @@
+import type { ProviderArtworkInfo } from "@kunai/types";
+
 const TMDB_IMAGE_BASE = "https://image.tmdb.org/t/p";
 
 export type ResolveCatalogPosterUrlOptions = {
@@ -46,4 +48,12 @@ export function resolveCatalogPosterUrlFromCandidates(
     if (resolved) return resolved;
   }
   return null;
+}
+
+/** A title's wide picture, when its catalog has one. */
+export function catalogBackdropArtwork(
+  candidate: string | undefined | null,
+): ProviderArtworkInfo | undefined {
+  const backdropUrl = resolveCatalogPosterUrl(candidate, { tmdbSize: "w1280" });
+  return backdropUrl ? { backdropUrl } : undefined;
 }

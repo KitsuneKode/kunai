@@ -1,0 +1,22 @@
+# page-count-install · medium (100×24)
+
+
+
+
+    Count this install?
+
+    One message a day. This is all of it:
+
+    id        <generated when you enable>
+    cohort    <the month you enable>
+    day       2026-11-25
+    version   0.4.0
+    os        linux
+    arch      x64
+
+    Never titles, searches, sources or your IP address.
+    The id changes every month. You can change your answer in /settings.
+
+    y  Yes, count me
+    n  No, send nothing
+    Esc same as no

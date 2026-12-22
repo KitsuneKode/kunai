@@ -74,7 +74,7 @@ export interface AgentSessionOptions {
   /**
    * `"onboarded"` (default) writes a completed-setup config with analytics
    * explicitly declined — the state a returning user is in. `"fresh"` writes
-   * nothing: on a TTY that lands in the setup wizard (a real user path, and
+   * nothing: on a TTY that is a first session (a real user path, and
    * one explicit scenario). A record is written verbatim as config.json.
    */
   readonly seed?: AgentSessionSeed;

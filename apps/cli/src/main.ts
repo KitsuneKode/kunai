@@ -703,9 +703,8 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
     process.stdout.write(`${await formatVersionLine(KUNAI_VERSION)}\n`);
     return;
   }
-  // Asking for the wizard where nothing can drive it is a mistake worth naming.
-  // Silently continuing would leave the user believing setup ran; mounting it
-  // anyway would block on a keystroke that can never arrive.
+  // Asking for the page where nothing can drive it is a mistake worth naming:
+  // mounting it anyway would wait for a key that can never arrive.
   if (args.setup && !(process.stdin.isTTY && process.stdout.isTTY)) {
     console.error(
       "kunai --onboarding (or --setup) needs an interactive terminal. Run it directly rather than through a pipe, and unset CI if it is set.",
@@ -894,10 +893,7 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
   })().catch(() => {});
 
   // Guard: verify required system dependencies before touching the shell.
-  // Silence pre-TUI console output when onboarding will run — the system
-  // check slide shows the same information visually inside the TUI.
   const [
-    { isBelowOnboardedFloor, launchHasDestination, maybeRunStartupSetup, shouldRunSetupWizard },
     { effectivePlayerChoice },
     { resolveMachinePlayerMode },
     { checkDeps },
@@ -913,7 +909,6 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
     { resolveStartupMpvHwdecMode },
     { recordStartupPlayerDiagnostic },
   ] = await Promise.all([
-    import("@/app/bootstrap/startup-setup"),
     import("@/domain/playback/player-choice"),
     import("@/infra/player/installed-players"),
     import("@/ui"),
@@ -924,22 +919,6 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
     import("@/app/bootstrap/startup-player-diagnostic"),
   ]);
   const configJson = await configPeekReady;
-  // Interactivity is part of the question: this decides whether `checkDeps`
-  // stays silent because the wizard will show the same information visually.
-  const hasDestination = launchHasDestination(args);
-  const onboardingWillRun = shouldRunSetupWizard({
-    force: args.setup,
-    interactive: setupIsInteractive,
-    hasDestination,
-    config: {
-      onboardingVersion: configJson.onboardingVersion ?? 0,
-      downloadOnboardingDismissed: configJson.downloadOnboardingDismissed ?? false,
-    },
-  });
-  // A never-onboarded install lands on the discover tray, not an empty search
-  // box. Captured before the wizard runs so a completed setup still gets that
-  // landing on its first launch. Explicit routes (-S, -i, --history) win.
-  const freshInstall = isBelowOnboardedFloor(configJson.onboardingVersion ?? 0);
   // Must precede checkDeps: that snapshot records the chosen image protocol, and
   // it is what diagnostics and `/report-issue` carry into a bug report. Probing
   // afterwards would have every report claim the pre-probe fallback.
@@ -948,7 +927,9 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
   args.player = effectivePlayerChoice(args.player, configJson.player);
   const startupPlayerMode = resolveMachinePlayerMode(args.player);
   const capabilitySnapshot = await checkDeps(KUNAI_VERSION, {
-    silent: onboardingWillRun,
+    // The shell says what is missing on a page of its own; printing it first
+    // only flashes past.
+    silent: setupIsInteractive && !args.download,
     playerMode: startupPlayerMode,
     mpvHwdecMode: resolveStartupMpvHwdecMode(args.mpvHwdec, configJson.mpvHwdec),
     requireYtDlp: launchNeedsYtDlp(args, configJson.defaultMode, pendingShareLaunch?.ref.kind),
@@ -1209,18 +1190,8 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
   }
   if (!config.offlineMode) {
     try {
-      // Awaited, not fire-and-forget: the shell reads
-      // `analyticsDisclosurePending` during render with no subscription, so the
-      // decision has to be settled before the first paint rather than racing
-      // it. `onSessionStart` awaits no network — the ping is backgrounded.
       const isInteractive = Boolean(process.stdin.isTTY && process.stdout.isTTY);
-      const outcome = await container.usageAnalytics.onSessionStart({ isInteractive });
-      // The setup wizard carries its own consent slide, so raising the banner
-      // too would disclose twice — also true of a fresh launch that deferred
-      // setup. The banner only records that it was shown; it never answers.
-      if (outcome.kind === "needs-disclosure" && !onboardingWillRun && !freshInstall) {
-        container.analyticsDisclosurePending = true;
-      }
+      await container.usageAnalytics.onSessionStart({ isInteractive });
     } catch {
       // Analytics must never affect startup.
     }
@@ -1271,7 +1242,6 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
   });
 
   const shellLoadStartedAt = args.debug ? performance.now() : 0;
-  if (!onboardingWillRun) openOfflineLibrary(args, container);
   const [
     { launchSessionApp },
     { recordCliStartupMilestone },
@@ -1382,17 +1352,12 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
       },
     });
   }
-  await maybeRunStartupSetup({
-    force: args.setup,
-    config: {
-      onboardingVersion: config.onboardingVersion,
-      downloadOnboardingDismissed: config.downloadOnboardingDismissed,
-    },
-    container,
-    hasDestination,
-    loadSetupWorkflow: () => import("./app-shell/workflows/setup-workflows"),
-  });
-  if (onboardingWillRun) openOfflineLibrary(args, container);
+  if (setupIsInteractive && !args.download) {
+    const { askForMissingPlayer, openMachineCheck } = await import("./app-shell/workflows");
+    if (args.setup) await openMachineCheck(container);
+    else await askForMissingPlayer(container);
+  }
+  openOfflineLibrary(args, container);
   if (await maybeRunDownloadMode(args, container, bootstrapTitle)) {
     await shutdownShell();
     await disposeContainer(container);
@@ -1428,7 +1393,6 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
       initialRoute: resolveStartupInitialRoute({
         explicitRoute: args.initialRoute,
         discoverShowOnStartup: config.discoverShowOnStartup,
-        freshInstall,
         hasExplicitTarget: hasExplicitStartupTarget({
           hasBootstrapTarget: Boolean(bootstrapTitle || bootstrapQuery),
           offline: args.offline,

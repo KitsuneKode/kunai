@@ -265,7 +265,6 @@ describe("ConfigServiceImpl", () => {
 
     expect(service.downloadsEnabled).toBe(false);
     expect(service.downloadPath).toBe("");
-    expect(service.downloadOnboardingDismissed).toBe(false);
     expect(service.autoCleanupWatched).toBe(false);
     expect(service.recoveryMode).toBe("guided");
     expect(service.offlineArtworkCacheEnabled).toBe(true);
@@ -282,7 +281,6 @@ describe("ConfigServiceImpl", () => {
     await service.update({
       downloadsEnabled: true,
       downloadPath: "~/Videos/Kunai",
-      downloadOnboardingDismissed: true,
       autoCleanupWatched: true,
       recoveryMode: "fallback-first",
       offlineArtworkCacheEnabled: false,
@@ -299,7 +297,6 @@ describe("ConfigServiceImpl", () => {
 
     expect((await store.load()).downloadsEnabled).toBe(true);
     expect((await store.load()).downloadPath).toBe("~/Videos/Kunai");
-    expect((await store.load()).downloadOnboardingDismissed).toBe(true);
     expect((await store.load()).autoCleanupWatched).toBe(true);
     expect((await store.load()).recoveryMode).toBe("fallback-first");
     expect((await store.load()).offlineArtworkCacheEnabled).toBe(false);

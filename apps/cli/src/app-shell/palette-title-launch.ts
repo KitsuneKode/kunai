@@ -109,7 +109,11 @@ export async function resolvePaletteTitleLaunch(
   if (entry.historyEntry) {
     return resolveHistorySelectionLaunch(
       container,
-      { titleId: entry.titleId, entry: entry.historyEntry },
+      {
+        titleId: entry.titleId,
+        entry: entry.historyEntry,
+        targetEpisode: entry.targetEpisode,
+      },
       "history",
     );
   }

@@ -195,10 +195,6 @@ export class MouseDispatcher {
 
 export const MouseDispatchContext = createContext<MouseDispatcher | null>(null);
 
-export function useMouseEnabled(): boolean {
-  return useContext(MouseDispatchContext) !== null;
-}
-
 /**
  * Press keys as if typed, or null when there is no mouse session. Resolved at
  * click time, so a press wired after the first render still works.

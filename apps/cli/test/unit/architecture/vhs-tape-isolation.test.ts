@@ -14,8 +14,8 @@ import { join } from "node:path";
 // VHS tapes launch real processes from a recorder shell. That shell is not a
 // `bun test` worker, so the test preload's profile guard never sees it: a tape
 // that types `bun run dev` reads and migrates the developer's live profile, and
-// `setup.tape` walks the setup wizard, which writes. Every tape therefore
-// launches through `isolated-kunai.sh`, which redirects every storage root.
+// playing anything writes history. Every tape therefore launches through
+// `isolated-kunai.sh`, which redirects every storage root.
 const VHS_DIR = join(import.meta.dir, "../../vhs");
 const CLI_ROOT = join(import.meta.dir, "../../..");
 const PATHS_MODULE = join(CLI_ROOT, "../../packages/storage/src/paths.ts");

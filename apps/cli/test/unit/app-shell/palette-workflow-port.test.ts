@@ -13,12 +13,11 @@ test("stats loads only the shell workflow module", async () => {
           actions.push(action);
           return "handled" as const;
         },
-        resolveQuitWithDownloadQueue: async () => "quit" as const,
       };
     },
-    loadSetupWorkflow: async () => {
+    loadFirstRun: async () => {
       loaded.push("setup");
-      return { openSetupWizardFromShell: async () => "completed" as const };
+      return { openMachineCheck: async () => undefined };
     },
   });
 
@@ -28,16 +27,16 @@ test("stats loads only the shell workflow module", async () => {
   expect(actions).toEqual(["stats"]);
 });
 
-test("setup loads only the focused setup module", async () => {
+test("setup loads only the machine check", async () => {
   const loaded: string[] = [];
   const port = createPaletteWorkflowPort({
     loadShellWorkflows: async () => {
       loaded.push("shell");
       throw new Error("shell workflows should stay unloaded");
     },
-    loadSetupWorkflow: async () => {
+    loadFirstRun: async () => {
       loaded.push("setup");
-      return { openSetupWizardFromShell: async () => "completed" as const };
+      return { openMachineCheck: async () => undefined };
     },
   });
 

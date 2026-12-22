@@ -139,13 +139,37 @@ export function emptySafeFooterActions(
   return actions.filter((action) => action.requiresSelection !== true);
 }
 
+/** A key as the stage writes it: no brackets, named keys with a capital. */
+function stageKeyLabel(key: string): string {
+  return key.length > 1 && /^[a-z]/u.test(key) ? key.charAt(0).toUpperCase() + key.slice(1) : key;
+}
+
+/** Every key that fits on one row, in order. The way to the rest is always kept. */
+function fitFooterLine(actions: readonly FooterAction[], width: number): readonly FooterAction[] {
+  const size = (action: FooterAction) =>
+    measureColumns(stageKeyLabel(action.key)) + measureColumns(action.label) + 4;
+  const commands = actions.find((action) => action.action === "command-mode");
+  const kept: FooterAction[] = [];
+  let left = width - (commands ? size(commands) : 0);
+  for (const action of actions) {
+    if (action === commands) continue;
+    left -= size(action);
+    if (left < 0) break;
+    kept.push(action);
+  }
+  return commands ? [...kept, commands] : kept;
+}
+
 export function selectFooterActions(
   actions: readonly FooterAction[],
   mode: ShellFooterMode,
   terminalWidth?: number,
   maxVisible?: number,
+  line = false,
 ): readonly FooterAction[] {
   const enabledActions = actions.filter((action) => !action.disabled);
+  if (line && mode === "detailed" && terminalWidth)
+    return fitFooterLine(enabledActions, terminalWidth);
 
   const hardLimit = maxVisible ?? DETAILED_FOOTER_ACTION_LIMIT;
 
@@ -225,10 +249,13 @@ export function Footer({
   terminalWidth: terminalWidthProp,
   companionHint = false,
   onActivate,
+  line = false,
 }: {
   taskLabel: string;
   actions: readonly FooterAction[];
   mode?: ShellFooterMode;
+  /** One row of keys and nothing above it, as on the stage. */
+  line?: boolean;
   commandMode?: boolean;
   maxVisible?: number;
   terminalWidth?: number;
@@ -274,8 +301,9 @@ export function Footer({
         mode,
         terminalWidth,
         maxVisible,
+        line,
       ),
-    [actions, kannaHidden, mode, terminalWidth, maxVisible],
+    [actions, kannaHidden, mode, terminalWidth, maxVisible, line],
   );
 
   // The palette owns its editor and navigation hints.
@@ -293,11 +321,11 @@ export function Footer({
     );
   }
 
-  const narrowFooter = terminalWidth < NARROW_FOOTER_WIDTH;
+  const narrowFooter = line || terminalWidth < NARROW_FOOTER_WIDTH;
 
   return (
-    <Box flexDirection="column" marginTop={1}>
-      <Text color={palette.text}>{truncateLine(taskLabel, taskWidth)}</Text>
+    <Box flexDirection="column" marginTop={1} flexShrink={0}>
+      {line ? null : <Text color={palette.text}>{truncateLine(taskLabel, taskWidth)}</Text>}
       {visibleActions.length > 0 ? (
         <Box flexWrap={narrowFooter ? "nowrap" : "wrap"} marginTop={narrowFooter ? 0 : 1}>
           {visibleActions.map((action, index) => {
@@ -309,30 +337,36 @@ export function Footer({
             //  • meta (commands/help) → quiet muted
             //  • everything else → cool `info` counterweight key + dimmed label
             const role = footerActionRole(action);
-            const keyColor =
-              role === "primary"
+            const keyColor = line
+              ? palette.text
+              : role === "primary"
                 ? palette.accent
                 : role === "destructive"
                   ? palette.dangerText
                   : role === "meta"
                     ? palette.muted
                     : palette.info;
-            const labelColor =
-              role === "primary" ? palette.text : role === "meta" ? palette.muted : palette.textDim;
+            const labelColor = line
+              ? palette.muted
+              : role === "primary"
+                ? palette.text
+                : role === "meta"
+                  ? palette.muted
+                  : palette.textDim;
             return (
               <MouseTarget
                 id={`${footerId}:footer:${action.key}:${action.action ?? "hint"}:${action.label}`}
                 active={Boolean(activateFooter(action, role))}
                 onClick={activateFooter(action, role)}
-                feedback={Boolean(activateFooter(action, role))}
+                feedback={!line && Boolean(activateFooter(action, role))}
                 key={`${action.key}-${action.label}`}
               >
                 <Box
-                  marginRight={index === visibleActions.length - 1 ? 0 : 2}
+                  marginRight={index === visibleActions.length - 1 ? 0 : line ? 3 : 2}
                   marginBottom={narrowFooter ? 0 : 1}
                 >
-                  <Text bold={role === "primary"} color={keyColor}>
-                    {hotkeyLabel(keyDisplay)}
+                  <Text bold={line || role === "primary"} color={keyColor}>
+                    {line ? stageKeyLabel(action.key) : hotkeyLabel(keyDisplay)}
                   </Text>
                   <Text color={labelColor}>
                     {" "}
@@ -363,10 +397,13 @@ export function ShellFooter({
   terminalWidth,
   companionHint = false,
   onActivate,
+  line = false,
 }: {
   taskLabel: string;
   actions: readonly FooterAction[];
   mode?: ShellFooterMode;
+  /** One row of keys and nothing above it, as on the stage. */
+  line?: boolean;
   commandMode?: boolean;
   maxVisible?: number;
   terminalWidth?: number;
@@ -383,6 +420,7 @@ export function ShellFooter({
       terminalWidth={terminalWidth}
       companionHint={companionHint}
       onActivate={onActivate}
+      line={line}
     />
   );
 }

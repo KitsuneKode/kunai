@@ -1,6 +1,8 @@
+import { catalogBackdropArtwork } from "@/domain/catalog/resolve-catalog-poster-url";
 import { stripHtml } from "@/domain/catalog/strip-html";
 import { anilistCatalogStructure } from "@/domain/media/anilist-format";
 import type { SearchIntent } from "@/domain/search/SearchIntent";
+import { clipProse } from "@/domain/text-display";
 import type { SearchMetadata, SearchResult, TitleAlias, TitleInfo } from "@/domain/types";
 import { AniListRequestError, postAniListGraphql } from "@/services/catalog/anilist-client";
 import type { JsonObject, JsonValue } from "@kunai/types";
@@ -18,6 +20,7 @@ type AniListSearchMedia = {
     readonly extraLarge?: string | null;
     readonly large?: string | null;
   } | null;
+  readonly bannerImage?: string | null;
   readonly description?: string | null;
   readonly episodes?: number | null;
   readonly format?: string | null;
@@ -129,6 +132,7 @@ export function buildAniListSearchRequest(intent: SearchIntent): {
           id
           title{romaji english native}
           coverImage{extraLarge large}
+          bannerImage
           description(asHtml:false)
           episodes
           format
@@ -175,9 +179,10 @@ function anilistMediaToSearchResult(media: AniListSearchMedia): SearchResult {
     title,
     titleAliases: buildAniListAliases(title, media),
     year: media.startDate?.year ? String(media.startDate.year) : "",
-    overview: stripHtml(media.description ?? "").slice(0, 240),
+    overview: clipProse(stripHtml(media.description ?? "")),
     posterPath,
     posterSource: posterPath ? "AniList" : undefined,
+    artwork: catalogBackdropArtwork(media.bannerImage),
     metadataSource: "AniList search",
     rating: typeof media.averageScore === "number" ? media.averageScore / 10 : null,
     popularity: media.popularity ?? null,

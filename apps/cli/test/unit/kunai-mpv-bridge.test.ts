@@ -21,6 +21,13 @@ test("bundledKunaiMpvBridgePath resolves to a readable bridge asset", async () =
   expect(await Bun.file(path).text()).toContain("kunai");
 });
 
+test("the bridge never reads user-data as formatted text", async () => {
+  // mpv JSON-encodes a user-data string read through `get_property`, so "1"
+  // arrives as "\"1\"": the auto-skip check never matched and labels showed quotes.
+  const lua = await Bun.file(bundledKunaiMpvBridgePath()).text();
+  expect(lua).not.toMatch(/mp\.get_property\(\s*"user-data/);
+});
+
 test("buildKunaiBridgeScriptOptsArg joins entries mpv can actually parse", () => {
   expect(buildKunaiBridgeScriptOptsArg({ margin_bottom: "40", chip_width: "12" })).toBe(
     "kunai-bridge-margin_bottom=40,kunai-bridge-chip_width=12",

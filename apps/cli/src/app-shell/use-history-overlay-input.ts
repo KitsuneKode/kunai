@@ -27,6 +27,8 @@ import {
 import { historyEpisodeLabel, isFinished } from "@/services/continuation/history-progress";
 import { createContainerMediaActionRouter } from "@/services/media-actions/create-container-media-action-router";
 
+import { isUndoKey } from "./keybinding-runtime";
+
 export type HistoryOverlayInputContext = {
   readonly container: Container;
   readonly historyView: {
@@ -443,7 +445,7 @@ export function handleHistoryOverlayInput(
 
   // `z` pops the live undo entry; with nothing to undo it stays unhandled and
   // falls through like any other unbound letter.
-  if (input === "z" && !key.ctrl && !key.meta && ctx.container.sessionUndo?.hasLiveUndo()) {
+  if (isUndoKey(input, key) && ctx.container.sessionUndo?.hasLiveUndo()) {
     ctx.container.sessionUndo.undoLatest();
     return "handled";
   }

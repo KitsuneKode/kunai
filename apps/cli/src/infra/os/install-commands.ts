@@ -2,7 +2,7 @@ import { whichLive } from "./which";
 /**
  * Per-platform install commands, and how to pick the one that applies here.
  *
- * One source, three consumers: the setup wizard's dependency screen, the shell's
+ * One source, three consumers: the `/setup` page, the shell's
  * startup issue strip, and `kunai doctor`. Each of those used to carry its own
  * shorter, drifted copy — setup told everyone `brew install yt-dlp · pip install
  * yt-dlp` regardless of platform, and offered `Install ffprobe from your platform
@@ -37,7 +37,7 @@ export type InstallProbe = (command: string) => string | null;
 /**
  * The single command to show on *this* machine.
  *
- * Printing all five at once is what the setup screen used to do, and it made the
+ * Printing all five at once is what setup used to do, and it made the
  * one line that applied harder to find rather than easier.
  */
 export function resolveInstallCommand(

@@ -1,199 +1,91 @@
 /**
- * Fresh-profile onboarding proof (L3, tmux-gated).
+ * A first session, in a real terminal (L3, tmux-gated).
  *
- * The setup wizard only runs on a real TTY — L2's in-process stdin correctly
- * skips it — so this scenario lives on the tmux driver over real `main.ts`.
- * On hosts without tmux it lands in the skip line, not the failure line.
- *
- * What it proves beyond "the wizard renders": the committed config is the
- * wizard's real output (onboardingVersion set, mode saved) AND the analytics
- * contract held — nobody keystroked consent, so it must stay "unset".
+ * There is nothing to set up, so what this proves is mostly what does not
+ * happen: no question before the search field, no config nobody chose, and no
+ * analytics. The harness profile sets `DO_NOT_TRACK`, so quitting must not ask
+ * either; what each key does on that page is tested where it renders
+ * (`stage/pages.useinput.test.tsx`).
  */
 import { describe, expect, it } from "bun:test";
-import { join } from "node:path";
 
 import { DEFAULT_CONFIG } from "@kunai/config";
 
-import {
-  createIsolatedCliProfile,
-  disposeIsolatedCliProfile,
-} from "../integration/helpers/isolated-container";
 import { K } from "./keys";
 import { startTmuxSession, type TmuxSession } from "./tmux-session";
 
 const hasTmux = Bun.which("tmux") !== null;
 if (!hasTmux) {
   // Loud skip — the skip line carries the reason, not silence.
-  console.log("onboarding tier skipped: tmux not on PATH");
+  console.log("first-session tier skipped: tmux not on PATH");
 }
 
 const itTmux = hasTmux ? it : it.skip;
 
-/**
- * Move off the first mode row. Setup's input handler attaches in an effect
- * after the first paint, so a key sent the instant "What do you watch most?"
- * appears can land before anything listens. Resend only while the highlight
- * is still on the first row: a press that did land has moved it, so this can
- * never overshoot.
- */
-async function moveToSecondMode(s: TmuxSession): Promise<void> {
-  for (let attempt = 0; attempt < 5; attempt += 1) {
-    await s.send(K.down);
-    try {
-      await s.waitFor((f) => f.includes("▌ Anime"), "Anime highlighted", 2_000);
-      return;
-    } catch (error) {
-      if (!(await s.see()).includes("▌ Shows & movies")) throw error;
-    }
-  }
-  await s.waitFor((f) => f.includes("▌ Anime"), "Anime highlighted");
+/** First paint is a cold `bun src/main.ts` boot, slow on a throttled runner. */
+const BOOT_MS = 45_000;
+
+function consent(s: TmuxSession) {
+  const config = s.inspect().config();
+  return { analytics: config.analytics ?? "unset", installId: config.installId ?? "" };
 }
 
-/**
- * Open the consent payload preview. Like the first setup screen, consent
- * attaches its input handler in an effect after it paints, so a `p` sent the
- * instant the title appears can land before anything listens. Resend only
- * while the preview is still closed: a press that landed has opened it, so
- * this can never toggle it shut again.
- */
-async function openPreview(s: TmuxSession): Promise<void> {
-  for (let attempt = 0; attempt < 5; attempt += 1) {
-    await s.send("p");
-    try {
-      await s.waitFor((f) => f.includes("Any key goes back."), "expanded preview", 2_000);
-      return;
-    } catch (error) {
-      const frame = await s.see();
-      if (frame.includes("Any key goes back.")) return;
-      if (!frame.includes("p for values")) throw error;
-    }
+async function left(s: TmuxSession): Promise<void> {
+  const deadline = Date.now() + 15_000;
+  while (!(await s.isDead())) {
+    if (Date.now() > deadline) throw new Error(`still running after /quit:\n${await s.see()}`);
+    // sleep-allow: polls a real CLI child for its exit
+    await Bun.sleep(100);
   }
-  await s.waitFor((f) => f.includes("Any key goes back."), "expanded preview");
 }
 
-describe("agent driver · fresh-profile onboarding", () => {
-  itTmux("the expanded preview owns input at 40×16", async () => {
-    const s = await startTmuxSession({ seed: "fresh", columns: 40, rows: 16 });
-    try {
-      await s.waitFor((f) => f.includes("What do you watch most?"), "quick setup");
-      const consentState = () => {
-        const config = s.inspect().config();
-        return {
-          analytics: config.analytics ?? "unset",
-          analyticsNoticeShown: config.analyticsNoticeShown ?? false,
-          installId: config.installId ?? "",
-          onboardingVersion: config.onboardingVersion ?? 0,
-          downloadOnboardingDismissed: config.downloadOnboardingDismissed ?? false,
-        };
-      };
-      const before = consentState();
-      await s.send(K.enter);
-      await s.waitFor((f) => f.includes("Share anonymous usage?"), "neutral consent");
-      // Opening the preview first proves the consent handler is listening, so
-      // the inert keys below are tested, not dropped before it attached.
-      await openPreview(s);
-      await s.send(K.esc);
-      await s.waitFor((f) => f.includes("p for values"), "Escape closes preview");
-      // Enter with no row chosen and `S` choose nothing: still on consent.
-      await s.send(K.enter);
-      await s.send("S");
-      await openPreview(s);
-      await s.send(K.esc);
-      await s.waitFor((f) => f.includes("p for values"), "Escape closes preview");
-      expect(consentState()).toEqual(before);
-
-      await s.send(K.down);
-      await s.waitFor((f) => f.includes("▌ Share anonymous usage"), "share row highlighted");
-      for (const key of ["s", K.ctrlC]) {
-        await openPreview(s);
-        await s.send(key);
-        await s.waitFor((f) => f.includes("▌ Share anonymous usage"), "preview closes only");
-        expect(consentState()).toEqual(before);
-        expect(await s.isDead()).toBe(false);
-      }
-
-      await s.send("s");
-      await s.waitFor((f) => f.includes("Setup saved"), "explicit decline finishes setup");
-      const config = s.inspect().config();
-      expect(config.onboardingVersion).toBeGreaterThan(0);
-      expect(config.analytics).toBe("disabled");
-      expect(config.installId).toBe("");
-    } finally {
-      await s.stop();
-    }
-  });
-
-  itTmux("quick setup only writes mode, consent and onboarding keys in config.json", async () => {
-    const profile = createIsolatedCliProfile("quick-setup-config");
-    try {
-      await Bun.write(
-        profile.paths.configPath,
-        JSON.stringify({
-          ...DEFAULT_CONFIG,
-          downloadPath: join(profile.rootDir, "my-downloads"),
-          defaultDownloadQuality: "2160p",
-          downloadsEnabled: true,
-          autoNext: false,
-          skipIntro: false,
-          updateChecksEnabled: false,
-          seriesLanguageProfile: { audio: "ja", subtitle: "none", quality: "720p" },
-        }),
-      );
-      const s = await startTmuxSession({ profile, seed: "fresh", keepProfile: true });
-      try {
-        await s.waitFor((f) => f.includes("What do you watch most?"), "quick setup");
-        const before = s.inspect().config();
-        expect(before.defaultDownloadQuality).toBe("2160p");
-        await moveToSecondMode(s);
-        await s.send(K.enter);
-        await s.waitFor((f) => f.includes("Share anonymous usage"), "neutral consent");
-        await s.send("s");
-        await s.waitFor((f) => f.includes("Setup saved"), "quick setup committed");
-        const after = s.inspect().config();
-        expect(after.onboardingVersion).toBeGreaterThan(0);
-        expect(after).toEqual({
-          ...before,
-          defaultMode: "anime",
-          analytics: "disabled",
-          onboardingVersion: after.onboardingVersion,
-          downloadOnboardingDismissed: true,
-        });
-      } finally {
-        await s.stop();
-      }
-    } finally {
-      disposeIsolatedCliProfile(profile);
-    }
-  });
-
+describe("agent driver · a first session", () => {
   itTmux(
-    "the setup wizard commits an onboarded config without touching analytics",
+    "opens on the search field, remembers the lane, and leaves without asking",
     async () => {
-      const s = await startTmuxSession({
-        name: "onboarding-proof",
-        seed: "fresh",
-        command: "--setup",
-      });
+      const s = await startTmuxSession({ seed: "fresh" });
       try {
-        // First paint is a cold `bun src/main.ts` boot inside tmux — on a
-        // throttled CI runner that legitimately exceeds the 15s default.
-        await s.waitFor((f) => f.includes("Let's get you watching"), "setup step 1", 45_000);
-        // `s` accepts the recommended mode pick on step 2; `S` fast-forwards
-        // the remaining preference steps; Enter on the summary commits.
-        await s.send("s");
-        await s.waitFor((f) => f.includes("setup 2"), "setup step 2");
-        await s.send("S");
-        await s.waitFor((f) => f.includes("setup 6"), "setup summary");
-        await s.send("\r");
-        await s.waitFor((f) => f.includes("Search title"), "browse shell after wizard");
-
-        const config = s.inspect().config();
-        expect(config.onboardingVersion).toBeGreaterThan(0);
-        expect(config.analytics).toBe("unset");
+        await s.waitFor((f) => f.includes("like Dune"), "the search field", BOOT_MS);
+        await s.send(K.tab);
+        await s.waitFor((f) => f.includes("like Frieren"), "the anime lane");
+        await s.send("/");
+        await s.send("quit");
+        await s.waitFor((f) => f.includes("Exit Kunai"), "the quit command");
+        await s.send(K.enter);
+        await left(s);
+        expect(s.inspect().config().defaultMode).toBe("anime");
+        expect(consent(s)).toEqual({ analytics: "unset", installId: "" });
       } finally {
         await s.stop();
       }
     },
-    90_000,
+    BOOT_MS * 2,
+  );
+
+  itTmux(
+    "--setup shows what this computer has and changes nothing",
+    async () => {
+      const s = await startTmuxSession({ seed: "fresh", command: "--setup" });
+      try {
+        await s.waitFor((f) => f.includes("check again"), "the machine check", BOOT_MS);
+        await s.send(K.esc);
+        await s.waitFor((f) => f.includes("like Dune"), "the search field");
+        // Startup may or may not have saved the file yet, and the background
+        // update check may have stamped its own fields. Neither is a choice:
+        // everything else still matches what Kunai ships.
+        const {
+          onboardingVersion: _seen,
+          lastKnownLatestVersion: _latest,
+          lastUpdateCheckAt: _checked,
+          lastUpdateCheckFailedAt: _failed,
+          ...saved
+        } = s.inspect().config();
+        expect(DEFAULT_CONFIG).toMatchObject(saved);
+        expect(consent(s)).toEqual({ analytics: "unset", installId: "" });
+      } finally {
+        await s.stop();
+      }
+    },
+    BOOT_MS * 2,
   );
 });

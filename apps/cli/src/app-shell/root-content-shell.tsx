@@ -6,6 +6,7 @@ import type { SessionStateManager } from "@/domain/session/SessionStateManager";
 import { Box } from "ink";
 import React from "react";
 
+import { buildDependencyRows } from "./dependency-rows";
 import { OfflineModeProvider } from "./offline-mode-context";
 import { buildErrorNextStep, UNEXPLAINED_FAILURE_MESSAGE } from "./playback-error-next-step";
 import { buildPlaybackFailureWaterfall } from "./playback-failure-waterfall";
@@ -18,7 +19,6 @@ import type { RootOwnedOverlay } from "./root-shell-state";
 import { ErrorShell, RootIdleShell } from "./root-status-shells";
 import { RootContentSuspension } from "./RootContentSuspension";
 import { RootOverlayLoader } from "./RootOverlayLoader";
-import { buildDependencyRows } from "./setup/dependency-rows";
 
 export type RootContentRendererContext = {
   readonly container: Container;
@@ -93,6 +93,8 @@ export function renderErrorRootContent(
 
   return (
     <ErrorShell
+      title={state.currentTitle?.name}
+      artworkUrl={state.currentTitle?.posterUrl}
       message={
         state.playbackError || state.playbackProblem?.userMessage || UNEXPLAINED_FAILURE_MESSAGE
       }

@@ -2,7 +2,6 @@ import { expect, test } from "bun:test";
 
 import {
   classifyPersistedKind,
-  contentKindHasEpisodes,
   mediaLanguageProfileFor,
   resolveContentKind,
   showsEpisodeLabel,
@@ -33,9 +32,6 @@ test("series is the default for non-movie, non-anime", () => {
 
 test("episode chrome is hidden for movies even when the kind is anime", () => {
   expect(showsEpisodeLabel({ type: "movie" })).toBe(false);
-  expect(contentKindHasEpisodes("anime", "movie")).toBe(false);
-  expect(contentKindHasEpisodes("anime", "series")).toBe(true);
-  expect(contentKindHasEpisodes("movie")).toBe(false);
 });
 
 test("youtube mode resolves video content kind for history and profiles", () => {

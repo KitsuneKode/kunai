@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
 
-import { getModeSwitchTarget, setSessionLane, switchSessionMode } from "@/app/session/mode-switch";
+import {
+  getModeSwitchTarget,
+  rememberFirstLane,
+  setSessionLane,
+  switchSessionMode,
+} from "@/app/session/mode-switch";
 import { createInitialState } from "@/domain/session/SessionState";
 
 describe("getModeSwitchTarget", () => {
@@ -184,5 +189,31 @@ describe("reverse mode cycling", () => {
   test("forward stays the default so Tab is unchanged", () => {
     expect(getModeSwitchTarget(stateInMode("series")).mode).toBe("anime");
     expect(getModeSwitchTarget(stateInMode("series"), "forward").mode).toBe("anime");
+  });
+});
+
+describe("rememberFirstLane", () => {
+  const run = async (watched: number, defaultMode: string, mode: string) => {
+    const saved: unknown[] = [];
+    await rememberFirstLane({
+      config: {
+        defaultMode,
+        update: async (patch: { defaultMode: string }) => void saved.push(patch),
+        save: async () => void saved.push("saved"),
+      },
+      historyRepository: { listRecent: () => Array.from({ length: watched }) },
+      stateManager: { getState: () => ({ mode }) },
+      // SAFETY: only the members this function reads.
+    } as never);
+    return saved;
+  };
+
+  test("before anything is watched, the lane picked is the one to open in", async () => {
+    expect(await run(0, "series", "anime")).toEqual([{ defaultMode: "anime" }, "saved"]);
+  });
+
+  test("after that a detour leaves the default alone", async () => {
+    expect(await run(1, "series", "anime")).toEqual([]);
+    expect(await run(0, "anime", "anime")).toEqual([]);
   });
 });

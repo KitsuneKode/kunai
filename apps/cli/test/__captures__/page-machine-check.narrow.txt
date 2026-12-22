@@ -1,0 +1,16 @@
+# page-machine-check · narrow (72×24)
+
+
+
+
+  yt-dlp is missing
+
+    ✓ mpv                playback
+  ▌ ✗ yt-dlp             youtube · downloads
+    ✓ ffmpeg             quality · downloads
+    ✓ curl-impersonate   anime search
+    ✓ posters            artwork
+
+  YouTube playback and downloads need it.
+  sudo pacman -S yt-dlp
+  Enter check again   c copy   s settings   Esc done

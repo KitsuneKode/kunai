@@ -10,7 +10,7 @@
  STARTUP & SHELL ────────────────────────────────────────────────────────────────────────────────
    Default startup mode · Series mode
    Footer hints · Detailed
-   Theme · Ember Dusk
+   Theme · Sumi Sakura
    Plain / screen-reader mode · ○ off
    Mascot & tips · ● on
    Shortcut tips · ● on
