@@ -45,10 +45,12 @@ export function StateBlock({
   // Fixed when this surface mounts, so re-rendering the pane (a keystroke, a
   // resize) never re-rolls the line out from under the reader.
   const [pick] = React.useState(() => Math.floor(Math.random() * 997));
-  const companion = companionLineFor(model.kind, companionMode(), pick);
+  const companion = model.suppressCompanion
+    ? null
+    : companionLineFor(model.kind, companionMode(), pick);
 
   return (
-    <Box flexDirection="column">
+    <Box flexDirection="column" flexShrink={0}>
       <Text color={color} bold>
         {plain ? plainStatePrefix(model.kind) : getStateBlockGlyph(model.kind)}{" "}
         {sanitizeTerminalText(model.title)}

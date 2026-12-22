@@ -8,6 +8,7 @@ import {
 } from "@/app-shell/setup-shell";
 import { emptyMpvHardwareAccelProbe } from "@/infra/player/mpv-hwaccel-probe";
 import type { CapabilitySnapshot } from "@/ui";
+import { Box } from "ink";
 import React from "react";
 
 import { render, stripAnsi } from "../../harness/render-capture";
@@ -75,6 +76,35 @@ test("leaving from the first screen costs nothing — no confirm (#230)", () => 
     expect(results).toHaveLength(1);
     expect(results[0]?.result).toBe("aborted");
     expect(results[0]?.answeredScreens).toBe(0);
+  } finally {
+    handle.unmount();
+  }
+});
+
+test("first abort prompt on analytics step at 80x24 keeps title and both choices visible", () => {
+  const results: { result: SetupFlowResult; prefs: SetupPrefs; answeredScreens: number }[] = [];
+  const handle = render(
+    <Box paddingX={1} width={80} height={24} flexDirection="column">
+      <SetupShell
+        analyticsPayload={UNSET_PAYLOAD_FIXTURE}
+        snapshot={READY}
+        flow="quick"
+        finish={(result, prefs, answeredScreens) =>
+          results.push({ result, prefs, answeredScreens })
+        }
+      />
+    </Box>,
+    { columns: 80, rows: 24 },
+  );
+  try {
+    handle.stdin.enqueue("\r"); // start -> analytics
+    handle.stdin.enqueue("q"); // first abort press
+    const frame = stripAnsi(handle.lastFrame());
+    expect(frame).toContain("Share anonymous usage with Kunai?");
+    expect(frame).toContain("Share anonymous usage");
+    expect(frame).toContain("Don't share");
+    expect(frame).toContain("Press esc again to quit without saving");
+    expect(results).toHaveLength(0);
   } finally {
     handle.unmount();
   }

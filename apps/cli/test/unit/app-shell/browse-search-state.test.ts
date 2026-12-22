@@ -5,6 +5,7 @@ import {
   browseSearchReducer,
   createInitialBrowseSearchState,
   isQueryDirty,
+  normalizeBrowseCommandInput,
   resolveDetailsOverlaySubmitValue,
 } from "@/app-shell/browse-search-state";
 import type { BrowseShellOption } from "@/app-shell/types";
@@ -91,5 +92,28 @@ describe("resolveDetailsOverlaySubmitValue", () => {
         selectedOption: selected,
       }),
     ).toBeNull();
+  });
+});
+
+describe("normalizeBrowseCommandInput", () => {
+  test("routes slash-prefixed command text to commandInput instead of leaking it into query", () => {
+    expect(normalizeBrowseCommandInput("/history")).toEqual({
+      value: "",
+      openCommandPalette: true,
+      commandInput: "history",
+    });
+    expect(normalizeBrowseCommandInput("dune/settings")).toEqual({
+      value: "dune",
+      openCommandPalette: true,
+      commandInput: "settings",
+    });
+    expect(normalizeBrowseCommandInput("/")).toEqual({
+      value: "",
+      openCommandPalette: true,
+    });
+    expect(normalizeBrowseCommandInput("frieren")).toEqual({
+      value: "frieren",
+      openCommandPalette: false,
+    });
   });
 });

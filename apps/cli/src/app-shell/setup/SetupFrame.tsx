@@ -118,6 +118,7 @@ export function SetupFrame({
   step,
   totalSteps,
   footer,
+  footerOverride,
   children,
   companion = "setup",
   dense = false,
@@ -127,6 +128,7 @@ export function SetupFrame({
   readonly step: number;
   readonly totalSteps: number;
   readonly footer: readonly FooterKey[];
+  readonly footerOverride?: React.ReactNode;
   readonly children: React.ReactNode;
   /**
    * The moment the frame reports, or `null` when the screen inside draws its
@@ -187,10 +189,10 @@ export function SetupFrame({
       <FrameBar
         top={false}
         width={width}
-        left={<FooterKeys parts={footer} />}
+        left={footerOverride ?? <FooterKeys parts={footer} />}
         // The surface label yields first: at the size floor it collides with
         // the last key hint, and the header already names the surface.
-        right={dense ? null : <Text color={palette.dim}>Setup</Text>}
+        right={dense || footerOverride ? null : <Text color={palette.dim}>Setup</Text>}
       />
     </Box>
   );

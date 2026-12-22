@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
+import { InputField } from "@/app-shell/shell-frame";
 import { measureColumns } from "@/app-shell/shell-text";
 import { getSuggestionBandRowCount, SearchSuggestionBand } from "@/app-shell/suggestion-band-ui";
 import { buildSuggestionBand } from "@/domain/search/suggestion-engine";
@@ -155,5 +156,45 @@ test("a constrained parent cannot squeeze suggestion rows into each other", () =
     );
   } finally {
     h.unmount();
+  }
+});
+
+test("InputField keeps its input row and underline visible above Suggestions at 80x24 and 60x20", () => {
+  const model = buildSuggestionBand({
+    query: "sm",
+    local: [],
+    remotePending: true,
+    remote: [],
+  });
+  for (const [cols, rows, dense] of [
+    [80, 24, false],
+    [60, 20, true],
+  ] as const) {
+    const h = render(
+      <Box height={rows} width={cols} flexDirection="column">
+        <Box flexDirection="column" flexGrow={1}>
+          <Box flexShrink={0} flexDirection="column">
+            <InputField
+              label="Search title"
+              value="sm"
+              onChange={() => {}}
+              dense={dense}
+              maxWidth={cols - 8}
+              terminalWidth={cols}
+            />
+          </Box>
+          <SearchSuggestionBand model={model} width={cols - 8} maxRows={7} />
+        </Box>
+      </Box>,
+      { columns: cols, rows },
+    );
+    try {
+      const frame = h.lastFrame();
+      expect(frame).toContain("sm");
+      expect(frame).toContain("────");
+      expect(frame).toContain("Suggestions · ↑↓ move · Esc dismiss");
+    } finally {
+      h.unmount();
+    }
   }
 });

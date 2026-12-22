@@ -1,7 +1,7 @@
 import type { ThemePalette } from "./theme-types";
 import { tokens as rawTokens, type TokenName } from "./tokens";
 
-export type TerminalColorLevel = "truecolor" | "256" | "16";
+export type TerminalColorLevel = "truecolor" | "256" | "16" | "none";
 export type TerminalColorEnv = Record<string, string | undefined>;
 export type ResolvedHeatRamp = readonly [string, string, string, string, string];
 export type ResolvedTokenValue = string | ResolvedHeatRamp;
@@ -257,7 +257,7 @@ export function detectTerminalColorLevel(env: TerminalColorEnv = currentEnv()): 
   if (forced === "3") return "truecolor";
   if (forced === "2") return "256";
   if (forced === "1") return "16";
-  if (forced === "0" || isNoColorEnv(env)) return "16";
+  if (forced === "0" || isNoColorEnv(env)) return "none";
 
   if (TRUECOLOR_HINTS.test(env.COLORTERM ?? "")) return "truecolor";
 
@@ -297,10 +297,24 @@ function resolveColorToken(
   return level === "256" ? fallback.ansi256 : fallback.ansi16;
 }
 
+const EMPTY_HEAT_RAMP: ResolvedHeatRamp = ["", "", "", "", ""];
+
+function emptyDesignTokens(palette: ThemePalette): ResolvedDesignTokens {
+  const out: Record<string, string | ResolvedHeatRamp> = {};
+  for (const name of Object.keys(palette)) {
+    out[name] = name === "heatRamp" ? EMPTY_HEAT_RAMP : "";
+  }
+  // SAFETY: every key in `palette` is written above, matching ResolvedDesignTokens.
+  return out as ResolvedDesignTokens;
+}
+
 export function resolveDesignTokens(
   level: TerminalColorLevel = detectTerminalColorLevel(),
   palette: ThemePalette = rawTokens,
 ): ResolvedDesignTokens {
+  if (level === "none") {
+    return emptyDesignTokens(palette);
+  }
   // The curated fallback tables describe the brand palette only. Other themes
   // degrade mechanically so a themed accent never leaks the brand rose onto a
   // 256- or 16-colour terminal.

@@ -253,7 +253,12 @@ export function BrowseShell<T>({
   // list, so nothing re-renders on its own when the underlying row changes.
   // Only the setter is needed — the count itself is never read.
   const [, setFavoriteTick] = useState(0);
-  const [commandMode, setCommandMode] = useState(false);
+  const [commandMode, setCommandModeState] = useState(false);
+  const commandModeRef = useRef(false);
+  const setCommandMode = useCallback((next: boolean) => {
+    commandModeRef.current = next;
+    setCommandModeState(next);
+  }, []);
   const [commandInput, setCommandInput] = useState("");
   const [highlightedCommandIndex, setHighlightedCommandIndex] = useState(0);
   const [titleEntries, setTitleEntries] = useState<readonly LocalTitleEntry[]>([]);
@@ -536,19 +541,29 @@ export function BrowseShell<T>({
 
   // Snapshot title entries once per open — the matcher stays a pure in-memory
   // index against this list, so a keystroke never hits storage.
-  const openPalette = useCallback(() => {
-    const entries = localTitles?.() ?? EMPTY_TITLE_ENTRIES;
-    setTitleEntries(entries);
-    setCommandMode(true);
-    setHighlightedCommandIndex(
-      defaultPaletteSelectionIndex(
-        commandInput,
-        commands,
-        matchLocalTitles(entries, commandInput),
-        catalogSearchOptions,
-      ),
-    );
-  }, [catalogSearchOptions, commandInput, commands, localTitles]);
+  const openPalette = useCallback(
+    (initialCommandInput?: string) => {
+      const entries = localTitles?.() ?? EMPTY_TITLE_ENTRIES;
+      const nextCommandInput = initialCommandInput ?? commandEditor.getValue();
+      setTitleEntries(entries);
+      // Flip synchronously before React commits `commandMode`: Ink delivers
+      // every useInput handler on the same tick, so rapid keystrokes after `/`
+      // would otherwise leak into the still-focused search InputField.
+      setCommandMode(true);
+      if (initialCommandInput !== undefined) {
+        commandEditor.setValue(initialCommandInput);
+      }
+      setHighlightedCommandIndex(
+        defaultPaletteSelectionIndex(
+          nextCommandInput,
+          commands,
+          matchLocalTitles(entries, nextCommandInput),
+          catalogSearchOptions,
+        ),
+      );
+    },
+    [catalogSearchOptions, commandEditor, commands, localTitles, setCommandMode],
+  );
 
   const updateQuery = useCallback(
     (nextValue: string) => {
@@ -558,7 +573,7 @@ export function BrowseShell<T>({
       // A new draft invalidates the band highlight — never the dismissal.
       setSuggestionIndex(-1);
       if (normalized.openCommandPalette) {
-        openPalette();
+        openPalette(normalized.commandInput);
       }
       // Emptying the draft is not a gesture — backspacing to retype must not
       // fire a discovery reload or move focus. Restoring trending is deliberate
@@ -906,7 +921,7 @@ export function BrowseShell<T>({
         })();
       }
     },
-    [selectedOption, mode, focusZone, detailsContextFor, detailRequestGateRef],
+    [selectedOption, mode, focusZone, detailsContextFor, detailRequestGateRef, setCommandMode],
   );
 
   const runMutationWithFeedback = useCallback(
@@ -1530,8 +1545,13 @@ export function BrowseShell<T>({
       return;
     }
 
-    if (commandMode) {
-      const matches = getCommandMatches(commandInput, commands);
+    if (commandMode || commandModeRef.current) {
+      const liveCommandInput = commandEditor.getValue();
+      const liveTitleMatches =
+        liveCommandInput === commandInput
+          ? titleMatches
+          : matchLocalTitles(titleEntries, liveCommandInput);
+      const matches = getCommandMatches(liveCommandInput, commands);
 
       if (key.escape) {
         // Close only — the draft survives so a `/` reopen resumes the query,
@@ -1541,14 +1561,12 @@ export function BrowseShell<T>({
         return;
       }
       if (key.return) {
-        activateBrowsePalette(
-          commandEditor.getValue() === commandInput ? highlightedCommandIndex : 0,
-        );
+        activateBrowsePalette(liveCommandInput === commandInput ? highlightedCommandIndex : 0);
         return;
       }
       if (key.tab) {
         const target = getCommandAutocompleteTarget(
-          commandInput,
+          liveCommandInput,
           commands,
           highlightedCommandIndex,
         );
@@ -1560,9 +1578,9 @@ export function BrowseShell<T>({
         return;
       }
       const selectable = paletteSelectableCount(
-        commandInput,
+        liveCommandInput,
         commands,
-        titleMatches,
+        liveTitleMatches,
         catalogSearchOptions,
       );
       if (key.upArrow) {
@@ -1577,8 +1595,9 @@ export function BrowseShell<T>({
       return;
     }
 
-    if (input === "/") {
-      openPalette();
+    if (input.startsWith("/") && !key.ctrl && !key.meta) {
+      const tail = input.slice(1).replaceAll("/", "");
+      openPalette(tail.length > 0 ? tail : undefined);
       return;
     }
 
@@ -2046,6 +2065,18 @@ export function BrowseShell<T>({
     maxVisible: viewport.breakpoint === "narrow" ? 3 : 5,
   });
 
+  if (viewport.breakpoint === "blocked") {
+    return (
+      <ResizeBlocker
+        columns={viewport.columns}
+        rows={viewport.rows}
+        minColumns={minColumns}
+        minRows={minRows}
+        message="Resize terminal to browse results"
+      />
+    );
+  }
+
   return (
     <Box flexDirection="column" flexGrow={1}>
       <Box flexDirection="column" flexGrow={1}>
@@ -2155,6 +2186,8 @@ export function BrowseShell<T>({
             <MouseTarget
               id="browse:search"
               active={pointerActive}
+              flexShrink={0}
+              flexDirection="column"
               onClick={() => dispatchFocusZone({ type: "focus-query" })}
             >
               <InputField
@@ -2180,6 +2213,9 @@ export function BrowseShell<T>({
                 dense={denseInput}
                 showHintWhenDense={Boolean(startupPicks)}
                 ignoreInput={(input, key) => {
+                  if (commandModeRef.current || (input.startsWith("/") && !key.ctrl && !key.meta)) {
+                    return true;
+                  }
                   if (
                     /^[1-9]$/.test(input) &&
                     query.length === 0 &&
@@ -2260,15 +2296,7 @@ export function BrowseShell<T>({
           </Box>
         ) : null}
 
-        {viewport.breakpoint === "blocked" ? (
-          <ResizeBlocker
-            columns={viewport.columns}
-            rows={viewport.rows}
-            minColumns={minColumns}
-            minRows={minRows}
-            message="Resize terminal to browse results"
-          />
-        ) : activeOverlay ? (
+        {activeOverlay ? (
           <OverlayPanel
             overlay={activeOverlay}
             width={innerWidth}
@@ -2530,6 +2558,8 @@ export function BrowseShell<T>({
               marginTop={1}
             />
           </Box>
+        ) : suggestionBandVisible && suggestionBandModel.rows.length > 0 ? (
+          <Box flexGrow={1} />
         ) : (
           <Box marginTop={1} flexGrow={1} flexDirection="column">
             <StateBlock
@@ -2540,6 +2570,7 @@ export function BrowseShell<T>({
                 title:
                   emptyMessage || "Search for a title — or try /trending to see what's popular",
                 detail: firstRun.browseEmptyDetail(mode, emptyMessage),
+                suppressCompanion: Boolean(idleReturnLoopModel?.rows.length),
               }}
               width={Math.min(innerWidth, 72)}
             />
@@ -2572,35 +2603,48 @@ export function BrowseShell<T>({
                 <Text color={palette.dim} bold>
                   {idleReturnLoopModel.heading}
                 </Text>
-                {idleReturnLoopModel.rows.map((row) => (
-                  <Text
-                    key={row.id}
-                    backgroundColor={row.focused && !plain ? palette.accentFill : undefined}
-                    color={row.focused ? palette.text : palette.muted}
-                  >
-                    {plain ? (
-                      selectionPrefix(row.focused, true)
-                    ) : row.focused ? (
-                      <Text color={palette.accent}>{"▌ "}</Text>
-                    ) : (
-                      "  "
-                    )}
-                    {plain ? null : (
-                      <>
-                        <Text color={row.glyphColor}>{row.glyph}</Text>{" "}
-                      </>
-                    )}
-                    <Text color={row.focused ? palette.text : palette.textDim} bold={row.focused}>
-                      {row.title}
-                    </Text>
-                    {row.meta ? <Text color={palette.dim}>{`  ${row.meta}`}</Text> : null}
-                    {row.hint ? (
-                      <Text color={row.focused ? palette.accent : palette.dim}>
-                        {plain ? ` (${row.hint})` : ` · ${row.hint}`}
-                      </Text>
-                    ) : null}
-                  </Text>
-                ))}
+                {idleReturnLoopModel.rows.map((row) => {
+                  const rowBg = row.focused && !plain ? palette.accentFill : undefined;
+                  const prefix = plain
+                    ? selectionPrefix(row.focused, true)
+                    : row.focused
+                      ? "▌ "
+                      : "  ";
+                  return (
+                    <Box
+                      key={row.id}
+                      flexDirection="row"
+                      width={innerWidth}
+                      backgroundColor={rowBg}
+                    >
+                      <Box flexShrink={0}>
+                        <Text color={row.focused ? palette.accent : palette.dim}>{prefix}</Text>
+                        {plain ? null : (
+                          <>
+                            <Text color={row.glyphColor}>{row.glyph}</Text>
+                            <Text> </Text>
+                          </>
+                        )}
+                      </Box>
+                      <Box flexGrow={1} flexShrink={1}>
+                        <Text color={row.focused ? palette.text : palette.muted}>
+                          <Text
+                            color={row.focused ? palette.text : palette.textDim}
+                            bold={row.focused}
+                          >
+                            {row.title}
+                          </Text>
+                          {row.meta ? <Text color={palette.dim}>{`  ${row.meta}`}</Text> : null}
+                          {row.hint ? (
+                            <Text color={row.focused ? palette.accent : palette.dim}>
+                              {plain ? ` (${row.hint})` : ` · ${row.hint}`}
+                            </Text>
+                          ) : null}
+                        </Text>
+                      </Box>
+                    </Box>
+                  );
+                })}
               </Box>
             ) : null}
           </Box>
