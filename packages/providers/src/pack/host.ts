@@ -81,7 +81,7 @@ export async function runSourcePack(
     throw new Error(`the pack holds ${found.join(", ")}, not ${expectedIds.join(", ")}`);
   }
   for (const module of modules) {
-    if (module.manifest?.id !== module.providerId || !(module.resolve instanceof Function)) {
+    if (module.manifest?.id !== module.providerId || !module.resolve) {
       throw new Error(`${module.providerId} is not a usable source`);
     }
   }
