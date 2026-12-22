@@ -59,7 +59,7 @@ export function computeMediaListRowLayout(
   } = {},
 ): MediaListRowLayout {
   const hasEpisode = options.hasEpisode ?? true;
-  const hasRecency = options.hasRecency ?? false;
+  const hasRecency = (options.hasRecency ?? false) && rowWidth >= 36;
   const statusShare = options.statusShare ?? 0.24;
   return {
     titleWidth: 12,

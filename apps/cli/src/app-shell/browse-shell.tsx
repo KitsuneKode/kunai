@@ -71,6 +71,7 @@ import {
 import { buildBrowseFooterModel } from "./browse-footer-actions";
 import { buildBrowseIdleReturnLoopModel, resolveIdleRowAction } from "./browse-idle-actions";
 import { setBrowseIdleRefreshListener } from "./browse-idle-context";
+import { BrowseIdleRows } from "./browse-idle-rows";
 import { browseFilterPlaceholder, browseIdleHint } from "./browse-placeholder-copy";
 import {
   browseResultStatusLine,
@@ -140,7 +141,7 @@ import { MouseTarget, useMouseEnabled, useMouseRegion } from "./mouse/MouseRegio
 import { useOfflineBrowseCommands } from "./offline-mode-context";
 import type { BrowseOverlay } from "./overlay-panel";
 import { OverlayPanel } from "./overlay-panel";
-import { plainModeEnabled, selectionPrefix } from "./plain-mode";
+import { plainModeEnabled } from "./plain-mode";
 import { armDecorativeTimer, plainPlaceholder, plainTimerAllowed } from "./plain-mode";
 import { prefetchPosterSources } from "./poster-source-cache";
 import { suppressPosterWhileNavigating } from "./poster-types";
@@ -2558,7 +2559,7 @@ export function BrowseShell<T>({
               marginTop={1}
             />
           </Box>
-        ) : suggestionBandVisible && suggestionBandModel.rows.length > 0 ? (
+        ) : suggestionBandVisible && suggestionBandModel.rows.length > 0 && viewport.rows <= 24 ? (
           <Box flexGrow={1} />
         ) : (
           <Box marginTop={1} flexGrow={1} flexDirection="column">
@@ -2599,53 +2600,7 @@ export function BrowseShell<T>({
             {!commandMode &&
             idleReturnLoopModel &&
             (!viewport.ultraCompact || idleReturnLoopModel.rows.length > 0) ? (
-              <Box flexDirection="column" marginTop={1} gap={0}>
-                <Text color={palette.dim} bold>
-                  {idleReturnLoopModel.heading}
-                </Text>
-                {idleReturnLoopModel.rows.map((row) => {
-                  const rowBg = row.focused && !plain ? palette.accentFill : undefined;
-                  const prefix = plain
-                    ? selectionPrefix(row.focused, true)
-                    : row.focused
-                      ? "▌ "
-                      : "  ";
-                  return (
-                    <Box
-                      key={row.id}
-                      flexDirection="row"
-                      width={innerWidth}
-                      backgroundColor={rowBg}
-                    >
-                      <Box flexShrink={0}>
-                        <Text color={row.focused ? palette.accent : palette.dim}>{prefix}</Text>
-                        {plain ? null : (
-                          <>
-                            <Text color={row.glyphColor}>{row.glyph}</Text>
-                            <Text> </Text>
-                          </>
-                        )}
-                      </Box>
-                      <Box flexGrow={1} flexShrink={1}>
-                        <Text color={row.focused ? palette.text : palette.muted}>
-                          <Text
-                            color={row.focused ? palette.text : palette.textDim}
-                            bold={row.focused}
-                          >
-                            {row.title}
-                          </Text>
-                          {row.meta ? <Text color={palette.dim}>{`  ${row.meta}`}</Text> : null}
-                          {row.hint ? (
-                            <Text color={row.focused ? palette.accent : palette.dim}>
-                              {plain ? ` (${row.hint})` : ` · ${row.hint}`}
-                            </Text>
-                          ) : null}
-                        </Text>
-                      </Box>
-                    </Box>
-                  );
-                })}
-              </Box>
+              <BrowseIdleRows model={idleReturnLoopModel} innerWidth={innerWidth} plain={plain} />
             ) : null}
           </Box>
         )}

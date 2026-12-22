@@ -274,7 +274,7 @@ describe("getShellViewportPolicy", () => {
       overlayChromeRows: hostChrome,
       panelKind: "picker",
     });
-    expect(short).toBeGreaterThanOrEqual(4);
+    expect(short).toBeGreaterThanOrEqual(3);
     expect(short).toBeLessThanOrEqual(8);
     expect(tall).toBeGreaterThan(short);
     expect(tall).toBeLessThanOrEqual(18);

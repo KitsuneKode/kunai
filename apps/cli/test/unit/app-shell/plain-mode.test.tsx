@@ -866,7 +866,7 @@ describe("plain / screen-reader rendering across every shell surface", () => {
 
   test("a settled library shelf speaks ready, protected, progress, issues, and delete", async () => {
     enablePlainMode();
-    const frame = await libraryShelfFrames(80);
+    const frame = await libraryShelfFrames(80, 18);
     expect(frame).toContain("Dune 1/1 ready [protected]");
     expect(frame).toContain("33%");
     expect(frame).toContain("1 issue");
@@ -1043,11 +1043,11 @@ function libraryFixture() {
 }
 
 /** Frames from the settled shelf, then scrolled, then delete-armed. */
-async function libraryShelfFrames(columns: number): Promise<string> {
+async function libraryShelfFrames(columns: number, rows = 22): Promise<string> {
   const { container, settle } = libraryFixture();
   const handle = render(<LibraryShell container={container} onClose={() => undefined} />, {
     columns,
-    rows: 22,
+    rows,
   });
   try {
     await act(async () => {

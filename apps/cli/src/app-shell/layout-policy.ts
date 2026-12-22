@@ -182,12 +182,12 @@ export const OVERLAY_FRAME_COLS = 8;
 const OVERLAY_CONTEXT_STRIP_ROWS = 1;
 const OVERLAY_COMMAND_PALETTE_ROWS = 4;
 const OVERLAY_DEDICATED_SHELL_HEADER_ROWS = 2;
-const OVERLAY_INK_BUFFER_ROWS = 1;
+const OVERLAY_INK_BUFFER_ROWS = 2;
 const BROWSE_INK_BUFFER_ROWS = 1;
 const SCROLL_AFFORDANCE_ROWS = 2;
 
 const OVERLAY_PANEL_CHROME_BY_KIND: Record<OverlayPanelKind, number> = {
-  picker: 5,
+  picker: 8,
   line: 4,
   dedicated: 4,
   tracks: 1,

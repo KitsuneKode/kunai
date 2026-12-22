@@ -23,7 +23,8 @@ function QueueRow({
   readonly selected: boolean;
   readonly rowWidth: number;
 }) {
-  const innerWidth = Math.max(16, rowWidth - 5);
+  const showTile = rowWidth >= 28;
+  const innerWidth = Math.max(16, showTile ? rowWidth - 5 : rowWidth);
   const layout = computeMediaListRowLayout(innerWidth, { hasEpisode: true });
   const stateLabel =
     row.state === "starting"
@@ -39,9 +40,11 @@ function QueueRow({
     row.state === "starting" ? palette.accent : row.failureNote ? palette.warn : palette.muted;
   return (
     <Box flexDirection="row">
-      <Box width={5}>
-        <MiniPosterTile url={row.posterUrl} title={row.title} enabled={selected} />
-      </Box>
+      {showTile ? (
+        <Box width={5}>
+          <MiniPosterTile url={row.posterUrl} title={row.title} enabled={selected} />
+        </Box>
+      ) : null}
       <Box flexGrow={1}>
         <ListRow
           selected={selected}
