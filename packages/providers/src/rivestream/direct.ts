@@ -110,9 +110,7 @@ const USER_AGENT = CHROME_124_USER_AGENT;
 const RIVESTREAM_CACHE_BUSTER_PROVIDERS = new Set(["primevids", "citadel"]);
 const RIVESTREAM_PROVIDER_SERVICES_TTL_MS = 24 * 60 * 60 * 1000;
 /**
- * `/api/providers` sometimes answers in 2–3s. The static list is that same
- * discovery snapshot, so a tight timeout skips live discovery and falls back
- * to stale names.
+ * `/api/providers` sometimes takes 2–3s; a tighter limit falls back to stale names.
  */
 const RIVESTREAM_DISCOVERY_TIMEOUT_MS = 3_000;
 /**
@@ -134,14 +132,9 @@ export const RIVESTREAM_SOURCE_TIMEOUT_MS = 3_500;
 /**
  * Last-resort list for when service discovery is unreachable.
  *
- * Captured from `GET /api/providers` on 2026-12-22. The previous list still
- * named retired scrapers (`riven`, `apogee`, `vanguard`, `oberon`, `electra`,
- * `valiant`, `sentinel`, `mirage`, `apollo`). When discovery timed out, `riven`
- * ran first and hung the whole resolve.
- *
- * Fastest live responders lead (`kaizo` 3/3 titles on 2026-12-22, `citadel`
- * 0.50s direct HLS + captions, `vaultis` 0.96s). `horizon` (6s timeout) and
- * `faye` (bumper-only HLS) are omitted.
+ * Captured from `GET /api/providers` on 2026-12-22, fastest live responders
+ * first. Retired names cost a request each: `riven` led the old list and hung
+ * the whole resolve. `horizon` (6s timeout) and `faye` (bumper only) are omitted.
  *
  * Exported for the prune regression test — a re-added dead name must fail
  * loudly here, not as wasted live attempts.
