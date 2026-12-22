@@ -21,6 +21,91 @@
       "frames": 12,
       "fps": 12,
       "loop": true
+    },
+    "run": {
+      "frames": 12,
+      "fps": 20,
+      "loop": true
+    },
+    "sit": {
+      "frames": 9,
+      "fps": 12,
+      "loop": false
+    },
+    "wake": {
+      "frames": 14,
+      "fps": 10,
+      "loop": false
+    },
+    "look-up": {
+      "frames": 7,
+      "fps": 12,
+      "loop": false
+    },
+    "look-down": {
+      "frames": 7,
+      "fps": 12,
+      "loop": false
+    },
+    "look-left": {
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    "look-right": {
+      "frames": 7,
+      "fps": 12,
+      "loop": false
+    },
+    "tilt": {
+      "frames": 9,
+      "fps": 10,
+      "loop": false
+    },
+    "pounce": {
+      "frames": 15,
+      "fps": 16,
+      "loop": false
+    },
+    "carry": {
+      "frames": 12,
+      "fps": 17,
+      "loop": true
+    },
+    "sniff": {
+      "frames": 16,
+      "fps": 10,
+      "loop": true
+    },
+    "startled": {
+      "frames": 10,
+      "fps": 14,
+      "loop": false
+    },
+    "sad": {
+      "frames": 9,
+      "fps": 9,
+      "loop": false
+    },
+    "peek": {
+      "frames": 10,
+      "fps": 12,
+      "loop": false
+    },
+    "yawn": {
+      "frames": 14,
+      "fps": 9,
+      "loop": false
+    },
+    "bat": {
+      "frames": 12,
+      "fps": 15,
+      "loop": false
+    },
+    "celebrate": {
+      "frames": 11,
+      "fps": 14,
+      "loop": false
     }
   }
 }
