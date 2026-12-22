@@ -167,6 +167,7 @@ export function StageHome({
   active,
   onSelect,
   onRun,
+  onOpen,
 }: {
   readonly shelves: readonly HomeShelf[];
   readonly position: HomePosition;
@@ -180,6 +181,8 @@ export function StageHome({
   readonly active: boolean;
   readonly onSelect: (position: HomePosition) => void;
   readonly onRun: (card: HomeCard) => void;
+  /** Right click: the title's page. */
+  readonly onOpen: (card: HomeCard) => void;
 }) {
   const shelf = shelves[position.shelf];
   const card = shelf?.cards[position.card];
@@ -251,6 +254,10 @@ export function StageHome({
                   if (!selected) onSelect({ shelf: position.shelf, card: index });
                 }}
                 onClick={() => press(index, item)}
+                onRightClick={() => {
+                  onSelect({ shelf: position.shelf, card: index });
+                  if (item.titleId) onOpen(item);
+                }}
               >
                 {posterRows > 0 ? (
                   <HomePoster

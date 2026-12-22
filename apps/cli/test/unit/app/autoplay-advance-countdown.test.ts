@@ -127,3 +127,20 @@ test("pausing autoplay during a visible countdown takes it off the screen", asyn
   expect(result).toBe("cancelled");
   expect(manager.getState().autoNext).toBeNull();
 });
+
+test("an answer is taken the moment it is given, not on the next second", async () => {
+  const { manager, answer } = countdownSession();
+  const result = runVisibleAdvanceCountdown(manager, {
+    next: { kind: "episode", label: "S01 E02 — Next One" },
+    seconds: 3,
+    // The second never ends by itself, so only the answer can finish this.
+    sleep: () => new Promise(() => {}),
+    onTick: () => {},
+    isCancelled: () => false,
+  });
+
+  answer("stop");
+
+  expect(await result).toBe("cancelled");
+  expect(manager.getState().autoNext).toBeNull();
+});

@@ -194,12 +194,14 @@ picture. Terminals without Kitty graphics get the same layout on flat ground.
 Shortcut coaching is earned, not ambient. A tip fires only after the user did
 the thing the long way — picked a command out of the `/` palette that a plain
 keypress would have reached — and only on a surface where that key is actually
-live. The contract:
+live. Three first times earn one too, because no command leads to them: a first
+click on a result, a first saved title, and the first picture in the player,
+which shows its own line in the mpv window (`MOMENT_TIPS`). The contract:
 
 - **once-ever.** Each tip id shows at most once, then never again. The seen
   set lives in `config.json` (`seenTips`, next to `tipsEnabled`), persisted
   before the line renders so a crash can only cost a tip, never repeat one.
-- **dismissible.** The Settings → General → "Shortcut tips" boolean turns the
+- **dismissible.** The Settings → General → "Tips" boolean turns the
   feature off entirely without burning the seen set; "Reset tips" clears `seenTips`
   so previously shown tips can teach once more.
 - **lowest priority.** Tips render on the same transient row as alerts,

@@ -18,6 +18,7 @@ import type {
 } from "@/app-shell/types";
 import type { LocalTitleEntry } from "@/domain/palette/local-title-index";
 import type { SearchSuggestion } from "@/domain/search/suggestion-engine";
+import type { ContextualTipMoment } from "@/domain/session/contextual-tips";
 import type { ShellMode } from "@/domain/types";
 import type { KitsuneConfig } from "@/services/persistence/ConfigService";
 
@@ -94,6 +95,8 @@ export type BrowseShellProps<T> = {
   onUndo?: () => void;
   /** Fires when a command is picked from this shell's `/` palette. */
   onPaletteCommand?: (commandId: AppCommandId) => void;
+  /** Something happened here for the first time that is worth one line about. */
+  onTipMoment?: (moment: ContextualTipMoment) => void;
   idleContext?: import("./types").BrowseIdleContext;
   loadIdleContext?: BrowseIdleContextLoader;
   /**

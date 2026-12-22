@@ -8,15 +8,16 @@ lastReviewed: "2026-12-01"
 > Agent-facing (L3). Never linked from published docs. Users: see `docs/users/`.
 
 Browse and Up Next require a prior click on the same selected row before starting
-playback, including initially preselected rows. Library clicks select a different
+playback, including initially preselected rows. A right click on a result or a
+home card opens the title page, where everything else that can be done with it is. Library clicks select a different
 row or open the visibly selected title detail. Tabs navigate immediately. Pointer navigation
 never implies deletion, queue clearing, consent, or playback completion.
 
 Tracks and Settings activate the visibly focused choice; keyboard focus can authorize a click. Tracks pass stable
-section and value identities from the rendered row/grid cell to the owner. Mouse
+section and value identities from the rendered row to the owner. Mouse
 and Enter share availability checks and the picker resolution path. A disabled
 option provides its reason; it does not resolve a different option. Narrow Tracks
-windows follow focus, and source ordering agrees with favorites in every layout.
+windows follow focus, and server ordering agrees with favorites in every layout.
 
 Settings own semantic row, choice, section, search and scroll events in
 `apps/cli/src/app-shell/settings/pointer.ts`. The controller's activation functions
@@ -29,8 +30,7 @@ Clicks on usage analytics only focus the row and explain the Enter requirement;
 no mouse path grants keystroke-gated analytics consent or creates an install ID.
 
 Wheel movement focuses the pane beneath the pointer, clamps at its edges and
-moves subtitles by the renderer's grid columns, or one row in the narrow stacked
-layout. Busy Settings actions also freeze keyboard navigation while retaining
+moves one row in Tracks. Busy Settings actions also freeze keyboard navigation while retaining
 Escape/q cancellation for cancellable actions. It never selects a fallback stream
 or changes a setting. Unknown or vanished identities are ignored; selection and
 activation are separate transitions. This supplements the existing keyboard path.
@@ -101,4 +101,4 @@ The type-ahead suggestion band is a bounded, separately filled surface with a
 window that follows keyboard selection and a three-line preview of already-loaded
 title metadata. Its border, heading and preview are counted in the browse layout
 budget. Query history advertises search; title rows advertise opening and details.
-This does not add pointer activation to suggestion rows.
+Hovering a suggestion selects it and a click opens it.

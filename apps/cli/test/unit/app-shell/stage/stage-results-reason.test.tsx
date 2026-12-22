@@ -38,6 +38,7 @@ function frameAt(width: number, isSaved?: () => boolean): string {
       onWheel={() => {}}
       onRowHover={() => {}}
       onRowClick={() => {}}
+      onRowOpen={() => {}}
     />,
     { columns: width },
   );

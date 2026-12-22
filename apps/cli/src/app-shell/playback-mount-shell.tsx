@@ -36,7 +36,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 
 import { COMMAND_CONTEXTS, resolveCommandContext } from "./commands";
 import { companionMode } from "./companion-policy";
-import { notePaletteCommand } from "./contextual-tips";
+import { notePaletteCommand, noteTipMoment } from "./contextual-tips";
 import { usePosterSurfaceBoundaryCleanup } from "./image-pane";
 import { kannaText, stablePick } from "./kanna-voice";
 import { isUndoKey } from "./keybinding-runtime";
@@ -325,6 +325,12 @@ export function PlaybackRootContent(input: PlaybackRootContentInput) {
   }, [input.container.playerControl, playbackIsActive]);
 
   const activePlaybackStatsSnapshot = playbackIsActive ? statsSnapshot : null;
+  const pictureIsUp =
+    activePlaybackStatsSnapshot?.voConfigured === true &&
+    (activePlaybackStatsSnapshot.positionSeconds ?? 0) > 0;
+  useEffect(() => {
+    if (pictureIsUp) noteTipMoment(input.container, "player-opened");
+  }, [input.container, pictureIsUp]);
   const statsInput = useMemo(
     () => ({
       ...input,

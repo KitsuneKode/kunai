@@ -6,6 +6,9 @@
 // reached directly. Each tip is once-ever — the seen set lives in config.json
 // (`seenTips`) and an id only ever renders once, restart or not.
 //
+// A moment tip is the same promise for the few things no command leads to: one
+// line the first time it would help, then never again.
+//
 // This module is the data half only. It knows trigger (palette command +
 // surface) and which keybinding id carries the shortcut; app-shell owns
 // rendering (binding → key glyph → line copy) and persistence.
@@ -65,7 +68,7 @@ export const CONTEXTUAL_TIPS: readonly ContextualTip[] = [
     commandId: "toggle-mode",
     surfaces: ["browse"],
     bindingId: "browse-mode",
-    teach: "cycles catalog mode",
+    teach: "switches to anime or YouTube",
   },
   {
     id: "tip-search-post-key",
@@ -110,6 +113,30 @@ export const CONTEXTUAL_TIPS: readonly ContextualTip[] = [
   },
 ];
 
+/** Something a viewer just did for the first time, that one line can help with. */
+export type ContextualTipMoment = "row-clicked" | "title-saved" | "player-opened";
+
+export type MomentTip = {
+  readonly id: string;
+  readonly teach: string;
+};
+
+export const MOMENT_TIPS: Readonly<Record<ContextualTipMoment, MomentTip>> = {
+  "row-clicked": {
+    id: "tip-row-click",
+    teach: "click again to play, right click for more",
+  },
+  "title-saved": {
+    id: "tip-saved-shelf",
+    teach: "saved titles wait on the home screen",
+  },
+  // Shown in the player's own window, where the eyes are.
+  "player-opened": {
+    id: "tip-player-keys",
+    teach: "? shows the keys",
+  },
+};
+
 /**
  * The tip a palette selection teaches on this surface, or null when the
  * command has no shortcut lesson here.
@@ -133,7 +160,7 @@ export function contextualTipForCommand(
  * - `overlayOpen` — a modal or picker owns focus; a tip must not fire under it.
  */
 export function contextualTipEligible(
-  tip: ContextualTip,
+  tip: Pick<ContextualTip, "id">,
   input: {
     readonly tipsEnabled: boolean;
     readonly seenTips: readonly string[];

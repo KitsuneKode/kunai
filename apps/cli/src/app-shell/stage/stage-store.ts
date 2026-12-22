@@ -4,7 +4,7 @@
 // The root then drops its header, and stops painting a background colour: a
 // painted cell would cover the picture.
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useLayoutEffect, useSyncExternalStore } from "react";
 
 type StageState = { readonly mounted: number; readonly picture: boolean };
 
@@ -34,7 +34,8 @@ export function useStageState(): StageState {
 
 /** Hold the root's header back while this surface is on screen. */
 export function useStageMounted(active: boolean): void {
-  useEffect(() => {
+  // Before the first paint, or the header blinks in for one frame.
+  useLayoutEffect(() => {
     if (!active) return;
     update({ ...state, mounted: state.mounted + 1 });
     return () => update({ ...state, mounted: state.mounted - 1 });

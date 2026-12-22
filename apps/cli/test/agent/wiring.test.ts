@@ -1603,7 +1603,7 @@ describe("agent wiring · playing", () => {
         expect(hasFloatingPetal(frame)).toBe(false);
         const strip = keyRow(frame);
         expect(strip).toContain("e episodes");
-        expect(strip).toContain("o tracks");
+        expect(strip).toContain("o source");
         expect(measureColumns(strip.trimEnd())).toBeLessThanOrEqual(120);
       },
     );
@@ -1616,7 +1616,7 @@ describe("agent wiring · playing", () => {
       async (s) => {
         await openNowPlaying(s, "smoke", "Smoke Movie");
         const strip = keyRow(s.frame());
-        expect(strip).toContain("o tracks");
+        expect(strip).toContain("o source");
         expect(strip).not.toContain("n next");
         expect(strip).not.toContain("p prev");
         expect(strip).not.toContain("e episodes");
@@ -1733,7 +1733,7 @@ describe("agent wiring · playing", () => {
         await openNowPlaying(s, "series", "Smoke Series");
         const frame = s.frame();
         expect(frame).toContain("Switching tracks needs mpv");
-        expect(keyRow(frame)).not.toContain("o tracks");
+        expect(keyRow(frame)).not.toContain("o source");
         expect(keyRow(frame)).toContain("e episodes");
       },
     );

@@ -94,6 +94,7 @@ test("splitEpisodeLabel keeps real names and drops placeholders", () => {
     name: "Like a Fairy Tale",
   });
   expect(splitEpisodeLabel("S02 E07 — Episode 7")).toEqual({ number: "Episode 7" });
+  expect(splitEpisodeLabel("S02E07")).toEqual({ number: "Episode 7" });
   expect(splitEpisodeLabel("Dune: Part Two")).toEqual({ name: "Dune: Part Two" });
 });
 

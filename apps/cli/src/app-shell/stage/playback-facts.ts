@@ -158,7 +158,7 @@ export function splitEpisodeLabel(label: string): {
   readonly number?: string;
   readonly name?: string;
 } {
-  const match = /^S\d+\s+E(\d+)\s+—\s+(.+)$/u.exec(label);
+  const match = /^S\d+\s*E(\d+)(?:\s+—\s+(.+))?$/u.exec(label);
   if (!match) return { name: label };
   const number = `Episode ${Number(match[1])}`;
   const name = match[2]?.trim() ?? "";

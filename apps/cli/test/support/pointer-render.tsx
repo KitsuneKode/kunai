@@ -37,6 +37,11 @@ export function renderWithPointer(node: ReactElement, options: CaptureOptions = 
         send(id, { kind: "press", button: "left" });
         send(id, { kind: "release", button: "left" });
       }),
+    rightClick: (id: string) =>
+      act(() => {
+        send(id, { kind: "press", button: "right" });
+        send(id, { kind: "release", button: "right" });
+      }),
     wheel: (id: string, direction: "up" | "down") =>
       act(() => {
         send(id, { kind: "wheel", button: direction === "up" ? "wheel-up" : "wheel-down" });

@@ -105,6 +105,7 @@ import {
 import { useCalendarState } from "./hooks/use-calendar-state";
 import { useFlashMessage } from "./hooks/use-flash-message";
 import { useHiddenTitles } from "./hooks/use-hidden-titles";
+import { useResultPointer } from "./hooks/use-result-pointer";
 import { resolveSuggestionDebounceMs } from "./hooks/use-search-suggestions";
 import { useSuggestionBand } from "./hooks/use-suggestion-band";
 import {
@@ -235,6 +236,7 @@ export function BrowseShell<T>({
   onPrefetchOption,
   onUndo,
   onPaletteCommand,
+  onTipMoment,
   idleContext,
   loadIdleContext,
   onSuggest,
@@ -931,31 +933,26 @@ export function BrowseShell<T>({
 
   const resultsMouseRef = useRef<DOMElement | null>(null);
   const pointerActive = !rootContentSuspended && !details && !commandMode && !viewport.tooSmall;
-  const priorPointerSelection = useRef<{ index: number; value: T } | null>(null);
-  useEffect(() => {
-    const prior = priorPointerSelection.current;
-    if (
-      !pointerActive ||
-      !listFocused ||
-      prior?.index !== boundedSelectedIndex ||
-      prior.value !== displayOptions[boundedSelectedIndex]?.value
-    )
-      priorPointerSelection.current = null;
-  }, [pointerActive, listFocused, boundedSelectedIndex, displayOptions]);
+  const pointer = useResultPointer<T>({
+    active: pointerActive,
+    listFocused,
+    selectedIndex: boundedSelectedIndex,
+    valueAt: (index) => displayOptions[index]?.value,
+    onPoint: (index) => {
+      dispatchFocusZone({ type: "focus-list" });
+      setSelectedIndex(index);
+    },
+    onPlay: (value) => {
+      if (searchState === "ready") onSubmit(value);
+    },
+    onPointedByClick: () => onTipMoment?.("row-clicked"),
+  });
   const scrollResults = (direction: "up" | "down") => {
-    priorPointerSelection.current = null;
+    pointer.forget();
     dispatchFocusZone({ type: "focus-list" });
     setSelectedIndex((current) =>
       Math.max(0, Math.min(displayOptions.length - 1, current + (direction === "up" ? -1 : 1))),
     );
-  };
-  /** A row the pointer is on; the next click there plays it. */
-  const pointAtRow = (index: number) => {
-    const option = displayOptions[index];
-    if (!option) return;
-    priorPointerSelection.current = { index, value: option.value };
-    dispatchFocusZone({ type: "focus-list" });
-    setSelectedIndex(index);
   };
   useMouseRegion(
     resultsMouseRef,
@@ -1064,6 +1061,7 @@ export function BrowseShell<T>({
           `Saved ${name}`,
           "Could not save",
         );
+        onTipMoment?.("title-saved");
         return true;
       case "favorite":
         if (!onFavoriteSelected) return false;
@@ -1553,7 +1551,7 @@ export function BrowseShell<T>({
   const calendarTarget = () => calendarKeyboardCursorRef.current.option ?? selectedOption;
 
   useInput((input, key) => {
-    priorPointerSelection.current = null;
+    pointer.forget();
     if (rootContentSuspended) return;
     recordKeystroke("browse", key.upArrow ? "up" : key.downArrow ? "down" : input);
     if ((input === "c" && key.ctrl) || input === "\x03") {
@@ -2189,6 +2187,7 @@ export function BrowseShell<T>({
         active={pointerActive}
         onSelect={setHomePosition}
         onRun={runHomeCard}
+        onOpen={(card) => openDetails(homeCardOption(card) as BrowseShellOption<T>, card)}
       />
       {opening ? <CompanionHost moment={emptyMoment("empty")} rows={4} /> : null}
       {showIdleLoadingHint ? <Text color={palette.muted}>Loading your titles…</Text> : null}
@@ -2215,20 +2214,11 @@ export function BrowseShell<T>({
         isFavorite={isFavorite}
         isSaved={isSaved}
         onWheel={scrollResults}
-        onRowHover={(index) => {
-          if (index === boundedSelectedIndex && listFocused) return;
-          pointAtRow(index);
-        }}
-        onRowClick={(index) => {
-          const option = displayOptions[index];
-          const prior = priorPointerSelection.current;
-          if (!option) return;
-          if (listFocused && prior?.index === index && prior.value === option.value) {
-            priorPointerSelection.current = null;
-            if (searchState === "ready") onSubmit(option.value);
-            return;
-          }
-          pointAtRow(index);
+        onRowHover={pointer.hover}
+        onRowClick={pointer.click}
+        onRowOpen={(index) => {
+          pointer.point(index);
+          openDetails(displayOptions[index]);
         }}
       />
     </Box>

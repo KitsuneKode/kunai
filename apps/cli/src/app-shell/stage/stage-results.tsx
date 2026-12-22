@@ -156,6 +156,7 @@ export function StageResults<T>({
   onWheel,
   onRowHover,
   onRowClick,
+  onRowOpen,
 }: {
   /** The visible window, starting at `first`. */
   readonly options: readonly BrowseShellOption<T>[];
@@ -176,6 +177,8 @@ export function StageResults<T>({
   readonly onWheel: (direction: "up" | "down") => void;
   readonly onRowHover: (index: number) => void;
   readonly onRowClick: (index: number) => void;
+  /** Right click: the title's page, with everything that can be done with it. */
+  readonly onRowOpen: (index: number) => void;
 }) {
   const listWidth = split ? Math.floor(width * 0.5) : width;
   const sideWidth = Math.max(0, width - listWidth - 4);
@@ -206,6 +209,7 @@ export function StageResults<T>({
               onWheel={onWheel}
               onHover={() => onRowHover(index)}
               onClick={() => onRowClick(index)}
+              onRightClick={() => onRowOpen(index)}
               flexShrink={0}
             >
               <ResultLine

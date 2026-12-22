@@ -95,7 +95,7 @@ export function buildLoadingFooterActions(state: LoadingShellState): readonly Fo
   const bindings = KEYBINDINGS;
   const fallbackLabel = state.fallbackProviderName
     ? `next: ${state.fallbackProviderName}`
-    : "fallback";
+    : "another source";
   const isSeriesPlayback =
     state.titleType !== "movie" &&
     Boolean(state.isSeriesPlayback || state.hasNextEpisode || state.hasPreviousEpisode);
@@ -104,8 +104,7 @@ export function buildLoadingFooterActions(state: LoadingShellState): readonly Fo
     return state.autoNext.answer || state.autoNext.secondsLeft <= 0
       ? []
       : [
-          footerActionFromBinding("player-next", "next", bindings, { label: "now", primary: true }),
-          footerActionFromBinding("player-stop", "quit", bindings, { label: "stop here" }),
+          // Starting now and stopping are beside the countdown itself.
           footerActionFromBinding("player-autoplay", "toggle-autoplay", bindings, {
             label: "autoplay off",
           }),
@@ -124,7 +123,7 @@ export function buildLoadingFooterActions(state: LoadingShellState): readonly Fo
       ...(reachable && player.trackControl
         ? [
             footerActionFromBinding("player-source", "source", bindings, {
-              label: "tracks",
+              label: "source",
               primary: !state.hasNextEpisode,
             }),
           ]
@@ -150,13 +149,13 @@ export function buildLoadingFooterActions(state: LoadingShellState): readonly Fo
         ]
       : []),
     ...(state.commands?.some((command) => command.id === "provider")
-      ? [{ key: "/provider", label: "providers", action: "provider" } as const]
+      ? [{ key: "/provider", label: "all sources", action: "provider" } as const]
       : []),
     ...(state.fallbackAvailable
       ? [footerActionFromBinding("player-fallback", "fallback", bindings, { label: fallbackLabel })]
       : []),
     ...(state.hasStreamCandidates
-      ? [footerActionFromBinding("player-source", "source", bindings, { label: "tracks" })]
+      ? [footerActionFromBinding("player-source", "source", bindings, { label: "source" })]
       : []),
     footerActionFromBinding("command-palette", "command-mode", bindings),
   ];

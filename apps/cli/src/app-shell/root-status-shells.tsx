@@ -1,6 +1,9 @@
-import { resolveContentKind, showsEpisodeLabel } from "@/domain/media/content-kind";
+import { showsEpisodeLabel } from "@/domain/media/content-kind";
+import { spokenSeasonEpisode } from "@/domain/media/spoken-episode";
 import type { SessionState } from "@/domain/session/SessionState";
 import { truncateLine, wrapText } from "@/domain/text-display";
+import type { TitleInfo } from "@/domain/types";
+import { peekTitleDetail } from "@/services/catalog/TitleDetailService";
 import { Box, Text, useInput } from "ink";
 import React from "react";
 
@@ -57,37 +60,46 @@ export function RootIdleShell({
   if (currentTitle && state.view === "details") {
     return <PreparingShell state={state} name={currentTitle.name} sourceName={sourceName} />;
   }
-  // Between two pages, or before the first: a greeting here only flashes past.
+  // Before the first page: a greeting here only flashes past.
   if (!currentTitle) return null;
-  const currentEpisode =
-    state.currentEpisode && showsEpisodeLabel(currentTitle)
-      ? `S${String(state.currentEpisode.season).padStart(2, "0")}E${String(
-          state.currentEpisode.episode,
-        ).padStart(2, "0")}`
-      : null;
+  return <BetweenShell state={state} title={currentTitle} />;
+}
 
-  const plain = plainModeEnabled();
+/** The artwork every playback screen of this title shows, so none of them swaps it. */
+function titleArtwork(title: TitleInfo | null): string | undefined {
+  if (!title) return undefined;
+  return peekTitleDetail(title.id, title.type)?.artwork?.backdrop ?? title.posterUrl;
+}
+
+/**
+ * The moment between two screens of one title, such as an episode ending and the
+ * countdown to the next. It holds the title in its place so nothing blinks.
+ */
+function BetweenShell({
+  state,
+  title,
+}: {
+  readonly state: SessionState;
+  readonly title: TitleInfo;
+}) {
+  useStageMounted(true);
+  const { columns, rows } = useViewportPolicy("playback");
+  const margin = plainModeEnabled() ? 0 : stageMargin(columns);
+  const width = Math.max(20, columns - 2 - margin * 2);
+  const { currentEpisode } = state;
   return (
-    <Box flexDirection="column" flexGrow={1}>
-      <Box flexDirection="column" gap={0}>
-        <Text color={palette.dim}>{resolveContentKind(currentTitle, state.mode)}</Text>
-        <Box marginTop={1}>
-          <Text color={palette.accent}>{plain ? "Paused: " : "⏸  "}</Text>
-          <Text color={palette.text} bold>
-            {currentTitle?.name?.trim()
-              ? truncateLine(currentTitle.name.trim(), 60)
-              : "Current session"}
-          </Text>
-          {currentEpisode ? <Text color={palette.muted}>{`  ${currentEpisode}`}</Text> : null}
-        </Box>
-        <Box marginTop={1}>
-          <Text color={palette.dim}>
-            {plain
-              ? "/history to continue, /calendar for today, / for commands"
-              : "/history to continue  ·  /calendar for today  ·  / for commands"}
-          </Text>
-        </Box>
-      </Box>
+    <Box flexDirection="column" flexGrow={1} paddingX={margin} overflow="hidden">
+      <StageBackdrop url={titleArtwork(title)} look="title" columns={columns} rows={rows} />
+      <StageHead
+        title={title.name}
+        line={
+          currentEpisode && showsEpisodeLabel(title)
+            ? spokenSeasonEpisode(currentEpisode.season, currentEpisode.episode)
+            : undefined
+        }
+        width={width}
+        size={rows >= 25 ? 2 : 1}
+      />
     </Box>
   );
 }
@@ -109,7 +121,7 @@ function PreparingShell({
   return (
     <Box flexDirection="column" flexGrow={1} paddingX={margin} overflow="hidden">
       <StageBackdrop
-        url={state.currentTitle?.posterUrl}
+        url={titleArtwork(state.currentTitle)}
         look="heavy"
         columns={columns}
         rows={rows}

@@ -13,7 +13,7 @@
    Theme · Sumi Sakura
    Plain / screen-reader mode · ○ off
    Mascot & tips · ● on
-   Shortcut tips · ● on
+   Tips · ● on
    Reset tips
 
  LANGUAGE & SUBTITLES ─────────────────────────────────────────────────
