@@ -74,6 +74,7 @@
     "test:live:miruro": "bun test/live/miruro-demonslayer.smoke.ts",
     "test:live:matrix": "bun test/live/provider-matrix.smoke.ts",
     "providers:check": "bun test/live/provider-check.ts",
+    "providers:sweep": "bun test/live/provider-sweep.ts",
     "test:live:release-signoff": "bun -e \"await import('./test/live/release-provider-signoff.smoke.ts')\"",
     "test:live:youtube": "bun -e \"await import('./test/live/youtube.smoke.ts')\"",
     "test:live:providers": "bun run test:live:vidlink && bun run test:live:movy && bun run test:live:rivestream && bun run test:live:vidrock && bun run test:live:hianime && bun run test:live:allanime && bun run test:live:animegg && bun run test:live:kickassanime && bun run test:live:miruro && bun run test:live:cineruv && bun run test:live:modiplay && bun run test:live:anilight && bun run test:live:anidap && bun run test:live:anizone && bun run test:live:youtube",
