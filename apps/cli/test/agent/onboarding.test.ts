@@ -70,9 +70,16 @@ describe("agent driver · a first session", () => {
         await s.waitFor((f) => f.includes("check again"), "the machine check", BOOT_MS);
         await s.send(K.esc);
         await s.waitFor((f) => f.includes("like Dune"), "the search field");
-        // Startup may or may not have saved the file yet. Saved or not, it holds
-        // no choice: nothing in it differs from what Kunai ships.
-        const { onboardingVersion: _seen, ...saved } = s.inspect().config();
+        // Startup may or may not have saved the file yet, and the background
+        // update check may have stamped its own fields. Neither is a choice:
+        // everything else still matches what Kunai ships.
+        const {
+          onboardingVersion: _seen,
+          lastKnownLatestVersion: _latest,
+          lastUpdateCheckAt: _checked,
+          lastUpdateCheckFailedAt: _failed,
+          ...saved
+        } = s.inspect().config();
         expect(DEFAULT_CONFIG).toMatchObject(saved);
         expect(consent(s)).toEqual({ analytics: "unset", installId: "" });
       } finally {
