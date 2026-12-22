@@ -1,0 +1,26 @@
+{
+  "frameSize": 256,
+  "baseline": 228,
+  "actions": {
+    "walk": {
+      "frames": 12,
+      "fps": 14,
+      "loop": true
+    },
+    "idle": {
+      "frames": 20,
+      "fps": 5,
+      "loop": true
+    },
+    "sleep": {
+      "frames": 12,
+      "fps": 4,
+      "loop": true
+    },
+    "happy": {
+      "frames": 12,
+      "fps": 12,
+      "loop": true
+    }
+  }
+}
