@@ -200,7 +200,7 @@ describe("getShellViewportPolicy", () => {
       hasQueryDirtyHint: false,
       commandMode: false,
     });
-    expect(getBrowseListMaxVisible(24, chromeRows)).toBeGreaterThanOrEqual(1);
+    expect(getBrowseListMaxVisible(24, chromeRows)).toBeGreaterThanOrEqual(4);
     expect(getBrowseListMaxVisible(24, chromeRows)).toBeLessThanOrEqual(8);
   });
 
@@ -217,9 +217,9 @@ describe("getShellViewportPolicy", () => {
     const rows = 34;
     const visibleRows = getBrowseListMaxVisible(rows, chromeRows);
 
-    expect(visibleRows).toBe(1);
+    expect(visibleRows).toBe(8);
     expect(visibleRows + 2).toBeLessThanOrEqual(
-      rows - ROOT_CHROME_ROWS - TRANSIENT_ROW_SLOTS - chromeRows - 5 - 3,
+      rows - ROOT_CHROME_ROWS - TRANSIENT_ROW_SLOTS - chromeRows - 3 - 1,
     );
   });
 
@@ -274,8 +274,8 @@ describe("getShellViewportPolicy", () => {
       overlayChromeRows: hostChrome,
       panelKind: "picker",
     });
-    expect(short).toBeGreaterThanOrEqual(1);
-    expect(short).toBeLessThanOrEqual(6);
+    expect(short).toBeGreaterThanOrEqual(4);
+    expect(short).toBeLessThanOrEqual(8);
     expect(tall).toBeGreaterThan(short);
     expect(tall).toBeLessThanOrEqual(18);
   });
@@ -297,8 +297,8 @@ describe("getShellViewportPolicy", () => {
     const chromeRows = getPickerChromeRows({ hasSubtitle: true, commandMode: false, extraRows: 4 });
     const visibleRows = getPickerListMaxVisible(30, chromeRows);
 
-    expect(visibleRows).toBe(3);
-    expect(visibleRows + 2).toBeLessThanOrEqual(30 - ROOT_CHROME_ROWS - chromeRows - 5 - 3);
+    expect(visibleRows).toBe(11);
+    expect(visibleRows + 2).toBeLessThanOrEqual(30 - ROOT_CHROME_ROWS - chromeRows - 3 - 1);
   });
 
   test("forceCompact blocks large terminals (legacy minimalMode bug — browse no longer passes this)", () => {
