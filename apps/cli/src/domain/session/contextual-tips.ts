@@ -56,26 +56,10 @@ export type ContextualTip = {
 
 // Every entry was audited against two sources: the palette list for the
 // surface (`SEARCH_BROWSE_COMMAND_IDS`, `COMMAND_CONTEXTS`) and the keybinding
-// scope that owns the taught key. Two near-misses are deliberately absent:
-// `/playlist-add` has no tip because `q` only works on the browse list, where
-// the palette does not offer the command; and `/details` has no tip because
-// its key is focus-split (`i` under list focus, ⌃O under search focus), so a
-// one-line teach would be wrong half the time.
+// scope that owns the taught key. `/details` has no tip because its key is
+// focus-split (→ on the list, ⌃O in the search box), so a one-line teach would
+// be wrong half the time.
 export const CONTEXTUAL_TIPS: readonly ContextualTip[] = [
-  {
-    id: "tip-up-next-key",
-    commandId: "up-next",
-    surfaces: ["browse"],
-    bindingId: "queue-open",
-    teach: "opens up next",
-  },
-  {
-    id: "tip-inbox-key",
-    commandId: "notifications",
-    surfaces: ["browse"],
-    bindingId: "browse-notifications",
-    teach: "opens the inbox",
-  },
   {
     id: "tip-mode-tab",
     commandId: "toggle-mode",
@@ -118,9 +102,9 @@ export const CONTEXTUAL_TIPS: readonly ContextualTip[] = [
     id: "tip-help-key",
     commandId: "help",
     // `?` is a genuinely global key, but a tip never fires while an overlay
-    // owns focus — so the only surfaces it can teach on are the three
-    // overlay-free ones.
-    surfaces: ["browse", "activePlayback", "postPlayback"],
+    // owns focus — so the only surfaces it can teach on are the
+    // overlay-free ones with no search box, where `?` is a character.
+    surfaces: ["activePlayback", "postPlayback"],
     bindingId: "help",
     teach: "opens help",
   },

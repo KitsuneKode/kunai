@@ -98,6 +98,7 @@ describe("command registry — full surface coverage", () => {
       "anime-mode",
       "youtube-mode",
       "details",
+      "favorite",
       "image-pane",
       "next-season",
       "clear-cache",

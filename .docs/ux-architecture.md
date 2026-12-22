@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-17T00:00:00Z"
+lastReviewed: "2026-12-22T00:00:00Z"
 ---
 
 # Kunai — UX Architecture
@@ -131,11 +131,11 @@ pending parsing timers, and the process-exit hook on normal or rejected exit.
 Incomplete reports and ambiguous Escape prefixes are held for at most 50 ms of
 idle time, then released unchanged; pending input is also capped at 64 characters.
 
-Browse results use explicit selection: click a row to select and focus it;
-click the visibly selected row again to open it. Clicking the search field
-restores text focus. Wheel input over ordinary results clamps at the first
+In Browse the pointer moves the selection as it passes over a card or row, and
+one click plays it. Where nothing hovers (a phone tap), the first tap selects
+and the second plays.
+Clicking the search field restores text focus. Wheel input over ordinary results clamps at the first
 and last row; keyboard arrows retain their existing wrapping behavior.
-The footer describes the click gesture only when mouse support is enabled.
 These high-frequency interactions repaint immediately without animation.
 
 Local overlays, the command palette, and root-content suspension remove
@@ -159,13 +159,33 @@ must add their own tested pointer ownership before claiming click parity.
 Incomplete reports expire after 50 ms idle or 64 buffered bytes; expiry
 returns held bytes rather than silently swallowing later keystrokes.
 
-### Session undo (`z`)
+### Browse
 
-- `z` is contextual the way lazygit's is: it exists only while an undo strip is live, and the strip itself is what advertises the key (`added to queue · z undo`). There is no standing `z` footer entry — the footer rule (show only currently usable actions) is kept by not claiming one.
+Browse is one stage with four views: home, results, title, and the schedule
+(which keeps its own layout). Rules that hold in all of them:
+
+- **Letters search.** A letter typed anywhere in Browse goes into the search
+  box, so no letter is a shortcut. Actions on the title in focus live in the
+  `/` palette and as buttons on the title view.
+- **Enter plays** the card or row in focus. On home it resumes that title.
+- **Esc goes back** one view: title to results, results to home.
+- **Browsing never animates.** Only the picture changes, after the selection
+  rests.
+- Consent, updates and warnings never take over this screen.
+
+Home shows what is on this machine: continue, new, saved, then discover. It
+never waits for the network. The picture behind it is
+`stage/stage-backdrop.tsx`; its shade is baked into the pixels by
+`stage/stage-scrim.ts`, because a terminal has no layer between text and a
+picture. Terminals without Kitty graphics get the same layout on flat ground.
+
+### Session undo (`Ctrl+Z`)
+
+- `Ctrl+Z` undoes on every surface. The strip advertises it (`added to queue · Ctrl+Z undo`), so there is no standing footer entry. Surfaces without a text field also accept a bare `z`.
 - the strip lives in the single transient row at shell root, so it renders identically across browse, post-play, playback, and overlays. It expires after ~8s and never steals focus.
 - undo is in-session and local-only: it restores the local SQLite state the action changed — queue rows (ids + positions), list membership, followed-title preference, history rows — to exactly the pre-mutation state. Side effects that already escaped (flushed tracker sync, queued downloads, mpv progress writes) are out of scope; the strip never claims to undo them.
 - only actions with a clean inverse are journaled. A fake undo is worse than none — ops like queue-session restore across sessions are deliberately not undoable.
-- `z` loses to every text-input owner: while a filter field, the command palette, or a picker list owns printable input, `z` types. On non-typing surfaces it pops the newest live journal entry; with nothing live it is a silent no-op.
+- a bare `z` loses to every text-input owner, and Browse is always one: there it types. With nothing live, both keys are a silent no-op.
 - if the entity changed elsewhere after the action (a row was played, re-followed, re-queued), undo does not overwrite the newer state — it pops the entry and says why (`can't undo queue add — queue changed since then`).
 - the confirmation line (`undid queue add`) is itself not undoable — undo is never journaled.
 

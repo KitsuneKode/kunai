@@ -13,6 +13,7 @@ import { momentForLoading } from "./companion-moment";
 import { CompanionCueHost } from "./CompanionHost";
 import { useLoadingElapsed as useElapsed } from "./hooks/use-loading-elapsed";
 import { usePlaybackPosterSurfaceCleanup } from "./image-pane";
+import { isUndoKey } from "./keybinding-runtime";
 import { footerKeyFromBinding, KEYBINDINGS } from "./keybindings";
 import { buildLoadingFooterActions } from "./loading-shell-model";
 import {
@@ -166,9 +167,8 @@ function PlaybackShellInput({
       return;
     }
     if (modifiers.escape && input.cancellable && onCancel) return onCancel();
-    // `z` is unbound on loading/playing surfaces otherwise, so it can claim
-    // the live undo entry unconditionally — the service no-ops when empty.
-    if (key === "z" && !modifiers.ctrl && !modifiers.meta && onUndo) {
+    // Unbound here otherwise, and the service no-ops when nothing is undoable.
+    if (isUndoKey(key, modifiers) && onUndo) {
       onUndo();
       return;
     }

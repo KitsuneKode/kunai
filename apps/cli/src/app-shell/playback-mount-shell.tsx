@@ -41,6 +41,7 @@ import { companionMode } from "./companion-policy";
 import { notePaletteCommand } from "./contextual-tips";
 import { usePosterSurfaceBoundaryCleanup } from "./image-pane";
 import { kannaText, stablePick } from "./kanna-voice";
+import { isUndoKey } from "./keybinding-runtime";
 import { LoadingShell } from "./loading-shell";
 import { pickPaletteTitle } from "./palette-title-launch";
 import { PLAYBACK_KEYS_PANEL_SESSIONS } from "./playback-keys-panel";
@@ -663,7 +664,7 @@ function PlaybackShell({
         }
         // `z` pops the live undo entry — queue/watchlist actions fired from
         // post-play are journaled, so the strip's undo works here too.
-        if (input === "z" && !key.ctrl && !key.meta && container.sessionUndo?.hasLiveUndo()) {
+        if (isUndoKey(input, key) && container.sessionUndo?.hasLiveUndo()) {
           container.sessionUndo.undoLatest();
           return;
         }

@@ -209,7 +209,7 @@ export function InputField({
   ghostSuffix,
   cursorRef,
   dense = false,
-  showHintWhenDense = false,
+  line = false,
 }: {
   label: string;
   value: string;
@@ -229,8 +229,8 @@ export function InputField({
   cursorRef?: { current: number };
   /** Compact narrow-terminal chrome: field icon, input row, and underline only. */
   dense?: boolean;
-  /** Dense chrome normally spends its rows on the field; critical onboarding guidance may keep one. */
-  showHintWhenDense?: boolean;
+  /** One row and nothing else: the prompt and what is typed. */
+  line?: boolean;
 }) {
   const { cols } = useShellDimensions();
   const fieldWidth = Math.max(20, maxWidth ?? (terminalWidthProp ?? cols) - 8);
@@ -277,6 +277,24 @@ export function InputField({
     );
   }
 
+  if (line) {
+    return (
+      <Box flexShrink={0}>
+        <Text bold color={focus ? palette.accent : palette.muted}>
+          {"❯ "}
+        </Text>
+        <LineEditorText
+          value={value}
+          cursor={editor.cursor}
+          focused={focus}
+          placeholder={placeholder}
+          maxWidth={Math.max(4, (maxWidth ?? cols) - 3)}
+          ghostSuffix={ghostSuffix}
+        />
+      </Box>
+    );
+  }
+
   if (dense) {
     return (
       <Box marginTop={1} flexDirection="column" flexShrink={0}>
@@ -296,13 +314,6 @@ export function InputField({
             {"─".repeat(Math.max(4, fieldWidth))}
           </Text>
         </Box>
-        {showHintWhenDense && renderedHint ? (
-          <Box marginTop={1} flexShrink={0}>
-            <Text color={palette.dim} dimColor>
-              {renderedHint}
-            </Text>
-          </Box>
-        ) : null}
       </Box>
     );
   }

@@ -1,0 +1,152 @@
+// The few pieces every stage surface is built from
+//
+// One line of keys, one button, one progress bar, one row of tabs. A surface
+// arranges these; it does not restyle them.
+
+import { Box, Text } from "ink";
+import React from "react";
+
+import { MouseTarget, usePressKey } from "../mouse/MouseRegions";
+import { plainModeEnabled } from "../plain-mode";
+import { measureColumns } from "../shell-text";
+import { palette } from "../shell-theme";
+
+/** Side margin of the stage. The root already pads one column. */
+export function stageMargin(columns: number): number {
+  if (columns < 56) return 1;
+  return columns < 90 ? 2 : 4;
+}
+
+export type StageKey = {
+  readonly key: string;
+  readonly label: string;
+  /** Bytes a click on this hint sends, as if typed. Absent: the hint is not clickable. */
+  readonly press?: string;
+};
+
+export const PRESS = { enter: "\r", escape: "\x1b", tab: "\t", slash: "/", space: " " } as const;
+
+/** Keep the hints that fit, in order; the first is the one that matters most. */
+export function fitStageKeys(keys: readonly StageKey[], width: number): readonly StageKey[] {
+  const kept: StageKey[] = [];
+  let used = 0;
+  for (const item of keys) {
+    const size = measureColumns(item.key) + measureColumns(item.label) + (kept.length > 0 ? 4 : 1);
+    if (used + size > width) break;
+    used += size;
+    kept.push(item);
+  }
+  return kept;
+}
+
+export function StageKeyRow({
+  keys,
+  width,
+  active = true,
+}: {
+  readonly keys: readonly StageKey[];
+  readonly width: number;
+  readonly active?: boolean;
+}) {
+  const press = usePressKey();
+  return (
+    <Box flexShrink={0}>
+      {fitStageKeys(keys, width).map((item, index) => (
+        <MouseTarget
+          key={item.key}
+          id={`stage:key:${item.key}`}
+          active={active && item.press !== undefined && press !== null}
+          onClick={() => {
+            if (item.press !== undefined) press?.(item.press);
+          }}
+        >
+          <Text color={palette.muted}>
+            {index > 0 ? "   " : ""}
+            <Text bold color={palette.text}>
+              {item.key}
+            </Text>
+            {` ${item.label}`}
+          </Text>
+        </MouseTarget>
+      ))}
+    </Box>
+  );
+}
+
+export function StageButton({
+  label,
+  active = true,
+}: {
+  readonly label: string;
+  readonly active?: boolean;
+}) {
+  const press = usePressKey();
+  if (plainModeEnabled()) return <Text>{`Enter: ${label}`}</Text>;
+  return (
+    <Box flexShrink={0}>
+      <MouseTarget
+        id={`stage:button:${label}`}
+        active={active}
+        onClick={() => press?.(PRESS.enter)}
+      >
+        <Text
+          bold
+          backgroundColor={palette.accent}
+          color={palette.bg}
+          inverse={palette.accent === ""}
+        >
+          {` Enter  ${label} `}
+        </Text>
+      </MouseTarget>
+    </Box>
+  );
+}
+
+export function StageBar({ share, width }: { readonly share: number; readonly width: number }) {
+  if (plainModeEnabled()) return <Text>{`${Math.round(share * 100)}%`}</Text>;
+  const filled = Math.max(0, Math.min(width, Math.round(share * width)));
+  return (
+    <Text>
+      <Text color={palette.accent}>{"━".repeat(filled)}</Text>
+      <Text color={palette.lineStrong}>{"─".repeat(width - filled)}</Text>
+    </Text>
+  );
+}
+
+export type StageTab = { readonly id: string; readonly label: string };
+
+export function StageTabs({
+  tabs,
+  selected,
+  active = true,
+  onSelect,
+}: {
+  readonly tabs: readonly StageTab[];
+  readonly selected: string;
+  readonly active?: boolean;
+  readonly onSelect: (id: string) => void;
+}) {
+  return (
+    <Box flexShrink={0}>
+      {tabs.map((tab, index) => {
+        const on = tab.id === selected;
+        const label = plainModeEnabled() && on ? `[${tab.label}]` : tab.label;
+        return (
+          <MouseTarget
+            key={tab.id}
+            id={`stage:tab:${tab.id}`}
+            active={active}
+            onClick={() => onSelect(tab.id)}
+          >
+            <Text>
+              {index > 0 ? "    " : ""}
+              <Text bold={on} underline={on} color={on ? palette.text : palette.muted}>
+                {label}
+              </Text>
+            </Text>
+          </MouseTarget>
+        );
+      })}
+    </Box>
+  );
+}

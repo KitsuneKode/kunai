@@ -84,10 +84,10 @@ describe("selectTransientRow", () => {
     const row = selectTransientRow({
       ...EMPTY,
       notificationToast: "● New episode — X",
-      undoLine: { text: "added to queue · z undo", tone: "info" },
+      undoLine: { text: "added to queue · Ctrl+Z undo", tone: "info" },
       streakMilestoneAlert: "🔥 5-day streak!",
     });
-    expect(row?.text).toBe("added to queue · z undo");
+    expect(row?.text).toBe("added to queue · Ctrl+Z undo");
     expect(row?.tone).toBe("info");
     // Not an arrival — the line reads as an affordance, not a notification.
     expect(row?.accent).toBe(false);

@@ -8,7 +8,7 @@ export type TransientRowInput = {
   readonly notificationToast: string | null;
   /** Immediate arrivals can briefly preempt standing playback alerts. */
   readonly notificationToastPriority?: NotificationPriority | null;
-  /** Session-undo line — "added to queue · z undo" or the undo outcome. */
+  /** Session-undo line — "added to queue · Ctrl+Z undo" or the undo outcome. */
   readonly undoLine?: TransientToneLine | null;
   readonly streakMilestoneAlert: string | null;
   readonly presenceBootLine: TransientToneLine | null;

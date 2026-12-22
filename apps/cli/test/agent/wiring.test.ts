@@ -446,7 +446,7 @@ describe("agent wiring · session undo", () => {
       );
       // The affordance is a frame claim AND a DB fact: strip advertises z
       // while the row sits committed underneath it.
-      await s.waitForFrame((f) => f.includes("added to queue · z undo"), "undo strip");
+      await s.waitForFrame((f) => f.includes("added to queue · Ctrl+Z undo"), "undo strip");
 
       s.press("z");
       await s.waitForFrame((f) => f.includes("undid queue add"), "undo outcome line");

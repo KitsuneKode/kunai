@@ -44,6 +44,7 @@ import { recordRender } from "./diagnostics/render-trace";
 import { createDismissTimerRegistry, shellFeedbackTimers } from "./dismiss-timer-registry";
 import { startDownloadStatusMonitor } from "./download-status-monitor";
 import { ExitShell } from "./exit-shell";
+import { useSessionUndoLine } from "./hooks/use-session-undo-line";
 import { deleteAllKittyImages } from "./image-pane";
 import {
   clearInteractiveShellMounted,
@@ -92,6 +93,7 @@ import { clearShellScreenArtifacts, setMountedFrameClear } from "./shell-screen-
 import { truncateLine } from "./shell-text";
 import { palette, statusColor } from "./shell-theme";
 import { sixelOverlayManager } from "./sixel-overlay";
+import { useStageState } from "./stage/stage-store";
 import {
   buildStatsView,
   STATS_KINDS,
@@ -401,35 +403,7 @@ export function AppRoot({ container }: { container: Container }) {
   const [notificationToastPriority, setNotificationToastPriority] =
     useState<NotificationPriority | null>(null);
 
-  // Session-undo strip — "added to queue · z undo" / the undo outcome. The
-  // journal notifies on record/undo; expiry is time-based, so each peek also
-  // schedules the repaint that hides the line at `expiresAt`.
-  const [undoLine, setUndoLine] = useState<{
-    readonly text: string;
-    readonly tone: ShellStatusTone;
-  } | null>(null);
-  useEffect(() => {
-    let undoLineTimer: ReturnType<typeof setTimeout> | null = null;
-    const refreshUndoLine = () => {
-      const strip = container.sessionUndo?.peekStrip(Date.now()) ?? null;
-      setUndoLine(strip ? { text: strip.text, tone: strip.tone } : null);
-      if (undoLineTimer) {
-        clearTimeout(undoLineTimer);
-        undoLineTimer = null;
-      }
-      if (strip) {
-        undoLineTimer = setTimeout(refreshUndoLine, Math.max(0, strip.expiresAt - Date.now()));
-      }
-    };
-    refreshUndoLine();
-    const unsubscribe = container.sessionUndo
-      ? container.sessionUndo.subscribe(refreshUndoLine)
-      : null;
-    return () => {
-      if (unsubscribe) unsubscribe();
-      if (undoLineTimer) clearTimeout(undoLineTimer);
-    };
-  }, [container.sessionUndo]);
+  const undoLine = useSessionUndoLine(container.sessionUndo);
   const notificationSeenKeysRef = useRef<ReadonlySet<string>>(new Set());
   const [notificationQueueRef] = useState(() => ({ current: createNotificationQueueState() }));
   const notificationQueueTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -1183,6 +1157,7 @@ export function AppRoot({ container }: { container: Container }) {
     ],
   );
 
+  const stage = useStageState();
   const resolvedRootContent = useMemo(
     () => resolveRootContentFromSession(state, { rootContent }),
     [state, rootContent],
@@ -1198,26 +1173,29 @@ export function AppRoot({ container }: { container: Container }) {
       flexDirection="column"
       width={shellWidth}
       height={plain ? undefined : shellHeight}
-      backgroundColor={plain ? undefined : palette.bg}
+      // A painted cell would cover the picture behind the text.
+      backgroundColor={plain || stage.picture ? undefined : palette.bg}
       paddingX={plain ? 0 : ROOT_HORIZONTAL_PADDING}
       paddingY={0}
     >
       {/* Single canonical header: brand · destination pill · crumb · status · size */}
-      <AppHeader
-        destination={headerDestination}
-        context={rootStatusSummary.crumb}
-        status={
-          container.config.minimalMode && currentViewLabel === "browse"
-            ? undefined
-            : headerStatusForRoot(rootStatus, rootStatusSummary.header).label
-        }
-        statusColor={statusColor(headerStatusForRoot(rootStatus, rootStatusSummary.header).tone)}
-        // Terminal size is noise at a comfortable size — only surface it when the
-        // terminal is cramped enough to actually affect the layout (then it reads
-        // as a useful "resize me" hint rather than permanent header clutter).
-        size={shellWidth < 100 || shellHeight < 30 ? `${shellWidth}×${shellHeight}` : undefined}
-        width={Math.max(0, shellWidth - 2)}
-      />
+      {stage.mounted > 0 ? null : (
+        <AppHeader
+          destination={headerDestination}
+          context={rootStatusSummary.crumb}
+          status={
+            container.config.minimalMode && currentViewLabel === "browse"
+              ? undefined
+              : headerStatusForRoot(rootStatus, rootStatusSummary.header).label
+          }
+          statusColor={statusColor(headerStatusForRoot(rootStatus, rootStatusSummary.header).tone)}
+          // Terminal size is noise at a comfortable size — only surface it when the
+          // terminal is cramped enough to actually affect the layout (then it reads
+          // as a useful "resize me" hint rather than permanent header clutter).
+          size={shellWidth < 100 || shellHeight < 30 ? `${shellWidth}×${shellHeight}` : undefined}
+          width={Math.max(0, shellWidth - 2)}
+        />
+      )}
       <TransientRowSlot width={Math.max(36, shellWidth - 8)}>
         {(() => {
           const transient = selectTransientRow({

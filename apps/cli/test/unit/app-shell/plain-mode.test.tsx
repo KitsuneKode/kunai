@@ -4,8 +4,7 @@ import { AnalyticsDisclosureBanner } from "@/app-shell/AnalyticsDisclosureBanner
 import { CalendarDayStrip, CalendarScheduleRow, CalendarTypeTabs } from "@/app-shell/calendar-ui";
 import { CapabilityIssueStrip } from "@/app-shell/CapabilityIssueStrip";
 import { companionMode, companionToggleable } from "@/app-shell/companion-policy";
-import { DetailsSheetUI, TitleDetailSheetUI } from "@/app-shell/details-pane-ui";
-import { DetailsSheet } from "@/app-shell/details-sheet-ui";
+import { DetailsSheetUI } from "@/app-shell/details-pane-ui";
 import {
   buildDiagnosticsPanelModel,
   flattenDiagnosticsPanelSpans,
@@ -60,6 +59,7 @@ import {
 import { CommandPalette } from "@/app-shell/shell-command-ui";
 import { InputField } from "@/app-shell/shell-frame";
 import { Footer } from "@/app-shell/shell-primitives";
+import { StageDetails } from "@/app-shell/stage/stage-details";
 import { SearchSuggestionBand } from "@/app-shell/suggestion-band-ui";
 import { TracksPanelShell } from "@/app-shell/tracks-panel-shell";
 import type { Container } from "@/container";
@@ -345,14 +345,21 @@ describe("plain / screen-reader rendering across every shell surface", () => {
     expect(frame).toContain("Welcome to Kunai");
   });
 
-  test("details surfaces: DetailsSheet, DetailsSheetUI, and TitleDetailSheetUI", () => {
+  test("details surfaces: the title page and the calendar pane", () => {
     enablePlainMode();
     const frame = captureFrame(
       <>
-        <DetailsSheet
+        <StageDetails
           width={80}
-          seasonsExpanded={false}
-          model={{
+          rows={30}
+          active
+          actions={[
+            { id: "play", label: "Play" },
+            { id: "trailer", label: "Trailer" },
+          ]}
+          selected={0}
+          onRun={() => {}}
+          sheet={{
             header: { title: "Severance", metaLine: "Series · 2022", genres: ["Sci-Fi"] },
             your: { providers: ["vidlink"], subs: ["en"], offline: false },
             synopsis: { text: "", loading: true },
@@ -371,24 +378,15 @@ describe("plain / screen-reader rendering across every shell surface", () => {
           }}
           lines={[{ label: "Runtime", detail: "116 min" }]}
         />
-        <TitleDetailSheetUI
-          width={76}
-          detail={{
-            id: "1",
-            title: "Arrival",
-            type: "movie",
-            year: "2016",
-            synopsis: "A linguist communicates with extraterrestrials.",
-          }}
-        />
       </>,
       { columns: 100, rows: 60 },
     );
 
     expect(frame).not.toMatch(DECORATIVE_NOISE);
-    expect(frame).toContain("Loading...");
-    expect(frame).toContain("1 seasons (collapsed, press s to toggle)");
-    expect(frame).toContain("Trailer (t)");
+    expect(frame).toContain("Severance");
+    expect(frame).toContain("Loading details...");
+    expect(frame).toContain("[Play]");
+    expect(frame).toContain("19 eps");
   });
 
   test("settings rows & search bar announce state and selection in words", () => {

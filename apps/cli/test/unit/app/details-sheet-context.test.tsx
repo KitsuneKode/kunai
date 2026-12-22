@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 
-import { DetailsSheet } from "@/app-shell/details-sheet-ui";
 import { buildDetailsSheet } from "@/app-shell/details-sheet.model";
+import { StageDetails } from "@/app-shell/stage/stage-details";
 import { detailsSheetContextFor } from "@/app/search/details-sheet-context";
 import React from "react";
 
@@ -39,20 +39,24 @@ test("the details sheet shows your latest progress and where the title is availa
   expect(context.availability).toEqual({ providers: ["vidking"], offline: true, subs: [] });
 
   const frame = captureFrame(
-    <DetailsSheet
-      model={buildDetailsSheet({
+    <StageDetails
+      sheet={buildDetailsSheet({
         seed: { title: "Show", type: "series" },
         detail: null,
         ...context,
       })}
-      seasonsExpanded={false}
+      actions={[{ id: "play", label: "Play" }]}
+      selected={0}
+      rows={30}
+      active
+      onRun={() => {}}
       width={90}
     />,
     { columns: 100 },
   );
-  expect(frame).toContain("Your progress · S01E04 · 42%");
+  expect(frame).toContain("S01E04 · 42%");
   expect(frame).toContain("vidking");
-  expect(frame).toContain("offline");
+  expect(frame).toContain("downloaded");
 });
 
 test("a title you have never touched has no local context", () => {

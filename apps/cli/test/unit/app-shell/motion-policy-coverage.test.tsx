@@ -89,6 +89,11 @@ const NON_ANIMATION_INTERVAL_FILES: ReadonlyMap<string, string> = new Map([
     "apps/cli/src/app-shell/hooks/use-search-suggestions.ts",
     "debounce before requesting suggestions",
   ],
+  [
+    "apps/cli/src/app-shell/stage/use-stage-artwork.ts",
+    "wait for the selection to rest before asking for a picture",
+  ],
+  ["apps/cli/src/app-shell/hooks/use-session-undo-line.ts", "hide the undo line when it expires"],
   ["apps/cli/src/app-shell/hooks/use-settled-value.ts", "settle a rapidly changing value"],
   [
     "apps/cli/src/app-shell/dismiss-timer-registry.ts",

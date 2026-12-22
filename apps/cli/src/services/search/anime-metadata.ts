@@ -1,3 +1,4 @@
+import { catalogBackdropArtwork } from "@/domain/catalog/resolve-catalog-poster-url";
 import { stripHtml } from "@/domain/catalog/strip-html";
 import {
   anilistCatalogStructure,
@@ -76,6 +77,7 @@ export async function enrichAnimeSearchResultsWithAniList(
       overview: result.overview || stripHtml(match.description ?? "").slice(0, 240),
       posterPath: posterPath ?? null,
       posterSource: posterPath ? "AniList" : result.posterSource,
+      artwork: result.artwork ?? catalogBackdropArtwork(match.bannerImage),
       metadataSource: "AniList",
       rating: result.rating ?? scoreToRating(match.averageScore),
       popularity: result.popularity ?? match.popularity ?? null,

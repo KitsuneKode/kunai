@@ -1,3 +1,4 @@
+import { catalogBackdropArtwork } from "@/domain/catalog/resolve-catalog-poster-url";
 import { stripHtml } from "@/domain/catalog/strip-html";
 import { anilistCatalogStructure } from "@/domain/media/anilist-format";
 import type { SearchResult, ShellMode, TitleAlias } from "@/domain/types";
@@ -558,6 +559,7 @@ async function loadTmdbDiscoveryList(signal?: AbortSignal): Promise<SearchResult
         overview: readString(record.overview).slice(0, 240),
         posterPath: readString(record.poster_path) || null,
         posterSource: readString(record.poster_path) ? "TMDB" : undefined,
+        artwork: catalogBackdropArtwork(readString(record.backdrop_path)),
         metadataSource: "TMDB trending",
         rating: typeof record.vote_average === "number" ? record.vote_average : null,
         popularity: typeof record.popularity === "number" ? record.popularity : null,
@@ -606,6 +608,7 @@ async function loadTmdbSurpriseList(
         overview: readString(record.overview).slice(0, 240),
         posterPath,
         posterSource: posterPath ? "TMDB" : undefined,
+        artwork: catalogBackdropArtwork(readString(record.backdrop_path)),
         metadataSource: `TMDB surprise · ${sortBy.replace(".desc", "")}`,
         rating: typeof record.vote_average === "number" ? record.vote_average : null,
         popularity: typeof record.popularity === "number" ? record.popularity : null,
@@ -617,6 +620,7 @@ const ANILIST_MEDIA_FIELDS = `
         id
         title{romaji english native}
         coverImage{extraLarge large}
+        bannerImage
         description(asHtml:false)
         episodes
         format
@@ -717,17 +721,7 @@ async function loadAnimeSurpriseList(
   const gqlQuery = `query($page:Int,$sort:[MediaSort],$genre:String){
     Page(page:$page, perPage:20){
       media(type:ANIME, sort:$sort, genre:$genre, status_not:NOT_YET_RELEASED, isAdult:false){
-        id
-        title{romaji english native}
-        coverImage{extraLarge large}
-        description(asHtml:false)
-        episodes
-        format
-        duration
-        averageScore
-        popularity
-        startDate{year}
-        synonyms
+${ANILIST_MEDIA_FIELDS}
       }
     }
   }`;
@@ -802,6 +796,7 @@ type AniListDiscoveryMedia = {
     readonly extraLarge?: string | null;
     readonly large?: string | null;
   } | null;
+  readonly bannerImage?: string | null;
   readonly description?: string | null;
   readonly episodes?: number | null;
   readonly format?: string | null;
@@ -831,6 +826,7 @@ function anilistMediaToSearchResult(media: AniListDiscoveryMedia): SearchResult 
     overview: stripHtml(media.description ?? "").slice(0, 240),
     posterPath,
     posterSource: posterPath ? "AniList" : undefined,
+    artwork: catalogBackdropArtwork(media.bannerImage),
     metadataSource: "AniList trending",
     rating: typeof media.averageScore === "number" ? media.averageScore / 10 : null,
     popularity: media.popularity ?? null,

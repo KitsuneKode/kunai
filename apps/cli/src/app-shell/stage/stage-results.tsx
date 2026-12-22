@@ -1,0 +1,215 @@
+// Search results: titles on the left, the one in focus on the right
+//
+// Each result takes two lines: what it is called, then what it is. The kind
+// carries its own colour because in a mixed list the kind is the data.
+
+import { isAnimeContent } from "@/domain/media/content-kind";
+import type { SearchResult } from "@/domain/types";
+import { Box, Text } from "ink";
+import React from "react";
+
+import { MouseTarget } from "../mouse/MouseRegions";
+import { plainModeEnabled } from "../plain-mode";
+import type { PosterResult } from "../poster-types";
+import { measureColumns, sanitizeTerminalText, truncateLine, wrapText } from "../shell-text";
+import { contentTintColor, palette } from "../shell-theme";
+import { PosterOutput } from "../SixelPosterPane";
+import type { BrowseShellOption } from "../types";
+import { useStageState } from "./stage-store";
+import { StageTitle } from "./stage-title";
+
+/** Two lines of text, and a gap once there is room to breathe. */
+export function resultRowHeight(rows: number): 2 | 3 {
+  return rows >= 26 ? 3 : 2;
+}
+
+export type ResultRow = {
+  readonly title: string;
+  readonly original?: string;
+  readonly year?: string;
+  readonly kind: string;
+  readonly tint: "anime" | "series" | "movie" | "video";
+  readonly facts: string;
+};
+
+const VIDEO_KINDS = new Set(["Video", "Playlist", "Channel", "Short"]);
+
+export function toResultRow(option: BrowseShellOption<unknown>): ResultRow {
+  // SAFETY: browse options carry a SearchResult or a test double of one; every field is optional here.
+  const value = (option.value ?? {}) as Partial<SearchResult>;
+  const title = sanitizeTerminalText(option.previewTitle ?? option.label);
+  const [first, ...rest] = option.previewMeta ?? [];
+  const video = first !== undefined && VIDEO_KINDS.has(first);
+  const anime = first === "Anime" || isAnimeContent(value);
+  const tint = video ? "video" : anime ? "anime" : value.type === "movie" ? "movie" : "series";
+  const kind = video ? (first ?? "Video") : anime ? "Anime" : tint === "movie" ? "Film" : "Series";
+  const year = value.year && value.year !== "?" && !video ? value.year : undefined;
+  const native = value.titleAliases?.find((alias) => alias.kind === "native")?.value;
+  return {
+    title,
+    original: native && native !== title ? sanitizeTerminalText(native) : undefined,
+    year,
+    kind,
+    tint,
+    facts: [
+      ...rest.filter((fact) => fact !== value.year && fact !== "[wl]"),
+      option.previewBadge === "wl" ? "Saved" : undefined,
+    ]
+      .filter((fact): fact is string => Boolean(fact))
+      .map(sanitizeTerminalText)
+      .join(", "),
+  };
+}
+
+function ResultLine({
+  row,
+  selected,
+  favorite,
+  width,
+  gap,
+}: {
+  readonly row: ResultRow;
+  readonly selected: boolean;
+  readonly favorite: boolean;
+  readonly width: number;
+  readonly gap: boolean;
+}) {
+  const plain = plainModeEnabled();
+  const mark = selected ? (plain ? "> " : "▌ ") : "  ";
+  const end = [favorite ? (plain ? "favourite" : "♥") : "", row.year ?? ""]
+    .filter(Boolean)
+    .join(" ");
+  const endWidth = end ? measureColumns(end) + 2 : 0;
+  const nameWidth = Math.max(8, width - 2 - endWidth);
+  const title = truncateLine(row.title, nameWidth);
+  const spare = nameWidth - measureColumns(title) - 2;
+  const original = row.original && measureColumns(row.original) <= spare ? row.original : undefined;
+  const ground = selected && !plain ? palette.surfaceActive : undefined;
+  const pad = nameWidth - measureColumns(title) - (original ? measureColumns(original) + 2 : 0);
+  return (
+    <Box flexDirection="column" marginBottom={gap ? 1 : 0}>
+      <Box width={width} backgroundColor={ground}>
+        <Text color={palette.accent}>{mark}</Text>
+        <Text wrap="truncate" color={palette.muted}>
+          <Text bold color={palette.text}>
+            {title}
+          </Text>
+          {original ? `  ${original}` : ""}
+          {" ".repeat(Math.max(0, pad))}
+          {end ? `  ${end}` : ""}
+        </Text>
+      </Box>
+      <Box width={width} backgroundColor={ground}>
+        <Text color={palette.accent}>{mark}</Text>
+        <Text wrap="truncate" color={palette.textDim}>
+          <Text color={contentTintColor(row.tint)}>{row.kind}</Text>
+          {row.facts ? `  ${row.facts}` : ""}
+        </Text>
+      </Box>
+    </Box>
+  );
+}
+
+export function StageResults<T>({
+  options,
+  first,
+  selectedIndex,
+  total,
+  listFocused,
+  width,
+  rows,
+  split,
+  poster,
+  synopsis,
+  active,
+  isFavorite,
+  onWheel,
+  onRowHover,
+  onRowClick,
+}: {
+  /** The visible window, starting at `first`. */
+  readonly options: readonly BrowseShellOption<T>[];
+  readonly first: number;
+  readonly selectedIndex: number;
+  readonly total: number;
+  readonly listFocused: boolean;
+  readonly width: number;
+  readonly rows: number;
+  /** Room for a second column. */
+  readonly split: boolean;
+  /** Artwork to draw beside the list, when it is not already behind it. */
+  readonly poster?: PosterResult;
+  readonly synopsis?: string;
+  readonly active: boolean;
+  readonly isFavorite?: (value: T) => boolean;
+  readonly onWheel: (direction: "up" | "down") => void;
+  readonly onRowHover: (index: number) => void;
+  readonly onRowClick: (index: number) => void;
+}) {
+  const listWidth = split ? Math.floor(width * 0.5) : width;
+  const sideWidth = Math.max(0, width - listWidth - 4);
+  const gap = resultRowHeight(rows) === 3;
+  const selected = options[selectedIndex - first];
+  const row = selected ? toResultRow(selected) : undefined;
+  const below = total - first - options.length;
+  const plain = plainModeEnabled();
+  // Over a picture the words sit at its foot; on a flat ground they start level with the list.
+  const { picture } = useStageState();
+  const more = [first > 0 ? `${first} above` : "", below > 0 ? `${below} more` : ""]
+    .filter(Boolean)
+    .join(", ");
+
+  return (
+    <Box flexGrow={1} justifyContent="space-between">
+      <Box flexDirection="column" width={listWidth} flexShrink={0}>
+        {plain ? (
+          <Text>{`Results list, ${selectedIndex + 1} of ${total}${listFocused ? "" : ", search focused"}`}</Text>
+        ) : null}
+        {options.map((option, offset) => {
+          const index = first + offset;
+          return (
+            <MouseTarget
+              key={`${option.label}-${option.detail ?? ""}-${index}`}
+              id={`browse:row:${index}`}
+              active={active}
+              onWheel={onWheel}
+              onHover={() => onRowHover(index)}
+              onClick={() => onRowClick(index)}
+            >
+              <ResultLine
+                row={toResultRow(option)}
+                selected={listFocused && index === selectedIndex}
+                favorite={isFavorite?.(option.value) ?? false}
+                width={listWidth}
+                gap={gap}
+              />
+            </MouseTarget>
+          );
+        })}
+        {more ? <Text color={palette.muted}>{`  ${more}`}</Text> : null}
+      </Box>
+      {split && row ? (
+        <Box
+          flexDirection="column"
+          width={sideWidth}
+          justifyContent={picture ? "flex-end" : "flex-start"}
+          flexShrink={0}
+        >
+          {poster && poster.kind !== "none" ? (
+            <Box marginBottom={1}>
+              <PosterOutput poster={poster} />
+            </Box>
+          ) : null}
+          <StageTitle title={row.title} width={sideWidth} />
+          {synopsis
+            ? wrapText(sanitizeTerminalText(synopsis), Math.min(46, sideWidth), 4).map((line) => (
+                <Text key={line} color={palette.text}>
+                  {line}
+                </Text>
+              ))
+            : null}
+        </Box>
+      ) : null}
+    </Box>
+  );
+}

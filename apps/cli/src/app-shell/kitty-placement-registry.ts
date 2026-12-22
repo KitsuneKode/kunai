@@ -6,6 +6,14 @@
 
 export type KittyPlacementSlot =
   | "browse-preview"
+  | "home-poster-0"
+  | "home-poster-1"
+  | "home-poster-2"
+  | "home-poster-3"
+  | "home-poster-4"
+  | "home-poster-5"
+  | "home-poster-6"
+  | "home-poster-7"
   | "download-manager-preview"
   | "postplay-hero"
   | "postplay-rail"

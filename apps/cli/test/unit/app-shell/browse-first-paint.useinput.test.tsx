@@ -21,7 +21,7 @@ function renderDeferredBrowse(loadIdleContext: () => Promise<BrowseIdleContext |
     <BrowseShell
       mode="series"
       provider="vidking"
-      placeholder="Breaking Bad"
+      placeholder="Type a title"
       commands={[]}
       loadIdleContext={loadIdleContext}
       onSearch={async () => ({ options: [], subtitle: "" })}
@@ -38,8 +38,7 @@ test("personal shortcuts hydrate without replacing typed search or stealing focu
   const handle = renderDeferredBrowse(() => pending.promise);
 
   try {
-    expect(handle.lastFrame()).toContain("Search title");
-    expect(handle.lastFrame()).toContain("Breaking Bad");
+    expect(handle.lastFrame()).toContain("❯");
     expect(handle.lastFrame()).toContain("Type a title");
 
     handle.stdin.enqueue(["D", "u", "n", "e"]);
@@ -57,8 +56,11 @@ test("personal shortcuts hydrate without replacing typed search or stealing focu
     });
 
     expect(handle.lastFrame()).toContain("Dune");
+    // The cards waited behind what was typed; clearing it shows them.
+    expect(handle.lastFrame()).not.toContain("Continue Me");
+    act(() => handle.stdin.enqueue(["\x7f", "\x7f", "\x7f", "\x7f"]));
     expect(handle.lastFrame()).toContain("Continue Me");
-    expect(handle.lastFrame()).not.toContain("▌ ⏸");
+    expect(handle.lastFrame()).toContain("Enter  Resume");
   } finally {
     handle.unmount();
   }
@@ -74,8 +76,8 @@ test("personal shortcut failure leaves search usable", async () => {
       await pending.promise.catch(() => {});
     });
 
-    expect(handle.lastFrame()).toContain("Search title");
-    expect(handle.lastFrame()).toContain("Local shortcuts unavailable");
+    expect(handle.lastFrame()).toContain("Type a title");
+    expect(handle.lastFrame()).toContain("Could not read your history. Search still works.");
     handle.stdin.enqueue(["A", "l", "i", "e", "n"]);
     expect(handle.lastFrame()).toContain("Alien");
   } finally {

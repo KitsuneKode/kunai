@@ -1,3 +1,4 @@
+import { catalogBackdropArtwork } from "@/domain/catalog/resolve-catalog-poster-url";
 import { stripHtml } from "@/domain/catalog/strip-html";
 import { anilistCatalogStructure } from "@/domain/media/anilist-format";
 import type { SearchIntent } from "@/domain/search/SearchIntent";
@@ -18,6 +19,7 @@ type AniListSearchMedia = {
     readonly extraLarge?: string | null;
     readonly large?: string | null;
   } | null;
+  readonly bannerImage?: string | null;
   readonly description?: string | null;
   readonly episodes?: number | null;
   readonly format?: string | null;
@@ -129,6 +131,7 @@ export function buildAniListSearchRequest(intent: SearchIntent): {
           id
           title{romaji english native}
           coverImage{extraLarge large}
+          bannerImage
           description(asHtml:false)
           episodes
           format
@@ -178,6 +181,7 @@ function anilistMediaToSearchResult(media: AniListSearchMedia): SearchResult {
     overview: stripHtml(media.description ?? "").slice(0, 240),
     posterPath,
     posterSource: posterPath ? "AniList" : undefined,
+    artwork: catalogBackdropArtwork(media.bannerImage),
     metadataSource: "AniList search",
     rating: typeof media.averageScore === "number" ? media.averageScore / 10 : null,
     popularity: media.popularity ?? null,

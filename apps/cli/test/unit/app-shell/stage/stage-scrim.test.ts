@@ -1,0 +1,74 @@
+import { describe, expect, test } from "bun:test";
+
+import { coverAt, parseHexColor, shadeStageArtwork } from "@/app-shell/stage/stage-scrim";
+
+const GROUND = [20, 20, 22] as const;
+
+function white(width: number, height: number, alpha = 255) {
+  const rgba = new Uint8Array(width * height * 4).fill(255);
+  for (let at = 3; at < rgba.length; at += 4) rgba[at] = alpha;
+  return { width, height, rgba };
+}
+
+function shade(over: Partial<Parameters<typeof shadeStageArtwork>[0]> = {}) {
+  const width = 100;
+  const height = 50;
+  const rgb = shadeStageArtwork({
+    image: white(200, 100),
+    look: "home",
+    width,
+    height,
+    columns: 120,
+    ground: GROUND,
+    ...over,
+  });
+  return (x: number, y: number) => rgb[(y * width + x) * 3] ?? -1;
+}
+
+describe("stage artwork shade", () => {
+  test("text on the left sits on near-ground pixels while the right keeps the picture", () => {
+    const at = shade();
+    expect(at(0, 12)).toBeLessThan(50);
+    expect(at(95, 12)).toBeGreaterThan(200);
+  });
+
+  test("the picture has ended by the bottom row", () => {
+    expect(shade()(95, 49)).toBe(GROUND[0]);
+  });
+
+  test("the results list is covered fully; its text runs over the left half", () => {
+    const at = shade({ look: "results" });
+    expect(at(0, 10)).toBe(GROUND[0]);
+    expect(at(40, 10)).toBe(GROUND[0]);
+  });
+
+  test("a narrow terminal keeps less of the picture everywhere", () => {
+    expect(shade({ columns: 60 })(95, 12)).toBeLessThan(shade()(95, 12));
+  });
+
+  test("a poster is placed on the right instead of stretched across", () => {
+    const at = shade({ image: white(100, 200) });
+    expect(at(30, 12)).toBe(GROUND[0]);
+    expect(at(95, 12)).toBeGreaterThan(200);
+  });
+
+  test("transparent artwork shows the ground", () => {
+    expect(shade({ image: white(200, 100, 0) })(95, 12)).toBe(GROUND[0]);
+  });
+});
+
+test("cover is interpolated between stops and held past the ends", () => {
+  const stops = [
+    [0.2, 0],
+    [0.6, 1],
+  ] as const;
+  expect(coverAt(stops, 0)).toBe(0);
+  expect(coverAt(stops, 0.4)).toBeCloseTo(0.5);
+  expect(coverAt(stops, 1)).toBe(1);
+});
+
+test("only a full hex colour is a ground; NO_COLOR has none", () => {
+  expect(parseHexColor("#14Ff0a")).toEqual([20, 255, 10]);
+  expect(parseHexColor("")).toBeNull();
+  expect(parseHexColor("#fff")).toBeNull();
+});

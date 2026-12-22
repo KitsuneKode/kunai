@@ -131,7 +131,7 @@ export class SessionUndoService {
     const entry = this.journal.peek();
     if (!entry) return null;
     return {
-      text: `${entry.label} · z undo`,
+      text: `${entry.label} · Ctrl+Z undo`,
       tone: "info",
       expiresAt: entry.expiresAt,
     };

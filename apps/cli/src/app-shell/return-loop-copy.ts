@@ -1,7 +1,5 @@
 // Shared habit-loop strings (browse · calendar · history · post-play)
 
-export const RETURN_LOOP_FOR_YOU_NOW_HEADING = "For you now";
-
 export function formatReadyForYouNowMeta(episodeCount: number, titleCount: number): string {
   const episodes = episodeCount === 1 ? "1 new episode" : `${episodeCount} new episodes`;
   const shows = titleCount > 0 ? ` · ${titleCount} ${titleCount === 1 ? "show" : "shows"}` : "";

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
-import { BrowseIdleReturnLoopPreview } from "../../harness/capture-browse";
+import { BrowsePreview } from "../../harness/capture-browse";
 import { CalendarList, CalendarStrip } from "../../harness/capture-calendar";
 import { postPlayFixtures } from "../../harness/capture-demo";
 import { DownloadsCapture } from "../../harness/capture-downloads";
@@ -117,12 +117,14 @@ describe("committed captures match a live re-render", () => {
     }
   });
 
-  test("browse-idle-return-loop", async () => {
-    const frames = captureAllWidths(<BrowseIdleReturnLoopPreview />);
-    for (const width of WIDTHS) {
-      await expectLiveMatch("browse-idle-return-loop", width, DEFAULT_ROWS, frames[width]);
-    }
-  });
+  for (const surface of ["browse-home", "browse-results"] as const) {
+    test(surface, async () => {
+      const frames = captureAllWidths(<BrowsePreview results={surface === "browse-results"} />);
+      for (const width of WIDTHS) {
+        await expectLiveMatch(surface, width, DEFAULT_ROWS, frames[width]);
+      }
+    });
+  }
 
   test("history-continue", async () => {
     const frames = captureAllWidths(historyContinueNode());

@@ -37,28 +37,6 @@ export function picksFocusZone(count: number, startup: boolean): BrowseFocusZone
   return count > 0 && !startup ? "list" : "query";
 }
 
-/** The line under the search field, by what the field is doing. */
-export function browseQueryHint(input: {
-  readonly commandMode: boolean;
-  readonly suggesting: boolean;
-  readonly optionCount: number;
-  readonly canFocusIdleRows: boolean;
-  readonly listFocused: boolean;
-  readonly queryEmpty: boolean;
-  readonly loadingPicks: boolean;
-}): string | undefined {
-  if (input.commandMode) return undefined;
-  if (input.suggesting) return "↓ suggestions · → complete · esc dismiss · ↵ search";
-  if (input.loadingPicks) return "Type a title, then enter · no need to wait";
-  if (input.optionCount === 0) {
-    return input.canFocusIdleRows
-      ? "Type a title · ↓ for you now · / commands"
-      : "Type a title · / commands · /guide tour · /filters guided search";
-  }
-  if (input.listFocused) return "results own keys · Esc search";
-  return input.queryEmpty ? "Type a title, then enter · ↓ picks" : "↓ results · / commands";
-}
-
 function ColdStart({ width, rows }: { readonly width: number; readonly rows: number }) {
   const plain = plainModeEnabled();
   const compact = rows < 20;
@@ -132,24 +110,15 @@ export function BrowseLoadingBlock({
 
 export const STARTUP_EMPTY_TITLE = "No picks to show right now";
 
-/** The second line of the idle empty state, when the first one needs a gloss. */
-export function browseEmptyDetail(
-  mode: keyof typeof LANE_NOUN,
-  message: string,
-): string | undefined {
-  if (message === STARTUP_EMPTY_TITLE) {
-    return "Type a title to search. No connection? Check it, then run /discover.";
-  }
-  if (!message.includes("trending")) return undefined;
-  if (mode === "youtube") {
-    return "Use type:playlist|video|channel to narrow · /filters for guided facets";
-  }
-  return "Use year:2022 or mode:anime to narrow · /filters for guided facets";
+/** What to do about an empty list that no search caused. */
+export function browseEmptyDetail(message: string): string | undefined {
+  if (message !== STARTUP_EMPTY_TITLE) return undefined;
+  return "Type a title to search. If you are offline, reconnect and run /discover.";
 }
 
-const LANE_NOUN = { series: "shows & movies", anime: "anime", youtube: "YouTube" } as const;
+const LANE_NOUN = { series: "series & films", anime: "anime", youtube: "YouTube" } as const;
 
-/** `No results for "x" in <lane>` — the lane is the commonest reason for a miss. */
+/** Names the lane, which is the commonest reason for a miss. */
 export function noResultsTitle(query: string, mode: keyof typeof LANE_NOUN): string {
-  return `No results for "${query}" in ${LANE_NOUN[mode]}`;
+  return `No match for “${query}” in ${LANE_NOUN[mode]}`;
 }

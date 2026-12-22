@@ -2,7 +2,7 @@
 title: Kunai CLI Keybindings
 description: Screen-by-screen keybinding map for the Kunai terminal shell.
 status: current
-lastReviewed: "2026-11-27"
+lastReviewed: "2026-12-22T00:00:00Z"
 ---
 
 # Kunai CLI Keybindings
@@ -45,27 +45,29 @@ visibly different.
 
 ## Browse And Search
 
-| Key        | Action                                                                            |
-| ---------- | --------------------------------------------------------------------------------- |
-| `Enter`    | Open selected result                                                              |
-| `↑` / `↓`  | Move selection                                                                    |
-| `Tab`      | Cycle catalog mode (series / anime / YouTube)                                     |
-| `/`        | Open command palette                                                              |
-| `m`        | Open starting-point menu for the highlighted title (same as Enter)                |
-| `q`        | Add selected result to Up Next when the result list, not text input, owns focus   |
-| `w`        | Add selected result to Watchlist when the result list, not text input, owns focus |
-| `Shift+W`  | Follow selected title when the result list, not text input, owns focus            |
-| `Shift+Q`  | Open Up Next when the result list, not text input, owns focus                     |
-| `Ctrl+F`   | Narrow loaded results only (local text filter)                                    |
-| `/filters` | Open guided search facets                                                         |
-| `Esc`      | Clear/back depending on focused state                                             |
+Every letter types into the search box, so Browse has no single-letter shortcuts.
+Saving, queueing, following, downloading and favouriting the title in focus are
+`/` commands, and buttons on the title view.
+
+| Key                 | Action                                                  |
+| ------------------- | ------------------------------------------------------- |
+| any letter          | Search                                                  |
+| `Enter`             | Play the title in focus; search while typing            |
+| `↑` `↓` `←` `→`     | Move on home; `↑` `↓` move in results                   |
+| `→` or `Space`      | Details of the result in focus (`Space` on a home card) |
+| `Tab` / `Shift+Tab` | Series & films, Anime, YouTube                          |
+| `/`                 | Commands                                                |
+| `Ctrl+F`            | Narrow the loaded results                               |
+| `Ctrl+D`            | Download the title in focus                             |
+| `Ctrl+Z`            | Undo the last list, queue or follow change              |
+| `Esc`               | Back one view; clear while typing                       |
 
 Use `/provider` from browse or playback command surfaces to change provider. From browse it opens the provider actions menu (switch for this session, defaults and priority, on/off switches, definitions) and the picker is its first row; a session switch does not rewrite the saved default. While playing, the same command opens the Tracks panel at its provider section instead. Provider switching should stay explicit; opening the provider picker does not change provider until a row is confirmed. Its footer is the whole key reference — `[↑↓] select`, `[enter] switch`, `[esc] close` (`show all` while a filter is typed), `[/] commands` — and a chip a narrow terminal drops is named in the footer's text line instead.
 
 ## Mouse in browse results
 
-In a compatible terminal, click a result to select it, then click the selected
-result again to open it. Click the search field to resume typing. Scrolling
+In a compatible terminal, the pointer selects the card or result under it and a
+click plays it. Click the search field to resume typing. Scrolling
 stops at the list boundaries; keyboard arrows still wrap. Covered results do
 not accept clicks while an overlay or command palette owns focus. This does
 not imply click support for every surface.
@@ -334,13 +336,13 @@ it does not appear in the `?` overlay or any footer.
 
 ## Collision Notes
 
-| Key | Collision risk                                          | Decision                                                                             |
-| --- | ------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `g` | Settings in playback loading/resolving                  | Do not use for return/search                                                         |
-| `s` | Subtitles during active playback; search after playback | Keep contextual; use `Shift+S` for active return-to-search                           |
-| `r` | Recover during active playback; replay after playback   | Context is visible and acceptable                                                    |
-| `f` | Favourite while browsing; fallback elsewhere            | Bare `f` is browse-only; fallback is `Shift+F` in loading, player, and post-playback |
-| `e` | Episode picker in playback surfaces                     | Same intent across surfaces                                                          |
+| Key | Collision risk                                          | Decision                                                    |
+| --- | ------------------------------------------------------- | ----------------------------------------------------------- |
+| `g` | Settings in playback loading/resolving                  | Do not use for return/search                                |
+| `s` | Subtitles during active playback; search after playback | Keep contextual; use `Shift+S` for active return-to-search  |
+| `r` | Recover during active playback; replay after playback   | Context is visible and acceptable                           |
+| `f` | Fallback elsewhere                                      | Never bare: `Shift+F` in loading, player, and post-playback |
+| `e` | Episode picker in playback surfaces                     | Same intent across surfaces                                 |
 
 ## mpv window
 

@@ -103,22 +103,23 @@ describe("the tip map", () => {
   });
 
   test("maps a palette pick to its lesson only on the surface where the key lives", () => {
-    expect(contextualTipForCommand("up-next", "browse")?.id).toBe("tip-up-next-key");
     expect(contextualTipForCommand("toggle-mode", "browse")?.id).toBe("tip-mode-tab");
     expect(contextualTipForCommand("search", "postPlayback")?.id).toBe("tip-search-post-key");
     expect(contextualTipForCommand("history", "postPlayback")?.id).toBe("tip-history-post-key");
     // `n` is two different lessons on two surfaces.
     expect(contextualTipForCommand("next", "activePlayback")?.id).toBe("tip-next-key");
     expect(contextualTipForCommand("next", "postPlayback")?.id).toBe("tip-post-continue-key");
-    // `?` is live everywhere a tip can fire.
-    expect(contextualTipForCommand("help", "browse")?.id).toBe("tip-help-key");
+    // `?` is live wherever there is no search box.
+    // On Browse every letter is typing, so nothing there teaches a letter.
+    expect(contextualTipForCommand("help", "browse")).toBeNull();
+    expect(contextualTipForCommand("up-next", "browse")).toBeNull();
     expect(contextualTipForCommand("help", "activePlayback")?.id).toBe("tip-help-key");
     expect(contextualTipForCommand("help", "postPlayback")?.id).toBe("tip-help-key");
   });
 
   test("teaches nothing for commands picked where the key is not live", () => {
-    // ⇧Q, ⇧N, and Tab are browse bindings; the same commands picked from a
-    // playback or post-play palette would teach a chord that does nothing.
+    // Tab is a browse binding; the same command picked from a playback or
+    // post-play palette would teach a chord that does nothing.
     expect(contextualTipForCommand("up-next", "activePlayback")).toBeNull();
     expect(contextualTipForCommand("up-next", "postPlayback")).toBeNull();
     expect(contextualTipForCommand("notifications", "postPlayback")).toBeNull();
@@ -156,10 +157,10 @@ describe("tip eligibility", () => {
 
 describe("tip copy", () => {
   test("renders the real chord, so copy can never drift from the binding", () => {
-    const upNext = contextualTipForCommand("up-next", "browse")!;
-    expect(contextualTipLine(upNext)).toBe("tip: ⇧Q opens up next");
+    const mode = contextualTipForCommand("toggle-mode", "browse")!;
+    expect(contextualTipLine(mode)).toBe("tip: Tab / ⇧Tab cycles catalog mode");
 
-    const help = contextualTipForCommand("help", "browse")!;
+    const help = contextualTipForCommand("help", "postPlayback")!;
     expect(contextualTipLine(help)).toBe("tip: ? opens help");
 
     const next = contextualTipForCommand("next", "activePlayback")!;
@@ -183,15 +184,15 @@ describe("notePaletteCommand", () => {
     const lines: string[] = [];
     setContextualTipListener((line) => lines.push(line));
 
-    notePaletteCommand(container, "browse", "up-next");
+    notePaletteCommand(container, "browse", "toggle-mode");
     await drainMicrotasks();
     await config.flushPending();
 
-    expect(lines).toEqual(["tip: ⇧Q opens up next"]);
-    expect(config.seenTips).toEqual(["tip-up-next-key"]);
+    expect(lines).toEqual(["tip: Tab / ⇧Tab cycles catalog mode"]);
+    expect(config.seenTips).toEqual(["tip-mode-tab"]);
 
     // Second pick on the same service: already seen, stays silent.
-    notePaletteCommand(container, "browse", "up-next");
+    notePaletteCommand(container, "browse", "toggle-mode");
     await drainMicrotasks();
     expect(lines).toHaveLength(1);
 
@@ -201,10 +202,10 @@ describe("notePaletteCommand", () => {
       // SAFETY: deliberately minimal container — same as above.
       container: { config: reloaded, stateManager: createStateManager() } as never,
     };
-    notePaletteCommand(restarted.container, "browse", "up-next");
+    notePaletteCommand(restarted.container, "browse", "toggle-mode");
     await drainMicrotasks();
     expect(lines).toHaveLength(1);
-    expect(reloaded.seenTips).toEqual(["tip-up-next-key"]);
+    expect(reloaded.seenTips).toEqual(["tip-mode-tab"]);
   });
 
   test("a different unseen command still teaches after the first", async () => {
@@ -212,11 +213,11 @@ describe("notePaletteCommand", () => {
     const lines: string[] = [];
     setContextualTipListener((line) => lines.push(line));
 
-    notePaletteCommand(container, "browse", "up-next");
+    notePaletteCommand(container, "postPlayback", "history");
     notePaletteCommand(container, "browse", "toggle-mode");
     await drainMicrotasks();
 
-    expect(lines).toEqual(["tip: ⇧Q opens up next", "tip: Tab / ⇧Tab cycles catalog mode"]);
+    expect(lines).toEqual(["tip: h opens history", "tip: Tab / ⇧Tab cycles catalog mode"]);
   });
 
   test("stays silent when the user disabled tips", async () => {
@@ -225,7 +226,7 @@ describe("notePaletteCommand", () => {
     const lines: string[] = [];
     setContextualTipListener((line) => lines.push(line));
 
-    notePaletteCommand(container, "browse", "up-next");
+    notePaletteCommand(container, "browse", "toggle-mode");
     await drainMicrotasks();
 
     expect(lines).toEqual([]);
@@ -239,7 +240,7 @@ describe("notePaletteCommand", () => {
     setContextualTipListener((line) => lines.push(line));
 
     stateManager.dispatch({ type: "OPEN_OVERLAY", overlay: { type: "settings" } });
-    notePaletteCommand(container, "browse", "up-next");
+    notePaletteCommand(container, "browse", "toggle-mode");
     await drainMicrotasks();
 
     expect(lines).toEqual([]);
@@ -247,9 +248,9 @@ describe("notePaletteCommand", () => {
     expect(config.seenTips).toEqual([]);
 
     stateManager.dispatch({ type: "CLOSE_TOP_OVERLAY" });
-    notePaletteCommand(container, "browse", "up-next");
+    notePaletteCommand(container, "browse", "toggle-mode");
     await drainMicrotasks();
-    expect(lines).toEqual(["tip: ⇧Q opens up next"]);
+    expect(lines).toEqual(["tip: Tab / ⇧Tab cycles catalog mode"]);
   });
 
   test("does nothing for commands with no lesson on this surface", async () => {
@@ -272,11 +273,11 @@ describe("notePaletteCommand", () => {
 
 describe("the tips catalog", () => {
   test("lists every tip with its rendered line and seen state", () => {
-    const catalog = contextualTipCatalog(["tip-up-next-key"]);
+    const catalog = contextualTipCatalog(["tip-mode-tab"]);
     expect(catalog.length).toBe(CONTEXTUAL_TIPS.length);
-    const upNext = catalog.find((entry) => entry.id === "tip-up-next-key");
-    expect(upNext?.seen).toBe(true);
-    expect(upNext?.line).toBe("tip: ⇧Q opens up next");
+    const mode = catalog.find((entry) => entry.id === "tip-mode-tab");
+    expect(mode?.seen).toBe(true);
+    expect(mode?.line).toBe("tip: Tab / ⇧Tab cycles catalog mode");
     const unseen = catalog.find((entry) => entry.id === "tip-help-key");
     expect(unseen?.seen).toBe(false);
   });
@@ -290,11 +291,11 @@ describe("the transient row", () => {
     presenceBootLine: null,
     streakAtRiskAlert: null,
     weeklyDigestLine: null,
-    tipLine: "tip: ⇧Q opens up next",
+    tipLine: "tip: Tab / ⇧Tab cycles catalog mode",
   };
 
   test("shows the tip when nothing louder is pending", () => {
-    expect(selectTransientRow(base)?.text).toBe("tip: ⇧Q opens up next");
+    expect(selectTransientRow(base)?.text).toBe("tip: Tab / ⇧Tab cycles catalog mode");
     expect(selectTransientRow(base)?.dim).toBe(true);
   });
 

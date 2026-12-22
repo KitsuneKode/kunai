@@ -695,12 +695,7 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
           initialWarnings,
           initialSelectedIndex: browseState.selectedResultIndex,
           initialEmptyMessage,
-          placeholder:
-            syncedState.mode === "anime"
-              ? "Demon Slayer"
-              : syncedState.mode === "youtube"
-                ? "lofi hip hop"
-                : "Breaking Bad",
+          placeholder: syncedState.mode === "youtube" ? "Type a video or channel" : "Type a title",
           commands: resolveCommands(syncedState, SEARCH_BROWSE_COMMAND_IDS, {
             excludeGroups: ["Experimental"],
           }),

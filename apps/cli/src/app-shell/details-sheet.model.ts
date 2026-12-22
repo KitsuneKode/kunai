@@ -97,7 +97,6 @@ export function buildDetailsSheet(input: {
   readonly detail: TitleDetail | null;
   readonly history: DetailsSheetHistory | null;
   readonly availability: DetailsSheetAvailability | null;
-  readonly seasonsExpanded?: boolean;
   readonly detailError?: string;
 }): DetailsSheetModel {
   const { seed, detail, history, availability, detailError } = input;

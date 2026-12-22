@@ -6,6 +6,8 @@ import type { QueueViewRow } from "@/app-shell/queue-view";
 import type { Container } from "@/container";
 import { restoreQueueSessionWithResume } from "@/domain/queue/restore-queue-session";
 
+import { isUndoKey } from "./keybinding-runtime";
+
 export type QueueOverlayInputContext = {
   readonly container: Container;
   readonly rows: readonly QueueViewRow[];
@@ -190,7 +192,7 @@ export function handleQueueOverlayInput(
     });
     return "handled";
   }
-  if (input === "z" && ctx.container.sessionUndo?.hasLiveUndo()) {
+  if (isUndoKey(input, key) && ctx.container.sessionUndo?.hasLiveUndo()) {
     ctx.container.sessionUndo.undoLatest();
     ctx.refresh();
     return "handled";

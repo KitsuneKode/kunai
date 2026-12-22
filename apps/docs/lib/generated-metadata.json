@@ -1,7 +1,7 @@
 {
   "version": "0.4.1",
   "cliVersion": "0.4.1",
-  "commandCount": 85,
+  "commandCount": 86,
   "providerIds": [
     "vidlink",
     "vidrock",
@@ -683,6 +683,12 @@
       "description": "Save or unsave the current title in your watchlist"
     },
     {
+      "id": "favorite",
+      "label": "Favourite",
+      "aliases": ["favourite", "favorite", "unfavourite", "love"],
+      "description": "Add or remove the highlighted title from your favourites"
+    },
+    {
       "id": "follow",
       "label": "Follow Releases",
       "aliases": ["follow", "track", "track-releases"],
@@ -1228,7 +1234,7 @@
       "scope": "browse",
       "group": "While browsing",
       "keys": "Enter",
-      "label": "Open the highlighted title",
+      "label": "Play the highlighted title",
       "tier": "core",
       "order": 50
     },
@@ -1281,7 +1287,7 @@
       "id": "browse-details",
       "scope": "browse",
       "group": "While browsing",
-      "keys": "i",
+      "keys": "→ / Space",
       "label": "Show title details",
       "tier": "surface",
       "order": 200
@@ -1291,7 +1297,7 @@
       "scope": "browse",
       "group": "While browsing",
       "keys": "⌃O",
-      "label": "Show title details",
+      "label": "Show title details from the search box",
       "tier": "surface",
       "order": 210
     },
@@ -1299,46 +1305,10 @@
       "id": "browse-download",
       "scope": "browse",
       "group": "While browsing",
-      "keys": "⌃D / d",
+      "keys": "⌃D",
       "label": "Download the highlighted title",
       "tier": "surface",
       "order": 220
-    },
-    {
-      "id": "browse-queue",
-      "scope": "browse",
-      "group": "While browsing",
-      "keys": "q",
-      "label": "Add the highlighted title to Up Next",
-      "tier": "surface",
-      "order": 230
-    },
-    {
-      "id": "browse-watchlist",
-      "scope": "browse",
-      "group": "While browsing",
-      "keys": "w",
-      "label": "Add the highlighted title to Watchlist",
-      "tier": "surface",
-      "order": 240
-    },
-    {
-      "id": "browse-favorite",
-      "scope": "browse",
-      "group": "While browsing",
-      "keys": "f",
-      "label": "Favourite or unfavourite the highlighted title",
-      "tier": "surface",
-      "order": 245
-    },
-    {
-      "id": "browse-follow",
-      "scope": "browse",
-      "group": "While browsing",
-      "keys": "⇧W",
-      "label": "Follow releases for the highlighted title",
-      "tier": "surface",
-      "order": 250
     },
     {
       "id": "browse-trending",
@@ -1357,24 +1327,6 @@
       "label": "Narrow loaded results",
       "tier": "surface",
       "order": 270
-    },
-    {
-      "id": "browse-title-control-menu",
-      "scope": "browse",
-      "group": "While browsing",
-      "keys": "m",
-      "label": "Open starting-point menu for the highlighted title (Enter plays through)",
-      "tier": "surface",
-      "order": 280
-    },
-    {
-      "id": "queue-open",
-      "scope": "browse",
-      "group": "While browsing",
-      "keys": "⇧Q",
-      "label": "Open Up Next",
-      "tier": "surface",
-      "order": 290
     },
     {
       "id": "player-stop",

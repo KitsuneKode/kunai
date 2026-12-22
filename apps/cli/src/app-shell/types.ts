@@ -67,6 +67,7 @@ export type ShellAction =
   | "share"
   | "share-qr"
   | "bookmark"
+  | "favorite"
   | "follow"
   | "unfollow"
   | "mute"
@@ -326,7 +327,22 @@ export type LoadingShellState = {
   skipTiming?: PlaybackTimingMetadata | null;
 };
 
+/** A title one of the home shelves can start, with what is known about it locally. */
+export type HomeTitle = {
+  readonly entry: import("@/domain/palette/local-title-index").LocalTitleEntry;
+  readonly ep?: string;
+  readonly note?: string;
+  readonly progress?: number;
+  readonly posterUrl?: string;
+};
+
 export type BrowseIdleContext = {
+  /** More titles behind the lead rows below, newest first. */
+  shelves?: {
+    readonly unfinished: readonly HomeTitle[];
+    readonly fresh: readonly HomeTitle[];
+    readonly saved: readonly HomeTitle[];
+  };
   playlistNext?: {
     title: string;
     ep?: string;
@@ -344,8 +360,12 @@ export type BrowseIdleContext = {
     mediaKind?: "movie" | "series" | "video";
     /** The last episode is finished and `ep` is the next one, not a resume. */
     nextUp?: boolean;
+    /** Watched share of the episode being resumed, 0 to 1. */
+    progress?: number;
+    posterUrl?: string;
   };
   offlineReadyNext?: {
+    posterUrl?: string;
     title: string;
     ep?: string;
     titleId?: string;
@@ -580,6 +600,7 @@ export function toShellAction(commandId: AppCommandId): ShellAction {
     case "share":
     case "share-qr":
     case "bookmark":
+    case "favorite":
     case "follow":
     case "unfollow":
     case "mute":

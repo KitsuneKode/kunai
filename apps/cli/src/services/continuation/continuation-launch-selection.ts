@@ -36,7 +36,7 @@ export function historyLaunchSelectionFromContinuation(
   };
 }
 
-function continuationTargetReason(
+export function continuationTargetReason(
   decision: ContinuationViewDecision,
 ): NonNullable<HistoryLaunchSelection["targetEpisode"]>["reason"] {
   if (decision.primaryAction?.kind === "play-local") return "offline-ready";

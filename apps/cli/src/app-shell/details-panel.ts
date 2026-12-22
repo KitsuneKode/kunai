@@ -296,16 +296,6 @@ function buildDetailsActionGuidance(
   return parts.join(" · ");
 }
 
-export function buildPreviewMetaLine<T>(option: BrowseShellOption<T>): string {
-  const meta = option.previewMeta ?? [];
-  const type = meta.find((value) => value === "Series" || value === "Movie");
-  const year = meta.find((value) => /^\d{4}$/.test(value));
-  const episodes = meta.find((value) => value.endsWith(" episodes"));
-  const rating = option.previewRating ?? meta.find((value) => /(?:★|\d(?:\.\d)?\/10)/.test(value));
-  const parts = uniqueStrings([year, type, episodes, rating]);
-  return parts.length > 0 ? parts.join("  ·  ") : "Provider result";
-}
-
 export function buildDetailsSheetLines<T>(
   option: BrowseShellOption<T> | undefined,
   secondary: DetailsPanelSecondary | null,
@@ -334,15 +324,4 @@ export function buildDetailsSheetLines<T>(
   }
 
   return lines;
-}
-
-function uniqueStrings(values: readonly (string | undefined)[]): string[] {
-  const seen = new Set<string>();
-  const result: string[] = [];
-  for (const value of values) {
-    if (!value || seen.has(value)) continue;
-    seen.add(value);
-    result.push(value);
-  }
-  return result;
 }

@@ -1,0 +1,263 @@
+// Home: the title Enter plays, large, over a shelf of others
+//
+// Opens on the last thing watched, so the common case is one key. Arrows move
+// between cards and shelves. Nothing on this screen moves by itself.
+
+import type { SearchResult } from "@/domain/types";
+import { detectImageCapability } from "@/image";
+import { Box, Text } from "ink";
+import React from "react";
+
+import type { KittyPlacementSlot } from "../kitty-placement-registry";
+import { MouseTarget } from "../mouse/MouseRegions";
+import { plainModeEnabled } from "../plain-mode";
+import { measureColumns, truncateLine } from "../shell-text";
+import { palette } from "../shell-theme";
+import { PosterOutput } from "../SixelPosterPane";
+import type { BrowseShellOption } from "../types";
+import { usePosterPreview } from "../use-poster-preview";
+import type { HomeCard, HomePosition, HomeShelf } from "./home-shelves";
+import { StageBar, StageButton, StageTabs } from "./stage-parts";
+import { StageTitle } from "./stage-title";
+
+const POSTER_SLOTS = [
+  "home-poster-0",
+  "home-poster-1",
+  "home-poster-2",
+  "home-poster-3",
+  "home-poster-4",
+  "home-poster-5",
+  "home-poster-6",
+  "home-poster-7",
+] as const satisfies readonly KittyPlacementSlot[];
+
+/** Cells are about twice as tall as wide, and posters are 2:3. */
+const POSTER_COLUMNS_PER_ROW = 4 / 3;
+const POSTER_GAP = 2;
+
+/** Height of the poster strip, or zero when the rows are needed for words. */
+export function homePosterRows(rows: number): number {
+  if (rows >= 32) return 11;
+  if (rows >= 27) return 9;
+  if (rows >= 23) return 7;
+  return 0;
+}
+
+/** Cards are posters when any shelf has one and the terminal can draw it. */
+export function homeUsesPosters(shelves: readonly HomeShelf[], rows: number): boolean {
+  return (
+    !plainModeEnabled() &&
+    homePosterRows(rows) > 0 &&
+    detectImageCapability().available &&
+    shelves.some((shelf) => shelf.cards.some((card) => card.posterUrl))
+  );
+}
+
+/** The catalog row behind a card, for the actions that need one. */
+export function homeCardOption(card: HomeCard): BrowseShellOption<SearchResult> | undefined {
+  if (!card.titleId) return undefined;
+  const entry = card.run.kind === "title" ? card.run.entry : undefined;
+  return {
+    label: card.title,
+    previewImageUrl: card.posterUrl,
+    value: {
+      id: card.titleId,
+      type: card.titleType ?? "series",
+      title: card.title,
+      year: "",
+      overview: "",
+      posterPath: null,
+      isAnime: entry?.mediaKind === "anime" || undefined,
+      externalIds: entry?.externalIds,
+    },
+  };
+}
+
+/** First visible card, so the selected one is always on screen. */
+export function firstVisibleCard(selected: number, count: number, visible: number): number {
+  return Math.max(0, Math.min(selected - Math.floor(visible / 2), count - visible));
+}
+
+function HomePoster({
+  card,
+  slot,
+  rows,
+  columns,
+  selected,
+}: {
+  readonly card: HomeCard;
+  readonly slot: KittyPlacementSlot;
+  readonly rows: number;
+  readonly columns: number;
+  readonly selected: boolean;
+}) {
+  const { poster } = usePosterPreview(card.posterUrl, {
+    rows,
+    cols: columns,
+    enabled: Boolean(card.posterUrl),
+    variant: "preview",
+    // Eight sixel images repainted after every frame is a slideshow; blocks are not.
+    allowSixel: false,
+    placementSlot: slot,
+  });
+  return (
+    <Box flexDirection="column" width={columns} flexShrink={0}>
+      <Box
+        height={rows}
+        width={columns}
+        overflow="hidden"
+        backgroundColor={poster.kind === "none" ? palette.surfaceElevated : undefined}
+      >
+        {poster.kind === "none" ? (
+          <Box paddingX={1}>
+            <Text wrap="wrap" color={selected ? palette.text : palette.muted}>
+              {card.title}
+            </Text>
+          </Box>
+        ) : (
+          <PosterOutput poster={poster} />
+        )}
+      </Box>
+      <Text color={palette.accent}>{selected ? "━".repeat(columns) : " "}</Text>
+    </Box>
+  );
+}
+
+function CardRow({
+  card,
+  selected,
+  width,
+}: {
+  readonly card: HomeCard;
+  readonly selected: boolean;
+  readonly width: number;
+}) {
+  const note = [card.line, card.note].filter(Boolean).join(", ");
+  const noteWidth = Math.min(measureColumns(note), Math.floor(width / 2));
+  const titleWidth = Math.max(8, width - noteWidth - 4);
+  const plain = plainModeEnabled();
+  return (
+    <Box width={width} backgroundColor={selected && !plain ? palette.surfaceActive : undefined}>
+      <Text color={palette.accent}>{selected ? (plain ? "> " : "▌ ") : "  "}</Text>
+      <Box width={titleWidth} flexShrink={0}>
+        <Text bold={selected} color={palette.text}>
+          {truncateLine(card.title, titleWidth - 1)}
+        </Text>
+      </Box>
+      <Text color={palette.muted}>{truncateLine(note, noteWidth)}</Text>
+    </Box>
+  );
+}
+
+export function StageHome({
+  shelves,
+  position,
+  width,
+  rows,
+  posters,
+  active,
+  onSelect,
+  onRun,
+}: {
+  readonly shelves: readonly HomeShelf[];
+  readonly position: HomePosition;
+  /** Columns between the side margins. */
+  readonly width: number;
+  /** Rows between the search line and the key row. */
+  readonly rows: number;
+  /** The terminal can show artwork; otherwise cards are rows of text. */
+  readonly posters: boolean;
+  readonly active: boolean;
+  readonly onSelect: (position: HomePosition) => void;
+  readonly onRun: (card: HomeCard) => void;
+}) {
+  const shelf = shelves[position.shelf];
+  const card = shelf?.cards[position.card];
+  if (!shelf || !card) return null;
+
+  const posterRows = posters ? homePosterRows(rows) : 0;
+  const posterColumns = Math.round(posterRows * POSTER_COLUMNS_PER_ROW);
+  const visible =
+    posterRows > 0
+      ? Math.min(
+          POSTER_SLOTS.length,
+          Math.floor((width + POSTER_GAP) / (posterColumns + POSTER_GAP)),
+        )
+      : Math.max(1, Math.min(shelf.cards.length, rows - 11));
+  const first = firstVisibleCard(position.card, shelf.cards.length, visible);
+  const cards = shelf.cards.slice(first, first + visible);
+  const barWidth = Math.max(8, Math.min(30, width - 16));
+  const facts = [card.line, card.progress === undefined ? card.note : undefined].filter(Boolean);
+
+  const press = (index: number, item: HomeCard) => {
+    if (index === position.card) onRun(item);
+    else onSelect({ shelf: position.shelf, card: index });
+  };
+
+  return (
+    <Box flexDirection="column" flexGrow={1} justifyContent="space-between">
+      <Box flexDirection="column">
+        <StageTitle title={card.title} width={width} size={rows >= 30 ? 3 : 2} />
+        {facts.length > 0 ? (
+          <Text bold color={palette.text}>
+            {truncateLine(facts.join("   "), width)}
+          </Text>
+        ) : null}
+        {card.progress === undefined ? null : (
+          <Box>
+            <StageBar share={card.progress} width={barWidth} />
+            <Text color={palette.textDim}>{card.note ? `  ${card.note}` : ""}</Text>
+          </Box>
+        )}
+        <Box marginTop={rows >= 18 ? 1 : 0}>
+          <StageButton label={card.verb} active={active} />
+        </Box>
+      </Box>
+
+      <Box flexDirection="column">
+        <StageTabs
+          tabs={shelves}
+          selected={shelf.id}
+          active={active}
+          onSelect={(id) =>
+            onSelect({ shelf: shelves.findIndex((candidate) => candidate.id === id), card: 0 })
+          }
+        />
+        <Box
+          marginTop={posterRows > 0 ? 1 : 0}
+          flexDirection={posterRows > 0 ? "row" : "column"}
+          columnGap={POSTER_GAP}
+        >
+          {cards.map((item, offset) => {
+            const index = first + offset;
+            const selected = index === position.card;
+            return (
+              <MouseTarget
+                key={item.id}
+                id={`home:card:${index}`}
+                active={active}
+                flexShrink={0}
+                onHover={() => {
+                  if (!selected) onSelect({ shelf: position.shelf, card: index });
+                }}
+                onClick={() => press(index, item)}
+              >
+                {posterRows > 0 ? (
+                  <HomePoster
+                    card={item}
+                    slot={POSTER_SLOTS[offset] ?? "home-poster-0"}
+                    rows={posterRows}
+                    columns={posterColumns}
+                    selected={selected}
+                  />
+                ) : (
+                  <CardRow card={item} selected={selected} width={width} />
+                )}
+              </MouseTarget>
+            );
+          })}
+        </Box>
+      </Box>
+    </Box>
+  );
+}

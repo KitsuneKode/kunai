@@ -56,34 +56,22 @@ import {
 import * as firstRun from "./browse-first-run-ui";
 import {
   browseFocusZoneReducer,
-  createInitialBrowseFocusZone,
-  isBareBrowseLetterHotkey,
   isBrowseFilterFocused,
-  isBrowseIdleFocused,
   isBrowseListFocused,
+  isTypedCharacter,
   isBrowseQueryFocused,
-  isReservedBrowseSurfaceChord,
-  shouldSuppressBrowseLetterHotkeys,
   type BrowseFocusZone,
   type BrowseFocusZoneContext,
   type BrowseFocusZoneEvent,
 } from "./browse-focus-zone";
-import { buildBrowseFooterModel } from "./browse-footer-actions";
-import { buildBrowseIdleReturnLoopModel, resolveIdleRowAction } from "./browse-idle-actions";
 import { setBrowseIdleRefreshListener } from "./browse-idle-context";
-import { BrowseIdleRows } from "./browse-idle-rows";
 import { browseFilterPlaceholder, browseIdleHint } from "./browse-placeholder-copy";
 import {
   browseResultStatusLine,
-  buildPreviewRailModelFromBrowseOption,
   filterBrowseOptionsByResultFilter,
   mapPosterPreviewState,
 } from "./browse-preview-rail";
-import {
-  isQueryDirty,
-  normalizeBrowseCommandInput,
-  resolveDetailsOverlaySubmitValue,
-} from "./browse-search-state";
+import { isQueryDirty, normalizeBrowseCommandInput } from "./browse-search-state";
 import type { BrowseShellProps, DetailsSheetLocalContext } from "./browse-shell-props";
 import {
   buildBrowseDetailsSheetSeed,
@@ -113,13 +101,16 @@ import { momentForBrowseEmpty } from "./companion-moment";
 import { CompanionHost } from "./CompanionHost";
 import { DetailsSheetUI } from "./details-pane-ui";
 import {
-  buildBrowseDetailsPanel,
   buildDetailsPanelDataFromBrowseOption,
   buildDetailsSheetLines,
   resolveBrowseDetailsSecondary,
   type DetailsPanelData,
 } from "./details-panel";
-import { buildDetailsFetchErrorSheet, buildDetailsSheet } from "./details-sheet.model";
+import {
+  buildDetailsFetchErrorSheet,
+  buildDetailsSheet,
+  type DetailsSheetModel,
+} from "./details-sheet.model";
 import { useCalendarCursor, type CalendarKeyboardCursor } from "./hooks/use-calendar-cursor";
 import {
   useCalendarRoute,
@@ -128,33 +119,21 @@ import {
 } from "./hooks/use-calendar-route";
 import { useCalendarState } from "./hooks/use-calendar-state";
 import { resolveSuggestionDebounceMs, useSearchSuggestions } from "./hooks/use-search-suggestions";
-import { resolveBrowseBindingEffect, resolveKeybinding } from "./keybinding-runtime";
 import {
   getBrowseChromeRows,
   getBrowseCommandPaletteMaxVisible,
-  getBrowseDetailsOverlayMaxLines,
   getBrowseListMaxVisible,
   ROOT_CHROME_ROWS,
   TRANSIENT_ROW_SLOTS,
 } from "./layout-policy";
-import { MouseTarget, useMouseEnabled, useMouseRegion } from "./mouse/MouseRegions";
+import { MouseTarget, useMouseRegion } from "./mouse/MouseRegions";
 import { useOfflineBrowseCommands } from "./offline-mode-context";
-import type { BrowseOverlay } from "./overlay-panel";
-import { OverlayPanel } from "./overlay-panel";
 import { plainModeEnabled } from "./plain-mode";
 import { armDecorativeTimer, plainPlaceholder, plainTimerAllowed } from "./plain-mode";
 import { prefetchPosterSources } from "./poster-source-cache";
 import { suppressPosterWhileNavigating } from "./poster-types";
-import { computeMediaListRowLayout } from "./primitives/list-row-layout";
-import { ListRow } from "./primitives/ListRow";
-import {
-  listRowStatusColumn,
-  listRowTitleColumn,
-  type ListRowColumn,
-} from "./primitives/ListRow.model";
 import { PreviewRail } from "./primitives/PreviewRail";
 import { shouldRenderPreviewRail } from "./primitives/PreviewRail.model";
-import { StateBlock } from "./primitives/StateBlock";
 import {
   getNotificationDetailsPending,
   subscribeNotificationDetails,
@@ -170,13 +149,28 @@ import {
 } from "./shell-command-model";
 import { CommandPalette } from "./shell-command-ui";
 import { InputField } from "./shell-frame";
-import { ContextStrip, ResizeBlocker, ShellFooter } from "./shell-primitives";
+import { ResizeBlocker } from "./shell-primitives";
 import {
   clearRootContentTransitionFrame,
   clearShellScreenArtifacts as clearShellScreen,
 } from "./shell-screen-clear";
-import { getWindowStart, measureColumns, sanitizeTerminalText } from "./shell-text";
+import { getWindowStart, sanitizeTerminalText, truncateLine } from "./shell-text";
 import { palette } from "./shell-theme";
+import { isRowCommand, withRowCommands, type RowCommand } from "./stage/browse-row-command";
+import {
+  buildHomeShelves,
+  clampHomePosition,
+  type HomeCard,
+  type HomePosition,
+} from "./stage/home-shelves";
+import { StageBackdrop, supportsStageBackdrop } from "./stage/stage-backdrop";
+import { browseStageKeys, LANES, type BrowseStage } from "./stage/stage-browse-keys";
+import { detailsActions, StageDetails, type DetailsAction } from "./stage/stage-details";
+import { homeCardOption, homeUsesPosters, StageHome } from "./stage/stage-home";
+import { StageKeyRow, stageMargin, StageTabs } from "./stage/stage-parts";
+import { resultRowHeight, StageResults } from "./stage/stage-results";
+import { useStageMounted } from "./stage/stage-store";
+import { useStageArtwork } from "./stage/use-stage-artwork";
 import { getSuggestionBandRowCount, SearchSuggestionBand } from "./suggestion-band-ui";
 import {
   toShellAction,
@@ -191,6 +185,16 @@ export type { BrowseQueryDraft, DetailsSheetLocalContext } from "./browse-shell-
 
 const EMPTY_TITLE_ENTRIES: readonly LocalTitleEntry[] = [];
 const NO_LOCAL_DETAILS: DetailsSheetLocalContext = { history: null, availability: null };
+const UNKNOWN_CAUSE = "No results found.";
+
+/** The title a details view is about, and what Enter does with it. */
+type DetailsTarget<T> = {
+  readonly option: BrowseShellOption<T>;
+  readonly sheet: DetailsSheetModel;
+  /** A home card knows where to resume; everything else plays by its value. */
+  readonly card?: HomeCard;
+  readonly action: number;
+};
 
 export function BrowseShell<T>({
   mode,
@@ -238,21 +242,28 @@ export function BrowseShell<T>({
   localTitles,
 }: BrowseShellProps<T>) {
   recordRender("browse");
-  const { commands, catalogSearchOptions, offlineMode } = useOfflineBrowseCommands(baseCommands);
+  const {
+    commands: offlineCommands,
+    catalogSearchOptions,
+    offlineMode,
+  } = useOfflineBrowseCommands(baseCommands);
   const viewport = useDebouncedViewportPolicy("browse", {
     zen: settings?.zenMode,
   });
   const [query, setQueryState] = useState(() => queryDraft?.value ?? initialQuery ?? "");
+  // Keys can arrive faster than React paints; Enter has to see the text typed
+  // just before it.
+  const queryRef = useRef(query);
   const setQuery = useCallback(
     (nextQuery: string) => {
+      queryRef.current = nextQuery;
       if (queryDraft) queryDraft.value = nextQuery;
       setQueryState(nextQuery);
     },
     [queryDraft],
   );
-  // Forces a frame after a favourite toggle: `isFavorite` reads through to the
-  // list, so nothing re-renders on its own when the underlying row changes.
-  // Only the setter is needed — the count itself is never read.
+  // A favourite toggle changes a row Browse only reads through `isFavorite`, so
+  // it has to ask for the frame itself.
   const [, setFavoriteTick] = useState(0);
   const [commandMode, setCommandModeState] = useState(false);
   const commandModeRef = useRef(false);
@@ -296,7 +307,7 @@ export function BrowseShell<T>({
     },
     onRedraw: clearShellScreen,
   });
-  const [activeOverlay, setActiveOverlay] = useState<BrowseOverlay | null>(null);
+  const [details, setDetails] = useState<DetailsTarget<T> | null>(null);
   const [options, setOptions] = useState<readonly BrowseShellOption<T>[]>(initialResults ?? []);
   const [selectedIndex, setSelectedIndex] = useState(initialSelectedIndex ?? 0);
   const [resultSubtitle, setResultSubtitle] = useState(initialResultSubtitle ?? "");
@@ -330,11 +341,10 @@ export function BrowseShell<T>({
     loadIdleContext ? "loading" : "ready",
   );
   const [showIdleLoadingHint, setShowIdleLoadingHint] = useState(false);
-  const [activeFilterBadges, setActiveFilterBadges] = useState<readonly string[]>([]);
   const [searchWarnings, setSearchWarnings] = useState<readonly string[]>(initialWarnings ?? []);
   const [resultFilter, setResultFilter] = useState("");
   const [filterModeOpen, setFilterModeOpen] = useState(false);
-  // Focus zones: query (text) → list (bare hotkeys) → filter (local narrow) → idle.
+  // Focus zones: query (text) → list (arrows) → filter (local narrow).
   // See browse-focus-zone.ts and .docs/ux-architecture.md.
   const [focusZone, setFocusZone] = useState<BrowseFocusZone>(() => {
     // The calendar surface has no search box, so the `query` zone is a dead zone:
@@ -352,21 +362,14 @@ export function BrowseShell<T>({
     // Remount after playback / Esc-cancel-resolve preserves results — own the list
     // so selection highlight and Enter/m match what the user left on.
     if ((initialResults?.length ?? 0) > 0) return "list";
-    return createInitialBrowseFocusZone({
-      startIdle: !!(
-        settings?.minimalMode &&
-        idleContext?.continueWatching?.titleId &&
-        (!initialResults || initialResults.length === 0)
-      ),
-    });
+    return "query";
   });
   /** Zone to restore when closing browse-local overlays (details). */
   const focusZoneBeforeOverlayRef = useRef<BrowseFocusZone | null>(null);
-  const [idleSelectedIndex, setIdleSelectedIndex] = useState(0);
+  const [homePosition, setHomePosition] = useState<HomePosition>({ shelf: 0, card: 0 });
   const focusZoneContextRef = useRef<BrowseFocusZoneContext>({
     hasResults: false,
     hasFilterBar: false,
-    canFocusIdle: false,
   });
   const [searchRequestGateRef] = useState(() => ({ current: createLatestRequestGate() }));
   const [detailRequestGateRef] = useState(() => ({ current: createLatestRequestGate() }));
@@ -423,7 +426,7 @@ export function BrowseShell<T>({
       try {
         const next = await loadIdleContext();
         if (!active || !requestGate.isCurrent(request)) return;
-        setIdleSelectedIndex(0);
+        setHomePosition({ shelf: 0, card: 0 });
         setActiveIdleContext(next);
         setIdleContextStatus("ready");
       } catch {
@@ -532,7 +535,6 @@ export function BrowseShell<T>({
     setErrorMessage(null);
     setEmptyMessage("Search for a title — or try /trending to see what's popular");
     setResultSubtitle("");
-    setActiveFilterBadges([]);
     setSearchWarnings([]);
     setResultFilter("");
     setFilterModeOpen(false);
@@ -540,6 +542,7 @@ export function BrowseShell<T>({
     leaveCalendarSurface();
   }, [leaveCalendarSurface]);
 
+  const commandsRef = useRef(offlineCommands);
   // Snapshot title entries once per open — the matcher stays a pure in-memory
   // index against this list, so a keystroke never hits storage.
   const openPalette = useCallback(
@@ -557,13 +560,13 @@ export function BrowseShell<T>({
       setHighlightedCommandIndex(
         defaultPaletteSelectionIndex(
           nextCommandInput,
-          commands,
+          commandsRef.current,
           matchLocalTitles(entries, nextCommandInput),
           catalogSearchOptions,
         ),
       );
     },
-    [catalogSearchOptions, commandEditor, commands, localTitles, setCommandMode],
+    [catalogSearchOptions, commandEditor, localTitles, setCommandMode],
   );
 
   const updateQuery = useCallback(
@@ -626,7 +629,6 @@ export function BrowseShell<T>({
             ? "No results matched those filters."
             : (response.emptyMessage ?? "No results found."),
         );
-        setActiveFilterBadges(activeBadges);
         setSearchWarnings(response.warnings ?? []);
         setSearchState("ready");
         setFocusZone(processed.options.length > 0 ? "list" : "query");
@@ -677,7 +679,6 @@ export function BrowseShell<T>({
     setOptions([]);
     setSelectedIndex(0);
     setResultSubtitle("");
-    setActiveFilterBadges([]);
     setSearchWarnings([]);
     setFocusZone("query");
     leaveCalendarSurface();
@@ -690,7 +691,6 @@ export function BrowseShell<T>({
       setSelectedIndex(0);
       setResultSubtitle(response.subtitle);
       setEmptyMessage(response.emptyMessage ?? "Trending is unavailable right now.");
-      setActiveFilterBadges([]);
       setSearchState("ready");
       setFocusZone(response.options.length > 0 ? "list" : "query");
     } catch (error) {
@@ -720,7 +720,6 @@ export function BrowseShell<T>({
     setOptions([]);
     setSelectedIndex(0);
     setResultSubtitle("");
-    setActiveFilterBadges([]);
     setSearchWarnings([]);
     setFocusZone("query");
     leaveCalendarSurface();
@@ -749,7 +748,6 @@ export function BrowseShell<T>({
       setSelectedIndex(0);
       setResultSubtitle(response.subtitle);
       setEmptyMessage(startup ? emptyLabel : (response.emptyMessage ?? emptyLabel));
-      setActiveFilterBadges([]);
       setSearchState("ready");
       setFocusZone(firstRun.picksFocusZone(response.options.length, startup));
 
@@ -788,18 +786,14 @@ export function BrowseShell<T>({
     startupPicksRef.current = null;
   }, []);
 
-  const closeOverlay = () => {
+  const closeDetails = useCallback(() => {
     detailRequestGateRef.current.invalidate();
     clearRootContentTransitionFrame();
-    setActiveOverlay(null);
+    setDetails(null);
     const restore = focusZoneBeforeOverlayRef.current;
     focusZoneBeforeOverlayRef.current = null;
-    if (restore) {
-      setFocusZone(restore);
-    } else if (options.length > 0) {
-      setFocusZone("list");
-    }
-  };
+    if (restore) setFocusZone(restore);
+  }, [detailRequestGateRef]);
 
   useEffect(() => {
     if (displayOptions.length === 0) {
@@ -853,76 +847,47 @@ export function BrowseShell<T>({
   // surfaces have no launchable selection.
   useDwellPrefetch(searchState === "ready" ? selectedOption?.value : undefined, onPrefetchOption);
 
-  const openDetailsOverlay = useCallback(
-    (option?: BrowseShellOption<T>) => {
-      const resolved = option ?? selectedOption;
-      if (!resolved) return;
-      const detailRequestId = detailRequestGateRef.current.begin();
-      const panel = buildBrowseDetailsPanel(resolved);
+  const openDetails = useCallback(
+    (option: BrowseShellOption<T> | undefined, card?: HomeCard) => {
+      if (!option) return;
+      const requestId = detailRequestGateRef.current.begin();
       setCommandMode(false);
       focusZoneBeforeOverlayRef.current = focusZone;
-      // Keep list ownership under the sheet so close restores the highlighted row,
-      // not a forced dump into the search field.
 
-      const seed = buildBrowseDetailsSheetSeed(resolved);
-      const value = resolved.value as unknown as Partial<SearchResult>;
+      const seed = buildBrowseDetailsSheetSeed(option);
+      // SAFETY: options carry a SearchResult or a test double of one; every field is optional.
+      const value = option.value as Partial<SearchResult> | undefined;
       const titleId = typeof value?.id === "string" ? value.id : undefined;
       const cached = titleId ? (peekTitleDetail(titleId, seed.type) ?? null) : null;
       const local = (titleId && detailsContextFor?.(titleId)) || NO_LOCAL_DETAILS;
 
       clearRootContentTransitionFrame();
-      setActiveOverlay({
-        type: "details",
-        title: `Details · ${sanitizeTerminalText(panel.subtitle)}`,
-        subtitle: sanitizeTerminalText(panel.subtitle),
-        lines: [],
+      setDetails({
+        option,
+        card,
         sheet: buildDetailsSheet({ seed, detail: cached, ...local }),
-        seasonsExpanded: false,
-        imageUrl: panel.imageUrl,
-        loading: false,
-        scrollIndex: 0,
+        action: 0,
       });
 
-      // Gap-fill only when cold (peek miss); the fetch rides the shared TMDB cache.
-      if (titleId && !cached) {
-        void (async () => {
-          try {
-            const detail = await fetchTitleDetail(titleId, seed.type, undefined, {
-              externalIds: value?.externalIds,
-              isAnime: mode === "anime" || value?.isAnime === true,
-            });
-            setActiveOverlay((current) =>
-              detailRequestGateRef.current.isCurrent(detailRequestId) &&
-              current &&
-              current.type === "details"
-                ? {
-                    ...current,
-                    sheet: buildDetailsSheet({
-                      seed,
-                      detail,
-                      ...local,
-                      seasonsExpanded: current.seasonsExpanded,
-                    }),
-                  }
-                : current,
-            );
-          } catch {
-            setActiveOverlay((current) =>
-              detailRequestGateRef.current.isCurrent(detailRequestId) &&
-              current &&
-              current.type === "details" &&
-              current.sheet
-                ? {
-                    ...current,
-                    sheet: buildDetailsFetchErrorSheet({ seed, ...local }),
-                  }
-                : current,
-            );
-          }
-        })();
-      }
+      // Only a cold title is fetched, through the shared catalog cache.
+      if (!titleId || cached) return;
+      const show = (sheet: DetailsSheetModel) => {
+        if (!detailRequestGateRef.current.isCurrent(requestId)) return;
+        setDetails((current) => (current ? { ...current, sheet } : current));
+      };
+      void (async () => {
+        try {
+          const detail = await fetchTitleDetail(titleId, seed.type, undefined, {
+            externalIds: value?.externalIds,
+            isAnime: mode === "anime" || value?.isAnime === true,
+          });
+          show(buildDetailsSheet({ seed, detail, ...local }));
+        } catch {
+          show(buildDetailsFetchErrorSheet({ seed, ...local }));
+        }
+      })();
     },
-    [selectedOption, mode, focusZone, detailsContextFor, detailRequestGateRef, setCommandMode],
+    [mode, focusZone, detailsContextFor, detailRequestGateRef, setCommandMode],
   );
 
   const runMutationWithFeedback = useCallback(
@@ -955,14 +920,11 @@ export function BrowseShell<T>({
     if (!notificationDetailsPending) return;
     const item = takeNotificationDetailsItem();
     if (!item) return;
-    openDetailsOverlay(browseOptionFromMediaItem(item) as BrowseShellOption<T>);
-  }, [notificationDetailsPending, openDetailsOverlay]);
+    // SAFETY: Browse only ever mounts with search results as its value type.
+    openDetails(browseOptionFromMediaItem(item) as BrowseShellOption<T>);
+  }, [notificationDetailsPending, openDetails]);
 
   const handleLocalAction = (action: ShellAction): boolean => {
-    if (action === "details") {
-      openDetailsOverlay();
-      return true;
-    }
     if (action === "filters") {
       // Never hijack — SearchPhase owns guided facets (idle + with results).
       return false;
@@ -1003,7 +965,6 @@ export function BrowseShell<T>({
   const coldStart = emptyMessage === firstRun.COLD_START_LABEL;
   const listFocused = isBrowseListFocused(focusZone);
   const resultFilterFocused = isBrowseFilterFocused(focusZone);
-  const idleFocused = isBrowseIdleFocused(focusZone);
 
   const queryDirty = isQueryDirty({
     queryDraft: query,
@@ -1011,19 +972,16 @@ export function BrowseShell<T>({
     resultFilter,
     focusedRegion: resultFilterFocused ? "result-filter" : "query",
     selectedIndex: boundedSelectedIndex,
-    detailsOpen: activeOverlay?.type === "details",
-    detailsScroll:
-      activeOverlay && "scrollIndex" in activeOverlay ? (activeOverlay.scrollIndex ?? 0) : 0,
+    detailsOpen: details !== null,
+    detailsScroll: 0,
   });
 
   const dispatchFocusZone = useCallback((event: BrowseFocusZoneEvent) => {
     setFocusZone((current) => browseFocusZoneReducer(current, event, focusZoneContextRef.current));
   }, []);
 
-  const mouseEnabled = useMouseEnabled();
   const resultsMouseRef = useRef<DOMElement | null>(null);
-  const pointerActive =
-    !rootContentSuspended && !activeOverlay && !commandMode && !viewport.tooSmall;
+  const pointerActive = !rootContentSuspended && !details && !commandMode && !viewport.tooSmall;
   const priorPointerSelection = useRef<{ index: number; value: T } | null>(null);
   useEffect(() => {
     const prior = priorPointerSelection.current;
@@ -1042,6 +1000,14 @@ export function BrowseShell<T>({
       Math.max(0, Math.min(displayOptions.length - 1, current + (direction === "up" ? -1 : 1))),
     );
   };
+  /** A row the pointer is on; the next click there plays it. */
+  const pointAtRow = (index: number) => {
+    const option = displayOptions[index];
+    if (!option) return;
+    priorPointerSelection.current = { index, value: option.value };
+    dispatchFocusZone({ type: "focus-list" });
+    setSelectedIndex(index);
+  };
   useMouseRegion(
     resultsMouseRef,
     "browse:results",
@@ -1051,16 +1017,164 @@ export function BrowseShell<T>({
     { active: pointerActive && !isCalendarView && displayOptions.length > 0 },
   );
 
-  const idleReturnLoopModel = buildBrowseIdleReturnLoopModel(activeIdleContext, {
-    idleFocused,
-    selectedIndex: idleSelectedIndex,
-    showDiscoveryRowWhenEmpty: idleContextStatus === "ready",
-    offline: offlineMode.active,
+  // ── Home ─────────────────────────────────────────────────────────────────
+  // An empty search box with nothing loaded. Its cards come from local reads,
+  // so it is complete before the network has been asked for anything.
+  const [homeOpenedAt] = useState(() => Date.now());
+  const shelves = useMemo(
+    () =>
+      buildHomeShelves(activeIdleContext, {
+        offline: offlineMode.active,
+        ready: idleContextStatus !== "loading",
+        nowMs: homeOpenedAt,
+      }),
+    [activeIdleContext, offlineMode.active, idleContextStatus, homeOpenedAt],
+  );
+  const homeAt = clampHomePosition(shelves, homePosition);
+  const onHome =
+    !isCalendarView && options.length === 0 && searchState === "idle" && query.length === 0;
+  const homeCard = onHome ? shelves[homeAt.shelf]?.cards[homeAt.card] : undefined;
+  const homeOption = useMemo(
+    // SAFETY: a home card is a catalog title; Browse only ever holds SearchResult rows beside it.
+    () => (homeCard ? (homeCardOption(homeCard) as BrowseShellOption<T> | undefined) : undefined),
+    [homeCard],
+  );
+
+  /** The title a command or a chord acts on right now. */
+  const focusOption = details
+    ? details.option
+    : onHome
+      ? homeOption
+      : searchState === "ready"
+        ? selectedOption
+        : undefined;
+  const commands = useMemo(
+    () =>
+      withRowCommands(offlineCommands, (command) => {
+        if (!focusOption) return false;
+        if (command === "bookmark") return Boolean(onWatchlistSelected);
+        if (command === "favorite") return Boolean(onFavoriteSelected);
+        if (command === "follow") return Boolean(onFollowSelected);
+        if (command === "playlist-add") return Boolean(onQueueSelected);
+        return true;
+      }),
+    [
+      offlineCommands,
+      focusOption,
+      onWatchlistSelected,
+      onFavoriteSelected,
+      onFollowSelected,
+      onQueueSelected,
+    ],
+  );
+
+  useLayoutEffect(() => {
+    commandsRef.current = commands;
   });
-  const canFocusIdleRows =
-    options.length === 0 &&
-    searchState === "idle" &&
-    Boolean(idleReturnLoopModel?.hasSelectableRows);
+
+  const runHomeCard = (card: HomeCard) => {
+    if (card.run.kind === "title") {
+      onTitlePick?.(card.run.entry);
+      return;
+    }
+    const { action } = card.run;
+    if (!handleLocalAction(action)) onResolve(action);
+  };
+
+  const runRowCommand = (command: RowCommand, target: BrowseShellOption<T>): boolean => {
+    const { value } = target;
+    const name = target.previewTitle ?? target.label;
+    switch (command) {
+      case "details":
+        openDetails(target, onHome ? homeCard : undefined);
+        return true;
+      case "menu": {
+        // The lead card is the session's own resume target, which the search
+        // phase already holds with its position and provider.
+        const card = details?.card ?? (onHome ? homeCard : undefined);
+        onResolve("menu", card?.id === "continue" ? undefined : value);
+        return true;
+      }
+      case "download":
+        onResolve("download", value);
+        return true;
+      case "playlist-add":
+        if (!onQueueSelected) return false;
+        runMutationWithFeedback(
+          () => onQueueSelected(value),
+          `Added ${name} to Up Next`,
+          "Could not queue",
+          "queued",
+        );
+        return true;
+      case "bookmark":
+        if (!onWatchlistSelected) return false;
+        runMutationWithFeedback(
+          () => onWatchlistSelected(value),
+          `Saved ${name}`,
+          "Could not save",
+        );
+        return true;
+      case "favorite":
+        if (!onFavoriteSelected) return false;
+        runMutationWithFeedback(
+          async () => {
+            // The handler reports which way the toggle went and whether a
+            // tracker can carry it; a fixed string here could only guess.
+            const note = await onFavoriteSelected(value);
+            setFavoriteTick((tick) => tick + 1);
+            return note;
+          },
+          `Updated favourites for ${name}`,
+          "Could not update favourites",
+        );
+        return true;
+      case "follow":
+        if (!onFollowSelected) return false;
+        runMutationWithFeedback(
+          () => onFollowSelected(value),
+          `Following ${name}`,
+          "Could not follow",
+        );
+        return true;
+    }
+  };
+
+  const detailActions = details
+    ? detailsActions(details.sheet, {
+        play: true,
+        watchlist: Boolean(onWatchlistSelected),
+        queue: Boolean(onQueueSelected),
+        download: true,
+        trailer: Boolean(onPlayTrailer),
+        page: Boolean(onOpenLink),
+      })
+    : [];
+  const runDetailsAction = (action: DetailsAction | undefined) => {
+    if (!details || !action) return;
+    switch (action.id) {
+      case "play":
+        if (details.card) runHomeCard(details.card);
+        else onSubmit(details.option.value);
+        return;
+      case "watchlist":
+        runRowCommand("bookmark", details.option);
+        return;
+      case "queue":
+        runRowCommand("playlist-add", details.option);
+        return;
+      case "download":
+        runRowCommand("download", details.option);
+        return;
+      case "trailer":
+        if (details.sheet.trailerUrl) onPlayTrailer?.(details.sheet.trailerUrl);
+        return;
+      case "page": {
+        const link = details.sheet.links.items[0];
+        if (link) onOpenLink?.(link.url);
+      }
+    }
+  };
 
   // Local narrow mode only earns space on long result sets. Ctrl+F opens it;
   // /filters opens guided facets via SearchPhase.
@@ -1081,7 +1195,7 @@ export function BrowseShell<T>({
     commandMode,
     calendarView: isCalendarView,
     ultraCompact: viewport.ultraCompact,
-    overlayActive: Boolean(activeOverlay),
+    overlayActive: details !== null,
     searching: searchState === "loading",
     dismissedForQuery: suggestionDismissedQuery,
   });
@@ -1238,54 +1352,65 @@ export function BrowseShell<T>({
     };
   }, [provider, settledOption]);
 
-  const { compact, ultraCompact, minColumns, minRows } = viewport;
+  const { compact, minColumns, minRows } = viewport;
+  const plain = plainModeEnabled();
+  const calendarSurface =
+    isCalendarView ||
+    resultSubtitle.toLowerCase().includes("schedule") ||
+    emptyMessage.toLowerCase().includes("schedule");
+  const onStage = !calendarSurface || details !== null;
+  useStageMounted(onStage && !rootContentSuspended && viewport.breakpoint !== "blocked");
   // Short terminals: collapse schedule chrome margins so the list keeps its rows.
   const denseChrome = viewport.rows < 28;
-  const browseBreakpoint = viewport.breakpoint;
-  const denseInput = browseBreakpoint === "narrow";
-  const wideBrowse = browseBreakpoint === "wide";
-  const mediumBrowse = browseBreakpoint === "medium";
-  const showCompanionLayout = wideBrowse || mediumBrowse;
-  const effectiveFooterMode = "minimal";
-  const innerWidth = Math.max(24, viewport.columns - 8);
-  // Tiered companion widths: wide gets 30%, medium gets 28%, compact gets full width below list
-  const previewWidth =
-    browseBreakpoint === "wide"
-      ? Math.max(28, Math.floor(innerWidth * 0.3))
-      : browseBreakpoint === "medium"
-        ? Math.max(26, Math.floor(innerWidth * 0.28))
-        : innerWidth;
-  const listWidth = showCompanionLayout ? Math.max(48, innerWidth - previewWidth - 4) : innerWidth;
-  const rowWidth = Math.max(20, listWidth - 4);
-  // Browse option rows share the history/library row primitive: flex title +
-  // optional right-aligned meta. No episode/recency columns here.
-  const browseRowLayout = computeMediaListRowLayout(rowWidth, { hasEpisode: false });
-  // The "Series"/"Movie" type is a quiet column only when the result set is
-  // actually mixed; an all-series list never repeats "Series" on every row.
-  const resultsAreMixed =
-    !isCalendarView &&
-    displayOptions.some((option) => option.previewMeta?.[0] === "Series") &&
-    displayOptions.some((option) => option.previewMeta?.[0] === "Movie");
-  // While the command palette is open, focus belongs to the palette — keep the
-  // companion preview hidden so its (taller) content can't overlap the palette
-  // rows or get clipped against the bottom of the viewport.
+  const denseInput = viewport.breakpoint === "narrow";
+  const wideBrowse = viewport.breakpoint === "wide";
+  const margin = plain ? 0 : stageMargin(viewport.columns);
+  const stageWidth = Math.max(24, viewport.columns - 2 - margin * 2);
+  // The root keeps one notice row and one blank row above the surface.
+  const stageRows = viewport.rows - 2;
+  const innerWidth = calendarSurface ? Math.max(24, viewport.columns - 8) : stageWidth;
+  const previewWidth = wideBrowse ? Math.max(28, Math.floor(innerWidth * 0.3)) : innerWidth;
   const showCompanion =
-    showCompanionLayout &&
-    !compact &&
-    (wideBrowse || viewport.rows >= 34) &&
-    !commandMode &&
-    Boolean(selectedOption) &&
-    (listFocused || idleFocused);
-  const plain = plainModeEnabled();
-  const companionBesideList = !plain && showCompanion && wideBrowse && !mediumBrowse;
+    calendarSurface && wideBrowse && !commandMode && Boolean(selectedOption) && listFocused;
+  const listWidth = wideBrowse ? Math.max(48, innerWidth - previewWidth - 4) : innerWidth;
+  const rowWidth = Math.max(20, listWidth - 4);
+  const companionBesideList = !plain && showCompanion;
+
+  const backdrop = !viewport.zen && supportsStageBackdrop();
+  const splitResults = !viewport.zen && stageWidth >= 72;
+  const shownOption = details?.option ?? (onHome ? homeOption : settledOption);
+  // SAFETY: options carry a SearchResult or a test double of one; every field is optional.
+  const shownValue = shownOption?.value as Partial<SearchResult> | undefined;
+  const stageArtwork = useStageArtwork(
+    backdrop && onStage && shownOption
+      ? {
+          titleId: shownValue?.id,
+          titleType:
+            mode === "youtube" || shownValue?.type === undefined ? undefined : shownValue.type,
+          backdropUrl: shownValue?.artwork?.backdropUrl,
+          posterUrl: shownOption.previewImageUrl,
+          externalIds: shownValue?.externalIds,
+          isAnime: shownValue?.isAnime ?? mode === "anime",
+        }
+      : undefined,
+    { online: !offlineMode.active },
+  );
+  // Beside the words only where it cannot go behind them.
+  const sidePosterRows =
+    calendarSurface && !details ? PREVIEW_POSTER_ROWS : stageRows >= 30 ? 14 : 10;
+  const sidePosterUrl =
+    onHome && !details ? undefined : (shownOption?.previewImageUrl ?? undefined);
+  const showSidePoster =
+    Boolean(sidePosterUrl) &&
+    (calendarSurface && !details ? showCompanion : !backdrop && splitResults);
   const {
     poster,
     posterState: posterPreviewState,
     spinner: posterSpinner,
-  } = usePosterPreview(settledOption?.previewImageUrl ?? undefined, {
-    rows: PREVIEW_POSTER_ROWS,
-    cols: Math.max(14, Math.min(20, previewWidth - 6)),
-    enabled: Boolean(settledOption?.previewImageUrl),
+  } = usePosterPreview(sidePosterUrl, {
+    rows: sidePosterRows,
+    cols: Math.round(sidePosterRows * 1.4),
+    enabled: showSidePoster,
     // `settledOption` already absorbs the rapid-navigation burst, so the poster
     // hook only needs a tiny guard rather than re-debouncing on top of it.
     debounceMs: 16,
@@ -1310,12 +1435,10 @@ export function BrowseShell<T>({
       { cols: Math.max(14, Math.min(20, previewWidth - 6)), variant: "detail" },
     );
   }, [displayOptions, boundedSelectedIndex, previewWidth]);
-  const previewRailModel = isCalendarView
-    ? buildCalendarPreviewRailModel(
-        settledOption as BrowseShellOption<SearchResult> | undefined,
-        mappedPosterState,
-      )
-    : buildPreviewRailModelFromBrowseOption(settledOption, mappedPosterState);
+  const previewRailModel = buildCalendarPreviewRailModel(
+    settledOption as BrowseShellOption<SearchResult> | undefined,
+    mappedPosterState,
+  );
   const showPreviewRail =
     showCompanion &&
     viewport.previewRail &&
@@ -1326,42 +1449,41 @@ export function BrowseShell<T>({
     displayCount: displayOptions.length,
     totalCount: options.length,
   });
-  const calendarSurfaceActive =
-    isCalendarView ||
-    resultSubtitle.toLowerCase().includes("schedule") ||
-    emptyMessage.toLowerCase().includes("schedule");
   const calendarRouteLoadingModel = buildCalendarLoadingState(calendarRouteKind === "retrying");
   const calendarEmptyModeLabel =
     calendarTypeTab === "All" ? "calendar" : calendarTypeTab.toLowerCase();
-  const suggestionMaxRows = Math.max(7, Math.min(12, viewport.rows - 20));
-  const browseChromeRows = getBrowseChromeRows({
-    hasResultSubtitle:
-      !ultraCompact &&
-      (!denseInput || Boolean(startupPicks)) &&
-      Boolean(resultStatus.primary || resultStatus.secondary),
-    hasFilterBar: showResultFilterBar,
-    hasFilterBadges: activeFilterBadges.length > 0 && !ultraCompact,
-    hasCalendarChrome:
-      isCalendarView && calendarRouteKind !== "error" && calendarDays.length > 0 && !ultraCompact,
-    hasContextStrip: Boolean(activeOverlay || (queryDirty && displayOptions.length > 0)),
-    hasQueryDirtyHint:
-      queryDirty && displayOptions.length > 0 && !ultraCompact && !commandMode && !isCalendarView,
-    commandMode,
-    // The band occupies real rows between the field and the divider — the
-    // results window must shrink or rows bleed into the footer.
-    suggestionBandRows:
-      suggestionBandVisible && suggestionBandModel.rows.length > 0
-        ? getSuggestionBandRowCount(suggestionBandModel, boundedSuggestionIndex, suggestionMaxRows)
-        : 0,
-    denseInput,
-  });
-  const maxVisible = getBrowseListMaxVisible(
-    viewport.rows,
-    browseChromeRows,
-    ROOT_CHROME_ROWS,
-    TRANSIENT_ROW_SLOTS,
-    denseInput ? "dense" : "normal",
-  );
+  const suggestionMaxRows = Math.max(5, Math.min(10, viewport.rows - 14));
+  const suggestionRows = suggestionBandVisible
+    ? getSuggestionBandRowCount(suggestionBandModel, suggestionMaxRows)
+    : 0;
+  const chipsShown = structuredFilterChips.length > 0;
+  // Search line, lanes, the gaps around the body, and the key row.
+  const stageBodyRows =
+    stageRows -
+    5 -
+    (stageRows >= 20 ? 1 : 0) -
+    (showResultFilterBar ? 1 : 0) -
+    (chipsShown ? 1 : 0) -
+    searchWarnings.length -
+    suggestionRows;
+  const maxVisible = calendarSurface
+    ? getBrowseListMaxVisible(
+        viewport.rows,
+        getBrowseChromeRows({
+          hasResultSubtitle: !denseInput && Boolean(resultStatus.primary),
+          hasFilterBar: false,
+          hasFilterBadges: false,
+          hasCalendarChrome: calendarRouteKind !== "error" && calendarDays.length > 0,
+          hasContextStrip: false,
+          hasQueryDirtyHint: false,
+          commandMode,
+          denseInput,
+        }),
+        ROOT_CHROME_ROWS,
+        TRANSIENT_ROW_SLOTS,
+        denseInput ? "dense" : "normal",
+      )
+    : Math.max(1, Math.floor((stageBodyRows - 1) / resultRowHeight(stageBodyRows)));
   // The card follows the selected row at once; enriched details arrive when the
   // selection settles. Rendering only the settled data flashed "No selection"
   // over a row that was plainly selected.
@@ -1414,11 +1536,45 @@ export function BrowseShell<T>({
     focusZoneContextRef.current = {
       hasResults: displayOptions.length > 0,
       hasFilterBar: showResultFilterBar,
-      canFocusIdle: canFocusIdleRows,
     };
     calendarWindowStartRef.current = calendarWindow.start;
   });
   const visibleCalendarRows = calendarRenderRows.slice(calendarWindow.start, calendarWindow.end);
+
+  const homePosters = !viewport.zen && homeUsesPosters(shelves, stageRows - 5);
+  /** Arrow keys on home. False hands the key on: ↑ from the top is search history. */
+  const moveHome = (key: {
+    readonly upArrow: boolean;
+    readonly downArrow: boolean;
+    readonly leftArrow: boolean;
+    readonly rightArrow: boolean;
+  }): boolean => {
+    const count = shelves[homeAt.shelf]?.cards.length ?? 0;
+    if (count === 0) return false;
+    const toShelf = (shelf: number, card = 0) => {
+      setHomePosition(clampHomePosition(shelves, { shelf, card }));
+      return true;
+    };
+    const toCard = (card: number) => toShelf(homeAt.shelf, card);
+    if (homePosters) {
+      if (key.leftArrow) return toCard(homeAt.card - 1);
+      if (key.rightArrow) return toCard(homeAt.card + 1);
+      if (key.downArrow)
+        return toShelf(homeAt.shelf + 1, homeAt.shelf + 1 < shelves.length ? 0 : homeAt.card);
+      if (key.upArrow && homeAt.shelf > 0) return toShelf(homeAt.shelf - 1);
+      return false;
+    }
+    // Cards stacked as rows: up and down walk them, and cross to the next shelf.
+    if (key.leftArrow) return homeAt.shelf > 0 ? toShelf(homeAt.shelf - 1) : true;
+    if (key.rightArrow) return homeAt.shelf + 1 < shelves.length ? toShelf(homeAt.shelf + 1) : true;
+    if (key.downArrow) {
+      if (homeAt.card + 1 < count) return toCard(homeAt.card + 1);
+      return homeAt.shelf + 1 < shelves.length ? toShelf(homeAt.shelf + 1) : true;
+    }
+    if (key.upArrow && homeAt.card > 0) return toCard(homeAt.card - 1);
+    if (key.upArrow && homeAt.shelf > 0) return toShelf(homeAt.shelf - 1, Number.MAX_SAFE_INTEGER);
+    return false;
+  };
 
   function activateBrowsePalette(index: number) {
     const submittedInput = commandEditor.getValue();
@@ -1436,8 +1592,16 @@ export function BrowseShell<T>({
     if (row?.kind === "command" && row.command.enabled) {
       setCommandMode(false);
       onPaletteCommand?.(row.command.id);
-      const action = toShellAction(row.command.id);
       setCommandInput("");
+      if (
+        isRowCommand(row.command.id) &&
+        focusOption &&
+        runRowCommand(row.command.id, focusOption)
+      ) {
+        return;
+      }
+      if (details) closeDetails();
+      const action = toShellAction(row.command.id);
       if (!handleLocalAction(action)) {
         onResolve(action);
       }
@@ -1452,10 +1616,26 @@ export function BrowseShell<T>({
       setCommandMode(false);
       setCommandInput("");
       setHighlightedCommandIndex(0);
+      if (details) closeDetails();
       setQuery(row.query);
       void runSearch(row.query);
     }
   }
+
+  // The burst typed since the list last painted. A fast typist, or a paste,
+  // lands several keys before focus has moved to the search box.
+  const typedBeforePaint = useRef("");
+  useEffect(() => {
+    typedBeforePaint.current = "";
+  });
+  const startTyping = (text: string) => {
+    typedBeforePaint.current += text;
+    clearResults();
+    setFocusZone("query");
+    updateQuery(typedBeforePaint.current);
+  };
+  /** The calendar moves its cursor ahead of React during a burst of arrows. */
+  const calendarTarget = () => calendarKeyboardCursorRef.current.option ?? selectedOption;
 
   useInput((input, key) => {
     priorPointerSelection.current = null;
@@ -1463,87 +1643,6 @@ export function BrowseShell<T>({
     recordKeystroke("browse", key.upArrow ? "up" : key.downArrow ? "down" : input);
     if ((input === "c" && key.ctrl) || input === "\x03") {
       requestAppShutdown({ reason: "SIGINT", exitCode: 130 });
-    }
-
-    if (activeOverlay) {
-      if (input === "/") return;
-
-      // `z` undoes the action named on the strip — sheet keys (w/q/d above)
-      // are journaled, so undo works with the details sheet open too.
-      if (input === "z" && !key.ctrl && !key.meta && onUndo) {
-        onUndo();
-        return;
-      }
-
-      if (key.escape) {
-        closeOverlay();
-        return;
-      }
-
-      if (key.return && activeOverlay.type === "details") {
-        const value = resolveDetailsOverlaySubmitValue({
-          detailsOpen: true,
-          searchReady: searchState === "ready",
-          selectedOption,
-        });
-        if (value !== null) {
-          onSubmit(value);
-        }
-        return;
-      }
-
-      if (activeOverlay.type === "details" && activeOverlay.sheet) {
-        if (input.toLowerCase() === "s") {
-          setActiveOverlay((current) =>
-            current && current.type === "details"
-              ? { ...current, seasonsExpanded: !current.seasonsExpanded }
-              : current,
-          );
-          return;
-        }
-        if (input.toLowerCase() === "t" && activeOverlay.sheet.trailerUrl) {
-          onPlayTrailer?.(activeOverlay.sheet.trailerUrl);
-          return;
-        }
-        if (input.toLowerCase() === "l" && activeOverlay.sheet.links.items[0]) {
-          onOpenLink?.(activeOverlay.sheet.links.items[0].url);
-          return;
-        }
-        // Actions advertised in the sheet footer, dispatched against the highlighted row.
-        if (input.toLowerCase() === "w" && selectedOption && onWatchlistSelected) {
-          runMutationWithFeedback(
-            () => onWatchlistSelected(selectedOption.value),
-            `Watchlisted ${selectedOption.label}`,
-            "Could not watchlist",
-          );
-          return;
-        }
-        if (input.toLowerCase() === "q" && selectedOption && onQueueSelected) {
-          runMutationWithFeedback(
-            () => onQueueSelected(selectedOption.value),
-            `Queued ${selectedOption.label}`,
-            "Could not queue",
-            "queued",
-          );
-          return;
-        }
-        if (input.toLowerCase() === "d" && selectedOption && searchState === "ready") {
-          onResolve("download", selectedOption.value);
-          return;
-        }
-      }
-
-      if (activeOverlay.type === "episode-picker") return;
-
-      if ("lines" in activeOverlay && (key.upArrow || key.downArrow) && !activeOverlay.loading) {
-        if (activeOverlay.lines.length === 0) return;
-        const maxScroll = Math.max(0, activeOverlay.lines.length - 1);
-        const nextScroll = key.upArrow
-          ? Math.max(0, (activeOverlay.scrollIndex ?? 0) - 1)
-          : Math.min(maxScroll, (activeOverlay.scrollIndex ?? 0) + 1);
-        setActiveOverlay({ ...activeOverlay, scrollIndex: nextScroll });
-      }
-      return;
     }
 
     if (commandMode || commandModeRef.current) {
@@ -1609,11 +1708,46 @@ export function BrowseShell<T>({
       return;
     }
 
-    if (
-      shouldSuppressBrowseLetterHotkeys({ commandMode: false, focusZone }) &&
-      isBareBrowseLetterHotkey(input, key) &&
-      !isReservedBrowseSurfaceChord(input, key)
-    ) {
+    if (input === "z" && key.ctrl) {
+      onUndo?.();
+      return;
+    }
+
+    if (details) {
+      if (key.escape) {
+        closeDetails();
+        return;
+      }
+      if (key.return) {
+        runDetailsAction(detailActions[details.action]);
+        return;
+      }
+      if (key.leftArrow || key.rightArrow || key.tab) {
+        const step = key.leftArrow || (key.tab && key.shift) ? -1 : 1;
+        const count = Math.max(1, detailActions.length);
+        setDetails({ ...details, action: (details.action + step + count) % count });
+        return;
+      }
+      if (isTypedCharacter(input, key) && input !== " ") {
+        closeDetails();
+        startTyping(input);
+      }
+      return;
+    }
+
+    // Letters search from anywhere. The search box takes them itself while it
+    // has focus; from a list they start a new search.
+    if (listFocused && isTypedCharacter(input, key)) {
+      if (input === " " && typedBeforePaint.current === "") {
+        openDetails(isCalendarView ? calendarTarget() : focusOption);
+        return;
+      }
+      startTyping(input);
+      return;
+    }
+    if (listFocused && (key.backspace || key.delete) && query.length > 0) {
+      setFocusZone("query");
+      updateQuery(query.slice(0, -1));
       return;
     }
 
@@ -1646,7 +1780,7 @@ export function BrowseShell<T>({
         ((input === "o" && key.ctrl) || input === "\x0f" || (key.return && key.shift)) &&
         highlightedSuggestion?.suggestion.value !== undefined
       ) {
-        openDetailsOverlay({
+        openDetails({
           value: highlightedSuggestion.suggestion.value,
           label: highlightedSuggestion.suggestion.title,
           detail: highlightedSuggestion.suggestion.meta,
@@ -1672,83 +1806,6 @@ export function BrowseShell<T>({
       }
     }
 
-    // `z` claims the live undo entry on non-typing browse surfaces — the
-    // suppression check above already returned while a text zone has focus.
-    if (input === "z" && !key.ctrl && !key.meta && onUndo) {
-      onUndo();
-      return;
-    }
-
-    if (!commandMode && !resultFilterFocused && !filterModeOpen && listFocused) {
-      const listBinding = resolveKeybinding(["browse"], input, key);
-      if (listBinding?.id === "help") {
-        onResolve("help");
-        return;
-      }
-    }
-
-    if (!commandMode && listFocused) {
-      const listBinding = resolveKeybinding(["browse"], input, key);
-      const listEffect = listBinding ? resolveBrowseBindingEffect(listBinding) : null;
-      if (listEffect?.kind === "open-up-next") {
-        onResolve("up-next");
-        return;
-      }
-      if (
-        listEffect &&
-        (listEffect.kind === "add-to-up-next" ||
-          listEffect.kind === "add-to-watchlist" ||
-          listEffect.kind === "toggle-favorite" ||
-          listEffect.kind === "follow") &&
-        selectedOption &&
-        displayOptions.length > 0 &&
-        !queryDirty &&
-        searchState === "ready"
-      ) {
-        if (listEffect.kind === "add-to-up-next" && onQueueSelected) {
-          runMutationWithFeedback(
-            () => onQueueSelected(selectedOption.value),
-            `Added ${selectedOption.label} to Up Next`,
-            "Could not queue",
-            "queued",
-          );
-          return;
-        }
-        if (listEffect.kind === "toggle-favorite" && onFavoriteSelected) {
-          runMutationWithFeedback(
-            async () => {
-              // The handler reports which way the toggle went and whether a
-              // tracker can carry it; a fixed string here could only guess.
-              const note = await onFavoriteSelected(selectedOption.value);
-              // `isFavorite` reads through to the list on render, so the mark
-              // only appears once something asks for a new frame.
-              setFavoriteTick((tick) => tick + 1);
-              return note;
-            },
-            `Updated favourites for ${selectedOption.label}`,
-            "Could not update favourites",
-          );
-          return;
-        }
-        if (listEffect.kind === "add-to-watchlist" && onWatchlistSelected) {
-          runMutationWithFeedback(
-            () => onWatchlistSelected(selectedOption.value),
-            `Watchlisted ${selectedOption.label}`,
-            "Could not watchlist",
-          );
-          return;
-        }
-        if (listEffect.kind === "follow" && onFollowSelected) {
-          runMutationWithFeedback(
-            () => onFollowSelected(selectedOption.value),
-            `Following ${selectedOption.label}`,
-            "Could not follow",
-          );
-          return;
-        }
-      }
-    }
-
     if ((input === "f" && key.ctrl) || input === "\x06") {
       handleLocalAction("narrow-results");
       return;
@@ -1757,13 +1814,11 @@ export function BrowseShell<T>({
     // ── Results-zone bindings (list focused = non-text state) ──
     // Plain Enter plays the highlighted row; these never fire while the query
     // field is focused, so typing in search is never hijacked.
-    const inputSelectedOption = isCalendarView
-      ? (calendarKeyboardCursorRef.current.option ?? selectedOption)
-      : selectedOption;
+    const inputSelectedOption = isCalendarView ? calendarTarget() : selectedOption;
     if (listFocused && key.return && !key.shift && inputSelectedOption && searchState === "ready") {
       if (isCalendarView) {
         if (shouldOpenCalendarDetailsInsteadOfPlay(inputSelectedOption, calendarNow)) {
-          openDetailsOverlay();
+          openDetails(inputSelectedOption);
           return;
         }
       }
@@ -1771,20 +1826,14 @@ export function BrowseShell<T>({
       return;
     }
 
-    // Details: Ctrl+O is the terminal-portable trigger that works in BOTH the
-    // query and results zones. Shift+Enter is unreliable (most terminals never
-    // deliver it), and bare `i` would type into the query box — so `i` only fires
-    // once the results list owns focus. All three open the same overlay.
-    if ((input === "o" && key.ctrl) || input === "\x0f") {
-      if (selectedOption && searchState === "ready") openDetailsOverlay();
-      return;
-    }
-    if (key.return && key.shift && selectedOption && searchState === "ready") {
-      openDetailsOverlay();
-      return;
-    }
-    if (listFocused && input.toLowerCase() === "i" && selectedOption && searchState === "ready") {
-      openDetailsOverlay();
+    // Ctrl+O reaches details from the search box too, where → moves the caret.
+    if (
+      (input === "o" && key.ctrl) ||
+      input === "\x0f" ||
+      (key.return && key.shift) ||
+      (listFocused && !isCalendarView && key.rightArrow)
+    ) {
+      openDetails(isCalendarView ? calendarTarget() : focusOption, onHome ? homeCard : undefined);
       return;
     }
 
@@ -1793,57 +1842,10 @@ export function BrowseShell<T>({
       return;
     }
 
-    // Download: Ctrl+D anywhere, or bare `d` in the results zone.
-    if (
-      (input === "d" && key.ctrl) ||
-      input === "\x04" ||
-      (listFocused && input.toLowerCase() === "d")
-    ) {
-      if (selectedOption && displayOptions.length > 0 && !queryDirty && searchState === "ready") {
-        onResolve("download", selectedOption.value);
-      }
+    if ((input === "d" && key.ctrl) || input === "\x04") {
+      if (focusOption && (onHome || !queryDirty)) onResolve("download", focusOption.value);
       return;
     }
-
-    // Menu only when list/idle owns focus — never from the search box.
-    // Query zone must stay a clean text field (no m / Shift+M chords).
-    // Never Ctrl+M — that is Enter in a TTY.
-    const idleMenuRow = idleReturnLoopModel?.rows[idleSelectedIndex];
-    const idleMenuTitleReady =
-      idleFocused &&
-      ((idleMenuRow?.id === "continue" && Boolean(activeIdleContext?.continueWatching?.titleId)) ||
-        (idleMenuRow?.id === "playlist-next" && Boolean(activeIdleContext?.playlistNext?.titleId)));
-    const resultsMenuReady =
-      listFocused &&
-      Boolean(selectedOption) &&
-      displayOptions.length > 0 &&
-      !queryDirty &&
-      searchState === "ready";
-    if (
-      (listFocused || idleFocused) &&
-      input.toLowerCase() === "m" &&
-      !key.ctrl &&
-      !key.meta &&
-      (resultsMenuReady || idleMenuTitleReady)
-    ) {
-      // Pass the highlighted result so SearchPhase can open the same starting-point
-      // flow as Enter (not the sparse title-control hub with stale session title).
-      onResolve("menu", resultsMenuReady ? selectedOption?.value : undefined);
-      return;
-    }
-
-    if (listFocused && input.toLowerCase() === "n" && key.shift) {
-      onResolve("notifications");
-      return;
-    }
-
-    const canFocusContinueInInput = canFocusIdleRows;
-
-    const resolveFocusedIdleAction = (): ShellAction | null => {
-      const row = idleReturnLoopModel?.rows[idleSelectedIndex];
-      if (!row?.actionable) return null;
-      return resolveIdleRowAction(row.id, activeIdleContext);
-    };
 
     // Calendar: Tab / Shift+Tab cycle the type tabs (All · Anime · TV · Movies ·
     // Tracked). Mode toggle is unavailable while browsing the schedule.
@@ -1914,8 +1916,9 @@ export function BrowseShell<T>({
         return;
       }
 
-      if (listFocused || idleFocused) {
-        dispatchFocusZone({ type: "escape" });
+      if (options.length > 0 || searchState !== "idle") {
+        clearResults();
+        updateQuery("");
         return;
       }
 
@@ -1928,33 +1931,16 @@ export function BrowseShell<T>({
       return;
     }
 
-    if (key.return && idleFocused && canFocusContinueInInput) {
-      const action = resolveFocusedIdleAction();
-      if (action) {
-        onResolve(action);
+    if (onHome && queryRef.current.length === 0) {
+      if (key.return && homeCard) {
+        runHomeCard(homeCard);
         return;
       }
-    }
-
-    if (key.downArrow && idleFocused && idleReturnLoopModel) {
-      const lastIndex = idleReturnLoopModel.rows.length - 1;
-      if (idleSelectedIndex >= lastIndex) {
-        // Circle back to search — same exit as ↑ on the first row / Esc.
-        setIdleSelectedIndex(0);
-        dispatchFocusZone({ type: "focus-query" });
+      if (input === " ") {
+        openDetails(homeOption, homeCard);
         return;
       }
-      setIdleSelectedIndex((current) => Math.min(current + 1, lastIndex));
-      return;
-    }
-
-    if (key.upArrow && idleFocused) {
-      if (idleSelectedIndex > 0) {
-        setIdleSelectedIndex((current) => Math.max(0, current - 1));
-        return;
-      }
-      dispatchFocusZone({ type: "escape" });
-      return;
+      if (moveHome(key)) return;
     }
 
     if (key.downArrow && displayOptions.length > 0) {
@@ -2009,10 +1995,6 @@ export function BrowseShell<T>({
     }
 
     if (key.downArrow && options.length === 0) {
-      if (canFocusContinueInInput && historyIndex === -1) {
-        dispatchFocusZone({ type: "focus-idle" });
-        return;
-      }
       if (historyIndex <= 0) {
         setHistoryIndex(-1);
         setQuery(draftQuery);
@@ -2024,47 +2006,38 @@ export function BrowseShell<T>({
       setQuery(history[nextIndex] ?? "");
       return;
     }
-
-    if (idleFocused) {
-      dispatchFocusZone({ type: "blur-idle" });
-    }
   });
 
-  const footerModel = buildBrowseFooterModel({
-    detailsOpen: activeOverlay?.type === "details",
-    detailsCapabilities: {
-      play: Boolean(selectedOption && searchState === "ready"),
-      queue: Boolean(selectedOption && onQueueSelected),
-      watchlist: Boolean(selectedOption && onWatchlistSelected),
-      download: Boolean(selectedOption && searchState === "ready"),
-    },
-    calendarError: calendarRouteKind === "error",
-    listFocused,
-    idleFocused,
-    idleRowCanOpenMenu:
-      idleReturnLoopModel?.rows[idleSelectedIndex]?.id === "continue" ||
-      idleReturnLoopModel?.rows[idleSelectedIndex]?.id === "playlist-next",
-    canFocusIdleRows,
-    optionCount: options.length,
-    queryDirty,
-    searchState,
-    commands,
-    hasDiscovery: Boolean(onLoadDiscovery),
-    hasQueueHandler: Boolean(onQueueSelected),
-    hasWatchlistHandler: Boolean(onWatchlistSelected),
-    hasFavoriteHandler: Boolean(onFavoriteSelected),
-    hasFollowHandler: Boolean(onFollowSelected),
-    isCalendarView,
-    query,
-    resultSubtitle,
-    emptyMessage,
-    mouseHint: Boolean(
-      mouseEnabled && pointerActive && !isCalendarView && displayOptions.length > 0,
-    ),
-    mode: effectiveFooterMode,
-    terminalWidth: viewport.columns,
-    maxVisible: viewport.breakpoint === "narrow" ? 3 : 5,
-  });
+  const suggesting = suggestionRows > 0;
+  const noMatch =
+    searchState === "ready" && displayOptions.length === 0 && lastSearchedQuery.length > 0;
+  const stage: BrowseStage = details
+    ? {
+        kind: "details",
+        action: detailActions[details.action]?.label,
+        choices: detailActions.length,
+      }
+    : calendarSurface
+      ? {
+          kind: "calendar",
+          failed: calendarRouteKind === "error" || searchState === "error",
+          rows: displayOptions.length > 0,
+        }
+      : resultFilterFocused
+        ? { kind: "narrow" }
+        : onHome
+          ? { kind: "home", verb: homeCard?.verb, details: homeOption !== undefined }
+          : searchState === "loading"
+            ? { kind: "loading" }
+            : listFocused
+              ? { kind: "results" }
+              : suggesting || queryDirty || searchState === "idle"
+                ? { kind: "typing", suggesting, results: displayOptions.length > 0 }
+                : searchState === "error"
+                  ? { kind: "failed" }
+                  : noMatch
+                    ? { kind: "no-results" }
+                    : { kind: "typing", suggesting, results: displayOptions.length > 0 };
 
   if (viewport.breakpoint === "blocked") {
     return (
@@ -2078,34 +2051,450 @@ export function BrowseShell<T>({
     );
   }
 
-  return (
-    <Box flexDirection="column" flexGrow={1}>
+  const palettePanel = commandMode ? (
+    <CommandPalette
+      pointer={{
+        select: setHighlightedCommandIndex,
+        activate: activateBrowsePalette,
+        close: () => {
+          setCommandMode(false);
+          setHighlightedCommandIndex(0);
+        },
+      }}
+      input={commandInput}
+      cursor={commandEditor.cursor}
+      commands={commands}
+      highlightedIndex={highlightedCommandIndex}
+      catalogSearch
+      catalogSearchOffline={offlineMode.active}
+      titleMatches={titleMatches}
+      maxVisible={
+        onStage
+          ? Math.max(3, Math.min(18, stageRows - 12))
+          : getBrowseCommandPaletteMaxVisible(viewport.rows, false, false)
+      }
+      width={innerWidth}
+    />
+  ) : null;
+  const feedback = actionFeedback ? (
+    <Text color={palette.ok}>{plain ? actionFeedback : `✓ ${actionFeedback}`}</Text>
+  ) : null;
+  const keyRow = commandMode ? null : (
+    <StageKeyRow
+      keys={browseStageKeys(stage, mode)}
+      width={innerWidth}
+      active={!rootContentSuspended}
+    />
+  );
+
+  if (!onStage) {
+    return (
       <Box flexDirection="column" flexGrow={1}>
-        {/* Brand · destination · provider · mode · size live in the single
-            AppHeader above — it also owns the global "searching" activity
-            indicator, so no duplicate spinner is rendered here. */}
-        {!activeOverlay &&
-        !ultraCompact &&
-        (!denseInput || Boolean(startupPicks)) &&
-        (resultStatus.primary || resultStatus.secondary) ? (
-          <Box justifyContent="space-between">
-            {resultStatus.primary ? (
-              <Text color={palette.muted}>{resultStatus.primary}</Text>
-            ) : (
-              <Box />
-            )}
-            {resultStatus.secondary ? (
-              <Text color={palette.muted}>{resultStatus.secondary}</Text>
-            ) : null}
-          </Box>
-        ) : null}
-        {showResultFilterBar ? (
-          <Box flexDirection="column" marginTop={1}>
-            <Text color={palette.accent}>›› filter mode on</Text>
-            <Text color={palette.dim} dimColor>
-              {"   narrows loaded results only · Esc closes · use main search for provider filters"}
-            </Text>
+        <Box flexDirection="column" flexGrow={1}>
+          {calendarRouteKind !== "error" && calendarDays.length > 0 ? (
+            <Box flexDirection="column">
+              <CalendarTypeTabs
+                activeTab={calendarTypeTab}
+                compact={compact}
+                maxWidth={listWidth}
+                dense={denseChrome}
+                onSelect={pointerActive ? calendarCursor.selectType : undefined}
+              />
+              <CalendarDayStrip
+                days={calendarDays}
+                selectedDayKey={calendarDayFilter}
+                narrow={viewport.breakpoint === "narrow"}
+                maxWidth={listWidth}
+                dense={denseChrome}
+                onSelect={pointerActive ? calendarCursor.selectDay : undefined}
+              />
+            </Box>
+          ) : null}
+          {calendarRoutePending ? (
+            <Box marginTop={2} flexGrow={1} flexDirection="column">
+              <SakuraLoader
+                label={calendarRouteLoadingModel.title}
+                sublabel={calendarRouteLoadingModel.detail}
+                active={!rootContentSuspended}
+              />
+            </Box>
+          ) : calendarRouteState.state.kind === "error" ? (
+            <CalendarScheduleStatus
+              model={buildCalendarErrorState(calendarRouteState.state.message)}
+              width={Math.min(innerWidth, 72)}
+            />
+          ) : displayOptions.length > 0 ? (
+            <Box
+              flexDirection={companionBesideList ? "row" : "column"}
+              marginTop={1}
+              justifyContent="space-between"
+              flexGrow={1}
+            >
+              <Box flexDirection="column" width={companionBesideList ? listWidth : undefined}>
+                {plain ? (
+                  <Text color={palette.muted}>
+                    {`Schedule, ${boundedSelectedIndex + 1} of ${displayOptions.length}`}
+                  </Text>
+                ) : null}
+                {calendarWindow.start > 0 ? (
+                  <Text color={palette.muted}>{plain ? "More above" : "  ▲"}</Text>
+                ) : null}
+                {visibleCalendarRows.map((row) => {
+                  const selected = row.optionIndex === boundedSelectedIndex;
+                  return (
+                    <CalendarScheduleRow
+                      key={`${row.option.label}-${row.optionIndex}-${row.timeLabel}`}
+                      option={row.option}
+                      selected={selected}
+                      rowWidth={rowWidth}
+                      timeLabel={row.timeLabel}
+                      episodeCode={row.episodeCode}
+                      statusLabel={row.statusLabel}
+                      statusColor={row.statusColor}
+                      statusDim={row.statusDim}
+                      statusGlyph={row.statusGlyph}
+                      showDayHeader={row.showDayHeader}
+                      dayHeaderLabel={row.dayHeaderLabel}
+                      weekTag={row.weekTag}
+                      showForYouHeader={false}
+                      showForYouHeaderOnce={row.showForYouHeaderOnce}
+                      isNew={row.isNew}
+                      tracked={row.tracked}
+                      optionIndex={row.optionIndex}
+                      pointer={pointerActive ? calendarCursor : undefined}
+                    />
+                  );
+                })}
+                {calendarWindow.end < calendarRenderRows.length ? (
+                  <Text color={palette.muted}>{plain ? "More below" : "  ▼"}</Text>
+                ) : null}
+              </Box>
+              {/* Companion pane */}
+              {showCompanion ? (
+                <Box
+                  // Stable key: a selection-derived key here force-UNMOUNTED and
+                  // remounted the whole preview pane (PreviewRail + poster + details)
+                  // on every ↑/↓, synchronously on the keypress path — a primary
+                  // cause of calendar nav feeling like it "registers late". The pane
+                  // is now reconciled (cheap, memoized) and the poster hook clears
+                  // stale images on fetch, so no remount is needed for correctness.
+                  key="browse-companion"
+                  marginLeft={companionBesideList ? 2 : 0}
+                  marginTop={companionBesideList ? 0 : 1}
+                  flexDirection="column"
+                  width={previewWidth}
+                >
+                  {showPreviewRail && previewRailModel ? (
+                    <PreviewRail
+                      model={previewRailModel}
+                      width={previewWidth}
+                      // While navigating, suppress framebuffer-heavy text and sixel.
+                      // Sixel is out-of-band, but unlike Kitty it has no independent
+                      // delete command; unmounting hands its stale rectangle back to
+                      // the overlay manager immediately. reserveRows keeps the slot
+                      // stable while the settled poster replaces it.
+                      poster={
+                        navigating && suppressPosterWhileNavigating(poster) ? undefined : poster
+                      }
+                      reserveRows={PREVIEW_POSTER_ROWS}
+                    />
+                  ) : (
+                    <DetailsSheetUI
+                      data={companionView}
+                      lines={buildDetailsSheetLines(selectedOption, companionView.secondary)}
+                      width={previewWidth}
+                      scrollIndex={0}
+                      maxVisibleLines={viewport.breakpoint === "wide" ? 14 : 10}
+                    />
+                  )}
+                </Box>
+              ) : null}
+            </Box>
+          ) : searchState === "error" && errorMessage ? (
+            <CalendarScheduleStatus
+              model={buildCalendarErrorState(errorMessage)}
+              width={Math.min(innerWidth, 72)}
+            />
+          ) : (
+            <CalendarScheduleStatus
+              model={
+                searchState === "loading"
+                  ? buildCalendarLoadingState()
+                  : buildCalendarEmptyState(calendarEmptyModeLabel)
+              }
+              width={Math.min(innerWidth, 72)}
+            />
+          )}
+        </Box>
+        {palettePanel}
+        {feedback}
+        {keyRow}
+      </Box>
+    );
+  }
+
+  const sidePoster =
+    !showSidePoster || (navigating && suppressPosterWhileNavigating(poster)) ? undefined : poster;
+  const lanes = (
+    <Box marginTop={stageRows >= 20 ? 1 : 0} justifyContent="space-between" flexShrink={0}>
+      <StageTabs
+        tabs={LANES}
+        selected={mode}
+        active={pointerActive}
+        onSelect={(lane) => {
+          const picked = LANES.find((candidate) => candidate.id === lane);
+          if (picked && picked.id !== mode) onResolve(`${picked.id}-mode`);
+        }}
+      />
+      {resultStatus.primary && stageWidth >= 72 ? (
+        <Text color={palette.muted} wrap="truncate">
+          {truncateLine(
+            [resultStatus.primary, resultStatus.secondary].filter(Boolean).join(", "),
+            stageWidth - 44,
+          )}
+        </Text>
+      ) : null}
+    </Box>
+  );
+
+  const stageBody = commandMode ? (
+    palettePanel
+  ) : details ? (
+    <StageDetails
+      sheet={details.sheet}
+      actions={detailActions}
+      selected={details.action}
+      width={stageWidth}
+      rows={stageRows - 3}
+      poster={sidePoster}
+      active={!rootContentSuspended}
+      onRun={(index) => {
+        setDetails({ ...details, action: index });
+        runDetailsAction(detailActions[index]);
+      }}
+    />
+  ) : onHome ? (
+    <>
+      <StageHome
+        shelves={shelves}
+        position={homeAt}
+        width={stageWidth}
+        rows={stageRows - 5}
+        posters={homePosters}
+        active={pointerActive}
+        onSelect={setHomePosition}
+        onRun={runHomeCard}
+      />
+      {shelves.length === 0 ? (
+        <CompanionHost
+          moment={momentForBrowseEmpty({
+            kind: "empty",
+            hasArtwork: idleContextStatus === "loading",
+            cramped: denseChrome,
+            mode: companionMode(),
+          })}
+          rows={4}
+        />
+      ) : null}
+      {showIdleLoadingHint ? <Text color={palette.muted}>Loading your titles…</Text> : null}
+      {idleContextStatus === "error" ? (
+        <Text color={palette.warn}>Could not read your history. Search still works.</Text>
+      ) : null}
+    </>
+  ) : searchState === "loading" ? (
+    <firstRun.BrowseLoadingBlock
+      message={emptyMessage}
+      coldStart={coldStart}
+      width={stageWidth}
+      rows={viewport.rows}
+    />
+  ) : displayOptions.length > 0 ? (
+    <Box ref={resultsMouseRef} flexDirection="column" flexGrow={1}>
+      <StageResults
+        options={visibleOptions}
+        first={windowStart}
+        selectedIndex={boundedSelectedIndex}
+        total={displayOptions.length}
+        listFocused={listFocused}
+        width={stageWidth}
+        rows={stageBodyRows}
+        split={splitResults}
+        poster={sidePoster}
+        synopsis={settledOption?.previewBody}
+        active={pointerActive}
+        isFavorite={isFavorite}
+        onWheel={scrollResults}
+        onRowHover={(index) => {
+          if (index === boundedSelectedIndex && listFocused) return;
+          pointAtRow(index);
+        }}
+        onRowClick={(index) => {
+          const option = displayOptions[index];
+          const prior = priorPointerSelection.current;
+          if (!option) return;
+          if (listFocused && prior?.index === index && prior.value === option.value) {
+            priorPointerSelection.current = null;
+            if (searchState === "ready") onSubmit(option.value);
+            return;
+          }
+          pointAtRow(index);
+        }}
+      />
+    </Box>
+  ) : searchState === "error" ? (
+    <Box flexDirection="column">
+      <Text bold color={palette.text}>
+        Search failed
+      </Text>
+      <Text color={palette.dangerText}>
+        {sanitizeTerminalText(errorMessage ?? "Something went wrong while loading results.")}
+      </Text>
+      <CompanionHost
+        moment={momentForBrowseEmpty({
+          kind: "error",
+          hasArtwork: false,
+          cramped: denseChrome,
+          mode: companionMode(),
+        })}
+        rows={3}
+        marginTop={1}
+      />
+    </Box>
+  ) : searchState === "ready" ? (
+    <Box flexDirection="column">
+      <Text bold color={palette.text}>
+        {noMatch
+          ? firstRun.noResultsTitle(sanitizeTerminalText(lastSearchedQuery), mode)
+          : emptyMessage}
+      </Text>
+      <Text color={palette.muted}>
+        {/* The message names the cause when we know one: an outage is not a typo. */}
+        {noMatch
+          ? emptyMessage && emptyMessage !== UNKNOWN_CAUSE
+            ? emptyMessage
+            : "Try fewer words."
+          : (firstRun.browseEmptyDetail(emptyMessage) ?? "")}
+      </Text>
+      <CompanionHost
+        moment={momentForBrowseEmpty({
+          kind: "no-results",
+          hasArtwork: false,
+          cramped: denseChrome,
+          mode: companionMode(),
+        })}
+        rows={4}
+        marginTop={1}
+      />
+    </Box>
+  ) : null;
+
+  return (
+    <Box flexDirection="column" flexGrow={1} paddingX={margin} overflow="hidden">
+      <StageBackdrop
+        url={stageArtwork}
+        look={
+          commandMode || suggesting
+            ? "heavy"
+            : details
+              ? "title"
+              : onHome
+                ? "home"
+                : displayOptions.length > 0
+                  ? "results"
+                  : "heavy"
+        }
+        columns={viewport.columns}
+        rows={viewport.rows}
+        active={!rootContentSuspended && !viewport.zen}
+      />
+      {details || commandMode ? null : (
+        <Box justifyContent="space-between" flexShrink={0}>
+          <MouseTarget
+            id="browse:search"
+            active={pointerActive}
+            flexShrink={0}
+            flexDirection="column"
+            onClick={() => dispatchFocusZone({ type: "focus-query" })}
+          >
             <InputField
+              line
+              label="Search"
+              value={query}
+              onChange={updateQuery}
+              onSubmit={handleQuerySubmit}
+              placeholder={plainPlaceholder(offlineMode.active ? "Search downloads" : placeholder)}
+              focus={!commandMode && !details && !resultFilterFocused && !listFocused}
+              ghostSuffix={suggestionGhost?.suffix}
+              cursorRef={queryCursorRef}
+              maxWidth={stageWidth - 16}
+              onRedraw={clearShellScreen}
+              ignoreInput={(input, key) => {
+                if (commandModeRef.current || (input.startsWith("/") && !key.ctrl && !key.meta)) {
+                  return true;
+                }
+                // Space opens details on home; a search never starts with one.
+                if (input === " " && queryRef.current.length === 0) return true;
+                if (
+                  /^[1-9]$/.test(input) &&
+                  query.length === 0 &&
+                  structuredFilterChips.length > 0
+                ) {
+                  const chip = structuredFilterChips[Number(input) - 1];
+                  if (chip) {
+                    clearStructuredFilterChip(chip.key);
+                  }
+                  return true;
+                }
+                if (key.backspace && query.length === 0 && structuredFilterChips.length > 0) {
+                  const lastKey = getLastFilterStateKey(
+                    parseBrowseFilterQuery(query).filters.state,
+                  );
+                  if (lastKey) {
+                    clearStructuredFilterChip(lastKey);
+                  }
+                  return true;
+                }
+                // Ink fires every useInput — nothing stops propagation between
+                // this field and the shell handler. While a band row is
+                // highlighted the parent owns Enter; the field must not also
+                // submit the raw draft as a second, competing search.
+                if (key.return && suggestionBandVisible && boundedSuggestionIndex >= 0) {
+                  return true;
+                }
+                // Band open: → at end-of-line accepts the ghost completion
+                // instead of the editor's no-op cursor move. (Tab is reserved
+                // by the parent handler, which owns the mode toggle.)
+                if (key.rightArrow && suggestionGhost && queryCursorRef.current >= query.length) {
+                  setQuery(suggestionGhost.full);
+                  return true;
+                }
+                return false;
+              }}
+            />
+          </MouseTarget>
+          <Text color={offlineMode.active ? palette.warn : palette.muted}>
+            {offlineMode.active
+              ? "Offline"
+              : onHome
+                ? (LANES.find((lane) => lane.id === mode)?.label ?? "")
+                : ""}
+          </Text>
+        </Box>
+      )}
+      {commandMode || details ? null : (
+        <>
+          {suggesting ? (
+            <SearchSuggestionBand
+              model={suggestionBandModel}
+              maxRows={suggestionMaxRows}
+              selectedIndex={boundedSuggestionIndex}
+              width={stageWidth}
+            />
+          ) : null}
+          {onHome ? null : lanes}
+          {showResultFilterBar ? (
+            <InputField
+              line
               label="Narrow results"
               value={resultFilter}
               onChange={(next) => {
@@ -2114,534 +2503,42 @@ export function BrowseShell<T>({
                 setSelectedIndex(0);
                 dispatchFocusZone({ type: "focus-filter" });
               }}
-              onSubmit={() => dispatchFocusZone({ type: "focus-query" })}
+              onSubmit={() => dispatchFocusZone({ type: "focus-list" })}
               placeholder={browseFilterPlaceholder(mode)}
-              focus={resultFilterFocused && !commandMode}
-              maxWidth={innerWidth}
+              focus={resultFilterFocused}
+              maxWidth={stageWidth}
               onRedraw={clearShellScreen}
             />
-          </Box>
-        ) : null}
-        {activeFilterBadges.length > 0 && !ultraCompact ? (
-          <Box marginTop={1} flexWrap="wrap">
-            <Text color={palette.dim}>Filters </Text>
-            {activeFilterBadges.map((filter) => (
-              <Box key={filter} marginRight={2} flexDirection="column">
-                <Text color={palette.muted}>{filter}</Text>
-                <Text color={palette.accentSoft}>{"─".repeat(filter.length)}</Text>
-              </Box>
-            ))}
-          </Box>
-        ) : null}
-        {searchWarnings.length > 0 && !ultraCompact ? (
-          <Box marginTop={activeFilterBadges.length > 0 ? 0 : 1} flexDirection="column">
-            {searchWarnings.map((warning) => (
-              <Text key={warning} color={palette.warn}>{`⚠ ${warning}`}</Text>
-            ))}
-          </Box>
-        ) : null}
-        {activeOverlay || (queryDirty && displayOptions.length > 0) ? (
-          <Box marginTop={1}>
-            <ContextStrip
-              items={[
-                ...(activeOverlay
-                  ? [{ label: activeOverlay.title, tone: "success" } as const]
-                  : []),
-                ...(queryDirty && displayOptions.length > 0
-                  ? [{ label: "Results need refresh", tone: "warning" } as const]
-                  : []),
-              ]}
-            />
-          </Box>
-        ) : null}
-
-        {isCalendarView ? (
-          <Box marginTop={1} flexDirection="row">
-            <Text color={palette.accent}>◈ </Text>
-            <Text color={palette.text}>schedule</Text>
-            <Text color={palette.dim} dimColor>
-              {calendarRouteKind === "error"
-                ? "  ·  r retry  ·  esc back  ·  / commands"
-                : "  ·  ← → day  ·  ⇥ type  ·  ↵ open  ·  / commands"}
+          ) : null}
+          {chipsShown ? (
+            <Text color={palette.muted} wrap="truncate">
+              {structuredFilterChips.map((chip, index) => (
+                <Text key={`${chip.key}-${chip.label}`} color={palette.accentSoft}>
+                  {`${index < 9 ? `${index + 1} ` : ""}${sanitizeTerminalText(chip.label)}   `}
+                </Text>
+              ))}
+              Esc clears filters
             </Text>
-          </Box>
-        ) : activeOverlay ? null : (
-          <>
-            {structuredFilterChips.length > 0 && !ultraCompact ? (
-              <Box marginTop={1} flexWrap="wrap">
-                <Text color={palette.dim}>Query filters </Text>
-                {structuredFilterChips.map((chip, index) => (
-                  <Box key={`${chip.key}-${chip.label}`} marginRight={2}>
-                    <Text color={palette.accentSoft}>
-                      {index < 9 ? `${index + 1} ` : ""}
-                      {sanitizeTerminalText(chip.label)}
-                      <Text color={palette.muted}> ×</Text>
-                    </Text>
-                  </Box>
-                ))}
-                <Text color={palette.dim} dimColor>
-                  {" · 1-9 clear one (empty query) · Backspace peels last · Esc clears all"}
-                </Text>
-              </Box>
-            ) : null}
-            <MouseTarget
-              id="browse:search"
-              active={pointerActive}
-              flexShrink={0}
-              flexDirection="column"
-              onClick={() => dispatchFocusZone({ type: "focus-query" })}
-            >
-              <InputField
-                label="Search title"
-                value={query}
-                onChange={updateQuery}
-                onSubmit={handleQuerySubmit}
-                placeholder={plainPlaceholder(placeholder)}
-                focus={!commandMode && !resultFilterFocused && !listFocused && !idleFocused}
-                ghostSuffix={suggestionGhost?.suffix}
-                cursorRef={queryCursorRef}
-                hint={firstRun.browseQueryHint({
-                  commandMode,
-                  suggesting: suggestionBandVisible && suggestionBandModel.rows.length > 0,
-                  optionCount: displayOptions.length,
-                  canFocusIdleRows,
-                  listFocused,
-                  queryEmpty: query.length === 0,
-                  loadingPicks: searchState === "loading" && coldStart,
-                })}
-                maxWidth={innerWidth}
-                onRedraw={clearShellScreen}
-                dense={denseInput}
-                showHintWhenDense={Boolean(startupPicks)}
-                ignoreInput={(input, key) => {
-                  if (commandModeRef.current || (input.startsWith("/") && !key.ctrl && !key.meta)) {
-                    return true;
-                  }
-                  if (
-                    /^[1-9]$/.test(input) &&
-                    query.length === 0 &&
-                    structuredFilterChips.length > 0
-                  ) {
-                    const chip = structuredFilterChips[Number(input) - 1];
-                    if (chip) {
-                      clearStructuredFilterChip(chip.key);
-                    }
-                    return true;
-                  }
-                  if (key.backspace && query.length === 0 && structuredFilterChips.length > 0) {
-                    const lastKey = getLastFilterStateKey(
-                      parseBrowseFilterQuery(query).filters.state,
-                    );
-                    if (lastKey) {
-                      clearStructuredFilterChip(lastKey);
-                    }
-                    return true;
-                  }
-                  // Ink fires every useInput — nothing stops propagation between
-                  // this field and the shell handler. While a band row is
-                  // highlighted the parent owns Enter; the field must not also
-                  // submit the raw draft as a second, competing search.
-                  if (key.return && suggestionBandVisible && boundedSuggestionIndex >= 0) {
-                    return true;
-                  }
-                  // Band open: → at end-of-line accepts the ghost completion
-                  // instead of the editor's no-op cursor move. (Tab is reserved
-                  // by the parent handler, which owns the mode toggle.)
-                  if (key.rightArrow && suggestionGhost && queryCursorRef.current >= query.length) {
-                    setQuery(suggestionGhost.full);
-                    return true;
-                  }
-                  return false;
-                }}
-              />
-            </MouseTarget>
-            {suggestionBandVisible && suggestionBandModel.rows.length > 0 ? (
-              <SearchSuggestionBand
-                model={suggestionBandModel}
-                maxRows={suggestionMaxRows}
-                selectedIndex={boundedSuggestionIndex}
-                width={innerWidth}
-              />
-            ) : null}
-          </>
-        )}
-
-        {queryDirty &&
-        displayOptions.length > 0 &&
-        !ultraCompact &&
-        !commandMode &&
-        !isCalendarView ? (
-          <Text color={palette.dim}>Query changed · Press Enter to refresh results</Text>
-        ) : null}
-
-        {isCalendarView &&
-        calendarRouteKind !== "error" &&
-        calendarDays.length > 0 &&
-        !ultraCompact ? (
-          <Box flexDirection="column">
-            <CalendarTypeTabs
-              activeTab={calendarTypeTab}
-              compact={compact}
-              maxWidth={listWidth}
-              dense={denseChrome}
-              onSelect={pointerActive ? calendarCursor.selectType : undefined}
-            />
-            <CalendarDayStrip
-              days={calendarDays}
-              selectedDayKey={calendarDayFilter}
-              narrow={viewport.breakpoint === "narrow"}
-              maxWidth={listWidth}
-              dense={denseChrome}
-              onSelect={pointerActive ? calendarCursor.selectDay : undefined}
-            />
-          </Box>
-        ) : null}
-
-        {activeOverlay ? (
-          <OverlayPanel
-            overlay={activeOverlay}
-            width={innerWidth}
-            maxLinesOverride={
-              activeOverlay.type === "details"
-                ? getBrowseDetailsOverlayMaxLines(viewport.rows)
-                : undefined
-            }
-          />
-        ) : calendarRoutePending ? (
-          <Box marginTop={2} flexGrow={1} flexDirection="column">
-            <SakuraLoader
-              label={calendarRouteLoadingModel.title}
-              sublabel={calendarRouteLoadingModel.detail}
-              active={!rootContentSuspended}
-            />
-          </Box>
-        ) : calendarRouteState.state.kind === "error" ? (
-          <CalendarScheduleStatus
-            model={buildCalendarErrorState(calendarRouteState.state.message)}
-            width={Math.min(innerWidth, 72)}
-          />
-        ) : searchState === "loading" && !isCalendarView ? (
-          <firstRun.BrowseLoadingBlock
-            message={emptyMessage}
-            coldStart={coldStart}
-            width={innerWidth}
-            rows={viewport.rows}
-          />
-        ) : displayOptions.length > 0 ? (
-          <Box
-            flexDirection={companionBesideList ? "row" : "column"}
-            marginTop={1}
-            justifyContent="space-between"
-            flexGrow={1}
-          >
-            {/* Result list */}
-            <Box
-              ref={resultsMouseRef}
-              flexDirection="column"
-              width={companionBesideList ? listWidth : undefined}
-            >
-              {plain ? (
-                <Text color={palette.muted}>
-                  {`Focus: ${listFocused ? `Results list (${boundedSelectedIndex + 1} of ${displayOptions.length})` : resultFilterFocused ? "Filter results" : idleFocused ? "Quick picks" : "Search input"}`}
-                </Text>
-              ) : null}
-              {(isCalendarView ? calendarWindow.start : windowStart) > 0 ? (
-                <Text color={palette.dim}>{plain ? "More items above" : " ▲ ..."}</Text>
-              ) : null}
-              {isCalendarView
-                ? visibleCalendarRows.map((row) => {
-                    const selected = row.optionIndex === boundedSelectedIndex;
-                    return (
-                      <CalendarScheduleRow
-                        key={`${row.option.label}-${row.optionIndex}-${row.timeLabel}`}
-                        option={row.option}
-                        selected={selected}
-                        rowWidth={rowWidth}
-                        timeLabel={row.timeLabel}
-                        episodeCode={row.episodeCode}
-                        statusLabel={row.statusLabel}
-                        statusColor={row.statusColor}
-                        statusDim={row.statusDim}
-                        statusGlyph={row.statusGlyph}
-                        showDayHeader={row.showDayHeader}
-                        dayHeaderLabel={row.dayHeaderLabel}
-                        weekTag={row.weekTag}
-                        showForYouHeader={false}
-                        showForYouHeaderOnce={row.showForYouHeaderOnce}
-                        isNew={row.isNew}
-                        tracked={row.tracked}
-                        optionIndex={row.optionIndex}
-                        pointer={pointerActive ? calendarCursor : undefined}
-                      />
-                    );
-                  })
-                : visibleOptions.map((option, index) => {
-                    const optionIndex = windowStart + index;
-                    const selected = optionIndex === boundedSelectedIndex;
-                    // The type column (Series/Movie/Anime) reads as quiet muted meta
-                    // when the set is mixed; a previewBadge (new / wl / …) takes
-                    // precedence. Identity/focus is carried by the row, not a tint.
-                    const badge = option.previewBadge;
-                    const typeMeta =
-                      !badge && resultsAreMixed ? option.previewMeta?.[0] : undefined;
-                    const metaText = badge ?? typeMeta;
-                    const columns: ListRowColumn[] = [
-                      listRowTitleColumn(option.label, browseRowLayout.titleWidth),
-                    ];
-                    if (metaText) {
-                      const metaWidth = Math.min(12, Math.max(6, measureColumns(metaText)));
-                      columns.push(listRowStatusColumn(metaText, metaWidth, palette.muted, true));
-                    }
-                    // The favourite mark trails the row in its own accent-tinted
-                    // column. Prefixed into the title it inherited the title's
-                    // colour, so it read as punctuation rather than a state, and
-                    // it shifted every title one glyph out of alignment with its
-                    // unfavourited neighbours.
-                    if (isFavorite?.(option.value)) {
-                      columns.push(
-                        listRowStatusColumn(
-                          plain ? "[favorite]" : "♥",
-                          plain ? 10 : 2,
-                          palette.accent,
-                        ),
-                      );
-                    }
-                    return (
-                      // Mouse: click a row to select it (same as arrowing to
-                      // it); click the same row again to submit — the
-                      // terminal-safe "click to open" without timing games.
-                      // Deactivated while an overlay is up so a click on an
-                      // uncovered row can't slip under it.
-                      <MouseTarget
-                        key={`${option.label}-${option.detail ?? ""}`}
-                        id={`browse:row:${optionIndex}`}
-                        active={pointerActive}
-                        onWheel={scrollResults}
-                        onClick={() => {
-                          const prior = priorPointerSelection.current;
-                          if (
-                            !listFocused ||
-                            optionIndex !== boundedSelectedIndex ||
-                            prior?.index !== optionIndex ||
-                            prior.value !== option.value
-                          ) {
-                            priorPointerSelection.current = {
-                              index: optionIndex,
-                              value: option.value,
-                            };
-                            dispatchFocusZone({ type: "focus-list" });
-                            setSelectedIndex(optionIndex);
-                            return;
-                          }
-                          priorPointerSelection.current = null;
-                          if (searchState === "ready") onSubmit(option.value);
-                        }}
-                      >
-                        <ListRow
-                          selected={selected && listFocused}
-                          rowWidth={rowWidth}
-                          flexColumnIndex={browseRowLayout.flexColumnIndex}
-                          columns={columns}
-                        />
-                      </MouseTarget>
-                    );
-                  })}
-              {(
-                isCalendarView
-                  ? calendarWindow.end < calendarRenderRows.length
-                  : windowEnd < displayOptions.length
-              ) ? (
-                <Text color={palette.dim}>{plain ? "More items below" : " ▼ ..."}</Text>
-              ) : null}
-            </Box>
-
-            {/* Companion pane */}
-            {showCompanion ? (
-              <Box
-                // Stable key: a selection-derived key here force-UNMOUNTED and
-                // remounted the whole preview pane (PreviewRail + poster + details)
-                // on every ↑/↓, synchronously on the keypress path — a primary
-                // cause of calendar nav feeling like it "registers late". The pane
-                // is now reconciled (cheap, memoized) and the poster hook clears
-                // stale images on fetch, so no remount is needed for correctness.
-                key="browse-companion"
-                marginLeft={companionBesideList ? 2 : 0}
-                marginTop={companionBesideList ? 0 : 1}
-                flexDirection="column"
-                width={previewWidth}
-              >
-                {showPreviewRail && previewRailModel ? (
-                  <PreviewRail
-                    model={previewRailModel}
-                    width={previewWidth}
-                    // While navigating, suppress framebuffer-heavy text and sixel.
-                    // Sixel is out-of-band, but unlike Kitty it has no independent
-                    // delete command; unmounting hands its stale rectangle back to
-                    // the overlay manager immediately. reserveRows keeps the slot
-                    // stable while the settled poster replaces it.
-                    poster={
-                      navigating && suppressPosterWhileNavigating(poster) ? undefined : poster
-                    }
-                    reserveRows={PREVIEW_POSTER_ROWS}
-                  />
-                ) : (
-                  <DetailsSheetUI
-                    data={companionView}
-                    lines={buildDetailsSheetLines(selectedOption, companionView.secondary)}
-                    width={previewWidth}
-                    scrollIndex={0}
-                    maxVisibleLines={viewport.breakpoint === "wide" ? 14 : 10}
-                  />
-                )}
-              </Box>
-            ) : null}
-          </Box>
-        ) : calendarSurfaceActive && searchState === "error" && errorMessage ? (
-          <CalendarScheduleStatus
-            model={buildCalendarErrorState(errorMessage)}
-            width={Math.min(innerWidth, 72)}
-          />
-        ) : calendarSurfaceActive && searchState === "loading" ? (
-          <CalendarScheduleStatus
-            model={buildCalendarLoadingState()}
-            width={Math.min(innerWidth, 72)}
-          />
-        ) : calendarSurfaceActive && searchState === "ready" ? (
-          <CalendarScheduleStatus
-            model={buildCalendarEmptyState(calendarEmptyModeLabel)}
-            width={Math.min(innerWidth, 72)}
-          />
-        ) : searchState === "ready" && lastSearchedQuery.length > 0 ? (
-          <Box marginTop={2} flexDirection="column" flexGrow={1}>
-            <CompanionHost
-              moment={momentForBrowseEmpty({
-                kind: "no-results",
-                hasArtwork: false,
-                cramped: denseChrome,
-                mode: companionMode(),
-              })}
-              rows={4}
-            />
-            <StateBlock
-              model={{
-                kind: "empty",
-                title: firstRun.noResultsTitle(lastSearchedQuery, mode),
-                // `emptyMessage` names the cause when we know one — a provider
-                // outage and a typo used to render the same copy (#464).
-                detail:
-                  emptyMessage || "Try a different title, adjust filters, or browse by genre.",
-              }}
-              width={Math.min(innerWidth, 72)}
-            />
-          </Box>
-        ) : searchState === "error" ? (
-          <Box marginTop={1} flexDirection="column" flexGrow={1}>
-            <StateBlock
-              model={{
-                kind: "error",
-                title: "Search failed",
-                detail: errorMessage ?? "Something went wrong while loading results.",
-                actions: [
-                  { id: "retry", label: "Retry search", shortcut: "Enter" },
-                  { id: "clear", label: "Clear and start over", shortcut: "Esc", tone: "muted" },
-                ],
-              }}
-              width={Math.min(innerWidth, 72)}
-            />
-            <CompanionHost
-              moment={momentForBrowseEmpty({
-                kind: "error",
-                hasArtwork: false,
-                cramped: denseChrome,
-                mode: companionMode(),
-              })}
-              rows={3}
-              marginTop={1}
-            />
-          </Box>
-        ) : suggestionBandVisible && suggestionBandModel.rows.length > 0 && viewport.rows <= 24 ? (
-          <Box flexGrow={1} />
-        ) : (
-          <Box marginTop={1} flexGrow={1} flexDirection="column">
-            <StateBlock
-              model={{
-                kind: "empty",
-                // Guard against a transiently empty message so the body never
-                // renders as a blank surface between state transitions.
-                title:
-                  emptyMessage || "Search for a title — or try /trending to see what's popular",
-                detail: firstRun.browseEmptyDetail(mode, emptyMessage),
-                suppressCompanion: Boolean(idleReturnLoopModel?.rows.length),
-              }}
-              width={Math.min(innerWidth, 72)}
-            />
-            <CompanionHost
-              moment={momentForBrowseEmpty({
-                kind: "empty",
-                // The launch rows below (jump back in, surprises) fill this frame;
-                // while they are loading it is not yet known to be bare.
-                hasArtwork:
-                  idleContextStatus === "loading" || Boolean(idleReturnLoopModel?.rows.length),
-                cramped: denseChrome,
-                mode: companionMode(),
-              })}
-              rows={4}
-              marginTop={1}
-            />
-            {idleContextStatus === "loading" && showIdleLoadingHint ? (
-              <Text color={palette.dim} dimColor>
-                Loading your local shortcuts…
-              </Text>
-            ) : idleContextStatus === "error" ? (
-              <Text color={palette.dim} dimColor>
-                Local shortcuts unavailable · search is ready
-              </Text>
-            ) : null}
-            {!commandMode &&
-            idleReturnLoopModel &&
-            (!viewport.ultraCompact || idleReturnLoopModel.rows.length > 0) ? (
-              <BrowseIdleRows model={idleReturnLoopModel} innerWidth={innerWidth} plain={plain} />
-            ) : null}
-          </Box>
-        )}
+          ) : null}
+          {searchWarnings.map((warning) => (
+            <Text key={warning} color={palette.warn} wrap="truncate">
+              {warning}
+            </Text>
+          ))}
+        </>
+      )}
+      <Box
+        marginTop={details || commandMode ? 0 : 1}
+        flexDirection="column"
+        flexGrow={1}
+        flexShrink={1}
+        overflow="hidden"
+      >
+        {stageBody}
       </Box>
-
-      {commandMode ? (
-        <CommandPalette
-          pointer={{
-            select: setHighlightedCommandIndex,
-            activate: activateBrowsePalette,
-            close: () => {
-              setCommandMode(false);
-              setHighlightedCommandIndex(0);
-            },
-          }}
-          input={commandInput}
-          cursor={commandEditor.cursor}
-          commands={commands}
-          highlightedIndex={highlightedCommandIndex}
-          catalogSearch
-          catalogSearchOffline={offlineMode.active}
-          titleMatches={titleMatches}
-          maxVisible={getBrowseCommandPaletteMaxVisible(
-            viewport.rows,
-            Boolean(resultSubtitle && !viewport.ultraCompact && !denseInput),
-            Boolean(activeFilterBadges.length > 0 && !viewport.ultraCompact),
-          )}
-          width={innerWidth}
-        />
-      ) : null}
-
-      {actionFeedback ? <Text color={palette.ok}>{`✓ ${actionFeedback}`}</Text> : null}
-      <ShellFooter
-        taskLabel={footerModel.taskLabel}
-        mode={effectiveFooterMode}
-        commandMode={commandMode}
-        actions={footerModel.actions}
-        terminalWidth={viewport.columns}
-        maxVisible={viewport.breakpoint === "narrow" ? 3 : 5}
-        companionHint
-      />
+      {feedback}
+      {stageRows >= 20 ? <Box height={1} flexShrink={0} /> : null}
+      {keyRow}
     </Box>
   );
 }

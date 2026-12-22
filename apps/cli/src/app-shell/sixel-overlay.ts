@@ -216,11 +216,15 @@ export class SixelOverlayManager {
       // Effects run after Ink committed the frame that removed or moved the
       // reserved pane. Ink has therefore already cleared the old cells. A late
       // explicit erase here would punch holes through the newly rendered UI.
+      // A replaced Kitty image goes only after its successor is on screen: a
+      // full-size upload takes long enough that deleting first showed a gap.
+      const replaced: KittyOverlayImage[] = [];
       for (const [id, shown] of this.shown) {
         const next = this.desired.get(id);
         if (shown.kitty) {
           if (shown.kitty.imageId !== next?.kitty?.imageId) {
-            this.deleteKittyOverlay(shown.kitty, true);
+            if (next?.kitty && sameRect(shown.rect, next.rect)) replaced.push(shown.kitty);
+            else this.deleteKittyOverlay(shown.kitty, true);
             this.shown.delete(id);
           } else if (next && !sameRect(shown.rect, next.rect)) {
             this.deleteKittyOverlay(shown.kitty, false);
@@ -247,6 +251,7 @@ export class SixelOverlayManager {
         this.shown.set(id, overlay);
         this.dirty.delete(id);
       }
+      for (const image of replaced) this.deleteKittyOverlay(image, true);
     } catch (error) {
       debugImage(`sixel overlay failed: ${error instanceof Error ? error.message : String(error)}`);
     } finally {
