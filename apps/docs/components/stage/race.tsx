@@ -48,6 +48,7 @@ export function Race({
             </li>
           ))}
         </ol>
+        <p className="stage-fine">An example. The winner changes with the title and the day.</p>
       </div>
     </section>
   );

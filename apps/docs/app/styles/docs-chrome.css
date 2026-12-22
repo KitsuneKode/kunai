@@ -81,7 +81,7 @@
 #nd-docs-layout h1 {
   font-family: var(--font-display), var(--font-sans), sans-serif;
   /* Long single words, such as "Documentation", must fit a 320 px phone. */
-  font-size: min(var(--kunai-text-display), 11vw);
+  font-size: min(var(--kunai-text-display), 9.6vw);
   font-weight: var(--kunai-weight-display);
   line-height: var(--kunai-leading-tight);
   letter-spacing: -0.01em;

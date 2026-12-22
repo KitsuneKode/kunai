@@ -435,7 +435,7 @@
   inset: 0;
   background:
     linear-gradient(var(--night), transparent 14rem calc(100% - 14rem), var(--night)),
-    linear-gradient(90deg, #050d1af2, #050d1ae0 48%, #050d1a4d 66%, transparent 84%);
+    linear-gradient(90deg, #050d1af2, #050d1ae0 58%, #050d1a4d 72%, transparent 86%);
 }
 .stage-race ol {
   display: grid;
@@ -444,6 +444,12 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+/* Between a phone and a wide screen, keep the results off the bright trees. */
+@media (min-width: 861px) {
+  .stage-race ol {
+    max-width: min(44rem, 58vw);
+  }
 }
 .stage-race li {
   display: grid;
