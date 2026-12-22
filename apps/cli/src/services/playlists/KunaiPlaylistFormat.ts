@@ -15,6 +15,7 @@ export interface KunaiPlaylistExportInput {
     readonly title: string;
     readonly season?: number;
     readonly episode?: number;
+    readonly absoluteEpisode?: number;
     readonly sortOrder: number;
     readonly providerHints?: readonly (
       | MediaProviderHint
@@ -41,6 +42,7 @@ export interface KunaiPlaylistDocument {
     readonly title: string;
     readonly season?: number;
     readonly episode?: number;
+    readonly absoluteEpisode?: number;
     readonly sortOrder: number;
     readonly providerHints: readonly MediaProviderHint[];
     readonly progressPercent?: number;
@@ -72,6 +74,7 @@ export function exportKunaiPlaylist(input: KunaiPlaylistExportInput): KunaiPlayl
       title: item.title,
       season: item.season,
       episode: item.episode,
+      absoluteEpisode: item.absoluteEpisode,
       sortOrder: item.sortOrder,
       providerHints: sanitizeProviderHints(item.providerHints),
       progressPercent: item.progressPercent,
@@ -93,6 +96,7 @@ export function importKunaiPlaylist(document: KunaiPlaylistDocument): ImportedKu
       title: item.title,
       season: item.season,
       episode: item.episode,
+      absoluteEpisode: item.absoluteEpisode,
       sortOrder: item.sortOrder,
       providerHints: sanitizeProviderHints(item.providerHints),
       progressPercent: item.progressPercent,

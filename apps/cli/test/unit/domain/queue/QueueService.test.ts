@@ -559,3 +559,50 @@ test("QueueService restore inserts a contiguous block between current played and
 
   db.close();
 });
+
+test("arranging the queue keeps what plays first and what is shown first the same", () => {
+  const db = openKunaiDatabase(":memory:");
+  try {
+    runMigrations(db, "data");
+    const service = new QueueService(new QueueRepository(db), "arrange");
+    const add = (titleId: string, placement: "next" | "end") =>
+      service.enqueueMediaItem(
+        { titleId, title: titleId, mediaKind: "movie" },
+        { placement, source: "manual" },
+      ).id;
+    const a = add("a", "end");
+    const b = add("b", "end");
+    const next = add("next", "next");
+    const rows = () => service.getUnplayed().map((entry) => [entry.titleId, entry.priority]);
+
+    // b is dragged in front of the series, the old play-next row behind it.
+    expect(service.arrange([b, next, a], 1)).toBe(true);
+    expect(rows()).toEqual([
+      ["b", 100],
+      ["next", 0],
+      ["a", 0],
+    ]);
+    expect(service.arrange([b, next, a], 1)).toBe(false);
+
+    // A row added while the caller held the old list is neither lost nor misplaced.
+    add("late", "next");
+    add("last", "end");
+    expect(service.arrange(["gone", a, b, next], 0)).toBe(true);
+    expect(rows().map(([title]) => title)).toEqual(["late", "a", "b", "next", "last"]);
+  } finally {
+    db.close();
+  }
+});
+
+test("another session's activity does not make this queue look fresh", () => {
+  const db = openKunaiDatabase(":memory:");
+  try {
+    runMigrations(db, "data");
+    const repo = new QueueRepository(db);
+    const item = { title: "x", titleId: "x", mediaKind: "movie" as const };
+    new QueueService(repo, "other").enqueue({ ...item, source: "manual" });
+    expect(new QueueService(repo, "mine").getStatus().lastActivityAt).toBeUndefined();
+  } finally {
+    db.close();
+  }
+});

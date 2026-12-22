@@ -332,3 +332,29 @@ test("DurablePlaylistService exports the watch progress it is given", () => {
   ).toBeUndefined();
   db.close();
 });
+
+test("a title added after a removal goes to the end, and keeps its absolute number when shared", () => {
+  const db = openKunaiDatabase(":memory:");
+  runMigrations(db, "data");
+  const service = new DurablePlaylistService(new PlaylistsRepository(db));
+  const playlist = service.createPlaylist("Weekend");
+  for (const title of ["a", "b", "c"]) {
+    service.addItem(playlist.id, { titleId: title, title, mediaKind: "movie" });
+  }
+  const [first] = service.listItems(playlist.id);
+  service.removeItem(first!.id);
+  service.addItem(playlist.id, {
+    titleId: "anilist:1",
+    title: "d",
+    mediaKind: "anime",
+    absoluteEpisode: 13,
+  });
+
+  const items = service.listItems(playlist.id);
+  expect(items.map((item) => item.title)).toEqual(["b", "c", "d"]);
+  expect(new Set(items.map((item) => item.sortOrder)).size).toBe(3);
+
+  const shared = service.importPlaylist(service.exportPlaylist(playlist.id, "Weekend", []));
+  expect(service.listItems(shared.id)[2]?.absoluteEpisode).toBe(13);
+  db.close();
+});

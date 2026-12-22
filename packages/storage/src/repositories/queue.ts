@@ -422,6 +422,19 @@ export class QueueRepository {
     })();
   }
 
+  /**
+   * Persist one arrangement of a queue: the order and, with it, which rows are
+   * placed ahead of the series on screen. Both live or fail together, so a row
+   * can never sit in front while still being ranked behind.
+   */
+  arrange(rows: readonly { readonly id: string; readonly priority: number }[]): void {
+    const update = this.db.query("UPDATE playlist_queue SET priority = ? WHERE id = ?");
+    this.db.transaction(() => {
+      for (const row of rows) update.run(row.priority, row.id);
+      this.setQueuePositions(rows.map((row) => row.id));
+    })();
+  }
+
   clearPlayed(sessionId: string): void {
     this.db
       .query("DELETE FROM playlist_queue WHERE session_id = ? AND played_at IS NOT NULL")
@@ -488,10 +501,12 @@ export class QueueRepository {
     return row?.count ?? 0;
   }
 
-  getLastActivity(): string | undefined {
+  getLastActivity(sessionId: string): string | undefined {
     const row = this.db
-      .query<{ last_at: string | null }, []>("SELECT MAX(added_at) AS last_at FROM playlist_queue")
-      .get();
+      .query<{ last_at: string | null }, [string]>(
+        "SELECT MAX(added_at) AS last_at FROM playlist_queue WHERE session_id = ?",
+      )
+      .get(sessionId);
     return row?.last_at ?? undefined;
   }
 

@@ -12,7 +12,7 @@ import {
   type QueuePlaybackFailureContext,
   type QueuePlaybackIntent,
 } from "./queue-playback-intent";
-import { planMediaQueuePlacement } from "./QueuePlanner";
+import { INTERRUPTING_QUEUE_PRIORITY, planMediaQueuePlacement } from "./QueuePlanner";
 
 export type { QueueEntry, QueueEntryInput };
 export type { QueuePlaybackFailureContext, QueuePlaybackIntent };
@@ -86,7 +86,7 @@ export class QueueService {
   getStatus(): QueueStatus {
     const unplayedCount = this.repo.countUnplayed(this.sessionId);
     const nextItem = this.repo.peekNext(this.sessionId);
-    const lastActivityAt = this.repo.getLastActivity();
+    const lastActivityAt = this.repo.getLastActivity(this.sessionId);
     const isStale =
       lastActivityAt !== undefined &&
       Date.now() - new Date(lastActivityAt).getTime() > STALE_THRESHOLD_MS;
@@ -186,6 +186,41 @@ export class QueueService {
 
   moveToBottom(id: string): boolean {
     return this.moveUnplayedToEnd(id, "bottom");
+  }
+
+  /**
+   * Put everything still waiting into exactly this order. The first `ahead`
+   * rows play before the series on screen; the rest wait for it to finish.
+   * Ids this queue does not hold are ignored, and rows the caller did not name
+   * (added meanwhile) stay in front or behind, whichever they were added as.
+   */
+  arrange(orderedIds: readonly string[], ahead: number): boolean {
+    const waiting = this.getUnplayed();
+    const byId = new Map(waiting.map((entry) => [entry.id, entry]));
+    const named = orderedIds.flatMap((id) => byId.get(id) ?? []);
+    const namedIds = new Set(named.map((entry) => entry.id));
+    const unnamed = waiting
+      .filter((entry) => !namedIds.has(entry.id))
+      .map((entry) => ({ id: entry.id, priority: entry.priority }));
+    const next = [
+      ...unnamed.filter((row) => row.priority >= INTERRUPTING_QUEUE_PRIORITY),
+      ...named.map((entry, index) => ({
+        id: entry.id,
+        priority:
+          index < ahead
+            ? Math.max(entry.priority, INTERRUPTING_QUEUE_PRIORITY)
+            : entry.priority >= INTERRUPTING_QUEUE_PRIORITY
+              ? 0
+              : entry.priority,
+      })),
+      ...unnamed.filter((row) => row.priority < INTERRUPTING_QUEUE_PRIORITY),
+    ];
+    const unchanged = next.every(
+      (row, index) => waiting[index]?.id === row.id && waiting[index]?.priority === row.priority,
+    );
+    if (unchanged) return false;
+    this.repo.arrange(next);
+    return true;
   }
 
   getAll(): QueueEntry[] {
