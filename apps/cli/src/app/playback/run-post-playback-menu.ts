@@ -801,7 +801,7 @@ export async function runPostPlaybackMenu(
       });
       if (!fallback) {
         deps.updatePlaybackFeedback({
-          note: "No untried provider left to fall back to. Press o for sources or /diagnostics.",
+          note: "Every source was tried. Press o for streams, or see /diagnostics.",
         });
         continue postPlayback;
       }

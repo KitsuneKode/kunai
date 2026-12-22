@@ -50,7 +50,7 @@ function historyView(selected: number): HistoryView {
     tabLabels: ["Continue", "Completed", "New episodes", "All"],
     tabIndex: 3,
     typeFilter: "all",
-    typeFilterLabels: ["All", "Anime", "Series", "Movie", "Tracked"],
+    typeFilterLabels: ["All", "Anime", "Series", "Film", "Tracked"],
     typeFilterIndex: 0,
     flatRows: rows,
     filterQuery: "",

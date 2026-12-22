@@ -4,7 +4,7 @@
 // Queue rows, the offline library, download filenames, notifications, the mpv
 // display title and the download confirmation each used to carry their own
 // "is this a movie?" branch. They disagreed: a movie downloaded with a synthetic
-// season 1/episode 1 slot rendered as "S01E01" in some places and "Movie" in
+// season 1/episode 1 slot rendered as "S01E01" in some places and "Film" in
 // others, and anime rendered a meaningless "S01" prefix everywhere.
 //
 // This module owns that decision once. Callers pass what they stored; it
@@ -46,7 +46,7 @@ export type MediaPresentationInput = {
   readonly seasonIsMeaningful?: boolean;
 };
 
-export type MediaKindLabel = "Movie" | "Series" | "Anime" | "Video";
+export type MediaKindLabel = "Film" | "Series" | "Anime" | "Video";
 export type MediaItemNoun = "movie" | "episode" | "video";
 
 export type MediaPresentation = {
@@ -70,7 +70,7 @@ type MediaKindPolicy = {
 
 const MEDIA_KIND_POLICY: Readonly<Record<MediaKind, MediaKindPolicy>> = {
   movie: {
-    kindLabel: "Movie",
+    kindLabel: "Film",
     itemNoun: "movie",
     pluralNoun: "movies",
     episodic: false,

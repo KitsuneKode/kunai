@@ -215,8 +215,8 @@ describe("buildPlaybackEpisodePickerOptions", () => {
 
     expect(result.options).toEqual([]);
     expect(result.subtitle).toContain("S02");
-    expect(result.subtitle).toContain("episode list unavailable");
-    expect(result.subtitle).toContain("retry");
+    expect(result.subtitle).toContain("couldn't load the episodes");
+    expect(result.subtitle).toContain("check your connection");
   });
 
   test("anime path prefers animeEpisodes labels over numbered stubs", async () => {
@@ -349,7 +349,7 @@ describe("buildPlaybackEpisodePickerOptions", () => {
 
   test("returns an empty picker for movies", async () => {
     const result = await buildPlaybackEpisodePickerOptions({
-      title: { id: "movie-1", name: "Movie", type: "movie" },
+      title: { id: "movie-1", name: "Film", type: "movie" },
       currentEpisode: { season: 1, episode: 1 },
       isAnime: false,
     });

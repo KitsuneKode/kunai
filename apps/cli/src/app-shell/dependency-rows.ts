@@ -107,7 +107,7 @@ export function buildDependencyRows(
     detail: !snapshot.mpvRequired
       ? "not used by the selected player"
       : hwUnavailable
-        ? "skipped — mpv not found"
+        ? "skipped, mpv not found"
         : hw.status === "hardware"
           ? `auto-safe ok (${hw.autoSafeDriver})${hw.fromCache ? " · cached" : ""}`
           : hw.status === "no-hardware"
@@ -187,7 +187,7 @@ export function buildDependencyRows(
     state: snapshot.curl.impersonates && !curlBroken ? "ok" : "degraded",
     role: "anime search",
     detail: curlBroken
-      ? `${snapshot.curl.profile ?? "curl"} resolved but cannot execute`
+      ? `${snapshot.curl.profile ?? "curl"} found, but it won't run`
       : snapshot.curl.impersonates
         ? `matching ${snapshot.curl.profile}`
         : snapshot.curl.present
@@ -198,7 +198,7 @@ export function buildDependencyRows(
       ? null
       : {
           consequence:
-            "Cloudflare fingerprints the TLS handshake, so anime search can come back empty.",
+            "Some anime sites turn plain curl away, so anime search can come back empty.",
         }),
   });
 

@@ -128,7 +128,7 @@ describe("playback provider switch", () => {
     ).toBe("allanime");
   });
 
-  test("applyTitleProviderPreferenceToSession enters YouTube mode for a saved YouTube provider", () => {
+  test("applyTitleProviderPreferenceToSession enters YouTube mode for a saved YouTube source", () => {
     const transitions: unknown[] = [];
 
     const applied = applyTitleProviderPreferenceToSession(

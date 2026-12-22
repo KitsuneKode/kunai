@@ -21,7 +21,7 @@ export type TitleControlMenuModel = {
 
 const GROUP_LABELS: Record<TitleControlMenuGroupId, string> = {
   primary: "Primary",
-  "providers-data": "Providers & data",
+  "providers-data": "Sources & data",
   "this-title": "This title",
 };
 

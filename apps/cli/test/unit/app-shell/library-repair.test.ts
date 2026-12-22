@@ -159,7 +159,7 @@ describe("library shell footer explains repair (B11)", () => {
         React.createElement(
           "ink-text",
           null,
-          "Missing or broken artifacts: press x to remove, then re-add via /download.",
+          "Broken download? Press x to remove it, then download it again.",
         ),
       );
     }
@@ -167,7 +167,7 @@ describe("library shell footer explains repair (B11)", () => {
     expect(frame).toContain("↑↓ navigate");
     expect(frame).toContain("x delete");
     expect(frame).toContain("p protect");
-    expect(frame).toContain("Missing or broken artifacts");
-    expect(frame).toContain("/download");
+    expect(frame).toContain("Broken download?");
+    expect(frame).toContain("download it again");
   });
 });

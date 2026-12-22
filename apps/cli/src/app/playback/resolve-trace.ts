@@ -96,7 +96,7 @@ export function audioFallbackNoticeFromTrace(
   const requested = presentationLabel(event.attributes?.requested);
   const resolved = presentationLabel(event.attributes?.resolved);
   if (!requested || !resolved) return null;
-  return `${requested} unavailable — playing ${resolved}`;
+  return `${requested} unavailable, playing ${resolved}`;
 }
 
 function presentationLabel(value: unknown): string | null {

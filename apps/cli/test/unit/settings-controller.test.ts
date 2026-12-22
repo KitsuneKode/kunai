@@ -391,7 +391,7 @@ test("single-provider YouTube keeps mode settings but hides provider controls", 
   expect(sources.rows.some((row) => row.def.id === "youtubeMetadataInstanceUrl")).toBe(true);
 });
 
-test("YouTube provider controls return when a second registered choice exists", () => {
+test("YouTube source controls return when a second registered choice exists", () => {
   const config = baseConfig();
   const ctx = {
     ...mockRegistryCtx(config),

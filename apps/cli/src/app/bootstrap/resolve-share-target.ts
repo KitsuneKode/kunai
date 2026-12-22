@@ -105,13 +105,13 @@ function validateProviderHint(ref: PlaybackTargetRef, container: Container): str
   const normalized = resolveProviderIdAlias(ref.hint.providerId);
   const provider = container.providerRegistry.get(normalized);
   if (!provider) {
-    return `Shared source "${ref.hint.providerId}" isn't available here — using your default provider.`;
+    return `Shared source "${ref.hint.providerId}" isn't available here, so Kunai uses your default.`;
   }
   if (ref.kind === "anime" && !provider.metadata.isAnimeProvider) {
-    return `Shared source "${ref.hint.providerId}" is not an anime provider here — using your default provider.`;
+    return `Shared source "${ref.hint.providerId}" doesn't have anime here, so Kunai uses your default.`;
   }
   if (ref.kind === "video" && provider.metadata.id !== "youtube") {
-    return `Shared source "${ref.hint.providerId}" is not the YouTube provider here — using your default provider.`;
+    return `Shared source "${ref.hint.providerId}" doesn't have YouTube here, so Kunai uses your default.`;
   }
   return undefined;
 }
@@ -152,7 +152,7 @@ export async function mapAnimeTitleToProviderNative(
   } catch {
     return {
       title,
-      note: "Could not map this anime to your provider — trying the shared catalog id.",
+      note: "Your source may not have this one. Trying anyway.",
     };
   }
 }

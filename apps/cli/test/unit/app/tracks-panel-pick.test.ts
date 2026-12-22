@@ -22,7 +22,7 @@ describe("matchTrackSelectionAgainstInventory", () => {
         { sourceId: null, streamId: "gone" },
         inventory([{ id: "s1", sourceId: "a" }]),
       ),
-    ).toContain("no longer available");
+    ).toContain("is gone");
   });
 
   test("a source id missing after provider switch is stale", () => {
@@ -31,7 +31,7 @@ describe("matchTrackSelectionAgainstInventory", () => {
         { sourceId: "gone", streamId: null },
         inventory([{ id: "s1", sourceId: "a" }]),
       ),
-    ).toContain("no longer available");
+    ).toContain("is gone");
   });
 
   test("a known deferred source can be selected before it owns a stream", () => {
@@ -52,7 +52,7 @@ describe("matchTrackSelectionAgainstInventory", () => {
         { sourceId: "removed", streamId: null },
         { sources: [{ id: "known" }] },
       ),
-    ).toContain("no longer available");
+    ).toContain("is gone");
   });
 
   test("a declared source does not make an absent exact stream selectable", () => {
@@ -61,7 +61,7 @@ describe("matchTrackSelectionAgainstInventory", () => {
         { sourceId: "known", streamId: "removed-stream" },
         { streams: [], sources: [{ id: "known" }] },
       ),
-    ).toContain("stream is no longer available");
+    ).toContain("stream is gone");
   });
 
   test("a missing cache row is not staleness", () => {
@@ -76,6 +76,6 @@ describe("matchTrackSelectionAgainstInventory", () => {
     expect(matchTrackSelectionAgainstInventory({ sourceId: null, streamId: "s1" }, {})).toBeNull();
     expect(
       matchTrackSelectionAgainstInventory({ sourceId: "a", streamId: null }, { sources: [] }),
-    ).toContain("no longer available");
+    ).toContain("is gone");
   });
 });

@@ -323,19 +323,19 @@ export const COMMANDS: readonly AppCommand[] = [
     id: "download",
     label: "Download",
     aliases: ["download", "save"],
-    description: "Queue the selected title for offline download",
+    description: "Save this title to watch offline",
   },
   {
     id: "downloads",
-    label: "Download Queue",
+    label: "Downloads",
     aliases: ["downloads", "download-jobs", "jobs"],
-    description: "Inspect active, queued, and failed download jobs",
+    description: "See what is downloading, waiting or failed",
   },
   {
     id: "library",
     label: "Library",
     aliases: ["library", "offline", "offline-library", "my-downloads"],
-    description: "Browse offline library and manage downloads",
+    description: "What you have downloaded",
   },
   {
     id: "search",
@@ -347,115 +347,115 @@ export const COMMANDS: readonly AppCommand[] = [
     id: "filters",
     label: "Filters",
     aliases: ["filters", "advanced-search", "filter"],
-    description: "Show supported search filter syntax",
+    description: "Narrow a search by year, genre, rating and more",
   },
   {
     id: "trending",
     label: "Trending",
     aliases: ["trending", "popular"],
-    description: "Load the cached trending discovery list",
+    description: "What is popular now",
   },
   {
     id: "recommendation",
     label: "Recommendations",
     aliases: ["recommendation", "recommendations", "recs", "suggest", "discover"],
-    description: "Personalized recommendations and discovery",
+    description: "Suggestions based on what you watch",
   },
   {
     id: "calendar",
-    label: "Release Calendar",
+    label: "Schedule",
     aliases: ["calendar", "schedule", "airing", "today", "releases"],
-    description: "Anime and series release schedule",
+    description: "New episodes, day by day",
   },
   {
     id: "anime-calendar",
-    label: "Anime Calendar",
+    label: "Anime Schedule",
     aliases: ["anime-calendar", "anime-schedule", "anime-airing"],
-    description: "Release schedule filtered to anime",
+    description: "New anime episodes, day by day",
   },
   {
     id: "series-calendar",
-    label: "Series Calendar",
+    label: "Series Schedule",
     aliases: ["series-calendar", "tv-calendar", "series-schedule"],
-    description: "Release schedule filtered to series",
+    description: "New series episodes, day by day",
   },
   {
     id: "random",
     label: "Random Picks",
     aliases: ["random", "roulette", "spin", "pick-for-me"],
-    description: "Random recommendation tray without autoplay",
+    description: "A handful of random titles",
   },
   {
     id: "surprise",
     label: "Surprise Me",
     aliases: ["surprise", "surprise-me", "recommend-me"],
-    description: "Surprise pick without autoplay",
+    description: "One random title",
   },
   {
     id: "settings",
     label: "Settings",
     aliases: ["settings", "config", "prefs"],
-    description: "Open settings (relay, playback, shell, and more)",
+    description: "Change how Kunai works",
   },
   {
     id: "theme",
     label: "Theme",
     aliases: ["theme", "appearance", "colors", "colour"],
-    description: "Pick the shell color theme — applies instantly",
+    description: "Change the colors",
   },
   {
     id: "providers",
-    label: "Providers",
+    label: "Source Settings",
     aliases: ["providers", "provider-settings", "default-provider"],
-    description: "Switch the session provider or set defaults and priority",
+    description: "Choose which sources Kunai tries, and in what order",
   },
   {
     id: "presence",
     label: "Discord Presence",
     aliases: ["presence", "discord", "rpc", "rich-presence"],
-    description: "Open settings for Discord Rich Presence setup and status",
+    description: "Show what you watch on Discord",
   },
   {
     id: "analytics",
     label: "Analytics",
     aliases: ["analytics", "telemetry"],
-    description: "Anonymous usage ping — status, payload, and consent",
+    description: "See or change the anonymous daily message",
   },
   {
     id: "analytics-show",
-    label: "Analytics payload",
+    label: "Analytics Message",
     aliases: ["analytics show", "analytics-show", "telemetry show", "telemetry-show"],
-    description: "Print the exact JSON that would be sent",
+    description: "See exactly what would be sent",
   },
   {
     id: "notifications",
     label: "Notifications",
     aliases: ["notifications", "inbox", "alerts"],
-    description: "Review actionable app notices and recoverable queues",
+    description: "New episodes, updates and unfinished queues",
   },
   {
     id: "toggle-mode",
-    label: "Toggle Mode",
+    label: "Next Tab",
     aliases: ["mode", "toggle-mode"],
-    description: "Cycle catalog mode: series, anime, then YouTube",
+    description: "Go to the next tab: series & films, anime, YouTube",
   },
   {
     id: "series-mode",
-    label: "Series Mode",
+    label: "Series & Films",
     aliases: ["series-mode", "series", "tv-mode"],
-    description: "Switch into series and movies mode",
+    description: "Search series and films",
   },
   {
     id: "anime-mode",
-    label: "Anime Mode",
+    label: "Anime",
     aliases: ["anime-mode", "anime"],
-    description: "Switch into anime mode",
+    description: "Search anime",
   },
   {
     id: "youtube-mode",
-    label: "YouTube Mode",
+    label: "YouTube",
     aliases: ["youtube-mode", "youtube", "yt"],
-    description: "Switch into YouTube mode",
+    description: "Search YouTube",
   },
   {
     id: "quit",
@@ -466,39 +466,39 @@ export const COMMANDS: readonly AppCommand[] = [
   {
     // Browse/overlay: Providers hub. Playback palette: tracks provider section.
     id: "provider",
-    label: "Providers",
+    label: "Switch Source",
     aliases: ["provider", "switch-provider"],
-    description: "Open the providers hub (or tracks provider section while playing)",
+    description: "Use another source for now",
   },
   {
     id: "continue",
     label: "Continue Watching",
     aliases: ["continue", "c"],
-    description: "Open unfinished and recent watch progress",
+    description: "Pick up something you started",
   },
   {
     id: "history",
     label: "History",
     aliases: ["history", "resume", "recent"],
-    description: "Open watch history",
+    description: "What you have watched",
   },
   {
     id: "details",
     label: "Details",
     aliases: ["details", "detail", "overview", "info"],
-    description: "Open the expanded title overview",
+    description: "Read about this title",
   },
   {
     id: "diagnostics",
     label: "Diagnostics",
     aliases: ["diagnostics", "logs", "debug"],
-    description: "Open diagnostics",
+    description: "See what went wrong",
   },
   {
     id: "docs",
     label: "Docs",
     aliases: ["docs", "documentation", "manual"],
-    description: "Open Kunai documentation",
+    description: "Read the guides on the website",
   },
   {
     id: "help",
@@ -510,31 +510,31 @@ export const COMMANDS: readonly AppCommand[] = [
     id: "guide",
     label: "Guide",
     aliases: ["guide", "tour", "learn", "start-here", "features"],
-    description: "Browse what Kunai can do, grouped by task — Enter runs it",
+    description: "Everything Kunai can do, by task",
   },
   {
     id: "menu",
-    label: "Title Control Menu",
+    label: "Title Menu",
     aliases: ["menu", "title-control", "title-menu"],
-    description: "Open the unified title control menu",
+    description: "Everything you can do with this title",
   },
   {
     id: "about",
     label: "About",
     aliases: ["about", "version"],
-    description: "Show version and capability information",
+    description: "Version, and what this computer supports",
   },
   {
     id: "update",
     label: "Update",
     aliases: ["update", "upgrade", "check-update", "version-check"],
-    description: "Check for a new Kunai version and show safe update guidance",
+    description: "Check for a new version",
   },
   {
     id: "image-pane",
     label: "Image Pane",
     aliases: ["image", "preview", "poster"],
-    description: "Toggle the image and details companion pane",
+    description: "Show or hide the poster and details",
   },
   {
     id: "pet",
@@ -546,13 +546,13 @@ export const COMMANDS: readonly AppCommand[] = [
     id: "toggle-autoplay",
     label: "Pause Autoplay",
     aliases: ["autoplay", "pause-autoplay", "resume-autoplay"],
-    description: "Pause or resume this playback chain’s autoplay",
+    description: "Stop or restart playing episodes one after another",
   },
   {
     id: "toggle-autoskip",
     label: "Pause Autoskip",
     aliases: ["autoskip", "skip", "pause-autoskip", "resume-autoskip"],
-    description: "Pause or resume auto-skip for this session",
+    description: "Stop or restart skipping intros and credits",
   },
   {
     id: "stop-after-current",
@@ -564,17 +564,17 @@ export const COMMANDS: readonly AppCommand[] = [
     id: "replay",
     label: "Replay",
     aliases: ["replay", "restart"],
-    description: "Restart with the same source",
+    description: "Start again from the beginning",
   },
   {
     id: "recover",
     label: "Recover Playback",
     aliases: ["recover", "fix", "repair", "retry-playback"],
-    description: "Refresh the stream and resume playback",
+    description: "Reload the stream and carry on",
   },
   {
     id: "recompute",
-    label: "Refresh Sources",
+    label: "Refresh Streams",
     aliases: [
       "recompute",
       "refresh-sources",
@@ -585,259 +585,259 @@ export const COMMANDS: readonly AppCommand[] = [
       "all-servers",
       "probe-sources",
     ],
-    description: "Refresh this provider’s sources, ignoring cached results",
+    description: "Look for this episode’s streams again",
   },
   {
     id: "fallback",
-    label: "Fallback Provider",
+    label: "Try Next Source",
     aliases: ["fallback", "try-next-provider", "next-provider", "f"],
-    description: "Try the next compatible provider",
+    description: "Play this from another source",
   },
   {
     id: "play-local",
     label: "Play Downloaded Copy",
     aliases: ["play-local", "local", "offline-play", "play-offline"],
-    description: "Play the verified download",
+    description: "Play it from this computer",
   },
   {
     id: "watch-online",
     label: "Watch Online",
     aliases: ["watch-online", "online", "stream-online"],
-    description: "Switch back to online playback",
+    description: "Stream it instead of playing the download",
   },
   {
     id: "source",
-    label: "Source / Servers",
+    label: "Streams",
     aliases: ["source", "sources", "mirror", "server", "servers", "tracks"],
-    description: "Choose a source in Tracks",
+    description: "Pick another stream for this",
   },
   {
     id: "quality",
     label: "Quality",
     aliases: ["quality", "qualities", "variant"],
-    description: "Choose quality in Tracks",
+    description: "Change the quality",
   },
   {
     id: "audio",
     label: "Audio",
     aliases: ["audio", "dub", "language"],
-    description: "Choose audio in Tracks",
+    description: "Change the audio language",
   },
   {
     id: "subtitle",
     label: "Subtitles",
     aliases: ["subtitle", "subtitles", "subs", "captions", "cc"],
-    description: "Choose subtitles or Off in Tracks",
+    description: "Change or turn off subtitles",
   },
   {
     id: "memory",
     label: "Memory",
     aliases: ["memory", "mem"],
-    description: "Temporarily show runtime memory usage",
+    description: "Show how much memory Kunai uses",
   },
   {
     id: "mark-anime",
     label: "Mark as Anime",
     aliases: ["mark-anime", "set-anime", "is-anime"],
-    description: "Correct this title’s history label to anime",
+    description: "File this title under anime",
   },
   {
     id: "mark-series",
     label: "Mark as Series",
     aliases: ["mark-series", "set-series", "not-anime"],
-    description: "Correct this title’s history label to series",
+    description: "File this title under series",
   },
   {
     id: "share",
     label: "Share This",
     aliases: ["share", "share-link", "share-code"],
-    description: "Copy a browser-safe HTTPS share link for the current title",
+    description: "Copy a link to this title",
   },
   {
     id: "share-qr",
     label: "Share This as QR",
     aliases: ["share --qr", "share-qr", "qr"],
-    description: "Show a scannable HTTPS share QR and copy the full link",
+    description: "Show a code to scan with a phone",
   },
   {
     id: "bookmark",
-    label: "Bookmark Current",
+    label: "Save to Watchlist",
     aliases: ["bookmark", "bookmarks-add", "save-current", "watchlist-add"],
-    description: "Save or unsave the current title in your watchlist",
+    description: "Save this title for later, or remove it",
   },
   {
     id: "favorite",
-    label: "Favourite",
+    label: "Favorite",
     aliases: ["favourite", "favorite", "unfavourite", "love"],
-    description: "Add or remove the highlighted title from your favourites",
+    description: "Add this title to favorites, or remove it",
   },
   {
     id: "follow",
     label: "Follow Releases",
     aliases: ["follow", "track", "track-releases"],
-    description: "Follow future releases for this title",
+    description: "Hear about new episodes",
   },
   {
     id: "unfollow",
     label: "Unfollow Releases",
     aliases: ["unfollow", "untrack", "stop-following"],
-    description: "Stop following this title’s releases",
+    description: "Stop hearing about new episodes",
   },
   {
     id: "mute",
     label: "Mute Releases",
     aliases: ["mute", "mute-title", "mute-releases", "hide-releases"],
-    description: "Mute this title’s release notices",
+    description: "Hide this title’s notifications",
   },
   {
     id: "mark-watched",
     label: "Mark Watched",
     aliases: ["mark-watched", "watched", "complete", "finish"],
-    description: "Mark the current movie or episode as fully watched",
+    description: "Count this as watched",
   },
   {
     id: "mark-unwatched",
     label: "Mark Unwatched",
     aliases: ["mark-unwatched", "unwatched", "unwatch"],
-    description: "Clear the watched flag while keeping resume position",
+    description: "Count this as not watched. Your place is kept",
   },
   {
     id: "mark-season-watched",
     label: "Mark Season Watched",
     aliases: ["mark-season-watched", "season-watched", "mark-season"],
-    description: "Mark this season through the current episode watched",
+    description: "Count this season as watched up to here",
   },
   {
     id: "mark-up-to-episode",
     label: "Mark Up To Episode",
     aliases: ["mark-up-to-episode", "mark-through", "mark-through-episode"],
-    description: "Mark this season through a chosen episode watched",
+    description: "Count this season as watched up to an episode you pick",
   },
   {
     id: "watch",
     label: "Watch a Shared Code",
     aliases: ["watch", "open-share", "open-link"],
-    description: "Open a kunai:// share link from your clipboard",
+    description: "Open a Kunai link you copied",
   },
   {
     id: "pick-episode",
     label: "Pick Episode",
     aliases: ["episode", "pick-episode", "episodes"],
-    description: "Open the episode picker",
+    description: "Choose an episode",
   },
   {
     id: "next",
     label: "Next Episode",
     aliases: ["next", "n"],
-    description: "Advance to the next episode",
+    description: "Play the next episode",
   },
   {
     id: "previous",
     label: "Previous Episode",
     aliases: ["previous", "prev", "p"],
-    description: "Go to the previous episode",
+    description: "Play the previous episode",
   },
   {
     id: "next-season",
     label: "Next Season",
     aliases: ["season", "next-season"],
-    description: "Jump to the next season",
+    description: "Play the next season",
   },
   {
     id: "clear-cache",
     label: "Clear Cache",
     aliases: ["clear-cache", "purge-cache", "flush-cache"],
-    description: "Clear cached streams; optionally reset provider errors",
+    description: "Forget saved stream links",
   },
   {
     id: "reset-provider-health",
-    label: "Reset Provider Health",
+    label: "Forget Source Failures",
     aliases: ["reset-provider-health", "clear-provider-memory", "forget-provider-failures"],
-    description: "Reset provider errors so fallback can retry",
+    description: "Try sources again that failed before",
   },
   {
     id: "clear-history",
     label: "Clear History",
     aliases: ["clear-history", "reset-history", "wipe-history"],
-    description: "Remove all watch history and progress",
+    description: "Delete what you watched and where you stopped",
   },
   {
     id: "export-diagnostics",
     label: "Export Diagnostics",
     aliases: ["export-diagnostics", "export-logs", "diag-export"],
-    description: "Export recent diagnostics to a redacted JSON file",
+    description: "Save a report with private details removed",
   },
   {
     id: "report-issue",
     label: "Report Issue",
     aliases: ["report-issue", "issue", "bug-report"],
-    description: "Report an issue with diagnostics",
+    description: "Tell us about a problem",
   },
   {
     id: "watchlist",
     label: "Watchlist",
     aliases: ["watchlist", "wl", "watch-list", "watch-later", "bookmarks"],
-    description: "View and manage the built-in Watchlist",
+    description: "Titles you saved for later",
   },
   {
     id: "favorites",
     label: "Favorites",
     aliases: ["fav", "favs", "favorites"],
-    description: "View your favorite titles",
+    description: "Titles you marked as favorites",
   },
   {
     id: "playlists",
     label: "Playlists",
     aliases: ["playlists", "playlist", "pl", "lists"],
-    description: "Manage saved playlists",
+    description: "Your lists of titles",
   },
   {
     id: "up-next",
-    label: "Up Next",
+    label: "Queue",
     aliases: ["up-next", "upnext", "queue", "queue-playlist"],
-    description: "Manage Up Next",
+    description: "What plays next",
   },
   {
     id: "playlist-add",
-    label: "Add to Up Next",
+    label: "Add to Queue",
     aliases: ["playlist-add", "pl-add", "add-to-up-next", "queue-add", "add-to-queue"],
-    description: "Add the current title to Up Next",
+    description: "Play this after what is on now",
   },
   {
     id: "queue-season",
     label: "Queue Rest of Season",
     aliases: ["queue-season", "season-queue", "queue-rest-season"],
-    description: "Add remaining season episodes to Up Next",
+    description: "Add the rest of this season to the queue",
   },
   {
     id: "stats",
     label: "Stats",
     aliases: ["stats", "statistics", "watch-stats"],
-    description: "Watch stats, streak, and top shows",
+    description: "Hours, streaks and what you watch most",
   },
   {
     id: "sync",
     label: "Sync",
     aliases: ["sync", "sync-settings", "integrations"],
-    description: "Experimental AniList progress and tracker list sync",
+    description: "Experimental: send what you watch to AniList or TMDB",
   },
   {
     id: "sync-connect-anilist",
     label: "Connect AniList",
     aliases: ["connect-anilist", "anilist-connect", "anilist"],
-    description: "Link AniList for watch progress sync",
+    description: "Send anime progress to AniList",
   },
   {
     id: "sync-connect-tmdb",
     label: "Connect TMDB",
     aliases: ["connect-tmdb", "tmdb-connect", "tmdb"],
-    description: "Link TMDB for watchlist and favourite sync",
+    description: "Send your watchlist and favorites to TMDB",
   },
   {
     id: "sync-disconnect",
     label: "Disconnect Sync",
     aliases: ["sync-disconnect", "disconnect-sync", "unlink-sync"],
-    description: "Remove linked sync accounts",
+    description: "Sign out of AniList and TMDB",
   },
 ] as const;
 
@@ -961,14 +961,14 @@ function resolveCommandPresentation(command: AppCommand, state: SessionState): A
   if (command.id === "toggle-mode") {
     const target = getModeSwitchTarget(state);
     const labelByMode = {
-      series: "Series Mode",
-      anime: "Anime Mode",
-      youtube: "YouTube Mode",
+      series: "Series & Films",
+      anime: "Anime",
+      youtube: "YouTube",
     } as const;
     const descriptionByMode = {
-      series: "Switch into series and movies mode",
-      anime: "Switch into anime mode",
-      youtube: "Switch into YouTube mode",
+      series: "Search series and films",
+      anime: "Search anime",
+      youtube: "Search YouTube",
     } as const;
     return {
       ...command,
@@ -981,7 +981,7 @@ function resolveCommandPresentation(command: AppCommand, state: SessionState): A
     return {
       ...command,
       label: `Next ${state.episodeNavigation.nextLabel}`,
-      description: "Advance to the next available episode",
+      description: "Play the next episode",
     };
   }
 
@@ -989,7 +989,7 @@ function resolveCommandPresentation(command: AppCommand, state: SessionState): A
     return {
       ...command,
       label: `Previous ${state.episodeNavigation.previousLabel}`,
-      description: "Go to the previous available episode",
+      description: "Play the previous episode",
     };
   }
 
@@ -997,7 +997,7 @@ function resolveCommandPresentation(command: AppCommand, state: SessionState): A
     return {
       ...command,
       label: `Next Season ${state.episodeNavigation.nextSeasonLabel}`,
-      description: "Jump to the first available episode of the next season",
+      description: "Play the next season",
     };
   }
 
@@ -1006,8 +1006,8 @@ function resolveCommandPresentation(command: AppCommand, state: SessionState): A
       ...command,
       label: state.autoplaySessionPaused ? "Resume Autoplay" : "Pause Autoplay",
       description: state.autoplaySessionPaused
-        ? "Resume autoplay for this playback chain"
-        : "Pause autoplay for this playback chain",
+        ? "Play episodes one after another again"
+        : "Stop after each episode",
     };
   }
 
@@ -1016,18 +1016,18 @@ function resolveCommandPresentation(command: AppCommand, state: SessionState): A
       ...command,
       label: state.autoskipSessionPaused ? "Resume Autoskip" : "Pause Autoskip",
       description: state.autoskipSessionPaused
-        ? "Resume auto-skip for this session"
-        : "Pause auto-skip for this session",
+        ? "Skip intros and credits again"
+        : "Stop skipping intros and credits",
     };
   }
 
   if (command.id === "stop-after-current") {
     return {
       ...command,
-      label: state.stopAfterCurrent ? "Resume Playback Chain" : "Stop After Current Episode",
+      label: state.stopAfterCurrent ? "Keep Playing" : "Stop After Current Episode",
       description: state.stopAfterCurrent
-        ? "Resume normal playback chain after this episode"
-        : "Stop playback after the current episode finishes",
+        ? "Carry on after this episode"
+        : "Finish this episode, then stop",
     };
   }
 
@@ -1097,7 +1097,7 @@ function resolveCommandState(id: AppCommandId, state: SessionState): ResolvedCom
       if (state.searchResults.length === 0 && !state.currentTitle) {
         return {
           enabled: false,
-          reason: "Select a browse result first.",
+          reason: "Pick a title first.",
         };
       }
       return { enabled: true };
@@ -1106,7 +1106,7 @@ function resolveCommandState(id: AppCommandId, state: SessionState): ResolvedCom
       if (!state.currentTitle && state.searchResults.length === 0) {
         return {
           enabled: false,
-          reason: "Select a title first (browse list or continue watching).",
+          reason: "Pick a title first.",
         };
       }
       return { enabled: true };
@@ -1118,7 +1118,7 @@ function resolveCommandState(id: AppCommandId, state: SessionState): ResolvedCom
       return resolving
         ? {
             enabled: false,
-            reason: "Wait for stream resolution to finish first.",
+            reason: "Wait until the stream is ready.",
           }
         : { enabled: true };
 
@@ -1126,7 +1126,7 @@ function resolveCommandState(id: AppCommandId, state: SessionState): ResolvedCom
       if (hasOverlay) {
         return {
           enabled: false,
-          reason: "Close the current overlay before quitting.",
+          reason: "Close this first (Esc).",
         };
       }
       return { enabled: true };
@@ -1136,7 +1136,7 @@ function resolveCommandState(id: AppCommandId, state: SessionState): ResolvedCom
       if (resolving) {
         return {
           enabled: false,
-          reason: "Wait for stream resolution to finish first.",
+          reason: "Wait until the stream is ready.",
         };
       }
       return { enabled: true };
@@ -1160,7 +1160,7 @@ function resolveCommandState(id: AppCommandId, state: SessionState): ResolvedCom
       if (state.currentTitle?.type !== "series" || !hasEpisode) {
         return {
           enabled: false,
-          reason: "Autoplay controls are only available for episodic playback.",
+          reason: "Only for episodes.",
         };
       }
       return { enabled: true };
@@ -1169,7 +1169,7 @@ function resolveCommandState(id: AppCommandId, state: SessionState): ResolvedCom
       if (state.currentTitle?.type !== "series" || !hasEpisode) {
         return {
           enabled: false,
-          reason: "Auto-skip controls are only available for episodic playback.",
+          reason: "Only for episodes.",
         };
       }
       return { enabled: true };
@@ -1178,7 +1178,7 @@ function resolveCommandState(id: AppCommandId, state: SessionState): ResolvedCom
       if (state.currentTitle?.type !== "series" || !hasEpisode) {
         return {
           enabled: false,
-          reason: "Stop-after-current is only available for episodic playback.",
+          reason: "Only for episodes.",
         };
       }
       return { enabled: true };
@@ -1187,13 +1187,13 @@ function resolveCommandState(id: AppCommandId, state: SessionState): ResolvedCom
       if (!hasEpisode) {
         return {
           enabled: false,
-          reason: "Start playback before replay is available.",
+          reason: "Play something first.",
         };
       }
       if (resolving) {
         return {
           enabled: false,
-          reason: "Wait for stream resolution to finish first.",
+          reason: "Wait until the stream is ready.",
         };
       }
       return { enabled: true };
@@ -1202,7 +1202,7 @@ function resolveCommandState(id: AppCommandId, state: SessionState): ResolvedCom
       if (!playbackCanRecover) {
         return {
           enabled: false,
-          reason: "Start playback before recovery controls are available.",
+          reason: "Play something first.",
         };
       }
       return { enabled: true };
@@ -1211,7 +1211,7 @@ function resolveCommandState(id: AppCommandId, state: SessionState): ResolvedCom
       if (!hasEpisode) {
         return {
           enabled: false,
-          reason: "Choose an episode before source recompute is available.",
+          reason: "Pick an episode first.",
         };
       }
       return { enabled: true };
@@ -1220,14 +1220,13 @@ function resolveCommandState(id: AppCommandId, state: SessionState): ResolvedCom
       if (!hasEpisode) {
         return {
           enabled: false,
-          reason: "Start playback before provider fallback is available.",
+          reason: "Play something first.",
         };
       }
       if (state.stream && isLocalPlaybackStream(state.stream)) {
         return {
           enabled: false,
-          reason:
-            "Local playback has no provider to fall back from. /watch-online returns to providers.",
+          reason: "You're playing a download. /watch-online streams it instead.",
         };
       }
       return { enabled: true };
@@ -1236,13 +1235,13 @@ function resolveCommandState(id: AppCommandId, state: SessionState): ResolvedCom
       if (!hasEpisode) {
         return {
           enabled: false,
-          reason: "Choose an episode before switching to the offline copy.",
+          reason: "Pick an episode first.",
         };
       }
       if (!playbackCanRecover) {
         return {
           enabled: false,
-          reason: "Start playback before source switching is available.",
+          reason: "Play something first.",
         };
       }
       if (state.stream && isLocalPlaybackStream(state.stream)) {
@@ -1257,19 +1256,19 @@ function resolveCommandState(id: AppCommandId, state: SessionState): ResolvedCom
       if (!hasEpisode) {
         return {
           enabled: false,
-          reason: "Choose an episode before switching back online.",
+          reason: "Pick an episode first.",
         };
       }
       if (!playbackCanRecover) {
         return {
           enabled: false,
-          reason: "Start playback before source switching is available.",
+          reason: "Play something first.",
         };
       }
       if (!state.stream || !isLocalPlaybackStream(state.stream)) {
         return {
           enabled: false,
-          reason: "Current playback is already online.",
+          reason: "You're already streaming it.",
         };
       }
       return { enabled: true };
@@ -1279,14 +1278,14 @@ function resolveCommandState(id: AppCommandId, state: SessionState): ResolvedCom
       if (!hasEpisode) {
         return {
           enabled: false,
-          reason: "Start playback before track selection is available.",
+          reason: "Play something first.",
         };
       }
       return hasMediaTrackChoices
         ? { enabled: true }
         : {
             enabled: false,
-            reason: "No stream choices or subtitle choices were exposed for this playback.",
+            reason: "This stream has nothing to choose from.",
           };
 
     case "source":
@@ -1294,20 +1293,20 @@ function resolveCommandState(id: AppCommandId, state: SessionState): ResolvedCom
       if (!hasEpisode) {
         return {
           enabled: false,
-          reason: `Start playback before ${id} selection is available.`,
+          reason: "Play something first.",
         };
       }
       if (resolving && !hasStreamCandidates) {
         return {
           enabled: false,
-          reason: "Wait for stream resolution to finish first.",
+          reason: "Wait until the stream is ready.",
         };
       }
       return hasStreamCandidates
         ? { enabled: true }
         : {
             enabled: false,
-            reason: `No ${id === "source" ? "provider source" : "quality"} candidates were exposed for this stream.`,
+            reason: `This stream has only one ${id === "source" ? "server" : "quality"}.`,
           };
 
     case "memory":
@@ -1315,7 +1314,7 @@ function resolveCommandState(id: AppCommandId, state: SessionState): ResolvedCom
         ? { enabled: true }
         : {
             enabled: false,
-            reason: "Memory overlay is available during active playback.",
+            reason: "Only while a video plays.",
           };
 
     case "favorite":
@@ -1339,27 +1338,15 @@ function resolveCommandState(id: AppCommandId, state: SessionState): ResolvedCom
           state.currentTitle.type !== "series"
           ? {
               enabled: false,
-              reason: "Mark season watched requires a series episode context.",
+              reason: "Pick an episode first.",
             }
           : { enabled: true }
         : {
             enabled: false,
             reason:
-              id === "share" || id === "share-qr"
-                ? "Play or select a title before sharing it."
-                : id === "bookmark"
-                  ? "Play or select a title before bookmarking it."
-                  : id === "follow" || id === "unfollow"
-                    ? "Play or select a title before following releases."
-                    : id === "mute"
-                      ? "Play or select a title before muting releases."
-                      : id === "mark-unwatched"
-                        ? "Play or select a title before marking it unwatched."
-                        : id === "mark-season-watched" || id === "mark-up-to-episode"
-                          ? "Select a series episode before marking a season watched."
-                          : id === "mark-watched"
-                            ? "Play or select a title before marking it watched."
-                            : "Play or select a title before reclassifying it.",
+              id === "mark-season-watched" || id === "mark-up-to-episode"
+                ? "Pick an episode first."
+                : "Pick a title first.",
           };
 
     case "watch":
@@ -1369,7 +1356,7 @@ function resolveCommandState(id: AppCommandId, state: SessionState): ResolvedCom
       if (!hasEpisode && state.view !== "results") {
         return {
           enabled: false,
-          reason: "Select a search result or start playback before downloads are available.",
+          reason: "Pick a title first.",
         };
       }
       if (!hasEpisode && state.searchResults.length > 0) {
@@ -1379,20 +1366,20 @@ function resolveCommandState(id: AppCommandId, state: SessionState): ResolvedCom
         ? { enabled: true }
         : {
             enabled: false,
-            reason: "No resolved stream is available to download yet.",
+            reason: "Wait until the stream is ready.",
           };
 
     case "pick-episode":
       if (!inSeriesContext) {
         return {
           enabled: false,
-          reason: "Episode picker is only available for episodic playback.",
+          reason: "Only for episodes.",
         };
       }
       if (resolving) {
         return {
           enabled: false,
-          reason: "Wait for stream resolution to finish first.",
+          reason: "Wait until the stream is ready.",
         };
       }
       return { enabled: true };
@@ -1401,16 +1388,14 @@ function resolveCommandState(id: AppCommandId, state: SessionState): ResolvedCom
       if (!inSeriesContext) {
         return {
           enabled: false,
-          reason: "Next episode is only available for episodic playback.",
+          reason: "Only for episodes.",
         };
       }
       return state.episodeNavigation.hasNext
         ? { enabled: true }
         : {
             enabled: false,
-            reason:
-              state.episodeNavigation.nextUnavailableReason ??
-              "No later episode metadata is available yet.",
+            reason: state.episodeNavigation.nextUnavailableReason ?? "No later episode is out yet.",
           };
 
     case "downloads":
@@ -1436,7 +1421,7 @@ function resolveCommandState(id: AppCommandId, state: SessionState): ResolvedCom
         ? { enabled: true }
         : {
             enabled: false,
-            reason: "Select a title before adding it to Up Next.",
+            reason: "Pick a title first.",
           };
 
     case "queue-season":
@@ -1444,14 +1429,14 @@ function resolveCommandState(id: AppCommandId, state: SessionState): ResolvedCom
         ? { enabled: true }
         : {
             enabled: false,
-            reason: "Select a series episode before queueing the rest of the season.",
+            reason: "Pick an episode first.",
           };
 
     case "previous":
       if (!inSeriesContext) {
         return {
           enabled: false,
-          reason: "Previous episode is only available for episodic playback.",
+          reason: "Only for episodes.",
         };
       }
       return state.episodeNavigation.hasPrevious
@@ -1459,15 +1444,14 @@ function resolveCommandState(id: AppCommandId, state: SessionState): ResolvedCom
         : {
             enabled: false,
             reason:
-              state.episodeNavigation.previousUnavailableReason ??
-              "Already at the first known episode.",
+              state.episodeNavigation.previousUnavailableReason ?? "This is the first episode.",
           };
 
     case "next-season":
       if (!inSeriesContext) {
         return {
           enabled: false,
-          reason: "Season jump is only available for episodic playback.",
+          reason: "Only for episodes.",
         };
       }
       return state.episodeNavigation.hasNextSeason
@@ -1475,8 +1459,7 @@ function resolveCommandState(id: AppCommandId, state: SessionState): ResolvedCom
         : {
             enabled: false,
             reason:
-              state.episodeNavigation.nextSeasonUnavailableReason ??
-              "No next-season metadata is available yet.",
+              state.episodeNavigation.nextSeasonUnavailableReason ?? "No later season is out yet.",
           };
   }
 }

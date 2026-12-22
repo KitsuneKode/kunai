@@ -6,11 +6,11 @@ describe("formatPickerOptionRow", () => {
   test("concatenates label and detail for string output", () => {
     const result = formatPickerOptionRow({
       label: "HiAnime",
-      detail: "Anime provider",
+      detail: "Anime source",
       width: 40,
     });
     expect(result.text).toContain("HiAnime");
-    expect(result.text).toContain("Anime provider");
+    expect(result.text).toContain("Anime source");
   });
 
   test("truncates when content exceeds width", () => {

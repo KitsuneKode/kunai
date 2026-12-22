@@ -529,7 +529,7 @@ export function BrowseShell<T>({
     setSearchState("idle");
     setLastSearchedQuery("");
     setErrorMessage(null);
-    setEmptyMessage("Search for a title — or try /trending to see what's popular");
+    setEmptyMessage("Search for a title, or type /trending to see what's popular");
     setResultSubtitle("");
     setSearchWarnings([]);
     setResultFilter("");
@@ -1122,8 +1122,8 @@ export function BrowseShell<T>({
             setFavoriteTick((tick) => tick + 1);
             return note;
           },
-          `Updated favourites for ${name}`,
-          "Could not update favourites",
+          `Updated favorites for ${name}`,
+          "Could not update favorites",
         );
         return true;
       case "follow":

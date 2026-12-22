@@ -32,29 +32,29 @@ export function describeMpvPlayerEvent(event: PlayerPlaybackEvent): MpvPlaybackF
     case "mpv-process-started":
       return { detail: "mpv launched" };
     case "ipc-connected":
-      return { detail: "Player control connected" };
+      return { detail: "Connected to mpv" };
     case "ipc-command-failed":
       return {
         note: `Player command failed: ${event.command} (${event.error})`,
       };
     case "ipc-stalled":
       return {
-        detail: "Player control stalled",
-        note: `mpv did not answer ${event.command}; playback may still be alive`,
+        detail: "mpv is not answering",
+        note: `No reply to ${event.command}. The video may still be playing.`,
       };
     case "opening-stream":
-      return { detail: "Opening provider stream" };
+      return { detail: "Opening the stream" };
     case "resolving-playback":
-      return { detail: "Resolving playback" };
+      return { detail: "Finding a stream" };
     case "network-buffering": {
       const cacheAhead =
         typeof event.cacheAheadSeconds === "number"
-          ? `${event.cacheAheadSeconds.toFixed(1)}s cached ahead`
+          ? `${event.cacheAheadSeconds.toFixed(1)}s ready`
           : null;
       const percent = typeof event.percent === "number" ? `${Math.round(event.percent)}%` : null;
-      const status = [percent, cacheAhead].filter(Boolean).join(" / ") || "Filling demuxer cache";
+      const status = [percent, cacheAhead].filter(Boolean).join(" / ") || "Loading more video";
       return {
-        detail: "Building playback buffer",
+        detail: "Buffering",
         note: `${status}`,
       };
     }
@@ -62,10 +62,7 @@ export function describeMpvPlayerEvent(event: PlayerPlaybackEvent): MpvPlaybackF
       return {};
     case "stream-slow":
       return {
-        detail:
-          event.state === "slow-network-suspected"
-            ? "Slow source (network read)"
-            : "Building playback buffer",
+        detail: event.state === "slow-network-suspected" ? "This source is slow" : "Buffering",
         note: `${event.secondsBuffering}s buffering`,
       };
     case "subtitle-inventory-ready":
@@ -107,8 +104,8 @@ export function describeMpvPlayerEvent(event: PlayerPlaybackEvent): MpvPlaybackF
       }
       const dead = event.stallKind === "network-read-dead";
       return {
-        detail: dead ? "Stream stalled (network read idle)" : "Stream stalled",
-        note: `${dead ? "Demuxer underrun with no incoming bytes" : `No playback progress for ${event.secondsWithoutProgress}s`} · ${guidance}`,
+        detail: "Stream stalled",
+        note: `${dead ? "The source stopped sending video" : `Stuck for ${event.secondsWithoutProgress}s`} · ${guidance}`,
       };
     }
     case "stream-unrecoverable":
@@ -118,7 +115,7 @@ export function describeMpvPlayerEvent(event: PlayerPlaybackEvent): MpvPlaybackF
       };
     case "video-not-decoding":
       return {
-        detail: "Video isn't decoding",
+        detail: "mpv can't show this video",
         note: `${event.codec ? `${event.codec} ` : ""}video produced no frames in ${event.secondsWithoutVideo}s · ${recoveryForPlaybackFailure(classifyPlaybackFailureFromEvent(event)).label}`,
       };
     case "seek-stalled":

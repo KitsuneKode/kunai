@@ -44,9 +44,11 @@ describe("panel-data", () => {
     for (const registryLine of registryLines) {
       expect(lines).toContainEqual({ label: registryLine.label, detail: registryLine.detail });
     }
-    expect(lines.find((line) => line.label === "/history")?.detail).toContain("watch history");
-    expect(lines.find((line) => line.label === "/watchlist")?.detail).toContain("Watchlist");
-    expect(lines.find((line) => line.label === "/stats")?.detail).toContain("Watch stats");
+    expect(lines.find((line) => line.label === "/history")?.detail).toContain(
+      "What you have watched",
+    );
+    expect(lines.find((line) => line.label === "/watchlist")?.detail).toContain("saved for later");
+    expect(lines.find((line) => line.label === "/stats")?.detail).toContain("Hours, streaks");
   });
 
   test("buildAboutPanelLines includes default mode summary", () => {
@@ -764,7 +766,7 @@ describe("panel-data", () => {
         {
           id: "allanime",
           name: "AllAnime",
-          description: "Anime provider",
+          description: "Anime source",
           isAnimeProvider: true,
           isYoutubeProvider: false,
           providerLane: "anime",
@@ -793,7 +795,7 @@ describe("panel-data", () => {
     const anime = (id: string, name: string) => ({
       id,
       name,
-      description: "Anime provider",
+      description: "Anime source",
       isAnimeProvider: true,
       isYoutubeProvider: false,
       providerLane: "anime" as const,
@@ -876,7 +878,7 @@ describe("panel-data", () => {
         {
           id: "miruro",
           name: "Miruro",
-          description: "Anime provider",
+          description: "Anime source",
           isAnimeProvider: true,
           isYoutubeProvider: false,
           providerLane: "anime",

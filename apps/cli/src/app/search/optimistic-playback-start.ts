@@ -24,7 +24,7 @@ export function announcePlaybackTitleStart(
   stateManager.dispatch({
     type: "SET_PLAYBACK_FEEDBACK",
     detail: "Preparing playback",
-    note: "Resolving title metadata…",
+    note: "Loading details…",
   });
 }
 

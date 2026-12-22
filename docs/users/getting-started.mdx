@@ -1,9 +1,9 @@
 ---
 title: Getting Started
-description: Install Kunai, play something with one command, and see what the first run looks like, with the exact commands for your platform.
+description: Install Kunai, find something to watch, and know what to press when a stream stops.
 ---
 
-Kunai runs in your terminal. Search for a title and pick what to watch. Kunai finds a stream and opens it in `mpv`, or in VLC if that is the player you have. Kunai stays open behind the video, so the next episode or a different source is one key away.
+Kunai runs in your terminal. Search for a title and pick what to watch. Kunai finds a stream and opens it in `mpv`, or in VLC if that is the player you have. It stays open behind the video, so the next episode or another source is one key away.
 
 <ScopeCallout variant="beta" />
 
@@ -11,102 +11,99 @@ Kunai runs in your terminal. Search for a title and pick what to watch. Kunai fi
 
 <QuickStartSteps />
 
-The same steps as one block, for Linux and macOS:
+Already have mpv? Run these commands on Linux or macOS:
 
 ```sh
 curl -fsSL https://kunai.kitsunekode.in/install.sh | bash
-kunai --version
-mpv --version
-kunai --setup
 kunai -S "Dune"
 ```
 
-If `kunai: command not found` after install, the binary is not on `PATH`. On Linux/macOS add `~/.local/bin` (the installer prints the exact `export`). On Windows add `%LOCALAPPDATA%\kunai\bin`. Then `kunai doctor`.
-
-The shortest path is one command:
+Add `-q` to play the top result without choosing:
 
 ```sh
 kunai -q -S "Dune"
 ```
 
-`-q` plays the top result. Without it, `-S` opens search results: select a title, pick an episode when prompted, and playback starts. A launch that names what to open (`-S`, `-i`, `--continue`, `--history`, a share link) goes straight there. `kunai --setup` in the block above is optional: it shows what this computer has and what is missing.
+If the terminal says `kunai: command not found`, open a new terminal window first. If that doesn't help, run the `export` line the installer printed. On Windows, add `%LOCALAPPDATA%\kunai\bin` to your PATH.
+
+`kunai --version` and `mpv --version` check that both are installed. `kunai --setup` shows which other tools this computer has and which are missing.
 
 ## The first run
 
-There is nothing to set up. `kunai` opens on the search field: type a title and press Enter, or press `↓` for what is popular. `Tab` switches between shows & films, anime and YouTube, and Kunai opens in the lane you picked until you have watched something. After that, change it in `/settings`.
+There is nothing to set up. `kunai` opens on the search field: type a title and press Enter, or press `↓` to see what is popular. `Tab` switches between series & films, anime and YouTube.
 
-If no video player is installed, Kunai says so first and shows the command that installs one. Run it in another terminal and Kunai goes on by itself. `Esc` browses without a player.
+If you have no video player, Kunai says so and shows the command that installs one. Run it in another terminal and Kunai carries on by itself. Press `Esc` to look around without a player.
 
-When you leave with `/quit`, Kunai asks once whether to count this install, and shows the whole message it would send. `y` is yes, `n` or `Esc` is no. Nothing is sent unless you say yes, and you can change it in `/settings`. See [Reliability and privacy](/docs/users/reliability-and-privacy).
+The first time you leave with `/quit`, Kunai asks once whether to count this install, and shows the whole message it would send. `y` is yes, `n` or `Esc` is no. Nothing is sent unless you say yes, and you can change your answer in `/settings`. See [Reliability and privacy](/docs/users/reliability-and-privacy).
 
-Once you have watched something, Home shows it, with what is new and what you saved. The arrow keys move through it and Enter plays.
+After you have watched something, Home shows it next to new episodes and what you saved. Move with the arrow keys and press Enter to play.
 
-## Other install methods
+## Other ways to install
 
-Pick one of these if you already manage tools with npm or Bun. The source checkout is for contributors.
-
-<Tabs items={["npm global", "Bun global", "Source checkout"]}>
-<Tab value="npm global">
+<Tabs items={["npm", "Bun", "Source code"]}>
+<Tab value="npm">
 
 ```sh
 npm install -g @kitsunekode/kunai
-kunai --setup
 ```
 
-npm global installs need **Node** on your `PATH` (the published bin is a Node launcher that spawns a platform binary). You do not need Bun for the npm channel. Diagnose PATH and ownership with `kunai doctor`.
+This needs **Node** on your PATH.
 
 </Tab>
-<Tab value="Bun global">
+<Tab value="Bun">
 
 ```sh
 bun install -g @kitsunekode/kunai
-kunai --setup
 ```
 
 </Tab>
-<Tab value="Source checkout">
+<Tab value="Source code">
+
+For people who want to change Kunai:
 
 ```sh
 git clone https://github.com/KitsuneKode/kunai.git
 cd kunai
 bun install
-bun run link:global   # builds the launcher + host binary; needs node on PATH
-kunai --setup
+bun run link:global   # needs node on your PATH
 ```
 
-Day-to-day watching uses the installed `kunai` binary. Source launch recipes live in [Contribute](/docs/developer/contribute).
+See [Contribute](/docs/developer/contribute).
 
 </Tab>
 </Tabs>
 
-## First week in the shell
+## Keys worth knowing
 
-Press `/` for the command palette. Surfaces that matter:
+Press `/` to see the available commands. These are the ones you will use most:
 
-| Surface   | Command      | Meaning                                       |
-| --------- | ------------ | --------------------------------------------- |
-| Watchlist | `/watchlist` | Built-in watch-later list                     |
-| Playlists | `/playlists` | Durable named collections                     |
-| Up Next   | `/up-next`   | Current playback order (`/queue` is an alias) |
-| Downloads | `/downloads` | Queued / running / failed jobs                |
-| Library   | `/library`   | Completed offline titles                      |
-| History   | `/history`   | Resume progress                               |
+| Type         | To see                                     |
+| ------------ | ------------------------------------------ |
+| `/history`   | What you watched and where you stopped     |
+| `/watchlist` | Titles you saved for later                 |
+| `/queue`     | What plays next                            |
+| `/playlists` | Your own lists                             |
+| `/library`   | What you downloaded                        |
+| `/downloads` | What is still downloading, and what failed |
 
-`Tab` cycles catalog mode (series / anime / YouTube). `Ctrl+F` narrows loaded results. `/filters` opens the public filter surface. During playback, provider fallback is `⇧F` (`Shift+F`), not a bare `f`.
+Press `Ctrl+F` to narrow the results, or type `/filters` for more options.
 
-## When playback fails
+## When a video won't play
 
-Stay in the shell. The failure panel says what failed and, on its `Next` line, the one thing to do: `r` retries, `p` picks another source, and when the fix is an install it shows the command for your machine. `/recover` refreshes the current provider. `/fallback` or `⇧F` walks the priority chain. `/diagnostics` shows evidence; `/export-diagnostics` writes a redacted bundle.
+Kunai says what went wrong and what to press next:
 
-A search that finds nothing names the lane it searched. An anime title searched in shows & movies is the usual cause: press `Tab` and search again.
+- `r` tries the same source again.
+- `Shift+F` tries the next source.
+- `o` lets you choose a source yourself.
 
-Anime episodes that will not play, or an anime search that reports a provider unreachable rather than coming back empty, often mean **curl is missing**: the anime providers sit behind Cloudflare and the plain-fetch fallback gets challenged. `kunai doctor` reports curl. See [Troubleshooting](/docs/users/troubleshooting).
+If a search finds nothing, check the tab you are on. Anime is easy to miss from series & films: press `Tab` and search again.
 
-## Next reads
+If anime searches keep coming back empty, `curl` may be missing. Run `kunai doctor` to check. More fixes are in [Troubleshooting](/docs/users/troubleshooting).
 
-- [Install and update](/docs/users/install-and-update) for upgrade, rollback, unsigned binaries, and PATH
-- [Disclaimer](/docs/users/supported-and-unsupported#disclaimer): Kunai is a client; it does not host content
-- [Platforms](/docs/users/platforms) for OS-specific optional tools
-- [Providers](/docs/users/providers) for fallback chains and per-provider notes
-- [Playback and recovery](/docs/users/playback-and-recovery) for the full failure playbook
-- [CLI Reference](/docs/users/cli-reference) for launch flags (`--continue`, `-a`, `--offline`)
+## Next
+
+- [What you can do](/docs/users/what-you-can-do): downloads, links, YouTube and the rest
+- [Install and update](/docs/users/install-and-update): upgrade, go back a version, or uninstall
+- [Platforms](/docs/users/platforms): what each system and terminal supports
+- [CLI reference](/docs/users/cli-reference): every option
+- [Disclaimer](/docs/users/supported-and-unsupported#disclaimer): Kunai is a client and does not host video

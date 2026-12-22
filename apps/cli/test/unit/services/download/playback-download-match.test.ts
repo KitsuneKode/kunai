@@ -103,7 +103,7 @@ describe("formatPlaybackDownloadStripe", () => {
     expect(line).toBe("S02E03  ·  downloading 44%");
   });
 
-  test("presents a legacy synthetic movie row as Movie, never S01E01", () => {
+  test("presents a legacy synthetic movie row as Film, never S01E01", () => {
     const line = formatPlaybackDownloadStripe(
       job({
         id: "1",
@@ -115,7 +115,7 @@ describe("formatPlaybackDownloadStripe", () => {
         progressPercent: 44,
       }),
     );
-    expect(line).toBe("Movie  ·  downloading 44%");
+    expect(line).toBe("Film  ·  downloading 44%");
     expect(line).not.toContain("S01E01");
   });
 

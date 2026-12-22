@@ -129,7 +129,7 @@ describe("provider picker footer", () => {
       "/ commands",
       "esc show all",
     ]);
-    expect(footer.taskLabel).toBe("No provider matches “zzz”");
+    expect(footer.taskLabel).toBe("No source matches “zzz”");
   });
 
   test("the highlighted row past a shrunken list falls back to the last row", () => {
@@ -141,7 +141,7 @@ describe("provider picker footer", () => {
   test("plain mode keeps the same keys as words", () => {
     setPlainModePreferenceSource(() => true);
     const { frame } = footerFrame(140, 2);
-    expect(frame).toContain("Untested · not checked yet · no resolve recorded on this device");
+    expect(frame).toContain("Untested · not checked yet · never used on this computer");
     expect(frame).toContain("Actions:");
     expect(frame).toContain("switch");
     expect(frame).toContain("close");

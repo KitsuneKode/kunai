@@ -137,9 +137,11 @@ export function LibraryShell({
         hint="Tab switch"
         pointer={{ id: "library", select: (index) => setTab(index === 0 ? "library" : "queue") }}
       />
-      <Text color={palette.dim} dimColor>
-        {downloadsEnabled ? "downloads on" : "downloads off"} · runway: title opt-in
-      </Text>
+      {downloadsEnabled ? null : (
+        <Text color={palette.dim} dimColor>
+          Downloads are off. Turn them on in /settings.
+        </Text>
+      )}
 
       <Box marginTop={1} flexDirection="column" flexGrow={1} overflow="hidden">
         {tab === "queue" ? (
@@ -180,8 +182,8 @@ export function LibraryShell({
         />
         {tab === "library" ? (
           <Text color={palette.dim} dimColor>
-            Missing or broken artifacts: press <Text color={palette.accent}>x</Text> to remove, then
-            re-add via <Text color={palette.accent}>/download</Text>.
+            Broken download? Press <Text color={palette.accent}>x</Text> to remove it, then download
+            it again.
           </Text>
         ) : downloadJobCount === 0 ? (
           <Text color={palette.dim} dimColor>
@@ -489,7 +491,7 @@ function LibraryTab({
           model={{
             kind: "empty",
             title: "No offline titles yet",
-            detail: "Queue downloads from playback with / → Download current episode.",
+            detail: "Open a title and choose Download, or type /download while watching.",
           }}
         />
         <Box marginTop={1}>

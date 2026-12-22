@@ -146,7 +146,7 @@ export function buildProviderResolveProblem({
       stage: "provider-resolve",
       severity: "blocking",
       cause: "runtime-missing",
-      userMessage: "A provider runtime dependency is missing. Open Diagnostics for details.",
+      userMessage: "A tool this source needs is missing. Type /setup to see which.",
       recommendedAction: "diagnostics",
       secondaryActions: [],
     };
@@ -157,7 +157,7 @@ export function buildProviderResolveProblem({
       stage: "provider-resolve",
       severity: "blocking",
       cause: "yt-dlp-missing",
-      userMessage: "yt-dlp is required for YouTube playback. Install yt-dlp, then refresh.",
+      userMessage: "YouTube needs yt-dlp. Install it, then try again.",
       recommendedAction: "settings",
       secondaryActions: ["diagnostics"],
     };
@@ -176,7 +176,7 @@ export function buildProviderResolveProblem({
       stage: "provider-resolve",
       severity: "blocking",
       cause: "network-offline",
-      userMessage: "Internet unavailable. Online providers cannot be reached right now.",
+      userMessage: "You're offline. Check your connection, then try again.",
       recommendedAction: "diagnostics",
       secondaryActions: ["refresh"],
     };
@@ -186,12 +186,12 @@ export function buildProviderResolveProblem({
   if (sessionFailure) {
     const providerName = sessionFailure.providerId
       ? formatProviderDisplayName(sessionFailure.providerId)
-      : "This provider";
+      : "This source";
     return {
       stage: "provider-resolve",
       severity: "blocking",
       cause: "provider-session",
-      userMessage: `${providerName} needs a saved browser session before this source can resolve.`,
+      userMessage: `${providerName} needs a saved browser session before it can play.`,
       recommendedAction: "settings",
       secondaryActions: fallbackActions,
     };
@@ -272,7 +272,7 @@ export function buildPlayerFailureProblem(failureClass: PlaybackFailureClass): P
         stage: "mpv",
         severity: "info",
         cause: "network-buffering",
-        userMessage: "The stream is buffering while mpv fills its cache.",
+        userMessage: "The stream is buffering.",
         recommendedAction: "wait",
         secondaryActions: ["refresh", "diagnostics"],
       };
@@ -281,7 +281,7 @@ export function buildPlayerFailureProblem(failureClass: PlaybackFailureClass): P
         stage: "mpv",
         severity: "info",
         cause: "network-buffering",
-        userMessage: "The stream is playing slowly while mpv waits for more data.",
+        userMessage: "The stream is slow. mpv is waiting for more video.",
         recommendedAction: "wait",
         secondaryActions: ["refresh", "diagnostics"],
       };
@@ -290,7 +290,7 @@ export function buildPlayerFailureProblem(failureClass: PlaybackFailureClass): P
         stage: "mpv",
         severity: "recoverable",
         cause: "expired-stream",
-        userMessage: "The stream URL or segment lease may have expired.",
+        userMessage: "This stream link expired.",
         recommendedAction: "refresh",
         secondaryActions: ["pick-stream", "try-next-provider", "diagnostics"],
       };
@@ -308,7 +308,7 @@ export function buildPlayerFailureProblem(failureClass: PlaybackFailureClass): P
         stage: "mpv",
         severity: "recoverable",
         cause: "ipc-stuck",
-        userMessage: "Kunai lost reliable control of mpv.",
+        userMessage: "mpv stopped answering Kunai.",
         recommendedAction: "relaunch",
         secondaryActions: ["diagnostics"],
       };
@@ -317,7 +317,7 @@ export function buildPlayerFailureProblem(failureClass: PlaybackFailureClass): P
         stage: "mpv",
         severity: "recoverable",
         cause: "player-exited",
-        userMessage: "mpv exited before Kunai could confirm normal playback completion.",
+        userMessage: "mpv closed before the end.",
         recommendedAction: "relaunch",
         secondaryActions: ["try-next-provider", "diagnostics"],
       };
@@ -326,7 +326,7 @@ export function buildPlayerFailureProblem(failureClass: PlaybackFailureClass): P
         stage: "mpv",
         severity: "recoverable",
         cause: "unknown",
-        userMessage: "Playback ended for an unclear reason.",
+        userMessage: "Playback stopped, and Kunai couldn't tell why.",
         recommendedAction: "diagnostics",
         secondaryActions: ["refresh", "relaunch"],
       };
@@ -335,7 +335,7 @@ export function buildPlayerFailureProblem(failureClass: PlaybackFailureClass): P
         stage: "mpv",
         severity: "recoverable",
         cause: "video-not-decoding",
-        userMessage: "This stream's video does not decode here.",
+        userMessage: "mpv can't show this video on this computer.",
         recommendedAction: "pick-stream",
         secondaryActions: ["try-next-provider", "diagnostics"],
       };
@@ -344,7 +344,7 @@ export function buildPlayerFailureProblem(failureClass: PlaybackFailureClass): P
         stage: "mpv",
         severity: "recoverable",
         cause: "video-lost",
-        userMessage: "The video stopped decoding at this position.",
+        userMessage: "The picture stopped here while the sound went on.",
         recommendedAction: "refresh",
         secondaryActions: ["pick-stream", "diagnostics"],
       };
@@ -462,8 +462,8 @@ function geoBlockedRelayHint(
   });
   if (!detection.blocked) return null;
   return detection.relaySuggested
-    ? "This looks like regional blocking — a personal metadata relay (Relay in Settings) can sometimes reach this provider."
-    : "This looks like regional blocking from this network.";
+    ? "If your region is the cause, a relay you run yourself can sometimes reach it: see Relay in /settings."
+    : "It looks blocked in your region.";
 }
 
 function findSessionFailure(

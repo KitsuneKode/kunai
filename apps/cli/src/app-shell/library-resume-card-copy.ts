@@ -15,7 +15,7 @@ export function libraryResumeCardCopy(input: {
   }
   return {
     label: input.nextPlayableEpisodeLabel
-      ? `▸ Resume ${input.nextPlayableEpisodeLabel} offline`
+      ? `▸ Play ${input.nextPlayableEpisodeLabel === "Film" ? "the film" : input.nextPlayableEpisodeLabel} offline`
       : `▸ Open ${input.titleName}`,
     action: "↵ enter",
   };

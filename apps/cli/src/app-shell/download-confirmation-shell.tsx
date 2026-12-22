@@ -59,8 +59,8 @@ type ConfirmationAction =
 
 function describeCleanup(profile: DownloadConfirmationProfile): string {
   return profile.cleanupPolicy.mode === "cleanup-watched"
-    ? `suggest cleanup after ${profile.cleanupPolicy.graceDays} days watched`
-    : "keep last watched episode local";
+    ? `offers to delete it ${profile.cleanupPolicy.graceDays} days after you watch it`
+    : "keeps the last one you watched";
 }
 
 function describeProfile(profile: DownloadConfirmationProfile, title: TitleInfo): string {
@@ -70,15 +70,8 @@ function describeProfile(profile: DownloadConfirmationProfile, title: TitleInfo)
     profile.qualityPreference
       ? `${profile.qualityPreference} quality`
       : "highest available quality",
-    profile.cacheArtwork
-      ? title.posterUrl
-        ? "poster saved with download"
-        : "artwork caching on (no poster yet)"
-      : "no artwork saved",
-    `destination: ${profile.outputDirectory ? "configured folder" : "default offline library"}`,
+    profile.cacheArtwork ? (title.posterUrl ? "poster saved too" : "no poster yet") : "no poster",
     describeCleanup(profile),
-    "disk space checked before queueing",
-    "provider resolve happens only after you confirm",
   ].join(" · ");
 }
 
@@ -100,32 +93,32 @@ function buildActions(input: {
             kind: "commit" as const,
             enrollRunway: true,
             label: "Queue download + keep next episodes ready",
-            detail: `${detail} · offline runway keeps up to ${profile.runwayTarget ?? 1} released episodes ready`,
+            detail: `${detail} · then keeps the next ${profile.runwayTarget ?? 1} downloaded`,
           },
         ]),
     {
       kind: "edit" as const,
       action: "cycle-quality" as const,
       label: `Quality: ${profile.qualityPreference ?? "highest"}`,
-      detail: "Cycle download quality — highest available unless you cap it",
+      detail: "Change the quality. Highest available unless you set a limit",
     },
     {
       kind: "edit" as const,
       action: "cycle-audio" as const,
       label: `Audio: ${profile.audioPreference}`,
-      detail: "Cycle the audio language saved with downloads",
+      detail: "Change the audio language",
     },
     {
       kind: "edit" as const,
       action: "cycle-subtitle" as const,
       label: `Subtitles: ${profile.subtitlePreference}`,
-      detail: "Cycle the subtitle language saved with downloads",
+      detail: "Change the subtitle language",
     },
     {
       kind: "edit" as const,
       action: "toggle-artwork" as const,
-      label: `Artwork: ${profile.cacheArtwork ? "saved" : "off"}`,
-      detail: "Save the title poster alongside the video for the offline library",
+      label: `Poster: ${profile.cacheArtwork ? "saved" : "off"}`,
+      detail: "Save the poster with the video",
     },
     ...(hasConfiguredDownloadPath
       ? [

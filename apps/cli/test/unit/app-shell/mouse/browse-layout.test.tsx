@@ -12,11 +12,11 @@ const worst: readonly BrowseShellOption<string>[] = [
   {
     value: "long",
     label: "Dr. Strangelove or: How I Learned to Stop Worrying and Love the Bomb",
-    detail: "Movie · 1964",
-    previewMeta: ["Movie"],
+    detail: "Film · 1964",
+    previewMeta: ["Film"],
   },
   { value: "cjk", label: "劇場版 鬼滅の刃 無限城編 第一章 猗窩座再来", previewMeta: ["Anime"] },
-  { value: "short", label: "Up", previewMeta: ["Movie"] },
+  { value: "short", label: "Up", previewMeta: ["Film"] },
   { value: "rtl", label: "نور الهدى عبد الرحمن", previewMeta: ["Series"] },
   {
     value: "emoji",
@@ -30,7 +30,7 @@ const worst: readonly BrowseShellOption<string>[] = [
   },
 ];
 const datasets = {
-  Demo: [{ value: "demo", label: "Smoke Movie", detail: "Movie" }],
+  Demo: [{ value: "demo", label: "Smoke Movie", detail: "Film" }],
   "Worst case": worst,
   Empty: [],
   One: [worst[0]!],

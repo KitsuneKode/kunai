@@ -694,7 +694,7 @@ function buildDiscordPlaybackStateLine(
     if (activity.paused) {
       return progressLabel ? `Paused at ${progressLabel}` : "Paused";
     }
-    return activity.title.year ?? "Movie";
+    return activity.title.year ?? "Film";
   }
 
   const episodeName = activity.episode.name?.trim();

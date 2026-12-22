@@ -748,7 +748,7 @@ export class Term {
       }
     } else this.query();
     this.hit(x, y, W - 2 * x, n, () => this.inp?.focus());
-    this.put(x + 2 * n, y + n + (n > 1 ? 0 : 1), "or paste a link", { fg: k.soft });
+    this.put(x + 2 * n, y + n + (n > 1 ? 0 : 1), 'Try "moth"', { fg: k.soft });
     this.keys([
       ["Enter", "try “lantern”", "Enter"],
       ["↑↓", "browse", "ArrowDown"],
@@ -1174,7 +1174,7 @@ export class Term {
       m = Math.min(60, W - 2 * x);
     let y = Math.max(2, Math.round(H * 0.14));
     y += this.big(x, y, "Count this install?", 2, { max: W - 2 * x }) + 1;
-    for (const l of wrap("One message a day. This is all of it:", m))
+    for (const l of wrap("One message a day. Here is an example:", m))
       this.put(x, y++, l, { fg: k.soft });
     y++;
     const J = [
@@ -1207,7 +1207,7 @@ export class Term {
       this.put(
         x,
         y,
-        s.pick ? "✓ Counted. Turn it off with /privacy" : "✓ Off. Nothing sent, no id made.",
+        s.pick ? "✓ This is a preview. Nothing was sent." : "✓ Off. Nothing sent, no id made.",
         { fg: k.ok, max: W - 2 * x },
       );
     this.keys([["Esc", "same as no", "Escape"]]);

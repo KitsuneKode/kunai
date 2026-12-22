@@ -250,7 +250,7 @@ describe("runMpvPlaybackSession video that never decodes", () => {
     expect(harness.startupAborts).toEqual([{ kind: "video-not-decoding", evidence }]);
     expect(harness.confirmedStarts).toBe(0);
     expect(harness.feedback).toContainEqual(
-      expect.objectContaining({ detail: "Video isn't decoding — trying next source" }),
+      expect.objectContaining({ detail: "mpv can't show this video. Trying another source" }),
     );
   });
 });
@@ -278,7 +278,7 @@ describe("runMpvPlaybackSession mid-stream failover", () => {
       { kind: "stream-dead", evidence: dead, positionSeconds: 754 },
     ]);
     expect(harness.feedback).toContainEqual(
-      expect.objectContaining({ detail: "Stream stopped at 12:34 — switching source" }),
+      expect.objectContaining({ detail: "Stream stopped at 12:34. Trying another source" }),
     );
     // Recovery reads this: the failover path, resuming from the last position.
     expect(harness.result).toMatchObject({ suspectedDeadStream: true, endReason: "error" });
@@ -568,7 +568,7 @@ describe("runMpvPlaybackSession startup that receives nothing", () => {
     );
     expect(harness.startupAborts).toEqual([{ kind: "no-bytes", timeoutMs: 15_000 }]);
     expect(harness.feedback).toContainEqual(
-      expect.objectContaining({ detail: "Server sent nothing — trying next source" }),
+      expect.objectContaining({ detail: "The server sent nothing. Trying another source" }),
     );
     // The abort also cleared the 45 s timer: one way out, once.
     expect(clock.pending()).toEqual([]);

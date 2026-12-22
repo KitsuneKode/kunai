@@ -53,7 +53,7 @@ export async function deliverNotificationPlayback(
   if (!isPlaybackSessionActive(container.stateManager.getState().playbackStatus)) {
     container.stateManager.dispatch({
       type: "SET_PLAYBACK_FEEDBACK",
-      note: `Could not play ${intent.title.name} — nothing is browsing or playing right now.`,
+      note: `Could not play ${intent.title.name} right now.`,
     });
     container.diagnosticsService.record({
       category: "playback",
@@ -81,7 +81,7 @@ export async function deliverNotificationPlayback(
   if (!delivered) {
     container.stateManager.dispatch({
       type: "SET_PLAYBACK_FEEDBACK",
-      note: `Could not switch to ${intent.title.name} — the active player is already gone.`,
+      note: `Could not switch to ${intent.title.name}: the player has closed.`,
     });
     return "undeliverable";
   }

@@ -104,7 +104,7 @@ describe("audioFallbackNoticeFromTrace", () => {
         attributes: { requested: "dub", resolved: "sub" },
       },
     ]);
-    expect(note).toBe("Dub unavailable — playing Sub");
+    expect(note).toBe("Dub unavailable, playing Sub");
   });
 
   test("no audio:fallback event means no notice", () => {

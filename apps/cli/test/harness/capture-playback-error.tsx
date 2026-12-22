@@ -12,7 +12,7 @@ export function playbackErrorNode() {
       scenario={{ kind: "provider-timeout", providerName: "allmanga", elapsedSec: 12 }}
       nextStep={{ text: "press r to try again, or p to pick another source", extra: [] }}
       waterfall={{
-        title: "Source attempts",
+        title: "What Kunai tried",
         truncated: true,
         rows: [
           { label: "search", detail: "0.4s", status: "succeeded" },

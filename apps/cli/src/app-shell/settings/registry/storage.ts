@@ -23,7 +23,7 @@ export function storageSettingsRows(_ctx: SettingsRegistryContext): SettingRowDe
       kind: "subheading",
       id: "subheading:storage",
       label: "Reset & Danger Zone",
-      detail: "Destructive — irreversible actions",
+      detail: "These can't be undone",
       tone: "danger",
     },
     {
@@ -53,27 +53,27 @@ export function storageSettingsRows(_ctx: SettingsRegistryContext): SettingRowDe
       kind: "action",
       id: "clearCache",
       label: "Clear stream cache",
-      detail: "Wipe the local SQLite stream cache",
+      detail: "Forget saved stream links",
       tone: "danger",
       run: async (ctx) => runShellAction(ctx, "clear-cache"),
     },
     {
       kind: "action",
       id: "resetProviderHealth",
-      label: "Reset provider health",
-      detail: "Forget local provider failure memory so auto-fallback can retry",
+      label: "Forget source failures",
+      detail: "Try sources again that failed before",
       tone: "danger",
       run: async (ctx) => {
         const { handleShellAction } = await import("../../workflows");
         await handleShellAction({ action: "reset-provider-health", container: ctx.container });
-        return "Provider health reset.";
+        return "Source failures forgotten.";
       },
     },
     {
       kind: "action",
       id: "clearHistory",
       label: "Clear watch history",
-      detail: "Reset all watch progress and history",
+      detail: "Delete what you watched and where you stopped",
       tone: "danger",
       run: async (ctx) => runShellAction(ctx, "clear-history"),
     },

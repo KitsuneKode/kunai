@@ -283,10 +283,10 @@ test("stats puts Tab on the tab strip and gives every filter a reverse", () => {
  * a binding no caller offered, so `f` did nothing and the hint row never listed
  * it — a declaration with no reader, which is this repo's house failure mode.
  */
-test("the player favourite key is bound, hinted, and clear of the fallback chord", () => {
+test("the player favorite key is bound, hinted, and clear of the fallback chord", () => {
   const favorite = KEYBINDINGS.find((binding) => binding.id === "player-favorite");
   expect(favorite?.scope).toBe("player");
-  expect(favorite?.hintLabel).toBe("favourite");
+  expect(favorite?.hintLabel).toBe("favorite");
   expect(favorite?.helpOnly).toBeUndefined();
 
   // Never `f`: the same scope keeps `⇧F` for the provider switch, and a slipped

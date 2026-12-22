@@ -148,7 +148,7 @@ export function buildPlaybackRootLoadingShellState(
     stage: playbackBootstrapPresentation.stage,
     stageDetail: playbackBootstrapStageDetail,
     dominantPhaseLabel: playbackBootstrapPresentation.dominantPhaseLabel,
-    details: state.playbackDetail ?? `Provider: ${state.provider}`,
+    details: state.playbackDetail ?? `Source: ${state.provider}`,
     providerName: activeProvider?.metadata.name ?? state.provider,
     providerId: state.provider,
     // Bootstrap subtitle row lives in the !isPlaying branch — gate would starve it.
@@ -379,8 +379,8 @@ export function PlaybackRootContent(input: PlaybackRootContentInput) {
     input.container.stateManager.dispatch({
       type: "SET_PLAYBACK_FEEDBACK",
       note: favourited
-        ? `♥ Favourited ${favoriteTitle.title}.`
-        : `Removed ${favoriteTitle.title} from favourites.`,
+        ? `♥ Added ${favoriteTitle.title} to favorites.`
+        : `Removed ${favoriteTitle.title} from favorites.`,
     });
   }, [favoriteTitle, input.container]);
 

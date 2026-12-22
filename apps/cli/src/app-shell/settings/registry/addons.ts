@@ -58,9 +58,9 @@ export function addonSettingsRows(ctx: SettingsRegistryContext): SettingRowDef[]
       summarize: (config) => (stremioAddonsEnabled(config) ? "On" : "Off"),
       subtitle: (config) =>
         stremioAddonsEnabled(config)
-          ? "Disabling addons takes effect at the next resolve. Restart Kunai to load any newly installed addons."
+          ? "Off applies to the next thing you play. Restart Kunai to load new addons."
           : config.stremioAddonsRiskAcknowledgedAt
-            ? "Enable addons for the next resolve if they are already loaded. Restart Kunai if it started with addons off."
+            ? "Restart Kunai after turning addons on."
             : STREMIO_ADDONS_RISK_WARNING,
       // The first choice is always "keep" — Enter on the default selection
       // can never switch the feature, only an explicit move to Enable does.
@@ -92,7 +92,7 @@ export function addonSettingsRows(ctx: SettingsRegistryContext): SettingRowDef[]
       id: "subheading:stremio-addons",
       label: "Stremio addons",
       detail:
-        "Movie and series sources you add yourself, by manifest URL. Kunai includes none and plays only their direct video links.",
+        "Film and series sources you add yourself, by manifest URL. Kunai includes none and plays only their direct video links.",
       configKeys: ["stremioAddons"],
     },
     {
@@ -102,7 +102,7 @@ export function addonSettingsRows(ctx: SettingsRegistryContext): SettingRowDef[]
       configKeys: ["stremioAddons"],
       label: "Add an addon",
       detail:
-        "Paste the addon's https manifest.json URL. It joins the end of your movies and series order the next time Kunai starts.",
+        "Paste the addon's https manifest.json URL. It joins the end of your series and films order the next time Kunai starts.",
       placeholder: "Paste the addon's https://…/manifest.json URL, then press Enter",
       // A configured addon's URL can hold an account token, so it is masked
       // as it is typed and never shown again.
@@ -120,7 +120,7 @@ export function addonSettingsRows(ctx: SettingsRegistryContext): SettingRowDef[]
       },
       validate: (value) => {
         if (!stremioAddonsEnabled(ctx.config)) {
-          return "Experimental Stremio addons are off — enable them in the row above first.";
+          return "Stremio addons are off. Turn them on in the row above first.";
         }
         if (!value.trim()) return null;
         const result = addStremioAddon(ctx.config.stremioAddons, value);

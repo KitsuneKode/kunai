@@ -14,20 +14,20 @@ deliberately reduced public reference generated from the keybinding registry.
 
 - **Watchlist:** built-in watch-later list (`/watchlist`, `/wl`)
 - **Playlists:** durable named collections (`/playlists`; `/playlist` and `/pl` are aliases)
-- **Up Next:** current playback order (`/up-next`; `/queue` is a compatibility alias)
+- **Queue:** what plays next (`/queue` or `/up-next`)
 - **Downloads:** offline download jobs (`/downloads`)
 - **Follow / Unfollow / Mute:** release attention, not saved-for-later state
-- **Favourites:** `/favourite` stars the title in focus; it is not Watchlist and not Up Next
+- **Favorites:** `/favorite` marks the title you are on. It is separate from your watchlist and queue
 
 ## Global Commands
 
 - `/search` starts a new search.
 - `/history` opens recent playback progress.
 - `/watchlist` opens the built-in watch-later list.
-- `/playlists` opens durable saved playlists. Pick one to load it into Up Next,
+- `/playlists` opens durable saved playlists. Pick one to load it into the queue,
   edit its items (move or remove), rename, export or delete it.
 - `/up-next` opens the current playback order.
-- `/playlist-add` adds the selected or active title to Up Next.
+- `/playlist-add` adds the selected or active title to the queue.
 - `/queue-season` queues the rest of the current season after the selected episode.
 - `/image` toggles the image and details companion pane when the terminal supports it.
 - `/library` opens the offline library with completed local downloads.
@@ -88,7 +88,7 @@ The pointer highlights the title under it, and a click plays that title.
 Click the search field to resume typing. Scrolling over results stops at the
 first and last title. Keyboard arrows keep their usual navigation behavior.
 
-Library, Up Next, History, Notifications, Downloads, `/guide`, the schedule,
+Library, Queue, History, Notifications, Downloads, `/guide`, the schedule,
 Tracks, Settings, and the season, episode, subtitle, provider, and
 recommendation pickers use the same select-then-activate gesture: the first
 click moves the cursor, a second click on that row acts like Enter. Click

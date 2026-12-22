@@ -64,7 +64,7 @@ export async function catalogSuggestions(
     id: `catalog:${result.id}`,
     title: result.title,
     source: "catalog" as const,
-    meta: `${result.year} · Movie`,
+    meta: `${result.year} · Film`,
     value: result,
   }));
 }
@@ -77,7 +77,7 @@ export function localSuggestions(): readonly SearchSuggestion<SearchResult>[] {
       title: "Sintel",
       source: "watched" as const,
       badge: "watched",
-      meta: "Movie",
+      meta: "Film",
       value: RESULTS[0],
     },
   ];

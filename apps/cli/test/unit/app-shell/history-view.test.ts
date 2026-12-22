@@ -461,7 +461,7 @@ test("YouTube history is its own facet, not filed under Movies", () => {
 });
 
 test("history type filter cycles through the YouTube facet", () => {
-  expect(historyTypeFilterLabels()).toEqual(["All", "Anime", "Series", "Movies", "YouTube"]);
+  expect(historyTypeFilterLabels()).toEqual(["All", "Anime", "Series", "Films", "YouTube"]);
   expect(cycleHistoryTypeFilter("movie")).toBe("youtube");
   expect(cycleHistoryTypeFilter("youtube")).toBe("all");
   expect(cycleHistoryTypeFilter("all", -1)).toBe("youtube");

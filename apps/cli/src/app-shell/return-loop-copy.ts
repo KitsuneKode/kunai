@@ -50,8 +50,7 @@ export const RETURN_LOOP_HISTORY_SUBTITLE = "Resume first, then picks ready for 
 
 export const RETURN_LOOP_HISTORY_NEW_SECTION = "Ready for you now";
 
-export const RETURN_LOOP_HISTORY_NEW_EMPTY =
-  "Nothing ready for you now — you're caught up on tracked shows.";
+export const RETURN_LOOP_HISTORY_NEW_EMPTY = "You're caught up on the shows you follow.";
 
 export const RETURN_LOOP_CALENDAR_EMPTY_TAIL =
   "Tracked releases ready for you now appear under For you when they drop.";

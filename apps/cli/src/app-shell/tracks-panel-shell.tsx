@@ -179,7 +179,7 @@ export const TracksPanelShell = React.memo(function TracksPanelShell({
           model={{
             kind: "empty",
             title: "No stream details yet",
-            detail: "Track and subtitle inventory appears once playback resolves a source.",
+            detail: "Audio and subtitles show up here once a stream is ready.",
           }}
           width={width}
         />
@@ -457,7 +457,7 @@ function OptionsPane({
           {truncateLine(
             totalRows > 1
               ? "↳ attach live in mpv · ↑↓ row · ←→ within row"
-              : "↳ subtitles attach live in mpv — switch instantly in the player",
+              : "↳ you can change subtitles in mpv at any time",
             width,
           )}
         </Text>
@@ -590,7 +590,7 @@ function StackedView({
         );
       })}
       {hiddenRows > 0 ? (
-        <Text color={palette.dim}>{`↓ ${String(hiddenRows)} more — scroll to see`}</Text>
+        <Text color={palette.dim}>{`↓ ${String(hiddenRows)} more below`}</Text>
       ) : null}
     </Box>
   );

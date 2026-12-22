@@ -27,7 +27,7 @@ export type StatsKind = (typeof STATS_KINDS)[number];
 
 export const STATS_TAB_LABELS = ["Overview", "Titles", "Insights"] as const;
 export const STATS_RANGE_LABELS = ["All time", "Last 7d", "Last 30d"] as const;
-export const STATS_KIND_LABELS = ["All", "Anime", "Series", "Movies", "YouTube"] as const;
+export const STATS_KIND_LABELS = ["All", "Anime", "Series", "Films", "YouTube"] as const;
 
 export const STATS_RANGE_DAYS: Record<StatsRange, number> = {
   all: ALL_TIME_STATS_WINDOW_DAYS,

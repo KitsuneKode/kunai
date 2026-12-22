@@ -108,7 +108,7 @@ describe("browse shell suggestion band", () => {
             id: "catalog:dune",
             title: "Dune Messiah",
             source: "catalog",
-            meta: "2026 · Movie",
+            meta: "2026 · Film",
             value: searchResult("tmdb:1", "Dune Messiah"),
           },
         ]}

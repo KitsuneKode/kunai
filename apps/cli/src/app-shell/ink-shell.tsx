@@ -450,7 +450,7 @@ export function AppRoot({ container }: { container: Container }) {
           try {
             const watchedToday = container.statsService.watchedToday();
             if (!watchedToday) {
-              setStreakAtRiskAlert(`🔥 ${days}d streak at risk — watch something tonight`);
+              setStreakAtRiskAlert(`🔥 ${days}d streak ends tonight unless you watch something`);
               dismissTimers.schedule(() => setStreakAtRiskAlert(null), 10_000);
             }
           } catch {
@@ -1438,7 +1438,7 @@ export function StatsShell({
         .trim();
       void (async () => {
         const ok = await copyToClipboard(shareText);
-        setCopiedFlash(ok ? "Copied to clipboard!" : "Copy failed — clipboard tool not found");
+        setCopiedFlash(ok ? "Copied to clipboard!" : "Couldn't copy: no clipboard tool found");
         setTimeout(() => setCopiedFlash(null), 2_000);
       })();
     } else if (plainKey && input === "e") {

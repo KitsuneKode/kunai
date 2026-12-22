@@ -226,7 +226,7 @@ export function createPlaybackLoopState(
     invalidateRecentEpisodeStream(targetEpisode);
     updatePlaybackFeedback(context, {
       detail: "Switching stream…",
-      note: "Re-resolving with your selection",
+      note: "Loading what you picked",
     });
     await applyMpvStreamSwitchOverlay(playerControl.getActive());
   };

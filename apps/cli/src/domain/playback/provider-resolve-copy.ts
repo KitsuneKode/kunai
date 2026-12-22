@@ -10,7 +10,7 @@ export function describeProviderResolveAttemptDetail({
   maxAttempts,
 }: ProviderResolveAttemptCopyInput): string {
   return attempt <= 1
-    ? `Resolving via ${providerName} (${attempt}/${maxAttempts})`
+    ? `Trying ${providerName} (${attempt}/${maxAttempts})`
     : `Retrying ${providerName} (${attempt}/${maxAttempts})`;
 }
 
@@ -19,24 +19,22 @@ export function describeProviderResolveAttemptNote({
   maxAttempts,
 }: Pick<ProviderResolveAttemptCopyInput, "attempt" | "maxAttempts">): string {
   if (maxAttempts <= 1) {
-    return "Fallback remains available if this provider stalls.";
+    return "Kunai tries another source if this one stalls.";
   }
 
   if (attempt <= 1) {
-    return "Kunai will retry recoverable provider failures before fallback.";
+    return "Kunai retries once more before it changes source.";
   }
 
   if (attempt >= maxAttempts) {
-    return "Final retry for this provider; fallback remains available.";
+    return "Last try here before Kunai changes source.";
   }
 
-  return "⇧F skips the remaining retries and tries the next provider.";
+  return "⇧F skips to the next source.";
 }
 
 export function describeProviderResolveProviderNote(isFallback: boolean): string {
-  return isFallback
-    ? "Trying the next provider."
-    : "Recoverable provider failures retry before fallback.";
+  return isFallback ? "Trying the next source." : "Kunai retries here before it changes source.";
 }
 
 export function describeProviderFallbackDetail({
@@ -46,7 +44,7 @@ export function describeProviderFallbackDetail({
   readonly fromProviderName: string;
   readonly toProviderName: string;
 }): string {
-  return `${fromProviderName} did not resolve — trying ${toProviderName}`;
+  return `${fromProviderName} had nothing. Trying ${toProviderName}`;
 }
 
 export function describeProviderHedgeNote({
@@ -66,7 +64,7 @@ export function describeProviderHedgeDetail({
 }
 
 export function describeProviderFallbackHaltedDetail(): string {
-  return "Network looks offline — paused further provider fallback.";
+  return "You look offline, so Kunai stopped trying other sources.";
 }
 
 export function describeProviderFallbackHaltedNote(): string {

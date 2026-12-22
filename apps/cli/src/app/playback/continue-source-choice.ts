@@ -27,12 +27,12 @@ async function chooseContinueSourceWithShell(
       {
         value: "local",
         label: "Play downloaded copy",
-        detail: "Use the verified local file without provider resolution",
+        detail: "Play the file on this computer",
       },
       {
         value: "online",
         label: "Stream online",
-        detail: "Resolve a provider stream for this episode",
+        detail: "Play it from the internet",
       },
     ],
   });

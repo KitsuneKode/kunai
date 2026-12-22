@@ -813,7 +813,7 @@ describe("footer feedback and ownership regressions", () => {
             {
               ...command,
               enabled,
-              reason: enabled ? undefined : "Wait for stream resolution to finish first.",
+              reason: enabled ? undefined : "Wait until the stream is ready.",
             },
           ]}
           footerActions={actions}
@@ -871,7 +871,7 @@ describe("footer feedback and ownership regressions", () => {
       r = region(h, "/provider");
       h.click(r.x, r.y);
       expect(calls).toEqual(["provider"]);
-      expect(h.lastFrame()).toContain("Wait for stream resolution to finish first.");
+      expect(h.lastFrame()).toContain("Wait until the stream is ready.");
       expect(
         h.dispatcher.debugRegions().some((registered) => registered.id.includes("footer:")),
       ).toBe(false);

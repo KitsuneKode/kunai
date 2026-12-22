@@ -77,7 +77,7 @@ export async function openActivePlaybackEpisodePicker(
       if (seasons.length === 0) {
         container.stateManager.dispatch({
           type: "SET_PLAYBACK_FEEDBACK",
-          note: "Could not load seasons — check the connection and retry",
+          note: "Could not load the seasons. Check your connection and try again",
         });
         return;
       }

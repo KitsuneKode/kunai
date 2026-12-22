@@ -34,7 +34,7 @@ export function resolveNotificationUpdateAction(
   if (!input.latestVersion) {
     return {
       kind: "open-release-page",
-      message: "Opening the release page — the new version could not be resolved.",
+      message: "Opening the release page: Kunai couldn't tell which version is new.",
     };
   }
 

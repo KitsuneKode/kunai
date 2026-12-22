@@ -47,7 +47,7 @@ function installIdDetail(config: KitsuneConfig): string {
   // not take the Settings screen down, so this cannot assume the key is present.
   const id = typeof config.installId === "string" ? config.installId.trim() : "";
   if (!id) return "No identifier exists yet";
-  return `${id.slice(0, 8)}… · never sent; only a monthly HMAC of it leaves`;
+  return `${id.slice(0, 8)}… · stays on this computer; Kunai sends a scrambled code that changes monthly`;
 }
 
 export function privacySettingsRows(ctx: SettingsRegistryContext): SettingRowDef[] {
@@ -90,7 +90,7 @@ export function privacySettingsRows(ctx: SettingsRegistryContext): SettingRowDef
         // cadence, and no log of pings sent under the old one.
         const rotated = await actionCtx.container.usageAnalytics.rotateIdentity();
         if (!rotated) return "Analytics was turned off in another Kunai window; nothing to rotate.";
-        return `New install id ${rotated.installId.slice(0, 8)}… — earlier pings cannot be linked to it.`;
+        return `New install id ${rotated.installId.slice(0, 8)}. Earlier messages can't be linked to it.`;
       },
     },
     ...updateSettingsRows(ctx),

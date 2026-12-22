@@ -113,7 +113,7 @@ export function providerPickerFooter(
   const story =
     highlighted?.previewBody ??
     highlighted?.label ??
-    (filter ? `No provider matches “${filter}”` : "No providers in this lane");
+    (filter ? `No source matches “${filter}”` : "No sources here");
   const dropped = droppedFooterActions(actions, columns).map(
     (action) => `${KEY_NAMES.get(action.key) ?? action.key} ${action.label}`,
   );

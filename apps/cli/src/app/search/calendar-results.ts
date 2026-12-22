@@ -70,9 +70,8 @@ export async function loadCalendarResults(
     if (!cached) {
       return {
         results: [],
-        subtitle: "offline · no cached schedule",
-        emptyMessage:
-          "No cached schedule offline. Reconnect to refresh the calendar; your downloads and history remain available.",
+        subtitle: "offline",
+        emptyMessage: "The schedule needs the internet. Your downloads and history still work.",
       };
     }
     forwardItems = cached.items;

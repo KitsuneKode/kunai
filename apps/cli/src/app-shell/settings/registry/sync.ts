@@ -28,7 +28,7 @@ function connectionSummary(connection: ConnectionState): ConnectionSummary {
       };
     case "needs-reauth":
       return {
-        detail: "sign-in expired — queued changes are held until you connect again",
+        detail: "sign-in expired · changes wait until you connect again",
         tone: "warning",
       };
     case "unavailable":
@@ -43,7 +43,7 @@ function capabilitySummary(adapter: SyncAdapter): string {
   const parts: string[] = [];
   if (adapter.capabilities.episodeProgress) parts.push("episode progress");
   if (adapter.capabilities.watchlistMembership) parts.push("watchlist");
-  if (adapter.capabilities.favoriteMembership) parts.push("favourites");
+  if (adapter.capabilities.favoriteMembership) parts.push("favorites");
   return parts.length > 0 ? parts.join(", ") : "nothing yet";
 }
 
@@ -55,9 +55,9 @@ function unavailableDetail(ctx: SettingsRegistryContext, tracker: TrackerId): st
 }
 
 const PAUSE_CHOICES = [
-  { value: "resume", label: "Resume now", detail: "Deliver everything that queued up" },
-  { value: "1h", label: "Pause for 1 hour", detail: "Keep queueing, deliver later" },
-  { value: "8h", label: "Pause for 8 hours", detail: "Keep queueing, deliver later" },
+  { value: "resume", label: "Resume now", detail: "Send every waiting change" },
+  { value: "1h", label: "Pause for 1 hour", detail: "Send changes later" },
+  { value: "8h", label: "Pause for 8 hours", detail: "Send changes later" },
   { value: "tomorrow", label: "Pause until tomorrow", detail: "Resumes at 9am" },
 ] as const;
 
@@ -119,7 +119,7 @@ function trackerRows(ctx: SettingsRegistryContext, adapter: SyncAdapter): Settin
       effectTiming: "immediate",
       configKeys: ["sync"],
       label: `${adapter.displayName} sync`,
-      detail: "Off means never. To stop delivery for a while, use Pause sync instead.",
+      detail: "Off means never. To stop for a while, use Pause sync.",
       read: (config) => config.sync[tracker].enabled,
       write: (config, value) => ({
         ...config,
@@ -134,7 +134,7 @@ function trackerRows(ctx: SettingsRegistryContext, adapter: SyncAdapter): Settin
       label: "Send episode progress",
       detail: adapter.capabilities.episodeProgress
         ? "Push what you have watched as you watch it"
-        : `${adapter.displayName} has no episode-progress API; this does nothing here`,
+        : `${adapter.displayName} can't store episode progress`,
       // Gated on the declared capability rather than on the tracker's name, so
       // a control can never be offered for something no code path delivers.
       gate: { predicate: () => adapter.capabilities.episodeProgress },
@@ -149,8 +149,8 @@ function trackerRows(ctx: SettingsRegistryContext, adapter: SyncAdapter): Settin
       id: `sync:${tracker}:syncList`,
       effectTiming: "immediate",
       configKeys: ["sync"],
-      label: "Send watchlist and favourites",
-      detail: `Mirror w (watchlist) and f (favourite) to ${adapter.displayName}`,
+      label: "Send watchlist and favorites",
+      detail: `Copy your watchlist and favorites to ${adapter.displayName}`,
       gate: {
         predicate: () =>
           adapter.capabilities.watchlistMembership || adapter.capabilities.favoriteMembership,
@@ -191,7 +191,7 @@ export function syncSettingsRows(ctx: SettingsRegistryContext): SettingRowDef[] 
       label: "Tracker Sync",
       // Reachable, and honest about its state: the delivery path is covered by
       // tests but has not yet been verified against a live tracker account.
-      detail: "Experimental · mirror what you watch to AniList and TMDB",
+      detail: "Experimental · copy what you watch to AniList and TMDB",
     },
     {
       kind: "status",
@@ -215,7 +215,7 @@ export function syncSettingsRows(ctx: SettingsRegistryContext): SettingRowDef[] 
       effectTiming: "immediate",
       configKeys: ["sync"],
       label: "Pause sync",
-      detail: "Hold delivery for a while. Changes keep queueing and go out on resume.",
+      detail: "Changes wait and are sent when you resume.",
       summarize: (config) =>
         describePauseState(resolvePauseState(config.sync.pausedUntil)) ?? "off",
       buildChoices: () => [...PAUSE_CHOICES],

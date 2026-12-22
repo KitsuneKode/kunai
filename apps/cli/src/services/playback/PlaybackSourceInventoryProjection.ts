@@ -323,16 +323,16 @@ function describeSourceSelectionReason(
       return source.metadata.failureReason;
     }
     if (source.metadata?.reason === "deprecated-endpoint") {
-      return "Endpoint unavailable — try another source.";
+      return "This stream is gone. Try another.";
     }
     if (source.metadata?.reason === "quarantined") {
-      return "Source temporarily unavailable — try another mirror.";
+      return "Not working right now. Try another.";
     }
     if (source.status === "failed") {
-      return "Source failed during resolve — try another mirror.";
+      return "This stream failed. Try another.";
     }
     if (source.status === "exhausted") {
-      return "Source exhausted during resolve — try another mirror.";
+      return "This stream failed. Try another.";
     }
   }
   if (streams.length > 0) return undefined;
@@ -794,7 +794,7 @@ function projectRecoveryActions(
     },
     {
       id: "fallback-provider",
-      label: "Try fallback provider",
+      label: "Try the next source",
       disabled: false,
       preservesTimestamp: true,
       changesCacheIdentity: true,

@@ -1793,7 +1793,7 @@ export function RootOverlayShell({
               type: "history-picker",
               title: notificationPlayConfirm ? "Switch playback?" : title,
               subtitle: notificationPlayConfirm
-                ? "Confirm play now — current playback will change"
+                ? "Press again to stop this and play that"
                 : notificationActionDedupKey
                   ? "Choose an explicit action for this notice"
                   : effectiveSubtitle,

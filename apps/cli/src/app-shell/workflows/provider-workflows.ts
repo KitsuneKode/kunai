@@ -28,28 +28,28 @@ export async function handleProvidersHub(container: Container): Promise<"handled
     subtitle: `${currentName} · ${laneLabel}${disabledCount > 0 ? ` · ${disabledCount} off` : ""} · session, defaults, switches, or definitions`,
     actionContext: buildPickerActionContext({
       container,
-      taskLabel: "Choose provider action",
+      taskLabel: "Sources",
       allowed: ["settings", "history", "diagnostics", "help", "about", "quit"],
     }),
     options: [
       {
         value: "session",
         label: "Switch for this session",
-        detail: `Change the active ${laneLabel} provider until you quit or switch again`,
+        detail: `Use another ${laneLabel} source until you quit`,
       },
       {
         value: "defaults",
         label: "Set defaults & priority",
-        detail: "Sticky defaults and fallback order in settings",
+        detail: "Which sources Kunai tries, and in what order",
       },
       {
         value: "toggle",
-        label: "Turn providers on/off",
-        detail: "Enable or disable providers for resolve and fallback",
+        label: "Turn sources on or off",
+        detail: "Kunai never uses a source that is off",
       },
       {
         value: "definitions",
-        label: "Provider definitions (update / rollback)",
+        label: "Source updates",
         detail: "Inspect signed hotfix revision, check for updates, or roll back",
       },
     ],
@@ -88,11 +88,11 @@ async function handleProviderDefinitions(container: Container): Promise<"handled
         ? `Rollback available → rev ${snapshot.backupRevision}`
         : "No backup revision on disk";
     const action = await chooseFromListShell<ProviderDefinitionsAction>({
-      title: "Provider definitions",
+      title: "Source updates",
       subtitle: statusNote ? `${revLine} · ${statusNote}` : `${revLine} · ${backupLine}`,
       actionContext: buildPickerActionContext({
         container,
-        taskLabel: "Manage provider definitions",
+        taskLabel: "Source updates",
         allowed: ["settings", "diagnostics", "help", "quit"],
       }),
       options: [
@@ -100,8 +100,8 @@ async function handleProviderDefinitions(container: Container): Promise<"handled
           value: "update",
           label: "Check & apply signed update",
           detail: container.config.getRaw().offlineMode
-            ? "Offline mode is enabled — disable offline mode to fetch updates"
-            : "Fetch, verify Ed25519 signature, and hot-reload provider definitions",
+            ? "Offline mode is on. Turn it off to fetch updates"
+            : "Get the latest fixes for sources now",
         },
         {
           value: "rollback",
@@ -140,8 +140,8 @@ async function handleProviderToggles(container: Container): Promise<"handled"> {
       container.config.getRaw().disabledProviders.map((entry) => entry.trim().toLowerCase()),
     );
     const picked = await chooseFromListShell<string>({
-      title: "Providers on/off",
-      subtitle: `${lane} lane · Enter toggles, Esc done`,
+      title: "Sources on or off",
+      subtitle: `${lane} · Enter turns one on or off, Esc when done`,
       actionContext: buildPickerActionContext({
         container,
         taskLabel: "Toggle provider",
@@ -153,7 +153,7 @@ async function handleProviderToggles(container: Container): Promise<"handled"> {
         return {
           value: id,
           label: `${off ? "○" : "●"} ${name}`,
-          detail: off ? "Off — skipped in resolve and fallback" : "On",
+          detail: off ? "Off" : "On",
         };
       }),
     });
@@ -174,9 +174,8 @@ export async function handleResetProviderHealth(container: Container): Promise<"
   const { applyProviderHealthResetScope, buildProviderHealthResetOptions } =
     await import("@/services/playback/provider-health-reset");
   const scope = await chooseFromListShell({
-    title: "Reset provider health?",
-    subtitle:
-      "Forgets down/degraded status so auto-fallback can try those providers again. Does not clear cached stream URLs.",
+    title: "Forget source failures?",
+    subtitle: "Kunai will try sources again that failed before.",
     options: buildProviderHealthResetOptions(container),
   });
   if (!scope) return "handled";
@@ -202,8 +201,8 @@ export async function handleForgetTitleProviderPreference(
   container.stateManager.dispatch({
     type: "SET_PLAYBACK_FEEDBACK",
     note: cleared
-      ? `Forgot provider preference for ${title.name}.`
-      : `No saved provider preference for ${title.name}.`,
+      ? `No longer prefers a source for ${title.name}.`
+      : `No preferred source for ${title.name}.`,
   });
   return "handled";
 }

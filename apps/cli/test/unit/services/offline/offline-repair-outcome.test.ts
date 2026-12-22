@@ -8,10 +8,10 @@ describe("describeOfflineRepairOutcome", () => {
     // phrasing for a no-op, which is what made repair look broken on a healthy
     // title whose only gap was metadata.
     expect(describeOfflineRepairOutcome({ queued: 0, repairedMetadata: 0, inspected: 1 })).toBe(
-      "Nothing to repair — all 1 local item is complete.",
+      "Nothing to repair: all 1 local item is complete.",
     );
     expect(describeOfflineRepairOutcome({ queued: 0, repairedMetadata: 0, inspected: 3 })).toBe(
-      "Nothing to repair — all 3 local items are complete.",
+      "Nothing to repair: all 3 local items are complete.",
     );
   });
 

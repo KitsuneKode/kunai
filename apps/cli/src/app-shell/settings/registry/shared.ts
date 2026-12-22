@@ -22,7 +22,7 @@ import type { EnumOption } from "../types";
 export const SUBTITLE_SETTINGS_OPTIONS: readonly EnumOption[] = SUBTITLE_PREFERENCE_OPTIONS;
 
 export const YOUTUBE_QUALITY_SETTINGS_OPTIONS: readonly EnumOption[] = [
-  { value: "1080p", label: "1080p", detail: "Default — balances quality and bandwidth" },
+  { value: "1080p", label: "1080p", detail: "Default" },
   { value: "best", label: "Best available", detail: "Highest resolution yt-dlp can merge" },
   { value: "2160p", label: "4K (2160p)", detail: "Ultra HD when the upload provides it" },
   { value: "1440p", label: "1440p", detail: "Quad HD ceiling" },
@@ -40,7 +40,7 @@ export const PRE_PLAY_CONFIRM_SETTINGS_OPTIONS: readonly EnumOption[] = [
   {
     value: "off",
     label: "Off",
-    detail: "Auto-play the resolved pick — no prompt before launch",
+    detail: "Start straight away",
   },
   {
     value: "when-choices",
@@ -50,7 +50,7 @@ export const PRE_PLAY_CONFIRM_SETTINGS_OPTIONS: readonly EnumOption[] = [
   {
     value: "always",
     label: "Always",
-    detail: "Show the Tracks sheet on every play that resolves a stream inventory",
+    detail: "Ask every time",
   },
 ];
 
@@ -198,7 +198,7 @@ export const QUIT_THRESHOLD_MODE_OPTIONS: readonly EnumOption[] = [
   {
     value: "seconds-only" satisfies QuitNearEndThresholdMode,
     label: "Last 5 seconds",
-    detail: "Ignore segment timing; only last five seconds count as near-end",
+    detail: "Only the last five seconds",
   },
 ];
 
@@ -234,7 +234,7 @@ export const DISCOVER_MODE_OPTIONS: readonly EnumOption[] = [
   {
     value: "series-only" satisfies DiscoverMode,
     label: "Series only",
-    detail: "Keep discovery and surprise focused on shows and movies",
+    detail: "Only suggest series and films",
   },
 ];
 
@@ -252,7 +252,7 @@ export const AUTO_CLEANUP_GRACE_DAY_OPTIONS: readonly EnumOption[] = [0, 1, 3, 7
     label: days === 0 ? "Immediately" : days === 1 ? "1 day" : `${days} days`,
     detail:
       days === 0
-        ? "Show watched downloads as cleanup candidates immediately"
+        ? "Offer straight away"
         : `Wait ${days} day${days === 1 ? "" : "s"} after watch completion`,
   }),
 );
@@ -266,12 +266,12 @@ export const RECOVERY_MODE_OPTIONS: readonly EnumOption[] = [
   {
     value: "fallback-first",
     label: "Fast fallback",
-    detail: "Switch providers faster after slow or failed resolves.",
+    detail: "Change source as soon as one is slow or fails.",
   },
   {
     value: "manual",
     label: "Ask before switching",
-    detail: "Never switch providers without asking.",
+    detail: "Never change source without asking.",
   },
 ];
 

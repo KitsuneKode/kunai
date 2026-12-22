@@ -270,7 +270,7 @@ describe("plain / screen-reader rendering across every shell surface", () => {
           }
           railModel={{
             title: "Dune: Part Two",
-            subtitle: "Movie · 2024",
+            subtitle: "Film · 2024",
             overview: "Paul Atreides unites with the Fremen.",
             posterState: "loading",
             facts: [{ label: "Rating", value: "8.3" }],
@@ -290,7 +290,7 @@ describe("plain / screen-reader rendering across every shell surface", () => {
                     title: "Dune",
                     source: "catalog",
                     meta: "2021",
-                    badge: "Movie",
+                    badge: "Film",
                   },
                   matchIndices: [0, 1, 2, 3],
                   score: 100,
@@ -305,7 +305,7 @@ describe("plain / screen-reader rendering across every shell surface", () => {
                   title: "Dune",
                   source: "catalog",
                   meta: "2021",
-                  badge: "Movie",
+                  badge: "Film",
                 },
                 matchIndices: [0, 1, 2, 3],
                 score: 100,
@@ -728,7 +728,7 @@ describe("plain / screen-reader rendering across every shell surface", () => {
     expect(frame).toContain("Next: S01E02");
     expect(frame).toContain("Next: Aftershow");
     expect(frame).toContain("Live\n");
-    expect(frame).toContain("in favourites");
+    expect(frame).toContain("in favorites");
     expect(frame).toContain("S01E02");
     expect(frame).not.toContain("QX");
     expect(frame).not.toMatch(PLAIN_MODE_GLYPHS);
@@ -1132,7 +1132,7 @@ describe("plain mode glyph guard", () => {
       const frame = [staticFrame, downloadFrame, libraryFrame].join("\n");
 
       expect(frame).toContain("Next: S01E02");
-      expect(frame).toContain("in favourites");
+      expect(frame).toContain("in favorites");
       expect(frame).toContain("[expanded]");
       expect(frame).toContain("[collapsed]");
       expect(frame).toContain("Focus: Confirmation");

@@ -105,7 +105,7 @@ test.each([false, true])("provider choice stays discoverable while enabled=%s", 
         aliases: ["provider"],
         description: "Choose provider",
         enabled,
-        reason: enabled ? undefined : "Wait for stream resolution to finish first.",
+        reason: enabled ? undefined : "Wait until the stream is ready.",
       },
     ],
   });

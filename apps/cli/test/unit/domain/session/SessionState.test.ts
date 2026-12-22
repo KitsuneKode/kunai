@@ -682,7 +682,7 @@ describe("command availability", () => {
 
     const emptyCommands = resolveCommands(state, ["audio"]);
     expect(emptyCommands[0]?.enabled).toBe(false);
-    expect(emptyCommands[0]?.reason).toContain("No stream choices");
+    expect(emptyCommands[0]?.reason).toContain("nothing to choose from");
 
     state = reduceState(state, {
       type: "SET_STREAM",
@@ -773,7 +773,7 @@ describe("command availability", () => {
         hasPrevious: true,
         hasNext: false,
         hasNextSeason: false,
-        nextUnavailableReason: "No later episode metadata is available yet.",
+        nextUnavailableReason: "No later episode is out yet.",
       },
     });
     state = reduceState(state, {
@@ -790,9 +790,9 @@ describe("command availability", () => {
     expect(byId.get("replay")?.enabled).toBe(true);
     expect(byId.get("previous")?.enabled).toBe(true);
     expect(byId.get("next")?.enabled).toBe(false);
-    expect(byId.get("next")?.reason).toContain("No later episode metadata");
+    expect(byId.get("next")?.reason).toContain("No later episode is out yet");
     expect(byId.get("quit")?.enabled).toBe(false);
-    expect(byId.get("quit")?.reason).toContain("overlay");
+    expect(byId.get("quit")?.reason).toContain("Close this first");
     expect(byId.get("image-pane")?.enabled).toBe(true);
 
     state = reduceState(state, {

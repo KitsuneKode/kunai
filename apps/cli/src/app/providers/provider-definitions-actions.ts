@@ -110,7 +110,7 @@ export async function updateProviderDefinitionsFromShell(
   options: ProviderDefinitionsRuntimeOptions = {},
 ): Promise<string> {
   if (container.config.getRaw().offlineMode) {
-    return "Skipped — offline mode is on";
+    return "Skipped: offline mode is on";
   }
   const manifestUrl = (options.manifestUrl ?? process.env.KUNAI_PROVIDER_MANIFEST_URL)?.trim();
   if (!manifestUrl) {

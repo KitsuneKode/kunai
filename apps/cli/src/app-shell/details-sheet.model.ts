@@ -111,7 +111,7 @@ export function buildDetailsSheet(input: {
       : kind === "anime"
         ? "Anime"
         : seed.type === "movie"
-          ? "Movie"
+          ? "Film"
           : "Series";
   const metaLine = [
     typeLabel,
@@ -190,7 +190,6 @@ export function buildDetailsFetchErrorSheet(input: {
   return buildDetailsSheet({
     ...input,
     detail: null,
-    detailError:
-      "Could not load season and episode details — check the connection, then reopen Details",
+    detailError: "Could not load the episodes. Check your connection, then open Details again",
   });
 }

@@ -200,7 +200,7 @@ test("a legacy synthetic movie job never renders S01E01 in the download list", (
     const frame = stripAnsi(handle.lastFrame() ?? "");
     expect(frame).toContain("Dune: Part Two");
     expect(frame).not.toContain("S01E01");
-    expect(frame).toContain("Movie");
+    expect(frame).toContain("Film");
   } finally {
     handle.unmount();
   }

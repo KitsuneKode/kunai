@@ -31,7 +31,7 @@ describe("RootIdleShell", () => {
     // the resolve gap that previously showed a static, loader-less screen.
     const out = frame(idleState({ currentTitle: TITLE, view: "details" }));
     expect(out).toContain("Preparing The Rookie");
-    expect(out).toContain("Resolving sources");
+    expect(out).toContain("Finding a stream");
   });
 
   test("a resting paused session shows the resume hints, not a loader", () => {

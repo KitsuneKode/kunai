@@ -48,12 +48,12 @@ describe("playback-bootstrap-presenter", () => {
   test("builds presentation from playback status and timeline", () => {
     const presentation = buildPlaybackBootstrapPresentation({
       playbackStatus: "loading",
-      playbackDetail: "Opening provider stream",
+      playbackDetail: "Opening the stream",
       recentEvents: [timelineEvent("stream-prepared")],
     });
     expect(presentation.operation).toBe("loading");
     expect(presentation.stage).toBe("preparing-player");
-    expect(presentation.stageDetail).toBe("Opening provider stream");
+    expect(presentation.stageDetail).toBe("Opening the stream");
   });
 
   test("formats bootstrap inventory summary", () => {

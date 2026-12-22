@@ -139,7 +139,7 @@ export function LibraryTitleDetail({
       kind: "action",
       id: "search-online",
       label: "Continue this title online",
-      detail: "Prepare search; no provider work until you submit",
+      detail: "Opens search with this title filled in",
     },
     {
       kind: "action",
