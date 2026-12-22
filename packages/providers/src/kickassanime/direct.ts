@@ -257,8 +257,13 @@ export function selectKaaAudio(
     };
   }
   // `--alang=orig` resolves to whichever track the manifest marks DEFAULT, so
-  // that track is what a sub actually plays — not necessarily Japanese.
-  const fallback = renditions.find((track) => track.isDefault) ?? renditions[0];
+  // that track is what a sub actually plays — not necessarily Japanese. When no
+  // track is marked DEFAULT (e.g. Cowboy Bebop lists English before Japanese
+  // with neither flagged), prefer the original Japanese track for sub.
+  const fallback =
+    renditions.find((track) => track.isDefault) ??
+    renditions.find((track) => /^ja/i.test(track.language ?? "")) ??
+    renditions[0];
   const language = normalizeIsoLanguageCode(fallback?.language) ?? "ja";
   return {
     presentation: "sub",
@@ -543,7 +548,7 @@ export const kickassanimeProviderModule: CoreProviderModule = {
             : parseKaaEpisodePage(
                 await fetchJson(
                   context,
-                  `/api/show/${slug}/episodes?ep=${pageNumber}&lang=${locale}`,
+                  `/api/show/${slug}/episodes?page=${pageNumber}&lang=${locale}`,
                 ),
               );
         const hit = page.episodes.find((row) => row.number === episode);

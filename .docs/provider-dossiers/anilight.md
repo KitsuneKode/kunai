@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-11-27"
+lastReviewed: "2026-12-22"
 ---
 
 # AniLight dossier
@@ -27,6 +27,14 @@ The frontend bundle uses:
 - source-session verification endpoints that the direct adapter does not need for the recorded playback lane
 
 AniList ids bridge to provider-native slugs through `check-exists`. Episodes keep provider-native numeric episode identities. Sub and dub are separate source queries. Source URLs are opaque but are played through the declared media proxy, observed as `https://media.satella.buzz`; the adapter preserves that URL shape rather than inventing a local crypto scheme.
+
+## Live verification — 2026-12-22
+
+- **Root cause of 1/3 failures (6/9 previously; 5/6 before fix):** `checkExists`, `searchRows`, and `fetchWatch` went through `context.fetch.fetch` (DoH), hitting intermittent 1.5 s timeouts on `1.1.1.1` / `1.0.0.1` (~3–4.5 s wasted on cold start), and `fetchWatch` re-downloaded the ~929 KB One Piece episode list on every call with no cache. Combined, cold resolves ran 8–18 s and hit the 12 s timeout.
+- **Fix:** Routed `checkExists`, `searchRows`, and `fetchWatch` through the existing `playerNetworkContext(context)` (same `api.anilight.live` host already used for `/sources/session` and `/sources`) and added a per-context `TTLCache` (5 min TTL, 64 entries) in `fetchWatch`.
+- **After fix (6 cold runs):** 6/6 resolved in `3.11–4.08 s` (median `3.87 s`); `bun run providers:check anilight` played in `13.5 s` end-to-end.
+- **5-title matrix:** 5/5 played on `media.satella.online` (note: media edge moved from `media.satella.buzz` to `media.satella.online`): Black Clover S2 E1 (`7.0 s` resolve / `4.5 s` mpv, 1430 s, 1920x1080 PNG verified), One Piece E1100 (`5.4 s` / `4.8 s`, 1431 s), Cowboy Bebop E1 (`3.3 s` / `4.5 s`, 1483 s), Your Name. (`3.4 s` / `5.5 s`, 6396 s), Frieren E1 dub (`4.6 s` / `4.9 s`, 1560 s, `en`).
+- **Session binding note:** `/sources/session` still binds `net` to `v4:...` vs `v6:...`, though a `v4` source URL answered `206` over IPv6 in this check.
 
 ## Live evidence — 2026-11-27
 
