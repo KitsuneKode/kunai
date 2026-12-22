@@ -1597,8 +1597,8 @@
     "revision": 17,
     "series": {
       "defaultProvider": "vidlink",
-      "fallbackPriority": ["moanatv", "vidbolt", "movy", "vidrock", "rivestream", "filesun"],
-      "order": ["vidlink", "moanatv", "vidbolt", "movy", "vidrock", "rivestream", "filesun"]
+      "fallbackPriority": ["moanatv", "rivestream", "vidrock", "movy", "vidbolt", "filesun"],
+      "order": ["vidlink", "moanatv", "rivestream", "vidrock", "movy", "vidbolt", "filesun"]
     },
     "anime": {
       "defaultProvider": "anilight",
