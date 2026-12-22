@@ -67,6 +67,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 
 import { resolveEscStack, type EscLayer } from "./esc-stack";
 import { routeListFilterKey } from "./list-filter-keys";
+import { useOverlayOrTerminalSize } from "./overlay-layout-context";
 import { useRootContentSuspended } from "./RootContentSuspension";
 
 export { libraryResumeCardCopy } from "@/app-shell/library-resume-card-copy";
@@ -224,6 +225,7 @@ function LibraryTab({
   const [filterQuery, setFilterQuery] = useState("");
   const [filterFocused, setFilterFocused] = useState(false);
   const viewport = useDebouncedViewportPolicy("picker", { zen: container.config.zenMode });
+  const containerSize = useOverlayOrTerminalSize();
   const titlesActive = libraryView === "titles";
   const priorPointerKey = useRef<string | null>(null);
   useEffect(() => {
@@ -512,7 +514,7 @@ function LibraryTab({
     );
   }
 
-  const columns = viewport.columns ?? 80;
+  const columns = containerSize.cols ?? 80;
   const railWidth = 32;
   const showRail = shouldRenderPreviewRail({
     columns,

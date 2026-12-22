@@ -15,13 +15,42 @@ function listRowColumnWidths(
   flexColumnIndex: number,
 ): readonly number[] {
   const flexIndex = flexColumnIndex >= 0 && flexColumnIndex < columns.length ? flexColumnIndex : 0;
-  const fixedWidth = columns.reduce(
-    (sum, col, index) => (index === flexIndex ? sum : sum + col.width + COLUMN_GAP),
+  const gapBudget = Math.max(0, columns.length - 1) * COLUMN_GAP;
+  const fixedSum = columns.reduce(
+    (sum, col, index) => (index === flexIndex ? sum : sum + col.width),
     0,
   );
-  const flexBase = columns[flexIndex]?.width ?? 0;
-  const flexWidth = Math.max(1, rowWidth - MARKER_WIDTH - fixedWidth - COLUMN_GAP - flexBase);
-  return columns.map((col, index) => (index === flexIndex ? flexBase + flexWidth : col.width));
+  const available = rowWidth - MARKER_WIDTH - gapBudget;
+  const minFlex = Math.min(8, Math.max(1, available));
+  let widths = columns.map((col, index) => (index === flexIndex ? 0 : col.width));
+
+  // If fixed columns leave too little room for the flex column (e.g. narrow
+  // 60-col overlays), trim the widest non-flex columns first so the row still
+  // fits with a guaranteed one-column gutter between every pair of columns.
+  if (available - fixedSum < minFlex) {
+    let deficit = minFlex - (available - fixedSum);
+    widths = [...widths];
+    while (deficit > 0) {
+      let widestIdx = -1;
+      let widestVal = 4;
+      for (let i = 0; i < widths.length; i += 1) {
+        if (i !== flexIndex && (widths[i] ?? 0) > widestVal) {
+          widestVal = widths[i] ?? 0;
+          widestIdx = i;
+        }
+      }
+      if (widestIdx === -1) break;
+      widths[widestIdx] = (widths[widestIdx] ?? 0) - 1;
+      deficit -= 1;
+    }
+  }
+
+  const trimmedFixedSum = widths.reduce(
+    (sum, w, index) => (index === flexIndex ? sum : sum + w),
+    0,
+  );
+  widths[flexIndex] = Math.max(1, available - trimmedFixedSum);
+  return widths;
 }
 
 export const ListRow = React.memo(function ListRow({
@@ -75,7 +104,9 @@ export const ListRow = React.memo(function ListRow({
         return (
           <Box
             key={`${col.align ?? "left"}:${col.width}:${col.text}`}
-            width={width + COLUMN_GAP}
+            width={width}
+            marginRight={index < columns.length - 1 ? COLUMN_GAP : 0}
+            flexShrink={0}
             overflow="hidden"
           >
             <Text
