@@ -859,7 +859,10 @@ export function totalMetafileInputBytes(metafile: BunBuildMetafile): number {
 // The revision-16 anime-default rotation added the inherited revision-14/15
 // migration pairs to shipped data: Bun 1.4.5 measured 3,455,263 bytes, 287
 // over. 3375 KiB is the smallest whole-KiB budget over that measurement.
-export const NPM_BUNDLE_BUDGET_KB = 3_375;
+// The AniZone anime origin (+12.3 KB) with the TUI layout, player and YouTube
+// fixes: Bun 1.5.0 measured 3,471,903 bytes, no new dependency. 3391 KiB is the
+// smallest whole-KiB budget over that measurement and leaves 481 bytes.
+export const NPM_BUNDLE_BUDGET_KB = 3_391;
 
 /** Packed-size ratchet for the public Node launcher manifest, script, and license. */
 export const NPM_PACK_PACKED_BUDGET_BYTES = 32 * 1024;
