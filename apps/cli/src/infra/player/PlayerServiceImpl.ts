@@ -227,9 +227,8 @@ export class PlayerServiceImpl implements PlayerService {
               terminalHlsFailure = { detail, httpStatus };
               return;
             }
-            // Falling through to the direct URL is fine, but a CDN that blocks our
-            // fetch must not be invisible — it is the first thing to look at when a
-            // stream plays in a browser yet fails here.
+            // Falling through to the direct URL is fine, but a CDN that blocks our fetch
+            // must be visible: look here first when a stream plays only in a browser.
             if (reason !== "fetch-failed" && reason !== "http-error") return;
             this.deps.diagnostics.record(
               buildPlaybackDiagnosticEvent({

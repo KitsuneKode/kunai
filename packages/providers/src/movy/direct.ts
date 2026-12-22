@@ -58,6 +58,7 @@ import { inferSubtitleFormat, normalizeIsoLanguageCode } from "../shared/subtitl
 import { trimTrailingSlashes } from "../shared/trim-trailing-slashes";
 import { CHROME_124_USER_AGENT as USER_AGENT } from "../shared/user-agent";
 import { enrichVdrkSubtitleCandidates } from "../shared/vdrk-subtitles";
+import { movyLaneAudioLanguage, movySourceProtocol, type MovySourceRow } from "./lane-source";
 import { movyManifest, MOVY_PROVIDER_ID } from "./manifest";
 import { decryptMovyPayload, MovyDecryptError } from "./streamcrypto";
 import {
@@ -106,13 +107,6 @@ export const MOVY_LANES = [
 ] as const;
 
 export type MovyLane = (typeof MOVY_LANES)[number];
-
-type MovySourceRow = {
-  readonly url?: string;
-  readonly quality?: string;
-  readonly type?: string;
-  readonly server?: string;
-};
 
 type MovySourcesPayload = {
   readonly sources?: readonly MovySourceRow[];
@@ -250,36 +244,6 @@ async function fetchMovyLaneSources(
     }
   }
   throw new MovyDecryptError(`${lane}: seed rejected after retry`);
-}
-
-/** Language names appear in the `quality` field on multi-audio lanes. */
-const LANE_AUDIO_LABELS = {
-  hindi: "hi",
-  english: "en",
-  tamil: "ta",
-  telugu: "te",
-  spanish: "es",
-  french: "fr",
-  german: "de",
-  japanese: "ja",
-};
-
-function movySourceProtocol(source: MovySourceRow): "hls" | "dash" | "mp4" {
-  const type = source.type?.toLowerCase();
-  const url = source.url?.toLowerCase() ?? "";
-  if (type === "dash" || /\.mpd(?:[?#]|$)/.test(url)) return "dash";
-  if (type === "hls" || /\.m3u8(?:[?#]|$)/.test(url) || url.includes("type=hls")) return "hls";
-  return "mp4";
-}
-
-function movyLaneAudioLanguage(quality: string | undefined): string | undefined {
-  if (!quality) return undefined;
-  const normalized = normalizeIsoLanguageCode(quality.trim().toLowerCase());
-  if (normalized) return normalized;
-  // SAFETY: the label comes from provider JSON; an unmapped key indexes to
-  // undefined at runtime, which is the documented "no audio language" answer.
-  const label = quality.trim().toLowerCase() as keyof typeof LANE_AUDIO_LABELS;
-  return LANE_AUDIO_LABELS[label];
 }
 
 type MovyResolvedCandidate = {
