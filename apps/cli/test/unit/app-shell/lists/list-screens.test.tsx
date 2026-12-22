@@ -5,6 +5,7 @@ import { DownloadsList } from "@/app-shell/lists/downloads-list";
 import { PlaylistsList } from "@/app-shell/lists/playlists-list";
 import type { Container } from "@/container";
 import { QueueService } from "@/domain/queue/QueueService";
+import type { SessionUndoRevertResult } from "@/domain/undo/session-undo-journal";
 import { DurablePlaylistService } from "@/services/playlists/DurablePlaylistService";
 import {
   openKunaiDatabase,
@@ -234,7 +235,7 @@ describe("playlists", () => {
     for (const title of ["Alpha", "Beta", "Gamma"]) {
       service.addItem(playlist.id, { titleId: title, mediaKind: "movie", title });
     }
-    const undo: { revert: () => unknown }[] = [];
+    const undo: { revert: () => SessionUndoRevertResult }[] = [];
     const container = {
       ...EMPTY_PROFILE,
       durablePlaylistService: service,

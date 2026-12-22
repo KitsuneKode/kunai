@@ -61,7 +61,7 @@ function entriesOf(
   );
 }
 
-const shape = (entries: ReturnType<typeof entriesOf>) =>
+const lines = (entries: ReturnType<typeof entriesOf>) =>
   entries.map((entry) => `${entry.group}: ${entry.item.title}`);
 
 describe("order", () => {
@@ -85,7 +85,7 @@ describe("order", () => {
         "Mine Monday": "saved",
       },
     );
-    expect(shape(entries).map((line) => line.replace(/^\w+, \w+ \d+/, "A day"))).toEqual([
+    expect(lines(entries).map((line) => line.replace(/^\w+, \w+ \d+/, "A day"))).toEqual([
       "Yours today: Mine this morning",
       "Yours today: Mine tonight",
       "Yours, already out: Mine yesterday",
@@ -104,14 +104,14 @@ describe("order", () => {
       { Seen: "following" },
       ["Seen"],
     );
-    expect(shape(entries)).toEqual(["Today: Seen", "Today: Other"]);
+    expect(lines(entries)).toEqual(["Today: Seen", "Today: Other"]);
     const seen = entries.find((entry) => entry.item.title === "Seen");
     expect(seen && calendarRow(seen, NOW)).toMatchObject({ quiet: true, facts: "Watched" });
   });
 
   test("what has an hour comes before what only has a day", () => {
     const entries = entriesOf([airing("Some time", dateOnly(0)), airing("Tonight", at(0, 21))]);
-    expect(shape(entries)).toEqual(["Today: Tonight", "Today: Some time"]);
+    expect(lines(entries)).toEqual(["Today: Tonight", "Today: Some time"]);
   });
 });
 
