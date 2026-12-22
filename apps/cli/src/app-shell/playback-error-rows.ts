@@ -48,7 +48,6 @@ function scenarioRows(scenario: ErrorScenario): readonly ErrorRow[] {
     case "provider-session":
       return [
         row(`●  ${scenario.providerName} session required`, "danger"),
-        row("/settings · add Videasy session token", "dim"),
         row("/fallback for another provider", "dim"),
       ];
     case "title-unavailable":
