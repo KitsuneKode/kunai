@@ -434,7 +434,7 @@ function formatAnimeAvailability(result: SearchResult): string | undefined {
   }
   if (result.subtitleAvailability === "hardsub") parts.push("burned-in subs");
   // "sub" already says it has subtitles.
-  if (result.subtitleAvailability === "softsub" && parts.length === 0) parts.push("subs");
+  if (result.subtitleAvailability === "softsub" && parts.length === 0) parts.push("sub");
   return parts.length > 0 ? parts.join(", ") : undefined;
 }
 

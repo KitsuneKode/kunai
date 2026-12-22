@@ -190,6 +190,8 @@ function softenHighlight(value: number): number {
   return value <= HIGHLIGHT_FROM ? value : HIGHLIGHT_FROM + (value - HIGHLIGHT_FROM) * 0.4;
 }
 
+const SOFTENED = Float32Array.from({ length: 256 }, (_, value) => softenHighlight(value));
+
 /** Crop to fill, shade toward the ground, and return opaque RGB. */
 export function shadeStageArtwork(input: StageShadeInput): Uint8Array {
   const { image, width, height, ground } = input;
@@ -229,31 +231,83 @@ export function shadeStageArtwork(input: StageShadeInput): Uint8Array {
     keepY[y] = keep;
   }
 
+  const across = blendPairs(width, image.width, sourceX, scale, left);
+  const down = blendPairs(height, image.height, sourceY, scale, 0);
   const out = new Uint8Array(width * height * 3);
   const { rgba } = image;
   let offset = 0;
   for (let y = 0; y < height; y += 1) {
-    const row = Math.min(image.height - 1, Math.floor(sourceY + y / scale)) * image.width;
+    const upper = (down.first[y] ?? 0) * image.width;
+    const lower = (down.second[y] ?? 0) * image.width;
+    const lowerShare = down.share[y] ?? 0;
     for (let x = 0; x < width; x += 1) {
       const keep = (keepX[x] ?? 0) * (keepY[y] ?? 0);
       if (keep <= 0) {
         out[offset] = ground[0];
         out[offset + 1] = ground[1];
         out[offset + 2] = ground[2];
-      } else {
-        const column = Math.min(image.width - 1, Math.floor(sourceX + (x - left) / scale));
-        const at = (row + column) * 4;
-        // Transparent artwork (title logos, YouTube avatars) shows the ground.
-        const mix = keep * ((rgba[at + 3] ?? 255) / 255);
-        for (let channel = 0; channel < 3; channel += 1) {
-          const base = ground[channel] ?? 0;
-          out[offset + channel] = base + (softenHighlight(rgba[at + channel] ?? base) - base) * mix;
-        }
+        offset += 3;
+        continue;
+      }
+      const near = across.first[x] ?? 0;
+      const far = across.second[x] ?? 0;
+      const farShare = across.share[x] ?? 0;
+      const a = (upper + near) * 4;
+      const b = (upper + far) * 4;
+      const c = (lower + near) * 4;
+      const d = (lower + far) * 4;
+      // Transparent artwork (title logos, YouTube avatars) shows the ground,
+      // so each neighbour counts only as far as it is opaque.
+      const weight = keep / 255;
+      const wa = weight * (1 - farShare) * (1 - lowerShare) * (rgba[a + 3] ?? 255);
+      const wb = weight * farShare * (1 - lowerShare) * (rgba[b + 3] ?? 255);
+      const wc = weight * (1 - farShare) * lowerShare * (rgba[c + 3] ?? 255);
+      const wd = weight * farShare * lowerShare * (rgba[d + 3] ?? 255);
+      const rest = 1 - wa - wb - wc - wd;
+      for (let channel = 0; channel < 3; channel += 1) {
+        out[offset + channel] =
+          (ground[channel] ?? 0) * rest +
+          (SOFTENED[rgba[a + channel] ?? 0] ?? 0) * wa +
+          (SOFTENED[rgba[b + channel] ?? 0] ?? 0) * wb +
+          (SOFTENED[rgba[c + channel] ?? 0] ?? 0) * wc +
+          (SOFTENED[rgba[d + channel] ?? 0] ?? 0) * wd;
       }
       offset += 3;
     }
   }
   return out;
+}
+
+type BlendPairs = {
+  readonly first: Int32Array;
+  readonly second: Int32Array;
+  /** How much of the second pixel to take, 0..1. */
+  readonly share: Float32Array;
+};
+
+/**
+ * The two source pixels each output pixel falls between. Taking only the
+ * nearest one turns the thin lines of drawn artwork into stairs.
+ */
+function blendPairs(
+  size: number,
+  sourceSize: number,
+  start: number,
+  scale: number,
+  offset: number,
+): BlendPairs {
+  const first = new Int32Array(size);
+  const second = new Int32Array(size);
+  const share = new Float32Array(size);
+  const last = sourceSize - 1;
+  for (let index = 0; index < size; index += 1) {
+    const at = Math.max(0, Math.min(last, start + (index - offset + 0.5) / scale - 0.5));
+    const low = Math.floor(at);
+    first[index] = low;
+    second[index] = Math.min(last, low + 1);
+    share[index] = at - low;
+  }
+  return { first, second, share };
 }
 
 const NARROW_VEIL: readonly Stop[] = [
