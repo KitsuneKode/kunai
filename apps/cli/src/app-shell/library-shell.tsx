@@ -140,7 +140,7 @@ export function LibraryShell({
         {downloadsEnabled ? "downloads on" : "downloads off"} · runway: title opt-in
       </Text>
 
-      <Box marginTop={1} flexDirection="column">
+      <Box marginTop={1} flexDirection="column" flexGrow={1} overflow="hidden">
         {tab === "queue" ? (
           <DownloadManagerContent
             container={container}
@@ -159,7 +159,7 @@ export function LibraryShell({
           />
         )}
       </Box>
-      <Box marginTop={1} flexDirection="column">
+      <Box marginTop={1} flexDirection="column" flexShrink={0}>
         <ShellFooter
           taskLabel={tab === "library" ? "Library" : downloadJobCount > 0 ? "Downloads" : "Queue"}
           mode="minimal"

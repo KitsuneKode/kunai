@@ -2065,6 +2065,18 @@ export function BrowseShell<T>({
     maxVisible: viewport.breakpoint === "narrow" ? 3 : 5,
   });
 
+  if (viewport.breakpoint === "blocked") {
+    return (
+      <ResizeBlocker
+        columns={viewport.columns}
+        rows={viewport.rows}
+        minColumns={minColumns}
+        minRows={minRows}
+        message="Resize terminal to browse results"
+      />
+    );
+  }
+
   return (
     <Box flexDirection="column" flexGrow={1}>
       <Box flexDirection="column" flexGrow={1}>
@@ -2598,35 +2610,48 @@ export function BrowseShell<T>({
                 <Text color={palette.dim} bold>
                   {idleReturnLoopModel.heading}
                 </Text>
-                {idleReturnLoopModel.rows.map((row) => (
-                  <Text
-                    key={row.id}
-                    backgroundColor={row.focused && !plain ? palette.accentFill : undefined}
-                    color={row.focused ? palette.text : palette.muted}
-                  >
-                    {plain ? (
-                      selectionPrefix(row.focused, true)
-                    ) : row.focused ? (
-                      <Text color={palette.accent}>{"▌ "}</Text>
-                    ) : (
-                      "  "
-                    )}
-                    {plain ? null : (
-                      <>
-                        <Text color={row.glyphColor}>{row.glyph}</Text>{" "}
-                      </>
-                    )}
-                    <Text color={row.focused ? palette.text : palette.textDim} bold={row.focused}>
-                      {row.title}
-                    </Text>
-                    {row.meta ? <Text color={palette.dim}>{`  ${row.meta}`}</Text> : null}
-                    {row.hint ? (
-                      <Text color={row.focused ? palette.accent : palette.dim}>
-                        {plain ? ` (${row.hint})` : ` · ${row.hint}`}
-                      </Text>
-                    ) : null}
-                  </Text>
-                ))}
+                {idleReturnLoopModel.rows.map((row) => {
+                  const rowBg = row.focused && !plain ? palette.accentFill : undefined;
+                  const prefix = plain
+                    ? selectionPrefix(row.focused, true)
+                    : row.focused
+                      ? "▌ "
+                      : "  ";
+                  return (
+                    <Box
+                      key={row.id}
+                      flexDirection="row"
+                      width={innerWidth}
+                      backgroundColor={rowBg}
+                    >
+                      <Box flexShrink={0}>
+                        <Text color={row.focused ? palette.accent : palette.dim}>{prefix}</Text>
+                        {plain ? null : (
+                          <>
+                            <Text color={row.glyphColor}>{row.glyph}</Text>
+                            <Text> </Text>
+                          </>
+                        )}
+                      </Box>
+                      <Box flexGrow={1} flexShrink={1}>
+                        <Text color={row.focused ? palette.text : palette.muted}>
+                          <Text
+                            color={row.focused ? palette.text : palette.textDim}
+                            bold={row.focused}
+                          >
+                            {row.title}
+                          </Text>
+                          {row.meta ? <Text color={palette.dim}>{`  ${row.meta}`}</Text> : null}
+                          {row.hint ? (
+                            <Text color={row.focused ? palette.accent : palette.dim}>
+                              {plain ? ` (${row.hint})` : ` · ${row.hint}`}
+                            </Text>
+                          ) : null}
+                        </Text>
+                      </Box>
+                    </Box>
+                  );
+                })}
               </Box>
             ) : null}
           </Box>

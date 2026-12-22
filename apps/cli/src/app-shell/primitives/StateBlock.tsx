@@ -48,7 +48,7 @@ export function StateBlock({
   const companion = companionLineFor(model.kind, companionMode(), pick);
 
   return (
-    <Box flexDirection="column">
+    <Box flexDirection="column" flexShrink={0}>
       <Text color={color} bold>
         {plain ? plainStatePrefix(model.kind) : getStateBlockGlyph(model.kind)}{" "}
         {sanitizeTerminalText(model.title)}
