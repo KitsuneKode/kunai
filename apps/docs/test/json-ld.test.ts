@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { Children, isValidElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 
 import HomePage from "../app/(home)/page";
 import { softwareApplicationJsonLd } from "../lib/json-ld";
@@ -54,17 +54,24 @@ describe("softwareApplicationJsonLd", () => {
   });
 
   test("home application schema matches the release available from its latest download link", () => {
-    const blocks = Children.toArray(HomePage().props.children);
-    const script = blocks.find((block) => isValidElement(block) && block.type === "script");
-    if (!isValidElement<{ dangerouslySetInnerHTML: { __html: string } }>(script)) {
-      throw new Error("Home page has no structured data script");
-    }
-    // SAFETY: HomePage authors this array; the assertions below locate and check its app record.
-    const schema = JSON.parse(script.props.dangerouslySetInnerHTML.__html) as Array<{
+    const html = renderToStaticMarkup(HomePage());
+    const block = html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)?.[1];
+    if (!block) throw new Error("Home page has no structured data script");
+    // SAFETY: HomePage authors this array; the assertions below locate and check its records.
+    const schema = JSON.parse(block) as Array<{
       "@type": string;
       softwareVersion?: string;
       downloadUrl?: string;
+      thumbnailUrl?: string;
+      contentUrl?: string;
+      uploadDate?: string;
     }>;
+    const video = schema.find((item) => item["@type"] === "VideoObject");
+    expect(video?.uploadDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    // The files the schema names are the ones the page serves.
+    for (const url of [video?.thumbnailUrl, video?.contentUrl]) {
+      expect(html).toContain(new URL(url ?? "").pathname);
+    }
     const application = schema.find((item) => item["@type"] === "SoftwareApplication");
     expect(application).toBeDefined();
     expect(application?.downloadUrl).toBe("https://github.com/KitsuneKode/kunai/releases/latest");

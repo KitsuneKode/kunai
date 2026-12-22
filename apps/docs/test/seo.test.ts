@@ -65,6 +65,18 @@ describe("docs SEO drift", () => {
     }
   });
 
+  test("search titles fit a results page and are never shared by two pages", () => {
+    const seen = new Set<string>();
+    for (const page of source.getPages()) {
+      const searchTitle = readDocFile(page).match(/^searchTitle: "?(.*?)"?$/m)?.[1];
+      if (searchTitle === undefined) continue;
+      expect(searchTitle.length, searchTitle).toBeLessThanOrEqual(60);
+      expect(seen.has(searchTitle), searchTitle).toBe(false);
+      seen.add(searchTitle);
+    }
+    expect(seen.size).toBeGreaterThan(5);
+  });
+
   test("every sitemap page has internal doc links in body, a related-guides grid, or is a hub", () => {
     const pages = source.getPages();
     for (const page of pages) {
