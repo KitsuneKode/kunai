@@ -303,6 +303,11 @@ export function inferSubtitleFormat(url: string, contentType?: string): Subtitle
   const mediaType = contentType?.split(";")[0]?.trim().toLowerCase();
   const byContentType = mediaType ? SUBTITLE_CONTENT_TYPE_FORMATS[mediaType] : undefined;
   if (byContentType) return byContentType;
+  if (mediaType) {
+    const bare = mediaType.startsWith(".") ? mediaType.slice(1) : mediaType;
+    const byToken = SUBTITLE_EXTENSION_FORMATS[bare];
+    if (byToken) return byToken;
+  }
 
   const path = url.split(/[?#]/)[0]?.toLowerCase() ?? "";
   const dot = path.lastIndexOf(".");

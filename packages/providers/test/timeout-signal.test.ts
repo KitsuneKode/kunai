@@ -4,6 +4,7 @@ import {
   combineAbortSignals,
   combineAbortSignalsManually,
   createTimeoutSignal,
+  isTimeoutError,
 } from "../src/shared/timeout-signal";
 
 describe("createTimeoutSignal", () => {
@@ -93,5 +94,22 @@ describe("combineAbortSignals", () => {
     expect(combined.aborted).toBe(false);
     controllers[0]?.abort();
     expect(combined.aborted).toBe(true);
+  });
+});
+
+describe("isTimeoutError", () => {
+  test("matches TimeoutError and AbortError names without relying on message text", () => {
+    expect(isTimeoutError(new DOMException("aborted", "AbortError"))).toBe(true);
+    expect(isTimeoutError(new DOMException("expired", "TimeoutError"))).toBe(true);
+    const custom = new Error("request stopped");
+    custom.name = "AbortError";
+    expect(isTimeoutError(custom)).toBe(true);
+  });
+
+  test("matches timeout messages and ignores unrelated errors", () => {
+    expect(isTimeoutError(new Error("Request timed out"))).toBe(true);
+    expect(isTimeoutError(new Error("upstream timeout"))).toBe(true);
+    expect(isTimeoutError(new Error("connection reset"))).toBe(false);
+    expect(isTimeoutError("timeout")).toBe(false);
   });
 });

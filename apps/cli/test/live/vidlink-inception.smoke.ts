@@ -74,13 +74,9 @@ const { stream, resolveDurationMs } = await resolveProviderSmokeStream({
 
 // Resolving a URL and serving bytes are separate claims, and for VidLink they
 // have diverged: the CDN rate-limits CLI probes, so a resolve can now succeed
-// while playback still answers 429. Measure it and put it in the payload so the
-// distinction is visible, rather than letting `streamResolved` imply playback.
-//
-// Reported, not enforced: the exit code deliberately still turns on resolution
-// alone. A single probe is exactly the transient signal this chain decided must
-// not condemn a live source, so failing the smoke on it would re-introduce the
-// behaviour that was just removed.
+// while playback still answers 429. Fail on a definitive refusal (`false`)
+// while leaving inconclusive probes (`null`) neutral, matching the rest of the
+// smoke suite.
 const streamProbe = stream?.url
   ? await probeStreamReachability({
       url: stream.url,
@@ -113,6 +109,6 @@ const payload = {
 
 console.log(JSON.stringify(payload, null, 2));
 
-if (!stream?.url) {
+if (!stream?.url || streamReachable === false) {
   process.exit(1);
 }

@@ -7,6 +7,13 @@ export {
   type DeadlineSignalOptions,
 } from "@kunai/core";
 
+/** Match AbortSignal timeouts/aborts (by DOMException/Error name) and timeout messages. */
+export function isTimeoutError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  if (error.name === "TimeoutError" || error.name === "AbortError") return true;
+  return /timed out|timeout/i.test(error.message);
+}
+
 /**
  * A wait that ends early when the caller's signal aborts — never resolves
  * *after* the deadline, only before. A bare `setTimeout` retry makes a cancel
