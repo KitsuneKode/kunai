@@ -20,7 +20,9 @@ import {
 } from "@/services/continuation/history-progress";
 import type {
   FollowedTitleRepository,
+  HistoryProgress,
   HistoryRepository,
+  ListItem,
   ListRepository,
   PlaylistsRepository,
 } from "@kunai/storage";
@@ -58,27 +60,47 @@ const seasonEpisodeDetail = (
   return null;
 };
 
+export function historyTitleEntry(row: HistoryProgress): LocalTitleEntry {
+  return {
+    titleId: row.titleId,
+    mediaKind: correctedHistoryMediaKind(row),
+    contentType: historyContentType(row),
+    title: row.title,
+    source: "history",
+    providerId: row.providerId,
+    externalIds: row.externalIds,
+    season: row.season,
+    episode: row.episode,
+    absoluteEpisode: row.absoluteEpisode,
+    historyEntry: row,
+    recency: toMillis(row.lastWatchedAt ?? row.updatedAt),
+    detail: [historyEpisodeLabel(row), "history"].filter(Boolean).join(" · "),
+  };
+}
+
+export function listTitleEntry(item: ListItem, listName: string): LocalTitleEntry {
+  const episodePart =
+    item.contentType !== "movie" ? seasonEpisodeDetail(item.season, item.episode) : null;
+  return {
+    titleId: item.titleId,
+    mediaKind: toEntryMediaKind(item.mediaKind),
+    contentType: item.contentType,
+    title: item.title,
+    source: "list",
+    externalIds: item.externalIds,
+    season: item.season,
+    episode: item.episode,
+    recency: toMillis(item.addedAt),
+    detail: [episodePart, listName].filter(Boolean).join(" · "),
+  };
+}
+
 export function collectLocalTitleEntries(repos: LocalTitleRepos): LocalTitleEntry[] {
   const entries: LocalTitleEntry[] = [];
 
   for (const row of repos.historyRepository.listLatestByTitle(500)) {
     if (isPlaceholderTitleName(row.title, row.titleId)) continue;
-    const contentType = historyContentType(row);
-    entries.push({
-      titleId: row.titleId,
-      mediaKind: correctedHistoryMediaKind(row),
-      contentType,
-      title: row.title,
-      source: "history",
-      providerId: row.providerId,
-      externalIds: row.externalIds,
-      season: row.season,
-      episode: row.episode,
-      absoluteEpisode: row.absoluteEpisode,
-      historyEntry: row,
-      recency: toMillis(row.lastWatchedAt ?? row.updatedAt),
-      detail: [historyEpisodeLabel(row), "history"].filter(Boolean).join(" · "),
-    });
+    entries.push(historyTitleEntry(row));
   }
 
   for (const entry of repos.queueService.getUnplayed()) {
@@ -120,20 +142,7 @@ export function collectLocalTitleEntries(repos: LocalTitleRepos): LocalTitleEntr
   for (const list of repos.listRepository.getLists()) {
     for (const item of repos.listRepository.getItems(list.id)) {
       if (isPlaceholderTitleName(item.title, item.titleId)) continue;
-      const episodePart =
-        item.contentType !== "movie" ? seasonEpisodeDetail(item.season, item.episode) : null;
-      entries.push({
-        titleId: item.titleId,
-        mediaKind: toEntryMediaKind(item.mediaKind),
-        contentType: item.contentType,
-        title: item.title,
-        source: "list",
-        externalIds: item.externalIds,
-        season: item.season,
-        episode: item.episode,
-        recency: toMillis(item.addedAt),
-        detail: [episodePart, list.name].filter(Boolean).join(" · "),
-      });
+      entries.push(listTitleEntry(item, list.name));
     }
   }
 

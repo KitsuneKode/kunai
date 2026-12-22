@@ -2,7 +2,7 @@ import { openDownloadConfirmationShell } from "@/app-shell/download-confirmation
 import { pickEpisodesToDownload } from "@/app/bootstrap/download-episode-checklist";
 import type { Phase, PhaseContext, PhaseResult } from "@/app/session/Phase";
 import { isTitleLevelContent } from "@/domain/media/content-kind";
-import { episodeRequestFlags } from "@/domain/session/SessionState";
+import { episodeRequestFlags } from "@/domain/session/episode-request-flags";
 import type { EpisodeInfo, EpisodePickerOption, TitleInfo } from "@/domain/types";
 import {
   buildDefaultDownloadProfile,

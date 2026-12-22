@@ -245,7 +245,6 @@ describe("contract conformance", () => {
     // DEBT (2026-07-21): decide per binding whether it belongs in the footer
     // (drop helpOnly) or is help-only (drop footerPriority).
     const KNOWN_DEAD_FOOTER_PRIORITY = new Set([
-      "browse-title-control-menu-shift",
       "notifications-mark-all",
       "notifications-archive",
       "notifications-clear",

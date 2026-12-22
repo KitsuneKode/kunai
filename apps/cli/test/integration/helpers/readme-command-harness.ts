@@ -579,11 +579,7 @@ export async function verifyReadmeCommands(
 
     // README kunai --setup (extracted text) with fake mpv available.
     const setupTranscript = join(profile.root, "setup.log");
-    // Reset onboarding so --setup actually runs.
-    writeFileSync(
-      join(profile.configDir, "config.json"),
-      `${JSON.stringify({ onboardingVersion: 0, downloadOnboardingDismissed: false })}\n`,
-    );
+    writeFileSync(join(profile.configDir, "config.json"), `${JSON.stringify({})}\n`);
     const setupResult = await runCommandUnderPty({
       command: setupCmd,
       env: withMpvEnv,
@@ -600,10 +596,7 @@ export async function verifyReadmeCommands(
     });
 
     // First search — execute extracted README text under PTY; fake mpv on PATH.
-    writeFileSync(
-      join(profile.configDir, "config.json"),
-      `${JSON.stringify({ onboardingVersion: 2, downloadOnboardingDismissed: true })}\n`,
-    );
+    writeFileSync(join(profile.configDir, "config.json"), `${JSON.stringify({})}\n`);
     const searchTranscript = join(profile.root, "search.log");
     const searchResult = await runCommandUnderPty({
       command: searchCmd,

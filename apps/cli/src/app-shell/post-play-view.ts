@@ -1,29 +1,16 @@
-// =============================================================================
-// post-play-view.ts — pure view-model builder for PostPlayShell
+// What the screen after playback says and offers
 //
-// Maps PostPlayShellProps (state + catalog facts) → a structured PostPlayView
-// that the component renders without any conditional derivation inline.
-//
-// Design authority: .reference/design/cli/kunai-sakura-canonical.html §3 Post-play
-// Rules:
-//   • plum (milestone) only on series-complete
-//   • caught-up stays mint (ok) + calendar framing — never confused with done
-//   • titles win by weight/brightness, metadata muted
-//   • one primary ActionRow per state (the dominant verb)
-//   • recommendation cards show title (bold) + dim reason/year snippet
-//   • rail facts: up-next card, season progress, catalog metadata
-// =============================================================================
+// Pure: session state and catalog facts in, one view out. The screen only
+// arranges it.
 
 import { resolveCatalogPosterUrl } from "@/domain/catalog/resolve-catalog-poster-url";
 import type { TitleDetail } from "@/domain/catalog/title-detail";
 import type { PostPlayState } from "@/domain/playback/post-play-state";
 import { formatTimestamp } from "@/services/continuation/history-progress";
 
+import { formatRuntimeMinutes } from "./human-time";
 import { resolveKeybinding, resolvePostPlaybackBindingResult } from "./keybinding-runtime";
-import { footerKeyFromBinding, KEYBINDINGS, type KeyBinding } from "./keybindings";
-import { formatRuntimeMinutes } from "./media-panel-model";
 import { resolvePostPlayContinueResult } from "./post-play-footer-actions";
-import { RETURN_LOOP_POST_PLAY_CAUGHT_UP_CALENDAR } from "./return-loop-copy";
 import type { PlaybackRecommendationRailItem } from "./types";
 
 // ── Hero kind ─────────────────────────────────────────────────────────────────
@@ -43,8 +30,6 @@ export type PostPlayHeroKind =
 export type PostPlayActionRow = {
   readonly id: string;
   readonly label: string;
-  readonly detail: string;
-  readonly shortcut: string;
   readonly primary: boolean;
   /** Exact queue row when `id` is `queue-next` — never re-peek at resolve time. */
   readonly queueEntryId?: string;
@@ -58,21 +43,6 @@ export type PostPlayDiscoveryCard = {
   readonly title: string;
   readonly reason: string; // dim snippet: overview excerpt or year
   readonly posterUrl?: string;
-};
-
-// ── Rail fact ─────────────────────────────────────────────────────────────────
-
-export type PostPlayRailFact = {
-  readonly label: string;
-  readonly value: string;
-  readonly tone?: "success" | "muted";
-};
-
-// ── Up-next card (rail) ───────────────────────────────────────────────────────
-
-export type PostPlayUpNextCard = {
-  readonly label: string;
-  readonly meta: string;
 };
 
 // ── Series-complete celebration ───────────────────────────────────────────────
@@ -105,24 +75,16 @@ export type PostPlayProgressBar = {
 
 export type PostPlayView = {
   readonly heroKind: PostPlayHeroKind;
-  /** Colored ZONE label ("⏸ stopped early", "◉ caught up", "✦ SERIES COMPLETE", …). */
+  /** What just happened, in a few words. */
   readonly heroLabel: string;
-  /** Color token name: "accent" | "ok" | "milestone" | "dim". */
-  readonly heroColor: "accent" | "ok" | "milestone" | "dim";
   /** Subtitle below the hero ("next broadcast · Thu 23:00 · in 3d", etc.) */
   readonly heroSub?: string;
   readonly progressBar?: PostPlayProgressBar;
   readonly actions: readonly PostPlayActionRow[];
   readonly discoveryHeading: string;
   readonly discovery: readonly PostPlayDiscoveryCard[];
-  readonly upNext?: PostPlayUpNextCard;
   readonly nextUpHero?: PostPlayNextUpHero;
   readonly celebration?: PostPlayCelebration;
-  readonly railFacts: readonly PostPlayRailFact[];
-  /** Catalog-sourced metadata line for the episode page ("S04E07 · U/A 16+ · sub | dub"). */
-  readonly episodeMeta?: string;
-  /** One-line completion line ("✓ episode complete · watched 24m"). */
-  readonly completionLine?: string;
 };
 
 // ── Input ─────────────────────────────────────────────────────────────────────
@@ -146,14 +108,11 @@ export type BuildPostPlayViewProps = {
   readonly episodeDurationSeconds?: number;
   readonly postPlayState: PostPlayState;
   readonly recommendations?: readonly PlaybackRecommendationRailItem[];
-  readonly bindings?: readonly KeyBinding[];
   readonly totalEpisodes?: number;
   readonly watchedEpisodes?: number;
   readonly currentSeason?: number;
   readonly titleDetail?: TitleDetail;
   readonly autoplayPaused?: boolean;
-  readonly autoskipPaused?: boolean;
-  readonly stopAfterCurrent?: boolean;
   /** Pre-formatted personal watch-time line; omitted when disabled or below threshold. */
   readonly watchTimeSummary?: string;
   /** Catalog structure — films use movie-complete, never episode-count progress. */
@@ -164,7 +123,7 @@ export type BuildPostPlayViewProps = {
 
 function buildProgressBar(watched: number, total: number, suffix = ""): PostPlayProgressBar {
   const percent = Math.round((watched / total) * 100);
-  const label = `${watched} / ${total}${suffix ? ` ${suffix}` : ""} · ${percent}%`;
+  const label = `${watched} of ${total}${suffix ? ` ${suffix}` : ""}`;
   return { watched, total, percent, label };
 }
 
@@ -197,69 +156,16 @@ function buildTimeProgressBar(
   };
 }
 
-function postPlayShortcut(
-  bindings: readonly KeyBinding[],
-  bindingId: string,
-  fallback: string,
-): string {
-  const binding = bindings.find((candidate) => candidate.id === bindingId);
-  return binding ? footerKeyFromBinding(binding) : fallback;
-}
-
-function postPlayShortcutGroup(
-  bindings: readonly KeyBinding[],
-  bindingIds: readonly string[],
-  fallbacks: readonly string[],
-): string {
-  return bindingIds
-    .map((bindingId, index) => postPlayShortcut(bindings, bindingId, fallbacks[index] ?? ""))
-    .filter(Boolean)
-    .join(" · ");
-}
-
-// "S01 E06 — Challengers of Science" → "E06 · Challengers of Science".
-// A placeholder name that just repeats the episode number collapses to the tag.
-function formatUpNextLabel(nextEpisodeLabel: string): string {
-  const match = nextEpisodeLabel.match(/^S\d+\s+(E\d+)\s+—\s+(.+)$/u);
-  if (!match) return nextEpisodeLabel;
-  const tag = match[1] ?? "";
-  const name = match[2]?.trim() ?? "";
-  if (!name || /^episode\s+\d+$/iu.test(name)) return tag || nextEpisodeLabel;
-  return `${tag} · ${name}`;
-}
-
-// Up-next meta: "Status available · autoplay on · 24m" — runtime only when known.
 function buildUpNextMeta(titleDetail: TitleDetail | undefined, autoplayPaused = false): string {
-  const parts = ["Status available", autoplayPaused ? "autoplay paused" : "autoplay on"];
-  if (titleDetail?.runtimeMinutes) parts.push(`${titleDetail.runtimeMinutes}m`);
-  return parts.join(" · ");
+  return [
+    formatRuntimeMinutes(titleDetail?.runtimeMinutes),
+    autoplayPaused ? "autoplay off" : undefined,
+  ]
+    .filter(Boolean)
+    .join(", ");
 }
 
-function buildUpNextCard(
-  nextEpisodeLabel: string | undefined,
-  titleDetail: TitleDetail | undefined,
-  autoplayPaused: boolean | undefined,
-  queueNextLabel?: string,
-): PostPlayUpNextCard | undefined {
-  // Episode-chain next wins (binge the current series); otherwise fall back to the
-  // cross-title queue head. Mirrors resolveNextUp's policy at the view layer.
-  if (nextEpisodeLabel) {
-    return {
-      label: formatUpNextLabel(nextEpisodeLabel),
-      meta: buildUpNextMeta(titleDetail, autoplayPaused),
-    };
-  }
-  if (queueNextLabel) {
-    return {
-      label: queueNextLabel,
-      meta: `From your queue · ${autoplayPaused ? "autoplay paused" : "autoplay on"}`,
-    };
-  }
-  return undefined;
-}
-
-// Body-centerpiece hero. Mirrors buildUpNextCard's policy (binge the current
-// series first, else the cross-title queue head) but with state-specific framing.
+// The current series first, else the head of the queue across titles.
 function buildNextUpHero(
   props: BuildPostPlayViewProps,
   variant: "next-episode" | "next-season" | "queue-only",
@@ -268,7 +174,7 @@ function buildNextUpHero(
   if (variant !== "queue-only" && nextEpisodeLabel) {
     return {
       kind: variant === "next-season" ? "next-season" : "next-episode",
-      label: formatUpNextLabel(nextEpisodeLabel),
+      label: nextEpisodeLabel,
       meta: buildUpNextMeta(titleDetail, autoplayPaused),
     };
   }
@@ -276,37 +182,32 @@ function buildNextUpHero(
     return {
       kind: "queue",
       label: queueNextLabel,
-      meta: `From your queue · ${autoplayPaused ? "autoplay paused" : "autoplay on"}`,
+      meta: ["from your queue", autoplayPaused ? "autoplay off" : undefined]
+        .filter(Boolean)
+        .join(", "),
     };
   }
   return undefined;
 }
 
 /** Primary action when a queue head is advertised on complete / caught-up screens. */
-function buildQueueNextAction(
-  bindings: readonly KeyBinding[],
-  queueNextLabel: string,
-  queueNextEntryId: string,
-): PostPlayActionRow {
+function buildQueueNextAction(queueNextEntryId: string): PostPlayActionRow {
   return {
     id: "queue-next",
     label: "Play queued",
-    detail: queueNextLabel,
-    shortcut: `↵ ${postPlayShortcut(bindings, "post-continue", "n")}`,
     primary: true,
     queueEntryId: queueNextEntryId,
   };
 }
 
 function withQueueNextPrimary(
-  bindings: readonly KeyBinding[],
   props: BuildPostPlayViewProps,
   actions: readonly PostPlayActionRow[],
 ): readonly PostPlayActionRow[] {
   const { queueNextLabel, queueNextEntryId } = props;
   if (!queueNextLabel || !queueNextEntryId) return actions;
   return [
-    buildQueueNextAction(bindings, queueNextLabel, queueNextEntryId),
+    buildQueueNextAction(queueNextEntryId),
     ...actions.map((action) => (action.primary ? { ...action, primary: false } : action)),
   ];
 }
@@ -315,9 +216,9 @@ function buildDiscovery(
   recs: readonly PlaybackRecommendationRailItem[],
 ): readonly PostPlayDiscoveryCard[] {
   return recs.slice(0, 3).map((rec, i) => {
-    // Prefer a dim overview snippet (first sentence / up to ~40 chars), else year
+    // Prefer a dim overview snippet (its first sentence), else year
     const reason = rec.overview
-      ? (rec.overview.split(/[.!?]/u)[0]?.trim().slice(0, 44) ?? rec.year ?? "")
+      ? (rec.overview.split(/[.!?]/u)[0]?.trim() ?? rec.year ?? "")
       : (rec.year ?? "");
     const posterUrl = resolveCatalogPosterUrl(rec.posterPath, { tmdbSize: "w185" }) ?? undefined;
     return { id: rec.id, index: i + 1, title: rec.title, reason, posterUrl };
@@ -328,10 +229,6 @@ function buildDiscovery(
 
 export function buildPostPlayView(props: BuildPostPlayViewProps): PostPlayView {
   const {
-    title,
-    episodeLabel,
-    nextEpisodeLabel,
-    queueNextLabel,
     resumeLabel,
     postPlayState,
     recommendations = [],
@@ -339,24 +236,12 @@ export function buildPostPlayView(props: BuildPostPlayViewProps): PostPlayView {
     watchedEpisodes,
     currentSeason,
     titleDetail,
-    autoplayPaused,
-    autoskipPaused,
-    stopAfterCurrent,
     resumePositionSeconds,
     episodeDurationSeconds,
   } = props;
 
-  const bindings = props.bindings ?? KEYBINDINGS;
   const isMovie = props.titleType === "movie" || titleDetail?.type === "movie";
   const discovery = buildDiscovery(recommendations);
-
-  // Season progress bar — films never use watched/total episode counts.
-  const progressBar =
-    !isMovie && totalEpisodes && watchedEpisodes !== undefined && totalEpisodes > 0
-      ? buildProgressBar(watchedEpisodes, totalEpisodes, "")
-      : undefined;
-
-  const episodeMeta = buildEpisodeMeta(episodeLabel, titleDetail, isMovie);
 
   if (postPlayState.kind === "external-handoff") {
     const playerName =
@@ -367,43 +252,32 @@ export function buildPostPlayView(props: BuildPostPlayViewProps): PostPlayView {
           : "an Android player";
     return {
       heroKind: "external-handoff",
-      heroLabel: `↗ opened in ${playerName}`,
-      heroColor: "accent",
-      heroSub: "the launch was accepted; progress and completion are not tracked",
+      heroLabel: `Opened in ${playerName}`,
+      heroSub: "Kunai can't see how far you get there.",
       actions: [
         {
           id: "try-again",
           label: "Open again",
-          detail: `send the same stream through ${postPlayState.launcher}`,
-          shortcut: postPlayShortcut(bindings, "post-replay", "r"),
           primary: true,
         },
         {
           id: "source",
           label: "Sources",
-          detail: "choose another compatible stream",
-          shortcut: postPlayShortcut(bindings, "post-source", "o"),
           primary: false,
         },
         {
           id: "fallback",
-          label: "Fallback",
-          detail: "try another provider",
-          shortcut: postPlayShortcut(bindings, "post-fallback", "⇧F"),
+          label: "Other provider",
           primary: false,
         },
         {
           id: "search",
           label: "Search",
-          detail: "find another title",
-          shortcut: postPlayShortcut(bindings, "post-search", "s"),
           primary: false,
         },
       ],
-      discoveryHeading: "you might also like",
+      discoveryHeading: "You might also like",
       discovery,
-      railFacts: buildBasicRailFacts(title, titleDetail, currentSeason),
-      episodeMeta,
     };
   }
 
@@ -411,61 +285,50 @@ export function buildPostPlayView(props: BuildPostPlayViewProps): PostPlayView {
   if (postPlayState.kind === "did-not-start") {
     return {
       heroKind: "did-not-start",
-      heroLabel: "▢ playback didn't start",
-      heroColor: "dim",
-      heroSub: "nothing was recorded for this title",
+      heroLabel: "Playback didn't start",
+      heroSub: "Not marked as watched.",
       actions: [
         {
           id: "try-again",
           label: "Try again",
-          detail: isMovie ? "retry playback" : "retry the same episode",
-          shortcut: postPlayShortcut(bindings, "post-replay", "r"),
           primary: true,
         },
         {
           id: "fallback",
-          label: "Fallback",
-          detail: "try another provider",
-          shortcut: postPlayShortcut(bindings, "post-fallback", "⇧F"),
+          label: "Other provider",
           primary: false,
         },
         {
           id: "source",
           label: "Sources",
-          detail: "choose another stream",
-          shortcut: postPlayShortcut(bindings, "post-source", "o"),
           primary: false,
         },
         {
           id: "search",
           label: "Search",
-          detail: "find another title",
-          shortcut: postPlayShortcut(bindings, "post-search", "s"),
           primary: false,
         },
       ],
-      discoveryHeading: "you might also like",
+      discoveryHeading: "You might also like",
       discovery,
-      railFacts: buildBasicRailFacts(title, titleDetail, currentSeason),
-      episodeMeta,
     };
   }
 
   // ── stopped early ────────────────────────────────────────────────────────
   if (resumeLabel) {
+    const bar = buildTimeProgressBar(resumePositionSeconds, episodeDurationSeconds);
     return {
       heroKind: "stopped-early",
-      heroLabel: "⏸ stopped early",
-      heroColor: "accent",
+      heroLabel: "Stopped early",
+      heroSub:
+        bar || !resumePositionSeconds ? undefined : `at ${formatTimestamp(resumePositionSeconds)}`,
       // Where you stopped, not how far into the season you are. Films get one
       // too — the season bar never applied to them.
-      progressBar: buildTimeProgressBar(resumePositionSeconds, episodeDurationSeconds),
+      progressBar: bar,
       actions: [
         {
           id: "resume",
-          label: "↵ Resume",
-          detail: "same stream · same position",
-          shortcut: "↵",
+          label: "Resume",
           primary: true,
         },
         ...(isMovie
@@ -474,31 +337,17 @@ export function buildPostPlayView(props: BuildPostPlayViewProps): PostPlayView {
               {
                 id: "episodes",
                 label: "Episodes",
-                detail: "open season list",
-                shortcut: postPlayShortcut(bindings, "post-episode", "e"),
                 primary: false,
               },
             ]),
         {
           id: "replay",
           label: "Replay",
-          detail: "rewatch from the start",
-          shortcut: postPlayShortcut(bindings, "post-replay", "r"),
           primary: false,
         },
       ],
-      discoveryHeading: "you might also like",
+      discoveryHeading: "You might also like",
       discovery,
-      upNext: buildUpNextCard(
-        isMovie ? undefined : nextEpisodeLabel,
-        titleDetail,
-        autoplayPaused,
-        queueNextLabel,
-      ),
-      railFacts: isMovie
-        ? buildMovieRailFacts(titleDetail)
-        : buildSeriesRailFacts(props, progressBar),
-      episodeMeta,
     };
   }
 
@@ -508,144 +357,99 @@ export function buildPostPlayView(props: BuildPostPlayViewProps): PostPlayView {
     return {
       heroKind: "movie-complete",
       nextUpHero: buildNextUpHero(props, "queue-only"),
-      heroLabel: "✓ movie complete",
-      heroColor: "ok",
-      completionLine: `✓ ${title}`,
-      actions: withQueueNextPrimary(bindings, props, [
+      heroLabel: "Film finished",
+      actions: withQueueNextPrimary(props, [
         {
           id: "replay",
           label: "Replay",
-          detail: "rewatch from the start",
-          shortcut: postPlayShortcut(bindings, "post-replay", "r"),
           primary: true,
         },
         {
           id: "search",
           label: "Search",
-          detail: "find another title",
-          shortcut: postPlayShortcut(bindings, "post-search", "s"),
           primary: false,
         },
       ]),
-      discoveryHeading: "because you watched this",
+      discoveryHeading: "Because you watched this",
       discovery,
       // Movies have no episode chain, but a queued title can still be Up Next.
-      upNext: buildUpNextCard(undefined, titleDetail, autoplayPaused, queueNextLabel),
-      railFacts: buildMovieRailFacts(titleDetail),
-      episodeMeta,
     };
   }
 
   // ── mid-series ───────────────────────────────────────────────────────────
   if (postPlayState.kind === "mid-series") {
-    const nextLabel = nextEpisodeLabel ? formatUpNextLabel(nextEpisodeLabel) : "Next episode";
-    const autoplayDetail = autoplayPaused ? "autoplay paused" : "autoplay on";
-    const autoskipDetail = autoskipPaused ? "autoskip paused" : "autoskip on";
-    const chainDetail = stopAfterCurrent ? "chain stops after next play" : "chain continues";
     return {
       heroKind: "mid-series",
       nextUpHero: buildNextUpHero(props, "next-episode"),
-      heroLabel: "✓ episode complete",
-      heroColor: "ok",
-      completionLine: "✓ episode complete",
+      heroLabel: "Episode finished",
       actions: [
         {
           id: "next",
           label: "Next episode",
-          detail: `${nextLabel} · ${autoplayDetail}`,
-          shortcut: `↵ ${postPlayShortcut(bindings, "post-continue", "n")}`,
           primary: true,
         },
         {
           id: "episodes",
           label: "Episodes",
-          detail: "open season list, current stays marked",
-          shortcut: postPlayShortcut(bindings, "post-episode", "e"),
-          primary: false,
-        },
-        {
-          id: "session-controls",
-          label: "Session",
-          detail: `${autoskipDetail} · ${chainDetail}`,
-          shortcut: postPlayShortcutGroup(
-            bindings,
-            ["player-autoplay", "player-autoskip", "player-stop-after-current"],
-            ["a", "u", "x"],
-          ),
           primary: false,
         },
         {
           id: "copy-share-link",
           label: "Share link",
-          detail: "copy a kunai:// link at the last position",
-          shortcut: "/share",
           primary: false,
         },
         {
           id: "replay",
-          label: "Replay / Tracks",
-          detail: "rewatch, or change source · quality · audio",
-          shortcut: postPlayShortcutGroup(bindings, ["post-replay", "post-source"], ["r", "o"]),
+          label: "Replay",
+          primary: false,
+        },
+        {
+          id: "source",
+          label: "Tracks",
           primary: false,
         },
       ],
-      discoveryHeading: "because you watched this",
+      discoveryHeading: "Because you watched this",
       discovery,
-      upNext: buildUpNextCard(nextEpisodeLabel, titleDetail, autoplayPaused, queueNextLabel),
-      railFacts: buildSeriesRailFacts(props, progressBar),
-      episodeMeta,
     };
   }
 
   // ── caught-up ────────────────────────────────────────────────────────────
   if (postPlayState.kind === "caught-up") {
     const airLine = postPlayState.nextAirDate
-      ? `next broadcast · ${postPlayState.nextAirDate}`
+      ? `Next episode ${postPlayState.nextAirDate}`
       : undefined;
     return {
       heroKind: "caught-up",
       nextUpHero: buildNextUpHero(props, "queue-only"),
-      heroLabel: "◉ caught up · airing",
-      heroColor: "ok",
+      heroLabel: "You're caught up",
       heroSub: airLine,
-      actions: withQueueNextPrimary(bindings, props, [
+      actions: withQueueNextPrimary(props, [
         {
           id: "bookmark",
-          label: "Bookmark",
-          detail: "save to watchlist for release alerts",
-          shortcut: postPlayShortcut(bindings, "post-watchlist", "w"),
+          label: "Save to watchlist",
           primary: true,
         },
         {
           id: "calendar",
           label: "Calendar",
-          detail: RETURN_LOOP_POST_PLAY_CAUGHT_UP_CALENDAR,
-          shortcut: "/calendar",
           primary: false,
         },
         {
           id: "search",
           label: "Search",
-          detail: "find something to watch now",
-          shortcut: postPlayShortcut(bindings, "post-search", "s"),
           primary: false,
         },
       ]),
-      discoveryHeading: "you might also like",
+      discoveryHeading: "You might also like",
       discovery,
       // Caught up on this series, but a queued title can still be Up Next now.
-      upNext: buildUpNextCard(undefined, titleDetail, autoplayPaused, queueNextLabel),
-      railFacts: buildSeriesRailFacts(props, progressBar),
-      episodeMeta,
     };
   }
 
   // ── season-finale ────────────────────────────────────────────────────────
   if (postPlayState.kind === "season-finale") {
     const seasonLabel = currentSeason ? `Season ${currentSeason}` : "Season";
-    const continueDetail = postPlayState.hasNextSeason
-      ? "continue to next season"
-      : "no more seasons available";
 
     const seasonProgress =
       totalEpisodes && watchedEpisodes !== undefined && totalEpisodes > 0
@@ -658,46 +462,35 @@ export function buildPostPlayView(props: BuildPostPlayViewProps): PostPlayView {
         props,
         postPlayState.hasNextSeason ? "next-season" : "queue-only",
       ),
-      heroLabel: `✦ ${seasonLabel} complete`,
-      heroColor: "ok",
+      heroLabel: `${seasonLabel} finished`,
       progressBar: seasonProgress,
       actions: postPlayState.hasNextSeason
         ? [
             {
               id: "next-season",
-              label: "↵ Continue",
-              detail: continueDetail,
-              shortcut: `↵ ${postPlayShortcut(bindings, "post-continue", "n")}`,
+              label: "Next season",
               primary: true,
             },
             {
               id: "episodes",
               label: "Episodes",
-              detail: "review this season",
-              shortcut: postPlayShortcut(bindings, "post-episode", "e"),
               primary: false,
             },
           ]
-        : withQueueNextPrimary(bindings, props, [
+        : withQueueNextPrimary(props, [
             {
               id: "search",
               label: "Search",
-              detail: "find another title",
-              shortcut: postPlayShortcut(bindings, "post-search", "s"),
               primary: false,
             },
             {
               id: "episodes",
               label: "Episodes",
-              detail: "review this season",
-              shortcut: postPlayShortcut(bindings, "post-episode", "e"),
               primary: false,
             },
           ]),
-      discoveryHeading: "you might also like",
+      discoveryHeading: "You might also like",
       discovery,
-      railFacts: buildSeriesRailFacts(props, progressBar),
-      episodeMeta,
     };
   }
 
@@ -710,131 +503,40 @@ export function buildPostPlayView(props: BuildPostPlayViewProps): PostPlayView {
     seasons ? `${seasons} season${seasons === 1 ? "" : "s"}` : undefined,
   ]
     .filter(Boolean)
-    .join(" · ");
+    .join(", ");
 
   const celebration: PostPlayCelebration = {
-    statLine: seriesMeta || "Series complete",
+    statLine: seriesMeta,
     watchTimeLine: props.watchTimeSummary,
   };
 
   return {
     heroKind: "series-complete",
     nextUpHero: buildNextUpHero(props, "queue-only"),
-    heroLabel: "✦ SERIES COMPLETE",
-    heroColor: "milestone",
+    heroLabel: "Series finished",
     heroSub: seriesMeta || undefined,
     celebration,
-    actions: withQueueNextPrimary(bindings, props, [
+    actions: withQueueNextPrimary(props, [
       {
         id: "search",
         label: "Search",
-        detail: "find something new to watch",
-        shortcut: postPlayShortcut(bindings, "post-search", "s"),
         primary: false,
       },
       {
         id: "copy-share-link",
         label: "Share link",
-        detail: "copy a kunai:// link for this title",
-        shortcut: "/share",
         primary: false,
       },
       {
         id: "replay",
         label: "Replay",
-        detail: "rewatch from the beginning",
-        shortcut: postPlayShortcut(bindings, "post-replay", "r"),
         primary: false,
       },
     ]),
-    discoveryHeading: "because you finished this",
+    discoveryHeading: "Because you finished this",
     discovery,
     // No episode chain remains, but a queued title can still be Up Next.
-    upNext: buildUpNextCard(undefined, titleDetail, autoplayPaused, queueNextLabel),
-    railFacts: buildSeriesCompleteRailFacts(title, titleDetail, currentSeason, totalEpisodes),
-    episodeMeta,
   };
-}
-
-// ── Rail fact builders ────────────────────────────────────────────────────────
-
-function buildEpisodeMeta(
-  episodeLabel: string,
-  detail: TitleDetail | undefined,
-  isMovie = false,
-): string | undefined {
-  if (isMovie) {
-    const runtime = formatRuntimeMinutes(detail?.runtimeMinutes);
-    const parts = [detail?.releaseDate, runtime, detail?.contentRating].filter(
-      (part): part is string => Boolean(part),
-    );
-    return parts.length > 0 ? parts.join(" · ") : undefined;
-  }
-  const parts: string[] = [];
-  if (episodeLabel.trim()) parts.push(episodeLabel);
-  if (detail?.contentRating) parts.push(detail.contentRating);
-  if (detail?.releaseDate) parts.push(`aired ${detail.releaseDate}`);
-  return parts.length > 0 ? parts.join(" · ") : undefined;
-}
-
-function buildBasicRailFacts(
-  title: string,
-  detail: TitleDetail | undefined,
-  currentSeason: number | undefined,
-): readonly PostPlayRailFact[] {
-  const facts: PostPlayRailFact[] = [];
-  if (detail?.year) facts.push({ label: "year", value: detail.year });
-  if (detail?.genres?.[0]) facts.push({ label: "genre", value: detail.genres[0] });
-  if (currentSeason) facts.push({ label: "season", value: String(currentSeason) });
-  if (detail?.status) facts.push({ label: "status", value: detail.status });
-  return facts;
-}
-
-function buildSeriesRailFacts(
-  props: BuildPostPlayViewProps,
-  progressBar: PostPlayProgressBar | undefined,
-): readonly PostPlayRailFact[] {
-  const { titleDetail, totalEpisodes, watchedEpisodes } = props;
-  const facts: PostPlayRailFact[] = [];
-
-  if (progressBar) {
-    facts.push({
-      label: "progress",
-      value: `${watchedEpisodes} / ${totalEpisodes} · ${progressBar.percent}%`,
-    });
-  }
-  if (titleDetail?.year) facts.push({ label: "year", value: titleDetail.year });
-  if (titleDetail?.genres?.[0]) facts.push({ label: "genre", value: titleDetail.genres[0] });
-  if (titleDetail?.status === "airing")
-    facts.push({ label: "status", value: "airing", tone: "success" });
-  else if (titleDetail?.status) facts.push({ label: "status", value: titleDetail.status });
-
-  return facts;
-}
-
-function buildMovieRailFacts(detail: TitleDetail | undefined): readonly PostPlayRailFact[] {
-  const facts: PostPlayRailFact[] = [];
-  if (detail?.year) facts.push({ label: "year", value: detail.year });
-  if (detail?.runtimeMinutes) facts.push({ label: "runtime", value: `${detail.runtimeMinutes}m` });
-  if (detail?.genres?.[0]) facts.push({ label: "genre", value: detail.genres[0] });
-  if (detail?.contentRating) facts.push({ label: "rating", value: detail.contentRating });
-  return facts;
-}
-
-function buildSeriesCompleteRailFacts(
-  title: string,
-  detail: TitleDetail | undefined,
-  currentSeason: number | undefined,
-  totalEpisodes: number | undefined,
-): readonly PostPlayRailFact[] {
-  const facts: PostPlayRailFact[] = [];
-  const ep = detail?.episodeCount ?? totalEpisodes;
-  const s = detail?.seasonCount ?? currentSeason;
-  if (ep) facts.push({ label: "episodes", value: String(ep) });
-  if (s) facts.push({ label: "seasons", value: String(s) });
-  if (detail?.year) facts.push({ label: "year", value: detail.year });
-  if (detail?.genres?.[0]) facts.push({ label: "genre", value: detail.genres[0] });
-  return facts;
 }
 
 /** Post-play choices that should return to the playback bootstrap surface immediately. */
@@ -979,8 +681,6 @@ export function resolvePostPlayMenuAction(
       return "share";
     case "calendar":
       return "calendar";
-    case "session-controls":
-      return null;
     default:
       return null;
   }

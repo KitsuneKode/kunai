@@ -1,10 +1,10 @@
 import { describe, expect, spyOn, test } from "bun:test";
 
-import { MouseDispatcher, MouseDispatchProvider } from "@/app-shell/mouse/MouseRegions";
 import { ErrorShell } from "@/app-shell/root-status-shells";
-import React, { act } from "react";
+import React from "react";
 
 import { CAPTURE_WIDTHS, captureFrame, render } from "../../harness/render-capture";
+import { renderWithPointer } from "../../support/pointer-render";
 import { renderedWidth } from "../../support/rendered-width";
 
 const props = {
@@ -26,11 +26,10 @@ describe("ErrorShell", () => {
   test("renders the headline, scenario detail and waterfall", () => {
     const frame = captureFrame(<ErrorShell {...props} />, { columns: CAPTURE_WIDTHS.medium });
     expect(frame).toContain("Playback failed");
-    expect(frame).toContain("timed out after 12s");
-    expect(frame).toContain("allmanga");
+    expect(frame).toContain("allmanga did not answer in 12 s.");
     expect(frame).toContain("Source attempts");
     expect(frame).toContain("resolve");
-    expect(frame).toContain("r retry");
+    expect(frame).toContain("r try again");
   });
 
   test("falls back to the raw message with no scenario", () => {
@@ -159,7 +158,7 @@ test("failure surface exposes provider recovery with a working shortcut", () => 
     />,
   );
   try {
-    expect(handle.lastFrame()).toContain("[p] providers");
+    expect(handle.lastFrame()).toContain("p another source");
     handle.stdin.enqueue("p");
     expect(hits).toEqual(["providers"]);
   } finally {
@@ -167,42 +166,21 @@ test("failure surface exposes provider recovery with a working shortcut", () => 
   }
 });
 
-test("provider recovery button activates through the real Ink mouse region", () => {
-  const dispatcher = new MouseDispatcher();
+test("clicking a key on the failed screen presses it", () => {
   let opens = 0;
-  const handle = render(
-    <MouseDispatchProvider dispatcher={dispatcher}>
-      <ErrorShell
-        message="No stream from this provider"
-        onResolve={() => {}}
-        onProviders={() => {
-          opens++;
-        }}
-      />
-    </MouseDispatchProvider>,
+  const page = renderWithPointer(
+    <ErrorShell
+      message="No stream from this provider"
+      onResolve={() => {}}
+      onProviders={() => {
+        opens += 1;
+      }}
+    />,
   );
   try {
-    const region = dispatcher
-      .debugRegions()
-      .find((candidate) => candidate.id === "playback-error:providers");
-    expect(region).toBeDefined();
-    if (!region) throw new Error("Provider button has no hit target");
-    const event = {
-      x: region.rect.x,
-      y: region.rect.y,
-      button: "left" as const,
-      ctrl: false,
-      shift: false,
-      alt: false,
-    };
-    act(() => {
-      dispatcher.dispatch({ ...event, kind: "press" });
-    });
-    act(() => {
-      dispatcher.dispatch({ ...event, kind: "release" });
-    });
+    page.click("stage:key:p");
     expect(opens).toBe(1);
   } finally {
-    handle.unmount();
+    page.unmount();
   }
 });

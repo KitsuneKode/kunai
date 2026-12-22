@@ -1,13 +1,20 @@
+import type { AutoNextNotice } from "@/domain/playback/auto-next-notice";
+import type { SessionStateManager } from "@/domain/session/SessionStateManager";
+
 export type AutoplayAdvanceCountdownResult = "continue" | "cancelled" | "skipped";
 
-export async function runAutoplayAdvanceCountdown(options: {
+type AdvanceCountdownOptions = {
   readonly seconds: number;
   readonly sleep: (ms: number) => Promise<void>;
   readonly onTick: (remainingSeconds: number) => void;
   readonly isCancelled: () => boolean;
   readonly shouldSkip?: () => boolean;
   readonly signal?: AbortSignal;
-}): Promise<AutoplayAdvanceCountdownResult> {
+};
+
+export async function runAutoplayAdvanceCountdown(
+  options: AdvanceCountdownOptions,
+): Promise<AutoplayAdvanceCountdownResult> {
   const seconds = Math.max(0, Math.floor(options.seconds));
   for (let remaining = seconds; remaining > 0; remaining--) {
     if (options.signal?.aborted || options.isCancelled()) return "cancelled";
@@ -18,4 +25,43 @@ export async function runAutoplayAdvanceCountdown(options: {
   }
   if (options.signal?.aborted || options.isCancelled()) return "cancelled";
   return "continue";
+}
+
+/**
+ * The same countdown, published so the shell can draw it. Once it runs out the
+ * notice stays until the next thing takes the screen, which clears it.
+ */
+export async function runVisibleAdvanceCountdown(
+  stateManager: Pick<SessionStateManager, "dispatch" | "getState">,
+  {
+    next,
+    ...options
+  }: Omit<AdvanceCountdownOptions, "sleep"> & {
+    readonly next: Pick<AutoNextNotice, "kind" | "label">;
+    readonly sleep?: AdvanceCountdownOptions["sleep"];
+  },
+): Promise<AutoplayAdvanceCountdownResult> {
+  const publish = (secondsLeft: number) =>
+    stateManager.dispatch({
+      type: "SET_AUTO_NEXT",
+      notice: { ...next, secondsLeft, secondsTotal: options.seconds },
+    });
+  const answer = () => stateManager.getState().autoNext?.answer;
+  let result: AutoplayAdvanceCountdownResult = "cancelled";
+  try {
+    result = await runAutoplayAdvanceCountdown({
+      sleep: (ms) => Bun.sleep(ms),
+      ...options,
+      isCancelled: () => answer() === "stop" || options.isCancelled(),
+      shouldSkip: () => answer() === "start" || options.shouldSkip?.() === true,
+      onTick: (remaining) => {
+        publish(remaining);
+        options.onTick(remaining);
+      },
+    });
+    return result;
+  } finally {
+    if (result === "cancelled") stateManager.dispatch({ type: "SET_AUTO_NEXT", notice: null });
+    else publish(0);
+  }
 }

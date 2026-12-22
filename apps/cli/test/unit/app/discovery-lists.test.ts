@@ -22,6 +22,7 @@ test("loadDiscoveryList maps anime trending from AniList", async () => {
                 id: 21,
                 title: { english: "Frieren", romaji: "Sousou no Frieren", native: "Frieren" },
                 coverImage: { extraLarge: "https://img.example/frieren.jpg" },
+                bannerImage: "https://img.example/frieren-wide.jpg",
                 description: "A mage looks back and moves forward.",
                 episodes: 28,
                 averageScore: 90,
@@ -42,6 +43,7 @@ test("loadDiscoveryList maps anime trending from AniList", async () => {
     id: "21",
     title: "Frieren",
     posterPath: "https://img.example/frieren.jpg",
+    artwork: { backdropUrl: "https://img.example/frieren-wide.jpg" },
     metadataSource: "AniList trending",
     posterSource: "AniList",
     rating: 9,
@@ -61,6 +63,7 @@ test("loadDiscoveryList reuses cached discovery results for thirty minutes", asy
             id: calls,
             media_type: "movie",
             title: `Movie ${calls}`,
+            backdrop_path: "/wide.jpg",
             release_date: "2026-01-01",
           },
         ],
@@ -69,7 +72,9 @@ test("loadDiscoveryList reuses cached discovery results for thirty minutes", asy
     );
   }) as unknown as typeof fetch;
 
-  expect((await loadDiscoveryList("series"))[0]?.title).toBe("Movie 1");
+  const [first] = await loadDiscoveryList("series");
+  expect(first?.title).toBe("Movie 1");
+  expect(first?.artwork?.backdropUrl).toBe("https://image.tmdb.org/t/p/w1280/wide.jpg");
   now += 29 * 60 * 1000;
   expect((await loadDiscoveryList("series"))[0]?.title).toBe("Movie 1");
   now += 2 * 60 * 1000;

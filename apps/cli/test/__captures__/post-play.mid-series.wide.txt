@@ -1,33 +1,16 @@
 # post-play.mid-series · wide (140×45)
- DR. STONE                                                                                         │            ╭────────────╮
- S04E07                                                                                            │            │            │
-                                                                                                   │            │            │
- ✓ episode complete                                                                                │            │     D      │
-                                                                                                   │            │            │
- ╭────────────────────────────────────────────────────────────────────────────────────────────────╮│            │            │
- │ ▶ UP NEXT                                                                                      ││            │            │
- │                                                                                                ││            ╰────────────╯
- │                   E32 · Challengers of Science                                                 ││
- │                   Status available · autoplay on                                               ││  ❀ series
- │        DS         ↵ play · e episodes                                                          ││  DR. STONE
- │                                                                                                ││
- │                                                                                                ││  ── up next ──────────────────────
- │                                                                                                ││
- ╰────────────────────────────────────────────────────────────────────────────────────────────────╯│               E32 · Challengers…
-                                                                                                   │               autoplay
- ▌ Next episode      E32 · Challengers of Science · autoplay on [↵ n]                              │       ❀
-   Episodes          open season list, current stays marked [e]                                    │
-   Session           autoskip on · chain continues [a · u · x]                                     │
-   Share link        copy a kunai:// link at the last position [/share]                            │
-   Replay / Tracks   rewatch, or change source · quality · audio [r · o]                           │  ████████████┈┈┈┈┈┈┈┈ 7 / 12 · 58%
-                                                                                                   │
- ──────────────────────────────────── because you watched this ────────────────────────────────────│
-                                                                                                   │
- ┌─────────────────────────────┐  ┌─────────────────────────────┐  ┌─────────────────────────────┐ │
- │                             │  │                             │  │                             │ │
- │              F              │  │             VS              │  │             HD              │ │
- │                             │  │                             │  │                             │ │
- │ 1                           │  │ 2                           │  │ 3                           │ │
- │ Frieren                     │  │ Vinland Saga                │  │ Heavenly Delusion           │ │
- │ Slow-burn fantasy           │  │ 2019                        │  │ 2023                        │ │
- └─────────────────────────────┘  └─────────────────────────────┘  └─────────────────────────────┘ │
+
+
+
+
+
+DR. STONE
+Challengers of Science
+Episode 32
+
+ Enter  Next episode   Episodes   Share link   Replay   Tracks
+
+Because you watched this
+1  Frieren  Slow-burn fantasy
+2  Vinland Saga  2019
+3  Heavenly Delusion  2023

@@ -108,14 +108,15 @@ export function createPlaybackWatchdog(
   };
 
   const timer = setInterval(() => {
-    if (!latest) return;
+    const sample = latest;
+    if (!sample) return;
 
     const now = Date.now();
-    const userPausedOrIdle = isPlaybackInactive(latest);
+    const userPausedOrIdle = isPlaybackInactive(sample);
 
     if (userPausedOrIdle) {
       pausedOrIdle = true;
-      resetProgressClock(now, latest.positionSeconds);
+      resetProgressClock(now, sample.positionSeconds);
       seekingSince = null;
       emittedSeekStall = false;
       networkReadDeadSince = null;
@@ -127,7 +128,7 @@ export function createPlaybackWatchdog(
 
     if (pausedOrIdle) {
       pausedOrIdle = false;
-      resetProgressClock(now, latest.positionSeconds);
+      resetProgressClock(now, sample.positionSeconds);
       seekingSince = null;
       emittedSeekStall = false;
       networkReadDeadSince = null;
@@ -136,7 +137,7 @@ export function createPlaybackWatchdog(
       emittedSlowNetwork = false;
     }
 
-    if (latest.seeking) {
+    if (sample.seeking) {
       seekingSince ??= now;
       const seekingForMs = now - seekingSince;
       if (seekingForMs >= seekStallAfterMs && !emittedSeekStall) {
@@ -163,14 +164,16 @@ export function createPlaybackWatchdog(
         stallKind: "progress",
         duringStartup: !hasProgress,
       });
+      // The listener may have switched source, which resets this watchdog.
+      if (latest !== sample) return;
     }
 
-    if (latest.pausedForCache) {
+    if (sample.pausedForCache) {
       bufferingSince ??= now;
       const bufferingForMs = now - bufferingSince;
-      const rawRate = latest.demuxerRawInputRate;
+      const rawRate = sample.demuxerRawInputRate;
       const networkReadDead =
-        latest.demuxerViaNetwork === true && latest.demuxerCacheUnderrun === true && rawRate === 0;
+        sample.demuxerViaNetwork === true && sample.demuxerCacheUnderrun === true && rawRate === 0;
 
       if (networkReadDead) {
         networkReadDeadSince ??= now;
@@ -184,14 +187,15 @@ export function createPlaybackWatchdog(
             stallKind: "network-read-dead",
             duringStartup: !hasProgress,
           });
+          if (latest !== sample) return;
         }
       } else {
         networkReadDeadSince = null;
         emittedNetworkReadDead = false;
       }
 
-      const cacheAhead = latest.demuxerCacheDurationSeconds ?? 0;
-      const cacheSpeed = latest.cacheSpeedBytesPerSecond ?? 0;
+      const cacheAhead = sample.demuxerCacheDurationSeconds ?? 0;
+      const cacheSpeed = sample.cacheSpeedBytesPerSecond ?? 0;
       if (cacheAhead > lastCacheAheadSeconds + 0.25 || cacheSpeed > 0) {
         lastCacheProgressAt = now;
         emittedStreamStall = false;
@@ -204,8 +208,8 @@ export function createPlaybackWatchdog(
           type: "stream-slow",
           state: "slow-network-suspected",
           secondsBuffering: Math.round(bufferingForMs / 1000),
-          cacheAheadSeconds: latest.demuxerCacheDurationSeconds,
-          cacheSpeed: latest.cacheSpeedBytesPerSecond,
+          cacheAheadSeconds: sample.demuxerCacheDurationSeconds,
+          cacheSpeed: sample.cacheSpeedBytesPerSecond,
         });
       }
 

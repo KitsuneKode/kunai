@@ -32,10 +32,6 @@ import { Box, Text, render, useInput } from "ink";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { openActivePlaybackEpisodePicker } from "./active-playback-episode-picker";
-import {
-  AnalyticsDisclosureBanner,
-  ANALYTICS_NOTICE_VISIBLE_MS,
-} from "./AnalyticsDisclosureBanner";
 import { useBrowseDestinationLabel } from "./browse-destination";
 import { CapabilityIssueStrip } from "./CapabilityIssueStrip";
 import { dispatchAppCommand } from "./command-router";
@@ -44,6 +40,7 @@ import { recordRender } from "./diagnostics/render-trace";
 import { createDismissTimerRegistry, shellFeedbackTimers } from "./dismiss-timer-registry";
 import { startDownloadStatusMonitor } from "./download-status-monitor";
 import { ExitShell } from "./exit-shell";
+import { useSessionUndoLine } from "./hooks/use-session-undo-line";
 import { deleteAllKittyImages } from "./image-pane";
 import {
   clearInteractiveShellMounted,
@@ -74,7 +71,6 @@ import { resolveHeaderDestination } from "./resolve-header-destination";
 import { RootContentBody } from "./root-content-shell";
 import {
   clearRootContentSession,
-  isRootInterruptCaptured,
   mountRootContent,
   resolveRootContentFromSession,
   useRootContentSession,
@@ -92,6 +88,7 @@ import { clearShellScreenArtifacts, setMountedFrameClear } from "./shell-screen-
 import { truncateLine } from "./shell-text";
 import { palette, statusColor } from "./shell-theme";
 import { sixelOverlayManager } from "./sixel-overlay";
+import { useStageState } from "./stage/stage-store";
 import {
   buildStatsView,
   STATS_KINDS,
@@ -376,60 +373,11 @@ export function AppRoot({ container }: { container: Container }) {
   const [playlistCount, setPlaylistCount] = useState<number>(0);
   const [streakMilestoneAlert, setStreakMilestoneAlert] = useState<string | null>(null);
   const [streakAtRiskAlert, setStreakAtRiskAlert] = useState<string | null>(null);
-  // Upgraders who never saw the setup wizard sit at analytics: "unset".
-  // `main.ts` flips the container flag during startup; read it each render
-  // rather than latching it at mount, because that startup task may resolve
-  // after the shell has already mounted.
-  const [analyticsNoticeHidden, setAnalyticsNoticeHidden] = useState(false);
-  const showAnalyticsNotice = container.analyticsDisclosurePending && !analyticsNoticeHidden;
-
-  useEffect(() => {
-    if (!showAnalyticsNotice) return undefined;
-    // This is a recommendation, not consent. It must never enable analytics or
-    // mint an install id; it only records that the one-time notice was shown.
-    const timer = setTimeout(() => {
-      void container.usageAnalytics.markNoticeShown().catch(() => {
-        // Analytics must never surface as a user-facing failure.
-      });
-      container.analyticsDisclosurePending = false;
-      setAnalyticsNoticeHidden(true);
-    }, ANALYTICS_NOTICE_VISIBLE_MS);
-    return () => clearTimeout(timer);
-  }, [showAnalyticsNotice, container]);
-
   const [notificationToast, setNotificationToast] = useState<string | null>(null);
   const [notificationToastPriority, setNotificationToastPriority] =
     useState<NotificationPriority | null>(null);
 
-  // Session-undo strip — "added to queue · z undo" / the undo outcome. The
-  // journal notifies on record/undo; expiry is time-based, so each peek also
-  // schedules the repaint that hides the line at `expiresAt`.
-  const [undoLine, setUndoLine] = useState<{
-    readonly text: string;
-    readonly tone: ShellStatusTone;
-  } | null>(null);
-  useEffect(() => {
-    let undoLineTimer: ReturnType<typeof setTimeout> | null = null;
-    const refreshUndoLine = () => {
-      const strip = container.sessionUndo?.peekStrip(Date.now()) ?? null;
-      setUndoLine(strip ? { text: strip.text, tone: strip.tone } : null);
-      if (undoLineTimer) {
-        clearTimeout(undoLineTimer);
-        undoLineTimer = null;
-      }
-      if (strip) {
-        undoLineTimer = setTimeout(refreshUndoLine, Math.max(0, strip.expiresAt - Date.now()));
-      }
-    };
-    refreshUndoLine();
-    const unsubscribe = container.sessionUndo
-      ? container.sessionUndo.subscribe(refreshUndoLine)
-      : null;
-    return () => {
-      if (unsubscribe) unsubscribe();
-      if (undoLineTimer) clearTimeout(undoLineTimer);
-    };
-  }, [container.sessionUndo]);
+  const undoLine = useSessionUndoLine(container.sessionUndo);
   const notificationSeenKeysRef = useRef<ReadonlySet<string>>(new Set());
   const [notificationQueueRef] = useState(() => ({ current: createNotificationQueueState() }));
   const notificationQueueTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -638,9 +586,9 @@ export function AppRoot({ container }: { container: Container }) {
 
   // Global Ctrl+C handler. Ink normalizes control characters to their
   // letter name with key.ctrl=true, so we check both forms for safety.
-  // The shutdown coordinator in main.ts owns cleanup when no modal captures it.
+  // The shutdown coordinator in main.ts owns cleanup.
   useInput((input, key) => {
-    if (!isRootInterruptCaptured() && ((input === "c" && key.ctrl) || input === "\x03")) {
+    if ((input === "c" && key.ctrl) || input === "\x03") {
       stdinManager.cleanup();
       requestAppShutdown({ reason: "SIGINT", exitCode: 130 });
     }
@@ -888,7 +836,8 @@ export function AppRoot({ container }: { container: Container }) {
       : undefined);
   const canGoNext = Boolean(isSeriesPlayback && state.episodeNavigation.hasNext);
   const canGoPrevious = Boolean(isSeriesPlayback && state.episodeNavigation.hasPrevious);
-  const canToggleAutoplay = Boolean(isSeriesPlayback);
+  // A countdown can always be stopped, also after a film.
+  const canToggleAutoplay = Boolean(isSeriesPlayback || state.autoNext);
   const canStopAfterCurrent = Boolean(isSeriesPlayback);
   // Cancel stays live for every non-playing state the playback surface can be
   // mounted in — not just loading/ready. Between a failed mpv session and the
@@ -1183,6 +1132,7 @@ export function AppRoot({ container }: { container: Container }) {
     ],
   );
 
+  const stage = useStageState();
   const resolvedRootContent = useMemo(
     () => resolveRootContentFromSession(state, { rootContent }),
     [state, rootContent],
@@ -1198,26 +1148,29 @@ export function AppRoot({ container }: { container: Container }) {
       flexDirection="column"
       width={shellWidth}
       height={plain ? undefined : shellHeight}
-      backgroundColor={plain ? undefined : palette.bg}
+      // A painted cell would cover the picture behind the text.
+      backgroundColor={plain || stage.picture ? undefined : palette.bg}
       paddingX={plain ? 0 : ROOT_HORIZONTAL_PADDING}
       paddingY={0}
     >
       {/* Single canonical header: brand · destination pill · crumb · status · size */}
-      <AppHeader
-        destination={headerDestination}
-        context={rootStatusSummary.crumb}
-        status={
-          container.config.minimalMode && currentViewLabel === "browse"
-            ? undefined
-            : headerStatusForRoot(rootStatus, rootStatusSummary.header).label
-        }
-        statusColor={statusColor(headerStatusForRoot(rootStatus, rootStatusSummary.header).tone)}
-        // Terminal size is noise at a comfortable size — only surface it when the
-        // terminal is cramped enough to actually affect the layout (then it reads
-        // as a useful "resize me" hint rather than permanent header clutter).
-        size={shellWidth < 100 || shellHeight < 30 ? `${shellWidth}×${shellHeight}` : undefined}
-        width={Math.max(0, shellWidth - 2)}
-      />
+      {stage.mounted > 0 || (resolvedRootContent.kind === "idle" && !state.currentTitle) ? null : (
+        <AppHeader
+          destination={headerDestination}
+          context={rootStatusSummary.crumb}
+          status={
+            container.config.minimalMode && currentViewLabel === "browse"
+              ? undefined
+              : headerStatusForRoot(rootStatus, rootStatusSummary.header).label
+          }
+          statusColor={statusColor(headerStatusForRoot(rootStatus, rootStatusSummary.header).tone)}
+          // Terminal size is noise at a comfortable size — only surface it when the
+          // terminal is cramped enough to actually affect the layout (then it reads
+          // as a useful "resize me" hint rather than permanent header clutter).
+          size={shellWidth < 100 || shellHeight < 30 ? `${shellWidth}×${shellHeight}` : undefined}
+          width={Math.max(0, shellWidth - 2)}
+        />
+      )}
       <TransientRowSlot width={Math.max(36, shellWidth - 8)}>
         {(() => {
           const transient = selectTransientRow({
@@ -1243,15 +1196,11 @@ export function AppRoot({ container }: { container: Container }) {
           );
         })()}
       </TransientRowSlot>
-      {showAnalyticsNotice ? (
-        <AnalyticsDisclosureBanner width={Math.max(36, shellWidth - 2)} />
-      ) : null}
       {container.capabilitySnapshot && !rootContent?.ownsMachineVerdict ? (
         <CapabilityIssueStrip
           snapshot={container.capabilitySnapshot}
           mode={state.mode}
           downloadsEnabled={container.config.downloadsEnabled}
-          width={Math.max(36, shellWidth - 2)}
         />
       ) : null}
       <Box marginTop={1} flexDirection="column" flexGrow={1}>

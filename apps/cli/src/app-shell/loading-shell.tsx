@@ -1,11 +1,7 @@
-import {
-  compactPlaybackSubtitleStatus,
-  playbackSubtitleStatusTone,
-} from "@/app/playback/subtitle-status";
 import { requestAppShutdown } from "@/app/session/shutdown-request";
-import { formatTimestamp } from "@/services/continuation/history-progress";
+import { MANAGED_MPV_CAPABILITIES } from "@/domain/playback/player-capabilities";
 import { getRuntimeMemoryLine } from "@/services/diagnostics/runtime-memory";
-import { Box, Text, useInput } from "ink";
+import { useInput } from "ink";
 import React from "react";
 
 import type { AppCommandId } from "./commands";
@@ -13,72 +9,39 @@ import { momentForLoading } from "./companion-moment";
 import { CompanionCueHost } from "./CompanionHost";
 import { useLoadingElapsed as useElapsed } from "./hooks/use-loading-elapsed";
 import { usePlaybackPosterSurfaceCleanup } from "./image-pane";
-import { footerKeyFromBinding, KEYBINDINGS } from "./keybindings";
+import { isUndoKey } from "./keybinding-runtime";
 import { buildLoadingFooterActions } from "./loading-shell-model";
 import {
-  getLoadingDisclosure,
   getLoadingShellTimerPolicy,
   getProviderResolveWaitPresentation,
   isPlaybackSupervisionOperation,
   normalizeLoadingIssue,
-  normalizeProviderDetail,
-  renderStageRail,
-  shouldShowPlaybackRuntimeStrip,
-  shouldShowLoadingElapsed,
   shouldShowStallRecoveryPrompt,
   stallRecoveryPromptDetail,
-  stageLabel,
 } from "./loading-shell-runtime";
-import type { StageRailItem } from "./loading-shell-runtime";
-import { buildMediaPanel } from "./media-panel-model";
-import { MediaPanel } from "./MediaPanel";
-import { MouseTarget } from "./mouse/MouseRegions";
-import { NowPlayingGoStrip } from "./now-playing-go-strip-ui";
-import { plainModeEnabled, plainStageStatus, plainTimerAllowed } from "./plain-mode";
+import { resolveSeasonAwarePosterUrl } from "./media-art";
+import { plainModeEnabled, plainTimerAllowed } from "./plain-mode";
 import { buildPlaybackRecoveryViewModel } from "./playback-recovery-view-model";
 import {
   applyPlaybackShellInputEffect,
   resolvePlaybackShellInput,
   type PlaybackShellInputContext,
 } from "./playback-shell-input";
-import { PlaybackRecoveryView } from "./PlaybackRecoveryView";
-import { FailoverBanner } from "./primitives/FailoverBanner";
-import { failoverBannerModel } from "./primitives/FailoverBanner.model";
-import { ProgressBar } from "./primitives/ProgressBar";
 import { useRootContentSuspended } from "./RootContentSuspension";
-import { GlimmerLabel, SakuraBloom } from "./SakuraLoader";
 import { useShellCommandModeOpen } from "./shell-command-mode";
 import { ShellFrame } from "./shell-frame";
-import { DetailLine } from "./shell-primitives";
-import { sanitizeTerminalText, truncateLine } from "./shell-text";
-import { palette, statusColor } from "./shell-theme";
+import { StageBackdrop, supportsStageBackdrop } from "./stage/stage-backdrop";
+import { StageBroken, StageFinding } from "./stage/stage-finding";
+import { StageNext } from "./stage/stage-next";
+import { StageFact, stageMargin } from "./stage/stage-parts";
+import { StagePlaying } from "./stage/stage-playing";
+import { useStageMounted } from "./stage/stage-store";
 import type { FooterAction, LoadingShellState, ShellPanelLine } from "./types";
 import { usePlayerKeyRequests } from "./use-player-key-requests";
+import { usePosterPreview } from "./use-poster-preview";
 import { useDebouncedViewportPolicy } from "./use-viewport-policy";
 
 const MEMORY_PANEL_AUTO_HIDE_MS = 8_000;
-const PLAYER_FALLBACK_BINDING = KEYBINDINGS.find((binding) => binding.id === "player-fallback");
-const PLAYER_FALLBACK_KEY = PLAYER_FALLBACK_BINDING
-  ? footerKeyFromBinding(PLAYER_FALLBACK_BINDING)
-  : "⇧F";
-
-function PlaybackShareControl({ onShare }: { readonly onShare: () => void }) {
-  const commandModeOpen = useShellCommandModeOpen();
-  if (commandModeOpen) return null;
-  return (
-    <MouseTarget id="playback:share" onClick={onShare}>
-      <Text color={palette.textDim}>↗ Share</Text>
-    </MouseTarget>
-  );
-}
-
-function formatElapsed(seconds: number): string {
-  // SAFETY: mpv stats can yield NaN/Infinity/negative before first progress.
-  if (!Number.isFinite(seconds) || seconds < 0) return "0s";
-  const m = Math.floor(seconds / 60);
-  const s = Math.floor(seconds % 60);
-  return m > 0 ? `${m}:${String(s).padStart(2, "0")}` : `${String(s)}s`;
-}
 
 function useRuntimeMemoryLine(refreshMs: number | null): string {
   const [memoryLine, setMemoryLine] = React.useState(() =>
@@ -134,9 +97,6 @@ function useRuntimeHealthLine(
   return healthLine;
 }
 
-// Vertical "Mission" checklist (.prototypes/playback-postplay 'Mission card'):
-// one stage per line with its status glyph, so bootstrap reads as a checklist
-// being ticked off rather than a horizontal breadcrumb.
 /**
  * Playback keys live in a child of the frame because `ShellFrame` is what knows
  * whether the `/` palette is open, and it shares that through context to its
@@ -166,9 +126,8 @@ function PlaybackShellInput({
       return;
     }
     if (modifiers.escape && input.cancellable && onCancel) return onCancel();
-    // `z` is unbound on loading/playing surfaces otherwise, so it can claim
-    // the live undo entry unconditionally — the service no-ops when empty.
-    if (key === "z" && !modifiers.ctrl && !modifiers.meta && onUndo) {
+    // Unbound here otherwise, and the service no-ops when nothing is undoable.
+    if (isUndoKey(key, modifiers) && onUndo) {
       onUndo();
       return;
     }
@@ -181,66 +140,6 @@ function PlaybackShellInput({
 
   return null;
 }
-
-function StageRail({ items }: { items: readonly StageRailItem[] }) {
-  const plain = plainModeEnabled();
-  return (
-    <Box flexDirection="column">
-      {items.map((item) => (
-        <Text
-          key={item.label}
-          color={
-            item.tone === "success"
-              ? palette.ok
-              : item.tone === "warning"
-                ? statusColor("warning")
-                : item.tone === "info"
-                  ? statusColor("info")
-                  : palette.dim
-          }
-          dimColor={item.tone === "neutral" && !plain}
-        >
-          {plain ? `${plainStageStatus(item.tone)} ${item.label}` : `${item.glyph} ${item.label}`}
-        </Text>
-      ))}
-    </Box>
-  );
-}
-
-/**
- * The first-run key card. Renders nothing once the model retires it, so the
- * layout below is untouched from that playback onward.
- */
-const BufferHealthBadge = React.memo(function BufferHealthBadge({
-  health,
-}: {
-  health?: "healthy" | "buffering" | "stalled";
-}) {
-  if (!health) return null;
-  const color =
-    health === "healthy"
-      ? palette.ok
-      : health === "buffering"
-        ? palette.accentDeep
-        : palette.dangerText;
-  const plain = plainModeEnabled();
-  const label = plain
-    ? health === "healthy"
-      ? "[healthy] buffer"
-      : health === "buffering"
-        ? "[buffering] buffer"
-        : "[stalled] buffer"
-    : health === "healthy"
-      ? "● buffer healthy"
-      : health === "buffering"
-        ? "● buffer building"
-        : "● buffer stalled";
-  return (
-    <Text color={color} bold>
-      {label}
-    </Text>
-  );
-});
 
 export const LoadingShell = React.memo(function LoadingShell({
   state,
@@ -294,7 +193,7 @@ export const LoadingShell = React.memo(function LoadingShell({
   const [memoryPanelVisible, setMemoryPanelVisible] = React.useState(false);
   // Forces a frame after a toggle: `isFavorite` reads through to the list, so
   // the marker only moves once something asks for a new frame.
-  const [favoriteTick, setFavoriteTick] = React.useState(0);
+  const [, setFavoriteTick] = React.useState(0);
   const memoryPanelPinned = Boolean(state.showMemory && memoryPanelVisible);
 
   usePlaybackPosterSurfaceCleanup(state.operation);
@@ -316,15 +215,7 @@ export const LoadingShell = React.memo(function LoadingShell({
     timerPolicy.runtimeHealthRefreshMs,
     state.getRuntimeHealth,
   );
-  const showPlaybackRuntimeStrip = shouldShowPlaybackRuntimeStrip({
-    operation: state.operation,
-    memoryPanelVisible,
-    hasMemoryLine: Boolean(memoryLine),
-    hasRuntimeHealthLine: Boolean(runtimeHealthLine),
-  });
   const loadingViewport = useDebouncedViewportPolicy("playback");
-  const terminalColumns = loadingViewport.columns;
-  const barWidth = Math.min(48, Math.max(12, Math.floor(terminalColumns * 0.45)));
   React.useEffect(() => {
     if (memoryPanelPinned || !plainTimerAllowed("decorative")) return undefined;
     if (!memoryPanelVisible) return undefined;
@@ -407,17 +298,8 @@ export const LoadingShell = React.memo(function LoadingShell({
     playbackTroubleActive,
     handlers: playbackInputHandlers,
   };
+  const { columns, rows } = loadingViewport;
   const isWide = loadingViewport.breakpoint === "wide";
-  const narrowPlayback = loadingViewport.breakpoint === "narrow";
-  const isWidePlaying = isPlaying && isWide;
-  // Show the metadata panel during bootstrap too — not only once mpv starts — so
-  // the right side is populated (poster, facts, synopsis stream in reactively)
-  // instead of an empty column while we resolve. Gate on having real content so
-  // a bare title never renders a lonely panel.
-  const hasPanelContent = Boolean(state.posterUrl || state.titleDetail || state.videoMeta);
-  const showSidePanel = isWide && (isPlaying || hasPanelContent);
-  // "The poster wins" asks for a poster, not the side panel: that also opens for
-  // metadata with no artwork, which silenced her on exactly the bare resolve.
   const companionMoment = momentForLoading({
     operation: state.operation,
     stage: state.stage,
@@ -427,116 +309,62 @@ export const LoadingShell = React.memo(function LoadingShell({
     issue: state.problem?.cause,
     elapsed,
   });
-  const totalPlayingWidth = Math.max(60, terminalColumns - 2);
-  const sidePanelWidth = showSidePanel
-    ? Math.min(36, Math.max(28, Math.floor(totalPlayingWidth * 0.27)))
-    : 0;
-  const infoWidth = showSidePanel
-    ? Math.max(28, totalPlayingWidth - sidePanelWidth - 4)
-    : Math.max(24, terminalColumns - 4);
-  const playingPanelModel = React.useMemo(() => {
-    // Read so the dependency is honest: its only job is to rebuild this after a
-    // toggle, which is when `isFavorite` may return something new.
-    void favoriteTick;
-    return buildMediaPanel({
-      surface: "playing",
-      contentKind: state.contentKind ?? (state.isSeriesPlayback ? "series" : "movie"),
-      titleType: state.titleType,
-      title: state.title,
-      titleDetail: state.titleDetail,
-      videoMeta: state.videoMeta,
-      posterUrl: state.posterUrl,
-      currentSeason: state.currentSeason,
-      currentEpisode: state.currentEpisode,
-      nextEpisodeLabel: state.hasNextEpisode ? state.nextEpisodeLabel : undefined,
-      nextEpisodeThumbUrl: state.nextEpisodeThumbUrl,
-      queueNextLabel: state.queueNextLabel,
-      autoplayPaused: state.autoplayPaused,
-      isFavorite: isFavorite?.() ?? false,
-    });
-  }, [
-    state.contentKind,
-    state.titleType,
-    state.isSeriesPlayback,
-    state.title,
-    state.titleDetail,
-    state.videoMeta,
-    state.posterUrl,
-    state.currentSeason,
-    state.currentEpisode,
-    state.hasNextEpisode,
-    state.nextEpisodeLabel,
-    state.nextEpisodeThumbUrl,
-    state.queueNextLabel,
-    state.autoplayPaused,
-    // Both matter: `isFavorite` is a live read, and the tick is what says a
-    // toggle happened. Omitting the tick is how a marker stays stale until an
-    // unrelated state change happens to rebuild the panel.
-    isFavorite,
-    // oxlint-disable-next-line react/memo-dependencies -- the tick says a favorite toggled; isFavorite is a live read
-    favoriteTick,
-  ]);
-
-  const activeStage = state.stage ?? (isPlaying ? "starting-playback" : "finding-stream");
-  const stageHeadline = (state.stageDetail || stageLabel(activeStage)).trim();
-  const stageRailItems = renderStageRail(activeStage, loadingIssue, stageHeadline);
-  const providerDetail = normalizeProviderDetail(state.details);
-  const subtitleTone = playbackSubtitleStatusTone(state.subtitleStatus ?? "");
-  const subtitleColor = {
-    success: palette.ok,
-    info: palette.muted,
-    warning: palette.warn,
-  }[subtitleTone];
-
-  // Active control-surface state, derived from existing playback stats — the
-  // playing body renders structured rows (health · tracks · session · up next)
-  // instead of one scattered facts strip. Color = state; weight = hierarchy.
-  const activeTracksLine = isPlaying
-    ? [
-        state.qualityLabel,
-        state.audioTrack ? `audio ${state.audioTrack}` : undefined,
-        state.subtitleTrack
-          ? compactPlaybackSubtitleStatus(state.subtitleTrack)
-          : state.subtitleStatus
-            ? compactPlaybackSubtitleStatus(state.subtitleStatus)
-            : undefined,
-      ]
-        .filter((part): part is string => Boolean(part))
-        .join("  ·  ")
-    : "";
-  // Trouble is promoted into the body only while playing: a stalled buffer or a
-  // live issue names what's wrong and surfaces recover/fallback inline.
-  const playbackTrouble =
-    isPlaying && (state.bufferHealth === "stalled" || Boolean(loadingIssue))
-      ? (loadingIssue ?? "Stream stalled")
-      : null;
+  const plain = plainModeEnabled();
+  const width = Math.max(20, columns - 2 - (plain ? 0 : stageMargin(columns) * 2));
+  const stageRows = Math.max(1, rows - 3);
+  const backdrop = supportsStageBackdrop();
+  const onScreen = !rootContentSuspended;
+  useStageMounted(onScreen);
+  const posterUrl = resolveSeasonAwarePosterUrl({
+    titleDetail: state.titleDetail,
+    season: state.currentSeason,
+    fallbackPosterUrl: state.posterUrl,
+  });
+  const artwork = state.titleDetail?.artwork?.backdrop ?? posterUrl;
+  const posterRows = Math.min(14, stageRows - 9);
+  const { poster } = usePosterPreview(posterUrl, {
+    rows: posterRows,
+    cols: Math.round((posterRows * 4) / 3),
+    enabled: isPlaying && onScreen && !backdrop && posterRows >= 6 && Boolean(posterUrl),
+    variant: "preview",
+    placementSlot: "playing-rail",
+  });
 
   const waitPresentation = getProviderResolveWaitPresentation({
     elapsedSeconds: elapsed,
     fallbackAvailable: state.fallbackAvailable,
     latestIssue: loadingIssue,
-    stageDetail: state.stageDetail,
-    dominantPhaseLabel: state.dominantPhaseLabel,
   });
-  const disclosure = getLoadingDisclosure(
-    elapsed,
-    Boolean(loadingIssue),
-    state.progress !== undefined,
-  );
-  // When loading has stalled for ≥ 20s and there is no fallback and the
-  // surface is not cancellable, the user would otherwise see an eternal
-  // spinner. Surface an explicit "wait / exit" prompt so they always have
-  // a way out. See shouldShowStallRecoveryPrompt in loading-shell-runtime.
+  // Nothing to fall back to and nothing to cancel: say so, or the wait never ends.
   const showStallPrompt = shouldShowStallRecoveryPrompt({
     operation: state.operation,
     elapsedSeconds: elapsed,
     cancellable: Boolean(state.cancellable),
     fallbackAvailable: state.fallbackAvailable === true,
   });
+  const notice = showStallPrompt
+    ? `Source not responding. ${stallRecoveryPromptDetail({
+        canOpenDiagnostics: Boolean(state.onCommandAction),
+      })}`
+    : recoveryView
+      ? recoveryView.state.title
+      : waitPresentation.tone === "warning"
+        ? waitPresentation.message
+        : null;
+  const canRetry = Boolean(onRecover) && recoveryView?.state.kind === "error";
+  const diagnostics = memoryPanelVisible
+    ? [
+        ...(!isPlaying && state.trace ? [{ label: "Trace", value: state.trace }] : []),
+        ...(memoryLine ? [{ label: "Memory", value: memoryLine }] : []),
+        ...(runtimeHealthLine
+          ? [{ label: runtimeHealthLine.label, value: runtimeHealthLine.detail ?? "" }]
+          : []),
+      ]
+    : [];
 
   const footerActions = [
-    ...(recoveryView?.actions.some((action) => action.id === "recover") && onRecover
-      ? [{ key: "r", label: "recover", action: "recover", primary: true } as const]
+    ...(canRetry
+      ? [{ key: "r", label: "try again", action: "recover", primary: true } as const]
       : []),
     ...buildLoadingFooterActions(state),
   ].map((action: FooterAction) => ({
@@ -547,27 +375,23 @@ export const LoadingShell = React.memo(function LoadingShell({
       (action.action === "provider" && !state.onCommandAction) ||
       (action.action === "source" && !canOpenSourcePicker) ||
       (action.action === "quality" && !onPickQuality) ||
+      (action.action === "toggle-autoplay" && !onToggleAutoplay) ||
       (action.action === "quit" && !(isPlaying ? onStop : state.cancellable && onCancel)) ||
       (action.action === "fallback" && !onFallback),
   }));
+  const canShare =
+    isPlaying &&
+    Boolean(state.onCommandAction) &&
+    state.commands?.some((command) => command.id === "share" && command.enabled) === true;
 
   return (
     <ShellFrame
       eyebrow="playback"
       title={state.title}
-      subtitle={state.subtitle ?? "Preparing playback"}
+      subtitle={state.subtitle ?? ""}
       contentOnlyChrome
-      status={{
-        label: isPlaying ? "playing" : stageLabel(activeStage),
-        tone: isPlaying ? "success" : loadingIssue ? "warning" : "neutral",
-      }}
-      footerTask={
-        state.operation === "playing"
-          ? "Playback"
-          : state.cancellable
-            ? waitPresentation.footerTask
-            : "Starting playback"
-      }
+      stage
+      footerTask={isPlaying ? "Playback" : waitPresentation.footerTask}
       footerActions={footerActions}
       footerMode={state.footerMode ?? "detailed"}
       commands={state.commands ?? []}
@@ -602,341 +426,55 @@ export const LoadingShell = React.memo(function LoadingShell({
         onUndo={onUndo}
         onToggleMemory={() => setMemoryPanelVisible((visible) => !visible)}
       />
-      <Box flexDirection="column" justifyContent="space-between" flexGrow={1}>
-        <Box flexDirection="column" flexGrow={1} width="100%">
-          <Box marginBottom={1} justifyContent="space-between">
-            <Box>
-              <Text bold color={palette.text}>
-                {truncateLine(state.title, Math.max(12, infoWidth - 18))}
-              </Text>
-              {state.subtitle ? <Text color={palette.muted}> {state.subtitle}</Text> : null}
-            </Box>
-            {isPlaying &&
-            state.commands?.some((command) => command.id === "share" && command.enabled) &&
-            state.onCommandAction ? (
-              <PlaybackShareControl onShare={() => state.onCommandAction?.("share")} />
-            ) : null}
-          </Box>
-          {/* ── Resolving / Loading ───────────────────────────────────────── */}
-          {!isPlaying && (
-            <Box flexDirection="row" flexGrow={1}>
-              <Box flexDirection="column" justifyContent="center" flexGrow={1} paddingY={1}>
-                {/* Signature ❀ bloom + glimmer stage label, then stage context */}
-                <Box flexDirection="row" marginTop={1} alignItems="flex-start">
-                  <Box marginRight={2}>
-                    <SakuraBloom
-                      active={
-                        waitingForPlayback &&
-                        timerPolicy.animate &&
-                        !timerPolicy.freezeWhenOffscreen
-                      }
-                      stalled={showStallPrompt}
-                    />
-                  </Box>
-                  <Box flexDirection="column" flexGrow={1}>
-                    <GlimmerLabel
-                      label={truncateLine(stageHeadline, Math.max(12, infoWidth))}
-                      active={
-                        waitingForPlayback &&
-                        timerPolicy.animate &&
-                        !timerPolicy.freezeWhenOffscreen
-                      }
-                      stalled={showStallPrompt}
-                    />
-                    <Box marginTop={1}>
-                      <StageRail items={stageRailItems} />
-                    </Box>
-                    {/* Session toggles surfaced early so autoplay/autoskip intent is
-                      visible before playback starts (Mission card). */}
-                    <Box marginTop={1}>
-                      <Text color={palette.dim}>{"session  "}</Text>
-                      <Text color={state.autoskipPaused ? palette.muted : palette.ok}>
-                        {state.autoskipPaused ? "autoskip off" : "autoskip on"}
-                      </Text>
-                      <Text color={palette.dim}>{" · "}</Text>
-                      <Text color={state.autoplayPaused ? palette.muted : palette.ok}>
-                        {state.autoplayPaused ? "autoplay off" : "autoplay on"}
-                      </Text>
-                    </Box>
-                    {/* Provider context — revealed after 2s */}
-                    {disclosure.showProvider &&
-                      providerDetail &&
-                      providerDetail !== state.stageDetail && (
-                        <Box marginTop={1}>
-                          <Text color={palette.dim} dimColor>
-                            {truncateLine(providerDetail, Math.max(12, infoWidth))}
-                          </Text>
-                        </Box>
-                      )}
-                    {/* Subtitle status — revealed after 2s */}
-                    {disclosure.showSubtitleStatus && state.subtitleStatus && (
-                      <Box marginTop={1}>
-                        <Text color={subtitleColor}>
-                          {truncateLine(state.subtitleStatus, Math.max(12, infoWidth))}
-                        </Text>
-                      </Box>
-                    )}
-                  </Box>
-                </Box>
-
-                {/* Diagnostics strip — revealed after 5s */}
-                {disclosure.showDiagnostics && (
-                  <Box flexDirection="column" marginTop={2}>
-                    {memoryPanelVisible && state.trace && (
-                      <Text color={palette.dim} dimColor>
-                        {truncateLine(state.trace, Math.max(12, infoWidth))}
-                      </Text>
-                    )}
-                    {shouldShowLoadingElapsed(state.operation, elapsed) && (
-                      <Text color={palette.dim} dimColor>
-                        {formatElapsed(elapsed)} elapsed
-                      </Text>
-                    )}
-                    {showStallPrompt && (
-                      <Box flexDirection="column" marginTop={1}>
-                        <Text color={statusColor("warning")} bold>
-                          Source not responding
-                        </Text>
-                        <Text color={palette.dim}>
-                          {stallRecoveryPromptDetail({
-                            canOpenDiagnostics: Boolean(state.onCommandAction),
-                          })}
-                        </Text>
-                      </Box>
-                    )}
-                    {memoryPanelVisible && memoryLine && (
-                      <Text color={palette.dim} dimColor>
-                        Memory: {memoryLine}
-                      </Text>
-                    )}
-                    {memoryPanelVisible && runtimeHealthLine && (
-                      <Text
-                        color={
-                          !runtimeHealthLine.tone || runtimeHealthLine.tone === "neutral"
-                            ? palette.dim
-                            : statusColor(runtimeHealthLine.tone)
-                        }
-                      >
-                        {sanitizeTerminalText(
-                          `${runtimeHealthLine.label}: ${runtimeHealthLine.detail ?? ""}`,
-                        )}
-                      </Text>
-                    )}
-                  </Box>
-                )}
-
-                {/* Progress bar or wait message */}
-                {/* SAFETY: provider garbage can yield NaN/Infinity progress. */}
-                {disclosure.showProgress &&
-                state.progress !== undefined &&
-                Number.isFinite(state.progress) ? (
-                  <Box marginTop={1} flexDirection="row">
-                    <ProgressBar value={state.progress} max={100} width={barWidth} />
-                    <Text color={palette.accent}> {Math.round(state.progress)}%</Text>
-                  </Box>
-                ) : disclosure.showElapsed ? (
-                  <Box marginTop={1}>
-                    <Text color={palette.dim} dimColor>
-                      {truncateLine(waitPresentation.message, Math.max(12, infoWidth))}
-                    </Text>
-                  </Box>
-                ) : null}
-
-                {/* She is here only when the side panel is not: on a narrow
-                  terminal, or before any artwork has arrived. A resolve is the
-                  longest wait in the product and the emptiest surface in it. */}
-                <CompanionCueHost cue={companionMoment} rows={4} marginTop={1} />
-
-                {/* Failure / recovery surface takes priority over the bare issue
-                  line: it names what failed and offers recover/fallback/sources/
-                  diagnostics. Falls back to the quiet warning when not a failure. */}
-                {state.failover ? (
-                  <FailoverBanner model={failoverBannerModel(state.failover)} />
-                ) : null}
-                {recoveryView ? (
-                  <Box marginTop={1}>
-                    <PlaybackRecoveryView model={recoveryView} state={state} width={infoWidth} />
-                  </Box>
-                ) : disclosure.showIssue && loadingIssue ? (
-                  <Box marginTop={1}>
-                    <Text color={palette.accentDeep}>
-                      {plainModeEnabled()
-                        ? `Warning: ${truncateLine(loadingIssue, Math.max(12, infoWidth - 9))}`
-                        : `⚠ ${truncateLine(loadingIssue, Math.max(12, infoWidth - 2))}`}
-                    </Text>
-                  </Box>
-                ) : null}
-              </Box>
-              {showSidePanel && !plainModeEnabled() ? (
-                <MediaPanel
-                  model={playingPanelModel}
-                  railWidth={sidePanelWidth}
-                  active={timerPolicy.animate && !timerPolicy.freezeWhenOffscreen}
-                  placementSlot="playing-rail"
-                  allowSixel
-                />
-              ) : null}
-            </Box>
-          )}
-
-          {/* ── Playing ───────────────────────────────────────────────────── */}
-          {isPlaying && (
-            <Box
-              marginTop={narrowPlayback ? 0 : 1}
-              flexDirection={plainModeEnabled() ? "column" : "row"}
-              flexGrow={1}
-            >
-              <Box flexDirection="column" flexGrow={1}>
-                {/* Control deck (.prototypes/playback-postplay): progress leads,
-                  then a single NOW facts line + GO key-hints, then the mpv hint.
-                  Title/episode live in the ShellFrame header. */}
-                {plainModeEnabled() ? null : (
-                  <Text color={palette.lineSoft}>
-                    {"─".repeat(Math.min(infoWidth, barWidth + 16))}
-                  </Text>
-                )}
-
-                {/* Progress — the prominent current-watch line */}
-                {state.currentPosition !== undefined &&
-                state.duration !== undefined &&
-                state.duration > 0 ? (
-                  <Box marginTop={narrowPlayback ? 0 : 1} flexDirection="row">
-                    <Text color={palette.accent} bold>
-                      {formatTimestamp(state.currentPosition)}
-                    </Text>
-                    <Text color={palette.dim}> </Text>
-                    <ProgressBar
-                      value={state.currentPosition}
-                      max={state.duration}
-                      width={barWidth}
-                    />
-                    <Text color={palette.dim}> {formatTimestamp(state.duration)}</Text>
-                    {state.progress !== undefined && Number.isFinite(state.progress) ? (
-                      <Text color={palette.dim}>{`  ·  ${Math.round(state.progress)}%`}</Text>
-                    ) : null}
-                  </Box>
-                ) : (
-                  <Box marginTop={narrowPlayback ? 0 : 1} flexDirection="column">
-                    <Text color={palette.text} bold>
-                      Starting mpv session
-                    </Text>
-                    <Text color={palette.dim} dimColor>
-                      Waiting for first playback progress from mpv
-                    </Text>
-                  </Box>
-                )}
-
-                {state.playbackSourceLine ? (
-                  <Box marginTop={narrowPlayback ? 1 : 2}>
-                    <Text color={palette.dim}>{"SRC  "}</Text>
-                    <Text color={palette.text}>
-                      {truncateLine(state.playbackSourceLine, infoWidth - 6)}
-                    </Text>
-                  </Box>
-                ) : null}
-
-                {state.sourceToggleHint ? (
-                  <Box marginTop={narrowPlayback ? 1 : state.playbackSourceLine ? 1 : 2}>
-                    <Text color={palette.dim}>{"ALT  "}</Text>
-                    <Text color={palette.accentDeep}>
-                      {truncateLine(state.sourceToggleHint, infoWidth - 6)}
-                    </Text>
-                  </Box>
-                ) : null}
-
-                {/* NOW — facts on one line (quality · subs · session). */}
-                <Box marginTop={state.playbackSourceLine || state.sourceToggleHint ? 1 : 2}>
-                  <Text color={palette.dim}>{"NOW  "}</Text>
-                  {activeTracksLine ? (
-                    <Text
-                      color={palette.text}
-                    >{`${truncateLine(activeTracksLine, Math.max(12, infoWidth - 32))} · `}</Text>
-                  ) : null}
-                  <Text color={state.autoskipPaused ? palette.muted : palette.ok}>
-                    {state.autoskipPaused ? "autoskip off" : "autoskip"}
-                  </Text>
-                  <Text color={palette.dim}>{" · "}</Text>
-                  <Text color={state.autoplayPaused ? palette.muted : palette.ok}>
-                    {state.autoplayPaused ? "autoplay off" : "autoplay"}
-                  </Text>
-                </Box>
-
-                <NowPlayingGoStrip
-                  state={state}
-                  width={infoWidth}
-                  canOpenTracks={canOpenSourcePicker}
-                />
-
-                {/* Health/trouble only surfaces when there is something to act on. */}
-                {state.failover ? (
-                  <FailoverBanner model={failoverBannerModel(state.failover)} />
-                ) : playbackTrouble ? (
-                  <Box marginTop={1} flexDirection="column">
-                    <Text color={palette.dangerText} bold>
-                      {plainModeEnabled()
-                        ? `Warning: ${truncateLine(playbackTrouble, infoWidth - 10)}`
-                        : `⚠ ${truncateLine(playbackTrouble, infoWidth - 2)}`}
-                    </Text>
-                    <Text color={palette.dim}>
-                      {`r recover  ·  ${PLAYER_FALLBACK_KEY} fallback  ·  o source  ·  d diagnostics`}
-                    </Text>
-                  </Box>
-                ) : state.bufferHealth === "buffering" || state.bufferHealth === "stalled" ? (
-                  <Box marginTop={1}>
-                    <BufferHealthBadge health={state.bufferHealth} />
-                  </Box>
-                ) : null}
-
-                {/* Up next on narrow/medium — wide terminals show this on the right rail.
-                    Plain mode keeps the sentence here too: the rail's mini-card is
-                    text, and hiding this line is how a wide frame dropped "Up next". */}
-                {(!isWidePlaying || plainModeEnabled()) && state.upNextLabel?.trim() ? (
-                  <Box marginTop={1}>
-                    {plainModeEnabled() ? (
-                      <Text color={palette.text}>
-                        {`Up next: ${truncateLine(state.upNextLabel, infoWidth - 10)}`}
-                      </Text>
-                    ) : (
-                      <>
-                        <Text color={palette.accent}>{"▶ "}</Text>
-                        <Text color={palette.dim} dimColor>
-                          {"up next  "}
-                        </Text>
-                        <Text color={palette.text}>
-                          {truncateLine(state.upNextLabel, infoWidth - 10)}
-                        </Text>
-                      </>
-                    )}
-                  </Box>
-                ) : null}
-
-                {memoryPanelVisible && showPlaybackRuntimeStrip ? (
-                  <Box marginTop={2} flexDirection="column">
-                    {memoryLine ? (
-                      <DetailLine label="Memory" value={memoryLine} tone="neutral" />
-                    ) : null}
-                    {runtimeHealthLine ? (
-                      <DetailLine
-                        label={runtimeHealthLine.label}
-                        value={runtimeHealthLine.detail ?? ""}
-                        tone={runtimeHealthLine.tone ?? "neutral"}
-                      />
-                    ) : null}
-                  </Box>
-                ) : null}
-              </Box>
-              {showSidePanel ? (
-                <MediaPanel
-                  model={playingPanelModel}
-                  railWidth={sidePanelWidth}
-                  placementSlot="playing-rail"
-                  allowSixel
-                />
-              ) : null}
-            </Box>
-          )}
-        </Box>
-      </Box>
+      <StageBackdrop
+        url={(state.autoNext ? state.nextEpisodeThumbUrl : undefined) ?? artwork}
+        look={state.autoNext ? "after" : isPlaying ? "title" : "heavy"}
+        columns={columns}
+        rows={rows}
+        active={onScreen}
+      />
+      {state.autoNext ? (
+        <StageNext notice={state.autoNext} title={state.title} width={width} rows={stageRows} />
+      ) : isPlaying ? (
+        <StagePlaying
+          state={state}
+          width={width}
+          rows={stageRows}
+          favorite={isFavorite?.() ?? false}
+          poster={poster}
+          trouble={playbackTroubleActive ? (loadingIssue ?? "Stream stalled") : null}
+          canSkip={
+            Boolean(onSkipSegment) &&
+            (state.playerCapabilities ?? MANAGED_MPV_CAPABILITIES).autoSkip
+          }
+          diagnostics={diagnostics}
+          onShare={canShare ? () => state.onCommandAction?.("share") : undefined}
+        />
+      ) : recoveryView?.state.kind === "error" ? (
+        <StageBroken
+          state={state}
+          headline={recoveryView.state.title}
+          canRetry={canRetry}
+          width={width}
+          rows={stageRows}
+        >
+          <CompanionCueHost cue={companionMoment} rows={6} marginTop={1} />
+        </StageBroken>
+      ) : (
+        <StageFinding
+          state={state}
+          width={width}
+          rows={stageRows}
+          elapsed={elapsed}
+          moving={waitingForPlayback && timerPolicy.animate && !timerPolicy.freezeWhenOffscreen}
+          notice={notice}
+        >
+          {diagnostics.map((fact) => (
+            <StageFact key={fact.label} {...fact} width={width} />
+          ))}
+          <CompanionCueHost cue={companionMoment} rows={6} marginTop={1} />
+        </StageFinding>
+      )}
     </ShellFrame>
   );
 });

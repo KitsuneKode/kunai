@@ -1,9 +1,6 @@
-// The failure panel's content, as rows of segments
+// The failed screen's content, as rows of segments
 //
-// ErrorShell used to build its layout inline as nested Boxes. The petal fall
-// needs to know which cells each row's text occupies, and Ink exposes no cell
-// buffer, so the content becomes data first and is rendered second. Row content
-// and ordering match what the panel rendered before this module existed.
+// Pure, so what a failure says can be tested without drawing it.
 
 import type { ErrorScenario } from "@/domain/playback/playback-problem";
 
@@ -12,7 +9,7 @@ import type { ErrorNextStep } from "./playback-error-next-step";
 import type { PlaybackFailureWaterfallModel } from "./playback-failure-waterfall";
 import { sanitizeTerminalText, truncateLine, wrapText } from "./shell-text";
 
-export type ErrorRowTone = "danger-strong" | "danger" | "accent" | "text" | "ok" | "muted" | "dim";
+export type ErrorRowTone = "danger" | "accent" | "text" | "ok" | "muted" | "dim";
 
 export type ErrorRowSegment = { readonly text: string; readonly tone: ErrorRowTone };
 export type ErrorRow = { readonly segments: readonly ErrorRowSegment[] };
@@ -30,36 +27,25 @@ export function rowText(input: ErrorRow): string {
   return input.segments.map((segment) => segment.text).join("");
 }
 
-function scenarioRows(scenario: ErrorScenario): readonly ErrorRow[] {
+function scenarioRows(scenario: ErrorScenario, textWidth: number | undefined): readonly ErrorRow[] {
+  // What to press is the next step's job; these rows say what happened.
+  const said = (text: string) => textRows(text, "text", textWidth, MESSAGE_MAX_LINES);
   switch (scenario.kind) {
     case "provider-timeout":
-      // What to press is the `Next` row's job; these rows say what happened.
-      return [
-        row(`✗  timed out after ${scenario.elapsedSec}s`, "danger"),
-        row(scenario.providerName, "dim"),
-      ];
+      return said(`${scenario.providerName} did not answer in ${scenario.elapsedSec} s.`);
     case "stream-broken":
-      return [
-        row("✗  stream interrupted", "danger"),
-        row(`attempt ${scenario.attempt} of ${scenario.maxAttempts}`, "dim"),
-      ];
+      return said(`The stream stopped, attempt ${scenario.attempt} of ${scenario.maxAttempts}.`);
     case "network-offline":
-      return [row("○  offline", "dim"), row("/library for downloaded titles", "accent")];
+      return [...said("You're offline."), row("/library has your downloads", "accent")];
     case "provider-session":
-      return [
-        row(`●  ${scenario.providerName} session required`, "danger"),
-        row("/fallback for another provider", "dim"),
-      ];
+      return said(`${scenario.providerName} needs you to sign in.`);
     case "title-unavailable":
-      return [
-        row(`◌  ${scenario.title?.trim() ? scenario.title.trim() : "This title"} not found`, "dim"),
-        row("r retry · /watchlist to save for later", "dim"),
-      ];
+      return said(`${scenario.title?.trim() || "This title"} was not found.`);
   }
 }
 
 function waterfallRows(model: PlaybackFailureWaterfallModel): readonly ErrorRow[] {
-  const heading = `${model.title}${model.truncated ? "  ·  more in /diagnostics" : ""}`;
+  const heading = `${model.title}${model.truncated ? ", more in /diagnostics" : ""}`;
   const rows: ErrorRow[] = [BLANK, row(heading, "dim")];
 
   for (const entry of model.rows) {
@@ -73,7 +59,7 @@ function waterfallRows(model: PlaybackFailureWaterfallModel): readonly ErrorRow[
     ];
     if (entry.detail)
       segments.push({
-        text: `  ·  ${sanitizeTerminalText(truncateLine(entry.detail, 100))}`,
+        text: `  ${sanitizeTerminalText(truncateLine(entry.detail, 100))}`,
         tone: "dim",
       });
     rows.push({ segments });
@@ -97,32 +83,23 @@ function textRows(
   return wrapText(text, textWidth, maxLines).map((line) => row(line, tone));
 }
 
-const NEXT_LABEL = "Next  ";
 const NEXT_MAX_LINES = 3;
 
-/**
- * The single next step, on its own row so it is the thing the eye lands on
- * after the cause. Install commands follow it, indented under the instruction.
- */
+/** The single next step, then the install command when there is one. */
 function nextStepRows(next: ErrorNextStep, textWidth: number | undefined): readonly ErrorRow[] {
-  const indent = " ".repeat(NEXT_LABEL.length);
-  const room = textWidth === undefined ? undefined : textWidth - NEXT_LABEL.length;
-  const lines =
-    room === undefined || room <= 0 ? [next.text] : wrapText(next.text, room, NEXT_MAX_LINES);
-  const rows: ErrorRow[] = lines.map((line, index) => ({
-    segments: [
-      { text: index === 0 ? NEXT_LABEL : indent, tone: "accent" },
-      { text: sanitizeTerminalText(line), tone: "text" },
-    ],
-  }));
-  for (const extra of next.extra) {
-    const wrapped =
-      room === undefined || room <= 0 ? [extra.text] : wrapText(extra.text, room, NEXT_MAX_LINES);
-    for (const line of wrapped) {
-      rows.push(row(`${indent}${line}`, extra.kind === "command" ? "accent" : "muted"));
-    }
-  }
-  return [BLANK, ...rows];
+  const text = `${next.text.charAt(0).toUpperCase()}${next.text.slice(1)}.`;
+  return [
+    BLANK,
+    ...textRows(text, "text", textWidth, NEXT_MAX_LINES),
+    ...next.extra.flatMap((extra) =>
+      textRows(
+        extra.text,
+        extra.kind === "command" ? "accent" : "muted",
+        textWidth,
+        NEXT_MAX_LINES,
+      ),
+    ),
+  ];
 }
 
 const MESSAGE_MAX_LINES = 3;
@@ -143,40 +120,22 @@ export function buildErrorRows(input: {
   readonly scenario?: ErrorScenario;
   readonly waterfall?: PlaybackFailureWaterfallModel | null;
   readonly debugExcerpt?: ErrorDebugExcerpt | null;
-  readonly canRetry: boolean;
   /** The one thing to do now. Absent only for callers that have no problem model. */
   readonly nextStep?: ErrorNextStep | undefined;
-  /** Panel text width in columns; free-text rows wrap to it instead of clipping. */
+  /** Text width in columns; free text wraps to it instead of clipping. */
   readonly textWidth?: number;
-  /**
-   * Startup/stream failure. Names the preserved-progress fact and the recover
-   * key. Missing-player panels leave this off and keep the install next-step.
-   */
+  /** A failed start, not a missing player: say that the episode is still unwatched. */
   readonly recoveryAffordance?: boolean;
 }): readonly ErrorRow[] {
-  const rows: ErrorRow[] = [row("Playback failed", "danger-strong")];
-
-  rows.push(
-    ...(input.scenario
-      ? scenarioRows(input.scenario)
-      : textRows(input.message, "text", input.textWidth, MESSAGE_MAX_LINES)),
-  );
-  if (input.recoveryAffordance) rows.push(row("not marked watched", "ok"));
-  if (input.nextStep) rows.push(...nextStepRows(input.nextStep, input.textWidth));
-  if (input.waterfall) rows.push(...waterfallRows(input.waterfall));
-  if (input.debugExcerpt) rows.push(...debugRows(input.debugExcerpt, input.textWidth));
-
-  rows.push(
-    BLANK,
-    row(
-      input.recoveryAffordance
-        ? "[r] recover  ·  [o] tracks  ·  Enter / Esc dismiss"
-        : input.canRetry
-          ? "r retry  ·  Enter / Esc dismiss"
-          : "Enter / Esc to continue",
-      "dim",
-    ),
-  );
-
+  const { textWidth } = input;
+  const rows: ErrorRow[] = input.scenario
+    ? [...scenarioRows(input.scenario, textWidth)]
+    : [...textRows(input.message, "text", textWidth, MESSAGE_MAX_LINES)];
+  if (input.recoveryAffordance) rows.push(row("Not marked as watched.", "muted"));
+  if (input.nextStep) rows.push(...nextStepRows(input.nextStep, textWidth));
+  // Attempts that all worked do not explain a failure.
+  if (input.waterfall?.rows.some((entry) => entry.status !== "succeeded"))
+    rows.push(...waterfallRows(input.waterfall));
+  if (input.debugExcerpt) rows.push(...debugRows(input.debugExcerpt, textWidth));
   return rows;
 }

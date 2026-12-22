@@ -425,18 +425,17 @@ export function describeSearchResultAvailability(result: SearchResult): string {
   return `${audio}  ·  ${subtitles}`;
 }
 
+/** What the provider said about sound and subtitles. Silence is not a fact worth a line. */
 function formatAnimeAvailability(result: SearchResult): string | undefined {
   if (result.type !== "series") return undefined;
-  const audio = result.availableAudioModes?.length
-    ? `${result.availableAudioModes.join("/")} audio`
-    : "audio unknown";
-  const subtitles =
-    result.subtitleAvailability === "hardsub"
-      ? "hardsub available"
-      : result.subtitleAvailability === "softsub"
-        ? "soft subs available"
-        : "subs unknown";
-  return `${audio} · ${subtitles}`;
+  const parts: string[] = [];
+  if (result.availableAudioModes?.length) {
+    parts.push(result.availableAudioModes.join(" and "));
+  }
+  if (result.subtitleAvailability === "hardsub") parts.push("burned-in subs");
+  // "sub" already says it has subtitles.
+  if (result.subtitleAvailability === "softsub" && parts.length === 0) parts.push("subs");
+  return parts.length > 0 ? parts.join(", ") : undefined;
 }
 
 export function chooseSearchResultTitle(

@@ -73,10 +73,7 @@ function createShadowProfile(): {
   if (paths.profileDir !== undefined) {
     writeFileSync(join(paths.profileDir, ".kunai-profile"), "kunai-profile-v1\n");
   }
-  writeFileSync(
-    paths.configPath,
-    `${JSON.stringify({ onboardingVersion: 2, downloadOnboardingDismissed: true })}\n`,
-  );
+  writeFileSync(paths.configPath, `${JSON.stringify({})}\n`);
   return { root, env, paths };
 }
 

@@ -75,21 +75,6 @@ test("Ctrl+D carries the highlighted trending row, not the first one", () => {
   }
 });
 
-test("bare d in the results zone carries the highlighted row too", () => {
-  const resolved: Resolved = [];
-  const handle = renderTrendingBrowse(resolved);
-
-  try {
-    press(handle, [DOWN, "d"]);
-
-    expect(resolved).toHaveLength(1);
-    expect(resolved[0]?.action).toBe("download");
-    expect(resolved[0]?.value?.title).toBe("Second trending");
-  } finally {
-    handle.unmount();
-  }
-});
-
 test("download without moving the cursor still names the first row explicitly", () => {
   const resolved: Resolved = [];
   const handle = renderTrendingBrowse(resolved);

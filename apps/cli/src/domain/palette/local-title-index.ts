@@ -44,6 +44,12 @@ export interface LocalTitleEntry {
    * provider, watch state), not just the identity.
    */
   readonly historyEntry?: HistoryProgress;
+  /** Episode to start when it is not the one the history row stopped at. */
+  readonly targetEpisode?: {
+    readonly season: number;
+    readonly episode: number;
+    readonly reason: "resume" | "new-episode" | "offline-ready";
+  };
   /** Queue row id when `source === "queue"` — a pick claims it via beginPlayback. */
   readonly queueEntryId?: string;
   /** ms epoch; higher = more recently touched. Tie-breaks equal-tier matches. */

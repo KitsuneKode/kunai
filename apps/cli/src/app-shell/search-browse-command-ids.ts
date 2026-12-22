@@ -6,6 +6,7 @@ export const SEARCH_BROWSE_COMMAND_IDS = [
   "recommendation",
   "calendar",
   "bookmark",
+  "favorite",
   "follow",
   "watchlist",
   "playlists",

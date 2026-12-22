@@ -1,13 +1,16 @@
 # post-play.did-not-start · narrow (72×45)
- DR. STONE
- S04E07
 
- ▢ playback didn't start
- nothing was recorded for this title
 
- ▌ Try again         retry the same episode [r]
-   Fallback          try another provider [⇧F]
-   Sources           choose another stream [o]
-   Search            find another title [s]
 
- +3 picks · Frieren · Vinland Saga
+
+
+DR. STONE  S04E07
+Playback didn't start
+Not marked as watched.
+
+ Enter  Try again   Other provider   Sources   Search
+
+You might also like
+1  Frieren  Slow-burn fantasy
+2  Vinland Saga  2019
+3  Heavenly Delusion  2023

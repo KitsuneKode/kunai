@@ -48,9 +48,8 @@ describe("RootIdleShell", () => {
     expect(out).not.toContain("Preparing");
   });
 
-  test("no session shows the welcome screen", () => {
+  test("nothing is drawn before the first page", () => {
     const out = frame(idleState());
-    expect(out.toLowerCase()).toContain("welcome to kunai");
-    expect(out).not.toContain("Preparing");
+    expect(out.trim()).toBe("");
   });
 });

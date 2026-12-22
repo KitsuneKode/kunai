@@ -6,14 +6,17 @@ import { Box, Text, useInput } from "ink";
 import React from "react";
 
 import { extractErrorDebugExcerpt } from "./error-debug-excerpt";
-import { MouseTarget } from "./mouse/MouseRegions";
 import { plainModeEnabled } from "./plain-mode";
 import type { ErrorNextStep } from "./playback-error-next-step";
 import { buildErrorRows, type ErrorRow, type ErrorRowTone } from "./playback-error-rows";
 import type { PlaybackFailureWaterfallModel } from "./playback-failure-waterfall";
 import { SakuraLoader } from "./SakuraLoader";
 import { palette } from "./shell-theme";
-import { useShellDimensions } from "./use-viewport-policy";
+import { StageBackdrop } from "./stage/stage-backdrop";
+import { StageHead, stageHeadroom } from "./stage/stage-head";
+import { PRESS, StageKeyRow, stageMargin, type StageKey } from "./stage/stage-parts";
+import { useStageMounted } from "./stage/stage-store";
+import { useViewportPolicy } from "./use-viewport-policy";
 
 export type { ErrorScenario } from "@/domain/playback/playback-problem";
 
@@ -59,7 +62,8 @@ export function RootIdleShell({ state }: { state: SessionState }) {
       </Box>
     );
   }
-  const hasSession = !!currentTitle;
+  // Between two pages, or before the first: a greeting here only flashes past.
+  if (!currentTitle) return null;
   const currentEpisode =
     state.currentEpisode && showsEpisodeLabel(currentTitle)
       ? `S${String(state.currentEpisode.season).padStart(2, "0")}E${String(
@@ -70,89 +74,51 @@ export function RootIdleShell({ state }: { state: SessionState }) {
   const plain = plainModeEnabled();
   return (
     <Box flexDirection="column" flexGrow={1}>
-      {hasSession ? (
-        <Box flexDirection="column" gap={0}>
-          <Text color={palette.dim}>{resolveContentKind(currentTitle, state.mode)}</Text>
-          <Box marginTop={1}>
-            <Text color={palette.accent}>{plain ? "Paused: " : "⏸  "}</Text>
-            <Text color={palette.text} bold>
-              {currentTitle?.name?.trim()
-                ? truncateLine(currentTitle.name.trim(), 60)
-                : "Current session"}
-            </Text>
-            {currentEpisode ? <Text color={palette.muted}>{`  ${currentEpisode}`}</Text> : null}
-          </Box>
-          <Box marginTop={1}>
-            <Text color={palette.dim}>
-              {plain
-                ? "/history to continue, /calendar for today, / for commands"
-                : "/history to continue  ·  /calendar for today  ·  / for commands"}
-            </Text>
-          </Box>
-        </Box>
-      ) : (
-        <Box flexDirection="column" gap={0}>
+      <Box flexDirection="column" gap={0}>
+        <Text color={palette.dim}>{resolveContentKind(currentTitle, state.mode)}</Text>
+        <Box marginTop={1}>
+          <Text color={palette.accent}>{plain ? "Paused: " : "⏸  "}</Text>
           <Text color={palette.text} bold>
-            {plain ? "Welcome to Kunai" : "◈  welcome to kunai"}
+            {currentTitle?.name?.trim()
+              ? truncateLine(currentTitle.name.trim(), 60)
+              : "Current session"}
           </Text>
-          <Box marginTop={1}>
-            <Text color={palette.dim}>
-              {plain
-                ? "Search for a title to begin, /guide for the tour, /discover for recommendations"
-                : "search for a title to begin  ·  /guide for the tour  ·  /discover for recommendations"}
-            </Text>
-          </Box>
+          {currentEpisode ? <Text color={palette.muted}>{`  ${currentEpisode}`}</Text> : null}
         </Box>
-      )}
+        <Box marginTop={1}>
+          <Text color={palette.dim}>
+            {plain
+              ? "/history to continue, /calendar for today, / for commands"
+              : "/history to continue  ·  /calendar for today  ·  / for commands"}
+          </Text>
+        </Box>
+      </Box>
     </Box>
   );
 }
 
-/** Text begins here; column 0 is the gutter and column 1 is its trailing space. */
-const TEXT_COLUMN = 2;
-/** Chrome around the panel's inner content: border + padding on both sides. */
-const PANEL_CHROME = 6;
-const MIN_PANEL_WIDTH = 30;
-const MAX_PANEL_WIDTH = 76;
+const MAX_TEXT_COLUMNS = 76;
 
-function toneColor(tone: ErrorRowTone): string {
-  switch (tone) {
-    case "danger-strong":
-    case "danger":
-      return palette.dangerText;
-    case "accent":
-      return palette.accent;
-    case "text":
-      return palette.text;
-    case "ok":
-      return palette.ok;
-    case "muted":
-      return palette.muted;
-    default:
-      return palette.dim;
-  }
-}
+const ROW_COLORS = {
+  danger: () => palette.dangerText,
+  accent: () => palette.accent,
+  text: () => palette.text,
+  ok: () => palette.ok,
+  muted: () => palette.muted,
+  dim: () => palette.textDim,
+} as const satisfies Record<ErrorRowTone, () => string>;
 
-/** Failure text is static: recovery actions own feedback, not decorations. */
-function ErrorRowLine({
-  row,
-  width,
-  plain,
-}: {
-  readonly row: ErrorRow;
-  readonly width: number;
-  readonly plain: boolean;
-}) {
-  let remaining = width - (plain ? 0 : TEXT_COLUMN);
+function ErrorRowLine({ row, width }: { readonly row: ErrorRow; readonly width: number }) {
+  if (row.segments.length === 0) return <Text> </Text>;
+  let remaining = width;
   return (
     <Text>
-      {plain ? null : <Text color={palette.dangerDim}>│ </Text>}
       {row.segments.map((segment, index) => {
         const text = truncateLine(segment.text, Math.max(0, remaining));
         remaining -= measureColumns(text);
         return (
           // eslint-disable-next-line react/no-array-index-key -- error segments are positional
-          <Text key={index} color={toneColor(segment.tone)} bold={segment.tone === "danger-strong"}>
+          <Text key={index} color={ROW_COLORS[segment.tone]()}>
             {text}
           </Text>
         );
@@ -162,6 +128,8 @@ function ErrorRowLine({
 }
 
 export function ErrorShell({
+  title,
+  artworkUrl,
   message,
   scenario,
   nextStep,
@@ -174,6 +142,9 @@ export function ErrorShell({
   onOpenTracks,
   recoveryAffordance = false,
 }: {
+  /** What was being played. */
+  title?: string;
+  artworkUrl?: string;
   message: string;
   scenario?: ErrorScenario;
   nextStep?: ErrorNextStep;
@@ -203,13 +174,12 @@ export function ErrorShell({
     if (input.toLowerCase() === "o" && onOpenTracks) onOpenTracks();
   });
 
-  // Width comes from the terminal alone — never from the petals, or the border
-  // would move frame to frame. Computed before the rows so the free-text
-  // message wraps to it instead of being clipped mid-word at the panel edge.
-  const { cols } = useShellDimensions();
-  const width = Math.max(MIN_PANEL_WIDTH, Math.min(cols - PANEL_CHROME, MAX_PANEL_WIDTH));
-
-  const rows = React.useMemo(
+  useStageMounted(true);
+  const { columns, rows } = useViewportPolicy("playback");
+  const margin = plainModeEnabled() ? 0 : stageMargin(columns);
+  const width = Math.max(20, columns - 2 - margin * 2);
+  const textWidth = Math.min(width, MAX_TEXT_COLUMNS);
+  const content = React.useMemo(
     () =>
       buildErrorRows({
         message,
@@ -217,53 +187,36 @@ export function ErrorShell({
         nextStep,
         waterfall,
         debugExcerpt,
-        canRetry: Boolean(onRetry),
-        textWidth: width - TEXT_COLUMN,
+        textWidth,
         recoveryAffordance,
       }),
-    [message, scenario, nextStep, waterfall, debugExcerpt, onRetry, recoveryAffordance, width],
+    [message, scenario, nextStep, waterfall, debugExcerpt, recoveryAffordance, textWidth],
   );
-
-  const plain = plainModeEnabled();
-  const content = (
-    <>
-      {rows.map((row, index) => (
-        <ErrorRowLine
-          // eslint-disable-next-line react/no-array-index-key -- rows are positional by construction
-          key={`row-${index}`}
-          row={row}
-          width={width}
-          plain={plain}
-        />
-      ))}
-      {onProviders ? (
-        <MouseTarget id="playback-error:providers" onClick={onProviders}>
-          <Text color={palette.accent} bold>
-            [p] providers
-          </Text>
-        </MouseTarget>
-      ) : null}
-    </>
-  );
-
-  if (plain) {
-    return (
-      <Box flexDirection="column" marginTop={1} width={width + 4}>
-        {content}
-      </Box>
-    );
-  }
+  const keys: readonly StageKey[] = [
+    ...(onRetry ? [{ key: "r", label: "try again", press: "r" }] : []),
+    ...(onProviders ? [{ key: "p", label: "another source", press: "p" }] : []),
+    ...(onOpenTracks ? [{ key: "o", label: "tracks", press: "o" }] : []),
+    { key: "Esc", label: "back", press: PRESS.escape },
+  ];
 
   return (
-    <Box
-      flexDirection="column"
-      marginTop={1}
-      borderStyle="round"
-      borderColor={palette.danger}
-      paddingX={1}
-      width={width + 4}
-    >
-      {content}
+    <Box flexDirection="column" flexGrow={1} paddingX={margin} overflow="hidden">
+      <StageBackdrop url={artworkUrl} look="after" columns={columns} rows={rows} />
+      <Box
+        flexDirection="column"
+        flexGrow={1}
+        paddingTop={stageHeadroom(rows - 3)}
+        overflow="hidden"
+      >
+        <StageHead above={title} title="Playback failed" width={width} size={2} />
+        {content.map((row, index) => (
+          // eslint-disable-next-line react/no-array-index-key -- rows are positional by construction
+          <ErrorRowLine key={`row-${index}`} row={row} width={textWidth} />
+        ))}
+      </Box>
+      <Box marginTop={1} flexShrink={0}>
+        <StageKeyRow keys={keys} width={width} />
+      </Box>
     </Box>
   );
 }

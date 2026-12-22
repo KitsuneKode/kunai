@@ -60,7 +60,7 @@ test("resetTips clears seenTips via config.update and save", async () => {
     {
       container: {
         config: {
-          seenTips: ["tip-up-next-key", "tip-help-key"],
+          seenTips: ["tip-mode-tab", "tip-help-key"],
           update: async (next: Partial<KitsuneConfig>) => {
             patch = next;
           },

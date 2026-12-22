@@ -6,6 +6,14 @@
 
 export type KittyPlacementSlot =
   | "browse-preview"
+  | "home-poster-0"
+  | "home-poster-1"
+  | "home-poster-2"
+  | "home-poster-3"
+  | "home-poster-4"
+  | "home-poster-5"
+  | "home-poster-6"
+  | "home-poster-7"
   | "download-manager-preview"
   | "postplay-hero"
   | "postplay-rail"
@@ -22,7 +30,7 @@ export type KittyPlacementSlot =
   | "details-sheet"
   | "generic"
   // One companion, one slot. `CompanionHost` is the only thing that draws one,
-  // so concurrent owners — which is what made the setup wizard's two pets erase
+  // so concurrent owners — which is what made setup's two pets erase
   // each other — are not expressible any more.
   | "companion";
 

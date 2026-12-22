@@ -24,7 +24,7 @@ test("loading footer advertises cancel while bootstrap is cancellable", () => {
 
   expect(actions.find((action) => action.action === "quit")).toMatchObject({
     key: "q",
-    label: "cancel → results",
+    label: "cancel",
   });
 });
 
@@ -55,7 +55,7 @@ test("bootstrap footer stays focused on cancellation and recovery", () => {
   ]);
 });
 
-test("playing footer prioritizes Tracks and quality with one command entry", () => {
+test("playing footer leads with the next episode and keeps one command entry", () => {
   const actions = buildLoadingFooterActions({
     title: "Bad Guys",
     operation: "playing",
@@ -67,7 +67,6 @@ test("playing footer prioritizes Tracks and quality with one command entry", () 
   expect(actions.find((action) => action.action === "source")).toMatchObject({
     key: "o",
     label: "tracks",
-    primary: true,
   });
   expect(actions.find((action) => action.action === "quality")?.key).toBe("k");
   expect(actions.find((action) => action.action === "command-mode")).toMatchObject({
@@ -87,9 +86,9 @@ test("movie footer offers only applicable playback navigation", () => {
     isSeriesPlayback: false,
   });
   expect(actions.map((action) => action.action)).toEqual([
+    "quit",
     "source",
     "quality",
-    "quit",
     "command-mode",
   ]);
 });

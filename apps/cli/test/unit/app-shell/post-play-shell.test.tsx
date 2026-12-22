@@ -46,8 +46,7 @@ describe("PostPlayShell Next-Up hero", () => {
       />,
       { columns: 130 },
     );
-    expect(frame).toContain("▶ UP NEXT");
-    expect(frame).toContain("Challengers of Science");
+    expect(frame).toMatch(/My Show\s+Challengers of Science\s+Episode 2/u);
   });
 
   it("advertises the manual play accelerator, never a live countdown", () => {
@@ -63,7 +62,7 @@ describe("PostPlayShell Next-Up hero", () => {
     // The countdown ticks on the mpv overlay and is cleared before this menu
     // mounts; the hero must not imply a self-advancing timer.
     expect(frame).not.toContain("Playing in");
-    expect(frame).toContain("↵ play");
+    expect(frame).toContain("Enter  Next episode");
   });
 
   it("keeps stopped-early resume in one action row instead of duplicating the hero", () => {
@@ -76,10 +75,8 @@ describe("PostPlayShell Next-Up hero", () => {
       />,
       { columns: 130 },
     );
-    expect(frame).toContain("↵ Resume");
+    expect(frame).toContain("Enter  Resume");
     expect(occurrences(frame, "Resume")).toBe(1);
-    expect(frame).not.toContain("▶ RESUME");
-    expect(frame).not.toContain("▶ UP NEXT");
   });
 
   it("renders elapsed and total runtime in the stopped-early menu", () => {
@@ -112,8 +109,9 @@ describe("PostPlayShell Next-Up hero", () => {
       />,
       { columns: 130 },
     );
-    expect(frame).toContain("▶ FROM QUEUE");
-    expect(frame).not.toContain("e episodes");
+    expect(frame).toMatch(/Another Movie\s+from your queue/u);
+    expect(frame).toContain("Play queued");
+    expect(frame).not.toContain("Episodes");
   });
 
   it("offers the episode list on a series next-up hero", () => {
@@ -126,7 +124,7 @@ describe("PostPlayShell Next-Up hero", () => {
       />,
       { columns: 130 },
     );
-    expect(frame).toContain("e episodes");
+    expect(frame).toContain("Episodes");
   });
 });
 
@@ -143,7 +141,7 @@ describe("PostPlayShell series-complete celebration", () => {
       />,
       { columns: 130 },
     );
-    expect(frame).toContain("SERIES COMPLETE");
+    expect(frame).toContain("Series finished");
     expect(frame).toContain("28 episodes");
     expect(frame).toContain("You watched ~11h over 9 days");
   });
@@ -177,12 +175,12 @@ describe("PostPlayShell responsive", () => {
   };
   it("wide renders hero + poster tiles + footer without throwing", () => {
     const frame = captureFrame(<PostPlayShell {...base} />, { columns: 140 });
-    expect(frame).toContain("▶ UP NEXT");
+    expect(frame).toMatch(/Next One\s+Episode 2/u);
     expect(frame).toContain("Frieren");
   });
   it("medium renders the hero", () => {
     const frame = captureFrame(<PostPlayShell {...base} />, { columns: 90 });
-    expect(frame).toContain("▶ UP NEXT");
+    expect(frame).toMatch(/Next One\s+Episode 2/u);
   });
   it("narrow degrades to compact picks, no posters wall", () => {
     const frame = captureFrame(<PostPlayShell {...base} />, { columns: 72 });
@@ -190,7 +188,7 @@ describe("PostPlayShell responsive", () => {
   });
   it("keeps every line inside 54 columns and compacts the hero below the box threshold", () => {
     const frame = captureFrame(<PostPlayShell {...base} />, { columns: 54, rows: 25 });
-    expect(frame).toContain("▶ UP NEXT");
+    expect(frame).toMatch(/Next One\s+Episode 2/u);
     expect(frame).not.toContain("╭");
     expect(widestLineColumns(frame)).toBeLessThanOrEqual(54);
   });
@@ -206,8 +204,7 @@ describe("PostPlayShell responsive", () => {
       />,
       { columns: 40, rows: 20 },
     );
-    expect(frame).toContain("↵ Resume");
-    expect(frame).not.toContain("▶ RESUME");
+    expect(frame).toContain("Enter  Resume");
     expect(frame).not.toContain("x cancel");
     expect(frame).not.toContain("╭");
     expect(widestLineColumns(frame)).toBeLessThanOrEqual(40);
@@ -215,7 +212,7 @@ describe("PostPlayShell responsive", () => {
   it("blocks below the usable minimum with a resize hint", () => {
     const frame = captureFrame(<PostPlayShell {...base} />, { columns: 36 });
     // Below 40 columns the message wraps; the minimum line says what to do.
-    expect(frame).toContain("Resize terminal to see post-play");
+    expect(frame).toContain("Resize the terminal to see what's");
     expect(frame).toContain("needs 40×16");
     expect(frame).not.toContain("My Show");
   });

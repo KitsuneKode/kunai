@@ -142,6 +142,48 @@ describe("sixel overlay placement", () => {
     expect(writes[0]).toContain("new-pixels");
   });
 
+  test("follows a pane that a sibling moved", async () => {
+    const writes: string[] = [];
+    overlayTesting.runtime.isWindows = () => false;
+    overlayTesting.runtime.write = (text) => {
+      writes.push(text);
+    };
+    const manager = new SixelOverlayManager();
+    let y = 8;
+    const measure = () => ({ x: 4, y, width: 20, height: 2 });
+    manager.register("title", { rect: measure(), sixel: "BIG", measure });
+    await nextTurn();
+    writes.length = 0;
+    y = 3;
+    manager.afterInkRender();
+    await nextTurn();
+    expect(writes.join("")).toContain("\x1b[4;5HBIG");
+  });
+
+  test("draws a Kitty picture's successor before deleting it", async () => {
+    const writes: string[] = [];
+    overlayTesting.runtime.isWindows = () => false;
+    overlayTesting.runtime.write = (text) => {
+      writes.push(text);
+    };
+    const manager = new SixelOverlayManager();
+    const picture = (imageId: number) => ({
+      rect: { x: 0, y: 0, width: 80, height: 24 },
+      sixel: `place-${imageId};`,
+      kitty: { imageId, transmission: `upload-${imageId};` },
+    });
+    manager.register("backdrop", picture(7));
+    await nextTurn();
+    writes.length = 0;
+    manager.register("backdrop", picture(8));
+    await nextTurn();
+
+    const output = writes.join("");
+    const removed = output.indexOf("i=7");
+    expect(output.indexOf("place-8")).toBeGreaterThanOrEqual(0);
+    expect(removed).toBeGreaterThan(output.indexOf("place-8"));
+  });
+
   test("does not erase through the Ink frame that removed an overlay", async () => {
     const writes: string[] = [];
     overlayTesting.runtime.isWindows = () => false;

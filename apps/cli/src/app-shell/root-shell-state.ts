@@ -86,7 +86,8 @@ export function resolveRootShellSurface(
       ? "root-overlay"
       : "error";
   }
-  if (isPlaybackSessionActive(state.playbackStatus)) {
+  // A countdown runs after the player finished and before anything else starts.
+  if (isPlaybackSessionActive(state.playbackStatus) || state.autoNext) {
     if (rootOverlay) {
       return "root-overlay";
     }

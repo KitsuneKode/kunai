@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-17T00:00:00Z"
+lastReviewed: "2026-12-22T14:11:59Z"
 ---
 
 # Kunai — UX Architecture
@@ -131,11 +131,11 @@ pending parsing timers, and the process-exit hook on normal or rejected exit.
 Incomplete reports and ambiguous Escape prefixes are held for at most 50 ms of
 idle time, then released unchanged; pending input is also capped at 64 characters.
 
-Browse results use explicit selection: click a row to select and focus it;
-click the visibly selected row again to open it. Clicking the search field
-restores text focus. Wheel input over ordinary results clamps at the first
+In Browse the pointer moves the selection as it passes over a card or row, and
+one click plays it. Where nothing hovers (a phone tap), the first tap selects
+and the second plays.
+Clicking the search field restores text focus. Wheel input over ordinary results clamps at the first
 and last row; keyboard arrows retain their existing wrapping behavior.
-The footer describes the click gesture only when mouse support is enabled.
 These high-frequency interactions repaint immediately without animation.
 
 Local overlays, the command palette, and root-content suspension remove
@@ -159,13 +159,33 @@ must add their own tested pointer ownership before claiming click parity.
 Incomplete reports expire after 50 ms idle or 64 buffered bytes; expiry
 returns held bytes rather than silently swallowing later keystrokes.
 
-### Session undo (`z`)
+### Browse
 
-- `z` is contextual the way lazygit's is: it exists only while an undo strip is live, and the strip itself is what advertises the key (`added to queue · z undo`). There is no standing `z` footer entry — the footer rule (show only currently usable actions) is kept by not claiming one.
+Browse is one stage with four views: home, results, title, and the schedule
+(which keeps its own layout). Rules that hold in all of them:
+
+- **Letters search.** A letter typed anywhere in Browse goes into the search
+  box, so no letter is a shortcut. Actions on the title in focus live in the
+  `/` palette and as buttons on the title view.
+- **Enter plays** the card or row in focus. On home it resumes that title.
+- **Esc goes back** one view: title to results, results to home.
+- **Browsing never animates.** Only the picture changes, after the selection
+  rests.
+- Consent, updates and warnings never take over this screen.
+
+Home shows what is on this machine: continue, new, saved, then discover. It
+never waits for the network. The picture behind it is
+`stage/stage-backdrop.tsx`; its shade is baked into the pixels by
+`stage/stage-scrim.ts`, because a terminal has no layer between text and a
+picture. Terminals without Kitty graphics get the same layout on flat ground.
+
+### Session undo (`Ctrl+Z`)
+
+- `Ctrl+Z` undoes on every surface. The strip advertises it (`added to queue · Ctrl+Z undo`), so there is no standing footer entry. Surfaces without a text field also accept a bare `z`.
 - the strip lives in the single transient row at shell root, so it renders identically across browse, post-play, playback, and overlays. It expires after ~8s and never steals focus.
 - undo is in-session and local-only: it restores the local SQLite state the action changed — queue rows (ids + positions), list membership, followed-title preference, history rows — to exactly the pre-mutation state. Side effects that already escaped (flushed tracker sync, queued downloads, mpv progress writes) are out of scope; the strip never claims to undo them.
 - only actions with a clean inverse are journaled. A fake undo is worse than none — ops like queue-session restore across sessions are deliberately not undoable.
-- `z` loses to every text-input owner: while a filter field, the command palette, or a picker list owns printable input, `z` types. On non-typing surfaces it pops the newest live journal entry; with nothing live it is a silent no-op.
+- a bare `z` loses to every text-input owner, and Browse is always one: there it types. With nothing live, both keys are a silent no-op.
 - if the entity changed elsewhere after the action (a row was played, re-followed, re-queued), undo does not overwrite the newer state — it pops the entry and says why (`can't undo queue add — queue changed since then`).
 - the confirmation line (`undid queue add`) is itself not undoable — undo is never journaled.
 
@@ -280,8 +300,7 @@ Overlay behavior should stay disciplined:
 ### Routed surfaces mount before they load
 
 `--offline` seeds the Library overlay before Ink mounts, so the first frame
-opens at the requested destination. An explicitly requested setup wizard
-keeps priority. Startup maintenance and history identity backfill wait for
+opens at the requested destination. `--setup` keeps priority. Startup maintenance and history identity backfill wait for
 Ink to flush its first frame before entering the background scheduler.
 
 A surface that owns a route must exist before its I/O starts. The calendar is the reference
@@ -662,21 +681,30 @@ authorize pointer activation.
 
 ## Watching hierarchy and feedback
 
-Now Playing leads with title and episode, real progress, source name and media
-facts. The header status is `headerStatusForRoot`: `▸ playing`, `⏸ paused`,
-`◌ buffering`, plus `◌ seeking` and `◌ stalled`. A GO strip under the facts
-lists only shortcuts that work on this screen, read from the player key
-registry: `n`/`p` when another episode exists, `b` when the playhead is inside
-a skippable segment and the player can seek (`autoSkip`), `e` for series and
-anime, `o` when track control can open. Chips that do not fit one row drop
-from the end, using the footer column budget. VLC and any other player without
-`trackControl` gets one line (`Track switches need mpv`) instead of `o`. The
-rail poster is a fixed framed tile — artwork, or the details-sheet initial —
-and terminals under 48 columns drop that tile. One footer owns the immediate
-controls: Tracks (`o`), quality (`k`), applicable episode navigation, stop and
-commands. Autoplay/autoskip remain in the status and command/help surfaces.
-Provider selection lives in Tracks and `/provider`. Full host/error/retry
-evidence belongs to diagnostics, not every row.
+The five playback screens share one layout in `apps/cli/src/app-shell/stage/`:
+the title's artwork behind everything, a large line on top, one row of keys at
+the bottom. What they say comes from `playback-facts.ts`; the components only
+arrange it.
+
+- **Finding** (`stage-finding.tsx`) names the source being asked, its step and,
+  after five seconds, the time taken. A failover keeps the source that failed
+  above the one being tried. Internal progress notes never reach this screen;
+  only notes ending in `…`, such as `Cancelling…`, replace the step.
+- **Playing** (`stage-playing.tsx`) is a remote for the player: position, time
+  left, what comes next, and the tracks in use. `b` appears as a button only
+  while the playhead is inside a part the player can skip. A live stream has no
+  timeline. A player without `trackControl` gets one line instead of track keys.
+- **Up next** (`stage-next.tsx`) shows the countdown, from
+  `SessionState.autoNext`. `n` starts now, `q` stops here, `a` turns autoplay off.
+- **After** (`post-play-shell.tsx`) and **failed** (`ErrorShell`) lead with what
+  happened and the action `Enter` or `r` takes.
+
+A playback phase that ends in an error always shows the failed screen
+(`present-session-failure.ts`): `r` replays the episode, `p` picks another
+source, `Esc` goes back. It must never leave `playbackStatus` on `loading`,
+which would keep the finding screen up over a session that has moved on.
+
+Full host, error and retry evidence belongs to diagnostics.
 
 Tracks uses a rose band for focus and a checkmark for the applied option. Labels
 and values reserve separate cell budgets; subtitle Off is first. Quality Auto

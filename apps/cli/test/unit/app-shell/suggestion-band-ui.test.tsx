@@ -10,7 +10,7 @@ import { render, stripAnsi } from "../../harness/render-capture";
 
 describe("bounded suggestion surface", () => {
   test.each([24, 40, 60, 100])(
-    "long non-Latin metadata fits %i columns and previews selection",
+    "long non-Latin metadata fits %i columns and mark the selection",
     (width) => {
       const model = buildSuggestionBand({
         query: "東京",
@@ -33,8 +33,7 @@ describe("bounded suggestion surface", () => {
       });
       try {
         const frame = stripAnsi(h.lastFrame());
-        expect(frame).toContain("┌");
-        expect(frame).toContain("Preview");
+        expect(frame).toContain("▌");
         expect(frame).toContain("東京");
         expect(frame.split("\n").every((line) => measureColumns(line) <= width)).toBe(true);
       } finally {
@@ -42,24 +41,6 @@ describe("bounded suggestion surface", () => {
       }
     },
   );
-  test("query-history preview offers search, never promises title details", () => {
-    const model = buildSuggestionBand({
-      query: "du",
-      remote: [],
-      remotePending: true,
-      local: [{ id: "query", title: "dune", source: "query-history", commitQuery: "dune" }],
-    });
-    const h = render(<SearchSuggestionBand model={model} selectedIndex={0} width={60} />, {
-      columns: 60,
-      rows: 40,
-    });
-    try {
-      expect(h.lastFrame()).toContain("Enter search");
-      expect(h.lastFrame()).not.toContain("Ctrl+O");
-    } finally {
-      h.unmount();
-    }
-  });
 });
 
 test("a bounded window follows the last selection and accounts for every rendered row", () => {
@@ -77,14 +58,13 @@ test("a bounded window follows the last selection and accounts for every rendere
   });
   for (const selectedIndex of [-1, 0, 5]) {
     const h = render(
-      <SearchSuggestionBand model={model} selectedIndex={selectedIndex} width={60} maxRows={7} />,
+      <SearchSuggestionBand model={model} selectedIndex={selectedIndex} width={60} maxRows={5} />,
       { columns: 60, rows: 30 },
     );
     try {
       const lines = stripAnsi(h.lastFrame()).split("\n");
-      expect(lines.length).toBe(getSuggestionBandRowCount(model, selectedIndex, 7));
-      expect(lines.length).toBeLessThanOrEqual(7);
-      expect(h.lastFrame()).toContain("↑↓ move");
+      expect(lines.length).toBe(getSuggestionBandRowCount(model, 5));
+      expect(lines.length).toBe(5);
       if (selectedIndex >= 0) expect(h.lastFrame()).toContain(`Dune chapter ${selectedIndex + 1}`);
     } finally {
       h.unmount();
@@ -108,7 +88,6 @@ test("empty, pending, missing metadata and joined emoji remain bounded", () => {
           .split("\n")
           .every((line) => measureColumns(stripAnsi(line)) <= 24),
       ).toBe(true);
-      expect(h.lastFrame()).not.toContain("Preview");
     } finally {
       h.unmount();
     }
@@ -125,76 +104,39 @@ test("empty, pending, missing metadata and joined emoji remain bounded", () => {
   });
   try {
     expect(h.lastFrame()).toContain("👩🏽‍🚀");
-    expect(h.lastFrame()).toContain("Title suggestion");
     expect(h.lastFrame()).not.toContain("undefined");
   } finally {
     h.unmount();
   }
 });
 
-test("a constrained parent cannot squeeze suggestion rows into each other", () => {
+test("nothing to pick and nothing coming takes no rows", () => {
+  const model = buildSuggestionBand({ query: "zz", local: [], remote: [], remotePending: false });
+  expect(getSuggestionBandRowCount(model)).toBe(0);
+});
+
+test("a short terminal keeps the typed line and every suggestion row apart", () => {
   const model = buildSuggestionBand({
     query: "du",
     local: [],
     remotePending: false,
-    remote: [{ id: "dune", title: "Dune", meta: "2026 · Movie", source: "catalog", value: 1 }],
+    remote: [{ id: "dune", title: "Dune", meta: "2026", source: "catalog", value: 1 }],
   });
   const h = render(
-    <Box height={7} flexDirection="column">
-      <Text>Search title</Text>
-      <SearchSuggestionBand model={model} selectedIndex={0} width={60} maxRows={7} />
-      <Text>Search footer</Text>
+    <Box height={6} flexDirection="column">
+      <InputField line label="Search" value="du" onChange={() => {}} maxWidth={60} />
+      <SearchSuggestionBand model={model} selectedIndex={0} width={60} maxRows={4} />
+      <Text>Keys</Text>
     </Box>,
     { columns: 60, rows: 30 },
   );
   try {
-    expect(h.lastFrame()).toContain("Preview · Enter open · Ctrl+O details");
-    expect(h.lastFrame()).toContain("Suggestions · ↑↓ move · Esc dismiss");
-    const lines = h.lastFrame().split("\n");
-    expect(lines.findIndex((line) => line.includes("Preview"))).not.toBe(
-      lines.findIndex((line) => line.includes("Suggestions")),
-    );
+    const lines = stripAnsi(h.lastFrame()).split("\n");
+    const at = (text: string) => lines.findIndex((line) => line.includes(text));
+    expect(at("❯ du")).toBe(0);
+    expect(at("▌ Dune")).toBeGreaterThan(0);
+    expect(at("Keys")).toBeGreaterThan(at("▌ Dune"));
   } finally {
     h.unmount();
-  }
-});
-
-test("InputField keeps its input row and underline visible above Suggestions at 80x24 and 60x20", () => {
-  const model = buildSuggestionBand({
-    query: "sm",
-    local: [],
-    remotePending: true,
-    remote: [],
-  });
-  for (const [cols, rows, dense] of [
-    [80, 24, false],
-    [60, 20, true],
-  ] as const) {
-    const h = render(
-      <Box height={rows} width={cols} flexDirection="column">
-        <Box flexDirection="column" flexGrow={1}>
-          <Box flexShrink={0} flexDirection="column">
-            <InputField
-              label="Search title"
-              value="sm"
-              onChange={() => {}}
-              dense={dense}
-              maxWidth={cols - 8}
-              terminalWidth={cols}
-            />
-          </Box>
-          <SearchSuggestionBand model={model} width={cols - 8} maxRows={7} />
-        </Box>
-      </Box>,
-      { columns: cols, rows },
-    );
-    try {
-      const frame = h.lastFrame();
-      expect(frame).toContain("sm");
-      expect(frame).toContain("────");
-      expect(frame).toContain("Suggestions · ↑↓ move · Esc dismiss");
-    } finally {
-      h.unmount();
-    }
   }
 });

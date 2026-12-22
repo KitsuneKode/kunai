@@ -1,6 +1,5 @@
 import { describe, expect, it } from "bun:test";
 
-import { KEYBINDINGS, type KeyBinding } from "@/app-shell/keybindings";
 import { buildPostPlayView } from "@/app-shell/post-play-view";
 
 describe("external handoff", () => {
@@ -12,8 +11,8 @@ describe("external handoff", () => {
     });
 
     expect(view.heroKind).toBe("external-handoff");
-    expect(view.heroLabel).toContain("opened in VLC");
-    expect(view.heroSub).toContain("progress and completion are not tracked");
+    expect(view.heroLabel).toBe("Opened in VLC");
+    expect(view.heroSub).toBe("Kunai can't see how far you get there.");
     expect(view.heroLabel).not.toContain("complete");
     expect(view.actions.some((action) => action.id === "try-again")).toBe(true);
   });
@@ -52,7 +51,7 @@ describe("nextUpHero", () => {
       postPlayState: { kind: "mid-series" },
     });
     expect(view.nextUpHero).toBeDefined();
-    expect(view.nextUpHero?.label).toBe("E02 · Challengers of Science");
+    expect(view.nextUpHero?.label).toBe("S01 E02 — Challengers of Science");
     expect(view.nextUpHero?.kind).toBe("next-episode");
   });
 
@@ -66,42 +65,8 @@ describe("nextUpHero", () => {
   });
 });
 
-describe("post-play action shortcuts", () => {
-  it("derives action-row shortcuts from the keybinding registry", () => {
-    const bindings: readonly KeyBinding[] = KEYBINDINGS.map((binding) =>
-      binding.id === "post-source" ? { ...binding, chord: { input: "z" } } : binding,
-    );
-
-    const view = buildPostPlayView({
-      title: "Show",
-      episodeLabel: "S01 E02",
-      postPlayState: { kind: "did-not-start" },
-      bindings,
-    });
-
-    expect(view.actions.find((action) => action.id === "source")?.shortcut).toBe("z");
-  });
-
-  it("uses the same player registry keys for mid-series session controls", () => {
-    const bindings: readonly KeyBinding[] = KEYBINDINGS.map((binding) =>
-      binding.id === "player-autoskip" ? { ...binding, chord: { input: "y" } } : binding,
-    );
-
-    const view = buildPostPlayView({
-      title: "Show",
-      episodeLabel: "S01 E02",
-      postPlayState: { kind: "mid-series" },
-      bindings,
-    });
-
-    expect(view.actions.find((action) => action.id === "session-controls")?.shortcut).toBe(
-      "a · y · x",
-    );
-  });
-});
-
 describe("anime film complete", () => {
-  it("uses movie-complete, not episode-count progress, and aired/runtime meta", () => {
+  it("uses movie-complete, not episode-count progress", () => {
     const view = buildPostPlayView({
       title: "Demon Slayer: Kimetsu no Yaiba Infinity Castle",
       episodeLabel: "",
@@ -119,8 +84,6 @@ describe("anime film complete", () => {
     });
     expect(view.heroKind).toBe("movie-complete");
     expect(view.progressBar).toBeUndefined();
-    expect(view.episodeMeta).toBe("2025-07-18 · 2h 35m");
-    expect(view.episodeMeta).not.toContain("S01");
   });
 });
 

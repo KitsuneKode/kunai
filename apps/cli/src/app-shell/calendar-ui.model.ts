@@ -524,7 +524,17 @@ export function buildCalendarLoadingState(retrying = false): StateBlockModel {
   };
 }
 
-export function buildCalendarEmptyState(modeLabel: string): StateBlockModel {
+/** What the reader must know about the schedule itself: its age, or a missing source. */
+export function calendarNotice(subtitle: string): string {
+  return subtitle
+    .split(" · ")
+    .filter((part) => part.startsWith("cached ") || part.includes("unavailable"))
+    .join(", ");
+}
+
+/** `reason` is the loader's own account of a week with nothing in it at all. */
+export function buildCalendarEmptyState(modeLabel: string, reason?: string): StateBlockModel {
+  if (reason) return { kind: "empty", title: "Nothing on the schedule", detail: reason };
   return {
     kind: "empty",
     title: "Nothing on the schedule",

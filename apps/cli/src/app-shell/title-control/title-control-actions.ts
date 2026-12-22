@@ -506,8 +506,8 @@ const ACTION_SPECS: readonly ActionSpec[] = [
   },
   {
     id: "setup",
-    label: "Setup wizard",
-    detail: "Configure providers, language, and playback defaults",
+    label: "This computer",
+    detail: "Check for mpv, yt-dlp and the rest",
     group: "this-title",
     shellAction: "setup",
     when: (ctx) =>

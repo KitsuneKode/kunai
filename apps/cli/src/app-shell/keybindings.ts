@@ -155,11 +155,12 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
   },
   {
     // Contextual: only live while a session-undo strip is showing. Each
-    // surface resolves `z` through the journal's `hasLiveUndo()` gate, so the
+    // surface resolves Ctrl+Z through the journal's `hasLiveUndo()` gate, so the
     // registry documents the key but never matches it here.
     id: "session-undo",
-    chord: { input: "z" },
-    label: "Undo the action named on the strip (while it shows)",
+    chord: { input: "z", ctrl: true },
+    display: "⌃Z",
+    label: "Undo the action named at the top (while it shows)",
     hintLabel: "undo",
     scope: "global",
     group: "Global",
@@ -194,7 +195,16 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
     helpOnly: true,
   },
 
-  // ── Browse — list focused; arrow nav handled by the list controller ──
+  // ── Browse — letters always search, so every key here is an arrow or a chord ──
+  {
+    id: "browse-type",
+    chord: { input: "a" },
+    display: "A–Z",
+    label: "Type anywhere to search",
+    scope: "browse",
+    group: "While browsing",
+    helpOnly: true,
+  },
   {
     id: "browse-nav",
     chord: { named: "downArrow" },
@@ -207,8 +217,8 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
   {
     id: "browse-open",
     chord: { named: "return" },
-    label: "Open the highlighted title",
-    hintLabel: "open",
+    label: "Play the highlighted title",
+    hintLabel: "play",
     scope: "browse",
     group: "While browsing",
     footerPriority: 10,
@@ -227,7 +237,8 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
   },
   {
     id: "browse-details",
-    chord: { input: "i" },
+    chord: { named: "rightArrow" },
+    display: "→ / Space",
     label: "Show title details",
     hintLabel: "details",
     scope: "browse",
@@ -238,7 +249,7 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
     id: "browse-details-ctrl",
     chord: { input: "o", ctrl: true },
     display: "⌃O",
-    label: "Show title details",
+    label: "Show title details from the search box",
     hintLabel: "details",
     scope: "browse",
     group: "While browsing",
@@ -247,53 +258,12 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
   {
     id: "browse-download",
     chord: { input: "d", ctrl: true },
-    display: "⌃D / d",
+    display: "⌃D",
     label: "Download the highlighted title",
     hintLabel: "download",
     scope: "browse",
     group: "While browsing",
     docs: { tier: "surface", order: 220 },
-  },
-  {
-    id: "browse-queue",
-    chord: { input: "q" },
-    label: "Add the highlighted title to Up Next",
-    hintLabel: "up next",
-    scope: "browse",
-    group: "While browsing",
-    commandId: "playlist-add",
-    docs: { tier: "surface", order: 230 },
-  },
-  {
-    id: "browse-watchlist",
-    chord: { input: "w" },
-    label: "Add the highlighted title to Watchlist",
-    hintLabel: "watchlist",
-    scope: "browse",
-    group: "While browsing",
-    commandId: "bookmark",
-    docs: { tier: "surface", order: 240 },
-  },
-  {
-    id: "browse-favorite",
-    chord: { input: "f" },
-    label: "Favourite or unfavourite the highlighted title",
-    hintLabel: "favourite",
-    scope: "browse",
-    group: "While browsing",
-    commandId: "bookmark",
-    docs: { tier: "surface", order: 245 },
-  },
-  {
-    id: "browse-follow",
-    chord: { input: "W", shift: true },
-    display: "⇧W",
-    label: "Follow releases for the highlighted title",
-    hintLabel: "follow",
-    scope: "browse",
-    group: "While browsing",
-    commandId: "follow",
-    docs: { tier: "surface", order: 250 },
   },
   {
     id: "browse-trending",
@@ -312,37 +282,6 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
     scope: "browse",
     group: "While browsing",
     docs: { tier: "surface", order: 270 },
-  },
-  {
-    id: "browse-title-control-menu",
-    chord: { input: "m" },
-    label: "Open starting-point menu for the highlighted title (Enter plays through)",
-    hintLabel: "menu",
-    scope: "browse",
-    group: "While browsing",
-    footerPriority: 18,
-    docs: { tier: "surface", order: 280 },
-  },
-  {
-    id: "browse-title-control-menu-shift",
-    chord: { input: "M", shift: true },
-    display: "⇧M",
-    label: "Open starting-point menu (legacy; prefer m on the list)",
-    hintLabel: "menu",
-    scope: "browse",
-    group: "While browsing",
-    footerPriority: 19,
-    helpOnly: true,
-  },
-  {
-    id: "browse-notifications",
-    chord: { input: "n", shift: true },
-    display: "⇧N",
-    label: "Open notifications inbox",
-    hintLabel: "inbox",
-    scope: "browse",
-    group: "While browsing",
-    footerPriority: 22,
   },
 
   // ── In player — mpv window; mirrors kunai-bridge.lua ──
@@ -647,18 +586,6 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
   },
 
   // ── Up Next queue ──
-  {
-    id: "queue-open",
-    chord: { input: "Q", shift: true },
-    display: "⇧Q",
-    label: "Open Up Next",
-    hintLabel: "up next",
-    scope: "browse",
-    group: "While browsing",
-    footerPriority: 45,
-    commandId: "up-next",
-    docs: { tier: "surface", order: 290 },
-  },
   {
     id: "queue-play",
     chord: { named: "return" },
@@ -1050,18 +977,6 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
   // A library `m` (title menu) binding was removed: nothing read it. Re-add it
   // with its reader, which needs a phase/shell bridge for `openTitleControlMenu`.
 ];
-
-/** First binding linked to a slash-command id (if any). */
-export function bindingForCommand(commandId: AppCommandId): KeyBinding | undefined {
-  return KEYBINDINGS.find((binding) => binding.commandId === commandId);
-}
-
-/** Live bindings in a scope that declare a command id. */
-export function commandBackedBindingsForScope(scope: KeyScope): readonly KeyBinding[] {
-  return bindingsForScope(scope).filter(
-    (binding) => binding.commandId !== undefined && !binding.helpOnly,
-  );
-}
 
 /** Human-readable chord using locked glyphs: ⇧ Shift, ⌃ Ctrl. */
 export function formatChord(chord: KeyChord): string {

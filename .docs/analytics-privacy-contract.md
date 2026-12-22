@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-11-27T08:10:05Z"
+lastReviewed: "2026-12-22T13:34:58Z"
 ---
 
 # Analytics Privacy Contract
@@ -13,36 +13,25 @@ Read this before touching `apps/cli/src/services/analytics/`,
 ## Consent and identifier
 
 - Usage analytics is **user-controlled and keystroke-gated**. A fresh install is
-  `unset`. The setup consent screen is **neutral**: neither "Share anonymous
-  usage" nor "Don't share" is pre-selected or marked recommended, and each needs
-  its own keystroke. The cursor starts on no row and Enter does nothing until an
-  arrow has chosen one. Only an explicit choice made on that screen may persist
-  `enabled` or create an identifier.
-- The screen's payload preview is `describePayload()` itself, passed in by the
-  setup workflow, so the copy cannot drift from the wire.
-- **No skip path may enable it.** `s` on the consent screen is its labelled
-  "don't share" key, and `S` (accept all remaining defaults) stays on that
-  screen and chooses nothing. `unchanged` — the state when the screen was never
-  reached — must never collapse into `disabled` either, or rerunning setup and
-  pressing accept-all would silently opt OUT someone who had opted in.
-- This generalizes: **no skip, accept-all, or non-interactive path may perform an
-  outward-facing action** — analytics, tracker OAuth, or presence IPC. A
-  recommendation the user pressed a key on is consent; a default they never saw
-  is not.
-- Existing installs may see a one-time, non-blocking recommendation. It lists
-  the payload and points to Settings, but does not grant consent, enable
-  analytics, create an id, or send a request.
-- A first launch walks two setup screens instead of six, and the consent screen
-  is one of the two. Shortening setup removed screens around it and nothing from
-  it: it is still its own screen, still neutral, and still the only place a
-  first run can say `enabled`.
-- A never-onboarded launch that names its destination (`kunai -S "Dune"`, a
-  share link) skips setup for that launch. It stays `unset`, mints no id, sends
-  nothing, and is not shown the recommendation banner either: the setup wizard
-  on the next bare launch is its disclosure, and it is told once.
-- At the terminal size floor the consent screen shows the payload's field names
-  rather than the whole body, read from the same `describePayload()` object, and
-  `p` opens the values. While that view is open no key reaches the answers.
+  `unset`. One page asks, once: `CountInstall`
+  (`apps/cli/src/app-shell/stage/count-install.tsx`), shown as someone leaves a
+  session, after the download question. `y` is yes; `n` and `Esc` are no. Enter,
+  arrows and every other key do nothing, neither answer is pre-selected or
+  recommended, and clicking cannot say yes. Only that `y`, or the explicit
+  Settings option, may persist `enabled` or create an identifier.
+- `askToCountInstall` (`apps/cli/src/app-shell/workflows/first-run.ts`) is the
+  only caller, reached from `resolveQuit`. `UsageAnalyticsService.shouldAsk`
+  decides: false once answered, once an older version's notice was shown
+  (`analyticsNoticeShown`), without a terminal, and under `DO_NOT_TRACK` or `CI`.
+- Every line the page shows is `describePayload()` itself, passed in, so the page
+  cannot drift from the wire. All of them are on screen from 40 by 16 up.
+- **Leaving without answering is not an answer.** `Ctrl+C`, a crash, a closed
+  terminal, or a session torn down while the page is up writes nothing and stays
+  `unset`. Someone who always leaves with `Ctrl+C` is never asked, and so is
+  never counted. That undercount is accepted.
+- **No skip, accept-all, or non-interactive path may perform an outward-facing
+  action**: analytics, tracker OAuth, or presence IPC. A default someone never
+  saw is not consent.
 - An `enabled` value written before this opt-in contract is migrated to `unset`
   and its legacy id is cleared before startup; it is not treated as consent.
 - `/settings` exposes the enable/disable option. Disabling clears `installId`,
@@ -142,8 +131,8 @@ as part of testing.
 
 An arbitrary installed binary cannot infer that a person is testing it. Manual
 test installs outside these helpers must explicitly set `DO_NOT_TRACK=1` and
-redirect every platform storage root before starting it, including setup and
-Settings exercises. Normal user installs retain their explicit opt-in behavior.
+redirect every platform storage root before starting it, including Settings
+exercises. Normal user installs retain their explicit opt-in behavior.
 
 ## Payload and ingest
 

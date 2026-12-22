@@ -2,20 +2,15 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
-import { BrowseIdleReturnLoopPreview } from "../../harness/capture-browse";
+import { BrowsePreview } from "../../harness/capture-browse";
 import { CalendarList, CalendarStrip } from "../../harness/capture-calendar";
 import { postPlayFixtures } from "../../harness/capture-demo";
 import { DownloadsCapture } from "../../harness/capture-downloads";
 import { historyContinueNode } from "../../harness/capture-history";
 import { libraryCaptureFixture, POPULATED_ENTRIES } from "../../harness/capture-library";
+import { PAGE_ROWS, pageFixtures } from "../../harness/capture-pages";
 import { playbackErrorNode } from "../../harness/capture-playback-error";
 import { settingsFixtures } from "../../harness/capture-settings";
-import {
-  QUICK_SETUP_SCREENS,
-  SETUP_ROWS,
-  SETUP_SCREENS,
-  setupFrameAt,
-} from "../../harness/capture-setup";
 import { statsFixtures } from "../../harness/capture-stats";
 import {
   CAPTURE_WIDTHS,
@@ -117,12 +112,14 @@ describe("committed captures match a live re-render", () => {
     }
   });
 
-  test("browse-idle-return-loop", async () => {
-    const frames = captureAllWidths(<BrowseIdleReturnLoopPreview />);
-    for (const width of WIDTHS) {
-      await expectLiveMatch("browse-idle-return-loop", width, DEFAULT_ROWS, frames[width]);
-    }
-  });
+  for (const surface of ["browse-home", "browse-results"] as const) {
+    test(surface, async () => {
+      const frames = captureAllWidths(<BrowsePreview results={surface === "browse-results"} />);
+      for (const width of WIDTHS) {
+        await expectLiveMatch(surface, width, DEFAULT_ROWS, frames[width]);
+      }
+    });
+  }
 
   test("history-continue", async () => {
     const frames = captureAllWidths(historyContinueNode());
@@ -165,28 +162,11 @@ describe("committed captures match a live re-render", () => {
     });
   }
 
-  for (const [index, name] of SETUP_SCREENS.entries()) {
-    test(`setup-${index + 1}-${name}`, async () => {
+  for (const [name, node] of pageFixtures()) {
+    test(name, async () => {
+      const frames = captureAllWidths(node, PAGE_ROWS);
       for (const width of WIDTHS) {
-        await expectLiveMatch(
-          `setup-${index + 1}-${name}`,
-          width,
-          SETUP_ROWS,
-          setupFrameAt(index, CAPTURE_WIDTHS[width]),
-        );
-      }
-    });
-  }
-
-  for (const [index, name] of QUICK_SETUP_SCREENS.entries()) {
-    test(`setup-quick-${index + 1}-${name}`, async () => {
-      for (const width of WIDTHS) {
-        await expectLiveMatch(
-          `setup-quick-${index + 1}-${name}`,
-          width,
-          SETUP_ROWS,
-          setupFrameAt(index, CAPTURE_WIDTHS[width], "quick"),
-        );
+        await expectLiveMatch(name, width, PAGE_ROWS, frames[width]);
       }
     });
   }

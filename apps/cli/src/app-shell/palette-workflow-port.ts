@@ -7,13 +7,13 @@ import type { ShellWorkflowResult } from "./workflows/shell-workflows";
 
 export type PaletteWorkflowLoaders = {
   readonly loadShellWorkflows: () => Promise<
-    Pick<
-      typeof import("./workflows/shell-workflows"),
-      "handleShellAction" | "resolveQuitWithDownloadQueue"
-    >
+    Pick<typeof import("./workflows/shell-workflows"), "handleShellAction">
   >;
-  readonly loadSetupWorkflow: () => Promise<
-    Pick<typeof import("./workflows/setup-workflows"), "openSetupWizardFromShell">
+  readonly loadQuitWorkflow: () => Promise<
+    Pick<typeof import("./workflows/quit-workflow"), "resolveQuit">
+  >;
+  readonly loadFirstRun: () => Promise<
+    Pick<typeof import("./workflows/first-run"), "openMachineCheck">
   >;
   readonly loadOverlayBridge: () => Promise<
     Pick<
@@ -28,7 +28,8 @@ export type PaletteWorkflowLoaders = {
 
 const defaultLoaders: PaletteWorkflowLoaders = {
   loadShellWorkflows: () => import("./workflows/shell-workflows"),
-  loadSetupWorkflow: () => import("./workflows/setup-workflows"),
+  loadQuitWorkflow: () => import("./workflows/quit-workflow"),
+  loadFirstRun: () => import("./workflows/first-run"),
   loadOverlayBridge: () => import("./root-overlay-bridge"),
   loadQueueBridge: () => import("./root-queue-bridge"),
 };
@@ -62,14 +63,10 @@ export function createPaletteWorkflowPort(
   const resolved = { ...defaultLoaders, ...loaders };
   return {
     async resolveQuit(container) {
-      const result = await (
-        await resolved.loadShellWorkflows()
-      ).resolveQuitWithDownloadQueue(container);
-      return result === "quit" ? "quit" : "handled";
+      return (await resolved.loadQuitWorkflow()).resolveQuit(container);
     },
     async runSetup(container) {
-      const { openSetupWizardFromShell } = await resolved.loadSetupWorkflow();
-      await openSetupWizardFromShell(container, { force: true, closeOverlays: true });
+      await (await resolved.loadFirstRun()).openMachineCheck(container);
       return "handled";
     },
     async runAction(action, container) {

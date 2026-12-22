@@ -278,7 +278,8 @@ export function buildRootStatusSummary({
 
   // Alert: highest-priority transient signal, null when nothing is active
   let alert: RootStatusAlert | null = null;
-  if (state.playbackProblem) {
+  // The failure screen says it in full, so the alert would only repeat it as a code.
+  if (state.playbackProblem && state.playbackStatus !== "error") {
     alert = {
       text: `⚠ issue · ${state.playbackProblem.cause}`,
       tone: state.playbackProblem.severity === "blocking" ? "error" : "warning",

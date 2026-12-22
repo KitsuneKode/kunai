@@ -3,79 +3,43 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const SRC = join(import.meta.dir, "../../../src");
-
-function read(relativePath: string): string {
-  return readFileSync(join(SRC, relativePath), "utf8");
-}
+const read = (path: string) => readFileSync(join(SRC, path), "utf8");
+const sources = () => [...new Bun.Glob("**/*.{ts,tsx}").scanSync({ cwd: SRC })];
+const readersOf = (needle: string) =>
+  sources()
+    .filter((path) => read(path).includes(needle))
+    .map((path) => path.replaceAll("\\", "/"))
+    .sort();
 
 /**
- * A user must be told about analytics exactly once per session.
+ * One place asks about analytics, and the service owns what the answer means.
  *
- * There are two disclosure surfaces — the setup wizard's consent slide and the
- * upgrader banner — and they are wired through different paths: `main.ts`
- * raises `container.analyticsDisclosurePending` from a background startup task,
- * while the wizard writes consent on its own. Nothing in the type system stops
- * both from firing, and during development both did.
- *
- * These are source-level assertions in the style of
- * `contract-conformance.test.ts`: the wizard renders Ink and awaits an
- * interactive flow, so an end-to-end test would cost far more than the
- * invariant is worth, while the invariant itself is one line of code that is
- * easy to delete by accident.
+ * What the page does with each key is tested where it renders. These hold the
+ * parts a test of one page cannot see: that no second page asks, and that no
+ * caller writes the consent keys by hand.
  */
-describe("analytics disclosure happens once", () => {
-  test("the setup wizard clears the pending flag", () => {
-    const body = read("app-shell/workflows/setup-workflows.ts");
-    expect(body).toContain("container.analyticsDisclosurePending = false");
+describe("analytics is asked about once", () => {
+  test("only the end of a session asks", () => {
+    expect(readersOf("<CountInstall")).toEqual([]);
+    expect(readersOf("createElement(CountInstall")).toEqual(["app-shell/workflows/first-run.ts"]);
+    expect(readersOf("askToCountInstall(container")).toEqual([
+      "app-shell/workflows/quit-workflow.ts",
+    ]);
   });
 
-  test("the wizard consents through the service, never by writing keys itself", () => {
-    const body = read("app-shell/workflows/setup-workflows.ts");
-    expect(body).toContain("container.usageAnalytics.consentPatch");
-    // A second writer of these keys is how the three-way consent split started.
-    expect(body).not.toMatch(/\banalytics:\s*["']/);
-    expect(body).not.toContain("installId:");
-  });
-
-  test("the consent screen shows describePayload(), never a payload of its own", () => {
-    // The setup screen is a disclosure too. Its preview is passed in from the
-    // service so the copy cannot drift from the wire, which a hand-written
-    // JSON literal already did once (it named `ts` after v2 dropped it).
-    expect(read("app-shell/workflows/setup-workflows.ts")).toContain(
-      "analyticsPayload: container.usageAnalytics.describePayload()",
+  test("the page shows describePayload(), never a payload of its own", () => {
+    expect(read("app-shell/workflows/first-run.ts")).toContain(
+      "payload: container.usageAnalytics.describePayload()",
     );
-    const screen = read("app-shell/setup/AnalyticsScreen.tsx");
-    expect(screen).not.toMatch(/"(installId|ts|id|cohort|day)":/);
+    expect(read("app-shell/stage/count-install.tsx")).not.toMatch(/"(installId|ts|id|cohort|day)"/);
   });
 
-  test("the upgrader banner names the wire fields from the code", () => {
-    expect(read("app-shell/AnalyticsDisclosureBanner.tsx")).toContain(
-      "ANALYTICS_PAYLOAD_FIELDS.join",
-    );
-  });
-
-  test("every consent write in the shell clears the ping log through the service", () => {
-    // Disable must take the local ping log with the id. The service derives
-    // that from state, so each writer only has to call it after its save.
-    expect(read("app-shell/workflows/setup-workflows.ts")).toContain(
-      "container.usageAnalytics.settleLocalPingLog()",
-    );
+  test("the answer goes through the service, never by writing keys", () => {
+    const body = read("app-shell/workflows/first-run.ts");
+    expect(body).toContain("container.usageAnalytics.setConsent(answer)");
+    expect(body).not.toContain("config.update");
     expect(read("app/bootstrap/apply-settings-to-runtime.ts")).toContain(
       "container.usageAnalytics.settleLocalPingLog()",
-    );
-  });
-
-  test("only main.ts raises the pending flag", () => {
-    expect(read("main.ts")).toContain("container.analyticsDisclosurePending = true");
-    // The shell may clear it; nothing else may set it.
-    expect(read("app-shell/ink-shell.tsx")).not.toContain(
-      "container.analyticsDisclosurePending = true",
-    );
-  });
-
-  test("the banner surface clears the flag when it retires the notice", () => {
-    expect(read("app-shell/ink-shell.tsx")).toContain(
-      "container.analyticsDisclosurePending = false",
     );
   });
 

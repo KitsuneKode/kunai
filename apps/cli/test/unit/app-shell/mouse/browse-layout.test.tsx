@@ -74,13 +74,12 @@ describe("browse pointer layout fixtures", () => {
           }
           expect(frame.split("\n").every((line) => Bun.stringWidth(line) <= columns)).toBe(true);
           expect(frame.split("\n").length).toBeLessThanOrEqual(45);
-          expect(frame).toContain("[/] commands");
+          expect(frame).toContain("/ commands");
           if (options.length > 0) {
             expect(frame).toContain("▌");
-            expect(frame).toContain("Click to select");
           }
           if (name === "1,000 rows") {
-            expect(frame).toContain("▼");
+            expect(frame).toMatch(/\d+ more/);
             expect(frame).not.toContain("Episode 1000");
           }
         },

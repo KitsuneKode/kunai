@@ -2,6 +2,7 @@ import type { LineEditorKey } from "@/app-shell/line-editor";
 import type { Container } from "@/container";
 import type { NotificationActionId } from "@/services/notifications/NotificationActionRouter";
 
+import { isUndoKey } from "./keybinding-runtime";
 import {
   cycleNotificationsSortMode,
   nearestNotificationDedupKey,
@@ -71,7 +72,7 @@ export function handleNotificationsOverlayInput(
 
   // `z` pops the live undo entry — the rail's own actions (watchlist, queue)
   // are journaled, so undo works from the inbox too. No live entry = unhandled.
-  if (input === "z" && !key.ctrl && !key.meta && ctx.container.sessionUndo?.hasLiveUndo()) {
+  if (isUndoKey(input, key) && ctx.container.sessionUndo?.hasLiveUndo()) {
     ctx.container.sessionUndo.undoLatest();
     return "handled";
   }

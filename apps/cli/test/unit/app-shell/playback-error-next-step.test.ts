@@ -72,7 +72,7 @@ describe("the next step a failed playback names", () => {
 
   test("an expired stream is a retry, not a new source", () => {
     expect(buildErrorNextStep({ problem: problem("expired-stream"), ...KEYS }).text).toBe(
-      "press r — Kunai fetches a fresh stream",
+      "press r for a fresh stream",
     );
   });
 
@@ -100,7 +100,7 @@ describe("the next step a failed playback names", () => {
 });
 
 describe("the panel puts the next step between the cause and the evidence", () => {
-  test("order is cause, Next, attempts, keys", () => {
+  test("order is cause, next step, attempts", () => {
     const rows = buildErrorRows({
       message: "The stream did not start.",
       nextStep: {
@@ -115,21 +115,17 @@ describe("the panel puts the next step between the cause and the evidence", () =
         truncated: false,
         rows: [{ label: "hianime", detail: "blocked", status: "failed" }],
       },
-      canRetry: true,
       textWidth: 70,
     }).map(rowText);
     expect(rows).toEqual([
-      "Playback failed",
       "The stream did not start.",
       "",
-      "Next  press p and pick another source",
-      "      To fix it for good, install curl-impersonate:",
-      "      sudo pacman -S curl-impersonate",
+      "Press p and pick another source.",
+      "To fix it for good, install curl-impersonate:",
+      "sudo pacman -S curl-impersonate",
       "",
       "Provider attempts",
-      "x hianime  ·  blocked",
-      "",
-      "r retry  ·  Enter / Esc dismiss",
+      "x hianime  blocked",
     ]);
   });
 
@@ -137,14 +133,13 @@ describe("the panel puts the next step between the cause and the evidence", () =
     const rows = buildErrorRows({
       message: "x",
       nextStep: { text: "press r to try again, or p to pick another source", extra: [] },
-      canRetry: true,
       textWidth: 34,
     }).map(rowText);
-    const next = rows.filter((row) => row.startsWith("Next") || row.startsWith("      "));
+    const next = rows.slice(rows.indexOf("") + 1);
     expect(next.length).toBeGreaterThan(1);
     for (const row of next) expect(row.length).toBeLessThanOrEqual(34);
     expect(next.join(" ").replace(/\s+/gu, " ")).toContain(
-      "press r to try again, or p to pick another source",
+      "Press r to try again, or p to pick another source.",
     );
   });
 });

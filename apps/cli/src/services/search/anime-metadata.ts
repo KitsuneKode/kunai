@@ -1,8 +1,10 @@
+import { catalogBackdropArtwork } from "@/domain/catalog/resolve-catalog-poster-url";
 import { stripHtml } from "@/domain/catalog/strip-html";
 import {
   anilistCatalogStructure,
   upgradeContentTypeFromAniListFormat,
 } from "@/domain/media/anilist-format";
+import { clipProse } from "@/domain/text-display";
 import type { SearchResult, TitleAlias } from "@/domain/types";
 import { AniListRequestError, postAniListGraphql } from "@/services/catalog/anilist-client";
 import { BoundedTtlCache } from "@kunai/core";
@@ -73,9 +75,10 @@ export async function enrichAnimeSearchResultsWithAniList(
       type,
       titleAliases: mergeTitleAliases(result.titleAliases, aliases),
       year: result.year || (match.startDate?.year ? String(match.startDate.year) : ""),
-      overview: result.overview || stripHtml(match.description ?? "").slice(0, 240),
+      overview: result.overview || clipProse(stripHtml(match.description ?? "")),
       posterPath: posterPath ?? null,
       posterSource: posterPath ? "AniList" : result.posterSource,
+      artwork: result.artwork ?? catalogBackdropArtwork(match.bannerImage),
       metadataSource: "AniList",
       rating: result.rating ?? scoreToRating(match.averageScore),
       popularity: result.popularity ?? match.popularity ?? null,

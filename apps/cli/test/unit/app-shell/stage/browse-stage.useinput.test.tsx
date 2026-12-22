@@ -1,0 +1,221 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { BrowseShell } from "@/app-shell/browse-shell";
+import type { BrowseShellProps } from "@/app-shell/browse-shell-props";
+import { SEARCH_BROWSE_COMMAND_IDS } from "@/app-shell/search-browse-command-ids";
+import { fallbackCommandState } from "@/app-shell/shell-command-model";
+import type { SearchResult } from "@/domain/types";
+import { flushSearchHistory } from "@/services/persistence/search-history";
+import React, { act } from "react";
+
+import { HOME_CONTEXT, RESULTS } from "../../../harness/capture-browse";
+import { render, stripAnsi } from "../../../harness/render-capture";
+import { applyStorageRootEnv } from "../../../helpers/storage-env";
+
+const DOWN = "\x1b[B";
+const RIGHT = "\x1b[C";
+const ENTER = "\r";
+const CTRL_Z = "\x1a";
+
+let storageRoot = "";
+let restoreEnv: () => void = () => undefined;
+beforeAll(() => {
+  storageRoot = mkdtempSync(join(tmpdir(), "kunai-browse-stage-"));
+  restoreEnv = applyStorageRootEnv(storageRoot);
+});
+afterAll(async () => {
+  try {
+    await flushSearchHistory();
+  } finally {
+    restoreEnv();
+    rmSync(storageRoot, { recursive: true, force: true });
+  }
+});
+
+function mount(props: Partial<BrowseShellProps<SearchResult>> = {}) {
+  const calls: string[] = [];
+  const log = (name: string) => (value?: SearchResult) => {
+    calls.push(`${name}:${value?.title ?? ""}`);
+  };
+  const handle = render(
+    <BrowseShell<SearchResult>
+      mode="series"
+      provider="vidking"
+      placeholder="Type a title"
+      commands={fallbackCommandState(SEARCH_BROWSE_COMMAND_IDS).map((command) => ({
+        ...command,
+        enabled: false,
+        reason: "No title selected.",
+      }))}
+      onSearch={async (query) => {
+        calls.push(`search:${query}`);
+        return { options: [], subtitle: "" };
+      }}
+      onWatchlistSelected={log("save")}
+      onQueueSelected={log("queue")}
+      onFavoriteSelected={log("favourite")}
+      onFollowSelected={log("follow")}
+      onUndo={log("undo")}
+      onResolve={(action, value) => calls.push(`${action}:${value?.title ?? ""}`)}
+      onSubmit={log("play")}
+      onCancel={log("cancel")}
+      {...props}
+    />,
+    { columns: 100, rows: 32 },
+  );
+  return {
+    calls,
+    frame: () => stripAnsi(handle.lastFrame()),
+    /** Each key is its own read, as a terminal delivers them. */
+    press: async (...keys: string[]) => {
+      for (const key of keys) {
+        await act(async () => {
+          handle.stdin.enqueue([key]);
+          await new Promise<void>((resolve) => setImmediate(resolve));
+        });
+      }
+    },
+    /** Every key arrives before React has painted once. */
+    burst: (...keys: string[]) => act(() => handle.stdin.enqueue(keys)),
+    [Symbol.dispose]: () => handle.unmount(),
+  };
+}
+
+const results = { initialResults: RESULTS, initialQuery: "dune" } as const;
+
+describe("home", () => {
+  test("Enter resumes the card on screen without a search", async () => {
+    using shell = mount({ idleContext: HOME_CONTEXT });
+    expect(shell.frame()).toContain("Enter resume");
+    await shell.press(ENTER);
+    expect(shell.calls).toEqual(["resume-continue-watching:"]);
+  });
+
+  test("a title typed and entered in one burst searches; it never plays the card", () => {
+    using shell = mount({ idleContext: HOME_CONTEXT });
+    shell.burst("d", "u", "n", "e", ENTER);
+    expect(shell.calls).toEqual(["search:dune"]);
+  });
+
+  test("arrows reach another shelf and Enter runs its card", async () => {
+    using shell = mount({ idleContext: HOME_CONTEXT });
+    await shell.press(DOWN, ENTER);
+    expect(shell.calls).toEqual(["notifications:"]);
+  });
+
+  test("Space opens details, and Enter there still resumes rather than restarts", async () => {
+    using shell = mount({ idleContext: HOME_CONTEXT });
+    await shell.press(" ");
+    expect(shell.frame()).toContain("Esc back");
+    await shell.press(ENTER);
+    expect(shell.calls).toEqual(["resume-continue-watching:"]);
+  });
+});
+
+describe("nothing watched yet", () => {
+  test("the first letter lands in the field, and Enter searches", () => {
+    using shell = mount();
+    expect(shell.frame()).toContain("like Dune");
+    shell.burst("d", "u", "n", "e", ENTER);
+    expect(shell.calls).toEqual(["search:dune"]);
+  });
+
+  test("Down opens what is popular", async () => {
+    const asked: string[] = [];
+    using shell = mount({
+      onLoadDiscovery: async () => {
+        asked.push("popular");
+        return { options: [], subtitle: "" };
+      },
+    });
+    await shell.press(DOWN);
+    expect(asked).toEqual(["popular"]);
+  });
+
+  test("Enter with nothing typed does nothing", async () => {
+    using shell = mount();
+    await shell.press(ENTER);
+    expect(shell.calls).toEqual([]);
+  });
+});
+
+describe("results", () => {
+  test.each(["q", "w", "i", "d", "m", "f", "z", "W", "?"])(
+    "%s on the list starts a search instead of acting on the row",
+    async (letter) => {
+      using shell = mount(results);
+      await shell.press(DOWN, letter);
+      expect(shell.calls).toEqual([]);
+      expect(shell.frame()).toContain(`❯ ${letter}`);
+      expect(shell.frame()).not.toContain("Prophecy");
+    },
+  );
+
+  test("a word typed on the list in one burst keeps every letter", () => {
+    using shell = mount(results);
+    shell.burst("a", "k", "i", "r", "a");
+    expect(shell.frame()).toContain("❯ akira");
+  });
+
+  test("Backspace on the list edits the search that led here", async () => {
+    using shell = mount(results);
+    await shell.press("\x7f");
+    expect(shell.frame()).toContain("❯ dun");
+    expect(shell.frame()).toContain("Prophecy");
+  });
+
+  test("Enter plays the highlighted title", async () => {
+    using shell = mount(results);
+    await shell.press(DOWN, DOWN, ENTER);
+    expect(shell.calls).toEqual(["play:Dune: Prophecy"]);
+  });
+
+  test("Ctrl+Z undoes from the list and from the search box", async () => {
+    using shell = mount(results);
+    await shell.press(CTRL_Z, "a", CTRL_Z);
+    expect(shell.calls).toEqual(["undo:", "undo:"]);
+  });
+});
+
+describe("details", () => {
+  test("the row in focus opens, and its buttons act on that title", async () => {
+    using shell = mount(results);
+    await shell.press(DOWN, DOWN, RIGHT);
+    expect(shell.frame()).toContain("Enter  Play");
+    await shell.press(RIGHT, ENTER);
+    expect(shell.calls).toEqual(["save:Dune: Prophecy"]);
+    await shell.press(RIGHT, ENTER);
+    expect(shell.calls.at(-1)).toBe("queue:Dune: Prophecy");
+  });
+
+  test("typing leaves details and searches", async () => {
+    using shell = mount(results);
+    await shell.press(RIGHT, "a");
+    expect(shell.frame()).toContain("❯ a");
+    expect(shell.calls).toEqual([]);
+  });
+});
+
+describe("palette", () => {
+  test.each([
+    ["favourite", "favourite:Dune: Prophecy"],
+    ["follow", "follow:Dune: Prophecy"],
+    ["bookmark", "save:Dune: Prophecy"],
+    ["add-to-queue", "queue:Dune: Prophecy"],
+    ["download", "download:Dune: Prophecy"],
+    ["menu", "menu:Dune: Prophecy"],
+  ])("/%s acts on the highlighted row, though the session has no title", async (typed, call) => {
+    using shell = mount(results);
+    await shell.press(DOWN, DOWN, "/", ...typed, ENTER);
+    expect(shell.calls).toEqual([call]);
+  });
+
+  test("with nothing in focus a row command stays unavailable", async () => {
+    using shell = mount({ idleContext: undefined });
+    await shell.press("/", ..."favourite", ENTER);
+    expect(shell.calls).toEqual([]);
+  });
+});

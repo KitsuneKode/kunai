@@ -392,7 +392,7 @@ scenario_full_lifecycle() {
 
   if command -v script >/dev/null 2>&1; then
     rm -f /tmp/kunai-setup-nompv.log
-    printf '{"onboardingVersion":0,"downloadOnboardingDismissed":false}\n' >"$CONFIG_DIR/config.json"
+    printf '{}\n' >"$CONFIG_DIR/config.json"
     script -qec "$KUNAI_BIN_DIR/kunai --setup" /tmp/kunai-setup-nompv.log >/dev/null 2>&1 &
     local setup_pid=$!
     sleep 2.5

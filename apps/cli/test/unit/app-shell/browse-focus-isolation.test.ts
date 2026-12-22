@@ -1,10 +1,5 @@
 import { describe, expect, test } from "bun:test";
 
-import {
-  isBareBrowseLetterHotkey,
-  isReservedBrowseSurfaceChord,
-  shouldSuppressBrowseLetterHotkeys,
-} from "@/app-shell/browse-focus-zone";
 import { footerKeyFromBinding, formatChord, KEYBINDINGS } from "@/app-shell/keybindings";
 import { shouldHistoryOverlayAcceptFilterInput } from "@/app-shell/overlay-input-safety";
 import { handleHistoryOverlayInput } from "@/app-shell/use-history-overlay-input";
@@ -22,29 +17,6 @@ describe("browse focus isolation", () => {
     const title = KEYBINDINGS.find((binding) => binding.id === "history-delete-title")!;
     expect(footerKeyFromBinding(episode)).toBe("x");
     expect(footerKeyFromBinding(title)).toBe("⇧X");
-  });
-
-  test("letter hotkeys are ignored while command/text input owns focus", () => {
-    expect(shouldSuppressBrowseLetterHotkeys({ commandMode: true, focusZone: "list" })).toBe(true);
-    expect(shouldSuppressBrowseLetterHotkeys({ commandMode: false, focusZone: "query" })).toBe(
-      true,
-    );
-    expect(shouldSuppressBrowseLetterHotkeys({ commandMode: false, focusZone: "filter" })).toBe(
-      true,
-    );
-    expect(shouldSuppressBrowseLetterHotkeys({ commandMode: false, focusZone: "list" })).toBe(
-      false,
-    );
-
-    expect(isBareBrowseLetterHotkey("e", {})).toBe(true);
-    expect(isBareBrowseLetterHotkey("h", {})).toBe(true);
-    expect(isBareBrowseLetterHotkey("E", { shift: true })).toBe(false);
-    expect(isBareBrowseLetterHotkey("c", { ctrl: true })).toBe(false);
-
-    expect(isReservedBrowseSurfaceChord("c", { ctrl: true })).toBe(true);
-    expect(isReservedBrowseSurfaceChord("/", {})).toBe(true);
-    expect(isReservedBrowseSurfaceChord("", { escape: true })).toBe(true);
-    expect(isReservedBrowseSurfaceChord("e", {})).toBe(false);
   });
 
   test("history confirm y does not fall through to browse search editor", () => {

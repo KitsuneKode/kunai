@@ -5,7 +5,10 @@ import {
   historyLaunchSelectionFromContinuation,
   type HistoryLaunchSelection,
 } from "@/services/continuation/continuation-launch-selection";
-import { firstPlayableContinuation } from "@/services/continuation/ContinueWatchingService";
+import {
+  firstPlayableContinuation,
+  type ContinuationSignalsFor,
+} from "@/services/continuation/ContinueWatchingService";
 import {
   cachedContinuationSignals,
   offlineContinuationSignal,
@@ -17,6 +20,8 @@ import {
 } from "@/services/continuation/history-progress";
 import type { HistoryProgress } from "@/services/storage/storage-read-models";
 import { applyYoutubeHistoryEnrichment } from "@/services/youtube/youtube-history-metadata";
+
+import { collectHomeTitles, minutesLeft, watchedShare } from "./stage/home-titles";
 
 type IdleContextContainer = Pick<
   Container,
@@ -47,6 +52,7 @@ export async function buildBrowseIdleContext(
   let savedNext: BrowseIdleContext["savedNext"];
   let calendarNudge: BrowseIdleContext["calendarNudge"];
   let newSinceVisit: BrowseIdleContext["newSinceVisit"];
+  let shelves: BrowseIdleContext["shelves"];
 
   try {
     const allHistory =
@@ -73,21 +79,22 @@ export async function buildBrowseIdleContext(
     // The same rule as `--continue`: the newest title with something to play —
     // resume an unfinished episode, or the next aired one after a finished
     // episode. A downloaded next episode is left to the offline row below.
+    const signalsFor: ContinuationSignalsFor = (titleId, anchor) => {
+      const asset = readyByTitle.get(titleId);
+      return cachedContinuationSignals({
+        entry: anchor,
+        releaseProgress: releaseByTitle.get(titleId),
+        offline: offlineContinuationSignal(
+          false,
+          asset?.season !== undefined && asset.episode !== undefined
+            ? { season: asset.season, episode: asset.episode, jobId: asset.originJobId }
+            : undefined,
+        ),
+      });
+    };
     const decision = firstPlayableContinuation(
       sortedByRecency,
-      (titleId, anchor) => {
-        const asset = readyByTitle.get(titleId);
-        return cachedContinuationSignals({
-          entry: anchor,
-          releaseProgress: releaseByTitle.get(titleId),
-          offline: offlineContinuationSignal(
-            false,
-            asset?.season !== undefined && asset.episode !== undefined
-              ? { season: asset.season, episode: asset.episode, jobId: asset.originJobId }
-              : undefined,
-          ),
-        });
-      },
+      signalsFor,
       (candidate) => candidate.primaryAction?.kind !== "play-local",
     );
     const sourceEntry = decision?.target ? allHistory[decision.target.titleId] : undefined;
@@ -99,15 +106,15 @@ export async function buildBrowseIdleContext(
         target: { ...target, sourceEntry },
       });
       const isResume = decision.state === "resume";
-      const topDuration = displayTop.durationSeconds ?? 0;
-      const remainingSecs =
-        isResume && topDuration > 0 ? topDuration - sourceEntry.positionSeconds : 0;
+      const progressed = { ...displayTop, positionSeconds: sourceEntry.positionSeconds };
       continueWatching = {
         title: displayTop.title,
         ep: isResume
           ? historyEpisodeLabel(displayTop)
           : historyEpisodeLabel({ ...displayTop, season: target.season, episode: target.episode }),
-        remainingLabel: remainingSecs > 60 ? `${Math.ceil(remainingSecs / 60)}m left` : undefined,
+        remainingLabel: isResume ? minutesLeft(progressed) : undefined,
+        progress: isResume ? watchedShare(progressed) : undefined,
+        posterUrl: displayTop.posterUrl,
         titleId: target.titleId,
         mediaKind: target.mediaKind,
         nextUp: !isResume,
@@ -121,6 +128,7 @@ export async function buildBrowseIdleContext(
         title: entry.title,
         ep: `S${String(asset.season).padStart(2, "0")}E${String(asset.episode).padStart(2, "0")}`,
         titleId,
+        posterUrl: entry.posterUrl,
         offlineJobId: asset.originJobId,
       };
       break;
@@ -161,6 +169,7 @@ export async function buildBrowseIdleContext(
               ? `S${String(selected.season).padStart(2, "0")}E${String(selected.episode).padStart(2, "0")}`
               : undefined,
           titleId: selected.titleId,
+          posterUrl: allHistory[selected.titleId]?.posterUrl,
           offlineJobId: selected.originJobId,
         };
       }
@@ -215,6 +224,14 @@ export async function buildBrowseIdleContext(
         total: watchlist.length,
       };
     }
+
+    shelves = collectHomeTitles({
+      history: sortedByRecency.filter(([titleId]) => !mutedTitles.has(titleId)),
+      signalsFor,
+      hasNewEpisodes: (titleId) => releaseByTitle.get(titleId)?.status === "new-episodes",
+      watchlist,
+      leadTitleId: continueWatching?.titleId,
+    });
   } catch {
     // best-effort local reads only
   }
@@ -255,6 +272,7 @@ export async function buildBrowseIdleContext(
           todayReleaseTitleCount: releaseSummary.titleCount,
           newSinceVisit,
           calendarNudge,
+          shelves,
         }
       : undefined;
 

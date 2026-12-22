@@ -56,6 +56,7 @@ import { requestBrowseIdleContextRefresh } from "./browse-idle-context";
 import { cancelAllRootOverlays, cancelRootOverlay } from "./cancel-root-overlay";
 import { resolveCommandContext, resolveCommands } from "./commands";
 import { diagnosticsVisibleRows } from "./diagnostics-dashboard-model";
+import { isUndoKey } from "./keybinding-runtime";
 import { useOfflineMode } from "./offline-mode-context";
 import {
   findDiagnosticsSpanIdNearScroll,
@@ -1750,9 +1751,8 @@ export function RootOverlayShell({
         });
         return;
       }
-      // `z` pops the live undo entry on every choice surface; when nothing is
-      // undoable it still reaches the filter editor as ordinary text.
-      if (input === "z" && !key.ctrl && !key.meta && container.sessionUndo?.hasLiveUndo()) {
+      // With nothing to undo, the key still reaches the filter as text.
+      if (isUndoKey(input, key) && container.sessionUndo?.hasLiveUndo()) {
         container.sessionUndo?.undoLatest();
         return;
       }

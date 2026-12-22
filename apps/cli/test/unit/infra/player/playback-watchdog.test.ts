@@ -74,6 +74,23 @@ describe("playback-watchdog", () => {
     watchdog.stop();
   });
 
+  test("a listener that switches source mid-report does not crash the watchdog", () => {
+    const stalls: PlayerPlaybackEvent[] = [];
+    const watchdog = createPlaybackWatchdog(
+      (event) => {
+        if (event.type !== "stream-stalled") return;
+        stalls.push(event);
+        watchdog.reset();
+      },
+      { stallAfterMs: 1_000, progressEscalateAfterMs: 3_000 },
+    );
+    watchdog.observe({ source: "ipc", observedAt: 0, positionSeconds: 5, durationSeconds: 100 });
+    nowMs = 4_000;
+    expect(runTimers).not.toThrow();
+    expect(stalls).toHaveLength(1);
+    watchdog.stop();
+  });
+
   test("a new file resets the old position, samples and stall clocks", () => {
     const events: PlayerPlaybackEvent[] = [];
     const watchdog = createPlaybackWatchdog((event) => events.push(event), { stallAfterMs: 1_000 });

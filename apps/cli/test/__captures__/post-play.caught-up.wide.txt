@@ -1,22 +1,16 @@
 # post-play.caught-up · wide (140×45)
- DR. STONE                                                                                         │            ╭────────────╮
- S04E07                                                                                            │            │            │
-                                                                                                   │            │            │
- ◉ caught up · airing                                                                              │            │     D      │
- next broadcast · Thu 23:00                                                                        │            │            │
-                                                                                                   │            │            │
- ▌ Bookmark          save to watchlist for release alerts [w]                                      │            │            │
-   Calendar          see what's ready for you now [/calendar]                                      │            ╰────────────╯
-   Search            find something to watch now [s]                                               │
-                                                                                                   │  ❀ series
- ────────────────────────────────────── you might also like ───────────────────────────────────────│  DR. STONE
-                                                                                                   │
- ┌─────────────────────────────┐  ┌─────────────────────────────┐  ┌─────────────────────────────┐ │  ── up next ──────────────────────
- │                             │  │                             │  │                             │ │
- │              F              │  │             VS              │  │             HD              │ │               E32 · Challengers…
- │                             │  │                             │  │                             │ │               autoplay
- │ 1                           │  │ 2                           │  │ 3                           │ │       ❀
- │ Frieren                     │  │ Vinland Saga                │  │ Heavenly Delusion           │ │
- │ Slow-burn fantasy           │  │ 2019                        │  │ 2023                        │ │
- └─────────────────────────────┘  └─────────────────────────────┘  └─────────────────────────────┘ │
-                                                                                                   │  ████████████┈┈┈┈┈┈┈┈ 7 / 12 · 58%
+
+
+
+
+
+DR. STONE  S04E07
+You're caught up
+Next episode Thu 23:00
+
+ Enter  Save to watchlist   Calendar   Search
+
+You might also like
+1  Frieren  Slow-burn fantasy
+2  Vinland Saga  2019
+3  Heavenly Delusion  2023

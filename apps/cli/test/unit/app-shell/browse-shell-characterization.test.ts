@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
 
-import { buildBrowseIdleReturnLoopModel } from "@/app-shell/browse-idle-actions";
 import {
   browseSearchReducer,
   createInitialBrowseSearchState,
@@ -22,23 +21,5 @@ describe("browse-shell characterization", () => {
     expect(next.selectedIndex).toBe(0);
     expect(next.detailsOpen).toBe(false);
     expect(next.detailsScroll).toBe(0);
-  });
-
-  test("idle return loop surfaces continue watching when focused", () => {
-    const model = buildBrowseIdleReturnLoopModel(
-      {
-        continueWatching: {
-          title: "Frieren",
-          ep: "S01E01",
-          titleId: "tmdb:1",
-          mediaKind: "series",
-        },
-        todayReleaseCount: 0,
-        todayReleaseTitleCount: 0,
-      },
-      { idleFocused: true },
-    );
-
-    expect(model?.rows.some((row) => row.id === "continue")).toBe(true);
   });
 });

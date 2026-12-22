@@ -158,7 +158,19 @@ function buildControlKeys(encoded: EncodedPayload, options: KittyUploadOptions):
  * lives in tmp until the OS sweeps it.
  */
 async function uploadViaTempFile(encoded: EncodedPayload, control: string): Promise<boolean> {
-  const hash = createHash("sha256").update(encoded.body).digest("hex").slice(0, 16);
+  const path = await writeKittyTempFile(encoded.body);
+  if (!path) return false;
+  runtime.write(kittyFileEscape(control, path));
+  return true;
+}
+
+function kittyFileEscape(control: string, path: string): string {
+  return `\x1b_G${control}t=t;${Buffer.from(path, "utf8").toString("base64")}\x1b\\`;
+}
+
+/** The path of a file only the terminal will read, or null when it could not be written. */
+async function writeKittyTempFile(body: Uint8Array): Promise<string | null> {
+  const hash = createHash("sha256").update(body).digest("hex").slice(0, 16);
   // The name is unique per upload, not per content. The terminal deletes the
   // file once it has read it, so two uploads of the same bytes sharing one path
   // race: the second write lands, the terminal reads and deletes for the first
@@ -170,17 +182,15 @@ async function uploadViaTempFile(encoded: EncodedPayload, control: string): Prom
     `kunai-tty-graphics-protocol-${process.pid}-${hash}-${tempFileSequence}.bin`,
   );
   try {
-    await runtime.writeFile(path, encoded.body);
+    await runtime.writeFile(path, body);
   } catch (error) {
     debugImage(
       `kitty temp-file write failed, using direct chunks: ${error instanceof Error ? error.message : String(error)}`,
     );
-    return false;
+    return null;
   }
-  const b64Path = Buffer.from(path, "utf8").toString("base64");
-  runtime.write(`\x1b_G${control}t=t;${b64Path}\x1b\\`);
   scheduleTempFileSweep(path);
-  return true;
+  return path;
 }
 
 /**
@@ -240,6 +250,27 @@ function* kittyChunks(data: Uint8Array, control: string): Generator<string> {
 
 export function buildKittyDirectTransmission(png: Uint8Array, imageId: number): string {
   return [...kittyChunks(png, `a=t,f=100,q=2,i=${imageId},t=d,`)].join("");
+}
+
+/**
+ * The upload for opaque RGB pixels, as one string its owner writes when it draws.
+ *
+ * A local session gets a temp file the terminal reads and deletes; everything
+ * else gets deflated chunks. The caller must write the result once and at once:
+ * the file is swept if no terminal claims it.
+ */
+export async function buildKittyRasterTransmission(
+  raster: { readonly rgb: Uint8Array; readonly width: number; readonly height: number },
+  imageId: number,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<string> {
+  const control = `a=t,f=24,s=${raster.width},v=${raster.height},q=2,i=${imageId},`;
+  if (canUseFileTransmission(env)) {
+    const path = await writeKittyTempFile(raster.rgb);
+    if (path) return kittyFileEscape(control, path);
+  }
+  const body = new Uint8Array(deflateSync(raster.rgb, { level: DIRECT_DEFLATE_LEVEL }));
+  return [...kittyChunks(body, `${control}o=z,t=d,`)].join("");
 }
 
 async function uploadViaDirectChunks(

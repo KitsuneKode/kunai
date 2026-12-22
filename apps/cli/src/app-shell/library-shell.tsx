@@ -66,6 +66,7 @@ import { Box, Text, useInput } from "ink";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 
 import { resolveEscStack, type EscLayer } from "./esc-stack";
+import { isUndoKey } from "./keybinding-runtime";
 import { routeListFilterKey } from "./list-filter-keys";
 import { useOverlayOrTerminalSize } from "./overlay-layout-context";
 import { useRootContentSuspended } from "./RootContentSuspension";
@@ -390,7 +391,11 @@ function LibraryTab({
       }
       if (filterRoute === "focus") return setFilterFocused(true);
       // `z` pops the live undo entry; with nothing undoable it starts a filter.
-      if (input === "z" && filterRoute === "action" && container.sessionUndo?.hasLiveUndo()) {
+      if (
+        isUndoKey(input, key) &&
+        (key.ctrl || filterRoute === "action") &&
+        container.sessionUndo?.hasLiveUndo()
+      ) {
         container.sessionUndo.undoLatest();
         return;
       }

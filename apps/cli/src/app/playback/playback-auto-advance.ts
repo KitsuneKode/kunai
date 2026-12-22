@@ -32,7 +32,7 @@ import {
 import { clearPresenceInBackground } from "@/app/playback/playback-presence-writer";
 import type { ReadyEpisodeStream } from "@/app/playback/playback-stream-ready";
 import type { AutoAdvanceGuards } from "@/app/playback/policies/auto-advance-policy";
-import { runAutoplayAdvanceCountdown } from "@/app/post-play/autoplay-advance-countdown";
+import { runVisibleAdvanceCountdown } from "@/app/post-play/autoplay-advance-countdown";
 import { PostPlaybackRecommendationRail } from "@/app/post-play/post-playback-recommendations";
 import type { MediaItemIdentity } from "@/domain/media/media-item-identity";
 import { formatQueueEntryLabel } from "@/domain/queue/queue-entry-label";
@@ -319,10 +319,10 @@ export async function openPostPlayAndRunUpNext(
     const autoNextIntent = container.queueService.beginPlayback(selectedQueueId);
     if (autoNextIntent) {
       const nextPlaylistLabel = formatQueueEntryLabel(nextPlaylistItem) ?? nextPlaylistItem.title;
-      const playlistCountdown = await runAutoplayAdvanceCountdown({
+      const playlistCountdown = await runVisibleAdvanceCountdown(stateManager, {
+        next: { kind: "queue", label: nextPlaylistLabel },
         seconds: 3,
         signal: context.signal,
-        sleep: (ms) => Bun.sleep(ms),
         onTick: (remaining) => {
           updatePlaybackFeedback(context, {
             detail: "Playlist next ready",
@@ -366,10 +366,10 @@ export async function openPostPlayAndRunUpNext(
     })
   ) {
     const topRecAdvance = playlistAutoNext.item;
-    const recCountdown = await runAutoplayAdvanceCountdown({
+    const recCountdown = await runVisibleAdvanceCountdown(stateManager, {
+      next: { kind: "recommendation", label: topRecAdvance.title },
       seconds: 5,
       signal: context.signal,
-      sleep: (ms) => Bun.sleep(ms),
       onTick: (remaining) => {
         updatePlaybackFeedback(context, {
           detail: "Up next ready",

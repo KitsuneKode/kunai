@@ -85,8 +85,6 @@ export function createCompiledSmokeProfile(): CompiledSmokeProfile {
   writeFileSync(
     paths.configPath,
     `${JSON.stringify({
-      onboardingVersion: 2,
-      downloadOnboardingDismissed: true,
       // Stamped at the current revision so the load-time provider-defaults
       // migration leaves these ids pinned — the scenarios assert on them.
       providerDefaultsRevision: DEFAULT_CONFIG.providerDefaultsRevision,

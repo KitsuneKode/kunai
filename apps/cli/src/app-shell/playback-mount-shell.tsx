@@ -1,9 +1,6 @@
 import { buildPlaybackBootstrapPresentation } from "@/app/playback/playback-bootstrap-presenter";
 import { isLocalPlaybackStream } from "@/app/playback/playback-source-ui";
-import {
-  formatPlaybackSessionFactsStrip,
-  formatPlaybackSourceLine,
-} from "@/app/playback/source-quality";
+import { formatPlaybackSourceLine } from "@/app/playback/source-quality";
 import {
   compactPlaybackSubtitleStatus,
   describePlaybackSubtitleStatus,
@@ -41,10 +38,9 @@ import { companionMode } from "./companion-policy";
 import { notePaletteCommand } from "./contextual-tips";
 import { usePosterSurfaceBoundaryCleanup } from "./image-pane";
 import { kannaText, stablePick } from "./kanna-voice";
+import { isUndoKey } from "./keybinding-runtime";
 import { LoadingShell } from "./loading-shell";
 import { pickPaletteTitle } from "./palette-title-launch";
-import { PLAYBACK_KEYS_PANEL_SESSIONS } from "./playback-keys-panel";
-import { formatPlaybackSessionKeysHint } from "./playback-session-key-hints";
 import { buildPostPlayFooterActions } from "./post-play-footer-actions";
 import { PostPlayShell } from "./post-play-shell";
 import {
@@ -129,9 +125,6 @@ export function buildPlaybackRootLoadingShellState(
     hasStreamCandidates,
     isSeriesPlayback,
     activePlaybackStatsSnapshot,
-    canGoNext,
-    canGoPrevious,
-    canToggleAutoplay,
     playingTitleDetail,
     handlers,
   } = input;
@@ -147,7 +140,11 @@ export function buildPlaybackRootLoadingShellState(
   return {
     title: state.currentTitle?.name || "Resolving...",
     subtitle: playbackSubtitle,
-    operation: playbackBootstrapPresentation.operation,
+    // The countdown takes the player's keys, though nothing is playing.
+    operation: state.autoNext ? "playing" : playbackBootstrapPresentation.operation,
+    autoNext: state.autoNext,
+    paused: state.playbackStatus === "paused",
+    stopAfterCurrent: state.stopAfterCurrent,
     stage: playbackBootstrapPresentation.stage,
     stageDetail: playbackBootstrapStageDetail,
     dominantPhaseLabel: playbackBootstrapPresentation.dominantPhaseLabel,
@@ -220,32 +217,8 @@ export function buildPlaybackRootLoadingShellState(
       }
       return undefined;
     })(),
-    playbackFactsStrip: isActivePlayback
-      ? formatPlaybackSessionFactsStrip({
-          stream: state.stream,
-          autoplayPaused: state.autoplaySessionPaused,
-          autoskipPaused: state.autoskipSessionPaused,
-          canToggleAutoplay,
-          stopAfterCurrent: state.stopAfterCurrent,
-          isSeries: state.currentTitle?.type === "series",
-        })
-      : undefined,
-    playbackKeysHint: isActivePlayback
-      ? formatPlaybackSessionKeysHint({
-          capabilities: container.player.capabilities,
-          stream: state.stream,
-          autoplayPaused: state.autoplaySessionPaused,
-          autoskipPaused: state.autoskipSessionPaused,
-          canToggleAutoplay,
-          stopAfterCurrent: state.stopAfterCurrent,
-          isSeries: state.currentTitle?.type === "series",
-          hasNextEpisode: canGoNext,
-          hasPreviousEpisode: canGoPrevious,
-        })
-      : undefined,
     commands: resolveCommandContext(state, "activePlayback"),
     footerMode: effectiveFooterHints(container),
-    playbackKeysSessionsSeen: container.config.playbackKeysSessionsSeen,
     qualityLabel: (() => {
       const result = state.stream?.providerResolveResult;
       const selected = result?.streams.find(
@@ -329,17 +302,6 @@ export function PlaybackRootContent(input: PlaybackRootContentInput) {
   const playbackIsActive = isPlaybackSessionActive(state.playbackStatus);
   const [statsSnapshot, setStatsSnapshot] = useState<PlaybackStatsSnapshot | null>(null);
 
-  // Count this playback against the key card's budget once it actually starts,
-  // so the card retires after being seen rather than after N launches that may
-  // never have reached playback. Guarded past the threshold so a long-time user
-  // is not rewriting config on every play.
-  useEffect(() => {
-    if (!playbackIsActive) return;
-    const seen = input.container.config.playbackKeysSessionsSeen;
-    if (seen >= PLAYBACK_KEYS_PANEL_SESSIONS) return;
-    void input.container.config.update({ playbackKeysSessionsSeen: seen + 1 });
-  }, [input.container.config, playbackIsActive]);
-
   useEffect(() => {
     if (!playbackIsActive) return undefined;
     // Progress React state flushes at most ~4Hz, and only when a visible
@@ -375,6 +337,12 @@ export function PlaybackRootContent(input: PlaybackRootContentInput) {
     [activePlaybackStatsSnapshot, input, state.playbackNote],
   );
   const loadingState = useMemo(() => buildPlaybackRootLoadingShellState(statsInput), [statsInput]);
+
+  const answerCountdown = (answer: "start" | "stop") => {
+    const notice = state.autoNext;
+    if (!notice || notice.answer) return;
+    input.container.stateManager.dispatch({ type: "SET_AUTO_NEXT", notice: { ...notice, answer } });
+  };
 
   /**
    * The playing title as a media item, or null when nothing is playing.
@@ -420,9 +388,11 @@ export function PlaybackRootContent(input: PlaybackRootContentInput) {
     <LoadingShell
       key={`playback-ep-${state.currentTitle?.id ?? "none"}:${state.currentEpisode?.season ?? 0}:${state.currentEpisode?.episode ?? 0}`}
       state={loadingState}
-      onCancel={handlers.onCancel}
-      onStop={handlers.onStop}
-      onNext={canGoNext ? handlers.onNext : undefined}
+      onCancel={state.autoNext ? () => answerCountdown("stop") : handlers.onCancel}
+      onStop={state.autoNext ? () => answerCountdown("stop") : handlers.onStop}
+      onNext={
+        state.autoNext ? () => answerCountdown("start") : canGoNext ? handlers.onNext : undefined
+      }
       onPrevious={canGoPrevious ? handlers.onPrevious : undefined}
       onRecover={handlers.onRecover}
       onFallback={handlers.onFallback}
@@ -479,16 +449,6 @@ function PlaybackShell({
   usePosterSurfaceBoundaryCleanup(true);
   useEffect(preloadTracksPanelModules, []);
   const playbackViewport = useDebouncedViewportPolicy("playback");
-  // `PlaybackShellState` carries no title id, so the session is the authority
-  // for which title just finished.
-  const finishedTitleId = useSessionSelector(
-    container.stateManager,
-    (session) => session.currentTitle?.id ?? null,
-    (left, right) => left === right,
-  );
-  const postPlayIsFavorite = finishedTitleId
-    ? container.listService.isInFavorites(finishedTitleId)
-    : false;
   const overlayBlocksInput = useSessionSelector(
     container.stateManager,
     (session) => session.activeModals.length > 0,
@@ -563,9 +523,8 @@ function PlaybackShell({
     watchedEpisodes: state.watchedEpisodes,
     currentSeason: state.currentSeason ?? state.season,
     titleDetail: state.titleDetail,
+    titleType: state.titleType,
     autoplayPaused: state.autoplayPaused,
-    autoskipPaused: state.autoskipPaused,
-    stopAfterCurrent: state.stopAfterCurrent,
   });
   const [selectedActionIndex, setSelectedActionIndex] = useState(0);
   const postPlayResetKey = `${postPlayState.kind}|${state.episodeLabel ?? ""}|${state.resumeLabel ?? ""}`;
@@ -626,14 +585,14 @@ function PlaybackShell({
     [container.stateManager, onResolve, openInlineTracks, state.resumeLabel],
   );
 
-  const runSelectedPostPlayAction = useCallback(() => {
-    const action = postPlayView.actions[selectedActionIndex];
-    if (!action) return;
-    const resolved = resolvePostPlayMenuAction(action);
-    if (resolved) {
-      resolvePostPlayAction(resolved);
-    }
-  }, [resolvePostPlayAction, postPlayView.actions, selectedActionIndex]);
+  const runPostPlayAction = useCallback(
+    (index: number) => {
+      const action = postPlayView.actions[index];
+      const resolved = action ? resolvePostPlayMenuAction(action) : null;
+      if (resolved) resolvePostPlayAction(resolved);
+    },
+    [resolvePostPlayAction, postPlayView.actions],
+  );
 
   return (
     <ShellFrame
@@ -641,21 +600,20 @@ function PlaybackShell({
       title={state.title}
       subtitle={contextStrip}
       contentOnlyChrome
-      status={state.status}
-      footerTask="Post-play"
+      stage
+      footerTask="Finished"
       footerActions={footerActions}
-      footerMode="minimal"
       commands={commands}
       inputLocked={overlayBlocksInput}
       localTitles={() => collectLocalTitleEntries(container)}
       onTitlePick={(entry) => pickPaletteTitle(container, entry)}
       escapeAction="back-to-results"
       onUnhandledInput={(input, key) => {
-        if (key.upArrow || input === "k") {
+        if (key.upArrow || key.leftArrow || input === "k") {
           setSelectedActionIndex((index) => Math.max(0, index - 1));
           return;
         }
-        if (key.downArrow || input === "j") {
+        if (key.downArrow || key.rightArrow || input === "j") {
           setSelectedActionIndex((index) =>
             Math.min(Math.max(0, postPlayView.actions.length - 1), index + 1),
           );
@@ -663,7 +621,7 @@ function PlaybackShell({
         }
         // `z` pops the live undo entry — queue/watchlist actions fired from
         // post-play are journaled, so the strip's undo works here too.
-        if (input === "z" && !key.ctrl && !key.meta && container.sessionUndo?.hasLiveUndo()) {
+        if (isUndoKey(input, key) && container.sessionUndo?.hasLiveUndo()) {
           container.sessionUndo.undoLatest();
           return;
         }
@@ -679,7 +637,7 @@ function PlaybackShell({
         });
         if (!resolved) return;
         if (resolved.type === "run-selected-action") {
-          runSelectedPostPlayAction();
+          runPostPlayAction(selectedActionIndex);
           return;
         }
         if (resolved.type === "recommendation") {
@@ -711,11 +669,9 @@ function PlaybackShell({
         />
       ) : (
         <PostPlayShell
-          isFavorite={postPlayIsFavorite}
           title={state.title}
           episodeLabel={state.episodeLabel ?? ""}
           nextEpisodeLabel={state.nextEpisodeLabel}
-          previousEpisodeLabel={state.previousEpisodeLabel}
           queueNextLabel={state.queueNextLabel}
           queueNextEntryId={state.queueNextEntryId}
           resumeLabel={state.resumeLabel}
@@ -726,19 +682,15 @@ function PlaybackShell({
           totalEpisodes={state.totalEpisodes}
           watchedEpisodes={state.watchedEpisodes}
           currentSeason={state.currentSeason ?? state.season}
-          currentEpisode={state.currentEpisode ?? state.episode}
-          contentKind={state.contentKind}
           titleType={state.titleType}
-          videoMeta={state.videoMeta}
           posterUrl={state.posterUrl}
           nextEpisodeThumbUrl={state.nextEpisodeThumbUrl}
-          previousEpisodeThumbUrl={state.previousEpisodeThumbUrl}
           titleDetail={state.titleDetail}
           autoplayPaused={state.autoplayPaused}
-          autoskipPaused={state.autoskipPaused}
-          stopAfterCurrent={state.stopAfterCurrent}
           selectedActionIndex={selectedActionIndex}
+          onRunAction={runPostPlayAction}
           watchTimeSummary={watchTimeSummary ?? undefined}
+          covered={overlayBlocksInput}
         />
       )}
     </ShellFrame>

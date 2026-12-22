@@ -118,28 +118,6 @@ function isYoutubePlaybackStream(stream: StreamInfo | null | undefined): boolean
   return stream.requiresYtdl === true || isYoutubeWatchUrl(stream.url);
 }
 
-export function playbackSubtitleStatusTone(status: string): PlaybackSubtitleStatusTone {
-  const normalized = status.toLowerCase();
-  if (
-    normalized.includes("attached") ||
-    normalized.includes("selected") ||
-    normalized.includes("playing") ||
-    normalized.startsWith("hardsub") ||
-    normalized.includes("available")
-  ) {
-    return "success";
-  }
-  if (
-    normalized.includes("not resolved") ||
-    normalized.includes("pending") ||
-    normalized.includes("disabled") ||
-    normalized.includes("off in mpv") ||
-    normalized.includes("hidden in mpv")
-  )
-    return "info";
-  return "warning";
-}
-
 export function compactPlaybackSubtitleStatus(status: string): string {
   if (status === "subtitle attached") return "subs ready";
   if (status === "subtitle selected") return "subs selected";

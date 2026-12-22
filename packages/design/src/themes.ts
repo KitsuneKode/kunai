@@ -7,17 +7,18 @@ import { kitsunebiPalette } from "./palettes/kitsunebi";
 import { nordPalette } from "./palettes/nord";
 import { paperSakuraPalette } from "./palettes/paper-sakura";
 import { rosePinePalette } from "./palettes/rose-pine";
+import { sumiSakuraPalette } from "./palettes/sumi-sakura";
 import { tokyoNightPalette } from "./palettes/tokyo-night";
 import type { ThemeDef, ThemeName } from "./theme-types";
 import { tokens as emberDuskPalette } from "./tokens";
 
-export const DEFAULT_THEME_NAME: ThemeName = "ember-dusk";
+export const DEFAULT_THEME_NAME: ThemeName = "sumi-sakura";
 
 /**
- * User-selectable surface palettes. `ember-dusk` is the brand canonical theme —
- * it lives in `tokens.ts` and stays the default; every other palette adapts a
- * known terminal theme or accessibility posture (light, high-contrast) to the
- * same semantic roles (accent = focus/selection, status hues, text ramp). The
+ * User-selectable surface palettes. `sumi-sakura` is the default; `ember-dusk`
+ * is the original brand theme and lives in `tokens.ts`. The rest adapt a known
+ * terminal theme or accessibility posture (light, high-contrast) to the same
+ * semantic roles (accent = focus/selection, status hues, text ramp). The
  * color rules in `tokens.ts` still apply regardless of palette: color encodes
  * state or content-kind, never identity.
  */
@@ -37,6 +38,14 @@ export const THEMES = {
     appearance: "light",
     contrast: "standard",
     palette: paperSakuraPalette,
+  },
+  "sumi-sakura": {
+    name: "sumi-sakura",
+    label: "Sumi Sakura",
+    detail: "Website ink-stone surfaces, paper-white text, rare sakura accent",
+    appearance: "dark",
+    contrast: "standard",
+    palette: sumiSakuraPalette,
   },
   "high-contrast-dark": {
     name: "high-contrast-dark",

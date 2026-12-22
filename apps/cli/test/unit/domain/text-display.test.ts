@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 
 import {
+  clipProse,
   padColumnsEnd,
   padColumnsStart,
   sanitizeTerminalText,
@@ -68,4 +69,17 @@ test("wrapText strips injection before wrapping", () => {
   }
   // The stripped newline joins the words — honest, if ugly.
   expect(lines[0]).toContain("hello worldagain");
+});
+
+test("wrapped text that was cut says so", () => {
+  expect(wrapText("one two three four five six", 9, 2)).toEqual(["one two", "three…"]);
+  expect(wrapText("one two three", 9, 2)).toEqual(["one two", "three"]);
+});
+
+test("clipped prose ends on a word, with no dangling punctuation", () => {
+  expect(clipProse("Short.", 20)).toBe("Short.");
+  expect(clipProse("Paul must travel, alone, to the most dangerous planet", 26)).toBe(
+    "Paul must travel, alone…",
+  );
+  expect(clipProse("x".repeat(30), 10)).toBe(`${"x".repeat(9)}…`);
 });

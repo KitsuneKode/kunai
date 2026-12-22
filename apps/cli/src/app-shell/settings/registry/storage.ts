@@ -38,7 +38,7 @@ export function storageSettingsRows(_ctx: SettingsRegistryContext): SettingRowDe
       run: async (actionCtx) => {
         const snapshot = await readPreSetupSnapshot();
         if (!snapshot) return "No saved configuration to restore.";
-        // Restored whole and exactly — onboarding gate included — except the
+        // Restored whole and exactly, except the
         // consent-owned keys readPreSetupSnapshot strips: "undo the setup run"
         // means the run, not a way to resurrect a revoked analytics opt-in.
         // Through the runtime path, so the restored mode, providers, theme and

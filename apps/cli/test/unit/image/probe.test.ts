@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { canProbeTerminal, parseDeviceAttributes } from "@/image/probe";
+import { canProbeTerminal, parseDeviceAttributes, supportsTextSizing } from "@/image/probe";
 
 const ESC = "\x1b";
 
@@ -79,5 +79,17 @@ describe("canProbeTerminal", () => {
     expect(canProbeTerminal({ OS: "Windows_NT", CI: "1" }, tty, tty)).toBe(false);
     expect(canProbeTerminal({ OS: "Windows_NT", KUNAI_IMAGE_PROBE: "0" }, tty, tty)).toBe(false);
     expect(canProbeTerminal({ OS: "Windows_NT" }, { isTTY: false }, tty)).toBe(false);
+  });
+});
+
+describe("large text", () => {
+  // Ghostty accepts the sequence and draws nothing: the title would vanish.
+  test("is believed only from a Kitty new enough to draw it", () => {
+    const reply = (name: string) => `${ESC}P>|${name}${ESC}\\`;
+    expect(supportsTextSizing(reply("kitty(0.40.0)"))).toBe(true);
+    expect(supportsTextSizing(reply("kitty(1.0.0)"))).toBe(true);
+    expect(supportsTextSizing(reply("kitty(0.39.1)"))).toBe(false);
+    expect(supportsTextSizing(reply("ghostty 1.3.0"))).toBe(false);
+    expect(supportsTextSizing("")).toBe(false);
   });
 });

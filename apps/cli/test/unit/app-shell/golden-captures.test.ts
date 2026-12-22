@@ -17,17 +17,11 @@ const PR4_CAPTURE_FAMILIES = [
   "calendar-rows",
   "library-empty",
   "library-populated",
-  // The setup redesign owns its six screens, so they answer to the same
-  // width budget. A row that overflows does not truncate in Ink — it wraps,
-  // which breaks column alignment and inserts blank lines between rows. That
-  // is exactly how the dependency screen looked at 72 columns before the
-  // column budget became responsive.
-  "setup-1-deps",
-  "setup-2-mode",
-  "setup-3-language",
-  "setup-4-library",
-  "setup-5-analytics",
-  "setup-6-done",
+  // A row that overflows does not truncate in Ink: it wraps, which breaks the
+  // columns and puts blank lines between rows.
+  "page-count-install",
+  "page-machine-check",
+  "page-player-missing",
 ] as const;
 
 /**

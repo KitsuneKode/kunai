@@ -187,7 +187,7 @@ export async function resolveEpisodeSourceAuthority(
         status: "error",
         error: {
           code: "PROVIDER_UNAVAILABLE",
-          message: `Provider ${sourceAuthority.providerId} not found`,
+          message: `The source "${sourceAuthority.providerId}" is not available in this version.`,
           retryable: false,
         },
       },

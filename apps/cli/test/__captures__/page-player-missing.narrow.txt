@@ -1,0 +1,13 @@
+# page-player-missing · narrow (72×24)
+
+
+
+
+  mpv is missing
+
+  Kunai plays video in mpv. Run this in another terminal:
+
+  sudo pacman -S mpv
+
+  Continues by itself once mpv is there.
+  Enter check now   c copy   Esc browse anyway
