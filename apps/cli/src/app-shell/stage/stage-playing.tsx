@@ -19,7 +19,14 @@ import { measureColumns, truncateLine } from "../shell-text";
 import { palette } from "../shell-theme";
 import { PosterOutput } from "../SixelPosterPane";
 import type { LoadingShellState } from "../types";
-import { buildTimeline, skippablePart, splitEpisodeLabel } from "./playback-facts";
+import {
+  buildTimeline,
+  plainLanguages,
+  plainQuality,
+  plainSource,
+  skippablePart,
+  splitEpisodeLabel,
+} from "./playback-facts";
 import { StageHead } from "./stage-head";
 import { StageButton, StageFact } from "./stage-parts";
 
@@ -154,16 +161,12 @@ export function StagePlaying({
               }
               width={textWidth}
             />
-            <StageFact label="Audio" value={state.audioTrack} width={textWidth} />
-            <StageFact
-              label="Subtitles"
-              value={state.subtitleTrack === "subs off" ? "off" : state.subtitleTrack}
-              width={textWidth}
-            />
-            <StageFact label="Quality" value={state.qualityLabel} width={textWidth} />
+            <StageFact label="Audio" value={plainLanguages(state.audioTrack)} width={textWidth} />
+            <StageFact label="Subtitles" value={state.subtitleTrack} width={textWidth} />
+            <StageFact label="Quality" value={plainQuality(state.qualityLabel)} width={textWidth} />
             <StageFact
               label="Source"
-              value={state.playbackSourceLine ?? state.providerName}
+              value={plainSource(state.playbackSourceLine ?? state.providerName)}
               width={textWidth}
             />
             <StageFact label="Channel" value={state.videoMeta?.channelTitle} width={textWidth} />

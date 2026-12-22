@@ -5,7 +5,9 @@
 // is, how far along, and what Enter does. Nothing on it fetches.
 
 import { spokenEpisode as sayEpisode } from "@/domain/media/spoken-episode";
+import { isYoutubeTitleId } from "@/domain/media/youtube-id";
 import type { LocalTitleEntry } from "@/domain/palette/local-title-index";
+import type { ShellMode } from "@/domain/types";
 
 import { formatNewSinceVisitLine, formatReadyForYouNowMeta } from "../return-loop-copy";
 import { sanitizeTerminalText } from "../shell-text";
@@ -181,6 +183,8 @@ export function buildHomeShelves(
     /** Only local copies can play. Everything that needs a stream is left out. */
     readonly offline: boolean;
     readonly nowMs: number;
+    /** In the YouTube lane: videos only, or nothing and the box to type in. */
+    readonly mode?: ShellMode;
   },
 ): readonly HomeShelf[] {
   if (options.offline) {
@@ -198,13 +202,13 @@ export function buildHomeShelves(
       ]),
     ];
   }
-  return context
-    ? [
-        shelf("continue", "Continue", continueCards(context)),
-        shelf("new", "New", newCards(context, options.nowMs)),
-        shelf("saved", "Saved", savedCards(context)),
-      ].filter((candidate) => candidate.cards.length > 0)
-    : [];
+  if (!context) return [];
+  const belongs = (card: HomeCard) => options.mode !== "youtube" || isYoutubeTitleId(card.titleId);
+  return [
+    shelf("continue", "Continue", continueCards(context).filter(belongs)),
+    shelf("new", "New", newCards(context, options.nowMs).filter(belongs)),
+    shelf("saved", "Saved", savedCards(context).filter(belongs)),
+  ].filter((candidate) => candidate.cards.length > 0);
 }
 
 export type HomePosition = { readonly shelf: number; readonly card: number };

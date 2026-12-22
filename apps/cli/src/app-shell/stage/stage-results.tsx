@@ -23,7 +23,14 @@ import { StageTitle } from "./stage-title";
  * the facts, then says "Like Breaking Bad", rather than cut a word in half.
  */
 function secondLine({ reason, facts }: ResultRow, width: number): string {
-  if (!reason) return facts ? `  ${facts}` : "";
+  if (!reason) {
+    // Whole facts only, the last one first to go.
+    let shown = facts;
+    while (measureColumns(shown) + 2 > width && shown.includes(", ")) {
+      shown = shown.slice(0, shown.lastIndexOf(", "));
+    }
+    return shown ? `  ${shown}` : "";
+  }
   const forms = [reason, reason.replace(/^Because you \w+ /, "Like ")].flatMap((text) => [
     ...(facts ? [`  ${text}  ${facts}`] : []),
     `  ${text}`,
@@ -225,7 +232,15 @@ export function StageResults<T>({
               <PosterOutput poster={poster} />
             </Box>
           ) : null}
-          <StageTitle title={row.title} width={sideWidth} />
+          {measureColumns(row.title) <= sideWidth ? (
+            <StageTitle title={row.title} width={sideWidth} />
+          ) : (
+            wrapText(row.title, sideWidth, 3).map((line) => (
+              <Text key={line} bold color={palette.text}>
+                {line}
+              </Text>
+            ))
+          )}
           {synopsis
             ? wrapText(sanitizeTerminalText(synopsis), Math.min(46, sideWidth), 4).map((line) => (
                 <Text key={line} color={palette.text}>

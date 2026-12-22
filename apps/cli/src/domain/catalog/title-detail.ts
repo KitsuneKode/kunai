@@ -16,7 +16,8 @@ import type { ProviderExternalIds } from "@kunai/types";
 /** Metadata/artwork origins, in the order they are typically merged. */
 export type MetadataSource = "tmdb" | "anilist" | "tvdb" | "provider";
 
-export type TitleStatus = "released" | "upcoming" | "airing" | "unknown";
+/** `between-seasons`: more is coming, but no episode has a date yet. */
+export type TitleStatus = "released" | "upcoming" | "airing" | "between-seasons" | "unknown";
 
 export type CastKind = "actor" | "voice";
 

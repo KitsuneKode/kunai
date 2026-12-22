@@ -51,6 +51,7 @@ import { isJsonObject } from "@kunai/types";
 
 import { aniListExternalLinks, tmdbExternalLinks, toTrailerUrl } from "./title-detail-extras";
 import { dedupe, readEpisodeCount, readRecord, readString } from "./title-detail-read";
+import { mapAniListStatus, mapTmdbStatus } from "./title-status";
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -260,7 +261,13 @@ async function resolveTitleDetail(
   }
 
   return {
-    detail: mergeDetails(id, type, tmdbOutcome.detail, anilistOutcome.detail),
+    detail: mergeDetails(
+      id,
+      type,
+      tmdbOutcome.detail,
+      anilistOutcome.detail,
+      extractAnilistId(id) !== null || hints?.isAnime === true,
+    ),
     complete: tmdbOutcome.complete && anilistOutcome.complete,
   };
 }
@@ -274,6 +281,8 @@ function mergeDetails(
   type: ContentType,
   tmdb: TmdbDetailResult | null,
   anilist: AniListDetailResult | null,
+  /** The title is one AniList entry, usually one season, not the whole TMDB show. */
+  isAnilistEntry = false,
 ): TitleDetail {
   const sources: MetadataSource[] = [];
   if (tmdb) sources.push("tmdb");
@@ -371,7 +380,10 @@ function mergeDetails(
   const seasons = tmdb?.seasons ?? undefined;
 
   // Status
-  const status = tmdb?.status ?? anilist?.status ?? undefined;
+  const status = (isAnilistEntry ? anilist?.status : undefined) ?? tmdb?.status ?? anilist?.status;
+
+  // The show's total on TMDB is another number than its own, which the results row said.
+  const entryEpisodes = isAnilistEntry ? anilist?.episodeCount : undefined;
 
   return {
     id,
@@ -385,9 +397,12 @@ function mergeDetails(
     contentRating: tmdb?.contentRating ?? undefined,
     releaseDate: tmdb?.releaseDate ?? anilist?.releaseDate ?? undefined,
     status,
-    seasonCount: resolvedType === "movie" ? undefined : (tmdb?.seasonCount ?? undefined),
+    seasonCount:
+      resolvedType === "movie" || entryEpisodes !== undefined ? undefined : tmdb?.seasonCount,
     episodeCount:
-      resolvedType === "movie" ? undefined : (tmdb?.episodeCount ?? anilist?.episodeCount),
+      resolvedType === "movie"
+        ? undefined
+        : (entryEpisodes ?? tmdb?.episodeCount ?? anilist?.episodeCount),
     seasons: resolvedType === "movie" ? undefined : seasons,
     cast: cast.length ? cast : undefined,
     artwork: Object.keys(artwork).length ? artwork : undefined,
@@ -634,7 +649,7 @@ async function fetchTmdbDetail(
 
   // Status
   const rawStatus = readString(d.status).toLowerCase();
-  const status = mapTmdbStatus(rawStatus);
+  const status = mapTmdbStatus(rawStatus, Boolean(d.next_episode_to_air));
 
   // Runtime
   const runtimeMinutes =
@@ -723,14 +738,6 @@ function extractTmdbContentRating(
       if (rating) return rating;
     }
   }
-  return undefined;
-}
-
-function mapTmdbStatus(raw: string): TitleStatus | undefined {
-  if (raw === "released" || raw === "post production" || raw === "in production") return "released";
-  if (raw === "planned" || raw === "announced") return "upcoming";
-  if (raw === "returning series") return "airing";
-  if (raw === "ended" || raw === "canceled" || raw === "cancelled") return "released";
   return undefined;
 }
 
@@ -934,14 +941,6 @@ async function fetchAniListDetail(
     },
     complete: true,
   };
-}
-
-function mapAniListStatus(raw: string): TitleStatus | undefined {
-  if (raw === "finished") return "released";
-  if (raw === "releasing") return "airing";
-  if (raw === "not_yet_released") return "upcoming";
-  if (raw === "cancelled") return "released";
-  return undefined;
 }
 
 // ---------------------------------------------------------------------------

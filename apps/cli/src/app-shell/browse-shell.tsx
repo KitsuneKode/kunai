@@ -14,7 +14,7 @@ import { matchLocalTitles, type LocalTitleEntry } from "@/domain/palette/local-t
 import type { FilterStateKey } from "@/domain/search/SearchIntent";
 import type { ScoredSuggestion } from "@/domain/search/suggestion-engine";
 import type { SearchResult } from "@/domain/types";
-import { fetchTitleDetail, peekTitleDetail } from "@/services/catalog/TitleDetailService";
+import { fetchTitlePage, peekTitleDetail } from "@/services/catalog/title-page";
 import { addSearchQuery } from "@/services/persistence/search-history";
 import { Box, Text, useInput, type DOMElement } from "ink";
 import React, {
@@ -827,7 +827,7 @@ export function BrowseShell<T>({
       };
       void (async () => {
         try {
-          const detail = await fetchTitleDetail(titleId, seed.type, undefined, {
+          const detail = await fetchTitlePage(titleId, seed.type, undefined, {
             externalIds: value?.externalIds,
             isAnime: mode === "anime" || value?.isAnime === true,
           });
@@ -969,14 +969,11 @@ export function BrowseShell<T>({
   // ── Home ─────────────────────────────────────────────────────────────────
   // An empty search box with nothing loaded. Its cards come from local reads,
   // so it is complete before the network has been asked for anything.
-  const [homeOpenedAt] = useState(() => Date.now());
+  const [openedAt] = useState(() => Date.now());
   const shelves = useMemo(
     () =>
-      buildHomeShelves(activeIdleContext, {
-        offline: offlineMode.active,
-        nowMs: homeOpenedAt,
-      }),
-    [activeIdleContext, offlineMode.active, homeOpenedAt],
+      buildHomeShelves(activeIdleContext, { offline: offlineMode.active, nowMs: openedAt, mode }),
+    [activeIdleContext, offlineMode.active, openedAt, mode],
   );
   const homeAt = clampHomePosition(shelves, homePosition);
   const onHome =

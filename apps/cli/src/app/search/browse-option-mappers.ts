@@ -25,9 +25,9 @@ import type { FollowedTitlePreference, HistoryProgress } from "@kunai/storage";
  * so they could drift apart on the same result.
  */
 const YOUTUBE_LIVE_LABELS = {
-  live: "\u25cf LIVE",
-  upcoming: "Upcoming",
-  post_live: "Was Live",
+  live: "live now",
+  upcoming: "not started yet",
+  post_live: "was live",
 } as const;
 
 function youtubeLiveLabel(status: YouTubeLiveStatus | undefined): string | undefined {
@@ -86,7 +86,10 @@ function youtubePreviewFacts(result: SearchResult, contentLabel: string): ShellP
  */
 function countLabel(result: SearchResult, isYoutubeResult: boolean): string | undefined {
   const count = result.episodeCount;
-  if (count === undefined) return undefined;
+  // YouTube sends -1 for an endless mix.
+  // It does not count a channel's videos at all, and says 0.
+  if (count === undefined || count < 0) return undefined;
+  if (count === 0 && result.resultKind === "channel") return undefined;
   if (result.type === "movie" && !isYoutubeResult) return undefined;
   const collection = result.resultKind === "channel" || result.resultKind === "playlist";
   if (collection) return count === 1 ? "1 video" : `${count} videos`;
@@ -205,10 +208,15 @@ export function toBrowseResultOption(
   const meta = [
     contentLabel,
     isYoutubeResult ? undefined : result.year || undefined,
-    formatDurationSeconds(result.durationSeconds),
-    result.channelTitle,
-    formatViewCount(result.viewCount),
+    // Whose it is, then how long and how old. A broadcast
+    // has no length yet, and a zero is a number nobody sent.
+    result.channelTitle === result.title ? undefined : result.channelTitle,
     youtubeLiveLabel(result.liveStatus),
+    result.durationSeconds ? formatDurationSeconds(result.durationSeconds) : undefined,
+    isYoutubeResult && result.liveStatus !== "live"
+      ? formatRelativeTime(result.publishedAt)
+      : undefined,
+    result.viewCount ? formatViewCount(result.viewCount) : undefined,
     countLabel(result, isYoutubeResult),
     formatAnimeAvailability(result),
     formatRating(result.rating),
@@ -301,7 +309,7 @@ export function toBrowseResultOption(
     ],
     previewImageUrl: posterUrl,
     previewRating: formatRating(result.rating),
-    previewBody: overview || "No overview available yet.",
+    previewBody: overview,
     previewNote:
       isYoutubeResult && result.liveStatus === "upcoming"
         ? "This YouTube premiere has not started yet."
