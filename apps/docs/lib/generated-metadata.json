@@ -9,6 +9,9 @@
     "movy",
     "vidbolt",
     "filesun",
+    "cineruv",
+    "vidly",
+    "modiplay",
     "hianime",
     "miruro",
     "animegg",
@@ -105,6 +108,50 @@
       "notes": [
         "Atlantic title/year lookup; TV coordinates are 1-based.",
         "Only the FileSuN embed is verified and resolved; direct HLS with captions.",
+        "Local HTTP only: no browser, credentials, or relay."
+      ]
+    },
+    {
+      "id": "cineruv",
+      "displayName": "Cineruv",
+      "description": "Movies and series through Cineruv's multi-source API (CineJoy, VidZee, VidNest)",
+      "domain": "cineruv.website",
+      "recommended": false,
+      "mediaKinds": ["movie", "series"],
+      "capabilities": ["source-resolve", "subtitle-resolve", "multi-source", "quality-ranked"],
+      "notes": [
+        "Unencrypted TMDB-addressed JSON API: GET api.cineruv.website/api/stream.",
+        "Filters out vidrock-* lanes so it stays independent of Kunai's existing VidRock provider.",
+        "Ships CineJoy Ultra/Polaris, VidZee, and VidNest HLS streams with soft VTT subtitles.",
+        "Local HTTP only: no browser, credentials, or relay."
+      ]
+    },
+    {
+      "id": "vidly",
+      "displayName": "Vidly",
+      "description": "Movies and series through Vidly's independent multi-server API",
+      "domain": "vidly.pro",
+      "recommended": false,
+      "mediaKinds": ["movie", "series"],
+      "capabilities": ["source-resolve", "subtitle-resolve", "multi-source", "quality-ranked"],
+      "notes": [
+        "Fetches the public SSR token from vidly.pro/{movie|tv}/... and queries /api/sources.",
+        "Decodes the v1. stream-cipher response locally with no browser, credentials, or WebCrypto.",
+        "Queries only independent lanes (flux, citadel, ember, zephyr, nimbus), skipping orbit/prism duplicates.",
+        "Local HTTP only: no browser, credentials, or relay."
+      ]
+    },
+    {
+      "id": "modiplay",
+      "displayName": "Modiplay",
+      "description": "Movies and series through Modiplay's vsembed dual-audio HLS backend",
+      "domain": "rozgarlelo.modiplay.xyz",
+      "recommended": false,
+      "mediaKinds": ["movie", "series"],
+      "capabilities": ["source-resolve", "quality-ranked"],
+      "notes": [
+        "TMDB-addressed embed lookup on rozgarlelo.modiplay.xyz resolving the vsembed slot.",
+        "Serves multi-quality fMP4 HLS playlists (often Hindi and English dual audio) with .txt/.woff2 names.",
         "Local HTTP only: no browser, credentials, or relay."
       ]
     },

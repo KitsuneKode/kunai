@@ -58,6 +58,9 @@ const MOVIE_PROVIDER_IDS = [
   "vidrock",
   "vidbolt",
   "filesun",
+  "cineruv",
+  "vidly",
+  "modiplay",
 ] as const;
 const ANIME_PROVIDER_IDS = [
   "hianime",

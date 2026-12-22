@@ -53,6 +53,27 @@ export const MPV_PLAYBACK_FIXTURES = new Map<string, MpvFixture>([
     },
   ],
   [
+    "cineruv",
+    {
+      title: { id: "550", type: "movie", name: "Fight Club", year: "1999" },
+      mode: "series",
+    },
+  ],
+  [
+    "vidly",
+    {
+      title: { id: "550", type: "movie", name: "Fight Club", year: "1999" },
+      mode: "series",
+    },
+  ],
+  [
+    "modiplay",
+    {
+      title: { id: "550", type: "movie", name: "Fight Club", year: "1999" },
+      mode: "series",
+    },
+  ],
+  [
     "hianime",
     {
       title: { id: "naruto-1335", type: "series", name: "Naruto", isAnime: true },

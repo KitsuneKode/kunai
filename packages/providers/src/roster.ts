@@ -52,6 +52,21 @@ export const PROVIDER_ROSTER = [
     load: async () => (await import("./filesun/direct")).filesunProviderModule,
   },
   {
+    id: "cineruv",
+    lane: "series",
+    load: async () => (await import("./cineruv/direct")).cineruvProviderModule,
+  },
+  {
+    id: "vidly",
+    lane: "series",
+    load: async () => (await import("./vidly/direct")).vidlyProviderModule,
+  },
+  {
+    id: "modiplay",
+    lane: "series",
+    load: async () => (await import("./modiplay/direct")).modiplayProviderModule,
+  },
+  {
     id: "hianime",
     lane: "anime",
     load: async () => (await import("./hianime/direct")).hianimeProviderModule,

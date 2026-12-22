@@ -25,6 +25,18 @@ const config = {
     mode: "series" as const,
     title: { id: "550", type: "movie" as const, name: "Fight Club", year: "1999" },
   },
+  cineruv: {
+    mode: "series" as const,
+    title: { id: "550", type: "movie" as const, name: "Fight Club", year: "1999" },
+  },
+  vidly: {
+    mode: "series" as const,
+    title: { id: "550", type: "movie" as const, name: "Fight Club", year: "1999" },
+  },
+  modiplay: {
+    mode: "series" as const,
+    title: { id: "550", type: "movie" as const, name: "Fight Club", year: "1999" },
+  },
   anilight: {
     mode: "anime" as const,
     title: {
@@ -80,7 +92,8 @@ if (!config) {
     JSON.stringify({
       ok: false,
       stage: "argv",
-      reason: "expected vidbolt|filesun|anilight|animeonsen|anidap|animeparadise|anizone",
+      reason:
+        "expected vidbolt|filesun|cineruv|vidly|modiplay|anilight|animeonsen|anidap|animeparadise|anizone",
     }),
   );
   process.exit(1);
