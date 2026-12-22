@@ -83,7 +83,7 @@ describe("type scale", () => {
       "docs-chrome.css",
       "typography.css",
       "fox.css",
-      "timeline.css",
+      "stage.css",
     ]
       .map((file) => fs.readFileSync(path.join(STYLES, file), "utf-8"))
       .join("\n");

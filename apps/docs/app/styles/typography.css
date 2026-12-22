@@ -1,17 +1,7 @@
-/* Typography hierarchy — Outfit body, Cormorant display, JetBrains Mono data */
-
-.kunai-type-display {
-  font-family: var(--font-serif), Georgia, serif;
-  font-size: var(--kunai-text-display);
-  line-height: var(--kunai-leading-tight);
-  font-weight: var(--kunai-weight-display);
-  letter-spacing: -0.03em;
-  text-wrap: balance;
-  color: var(--color-fd-foreground);
-}
+/* Type roles: Dela Gothic One for headings, Zen Kaku Gothic New to read, Geist Mono for code */
 
 .kunai-type-title {
-  font-family: var(--font-serif), Georgia, serif;
+  font-family: var(--font-display), var(--font-sans), sans-serif;
   font-size: var(--kunai-text-title);
   line-height: 1.12;
   font-weight: var(--kunai-weight-regular);
@@ -37,26 +27,18 @@
 
 .kunai-type-caption {
   font-size: var(--kunai-text-caption);
-  letter-spacing: var(--kunai-tracking-eyebrow);
-  text-transform: uppercase;
   font-weight: var(--kunai-weight-semibold);
   color: color-mix(in oklab, var(--kunai-accent) 88%, var(--color-fd-foreground));
-}
-
-.kunai-type-mono {
-  font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: var(--kunai-text-code);
-  font-variant-numeric: tabular-nums;
 }
 
 .kunai-display-title {
   margin: 0.5rem 0 0;
   max-width: 20ch;
-  font-family: var(--font-serif), Georgia, serif;
+  font-family: var(--font-display), var(--font-sans), sans-serif;
   font-size: var(--kunai-text-display);
   line-height: var(--kunai-leading-tight);
   font-weight: var(--kunai-weight-display);
-  letter-spacing: -0.03em;
+  letter-spacing: -0.01em;
   text-wrap: balance;
   color: var(--color-fd-foreground);
 }
@@ -65,51 +47,5 @@
   margin: 0;
   font-size: var(--kunai-text-caption);
   font-weight: var(--kunai-weight-semibold);
-  letter-spacing: var(--kunai-tracking-eyebrow);
-  text-transform: uppercase;
   color: var(--kunai-accent);
-}
-
-.kunai-meta-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  border-radius: var(--kunai-radius-pill);
-  border: 1px solid var(--kunai-line);
-  background: color-mix(in oklab, var(--kunai-surface) 72%, transparent);
-  padding: 0.35rem 0.75rem;
-  font-size: var(--kunai-text-caption);
-  font-weight: var(--kunai-weight-semibold);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: color-mix(in oklab, var(--kunai-accent) 80%, var(--color-fd-foreground));
-  box-shadow: var(--kunai-shadow-sm);
-}
-
-.kunai-body-muted {
-  color: var(--color-fd-muted-foreground);
-}
-
-.kunai-text-accent {
-  color: var(--kunai-accent);
-}
-
-.kunai-text-ok {
-  color: var(--kunai-ok);
-}
-
-/* Single plane around the home terminal — no separate ASCII card */
-.kunai-hero-terminal-plane {
-  border: 1px solid var(--kunai-line);
-  border-radius: var(--kunai-radius-outer);
-  background: color-mix(in oklab, var(--kunai-surface) 88%, transparent);
-  box-shadow: var(--kunai-shadow-sm);
-  overflow: hidden;
-}
-
-.kunai-hero-terminal-plane .kunai-terminal-stage {
-  border: none;
-  border-radius: 0;
-  box-shadow: none;
-  background: transparent;
 }

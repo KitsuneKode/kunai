@@ -1,26 +1,25 @@
 :root {
-  /* Ember Dusk — synced from packages/design/src/tokens.ts, except --color-fd-muted-foreground.
-     The terminal's `muted` was lifted to #bcafbe for legibility, but this variable also drives the
-     chart "residual" de-emphasis gray in charts.css, which must stay quieter than the series. */
-  --color-fd-background: #100b0f;
-  --color-fd-foreground: #f6eff4;
+  /* The lantern sea at night. The accent and the status colours are the terminal's own, from
+     packages/design/src/tokens.ts; the surfaces belong to this site. */
+  --color-fd-background: #090a2a;
+  --color-fd-foreground: #fff1d6;
   --color-fd-primary: #ff8fb0;
-  --color-fd-primary-foreground: #100b0f;
-  --color-fd-border: color-mix(in oklab, #473b51 70%, transparent);
-  --color-fd-muted: #1c1620;
-  --color-fd-muted-foreground: #beb1c0;
-  --color-fd-accent: #2a2030;
-  --color-fd-accent-foreground: #f6eff4;
-  --color-fd-popover: #1c1620;
-  --color-fd-popover-foreground: #f6eff4;
-  --color-fd-card: #1c1620;
-  --color-fd-card-foreground: #f6eff4;
-  --color-fd-secondary: #281f2e;
-  --color-fd-secondary-foreground: #f6eff4;
+  --color-fd-primary-foreground: #1c0713;
+  --color-fd-border: color-mix(in oklab, #4a4896 62%, transparent);
+  --color-fd-muted: #12133a;
+  --color-fd-muted-foreground: #c3c0dd;
+  --color-fd-accent: #24245a;
+  --color-fd-accent-foreground: #fff1d6;
+  --color-fd-popover: #14153f;
+  --color-fd-popover-foreground: #fff1d6;
+  --color-fd-card: #14153f;
+  --color-fd-card-foreground: #fff1d6;
+  --color-fd-secondary: #1c1d50;
+  --color-fd-secondary-foreground: #fff1d6;
   --color-fd-ring: #ff8fb0;
-  --color-fd-overlay: rgba(8, 5, 9, 0.72);
+  --color-fd-overlay: rgba(4, 5, 24, 0.76);
   /* Border for controls (inputs, outlined buttons, toggles): 3:1 on every surface. */
-  --kunai-line-control: #786782;
+  --kunai-line-control: #7b79c9;
   --fd-layout-width: 92rem;
 
   /* shadcn semantic aliases */
@@ -45,7 +44,7 @@
   --kunai-bg: var(--color-fd-background);
   --kunai-surface: var(--color-fd-card);
   --kunai-surface-strong: var(--color-fd-secondary);
-  --kunai-surface-elevated: #2a2030;
+  --kunai-surface-elevated: #24245a;
   --kunai-line: var(--color-fd-border);
   --kunai-accent: var(--color-fd-primary);
   --kunai-accent-deep: #d85f86;
@@ -56,19 +55,13 @@
   --kunai-danger: #ff5d5d;
   --kunai-info: #5fb6ff;
 
-  /* Ambient mesh */
-  --kunai-mesh-a: color-mix(in oklab, var(--kunai-accent) 7%, transparent);
-  --kunai-mesh-b: color-mix(in oklab, var(--kunai-ok) 5%, transparent);
-  --kunai-mesh-c: color-mix(in oklab, var(--kunai-accent-deep) 6%, transparent);
-
   /* Typography scale */
   --kunai-text-display: clamp(2.35rem, 4.8vw, 3.75rem);
   --kunai-text-title: clamp(1.65rem, 2.8vw, 2.35rem);
   --kunai-text-lead: clamp(1rem, 1.4vw, 1.125rem);
-  --kunai-text-body: 0.9375rem;
+  --kunai-text-body: 1rem;
   /* The smallest text anywhere on the site. Labels, meta and captions stop here:
-     below 12px Outfit and JetBrains Mono lose their counters and the hairlines of
-     the serif disappear. If something will not fit at this size, shorten it. */
+     below 12px the counters close up. If something will not fit at this size, shorten it. */
   --kunai-text-caption: 0.75rem;
   --kunai-text-code: 0.8125rem;
   --kunai-leading-tight: 1.05;
@@ -78,15 +71,12 @@
   /* Weight scale. Four names, and nothing else is written as a number.
      - regular   body copy, code, table cells
      - medium    UI that is acted on: nav, tabs, buttons, labels
-     - semibold  headings below display size, emphasis, active state
-     - display   Cormorant at 28px and up only; it is too thin to read below that
-     Outfit and JetBrains Mono ship as variable fonts, so a weight costs nothing
-     to load. 700 and 900 are retired: at these sizes they read as shouting, not
-     as a further step of hierarchy. */
+     - semibold  emphasis and active state; the sans has no 600, so this is its 700
+     - display   Dela Gothic One, which is drawn in a single very heavy weight */
   --kunai-weight-regular: 400;
   --kunai-weight-medium: 500;
-  --kunai-weight-semibold: 600;
-  --kunai-weight-display: 300;
+  --kunai-weight-semibold: 700;
+  --kunai-weight-display: 400;
 
   /* Surfaces — concentric radii (outer = inner + padding) */
   --kunai-radius-shell: 1.25rem;

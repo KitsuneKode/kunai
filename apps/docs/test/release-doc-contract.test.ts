@@ -71,8 +71,9 @@ describe("0.3.0 public truth contract", () => {
     }
 
     expect(readme).toContain(NATIVE_INSTALL_PS1);
-    expect(readme).toContain("### Install Kunai");
-    expect(readme).toContain("### Install Playback Tools");
+    // Installing comes before the player it needs, and both before anything else.
+    expect(readme.indexOf("### Install\n")).toBeGreaterThan(-1);
+    expect(readme.indexOf("### Get a player\n")).toBeGreaterThan(readme.indexOf("### Install\n"));
 
     // Getting started / QuickStartSteps must not present Bun global as the primary path.
     expect(gettingStarted).toContain(NATIVE_INSTALL_SH);
@@ -93,7 +94,7 @@ describe("0.3.0 public truth contract", () => {
     expect(installDoc).toContain(PRIMARY_UPGRADE);
     // Package-manager update must not be framed as the default primary path.
     expect(installDoc).not.toMatch(/primary (update|upgrade).*(bun update|npm install -g)/i);
-    expect(readme.toLowerCase()).toMatch(/keep it current with `kunai upgrade`/);
+    expect(readme).not.toMatch(/(bun update|npm (install|update)) -g/);
   });
 
   test("binary and npm do not require Bun; bun global does", () => {

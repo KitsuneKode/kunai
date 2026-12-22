@@ -1,26 +1,20 @@
-import { KunaiFoxBanner } from "@/components/brand/kunai-fox-banner";
+import { KunaiFox } from "@/components/brand/kunai-fox";
 import Link from "next/link";
 
 export default function NotFound() {
   return (
-    <main className="mx-auto flex min-h-[70dvh] w-[min(720px,calc(100vw-32px))] flex-col items-start justify-center gap-6 py-16">
-      <KunaiFoxBanner
-        pose="oops"
-        heading="h1"
-        eyebrow="404"
-        title="This page is not in the docs tree."
-      >
-        The route may have moved, or the guide may still be unpublished. Start from the home page or
-        open the documentation hub.
-      </KunaiFoxBanner>
-      <div className="flex flex-wrap gap-3">
-        <Link className="kunai-button kunai-button-primary" href="/">
-          Back to home
-        </Link>
-        <Link className="kunai-button" href="/docs">
-          Documentation
-        </Link>
-      </div>
+    <main className="stage">
+      <section className="stage-in stage-lost">
+        <KunaiFox pose="oops" size={260} animated />
+        <h1>Nothing at this address</h1>
+        <p>The page may have moved. Search with Ctrl+K, or start again from home.</p>
+        <div>
+          <Link className="stage-button" href="/">
+            Kunai home
+          </Link>
+          <Link href="/docs">Read the docs</Link>
+        </div>
+      </section>
     </main>
   );
 }

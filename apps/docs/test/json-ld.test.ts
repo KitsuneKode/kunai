@@ -1,11 +1,8 @@
 import { describe, expect, test } from "bun:test";
 
 import { Children, isValidElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 
-import HomePageShell from "../app/(home)/home-page-shell";
 import HomePage from "../app/(home)/page";
-import { HeroProofRow } from "../components/home/hero-proof-row";
 import { softwareApplicationJsonLd } from "../lib/json-ld";
 import { buildPageMetadata, docsOgImagePath } from "../lib/page-metadata";
 import { latestReleaseNotesArtifact } from "../lib/release-notes";
@@ -72,27 +69,6 @@ describe("softwareApplicationJsonLd", () => {
     expect(application).toBeDefined();
     expect(application?.downloadUrl).toBe("https://github.com/KitsuneKode/kunai/releases/latest");
     expect(application?.softwareVersion).toBe(latestReleaseNotesArtifact()?.version);
-    const homeShell = blocks.find((block) => isValidElement(block) && block.type === HomePageShell);
-    if (!isValidElement<{ publishedVersion?: string }>(homeShell)) {
-      throw new Error("Home page has no rendered shell");
-    }
-    expect(homeShell.props.publishedVersion).toBe(latestReleaseNotesArtifact()?.version);
-  });
-});
-
-describe("published version in the hero", () => {
-  test("shows the known public version", () => {
-    const html = renderToStaticMarkup(
-      HeroProofRow({ publishedVersion: "1.2.3", providerCount: 11 }),
-    );
-    expect(html).toContain(">1.2.3<");
-    expect(html).not.toContain(">Release notes<");
-  });
-
-  test("links to release notes when no published version is known", () => {
-    const html = renderToStaticMarkup(HeroProofRow({ providerCount: 11 }));
-    expect(html).toContain(">Release notes<");
-    expect(html).not.toContain("undefined");
   });
 });
 

@@ -1,18 +1,11 @@
-import { KunaiSocialCard } from "@/lib/brand/social-card";
+import { SOCIAL_SIZE, socialCard } from "@/lib/brand/social-card";
 import { splitHeadline } from "@/lib/brand/split-headline";
-import generatedMascot from "@/lib/generated-mascot.json";
-import { catalogFor, positionFor, titleFor } from "@/lib/share-presentation";
+import { positionFor, startFor, titleFor } from "@/lib/share-presentation";
 import { decodePlaybackTargetWebCode } from "@kunai/types";
-import { ImageResponse } from "next/og";
 
-export const alt = "A title shared with Kunai, watched over by Kanna";
-export const size = { width: 1200, height: 630 };
+export const alt = "A title shared with Kunai";
+export const size = SOCIAL_SIZE;
 export const contentType = "image/png";
-
-// Inlined at build time, same as the root card — see `app/opengraph-image.tsx`
-// for why this cannot read the PNG from disk here.
-const mascotSrc =
-  generatedMascot.mascotDataUrl.length > 0 ? generatedMascot.mascotDataUrl : undefined;
 
 /**
  * The card a person actually sees when a share link is pasted into WhatsApp,
@@ -35,31 +28,15 @@ export default async function ShareOpenGraphImage({
   const shared = decodePlaybackTargetWebCode(code);
 
   if (!shared) {
-    return new ImageResponse(
-      <KunaiSocialCard
-        eyebrow="KUNAI"
-        headline={["Shared link", "not readable"]}
-        subline="Kunai never guesses a title from a damaged code."
-        command="kunai --open <link>"
-        footer="share · kunai"
-        mascotSrc={mascotSrc}
-      />,
-      { ...size },
-    );
+    return socialCard({
+      headline: ["This link", "is incomplete"],
+      line: "Ask for the whole link again.",
+    });
   }
 
-  const title = titleFor(shared.ref);
-
-  return new ImageResponse(
-    <KunaiSocialCard
-      eyebrow="SHARED WITH KUNAI"
-      headline={splitHeadline(title, "Shared with Kunai")}
-      subline={`${positionFor(shared.ref)} · ${catalogFor(shared.ref)}`}
-      command="kunai --open <link>"
-      footer="share · kunai"
-      kind={shared.ref.kind}
-      mascotSrc={mascotSrc}
-    />,
-    { ...size },
-  );
+  const { ref } = shared;
+  return socialCard({
+    headline: splitHeadline(titleFor(ref), "Shared with Kunai"),
+    line: [positionFor(ref), startFor(ref)].filter(Boolean).join(", "),
+  });
 }

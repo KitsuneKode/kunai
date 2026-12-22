@@ -16,23 +16,26 @@ export function titleFor(ref: PlaybackTargetRef): string {
   return ref.anchor.query;
 }
 
-/** Which catalog anchored this share, or that it will fall back to search. */
-export function catalogFor(ref: PlaybackTargetRef): string {
-  return ref.anchor.by === "catalog"
-    ? `${ref.anchor.ns.toUpperCase()} · ${ref.anchor.id}`
-    : "Search fallback";
-}
-
 /** Where in the work the share points — season/episode, absolute episode, or the kind. */
 export function positionFor(ref: PlaybackTargetRef): string {
   if (ref.season !== undefined && ref.episode !== undefined) {
     return `Season ${ref.season} · Episode ${ref.episode}`;
   }
   if (ref.absoluteEpisode !== undefined) return `Episode ${ref.absoluteEpisode}`;
-  return ref.kind === "movie" ? "Movie" : ref.kind === "video" ? "Video" : "Series";
+  return ref.kind === "movie" ? "Film" : ref.kind === "video" ? "Video" : "Series";
 }
 
-/** First character of the title, for the artwork placeholder. */
-export function initialFor(title: string): string {
-  return Array.from(title.trim())[0]?.toUpperCase() ?? "K";
+/**
+ * The second the link opens at, or nothing when it does not name one.
+ *
+ * Zero is named on purpose: such a link starts over, where a link without a
+ * time picks up from the reader's own history.
+ */
+export function startFor(ref: PlaybackTargetRef): string | null {
+  if (ref.startSeconds === undefined) return null;
+  const seconds = Math.floor(ref.startSeconds);
+  if (seconds <= 0) return "from the start";
+  const pad = (value: number) => String(value).padStart(2, "0");
+  const [h, m, s] = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60];
+  return `from ${h > 0 ? `${h}:${pad(m)}` : m}:${pad(s)}`;
 }

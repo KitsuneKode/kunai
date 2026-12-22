@@ -17,10 +17,8 @@ export function RelatedDocLinks({ group, currentHref, limit = 5 }: RelatedDocLin
   }
 
   return (
-    <nav aria-label="Related guides" className="not-prose border-fd-border mt-10 border-t pt-6">
-      <p className="text-fd-muted-foreground mb-3 text-xs font-medium tracking-wide uppercase">
-        Related guides
-      </p>
+    <nav aria-label="Related guides" className="not-prose mt-14">
+      <p className="text-fd-muted-foreground mb-3 text-sm font-semibold">Related guides</p>
       <ul className="grid gap-2 sm:grid-cols-2">
         {related.map((entry) => (
           <li key={entry.href}>
@@ -30,7 +28,7 @@ export function RelatedDocLinks({ group, currentHref, limit = 5 }: RelatedDocLin
             >
               {entry.title}
             </Link>
-            <p className="text-fd-muted-foreground mt-0.5 text-xs leading-relaxed">
+            <p className="text-fd-muted-foreground mt-0.5 text-sm leading-relaxed">
               {entry.description}
             </p>
           </li>

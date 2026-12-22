@@ -1,21 +1,12 @@
-import { KunaiSocialCard } from "@/lib/brand/social-card";
+import { socialCard } from "@/lib/brand/social-card";
 import { clipLine, splitHeadline } from "@/lib/brand/split-headline";
-import generatedMascot from "@/lib/generated-mascot.json";
 import { source } from "@/lib/source";
-import { ImageResponse } from "next/og";
 
 export const dynamic = "force-static";
 export const dynamicParams = false;
 
-const SIZE = { width: 1200, height: 630 } as const;
-
-// Inlined at build time, same as the root card: see `app/opengraph-image.tsx`
-// for why this cannot read the PNG from disk here.
-const mascotSrc =
-  generatedMascot.mascotDataUrl.length > 0 ? generatedMascot.mascotDataUrl : undefined;
-
-/** Characters the card's one-line subline fits before it would wrap. */
-const SUBLINE_BUDGET = 96;
+/** Characters that fit under the headline on two lines. */
+const LINE_BUDGET = 96;
 
 /** One card per docs page, generated at build time from the same list the pages use. */
 export function generateStaticParams() {
@@ -25,8 +16,8 @@ export function generateStaticParams() {
 /**
  * The card shown when a docs page is pasted into Slack, Discord or X.
  *
- * It names the page. The site-wide card said "Terminal-first playback guides"
- * under every link, so a share of "Troubleshooting" and a share of "CLI
+ * It names the page. The site-wide card said the same thing under every link,
+ * so a share of "Troubleshooting" and a share of "CLI
  * reference" were indistinguishable in a chat. The title and description come
  * from the same frontmatter the page renders, so there is no second copy to
  * keep in step.
@@ -45,19 +36,10 @@ export async function GET(
 ) {
   const page = source.getPage((await params).slug);
 
-  return new ImageResponse(
-    <KunaiSocialCard
-      eyebrow="KUNAI DOCS"
-      headline={splitHeadline(page?.data.title ?? "", "Kunai docs")}
-      subline={
-        page?.data.description
-          ? clipLine(page.data.description, SUBLINE_BUDGET)
-          : "Search, resolve streams, mpv handoff, clean recovery"
-      }
-      command='kunai -S "Your title"'
-      footer="docs · kunai"
-      mascotSrc={mascotSrc}
-    />,
-    { ...SIZE },
-  );
+  return socialCard({
+    headline: splitHeadline(page?.data.title ?? "", "Kunai docs"),
+    line: page?.data.description
+      ? clipLine(page.data.description, LINE_BUDGET)
+      : "How to install and use Kunai.",
+  });
 }

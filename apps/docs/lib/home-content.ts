@@ -1,116 +1,107 @@
 import { codeMetadata } from "./code-metadata";
-import { CANONICAL_INSTALL, CANONICAL_SETUP } from "./install-commands";
-
-export type HomeLink = {
-  readonly title: string;
-  readonly href: string;
-  readonly description: string;
-};
-
-export type HomeSection = {
-  readonly title: string;
-  readonly eyebrow: string;
-  readonly description: string;
-  readonly items: readonly HomeLink[];
-};
-
-export type HomeFlowStep = {
-  readonly title: string;
-  readonly description: string;
-};
+import { CANONICAL_INSTALL, NATIVE_INSTALL_PS1 } from "./install-commands";
 
 /**
- * The four content types. Movies and series share one of three search modes.
+ * Every word on the home page, in the order it is read.
  *
- * These live in the server-rendered hero on purpose. The terminal simulator is
- * the only other place on this page that names what Kunai plays, and it is
- * loaded with `ssr: false` after an interaction — so before this row existed,
- * neither a crawler nor a visitor skimming for two seconds could learn that
- * Kunai plays anime at all.
+ * The page sells one action, copying the install command, so a line earns its
+ * place by helping someone decide that. Numbers and names come from code
+ * metadata, never from memory.
  */
-export const homeKinds = ["Anime", "Series", "Movies", "YouTube"] as const;
+
+/** Films and shows share one search mode; the page still names all four kinds. */
+export const homeKinds = [
+  {
+    title: "Anime",
+    line: "Sub or dub. Openings are skipped when timings exist.",
+    art: "moth",
+  },
+  { title: "Series", line: "Opens where you stopped, then lines up the next.", art: "bus" },
+  { title: "Films", line: "Pick the quality, audio and subtitles.", art: "salt" },
+  { title: "YouTube", line: "Videos, Shorts and playlists.", art: "bridge" },
+] as const;
 
 export const homeHero = {
-  title: "Watch anime, movies, series and YouTube from your terminal.",
+  title: "Type a title, watch it in mpv",
   description:
-    "No browser tabs, popups, or pre-roll ads. Search, choose a source, and play straight in mpv — with subtitles, resume, offline downloads, and automatic recovery in one keyboard-driven session.",
-  kinds: homeKinds,
-  /** Earns its place by teaching a real hotkey rather than labelling the row. */
-  kindsHint: { key: "Tab", label: "switches search mode" },
-  installCommands: [CANONICAL_INSTALL, CANONICAL_SETUP],
-  primaryCta: {
-    label: "Get started",
-    href: "/docs/users/getting-started",
-  },
-  secondaryCta: {
-    label: "See what it can do",
-    href: "/docs/users/what-you-can-do",
-  },
+    "Kunai finds anime, films, series and YouTube on third-party sites, and checks the stream plays before it opens.",
+  installCommands: { unix: CANONICAL_INSTALL, windows: NATIVE_INSTALL_PS1 },
+  fine: "Free and open source. Plays in mpv or VLC.",
 } as const;
 
-const providerCount = codeMetadata.providerIds.length;
+export const homeRecording = {
+  title: "This is a terminal. Your browser stays closed.",
+  credit: "Recorded in Kitty. Waits are trimmed. Films by Blender Studio, CC BY.",
+} as const;
 
-export const homeHighlights = [
-  {
-    label: "Three search modes",
-    detail:
-      "Movies and TV series share series mode. Tab switches between series, anime and YouTube; /series, /anime and /youtube open one directly.",
-  },
-  {
-    label: "Direct providers",
-    detail: `${providerCount} provider modules resolve streams on your machine. Each source can offer different quality, audio and subtitle choices.`,
-  },
-  {
-    label: "Continue watching",
-    detail:
-      "History, calendar, recommendations, and offline downloads stay one command away after playback ends.",
-  },
-  {
-    label: "Recovery built in",
-    detail:
-      "Recover, recompute, and fallback each handle a different stall, with diagnostics that stay redacted by default.",
-  },
-] as const;
+/** Real source names, so the race on the page is between sources Kunai ships. */
+export function raceSources(count = 4): readonly string[] {
+  // The order Kunai tries films and series in, from the shipped defaults.
+  const names = new Map<string, string>(
+    codeMetadata.providers.map((provider) => [provider.id, provider.displayName]),
+  );
+  return codeMetadata.providerDefaults.series.order
+    .slice(0, count)
+    .map((id) => names.get(id) ?? id);
+}
 
-export const homeFlow: readonly HomeFlowStep[] = [
-  {
-    title: "Search or continue",
-    description:
-      "Find an episode, a film or a YouTube video, or pick up where you left off from history, the release calendar or your offline library.",
-  },
-  {
-    title: "Resolve locally",
-    description:
-      "Kunai asks a provider for a stream it already serves and probes the candidate before handing its URL to mpv.",
-  },
-  {
-    title: "Play in mpv",
-    description:
-      "The shell supervises playback, resume offers, auto-skip, and post-play routing when the session ends or stalls.",
-  },
-] as const;
+export const homeRace = {
+  title: "Sources race. The first that plays wins.",
+  line: "More than ten sources. If one is down or stalls, Kunai moves to the next.",
+} as const;
 
-export const homeStartCards: readonly HomeLink[] = [
+export const homeShare = {
+  title: "Send someone this exact moment",
+  line: "Press Ctrl+Shift+S while you watch. The link opens at that second.",
+} as const;
+
+export const homeOffline = {
+  title: "Download now, watch on the train",
+  line: "Downloads run in the background and play with no connection.",
+} as const;
+
+export const homeTerminals = {
+  title: "Works in any terminal, shines in Kitty and Ghostty",
+  line: "Arrow keys, mouse or touchpad. Kunai uses the best pictures your terminal can draw.",
+} as const;
+
+export type HomeQuestion = {
+  readonly question: string;
+  readonly answer: string;
+  readonly link: { readonly label: string; readonly href: string };
+};
+
+export const homeQuestions: readonly HomeQuestion[] = [
   {
-    title: "Getting started",
-    href: "/docs/users/getting-started",
-    description: "Install Kunai and mpv, run setup, and launch your first playback session.",
+    question: "What does the installer do?",
+    answer:
+      "It checks the download against its checksum and puts one program in ~/.local/bin. It refuses to run as root.",
+    link: { label: "Read the script", href: "/install.sh" },
   },
   {
-    title: "What you can do",
-    href: "/docs/users/what-you-can-do",
-    description: "See the daily shell workflows for search, playback, downloads, and recovery.",
+    question: "What do I need?",
+    answer:
+      "Linux, macOS or Windows, and mpv or VLC. YouTube and downloads also need yt-dlp. Android in Termux is experimental.",
+    link: { label: "See supported platforms", href: "/docs/users/platforms" },
   },
   {
-    title: "Troubleshooting",
-    href: "/docs/users/troubleshooting",
-    description:
-      "Fix stalled streams, provider failures, and setup issues with symptom-first steps.",
+    question: "What does it send about me?",
+    answer:
+      "Usage counting is off unless you say yes, and never includes titles, searches or sources. History stays on your machine. Searches and streams still reach the sites that serve them.",
+    link: { label: "Read about privacy", href: "/privacy" },
   },
   {
-    title: "CLI reference",
-    href: "/docs/users/cli-reference",
-    description:
-      "Browse the full command list, launch flags, and provider tables synced from the CLI.",
+    question: "What does it cost?",
+    answer:
+      "Nothing. Every feature is free for everyone, and sponsors help keep the sources working.",
+    link: { label: "Support Kunai", href: "/support" },
   },
-] as const;
+  {
+    question: "How do I remove it?",
+    answer:
+      "Run kunai uninstall. Add --purge to also delete settings, history and the default downloads folder.",
+    link: { label: "Install and update guide", href: "/docs/users/install-and-update" },
+  },
+];
+
+export const homeEnd = { title: "Pick something to watch tonight" } as const;

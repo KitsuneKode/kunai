@@ -42,22 +42,22 @@ export type SupportWay = {
 export function supportWays(): readonly SupportWay[] {
   return [
     {
-      title: "Report a provider that broke",
-      body: "A provider that stops resolving is the most useful thing to hear about. Say which one and what you saw.",
+      title: "Report a broken source",
+      body: "Say which one and what you saw. It is the most useful thing you can send.",
       href: docsGithubIssueTemplateUrl("provider_issue.yml"),
-      cta: "Report a provider issue",
+      cta: "Open a report",
       external: true,
     },
     {
       title: "Star the repository",
-      body: "It is the cheapest signal that Kunai is worth keeping alive, and it helps other people find it.",
+      body: "It helps other people find Kunai.",
       href: docsGithubRepoUrl(),
       cta: "Star on GitHub",
       external: true,
     },
     {
-      title: "Improve the docs or the code",
-      body: "Fixes to a guide, a clearer error message or a provider adapter are all welcome.",
+      title: "Fix something",
+      body: "A guide, an unclear message or a source. Small changes are welcome.",
       href: "/docs/developer/contribute",
       cta: "Read the contributor guide",
       external: false,
@@ -68,21 +68,21 @@ export function supportWays(): readonly SupportWay[] {
 /** What sponsorship pays for, stated as work rather than as a target. */
 export const SPONSOR_FUNDS = [
   {
-    title: "Keeping providers working",
-    body: "Providers change their keys and layouts regularly. Keeping up takes time every few weeks.",
+    title: "Keeping sources working",
+    body: "Streaming sites change their keys and layouts often. Someone has to notice and fix it.",
   },
   {
-    title: "The public usage pulse",
-    body: "The small server behind the opt-in analytics page, which publishes counts and nothing else.",
+    title: "A small server",
+    body: "It counts the people who opted in to usage counting, and nothing else.",
   },
   {
-    title: "Making the docs and the shell better",
-    body: "Time for the unglamorous work: testing on three platforms, writing things down, fixing papercuts.",
+    title: "Testing and guides",
+    body: "Kunai runs on Linux, macOS and Windows, so changes are tested on all three.",
   },
 ] as const;
 
 /** What it does not buy. Said plainly because the absence is the promise. */
 export const SPONSOR_PROMISES = [
-  "There is no paid tier. Every feature is free for everyone.",
+  "Every feature stays free for everyone. There is no paid tier.",
   "Sponsoring collects nothing about you beyond what GitHub already holds.",
 ] as const;

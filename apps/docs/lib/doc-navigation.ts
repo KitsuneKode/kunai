@@ -1,6 +1,6 @@
 /**
  * Single source of truth for documentation navigation cards.
- * Consumed by doc-hub.ts, home-content.ts, and drift tests.
+ * Consumed by doc-hub.ts and drift tests.
  */
 
 export type DocNavGroup =
@@ -12,7 +12,7 @@ export type DocNavGroup =
   | "reference"
   | "overview";
 
-export type DocNavSurface = "home" | "hub" | "sidebar";
+export type DocNavSurface = "hub" | "sidebar";
 
 export type DocNavEntry = {
   readonly title: string;
@@ -43,51 +43,50 @@ export const docNavEntries: readonly DocNavEntry[] = [
   {
     title: "CLI Reference",
     href: "/docs/users/cli-reference",
-    description: "Launch flags, provider registry, and command tables synced from the running CLI.",
+    description: "Every flag and command.",
     group: "reference",
-    surfaces: ["hub", "home"],
+    surfaces: ["hub"],
   },
   {
     title: "Getting started",
     href: "/docs/users/getting-started",
-    description: "The fastest honest path from zero to a first successful playback session.",
+    description: "Install Kunai and watch your first title.",
     group: "setup",
-    surfaces: ["hub", "home"],
+    surfaces: ["hub"],
   },
   {
     title: "What you can do",
     href: "/docs/users/what-you-can-do",
-    description:
-      "Concrete scenarios: search, play, recover, continue, discover, and export diagnostics.",
+    description: "Everything Kunai does, by task.",
     group: "daily",
-    surfaces: ["hub", "home"],
+    surfaces: ["hub"],
   },
   // Setup
   {
     title: "Install and Update",
     href: "/docs/users/install-and-update",
-    description: "Global package, source checkout, installer script, and manual update checks.",
+    description: "Every way to install, update, roll back and remove.",
     group: "setup",
     surfaces: ["hub"],
   },
   {
     title: "Platforms",
     href: "/docs/users/platforms",
-    description: "Linux, macOS, Windows, and source-checkout notes with optional tool guidance.",
+    description: "Notes for Linux, macOS, Windows, WSL and Termux.",
     group: "setup",
-    surfaces: ["hub", "home"],
+    surfaces: ["hub"],
   },
   {
     title: "Customization",
     href: "/docs/users/customization",
-    description: "Config, provider overrides, mpv forwarding, themes, and presence setup.",
+    description: "Settings, sources, mpv options and themes.",
     group: "setup",
     surfaces: ["hub"],
   },
   {
     title: "Supported And Unsupported",
     href: "/docs/users/supported-and-unsupported",
-    description: "What Kunai ships today, what is beta-only, and what is explicitly out of scope.",
+    description: "What works today, and what Kunai will not do.",
     group: "setup",
     surfaces: ["hub"],
   },
@@ -95,185 +94,145 @@ export const docNavEntries: readonly DocNavEntry[] = [
   {
     title: "Share Links",
     href: "/docs/users/share-links",
-    description: "Copy and open catalog-anchored kunai:// links across machines and providers.",
+    description: "Send a title, an episode or an exact second.",
     group: "daily",
-    surfaces: ["hub", "home"],
+    surfaces: ["hub"],
   },
   {
     title: "Feature Tour",
     href: "/docs/users/feature-tour",
-    description: "Capability map with live command and provider tables from the registry.",
+    description: "Tables of every command and source.",
     group: "daily",
-    surfaces: ["hub", "home"],
+    surfaces: ["hub"],
   },
   {
     title: "Commands and Shortcuts",
     href: "/docs/users/commands-and-shortcuts",
-    description: "Palette commands, playback actions, overlays, and reporting shortcuts.",
+    description: "Keys and slash commands.",
     group: "daily",
-    surfaces: ["hub", "home"],
+    surfaces: ["hub"],
   },
   {
     title: "Playback and Recovery",
     href: "/docs/users/playback-and-recovery",
-    description: "Recover, replay, resume, fallback, and what each action actually does.",
+    description: "What to do when a stream stops.",
     group: "daily",
-    surfaces: ["hub", "home"],
+    surfaces: ["hub"],
   },
   {
     title: "Continue Watching",
     href: "/docs/users/continue-watching-and-new-episodes",
-    description: "History continuation, auto-advance, and queue behavior after playback.",
+    description: "Resume, play the next episode, follow a series.",
     group: "daily",
-    surfaces: ["hub", "home"],
+    surfaces: ["hub"],
   },
   {
     title: "Media Selection",
     href: "/docs/users/media-selection",
-    description: "Seasons, episodes, subtitles, qualities, and provider picking in the shell.",
+    description: "Seasons, quality, audio and subtitles.",
     group: "daily",
-    surfaces: ["hub", "home"],
+    surfaces: ["hub"],
   },
   {
     title: "Runtime Feedback",
     href: "/docs/users/runtime-feedback",
-    description: "Loading states, toasts, overlays, and how Kunai explains slow paths.",
+    description: "What the loading and status messages mean.",
     group: "daily",
-    surfaces: ["hub", "home"],
+    surfaces: ["hub"],
   },
   {
     title: "Providers",
     href: "/docs/users/providers",
-    description:
-      "How provider fallback works, what retry means, and what Kunai does not guarantee.",
+    description: "Which sources Kunai uses, and how it switches.",
     group: "daily",
     surfaces: ["hub"],
   },
   {
     title: "Troubleshooting",
     href: "/docs/users/troubleshooting",
-    description: "Symptom-indexed fixes with evidence to collect before filing an issue.",
+    description: "Fixes, sorted by what you see.",
     group: "daily",
-    surfaces: ["hub", "home"],
+    surfaces: ["hub"],
   },
   // Offline
   {
     title: "Downloads and Offline",
     href: "/docs/users/downloads-and-offline",
-    description:
-      "Queue jobs, validate artifacts, and play completed downloads without provider calls.",
+    description: "Save episodes and play them with no connection.",
     group: "offline",
-    surfaces: ["hub", "home"],
+    surfaces: ["hub"],
   },
   // Trust
   {
     title: "Reliability and Privacy",
     href: "/docs/users/reliability-and-privacy",
-    description: "Durable vs disposable data, redacted diagnostics, and recovery posture.",
+    description: "What is stored, where, and how to delete it.",
     group: "trust",
-    surfaces: ["hub", "home"],
+    surfaces: ["hub"],
   },
   {
     title: "Diagnostics and Reporting",
     href: "/docs/users/diagnostics-and-reporting",
-    description: "Inspect runtime state, export bundles, and file issues without leaking URLs.",
+    description: "Save a report that is safe to share.",
     group: "trust",
-    surfaces: ["hub", "home"],
+    surfaces: ["hub"],
   },
   // Developer
   {
     title: "Debugging Workflow",
     href: "/docs/developer/debugging-workflow",
-    description: "Triage playback failures, read traces, and run manual live smokes responsibly.",
+    description: "Find out why playback failed.",
     group: "develop",
-    surfaces: ["hub", "home"],
+    surfaces: ["hub"],
   },
   {
     title: "Contribute",
     href: "/docs/developer/contribute",
-    description: "Fork, test, open PRs, and run live provider checks only when appropriate.",
+    description: "Set up the code, test it and open a pull request.",
     group: "develop",
     surfaces: ["hub"],
   },
   {
     title: "Docs Maintenance",
     href: "/docs/developer/docs-maintenance",
-    description:
-      "Add pages, run drift tests, and ship documentation without coupling CLI releases.",
+    description: "Add a page and keep it in step with the app.",
     group: "develop",
-    surfaces: ["hub", "home"],
+    surfaces: ["hub"],
   },
   {
     title: "Release Checklist",
     href: "/docs/developer/release-checklist",
-    description: "Regenerate codegen metadata and verify the docs gate on each CLI release.",
+    description: "The steps for a release.",
     group: "develop",
     surfaces: ["hub"],
   },
   {
     title: "Glossary",
     href: "/docs/users/glossary",
-    description: "Commands, CLI flags, and feature terms synced from codegen metadata.",
+    description: "What the words in these docs mean.",
     group: "reference",
     surfaces: ["hub"],
   },
   {
     title: "Changelog",
     href: "/releases",
-    description: "Release notes generated from the same artifact used for GitHub releases.",
+    description: "What changed in each version.",
     group: "reference",
     surfaces: ["hub", "sidebar"],
   },
   {
     title: "Feedback",
     href: "/feedback",
-    description: "File bugs, provider issues, and feature requests via GitHub issue templates.",
+    description: "Report a problem or suggest something.",
     group: "reference",
     surfaces: ["hub", "sidebar"],
   },
   {
     title: "Usage analytics",
     href: "/analytics",
-    description: "Public usage pulse, exact ping payload, and opt-in controls.",
+    description: "Public usage counts, and exactly what is sent.",
     group: "reference",
     surfaces: ["hub", "sidebar"],
-  },
-] as const;
-
-export type HomeSectionConfig = {
-  readonly title: string;
-  readonly eyebrow: string;
-  readonly description: string;
-  readonly group: DocNavGroup;
-};
-
-export const homeSectionConfigs: readonly HomeSectionConfig[] = [
-  {
-    title: "Set up",
-    eyebrow: "First run",
-    description: "Install once, check runtime dependencies, then launch playback with guardrails.",
-    group: "setup",
-  },
-  {
-    title: "Watch",
-    eyebrow: "Daily use",
-    description:
-      "Understand how playback, recovery, local downloads, and continuation fit together.",
-    group: "daily",
-  },
-  {
-    title: "Understand",
-    eyebrow: "Know what is happening",
-    description:
-      "Read the shell signals that explain slow providers, buffering, Discord presence, and memory.",
-    group: "trust",
-  },
-  {
-    title: "Build",
-    eyebrow: "For contributors",
-    description:
-      "Keep features documented, tested, and straightforward for contributors to extend.",
-    group: "develop",
   },
 ] as const;
 
@@ -285,93 +244,18 @@ export function entriesForSurface(surface: DocNavSurface): readonly DocNavEntry[
   return docNavEntries.filter((entry) => entry.surfaces?.includes(surface));
 }
 
-export function hubRootCards(): readonly DocNavEntry[] {
-  const rootHrefs = [
-    "/docs/users",
-    "/docs/developer",
-    "/docs/users/cli-reference",
-    "/docs/users/getting-started",
-  ] as const;
-  return docNavEntries.filter((entry) =>
-    rootHrefs.includes(entry.href as (typeof rootHrefs)[number]),
-  );
-}
+const HUB_GROUPS: readonly { readonly id: DocNavGroup; readonly title: string }[] = [
+  { id: "setup", title: "Set up" },
+  { id: "daily", title: "Watch" },
+  { id: "offline", title: "Offline" },
+  { id: "trust", title: "Privacy and reports" },
+  { id: "develop", title: "Work on Kunai" },
+];
 
 export function hubGroups(): readonly {
-  id: DocNavGroup;
-  eyebrow: string;
-  title: string;
-  description: string;
-  items: readonly DocNavEntry[];
+  readonly id: DocNavGroup;
+  readonly title: string;
+  readonly items: readonly DocNavEntry[];
 }[] {
-  const groups: {
-    id: DocNavGroup;
-    eyebrow: string;
-    title: string;
-    description: string;
-    items: DocNavEntry[];
-  }[] = [
-    {
-      id: "setup",
-      eyebrow: "First run",
-      title: "Set up Kunai",
-      description:
-        "Install once, verify Bun and mpv, then learn the launch flags that actually change bootstrap behavior.",
-      items: [],
-    },
-    {
-      id: "daily",
-      eyebrow: "Daily use",
-      title: "Watch and navigate",
-      description:
-        "How search, shell commands, playback handoff, and continuation fit together in one session.",
-      items: [],
-    },
-    {
-      id: "offline",
-      eyebrow: "Local media",
-      title: "Downloads and offline",
-      description:
-        "Separate download-only launch from in-shell queue management; they are not the same entry point.",
-      items: [],
-    },
-    {
-      id: "trust",
-      eyebrow: "Trust",
-      title: "Reliability and privacy",
-      description:
-        "What Kunai stores locally, what stays in cache, and what never belongs in a support bundle.",
-      items: [],
-    },
-    {
-      id: "develop",
-      eyebrow: "Contributors",
-      title: "Work on Kunai safely",
-      description:
-        "Evidence-first debugging, explicit live-provider checks, and docs that stay synced with the CLI.",
-      items: [],
-    },
-  ];
-
-  for (const group of groups) {
-    group.items = docNavEntries.filter((entry) => entry.group === group.id);
-  }
-
-  return groups;
-}
-
-export function homeSectionsFromNav(): readonly {
-  title: string;
-  eyebrow: string;
-  description: string;
-  items: readonly { title: string; href: string; description: string }[];
-}[] {
-  return homeSectionConfigs.map((section) => ({
-    title: section.title,
-    eyebrow: section.eyebrow,
-    description: section.description,
-    items: entriesForGroup(section.group)
-      .filter((entry) => entry.surfaces?.includes("home"))
-      .map(({ title, href, description }) => ({ title, href, description })),
-  }));
+  return HUB_GROUPS.map((group) => ({ ...group, items: entriesForGroup(group.id) }));
 }
