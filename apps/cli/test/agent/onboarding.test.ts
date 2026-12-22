@@ -9,6 +9,8 @@
  */
 import { describe, expect, it } from "bun:test";
 
+import { DEFAULT_CONFIG } from "@kunai/config";
+
 import { K } from "./keys";
 import { startTmuxSession, type TmuxSession } from "./tmux-session";
 
@@ -66,10 +68,12 @@ describe("agent driver · a first session", () => {
       const s = await startTmuxSession({ seed: "fresh", command: "--setup" });
       try {
         await s.waitFor((f) => f.includes("check again"), "the machine check", BOOT_MS);
-        const before = s.inspect().config();
         await s.send(K.esc);
         await s.waitFor((f) => f.includes("like Dune"), "the search field");
-        expect(s.inspect().config()).toEqual(before);
+        // Startup may or may not have saved the file yet. Saved or not, it holds
+        // no choice: nothing in it differs from what Kunai ships.
+        const { onboardingVersion: _seen, ...saved } = s.inspect().config();
+        expect(DEFAULT_CONFIG).toMatchObject(saved);
         expect(consent(s)).toEqual({ analytics: "unset", installId: "" });
       } finally {
         await s.stop();
