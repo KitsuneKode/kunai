@@ -10,7 +10,7 @@ import { join } from "node:path";
 
 import {
   integrationLaneCount,
-  laneShards,
+  laneCommands,
   runIntegrationLanes,
   shardForLanes,
 } from "./integration-lanes";
@@ -65,8 +65,8 @@ if (suite === "integration") {
     const timeouts = extraArgs.filter((arg) => arg.startsWith("--timeout="));
     process.exit(
       await runIntegrationLanes(
-        bunTestArgs(["test/integration", baselineTimeout, ...timeouts]),
-        laneShards(shard, lanes),
+        bunTestArgs([baselineTimeout, ...timeouts]),
+        laneCommands(shard, lanes),
         cwd,
       ),
     );
