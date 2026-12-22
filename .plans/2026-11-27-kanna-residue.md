@@ -1,7 +1,7 @@
 ---
 status: active
 created: "2026-11-27"
-lastReviewed: "2026-11-27"
+lastReviewed: "2026-12-23"
 ---
 
 # Kanna — what is left
@@ -40,17 +40,10 @@ starts being furniture. Nothing counts runs today. The bust is traced and
 exported (`bust` in `kanna.svg`) but no terminal surface draws it — that is the
 crop this wants.
 
-### 2. The docs site has not caught up with the art
+### 2. The still poses on the site
 
-`seek.webp` and `peek.webp` are exported to `apps/docs/public/brand/fox/` and no
-component loads them: `STILLS` in `apps/docs/components/brand/kunai-fox.tsx`
-still lists six poses, the 404 still draws `oops`, and a resolve on the site
-still borrows `go`. Wiring them is `STILLS`, `KUNAI_FOX_POSES`, and the 404.
-
-Per-part motion on the site — ear flick, blink, pupils that track the pointer —
-was blocked on addressable parts. It is no longer: every pose in `kanna.svg`
-carries `.eyes` as its own layer, and `EARS` in `kanna-rig.mjs` holds the cut
-for one ear per pose. The site still renders flat WebP stills.
+Kanna walks about on the site with the new strips, but pages that show one
+picture of her (`kunai-fox.tsx`, the 404) still draw the older traced poses.
 
 ### 3. Terminals nobody has looked at
 
@@ -88,6 +81,7 @@ background eats the plate-coloured original.
 
 - `KUNAI_PET=off` silences **everything**, copy included.
 - Nothing decorative in non-TTY output.
+- Where she walks about, her body does the talking and the waiting lines stay out.
 - Every motion gated on `reducedMotionEnabled()`; under it the terminal is sent
   one drawing and no frames.
 - No sound in the CLI, ever.

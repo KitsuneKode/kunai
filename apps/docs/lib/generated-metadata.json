@@ -1,7 +1,7 @@
 {
   "version": "0.4.1",
   "cliVersion": "0.4.1",
-  "commandCount": 86,
+  "commandCount": 87,
   "providerIds": [
     "vidlink",
     "vidrock",
@@ -512,8 +512,14 @@
     {
       "id": "pet",
       "label": "Companion",
-      "aliases": ["pet", "kanna", "companion", "mascot", "fox"],
-      "description": "Show or hide Kanna, the fox on empty and error screens"
+      "aliases": ["pet", "companion", "mascot", "fox"],
+      "description": "Show or hide Kanna, the fox who lives in Kunai"
+    },
+    {
+      "id": "call-kanna",
+      "label": "Call Kanna",
+      "aliases": ["kanna", "call", "here", "call-kanna"],
+      "description": "Bring Kanna over, or back if she is hidden"
     },
     {
       "id": "toggle-autoplay",
