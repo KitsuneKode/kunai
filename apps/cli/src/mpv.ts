@@ -403,11 +403,12 @@ async function launchMpvInner(
   opts.onControlReady?.(control);
   emitPlaybackEvent({ type: "mpv-process-started" });
 
-  // `killed` survives into recordPlayerExit as the exit signal, so a process we
-  // terminated can never be promoted to a natural eof downstream.
+  // Preserve the kernel exit signal so crashes (e.g. SIGSEGV) are not
+  // misreported as SIGTERM, and normal exits (Bun sets `killed=true` once
+  // exited) keep `signal: null` so they are not misclassified.
   const exitPromise = mpv.exited.then((code) => ({
     code,
-    signal: mpv.killed ? ("SIGTERM" as NodeJS.Signals) : null,
+    signal: typeof mpv.signalCode === "string" ? mpv.signalCode : null,
   }));
 
   const preflight = launchPreflight(opts).then((result) => {

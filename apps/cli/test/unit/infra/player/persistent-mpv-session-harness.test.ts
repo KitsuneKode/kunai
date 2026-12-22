@@ -2629,3 +2629,104 @@ describe("PersistentMpvSession avsync drift recovery", () => {
     expect(seekCommands(harness)).toEqual([]);
   });
 });
+
+describe("PersistentMpvSession process exit signals", () => {
+  test("preserves signalCode when a process crashes with killed=true", async () => {
+    let resolveExit!: (code: number) => void;
+    let callbacks!: CapturedCallbacks;
+    const proc = {
+      exited: new Promise<number>((resolve) => {
+        resolveExit = resolve;
+      }),
+      killed: true,
+      exitCode: null as number | null,
+      signalCode: "SIGSEGV" as NodeJS.Signals | null,
+      kill() {},
+    };
+    const runtime: PersistentMpvSessionRuntime = {
+      which: () => "/usr/bin/mpv",
+      spawn: () => proc,
+      waitForIpcEndpoint: async () => true,
+      async openIpcSession(options) {
+        callbacks = options;
+        return {
+          async send(command) {
+            return { ok: true, command, requestId: 1, response: {} };
+          },
+          sendUnchecked() {},
+          async close() {},
+        };
+      },
+    };
+    const session = await PersistentMpvSession.create({
+      stream: createStream(),
+      options: {
+        displayTitle: "Crash test",
+        primarySubtitle: null,
+        onPlaybackEvent: () => {},
+      },
+      kitsuneConfig: {
+        mpvInProcessStreamReconnect: false,
+        mpvInProcessStreamReconnectMaxAttempts: 0,
+        mpvKunaiScriptOpts: "",
+      } as never,
+      onControlReady() {},
+      runtime,
+    });
+    callbacks.onFileLoaded?.({ observedAt: Date.now() });
+    resolveExit(139);
+    const result = await session.waitForCurrentPlayback();
+    expect(result.playerExitSignal).toBe("SIGSEGV");
+    await session.close();
+  });
+
+  test("does not report SIGTERM when a process exits cleanly with killed=true and signalCode=null", async () => {
+    let resolveExit!: (code: number) => void;
+    let callbacks!: CapturedCallbacks;
+    const proc = {
+      exited: new Promise<number>((resolve) => {
+        resolveExit = resolve;
+      }),
+      killed: true,
+      exitCode: 0 as number | null,
+      signalCode: null as NodeJS.Signals | null,
+      kill() {},
+    };
+    const runtime: PersistentMpvSessionRuntime = {
+      which: () => "/usr/bin/mpv",
+      spawn: () => proc,
+      waitForIpcEndpoint: async () => true,
+      async openIpcSession(options) {
+        callbacks = options;
+        return {
+          async send(command) {
+            return { ok: true, command, requestId: 1, response: {} };
+          },
+          sendUnchecked() {},
+          async close() {},
+        };
+      },
+    };
+    const session = await PersistentMpvSession.create({
+      stream: createStream(),
+      options: {
+        displayTitle: "Clean exit test",
+        primarySubtitle: null,
+        onPlaybackEvent: () => {},
+      },
+      kitsuneConfig: {
+        mpvInProcessStreamReconnect: false,
+        mpvInProcessStreamReconnectMaxAttempts: 0,
+        mpvKunaiScriptOpts: "",
+      } as never,
+      onControlReady() {},
+      runtime,
+    });
+    callbacks.onFileLoaded?.({ observedAt: Date.now() });
+    resolveExit(0);
+    const result = await session.waitForCurrentPlayback();
+    expect(result.playerExitSignal).toBeNull();
+    expect(result.playerExitedCleanly).toBe(true);
+    await session.close();
+  });
+});

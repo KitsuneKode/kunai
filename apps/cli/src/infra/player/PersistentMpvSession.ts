@@ -123,7 +123,15 @@ const IN_PROCESS_RECONNECT_MAX_BACKOFF_MS = 16_000;
  */
 const RECONNECT_ATTEMPT_CEILING = 12;
 
-type MpvProcess = Pick<Bun.Subprocess, "exited" | "killed" | "exitCode" | "kill">;
+type MpvProcess = Pick<Bun.Subprocess, "exited" | "killed" | "exitCode" | "kill"> & {
+  readonly signalCode?: Bun.Subprocess["signalCode"];
+};
+
+function readMpvExitSignal(proc: MpvProcess | null): NodeJS.Signals | null {
+  if (!proc) return null;
+  if ("signalCode" in proc) return typeof proc.signalCode === "string" ? proc.signalCode : null;
+  return proc.killed ? ("SIGTERM" as NodeJS.Signals) : null;
+}
 
 const defaultPersistentMpvSessionRuntime: PersistentMpvSessionRuntime = {
   which: (command) => whichLive(command),
@@ -663,11 +671,7 @@ export class PersistentMpvSession {
 
     await this.handleProcessTermination({
       code: target?.exitCode ?? (closed ? 0 : null),
-      signal: target?.killed
-        ? ("SIGTERM" as NodeJS.Signals)
-        : closed
-          ? null
-          : ("SIGKILL" as NodeJS.Signals),
+      signal: readMpvExitSignal(target) ?? (closed ? null : ("SIGKILL" as NodeJS.Signals)),
     });
   }
 
@@ -832,7 +836,7 @@ export class PersistentMpvSession {
     proc.exited.then((code) => {
       void this.handleProcessTermination({
         code,
-        signal: proc.killed ? ("SIGTERM" as NodeJS.Signals) : null,
+        signal: readMpvExitSignal(proc),
       });
       return undefined;
     });
