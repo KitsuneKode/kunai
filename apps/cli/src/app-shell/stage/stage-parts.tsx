@@ -8,7 +8,8 @@ import React from "react";
 
 import { MouseTarget, usePressKey } from "../mouse/MouseRegions";
 import { plainModeEnabled } from "../plain-mode";
-import { measureColumns } from "../shell-text";
+import { useShellCommandModeOpen } from "../shell-command-mode";
+import { measureColumns, truncateLine } from "../shell-text";
 import { palette } from "../shell-theme";
 
 /** Side margin of the stage. The root already pads one column. */
@@ -82,19 +83,25 @@ export function StageKeyRow({
 
 export function StageButton({
   label,
+  keyLabel = "Enter",
+  press: bytes = PRESS.enter,
   active = true,
 }: {
   readonly label: string;
+  /** The key that does the same thing, and what a click sends. */
+  readonly keyLabel?: string;
+  readonly press?: string;
   readonly active?: boolean;
 }) {
   const press = usePressKey();
-  if (plainModeEnabled()) return <Text>{`Enter: ${label}`}</Text>;
+  const covered = useShellCommandModeOpen();
+  if (plainModeEnabled()) return <Text>{`${keyLabel}: ${label}`}</Text>;
   return (
     <Box flexShrink={0}>
       <MouseTarget
         id={`stage:button:${label}`}
-        active={active}
-        onClick={() => press?.(PRESS.enter)}
+        active={active && !covered}
+        onClick={() => press?.(bytes)}
       >
         <Text
           bold
@@ -102,7 +109,7 @@ export function StageButton({
           color={palette.bg}
           inverse={palette.accent === ""}
         >
-          {` Enter  ${label} `}
+          {` ${keyLabel}  ${label} `}
         </Text>
       </MouseTarget>
     </Box>
@@ -117,6 +124,77 @@ export function StageBar({ share, width }: { readonly share: number; readonly wi
       <Text color={palette.accent}>{"━".repeat(filled)}</Text>
       <Text color={palette.lineStrong}>{"─".repeat(width - filled)}</Text>
     </Text>
+  );
+}
+
+/** One selected button among quiet ones. Arrows move, Enter runs, a click does both. */
+export function StageActions({
+  id,
+  labels,
+  selected,
+  active,
+  onRun,
+}: {
+  readonly id: string;
+  readonly labels: readonly string[];
+  readonly selected: number;
+  readonly active: boolean;
+  readonly onRun: (index: number) => void;
+}) {
+  const plain = plainModeEnabled();
+  return (
+    <Box flexWrap="wrap" columnGap={1} flexShrink={0}>
+      {labels.map((label, index) => {
+        const on = index === selected;
+        return (
+          <MouseTarget
+            key={label}
+            id={`${id}:${index}`}
+            active={active}
+            flexShrink={0}
+            onClick={() => onRun(index)}
+          >
+            {plain ? (
+              <Text>{on ? `[${label}]` : ` ${label} `}</Text>
+            ) : (
+              <Text
+                bold={on}
+                color={on ? palette.bg : palette.text}
+                backgroundColor={on ? palette.accent : palette.surfaceActive}
+                inverse={on && palette.accent === ""}
+              >
+                {on ? ` Enter  ${label} ` : ` ${label} `}
+              </Text>
+            )}
+          </MouseTarget>
+        );
+      })}
+    </Box>
+  );
+}
+
+const FACT_LABEL_COLUMNS = 11;
+
+export function StageFact({
+  label,
+  value,
+  width,
+}: {
+  readonly label: string;
+  readonly value: string | null | undefined;
+  readonly width: number;
+}) {
+  if (!value) return null;
+  if (plainModeEnabled()) return <Text>{truncateLine(`${label}: ${value}`, width)}</Text>;
+  return (
+    <Box flexShrink={0}>
+      <Box width={FACT_LABEL_COLUMNS} flexShrink={0}>
+        <Text color={palette.muted}>{label}</Text>
+      </Box>
+      <Text color={palette.text}>
+        {truncateLine(value, Math.max(8, width - FACT_LABEL_COLUMNS))}
+      </Text>
+    </Box>
   );
 }
 

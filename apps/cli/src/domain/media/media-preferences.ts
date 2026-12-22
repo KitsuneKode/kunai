@@ -69,17 +69,6 @@ export const PROVIDER_QUALITY_PREFERENCE_OPTIONS: readonly MediaPreferenceOption
   { value: "480p", label: "480p", detail: "SD ceiling for tight bandwidth" },
 ];
 
-/**
- * What setup pre-selects, and what skipping a step writes.
- *
- * `original` rather than a named language on purpose: it already resolves to
- * Japanese for anime and to the native track for everything else, so one value
- * is right across all three lanes without asking which lane the user cares
- * about.
- */
-export const RECOMMENDED_AUDIO_PREFERENCE = "original";
-export const RECOMMENDED_SUBTITLE_PREFERENCE = "en";
-
 export type MediaPreferenceKind = "audio" | "subtitle";
 
 export type MediaPreference = {

@@ -47,9 +47,11 @@ export function largeTitleSequence(input: {
   readonly ground: Rgb | null;
 }): string {
   const { title, scale, width, color, ground } = input;
+  const ink = `\x1b[1m${sgr(38, color)}`;
+  if (scale === 1) return `\x1b[0m${sgr(48, ground)}\x1b[${width}X${ink}${title}\x1b[0m`;
   // `ECH` blanks in place, so a full-width block cannot wrap at the right edge.
   const cleared = Array.from({ length: scale }, () => `\x1b[${width}X`).join("\x1b[1B");
-  return `\x1b[0m${sgr(48, ground)}${cleared}\x1b[${scale - 1}A\x1b[1m${sgr(38, color)}\x1b]66;s=${scale};${title}\x07\x1b[0m`;
+  return `\x1b[0m${sgr(48, ground)}${cleared}\x1b[${scale - 1}A${ink}\x1b]66;s=${scale};${title}\x07\x1b[0m`;
 }
 
 export function StageTitle({
@@ -65,16 +67,17 @@ export function StageTitle({
   const text = sanitizeTerminalText(title);
   const scale = titleScale(text, width, size);
   const { picture } = useStageState();
-  const sequence =
-    scale > 1
-      ? largeTitleSequence({
-          title: text,
-          scale,
-          width,
-          color: parseHexColor(palette.text),
-          ground: picture ? null : parseHexColor(palette.bg),
-        })
-      : null;
+  // One row is written too. Ink does not repaint a row it believes unchanged, so
+  // a title that shrinks in place would vanish with the large glyphs it replaces.
+  const sequence = supportsLargeTitles()
+    ? largeTitleSequence({
+        title: scale > 1 ? text : truncateLine(text, width),
+        scale,
+        width,
+        color: parseHexColor(palette.text),
+        ground: picture ? null : parseHexColor(palette.bg),
+      })
+    : null;
 
   useEffect(() => () => sixelOverlayManager.unregister(OVERLAY_ID), []);
   useEffect(() => {

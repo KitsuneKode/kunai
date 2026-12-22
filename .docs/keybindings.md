@@ -2,7 +2,7 @@
 title: Kunai CLI Keybindings
 description: Screen-by-screen keybinding map for the Kunai terminal shell.
 status: current
-lastReviewed: "2026-12-22T13:34:58Z"
+lastReviewed: "2026-12-22T14:11:59Z"
 ---
 
 # Kunai CLI Keybindings
@@ -160,6 +160,16 @@ already opens settings in the playback loading/resolving shell.
 Public docs consume a deliberately reduced subset via `publicShortcutMetadata()`
 in `apps/cli/src/app-shell/keybindings.ts`. Prefer that generated table and in-app
 `?` over copying chords into README.
+
+### Between Episodes
+
+While the next episode counts down:
+
+| Key | Action                       |
+| --- | ---------------------------- |
+| `n` | Start it now                 |
+| `q` | Stop here                    |
+| `a` | Stop here, turn autoplay off |
 
 ## Playback Loading And Resolving
 

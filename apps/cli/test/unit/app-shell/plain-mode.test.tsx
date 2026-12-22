@@ -17,7 +17,6 @@ import { compactProgressBar } from "@/app-shell/format/bar";
 import { GuideShell } from "@/app-shell/guide-shell";
 import { LibraryShell, libraryResumeCardCopy } from "@/app-shell/library-shell";
 import { LoadingShell } from "@/app-shell/loading-shell";
-import { MediaPanel } from "@/app-shell/MediaPanel";
 import { reducedMotionEnabled } from "@/app-shell/motion-policy";
 import { OverlayLayoutProvider } from "@/app-shell/overlay-layout-context";
 import { OverlayPanel } from "@/app-shell/overlay-panel";
@@ -405,7 +404,7 @@ describe("plain / screen-reader rendering across every shell surface", () => {
     expect(frame).toContain("Theme: Paper Sakura (Light)");
   });
 
-  test("playback status, MediaPanel, PostPlayShell, TracksPanelShell, and ExitShell", () => {
+  test("playback status, PostPlayShell, TracksPanelShell, and ExitShell", () => {
     enablePlainMode();
     const frame = captureFrame(
       <>
@@ -415,20 +414,8 @@ describe("plain / screen-reader rendering across every shell surface", () => {
             subtitle: "S01E01",
             operation: "resolving",
             stage: "preparing-provider",
-            stageDetail: "Checking VidLink",
+
             progress: 40,
-          }}
-        />
-        <MediaPanel
-          railWidth={40}
-          placementSlot="playing-rail"
-          model={{
-            kind: "series",
-            kindBadge: "Series",
-            title: "Andor",
-            facts: [{ label: "Provider", value: "vidlink" }],
-            miniCards: [],
-            progress: { percent: 40, label: "40%" },
           }}
         />
         <PostPlayShell
@@ -469,10 +456,8 @@ describe("plain / screen-reader rendering across every shell surface", () => {
     );
 
     expect(frame).not.toMatch(DECORATIVE_NOISE);
-    expect(frame).toContain("[done] Resolving");
-    expect(frame).toContain("[in progress] Checking VidLink");
-    expect(frame).toContain("[pending] Buffering");
-    expect(frame).toContain("[40%]");
+    expect(frame).toContain("Source: checking it plays");
+    expect(frame).toContain("[Next episode]");
     expect(frame).toContain("[selected] VidLink Primary [active]");
     expect(frame).toContain("Kunai closed. See you next time.");
   });
@@ -689,10 +674,10 @@ describe("plain / screen-reader rendering across every shell surface", () => {
     );
 
     expect(frame).not.toMatch(DECORATIVE_NOISE);
-    expect(frame).toContain("[buffering] buffer");
-    expect(frame).toContain("Up next: S01E02");
+    expect(frame).toContain("Buffering");
+    expect(frame).toContain("Next: S01E02");
     expect(frame).toContain("Warning: Stream stalled");
-    expect(frame).toContain("Up next: S01E03");
+    expect(frame).toContain("Next: S01E03");
     expect(frame).toContain("Verdict");
     expect(frame).not.toContain("───");
     expect(frame).toContain("[downloading]");
@@ -736,38 +721,14 @@ describe("plain / screen-reader rendering across every shell surface", () => {
             upNextLabel: "Aftershow",
           }}
         />
-        <MediaPanel
-          railWidth={36}
-          placementSlot="playing-rail"
-          model={{
-            kind: "series",
-            kindBadge: "series",
-            title: "Quartz Xenon",
-            posterUrl: "https://img.example/poster.jpg",
-            facts: [
-              { label: "score", value: "★ 8.7" },
-              { label: "live", value: "● live", tone: "error" },
-              { label: "♥", value: "favourite", tone: "success" },
-            ],
-            miniCards: [
-              {
-                kind: "next",
-                section: "up next",
-                label: "S01E02",
-                thumbUrl: "https://img.example/thumb.jpg",
-              },
-            ],
-          }}
-        />
       </>,
       { columns: 140, rows: 40 },
     );
 
-    expect(frame).toContain("Up next: S01E02");
-    expect(frame).toContain("Up next: Aftershow");
-    expect(frame).toContain("score: 8.7");
-    expect(frame).toContain("[live]");
-    expect(frame).toContain("favourite: yes");
+    expect(frame).toContain("Next: S01E02");
+    expect(frame).toContain("Next: Aftershow");
+    expect(frame).toContain("Live\n");
+    expect(frame).toContain("in favourites");
     expect(frame).toContain("S01E02");
     expect(frame).not.toContain("QX");
     expect(frame).not.toMatch(PLAIN_MODE_GLYPHS);
@@ -1104,33 +1065,10 @@ describe("plain mode glyph guard", () => {
             nextEpisodeThumbUrl="https://img.example/next.jpg"
             posterUrl="https://img.example/poster.jpg"
             titleDetail={seriesDetail}
-            isFavorite
             postPlayState={{ kind: "mid-series" }}
             selectedActionIndex={0}
             totalEpisodes={12}
             watchedEpisodes={3}
-          />
-          <MediaPanel
-            railWidth={36}
-            placementSlot="postplay-rail"
-            model={{
-              kind: "series",
-              kindBadge: "series",
-              title: "Quartz Xenon",
-              facts: [
-                { label: "score", value: "★ 8.7" },
-                { label: "live", value: "● live", tone: "error" },
-                { label: "♥", value: "favourite", tone: "success" },
-              ],
-              miniCards: [
-                {
-                  kind: "next",
-                  section: "up next",
-                  label: "S01E02",
-                  thumbUrl: "https://img.example/thumb.jpg",
-                },
-              ],
-            }}
           />
           <HelpShell
             sections={[
@@ -1193,9 +1131,8 @@ describe("plain mode glyph guard", () => {
       const libraryFrame = await libraryShelfFrames(columns);
       const frame = [staticFrame, downloadFrame, libraryFrame].join("\n");
 
-      expect(frame).toContain("Up next: S01E02");
-      expect(frame).toContain("score: 8.7");
-      expect(frame).toContain("favourite: yes");
+      expect(frame).toContain("Next: S01E02");
+      expect(frame).toContain("in favourites");
       expect(frame).toContain("[expanded]");
       expect(frame).toContain("[collapsed]");
       expect(frame).toContain("Focus: Confirmation");

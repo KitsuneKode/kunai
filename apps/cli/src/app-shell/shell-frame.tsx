@@ -18,6 +18,8 @@ import { CommandPalette, LineEditorText } from "./shell-command-ui";
 import { ShellFooter } from "./shell-primitives";
 import { measureColumns, truncateLine } from "./shell-text";
 import { palette, statusColor } from "./shell-theme";
+import { stageMargin } from "./stage/stage-parts";
+import { useStageState } from "./stage/stage-store";
 import type { FooterAction, ShellAction, ShellFooterMode, ShellStatus } from "./types";
 import { useShellDimensions } from "./use-viewport-policy";
 
@@ -57,12 +59,15 @@ export function ShellFrame({
   terminalWidth: terminalWidthProp,
   terminalRows: terminalRowsProp,
   contentOnlyChrome = false,
+  stage = false,
 }: {
   eyebrow: string;
   title: string;
   subtitle: string;
   /** When true, omit the inner title/subtitle band — AppHeader owns chrome. */
   contentOnlyChrome?: boolean;
+  /** Side margins, one row of keys, and room for a picture behind the text. */
+  stage?: boolean;
   status?: ShellStatus;
   footerTask: string;
   footerActions: readonly FooterAction[];
@@ -127,10 +132,12 @@ export function ShellFrame({
   });
 
   const plain = plainModeEnabled();
+  const { picture } = useStageState();
   const { cols: shellCols, rows: shellRows } = useShellDimensions();
   const cols = terminalWidthProp ?? shellCols;
   const rows = terminalRowsProp ?? shellRows;
-  const commandWidth = resolveCommandPaletteWidth(cols);
+  const margin = stage && !plain ? stageMargin(cols) : 0;
+  const commandWidth = resolveCommandPaletteWidth(cols - margin * 2);
   const statusLabel = status?.label;
   const statusWidth = statusLabel ? measureColumns(statusLabel) : 0;
   const titleWidth = Math.max(12, cols - statusWidth - (statusLabel ? 3 : 0));
@@ -141,7 +148,8 @@ export function ShellFrame({
       flexDirection="column"
       flexGrow={1}
       justifyContent="space-between"
-      backgroundColor={plain ? undefined : palette.bg}
+      backgroundColor={plain || picture ? undefined : palette.bg}
+      paddingX={margin}
     >
       <Box flexDirection="column" flexGrow={1}>
         {contentOnlyChrome ? null : plain ? (
@@ -186,7 +194,8 @@ export function ShellFrame({
           actions={footerActions}
           mode={footerMode}
           commandMode={commandMode && !inputDisabled}
-          terminalWidth={cols}
+          terminalWidth={cols - margin * 2}
+          line={stage}
           onActivate={!inputDisabled && !commandMode ? activateFooterAction : undefined}
         />
       </Box>
@@ -350,12 +359,4 @@ export function InputField({
       ) : null}
     </Box>
   );
-}
-
-export function getCommandLabel(
-  commands: readonly ResolvedAppCommand[],
-  id: AppCommandId,
-  fallback: string,
-): string {
-  return commands.find((command) => command.id === id)?.label.toLowerCase() ?? fallback;
 }

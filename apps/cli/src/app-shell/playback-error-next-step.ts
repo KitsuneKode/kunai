@@ -98,9 +98,7 @@ export function buildErrorNextStep(input: ErrorNextStepInput): ErrorNextStep {
     case "ipc-stuck":
     case "player-exited":
     case "network-buffering":
-      return step(
-        input.canRetry ? "press r — Kunai fetches a fresh stream" : retryOrBack(input, false),
-      );
+      return step(input.canRetry ? "press r for a fresh stream" : retryOrBack(input, false));
     case "offline-file-unavailable":
       return step("open /library and check the download");
     case "local-playback-failed":

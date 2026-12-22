@@ -466,15 +466,6 @@ export function buildPlaybackControlSummary(stream: StreamInfo | null): Playback
   };
 }
 
-export type PlaybackSessionControlInput = {
-  readonly stream: StreamInfo | null;
-  readonly autoplayPaused: boolean;
-  readonly autoskipPaused: boolean;
-  readonly canToggleAutoplay: boolean;
-  readonly stopAfterCurrent?: boolean;
-  readonly isSeries?: boolean;
-};
-
 /** The source name for normal playback; full routing evidence belongs in diagnostics. */
 export function formatPlaybackSourceLine(stream: StreamInfo | null): string | null {
   if (stream && isLocalPlaybackStream(stream)) {
@@ -493,13 +484,6 @@ export function formatPlaybackSourceLine(stream: StreamInfo | null): string | nu
     result.sources?.find((source) => source.status === "selected")?.label;
 
   return sourceName ?? result.providerId;
-}
-
-/** Stream inventory for the playback context strip (session toggles live on the keys line). */
-export function formatPlaybackSessionFactsStrip(input: PlaybackSessionControlInput): string {
-  const control = buildPlaybackControlSummary(input.stream);
-  if (control.detail) return control.detail;
-  return control.summary;
 }
 
 function hdrPreferenceScore(candidate: StreamCandidate, hdrMode: HdrMode | undefined): number {

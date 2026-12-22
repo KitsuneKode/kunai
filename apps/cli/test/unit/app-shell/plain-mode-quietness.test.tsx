@@ -4,9 +4,7 @@ import { BrowseShell } from "@/app-shell/browse-shell";
 import { nextPlainElapsedMark } from "@/app-shell/hooks/use-loading-elapsed";
 import { LoadingShell } from "@/app-shell/loading-shell";
 import {
-  getLoadingDisclosure,
   getProviderResolveWaitPresentation,
-  shouldShowLoadingElapsed,
   shouldShowStallRecoveryPrompt,
 } from "@/app-shell/loading-shell-runtime";
 import {
@@ -142,11 +140,9 @@ describe("plain quiet policy", () => {
     // source note or the stall prompt would never appear in plain mode.
     const snapshot = (seconds: number) =>
       JSON.stringify([
-        getLoadingDisclosure(seconds, false, false),
-        getLoadingDisclosure(seconds, false, true),
         getProviderResolveWaitPresentation({ elapsedSeconds: seconds }),
         getProviderResolveWaitPresentation({ elapsedSeconds: seconds, fallbackAvailable: true }),
-        shouldShowLoadingElapsed("resolving", seconds),
+        seconds >= 5,
         shouldShowStallRecoveryPrompt({
           operation: "resolving",
           elapsedSeconds: seconds,

@@ -131,13 +131,6 @@ export function plainStatePrefix(kind: "loading" | "empty" | "info" | "success" 
   }
 }
 
-/** Explicit text status for setup dependency checks. */
-export function plainDependencyState(state: "ok" | "blocking" | "optional" | string): string {
-  if (state === "ok") return "[ok]";
-  if (state === "blocking") return "[missing]";
-  return "[warning]";
-}
-
 /**
  * Visual section titles keep a `─── ` prefix so scroll and grouping can find
  * them. Plain mode speaks the title and drops the rule.
@@ -185,22 +178,4 @@ export function plainPlaceholder(example: string, plain: boolean = plainModeEnab
   const trimmed = example.trim();
   if (!plain || trimmed.length === 0 || trimmed.startsWith("(empty")) return example;
   return `(empty, e.g. ${trimmed})`;
-}
-
-/** Explicit text status for playback bootstrap stages. */
-export function plainStageStatus(
-  tone: "neutral" | "info" | "success" | "warning" | "error",
-): string {
-  switch (tone) {
-    case "success":
-      return "[done]";
-    case "info":
-      return "[in progress]";
-    case "warning":
-      return "[warning]";
-    case "error":
-      return "[failed]";
-    default:
-      return "[pending]";
-  }
 }

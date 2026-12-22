@@ -1,7 +1,7 @@
+import { MANAGED_MPV_CAPABILITIES } from "@/domain/playback/player-capabilities";
 import type { PlaybackStartupStage } from "@/services/playback/playback-startup-timeline";
 
 import { footerKeyFromBinding, KEYBINDINGS, type KeyBinding } from "./keybindings";
-import { selectFooterActions } from "./shell-primitives";
 import type { FooterAction, LoadingShellState, ShellMode } from "./types";
 
 type LoadingFooterBindingId =
@@ -100,28 +100,50 @@ export function buildLoadingFooterActions(state: LoadingShellState): readonly Fo
     state.titleType !== "movie" &&
     Boolean(state.isSeriesPlayback || state.hasNextEpisode || state.hasPreviousEpisode);
 
+  if (state.autoNext) {
+    return state.autoNext.answer || state.autoNext.secondsLeft <= 0
+      ? []
+      : [
+          footerActionFromBinding("player-next", "next", bindings, { label: "now", primary: true }),
+          footerActionFromBinding("player-stop", "quit", bindings, { label: "stop here" }),
+          footerActionFromBinding("player-autoplay", "toggle-autoplay", bindings, {
+            label: "autoplay off",
+          }),
+        ];
+  }
+
   if (state.operation === "playing") {
-    const playingFooterActions: readonly FooterAction[] = [
-      footerActionFromBinding("player-source", "source", bindings, {
-        label: "tracks",
-        primary: true,
-      }),
-      footerActionFromBinding("player-quality", "quality", bindings),
-      ...(state.hasNextEpisode ? [footerActionFromBinding("player-next", "next", bindings)] : []),
+    const player = state.playerCapabilities ?? MANAGED_MPV_CAPABILITIES;
+    const reachable = player.observation !== "detached";
+    return [
+      ...(reachable && state.hasNextEpisode
+        ? [footerActionFromBinding("player-next", "next", bindings, { primary: true })]
+        : []),
+      ...(reachable && player.trackControl
+        ? [
+            footerActionFromBinding("player-source", "source", bindings, {
+              label: "tracks",
+              primary: !state.hasNextEpisode,
+            }),
+            footerActionFromBinding("player-quality", "quality", bindings),
+          ]
+        : []),
       ...(isSeriesPlayback
         ? [footerActionFromBinding("player-episode", "pick-episode", bindings)]
         : []),
       footerActionFromBinding("player-stop", "quit", bindings, { label: "stop" }),
+      ...(reachable && state.hasPreviousEpisode
+        ? [footerActionFromBinding("player-previous", "previous", bindings)]
+        : []),
       footerActionFromBinding("command-palette", "command-mode", bindings),
     ];
-    return selectFooterActions(playingFooterActions, state.footerMode ?? "detailed");
   }
 
   return [
     ...(state.cancellable
       ? [
           footerActionFromBinding("player-stop", "quit", bindings, {
-            label: "cancel → results",
+            label: "cancel",
             primary: true,
           }),
         ]

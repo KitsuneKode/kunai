@@ -46,8 +46,6 @@ export function formatNewSinceVisitLine(
   return `${episodes} ${formatSinceVisitDayLabel(sinceMs, nowMs)}`;
 }
 
-export const RETURN_LOOP_NAV_HINT = "/calendar for schedule · /history for shows";
-
 export const RETURN_LOOP_HISTORY_SUBTITLE = "Resume first, then picks ready for you now.";
 
 export const RETURN_LOOP_HISTORY_NEW_SECTION = "Ready for you now";
@@ -57,5 +55,3 @@ export const RETURN_LOOP_HISTORY_NEW_EMPTY =
 
 export const RETURN_LOOP_CALENDAR_EMPTY_TAIL =
   "Tracked releases ready for you now appear under For you when they drop.";
-
-export const RETURN_LOOP_POST_PLAY_CAUGHT_UP_CALENDAR = "see what's ready for you now";

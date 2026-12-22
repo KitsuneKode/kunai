@@ -137,18 +137,6 @@ export function showsEpisodeLabel(title: Pick<TitleInfo, "type"> | null | undefi
   return title?.type !== "movie";
 }
 
-/**
- * Whether this kind has an episode list worth offering.
- *
- * The `ContentKind` sibling of {@link showsEpisodeLabel}, for surfaces that hold
- * a resolved kind rather than a `TitleInfo`. A standalone video has no episode
- * list either, so offering "e episodes" on one is as wrong as on a movie.
- */
-export function contentKindHasEpisodes(kind: ContentKind | undefined, type?: ContentType): boolean {
-  if (type === "movie") return false;
-  return kind === "series" || kind === "anime";
-}
-
 /** A title-level item has no episode/runway axis, regardless of its identity badge. */
 export function isTitleLevelContent(
   kind: ContentKind | undefined,

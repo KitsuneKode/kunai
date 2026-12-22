@@ -71,7 +71,6 @@ import { resolveHeaderDestination } from "./resolve-header-destination";
 import { RootContentBody } from "./root-content-shell";
 import {
   clearRootContentSession,
-  isRootInterruptCaptured,
   mountRootContent,
   resolveRootContentFromSession,
   useRootContentSession,
@@ -587,9 +586,9 @@ export function AppRoot({ container }: { container: Container }) {
 
   // Global Ctrl+C handler. Ink normalizes control characters to their
   // letter name with key.ctrl=true, so we check both forms for safety.
-  // The shutdown coordinator in main.ts owns cleanup when no modal captures it.
+  // The shutdown coordinator in main.ts owns cleanup.
   useInput((input, key) => {
-    if (!isRootInterruptCaptured() && ((input === "c" && key.ctrl) || input === "\x03")) {
+    if ((input === "c" && key.ctrl) || input === "\x03") {
       stdinManager.cleanup();
       requestAppShutdown({ reason: "SIGINT", exitCode: 130 });
     }
@@ -837,7 +836,8 @@ export function AppRoot({ container }: { container: Container }) {
       : undefined);
   const canGoNext = Boolean(isSeriesPlayback && state.episodeNavigation.hasNext);
   const canGoPrevious = Boolean(isSeriesPlayback && state.episodeNavigation.hasPrevious);
-  const canToggleAutoplay = Boolean(isSeriesPlayback);
+  // A countdown can always be stopped, also after a film.
+  const canToggleAutoplay = Boolean(isSeriesPlayback || state.autoNext);
   const canStopAfterCurrent = Boolean(isSeriesPlayback);
   // Cancel stays live for every non-playing state the playback surface can be
   // mounted in — not just loading/ready. Between a failed mpv session and the

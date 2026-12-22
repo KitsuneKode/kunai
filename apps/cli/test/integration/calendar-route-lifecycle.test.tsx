@@ -253,11 +253,11 @@ test("Esc during loading aborts the schedule request and no late frame can paint
 
     await act(async () => {
       // The abandoned request finishes after the user already left.
-      schedule.resolve(calendarResponse(["Frieren"]));
+      schedule.resolve(calendarResponse(["Late Arrival"]));
       await flush();
     });
     expect(accepted).toEqual([]);
-    expect(frame(handle)).not.toContain("Frieren");
+    expect(frame(handle)).not.toContain("Late Arrival");
   } finally {
     handle.unmount();
   }

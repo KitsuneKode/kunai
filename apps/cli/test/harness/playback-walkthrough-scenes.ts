@@ -290,9 +290,7 @@ export function playingState(lane: WalkthroughLane, sceneElapsedMs: number): Loa
     subtitleTrack: "en",
     audioTrack: "eng",
     bufferHealth: "healthy",
-    playbackFactsStrip: "1080p · eng audio · en sub",
     playbackSourceLine: `direct · ${providerFor(lane)}`,
-    playbackKeysHint: "q stop · n next · p prev · a autoplay · u autoskip",
   };
 }
 
@@ -302,14 +300,11 @@ export function postPlayProps(lane: WalkthroughLane): PostPlayShellProps {
     title: titleFor(lane),
     episodeLabel: meta.episodeLabel,
     nextEpisodeLabel: meta.nextEpisodeLabel,
-    previousEpisodeLabel: meta.previousEpisodeLabel,
     postPlayState: { kind: "mid-series" },
     recommendations: lane === "series" ? SERIES_RECS : ANIME_RECS,
     totalEpisodes: lane === "series" ? 12 : 28,
     watchedEpisodes: lane === "series" ? 3 : 4,
     currentSeason: 1,
-    currentEpisode: lane === "series" ? 3 : 4,
-    contentKind: lane === "anime" ? "anime" : "series",
     titleType: "series",
     resumePositionSeconds: meta.startPositionSeconds,
     episodeDurationSeconds: meta.durationSeconds,

@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-22T13:34:58Z"
+lastReviewed: "2026-12-22T14:11:59Z"
 ---
 
 # Kunai — UX Architecture
@@ -681,21 +681,30 @@ authorize pointer activation.
 
 ## Watching hierarchy and feedback
 
-Now Playing leads with title and episode, real progress, source name and media
-facts. The header status is `headerStatusForRoot`: `▸ playing`, `⏸ paused`,
-`◌ buffering`, plus `◌ seeking` and `◌ stalled`. A GO strip under the facts
-lists only shortcuts that work on this screen, read from the player key
-registry: `n`/`p` when another episode exists, `b` when the playhead is inside
-a skippable segment and the player can seek (`autoSkip`), `e` for series and
-anime, `o` when track control can open. Chips that do not fit one row drop
-from the end, using the footer column budget. VLC and any other player without
-`trackControl` gets one line (`Track switches need mpv`) instead of `o`. The
-rail poster is a fixed framed tile — artwork, or the details-sheet initial —
-and terminals under 48 columns drop that tile. One footer owns the immediate
-controls: Tracks (`o`), quality (`k`), applicable episode navigation, stop and
-commands. Autoplay/autoskip remain in the status and command/help surfaces.
-Provider selection lives in Tracks and `/provider`. Full host/error/retry
-evidence belongs to diagnostics, not every row.
+The five playback screens share one layout in `apps/cli/src/app-shell/stage/`:
+the title's artwork behind everything, a large line on top, one row of keys at
+the bottom. What they say comes from `playback-facts.ts`; the components only
+arrange it.
+
+- **Finding** (`stage-finding.tsx`) names the source being asked, its step and,
+  after five seconds, the time taken. A failover keeps the source that failed
+  above the one being tried. Internal progress notes never reach this screen;
+  only notes ending in `…`, such as `Cancelling…`, replace the step.
+- **Playing** (`stage-playing.tsx`) is a remote for the player: position, time
+  left, what comes next, and the tracks in use. `b` appears as a button only
+  while the playhead is inside a part the player can skip. A live stream has no
+  timeline. A player without `trackControl` gets one line instead of track keys.
+- **Up next** (`stage-next.tsx`) shows the countdown, from
+  `SessionState.autoNext`. `n` starts now, `q` stops here, `a` turns autoplay off.
+- **After** (`post-play-shell.tsx`) and **failed** (`ErrorShell`) lead with what
+  happened and the action `Enter` or `r` takes.
+
+A playback phase that ends in an error always shows the failed screen
+(`present-session-failure.ts`): `r` replays the episode, `p` picks another
+source, `Esc` goes back. It must never leave `playbackStatus` on `loading`,
+which would keep the finding screen up over a session that has moved on.
+
+Full host, error and retry evidence belongs to diagnostics.
 
 Tracks uses a rose band for focus and a checkmark for the applied option. Labels
 and values reserve separate cell budgets; subtitle Off is first. Quality Auto

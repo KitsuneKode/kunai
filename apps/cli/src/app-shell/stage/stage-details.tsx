@@ -7,12 +7,12 @@ import { Box, Text } from "ink";
 import React from "react";
 
 import type { DetailsSheetModel } from "../details-sheet.model";
-import { MouseTarget } from "../mouse/MouseRegions";
 import { plainModeEnabled } from "../plain-mode";
 import type { PosterResult } from "../poster-types";
 import { truncateLine, wrapText } from "../shell-text";
 import { palette } from "../shell-theme";
 import { PosterOutput } from "../SixelPosterPane";
+import { StageActions, StageFact } from "./stage-parts";
 import { StageTitle } from "./stage-title";
 
 export type DetailsActionId = "play" | "watchlist" | "queue" | "download" | "trailer" | "page";
@@ -39,69 +39,6 @@ export function detailsActions(
   if (can.trailer && sheet?.trailerUrl) actions.push({ id: "trailer", label: "Trailer" });
   if (can.page && link) actions.push({ id: "page", label: link.label });
   return actions;
-}
-
-function ActionRow({
-  actions,
-  selected,
-  active,
-  onRun,
-}: {
-  readonly actions: readonly DetailsAction[];
-  readonly selected: number;
-  readonly active: boolean;
-  readonly onRun: (index: number) => void;
-}) {
-  const plain = plainModeEnabled();
-  return (
-    <Box flexWrap="wrap" columnGap={1}>
-      {actions.map((action, index) => {
-        const on = index === selected;
-        return (
-          <MouseTarget
-            key={action.id}
-            id={`details:action:${action.id}`}
-            active={active}
-            flexShrink={0}
-            onClick={() => onRun(index)}
-          >
-            {plain ? (
-              <Text>{on ? `[${action.label}]` : ` ${action.label} `}</Text>
-            ) : (
-              <Text
-                bold={on}
-                color={on ? palette.bg : palette.text}
-                backgroundColor={on ? palette.accent : palette.surfaceActive}
-                inverse={on && palette.accent === ""}
-              >
-                {on ? ` Enter  ${action.label} ` : ` ${action.label} `}
-              </Text>
-            )}
-          </MouseTarget>
-        );
-      })}
-    </Box>
-  );
-}
-
-function Fact({
-  label,
-  value,
-  width,
-}: {
-  readonly label: string;
-  readonly value: string | undefined;
-  readonly width: number;
-}) {
-  if (!value) return null;
-  return (
-    <Box>
-      <Box width={11} flexShrink={0}>
-        <Text color={palette.muted}>{label}</Text>
-      </Box>
-      <Text color={palette.text}>{truncateLine(value, Math.max(8, width - 11))}</Text>
-    </Box>
-  );
 }
 
 export function StageDetails({
@@ -153,11 +90,17 @@ export function StageDetails({
             </Text>
           ))}
         </Box>
-        <ActionRow actions={actions} selected={selected} active={active} onRun={onRun} />
+        <StageActions
+          id="details:action"
+          labels={actions.map((action) => action.label)}
+          selected={selected}
+          active={active}
+          onRun={onRun}
+        />
         {sheet.detailError ? <Text color={palette.dangerText}>{sheet.detailError}</Text> : null}
         <Box flexDirection="column">
-          <Fact label="Progress" value={your.progressLabel} width={textWidth} />
-          <Fact
+          <StageFact label="Progress" value={your.progressLabel} width={textWidth} />
+          <StageFact
             label="Length"
             value={[
               facts.episodes,
@@ -168,19 +111,19 @@ export function StageDetails({
               .join(", ")}
             width={textWidth}
           />
-          <Fact label="Studio" value={facts.studio} width={textWidth} />
+          <StageFact label="Studio" value={facts.studio} width={textWidth} />
           {roomy ? (
             <>
-              <Fact label="Cast" value={sheet.cast.names.join(", ")} width={textWidth} />
-              <Fact label="Rated" value={facts.contentRating} width={textWidth} />
-              <Fact
+              <StageFact label="Cast" value={sheet.cast.names.join(", ")} width={textWidth} />
+              <StageFact label="Rated" value={facts.contentRating} width={textWidth} />
+              <StageFact
                 label="Sources"
                 value={[...your.providers, your.offline ? "downloaded" : ""]
                   .filter(Boolean)
                   .join(", ")}
                 width={textWidth}
               />
-              <Fact label="Subtitles" value={your.subs.join(", ")} width={textWidth} />
+              <StageFact label="Subtitles" value={your.subs.join(", ")} width={textWidth} />
             </>
           ) : null}
         </Box>

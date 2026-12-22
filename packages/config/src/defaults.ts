@@ -194,7 +194,6 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   autoCleanupGraceDays: 7,
   protectedDownloadJobIds: [],
   downloadPath: "",
-  playbackKeysSessionsSeen: 0,
   tipsEnabled: true,
   seenTips: [],
   analytics: "unset",

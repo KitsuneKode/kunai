@@ -86,7 +86,7 @@ above.
 <Step>
 ### Return to the shell
 
-When mpv closes, Kunai shows post-play options: next episode, replay, fallback, diagnostics, or new search.
+When mpv closes, press `Enter` for the choice Kunai offers first: resume or the next episode. `/` opens everything else.
 
 </Step>
 </Steps>
@@ -262,7 +262,7 @@ See [CLI Reference](/docs/users/cli-reference#mpv-and-diagnostics).
 When mpv exits:
 
 - **Near end:** `quitNearEndBehavior` controls whether autoplay may still advance
-- **Autoplay chain:** next episode resolves automatically when enabled
+- **Autoplay chain:** the next episode counts down. `n` starts it now, `q` stops here
 - **Recommendation rail:** optional compact suggestions after series completion
 - **History write:** position and watched state persist locally
 
@@ -271,8 +271,8 @@ Queue recovery: if a previous session crashed with pending queue items, Kunai ma
 ## When playback fails
 
 1. Open `/diagnostics`: read provider timeline and mpv/player section.
-2. Press `r` to recover.
-3. Press `⇧F` if recover loops or failure class suggests provider exhaustion.
+2. Press `r` to try again.
+3. Press `p` to pick another source, or `⇧F` if recover loops or failure class suggests provider exhaustion.
 4. Export evidence: `/export-diagnostics`.
 
 Symptom-specific steps: [Troubleshooting](/docs/users/troubleshooting).

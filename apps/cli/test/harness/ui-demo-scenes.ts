@@ -153,9 +153,7 @@ export function playingState(elapsedMs: number, stalled: boolean): LoadingShellS
     subtitleTrack: "en",
     audioTrack: "eng",
     bufferHealth: stalled ? "stalled" : "healthy",
-    playbackFactsStrip: "1080p · eng audio · en sub",
     playbackSourceLine: `direct · ${PROVIDER}`,
-    playbackKeysHint: "q stop · n next · p prev · a autoplay · u autoskip",
   };
 }
 
@@ -168,7 +166,6 @@ export function postPlayProps(): PostPlayShellProps {
       { id: "demo:big-buck-bunny", title: "Big Buck Bunny", type: "movie", year: "2008" },
       { id: "demo:tears-of-steel", title: "Tears of Steel", type: "movie", year: "2012" },
     ],
-    contentKind: "movie",
     titleType: "movie",
     resumePositionSeconds: START_SECONDS,
     episodeDurationSeconds: DURATION_SECONDS,

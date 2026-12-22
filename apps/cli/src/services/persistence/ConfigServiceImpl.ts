@@ -1015,10 +1015,6 @@ export class ConfigServiceImpl implements ConfigService {
     return this.config.downloadPath;
   }
 
-  get playbackKeysSessionsSeen(): number {
-    return this.config.playbackKeysSessionsSeen;
-  }
-
   get tipsEnabled(): boolean {
     return this.config.tipsEnabled;
   }

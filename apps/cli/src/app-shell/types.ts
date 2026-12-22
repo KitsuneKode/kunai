@@ -258,6 +258,10 @@ export type LoadingShellState = {
   hasStreamCandidates?: boolean;
   autoskipPaused?: boolean;
   autoplayPaused?: boolean;
+  stopAfterCurrent?: boolean;
+  paused?: boolean;
+  /** Counting down to the next thing. Takes the whole screen while it runs. */
+  autoNext?: import("@/domain/playback/auto-next-notice").AutoNextNotice | null;
   isSeriesPlayback?: boolean;
   fallbackProviderName?: string;
   /** Playback supervision stats (populated when operation === "playing"). */
@@ -286,12 +290,8 @@ export type LoadingShellState = {
   failover?: PlaybackFailoverNotice | null;
   stopHint?: string;
   controlHint?: string;
-  /** Inventory + autoplay/autoskip facts for the playing context strip. */
-  playbackFactsStrip?: string;
   /** Active source line (flavor · provider · host). */
   playbackSourceLine?: string;
-  /** Compact live-key legend under playback facts. */
-  playbackKeysHint?: string;
   /** Hint when both offline and online copies exist for the current episode. */
   sourceToggleHint?: string;
   /** Rich catalog metadata for the playing right rail. */
@@ -319,8 +319,6 @@ export type LoadingShellState = {
     entry: import("@/domain/palette/local-title-index").LocalTitleEntry,
   ) => void;
   footerMode?: ShellFooterMode;
-  /** Playbacks that have already shown the on-screen key card; it retires past a few. */
-  playbackKeysSessionsSeen?: number;
   /** Player view the GO strip reads. Absent means managed mpv. */
   playerCapabilities?: PlayerCapabilities;
   /** Intro/recap/credits windows for the live `b` chip. */

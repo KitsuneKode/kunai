@@ -10,15 +10,6 @@ import { join, relative } from "node:path";
  */
 const SRC = join(import.meta.dir, "../../../src/app-shell");
 
-/** The only remaining reads of `palette.danger`, each with the reason it is not text. */
-const NON_TEXT_DANGER = [
-  {
-    file: "root-status-shells.tsx",
-    pattern: /borderColor=\{palette\.danger\}/,
-    reason: "a border",
-  },
-];
-
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
@@ -33,16 +24,12 @@ describe("status text tokens", () => {
     lines: readFileSync(path, "utf8").split("\n"),
   }));
 
-  test("danger text reads dangerText, so only borders read palette.danger", () => {
-    const stray: string[] = [];
-    for (const file of files) {
-      const allowed = NON_TEXT_DANGER.find((rule) => file.name.endsWith(rule.file));
-      file.lines.forEach((line, index) => {
-        if (!/palette\.danger\b/.test(line)) return;
-        if (allowed?.pattern.test(line)) return;
-        stray.push(`${file.name}:${index + 1}  ${line.trim()}`);
-      });
-    }
+  test("danger text reads dangerText, so nothing reads palette.danger", () => {
+    const stray = files.flatMap((file) =>
+      file.lines.flatMap((line, index) =>
+        /palette\.danger\b/.test(line) ? [`${file.name}:${index + 1}  ${line.trim()}`] : [],
+      ),
+    );
     expect(stray).toEqual([]);
   });
 
@@ -53,16 +40,5 @@ describe("status text tokens", () => {
       ),
     );
     expect(stray).toEqual([]);
-  });
-
-  test("the exemptions are still needed", () => {
-    for (const rule of NON_TEXT_DANGER) {
-      const file = files.find((f) => f.name.endsWith(rule.file));
-      const reads = file?.lines.filter((line) => /palette\.danger\b/.test(line)) ?? [];
-      expect(
-        reads.length,
-        `${rule.file} (${rule.reason}) no longer reads palette.danger`,
-      ).toBeGreaterThan(0);
-    }
   });
 });

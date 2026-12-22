@@ -15,6 +15,7 @@ import {
   type RequestedEpisode,
 } from "@/app/session/pending-bootstrap";
 import type { Phase, PhaseResult, PhaseContext } from "@/app/session/Phase";
+import { presentSessionFailure } from "@/app/session/present-session-failure";
 import { abortOrphanDownloadResolve, type Container } from "@/container";
 import type { SessionStateManager } from "@/domain/session/SessionStateManager";
 import type { EpisodeInfo, TitleInfo } from "@/domain/types";
@@ -213,12 +214,20 @@ export class SessionController {
                 },
               }),
             );
-            stateManager.dispatch({
-              type: "SET_PLAYBACK_FEEDBACK",
-              note: `Playback failed: ${playbackResult.error.message}${
-                playbackResult.error.retryable ? " (try a different provider)" : ""
-              }`,
-            });
+            const failedEpisode = stateManager.getState().currentEpisode;
+            const decision = await presentSessionFailure(
+              this.container,
+              this.abortController.signal,
+              playbackResult.error,
+            );
+            if (this.abortController.signal.aborted) break;
+            if (decision === "retry") {
+              pending.initialTitle = title;
+              pending.initialEpisode = failedEpisode;
+            } else {
+              pending.preserveExistingSearch = true;
+            }
+            stateManager.dispatch({ type: "RESET_CONTENT" });
             continue;
           }
 

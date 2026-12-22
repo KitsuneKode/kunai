@@ -34,7 +34,7 @@ import { applyCatalogDetailToTitle } from "@/domain/catalog/apply-title-detail";
 import { classifyPersistedKind } from "@/domain/media/content-kind";
 import { usesProviderNativeEpisodeCatalog } from "@/domain/media/provider-native-episodes";
 import { enrichExternalIdsWithVideoMeta } from "@/domain/media/video-meta";
-import { episodeRequestFlags } from "@/domain/session/SessionState";
+import { episodeRequestFlags } from "@/domain/session/episode-request-flags";
 import type { TitleInfo, EpisodeInfo } from "@/domain/types";
 import { fetchTitleDetail } from "@/services/catalog/TitleDetailService";
 import { isFinished } from "@/services/continuation/history-progress";

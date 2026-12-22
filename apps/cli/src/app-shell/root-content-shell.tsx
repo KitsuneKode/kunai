@@ -93,6 +93,8 @@ export function renderErrorRootContent(
 
   return (
     <ErrorShell
+      title={state.currentTitle?.name}
+      artworkUrl={state.currentTitle?.posterUrl}
       message={
         state.playbackError || state.playbackProblem?.userMessage || UNEXPLAINED_FAILURE_MESSAGE
       }

@@ -8,6 +8,7 @@ import { applyCatalogDetailToTitle } from "@/domain/catalog/apply-title-detail";
 
 import type { TitleDetail } from "../catalog/title-detail";
 import { videoMetaFromSearchResult } from "../media/video-meta";
+import type { AutoNextNotice } from "../playback/auto-next-notice";
 import type { PlaybackFailoverNotice } from "../playback/playback-failover-notice";
 import {
   INITIAL_PLAYBACK_GENERATION,
@@ -220,6 +221,8 @@ export interface SessionState {
   /** Failover notice the shell renders. A mid-stream named hop clears on the next `playing`. */
   readonly playbackFailover: PlaybackFailoverNotice | null;
   readonly failoverAwaitingPlayback: boolean;
+  /** Set only while the next thing is counting down to start by itself. */
+  readonly autoNext: AutoNextNotice | null;
   /** Failure panel asks for Tracks; the playback loop opens it. */
   readonly playbackRecoveryRequest: "tracks" | null;
   readonly resolveRetryCount: number;
@@ -297,6 +300,7 @@ export type StateTransition =
   | { type: "SET_PLAYBACK_PROBLEM"; problem: PlaybackProblem }
   | { type: "CLEAR_PLAYBACK_PROBLEM" }
   | { type: "SET_PLAYBACK_FAILOVER"; failover: PlaybackFailoverNotice | null }
+  | { type: "SET_AUTO_NEXT"; notice: AutoNextNotice | null }
   | { type: "SET_PLAYBACK_RECOVERY_REQUEST"; request: "tracks" | null }
   | { type: "SET_RESOLVE_RETRY_COUNT"; count: number }
   | { type: "RECORD_FALLBACK_TRIED_PROVIDERS"; providerIds: readonly string[] }
@@ -382,6 +386,7 @@ export function createInitialState(
     playbackProblem: null,
     playbackFailover: null,
     failoverAwaitingPlayback: false,
+    autoNext: null,
     playbackRecoveryRequest: null,
     resolveRetryCount: 0,
     fallbackTriedProviderIds: [],
@@ -545,6 +550,7 @@ export function reduceState(state: SessionState, transition: StateTransition): S
         ...state,
         view: "playback",
         currentEpisode: transition.episode,
+        autoNext: null,
         fallbackTriedProviderIds: [],
       };
 
@@ -950,20 +956,6 @@ function filterPickerOptions(
     { value: option.detail, weight: 8 },
     { value: option.badge, weight: 12 },
   ]);
-}
-
-/**
- * The `flags` bag the episode-entry resolvers (`resolvePlaybackEpisodeEntry`,
- * `chooseStartingEpisode`) consume: season/episode as strings, season omitted
- * for anime absolute numbering. Kept beside the `episodeRequest` it derives
- * from so both launch paths build the same shape.
- */
-export function episodeRequestFlags(request: SessionState["episodeRequest"], isAnime: boolean) {
-  return request
-    ? isAnime
-      ? { episode: String(request.episode) }
-      : { season: String(request.season), episode: String(request.episode) }
-    : {};
 }
 
 function popPickerOverlay(modals: readonly OverlayState[], id: string): OverlayState[] {
