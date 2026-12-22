@@ -48,6 +48,7 @@ describe("command registry contexts", () => {
       "downloads",
       "library",
       "notifications",
+      "calendar",
       "history",
       "stats",
       "diagnostics",
@@ -213,7 +214,7 @@ describe("command registry contexts", () => {
   });
 
   test("keeps root overlay command order focused on first-run actions", () => {
-    expect([...COMMAND_CONTEXTS.rootOverlay].slice(0, 10)).toEqual([
+    expect([...COMMAND_CONTEXTS.rootOverlay].slice(0, 11)).toEqual([
       "continue",
       "watch",
       "watchlist",
@@ -223,6 +224,7 @@ describe("command registry contexts", () => {
       "library",
       "downloads",
       "notifications",
+      "calendar",
       "history",
     ] satisfies readonly AppCommandId[]);
   });

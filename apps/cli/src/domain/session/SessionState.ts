@@ -142,8 +142,9 @@ export type OverlayState =
     }
   | { type: "history"; initialFilterMode?: "all" | "watching" | "completed" }
   | { type: "notifications" }
-  | { type: "queue" }
-  | { type: "downloads" }
+  | { type: "calendar"; view?: "all" | "yours" | "anime" | "series" | "films" }
+  | { type: "queue"; view?: "up-next" | "playlists" }
+  | { type: "saved"; view?: "watchlist" | "favorites" | "following" }
   | { type: "library"; view?: "library" | "queue" }
   | { type: "diagnostics" }
   | { type: "help" }

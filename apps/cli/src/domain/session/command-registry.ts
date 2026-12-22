@@ -116,6 +116,7 @@ export const COMMAND_CONTEXTS = {
     "library",
     "downloads",
     "notifications",
+    "calendar",
     "history",
     "clear-history",
     // Title-scoped queue mutations belong beside the queue view: they show
@@ -181,6 +182,7 @@ export const COMMAND_CONTEXTS = {
     "downloads",
     "library",
     "notifications",
+    "calendar",
     "history",
     "stats",
     "diagnostics",
@@ -363,19 +365,19 @@ export const COMMANDS: readonly AppCommand[] = [
   },
   {
     id: "calendar",
-    label: "Schedule",
+    label: "Calendar",
     aliases: ["calendar", "schedule", "airing", "today", "releases"],
     description: "New episodes, day by day",
   },
   {
     id: "anime-calendar",
-    label: "Anime Schedule",
+    label: "Anime Calendar",
     aliases: ["anime-calendar", "anime-schedule", "anime-airing"],
     description: "New anime episodes, day by day",
   },
   {
     id: "series-calendar",
-    label: "Series Schedule",
+    label: "Series Calendar",
     aliases: ["series-calendar", "tv-calendar", "series-schedule"],
     description: "New series episodes, day by day",
   },

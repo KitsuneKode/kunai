@@ -21,7 +21,7 @@ Show
 Sleep 600ms
 Type "./test/vhs/isolated-kunai.sh --zen --offline"
 Enter
-Wait+Screen /No offline titles yet/
+Wait+Screen /Nothing downloaded yet/
 Sleep 1600ms
 Type "/"
 Sleep 250ms

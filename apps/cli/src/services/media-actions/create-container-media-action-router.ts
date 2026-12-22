@@ -248,7 +248,7 @@ export function createContainerMediaActionRouter(
         for (const notice of container.notificationService.listActive()) {
           const parsed = parseNotificationItemJson(notice.itemJson);
           if (parsed?.titleId === item.titleId) {
-            await container.notificationService.dismiss(notice.dedupKey);
+            await container.notificationService.archive(notice.dedupKey);
           }
         }
       },

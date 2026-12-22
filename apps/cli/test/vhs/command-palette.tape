@@ -22,7 +22,7 @@ Show
 Sleep 600ms
 Type "./test/vhs/isolated-kunai.sh --offline"
 Enter
-Wait+Screen /No offline titles yet/
+Wait+Screen /Nothing downloaded yet/
 Sleep 1200ms
 
 # Open the palette and let the command list breathe

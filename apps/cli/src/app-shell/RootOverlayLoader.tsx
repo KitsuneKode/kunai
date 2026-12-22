@@ -4,13 +4,13 @@ import { Box, Text, useInput } from "ink";
 import React, { useEffect, useState } from "react";
 
 import { cancelRootOverlay } from "./cancel-root-overlay";
-import type { RootOwnedOverlay } from "./root-shell-state";
+import type { PanelOverlayState } from "./lists/list-overlay-state";
 import { palette } from "./shell-theme";
 
 type RootOverlayModule = typeof import("./root-overlay-shell");
 
 type RootOverlayLoaderProps = {
-  readonly overlay: RootOwnedOverlay;
+  readonly overlay: PanelOverlayState;
   readonly state: SessionState;
   readonly container: Container;
   readonly onRedraw: () => void;

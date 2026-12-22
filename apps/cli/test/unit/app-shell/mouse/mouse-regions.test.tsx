@@ -965,7 +965,8 @@ test("fallback footer shares Shift+F availability guard and never accepts bare f
 test("a held row keeps the drag until release and never also clicks", () => {
   const d = new MouseDispatcher();
   const seen: string[] = [];
-  const at = (y: number, kind: MouseEvent["kind"], button: MouseEvent["button"] = "left") =>
+  type Sent = Parameters<typeof d.dispatch>[0];
+  const at = (y: number, kind: Sent["kind"], button: Sent["button"] = "left") =>
     d.dispatch({ x: 1, y, kind, button, shift: false, alt: false, ctrl: false });
   const row = (id: string, y: number) =>
     d.register(

@@ -50,7 +50,7 @@ export function bootSurface(frame: string): string | null {
   if (!/\[[^\]\n]+\]/.test(frame)) return null;
   if (/setup\s+\d+⁄\d+/.test(frame)) return "Setup";
   return (
-    /(?:^|\n)\s*(Browse|Search|Trending|Recommendations|Surprise|Random|Schedule|Library|Downloads|Post-play|Tracks|Up Next|Choose episode|History|Settings|Playback|Error)\s*(?:\n|$)/.exec(
+    /(?:^|\n)\s*(Browse|Search|Trending|Recommendations|Surprise|Random|Calendar|Library|Downloads|Post-play|Tracks|Up Next|Choose episode|History|Settings|Playback|Error)\s*(?:\n|$)/.exec(
       frame,
     )?.[1] ?? null
   );

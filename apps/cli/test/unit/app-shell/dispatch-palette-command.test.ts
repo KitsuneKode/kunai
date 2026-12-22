@@ -113,7 +113,10 @@ describe("dispatchPaletteCommand", () => {
       // SAFETY: deliberately partial test stub — the test only exercises the members it defines.
       dispatchPaletteCommand("browse", "up-next", container as never, undefined, port),
     ).resolves.toBe("handled");
-    expect(openRootOwnedOverlay).toHaveBeenCalledWith(container, { type: "queue" });
+    expect(openRootOwnedOverlay).toHaveBeenCalledWith(container, {
+      type: "queue",
+      view: "up-next",
+    });
     expect(handleShellAction).not.toHaveBeenCalled();
 
     await expect(
@@ -124,8 +127,25 @@ describe("dispatchPaletteCommand", () => {
       // SAFETY: deliberately partial test stub — the test only exercises the members it defines.
       dispatchPaletteCommand("browse", "playlist", container as never, undefined, port),
     ).resolves.toBe("handled");
-    expect(handleShellAction).toHaveBeenCalledTimes(2);
-    expect(handleShellAction).toHaveBeenCalledWith({ action: "playlists", container });
+    expect(openRootOwnedOverlay).toHaveBeenLastCalledWith(container, {
+      type: "queue",
+      view: "playlists",
+    });
+    for (const [action, overlay] of [
+      ["watchlist", { type: "saved", view: "watchlist" }],
+      ["favorites", { type: "saved", view: "favorites" }],
+      ["calendar", { type: "calendar", view: "all" }],
+      ["tracked-calendar", { type: "calendar", view: "yours" }],
+      ["anime-calendar", { type: "calendar", view: "anime" }],
+      ["series-calendar", { type: "calendar", view: "series" }],
+    ] as const) {
+      await expect(
+        // SAFETY: deliberately partial test stub — the test only exercises the members it defines.
+        dispatchPaletteCommand("browse", action, container as never, undefined, port),
+      ).resolves.toBe("handled");
+      expect(openRootOwnedOverlay).toHaveBeenLastCalledWith(container, overlay);
+    }
+    expect(handleShellAction).not.toHaveBeenCalled();
   });
 
   test("diagnostics routes through the shared overlay opener", async () => {
@@ -191,7 +211,10 @@ describe("dispatchPaletteCommand", () => {
         absoluteEpisode: 13,
       },
     });
-    expect(openRootOwnedOverlay).toHaveBeenCalledWith(container, { type: "queue" });
+    expect(openRootOwnedOverlay).toHaveBeenCalledWith(container, {
+      type: "queue",
+      view: "up-next",
+    });
     expect(dispatched).toContainEqual({ type: "SET_MODE", mode: "anime", provider: "allmanga" });
   });
 

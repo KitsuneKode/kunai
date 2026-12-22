@@ -1,12 +1,5 @@
-import { noteForExternalOpenFailure } from "@/app-shell/external-open-fallback";
-import { confirmHistoryOverlaySelection } from "@/app-shell/history-selection-launch";
 import { useLineEditor } from "@/app-shell/line-editor";
-import { buildQueueRestoreDeps } from "@/app-shell/queue-restore";
 import { forceCloseRootContent, getRootContentSession } from "@/app-shell/root-content-state";
-import {
-  applyMediaItemSessionRouting,
-  playbackIntentFromMediaItem,
-} from "@/app/playback/notification-media-session";
 import type { Container } from "@/container";
 import type { LocalTitleMatch } from "@/domain/palette/local-title-index";
 import { sortByFavorites, toggleFavoriteSource } from "@/domain/playback/source-name";
@@ -19,29 +12,16 @@ import {
   providerMetadataMatchesLane,
   providerPickerLanesForTitle,
   providerPriorityForLane,
-  shellModeToProviderLane,
 } from "@/domain/provider-lane";
 import { resolveTitleLaneEligibility } from "@/domain/provider-lane-contract";
-import { restoreQueueSessionWithResume } from "@/domain/queue/restore-queue-session";
 import { rankFuzzyMatches } from "@/domain/session/fuzzy-match";
-import { isPlaybackSessionActive, type SessionState } from "@/domain/session/SessionState";
+import { type SessionState } from "@/domain/session/SessionState";
 import { countLabel, truncateLine } from "@/domain/text-display";
 import type { SearchResult } from "@/domain/types";
-import { openExternalUrlAndWait } from "@/infra/shell/open-external-url";
-import type { ContinueSourcePreference } from "@/services/continuation/continuation-source";
-import { isFinished, readLatestHistoryByTitle } from "@/services/continuation/history-progress";
+import { isFinished } from "@/services/continuation/history-progress";
 import { buildUiDiagnosticEvent } from "@/services/diagnostics/diagnostic-event-helpers";
-import { readCatalogBoundsForHistoryEntries } from "@/services/history-metadata/history-catalog-seed";
 import { createContainerMediaActionRouter } from "@/services/media-actions/create-container-media-action-router";
-import { createNotificationDownloadRetry } from "@/services/notifications/notification-download-retry";
-import {
-  NotificationActionRouter,
-  type NotificationActionId,
-} from "@/services/notifications/NotificationActionRouter";
 import { collectLocalTitleEntries } from "@/services/palette/collect-local-titles";
-import { enqueueReleaseReconciliation } from "@/services/release-reconciliation/enqueue-release-reconciliation";
-import { resolveNotificationUpdateAction } from "@/services/update/notification-update-action";
-import { appReleasePageUrl } from "@/services/update/release-url";
 import { Box, Text, useInput } from "ink";
 import {
   useCallback,
@@ -52,7 +32,6 @@ import {
   type ReactNode,
 } from "react";
 
-import { requestBrowseIdleContextRefresh } from "./browse-idle-context";
 import { cancelAllRootOverlays, cancelRootOverlay } from "./cancel-root-overlay";
 import { resolveCommandContext, resolveCommands } from "./commands";
 import { diagnosticsVisibleRows } from "./diagnostics-dashboard-model";
@@ -61,37 +40,11 @@ import { useOfflineMode } from "./offline-mode-context";
 import {
   findDiagnosticsSpanIdNearScroll,
   HELP_SCOPE_LABELS,
-  readCachedHistoryNextReleases,
-  readCachedHistoryProjections,
-  readCachedHistoryReleaseSignals,
 } from "./root-overlay-history-projections";
 import { sanitizeTerminalText } from "./shell-text";
-import { describeUnmanagedUpdate } from "./update-notification-copy";
 
 /** The ContextStrip line drawn above the panel, inside the content area. */
 const DIAGNOSTICS_CONTEXT_STRIP_ROWS = 1;
-
-/**
- * Palette commands the root overlay resolves inline — each maps to an overlay
- * swap in `onResolve`. Exported so the command-registry coverage test can
- * assert every advertised rootOverlay command has a reader here or in
- * PALETTE_WORKFLOW_ACTIONS.
- */
-export const ROOT_OVERLAY_NAV_COMMANDS: ReadonlySet<ShellAction> = new Set([
-  "settings",
-  "presence",
-  "help",
-  "guide",
-  "about",
-  "diagnostics",
-  "downloads",
-  "notifications",
-  "continue",
-  "history",
-  "provider",
-  "library",
-  "up-next",
-]);
 
 /**
  * The actions this surface actually routes — palette Enter resolves nav
@@ -113,7 +66,6 @@ import {
   toggleDiagnosticsSpanExpanded,
 } from "./diagnostics-panel.model";
 import { PALETTE_WORKFLOW_ACTIONS } from "./dispatch-palette-command";
-import { DownloadManagerContent } from "./download-manager-shell";
 import { resolveEscStack, type EscLayer } from "./esc-stack";
 import {
   buildGuideRows,
@@ -123,48 +75,17 @@ import {
 } from "./guide-model";
 import { GuideShell } from "./guide-shell";
 import { HelpShell } from "./help-shell";
-import { HistoryShell } from "./history-shell";
-import {
-  buildHistoryView,
-  historyTabFromLegacy,
-  type HistoryTab,
-  type HistoryTypeFilter,
-} from "./history-view";
 import { routeOverlayInput } from "./input-router";
 import { helpSectionsForScope } from "./keybindings";
 import {
   getOverlayContentViewport,
   getOverlayHostChromeRows,
   getOverlayListMaxVisible,
-  getPickerLayout,
   resolveOverlayPanelKind,
 } from "./layout-policy";
-import { LibraryShell } from "./library-shell";
-import {
-  describeQueuedNotificationAction,
-  executeNotificationOverlayAction,
-} from "./notification-action-flow";
-import {
-  buildNotificationActionOptions,
-  buildNotificationPickerOptions,
-  getNotificationPrimaryAction,
-  selectNotificationPickerOptions,
-} from "./notification-overlay-model";
-import { deliverNotificationPlayback } from "./notification-playback-delivery";
-import { NotificationsShell } from "./notifications-shell";
-import { buildNotificationsView, nearestNotificationDedupKey } from "./notifications-view";
-import {
-  historyFooterActions,
-  notificationsFooterActions,
-  queueFooterActions,
-  tracksFooterActions,
-} from "./overlay-footer-actions";
-import {
-  cancelOverlayConfirmationOnEscape as cancelConfirmOnEscape,
-  isOverlayCancelActive,
-  shouldHandleOverlayEscape,
-  shouldHistoryOverlayAcceptFilterInput,
-} from "./overlay-input-safety";
+import { type PanelOverlayState } from "./lists/list-overlay-state";
+import { tracksFooterActions } from "./overlay-footer-actions";
+import { isOverlayCancelActive, shouldHandleOverlayEscape } from "./overlay-input-safety";
 import { OverlayLayoutProvider, type OverlayLayoutValue } from "./overlay-layout-context";
 import { type BrowseOverlay, OverlayPanel } from "./overlay-panel";
 import { providerPickerFooter, providerPickerSources } from "./overlay-provider-picker";
@@ -173,26 +94,11 @@ import {
   buildAboutPanelLines,
   buildDiagnosticsPanelLines,
   buildHelpPanelLines,
-  buildHistoryPanelLines,
   buildProviderPickerOptions,
-  type HistoryPickerOptionsContext,
   sortProvidersByConfigPriority,
 } from "./panel-data";
 import { plainTimerAllowed } from "./plain-mode";
-import { ConfirmStrip } from "./primitives/ConfirmStrip";
-import { confirmStripFooterActions, confirmStripOwnsInput } from "./primitives/ConfirmStrip.model";
-import { useConfirmStripController } from "./primitives/use-confirm-strip";
-import { createQueuePosterResolver } from "./queue-poster-resolver";
-import { QueueShell } from "./queue-shell";
-import type { QueueViewRow } from "./queue-view";
-import { buildQueueView } from "./queue-view";
-import { type RootHistorySelection } from "./root-history-bridge";
-import {
-  hasPendingNotificationSelection,
-  openDiagnosticsOverlay,
-  resolveNotificationSelection,
-  stageNotificationDetailsItem,
-} from "./root-overlay-bridge";
+import { resolveRootOverlayCommand, ROOT_OVERLAY_NAV_COMMANDS } from "./root-overlay-commands";
 import {
   buildRootGenericPickerOptions,
   getRootOverlayInitialIndex,
@@ -201,22 +107,8 @@ import {
   isRootChoiceOverlay,
   isRootMediaPickerOverlay,
 } from "./root-overlay-model";
-import {
-  createNotificationInboxTaps,
-  createNotificationSubPickerActivation,
-  createRootPickerActions,
-} from "./root-overlay-taps";
-import {
-  alignSessionForQueueLaunch,
-  episodeInfoFromQueuePlaybackLaunch,
-  hasPendingRootQueueSelection,
-  resolveQueueRowPlaySelection,
-  resolveRootQueueSelection,
-  titleInfoFromQueuePlaybackLaunch,
-} from "./root-queue-bridge";
-import { resolveHelpScope, type RootOwnedOverlay } from "./root-shell-state";
-import { runRootWorkflowSafely } from "./root-workflow-dispatch";
-import { RootContentSuspension } from "./RootContentSuspension";
+import { createRootPickerActions } from "./root-overlay-taps";
+import { resolveHelpScope } from "./root-shell-state";
 import { SEARCH_BROWSE_COMMAND_IDS } from "./search-browse-command-ids";
 import { EPISODE_PICKER_SWITCH_SEASON } from "./session-picker";
 import { SettingsShell } from "./settings/SettingsShell";
@@ -235,26 +127,8 @@ import {
   type TracksNavState,
 } from "./tracks-panel-nav";
 import { TracksPanelShell } from "./tracks-panel-shell";
-import type {
-  BrowseShellResult,
-  FooterAction,
-  PlaybackShellResult,
-  ShellAction,
-  ShellPanelLine,
-} from "./types";
+import type { BrowseShellResult, FooterAction, ShellAction } from "./types";
 import { toShellAction } from "./types";
-import {
-  activateSelectedHistoryRow,
-  handleHistoryOverlayInput,
-  historyConfirmationTargetIds,
-  type HistoryOverlayInputContext,
-} from "./use-history-overlay-input";
-import {
-  createNotificationsOverlayState,
-  handleNotificationsOverlayInput,
-  type NotificationsOverlayState,
-} from "./use-notifications-overlay-input";
-import { handleQueueOverlayInput } from "./use-queue-overlay-input";
 import { useShellDimensions } from "./use-viewport-policy";
 
 export { buildHelpTabRows, HELP_TABS, helpTabRows, HelpShell } from "./help-shell";
@@ -284,7 +158,7 @@ export function RootOverlayShell({
   container,
   onRedraw,
 }: {
-  overlay: RootOwnedOverlay;
+  overlay: PanelOverlayState;
   state: SessionState;
   container: Container;
   onRedraw: () => void;
@@ -330,10 +204,6 @@ export function RootOverlayShell({
           overlay.groups.findIndex((group) => group.section === overlay.initialSection),
         )
       : 0;
-  const initialHistoryTab =
-    overlay.type === "history"
-      ? historyTabFromLegacy(overlay.initialFilterMode ?? "all")
-      : ("all" satisfies HistoryTab);
   const [scrollIndex, setScrollIndex] = useState(0);
   /** null = use newest-span-expanded defaults from the view model */
   const [diagnosticsExpandedSpanIds, setDiagnosticsExpandedSpanIds] =
@@ -391,9 +261,6 @@ export function RootOverlayShell({
     },
     onRedraw,
   });
-  const [asyncLines, setAsyncLines] = useState<readonly ShellPanelLine[] | null>(null);
-  const [loadingAsyncLines, setLoadingAsyncLines] = useState(overlay.type === "history");
-  const [historyError, setHistoryError] = useState<string | null>(null);
   const [overlayStatus, setOverlayStatusState] = useState<string | null>(null);
   // Status lines can embed provider/history titles — sanitize at entry so every
   // producer stays escape-safe without each call site remembering to.
@@ -401,33 +268,6 @@ export function RootOverlayShell({
     setOverlayStatusState(message === null ? null : sanitizeTerminalText(message));
   }, []);
   const [overlayClosePending, setOverlayClosePending] = useState(false);
-  const [notificationActionDedupKey, setNotificationActionDedupKey] = useState<string | null>(null);
-  const [notificationPlayConfirm, setNotificationPlayConfirm] = useState<{
-    readonly dedupKey: string;
-    readonly actionId: NotificationActionId;
-  } | null>(null);
-  const [historySourceChoiceTitleId, setHistorySourceChoiceTitleId] = useState<string | null>(null);
-  // Keyed to this overlay instance, so a fresh History open starts unfocused.
-  const [historyFilterOwner, setHistoryFilterOwner] = useState<object | null>(null);
-  const historyFilterFocused = historyFilterOwner === overlay;
-  const historyConfirm = useConfirmStripController();
-  const transitionHistoryConfirm = historyConfirm.transition;
-  const [notificationsState, setNotificationsState] = useState<NotificationsOverlayState>(
-    createNotificationsOverlayState,
-  );
-  const subscribeNotifications = useCallback(
-    (listener: () => void) => container.notificationService.subscribe(listener),
-    [container.notificationService],
-  );
-  const getNotificationRevision = useCallback(
-    () => container.notificationService.getRevision(),
-    [container.notificationService],
-  );
-  const notificationRevision = useSyncExternalStore(
-    subscribeNotifications,
-    getNotificationRevision,
-    getNotificationRevision,
-  );
   const subscribeDiagnostics = useCallback(
     (listener: () => void) => container.diagnosticsService.subscribe(listener),
     [container.diagnosticsService],
@@ -447,74 +287,9 @@ export function RootOverlayShell({
       setScrollIndex(0);
     }
   }, [overlay.type]);
-  const [historySelections, setHistorySelections] = useState<readonly RootHistorySelection[]>([]);
-  const [historyNextReleases, setHistoryNextReleases] = useState<
-    NonNullable<HistoryPickerOptionsContext["nextReleases"]>
-  >(new Map());
-  const [historyProjections, setHistoryProjections] = useState<
-    NonNullable<HistoryPickerOptionsContext["projections"]>
-  >(new Map());
-  const [historyReleaseSignals, setHistoryReleaseSignals] = useState<
-    NonNullable<HistoryPickerOptionsContext["releaseSignals"]>
-  >(new Map());
-  const [historyCatalogBounds, setHistoryCatalogBounds] = useState<
-    NonNullable<HistoryPickerOptionsContext["catalogBounds"]>
-  >(new Map());
-  const [historyTab, setHistoryTab] = useState<HistoryTab>(initialHistoryTab);
-  const [historyTypeFilter, setHistoryTypeFilter] = useState<HistoryTypeFilter>("all");
-  const reloadHistoryOverlay = useCallback(async () => {
-    const entries = readLatestHistoryByTitle(container.historyRepository);
-    const historyEntries = Object.entries(entries);
-    setHistorySelections(
-      historyEntries.map(([titleId, entry]) => ({
-        titleId,
-        entry,
-      })),
-    );
-    const cachedProgress = container.releaseProgressCache.getByTitleIds(
-      historyEntries.map(([titleId]) => titleId),
-    );
-    const catalogBounds = readCatalogBoundsForHistoryEntries(
-      historyEntries,
-      cachedProgress,
-      container.historyCatalogEpisodeCounts,
-    );
-    const nextReleases = readCachedHistoryNextReleases(historyEntries, cachedProgress);
-    const projections = readCachedHistoryProjections(
-      historyEntries,
-      container,
-      cachedProgress,
-      catalogBounds,
-    );
-    const releaseSignals = readCachedHistoryReleaseSignals(historyEntries, cachedProgress);
-    setAsyncLines(buildHistoryPanelLines(historyEntries));
-    setHistoryNextReleases(nextReleases);
-    setHistoryProjections(projections);
-    setHistoryReleaseSignals(releaseSignals);
-    setHistoryCatalogBounds(catalogBounds);
-    return historyEntries;
-  }, [container]);
-  const onHistoryMutated = useCallback(() => {
-    void reloadHistoryOverlay().then((entries) => {
-      setSelectedIndex((current) =>
-        entries.length === 0 ? 0 : Math.min(current, entries.length - 1),
-      );
-      onRedraw();
-      return undefined;
-    });
-    requestBrowseIdleContextRefresh();
-  }, [onRedraw, reloadHistoryOverlay]);
   const trackGroups = overlay.type === "tracks_panel" ? overlay.groups : [];
   const offlineMode = useOfflineMode();
   const commands = resolveCommandContext(state, "rootOverlay", { offline: offlineMode.active });
-  const historyPickerContext: HistoryPickerOptionsContext = {
-    nextReleases: historyNextReleases,
-    projections: historyProjections,
-    releaseSignals: historyReleaseSignals,
-    catalogBounds: historyCatalogBounds,
-  };
-  const continueSourcePreference: ContinueSourcePreference =
-    rawConfig.continueSourcePreference ?? "auto";
   // Diagnostics lines are memoized on service revision so arrow-key scrolling
   // never rebuilds the span model / insight on every keystroke.
   const diagnosticsLines = useMemo(() => {
@@ -527,7 +302,7 @@ export function RootOverlayShell({
     );
     // oxlint-disable-next-line react/memo-dependencies -- diagnosticsRevision rebuilds the lines when the diagnostics service changes
   }, [container, diagnosticsExpandedSpanIds, diagnosticsRevision, overlay.type]);
-  const staticLines =
+  const lines =
     overlay.type === "help"
       ? buildHelpPanelLines()
       : overlay.type === "about"
@@ -539,7 +314,6 @@ export function RootOverlayShell({
         : overlay.type === "diagnostics"
           ? diagnosticsLines
           : [];
-  const lines = overlay.type === "history" ? (asyncLines ?? []) : staticLines;
   const genericPickerOptions = useMemo(
     () =>
       overlay.type === "season_picker" ||
@@ -567,42 +341,6 @@ export function RootOverlayShell({
       ]),
     [genericPickerOptions, pickerFilterQuery],
   );
-  // Up Next queue: bumping the tick after a mutation (reorder/remove/clear/restore)
-  // recomputes the view from the service's fresh getAll().
-  const [queueTick, setQueueTick] = useState(0);
-  // Armed destructive queue action, owned by the shared ConfirmStrip machine.
-  const queueConfirm = useConfirmStripController();
-  const transitionQueueConfirm = queueConfirm.transition;
-  const downloadConfirm = useConfirmStripController();
-  const queuePosterResolver = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const { titleId, entry } of historySelections) {
-      if (entry.posterUrl) map.set(titleId, entry.posterUrl);
-    }
-    return createQueuePosterResolver({ getPosterUrl: (id) => map.get(id) });
-  }, [historySelections]);
-  const queueView = useMemo(
-    () =>
-      buildQueueView({
-        entries: overlay.type === "queue" ? container.queueService.getAll() : [],
-        selectedId: null,
-        resolvePoster: queuePosterResolver,
-        recoverableSessions:
-          overlay.type === "queue" ? container.queueService.listRecoverableSessions().length : 0,
-        stale: overlay.type === "queue" ? container.queueService.getStatus().isStale : false,
-      }),
-    // oxlint-disable-next-line react/memo-dependencies, react-hooks/exhaustive-deps -- queueTick forces a fresh service read after mutations
-    [overlay.type, queueTick, queuePosterResolver, container.queueService],
-  );
-  const queueConfirmationVisibleIds = useMemo(
-    () => [...queueView.rows.map((row) => `remove:${row.id}`), "clear-played", "clear-all"],
-    [queueView.rows],
-  );
-
-  useEffect(() => {
-    if (overlay.type !== "queue") return;
-    transitionQueueConfirm({ type: "reconcile", visibleIds: queueConfirmationVisibleIds });
-  }, [overlay.type, transitionQueueConfirm, queueConfirmationVisibleIds]);
   const title = getRootOverlayTitle(overlay, state);
   const subtitle = getRootOverlaySubtitle({
     overlay,
@@ -612,10 +350,7 @@ export function RootOverlayShell({
     settingsError: null,
   });
   const effectiveSubtitle =
-    (overlay.type === "notifications" ||
-      overlay.type === "tracks_panel" ||
-      overlay.type === "diagnostics") &&
-    overlayStatus
+    (overlay.type === "tracks_panel" || overlay.type === "diagnostics") && overlayStatus
       ? overlayStatus
       : subtitle;
   // The provider picker owns its whole footer: its keys as chips, its state as the text line.
@@ -638,71 +373,8 @@ export function RootOverlayShell({
     { key: "/", label: "commands", action: "command-mode" },
     { key: "esc", label: "close", action: "quit" },
   ];
-  /**
-   * The overlay surface's command router: nav commands swap the top overlay,
-   * workflow actions run detached. Palette Enter and guide-row Enter share
-   * this so a command can never be advertised in one place and dead in the
-   * other.
-   */
-  const resolveOverlayPaletteAction = (action: ShellAction) => {
-    if (ROOT_OVERLAY_NAV_COMMANDS.has(action)) {
-      if (action === "notifications" && !container.featureFlags.attentionInbox) {
-        container.stateManager.dispatch({
-          type: "SET_PLAYBACK_FEEDBACK",
-          note: "Attention inbox is disabled.",
-        });
-        return;
-      }
-      if (action === "diagnostics") {
-        if ((isRootMediaPickerOverlay(overlay) || overlay.type === "tracks_panel") && overlay.id) {
-          container.stateManager.dispatch({ type: "CANCEL_PICKER", id: overlay.id });
-        }
-        void openDiagnosticsOverlay(container, "diagnostics-overlay-command");
-        return;
-      }
-      const nextOverlay =
-        action === "provider"
-          ? {
-              type: "provider_picker" as const,
-              currentProvider: state.provider,
-              lane: shellModeToProviderLane(state.mode),
-            }
-          : action === "history" || action === "continue"
-            ? { type: "history" as const, initialFilterMode: "watching" as const }
-            : action === "up-next"
-              ? { type: "queue" as const }
-              : action === "library"
-                ? { type: "library" as const, view: "library" as const }
-                : action === "notifications"
-                  ? { type: "notifications" as const }
-                  : action === "downloads"
-                    ? { type: "downloads" as const }
-                    : action === "settings"
-                      ? { type: "settings" as const }
-                      : action === "presence"
-                        ? { type: "settings" as const, initialSectionId: "subheading:presence" }
-                        : action === "about"
-                          ? { type: "about" as const }
-                          : action === "guide"
-                            ? { type: "guide" as const }
-                            : { type: "help" as const };
-      if ((isRootMediaPickerOverlay(overlay) || overlay.type === "tracks_panel") && overlay.id) {
-        container.stateManager.dispatch({ type: "CANCEL_PICKER", id: overlay.id });
-      }
-      container.stateManager.dispatch({
-        type: "OPEN_OVERLAY",
-        overlay: nextOverlay,
-      });
-      return;
-    }
-    if (PALETTE_WORKFLOW_ACTIONS.has(action)) {
-      void runRootWorkflowSafely({
-        container,
-        action,
-        cancelPickerId: isRootMediaPickerOverlay(overlay) && overlay.id ? overlay.id : undefined,
-      });
-    }
-  };
+  const resolveOverlayPaletteAction = (action: ShellAction) =>
+    resolveRootOverlayCommand({ action, overlay, state, container });
   const {
     commandMode,
     commandInput,
@@ -721,8 +393,6 @@ export function RootOverlayShell({
     localTitles: () => collectLocalTitleEntries(container),
     onTitlePick: (entry) => pickPaletteTitle(container, entry),
     onResolve: resolveOverlayPaletteAction,
-    onEscapeWhileOpen: () =>
-      cancelConfirmOnEscape(overlay.type, historyConfirm, queueConfirm, downloadConfirm),
   });
   const wrapWithLayout = (node: ReactNode) =>
     wrapOverlayLayout(
@@ -734,11 +404,9 @@ export function RootOverlayShell({
     );
 
   const overlayPanelKind = resolveOverlayPanelKind(overlay.type);
-  const overlayDedicatedShell =
-    overlay.type === "history" || overlay.type === "queue" || overlay.type === "downloads";
   const overlayHostChromeRows = getOverlayHostChromeRows({
     commandMode,
-    dedicatedShell: overlayDedicatedShell,
+    dedicatedShell: false,
   });
   const overlayLayout = useMemo((): OverlayLayoutValue => {
     const viewport = getOverlayContentViewport({
@@ -776,402 +444,11 @@ export function RootOverlayShell({
           sectionCount: 0,
         })
       : overlayLayout.listMaxVisible;
-  const notifPageSize = overlayLayout.listMaxVisible;
-  const historyView = useMemo(
-    () =>
-      buildHistoryView({
-        entries: historySelections.map(({ titleId, entry }) => [titleId, entry] as const),
-        tab: historyTab,
-        typeFilter: historyTypeFilter,
-        filterQuery,
-        selectedIndex,
-        maxVisible: maxLines,
-        narrow: overlayLayout.contentColumns < 124,
-        context: {
-          nextReleases: historyNextReleases,
-          projections: historyProjections,
-          releaseSignals: historyReleaseSignals,
-        },
-        loading: overlay.type === "history" ? loadingAsyncLines : false,
-        error: overlay.type === "history" ? historyError : null,
-      }),
-    [
-      filterQuery,
-      historyError,
-      historyNextReleases,
-      historyProjections,
-      historyReleaseSignals,
-      historySelections,
-      historyTab,
-      historyTypeFilter,
-      loadingAsyncLines,
-      maxLines,
-      overlay.type,
-      overlayLayout.contentColumns,
-      selectedIndex,
-    ],
-  );
-  const historyConfirmationVisibleIds = useMemo(
-    () => historyConfirmationTargetIds(historyView.flatRows, historySelections),
-    [historySelections, historyView.flatRows],
-  );
-
-  useEffect(() => {
-    if (overlay.type !== "history") return;
-    transitionHistoryConfirm({ type: "reconcile", visibleIds: historyConfirmationVisibleIds });
-  }, [transitionHistoryConfirm, historyConfirmationVisibleIds, overlay.type]);
-
-  // Service revision changes invalidate the durable snapshot; selection-only renders
-  // reuse it so synchronous SQLite reads stay out of the keyboard-navigation hot path.
-  const notificationRecordsAll = useMemo(() => {
-    void notificationRevision;
-    return overlay.type === "notifications"
-      ? notificationsState.tab === "active"
-        ? container.notificationService.listAllActive()
-        : container.notificationService.listAllArchived()
-      : [];
-    // oxlint-disable-next-line react/memo-dependencies -- notificationRevision invalidates the snapshot after a service change
-  }, [container.notificationService, notificationRevision, notificationsState.tab, overlay.type]);
-  // Invalidated by either signal. A stale set would keep telling the user an
-  // episode is not queued right after they queued it from this very overlay,
-  // and queue mutations do not always round-trip through a notification change.
-  const queuedEpisodeKeys = useMemo(() => {
-    void notificationRevision;
-    void queueTick;
-    return overlay.type === "notifications"
-      ? container.queueService.getQueuedEpisodeKeys()
-      : undefined;
-    // oxlint-disable-next-line react/memo-dependencies -- either revision means the queued set may have changed
-  }, [container.queueService, notificationRevision, overlay.type, queueTick]);
-  const notificationsView = buildNotificationsView({
-    records: notificationRecordsAll,
-    queuedEpisodeKeys,
-    tab: notificationsState.tab,
-    sortMode: notificationsState.sortByTab[notificationsState.tab],
-    page: notificationsState.page,
-    pageSize: notifPageSize,
-    selectedDedupKey: notificationsState.selectedDedupKey,
-    now: new Date().toISOString(),
-    resolvePosterUrl: (titleId) => {
-      for (const { titleId: id, entry } of historySelections) {
-        if (id === titleId && entry.posterUrl) return entry.posterUrl;
-      }
-      return container.historyRepository.getLatestForTitle(titleId)?.posterUrl;
-    },
-  });
-  const notificationUnreadCount = useMemo(() => {
-    void notificationRevision;
-    return overlay.type === "notifications" ? container.notificationService.countUnread() : 0;
-    // oxlint-disable-next-line react/memo-dependencies -- notificationRevision invalidates the unread count
-  }, [container.notificationService, notificationRevision, overlay.type]);
-  const notificationRecordsByKey = new Map(
-    notificationRecordsAll.map((record) => [record.dedupKey, record] as const),
-  );
-  const notificationRecords = notificationsView.rows.flatMap((row) => {
-    const record = notificationRecordsByKey.get(row.dedupKey);
-    return record ? [record] : [];
-  });
-  const filteredNotificationOptions =
-    overlay.type === "notifications"
-      ? buildNotificationPickerOptions(notificationRecords, {
-          subActionsActive: notificationActionDedupKey !== null,
-        })
-      : [];
-  const selectedNotificationForActions =
-    overlay.type === "notifications" && notificationActionDedupKey
-      ? (notificationRecordsAll.find((record) => record.dedupKey === notificationActionDedupKey) ??
-        null)
-      : null;
-  const filteredNotificationActionOptions = selectedNotificationForActions
-    ? rankFuzzyMatches(
-        buildNotificationActionOptions(selectedNotificationForActions),
-        filterQuery,
-        (option) => [
-          { value: option.label, weight: 0 },
-          { value: option.detail, weight: 8 },
-        ],
-      )
-    : [];
-  const notificationPlayConfirmOptions = [
-    {
-      value: "confirm" as const,
-      label: "Play now",
-      detail: "Switch playback to this notice",
-    },
-    {
-      value: "cancel" as const,
-      label: "Cancel",
-      detail: "Keep current playback",
-    },
-  ];
-  const activeNotificationPickerOptions = selectNotificationPickerOptions({
-    confirmationActive: notificationPlayConfirm !== null,
-    actionPickerActive: notificationActionDedupKey !== null,
-    inbox: filteredNotificationOptions,
-    actions: filteredNotificationActionOptions,
-    confirmation: notificationPlayConfirmOptions,
-  });
-
-  useEffect(() => {
-    if (overlay.type !== "history") return;
-    setSelectedIndex(0);
-    transitionHistoryConfirm({ type: "cancel" });
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- changing tab is the deliberate reset trigger
-  }, [historyTab, overlay.type, transitionHistoryConfirm]);
-
-  // An armed queue destroy must not survive leaving the queue: without this,
-  // returning later and pressing the same key once would mutate.
-  useEffect(() => {
-    transitionQueueConfirm({ type: "cancel" });
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- leaving the queue is the deliberate reset trigger
-  }, [overlay.type, transitionQueueConfirm]);
-
-  // Discard any play-now intent left staged by an earlier inbox session.
-  // Only the palette route consumes the intent (it reads after close), so an
-  // inbox opened by direct dispatch can strand one; without this it would fire
-  // against the next palette-opened session and play the wrong title.
-  useEffect(() => {
-    if (overlay.type !== "history") return;
-
-    let cancelled = false;
-    setHistoryError(null);
-    setLoadingAsyncLines(true);
-
-    void reloadHistoryOverlay()
-      .then((historyEntries) => {
-        if (cancelled) return undefined;
-        enqueueReleaseReconciliation(
-          container,
-          historyEntries.map(([, entry]) => entry),
-          "history",
-          undefined,
-          {
-            onComplete: async () => {
-              if (!cancelled) await reloadHistoryOverlay();
-            },
-          },
-        );
-        return undefined;
-      })
-      .catch((error: unknown) => {
-        if (!cancelled) setHistoryError(error instanceof Error ? error.message : String(error));
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setLoadingAsyncLines(false);
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [container, overlay.type, reloadHistoryOverlay]);
   useEffect(() => {
     if (!overlayStatus || !plainTimerAllowed("decorative")) return undefined;
     const timer = setTimeout(() => setOverlayStatus(null), 2500);
     return () => clearTimeout(timer);
   }, [overlayStatus, setOverlayStatus]);
-
-  const runNotificationAction = (
-    dedupKey: string | null | undefined,
-    actionId?: NotificationActionId,
-    options?: { readonly confirmedContextSwitch?: boolean },
-  ): void => {
-    if (!dedupKey) return;
-    // Resolve against the complete dataset — the target may live off the visible page.
-    const notification = notificationRecordsAll.find((record) => record.dedupKey === dedupKey);
-    if (!notification) return;
-    const resolvedAction = actionId ?? getNotificationPrimaryAction(notification);
-    const playbackActive = isPlaybackSessionActive(state.playbackStatus);
-
-    // Pin identity before execution so the refreshed view stays on this notice
-    // even when a mark-read re-sorts it under the Attention ordering.
-    setNotificationsState((current) => ({ ...current, selectedDedupKey: dedupKey }));
-
-    const router = new NotificationActionRouter({
-      downloads: createNotificationDownloadRetry(container.downloadService),
-      playlist: {
-        // Restore through the shared path so a notification-driven restore gets
-        // the same resume head as the overlay's `r` key.
-        restoreRecoverableSession: (sessionId) =>
-          restoreQueueSessionWithResume(buildQueueRestoreDeps(container), sessionId).restoredCount,
-      },
-      mediaActions: createContainerMediaActionRouter(container, {
-        onDownloadQueued: (item) => {
-          setOverlayStatus(`Queued download for ${item.title}`);
-        },
-        playback: {
-          playNow: async (item) => {
-            applyMediaItemSessionRouting(container, item);
-            const intent = playbackIntentFromMediaItem(item);
-            // The inbox has two open paths and the outcome channel differs per
-            // path. The awaited route (openNotificationsOverlay) is listening
-            // on the bridge — resolve it and the opener turns the outcome into
-            // a history-entry result. The direct route (a bare OPEN_OVERLAY)
-            // has nobody listening, so the row delivers the launch itself:
-            // settle a mounted browse/post-play session or arm a switch-title
-            // intent against live playback.
-            const bridged = hasPendingNotificationSelection();
-            if (bridged) {
-              resolveNotificationSelection({
-                kind: "playback",
-                ...intent,
-              });
-            }
-            container.stateManager.dispatch({ type: "CLOSE_TOP_OVERLAY" });
-            if (!bridged) await deliverNotificationPlayback(container, intent);
-          },
-        },
-        details: {
-          open: async (item) => {
-            stageNotificationDetailsItem(item);
-            resolveNotificationSelection({ kind: "details", item });
-            container.stateManager.dispatch({ type: "CLOSE_TOP_OVERLAY" });
-          },
-        },
-      }),
-      appUpdate: {
-        openReleasePage: async (latestVersion) => {
-          const url = appReleasePageUrl(latestVersion);
-          const opened = await openExternalUrlAndWait(url);
-          if (opened.ok) return true;
-          setOverlayStatus(noteForExternalOpenFailure(opened));
-          return false;
-        },
-        // Route by install method: apply in place where we own the binary, and
-        // otherwise show the exact command. Opening a browser is the last resort,
-        // not the default it used to be.
-        applyUpdate: async (latestVersion) => {
-          const action = resolveNotificationUpdateAction({
-            channel: container.updateService.installMethodKind,
-            currentVersion: container.updateService.currentVersion,
-            latestVersion,
-          });
-
-          if (action.kind === "up-to-date") {
-            setOverlayStatus("Already up to date.");
-            return { status: "applied" };
-          }
-
-          if (action.kind === "run-command") {
-            setOverlayStatus(action.message);
-            return { status: "applied" };
-          }
-
-          if (action.kind === "self-update") {
-            setOverlayStatus("Updating Kunai…");
-            const result = await container.binaryAutoUpdater.runOnce({ force: true });
-            if (result.status === "installed" || result.status === "pending-restart") {
-              setOverlayStatus(`Updated to ${result.version}. Restart Kunai to use it.`);
-              return { status: "applied" };
-            }
-            if (result.status === "up-to-date") {
-              setOverlayStatus("Already up to date.");
-              return { status: "applied" };
-            }
-            // A package-manager install cannot self-replace. Saying "disabled"
-            // there blamed a setting the user never touched; name the real
-            // upgrade command instead, which is what the notification for this
-            // channel already offers.
-            const reason =
-              result.status === "error"
-                ? result.error
-                : result.status === "not-applicable"
-                  ? describeUnmanagedUpdate(
-                      result.channel,
-                      container.updateService.currentVersion,
-                      latestVersion,
-                    )
-                  : `Update did not apply (${result.status}).`;
-            setOverlayStatus(reason);
-            return { status: "unsupported", reason };
-          }
-
-          setOverlayStatus(action.message);
-          const url = appReleasePageUrl(latestVersion);
-          const opened = await openExternalUrlAndWait(url);
-          if (opened.ok) return { status: "applied" };
-          const reason = noteForExternalOpenFailure(opened);
-          setOverlayStatus(reason);
-          return { status: "unsupported", reason };
-        },
-      },
-      notifications: {
-        dismiss: (key) => container.notificationService.archive(key),
-      },
-    });
-
-    void (async () => {
-      try {
-        setNotificationPlayConfirm(null);
-        const result = await executeNotificationOverlayAction({
-          router,
-          notification,
-          actionId: resolvedAction,
-          playbackActive,
-          confirmedContextSwitch: options?.confirmedContextSwitch,
-          markRead: (key) => container.notificationService.markRead(key),
-        });
-        if (result.status === "confirmation-required") {
-          setNotificationPlayConfirm({ dedupKey, actionId: resolvedAction });
-          setNotificationActionDedupKey(null);
-          return;
-        }
-        if (result.status === "unsupported") {
-          setOverlayStatus(`Action unavailable: ${result.reason}`);
-          return;
-        }
-        if (resolvedAction === "dismiss" && notificationsState.tab === "active") {
-          const nearest = nearestNotificationDedupKey(notificationsView.orderedDedupKeys, dedupKey);
-          setNotificationsState((current) => ({ ...current, selectedDedupKey: nearest }));
-        }
-        // Queueing used to fall through every branch below to the generic
-        // "Action queued", which named neither the episode nor where it landed
-        // nor how to reach it — the action worked and still read as a no-op.
-        const queuedStatus = describeQueuedNotificationAction({
-          actionId: resolvedAction,
-          title: notification.title,
-          pendingCount: container.queueService.getUnplayed().length,
-        });
-
-        const actionStatus =
-          queuedStatus ??
-          (resolvedAction === "dismiss"
-            ? "Notification dismissed"
-            : resolvedAction === "restore-queue"
-              ? "Queue restored"
-              : resolvedAction === "download" || resolvedAction === "retry-download"
-                ? "Download queued"
-                : resolvedAction === "follow"
-                  ? "Following releases"
-                  : resolvedAction === "unfollow"
-                    ? "Stopped following releases"
-                    : resolvedAction === "unmute"
-                      ? "Release notices unmuted"
-                      : resolvedAction === "mute"
-                        ? "Release notices muted"
-                        : resolvedAction === "add-to-watchlist"
-                          ? "Saved to watchlist"
-                          : resolvedAction === "add-to-up-next"
-                            ? "Added to Up Next"
-                            : resolvedAction === "play-now"
-                              ? "Starting playback"
-                              : resolvedAction === "open-details"
-                                ? "Opening details"
-                                : resolvedAction === "update-app"
-                                  ? "Opening release page in your browser"
-                                  : "Action queued");
-        setOverlayStatus(
-          result.markReadError
-            ? `${actionStatus}, but the notification remains unread`
-            : actionStatus,
-        );
-        onRedraw();
-      } catch (error) {
-        setOverlayStatus(`Notification action failed: ${String(error)}`);
-      }
-    })();
-  };
 
   const sortedTrackRows = (section: TrackCapabilitySection) => {
     const match = trackGroups.find((group) => group.section === section);
@@ -1208,85 +485,6 @@ export function RootOverlayShell({
     } else activateTrack(row, true);
   };
 
-  const activateQueueRow = (row: QueueViewRow) => {
-    queueConfirm.transition({ type: "cancel" });
-    if (row.state === "played" || row.state === "starting") {
-      setOverlayStatus(
-        row.state === "starting"
-          ? "This item is already starting"
-          : "This queue item was already played",
-      );
-      return;
-    }
-    // Claim exact row before handoff; failed CAS keeps the overlay open.
-    const awaited = hasPendingRootQueueSelection();
-    const mountedKind = getRootContentSession()?.kind;
-    if (!awaited && mountedKind === "post-playback") {
-      // Post-play owns this handoff natively — its own queue rail resolves
-      // the same result, and the phase loop claims the row itself. Claiming
-      // here first would make that CAS fail and drop the launch.
-      container.stateManager.dispatch({ type: "CLOSE_TOP_OVERLAY" });
-      forceCloseRootContent<PlaybackShellResult>({
-        type: "play-queue-entry",
-        queueEntryId: row.id,
-      });
-      return;
-    }
-    if (!awaited && mountedKind !== "browse") {
-      // launch-playback only resolves on browse — on active playback, a
-      // picker, or an idle slot nobody consumes it, so claiming would leave
-      // the row in-flight forever. Keep it pending and say where it plays.
-      setOverlayStatus("Queue play from the search screen or the post-play menu");
-      return;
-    }
-    const played = resolveQueueRowPlaySelection(
-      container.queueService,
-      row.id,
-      resolveRootQueueSelection,
-      () => container.stateManager.dispatch({ type: "CLOSE_TOP_OVERLAY" }),
-    );
-    // The palette route awaits this through openRootQueueSelection. Opened
-    // directly from another overlay there is no resolver — the claim above
-    // would close the overlay and drop a launch nothing consumed. Fall back
-    // to the same finish channel the history path uses.
-    if (played.status === "failed") {
-      setOverlayStatus("This item is no longer pending; choose another queued title");
-      return;
-    }
-    if (played.status === "claimed" && !awaited) {
-      alignSessionForQueueLaunch(container, played.launch);
-      const episode = episodeInfoFromQueuePlaybackLaunch(played.launch);
-      const launchTitle = titleInfoFromQueuePlaybackLaunch(played.launch);
-      forceCloseRootContent<BrowseShellResult<SearchResult>>(
-        episode
-          ? { type: "launch-playback", launch: { title: launchTitle, episode } }
-          : { type: "launch-playback", launch: { title: launchTitle } },
-      );
-    }
-  };
-
-  const historyTapsLive = !commandMode && historyConfirm.state.kind === "idle";
-  const activateHistoryRowAt = (index: number) =>
-    activateSelectedHistoryRow({ ...buildHistoryInputContext(), selectedIndex: index });
-  const activateNotificationSubPicker = createNotificationSubPickerActivation({
-    playConfirm: notificationPlayConfirm,
-    playConfirmOptions: notificationPlayConfirmOptions,
-    actionDedupKey: notificationActionDedupKey,
-    actionOptions: filteredNotificationActionOptions,
-    run: runNotificationAction,
-    clearPlayConfirm: () => setNotificationPlayConfirm(null),
-    closeActionPicker: () => {
-      setNotificationActionDedupKey(null);
-      setFilterQuery("");
-      setSelectedIndex(0);
-    },
-  });
-  const notificationInboxTaps = createNotificationInboxTaps({
-    commandMode,
-    rows: notificationsView.rows,
-    run: runNotificationAction,
-    setState: setNotificationsState,
-  });
   const pickerActions = createRootPickerActions({
     container,
     overlay,
@@ -1295,46 +493,13 @@ export function RootOverlayShell({
     providerOptions: filteredProviderOptions,
     mediaPickerOptions: filteredGenericPickerOptions,
     setSelectedIndex,
-    activateNotificationSubPicker,
   });
-  // One context for History's keys and taps, so a tap runs exactly the path
-  // Enter runs (source choice, launch routing, diagnostics).
-  const buildHistoryInputContext = (): HistoryOverlayInputContext => ({
-    container,
-    historyView,
-    historySelections,
-    historyPickerContext,
-    selectedIndex,
-    sourceChoiceTitleId: historySourceChoiceTitleId,
-    sourcePreference: continueSourcePreference,
-    setSourceChoiceTitleId: setHistorySourceChoiceTitleId,
-    setHistoryTypeFilter,
-    setHistoryTab,
-    setSelectedIndex,
-    setOverlayStatus: (status) => setOverlayStatus(status),
-    onRedraw,
-    confirmState: historyConfirm.getState(),
-    transitionConfirm: historyConfirm.transition,
-    confirmationVisibleIds: historyConfirmationVisibleIds,
-    filterQuery,
-    filterFocused: historyFilterFocused,
-    setFilterFocused: (focused) => setHistoryFilterOwner(focused ? overlay : null),
-    onHistoryMutated,
-    onConfirmSelection: (selection, options) =>
-      confirmHistoryOverlaySelection(container, selection, {
-        preference: continueSourcePreference,
-        sourceOverride: options?.sourceOverride,
-        setOverlayStatus,
-      }),
-  });
-
   useInput((input, key) => {
     if (commandMode || overlay.type === "settings") return;
 
     const cancelActive = isOverlayCancelActive({
       overlay,
       pickerFilterQuery,
-      historyConfirmationActive: historyConfirm.getState().kind !== "idle",
     });
 
     if ((input === "c" && key.ctrl) || input === "\x03") {
@@ -1454,36 +619,18 @@ export function RootOverlayShell({
     }
     if (key.escape) {
       const escLayers: EscLayer[] = [];
-      if (overlay.type === "history" && historyConfirm.getState().kind !== "idle") {
-        escLayers.push({ kind: "confirm" });
-      }
-      if (overlay.type === "queue" && queueConfirm.getState().kind !== "idle") {
-        escLayers.push({ kind: "confirm" });
-      }
-      if (overlay.type === "notifications" && notificationPlayConfirm) {
-        escLayers.push({ kind: "confirm" });
-      }
-      if (overlay.type === "history" && historySourceChoiceTitleId !== null) {
-        escLayers.push({ kind: "prompt" });
-      }
       const escapeFilterQuery = isRootMediaPickerOverlay(overlay)
         ? (overlay.filterQuery ?? "")
         : filterQuery;
       escLayers.push({
         kind: "filter",
         query: escapeFilterQuery,
-        focused: overlay.type === "history" && historyFilterFocused,
+        focused: false,
       });
-      if (overlay.type === "notifications" && notificationActionDedupKey) {
-        escLayers.push({ kind: "picker" });
-      } else if (isRootMediaPickerOverlay(overlay)) {
+      if (isRootMediaPickerOverlay(overlay)) {
         escLayers.push({ kind: "picker" });
       }
-      escLayers.push(
-        overlay.type === "library" || overlay.type === "downloads"
-          ? { kind: "surface-owned" }
-          : { kind: "overlay" },
-      );
+      escLayers.push({ kind: "overlay" });
       const backAction = resolveEscStack(escLayers, {
         cancelActive: shouldHandleOverlayEscape({
           overlay,
@@ -1500,40 +647,12 @@ export function RootOverlayShell({
           });
         } else {
           setFilterQuery("");
-          setHistoryFilterOwner(null);
           setSelectedIndex(0);
-        }
-        return;
-      }
-
-      if (backAction === "cancel-confirmation") {
-        if (overlay.type === "history") {
-          historyConfirm.transition({ type: "cancel" });
-          setOverlayStatus(null);
-        }
-        if (overlay.type === "queue") {
-          queueConfirm.transition({ type: "cancel" });
-        }
-        if (overlay.type === "notifications" && notificationPlayConfirm) {
-          setNotificationPlayConfirm(null);
-        }
-        return;
-      }
-
-      if (backAction === "cancel-prompt") {
-        if (overlay.type === "history" && historySourceChoiceTitleId !== null) {
-          setHistorySourceChoiceTitleId(null);
-          setOverlayStatus(null);
         }
         return;
       }
 
       if (backAction === "cancel-picker") {
-        if (overlay.type === "notifications" && notificationActionDedupKey) {
-          setNotificationActionDedupKey(null);
-          setSelectedIndex(0);
-          return;
-        }
         if (isRootMediaPickerOverlay(overlay) && overlay.id) {
           container.stateManager.dispatch({ type: "CANCEL_PICKER", id: overlay.id });
           return;
@@ -1545,57 +664,9 @@ export function RootOverlayShell({
       cancelRootOverlay(overlay, container.stateManager);
       return;
     }
-    if (overlay.type === "history") {
-      if (handleHistoryOverlayInput(input, key, buildHistoryInputContext()) === "handled") {
-        return;
-      }
-    }
-    if (overlay.type === "queue") {
-      if (
-        handleQueueOverlayInput(input, key, {
-          container,
-          rows: queueView.rows,
-          selectedIndex,
-          setSelectedIndex,
-          setOverlayStatus,
-          refresh: () => setQueueTick((tick) => tick + 1),
-          confirm: queueConfirm,
-          confirmationVisibleIds: queueConfirmationVisibleIds,
-          activateRow: activateQueueRow,
-        }) === "handled"
-      ) {
-        return;
-      }
-    }
-    if (
-      overlay.type === "notifications" &&
-      !notificationActionDedupKey &&
-      !notificationPlayConfirm
-    ) {
-      if (
-        handleNotificationsOverlayInput(input, key, {
-          container,
-          state: notificationsState,
-          view: notificationsView,
-          setState: setNotificationsState,
-          onRedraw,
-          setOverlayStatus,
-          setNotificationActionDedupKey,
-          runNotificationAction,
-          setFilterQuery,
-          setSelectedIndex,
-        }) === "handled"
-      ) {
-        return;
-      }
-    }
     if (key.return) {
       if (overlay.type === "provider_picker") {
         pickerActions.activateProviderOption(selectedIndex);
-        return;
-      } else if (overlay.type === "notifications") {
-        if (activateNotificationSubPicker) activateNotificationSubPicker(selectedIndex);
-        else runNotificationAction(notificationsView.selectedRow?.dedupKey ?? null);
         return;
       } else if (
         overlay.type === "season_picker" ||
@@ -1606,9 +677,7 @@ export function RootOverlayShell({
         pickerActions.activateMediaPickerOption(pickerSelectedIndex);
         return;
       }
-      if (overlay.type === "downloads" || overlay.type === "library" || overlay.type === "guide") {
-        return;
-      }
+      if (overlay.type === "guide") return;
       container.stateManager.dispatch({ type: "CLOSE_TOP_OVERLAY" });
       return;
     }
@@ -1667,13 +736,7 @@ export function RootOverlayShell({
         const optionCount =
           overlay.type === "provider_picker"
             ? filteredProviderOptions.length
-            : overlay.type === "queue"
-              ? queueView.rows.length
-              : overlay.type === "history"
-                ? historyView.flatRows.length
-                : overlay.type === "notifications"
-                  ? activeNotificationPickerOptions.length
-                  : filteredGenericPickerOptions.length;
+            : filteredGenericPickerOptions.length;
         if (optionCount > 0) {
           setSelectedIndex((current) =>
             key.upArrow ? (current - 1 + optionCount) % optionCount : (current + 1) % optionCount,
@@ -1756,16 +819,7 @@ export function RootOverlayShell({
         container.sessionUndo?.undoLatest();
         return;
       }
-      if (
-        shouldHistoryOverlayAcceptFilterInput({
-          overlayType: overlay.type,
-          confirmationActive: historyConfirm.state.kind !== "idle",
-          sourceChoiceTitleId: historySourceChoiceTitleId,
-        }) &&
-        filterEditor.handleInput(input, key)
-      ) {
-        return;
-      }
+      if (filterEditor.handleInput(input, key)) return;
     }
   });
 
@@ -1780,121 +834,37 @@ export function RootOverlayShell({
           selectedIndex: Math.min(selectedIndex, Math.max(filteredProviderOptions.length - 1, 0)),
           busy: false,
         }
-      : overlay.type === "history"
+      : overlay.type === "season_picker" ||
+          overlay.type === "episode_picker" ||
+          overlay.type === "subtitle_picker" ||
+          overlay.type === "recommendation_picker"
         ? {
-            type: "help",
+            type: "episode-picker",
             title,
             subtitle: effectiveSubtitle,
-            lines: [],
-            scrollIndex: 0,
+            options: filteredGenericPickerOptions,
+            filterQuery: pickerFilterQuery,
+            selectedIndex: Math.min(
+              pickerSelectedIndex,
+              Math.max(filteredGenericPickerOptions.length - 1, 0),
+            ),
+            busy: false,
           }
-        : overlay.type === "notifications"
+        : overlay.type === "help" || overlay.type === "about" || overlay.type === "diagnostics"
           ? {
-              type: "history-picker",
-              title: notificationPlayConfirm ? "Switch playback?" : title,
-              subtitle: notificationPlayConfirm
-                ? "Press again to stop this and play that"
-                : notificationActionDedupKey
-                  ? "Choose an explicit action for this notice"
-                  : effectiveSubtitle,
-              options: activeNotificationPickerOptions,
-              filterQuery: notificationPlayConfirm ? "" : filterQuery,
-              selectedIndex: Math.min(
-                selectedIndex,
-                Math.max(activeNotificationPickerOptions.length - 1, 0),
-              ),
-              busy: false,
+              type: overlay.type,
+              title,
+              subtitle: effectiveSubtitle,
+              lines,
+              scrollIndex,
             }
-          : overlay.type === "season_picker" ||
-              overlay.type === "episode_picker" ||
-              overlay.type === "subtitle_picker" ||
-              overlay.type === "recommendation_picker"
-            ? {
-                type: "episode-picker",
-                title,
-                subtitle: effectiveSubtitle,
-                options: filteredGenericPickerOptions,
-                filterQuery: pickerFilterQuery,
-                selectedIndex: Math.min(
-                  pickerSelectedIndex,
-                  Math.max(filteredGenericPickerOptions.length - 1, 0),
-                ),
-                busy: false,
-              }
-            : overlay.type === "help" || overlay.type === "about" || overlay.type === "diagnostics"
-              ? {
-                  type: overlay.type,
-                  title,
-                  subtitle: effectiveSubtitle,
-                  lines,
-                  scrollIndex,
-                }
-              : {
-                  type: "help",
-                  title: "Help",
-                  subtitle: "Global commands, editing, filtering, and shell behavior",
-                  lines: buildHelpPanelLines(),
-                  scrollIndex: 0,
-                };
-
-  if (overlay.type === "downloads") {
-    return wrapWithLayout(
-      <Box flexDirection="column" flexGrow={1}>
-        <RootContentSuspension suspended={commandMode}>
-          <DownloadManagerContent
-            container={container}
-            onClose={() => container.stateManager.dispatch({ type: "CLOSE_TOP_OVERLAY" })}
-            confirmController={downloadConfirm}
-          />
-        </RootContentSuspension>
-        {commandMode ? (
-          <CommandPalette
-            input={commandInput}
-            cursor={commandCursor}
-            commands={commands}
-            highlightedIndex={highlightedIndex}
-          />
-        ) : null}
-        <ShellFooter
-          taskLabel={
-            downloadConfirm.state.kind !== "idle"
-              ? "Confirm download action"
-              : "x cancel/remove · r retry · Esc closes"
-          }
-          actions={
-            confirmStripOwnsInput(downloadConfirm.state)
-              ? confirmStripFooterActions(downloadConfirm.state)
-              : footerActions
-          }
-          mode="detailed"
-          commandMode={commandMode}
-          companionHint
-        />
-      </Box>,
-    );
-  }
-
-  if (overlay.type === "library") {
-    return wrapWithLayout(
-      <Box flexDirection="column" flexGrow={1}>
-        <RootContentSuspension suspended={commandMode}>
-          <LibraryShell
-            container={container}
-            onClose={() => container.stateManager.dispatch({ type: "CLOSE_TOP_OVERLAY" })}
-            initialView={overlay.view ?? "library"}
-          />
-        </RootContentSuspension>
-        {commandMode ? (
-          <CommandPalette
-            input={commandInput}
-            cursor={commandCursor}
-            commands={commands}
-            highlightedIndex={highlightedIndex}
-          />
-        ) : null}
-      </Box>,
-    );
-  }
+          : {
+              type: "help",
+              title: "Help",
+              subtitle: "Global commands, editing, filtering, and shell behavior",
+              lines: buildHelpPanelLines(),
+              scrollIndex: 0,
+            };
 
   if (overlay.type === "settings") {
     return wrapWithLayout(
@@ -1923,203 +893,6 @@ export function RootOverlayShell({
             highlightedIndex={highlightedIndex}
           />
         ) : null}
-      </Box>,
-    );
-  }
-
-  if (overlay.type === "notifications" && !notificationActionDedupKey && !notificationPlayConfirm) {
-    return wrapWithLayout(
-      <Box flexDirection="column" flexGrow={1}>
-        <NotificationsShell
-          view={notificationsView}
-          columns={overlayLayout.contentColumns}
-          selectedIndex={notificationsView.selectedIndex}
-          unreadCount={notificationUnreadCount}
-          taps={notificationInboxTaps}
-        />
-        {commandMode ? (
-          <CommandPalette
-            input={commandInput}
-            cursor={commandCursor}
-            commands={commands}
-            highlightedIndex={highlightedIndex}
-          />
-        ) : null}
-        <ShellFooter
-          // Every other overlay surfaces `overlayStatus` through the panel
-          // subtitle; this surface renders its own chrome and returns before
-          // that, so action feedback — including thrown failures — had nowhere
-          // to land and a broken action was indistinguishable from an ignored
-          // keypress. The status clears itself after 2.5s.
-          taskLabel={overlayStatus ?? "Notifications"}
-          actions={notificationsFooterActions(
-            {
-              tab: notificationsState.tab,
-              paginated: notificationsView.totalPages > 1,
-            },
-            notificationsView.rows.length > 0,
-          )}
-          mode="detailed"
-          commandMode={commandMode}
-          terminalWidth={cols}
-          companionHint
-        />
-      </Box>,
-    );
-  }
-
-  if (overlay.type === "queue") {
-    const {
-      innerWidth,
-      listWidth: pickerListWidth,
-      rowWidth,
-    } = getPickerLayout(overlayLayout.contentColumns, overlayLayout.contentRows);
-    const listWidth = pickerListWidth ?? innerWidth;
-    const qSelected =
-      queueView.rows.length === 0 ? 0 : Math.min(selectedIndex, queueView.rows.length - 1);
-    const qRow = queueView.rows[qSelected];
-    const queueViewForRender = {
-      ...queueView,
-      selectedIndex: qSelected,
-      rail: qRow
-        ? {
-            title: qRow.title,
-            episodeLabel: qRow.episodeLabel,
-            sourceLabel: qRow.sourceLabel,
-            posterUrl: qRow.posterUrl,
-          }
-        : null,
-    };
-
-    return wrapWithLayout(
-      <Box flexDirection="column" flexGrow={1}>
-        <ContextStrip
-          items={[
-            {
-              label: `${queueView.counts.unplayed} up next · ${queueView.counts.total} total`,
-              tone: "info",
-            },
-            ...(overlayStatus ? [{ label: overlayStatus, tone: "warning" as const }] : []),
-          ]}
-        />
-        <QueueShell
-          view={queueViewForRender}
-          maxRows={Math.max(1, overlayLayout.contentRows - 6)}
-          onRowClick={
-            commandMode
-              ? undefined
-              : (id, activate) => {
-                  queueConfirm.transition({ type: "cancel" });
-                  const index = queueView.rows.findIndex((row) => row.id === id);
-                  const row = queueView.rows[index];
-                  if (!row) return;
-                  if (!activate || index !== qSelected) setSelectedIndex(index);
-                  else activateQueueRow(row);
-                }
-          }
-          onWheel={
-            commandMode
-              ? undefined
-              : (direction) => {
-                  queueConfirm.transition({ type: "cancel" });
-                  setSelectedIndex((current) =>
-                    Math.max(
-                      0,
-                      Math.min(queueView.rows.length - 1, current + (direction === "up" ? -1 : 1)),
-                    ),
-                  );
-                }
-          }
-          columns={overlayLayout.contentColumns}
-          listWidth={listWidth}
-          rowWidth={rowWidth}
-        />
-        {commandMode ? (
-          <CommandPalette
-            input={commandInput}
-            cursor={commandCursor}
-            commands={commands}
-            highlightedIndex={highlightedIndex}
-          />
-        ) : null}
-        <ConfirmStrip state={queueConfirm.state} width={overlayLayout.contentColumns} />
-        <ShellFooter
-          taskLabel={
-            queueConfirm.state.kind !== "idle"
-              ? "Confirm queue action"
-              : (overlayStatus ?? "Up Next")
-          }
-          actions={
-            confirmStripOwnsInput(queueConfirm.state)
-              ? confirmStripFooterActions(queueConfirm.state)
-              : queueFooterActions({ hasRows: queueView.rows.length > 0 })
-          }
-          mode="detailed"
-          commandMode={commandMode}
-          terminalWidth={cols}
-          companionHint
-        />
-      </Box>,
-    );
-  }
-
-  if (overlay.type === "history") {
-    const {
-      innerWidth,
-      listWidth: pickerListWidth,
-      rowWidth,
-    } = getPickerLayout(overlayLayout.contentColumns, overlayLayout.contentRows);
-    const listWidth = pickerListWidth ?? innerWidth;
-
-    return wrapWithLayout(
-      <Box flexDirection="column" flexGrow={1}>
-        <ContextStrip
-          items={[
-            {
-              label: loadingAsyncLines
-                ? "loading history"
-                : `${countLabel(historyView.flatRows.length, "title")} · ${historyView.tabLabels[historyView.tabIndex] ?? "All"}`,
-              tone: "info",
-            },
-            ...(overlayStatus ? [{ label: overlayStatus, tone: "warning" as const }] : []),
-          ]}
-        />
-        <HistoryShell
-          view={historyView}
-          columns={overlayLayout.contentColumns}
-          listWidth={listWidth}
-          rowWidth={rowWidth}
-          confirmationActive={historyConfirm.state.kind !== "idle"}
-          onRowSelect={historyTapsLive ? setSelectedIndex : undefined}
-          onRowActivate={historyTapsLive ? activateHistoryRowAt : undefined}
-        />
-        <ConfirmStrip state={historyConfirm.state} width={overlayLayout.contentColumns} />
-        {commandMode ? (
-          <CommandPalette
-            input={commandInput}
-            cursor={commandCursor}
-            commands={commands}
-            highlightedIndex={highlightedIndex}
-          />
-        ) : null}
-        <ShellFooter
-          taskLabel={
-            historyConfirm.state.kind !== "idle"
-              ? "Confirm deletion"
-              : historySourceChoiceTitleId
-                ? "History · l local, s stream, Esc cancel"
-                : "History"
-          }
-          actions={
-            confirmStripOwnsInput(historyConfirm.state)
-              ? confirmStripFooterActions(historyConfirm.state)
-              : historyFooterActions({ hasRows: historyView.flatRows.length > 0 })
-          }
-          mode="detailed"
-          commandMode={commandMode}
-          terminalWidth={cols}
-          companionHint
-        />
       </Box>,
     );
   }
@@ -2307,13 +1080,9 @@ export function RootOverlayShell({
                   label:
                     overlay.type === "provider_picker"
                       ? countLabel(filteredProviderOptions.length, "option")
-                      : overlay.type === "notifications"
-                        ? notificationActionDedupKey
-                          ? countLabel(filteredNotificationActionOptions.length, "action")
-                          : countLabel(filteredNotificationOptions.length, "option")
-                        : isRootMediaPickerOverlay(overlay)
-                          ? countLabel(filteredGenericPickerOptions.length, "option")
-                          : `${Math.min(scrollIndex + maxLines, lines.length)}/${lines.length} lines`,
+                      : isRootMediaPickerOverlay(overlay)
+                        ? countLabel(filteredGenericPickerOptions.length, "option")
+                        : `${Math.min(scrollIndex + maxLines, lines.length)}/${lines.length} lines`,
                   tone: "info" as const,
                 },
               ]
@@ -2343,13 +1112,9 @@ export function RootOverlayShell({
               ? // The footer actions row already carries export/close/commands.
                 // Repeating them here was the second of two competing footers.
                 "↑/↓ scroll · Space toggle span"
-              : overlay.type === "notifications"
-                ? notificationActionDedupKey
-                  ? "Enter runs · Esc returns"
-                  : "Enter acts · a actions · x dismisses"
-                : isRootMediaPickerOverlay(overlay)
-                  ? title
-                  : "Esc closes"
+              : isRootMediaPickerOverlay(overlay)
+                ? title
+                : "Esc closes"
         }
         actions={footerActions}
         mode="detailed"

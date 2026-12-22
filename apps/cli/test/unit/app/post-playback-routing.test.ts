@@ -23,19 +23,10 @@ describe("post playback routing", () => {
       status: "success",
       value: "back_to_search",
     });
-    expect(resolvePostPlaybackExitOutcome("calendar")).toEqual({
+    expect(resolvePostPlaybackExitOutcome("random")).toEqual({
       status: "success",
-      value: { type: "browse_route", route: "calendar" },
+      value: { type: "browse_route", route: "random" },
     });
-  });
-
-  test("the seeded calendars open the schedule on their tab instead of falling through", () => {
-    for (const route of ["anime-calendar", "series-calendar"] as const) {
-      expect(resolvePostPlaybackExitOutcome(route)).toEqual({
-        status: "success",
-        value: { type: "browse_route", route },
-      });
-    }
   });
 
   test("maps history-entry routes without losing the episode", () => {

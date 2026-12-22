@@ -27,13 +27,6 @@ test("formatChord renders printable, named, and modified chords", () => {
   expect(formatChord({ input: "x", shift: true })).toBe("⇧X");
 });
 
-test("footerKeyFromBinding preserves registry letter case for history delete", () => {
-  const episode = KEYBINDINGS.find((binding) => binding.id === "history-delete-episode")!;
-  const title = KEYBINDINGS.find((binding) => binding.id === "history-delete-title")!;
-  expect(footerKeyFromBinding(episode)).toBe("x");
-  expect(footerKeyFromBinding(title)).toBe("⇧X");
-});
-
 test("matchBinding matches a named-key chord within scope", () => {
   const back = matchBinding("browse", "", { escape: true });
   expect(back?.id).toBe("back");
@@ -136,14 +129,17 @@ test("player-scope bindings mirror the mpv bridge (k = quality, not streams)", (
 });
 
 test("buildFooterActionsFromBindings preserves display keys and appends the command tail", () => {
-  const actions = buildFooterActionsFromBindings("queue", {
-    ids: ["queue-play", "queue-reorder"],
-    overrides: { "queue-play": { primary: true } },
+  const actions = buildFooterActionsFromBindings("lists", {
+    ids: ["lists-open", "lists-remove"],
+    overrides: {
+      "lists-open": { label: "open", primary: true },
+      "lists-remove": { label: "remove" },
+    },
   });
 
   expect(actions).toEqual([
-    { key: "enter", label: "play", action: undefined, primary: true },
-    { key: "J / K", label: "reorder", action: undefined, primary: undefined },
+    { key: "enter", label: "open", action: undefined, primary: true },
+    { key: "Del", label: "remove", action: undefined, primary: undefined },
     { key: "/", label: "commands", action: "command-mode" },
     { key: "esc", label: "close", action: "quit" },
   ]);
@@ -161,7 +157,7 @@ test("no bare letter is a browse command, because letters search", () => {
 });
 
 test("footerKeyFromBinding maps Enter chords to enter", () => {
-  const play = KEYBINDINGS.find((binding) => binding.id === "queue-play");
+  const play = KEYBINDINGS.find((binding) => binding.id === "lists-open");
   expect(play).toBeDefined();
   expect(footerKeyFromBinding(play!)).toBe("enter");
 });

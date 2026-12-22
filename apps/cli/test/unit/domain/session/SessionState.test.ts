@@ -122,10 +122,10 @@ describe("SessionState overlays", () => {
 
     state = reduceState(state, {
       type: "REPLACE_TOP_OVERLAY",
-      overlay: { type: "downloads" },
+      overlay: { type: "library", view: "queue" },
     });
 
-    expect(state.activeModals).toEqual([{ type: "downloads" }]);
+    expect(state.activeModals).toEqual([{ type: "library", view: "queue" }]);
   });
 
   test("opening the same root overlay twice updates it instead of stacking it", () => {

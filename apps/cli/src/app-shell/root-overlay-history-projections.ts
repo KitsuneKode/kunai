@@ -19,13 +19,10 @@ export const HELP_SCOPE_LABELS = {
   browse: "browse",
   search: "search",
   loading: "loading",
-  library: "library",
+  lists: "your lists",
   player: "playing",
   postPlayback: "post-play",
   stats: "stats",
-  queue: "queue",
-  history: "history",
-  notifications: "notifications",
 } satisfies Record<KeyScope, string>;
 
 /** Prefer the span header at scrollIndex; otherwise the nearest header above. */

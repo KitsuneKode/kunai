@@ -84,10 +84,10 @@ describe("selectTransientRow", () => {
     const row = selectTransientRow({
       ...EMPTY,
       notificationToast: "● New episode — X",
-      undoLine: { text: "added to queue · Ctrl+Z undo", tone: "info" },
+      undoLine: { text: "Added to queue · Ctrl+Z undo", tone: "info" },
       streakMilestoneAlert: "🔥 5-day streak!",
     });
-    expect(row?.text).toBe("added to queue · Ctrl+Z undo");
+    expect(row?.text).toBe("Added to queue · Ctrl+Z undo");
     expect(row?.tone).toBe("info");
     // Not an arrival — the line reads as an affordance, not a notification.
     expect(row?.accent).toBe(false);
@@ -97,7 +97,7 @@ describe("selectTransientRow", () => {
     const alert = selectTransientRow({
       ...EMPTY,
       alert: { text: "playback failed", tone: "error" },
-      undoLine: { text: "undid queue add", tone: "success" },
+      undoLine: { text: "Undid queue add", tone: "success" },
     });
     expect(alert?.text).toBe("playback failed");
 
@@ -105,7 +105,7 @@ describe("selectTransientRow", () => {
       ...EMPTY,
       notificationToast: "⚠ Download failed — Show",
       notificationToastPriority: "immediate",
-      undoLine: { text: "undid queue add", tone: "success" },
+      undoLine: { text: "Undid queue add", tone: "success" },
     });
     expect(immediate?.text).toBe("⚠ Download failed — Show");
   });
@@ -113,7 +113,7 @@ describe("selectTransientRow", () => {
   test("undo outcome tone is preserved for warning can't-undo copy", () => {
     const row = selectTransientRow({
       ...EMPTY,
-      undoLine: { text: "can't undo queue add — changed since then", tone: "warning" },
+      undoLine: { text: "Could not undo queue add: queue changed since then", tone: "warning" },
     });
     expect(row?.tone).toBe("warning");
   });

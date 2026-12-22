@@ -1,5 +1,6 @@
 import { rememberFirstLane, setSessionLane, switchSessionMode } from "@/app/session/mode-switch";
 import type { Container } from "@/container";
+import type { OverlayState } from "@/domain/session/SessionState";
 
 import { resolveHistorySelectionLaunch } from "./history-selection-launch";
 import { defaultPaletteWorkflowPort, type PaletteWorkflowPort } from "./palette-workflow-port";
@@ -38,9 +39,6 @@ export type PaletteCommandResult =
   | "memory"
   | "download"
   | "pick-episode"
-  | "calendar"
-  | "anime-calendar"
-  | "series-calendar"
   | "random"
   | "unhandled"
   | {
@@ -48,6 +46,16 @@ export type PaletteCommandResult =
       readonly title: import("@/domain/types").TitleInfo;
       readonly episode?: import("@/domain/types").EpisodeInfo;
     };
+
+/** Every way into the calendar, and the tab it promises. */
+export const CALENDAR_TABS: Partial<
+  Record<ShellAction, NonNullable<Extract<OverlayState, { type: "calendar" }>["view"]>>
+> = {
+  calendar: "all",
+  "tracked-calendar": "yours",
+  "anime-calendar": "anime",
+  "series-calendar": "series",
+};
 
 /** Global workflow actions that must route through shell workflows from any surface. */
 export const PALETTE_WORKFLOW_ACTIONS: ReadonlySet<ShellAction> = new Set([
@@ -144,9 +152,10 @@ async function openRootHistorySelection(
 async function openRootQueueSelection(
   container: Container,
   workflows: PaletteWorkflowPort,
+  view: "up-next" | "playlists",
 ): Promise<PaletteCommandResult> {
   const selectionPromise = workflows.waitForQueueSelection();
-  await workflows.openOverlay(container, { type: "queue" });
+  await workflows.openOverlay(container, { type: "queue", view });
   const selection = await selectionPromise;
   if (!selection) return "handled";
   alignSessionForQueueLaunch(container, selection);
@@ -221,9 +230,18 @@ export async function dispatchPaletteCommand(
   if (action === "providers" || action === "provider") {
     return workflows.runAction("providers", container);
   }
-  if (action === "up-next") return openRootQueueSelection(container, workflows);
+  if (action === "up-next") return openRootQueueSelection(container, workflows, "up-next");
   if (action === "playlists" || action === "playlist") {
-    return workflows.runAction("playlists", container);
+    return openRootQueueSelection(container, workflows, "playlists");
+  }
+  if (action === "watchlist" || action === "favorites") {
+    await workflows.openOverlay(container, { type: "saved", view: action });
+    return "handled";
+  }
+  const calendarTab = CALENDAR_TABS[action];
+  if (calendarTab) {
+    await workflows.openOverlay(container, { type: "calendar", view: calendarTab });
+    return "handled";
   }
   if (action === "continue") return openRootHistorySelection(container, "continue", workflows);
   if (action === "history") return openRootHistorySelection(container, "history", workflows);

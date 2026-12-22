@@ -24,7 +24,7 @@ export async function addMediaItemToPickedPlaylist(
   while (true) {
     const playlists = durablePlaylistService.listPlaylists();
     const picked = await chooseFromListShell<PickAction>({
-      title: "Add to playlist",
+      title: "Add to a playlist",
       subtitle: item.title,
       actionContext,
       options: [
@@ -35,8 +35,7 @@ export async function addMediaItemToPickedPlaylist(
         })),
         {
           value: { type: "create" as const },
-          label: "Create new playlist",
-          detail: "Start an empty playlist and add this title",
+          label: "New playlist",
         },
         { value: { type: "cancel" as const }, label: "Cancel" },
       ],
@@ -47,9 +46,8 @@ export async function addMediaItemToPickedPlaylist(
     let playlist: { id: string; name: string };
     if (picked.type === "create") {
       const name = await promptPlaylistName(container, {
-        title: "Create playlist",
-        subtitle: "Choose a name for the new playlist",
-        actionContext,
+        title: "New playlist",
+        subtitle: item.title,
       });
       if (!name) continue;
       playlist = durablePlaylistService.createPlaylist(name);

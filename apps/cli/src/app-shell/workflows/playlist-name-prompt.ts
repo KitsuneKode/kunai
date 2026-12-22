@@ -1,29 +1,25 @@
-import {
-  chooseTextInputShell,
-  normalizeTextInputValue,
-  type ListShellActionContext,
-} from "@/app-shell/pickers";
+import { chooseTextInputShell, normalizeTextInputValue } from "@/app-shell/pickers";
 import type { Container } from "@/container";
 
-export function defaultPlaylistNameSuggestion(): string {
-  return `Playlist ${new Date().toISOString().slice(0, 10)}`;
+const DAY = new Intl.DateTimeFormat(undefined, { month: "long", day: "numeric" });
+
+/** Named for the day it is here, not the day it is in London. */
+export function defaultPlaylistNameSuggestion(now = new Date()): string {
+  return `Playlist, ${DAY.format(now)}`;
 }
 
 export async function promptPlaylistName(
-  container: Container,
+  _container: Container,
   {
     title,
     subtitle,
     initialValue,
-    actionContext,
   }: {
     title: string;
     subtitle: string;
     initialValue?: string;
-    actionContext?: ListShellActionContext;
   },
 ): Promise<string | null> {
-  void actionContext;
   const entered = await chooseTextInputShell({
     title,
     subtitle,

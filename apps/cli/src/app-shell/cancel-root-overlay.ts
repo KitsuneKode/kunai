@@ -56,6 +56,9 @@ export function cancelAllRootOverlays(
     if (overlay.type === "queue" && hasPendingRootQueueSelection()) {
       resolveRootQueueSelection(null);
     }
+    if (overlay.type === "notifications" && hasPendingNotificationSelection()) {
+      resolveNotificationSelection(null);
+    }
   }
   stateManager.dispatch({ type: "CLOSE_ALL_OVERLAYS" });
 }

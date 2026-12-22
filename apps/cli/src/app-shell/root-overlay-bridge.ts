@@ -10,11 +10,12 @@ export type RootOwnedOverlay = Extract<
       | "help"
       | "about"
       | "diagnostics"
-      | "downloads"
       | "notifications"
+      | "calendar"
       | "provider_picker"
       | "history"
       | "queue"
+      | "saved"
       | "settings";
   }
 >;

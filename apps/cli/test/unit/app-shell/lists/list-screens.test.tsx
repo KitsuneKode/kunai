@@ -1,0 +1,285 @@
+import { afterEach, describe, expect, test } from "bun:test";
+
+import { CalendarList } from "@/app-shell/lists/calendar-list";
+import { DownloadsList } from "@/app-shell/lists/downloads-list";
+import { PlaylistsList } from "@/app-shell/lists/playlists-list";
+import type { Container } from "@/container";
+import { QueueService } from "@/domain/queue/QueueService";
+import { DurablePlaylistService } from "@/services/playlists/DurablePlaylistService";
+import {
+  openKunaiDatabase,
+  PlaylistsRepository,
+  QueueRepository,
+  runMigrations,
+} from "@kunai/storage";
+import type { ReactNode } from "react";
+import { act } from "react";
+
+import { InListHost, listHostFixture } from "../../../support/list-host-fixture";
+import { renderWithPointer } from "../../../support/pointer-render";
+import { waitUntil } from "../../../support/wait-until";
+
+const RIGHT = "\u001b[C";
+const DOWN = "\u001b[B";
+const DEL = "\u001b[3~";
+
+const TABS = [{ id: "playlists", label: "Playlists" }];
+
+let unmount = () => {};
+afterEach(() => unmount());
+
+function show(screen: ReactNode, host = listHostFixture()) {
+  const ui = renderWithPointer(<InListHost host={host}>{screen}</InListHost>, {
+    columns: 120,
+    rows: 34,
+  });
+  let mounted = true;
+  unmount = () => {
+    if (mounted) act(() => ui.unmount());
+    mounted = false;
+  };
+  const press = async (...keys: string[]) => {
+    for (const key of keys) {
+      await act(async () => {
+        ui.stdin.enqueue(key);
+        await Promise.resolve();
+      });
+    }
+  };
+  const see = (text: string) =>
+    waitUntil(() => ui.lastFrame().includes(text), {
+      label: text,
+      tick: async () => {
+        await act(async () => {
+          await new Promise((resolve) => setImmediate(resolve));
+        });
+      },
+    });
+  return { ui, press, see };
+}
+
+/** Only what a screen in a list host reads when the profile is empty. */
+const EMPTY_PROFILE = {
+  stateManager: { getState: () => ({ playbackStatus: "idle" }) },
+  listService: { isInWatchlist: () => false, isInFavorites: () => false },
+  followedTitleRepository: { get: () => undefined, listByPreference: () => [] },
+  historyRepository: {
+    listByTitle: () => [],
+    listByTitleIds: () => [],
+    listLatestByTitle: () => [],
+  },
+  config: { downloadsEnabled: true, protectedDownloadJobIds: [], getRaw: () => ({}) },
+};
+
+describe("calendar", () => {
+  function setup(load: (signal: AbortSignal | undefined) => Promise<readonly unknown[]>) {
+    const visits: unknown[] = [];
+    const container = {
+      ...EMPTY_PROFILE,
+      timelineService: {
+        loadReleaseWindow: (_mode: string, _days: number, signal?: AbortSignal) => load(signal),
+        loadMovieReleaseWindow: (_days: number, signal?: AbortSignal) => load(signal),
+      },
+      config: {
+        ...EMPTY_PROFILE.config,
+        update: async (patch: unknown) => void visits.push(patch),
+        save: async () => {},
+      },
+      // SAFETY: deliberately partial — an empty profile and a schedule source.
+    } as unknown as Container;
+    return { visits, container };
+  }
+
+  test("a schedule that did not load says so, and Enter tries again", async () => {
+    let loads = 0;
+    const { container } = setup(async () => {
+      loads += 1;
+      throw new Error("ECONNRESET");
+    });
+    const { press, see } = show(<CalendarList container={container} initialTab="all" />);
+    await see("The calendar did not load");
+    const before = loads;
+    await press("\r");
+    await waitUntil(() => loads > before, { label: "another try" });
+    await see("The calendar did not load");
+  });
+
+  test("closing it stops the request, the minute clock, and remembers nothing it never showed", async () => {
+    const signals: (AbortSignal | undefined)[] = [];
+    const { container, visits } = setup((signal) => {
+      signals.push(signal);
+      return new Promise(() => {});
+    });
+    const running = new Set<unknown>();
+    const { setInterval: start, clearInterval: stop } = globalThis;
+    globalThis.setInterval = ((run: () => void, ms: number) => {
+      const id = start(run, ms);
+      if (ms === 60_000) running.add(id);
+      return id;
+      // SAFETY: same call, only counted.
+    }) as typeof setInterval;
+    globalThis.clearInterval = ((id: ReturnType<typeof setInterval>) => {
+      running.delete(id);
+      stop(id);
+      // SAFETY: same call, only counted.
+    }) as typeof clearInterval;
+    try {
+      show(<CalendarList container={container} initialTab="all" />);
+      await waitUntil(() => signals.length > 0, { label: "the request" });
+      expect(running.size).toBe(1);
+      unmount();
+      expect(signals.every((signal) => signal?.aborted)).toBe(true);
+      expect(running.size).toBe(0);
+      expect(visits).toEqual([]);
+    } finally {
+      globalThis.setInterval = start;
+      globalThis.clearInterval = stop;
+    }
+  });
+
+  test("offline it asks for nothing", async () => {
+    let loads = 0;
+    const { container } = setup(async () => {
+      loads += 1;
+      return [];
+    });
+    const { see } = show(
+      <CalendarList container={container} initialTab="all" />,
+      listHostFixture({ online: false }),
+    );
+    await see("You are offline");
+    expect(loads).toBe(0);
+  });
+
+  test("having looked is what home counts new episodes from", async () => {
+    const { container, visits } = setup(async () => []);
+    const { see } = show(<CalendarList container={container} initialTab="yours" />);
+    await see("Nothing of yours this week");
+    unmount();
+    expect(visits).toEqual([{ lastCalendarVisitAt: expect.any(Number) }]);
+  });
+});
+
+describe("downloads", () => {
+  test("a burst of progress is one redraw, and closing the list lets go of it", async () => {
+    let emit: (event: unknown) => void = () => {};
+    let listening = 0;
+    let reads = 0;
+    const job = {
+      id: "j1",
+      titleId: "tmdb:1",
+      titleName: "Dark",
+      mediaKind: "series",
+      contentType: "series",
+      season: 1,
+      episode: 2,
+      status: "running",
+      progressPercent: 10,
+    };
+    const container = {
+      ...EMPTY_PROFILE,
+      offlineLibraryService: { listCompletedEntries: async () => [] },
+      offlineTitlePolicies: { get: () => undefined },
+      downloadService: {
+        listActive: () => {
+          reads += 1;
+          return [{ ...job }];
+        },
+        listFailed: () => [],
+        freeBytes: async () => 5_000_000_000,
+        onEvent: (listener: typeof emit) => {
+          emit = listener;
+          listening += 1;
+          return () => void (listening -= 1);
+        },
+      },
+      // SAFETY: deliberately partial — one running job.
+    } as unknown as Container;
+    const { see } = show(<DownloadsList container={container} initialTab="queue" />);
+    await see("10%");
+    await see("GB free");
+    const before = reads;
+    for (let percent = 11; percent < 60; percent += 1) {
+      job.progressPercent = percent;
+      emit({ type: "progress", jobId: "j1", speedLabel: "3 MB/s" });
+    }
+    await see("59%, 3 MB/s");
+    expect(reads - before).toBeLessThan(5);
+    emit({ type: "progress", jobId: "j1" });
+    unmount();
+    const after = reads;
+    expect(listening).toBe(0);
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(reads).toBe(after);
+  });
+});
+
+describe("playlists", () => {
+  function setup() {
+    const db = openKunaiDatabase(":memory:");
+    runMigrations(db, "data");
+    let n = 0;
+    const service = new DurablePlaylistService(new PlaylistsRepository(db), {
+      now: () => "2026-05-17T00:00:00.000Z",
+      id: (prefix) => `${prefix}-${++n}`,
+    });
+    const queues = new QueueRepository(db);
+    queues.createQueueSession({
+      id: "s",
+      status: "active",
+      createdAt: "2026-05-17T00:00:00.000Z",
+      updatedAt: "2026-05-17T00:00:00.000Z",
+    });
+    const playlist = service.createPlaylist("Evening");
+    for (const title of ["Alpha", "Beta", "Gamma"]) {
+      service.addItem(playlist.id, { titleId: title, mediaKind: "movie", title });
+    }
+    const undo: { revert: () => unknown }[] = [];
+    const container = {
+      ...EMPTY_PROFILE,
+      durablePlaylistService: service,
+      queueService: new QueueService(queues, "s"),
+      featureFlags: { playlistSharing: false },
+      sessionUndo: {
+        subscribe: () => () => {},
+        recordInverse: (entry: (typeof undo)[number]) => undo.push(entry),
+      },
+      // SAFETY: deliberately partial — real playlists and queue on an empty profile.
+    } as unknown as Container;
+    return { container, service, playlist, undo, db };
+  }
+
+  test("deleting one is one key, and undo brings its titles back in order", async () => {
+    const { container, service, playlist, undo, db } = setup();
+    const { press, see } = show(
+      <PlaylistsList container={container} tabs={TABS} tab="playlists" onTab={() => {}} />,
+    );
+    await see("Evening");
+    await see("3 titles");
+    await press(DEL);
+    await see("No playlists yet");
+    expect(service.listPlaylists()).toEqual([]);
+    expect(undo[0]?.revert()).toEqual({ kind: "reverted" });
+    expect(service.listItems(playlist.id).map((item) => item.title)).toEqual([
+      "Alpha",
+      "Beta",
+      "Gamma",
+    ]);
+    unmount();
+    db.close();
+  });
+
+  test("shuffle is right under Play", async () => {
+    const { container, db } = setup();
+    const { press, see, ui } = show(
+      <PlaylistsList container={container} tabs={TABS} tab="playlists" onTab={() => {}} />,
+    );
+    await see("Shuffle");
+    const lines = ui.lastFrame().split("\n");
+    const row = (label: string) => lines.findIndex((line) => line.includes(label));
+    expect(row("Shuffle")).toBe(row("Play  Enter") + 1);
+    await press(RIGHT, DOWN);
+    unmount();
+    db.close();
+  });
+});

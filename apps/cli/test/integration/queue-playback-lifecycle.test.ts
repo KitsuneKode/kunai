@@ -4,7 +4,7 @@
  * Proves the S3 queue contract end-to-end without live providers:
  * pending → in-flight → played only after `playback-started`, exact ID handoff,
  * pre-start rollback, crash leaves in-flight recoverable, restart restores that
- * row first, and the shell can render Up Next again after playback returns.
+ * row first, and Up Next holds only what is left once playback has started.
  */
 
 import { afterEach, describe, expect, test } from "bun:test";
@@ -12,8 +12,6 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { QueueShell } from "@/app-shell/queue-shell";
-import { buildQueueView } from "@/app-shell/queue-view";
 import { claimQueuePlaybackLaunch } from "@/app-shell/root-queue-bridge";
 import {
   playlistAdvanceFromQueueIntent,
@@ -36,11 +34,7 @@ import type {
   PlayerService,
 } from "@/infra/player/PlayerService";
 import { openKunaiDatabase, QueueRepository, runMigrations, type QueueEntry } from "@kunai/storage";
-import React from "react";
 
-import { captureFrame } from "../harness/render-capture";
-
-const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;?]*[A-Za-z]`, "g");
 const NOW = "2026-07-21T12:00:00.000Z";
 const STREAM: StreamInfo = {
   url: "https://example.test/queue-lifecycle.m3u8",
@@ -337,7 +331,7 @@ describe("queue playback lifecycle integration", () => {
     close();
   });
 
-  test("shell returns to Up Next after acknowledged playback", async () => {
+  test("Up Next holds only what is left after acknowledged playback", async () => {
     const { repo, queue, close } = createQueue();
     const playing = enqueueAnime(queue, {
       title: "Now Playing",
@@ -364,26 +358,6 @@ describe("queue playback lifecycle integration", () => {
 
     const pending = queue.getUnplayed();
     expect(pending.map((row) => row.id)).toEqual([remaining.id]);
-
-    const view = buildQueueView({
-      entries: pending,
-      selectedId: remaining.id,
-      resolvePoster: () => undefined,
-      recoverableSessions: 0,
-    });
-    const frame = captureFrame(
-      React.createElement(QueueShell, {
-        view,
-        columns: 100,
-        listWidth: 92,
-        rowWidth: 88,
-      }),
-      { columns: 100 },
-    ).replace(ANSI, "");
-
-    expect(frame).toContain("UP NEXT");
-    expect(frame).toContain("Still Queued");
-    expect(frame).not.toContain("Now Playing");
     close();
   });
 });

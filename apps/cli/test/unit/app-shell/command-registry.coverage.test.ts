@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { COMMANDS, resolveCommandContext } from "@/app-shell/commands";
 import { PALETTE_WORKFLOW_ACTIONS } from "@/app-shell/dispatch-palette-command";
-import { ROOT_OVERLAY_NAV_COMMANDS } from "@/app-shell/root-overlay-shell";
+import { ROOT_OVERLAY_NAV_COMMANDS } from "@/app-shell/root-overlay-commands";
 import { SEARCH_BROWSE_COMMAND_IDS } from "@/app-shell/search-browse-command-ids";
 import { toShellAction } from "@/app-shell/types";
 import { SHELL_WORKFLOW_COMMAND_IDS } from "@/app-shell/workflows/shell-workflows";
