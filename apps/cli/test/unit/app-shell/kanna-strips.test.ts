@@ -23,10 +23,10 @@ describe("her strips", () => {
       const mine = readFileSync(kannaStripPath(action));
       expect(mine.equals(readFileSync(path.join(site, `${action}.webp`))), action).toBe(true);
     }
-    const described: unknown = JSON.parse(
+    const described: typeof KANNA_FRAMES = JSON.parse(
       readFileSync(path.join(SITE, "lib/kanna-frames.json"), "utf8"),
     );
-    expect(KANNA_FRAMES as unknown).toEqual(described);
+    expect(KANNA_FRAMES).toEqual(described);
   });
 
   test("come out at the size of the cells, with every frame in its own square", async () => {

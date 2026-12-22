@@ -30,6 +30,7 @@ function read(content: ReactElement) {
     </Box>,
     { columns: COLUMNS },
   );
+  // SAFETY: Ink called the ref above, which control flow cannot see.
   let root = anchor as DOMElement | null;
   while (root?.parentNode) root = root.parentNode;
   if (!root) throw new Error("nothing was drawn");

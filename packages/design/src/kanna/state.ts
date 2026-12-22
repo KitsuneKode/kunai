@@ -39,6 +39,15 @@ export type KannaMemory = {
   readonly spot: { readonly ledge: string; readonly at: number } | null;
 };
 
+/** Read back what a host kept as text. Anything that makes no sense is forgotten. */
+export function parseKannaMemory(text: string): KannaMemory | undefined {
+  const kept: Partial<KannaMemory> | null = JSON.parse(text);
+  const { pets = Number.NaN, lastSeen = Number.NaN, spot = null } = kept ?? {};
+  if (!Number.isFinite(pets) || !Number.isFinite(lastSeen)) return undefined;
+  const liked = spot !== null && Number.isFinite(spot.at);
+  return { pets, lastSeen, spot: liked ? { ledge: String(spot.ledge), at: spot.at } : null };
+}
+
 export type KannaEnv = {
   readonly now: number;
   /** 0 to 1, exclusive of 1. */

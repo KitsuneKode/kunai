@@ -4,7 +4,7 @@
  * Both live in this browser only. When storage is blocked the choice still
  * holds until the page is closed.
  */
-import type { KannaMemory } from "@kunai/design/kanna";
+import { parseKannaMemory, type KannaMemory } from "@kunai/design/kanna";
 
 const BED_KEY = "kunai.kanna.bed";
 /** What the previous version stored when she was dismissed. It meant the same. */
@@ -54,18 +54,8 @@ export function createBedtime(storage: () => Store): Bedtime {
 
 export const bedtime = createBedtime(() => window.localStorage);
 
-function isMemory(value: unknown): value is KannaMemory {
-  if (value === null || typeof value !== "object") return false;
-  const { pets, lastSeen, spot } = value as Partial<KannaMemory>;
-  if (!Number.isFinite(pets) || !Number.isFinite(lastSeen)) return false;
-  return spot === null || (typeof spot?.ledge === "string" && Number.isFinite(spot.at));
-}
-
 export function recall(storage: Store): KannaMemory | undefined {
-  return attempt(() => {
-    const value: unknown = JSON.parse(storage.getItem(MEMORY_KEY) ?? "null");
-    return isMemory(value) ? value : undefined;
-  }, undefined);
+  return attempt(() => parseKannaMemory(storage.getItem(MEMORY_KEY) ?? "null"), undefined);
 }
 
 export function remember(storage: Store, memory: KannaMemory): void {

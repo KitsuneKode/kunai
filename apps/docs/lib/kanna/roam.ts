@@ -133,8 +133,10 @@ export function letKannaOut(parent: HTMLElement): Undo {
     run: (event: never) => void,
     options: AddEventListenerOptions = { passive: true },
   ): void {
-    target.addEventListener(type, run as EventListener, options);
-    undo.push(() => target.removeEventListener(type, run as EventListener, options));
+    // SAFETY: `type` names the event, and each caller writes the class it brings.
+    const handler = run as EventListener;
+    target.addEventListener(type, handler, options);
+    undo.push(() => target.removeEventListener(type, handler, options));
   }
 
   /** One timer with a name: starting it again replaces it, leaving stops it. */

@@ -43,12 +43,12 @@ import { canHunt, decide, hunt } from "./wishes";
 const DAY = 24 * 60 * MINUTE;
 
 /** Frames of ground per second. */
-const PACE: Readonly<Record<Gait, number>> = { walk: 0.56, run: 1.9, carry: 0.95 };
+const PACE = { walk: 0.56, run: 1.9, carry: 0.95 } satisfies Record<Gait, number>;
 /**
  * Ground covered by one full cycle, as far as the drawn paws travel while they
  * are planted. Measured from the strips: with any other number she would skate.
  */
-const STRIDE: Readonly<Record<Gait, number>> = { walk: 0.27, run: 0.675, carry: 0.27 };
+const STRIDE = { walk: 0.27, run: 0.675, carry: 0.27 } satisfies Record<Gait, number>;
 /** Full speed is reached in a fifth of a second, and lost as gently. */
 const PUSH_OFF = 5;
 /** How far she can see, in body heights. */
@@ -67,16 +67,16 @@ const MISSED_YOU = 2 * DAY;
 const RESTING: ReadonlySet<KannaAction> = new Set<KannaAction>(["idle", "sleep"]);
 
 /** What she is doing with her legs while an action plays. The rest are done sitting. */
-const POSTURE: Partial<Record<KannaAction, Posture>> = {
-  walk: "stand",
-  run: "stand",
-  carry: "stand",
-  sniff: "stand",
-  pounce: "stand",
-  celebrate: "stand",
-  wake: "stand",
-  sleep: "lie",
-};
+const POSTURE: ReadonlyMap<KannaAction, Posture> = new Map<KannaAction, Posture>([
+  ["walk", "stand"],
+  ["run", "stand"],
+  ["carry", "stand"],
+  ["sniff", "stand"],
+  ["pounce", "stand"],
+  ["celebrate", "stand"],
+  ["wake", "stand"],
+  ["sleep", "lie"],
+]);
 
 /** These end with her head turned or low, so it comes back before anything else. */
 const HELD_POSE: ReadonlySet<KannaAction> = new Set<KannaAction>([
@@ -97,7 +97,7 @@ const quickWake: Beat = { kind: "act", action: "wake", rate: 2.5 };
 
 function postureFor(beat: Beat): Posture {
   if (beat.kind === "go" || beat.kind === "leap") return "stand";
-  return beat.kind === "watch" ? "sit" : (POSTURE[beat.action] ?? "sit");
+  return beat.kind === "watch" ? "sit" : (POSTURE.get(beat.action) ?? "sit");
 }
 
 /** What it takes to get from how she is to how a beat starts. */

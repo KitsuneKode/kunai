@@ -68,6 +68,7 @@ class Terminal {
           if (keys.startsWith("a=t")) this.images.add(Number(/i=(\d+)/u.exec(keys)?.[1]));
         }
         this.mostImages = Math.max(this.mostImages, this.images.size);
+        return 0;
       },
       write: (text) => this.read(text),
       look: () => this.screen,

@@ -49,6 +49,8 @@ function kannaMayRoam(): boolean {
   return companionMode() === "graphics" && supportsStageBackdrop() && canUseFileTransmission();
 }
 
+type Outing = { readonly roamer: KannaRoamer; readonly stop: () => void };
+
 function start(options: {
   readonly root: () => DOMElement | null;
   readonly cell: CellPixels;
@@ -56,7 +58,7 @@ function start(options: {
   readonly still: boolean;
   readonly dispatcher: MouseDispatcher | null;
   readonly memory: Awaited<ReturnType<typeof readKannaMemory>>;
-}): { readonly roamer: KannaRoamer; readonly stop: () => void } {
+}): Outing {
   const { cell, dispatcher } = options;
   const write = (text: string) => void process.stdout.write(text);
   const roamer = letKannaRoam({

@@ -61,8 +61,10 @@ describe("what she remembers", () => {
   });
 
   test("damaged or strange notes are ignored", () => {
-    for (const value of ["{", "[]", "7", '{"pets":"many"}', '{"pets":1,"lastSeen":2,"spot":{}}']) {
+    for (const value of ["{", "[]", "7", '{"pets":"many"}']) {
       expect(recall(box({ "kunai.kanna": value }))).toBeUndefined();
     }
+    const placeless = box({ "kunai.kanna": '{"pets":1,"lastSeen":2,"spot":{}}' });
+    expect(recall(placeless)).toEqual({ pets: 1, lastSeen: 2, spot: null });
   });
 });

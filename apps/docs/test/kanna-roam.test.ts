@@ -2,21 +2,23 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
 import { letKannaOut } from "../lib/kanna/roam";
 
+type PageEvent = { pointerType?: string; pageX?: number; pageY?: number };
+
 /**
  * Just enough of a page to count what she takes from it. The real thing is
  * checked in Chrome; this is here so a forgotten listener fails in a second.
  */
 class Target {
-  readonly handlers = new Map<string, Set<(event: unknown) => void>>();
-  addEventListener(type: string, run: (event: unknown) => void): void {
+  readonly handlers = new Map<string, Set<(event: PageEvent) => void>>();
+  addEventListener(type: string, run: (event: PageEvent) => void): void {
     held.listeners++;
     const known = this.handlers.get(type) ?? new Set();
     this.handlers.set(type, known.add(run));
   }
-  removeEventListener(type: string, run: (event: unknown) => void): void {
+  removeEventListener(type: string, run: (event: PageEvent) => void): void {
     if (this.handlers.get(type)?.delete(run)) held.listeners--;
   }
-  emit(type: string, event: unknown = {}): void {
+  emit(type: string, event: PageEvent = {}): void {
     for (const run of this.handlers.get(type) ?? []) run(event);
   }
 }
@@ -121,7 +123,7 @@ const NAMES = [
   "NodeFilter",
   "Element",
 ] as const;
-const real = new Map<string, unknown>();
+const real = new Map<string, PropertyDescriptor | undefined>();
 const realNow = Date.now;
 let clock: Clock;
 let page: Target & { hidden: boolean };
@@ -160,8 +162,8 @@ beforeEach(() => {
   held.nodes = 0;
   const fakes = [view, page, Picture, Observer, Observer, { SHOW_TEXT: 4 }, Node];
   for (const [index, name] of NAMES.entries()) {
-    real.set(name, Reflect.get(globalThis, name));
-    Reflect.set(globalThis, name, fakes[index]);
+    real.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
+    Object.defineProperty(globalThis, name, { value: fakes[index], configurable: true });
   }
   Date.now = () => clock.now;
 });
@@ -170,12 +172,12 @@ afterEach(() => {
   Date.now = realNow;
   for (const name of NAMES) {
     const value = real.get(name);
-    if (value === undefined) Reflect.deleteProperty(globalThis, name);
-    else Reflect.set(globalThis, name, value);
+    Reflect.deleteProperty(globalThis, name);
+    if (value) Object.defineProperty(globalThis, name, value);
   }
 });
 
-const letOut = () => letKannaOut(new Node() as unknown as HTMLElement);
+const letOut = () => letKannaOut(document.body);
 
 describe("Kanna on a page", () => {
   test("gives back every listener, timer, observer and element when she goes", () => {
@@ -184,8 +186,7 @@ describe("Kanna on a page", () => {
       clock.run(400);
       undo();
     }
-    // Only the parents this test made are left, one for each visit.
-    expect(held.nodes).toBe(2000);
+    expect(held.nodes).toBe(0);
     expect(held.listeners).toBe(0);
     expect(held.observers).toBe(0);
     expect(clock.waiting.size).toBe(0);

@@ -30,7 +30,7 @@ import yawn from "../brand/kanna/yawn.webp" with { type: "file" };
 
 export const KANNA_FRAMES: KannaFrames = frames;
 
-const FILES: Readonly<Record<KannaAction, string>> = {
+const FILES = {
   bat,
   carry,
   celebrate,
@@ -52,7 +52,7 @@ const FILES: Readonly<Record<KannaAction, string>> = {
   wake,
   walk,
   yawn,
-};
+} satisfies Record<KannaAction, string>;
 
 /** Filesystem or `/$bunfs/` path; `Bun.file()` reads both. */
 export function kannaStripPath(action: KannaAction): string {

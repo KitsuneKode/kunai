@@ -38,7 +38,7 @@ export type KannaPainterHost = {
   readonly still: boolean;
   readonly allocateId: () => number;
   readonly load: (action: KannaAction, facing: 1 | -1, size: number) => Promise<KannaStrip | null>;
-  readonly send: (commands: readonly KittyCommand[]) => Promise<unknown>;
+  readonly send: (commands: readonly KittyCommand[]) => Promise<number>;
   readonly write: (text: string) => void;
 };
 
