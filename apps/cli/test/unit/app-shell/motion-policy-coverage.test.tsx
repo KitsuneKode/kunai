@@ -29,6 +29,7 @@ const AUDITED_ANIMATED_FILES: ReadonlyMap<
   ["apps/cli/src/app-shell/SakuraLoader.tsx", { gate: "reducedMotionEnabled" }],
   ["apps/cli/src/app-shell/primitives/KannaLine.tsx", { gate: "useFrameTick" }],
   ["apps/cli/src/app-shell/exit-shell.tsx", { gate: "reducedMotionEnabled" }],
+  ["apps/cli/src/app-shell/opening/Opening.tsx", { gate: "reducedMotionEnabled" }],
   ["apps/cli/src/app-shell/kanna/KannaRoam.tsx", { gate: "reducedMotionEnabled" }],
   ["apps/cli/src/app-shell/post-play-shell.tsx", { gate: "reducedMotionEnabled" }],
   ["apps/cli/src/app-shell/loading-shell-runtime.ts", { gate: "reducedMotionEnabled" }],

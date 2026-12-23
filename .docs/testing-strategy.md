@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-22T20:07:30Z"
+lastReviewed: "2026-12-23"
 ---
 
 # Kunai — Testing Strategy
@@ -731,7 +731,7 @@ advancing AND Kunai's own `history_progress` row. CI runs it on pushes to
 main (the `agent-real-mpv` job installs mpv/ffmpeg/tmux); elsewhere absence
 prints a skip line. The Test job runs `bun run test:agent` on PRs — L2 is in-process,
 no external tools needed. `onboarding.test.ts` drives a real first
-session over tmux (fresh seed → search field → `/quit`, with `analytics` still
+session over tmux (fresh seed → the opening → search field → `/quit`, with `analytics` still
 `unset`) and self-gates on `Bun.which("tmux")`.
 
 The real-mpv local-transition test waits for the subscribed `pause=true`

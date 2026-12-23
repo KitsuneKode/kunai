@@ -66,6 +66,7 @@ export const PALETTE_WORKFLOW_ACTIONS: ReadonlySet<ShellAction> = new Set([
   "image-pane",
   "pet",
   "call-kanna",
+  "welcome",
   "theme",
   "watch",
   "providers",

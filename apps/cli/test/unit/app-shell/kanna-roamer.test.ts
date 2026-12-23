@@ -37,6 +37,7 @@ class Terminal {
   mostImages = 0;
   mostWaiting = 0;
   remembered: KannaMemory | null = null;
+  purrs = 0;
   private nextId = 1;
   private seed = 7;
 
@@ -87,6 +88,9 @@ class Terminal {
       memory,
       remember: (next) => {
         this.remembered = next;
+      },
+      petted: () => {
+        this.purrs += 1;
       },
     });
   }
@@ -197,6 +201,7 @@ describe("Kanna in the terminal", () => {
     expect(hits).toBeGreaterThan(2);
     expect(hits).toBeLessThan(SIZE / CELL.width);
     expect(terminal.remembered?.pets).toBe(hits);
+    expect(terminal.purrs).toBe(hits);
     expect(kanna.mouse(mouse("release", 1, 1))).toBe(false);
     kanna.stop();
   });

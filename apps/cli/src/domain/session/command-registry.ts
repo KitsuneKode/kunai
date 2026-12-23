@@ -40,6 +40,7 @@ export type AppCommandId =
   | "image-pane"
   | "pet"
   | "call-kanna"
+  | "welcome"
   | "toggle-autoplay"
   | "toggle-autoskip"
   | "stop-after-current"
@@ -132,6 +133,7 @@ export const COMMAND_CONTEXTS = {
     "image-pane",
     "pet",
     "call-kanna",
+    "welcome",
     "sync",
     "providers",
     "presence",
@@ -319,7 +321,7 @@ export const COMMANDS: readonly AppCommand[] = [
   {
     id: "setup",
     label: "This Computer",
-    aliases: ["setup", "onboarding", "wizard"],
+    aliases: ["setup", "wizard"],
     description: "Check for mpv, yt-dlp and the rest",
   },
   {
@@ -550,6 +552,12 @@ export const COMMANDS: readonly AppCommand[] = [
     label: "Call Kanna",
     aliases: ["kanna", "call", "here", "call-kanna"],
     description: "Bring Kanna over, or back if she is hidden",
+  },
+  {
+    id: "welcome",
+    label: "Play the Opening",
+    aliases: ["welcome", "opening", "onboarding"],
+    description: "Watch it again, and pick your colours",
   },
   {
     id: "toggle-autoplay",
@@ -1053,6 +1061,7 @@ function resolveCommandState(id: AppCommandId, state: SessionState): ResolvedCom
     // says why, which teaches more than a disabled row.
     case "pet":
     case "call-kanna":
+    case "welcome":
       return { enabled: true };
 
     case "details":

@@ -1329,10 +1329,23 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
       },
     });
   }
+  const startupTarget = () =>
+    hasExplicitStartupTarget({
+      hasBootstrapTarget: Boolean(bootstrapTitle || bootstrapQuery),
+      offline: args.offline,
+      history: args.history,
+      continuePlayback: args.continuePlayback,
+      download: args.download,
+      shareLaunch: pendingShareLaunch !== null,
+    });
   if (setupIsInteractive && !args.download) {
-    const { askForMissingPlayer, openMachineCheck } = await import("./app-shell/workflows");
+    const { askForMissingPlayer, openMachineCheck, playOpeningOnce } =
+      await import("./app-shell/workflows");
     if (args.setup) await openMachineCheck(container);
-    else await askForMissingPlayer(container);
+    else {
+      await playOpeningOnce(container, Boolean(args.initialRoute) || startupTarget());
+      await askForMissingPlayer(container);
+    }
   }
   openOfflineLibrary(args, container);
   if (await maybeRunDownloadMode(args, container, bootstrapTitle)) {
@@ -1370,14 +1383,7 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
       initialRoute: resolveStartupInitialRoute({
         explicitRoute: args.initialRoute,
         discoverShowOnStartup: config.discoverShowOnStartup,
-        hasExplicitTarget: hasExplicitStartupTarget({
-          hasBootstrapTarget: Boolean(bootstrapTitle || bootstrapQuery),
-          offline: args.offline,
-          history: args.history,
-          continuePlayback: args.continuePlayback,
-          download: args.download,
-          shareLaunch: pendingShareLaunch !== null,
-        }),
+        hasExplicitTarget: startupTarget(),
       }),
       autoPickSearchResultIndex: autoPick,
     });

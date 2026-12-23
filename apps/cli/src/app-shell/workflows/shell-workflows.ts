@@ -285,6 +285,7 @@ const actionHandlers: Record<string, ActionHandler | undefined> = {
   },
   pet: (c) => toggleKanna(c),
   "call-kanna": (c) => bringKanna(c),
+  welcome: async (c) => (await import("./welcome")).replayOpening(c),
   "mark-anime": (c) => handleMarkKind(c, "anime"),
   "mark-series": (c) => handleMarkKind(c, "series"),
   share: (c) => handleShare(c),

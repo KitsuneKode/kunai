@@ -124,9 +124,12 @@ export function wav({ left, right }: Stereo, peak: number): Uint8Array<ArrayBuff
   view.setUint16(34, 16, true);
   word(36, "data");
   view.setUint32(40, bytes, true);
+  // A sound cut off above silence ends in a click.
+  const tail = Math.min(left.length, SAMPLE_RATE * 0.01);
   for (let i = 0; i < left.length; i += 1) {
-    view.setInt16(44 + i * 4, left[i]! * gain, true);
-    view.setInt16(46 + i * 4, right[i]! * gain, true);
+    const loud = gain * Math.min(1, (left.length - 1 - i) / tail);
+    view.setInt16(44 + i * 4, left[i]! * loud, true);
+    view.setInt16(46 + i * 4, right[i]! * loud, true);
   }
   return file;
 }

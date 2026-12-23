@@ -90,17 +90,22 @@ export function createSoundPlayer(
 ): SoundPlayer | null {
   const command = commandFor(runtime);
   if (!command) return null;
-  const files = new Map<string, Promise<string>>();
+  const kept = new Set<string>();
+  /** One at a time: a file written twice at once could be played half finished. */
+  let saving: Promise<unknown> = Promise.resolve();
   const playing = new Set<Child>();
   let closed = false;
 
-  const fileFor = (name: string, make: () => Uint8Array): Promise<string> => {
-    const known = files.get(name);
-    if (known) return known;
+  const fileFor = async (name: string, make: () => Uint8Array): Promise<string> => {
     const path = join(directory, `${name}.wav`);
-    const saved = runtime.save(path, make()).then(() => path);
-    files.set(name, saved);
-    return saved;
+    const saved = saving.then(async () => {
+      if (kept.has(name)) return;
+      await runtime.save(path, make());
+      kept.add(name);
+    });
+    saving = saved.catch(() => {});
+    await saved;
+    return path;
   };
 
   const helper = runtime.platform === "win32" ? runtime.spawn(command, true) : null;

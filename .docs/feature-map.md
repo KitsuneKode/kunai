@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: 2026-12-23
+lastReviewed: "2026-12-23"
 ---
 
 # Feature Map
@@ -31,14 +31,15 @@ cli-args.ts → main.ts → container/ → app/bootstrap → app/session (Sessio
 
 ## Launch surface
 
-| Feature                                                             | Owned by                                                                  | Docs                                                                                                        |
-| ------------------------------------------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Flag parsing (33 flags)                                             | `apps/cli/src/cli-args.ts`, re-exported as `main.ts` `parseArgs()`        | `docs/users/cli-reference.mdx` (generated from `--help`)                                                    |
-| Modes: `-a` anime, `-y` youtube, `-m` minimal, `-z` zen, `-q` quick | `apps/cli/src/app/session/*`                                              | [.plans/kunai-execution-passes-and-cli-modes.md](../.plans/kunai-execution-passes-and-cli-modes.md)         |
-| Bootstrap, first run, `--setup`                                     | `apps/cli/src/app/bootstrap/*`, `app-shell/workflows/first-run.ts`        | [download-offline-onboarding.md](./download-offline-onboarding.md)                                          |
-| `--open` / `kunai://` protocol                                      | `apps/cli/src/domain/share/*`, `app/bootstrap/resolve-share-target.ts`    | [share-links.md](./share-links.md)                                                                          |
-| Container / DI wiring                                               | `apps/cli/src/container/*` (`container.ts` is a barrel)                   | [architecture.md](./architecture.md)                                                                        |
-| Mobile terminal host proof                                          | `apps/mobile/src/entry.ts`, `application/*`, `runtime/{android,ashell}/*` | [mobile-terminal-runtime.md](./mobile-terminal-runtime.md) · [mobile-device-lab.md](./mobile-device-lab.md) |
+| Feature                                                             | Owned by                                                                                                           | Docs                                                                                                        |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| Flag parsing (33 flags)                                             | `apps/cli/src/cli-args.ts`, re-exported as `main.ts` `parseArgs()`                                                 | `docs/users/cli-reference.mdx` (generated from `--help`)                                                    |
+| Modes: `-a` anime, `-y` youtube, `-m` minimal, `-z` zen, `-q` quick | `apps/cli/src/app/session/*`                                                                                       | [.plans/kunai-execution-passes-and-cli-modes.md](../.plans/kunai-execution-passes-and-cli-modes.md)         |
+| Bootstrap, first run, `--setup`                                     | `apps/cli/src/app/bootstrap/*`, `app-shell/workflows/first-run.ts`                                                 | [download-offline-onboarding.md](./download-offline-onboarding.md)                                          |
+| The opening (`/welcome`), its pictures and its sound                | `apps/cli/src/app-shell/opening/*`, `app-shell/sound/*`, `infra/sound/player.ts`, `app-shell/workflows/welcome.ts` | [ux-architecture.md](./ux-architecture.md#the-opening)                                                      |
+| `--open` / `kunai://` protocol                                      | `apps/cli/src/domain/share/*`, `app/bootstrap/resolve-share-target.ts`                                             | [share-links.md](./share-links.md)                                                                          |
+| Container / DI wiring                                               | `apps/cli/src/container/*` (`container.ts` is a barrel)                                                            | [architecture.md](./architecture.md)                                                                        |
+| Mobile terminal host proof                                          | `apps/mobile/src/entry.ts`, `application/*`, `runtime/{android,ashell}/*`                                          | [mobile-terminal-runtime.md](./mobile-terminal-runtime.md) · [mobile-device-lab.md](./mobile-device-lab.md) |
 
 ## Shell (Ink)
 

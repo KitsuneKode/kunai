@@ -1,12 +1,14 @@
 import { existsSync } from "node:fs";
+import { join } from "node:path";
 
 import { continueLastQueue } from "@/domain/queue/restore-queue-session";
 import { ActivePlaybackCheckpoint } from "@/services/continuation/active-playback-checkpoint";
-import type { DownloadJobRecord } from "@kunai/storage";
+import { getKunaiPaths, type DownloadJobRecord } from "@kunai/storage";
 
 import { setCompanionPreferenceSource } from "../app-shell/companion-policy";
 import { isInteractiveShellMounted } from "../app-shell/interactive-shell-state";
 import { setPlainModePreferenceSource } from "../app-shell/plain-mode";
+import { configureSounds } from "../app-shell/sound/sounds";
 import { shouldRecoverQueueOwner } from "../domain/queue/queue-owner-recovery";
 import { SessionStateManagerImpl } from "../domain/session/SessionStateManager";
 import { showDesktopNotice } from "../infra/os/desktop-notice";
@@ -167,6 +169,7 @@ export function bootstrapServices(input: {
   // separate state to drift out of sync with config.json.
   setCompanionPreferenceSource(() => config.companionPet);
   setPlainModePreferenceSource(() => config.plainMode);
+  configureSounds({ on: () => config.sounds, directory: join(getKunaiPaths().cacheDir, "sounds") });
   const connectivity = new Connectivity(() => config.offlineMode);
   const desktopNotices = new DesktopNotices({
     enabled: () => config.desktopNotifications,

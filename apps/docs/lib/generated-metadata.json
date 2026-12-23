@@ -1,7 +1,7 @@
 {
   "version": "0.4.1",
   "cliVersion": "0.4.1",
-  "commandCount": 88,
+  "commandCount": 89,
   "providerIds": [
     "vidlink",
     "vidrock",
@@ -290,7 +290,7 @@
     {
       "id": "setup",
       "label": "This Computer",
-      "aliases": ["setup", "onboarding", "wizard"],
+      "aliases": ["setup", "wizard"],
       "description": "Check for mpv, yt-dlp and the rest"
     },
     {
@@ -520,6 +520,12 @@
       "label": "Call Kanna",
       "aliases": ["kanna", "call", "here", "call-kanna"],
       "description": "Bring Kanna over, or back if she is hidden"
+    },
+    {
+      "id": "welcome",
+      "label": "Play the Opening",
+      "aliases": ["welcome", "opening", "onboarding"],
+      "description": "Watch it again, and pick your colours"
     },
     {
       "id": "toggle-autoplay",

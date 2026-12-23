@@ -4,7 +4,7 @@
 // The root then drops its header, and stops painting a background colour: a
 // painted cell would cover the picture.
 
-import { useLayoutEffect, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useSyncExternalStore } from "react";
 
 type StageState = {
   readonly mounted: number;

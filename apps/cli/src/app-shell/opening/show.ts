@@ -59,16 +59,16 @@ const flat = ({ width, height }: Size, [r, g, b]: Grade["ground"]): Raster => {
 export function createShow(host: ShowHost): Show {
   const { screen, words } = host;
   const { moving, still } = screen;
-  const pictures = new Map<PictureName, Promise<Raster | null>>();
+  const pictures = new Map<PictureName, Raster>();
   /** Moves on whenever something new starts, which ends whatever was running. */
   let scene = 0;
   let cancel: (() => void) | null = null;
   let frame: Raster = { ...moving, rgb: new Uint8Array(moving.width * moving.height * 3) };
   let skipping = host.still;
 
-  const picture = (name: PictureName) => {
-    const known = pictures.get(name) ?? host.load(name).catch(() => null);
-    pictures.set(name, known);
+  const picture = async (name: PictureName): Promise<Raster | null> => {
+    const known = pictures.get(name) ?? (await host.load(name).catch(() => null));
+    if (known) pictures.set(name, known);
     return known;
   };
   const wait = (ms: number) =>
@@ -133,7 +133,7 @@ export function createShow(host: ShowHost): Show {
     const { light } = PICTURES[name];
     const sharp = printPainting(painting, still.width, still.height, grade, words, light);
     if (mine !== scene) return;
-    await screen.show(sharp);
+    await screen.show(sharp, true);
     if (name === "kanna" && !host.still && mine === scene)
       void blinkNowAndThen(mine, painting, sharp);
   }

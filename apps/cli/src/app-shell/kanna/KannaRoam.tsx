@@ -14,6 +14,7 @@ import { companionMode } from "../companion-policy";
 import { reducedMotionEnabled } from "../motion-policy";
 import { MouseDispatchContext, type MouseDispatcher } from "../mouse/MouseRegions";
 import { allocKittyImageId, onTerminalImagesWiped } from "../poster-renderer";
+import { playSound } from "../sound/sounds";
 import { supportsStageBackdrop } from "../stage/stage-backdrop";
 import { useStageState } from "../stage/stage-store";
 import { useShellDimensions } from "../use-viewport-policy";
@@ -81,6 +82,7 @@ function start(options: {
     after,
     memory: options.memory,
     remember: (memory) => void writeKannaMemory(memory),
+    petted: () => playSound("purr"),
   });
   const undo = [kannaIsOut(roamer), onTerminalImagesWiped(roamer.wiped)];
   if (dispatcher) {

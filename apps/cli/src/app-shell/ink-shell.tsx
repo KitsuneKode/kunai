@@ -90,6 +90,8 @@ import { clearShellScreenArtifacts, setMountedFrameClear } from "./shell-screen-
 import { truncateLine } from "./shell-text";
 import { palette, statusColor } from "./shell-theme";
 import { sixelOverlayManager } from "./sixel-overlay";
+import { soundForNotice } from "./sound/download-sound";
+import { closeSounds } from "./sound/sounds";
 import { useStageState } from "./stage/stage-store";
 import {
   buildStatsView,
@@ -516,6 +518,11 @@ export function AppRoot({ container }: { container: Container }) {
         seenKeys: notificationSeenKeysRef.current,
         now: Date.now(),
       });
+      soundForNotice(
+        notificationQueueRef.current.current,
+        synced.state.current,
+        container.stateManager.getState().playbackStatus,
+      );
       notificationQueueRef.current = synced.state;
       notificationSeenKeysRef.current = synced.seenKeys;
       setNotificationToast(synced.toast);
@@ -543,7 +550,12 @@ export function AppRoot({ container }: { container: Container }) {
         clearTimeout(notificationQueueTimerRef.current);
       }
     };
-  }, [container.notificationService, notificationQueueRef, notificationSnapshotSigRef]);
+  }, [
+    container.notificationService,
+    container.stateManager,
+    notificationQueueRef,
+    notificationSnapshotSigRef,
+  ]);
 
   useEffect(() => {
     const lastShown = container.config.lastWeeklyDigestShownAt;
@@ -1314,6 +1326,7 @@ export function launchSessionApp(container: Container) {
 }
 
 export async function shutdownSessionApp(): Promise<void> {
+  closeSounds();
   if (!rootShellInk || !rootShellExitPromise) {
     return;
   }

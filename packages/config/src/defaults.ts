@@ -184,6 +184,8 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   protectedDownloadJobIds: [],
   downloadPath: "",
   tipsEnabled: true,
+  sounds: true,
+  openingSeen: false,
   seenTips: [],
   analytics: "unset",
   analyticsNoticeShown: false,

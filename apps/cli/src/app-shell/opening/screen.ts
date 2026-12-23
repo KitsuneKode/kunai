@@ -18,7 +18,8 @@ export type OpeningScreen = {
   /** What to draw while something moves, and what to draw once it has stopped. */
   readonly moving: Size;
   readonly still: Size;
-  readonly show: (frame: Raster) => Promise<void>;
+  /** `settled`: nothing follows this one, so it has to be exact. */
+  readonly show: (frame: Raster, settled?: boolean) => Promise<void>;
   /** Leave the words' part of the screen alone from now on. */
   readonly makeRoom: (side: WordsSide) => void;
   /** Letters were written; put back anything they rubbed out. */
@@ -100,7 +101,7 @@ export function blockScreen(host: Host & { readonly ground: () => Rgb }): Openin
   let bottom = rows;
   let closed = false;
 
-  const paint = (rgb: Uint8Array): void => {
+  const paint = (rgb: Uint8Array, unseen: number): void => {
     const out: string[] = [];
     const across = columns * 3;
     let front = "";
@@ -121,7 +122,7 @@ export function blockScreen(host: Host & { readonly ground: () => Rgb }): Openin
               Math.abs(rgb[under + c]! - written[was + 3 + c]!),
             );
           }
-          if (most < UNSEEN) continue;
+          if (most < unseen) continue;
         }
         known[cell] = 1;
         for (let c = 0; c < 3; c += 1) {
@@ -149,10 +150,10 @@ export function blockScreen(host: Host & { readonly ground: () => Rgb }): Openin
   return {
     moving: size,
     still: size,
-    show(frame) {
+    show(frame, settled = false) {
       if (closed) return Promise.resolve();
       latest = frame.rgb.slice();
-      paint(latest);
+      paint(latest, settled ? 1 : UNSEEN);
       return Promise.resolve();
     },
     makeRoom(side) {
@@ -162,7 +163,7 @@ export function blockScreen(host: Host & { readonly ground: () => Rgb }): Openin
     again() {
       if (closed || !latest) return;
       known.fill(0);
-      paint(latest);
+      paint(latest, 1);
     },
     close() {
       if (closed) return;

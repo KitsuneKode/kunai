@@ -375,6 +375,10 @@ export class ConfigServiceImpl implements ConfigService {
       // Anything but an explicit `false` keeps tips on — a hand-edited `0` or
       // `"no"` must not silently opt a user out of a feature they never saw.
       tipsEnabled: loaded.tipsEnabled !== false,
+      sounds: loaded.sounds !== false,
+      // Someone who already has settings has met Kunai. An update must not stop
+      // them at the door.
+      openingSeen: loaded.openingSeen ?? Object.keys(loaded).length > 0,
       desktopNotifications: loaded.desktopNotifications === true,
       seenTips: normalizeStringList(loaded.seenTips),
     };
@@ -1024,6 +1028,14 @@ export class ConfigServiceImpl implements ConfigService {
 
   get desktopNotifications(): boolean {
     return this.config.desktopNotifications;
+  }
+
+  get sounds(): boolean {
+    return this.config.sounds;
+  }
+
+  get openingSeen(): boolean {
+    return this.config.openingSeen;
   }
 
   get tipsEnabled(): boolean {

@@ -37,6 +37,7 @@ export type KannaRoamerHost = Omit<KannaPainterHost, "still"> & {
   readonly after: (ms: number, run: () => void) => () => void;
   readonly memory?: KannaMemory;
   readonly remember: (memory: KannaMemory) => void;
+  readonly petted: () => void;
 };
 
 export type KannaRoamer = {
@@ -237,6 +238,7 @@ export function letKannaRoam(host: KannaRoamerHost): KannaRoamer {
       if (event.kind === "release" && pressed) {
         pressed = false;
         keeper.send({ type: "pet" });
+        host.petted();
         host.remember(keeper.state().memory);
         return true;
       }

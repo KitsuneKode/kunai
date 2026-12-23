@@ -84,11 +84,15 @@ export function wordsSide(columns: number, rows: number): WordsSide {
   return columns >= 96 && columns >= rows * 2.3 ? "left" : "below";
 }
 
-/** Null where a picture cannot be drawn, or would arrive too slowly to be one. */
+/** Not where a picture cannot be drawn, or would arrive too slowly to be one. */
+function canDrawAt(columns: number, rows: number): boolean {
+  if (plainModeEnabled() || columns < MIN_COLUMNS || rows < MIN_ROWS) return false;
+  if (process.env.SSH_CONNECTION || process.env.SSH_TTY) return false;
+  return detectImageCapability().available && parseHexColor(palette.bg) !== null;
+}
+
 function chooseScreen(columns: number, rows: number): OpeningScreen | null {
-  if (plainModeEnabled() || columns < MIN_COLUMNS || rows < MIN_ROWS) return null;
-  if (process.env.SSH_CONNECTION || process.env.SSH_TTY) return null;
-  if (!detectImageCapability().available || !parseHexColor(palette.bg)) return null;
+  if (!canDrawAt(columns, rows)) return null;
   const host = {
     columns,
     rows,
@@ -107,9 +111,9 @@ const LETTERS = [
   ["▀  ▀", " ▀▀", "▀  ▀", "▀  ▀", "▀"],
 ] as const;
 
-function Name({ width }: { readonly width: number }) {
+function Name({ width, size }: { readonly width: number; readonly size: 3 | 4 }) {
   if (supportsLargeTitles() || plainModeEnabled() || width < 24)
-    return <StageTitle title="Kunai" width={width} size={4} />;
+    return <StageTitle title="Kunai" width={width} size={size} />;
   return (
     <Box flexDirection="column" flexShrink={0}>
       {LETTERS.map((row) => (
@@ -127,6 +131,7 @@ function Choices<T extends { readonly label: string }>({
   selected,
   width,
   most,
+  loose = false,
   swatch,
 }: {
   readonly id: string;
@@ -134,6 +139,7 @@ function Choices<T extends { readonly label: string }>({
   readonly selected: number;
   readonly width: number;
   readonly most: number;
+  readonly loose?: boolean;
   readonly swatch?: (item: T) => React.ReactNode;
 }) {
   const visible = Math.min(items.length, Math.max(3, most));
@@ -146,7 +152,7 @@ function Choices<T extends { readonly label: string }>({
         const on = index === selected;
         return (
           <PickRow key={item.label} id={`${id}:${index}`} index={index} selectedIndex={selected}>
-            <Box width={width} flexShrink={0}>
+            <Box width={width} flexShrink={0} marginBottom={loose ? 1 : 0}>
               <Text color={palette.accent}>{on ? (plain ? "> " : "▌ ") : "  "}</Text>
               {swatch?.(item)}
               <Text bold={on} color={on ? palette.text : palette.muted}>
@@ -162,9 +168,9 @@ function Choices<T extends { readonly label: string }>({
 
 const swatch = ({ palette: colors }: ThemeDef) => (
   <Text>
-    <Text color={colors.bg}>█</Text>
-    <Text color={colors.accent}>█</Text>
-    <Text color={colors.text}>█</Text>
+    <Text color={colors.bg}>▄</Text>
+    <Text color={colors.accent}>▄</Text>
+    <Text color={colors.text}>▄</Text>
     {"  "}
   </Text>
 );
@@ -172,11 +178,14 @@ const swatch = ({ palette: colors }: ThemeDef) => (
 export function Opening({
   mode,
   soundOn,
+  canHear,
   onSound,
   onDone,
 }: {
   readonly mode: NonNullable<OpeningAnswers["mode"]>;
   readonly soundOn: boolean;
+  /** Without a way to play sound there is nothing to turn off. */
+  readonly canHear: boolean;
   readonly onSound: (on: boolean) => void;
   /** Null when someone left before the end; nothing is changed then. */
   readonly onDone: (answers: OpeningAnswers | null) => void;
@@ -317,7 +326,7 @@ export function Opening({
 
   useInput((input, key) => {
     if (key.ctrl || key.meta) return;
-    if (input === "m") {
+    if (input === "m" && canHear) {
       if (sound) quietSounds();
       setSound(!sound);
       onSound(!sound);
@@ -325,6 +334,9 @@ export function Opening({
     }
     if (step === "leaving") return;
     if (step === "film") {
+      // The rest of the music belongs to a film nobody is watching any more.
+      quietSounds();
+      playSound("choose", 0);
       show.current?.skip();
       return;
     }
@@ -360,23 +372,29 @@ export function Opening({
     20,
     (left ? Math.floor(columns * WORDS_SHARE.left) : columns) - margin * 2,
   );
-  const height = left ? rows : Math.ceil(rows * WORDS_SHARE.below);
-  const soundKey: StageKey = { key: "m", label: sound ? "sound off" : "sound on", press: "m" };
+  // The last row stays free: a line that ends on it scrolls some terminals.
+  const tall = rows - 1;
+  const alone = !canDrawAt(columns, rows);
+  const height = left || alone ? tall : Math.ceil(rows * WORDS_SHARE.below) - 1;
+  const soundKey: StageKey[] = canHear
+    ? [{ key: "m", label: sound ? "sound off" : "sound on", press: "m" }]
+    : [];
   const skip: StageKey = { key: "Esc", label: "skip", press: PRESS.escape };
   const next: StageKey = { key: "Enter", label: "next", press: PRESS.enter };
   const keys =
     step === "name"
-      ? [skip, soundKey]
-      : [step === "colours" ? { ...next, label: "done" } : next, skip, soundKey];
-  const above = left ? Math.max(1, Math.floor(rows * (step === "colours" ? 0.16 : 0.3))) : 0;
+      ? [skip, ...soundKey]
+      : [step === "colours" ? { ...next, label: "done" } : next, skip, ...soundKey];
+  const above =
+    left && !alone ? Math.max(1, Math.floor(rows * (step === "colours" ? 0.16 : 0.3))) : 0;
 
   return (
-    <Box width={columns} height={rows} flexDirection="column" flexShrink={0} overflow="hidden">
-      <Box height={left ? above : rows - height} flexShrink={0} />
+    <Box width={columns} height={tall} flexDirection="column" flexShrink={0} overflow="hidden">
+      <Box height={left && !alone ? above : tall - height} flexShrink={0} />
       <Box flexDirection="column" flexGrow={1} paddingX={margin} width={width + margin * 2}>
         {step === "name" ? (
           <>
-            <Name width={width} />
+            <Name width={width} size={left || rows >= 34 ? 4 : 3} />
             <Box marginTop={1} marginBottom={left ? 2 : 1} flexShrink={0}>
               <Text color={palette.text}>Type a title, watch it.</Text>
             </Box>
@@ -384,9 +402,16 @@ export function Opening({
           </>
         ) : step === "lane" ? (
           <>
-            <StageTitle title="What do you watch most?" width={width} size={2} />
+            <StageTitle title="What do you watch?" width={width} size={2} />
             <Box height={1} flexShrink={0} />
-            <Choices id="opening:lane" items={LANES} selected={lane} width={width} most={3} />
+            <Choices
+              id="opening:lane"
+              items={LANES}
+              selected={lane}
+              width={width}
+              most={3}
+              loose={left}
+            />
           </>
         ) : (
           <>
@@ -403,8 +428,9 @@ export function Opening({
           </>
         )}
         <Box flexGrow={1} />
-        <StageKeyRow keys={keys} width={width} />
-        {left ? <Box height={1} flexShrink={0} /> : null}
+        <Box flexShrink={0}>
+          <StageKeyRow keys={keys} width={width} />
+        </Box>
       </Box>
     </Box>
   );

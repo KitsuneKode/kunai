@@ -4,33 +4,38 @@
 // doing something else. Moving about in Kunai is silent: a sound heard a hundred
 // times a day is a noise.
 
-import { join } from "node:path";
-
 import { createSoundPlayer, type SoundPlayer } from "@/infra/sound/player";
-import { getKunaiPaths } from "@kunai/storage";
 
 import { plainModeEnabled } from "../plain-mode";
 import { openingScore, smallSound, type SmallSound } from "./score";
 
-let preferenceSource: () => boolean = () => true;
-let makePlayer: () => SoundPlayer | null = () =>
-  createSoundPlayer(join(getKunaiPaths().cacheDir, "sounds"));
+/** Silent until bootstrap says where sounds are kept and whether they are wanted. */
+let wanted: () => boolean = () => false;
+let makePlayer: () => SoundPlayer | null = () => null;
 /** Undefined until the first sound: finding a player costs a few lookups. */
 let player: SoundPlayer | null | undefined;
 
-/** Bootstrap points this at the config, so the setting works on the next sound. */
-export function setSoundPreferenceSource(source: () => boolean): void {
-  preferenceSource = source;
+/** `on` reads the config, so the setting works on the very next sound. */
+export function configureSounds(options: {
+  readonly on: () => boolean;
+  readonly directory: string;
+}): void {
+  wanted = options.on;
+  makePlayer = () => createSoundPlayer(options.directory);
 }
 
 function currentPlayer(): SoundPlayer | null {
-  if (!preferenceSource() || plainModeEnabled() || !process.stdout.isTTY) return null;
+  return wanted() ? thisComputer() : null;
+}
+
+function thisComputer(): SoundPlayer | null {
+  if (plainModeEnabled() || !process.stdout.isTTY) return null;
   if (player === undefined) player = makePlayer();
   return player;
 }
 
-/** Whether a sound would be heard, so nothing offers to mute silence. */
-export const soundsPossible = (): boolean => currentPlayer() !== null;
+/** Whether this computer can be heard at all, so nothing offers to mute silence. */
+export const soundsPossible = (): boolean => thisComputer() !== null;
 
 export const soundReady = (): Promise<void> => currentPlayer()?.ready() ?? Promise.resolve();
 
@@ -47,15 +52,3 @@ export function closeSounds(): void {
   player?.close();
   player = undefined;
 }
-
-export const __testing = {
-  use(next: () => SoundPlayer | null): () => void {
-    const before = makePlayer;
-    makePlayer = next;
-    player = undefined;
-    return () => {
-      makePlayer = before;
-      player = undefined;
-    };
-  },
-};

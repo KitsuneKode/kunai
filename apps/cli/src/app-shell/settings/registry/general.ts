@@ -69,6 +69,16 @@ export function generalSettingsRows(ctx: SettingsRegistryContext): SettingRowDef
     },
     {
       kind: "boolean",
+      id: "sounds",
+      effectTiming: "immediate",
+      configKeys: ["sounds"],
+      label: "Sounds",
+      detail: "The opening, Kanna's purr and a finished download",
+      read: (config) => config.sounds,
+      write: (config, value) => ({ ...config, sounds: value }),
+    },
+    {
+      kind: "boolean",
       id: "desktopNotifications",
       effectTiming: "immediate",
       configKeys: ["desktopNotifications"],

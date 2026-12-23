@@ -268,6 +268,10 @@ export interface KitsuneConfig {
    * tips back on does not re-teach what was already shown.
    */
   tipsEnabled: boolean;
+  /** The opening, petting Kanna, and a finished download. Nothing else makes a sound. */
+  sounds: boolean;
+  /** The opening plays by itself once. `/welcome` plays it again. */
+  openingSeen: boolean;
   /**
    * Ids of every contextual tip that has already rendered. A tip is once-ever:
    * once its id lands here it never displays again, including across restarts.

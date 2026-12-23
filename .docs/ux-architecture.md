@@ -89,6 +89,24 @@ selection to the first match (or the final catalog-search fallback when that
 fallback is the deliberate default); it must never execute a command from the previous
 query. This applies to Browse and the shared picker/post-play input hook.
 
+### The opening
+
+The first interactive start without a target plays the opening (`playOpeningOnce` in
+`app-shell/workflows/welcome.ts`), before the missing-player page. `/welcome` plays it again.
+
+- It counts as seen from the moment it starts. A config file from before it existed also
+  counts, so an update never stops anyone at the door.
+- Everything on screen is one painting, relit in code (`opening/light.ts`). Kitty and Ghostty
+  get pixels; every other colour terminal gets half blocks. There is no picture in plain mode,
+  over SSH, or under 56×20, and then the words have the screen.
+- It runs on a clock, not a frame count, so a slow terminal drops frames and stays with the sound.
+- Reduced motion shows the lit picture at once: no film, no blinking, no music.
+- It writes `theme` and `defaultMode` only when someone finishes, and `sounds` when they press
+  `m`. It never touches the analytics question.
+- Sounds are synthesized (`sound/score.ts`) and played by whatever the computer has
+  (`infra/sound/player.ts`). Outside the opening only petting Kanna
+  and a finished download make one, and a download stays quiet while a video plays. Moving about stays silent.
+
 ### Hotkey philosophy
 
 - `Ctrl+C`, `/`, `Esc`, and `?` are always-global

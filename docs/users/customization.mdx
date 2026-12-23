@@ -10,7 +10,7 @@ Kunai stores preferences locally. Most settings are editable from `/settings` or
 
 | Section | What lives there |
 | --- | --- |
-| **General** | Startup mode, footer hints, theme, Mascot & tips, tips (with **Reset tips**), language/subtitle profiles, and Discover |
+| **General** | Startup mode, footer hints, theme, Mascot & tips, sounds, tips (with **Reset tips**), language/subtitle profiles, and Discover |
 | **Sources** | Default providers, fallback priority, provider switches, user-owned provider relay, and YouTube metadata/cookies/SponsorBlock |
 | **Playback & Offline** | Recovery mode, startup priority, confirm-before-play, autoplay/skip controls, offline downloads, cleanup, and download path |
 | **Accounts & Sync** | AniList & TMDB tracker sync and pause controls, plus local Discord Rich Presence |
@@ -146,6 +146,7 @@ See [Media selection](/docs/users/media-selection) for how profiles flow into re
 | `discoverShowOnStartup` | Open Discover/recommendations first on startup when no explicit launch target was supplied |
 | `discoverMode` | What `/discover` mixes: `auto` (default), `unified`, `anime-only` (anime series and films), or `series-only` |
 | `discoverItemLimit` | Rows the Discover tray shows (default `24`) |
+| `sounds` | The opening, Kanna's purr and one note for a finished download (default `true`). Silent over SSH, in plain mode and while a video plays |
 | `powerSaverMode` | Suppress background network and speculative work |
 | `recommendationRailEnabled` | Show the recommendation rail after playback (default `true`) |
 
@@ -158,7 +159,7 @@ These environment variables override preferences for one run without touching `c
 | Variable | Effect |
 | --- | --- |
 | `KUNAI_PLAIN=1` (or `--plain`) | Enables plain / screen-reader mode for the run (no animation, no box art or decorative glyphs, linear layout, text state announcements). `KUNAI_PLAIN=0` forces it off even if `plainMode` is enabled in `config.json`. |
-| `KUNAI_REDUCED_MOTION=1` or `NO_MOTION=1` | Stops every animated surface in the shell (petals, loaders, spinners, setup recheck, exit fade). Messages, progress, and timers stay readable without movement. `0` and `false` leave motion on. |
+| `KUNAI_REDUCED_MOTION=1` or `NO_MOTION=1` | Stops every animated surface in the shell (the opening, petals, loaders, spinners, setup recheck, exit fade). Messages, progress, and timers stay readable without movement. `0` and `false` leave motion on. |
 | `NO_COLOR=1` | Follows [no-color.org](https://no-color.org/): any non-empty value disables rich color and auto poster rendering; an empty `NO_COLOR=""` is ignored as unset. |
 | `KUNAI_PET=glyph` or `KUNAI_PET=off` | Keep the Kanna companion as the `🦊` glyph only, or retire her entirely. See [Kanna](/docs/users/kanna). |
 | `KUNAI_POSTER=0` | Turn off poster images. The glyph companion stays. |

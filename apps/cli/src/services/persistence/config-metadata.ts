@@ -62,6 +62,15 @@ export const CONFIG_METADATA = [
     envOverride: "KUNAI_PET",
   },
   {
+    key: "sounds",
+    label: "Sounds",
+    section: "general",
+    effect: "immediate",
+    privacy: "local",
+    editable: true,
+    options: ["on", "off"],
+  },
+  {
     key: "theme",
     label: "Theme",
     section: "general",
