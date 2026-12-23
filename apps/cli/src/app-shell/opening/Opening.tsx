@@ -30,8 +30,8 @@ import { blockScreen, pixelScreen, type OpeningScreen } from "./screen";
 import { createShow, type Show } from "./show";
 
 export type OpeningAnswers = {
-  readonly mode?: "series" | "anime" | "youtube";
-  readonly theme?: string;
+  readonly mode: "series" | "anime" | "youtube";
+  readonly theme: string;
 };
 
 const LANES = [
@@ -39,7 +39,7 @@ const LANES = [
   { value: "anime", label: "Anime", picture: "moth" },
   { value: "youtube", label: "YouTube", picture: "bridge" },
 ] as const satisfies readonly {
-  value: NonNullable<OpeningAnswers["mode"]>;
+  value: OpeningAnswers["mode"];
   label: string;
   picture: PictureName;
 }[];
@@ -182,7 +182,7 @@ export function Opening({
   onSound,
   onDone,
 }: {
-  readonly mode: NonNullable<OpeningAnswers["mode"]>;
+  readonly mode: OpeningAnswers["mode"];
   readonly soundOn: boolean;
   /** Without a way to play sound there is nothing to turn off. */
   readonly canHear: boolean;
@@ -360,7 +360,8 @@ export function Opening({
     } else if (down) pickTheme(theme + 1);
     else if (up) pickTheme(theme - 1);
     else if (back) goTo("lane");
-    else if (key.return) finish({ mode: LANES[lane]?.value, theme: themes[theme]?.name });
+    else if (key.return)
+      finish({ mode: LANES[lane]?.value ?? mode, theme: themes[theme]?.name ?? before });
   });
 
   if (step === "film" || step === "leaving")

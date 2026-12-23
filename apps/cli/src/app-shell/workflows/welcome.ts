@@ -35,10 +35,7 @@ export async function playOpening(container: Container): Promise<void> {
   if (!answers) return;
   await applySettingsToRuntime({
     container,
-    next: {
-      ...(answers.theme ? { theme: answers.theme } : {}),
-      ...(answers.mode ? { defaultMode: answers.mode } : {}),
-    },
+    next: { theme: answers.theme, defaultMode: answers.mode },
   });
 }
 

@@ -7,7 +7,6 @@ import {
   subscribeRootContentSession,
 } from "@/app-shell/root-content-state";
 import { playOpeningOnce } from "@/app-shell/workflows/welcome";
-import type { Container } from "@/container";
 import { ConfigServiceImpl } from "@/services/persistence/ConfigServiceImpl";
 import type { ConfigStore } from "@/services/persistence/ConfigStore";
 import type { KitsuneConfig } from "@kunai/config";
@@ -24,7 +23,7 @@ class Disk implements ConfigStore {
 async function start(disk: Disk, hasTarget = false) {
   const config = await ConfigServiceImpl.load(disk);
   // SAFETY: only what the opening reads before anyone answers.
-  const container = { config } as never as Container;
+  const container = { config } as never;
   const done = playOpeningOnce(container, hasTarget);
   const playing = await Promise.race([
     done.then(() => false),

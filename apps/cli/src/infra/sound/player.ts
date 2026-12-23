@@ -14,7 +14,7 @@ type Child = {
   readonly exited: Promise<number>;
   readonly kill: () => void;
   readonly unref: () => void;
-  readonly stdin?: { write(data: string): unknown; flush(): unknown } | null;
+  readonly stdin?: { write(data: string): void; flush(): void } | null;
   readonly stdout?: ReadableStream<Uint8Array> | null;
 };
 
@@ -23,7 +23,7 @@ export type SoundRuntime = {
   readonly env: NodeJS.ProcessEnv;
   readonly which: (command: string) => string | null;
   readonly spawn: (command: readonly string[], talk: boolean) => Child;
-  readonly save: (path: string, bytes: Uint8Array) => Promise<unknown>;
+  readonly save: (path: string, bytes: Uint8Array) => Promise<void>;
 };
 
 const systemRuntime: SoundRuntime = {
@@ -36,7 +36,9 @@ const systemRuntime: SoundRuntime = {
       ? Bun.spawn([...command], { env, stdin: "pipe", stdout: "pipe", stderr: "ignore" })
       : Bun.spawn([...command], { env, stdin: "ignore", stdout: "ignore", stderr: "ignore" });
   },
-  save: (path, bytes) => Bun.write(path, bytes),
+  save: async (path, bytes) => {
+    await Bun.write(path, bytes);
+  },
 };
 
 /** Best first. Each takes the file as its last argument and exits when it ends. */
@@ -92,17 +94,20 @@ export function createSoundPlayer(
   if (!command) return null;
   const kept = new Set<string>();
   /** One at a time: a file written twice at once could be played half finished. */
-  let saving: Promise<unknown> = Promise.resolve();
+  let saving: Promise<void> = Promise.resolve();
   const playing = new Set<Child>();
   let closed = false;
 
   const fileFor = async (name: string, make: () => Uint8Array): Promise<string> => {
     const path = join(directory, `${name}.wav`);
-    const saved = saving.then(async () => {
+    const before = saving;
+    const save = async () => {
+      await before;
       if (kept.has(name)) return;
       await runtime.save(path, make());
       kept.add(name);
-    });
+    };
+    const saved = save();
     saving = saved.catch(() => {});
     await saved;
     return path;
