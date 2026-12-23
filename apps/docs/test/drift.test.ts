@@ -368,7 +368,7 @@ describe("docs codegen drift", () => {
       // Tab cycles forward, Shift+Tab back — the registry renders both in one row,
       // so this asserts the pair rather than the bare forward key.
       codeMetadata.shortcuts.some(
-        (row) => row.id === "browse-mode" && row.keys === "Tab / Shift+Tab",
+        (row) => row.id === "browse-mode" && row.keys === "Tab, Shift+Tab",
       ),
     ).toBe(true);
     expect(
