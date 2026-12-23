@@ -71,6 +71,7 @@ export function useSourceRack({
     if (online) {
       void loadPublishedCheck().then((check) => {
         if (here) setPublished(check);
+        return undefined;
       });
     }
     return () => {

@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-11-27"
+lastReviewed: "2026-12-24T18:00:00Z"
 ---
 
 # Title provider health, cache layers, and reset
@@ -99,10 +99,16 @@ Rules that are easy to break:
 - **The state is words, in the badge.** The badge is reserved before the row is
   truncated and reads the same under `NO_COLOR` and in plain mode. Below 72
   columns it shrinks to one or two words (`down`, `not checked`).
-- **One footer.** The count is the context strip's. The footer's text line is
-  the highlighted row's state as a sentence, and its chips are every key the
-  picker answers to. A chip the row has no room for is named at the start of
-  the text line, so no key goes unadvertised at any width.
+- **A lantern is the state.** Lit is success, dim is a warning, dark is down or
+  not checked, and the same words stand under each one. A narrow or short
+  window shows the same rows as a list.
+- **Trying a source is a real check.** `checkSources`
+  (`apps/cli/src/services/playback/source-check.ts`) asks for the title in
+  `packages/providers/src/check-titles.ts` and records the outcome through
+  `record-source-outcome.ts`, the same store a play writes to.
+- **The daily check is only context.** `loadPublishedCheck`
+  (`apps/cli/src/services/playback/published-check.ts`) says what Kunai's server
+  saw today. It never changes a lantern: a server's network is not the user's.
 - **The other entry point draws no badge.** The picker offered while a stream is
   resolving (`openProviderPicker`) is a list shell with a label and a detail, so
   `providerOptionsForListShell` moves the state to the front of the detail.

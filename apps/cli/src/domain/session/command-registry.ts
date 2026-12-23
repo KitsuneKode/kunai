@@ -125,9 +125,8 @@ export const COMMAND_CONTEXTS = {
     "calendar",
     "history",
     "clear-history",
-    // Title-scoped queue mutations belong beside the queue view: they show
-    // their "select a title/episode first" reason when nothing is selected,
-    // which is better discovery than not listing them at all.
+    // Beside the queue view these say "select a title/episode first" when
+    // nothing is selected, which is better discovery than not listing them.
     "playlist-add",
     "queue-season",
     "setup",
@@ -138,6 +137,7 @@ export const COMMAND_CONTEXTS = {
     "call-kanna",
     "welcome",
     "sync",
+    "provider",
     "providers",
     "presence",
     "analytics",
@@ -414,7 +414,7 @@ export const COMMANDS: readonly AppCommand[] = [
   {
     id: "providers",
     label: "Source Settings",
-    aliases: ["providers", "sources", "provider-settings", "default-provider"],
+    aliases: ["providers", "provider-settings", "default-provider"],
     description: "Choose which sources Kunai tries, and in what order",
   },
   {
@@ -472,11 +472,11 @@ export const COMMANDS: readonly AppCommand[] = [
     description: "Exit Kunai",
   },
   {
-    // Browse/overlay: Providers hub. Playback palette: tracks provider section.
+    // Browse/overlay: the Sources page. Playback palette: tracks provider section.
     id: "provider",
-    label: "Switch Source",
-    aliases: ["provider", "switch-provider"],
-    description: "Use another source for now",
+    label: "Sources",
+    aliases: ["sources", "provider", "switch-provider"],
+    description: "See which sources play today, and switch",
   },
   {
     id: "continue",

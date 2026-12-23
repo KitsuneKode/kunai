@@ -31,7 +31,7 @@ const TILE_MAX = 26;
 /** A lantern's drawing goes between the line it hangs from and its name and state. */
 const AROUND = 3;
 
-type Shape = {
+type Size = {
   readonly width: number;
   readonly rows: number;
   /** Paper above and below the row with the seconds. */
@@ -41,7 +41,7 @@ type Shape = {
   readonly capped: boolean;
 };
 
-const SMALL: Shape = {
+const SMALL: Size = {
   width: 7,
   rows: 3,
   over: [" ▄▄▄▄▄ "],
@@ -50,7 +50,7 @@ const SMALL: Shape = {
   capped: false,
 };
 
-const LARGE: Shape = {
+const LARGE: Size = {
   width: 11,
   rows: 8,
   over: [" ▄███████▄ ", "███████████"],
@@ -78,7 +78,7 @@ export function lanternRack(
   // An even split looks hung on purpose: 8 is two rows of 4, not 7 and 1.
   const columns = Math.ceil(count / lines);
   if (columns < 3 && count > 2) return null;
-  const fits = (shape: Shape) => lines * (shape.rows + AROUND + 1) + below <= space.rows;
+  const fits = (size: Size) => lines * (size.rows + AROUND + 1) + below <= space.rows;
   if (!fits(SMALL)) return null;
   const tile = Math.min(TILE_MAX, Math.floor(space.width / columns));
   return { columns, lines, tile, large: fits(LARGE) };
@@ -128,10 +128,10 @@ function paperColor(light: LanternLight, tick: number): string {
 function Paper({
   light,
   resolveMs,
-  shape,
+  size,
   tick,
-}: Pick<Lantern, "light" | "resolveMs"> & { readonly shape: Shape; readonly tick: number }) {
-  const { width, capped } = shape;
+}: Pick<Lantern, "light" | "resolveMs"> & { readonly size: Size; readonly tick: number }) {
+  const { width, capped } = size;
   const color = paperColor(light, tick);
   // Asked of the light and not of the colour: without colours there is none.
   const papered = light !== "out" && light !== "unlit";
@@ -142,14 +142,14 @@ function Paper({
       {capped ? <Text color={wood}>{centered("▄▄▄▄▄", width)}</Text> : null}
       {papered ? (
         <>
-          <Text color={color}>{shape.over.join("\n")}</Text>
+          <Text color={color}>{size.over.join("\n")}</Text>
           <Text bold {...onAccent(color)}>
             {centered(inside, width)}
           </Text>
-          <Text color={color}>{shape.under.join("\n")}</Text>
+          <Text color={color}>{size.under.join("\n")}</Text>
         </>
       ) : (
-        <Text color={color}>{shape.frame.join("\n")}</Text>
+        <Text color={color}>{size.frame.join("\n")}</Text>
       )}
       {capped ? (
         <>
@@ -190,7 +190,7 @@ export function StageLanterns({
   readonly children?: ReactNode;
 }) {
   const { columns, tile, lines } = rack;
-  const shape = rack.large ? LARGE : SMALL;
+  const size = rack.large ? LARGE : SMALL;
   const tick = useFrameTick(lanterns.some(({ light }) => light === "checking"));
   const half = Math.floor(tile / 2);
   return (
@@ -215,11 +215,11 @@ export function StageLanterns({
                     <Text color={palette.line}>
                       {`${"─".repeat(half)}┬${"─".repeat(tile - half - 1)}`}
                     </Text>
-                    <Box flexDirection="column" marginLeft={half - Math.floor(shape.width / 2)}>
+                    <Box flexDirection="column" marginLeft={half - Math.floor(size.width / 2)}>
                       <Paper
                         light={lantern.light}
                         resolveMs={lantern.resolveMs}
-                        shape={shape}
+                        size={size}
                         tick={tick}
                       />
                     </Box>

@@ -18,12 +18,12 @@ function Paper() {
   );
 }
 
-const STEP: Partial<Record<string, number>> = {
-  ArrowRight: 1,
-  ArrowDown: 1,
-  ArrowLeft: -1,
-  ArrowUp: -1,
-};
+const STEP = new Map([
+  ["ArrowRight", 1],
+  ["ArrowDown", 1],
+  ["ArrowLeft", -1],
+  ["ArrowUp", -1],
+]);
 
 /**
  * One line of lanterns. Each lights after the time its source really took, the
@@ -43,7 +43,7 @@ export function SourceLanterns({
   const chosen = lanterns[at];
 
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-    const step = STEP[event.key];
+    const step = STEP.get(event.key);
     if (!step) return;
     event.preventDefault();
     const next = (at + step + lanterns.length) % lanterns.length;

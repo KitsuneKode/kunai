@@ -60,8 +60,8 @@ import type { ShellAction } from "../types";
 import { openMachineCheck } from "./first-run";
 import {
   handleForgetTitleProviderPreference,
-  handleProvidersHub,
   handleResetProviderHealth,
+  sourceActions,
 } from "./provider-workflows";
 import {
   handlePlaylistAdd,
@@ -243,8 +243,7 @@ const actionHandlers: Record<string, ActionHandler | undefined> = {
   about: (c) => openListScreen(c, { type: "about" }),
   diagnostics: (c) => handleDiagnostics(c),
   settings: (c) => handleSettings(c),
-  providers: (c) => handleProvidersHub(c),
-  provider: (c) => handleProvidersHub(c),
+  ...sourceActions,
   presence: (c) => handleSettings(c),
   analytics: (c) => handleAnalytics(c),
   "analytics-show": (c) => handleAnalyticsShow(c),

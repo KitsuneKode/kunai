@@ -8,7 +8,6 @@ import {
   type TrackCapability,
   type TrackCapabilitySection,
 } from "@/domain/playback/track-capabilities";
-import {} from "@/domain/provider-lane";
 import { rankFuzzyMatches } from "@/domain/session/fuzzy-match";
 import { type SessionState } from "@/domain/session/SessionState";
 import type { SearchResult } from "@/domain/types";
@@ -123,7 +122,6 @@ export function RootOverlayShell({
 }) {
   const { cols, rows } = useShellDimensions();
   const overlayInitialIndex = getRootOverlayInitialIndex(overlay);
-  const rawConfig = container.config.getRaw();
   const providerOptions = useSourceOptions({ overlay, container, state, cols });
   const providerInitialIndex =
     overlay.type === "provider_picker"

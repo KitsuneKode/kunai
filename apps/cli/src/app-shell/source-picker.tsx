@@ -23,11 +23,13 @@ import { LANTERN_WORDS } from "./use-source-rack";
 
 const NO_CHECKS: ReadonlyMap<string, SourceCheck> = new Map();
 
-const TONE_LIGHT: Partial<Record<ShellStatusTone, LanternLight>> = {
+const TONE_LIGHT = {
   success: "lit",
   warning: "low",
   error: "out",
-};
+  neutral: "unlit",
+  info: "unlit",
+} satisfies Record<ShellStatusTone, LanternLight>;
 
 /** A source as the page shows it: what was just tried first, then what is on record. */
 function withCheck(option: SourceOption, check: SourceCheck | undefined): SourceOption {
@@ -52,12 +54,12 @@ function lanternFor(option: SourceOption, check: SourceCheck | undefined): Lante
   return {
     id: option.value,
     name: stripCurrentLabel(option.label),
-    light:
-      check?.state === "checking" ? "checking" : (TONE_LIGHT[option.tone ?? "neutral"] ?? "unlit"),
+    light: check?.state === "checking" ? "checking" : TONE_LIGHT[option.tone ?? "neutral"],
     said: inUse
       ? option.tone === "neutral" && !check
         ? ["in use"]
-        : [`in use, ${brief}`, "in use"]
+        : // Short of room, how the try went says more than what the page already marks.
+          [`in use, ${brief}`, check ? brief : "in use"]
       : [said, brief],
     resolveMs: option.resolveMs,
     inUse,

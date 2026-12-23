@@ -47,11 +47,9 @@ const LANE_TITLE = {
 } satisfies Record<ProviderLane, ProviderResolveInput>;
 
 /** Sources whose catalogue does not answer the lane's usual title. */
-const OWN_TITLE: Readonly<Record<string, ProviderResolveInput>> = {
-  allanime: ALLMANGA_ONE_PIECE,
-};
+const OWN_TITLE = new Map([["allanime", ALLMANGA_ONE_PIECE]]);
 
 /** A well-known title this source should have. */
 export function checkTitleFor(sourceId: string, lane: ProviderLane): ProviderResolveInput {
-  return OWN_TITLE[sourceId] ?? LANE_TITLE[lane];
+  return OWN_TITLE.get(sourceId) ?? LANE_TITLE[lane];
 }

@@ -83,6 +83,7 @@ export const GUIDE_SECTIONS: readonly GuideSection[] = [
     title: "Make it yours",
     entries: [
       { command: "settings" },
+      { command: "provider" },
       { command: "providers" },
       { command: "image-pane" },
       { command: "pet" },

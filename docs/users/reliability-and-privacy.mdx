@@ -28,6 +28,11 @@ way. Video hosts,
 local addresses and proxied requests use your normal DNS. Turn it off in
 **Settings › Sources › DNS-over-HTTPS** or with `KUNAI_DOH_DISABLE=1`.
 
+The **Sources** page (`/sources`) also downloads the result of Kunai's own daily
+check from GitHub, at most once an hour. The request is the same for everyone
+and names no title. Trying a source there asks it for a well-known title, never
+one of yours.
+
 ## Catalog Lookup Routing
 
 Movie and series search, trending, recommendations, and episode metadata use

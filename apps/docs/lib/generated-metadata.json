@@ -426,7 +426,7 @@
     {
       "id": "providers",
       "label": "Source Settings",
-      "aliases": ["providers", "sources", "provider-settings", "default-provider"],
+      "aliases": ["providers", "provider-settings", "default-provider"],
       "description": "Choose which sources Kunai tries, and in what order"
     },
     {
@@ -485,9 +485,9 @@
     },
     {
       "id": "provider",
-      "label": "Switch Source",
-      "aliases": ["provider", "switch-provider"],
-      "description": "Use another source for now"
+      "label": "Sources",
+      "aliases": ["sources", "provider", "switch-provider"],
+      "description": "See which sources play today, and switch"
     },
     {
       "id": "continue",

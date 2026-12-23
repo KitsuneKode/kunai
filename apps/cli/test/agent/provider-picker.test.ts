@@ -47,12 +47,8 @@ async function openProviderPicker(s: AgentSession): Promise<void> {
   s.press("/");
   await s.waitForFrame((f) => f.includes("Type a command"), "command palette");
   await s.waitSettled();
-  s.press("provider");
-  await s.waitForFrame((f) => f.includes("/provider"), "provider command listed");
-  s.press(K.enter);
-  // `/provider` lands on the Sources menu; the picker is its first row.
-  await s.waitForFrame((f) => f.includes("Switch for now"), "sources menu");
-  await s.waitSettled();
+  s.press("sources");
+  await s.waitForFrame((f) => f.includes("/sources"), "sources command listed");
   s.press(K.enter);
   await s.waitForFrame(onPicker, "source picker");
   await s.waitSettled();
@@ -121,7 +117,6 @@ describe("agent wiring · provider picker", () => {
       expect(stateOf(frame, "VidLink")).toMatch(/^worked \dm ago$/);
       expect(stateOf(frame, "Rivestream")).toMatch(/^down$|^not working/);
       expect(stateOf(frame, "VidRock")).toBe("not tried yet");
-      expect(frame).toContain("1 of 6 lit");
       // Retired Videasy is gone from the shipped production roster.
       expect(frame).not.toContain("Videasy");
       // The engine family is not a name either site is known by.
@@ -129,6 +124,7 @@ describe("agent wiring · provider picker", () => {
 
       // Every shipped film and series source: the first choice plus its fallbacks.
       const shipped = new Set([DEFAULT_CONFIG.provider, ...DEFAULT_CONFIG.providerPriority]);
+      expect(frame).toContain(`1 of ${shipped.size} lit`);
       expect(frame.match(/not tried yet|worked \dm ago|down|in use/g)).toHaveLength(shipped.size);
       for (const key of ["Enter keep", "Space try it", "Tab try all", "/ commands", "Esc back"]) {
         expect(frame.split(key)).toHaveLength(2);

@@ -48,7 +48,6 @@ import type {
   StartupPriority,
 } from "@kunai/types";
 
-import { getBoundNetworkObserver } from "../network/network-observation";
 import { resolveEffectiveProviderHealth } from "./provider-health-policy";
 import { resolveProviderTotalDeadlineMs } from "./provider-resolve-budget-policy";
 import { planProviderCandidates } from "./ProviderCandidatePlanner";
