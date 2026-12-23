@@ -104,7 +104,7 @@ jobs:
     timeout-minutes: 10
     environment: release-production
     permissions:
-      contents: write # uploads to the provider-manifest release
+      contents: write # pushes to the published branch
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # actions/checkout@v5
         with:
@@ -135,13 +135,12 @@ jobs:
           chmod +x .released/kunai-linux-x64
           bun run scripts/source-pack.ts check --in .source-pack --binary .released/kunai-linux-x64
 
-      # The manifest names the file, so the file goes first.
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh release upload provider-manifest .source-pack/sources-*.js.gz --clobber
-          gh release upload provider-manifest .source-pack/sources.json --clobber
+          .github/scripts/publish-files.sh 'Source update' \
+            .source-pack/sources.json .source-pack/sources-*.js.gz
           jq -r '"Published \(.manifest.sources | length) sources from \(.manifest.commit)."' \
             .source-pack/sources.json >> "$GITHUB_STEP_SUMMARY"
