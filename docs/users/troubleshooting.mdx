@@ -17,15 +17,13 @@ Try these first:
 
 If none of that helps, find your symptom below.
 
----
+<a id="provider-resolve-failed"></a>
 
-## Provider resolve failed
+## No stream found
 
-This is the general name for "Kunai asked the streaming sites and got nothing it could play". A provider is one of those sites. The app calls it a source.
+Kunai asked the streaming sites it knows, and none of them had something it could play. The app calls each of these sites a source.
 
 **Symptoms:** Search works, but the video never starts, or Kunai says "No stream found".
-
-### What to try
 
 1. Press `Shift+F` to try the next source, or `p` to pick one yourself once Kunai has stopped trying.
 2. Open `/diagnostics` and read what each source answered. The table below says what to do for each message.
@@ -55,13 +53,11 @@ While Kunai is still asking other sources, you see its progress, not an error. G
 
 If it is the **search** that finds nothing in anime, run `kunai doctor`. See [anime searches that find nothing](/docs/users/platforms#anime-searches-that-find-nothing).
 
----
+<a id="subtitles-missing-during-playback"></a>
 
-## Subtitles missing during playback
+## No subtitles, or the wrong ones
 
 **Symptoms:** The video plays, but there are no subtitles, or they are in the wrong language.
-
-### What to try
 
 1. Press `s` in Kunai while the video plays to load the subtitles again.
 2. Open `/tracks` and choose another subtitle, if the source has one.
@@ -70,13 +66,11 @@ If it is the **search** that finds nothing in anime, run `kunai doctor`. See [an
 
 Some videos have subtitles drawn into the picture. Kunai cannot turn those off or change their language.
 
----
+<a id="playback-started-but-died"></a>
 
-## Playback started but died
+## The video stops or closes
 
 **Symptoms:** The player opens and closes again, loads forever, or stops partway through.
-
-### What to try
 
 1. Press `r` for a fresh stream. Links from streaming sites run out after a while.
 2. If it stops again, press `Shift+F` for the next source.
@@ -92,13 +86,11 @@ Some videos have subtitles drawn into the picture. Kunai cannot turn those off o
    kunai --mpv-log-file ./mpv.log -S "Title"
    ```
 
----
+<a id="network-unavailable"></a>
 
-## Network unavailable
+## No connection
 
 **Symptoms:** Kunai says it cannot reach the network, or every source fails at once.
-
-### What to try
 
 1. Check that a website opens in your browser.
 2. If you have downloads, watch those with `kunai --offline`.
@@ -106,13 +98,11 @@ Some videos have subtitles drawn into the picture. Kunai cannot turn those off o
 
 If your browser works and Kunai does not, a VPN, firewall or DNS filter may be blocking it. `/diagnostics` shows what Kunai sees of the network.
 
----
+<a id="offline-library-issues"></a>
 
-## Offline library issues
+## A download is missing or will not play
 
 **Symptoms:** A download is gone from `/library`, will not play, or shows "The file is missing".
-
-### What to try
 
 1. Open `/library` and select the title. Choose **Download the missing file again** if it is offered.
 2. If you moved the file, or its drive is unplugged, put it back where it was.
@@ -123,13 +113,11 @@ Kunai never goes online from `/library` by itself. It downloads again only when 
 
 More: [Downloads and offline](/docs/users/downloads-and-offline).
 
----
+<a id="mpv-missing-or-not-found"></a>
 
-## mpv missing or not found
+## Kunai cannot find mpv
 
 **Symptoms:** Kunai says it has no video player, or nothing opens when you press play.
-
-### What to try
 
 1. Install mpv with the command for your system, below. VLC works too.
 2. Open a new terminal and run `mpv --version`. If that fails, mpv is not on your PATH.
@@ -145,13 +133,11 @@ winget install --id mpv-player.mpv-CI.MSVC -e    # Windows
 
 If mpv is found but nothing plays, open a video file with `mpv` on its own. If that fails too, the problem is in mpv. See [mpv setup](/docs/users/mpv-setup).
 
----
+<a id="share-link-or-protocol-handler-issues"></a>
 
-## Share link or protocol handler issues
+## A shared link does not open
 
 **Symptoms:** `/watch` says there is no link, a link does not open, or your system does not offer Kunai for `kunai://` links.
-
-### What to try
 
 1. Copy the link again with `/share`, then run `/watch` straight away.
 2. Or open it from the terminal, which works on every system: `kunai --open "kunai://play?..."`.
@@ -161,13 +147,11 @@ Kunai asks before it plays a link that came from another app. That is on purpose
 
 More: [Share links](/docs/users/share-links).
 
----
+<a id="installer-and-path-issues"></a>
 
-## Installer and PATH issues
+## Kunai will not install, update or start
 
 **Symptoms:** `kunai: command not found`, an old version keeps opening, the install stops with an error, or your system blocks the app.
-
-### What to try
 
 1. Open a new terminal. The installer cannot change one that is already open.
 2. Run `kunai doctor`. It finds duplicate installs and PATH problems, and says how to fix them.
@@ -205,8 +189,6 @@ Another tool installed it, so that tool has to do it. Kunai prints the command t
 - **Windows says it protected your PC:** run `Unblock-File "$env:LOCALAPPDATA\kunai\bin\kunai.exe"`.
 
 [Why this happens](/docs/users/install-and-update#unsigned-binaries-beta).
-
----
 
 ## Still stuck?
 

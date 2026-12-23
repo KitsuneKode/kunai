@@ -34,7 +34,7 @@ export const helpSymptoms: readonly HelpSymptom[] = [
     ],
     more: {
       label: "More on playback failures",
-      href: "/docs/users/troubleshooting#provider-resolve-failed",
+      href: "/docs/users/troubleshooting#no-stream-found",
     },
   },
   {
@@ -76,7 +76,7 @@ export const helpSymptoms: readonly HelpSymptom[] = [
     ],
     more: {
       label: "More on subtitles",
-      href: "/docs/users/troubleshooting#subtitles-missing-during-playback",
+      href: "/docs/users/troubleshooting#no-subtitles-or-the-wrong-ones",
     },
   },
   {
@@ -109,7 +109,7 @@ export const helpSymptoms: readonly HelpSymptom[] = [
     ],
     more: {
       label: "More on install problems",
-      href: "/docs/users/troubleshooting#installer-and-path-issues",
+      href: "/docs/users/troubleshooting#kunai-will-not-install-update-or-start",
     },
   },
   {

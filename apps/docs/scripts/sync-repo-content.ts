@@ -113,13 +113,12 @@ function sectionForAnchor(mdx: string, anchor: string): string | null {
 
 export function extractFaqAnswer(section: string): string {
   const symptomsMatch = section.match(/\*\*Symptoms:\*\*\s*(.+)/);
-  const tryBlockMatch = section.match(/### What to try\s+([\s\S]*?)(?=###|More:|$)/);
-  const trySteps = tryBlockMatch?.[1]
-    ? [...tryBlockMatch[1].matchAll(/^\d+\.\s+(.+)$/gm)]
-        .map((step) => (step[1] ?? "").replace(/\[[^\]]+\]\([^)]+\)/g, "").trim())
-        .filter((step) => step.length > 0)
-        .slice(0, 3)
-    : [];
+  // The steps come before the section's first subheading.
+  const [steps = ""] = section.split(/^### /m);
+  const trySteps = [...steps.matchAll(/^\d+\.\s+(.+)$/gm)]
+    .map((step) => (step[1] ?? "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").trim())
+    .filter((step) => step.length > 0)
+    .slice(0, 3);
 
   const parts: string[] = [];
   if (symptomsMatch?.[1]) {

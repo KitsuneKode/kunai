@@ -38,16 +38,19 @@ describe("troubleshooting FAQ", () => {
   test("extractFaqAnswer pulls symptoms and try steps", () => {
     const section = `**Symptoms:** Search works but playback never starts.
 
-### What to try
-
 1. Open \`/diagnostics\` and read the provider attempt timeline.
 2. Press \`f\` or \`/fallback\` to try the next provider.
+
+### What each message means
+
+1. Not a step.
 `;
 
     const answer = extractFaqAnswer(section);
     expect(answer).toContain("Search works but playback never starts");
     expect(answer).toContain("/diagnostics");
     expect(answer).toContain("/fallback");
+    expect(answer).not.toContain("Not a step");
   });
 
   test("faqPageJsonLd matches symptom questions", () => {

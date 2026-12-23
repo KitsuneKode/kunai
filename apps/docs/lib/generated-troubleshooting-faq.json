@@ -1,14 +1,14 @@
 [
   {
-    "question": "Why does provider resolve fail?",
+    "question": "Why does Kunai say no stream was found?",
     "answer": "Search works, but the video never starts, or Kunai says \"No stream found\". Press `Shift+F` to try the next source, or `p` to pick one yourself once Kunai has stopped trying. Open `/diagnostics` and read what each source answered. The table below says what to do for each message. If the same source is always tried first and always fails, run `/reset-provider-health`, then `/clear-cache`."
   },
   {
-    "question": "What if the network is offline during playback?",
+    "question": "What if my connection drops while I watch?",
     "answer": "Kunai says it cannot reach the network, or every source fails at once. Check that a website opens in your browser. If you have downloads, watch those with `kunai --offline`. When the connection is back, press `r`. You do not need to restart Kunai."
   },
   {
-    "question": "Why is my offline library empty or invalid?",
+    "question": "Why is a download missing, or why will it not play?",
     "answer": "A download is gone from `/library`, will not play, or shows \"The file is missing\". Open `/library` and select the title. Choose **Download the missing file again** if it is offered. If you moved the file, or its drive is unplugged, put it back where it was. If the length or details look wrong, choose **Fix missing details**. This works best with `ffprobe` installed, which comes with ffmpeg."
   },
   {
@@ -16,11 +16,11 @@
     "answer": "Kunai says it has no video player, or nothing opens when you press play. Install mpv with the command for your system, below. VLC works too. Open a new terminal and run `mpv --version`. If that fails, mpv is not on your PATH. Run `kunai --setup` to see what Kunai can find."
   },
   {
-    "question": "Why does a share link or protocol handler fail?",
+    "question": "Why does a shared Kunai link not open?",
     "answer": "`/watch` says there is no link, a link does not open, or your system does not offer Kunai for `kunai://` links. Copy the link again with `/share`, then run `/watch` straight away. Or open it from the terminal, which works on every system: `kunai --open \"kunai://play?...\"`. On Linux and WSL, run `kunai --install-protocol-handler` once, so links open from your browser. Windows and macOS do not have this yet."
   },
   {
-    "question": "Why is kunai missing, shadowed, or failing install health?",
+    "question": "Why will Kunai not install, update or start?",
     "answer": "`kunai: command not found`, an old version keeps opening, the install stops with an error, or your system blocks the app. Open a new terminal. The installer cannot change one that is already open. Run `kunai doctor`. It finds duplicate installs and PATH problems, and says how to fix them. If an update broke something, run `kunai rollback` to go back to the previous version."
   }
 ]
