@@ -26,6 +26,7 @@ export const MIRURO_KNOWN_PIPE_BASE_URLS = [
   "https://www.miruro.ru",
   "https://www.miruro.to",
   "https://www.miruro.tv",
+  "https://www.miruro.cx",
 ] as const;
 
 export const MIRURO_STATUS_PAGE_URL = "https://status.miruro.com/api/status-page/miruro";

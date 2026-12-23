@@ -1,0 +1,101 @@
+{
+  "episode_number": 1,
+  "tracks": [
+    {
+      "track": "ssub",
+      "providers": [
+        {
+          "provider": "anikoto",
+          "servers": [
+            {
+              "server": "mega-1",
+              "headers": {
+                "Referer": "https://megaplay.buzz/"
+              },
+              "streams": [
+                {
+                  "url": "https://example-anikoto.invalid/hls/ep1/master.m3u8",
+                  "format": "hls",
+                  "quality": "1080p"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "provider": "icarus",
+          "intro": { "start": 0, "end": 90 },
+          "outro": { "start": 1320, "end": 1410 },
+          "subtitles": [
+            {
+              "language": "en",
+              "label": "English",
+              "file": "https://example-icarus.invalid/subs/en.vtt",
+              "format": "vtt"
+            },
+            {
+              "language": "in",
+              "label": "Indonesian",
+              "file": "https://example-icarus.invalid/subs/id.vtt",
+              "format": "vtt"
+            },
+            {
+              "language": "fi",
+              "label": "Filipino",
+              "file": "https://example-icarus.invalid/subs/tl.vtt",
+              "format": "vtt"
+            }
+          ],
+          "servers": [
+            {
+              "server": "hd-1",
+              "headers": {
+                "Origin": "https://ultracloud.cc",
+                "Referer": "https://ultracloud.cc/"
+              },
+              "streams": [
+                {
+                  "url": "http://insecure.invalid/bad.m3u8",
+                  "format": "hls"
+                },
+                {
+                  "url": "https://example-icarus.invalid/embed",
+                  "format": "hls",
+                  "embed": true
+                },
+                {
+                  "url": "https://example-icarus.invalid/hls/ep1/master.m3u8",
+                  "format": "hls",
+                  "resolution": { "width": 1920, "height": 1080 }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "track": "dub",
+      "providers": [
+        {
+          "provider": "icarus",
+          "servers": [
+            {
+              "server": "hd-1",
+              "headers": {
+                "Referer": "https://ultracloud.cc/"
+              },
+              "streams": [
+                {
+                  "url": "https://example-icarus.invalid/hls/ep1-dub/master.m3u8",
+                  "format": "hls",
+                  "quality": "1080p"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

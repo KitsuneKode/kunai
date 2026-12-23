@@ -1,0 +1,24 @@
+{
+  "data": [
+    {
+      "id": "h1_0123456789abcdef0123456789abcdef",
+      "external_ids": {
+        "anilist": ["154587"],
+        "mal": ["52991"]
+      },
+      "title": {
+        "english": "Frieren: Beyond Journey's End",
+        "romaji": "Sousou no Frieren",
+        "native": "葬送のフリーレン"
+      },
+      "format": "TV",
+      "status": "FINISHED",
+      "is_adult": false,
+      "episode_count": 28,
+      "episode_duration_minutes": 24,
+      "season_year": 2023,
+      "average_score": 91,
+      "popularity": 250000
+    }
+  ]
+}

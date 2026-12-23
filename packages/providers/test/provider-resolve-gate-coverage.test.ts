@@ -42,14 +42,6 @@ const EXEMPT = {
   // There is no direct stream URL at resolve time to probe, and the smoke
   // asserts the watch-host contract instead.
   youtube: "resolves through mpv/ytdl, not a direct stream URL",
-  // Miruro's per-candidate budget is 4.8-5s once `providerCycleCandidateTimeoutMs`
-  // clamps it against the attempt budget, and that has to cover its pipe call as
-  // well. A three-hop HLS probe costs 2.1-2.9s, so a gate here would routinely be
-  // cut short, report `timeout`, and pass everything — a gate that cannot reach a
-  // verdict is worse than none, because it reads as coverage. Raising the budget
-  // needs a live provider to measure against, and Miruro is WAF-blocked; tracked
-  // in .plans/provider-playback-resilience.md.
-  miruro: "per-candidate budget cannot contain a probe; needs a budget rework measured live",
   // AnimeGG's CDN returns 500 to anything that is not its player — a plain or
   // ranged GET included — while mpv plays the same URL. A probe cannot reach a
   // verdict; worse, it would refuse streams that play fine.

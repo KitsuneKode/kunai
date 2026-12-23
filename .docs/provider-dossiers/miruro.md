@@ -1,11 +1,26 @@
 ---
 status: current
-lastReviewed: "2026-12-22"
+lastReviewed: "2026-12-24"
 ---
 
 # Provider: Miruro
 
 > Agent-facing (L3). Never linked from published docs. Users: see `docs/users/`.
+
+## Live repair (2026-12-24) — migrated to `/api/v1/`
+
+- **Status: working (`12/12` in `providers:sweep miruro`, usually `7.9 s`; `1/1` in `providers:check miruro`, `9.8 s`).**
+- **Root cause of 2026-12-23 failure:** Miruro retired `/api/secure/pipe` (HTTP/2 404 across `.bz`, `.cx`, `.to`, `.tv`) and moved to `/api/v1/anime...`.
+- **New contract (`packages/providers/src/miruro/v1-api.ts`):**
+  - `GET /api/v1/anime?limit=15&q=<query>` (requires `limit=15`; returns opaque 32-char `id` and `external_ids.anilist[]` / `mal[]`).
+  - `GET /api/v1/anime/{id}/episodes?limit=10000` (requires `limit=10000`).
+  - `GET /api/v1/anime/{id}/episodes/{ep}/play` (returns `tracks[]`: `ssub`, `sub`, `dub` with `providers[]` → `servers[]` → `streams[]` + `subtitles[]` + `headers`).
+  - Responses arrive as `application/octet-stream` encoded with XOR(`"miruro/catalog"`) + gzip.
+  - Added `https://www.miruro.cx` to `MIRURO_KNOWN_PIPE_BASE_URLS` and `relayProfile.upstreamHosts`.
+  - Bun `fetch` still receives Cloudflare 403 HTML on `/api/v1/`; plain `curl --http2` with Chrome UA + `Origin` + `Referer` + `sec-fetch-site: same-origin` / `sec-fetch-mode: cors` / `sec-fetch-dest: empty` returns HTTP 200 without any CAPTCHA or Turnstile.
+  - `icarus` leads (`fernecho.top`, `reefwintercloud.top`, `keeply.top`; multi-audio HLS master with 30+ soft subtitles — master kept whole), followed by `anikoto` (`nexabloom.top`, `imgnex.top`, `crystaldrift.world`) and `kickassanime` (`hls.krussdomi.com`).
+  - `icarus` emits truncated 2-letter subtitle codes (`in`=id, `ma`=ms, `fi`=Filipino/`tl`, `po`=pt, `ge`=de, `ch`=zh); `normalizeMiruroV1SubtitleLanguage()` parses the leading language name from `label` first before mapping truncated codes.
+  - All selected streams are probed via `verifyCandidateStream` using the candidate's own headers, and `endpointHealth` records definitive refusal statuses (`429`/`404`/`410`/`502`/`503`/`504`) against the backend provider (`icarus`, `anikoto`, `kickassanime`).
 
 ## Live check (2026-12-22)
 

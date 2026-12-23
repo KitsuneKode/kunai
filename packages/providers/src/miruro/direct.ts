@@ -22,15 +22,12 @@ import type {
   ResolveErrorCode,
   ProviderVariantCandidate,
   StreamCandidate,
+  SubtitleCandidate,
   TitleIdentity,
 } from "@kunai/types";
 import { ProviderHttpError, providerHttpErrorForStatus } from "@kunai/types";
 
-import {
-  miruroInventorySourceId,
-  miruroCharacterLabel,
-  miruroTechnicalServerLabel,
-} from "../catalogs/miruro";
+import { miruroInventorySourceId } from "../catalogs/miruro";
 import { resolveAnimeAudioIntent } from "../shared/anime-audio-intent";
 import {
   type AnimeEpisodeMetadata,
@@ -54,6 +51,7 @@ import { isJsonNumber, isJsonString, type JsonObject } from "../shared/json-valu
 import { TTLCache } from "../shared/provider-cache";
 import { appendCycleEventsToResult, cycleExhaustionFailure } from "../shared/provider-cycle";
 import { selectProviderEpisodeNumber } from "../shared/provider-episode-number";
+import { resolveGateBudgetMs, verifyCandidateStream } from "../shared/resolve-gate";
 import { createExhaustedResult, emitTraceEvent } from "../shared/resolve-helpers";
 import { finalizeCycleSourceInventory } from "../shared/source-inventory";
 import { selectReadyStream } from "../shared/startup-selection";
@@ -61,6 +59,7 @@ import {
   isStreamReachabilityVerified,
   type StreamReachabilityProbeResult,
 } from "../shared/stream-reachability";
+import { inferSubtitleFormat } from "../shared/subtitle-helpers";
 import { CHROME_124_USER_AGENT } from "../shared/user-agent";
 import { miruroManifest, MIRURO_PROVIDER_ID, MIRURO_SERVER_TRY_ORDER } from "./manifest";
 import {
@@ -97,6 +96,18 @@ import {
   resolveMiruroSubtitlePresentation,
 } from "./presentation";
 import { isMiruroPlaceholderStream, rankMiruroStreams } from "./stream-ranking";
+import {
+  buildMiruroV1Candidates,
+  miruroV1AvailableAudioModes,
+  normalizeMiruroV1SubtitleLanguage,
+  parseMiruroV1EpisodesResponse,
+  parseMiruroV1SearchResponse,
+  requestMiruroV1Json,
+  type MiruroV1Candidate,
+  type MiruroV1EpisodeRow,
+  type MiruroV1PlayPayload,
+  type MiruroV1SearchRow,
+} from "./v1-api";
 
 export {
   decodeMiruroPipePayload,
@@ -139,7 +150,6 @@ const USER_AGENT = CHROME_124_USER_AGENT;
  * fails fast enough that the next mirror is still reachable inside the attempt
  * budget, which is what turned a dub request into a ~24s wait.
  */
-const MIRURO_CANDIDATE_TIMEOUT_MS = 5_000;
 const PIPE_KEY = "71951034f8fbcf53d89db52ceb3dc22c";
 
 /**
@@ -160,6 +170,21 @@ const episodeCache = new TTLCache<string, unknown>(1_800_000, {
 const sourceCache = new TTLCache<string, unknown>(300_000, {
   maxEntries: MIRURO_CACHE_LIMITS.sourceEntries,
 });
+/** Cache AniList ID -> Miruro v1 opaque anime ID. TTL 30 minutes. */
+const v1IdCache = new TTLCache<string, string>(1_800_000, {
+  maxEntries: MIRURO_CACHE_LIMITS.episodeEntries,
+});
+/** Cache Miruro v1 episode rows per v1 anime ID. TTL 30 minutes. */
+const v1EpisodesCache = new TTLCache<string, readonly MiruroV1EpisodeRow[]>(1_800_000, {
+  maxEntries: MIRURO_CACHE_LIMITS.episodeEntries,
+});
+/** Cache Miruro v1 play payloads per v1 anime ID + episode. TTL 5 minutes. */
+const v1PlayCache = new TTLCache<string, { payload: MiruroV1PlayPayload; baseUrl: string }>(
+  300_000,
+  {
+    maxEntries: MIRURO_CACHE_LIMITS.sourceEntries,
+  },
+);
 
 /**
  * Clear the module caches. The smoke's `KITSUNE_CLEAR_CACHE=1` cleared the CLI
@@ -168,6 +193,9 @@ const sourceCache = new TTLCache<string, unknown>(300_000, {
 export function clearMiruroCachesForTest(): void {
   episodeCache.clear();
   sourceCache.clear();
+  v1IdCache.clear();
+  v1EpisodesCache.clear();
+  v1PlayCache.clear();
 }
 
 export type MiruroPipeStream = {
@@ -663,137 +691,12 @@ export function buildMiruroCycleCandidates({
   return candidates;
 }
 
-function buildMiruroSourceInventoryCandidates(
-  candidates: readonly ProviderCycleCandidate[],
-  cachePolicy: CachePolicy,
-): readonly ProviderSourceCandidate[] {
-  const seen = new Set<string>();
-  return candidates.flatMap((candidate) => {
-    const sourceId = candidate.sourceId;
-    if (!sourceId || seen.has(sourceId)) return [];
-    seen.add(sourceId);
-
-    // SAFETY: this candidate was built by miruro's own cycle path; the metadata
-    // keys read below are the ones writeMiruroCycleCandidateMetadata wrote.
-    const metadata = (candidate.metadata ?? {}) as MiruroCycleCandidateMetadata;
-    const audioCategory = metadata.audioCategory === "dub" ? "dub" : "sub";
-    const serverId = String(candidate.serverId ?? metadata.serverId ?? "");
-    const subtitleDelivery =
-      metadata.subtitleDelivery === "embedded" || metadata.subtitleDelivery === "hardcoded"
-        ? metadata.subtitleDelivery
-        : audioCategory === "sub"
-          ? "hardcoded"
-          : "unknown";
-    const label = candidate.label ?? miruroCharacterLabel(serverId, audioCategory);
-    const serverLabel = candidate.nativeLabel ?? miruroTechnicalServerLabel(serverId);
-    const sourceDetail =
-      metadata.sourceDetail ??
-      formatAnimeSourceDetail({
-        audio: audioCategory,
-        subtitleMode: miruroSubtitleDeliveryToMode(subtitleDelivery),
-      });
-    const host = miruroInventoryHost();
-
-    return [
-      {
-        id: sourceId,
-        providerId: MIRURO_PROVIDER_ID,
-        kind: "provider-api",
-        label,
-        host,
-        status: "probing",
-        confidence: 0.75,
-        requiresRuntime: "direct-http",
-        cachePolicy,
-        languageEvidence: [
-          {
-            role: "audio",
-            normalizedLanguage: audioCategory === "dub" ? "en" : "ja",
-            nativeLabel: audioCategory,
-            sourceId,
-            confidence: 0.75,
-            metadata: { server: serverId },
-          },
-        ],
-        sourceEvidence: [
-          {
-            sourceId,
-            serverId,
-            nativeLabel: serverLabel,
-            host,
-            confidence: 0.75,
-            metadata: { audioCategory, subtitleDelivery },
-          },
-        ],
-        metadata: {
-          audioCategory,
-          episodeId: metadata.episodeId,
-          subtitleDelivery,
-          server: serverId,
-          nativeLabel: serverLabel,
-          flavorLabel: label,
-          flavorArchetype: formatAnimeSourceArchetype({
-            audio: audioCategory,
-            detail: label,
-          }),
-          sourceDetail,
-        },
-      },
-    ];
-  });
-}
-
 function findMiruroEpisodeEntry(
   episodeList: readonly MiruroEpisodeEntry[] | undefined,
   episodeNum: number,
 ): MiruroEpisodeEntry | undefined {
   if (!episodeList?.length) return undefined;
   return episodeList.find((entry) => entry.number === episodeNum);
-}
-
-function parseMiruroCycleCandidateMetadata(
-  candidate: ProviderCycleCandidate,
-  context: ProviderRuntimeContext,
-): MiruroCycleCandidateMetadata {
-  const metadata = candidate.metadata ?? {};
-  const audioCategory = metadata.audioCategory;
-  const episodeId = metadata.episodeId;
-  const serverId = metadata.serverId;
-  if (
-    (audioCategory !== "sub" && audioCategory !== "dub") ||
-    !isJsonString(episodeId) ||
-    !isJsonString(serverId) ||
-    serverId.length === 0
-  ) {
-    throw createProviderCycleFailureError(candidate, {
-      failureClass: "candidate-unsupported",
-      message: `Miruro candidate ${candidate.id} has invalid metadata`,
-      retryable: false,
-      at: context.now(),
-    });
-  }
-
-  return {
-    audioCategory,
-    episodeId,
-    serverId,
-    subtitleDelivery:
-      metadata.subtitleDelivery === "embedded" || metadata.subtitleDelivery === "hardcoded"
-        ? metadata.subtitleDelivery
-        : "unknown",
-  };
-}
-
-function collectMiruroAvailableAudioModes(
-  providers: Record<string, MiruroProviderEntry | undefined>,
-  episodeNum: number,
-): ("sub" | "dub")[] {
-  const modes = new Set<"sub" | "dub">();
-  for (const entry of Object.values(providers)) {
-    if (findMiruroEpisodeEntry(entry?.episodes?.sub, episodeNum)) modes.add("sub");
-    if (findMiruroEpisodeEntry(entry?.episodes?.dub, episodeNum)) modes.add("dub");
-  }
-  return (["sub", "dub"] as const).filter((mode) => modes.has(mode));
 }
 
 /**
@@ -1289,6 +1192,13 @@ function classifyMiruroPipeError<T>(error: T): MiruroPipeFailure {
       retryable: false,
     };
   }
+  if (error instanceof ProviderHttpError) {
+    return {
+      code: error.code,
+      message: error.message,
+      retryable: error.retryable,
+    };
+  }
   if (error instanceof Error && isMiruroWafBlockError(error)) {
     return { code: "blocked", message: error.message, retryable: true };
   }
@@ -1525,31 +1435,394 @@ export function mapMiruroSearchMedia(media: MiruroSearchMedia): ProviderSearchRe
   };
 }
 
+const MIRURO_V1_CANDIDATE_TIMEOUT_MS = 8_000;
+const MIRURO_V1_MAX_PROBE_CANDIDATES = 6;
+
+function miruroV1SearchQueries(title: TitleIdentity): string[] {
+  const raw = [title.title, ...(title.aliases ?? [])];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of raw) {
+    const trimmed = item?.trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(trimmed);
+    if (out.length >= 2) break;
+  }
+  return out;
+}
+
+function mapMiruroV1SearchRow(row: MiruroV1SearchRow): ProviderSearchResult | null {
+  if (row.is_adult === true) return null;
+  if (row.status === "NOT_YET_RELEASED") return null;
+
+  const anilistId = row.external_ids?.anilist?.[0]?.trim();
+  if (!anilistId || !/^\d+$/.test(anilistId)) return null;
+
+  v1IdCache.set(anilistId, row.id);
+
+  const english = row.title?.english?.trim() || undefined;
+  const romaji = row.title?.romaji?.trim() || undefined;
+  const native = row.title?.native?.trim() || undefined;
+  const title = english ?? romaji ?? native ?? row.title?.user_preferred?.trim();
+  if (!title) return null;
+
+  const malRaw = row.external_ids?.mal?.[0]?.trim();
+  const malId = malRaw && /^\d+$/.test(malRaw) ? malRaw : undefined;
+  const posterUrl = row.cover_url?.trim() || undefined;
+  const bannerUrl = row.banner_url?.trim() || undefined;
+  const year = isJsonNumber(row.season_year) && row.season_year > 0 ? row.season_year : undefined;
+  const episodeCount =
+    isJsonNumber(row.episode_count) && row.episode_count > 0 ? row.episode_count : undefined;
+  const altNames = romaji && romaji !== title ? [romaji] : [];
+
+  return {
+    id: anilistId,
+    type: miruroSearchContentType(row.format ?? null, row.episode_count ?? null),
+    title,
+    ...(year ? { year: String(year) } : null),
+    overview: stripSearchDescription(row.description ?? null),
+    posterPath: posterUrl ?? null,
+    metadataSource: "AniList",
+    rating: isJsonNumber(row.average_score) ? row.average_score / 10 : null,
+    popularity: isJsonNumber(row.popularity) ? row.popularity : null,
+    ...(episodeCount ? { episodeCount } : null),
+    ...(isJsonNumber(row.episode_duration_minutes) && row.episode_duration_minutes > 0
+      ? { durationSeconds: row.episode_duration_minutes * 60 }
+      : null),
+    ...(english && english !== title ? { englishTitle: english } : null),
+    ...(native ? { nativeTitle: native } : null),
+    ...(altNames.length > 0 ? { altNames } : null),
+    externalIds: { anilistId, ...(malId ? { malId } : null) },
+    ...(posterUrl || bannerUrl
+      ? {
+          artwork: {
+            ...(posterUrl ? { posterUrl, thumbnailUrl: posterUrl } : null),
+            ...(bannerUrl ? { backdropUrl: bannerUrl } : null),
+          },
+        }
+      : null),
+  };
+}
+
+async function searchMiruroV1Rows(
+  context: ProviderRuntimeContext,
+  query: string,
+  signal?: AbortSignal,
+): Promise<{ readonly rows: MiruroV1SearchRow[]; readonly baseUrl: string }> {
+  const baseUrls = miruroPipeBaseUrls();
+  let succeededBaseUrl = baseUrls[0] ?? "https://www.miruro.bz";
+  const payload = await requestMiruroV1Json<unknown>({
+    // Miruro v1 strictly requires limit=15 on /api/v1/anime.
+    path: `/api/v1/anime?limit=15&q=${encodeURIComponent(query)}`,
+    baseUrls,
+    context,
+    signal,
+    onMirrorSuccess: (baseUrl) => {
+      succeededBaseUrl = baseUrl;
+      recordMiruroMirrorSuccess(baseUrl);
+    },
+  });
+  return { rows: parseMiruroV1SearchResponse(payload), baseUrl: succeededBaseUrl };
+}
+
+async function resolveMiruroV1Id(
+  context: ProviderRuntimeContext,
+  title: TitleIdentity,
+  anilistId: string,
+  signal?: AbortSignal,
+): Promise<{ readonly v1Id: string; readonly baseUrl: string } | null> {
+  const cached = v1IdCache.get(anilistId);
+  if (cached) {
+    return {
+      v1Id: cached,
+      baseUrl: miruroPipeBaseUrls()[0] ?? "https://www.miruro.bz",
+    };
+  }
+
+  const malId = title.externalIds?.malId?.trim();
+  const queries = miruroV1SearchQueries(title);
+  if (queries.length === 0) return null;
+
+  let lastError: unknown;
+  let anySucceeded = false;
+
+  for (const query of queries) {
+    try {
+      const { rows, baseUrl } = await searchMiruroV1Rows(context, query, signal);
+      anySucceeded = true;
+      for (const row of rows) {
+        for (const id of row.external_ids?.anilist ?? []) {
+          if (/^\d+$/.test(id)) v1IdCache.set(id, row.id);
+        }
+      }
+      const byAnilist = rows.find((row) => row.external_ids?.anilist?.includes(anilistId));
+      if (byAnilist) return { v1Id: byAnilist.id, baseUrl };
+      if (malId) {
+        const byMal = rows.find((row) => row.external_ids?.mal?.includes(malId));
+        if (byMal) {
+          v1IdCache.set(anilistId, byMal.id);
+          return { v1Id: byMal.id, baseUrl };
+        }
+      }
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      if (
+        error instanceof ProviderHttpError &&
+        (error.code === "blocked" || error.code === "parse-failed")
+      ) {
+        throw error;
+      }
+      lastError = error;
+    }
+  }
+
+  if (!anySucceeded && lastError !== undefined) throw lastError;
+  return null;
+}
+
+async function getMiruroV1Episodes(
+  context: ProviderRuntimeContext,
+  v1Id: string,
+  signal?: AbortSignal,
+): Promise<readonly MiruroV1EpisodeRow[]> {
+  const cached = v1EpisodesCache.get(v1Id);
+  if (cached) return cached;
+  const payload = await requestMiruroV1Json<unknown>({
+    // Miruro v1 strictly requires limit=10000 on /episodes.
+    path: `/api/v1/anime/${encodeURIComponent(v1Id)}/episodes?limit=10000`,
+    baseUrls: miruroPipeBaseUrls(),
+    context,
+    signal,
+    onMirrorSuccess: recordMiruroMirrorSuccess,
+  });
+  const rows = parseMiruroV1EpisodesResponse(payload);
+  if (rows.length > 0) v1EpisodesCache.set(v1Id, rows);
+  return rows;
+}
+
+async function getMiruroV1PlayPayload(
+  context: ProviderRuntimeContext,
+  v1Id: string,
+  episodeNum: number,
+  signal?: AbortSignal,
+): Promise<{ readonly payload: MiruroV1PlayPayload; readonly baseUrl: string }> {
+  const cacheKey = `${v1Id}:${episodeNum}`;
+  const cached = v1PlayCache.get(cacheKey);
+  if (cached) return cached;
+
+  const baseUrls = miruroPipeBaseUrls();
+  let succeededBaseUrl = baseUrls[0] ?? "https://www.miruro.bz";
+  const payload = await requestMiruroV1Json<MiruroV1PlayPayload>({
+    path: `/api/v1/anime/${encodeURIComponent(v1Id)}/episodes/${episodeNum}/play`,
+    baseUrls,
+    context,
+    signal,
+    onMirrorSuccess: (baseUrl) => {
+      succeededBaseUrl = baseUrl;
+      recordMiruroMirrorSuccess(baseUrl);
+    },
+  });
+  const entry = { payload, baseUrl: succeededBaseUrl };
+  v1PlayCache.set(cacheKey, entry);
+  return entry;
+}
+
+function miruroV1SourceId(candidate: MiruroV1Candidate): string {
+  return `source:${MIRURO_PROVIDER_ID}:v1:${candidate.provider}:${candidate.audioMode}`;
+}
+
+function miruroV1SourceLabel(candidate: MiruroV1Candidate): string {
+  const audioLabel = candidate.audioMode === "dub" ? "Dub" : "Sub";
+  const providerLabel = candidate.provider.charAt(0).toUpperCase() + candidate.provider.slice(1);
+  return `${providerLabel} (${audioLabel})`;
+}
+
+function createMiruroV1Subtitles(
+  candidate: MiruroV1Candidate,
+  sourceId: string,
+  cachePolicy: CachePolicy,
+): SubtitleCandidate[] {
+  const seen = new Set<string>();
+  const out: SubtitleCandidate[] = [];
+  for (const sub of candidate.subtitles) {
+    const url = (sub.file ?? sub.url)?.trim();
+    if (!url || seen.has(url)) continue;
+    seen.add(url);
+    out.push({
+      id: `subtitle:${MIRURO_PROVIDER_ID}:${Bun.hash(url).toString(36)}`,
+      providerId: MIRURO_PROVIDER_ID,
+      sourceId,
+      url,
+      language: normalizeMiruroV1SubtitleLanguage(sub.language, sub.label),
+      label: sub.label ?? sub.language ?? undefined,
+      format: inferSubtitleFormat(url, sub.format ?? undefined),
+      source: "provider" as const,
+      confidence: 0.9,
+      cachePolicy: { ...cachePolicy, ttlClass: "subtitle-list" as const },
+    });
+  }
+  return out;
+}
+
+function buildMiruroV1Result(input: {
+  readonly resolveInput: ProviderResolveInput;
+  readonly candidate: MiruroV1Candidate;
+  readonly sourceId: string;
+  readonly cachePolicy: CachePolicy;
+  readonly context: ProviderRuntimeContext;
+  readonly startedAt: string;
+  readonly events: ProviderTraceEvent[];
+  readonly failures: ProviderFailure[];
+  readonly verified: boolean;
+}): ProviderResolveResult {
+  const { resolveInput, candidate, sourceId, cachePolicy, context } = input;
+  const subtitles = createMiruroV1Subtitles(candidate, sourceId, cachePolicy);
+  const subtitleLanguages = [
+    ...new Set(
+      subtitles.map((sub) => sub.language).filter((lang): lang is string => Boolean(lang)),
+    ),
+  ];
+  const qualityHeight = candidate.resolutionHeight;
+  const qualityLabel = candidate.quality?.trim() || (qualityHeight ? `${qualityHeight}p` : "auto");
+  const qualityRank =
+    qualityHeight ??
+    (/(\d{3,4})p/i.exec(qualityLabel)?.[1]
+      ? Number.parseInt(/(\d{3,4})p/i.exec(qualityLabel)?.[1] ?? "0", 10)
+      : 0);
+  const sourceDetail = formatAnimeSourceDetail({
+    audio: candidate.audioMode,
+    subtitleMode: miruroSubtitleDeliveryToMode(candidate.subtitleDelivery),
+  });
+  const label = miruroV1SourceLabel(candidate);
+  const streamId = `stream:${MIRURO_PROVIDER_ID}:v1:${Bun.hash(`${candidate.provider}:${candidate.server}:${candidate.track}:${candidate.streamUrl}`).toString(36)}`;
+  const variantId = `variant:${MIRURO_PROVIDER_ID}:v1:${Bun.hash(`${sourceId}:${qualityLabel}:${candidate.streamUrl}`).toString(36)}`;
+  const streamSubtitleDelivery =
+    candidate.subtitleDelivery === "unknown" ? undefined : candidate.subtitleDelivery;
+  const stream: StreamCandidate = {
+    id: streamId,
+    providerId: MIRURO_PROVIDER_ID,
+    sourceId,
+    variantId,
+    url: candidate.streamUrl,
+    protocol: candidate.protocol,
+    container: candidate.protocol === "mp4" ? "mp4" : "m3u8",
+    audioLanguages: candidate.audioMode === "dub" ? ["en"] : ["ja"],
+    presentation: candidate.audioMode,
+    hardSubLanguage: candidate.subtitleDelivery === "hardcoded" ? "en" : undefined,
+    subtitleDelivery: streamSubtitleDelivery,
+    subtitleLanguages: subtitleLanguages.length > 0 ? subtitleLanguages : undefined,
+    serverName: `${candidate.provider}/${candidate.server}`,
+    flavorArchetype: formatAnimeSourceArchetype({
+      audio: candidate.audioMode,
+      detail: candidate.subtitleDelivery === "external" ? "soft sub" : undefined,
+    }),
+    flavorLabel: label,
+    qualityLabel,
+    qualityRank,
+    headers: { ...candidate.headers },
+    confidence: input.verified ? 0.96 : 0.85,
+    cachePolicy,
+    metadata: {
+      sourceDetail,
+      v1Provider: candidate.provider,
+      v1Server: candidate.server,
+      v1Track: candidate.track,
+      ...(candidate.intro ? { intro: candidate.intro } : null),
+      ...(candidate.outro ? { outro: candidate.outro } : null),
+    },
+  };
+  const variant: ProviderVariantCandidate = {
+    id: variantId,
+    providerId: MIRURO_PROVIDER_ID,
+    sourceId,
+    qualityLabel,
+    qualityRank,
+    protocol: candidate.protocol,
+    container: candidate.protocol === "mp4" ? "mp4" : "m3u8",
+    audioLanguages: candidate.audioMode === "dub" ? ["en"] : ["ja"],
+    presentation: candidate.audioMode,
+    hardSubLanguage: candidate.subtitleDelivery === "hardcoded" ? "en" : undefined,
+    subtitleDelivery: streamSubtitleDelivery,
+    subtitleLanguages: subtitleLanguages.length > 0 ? subtitleLanguages : undefined,
+    flavorArchetype: stream.flavorArchetype,
+    flavorLabel: label,
+    streamIds: [streamId],
+    subtitleIds: subtitles.map((sub) => sub.id),
+    confidence: stream.confidence,
+  };
+  const selection = selectReadyStream([stream], {
+    startupPriority: resolveInput.startupPriority,
+    qualityPreference: resolveInput.qualityPreference,
+    preferredStreamId: resolveInput.preferredStreamId,
+    preferredSourceId: resolveInput.preferredSourceId,
+    favoriteSourceNames: resolveInput.favoriteSourceNames,
+    preferProviderReadyOrder: true,
+  });
+
+  return {
+    status: "resolved",
+    providerId: MIRURO_PROVIDER_ID,
+    selectedStreamId: selection.selected.id,
+    selectionDecision: selection.decision,
+    streamReachabilityVerified: input.verified ? true : undefined,
+    sources: [
+      {
+        id: sourceId,
+        providerId: MIRURO_PROVIDER_ID,
+        kind: "provider-api",
+        label,
+        host: hostOf(candidate.streamUrl),
+        status: "selected",
+        confidence: stream.confidence,
+        requiresRuntime: "direct-http",
+        cachePolicy,
+      },
+    ],
+    variants: [variant],
+    streams: [stream],
+    subtitles,
+    failures: input.failures,
+    trace: createResolveTrace({
+      title: resolveInput.title,
+      episode: resolveInput.episode,
+      providerId: MIRURO_PROVIDER_ID,
+      streamId: selection.selected.id,
+      runtime: "direct-http",
+      startedAt: input.startedAt,
+      endedAt: context.now(),
+      events: input.events,
+      failures: input.failures,
+      steps: [
+        createTraceStep("provider", `Resolved ${label} (${candidate.server})`, {
+          providerId: MIRURO_PROVIDER_ID,
+        }),
+      ],
+    }),
+    cachePolicy,
+  };
+}
+
 export const miruroProviderModule: CoreProviderModule = {
   providerId: MIRURO_PROVIDER_ID,
   manifest: miruroManifest,
   /**
-   * Search through Miruro's own pipe, so the anime lane can find titles when
-   * AniList's API is unavailable (disabled outright on 2026-09-10).
+   * Search through Miruro's v1 catalog API (`/api/v1/anime?limit=15&q=...`).
    *
-   * Every failure returns `null` rather than throwing, and that is the contract
-   * that matters: `searchTitles` treats a null or empty provider search as "fall
-   * through to the compatible catalog", which is AniList. Throwing would abort
-   * the search and lose that fallback, turning one dead dependency into two.
+   * Every failure returns `null` rather than throwing so `searchTitles` falls
+   * through to AniList rather than aborting the search.
    */
   async search(input, context) {
     const query = input.query.trim();
     if (!query) return null;
     try {
-      const media = await pipeCall(context, "search", { q: query, type: "ANIME" }, context.signal);
-      const results = media
-        .map(mapMiruroSearchMedia)
+      const { rows } = await searchMiruroV1Rows(context, query, context.signal);
+      return rows
+        .map(mapMiruroV1SearchRow)
         .filter((result): result is ProviderSearchResult => result !== null);
-      return results;
     } catch (error) {
-      // Still null — that is the fallback contract — but not silent. Without
-      // this the search router records the AniList fallback as a plain success,
-      // and a Miruro search that is broken for everyone looks like it never ran.
       context.emit?.({
         type: "source:failed",
         at: context.now(),
@@ -1565,13 +1838,34 @@ export const miruroProviderModule: CoreProviderModule = {
   async listEpisodes(input, context) {
     const anilistId = resolveMiruroAnilistId(input.title);
     if (!anilistId) return null;
-    return fetchMiruroEpisodeCatalog(context, anilistId, context.signal);
+    try {
+      const idMatch = await resolveMiruroV1Id(context, input.title, anilistId, context.signal);
+      if (!idMatch) return null;
+      const rows = await getMiruroV1Episodes(context, idMatch.v1Id, context.signal);
+      if (rows.length === 0) return null;
+      return rows.map((row) => ({
+        index: row.episode_number,
+        label: formatAnimeEpisodeLabel(row.episode_number, row.title ?? undefined),
+        name: row.title ?? undefined,
+        detail: row.synopsis ?? undefined,
+        release:
+          row.aired_on || row.air_at
+            ? { airDate: row.aired_on ?? row.air_at ?? undefined }
+            : undefined,
+        artwork:
+          row.thumbnail_url || row.image_url
+            ? { thumbnailUrl: row.thumbnail_url ?? row.image_url ?? undefined }
+            : undefined,
+      }));
+    } catch {
+      return null;
+    }
   },
   async resolve(input, context) {
     if (input.mediaKind !== "anime") {
       return createExhaustedResult(input, context, MIRURO_PROVIDER_ID, {
         code: "unsupported-title",
-        message: "Miruro pipe resolver only supports anime",
+        message: "Miruro resolver only supports anime",
         retryable: false,
       });
     }
@@ -1579,7 +1873,7 @@ export const miruroProviderModule: CoreProviderModule = {
     if (!input.allowedRuntimes.includes("direct-http")) {
       return createExhaustedResult(input, context, MIRURO_PROVIDER_ID, {
         code: "runtime-missing",
-        message: "Miruro pipe resolver requires direct-http runtime",
+        message: "Miruro resolver requires direct-http runtime",
         retryable: false,
       });
     }
@@ -1588,7 +1882,7 @@ export const miruroProviderModule: CoreProviderModule = {
     if (!anilistId) {
       return createExhaustedResult(input, context, MIRURO_PROVIDER_ID, {
         code: "unsupported-title",
-        message: "Miruro pipe resolver requires a numeric AniList ID",
+        message: "Miruro resolver requires a numeric AniList ID",
         retryable: false,
       });
     }
@@ -1601,7 +1895,7 @@ export const miruroProviderModule: CoreProviderModule = {
     emitTraceEvent(events, context, {
       type: "provider:start",
       providerId: MIRURO_PROVIDER_ID,
-      message: "Started Miruro pipe resolution",
+      message: "Started Miruro v1 resolution",
     });
 
     const cachePolicy = createProviderCachePolicy({
@@ -1613,33 +1907,48 @@ export const miruroProviderModule: CoreProviderModule = {
       startupPriority: input.startupPriority,
     });
 
-    // Time the episodes fetch inclusive of failure: a Cloudflare block throws
-    // here, and that is the case whose latency most needs attributing.
     const episodesStartedAt = performance.now();
-    const emitEpisodesStage = (providerCount: number, failed: boolean) =>
+    const emitEpisodesStage = (count: number, failed: boolean) =>
       emitTraceEvent(events, context, {
         type: failed ? "source:failed" : "source:success",
         providerId: MIRURO_PROVIDER_ID,
         sourceId: "source:miruro:episodes",
         message: "Fetched Miruro episode catalog",
         durationMs: performance.now() - episodesStartedAt,
-        attributes: { providers: providerCount },
+        attributes: { episodes: count },
       });
 
     try {
-      let epData: Awaited<ReturnType<typeof getMiruroEpisodesResponse>>;
+      let idMatch: { readonly v1Id: string; readonly baseUrl: string } | null;
+      let episodes: readonly MiruroV1EpisodeRow[];
       try {
-        epData = await getMiruroEpisodesResponse(context, anilistId, context.signal);
+        idMatch = await resolveMiruroV1Id(context, input.title, anilistId, context.signal);
+        if (!idMatch) {
+          emitEpisodesStage(0, true);
+          return createExhaustedResult(input, context, MIRURO_PROVIDER_ID, {
+            code: "not-found",
+            message: `Miruro v1 catalog has no match for AniList ID ${anilistId}`,
+            retryable: false,
+          });
+        }
+        episodes = await getMiruroV1Episodes(context, idMatch.v1Id, context.signal);
       } catch (episodesError) {
         emitEpisodesStage(0, true);
+        if (episodesError instanceof ProviderHttpError && episodesError.code === "parse-failed") {
+          context.endpointHealth?.recordFailure(MIRURO_PROVIDER_ID, "v1-api", {
+            class: "server-error",
+            titleId: input.title.id,
+            at: context.now(),
+          });
+        }
         throw episodesError;
       }
-      const providerCount = epData?.providers ? Object.keys(epData.providers).length : 0;
-      emitEpisodesStage(providerCount, providerCount === 0);
-      if (!epData?.providers || Object.keys(epData.providers).length === 0) {
+
+      emitEpisodesStage(episodes.length, episodes.length === 0);
+      if (episodes.length === 0) {
         return createExhaustedResult(input, context, MIRURO_PROVIDER_ID, {
           code: "not-found",
-          message: "No episode data from miruro pipe API",
+          message: "No episode data from Miruro v1 API",
           retryable: true,
         });
       }
@@ -1647,8 +1956,24 @@ export const miruroProviderModule: CoreProviderModule = {
       const targetAudio: MiruroAudioCategory = resolveAnimeAudioIntent(
         input.preferredAudioLanguage ?? input.preferredPresentation ?? "original",
       ).catalogMode;
-      const fallbackAudio = targetAudio === "dub" ? "sub" : "dub";
-      const availableModes = collectMiruroAvailableAudioModes(epData.providers, episodeNum);
+
+      const { payload: playPayload, baseUrl } = await getMiruroV1PlayPayload(
+        context,
+        idMatch.v1Id,
+        episodeNum,
+        context.signal,
+      ).catch((error) => {
+        if (error instanceof ProviderHttpError && error.code === "parse-failed") {
+          context.endpointHealth?.recordFailure(MIRURO_PROVIDER_ID, "v1-api", {
+            class: "server-error",
+            titleId: input.title.id,
+            at: context.now(),
+          });
+        }
+        throw error;
+      });
+
+      const availableModes = miruroV1AvailableAudioModes(playPayload);
       if (availableModes.length > 0) {
         emitTraceEvent(events, context, {
           type: "inventory:audio-modes",
@@ -1657,26 +1982,15 @@ export const miruroProviderModule: CoreProviderModule = {
           attributes: { modes: availableModes.join(",") },
         });
       }
-      const cycleCandidates = buildMiruroCycleCandidates({
-        providers: epData.providers,
-        episodeNum,
+
+      const v1Candidates = buildMiruroV1Candidates(
+        playPayload,
         targetAudio,
-        fallbackAudio,
-        preferredSourceId: input.preferredSourceId,
-        // Ranks servers whose subtitle delivery matches ahead of the others
-        // within the requested audio; it never outranks the audio itself. The
-        // adapter sets this to "hardcoded" for anime; `external` has no Miruro
-        // equivalent, so it maps to `unknown`, which ranks nothing.
-        preferredSubtitleDelivery:
-          input.preferredSubtitleDelivery === "external"
-            ? "unknown"
-            : input.preferredSubtitleDelivery,
-      });
-      const sourceInventorySeeds = buildMiruroSourceInventoryCandidates(
-        cycleCandidates,
-        cachePolicy,
-      );
-      if (cycleCandidates.length === 0) {
+        baseUrl,
+        input.preferredSourceId,
+      ).slice(0, MIRURO_V1_MAX_PROBE_CANDIDATES);
+
+      if (v1Candidates.length === 0) {
         return createExhaustedResult(input, context, MIRURO_PROVIDER_ID, {
           code: "not-found",
           message: `No ${targetAudio} episodes available`,
@@ -1684,146 +1998,110 @@ export const miruroProviderModule: CoreProviderModule = {
         });
       }
 
+      const byCandidateId = new Map<string, MiruroV1Candidate>();
+      const sourceInventorySeeds: ProviderSourceCandidate[] = [];
+      const seenSourceIds = new Set<string>();
+      const cycleCandidates: ProviderCycleCandidate[] = v1Candidates.map((entry, index) => {
+        const sourceId = miruroV1SourceId(entry);
+        const candidateId = `candidate:${sourceId}:${entry.server}:${index}`;
+        byCandidateId.set(candidateId, entry);
+        if (!seenSourceIds.has(sourceId)) {
+          seenSourceIds.add(sourceId);
+          sourceInventorySeeds.push({
+            id: sourceId,
+            providerId: MIRURO_PROVIDER_ID,
+            kind: "provider-api",
+            label: miruroV1SourceLabel(entry),
+            host: hostOf(entry.streamUrl),
+            status: "pending",
+            confidence: 0.85,
+            requiresRuntime: "direct-http",
+            cachePolicy,
+          });
+        }
+        return {
+          id: candidateId,
+          providerId: MIRURO_PROVIDER_ID,
+          sourceId,
+          serverId: entry.provider,
+          groupId: entry.audioMode,
+          label: miruroV1SourceLabel(entry),
+          nativeLabel: `${entry.provider}/${entry.server}`,
+          normalizedAudioLanguage: entry.audioMode === "dub" ? "en" : "ja",
+          presentation: entry.audioMode,
+          priority: index,
+        };
+      });
+
+      const candidateTimeoutMs = providerCycleCandidateTimeoutMs(
+        input.startupPriority ?? "balanced",
+        MIRURO_V1_CANDIDATE_TIMEOUT_MS,
+      );
+      const gateTimeoutMs = resolveGateBudgetMs(candidateTimeoutMs);
       const cycleStartedAt = performance.now();
+
       const cycleResult = await runProviderCycle({
         providerId: MIRURO_PROVIDER_ID,
         candidates: cycleCandidates,
         signal: context.signal,
         now: context.now,
         emit: context.emit,
-        // Skips a server whose backend is quarantined, so a dead one costs a
-        // probe for its first few plays instead of on every episode. The keys
-        // are server ids (`pewe`, `moo`): sub and dub share a backend.
         endpointHealth: context.endpointHealth,
         titleId: input.title.id,
         maxAttemptsPerCandidate: 1,
-        candidateTimeoutMs: providerCycleCandidateTimeoutMs(
-          input.startupPriority ?? "balanced",
-          MIRURO_CANDIDATE_TIMEOUT_MS,
-        ),
-        // Every candidate goes through the same two pipe hosts — one region-wide
-        // Cloudflare block means the rest will fail identically, so stop early.
-        shouldStopAfterFailure: (failure) =>
-          failure.failureClass === "candidate-blocked" &&
-          failure.message.toLowerCase().includes("cloudflare"),
+        candidateTimeoutMs,
         resolveCandidate: async (candidate, cycleContext) => {
-          const metadata = parseMiruroCycleCandidateMetadata(candidate, context);
-          const serverProfile = createMiruroServerProfile(
-            metadata.serverId,
-            metadata.audioCategory,
-          );
-          const srcCacheKey = `sources:${metadata.episodeId}:${metadata.audioCategory}:${metadata.serverId}`;
-          // SAFETY: the sources: key namespace only ever holds
-          // MiruroSourcesResponse values written by pipeCall.
-          let srcData = sourceCache.get(srcCacheKey) as MiruroSourcesResponse | null;
-          if (!srcData) {
-            try {
-              srcData = await pipeCall(
-                context,
-                "sources",
-                {
-                  episodeId: metadata.episodeId,
-                  anilistId: Number(anilistId),
-                  provider: metadata.serverId,
-                  category: metadata.audioCategory,
-                },
-                cycleContext.signal,
-              );
-            } catch (error) {
-              // A typed decode failure says the pipe answered with a payload we
-              // cannot read — endpoint evidence, not a transient network blip.
-              // Without this wrap the cycle classifier message-matches it to
-              // candidate-unknown (retryable) and every remaining candidate
-              // re-pays the same doomed fetch before exhaustion.
-              if (error instanceof MiruroPipeDecodeError) {
-                throw createProviderCycleFailureError(candidate, {
-                  failureClass: "candidate-parse",
-                  message:
-                    `${serverProfile.label} ` +
-                    `(${metadata.serverId}/${metadata.audioCategory}) pipe payload could not be decoded (${error.code})`,
-                  retryable: false,
-                  at: context.now(),
-                });
-              }
-              throw error;
-            }
-            sourceCache.set(srcCacheKey, srcData);
-          }
-
-          const rawStreams =
-            srcData?.streams?.filter((s) => (s.type === "hls" || s.type === "mp4") && s.url) ?? [];
-          if (rawStreams.length === 0) {
+          const entry = byCandidateId.get(candidate.id);
+          if (!entry) {
             throw createProviderCycleFailureError(candidate, {
               failureClass: "candidate-empty",
-              message:
-                `${serverProfile.label} ` +
-                `(${metadata.serverId}/${metadata.audioCategory}) returned no playable streams`,
+              message: "Miruro v1 candidate missing metadata",
+              retryable: false,
+              at: context.now(),
+            });
+          }
+
+          // Probe with the candidate's own headers via the shared resolve gate;
+          // keep multi-audio HLS masters (like icarus) whole for mpv.
+          const verdict = await verifyCandidateStream({
+            stream: { url: entry.streamUrl, headers: { ...entry.headers } },
+            context,
+            signal: cycleContext.signal,
+            timeoutMs: gateTimeoutMs,
+          });
+
+          if (!verdict.accepted) {
+            const statusMatch = /\bHTTP\s+(\d{3})\b/i.exec(verdict.reason);
+            const statusCode = statusMatch?.[1] ? Number.parseInt(statusMatch[1], 10) : null;
+            if (
+              statusCode !== null &&
+              (statusCode === 429 || isMiruroBackendDownStatus(statusCode))
+            ) {
+              context.endpointHealth?.recordFailure(MIRURO_PROVIDER_ID, entry.provider, {
+                class: "server-error",
+                titleId: input.title.id,
+                at: context.now(),
+              });
+            }
+            throw createProviderCycleFailureError(candidate, {
+              failureClass: "candidate-empty",
+              message: `${miruroV1SourceLabel(entry)} (${entry.server}) rejected by probe: ${verdict.reason}`,
               retryable: true,
               at: context.now(),
             });
           }
 
-          const result = await createMiruroResultFromPayload({
-            input,
-            sourceData: srcData ?? {},
-            audioCategory: metadata.audioCategory,
-            serverProfile,
+          return buildMiruroV1Result({
+            resolveInput: input,
+            candidate: entry,
+            sourceId: candidate.sourceId ?? miruroV1SourceId(entry),
             cachePolicy,
             context,
             startedAt,
             events,
             failures,
+            verified: verdict.verified,
           });
-          if (!result) {
-            throw createProviderCycleFailureError(candidate, {
-              failureClass: "candidate-empty",
-              message:
-                `${serverProfile.label} ` +
-                `(${metadata.serverId}/${metadata.audioCategory}) did not produce a selectable stream`,
-              retryable: true,
-              at: context.now(),
-            });
-          }
-
-          // The pipe hands out a backend's URL whether or not that backend is up:
-          // `pewe` kept returning hls.anidb.app URLs through AniDB's maintenance.
-          // Without this check the first such server wins the cycle and mpv is
-          // handed a dead host while healthy servers go untried.
-          const selected =
-            result.streams.find((stream) => stream.id === result.selectedStreamId) ??
-            result.streams[0];
-          const downStatus = selected?.url
-            ? await probeMiruroBackendDown(
-                selected.url,
-                selected.headers,
-                context,
-                cycleContext.signal,
-              )
-            : null;
-          if (downStatus !== null) {
-            // The engine records nothing for `candidate-empty` — rightly, since
-            // an episode with no dub must not quarantine a server — so this
-            // definitive backend status is recorded here instead. A timeout or
-            // an aborted probe returns null above and never reaches this line.
-            context.endpointHealth?.recordFailure(MIRURO_PROVIDER_ID, metadata.serverId, {
-              class: "server-error",
-              titleId: input.title.id,
-              at: context.now(),
-            });
-            throw createProviderCycleFailureError(candidate, {
-              // Not `candidate-network`: retryable schedules a retry of a host
-              // that is still down, and non-retryable stops the whole cycle as
-              // offline. This server simply has nothing playable right now.
-              failureClass: "candidate-empty",
-              message:
-                `${serverProfile.label} ` +
-                `(${metadata.serverId}/${metadata.audioCategory}) backend unavailable: HTTP ${downStatus}`,
-              retryable: true,
-              at: context.now(),
-            });
-          }
-
-          return result;
         },
       });
 
@@ -1855,7 +2133,7 @@ export const miruroProviderModule: CoreProviderModule = {
         events.push(...cycleResult.events);
         const failure = cycleExhaustionFailure(
           cycleResult,
-          "No HLS streams from miruro sources pipe",
+          "No playable streams from Miruro v1 API",
         );
         return createExhaustedResult(input, context, MIRURO_PROVIDER_ID, failure, {
           cachePolicy,
@@ -1873,14 +2151,10 @@ export const miruroProviderModule: CoreProviderModule = {
         type: "source:success",
         providerId: MIRURO_PROVIDER_ID,
         sourceId: "source:miruro:source-cycle",
-        message: "Resolved a Miruro source",
+        message: "Resolved a Miruro v1 source",
         durationMs: performance.now() - cycleStartedAt,
       });
 
-      // Miruro tries the fallback audio when the requested one has no working
-      // server. That downgrade was silent, so the shell could not tell the user
-      // they asked for a dub and got a sub. Emit a typed event whenever the
-      // resolved presentation differs from what was requested.
       const selected = cycleResult.selected;
       const resolvedPresentation = selected.streams.find(
         (stream) => stream.id === selected.selectedStreamId,
@@ -1897,7 +2171,7 @@ export const miruroProviderModule: CoreProviderModule = {
       emitTraceEvent(events, context, {
         type: "provider:success",
         providerId: MIRURO_PROVIDER_ID,
-        message: `Resolved Miruro stream for AniList ID ${anilistId}`,
+        message: `Resolved Miruro v1 stream for AniList ID ${anilistId}`,
       });
 
       return appendCycleEventsToResult(
@@ -1929,7 +2203,12 @@ export const miruroProviderModule: CoreProviderModule = {
         at: context.now(),
       });
 
-      return createExhaustedResult(input, context, MIRURO_PROVIDER_ID, classified);
+      return createExhaustedResult(input, context, MIRURO_PROVIDER_ID, classified, {
+        cachePolicy,
+        events,
+        failures,
+        startedAt,
+      });
     }
   },
 };

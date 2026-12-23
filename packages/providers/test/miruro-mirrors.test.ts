@@ -201,6 +201,7 @@ describe("miruroPipeBaseUrls", () => {
       "https://www.miruro.bz",
       "https://www.miruro.ru",
       "https://www.miruro.tv",
+      "https://www.miruro.cx",
       "https://www.miruro.to",
     ]);
   });

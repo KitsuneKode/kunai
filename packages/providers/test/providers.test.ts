@@ -609,6 +609,7 @@ test("miruro pipe requests cover every official mirror", () => {
     "https://www.miruro.ru/api/secure/pipe?e=payload",
     "https://www.miruro.to/api/secure/pipe?e=payload",
     "https://www.miruro.tv/api/secure/pipe?e=payload",
+    "https://www.miruro.cx/api/secure/pipe?e=payload",
   ]);
 });
 
