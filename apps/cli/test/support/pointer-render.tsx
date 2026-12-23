@@ -37,6 +37,17 @@ export function renderWithPointer(node: ReactElement, options: CaptureOptions = 
         send(id, { kind: "press", button: "left" });
         send(id, { kind: "release", button: "left" });
       }),
+    rightClick: (id: string) =>
+      act(() => {
+        send(id, { kind: "press", button: "right" });
+        send(id, { kind: "release", button: "right" });
+      }),
+    /** Press on one region, pull over the others in turn, and let go there. */
+    drag: (id: string, ...over: readonly string[]) => {
+      act(() => void send(id, { kind: "press", button: "left" }));
+      for (const target of over) act(() => void send(target, { kind: "drag", button: "left" }));
+      act(() => void send(over.at(-1) ?? id, { kind: "release", button: "left" }));
+    },
     wheel: (id: string, direction: "up" | "down") =>
       act(() => {
         send(id, { kind: "wheel", button: direction === "up" ? "wheel-up" : "wheel-down" });

@@ -35,6 +35,7 @@ export async function handlePlaylistAdd(container: Container): Promise<"handled"
         titleId: title.id,
         season: state.currentEpisode?.season,
         episode: state.currentEpisode?.episode,
+        absoluteEpisode: state.currentEpisode?.absoluteEpisode,
       },
       { placement: "end", source: "manual" },
     );
@@ -86,9 +87,12 @@ export async function handleQueueSeason(container: Container): Promise<"handled"
       queueService.enqueue({
         title: title.name,
         mediaKind,
+        contentType: title.type,
+        externalIds: title.externalIds,
         titleId: title.id,
         season: episode.season,
         episode: episode.episode,
+        absoluteEpisode: episode.absoluteEpisode,
         source: "queue-season",
       });
     }

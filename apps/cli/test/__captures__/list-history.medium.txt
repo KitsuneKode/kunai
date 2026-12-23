@@ -1,0 +1,18 @@
+# list-history · medium (100×45)
+    History    Type to find
+
+    All    Continue    New episodes    Finished
+
+      Yesterday                                           Frieren: Beyond Journey's End
+    ▌ Frieren: Beyond Journey's End  E12   yesterday      Anime  E12
+    ▌ Anime  11 min left, downloaded      ━━━━━━────      11 min left, downloaded
+
+      Severance  S2 E5                     yesterday      Resume E12  Enter
+      Series  New episode                                 Details
+                                                          Add to Up Next
+      This week                                           Remove from history  Del
+      Dune: Part Two                        Saturday
+      Film  Watched
+
+
+    Enter resume E12   → more   Tab next list   / commands   Esc close

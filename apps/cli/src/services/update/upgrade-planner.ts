@@ -42,7 +42,7 @@ export type UpgradePlan =
 const PKG = "@kitsunekode/kunai";
 
 /** Strict `major.minor.patch` compare; invalid current still upgrades, invalid latest does not. */
-function isNewer(latest: string, current: string): boolean {
+export function isNewerVersion(latest: string, current: string): boolean {
   const latestParsed = parseCanonicalVersion(latest);
   if (!latestParsed) return false;
   const currentParsed = parseCanonicalVersion(current);
@@ -53,7 +53,7 @@ function isNewer(latest: string, current: string): boolean {
 export { releaseAssetName as assetNameFor };
 
 export function planUpgrade(input: PlanUpgradeInput): UpgradePlan {
-  if (!isNewer(input.latestVersion, input.currentVersion)) return { kind: "up-to-date" };
+  if (!isNewerVersion(input.latestVersion, input.currentVersion)) return { kind: "up-to-date" };
 
   switch (input.channel) {
     case "npm-global":

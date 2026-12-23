@@ -7,7 +7,7 @@ import {
   GUIDE_SECTIONS,
   guideSurfaceFor,
 } from "@/app-shell/guide-model";
-import { ROOT_OVERLAY_NAV_COMMANDS } from "@/app-shell/root-overlay-shell";
+import { ROOT_OVERLAY_NAV_COMMANDS } from "@/app-shell/root-overlay-commands";
 import { SEARCH_BROWSE_COMMAND_IDS } from "@/app-shell/search-browse-command-ids";
 import { toShellAction } from "@/app-shell/types";
 import { COMMAND_CONTEXTS, COMMANDS, resolveCommands } from "@/domain/session/command-registry";

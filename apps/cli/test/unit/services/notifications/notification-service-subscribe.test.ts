@@ -26,16 +26,18 @@ function makeService() {
 }
 
 describe("NotificationService.subscribe", () => {
-  test("listener fires on recordSignals and stops after unsubscribe", () => {
+  test("listener fires on a change and stops after unsubscribe", () => {
     const service = makeService();
     let calls = 0;
     const unsub = service.subscribe(() => {
       calls += 1;
     });
     service.recordSignals([]);
+    expect(calls).toBe(0);
+    service.markAllRead();
     expect(calls).toBe(1);
     unsub();
-    service.recordSignals([]);
+    service.markAllRead();
     expect(calls).toBe(1);
   });
 
@@ -74,7 +76,7 @@ describe("NotificationService.dismiss", () => {
       getMutedTitleIds: () => new Set<string>(),
     });
 
-    service.dismiss("k1");
+    service.archive("k1");
 
     // dismissByDedupKey set a column no query reads while bumping updated_at, so
     // a "dismissed" notice stayed active and jumped to the top of the inbox.

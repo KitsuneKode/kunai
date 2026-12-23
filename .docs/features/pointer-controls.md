@@ -1,16 +1,28 @@
 ---
 status: current
-lastReviewed: "2026-12-01"
+lastReviewed: "2026-12-23"
 ---
 
 # Terminal pointer controls
 
 > Agent-facing (L3). Never linked from published docs. Users: see `docs/users/`.
 
-Browse and Up Next require a prior click on the same selected row before starting
-playback, including initially preselected rows. Library clicks select a different
-row or open the visibly selected title detail. Tabs navigate immediately. Pointer navigation
-never implies deletion, queue clearing, consent, or playback completion.
+Every list of your things (history, Up Next, playlists, saved, downloads,
+notifications, calendar) is one component, so the pointer does the same on each
+(`apps/cli/src/app-shell/lists/stage-list.tsx`):
+
+- moving over a row puts it in focus; the wheel moves the focus and stops at the ends
+- a click selects, a second click on the same row does what Enter does
+- a right click opens the row's actions, the same ones as `→`
+- in Up Next and inside a playlist, dragging a row moves it. The row is shown
+  held, moves as you go, and is saved once on release
+- tabs, action rows and the buttons under a list are clicked directly
+
+Browse requires a prior click on the same selected row before starting playback,
+including initially preselected rows. No row click deletes a file, clears a
+queue, gives consent or claims playback finished. Removing something takes the
+menu and then the action, and is undone with `Ctrl+Z`; deleting a file and
+clearing Up Next also ask once.
 
 Tracks and Settings activate the visibly focused choice; keyboard focus can authorize a click. Tracks pass stable
 section and value identities from the rendered row/grid cell to the owner. Mouse
@@ -42,11 +54,10 @@ touch gestures and player-window controls need separate qualification.
 
 ## Remaining qualification and scope
 
-The implemented slice covers Browse search/results, Library titles/tabs, Up Next,
-Tracks, Settings, setup choices, shared frame footers and command-palette rows. Downloads inside Library release input when covered, but
-this does not add click controls to every download action. Calendar, history,
-notifications and player-window controls retain their existing input
-contracts and need separate pointer work before claiming parity.
+The implemented slice covers Browse search/results, every list of your things,
+Tracks, Settings, setup choices, shared frame footers and command-palette rows.
+Player-window controls retain their existing input contract and need separate
+pointer work before claiming parity.
 
 The isolated terminal fixture runs prove routing and persisted state. Physical
 Windows/macOS terminal emulators, multiplexers, accessibility and Android touch

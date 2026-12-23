@@ -3,7 +3,6 @@ import { describe, expect, test } from "bun:test";
 import { CalendarDayStrip, CalendarScheduleRow, CalendarTypeTabs } from "@/app-shell/calendar-ui";
 import type { CalendarDay } from "@/app-shell/calendar-ui.model";
 import { ChecklistShell } from "@/app-shell/checklist-shell";
-import { DownloadManagerContent } from "@/app-shell/download-manager-shell";
 import type { GuideRow, GuideSectionRows } from "@/app-shell/guide-model";
 import { GuideShell } from "@/app-shell/guide-shell";
 import {
@@ -11,18 +10,9 @@ import {
   type CalendarCursor,
   type CalendarKeyboardCursor,
 } from "@/app-shell/hooks/use-calendar-cursor";
-import { NotificationsShell } from "@/app-shell/notifications-shell";
-import { buildNotificationsView } from "@/app-shell/notifications-view";
 import { OverlayLayoutProvider } from "@/app-shell/overlay-layout-context";
-import {
-  createNotificationInboxTaps,
-  createNotificationSubPickerActivation,
-} from "@/app-shell/root-overlay-taps";
 import type { BrowseShellOption } from "@/app-shell/types";
-import { createNotificationsOverlayState } from "@/app-shell/use-notifications-overlay-input";
-import type { Container } from "@/container";
-import type { DownloadJobRecord, NotificationRecord } from "@kunai/storage";
-import React, { act } from "react";
+import React from "react";
 
 import { renderWithPointer } from "../../../support/pointer-render";
 
@@ -44,138 +34,6 @@ function footerId(ui: Pointer, key: string): string {
   if (!id) throw new Error(`footer action ${key} is not a target`);
   return id;
 }
-
-// ---------------------------------------------------------------------------
-// Notifications
-// ---------------------------------------------------------------------------
-
-function notice(dedupKey: string, title: string): NotificationRecord {
-  return {
-    id: dedupKey,
-    dedupKey,
-    kind: "new-episode",
-    title,
-    body: "available",
-    actionJson: JSON.stringify(["queue-next", "dismiss"]),
-    createdAt: "2026-07-16T10:00:00.000Z",
-    updatedAt: "2026-07-16T10:00:00.000Z",
-  };
-}
-
-describe("Notifications inbox rows take taps", () => {
-  const records = [notice("a", "Frieren S1E13"), notice("b", "Dandadan S2E01")];
-
-  function Inbox({ calls }: { readonly calls: string[] }) {
-    const [selectedDedupKey, setSelected] = React.useState<string | null>(null);
-    const view = buildNotificationsView({
-      records,
-      tab: "active",
-      sortMode: "newest",
-      page: 0,
-      pageSize: 6,
-      selectedDedupKey,
-      now: "2026-07-16T12:00:00.000Z",
-    });
-    return (
-      <NotificationsShell
-        view={view}
-        columns={100}
-        selectedIndex={view.selectedIndex}
-        unreadCount={2}
-        taps={createNotificationInboxTaps({
-          commandMode: false,
-          rows: view.rows,
-          run: (dedupKey) => calls.push(`run:${dedupKey}`),
-          setState: (update) => {
-            const next = update({ ...createNotificationsOverlayState(), selectedDedupKey });
-            calls.push(`select:${next.selectedDedupKey}`);
-            setSelected(next.selectedDedupKey);
-          },
-        })}
-      />
-    );
-  }
-
-  test("a tap selects the notice by identity; a second tap runs its primary action", () => {
-    const calls: string[] = [];
-    const ui = renderWithPointer(<Inbox calls={calls} />, { columns: 104 });
-    ui.click("notifications:row:b");
-    ui.click("notifications:row:b");
-    expect(calls).toEqual(["select:b", "run:b"]);
-  });
-
-  test("command mode turns inbox taps off", () => {
-    expect(
-      createNotificationInboxTaps({
-        commandMode: true,
-        rows: [],
-        run: () => {},
-        setState: () => {},
-      }),
-    ).toBeNull();
-  });
-
-  test("without taps the rows are not targets", () => {
-    const view = buildNotificationsView({
-      records,
-      tab: "active",
-      sortMode: "newest",
-      page: 0,
-      pageSize: 6,
-      selectedDedupKey: null,
-      now: "2026-07-16T12:00:00.000Z",
-    });
-    const ui = renderWithPointer(
-      <NotificationsShell view={view} columns={100} selectedIndex={0} unreadCount={0} />,
-      { columns: 104 },
-    );
-    expect(regionIds(ui, "notifications:row:")).toEqual([]);
-  });
-});
-
-describe("createNotificationSubPickerActivation", () => {
-  const confirmOptions = [{ value: "confirm" as const }, { value: "cancel" as const }];
-  const actionOptions = [
-    { value: "queue-next" as const, label: "Queue next" },
-    { value: "dismiss" as const, label: "Dismiss" },
-  ];
-
-  function build(state: {
-    playConfirm?: { dedupKey: string; actionId: "play-now" } | null;
-    actionDedupKey?: string | null;
-  }) {
-    const calls: string[] = [];
-    const activate = createNotificationSubPickerActivation({
-      playConfirm: state.playConfirm ?? null,
-      playConfirmOptions: confirmOptions,
-      actionDedupKey: state.actionDedupKey ?? null,
-      actionOptions,
-      run: (dedupKey, actionId, options) =>
-        calls.push(`run:${dedupKey}:${actionId}:${options?.confirmedContextSwitch ?? false}`),
-      clearPlayConfirm: () => calls.push("clear-confirm"),
-      closeActionPicker: () => calls.push("close-actions"),
-    });
-    return { activate, calls };
-  }
-
-  test("the play confirmation runs with the context switch confirmed, or cancels", () => {
-    const confirm = build({ playConfirm: { dedupKey: "a", actionId: "play-now" } });
-    confirm.activate?.(0);
-    confirm.activate?.(1);
-    expect(confirm.calls).toEqual(["run:a:play-now:true", "clear-confirm"]);
-  });
-
-  test("the action list runs the picked action and closes", () => {
-    const actions = build({ actionDedupKey: "b" });
-    actions.activate?.(1);
-    actions.activate?.(5);
-    expect(actions.calls).toEqual(["run:b:dismiss:false", "close-actions"]);
-  });
-
-  test("with neither picker open there is nothing to activate", () => {
-    expect(build({}).activate).toBeNull();
-  });
-});
 
 // ---------------------------------------------------------------------------
 // Guide
@@ -300,67 +158,6 @@ describe("Checklist rows take taps", () => {
     expect(ui.lastFrame()).toContain("Episode 1");
     ui.click(footerId(ui, "esc"));
     expect(cancelled).toBe(1);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// Download manager
-// ---------------------------------------------------------------------------
-
-function job(id: string, status: DownloadJobRecord["status"], episode: number): DownloadJobRecord {
-  // SAFETY: the manager reads only these fields; the rest of the record is storage-only.
-  return {
-    id,
-    titleId: "title-1",
-    titleName: "Frieren",
-    status,
-    mediaKind: "anime",
-    mode: "series",
-    providerId: "videasy",
-    season: 1,
-    episode,
-    createdAt: "2026-06-24T00:00:00.000Z",
-    updatedAt: "2026-06-24T00:00:00.000Z",
-    progressPercent: 0,
-    outputPath: `/tmp/frieren-${id}.mp4`,
-  } as DownloadJobRecord;
-}
-
-describe("Download manager rows take taps", () => {
-  test("a tap selects a job and a second tap retries it; no tap removes anything", async () => {
-    const retried: string[] = [];
-    const removed: string[] = [];
-    // SAFETY: the manager only reads these members of the container.
-    // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- partial container fake
-    const container = {
-      stateManager: { dispatch: () => undefined },
-      config: { zenMode: false },
-      downloadService: {
-        listActive: () => [job("q1", "queued", 1)],
-        listCompleted: () => [],
-        listFailed: () => [job("f1", "failed", 2)],
-        onEvent: () => () => {},
-        retry: async (jobId: string) => {
-          retried.push(jobId);
-        },
-        kickQueue: () => undefined,
-        deleteJob: async (jobId: string) => {
-          removed.push(jobId);
-          return { status: "deleted", jobId };
-        },
-      },
-    } as unknown as Container;
-    const ui = renderWithPointer(
-      <DownloadManagerContent container={container} onClose={() => {}} />,
-      { columns: 120, rows: 35 },
-    );
-    ui.click("downloads:row:f1");
-    expect(ui.lastFrame()).toContain("r to retry");
-    expect(retried).toEqual([]);
-    ui.click("downloads:row:f1");
-    await act(async () => {});
-    expect(retried).toEqual(["f1"]);
-    expect(removed).toEqual([]);
   });
 });
 

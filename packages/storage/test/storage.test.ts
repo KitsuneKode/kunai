@@ -1217,12 +1217,9 @@ test("QueueRepository: clearPlayed only removes played items", () => {
   expect(remaining[0]!.title).toBe("B");
 });
 
-test("QueueRepository: getLastActivity returns latest addedAt across sessions", () => {
+test("QueueRepository: getLastActivity is one queue's own", () => {
   const db = migratedDataDb();
   const repo = new QueueRepository(db);
-
-  expect(repo.getLastActivity()).toBeUndefined();
-
   repo.enqueue({
     title: "X",
     mediaKind: "anime",
@@ -1230,9 +1227,8 @@ test("QueueRepository: getLastActivity returns latest addedAt across sessions", 
     source: "manual",
     sessionId: "s1",
   });
-  const activity = repo.getLastActivity();
-  expect(typeof activity).toBe("string");
-  expect(activity!.length).toBeGreaterThan(0);
+  expect(repo.getLastActivity("s1")).toBe(repo.getAll("s1")[0]?.addedAt);
+  expect(repo.getLastActivity("s2")).toBeUndefined();
 });
 
 function makeStreamCandidate(): StreamCandidate {

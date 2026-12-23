@@ -52,6 +52,10 @@ const NON_ANIMATION_INTERVAL_FILES: ReadonlyMap<string, string> = new Map([
   ],
   ["apps/cli/src/app-shell/download-status-monitor.ts", "active download queue progress poll"],
   [
+    "apps/cli/src/app-shell/lists/downloads-list.tsx",
+    "reads download progress, at most four times a second",
+  ],
+  [
     "apps/cli/src/app-shell/loading-shell.tsx",
     "elapsed seconds counter, memory panel auto-hide, and runtime health poll (animations delegated to SakuraBloom/GlimmerLabel)",
   ],

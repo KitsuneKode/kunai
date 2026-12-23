@@ -961,3 +961,47 @@ test("fallback footer shares Shift+F availability guard and never accepts bare f
     h.unmount();
   }
 });
+
+test("a held row keeps the drag until release and never also clicks", () => {
+  const d = new MouseDispatcher();
+  const seen: string[] = [];
+  type Sent = Parameters<typeof d.dispatch>[0];
+  const at = (y: number, kind: Sent["kind"], button: Sent["button"] = "left") =>
+    d.dispatch({ x: 1, y, kind, button, shift: false, alt: false, ctrl: false });
+  const row = (id: string, y: number) =>
+    d.register(
+      id,
+      { x: 1, y, width: 10, height: 1 },
+      {
+        onClick: () => seen.push(`click ${id}`),
+        onDrag: (over) => seen.push(`${id} over ${over}`),
+        onDragEnd: () => seen.push(`drop ${id}`),
+      },
+    );
+  row("a", 1);
+  row("b", 2);
+
+  at(1, "press");
+  at(2, "drag");
+  // The list reorders under the pointer; the drag must survive the new rectangles.
+  row("a", 2);
+  row("b", 1);
+  at(9, "drag");
+  at(9, "release");
+  expect(seen).toEqual(["a over b", "a over null", "drop a"]);
+
+  // Released outside the terminal: the next bare motion ends it.
+  seen.length = 0;
+  at(1, "press");
+  at(1, "drag");
+  at(1, "drag", "none");
+  expect(seen).toEqual(["b over b", "drop b"]);
+
+  // The dragged row leaving the screen ends it too, once.
+  seen.length = 0;
+  at(1, "press");
+  at(1, "drag");
+  d.unregister("b");
+  at(1, "release");
+  expect(seen).toEqual(["b over b", "drop b"]);
+});

@@ -192,6 +192,7 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   lastAnalyticsPingAt: 0,
   analyticsRetryAfter: 0,
   analyticsEndpoint: "",
+  desktopNotifications: false,
   updateChecksEnabled: true,
   autoApplyBinaryUpdates: true,
   updateCheckIntervalDays: 7,

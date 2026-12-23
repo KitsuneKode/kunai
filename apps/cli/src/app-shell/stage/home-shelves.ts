@@ -131,8 +131,8 @@ function newCards(context: BrowseIdleContext, nowMs: number): HomeCard[] {
     cards.push({
       id: "since-visit",
       title: formatNewSinceVisitLine(since.episodeCount, since.sinceMs, nowMs),
-      verb: "Open schedule",
-      // Counts tracked titles, so it opens the schedule on Tracked. The All tab
+      verb: "Open calendar",
+      // Counts tracked titles, so it opens the calendar on Yours. The All tab
       // would show a different number.
       run: act("tracked-calendar"),
     });
@@ -151,9 +151,9 @@ function newCards(context: BrowseIdleContext, nowMs: number): HomeCard[] {
   if (airing > 0) {
     cards.push({
       id: "airing",
-      title: "On your schedule today",
+      title: "On your calendar today",
       line: airing === 1 ? "1 title airs" : `${airing} titles air`,
-      verb: "Open schedule",
+      verb: "Open calendar",
       run: act("tracked-calendar"),
     });
   }

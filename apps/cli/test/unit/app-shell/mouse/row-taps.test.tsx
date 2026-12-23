@@ -1,7 +1,5 @@
 import { describe, expect, test } from "bun:test";
 
-import { HistoryShell } from "@/app-shell/history-shell";
-import type { HistoryView, HistoryViewRow } from "@/app-shell/history-view";
 import { decideRowTap } from "@/app-shell/mouse/row-tap";
 import { OverlayPanel } from "@/app-shell/overlay-panel";
 import { createRootPickerActions } from "@/app-shell/root-overlay-taps";
@@ -23,84 +21,6 @@ describe("decideRowTap", () => {
     expect(decideRowTap<number>(null, 0, true).outcome).toBe("select");
     // A tap elsewhere in between resets it.
     expect(decideRowTap<number>(1, 0, true).outcome).toBe("select");
-  });
-});
-
-function historyRow(title: string): HistoryViewRow {
-  return {
-    titleId: title,
-    title,
-    episodeCode: "S01E01",
-    statusLabel: "40%",
-    statusColor: "#d98",
-    statusDim: true,
-    detail: "",
-    recencyLabel: "1d ago",
-    progress: { percentage: 40, completed: false },
-    resumeAction: "resume where you left off",
-    dualSourceAvailable: false,
-  };
-}
-
-function historyView(selected: number): HistoryView {
-  const rows = [historyRow("Frieren"), historyRow("Blue Lock")];
-  return {
-    state: "success",
-    tab: "all",
-    tabLabels: ["Continue", "Completed", "New episodes", "All"],
-    tabIndex: 3,
-    typeFilter: "all",
-    typeFilterLabels: ["All", "Anime", "Series", "Film", "Tracked"],
-    typeFilterIndex: 0,
-    flatRows: rows,
-    filterQuery: "",
-    showScrollUp: false,
-    showScrollDown: false,
-    rail: null,
-    items: rows.map((row, flatIndex) => ({
-      kind: "row" as const,
-      row,
-      flatIndex,
-      selected: flatIndex === selected,
-    })),
-  };
-}
-
-describe("History rows take taps", () => {
-  test("tap moves the cursor; a second tap on that row continues it", () => {
-    const calls: string[] = [];
-    // Holds the selection like the root shell does, so the second tap lands
-    // on the same mounted component (the harness's rerender remounts).
-    function Harness() {
-      const [selected, setSelected] = React.useState(0);
-      return (
-        <HistoryShell
-          view={historyView(selected)}
-          columns={120}
-          listWidth={80}
-          rowWidth={76}
-          onRowSelect={(index) => {
-            calls.push(`select:${index}`);
-            setSelected(index);
-          }}
-          onRowActivate={(index) => calls.push(`activate:${index}`)}
-        />
-      );
-    }
-    const ui = renderWithPointer(<Harness />, { columns: 120 });
-    ui.click("history:row:Blue Lock");
-    ui.click("history:row:Blue Lock");
-    expect(calls).toEqual(["select:1", "activate:1"]);
-  });
-
-  test("without handlers (a pending delete, command mode) rows are not targets", () => {
-    const ui = renderWithPointer(
-      <HistoryShell view={historyView(0)} columns={120} listWidth={80} rowWidth={76} />,
-      { columns: 120 },
-    );
-    expect(
-      ui.dispatcher.debugRegions().some((region) => region.id.startsWith("history:row:")),
-    ).toBe(false);
   });
 });
 

@@ -26,6 +26,7 @@ export function evaluateAutoAdvanceNextUp(input: {
   readonly topRecommendation: MediaItemIdentity | null;
   readonly seriesDone: boolean;
   readonly autoplayRecommendations: boolean;
+  readonly fromQueue?: boolean;
 }): NextUp | null {
   if (!shouldOfferAutoAdvance(input.guards)) return null;
   return resolveNextUp({
@@ -34,5 +35,6 @@ export function evaluateAutoAdvanceNextUp(input: {
     topRecommendation: input.topRecommendation,
     seriesDone: input.seriesDone,
     autoplayRecommendations: input.autoplayRecommendations,
+    fromQueue: input.fromQueue,
   });
 }

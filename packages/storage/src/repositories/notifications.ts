@@ -117,7 +117,7 @@ export class NotificationRepository {
       .query<NotificationRow, [number, number]>(
         `SELECT * FROM notifications
          WHERE archived_at IS NOT NULL
-         ORDER BY updated_at DESC
+         ORDER BY archived_at DESC
          LIMIT ? OFFSET ?`,
       )
       .all(limit, offset)
@@ -140,7 +140,7 @@ export class NotificationRepository {
       .query<NotificationRow, []>(
         `SELECT * FROM notifications
          WHERE archived_at IS NOT NULL
-         ORDER BY updated_at DESC`,
+         ORDER BY archived_at DESC`,
       )
       .all()
       .map(mapNotificationRow);
@@ -183,8 +183,28 @@ export class NotificationRepository {
 
   archive(dedupKey: string, now: string): void {
     this.db
-      .query("UPDATE notifications SET archived_at = ?, updated_at = ? WHERE dedup_key = ?")
-      .run(now, now, dedupKey);
+      .query("UPDATE notifications SET archived_at = ? WHERE dedup_key = ?")
+      .run(now, dedupKey);
+  }
+
+  unarchive(dedupKey: string): void {
+    this.db.query("UPDATE notifications SET archived_at = NULL WHERE dedup_key = ?").run(dedupKey);
+  }
+
+  /** Is there a notice, or a deleted one, whose key is this one with more after it? */
+  hasKeyUnder(dedupKey: string): boolean {
+    const prefix = `${dedupKey}:`;
+    return (
+      this.db
+        .query<{ found: number }, [string, string, string, string]>(
+          `SELECT EXISTS (
+             SELECT 1 FROM notifications WHERE substr(dedup_key, 1, length(?)) = ?
+             UNION ALL
+             SELECT 1 FROM notification_suppressions WHERE substr(dedup_key, 1, length(?)) = ?
+           ) AS found`,
+        )
+        .get(prefix, prefix, prefix, prefix)?.found === 1
+    );
   }
 
   dismissByDedupKey(dedupKey: string, dismissedAt: string): void {

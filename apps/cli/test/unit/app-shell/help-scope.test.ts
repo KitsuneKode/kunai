@@ -60,24 +60,22 @@ const stateWithOverlays = (
 // Notifications, Library or Downloads showed *browse* help — leaving the
 // bindings those surfaces define documented nowhere the user could reach.
 test("resolveHelpScope documents the overlay the user is actually in", () => {
-  expect(resolveHelpScope(stateWithOverlays("idle", "queue"))).toBe("queue");
-  expect(resolveHelpScope(stateWithOverlays("idle", "history"))).toBe("history");
-  expect(resolveHelpScope(stateWithOverlays("idle", "notifications"))).toBe("notifications");
-  expect(resolveHelpScope(stateWithOverlays("idle", "library"))).toBe("library");
-  expect(resolveHelpScope(stateWithOverlays("idle", "downloads"))).toBe("library");
+  for (const type of ["queue", "history", "saved", "library", "notifications", "calendar"]) {
+    expect(resolveHelpScope(stateWithOverlays("idle", type))).toBe("lists");
+  }
 });
 
 // The overlay scope wins over playback: those keys are the live ones.
 test("resolveHelpScope prefers the overlay over active playback", () => {
-  expect(resolveHelpScope(stateWithOverlays("playing", "queue"))).toBe("queue");
-  expect(resolveHelpScope(stateWithOverlays("finished", "notifications"))).toBe("notifications");
+  expect(resolveHelpScope(stateWithOverlays("playing", "queue"))).toBe("lists");
+  expect(resolveHelpScope(stateWithOverlays("finished", "notifications"))).toBe("lists");
 });
 
 // `?` pushes `help` itself, and `confirm` is a transient prompt over a real
 // surface; documenting either would be circular.
 test("resolveHelpScope looks beneath the help and confirm overlays", () => {
-  expect(resolveHelpScope(stateWithOverlays("idle", "queue", "help"))).toBe("queue");
-  expect(resolveHelpScope(stateWithOverlays("idle", "history", "confirm", "help"))).toBe("history");
+  expect(resolveHelpScope(stateWithOverlays("idle", "queue", "help"))).toBe("lists");
+  expect(resolveHelpScope(stateWithOverlays("idle", "history", "confirm", "help"))).toBe("lists");
   expect(resolveHelpScope(stateWithOverlays("playing", "help"))).toBe("player");
 });
 

@@ -12,6 +12,10 @@ export function waitForRootLibraryPlaybackLaunch(): Promise<OfflinePlaybackLaunc
   });
 }
 
+export function hasPendingRootLibraryPlaybackLaunch(): boolean {
+  return pendingResolver !== null;
+}
+
 /** Deliver directly to the workflow that opened Library; no launch is retained afterward. */
 export function resolveRootLibraryPlaybackLaunch(launch: OfflinePlaybackLaunch): void {
   const resolve = pendingResolver;

@@ -1,0 +1,16 @@
+# list-downloads · medium (100×45)
+    Downloads    Type to find                                           4.1 GB used, 112 GB free
+
+    Downloaded    In progress
+
+    ▌ Severance  S1 E5                    2 min left      Severance
+    ▌ Series  14 MB of 34 MB, 1.2 MB a …  ━━━━──────      Series  S1 E5
+                                                          14 MB of 34 MB, 1.2 MB a second
+      Frieren: Beyond Journey's End  E3                   2 min left
+      Anime  Waiting
+                                                          Pause  Enter
+      Dune: Part Two                                      Details
+      Film  No space left on this disk                    Add to Up Next
+                                                          Cancel this download  Del
+
+    Enter pause   → more   Tab next list   / commands   Esc close

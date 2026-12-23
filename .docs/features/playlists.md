@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-11-25"
+lastReviewed: "2026-12-23"
 ---
 
 # Playlists
@@ -27,19 +27,24 @@ Durable playlist rows live in SQLite and store:
 
 They do not store playback progress internally. Progress is projected from watch history when the UI needs it.
 
+## Playing one
+
+`/playlists` is a tab beside Up Next. Enter on a playlist plays the first title
+you have not finished and lines the rest up behind it, in order; the row says
+how far you are. `→` offers playing from the start, shuffling, adding it to Up
+Next, renaming, saving to a file and deleting. "See what is in it" opens the
+titles, where Enter plays from that point, `⇧↑`/`⇧↓` or a drag moves a title and
+`Del` removes it. Moving, removing and deleting are undone with `Ctrl+Z`.
+
+Playing a playlist never edits it: it copies the titles into Up Next.
+`DurablePlaylistService` owns the changes and `PlaylistsRepository.reorderItems`
+rewrites `sort_order` in one transaction.
+
 ## Import And Export
 
-Use `/playlists` to:
-
-- load a durable playlist into Up Next
-- edit its items: pick one, then move it up or down or remove it (removal asks
-  first and touches only that playlist). `DurablePlaylistService.moveItem`
-  swaps neighbours and `PlaylistsRepository.reorderItems` rewrites `sort_order`
-  in one transaction
-- export a durable playlist to Kunai's playlist exchange folder
-- import a Kunai playlist JSON file from the same folder
-
-Use `/up-next` to save the current runtime order as a durable playlist.
+- "Save to a file" writes a playlist to Kunai's playlist exchange folder
+- "Open a playlist file" reads one from the same folder
+- "Save all as a playlist", in Up Next, keeps the current order
 
 The exchange folder is `playlists/` under Kunai's app data directory.
 

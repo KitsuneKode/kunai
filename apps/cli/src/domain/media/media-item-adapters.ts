@@ -23,8 +23,13 @@ export function mediaItemFromHistoryEntry(
       ? {
           season: entry.season ?? 1,
           episode: entry.episode ?? entry.absoluteEpisode ?? 1,
+          ...(entry.absoluteEpisode === undefined
+            ? null
+            : { absoluteEpisode: entry.absoluteEpisode }),
         }
       : null),
+    // Without these a title saved or queued from history can never reach a tracker.
+    ...(entry.externalIds ? { externalIds: entry.externalIds } : null),
     providerHints: [{ providerId: entry.providerId ?? "unknown" }],
   };
 }

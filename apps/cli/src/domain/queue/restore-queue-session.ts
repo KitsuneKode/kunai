@@ -111,3 +111,25 @@ export function restoreQueueSessionWithResume(
   }
   return { restoredCount: restoredIds.length, resumeHead };
 }
+
+/** Past this the queue is an old plan, not where you stopped. It stays on offer in Up Next. */
+const CONTINUE_WITHIN_MS = 14 * 24 * 60 * 60 * 1000;
+
+/**
+ * Put the queue back the way it was when Kunai last closed. Nothing plays; it
+ * is simply still there. Does nothing when this run already has a queue.
+ */
+export function continueLastQueue(
+  deps: RestoreQueueSessionDeps & {
+    readonly queue: Pick<QueueService, "listRecoverableSessions">;
+  },
+  now: number,
+): QueueRestoreResult {
+  const nothing: QueueRestoreResult = { restoredCount: 0, resumeHead: undefined };
+  if (deps.queue.peekNext()) return nothing;
+  const last = deps.queue.listRecoverableSessions()[0];
+  if (!last) return nothing;
+  const usedAt = Date.parse(last.lastActivityAt ?? last.updatedAt);
+  if (!Number.isFinite(usedAt) || now - usedAt > CONTINUE_WITHIN_MS) return nothing;
+  return restoreQueueSessionWithResume(deps, last.id);
+}

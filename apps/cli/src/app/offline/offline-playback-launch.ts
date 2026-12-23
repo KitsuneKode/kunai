@@ -41,7 +41,7 @@ export function episodeInfoFromDownloadJob(job: DownloadJobRecord): EpisodeInfo 
   };
 }
 
-function applyDownloadJobSessionRouting(container: Container, job: DownloadJobRecord): void {
+export function applyDownloadJobSessionRouting(container: Container, job: DownloadJobRecord): void {
   const mode =
     job.mode === "youtube" || job.mediaKind === "video"
       ? "youtube"

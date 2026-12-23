@@ -375,6 +375,7 @@ export class ConfigServiceImpl implements ConfigService {
       // Anything but an explicit `false` keeps tips on — a hand-edited `0` or
       // `"no"` must not silently opt a user out of a feature they never saw.
       tipsEnabled: loaded.tipsEnabled !== false,
+      desktopNotifications: loaded.desktopNotifications === true,
       seenTips: normalizeStringList(loaded.seenTips),
     };
     // One debug line, not per-field: enough to see what normalization did on a
@@ -1019,6 +1020,10 @@ export class ConfigServiceImpl implements ConfigService {
 
   get downloadPath(): string {
     return this.config.downloadPath;
+  }
+
+  get desktopNotifications(): boolean {
+    return this.config.desktopNotifications;
   }
 
   get tipsEnabled(): boolean {

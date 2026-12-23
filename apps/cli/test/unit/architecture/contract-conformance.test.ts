@@ -295,10 +295,7 @@ describe("contract conformance", () => {
       player: () => resolveHelpScope(state("playing")),
       postPlayback: () => resolveHelpScope(state("finished")),
       browse: () => resolveHelpScope(state("idle")),
-      queue: () => resolveHelpScope(state("idle", "queue")),
-      history: () => resolveHelpScope(state("idle", "history")),
-      notifications: () => resolveHelpScope(state("idle", "notifications")),
-      library: () => resolveHelpScope(state("idle", "library")),
+      lists: () => resolveHelpScope(state("idle", "history")),
     };
 
     // Scopes the help overlay is not expected to select on its own:

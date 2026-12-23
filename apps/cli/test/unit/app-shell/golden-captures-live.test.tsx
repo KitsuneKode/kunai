@@ -5,9 +5,7 @@ import path from "node:path";
 import { BrowsePreview } from "../../harness/capture-browse";
 import { CalendarList, CalendarStrip } from "../../harness/capture-calendar";
 import { postPlayFixtures } from "../../harness/capture-demo";
-import { DownloadsCapture } from "../../harness/capture-downloads";
-import { historyContinueNode } from "../../harness/capture-history";
-import { libraryCaptureFixture, POPULATED_ENTRIES } from "../../harness/capture-library";
+import { LIST_SURFACES, ListCapture } from "../../harness/capture-lists";
 import { PAGE_ROWS, pageFixtures } from "../../harness/capture-pages";
 import { playbackErrorNode } from "../../harness/capture-playback-error";
 import { settingsFixtures } from "../../harness/capture-settings";
@@ -15,7 +13,6 @@ import { statsFixtures } from "../../harness/capture-stats";
 import {
   CAPTURE_WIDTHS,
   captureAllWidths,
-  captureFramesSettled,
   stripAnsi,
   type CaptureWidth,
 } from "../../harness/render-capture";
@@ -34,7 +31,7 @@ const DEFAULT_ROWS = 45;
  * is a red test, not a stale artifact.
  *
  * Regenerate a stale capture with its harness script, e.g.
- * `bun run test/harness/capture-downloads.tsx` from apps/cli.
+ * `bun run test/harness/capture-lists.tsx` from apps/cli.
  */
 async function expectLiveMatch(
   surface: string,
@@ -77,12 +74,14 @@ describe("committed captures match a live re-render", () => {
     else process.env.KUNAI_REDUCED_MOTION = previousReducedMotion;
   });
 
-  test("downloads", async () => {
-    const frames = captureAllWidths(<DownloadsCapture />);
-    for (const width of WIDTHS) {
-      await expectLiveMatch("downloads", width, DEFAULT_ROWS, frames[width]);
-    }
-  });
+  for (const surface of LIST_SURFACES) {
+    test(surface, async () => {
+      const frames = captureAllWidths(<ListCapture surface={surface} />);
+      for (const width of WIDTHS) {
+        await expectLiveMatch(surface, width, DEFAULT_ROWS, frames[width]);
+      }
+    });
+  }
 
   test("calendar-rows", async () => {
     const frames = captureAllWidths(<CalendarList />);
@@ -98,20 +97,6 @@ describe("committed captures match a live re-render", () => {
     }
   });
 
-  test("library-empty", async () => {
-    const frames = await captureFramesSettled(libraryCaptureFixture([]));
-    for (const width of WIDTHS) {
-      await expectLiveMatch("library-empty", width, DEFAULT_ROWS, frames[width]);
-    }
-  });
-
-  test("library-populated", async () => {
-    const frames = await captureFramesSettled(libraryCaptureFixture(POPULATED_ENTRIES));
-    for (const width of WIDTHS) {
-      await expectLiveMatch("library-populated", width, DEFAULT_ROWS, frames[width]);
-    }
-  });
-
   for (const surface of ["browse-home", "browse-results"] as const) {
     test(surface, async () => {
       const frames = captureAllWidths(<BrowsePreview results={surface === "browse-results"} />);
@@ -120,13 +105,6 @@ describe("committed captures match a live re-render", () => {
       }
     });
   }
-
-  test("history-continue", async () => {
-    const frames = captureAllWidths(historyContinueNode());
-    for (const width of WIDTHS) {
-      await expectLiveMatch("history-continue", width, DEFAULT_ROWS, frames[width]);
-    }
-  });
 
   test("playback-error", async () => {
     const frames = captureAllWidths(playbackErrorNode());

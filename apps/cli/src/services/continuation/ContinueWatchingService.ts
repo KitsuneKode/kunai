@@ -110,8 +110,16 @@ export class ContinueWatchingService {
     );
   }
 
-  titleDecision(titleId: string, signals: ContinuationSignals = {}): ContinuationViewDecision {
-    return toViewDecision(this.projectTitle(titleId, signals), signals);
+  /** `rows` saves the read when a list already holds every title's episodes. */
+  titleDecision(
+    titleId: string,
+    signals: ContinuationSignals = {},
+    rows?: readonly HistoryProgress[],
+  ): ContinuationViewDecision {
+    const decision = rows
+      ? projectContinuation({ titleId, rows, ...signals })
+      : this.projectTitle(titleId, signals);
+    return toViewDecision(decision, signals);
   }
 
   /** Continuation decision for a single title, anchored on its most-recent episode. */

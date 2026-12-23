@@ -317,7 +317,7 @@ describe("agent wiring · settings toggle", () => {
   }, 30_000);
 });
 
-describe("agent wiring · destructive confirmations", () => {
+describe("agent wiring · remove and undo", () => {
   function seedHistoryRows({ container }: { readonly container: Container }): void {
     const base = {
       episode: { season: 1, episode: 2 },
@@ -343,86 +343,49 @@ describe("agent wiring · destructive confirmations", () => {
     [54, 25],
     [40, 20],
   ]) {
-    it(`History and Up Next arm, cancel, keep filters, and disarm on movement at ${columns}x${rows}`, async () => {
+    it(`Up Next and History remove with Delete and give it back with Ctrl+Z at ${columns}x${rows}`, async () => {
       await withSession(
-        `wiring-confirm-strip-${columns}x${rows}`,
+        `wiring-remove-undo-${columns}x${rows}`,
         { columns, rows, beforeMount: seedHistoryRows },
         async (s) => {
           await s.waitForFrame(onBrowse, "browse shell");
 
-          // Up Next: x arms, never deletes; Escape cancels the strip and keeps
-          // the overlay open; y is the only confirming key.
           s.press("movie", K.enter);
           await s.waitForFrame((f) => f.includes("Smoke Movie"), "fixture results");
-          const queueBaseline = s.inspect().queue().length;
           await runCommand(s, "queue-add");
-          await s.waitForBackend(
-            (i) => i.queue().length === queueBaseline + 1,
-            "playlist_queue +1",
-          );
+          await s.waitForBackend((i) => i.queue().length === 1, "queued");
           await runCommand(s, "up-next");
-          await s.waitForFrame((f) => f.includes("UP NEXT"), "up-next surface");
+          await s.waitForFrame((f) => f.includes("▌ Smoke Movie"), "up-next surface");
           await s.waitSettled();
-          s.press("x");
-          await s.waitForFrame(
-            (f) => f.includes("[y] remove") && f.includes("[esc] cancel"),
-            "up-next confirm footer",
-          );
-          expect(s.frame()).not.toContain("[enter] play");
+          s.press(K.delete);
+          await s.waitForBackend((i) => i.queue().length === 0, "removed from the queue");
+          await s.waitForFrame((f) => !f.includes("▌ Smoke Movie"), "row gone, list still open");
+          s.press(K.ctrlZ);
+          await s.waitForBackend((i) => i.queue().length === 1, "back in the queue");
+          await s.waitForFrame((f) => f.includes("▌ Smoke Movie"), "row back");
           s.press(K.esc);
-          await s.waitForFrame(
-            (f) => f.includes("UP NEXT") && f.includes("Smoke") && !f.includes("[y] remove"),
-            "Escape disarms while Up Next stays open",
-          );
-          expect(s.inspect().queue()).toHaveLength(queueBaseline + 1);
-          s.press("x");
-          await s.waitForFrame((f) => f.includes("[y] remove"), "up-next re-armed");
-          await s.waitSettled();
-          s.press("y");
-          await s.waitForBackend(
-            (i) => i.queue().length === queueBaseline,
-            "playlist_queue back to baseline after y",
-          );
-          s.press(K.esc);
-          await s.waitForFrame((f) => !f.includes("UP NEXT"), "queue closed");
+          await s.waitForFrame(onBrowse, "queue closed");
 
-          // History: the armed strip owns the footer, Escape cancels it before
-          // the typed filter, and moving the selection disarms without deleting.
           await runCommand(s, "history");
-          await s.waitForFrame((f) => f.includes("Fleete"), "history overlay rows");
+          await s.waitForFrame((f) => f.includes("▌ Fleetest Two"), "history rows, newest first");
           await s.waitSettled();
-          const historyBaseline = s.inspect().history().length;
-          s.press("x");
-          await s.waitForFrame(
-            (f) => f.includes("[y] delete") && f.includes("[esc] cancel"),
-            "history confirm footer",
-          );
-          expect(s.frame()).not.toContain("[enter] resume");
-          s.press(K.esc);
-          await s.waitForFrame(
-            (f) => f.includes("History") && f.includes("Fleete") && !f.includes("[y] delete"),
-            "Escape disarms while History stays open",
-          );
-          expect(s.inspect().history()).toHaveLength(historyBaseline);
-
-          s.press("ee");
-          await s.waitForFrame((f) => f.includes("Filter: ee"), "history filter typed");
           s.press(K.delete);
-          await s.waitForFrame((f) => f.includes("[y] delete"), "confirm armed over filter");
-          s.press(K.esc);
           await s.waitForFrame(
-            (f) => f.includes("Filter: ee") && !f.includes("[y] delete"),
-            "Escape cancels confirmation before clearing filter",
+            (f) => !f.includes("▌ Fleetest Two") && f.includes("Fleetest One"),
+            "the title is gone",
           );
+          s.press(K.ctrlZ);
+          await s.waitForFrame((f) => f.includes("Fleetest Two"), "the title is back");
 
-          s.press(K.delete);
-          await s.waitForFrame((f) => f.includes("[y] delete"), "confirm re-armed");
-          s.press(K.down);
+          s.press("one");
           await s.waitForFrame(
-            (f) => !f.includes("[y] delete"),
-            "moving the selection disarms the confirmation",
+            (f) => f.includes("▌ Fleetest One") && !f.includes("Fleetest Two"),
+            "typing narrows the list",
           );
-          expect(s.inspect().history()).toHaveLength(historyBaseline);
+          s.press(K.esc);
+          await s.waitForFrame((f) => f.includes("Fleetest Two"), "Escape clears the words first");
+          expectFrameWithinWidth(s.frame(), Number(columns));
+          expect(s.inspect().history()).toHaveLength(2);
         },
       );
     }, 60_000);
@@ -442,10 +405,10 @@ describe("agent wiring · session undo", () => {
       await s.waitForBackend((i) => i.queue().length === baseline.length + 1, "playlist_queue +1");
       // The affordance is a frame claim AND a DB fact: strip advertises z
       // while the row sits committed underneath it.
-      await s.waitForFrame((f) => f.includes("added to queue · Ctrl+Z undo"), "undo strip");
+      await s.waitForFrame((f) => f.includes("Added to queue · Ctrl+Z undo"), "undo strip");
 
       s.press(K.ctrlZ);
-      await s.waitForFrame((f) => f.includes("undid queue add"), "undo outcome line");
+      await s.waitForFrame((f) => f.includes("Undid queue add"), "undo outcome line");
       await s.waitForBackend(
         (i) => i.queue().length === baseline.length,
         "playlist_queue back to baseline after z",
@@ -453,6 +416,7 @@ describe("agent wiring · session undo", () => {
 
       // The undo wrote nothing new to undo: a second z is a silent no-op —
       // no error surface, no strip, no DB drift.
+      await s.waitSettled();
       const frameAfterUndo = s.frame();
       s.press(K.ctrlZ);
       await s.waitSettled();
@@ -461,7 +425,7 @@ describe("agent wiring · session undo", () => {
     });
   }, 30_000);
 
-  it("x inside Up Next journals a removal that z reverses", async () => {
+  it("Delete inside Up Next is a removal that Ctrl+Z reverses", async () => {
     await withSession("wiring-undo-remove", {}, async (s) => {
       await s.waitForFrame(onBrowse, "browse shell");
 
@@ -476,14 +440,10 @@ describe("agent wiring · session undo", () => {
       await s.waitForBackend((i) => i.queue().length === 1, "queued again");
 
       await runCommand(s, "up-next");
-      await s.waitForFrame((f) => f.includes("UP NEXT"), "up-next surface");
+      await s.waitForFrame((f) => f.includes("▌ Smoke Movie"), "up-next surface");
       await s.waitSettled();
-      // Destructive remove is explicit: x arms the row-keyed strip and y is
-      // what the undo journal must capture.
-      s.press("x");
-      await s.waitForFrame((f) => f.includes("[y] remove"), "remove armed");
-      s.press("y");
-      await s.waitForBackend((i) => i.queue().length === 0, "y removed the row");
+      s.press(K.delete);
+      await s.waitForBackend((i) => i.queue().length === 0, "Delete removed the row");
 
       s.press(K.ctrlZ);
       await s.waitForBackend(
@@ -541,25 +501,17 @@ describe("agent wiring · post-play shell v4 state", () => {
 });
 
 describe("agent wiring · calendar error state", () => {
-  it("shows an issue header and dedicated retry footer without dead day chrome", async () => {
+  it("says it did not load and offers another try", async () => {
     await withSession(
       "wiring-calendar-error",
       { providers: "none", columns: 120, rows: 32 },
       async (s) => {
         await s.waitForFrame(onBrowse, "browse shell");
         s.press("/", "calendar", K.enter);
-        await s.waitForFrame(
-          (f) => f.includes("Could not reach the release schedule") && f.includes("● issue"),
-          "settled calendar issue",
-        );
-        const frame = s.frame();
-        expect(frame).toContain("● issue");
-        expect(frame).not.toContain("● ready");
-        expect(keyRow(frame)).toContain("r retry");
-        expect(keyRow(frame)).toContain("Esc home");
-        expect(frame).not.toContain("anime mode");
-        expect(frame).not.toContain("← → day");
-        expect(s.sessionState().searchState).toBe("error");
+        await s.waitForFrame((f) => f.includes("The calendar did not load"), "failed calendar");
+        expect(s.frame()).toContain("Try again");
+        s.press(K.esc);
+        await s.waitForFrame(onBrowse, "Escape goes home");
       },
     );
   }, 45_000);
@@ -943,7 +895,7 @@ describe("agent wiring · notifications inbox", () => {
       s.press("/");
       await s.waitForFrame((f) => f.includes("type a command"), "command palette");
       s.press("notifications", K.enter);
-      await s.waitForFrame((f) => f.includes("Smoke Series S01E02"), "inbox row");
+      await s.waitForFrame((f) => f.includes("S1 E2 is out"), "inbox row");
       await s.waitSettled();
 
       s.press(K.enter);
@@ -1000,13 +952,10 @@ describe("agent wiring · notifications inbox", () => {
         s.press("/");
         await s.waitForFrame((f) => f.includes("type a command"), "overlay command palette");
         s.press("notifications", K.enter);
-        await s.waitForFrame((f) => f.includes("Smoke Anime ep 7"), "inbox row (direct)");
+        await s.waitForFrame((f) => f.includes("E7 is out"), "inbox row (direct)");
         await s.waitSettled();
 
-        // Live playback gates play-now behind "Switch playback?" first.
-        s.press(K.enter);
-        await s.waitForFrame((f) => f.includes("Switch playback"), "switch confirmation");
-        await s.waitSettled();
+        // Choosing it is the answer: what was playing keeps its place in History.
         s.press(K.enter);
 
         // Proof the announced title actually launched: the resolve/startup
@@ -1049,7 +998,7 @@ describe("agent wiring · details sheet", () => {
 });
 
 describe("agent wiring · offline mode", () => {
-  it("offline mode parks on the library instead of starving the session loop", async () => {
+  it("offline mode parks on downloads instead of starving the session loop", async () => {
     // Regression for the livelock: offlineMode + empty query used to return a
     // synchronous `cancelled` from SearchPhase, and SessionController retried
     // it on pure microtasks — CPU spin, SIGINT undeliverable, dispose() never
@@ -1061,11 +1010,14 @@ describe("agent wiring · offline mode", () => {
       "wiring-offline",
       { seed: { ...onboardedConfig(), offlineMode: true } },
       async (s) => {
-        await s.waitForFrame((f) => f.includes("Library"), "offline library surface");
+        await s.waitForFrame((f) => f.includes("Nothing downloaded yet"), "downloads");
 
         s.press(K.esc);
         await s.waitSettled();
-        await s.waitForFrame((f) => f.includes("Library"), "library re-parked after esc");
+        await s.waitForFrame(
+          (f) => f.includes("Nothing downloaded yet"),
+          "downloads again after esc",
+        );
 
         s.press(K.ctrlC);
         await s.waitSettled();
@@ -1473,10 +1425,10 @@ describe("agent wiring · plain quiet", () => {
   }, 45_000);
 });
 
-describe("agent wiring · title control confirmation", () => {
-  it("arms a destructive history menu row, cancels with Esc, and confirms with y", async () => {
+describe("agent wiring · history row actions", () => {
+  it("marks an episode watched from its menu and takes it back with Ctrl+Z", async () => {
     await withSession(
-      "wiring-title-control-confirm",
+      "wiring-history-actions",
       {
         columns: 120,
         rows: 32,
@@ -1495,57 +1447,20 @@ describe("agent wiring · title control confirmation", () => {
       async (s) => {
         await s.waitForFrame(onBrowse, "browse shell");
         await runCommand(s, "history");
-        await s.waitForFrame((frame) => frame.includes("Fleetest"), "history overlay");
+        await s.waitForFrame((frame) => frame.includes("▌ Fleetest One"), "history list");
         await s.waitSettled();
-        s.press("m");
-        await s.waitForFrame(
-          (frame) => frame.includes("Where to start?") && frame.includes("This title"),
-          "title control menu",
-        );
-        s.press("2");
-        await s.waitForFrame((frame) => frame.includes("Mark unwatched"), "this title expanded");
-        for (let step = 0; step < 8; step += 1) {
-          const selected = s
-            .frame()
-            .split("\n")
-            .find((line) => line.includes("▌"));
-          if (selected?.includes("Mark unwatched")) break;
-          s.press(K.down);
-          await s.waitSettled();
-        }
-        s.press(K.enter);
-        await s.waitForFrame(
-          (frame) => frame.includes("[y] confirm") && frame.includes("[esc] cancel"),
-          "destructive row armed",
-        );
-        s.press(K.esc);
-        await s.waitForFrame(
-          (frame) => frame.includes("Where to start?") && !frame.includes("[y] confirm"),
-          "Escape cancels the confirmation",
-        );
-        for (let step = 0; step < 8; step += 1) {
-          const selected = s
-            .frame()
-            .split("\n")
-            .find((line) => line.includes("▌"));
-          if (selected?.includes("Mark unwatched")) break;
-          s.press(K.down);
-          await s.waitSettled();
-        }
-        s.press(K.enter);
-        await s.waitForFrame(
-          (frame) => frame.includes("[y] confirm"),
-          "destructive row armed again",
-        );
+        s.press(K.right);
+        await s.waitForFrame((frame) => keyRow(frame).includes("Enter do it"), "row actions");
+        const lines = s.frame().split("\n");
+        const rowOf = (label: string) => lines.findIndex((line) => line.includes(label));
+        const steps = rowOf("Mark S1 E2 as watched") - rowOf("Resume S1 E2");
+        expect(steps).toBeGreaterThan(0);
+        for (let step = 0; step < steps; step += 1) s.press(K.down);
         await s.waitSettled();
-        s.press("y");
-        await s.waitForFrame(
-          (frame) =>
-            frame.includes("History") &&
-            frame.includes("Fleetest") &&
-            !frame.includes("Where to start?"),
-          "y confirms the armed row and returns to history",
-        );
+        s.press(K.enter);
+        await s.waitForFrame((frame) => frame.includes("Mark S1 E2 as not watched"), "watched");
+        s.press(K.ctrlZ);
+        await s.waitForFrame((frame) => frame.includes("18 min left"), "back where it was");
         expect(s.inspect().history()).toHaveLength(1);
       },
     );
@@ -1827,25 +1742,25 @@ describe("agent wiring · offline-first shell", () => {
         await s.waitSettled();
         s.press("calendar", K.enter);
         await s.waitForFrame(
-          (f) => f.includes("The schedule needs the internet"),
+          (f) => f.includes("The calendar shows here once you are back"),
           "calendar offline state",
         );
+        await s.waitSettled();
 
         s.press("/");
         await s.waitForFrame((f) => f.includes("type a command"), "palette for downloads");
         s.press("downloads", K.enter);
-        await s.waitForFrame((f) => f.includes("◌ waiting"), "download row paused offline");
-        expect(s.frame()).toContain("◌ waiting");
+        await s.waitForFrame((f) => f.includes("The connection dropped"), "stopped download");
+        await s.waitSettled();
+        s.press(K.enter);
+        await s.waitForFrame((f) => f.includes("You are offline."), "no pretend retry offline");
 
         connectivity?.recordSuccess("manual-refresh");
-        await s.waitForFrame(
-          (f) => f.includes("[r] retry") && !f.includes("waiting for connection"),
-          "download retry returns online",
-        );
         s.press(K.esc);
+        await s.waitForFrame((f) => f.includes("The calendar did not load"), "back to calendar");
         await s.waitSettled();
         s.press(K.esc);
-        await s.waitSettled();
+        await s.waitForFrame(onBrowse, "home again");
 
         s.press(K.up, K.up);
         await s.waitSettled();

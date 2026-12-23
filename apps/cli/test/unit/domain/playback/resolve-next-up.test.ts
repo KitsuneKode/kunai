@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import type { MediaItemIdentity } from "@/domain/media/media-item-identity";
-import { resolveNextUp } from "@/domain/playback/resolve-next-up";
+import { isQueuedEpisode, resolveNextUp } from "@/domain/playback/resolve-next-up";
 import { planMediaQueuePlacement } from "@/domain/queue/QueuePlanner";
 import type { QueueEntry } from "@kunai/storage";
 
@@ -117,5 +117,35 @@ describe("resolveNextUp", () => {
         autoplayRecommendations: true,
       }),
     ).toBeNull();
+  });
+});
+
+describe("an episode that came from the queue", () => {
+  test("is followed by the rest of the queue, and by its series once the queue is empty", () => {
+    const base = {
+      nextEpisode: ep,
+      topRecommendation: null,
+      seriesDone: false,
+      autoplayRecommendations: false,
+      fromQueue: true,
+    };
+    expect(resolveNextUp({ ...base, queueHead })).toEqual({ kind: "queue", entry: queueHead });
+    expect(resolveNextUp({ ...base, queueHead: undefined })).toEqual({
+      kind: "episode",
+      episode: ep,
+    });
+  });
+
+  test("counts only while that exact episode is the one playing", () => {
+    const intent = { queueEntryId: "q", titleId: "t", mediaKind: "series" as const };
+    const queued = { ...intent, season: 1, episode: 2 };
+    expect(isQueuedEpisode(queued, { season: 1, episode: 2 })).toBe(true);
+    expect(isQueuedEpisode(queued, { season: 1, episode: 3 })).toBe(false);
+    expect(isQueuedEpisode({ ...intent, absoluteEpisode: 13 }, { season: 1, episode: 13 })).toBe(
+      true,
+    );
+    // A whole series queued without an episode runs on like one the user started.
+    expect(isQueuedEpisode(intent, { season: 1, episode: 1 })).toBe(false);
+    expect(isQueuedEpisode(undefined, { season: 1, episode: 1 })).toBe(false);
   });
 });

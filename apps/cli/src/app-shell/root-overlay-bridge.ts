@@ -1,7 +1,6 @@
 import type { Container } from "@/container";
 import type { MediaItemIdentity } from "@/domain/media/media-item-identity";
 import type { OverlayState } from "@/domain/session/SessionState";
-import type { EpisodeInfo, TitleInfo } from "@/domain/types";
 
 export type RootOwnedOverlay = Extract<
   OverlayState,
@@ -10,70 +9,15 @@ export type RootOwnedOverlay = Extract<
       | "help"
       | "about"
       | "diagnostics"
-      | "downloads"
       | "notifications"
+      | "calendar"
       | "provider_picker"
       | "history"
       | "queue"
+      | "saved"
       | "settings";
   }
 >;
-
-/**
- * What Enter on an inbox row produced.
- *
- * `playback` carries the playable target the row advertised; `details` carries
- * the identity for the details/search fallback. The overlay resolves this
- * through `resolveNotificationSelection` so EVERY open path — the awaited
- * `openNotificationsOverlay()` call and a direct `OPEN_OVERLAY` dispatch —
- * produces exactly one consumed outcome. The staged module-global it replaces
- * was read by only the awaited route, so the other route silently dropped the
- * intent and a stale one could later fire against an unrelated session.
- */
-export type NotificationOverlayOutcome =
-  | {
-      readonly kind: "playback";
-      readonly title: TitleInfo;
-      readonly episode?: EpisodeInfo;
-    }
-  | {
-      readonly kind: "details";
-      readonly item: MediaItemIdentity;
-    };
-
-type NotificationResolver = (value: NotificationOverlayOutcome | null) => void;
-
-let pendingNotificationResolver: NotificationResolver | null = null;
-
-/**
- * Register the inbox outcome awaiter. Call BEFORE dispatching OPEN_OVERLAY —
- * mirroring `waitForRootQueueSelection` — so a selection cannot arrive before
- * anyone is listening. A leaked earlier awaiter is released with null instead
- * of holding two opens hostage to one resolution.
- */
-export function waitForNotificationSelection(): Promise<NotificationOverlayOutcome | null> {
-  pendingNotificationResolver?.(null);
-  return new Promise<NotificationOverlayOutcome | null>((resolve) => {
-    pendingNotificationResolver = resolve;
-  });
-}
-
-export function resolveNotificationSelection(value: NotificationOverlayOutcome | null): void {
-  const resolve = pendingNotificationResolver;
-  pendingNotificationResolver = null;
-  resolve?.(value);
-}
-
-/**
- * True while an awaited inbox open is listening. Row executors use this to pick
- * their delivery: pending → resolve the bridge and let the opener consume the
- * outcome; none → the row delivers the outcome itself (root-content handoff or
- * the player-control title switch), because nobody will ever read a bridge
- * resolution on that path.
- */
-export function hasPendingNotificationSelection(): boolean {
-  return pendingNotificationResolver !== null;
-}
 
 let pendingDetailsItem: MediaItemIdentity | null = null;
 const detailsListeners = new Set<() => void>();
@@ -167,18 +111,4 @@ export async function openDiagnosticsOverlay(
   });
 
   await openRootOwnedOverlay(container, { type: "diagnostics" });
-}
-
-export async function openNotificationsOverlay(container: Container): Promise<{
-  readonly outcome: NotificationOverlayOutcome | null;
-}> {
-  // Unread state is cleared explicitly inside the surface (r / A), not on open —
-  // so the unread dots stay visible and the manual keys do something. The bell
-  // hides once countUnread hits zero.
-  const selection = waitForNotificationSelection();
-  await openRootOwnedOverlay(container, { type: "notifications" });
-  // Any close path that never produced an outcome (Esc, an overlay replacing
-  // this one, teardown) still releases the awaiter.
-  resolveNotificationSelection(null);
-  return { outcome: await selection };
 }

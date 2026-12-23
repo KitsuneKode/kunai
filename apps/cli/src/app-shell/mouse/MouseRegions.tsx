@@ -38,6 +38,14 @@ export type MouseRegionHandlers = {
   readonly onClick?: (event: MouseEvent) => void;
   readonly onWheel?: (direction: "up" | "down", event: MouseEvent) => void;
   readonly onRightClick?: (event: MouseEvent) => void;
+  /**
+   * Left button held here and moved. `over` is the region under the pointer.
+   * The region keeps the drag until release, wherever the pointer goes, and a
+   * press that became a drag is never also a click.
+   */
+  readonly onDrag?: (over: string | null) => void;
+  /** The held button came up, or the dragged region left the screen. */
+  readonly onDragEnd?: () => void;
 };
 
 type MouseRegion = {
@@ -59,6 +67,16 @@ export class MouseDispatcher {
   private pendingPress: { regionId: string; button: MouseEvent["button"] } | null = null;
 
   private hoveredId: string | null = null;
+  /** Region that owns the pointer until the held button comes up. */
+  private draggingId: string | null = null;
+
+  private endDrag(): boolean {
+    const id = this.draggingId;
+    this.draggingId = null;
+    if (!id) return false;
+    this.regions.get(id)?.handlers.onDragEnd?.();
+    return true;
+  }
 
   private cancelPress(): void {
     const id = this.pendingPress?.regionId;
@@ -92,11 +110,13 @@ export class MouseDispatcher {
   unregister(id: string): void {
     if (this.pendingPress?.regionId === id) this.cancelPress();
     if (this.hoveredId === id) this.hover(null);
+    if (this.draggingId === id) this.endDrag();
     this.regions.delete(id);
   }
 
   clear(): void {
     this.companion = null;
+    this.endDrag();
     this.cancelPress();
     this.hover(null);
     this.regions.clear();
@@ -153,6 +173,7 @@ export class MouseDispatcher {
     const region = this.hit(event);
 
     if (event.kind === "press") {
+      this.endDrag();
       this.cancelPress();
       this.hover(null);
       this.pendingPress =
@@ -165,6 +186,7 @@ export class MouseDispatcher {
     }
 
     if (event.kind === "release") {
+      if (this.endDrag()) return true;
       const pending = this.pendingPress;
       this.cancelPress();
       if (!pending || !region || region.id !== pending.regionId || pending.button !== event.button)
@@ -183,7 +205,15 @@ export class MouseDispatcher {
     }
 
     if (event.kind === "drag") {
+      const held = event.button === "left" ? (this.pendingPress?.regionId ?? null) : null;
+      if (held && this.regions.get(held)?.handlers.onDrag) this.draggingId = held;
+      // Motion with no button means the release happened outside the terminal.
+      if (event.button !== "left") this.endDrag();
       this.cancelPress();
+      if (this.draggingId) {
+        this.regions.get(this.draggingId)?.handlers.onDrag?.(region?.id ?? null);
+        return true;
+      }
       // No-button motion selects a preview target without activating it.
       this.hover(event.button === "none" && region?.handlers.onClick ? region.id : null);
       return region !== null;
@@ -272,6 +302,8 @@ export function MouseTarget(props: {
   readonly onClick?: (event: MouseEvent) => void;
   readonly onWheel?: (direction: "up" | "down", event: MouseEvent) => void;
   readonly onRightClick?: (event: MouseEvent) => void;
+  readonly onDrag?: MouseRegionHandlers["onDrag"];
+  readonly onDragEnd?: MouseRegionHandlers["onDragEnd"];
   readonly active?: boolean;
   readonly feedback?: boolean;
   /** Focus/preview only; hover must never activate a command. */
@@ -294,6 +326,8 @@ export function MouseTarget(props: {
       onClick: props.onClick,
       onWheel: props.onWheel,
       onRightClick: props.onRightClick,
+      onDrag: props.onDrag,
+      onDragEnd: props.onDragEnd,
       onInteractionChange:
         props.feedback || props.onHover
           ? (state) => {

@@ -112,11 +112,11 @@ the overlay itself. While armed, the footer is reduced to `[y] <verb>` and
 list changes, so moving the selection or reordering a list disarms the strip
 instead of deleting the wrong row.
 
-History, Library, Downloads, Up Next, and destructive list-picker actions share
-this model. In type-to-filter lists, printable letters remain filter text while
-a query is present; History therefore uses the non-printing Delete key to arm a
-confirmation in that state rather than turning the letter `x` inside a title
-into a destructive action.
+Destructive list-picker actions share this model. The lists of your things
+(calendar, history, Up Next, playlists, saved, downloads, notifications) go one
+step further: letters always type, `Del` removes at once with `Ctrl+Z` to undo,
+and only what cannot be undone (deleting a file, clearing Up Next) asks, with
+Enter to do it and Esc to keep it. See [keybindings.md](./keybindings.md).
 
 ### Optional terminal mouse input
 
@@ -145,11 +145,10 @@ renders preserve a pending click. Re-measurement uses Ink layout coordinates
 plus one terminal cell; this assumes the fullscreen shell renders no `Static`
 output above the live region.
 
-Library and Up Next rows also use select-then-activate. Library tabs use absolute
-indices in a windowed strip, and selecting a title clears pending deletion.
-Queue rows carry stable IDs through the shared Enter/mouse activation path; only
-the visible queue window renders and registers. The command palette removes
-queue pointer ownership. Starting/played entries give feedback without claiming
+The lists of your things use select-then-activate too, with a right click for a
+row's actions and a drag to reorder. Rows carry stable IDs through the shared
+Enter/mouse activation path; only the visible window renders and registers. The
+command palette removes list pointer ownership. A row that is starting gives feedback without claiming
 or closing the overlay.
 
 Other surfaces currently receive unhandled vertical wheel reports as arrow
@@ -474,8 +473,8 @@ left" leads it — above Continue Watching — when the attention system's
 `release_progress_cache` holds provider-confirmed releases newer than
 `lastCalendarVisitAt` (the same anchor the calendar's own newness marker uses,
 so a first-ever visit claims nothing). Muted titles never count. It is one `●`
-row — `3 new episodes since Tuesday` — Enter opens the schedule already on the
-Tracked tab, and the row is absent entirely when nothing qualifies: never an
+row — `3 new episodes since Tuesday` — Enter opens the calendar on the
+Yours tab, and the row is absent entirely when nothing qualifies: never an
 empty strip. Every row in the strip renders instantly; high-frequency paths
 get no decorative animation.
 
@@ -606,28 +605,21 @@ Autoplay and next/previous actions should follow real episode availability from 
 The Ink shell hands playback intents to the app phase loop through a **promise
 bridge**: `waitForRootQueueSelection()` / `resolveRootQueueSelection()` in
 `apps/cli/src/app-shell/root-queue-bridge.ts`, the same shape in
-`root-history-bridge.ts`, and `waitForNotificationSelection()` /
-`resolveNotificationSelection()` / `hasPendingNotificationSelection()` in
-`root-overlay-bridge.ts`. The route awaits the bridge and returns a result the
+`root-history-bridge.ts`. The route awaits the bridge and returns a result the
 phase loop plays.
 
 **Use the promise bridge for any new intent. Do not add a staged module
 global.** A staged global is read by exactly one route, but overlays open from
-more than one place — the notifications inbox is opened both by
-`openNotificationsOverlay()` and by a direct `OPEN_OVERLAY` dispatch in
-`root-overlay-shell.tsx`. Under the old staged global, the route that never
-read the value made "play now" silently do nothing, and the stranded intent
-later fired against an unrelated session.
+more than one place. Under an old staged global, the route that never read the
+value made "play now" silently do nothing, and the stranded intent later fired
+against an unrelated session.
 
-Notifications cover both directions now. On the awaited route the row
-resolves the bridge and the opener returns a `history-entry` result. On the
-direct route there is no awaiter, so the row executor self-delivers through
-`notification-playback-delivery.ts`: a retained browse or post-play session
-settles with `launch-playback`, and live or resolving playback receives a
-stop-backed `switch-title` intent that the phase loop consumes after the
-stop/resolve abort. Nothing to deliver to reports feedback instead of
-dropping the intent. Whatever the mechanism, an intent has to work on every
-path that can open the surface.
+A list opened directly has no awaiter, so it delivers the launch itself, always
+through `apps/cli/src/app-shell/lists/launch-from-list.ts`: an awaited opener
+gets its result, a browse or after-play screen settles with the launch, and live
+or resolving playback receives a stop-backed `switch-title` intent that the
+phase loop consumes after the stop/resolve abort. Whatever the mechanism, an
+intent has to work on every path that can open the surface.
 
 ## Anti-Patterns
 
@@ -672,8 +664,9 @@ accents, flags and joined emoji stay intact. Padding and ellipsis placement use
 the same cell budget as CJK titles. Surfaces reuse
 `apps/cli/src/domain/text-display.ts` rather than counting code points or UTF-16 units.
 
-Up Next also requires a prior mouse click on the same selected row before
-launching playback. Keyboard input, including navigation that leaves the same row selected, scrolling and disabling its pointer owner clear that intent.
+The lists of your things also require a prior mouse click on the same selected row
+before launching playback. Keyboard input, scrolling and disabling the pointer
+owner clear that intent.
 
 Browse requires a prior pointer click on the same selected title before opening
 it. Preselected rows, keyboard navigation, scrolling and covered content do not

@@ -1,6 +1,7 @@
+import { describeNotices } from "@/services/notifications/desktop-notices";
+
 import { companionMode, type CompanionMode } from "./companion-policy";
 import { kannaDoneText } from "./kanna-voice";
-import { notificationKindGlyph, notificationKindLabel } from "./notification-kinds";
 
 export type NotificationPriority = "immediate" | "high" | "medium" | "low";
 
@@ -25,17 +26,14 @@ export type EnqueueInput = {
   readonly kind: string;
   readonly title: string;
   readonly priority?: NotificationPriority;
-  readonly invalidates?: readonly string[];
-  readonly fold?: (
-    existing: NotificationQueueItem,
-    incoming: EnqueueInput,
-  ) => Pick<NotificationQueueItem, "title" | "kind" | "priority">;
 };
 
 export type ActiveNotification = {
   readonly dedupKey: string;
   readonly kind: string;
   readonly title: string;
+  readonly body: string;
+  readonly readAt?: string;
 };
 
 const PRIORITY_RANK: Record<NotificationPriority, number> = {
@@ -46,7 +44,7 @@ const PRIORITY_RANK: Record<NotificationPriority, number> = {
 };
 
 export function defaultPriorityForKind(kind: string): NotificationPriority {
-  if (kind === "download-failed" || kind === "queue-recovery") return "high";
+  if (kind === "download-failed") return "high";
   if (kind === "app-update") return "low";
   // Louder than "available": the work is already done and the user is one
   // restart away from running it.
@@ -58,13 +56,9 @@ export function formatNotificationToast(
   item: Pick<NotificationQueueItem, "kind" | "title">,
   mode: CompanionMode = companionMode(),
 ): string {
-  // A finished download is the companion's beat; every other kind keeps the
-  // notification system's own label so the toast still names what happened.
-  if (item.kind === "download-complete") {
-    const done = kannaDoneText("downloaded", mode);
-    if (done !== null) return `${done} — ${item.title}`;
-  }
-  return `${notificationKindGlyph(item.kind)} ${notificationKindLabel(item.kind)} — ${item.title}`;
+  // A finished download is the companion's beat; everything else just says it.
+  const done = item.kind === "download-complete" ? kannaDoneText("downloaded", mode) : null;
+  return done === null ? item.title : `${done}: ${item.title}`;
 }
 
 export function createNotificationQueueState(): NotificationQueueState {
@@ -86,28 +80,12 @@ function foldItem(
   incoming: EnqueueInput,
   arrivedAt: number,
 ): NotificationQueueItem {
-  const folded = incoming.fold?.(existing, incoming);
   return {
     dedupKey: existing.dedupKey,
-    kind: folded?.kind ?? incoming.kind,
-    title: folded?.title ?? incoming.title,
-    priority: folded?.priority ?? incoming.priority ?? defaultPriorityForKind(incoming.kind),
+    kind: incoming.kind,
+    title: incoming.title,
+    priority: incoming.priority ?? existing.priority,
     arrivedAt,
-  };
-}
-
-function removeInvalidated(
-  state: NotificationQueueState,
-  invalidates: readonly string[] | undefined,
-): NotificationQueueState {
-  if (!invalidates?.length) return state;
-  const drop = new Set(invalidates);
-  const current = state.current && drop.has(state.current.dedupKey) ? null : state.current;
-  const currentStartedAt = current ? state.currentStartedAt : null;
-  return {
-    current,
-    currentStartedAt,
-    queue: state.queue.filter((item) => !drop.has(item.dedupKey)),
   };
 }
 
@@ -119,8 +97,6 @@ export function enqueueNotificationItems(
   let next = state;
 
   for (const input of inputs) {
-    next = removeInvalidated(next, input.invalidates);
-
     const item: NotificationQueueItem = {
       dedupKey: input.dedupKey,
       kind: input.kind,
@@ -220,23 +196,19 @@ export function syncNotificationQueueFromActive(
   input: SyncNotificationQueueInput,
 ): SyncNotificationQueueResult {
   const seenKeys = new Set(input.active.map((item) => item.dedupKey));
-  const arrivals = input.active.filter((item) => !input.seenKeys.has(item.dedupKey));
-  const enqueueInputs: EnqueueInput[] = arrivals.map((item) => ({
-    dedupKey: item.dedupKey,
-    kind: item.kind,
-    title: item.title,
-    invalidates:
-      item.kind === "download-complete"
-        ? input.active
-            .filter((other) => other.kind === "download-failed" && other.title === item.title)
-            .map((other) => other.dedupKey)
-        : undefined,
-    fold: (existing, incoming) => ({
-      title: incoming.title,
-      kind: incoming.kind,
-      priority: existing.priority,
-    }),
-  }));
+  const arrivals = input.active.filter(
+    (item) => !item.readAt && !input.seenKeys.has(item.dedupKey),
+  );
+  // Ten episodes at once are one line, not ten lines one after another.
+  const enqueueInputs = [...new Set(arrivals.map((item) => item.kind))].flatMap(
+    (kind): readonly EnqueueInput[] => {
+      const group = arrivals.filter((item) => item.kind === kind);
+      const [first] = group;
+      if (!first) return [];
+      const { title, body } = describeNotices(group);
+      return [{ dedupKey: first.dedupKey, kind, title: body ? `${title}: ${body}` : title }];
+    },
+  );
 
   let state = enqueueNotificationItems(input.state, enqueueInputs, input.now);
   const ticked = tickNotificationQueue(state, input.now);

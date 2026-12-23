@@ -1,7 +1,13 @@
 import type { MediaProviderHint } from "@/domain/media/media-item-identity";
 import type { QueueService } from "@/domain/queue/QueueService";
-import type { PlaylistsRepository, UserPlaylistRecord } from "@kunai/storage";
+import type {
+  PlaylistsRepository,
+  UserPlaylistItemRecord,
+  UserPlaylistRecord,
+} from "@kunai/storage";
 import type { ProviderExternalIds } from "@kunai/types";
+
+export type { UserPlaylistItemRecord, UserPlaylistRecord };
 
 import {
   exportKunaiPlaylist,
@@ -74,7 +80,8 @@ export class DurablePlaylistService {
       season: input.season,
       episode: input.episode,
       absoluteEpisode: input.absoluteEpisode,
-      sortOrder: items.length,
+      // Not the count: after a removal that number is already taken.
+      sortOrder: items.reduce((last, item) => Math.max(last, item.sortOrder), -1) + 1,
       providerHintsJson: JSON.stringify(input.providerHints ?? []),
       notes: input.notes,
       addedAt: this.clock.now(),
@@ -112,6 +119,7 @@ export class DurablePlaylistService {
         title: item.title,
         season: item.season,
         episode: item.episode,
+        absoluteEpisode: item.absoluteEpisode,
         sortOrder: item.sortOrder,
         providerHints: parseProviderHints(item.providerHintsJson),
         progressPercent: progressItem?.progressPercent,
@@ -125,24 +133,41 @@ export class DurablePlaylistService {
     });
   }
 
+  /** Add everything to the end of Up Next. */
   loadIntoQueue(queueService: QueueService, playlistId: string): number {
-    const items = [...this.repo.listItems(playlistId)].sort(
-      (left, right) => left.sortOrder - right.sortOrder,
+    return this.queueItems(queueService, this.repo.listItems(playlistId)).length;
+  }
+
+  /**
+   * Put these in front of everything already waiting, to be started right
+   * away. Nothing keeps a "play next" mark: a series in the playlist runs to
+   * its end before the row after it, the same as anywhere else.
+   */
+  playItems(queueService: QueueService, items: readonly UserPlaylistItemRecord[]): string[] {
+    const waiting = queueService.getUnplayed().map((entry) => entry.id);
+    const added = this.queueItems(queueService, items);
+    queueService.arrange([...added, ...waiting], 0);
+    return added;
+  }
+
+  private queueItems(
+    queueService: QueueService,
+    items: readonly UserPlaylistItemRecord[],
+  ): string[] {
+    return items.map(
+      (item) =>
+        queueService.enqueue({
+          title: item.title,
+          mediaKind: item.mediaKind,
+          contentType: item.contentType,
+          externalIds: item.externalIds,
+          titleId: item.titleId,
+          season: item.season,
+          episode: item.episode,
+          absoluteEpisode: item.absoluteEpisode,
+          source: "durable-playlist",
+        }).id,
     );
-    for (const item of items) {
-      queueService.enqueue({
-        title: item.title,
-        mediaKind: item.mediaKind,
-        contentType: item.contentType,
-        externalIds: item.externalIds,
-        titleId: item.titleId,
-        season: item.season,
-        episode: item.episode,
-        absoluteEpisode: item.absoluteEpisode,
-        source: "durable-playlist",
-      });
-    }
-    return items.length;
   }
 
   importPlaylist(document: KunaiPlaylistDocument): UserPlaylistRecord {
@@ -161,6 +186,7 @@ export class DurablePlaylistService {
           title: item.title,
           season: item.season,
           episode: item.episode,
+          absoluteEpisode: item.absoluteEpisode,
           sortOrder,
           providerHintsJson: JSON.stringify(item.providerHints ?? []),
           addedAt: this.clock.now(),
@@ -184,18 +210,20 @@ export class DurablePlaylistService {
     this.repo.removeItem(itemId);
   }
 
-  /** Swap an item with its neighbour; false at either end or for an unknown id. */
-  moveItem(playlistId: string, itemId: string, direction: -1 | 1): boolean {
-    const ids = this.repo.listItems(playlistId).map((item) => item.id);
-    const from = ids.indexOf(itemId);
-    const to = from + direction;
-    if (from < 0 || to < 0 || to >= ids.length) return false;
-    const neighbour = ids[to];
-    if (neighbour === undefined) return false;
-    ids[to] = itemId;
-    ids[from] = neighbour;
-    this.repo.reorderItems(playlistId, ids);
-    return true;
+  /** Put the items in exactly this order. */
+  reorderItems(playlistId: string, orderedIds: readonly string[]): void {
+    this.repo.reorderItems(playlistId, orderedIds);
+  }
+
+  /** Bring back a removed item exactly as it was, position included. */
+  restoreItem(item: UserPlaylistItemRecord): void {
+    this.repo.addItem(item);
+  }
+
+  /** Bring back a deleted playlist with everything it held. */
+  restorePlaylist(playlist: UserPlaylistRecord, items: readonly UserPlaylistItemRecord[]): void {
+    this.repo.create(playlist);
+    this.repo.addItems(items);
   }
 }
 

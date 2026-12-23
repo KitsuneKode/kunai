@@ -30,6 +30,7 @@ export async function planCatalogAutoAdvance(input: {
   readonly seriesDone: boolean;
   readonly autoplayRecommendations: boolean;
   readonly isAnime: boolean;
+  readonly fromQueue?: boolean;
   readonly anilistTitleId?: string;
   readonly catalogScheduleService?: Pick<CatalogScheduleService, "peekNextRelease">;
   readonly nowMs?: number;
@@ -42,6 +43,7 @@ export async function planCatalogAutoAdvance(input: {
     topRecommendation: null,
     seriesDone: input.seriesDone,
     autoplayRecommendations: input.autoplayRecommendations,
+    fromQueue: input.fromQueue,
   });
 
   if (catalogAutoNext?.kind === "episode") {

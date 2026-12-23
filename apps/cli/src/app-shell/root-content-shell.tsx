@@ -7,6 +7,8 @@ import { Box } from "ink";
 import React from "react";
 
 import { buildDependencyRows } from "./dependency-rows";
+import { isListOverlay } from "./lists/list-overlay-state";
+import { ListOverlayLoader } from "./lists/ListOverlayLoader";
 import { OfflineModeProvider } from "./offline-mode-context";
 import { buildErrorNextStep, UNEXPLAINED_FAILURE_MESSAGE } from "./playback-error-next-step";
 import { buildPlaybackFailureWaterfall } from "./playback-failure-waterfall";
@@ -57,6 +59,16 @@ export function renderRootOverlayContent(
   overlay: RootOwnedOverlay,
   ctx: Pick<RootContentRendererContext, "container" | "state" | "clearShellScreen">,
 ): React.ReactElement {
+  if (isListOverlay(overlay)) {
+    return (
+      <ListOverlayLoader
+        key={getRootOverlayResetKey(overlay)}
+        overlay={overlay}
+        state={ctx.state}
+        container={ctx.container}
+      />
+    );
+  }
   return (
     <RootOverlayLoader
       key={getRootOverlayResetKey(overlay)}

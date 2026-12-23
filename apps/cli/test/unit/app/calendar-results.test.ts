@@ -68,7 +68,8 @@ test("loadCalendarResults maps releasing-today items into structured calendar ca
   );
 
   expect(requestedDays).toBe(7);
-  expect(results.subtitle).toBe("2 this week · 1 airing today · 0 released");
+  expect(results).toMatchObject({ missing: [] });
+  expect(results.savedAtMs).toBeUndefined();
   // Sorted by releaseAt → Frieren (today) before Popular Tomorrow.
   expect(results.results[0]).toMatchObject({
     id: "21",
@@ -125,13 +126,12 @@ test("loadCalendarResults distinguishes already released rows from timed upcomin
     }) as never,
   );
 
-  expect(results.subtitle).toBe("1 this week · 0 airing today · 1 released");
   expect(results.results[0]?.calendar).toMatchObject({
     contentKind: "series",
     releaseStatus: "released",
   });
   expect(results.results[0]?.calendar?.display.episodeCode).toBe("S05E03");
-  expect(results.results[0]?.overview).toContain("S05E03");
+  expect(results.results[0]?.overview).toBe("Signals");
 });
 
 test("loadCalendarResults surfaces cached new-episode counts without fetching providers", async () => {
@@ -186,7 +186,6 @@ test("loadCalendarResults surfaces cached new-episode counts without fetching pr
     }) as never,
   );
 
-  expect(results.subtitle).toContain("3 new for you");
   expect(results.results[0]?.calendar?.display.badge).toBe("3 new");
 });
 
@@ -550,10 +549,10 @@ test("keeps partial rows when one supported source fails and another succeeds", 
   const bundle = await pending;
   expect(bundle.results.map((r) => r.title)).toEqual(["Frieren"]);
   // The missing lane is named, not silently dropped.
-  expect(bundle.subtitle).toContain("series schedule unavailable");
+  expect(bundle.missing).toEqual(["series"]);
 });
 
-test("a stand-in series schedule is named in the header and on its rows", async () => {
+test("a stand-in series schedule is named on its rows", async () => {
   const bundle = await loadCalendarResults(
     // SAFETY: deliberately partial container — the loader reads only the members defined here.
     withCalendarServices({
@@ -578,7 +577,6 @@ test("a stand-in series schedule is named in the header and on its rows", async 
       },
     }) as never,
   );
-  expect(bundle.subtitle).toContain("series via TVmaze (TMDB unreachable)");
   expect(bundle.results[0]).toMatchObject({
     metadataSource: "TVmaze calendar",
     externalIds: { tmdbId: "1489" },
@@ -665,5 +663,5 @@ test("treats three fulfilled empty source responses as a real empty week", async
     }) as never,
   );
   expect(bundle.results).toEqual([]);
-  expect(bundle.subtitle).toBe("No releases found for the next week");
+  expect(bundle.missing).toEqual([]);
 });

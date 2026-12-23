@@ -2,25 +2,15 @@ import { chooseFromListShell, type ListShellActionContext } from "@/app-shell/pi
 import { queueMoreOfflineTitleEpisodes } from "@/app-shell/workflows";
 import type { Container } from "@/container";
 import type { OfflineTitleCleanupPreference } from "@/services/download/download-cleanup-policy";
-import {
-  deleteDownloads,
-  formatDownloadRemovalFeedback,
-} from "@/services/download/download-removal";
-import {
-  resolveOfflineArtifactStatus,
-  type OfflineLibraryEntry,
-} from "@/services/offline/offline-library";
+import type { OfflineLibraryEntry } from "@/services/offline/offline-library";
 
 export type OfflineLibraryGroupActionType =
-  | "search-online"
   | "download-more"
-  | "check-integrity"
   | "repair-missing"
   | "toggle-continuation"
   | "edit-cleanup"
   | "protect-group"
-  | "unprotect-group"
-  | "delete-group";
+  | "unprotect-group";
 
 export type OfflineLibraryGroupAction = {
   readonly type: OfflineLibraryGroupActionType;
@@ -89,34 +79,6 @@ export async function routeOfflineLibraryGroupAction(
   if (!first) return "exit";
 
   const offlinePolicy = container.offlineTitlePolicies.get(first.titleId);
-
-  if (action.type === "search-online") {
-    container.stateManager.dispatch({ type: "SET_SEARCH_QUERY", query: first.titleName });
-    container.stateManager.dispatch({ type: "SET_SEARCH_STATE", state: "idle" });
-    container.stateManager.dispatch({
-      type: "SET_PLAYBACK_FEEDBACK",
-      note: `Search prepared for ${first.titleName}. Submit it to continue online.`,
-    });
-    return "exit";
-  }
-
-  if (action.type === "check-integrity") {
-    const statuses = await Promise.all(
-      entries.map(async (entry) => ({
-        job: entry.job,
-        status: await resolveOfflineArtifactStatus(entry.job),
-      })),
-    );
-    const issueCount = statuses.filter((entry) => entry.status !== "ready").length;
-    container.stateManager.dispatch({
-      type: "SET_PLAYBACK_FEEDBACK",
-      note:
-        issueCount === 0
-          ? `Integrity check passed for ${entries.length} local item(s).`
-          : `Integrity check found ${issueCount} item(s) needing repair.`,
-    });
-    return "continue";
-  }
 
   if (action.type === "repair-missing") {
     const repairEntries = entries.filter((entry) => entry.status !== "ready");
@@ -245,35 +207,6 @@ export async function routeOfflineLibraryGroupAction(
           : `Removed cleanup protection for ${first.titleName}.`,
     });
     return "continue";
-  }
-
-  if (action.type === "delete-group") {
-    const confirmed = await chooseFromListShell<boolean>({
-      title: `Delete ${first.titleName}?`,
-      subtitle: `Remove ${entries.length} local ${
-        entries.length === 1 ? "item" : "items"
-      }, subtitles, and queue records for this title.`,
-      actionContext,
-      options: [
-        { value: false, label: "Keep title", detail: "Go back without deleting anything" },
-        {
-          value: true,
-          label: "Delete local title",
-          detail: "Remove all local files and download records in this group",
-        },
-      ],
-    });
-    if (!confirmed) return "continue";
-    const summary = await deleteDownloads(
-      container.downloadService,
-      entries.map((entry) => entry.job.id),
-      true,
-    );
-    container.stateManager.dispatch({
-      type: "SET_PLAYBACK_FEEDBACK",
-      note: formatDownloadRemovalFeedback(summary),
-    });
-    return summary.retained.length > 0 ? "continue" : "exit";
   }
 
   return "continue";

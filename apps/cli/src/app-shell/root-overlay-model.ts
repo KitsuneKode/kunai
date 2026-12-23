@@ -10,9 +10,6 @@ export function isRootChoiceOverlay(
 ): overlay is Extract<
   RootOwnedOverlay,
   | { type: "provider_picker" }
-  | { type: "history" }
-  | { type: "queue" }
-  | { type: "notifications" }
   | { type: "settings" }
   | { type: "season_picker" }
   | { type: "episode_picker" }
@@ -21,9 +18,6 @@ export function isRootChoiceOverlay(
 > {
   return (
     overlay.type === "provider_picker" ||
-    overlay.type === "history" ||
-    overlay.type === "queue" ||
-    overlay.type === "notifications" ||
     overlay.type === "settings" ||
     isRootMediaPickerOverlay(overlay)
   );
@@ -89,13 +83,12 @@ export function getRootOverlayTitle(overlay: RootOwnedOverlay, _state: SessionSt
   if (overlay.type === "guide") return "Guide";
   if (overlay.type === "about") return "About";
   if (overlay.type === "diagnostics") return "Diagnostics";
-  if (overlay.type === "downloads") return "Downloads";
-  if (overlay.type === "library") {
-    return overlay.view === "queue" ? "Downloads" : "Library";
-  }
+  if (overlay.type === "library") return "Downloads";
+  if (overlay.type === "saved") return "Saved";
   if (overlay.type === "history") return "History";
   if (overlay.type === "queue") return "Up Next";
   if (overlay.type === "notifications") return "Notifications";
+  if (overlay.type === "calendar") return "Calendar";
   if (overlay.type === "settings") return "Settings";
   if (overlay.type === "season_picker") return "Choose season";
   if (overlay.type === "episode_picker") return "Choose episode";
@@ -122,16 +115,6 @@ export function getRootOverlaySubtitle({
   if (overlay.type === "guide") return "What Kunai can do, grouped by task · Enter runs it";
   if (overlay.type === "about") return "Kunai";
   if (overlay.type === "diagnostics") return "Current runtime snapshot and recent spans";
-  if (overlay.type === "downloads")
-    return "Live download queue, failed retries, and completed jobs";
-  if (overlay.type === "library")
-    return "Offline library · resume-ready downloads · queue and cleanup controls";
-  if (overlay.type === "history")
-    return "Resume-first · new since last watched · continue without leaving the shell";
-  if (overlay.type === "queue")
-    return "Reorder, remove, and play what's next · g play-next · x remove · c clear";
-  if (overlay.type === "notifications")
-    return "New episodes, queue recovery, downloads, and app notices";
   if (overlay.type === "settings")
     return settingsError ?? buildSettingsSummary(settingsDraft ?? config);
   if (overlay.type === "season_picker") return `Current season ${overlay.currentSeason}`;

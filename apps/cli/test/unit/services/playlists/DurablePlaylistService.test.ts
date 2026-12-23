@@ -271,7 +271,7 @@ test("DurablePlaylistService renames and deletes durable playlists", () => {
   db.close();
 });
 
-test("DurablePlaylistService moves items within a playlist and stops at the ends", () => {
+test("DurablePlaylistService keeps the order it is given and removes one item", () => {
   const db = openKunaiDatabase(":memory:");
   runMigrations(db, "data");
   let n = 0;
@@ -287,11 +287,7 @@ test("DurablePlaylistService moves items within a playlist and stops at the ends
   const idOf = (title: string) =>
     service.listItems(playlist.id).find((item) => item.title === title)?.id ?? "";
 
-  expect(service.moveItem(playlist.id, idOf("C"), -1)).toBe(true);
-  expect(titles()).toEqual(["A", "C", "B"]);
-  expect(service.moveItem(playlist.id, idOf("A"), -1)).toBe(false);
-  expect(service.moveItem(playlist.id, idOf("B"), 1)).toBe(false);
-  expect(service.moveItem(playlist.id, "missing", 1)).toBe(false);
+  service.reorderItems(playlist.id, ["A", "C", "B"].map(idOf));
   expect(titles()).toEqual(["A", "C", "B"]);
 
   service.removeItem(idOf("C"));
@@ -330,5 +326,84 @@ test("DurablePlaylistService exports the watch progress it is given", () => {
   expect(
     service.exportPlaylist(playlist.id, "Progress", []).items[0]?.progressPercent,
   ).toBeUndefined();
+  db.close();
+});
+
+test("a title added after a removal goes to the end, and keeps its absolute number when shared", () => {
+  const db = openKunaiDatabase(":memory:");
+  runMigrations(db, "data");
+  const service = new DurablePlaylistService(new PlaylistsRepository(db));
+  const playlist = service.createPlaylist("Weekend");
+  for (const title of ["a", "b", "c"]) {
+    service.addItem(playlist.id, { titleId: title, title, mediaKind: "movie" });
+  }
+  const [first] = service.listItems(playlist.id);
+  service.removeItem(first!.id);
+  service.addItem(playlist.id, {
+    titleId: "anilist:1",
+    title: "d",
+    mediaKind: "anime",
+    absoluteEpisode: 13,
+  });
+
+  const items = service.listItems(playlist.id);
+  expect(items.map((item) => item.title)).toEqual(["b", "c", "d"]);
+  expect(new Set(items.map((item) => item.sortOrder)).size).toBe(3);
+
+  const shared = service.importPlaylist(service.exportPlaylist(playlist.id, "Weekend", []));
+  expect(service.listItems(shared.id)[2]?.absoluteEpisode).toBe(13);
+  db.close();
+});
+
+test("playing a playlist goes in front of what waits, and puts nothing before a running series", () => {
+  const db = openKunaiDatabase(":memory:");
+  runMigrations(db, "data");
+  let n = 0;
+  const service = new DurablePlaylistService(new PlaylistsRepository(db), {
+    now: () => "2026-05-17T00:00:00.000Z",
+    id: (prefix) => `${prefix}-${++n}`,
+  });
+  const queueRepo = new QueueRepository(db);
+  queueRepo.createQueueSession({
+    id: "s",
+    status: "active",
+    createdAt: "2026-05-17T00:00:00.000Z",
+    updatedAt: "2026-05-17T00:00:00.000Z",
+  });
+  const queue = new QueueService(queueRepo, "s");
+  queue.enqueue({ title: "Waiting", mediaKind: "movie", titleId: "w", source: "manual" });
+  const playlist = service.createPlaylist("Evening");
+  for (const title of ["A", "B"]) {
+    service.addItem(playlist.id, { titleId: title, mediaKind: "movie", title });
+  }
+
+  const added = service.playItems(queue, service.listItems(playlist.id).toReversed());
+  const waiting = queue.getUnplayed();
+  expect(waiting.map((entry) => entry.title)).toEqual(["B", "A", "Waiting"]);
+  expect(waiting.slice(0, 2).map((entry) => entry.id)).toEqual(added);
+  expect(new Set(waiting.map((entry) => entry.priority)).size).toBe(1);
+  db.close();
+});
+
+test("a deleted playlist comes back with its items in their places", () => {
+  const db = openKunaiDatabase(":memory:");
+  runMigrations(db, "data");
+  let n = 0;
+  const service = new DurablePlaylistService(new PlaylistsRepository(db), {
+    now: () => "2026-05-17T00:00:00.000Z",
+    id: (prefix) => `${prefix}-${++n}`,
+  });
+  const playlist = service.createPlaylist("Evening");
+  for (const title of ["A", "B", "C"]) {
+    service.addItem(playlist.id, { titleId: title, mediaKind: "movie", title });
+  }
+  const items = service.listItems(playlist.id);
+  service.removeItem(items[1]!.id);
+  service.restoreItem(items[1]!);
+  expect(service.listItems(playlist.id)).toEqual(items);
+  service.deletePlaylist(playlist.id);
+  service.restorePlaylist(playlist, items);
+  expect(service.listPlaylists()).toEqual([playlist]);
+  expect(service.listItems(playlist.id)).toEqual(items);
   db.close();
 });
