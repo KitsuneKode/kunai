@@ -247,10 +247,7 @@ export class PlayerServiceImpl implements PlayerService {
             );
           },
           options.abortSignal,
-          {
-            audio: options.audioPreference,
-            quality: stream.qualityLimit ?? options.qualityPreference,
-          },
+          { audio: options.audioPreference, quality: options.qualityPreference },
         );
     if (terminalHlsFailure !== null) {
       const failure = terminalHlsFailure as {

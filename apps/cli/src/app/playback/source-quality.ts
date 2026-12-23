@@ -499,10 +499,8 @@ export function applyPreferredStreamSelection(
 ): StreamInfo {
   const [, selection, qualityPreference] = input;
   const stream = selectPreferredStream(...input);
-  const picked =
-    selection.streamId && stream.providerResolveResult?.selectedStreamId === selection.streamId
-      ? stream.providerResolveResult.streams.find((row) => row.id === selection.streamId)
-      : undefined;
+  const { selectedStreamId: id, streams = [] } = stream.providerResolveResult ?? {};
+  const picked = streams.find((row) => row.id === id && id === selection.streamId);
   const qualityLimit = picked ? picked.qualityLabel : qualityPreference;
   return stream.qualityLimit === qualityLimit ? stream : { ...stream, qualityLimit };
 }
