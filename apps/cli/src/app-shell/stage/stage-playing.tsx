@@ -5,20 +5,19 @@
 
 import { spokenEpisode } from "@/domain/media/spoken-episode";
 import { MANAGED_MPV_CAPABILITIES } from "@/domain/playback/player-capabilities";
-import { formatTimestamp } from "@/services/continuation/history-progress";
-import { Box, Text } from "ink";
+import { Box, Text, type DOMElement } from "ink";
 import React from "react";
 
-import { MouseTarget } from "../mouse/MouseRegions";
+import { MouseTarget, useMouseRegion } from "../mouse/MouseRegions";
 import { plainModeEnabled } from "../plain-mode";
 import { FailoverBanner } from "../primitives/FailoverBanner";
 import { failoverBannerModel } from "../primitives/FailoverBanner.model";
+import { VOLUME_STEP } from "../remote-keys";
 import { useShellCommandModeOpen } from "../shell-command-mode";
 import { measureColumns, truncateLine } from "../shell-text";
 import { palette } from "../shell-theme";
 import type { LoadingShellState } from "../types";
 import {
-  buildTimeline,
   plainLanguages,
   plainQuality,
   plainSource,
@@ -28,6 +27,8 @@ import {
 import { StageArt, stageArtBeside } from "./stage-art";
 import { StageHead } from "./stage-head";
 import { StageButton, StageFact } from "./stage-parts";
+import { StageTimeline } from "./stage-timeline";
+import type { PlayerRemote } from "./use-player-remote";
 
 /** What the keys on this screen cannot do with the player in use. */
 function playerLimit(state: LoadingShellState): string | null {
@@ -35,62 +36,34 @@ function playerLimit(state: LoadingShellState): string | null {
   return player.observation === "detached" ? "Controls are in the player" : null;
 }
 
-const RUN_GLYPH = { played: "━", part: "━", rest: "─" } as const;
-
 /** Opened, but the player has not said where it is yet. One that never says is simply playing. */
 function isStarting({ currentPosition, duration, playerCapabilities }: LoadingShellState): boolean {
   if (playerCapabilities?.observation === "detached") return false;
   return currentPosition === undefined || duration === undefined || !(duration > 0);
 }
 
-function TimelineBar({
+function PlaybackLine({
   state,
+  remote,
   width,
 }: {
   readonly state: LoadingShellState;
+  readonly remote: PlayerRemote | undefined;
   readonly width: number;
 }) {
-  const { currentPosition, duration } = state;
   // A live stream has no end to measure against.
   if (state.videoMeta?.liveStatus === "live") return null;
-  if (currentPosition === undefined || duration === undefined || !(duration > 0)) {
-    if (!isStarting(state)) return null;
-    return <Text color={palette.textDim}>Waiting for the player</Text>;
+  const position = remote?.position ?? state.currentPosition;
+  if (position === undefined || state.duration === undefined || !(state.duration > 0)) {
+    return isStarting(state) ? <Text color={palette.textDim}>Waiting for the player</Text> : null;
   }
-  const left = `${formatTimestamp(Math.max(0, duration - currentPosition))} left`;
-  if (plainModeEnabled()) {
-    const share = Math.round((currentPosition / duration) * 100);
-    return <Text>{`${formatTimestamp(currentPosition)}, ${share}%, ${left}`}</Text>;
-  }
-  const line = buildTimeline({
-    position: currentPosition,
-    duration,
-    timing: state.skipTiming,
-    width,
-  });
-  const colors = {
-    played: palette.accent,
-    part: palette.muted,
-    rest: palette.lineStrong,
-  };
   return (
-    <Box flexDirection="column" flexShrink={0}>
-      <Box justifyContent="space-between" width={width}>
-        <Text bold color={palette.text}>
-          {formatTimestamp(currentPosition)}
-        </Text>
-        <Text color={palette.muted}>{left}</Text>
-      </Box>
-      <Text>
-        {line.runs.map((run, index) => (
-          // eslint-disable-next-line react/no-array-index-key -- runs are positional
-          <Text key={index} color={colors[run.kind]}>
-            {RUN_GLYPH[run.kind].repeat(run.columns)}
-          </Text>
-        ))}
-      </Text>
-      {line.labels && width >= 50 ? <Text color={palette.muted}>{line.labels}</Text> : null}
-    </Box>
+    <StageTimeline
+      state={state}
+      position={position}
+      width={width}
+      onGo={remote ? (to) => remote.move({ kind: "go", to }) : undefined}
+    />
   );
 }
 
@@ -104,6 +77,7 @@ export function StagePlaying({
   canSkip,
   diagnostics,
   onShare,
+  remote,
 }: {
   readonly state: LoadingShellState;
   readonly width: number;
@@ -115,8 +89,20 @@ export function StagePlaying({
   readonly canSkip: boolean;
   readonly diagnostics: readonly { readonly label: string; readonly value: string }[];
   readonly onShare?: () => void;
+  /** Absent when the player takes no orders. */
+  readonly remote?: PlayerRemote;
 }) {
   const covered = useShellCommandModeOpen();
+  const page = React.useRef<DOMElement | null>(null);
+  useMouseRegion(
+    page,
+    "playback:page",
+    {
+      onWheel: (direction) =>
+        remote?.move({ kind: "volume", by: direction === "up" ? VOLUME_STEP : -VOLUME_STEP }),
+    },
+    { active: remote !== undefined && !covered },
+  );
   const roomy = rows >= 22;
   // The title and its line are above the picture, the timeline is below it.
   const { textWidth: beside, ...picture } = stageArtBeside(art, width, rows - (roomy ? 9 : 7));
@@ -133,10 +119,29 @@ export function StagePlaying({
           ? "Starting"
           : "Playing";
   const shareLabel = onShare ? "Share" : "";
-  const statusWidth = measureColumns(status) + (shareLabel ? shareLabel.length + 3 : 0);
+  const statusWidth =
+    measureColumns(status) +
+    (shareLabel ? shareLabel.length + 3 : 0) +
+    (remote?.said ? measureColumns(remote.said) + 3 : 0);
+  const statusText = (
+    <Text
+      bold
+      color={
+        state.paused ? palette.text : state.bufferHealth === "buffering" ? palette.warn : palette.ok
+      }
+    >
+      {status}
+    </Text>
+  );
   const limit = playerLimit(state);
   return (
-    <Box flexDirection="column" flexGrow={1} justifyContent="space-between" overflow="hidden">
+    <Box
+      ref={page}
+      flexDirection="column"
+      flexGrow={1}
+      justifyContent="space-between"
+      overflow="hidden"
+    >
       <Box flexDirection="column" flexShrink={0}>
         <Box justifyContent="space-between" width={width}>
           <StageHead
@@ -146,15 +151,27 @@ export function StagePlaying({
             size={roomy ? 2 : 1}
           />
           <Box flexShrink={0} columnGap={3}>
+            {remote?.said ? (
+              <Text bold color={palette.text}>
+                {remote.said}
+              </Text>
+            ) : null}
             {onShare ? (
               <MouseTarget id="playback:share" lift active={!covered} onClick={onShare}>
                 <Text color={palette.muted}>{shareLabel}</Text>
               </MouseTarget>
             ) : null}
-            {trouble ? null : (
-              <Text bold color={state.bufferHealth === "buffering" ? palette.warn : palette.ok}>
-                {status}
-              </Text>
+            {trouble ? null : remote ? (
+              <MouseTarget
+                id="playback:pause"
+                lift
+                active={!covered}
+                onClick={() => remote.move({ kind: "pause" })}
+              >
+                {statusText}
+              </MouseTarget>
+            ) : (
+              statusText
             )}
           </Box>
         </Box>
@@ -178,6 +195,11 @@ export function StagePlaying({
               width={textWidth}
             />
             <StageFact label="Channel" value={state.videoMeta?.channelTitle} width={textWidth} />
+            <StageFact
+              label="Speed"
+              value={remote && remote.speed !== 1 ? `${remote.speed}×` : null}
+              width={textWidth}
+            />
             <StageFact
               label="Autoplay"
               value={
@@ -213,7 +235,7 @@ export function StagePlaying({
         ) : part ? (
           <StageButton keyLabel="b" press="b" label={`Skip ${part}`} />
         ) : null}
-        <TimelineBar state={state} width={width} />
+        <PlaybackLine state={state} remote={remote} width={width} />
       </Box>
     </Box>
   );

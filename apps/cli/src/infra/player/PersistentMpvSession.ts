@@ -65,6 +65,7 @@ import { mpvIpcFailureEvents } from "./mpv-ipc-failure-events";
 import type { MpvNetworkBackend } from "./mpv-network-backend";
 import { shouldEmitPlaybackProgress } from "./mpv-playback-kernel";
 import { needsMpvNetworkPreflight, type MpvUrlKind } from "./mpv-playback-url";
+import { moveMpv } from "./mpv-remote";
 import type { MpvRuntimeOptions } from "./mpv-runtime-options";
 import { resolveMpvRuntimeOptions } from "./mpv-runtime-probe";
 import {
@@ -341,9 +342,8 @@ export class PersistentMpvSession {
         const result = await this.ipcSession.send(["stop"], 1_000);
         if (!result.ok) this.mpv?.kill("SIGTERM");
       },
-      reloadSubtitles: async () => {
-        await this.reloadSubtitles();
-      },
+      reloadSubtitles: async () => await this.reloadSubtitles(),
+      move: async (move) => await moveMpv(this.ipcSession, move),
       selectSubtitle: async (selection) => await this.selectSubtitle(selection),
       attachSubtitles: async (attachment) => await this.attachSubtitles(attachment),
       skipCurrentSegment: async () => this.skipCurrentSegment(),

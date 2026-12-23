@@ -8,7 +8,7 @@ import type {
   KeyScope,
   PublicShortcutMetadata,
 } from "./keybinding-types";
-import { MPV_WINDOW_KEYBINDINGS } from "./mpv-window-keys";
+import { WHILE_PLAYING_KEYBINDINGS } from "./mpv-window-keys";
 
 /**
  * Single source of truth for raw key chords (Esc / arrows / Enter / `/` / `?`, the
@@ -425,7 +425,7 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
     group: "In the player",
     docs: { tier: "surface", order: 420 },
   },
-  ...MPV_WINDOW_KEYBINDINGS,
+  ...WHILE_PLAYING_KEYBINDINGS,
 
   // ── Post-play — terminal footer ──
   {

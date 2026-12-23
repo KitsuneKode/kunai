@@ -45,7 +45,9 @@ export type MouseRegionHandlers = {
    * The region keeps the drag until release, wherever the pointer goes, and a
    * press that became a drag is never also a click.
    */
-  readonly onDrag?: (over: string | null) => void;
+  readonly onDrag?: (over: string | null, event: MouseEvent) => void;
+  /** The pointer moved here with nothing held. */
+  readonly onPoint?: (event: MouseEvent) => void;
   /** The held button came up, or the dragged region left the screen. */
   readonly onDragEnd?: () => void;
 };
@@ -213,11 +215,12 @@ export class MouseDispatcher {
       if (event.button !== "left") this.endDrag();
       this.cancelPress();
       if (this.draggingId) {
-        this.regions.get(this.draggingId)?.handlers.onDrag?.(region?.id ?? null);
+        this.regions.get(this.draggingId)?.handlers.onDrag?.(region?.id ?? null, event);
         return true;
       }
       // No-button motion selects a preview target without activating it.
       this.hover(event.button === "none" && region?.handlers.onClick ? region.id : null);
+      if (event.button === "none") region?.handlers.onPoint?.(event);
       return region !== null;
     }
 

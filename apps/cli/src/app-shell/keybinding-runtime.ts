@@ -3,6 +3,7 @@ import type { LineEditorKey } from "@/app-shell/line-editor";
 import type { ShellInputCommand } from "./input-router";
 import { matchBinding, type KeyBinding, type KeyScope } from "./keybindings";
 import type { PlaybackShellInputEffect, PlaybackShellInputHandlers } from "./playback-shell-input";
+import { remoteMoveFor } from "./remote-keys";
 import type { PlaybackShellResult } from "./types";
 
 /**
@@ -88,8 +89,10 @@ export function resolvePlaybackBindingEffect(
       return handlers.onCommandAction ? { kind: "shell-action", action: "diagnostics" } : null;
     case "help":
       return handlers.onCommandAction ? { kind: "shell-action", action: "help" } : null;
-    default:
-      return null;
+    default: {
+      const move = remoteMoveFor(binding.id);
+      return move && input.isPlaying && handlers.onMove ? { kind: "move", move } : null;
+    }
   }
 }
 

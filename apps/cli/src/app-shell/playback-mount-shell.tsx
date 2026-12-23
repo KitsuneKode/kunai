@@ -54,6 +54,7 @@ import { fallbackCommandState } from "./shell-command-model";
 import { ShellFrame } from "./shell-frame";
 import { ResizeBlocker } from "./shell-primitives";
 import { APP_LABEL } from "./shell-theme";
+import type { SendMove } from "./stage/use-player-remote";
 import type {
   LoadingShellState,
   PlaybackRecommendationRailItem,
@@ -391,6 +392,12 @@ export function PlaybackRootContent(input: PlaybackRootContentInput) {
     });
   }, [favoriteTitle, input.container]);
 
+  const { playerControl } = input.container;
+  const sendMove = useCallback<SendMove>(
+    async (move) => (await playerControl.getActive()?.move?.(move)) ?? null,
+    [playerControl],
+  );
+
   return (
     <LoadingShell
       key={`playback-ep-${state.currentTitle?.id ?? "none"}:${state.currentEpisode?.season ?? 0}:${state.currentEpisode?.episode ?? 0}`}
@@ -407,6 +414,7 @@ export function PlaybackRootContent(input: PlaybackRootContentInput) {
       onPickEpisode={state.currentTitle?.type === "series" ? handlers.onPickEpisode : undefined}
       onReloadSubtitles={handlers.onReloadSubtitles}
       onSkipSegment={handlers.onSkipSegment}
+      onMove={sendMove}
       onToggleAutoplay={canToggleAutoplay ? handlers.onToggleAutoplay : undefined}
       onToggleAutoskip={handlers.onToggleAutoskip}
       onStopAfterCurrent={canStopAfterCurrent ? handlers.onStopAfterCurrent : undefined}

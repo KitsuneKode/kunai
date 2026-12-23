@@ -20,7 +20,8 @@ type LoadingFooterBindingId =
   | "player-quality"
   | "player-source"
   | "player-stop"
-  | "player-stop-after-current";
+  | "player-stop-after-current"
+  | "remote-pause";
 
 function footerActionFromBinding(
   id: LoadingFooterBindingId,
@@ -115,6 +116,13 @@ export function buildLoadingFooterActions(state: LoadingShellState): readonly Fo
     const player = state.playerCapabilities ?? MANAGED_MPV_CAPABILITIES;
     const reachable = player.observation !== "detached";
     return [
+      ...(reachable
+        ? [
+            footerActionFromBinding("remote-pause", undefined, bindings, {
+              label: state.paused ? "play" : "pause",
+            }),
+          ]
+        : []),
       ...(reachable && state.hasNextEpisode
         ? [footerActionFromBinding("player-next", "next", bindings, { primary: true })]
         : []),

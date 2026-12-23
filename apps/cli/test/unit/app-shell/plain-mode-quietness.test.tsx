@@ -47,6 +47,7 @@ const FUNCTIONAL_OR_MOTION_TIMERS: ReadonlyMap<string, string> = new Map([
   ["apps/cli/src/app-shell/sixel-overlay.ts", "flush a queued sixel paint"],
   ["apps/cli/src/app-shell/stats-shell.tsx", "takes a short note away again"],
   ["apps/cli/src/app-shell/stage/stage-backdrop.tsx", "waits for a resize to stop"],
+  ["apps/cli/src/app-shell/stage/use-player-remote.ts", "gives up on a jump the player never made"],
   ["apps/cli/src/app-shell/stage/player-missing.tsx", "looks for an installed player"],
   ["apps/cli/src/app-shell/use-poster-preview.ts", "poster fetch debounce"],
   ["apps/cli/src/app-shell/use-viewport-policy.ts", "debounce terminal resize"],

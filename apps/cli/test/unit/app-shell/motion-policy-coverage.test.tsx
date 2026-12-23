@@ -65,6 +65,10 @@ const NON_ANIMATION_INTERVAL_FILES: ReadonlyMap<string, string> = new Map([
     "poster fetch debounce and delayed spinner arm, not a glyph frame loop",
   ],
   [
+    "apps/cli/src/app-shell/stage/use-player-remote.ts",
+    "gives up on a jump the player never made, not a frame animation",
+  ],
+  [
     "apps/cli/src/app-shell/stats-shell.tsx",
     'takes a "copied" note away again, not a frame animation',
   ],
