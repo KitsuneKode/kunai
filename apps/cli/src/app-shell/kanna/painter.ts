@@ -50,7 +50,7 @@ export type KannaPainter = {
   readonly hide: () => void;
   /** Load what she will need soon, one at a time. */
   readonly warm: (actions: readonly KannaAction[], facing: 1 | -1) => Promise<void>;
-  /** The terminal has dropped every picture. */
+  /** The terminal has dropped every picture, or may have. */
   readonly forget: () => void;
   readonly release: () => void;
   readonly held: () => number;
@@ -188,6 +188,8 @@ export function createKannaPainter(host: KannaPainterHost): KannaPainter {
     },
     forget() {
       round++;
+      // A cleared screen keeps them in some terminals, and the old one would stay up.
+      for (const id of strips.values()) drop(id);
       strips.clear();
       shown = null;
       paint();

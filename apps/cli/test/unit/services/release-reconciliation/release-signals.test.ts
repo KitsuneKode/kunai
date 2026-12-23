@@ -55,9 +55,10 @@ function notices(
   patch: Partial<ReleaseProgressProjection>,
   row: HistoryProgress = watched,
   muted: readonly string[] = [],
+  started: readonly string[] = [],
 ) {
   return deriveNotifications({
-    signals: releaseSignals(projection(patch), row),
+    signals: releaseSignals(projection(patch), row, ({ id }) => started.includes(id)),
     mutedTitleIds: new Set(muted),
     now: AFTER,
   });
@@ -136,7 +137,7 @@ describe("a new season", () => {
     expect(later[0]?.dedupKey).toBe(told[0]!.dedupKey);
   });
 
-  test("an anime sequel opens under its own name, and muting the first silences it", () => {
+  test("an anime sequel opens under its own name, and muting either one silences it", () => {
     const sequel = {
       source: "anilist",
       mediaKind: "anime",
@@ -150,6 +151,9 @@ describe("a new season", () => {
       },
     ]);
     expect(notices(sequel, watched, ["1396"])).toEqual([]);
+    expect(notices(sequel, watched, ["anilist:77"])).toEqual([]);
+    // They found it themselves.
+    expect(notices(sequel, watched, [], ["anilist:77"])).toEqual([]);
   });
 
   test.each([

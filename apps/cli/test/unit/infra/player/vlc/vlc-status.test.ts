@@ -21,7 +21,7 @@ const HEALTHY = {
   information: {
     category: {
       "Stream 0": { Type: "Video", Codec: "H264 - MPEG-4 AVC (part 10) (avc1)" },
-      "Stream 1": { Type: "Audio", Codec: "MPEG AAC Audio (mp4a)" },
+      "Stream 1": { Type: "Audio", Codec: "MPEG AAC Audio (mp4a)", Sample_rate: "44100 Hz" },
       meta: { filename: "av.mp4" },
     },
   },
@@ -68,6 +68,33 @@ describe("parseVlcStatus", () => {
     });
     expect(status?.subtitleTrackIds).toEqual([3, 12]);
     expect(status?.rate).toBe(1.5);
+  });
+
+  // VLC translates its labels. All of these were read from VLC 3.0.24.
+  test.each([
+    ["Stream", "Typ", "Untertitel", "Codec", "Videoauflösung"],
+    ["Flux", "Type_", "Sous-titres ", "Codec_", "Résolution_vidéo"],
+    ["ストリーム", "タイプ", "字幕", "コーデック", "ビデオ解像度"],
+  ])("%s streams are told apart in VLC's own language", (stream, type, subtitle, codec, size) => {
+    const status = parseVlcStatus({
+      ...HEALTHY,
+      information: {
+        category: {
+          [`${stream} 0`]: { [codec]: "H264 - MPEG-4 AVC (part 10) (avc1)", [size]: "320x180" },
+          [`${stream} 1`]: { [codec]: "MPEG AAC Audio (mp4a)", x: "44100 Hz" },
+          [`${stream} 3`]: { [codec]: "Text subtitles with various tags (subt)", [type]: subtitle },
+          meta: { filename: "2024.mp4", title: "t" },
+        },
+      },
+    });
+    expect(status?.video).toEqual({ codec: "H264 - MPEG-4 AVC (part 10) (avc1)" });
+    expect(status?.subtitleTrackIds).toEqual([3]);
+  });
+
+  test("a label that starts with the number is read too", () => {
+    const category = { "2. adatfolyam": { Típus: "Felirat", Kodek: "Text subtitles (subt)" } };
+    const status = parseVlcStatus({ ...HEALTHY, information: { category } });
+    expect(status?.subtitleTrackIds).toEqual([2]);
   });
 
   test("anything that is not a VLC status is rejected", () => {

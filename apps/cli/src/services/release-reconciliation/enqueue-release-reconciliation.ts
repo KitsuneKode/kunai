@@ -10,6 +10,7 @@ import type {
   HistoryRepository,
   ReleaseProgressProjection,
 } from "@kunai/storage";
+import type { TitleIdentity } from "@kunai/types";
 
 import {
   isFollowedOnly,
@@ -80,6 +81,7 @@ export function collectReleaseReconciliationRows(container: {
 export function releaseSignals(
   projection: ReleaseProgressProjection,
   row: HistoryProgress | undefined,
+  hasStarted: (title: Pick<TitleIdentity, "id" | "kind" | "externalIds">) => boolean,
 ): readonly NotificationSignal[] {
   const catalogSource =
     projection.source === "anilist" || projection.source === "tmdb" ? projection.source : undefined;
@@ -117,15 +119,17 @@ export function releaseSignals(
   const { mediaId, season, title } = projection.newSeason ?? {};
   // AniList lists a sequel as its own title, so the notice opens that one.
   if (mediaId === undefined) return [{ ...base, type: "new-season", season }];
-  if (!title) return [];
+  const titleId = `anilist:${mediaId}`;
+  const externalIds = { anilistId: String(mediaId) };
+  if (!title || hasStarted({ id: titleId, kind: projection.mediaKind, externalIds })) return [];
   return [
     {
       ...base,
       type: "new-season",
-      titleId: `anilist:${mediaId}`,
+      titleId,
       followsTitleId: projection.titleId,
       title,
-      externalIds: { anilistId: String(mediaId) },
+      externalIds,
     },
   ];
 }
@@ -205,7 +209,11 @@ export function enqueueReleaseReconciliation(
         const historyByTitle = new Map(rows.map((row) => [row.titleId, row] as const));
         const projections = container.releaseProgressCache.getByTitleIds(reconciledTitleIds);
         const newEpisodeSignals = [...projections.values()].flatMap((projection) =>
-          releaseSignals(projection, historyByTitle.get(projection.titleId)),
+          releaseSignals(
+            projection,
+            historyByTitle.get(projection.titleId),
+            (title) => container.historyRepository.getLatestForTitleIdentity(title) !== undefined,
+          ),
         );
         if (newEpisodeSignals.length > 0) {
           container.notificationService.recordSignals(newEpisodeSignals);

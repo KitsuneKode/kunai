@@ -105,7 +105,7 @@ function status(input: {
         input.video === false
           ? { "Stream 0": { Type: "Audio", Codec: "AAC" } }
           : {
-              "Stream 0": { Type: "Video", Codec: "H264" },
+              "Stream 0": { Type: "Video", Codec: "H264 - MPEG-4 AVC (part 10) (avc1)" },
               "Stream 1": { Type: "Audio", Codec: "AAC" },
             },
     },
@@ -209,7 +209,10 @@ describe("VlcPlayerService", () => {
     expect(types(h.events)).not.toContain("playback-started");
     expect(types(h.events)).not.toContain("playback-progress");
     expect(h.events).toContainEqual(
-      expect.objectContaining({ type: "video-not-decoding", codec: "H264" }),
+      expect.objectContaining({
+        type: "video-not-decoding",
+        codec: expect.stringContaining("avc1"),
+      }),
     );
   });
 

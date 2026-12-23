@@ -204,7 +204,8 @@ function deriveNotice(
       };
     case "new-season":
       if (input.flags?.newEpisodeProjection === false) return null;
-      if (input.mutedTitleIds.has(signal.followsTitleId ?? signal.titleId)) return null;
+      if (input.mutedTitleIds.has(signal.titleId)) return null;
+      if (signal.followsTitleId && input.mutedTitleIds.has(signal.followsTitleId)) return null;
       return {
         dedupKey: `new-season:${signal.titleId}:${signal.season ?? "-"}`,
         kind: "new-episode",

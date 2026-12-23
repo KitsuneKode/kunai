@@ -9,15 +9,13 @@ import { walkCatalogSources, type CatalogSource } from "@/services/catalog/catal
 import type { CatalogSeriesReleaseProgress } from "@/services/catalog/release-progress";
 import { fetchTmdbJsonCached } from "@/services/catalog/tmdb-proxy";
 import {
-  summarizeTmdbSeasonEpisodes as summarizeTmdbSeasonEpisodesImpl,
+  summarizeTmdbSeasonEpisodes,
   type TmdbSeasonAiring,
 } from "@/services/catalog/tmdb-release";
 import { loadTvmazeAiringToday } from "@/services/catalog/tvmaze-schedule";
-import type { ReleaseNewSeason } from "@kunai/types";
-import type { JsonValue } from "@kunai/types";
+import type { JsonValue, ReleaseNewSeason } from "@kunai/types";
 
-export type { TmdbSeasonAiring };
-export const summarizeTmdbSeasonEpisodes = summarizeTmdbSeasonEpisodesImpl;
+export { summarizeTmdbSeasonEpisodes, type TmdbSeasonAiring };
 const NEXT_RELEASE_TTL_MS = 2 * 60 * 60 * 1000;
 const RELEASING_TODAY_TTL_MS = 30 * 60 * 1000;
 const HISTORICAL_RELEASE_TTL_MS = 24 * 60 * 60 * 1000;
@@ -519,7 +517,9 @@ const defaultCatalogScheduleLoaders: CatalogScheduleLoaders = {
 };
 
 function loadAniListProgress(titleIds: readonly string[], signal?: AbortSignal) {
-  return loadAniListReleaseProgressBatch(postAniListGraphql, titleIds, signal);
+  return loadAniListReleaseProgressBatch(postAniListGraphql, titleIds, signal).catch((error) => {
+    throw normalizeCatalogError(error);
+  });
 }
 
 async function loadAniListNextRelease(

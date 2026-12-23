@@ -8,9 +8,9 @@ import { scrubbedChildEnv } from "@/infra/os/child-env";
 import type { LocalPlaybackSource } from "@/services/offline/local-playback-source";
 import { materializeDeferredMediaDocument } from "@/services/playback/deferred-media-materializer";
 import {
-  checkStreamPreflight,
   checkStremioPlaybackPreflight,
   isStremioPlayback,
+  streamStillAnswers,
 } from "@/services/playback/stream-health-check";
 import { isJsonString, type JsonValue } from "@kunai/types";
 
@@ -157,13 +157,10 @@ export const defaultVlcRuntime: VlcRuntime = {
   setTimeout: (callback, ms) => setTimeout(callback, ms),
   clearTimeout: (handle) => clearTimeout(handle),
   now: () => Date.now(),
-  // No answer in time is no proof. VLC stops when it is refused, and waits otherwise.
-  streamAnswers: async ({ url, headers }) =>
-    (await checkStreamPreflight(url, headers, STREAM_ANSWERS_TIMEOUT_MS)).status !== "unreachable",
+  streamAnswers: streamStillAnswers,
 };
 
 const POLL_INTERVAL_MS = 500;
-const STREAM_ANSWERS_TIMEOUT_MS = 3_000;
 /** VLC lists a subtitle file shortly after it is told to load it. */
 const SUBTITLE_LOAD_POLL_MS = 200;
 const SUBTITLE_LOAD_POLLS = 10;
@@ -574,7 +571,10 @@ export class VlcPlayerService implements PlayerService {
       const kind = url === options.localPlaybackSource?.subtitlePath ? "local" : "remote";
       const path = await resolvePlayerSubtitle(url, kind, subtitleFiles, options.abortSignal);
       if (!path || ended) return null;
-      const before = new Set((await readStatus())?.subtitleTrackIds);
+      const listed = (await readStatus()) ?? lastOpen;
+      // Not knowing what was there, a track the file came with would pass for the new one.
+      if (!listed) return null;
+      const before = new Set(listed.subtitleTrackIds);
       await command(`command=addsubtitle&val=${encodeURIComponent(path)}`);
       for (let tries = 0; tries < SUBTITLE_LOAD_POLLS; tries += 1) {
         if (ended) return null;

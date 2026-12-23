@@ -340,7 +340,9 @@ export class SixelOverlayManager {
       }
       for (const image of replaced) this.deleteKittyOverlay(image, true);
       // What a moved picture left behind sits on rows the next frame would skip.
-      if (moved) this.repaintFrame?.();
+      // Not now: Ink may still be writing the frame that moved it, and would
+      // take the older one for the last.
+      if (moved) runtime.schedule(() => this.repaintFrame?.());
     } catch (error) {
       debugImage(`sixel overlay failed: ${error instanceof Error ? error.message : String(error)}`);
     } finally {

@@ -197,9 +197,13 @@ test("a picture that moved asks for the rows it left to be drawn again", async (
   await turn();
   expect(redrawn).toBe(0);
   y = 3;
+  const later: (() => void)[] = [];
+  overlayTesting.runtime.schedule = (run) => void later.push(run);
   manager.afterInkRender();
-  await turn();
-  await turn();
-  expect(redrawn).toBe(1);
+  later.shift()?.();
   expect(written.at(-1)).toContain("\x1b[4;3H");
+  // The picture can move while Ink writes the frame, which must end first.
+  expect(redrawn).toBe(0);
+  later.shift()?.();
+  expect(redrawn).toBe(1);
 });

@@ -22,6 +22,14 @@ export type VlcStatus = {
   readonly subtitleTrackIds: readonly number[];
 };
 
+// VLC translates every label it reports ("Stream 0" is "0. adatfolyam" in
+// Hungarian), and most values. These read the same in every language.
+const STREAM_NUMBER = /^\D*(\d+)\D*$/;
+const CODEC = /\(.{4}\)$/;
+const VIDEO = /^(?:Video|\d+x\d+|.*\((?:avc1|h26[45]|hevc|hvc1|hev1|vp[089]\d|av01|mp[4g]v)\))$/i;
+/** A sample rate, a bit rate: a subtitle has nothing to measure. */
+const MEASURED = /^\d/;
+
 /** Parse VLC's status JSON; null when it is not a VLC status document. */
 export function parseVlcStatus<T>(json: T): VlcStatus | null {
   if (!isJsonObject(json) || !isJsonString(json.state)) return null;
@@ -40,12 +48,14 @@ export function parseVlcStatus<T>(json: T): VlcStatus | null {
   const category = information && isJsonObject(information.category) ? information.category : null;
   if (category) {
     for (const [key, value] of Object.entries(category)) {
-      if (!key.startsWith("Stream") || !isJsonObject(value)) continue;
-      if (value.Type === "Subtitle") {
-        const id = Number.parseInt(key.slice("Stream".length), 10);
-        if (Number.isInteger(id)) subtitleTrackIds.push(id);
-      } else if (value.Type === "Video") {
-        video ??= isJsonString(value.Codec) ? { codec: value.Codec } : {};
+      const id = STREAM_NUMBER.exec(key)?.[1];
+      if (id === undefined || !isJsonObject(value)) continue;
+      const facts = Object.values(value).filter(isJsonString);
+      if (facts.some((fact) => VIDEO.test(fact))) {
+        const codec = facts.find((fact) => CODEC.test(fact));
+        video ??= codec ? { codec } : {};
+      } else if (!facts.some((fact) => MEASURED.test(fact))) {
+        subtitleTrackIds.push(Number(id));
       }
     }
   }

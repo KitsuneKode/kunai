@@ -218,6 +218,19 @@ describe("Kanna in the terminal", () => {
     expect(terminal.images.size).toBe(0);
   });
 
+  test("a screen redrawn by hand leaves one of her, even if the terminal kept them", async () => {
+    const terminal = new Terminal();
+    const kanna = await arrived(terminal);
+    const before = [...terminal.images];
+    expect(before.length).toBeGreaterThan(0);
+    kanna.wiped();
+    await terminal.run(3000);
+    expect(terminal.placed.size).toBe(1);
+    expect(before.filter((id) => terminal.images.has(id))).toEqual([]);
+    kanna.stop();
+    expect(terminal.images.size).toBe(0);
+  });
+
   test("with less motion she sits in one place and never moves", async () => {
     const terminal = new Terminal();
     const kanna = await arrived(terminal, true);

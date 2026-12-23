@@ -1,5 +1,6 @@
 import type { JsonValue, ReleaseNewSeason } from "@kunai/types";
 
+import { AniListRequestError } from "./anilist-client";
 import type { CatalogSeriesReleaseProgress } from "./release-progress";
 
 type PostAniList = <T>(
@@ -24,6 +25,17 @@ type AniListAiredEpisode = {
   readonly airingAt?: number | null;
 };
 
+type AniListAired = {
+  readonly aired?: { readonly airingSchedules?: readonly AniListAiredEpisode[] } | null;
+};
+
+const PAGE_SIZE = 50;
+// The newest episodes across every title. A title's own `airingSchedule` lists
+// the oldest first and cannot be sorted.
+const AIRED = `aired:Page(perPage:${PAGE_SIZE}){airingSchedules(mediaId_in:$ids,notYetAired:false,sort:TIME_DESC){mediaId episode airingAt}}`;
+/** Long-running shows can fill a page by themselves. Each further one asks only for the rest. */
+const MORE_AIRED_PAGES = 2;
+
 /** The newest and next episode of each anime, and the season after it. */
 export async function loadAniListReleaseProgressBatch(
   post: PostAniList,
@@ -32,22 +44,39 @@ export async function loadAniListReleaseProgressBatch(
 ): Promise<ReadonlyMap<string, CatalogSeriesReleaseProgress | null>> {
   const ids = titleIds.map(Number).filter(Number.isFinite);
   if (ids.length === 0) return new Map();
-  // `aired` is the newest episodes across every title. A title's own
-  // `airingSchedule` lists the oldest first and cannot be sorted.
-  const query = `query($ids:[Int]){Page(perPage:50){media(id_in:$ids,type:ANIME){id episodes status nextAiringEpisode{airingAt episode} relations{edges{relationType node{id type status episodes title{romaji english} startDate{year month day} nextAiringEpisode{episode airingAt}}}}}} aired:Page(perPage:50){airingSchedules(mediaId_in:$ids,notYetAired:false,sort:TIME_DESC){mediaId episode airingAt}}}`;
+  const query = `query($ids:[Int]){Page(perPage:${PAGE_SIZE}){media(id_in:$ids,type:ANIME){id episodes status nextAiringEpisode{airingAt episode} relations{edges{relationType node{id type status episodes title{romaji english} startDate{year month day} nextAiringEpisode{episode airingAt}}}}}} ${AIRED}}`;
   const data = await post<{
-    readonly data?: {
-      readonly Page?: { readonly media?: readonly AniListReleaseMedia[] } | null;
-      readonly aired?: { readonly airingSchedules?: readonly AniListAiredEpisode[] } | null;
-    };
+    readonly data?:
+      | (AniListAired & {
+          readonly Page?: { readonly media?: readonly AniListReleaseMedia[] } | null;
+        })
+      | null;
   }>({ query, variables: { ids } }, signal);
 
+  const answer = data?.data;
+  // AniList reports its own trouble inside a 200. Kept as an answer, that would
+  // read as "nothing new" until it expires.
+  if (!answer?.Page) {
+    throw new AniListRequestError("unreadable", "AniList answered without the titles");
+  }
+
   const newestAired = new Map<number, AniListAiredEpisode>();
-  for (const entry of data?.data?.aired?.airingSchedules ?? []) {
-    if (entry.mediaId && !newestAired.has(entry.mediaId)) newestAired.set(entry.mediaId, entry);
+  let page: AniListAired | null | undefined = answer;
+  for (let more = 0; ; more += 1) {
+    const entries: readonly AniListAiredEpisode[] = page?.aired?.airingSchedules ?? [];
+    for (const entry of entries) {
+      if (entry.mediaId && !newestAired.has(entry.mediaId)) newestAired.set(entry.mediaId, entry);
+    }
+    const missing = ids.filter((id) => !newestAired.has(id));
+    if (entries.length < PAGE_SIZE || missing.length === 0 || more === MORE_AIRED_PAGES) break;
+    const next = await post<{ readonly data?: AniListAired | null }>(
+      { query: `query($ids:[Int]){${AIRED}}`, variables: { ids: missing } },
+      signal,
+    );
+    page = next?.data;
   }
   const progress = new Map<string, CatalogSeriesReleaseProgress | null>();
-  for (const media of data?.data?.Page?.media ?? []) {
+  for (const media of answer.Page.media ?? []) {
     if (!media?.id) continue;
     progress.set(String(media.id), aniListReleaseProgress(media, newestAired.get(media.id)));
   }
