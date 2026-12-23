@@ -15,21 +15,10 @@ export type KittyPlacementSlot =
   | "home-poster-5"
   | "home-poster-6"
   | "home-poster-7"
-  | "download-manager-preview"
-  | "postplay-hero"
-  | "postplay-rail"
-  | "postplay-prev"
-  | "postplay-next"
   | "postplay-discovery-0"
   | "postplay-discovery-1"
   | "postplay-discovery-2"
-  | "playing-rail"
-  | "playing-next"
   | "overlay-picker"
-  | "details-primary"
-  | "details-secondary"
-  | "details-sheet"
-  | "generic"
   // One companion, one slot. `CompanionHost` is the only thing that draws one,
   // so concurrent owners — which is what made setup's two pets erase
   // each other — are not expressible any more.

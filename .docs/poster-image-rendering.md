@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-23"
+lastReviewed: "2026-12-23T13:14:11Z"
 ---
 
 # Poster and terminal image output
@@ -15,7 +15,7 @@ Use this doc when changing terminal poster previews, capability detection, the s
 | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `apps/cli/src/image/`                                | Shared subsystem: capability detection (`detectImageCapability()`), the `Bun.Image` preparation seam (`native-image.ts`), and the PNG bridge (`decode.ts`). The old `convert.ts` ImageMagick path and the runtime `jpeg-js` decoder were removed. Ink shell renders from prepared posters in `app-shell/poster-renderer.ts` |
 | `apps/cli/src/app-shell/poster-renderer.ts`          | App-shell rendering: plans one renderer, then draws a `PreparedPoster` — Kitty graphics, iTerm2 inline images, measured Sixel overlays, or half-block text; returns `PosterResult` (`kitty`, `sixel`, `text`, or `none`)                                                                                                    |
-| `apps/cli/src/app-shell/kitty-placement-registry.ts` | Named Kitty slots (`postplay-hero`, `postplay-rail`, `postplay-prev`, `postplay-next`, discovery 0–2, `playing-next`, `companion`, …); per-slot delete so siblings coexist                                                                                                                                                  |
+| `apps/cli/src/app-shell/kitty-placement-registry.ts` | Named Kitty slots (`stage-art`, `browse-preview`, `home-poster-0` to `7`, `postplay-discovery-0` to `2`, `overlay-picker`, `companion`); per-slot delete so siblings coexist                                                                                                                                                |
 | `apps/cli/src/app-shell/image-pane.ts`               | Fetches TMDB/remote bytes or local thumbnail bytes, calls `renderPoster`, LRU cache keyed by URL/path + dimensions + **renderer id** (+ named placement slot for Kitty/Sixel)                                                                                                                                               |
 | `apps/cli/src/app-shell/poster-source-cache.ts`      | Resolves TMDB poster paths, absolute remote URLs, and local `file://` / absolute thumbnail paths without confusing local files for TMDB paths                                                                                                                                                                               |
 | `apps/cli/src/ui.ts`                                 | `checkDeps()` snapshot: `image` capability plus playback tools; posters contribute no dependency                                                                                                                                                                                                                            |
@@ -242,7 +242,7 @@ For the post-play flow, smoke locally in Ghostty or Kitty:
 
 1. `KUNAI_IMAGE_DEBUG=1 bun run dev` — confirm capability line shows `kitty-native`.
 2. Play any title with a poster, finish playback → post-play wide (≥120 cols).
-3. Expect: next-up hero art, rail primary, prev/next episode stills, **and** up to 3 discovery thumbs visible together (no blank slots racing).
+3. Expect: the title's wide artwork **and** up to 3 discovery posters visible together (no blank slots racing).
 4. Change selection / leave post-play — no ghost images left on the browse screen.
 5. Confirm the same flow on a machine without poster helper binaries; JPEG and
    WebP preparation must remain in-process and invalid artwork must degrade to

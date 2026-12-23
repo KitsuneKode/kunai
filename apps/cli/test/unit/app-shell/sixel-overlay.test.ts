@@ -71,7 +71,7 @@ describe("sixel overlay placement", () => {
     const manager = new SixelOverlayManager();
     const overlay = { rect: { x: 1, y: 2, width: 3, height: 4 }, sixel: "pixels" };
 
-    manager.register("playing-rail", overlay);
+    manager.register("stage-art", overlay);
     await nextTurn();
     manager.afterInkRender();
     await nextTurn();
@@ -92,7 +92,7 @@ describe("sixel overlay placement", () => {
       repaintAfterInkRender: false,
     };
 
-    manager.register("playing-rail", overlay);
+    manager.register("stage-art", overlay);
     await nextTurn();
     manager.afterInkRender();
     await nextTurn();
@@ -109,10 +109,10 @@ describe("sixel overlay placement", () => {
     const manager = new SixelOverlayManager();
     const overlay = { rect: { x: 1, y: 2, width: 3, height: 4 }, sixel: "pixels" };
 
-    manager.commit("playing-rail", overlay);
+    manager.commit("stage-art", overlay);
     await nextTurn();
     writes.length = 0;
-    manager.commit("playing-rail", overlay);
+    manager.commit("stage-art", overlay);
     await nextTurn();
 
     expect(writes).toHaveLength(1);
@@ -234,15 +234,15 @@ describe("sixel overlay placement", () => {
     const rect = { x: 1, y: 2, width: 3, height: 4 };
 
     // Loading rail and post-play mount the same slotted id in turn.
-    manager.register("playing-rail", { rect, sixel: "pixels", owner: "mount-1" });
+    manager.register("stage-art", { rect, sixel: "pixels", owner: "mount-1" });
     await nextTurn();
-    manager.register("playing-rail", { rect, sixel: "pixels", owner: "mount-2" });
+    manager.register("stage-art", { rect, sixel: "pixels", owner: "mount-2" });
     await nextTurn();
     writes.length = 0;
 
     // The first mount unmounts: the survivor's registration must stand, so
     // the next Ink frame still repaints it instead of going dark.
-    manager.unregister("playing-rail", "mount-1");
+    manager.unregister("stage-art", "mount-1");
     manager.afterInkRender();
     await nextTurn();
 
@@ -250,7 +250,7 @@ describe("sixel overlay placement", () => {
     expect(writes[0]).toContain("pixels");
 
     // The owner itself can still release.
-    manager.unregister("playing-rail", "mount-2");
+    manager.unregister("stage-art", "mount-2");
     await nextTurn();
     writes.length = 0;
     manager.afterInkRender();
