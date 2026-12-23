@@ -15,6 +15,7 @@ import { measureColumns, sanitizeTerminalText, truncateLine, wrapText } from "..
 import { contentTintColor, palette } from "../shell-theme";
 import { PosterOutput } from "../SixelPosterPane";
 import type { BrowseShellOption } from "../types";
+import { supportsStageBackdrop } from "./stage-backdrop";
 import { useStageState } from "./stage-store";
 import { StageTitle } from "./stage-title";
 
@@ -188,7 +189,9 @@ export function StageResults<T>({
   const below = total - first - options.length;
   const plain = plainModeEnabled();
   // Over a picture the words sit at its foot; on a flat ground they start level with the list.
+  // A picture on its way counts, or the words would jump down when it lands.
   const { picture } = useStageState();
+  const atFoot = picture || (supportsStageBackdrop() && Boolean(selected?.previewImageUrl));
   const more = [first > 0 ? `${first} above` : "", below > 0 ? `${below} more` : ""]
     .filter(Boolean)
     .join(", ");
@@ -228,7 +231,7 @@ export function StageResults<T>({
         <Box
           flexDirection="column"
           width={sideWidth}
-          justifyContent={picture ? "flex-end" : "flex-start"}
+          justifyContent={atFoot ? "flex-end" : "flex-start"}
           flexShrink={0}
         >
           {poster && poster.kind !== "none" ? (
