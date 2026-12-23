@@ -2,6 +2,8 @@
 //
 // Centralized state management with transition logging.
 
+import { isDeepStrictEqual } from "node:util";
+
 import type { Logger } from "@/infra/logger/Logger";
 
 import type { SessionState, StateTransition } from "./SessionState";
@@ -29,43 +31,6 @@ export interface SessionStateManager {
 
 export interface SessionStateManagerDeps {
   logger: Logger;
-}
-
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
-  const prototype = Object.getPrototypeOf(value);
-  return prototype === Object.prototype || prototype === null;
-}
-
-function definedKeys(value: Record<string, unknown>): string[] {
-  return Object.keys(value).filter((key) => value[key] !== undefined);
-}
-
-function equalSessionValue(left: unknown, right: unknown): boolean {
-  if (Object.is(left, right)) return true;
-  if (Array.isArray(left) || Array.isArray(right)) {
-    return (
-      Array.isArray(left) &&
-      Array.isArray(right) &&
-      left.length === right.length &&
-      left.every((value, index) => equalSessionValue(value, right[index]))
-    );
-  }
-  if (!isPlainRecord(left) || !isPlainRecord(right)) return false;
-  const leftKeys = definedKeys(left);
-  const rightKeys = definedKeys(right);
-  return (
-    leftKeys.length === rightKeys.length &&
-    leftKeys.every((key) => key in right && equalSessionValue(left[key], right[key]))
-  );
-}
-
-function equivalentSessionState(left: SessionState, right: SessionState): boolean {
-  if (Object.is(left, right)) return true;
-  const leftKeys = Object.keys(left) as (keyof SessionState)[];
-  const rightKeys = Object.keys(right) as (keyof SessionState)[];
-  if (leftKeys.length !== rightKeys.length) return false;
-  return leftKeys.every((key) => equalSessionValue(left[key], right[key]));
 }
 
 export class SessionStateManagerImpl implements SessionStateManager {
@@ -113,7 +78,7 @@ export class SessionStateManagerImpl implements SessionStateManager {
   dispatch(transition: StateTransition): void {
     const prevState = this.state;
     const nextState = reduceState(prevState, transition);
-    if (equivalentSessionState(prevState, nextState)) {
+    if (isDeepStrictEqual(prevState, nextState)) {
       this.state = prevState;
       return;
     }
