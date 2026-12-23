@@ -3,9 +3,8 @@ import type { ProviderResolveInput, ProviderRuntimeContext } from "@kunai/types"
 
 import { resolveTmdbCatalogId } from "../shared/catalog-id";
 import {
+  describeHlsPlaylist,
   hlsResolutionQualityClass,
-  parseHlsMasterMaxHeight,
-  parseHlsMasterRenditions,
   qualityLabelForClass,
 } from "../shared/hls-ladder";
 import {
@@ -13,10 +12,7 @@ import {
   type MultiSourceResolvePayload,
   type MultiSourceSubtitleInput,
 } from "../shared/multi-source-resolver";
-import {
-  createDirectProviderResponseFetch,
-  createProviderJsonFetch,
-} from "../shared/provider-json-fetch";
+import { createProviderJsonFetch } from "../shared/provider-json-fetch";
 import { normalizeIsoLanguageCode, normalizeIsoLanguageList } from "../shared/subtitle-helpers";
 import { CHROME_137_USER_AGENT } from "../shared/user-agent";
 import { PUNKFLIX_PROVIDER_ID, punkflixManifest } from "./manifest";
@@ -38,7 +34,6 @@ const fetchPunkflixJson = createProviderJsonFetch({
   userAgent: CHROME_137_USER_AGENT,
   timeoutMs: 12_000,
 });
-const getText = createDirectProviderResponseFetch(PUNKFLIX_PROVIDER_ID, "PunkFlix", 8_000);
 
 interface PunkflixAudioRow {
   readonly language?: string;
@@ -90,13 +85,15 @@ function buildStreamUrl(input: ProviderResolveInput, tmdbId: number): string | u
   return `${PUNKFLIX_API_ORIGIN}/tv/${tmdbId}/${season}/${episode}.json`;
 }
 
-/** The API states the original's size; the playlist states what it serves. The larger one wins. */
+/** What the playlist serves, or the size the API states for the original when it does not say. */
 export function qualityFromPunkflixResolution(
   resolution: string | undefined,
   masterClass: number | undefined,
 ): string | undefined {
-  const stated = resolution ? hlsResolutionQualityClass(`RESOLUTION=${resolution.trim()}`) : 0;
-  return qualityLabelForClass(Math.max(stated ?? 0, masterClass ?? 0));
+  const stated = resolution
+    ? hlsResolutionQualityClass(`RESOLUTION=${resolution.trim()}`)
+    : undefined;
+  return qualityLabelForClass(masterClass ?? stated);
 }
 
 function collectAudioLanguages(
@@ -130,22 +127,15 @@ async function fetchPayload(
   const hlsUrl = safeHttpsUrl(data.stream?.hls ?? data.stream?.original);
   if (!hlsUrl) return null;
 
-  let maxHeight: number | undefined;
-  let masterAudio: readonly string[] = [];
-  try {
-    const masterText = await (
-      await getText(context, hlsUrl, "master", {
-        headers: { ...PLAYBACK_HEADERS, Accept: "application/vnd.apple.mpegurl,*/*" },
-      })
-    ).text();
-    maxHeight = parseHlsMasterMaxHeight(masterText);
-    masterAudio = parseHlsMasterRenditions(masterText, hlsUrl).audioLanguages;
-  } catch {
-    // Let the shared resolve gate classify reachability on the master URL itself.
-  }
-
-  const qualityHint = qualityFromPunkflixResolution(data.quality?.resolution, maxHeight);
-  const audioLanguages = collectAudioLanguages(data.audio, masterAudio);
+  const playlist = await describeHlsPlaylist(context, hlsUrl, {
+    timeoutMs: 8_000,
+    headers: { ...PLAYBACK_HEADERS, Accept: "application/vnd.apple.mpegurl,*/*" },
+  });
+  const qualityHint = qualityFromPunkflixResolution(
+    data.quality?.resolution,
+    playlist.qualityClass,
+  );
+  const audioLanguages = collectAudioLanguages(data.audio, playlist.audioLanguages);
 
   const subtitles: MultiSourceSubtitleInput[] = [];
   for (const sub of data.subtitles ?? []) {

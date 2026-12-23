@@ -94,6 +94,7 @@ export class PlayerServiceImpl implements PlayerService {
       config: ConfigService;
       mpv?: MpvRuntimeOptions;
       presentation?: PlayerPresentationPort;
+      limitPlaylistQuality?: (playlist: string, quality: string | undefined) => string;
       /** Deterministic process-boundary seam for player lifecycle tests. */
       launchMpv?: typeof launchMpv;
       /** Deterministic seam for the cache-only hardware decode result used before playback. */
@@ -895,11 +896,10 @@ export class PlayerServiceImpl implements PlayerService {
   }
 
   private maybeStartHlsRelay(stream: StreamInfo, options: PlayerOptions): StreamInfo {
-    if (!streamNeedsHlsRelay(stream.url)) {
-      return stream;
-    }
+    if (!streamNeedsHlsRelay(stream.url)) return stream;
     try {
       const handle = startHlsRelay(stream.url, stream.headers ?? {}, {
+        limitQuality: (list) => this.deps.limitPlaylistQuality?.(list, stream.qualityLimit) ?? list,
         onStopped: (reason) => {
           this.deps.diagnostics.record(
             buildPlaybackDiagnosticEvent({

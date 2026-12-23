@@ -521,8 +521,11 @@ test("applyPreferredStreamSelection fails over to a same-label sibling when the 
   const next = applyPreferredStreamSelection(
     deadFirst,
     streamSelectionFromStream("stream-1080-dead"),
+    "720p",
   );
   expect(next.url).toBe("https://cdn2.example/1080.m3u8");
+  // Still the quality that was picked by hand, not the 720p in Settings.
+  expect(next.qualityLimit).toBe("1080p");
   expect(next.providerResolveResult?.selectedStreamId).toBe("stream-1080-live");
 });
 

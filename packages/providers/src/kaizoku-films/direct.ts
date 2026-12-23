@@ -14,6 +14,7 @@ import {
   type MultiSourceStreamInput,
   type MultiSourceSubtitleInput,
 } from "../shared/multi-source-resolver";
+import { providerInventorySourceId } from "../shared/source-inventory";
 import { normalizeIsoLanguageCode } from "../shared/subtitle-helpers";
 import { fetchVdrkSubtitles } from "../shared/vdrk-subtitles";
 import { KAIZOKU_FILMS_PROVIDER_ID, kaizokuFilmsManifest } from "./manifest";
@@ -169,10 +170,16 @@ async function resolveKaizokuFilms(
       fetchPayload: async () => (request ? askRound(context, request, servers) : null),
     });
 
-  const [first, ...later] = SERVER_ROUNDS;
-  let result = await tryRound(first);
+  // A server someone picked is asked first, wherever it stands in the order.
+  const isPicked = (servers: readonly string[]) =>
+    servers.some(
+      (server) =>
+        input.preferredSourceId === providerInventorySourceId(KAIZOKU_FILMS_PROVIDER_ID, server),
+    );
+  const rounds = [...SERVER_ROUNDS].sort((a, b) => Number(isPicked(b)) - Number(isPicked(a)));
+  let result = await tryRound(rounds[0] ?? []);
   if (!request) return result;
-  for (const servers of later) {
+  for (const servers of rounds.slice(1)) {
     if (result.status === "resolved" || context.signal?.aborted) break;
     result = await tryRound(servers);
   }
