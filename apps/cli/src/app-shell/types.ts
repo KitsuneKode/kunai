@@ -457,6 +457,8 @@ export type ShellPickerOption<T> = {
   value: T;
   label: string;
   detail?: string;
+  /** The detail names a group, so a run of rows says it once. */
+  grouped?: boolean;
   previewBody?: string;
   previewImageUrl?: string;
   tone?: ShellStatusTone;

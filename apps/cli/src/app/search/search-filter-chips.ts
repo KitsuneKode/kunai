@@ -5,7 +5,19 @@ export type SearchFilterChipOption = {
   readonly value: string | null;
   readonly label: string;
   readonly detail: string;
+  /** The detail names a group, so a run of rows says it once. */
+  readonly grouped?: boolean;
 };
+
+const GROUPS: ReadonlySet<string> = new Set([
+  "Type",
+  "Genre",
+  "Year",
+  "Release",
+  "Rating",
+  "Your titles",
+  "Order",
+]);
 
 /**
  * Guided-facet chips for the `/filters` sheet. Type facets are gated to the
@@ -23,7 +35,7 @@ export function buildSearchFilterChipOptions(context: {
   const { sessionMode, library, year } = context;
   const isYoutube = sessionMode === "youtube";
 
-  return [
+  const options: SearchFilterChipOption[] = [
     // ── Type (catalog-scoped) ──
     ...(isYoutube
       ? [
@@ -106,4 +118,7 @@ export function buildSearchFilterChipOptions(context: {
     { value: "subtitles:en", label: "English subtitles", detail: "Change en to any language code" },
     { value: null, label: "Cancel", detail: "" },
   ];
+  return options.map((option) =>
+    GROUPS.has(option.detail) ? { ...option, grouped: true } : option,
+  );
 }

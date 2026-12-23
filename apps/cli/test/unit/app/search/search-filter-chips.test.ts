@@ -68,3 +68,14 @@ describe("buildSearchFilterChipOptions", () => {
     expect(options.at(-1)).toEqual({ value: null, label: "Cancel", detail: "" });
   });
 });
+
+test("every row that only names its group is marked, so the list says it once", () => {
+  const options = buildSearchFilterChipOptions({
+    sessionMode: "series",
+    library: { release: true, watched: true, downloaded: true },
+    year: 2026,
+  });
+  const runs = options.filter((option, at) => option.detail === options[at - 1]?.detail);
+  expect(runs.length).toBeGreaterThan(10);
+  expect(runs.every((option) => option.grouped)).toBe(true);
+});

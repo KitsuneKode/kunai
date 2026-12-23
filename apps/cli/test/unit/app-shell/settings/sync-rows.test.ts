@@ -100,7 +100,7 @@ describe("syncSettingsRows connection truth", () => {
       adapters: [adapter("tmdb", { state: "disconnected" }, TMDB_CAPS)],
       authAvailability: { ...availableAuth, tmdb: { available: false, reason: "api-key-missing" } },
     });
-    expect(rowById(ctx, "sync:tmdb:status")?.detail).toContain("Add your TMDB key in Settings");
+    expect(rowById(ctx, "sync:tmdb:status")?.detail).toContain("Add a TMDB key in Settings");
   });
 
   test("offers Connect when disconnected and Disconnect when connected", () => {

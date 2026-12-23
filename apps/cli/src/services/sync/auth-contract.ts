@@ -182,7 +182,7 @@ export function resolveAniListAuth(env: NodeJS.ProcessEnv = process.env): AniLis
   };
 }
 
-export const TMDB_CONNECT_HINT = "Add your TMDB key in Settings, under Accounts. Then connect.";
+export const TMDB_CONNECT_HINT = "Add a TMDB key in Settings, Accounts first";
 
 /** Sync sessions belong to the application key used to create them. */
 export function resolveTmdbAuth(

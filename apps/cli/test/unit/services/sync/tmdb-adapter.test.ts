@@ -313,7 +313,7 @@ describe("TmdbAdapter.connect reachability", () => {
     await adapter.refreshIdentity();
     expect(await adapter.connect(signal())).toMatchObject({
       ok: false,
-      error: expect.stringContaining("Add your TMDB key in Settings"),
+      error: expect.stringContaining("Add a TMDB key in Settings"),
     });
     expect(calls).toEqual([]);
     const restored = new TmdbAdapter(connectedTokenStore, "test-key", fetchImpl);

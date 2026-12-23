@@ -16,6 +16,8 @@ import { layoutStageRow, STAGE_ROW_MAX, StageMore, StageRow } from "./stage-row"
 export type StageChoice = {
   readonly label: string;
   readonly detail?: string;
+  /** The detail names the group a row is in, so a run of rows says it once. */
+  readonly grouped?: boolean;
   readonly previewImageUrl?: string;
   readonly chips?: readonly string[];
   readonly disabled?: boolean;
@@ -96,6 +98,8 @@ export function StageChoices<T extends StageChoice>({
           const at = first + offset;
           const current = hasCurrentLabel(choice.label);
           const said = ends?.(at, choice);
+          const above = shown[offset - 1];
+          const repeats = choice.grouped === true && above?.detail === choice.detail;
           const inUse = current && (endColorOf === undefined || !said);
           return (
             <MouseTarget
@@ -118,7 +122,7 @@ export function StageChoices<T extends StageChoice>({
                   choice.destructive ? palette.warn : current && !inUse ? palette.accent : undefined
                 }
                 // The panel says it in full, right beside the row.
-                detail={beside ? undefined : choice.detail}
+                detail={beside || repeats ? undefined : choice.detail}
                 end={inUse ? "In use" : said}
                 chips={choice.chips}
                 labelColumns={labelColumns}
