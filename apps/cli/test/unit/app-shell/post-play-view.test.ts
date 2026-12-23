@@ -135,7 +135,7 @@ describe("stopped-early progress", () => {
     });
 
     expect(view.heroKind).toBe("stopped-early");
-    expect(view.progressBar?.label).toBe("48m left");
+    expect(view.progressBar?.label).toBe("48 min left");
     expect(view.progressBar?.percent).toBe(1);
     // The season numbers must not be what the bar reports.
     expect(view.progressBar?.label).not.toContain("3 / 10");

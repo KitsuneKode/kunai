@@ -28,7 +28,7 @@ describe("panel-data", () => {
     });
 
     expect(lines.find((line) => line.label === "Starts on")?.detail).toStartWith("Anime");
-    expect(lines.find((line) => line.label === "Downloads")?.detail).toBe("off");
+    expect(lines.find((line) => line.label === "Downloads")?.detail).toBe("Off");
   });
 
   test("buildAboutPanelLines reports the real package version", async () => {
@@ -95,9 +95,9 @@ describe("panel-data", () => {
       },
     });
 
-    expect(lines.find((line) => line.label === "YouTube tooling")?.detail).toContain("yt-dlp");
-    expect(lines.find((line) => line.label === "Invidious metadata")?.detail).toContain("yewtu.be");
-    expect(lines.find((line) => line.label === "YouTube tooling")?.tone).toBe("success");
+    expect(lines.find((line) => line.label === "YouTube playback")?.detail).toContain("yt-dlp");
+    expect(lines.find((line) => line.label === "YouTube search")?.detail).toContain("yewtu.be");
+    expect(lines.find((line) => line.label === "YouTube playback")?.tone).toBe("success");
   });
 
   test("buildDiagnosticsPanelLines surfaces the latest playback problem", () => {

@@ -805,7 +805,7 @@ export function describePresenceConfiguration(
   config: Pick<ConfigService, "presenceProvider" | "presencePrivacy" | "presenceDiscordClientId">,
   env?: { readonly KUNAI_DISCORD_CLIENT_ID?: string },
 ): string {
-  if (config.presenceProvider === "off") return "off";
+  if (config.presenceProvider === "off") return "Off";
   const source = resolvePresenceClientIdSource(config, env);
   const clientIdSource =
     source === "config"
@@ -815,7 +815,7 @@ export function describePresenceConfiguration(
         : source === "default"
           ? ""
           : ", but no Discord app is set";
-  return `on, ${config.presencePrivacy === "full" ? "showing the title" : "hiding the title"}${clientIdSource}`;
+  return `On, ${config.presencePrivacy === "full" ? "showing the title" : "hiding the title"}${clientIdSource}`;
 }
 
 export function resolvePresenceClientId(
@@ -866,7 +866,7 @@ export function buildPresenceSnapshot({
       privacy,
       clientIdSource: "off",
       canConnect: false,
-      detail: "off",
+      detail: "Off",
     };
   }
 
@@ -908,9 +908,9 @@ export function buildPresenceSnapshot({
     canConnect: true,
     detail:
       status === "ready"
-        ? "connected to local Discord client"
+        ? "Connected to Discord"
         : status === "connecting"
-          ? "connecting to local Discord client"
-          : "ready to connect",
+          ? "Connecting to Discord"
+          : "Ready to connect",
   };
 }

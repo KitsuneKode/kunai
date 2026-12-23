@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { formatRelativeTime, formatRuntimeMinutes } from "@/app-shell/human-time";
+import { formatRelativeTime, formatRuntimeMinutes, minutesLeftLabel } from "@/app-shell/human-time";
 
 describe("formatRelativeTime", () => {
   test("buckets recent timestamps into human spans", () => {
@@ -31,4 +31,11 @@ describe("formatRuntimeMinutes", () => {
     expect(formatRuntimeMinutes(0)).toBeUndefined();
     expect(formatRuntimeMinutes(undefined)).toBeUndefined();
   });
+});
+
+test("time left reads the same on home, in lists and after a video", () => {
+  expect(minutesLeftLabel(48 * 60)).toBe("48 min left");
+  expect(minutesLeftLabel(90 * 60)).toBe("1h 30m left");
+  expect(minutesLeftLabel(60 * 60)).toBe("1h left");
+  expect(minutesLeftLabel(59)).toBeUndefined();
 });

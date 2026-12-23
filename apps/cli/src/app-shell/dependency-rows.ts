@@ -70,7 +70,7 @@ export function buildDependencyRows(
     // Degraded, not blocking: browsing, the watchlist, and the calendar all
     // work without it. Calling it blocking would be a lie about what is broken.
     state: mpvRequired && !snapshot.mpv ? "degraded" : "ok",
-    role: "playback",
+    role: "Plays the video",
     detail: snapshot.mpv
       ? "found on PATH"
       : mpvRequired
@@ -103,7 +103,7 @@ export function buildDependencyRows(
         : hwDegraded && hwProbeGuidesPlayback
           ? "degraded"
           : "ok",
-    role: "playback, on the graphics card",
+    role: "Plays on the graphics card",
     detail: !snapshot.mpvRequired
       ? "not used by the selected player"
       : hwUnavailable
@@ -139,7 +139,7 @@ export function buildDependencyRows(
     name: "VLC",
     scope: "always",
     state: vlcRequired && !snapshot.vlc ? "degraded" : "ok",
-    role: "playback",
+    role: "Plays the video",
     detail: snapshot.vlc ? "found" : vlcRequired ? "not found" : "not required by selected player",
     fix: vlcIssue ? fixFor(vlcIssue.install, target) : null,
     ...(vlcRequired && !snapshot.vlc
@@ -167,7 +167,7 @@ export function buildDependencyRows(
     name: "ffmpeg",
     scope: "downloads",
     state: snapshot.ffprobe ? "ok" : "degraded",
-    role: "quality and downloads",
+    role: "Best quality and downloads",
     detail: snapshot.ffprobe ? "found on PATH" : "not found",
     fix: ffmpegIssue ? fixFor(ffmpegIssue.install, target) : null,
     ...(snapshot.ffprobe
@@ -185,7 +185,7 @@ export function buildDependencyRows(
     name: "curl-impersonate",
     scope: "anime",
     state: snapshot.curl.impersonates && !curlBroken ? "ok" : "degraded",
-    role: "anime search",
+    role: "Anime search",
     detail: curlBroken
       ? `${snapshot.curl.profile ?? "curl"} found, but it won't run`
       : snapshot.curl.impersonates
@@ -207,7 +207,7 @@ export function buildDependencyRows(
     name: "posters",
     scope: "always",
     state: snapshot.image.renderer !== "none" ? "ok" : "degraded",
-    role: "artwork",
+    role: "Pictures",
     detail:
       snapshot.image.renderer !== "none"
         ? `${snapshot.image.renderer} in ${snapshot.image.terminal}`

@@ -28,7 +28,7 @@ it("L2 shell uses the seeded movie subtitle profile, matching main startup", asy
     await s.waitForFrame((frame) => frame.includes("Smoke Movie"), "fixture results");
     s.press("\r");
     await s.waitForFrame(
-      (frame) => onPlaying(frame) && /Subtitles\s+off/.test(frame),
+      (frame) => onPlaying(frame) && /Subtitles\s+Off/.test(frame),
       "playing surface",
     );
     expect(s.inspect().config().movieLanguageProfile).toMatchObject({ subtitle: "none" });

@@ -85,7 +85,7 @@ export function presenceSettingsRows(ctx: SettingsRegistryContext): SettingRowDe
       label: "Connection",
       detail:
         ctx.presenceSnapshot?.detail ??
-        (ctx.config.presenceProvider === "off" ? "off" : "ready to connect"),
+        (ctx.config.presenceProvider === "off" ? "Off" : "Ready to connect"),
       tone:
         status === "ready"
           ? "success"

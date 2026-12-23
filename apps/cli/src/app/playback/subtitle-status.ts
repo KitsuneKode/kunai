@@ -124,22 +124,22 @@ export function compactPlaybackSubtitleStatus(status: string): string {
   if (track) return track;
   const count = /^(\d+) subtitle tracks? available$/u.exec(status)?.[1];
   if (count) return `${count} to pick from`;
-  if (/^hardsub\b/u.test(status)) return "in the picture";
+  if (/^hardsub\b/u.test(status)) return "In the picture";
   switch (status) {
     case "subtitle attached":
     case "subtitle selected":
     case "subtitle playing":
-      return "on";
+      return "On";
     case "subtitles disabled":
     case "subtitles off in mpv":
-      return "off";
+      return "Off";
     case "subtitles hidden in mpv":
-      return "hidden";
+      return "Hidden";
     case "subtitle lookup pending":
-      return "looking";
+      return "Looking";
     case "subtitles not found":
     case "subtitle lookup failed":
-      return "none found";
+      return "None found";
     default:
       return status;
   }

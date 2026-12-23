@@ -151,10 +151,10 @@ export interface ServiceKeysStatus {
 export function describeServiceKeys(status: ServiceKeysStatus): ShellPanelLine {
   const { active, userKeyRejected } = status.tmdb;
   const tmdb = userKeyRejected
-    ? "TMDB refused your key, so search works without it. Check it in Settings → Accounts."
+    ? "TMDB refused your key, so search works without it. Check it in Settings, Accounts."
     : active.source === "user"
       ? `TMDB: your ${active.kind === "bearer" ? "read token" : "key"} (${active.origin === "env" ? "KUNAI_TMDB_API_KEY" : "settings"}), direct to TMDB`
-      : "TMDB: no key. Add one in Settings → Accounts for faster search";
+      : "TMDB: no key. Add one in Settings, Accounts for faster search";
   const subtitles = status.wyzieConfigured
     ? "Subtitles use your Wyzie key"
     : "No Wyzie key, so online subtitle search is off";
@@ -293,12 +293,12 @@ function buildDiagnosticsSupplementalLines({
   if (youtubeDiagnostics) {
     lines.push(
       {
-        label: "YouTube tooling",
+        label: "YouTube playback",
         detail: youtubeDiagnostics.tooling,
         tone: youtubeDiagnostics.toolingTone,
       },
       {
-        label: "Invidious metadata",
+        label: "YouTube search",
         detail: youtubeDiagnostics.invidious,
         tone: youtubeDiagnostics.invidiousTone,
       },

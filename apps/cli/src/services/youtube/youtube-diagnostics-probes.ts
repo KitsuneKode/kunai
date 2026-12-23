@@ -108,11 +108,11 @@ export function formatYoutubeDiagnosticsDetail(probe: YoutubeDiagnosticsProbe): 
     : ", no PO Token provider (YouTube may 403)";
   const stale = probe.ytDlp.available ? describeStaleYtDlp(probe.ytDlp.version) : null;
   const tooling = probe.ytDlp.available
-    ? `yt-dlp ${probe.ytDlp.version ?? "ready"}${stale ? `, ${stale.daysOld}d old, update it` : ""}${poTokenNote}`
-    : "yt-dlp missing (required for YouTube playback quality + downloads)";
+    ? `yt-dlp ${probe.ytDlp.version ?? "ready"}${stale ? `, ${stale.daysOld} days old, update it` : ""}${poTokenNote}`
+    : "yt-dlp is not installed. YouTube quality and downloads need it";
   const invidious = probe.invidious.ok
     ? `${probe.invidious.instance ?? "instance"}, ${probe.invidious.latencyMs ?? "?"}ms, ${probe.invidious.instanceCount ?? 1} available`
-    : (probe.invidious.error ?? "Invidious metadata unreachable");
+    : (probe.invidious.error ?? "No search server answered");
   return {
     tooling,
     invidious,

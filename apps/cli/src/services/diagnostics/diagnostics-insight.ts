@@ -818,10 +818,10 @@ function formatReleaseReason(
   }
   if (diagnostics) {
     parts.push(`${diagnostics.trackedCount} titles followed`);
-    if (diagnostics.dueNowCount > 0) parts.push(`${diagnostics.dueNowCount} to check now`);
-    if (diagnostics.staleCount > 0) parts.push(`${diagnostics.staleCount} stale`);
+    if (diagnostics.dueNowCount > 0) parts.push(`${diagnostics.dueNowCount} due a check`);
+    if (diagnostics.staleCount > 0) parts.push(`${diagnostics.staleCount} not checked lately`);
     if (diagnostics.errorTitleCount > 0) {
-      parts.push(`${diagnostics.errorTitleCount} with errors`);
+      parts.push(`${diagnostics.errorTitleCount} could not be checked`);
     }
   }
   const context = recentReconciliation?.context;

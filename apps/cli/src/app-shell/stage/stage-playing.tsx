@@ -182,13 +182,13 @@ export function StagePlaying({
             <StageFact
               label="Autoplay"
               value={
-                state.stopAfterCurrent ? "stops after this" : state.autoplayPaused ? "off" : null
+                state.stopAfterCurrent ? "Stops after this" : state.autoplayPaused ? "Off" : null
               }
               width={textWidth}
             />
             <StageFact
               label="Skipping"
-              value={state.autoskipPaused ? "off" : null}
+              value={state.autoskipPaused ? "Off" : null}
               width={textWidth}
             />
             {diagnostics.map((fact) => (

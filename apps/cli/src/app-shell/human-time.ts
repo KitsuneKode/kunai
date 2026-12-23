@@ -25,3 +25,10 @@ export function formatRuntimeMinutes(minutes: number | undefined): string | unde
   if (h > 0) return m > 0 ? `${h}h ${m}m` : `${h}h`;
   return `${m}m`;
 }
+
+/** "36 min left", "1h 30m left". Undefined under a minute. */
+export function minutesLeftLabel(seconds: number): string | undefined {
+  if (!Number.isFinite(seconds) || seconds < 60) return undefined;
+  const minutes = Math.ceil(seconds / 60);
+  return `${minutes < 60 ? `${minutes} min` : formatRuntimeMinutes(minutes)} left`;
+}

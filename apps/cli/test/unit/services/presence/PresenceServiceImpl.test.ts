@@ -527,7 +527,7 @@ describe("PresenceServiceImpl", () => {
       describePresenceConfiguration(createConfig({ presenceProvider: "off" }), {
         KUNAI_DISCORD_CLIENT_ID: "env-id",
       }),
-    ).toBe("off");
+    ).toBe("Off");
     expect(
       describePresenceConfiguration(
         createConfig({ presenceProvider: "discord", presenceDiscordClientId: "config-id" }),
@@ -577,7 +577,7 @@ describe("PresenceServiceImpl", () => {
         clientIdSource: "config",
         unavailableUntilRestart: false,
       }),
-    ).toMatchObject({ status: "disabled", detail: "off", canConnect: false });
+    ).toMatchObject({ status: "disabled", detail: "Off", canConnect: false });
 
     expect(
       buildPresenceSnapshot({
@@ -589,7 +589,7 @@ describe("PresenceServiceImpl", () => {
       }),
     ).toMatchObject({
       status: "ready",
-      detail: "connected to local Discord client",
+      detail: "Connected to Discord",
       canConnect: true,
     });
   });
@@ -631,7 +631,7 @@ describe("PresenceServiceImpl", () => {
     expect(service.getStatus()).toBe("ready");
     expect(activities).toHaveLength(1);
     expect(intervalCount).toBe(1);
-    expect(service.getSnapshot().detail).toBe("connected to local Discord client");
+    expect(service.getSnapshot().detail).toBe("Connected to Discord");
   });
 
   test("connects through Bun-native Discord IPC without a Node bridge", async () => {

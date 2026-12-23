@@ -93,7 +93,7 @@ describe("PostPlayShell Next-Up hero", () => {
       { columns: 130 },
     );
     expect(frame).toMatch(/My Show, s01 e03\s+Stopped at 0:23/iu);
-    expect(frame).toContain("48m left");
+    expect(frame).toContain("48 min left");
     expect(frame).not.toContain("3 / 10 · 30%");
   });
 

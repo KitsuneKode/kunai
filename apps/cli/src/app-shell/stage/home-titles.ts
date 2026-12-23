@@ -15,6 +15,7 @@ import { historyEpisodeLabel } from "@/services/continuation/history-progress";
 import { historyTitleEntry, listTitleEntry } from "@/services/palette/collect-local-titles";
 import type { HistoryProgress, ListItem } from "@/services/storage/storage-read-models";
 
+import { minutesLeftLabel } from "../human-time";
 import type { BrowseIdleContext, HomeTitle } from "../types";
 
 /** More than any terminal shows in one row; the rest is what History is for. */
@@ -38,7 +39,7 @@ export function watchedShare(entry: HistoryProgress): number | undefined {
 
 export function minutesLeft(entry: HistoryProgress): string | undefined {
   const seconds = (entry.durationSeconds ?? 0) - entry.positionSeconds;
-  return seconds > 60 ? `${Math.ceil(seconds / 60)} min left` : undefined;
+  return minutesLeftLabel(seconds);
 }
 
 export function collectHomeTitles(
