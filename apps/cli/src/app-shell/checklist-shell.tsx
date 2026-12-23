@@ -1,16 +1,13 @@
-import {
-  getPickerChromeRows,
-  getPickerLayout,
-  getPickerListMaxVisible,
-} from "@/app-shell/layout-policy";
 import { useLineEditor } from "@/app-shell/line-editor";
 import { MouseTarget } from "@/app-shell/mouse/MouseRegions";
-import { plainCheckboxText, plainModeEnabled, selectionPrefix } from "@/app-shell/plain-mode";
+import { plainCheckboxText, plainModeEnabled } from "@/app-shell/plain-mode";
 import { mountRootContent } from "@/app-shell/root-content-state";
-import { LineEditorText } from "@/app-shell/shell-command-ui";
-import { ShellFooter, ResizeBlocker } from "@/app-shell/shell-primitives";
-import { getWindowStart, truncateLine } from "@/app-shell/shell-text";
+import { ResizeBlocker } from "@/app-shell/shell-primitives";
+import { getWindowStart, measureColumns } from "@/app-shell/shell-text";
 import { palette } from "@/app-shell/shell-theme";
+import { StagePage, useStagePageSpace } from "@/app-shell/stage/stage-page";
+import { PRESS } from "@/app-shell/stage/stage-parts";
+import { STAGE_ROW_MAX, StageMore, StageRow } from "@/app-shell/stage/stage-row";
 import { useDebouncedViewportPolicy } from "@/app-shell/use-viewport-policy";
 import { requestAppShutdown } from "@/app/session/shutdown-request";
 import { Box, Text, useInput } from "ink";
@@ -41,10 +38,6 @@ export function toggleVisibleChecklistSelection<T>(
   return next;
 }
 
-export function formatChecklistSelectionCount(count: number): string {
-  return `${count} ${count === 1 ? "item" : "items"}`;
-}
-
 /** Exported for tests; callers mount it through `openChecklistShell`. */
 export function ChecklistShell<T>({
   title,
@@ -64,19 +57,9 @@ export function ChecklistShell<T>({
   onCancel: () => void;
 }) {
   const [index, setIndex] = useState(initialSelectedIndex ?? 0);
-  const [confirmed, setConfirmed] = useState(false);
+  const submitted = useRef(false);
   const [filterQuery, setFilterQuery] = useState(initialFilter ?? "");
   const [selectedSet, setSelectedSet] = useState<Set<T>>(new Set());
-
-  // The confirm flash defers onSubmit so the checkmark is visible. If the shell
-  // unmounts inside that window (Ctrl-C, route change), the pending callback
-  // must not fire into a torn-down tree.
-  const confirmTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => {
-    return () => {
-      if (confirmTimer.current) clearTimeout(confirmTimer.current);
-    };
-  }, []);
 
   const viewport = useDebouncedViewportPolicy("picker");
   const normalizedFilter = filterQuery.trim().toLowerCase();
@@ -97,20 +80,8 @@ export function ChecklistShell<T>({
     setIndex((current) => Math.min(current, filteredOptions.length - 1));
   }, [filteredOptions.length]);
 
-  const selectedOption = filteredOptions[index];
-
   const { tooSmall, minColumns, minRows } = viewport;
-  const maxVisible = getPickerListMaxVisible(
-    viewport.rows,
-    getPickerChromeRows({ hasSubtitle: false, commandMode: false }),
-  );
-  const pickerLayout = getPickerLayout(viewport.columns, viewport.rows);
-  const { listWidth, rowWidth, showCompanion: showSelectionCompanion } = pickerLayout;
-
-  const windowStart = getWindowStart(index, filteredOptions.length, maxVisible);
-  const windowEnd = Math.min(windowStart + maxVisible, filteredOptions.length);
-  const visibleOptions = filteredOptions.slice(windowStart, windowEnd);
-
+  const space = useStagePageSpace();
   const filterEditor = useLineEditor({
     value: filterQuery,
     onChange: setFilterQuery,
@@ -125,7 +96,7 @@ export function ChecklistShell<T>({
     });
   // Enter and the footer's confirm tap: the checked set, or the cursor row.
   const confirmSelection = () => {
-    if (confirmed) return;
+    if (submitted.current) return;
     const valuesToSubmit =
       selectedSet.size > 0
         ? Array.from(selectedSet)
@@ -133,10 +104,8 @@ export function ChecklistShell<T>({
           ? [filteredOptions[index].value]
           : [];
     if (valuesToSubmit.length === 0) return;
-    setConfirmed(true);
-    confirmTimer.current = setTimeout(() => {
-      onSubmit(valuesToSubmit);
-    }, 150);
+    submitted.current = true;
+    onSubmit(valuesToSubmit);
   };
   const toggleAllVisible = () =>
     setSelectedSet((current) => toggleVisibleChecklistSelection(current, filteredOptions));
@@ -178,148 +147,90 @@ export function ChecklistShell<T>({
     filterEditor.handleInput(input, key);
   });
 
-  const confirmedCount = selectedSet.size > 0 ? selectedSet.size : selectedOption ? 1 : 0;
+  if (tooSmall) {
+    return (
+      <ResizeBlocker
+        columns={viewport.columns}
+        rows={viewport.rows}
+        minColumns={minColumns}
+        minRows={minRows}
+      />
+    );
+  }
+
+  const plain = plainModeEnabled();
+  const width = Math.min(space.width, STAGE_ROW_MAX);
+  const visible = filteredOptions.length > space.rows ? Math.max(1, space.rows - 1) : space.rows;
+  const first = getWindowStart(index, filteredOptions.length, visible);
+  const shown = filteredOptions.slice(first, first + visible);
+  const mark = (option: ListOption<T>) => plainCheckboxText(selectedSet.has(option.value), plain);
+  const names = options.map((option) => measureColumns(`${mark(option)} ${option.label}`));
+  const labelColumns = Math.max(1, ...names);
+  const chosen = selectedSet.size;
+  const typing = filterQuery.length > 0;
 
   return (
-    <Box flexDirection="column" paddingX={1}>
-      <Box flexDirection="column">
-        <Box flexDirection="column">
-          <Text color={confirmed ? palette.ok : palette.text} bold>
-            {confirmed ? "Selected" : title}
-          </Text>
-          <Text color={palette.muted}>
-            {confirmed ? formatChecklistSelectionCount(confirmedCount) : subtitle}
-          </Text>
-        </Box>
-        <Box paddingY={plainModeEnabled() ? 0 : 1}>
-          <Text color={palette.accent}>{plainModeEnabled() ? "Filter (focused): " : "⌕ "}</Text>
-          <LineEditorText
-            value={filterQuery}
-            cursor={filterEditor.cursor}
-            focused={true}
-            placeholder="type to filter"
-            maxWidth={Math.max(20, rowWidth - 6)}
-          />
-        </Box>
-        {tooSmall ? (
-          <ResizeBlocker
-            columns={viewport.columns}
-            rows={viewport.rows}
-            minColumns={minColumns}
-            minRows={minRows}
-          />
-        ) : (
-          <>
-            <Box
-              flexDirection={showSelectionCompanion && !plainModeEnabled() ? "row" : "column"}
-              marginTop={1}
-              justifyContent="space-between"
+    <StagePage
+      name={title}
+      find={{ value: filterQuery, cursor: filterEditor.cursor }}
+      aside={chosen > 0 ? `${chosen} chosen` : subtitle}
+      space={space}
+      keys={[
+        ...(filteredOptions.length > 0
+          ? [
+              {
+                key: "Enter",
+                label: chosen > 1 ? `use these ${chosen}` : "use this one",
+                press: PRESS.enter,
+              },
+              // Space is a letter while something is typed.
+              ...(typing ? [] : [{ key: "Space", label: "tick", press: PRESS.space }]),
+              { key: "Ctrl+A", label: typing ? "tick what is shown" : "tick all", press: "\x01" },
+            ]
+          : []),
+        { key: "Esc", label: typing ? "clear" : "back", press: PRESS.escape },
+      ]}
+    >
+      <Box flexDirection="column" width={width} flexShrink={0}>
+        {shown.map((option, offset) => {
+          const at = first + offset;
+          // One click ticks and moves there: a tick is undone by another click,
+          // and nothing runs until Enter.
+          return (
+            <MouseTarget
+              key={`${option.label}-${option.detail ?? ""}`}
+              id={`checklist:row:${at}`}
+              flexShrink={0}
+              onClick={() => {
+                setIndex(at);
+                toggleOption(option);
+              }}
+              onWheel={(direction) =>
+                setIndex((current) =>
+                  Math.max(
+                    0,
+                    Math.min(filteredOptions.length - 1, current + (direction === "up" ? -1 : 1)),
+                  ),
+                )
+              }
             >
-              <Box
-                flexDirection="column"
-                width={showSelectionCompanion && !plainModeEnabled() ? listWidth : undefined}
-              >
-                {filteredOptions.length === 0 && (
-                  <Text color={palette.muted}>No matching items</Text>
-                )}
-                {windowStart > 0 && (
-                  <Text color={palette.dim}>
-                    {plainModeEnabled() ? "More items above" : " ▲ ..."}
-                  </Text>
-                )}
-                {visibleOptions.map((option, visibleIndex) => {
-                  const plain = plainModeEnabled();
-                  const highlighted = option === selectedOption;
-                  const isChecked = selectedSet.has(option.value);
-                  const isConfirmed = confirmed && isChecked;
-                  const itemPrefix = plainCheckboxText(isChecked, plain);
-                  const itemTone = isConfirmed
-                    ? palette.ok
-                    : highlighted
-                      ? palette.accent
-                      : isChecked
-                        ? palette.ok
-                        : palette.dim;
-                  const secondary = option.detail
-                    ? `  ${truncateLine(option.detail, Math.max(12, rowWidth - option.label.length - 6))}`
-                    : "";
-                  const rowText = truncateLine(`${option.label}${secondary}`, rowWidth - 4);
-                  // One tap toggles and moves the cursor there: a check is
-                  // undone by another tap, and nothing runs until confirm.
-                  // Taps work while filtering, where Space types instead.
-                  return (
-                    <MouseTarget
-                      key={`${option.label}-${option.detail ?? ""}`}
-                      id={`checklist:row:${windowStart + visibleIndex}`}
-                      active={!confirmed}
-                      onClick={() => {
-                        setIndex(windowStart + visibleIndex);
-                        toggleOption(option);
-                      }}
-                      onWheel={(direction) =>
-                        setIndex((current) =>
-                          Math.max(
-                            0,
-                            Math.min(
-                              filteredOptions.length - 1,
-                              current + (direction === "up" ? -1 : 1),
-                            ),
-                          ),
-                        )
-                      }
-                    >
-                      <Text
-                        backgroundColor={highlighted && !plain ? palette.accentFill : undefined}
-                        color={highlighted ? palette.text : palette.textDim}
-                        bold={highlighted || isChecked}
-                        dimColor={!highlighted && !isChecked && !plain}
-                      >
-                        {plain ? selectionPrefix(highlighted, true) : null}
-                        <Text
-                          color={highlighted ? palette.accent : itemTone}
-                        >{`${itemPrefix} `}</Text>
-                        {rowText}
-                      </Text>
-                    </MouseTarget>
-                  );
-                })}
-                {windowEnd < filteredOptions.length && (
-                  <Text color={palette.dim}>
-                    {plainModeEnabled() ? "More items below" : " ▼ ..."}
-                  </Text>
-                )}
-              </Box>
-            </Box>
-          </>
-        )}
+              <StageRow
+                selected={at === index}
+                width={width}
+                label={`${mark(option)} ${option.label}`}
+                detail={option.detail}
+                labelColumns={labelColumns <= width * 0.6 ? labelColumns : undefined}
+                labelColor={selectedSet.has(option.value) ? palette.accent : undefined}
+              />
+            </MouseTarget>
+          );
+        })}
+        {filteredOptions.length === 0 ? (
+          <Text color={palette.muted}>{`Nothing here called ${filterQuery.trim()}`}</Text>
+        ) : null}
+        <StageMore above={first} below={filteredOptions.length - first - shown.length} />
       </Box>
-      <ShellFooter
-        actions={[
-          { key: "ctrl+a", label: "all in view", action: "search" },
-          { key: "space", label: "toggle", action: "search" },
-          { key: "enter", label: "confirm", action: "search" },
-          { key: "esc", label: "back", action: "quit" },
-        ]}
-        mode="minimal"
-        onActivate={(action) => {
-          if (confirmed) return;
-          const current = filteredOptions[index];
-          if (action.key === "enter") confirmSelection();
-          else if (action.key === "ctrl+a") toggleAllVisible();
-          else if (action.key === "space" && current) toggleOption(current);
-          // Esc's order: a typed filter clears first, then the list closes.
-          else if (action.key === "esc") {
-            if (filterQuery.length > 0) setFilterQuery("");
-            else onCancel();
-          }
-        }}
-        taskLabel={
-          filterQuery.length > 0
-            ? "Clear filter to toggle checks with Space"
-            : "Space toggle · Ctrl+A all visible"
-        }
-      />
-    </Box>
+    </StagePage>
   );
 }
 

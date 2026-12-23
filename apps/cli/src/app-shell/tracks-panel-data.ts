@@ -102,7 +102,7 @@ async function appendCrossProviderSourceHints(
       value: encodeCrossProviderSourceValue(provider.id, sourceId),
       selected: false,
       enabled: true,
-      detail: `${provider.name} · cached`,
+      detail: `${provider.name}, saved from last time`,
       risk: "normal",
     });
   }
@@ -207,7 +207,7 @@ export async function buildTracksPanelData(
                     {
                       section: "subtitle" as const,
                       label: sanitizeTerminalText(
-                        `${playing ? "" : "Hidden · "}${liveSubtitle.title || liveSubtitle.language || "mpv subtitle"}`,
+                        `${playing ? "" : "Hidden, "}${liveSubtitle.title || liveSubtitle.language || "mpv subtitle"}`,
                       ),
                       value: `mpv-subtitle:${liveSubtitle.id}`,
                       selected: true,
@@ -248,7 +248,7 @@ export async function buildTracksPanelData(
             selected: automatic,
             enabled: !automatic,
             detail: knownQuality
-              ? `${only.label} · only reported quality`
+              ? `${only.label}, the only one offered`
               : "Quality chosen by the stream",
             reason: automatic ? "This source has one quality" : undefined,
           },
@@ -266,7 +266,7 @@ export async function buildTracksPanelData(
           selected: automatic,
           enabled: !automatic,
           detail: current
-            ? `Currently ${current.label} · Best available`
+            ? `Now ${current.label}, best available`
             : "Best available from this source",
           risk: "normal" as const,
         },

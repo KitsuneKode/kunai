@@ -61,42 +61,9 @@ export function selectionPrefix(
   return selected ? `${visualMarker} ` : "  ";
 }
 
-/** Compact selection marker without trailing space (for tight inline slots). */
-export function compactSelectionPrefix(
-  selected: boolean,
-  plain: boolean = plainModeEnabled(),
-): string {
-  if (plain) return selected ? "[selected] " : "";
-  return selected ? "▌" : " ";
-}
-
-/** Suppresses Ink box-drawing borders in plain mode so screen readers skip box art. */
-export function plainBorderStyle<T extends "single" | "round">(
-  style: T,
-  plain: boolean = plainModeEnabled(),
-): T | undefined {
-  return plain ? undefined : style;
-}
-
 /** Brand text without decorative fox emoji in plain mode. */
 export function plainBrandLabel(plain: boolean = plainModeEnabled()): string {
   return plain ? "Kunai" : "🦊 Kunai";
-}
-
-/** Active tab / segment indicator stated in words rather than background fill. */
-export function plainTabLabel(
-  label: string,
-  active: boolean,
-  plain: boolean = plainModeEnabled(),
-): string {
-  if (!plain) return label;
-  return active ? `[active] ${label}` : label;
-}
-
-/** Toggle state announced as plain words without decorative bullets. */
-export function plainSwitchText(on: boolean, plain: boolean = plainModeEnabled()): string {
-  if (plain) return on ? "[on]" : "[off]";
-  return on ? "● on" : "○ off";
 }
 
 /** Checkbox state announced as plain words without Unicode ballot boxes. */
@@ -105,42 +72,11 @@ export function plainCheckboxText(checked: boolean, plain: boolean = plainModeEn
   return checked ? "☑" : "☐";
 }
 
-/** Progress announced as percentage text instead of block-art bars. */
-export function plainProgressPercent(value: number, max: number): number {
-  if (!Number.isFinite(value) || !Number.isFinite(max) || max <= 0 || value <= 0) return 0;
-  return Math.min(100, Math.max(0, Math.round((value / max) * 100)));
-}
-
-export function plainProgressText(value: number, max: number): string {
-  return `Progress: ${plainProgressPercent(value, max)}%`;
-}
-
-/** Explicit text prefix for state blocks instead of geometric glyphs. */
-export function plainStatePrefix(kind: "loading" | "empty" | "info" | "success" | "error"): string {
-  switch (kind) {
-    case "loading":
-      return "Loading:";
-    case "empty":
-      return "Empty:";
-    case "success":
-      return "Done:";
-    case "error":
-      return "Error:";
-    default:
-      return "Info:";
-  }
-}
-
 /**
  * Visual section titles keep a `─── ` prefix so scroll and grouping can find
  * them. Plain mode speaks the title and drops the rule.
  */
 export const VISUAL_SECTION_RULE = "─── ";
-
-export function plainRuleHeader(label: string, plain: boolean = plainModeEnabled()): string {
-  if (!plain || !label.startsWith(VISUAL_SECTION_RULE)) return label;
-  return label.slice(VISUAL_SECTION_RULE.length);
-}
 
 export type PlainTimerKind = "decorative" | "functional";
 

@@ -126,8 +126,7 @@ function mount(
   return render(
     <SettingsShell
       container={container}
-      width={100}
-      maxRows={20}
+      status={null}
       commandMode={false}
       initialSectionId={initialSectionId}
       onClose={() => {}}
@@ -272,7 +271,7 @@ test("action refresh rebases passive edits after same-process withdrawal", async
   await p.container.usageAnalytics.setConsent("enabled");
   const completed = Promise.withResolvers<void>();
   const handle = mount(p.container, "section:presence", (message) => {
-    if (message?.startsWith("Discord presence:")) completed.resolve();
+    if (message?.startsWith("Discord:")) completed.resolve();
   });
   try {
     await p.container.usageAnalytics.setConsent("disabled");

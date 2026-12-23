@@ -4,7 +4,6 @@ import { ExitShell } from "@/app-shell/exit-shell";
 import { LoadingShell } from "@/app-shell/loading-shell";
 import { getLoadingShellTimerPolicy } from "@/app-shell/loading-shell-runtime";
 import { setPlainModePreferenceSource } from "@/app-shell/plain-mode";
-import { LoadingState } from "@/app-shell/primitives/LoadingState";
 import { SakuraPetal } from "@/app-shell/primitives/SakuraPetal";
 import { GlimmerLabel, SakuraBloom, SakuraLoader } from "@/app-shell/SakuraLoader";
 
@@ -25,7 +24,6 @@ const AUDITED_ANIMATED_FILES: ReadonlyMap<
   { readonly gate: "reducedMotionEnabled" | "useFrameTick" | "useSakuraFrame" }
 > = new Map([
   ["apps/cli/src/app-shell/primitives/SakuraPetal.tsx", { gate: "reducedMotionEnabled" }],
-  ["apps/cli/src/app-shell/primitives/LoadingState.tsx", { gate: "reducedMotionEnabled" }],
   ["apps/cli/src/app-shell/SakuraLoader.tsx", { gate: "reducedMotionEnabled" }],
   ["apps/cli/src/app-shell/primitives/KannaLine.tsx", { gate: "useFrameTick" }],
   ["apps/cli/src/app-shell/exit-shell.tsx", { gate: "reducedMotionEnabled" }],
@@ -64,6 +62,10 @@ const NON_ANIMATION_INTERVAL_FILES: ReadonlyMap<string, string> = new Map([
   [
     "apps/cli/src/app-shell/use-poster-preview.ts",
     "poster fetch debounce and delayed spinner arm, not a glyph frame loop",
+  ],
+  [
+    "apps/cli/src/app-shell/stats-shell.tsx",
+    'takes a "copied" note away again, not a frame animation',
   ],
   [
     "apps/cli/src/app-shell/checklist-shell.tsx",
@@ -280,7 +282,6 @@ describe("every animated surface stays still under reduced motion and plain mode
           <GlimmerLabel key="glimmer" label="Resolving stream…" active stalled={false} />,
         ],
         ["SakuraLoader", <SakuraLoader key="loader" label="Searching…" active />],
-        ["LoadingState", <LoadingState key="loading" message="Loading panel…" active />],
         [
           "LoadingShell",
           <LoadingShell

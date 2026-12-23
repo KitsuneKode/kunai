@@ -1,6 +1,4 @@
-// =============================================================================
-// Search Phase — handles search input → results → title selection.
-// =============================================================================
+// Handles search input, then results, then the title that was picked.
 
 import {
   buildBrowseIdleContext,
@@ -278,7 +276,7 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
 
       // The subtitle for the most recently loaded route (trending/surprise/
       // discover). Without this, an empty-query results view always showed the generic
-      // "N recommendation picks · loaded" even on trending. Cleared on manual search.
+      // "N picks for you" even on trending. Cleared on manual search.
       let routeSubtitle: string | undefined;
 
       // Filter evidence + parser warnings from the most recent bootstrap/`-S`
@@ -586,8 +584,7 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
           initialResultSubtitle:
             browseState.searchResults.length > 0
               ? browseState.searchQuery.trim().length === 0
-                ? (routeSubtitle ??
-                  `${browseState.searchResults.length} recommendation picks · loaded`)
+                ? (routeSubtitle ?? `${browseState.searchResults.length} picks for you`)
                 : `${countLabel(initialBrowse.options.length, "result")}${initialBrowse.subtitleSuffix}`
               : undefined,
           initialWarnings,
@@ -595,7 +592,7 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
           initialEmptyMessage,
           placeholder: syncedState.mode === "youtube" ? "Type a video or channel" : "Type a title",
           commands: resolveCommands(syncedState, SEARCH_BROWSE_COMMAND_IDS, {
-            hideExperimental: true,
+            shortList: true,
           }),
           localTitles: () => collectLocalTitleEntries(container),
           onTitlePick: (entry) => pickPaletteTitle(container, entry),
@@ -1100,13 +1097,15 @@ async function chooseSearchFilterChip(
   const library = browseLibraryFilterAvailability({
     downloadsEnabled: context.downloadsEnabled,
   });
-  const options = buildSearchFilterChipOptions({ sessionMode: context.sessionMode, library });
+  const options = buildSearchFilterChipOptions({
+    sessionMode: context.sessionMode,
+    library,
+    year: new Date().getFullYear(),
+  });
 
   const picked = await chooseFromListShell<string | null>({
-    title: "Filter by category",
-    subtitle: currentQuery.trim()
-      ? `Adds to "${currentQuery.trim()}"  ·  type to narrow chips`
-      : "Pick a filter, or type its name (genre, year, rating).",
+    title: "Filters",
+    subtitle: currentQuery.trim() ? `Adds to "${currentQuery.trim()}"` : "",
     options,
   });
   return picked ?? null;

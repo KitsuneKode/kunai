@@ -986,7 +986,7 @@ function formatLocalPlaybackTitle(source: LocalPlaybackSource): string {
     season: source.season,
     episode: source.episode,
   });
-  return `${source.titleName}  ·  ${positionLabel ?? kindLabel}  ·  local`;
+  return `${source.titleName}, ${positionLabel ?? kindLabel}`;
 }
 
 function safeUrlHost(url: string | null | undefined): string | null {

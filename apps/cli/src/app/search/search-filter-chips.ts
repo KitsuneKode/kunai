@@ -5,7 +5,19 @@ export type SearchFilterChipOption = {
   readonly value: string | null;
   readonly label: string;
   readonly detail: string;
+  /** The detail names a group, so a run of rows says it once. */
+  readonly grouped?: boolean;
 };
+
+const GROUPS: ReadonlySet<string> = new Set([
+  "Type",
+  "Genre",
+  "Year",
+  "Release",
+  "Rating",
+  "Your titles",
+  "Order",
+]);
 
 /**
  * Guided-facet chips for the `/filters` sheet. Type facets are gated to the
@@ -17,96 +29,96 @@ export type SearchFilterChipOption = {
 export function buildSearchFilterChipOptions(context: {
   readonly sessionMode: ShellMode;
   readonly library: BrowseLibraryFilterAvailability;
+  /** The year now: the list offers it and the four before. */
+  readonly year: number;
 }): SearchFilterChipOption[] {
-  const { sessionMode, library } = context;
+  const { sessionMode, library, year } = context;
   const isYoutube = sessionMode === "youtube";
 
-  return [
+  const options: SearchFilterChipOption[] = [
     // ── Type (catalog-scoped) ──
     ...(isYoutube
       ? [
-          { value: "type:video", label: "YouTube · Videos", detail: "Only videos" },
-          { value: "type:short", label: "YouTube · Shorts", detail: "Only Shorts" },
-          { value: "type:playlist", label: "YouTube · Playlists", detail: "Only playlists" },
-          { value: "type:channel", label: "YouTube · Channels", detail: "Only channels" },
+          { value: "type:video", label: "Videos", detail: "Type" },
+          { value: "type:short", label: "Shorts", detail: "Type" },
+          { value: "type:playlist", label: "Playlists", detail: "Type" },
+          { value: "type:channel", label: "Channels", detail: "Type" },
         ]
       : [
-          { value: "type:movie", label: "Type · Films", detail: "Only films" },
-          { value: "type:series", label: "Type · Series", detail: "Only TV / series" },
+          { value: "type:movie", label: "Films", detail: "Type" },
+          { value: "type:series", label: "Series", detail: "Type" },
         ]),
     // ── Cross-mode switches (skip the one you are already in) ──
     ...(sessionMode !== "anime"
-      ? [{ value: "mode:anime", label: "Type · Anime", detail: "Search anime catalogs" }]
+      ? [{ value: "mode:anime", label: "Anime", detail: "Search anime instead" }]
       : []),
     ...(sessionMode !== "youtube"
-      ? [{ value: "mode:youtube", label: "Type · YouTube", detail: "Search YouTube" }]
+      ? [{ value: "mode:youtube", label: "YouTube", detail: "Search YouTube instead" }]
       : []),
     // ── Genre (anime catalogs honor these directly) ──
-    { value: "genre:action", label: "Genre · Action", detail: "" },
-    { value: "genre:adventure", label: "Genre · Adventure", detail: "" },
-    { value: "genre:comedy", label: "Genre · Comedy", detail: "" },
-    { value: "genre:drama", label: "Genre · Drama", detail: "" },
-    { value: "genre:fantasy", label: "Genre · Fantasy", detail: "" },
-    { value: "genre:horror", label: "Genre · Horror", detail: "" },
-    { value: "genre:mystery", label: "Genre · Mystery", detail: "" },
-    { value: "genre:romance", label: "Genre · Romance", detail: "" },
-    { value: "genre:supernatural", label: "Genre · Supernatural", detail: "" },
-    { value: "genre:thriller", label: "Genre · Thriller", detail: "" },
-    { value: "genre:sports", label: "Genre · Sports", detail: "" },
-    { value: "genre:mecha", label: "Genre · Mecha", detail: "" },
+    { value: "genre:action", label: "Action", detail: "Genre" },
+    { value: "genre:adventure", label: "Adventure", detail: "Genre" },
+    { value: "genre:comedy", label: "Comedy", detail: "Genre" },
+    { value: "genre:drama", label: "Drama", detail: "Genre" },
+    { value: "genre:fantasy", label: "Fantasy", detail: "Genre" },
+    { value: "genre:horror", label: "Horror", detail: "Genre" },
+    { value: "genre:mystery", label: "Mystery", detail: "Genre" },
+    { value: "genre:romance", label: "Romance", detail: "Genre" },
+    { value: "genre:supernatural", label: "Supernatural", detail: "Genre" },
+    { value: "genre:thriller", label: "Thriller", detail: "Genre" },
+    { value: "genre:sports", label: "Sports", detail: "Genre" },
+    { value: "genre:mecha", label: "Mecha", detail: "Genre" },
     // ── Year ──
-    { value: "year:2025", label: "Year · 2025", detail: "" },
-    { value: "year:2024", label: "Year · 2024", detail: "" },
-    { value: "year:2023", label: "Year · 2023", detail: "" },
-    { value: "year:2022", label: "Year · 2022", detail: "" },
-    { value: "year:2020", label: "Year · 2020", detail: "" },
+    ...Array.from({ length: 5 }, (_, back) => ({
+      value: `year:${year - back}`,
+      label: String(year - back),
+      detail: "Year",
+    })),
     ...(library.release
       ? [
-          { value: "release:today", label: "Release · Today", detail: "Releasing today" },
+          { value: "release:today", label: "Out today", detail: "Release" },
           {
             value: "release:this-week",
-            label: "Release · This week",
-            detail: "Airing this week",
+            label: "Out this week",
+            detail: "Release",
           },
-          { value: "release:upcoming", label: "Release · Upcoming", detail: "Not yet aired" },
+          { value: "release:upcoming", label: "Not out yet", detail: "Release" },
         ]
       : []),
     // ── Rating ──
-    { value: "rating:9", label: "Rating · 9+", detail: "Top rated" },
-    { value: "rating:8", label: "Rating · 8+", detail: "Highly rated" },
-    { value: "rating:7", label: "Rating · 7+", detail: "Well rated" },
+    { value: "rating:9", label: "9 and up", detail: "Rating" },
+    { value: "rating:8", label: "8 and up", detail: "Rating" },
+    { value: "rating:7", label: "7 and up", detail: "Rating" },
     ...(library.watched
       ? [
           {
             value: "watched:watching",
-            label: "Library · Continue watching",
-            detail: "In-progress",
+            label: "Started",
+            detail: "Your titles",
           },
-          { value: "watched:completed", label: "Library · Completed", detail: "Finished" },
-          { value: "watched:unwatched", label: "Library · Unwatched", detail: "Not started" },
+          { value: "watched:completed", label: "Finished", detail: "Your titles" },
+          { value: "watched:unwatched", label: "Not started", detail: "Your titles" },
         ]
       : []),
     ...(library.downloaded
       ? [
           {
             value: "downloaded:true",
-            label: "Library · Downloaded",
-            detail: "Available offline",
+            label: "Downloaded",
+            detail: "Your titles",
           },
         ]
       : []),
     // ── Sort ──
-    { value: "sort:popular", label: "Sort · Popular", detail: "" },
-    { value: "sort:rating", label: "Sort · Top rated", detail: "" },
-    { value: "sort:recent", label: "Sort · Recent", detail: "" },
+    { value: "sort:popular", label: "Most popular first", detail: "Order" },
+    { value: "sort:rating", label: "Best rated first", detail: "Order" },
+    { value: "sort:recent", label: "Newest first", detail: "Order" },
     // ── Advanced (edit the code after inserting) ──
-    { value: "audio:ja", label: "Audio · Japanese", detail: "Edit code: ja/en/hi/de…" },
-    { value: "subtitles:en", label: "Subtitles · English", detail: "Edit code: en/es/ja…" },
-    {
-      value: "provider:allanime",
-      label: "Provider · …",
-      detail: "Edit provider id after insert",
-    },
+    { value: "audio:ja", label: "Japanese audio", detail: "Change ja to any language code" },
+    { value: "subtitles:en", label: "English subtitles", detail: "Change en to any language code" },
     { value: null, label: "Cancel", detail: "" },
   ];
+  return options.map((option) =>
+    GROUPS.has(option.detail) ? { ...option, grouped: true } : option,
+  );
 }

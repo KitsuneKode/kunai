@@ -21,9 +21,7 @@ test("applySeriesProviderOrder writes default plus fallback chain", () => {
   const next = applySeriesProviderOrder(DEFAULT_CONFIG, ["rivestream", "vidking", "vidlink"]);
   expect(next.provider).toBe("rivestream");
   expect(next.providerPriority).toEqual(["vidking", "vidlink"]);
-  expect(describeProviderOrder(resolveSeriesProviderOrder(next))).toBe(
-    "rivestream → vidking → vidlink",
-  );
+  expect(describeProviderOrder(resolveSeriesProviderOrder(next))).toBe("rivestream, then 2 more");
 });
 
 test("moveProviderInOrder swaps neighbors and clamps at ends", () => {

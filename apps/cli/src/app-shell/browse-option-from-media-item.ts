@@ -1,14 +1,16 @@
 import type { BrowseShellOption } from "@/app-shell/types";
 import type { MediaItemIdentity } from "@/domain/media/media-item-identity";
+import { seasonEpisodeCode } from "@/domain/media/spoken-episode";
 import type { SearchResult } from "@/domain/types";
 
 export function browseOptionFromMediaItem(
   item: MediaItemIdentity,
 ): BrowseShellOption<SearchResult> {
   const type = item.mediaKind === "movie" ? "movie" : "series";
+  const episode = item.episode ?? item.absoluteEpisode;
   const episodeCode =
-    item.season !== undefined && (item.episode !== undefined || item.absoluteEpisode !== undefined)
-      ? `S${String(item.season).padStart(2, "0")}E${String(item.episode ?? item.absoluteEpisode).padStart(2, "0")}`
+    item.season !== undefined && episode !== undefined
+      ? seasonEpisodeCode(item.season, episode)
       : undefined;
   return {
     value: {

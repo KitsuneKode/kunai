@@ -29,6 +29,8 @@ type ShellOptionFields<T> = {
   readonly shortcut?: string;
   readonly detail?: string;
   readonly previewImageUrl?: string;
+  /** Colours this choice would bring, shown at the end of its row. */
+  readonly chips?: readonly string[];
   /**
    * Unavailable right now. Still selectable -- picking one surfaces the reason
    * in `detail` -- but rendered so availability is legible before the pick

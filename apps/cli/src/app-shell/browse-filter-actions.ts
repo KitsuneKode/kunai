@@ -7,12 +7,7 @@ export function decideBrowseFilterAction(input: {
   readonly action: "filters" | "narrow-results";
   readonly searchState: "idle" | "loading" | "ready" | "error";
   readonly optionCount: number;
-  readonly isCalendarView: boolean;
 }): BrowseFilterActionDecision {
-  if (input.isCalendarView) {
-    return { kind: "ignore" };
-  }
-
   if (input.action === "filters") {
     if (input.searchState === "idle" || input.searchState === "ready") {
       return { kind: "open-facets" };

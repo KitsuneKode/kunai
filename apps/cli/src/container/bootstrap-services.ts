@@ -511,7 +511,7 @@ export function bootstrapServices(input: {
       const manifest = await readInstallManifest();
       const channel = manifest?.method ?? detectedInstall.kind;
       const version = await resolveLatestVersion(channel);
-      if (!version) throw new Error("Could not resolve latest version");
+      if (!version) throw new Error("the release list did not answer");
       return version;
     },
   });

@@ -21,7 +21,7 @@ export type HeaderParts = {
 export function composeHeader(input: HeaderInput): HeaderParts {
   const right = [input.status, input.size]
     .filter((part): part is string => Boolean(part))
-    .join(" · ");
+    .join(", ");
   return {
     brand: input.brand,
     pill: ` ${input.destination} `,

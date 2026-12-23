@@ -22,15 +22,15 @@ export function storageSettingsRows(_ctx: SettingsRegistryContext): SettingRowDe
     {
       kind: "subheading",
       id: "subheading:storage",
-      label: "Reset & Danger Zone",
+      label: "Start over",
       detail: "These can't be undone",
       tone: "danger",
     },
     {
       kind: "action",
       id: "restorePreSetupConfig",
-      label: "Undo the last setup run",
-      detail: "Restore every setting exactly as it was before setup last wrote to it",
+      label: "Undo the last setup",
+      detail: "Put every setting back to how it was before",
       // Existence is read once, while the page is built, rather than on every
       // row render. A row offering to restore a file that is not there is worse
       // than no row, so it simply is not offered.

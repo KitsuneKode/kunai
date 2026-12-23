@@ -31,8 +31,7 @@ test("the visible tracker handoff owns cancellation", async () => {
 
   try {
     expect(handle.lastFrame()).toContain("Approve Kunai in the browser.");
-    expect(handle.lastFrame()).toContain("[esc]");
-    expect(handle.lastFrame()).toContain("cancel");
+    expect(handle.lastFrame()).toContain("Esc stop");
 
     handle.stdin.enqueue("q");
     await act(async () => flushMicrotasks());
@@ -64,8 +63,7 @@ test("a failed tracker handoff stays visible and retries in place", async () => 
   try {
     await act(async () => flushMicrotasks());
     expect(handle.lastFrame()).toContain("The browser approval expired.");
-    expect(handle.lastFrame()).toContain("[r]");
-    expect(handle.lastFrame()).toContain("retry");
+    expect(handle.lastFrame()).toContain("R try again");
     expect(results).toHaveLength(0);
 
     handle.stdin.enqueue("r");

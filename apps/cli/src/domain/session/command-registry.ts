@@ -4,6 +4,7 @@ import { applyOfflineCommandAvailability } from "@/domain/session/offline-comman
 
 import { rankFuzzyMatches } from "./fuzzy-match";
 import { isPlaybackSessionActive, type SessionState } from "./SessionState";
+import { TYPED_ONLY } from "./typed-only-commands";
 
 export type AppCommandId =
   | "setup"
@@ -106,6 +107,8 @@ export type AppCommand = {
 export type ResolvedAppCommand = AppCommand & {
   readonly enabled: boolean;
   readonly reason?: string;
+  /** Not worth a line in the list, but found the moment someone types it. */
+  readonly typedOnly?: boolean;
 };
 
 export const COMMAND_CONTEXTS = {
@@ -411,7 +414,7 @@ export const COMMANDS: readonly AppCommand[] = [
   {
     id: "providers",
     label: "Source Settings",
-    aliases: ["providers", "provider-settings", "default-provider"],
+    aliases: ["providers", "sources", "provider-settings", "default-provider"],
     description: "Choose which sources Kunai tries, and in what order",
   },
   {
@@ -436,7 +439,7 @@ export const COMMANDS: readonly AppCommand[] = [
     id: "notifications",
     label: "Notifications",
     aliases: ["notifications", "inbox", "alerts"],
-    description: "New episodes, updates and unfinished queues",
+    description: "New episodes and updates",
   },
   {
     id: "toggle-mode",
@@ -557,7 +560,7 @@ export const COMMANDS: readonly AppCommand[] = [
     id: "welcome",
     label: "Watch the Intro",
     aliases: ["welcome", "intro", "opening", "onboarding"],
-    description: "Watch it again, and pick your colours",
+    description: "Watch it again, and pick your colors",
   },
   {
     id: "toggle-autoplay",
@@ -625,7 +628,7 @@ export const COMMANDS: readonly AppCommand[] = [
   {
     id: "source",
     label: "Streams",
-    aliases: ["source", "sources", "mirror", "server", "servers", "tracks"],
+    aliases: ["source", "mirror", "server", "servers", "tracks"],
     description: "Pick another stream for this",
   },
   {
@@ -685,7 +688,7 @@ export const COMMANDS: readonly AppCommand[] = [
   {
     id: "favorite",
     label: "Favorite",
-    aliases: ["favourite", "favorite", "unfavourite", "love"],
+    aliases: ["favorite", "favourite", "unfavorite", "unfavourite", "love"],
     description: "Add this title to favorites, or remove it",
   },
   {
@@ -805,7 +808,7 @@ export const COMMANDS: readonly AppCommand[] = [
   {
     id: "favorites",
     label: "Favorites",
-    aliases: ["fav", "favs", "favorites"],
+    aliases: ["favorites", "favourites", "fav", "favs"],
     description: "Titles you marked as favorites",
   },
   {
@@ -816,21 +819,21 @@ export const COMMANDS: readonly AppCommand[] = [
   },
   {
     id: "up-next",
-    label: "Queue",
+    label: "Up Next",
     aliases: ["up-next", "upnext", "queue", "queue-playlist"],
     description: "What plays next",
   },
   {
     id: "playlist-add",
-    label: "Add to Queue",
-    aliases: ["playlist-add", "pl-add", "add-to-up-next", "queue-add", "add-to-queue"],
-    description: "Play this after what is on now",
+    label: "Add to Up Next",
+    aliases: ["add-to-up-next", "playlist-add", "pl-add", "queue-add", "add-to-queue"],
+    description: "Play this title after the ones already there",
   },
   {
     id: "queue-season",
     label: "Queue Rest of Season",
     aliases: ["queue-season", "season-queue", "queue-rest-season"],
-    description: "Add the rest of this season to the queue",
+    description: "Add the rest of this season to Up Next",
   },
   {
     id: "stats",
@@ -864,15 +867,6 @@ export const COMMANDS: readonly AppCommand[] = [
   },
 ] as const;
 
-/** Commands a palette offers only once they are proven in daily use. */
-const EXPERIMENTAL: ReadonlySet<AppCommandId> = new Set([
-  "sync",
-  "sync-connect-anilist",
-  "sync-connect-tmdb",
-  "sync-disconnect",
-  "favorites",
-]);
-
 export function parseCommand(input: string): AppCommand | null {
   const normalized = input.trim().replace(/^\//, "").toLowerCase();
   if (!normalized) return null;
@@ -900,19 +894,18 @@ export function resolveCommands(
   state: SessionState,
   allowed: readonly AppCommandId[] = COMMANDS.map((command) => command.id),
   options?: {
-    readonly hideExperimental?: boolean;
+    /** Mark the rarely used commands, so a list shows them only once they are typed. */
+    readonly shortList?: boolean;
     readonly offline?: boolean;
   },
 ): readonly ResolvedAppCommand[] {
-  const filtered = options?.hideExperimental
-    ? allowed.filter((id) => !EXPERIMENTAL.has(id))
-    : allowed;
-  return filtered.flatMap((id) => {
+  return allowed.flatMap((id) => {
     const command = COMMANDS.find((candidate) => candidate.id === id);
     if (!command) return [];
     const resolved = {
       ...resolveCommandPresentation(command, state),
       ...resolveCommandState(command.id, state),
+      typedOnly: options?.shortList === true && TYPED_ONLY.has(id),
     };
     return [applyOfflineCommandAvailability(resolved, options?.offline ?? false)];
   });

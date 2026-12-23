@@ -5,6 +5,7 @@ import { COMMANDS, type AppCommandId, type ResolvedAppCommand } from "./commands
 import {
   CONTEXT_COMMAND_IDS,
   buildPaletteRows,
+  idlePaletteCommands,
   rankPaletteCommands,
   type PaletteRankedRow,
 } from "./palette-ranking";
@@ -12,8 +13,8 @@ import {
 export { CONTEXT_COMMAND_IDS } from "./palette-ranking";
 
 export const COMMAND_GROUP_LABELS = {
-  context: "Context",
-  global: "Global",
+  context: "For this video",
+  global: "Everywhere",
 } as const;
 
 export function getCommandMatches(
@@ -95,23 +96,9 @@ export function getCommandAutocompleteTarget(
   return commands.find((command) => command.id === model.options[nextIndex]?.value) ?? selected;
 }
 
-export function shouldHideCompanionForCommandPalette(commandMode: boolean): boolean {
-  return commandMode;
-}
-
 export function getPlaybackCommandPaletteMaxVisible(rows: number): number {
   const playbackChromeRows = 14;
   const availableRows = rows - 4 - playbackChromeRows - 4 - 5 - 3;
-  return Math.max(1, Math.min(18, availableRows));
-}
-
-export function getListShellCommandPaletteMaxVisible(
-  rows: number,
-  subtitleLineCount: number,
-): number {
-  const subtitleRows = Math.min(subtitleLineCount, 6);
-  const listChromeRows = 1 + subtitleRows + 7 + 1 + 1 + 4;
-  const availableRows = rows - 4 - listChromeRows - 4 - 5 - 3;
   return Math.max(1, Math.min(18, availableRows));
 }
 
@@ -126,18 +113,7 @@ export function buildCommandPickerModel(
   highlightedIndex: number,
 ) {
   const showGrouped = input.trim().length === 0;
-  // The idle list is a menu of what can be run *now*, so commands blocked by
-  // context (/download with nothing selected, /bookmark before a title exists)
-  // are dropped rather than shown greyed with an explanation nobody asked for —
-  // roughly half the visible rows were unusable.
-  //
-  // They stay in the list the moment anything is typed: a user who searches
-  // "download" must still find it and learn why it is unavailable, so this
-  // declutters the default view without making a command undiscoverable.
-  // If context blocks everything, fall back to the full list rather than
-  // rendering an empty palette.
-  const runnable = commands.filter((command) => command.enabled);
-  const visible = showGrouped && runnable.length > 0 ? runnable : commands;
+  const visible = showGrouped ? idlePaletteCommands(commands) : commands;
   const matching = rankPaletteCommands(input, visible);
   return buildPickerModel<AppCommandId>({
     // Commands are already filtered and tiered. The generic picker must not

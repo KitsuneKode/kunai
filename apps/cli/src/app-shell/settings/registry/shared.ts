@@ -23,11 +23,11 @@ export const SUBTITLE_SETTINGS_OPTIONS: readonly EnumOption[] = SUBTITLE_PREFERE
 
 export const YOUTUBE_QUALITY_SETTINGS_OPTIONS: readonly EnumOption[] = [
   { value: "1080p", label: "1080p", detail: "Default" },
-  { value: "best", label: "Best available", detail: "Highest resolution yt-dlp can merge" },
-  { value: "2160p", label: "4K (2160p)", detail: "Ultra HD when the upload provides it" },
-  { value: "1440p", label: "1440p", detail: "Quad HD ceiling" },
-  { value: "720p", label: "720p", detail: "HD ceiling for slower connections" },
-  { value: "480p", label: "480p", detail: "SD ceiling" },
+  { value: "best", label: "Best available", detail: "The highest the upload has" },
+  { value: "2160p", label: "4K (2160p)", detail: "When the upload has it" },
+  { value: "1440p", label: "1440p", detail: "Never higher than this" },
+  { value: "720p", label: "720p", detail: "For slower connections" },
+  { value: "480p", label: "480p", detail: "Uses the least data" },
 ];
 
 export const AUDIO_SETTINGS_OPTIONS: readonly EnumOption[] = AUDIO_PREFERENCE_OPTIONS;
@@ -44,8 +44,8 @@ export const PRE_PLAY_CONFIRM_SETTINGS_OPTIONS: readonly EnumOption[] = [
   },
   {
     value: "when-choices",
-    label: "When choices exist",
-    detail: "Show the Tracks sheet only when sources, quality, or tracks can be picked",
+    label: "When there is a choice",
+    detail: "Only if there is more than one server, quality or language",
   },
   {
     value: "always",
@@ -58,19 +58,19 @@ export const PRE_PLAY_CONFIRM_SETTINGS_OPTIONS: readonly EnumOption[] = [
 const HDR_MODE_META = {
   auto: {
     label: "Auto",
-    detail: "Leave HDR to mpv and your mpv.conf; mpv tone-maps HDR to SDR by default",
+    detail: "Let mpv decide. It shows HDR as normal color unless mpv.conf says otherwise",
   },
   passthrough: {
-    label: "HDR passthrough",
-    detail: "HDR displays: output HDR via mpv gpu-next; needs gpu-next, else tone-maps",
+    label: "Show HDR",
+    detail: "For HDR screens. Needs mpv with gpu-next",
   },
   "tone-map": {
-    label: "Tone-map to SDR",
-    detail: "Force SDR output, overriding mpv.conf; bt.2446a tone-mapping with gpu-next",
+    label: "Turn HDR into normal color",
+    detail: "For screens without HDR. Overrides mpv.conf",
   },
   "sdr-only": {
-    label: "Prefer SDR",
-    detail: "Force SDR output; on a picked source, prefer SDR at equal quality",
+    label: "Avoid HDR",
+    detail: "Pick the version without HDR when the quality is the same",
   },
 } as const satisfies Record<HdrMode, { readonly label: string; readonly detail: string }>;
 
@@ -82,56 +82,56 @@ export const HDR_MODE_OPTIONS: readonly EnumOption[] = HDR_MODES.map((value) => 
 
 const MPV_HWDEC_MODE_META = {
   "mpv-default": {
-    label: "mpv default",
-    detail: "Pass no hwdec flag; mpv.conf and mpv's own default decide",
+    label: "Let mpv decide",
+    detail: "Use what mpv.conf says",
   },
   auto: {
     label: "Auto",
-    detail: "Probe whether hardware decoding works, then let mpv choose auto-safe at playback",
+    detail: "Use the graphics card if it works on this computer",
   },
   "auto-safe": {
     label: "mpv auto-safe",
-    detail: "Use mpv's safe hardware decoding without Kunai pinning a backend",
+    detail: "mpv picks from the ones it knows are safe",
   },
   "auto-copy": {
     label: "mpv auto-copy",
-    detail: "Use mpv's copy-back hardware decoding without Kunai pinning a backend",
+    detail: "Slower, but works with more video filters",
   },
   off: {
     label: "Off",
-    detail: "Force software decoding for Kunai-launched mpv",
+    detail: "Use the processor only",
   },
   vaapi: {
     label: "VA-API",
-    detail: "Force mpv's VA-API decoder (common on Linux Intel/AMD GPUs)",
+    detail: "Intel and AMD on Linux",
   },
   nvdec: {
     label: "NVDEC",
-    detail: "Force mpv's NVIDIA decoder",
+    detail: "NVIDIA",
   },
   vdpau: {
     label: "VDPAU",
-    detail: "Force mpv's VDPAU decoder (legacy Linux NVIDIA path)",
+    detail: "Older NVIDIA cards on Linux",
   },
   vulkan: {
     label: "Vulkan",
-    detail: "Force mpv's Vulkan hardware decoder",
+    detail: "Newer cards with Vulkan video",
   },
   qsv: {
     label: "Quick Sync",
-    detail: "Force Intel Quick Sync Video decoding",
+    detail: "Intel",
   },
   videotoolbox: {
     label: "VideoToolbox",
-    detail: "Force Apple's VideoToolbox decoder on macOS",
+    detail: "Mac",
   },
   d3d11va: {
     label: "D3D11VA",
-    detail: "Force Direct3D 11 video acceleration on Windows",
+    detail: "Windows",
   },
   dxva2: {
     label: "DXVA2",
-    detail: "Force the legacy DirectX video acceleration path on Windows",
+    detail: "Older Windows computers",
   },
 } as const satisfies Record<MpvHwdecMode, { readonly label: string; readonly detail: string }>;
 
@@ -142,22 +142,22 @@ export const MPV_HWDEC_MODE_OPTIONS: readonly EnumOption[] = MPV_HWDEC_MODES.map
 }));
 
 export const ANIME_TITLE_SETTINGS_OPTIONS: readonly EnumOption[] = [
-  { value: "english", label: "English", detail: "Prefer localized English titles when known" },
-  { value: "romaji", label: "Romaji", detail: "Prefer romanized Japanese titles" },
-  { value: "native", label: "Native", detail: "Prefer native Japanese titles" },
-  { value: "provider", label: "Provider", detail: "Use the title returned by the active provider" },
+  { value: "english", label: "English", detail: "Attack on Titan" },
+  { value: "romaji", label: "Romaji", detail: "Shingeki no Kyojin" },
+  { value: "native", label: "Japanese", detail: "進撃の巨人" },
+  { value: "provider", label: "As the source has it", detail: "Whatever the source calls it" },
 ];
 
 export const QUIT_NEAR_END_BEHAVIOR_OPTIONS: readonly EnumOption[] = [
   {
     value: "continue" satisfies QuitNearEndBehavior,
-    label: "Continue",
-    detail: "Quitting mpv near the end still allows auto-next when enabled",
+    label: "Go on",
+    detail: "Play the next episode, if autoplay is on",
   },
   {
     value: "pause" satisfies QuitNearEndBehavior,
-    label: "Pause chain",
-    detail: "Quitting mpv always stops the auto-next chain (EOF still advances)",
+    label: "Stop",
+    detail: "Quitting always means stop",
   },
 ];
 
@@ -165,53 +165,53 @@ export const CONTINUE_SOURCE_PREFERENCE_OPTIONS: readonly EnumOption[] = [
   {
     value: "auto",
     label: "Auto",
-    detail: "Prefer ready local copy when available, otherwise stream",
+    detail: "Your download if there is one, otherwise stream it",
   },
   {
     value: "local",
-    label: "Local",
-    detail: "Prefer offline playback when a ready download exists",
+    label: "Downloads",
+    detail: "Use your download whenever there is one",
   },
   {
     value: "stream",
     label: "Stream",
-    detail: "Prefer online playback when a stream source exists",
+    detail: "Stream it even when you have a download",
   },
   {
     value: "ask",
     label: "Ask",
-    detail: "Prompt for local vs stream when both sources are available",
+    detail: "Ask when you have both",
   },
 ];
 
 export const QUIT_THRESHOLD_MODE_OPTIONS: readonly EnumOption[] = [
   {
     value: "credits-or-90-percent" satisfies QuitNearEndThresholdMode,
-    label: "Credits or last 5s",
-    detail: "Prefer AniSkip/IntroDB credits start, else last five seconds",
+    label: "The credits",
+    detail: "Or the last 5 seconds, when Kunai does not know where the credits start",
   },
   {
     value: "percent-only" satisfies QuitNearEndThresholdMode,
     label: "95% watched",
-    detail: "Treat as near-end when watched ≥ 95% of reported duration",
+    detail: "The last few minutes of a film",
   },
   {
     value: "seconds-only" satisfies QuitNearEndThresholdMode,
     label: "Last 5 seconds",
-    detail: "Only the last five seconds",
+    detail: "Right at the end",
   },
 ];
 
 export const FOOTER_HINT_OPTIONS: readonly EnumOption[] = [
   {
     value: "detailed",
-    label: "Detailed",
-    detail: "Current task plus a second line of active shortcuts",
+    label: "All",
+    detail: "Every key that works on the page",
   },
   {
     value: "minimal",
-    label: "Minimal",
-    detail: "Keep the task visible and trim the shortcut strip down",
+    label: "A few",
+    detail: "Only the most useful ones",
   },
 ];
 
@@ -219,17 +219,17 @@ export const DISCOVER_MODE_OPTIONS: readonly EnumOption[] = [
   {
     value: "auto" satisfies DiscoverMode,
     label: "Auto",
-    detail: "Follow the current shell mode when building discovery lists",
+    detail: "Whatever you are searching",
   },
   {
     value: "unified" satisfies DiscoverMode,
-    label: "Unified",
-    detail: "Mix anime and series when both catalogs are available",
+    label: "Everything",
+    detail: "Anime, series and films together",
   },
   {
     value: "anime-only" satisfies DiscoverMode,
     label: "Anime only",
-    detail: "Keep discovery and surprise focused on anime",
+    detail: "Only suggest anime",
   },
   {
     value: "series-only" satisfies DiscoverMode,
@@ -241,8 +241,8 @@ export const DISCOVER_MODE_OPTIONS: readonly EnumOption[] = [
 export const DISCOVER_ITEM_LIMIT_OPTIONS: readonly EnumOption[] = [12, 24, 36, 48, 80].map(
   (count) => ({
     value: String(count),
-    label: `${count} items`,
-    detail: count <= 24 ? "Lean tray with quicker scanning" : "Bigger tray for browsing sessions",
+    label: `${count} titles`,
+    detail: count <= 24 ? "Quick to look through" : "For a longer look",
   }),
 );
 
@@ -251,27 +251,25 @@ export const AUTO_CLEANUP_GRACE_DAY_OPTIONS: readonly EnumOption[] = [0, 1, 3, 7
     value: String(days),
     label: days === 0 ? "Immediately" : days === 1 ? "1 day" : `${days} days`,
     detail:
-      days === 0
-        ? "Offer straight away"
-        : `Wait ${days} day${days === 1 ? "" : "s"} after watch completion`,
+      days === 0 ? "As soon as you finish" : `${days} day${days === 1 ? "" : "s"} after you finish`,
   }),
 );
 
 export const RECOVERY_MODE_OPTIONS: readonly EnumOption[] = [
   {
     value: "guided",
-    label: "Balanced recovery",
-    detail: "Retry once, then recover when the issue is clear.",
+    label: "Try once more, then switch",
+    detail: "Try the same source again, then go to the next one",
   },
   {
     value: "fallback-first",
-    label: "Fast fallback",
-    detail: "Change source as soon as one is slow or fails.",
+    label: "Switch straight away",
+    detail: "Go to the next source as soon as one is slow or fails",
   },
   {
     value: "manual",
     label: "Ask before switching",
-    detail: "Never change source without asking.",
+    detail: "Never change source without asking",
   },
 ];
 
@@ -279,17 +277,17 @@ export const STARTUP_PRIORITY_OPTIONS: readonly EnumOption[] = [
   {
     value: "balanced" satisfies StartupPriority,
     label: "Balanced",
-    detail: "Prefer ready 1080p playback without a long wait.",
+    detail: "1080p if it is ready soon",
   },
   {
     value: "fast" satisfies StartupPriority,
     label: "Fast",
-    detail: "Start the first healthy playable source.",
+    detail: "Play the first stream that works",
   },
   {
     value: "quality-first" satisfies StartupPriority,
     label: "Quality first",
-    detail: "Wait longer for stronger quality choices.",
+    detail: "Wait a little for the best picture",
   },
 ];
 
@@ -297,25 +295,25 @@ export const PRESENCE_PROVIDER_OPTIONS: readonly EnumOption[] = [
   {
     value: "off",
     label: "Off",
-    detail: "Do not publish local playback state anywhere",
+    detail: "Nobody sees what you watch",
   },
   {
     value: "discord",
-    label: "Discord",
-    detail: "Use optional local Discord Rich Presence through Discord desktop IPC",
+    label: "On",
+    detail: "Needs the Discord desktop app",
   },
 ];
 
 export const PRESENCE_PRIVACY_OPTIONS: readonly EnumOption[] = [
   {
     value: "full",
-    label: "Full",
-    detail: "Show title and episode in supported presence integrations",
+    label: "Title and episode",
+    detail: "Everything, as it plays",
   },
   {
     value: "private",
-    label: "Private",
-    detail: "Show only that Kunai playback is active",
+    label: "Only that I am watching",
+    detail: "No title",
   },
 ];
 
@@ -325,12 +323,7 @@ export function configLabel(key: Parameters<typeof getConfigMetadata>[0]): strin
 
 export function describeDiscordClientId(config: KitsuneConfig): string {
   const source = resolvePresenceClientIdSource(config);
-  if (source === "environment") return "env";
-  if (config.presenceDiscordClientId?.trim()) return "configured";
-  return "bundled default";
-}
-
-export function describeVideasySessionToken(config: KitsuneConfig): string {
-  if (process.env.KUNAI_VIDEASY_SESSION_TOKEN?.trim()) return "env";
-  return config.videasySessionToken?.trim() ? "configured" : "missing";
+  if (source === "environment") return "From KUNAI_DISCORD_CLIENT_ID";
+  if (config.presenceDiscordClientId?.trim()) return "Yours";
+  return "The one Kunai comes with";
 }

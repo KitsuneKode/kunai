@@ -206,16 +206,12 @@ export type SettingsUiState = {
 
 export type BuiltSettingsRow = {
   readonly def: SettingRowDef;
-  readonly label: string;
   readonly detail?: string;
   readonly valueSummary: string;
   readonly disabledReason?: string;
-  readonly envBadge?: string;
 };
 
 export type BuiltSettingsPage = {
-  readonly title: string;
-  readonly subtitle: string;
   readonly rows: readonly BuiltSettingsRow[];
   readonly rowById: ReadonlyMap<string, BuiltSettingsRow>;
   readonly defById: ReadonlyMap<string, SettingRowDef>;

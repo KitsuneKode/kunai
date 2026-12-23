@@ -80,7 +80,7 @@ export function getProviderResolveWaitPresentation(input: {
   readonly stageDetail?: string;
   readonly dominantPhaseLabel?: string;
 }): ProviderResolveWaitPresentation {
-  const fallbackHint = input.fallbackAvailable ? "⇧F next source · " : "";
+  const fallbackHint = input.fallbackAvailable ? "Shift+F next source, " : "";
   const issue = normalizeLoadingIssue(input.latestIssue);
 
   // Classify from structured state only. `latestIssue` is advisory copy and is
@@ -97,29 +97,29 @@ export function getProviderResolveWaitPresentation(input: {
 
   if (classified) {
     return {
-      message: input.stageDetail ? `${input.stageDetail} · ${classified.title}` : classified.title,
+      message: input.stageDetail ? `${input.stageDetail}, ${classified.title}` : classified.title,
       tone: "warning",
-      footerTask: `Starting playback  ·  ${fallbackHint}q / Esc cancel`,
+      footerTask: `Starting, ${fallbackHint}Esc cancel`,
     };
   }
 
   if (issue) {
     return {
-      message: input.stageDetail ? `${input.stageDetail} · Issue: ${issue}` : `Issue: ${issue}`,
+      message: input.stageDetail ? `${input.stageDetail}. ${issue}` : issue,
       tone: "warning",
-      footerTask: `Starting playback  ·  ${fallbackHint}q / Esc cancel`,
+      footerTask: `Starting, ${fallbackHint}Esc cancel`,
     };
   }
 
   if (input.elapsedSeconds >= 20) {
     const slowSource = classifyProviderResolveUserState({ elapsedSeconds: input.elapsedSeconds });
-    const sourceHint = "o source · ";
+    const sourceHint = "o other sources, ";
     return {
       message: input.stageDetail
-        ? `${input.stageDetail} · ${slowSource?.title ?? "This source is slow"}`
+        ? `${input.stageDetail}, ${slowSource?.title ?? "This source is slow"}`
         : `${slowSource?.title ?? "This source is slow"}. Still trying.`,
       tone: "warning",
-      footerTask: `Slow source  ·  ${sourceHint}${fallbackHint}Esc cancel · d diagnostics`,
+      footerTask: `This source is slow, ${sourceHint}${fallbackHint}Esc cancel, d diagnostics`,
     };
   }
 
@@ -131,14 +131,14 @@ export function getProviderResolveWaitPresentation(input: {
     return {
       message: slowMessage,
       tone: "info",
-      footerTask: `Starting playback  ·  ${fallbackHint}q / Esc cancel`,
+      footerTask: `Starting, ${fallbackHint}Esc cancel`,
     };
   }
 
   return {
     message: input.stageDetail ?? "Preparing playback…",
     tone: "info",
-    footerTask: `Starting playback  ·  ${fallbackHint}q / Esc cancel`,
+    footerTask: `Starting, ${fallbackHint}Esc cancel`,
   };
 }
 

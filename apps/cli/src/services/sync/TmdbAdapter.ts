@@ -76,15 +76,19 @@ export class TmdbAdapter implements SyncAdapter {
   private accountId: string | undefined;
   /** Display only. Storing this *as* the account id is what broke every write. */
   private username: string | undefined;
-  private dormantSession = false;
   private sessionId: string | undefined;
   private readonly limiter = new TrackerRateLimiter();
 
   constructor(
     private readonly tokenStore: Pick<SyncTokenStore, "load" | "patchTmdb">,
-    private readonly apiKey: string,
+    /** A function when the key can change while Kunai runs, such as one typed into Settings. */
+    private readonly key: string | (() => string),
     private readonly fetchImpl: TmdbFetch = (input, init) => fetch(input, init),
   ) {}
+
+  private get apiKey(): string {
+    return typeof this.key === "string" ? this.key : this.key();
+  }
 
   /**
    * Apply one desired-state operation.
@@ -102,7 +106,7 @@ export class TmdbAdapter implements SyncAdapter {
     if (operation.target.tracker !== this.id) {
       return syncFailed("tracker-target-mismatch", "mapping");
     }
-    if (!this.sessionId || !this.accountId) return syncNeedsReauth("not-connected");
+    if (!this.isConnected() || !this.accountId) return syncNeedsReauth("not-connected");
     // A wait longer than one request may absorb is the server's "not yet":
     // defer the row now rather than sit out the inline cap and send early.
     if (this.limiter.shouldDefer()) {
@@ -146,12 +150,8 @@ export class TmdbAdapter implements SyncAdapter {
   }
 
   async init(): Promise<void> {
-    // Keep a saved session dormant while its application key is unavailable.
+    // A saved session waits, unused, until there is an application key.
     const tokens = await this.tokenStore.load();
-    if (!this.apiKey) {
-      this.dormantSession = Boolean(tokens.tmdb);
-      return;
-    }
     if (tokens.tmdb) {
       this.sessionId = tokens.tmdb.sessionId;
       this.accountId = tokens.tmdb.accountId;
@@ -160,11 +160,11 @@ export class TmdbAdapter implements SyncAdapter {
   }
 
   isConnected(): boolean {
-    return this.sessionId !== undefined;
+    return this.sessionId !== undefined && this.apiKey !== "";
   }
 
   getConnection(): ConnectionState {
-    if (!this.apiKey) return { state: "unavailable", savedSession: this.dormantSession };
+    if (!this.apiKey) return { state: "unavailable", savedSession: this.sessionId !== undefined };
     if (!this.sessionId) return disconnectedConnection();
     return connectedConnection(this.username ?? this.accountId);
   }
@@ -179,7 +179,7 @@ export class TmdbAdapter implements SyncAdapter {
    * fixed on next start instead of needing the user to reconnect.
    */
   async refreshIdentity(options?: SyncMutationOptions): Promise<void> {
-    if (!this.sessionId) return;
+    if (!this.sessionId || !this.apiKey) return;
     if (this.accountId !== undefined && /^\d+$/.test(this.accountId)) return;
     const identity = await this.fetchAccountIdentity(this.sessionId, options?.signal);
     if (!identity) return;
@@ -280,7 +280,7 @@ export class TmdbAdapter implements SyncAdapter {
   }
 
   async disconnect(options?: SyncMutationOptions): Promise<void> {
-    if (this.sessionId) {
+    if (this.sessionId && this.apiKey) {
       const deadline = startRequestDeadline(options?.signal ?? new AbortController().signal);
       try {
         const session = this.authorize(new URL(`${TMDB_API_BASE}/authentication/session`));
@@ -300,7 +300,6 @@ export class TmdbAdapter implements SyncAdapter {
     this.accountId = undefined;
     this.username = undefined;
     await this.tokenStore.patchTmdb(undefined);
-    this.dormantSession = false;
   }
 
   /**

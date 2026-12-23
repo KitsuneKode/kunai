@@ -5,7 +5,7 @@ import {
   type ContinueSourcePreference,
 } from "@/services/continuation/continuation-source";
 import { projectContinuationSurface } from "@/services/continuation/continuation-surface-policy";
-import { historyContentType, isFinished } from "@/services/continuation/history-progress";
+import { historyContentType } from "@/services/continuation/history-progress";
 import type { HistoryProgress } from "@/services/storage/storage-read-models";
 
 export type RootHistorySelection = {
@@ -38,84 +38,6 @@ export function resolveRootHistorySelection(value: RootHistorySelection | null):
 
 export function hasPendingRootHistorySelection(): boolean {
   return pendingResolver !== null;
-}
-
-export function formatNewSinceEpisodeLabel(
-  lastWatchedEpisode: number,
-  nextEpisode: number,
-): string | null {
-  if (!Number.isFinite(lastWatchedEpisode) || !Number.isFinite(nextEpisode)) return null;
-  if (nextEpisode <= lastWatchedEpisode) return null;
-  const delta = nextEpisode - lastWatchedEpisode;
-  if (delta === 1) return `new since E${lastWatchedEpisode}`;
-  return `${delta} new since E${lastWatchedEpisode}`;
-}
-
-export function describeHistoryReturnLoopDetail(input: {
-  readonly entry: HistoryProgress;
-  readonly nextRelease?: ContinueHistoryRelease | null;
-}): string {
-  if (isFinished(input.entry) && input.nextRelease?.status === "unknown") {
-    return "caught up · release unknown";
-  }
-
-  const nextRelease =
-    input.nextRelease &&
-    typeof input.nextRelease.season === "number" &&
-    typeof input.nextRelease.episode === "number"
-      ? {
-          season: input.nextRelease.season,
-          episode: input.nextRelease.episode,
-          released: input.nextRelease.status === "released",
-          availableAt: input.nextRelease.releaseAt ?? undefined,
-        }
-      : null;
-
-  const surface = projectContinuationSurface({
-    titleId: "history-row",
-    entry: input.entry,
-    nextRelease,
-  });
-
-  if (
-    (surface.state === "next" || surface.state === "new-episodes") &&
-    typeof surface.target?.episode === "number"
-  ) {
-    const previousEpisode =
-      historyContentType(input.entry) === "series"
-        ? (input.entry.episode ?? input.entry.absoluteEpisode ?? 1)
-        : 0;
-    const newSince =
-      historyContentType(input.entry) === "series"
-        ? formatNewSinceEpisodeLabel(previousEpisode, surface.target.episode)
-        : null;
-    return newSince ? `${newSince} · open next aired episode` : "new episode ready";
-  }
-
-  if (surface.state === "resume") {
-    return "resume where you left off";
-  }
-
-  if (surface.state === "up-to-date" || surface.state === "upcoming") {
-    if (input.nextRelease?.status === "upcoming" && input.nextRelease.releaseAt) {
-      return `caught up · next airs ${formatShortReleaseDate(input.nextRelease.releaseAt)}`;
-    }
-    if (input.nextRelease?.status === "unknown") return "caught up · release unknown";
-    return "caught up";
-  }
-
-  return "pick up from history";
-}
-
-const SHORT_RELEASE_DATE_FORMATTER = new Intl.DateTimeFormat(undefined, {
-  month: "short",
-  day: "numeric",
-});
-
-function formatShortReleaseDate(releaseAt: string): string {
-  const date = new Date(releaseAt);
-  if (Number.isNaN(date.getTime())) return "later";
-  return SHORT_RELEASE_DATE_FORMATTER.format(date);
 }
 
 export function buildRootHistorySelection(

@@ -1,9 +1,8 @@
-import { afterEach, expect, mock, test } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
 
 import {
   claimQueuePlaybackLaunch,
   hasPendingRootQueueSelection,
-  resolveQueueRowPlaySelection,
   resolveRootQueueSelection,
   waitForRootQueueSelection,
 } from "@/app-shell/root-queue-bridge";
@@ -57,45 +56,6 @@ test("claimQueuePlaybackLaunch claims row B via beginPlayback, not head", () => 
   });
   expect(repo.getById(head.id)?.status).toBe("pending");
   expect(repo.getById(selected.id)?.status).toBe("in-flight");
-
-  db.close();
-});
-
-test("failed compare-and-set leaves overlay open (no resolve, no close)", () => {
-  const { db, service, selected } = setupQueue();
-  expect(claimQueuePlaybackLaunch(service, selected.id)).toBeDefined();
-
-  const resolve = mock(() => {});
-  const closeOverlay = mock(() => {});
-  const outcome = resolveQueueRowPlaySelection(service, selected.id, resolve, closeOverlay);
-
-  expect(outcome).toEqual({ status: "failed" });
-  expect(resolve).not.toHaveBeenCalled();
-  expect(closeOverlay).not.toHaveBeenCalled();
-
-  db.close();
-});
-
-test("Enter path resolves bridge with claimed intent then closes overlay", () => {
-  const { db, service, selected } = setupQueue();
-  const resolve = mock((_value: { title: string; intent: { queueEntryId: string } }) => {});
-  const closeOverlay = mock(() => {});
-
-  const outcome = resolveQueueRowPlaySelection(service, selected.id, resolve, closeOverlay);
-
-  expect(outcome.status).toBe("claimed");
-  if (outcome.status === "claimed") {
-    expect(outcome.launch).toMatchObject({
-      title: "selected",
-      intent: { queueEntryId: selected.id, absoluteEpisode: 13 },
-    });
-  }
-  expect(resolve).toHaveBeenCalledTimes(1);
-  expect(resolve.mock.calls[0]?.[0]).toMatchObject({
-    title: "selected",
-    intent: { queueEntryId: selected.id, absoluteEpisode: 13 },
-  });
-  expect(closeOverlay).toHaveBeenCalledTimes(1);
 
   db.close();
 });

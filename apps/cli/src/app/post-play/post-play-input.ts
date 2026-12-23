@@ -1,4 +1,4 @@
-import { spokenSeasonEpisode } from "@/domain/media/spoken-episode";
+import { seasonEpisodeCode, spokenSeasonEpisode } from "@/domain/media/spoken-episode";
 import type { EpisodeAvailability } from "@/domain/playback/playback-policy";
 import { formatCatalogAirDateLabel } from "@/domain/playback/playback-policy";
 import type { PostPlayInput } from "@/domain/playback/post-play-state";
@@ -82,7 +82,7 @@ export function buildPostPlayNextEpisodeLabel(
   episodeTitle?: string,
 ): string | undefined {
   if (!nextEpisode) return undefined;
-  const tag = `S${String(nextEpisode.season).padStart(2, "0")} E${String(nextEpisode.episode).padStart(2, "0")}`;
+  const tag = seasonEpisodeCode(nextEpisode.season, nextEpisode.episode);
   if (episodeTitle?.trim()) {
     const cleaned = episodeTitle.replace(/^▶\s*/, "").trim();
     return `${tag} — ${cleaned}`;

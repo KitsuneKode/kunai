@@ -38,7 +38,7 @@ test("defaultMode write preserves youtube startup mode", () => {
 test("companionPet is labeled Mascot & tips and toggles auto/off", () => {
   const row = generalRows().find((entry) => entry.id === "companionPet");
   expect(row?.kind).toBe("boolean");
-  expect(row?.label).toBe("Mascot & tips");
+  expect(row?.label).toBe("Kanna");
   if (row?.kind !== "boolean") throw new Error("expected companionPet boolean row");
 
   expect(row.read({ ...baseConfig(), companionPet: "auto" })).toBe(true);
@@ -136,5 +136,5 @@ test("the id line survives a config that never wrote installId", () => {
   const row = privacyRowsFor({ analytics: "enabled" }).find(
     (entry) => entry.id === "rotateInstallId",
   );
-  expect(row?.detail).toBe("No identifier exists yet");
+  expect(row?.detail).toBe("There is no id yet");
 });

@@ -18,6 +18,7 @@ import type { PlaybackLoopState } from "@/app/playback/playback-phase-session";
 import { promoteSoftFallbackAfterEngage } from "@/app/playback/playback-provider-switch";
 import type { AcquiredStream, ReadyEpisodeStream } from "@/app/playback/playback-stream-ready";
 import { classifyPersistedKind } from "@/domain/media/content-kind";
+import { seasonEpisodeCode } from "@/domain/media/spoken-episode";
 import { enrichExternalIdsWithVideoMeta } from "@/domain/media/video-meta";
 import { shouldPersistHistory, toHistoryTimestamp } from "@/domain/playback/playback-history";
 import {
@@ -178,10 +179,10 @@ export async function persistEpisodeHistory(
     if (shouldMarkCompleted) {
       const epStr =
         title.type === "series"
-          ? ` S${String(currentEpisode.season).padStart(2, "0")}E${String(currentEpisode.episode).padStart(2, "0")}`
+          ? ` ${seasonEpisodeCode(currentEpisode.season, currentEpisode.episode)}`
           : "";
       updatePlaybackFeedback(context, {
-        note: `✓ ${title.name}${epStr} · episode complete`,
+        note: `Finished ${title.name}${epStr}.`,
       });
       if (streamProvenance === "local" && run.localPlaybackJobId) {
         container.offlineRunwayService.enqueueEvaluation(title.id, "offline-playback-complete");

@@ -5,7 +5,6 @@
     "test/integration/analytics-wire-contract.test.ts": 1000,
     "test/integration/anime-discovery-resolve-handoff.test.ts": 1000,
     "test/integration/build-binaries-incremental.test.ts": 1000,
-    "test/integration/calendar-route-lifecycle.test.tsx": 1000,
     "test/integration/calendar-timezone.test.ts": 1000,
     "test/integration/cli-usage-errors.test.ts": 3000,
     "test/integration/compiled-binary-smoke.test.ts": 1000,

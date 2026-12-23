@@ -39,6 +39,12 @@ function playerLimit(state: LoadingShellState): string | null {
 
 const RUN_GLYPH = { played: "━", part: "━", rest: "─" } as const;
 
+/** Opened, but the player has not said where it is yet. One that never says is simply playing. */
+function isStarting({ currentPosition, duration, playerCapabilities }: LoadingShellState): boolean {
+  if (playerCapabilities?.observation === "detached") return false;
+  return currentPosition === undefined || duration === undefined || !(duration > 0);
+}
+
 function TimelineBar({
   state,
   width,
@@ -50,6 +56,7 @@ function TimelineBar({
   // A live stream has no end to measure against.
   if (state.videoMeta?.liveStatus === "live") return null;
   if (currentPosition === undefined || duration === undefined || !(duration > 0)) {
+    if (!isStarting(state)) return null;
     return <Text color={palette.textDim}>Waiting for the player</Text>;
   }
   const left = `${formatTimestamp(Math.max(0, duration - currentPosition))} left`;
@@ -123,7 +130,9 @@ export function StagePlaying({
       ? "Buffering"
       : state.videoMeta?.liveStatus === "live"
         ? "Live"
-        : "Playing";
+        : isStarting(state)
+          ? "Starting"
+          : "Playing";
   const shareLabel = onShare ? "Share" : "";
   const statusWidth = measureColumns(status) + (shareLabel ? shareLabel.length + 3 : 0);
   const limit = playerLimit(state);
@@ -173,13 +182,13 @@ export function StagePlaying({
             <StageFact
               label="Autoplay"
               value={
-                state.stopAfterCurrent ? "stops after this" : state.autoplayPaused ? "off" : null
+                state.stopAfterCurrent ? "Stops after this" : state.autoplayPaused ? "Off" : null
               }
               width={textWidth}
             />
             <StageFact
               label="Skipping"
-              value={state.autoskipPaused ? "off" : null}
+              value={state.autoskipPaused ? "Off" : null}
               width={textWidth}
             />
             {diagnostics.map((fact) => (

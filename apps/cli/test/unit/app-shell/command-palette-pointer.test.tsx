@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 
 import { fallbackCommandState } from "@/app-shell/shell-command-model";
 import { CommandPalette } from "@/app-shell/shell-command-ui";
-import React from "react";
+import React, { act } from "react";
 
 import { renderWithPointer } from "../../support/pointer-render";
 
@@ -40,8 +40,8 @@ test("palette pointer focuses before activation and disabled rows never activate
     );
     h.click("palette:command:settings");
     expect(events).toEqual(["focus:0", "run:0", "focus:0"]);
-    h.click("palette:back");
-    expect(events.at(-1)).toBe("back");
+    h.click("stage:key:Esc");
+    expect(events.at(-1)).toBe("focus:0");
   } finally {
     h.unmount();
   }
@@ -97,7 +97,11 @@ test("Now Playing Share uses the real command callback and yields to the palette
     expect(calls).toEqual(["share"]);
     h.stdin.enqueue("/");
     expect(h.dispatcher.debugRegions().some((row) => row.id === "playback:share")).toBe(false);
-    h.click("palette:back");
+    h.click("stage:key:Esc");
+    await act(async () => {
+      // sleep-allow: Ink holds a lone ESC briefly to tell it from an escape sequence
+      await Bun.sleep(60);
+    });
     h.click("playback:share");
     expect(calls).toEqual(["share", "share"]);
   } finally {
@@ -108,7 +112,7 @@ test("Now Playing Share uses the real command callback and yields to the palette
 test.each([30, 60])(
   "hover previews a local title without activation at %i terminal rows",
   async (rows) => {
-    const { act, useState } = await import("react");
+    const { useState } = await import("react");
     const events: string[] = [];
     function Palette() {
       const [index, setIndex] = useState(-1);
@@ -125,7 +129,7 @@ test.each([30, 60])(
                 title: "Frieren: Beyond Journey's End",
                 source: "history",
                 providerId: "hianime",
-                detail: "S01E12 · history",
+                detail: "S1 E12, history",
               },
               tier: 0,
               ranges: [],
@@ -152,7 +156,7 @@ test.each([30, 60])(
           alt: false,
         });
       });
-      expect(h.lastFrame()).toContain("Anime · hianime");
+      expect(h.lastFrame()).toContain("Anime");
       expect(h.dispatcher.debugRegions().find((row) => row.id === region!.id)?.rect).toEqual(
         region!.rect,
       );

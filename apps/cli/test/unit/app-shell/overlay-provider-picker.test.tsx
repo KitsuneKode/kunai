@@ -1,14 +1,12 @@
 import { afterEach, describe, expect, test } from "bun:test";
 
-import { OverlayPanel } from "@/app-shell/overlay-panel";
 import {
   providerOptionsForListShell,
-  providerPickerFooter,
   providerPickerSources,
 } from "@/app-shell/overlay-provider-picker";
 import { buildProviderPickerOptions } from "@/app-shell/panel-data";
 import { setPlainModePreferenceSource } from "@/app-shell/plain-mode";
-import { selectFooterActions, ShellFooter } from "@/app-shell/shell-primitives";
+import { SourcePicker } from "@/app-shell/source-picker";
 import type { ProviderMetadata } from "@/domain/types";
 import type { ProviderHealth } from "@kunai/types";
 
@@ -70,155 +68,58 @@ function rows(compact = false) {
   });
 }
 
-function footerFrame(columns: number, selectedIndex = 0, filterQuery = "") {
-  const options = filterQuery ? [] : rows(columns < 72);
-  const footer = providerPickerFooter(options, selectedIndex, filterQuery, columns);
-  return {
-    footer,
-    frame: captureFrame(
-      <ShellFooter taskLabel={footer.taskLabel} actions={footer.actions} companionHint />,
-      { columns, rows: 8 },
-    ),
-  };
+function pickerFrame(columns: number, index = 0, find = "") {
+  return captureFrame(
+    <SourcePicker
+      options={find ? [] : rows(columns < 72)}
+      index={index}
+      find={{ value: find, cursor: find.length }}
+    />,
+    { columns, rows: 24 },
+  );
 }
 
 afterEach(() => {
   setPlainModePreferenceSource(() => false);
 });
 
-describe("provider picker footer", () => {
-  test("a wide terminal shows every key as a chip and the highlighted state as the one text line", () => {
-    const { footer, frame } = footerFrame(140, 1);
-
-    expect(footer.actions.map((action) => `${action.key} ${action.label}`)).toEqual([
-      "↑↓ select",
-      "enter switch",
-      "/ commands",
-      "esc close",
-    ]);
-    expect(footer.taskLabel).toBe(
-      "Broken · down · 5 failures, last 12m ago · skipped in auto-fallback · Enter still tries it",
-    );
-    for (const chip of ["[↑↓] select", "[enter] switch", "[esc] close", "[/] commands"]) {
-      expect(frame).toContain(chip);
-    }
-    // One footer: the text line plus one chip row, and no key hint said twice.
-    expect(frame.match(/switch/g)).toHaveLength(1);
-    expect(frame.match(/close/g)).toHaveLength(1);
+describe("the source picker", () => {
+  test("every source says how it has been doing, in words", () => {
+    const frame = pickerFrame(120);
+    expect(frame).toMatch(/Steady +in use, worked 6m ago/);
+    expect(frame).toMatch(/Broken +not working/);
+    expect(frame).toMatch(/Untested +not tried yet/);
+    expect(frame).toMatch(/Audited +known problem/);
   });
 
-  test("a chip the footer has no room for is named in the text line, never lost", () => {
-    for (const columns of [40, 60, 80, 91]) {
-      const { footer, frame } = footerFrame(columns);
-      const shown = selectFooterActions(footer.actions, "detailed", columns);
-      const dropped = footer.actions.filter((action) => !shown.includes(action));
-
-      expect(dropped.map((action) => action.key)).toEqual(["esc"]);
-      expect(footer.taskLabel.startsWith("Esc close · Steady")).toBe(true);
-      expect(frame).toContain("Esc close");
-      expect(frame).toContain("[↑↓] select");
-      expect(frame).toContain("[enter] switch");
-      expect(frame).toContain(columns < 48 ? "[/] cmds" : "[/] commands");
-    }
+  test("Enter says keep on the source in use and use this one on the rest", () => {
+    expect(pickerFrame(120, 0)).toContain("Enter keep");
+    expect(pickerFrame(120, 1)).toContain("Enter use this one");
   });
 
-  test("with a filter typed, Esc is advertised as what it does first", () => {
-    const { footer } = footerFrame(140, 0, "zzz");
-    // No row to act on: the row keys are not advertised, and Esc clears the filter.
-    expect(footer.actions.map((action) => `${action.key} ${action.label}`)).toEqual([
-      "/ commands",
-      "esc show all",
-    ]);
-    expect(footer.taskLabel).toBe("No source matches “zzz”");
+  test("at 40 columns every row keeps its name and its state", () => {
+    const frame = pickerFrame(40);
+    for (const name of ["Steady", "Broken", "Untested", "Audited"]) expect(frame).toContain(name);
+    for (const state of ["works", "down", "not tried", "problem"]) expect(frame).toContain(state);
   });
 
-  test("the highlighted row past a shrunken list falls back to the last row", () => {
-    const options = rows();
-    const footer = providerPickerFooter(options.slice(0, 2), 3, "", 140);
-    expect(footer.taskLabel.startsWith("Broken · down")).toBe(true);
+  test("a word that matches nothing says so, and Esc clears it first", () => {
+    const frame = pickerFrame(100, 0, "zzz");
+    expect(frame).toContain("No source called zzz");
+    expect(frame).toContain("Esc clear");
+    expect(frame).not.toContain("Enter");
   });
 
-  test("plain mode keeps the same keys as words", () => {
+  test("plain mode marks the row in focus in words", () => {
     setPlainModePreferenceSource(() => true);
-    const { frame } = footerFrame(140, 2);
-    expect(frame).toContain("Untested · not checked yet · never used on this computer");
-    expect(frame).toContain("Actions:");
-    expect(frame).toContain("switch");
-    expect(frame).toContain("close");
+    expect(pickerFrame(80, 1)).toMatch(/> Broken/);
   });
 });
 
-describe("provider picker rows", () => {
-  function panelFrame(columns: number, compact: boolean): string {
-    return captureFrame(
-      <OverlayPanel
-        width={columns}
-        overlay={{
-          type: "provider",
-          title: "Provider",
-          subtitle: "Series lane",
-          filterQuery: "",
-          selectedIndex: 0,
-          options: rows(compact),
-        }}
-      />,
-      { columns, rows: 16 },
-    );
+test("the list shell gets the state at the front of the detail", () => {
+  for (const [index, option] of providerOptionsForListShell(rows()).entries()) {
+    expect(option.detail).toStartWith(rows()[index]?.badge ?? "");
   }
-
-  test("each state reads in words, and the picker carries no hint line of its own", () => {
-    const frame = panelFrame(120, false);
-
-    expect(frame).toContain("healthy · 6m ago");
-    expect(frame).toContain("down · 5 failures · 12m ago");
-    expect(frame).toContain("not checked yet");
-    expect(frame).toContain("known issue · 2026-11-27");
-    // The reason leads the detail, ahead of the description.
-    expect(frame).toMatch(/Broken\s+skipped in auto-fallback\s+·\s+Broken description/);
-    expect(frame).toMatch(/Audited\s+streams answer HTTP 502\s+·\s+Audited description/);
-    // The states end on one column, so the list scans as a column of verdicts.
-    const stateEnds = ["6m ago", "12m ago", "not checked yet", "2026-11-27"].map((state) => {
-      const line = frame.split("\n").find((candidate) => candidate.includes(state)) ?? "";
-      return line.trimEnd().length;
-    });
-    expect(new Set(stateEnds).size).toBe(1);
-    expect(frame).not.toContain("items");
-    expect(frame).not.toContain("Enter select");
-    expect(frame).not.toContain("Esc close");
-  });
-
-  test("at the 40-column floor every row keeps its name and its state", () => {
-    const frame = panelFrame(40, true);
-    const lines = frame.split("\n");
-    for (const [name, state] of [
-      ["Steady", "healthy"],
-      ["Broken", "down"],
-      ["Untested", "not checked"],
-      ["Audited", "known issue"],
-    ] as const) {
-      const line = lines.find((candidate) => candidate.includes(name));
-      expect(line).toBeDefined();
-      expect(line).toContain(state);
-    }
-  });
-
-  test("plain mode marks the selection in words and keeps every state", () => {
-    setPlainModePreferenceSource(() => true);
-    const frame = panelFrame(120, false);
-    expect(frame).toContain("[selected] Steady  ·  current");
-    expect(frame).toContain("down · 5 failures · 12m ago");
-    expect(frame).toContain("known issue · 2026-11-27");
-  });
-});
-
-test("the list shell, which draws no badge, gets the state at the front of the detail", () => {
-  const details = providerOptionsForListShell(rows()).map((option) => option.detail);
-  expect(details).toEqual([
-    "healthy · 6m ago  ·  Steady description",
-    "down · 5 failures · 12m ago  ·  skipped in auto-fallback  ·  Broken description",
-    "not checked yet  ·  Untested description",
-    "known issue · 2026-11-27  ·  streams answer HTTP 502  ·  Audited description",
-  ]);
 });
 
 describe("provider picker sources", () => {

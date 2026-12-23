@@ -114,13 +114,13 @@ test("a generic root overlay lifecycle preserves the browse draft across shell t
     act(() => {
       stateManager.dispatch({ type: "OPEN_OVERLAY", overlay: { type: "help" } });
     });
-    expect(handle.lastFrame()).toContain("Opening panel");
+    expect(handle.lastFrame()).toContain("Opening. Esc closes it");
 
     act(() => {
       stateManager.dispatch({ type: "CLOSE_TOP_OVERLAY" });
       void openBrowse();
     });
-    expect(handle.lastFrame()).not.toContain("Opening panel");
+    expect(handle.lastFrame()).not.toContain("Opening. Esc closes it");
     expect(handle.lastFrame()).toContain("Dune");
   } finally {
     handle.unmount();
@@ -194,7 +194,7 @@ test("Escape removes a cold loading scaffold through reducer state", async () =>
     act(() => {
       stateManager.dispatch({ type: "OPEN_OVERLAY", overlay: { type: "help" } });
     });
-    expect(handle.lastFrame()).toContain("Opening panel");
+    expect(handle.lastFrame()).toContain("Opening. Esc closes it");
 
     await act(async () => {
       handle.stdin.enqueue("\x1b");
@@ -204,7 +204,7 @@ test("Escape removes a cold loading scaffold through reducer state", async () =>
     });
 
     expect(stateManager.getState().activeModals).toEqual([]);
-    expect(handle.lastFrame()).not.toContain("Opening panel");
+    expect(handle.lastFrame()).not.toContain("Opening. Esc closes it");
     expect(handle.lastFrame()).toContain("Underlying root content");
   } finally {
     handle.unmount();
@@ -239,7 +239,7 @@ test("a failed module load shows the failure state and a later mount can retry",
   });
   const retried = mountLoader(actions);
   try {
-    expect(retried.lastFrame()).toContain("Opening panel");
+    expect(retried.lastFrame()).toContain("Opening. Esc closes it");
     expect(attempts).toBe(1);
   } finally {
     retried.unmount();

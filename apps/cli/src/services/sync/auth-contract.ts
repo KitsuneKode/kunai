@@ -22,7 +22,7 @@ export type AniListAuthAvailability =
 export type TmdbAuthAvailability =
   | {
       readonly available: true;
-      readonly apiKeySource: "environment";
+      readonly apiKeySource: "environment" | "settings";
     }
   | {
       readonly available: false;
@@ -182,11 +182,18 @@ export function resolveAniListAuth(env: NodeJS.ProcessEnv = process.env): AniLis
   };
 }
 
-export const TMDB_CONNECT_HINT = "Set KUNAI_TMDB_API_KEY and restart Kunai to connect.";
+export const TMDB_CONNECT_HINT = "Add a TMDB key in Settings, Accounts first";
 
 /** Sync sessions belong to the application key used to create them. */
-export function resolveTmdbAuth(env: NodeJS.ProcessEnv = process.env): TmdbAuthResolution {
+export function resolveTmdbAuth(
+  env: NodeJS.ProcessEnv = process.env,
+  settingsKey = "",
+): TmdbAuthResolution {
   const raw = env.KUNAI_TMDB_API_KEY;
+  const fromSettings = raw === undefined ? meaningful(settingsKey) : null;
+  if (fromSettings) {
+    return { availability: { available: true, apiKeySource: "settings" }, apiKey: fromSettings };
+  }
   const apiKey = meaningful(raw);
   if (!apiKey) {
     return {

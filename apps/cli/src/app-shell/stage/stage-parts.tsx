@@ -200,20 +200,54 @@ export function StageFact({
 
 export type StageTab = { readonly id: string; readonly label: string };
 
+/** The names that fit, always with the one you are on among them. */
+export function fitStageTabs(
+  tabs: readonly StageTab[],
+  selected: string,
+  width: number,
+  gap: number,
+): { readonly start: number; readonly end: number } {
+  const at = Math.max(
+    0,
+    tabs.findIndex((tab) => tab.id === selected),
+  );
+  const size = (index: number) => measureColumns(tabs[index]?.label ?? "") + gap;
+  let start = at;
+  let end = at + 1;
+  // A cut end is marked, and the mark takes a gap and a column.
+  let left = width - size(at) + gap - (tabs.length > 1 ? (gap + 1) * 2 : 0);
+  for (;;) {
+    if (start > 0 && size(start - 1) <= left) left -= size((start -= 1));
+    else if (end < tabs.length && size(end) <= left) left -= size((end += 1) - 1);
+    else return { start, end };
+  }
+}
+
 export function StageTabs({
   tabs,
   selected,
   active = true,
+  width,
   onSelect,
 }: {
   readonly tabs: readonly StageTab[];
   readonly selected: string;
   readonly active?: boolean;
+  /** Columns to stay inside; names move closer before one is lost. */
+  readonly width?: number;
   readonly onSelect: (id: string) => void;
 }) {
+  const names = tabs.reduce((sum, tab) => sum + measureColumns(tab.label), 0);
+  const fits = (gap: number) => width === undefined || names + (tabs.length - 1) * gap <= width;
+  const gap = fits(4) ? "    " : "  ";
+  const { start, end } =
+    width === undefined || fits(gap.length)
+      ? { start: 0, end: tabs.length }
+      : fitStageTabs(tabs, selected, width, gap.length);
   return (
     <Box flexShrink={0}>
-      {tabs.map((tab, index) => {
+      {start > 0 ? <Text color={palette.muted}>{`…${gap}`}</Text> : null}
+      {tabs.slice(start, end).map((tab, index) => {
         const on = tab.id === selected;
         const label = plainModeEnabled() && on ? `[${tab.label}]` : tab.label;
         return (
@@ -224,7 +258,7 @@ export function StageTabs({
             onClick={() => onSelect(tab.id)}
           >
             <Text>
-              {index > 0 ? "    " : ""}
+              {index > 0 ? gap : ""}
               <Text bold={on} underline={on} color={on ? palette.text : palette.muted}>
                 {label}
               </Text>
@@ -232,6 +266,7 @@ export function StageTabs({
           </MouseTarget>
         );
       })}
+      {end < tabs.length ? <Text color={palette.muted}>{`${gap}…`}</Text> : null}
     </Box>
   );
 }

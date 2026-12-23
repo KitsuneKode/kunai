@@ -1,25 +1,17 @@
 import { describe, expect, test } from "bun:test";
 
-import { ClaudeTabRow } from "@/app-shell/primitives/ClaudeTabRow";
 import { buildSettingsPage } from "@/app-shell/settings/build-page";
 import { SettingsOverlay } from "@/app-shell/settings/SettingsOverlay";
 import { createSettingsUiState } from "@/app-shell/settings/state";
-import type { SettingsRegistryContext } from "@/app-shell/settings/types";
+import type { SettingsRegistryContext, SettingsUiState } from "@/app-shell/settings/types";
+import { stagePageSpace } from "@/app-shell/stage/stage-page";
 import type { Container } from "@/container";
 import { DEFAULT_CONFIG } from "@/services/persistence/ConfigStore";
 import { SHIPPED_ANILIST_REDIRECT_URI } from "@/services/sync/auth-contract";
 import React from "react";
 
-import { render } from "../../harness/render-capture";
+import { captureFrame } from "../../harness/render-capture";
 import { renderedWidth } from "../../support/rendered-width";
-
-const SETTINGS_SECTIONS = [
-  "General",
-  "Sources",
-  "Playback & Offline",
-  "Accounts & Sync",
-  "Privacy & System",
-];
 
 const COMPACT_SETTINGS_TABS = ["General", "Sources", "Playback", "Accounts", "Privacy"];
 
@@ -53,96 +45,55 @@ function mockRegistryCtx(): SettingsRegistryContext {
   };
 }
 
-function stripAt(columns: number, activeIndex: number, labels = SETTINGS_SECTIONS): string[] {
-  const handle = render(
-    <ClaudeTabRow
-      labels={labels}
-      activeIndex={activeIndex}
-      hint={columns >= 100 ? "Tab / Shift+Tab" : undefined}
-      maxWidth={columns}
-    />,
-    { columns },
-  );
-  const frame = handle.lastFrame();
-  handle.unmount();
-  return frame.split("\n").filter((line) => line.trim().length > 0);
-}
-
-function renderOverlayAt(columns: number, rows: number, activeSectionIndex: number): string {
+function overlayAt(
+  columns: number,
+  rows: number,
+  activeSectionIndex: number,
+  patch: Partial<SettingsUiState> = {},
+): string {
   const registryCtx = mockRegistryCtx();
   const page = buildSettingsPage(registryCtx, { activeSectionIndex });
-  const state = { ...createSettingsUiState(DEFAULT_CONFIG), activeSectionIndex };
-  const handle = render(
+  const state = { ...createSettingsUiState(DEFAULT_CONFIG), activeSectionIndex, ...patch };
+  return captureFrame(
     <SettingsOverlay
       page={page}
       state={state}
       registryCtx={registryCtx}
-      width={columns}
-      maxRows={Math.max(6, rows - 8)}
+      space={stagePageSpace({ columns, rows }, true)}
       error={null}
     />,
     { columns, rows },
   );
-  const frame = handle.lastFrame();
-  handle.unmount();
-  return frame;
 }
 
-describe("Settings tab strip at narrow and wide viewports", () => {
-  test("SettingsOverlay fits all five tabs on a single line at 64×22 without overflow", () => {
-    for (let activeIndex = 0; activeIndex < COMPACT_SETTINGS_TABS.length; activeIndex += 1) {
-      const frame = renderOverlayAt(64, 22, activeIndex);
-      const lines = frame.split("\n");
-      const tabLine = lines.find((line) => line.includes(COMPACT_SETTINGS_TABS[activeIndex]!));
-      expect(tabLine).toBeDefined();
-      expect(renderedWidth(tabLine ?? "")).toBeLessThanOrEqual(64);
-      expect(tabLine).not.toContain("‹");
-      expect(tabLine).not.toContain("›");
-      for (const tab of COMPACT_SETTINGS_TABS) {
-        expect(tabLine).toContain(tab);
-      }
-      for (const line of lines) {
-        expect(renderedWidth(line)).toBeLessThanOrEqual(64);
-      }
+describe("Settings pages at narrow and wide viewports", () => {
+  test.each([
+    [64, 22, COMPACT_SETTINGS_TABS],
+    [120, 40, COMPACT_SETTINGS_TABS],
+  ])("all five pages are named on one line at %i columns", (columns, rows, tabs) => {
+    for (const index of tabs.keys()) {
+      const lines = overlayAt(columns, rows, index).split("\n");
+      expect(lines.some((line) => tabs.every((tab) => line.includes(tab)))).toBe(true);
+      for (const line of lines) expect(renderedWidth(line)).toBeLessThanOrEqual(columns);
     }
   });
 
-  test("SettingsOverlay fits all five full section names on a single line at 120×40", () => {
-    for (let activeIndex = 0; activeIndex < SETTINGS_SECTIONS.length; activeIndex += 1) {
-      const frame = renderOverlayAt(120, 40, activeIndex);
-      const lines = frame.split("\n");
-      const tabLine = lines.find((line) => line.includes(SETTINGS_SECTIONS[activeIndex]!));
-      expect(tabLine).toBeDefined();
-      expect(renderedWidth(tabLine ?? "")).toBeLessThanOrEqual(120);
-      expect(tabLine).not.toContain("‹");
-      expect(tabLine).not.toContain("›");
-      expect(tabLine).toContain("Tab / Shift+Tab");
-      for (const section of SETTINGS_SECTIONS) {
-        expect(tabLine).toContain(section);
+  test("the page you are on keeps its name however narrow it gets", () => {
+    for (const columns of [40, 50, 60, 70, 80]) {
+      for (const [index, tab] of COMPACT_SETTINGS_TABS.entries()) {
+        const lines = overlayAt(columns, 24, index).split("\n");
+        expect(lines.slice(1, 4).join("\n")).toContain(tab);
+        for (const line of lines) expect(renderedWidth(line)).toBeLessThanOrEqual(columns);
       }
     }
   });
 
-  test("stays on one line at 80 columns instead of wrapping into stumps", () => {
-    const lines = stripAt(80, 0);
-
-    expect(lines).toHaveLength(1);
-    expect(renderedWidth(lines[0] ?? "")).toBeLessThanOrEqual(80);
-  });
-
-  test("shows the active section name in full at every position", () => {
-    for (const [index, section] of SETTINGS_SECTIONS.entries()) {
-      const lines = stripAt(80, index);
-      expect(lines).toHaveLength(1);
-      expect(lines[0]).toContain(section);
-    }
-  });
-
-  test("survives a very narrow terminal without wrapping", () => {
-    for (const columns of [40, 50, 60, 64, 70]) {
-      const lines = stripAt(columns, 2);
-      expect(lines).toHaveLength(1);
-      expect(renderedWidth(lines[0] ?? "")).toBeLessThanOrEqual(columns);
-    }
+  test("the last row names the keys that work here", () => {
+    const main = overlayAt(120, 30, 0);
+    expect(main).toMatch(/Tab +next page/);
+    expect(main).toMatch(/Esc +back/);
+    const order = overlayAt(120, 30, 1, { submenuId: "animeProviderPriority" });
+    expect(order).toContain("move up or down");
+    expect(order).not.toMatch(/Enter +choose/);
   });
 });

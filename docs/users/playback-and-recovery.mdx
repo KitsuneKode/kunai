@@ -112,11 +112,11 @@ More: [Continue watching and new episodes](/docs/users/continue-watching-and-new
 ## Keys in the mpv window
 
 The mpv window uses the same keys as `?` help in the terminal: `o` source,
-`k` quality, `e` episode, `s` reload subtitles, `⇧S` back to search, `a`
+`k` quality, `e` episode, `s` reload subtitles, `Shift+S` back to search, `a`
 autoplay, `u` autoskip, `x` stop after this episode, `m` title menu, `d`
-diagnostics, `⇧F` fallback, `n`/`p` next and previous, `b` skip. Three keys
-exist only in the mpv window: `c` cycles to the next source, `⇧A` cycles audio
-or sub/dub, and `Ctrl+⇧S` copies a share link at the current moment. mpv's own
+diagnostics, `Shift+F` fallback, `n`/`p` next and previous, `b` skip. Three keys
+exist only in the mpv window: `c` cycles to the next source, `Shift+A` cycles audio
+or sub/dub, and `Ctrl+Shift+S` copies a share link at the current moment. mpv's own
 `v` (subtitle visibility) is left alone.
 
 When the resume card appears, click it (or press Enter) to resume; right-click
@@ -131,7 +131,7 @@ Provider catalogs drift. Recovery is normal usage.
 | Recover stream          | `r` in the recovery prompt or during playback, `/recover` | Refresh current provider intent                        |
 | Refresh stream (in mpv) | `Ctrl+R`                                                  | Re-resolve the same episode without leaving playback   |
 | Resume saved position   | `Alt+R`                                                   | Jump back to your last position after refresh          |
-| Fallback provider       | `⇧F`, `/fallback`                                         | Next compatible provider                               |
+| Fallback provider       | `Shift+F`, `/fallback`                                    | Next compatible provider                               |
 | Recompute               | `/recompute`                                              | Bypass stale cache for current episode                 |
 | Replay                  | `/replay`                                                 | Start current episode from beginning                   |
 | Source                  | `o`, `/source`                                            | Switch source / mirror                                 |
@@ -188,17 +188,17 @@ episode is limited to two corrections. Set `mpvAvsyncRecovery` to `false` or use
 
 ## Autoplay and auto-skip
 
-| Setting                   | Effect                                                |
-| ------------------------- | ----------------------------------------------------- |
-| `autoNext`                | Advance to next released episode when current ends    |
-| `autoplayRecommendations` | When caught up, countdown into top recommendation     |
-| `skipIntro`               | Auto-skip intros when timing exists (**default on**)  |
-| `skipCredits`             | Auto-skip credits when timing exists (**default on**) |
-| `skipRecap`               | Auto-skip recaps (**default off**)                    |
-| `skipPreview`             | Auto-skip previews (**default off**)                  |
-| `/toggle-autoplay`        | Toggle autoplay for current session                   |
-| `/toggle-autoskip`        | Toggle auto-skip for current session                  |
-| `/stop-after-current`     | Finish current episode then stop chain                |
+| Setting                   | Effect                                                  |
+| ------------------------- | ------------------------------------------------------- |
+| `autoNext`                | Advance to next released episode when current ends      |
+| `autoplayRecommendations` | When caught up, countdown into top recommendation       |
+| `skipIntro`               | Auto-skip intros when timing exists (**default on**)    |
+| `skipCredits`             | Auto-skip credits when timing exists (**default on**)   |
+| `skipRecap`               | Auto-skip recaps (**default off**)                      |
+| `skipPreview`             | Auto-skip previews (**default off**)                    |
+| `/toggle-autoplay`        | Play the next episode by itself, or not, until you quit |
+| `/toggle-autoskip`        | Skip intros by itself, or not, until you quit           |
+| `/stop-after-current`     | Finish current episode then stop chain                  |
 
 Autoskip needs IntroDB (TMDB-keyed) and/or AniSkip (MAL-keyed, anime mode). Not every title has timing. Episode numbers in the UI are **1-based**; providers adapt internally.
 
@@ -272,7 +272,7 @@ Queue recovery: if a previous session crashed with pending queue items, Kunai ma
 
 1. Open `/diagnostics`: read provider timeline and mpv/player section.
 2. Press `r` to try again.
-3. Press `p` to pick another source, or `⇧F` if recover loops or failure class suggests provider exhaustion.
+3. Press `p` to pick another source, or `Shift+F` if recover loops or failure class suggests provider exhaustion.
 4. Export evidence: `/export-diagnostics`.
 
 Symptom-specific steps: [Troubleshooting](/docs/users/troubleshooting).

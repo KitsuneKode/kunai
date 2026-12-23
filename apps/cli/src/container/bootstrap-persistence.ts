@@ -420,10 +420,14 @@ export async function bootstrapPersistence(
     },
   });
   const anilistAuth = resolveAniListAuth();
-  const tmdbAuth = resolveTmdbAuth();
+  // Read live, so a key typed into Settings can connect without a restart.
+  let settingsTmdbKey = () => "";
+  const tmdbAuth = () => resolveTmdbAuth(process.env, settingsTmdbKey());
   const syncAuthAvailability: SyncAuthAvailability = {
     anilist: anilistAuth.availability,
-    tmdb: tmdbAuth.availability,
+    get tmdb() {
+      return tmdbAuth().availability;
+    },
   };
 
   // Config vault hydration and sync adapter init read disjoint vault keys and
@@ -438,7 +442,7 @@ export async function bootstrapPersistence(
         : vaultSyncTokenFileIo(credentialVault),
     );
     const anilistAdapter = new AniListAdapter(syncTokenStore, undefined, anilistAuth);
-    const tmdbAdapter = new TmdbAdapter(syncTokenStore, tmdbAuth.apiKey ?? "");
+    const tmdbAdapter = new TmdbAdapter(syncTokenStore, () => tmdbAuth().apiKey ?? "");
     await initSyncAdapters([anilistAdapter, tmdbAdapter], (trackerId) => {
       const message =
         "Tracker credentials could not be read; stored data kept. Repair them, then reconnect.";
@@ -459,7 +463,8 @@ export async function bootstrapPersistence(
     syncBootstrap,
   ]);
   // Read live per request, so a key saved in settings applies without a restart.
-  setTmdbUserKeySource(() => config.tmdbApiKey);
+  settingsTmdbKey = () => config.tmdbApiKey;
+  setTmdbUserKeySource(settingsTmdbKey);
 
   // Theme applies here, once, before any frame renders: `KUNAI_THEME` is a
   // per-run override that is never persisted; otherwise the configured theme.

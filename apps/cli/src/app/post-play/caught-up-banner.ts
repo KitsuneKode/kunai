@@ -44,5 +44,5 @@ export function formatCaughtUpReleaseBanner(input: CaughtUpReleaseBannerInput): 
       day: "numeric",
     });
   }
-  return `Caught up · Ep ${input.episode} airs ${timeLabel}`;
+  return `Caught up. Episode ${input.episode} airs ${timeLabel}`;
 }

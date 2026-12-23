@@ -47,6 +47,19 @@ describe("home shelves", () => {
     expect(actionOf(context, "releases")).toBe("notifications");
   });
 
+  test("a title gets one card, however many reasons there are to show it", () => {
+    const unfinished = {
+      entry: { titleId: "tmdb:9", title: "Severance", contentType: "series" },
+    } as unknown as NonNullable<BrowseIdleContext["shelves"]>["unfinished"][number];
+    const queued = { title: "Severance", ep: "S02E05", titleId: "tmdb:9", mediaKind: "series" };
+    const shown = cards({
+      continueWatching: watching,
+      playlistNext: queued as BrowseIdleContext["playlistNext"],
+      shelves: { unfinished: [unfinished], fresh: [], saved: [] } as never,
+    });
+    expect(shown.filter((card) => card.titleId === "tmdb:9")).toHaveLength(1);
+  });
+
   test("the YouTube lane shows videos, and is a place to type when there are none", () => {
     const video = { ...watching, title: "A video", ep: undefined, titleId: "youtube:abc" };
     const lane = { ...online, mode: "youtube" } as const;

@@ -111,7 +111,7 @@ describe("enqueueCurrentPlaybackDownload feedback", () => {
 
     await expect(enqueueCurrentPlaybackDownload({ container, reason: "test" })).resolves.toBe(true);
 
-    expect(notes[0]).toBe("Download queued: Dune: Part Two · Film");
+    expect(notes[0]).toBe("Download queued: Dune: Part Two, Film");
     expect(notes[0]).not.toContain("S01E01");
   });
 
@@ -123,7 +123,7 @@ describe("enqueueCurrentPlaybackDownload feedback", () => {
 
     await enqueueCurrentPlaybackDownload({ container, reason: "test" });
 
-    expect(notes[0]).toBe("Download queued: Severance · S01E03");
+    expect(notes[0]).toBe("Download queued: Severance, S1 E3");
   });
 
   test("an anime job is episode-only by default", async () => {
@@ -134,7 +134,7 @@ describe("enqueueCurrentPlaybackDownload feedback", () => {
 
     await enqueueCurrentPlaybackDownload({ container, reason: "test" });
 
-    expect(notes[0]).toBe("Download queued: Frieren · E03");
+    expect(notes[0]).toBe("Download queued: Frieren, E3");
   });
 
   test("a video job names its kind instead of an episode code", async () => {
@@ -145,7 +145,7 @@ describe("enqueueCurrentPlaybackDownload feedback", () => {
 
     await enqueueCurrentPlaybackDownload({ container, reason: "test" });
 
-    expect(notes[0]).toBe("Download queued: Kunai Release Trailer · Video");
+    expect(notes[0]).toBe("Download queued: Kunai Release Trailer, Video");
     expect(notes[0]).not.toMatch(/E\d/);
   });
 
@@ -185,15 +185,15 @@ describe("enqueueCurrentPlaybackDownload feedback", () => {
       const queued = createTrackedDownload();
       await enqueueCurrentPlaybackDownload({ container: queued.container, reason: "test" });
       jest.advanceTimersByTime(2_999);
-      expect(queued.notes).toEqual(["Download queued: Dune: Part Two · Film"]);
+      expect(queued.notes).toEqual(["Download queued: Dune: Part Two, Film"]);
       jest.advanceTimersByTime(1);
-      expect(queued.notes).toEqual(["Download queued: Dune: Part Two · Film", null]);
+      expect(queued.notes).toEqual(["Download queued: Dune: Part Two, Film", null]);
 
       const cancelled = createTrackedDownload();
       await enqueueCurrentPlaybackDownload({ container: cancelled.container, reason: "test" });
       shellFeedbackTimers.dispose();
       jest.advanceTimersByTime(3_000);
-      expect(cancelled.notes).toEqual(["Download queued: Dune: Part Two · Film"]);
+      expect(cancelled.notes).toEqual(["Download queued: Dune: Part Two, Film"]);
     } finally {
       shellFeedbackTimers.dispose();
       jest.useRealTimers();

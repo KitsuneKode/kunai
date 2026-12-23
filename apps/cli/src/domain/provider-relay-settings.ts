@@ -38,7 +38,7 @@ export function describeProviderRelayEnabled(config: KitsuneConfig): string {
   const relay = config.providerRelay;
   const envUrl = process.env.KUNAI_RELAY_BASE_URL?.trim();
   const enabled = relay.enabled !== false;
-  if (envUrl) return enabled ? "env · on" : "env · off";
+  if (envUrl) return enabled ? "on, set outside Kunai" : "off, set outside Kunai";
   return enabled ? "on" : "off";
 }
 
@@ -46,8 +46,8 @@ export function describeProviderRelay(config: KitsuneConfig): string {
   const enabled = config.providerRelay.enabled !== false;
   if (!enabled) return "disabled";
   const effective = resolveEffectiveRelayFromConfig(config);
-  if (!effective.baseUrl) return "on · no url";
-  if (process.env.KUNAI_RELAY_BASE_URL?.trim()) return "env · on";
+  if (!effective.baseUrl) return "on, no address yet";
+  if (process.env.KUNAI_RELAY_BASE_URL?.trim()) return "on, set outside Kunai";
   return "on";
 }
 
@@ -76,11 +76,11 @@ export function describeProviderRelayProviders(config: KitsuneConfig): string {
   ).length;
   if (disabled === 0) return "all relay-capable";
   const enabled = RELAY_CAPABLE_PROVIDER_OPTIONS.length - disabled;
-  return `${enabled} on · ${disabled} direct`;
+  return `${enabled} on, ${disabled} direct`;
 }
 
 export function describeRelaySectionSummary(config: KitsuneConfig): string {
-  return `${describeProviderRelayEnabled(config)}  ·  ${describeProviderRelayUrl(config)}  ·  token ${describeProviderRelayToken(config)}`;
+  return `${describeProviderRelayEnabled(config)}, ${describeProviderRelayUrl(config)}, token ${describeProviderRelayToken(config)}`;
 }
 
 export function isSafeProviderRelayBaseUrl(value: string): boolean {

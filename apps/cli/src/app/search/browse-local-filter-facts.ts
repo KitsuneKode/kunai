@@ -1,5 +1,4 @@
 import type { BrowseLocalFilterFacts } from "@/app-shell/types";
-import type { CalendarItem } from "@/domain/calendar/calendar-item";
 import type { ReleaseFilter, WatchFilter } from "@/domain/search/SearchIntent";
 import type { SearchResult } from "@/domain/types";
 import type { ResultEnrichmentBadge } from "@/services/catalog/ResultEnrichmentService";
@@ -10,7 +9,6 @@ export type BuildLocalFilterFactsInput = {
   readonly result: Pick<SearchResult, "type" | "release" | "resultKind" | "isAnime" | "year">;
   readonly historyEntry?: HistoryProgress | null;
   readonly enrichmentBadges?: readonly ResultEnrichmentBadge[];
-  readonly calendar?: CalendarItem;
   readonly nowMs?: number;
 };
 
@@ -78,25 +76,8 @@ function deriveWatchedFact(
 function deriveReleaseFact(
   input: BuildLocalFilterFactsInput,
 ): Pick<BrowseLocalFilterFacts, "release"> {
-  const release = input.calendar
-    ? deriveCalendarReleaseFilter(input.calendar, input.nowMs ?? Date.now())
-    : deriveProviderReleaseFilter(input.result.release, input.nowMs ?? Date.now());
+  const release = deriveProviderReleaseFilter(input.result.release, input.nowMs ?? Date.now());
   return release ? { release } : {};
-}
-
-function deriveCalendarReleaseFilter(
-  calendar: CalendarItem,
-  nowMs: number,
-): ReleaseFilter | undefined {
-  if (!calendar.releaseAt || calendar.releaseStatus === "unknown") return undefined;
-  if (calendar.reason === "airing-today" || isSameLocalDay(calendar.releaseAt, nowMs)) {
-    return "today";
-  }
-  if (calendar.releaseStatus === "upcoming") {
-    if (isWithinNextWeek(calendar.releaseAt, nowMs)) return "this-week";
-    return "upcoming";
-  }
-  return undefined;
 }
 
 function deriveProviderReleaseFilter(

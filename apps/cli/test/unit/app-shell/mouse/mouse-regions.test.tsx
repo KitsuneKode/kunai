@@ -704,7 +704,7 @@ describe("clickable shared footer", () => {
       expect(resolved).toEqual(["source"]);
       r = target(h, "/");
       h.click(r.x, r.y);
-      expect(h.lastFrame()).toContain("type a command");
+      expect(h.lastFrame()).toContain("Type a command");
       expect(resolved).toEqual(["source"]);
       expect(
         h.dispatcher.debugRegions().some((registered) => registered.id.includes("footer:")),
@@ -946,7 +946,9 @@ test("fallback footer shares Shift+F availability guard and never accepts bare f
   );
   const h = mountWithMouse(node(true));
   try {
-    const target = h.dispatcher.debugRegions().find((entry) => entry.id.includes("footer:⇧F:"));
+    const target = h.dispatcher
+      .debugRegions()
+      .find((entry) => entry.id.includes("footer:Shift+F:"));
     if (!target) throw new Error("Missing fallback footer");
     h.click(target.rect.x, target.rect.y);
     act(() => h.source.feed("f"));

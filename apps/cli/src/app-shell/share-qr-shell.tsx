@@ -1,13 +1,12 @@
 import { mountRootContent } from "@/app-shell/root-content-state";
-import { ResizeBlocker, ShellFooter } from "@/app-shell/shell-primitives";
-import { truncateLine } from "@/app-shell/shell-text";
+import { sanitizeTerminalText } from "@/app-shell/shell-text";
 import { palette } from "@/app-shell/shell-theme";
+import { StagePage, useStagePageSpace } from "@/app-shell/stage/stage-page";
+import { PRESS } from "@/app-shell/stage/stage-parts";
 import { useShellDimensions } from "@/app-shell/use-viewport-policy";
 import { encodeQrMatrix, renderQrHalfBlocks } from "@/domain/share/qr-code";
 import { Box, Text, useInput } from "ink";
 import React, { useMemo } from "react";
-
-import { MouseTarget } from "./mouse/MouseRegions";
 
 export function buildTerminalShareQr(url: string): string | null {
   try {
@@ -31,8 +30,11 @@ export function ShareQrShell({
   const { cols, rows } = useShellDimensions();
   const qr = useMemo(() => buildTerminalShareQr(url), [url]);
   const qrLines = qr?.split("\n") ?? [];
-  const minimumColumns = Math.max(40, qrLines[0]?.length ?? 0);
-  const minimumRows = qrLines.length + 5;
+  const qrColumns = qrLines[0]?.length ?? 0;
+  const space = useStagePageSpace();
+  // The code gets what it needs first; the words go beside it, or under it.
+  const beside = space.width >= qrColumns + 28;
+  const fits = qr !== null && cols >= qrColumns + 4 && rows >= qrLines.length + (beside ? 6 : 10);
 
   useInput((input, key) => {
     if (key.escape || key.return || (!key.ctrl && !key.meta && input.toLowerCase() === "q")) {
@@ -40,66 +42,44 @@ export function ShareQrShell({
     }
   });
 
-  if (!qr) {
-    return (
-      <Box flexDirection="column" flexGrow={1} alignItems="center" justifyContent="center">
-        <MouseTarget id="share:back" onClick={onBack}>
-          <Text color={palette.textDim}>← Back (Esc)</Text>
-        </MouseTarget>
-        <Text bold color={palette.text}>
-          This share reference is too large for the terminal QR.
-        </Text>
-        <Text color={palette.muted}>The full HTTPS link is still on your clipboard.</Text>
-        <ShellFooter
-          taskLabel="Paste the copied link to share it"
-          actions={[
-            { key: "enter", label: "back", primary: true },
-            { key: "esc", label: "close" },
-          ]}
-          mode="minimal"
-          terminalWidth={cols}
-        />
+  const words = (
+    <Box
+      flexDirection="column"
+      flexShrink={0}
+      width={beside ? space.width - qrColumns - 4 : undefined}
+    >
+      <Text bold color={palette.text}>
+        {sanitizeTerminalText(title)}
+      </Text>
+      <Text color={palette.textDim}>
+        {fits
+          ? "Scan it with a phone to open this title."
+          : qr
+            ? "Make the window bigger to see a code to scan."
+            : "This link is too long for a code."}
+      </Text>
+      {fits && shortCode ? <Text color={palette.textDim}>{`Code ${shortCode}`}</Text> : null}
+      <Box marginTop={1}>
+        <Text color={palette.muted}>The link is copied too. Paste it anywhere.</Text>
       </Box>
-    );
-  }
-
-  if (cols < minimumColumns || rows < minimumRows) {
-    return (
-      <Box flexDirection="column" flexGrow={1}>
-        <MouseTarget id="share:back" onClick={onBack}>
-          <Text color={palette.textDim}>← Back (Esc)</Text>
-        </MouseTarget>
-        <ResizeBlocker
-          columns={cols}
-          rows={rows}
-          minColumns={minimumColumns}
-          minRows={minimumRows}
-          message="Terminal too small for this QR"
-        />
-      </Box>
-    );
-  }
+    </Box>
+  );
 
   return (
-    <Box flexDirection="column" flexGrow={1} alignItems="center">
-      <MouseTarget id="share:back" onClick={onBack}>
-        <Text color={palette.textDim}>← Back (Esc)</Text>
-      </MouseTarget>
-      <Text bold color={palette.text}>
-        {truncateLine(`Scan to share · ${title}`, Math.max(24, cols - 4))}
-      </Text>
-      <Text color={palette.text}>{qr}</Text>
-      <Text color={palette.muted}>{shortCode ? `Code ${shortCode}` : "HTTPS handoff"}</Text>
-      <ShellFooter
-        taskLabel="The full HTTPS link is also on your clipboard"
-        actions={[
-          { key: "enter", label: "back", primary: true },
-          { key: "esc", label: "close" },
-        ]}
-        mode="minimal"
-        terminalWidth={cols}
-      />
-    </Box>
+    <StagePage
+      name="Share"
+      space={space}
+      keys={[{ key: "Esc", label: "back", press: PRESS.escape }]}
+    >
+      <Box flexDirection={beside ? "row" : "column"} columnGap={4} rowGap={1}>
+        {fits ? (
+          <Box flexShrink={0} width={qrColumns}>
+            <Text color={palette.text}>{qr}</Text>
+          </Box>
+        ) : null}
+        {words}
+      </Box>
+    </StagePage>
   );
 }
 
@@ -110,7 +90,6 @@ export function openShareQrShell(input: {
 }): Promise<void> {
   const session = mountRootContent<undefined>({
     kind: "picker",
-    headerLabel: "Share QR",
     renderContent: (finish) => <ShareQrShell {...input} onBack={() => finish(undefined)} />,
     fallbackValue: undefined,
   });

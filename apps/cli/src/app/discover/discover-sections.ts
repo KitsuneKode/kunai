@@ -130,7 +130,7 @@ export function withFreshnessLabel(
 ): RecommendationSection {
   if (section.staleSince === undefined) return section;
   const age = formatRelativeAge(section.staleSince, now);
-  return age ? { ...section, label: `${section.label} · updated ${age}` } : section;
+  return age ? { ...section, label: `${section.label}, updated ${age}` } : section;
 }
 
 /** "Frieren: Beyond Journey's End" is Frieren to anyone who watched it. */

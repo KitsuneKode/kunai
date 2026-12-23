@@ -10,6 +10,7 @@ import {
   mapFailureToRecommendedAction,
   type DiagnosticFailureClass,
 } from "./diagnostic-event-helpers";
+import { NOTHING_WRONG } from "./diagnostics-health-format";
 import type { DiagnosticsInsight, RecommendedAction } from "./diagnostics-insight";
 import { getDiagnosticOperation } from "./operation-taxonomy";
 import { redactDiagnosticValue, resolveRedactionHomeDir } from "./redaction";
@@ -421,7 +422,7 @@ function buildBundleTriage(
   return {
     verdict: providedInsight.exportSummary.verdict,
     likelyCause:
-      providedInsight.likelyCause === "No issues detected in recent diagnostics"
+      providedInsight.likelyCause === NOTHING_WRONG
         ? (buildBundleHeadline(events) ?? providedInsight.likelyCause)
         : providedInsight.likelyCause,
     affectedSubsystems: providedInsight.exportSummary.affectedSubsystems,

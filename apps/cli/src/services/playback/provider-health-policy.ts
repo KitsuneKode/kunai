@@ -127,19 +127,15 @@ export function formatProviderHealthBadge(
 ): string | null {
   if (!health) return null;
 
-  const failures =
-    health.consecutiveFailures !== undefined && health.consecutiveFailures > 0
-      ? `${health.consecutiveFailures} failure${health.consecutiveFailures === 1 ? "" : "s"}`
-      : null;
-  const age = formatProviderHealthAge(health.checkedAt, now);
-  const statusLabel =
+  const count = health.consecutiveFailures ?? 0;
+  const failures = count > 0 ? `failed ${count} time${count === 1 ? "" : "s"}` : null;
+  const words = { healthy: "working", degraded: "unreliable", down: "not working" } as const;
+  const inWords = (status: string) => words[status as keyof typeof words] ?? "not tried yet";
+  const status =
     health.healedByTtl && health.stored
-      ? `${health.effectiveStatus} (was ${health.stored.status})`
-      : health.effectiveStatus;
-
-  const parts = [statusLabel, failures, age].filter(Boolean);
-  if (health.effectiveStatus === "down") {
-    parts.push("skipped in auto-fallback");
-  }
-  return parts.join(" · ");
+      ? `was ${inWords(health.stored.status)}`
+      : inWords(health.effectiveStatus);
+  return [status, failures, formatProviderHealthAge(health.checkedAt, now)]
+    .filter(Boolean)
+    .join(", ");
 }

@@ -122,3 +122,28 @@ describe("guide command reachability", () => {
     expect(COMMAND_CONTEXTS.postPlayback).toContain("guide");
   });
 });
+
+describe("guide tags on the page", () => {
+  const rows = (searchOpen: boolean) =>
+    buildGuideRows({
+      commands: resolveCommands(
+        createInitialState("vidking", "allanime", {
+          anime: { audio: "sub", subtitle: "en", quality: "auto" },
+          series: { audio: "original", subtitle: "en", quality: "auto" },
+          movie: { audio: "original", subtitle: "en", quality: "auto" },
+        }),
+        GUIDE_COMMAND_IDS,
+      ),
+      runnableHere: RUNNABLE_HERE,
+      searchSurface: SEARCH_SURFACE,
+      searchOpen,
+    }).flatMap((section) => section.rows);
+  const tag = (searchOpen: boolean, command: string) =>
+    rows(searchOpen).find((row) => row.command === command)?.tag;
+
+  test("a search command says where it works only when Enter cannot run it", () => {
+    expect(tag(true, "trending")).toBe("");
+    expect(tag(false, "trending")).toBe("When searching");
+    expect(tag(true, "quality")).toBe("While playing");
+  });
+});

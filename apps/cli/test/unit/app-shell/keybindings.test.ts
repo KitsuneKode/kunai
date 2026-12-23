@@ -21,9 +21,9 @@ test("formatChord renders printable, named, and modified chords", () => {
   expect(formatChord({ named: "tab" })).toBe("Tab");
   expect(formatChord({ named: "upArrow" })).toBe("↑");
   expect(formatChord({ named: "downArrow" })).toBe("↓");
-  expect(formatChord({ input: "c", ctrl: true })).toBe("⌃C");
+  expect(formatChord({ input: "c", ctrl: true })).toBe("Ctrl+C");
   expect(formatChord({ input: "r", meta: true })).toBe("Alt+R");
-  expect(formatChord({ input: "x", shift: true })).toBe("⇧X");
+  expect(formatChord({ input: "x", shift: true })).toBe("Shift+X");
 });
 
 test("matchBinding matches a named-key chord within scope", () => {
@@ -180,14 +180,14 @@ test("publicShortcutMetadata only includes opted-in non-helpOnly bindings with o
 test("public shortcuts lock Tab browse mode, Shift+F fallback, and one playback m", () => {
   const publicRows = publicShortcutMetadata();
   const browseMode = publicRows.find((row) => row.id === "browse-mode");
-  // One binding, both directions: Tab steps the mode cycle forward and ⇧Tab
+  // One binding, both directions: Tab steps the mode cycle forward and Shift+Tab
   // steps it back, so a three-mode cycle never has to be walked the long way.
-  expect(browseMode?.keys).toBe("Tab / ⇧Tab");
+  expect(browseMode?.keys).toBe("Tab, Shift+Tab");
   expect(browseMode?.tier).toBe("core");
-  expect(browseMode?.label.toLowerCase()).toContain("catalog mode");
+  expect(browseMode?.label).toBe("Switch between series, anime and YouTube");
 
   const fallback = publicRows.find((row) => row.id === "player-fallback");
-  expect(fallback?.keys).toBe("⇧F");
+  expect(fallback?.keys).toBe("Shift+F");
   expect(fallback?.tier).toBe("core");
 
   const livePlayerF = KEYBINDINGS.filter(
@@ -212,7 +212,7 @@ test("public shortcuts lock Tab browse mode, Shift+F fallback, and one playback 
   );
   expect(livePlayerM.map((binding) => binding.id)).toEqual(["title-control-menu"]);
   expect(publicRows.find((row) => row.id === "title-control-menu")?.label).toBe(
-    "Open title control menu",
+    "Everything you can do with this title",
   );
 });
 
@@ -224,10 +224,10 @@ test("stats puts Tab on the tab strip and gives every filter a reverse", () => {
   const byId = (id: string) => stats.find((binding) => binding.id === id);
 
   expect(byId("stats-tab")?.chord.named).toBe("tab");
-  expect(byId("stats-tab")?.label.toLowerCase()).toContain("tab");
+  expect(byId("stats-tab")?.label.toLowerCase()).toContain("page");
   // Range and type are letters now, each documenting its shift-reverse.
   expect(byId("stats-range")?.chord.input).toBe("r");
-  expect(byId("stats-range")?.display).toContain("⇧R");
+  expect(byId("stats-range")?.display).toContain("Shift+R");
   expect(byId("stats-type")?.chord.named).toBe("leftArrow");
   expect(byId("stats-type")?.display).toBe("←→");
 
@@ -237,7 +237,7 @@ test("stats puts Tab on the tab strip and gives every filter a reverse", () => {
   expect(labels).toContain("jump");
   // The media-type filter is on the arrows and must say so in the footer.
   expect(hints.find((hint) => hint.label === "type")?.keys).toBe("←→");
-  expect(hints[0]?.keys).toBe("Tab / ⇧Tab");
+  expect(hints[0]?.keys).toBe("Tab, Shift+Tab");
 });
 
 /**
@@ -251,7 +251,7 @@ test("the player favorite key is bound, hinted, and clear of the fallback chord"
   expect(favorite?.hintLabel).toBe("favorite");
   expect(favorite?.helpOnly).toBeUndefined();
 
-  // Never `f`: the same scope keeps `⇧F` for the provider switch, and a slipped
+  // Never `f`: the same scope keeps `Shift+F` for the provider switch, and a slipped
   // shift must not turn "favourite this" into "switch provider mid-session".
   expect(favorite?.chord.input?.toLowerCase()).not.toBe("f");
   expect(favorite?.chord.shift).toBeUndefined();

@@ -805,17 +805,17 @@ export function describePresenceConfiguration(
   config: Pick<ConfigService, "presenceProvider" | "presencePrivacy" | "presenceDiscordClientId">,
   env?: { readonly KUNAI_DISCORD_CLIENT_ID?: string },
 ): string {
-  if (config.presenceProvider === "off") return "off";
+  if (config.presenceProvider === "off") return "Off";
   const source = resolvePresenceClientIdSource(config, env);
   const clientIdSource =
     source === "config"
-      ? "config client id"
+      ? ", with your own Discord app"
       : source === "environment"
-        ? "env client id"
+        ? ", with your own Discord app"
         : source === "default"
-          ? "default client id"
-          : "missing client id";
-  return `${config.presenceProvider}  ·  privacy ${config.presencePrivacy}  ·  ${clientIdSource}`;
+          ? ""
+          : ", but no Discord app is set";
+  return `On, ${config.presencePrivacy === "full" ? "showing the title" : "hiding the title"}${clientIdSource}`;
 }
 
 export function resolvePresenceClientId(
@@ -866,7 +866,7 @@ export function buildPresenceSnapshot({
       privacy,
       clientIdSource: "off",
       canConnect: false,
-      detail: "off",
+      detail: "Off",
     };
   }
 
@@ -893,9 +893,9 @@ export function buildPresenceSnapshot({
       clientIdSource,
       canConnect: false,
       detail: unavailableReason
-        ? `unavailable  ·  ${unavailableReason}${retrySeconds ? `  ·  retrying in ${retrySeconds}s` : ""}`
+        ? `unavailable, ${unavailableReason}${retrySeconds ? `, retrying in ${retrySeconds}s` : ""}`
         : retrySeconds
-          ? `unavailable  ·  retrying in ${retrySeconds}s`
+          ? `unavailable, retrying in ${retrySeconds}s`
           : "unavailable",
     };
   }
@@ -908,9 +908,9 @@ export function buildPresenceSnapshot({
     canConnect: true,
     detail:
       status === "ready"
-        ? "connected to local Discord client"
+        ? "Connected to Discord"
         : status === "connecting"
-          ? "connecting to local Discord client"
-          : "ready to connect",
+          ? "Connecting to Discord"
+          : "Ready to connect",
   };
 }

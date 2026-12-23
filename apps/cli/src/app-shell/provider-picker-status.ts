@@ -48,7 +48,8 @@ function plural(count: number, singular: string): string {
 }
 
 function join(parts: readonly Clause[]): string {
-  return parts.filter(Boolean).join(" · ");
+  const said = parts.filter((part): part is string => Boolean(part));
+  return said.join(", ");
 }
 
 function state(
@@ -58,7 +59,16 @@ function state(
   explanation: readonly Clause[],
   reason?: Clause,
 ): ProviderPickerStatus {
-  return { tone, badge, compactBadge, reason: reason ?? undefined, explanation: join(explanation) };
+  return {
+    tone,
+    badge,
+    compactBadge,
+    reason: reason ?? undefined,
+    explanation: explanation
+      .filter((said): said is string => Boolean(said))
+      .map((said) => said.charAt(0).toUpperCase() + said.slice(1))
+      .join(". "),
+  };
 }
 
 export function resolveProviderPickerStatus(
@@ -68,27 +78,29 @@ export function resolveProviderPickerStatus(
   const { health, knownIssue, titleFailure, isCurrentProvider } = evidence;
   const status = health?.effectiveStatus;
   const failures = health?.consecutiveFailures ?? 0;
-  const streak = failures > 0 ? plural(failures, "failure") : null;
+  const streak = failures > 0 ? `failed ${plural(failures, "time")}` : null;
   const age = formatProviderHealthAge(health?.checkedAt, now);
   const quarantined = evidence.quarantinedEndpoints
-    ? `${plural(evidence.quarantinedEndpoints, "endpoint")} quarantined`
+    ? `${plural(evidence.quarantinedEndpoints, "server")} resting after failing`
     : null;
-  const claim = knownIssue ? `known issue since ${knownIssue.since}: ${knownIssue.summary}` : null;
+  const claim = knownIssue
+    ? `known problem since ${knownIssue.since}: ${knownIssue.summary}`
+    : null;
   const onTitle = titleFailure
-    ? `${plural(titleFailure.consecutiveFailures, "failure")} on this title`
+    ? `failed ${plural(titleFailure.consecutiveFailures, "time")} on this title`
     : null;
-  const stillSelectable = isCurrentProvider ? "in use now" : "Enter still tries it";
+  const stillSelectable = isCurrentProvider ? "it is in use now" : "you can still try it";
 
   if (status === "down") {
     // "Skipped" is false for the provider that is playing: it is running.
-    const skipped = isCurrentProvider ? null : "skipped in auto-fallback";
+    const skipped = isCurrentProvider ? null : "skipped until it works again";
     return state(
       "error",
-      join(["down", streak, age]),
+      join(["not working", age]),
       "down",
       [
-        `down · ${streak ? `${streak}, ` : ""}last ${age}`,
-        skipped,
+        `${streak ?? "not working"}, last tried ${age}`,
+        isCurrentProvider ? null : "Kunai skips it until it works again",
         quarantined,
         claim,
         stillSelectable,
@@ -103,13 +115,13 @@ export function resolveProviderPickerStatus(
     if (degraded || streak) {
       return state(
         "warning",
-        join([degraded ? "degraded" : null, streak, age]),
-        degraded ? "degraded" : "failing",
+        join([degraded ? "unreliable" : "failing", age]),
+        degraded ? "unreliable" : "failing",
         [
           degraded
-            ? `degraded · ${streak ?? "mostly failing"}, last ${age}`
-            : `last try failed ${age}`,
-          "still used in auto-fallback",
+            ? `${streak ?? "fails more often than it works"}, last tried ${age}`
+            : `the last try failed ${age}`,
+          "Kunai still tries it when others fail",
           quarantined,
           claim,
         ],
@@ -124,7 +136,7 @@ export function resolveProviderPickerStatus(
         "failing",
         [
           `${onTitle}${errorClass ? ` (${errorClass})` : ""}`,
-          `works elsewhere, last tried ${age}`,
+          `other titles worked ${age}`,
           quarantined,
         ],
         errorClass ? `${errorClass} on this title` : "failed on this title",
@@ -138,9 +150,9 @@ export function resolveProviderPickerStatus(
           : null;
       return state(
         "success",
-        `healthy · ${age}`,
-        "healthy",
-        ["healthy", `last worked ${age}`, speed, quarantined],
+        `worked ${age}`,
+        "works",
+        [`last worked ${age}`, speed, quarantined],
         join([quarantined, speed]) || null,
       );
     }
@@ -153,15 +165,15 @@ export function resolveProviderPickerStatus(
   // timestamp is not evidence of a failure at any particular time either.
   const agedOut =
     (health?.healedByTtl || health?.streakAgedOut) && age !== "unknown age"
-      ? `last attempt failed ${age}`
+      ? `the last try failed ${age}`
       : null;
 
   if (knownIssue) {
     return state(
       "error",
-      `known issue · ${knownIssue.since}`,
-      "known issue",
-      [claim, onTitle ?? agedOut ?? "not checked on this device", quarantined, stillSelectable],
+      "known problem",
+      "problem",
+      [claim, onTitle ?? agedOut ?? "not tried on this computer", quarantined, stillSelectable],
       knownIssue.summary,
     );
   }
@@ -169,18 +181,18 @@ export function resolveProviderPickerStatus(
     return state(
       "warning",
       onTitle ? "failing on this title" : (quarantined ?? ""),
-      onTitle ? "failing" : "quarantined",
-      [onTitle, quarantined, agedOut ?? "never worked here yet"],
+      onTitle ? "failing" : "resting",
+      [onTitle, quarantined, agedOut ?? "has not worked here yet"],
       onTitle ? quarantined : null,
     );
   }
   return state(
     "neutral",
-    agedOut ? `not rechecked · failed ${age}` : "not checked yet",
-    "not checked",
+    agedOut ? `failed ${age}` : "not tried yet",
+    "not tried",
     agedOut
-      ? [agedOut, "that failure has aged out, so it will be tried again"]
-      : ["not checked yet", "never used on this computer"],
+      ? [agedOut, "that is long enough ago to try again"]
+      : ["you have not used this one yet"],
   );
 }
 

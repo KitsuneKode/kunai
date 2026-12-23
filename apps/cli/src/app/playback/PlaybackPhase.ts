@@ -40,6 +40,7 @@ import { applyMpvEpisodeLoadingOverlay } from "@/app/playback/policies/mpv-trans
 import { runVisibleAdvanceCountdown } from "@/app/post-play/autoplay-advance-countdown";
 import type { Phase, PhaseResult, PhaseContext } from "@/app/session/Phase";
 import { kitsuneErrorFromUnknown } from "@/domain/kitsune-error-mapping";
+import { seasonEpisodeCode } from "@/domain/media/spoken-episode";
 import type { TitleInfo, EpisodeInfo } from "@/domain/types";
 
 export type { PlaybackOutcome } from "@/app/playback/playback-outcome";
@@ -61,9 +62,7 @@ export class PlaybackPhase implements Phase<TitleInfo, PlaybackOutcome> {
     episode: EpisodeInfo,
   ): Promise<"continue" | "cancelled" | "skipped"> {
     const { stateManager, playerControl } = context.container;
-    const episodeLabel = `S${String(episode.season).padStart(2, "0")}E${String(
-      episode.episode,
-    ).padStart(2, "0")}`;
+    const episodeLabel = seasonEpisodeCode(episode.season, episode.episode);
     const nextLabel = stateManager.getState().episodeNavigation.nextLabel ?? episodeLabel;
     let cancelledByAction = false;
 
@@ -82,7 +81,7 @@ export class PlaybackPhase implements Phase<TitleInfo, PlaybackOutcome> {
       onTick: (remaining) => {
         updatePlaybackFeedback(context, {
           detail: "Auto-next ready",
-          note: `Next ${episodeLabel} in ${remaining}s  ·  n now  ·  a pause`,
+          note: `Next ${episodeLabel} in ${remaining}s, n now, a to stop it`,
         });
       },
       isCancelled: () => {

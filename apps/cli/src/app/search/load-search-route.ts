@@ -15,8 +15,8 @@ export type LoadedSearchRoute = {
 };
 
 export async function loadSearchRoute(
-  // The calendar deliberately does NOT route through here: it mounts first and
-  // loads under its own surface (see `beginCalendarRoute`).
+  // The calendar does not come through here: it is a list that opens at once
+  // and loads underneath (see `calendar-list.tsx`).
   route: SearchRouteKind,
   context: PhaseContext,
 ): Promise<LoadedSearchRoute> {

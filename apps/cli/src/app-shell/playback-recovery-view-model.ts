@@ -63,7 +63,7 @@ export function buildPlaybackRecoveryViewModel(
         : "Try another compatible provider",
       shortcut: (() => {
         const binding = KEYBINDINGS.find((entry) => entry.id === "player-fallback");
-        return binding ? footerKeyFromBinding(binding) : "⇧F";
+        return binding ? footerKeyFromBinding(binding) : "Shift+F";
       })(),
       tone: "warning",
     });

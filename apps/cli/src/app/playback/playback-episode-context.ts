@@ -133,10 +133,8 @@ export async function loadEpisodeContext(
   });
   stateManager.dispatch({ type: "SET_RESOLVE_RETRY_COUNT", count: 0 });
   updatePlaybackFeedback(context, {
-    detail: localPlayback ? "Preparing downloaded episode" : "Preparing episode metadata",
-    note: localPlayback
-      ? "Reading local files and episode navigation"
-      : "Warming episode names, navigation, and artwork",
+    detail: localPlayback ? "Opening the download" : "Preparing the episode",
+    note: localPlayback ? "It is on this device" : "Getting episode names and pictures",
   });
 
   const currentAnimeEpisodesPromise =

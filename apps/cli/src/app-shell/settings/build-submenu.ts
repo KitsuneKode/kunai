@@ -42,7 +42,7 @@ export function buildSettingsSubmenuView(
     const current = def.read(ctx.config);
     return {
       title: def.label,
-      subtitle: `Current ${def.options.find((option) => option.value === current)?.label ?? current}`,
+      subtitle: "",
       choices: markCurrent(
         def.options.map((option) => ({
           value: option.value,

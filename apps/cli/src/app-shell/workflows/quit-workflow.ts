@@ -19,23 +19,22 @@ async function settleDownloads(container: Container): Promise<"handled" | "quit"
 
   const { openListShell } = await import("../ink-shell");
   const choice = await openListShell({
-    title: "Active downloads running",
-    subtitle: "Choose whether to keep, wait, or cancel downloads before quitting",
+    title: "Still downloading",
+    subtitle: "What should happen to your downloads?",
     options: [
       {
         value: "keep" as const,
-        label: "Quit and keep downloads queued",
-        detail: "Download queue stays in SQLite; processing resumes when Kunai runs again",
+        label: "Quit, and carry on next time",
+        detail: "They start again when you open Kunai",
       },
       {
         value: "wait" as const,
-        label: "Wait for downloads to finish, then quit",
-        detail: "Process queued and running jobs before exiting",
+        label: "Finish them, then quit",
       },
       {
         value: "cancel" as const,
-        label: "Cancel active downloads, then quit",
-        detail: "Abort queued/running jobs and remove temp files",
+        label: "Cancel them and quit",
+        detail: "Removes the unfinished files",
       },
       {
         value: "stay" as const,

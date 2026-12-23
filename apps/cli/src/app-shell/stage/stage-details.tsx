@@ -34,7 +34,7 @@ export function detailsActions(
   const actions: DetailsAction[] = [];
   if (can.play) actions.push({ id: "play", label: "Play" });
   if (can.watchlist) actions.push({ id: "watchlist", label: "Save" });
-  if (can.queue) actions.push({ id: "queue", label: "Queue" });
+  if (can.queue) actions.push({ id: "queue", label: "Up Next" });
   if (can.download) actions.push({ id: "download", label: "Download" });
   if (can.trailer && sheet?.trailerUrl) actions.push({ id: "trailer", label: "Trailer" });
   if (can.page && link) actions.push({ id: "page", label: link.label });
@@ -72,7 +72,7 @@ export function StageDetails({
         <Box flexDirection="column">
           <StageTitle title={sheet.header.title} width={textWidth} size={roomy ? 3 : 2} />
           <Text color={palette.textDim}>
-            {truncateLine([sheet.header.metaLine, ...sheet.header.genres].join(" · "), textWidth)}
+            {truncateLine([sheet.header.metaLine, ...sheet.header.genres].join(", "), textWidth)}
           </Text>
         </Box>
         <Box flexDirection="column">

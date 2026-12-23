@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-23"
+lastReviewed: "2026-12-23T07:38:27Z"
 ---
 
 # Kunai — Testing Strategy
@@ -275,7 +275,7 @@ and files the frame under three names does not overflow — it wraps — so a pe
 cannot catch it.
 
 `golden-captures.test.ts` therefore gates the capture families this program owns
-(`downloads`, `calendar-daystrip`, `calendar-rows`, `library-empty`, `library-populated`) on both:
+(the `list-*` and `page-*` captures) on both:
 
 - every non-header line fits the width the capture's own header declares, measured with
   `measureColumns` from `@/domain/text-display` (terminal columns, not JS string length); and

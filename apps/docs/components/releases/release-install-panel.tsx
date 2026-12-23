@@ -41,7 +41,10 @@ export function ReleaseInstallPanel({
             <span>{release.install.bunx}</span>
             <CopyButton text={release.install.bunx} label={`release-bunx-${release.tag}`} />
           </code>
-          <code className="text-fd-muted-foreground font-mono text-xs">{release.install.npm}</code>
+          <code className="kunai-code-row">
+            <span>{release.install.npm}</span>
+            <CopyButton text={release.install.npm} label={`release-npm-${release.tag}`} />
+          </code>
         </>
       ) : null}
     </div>

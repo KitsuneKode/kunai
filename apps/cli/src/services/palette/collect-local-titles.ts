@@ -74,7 +74,7 @@ export function historyTitleEntry(row: HistoryProgress): LocalTitleEntry {
     absoluteEpisode: row.absoluteEpisode,
     historyEntry: row,
     recency: toMillis(row.lastWatchedAt ?? row.updatedAt),
-    detail: [historyEpisodeLabel(row), "history"].filter(Boolean).join(" · "),
+    detail: [historyEpisodeLabel(row), "history"].filter(Boolean).join(", "),
   };
 }
 
@@ -91,7 +91,7 @@ export function listTitleEntry(item: ListItem, listName: string): LocalTitleEntr
     season: item.season,
     episode: item.episode,
     recency: toMillis(item.addedAt),
-    detail: [episodePart, listName].filter(Boolean).join(" · "),
+    detail: [episodePart, listName].filter(Boolean).join(", "),
   };
 }
 
@@ -121,7 +121,7 @@ export function collectLocalTitleEntries(repos: LocalTitleRepos): LocalTitleEntr
       absoluteEpisode: entry.absoluteEpisode,
       queueEntryId: entry.id,
       recency: toMillis(entry.addedAt),
-      detail: [episodePart, "queued"].filter(Boolean).join(" · "),
+      detail: [episodePart, "queued"].filter(Boolean).join(", "),
     });
   }
 
@@ -164,7 +164,7 @@ export function collectLocalTitleEntries(repos: LocalTitleRepos): LocalTitleEntr
         episode: item.episode,
         absoluteEpisode: item.absoluteEpisode,
         recency: toMillis(item.addedAt),
-        detail: [episodePart, playlist.name].filter(Boolean).join(" · "),
+        detail: [episodePart, playlist.name].filter(Boolean).join(", "),
       });
     }
   }

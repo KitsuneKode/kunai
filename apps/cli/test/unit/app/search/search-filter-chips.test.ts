@@ -16,7 +16,7 @@ const BARE_LIBRARY: BrowseLibraryFilterAvailability = {
 };
 
 function values(sessionMode: ShellMode, library: BrowseLibraryFilterAvailability = FULL_LIBRARY) {
-  return buildSearchFilterChipOptions({ sessionMode, library })
+  return buildSearchFilterChipOptions({ sessionMode, library, year: 2026 })
     .map((option) => option.value)
     .filter((value): value is string => value !== null);
 }
@@ -60,7 +60,22 @@ describe("buildSearchFilterChipOptions", () => {
   });
 
   test("always ends with a Cancel option", () => {
-    const options = buildSearchFilterChipOptions({ sessionMode: "series", library: BARE_LIBRARY });
+    const options = buildSearchFilterChipOptions({
+      sessionMode: "series",
+      library: BARE_LIBRARY,
+      year: 2026,
+    });
     expect(options.at(-1)).toEqual({ value: null, label: "Cancel", detail: "" });
   });
+});
+
+test("every row that only names its group is marked, so the list says it once", () => {
+  const options = buildSearchFilterChipOptions({
+    sessionMode: "series",
+    library: { release: true, watched: true, downloaded: true },
+    year: 2026,
+  });
+  const runs = options.filter((option, at) => option.detail === options[at - 1]?.detail);
+  expect(runs.length).toBeGreaterThan(10);
+  expect(runs.every((option) => option.grouped)).toBe(true);
 });

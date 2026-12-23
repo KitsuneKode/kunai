@@ -2,6 +2,7 @@ import { resolveShareTarget, type ResolvedShareTarget } from "@/app/bootstrap/re
 import { setShareBootstrapStartSeconds } from "@/app/bootstrap/share-bootstrap-start";
 import { alignSessionLane } from "@/app/playback/launch-lane";
 import type { Container } from "@/container";
+import { seasonEpisodeCode } from "@/domain/media/spoken-episode";
 import type { KunaiShareAction, PlaybackTargetRef } from "@/domain/share/playback-target-ref";
 import type { EpisodeInfo, TitleInfo } from "@/domain/types";
 
@@ -102,9 +103,7 @@ export function noteShareTarget(
 
 function shareCoordinates(resolved: ResolvedShareTarget): string | undefined {
   const { episode, startSeconds } = resolved;
-  const code = episode
-    ? `S${String(episode.season).padStart(2, "0")}E${String(episode.episode).padStart(2, "0")}`
-    : undefined;
+  const code = episode ? seasonEpisodeCode(episode.season, episode.episode) : undefined;
   const at =
     startSeconds !== undefined
       ? `${Math.floor(startSeconds / 60)}:${String(Math.floor(startSeconds % 60)).padStart(2, "0")}`

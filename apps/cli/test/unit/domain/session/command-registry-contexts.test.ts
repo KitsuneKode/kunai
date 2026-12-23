@@ -307,11 +307,11 @@ describe("command registry contexts", () => {
       }),
       expect.objectContaining({
         id: "up-next",
-        label: "Queue",
+        label: "Up Next",
       }),
       expect.objectContaining({
         id: "playlist-add",
-        label: "Add to Queue",
+        label: "Add to Up Next",
       }),
       expect.objectContaining({
         id: "recommendation",

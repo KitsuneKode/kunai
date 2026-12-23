@@ -8,7 +8,7 @@ import type { TitleDetail } from "@/domain/catalog/title-detail";
 import type { PostPlayState } from "@/domain/playback/post-play-state";
 import { formatTimestamp } from "@/services/continuation/history-progress";
 
-import { formatRuntimeMinutes } from "./human-time";
+import { formatRuntimeMinutes, minutesLeftLabel } from "./human-time";
 import { resolveKeybinding, resolvePostPlaybackBindingResult } from "./keybinding-runtime";
 import { resolvePostPlayContinueResult } from "./post-play-footer-actions";
 import type { PlaybackRecommendationRailItem } from "./types";
@@ -144,10 +144,9 @@ function buildTimeProgressBar(
   };
 }
 
-/** "36m left". A film's credits still count, so nothing here says "done". */
+/** "36 min left". A film's credits still count, so nothing here says "done". */
 function timeLeft(seconds: number): string {
-  if (seconds < 60) return "less than a minute left";
-  return `${formatRuntimeMinutes(Math.round(seconds / 60))} left`;
+  return minutesLeftLabel(seconds) ?? "Less than a minute left";
 }
 
 function buildUpNextMeta(titleDetail: TitleDetail | undefined, autoplayPaused = false): string {

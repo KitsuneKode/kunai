@@ -14,7 +14,7 @@ describe("composeHeader", () => {
     expect(h.brand).toBe("🦊 Kunai");
     expect(h.pill).toBe(" Browse ");
     expect(h.context).toBe("vidking · series");
-    expect(h.right).toBe("ready · 182×40");
+    expect(h.right).toBe("ready, 182×40");
   });
   test("omits empty context and size cleanly", () => {
     const h = composeHeader({ brand: "🦊 Kunai", destination: "Stats", status: "ready" });

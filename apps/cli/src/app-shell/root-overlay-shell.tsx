@@ -2,7 +2,6 @@ import { useLineEditor } from "@/app-shell/line-editor";
 import { forceCloseRootContent, getRootContentSession } from "@/app-shell/root-content-state";
 import type { Container } from "@/container";
 import { spokenSeasonEpisode } from "@/domain/media/spoken-episode";
-import type { LocalTitleMatch } from "@/domain/palette/local-title-index";
 import { toggleFavoriteSource } from "@/domain/playback/source-name";
 import {
   encodeTrackSelection,
@@ -17,11 +16,10 @@ import {
 import { resolveTitleLaneEligibility } from "@/domain/provider-lane-contract";
 import { rankFuzzyMatches } from "@/domain/session/fuzzy-match";
 import { type SessionState } from "@/domain/session/SessionState";
-import { countLabel, truncateLine } from "@/domain/text-display";
 import type { SearchResult } from "@/domain/types";
 import { buildUiDiagnosticEvent } from "@/services/diagnostics/diagnostic-event-helpers";
 import { collectLocalTitleEntries } from "@/services/palette/collect-local-titles";
-import { Box, Text, useInput } from "ink";
+import { Box, useInput } from "ink";
 import {
   useCallback,
   useEffect,
@@ -33,18 +31,11 @@ import {
 
 import { cancelAllRootOverlays, cancelRootOverlay } from "./cancel-root-overlay";
 import { resolveCommandContext, resolveCommands } from "./commands";
-import { diagnosticsVisibleRows } from "./diagnostics-dashboard-model";
 import { toggleEpisodeWatched, withMarks } from "./episode-picker-mark";
 import { isUndoKey } from "./keybinding-runtime";
 import { useOfflineMode } from "./offline-mode-context";
-import {
-  findDiagnosticsSpanIdNearScroll,
-  HELP_SCOPE_LABELS,
-} from "./root-overlay-history-projections";
+import { findDiagnosticsSpanIdNearScroll } from "./root-overlay-history-projections";
 import { sanitizeTerminalText } from "./shell-text";
-
-/** The ContextStrip line drawn above the panel, inside the content area. */
-const DIAGNOSTICS_CONTEXT_STRIP_ROWS = 1;
 
 /**
  * The actions this surface actually routes — palette Enter resolves nav
@@ -77,31 +68,22 @@ import { GuideShell } from "./guide-shell";
 import { HelpShell } from "./help-shell";
 import { routeOverlayInput } from "./input-router";
 import { helpSectionsForScope } from "./keybindings";
-import {
-  getOverlayContentViewport,
-  getOverlayHostChromeRows,
-  getOverlayListMaxVisible,
-  resolveOverlayPanelKind,
-} from "./layout-policy";
 import { type PanelOverlayState } from "./lists/list-overlay-state";
 import { isOverlayCancelActive, shouldHandleOverlayEscape } from "./overlay-input-safety";
-import { OverlayLayoutProvider, type OverlayLayoutValue } from "./overlay-layout-context";
-import { type BrowseOverlay, OverlayPanel } from "./overlay-panel";
-import { providerPickerFooter, providerPickerSources } from "./overlay-provider-picker";
+import { providerPickerSources } from "./overlay-provider-picker";
 import { pickPaletteTitle } from "./palette-title-launch";
 import {
   buildAboutPanelLines,
   buildDiagnosticsPanelLines,
-  buildHelpPanelLines,
   buildProviderPickerOptions,
   sortProvidersByConfigPriority,
 } from "./panel-data";
 import { plainTimerAllowed } from "./plain-mode";
+import { readingEnd, ReadingPage } from "./reading-page";
 import { resolveRootOverlayCommand, ROOT_OVERLAY_NAV_COMMANDS } from "./root-overlay-commands";
 import {
   buildRootGenericPickerOptions,
   getRootOverlayInitialIndex,
-  getRootOverlaySubtitle,
   getRootOverlayTitle,
   isRootChoiceOverlay,
   isRootMediaPickerOverlay,
@@ -117,8 +99,10 @@ import {
   PalettePointerContext,
   PaletteTitleMatchesProvider,
 } from "./shell-command-ui";
-import { ContextStrip, ShellFooter, ViewportResizeGate } from "./shell-primitives";
-import { palette } from "./shell-theme";
+import { ViewportResizeGate } from "./shell-primitives";
+import { SourcePicker } from "./source-picker";
+import { useStagePageSpace } from "./stage/stage-page";
+import { PRESS } from "./stage/stage-parts";
 import { pickerArtwork, pickerKeys, StagePicker } from "./stage/stage-picker";
 import {
   moveInTracks,
@@ -128,7 +112,7 @@ import {
   type TracksNavState,
 } from "./tracks-panel-nav";
 import { TracksPanelShell } from "./tracks-panel-shell";
-import type { BrowseShellResult, FooterAction, ShellAction } from "./types";
+import type { BrowseShellResult, FooterAction, ShellAction, ShellPanelLine } from "./types";
 import { toShellAction } from "./types";
 import { useShellDimensions } from "./use-viewport-policy";
 
@@ -136,22 +120,7 @@ export { buildHelpTabRows, HELP_TABS, helpTabRows, HelpShell } from "./help-shel
 
 /** Stable empty favorites reference for non-tracks overlays (keeps effect deps referentially stable). */
 const EMPTY_TRACKS_FAVORITES: readonly string[] = [];
-
-function wrapOverlayLayout(
-  layout: OverlayLayoutValue,
-  node: ReactNode,
-  titleMatches: readonly LocalTitleMatch[],
-) {
-  return (
-    <OverlayLayoutProvider value={layout}>
-      <PaletteTitleMatchesProvider matches={titleMatches}>
-        <ViewportResizeGate kind="picker" message="Resize terminal to use this panel">
-          {node}
-        </ViewportResizeGate>
-      </PaletteTitleMatchesProvider>
-    </OverlayLayoutProvider>
-  );
-}
+const NO_LINES: readonly ShellPanelLine[] = [];
 
 export function RootOverlayShell({
   overlay,
@@ -294,18 +263,16 @@ export function RootOverlayShell({
     );
     // oxlint-disable-next-line react/memo-dependencies -- diagnosticsRevision rebuilds the lines when the diagnostics service changes
   }, [container, diagnosticsExpandedSpanIds, diagnosticsRevision, overlay.type]);
-  const lines =
-    overlay.type === "help"
-      ? buildHelpPanelLines()
-      : overlay.type === "about"
-        ? buildAboutPanelLines({
-            config: container.config.getRaw(),
-            state,
-            capabilitySnapshot: container.capabilitySnapshot,
-          })
-        : overlay.type === "diagnostics"
-          ? diagnosticsLines
-          : [];
+  const lines = useMemo(() => {
+    if (overlay.type === "diagnostics") return diagnosticsLines;
+    if (overlay.type !== "about") return NO_LINES;
+    return buildAboutPanelLines({
+      config: container.config.getRaw(),
+      state,
+      capabilitySnapshot: container.capabilitySnapshot,
+      sourceName: (id) => container.providerRegistry.get(id)?.metadata.name ?? id,
+    });
+  }, [container, diagnosticsLines, overlay.type, state]);
   const [episodeMarks, setEpisodeMarks] = useState<ReadonlyMap<string, boolean>>(new Map());
   const genericPickerOptions = useMemo(
     () =>
@@ -339,26 +306,7 @@ export function RootOverlayShell({
     [genericPickerOptions, episodeMarks, pickerFilterQuery],
   );
   const title = getRootOverlayTitle(overlay, state);
-  const subtitle = getRootOverlaySubtitle({
-    overlay,
-    state,
-    settingsDraft: null,
-    config: container.config.getRaw(),
-    settingsError: null,
-  });
-  const effectiveSubtitle =
-    (overlay.type === "tracks_panel" || overlay.type === "diagnostics") && overlayStatus
-      ? overlayStatus
-      : subtitle;
-  // The provider picker owns its whole footer: its keys as chips, its state as the text line.
-  const providerFooter =
-    overlay.type === "provider_picker"
-      ? providerPickerFooter(filteredProviderOptions, selectedIndex, filterQuery, cols)
-      : null;
-  const footerActions: readonly FooterAction[] = providerFooter?.actions ?? [
-    ...(overlay.type === "diagnostics"
-      ? ([{ key: "e", label: "export bundle", primary: true }] satisfies readonly FooterAction[])
-      : []),
+  const footerActions: readonly FooterAction[] = [
     { key: "/", label: "commands", action: "command-mode" },
     { key: "esc", label: "close", action: "quit" },
   ];
@@ -383,56 +331,20 @@ export function RootOverlayShell({
     onTitlePick: (entry) => pickPaletteTitle(container, entry),
     onResolve: resolveOverlayPaletteAction,
   });
-  const wrapWithLayout = (node: ReactNode) =>
-    wrapOverlayLayout(
-      overlayLayout,
-      <PalettePointerContext.Provider value={palettePointer}>
-        {node}
-      </PalettePointerContext.Provider>,
-      titleMatches,
-    );
+  const wrapWithLayout = (node: ReactNode) => (
+    <PaletteTitleMatchesProvider matches={titleMatches}>
+      <ViewportResizeGate kind="picker" message="Resize terminal to use this panel">
+        <PalettePointerContext.Provider value={palettePointer}>
+          {node}
+        </PalettePointerContext.Provider>
+      </ViewportResizeGate>
+    </PaletteTitleMatchesProvider>
+  );
 
-  const overlayPanelKind = resolveOverlayPanelKind(overlay.type);
-  const overlayHostChromeRows = getOverlayHostChromeRows({
-    commandMode,
-    dedicatedShell: false,
-  });
-  const overlayLayout = useMemo((): OverlayLayoutValue => {
-    const viewport = getOverlayContentViewport({
-      terminalRows: rows,
-      terminalCols: cols,
-      overlayChromeRows: overlayHostChromeRows,
-      commandMode,
-    });
-    const listMaxVisible = getOverlayListMaxVisible({
-      terminalRows: rows,
-      terminalCols: cols,
-      overlayChromeRows: overlayHostChromeRows,
-      panelKind: overlayPanelKind,
-      commandMode,
-    });
-    return {
-      contentRows: viewport.contentRows,
-      contentColumns: viewport.contentColumns,
-      chromeRows: viewport.chromeRows,
-      listMaxVisible,
-    };
-  }, [cols, rows, commandMode, overlayHostChromeRows, overlayPanelKind]);
-  // Diagnostics is a dashboard, not a picker. `listMaxVisible` is a list-picker
-  // budget, and inheriting it made the panel scroll inside a small box while
-  // most of the terminal sat empty.
-  const maxLines =
-    overlay.type === "diagnostics"
-      ? diagnosticsVisibleRows({
-          // `contentRows` already excludes root chrome and the footer. The one
-          // row still to account for is the ContextStrip drawn above the panel.
-          contentRows: overlayLayout.contentRows,
-          chromeRows: DIAGNOSTICS_CONTEXT_STRIP_ROWS,
-          // Section headings are ordinary lines in the panel array, so they are
-          // already inside this budget and must not be reserved twice.
-          sectionCount: 0,
-        })
-      : overlayLayout.listMaxVisible;
+  const readingSpace = useStagePageSpace();
+  const lastScroll = useMemo(() => readingEnd(lines, readingSpace), [lines, readingSpace]);
+  const scrollBy = (direction: 1 | -1) =>
+    setScrollIndex(Math.max(0, Math.min(lastScroll, scrollIndex + direction)));
   useEffect(() => {
     if (!overlayStatus || !plainTimerAllowed("decorative")) return undefined;
     const timer = setTimeout(() => setOverlayStatus(null), 2500);
@@ -665,11 +577,7 @@ export function RootOverlayShell({
           );
         }
       } else {
-        if (key.upArrow) {
-          setScrollIndex((current) => Math.max(0, current - 1));
-        } else {
-          setScrollIndex((current) => Math.min(Math.max(lines.length - maxLines, 0), current + 1));
-        }
+        scrollBy(key.upArrow ? -1 : 1);
       }
       return;
     }
@@ -699,33 +607,6 @@ export function RootOverlayShell({
       if (filterEditor.handleInput(input, key)) return;
     }
   });
-
-  const overlayPanel: BrowseOverlay =
-    overlay.type === "provider_picker"
-      ? {
-          type: "provider",
-          title,
-          subtitle: effectiveSubtitle,
-          options: filteredProviderOptions,
-          filterQuery,
-          selectedIndex: Math.min(selectedIndex, Math.max(filteredProviderOptions.length - 1, 0)),
-          busy: false,
-        }
-      : overlay.type === "help" || overlay.type === "about" || overlay.type === "diagnostics"
-        ? {
-            type: overlay.type,
-            title,
-            subtitle: effectiveSubtitle,
-            lines,
-            scrollIndex,
-          }
-        : {
-            type: "help",
-            title: "Help",
-            subtitle: "Global commands, editing, filtering, and shell behavior",
-            lines: buildHelpPanelLines(),
-            scrollIndex: 0,
-          };
 
   if (isRootMediaPickerOverlay(overlay)) {
     const picked = filteredGenericPickerOptions[pickerSelectedIndex];
@@ -772,34 +653,27 @@ export function RootOverlayShell({
     );
   }
 
+  const palettePanel = commandMode ? (
+    <CommandPalette
+      input={commandInput}
+      cursor={commandCursor}
+      commands={commands}
+      highlightedIndex={highlightedIndex}
+    />
+  ) : null;
+
   if (overlay.type === "settings") {
     return wrapWithLayout(
-      <Box flexDirection="column" flexGrow={1}>
-        {overlayStatus ? (
-          <Text color={palette.textDim}>
-            {truncateLine(overlayStatus, overlayLayout.contentColumns)}
-          </Text>
-        ) : null}
-        <SettingsShell
-          container={container}
-          width={overlayLayout.contentColumns}
-          maxRows={Math.max(1, maxLines - (overlayStatus ? 1 : 0))}
-          commandMode={commandMode}
-          initialSectionId={overlay.initialSectionId}
-          onClose={() => container.stateManager.dispatch({ type: "CLOSE_TOP_OVERLAY" })}
-          onStatus={setOverlayStatus}
-          onRedraw={onRedraw}
-          hideChromeTitle
-        />
-        {commandMode ? (
-          <CommandPalette
-            input={commandInput}
-            cursor={commandCursor}
-            commands={commands}
-            highlightedIndex={highlightedIndex}
-          />
-        ) : null}
-      </Box>,
+      <SettingsShell
+        container={container}
+        commandMode={commandMode}
+        panel={palettePanel}
+        status={overlayStatus}
+        initialSectionId={overlay.initialSectionId}
+        onClose={() => container.stateManager.dispatch({ type: "CLOSE_TOP_OVERLAY" })}
+        onStatus={setOverlayStatus}
+        onRedraw={onRedraw}
+      />,
     );
   }
 
@@ -821,13 +695,8 @@ export function RootOverlayShell({
     return wrapWithLayout(
       <HelpShell
         sections={helpScopeSections}
-        scopeLabel={HELP_SCOPE_LABELS[helpScope]}
         commandMode={commandMode}
-        commandInput={commandInput}
-        commandCursor={commandCursor}
-        commands={commands}
-        highlightedIndex={highlightedIndex}
-        footerActions={footerActions}
+        panel={palettePanel}
         onClose={() => container.stateManager.dispatch({ type: "CLOSE_TOP_OVERLAY" })}
       />,
     );
@@ -838,6 +707,7 @@ export function RootOverlayShell({
       commands: resolveCommands(state, GUIDE_COMMAND_IDS),
       runnableHere: GUIDE_RUNNABLE_HERE,
       searchSurface: GUIDE_SEARCH_SURFACE,
+      searchOpen: getRootContentSession()?.kind === "browse",
     });
     const activateGuideRow = (row: GuideRow) => {
       // Disabled rows carry the palette's own refusal reason — say why instead
@@ -863,23 +733,14 @@ export function RootOverlayShell({
       // renders on playback surfaces, so it would be invisible here.
       setOverlayStatus(`${row.invocation} ${GUIDE_SURFACE_NOTE[row.surface]}`);
     };
-    return wrapOverlayLayout(
-      overlayLayout,
+    return wrapWithLayout(
       <GuideShell
         sections={guideSections}
-        // Row budget for the scrollable list: the panel chrome (title, hint,
-        // footer) plus an optional status note line all draw above it.
-        maxRows={Math.max(4, overlayLayout.contentRows - (overlayStatus ? 8 : 7))}
         commandMode={commandMode}
-        commandInput={commandInput}
-        commandCursor={commandCursor}
-        commands={commands}
-        highlightedIndex={highlightedIndex}
-        footerActions={footerActions}
+        panel={palettePanel}
         statusNote={overlayStatus}
         onActivate={activateGuideRow}
       />,
-      titleMatches,
     );
   }
 
@@ -926,61 +787,36 @@ export function RootOverlayShell({
     );
   }
 
-  return wrapWithLayout(
-    <Box flexDirection="column" flexGrow={1}>
-      <ContextStrip
-        items={
-          // Header pill already owns the overlay name (Settings/Diagnostics/…).
-          // Strip only the secondary progress / count so we don't re-title.
-          overlay.type === "diagnostics"
-            ? [
-                {
-                  label: `${Math.min(scrollIndex + maxLines, lines.length)}/${lines.length} lines`,
-                  tone: "info" as const,
-                },
-              ]
-            : [
-                {
-                  label:
-                    overlay.type === "provider_picker"
-                      ? countLabel(filteredProviderOptions.length, "option")
-                      : `${Math.min(scrollIndex + maxLines, lines.length)}/${lines.length} lines`,
-                  tone: "info" as const,
-                },
-              ]
-        }
-      />
-      <OverlayPanel
-        overlay={overlayPanel}
-        width={overlayLayout.contentColumns}
-        maxLinesOverride={maxLines}
-        onOptionSelect={pickerActions.taps?.select}
-        onOptionActivate={pickerActions.taps?.activate}
-      />
+  if (overlay.type === "provider_picker") {
+    return wrapWithLayout(
+      <SourcePicker
+        options={filteredProviderOptions}
+        index={selectedIndex}
+        find={{ value: filterQuery, cursor: filterEditor.cursor }}
+        panel={palettePanel}
+        onSelect={pickerActions.taps?.select}
+        onActivate={pickerActions.taps?.activate}
+      />,
+    );
+  }
 
-      {commandMode ? (
-        <CommandPalette
-          input={commandInput}
-          cursor={commandCursor}
-          commands={commands}
-          highlightedIndex={highlightedIndex}
-        />
-      ) : null}
-      <ShellFooter
-        taskLabel={
-          providerFooter
-            ? providerFooter.taskLabel
-            : overlay.type === "diagnostics"
-              ? // The footer actions row already carries export/close/commands.
-                // Repeating them here was the second of two competing footers.
-                "↑/↓ scroll · Space toggle span"
-              : "Esc closes"
-        }
-        actions={footerActions}
-        mode="detailed"
-        commandMode={commandMode}
-        companionHint
-      />
-    </Box>,
+  return wrapWithLayout(
+    <ReadingPage
+      name={title}
+      lines={lines}
+      scroll={Math.min(scrollIndex, lastScroll)}
+      space={readingSpace}
+      notice={overlayStatus}
+      keys={
+        overlay.type === "diagnostics"
+          ? [
+              { key: "E", label: "save a report", press: "e" },
+              { key: "Space", label: "open or close a step", press: PRESS.space },
+            ]
+          : undefined
+      }
+      panel={palettePanel}
+      onScroll={scrollBy}
+    />,
   );
 }

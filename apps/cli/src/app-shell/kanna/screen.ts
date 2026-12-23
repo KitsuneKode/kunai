@@ -69,8 +69,11 @@ export function readScreen(root: DOMElement, columns: number, rows: number): Scr
       }
       const row = y + index;
       if (row < clip.top || row >= clip.bottom) continue;
-      if (SELECTED_ROW.test(line)) selected = { column: x + Bun.stringWidth(line), row };
-      else if (SELECTED_POSTER.test(line)) {
+      if (SELECTED_ROW.test(line)) {
+        selected = { column: x + Bun.stringWidth(line), row };
+        // She may sit on the row someone is choosing, never in front of it.
+        fill(x, row, x + Math.max(width, Bun.stringWidth(line)), row + 1, clip);
+      } else if (SELECTED_POSTER.test(line)) {
         selected = { column: x + Math.round(Bun.stringWidth(line) / 2), row };
       }
     }

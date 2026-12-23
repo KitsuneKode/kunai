@@ -1,12 +1,12 @@
 import type { Container } from "@/container";
 import { getDesignThemeName, setDesignTheme } from "@kunai/design";
 import { useInput } from "ink";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { plainTimerAllowed, shouldSuppressRedraw } from "../plain-mode";
+import { useStagePageSpace } from "../stage/stage-page";
 import { buildSettingsPage, resolveSettingsInitialLocation } from "./build-page";
 import { buildSettingsSubmenuView } from "./build-submenu";
-import { SettingsFooter } from "./components/SettingsFooter";
 import { handleSettingsKey, type SettingsKeyResult } from "./controller";
 import { clampSelectedIndex } from "./navigation";
 import { createSettingsDraftWriter } from "./persist";
@@ -26,22 +26,20 @@ export function isSettingsCancelKey(
 
 export function SettingsShell({
   container,
-  width,
-  maxRows,
   commandMode,
+  panel,
+  status,
   initialSectionId,
-  hideChromeTitle = false,
   onClose,
   onStatus,
   onRedraw,
 }: {
   readonly container: Container;
-  readonly width: number;
-  readonly maxRows: number;
   readonly commandMode: boolean;
+  /** The command list, while it is open. */
+  readonly panel?: ReactNode;
+  readonly status: string | null;
   readonly initialSectionId?: string;
-  /** When framed by AppHeader, skip the in-body "Settings" title band. */
-  readonly hideChromeTitle?: boolean;
   readonly onClose: () => void;
   readonly onStatus: (message: string | null) => void;
   readonly onRedraw: () => void;
@@ -276,34 +274,24 @@ export function SettingsShell({
     { isActive: !commandMode },
   );
 
-  const footerMode = state.inputMode.active
-    ? "input"
-    : state.submenuId
-      ? page.defById.get(state.submenuId)?.kind === "reorder"
-        ? "reorder"
-        : "submenu"
-      : state.searchFocused
-        ? "search"
-        : "main";
+  const space = useStagePageSpace(state.submenuId === null && state.searchQuery.trim() === "");
+  const running = state.activeActionId ? page.defById.get(state.activeActionId) : undefined;
 
   return (
-    <>
-      <SettingsOverlay
-        page={page}
-        state={state}
-        registryCtx={registryCtx}
-        width={width}
-        maxRows={maxRows}
-        error={state.error}
-        hideChromeTitle={hideChromeTitle}
-        pointer={
-          commandMode || state.busy
-            ? undefined
-            : (event) =>
-                applyResult(handleSettingsPointer(event, state, { container, registryCtx }))
-        }
-      />
-      <SettingsFooter state={state} mode={footerMode} commandMode={commandMode} />
-    </>
+    <SettingsOverlay
+      page={page}
+      state={state}
+      registryCtx={registryCtx}
+      space={space}
+      error={state.error}
+      status={status}
+      cancellable={running?.kind === "action" && running.cancellable === true}
+      panel={panel}
+      pointer={
+        commandMode || state.busy
+          ? undefined
+          : (event) => applyResult(handleSettingsPointer(event, state, { container, registryCtx }))
+      }
+    />
   );
 }

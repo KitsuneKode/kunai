@@ -93,7 +93,7 @@ describe("PostPlayShell Next-Up hero", () => {
       { columns: 130 },
     );
     expect(frame).toMatch(/My Show, s01 e03\s+Stopped at 0:23/iu);
-    expect(frame).toContain("48m left");
+    expect(frame).toContain("48 min left");
     expect(frame).not.toContain("3 / 10 · 30%");
   });
 
@@ -247,7 +247,7 @@ describe("PostPlayShell responsive", () => {
   it("blocks below the usable minimum with a resize hint", () => {
     const frame = captureFrame(<PostPlayShell {...base} />, { columns: 36 });
     // Below 40 columns the message wraps; the minimum line says what to do.
-    expect(frame).toContain("Resize the terminal to see what's");
+    expect(frame).toContain("This window is too small");
     expect(frame).toContain("needs 40×16");
     expect(frame).not.toContain("My Show");
   });

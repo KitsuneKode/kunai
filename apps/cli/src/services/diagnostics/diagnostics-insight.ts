@@ -9,7 +9,7 @@ import type { ReleaseProgressDiagnosticsSummary } from "@/services/storage/stora
 import type { ProviderHealth, ProviderId } from "@kunai/types";
 
 import type { DiagnosticEvent } from "./diagnostic-event";
-import { NO_ACTION_LABEL } from "./diagnostics-health-format";
+import { NO_ACTION_LABEL, NOTHING_WRONG } from "./diagnostics-health-format";
 import { buildRuntimeHealthSnapshot } from "./runtime-health";
 import type { RuntimeMemorySample, RuntimeMemorySnapshot } from "./runtime-memory";
 
@@ -68,7 +68,7 @@ export type DiagnosticsCurrentPlaybackEvidence = {
   readonly mode: string;
   readonly provider: string;
   readonly playbackStatus: PlaybackStatus;
-  /** Formatted current generation, e.g. `process 4 · cycle 9`. */
+  /** Formatted current generation, e.g. `process 4, cycle 9`. */
   readonly playbackGeneration: string;
   readonly sourceState: string;
   readonly cacheState: string;
@@ -171,25 +171,25 @@ export function formatRecommendedActionLabel(action: RecommendedAction): string 
     case "none":
       return NO_ACTION_LABEL;
     case "wait":
-      return "Wait for background work";
+      return "Nothing to do";
     case "recover":
-      return "Try recover";
+      return "Try reloading the stream";
     case "fallback-provider":
-      return "Try fallback provider";
+      return "Try the next source";
     case "refresh-source":
-      return "Refresh source";
+      return "Reload the stream";
     case "retry":
-      return "Retry";
+      return "Try again";
     case "retry-download":
-      return "Retry download";
+      return "Try again from /downloads";
     case "check-dependency":
-      return "Check dependency";
+      return "Check this computer";
     case "open-settings":
       return "Open settings";
     case "export-diagnostics":
-      return "Export diagnostics";
+      return "Save a report";
     case "report-issue":
-      return "Report issue";
+      return "Tell us about it";
     default:
       return "Unknown action";
   }
@@ -389,10 +389,10 @@ function buildHealthRows(
       "cache",
       cacheSeverity,
       cacheFallback
-        ? "Fresh source unavailable; kept current playable stream"
+        ? "No newer stream was found, so the current one carries on"
         : cacheSeverity === "degraded"
-          ? "Stale stream was detected and refreshed"
-          : "No cache issue in recent events",
+          ? "An old stream link was replaced"
+          : "Working",
       cacheSeverity === "degraded" ? "wait" : "none",
     ),
     buildHealthRow(
@@ -426,7 +426,7 @@ function buildHealthRows(
     buildHealthRow(
       "memory",
       memorySeverity,
-      runtimeHealth.memory.detail ?? "Memory within normal range",
+      runtimeHealth.memory.detail ?? "Normal",
       memorySeverity === "degraded" ? "export-diagnostics" : "none",
     ),
   ];
@@ -469,7 +469,7 @@ function resolveLikelyCause(
 ): string {
   const { state, recentEvents } = input;
   if (state.playbackStatus === "stalled" && !state.playbackProblem) {
-    return "Playback is stalled while waiting for progress or network data";
+    return "The video stopped and is waiting for the network";
   }
   if (state.playbackProblem) {
     return state.playbackProblem.userMessage;
@@ -485,7 +485,7 @@ function resolveLikelyCause(
         ? providerTimeline.context.failureClass
         : "failure";
     if (failureClass === "timeout" || isTimeoutFailure(providerTimeline)) {
-      return `${providerId} timed out while resolving the stream`;
+      return `${providerId} timed out while looking for a stream`;
     }
     const primaryFailure =
       typeof providerTimeline.context.primaryFailure === "string"
@@ -496,7 +496,7 @@ function resolveLikelyCause(
 
   const stalled = recentEvents.find((e) => e.context?.event === "stream-stalled");
   if (stalled) {
-    return "Playback stalled while waiting for network data";
+    return "The video stopped and is waiting for the network";
   }
 
   const worst = [...healthRows]
@@ -506,7 +506,7 @@ function resolveLikelyCause(
     return `${worst.subsystem}: ${worst.reason}`;
   }
 
-  return "No issues detected in recent diagnostics";
+  return NOTHING_WRONG;
 }
 
 function resolveRecommendedActions(
@@ -561,7 +561,7 @@ function buildCurrentPlaybackEvidence(
       e.operation === "playback.recover.requested" || e.operation === "playback.refresh.requested",
   );
 
-  const title = state.currentTitle?.name ?? "No title selected";
+  const title = state.currentTitle?.name ?? "Nothing is playing";
   const episode = state.currentEpisode
     ? `S${state.currentEpisode.season}E${state.currentEpisode.episode}`
     : state.currentTitle?.type === "movie"
@@ -661,9 +661,9 @@ function resolvePlaybackReason(
   playbackIssue: DiagnosticEvent | undefined,
 ): string {
   if (state.playbackProblem) return state.playbackProblem.userMessage;
-  if (state.playbackStatus === "stalled") return "Playback is stalled";
+  if (state.playbackStatus === "stalled") return "The video has stopped";
   if (playbackIssue) return playbackIssue.message;
-  return "No playback issue in recent events";
+  return "Working";
 }
 
 function resolvePlaybackAction(
@@ -690,20 +690,20 @@ function resolveProviderReason(
       state.stream.providerResolveResult,
       { selectedSubtitleUrl: state.stream.subtitle },
     );
-    const selected = summary.selected
-      ? `${summary.selected.sourceId ?? "source?"}/${summary.selected.qualityLabel ?? "quality?"}`
-      : "none";
-    const hints = summary.sourceGroups.find((group) => group.state === "selected")?.hints;
-    return [
-      summary.status,
-      `selected ${selected}`,
-      hints?.length ? `selected source ${hints.join(" · ")}` : null,
-      `${summary.sourceGroups.length} sources`,
-      `${summary.qualityOptions.length} qualities`,
-      `${summary.subtitleOptions.length} subtitle choices`,
-    ]
-      .filter(Boolean)
-      .join(" · ");
+    const quality = summary.selected?.qualityLabel;
+    const count = (number: number, one: string, many: string) =>
+      `${number} ${number === 1 ? one : many}`;
+    const found = [
+      count(summary.sourceGroups.length, "stream", "streams"),
+      count(summary.qualityOptions.length, "quality", "qualities"),
+      count(summary.subtitleOptions.length, "subtitle", "subtitles"),
+    ].join(", ");
+    const about = summary.sourceGroups
+      .find((group) => group.state === "selected")
+      ?.hints.filter((hint) => hint !== "selected")
+      .join(", ");
+    const picked = quality ? `Playing in ${quality}` : "Nothing picked yet";
+    return `${picked}. Found ${found}${about ? `. This one: ${about}` : ""}`;
   }
 
   const traceEvent = recentEvents.find(
@@ -724,7 +724,7 @@ function resolveProviderReason(
       subtitleCandidates !== null ? `${subtitleCandidates} subtitles` : null,
       traceEvent.message,
     ].filter(Boolean);
-    if (parts.length > 0) return parts.join(" · ");
+    if (parts.length > 0) return parts.join(", ");
   }
 
   if (timeline?.context?.status === "failed") {
@@ -738,16 +738,16 @@ function resolveProviderReason(
     const timelineProvider =
       (typeof timeline.providerId === "string" ? timeline.providerId : null) ?? provider;
     const attemptTimeline = formatProviderAttemptTimeline(timeline.context?.attemptTimeline);
-    if (attemptTimeline) return `${timelineProvider} · ${attemptTimeline}`;
-    return timeline.message || `${timelineProvider} · ${runtimeDetail}`;
+    if (attemptTimeline) return `${timelineProvider}, ${attemptTimeline}`;
+    return timeline.message || `${timelineProvider}, ${runtimeDetail}`;
   }
 
-  return runtimeDetail || `${provider} · no resolve traces yet`;
+  return runtimeDetail || `${provider}, nothing played yet`;
 }
 
 function resolveDiscordReason(presenceSnapshot: PresenceSnapshot | null | undefined): string {
-  if (!presenceSnapshot) return "Disabled or not used this session";
-  return presenceStatusDetail(presenceSnapshot.status, presenceSnapshot.detail, " · ");
+  if (!presenceSnapshot || presenceSnapshot.status === "disabled") return "Off";
+  return presenceStatusDetail(presenceSnapshot.status, presenceSnapshot.detail, ", ");
 }
 
 function resolveProviderAction(
@@ -765,17 +765,17 @@ function resolveDownloadReason(
     | null
     | undefined,
 ): string {
-  if (!summary) return "Queue status unavailable";
+  if (!summary) return "Not used yet";
   const failed = summary.failed ?? 0;
   const repairable = summary.repairable ?? 0;
-  if (failed > 0) return `${failed} download job${failed === 1 ? "" : "s"} failed`;
+  if (failed > 0) return `${failed} download${failed === 1 ? "" : "s"} failed`;
   // Distinct wording: the media is on disk and playable, only sidecars are
   // missing, so this is not the same news as a failed download.
   if (repairable > 0) {
-    return `${repairable} download${repairable === 1 ? "" : "s"} need${repairable === 1 ? "s" : ""} sidecar repair`;
+    return `${repairable} download${repairable === 1 ? "" : "s"} ${repairable === 1 ? "is" : "are"} missing subtitles or artwork`;
   }
-  if (summary.active > 0) return `${summary.active} active job${summary.active === 1 ? "" : "s"}`;
-  return "Queue idle";
+  if (summary.active > 0) return `${summary.active} in progress`;
+  return "Nothing in progress";
 }
 
 function resolveSubtitleReason(state: SessionState, event: DiagnosticEvent | undefined): string {
@@ -786,8 +786,8 @@ function resolveSubtitleReason(state: SessionState, event: DiagnosticEvent | und
     state.mode === "anime"
       ? state.animeLanguageProfile.subtitle
       : state.seriesLanguageProfile.subtitle;
-  if (subtitlePref === "none") return "disabled by preference";
-  if (!state.stream) return "not resolved yet";
+  if (subtitlePref === "none") return "turned off in Settings";
+  if (!state.stream) return "nothing is playing";
   if (state.stream.subtitle) return "attached";
   const label = describePlaybackSubtitleStatus(state.stream, subtitlePref);
   if (state.stream.subtitleList?.length)
@@ -799,7 +799,7 @@ function formatSubtitleReason(event: DiagnosticEvent | undefined): string {
   if (!event?.context) return "no subtitle attachment outcome yet";
   const outcome = typeof event.context.outcome === "string" ? event.context.outcome : "unknown";
   const delivery = typeof event.context.delivery === "string" ? event.context.delivery : "";
-  return [outcome, delivery].filter(Boolean).join(" · ");
+  return [outcome, delivery].filter(Boolean).join(", ");
 }
 
 function formatReleaseReason(
@@ -807,28 +807,28 @@ function formatReleaseReason(
   diagnostics: ReleaseProgressDiagnosticsSummary | null | undefined,
   recentReconciliation?: DiagnosticEvent,
 ): string {
-  if (!summary && !diagnostics) return "Cache summary unavailable";
+  if (!summary && !diagnostics) return "Not checked yet";
   const parts: string[] = [];
   if (summary && summary.episodeCount > 0) {
     parts.push(
-      `${summary.episodeCount} new episode${summary.episodeCount === 1 ? "" : "s"} across ${summary.titleCount} tracked title${summary.titleCount === 1 ? "" : "s"}`,
+      `${summary.episodeCount} new episode${summary.episodeCount === 1 ? "" : "s"} in ${summary.titleCount} title${summary.titleCount === 1 ? "" : "s"}`,
     );
   } else {
-    parts.push("no active new-episode projections");
+    parts.push("no new episodes");
   }
   if (diagnostics) {
-    parts.push(`${diagnostics.trackedCount} tracked in cache`);
-    if (diagnostics.dueNowCount > 0) parts.push(`${diagnostics.dueNowCount} due now`);
-    if (diagnostics.staleCount > 0) parts.push(`${diagnostics.staleCount} stale`);
+    parts.push(`${diagnostics.trackedCount} titles followed`);
+    if (diagnostics.dueNowCount > 0) parts.push(`${diagnostics.dueNowCount} due a check`);
+    if (diagnostics.staleCount > 0) parts.push(`${diagnostics.staleCount} not checked lately`);
     if (diagnostics.errorTitleCount > 0) {
-      parts.push(`${diagnostics.errorTitleCount} with errors`);
+      parts.push(`${diagnostics.errorTitleCount} could not be checked`);
     }
   }
   const context = recentReconciliation?.context;
   if (context && typeof context.fetchedCount === "number") {
-    parts.push(`${context.fetchedCount} refreshed`);
+    parts.push(`${context.fetchedCount} checked`);
   }
-  return parts.join(" · ");
+  return parts.join(", ");
 }
 
 function findActiveCorrelation(events: readonly DiagnosticEvent[]): DiagnosticsCorrelation {
@@ -859,7 +859,7 @@ function formatCorrelationSummary(correlation: DiagnosticsCorrelation): string {
     correlation.providerAttemptId ? `provider ${compactId(correlation.providerAttemptId)}` : null,
     correlation.traceId ? `trace ${compactId(correlation.traceId)}` : null,
   ].filter(Boolean);
-  return parts.length > 0 ? parts.join(" · ") : "no correlation IDs in recent events";
+  return parts.length > 0 ? parts.join(", ") : "no correlation IDs in recent events";
 }
 
 function compactId(value: string): string {
@@ -879,7 +879,7 @@ function formatProviderTimeline(event: DiagnosticEvent | undefined): string {
     typeof failureClass === "string" && failureClass !== "none" ? failureClass : null,
   ]
     .filter(Boolean)
-    .join(" · ");
+    .join(", ");
 }
 
 function formatProviderAttemptTimeline(value: unknown): string | null {
@@ -908,7 +908,7 @@ function formatSourceAttemptsFromTimeline(event: DiagnosticEvent | undefined): s
     : [];
   if (!attempts.length) return null;
   const formatted = attempts.slice(0, 5).map(formatProviderSourceAttempt).filter(Boolean);
-  return formatted.length > 0 ? formatted.join(" · ") : null;
+  return formatted.length > 0 ? formatted.join(", ") : null;
 }
 
 function formatProviderSourceAttempt(attempt: unknown): string | null {
@@ -924,7 +924,7 @@ function formatProviderSourceAttempt(attempt: unknown): string | null {
       ? String(record.failureClass)
       : null;
   const stage = typeof record.stage === "string" ? record.stage : null;
-  const label = [serverId ?? "source", stage].filter(Boolean).join(" · ");
+  const label = [serverId ?? "source", stage].filter(Boolean).join(", ");
   if (type === "source:failed") {
     return [label, "failed", failureClass].filter(Boolean).join(" ");
   }
@@ -949,7 +949,7 @@ function formatProviderAttempts(events: readonly DiagnosticEvent[]): string {
           : "";
       return `${provider} ${phase}${failure}`;
     });
-  return attempts.length > 0 ? attempts.join(" · ") : "no physical provider attempts yet";
+  return attempts.length > 0 ? attempts.join(", ") : "no physical provider attempts yet";
 }
 
 function findSlowestStartupStage(event: DiagnosticEvent | undefined): string {

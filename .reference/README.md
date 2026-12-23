@@ -20,8 +20,8 @@ release graph containing these paths.
 
 Visual authority for terminal surfaces. `.docs/design-system.md` routes to the
 specific board for a surface, and runtime source cites the locked ones directly —
-for example `apps/cli/src/app-shell/calendar-view.ts` names
-`.reference/design/cli/kunai-sakura-calendar-locked.html` as its design authority.
+for example `apps/cli/src/app-shell/stats-view.ts` names
+`.reference/design/cli/kunai-sakura-canonical.html` as its design authority.
 
 When implementation deliberately changes a contract, update the board in the same
 change set.

@@ -132,13 +132,13 @@ test("the playing screen names quality, source and language in plain words", () 
 });
 
 test.each([
-  ["subtitle selected", "on"],
-  ["subtitles off in mpv", "off"],
-  ["subtitles not found", "none found"],
-  ["subtitle lookup pending", "looking"],
+  ["subtitle selected", "On"],
+  ["subtitles off in mpv", "Off"],
+  ["subtitles not found", "None found"],
+  ["subtitle lookup pending", "Looking"],
   ["1 subtitle track available", "1 to pick from"],
-  ["hardsub en", "in the picture"],
-  ["subtitle playing · English", "English"],
+  ["hardsub en", "In the picture"],
+  ["subtitle playing · English", "subtitle playing · English"],
 ])("subtitles: %s is %s", (status, words) => {
   expect(compactPlaybackSubtitleStatus(status)).toBe(words);
 });

@@ -1,15 +1,14 @@
-import { Box, Text, useInput } from "ink";
-import { useMemo, useState } from "react";
+import { Box, useInput } from "ink";
+import { useMemo, useState, type ReactNode } from "react";
 
-import type { ResolvedAppCommand } from "./commands";
 import { helpSections, type HelpSection } from "./keybindings";
-import { plainModeEnabled, plainTabLabel } from "./plain-mode";
-import { CommandPalette } from "./shell-command-ui";
-import { ShellFooter } from "./shell-primitives";
-import { palette } from "./shell-theme";
-import type { FooterAction } from "./types";
+import { MouseTarget } from "./mouse/MouseRegions";
+import { plainModeEnabled } from "./plain-mode";
+import { measureColumns } from "./shell-text";
+import { StagePage, useStagePageSpace } from "./stage/stage-page";
+import { PRESS } from "./stage/stage-parts";
+import { STAGE_ROW_MAX, StageMore, StageRow } from "./stage/stage-row";
 
-const HELP_TABS_INTERNAL = helpSections().map((section) => section.group);
 const HELP_SECTION_BY_GROUP = new Map<string, HelpSection>(
   helpSections().map((section) => [section.group, section]),
 );
@@ -23,7 +22,7 @@ export function helpTabRows(tab: string): readonly { key: string; desc: string }
 }
 
 /** Ordered help tab groups captured once so render does not re-derive them. */
-export const HELP_TABS: readonly string[] = HELP_TABS_INTERNAL;
+export const HELP_TABS: readonly string[] = [...HELP_SECTION_BY_GROUP.keys()];
 
 /** Test seam over the same registry rows the live overlay renders. */
 export function buildHelpTabRows(tab: string): readonly { key: string; desc: string }[] {
@@ -32,25 +31,18 @@ export function buildHelpTabRows(tab: string): readonly { key: string; desc: str
 
 export function HelpShell({
   sections,
-  scopeLabel,
   commandMode,
-  commandInput,
-  commandCursor,
-  commands,
-  highlightedIndex,
-  footerActions,
+  hasCommands = true,
+  panel,
   onClose,
 }: {
   /** Scope-filtered help sections for the surface beneath the overlay. */
   sections: readonly HelpSection[];
-  /** Human label for the active scope, shown in the header (e.g. "playing"). */
-  scopeLabel: string;
   commandMode: boolean;
-  commandInput: string;
-  commandCursor: number;
-  commands: readonly ResolvedAppCommand[];
-  highlightedIndex: number;
-  footerActions: readonly FooterAction[];
+  /** `/` opens the command list from here. */
+  hasCommands?: boolean;
+  /** The command list, while it is open. */
+  panel?: ReactNode;
   onClose: () => void;
 }) {
   const tabs = sections.length > 0 ? sections.map((section) => section.group) : HELP_TABS;
@@ -58,119 +50,92 @@ export function HelpShell({
     () => new Map(sections.map((section) => [section.group, section])),
     [sections],
   );
-  const [activeTab, setActiveTab] = useState<string>(tabs[0] ?? "Global");
+  const [wantedTab, setWantedTab] = useState<string>(tabs[0] ?? "Everywhere");
+  const [scroll, setScroll] = useState(0);
   // Scope can change while the overlay is open (playback starts/ends); keep the
   // active tab valid instead of rendering an empty body.
-  const safeActiveTab = tabs.includes(activeTab) ? activeTab : (tabs[0] ?? "Global");
+  const tab = tabs.includes(wantedTab) ? wantedTab : (tabs[0] ?? "Everywhere");
+  const items = sectionByGroup.get(tab)?.items ?? [];
+
+  const space = useStagePageSpace(tabs.length > 1);
+  // Two columns while both have room to be read. A screen reader hears one.
+  const width = Math.min(space.width, STAGE_ROW_MAX + 32);
+  const keyColumns = Math.max(...items.map((item) => measureColumns(item.keys)), 1);
+  const longest = Math.max(...items.map((item) => measureColumns(item.label)), 1);
+  const half = Math.floor((width - 2) / 2);
+  const paired = !plainModeEnabled() && items.length > 6 && keyColumns + longest + 5 <= half;
+  const lines = paired ? Math.ceil(items.length / 2) : items.length;
+  const budget = lines > space.rows ? space.rows - 1 : space.rows;
+  const first = Math.max(0, Math.min(scroll, lines - budget));
+  const step = (direction: 1 | -1) =>
+    setScroll(Math.max(0, Math.min(Math.max(0, lines - budget), first + direction)));
+  const open = (next: string) => {
+    setWantedTab(next);
+    setScroll(0);
+  };
 
   useInput(
     (input, key) => {
-      if (commandMode) return;
       if (key.tab) {
-        setActiveTab((prev) => {
-          const idx = tabs.indexOf(prev);
-          const delta = key.shift ? -1 : 1;
-          const next = tabs[(idx + delta + tabs.length) % tabs.length];
-          return next ?? tabs[0] ?? prev;
-        });
+        const next = tabs[(tabs.indexOf(tab) + (key.shift ? -1 : 1) + tabs.length) % tabs.length];
+        if (next) open(next);
         return;
       }
-      if (input === "?") {
-        // The global `?` binding only fires "open help". When help is already
-        // at the top, the same key should close it. Bail to Esc-style close
-        // here so the user has a single, predictable toggle key.
-        onClose();
+      if (key.upArrow || key.downArrow) {
+        step(key.upArrow ? -1 : 1);
+        return;
       }
+      // The global `?` binding only opens help. At the top, the same key
+      // closes it, so there is one key to remember.
+      if (input === "?") onClose();
     },
     { isActive: !commandMode },
   );
 
-  const plain = plainModeEnabled();
-  const rows = (sectionByGroup.get(safeActiveTab)?.items ?? []).map((hint) => ({
-    key: hint.keys,
-    desc: hint.label,
-  }));
-  // Dense reference card: split the active section's rows into two balanced
-  // columns so a long surface (player/postPlayback) reads without scrolling.
-  // Plain mode keeps one column so a screen reader hears each binding in order.
-  const half = Math.ceil(rows.length / 2);
-  const leftRows = rows.slice(0, half);
-  const rightRows = rows.slice(half);
-  const keyColWidth = Math.max(8, ...rows.map((row) => row.key.length));
-  const renderColumn = (columnRows: typeof rows, side: "left" | "right") => (
-    <Box flexDirection="column" flexGrow={1} marginRight={side === "left" ? 2 : 0}>
-      {columnRows.map((row) => (
-        <Box key={row.key} flexDirection="row" marginBottom={0} flexWrap="nowrap">
-          <Text color={palette.accent}>{row.key.padEnd(keyColWidth)}</Text>
-          <Text color={palette.textDim}> {row.desc}</Text>
-        </Box>
-      ))}
-    </Box>
-  );
-  const renderPlainRows = (
-    <Box flexDirection="column" marginTop={1}>
-      {rows.map((row) => (
-        <Text key={row.key} color={palette.text}>
-          {`${row.key}  ${row.desc}`}
-        </Text>
+  const column = (from: number, columnWidth: number) => (
+    <Box flexDirection="column" width={columnWidth} flexShrink={0}>
+      {items.slice(from + first, Math.min(from + first + budget, from + lines)).map((item) => (
+        <StageRow
+          key={`${item.keys}:${item.label}`}
+          selected={false}
+          width={columnWidth}
+          label={item.keys}
+          detail={item.label}
+          labelColumns={keyColumns}
+        />
       ))}
     </Box>
   );
 
   return (
-    <Box flexDirection="column" flexGrow={1}>
-      <Box flexDirection="column" paddingX={1} marginTop={1}>
-        <Box flexDirection="row" flexWrap="nowrap">
-          <Text color={palette.accent} bold>
-            {plain ? "Help" : "❀ Help"}
-          </Text>
-          <Text color={palette.muted}>{plain ? `: ${scopeLabel}` : `  ·  ${scopeLabel}`}</Text>
-        </Box>
-        <Text color={palette.dim}>
-          {plain
-            ? "Tab or Shift+Tab cycles sections. Esc or ? closes"
-            : "Tab / Shift+Tab cycles sections · Esc or ? closes"}
-        </Text>
-        <Box flexDirection="row" marginTop={1} marginBottom={0} flexWrap="wrap">
-          {tabs.map((tab) => (
-            <Box key={tab} marginRight={3} flexDirection="column">
-              <Text color={safeActiveTab === tab ? palette.accent : palette.dim}>
-                {plainTabLabel(tab, safeActiveTab === tab, plain)}
-              </Text>
-              {!plain && safeActiveTab === tab ? (
-                <Text color={palette.accent}>{"─".repeat(tab.length)}</Text>
-              ) : null}
-            </Box>
-          ))}
-        </Box>
-        {plain ? (
-          renderPlainRows
-        ) : (
-          <Box flexDirection="row" marginTop={1}>
-            {renderColumn(leftRows, "left")}
-            {rightRows.length > 0 ? renderColumn(rightRows, "right") : null}
+    <StagePage
+      name="Help"
+      tabs={tabs.map((group) => ({ id: group, label: group }))}
+      tab={tab}
+      onTab={open}
+      space={space}
+      panel={panel}
+      keys={[
+        ...(tabs.length > 1 ? [{ key: "Tab", label: "next page", press: PRESS.tab }] : []),
+        ...(hasCommands ? [{ key: "/", label: "commands", press: PRESS.slash }] : []),
+        { key: "Esc", label: "back", press: PRESS.escape },
+      ]}
+    >
+      <MouseTarget
+        id="help:rows"
+        flexDirection="column"
+        onWheel={(direction) => step(direction === "up" ? -1 : 1)}
+      >
+        {paired ? (
+          <Box columnGap={2}>
+            {column(0, half)}
+            {column(lines, half)}
           </Box>
+        ) : (
+          column(0, Math.min(width, STAGE_ROW_MAX))
         )}
-      </Box>
-      {commandMode ? (
-        <CommandPalette
-          input={commandInput}
-          cursor={commandCursor}
-          commands={commands}
-          highlightedIndex={highlightedIndex}
-        />
-      ) : null}
-      <ShellFooter
-        taskLabel={
-          plain
-            ? "Tab or Shift+Tab cycles sections. Esc or ? closes"
-            : "Tab/Shift+Tab sections · Esc or ? closes"
-        }
-        actions={footerActions}
-        mode="detailed"
-        commandMode={commandMode}
-        companionHint
-      />
-    </Box>
+        <StageMore above={first} below={Math.max(0, lines - first - budget)} />
+      </MouseTarget>
+    </StagePage>
   );
 }

@@ -153,7 +153,7 @@ export async function acquireEpisodeStream(
   if (sourceAuthority.kind === "provider") {
     updatePlaybackFeedback(context, {
       detail: "Finding a stream",
-      note: "Esc cancel · returns to results",
+      note: "Esc goes back to the results",
     });
 
     const sourceRefreshAction = run.pendingSourceRefreshAction;
@@ -532,7 +532,7 @@ export async function acquireEpisodeStream(
       if (resolveAttempts.length > 0) {
         // Every provider the chain touched this cycle — successes,
         // failures, and aborted in-flight candidates — is marked tried
-        // so a later ⇧F walks forward instead of looping back.
+        // so a later Shift+F walks forward instead of looping back.
         stateManager.dispatch({
           type: "RECORD_FALLBACK_TRIED_PROVIDERS",
           providerIds: resolveAttempts.map((resolveAttempt) => resolveAttempt.providerId),

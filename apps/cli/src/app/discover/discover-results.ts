@@ -136,10 +136,10 @@ function applyResultEnrichment(
     ...result,
     metadataSource: [
       result.metadataSource,
-      enrichment.badges.map((badge) => badge.label).join(" · "),
+      enrichment.badges.map((badge) => badge.label).join(", "),
     ]
       .filter(Boolean)
-      .join(" · "),
+      .join(", "),
   };
 }
 

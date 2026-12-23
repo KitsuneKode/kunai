@@ -380,7 +380,7 @@
     {
       "id": "providers",
       "label": "Source Settings",
-      "aliases": ["providers", "provider-settings", "default-provider"],
+      "aliases": ["providers", "sources", "provider-settings", "default-provider"],
       "description": "Choose which sources Kunai tries, and in what order"
     },
     {
@@ -405,7 +405,7 @@
       "id": "notifications",
       "label": "Notifications",
       "aliases": ["notifications", "inbox", "alerts"],
-      "description": "New episodes, updates and unfinished queues"
+      "description": "New episodes and updates"
     },
     {
       "id": "toggle-mode",
@@ -525,7 +525,7 @@
       "id": "welcome",
       "label": "Watch the Intro",
       "aliases": ["welcome", "intro", "opening", "onboarding"],
-      "description": "Watch it again, and pick your colours"
+      "description": "Watch it again, and pick your colors"
     },
     {
       "id": "toggle-autoplay",
@@ -593,7 +593,7 @@
     {
       "id": "source",
       "label": "Streams",
-      "aliases": ["source", "sources", "mirror", "server", "servers", "tracks"],
+      "aliases": ["source", "mirror", "server", "servers", "tracks"],
       "description": "Pick another stream for this"
     },
     {
@@ -653,7 +653,7 @@
     {
       "id": "favorite",
       "label": "Favorite",
-      "aliases": ["favourite", "favorite", "unfavourite", "love"],
+      "aliases": ["favorite", "favourite", "unfavorite", "unfavourite", "love"],
       "description": "Add this title to favorites, or remove it"
     },
     {
@@ -773,7 +773,7 @@
     {
       "id": "favorites",
       "label": "Favorites",
-      "aliases": ["fav", "favs", "favorites"],
+      "aliases": ["favorites", "favourites", "fav", "favs"],
       "description": "Titles you marked as favorites"
     },
     {
@@ -784,21 +784,21 @@
     },
     {
       "id": "up-next",
-      "label": "Queue",
+      "label": "Up Next",
       "aliases": ["up-next", "upnext", "queue", "queue-playlist"],
       "description": "What plays next"
     },
     {
       "id": "playlist-add",
-      "label": "Add to Queue",
-      "aliases": ["playlist-add", "pl-add", "add-to-up-next", "queue-add", "add-to-queue"],
-      "description": "Play this after what is on now"
+      "label": "Add to Up Next",
+      "aliases": ["add-to-up-next", "playlist-add", "pl-add", "queue-add", "add-to-queue"],
+      "description": "Play this title after the ones already there"
     },
     {
       "id": "queue-season",
       "label": "Queue Rest of Season",
       "aliases": ["queue-season", "season-queue", "queue-rest-season"],
-      "description": "Add the rest of this season to the queue"
+      "description": "Add the rest of this season to Up Next"
     },
     {
       "id": "stats",
@@ -1170,16 +1170,16 @@
     {
       "id": "command-palette",
       "scope": "global",
-      "group": "Global",
+      "group": "Everywhere",
       "keys": "/",
-      "label": "Open command palette",
+      "label": "Open the list of commands",
       "tier": "core",
       "order": 10
     },
     {
       "id": "help",
       "scope": "global",
-      "group": "Global",
+      "group": "Everywhere",
       "keys": "?",
       "label": "Show this help",
       "tier": "core",
@@ -1188,9 +1188,9 @@
     {
       "id": "back",
       "scope": "global",
-      "group": "Global",
+      "group": "Everywhere",
       "keys": "Esc",
-      "label": "Back · close panel · clear filter",
+      "label": "Go back, or clear what you typed",
       "tier": "core",
       "order": 30
     },
@@ -1198,8 +1198,8 @@
       "id": "browse-mode",
       "scope": "browse",
       "group": "While browsing",
-      "keys": "Tab / ⇧Tab",
-      "label": "Cycle catalog mode forward (⇧Tab back): series / anime / YouTube",
+      "keys": "Tab, Shift+Tab",
+      "label": "Switch between series, anime and YouTube",
       "tier": "core",
       "order": 40
     },
@@ -1216,7 +1216,7 @@
       "id": "player-fallback",
       "scope": "player",
       "group": "In the player",
-      "keys": "⇧F",
+      "keys": "Shift+F",
       "label": "Try the next source",
       "tier": "core",
       "order": 60
@@ -1226,7 +1226,7 @@
       "scope": "player",
       "group": "In the player",
       "keys": "m",
-      "label": "Open title control menu",
+      "label": "Everything you can do with this title",
       "tier": "core",
       "order": 70
     },
@@ -1234,7 +1234,7 @@
       "id": "player-next",
       "scope": "player",
       "group": "In the player",
-      "keys": "n / N",
+      "keys": "n, Shift+N",
       "label": "Next episode",
       "tier": "core",
       "order": 80
@@ -1243,7 +1243,7 @@
       "id": "player-previous",
       "scope": "player",
       "group": "In the player",
-      "keys": "p / P",
+      "keys": "p, Shift+P",
       "label": "Previous episode",
       "tier": "core",
       "order": 90
@@ -1251,8 +1251,8 @@
     {
       "id": "quit",
       "scope": "global",
-      "group": "Global",
-      "keys": "⌃C",
+      "group": "Everywhere",
+      "keys": "Ctrl+C",
       "label": "Quit",
       "tier": "core",
       "order": 100
@@ -1261,7 +1261,7 @@
       "id": "browse-details",
       "scope": "browse",
       "group": "While browsing",
-      "keys": "→ / Space",
+      "keys": "→ or Space",
       "label": "Show title details",
       "tier": "surface",
       "order": 200
@@ -1306,7 +1306,7 @@
       "id": "browse-trending",
       "scope": "browse",
       "group": "While browsing",
-      "keys": "⌃T",
+      "keys": "Ctrl+T",
       "label": "Reload trending results",
       "tier": "surface",
       "order": 260
@@ -1315,8 +1315,8 @@
       "id": "browse-filter",
       "scope": "browse",
       "group": "While browsing",
-      "keys": "⌃F",
-      "label": "Narrow loaded results",
+      "keys": "Ctrl+F",
+      "label": "Filter these results",
       "tier": "surface",
       "order": 270
     },
@@ -1361,7 +1361,7 @@
       "scope": "player",
       "group": "In the player",
       "keys": "b",
-      "label": "Skip intro / recap / credits (when offered)",
+      "label": "Skip the intro, recap or credits",
       "tier": "surface",
       "order": 340
     },
@@ -1378,7 +1378,7 @@
       "id": "player-return-search",
       "scope": "player",
       "group": "In the player",
-      "keys": "⇧S",
+      "keys": "Shift+S",
       "label": "Return to search",
       "tier": "surface",
       "order": 350
@@ -1388,7 +1388,7 @@
       "scope": "player",
       "group": "In the player",
       "keys": "a",
-      "label": "Toggle autoplay",
+      "label": "Play the next episode by itself, or not",
       "tier": "surface",
       "order": 360
     },
@@ -1397,7 +1397,7 @@
       "scope": "player",
       "group": "In the player",
       "keys": "u",
-      "label": "Toggle autoskip",
+      "label": "Skip intros by itself, or not",
       "tier": "surface",
       "order": 370
     },
@@ -1423,7 +1423,7 @@
       "id": "player-quality",
       "scope": "player",
       "group": "In the player",
-      "keys": "k / K",
+      "keys": "k, Shift+K",
       "label": "Choose quality",
       "tier": "surface",
       "order": 400
@@ -1432,8 +1432,8 @@
       "id": "player-refresh",
       "scope": "player",
       "group": "In the player",
-      "keys": "⌃R",
-      "label": "Refresh the stream (same episode)",
+      "keys": "Ctrl+R",
+      "label": "Load the stream again",
       "tier": "surface",
       "order": 410
     },
@@ -1477,7 +1477,7 @@
       "id": "post-fallback",
       "scope": "postPlayback",
       "group": "After playback",
-      "keys": "⇧F",
+      "keys": "Shift+F",
       "label": "Try the next source",
       "tier": "surface",
       "order": 530
@@ -1505,7 +1505,7 @@
       "scope": "postPlayback",
       "group": "After playback",
       "keys": "m",
-      "label": "Open title control menu",
+      "label": "Everything you can do with this title",
       "tier": "surface",
       "order": 560
     },
@@ -1513,8 +1513,8 @@
       "id": "stats-tab",
       "scope": "stats",
       "group": "Stats",
-      "keys": "Tab / ⇧Tab",
-      "label": "Next / previous stats tab (Overview · Titles · Insights)",
+      "keys": "Tab, Shift+Tab",
+      "label": "Next or previous page",
       "tier": "surface",
       "order": 600
     },
@@ -1522,8 +1522,8 @@
       "id": "stats-range",
       "scope": "stats",
       "group": "Stats",
-      "keys": "r / ⇧R",
-      "label": "Cycle range forward / back (All time · Last 7d · Last 30d)",
+      "keys": "R, Shift+R",
+      "label": "All time, last 7 days or last 30 days",
       "tier": "surface",
       "order": 610
     },
@@ -1532,7 +1532,7 @@
       "scope": "stats",
       "group": "Stats",
       "keys": "←→",
-      "label": "Cycle media type forward / back (All · Anime · Series · Films · YouTube)",
+      "label": "Everything, anime, series, films or YouTube",
       "tier": "surface",
       "order": 620
     }

@@ -1,4 +1,5 @@
 import type { ShellAction } from "@/app-shell/types";
+import { seasonEpisodeCode } from "@/domain/media/spoken-episode";
 import type { PostPlayState } from "@/domain/playback/post-play-state";
 
 export type TitleControlSurface =
@@ -181,7 +182,7 @@ type ActionSpec = {
 const disabled = (reason: string) => ({ enabled: false, reason });
 const enabled = () => ({ enabled: true });
 
-/** `S1E2`, or `E2` in anime mode where seasons are not the unit users think in. */
+/** `S1 E2`, or `E2` in anime mode where seasons are not the unit users think in. */
 function episodeTag(
   ctx: TitleControlContext,
   season: number | undefined,
@@ -189,12 +190,12 @@ function episodeTag(
 ): string | undefined {
   if (episode === undefined) return undefined;
   if (ctx.isAnime || season === undefined) return `E${episode}`;
-  return `S${season}E${episode}`;
+  return seasonEpisodeCode(season, episode);
 }
 
 /** Appends the episode name when we know it, so rows read as content not coordinates. */
 function withEpisodeName(base: string, name: string | undefined): string {
-  return name ? `${base} · ${name}` : base;
+  return name ? `${base}, ${name}` : base;
 }
 
 const ACTION_SPECS: readonly ActionSpec[] = [

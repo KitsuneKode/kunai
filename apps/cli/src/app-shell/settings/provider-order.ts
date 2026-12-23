@@ -72,7 +72,12 @@ export function moveProviderInOrder(
   return next;
 }
 
-export function describeProviderOrder(order: readonly string[]): string {
-  if (order.length === 0) return "none";
-  return order.join(" → ");
+/** The first source by name, and how many wait behind it. */
+export function describeProviderOrder(
+  order: readonly string[],
+  nameOf: (id: string) => string = (id) => id,
+): string {
+  const [first, ...rest] = order;
+  if (!first) return "None";
+  return rest.length > 0 ? `${nameOf(first)}, then ${rest.length} more` : nameOf(first);
 }

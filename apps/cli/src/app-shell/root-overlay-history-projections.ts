@@ -8,22 +8,8 @@ import { historyContentType } from "@/services/continuation/history-progress";
 import { continueReleaseFromProjection } from "@/services/continuation/release-next-episode";
 import type { ReleaseProgressProjection } from "@/services/storage/storage-read-models";
 
-import type { KeyScope } from "./keybindings";
 import type { HistoryPickerOptionsContext } from "./panel-data";
 import type { RootHistorySelection } from "./root-history-bridge";
-
-/** Human-readable scope labels for the help overlay header. */
-export const HELP_SCOPE_LABELS = {
-  global: "global",
-  editing: "editing",
-  browse: "browse",
-  search: "search",
-  loading: "loading",
-  lists: "your lists",
-  player: "playing",
-  postPlayback: "post-play",
-  stats: "stats",
-} satisfies Record<KeyScope, string>;
 
 /** Prefer the span header at scrollIndex; otherwise the nearest header above. */
 export function findDiagnosticsSpanIdNearScroll(

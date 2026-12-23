@@ -32,6 +32,7 @@ import { chooseSearchResultTitle } from "@/app/search/browse-option-mappers";
 import type { Container } from "@/container";
 import { isTitleLevelContent } from "@/domain/media/content-kind";
 import { presentMedia } from "@/domain/media/media-presentation";
+import { seasonEpisodeCode } from "@/domain/media/spoken-episode";
 import { isPlaybackSessionActive } from "@/domain/session/SessionState";
 import { parsePlaybackTargetRef } from "@/domain/share/playback-target-ref";
 import type { EpisodeInfo as PlaybackEpisodeInfo, SearchResult, TitleInfo } from "@/domain/types";
@@ -136,29 +137,6 @@ export async function queueMoreOfflineTitleEpisodes(
   );
 }
 
-async function openStaticInfoShell({
-  title,
-  subtitle,
-  lines,
-}: {
-  title: string;
-  subtitle: string;
-  lines: readonly { label: string; detail?: string }[];
-}): Promise<void> {
-  await chooseFromListShell({
-    title,
-    subtitle,
-    options: [
-      ...lines.map((line, index) => ({
-        value: index,
-        label: line.label,
-        detail: line.detail,
-      })),
-      { value: -1, label: "Back" },
-    ],
-  });
-}
-
 async function openIssueUrl(
   container: Container,
   url = "https://github.com/kitsunekode/kunai/issues/new/choose",
@@ -174,13 +152,17 @@ async function openIssueUrl(
     type: "SET_PLAYBACK_FEEDBACK",
     note: formatExternalOpenFallbackNote(fallback),
   });
-  await openStaticInfoShell({
+  await chooseFromListShell<number>({
     title: "Could not open GitHub",
     subtitle: fallback.explanation,
-    lines: fallback.copyTargets.map((target, index) => ({
-      label: index === 0 ? "Issue URL (copy)" : "Diagnostics bundle (copy)",
-      detail: target,
-    })),
+    options: [
+      ...fallback.copyTargets.map((target, index) => ({
+        value: index,
+        label: index === 0 ? "Open this yourself" : "Your report is here",
+        detail: target,
+      })),
+      { value: -1, label: "Back" },
+    ],
   });
 }
 
@@ -247,7 +229,7 @@ const actionHandlers: Record<string, ActionHandler | undefined> = {
     c.stateManager.dispatch({ type: "OPEN_OVERLAY", overlay: { type: "notifications" } });
     return Promise.resolve("handled" as const);
   },
-  help: (c) => handleStaticOverlay(c, "help"),
+  help: (c) => openListScreen(c, { type: "help" }),
   // The interactive GuideShell lives on the root-overlay channel, so the
   // command resolves identically from pickers and post-play palettes too.
   guide: async (c) => {
@@ -258,7 +240,7 @@ const actionHandlers: Record<string, ActionHandler | undefined> = {
     await openDocsUrl(c);
     return "handled";
   },
-  about: (c) => handleStaticOverlay(c, "about"),
+  about: (c) => openListScreen(c, { type: "about" }),
   diagnostics: (c) => handleDiagnostics(c),
   settings: (c) => handleSettings(c),
   providers: (c) => handleProvidersHub(c),
@@ -366,22 +348,6 @@ export async function runShellWorkflowFromOverlay(
   return execute({ action, container });
 }
 
-const withOverlay = async <T>(
-  stateManager: import("@/domain/session/SessionStateManager").SessionStateManager,
-  overlay: import("@/domain/session/SessionState").OverlayState,
-  run: () => Promise<T>,
-): Promise<T> => {
-  stateManager.dispatch({ type: "OPEN_OVERLAY", overlay });
-  try {
-    return await run();
-  } finally {
-    const top = stateManager.getState().activeModals.at(-1);
-    if (top?.type === overlay.type) {
-      stateManager.dispatch({ type: "CLOSE_TOP_OVERLAY" });
-    }
-  }
-};
-
 /** A list plays what is picked by itself, on whatever screen is underneath. */
 async function openListScreen(
   container: Container,
@@ -419,79 +385,6 @@ async function handleLibraryOverlay(
   };
 }
 
-async function handleStaticOverlay(
-  container: Container,
-  type: "help" | "about",
-): Promise<"handled"> {
-  const { stateManager } = container;
-  const lines =
-    type === "help"
-      ? [
-          { label: "/ Command bar", detail: "Open global actions from anywhere in the shell." },
-          {
-            label: "Esc Clear or close",
-            detail: "Clear the current transient state first, then close the top overlay.",
-          },
-          {
-            label: "Enter Search or confirm",
-            detail: "Searches when the query changed, otherwise confirms the selected result.",
-          },
-          {
-            label: "↑↓ Navigate",
-            detail: "Move through visible results, episodes, and picker options.",
-          },
-          {
-            label: "Type to filter pickers",
-            detail: "Most lists narrow as you type.",
-          },
-          {
-            label: "Ctrl+W Delete previous word",
-            detail: "Supported in the browse input and picker filters.",
-          },
-          {
-            label: "Tab Switch destination mode",
-            detail: "Jump directly into the destination mode shown in the footer.",
-          },
-          { label: "Ctrl+T Trending", detail: "What is popular now." },
-          {
-            label: "Playback actions",
-            detail: "Replay, pick an episode or change source when a video ends.",
-          },
-          {
-            label: "Why commands are disabled",
-            detail:
-              "The footer and command palette show the reason instead of silently ignoring input.",
-          },
-        ]
-      : [
-          { label: "Version", detail: "v0.1.0" },
-          { label: "Runtime", detail: `Bun ${Bun.version}  ·  Node ${process.versions.node}` },
-          {
-            label: "Current mode",
-            detail: `${stateManager.getState().mode}  ·  Provider ${stateManager.getState().provider}`,
-          },
-          {
-            label: "Capabilities",
-            detail: container.capabilitySnapshot?.issues.length
-              ? `${container.capabilitySnapshot.issues.length} degraded checks`
-              : "all required available",
-          },
-          {
-            label: "Privacy",
-            detail: "Diagnostics stay local unless you explicitly export or share them.",
-          },
-        ];
-  await withOverlay(stateManager, { type }, () =>
-    openStaticInfoShell({
-      title: type === "help" ? "Help" : "About",
-      subtitle:
-        type === "help" ? "Global commands, editing, filtering, and playback navigation" : "Kunai",
-      lines,
-    }),
-  );
-  return "handled";
-}
-
 async function handleDiagnostics(container: Container): Promise<"handled"> {
   await openDiagnosticsOverlay(container, "diagnostics-command");
   return "handled";
@@ -512,24 +405,21 @@ async function handleClearCache(container: Container): Promise<"handled"> {
   const state = container.stateManager.getState();
   const title = state.currentTitle;
   const episode = state.currentEpisode;
-  const episodeCode =
-    title && episode
-      ? `S${String(episode.season).padStart(2, "0")}E${String(episode.episode).padStart(2, "0")}`
-      : null;
+  const episodeCode = title && episode ? seasonEpisodeCode(episode.season, episode.episode) : null;
 
-  const keptNote = "History and config were not touched.";
+  const keptNote = "Your history and settings are untouched.";
   const choice = await chooseFromListShell<
     "episode" | "title" | "streams" | "provider-memory" | "all" | false
   >({
-    title: "Clear cache?",
+    title: "Clear saved links?",
     subtitle: "Your history and settings are never touched.",
     options: [
       ...(title && episode
         ? [
             {
               value: "episode" as const,
-              label: `Purge episode stream cache${episodeCode ? `  ·  ${episodeCode}` : ""}`,
-              detail: `Forget this episode's saved links`,
+              label: "Only this episode",
+              detail: `${title.name}${episodeCode ? `, ${episodeCode}` : ""}`,
             },
           ]
         : []),
@@ -537,25 +427,25 @@ async function handleClearCache(container: Container): Promise<"handled"> {
         ? [
             {
               value: "title" as const,
-              label: `Purge title stream cache  ·  ${title.name}`,
-              detail: "Forget saved links for every episode of this title",
+              label: "Every episode of this title",
+              detail: title.name,
             },
           ]
         : []),
       {
         value: "streams",
-        label: "Clear entire stream cache",
-        detail: "Saved stream links only",
+        label: "Every saved link",
+        detail: "Kunai finds them again when you play",
       },
       {
         value: "provider-memory",
-        label: "Forget source failures…",
+        label: "Source failures",
         detail: "Try sources again that failed before",
       },
       {
         value: "all",
-        label: "Clear saved links and source failures",
-        detail: "Saved stream links, and which sources failed before",
+        label: "Both",
+        detail: "Every saved link, and which sources failed",
       },
       { value: false, label: "Cancel" },
     ],
@@ -629,10 +519,10 @@ async function handleClearCache(container: Container): Promise<"handled"> {
 async function handleClearHistory(container: Container): Promise<"handled"> {
   const confirm = await chooseFromListShell({
     title: "Clear watch history?",
-    subtitle: "This will remove all saved playback positions and progress.",
+    subtitle: "This deletes what you watched and where you stopped.",
     options: [
-      { value: true, label: "Yes, clear history" },
-      { value: false, label: "Cancel" },
+      { value: false, label: "Keep it" },
+      { value: true, label: "Clear my history" },
     ],
   });
   if (confirm) {
@@ -677,19 +567,19 @@ async function handleExportDiagnostics(container: Container): Promise<"handled">
 
 async function handleReportIssue(container: Container): Promise<"handled"> {
   const reportAction = await chooseFromListShell({
-    title: "Report an issue",
+    title: "Report a problem",
     subtitle:
-      "Preview-first: export a redacted diagnostics bundle, then open GitHub when you are ready.",
+      "A report helps someone find the problem. Kunai saves it on this computer with private details removed, and you decide whether to attach it.",
     options: [
       {
         value: "export-and-open" as const,
-        label: "Export diagnostics and open GitHub",
-        detail: "Writes a redacted local JSON bundle, then opens the issue chooser",
+        label: "Save a report and open GitHub",
+        detail: "Attach the file to your message there",
       },
       {
         value: "open-only" as const,
-        label: "Open GitHub only",
-        detail: "No files are written by this action",
+        label: "Just open GitHub",
+        detail: "Saves nothing",
       },
       { value: "cancel" as const, label: "Cancel" },
     ],
@@ -746,13 +636,13 @@ async function handleAnalyticsShow(container: Container): Promise<"handled"> {
   const payload = container.usageAnalytics.describePayload();
   const json = JSON.stringify(payload, null, 2);
   await chooseFromListShell({
-    title: "Analytics payload",
-    subtitle: "Exactly what would be sent. Never titles, searches, sources, links or folders.",
+    title: "What Kunai would send",
+    subtitle: "This, and nothing else. Never titles, searches, sources, links or folders.",
     options: [
       {
         value: "ok" as const,
         label: json,
-        detail: "Press Enter to close · change consent with /analytics",
+        detail: "Change your mind with /analytics",
       },
     ],
   });
@@ -763,31 +653,29 @@ async function handleAnalytics(container: Container): Promise<"handled"> {
   const status = container.usageAnalytics.getStatus();
   const payload = container.usageAnalytics.describePayload();
   const subtitle = [
-    `Status: ${status}`,
-    "Off by default · explicit opt-in · at most one ping per day.",
-    `Fields: ${Object.keys(payload).join(", ")} . Never titles, searches, sources, links or folders.`,
-    "The id is a monthly HMAC of a local id · `kunai analytics log` lists every ping sent.",
-    "Turning it off deletes the id · DO_NOT_TRACK=1 and CI=true block sends regardless.",
-  ].join("  ·  ");
+    status === "enabled" ? "This is on." : "This is off, and stays off unless you turn it on.",
+    `When it is on, Kunai sends at most one message a day: ${Object.keys(payload).join(", ")}. Never titles, searches, sources, links or folders.`,
+    "The id is scrambled and changes every month. `kunai analytics log` lists every message sent.",
+    "Turning it off deletes the id. DO_NOT_TRACK=1 and CI=true stop it too.",
+  ].join(" ");
 
   const choice = await chooseFromListShell({
-    title: "Analytics",
+    title: "Count me in?",
     subtitle,
     options: [
       {
         value: "show" as const,
-        label: "Show payload JSON",
-        detail: JSON.stringify(payload),
+        label: "Show me exactly what is sent",
       },
       {
         value: "enable" as const,
-        label: status === "enabled" ? "Analytics enabled" : "Turn on anonymous usage ping",
-        detail: `One ping / 24h · ${Object.keys(payload).join(" + ")} only`,
+        label: status === "enabled" ? "Leave it on" : "Turn it on",
+        detail: "It tells us how many people use Kunai",
       },
       {
         value: "disable" as const,
-        label: status === "disabled" ? "Keep it off" : "Turn it off",
-        detail: "No network calls · install id deleted from disk",
+        label: status === "enabled" ? "Turn it off" : "Leave it off",
+        detail: "Sends nothing",
       },
     ],
   });
@@ -818,7 +706,7 @@ async function handleAnalytics(container: Container): Promise<"handled"> {
     await container.usageAnalytics.setConsent("disabled");
     container.stateManager.dispatch({
       type: "SET_PLAYBACK_FEEDBACK",
-      note: "Analytics off. Install id deleted.",
+      note: "Analytics off. The id is deleted.",
     });
     return "handled";
   }
@@ -835,7 +723,8 @@ async function openUpdateShell(container: Container): Promise<void> {
     manifestMod.inspectInstallManifest(),
     container.updateService.checkForUpdate({ force: true }),
   ]);
-  const autoApply = container.config.getRaw().autoApplyBinaryUpdates;
+  const { autoApplyBinaryUpdates: autoApply, updateChecksEnabled: checksOn } =
+    container.config.getRaw();
   const channel =
     inspection.status === "loaded" ? (inspection.manifest?.method ?? "unknown") : "unknown";
   if (channel === "binary" && autoApply) await container.binaryAutoUpdater.runOnce({ force: true });
@@ -844,47 +733,46 @@ async function openUpdateShell(container: Container): Promise<void> {
     installerMod.getInstallDiagnostics(),
   ]);
   const diagText = diagnostics
-    .filter((d) => d.code !== "ok")
+    // What is fine, such as which file runs, is for `kunai doctor`.
+    .filter((d) => d.level !== "info" && d.code !== "ok")
     .map((d) => d.message)
-    .join(" · ");
+    .join(" ");
 
   const status = pending
-    ? `Kunai ${pending} is ready on disk. Restart to use it (running ${updateCheck.currentVersion}).`
+    ? `Kunai ${pending} is ready. Restart Kunai to use it.`
     : updateCheck.status === "update-available"
-      ? `Kunai ${updateCheck.latestVersion} is available. Current ${updateCheck.currentVersion}.`
+      ? `Kunai ${updateCheck.latestVersion} is out. You have ${updateCheck.currentVersion}.`
       : updateCheck.status === "up-to-date"
-        ? `Kunai is up to date (${updateCheck.currentVersion}).`
+        ? `You have the newest version, ${updateCheck.currentVersion}.`
         : updateCheck.status === "error"
-          ? `Update check failed: ${updateCheck.error ?? "unknown error"}`
-          : `Update checks are ${updateCheck.status}.`;
-  const subtitle = [status, updateCheck.guidance, diagText].filter(Boolean).join("  ·  ");
+          ? `Could not check for updates: ${updateCheck.error ?? "unknown error"}.`
+          : `Update checks are ${updateCheck.status === "disabled" ? "off" : updateCheck.status}.`;
+  const subtitle = [status, updateCheck.guidance, diagText].filter(Boolean).join(" ");
 
   const choice = await chooseFromListShell({
     title: "Update",
     subtitle,
     options: [
-      {
-        value: "snooze" as const,
-        label: "Snooze update checks for 7 days",
-        detail: "Mute automatic update notices temporarily",
-      },
+      ...(updateCheck.status === "update-available"
+        ? [{ value: "snooze" as const, label: "Remind me in a week" }]
+        : []),
       {
         value: "toggle-auto" as const,
-        label: autoApply ? "Disable background binary updates" : "Enable background binary updates",
+        label: autoApply ? "Stop installing updates by itself" : "Install updates by itself",
         detail: autoApply
-          ? "Stop downloading updates automatically (binary installs)"
-          : "Download binary updates in the background",
+          ? "Kunai will only tell you about them"
+          : "In the background, ready the next time you start Kunai",
       },
-      {
-        value: "disable" as const,
-        label: "Disable automatic update checks",
-        detail: "You can still run /update manually",
-      },
-      {
-        value: "enable" as const,
-        label: "Enable automatic update checks",
-        detail: "Check at startup using the configured cache interval",
-      },
+      checksOn
+        ? {
+            value: "disable" as const,
+            label: "Stop checking for updates",
+            detail: "/update still checks when you ask",
+          }
+        : {
+            value: "enable" as const,
+            label: "Check for updates when Kunai starts",
+          },
       { value: "back" as const, label: "Back" },
     ],
   });
@@ -911,7 +799,7 @@ export async function enqueueCurrentPlaybackDownload({
   if (!state.currentTitle || !state.currentEpisode) {
     container.stateManager.dispatch({
       type: "SET_PLAYBACK_FEEDBACK",
-      note: "Select a title first before downloading",
+      note: "Pick a title first, then download it.",
     });
     return false;
   }
@@ -920,7 +808,7 @@ export async function enqueueCurrentPlaybackDownload({
   if (!eligibility.allowed) {
     container.stateManager.dispatch({
       type: "SET_PLAYBACK_FEEDBACK",
-      note: `Download unavailable: ${eligibility.reason}`,
+      note: `Can't download this: ${eligibility.reason}`,
     });
     container.diagnosticsService.record(
       buildDownloadDiagnosticEvent({
@@ -1020,7 +908,7 @@ export async function enqueueCurrentPlaybackDownload({
       season: job.season,
       episode: job.episode,
     });
-    const successNote = `Download queued: ${job.titleName} · ${
+    const successNote = `Download queued: ${job.titleName}, ${
       queuedPresentation.positionLabel ?? queuedPresentation.kindLabel
     }`;
     container.stateManager.dispatch({
@@ -1285,9 +1173,7 @@ async function handleMarkWatched(container: Container): Promise<"handled"> {
     true,
   );
 
-  const episodeLabel = episode
-    ? ` S${String(episode.season).padStart(2, "0")}E${String(episode.episode).padStart(2, "0")}`
-    : "";
+  const episodeLabel = episode ? ` ${seasonEpisodeCode(episode.season, episode.episode)}` : "";
   container.stateManager.dispatch({
     type: "SET_PLAYBACK_FEEDBACK",
     note: `Marked "${title.name}${episodeLabel}" as watched.`,
@@ -1322,9 +1208,7 @@ async function handleMarkUnwatched(container: Container): Promise<"handled"> {
     false,
   );
 
-  const episodeLabel = episode
-    ? ` S${String(episode.season).padStart(2, "0")}E${String(episode.episode).padStart(2, "0")}`
-    : "";
+  const episodeLabel = episode ? ` ${seasonEpisodeCode(episode.season, episode.episode)}` : "";
   container.stateManager.dispatch({
     type: "SET_PLAYBACK_FEEDBACK",
     note: `Marked "${title.name}${episodeLabel}" as unwatched (resume position kept).`,
@@ -1386,12 +1270,11 @@ async function handleMarkUpToEpisode(container: Container): Promise<"handled"> {
   }
 
   const throughEpisode = await chooseFromListShell({
-    title: "Mark through episode",
-    subtitle: `${title.name} · Season ${currentEpisode.season}`,
+    title: "Watched up to",
+    subtitle: `${title.name}, season ${currentEpisode.season}`,
     options: seasonEpisodes.map((episode) => ({
       value: episode.episode,
-      label: `E${String(episode.episode).padStart(2, "0")}${episode.name ? ` · ${episode.name}` : ""}`,
-      detail: `Mark episodes 1–${episode.episode} as watched`,
+      label: episode.name ? `${episode.episode}  ${episode.name}` : `Episode ${episode.episode}`,
     })),
   });
   if (!throughEpisode) return "handled";
@@ -1411,7 +1294,7 @@ async function handleMarkUpToEpisode(container: Container): Promise<"handled"> {
 
   container.stateManager.dispatch({
     type: "SET_PLAYBACK_FEEDBACK",
-    note: `Marked ${count} episode(s) in season ${currentEpisode.season} through E${throughEpisode} as watched.`,
+    note: `Marked ${count} ${count === 1 ? "episode" : "episodes"} as watched, up to episode ${throughEpisode}.`,
   });
   return "handled";
 }

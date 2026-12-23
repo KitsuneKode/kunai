@@ -177,6 +177,17 @@ describe("resolveTmdbAuth", () => {
     expect(resolution.apiKey).toBeNull();
   });
 
+  test("uses the key from Settings when the environment says nothing", () => {
+    const resolution = resolveTmdbAuth({}, "typed-key");
+
+    expect(resolution.apiKey).toBe("typed-key");
+    expect(resolution.availability).toEqual({ available: true, apiKeySource: "settings" });
+  });
+
+  test("an unusable environment value is not hidden by the key from Settings", () => {
+    expect(resolveTmdbAuth({ KUNAI_TMDB_API_KEY: "" }, "typed-key").apiKey).toBeNull();
+  });
+
   test("availability carries no key value", () => {
     const { availability } = resolveTmdbAuth({ KUNAI_TMDB_API_KEY: "secret-key-value" });
 

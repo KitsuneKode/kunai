@@ -13,6 +13,7 @@ import { Box, type DOMElement, measureElement, Text } from "ink";
 import React, { useEffect, useRef } from "react";
 
 import { plainModeEnabled } from "../plain-mode";
+import { useRootContentSuspended } from "../RootContentSuspension";
 import { measureColumns, sanitizeTerminalText, truncateLine } from "../shell-text";
 import { palette } from "../shell-theme";
 import { sixelOverlayManager } from "../sixel-overlay";
@@ -20,6 +21,15 @@ import { parseHexColor, type Rgb } from "./stage-scrim";
 import { useStageState } from "./stage-store";
 
 const OVERLAY_ID = "stage-title";
+
+/** The title that has the large glyphs now. A page left under another gives them up. */
+let holder: symbol | null = null;
+
+function release(who: symbol): void {
+  if (holder !== who) return;
+  holder = null;
+  sixelOverlayManager.unregister(OVERLAY_ID);
+}
 
 export function supportsLargeTitles(): boolean {
   return !plainModeEnabled() && getProbedGraphicsSupport()?.textSizing === true;
@@ -72,28 +82,31 @@ export function StageTitle({
   const text = sanitizeTerminalText(title);
   const scale = titleScale(text, width, size);
   const { picture } = useStageState();
+  const covered = useRootContentSuspended();
+  const self = useRef(Symbol(OVERLAY_ID)).current;
   // One row is written too. Ink does not repaint a row it believes unchanged, so
   // a title that shrinks in place would vanish with the large glyphs it replaces.
-  const sequence = supportsLargeTitles()
-    ? largeTitleSequence({
-        title: scale > 1 ? text : truncateLine(text, width),
-        scale,
-        width,
-        color: parseHexColor(palette.text),
-        ground: picture ? null : parseHexColor(palette.bg),
-      })
-    : null;
+  const sequence =
+    supportsLargeTitles() && !covered
+      ? largeTitleSequence({
+          title: scale > 1 ? text : truncateLine(text, width),
+          scale,
+          width,
+          color: parseHexColor(palette.text),
+          ground: picture ? null : parseHexColor(palette.bg),
+        })
+      : null;
 
-  useEffect(() => () => sixelOverlayManager.unregister(OVERLAY_ID), []);
+  useEffect(() => () => release(self), [self]);
   useEffect(() => {
     if (ref.current) drawnScale.set(ref.current, scale);
-    if (!sequence || !ref.current) {
-      sixelOverlayManager.unregister(OVERLAY_ID);
+    const measure = () => (ref.current ? measureElement(ref.current) : null);
+    const rect = sequence ? measure() : null;
+    if (!sequence || !rect || rect.width <= 0 || rect.height <= 0) {
+      release(self);
       return;
     }
-    const measure = () => (ref.current ? measureElement(ref.current) : null);
-    const rect = measure();
-    if (!rect || rect.width <= 0 || rect.height <= 0) return;
+    holder = self;
     sixelOverlayManager.register(OVERLAY_ID, { rect, sixel: sequence, measure });
     // No dependency list: a sibling can move this row without changing its props.
   });

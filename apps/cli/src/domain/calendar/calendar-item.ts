@@ -49,7 +49,6 @@ export type CalendarItem = {
   readonly releaseStatus: CalendarReleaseStatus;
   readonly providerConfirmed: boolean;
   readonly reason: CalendarReleaseReason;
-  readonly dayKey: string | null;
   readonly poster?: string | null;
   readonly popularity?: number;
   readonly averageScore?: number;
@@ -63,13 +62,6 @@ export type CalendarItem = {
     readonly targetTitleId?: string;
     readonly season?: number;
     readonly episode?: number;
-  };
-  readonly display: {
-    readonly time: string | null;
-    readonly statusLabel: string;
-    readonly episodeCode: string;
-    readonly badge?: string;
-    readonly groupLabel: string;
   };
 };
 
@@ -94,9 +86,6 @@ export function buildCalendarItem(
   const providerConfirmed =
     releaseStatus !== "unknown" && Boolean(ctx.providerConfirmed) && Boolean(item.releaseAt);
   const reason = classifyReason({ contentKind, releaseStatus, releasedToday, providerConfirmed });
-  const episodeCode = formatEpisodeCode(item);
-  const time = formatTime(item);
-  const dayKey = formatDayKey(item.releaseAt);
 
   return {
     source: item.source,
@@ -111,7 +100,6 @@ export function buildCalendarItem(
     releaseStatus,
     providerConfirmed,
     reason,
-    dayKey,
     poster: item.posterPath ?? null,
     popularity: item.popularity,
     averageScore: item.averageScore,
@@ -119,13 +107,6 @@ export function buildCalendarItem(
     inWatchlist: ctx.inWatchlist,
     inHistory: ctx.inHistory,
     continuation: ctx.continuation,
-    display: {
-      time,
-      statusLabel: formatStatusLabel({ item, reason, releaseStatus, releasedToday, time }),
-      episodeCode,
-      badge: formatBadge({ item, ctx, episodeCode }),
-      groupLabel: formatGroupLabel(item.releaseAt, ctx.nowMs),
-    },
   };
 }
 
@@ -141,99 +122,6 @@ function classifyReason(input: {
   if (input.releasedToday) return "airing-today";
   if (input.releaseStatus === "upcoming") return "upcoming-episode";
   return "catalog-only";
-}
-
-function formatEpisodeCode(item: CalendarScheduleInput): string {
-  if (item.type === "movie") return "";
-  if (typeof item.season === "number" && typeof item.episode === "number") {
-    return `S${String(item.season).padStart(2, "0")}E${String(item.episode).padStart(2, "0")}`;
-  }
-  if (typeof item.episode === "number") return `E${String(item.episode).padStart(2, "0")}`;
-  return "";
-}
-
-const CALENDAR_TIME_FORMATTER = new Intl.DateTimeFormat(undefined, {
-  hour: "numeric",
-  minute: "2-digit",
-});
-const CALENDAR_WEEKDAY_FORMATTER = new Intl.DateTimeFormat(undefined, { weekday: "short" });
-const CALENDAR_DAY_FORMATTER = new Intl.DateTimeFormat(undefined, { day: "numeric" });
-const CALENDAR_SHORT_DATE_FORMATTER = new Intl.DateTimeFormat(undefined, {
-  month: "short",
-  day: "numeric",
-});
-
-function formatTime(item: CalendarScheduleInput): string | null {
-  if (!item.releaseAt || item.releasePrecision !== "timestamp") return null;
-  return CALENDAR_TIME_FORMATTER.format(new Date(item.releaseAt));
-}
-
-function formatStatusLabel(input: {
-  readonly item: CalendarScheduleInput;
-  readonly reason: CalendarReleaseReason;
-  readonly releaseStatus: CalendarReleaseStatus;
-  readonly releasedToday: boolean;
-  readonly time: string | null;
-}): string {
-  const { item, reason, releaseStatus, releasedToday, time } = input;
-  if (releaseStatus === "unknown" || !item.releaseAt) return "release unknown";
-  if (reason === "provider-confirmed") return "available";
-  if (reason === "movie-release") return `releases ${formatShortDate(item.releaseAt)}`;
-  if (releasedToday) {
-    return releaseStatus === "released"
-      ? time
-        ? `released today · ${time}`
-        : "new today"
-      : time
-        ? `airs today · ${time}`
-        : "airs today";
-  }
-  if (releaseStatus === "released") return "available";
-  return time
-    ? `airs ${formatShortDate(item.releaseAt)} · ${time}`
-    : `airs ${formatShortDate(item.releaseAt)}`;
-}
-
-function formatBadge(input: {
-  readonly item: CalendarScheduleInput;
-  readonly ctx: CalendarItemContext;
-  readonly episodeCode: string;
-}): string | undefined {
-  const { item, ctx, episodeCode } = input;
-  if (ctx.newEpisodeCount && ctx.newEpisodeCount > 0) return `${ctx.newEpisodeCount} new`;
-  if (ctx.inWatchlist) return "wl";
-  if (item.type !== "movie" && typeof item.episode === "number") {
-    return episodeCode || `E${item.episode}`;
-  }
-  return undefined;
-}
-
-function formatGroupLabel(releaseAt: string | null, nowMs: number): string {
-  if (!releaseAt) return "DATE TBA";
-  const release = new Date(releaseAt);
-  if (Number.isNaN(release.getTime())) return "DATE TBA";
-  const weekday = CALENDAR_WEEKDAY_FORMATTER.format(release).toUpperCase();
-  const day = CALENDAR_DAY_FORMATTER.format(release);
-  const base = `${weekday} ${day}`;
-  if (isSameLocalDay(releaseAt, nowMs)) return `${base} · Today`;
-  const tomorrow = new Date(nowMs);
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  if (isSameLocalDay(releaseAt, tomorrow.getTime())) return `${base} · Tomorrow`;
-  return base;
-}
-
-function formatShortDate(releaseAt: string): string {
-  return CALENDAR_SHORT_DATE_FORMATTER.format(new Date(releaseAt));
-}
-
-function formatDayKey(releaseAt: string | null): string | null {
-  if (!releaseAt) return null;
-  const release = new Date(releaseAt);
-  if (Number.isNaN(release.getTime())) return null;
-  const y = release.getFullYear();
-  const m = String(release.getMonth() + 1).padStart(2, "0");
-  const d = String(release.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
 }
 
 function isSameLocalDay(releaseAt: string | null, nowMs: number): boolean {

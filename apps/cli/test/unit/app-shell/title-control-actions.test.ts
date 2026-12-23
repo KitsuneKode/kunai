@@ -65,12 +65,12 @@ test("episode rows name their target instead of reading as bare verbs", () => {
   });
 
   const resume = actions.find((action) => action.id === "resume");
-  expect(resume?.label).toBe("Resume S1E1");
-  expect(resume?.detail).toBe("Continue from 0:37 · Sugarwood");
+  expect(resume?.label).toBe("Resume S1 E1");
+  expect(resume?.detail).toBe("Continue from 0:37, Sugarwood");
 
   const next = actions.find((action) => action.id === "next");
   expect(next?.label).toBe("Next episode  S1E2");
-  expect(next?.detail).toBe("Advance to the next released episode · Blue Cat");
+  expect(next?.detail).toBe("Advance to the next released episode, Blue Cat");
 });
 
 test("anime drops the season coordinate users do not think in", () => {

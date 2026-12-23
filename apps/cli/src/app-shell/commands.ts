@@ -4,6 +4,7 @@ import {
   COMMANDS,
   COMMAND_CONTEXTS,
   resolveCommandContext as resolveRegisteredCommandContext,
+  parseCommand,
   resolveCommands,
   type AppCommand,
   type AppCommandId,
@@ -14,6 +15,7 @@ import {
 export {
   COMMANDS,
   COMMAND_CONTEXTS,
+  parseCommand,
   resolveCommands,
   type AppCommand,
   type AppCommandId,

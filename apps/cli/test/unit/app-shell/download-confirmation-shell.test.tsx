@@ -55,7 +55,7 @@ async function activate(
 }
 
 describe("DownloadConfirmationContent", () => {
-  test("a movie reads as one movie with a quiet kind label and no S01E01", () => {
+  test("a movie reads as one movie with a quiet kind label and no episode number", () => {
     const handle = render(
       <DownloadConfirmationContent
         title={{ id: "tmdb:1", type: "movie", name: "Dune: Part Two" }}
@@ -70,18 +70,17 @@ describe("DownloadConfirmationContent", () => {
     try {
       const frame = stripAnsi(handle.lastFrame() ?? "");
       expect(frame).toContain("Dune: Part Two");
-      expect(frame).toContain("1 movie");
       expect(frame).toContain("Film");
-      expect(frame).not.toContain("S01E01");
+      expect(frame).not.toMatch(/S0?1 ?E0?1/);
       // Movies have no runway or cleanup controls.
-      expect(frame).not.toContain("Keep ready ahead");
-      expect(frame).not.toContain("After watching");
+      expect(frame).not.toContain("keep the next");
+      expect(frame).not.toContain("After you watch it");
     } finally {
       handle.unmount();
     }
   });
 
-  test("a series states its canonical position and item count", () => {
+  test("a series states its canonical position", () => {
     const handle = render(
       <DownloadConfirmationContent
         title={{ id: "tmdb:2", type: "series", name: "Severance" }}
@@ -96,9 +95,8 @@ describe("DownloadConfirmationContent", () => {
     try {
       const frame = stripAnsi(handle.lastFrame() ?? "");
       expect(frame).toContain("Severance");
-      expect(frame).toContain("1 episode");
-      expect(frame).toContain("S01E03");
-      expect(frame).toContain("Keep ready ahead");
+      expect(frame).toContain("S1 E3");
+      expect(frame).toContain("Download, and keep the next 2 ready");
     } finally {
       handle.unmount();
     }
@@ -113,7 +111,12 @@ describe("DownloadConfirmationContent", () => {
     let confirmed: DownloadConfirmationProfile | null = null;
     const handle = render(
       <DownloadConfirmationContent
-        title={{ id: "tmdb:2", type: "series", name: "Severance" }}
+        title={{
+          id: "tmdb:2",
+          type: "series",
+          name: "Severance",
+          posterUrl: "https://img.example/poster.jpg",
+        }}
         mediaKind="series"
         items={[{ kind: "episode", episode: { season: 1, episode: 3 } }]}
         initialProfile={PROFILE}
@@ -126,10 +129,10 @@ describe("DownloadConfirmationContent", () => {
     );
 
     try {
-      await activate(handle, "Quality:");
-      await activate(handle, "Audio:");
-      await activate(handle, "Poster:");
-      await activate(handle, "Queue download");
+      await activate(handle, "Quality");
+      await activate(handle, "Audio");
+      await activate(handle, "Save the poster");
+      await activate(handle, "Download");
 
       expect(confirmed).not.toBeNull();
       // Every earlier edit survived: child-local state was never reset.

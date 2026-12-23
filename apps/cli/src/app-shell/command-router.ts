@@ -1,7 +1,5 @@
-import { SEARCH_BROWSE_COMMAND_IDS } from "@/app-shell/search-browse-command-ids";
 import type { Container } from "@/container";
 import { resolveCatalogPosterUrl } from "@/domain/catalog/resolve-catalog-poster-url";
-import type { SessionState } from "@/domain/session/SessionState";
 import type { EpisodeInfo, TitleInfo } from "@/domain/types";
 
 import {
@@ -10,7 +8,6 @@ import {
   type AppCommandDispatchResult,
   type AppCommandSource,
 } from "./app-command-dispatcher";
-import { resolveCommandContext, resolveCommands, type ResolvedAppCommand } from "./commands";
 import { dispatchPaletteCommand } from "./dispatch-palette-command";
 import type { PaletteWorkflowPort } from "./palette-workflow-port";
 import type { ShellAction } from "./types";
@@ -21,30 +18,6 @@ export {
   type AppCommandDispatchResult,
   type AppCommandSource,
 };
-
-export type CommandPaletteSurface = "browse" | "playback" | "list" | "post-play";
-
-export function resolveCommandsForPaletteSurface(
-  state: SessionState,
-  surface: CommandPaletteSurface,
-): readonly ResolvedAppCommand[] {
-  switch (surface) {
-    case "browse":
-      return resolveCommands(state, SEARCH_BROWSE_COMMAND_IDS, {
-        hideExperimental: true,
-      });
-    case "playback":
-      return resolveCommandContext(state, "activePlayback");
-    case "post-play":
-      return resolveCommandContext(state, "postPlayback");
-    case "list":
-      return resolveCommandContext(state, "rootOverlay");
-    default:
-      return resolveCommands(state, SEARCH_BROWSE_COMMAND_IDS, {
-        hideExperimental: true,
-      });
-  }
-}
 
 type RoutedActionResult =
   | "handled"

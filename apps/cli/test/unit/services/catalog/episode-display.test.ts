@@ -9,7 +9,7 @@ import {
 describe("episode display", () => {
   test("treats punctuation-only TMDB names as placeholders", () => {
     expect(formatEpisodePickerLabel(1, ".", "Class begins in Itaewon.")).toBe(
-      "Episode 1  ·  Class begins in Itaewon.",
+      "Episode 1, Class begins in Itaewon.",
     );
   });
 
@@ -19,7 +19,7 @@ describe("episode display", () => {
         airDate: "2020-01-31",
         runtimeMinutes: 68,
       }),
-    ).toBe("Jan 31, 2020  ·  68 min");
+    ).toBe("Jan 31, 2020, 68 min");
   });
 
   test("drops placeholder synopsis from preview body", () => {

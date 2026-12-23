@@ -403,7 +403,7 @@ export const LoadingShell = React.memo(function LoadingShell({
       escapeAction={null}
       onFooterAction={(action) => {
         if (action.key === "Esc") return onCancel?.();
-        const shiftedFallback = action.key === "⇧F";
+        const shiftedFallback = action.key === "Shift+F";
         const effect = resolvePlaybackShellInput(
           shiftedFallback ? "F" : action.key,
           { shift: shiftedFallback },

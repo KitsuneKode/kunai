@@ -38,19 +38,19 @@ describe("toBrowseResultOption", () => {
         watched: "unwatched",
       },
       label: "Demon Slayer (2019)",
-      detail: "Series · A young swordsman joins the demon slayer corps.",
+      detail: "Series, A young swordsman joins the demon slayer corps.",
       previewTitle: "Demon Slayer",
       previewMeta: ["Series", "2019", "26 episodes", "8.5/10 TMDB"],
       previewBadge: undefined,
       previewFacts: [
         {
           label: "Watchlist",
-          detail: "Not saved · /bookmark to add",
+          detail: "Not saved. /bookmark adds it",
           tone: "neutral",
         },
         {
           label: "Favorite",
-          detail: "f to add",
+          detail: "f adds it",
           tone: "neutral",
         },
         {
@@ -65,8 +65,7 @@ describe("toBrowseResultOption", () => {
         },
         {
           label: "Audio and subtitles",
-          detail:
-            "audio availability unknown until resolve  ·  subtitle availability unknown until resolve",
+          detail: "Known once it starts",
           tone: "neutral",
         },
         {
@@ -116,18 +115,17 @@ describe("toBrowseResultOption", () => {
       previewTitle: "Demon Slayer",
       previewImageUrl: "https://img.example/demon.jpg",
       previewFacts: [
-        { label: "Watchlist", detail: "Not saved · /bookmark to add", tone: "neutral" },
-        { label: "Favorite", detail: "f to add", tone: "neutral" },
+        { label: "Watchlist", detail: "Not saved. /bookmark adds it", tone: "neutral" },
+        { label: "Favorite", detail: "f adds it", tone: "neutral" },
         { label: "Metadata source", detail: "AniList", tone: "success" },
         {
           label: "Title aliases",
-          detail: "provider: Kimetsu no Yaiba  ·  native: 鬼滅の刃",
+          detail: "provider: Kimetsu no Yaiba, native: 鬼滅の刃",
           tone: "success",
         },
         {
           label: "Audio and subtitles",
-          detail:
-            "audio availability unknown until resolve  ·  subtitle availability unknown until resolve",
+          detail: "Known once it starts",
           tone: "neutral",
         },
         {
@@ -157,7 +155,7 @@ describe("toBrowseResultOption", () => {
     expect(option.previewMeta).toContain("sub and dub, burned-in subs");
     expect(option.previewFacts?.find((fact) => fact.label === "Audio and subtitles")).toMatchObject(
       {
-        detail: "sub/dub audio available  ·  subtitles burned in, says the source",
+        detail: "sub and dub audio, subtitles are part of the picture",
         tone: "success",
       },
     );
@@ -176,19 +174,19 @@ describe("toBrowseResultOption", () => {
 
     const option = toBrowseResultOption(result, null, "provider", {
       badges: [
-        { label: "continue S02E07 · 30:00 (50%)", tone: "warning" },
+        { label: "stopped in S2 E7 at 30:00", tone: "warning" },
         { label: "downloaded", tone: "success" },
       ],
     });
 
-    expect(option.detail).toContain("continue S02E07 · 30:00 (50%)");
-    expect(option.previewMeta).toContain("continue S02E07 · 30:00 (50%)");
+    expect(option.detail).toContain("stopped in S2 E7 at 30:00");
+    expect(option.previewMeta).toContain("stopped in S2 E7 at 30:00");
     expect(option.previewMeta).toContain("downloaded");
     expect(option.previewFacts).toEqual(
       expect.arrayContaining([
         {
           label: "Local progress",
-          detail: "continue S02E07 · 30:00 (50%)",
+          detail: "stopped in S2 E7 at 30:00",
           tone: "warning",
         },
         {

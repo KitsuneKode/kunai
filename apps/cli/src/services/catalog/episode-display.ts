@@ -31,12 +31,12 @@ export function formatEpisodePickerLabel(
 ): string {
   if (!isPlaceholderEpisodeName(episodeNumber, name)) {
     const trimmed = name?.trim() ?? "";
-    return `Episode ${episodeNumber}  ·  ${trimmed}`;
+    return `Episode ${episodeNumber}, ${trimmed}`;
   }
 
   const synopsis = cleanEpisodeSynopsis(overview);
   if (synopsis) {
-    return `Episode ${episodeNumber}  ·  ${truncateAtWord(synopsis, 52)}`;
+    return `Episode ${episodeNumber}, ${truncateAtWord(synopsis, 52)}`;
   }
   return `Episode ${episodeNumber}`;
 }
@@ -56,7 +56,7 @@ export function formatEpisodePickerDetail(input: {
   if (synopsis && parts.length === 0) {
     parts.push(truncateAtWord(synopsis, 72));
   }
-  return parts.length > 0 ? parts.join("  ·  ") : undefined;
+  return parts.length > 0 ? parts.join(", ") : undefined;
 }
 
 export function formatEpisodePreviewSynopsis(overview: string | undefined): string | undefined {

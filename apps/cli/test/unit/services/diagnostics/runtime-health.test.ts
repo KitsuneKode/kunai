@@ -41,10 +41,10 @@ describe("runtime health diagnostics", () => {
 
     expect(health.network).toEqual({
       label: "Network",
-      detail: "2.4 MiB/s · 18.2s cache ahead · HLS active",
+      detail: "2.4 MiB/s, 18.2s cache ahead, playing",
       tone: "success",
     });
-    expect(health.provider.detail).toContain("vidking · resolved in 1.0s");
+    expect(health.provider.detail).toContain("vidking, resolved in 1.0s");
     expect(health.provider.tone).toBe("success");
   });
 
@@ -83,7 +83,7 @@ describe("runtime health diagnostics", () => {
 
     expect(health.provider).toEqual({
       label: "Provider",
-      detail: "rivestream · 2 streams · 3 subtitles",
+      detail: "rivestream, 2 streams, 3 subtitles",
       tone: "success",
     });
   });
@@ -109,7 +109,7 @@ describe("runtime health diagnostics", () => {
     expect(health.provider).toEqual({
       label: "Provider",
       detail:
-        "miruro · failed at provider-resolve after 1.2s · provider-unavailable · retryable · Miruro backend returned 503",
+        "miruro, failed at provider-resolve after 1.2s, provider-unavailable, retryable, Miruro backend returned 503",
       tone: "error",
     });
   });
@@ -131,7 +131,7 @@ describe("runtime health diagnostics", () => {
 
     expect(health.provider).toEqual({
       label: "Provider",
-      detail: "vidking · failed after 742ms · timeout · retryable · Provider timed out",
+      detail: "vidking, failed after 742ms, timeout, retryable, Provider timed out",
       tone: "error",
     });
   });
@@ -148,7 +148,7 @@ describe("runtime health diagnostics", () => {
       ],
     });
 
-    expect(health.network.detail).toBe("read idle for 8s · recover or switch source");
+    expect(health.network.detail).toBe("read idle for 8s, recover or switch source");
     expect(health.network.tone).toBe("error");
   });
 
@@ -168,7 +168,7 @@ describe("runtime health diagnostics", () => {
 
     expect(health.memory).toEqual({
       label: "Memory",
-      detail: "App 256.0 MiB · mpv 512.0 MiB · total 768.0 MiB · heap 80.0/128.0 MiB",
+      detail: "Kunai 256 MB, the player 512 MB, 768 MB together",
       tone: "success",
     });
   });
@@ -185,8 +185,8 @@ describe("runtime health diagnostics", () => {
       },
     });
 
-    expect(health.provider.detail).toContain("health:");
-    expect(health.provider.detail).toContain("down");
+    expect(health.provider.detail).toContain("Here:");
+    expect(health.provider.detail).toContain("not working");
     expect(health.provider.detail).toContain("/reset-provider-health");
     expect(health.provider.tone).toBe("error");
   });
@@ -203,7 +203,7 @@ describe("runtime health diagnostics", () => {
       },
     });
 
-    expect(health.provider.detail).toContain("degraded");
+    expect(health.provider.detail).toContain("unreliable");
     expect(health.provider.detail).toContain("/reset-provider-health");
     expect(health.provider.tone).toBe("warning");
   });

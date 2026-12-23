@@ -607,7 +607,7 @@ async function loadTmdbSurpriseList(
         posterPath,
         posterSource: posterPath ? "TMDB" : undefined,
         artwork: catalogBackdropArtwork(readString(record.backdrop_path)),
-        metadataSource: `TMDB surprise · ${sortBy.replace(".desc", "")}`,
+        metadataSource: `TMDB surprise, ${sortBy.replace(".desc", "")}`,
         rating: typeof record.vote_average === "number" ? record.vote_average : null,
         popularity: typeof record.popularity === "number" ? record.popularity : null,
       };
@@ -732,7 +732,7 @@ ${ANILIST_MEDIA_FIELDS}
 
   return media.map((entry) => ({
     ...anilistMediaToSearchResult(entry),
-    metadataSource: `AniList surprise · ${genre ?? "mixed"} · ${sort.toLowerCase().replace("_desc", "")}`,
+    metadataSource: `AniList surprise, ${genre ?? "mixed"}, ${sort.toLowerCase().replace("_desc", "")}`,
   }));
 }
 

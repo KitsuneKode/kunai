@@ -23,16 +23,13 @@ export type GuideEntry = {
 
 export type GuideSection = {
   readonly title: string;
-  readonly blurb: string;
   readonly entries: readonly GuideEntry[];
 };
 
 export const GUIDE_SECTIONS: readonly GuideSection[] = [
   {
     title: "Find something to watch",
-    blurb: "Search is the quickest. These are the other ways.",
     entries: [
-      { command: "search" },
       { command: "trending" },
       { command: "recommendation" },
       { command: "calendar" },
@@ -42,7 +39,6 @@ export const GUIDE_SECTIONS: readonly GuideSection[] = [
   },
   {
     title: "Pick up where you left off",
-    blurb: "What you started, queued, saved or downloaded.",
     entries: [
       { command: "continue" },
       { command: "history" },
@@ -55,7 +51,6 @@ export const GUIDE_SECTIONS: readonly GuideSection[] = [
   },
   {
     title: "While it's playing",
-    blurb: "These work while a video plays and just after it ends.",
     entries: [
       { command: "next" },
       { command: "previous" },
@@ -73,7 +68,6 @@ export const GUIDE_SECTIONS: readonly GuideSection[] = [
   },
   {
     title: "Keep track of it",
-    blurb: "Kunai fills in your history on its own.",
     entries: [
       { command: "mark-watched" },
       { command: "mark-season-watched" },
@@ -87,7 +81,6 @@ export const GUIDE_SECTIONS: readonly GuideSection[] = [
   },
   {
     title: "Make it yours",
-    blurb: "Sources, colors, and the fox.",
     entries: [
       { command: "settings" },
       { command: "providers" },
@@ -103,9 +96,8 @@ export const GUIDE_SECTIONS: readonly GuideSection[] = [
   },
   {
     title: "When something's off",
-    blurb: "Shortcuts, diagnostics, and the way out.",
     entries: [
-      { command: "help", note: "press ? anywhere for the keybinding card" },
+      { command: "help", note: "? opens it from anywhere" },
       { command: "diagnostics" },
       { command: "docs" },
       { command: "report-issue" },
@@ -151,11 +143,12 @@ export type GuideRow = {
   readonly enabled: boolean;
   readonly reason: string | undefined;
   readonly surface: GuideSurface;
+  /** Where the row works, said only when Enter cannot run it from here. */
+  readonly tag: string;
 };
 
 export type GuideSectionRows = {
   readonly title: string;
-  readonly blurb: string;
   readonly rows: readonly GuideRow[];
 };
 
@@ -167,18 +160,21 @@ export function buildGuideRows({
   commands,
   runnableHere,
   searchSurface,
+  searchOpen = false,
 }: {
   readonly commands: readonly ResolvedAppCommand[];
   readonly runnableHere: ReadonlySet<string>;
   readonly searchSurface: ReadonlySet<string>;
+  /** The search page is under the guide, so its commands run straight from here. */
+  readonly searchOpen?: boolean;
 }): readonly GuideSectionRows[] {
   const byId = new Map(commands.map((command) => [command.id, command]));
   return GUIDE_SECTIONS.map((section) => ({
     title: section.title,
-    blurb: section.blurb,
     rows: section.entries.flatMap((entry) => {
       const resolved = byId.get(entry.command);
       if (!resolved) return [];
+      const surface = guideSurfaceFor(entry.command, runnableHere, searchSurface);
       return [
         {
           command: entry.command,
@@ -187,7 +183,8 @@ export function buildGuideRows({
           note: entry.note,
           enabled: resolved.enabled,
           reason: resolved.reason,
-          surface: guideSurfaceFor(entry.command, runnableHere, searchSurface),
+          surface,
+          tag: surface === "search" && searchOpen ? "" : GUIDE_SURFACE_TAGS[surface],
         },
       ];
     }),
@@ -195,15 +192,15 @@ export function buildGuideRows({
 }
 
 export const GUIDE_SURFACE_TAGS = {
-  run: "enter runs",
-  search: "→ search screen",
-  playing: "→ while playing",
-  "post-play": "→ after watching",
+  run: "",
+  search: "When searching",
+  playing: "While playing",
+  "post-play": "After a video",
 } as const satisfies Record<GuideSurface, string>;
 
 /** Feedback note for Enter on a row whose command lives on another screen. */
 export const GUIDE_SURFACE_NOTE = {
-  search: "works on the search screen: press Esc, then try it",
-  playing: "runs while something is playing",
-  "post-play": "runs on the post-play screen",
+  search: "works when searching. Press Esc, then try it",
+  playing: "works while a video plays",
+  "post-play": "works after a video ends",
 } as const satisfies Record<Exclude<GuideSurface, "run">, string>;

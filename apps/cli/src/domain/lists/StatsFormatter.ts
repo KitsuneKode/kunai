@@ -120,20 +120,16 @@ export class StatsFormatter {
         const filled = Math.round(ratio * BAR_WIDTH);
         const bar = BAR_FULL.repeat(filled) + BAR_EMPTY.repeat(BAR_WIDTH - filled);
         const title = s.title.padEnd(titleWidth).slice(0, titleWidth);
-        const meta = `${s.episodeCount} ep · ${formatDuration(s.totalSeconds)}`;
+        const meta = `${s.episodeCount} ep, ${formatDuration(s.totalSeconds)}`;
         return `${title}  ${bar}  ${meta}`;
       })
       .join("\n");
   }
 
   formatSummaryLine(stats: WatchStats): string {
-    const parts: string[] = [];
-    if (stats.streakDays >= 2) {
-      parts.push(`🔥 ${stats.streakDays}d streak`);
-    }
-    parts.push(`${stats.totalEpisodes} episodes`);
-    parts.push(`${formatDuration(stats.totalSeconds)} watched`);
-    return parts.join(" · ");
+    const episodes = `${stats.totalEpisodes} ${stats.totalEpisodes === 1 ? "episode" : "episodes"}`;
+    const watched = `${episodes}, ${formatDuration(stats.totalSeconds)} watched`;
+    return stats.streakDays >= 2 ? `${watched}, ${stats.streakDays} days in a row` : watched;
   }
 
   formatWeeklyDigest(stats: WatchStats): string {

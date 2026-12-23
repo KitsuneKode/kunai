@@ -16,7 +16,7 @@ describe("dedupeEpisodeLabel", () => {
     expect(dedupeEpisodeLabel(7, "  Episode 7  ")).toBe("Episode 7");
   });
   test("keeps a real episode title", () => {
-    expect(dedupeEpisodeLabel(7, "The Reckoning")).toBe("Episode 7  ·  The Reckoning");
+    expect(dedupeEpisodeLabel(7, "The Reckoning")).toBe("Episode 7, The Reckoning");
   });
   test("falls back to 'Episode N' when no name is provided", () => {
     expect(dedupeEpisodeLabel(7, undefined)).toBe("Episode 7");

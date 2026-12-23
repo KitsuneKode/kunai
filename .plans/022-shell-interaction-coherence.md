@@ -96,12 +96,6 @@ Three async paths have **no rejection handler at all**:
 `"loading" | "empty" | "error" | "success"`, render the existing `StateBlock` error
 variant, and attach `.catch` handlers that feed the error state instead of dropping.
 
-**Related, same pass:** the calendar error state renders an action row
-`{ label: "Refresh schedule", shortcut: "r" }` (`calendar-ui.model.ts:525-534`) and
-**`r` has no handler on that surface** — `rg -n 'retry-calendar' apps/cli/src` returns
-no consumer. Either bind it or drop the row. An error state advertising a recovery
-path it does not implement is worse than one with no actions.
-
 Also: most mutations are silent. Up Next `J K g G x c C` all mutate and return with no
 status; notifications `A`/`r`/archive are silent while `d` sets one — the same surface
 is inconsistent with itself. `browse-shell.tsx:807` already has

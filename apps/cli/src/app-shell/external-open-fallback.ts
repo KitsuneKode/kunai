@@ -65,7 +65,7 @@ export function formatExternalOpenFallbackNote(fallback: ExternalOpenFallback): 
   const copies =
     fallback.copyTargets.length === 1
       ? `Copy: ${fallback.copyTargets[0]}`
-      : fallback.copyTargets.map((target, index) => `Copy ${index + 1}: ${target}`).join(" · ");
+      : fallback.copyTargets.map((target, index) => `Copy ${index + 1}: ${target}`).join(", ");
   return `${fallback.summary}. ${copies}. ${fallback.explanation}`;
 }
 

@@ -41,7 +41,7 @@ test("describeProviderRelay summarizes effective routing", () => {
       ...baseConfig,
       providerRelay: { ...baseConfig.providerRelay, baseUrl: "", enabled: true },
     }),
-  ).toBe("on · no url");
+  ).toBe("on, no address yet");
   expect(
     describeProviderRelay({
       ...baseConfig,
@@ -70,7 +70,7 @@ test("describeProviderRelayProviders counts direct overrides", () => {
     },
   };
   expect(describeProviderRelayProviders(config)).toBe(
-    `${RELAY_CAPABLE_PROVIDER_OPTIONS.length - 2} on · 2 direct`,
+    `${RELAY_CAPABLE_PROVIDER_OPTIONS.length - 2} on, 2 direct`,
   );
 });
 

@@ -4,6 +4,6 @@ export { isLocalPlaybackStream } from "@/domain/playback/local-playback-stream";
 
 export function formatLocalPlaybackSourceLine(stream: StreamInfo): string {
   const title = stream.title?.trim();
-  if (title) return `↓ Offline · ${title}`;
-  return "↓ Offline · downloaded copy";
+  if (title) return `Downloaded, ${title}`;
+  return "Downloaded copy";
 }

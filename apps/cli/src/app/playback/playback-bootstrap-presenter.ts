@@ -180,5 +180,5 @@ export function formatBootstrapInventorySummary(
     result.subtitles.length > 0
       ? `${result.subtitles.length} sub${result.subtitles.length === 1 ? "" : "s"}`
       : "no subs";
-  return `${sourceLabel} · ${qualityPart} · ${subPart}`;
+  return `${sourceLabel}, ${qualityPart}, ${subPart}`;
 }

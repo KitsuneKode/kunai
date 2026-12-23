@@ -280,7 +280,7 @@ describe("buildDependencyRows", () => {
     const row = rows.find((candidate) => candidate.id === "mpv-hwaccel");
     expect(row).toMatchObject({ state: "ok", fix: null });
     expect(row?.detail).toContain("auto-safe ok (nvdec-copy)");
-    expect(row?.detail).toContain("cached");
+    expect(row?.detail).toContain("checked earlier");
 
     const missing = buildDependencyRows({
       ...base,
@@ -328,7 +328,7 @@ describe("buildDependencyRows", () => {
 
     const notProbed = rowsFor("not-probed");
     expect(notProbed?.state).toBe("ok");
-    expect(notProbed?.detail).toBe("not probed · unused by mpv-hwdec=mpv-default");
+    expect(notProbed?.detail).toBe("not checked, unused by mpv-hwdec=mpv-default");
     expect(notProbed?.detail).not.toContain("[r]");
   });
 
@@ -340,7 +340,7 @@ describe("buildDependencyRows", () => {
       mpvHwdecMode: "auto",
       mpvHardwareAccel: emptyMpvHardwareAccelProbe("not-probed"),
     }).find((candidate) => candidate.id === "mpv-hwaccel");
-    expect(row?.detail).toBe("not probed yet · [r] recheck probes");
+    expect(row?.detail).toBe("not checked yet, r checks again");
   });
 
   test("mpv degrades rather than blocks", async () => {

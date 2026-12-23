@@ -39,7 +39,7 @@ export async function runPlaybackSession(input: RunPlaybackSessionInput): Promis
 
   input.hooks.onFeedback({
     detail: "Opened externally",
-    note: `${result.handoff.player} via ${result.handoff.launcher} · progress is not tracked`,
+    note: `Playing in ${result.handoff.player}. Kunai cannot save your place there`,
   });
   return result;
 }

@@ -2,7 +2,7 @@
 
 export function formatReadyForYouNowMeta(episodeCount: number, titleCount: number): string {
   const episodes = episodeCount === 1 ? "1 new episode" : `${episodeCount} new episodes`;
-  const shows = titleCount > 0 ? ` · ${titleCount} ${titleCount === 1 ? "show" : "shows"}` : "";
+  const shows = titleCount > 0 ? ` from ${titleCount} ${titleCount === 1 ? "show" : "shows"}` : "";
   return `${episodes}${shows}`;
 }
 
@@ -45,12 +45,3 @@ export function formatNewSinceVisitLine(
   const episodes = episodeCount === 1 ? "1 new episode" : `${episodeCount} new episodes`;
   return `${episodes} ${formatSinceVisitDayLabel(sinceMs, nowMs)}`;
 }
-
-export const RETURN_LOOP_HISTORY_SUBTITLE = "Resume first, then picks ready for you now.";
-
-export const RETURN_LOOP_HISTORY_NEW_SECTION = "Ready for you now";
-
-export const RETURN_LOOP_HISTORY_NEW_EMPTY = "You're caught up on the shows you follow.";
-
-export const RETURN_LOOP_CALENDAR_EMPTY_TAIL =
-  "Tracked releases ready for you now appear under For you when they drop.";

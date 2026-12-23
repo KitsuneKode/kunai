@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-23"
+lastReviewed: "2026-12-23T07:38:27Z"
 ---
 
 # Playlists
@@ -33,7 +33,7 @@ They do not store playback progress internally. Progress is projected from watch
 you have not finished and lines the rest up behind it, in order; the row says
 how far you are. `→` offers playing from the start, shuffling, adding it to Up
 Next, renaming, saving to a file and deleting. "See what is in it" opens the
-titles, where Enter plays from that point, `⇧↑`/`⇧↓` or a drag moves a title and
+titles, where Enter plays from that point, `Shift+↑`/`Shift+↓` or a drag moves a title and
 `Del` removes it. Moving, removing and deleting are undone with `Ctrl+Z`.
 
 Playing a playlist never edits it: it copies the titles into Up Next.

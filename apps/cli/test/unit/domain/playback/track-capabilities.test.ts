@@ -100,7 +100,7 @@ describe("buildTrackCapabilities", () => {
       }),
     );
     const current = groups[0]?.rows[0];
-    expect(current?.detail).toBe("selected · host youtube.com");
+    expect(current?.detail).toBe("selected, host youtube.com");
     const failed = annotateCurrentTrackFailure(groups, "Playback failed on this stream.")[0]
       ?.rows[0];
     expect(failed).toMatchObject({ selected: true, risk: "failed", enabled: false });
@@ -160,7 +160,7 @@ describe("buildTrackCapabilities", () => {
 
     expect(source?.rows[0]).toMatchObject({
       label: "Chopper",
-      detail: "Hindi · dub · Fresh resolve required · HindiCast",
+      detail: "Hindi, dub, Fresh resolve required, HindiCast",
     });
   });
 

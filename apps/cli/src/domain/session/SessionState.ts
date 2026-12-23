@@ -207,7 +207,7 @@ export interface SessionState {
   readonly resolveRetryCount: number;
   /**
    * Providers already attempted in the current episode's resolve/fallback
-   * cycle. The footer's ⇧F availability and the fallback target picker both
+   * cycle. The footer's Shift+F availability and the fallback target picker both
    * exclude these, so repeated presses walk the list instead of ping-ponging
    * between the first two providers. Reset on episode selection.
    */

@@ -16,9 +16,9 @@ describe("footerKeySequence", () => {
     expect(footerKeySequence("↵")).toBe("\r");
     expect(footerKeySequence("esc")).toBe("\x1b");
     expect(footerKeySequence("r")).toBe("r");
-    expect(footerKeySequence("⇧F")).toBe("F");
+    expect(footerKeySequence("Shift+F")).toBe("F");
     expect(footerKeySequence("ctrl+a")).toBe("\x01");
-    expect(footerKeySequence("n / N")).toBe("n");
+    expect(footerKeySequence("n, Shift+N")).toBe("n");
     expect(footerKeySequence("↓")).toBe("\x1b[B");
   });
 

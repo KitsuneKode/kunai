@@ -3,7 +3,7 @@ import {
   plainModeEnvOverridden,
   terminalRequiresPlainMode,
 } from "@/app-shell/plain-mode";
-import type { KitsuneConfig } from "@/services/persistence/ConfigService";
+import { stripCurrentLabel } from "@/domain/current-label";
 
 import { isSettingVisible } from "./gates";
 import { firstSelectableRowIndex } from "./navigation";
@@ -16,9 +16,7 @@ import type {
   SettingsRegistryContext,
 } from "./types";
 
-const TAB_HINT_RESERVE = 20;
-const TAB_SEGMENT_GAP = 2;
-const TAB_ACTIVE_PADDING = 2;
+const TAB_GAP = 4;
 
 const LEGACY_SECTION_TARGETS = new Map<string, string>([
   ["section:appearance", "theme"],
@@ -38,31 +36,21 @@ const LEGACY_SECTION_TARGETS = new Map<string, string>([
   ["section:analytics", "subheading:analytics"],
 ]);
 
-function envBadgeFor(def: SettingRowDef): string | undefined {
-  if (
-    (def.kind === "text" || def.kind === "boolean") &&
-    def.envOverride &&
-    process.env[def.envOverride]?.trim()
-  ) {
-    return "env";
-  }
-  return undefined;
-}
-
 function disabledReasonFor(def: SettingRowDef): string | undefined {
   if (def.id === "plainMode" && terminalRequiresPlainMode()) {
-    return "The terminal requires plain output for this session.";
+    return "This terminal only shows plain text.";
   }
   if (def.kind === "text" && def.envOverride && process.env[def.envOverride]?.trim()) {
-    return `Unset ${def.envOverride} to edit this value in config`;
+    return `${def.envOverride} sets this. Unset it to change it here.`;
   }
   if (def.kind === "boolean" && def.envOverride && process.env[def.envOverride]?.trim()) {
-    return `Unset ${def.envOverride} to change this.`;
+    return `${def.envOverride} sets this. Unset it to change it here.`;
   }
   return undefined;
 }
 
-function valueSummaryFor(def: SettingRowDef, config: KitsuneConfig): string {
+function valueSummaryFor(def: SettingRowDef, ctx: SettingsRegistryContext): string {
+  const { config } = ctx;
   switch (def.kind) {
     case "section":
     case "subheading":
@@ -79,21 +67,25 @@ function valueSummaryFor(def: SettingRowDef, config: KitsuneConfig): string {
     case "text": {
       if (def.summarize) return def.summarize(config);
       const raw = def.read(config);
-      if (def.sensitive) return raw ? "configured" : "not set";
-      if (!raw.trim()) return "not set";
+      if (def.sensitive) return raw ? "Set" : "Not set";
+      if (!raw.trim()) return "Not set";
       if (def.id === "providerRelayBaseUrl") {
         try {
           return new URL(raw).host;
         } catch {
-          return "configured";
+          return "Set";
         }
       }
       return raw.length > 32 ? `${raw.slice(0, 29)}…` : raw;
     }
     case "submenu":
       return def.summarize(config);
-    case "reorder":
-      return describeProviderOrder(def.resolveOrder(config));
+    case "reorder": {
+      const names = new Map(
+        def.providerOptions(ctx).map((option) => [option.value, stripCurrentLabel(option.label)]),
+      );
+      return describeProviderOrder(def.resolveOrder(config), (id) => names.get(id) ?? id);
+    }
     case "status":
       return "";
     case "action":
@@ -103,41 +95,13 @@ function valueSummaryFor(def: SettingRowDef, config: KitsuneConfig): string {
   }
 }
 
-function labelFor(def: SettingRowDef, _config: KitsuneConfig): string {
-  if (
-    def.kind === "section" ||
-    def.kind === "subheading" ||
-    def.kind === "status" ||
-    def.kind === "action"
-  ) {
-    return def.label;
-  }
-  if (
-    def.kind === "boolean" ||
-    def.kind === "text" ||
-    def.kind === "reorder" ||
-    (def.kind === "enum" && def.presentation === "segment")
-  ) {
-    return def.label;
-  }
-  const summary = valueSummaryFor(def, _config);
-  if (!summary) return def.label;
-  return `${def.label}  ·  ${summary}`;
-}
-
-function buildRow(def: SettingRowDef, config: KitsuneConfig): BuiltSettingsRow {
+function buildRow(def: SettingRowDef, ctx: SettingsRegistryContext): BuiltSettingsRow {
   return {
     def,
-    label: labelFor(def, config),
     detail: def.detail,
-    valueSummary: valueSummaryFor(def, config),
+    valueSummary: valueSummaryFor(def, ctx),
     disabledReason: disabledReasonFor(def),
-    envBadge: envBadgeFor(def),
   };
-}
-
-export function buildSettingsSummary(config: KitsuneConfig): string {
-  return `${config.defaultMode} default  ·  discover ${config.discoverMode}  ·  series ${config.provider}  ·  anime ${config.animeProvider}`;
 }
 
 export function listSettingsSectionLabels(ctx: SettingsRegistryContext): readonly string[] {
@@ -146,29 +110,17 @@ export function listSettingsSectionLabels(ctx: SettingsRegistryContext): readonl
     .map((row) => row.label);
 }
 
-function tabStripRequiredWidth(labels: readonly string[]): number {
-  if (labels.length === 0) return 0;
-  return (
-    labels.reduce((sum, label) => sum + label.length, 0) +
-    (labels.length - 1) * TAB_SEGMENT_GAP +
-    TAB_ACTIVE_PADDING
-  );
-}
-
 export function listSettingsTabLabels(
   ctx: SettingsRegistryContext,
   maxWidth: number,
-  hasHint: boolean,
 ): readonly string[] {
   const sections = buildSettingsRegistry(ctx).filter(
     (row): row is Extract<SettingRowDef, { kind: "section" }> =>
       isSettingVisible(row, ctx) && row.kind === "section",
   );
   const full = sections.map((section) => section.label);
-  const tabBudget = maxWidth - (hasHint ? TAB_HINT_RESERVE : 0);
-  if (tabBudget >= tabStripRequiredWidth(full)) {
-    return full;
-  }
+  const needed = full.join("").length + (full.length - 1) * TAB_GAP;
+  if (needed <= maxWidth) return full;
   return sections.map((section) => section.tabLabel ?? section.label);
 }
 
@@ -265,7 +217,7 @@ export function buildSettingsPage(
       const haystack = `${def.id} ${def.label} ${def.detail ?? ""}`.toLowerCase();
       if (!haystack.includes(search)) continue;
     }
-    const built = buildRow(def, ctx.config);
+    const built = buildRow(def, ctx);
     rows.push(built);
     if (def.kind !== "section" && def.kind !== "subheading") {
       rowById.set(def.id, built);
@@ -296,8 +248,6 @@ export function buildSettingsPage(
       withSections.push(row);
     }
     return {
-      title: "Settings",
-      subtitle: buildSettingsSummary(ctx.config),
       rows: withSections,
       rowById,
       defById,
@@ -308,8 +258,6 @@ export function buildSettingsPage(
   const sectionRows = sliceRowsForSection(rows, sectionIndex);
 
   return {
-    title: "Settings",
-    subtitle: buildSettingsSummary(ctx.config),
     rows: sectionRows,
     rowById,
     defById,

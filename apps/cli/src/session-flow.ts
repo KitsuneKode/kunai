@@ -161,7 +161,7 @@ export async function chooseMovieStartingPoint(opts: {
   const resumeAt = formatTimestamp(history.positionSeconds);
   const picked = await openListShell<MovieStartingChoice>({
     title: "Resume or restart?",
-    subtitle: `${history.title} · you stopped at ${resumeAt}`,
+    subtitle: `${history.title}, you stopped at ${resumeAt}`,
     actionContext: createPickerActionContext(
       opts.container,
       "Choose movie starting point",
@@ -416,7 +416,7 @@ export async function chooseStartingEpisode(opts: SelectionOpts): Promise<Episod
     const entry = seasonEpisodeCache.get(season)?.find((row) => row.number === episode);
     if (!entry) return undefined;
     const label = formatEpisodePickerLabel(entry.number, entry.name, entry.overview);
-    const prefix = `Episode ${entry.number}  ·  `;
+    const prefix = `Episode ${entry.number}, `;
     if (!label.startsWith(prefix)) return undefined;
     return label.slice(prefix.length).trim() || undefined;
   };
@@ -436,7 +436,7 @@ export async function chooseStartingEpisode(opts: SelectionOpts): Promise<Episod
     ? cachedEpisodeName(nextEpisode.season, nextEpisode.episode)
     : undefined;
   const withName = (base: string, name: string | undefined): string =>
-    name ? `${base} · ${name}` : base;
+    name ? `${base}, ${name}` : base;
 
   const startingScope = opts.isAnime ? "episode" : "season and episode";
   const titleForProviderSwitch: TitleInfo = {
@@ -456,8 +456,8 @@ export async function chooseStartingEpisode(opts: SelectionOpts): Promise<Episod
     const picked = await openListShell<StartingEpisodePickerChoice>({
       title: "Where to start?",
       subtitle: providerName
-        ? `${history.title} · ${providerName} · choose the starting ${startingScope}`
-        : `${history.title} · choose the starting ${startingScope}`,
+        ? `${history.title} on ${providerName}. Choose the starting ${startingScope}`
+        : `${history.title}. Choose the starting ${startingScope}`,
       actionContext: createPickerActionContext(
         opts.container,
         "Choose starting point",
@@ -497,12 +497,12 @@ export async function chooseStartingEpisode(opts: SelectionOpts): Promise<Episod
           ? [
               {
                 value: "switch-provider" as const,
-                label: `⇄ Switch provider  ·  ${providerName ?? opts.container.stateManager.getState().provider}`,
-                detail: "Saved for this title · overrides history provider on resume",
+                label: `Switch source, now ${providerName ?? opts.container.stateManager.getState().provider}`,
+                detail: "Saved for this title",
               },
               {
                 value: "purge-episode-cache" as const,
-                label: `⌫ Purge episode cache  ·  S${historySeason}E${historyEpisode}`,
+                label: `Clear the saved streams for S${historySeason} E${historyEpisode}`,
                 detail: "Drop resolved stream + source inventory for this episode only",
               },
               {

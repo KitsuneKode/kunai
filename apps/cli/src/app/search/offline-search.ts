@@ -48,7 +48,7 @@ export function searchOfflineLibrary(
       type: resultType(asset),
       title: asset.titleName,
       year: "",
-      overview: "⬇ offline · local copy",
+      overview: "On this device",
       posterPath: null,
       episodeCount: 1,
       isAnime: asset.mediaKind === "anime",
@@ -64,7 +64,7 @@ export function searchOfflineLibrary(
       type: entry.mediaKind === "series" || entry.mediaKind === "anime" ? "series" : "movie",
       title: entry.title,
       year: "",
-      overview: "history · streaming needs a connection",
+      overview: "In your history. Streaming needs a connection",
       posterPath: null,
       externalIds: entry.externalIds,
       isAnime: entry.mediaKind === "anime",
@@ -103,11 +103,10 @@ export async function resolveOfflineSearchResponse({
     options: results.map((result) => {
       const option = mapBrowseResultOption(container, display, result);
       return offlineReadyIds.has(result.id)
-        ? { ...option, detail: `⬇ offline · ${option.detail}` }
+        ? { ...option, detail: `On this device, ${option.detail}` }
         : option;
     }),
-    subtitle: `${countLabel(results.length, "local result")} · catalog search needs a connection`,
-    emptyMessage:
-      "No local matches. Catalog search needs a connection; downloaded titles and history are searchable offline.",
+    subtitle: `${countLabel(results.length, "title")} on this device. Searching online needs a connection`,
+    emptyMessage: "Nothing on this device matches. Searching online needs a connection.",
   };
 }

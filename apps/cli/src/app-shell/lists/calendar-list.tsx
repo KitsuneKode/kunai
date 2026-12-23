@@ -181,7 +181,7 @@ export function CalendarList({
   readonly initialTab: CalendarTabId;
 }) {
   const { online } = useListHost();
-  const now = useCalendarNow(true);
+  const now = useCalendarNow();
   const [tab, setTab] = useRemembered("tab", TAB_IDS, initialTab);
   const [notice, setNotice] = useState<string | null>(null);
   const [{ bundle, loading, failed }, retry] = useSchedule(container, online);

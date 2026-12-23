@@ -26,7 +26,7 @@ export type BuildProviderTrackCapabilitiesInput = {
 function healthDetail(providerId: string, health?: ProviderHealthHint): string | undefined {
   if (!health) return undefined;
   const parts: string[] = [];
-  if (health.status === "down") parts.push("Recent failures · retry available");
+  if (health.status === "down") parts.push("Not working lately");
   else if (health.status === "degraded") parts.push("Recent errors");
   if (health.errorClass) {
     parts.push(`last failure: ${health.errorClass}`);
@@ -37,7 +37,7 @@ function healthDetail(providerId: string, health?: ProviderHealthHint): string |
   if (health.suggestedProviderId && health.suggestedProviderId !== providerId) {
     parts.push(`try ${health.suggestedProviderId} instead`);
   }
-  return parts.length > 0 ? parts.join(" · ") : undefined;
+  return parts.length > 0 ? parts.join(", ") : undefined;
 }
 
 /**

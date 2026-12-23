@@ -5,11 +5,11 @@
 
   yt-dlp is missing
 
-    ✓ mpv                playback
-  ▌ ✗ yt-dlp             youtube · downloads
-    ✓ ffmpeg             quality · downloads
-    ✓ curl-impersonate   anime search
-    ✓ posters            artwork
+    ✓ mpv                Plays the video
+  ▌ ✗ yt-dlp             YouTube and downloads
+    ✓ ffmpeg             Best quality and downloads
+    ✓ curl-impersonate   Anime search
+    ✓ posters            Pictures
 
   YouTube playback and downloads need it.
   sudo pacman -S yt-dlp

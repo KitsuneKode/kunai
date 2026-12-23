@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-22T15:00:00Z"
+lastReviewed: "2026-12-23T07:38:48Z"
 ---
 
 # Kunai Debugging Map
@@ -112,7 +112,7 @@ Start with:
 - `apps/cli/src/domain/session/command-registry.ts`
 - `apps/cli/src/app-shell/ink-shell.tsx`
 - `apps/cli/src/app-shell/root-overlay-shell.tsx`
-- `apps/cli/src/app-shell/overlay-panel.tsx`
+- `apps/cli/src/app-shell/stage/stage-page.tsx`
 
 Command behavior should route through the canonical command registry and shared
 picker/overlay surfaces. Avoid adding provider-specific or player-specific

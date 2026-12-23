@@ -21,7 +21,7 @@ export function resolveDownloadFeatureState({
       enabled: false,
       usable: false,
       status: "off",
-      detail: "off",
+      detail: "Off",
       downloadPath: null,
     };
   }
@@ -31,7 +31,7 @@ export function resolveDownloadFeatureState({
       enabled: true,
       usable: false,
       status: "missing-yt-dlp",
-      detail: "enabled but yt-dlp is not available",
+      detail: "On, but yt-dlp is not installed",
       downloadPath: normalizedDownloadPath(config.downloadPath),
     };
   }
@@ -40,7 +40,7 @@ export function resolveDownloadFeatureState({
     enabled: true,
     usable: true,
     status: "ready",
-    detail: "ready for offline queue integration",
+    detail: "On",
     downloadPath: normalizedDownloadPath(config.downloadPath),
   };
 }

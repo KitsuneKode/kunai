@@ -1,12 +1,26 @@
 # stats-overview · narrow (72×45)
-                                             All time  Last 7d Last 30d
-  Overview   Titles  Insights
+Everything   Anime   Series   Films   YouTube
+All time   7 days   30 days
 
-  All  Anime Series Films YouTube
- 🔥 2-day streak · longest 30 days
- No watch history yet.
- You've watched 3× the entire Breaking Bad run.
- Episodes watched: 382
- Total watch time: 6d 0h 43m
- Active days: 75
- Most-watched title: MARRIAGETOXIN
+144 hours watched
+382 videos on 75 days. Enough for all of Breaking Bad 3 times.
+
+    Nov   Dec     Jan     Feb     Mar       Apr     May       Jun
+    · · · · · · · · · · · · · · · · █ · · █ · · █ · · █ · · █ · ·
+Mon · · · · · · · · · · · · · · · █ · · █ · · █ · · █ · · █ · · █
+    · · · · · · · · · · · · · · █ · · █ · · █ · · █ · · █ · · █
+Wed · · · · · · · · · · · · · █ · · █ · · █ · · █ · · █ · · █ ·
+    · · · · · · · · · · · · · · · █ · · █ · · █ · · █ · · █ · ·
+Fri · · · · · · · · · · · · · · █ · · █ · · █ · · █ · · █ · · █
+    · · · · · · · · · · · · · █ · · █ · · █ · · █ · · █ · · █ ·
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Anime 54%   Series 31%   Films 16%
+
+In a row            2 days, longest 30
+On a day you watch  3.1 videos
+Busiest day         May 16
+Finished            12 series
+
+Most watched
+MARRIAGETOXIN  ━━━━━━━━━━━━━━━━━━  24 episodes, 8h 0m

@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-22T15:11:40Z"
+lastReviewed: "2026-12-23T07:38:27Z"
 ---
 
 # Kunai — Runtime Architecture
@@ -214,7 +214,7 @@ the URL is blocked, sources are walked, a 4K rung steps down, then one provider
 hop, and every attempt starts at `recoveryStartIntent`. That is the reached
 position without a prompt, or the attempt's own intended start when the failed
 source never reached it. A mid-stream notice keeps that position (`preservedSeconds`)
-and uses tone `warn` while another named provider or source remains. Publishing that notice sets `failoverAwaitingPlayback`. The notice stays through the publish, including when status is already `playing`, and the next `SET_PLAYBACK_STATUS` of `playing` clears it. A startup notice with no destination (`toLabel` null, error tone) does not set the flag: it stays until the user acts or playback leaves (`idle` or `finished`). A provider hop the user asks for (⇧F) still offers the
+and uses tone `warn` while another named provider or source remains. Publishing that notice sets `failoverAwaitingPlayback`. The notice stays through the publish, including when status is already `playing`, and the next `SET_PLAYBACK_STATUS` of `playing` clears it. A startup notice with no destination (`toLabel` null, error tone) does not set the flag: it stays until the user acts or playback leaves (`idle` or `finished`). A provider hop the user asks for (Shift+F) still offers the
 position as a prompt, since another provider's cut can differ. `recoveryMode:
 "manual"` never hops providers automatically.
 
@@ -364,11 +364,11 @@ profile. User-facing semantics:
 
 **Continuation launches** (History, inline Continue, Calendar) select the title
 before the episode: `SELECT_TITLE` clears any episode dispatched ahead of it.
-Calendar's launcher (`launchCalendarContinue`) selects both itself, so the
+Calendar goes through the same History launch (`playHistorySelection`), so the
 projected next or resume episode is the one that plays even where history and
 the catalog disagree. A continuation that chose a ready download
-(`localJobId`) plays it from disk through `prepareOfflinePlaybackLaunch`, as
-History does, and streams the same target only if the copy is gone.
+(`localJobId`) plays it from disk. When that file is gone, the list says so instead
+of streaming something else.
 
 **Watch ledger (2026-06):** `history_progress` is the single source of truth for resume position, completion, and engaged watch time. Columns `watched_seconds`, `last_watched_at`, and `completed_at` (migration `024`) back Stats and continuation. All mark-watched/unwatched surfaces write through `HistoryRepository.markWatched` / `markUnwatched` (preserve resume on unmark). `playback_events` receives fire-and-forget instrumentation from the mpv position tick via `PlaybackEventRepository`. Stats aggregation lives in `WatchStatsRepository` (`packages/storage`).
 

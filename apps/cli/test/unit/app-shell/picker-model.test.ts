@@ -89,7 +89,7 @@ describe("command picker model", () => {
       "setup",
       "history",
     ]);
-    expect(model.rows[0]).toMatchObject({ type: "group", label: "Context" });
+    expect(model.rows[0]).toMatchObject({ type: "group", label: "For this video" });
     expect(model.rows[1]).toMatchObject({
       type: "item",
       option: expect.objectContaining({ value: "download" }),

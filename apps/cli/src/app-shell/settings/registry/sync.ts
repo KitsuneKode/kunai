@@ -23,35 +23,26 @@ function connectionSummary(connection: ConnectionState): ConnectionSummary {
   switch (connection.state) {
     case "connected":
       return {
-        detail: connection.username ? `connected as @${connection.username}` : "connected",
+        detail: connection.username ? `Connected as @${connection.username}` : "Connected",
         tone: "success",
       };
     case "needs-reauth":
       return {
-        detail: "sign-in expired · changes wait until you connect again",
+        detail: "Sign-in ran out. Changes wait until you connect again",
         tone: "warning",
       };
     case "unavailable":
       return { detail: "Sync unavailable", tone: "warning" };
     case "disconnected":
-      return { detail: "not connected", tone: "info" };
+      return { detail: "Not connected", tone: "info" };
   }
-}
-
-/** What each tracker actually writes, phrased from its declared capabilities. */
-function capabilitySummary(adapter: SyncAdapter): string {
-  const parts: string[] = [];
-  if (adapter.capabilities.episodeProgress) parts.push("episode progress");
-  if (adapter.capabilities.watchlistMembership) parts.push("watchlist");
-  if (adapter.capabilities.favoriteMembership) parts.push("favorites");
-  return parts.length > 0 ? parts.join(", ") : "nothing yet";
 }
 
 function unavailableDetail(ctx: SettingsRegistryContext, tracker: TrackerId): string | null {
   const availability = ctx.sync.authAvailability[tracker];
   if (availability.available) return null;
   if (tracker === "tmdb") return TMDB_CONNECT_HINT;
-  return `unavailable: ${availability.reason}`;
+  return `Not available: ${availability.reason}`;
 }
 
 const PAUSE_CHOICES = [
@@ -73,7 +64,7 @@ function trackerRows(ctx: SettingsRegistryContext, adapter: SyncAdapter): Settin
       kind: "status",
       id: `sync:${tracker}:status`,
       label: adapter.displayName,
-      detail: unavailable ?? `${summary.detail} · writes ${capabilitySummary(adapter)}`,
+      detail: unavailable ?? summary.detail,
       tone: unavailable ? "warning" : summary.tone,
     },
     {
@@ -81,10 +72,10 @@ function trackerRows(ctx: SettingsRegistryContext, adapter: SyncAdapter): Settin
       id: `sync:${tracker}:connection`,
       label: removable ? `Disconnect ${adapter.displayName}` : `Connect ${adapter.displayName}`,
       detail: removable
-        ? "Sign out locally. Your history and queued changes are kept."
+        ? "Sign out. Your history and waiting changes are kept"
         : unavailable
-          ? "Authorization is not available. See the status above."
-          : "Opens your browser to approve. Nothing to configure.",
+          ? "Not possible right now. The line above says why"
+          : "Opens your browser to sign in",
       ...(removable ? { tone: "danger" as const } : {}),
       cancellable: true,
       run: async (context, options) => {
@@ -119,7 +110,7 @@ function trackerRows(ctx: SettingsRegistryContext, adapter: SyncAdapter): Settin
       effectTiming: "immediate",
       configKeys: ["sync"],
       label: `${adapter.displayName} sync`,
-      detail: "Off means never. To stop for a while, use Pause sync.",
+      detail: "To stop for a while, use Pause sync instead",
       read: (config) => config.sync[tracker].enabled,
       write: (config, value) => ({
         ...config,
@@ -133,7 +124,7 @@ function trackerRows(ctx: SettingsRegistryContext, adapter: SyncAdapter): Settin
       configKeys: ["sync"],
       label: "Send episode progress",
       detail: adapter.capabilities.episodeProgress
-        ? "Push what you have watched as you watch it"
+        ? "Mark episodes as watched while you watch"
         : `${adapter.displayName} can't store episode progress`,
       // Gated on the declared capability rather than on the tracker's name, so
       // a control can never be offered for something no code path delivers.
@@ -169,29 +160,31 @@ export function syncSettingsRows(ctx: SettingsRegistryContext): SettingRowDef[] 
   const pause = resolvePauseState(ctx.config.sync.pausedUntil);
 
   const backlog =
-    status.pending > 0 ? `${status.pending} change${status.pending === 1 ? "" : "s"} queued` : null;
+    status.pending > 0
+      ? `${status.pending} change${status.pending === 1 ? "" : "s"} waiting`
+      : null;
   // Dead-lettered rows are the one state nothing else reports: they are never
   // due, never reclaimed, and never counted in `pending`, so a page that only
   // knew about the backlog showed "up to date" while changes sat permanently
   // undelivered. They outrank the backlog because they need a decision.
   const stuck =
     status.deadLettered > 0
-      ? `${status.deadLettered} change${status.deadLettered === 1 ? "" : "s"} could not be delivered`
+      ? `${status.deadLettered} change${status.deadLettered === 1 ? "" : "s"} could not be sent`
       : null;
   const overallDetail =
     describePauseState(pause) ??
     (status.needsReauth > 0
-      ? "a tracker needs signing in again"
-      : (stuck ?? (status.connected === 0 ? "no trackers connected" : (backlog ?? "up to date"))));
+      ? "Sign in again to carry on"
+      : (stuck ?? (status.connected === 0 ? "Nothing connected" : (backlog ?? "Up to date"))));
 
   return [
     {
       kind: "subheading",
       id: "subheading:sync",
-      label: "Tracker Sync",
+      label: "AniList and TMDB",
       // Reachable, and honest about its state: the delivery path is covered by
       // tests but has not yet been verified against a live tracker account.
-      detail: "Experimental · copy what you watch to AniList and TMDB",
+      detail: "Experimental. Copies what you watch to your account",
     },
     {
       kind: "status",
@@ -199,7 +192,7 @@ export function syncSettingsRows(ctx: SettingsRegistryContext): SettingRowDef[] 
       label: "Sync status",
       // Backlog is worth saying even while paused: it is the reassurance that
       // pausing did not throw anything away.
-      detail: pause.paused && backlog ? `${overallDetail} · ${backlog}` : overallDetail,
+      detail: pause.paused && backlog ? `${overallDetail}, ${backlog}` : overallDetail,
       tone:
         status.health === "error" || stuck
           ? "error"
@@ -215,9 +208,9 @@ export function syncSettingsRows(ctx: SettingsRegistryContext): SettingRowDef[] 
       effectTiming: "immediate",
       configKeys: ["sync"],
       label: "Pause sync",
-      detail: "Changes wait and are sent when you resume.",
+      detail: "Changes wait and are sent when you resume",
       summarize: (config) =>
-        describePauseState(resolvePauseState(config.sync.pausedUntil)) ?? "off",
+        describePauseState(resolvePauseState(config.sync.pausedUntil)) ?? "Off",
       buildChoices: () => [...PAUSE_CHOICES],
       onPick: (config, value) => ({
         ...config,

@@ -18,6 +18,11 @@ describe("fuzzyMatchScore", () => {
     expect(word!).toBeLessThan(subsequence!);
   });
 
+  test("scattered letters count only while they sit close together", () => {
+    expect(fuzzyMatchScore("svrnce", "severance")).not.toBeNull();
+    expect(fuzzyMatchScore("son", "see which episodes are not watched")).toBeNull();
+  });
+
   test("prefers shorter targets at equal match quality", () => {
     const short = fuzzyMatchScore("rec", "recover");
     const long = fuzzyMatchScore("rec", "recover-playback-stream");

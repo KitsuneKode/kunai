@@ -48,7 +48,7 @@ export function describeOfflineRepairOutcome(input: {
       input.inspected === 1 ? "item is" : "items are"
     } complete.`;
   }
-  return `Repair: ${parts.join(" · ")}.`;
+  return `Repair: ${parts.join(", ")}.`;
 }
 
 async function setOfflineGroupProtection(

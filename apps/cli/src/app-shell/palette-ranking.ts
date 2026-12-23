@@ -1,8 +1,9 @@
 import type { LocalTitleMatch } from "@/domain/palette/local-title-index";
+import { commandElsewhereReason } from "@/domain/session/command-elsewhere";
 import { fuzzyMatchScore } from "@/domain/session/fuzzy-match";
 import { OFFLINE_CONNECTION_REASON } from "@/domain/session/offline-command-availability";
 
-import type { AppCommandId, ResolvedAppCommand } from "./commands";
+import { parseCommand, type AppCommandId, type ResolvedAppCommand } from "./commands";
 
 /** Commands that appear under the "Context" group header in the palette. */
 export const CONTEXT_COMMAND_IDS = new Set<AppCommandId>([
@@ -100,6 +101,30 @@ export function rankPaletteCommands(
 }
 
 /**
+ * What the list shows before anything is typed: the things that can be done
+ * now. A blocked or rarely used command turns up as soon as it is typed, with
+ * the reason beside it. If nothing can be done, showing everything beats an
+ * empty list.
+ */
+export function idlePaletteCommands(
+  commands: readonly ResolvedAppCommand[],
+): readonly ResolvedAppCommand[] {
+  const usable = commands.filter((command) => command.enabled && !command.typedOnly);
+  return usable.length > 0 ? usable : commands;
+}
+
+/** A real command typed where it cannot run, as a row that says where it can. */
+function commandFromElsewhere(
+  query: string,
+  commands: readonly ResolvedAppCommand[],
+): ResolvedAppCommand | null {
+  if (commands.some((command) => exactCommandMatch(query, command))) return null;
+  const command = parseCommand(query);
+  if (!command) return null;
+  return { ...command, enabled: false, reason: commandElsewhereReason(command.id) };
+}
+
+/**
  * Union row ordering for one palette query. Local-title prefix rows sit above
  * fuzzy command rows; fuzzy title rows come last. The catalog-search escape
  * hatch exists only when nothing exact/prefix matched, and is always last.
@@ -112,11 +137,13 @@ export function buildPaletteRows(
 ): readonly PaletteRankedRow[] {
   const query = normalizePaletteQuery(input);
   if (!query) {
-    const context = commands.filter((command) => CONTEXT_COMMAND_IDS.has(command.id));
-    const global = commands.filter((command) => !CONTEXT_COMMAND_IDS.has(command.id));
+    const listed = idlePaletteCommands(commands);
+    const context = listed.filter((command) => CONTEXT_COMMAND_IDS.has(command.id));
+    const global = listed.filter((command) => !CONTEXT_COMMAND_IDS.has(command.id));
     return [...context, ...global].map((command) => ({ kind: "command" as const, command }));
   }
 
+  const elsewhere = commandFromElsewhere(query, commands);
   const orderedCommands = rankPaletteCommands(input, commands);
   const exactCommands: ResolvedAppCommand[] = [];
   const prefixCommands: ResolvedAppCommand[] = [];
@@ -133,18 +160,21 @@ export function buildPaletteRows(
   const rows: PaletteRankedRow[] = [
     ...exactCommands.map((command) => ({ kind: "command" as const, command })),
     ...prefixCommands.map((command) => ({ kind: "command" as const, command })),
+    // Below anything that works here, so Enter on `/provider` opens `/providers`.
+    ...(elsewhere ? [{ kind: "command" as const, command: elsewhere }] : []),
     ...prefixTitles.map((match) => ({ kind: "title" as const, match })),
     // A command exact/prefix match narrows the command half of the palette:
     // incidental description fuzz must not refill the menu underneath it. When
     // no command prefix exists ("/sm"), fuzzy commands remain ranked below a
     // local-title prefix instead of above it.
-    ...(exactCommands.length + prefixCommands.length === 0
+    ...(exactCommands.length + prefixCommands.length === 0 && !elsewhere
       ? fuzzyCommands.map((command) => ({ kind: "command" as const, command }))
       : []),
     ...fuzzyTitles.map((match) => ({ kind: "title" as const, match })),
   ];
 
-  const hasPrefixMatch = exactCommands.length + prefixCommands.length + prefixTitles.length > 0;
+  const hasPrefixMatch =
+    elsewhere !== null || exactCommands.length + prefixCommands.length + prefixTitles.length > 0;
   if (options.catalogSearch && query.length >= 2 && !hasPrefixMatch) {
     rows.push({
       kind: "search",

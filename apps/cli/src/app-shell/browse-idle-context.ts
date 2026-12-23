@@ -1,6 +1,7 @@
-import { formatLocalDayKey } from "@/app-shell/calendar-ui.model";
 import type { BrowseIdleContext } from "@/app-shell/types";
 import type { Container } from "@/container";
+import { localDayKey } from "@/domain/calendar/local-day";
+import { seasonEpisodeCode } from "@/domain/media/spoken-episode";
 import {
   historyLaunchSelectionFromContinuation,
   type HistoryLaunchSelection,
@@ -126,7 +127,7 @@ export async function buildBrowseIdleContext(
       if (asset?.season === undefined || asset.episode === undefined) continue;
       offlineReadyNext = {
         title: entry.title,
-        ep: `S${String(asset.season).padStart(2, "0")}E${String(asset.episode).padStart(2, "0")}`,
+        ep: seasonEpisodeCode(asset.season, asset.episode),
         titleId,
         posterUrl: entry.posterUrl,
         offlineJobId: asset.originJobId,
@@ -166,7 +167,7 @@ export async function buildBrowseIdleContext(
           title: selectedTitle ?? selected.titleName,
           ep:
             selected.season !== undefined && selected.episode !== undefined
-              ? `S${String(selected.season).padStart(2, "0")}E${String(selected.episode).padStart(2, "0")}`
+              ? seasonEpisodeCode(selected.season, selected.episode)
               : undefined,
           titleId: selected.titleId,
           posterUrl: allHistory[selected.titleId]?.posterUrl,
@@ -179,7 +180,7 @@ export async function buildBrowseIdleContext(
     // UTC date of "now" and of each airing time put a user east or west of
     // UTC on the wrong day, so the nudge and the calendar's Today disagreed.
     // Muted titles stay silent here too.
-    const todayKey = formatLocalDayKey(new Date());
+    const todayKey = localDayKey(new Date());
     const mutedTitles = new Set(
       container.followedTitleRepository.listByPreference("muted").map((record) => record.titleId),
     );
@@ -188,7 +189,7 @@ export async function buildBrowseIdleContext(
     for (const projection of progressMap.values()) {
       if (!projection.nextAiringAt || mutedTitles.has(projection.titleId)) continue;
       const airingAt = new Date(projection.nextAiringAt);
-      if (!Number.isNaN(airingAt.getTime()) && formatLocalDayKey(airingAt) === todayKey) {
+      if (!Number.isNaN(airingAt.getTime()) && localDayKey(airingAt) === todayKey) {
         airingTodayCount += 1;
       }
     }
@@ -254,9 +255,9 @@ export async function buildBrowseIdleContext(
                   playlistNextItem.mediaKind === "video" &&
                   (playlistNextItem.episode ?? null) !== null
                     ? `#${playlistNextItem.episode}`
-                    : (playlistNextItem.season ?? null) !== null &&
-                        (playlistNextItem.episode ?? null) !== null
-                      ? `S${String(playlistNextItem.season).padStart(2, "0")}E${String(playlistNextItem.episode).padStart(2, "0")}`
+                    : typeof playlistNextItem.season === "number" &&
+                        typeof playlistNextItem.episode === "number"
+                      ? seasonEpisodeCode(playlistNextItem.season, playlistNextItem.episode)
                       : undefined,
                 titleId: playlistNextItem.titleId,
                 mediaKind: playlistNextItem.mediaKind,

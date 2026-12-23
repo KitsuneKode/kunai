@@ -64,6 +64,6 @@ describe("playback-bootstrap-presenter", () => {
         sources: [{ label: "Luffy" }],
       },
     });
-    expect(summary).toBe("Luffy · 1080p/720p/ORG · 2 subs");
+    expect(summary).toBe("Luffy, 1080p/720p/ORG, 2 subs");
   });
 });

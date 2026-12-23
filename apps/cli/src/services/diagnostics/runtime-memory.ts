@@ -140,8 +140,8 @@ export function collectRuntimeMemorySnapshot(
 
 export function formatBytes(bytes: number): string {
   const abs = Math.abs(bytes);
-  if (abs >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1)} GiB`;
-  return `${(bytes / 1024 ** 2).toFixed(1)} MiB`;
+  if (abs >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
+  return `${Math.round(bytes / 1024 ** 2)} MB`;
 }
 
 function formatSignedBytes(bytes: number): string {
@@ -156,28 +156,16 @@ function formatWindow(ms: number): string {
   return `${minutes}m`;
 }
 
-function formatBytePair(usedBytes: number, totalBytes: number): string {
-  const unit = Math.max(Math.abs(usedBytes), Math.abs(totalBytes)) >= 1024 ** 3 ? "GiB" : "MiB";
-  const scale = unit === "GiB" ? 1024 ** 3 : 1024 ** 2;
-  return `${(usedBytes / scale).toFixed(1)}/${(totalBytes / scale).toFixed(1)} ${unit}`;
-}
-
 export function formatRuntimeMemory(snapshot: RuntimeMemorySnapshot): string {
-  const playbackChildLabel = snapshot.playbackChildCount > 0 ? "mpv" : "mpv";
-  const totalRssBytes = snapshot.appRssBytes + snapshot.playbackChildRssBytes;
   const swapBytes = (snapshot.appSwapBytes ?? 0) + snapshot.playbackChildSwapBytes;
-  const parts = [
-    `App ${formatBytes(snapshot.appRssBytes)}`,
-    `${playbackChildLabel} ${formatBytes(snapshot.playbackChildRssBytes)}`,
-    `total ${formatBytes(totalRssBytes)}`,
-    `heap ${formatBytePair(snapshot.appHeapUsedBytes, snapshot.appHeapTotalBytes)}`,
-  ];
-
-  if (swapBytes > 0) {
-    parts.push(`swap ${formatBytes(swapBytes)}`);
+  const parts = [`Kunai ${formatBytes(snapshot.appRssBytes)}`];
+  if (snapshot.playbackChildCount > 0) {
+    const together = snapshot.appRssBytes + snapshot.playbackChildRssBytes;
+    parts.push(`the player ${formatBytes(snapshot.playbackChildRssBytes)}`);
+    parts.push(`${formatBytes(together)} together`);
   }
-
-  return parts.join(" · ");
+  if (swapBytes > 0) parts.push(`${formatBytes(swapBytes)} moved to disk`);
+  return parts.join(", ");
 }
 
 export function summarizeRuntimeMemoryTrend(
@@ -186,7 +174,7 @@ export function summarizeRuntimeMemoryTrend(
   if (samples.length < 2) {
     return {
       label: "Memory trend",
-      detail: `collecting trend · ${samples.length} sample${samples.length === 1 ? "" : "s"}`,
+      detail: "Needs a few minutes to tell",
       tone: "neutral",
     };
   }
@@ -200,24 +188,19 @@ export function summarizeRuntimeMemoryTrend(
   const windowMs = Math.max(1, last.timestamp - first.timestamp);
   const direction =
     Math.abs(totalDelta) <= RUNTIME_MEMORY_STABLE_DELTA_BYTES
-      ? "stable"
+      ? "Steady"
       : totalDelta > 0
-        ? "growing"
-        : "shrinking";
+        ? "Growing"
+        : "Shrinking";
   const tone =
     totalDelta >= RUNTIME_MEMORY_WARNING_DELTA_BYTES ||
     heapDelta >= RUNTIME_HEAP_WARNING_DELTA_BYTES
       ? "warning"
       : "success";
-  const parts = [`${direction} · ${formatSignedBytes(totalDelta)} over ${formatWindow(windowMs)}`];
-
-  if (Math.abs(heapDelta) >= RUNTIME_MEMORY_STABLE_DELTA_BYTES) {
-    parts.push(`heap ${formatSignedBytes(heapDelta)}`);
-  }
 
   return {
     label: "Memory trend",
-    detail: parts.join(" · "),
+    detail: `${direction}, ${formatSignedBytes(totalDelta)} in ${formatWindow(windowMs)}`,
     tone,
   };
 }

@@ -26,37 +26,38 @@ export function fuzzyMatchScore(query: string, target: string): number | null {
   const includesIndex = normalizedTarget.indexOf(normalizedQuery);
   if (includesIndex >= 0) return 40 + includesIndex;
 
-  let qi = 0;
-  let firstMatch = -1;
-  let previousMatch = -1;
-  let gapPenalty = 0;
-  let contiguousRun = 0;
-  let bestContiguousRun = 0;
-  for (let ti = 0; ti < normalizedTarget.length && qi < normalizedQuery.length; ti++) {
-    if (normalizedTarget[ti] === normalizedQuery[qi]) {
-      if (firstMatch === -1) firstMatch = ti;
-      if (previousMatch >= 0) {
-        const gap = ti - previousMatch - 1;
-        gapPenalty += Math.max(0, gap);
-        contiguousRun = gap === 0 ? contiguousRun + 1 : 1;
-      } else {
-        contiguousRun = 1;
-      }
-      bestContiguousRun = Math.max(bestContiguousRun, contiguousRun);
-      previousMatch = ti;
-      qi++;
+  return scatteredMatchScore(normalizedQuery, normalizedTarget);
+}
+
+/**
+ * Letters in order with others between them: "svrnce" finds "Severance". They
+ * have to sit close together, or any three letters would match any sentence.
+ */
+function scatteredMatchScore(query: string, target: string): number | null {
+  const widest = query.length * 3;
+  let best: number | null = null;
+  for (let start = target.indexOf(query[0] ?? ""); start >= 0;) {
+    let at = start;
+    let run = 1;
+    let longestRun = 1;
+    let matched = 1;
+    while (matched < query.length) {
+      const next = target.indexOf(query[matched] ?? "", at + 1);
+      if (next < 0 || next - start >= widest) break;
+      run = next === at + 1 ? run + 1 : 1;
+      longestRun = Math.max(longestRun, run);
+      at = next;
+      matched += 1;
     }
+    if (matched === query.length) {
+      const gaps = at - start + 1 - query.length;
+      const score =
+        100 + start + gaps * 3 + (query.length - longestRun) * 4 + target.length - query.length;
+      if (best === null || score < best) best = score;
+    }
+    start = target.indexOf(query[0] ?? "", start + 1);
   }
-  if (qi !== normalizedQuery.length) return null;
-  const scatterPenalty = (normalizedQuery.length - bestContiguousRun) * 4;
-  return (
-    100 +
-    firstMatch +
-    gapPenalty * 3 +
-    scatterPenalty +
-    normalizedTarget.length -
-    normalizedQuery.length
-  );
+  return best;
 }
 
 export function bestFuzzyMatchScore(

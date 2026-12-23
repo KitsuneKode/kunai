@@ -60,7 +60,7 @@ describe("offline-library helpers", () => {
           outputPath: "/o.mp4",
         }),
       ),
-    ).toBe("Example  ·  S02E08");
+    ).toBe("Example, S2 E8");
   });
 
   test("formatOfflineJobListingTitle presents a legacy synthetic movie row as Film", () => {
@@ -74,7 +74,7 @@ describe("offline-library helpers", () => {
         outputPath: "/o.mp4",
       }),
     );
-    expect(listing).toBe("Dune: Part Two  ·  Film");
+    expect(listing).toBe("Dune: Part Two, Film");
     expect(listing).not.toContain("S01E01");
   });
 
@@ -90,7 +90,7 @@ describe("offline-library helpers", () => {
           outputPath: "/o.mp4",
         }),
       ),
-    ).toBe("Frieren  ·  E03");
+    ).toBe("Frieren, E3");
   });
 
   test("an anime film library group never exposes a legacy episode slot", () => {
@@ -110,7 +110,7 @@ describe("offline-library helpers", () => {
       },
     ]);
 
-    expect(formatOfflineLibraryGroupLabel(groups[0]!)).toBe("Infinity Castle  ·  1 movie");
+    expect(formatOfflineLibraryGroupLabel(groups[0]!)).toBe("Infinity Castle, 1 movie");
     expect(formatOfflineLibraryGroupDetail(groups[0]!)).not.toContain("E01");
   });
 
@@ -126,7 +126,7 @@ describe("offline-library helpers", () => {
           outputPath: "/o.mp4",
         }),
       ),
-    ).toBe("Kunai Release Trailer  ·  Video");
+    ).toBe("Kunai Release Trailer, Video");
   });
 
   test("offlineStatusIcon matches artifact health", () => {
@@ -174,7 +174,7 @@ describe("offline-library helpers", () => {
 
     expect(formatOfflineShelfBadge(job, "ready")).toBe("offline ready");
     expect(formatOfflineShelfDetail(job, "ready")).toBe(
-      "S01E04 · 25m · 15.0 MB · subtitles cached · timing cached · thumbnail ready · Example",
+      "S1 E4, 25m, 15.0 MB, subtitles cached, timing cached, thumbnail ready, Example",
     );
     expect(formatOfflineShelfBadge(job, "missing")).toBe("file missing");
   });
@@ -229,7 +229,7 @@ describe("offline-library helpers", () => {
     );
 
     expect(groups.map((group) => group.titleName)).toEqual(["Solo Leveling", "Breaking Bad"]);
-    expect(formatOfflineLibraryGroupLabel(groups[1]!)).toBe("Breaking Bad  ·  2 episodes");
+    expect(formatOfflineLibraryGroupLabel(groups[1]!)).toBe("Breaking Bad, 2 episodes");
     expect(formatOfflineLibraryGroupDetail(groups[1]!)).toContain("1 ready");
     expect(formatOfflineLibraryGroupDetail(groups[1]!)).toContain("1 needs attention");
     expect(formatOfflineLibraryGroupDetail(groups[1]!)).toContain("artwork ready");
@@ -300,7 +300,7 @@ describe("offline-library helpers", () => {
       );
       expect(groups).toHaveLength(1);
       expect(groups[0]?.contentType).toBe("series");
-      expect(formatOfflineLibraryGroupLabel(groups[0]!)).toBe("Frieren  ·  2 episodes");
+      expect(formatOfflineLibraryGroupLabel(groups[0]!)).toBe("Frieren, 2 episodes");
       expect(groups[0]?.entries.map((entry) => entry.job.episode)).toEqual([1, 2]);
     } finally {
       Bun.gc(true);
@@ -339,8 +339,8 @@ describe("offline-library helpers", () => {
     expect(groups).toHaveLength(2);
     expect(groups.map((group) => group.contentType).sort()).toEqual(["movie", "series"]);
     expect(groups.map(formatOfflineLibraryGroupLabel).sort()).toEqual([
-      "Demo  ·  1 episode",
-      "Demo  ·  1 movie",
+      "Demo, 1 episode",
+      "Demo, 1 movie",
     ]);
   });
 

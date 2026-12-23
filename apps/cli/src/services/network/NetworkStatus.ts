@@ -108,7 +108,7 @@ export function shouldShowNetworkUnavailableHint(input: {
 }
 
 export function describeNetworkUnavailableAction(): string {
-  return "Network unavailable · Open offline library or retry";
+  return "No connection. Open your downloads or try again";
 }
 
 export function buildNetworkUserHint(input: {

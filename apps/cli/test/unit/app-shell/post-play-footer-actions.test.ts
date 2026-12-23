@@ -19,7 +19,7 @@ describe("buildPostPlayFooterActions", () => {
 
     expect(actions.map((action) => `${action.key}:${action.action}`)).toEqual([
       "r:replay",
-      "⇧F:fallback",
+      "Shift+F:fallback",
       "z:source",
       "d:diagnostics",
       "s:search",

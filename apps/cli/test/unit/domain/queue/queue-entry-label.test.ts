@@ -14,7 +14,7 @@ describe("formatQueueEntryLabel", () => {
   test("appends canonical position label for episodic items and omits it for movies", () => {
     expect(
       formatQueueEntryLabel({ title: "Frieren", mediaKind: "series", season: 1, episode: 3 }),
-    ).toBe("Frieren · S01E03");
+    ).toBe("Frieren, S1 E3");
     expect(
       formatQueueEntryLabel({ title: "Dune", mediaKind: "movie", season: 1, episode: 1 }),
     ).toBe("Dune");

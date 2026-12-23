@@ -8,7 +8,7 @@ export function keySettingsRows(_ctx: SettingsRegistryContext): SettingRowDef[] 
     {
       kind: "subheading",
       id: "subheading:keys",
-      label: "Your API keys",
+      label: "Your keys",
       detail: "Optional. Free keys of your own make search faster",
     },
     {

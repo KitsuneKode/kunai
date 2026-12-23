@@ -21,10 +21,10 @@ import type { PresenceStatus } from "./PresenceService";
 export function presenceStatusDetail(
   status: PresenceStatus,
   detail: string,
-  separator = "  ·  ",
+  separator = ", ",
 ): string {
   const segments = detail
-    .split("·")
+    .split(/[·,]/u)
     .map((segment) => segment.trim())
     .filter((segment) => segment.length > 0);
 

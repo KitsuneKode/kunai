@@ -104,29 +104,6 @@ export function kannaLine(moment: KannaMoment, pick: number): string {
   return pool[index] as string;
 }
 
-/** The moment that fits a state block of this kind, if any deserves a line. */
-export function momentForStateKind(kind: string): KannaMoment | null {
-  if (kind === "empty") return "empty";
-  if (kind === "error") return "error";
-  // `loading`, `info` and `success` already say what is happening, and a
-  // companion line on top of them is noise rather than presence.
-  return null;
-}
-
-/**
- * The whole decision for a state surface: whether the companion says anything,
- * and what.
- *
- * Kept pure and out of the component so it can be tested without a terminal, a
- * TTY stub, or a rendered frame. `StateBlock` supplies the mode and a `pick`
- * that is stable for the life of the surface, and renders whatever comes back.
- */
-export function companionLineFor(kind: string, mode: CompanionMode, pick: number): string | null {
-  if (mode === "off") return null;
-  const moment = momentForStateKind(kind);
-  return moment === null ? null : kannaLine(moment, pick);
-}
-
 /**
  * Which `done` line each completion surface holds.
  *
@@ -203,7 +180,7 @@ export function searchLoaderSublabel(message: string, mode: CompanionMode): stri
   if (lowered.includes("recommend")) return "Building picks from your watch history";
   return (
     kannaText("searching", mode, stablePick(message)) ??
-    "Matching titles across the catalog · usually a few seconds"
+    "Looking through the catalog. It usually takes a few seconds"
   );
 }
 

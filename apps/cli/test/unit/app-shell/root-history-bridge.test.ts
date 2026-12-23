@@ -1,10 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import {
-  buildRootHistorySelection,
-  describeHistoryReturnLoopDetail,
-  formatNewSinceEpisodeLabel,
-} from "@/app-shell/root-history-bridge";
+import { buildRootHistorySelection } from "@/app-shell/root-history-bridge";
 import type { ContinuationProjection } from "@/services/continuation/continuation-policy";
 import type { HistoryProgress } from "@kunai/storage";
 
@@ -27,45 +23,6 @@ function seriesEntry(partial: Partial<HistoryProgress> = {}): HistoryProgress {
 }
 
 describe("root history bridge return loop", () => {
-  test("formatNewSinceEpisodeLabel describes delta since last watched episode", () => {
-    expect(formatNewSinceEpisodeLabel(5, 6)).toBe("new since E5");
-    expect(formatNewSinceEpisodeLabel(5, 8)).toBe("3 new since E5");
-    expect(formatNewSinceEpisodeLabel(8, 5)).toBeNull();
-  });
-
-  test("describeHistoryReturnLoopDetail prefers new-since copy for released next episodes", () => {
-    const detail = describeHistoryReturnLoopDetail({
-      entry: seriesEntry(),
-      nextRelease: {
-        status: "released",
-        releaseAt: new Date().toISOString(),
-        season: 1,
-        episode: 6,
-      },
-    });
-    expect(detail).toContain("new since E5");
-    expect(detail).toContain("open next aired episode");
-  });
-
-  test("describeHistoryReturnLoopDetail names scheduled and unknown caught-up states", () => {
-    const upcoming = describeHistoryReturnLoopDetail({
-      entry: seriesEntry(),
-      nextRelease: {
-        status: "upcoming",
-        releaseAt: "2026-06-15T10:00:00.000Z",
-        season: 1,
-        episode: 6,
-      },
-    });
-    const unknown = describeHistoryReturnLoopDetail({
-      entry: seriesEntry(),
-      nextRelease: { status: "unknown", releaseAt: null },
-    });
-
-    expect(upcoming).toContain("caught up · next airs");
-    expect(unknown).toBe("caught up · release unknown");
-  });
-
   test("buildRootHistorySelection targets the next episode when a new release is available", () => {
     const selection = buildRootHistorySelection(
       { titleId: "anilist:1", entry: seriesEntry() },

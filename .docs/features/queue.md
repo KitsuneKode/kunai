@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-23"
+lastReviewed: "2026-12-23T07:38:27Z"
 ---
 
 # Up Next
@@ -48,7 +48,7 @@ The current shell exposes:
   (`{ type: "recommendation-actions" }`)
 - post-playback recommendation actions: `i` opens details/download actions; download requires confirmation before provider resolution
 
-In Up Next, Enter plays a row now, `⇧↑`/`⇧↓` or a mouse drag moves it, `Del` removes it and `Ctrl+Z` undoes the last change. The buttons under the list shuffle, save the order as a playlist, and clear it (which asks once). An empty queue offers the last one, or your watchlist.
+In Up Next, Enter plays a row now, `Shift+↑`/`Shift+↓` or a mouse drag moves it, `Del` removes it and `Ctrl+Z` undoes the last change. The buttons under the list shuffle, save the order as a playlist, and clear it (which asks once). An empty queue offers the last one, or your watchlist.
 
 ## Ordering and claims
 

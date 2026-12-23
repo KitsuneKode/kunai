@@ -22,13 +22,13 @@ function sectionHeader(title: string): ShellPanelLine {
 
 const HEALTH_SUBSYSTEM_LABELS: Record<DiagnosticsSubsystem, string> = {
   playback: "Playback",
-  provider: "Provider",
+  provider: "Source",
   network: "Network",
   cache: "Cache",
   subtitles: "Subtitles",
   downloads: "Downloads",
   discord: "Discord",
-  "release-sync": "Release sync",
+  "release-sync": "New episodes",
   memory: "Memory",
 };
 
@@ -64,10 +64,10 @@ export function buildDiagnosticsPanelLinesFromInsight({
   const verdictTone = severityToTone(insight.sessionVerdict.severity);
 
   // Same de-duplication as the health rows: the verdict frequently restates its
-  // own cause ("unavailable · unavailable"), which buries the one line the user
+  // own cause ("unavailable, unavailable"), which buries the one line the user
   // opened this panel to read.
   const verdictDetail = formatHealthRowDetail({
-    label: insight.sessionVerdict.label,
+    label: "",
     reason: insight.likelyCause,
     recommendedActionLabel: insight.sessionVerdict.primaryActionLabel,
   } as DiagnosticsHealthRow);
@@ -81,18 +81,20 @@ export function buildDiagnosticsPanelLinesFromInsight({
     verdictDetail,
     healthLines.map((line) => line.detail ?? ""),
   )
-    ? [{ label: "Verdict", detail: verdictDetail, tone: verdictTone }]
+    ? [{ label: "In short", detail: sentence(verdictDetail), tone: verdictTone }]
     : [];
 
+  const playbackStatus = insight.currentPlaybackEvidence.playbackStatus;
   const startupFailure =
+    playbackStatus !== "idle" &&
     (insight.sessionVerdict.severity === "blocked" ||
       insight.sessionVerdict.severity === "recoverable") &&
-    !isPlaybackTransportStarted(insight.currentPlaybackEvidence.playbackStatus);
+    !isPlaybackTransportStarted(playbackStatus);
   const startupFailureLead: readonly ShellPanelLine[] = startupFailure
     ? [
         {
           label: "Why it didn't start",
-          detail: insight.likelyCause,
+          detail: sentence(insight.likelyCause),
           tone: verdictTone,
         },
       ]
@@ -101,7 +103,7 @@ export function buildDiagnosticsPanelLinesFromInsight({
     startupFailureLead.length > 0
       ? verdictRow
       : verdictRow.length > 0
-        ? [sectionHeader("Verdict"), ...verdictRow]
+        ? [sectionHeader("Right now"), ...verdictRow]
         : [];
 
   return [
@@ -111,48 +113,49 @@ export function buildDiagnosticsPanelLinesFromInsight({
       sectionHeader(section.title),
       ...section.rows.map((row) => healthRowToPanelLine(row)),
     ]),
-    sectionHeader("Current Playback Evidence"),
+    sectionHeader("What is playing"),
     ...buildCurrentPlaybackLines(insight),
     ...buildDecisionTimelineLines(insight, developerMode),
-    sectionHeader("Developer Evidence"),
+    sectionHeader("For developers"),
     ...buildDeveloperEvidenceLines(insight, developerMode, expandedSpanIds),
-    sectionHeader("Export And Report"),
-    { label: "/export-diagnostics", detail: "Write a redacted support bundle to disk" },
-    { label: "e", detail: "Export support bundle from this overlay (shows path)" },
-    { label: "/report-issue", detail: "Open the GitHub issue template with context" },
+    sectionHeader("Send a report"),
+    {
+      label: "/export-diagnostics",
+      detail: "Save a report as a file, with private details removed",
+    },
+    { label: "e", detail: "The same, from this page" },
+    { label: "/report-issue", detail: "Open a GitHub issue with the details filled in" },
     {
       label: "kunai diagnostics recent",
-      detail: "Print redacted recent events as JSONL or Markdown for agents",
+      detail: "Print recent events for a script or an AI agent",
     },
   ];
+}
+
+function sentence(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 function healthRowToPanelLine(row: DiagnosticsHealthRow): ShellPanelLine {
   return {
     label: HEALTH_SUBSYSTEM_LABELS[row.subsystem],
-    detail: formatHealthRowDetail(row),
+    // The heading above already says whether this is a fault.
+    detail: sentence(formatHealthRowDetail({ ...row, label: "" })),
     tone: severityToTone(row.severity),
   };
 }
 
 function buildCurrentPlaybackLines(insight: DiagnosticsInsight): ShellPanelLine[] {
   const evidence = insight.currentPlaybackEvidence;
+  if (evidence.playbackStatus === "idle") {
+    return [{ label: "Now", detail: "Nothing is playing", tone: "neutral" }];
+  }
   return [
     { label: "Title", detail: evidence.title, tone: "neutral" },
     { label: "Episode", detail: evidence.episode, tone: "neutral" },
-    { label: "Mode", detail: evidence.mode, tone: "neutral" },
-    { label: "Provider", detail: evidence.provider, tone: "neutral" },
-    { label: "Playback state", detail: evidence.playbackStatus, tone: "neutral" },
-    { label: "Playback generation", detail: evidence.playbackGeneration, tone: "neutral" },
-    { label: "Source", detail: evidence.sourceState, tone: "neutral" },
-    { label: "Cache", detail: evidence.cacheState, tone: "neutral" },
+    { label: "Source", detail: evidence.provider, tone: "neutral" },
+    { label: "State", detail: evidence.playbackStatus, tone: "neutral" },
     { label: "Subtitles", detail: evidence.subtitleOutcome, tone: "neutral" },
-    { label: "Recover", detail: evidence.recoverStatus, tone: "neutral" },
-    {
-      label: "Slowest startup stage",
-      detail: evidence.slowestStartupStage,
-      tone: "neutral",
-    },
   ];
 }
 
@@ -172,11 +175,16 @@ function buildDeveloperEvidenceLines(
     dev.correlation.spanId ? `span ${compactId(dev.correlation.spanId)}` : null,
   ].filter(Boolean);
 
+  const evidence = insight.currentPlaybackEvidence;
   const lines: ShellPanelLine[] = [
+    { label: "Attempt", detail: evidence.playbackGeneration, tone: "neutral" },
+    { label: "Server", detail: evidence.sourceState, tone: "neutral" },
+    { label: "Stream cache", detail: evidence.cacheState, tone: "neutral" },
+    { label: "Recovery", detail: evidence.recoverStatus, tone: "neutral" },
+    { label: "Slowest step", detail: evidence.slowestStartupStage, tone: "neutral" },
     {
       label: "Correlation",
-      detail:
-        correlationParts.length > 0 ? correlationParts.join("  ·  ") : "no active correlation yet",
+      detail: correlationParts.length > 0 ? correlationParts.join(", ") : "None yet",
       tone: "neutral",
     },
     {
@@ -208,7 +216,7 @@ function buildDeveloperEvidenceLines(
   if (dev.sourceInventoryWarnings.length > 0) {
     lines.push({
       label: "Source inventory warnings",
-      detail: dev.sourceInventoryWarnings.join("  ·  "),
+      detail: dev.sourceInventoryWarnings.join(", "),
       tone: "warning",
     });
   }
@@ -216,7 +224,7 @@ function buildDeveloperEvidenceLines(
   if (dev.networkEvents.length > 0) {
     lines.push({
       label: "mpv/network",
-      detail: dev.networkEvents.join("  ·  "),
+      detail: dev.networkEvents.join(", "),
       tone: "neutral",
     });
   }
@@ -239,7 +247,7 @@ function buildRecentSpanLines(
     return [
       {
         label: "Recent events",
-        detail: "newest first",
+        detail: "Newest first",
         tone: "info",
       },
       ...formatDiagnosticTimelineLines(boundedEvents, developerMode ? 20 : 8),
@@ -250,7 +258,7 @@ function buildRecentSpanLines(
   return [
     {
       label: "Recent spans",
-      detail: "newest cycle first  ·  Space toggles",
+      detail: "Newest first. Space opens and closes one",
       tone: "info",
     },
     ...flattenDiagnosticsPanelSpans(model, expanded),
@@ -278,10 +286,10 @@ function buildDecisionTimelineLines(
   const decisions = insight.developerEvidence.recentEvents.filter(isDecisionEvent);
   if (decisions.length === 0) return [];
   return [
-    sectionHeader("Recent Decisions"),
+    sectionHeader("What Kunai chose, and why"),
     ...decisions.slice(0, developerMode ? 12 : 6).map((event) => ({
       label: `${event.category}.${event.operation}`,
-      detail: [event.message, formatTimelineCorrelation(event)].filter(Boolean).join("  ·  "),
+      detail: [event.message, formatTimelineCorrelation(event)].filter(Boolean).join(", "),
       tone: (event.level === "error"
         ? "error"
         : event.level === "warn"
@@ -307,7 +315,7 @@ function formatDiagnosticTimelineLines(
       formatTimelineCorrelation(event),
     ]
       .filter(Boolean)
-      .join("  ·  "),
+      .join(", "),
     tone: event.level === "error" ? "error" : event.level === "warn" ? "warning" : "neutral",
   }));
 }
@@ -320,7 +328,7 @@ function formatTimelineCorrelation(event: DiagnosticEvent): string {
     event.traceId ? `trace ${compactId(event.traceId)}` : null,
   ]
     .filter(Boolean)
-    .join("  ·  ");
+    .join(", ");
 }
 
 function compactId(value: string): string {

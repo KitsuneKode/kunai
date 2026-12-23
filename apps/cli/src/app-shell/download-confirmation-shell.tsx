@@ -1,13 +1,8 @@
-// One mounted download confirmation.
+// Before a download starts: what will be saved, and how
 //
-// The previous implementation re-opened a fresh picker on every edit through a
-// `while (true)` loop. Each pass mounted a new component, so the title poster
-// was fetched again, and a live Kitty placement was replaced mid-session — the
-// image visibly flickered every time you cycled quality. Mounting once and
-// keeping the draft in local state removes that entirely: the poster request
-// key depends on the title and fixed geometry, never on profile state.
+// Mounted once, with the changes kept here. An earlier version opened a new
+// picker after every change, and the poster blinked each time.
 
-import { PickRow } from "@/app-shell/mouse/PickRow";
 import type { Container } from "@/container";
 import { isTitleLevelContent } from "@/domain/media/content-kind";
 import { formatMediaItemCount, presentMedia } from "@/domain/media/media-presentation";
@@ -18,145 +13,137 @@ import type {
 } from "@/services/download/DownloadIntentService";
 import type { MediaKind } from "@kunai/types";
 import { Box, Text, useInput } from "ink";
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useState } from "react";
 
 import {
   updateDownloadConfirmationProfile,
   type DownloadConfirmationEditAction,
 } from "./download-confirmation-profile";
-import { buildDownloadManagerLayout } from "./download-manager-view";
-import { useOverlayOrTerminalSize } from "./overlay-layout-context";
-import { plainModeEnabled, selectionPrefix } from "./plain-mode";
-import { PreviewRail } from "./primitives/PreviewRail";
-import type { PreviewRailModel } from "./primitives/PreviewRail.model";
+import { MouseTarget } from "./mouse/MouseRegions";
+import { useRowTap } from "./mouse/row-tap";
 import { mountRootContent } from "./root-content-state";
-import { truncateLine } from "./shell-text";
+import { AUDIO_SETTINGS_OPTIONS, SUBTITLE_SETTINGS_OPTIONS } from "./settings/registry/shared";
 import { palette } from "./shell-theme";
+import { PosterOutput } from "./SixelPosterPane";
+import { StagePage, useStagePageSpace } from "./stage/stage-page";
+import { PRESS } from "./stage/stage-parts";
+import { STAGE_ROW_MAX, StageGroup, StageMore, StageRow } from "./stage/stage-row";
+import { StageTitle } from "./stage/stage-title";
+import { stageWindow } from "./stage/stage-window";
 import { usePosterPreview } from "./use-poster-preview";
 
-/** Fixed poster geometry. Deliberately independent of the draft profile. */
-const CONFIRMATION_POSTER_ROWS = 12;
-const CONFIRMATION_POSTER_COLS = 30;
+const POSTER_ROWS = 14;
+const POSTER_COLS = 20;
 
 export type DownloadConfirmationResult =
   | { readonly type: "confirmed"; readonly profile: DownloadConfirmationProfile }
   | { readonly type: "cancelled" };
 
-type ConfirmationAction =
-  | {
-      readonly kind: "commit";
-      readonly enrollRunway: boolean;
-      readonly label: string;
-      readonly detail: string;
-    }
-  | {
-      readonly kind: "edit";
-      readonly action: DownloadConfirmationEditAction;
-      readonly label: string;
-      readonly detail: string;
-    }
-  | { readonly kind: "cancel"; readonly label: string; readonly detail: string };
+type DownloadRow = {
+  readonly id: string;
+  readonly label: string;
+  /** What it is set to now. */
+  readonly value?: string;
+  readonly run:
+    | { readonly kind: "start"; readonly keepAhead: boolean }
+    | {
+        readonly kind: "change";
+        readonly forward: DownloadConfirmationEditAction;
+        readonly back: DownloadConfirmationEditAction;
+      };
+};
 
-function describeCleanup(profile: DownloadConfirmationProfile): string {
-  return profile.cleanupPolicy.mode === "cleanup-watched"
-    ? `offers to delete it ${profile.cleanupPolicy.graceDays} days after you watch it`
-    : "keeps the last one you watched";
+function change(
+  forward: DownloadConfirmationEditAction,
+  back: DownloadConfirmationEditAction = forward,
+): DownloadRow["run"] {
+  return { kind: "change", forward, back };
 }
 
-function describeProfile(profile: DownloadConfirmationProfile, title: TitleInfo): string {
-  return [
-    `${profile.audioPreference} audio`,
-    `${profile.subtitlePreference} subtitles`,
-    profile.qualityPreference
-      ? `${profile.qualityPreference} quality`
-      : "highest available quality",
-    profile.cacheArtwork ? (title.posterUrl ? "poster saved too" : "no poster yet") : "no poster",
-    describeCleanup(profile),
-  ].join(" · ");
+function optionName(
+  options: readonly { readonly value: string; readonly label: string }[],
+  value: string,
+): string {
+  return options.find((option) => option.value === value)?.label ?? value;
 }
 
-function buildActions(input: {
-  readonly profile: DownloadConfirmationProfile;
-  readonly title: TitleInfo;
-  readonly isTitleLevel: boolean;
-  readonly hasConfiguredDownloadPath: boolean;
-}): readonly ConfirmationAction[] {
-  const { profile, title, isTitleLevel, hasConfiguredDownloadPath } = input;
-  const detail = describeProfile(profile, title);
+function qualityName(quality: string | undefined): string {
+  return quality && quality !== "best" ? quality : "Best available";
+}
 
+function downloadRows(
+  profile: DownloadConfirmationProfile,
+  input: { readonly oneOff: boolean; readonly folder: string; readonly hasPoster: boolean },
+): readonly DownloadRow[] {
+  const ahead = profile.runwayTarget ?? 1;
   return [
-    { kind: "commit", enrollRunway: false, label: "Queue download", detail },
-    ...(isTitleLevel
+    { id: "start", label: "Download", run: { kind: "start", keepAhead: false } },
+    ...(input.oneOff
       ? []
       : [
           {
-            kind: "commit" as const,
-            enrollRunway: true,
-            label: "Queue download + keep next episodes ready",
-            detail: `${detail} · then keeps the next ${profile.runwayTarget ?? 1} downloaded`,
+            id: "start-ahead",
+            label: `Download, and keep the next ${ahead === 1 ? "one" : ahead} ready`,
+            run: { kind: "start" as const, keepAhead: true },
           },
         ]),
     {
-      kind: "edit" as const,
-      action: "cycle-quality" as const,
-      label: `Quality: ${profile.qualityPreference ?? "highest"}`,
-      detail: "Change the quality. Highest available unless you set a limit",
+      id: "quality",
+      label: "Quality",
+      value: qualityName(profile.qualityPreference),
+      run: change("cycle-quality"),
     },
     {
-      kind: "edit" as const,
-      action: "cycle-audio" as const,
-      label: `Audio: ${profile.audioPreference}`,
-      detail: "Change the audio language",
+      id: "audio",
+      label: "Audio",
+      value: optionName(AUDIO_SETTINGS_OPTIONS, profile.audioPreference),
+      run: change("cycle-audio"),
     },
     {
-      kind: "edit" as const,
-      action: "cycle-subtitle" as const,
-      label: `Subtitles: ${profile.subtitlePreference}`,
-      detail: "Change the subtitle language",
+      id: "subtitles",
+      label: "Subtitles",
+      value: optionName(SUBTITLE_SETTINGS_OPTIONS, profile.subtitlePreference),
+      run: change("cycle-subtitle"),
     },
-    {
-      kind: "edit" as const,
-      action: "toggle-artwork" as const,
-      label: `Poster: ${profile.cacheArtwork ? "saved" : "off"}`,
-      detail: "Save the poster with the video",
-    },
-    ...(hasConfiguredDownloadPath
+    ...(input.hasPoster
       ? [
           {
-            kind: "edit" as const,
-            action: "toggle-destination" as const,
-            label: `Save to: ${profile.outputDirectory ? "configured folder" : "default offline library"}`,
-            detail: "Switch between your configured folder and the default library",
+            id: "poster",
+            label: "Save the poster",
+            value: profile.cacheArtwork ? "Yes" : "No",
+            run: change("toggle-artwork"),
           },
         ]
       : []),
-    ...(isTitleLevel
+    ...(input.folder
+      ? [
+          {
+            id: "folder",
+            label: "Save in",
+            value: profile.outputDirectory ? input.folder : "Kunai's own folder",
+            run: change("toggle-destination"),
+          },
+        ]
+      : []),
+    ...(input.oneOff
       ? []
       : [
           {
-            kind: "edit" as const,
-            action: "increase-runway" as const,
-            label: `Keep ready ahead: ${profile.runwayTarget ?? 1} episode(s)`,
-            detail: "Pre-download upcoming episodes so they are ready offline",
+            id: "ahead",
+            label: "Episodes to keep ready",
+            value: String(ahead),
+            run: change("increase-runway", "decrease-runway"),
           },
           {
-            kind: "edit" as const,
-            action: "decrease-runway" as const,
-            label: "Keep fewer ready ahead",
-            detail: "Lower how many episodes are pre-downloaded",
-          },
-          {
-            kind: "edit" as const,
-            action: "toggle-cleanup" as const,
-            label: `After watching: ${describeCleanup(profile)}`,
-            detail: "Whether watched episodes are suggested for cleanup (never auto-deleted)",
+            id: "cleanup",
+            label: "After you watch it",
+            value:
+              profile.cleanupPolicy.mode === "cleanup-watched"
+                ? `Offer to delete after ${profile.cleanupPolicy.graceDays} days`
+                : "Keep the last one",
+            run: change("toggle-cleanup"),
           },
         ]),
-    {
-      kind: "cancel" as const,
-      label: "Cancel",
-      detail: "Close without downloading (or press Esc)",
-    },
   ];
 }
 
@@ -177,168 +164,140 @@ export function DownloadConfirmationContent({
 }): React.ReactElement {
   const [draft, setDraft] = useState(initialProfile);
   const [cursor, setCursor] = useState(0);
-  const isTitleLevel = isTitleLevelContent(mediaKind, title.type);
-  // Same list/rail split the download manager uses, so the two surfaces cannot
-  // drift and there is only one width reservation to reason about.
-  const { cols } = useOverlayOrTerminalSize();
-  const layout = buildDownloadManagerLayout(cols, { rail: !plainModeEnabled() });
+  const space = useStagePageSpace();
+  const tapRow = useRowTap<string>();
+  const folder = container.config.downloadPath.trim();
+  const rows = downloadRows(draft, {
+    oneOff: isTitleLevelContent(mediaKind, title.type),
+    folder,
+    hasPoster: Boolean(title.posterUrl),
+  });
+  const at = Math.min(cursor, rows.length - 1);
+  const focused = rows[at];
 
-  // The poster request identity: title artwork plus fixed geometry. Nothing
-  // here reads `draft`, so no edit can re-key the fetch or replace the
-  // on-screen Kitty placement.
+  // Keyed on the title alone, so a change to a row never reloads the picture.
+  const showPoster = space.split && space.rows >= POSTER_ROWS + 5;
   const { poster } = usePosterPreview(title.posterUrl, {
-    rows: CONFIRMATION_POSTER_ROWS,
-    cols: CONFIRMATION_POSTER_COLS,
-    enabled: Boolean(title.posterUrl),
+    rows: POSTER_ROWS,
+    cols: POSTER_COLS,
+    enabled: showPoster && Boolean(title.posterUrl),
     variant: "preview",
     placementSlot: "overlay-picker",
   });
 
-  const presentation = useMemo(
-    () =>
-      presentMedia({
-        title: title.name,
-        mediaKind,
-        season: items[0]?.kind === "episode" ? items[0].episode.season : undefined,
-        episode: items[0]?.kind === "episode" ? items[0].episode.episode : undefined,
-        contentType: title.type,
-      }),
-    [title.name, title.type, mediaKind, items],
-  );
+  const first = items[0];
+  const presentation = presentMedia({
+    title: title.name,
+    mediaKind,
+    season: first?.kind === "episode" ? first.episode.season : undefined,
+    episode: first?.kind === "episode" ? first.episode.episode : undefined,
+    contentType: title.type,
+  });
+  const what =
+    items.length === 1
+      ? (presentation.positionLabel ?? presentation.kindLabel)
+      : formatMediaItemCount({ mediaKind, contentType: title.type, count: items.length });
 
-  const actions = useMemo(
-    () =>
-      buildActions({
-        profile: draft,
-        title,
-        isTitleLevel,
-        hasConfiguredDownloadPath: Boolean(container.config.downloadPath.trim()),
-      }),
-    [draft, title, isTitleLevel, container.config.downloadPath],
-  );
-
-  const positionCodes = items
-    .flatMap((item) =>
-      item.kind === "episode"
-        ? [
-            presentMedia({
-              title: title.name,
-              mediaKind,
-              season: item.episode.season,
-              episode: item.episode.episode,
-              contentType: title.type,
-            }).positionLabel ?? [],
-          ].flat()
-        : [],
-    )
-    .join(", ");
-
-  const subtitle = [
-    formatMediaItemCount({ mediaKind, contentType: title.type, count: items.length }),
-    positionCodes || null,
-    "edits stay local until you queue",
-  ]
-    .filter(Boolean)
-    .join(" · ");
-
-  const run = useCallback(
-    (action: ConfirmationAction) => {
-      if (action.kind === "cancel") {
-        onFinish({ type: "cancelled" });
-        return;
-      }
-      if (action.kind === "commit") {
+  const run = (row: DownloadRow, step: 1 | -1 = 1) => {
+    if (row.run.kind === "start") {
+      if (step === 1) {
         onFinish({
           type: "confirmed",
-          profile: { ...draft, enrollKeepWatchingOffline: action.enrollRunway },
+          profile: { ...draft, enrollKeepWatchingOffline: row.run.keepAhead },
         });
-        return;
       }
-      setDraft((current) =>
-        updateDownloadConfirmationProfile(
-          current,
-          action.action,
-          container.config.downloadPath,
-          container.config.autoCleanupGraceDays,
-        ),
-      );
-    },
-    [draft, onFinish, container.config.downloadPath, container.config.autoCleanupGraceDays],
-  );
+      return;
+    }
+    const action = step === 1 ? row.run.forward : row.run.back;
+    setDraft((current) =>
+      updateDownloadConfirmationProfile(
+        current,
+        action,
+        folder,
+        container.config.autoCleanupGraceDays,
+        step,
+      ),
+    );
+  };
+
+  const move = (step: 1 | -1) => setCursor((at + step + rows.length) % rows.length);
 
   useInput((_input, key) => {
-    if (key.escape) {
-      onFinish({ type: "cancelled" });
-      return;
-    }
-    if (key.upArrow) {
-      setCursor((index) => (index - 1 + actions.length) % actions.length);
-      return;
-    }
-    if (key.downArrow) {
-      setCursor((index) => (index + 1) % actions.length);
-      return;
-    }
-    if (key.return) {
-      const action = actions[Math.min(cursor, actions.length - 1)];
-      if (action) run(action);
+    if (key.escape) onFinish({ type: "cancelled" });
+    else if (key.upArrow) move(-1);
+    else if (key.downArrow) move(1);
+    else if (!focused) return;
+    else if (key.return) run(focused);
+    else if ((key.leftArrow || key.rightArrow) && focused.run.kind === "change") {
+      run(focused, key.leftArrow ? -1 : 1);
     }
   });
 
-  const railModel: PreviewRailModel = {
-    title: presentation.title,
-    subtitle: presentation.positionLabel ?? presentation.kindLabel,
-    posterUrl: title.posterUrl,
-    posterState: title.posterUrl ? "ready" : "none",
-    facts: [
-      {
-        label: "Items",
-        value: formatMediaItemCount({ mediaKind, contentType: title.type, count: items.length }),
-      },
-      { label: "Quality", value: draft.qualityPreference ?? "highest" },
-      { label: "Audio", value: draft.audioPreference },
-      { label: "Subtitles", value: draft.subtitlePreference },
-    ],
-  };
+  const width = Math.min(space.split ? space.listWidth : space.width, STAGE_ROW_MAX);
+  const firstSetting = rows.findIndex((row) => row.run.kind === "change");
+  const listRows = space.split ? space.rows : Math.max(3, space.rows - 2);
+  const view = stageWindow(
+    rows.map((_row, index) => (index === firstSetting ? 3 : 1)),
+    at,
+    listRows,
+  );
+  const changing = focused?.run.kind === "change";
 
   return (
-    <Box flexDirection="row" width={layout.columns}>
-      <Box flexDirection="column" width={layout.listWidth}>
-        <Text color={palette.text} bold>
-          {truncateLine(`Download ${presentation.title}?`, layout.listWidth)}
-        </Text>
-        <Text color={palette.muted}>{truncateLine(subtitle, layout.listWidth)}</Text>
-        <Box flexDirection="column" marginTop={1}>
-          {actions.map((action, index) => {
-            const selected = index === cursor;
+    <StagePage
+      name={space.split ? "Download" : `Download ${presentation.title}`}
+      aside={space.split ? undefined : what}
+      space={space}
+      keys={[
+        { key: "Enter", label: changing ? "change" : "download", press: PRESS.enter },
+        ...(changing ? [{ key: "←→", label: "back or forward" }] : []),
+        { key: "Esc", label: "back", press: PRESS.escape },
+      ]}
+    >
+      <Box justifyContent="space-between" overflow="hidden" flexShrink={0}>
+        <Box flexDirection="column" width={width} flexShrink={0}>
+          {rows.slice(view.start, view.end).map((row, offset) => {
+            const index = view.start + offset;
             return (
-              <PickRow
-                key={`${action.kind}-${action.label}`}
-                id={`download-confirm:${action.kind}:${index}`}
-                index={index}
-                selectedIndex={cursor}
-              >
-                <Box flexDirection="column">
-                  <Text color={selected ? palette.accent : palette.text} bold={selected}>
-                    {truncateLine(`${selectionPrefix(selected)}${action.label}`, layout.listWidth)}
-                  </Text>
-                  {selected ? (
-                    <Text color={palette.muted} wrap="truncate">
-                      {truncateLine(`    ${action.detail}`, layout.listWidth)}
-                    </Text>
-                  ) : null}
-                </Box>
-              </PickRow>
+              <React.Fragment key={row.id}>
+                {index === firstSetting ? (
+                  <StageGroup name="How to save it" first={offset === 0} />
+                ) : null}
+                <MouseTarget
+                  id={`download-confirm:${row.id}`}
+                  flexShrink={0}
+                  onClick={() => {
+                    if (tapRow(row.id, index === at) === "activate") run(row);
+                    else setCursor(index);
+                  }}
+                  onWheel={(direction) => move(direction === "up" ? -1 : 1)}
+                >
+                  <StageRow
+                    selected={index === at}
+                    width={width}
+                    label={row.label}
+                    end={row.value}
+                    endColor={palette.text}
+                  />
+                </MouseTarget>
+              </React.Fragment>
             );
           })}
+          <StageMore above={view.start} below={rows.length - view.end} />
         </Box>
+        {space.split ? (
+          <Box flexDirection="column" width={space.sideWidth} flexShrink={0}>
+            {showPoster && poster.kind !== "none" ? (
+              <Box marginBottom={1}>
+                <PosterOutput poster={poster} />
+              </Box>
+            ) : null}
+            <StageTitle title={presentation.title} width={space.sideWidth} />
+            <Text color={palette.textDim}>{what}</Text>
+          </Box>
+        ) : null}
       </Box>
-      {layout.showRail ? (
-        <Box marginLeft={2}>
-          <PreviewRail model={railModel} width={layout.railWidth} poster={poster} />
-        </Box>
-      ) : null}
-    </Box>
+    </StagePage>
   );
 }
 

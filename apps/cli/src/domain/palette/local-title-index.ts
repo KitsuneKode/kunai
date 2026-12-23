@@ -54,7 +54,7 @@ export interface LocalTitleEntry {
   readonly queueEntryId?: string;
   /** ms epoch; higher = more recently touched. Tie-breaks equal-tier matches. */
   readonly recency?: number;
-  /** Right-column hint already composed, e.g. "S2 E5 · history" or "watchlist". */
+  /** Right-column hint already composed, e.g. "S2 E5, history" or "watchlist". */
   readonly detail: string;
 }
 

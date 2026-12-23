@@ -50,5 +50,5 @@ export function formatPlaybackDownloadStripe(job: DownloadJobRecord): string {
       : job.status === "queued"
         ? "queued"
         : job.status;
-  return `${episodeLabel}  ·  ${statusLabel}`;
+  return `${episodeLabel}, ${statusLabel}`;
 }

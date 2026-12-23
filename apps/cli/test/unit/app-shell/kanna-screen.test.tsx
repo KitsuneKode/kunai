@@ -53,6 +53,12 @@ describe("reading a screen", () => {
     expect(at(40, 0)).toBe(false);
   });
 
+  test("she never stands in front of the row being chosen", () => {
+    const row = (mark: string) => read(<Text>{`${mark} Andor                    2022`}</Text>);
+    expect(row(" ").at(15, 0)).toBe(false);
+    expect(row("▌").at(15, 0)).toBe(true);
+  });
+
   test("wide letters take two cells", () => {
     const { at } = read(<Text>葬送</Text>);
     expect(at(3, 0)).toBe(true);

@@ -276,7 +276,6 @@ describe("single ownership", () => {
       "stage/machine-check.tsx",
       "exit-shell.tsx",
       "loading-shell.tsx",
-      "primitives/StateBlock.tsx",
     ]) {
       if (/<CompanionPet\b/u.test(read(file))) offenders.push(file);
     }

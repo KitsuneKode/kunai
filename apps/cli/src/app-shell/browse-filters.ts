@@ -312,3 +312,16 @@ function getOptionSearchText<T>(option: BrowseShellOption<T>): string {
     .join(" ")
     .toLowerCase();
 }
+
+/** The filters in force, as the result line names them. One nobody could apply says so. */
+export function filterWords(processed: {
+  readonly upstreamFilterBadges: readonly string[];
+  readonly localFilterBadges: readonly string[];
+  readonly unsupportedFilterBadges: readonly string[];
+}): readonly string[] {
+  return [
+    ...processed.upstreamFilterBadges,
+    ...processed.localFilterBadges,
+    ...processed.unsupportedFilterBadges.map((badge) => `${badge} ignored`),
+  ];
+}

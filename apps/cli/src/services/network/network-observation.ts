@@ -78,7 +78,7 @@ export function observeResolveNetworkOutcome(
   const failureText = resolveResult.attempts
     .map((attempt) => attempt.failure?.message ?? "")
     .filter(Boolean)
-    .join(" · ");
+    .join(", ");
   if (!failureText) return;
   if (classifyNetworkFailure(failureText) === "unknown") return;
   recordNetworkFailure(container, failureText, "provider-error");

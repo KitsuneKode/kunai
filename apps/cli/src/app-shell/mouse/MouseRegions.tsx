@@ -309,6 +309,7 @@ export function MouseTarget(props: {
   /** Focus/preview only; hover must never activate a command. */
   readonly onHover?: () => void;
   readonly flexShrink?: number;
+  readonly flexGrow?: number;
   /**
    * Layout of the wrapping Box. "column" makes a list row render exactly as
    * it did unwrapped: a fixed-width row inside a row-direction Box would
@@ -342,6 +343,7 @@ export function MouseTarget(props: {
     <Box
       ref={ref}
       flexShrink={props.flexShrink}
+      flexGrow={props.flexGrow}
       flexDirection={props.flexDirection}
       backgroundColor={
         props.feedback && props.active !== false && interaction !== "idle"

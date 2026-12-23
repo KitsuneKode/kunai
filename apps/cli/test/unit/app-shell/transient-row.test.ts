@@ -16,7 +16,7 @@ describe("selectTransientRow", () => {
     expect(selectTransientRow({ ...EMPTY })).toBeNull();
   });
 
-  test("an error alert out-prioritises a toast and renders dim, tone preserved", () => {
+  test("an error alert out-prioritises a toast and stays bright, tone preserved", () => {
     const row = selectTransientRow({
       ...EMPTY,
       alert: { text: "playback failed", tone: "error" },
@@ -24,7 +24,7 @@ describe("selectTransientRow", () => {
     });
     expect(row?.text).toBe("playback failed");
     expect(row?.tone).toBe("error");
-    expect(row?.dim).toBe(true);
+    expect(row?.quiet).toBe(false);
     expect(row?.accent).toBe(false);
   });
 
@@ -43,34 +43,34 @@ describe("selectTransientRow", () => {
     const row = selectTransientRow({
       ...EMPTY,
       notificationToast: "● New episode — X",
-      streakMilestoneAlert: "🔥 5-day streak!",
-      presenceBootLine: { text: "Discord presence · connected", tone: "success" },
+      streakMilestoneAlert: "5 days in a row",
+      presenceBootLine: { text: "Discord connected", tone: "success" },
     });
     expect(row?.text).toBe("● New episode — X");
     expect(row?.accent).toBe(true);
-    expect(row?.dim).toBe(false);
+    expect(row?.quiet).toBe(false);
   });
 
   test("streak milestone wins over presence", () => {
     const row = selectTransientRow({
       ...EMPTY,
-      streakMilestoneAlert: "🔥 5-day streak!",
-      presenceBootLine: { text: "Discord presence · connected", tone: "success" },
+      streakMilestoneAlert: "5 days in a row",
+      presenceBootLine: { text: "Discord connected", tone: "success" },
     });
-    expect(row?.text).toBe("🔥 5-day streak!");
+    expect(row?.text).toBe("5 days in a row");
   });
 
-  test("a calm presence line dims; an error presence line stays bright", () => {
+  test("a calm presence line is quiet; an error presence line stands out", () => {
     const calm = selectTransientRow({
       ...EMPTY,
       presenceBootLine: { text: "connected", tone: "success" },
     });
-    expect(calm?.dim).toBe(true);
+    expect(calm?.quiet).toBe(true);
     const err = selectTransientRow({
       ...EMPTY,
       presenceBootLine: { text: "could not connect", tone: "error" },
     });
-    expect(err?.dim).toBe(false);
+    expect(err?.quiet).toBe(false);
   });
 
   test("at-risk then weekly digest are the lowest priority", () => {
@@ -85,7 +85,7 @@ describe("selectTransientRow", () => {
       ...EMPTY,
       notificationToast: "● New episode — X",
       undoLine: { text: "Added to queue · Ctrl+Z undo", tone: "info" },
-      streakMilestoneAlert: "🔥 5-day streak!",
+      streakMilestoneAlert: "5 days in a row",
     });
     expect(row?.text).toBe("Added to queue · Ctrl+Z undo");
     expect(row?.tone).toBe("info");

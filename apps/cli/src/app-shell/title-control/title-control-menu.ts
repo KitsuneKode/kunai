@@ -32,7 +32,7 @@ function buildSubtitle(ctx: TitleControlContext): string {
   if (ctx.titleName) parts.push(ctx.titleName);
   if (ctx.providerName) parts.push(ctx.providerName);
   if (ctx.isAnime) parts.push("anime");
-  return parts.length > 0 ? parts.join(" · ") : "Choose an action for this title";
+  return parts.length > 0 ? parts.join(", ") : "Choose an action for this title";
 }
 
 /** Progressive-disclosure menu model driven by the action selector. */

@@ -62,12 +62,12 @@ describe("describePauseState", () => {
 
   test("scales the phrasing to the remaining time", () => {
     const inMinutes = new Date(now.getTime() + 20 * 60_000);
-    expect(describePauseState({ paused: true, until: inMinutes }, now)).toBe("paused for 20m");
+    expect(describePauseState({ paused: true, until: inMinutes }, now)).toBe("Paused for 20m");
 
     const inHours = new Date(now.getTime() + 3 * 60 * 60_000);
-    expect(describePauseState({ paused: true, until: inHours }, now)).toBe("paused for 3h");
+    expect(describePauseState({ paused: true, until: inHours }, now)).toBe("Paused for 3h");
 
     const inDays = new Date(now.getTime() + 3 * 24 * 60 * 60_000);
-    expect(describePauseState({ paused: true, until: inDays }, now)).toContain("paused until");
+    expect(describePauseState({ paused: true, until: inDays }, now)).toContain("Paused until");
   });
 });

@@ -1,25 +1,40 @@
 # settings-main · medium (100×45)
- Settings
- series default  ·  discover auto  ·  series movy  ·  anime anilight
-  General   Sources  Playback & Offline  Accounts & Sync  Privacy & System
+    Settings
 
+    General    Sources    Playback    Accounts    Privacy
 
- GENERAL ────────────────────────────────────────────────────────────────────────────────────────
- Startup, appearance, language, and discover preferences
+      The app
+      Start on                         Series & films
+      Key hints                                   All
+      Theme                               Sumi Sakura
+      Plain text for screen readers               Off
+      Kanna                                        On
+      Sounds                                       On
+      Desktop notifications                       Off
+      Tips                                         On
+      Reset tips
 
- STARTUP & SHELL ────────────────────────────────────────────────────────────────────────────────
-   Start on · Series & films
-   Footer hints · Detailed
-   Theme · Sumi Sakura
-   Plain / screen-reader mode · ○ off
-   Mascot & tips · ● on
-   Sounds · ● on
-   Desktop notifications · ○ off
-   Tips · ● on
-   Reset tips
+      Language and quality
+      Anime audio                            Original
+      Anime subtitles                         English
+      Anime quality                    Best available
+      Series audio                           Original
+      Series subtitles                           None
+      Series quality                   Best available
+      Film audio                             Original
+      Film subtitles                          English
+      Film quality                     Best available
+      YouTube audio                          Original
+      YouTube subtitles                       English
+      YouTube quality                           1080p
+      Subtitle search key                     Not set
+      Anime title names                       English
 
- LANGUAGE & SUBTITLES ───────────────────────────────────────────────────────────────────────────
- The audio, subtitles and quality to pick when there is a choice
-   Anime audio · Original
-   Anime subtitles · English
-  ▼ ...
+      Suggestions
+      Start with suggestions                      Off
+      Suggest from                               Auto
+      How many to suggest                   24 titles
+      Suggest something after a video              On
+      Show time watched                            On
+
+    Enter change   Tab next page   / find   Esc back

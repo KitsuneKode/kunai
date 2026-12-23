@@ -163,7 +163,7 @@ test("live mpv selection and visibility outrank URL inventory and startup defaul
   };
   expect(projectPlaybackSubtitleState(stream, "none")).toMatchObject({
     kind: "selected",
-    label: "subtitle playing · Embedded Japanese",
+    label: "subtitle playing, Embedded Japanese",
   });
   expect(
     projectPlaybackSubtitleState({ ...stream, playbackSubtitle: { id: 3, visible: false } }, "en"),
@@ -192,7 +192,7 @@ test("live YouTube embedded captions need no external subtitle URL", () => {
       },
       "none",
     ),
-  ).toMatchObject({ kind: "selected", label: "subtitle playing · en" });
+  ).toMatchObject({ kind: "selected", label: "subtitle playing, en" });
 });
 
 test("native Off takes precedence over visibility when no subtitle is selected", () => {

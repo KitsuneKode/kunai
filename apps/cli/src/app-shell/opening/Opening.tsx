@@ -18,10 +18,10 @@ import { allocKittyImageId } from "../poster-renderer";
 import { truncateLine } from "../shell-text";
 import { palette } from "../shell-theme";
 import { playOpeningScore, playSound, quietSounds, soundReady } from "../sound/sounds";
-import { supportsStageBackdrop } from "../stage/stage-backdrop";
+import { supportsStageBackdrop, takeOverStagePicture } from "../stage/stage-backdrop";
 import { StageButton, StageKeyRow, stageMargin, PRESS, type StageKey } from "../stage/stage-parts";
 import { parseHexColor, type Rgb } from "../stage/stage-scrim";
-import { repaintStage, setStagePicture, useStageBare, useStageMounted } from "../stage/stage-store";
+import { repaintStage, useStageBare, useStageMounted } from "../stage/stage-store";
 import { StageTitle, supportsLargeTitles } from "../stage/stage-title";
 import { useShellDimensions } from "../use-viewport-policy";
 import { WORDS_SHARE, type Grade, type WordsSide } from "./light";
@@ -264,7 +264,7 @@ export function Opening({
       random: Math.random,
     });
     show.current = next;
-    setStagePicture(supportsStageBackdrop());
+    const giveBack = takeOverStagePicture();
     const name = () => {
       if (!gone) setStep((now) => (now === "film" ? "name" : now));
     };
@@ -295,7 +295,7 @@ export function Opening({
     return () => {
       gone = true;
       next.stop();
-      setStagePicture(false);
+      giveBack();
       show.current = null;
       screen.current = null;
     };
@@ -436,7 +436,7 @@ export function Opening({
           </>
         ) : (
           <>
-            <StageTitle title="Pick your colours" width={width} size={2} />
+            <StageTitle title="Pick your colors" width={width} size={2} />
             <Box height={1} flexShrink={0} />
             <Choices
               id="opening:colours"

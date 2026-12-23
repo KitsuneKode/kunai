@@ -15,8 +15,7 @@ test("a settings save failure is visible and recorded without enabling analytics
   const handle = render(
     <SettingsShell
       container={container}
-      width={100}
-      maxRows={20}
+      status={null}
       commandMode={false}
       initialSectionId="subheading:advanced"
       onClose={() => {}}
@@ -26,7 +25,7 @@ test("a settings save failure is visible and recorded without enabling analytics
     { columns: 100, rows: 30 },
   );
   try {
-    expect(handle.lastFrame()).toContain("Memory panel");
+    expect(handle.lastFrame()).toContain("Show memory use");
     handle.stdin.enqueue("\r");
     await waitUntil(
       () => handle.lastFrame().includes("Couldn't save settings: disk write refused"),

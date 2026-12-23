@@ -70,7 +70,7 @@ export function buildDependencyRows(
     // Degraded, not blocking: browsing, the watchlist, and the calendar all
     // work without it. Calling it blocking would be a lie about what is broken.
     state: mpvRequired && !snapshot.mpv ? "degraded" : "ok",
-    role: "playback",
+    role: "Plays the video",
     detail: snapshot.mpv
       ? "found on PATH"
       : mpvRequired
@@ -103,26 +103,26 @@ export function buildDependencyRows(
         : hwDegraded && hwProbeGuidesPlayback
           ? "degraded"
           : "ok",
-    role: "playback · GPU decode",
+    role: "Plays on the graphics card",
     detail: !snapshot.mpvRequired
       ? "not used by the selected player"
       : hwUnavailable
         ? "skipped, mpv not found"
         : hw.status === "hardware"
-          ? `auto-safe ok (${hw.autoSafeDriver})${hw.fromCache ? " · cached" : ""}`
+          ? `auto-safe ok (${hw.autoSafeDriver})${hw.fromCache ? ", checked earlier" : ""}`
           : hw.status === "no-hardware"
             ? hwProbeGuidesPlayback
               ? hw.drivers.length
-                ? `no usable auto-safe path · help lists ${hw.drivers.join(", ")}`
+                ? `no usable auto-safe path, help lists ${hw.drivers.join(", ")}`
                 : "no usable auto-safe path"
-              : `no auto-safe hardware evidence · unused by mpv-hwdec=${hwMode}`
+              : `no auto-safe hardware evidence, unused by mpv-hwdec=${hwMode}`
             : hw.status === "probe-failed"
               ? hwProbeGuidesPlayback
-                ? "probe failed or timed out · playback uses mpv default"
-                : `probe incomplete · unused by mpv-hwdec=${hwMode}`
+                ? "probe failed or timed out, so mpv decides"
+                : `probe incomplete, unused by mpv-hwdec=${hwMode}`
               : hwProbeGuidesPlayback
-                ? "not probed yet · [r] recheck probes"
-                : `not probed · unused by mpv-hwdec=${hwMode}`,
+                ? "not checked yet, r checks again"
+                : `not checked, unused by mpv-hwdec=${hwMode}`,
     fix: null,
     ...(hwProbeGuidesPlayback && (hw.status === "no-hardware" || hw.status === "probe-failed")
       ? {
@@ -139,7 +139,7 @@ export function buildDependencyRows(
     name: "VLC",
     scope: "always",
     state: vlcRequired && !snapshot.vlc ? "degraded" : "ok",
-    role: "playback",
+    role: "Plays the video",
     detail: snapshot.vlc ? "found" : vlcRequired ? "not found" : "not required by selected player",
     fix: vlcIssue ? fixFor(vlcIssue.install, target) : null,
     ...(vlcRequired && !snapshot.vlc
@@ -153,7 +153,7 @@ export function buildDependencyRows(
     name: "yt-dlp",
     scope: "youtube",
     state: snapshot.ytDlp ? "ok" : "degraded",
-    role: "youtube · downloads",
+    role: "YouTube and downloads",
     detail: snapshot.ytDlp ? "found on PATH" : "not found",
     fix: ytDlpIssue ? fixFor(ytDlpIssue.install, target) : null,
     ...(snapshot.ytDlp ? null : { consequence: "YouTube playback and downloads need it." }),
@@ -167,7 +167,7 @@ export function buildDependencyRows(
     name: "ffmpeg",
     scope: "downloads",
     state: snapshot.ffprobe ? "ok" : "degraded",
-    role: "quality · downloads",
+    role: "Best quality and downloads",
     detail: snapshot.ffprobe ? "found on PATH" : "not found",
     fix: ffmpegIssue ? fixFor(ffmpegIssue.install, target) : null,
     ...(snapshot.ffprobe
@@ -185,7 +185,7 @@ export function buildDependencyRows(
     name: "curl-impersonate",
     scope: "anime",
     state: snapshot.curl.impersonates && !curlBroken ? "ok" : "degraded",
-    role: "anime search",
+    role: "Anime search",
     detail: curlBroken
       ? `${snapshot.curl.profile ?? "curl"} found, but it won't run`
       : snapshot.curl.impersonates
@@ -207,10 +207,10 @@ export function buildDependencyRows(
     name: "posters",
     scope: "always",
     state: snapshot.image.renderer !== "none" ? "ok" : "degraded",
-    role: "artwork",
+    role: "Pictures",
     detail:
       snapshot.image.renderer !== "none"
-        ? `${snapshot.image.renderer} · ${snapshot.image.terminal}`
+        ? `${snapshot.image.renderer} in ${snapshot.image.terminal}`
         : snapshot.image.terminal && snapshot.image.terminal !== "unknown"
           ? `${snapshot.image.terminal} has no image support`
           : "this terminal has no image support",
@@ -225,7 +225,7 @@ export function buildDependencyRows(
       name: "data & cache",
       scope: "always",
       state: "ok",
-      role: "history · offline",
+      role: "history and downloads",
       detail: options.dataDir,
       fix: null,
     });

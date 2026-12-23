@@ -29,7 +29,7 @@ describe("presentMedia", () => {
         season: 1,
         episode: 3,
       }).positionLabel,
-    ).toBe("S01E03");
+    ).toBe("S1 E3");
   });
 
   test("series default a missing season to 1 when an episode is present", () => {
@@ -42,8 +42,8 @@ describe("presentMedia", () => {
     ).toMatchObject({
       kindLabel: "Series",
       position: { kind: "episode", episode: 3, season: 1, seasonIsMeaningful: true },
-      positionLabel: "S01E03",
-      titleWithPosition: "Severance S01E03",
+      positionLabel: "S1 E3",
+      titleWithPosition: "Severance S1 E3",
       itemNoun: "episode",
     });
   });
@@ -56,7 +56,7 @@ describe("presentMedia", () => {
         season: 1,
         episode: 4,
       }).positionLabel,
-    ).toBe("E04");
+    ).toBe("E4");
 
     expect(
       presentMedia({
@@ -66,7 +66,7 @@ describe("presentMedia", () => {
         episode: 4,
         seasonIsMeaningful: true,
       }).positionLabel,
-    ).toBe("S02E04");
+    ).toBe("S2 E4");
   });
 
   test("anime with a meaningful flag but no valid season stays episode-only", () => {
@@ -81,7 +81,7 @@ describe("presentMedia", () => {
       kindLabel: "Anime",
       itemNoun: "episode",
       position: { kind: "episode", episode: 4, seasonIsMeaningful: false },
-      positionLabel: "E04",
+      positionLabel: "E4",
     });
   });
 
@@ -170,7 +170,7 @@ describe("presentMedia", () => {
   ] as const)("falls back to season 1 for %s series season values", (_label, season) => {
     expect(
       presentMedia({ title: "Severance", mediaKind: "series", season, episode: 3 }).positionLabel,
-    ).toBe("S01E03");
+    ).toBe("S1 E3");
   });
 
   test("anime never renders an invalid season even when marked meaningful", () => {
@@ -182,7 +182,7 @@ describe("presentMedia", () => {
         episode: 4,
         seasonIsMeaningful: true,
       }).positionLabel,
-    ).toBe("E04");
+    ).toBe("E4");
   });
 
   test("three-digit episodes keep their full number", () => {

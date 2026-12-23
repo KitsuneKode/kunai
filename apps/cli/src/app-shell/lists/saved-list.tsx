@@ -252,7 +252,7 @@ export function SavedList({
   return (
     <StageList
       name="Saved"
-      aside={items.length > 0 ? String(items.length) : undefined}
+      aside={items.length > 0 ? `${items.length} title${items.length === 1 ? "" : "s"}` : undefined}
       tabs={TABS}
       tab={tab}
       onTab={setTab}

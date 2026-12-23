@@ -13,5 +13,8 @@ export function formatHealthRowDetail(row: {
     if (meaningful.some((seen) => seen.toLowerCase() === trimmed.toLowerCase())) continue;
     meaningful.push(trimmed);
   }
-  return meaningful.join("  ·  ");
+  return meaningful.join(". ");
 }
+
+/** The verdict when no row is worse than normal. The support bundle leaves it out. */
+export const NOTHING_WRONG = "Everything looks fine";
