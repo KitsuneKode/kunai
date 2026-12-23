@@ -114,7 +114,7 @@ describe("PlaybackPhase.execute characterization (online provider path)", () => 
     expect(report.playbackStatus).toBe("idle");
     expect(report.feedback).toContainEqual({
       detail: "Finding a stream",
-      note: "Esc cancel · returns to results",
+      note: "Esc goes back to the results",
     });
   });
 
@@ -300,10 +300,10 @@ describe("PlaybackPhase.execute characterization (online provider path)", () => 
     expect(report.shellCalls).toEqual([]);
     expect(report.phases).toEqual([...PLAY_ENDED, ...PLAY]);
     expect(report.feedback).toContainEqual({
-      note: "✓ Fixture Anime S01E01 · episode complete",
+      note: "Finished Fixture Anime S1 E1.",
     });
     expect(report.feedback.filter(({ detail }) => detail === "Auto-next ready")).toHaveLength(5);
-    expect(report.feedback).toContainEqual({ detail: "Loading next episode", note: "S01E02" });
+    expect(report.feedback).toContainEqual({ detail: "Loading next episode", note: "S1 E2" });
   });
 
   test("Next from the post-play menu resolves and plays the following episode", async () => {

@@ -24,7 +24,5 @@ export function formatLanguageBadge(input: LanguageBadgeInput): string {
 }
 
 export function formatSourceEvidence(input: SourceEvidenceInput): string {
-  return [input.nativeLabel, input.host]
-    .filter((part): part is string => Boolean(part))
-    .join(" · ");
+  return [input.nativeLabel, input.host].filter((part): part is string => Boolean(part)).join(", ");
 }

@@ -34,7 +34,7 @@ function footerActionFromBinding(
 ): FooterAction {
   const binding = bindings.find((candidate) => candidate.id === id);
   return {
-    key: binding ? (footerKeyFromBinding(binding).split(" / ")[0] ?? "") : "",
+    key: binding ? (footerKeyFromBinding(binding).split(", ")[0] ?? "") : "",
     label: options.label ?? binding?.hintLabel ?? binding?.label ?? String(action),
     action,
     primary: options.primary,
@@ -168,11 +168,11 @@ export function buildPlaybackSignalRail(
   if (state.qualityLabel?.trim()) {
     const fpsMatch = state.qualityLabel.match(/(\d+)\s*fps\b/i);
     const resolution = state.qualityLabel
-      .replace(/\s*[·|]\s*\d+\s*fps\b/gi, "")
+      .replace(/\s*[·|,]\s*\d+\s*fps\b/gi, "")
       .replace(/\d+\s*fps\b/gi, "")
       .trim();
     if (resolution) {
-      lines.push(fpsMatch ? `${resolution} · ${fpsMatch[1]}fps` : resolution);
+      lines.push(fpsMatch ? `${resolution}, ${fpsMatch[1]}fps` : resolution);
     } else if (fpsMatch) {
       lines.push(`${fpsMatch[1]}fps`);
     }

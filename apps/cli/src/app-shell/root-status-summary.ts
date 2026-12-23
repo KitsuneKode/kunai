@@ -274,14 +274,14 @@ export function buildRootStatusSummary({
       );
     }
   }
-  const crumb = crumbParts.join(" · ");
+  const crumb = crumbParts.join(", ");
 
   // Alert: highest-priority transient signal, null when nothing is active
   let alert: RootStatusAlert | null = null;
   // The failure screen says it in full, so the alert would only repeat it as a code.
   if (state.playbackProblem && state.playbackStatus !== "error") {
     alert = {
-      text: `⚠ issue · ${state.playbackProblem.cause}`,
+      text: `Problem: ${state.playbackProblem.cause.replaceAll("-", " ")}`,
       tone: state.playbackProblem.severity === "blocking" ? "error" : "warning",
     };
   } else if (state.autoplaySessionPaused) {
@@ -298,8 +298,7 @@ export function buildRootStatusSummary({
     // The companion states it and says what still works; with her off the
     // plain alert stands.
     alert = {
-      text:
-        kannaText("offline", companionMode(), 0) ?? "network unavailable · local copies preferred",
+      text: kannaText("offline", companionMode(), 0) ?? "no connection, downloads still play",
       tone: "warning",
     };
   }

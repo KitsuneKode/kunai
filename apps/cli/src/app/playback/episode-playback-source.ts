@@ -127,5 +127,5 @@ function formatOfflinePlaybackTitle(source: {
   }
   const season = String(source.season).padStart(2, "0");
   const episode = String(source.episode).padStart(2, "0");
-  return `${source.titleName} · S${season}E${episode}`;
+  return `${source.titleName}, S${season}E${episode}`;
 }

@@ -107,7 +107,7 @@ describe("buildDetailsSheet", () => {
         return code < 0x20 || (code >= 0x7f && code <= 0x9f);
       });
     expect(sheet.header.title).toBe("Frieren");
-    expect(sheet.header.metaLine).toBe("Series · 2023 · ★8.9");
+    expect(sheet.header.metaLine).toBe("Series, 2023, ★8.9");
     expect(hasControlChars(sheet.header.metaLine)).toBe(false);
     expect(sheet.header.genres.every((genre) => !hasControlChars(genre))).toBe(true);
     expect(hasControlChars(sheet.synopsis.text)).toBe(false);

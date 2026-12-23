@@ -1,6 +1,7 @@
 import {
   hasBrowseResultFilters,
   parseBrowseFilterQuery,
+  filterWords,
   processBrowseSearchResults,
 } from "@/app-shell/browse-filters";
 import type { BrowseShellOption } from "@/app-shell/types";
@@ -40,15 +41,11 @@ export function buildBrowseInitialResults<T>(input: {
     parsedQuery,
   );
 
-  const activeBadges = [
-    ...processed.upstreamFilterBadges.map((badge) => `upstream ${badge}`),
-    ...processed.localFilterBadges.map((badge) => `local ${badge}`),
-    ...processed.unsupportedFilterBadges.map((badge) => `unsupported ${badge}`),
-  ];
+  const activeBadges = filterWords(processed);
 
   return {
     options: processed.options,
-    subtitleSuffix: activeBadges.length > 0 ? `  ·  ${activeBadges.join(", ")}` : "",
+    subtitleSuffix: activeBadges.length > 0 ? `, ${activeBadges.join(", ")}` : "",
     activeBadges,
   };
 }

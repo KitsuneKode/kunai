@@ -22,7 +22,7 @@ function describeSubtitleEntry(entry: SubtitlePickerEntry): string {
   if (entry.release) {
     parts.push(entry.release);
   }
-  return parts.join("  ·  ");
+  return parts.join(", ");
 }
 
 /**

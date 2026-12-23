@@ -27,13 +27,13 @@ import { bindingKeys, KEYBINDINGS } from "./keybindings";
 
 /**
  * The one-line hint for a tip, or null when the tip names a binding id that no
- * longer exists — a renamed binding must never render a dangling `tip: `.
+ * longer exists — a renamed binding must never render a dangling `Tip: `.
  */
 export function contextualTipLine(tip: ContextualTip): string | null {
-  if (tip.bindingId === undefined) return `tip: ${tip.teach}`;
+  if (tip.bindingId === undefined) return `Tip: ${tip.teach}`;
   const binding = KEYBINDINGS.find((candidate) => candidate.id === tip.bindingId);
   if (!binding) return null;
-  return `tip: ${bindingKeys(binding)} ${tip.teach}`;
+  return `Tip: ${bindingKeys(binding).split(", ")[0]} ${tip.teach}`;
 }
 
 type ContextualTipListener = (line: string) => void;
@@ -76,7 +76,7 @@ export function noteTipMoment(container: Container, moment: ContextualTipMoment)
     }
     return;
   }
-  if (claimTip(container, tip.id)) tipListener?.(`tip: ${tip.teach}`);
+  if (claimTip(container, tip.id)) tipListener?.(`Tip: ${tip.teach}`);
 }
 
 /** What a surface needs to teach: palette picks and first times. */
@@ -122,7 +122,7 @@ export function contextualTipCatalog(
 ): readonly ContextualTipCatalogEntry[] {
   const moments = Object.values(MOMENT_TIPS).map((tip) => ({
     id: tip.id,
-    line: `tip: ${tip.teach}`,
+    line: `Tip: ${tip.teach}`,
     seen: seenTips.includes(tip.id),
   }));
   return [

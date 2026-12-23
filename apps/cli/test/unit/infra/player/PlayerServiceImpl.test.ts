@@ -959,10 +959,10 @@ describe("PlayerServiceImpl shutdown", () => {
   });
 
   test.each([
-    ["movie", 1, 1, "Dune: Part Two  ·  Film  ·  local"],
-    ["series", 1, 3, "Dune: Part Two  ·  S01E03  ·  local"],
-    ["anime", 1, 3, "Dune: Part Two  ·  E03  ·  local"],
-    ["video", 1, 1, "Dune: Part Two  ·  Video  ·  local"],
+    ["movie", 1, 1, "Dune: Part Two, Film"],
+    ["series", 1, 3, "Dune: Part Two, S1 E3"],
+    ["anime", 1, 3, "Dune: Part Two, E3"],
+    ["video", 1, 1, "Dune: Part Two, Video"],
   ] as const)(
     "local playback names a %s through the canonical presentation seam",
     async (mediaKind, season, episode, expected) => {

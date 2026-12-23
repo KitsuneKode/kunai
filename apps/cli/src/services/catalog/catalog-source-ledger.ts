@@ -108,5 +108,5 @@ export function describeCatalogAnswers(
     const why = answer.fallback && answer.reason ? ` (${answer.reason})` : "";
     return `${lane}${CAPABILITY_LABELS[answer.capability]}: ${answer.sourceName}${why}, ${formatAge(now - answer.at)}`;
   });
-  return { detail: parts.join(", "), degraded: ordered.some((answer) => answer.fallback) };
+  return { detail: parts.join(". "), degraded: ordered.some((answer) => answer.fallback) };
 }

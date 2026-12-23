@@ -249,7 +249,7 @@ describe("buildBrowseIdleContext", () => {
 
       expect(idleContext?.continueWatching).toMatchObject({
         title: "Binge Show",
-        ep: "S01E04",
+        ep: "S1 E4",
         nextUp: true,
         titleId: "tmdb:show",
       });
@@ -270,7 +270,7 @@ describe("buildBrowseIdleContext", () => {
 
       expect(idleContext?.continueWatching).toMatchObject({
         title: "Older Unfinished",
-        ep: "S01E01",
+        ep: "S1 E1",
       });
       expect(idleContext?.continueWatching?.nextUp).toBeFalsy();
     });
@@ -287,7 +287,7 @@ describe("buildBrowseIdleContext", () => {
 
       expect(idleContext?.offlineReadyNext).toMatchObject({
         title: "Binge Show",
-        ep: "S01E04",
+        ep: "S1 E4",
         offlineJobId: "job-4",
       });
       expect(idleContext?.continueWatching?.title).toBe("Older Unfinished");

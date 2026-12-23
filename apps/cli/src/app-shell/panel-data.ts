@@ -234,8 +234,20 @@ export function buildDiagnosticsPanelLines({
 
   const healthEnd = baseLines.findIndex((line) => line.label === "─── What is playing");
   if (healthEnd < 0) return [...baseLines, ...supplemental];
-  return [...baseLines.slice(0, healthEnd), ...supplemental, ...baseLines.slice(healthEnd)];
+  // The continue trail explains Kunai to its developers, not to whoever is watching.
+  const trail = supplemental.filter((line) => line.label === CONTINUE_TRAIL);
+  const lines = [
+    ...baseLines.slice(0, healthEnd),
+    ...supplemental.filter((line) => line.label !== CONTINUE_TRAIL),
+    ...baseLines.slice(healthEnd),
+  ];
+  const developer = lines.findIndex((line) => line.label === "─── For developers");
+  return developer < 0
+    ? [...lines, ...trail]
+    : [...lines.slice(0, developer + 1), ...trail, ...lines.slice(developer + 1)];
 }
+
+const CONTINUE_TRAIL = "Continue decision";
 
 function buildDiagnosticsSupplementalLines({
   state,
@@ -307,7 +319,7 @@ function buildDiagnosticsSupplementalLines({
   );
   if (continuationEvents.length > 0) {
     lines.push({
-      label: "Continue decision",
+      label: CONTINUE_TRAIL,
       detail: formatContinuationDecisionTimeline(continuationEvents),
       tone: "info",
     });
@@ -452,25 +464,23 @@ export function buildProviderMemoryPanelLines(input: {
     return !provider.isAnimeProvider && !provider.isYoutubeProvider;
   });
   if (laneProviders.length === 0) {
-    return [{ label: "Provider memory", detail: "No providers registered for this mode" }];
+    return [{ label: "Sources", detail: "None for this tab" }];
   }
 
   const lines: ShellPanelLine[] = [
     {
-      label: "Provider memory",
-      detail: `Active ${input.mode} lane, use /reset-provider-health to forget failures`,
+      label: "Sources",
+      detail: "How each one has been doing here. /reset-provider-health forgets the failures",
       tone: "info",
     },
   ];
 
   for (const provider of laneProviders) {
     const effective = resolveEffectiveProviderHealth(input.getProviderHealth(provider.id));
-    // The badge already appends "skipped in auto-fallback" for a down row —
-    // appending it again here used to print the note twice.
     const badge = formatProviderHealthBadge(effective ?? undefined);
     lines.push({
       label: provider.name,
-      detail: badge ?? "no failure memory",
+      detail: badge ?? "No failures",
       tone:
         effective?.effectiveStatus === "down"
           ? "error"
@@ -481,8 +491,8 @@ export function buildProviderMemoryPanelLines(input: {
   }
 
   lines.push({
-    label: "Recovery tips",
-    detail: "/recompute ignores health for one attempt, degraded heals after ~1h, down after ~8h",
+    label: "Trying again",
+    detail: "One that failed is tried again within 8 hours, or right now if you pick it",
     tone: "neutral",
   });
 

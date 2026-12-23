@@ -170,8 +170,8 @@ describe("buildPlaybackFailureWaterfall", () => {
     expect(model).toMatchObject({
       title: "What Kunai tried",
       rows: [
-        { label: "wings-cdn · seed", status: "failed", detail: "seed-unavailable" },
-        { label: "wings-neon2 · seed", status: "running", detail: "tried" },
+        { label: "wings-cdn, seed", status: "failed", detail: "seed-unavailable" },
+        { label: "wings-neon2, seed", status: "running", detail: "tried" },
       ],
     });
   });
@@ -195,7 +195,7 @@ describe("buildPlaybackFailureWaterfall", () => {
 
     expect(model?.rows[0]).toMatchObject({
       status: "failed",
-      detail: "seed · seed-unavailable",
+      detail: "seed, seed-unavailable",
     });
   });
 });

@@ -145,7 +145,7 @@ describe("syncSettingsRows connection truth", () => {
       ],
     });
 
-    expect(rowById(ctx, "sync:anilist:status")?.detail).toContain("sign-in expired");
+    expect(rowById(ctx, "sync:anilist:status")?.detail).toContain("sign-in ran out");
     const anilistStatus = rowById(ctx, "sync:anilist:status");
     expect(anilistStatus?.kind === "status" && anilistStatus.tone).toBe("warning");
     expect(rowById(ctx, "sync:anilist:connection")?.label).toBe("Connect AniList");
@@ -174,7 +174,7 @@ describe("syncSettingsRows connection truth", () => {
       });
       const action = rowById(ctx, "sync:tmdb:connection");
       expect(action?.label).toBe(savedSession ? "Disconnect TMDB" : "Connect TMDB");
-      if (savedSession) expect(action?.detail).toContain("locally");
+      if (savedSession) expect(action?.detail).toContain("Sign out");
     }
   });
 
@@ -225,17 +225,17 @@ describe("syncSettingsRows pause", () => {
       status: { pending: 8, needsReauth: 0, connected: 1 },
     });
 
-    expect(rowById(ctx, "sync:status")?.detail).toContain("8 changes queued");
+    expect(rowById(ctx, "sync:status")?.detail).toContain("8 changes waiting");
   });
 
   test("says what is queued when running normally", () => {
     const ctx = context({ status: { pending: 3, needsReauth: 0, connected: 1 } });
-    expect(rowById(ctx, "sync:status")?.detail).toBe("3 changes queued");
+    expect(rowById(ctx, "sync:status")?.detail).toBe("3 changes waiting");
   });
 
   test("prioritises a needed sign-in over the backlog", () => {
     const ctx = context({ status: { pending: 3, needsReauth: 1, connected: 1 } });
-    expect(rowById(ctx, "sync:status")?.detail).toContain("needs signing in again");
+    expect(rowById(ctx, "sync:status")?.detail).toContain("sign in again to carry on");
   });
 });
 

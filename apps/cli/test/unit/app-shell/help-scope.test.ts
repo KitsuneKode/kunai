@@ -38,11 +38,11 @@ test("every playback shortcut is documented in the player help overlay", () => {
   const listed = helpSectionsForScope("player").flatMap((section) =>
     section.items.map((item) => item.keys),
   );
-  // Matched loosely because a chord renders as its full display form — "n / N"
+  // Matched loosely because a chord renders as its full display form — "n, Shift+N"
   // for a key with a shift variant — and the point is that the key appears at
   // all, not how it is spelled.
   const documents = (key: string) =>
-    listed.some((keys) => keys.split(" / ").includes(key) || keys === key);
+    listed.some((keys) => keys.split(", ").includes(key) || keys === key);
 
   // autoplay, autoskip, next, previous, episodes, source, stop, skip
   for (const key of ["a", "u", "n", "p", "e", "o", "q", "b"]) {

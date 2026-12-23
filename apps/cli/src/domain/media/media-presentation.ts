@@ -12,6 +12,7 @@
 // `CanonicalMediaPosition` and only adds path-safe encoding — it never
 // reinterprets content kind.
 
+import { seasonEpisodeCode } from "@/domain/media/spoken-episode";
 import type { MediaKind } from "@kunai/types";
 
 export type CanonicalMediaPosition =
@@ -109,16 +110,12 @@ function normalizeOrdinal(value: number | undefined): number | undefined {
   return value;
 }
 
-function pad2(value: number): string {
-  return String(value).padStart(2, "0");
-}
-
 function formatPositionLabel(position: CanonicalMediaPosition): string | null {
   if (position.kind === "title") return null;
   if (position.seasonIsMeaningful && position.season !== undefined) {
-    return `S${pad2(position.season)}E${pad2(position.episode)}`;
+    return seasonEpisodeCode(position.season, position.episode);
   }
-  return `E${pad2(position.episode)}`;
+  return `E${position.episode}`;
 }
 
 /**

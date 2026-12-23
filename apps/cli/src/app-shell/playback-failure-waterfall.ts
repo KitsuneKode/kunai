@@ -94,7 +94,7 @@ function sourceRowFromAttempt(attempt: unknown): PlaybackFailureWaterfallRow | n
     return {
       label,
       status: "failed",
-      detail: labelHasIdentity ? core : [stage, core].filter(Boolean).join(" · ") || null,
+      detail: labelHasIdentity ? core : [stage, core].filter(Boolean).join(", ") || null,
     };
   }
   if (type === "source:success") {
@@ -107,7 +107,7 @@ function sourceRowFromAttempt(attempt: unknown): PlaybackFailureWaterfallRow | n
   return {
     label,
     status: "running",
-    detail: labelHasIdentity ? "tried" : stage ? `${stage} · tried` : "tried",
+    detail: labelHasIdentity ? "tried" : stage ? `${stage}, tried` : "tried",
   };
 }
 
@@ -140,9 +140,9 @@ function sourceAttemptKey(attempt: unknown): string {
 function sourceLabel(record: Record<string, unknown>): string {
   const serverId = stringify(record.serverId);
   const stage = stringify(record.stage);
-  if (serverId) return [serverId, stage].filter(Boolean).join(" · ");
+  if (serverId) return [serverId, stage].filter(Boolean).join(", ");
   const sourceId = stringify(record.sourceId);
-  if (sourceId) return [sourceId.split(":").at(-1) ?? sourceId, stage].filter(Boolean).join(" · ");
+  if (sourceId) return [sourceId.split(":").at(-1) ?? sourceId, stage].filter(Boolean).join(", ");
   return trimProviderMessage(stringify(record.message)) ?? "source";
 }
 

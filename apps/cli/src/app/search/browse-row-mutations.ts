@@ -69,9 +69,9 @@ export function browseRowMutations(container: Container): RowMutations {
       const note = `${added ? "♥ Added" : "Removed"} ${title} ${added ? "to" : "from"} favorites`;
       container.stateManager.dispatch({
         type: "SET_PLAYBACK_FEEDBACK",
-        note: reach ? `${note} · ${reach}` : `${note}.`,
+        note: reach ? `${note}. ${reach}` : `${note}.`,
       });
-      return reach ? `${note} · ${reach}` : `${note}.`;
+      return reach ? `${note}. ${reach}` : `${note}.`;
     },
     onFollowSelected: async (result) => {
       const router = createContainerMediaActionRouter(container);

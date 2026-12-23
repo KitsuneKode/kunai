@@ -262,7 +262,7 @@ export const PostPlayShell = React.memo(function PostPlayShell({
     !plain && width >= 90 && space >= 28 && view.discovery.some((card) => card.posterUrl);
 
   return (
-    <ViewportResizeGate kind="playback" message="Resize the terminal to see what's next">
+    <ViewportResizeGate kind="playback">
       <StageBackdrop url={artwork} look="after" columns={columns} rows={rows} active={!covered} />
       <Box flexDirection="column" flexGrow={1} justifyContent="space-between" overflow="hidden">
         <Box

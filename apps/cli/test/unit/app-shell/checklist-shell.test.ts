@@ -1,10 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import {
-  formatChecklistSelectionCount,
-  toggleVisibleChecklistSelection,
-  type ListOption,
-} from "@/app-shell/checklist-shell";
+import { toggleVisibleChecklistSelection, type ListOption } from "@/app-shell/checklist-shell";
 
 const OPTIONS: readonly ListOption<number>[] = [
   { value: 1, label: "Episode 1" },
@@ -44,11 +40,5 @@ describe("checklist-shell selection helpers", () => {
     const initial = new Set([1]);
     const next = toggleVisibleChecklistSelection(initial, []);
     expect([...next]).toEqual([1]);
-  });
-
-  test("formatChecklistSelectionCount uses singular and plural grammar", () => {
-    expect(formatChecklistSelectionCount(1)).toBe("1 item");
-    expect(formatChecklistSelectionCount(2)).toBe("2 items");
-    expect(formatChecklistSelectionCount(0)).toBe("0 items");
   });
 });

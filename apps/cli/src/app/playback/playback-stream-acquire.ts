@@ -153,7 +153,7 @@ export async function acquireEpisodeStream(
   if (sourceAuthority.kind === "provider") {
     updatePlaybackFeedback(context, {
       detail: "Finding a stream",
-      note: "Esc cancel · returns to results",
+      note: "Esc goes back to the results",
     });
 
     const sourceRefreshAction = run.pendingSourceRefreshAction;

@@ -31,21 +31,21 @@ describe("formatCaughtUpReleaseBanner", () => {
   it("uses an hours/minutes countdown within a day", () => {
     const releaseAt = new Date(NOW + 3 * 3_600_000 + 20 * 60_000).toISOString();
     expect(formatCaughtUpReleaseBanner({ episode: 7, releaseAt, now: NOW })).toBe(
-      "Caught up · Ep 7 airs in 3h 20m",
+      "Caught up. Episode 7 airs in 3h 20m",
     );
   });
 
   it("drops the hours component when under an hour away", () => {
     const releaseAt = new Date(NOW + 45 * 60_000).toISOString();
     expect(formatCaughtUpReleaseBanner({ episode: 7, releaseAt, now: NOW })).toBe(
-      "Caught up · Ep 7 airs in 45m",
+      "Caught up. Episode 7 airs in 45m",
     );
   });
 
   it("uses the weekday name within a week", () => {
     const releaseAt = new Date(NOW + 3 * 24 * 3_600_000).toISOString();
     const banner = formatCaughtUpReleaseBanner({ episode: 7, releaseAt, now: NOW });
-    expect(banner).toContain("Caught up · Ep 7 airs on ");
+    expect(banner).toContain("Caught up. Episode 7 airs on ");
     // Three days after a Sunday is Wednesday; assert it names a weekday, not a date.
     expect(banner).toMatch(/airs on [A-Za-z]+$/);
   });
@@ -53,7 +53,7 @@ describe("formatCaughtUpReleaseBanner", () => {
   it("uses a month/day date beyond a week", () => {
     const releaseAt = new Date(NOW + 10 * 24 * 3_600_000).toISOString();
     const banner = formatCaughtUpReleaseBanner({ episode: 7, releaseAt, now: NOW });
-    expect(banner).toContain("Caught up · Ep 7 airs ");
+    expect(banner).toContain("Caught up. Episode 7 airs ");
     expect(banner).not.toContain("airs on ");
     expect(banner).not.toContain(" in ");
   });

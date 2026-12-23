@@ -9,6 +9,12 @@ import { StagePage, type StageFind, useStagePageSpace } from "./stage/stage-page
 import { PRESS } from "./stage/stage-parts";
 import type { ShellPickerOption } from "./types";
 
+/** The source in use says so, along with how it is doing once there is something to say. */
+function sourceState(option: ShellPickerOption<string>): string | undefined {
+  if (!hasCurrentLabel(option.label)) return option.badge;
+  return option.badge && option.tone !== "neutral" ? `in use, ${option.badge}` : "in use";
+}
+
 /** Which source to play from, and how each one has been doing. */
 export function SourcePicker({
   options,
@@ -54,16 +60,21 @@ export function SourcePicker({
       {focused ? (
         <StageChoices
           id="source-picker:row"
-          choices={options.map((option) => ({ ...option, detail: option.previewBody }))}
+          // Without a side panel the line under the list says it for the row in focus.
+          choices={options.map((option) => ({
+            ...option,
+            detail: space.split ? option.previewBody : undefined,
+          }))}
           index={at}
           space={space}
           rows={space.rows}
           beside={space.split}
           keyOf={(_option, row) => String(row)}
-          ends={(_row, option) => option.badge}
-          endColorOf={(option) =>
-            option.tone && option.tone !== "neutral" ? statusColor(option.tone) : palette.muted
-          }
+          ends={(_row, option) => sourceState(option)}
+          endColorOf={(option) => {
+            if (option.tone && option.tone !== "neutral") return statusColor(option.tone);
+            return hasCurrentLabel(option.label) ? palette.accent : palette.muted;
+          }}
           active={Boolean(onSelect && onActivate)}
           onPick={(row) => {
             if (tapRow(row, row === at) === "activate") onActivate?.(row);

@@ -82,7 +82,7 @@ describe("which series is running", () => {
       hasNext: true,
       hasNextSeason: false,
       hasUpcomingNext: false,
-      nextLabel: "S01E06",
+      nextLabel: "S1 E6",
     },
     ...over,
   });

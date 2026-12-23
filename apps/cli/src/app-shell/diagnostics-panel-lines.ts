@@ -147,22 +147,15 @@ function healthRowToPanelLine(row: DiagnosticsHealthRow): ShellPanelLine {
 
 function buildCurrentPlaybackLines(insight: DiagnosticsInsight): ShellPanelLine[] {
   const evidence = insight.currentPlaybackEvidence;
+  if (evidence.playbackStatus === "idle") {
+    return [{ label: "Now", detail: "Nothing is playing", tone: "neutral" }];
+  }
   return [
     { label: "Title", detail: evidence.title, tone: "neutral" },
     { label: "Episode", detail: evidence.episode, tone: "neutral" },
-    { label: "Mode", detail: evidence.mode, tone: "neutral" },
     { label: "Source", detail: evidence.provider, tone: "neutral" },
     { label: "State", detail: evidence.playbackStatus, tone: "neutral" },
-    { label: "Attempt", detail: evidence.playbackGeneration, tone: "neutral" },
-    { label: "Server", detail: evidence.sourceState, tone: "neutral" },
-    { label: "Cache", detail: evidence.cacheState, tone: "neutral" },
     { label: "Subtitles", detail: evidence.subtitleOutcome, tone: "neutral" },
-    { label: "Recovery", detail: evidence.recoverStatus, tone: "neutral" },
-    {
-      label: "Slowest step",
-      detail: evidence.slowestStartupStage,
-      tone: "neutral",
-    },
   ];
 }
 
@@ -182,7 +175,13 @@ function buildDeveloperEvidenceLines(
     dev.correlation.spanId ? `span ${compactId(dev.correlation.spanId)}` : null,
   ].filter(Boolean);
 
+  const evidence = insight.currentPlaybackEvidence;
   const lines: ShellPanelLine[] = [
+    { label: "Attempt", detail: evidence.playbackGeneration, tone: "neutral" },
+    { label: "Server", detail: evidence.sourceState, tone: "neutral" },
+    { label: "Stream cache", detail: evidence.cacheState, tone: "neutral" },
+    { label: "Recovery", detail: evidence.recoverStatus, tone: "neutral" },
+    { label: "Slowest step", detail: evidence.slowestStartupStage, tone: "neutral" },
     {
       label: "Correlation",
       detail: correlationParts.length > 0 ? correlationParts.join(", ") : "None yet",

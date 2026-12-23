@@ -69,7 +69,7 @@ describe("NetworkStatus", () => {
 
     expect(shouldShowNetworkUnavailableHint({ snapshot, context: "playback-resolve" })).toBe(true);
     expect(shouldShowNetworkUnavailableHint({ snapshot, context: "offline-library" })).toBe(false);
-    expect(describeNetworkUnavailableAction()).toContain("Open offline library");
+    expect(describeNetworkUnavailableAction()).toContain("Open your downloads");
   });
 
   test("builds user hints without warning inside offline-only library", () => {

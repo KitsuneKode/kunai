@@ -144,7 +144,7 @@ function detailFromHintsAndNativeLabels(
 ): string | undefined {
   const seen = new Set([label.toLowerCase()]);
   const parts = [...hints, ...nativeLabels]
-    .flatMap((part) => part.split(" · "))
+    .flatMap((part) => part.split(/ · |, /u))
     .filter((part) => {
       const key = part
         .trim()
@@ -154,7 +154,7 @@ function detailFromHintsAndNativeLabels(
       seen.add(key);
       return true;
     });
-  return parts.length > 0 ? parts.join(" · ") : undefined;
+  return parts.length > 0 ? parts.join(", ") : undefined;
 }
 
 function detailFromNativeLabels(
@@ -252,7 +252,7 @@ export function buildTrackCapabilities(
       selected: group.state === "selected",
       enabled: isSourceSwitchable(group.state),
       reason: group.disabledReason,
-      detail: [statusBadge, audioBadge, baseDetail].filter(Boolean).join("  ·  ") || undefined,
+      detail: [statusBadge, audioBadge, baseDetail].filter(Boolean).join(", ") || undefined,
       risk: riskFromState(group.state),
     });
   }
@@ -265,7 +265,7 @@ export function buildTrackCapabilities(
       selected: option.state === "selected",
       enabled: option.state === "available" && option.streamIds.length > 0,
       reason: option.disabledReason,
-      detail: option.hints.join(" · ") || undefined,
+      detail: option.hints.join(", ") || undefined,
       risk: riskFromState(option.state),
     });
   }

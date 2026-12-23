@@ -24,7 +24,7 @@ describe("describeOfflineRepairOutcome", () => {
 
   test("reports both kinds of repair when both happened", () => {
     expect(describeOfflineRepairOutcome({ queued: 1, repairedMetadata: 1, inspected: 5 })).toBe(
-      "Repair: re-download queued for 1 item · restored details for 1 item.",
+      "Repair: re-download queued for 1 item, restored details for 1 item.",
     );
   });
 });

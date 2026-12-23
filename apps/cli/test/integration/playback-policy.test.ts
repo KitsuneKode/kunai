@@ -646,8 +646,8 @@ describe("toEpisodeNavigationState", () => {
     });
 
     expect(navigation.hasNext).toBe(true);
-    expect(navigation.nextLabel).toBe("S02E01");
-    expect(navigation.nextSeasonLabel).toBe("S02E01");
+    expect(navigation.nextLabel).toBe("S2 E1");
+    expect(navigation.nextSeasonLabel).toBe("S2 E1");
   });
 
   test("explains anime catalog tail without fabricating TMDB schedules", () => {
@@ -707,7 +707,7 @@ describe("toEpisodeNavigationState", () => {
 
     expect(navigation.hasNext).toBe(false);
     expect(navigation.hasUpcomingNext).toBe(true);
-    expect(navigation.upcomingNextLabel).toBe("S02E01");
+    expect(navigation.upcomingNextLabel).toBe("S2 E1");
     expect(navigation.nextUnavailableReason).toBe(
       "You're caught up. The next one is out Nov 2, 3099.",
     );

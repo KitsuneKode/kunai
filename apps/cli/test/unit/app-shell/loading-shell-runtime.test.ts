@@ -72,7 +72,7 @@ describe("loading shell runtime policy", () => {
     ).toEqual({
       message: "Preparing playback…",
       tone: "info",
-      footerTask: "Starting playback  ·  Shift+F next source · q / Esc cancel",
+      footerTask: "Starting, Shift+F next source, Esc cancel",
     });
 
     // A structured problem takes priority over elapsed-based degradation.
@@ -94,7 +94,7 @@ describe("loading shell runtime policy", () => {
     ).toEqual({
       message: "This source is slow",
       tone: "warning",
-      footerTask: "Starting playback  ·  Shift+F next source · q / Esc cancel",
+      footerTask: "Starting, Shift+F next source, Esc cancel",
     });
 
     // With only prose and no structured problem, the message is shown verbatim
@@ -107,9 +107,9 @@ describe("loading shell runtime policy", () => {
         latestIssue: "vidking: CDN request timed out",
       }),
     ).toEqual({
-      message: "Issue: vidking: CDN request timed out",
+      message: "vidking: CDN request timed out",
       tone: "warning",
-      footerTask: "Starting playback  ·  Shift+F next source · q / Esc cancel",
+      footerTask: "Starting, Shift+F next source, Esc cancel",
     });
 
     // Without latestIssue, elapsed >= 20 triggers degradation hint
@@ -121,7 +121,8 @@ describe("loading shell runtime policy", () => {
     ).toEqual({
       message: "This source is slow. Still trying.",
       tone: "warning",
-      footerTask: "Slow source  ·  o source · Shift+F next source · Esc cancel · d diagnostics",
+      footerTask:
+        "This source is slow, o other sources, Shift+F next source, Esc cancel, d diagnostics",
     });
   });
 
@@ -218,7 +219,7 @@ VmSwap:\t128 kB
         playbackChildCount: children.count,
         appSwapBytes: 7_118_108 * 1024,
       }),
-    ).toBe("App 9.8 GiB · mpv 601.7 MiB · total 10.4 GiB · heap 80.0/128.0 MiB · swap 6.8 GiB");
+    ).toBe("App 9.8 GiB, mpv 601.7 MiB, total 10.4 GiB, heap 80.0/128.0 MiB, swap 6.8 GiB");
   });
 });
 

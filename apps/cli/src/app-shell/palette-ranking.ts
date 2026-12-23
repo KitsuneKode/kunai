@@ -1,13 +1,9 @@
 import type { LocalTitleMatch } from "@/domain/palette/local-title-index";
+import { commandElsewhereReason } from "@/domain/session/command-elsewhere";
 import { fuzzyMatchScore } from "@/domain/session/fuzzy-match";
 import { OFFLINE_CONNECTION_REASON } from "@/domain/session/offline-command-availability";
 
-import {
-  commandElsewhereReason,
-  parseCommand,
-  type AppCommandId,
-  type ResolvedAppCommand,
-} from "./commands";
+import { parseCommand, type AppCommandId, type ResolvedAppCommand } from "./commands";
 
 /** Commands that appear under the "Context" group header in the palette. */
 export const CONTEXT_COMMAND_IDS = new Set<AppCommandId>([
@@ -148,10 +144,7 @@ export function buildPaletteRows(
   }
 
   const elsewhere = commandFromElsewhere(query, commands);
-  const orderedCommands = rankPaletteCommands(
-    input,
-    elsewhere ? [elsewhere, ...commands] : commands,
-  );
+  const orderedCommands = rankPaletteCommands(input, commands);
   const exactCommands: ResolvedAppCommand[] = [];
   const prefixCommands: ResolvedAppCommand[] = [];
   const fuzzyCommands: ResolvedAppCommand[] = [];
@@ -167,18 +160,21 @@ export function buildPaletteRows(
   const rows: PaletteRankedRow[] = [
     ...exactCommands.map((command) => ({ kind: "command" as const, command })),
     ...prefixCommands.map((command) => ({ kind: "command" as const, command })),
+    // Below anything that works here, so Enter on `/provider` opens `/providers`.
+    ...(elsewhere ? [{ kind: "command" as const, command: elsewhere }] : []),
     ...prefixTitles.map((match) => ({ kind: "title" as const, match })),
     // A command exact/prefix match narrows the command half of the palette:
     // incidental description fuzz must not refill the menu underneath it. When
     // no command prefix exists ("/sm"), fuzzy commands remain ranked below a
     // local-title prefix instead of above it.
-    ...(exactCommands.length + prefixCommands.length === 0
+    ...(exactCommands.length + prefixCommands.length === 0 && !elsewhere
       ? fuzzyCommands.map((command) => ({ kind: "command" as const, command }))
       : []),
     ...fuzzyTitles.map((match) => ({ kind: "title" as const, match })),
   ];
 
-  const hasPrefixMatch = exactCommands.length + prefixCommands.length + prefixTitles.length > 0;
+  const hasPrefixMatch =
+    elsewhere !== null || exactCommands.length + prefixCommands.length + prefixTitles.length > 0;
   if (options.catalogSearch && query.length >= 2 && !hasPrefixMatch) {
     rows.push({
       kind: "search",

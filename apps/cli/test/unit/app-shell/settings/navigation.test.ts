@@ -12,14 +12,12 @@ import type {
 } from "@/app-shell/settings/types";
 
 function row(def: SettingRowDef): BuiltSettingsRow {
-  return { def, label: def.label, valueSummary: "", detail: undefined };
+  return { def, valueSummary: "", detail: undefined };
 }
 
 function pageOf(defs: SettingRowDef[]): BuiltSettingsPage {
   const rows = defs.map(row);
   return {
-    title: "Settings",
-    subtitle: "",
     rows,
     rowById: new Map(rows.filter((r) => r.def.kind !== "section").map((r) => [r.def.id, r])),
     defById: new Map(defs.filter((d) => d.kind !== "section").map((d) => [d.id, d])),

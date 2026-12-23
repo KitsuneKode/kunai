@@ -80,8 +80,7 @@ test("KUNAI_PLAIN shows the effective plain-mode switch and refuses the toggle",
       const page = buildSettingsPage(registryCtx, { activeSectionIndex: section });
       const row = page.rows.find((entry) => entry.def.id === "plainMode");
       expect(row?.valueSummary, `KUNAI_PLAIN=${env}`).toBe(shown);
-      expect(row?.envBadge).toBe("env");
-      expect(row?.disabledReason).toBe("Unset KUNAI_PLAIN to change this.");
+      expect(row?.disabledReason).toBe("KUNAI_PLAIN sets this. Unset it to change it here.");
       const state = {
         ...createSettingsUiState(draft),
         activeSectionIndex: section,
@@ -94,7 +93,7 @@ test("KUNAI_PLAIN shows the effective plain-mode switch and refuses the toggle",
       expect(result.handled).toBe(true);
       expect(result.state.draft.plainMode).toBe(stored);
       expect(result.persist).toBeUndefined();
-      expect(result.state.error).toBe("Set by KUNAI_PLAIN; unset it to change here");
+      expect(result.state.error).toBe("KUNAI_PLAIN sets this. Unset it to change it here.");
     }
   } finally {
     if (saved === undefined) delete process.env.KUNAI_PLAIN;
@@ -168,7 +167,7 @@ test("Enter with invalid relay URL keeps input mode and sets error", () => {
   });
 
   expect(result.state.inputMode.active).toBe(true);
-  expect(result.state.error).toContain("safe https://");
+  expect(result.state.error).toContain("https://");
 });
 
 test("Enter with valid relay URL commits and exits input mode", () => {

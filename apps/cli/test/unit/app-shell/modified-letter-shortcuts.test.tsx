@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 
-import { StatsShell } from "@/app-shell/ink-shell";
 import { isSettingsCancelKey } from "@/app-shell/settings/SettingsShell";
 import { ShareQrShell } from "@/app-shell/share-qr-shell";
+import { StatsShell } from "@/app-shell/stats-shell";
 import { StatsFormatter } from "@/domain/lists/StatsFormatter";
 import type { StatsService, WatchStats } from "@/domain/lists/StatsService";
 import React, { act } from "react";

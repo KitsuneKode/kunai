@@ -182,9 +182,9 @@ test("public shortcuts lock Tab browse mode, Shift+F fallback, and one playback 
   const browseMode = publicRows.find((row) => row.id === "browse-mode");
   // One binding, both directions: Tab steps the mode cycle forward and Shift+Tab
   // steps it back, so a three-mode cycle never has to be walked the long way.
-  expect(browseMode?.keys).toBe("Tab / Shift+Tab");
+  expect(browseMode?.keys).toBe("Tab, Shift+Tab");
   expect(browseMode?.tier).toBe("core");
-  expect(browseMode?.label.toLowerCase()).toContain("catalog mode");
+  expect(browseMode?.label).toBe("Switch between series, anime and YouTube");
 
   const fallback = publicRows.find((row) => row.id === "player-fallback");
   expect(fallback?.keys).toBe("Shift+F");
@@ -224,7 +224,7 @@ test("stats puts Tab on the tab strip and gives every filter a reverse", () => {
   const byId = (id: string) => stats.find((binding) => binding.id === id);
 
   expect(byId("stats-tab")?.chord.named).toBe("tab");
-  expect(byId("stats-tab")?.label.toLowerCase()).toContain("tab");
+  expect(byId("stats-tab")?.label.toLowerCase()).toContain("page");
   // Range and type are letters now, each documenting its shift-reverse.
   expect(byId("stats-range")?.chord.input).toBe("r");
   expect(byId("stats-range")?.display).toContain("Shift+R");
@@ -237,7 +237,7 @@ test("stats puts Tab on the tab strip and gives every filter a reverse", () => {
   expect(labels).toContain("jump");
   // The media-type filter is on the arrows and must say so in the footer.
   expect(hints.find((hint) => hint.label === "type")?.keys).toBe("←→");
-  expect(hints[0]?.keys).toBe("Tab / Shift+Tab");
+  expect(hints[0]?.keys).toBe("Tab, Shift+Tab");
 });
 
 /**

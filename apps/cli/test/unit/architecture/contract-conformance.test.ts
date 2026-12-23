@@ -172,26 +172,13 @@ describe("contract conformance", () => {
    * surface can never be typed, however complete its handler and aliases are.
    */
   test("every registered command is offered by at least one palette context", () => {
-    // Nested `/sync-connect-*` stay under `/sync`. `/favorites` is ADR-retired.
-    const KNOWN_UNREACHABLE_COMMANDS = new Set([
-      "favorites",
-      "sync-connect-anilist",
-      "sync-connect-tmdb",
-      "sync-disconnect",
-    ]);
-
     const offered = new Set<string>([
       ...Object.values(COMMAND_CONTEXTS).flat(),
       ...SEARCH_BROWSE_COMMAND_IDS,
     ]);
-    const unreachable = COMMANDS.map((command) => command.id)
-      .filter((id) => !offered.has(id))
-      .filter((id) => !KNOWN_UNREACHABLE_COMMANDS.has(id));
+    const unreachable = COMMANDS.map((command) => command.id).filter((id) => !offered.has(id));
 
     expect(unreachable).toEqual([]);
-
-    const fixed = [...KNOWN_UNREACHABLE_COMMANDS].filter((id) => offered.has(id));
-    expect(fixed, "wired up — delete these from KNOWN_UNREACHABLE_COMMANDS").toEqual([]);
   });
 
   /**

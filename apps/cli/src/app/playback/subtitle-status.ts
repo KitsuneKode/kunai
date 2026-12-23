@@ -48,7 +48,7 @@ export function projectPlaybackSubtitleState(
     const track = truncateLine(sanitizeTerminalText(live.title || live.language || ""), 48);
     return {
       kind: "selected",
-      label: track ? `subtitle playing · ${track}` : "subtitle playing",
+      label: track ? `subtitle playing, ${track}` : "subtitle playing",
       tone: "success",
     };
   }
@@ -120,7 +120,7 @@ function isYoutubePlaybackStream(stream: StreamInfo | null | undefined): boolean
 
 /** The status as the playing screen says it, after the word "Subtitles". */
 export function compactPlaybackSubtitleStatus(status: string): string {
-  const track = /^subtitle playing · (.+)$/u.exec(status)?.[1];
+  const track = /^subtitle playing, (.+)$/u.exec(status)?.[1];
   if (track) return track;
   const count = /^(\d+) subtitle tracks? available$/u.exec(status)?.[1];
   if (count) return `${count} to pick from`;

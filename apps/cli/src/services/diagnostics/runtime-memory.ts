@@ -177,7 +177,7 @@ export function formatRuntimeMemory(snapshot: RuntimeMemorySnapshot): string {
     parts.push(`swap ${formatBytes(swapBytes)}`);
   }
 
-  return parts.join(" · ");
+  return parts.join(", ");
 }
 
 export function summarizeRuntimeMemoryTrend(
@@ -186,7 +186,7 @@ export function summarizeRuntimeMemoryTrend(
   if (samples.length < 2) {
     return {
       label: "Memory trend",
-      detail: `collecting trend · ${samples.length} sample${samples.length === 1 ? "" : "s"}`,
+      detail: `collecting trend, ${samples.length} sample${samples.length === 1 ? "" : "s"}`,
       tone: "neutral",
     };
   }
@@ -209,7 +209,7 @@ export function summarizeRuntimeMemoryTrend(
     heapDelta >= RUNTIME_HEAP_WARNING_DELTA_BYTES
       ? "warning"
       : "success";
-  const parts = [`${direction} · ${formatSignedBytes(totalDelta)} over ${formatWindow(windowMs)}`];
+  const parts = [`${direction}, ${formatSignedBytes(totalDelta)} over ${formatWindow(windowMs)}`];
 
   if (Math.abs(heapDelta) >= RUNTIME_MEMORY_STABLE_DELTA_BYTES) {
     parts.push(`heap ${formatSignedBytes(heapDelta)}`);
@@ -217,7 +217,7 @@ export function summarizeRuntimeMemoryTrend(
 
   return {
     label: "Memory trend",
-    detail: parts.join(" · "),
+    detail: parts.join(", "),
     tone,
   };
 }

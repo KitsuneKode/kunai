@@ -33,7 +33,7 @@ describe("service keys in /diagnostics and settings", () => {
     expect(rejected.detail).toContain("works without it");
     expect(rejected.tone).toBe("warning");
     expect(rejected.detail).toContain("TMDB refused your key");
-    expect(rejected.detail).toContain("no Wyzie key");
+    expect(rejected.detail).toContain("No Wyzie key");
   });
 
   test("the TMDB key setting is masked and rejects text that is not a TMDB credential", () => {

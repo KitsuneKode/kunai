@@ -731,7 +731,7 @@ describe("explainAutoplayNoNextEpisodeCatalogHint", () => {
     };
     expect(explainAutoplayBlockReason(args)).toBe("next-episode-not-released-yet");
     const hint = explainAutoplayNoNextEpisodeCatalogHint(args);
-    expect(hint).toContain("S01E03");
+    expect(hint).toContain("S1 E3");
     expect(hint).toContain("2099");
   });
 

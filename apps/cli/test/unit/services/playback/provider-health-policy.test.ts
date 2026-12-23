@@ -36,8 +36,8 @@ describe("provider-health-policy", () => {
     const effective = resolveEffectiveProviderHealth(stored, NOW);
     expect(effective?.effectiveStatus).toBe("down");
     expect(isProviderFallbackEligible(effective)).toBe(false);
-    expect(formatProviderHealthBadge(effective ?? undefined, NOW)).toContain(
-      "skipped in auto-fallback",
+    expect(formatProviderHealthBadge(effective ?? undefined, NOW)).toBe(
+      "not working, failed 7 times, 2h ago",
     );
   });
 

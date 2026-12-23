@@ -32,6 +32,7 @@ import { chooseSearchResultTitle } from "@/app/search/browse-option-mappers";
 import type { Container } from "@/container";
 import { isTitleLevelContent } from "@/domain/media/content-kind";
 import { presentMedia } from "@/domain/media/media-presentation";
+import { seasonEpisodeCode } from "@/domain/media/spoken-episode";
 import { isPlaybackSessionActive } from "@/domain/session/SessionState";
 import { parsePlaybackTargetRef } from "@/domain/share/playback-target-ref";
 import type { EpisodeInfo as PlaybackEpisodeInfo, SearchResult, TitleInfo } from "@/domain/types";
@@ -404,10 +405,7 @@ async function handleClearCache(container: Container): Promise<"handled"> {
   const state = container.stateManager.getState();
   const title = state.currentTitle;
   const episode = state.currentEpisode;
-  const episodeCode =
-    title && episode
-      ? `S${String(episode.season).padStart(2, "0")}E${String(episode.episode).padStart(2, "0")}`
-      : null;
+  const episodeCode = title && episode ? seasonEpisodeCode(episode.season, episode.episode) : null;
 
   const keptNote = "Your history and settings are untouched.";
   const choice = await chooseFromListShell<
@@ -910,7 +908,7 @@ export async function enqueueCurrentPlaybackDownload({
       season: job.season,
       episode: job.episode,
     });
-    const successNote = `Download queued: ${job.titleName} · ${
+    const successNote = `Download queued: ${job.titleName}, ${
       queuedPresentation.positionLabel ?? queuedPresentation.kindLabel
     }`;
     container.stateManager.dispatch({
@@ -1175,9 +1173,7 @@ async function handleMarkWatched(container: Container): Promise<"handled"> {
     true,
   );
 
-  const episodeLabel = episode
-    ? ` S${String(episode.season).padStart(2, "0")}E${String(episode.episode).padStart(2, "0")}`
-    : "";
+  const episodeLabel = episode ? ` ${seasonEpisodeCode(episode.season, episode.episode)}` : "";
   container.stateManager.dispatch({
     type: "SET_PLAYBACK_FEEDBACK",
     note: `Marked "${title.name}${episodeLabel}" as watched.`,
@@ -1212,9 +1208,7 @@ async function handleMarkUnwatched(container: Container): Promise<"handled"> {
     false,
   );
 
-  const episodeLabel = episode
-    ? ` S${String(episode.season).padStart(2, "0")}E${String(episode.episode).padStart(2, "0")}`
-    : "";
+  const episodeLabel = episode ? ` ${seasonEpisodeCode(episode.season, episode.episode)}` : "";
   container.stateManager.dispatch({
     type: "SET_PLAYBACK_FEEDBACK",
     note: `Marked "${title.name}${episodeLabel}" as unwatched (resume position kept).`,

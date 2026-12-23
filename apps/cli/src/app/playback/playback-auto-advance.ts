@@ -35,6 +35,7 @@ import type { AutoAdvanceGuards } from "@/app/playback/policies/auto-advance-pol
 import { runVisibleAdvanceCountdown } from "@/app/post-play/autoplay-advance-countdown";
 import { PostPlaybackRecommendationRail } from "@/app/post-play/post-playback-recommendations";
 import type { MediaItemIdentity } from "@/domain/media/media-item-identity";
+import { seasonEpisodeCode } from "@/domain/media/spoken-episode";
 import { isQueuedEpisode } from "@/domain/playback/resolve-next-up";
 import { formatQueueEntryLabel } from "@/domain/queue/queue-entry-label";
 import type { PlaybackResult } from "@/domain/types";
@@ -194,7 +195,7 @@ export async function advanceToNextEpisode(
 
       updatePlaybackFeedback(context, {
         detail: "Loading next episode",
-        note: `S${String(nextEpisodeAdvance.season).padStart(2, "0")}E${String(nextEpisodeAdvance.episode).padStart(2, "0")}`,
+        note: seasonEpisodeCode(nextEpisodeAdvance.season, nextEpisodeAdvance.episode),
       });
 
       run.pendingStart = await navigatePlaybackEpisode(nextEpisodeAdvance, {
@@ -328,7 +329,7 @@ export async function openPostPlayAndRunUpNext(
         onTick: (remaining) => {
           updatePlaybackFeedback(context, {
             detail: "Playlist next ready",
-            note: `Next: ${nextPlaylistLabel} in ${remaining}s  ·  a to pause`,
+            note: `Next: ${nextPlaylistLabel} in ${remaining}s, a to stop it`,
           });
         },
         isCancelled: () => stateManager.getState().autoplaySessionPaused,
@@ -374,7 +375,7 @@ export async function openPostPlayAndRunUpNext(
       onTick: (remaining) => {
         updatePlaybackFeedback(context, {
           detail: "Up next ready",
-          note: `Up next: ${topRecAdvance.title} in ${remaining}s  ·  a to pause`,
+          note: `Up next: ${topRecAdvance.title} in ${remaining}s, a to stop it`,
         });
       },
       isCancelled: () => stateManager.getState().autoplaySessionPaused,

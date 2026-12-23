@@ -61,7 +61,7 @@ const NARROW_FOOTER_ACTION_LIMIT = 3;
 
 export function footerDisplayLabel(action: FooterAction, terminalWidth?: number): string {
   if (!terminalWidth || terminalWidth >= NARROW_FOOTER_WIDTH) return action.label;
-  const compactLabel = action.label.split(" · ")[0] ?? action.label;
+  const compactLabel = action.label.split(", ")[0] ?? action.label;
   if (terminalWidth < 48 && action.action === "command-mode" && compactLabel === "commands") {
     return "cmds";
   }
@@ -416,7 +416,7 @@ export const ResizeBlocker = React.memo(function ResizeBlocker({
   rows,
   minColumns,
   minRows,
-  message = "Terminal too small",
+  message = "This window is too small",
 }: {
   columns: number;
   rows: number;
@@ -430,10 +430,10 @@ export const ResizeBlocker = React.memo(function ResizeBlocker({
         {message}
       </Text>
       <Text color={palette.muted} wrap="truncate">
-        {`Terminal is ${columns}×${rows}  ·  needs ${minColumns}×${minRows}`}
+        {`Now ${columns}×${rows}, needs ${minColumns}×${minRows}`}
       </Text>
       <Text color={palette.dim} wrap="truncate">
-        Zoom out or resize the terminal window.
+        Zoom out, or widen the window.
       </Text>
       <Box marginTop={1} flexShrink={0}>
         <Text color={palette.dim} dimColor wrap="truncate">
@@ -613,7 +613,7 @@ export const DetailLine = React.memo(function DetailLine({
   return (
     <Box>
       <Text color={palette.dim}>{sanitizeTerminalText(label)}</Text>
-      <Text color={palette.dim}>{plain ? ": " : " · "}</Text>
+      <Text color={palette.dim}>{plain ? ": " : ", "}</Text>
       <Text color={valueColor}>{truncateLine(value, 80)}</Text>
     </Box>
   );

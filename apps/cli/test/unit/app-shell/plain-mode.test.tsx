@@ -10,33 +10,24 @@ import { ExitShell } from "@/app-shell/exit-shell";
 import { GuideShell } from "@/app-shell/guide-shell";
 import { LoadingShell } from "@/app-shell/loading-shell";
 import { reducedMotionEnabled } from "@/app-shell/motion-policy";
-import { OverlayLayoutProvider } from "@/app-shell/overlay-layout-context";
-import { OverlayPanel } from "@/app-shell/overlay-panel";
 import { plainModeEnabled, setPlainModePreferenceSource } from "@/app-shell/plain-mode";
 import { PostPlayShell } from "@/app-shell/post-play-shell";
-import { ActionList } from "@/app-shell/primitives/ActionList";
 import { AppHeader } from "@/app-shell/primitives/AppHeader";
-import { ClaudeTabRow } from "@/app-shell/primitives/ClaudeTabRow";
-import { LoadingState } from "@/app-shell/primitives/LoadingState";
-import { SectionGroup } from "@/app-shell/primitives/SectionGroup";
-import { SegmentedControl } from "@/app-shell/primitives/SegmentedControl";
-import { StateBlock } from "@/app-shell/primitives/StateBlock";
-import { BooleanSwitch } from "@/app-shell/primitives/Switch";
+import { ReadingPage } from "@/app-shell/reading-page";
 import { HelpShell } from "@/app-shell/root-overlay-shell";
 import { ErrorShell, RootIdleShell } from "@/app-shell/root-status-shells";
 import { SakuraLoader } from "@/app-shell/SakuraLoader";
 import { buildSettingsPage } from "@/app-shell/settings/build-page";
-import { SettingRowBoolean } from "@/app-shell/settings/components/SettingRowBoolean";
-import { SettingRowSubmenu } from "@/app-shell/settings/components/SettingRowSubmenu";
-import { SettingsSearchBar } from "@/app-shell/settings/components/SettingsSearchBar";
 import { appearanceSettingsRows } from "@/app-shell/settings/registry/appearance";
 import { SettingsOverlay } from "@/app-shell/settings/SettingsOverlay";
 import { createSettingsUiState } from "@/app-shell/settings/state";
-import type { SettingsRegistryContext } from "@/app-shell/settings/types";
+import type { SettingsRegistryContext, SettingsUiState } from "@/app-shell/settings/types";
 import { CommandPalette } from "@/app-shell/shell-command-ui";
 import { InputField } from "@/app-shell/shell-frame";
 import { Footer } from "@/app-shell/shell-primitives";
+import { SourcePicker } from "@/app-shell/source-picker";
 import { StageDetails } from "@/app-shell/stage/stage-details";
+import { stagePageSpace } from "@/app-shell/stage/stage-page";
 import { SearchSuggestionBand } from "@/app-shell/suggestion-band-ui";
 import { TracksPanelShell } from "@/app-shell/tracks-panel-shell";
 import type { Container } from "@/container";
@@ -52,6 +43,7 @@ import { Box } from "ink";
 
 import { ListCapture } from "../../harness/capture-lists";
 import { pageFixtures } from "../../harness/capture-pages";
+import { statsFixtures } from "../../harness/capture-stats";
 import { captureFrame } from "../../harness/render-capture";
 import { readRepoFile } from "../../support/repo-scan";
 
@@ -134,30 +126,14 @@ describe("plain mode policy, flag, env, and setting", () => {
 });
 
 describe("plain / screen-reader rendering across every shell surface", () => {
-  test("chrome & shared primitives: header, tabs, switches, progress, state, footer, banners", () => {
+  test("chrome & shared primitives: header, loader, footer, banners", () => {
     enablePlainMode();
     const header = captureFrame(
       <AppHeader destination="Browse" context="series" status="ready" width={100} />,
       { columns: 100, rows: 10 },
     );
-    const tabs = captureFrame(
-      <Box flexDirection="column">
-        <ClaudeTabRow labels={["General", "Sources", "Playback"]} activeIndex={1} />
-        <SegmentedControl labels={["All", "Anime", "Series"]} activeIndex={0} />
-        <SectionGroup label="Results" tag="3 items" />
-      </Box>,
-      { columns: 100, rows: 12 },
-    );
     const controls = captureFrame(
-      <Box flexDirection="column">
-        <BooleanSwitch on />
-        <BooleanSwitch on={false} />
-        <StateBlock
-          model={{ kind: "empty", title: "Nothing here yet", detail: "Try searching." }}
-        />
-        <LoadingState message="Fetching catalog" active />
-        <SakuraLoader label="Resolving sources" sublabel="esc to cancel" active />
-      </Box>,
+      <SakuraLoader label="Resolving sources" sublabel="esc to cancel" active />,
       { columns: 100, rows: 25 },
     );
     const missingMpvSnapshot: CapabilitySnapshot = {
@@ -205,19 +181,11 @@ describe("plain / screen-reader rendering across every shell surface", () => {
       { columns: 100, rows: 30 },
     );
 
-    for (const frame of [header, tabs, controls, banners]) {
+    for (const frame of [header, controls, banners]) {
       expect(frame.length).toBeGreaterThan(0);
       expect(frame).not.toMatch(DECORATIVE_NOISE);
     }
     expect(header).toContain("Kunai | Browse | series | Status: ready");
-    expect(tabs).toContain("[active] Sources");
-    expect(tabs).toContain("[active] All");
-    expect(tabs).toContain("RESULTS (3 items)");
-    expect(controls).toContain("[on]");
-    expect(controls).toContain("[off]");
-    expect(controls).toContain("Empty: Nothing here yet");
-    expect(controls).toContain("Try searching.");
-    expect(controls).toContain("Loading: Fetching catalog");
     expect(controls).toContain("Loading: Resolving sources");
     expect(banners).toContain("Warning:");
     expect(banners).toContain("Actions: [enter] play, [/] commands");
@@ -317,32 +285,36 @@ describe("plain / screen-reader rendering across every shell surface", () => {
     expect(frame).toContain("19 eps");
   });
 
-  test("settings rows & search bar announce state and selection in words", () => {
+  test("Settings announces the page, the row in focus and its state in words", () => {
     enablePlainMode();
-    const appearanceRows = appearanceSettingsRows();
-    const plainDef = appearanceRows.find((r) => r.id === "plainMode")!;
-    const themeDef = appearanceRows.find((r) => r.id === "theme")!;
-    const frame = captureFrame(
-      <>
-        <SettingsSearchBar query="theme" focused />
-        <SettingRowBoolean
-          row={{ def: plainDef, label: plainDef.label, valueSummary: "on" }}
-          selected
-          rowWidth={80}
-        />
-        <SettingRowSubmenu
-          row={{ def: themeDef, label: themeDef.label, valueSummary: "Paper Sakura (Light)" }}
-          selected={false}
-          rowWidth={80}
-        />
-      </>,
-      { columns: 100, rows: 20 },
-    );
-
-    expect(frame).not.toMatch(DECORATIVE_NOISE);
-    expect(frame).toContain("Search (focused): theme");
-    expect(frame).toContain("[selected] Plain / screen-reader mode: [on]");
-    expect(frame).toContain("Theme: Paper Sakura (Light)");
+    const registry = settingsRegistry();
+    const space = stagePageSpace({ columns: 100, rows: 30 }, true);
+    const at = (patch: Partial<SettingsUiState>) => {
+      const state = { ...createSettingsUiState(DEFAULT_CONFIG), ...patch };
+      const page = buildSettingsPage(registry, {
+        searchQuery: state.searchQuery,
+        activeSectionIndex: state.activeSectionIndex,
+      });
+      const index = page.rows.findIndex((row) => row.def.id === "plainMode");
+      return captureFrame(
+        <SettingsOverlay
+          page={page}
+          state={{ ...state, selectedIndex: Math.max(0, index) }}
+          registryCtx={registry}
+          space={space}
+          error={null}
+        />,
+        { columns: 100, rows: 30 },
+      );
+    };
+    const page = at({});
+    const finding = at({ searchQuery: "plain", searchFocused: true });
+    const themes = at({ submenuId: "theme" });
+    for (const frame of [page, finding, themes]) expect(frame).not.toMatch(DECORATIVE_NOISE);
+    expect(page).toContain("[General]");
+    expect(page).toMatch(/> Plain[^\n]*On/);
+    expect(finding).toContain("plain");
+    expect(themes).toMatch(/> [A-Z]/);
   });
 
   test("playback status, PostPlayShell, TracksPanelShell, and ExitShell", () => {
@@ -430,77 +402,61 @@ describe("plain / screen-reader rendering across every shell surface", () => {
       />,
       { columns: 100, rows: 20 },
     );
-    const overlayFrame = captureFrame(
-      <Box flexDirection="column">
-        <OverlayPanel
-          width={80}
-          overlay={{
-            type: "provider",
-            title: "Choose provider",
-            subtitle: "Series lane",
-            filterQuery: "",
-            selectedIndex: 0,
-            options: [
-              { label: "VidLink", value: "vidlink", detail: "Primary", badge: "active" },
-              { label: "Rivestream", value: "rivestream", detail: "Fallback" },
-            ],
-          }}
-        />
-        <OverlayLayoutProvider
-          value={{ contentRows: 30, contentColumns: 80, chromeRows: 4, listMaxVisible: 10 }}
-        >
-          <GuideShell
-            sections={[
-              {
-                title: "Browse",
-                blurb: "Find things to watch",
-                rows: [
-                  {
-                    command: "settings",
-                    invocation: "/settings",
-                    description: "Open preferences",
-                    surface: "run",
-                    enabled: true,
-                    note: undefined,
-                    reason: undefined,
-                  },
-                ],
-              },
-            ]}
-            maxRows={10}
-            commandMode={false}
-            commandInput=""
-            commandCursor={0}
-            commands={[]}
-            highlightedIndex={0}
-            footerActions={[]}
-            statusNote={null}
-            onActivate={() => {}}
-          />
-        </OverlayLayoutProvider>
-        <ActionList
-          selectedIndex={0}
-          rows={[{ id: "retry", label: "Retry", detail: "Try again", shortcut: "r" }]}
-        />
-        <ErrorShell
-          view={{ headline: "No stream found", actions: ["retry", "back"] }}
-          details={[]}
-          onResolve={() => {}}
-        />
-      </Box>,
-      { columns: 100, rows: 45 },
+    const sources = captureFrame(
+      <SourcePicker
+        options={[
+          { label: "VidLink (current)", value: "vidlink", badge: "worked today" },
+          { label: "Rivestream", value: "rivestream", badge: "not tried yet" },
+        ]}
+        index={1}
+        find={{ value: "", cursor: 0 }}
+      />,
+      { columns: 100, rows: 24 },
     );
+    const guide = captureFrame(
+      <GuideShell
+        sections={[
+          {
+            title: "Browse",
+            rows: [
+              {
+                command: "settings",
+                invocation: "/settings",
+                description: "Open preferences",
+                surface: "run",
+                enabled: true,
+                note: undefined,
+                reason: undefined,
+              },
+            ],
+          },
+        ]}
+        commandMode={false}
+        statusNote={null}
+        onActivate={() => {}}
+      />,
+      { columns: 100, rows: 24 },
+    );
+    const failed = captureFrame(
+      <ErrorShell
+        view={{ headline: "No stream found", actions: ["retry", "back"] }}
+        details={[]}
+        onResolve={() => {}}
+      />,
+      { columns: 100, rows: 24 },
+    );
+    const stats = statsFixtures().map(([, node]) => captureFrame(node, { columns: 120, rows: 42 }));
 
-    for (const frame of [paletteFrame, overlayFrame]) {
+    for (const frame of [paletteFrame, sources, guide, failed, ...stats]) {
       expect(frame.length).toBeGreaterThan(0);
       expect(frame).not.toMatch(DECORATIVE_NOISE);
     }
-    expect(paletteFrame).toContain("Command palette (focused): /set");
-    expect(paletteFrame).toContain("[selected] /settings — Open settings");
-    expect(overlayFrame).toContain("[selected] VidLink");
-    expect(overlayFrame).toContain("[selected] /settings — Open preferences");
-    expect(overlayFrame).toContain("[selected] Retry");
-    expect(overlayFrame).toContain("No stream found");
+    expect(paletteFrame).toContain("Commands (focused): /set");
+    expect(paletteFrame).toContain("> /settings: Open settings");
+    expect(sources).toMatch(/> Rivestream[^\n]*not tried yet/);
+    expect(guide).toMatch(/> \/settings[^\n]*Open preferences/);
+    expect(failed).toContain("No stream found");
+    expect(stats[0]).toContain("MARRIAGETOXIN: ");
   });
 
   test("help and the full-screen pages are one column of words", () => {
@@ -524,11 +480,6 @@ describe("plain / screen-reader rendering across every shell surface", () => {
         ]}
         scopeLabel="playing"
         commandMode={false}
-        commandInput=""
-        commandCursor={0}
-        commands={[]}
-        highlightedIndex={0}
-        footerActions={[]}
         onClose={() => {}}
       />,
       { columns: 80, rows: 24 },
@@ -541,8 +492,8 @@ describe("plain / screen-reader rendering across every shell surface", () => {
     }
     expect(help).toContain("Help");
     expect(help).not.toContain("❀");
-    expect(help).toContain("[active] Global");
-    expect(help).not.toContain("[active] Playback");
+    expect(help).toContain("[Global]");
+    expect(help).not.toContain("[Playback]");
     const helpLines = help.split("\n");
     const questionLine = helpLines.find((line) => line.includes("Show this help"));
     expect(questionLine).toBeDefined();
@@ -577,18 +528,15 @@ describe("plain / screen-reader rendering across every shell surface", () => {
             upNextLabel: "S01E03",
           }}
         />
-        <OverlayPanel
-          width={72}
-          maxLinesOverride={6}
-          overlay={{
-            type: "diagnostics",
-            title: "Diagnostics",
-            subtitle: "Session",
-            lines: [
-              { label: "─── Verdict", detail: "", tone: "info" },
-              { label: "Verdict", detail: "Playable", tone: "success" },
-            ],
-          }}
+        <ReadingPage
+          name="Diagnostics"
+          lines={[
+            { label: "─── In short", tone: "info" },
+            { label: "Verdict", detail: "Playable", tone: "success" },
+          ]}
+          scroll={0}
+          space={stagePageSpace({ columns: 100, rows: 24 }, false)}
+          onScroll={() => {}}
         />
       </>,
       { columns: 100, rows: 80 },
@@ -792,30 +740,21 @@ describe("plain mode glyph guard", () => {
             ]}
             scopeLabel="playing"
             commandMode={false}
-            commandInput=""
-            commandCursor={0}
-            commands={[]}
-            highlightedIndex={0}
-            footerActions={[]}
             onClose={() => {}}
           />
           <SettingsOverlay
             page={page}
             state={settingsState}
             registryCtx={registry}
-            width={columns}
-            maxRows={4}
+            space={stagePageSpace({ columns, rows: 40 }, true)}
             error={null}
           />
-          <OverlayPanel
-            width={columns}
-            maxLinesOverride={12}
-            overlay={{
-              type: "diagnostics",
-              title: "Diagnostics",
-              subtitle: "Session",
-              lines: diagnosticSpanLines(),
-            }}
+          <ReadingPage
+            name="Diagnostics"
+            lines={diagnosticSpanLines()}
+            scroll={0}
+            space={stagePageSpace({ columns, rows: 24 }, false)}
+            onScroll={() => {}}
           />
         </>,
         { columns, rows: 48 },
@@ -829,7 +768,7 @@ describe("plain mode glyph guard", () => {
       expect(frame).toContain("[expanded]");
       expect(frame).toContain("[collapsed]");
       expect(frame).toContain("42%");
-      expect(frame).toContain("[active]");
+      expect(frame).toContain("[General]");
       expect(frame).toContain("Help");
       expect(frame).not.toMatch(PLAIN_MODE_GLYPHS);
     }

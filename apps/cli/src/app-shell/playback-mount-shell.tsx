@@ -15,7 +15,7 @@ import {
   showsEpisodeLabel,
 } from "@/domain/media/content-kind";
 import type { MediaItemIdentity } from "@/domain/media/media-item-identity";
-import { spokenSeasonEpisode } from "@/domain/media/spoken-episode";
+import { seasonEpisodeCode, spokenSeasonEpisode } from "@/domain/media/spoken-episode";
 import { isPlaybackFailureClass } from "@/domain/playback/playback-failure-class";
 import {
   describePlaybackStatsSnapshot,
@@ -246,7 +246,7 @@ export function buildPlaybackRootLoadingShellState(
     // there is one resolution path instead of a redundant precomputed value.
     episodeLabel:
       state.currentEpisode && state.currentTitle?.type === "series"
-        ? `S${String(state.currentEpisode.season).padStart(2, "0")}E${String(state.currentEpisode.episode).padStart(2, "0")}`
+        ? seasonEpisodeCode(state.currentEpisode.season, state.currentEpisode.episode)
         : undefined,
     currentSeason: state.currentEpisode?.season,
     currentEpisode: state.currentEpisode?.episode,
@@ -492,7 +492,7 @@ function PlaybackShell({
     state.mode === "anime" ? "anime" : null,
   ]
     .filter((item): item is string => Boolean(item))
-    .join("  ·  ");
+    .join(", ");
   const recommendations = state.recommendationRailItems ?? [];
   const [railRecommendations, setRailRecommendations] = useState<
     readonly PlaybackRecommendationRailItem[] | null
@@ -674,7 +674,7 @@ function PlaybackShell({
           rows={playbackViewport.rows}
           minColumns={playbackViewport.minColumns}
           minRows={playbackViewport.minRows}
-          message="Resize terminal for post-play controls"
+          message="This window is too small"
         />
       ) : (
         <PostPlayShell

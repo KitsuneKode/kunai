@@ -138,7 +138,7 @@ test.each([
   ["subtitle lookup pending", "looking"],
   ["1 subtitle track available", "1 to pick from"],
   ["hardsub en", "in the picture"],
-  ["subtitle playing · English", "English"],
+  ["subtitle playing · English", "subtitle playing · English"],
 ])("subtitles: %s is %s", (status, words) => {
   expect(compactPlaybackSubtitleStatus(status)).toBe(words);
 });

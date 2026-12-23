@@ -57,19 +57,9 @@ export function ChecklistShell<T>({
   onCancel: () => void;
 }) {
   const [index, setIndex] = useState(initialSelectedIndex ?? 0);
-  const [confirmed, setConfirmed] = useState(false);
+  const submitted = useRef(false);
   const [filterQuery, setFilterQuery] = useState(initialFilter ?? "");
   const [selectedSet, setSelectedSet] = useState<Set<T>>(new Set());
-
-  // The confirm flash defers onSubmit so the checkmark is visible. If the shell
-  // unmounts inside that window (Ctrl-C, route change), the pending callback
-  // must not fire into a torn-down tree.
-  const confirmTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => {
-    return () => {
-      if (confirmTimer.current) clearTimeout(confirmTimer.current);
-    };
-  }, []);
 
   const viewport = useDebouncedViewportPolicy("picker");
   const normalizedFilter = filterQuery.trim().toLowerCase();
@@ -106,7 +96,7 @@ export function ChecklistShell<T>({
     });
   // Enter and the footer's confirm tap: the checked set, or the cursor row.
   const confirmSelection = () => {
-    if (confirmed) return;
+    if (submitted.current) return;
     const valuesToSubmit =
       selectedSet.size > 0
         ? Array.from(selectedSet)
@@ -114,10 +104,8 @@ export function ChecklistShell<T>({
           ? [filteredOptions[index].value]
           : [];
     if (valuesToSubmit.length === 0) return;
-    setConfirmed(true);
-    confirmTimer.current = setTimeout(() => {
-      onSubmit(valuesToSubmit);
-    }, 150);
+    submitted.current = true;
+    onSubmit(valuesToSubmit);
   };
   const toggleAllVisible = () =>
     setSelectedSet((current) => toggleVisibleChecklistSelection(current, filteredOptions));
@@ -212,7 +200,6 @@ export function ChecklistShell<T>({
             <MouseTarget
               key={`${option.label}-${option.detail ?? ""}`}
               id={`checklist:row:${at}`}
-              active={!confirmed}
               flexShrink={0}
               onClick={() => {
                 setIndex(at);

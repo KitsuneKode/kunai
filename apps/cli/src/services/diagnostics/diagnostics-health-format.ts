@@ -15,3 +15,6 @@ export function formatHealthRowDetail(row: {
   }
   return meaningful.join(". ");
 }
+
+/** The verdict when no row is worse than normal. The support bundle leaves it out. */
+export const NOTHING_WRONG = "Everything looks fine";

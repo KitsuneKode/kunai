@@ -10,7 +10,7 @@ describe("track-format seam", () => {
   });
   test("formatSourceEvidence renders native label/host, never as a language", () => {
     expect(formatSourceEvidence({ nativeLabel: "vidstream", host: "zoro" })).toBe(
-      "vidstream · zoro",
+      "vidstream, zoro",
     );
     expect(formatSourceEvidence({ host: "vidsrc.to" })).toBe("vidsrc.to");
     expect(formatSourceEvidence({})).toBe("");

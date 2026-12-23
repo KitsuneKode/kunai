@@ -3,6 +3,7 @@ import { buildLocalFilterFacts } from "@/app/search/browse-local-filter-facts";
 import { resolveCatalogPosterUrl } from "@/domain/catalog/resolve-catalog-poster-url";
 import type { ListService } from "@/domain/lists/ListService";
 import { isAnimeContent } from "@/domain/media/content-kind";
+import { seasonEpisodeCode } from "@/domain/media/spoken-episode";
 import type { SearchResult, TitleAliasKind, YouTubeLiveStatus } from "@/domain/types";
 import type { ResultEnrichment } from "@/services/catalog/ResultEnrichmentService";
 import {
@@ -107,15 +108,14 @@ function buildHistoryBadge(entry: HistoryProgress | null | undefined): string | 
   if (!entry) return undefined;
   const ep =
     historyContentType(entry) === "series"
-      ? `S${String(entry.season ?? 1).padStart(2, "0")}E${String(entry.episode ?? entry.absoluteEpisode ?? 1).padStart(2, "0")}`
+      ? seasonEpisodeCode(entry.season ?? 1, entry.episode ?? entry.absoluteEpisode ?? 1)
       : null;
   if (isFinished(entry)) {
-    return ep ? `Watched · ${ep}` : "Watched";
+    return ep ? `Watched ${ep}` : "Watched";
   }
   const ts = entry.positionSeconds > 10 ? formatTimestamp(entry.positionSeconds) : null;
-  if (ep && ts) return `Resume · ${ep} · ${ts}`;
-  if (ep) return `Started · ${ep}`;
-  return "In progress";
+  if (ep) return ts ? `Stopped in ${ep} at ${ts}` : `Started ${ep}`;
+  return ts ? `Stopped at ${ts}` : "Started";
 }
 
 export type BrowseResultOptionContext = {
@@ -133,6 +133,12 @@ export function toBrowseResultOption(
 ): BrowseShellOption<SearchResult> {
   const historyBadge = buildHistoryBadge(historyEntry);
   const enrichmentBadges = enrichment?.badges ?? [];
+  // The badges already say where someone left off, so the row says it once.
+  const rowHistory = enrichmentBadges.some((badge) =>
+    /^(stopped|started|watched)/u.test(badge.label),
+  )
+    ? undefined
+    : historyBadge;
   const inWatchlist = listService?.isInWatchlist(result.id) ?? false;
   const isFollowing = optionContext?.followPreference === "following";
   const displayTitle = chooseSearchResultTitle(result, titlePreference);
@@ -172,10 +178,10 @@ export function toBrowseResultOption(
     formatRating(result.rating),
     ...enrichmentBadges.map((badge) => badge.label),
     inWatchlist ? "[wl]" : undefined,
-    historyBadge,
+    rowHistory,
   ].filter((value): value is string => Boolean(value));
   const posterUrl = toPosterUrl(result.posterPath);
-  const localStatus = enrichmentBadges.map((badge) => badge.label).join(" · ");
+  const localStatus = enrichmentBadges.map((badge) => badge.label).join(", ");
 
   return {
     value: result,
@@ -189,9 +195,9 @@ export function toBrowseResultOption(
       : result.year
         ? `${displayTitle} (${result.year})`
         : displayTitle,
-    detail: `${contentLabel}${localStatus ? ` · ${localStatus}` : ""}${
-      historyBadge ? ` · ${historyBadge}` : ""
-    }${overview ? ` · ${overview}` : ""}`,
+    detail: `${contentLabel}${localStatus ? `, ${localStatus}` : ""}${
+      rowHistory ? `, ${rowHistory}` : ""
+    }${overview ? `, ${overview}` : ""}`,
     previewTitle: displayTitle,
     previewMeta: meta,
     // Membership stays first: results match "wl" exactly, so a live label in front
@@ -304,7 +310,9 @@ function buildManagementFacts(
   const inWatchlist = listService?.isInWatchlist(result.id) ?? false;
   facts.push({
     label: "Watchlist",
-    detail: inWatchlist ? "On watchlist · /bookmark to remove" : "Not saved · /bookmark to add",
+    detail: inWatchlist
+      ? "On your watchlist. /bookmark takes it off"
+      : "Not saved. /bookmark adds it",
     tone: inWatchlist ? "success" : "neutral",
   });
 
@@ -314,7 +322,7 @@ function buildManagementFacts(
   const inFavorites = listService?.isInFavorites(result.id) ?? false;
   facts.push({
     label: "Favorite",
-    detail: inFavorites ? "♥ In favorites · f to remove" : "f to add",
+    detail: inFavorites ? "In your favorites. f takes it out" : "f adds it",
     tone: inFavorites ? "success" : "neutral",
   });
 
@@ -322,19 +330,19 @@ function buildManagementFacts(
   if (followPreference === "following") {
     facts.push({
       label: "Release follow",
-      detail: "Following releases · /follow or /mute to change",
+      detail: "You hear about new episodes. /mute stops it",
       tone: "success",
     });
   } else if (followPreference === "muted") {
     facts.push({
       label: "Release follow",
-      detail: "Muted · new-episode nudges suppressed · /follow to resume",
+      detail: "No news about new episodes. /follow turns it back on",
       tone: "warning",
     });
   } else if (inWatchlist) {
     facts.push({
       label: "Release follow",
-      detail: "Not following releases · /follow to track new episodes",
+      detail: "/follow tells you about new episodes",
       tone: "neutral",
     });
   }
@@ -342,7 +350,7 @@ function buildManagementFacts(
   if (optionContext?.inUpNextQueue) {
     facts.push({
       label: "Up Next",
-      detail: "Queued for playback · /up-next to review order",
+      detail: "In Up Next. /up-next shows the order",
       tone: "info",
     });
   }
@@ -369,15 +377,15 @@ function buildLocalEnrichmentFacts(
 
 export function describeSearchResultAvailability(result: SearchResult): string {
   const audio = result.availableAudioModes?.length
-    ? `${result.availableAudioModes.join("/")} audio available`
-    : "audio availability unknown until resolve";
+    ? `${result.availableAudioModes.join(" and ")} audio`
+    : null;
   const subtitles =
     result.subtitleAvailability === "hardsub"
-      ? "subtitles burned in, says the source"
+      ? "subtitles are part of the picture"
       : result.subtitleAvailability === "softsub"
-        ? "separate subtitles, says the source"
-        : "subtitle availability unknown until resolve";
-  return `${audio}  ·  ${subtitles}`;
+        ? "subtitles you can turn off"
+        : null;
+  return [audio, subtitles].filter(Boolean).join(", ") || "Known once it starts";
 }
 
 /** What the provider said about sound and subtitles. Silence is not a fact worth a line. */
@@ -406,5 +414,5 @@ function formatAlternateTitles(result: SearchResult, displayTitle: string): stri
   const aliases = (result.titleAliases ?? [])
     .filter((alias) => alias.value !== displayTitle)
     .map((alias) => `${alias.kind}: ${alias.value}`);
-  return aliases.slice(0, 3).join("  ·  ");
+  return aliases.slice(0, 3).join(", ");
 }

@@ -34,7 +34,7 @@ describe("agent wiring · stremio addons opt-in", () => {
       s.press("/");
       await s.waitForFrame((f) => f.includes("command"), "command palette");
       s.press("settings", K.enter);
-      await s.waitForFrame((f) => f.includes("Footer hints"), "settings panel");
+      await s.waitForFrame((f) => f.includes("Key hints"), "settings panel");
       await s.waitSettled();
 
       // Filter to the one row instead of tabbing through every section. `/`

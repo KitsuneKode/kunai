@@ -204,7 +204,7 @@ export function StatsBody({
             <StageTitle title={view.hero} width={width} size={2} />
             <Text color={palette.textDim}>{view.heroLine}</Text>
           </Box>
-          {view.heatmap ? <Year heatmap={view.heatmap} /> : null}
+          {view.heatmap && !plainModeEnabled() ? <Year heatmap={view.heatmap} /> : null}
           {view.showMix ? <Mix view={view} width={width} /> : null}
           <Box flexDirection={paired ? "row" : "column"} columnGap={4} rowGap={1}>
             <Facts facts={view.facts} width={half} />

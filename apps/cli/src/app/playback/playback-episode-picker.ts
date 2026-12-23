@@ -94,9 +94,7 @@ export async function buildPlaybackEpisodePickerOptions({
         season: entry.season,
         episode: entry.episode,
         providerEpisodeIdentity: entry.providerEpisodeIdentity,
-        label: multipleSeasons
-          ? `S${entry.season} · Episode ${entry.episode}`
-          : `Episode ${entry.episode}`,
+        label: multipleSeasons ? `S${entry.season} E${entry.episode}` : `Episode ${entry.episode}`,
         offlineDownloaded: true,
         current: entry.season === currentEpisode.season && entry.episode === currentEpisode.episode,
         history: watchedByEpisode.get(`${entry.season}:${entry.episode}`),
@@ -173,7 +171,7 @@ export async function buildPlaybackEpisodePickerOptions({
   if (episodes === null) {
     return {
       options: [],
-      subtitle: `${title.name}  ·  S${String(currentEpisode.season).padStart(2, "0")}  ·  couldn't load the episodes, check your connection`,
+      subtitle: `${title.name}, season ${currentEpisode.season}. Could not load the episodes, check your connection`,
       initialIndex: 0,
     };
   }
@@ -239,7 +237,7 @@ export function formatEpisodePickerSubtitle({
   const progress = total > 0 ? Math.round((watched / total) * 100) : 0;
   const parts = [seriesName, `S${String(season).padStart(2, "0")}`, `${total} eps`];
   if (progress > 0) parts.push(`${progress}% complete`);
-  return parts.join("  ·  ");
+  return parts.join(", ");
 }
 
 export function describeEpisodeWatchPresentation(
@@ -249,7 +247,7 @@ export function describeEpisodeWatchPresentation(
   if (isFinished(entry)) {
     const dateLabel = formatRelativeAge(entry.updatedAt);
     return {
-      detail: dateLabel ? `watched  ·  ${dateLabel}` : "watched",
+      detail: dateLabel ? `watched, ${dateLabel}` : "watched",
       tone: "success",
       badge: "watched",
       watched: true,
@@ -267,7 +265,7 @@ export function describeEpisodeWatchPresentation(
     detail:
       percent === null
         ? `resume ${formatTimestamp(entry.positionSeconds)}`
-        : `resume ${formatTimestamp(entry.positionSeconds)}  ·  ${percent}% watched`,
+        : `resume ${formatTimestamp(entry.positionSeconds)}, ${percent}% watched`,
     tone: "warning",
     badge: percent === null ? "resume" : `${percent}%`,
     watched: false,
@@ -364,7 +362,7 @@ function mergeEpisodeDetail(
   if (watchedDetail) parts.push(watchedDetail);
   if (releaseBadge) parts.push(releaseBadge);
   if (baseDetail) parts.push(baseDetail);
-  return parts.length > 0 ? parts.join("  ·  ") : undefined;
+  return parts.length > 0 ? parts.join(", ") : undefined;
 }
 
 function getInitialIndex(options: readonly ShellPickerOption<string>[], value: string): number {

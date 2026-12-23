@@ -148,7 +148,7 @@ export function summarizePlaybackNetworkHealth(
   if (!event || !context || !eventType) {
     return {
       label: "Network",
-      detail: "waiting for mpv network stats",
+      detail: "nothing measured yet",
       tone: "neutral",
     };
   }
@@ -201,14 +201,14 @@ export function summarizePlaybackNetworkHealth(
 
     return {
       label: "Network",
-      detail: `${parts.join(", ")}, HLS active`,
+      detail: `${parts.join(", ")}, playing`,
       tone: speed === 0 ? "warning" : "success",
     };
   }
 
   return {
     label: "Network",
-    detail: "playback started, waiting for speed sample",
+    detail: "playing, speed not measured yet",
     tone: "info",
   };
 }
@@ -379,7 +379,7 @@ export function buildRuntimeHealthSnapshot(input: {
   const persistedBadge = formatProviderHealthBadge(effective ?? undefined);
   const healthDetail = persistedBadge
     ? appendProviderHealthResetHint(
-        `${eventProvider.detail}, health: ${persistedBadge}`,
+        `${eventProvider.detail}. Here: ${persistedBadge}`,
         effective?.effectiveStatus,
       )
     : eventProvider.detail;

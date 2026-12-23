@@ -42,8 +42,8 @@ describe("buildBrowseInitialResults", () => {
       query: "dune type:movie",
       evidence: { upstream: ["genre drama"], local: [], unsupported: ["watched watching"] },
     });
-    expect(result.activeBadges).toContain("upstream genre drama");
-    expect(result.activeBadges).toContain("unsupported watched watching");
-    expect(result.subtitleSuffix).toContain("·");
+    expect(result.activeBadges).toContain("genre drama");
+    expect(result.activeBadges).toContain("watched watching ignored");
+    expect(result.subtitleSuffix).toStartWith(", ");
   });
 });

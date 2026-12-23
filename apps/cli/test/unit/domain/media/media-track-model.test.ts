@@ -143,7 +143,7 @@ describe("media track model", () => {
         subtitleCandidate,
       ]),
     ).toBe(
-      "Kiwi hardsub  ·  sub stream  ·  hls  ·  m3u8  ·  audio ja  ·  subs hardcoded  ·  hardsub en  ·  soft subs en",
+      "Kiwi hardsub, sub stream, hls, m3u8, audio ja, subs hardcoded, hardsub en, soft subs en",
     );
   });
 

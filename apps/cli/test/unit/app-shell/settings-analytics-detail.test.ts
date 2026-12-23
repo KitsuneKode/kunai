@@ -19,32 +19,32 @@ describe("analyticsSettingDetail", () => {
     for (const analytics of ["unset", "disabled"] as const) {
       const detail = analyticsSettingDetail(config({ analytics, ...sent }));
       expect(detail).not.toContain("last sent");
-      expect(detail).not.toContain("nothing sent yet");
+      expect(detail).not.toContain("Nothing sent yet");
     }
   });
 
   test("enabled but never sent says so, rather than staying silent", () => {
     const detail = analyticsSettingDetail(config({ analytics: "enabled" }));
 
-    expect(detail).toContain("nothing sent yet");
+    expect(detail).toContain("Nothing sent yet");
   });
 
   test("enabled and sent reports when", () => {
     expect(
       analyticsSettingDetail(config({ analytics: "enabled", lastAnalyticsPingAt: Date.now() })),
-    ).toContain("last sent today");
+    ).toContain("Last sent today");
 
     expect(
       analyticsSettingDetail(
         config({ analytics: "enabled", lastAnalyticsPingAt: Date.now() - DAY }),
       ),
-    ).toContain("last sent yesterday");
+    ).toContain("Last sent yesterday");
 
     expect(
       analyticsSettingDetail(
         config({ analytics: "enabled", lastAnalyticsPingAt: Date.now() - 3 * DAY }),
       ),
-    ).toContain("last sent 3 days ago");
+    ).toContain("Last sent 3 days ago");
   });
 
   test("every form still describes what the ping contains", () => {

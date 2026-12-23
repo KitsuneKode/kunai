@@ -1,6 +1,4 @@
-// =============================================================================
-// Search Phase — handles search input → results → title selection.
-// =============================================================================
+// Handles search input, then results, then the title that was picked.
 
 import {
   buildBrowseIdleContext,
@@ -278,7 +276,7 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
 
       // The subtitle for the most recently loaded route (trending/surprise/
       // discover). Without this, an empty-query results view always showed the generic
-      // "N recommendation picks · loaded" even on trending. Cleared on manual search.
+      // "N picks for you" even on trending. Cleared on manual search.
       let routeSubtitle: string | undefined;
 
       // Filter evidence + parser warnings from the most recent bootstrap/`-S`
@@ -586,8 +584,7 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
           initialResultSubtitle:
             browseState.searchResults.length > 0
               ? browseState.searchQuery.trim().length === 0
-                ? (routeSubtitle ??
-                  `${browseState.searchResults.length} recommendation picks · loaded`)
+                ? (routeSubtitle ?? `${browseState.searchResults.length} picks for you`)
                 : `${countLabel(initialBrowse.options.length, "result")}${initialBrowse.subtitleSuffix}`
               : undefined,
           initialWarnings,

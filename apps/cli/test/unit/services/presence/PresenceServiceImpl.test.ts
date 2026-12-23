@@ -533,12 +533,12 @@ describe("PresenceServiceImpl", () => {
         createConfig({ presenceProvider: "discord", presenceDiscordClientId: "config-id" }),
         {},
       ),
-    ).toContain("config client id");
+    ).toContain("with your own Discord app");
     expect(
       describePresenceConfiguration(createConfig({ presenceProvider: "discord" }), {
         KUNAI_DISCORD_CLIENT_ID: "env-id",
       }),
-    ).toContain("env client id");
+    ).toContain("with your own Discord app");
   });
 
   test("resolves Discord client id and source deterministically", () => {

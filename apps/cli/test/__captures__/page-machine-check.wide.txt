@@ -6,8 +6,8 @@
     yt-dlp is missing
 
       ✓ mpv                playback
-    ▌ ✗ yt-dlp             youtube · downloads
-      ✓ ffmpeg             quality · downloads
+    ▌ ✗ yt-dlp             YouTube and downloads
+      ✓ ffmpeg             quality and downloads
       ✓ curl-impersonate   anime search
       ✓ posters            artwork
 

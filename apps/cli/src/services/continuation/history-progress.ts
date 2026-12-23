@@ -4,6 +4,7 @@
 // HistoryProgress row. Replaces the lossy facade-era isFinished.
 
 import { isAnimeOnlyProviderId } from "@/domain/media/content-kind";
+import { seasonEpisodeCode } from "@/domain/media/spoken-episode";
 import type { ContentType, ProviderLane } from "@/domain/types";
 import { isHistoryProgressFinished } from "@kunai/storage";
 import type { HistoryProgress, HistoryRepository } from "@kunai/storage";
@@ -67,7 +68,7 @@ export function historyEpisodeLabel(progress: HistoryProgress): string | undefin
   const season = progress.season ?? 1;
   const episode = progress.episode ?? progress.absoluteEpisode;
   if (typeof episode !== "number") return undefined;
-  return `S${String(season).padStart(2, "0")}E${String(episode).padStart(2, "0")}`;
+  return seasonEpisodeCode(season, episode);
 }
 
 function hasHistoryEpisodeIdentity(

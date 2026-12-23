@@ -94,7 +94,7 @@ describe("playback stats snapshot", () => {
         voConfigured: true,
         updatedAt: 1_070,
       }),
-    ).toBe("12:14 / 24:00 · 8.5s cached · 2.0 MB/s · buffering 73%");
+    ).toBe("12:14 / 24:00, 8.5s cached, 2.0 MB/s, buffering 73%");
 
     expect(
       describePlaybackStatsSnapshot({
@@ -102,7 +102,7 @@ describe("playback stats snapshot", () => {
         voConfigured: false,
         updatedAt: 1_080,
       }),
-    ).toBe("seeking · video output pending");
+    ).toBe("seeking, video output pending");
   });
 
   test("PlayerControlServiceImpl exposes the active player stats snapshot", () => {

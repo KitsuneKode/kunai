@@ -1,8 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
 import {
-  confirmStripBlocksPointer,
-  confirmStripFooterActions,
   confirmStripKeyDecision,
   idleConfirmStripState,
   isPlainConfirmKey,
@@ -94,13 +92,6 @@ describe("ConfirmStrip model", () => {
     expect(transitionConfirmStrip(armed, { type: "reconcile", visibleIds: ids }).state).toBe(armed);
   });
 
-  test("armed footer exposes only y plus escape and explicit mouse opt-in", () => {
-    expect(confirmStripFooterActions(arm())).toEqual([
-      expect.objectContaining({ key: "y", label: "delete files", allowMouseDestructive: true }),
-      expect.objectContaining({ key: "esc", label: "cancel", allowMouseDestructive: true }),
-    ]);
-  });
-
   test("modified y is not a confirmation", () => {
     expect(isPlainConfirmKey("y", {})).toBe(true);
     expect(isPlainConfirmKey("Y", {})).toBe(true);
@@ -117,20 +108,5 @@ describe("ConfirmStrip model", () => {
     expect(confirmStripKeyDecision("armed", "", { downArrow: true })).toBe("cancel");
     expect(confirmStripKeyDecision("failed", "", { downArrow: true })).toBe("hold");
     expect(confirmStripKeyDecision("executing", "", { downArrow: true })).toBe("hold");
-  });
-
-  test("pointer actions are blocked only while executing", () => {
-    expect(confirmStripBlocksPointer("executing")).toBe(true);
-    expect(confirmStripBlocksPointer("armed")).toBe(false);
-    expect(confirmStripBlocksPointer("failed")).toBe(false);
-    expect(confirmStripBlocksPointer("idle")).toBe(false);
-  });
-
-  test("failed footer exposes only escape dismiss", () => {
-    const executing = transitionConfirmStrip(arm(), { type: "confirm" }).state;
-    const failed = transitionConfirmStrip(executing, { type: "fail", message: "kept" }).state;
-    expect(confirmStripFooterActions(failed)).toEqual([
-      expect.objectContaining({ key: "esc", label: "dismiss" }),
-    ]);
   });
 });

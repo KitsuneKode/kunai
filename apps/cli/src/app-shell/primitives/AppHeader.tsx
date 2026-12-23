@@ -56,7 +56,7 @@ export const AppHeader = React.memo(function AppHeader({
 
   const compact = width !== undefined && width < 48;
   const compactBrand = compact && brand === APP_LABEL ? "🦊" : brand;
-  const separator = compact ? " · " : "  ·  ";
+  const separator = compact ? ", " : ", ";
   const h = composeHeader({ brand: compactBrand, destination, context, status, size });
 
   // Budget the crumb against the measured width of the fixed pieces so the

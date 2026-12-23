@@ -1,15 +1,13 @@
-import { ClaudeTabRow } from "@/app-shell/primitives/ClaudeTabRow";
-import { SegmentedControl } from "@/app-shell/primitives/SegmentedControl";
-import { palette } from "@/app-shell/shell-theme";
+import { useStagePageSpace } from "@/app-shell/stage/stage-page";
+import { StatsBody } from "@/app-shell/stats-shell";
 import { buildStatsView } from "@/app-shell/stats-view";
-import { StatsFormatter } from "@/domain/lists/StatsFormatter";
 import type { WatchStats } from "@/domain/lists/StatsService";
-import { Box, Text } from "ink";
 import React from "react";
 
 import { captureSurface } from "./render-capture";
 
-const formatter = new StatsFormatter();
+/** A fixed day, so the year grid never moves under the committed captures. */
+const NOW = new Date("2026-06-15T12:00:00");
 
 const sampleStats: WatchStats = {
   streakDays: 2,
@@ -32,7 +30,7 @@ const sampleStats: WatchStats = {
   hourOfDay: [{ hour: 21, episodeCount: 40, totalSeconds: 50_000 }],
   dailyKindMix: [],
   heatmap: Array.from({ length: 120 }, (_, i) => ({
-    date: new Date(Date.now() - i * 86_400_000).toISOString().slice(0, 10),
+    date: new Date(NOW.getTime() - i * 86_400_000).toISOString().slice(0, 10),
     watchedCount: i % 3 === 0 ? 2 : 0,
     totalSeconds: i % 3 === 0 ? 3600 : 0,
   })),
@@ -52,66 +50,17 @@ const sampleStats: WatchStats = {
   genreAffinityNote: null,
 };
 
-export function StatsOverviewCapture({
-  innerWidth = 120,
-  rows = 42,
-}: {
-  innerWidth?: number;
-  rows?: number;
-}) {
-  const view = buildStatsView({
-    stats: sampleStats,
-    statsFormatter: formatter,
-    tab: "overview",
-    range: "all",
-    kind: "all",
-    innerWidth,
-    availableRows: rows - 4,
-  });
-
-  return (
-    <Box flexDirection="column" paddingX={1}>
-      <Box justifyContent="space-between">
-        <ClaudeTabRow labels={view.tabLabels} activeIndex={view.tabIndex} />
-        <SegmentedControl
-          labels={view.rangeLabels}
-          activeIndex={view.rangeIndex}
-          activeFg={palette.text}
-          activeBg={palette.accentFill}
-        />
-      </Box>
-      <SegmentedControl
-        labels={view.kindLabels}
-        activeIndex={view.kindIndex}
-        activeFg={palette.text}
-        activeBg={palette.accentFill}
-      />
-      {view.streakHero ? (
-        <Text>
-          <Text color={palette.accentDeep}>{"🔥 " + view.streakHero}</Text>
-          {view.streakDetail ? (
-            <Text color={palette.muted}>{" · " + view.streakDetail}</Text>
-          ) : null}
-        </Text>
-      ) : null}
-      <Text color={palette.dim}>{view.weeklyLine}</Text>
-      {view.comparisonLine ? <Text color={palette.muted}>{view.comparisonLine}</Text> : null}
-      {view.metrics.slice(0, 4).map((metric) => (
-        <Text key={metric.label}>
-          <Text color={palette.muted}>{metric.label}: </Text>
-          <Text color={palette.text}>{metric.value}</Text>
-        </Text>
-      ))}
-    </Box>
-  );
+function StatsCapture({ tab }: { readonly tab: "overview" | "insights" }) {
+  const space = useStagePageSpace(true);
+  const range = tab === "overview" ? "all" : "30d";
+  const view = buildStatsView({ stats: sampleStats, tab, range, kind: "all", space, now: NOW });
+  return <StatsBody view={view} space={space} />;
 }
 
 export function statsFixtures(): ReadonlyArray<readonly [string, React.ReactElement]> {
-  const overview = <StatsOverviewCapture />;
-  const insights = <StatsInsightsCapture />;
   return [
-    ["stats-overview", overview],
-    ["stats-insights", insights],
+    ["stats-overview", <StatsCapture key="overview" tab="overview" />],
+    ["stats-insights", <StatsCapture key="insights" tab="insights" />],
   ];
 }
 
@@ -121,40 +70,4 @@ if (import.meta.main) {
   }
   console.log("captured stats surfaces");
   process.exit(0);
-}
-
-export function StatsInsightsCapture({
-  innerWidth = 120,
-  rows = 42,
-}: {
-  innerWidth?: number;
-  rows?: number;
-}) {
-  const view = buildStatsView({
-    stats: sampleStats,
-    statsFormatter: formatter,
-    tab: "insights",
-    range: "30d",
-    kind: "all",
-    innerWidth,
-    availableRows: rows - 4,
-  });
-
-  return (
-    <Box flexDirection="column" paddingX={1}>
-      <ClaudeTabRow labels={view.tabLabels} activeIndex={view.tabIndex} />
-      {view.insights.map((row) => (
-        <Text key={row.label}>
-          <Text color={palette.muted}>{row.label}: </Text>
-          <Text color={palette.text}>{row.value}</Text>
-        </Text>
-      ))}
-      {view.genreRows.map((genre) => (
-        <Text key={genre.label}>
-          <Text color={palette.text}>{genre.label}</Text>
-          <Text color={palette.accentDeep}>{genre.barFilled}</Text>
-        </Text>
-      ))}
-    </Box>
-  );
 }

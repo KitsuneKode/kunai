@@ -74,7 +74,7 @@ describe("playback command palette", () => {
   test("typing a command name does not fire playback keys behind the palette", () => {
     const { calls, type, handle } = mountPlayback();
     type("/");
-    expect(stripAnsi(handle.lastFrame())).toContain("type a command");
+    expect(stripAnsi(handle.lastFrame())).toContain("Type a command");
 
     // q stop, n next, p previous, a autoplay, u autoskip: every one is a live key outside the palette.
     type("quitnpau");

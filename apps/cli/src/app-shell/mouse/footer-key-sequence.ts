@@ -1,7 +1,7 @@
 /**
  * The keystroke a footer hint names, so clicking the hint can press it. Only
  * unambiguous spellings map: a single key, a named key, ⇧X, Ctrl+X, or the
- * first of `x / X`. Pairs like `↑↓`, words like `year`, and typed commands
+ * first of `x, Shift+X`. Pairs like `↑↓`, words like `year`, and typed commands
  * like `/provider` stay display-only.
  */
 const NAMED = new Map<string, string>([
@@ -19,7 +19,7 @@ const NAMED = new Map<string, string>([
 ]);
 
 export function footerKeySequence(key: string): string | null {
-  const first = key.split(" / ")[0]?.trim() ?? "";
+  const first = key.split(", ")[0]?.trim() ?? "";
   const named = NAMED.get(first.toLowerCase()) ?? NAMED.get(first);
   if (named) return named;
   const shifted = /^(?:⇧|shift\+)(.)$/i.exec(first);

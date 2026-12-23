@@ -72,7 +72,7 @@ export function StageDetails({
         <Box flexDirection="column">
           <StageTitle title={sheet.header.title} width={textWidth} size={roomy ? 3 : 2} />
           <Text color={palette.textDim}>
-            {truncateLine([sheet.header.metaLine, ...sheet.header.genres].join(" · "), textWidth)}
+            {truncateLine([sheet.header.metaLine, ...sheet.header.genres].join(", "), textWidth)}
           </Text>
         </Box>
         <Box flexDirection="column">

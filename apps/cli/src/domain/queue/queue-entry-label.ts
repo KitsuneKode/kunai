@@ -25,5 +25,5 @@ export function formatQueueEntryLabel(
     season: entry.season,
     episode: entry.episode,
   });
-  return positionLabel === null ? title : `${title} · ${positionLabel}`;
+  return positionLabel === null ? title : `${title}, ${positionLabel}`;
 }

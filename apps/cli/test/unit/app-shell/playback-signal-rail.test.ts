@@ -10,6 +10,6 @@ describe("buildPlaybackSignalRail", () => {
         downloadStatus: "24.3 MB/s",
         subtitleTrack: "en",
       }),
-    ).toEqual(["720p · 23fps", "24.3 MB/s ↓", "sub en"]);
+    ).toEqual(["720p, 23fps", "24.3 MB/s ↓", "sub en"]);
   });
 });

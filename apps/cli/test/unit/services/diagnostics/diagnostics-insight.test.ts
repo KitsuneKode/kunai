@@ -80,7 +80,7 @@ describe("buildDiagnosticsInsight", () => {
     });
 
     const subtitleRow = insight.healthRows.find((row) => row.subsystem === "subtitles");
-    expect(subtitleRow?.reason).toBe("disabled by preference");
+    expect(subtitleRow?.reason).toBe("turned off in Settings");
     expect(subtitleRow?.recommendedAction).toBe("none");
     expect(insight.sessionVerdict.primaryAction).toBe("none");
     expect(formatHealthRowDetail(subtitleRow!)).not.toContain("Retry");
@@ -162,7 +162,7 @@ describe("buildDiagnosticsInsight", () => {
     const providerRow = insight.healthRows.find((row) => row.subsystem === "provider");
     expect(providerRow?.severity).toMatch(/blocked|recoverable/);
     expect(formatHealthRowDetail(providerRow!)).toMatch(/Needs attention|Failed/);
-    expect(formatHealthRowDetail(providerRow!)).toMatch(/fallback provider/i);
+    expect(formatHealthRowDetail(providerRow!)).toMatch(/next source/i);
   });
 
   test("network stall surfaces recover action", () => {
@@ -310,19 +310,19 @@ describe("formatHealthRowDetail noise reduction", () => {
 
   test("drops the no-action label so a healthy row stays quiet", () => {
     expect(formatHealthRowDetail(row("OK", "Queue idle", "No action needed"))).toBe(
-      "OK  ·  Queue idle",
+      "OK. Queue idle",
     );
   });
 
   test("collapses a reason that only restates the label", () => {
     expect(formatHealthRowDetail(row("unavailable", "unavailable", "Open settings"))).toBe(
-      "unavailable  ·  Open settings",
+      "unavailable. Open settings",
     );
   });
 
   test("keeps a genuine action and a distinct reason", () => {
     expect(formatHealthRowDetail(row("Needs attention", "1 failure", "Retry"))).toBe(
-      "Needs attention  ·  1 failure  ·  Retry",
+      "Needs attention. 1 failure. Retry",
     );
   });
 

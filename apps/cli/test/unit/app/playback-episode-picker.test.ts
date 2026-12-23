@@ -57,7 +57,7 @@ describe("formatEpisodePickerSubtitle", () => {
       ],
     });
 
-    expect(subtitle).toBe("Breaking Bad  ·  S02  ·  4 eps  ·  50% complete");
+    expect(subtitle).toBe("Breaking Bad, S02, 4 eps, 50% complete");
   });
 
   test("omits completion when nothing is watched", () => {
@@ -70,7 +70,7 @@ describe("formatEpisodePickerSubtitle", () => {
       ],
     });
 
-    expect(subtitle).toBe("Example Series  ·  S01  ·  2 eps");
+    expect(subtitle).toBe("Example Series, S01, 2 eps");
   });
 });
 
@@ -87,7 +87,7 @@ describe("buildEpisodePickerOption", () => {
     const option = buildEpisodePickerOption({
       season: 2,
       episode: 6,
-      label: "Episode 6  ·  The Next One",
+      label: "Episode 6, The Next One",
       baseDetail: "unknown year",
       current: false,
       history: WATCHED_ENTRIES[1],
@@ -214,8 +214,8 @@ describe("buildPlaybackEpisodePickerOptions", () => {
     });
 
     expect(result.options).toEqual([]);
-    expect(result.subtitle).toContain("S02");
-    expect(result.subtitle).toContain("couldn't load the episodes");
+    expect(result.subtitle).toContain("season 2");
+    expect(result.subtitle).toContain("Could not load the episodes");
     expect(result.subtitle).toContain("check your connection");
   });
 
@@ -253,7 +253,7 @@ describe("buildPlaybackEpisodePickerOptions", () => {
       animeEpisodes,
     });
 
-    expect(result.subtitle).toBe("Example Series  ·  S01  ·  2 eps");
+    expect(result.subtitle).toBe("Example Series, S01, 2 eps");
     expect(result.initialIndex).toBe(1);
     expect(result.options).toEqual([
       {
@@ -284,7 +284,7 @@ describe("buildPlaybackEpisodePickerOptions", () => {
       isAnime: true,
     });
 
-    expect(result.subtitle).toBe("Example Series  ·  S01  ·  3 eps");
+    expect(result.subtitle).toBe("Example Series, S01, 3 eps");
     expect(result.initialIndex).toBe(1);
     expect(result.options.map((option) => option.value)).toEqual(["1:1", "1:2", "1:3"]);
     expect(result.options[1]).toMatchObject({
@@ -320,12 +320,12 @@ describe("buildPlaybackEpisodePickerOptions", () => {
         ],
       });
 
-      expect(result.subtitle).toBe("Example Series  ·  S02  ·  2 eps  ·  50% complete");
+      expect(result.subtitle).toBe("Example Series, S02, 2 eps, 50% complete");
       expect(result.initialIndex).toBe(0);
       expect(result.options).toEqual([
         {
           value: "2:5",
-          label: "Episode 5  ·  The Current One",
+          label: "Episode 5, The Current One",
           detail: "Jan 1, 2026",
           previewBody: "A test overview",
           previewImageUrl: "https://img.example/s02e05.jpg",
@@ -334,7 +334,7 @@ describe("buildPlaybackEpisodePickerOptions", () => {
         },
         {
           value: "2:6",
-          label: "Episode 6  ·  The Next One",
+          label: "Episode 6, The Next One",
           detail: "unknown air date",
           previewBody: undefined,
           previewImageUrl: undefined,

@@ -4,6 +4,7 @@ import {
   type ContinueHistoryReconciliationDecision,
 } from "@/domain/continuation/history-reconciliation";
 import { projectWatchProgress } from "@/domain/continuation/watch-progress";
+import { seasonEpisodeCode } from "@/domain/media/spoken-episode";
 import type { SearchResult } from "@/domain/types";
 import type {
   ContinuationSignals,
@@ -361,22 +362,17 @@ function badgesForOfflineStatuses(
 
 function formatEpisodeBadge(prefix: string, season?: number, episode?: number): string {
   if (typeof episode !== "number") return prefix;
-  const seasonLabel = typeof season === "number" ? `S${String(season).padStart(2, "0")}` : "";
-  return `${prefix} ${seasonLabel}E${String(episode).padStart(2, "0")}`;
+  const code = typeof season === "number" ? seasonEpisodeCode(season, episode) : `E${episode}`;
+  return `${prefix} ${code}`;
 }
 
+/** Where someone left off: "stopped in S2 E7 at 30:00". */
 function formatContinueBadge(entry: HistoryProgress): string {
-  const percentage = projectWatchProgress({
-    timestamp: entry.positionSeconds,
-    duration: entry.durationSeconds,
-    completed: entry.completed,
-  }).percentage;
-  const progress = percentage !== null && percentage < 100 ? ` (${percentage}%)` : "";
-  const timestamp =
-    entry.positionSeconds > 10 ? ` · ${formatTimestamp(entry.positionSeconds)}` : "";
   const episode =
     historyContentType(entry) === "series"
-      ? ` S${String(entry.season ?? 1).padStart(2, "0")}E${String(entry.episode ?? entry.absoluteEpisode ?? 1).padStart(2, "0")}`
-      : "";
-  return `continue${episode}${timestamp}${progress}`;
+      ? seasonEpisodeCode(entry.season ?? 1, entry.episode ?? entry.absoluteEpisode ?? 1)
+      : null;
+  if (entry.positionSeconds <= 10) return episode ? `started ${episode}` : "started";
+  const at = `at ${formatTimestamp(entry.positionSeconds)}`;
+  return episode ? `stopped in ${episode} ${at}` : `stopped ${at}`;
 }

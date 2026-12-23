@@ -33,7 +33,7 @@ Sleep 1400ms
 Type "help"
 Sleep 300ms
 Enter
-Wait+Screen /cycles sections/
+Wait+Screen /Type to find/
 Sleep 1600ms
 Escape
 Sleep 500ms

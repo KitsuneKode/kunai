@@ -133,8 +133,7 @@ test("Settings enable and an unrelated save preserve one install id on disk", as
   const handle = render(
     <SettingsShell
       container={container}
-      width={100}
-      maxRows={20}
+      status={null}
       commandMode={false}
       onClose={() => undefined}
       onStatus={() => undefined}
@@ -203,8 +202,7 @@ test("closing Settings inside the save debounce still persists the pending chang
   const handle = render(
     <SettingsShell
       container={container}
-      width={100}
-      maxRows={20}
+      status={null}
       commandMode={false}
       onClose={() => undefined}
       onStatus={() => undefined}
@@ -315,8 +313,7 @@ for (const withdrawalSource of ["same instance", "another instance"] as const) {
     const handle = render(
       <SettingsShell
         container={container}
-        width={100}
-        maxRows={20}
+        status={null}
         commandMode={false}
         onClose={() => {}}
         onStatus={() => {}}
@@ -361,8 +358,7 @@ test("mouse clicks focus analytics but never grant keystroke-gated consent", asy
   const handle = renderWithPointer(
     <SettingsShell
       container={createSettingsContainer(config)}
-      width={100}
-      maxRows={20}
+      status={null}
       commandMode={false}
       initialSectionId="section:privacy"
       onClose={() => {}}
@@ -395,8 +391,7 @@ test("mouse selects a settings choice before committing and respects palette own
   const node = (commandMode: boolean) => (
     <SettingsShell
       container={container}
-      width={100}
-      maxRows={20}
+      status={null}
       commandMode={commandMode}
       onClose={() => {}}
       onStatus={() => {}}
@@ -412,10 +407,12 @@ test("mouse selects a settings choice before committing and respects palette own
     await waitUntil(() => config.defaultMode === "anime", "mouse default mode update");
     await config.save();
     expect((await profile.loadConfig()).defaultMode).toBe("anime");
+    const ownTargets = () =>
+      handle.dispatcher.debugRegions().filter((region) => region.id.startsWith("settings:"));
     handle.rerender(node(true));
-    expect(handle.dispatcher.size).toBe(0);
+    expect(ownTargets()).toEqual([]);
     handle.rerender(node(false));
-    expect(handle.dispatcher.size).toBeGreaterThan(0);
+    expect(ownTargets().length).toBeGreaterThan(0);
   } finally {
     handle.unmount();
     await rm(profile.directory, { recursive: true, force: true });
@@ -484,8 +481,7 @@ test.each(["separate", "batched"] as const)(
     const handle = renderWithPointer(
       <SettingsShell
         container={container}
-        width={100}
-        maxRows={20}
+        status={null}
         commandMode={false}
         initialSectionId="section:presence"
         onClose={() => {
@@ -551,8 +547,7 @@ test("mouse settings save failures retain visible feedback and diagnostics", asy
   const handle = renderWithPointer(
     <SettingsShell
       container={container}
-      width={100}
-      maxRows={20}
+      status={null}
       commandMode={false}
       onClose={() => {}}
       onStatus={() => {}}

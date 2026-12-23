@@ -84,15 +84,9 @@ export function runningSeries(
   return {
     titleId: title.id,
     title: title.name,
-    part: spacedLabel(episodeNavigation.nextLabel),
+    part: episodeNavigation.nextLabel,
     mediaKind: title.isAnime || state.mode === "anime" ? "anime" : "series",
   };
-}
-
-/** "S01E06" the way every list writes it: "S1 E6". */
-function spacedLabel(label: string | undefined): string | undefined {
-  const match = /^S0*(\d+)E0*(\d+)/i.exec(label ?? "");
-  return match ? `S${match[1]} E${match[2]}` : label;
 }
 
 export function UpNextList({

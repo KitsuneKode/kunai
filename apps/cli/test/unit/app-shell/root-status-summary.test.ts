@@ -47,7 +47,7 @@ describe("buildRootStatusSummary", () => {
       currentViewLabel: view,
       rootStatus: status,
     });
-    expect(summary.crumb).toStartWith(`${expected} ·`);
+    expect(summary.crumb).toStartWith(`${expected},`);
   });
 
   test("summarizes active playback with title, episode, subtitles, and chain state", () => {
@@ -86,7 +86,7 @@ describe("buildRootStatusSummary", () => {
 
     expect(summary.header.label).toBe("Playing");
     expect(summary.header.tone).toBe("success");
-    expect(summary.crumb).toBe("anime · hianime");
+    expect(summary.crumb).toBe("anime, hianime");
     // autoplaySessionPaused fires as the alert (playbackProblem is null)
     expect(summary.alert?.text).toBe("⚠ autoplay paused");
     expect(summary.alert?.tone).toBe("warning");
@@ -162,7 +162,7 @@ describe("buildRootStatusSummary", () => {
 
     expect(summary.header.label).toBe("Playing");
     expect(summary.header.tone).toBe("success");
-    expect(summary.crumb).toBe("anime · allanime");
+    expect(summary.crumb).toBe("anime, allanime");
   });
 
   test("a settled shell reports ready instead of an endless loading state", () => {
@@ -198,7 +198,7 @@ describe("buildRootStatusSummary", () => {
     expect(summary.header.label).toBe("Searching…");
     expect(summary.header.tone).toBe("warning");
     // Idle: crumb is just mode · provider, no title or episode
-    expect(summary.crumb).toBe("series · vidking");
+    expect(summary.crumb).toBe("series, vidking");
     expect(summary.alert).toBeNull();
   });
 
@@ -341,7 +341,7 @@ describe("buildRootStatusSummary", () => {
       rootStatus: "error",
     });
 
-    expect(summary.alert?.text).toBe("⚠ issue · expired-stream");
+    expect(summary.alert?.text).toBe("Problem: expired stream");
     expect(summary.alert?.tone).toBe("warning");
   });
 
@@ -433,7 +433,7 @@ describe("buildRootStatusSummary", () => {
       rootStatus: "ready",
     });
 
-    expect(summary.crumb).toBe("YouTube · YouTube");
+    expect(summary.crumb).toBe("YouTube, YouTube");
   });
 
   test("uses plain language for download status alert", () => {

@@ -241,7 +241,7 @@ describe("noteShareTarget", () => {
       note: "Shared source isn't available here.",
     });
     expect(notes).toEqual([
-      "Shared source isn't available here. This link names S02E07 at 0:42: choose the title, then that episode.",
+      "Shared source isn't available here. This link names S2 E7 at 0:42: choose the title, then that episode.",
     ]);
   });
 

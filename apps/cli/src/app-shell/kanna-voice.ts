@@ -180,7 +180,7 @@ export function searchLoaderSublabel(message: string, mode: CompanionMode): stri
   if (lowered.includes("recommend")) return "Building picks from your watch history";
   return (
     kannaText("searching", mode, stablePick(message)) ??
-    "Matching titles across the catalog · usually a few seconds"
+    "Looking through the catalog. It usually takes a few seconds"
   );
 }
 

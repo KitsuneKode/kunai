@@ -231,7 +231,7 @@ function isSpinQualityCandidate(result: SearchResult): boolean {
 function stampSpinPick(result: SearchResult, prefix: string): SearchResult {
   return {
     ...result,
-    metadataSource: [prefix, result.metadataSource].filter(Boolean).join(" · "),
+    metadataSource: [prefix, result.metadataSource].filter(Boolean).join(", "),
   };
 }
 

@@ -157,7 +157,7 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
     id: "browse-mode",
     chord: { named: "tab" },
     display: "Tab, Shift+Tab",
-    label: "Cycle catalog mode forward (Shift+Tab back): series / anime / YouTube",
+    label: "Switch between series, anime and YouTube",
     hintLabel: "mode",
     scope: "browse",
     group: "While browsing",

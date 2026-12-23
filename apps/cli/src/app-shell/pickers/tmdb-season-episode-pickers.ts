@@ -225,7 +225,7 @@ export async function chooseEpisodeFromOptions(
 
   return chooseFromListShell({
     title: "Choose episode",
-    subtitle: `Season ${season}  ·  ${watchedSubtitle ?? `Current episode ${currentEpisode}`}`,
+    subtitle: `Season ${season}, ${watchedSubtitle ?? `now on episode ${currentEpisode}`}`,
     actionContext,
     options: options.map((option) => ({
       value: episodes.find((episode) => String(episode.number) === option.value) ?? fallbackEpisode,

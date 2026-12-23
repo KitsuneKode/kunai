@@ -1,3 +1,4 @@
+import { seasonEpisodeCode } from "@/domain/media/spoken-episode";
 import type { EpisodeNavigationState } from "@/domain/session/SessionState";
 import type {
   EpisodeInfo,
@@ -185,11 +186,11 @@ function toEpisodeInfo(episode: CatalogEpisode, season: number): EpisodeInfo {
 }
 
 function formatEpisodeLabel(episode: EpisodeInfo): string {
-  return `S${String(episode.season).padStart(2, "0")}E${String(episode.episode).padStart(2, "0")}`;
+  return seasonEpisodeCode(episode.season, episode.episode);
 }
 
 function seasonEpisodeTag(season: number, episode: number): string {
-  return `S${String(season).padStart(2, "0")}E${String(episode).padStart(2, "0")}`;
+  return seasonEpisodeCode(season, episode);
 }
 
 function normalizedCatalogAirDate(airDate: string | undefined): string | null {

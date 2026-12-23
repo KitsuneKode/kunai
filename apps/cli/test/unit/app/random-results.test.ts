@@ -34,7 +34,7 @@ test("buildRandomResultTray returns a rerollable explained tray without mutating
   // pool, which discarded the 2/2/2 quota buildStratifiedRandomPool exists to
   // produce.
   expect(tray.map((result) => result.title)).toEqual(["Pick 1", "Pick 2", "Pick 3"]);
-  expect(tray.every((result) => result.metadataSource?.startsWith("Random pick · "))).toBe(true);
+  expect(tray.every((result) => result.metadataSource?.startsWith("Random pick, "))).toBe(true);
   expect(results[0]?.metadataSource).toBe("TMDB trending");
 });
 

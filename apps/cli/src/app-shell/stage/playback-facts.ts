@@ -164,7 +164,7 @@ const FILE_TYPE = /^(?:m3u8|hls|mpd|dash|mp4|mkv|webm)$/iu;
 
 /** "1080p · VP9 · 60fps · 5.32 Mb/s" is 1080p60. The rest is for the picker. */
 export function plainQuality(label: string | undefined): string | undefined {
-  const [size, ...rest] = label?.split(" · ") ?? [];
+  const [size, ...rest] = label?.split(/ · |, /u) ?? [];
   // A source that does not say hands over the file type, which answers nothing.
   if (size && FILE_TYPE.test(size)) return undefined;
   const fast = rest.some((part) => /^(?:4[89]|5\d|6\d|1\d\d)\s?fps$/iu.test(part));
@@ -185,7 +185,7 @@ export function plainLanguages(codes: string | undefined): string | undefined {
 
 /** "YouTube · primary connection" is YouTube, however it was reached. */
 export function plainSource(label: string | undefined): string | undefined {
-  return label?.replace(/ · (?:primary|fallback) connection.*$/iu, "");
+  return label?.replace(/(?: ·|,) (?:primary|fallback) connection.*$/iu, "");
 }
 
 /** "S01 E06 — Name" as the number and the name, when there is a real name. */

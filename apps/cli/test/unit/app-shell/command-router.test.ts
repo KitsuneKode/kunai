@@ -1,36 +1,28 @@
 import { describe, expect, test } from "bun:test";
 
-import {
-  resolveCommandsForPaletteSurface,
-  routePlaybackShellAction,
-  routeSearchShellAction,
-} from "@/app-shell/command-router";
-import { resolveCommandContext } from "@/app-shell/commands";
+import { routePlaybackShellAction, routeSearchShellAction } from "@/app-shell/command-router";
+import { resolveCommandContext, resolveCommands } from "@/app-shell/commands";
 import { defaultPaletteWorkflowPort } from "@/app-shell/palette-workflow-port";
+import { SEARCH_BROWSE_COMMAND_IDS } from "@/app-shell/search-browse-command-ids";
 import { type OverlayState, type SessionState } from "@/domain/session/SessionState";
 
 import { createSessionStateFixture } from "../../support/session-state-fixture";
 
-describe("resolveCommandsForPaletteSurface", () => {
-  test("browse palette excludes Experimental command group by default", () => {
-    const commands = resolveCommandsForPaletteSurface(baseState(), "browse").map(
-      (command) => command.id,
-    );
+describe("the command list on each surface", () => {
+  test("the home list shows what people open and keeps the rest typed-only", () => {
+    const commands = resolveCommands(baseState(), SEARCH_BROWSE_COMMAND_IDS, { shortList: true });
+    const listed = commands.filter((command) => !command.typedOnly).map((command) => command.id);
+    const typed = commands.filter((command) => command.typedOnly).map((command) => command.id);
 
-    expect(commands).toContain("watchlist");
-    expect(commands).toContain("up-next");
-    expect(commands).toContain("stats");
-    expect(commands).not.toContain("sync");
-    expect(commands).not.toContain("favorites");
-    // /random and /surprise are discovery surfaces, not experiments -- they now
-    // sit in the browse palette next to /trending. ADR 0001 gated them on having
-    // a stable product role, which the tray fixes deliver.
-    expect(commands).toContain("random");
-    expect(commands).toContain("surprise");
+    expect(listed).toEqual(
+      expect.arrayContaining(["watchlist", "favorites", "up-next", "stats", "random", "surprise"]),
+    );
+    expect(typed).toContain("sync");
+    expect(typed).toContain("analytics-show");
   });
 
   test("playback palette offers the queue commands copy already advertised", () => {
-    const commands = resolveCommandsForPaletteSurface(baseState(), "playback").map(
+    const commands = resolveCommandContext(baseState(), "activePlayback").map(
       (command) => command.id,
     );
 
@@ -40,16 +32,14 @@ describe("resolveCommandsForPaletteSurface", () => {
   });
 
   test("root overlay palette offers /sync so tracker reconnect is not settings-only", () => {
-    const commands = resolveCommandsForPaletteSurface(baseState(), "list").map(
-      (command) => command.id,
-    );
+    const commands = resolveCommandContext(baseState(), "rootOverlay").map((command) => command.id);
 
     expect(commands).toContain("sync");
     expect(commands).not.toContain("sync-connect-anilist");
   });
 
   test("post-play palette exposes recovery and insight commands", () => {
-    const commands = resolveCommandsForPaletteSurface(baseState(), "post-play").map(
+    const commands = resolveCommandContext(baseState(), "postPlayback").map(
       (command) => command.id,
     );
 

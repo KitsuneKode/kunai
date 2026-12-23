@@ -45,12 +45,12 @@ describe("diagnostics-panel-lines", () => {
     // group with no rows is omitted — nothing is broken in this fixture, so
     // there is no "Needs attention" heading.
     expect(sectionHeaders).toEqual([
-      "─── Verdict",
+      "─── In short",
       "─── Not measured yet",
       "─── Healthy",
-      "─── Current Playback Evidence",
-      "─── Developer Evidence",
-      "─── Export And Report",
+      "─── What is playing",
+      "─── For developers",
+      "─── Send a report",
     ]);
   });
 
@@ -102,10 +102,9 @@ describe("diagnostics-panel-lines", () => {
       ],
     });
 
-    const verdict = lines.find((line) => line.label === "Verdict");
-    expect(verdict?.detail).toMatch(/Needs attention|Broken/);
+    const verdict = lines.find((line) => line.label === "In short");
     expect(verdict?.detail).toMatch(/timed out|vidking/i);
-    expect(verdict?.detail).toMatch(/fallback provider/i);
+    expect(verdict?.detail).toMatch(/next source/i);
   });
 
   test("health rows use plain-language grammar", () => {
@@ -130,15 +129,14 @@ describe("diagnostics-panel-lines", () => {
       downloadSummary: { active: 0, completed: 1, failed: 1 },
     });
 
-    const provider = lines.find((line) => line.label === "Provider");
-    expect(provider?.detail).toMatch(/OK|Needs attention|Failed|Unknown/);
-    expect(provider?.detail).toContain("·");
+    const provider = lines.find((line) => line.label === "Source");
+    expect(provider?.detail).toBe("Vidking, nothing played yet");
 
     const cache = lines.find((line) => line.label === "Cache");
-    expect(cache?.detail).toMatch(/Needs attention/);
+    expect(cache?.detail).toContain("the current one carries on");
 
     const downloads = lines.find((line) => line.label === "Downloads");
-    expect(downloads?.detail).toMatch(/Needs attention|Failed/);
+    expect(downloads?.detail).toContain("1 download failed");
     expect(downloads?.detail).toMatch(/retry/i);
   });
 
@@ -172,8 +170,8 @@ describe("diagnostics-panel-lines", () => {
       developerMode: true,
     });
 
-    const devStart = lines.findIndex((line) => line.label === "─── Developer Evidence");
-    const exportStart = lines.findIndex((line) => line.label === "─── Export And Report");
+    const devStart = lines.findIndex((line) => line.label === "─── For developers");
+    const exportStart = lines.findIndex((line) => line.label === "─── Send a report");
     expect(devStart).toBeGreaterThan(-1);
     expect(exportStart).toBeGreaterThan(devStart);
 
@@ -222,9 +220,11 @@ describe("decision timeline", () => {
     });
 
     const sectionHeaders = lines.filter((line) => line.detail === "").map((line) => line.label);
-    expect(sectionHeaders).toContain("─── Recent Decisions");
+    expect(sectionHeaders).toContain("─── What Kunai chose, and why");
 
-    const decisionsStart = lines.findIndex((line) => line.label === "─── Recent Decisions");
+    const decisionsStart = lines.findIndex(
+      (line) => line.label === "─── What Kunai chose, and why",
+    );
     const nextSection = lines.findIndex(
       (line, index) => index > decisionsStart && line.detail === "",
     );
@@ -244,6 +244,6 @@ describe("decision timeline", () => {
       recentEvents: [],
     });
 
-    expect(lines.some((line) => line.label === "─── Recent Decisions")).toBe(false);
+    expect(lines.some((line) => line.label === "─── What Kunai chose, and why")).toBe(false);
   });
 });

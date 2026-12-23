@@ -40,11 +40,6 @@ export function hasPendingRootHistorySelection(): boolean {
   return pendingResolver !== null;
 }
 
-const SHORT_RELEASE_DATE_FORMATTER = new Intl.DateTimeFormat(undefined, {
-  month: "short",
-  day: "numeric",
-});
-
 export function buildRootHistorySelection(
   selection: RootHistorySelection,
   nextReleases: ReadonlyMap<string, ContinueHistoryRelease> | undefined,

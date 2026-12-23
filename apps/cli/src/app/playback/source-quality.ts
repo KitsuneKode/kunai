@@ -201,7 +201,7 @@ export function buildStreamPickerOptions(stream: StreamInfo): readonly StreamOpt
       const selected = candidate.id === result.selectedStreamId;
       return {
         value: candidate.id,
-        label: markCurrentLabel(`${sourceLabel}  ·  ${displayQuality}`, selected),
+        label: markCurrentLabel(`${sourceLabel}, ${displayQuality}`, selected),
         detail: describeStreamCandidateMediaDetail(candidate, result.subtitles),
         selected,
         rank: candidate.qualityRank ?? 0,
@@ -219,7 +219,7 @@ export function buildMediaTrackPickerOptions(
 ): readonly MediaTrackPickerOption[] {
   const streamOptions = buildStreamPickerOptions(stream).map((option) => ({
     value: `stream:${option.value}`,
-    label: `Stream  ·  ${option.label}`,
+    label: option.label,
     detail: option.detail,
   }));
   const languageOptions = buildLanguageTrackPickerOptions(stream);
@@ -340,7 +340,7 @@ export function buildQualityPickerOptions(stream: StreamInfo): readonly QualityO
           ...(option?.hints ?? []),
         ]
           .filter(Boolean)
-          .join("  ·  "),
+          .join(", "),
         rank: option?.qualityRank ?? candidate.qualityRank ?? 0,
       };
     })
@@ -444,7 +444,7 @@ export function buildPlaybackControlSummary(stream: StreamInfo | null): Playback
     softSubtitleLanguages.length > 0 ? `soft subs ${formatList(softSubtitleLanguages)}` : null,
   ]
     .filter((part): part is string => Boolean(part))
-    .join("  ·  ");
+    .join(", ");
 
   return {
     hasInventory: true,
@@ -628,7 +628,7 @@ function describeSourceDetail(
     ),
   ]
     .filter(Boolean)
-    .join("  ·  ");
+    .join(", ");
 }
 
 function describeQualities(streams: readonly StreamCandidate[]): string | null {
@@ -667,7 +667,7 @@ function buildSubtitleTrackPickerOptions(stream: StreamInfo): readonly MediaTrac
       detail:
         [track.display, track.release, formatSourceEvidence({ nativeLabel: source ?? undefined })]
           .filter(Boolean)
-          .join("  ·  ") || undefined,
+          .join(", ") || undefined,
     });
   }
 
@@ -685,7 +685,7 @@ function buildSubtitleTrackPickerOptions(stream: StreamInfo): readonly MediaTrac
       detail:
         [option.label, formatSourceEvidence({ nativeLabel: option.nativeLabels.join(", ") })]
           .filter(Boolean)
-          .join("  ·  ") || undefined,
+          .join(", ") || undefined,
     });
   }
 
@@ -727,7 +727,7 @@ function buildLanguageTrackOptionFromProjection(
         quality,
       ]
         .filter(Boolean)
-        .join("  ·  "),
+        .join(", "),
     },
   ];
 }

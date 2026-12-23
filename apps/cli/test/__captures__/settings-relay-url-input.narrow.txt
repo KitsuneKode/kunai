@@ -1,10 +1,14 @@
 # settings-relay-url-input · narrow (72×45)
- Settings
- series default  ·  discover auto  ·  series movy  ·  anime anilight
 
- Relay server URL
- Type your relay server URL, then press Enter
 
- Input: https://relay-server-two.vercel.app▌
- Saved: https://relay.example.com  ·  Paste supported · Enter save ·
- Esc cancel · Ctrl+U clear
+
+
+
+
+
+  Relay address
+
+  The https:// address of a relay you run
+
+  https://relay-server-two.vercel.app
+  Enter save   Esc cancel   Ctrl+U clear

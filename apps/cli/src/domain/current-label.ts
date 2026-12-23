@@ -1,4 +1,4 @@
-export const CURRENT_LABEL_SUFFIX = "  ·  current";
+export const CURRENT_LABEL_SUFFIX = ", current";
 
 export function markCurrentLabel(label: string, current: boolean): string {
   return current ? `${label}${CURRENT_LABEL_SUFFIX}` : label;

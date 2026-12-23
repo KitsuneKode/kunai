@@ -34,7 +34,7 @@ describe("provider resolve wait presentation", () => {
       elapsedSeconds: 36,
       latestIssue: "vidking: CDN request timed out",
     });
-    expect(result.message).toBe("Issue: vidking: CDN request timed out");
+    expect(result.message).toBe("vidking: CDN request timed out");
     expect(result.tone).toBe("warning");
   });
 

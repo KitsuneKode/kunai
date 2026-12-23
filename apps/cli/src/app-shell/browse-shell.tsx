@@ -39,6 +39,7 @@ import {
 import {
   hasBrowseResultFilters,
   parseBrowseFilterQuery,
+  filterWords,
   processBrowseSearchResults,
 } from "./browse-filters";
 import * as firstRun from "./browse-first-run-ui";
@@ -490,12 +491,8 @@ export function BrowseShell<T>({
         const response = await onSearch(rawQuery);
         if (!isCurrent()) return;
         const processed = processBrowseSearchResults(response, parsedQuery);
-        const activeBadges = [
-          ...processed.upstreamFilterBadges.map((badge) => `upstream ${badge}`),
-          ...processed.localFilterBadges.map((badge) => `local ${badge}`),
-          ...processed.unsupportedFilterBadges.map((badge) => `unsupported ${badge}`),
-        ];
-        const filterSuffix = activeBadges.length > 0 ? `  ·  ${activeBadges.join(", ")}` : "";
+        const activeBadges = filterWords(processed);
+        const filterSuffix = activeBadges.length > 0 ? `, ${activeBadges.join(", ")}` : "";
 
         // The box shows what was searched; the line beside it says why it changed.
         const corrected = processed.options.length > 0 ? response.correctedTo : undefined;
@@ -1566,7 +1563,6 @@ export function BrowseShell<T>({
         rows={viewport.rows}
         minColumns={minColumns}
         minRows={minRows}
-        message="Resize terminal to browse results"
       />
     );
   }

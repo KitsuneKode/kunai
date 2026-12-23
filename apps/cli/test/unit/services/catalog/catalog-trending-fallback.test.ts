@@ -273,7 +273,7 @@ describe("freshness label", () => {
     const section = { label: "Trending this week", reason: "trending" as const, items: [] };
     expect(withFreshnessLabel(section, NOW).label).toBe("Trending this week");
     expect(withFreshnessLabel({ ...section, staleSince: NOW - 3 * 3_600_000 }, NOW).label).toBe(
-      "Trending this week · updated 3h ago",
+      "Trending this week, updated 3h ago",
     );
   });
 });

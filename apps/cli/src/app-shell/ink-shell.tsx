@@ -593,7 +593,7 @@ export function AppRoot({ container }: { container: Container }) {
           presenceBootTimer = null;
         }
         if (snapshot.status === "ready") {
-          setPresenceBootLine({ text: "Discord presence · connected", tone: "success" });
+          setPresenceBootLine({ text: "Discord is connected", tone: "success" });
         } else if (snapshot.status === "disabled") {
           return;
         } else {
@@ -602,11 +602,11 @@ export function AppRoot({ container }: { container: Container }) {
           // auto-dismisses after ~6s, warning the user without nagging.
           // `detail` already leads with the status for an unavailable provider, so
           // composing it here is what produced "unavailable · unavailable · …".
-          const composed = presenceStatusDetail(snapshot.status, snapshot.detail, " · ");
+          const composed = presenceStatusDetail(snapshot.status, snapshot.detail, ", ");
           const detail = composed.length > 56 ? `${composed.slice(0, 53).trimEnd()}…` : composed;
           const tone: ShellStatusTone = snapshot.status === "error" ? "error" : "warning";
           setPresenceBootLine({
-            text: `Discord presence · ${detail}`,
+            text: `Discord: ${detail}`,
             tone,
           });
         }
@@ -856,7 +856,7 @@ export function AppRoot({ container }: { container: Container }) {
     }
     const inventorySummary = formatBootstrapInventorySummary(state.stream);
     if (!inventorySummary) return base;
-    return base ? `${base} · ${inventorySummary}` : inventorySummary;
+    return base ? `${base}, ${inventorySummary}` : inventorySummary;
   }, [
     container.diagnosticsService,
     playbackBootstrapPresentation.stageDetail,

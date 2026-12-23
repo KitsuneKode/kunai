@@ -28,7 +28,7 @@ describe("download feature gate", () => {
       enabled: true,
       usable: false,
       status: "missing-yt-dlp",
-      detail: "enabled but yt-dlp is not available",
+      detail: "on, but yt-dlp is not installed",
       downloadPath: "~/Videos/Kunai",
     });
   });

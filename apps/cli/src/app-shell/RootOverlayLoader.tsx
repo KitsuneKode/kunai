@@ -91,7 +91,7 @@ export function RootOverlayLoader(props: RootOverlayLoaderProps): React.ReactEle
   if (!module) {
     return (
       <Box paddingX={1}>
-        <Text color={palette.muted}>Opening panel… · Esc closes</Text>
+        <Text color={palette.muted}>Opening. Esc closes it</Text>
       </Box>
     );
   }

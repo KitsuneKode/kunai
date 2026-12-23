@@ -4,6 +4,7 @@ import { applyOfflineCommandAvailability } from "@/domain/session/offline-comman
 
 import { rankFuzzyMatches } from "./fuzzy-match";
 import { isPlaybackSessionActive, type SessionState } from "./SessionState";
+import { TYPED_ONLY } from "./typed-only-commands";
 
 export type AppCommandId =
   | "setup"
@@ -413,7 +414,7 @@ export const COMMANDS: readonly AppCommand[] = [
   {
     id: "providers",
     label: "Source Settings",
-    aliases: ["providers", "provider-settings", "default-provider"],
+    aliases: ["providers", "sources", "provider-settings", "default-provider"],
     description: "Choose which sources Kunai tries, and in what order",
   },
   {
@@ -627,7 +628,7 @@ export const COMMANDS: readonly AppCommand[] = [
   {
     id: "source",
     label: "Streams",
-    aliases: ["source", "sources", "mirror", "server", "servers", "tracks"],
+    aliases: ["source", "mirror", "server", "servers", "tracks"],
     description: "Pick another stream for this",
   },
   {
@@ -818,13 +819,13 @@ export const COMMANDS: readonly AppCommand[] = [
   },
   {
     id: "up-next",
-    label: "Queue",
+    label: "Up Next",
     aliases: ["up-next", "upnext", "queue", "queue-playlist"],
     description: "What plays next",
   },
   {
     id: "playlist-add",
-    label: "Add to Queue",
+    label: "Add to Up Next",
     aliases: ["playlist-add", "pl-add", "add-to-up-next", "queue-add", "add-to-queue"],
     description: "Play this after what is on now",
   },
@@ -832,7 +833,7 @@ export const COMMANDS: readonly AppCommand[] = [
     id: "queue-season",
     label: "Queue Rest of Season",
     aliases: ["queue-season", "season-queue", "queue-rest-season"],
-    description: "Add the rest of this season to the queue",
+    description: "Add the rest of this season to Up Next",
   },
   {
     id: "stats",
@@ -865,27 +866,6 @@ export const COMMANDS: readonly AppCommand[] = [
     description: "Sign out of AniList and TMDB",
   },
 ] as const;
-
-/** Left off a surface's list to keep it short, but still there for whoever types the name. */
-const TYPED_ONLY: ReadonlySet<AppCommandId> = new Set([
-  "sync",
-  "sync-connect-anilist",
-  "sync-connect-tmdb",
-  "sync-disconnect",
-  "anime-calendar",
-  "series-calendar",
-  "analytics-show",
-]);
-
-/** Why a real command is not on offer here. A typed command never turns into a film search. */
-export function commandElsewhereReason(id: AppCommandId): string {
-  if (id === "search") return "Just start typing a title.";
-  const during: readonly AppCommandId[] = COMMAND_CONTEXTS.activePlayback;
-  const after: readonly AppCommandId[] = COMMAND_CONTEXTS.postPlayback;
-  if (during.includes(id)) return "Works while a video plays.";
-  if (after.includes(id)) return "Works after a video.";
-  return "Works on the search page.";
-}
 
 export function parseCommand(input: string): AppCommand | null {
   const normalized = input.trim().replace(/^\//, "").toLowerCase();

@@ -1,6 +1,7 @@
 import { buildSettingsPage } from "@/app-shell/settings/build-page";
 import { SettingsOverlay } from "@/app-shell/settings/SettingsOverlay";
 import { createSettingsUiState } from "@/app-shell/settings/state";
+import { useStagePageSpace } from "@/app-shell/stage/stage-page";
 import type { Container } from "@/container";
 import type { KitsuneConfig } from "@/services/persistence/ConfigService";
 import { DEFAULT_CONFIG } from "@/services/persistence/ConfigStore";
@@ -62,44 +63,35 @@ export const inputState = {
 };
 export const errorState = {
   ...inputState,
-  error: "Type a safe https:// relay URL or local http://127.0.0.1 URL.",
+  error: "The address has to start with https://, or be on this computer.",
 };
 
+function SettingsCapture({
+  state,
+  error = null,
+}: {
+  readonly state: typeof mainState;
+  readonly error?: string | null;
+}) {
+  return (
+    <SettingsOverlay
+      page={page}
+      state={state}
+      registryCtx={registryCtx}
+      space={useStagePageSpace(true)}
+      error={error}
+    />
+  );
+}
+
 export function settingsFixtures(): ReadonlyArray<readonly [string, React.ReactElement]> {
-  const main = (
-    <SettingsOverlay
-      page={page}
-      state={mainState}
-      registryCtx={registryCtx}
-      width={100}
-      maxRows={14}
-      error={null}
-    />
-  );
-  const input = (
-    <SettingsOverlay
-      page={page}
-      state={inputState}
-      registryCtx={registryCtx}
-      width={100}
-      maxRows={14}
-      error={null}
-    />
-  );
-  const error = (
-    <SettingsOverlay
-      page={page}
-      state={errorState}
-      registryCtx={registryCtx}
-      width={100}
-      maxRows={14}
-      error={errorState.error}
-    />
-  );
   return [
-    ["settings-main", main],
-    ["settings-relay-url-input", input],
-    ["settings-relay-url-error", error],
+    ["settings-main", <SettingsCapture key="main" state={mainState} />],
+    ["settings-relay-url-input", <SettingsCapture key="input" state={inputState} />],
+    [
+      "settings-relay-url-error",
+      <SettingsCapture key="error" state={errorState} error={errorState.error} />,
+    ],
   ];
 }
 

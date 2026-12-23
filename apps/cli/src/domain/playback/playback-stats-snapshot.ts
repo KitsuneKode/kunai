@@ -53,7 +53,7 @@ export function describePlaybackStatsSnapshot(snapshot: PlaybackStatsSnapshot): 
     parts.push("video output pending");
   }
 
-  return parts.join(" · ") || "stats pending";
+  return parts.join(", ") || "stats pending";
 }
 
 function formatPlaybackTime(seconds: number): string {

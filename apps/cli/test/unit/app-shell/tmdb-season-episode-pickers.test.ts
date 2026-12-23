@@ -17,7 +17,7 @@ describe("TMDB season and episode picker artwork", () => {
 
     expect(options).toEqual([
       { value: "1", label: "Season 1", previewImageUrl: "/s1.jpg" },
-      { value: "2", label: "Season 2  ·  current", previewImageUrl: "/s2.jpg" },
+      { value: "2", label: "Season 2, current", previewImageUrl: "/s2.jpg" },
     ]);
   });
 

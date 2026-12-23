@@ -73,7 +73,7 @@ function trackerRows(ctx: SettingsRegistryContext, adapter: SyncAdapter): Settin
       kind: "status",
       id: `sync:${tracker}:status`,
       label: adapter.displayName,
-      detail: unavailable ?? `${summary.detail}, can receive ${capabilitySummary(adapter)}`,
+      detail: unavailable ?? `${summary.detail}. Can receive ${capabilitySummary(adapter)}`,
       tone: unavailable ? "warning" : summary.tone,
     },
     {

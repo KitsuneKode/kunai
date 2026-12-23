@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 
 import { decideRowTap } from "@/app-shell/mouse/row-tap";
-import { OverlayPanel } from "@/app-shell/overlay-panel";
 import { createRootPickerActions } from "@/app-shell/root-overlay-taps";
+import { SourcePicker } from "@/app-shell/source-picker";
 import type { Container } from "@/container";
 import React from "react";
 
@@ -24,43 +24,33 @@ describe("decideRowTap", () => {
   });
 });
 
-describe("Picker rows take taps", () => {
+describe("Source rows take taps", () => {
   const options = [
-    { value: "s1e1", label: "Episode 1" },
-    { value: "s1e2", label: "Episode 2" },
-    { value: "section:extras", label: "Extras" },
+    { value: "movy", label: "Movy" },
+    { value: "vidlink", label: "VidLink" },
   ];
-  function PanelHarness({ calls }: { readonly calls: string[] }) {
-    const [selectedIndex, setSelectedIndex] = React.useState(0);
+  function Harness({ calls }: { readonly calls: string[] }) {
+    const [index, setIndex] = React.useState(0);
     return (
-      <OverlayPanel
-        overlay={{
-          type: "provider",
-          title: "Episodes",
-          subtitle: "",
-          options,
-          filterQuery: "",
-          selectedIndex,
+      <SourcePicker
+        options={options}
+        index={index}
+        find={{ value: "", cursor: 0 }}
+        onSelect={(at) => {
+          calls.push(`select:${at}`);
+          setIndex(at);
         }}
-        width={80}
-        onOptionSelect={(index) => {
-          calls.push(`select:${index}`);
-          setSelectedIndex(index);
-        }}
-        onOptionActivate={(index) => calls.push(`activate:${index}`)}
+        onActivate={(at) => calls.push(`activate:${at}`)}
       />
     );
   }
 
-  test("tap selects, a second tap picks, and section headers are not targets", () => {
+  test("one tap brings a source into focus, the next one uses it", () => {
     const calls: string[] = [];
-    const ui = renderWithPointer(<PanelHarness calls={calls} />, { columns: 100 });
-    ui.click("overlay-panel:option:1");
-    ui.click("overlay-panel:option:1");
+    const ui = renderWithPointer(<Harness calls={calls} />, { columns: 100 });
+    ui.click("source-picker:row:1");
+    ui.click("source-picker:row:1");
     expect(calls).toEqual(["select:1", "activate:1"]);
-    expect(
-      ui.dispatcher.debugRegions().some((region) => region.id === "overlay-panel:option:2"),
-    ).toBe(false);
   });
 });
 

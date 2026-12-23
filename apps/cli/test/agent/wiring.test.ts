@@ -79,8 +79,8 @@ describe("agent wiring · recommendation refresh", () => {
           await picksMapped.promise;
           expect(s.frame()).toContain("▌ Smoke Movie");
           await runCommand(s, "download");
-          await s.waitForFrame((f) => /Download .+\?/u.test(f), "download confirmation");
-          expect(s.frame()).toContain("Download Smoke Movie?");
+          await s.waitForFrame((f) => f.includes("How to save it"), "download page");
+          expect(s.frame()).toMatch(/▌ Download +Smoke Movie/);
           expect(readResults?.()).toEqual(["Smoke Movie", "Smoke Series"]);
         },
       );
@@ -179,7 +179,7 @@ async function withSession(
 /** Letters search, so every command goes through the palette. */
 async function runCommand(s: AgentSession, command: string): Promise<void> {
   s.press("/");
-  await s.waitForFrame((f) => /type a command|Command palette/.test(f), "command palette");
+  await s.waitForFrame((f) => /Type a command|Commands \(focused\)/.test(f), "command palette");
   s.press(command, K.enter);
 }
 
@@ -187,8 +187,8 @@ async function openSettingsPanel(s: AgentSession): Promise<void> {
   await s.waitForFrame(onBrowse, "browse shell");
   await runCommand(s, "settings");
   await s.waitForFrame(
-    (f) => f.includes("Settings") && f.includes("next launch"),
-    "settings panel with focused-row timing",
+    (f) => f.includes("Settings") && f.includes("The tab Kunai opens on"),
+    "settings panel with the focused row explained",
   );
   await s.waitSettled();
 }
@@ -200,7 +200,7 @@ function expectFrameWithinWidth(frame: string, columns: number): void {
 }
 
 describe("agent wiring · settings effect timing and narrow rows", () => {
-  it("keeps one focus glyph, uncollapsed rows, and a timing tag at 40x20", async () => {
+  it("keeps one focus glyph, uncollapsed rows, and a timing note at 40x20", async () => {
     await withSession("wiring-settings-40", { columns: 40, rows: 20 }, async (s) => {
       await openSettingsPanel(s);
       const frame = s.frame();
@@ -209,11 +209,11 @@ describe("agent wiring · settings effect timing and narrow rows", () => {
       expect(frame).not.toContain("▌▸");
       expect(frame).not.toContain("▌ ▸");
       expect(frame).not.toContain("mode  mode");
-      expect(frame).toContain("next launch");
+      expect(frame).toContain("Changes the");
     });
   }, 30_000);
 
-  it("keeps one focus glyph, uncollapsed rows, and a timing tag at 120x32", async () => {
+  it("keeps one focus glyph, uncollapsed rows, and a timing note at 120x32", async () => {
     await withSession("wiring-settings-120", { columns: 120, rows: 32 }, async (s) => {
       await openSettingsPanel(s);
       const frame = s.frame();
@@ -222,7 +222,7 @@ describe("agent wiring · settings effect timing and narrow rows", () => {
       expect(frame).not.toContain("▌▸");
       expect(frame).not.toContain("▌ ▸");
       expect(frame).not.toContain("mode  mode");
-      expect(frame).toContain("next launch");
+      expect(frame).toContain("Changes the");
     });
   }, 30_000);
 
@@ -233,21 +233,18 @@ describe("agent wiring · settings effect timing and narrow rows", () => {
       async (s) => {
         await openSettingsPanel(s);
         expectFrameWithinWidth(s.frame(), 54);
-        expect(s.frame()).toContain("[selected]");
-        expect(s.frame()).toContain("next launch");
+        expect(s.frame()).toContain("> Start on");
+        expect(s.frame()).toContain("Changes the next time");
 
         s.press(K.down, K.down, K.down);
         await s.waitForFrame(
-          (f) => f.includes("[selected] Plain /") && f.includes("(env)"),
+          (f) => f.includes("> Plain text for screen readers"),
           "env-locked plain-mode row focused",
         );
         await s.waitSettled();
         const before = s.snapshot();
         s.press(K.space);
-        await s.waitForFrame(
-          (f) => f.includes("Set by KUNAI_PLAIN; unset it to change here"),
-          "env-lock reason",
-        );
+        await s.waitForFrame((f) => f.includes("KUNAI_PLAIN sets this"), "env-lock reason");
 
         const delta = s.diffSince(before);
         expect(delta.has("config.json")).toBe(false);
@@ -259,26 +256,26 @@ describe("agent wiring · settings effect timing and narrow rows", () => {
 });
 
 describe("agent wiring · settings toggle", () => {
-  it("footer hints: Minimal persists to config.json and back", async () => {
+  it("key hints: a few persists to config.json and back", async () => {
     await withSession("wiring-settings", {}, async (s) => {
       await s.waitForFrame(onBrowse, "browse shell");
 
-      // Open the palette → /settings → Footer hints submenu → Minimal.
+      // Open the palette → /settings → Key hints → A few.
       // Each step waits for its surface — a human does the same; typing into a
       // palette that hasn't rendered yet drops keys (verified by failure).
       s.press(SETTINGS_KEY);
-      await s.waitForFrame((f) => f.includes("type a command"), "command palette");
+      await s.waitForFrame((f) => f.includes("Type a command"), "command palette");
       s.press("settings", K.enter);
-      await s.waitForFrame((f) => f.includes("Footer hints"), "settings panel");
+      await s.waitForFrame((f) => f.includes("Key hints"), "settings panel");
       // The panel frame renders before its input handlers are fully attached —
       // keys sent into that gap are dropped (verified: immediate Down+Enter
       // never opened the submenu). A human's next keystroke lands after seeing
       // the settled surface; waitSettled is that beat.
       await s.waitSettled();
       s.press(K.down, K.enter);
-      await s.waitForFrame((f) => f.includes("Minimal"), "footer-hints submenu");
+      await s.waitForFrame((f) => f.includes("Only the most useful ones"), "key-hints submenu");
       // Same input-attach gap as the panel: keys sent the instant the submenu
-      // renders can be dropped — and "Minimal" matches the open submenu's
+      // renders can be dropped — and "A few" matches the open submenu's
       // option row even when nothing was picked, so the frame predicate alone
       // can't tell pick from no-op. Settle, then assert the PICKED state:
       // the submenu closes and the General panel list returns — Mascot & tips
@@ -287,8 +284,8 @@ describe("agent wiring · settings toggle", () => {
       await s.waitSettled();
       s.press(K.down, K.enter);
       await s.waitForFrame(
-        (f) => f.includes("Mascot & tips") && f.includes("Minimal"),
-        "pick applied — panel shows Minimal",
+        (f) => f.includes("Kanna") && f.includes("A few"),
+        "pick applied, panel shows A few",
       );
 
       // Frame claims it AND the debounced config write lands — both required.
@@ -299,15 +296,18 @@ describe("agent wiring · settings toggle", () => {
 
       // Reverse the same path — a one-way door is a bug, not a feature.
       // Verified: the cursor stays on the picked row, so Enter reopens the
-      // submenu with the cursor already on Detailed — no navigation through
+      // submenu with the cursor already on All — no navigation through
       // unrelated sections (hazard 3 is a real risk of sloppy key plans).
       s.press(K.enter);
-      await s.waitForFrame((f) => f.includes("Detailed"), "footer-hints submenu again");
+      await s.waitForFrame(
+        (f) => f.includes("Only the most useful ones"),
+        "key-hints submenu again",
+      );
       await s.waitSettled();
       s.press(K.enter);
       await s.waitForFrame(
-        (f) => f.includes("Mascot & tips") && f.includes("Detailed"),
-        "pick applied — panel shows Detailed",
+        (f) => f.includes("Kanna") && f.includes("All"),
+        "pick applied — panel shows All",
       );
       await s.waitForBackend(
         (i) => i.config().footerHints === "detailed" || i.config().footerHints === undefined,
@@ -405,7 +405,7 @@ describe("agent wiring · session undo", () => {
       await s.waitForBackend((i) => i.queue().length === baseline.length + 1, "playlist_queue +1");
       // The affordance is a frame claim AND a DB fact: strip advertises z
       // while the row sits committed underneath it.
-      await s.waitForFrame((f) => f.includes("Added to queue · Ctrl+Z undo"), "undo strip");
+      await s.waitForFrame((f) => f.includes("Ctrl+Z undoes it"), "undo strip");
 
       s.press(K.ctrlZ);
       await s.waitForFrame((f) => f.includes("Undid queue add"), "undo outcome line");
@@ -539,7 +539,7 @@ describe("agent wiring · shell v4 narrow layout", () => {
     await withSession("wiring-palette-wide", { columns: 120, rows: 32 }, async (s) => {
       await s.waitForFrame(onBrowse, "browse shell");
       s.press("/");
-      await s.waitForFrame((f) => f.includes("GLOBAL"), "browse command palette");
+      await s.waitForFrame((f) => f.includes("Everywhere"), "browse command palette");
 
       const commandRows = s
         .frame()
@@ -562,16 +562,16 @@ describe("agent wiring · shell v4 narrow layout", () => {
 
       s.press("/", "sm");
       await s.waitForFrame(
-        (f) => f.includes("JUMP TO") && f.includes("Smoke Movie") && f.includes("/history"),
+        (f) => f.includes("Your titles") && f.includes("Smoke Movie") && f.includes("/history"),
         "ranked /sm palette",
       );
-      const paletteFrame = s.frame().slice(s.frame().indexOf("JUMP TO"));
+      const paletteFrame = s.frame().slice(s.frame().indexOf("Your titles"));
       expect(paletteFrame.indexOf("Smoke Movie")).toBeGreaterThanOrEqual(0);
       expect(paletteFrame.indexOf("/history")).toBeGreaterThanOrEqual(0);
       expect(paletteFrame.indexOf("Smoke Movie")).toBeLessThan(paletteFrame.indexOf("/history"));
 
       s.press(K.esc);
-      await s.waitForFrame((f) => !f.includes("JUMP TO"), "palette closed by Esc");
+      await s.waitForFrame((f) => !f.includes("Your titles"), "palette closed by Esc");
       expect(s.inspect().queue()).toHaveLength(1);
       expect(s.inspect().history()).toEqual([]);
     });
@@ -582,13 +582,13 @@ describe("agent wiring · shell v4 narrow layout", () => {
       await s.waitForFrame(onBrowse, "browse shell");
       s.press("/", "frieren");
       await s.waitForFrame(
-        (f) => f.includes('Search catalog for "frieren"'),
+        (f) => f.includes('Search for "frieren"'),
         "catalog-search fallback row",
       );
 
       s.press(K.esc);
       await s.waitForFrame(
-        (f) => !f.includes('Search catalog for "frieren"'),
+        (f) => !f.includes('Search for "frieren"'),
         "fallback palette closed by Esc",
       );
       expect(s.sessionState().searchState).toBe("idle");
@@ -893,7 +893,7 @@ describe("agent wiring · notifications inbox", () => {
       // Awaited route: the browse palette's /notifications awaits the outcome
       // bridge — Enter resolves a playback outcome into a history-entry.
       s.press("/");
-      await s.waitForFrame((f) => f.includes("type a command"), "command palette");
+      await s.waitForFrame((f) => f.includes("Type a command"), "command palette");
       s.press("notifications", K.enter);
       await s.waitForFrame((f) => f.includes("S1 E2 is out"), "inbox row");
       await s.waitSettled();
@@ -944,13 +944,13 @@ describe("agent wiring · notifications inbox", () => {
         // mount; the overlay's own / palette then dispatches OPEN_OVERLAY with
         // no bridge awaiter, so the row must self-deliver a switch-title.
         s.press("/");
-        await s.waitForFrame((f) => f.includes("type a command"), "command palette");
+        await s.waitForFrame((f) => f.includes("Type a command"), "command palette");
         s.press("history", K.enter);
         await s.waitForFrame((f) => f.includes("History"), "history overlay");
         await s.waitSettled();
 
         s.press("/");
-        await s.waitForFrame((f) => f.includes("type a command"), "overlay command palette");
+        await s.waitForFrame((f) => f.includes("Type a command"), "overlay command palette");
         s.press("notifications", K.enter);
         await s.waitForFrame((f) => f.includes("E7 is out"), "inbox row (direct)");
         await s.waitSettled();
@@ -1195,7 +1195,7 @@ describe("agent wiring · setup owns the machine verdict", () => {
         await s.waitForFrame((f) => f.includes(strip), "capability strip in Browse");
 
         s.press("/");
-        await s.waitForFrame((f) => f.includes("type a command"), "command palette");
+        await s.waitForFrame((f) => f.includes("Type a command"), "command palette");
         s.press("setup", K.enter);
         await s.waitForFrame((f) => f.includes("Enter check again"), "setup mounted");
         expect(s.frame()).not.toContain(strip);
@@ -1722,7 +1722,7 @@ describe("agent wiring · offline-first shell", () => {
         );
 
         s.press("/");
-        await s.waitForFrame((f) => f.includes("type a command"), "offline palette");
+        await s.waitForFrame((f) => f.includes("Type a command"), "offline palette");
         s.press("trending");
         await s.waitForFrame((f) => f.includes("needs a connection"), "trending disabled offline");
         s.press(
@@ -1744,7 +1744,7 @@ describe("agent wiring · offline-first shell", () => {
         await s.waitSettled();
 
         s.press("/");
-        await s.waitForFrame((f) => f.includes("type a command"), "palette for downloads");
+        await s.waitForFrame((f) => f.includes("Type a command"), "palette for downloads");
         s.press("downloads", K.enter);
         await s.waitForFrame((f) => f.includes("The connection dropped"), "stopped download");
         await s.waitSettled();
@@ -1763,19 +1763,19 @@ describe("agent wiring · offline-first shell", () => {
         connectivity?.recordFailure("ENETUNREACH network is unreachable", "manual-refresh");
         s.press("smoke", K.enter);
         await s.waitForFrame(
-          (f) => f.includes("Smoke Movie") && f.includes("catalog search needs a connection"),
+          (f) => f.includes("Smoke Movie") && f.includes("Searching online needs a connection"),
           "offline search local result",
         );
-        expect(s.frame()).toContain("downloaded");
+        expect(s.frame()).toMatch(/stopped at \d+:\d\d, downloaded/);
 
         connectivity?.recordSuccess("manual-refresh");
         s.press("/");
-        await s.waitForFrame((f) => f.includes("type a command"), "online palette");
+        await s.waitForFrame((f) => f.includes("Type a command"), "online palette");
         s.press("trending");
-        await s.waitForFrame((f) => {
-          const paletteStart = f.indexOf("Tab autocomplete");
-          return paletteStart >= 0 && !f.slice(paletteStart).includes("needs a connection");
-        }, "trending command returns online");
+        await s.waitForFrame(
+          (f) => f.includes("Tab fill in") && !f.includes("connection"),
+          "trending command returns online",
+        );
       },
     );
   }, 45_000);

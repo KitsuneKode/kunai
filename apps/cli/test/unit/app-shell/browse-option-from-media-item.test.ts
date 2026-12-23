@@ -13,7 +13,7 @@ describe("browseOptionFromMediaItem", () => {
     });
 
     expect(option.label).toBe("Details Target");
-    expect(option.detail).toBe("S01E03");
+    expect(option.detail).toBe("S1 E3");
     expect(option.value.id).toBe("tmdb:9");
     expect(option.value.type).toBe("series");
     expect(option.value.title).toBe("Details Target");

@@ -704,7 +704,7 @@ describe("clickable shared footer", () => {
       expect(resolved).toEqual(["source"]);
       r = target(h, "/");
       h.click(r.x, r.y);
-      expect(h.lastFrame()).toContain("type a command");
+      expect(h.lastFrame()).toContain("Type a command");
       expect(resolved).toEqual(["source"]);
       expect(
         h.dispatcher.debugRegions().some((registered) => registered.id.includes("footer:")),

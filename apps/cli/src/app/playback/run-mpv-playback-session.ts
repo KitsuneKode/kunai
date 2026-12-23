@@ -227,10 +227,10 @@ export async function runMpvPlaybackSession(
             note: [
               `${reason.evidence.codec ? `${reason.evidence.codec} ` : ""}video produced no frames in ${reason.evidence.secondsWithoutVideo}s of playback`,
               route,
-              "auto failover · o source · Shift+F fallback",
+              "o other sources, Shift+F next source",
             ]
               .filter(Boolean)
-              .join(" · "),
+              .join(", "),
           }
         : reason.kind === "stream-dead"
           ? {
@@ -244,10 +244,10 @@ export async function runMpvPlaybackSession(
                       : "no data from the server"
                 } for ${reason.evidence.secondsWithoutProgress}s, reload did not help`,
                 route,
-                "resumes here · o source · Shift+F fallback",
+                "resumes here, o other sources, Shift+F next source",
               ]
                 .filter(Boolean)
-                .join(" · "),
+                .join(", "),
             }
           : {
               detail:
@@ -259,10 +259,10 @@ export async function runMpvPlaybackSession(
                   ? `startup-stall: no data from the server within ${reason.timeoutMs / 1000}s`
                   : `startup-stall: no playback progress within ${reason.timeoutMs / 1000}s`,
                 route,
-                "auto failover · o source · Shift+F fallback",
+                "o other sources, Shift+F next source",
               ]
                 .filter(Boolean)
-                .join(" · "),
+                .join(", "),
             },
     );
     void Promise.resolve(hooks.onStallAbort?.(reason)).catch(() => {
@@ -357,7 +357,7 @@ export async function runMpvPlaybackSession(
                   ...feedback,
                   note: [feedback.note, formatPlaybackStreamRoute(stream)]
                     .filter(Boolean)
-                    .join(" · "),
+                    .join(", "),
                 }
               : feedback,
           );

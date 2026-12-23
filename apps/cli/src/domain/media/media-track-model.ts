@@ -122,7 +122,7 @@ export function describeStreamCandidateMediaDetail(
     ),
   ]
     .filter((part): part is string => typeof part === "string" && part.length > 0)
-    .join("  ·  ");
+    .join(", ");
 }
 
 export function summarizeMediaTrackForPresence(stream: StreamInfo): PresenceMediaTrackSummary {

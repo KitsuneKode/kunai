@@ -2,7 +2,7 @@
 
 export function formatReadyForYouNowMeta(episodeCount: number, titleCount: number): string {
   const episodes = episodeCount === 1 ? "1 new episode" : `${episodeCount} new episodes`;
-  const shows = titleCount > 0 ? ` · ${titleCount} ${titleCount === 1 ? "show" : "shows"}` : "";
+  const shows = titleCount > 0 ? ` from ${titleCount} ${titleCount === 1 ? "show" : "shows"}` : "";
   return `${episodes}${shows}`;
 }
 

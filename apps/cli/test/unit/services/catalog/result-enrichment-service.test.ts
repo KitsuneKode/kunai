@@ -89,11 +89,11 @@ describe("ResultEnrichmentService", () => {
     const enrichments = await service.enrichResults([result()]);
 
     expect(enrichments.get("series:title-1")?.badges).toEqual([
-      { label: "continue S01E01 · 5:00 (25%)", tone: "warning" },
+      { label: "stopped in S1 E1 at 5:00", tone: "warning" },
     ]);
   });
 
-  test("describes partial progress with episode timestamp and percentage", () => {
+  test("describes partial progress with its episode and time", () => {
     expect(
       buildResultEnrichment({
         result: result(),
@@ -105,7 +105,7 @@ describe("ResultEnrichmentService", () => {
           durationSeconds: 3_600,
         }),
       }).badges,
-    ).toEqual([{ label: "continue S02E07 · 30:00 (50%)", tone: "warning" }]);
+    ).toEqual([{ label: "stopped in S2 E7 at 30:00", tone: "warning" }]);
   });
 
   test("enrichment badge comes from the shared continuation decision", async () => {
@@ -154,7 +154,7 @@ describe("ResultEnrichmentService", () => {
           releaseAt: "2026-05-17T12:00:00.000Z",
         },
       }).badges,
-    ).toEqual([{ label: "new S01E06", tone: "info" }]);
+    ).toEqual([{ label: "new S1 E6", tone: "info" }]);
   });
 
   test("uses provider release metadata without probing schedule cache", async () => {
@@ -215,7 +215,7 @@ describe("ResultEnrichmentService", () => {
 
     expect(releaseLookups).toEqual(["anilist:1"]);
     expect(enrichments.get("series:anilist:1")?.badges).toEqual([
-      { label: "new S01E06", tone: "info" },
+      { label: "new S1 E6", tone: "info" },
     ]);
     expect(enrichments.get("series:anilist:2")?.badges).toEqual([]);
   });

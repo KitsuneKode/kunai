@@ -122,7 +122,7 @@ export function buildDetailsSheet(input: {
     // A film that is out is simply a film; only a series can still be going.
     seed.type === "movie" ? undefined : status,
   ];
-  const metaLine = (seed.videoFacts ?? titleFacts).filter(Boolean).join(" · ");
+  const metaLine = (seed.videoFacts ?? titleFacts).filter(Boolean).join(", ");
 
   const episodeCount = detail?.episodeCount ?? seed.episodeCount;
   const episodes =
@@ -148,7 +148,7 @@ export function buildDetailsSheet(input: {
     },
     facts: {
       loading: !detailSettled,
-      studio: detail?.studios?.slice(0, 2).map(sanitizeTerminalText).join(" · ") || undefined,
+      studio: detail?.studios?.slice(0, 2).map(sanitizeTerminalText).join(", ") || undefined,
       episodes,
       runtime: detail?.runtimeMinutes ? `${detail.runtimeMinutes} min` : undefined,
       contentRating: detail?.contentRating ? sanitizeTerminalText(detail.contentRating) : undefined,

@@ -69,7 +69,7 @@ export function dedupeEpisodeLabel(episodeNumber: number, name: string | undefin
   if (isPlaceholderEpisodeName(episodeNumber, name)) {
     return `Episode ${episodeNumber}`;
   }
-  return `Episode ${episodeNumber}  ·  ${name?.trim() ?? ""}`;
+  return `Episode ${episodeNumber}, ${name?.trim() ?? ""}`;
 }
 
 export function truncateAtWord(value: string, maxLength: number): string {

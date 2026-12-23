@@ -361,7 +361,7 @@ export async function runPostPlaybackMenu(
         onTick: (remaining) =>
           deps.updatePlaybackFeedback({
             detail: "Up next ready",
-            note: `Up next: ${topRecAdvance.title} in ${remaining}s  ·  a to pause`,
+            note: `Up next: ${topRecAdvance.title} in ${remaining}s, a to stop it`,
           }),
         isCancelled: () => deps.getAutoplaySessionPaused(),
       });
@@ -401,7 +401,7 @@ export async function runPostPlaybackMenu(
       currentEpisode,
       availability: episodeAvailability,
       isAnime: mode === "anime",
-      nextAirDateHint: iteration.catalogAutoplayEndBanner?.replace(/^Caught up ·\s*/i, ""),
+      nextAirDateHint: iteration.catalogAutoplayEndBanner?.replace(/^Caught up[.,]\s*/i, ""),
       playbackStarted,
       handoff: result.handoff,
     });

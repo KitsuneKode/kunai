@@ -226,7 +226,7 @@ export interface SuggestionBandModel<TValue = unknown> {
 export const SUGGESTION_LOCAL_HEADER = "Yours";
 export const SUGGESTION_CATALOG_HEADER = "Titles";
 export const SUGGESTION_RECENT_HEADER = "Recent searches";
-export const SUGGESTION_EMPTY_HINT = "keep typing · ↵ search anyway";
+export const SUGGESTION_EMPTY_HINT = "Keep typing, or press Enter to search";
 
 /**
  * Assemble the band's rows. Local rows are scored against the draft; catalog

@@ -116,7 +116,7 @@ test("recent provider failures are visible without disabling an explicit retry",
     healthByProviderId: { miruro: { status: "down", consecutiveFailures: 5 } },
   });
   const row = group.rows.find((candidate) => candidate.value === "miruro");
-  expect(row?.detail).toContain("Recent failures");
+  expect(row?.detail).toContain("Not working lately");
   expect(row?.risk).toBe("failed");
   expect(row?.enabled).toBe(true);
 });

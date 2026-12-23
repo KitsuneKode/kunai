@@ -3,54 +3,13 @@ import { describe, expect, test } from "bun:test";
 import {
   buildAboutPanelLines,
   buildDiagnosticsPanelLines,
-  buildHistoryPickerOptions,
-  buildHelpPanelLines,
-  buildHistoryPanelLines,
   buildProviderPickerOptions,
-  groupHistoryByRecency,
 } from "@/app-shell/panel-data";
-import {
-  buildHelpPanelCommandLines,
-  HELP_PANEL_COMMAND_IDS,
-} from "@/domain/session/command-help-panel";
 import { createInitialState } from "@/domain/session/SessionState";
 import { DEFAULT_CONFIG } from "@/services/persistence/ConfigStore";
-import type { HistoryProgress } from "@kunai/storage";
 import type { ProviderResolveResult } from "@kunai/types";
 
 describe("panel-data", () => {
-  test("buildHelpPanelLines returns stable guidance", () => {
-    const lines = buildHelpPanelLines();
-    expect(lines.length).toBeGreaterThan(4);
-    expect(lines.some((line) => line.label === "─── Panels & commands")).toBe(true);
-    // Chords render with the locked glyphs (Ctrl+ Ctrl, Shift+ Shift), not "Ctrl+"/"Shift+"
-    // spellings — see formatChord in keybindings.ts. Assert via the binding's
-    // detail so a relabelled chord fails loudly instead of silently vanishing.
-    expect(lines.find((line) => line.detail === "Delete word backward")?.label).toBe("Ctrl+W");
-  });
-
-  test("buildHelpPanelLines documents the real mpv quality key (k), not an invented v", () => {
-    const lines = buildHelpPanelLines();
-    const quality = lines.find((line) => line.detail?.toLowerCase().includes("quality"));
-    expect(quality?.label).toBe("k / K");
-    // the old panel claimed a bare "v" for quality — it was never bound.
-    expect(lines.some((line) => line.label === "v")).toBe(false);
-  });
-
-  test("buildHelpPanelLines slash commands come from the command registry", () => {
-    const lines = buildHelpPanelLines();
-    const registryLines = buildHelpPanelCommandLines();
-    expect(registryLines.length).toBe(HELP_PANEL_COMMAND_IDS.length);
-    for (const registryLine of registryLines) {
-      expect(lines).toContainEqual({ label: registryLine.label, detail: registryLine.detail });
-    }
-    expect(lines.find((line) => line.label === "/history")?.detail).toContain(
-      "What you have watched",
-    );
-    expect(lines.find((line) => line.label === "/watchlist")?.detail).toContain("saved for later");
-    expect(lines.find((line) => line.label === "/stats")?.detail).toContain("Hours, streaks");
-  });
-
   test("buildAboutPanelLines includes default mode summary", () => {
     const lines = buildAboutPanelLines({
       config: {
@@ -68,7 +27,7 @@ describe("panel-data", () => {
       }),
     });
 
-    expect(lines.find((line) => line.label === "Default startup mode")?.detail).toContain("anime");
+    expect(lines.find((line) => line.label === "Starts on")?.detail).toStartWith("Anime");
     expect(lines.find((line) => line.label === "Downloads")?.detail).toBe("off");
   });
 
@@ -107,8 +66,8 @@ describe("panel-data", () => {
       },
     });
 
-    expect(lines.find((line) => line.label === "Subtitles")?.detail).toContain("not resolved yet");
-    expect(lines.find((line) => line.label === "Discord")?.detail).toContain("unavailable");
+    expect(lines.find((line) => line.label === "Subtitles")?.detail).toBe("Nothing is playing");
+    expect(lines.find((line) => line.label === "Discord")?.detail).toContain("Unavailable");
     expect(lines.find((line) => line.label === "Discord")?.tone).toBe("warning");
   });
 
@@ -148,6 +107,7 @@ describe("panel-data", () => {
         series: { audio: "original", subtitle: "none" },
         movie: { audio: "original", subtitle: "en" },
       }),
+      playbackStatus: "error",
       playbackProblem: {
         stage: "mpv",
         severity: "recoverable",
@@ -171,10 +131,10 @@ describe("panel-data", () => {
 
     const playback = lines.find((line) => line.label === "Playback");
     expect(playback?.detail).toContain("stream expired");
-    expect(playback?.detail).toMatch(/refresh source/i);
+    expect(playback?.detail).toMatch(/reload the stream/i);
     expect(playback?.tone).toBe("warning");
 
-    const verdict = lines.find((line) => line.label === "Verdict");
+    const verdict = lines.find((line) => line.label === "In short");
     expect(verdict).toBeUndefined();
   });
 
@@ -224,8 +184,8 @@ describe("panel-data", () => {
       ],
     });
 
-    const provider = lines.find((line) => line.label === "Provider");
-    expect(provider?.detail).toContain("rivestream");
+    const provider = lines.find((line) => line.label === "Source");
+    expect(provider?.detail).toContain("Rivestream");
     expect(provider?.detail).toContain("2 streams");
     expect(provider?.tone).toBe("success");
   });
@@ -282,7 +242,7 @@ describe("panel-data", () => {
       ],
     });
 
-    expect(lines.find((line) => line.label === "Provider")?.detail).toContain("rivestream");
+    expect(lines.find((line) => line.label === "Source")?.detail).toContain("rivestream");
     expect(lines.find((line) => line.label === "Provider timeline")?.detail).toContain(
       "vidking failed (timeout) -> rivestream succeeded",
     );
@@ -332,7 +292,7 @@ describe("panel-data", () => {
     });
 
     const sourceAttempts = lines.find((line) => line.label === "Source attempts");
-    expect(sourceAttempts?.detail).toContain("mb-flix · decrypt failed");
+    expect(sourceAttempts?.detail).toContain("mb-flix, decrypt failed");
     expect(sourceAttempts?.detail).toContain("candidate-empty");
     expect(sourceAttempts?.tone).toBe("warning");
   });
@@ -363,7 +323,7 @@ describe("panel-data", () => {
     expect(lines.find((line) => line.label === "Playback startup")?.detail).toContain(
       "first-progress 2.1s",
     );
-    expect(lines.find((line) => line.label === "Slowest startup stage")?.detail).toBeDefined();
+    expect(lines.find((line) => line.label === "Slowest step")?.detail).toBeDefined();
   });
 
   test("buildDiagnosticsPanelLines surfaces correlated runtime evidence honestly", () => {
@@ -453,7 +413,7 @@ describe("panel-data", () => {
     );
     expect(lines).toContainEqual(
       expect.objectContaining({
-        label: "Slowest startup stage",
+        label: "Slowest step",
         detail: expect.stringContaining("resolve-complete"),
       }),
     );
@@ -466,13 +426,13 @@ describe("panel-data", () => {
     expect(lines).toContainEqual(
       expect.objectContaining({
         label: "Subtitles",
-        detail: expect.stringContaining("attached"),
+        detail: expect.stringContaining("Attached"),
       }),
     );
     expect(lines).toContainEqual(
       expect.objectContaining({
         label: "Downloads",
-        detail: expect.stringContaining("Unknown"),
+        detail: "Not used yet",
         tone: "neutral",
       }),
     );
@@ -555,8 +515,8 @@ describe("panel-data", () => {
       recentEvents: [],
     });
 
-    const provider = lines.find((line) => line.label === "Provider");
-    expect(provider?.detail).toContain("resolved");
+    const provider = lines.find((line) => line.label === "Source");
+    expect(provider?.detail).toContain("Resolved");
     expect(provider?.detail).toMatch(/\d+ sources/);
     expect(provider?.detail).toContain("1 qualities");
     expect(provider?.detail).toContain("2 subtitle choices");
@@ -641,7 +601,7 @@ describe("panel-data", () => {
     };
 
     const provider = buildDiagnosticsPanelLines({ state, recentEvents: [] }).find(
-      (line) => line.label === "Provider",
+      (line) => line.label === "Source",
     );
 
     expect(provider?.detail).toContain("selected source selected");
@@ -701,61 +661,16 @@ describe("panel-data", () => {
       },
     });
 
-    expect(lines[0]?.label).toBe("─── Verdict");
-    expect(lines.find((line) => line.label === "Verdict")?.detail).toMatch(
-      /stalled|Needs attention/i,
-    );
+    expect(lines[0]?.label).toBe("─── In short");
+    expect(lines.find((line) => line.label === "In short")?.detail).toMatch(/stopped/i);
     expect(lines.find((line) => line.label === "Downloads")?.tone).toBe("warning");
-    expect(lines.find((line) => line.label === "Release sync")?.detail).toContain("4 new episodes");
-    expect(lines.find((line) => line.label === "Release sync")?.detail).toContain(
-      "5 tracked in cache",
+    expect(lines.find((line) => line.label === "New episodes")?.detail).toContain("4 new episodes");
+    expect(lines.find((line) => line.label === "New episodes")?.detail).toContain(
+      "5 titles followed",
     );
-    expect(lines.findIndex((line) => line.label === "─── Verdict")).toBeLessThan(
-      lines.findIndex((line) => line.label === "─── Export And Report"),
+    expect(lines.findIndex((line) => line.label === "─── In short")).toBeLessThan(
+      lines.findIndex((line) => line.label === "─── Send a report"),
     );
-  });
-
-  test("buildHistoryPanelLines sorts newest entries first", () => {
-    const lines = buildHistoryPanelLines([
-      [
-        "older",
-        {
-          key: "k",
-          titleId: "x",
-          title: "Older Show",
-          mediaKind: "series",
-          season: 1,
-          episode: 2,
-          positionSeconds: 120,
-          durationSeconds: 300,
-          completed: false,
-          providerId: "vidking",
-          updatedAt: "2026-04-01T00:00:00.000Z",
-          createdAt: "2026-04-01T00:00:00.000Z",
-        },
-      ],
-      [
-        "newer",
-        {
-          key: "k",
-          titleId: "x",
-          title: "Newer Show",
-          mediaKind: "series",
-          season: 2,
-          episode: 4,
-          positionSeconds: 180,
-          durationSeconds: 300,
-          completed: false,
-          providerId: "allanime",
-          updatedAt: "2026-04-20T00:00:00.000Z",
-          createdAt: "2026-04-20T00:00:00.000Z",
-        },
-      ],
-    ]);
-
-    // Section headers appear before item rows; find the first row with a title
-    const firstItemLine = lines.find((l) => l.label.includes("Show"));
-    expect(firstItemLine?.label).toContain("Newer Show");
   });
 
   test("buildProviderPickerOptions marks current provider", () => {
@@ -823,20 +738,20 @@ describe("panel-data", () => {
     expect(options.map((option) => option.value)).toEqual(["miruro", "allanime", "hianime"]);
 
     const [miruro, allanime, hianime] = options;
-    expect(miruro?.badge).toBe("down · 7 failures · 2m ago");
+    expect(miruro?.badge).toBe("not working, 2m ago");
     expect(miruro?.tone).toBe("error");
     // The state lives in the badge alone; the name and detail no longer repeat it.
     expect(miruro?.label).not.toContain("down");
     expect(miruro?.detail).not.toContain("Health:");
     // The playing provider is running, not skipped — the auto-fallback note
     // would be a false statement next to "current".
-    expect(miruro?.detail).not.toContain("skipped in auto-fallback");
-    expect(miruro?.previewBody).toContain("in use now");
+    expect(miruro?.detail).not.toContain("skipped until it works again");
+    expect(miruro?.previewBody).toContain("It is in use now");
     // A non-current provider keeps the honest auto-fallback explanation, first.
-    expect(allanime?.detail?.startsWith("skipped in auto-fallback")).toBe(true);
-    expect(allanime?.previewBody).toContain("Enter still tries it");
+    expect(allanime?.detail).toStartWith("skipped until it works again");
+    expect(allanime?.previewBody).toContain("You can still try it");
     // No record is its own state, not an empty row that reads as fine.
-    expect(hianime?.badge).toBe("not checked yet");
+    expect(hianime?.badge).toBe("not tried yet");
     expect(hianime?.tone).toBe("neutral");
   });
 
@@ -858,10 +773,8 @@ describe("panel-data", () => {
       ],
     });
 
-    expect(options[0]?.detail).toBe(
-      "streams answer HTTP 502  ·  Backup source  ·  Known as Granite",
-    );
-    expect(options[0]?.badge).toBe("known issue");
+    expect(options[0]?.detail).toBe("streams answer HTTP 502, Backup source, Known as Granite");
+    expect(options[0]?.badge).toBe("problem");
     expect(options[0]?.tone).toBe("error");
   });
 
@@ -892,483 +805,8 @@ describe("panel-data", () => {
       }),
     });
 
-    expect(lines.find((line) => line.label === "Provider memory")).toBeDefined();
-    expect(lines.some((line) => line.detail?.includes("skipped in auto-fallback"))).toBe(true);
-  });
-
-  test("buildHistoryPickerOptions sorts newest entries first and keeps ids", () => {
-    const options = buildHistoryPickerOptions([
-      [
-        "older",
-        {
-          key: "k",
-          titleId: "x",
-          title: "Older Show",
-          mediaKind: "movie",
-          season: 1,
-          episode: 2,
-          positionSeconds: 300,
-          durationSeconds: 300,
-          completed: true,
-          providerId: "vidking",
-          updatedAt: "2026-04-01T00:00:00.000Z",
-          createdAt: "2026-04-01T00:00:00.000Z",
-        },
-      ],
-      [
-        "newer",
-        {
-          key: "k",
-          titleId: "x",
-          title: "Newer Show",
-          mediaKind: "movie",
-          season: 2,
-          episode: 4,
-          positionSeconds: 300,
-          durationSeconds: 300,
-          completed: true,
-          providerId: "allanime",
-          updatedAt: "2026-04-20T00:00:00.000Z",
-          createdAt: "2026-04-20T00:00:00.000Z",
-        },
-      ],
-    ]);
-
-    expect(options[0]?.value).toBe("newer");
-    expect(options[0]?.label).toContain("Newer Show");
-    expect(options[1]?.value).toBe("older");
-  });
-
-  test("buildHistoryPickerOptions promotes released next episodes over completed history", () => {
-    const options = buildHistoryPickerOptions(
-      [
-        [
-          "anilist:123",
-          {
-            key: "k",
-            titleId: "x",
-            title: "Weekly Show",
-            mediaKind: "series",
-            season: 1,
-            episode: 6,
-            positionSeconds: 1440,
-            durationSeconds: 1440,
-            completed: true,
-            providerId: "allanime",
-            updatedAt: "2026-05-10T00:00:00.000Z",
-            createdAt: "2026-05-10T00:00:00.000Z",
-          },
-        ],
-      ],
-      {
-        nextReleases: new Map([
-          [
-            "anilist:123",
-            {
-              status: "released",
-              releaseAt: "2026-05-17T10:00:00.000Z",
-              season: 1,
-              episode: 7,
-            },
-          ],
-        ]),
-        // Authoritative signal the classifier buckets off: a freshly-aired episode
-        // (released after the 2026-05-10 watch) → new-episodes → keep-watching.
-        releaseSignals: new Map([
-          [
-            "anilist:123",
-            {
-              status: "new-episodes",
-              newEpisodeCount: 1,
-              latestKnownReleaseAt: "2026-05-17T10:00:00.000Z",
-            },
-          ],
-        ]),
-      },
-    );
-
-    // The released next episode is keep-watching, so it sits under the hoisted
-    // "Continue Watching" section header rather than at index 0.
-    expect(options[0]?.value).toBe("section:history-continue-watching");
-    const row = options.find((option) => option.value === "anilist:123");
-    expect(row?.label).toContain("S01E07");
-    expect(row?.detail).toContain("new since E6");
-    expect(row?.detail).toContain("open next aired episode");
-    expect(row?.badge).toBe("new");
-    expect(row?.tone).toBe("success");
-  });
-
-  test("buildHistoryPickerOptions does NOT fabricate a 'new' badge for a finished title with no fresh release", () => {
-    // Reported bug: a completed show you fell behind on (or with missing release data)
-    // showed a "new" badge because the legacy reconcile fabricated new-episode. The row
-    // must now agree with the authoritative bucket and stay out of new-episodes.
-    const options = buildHistoryPickerOptions(
-      [
-        [
-          "anilist:999",
-          {
-            key: "k2",
-            titleId: "anilist:999",
-            title: "Finished Show",
-            mediaKind: "series",
-            season: 1,
-            episode: 12,
-            positionSeconds: 1440,
-            durationSeconds: 1440,
-            completed: true,
-            providerId: "allanime",
-            updatedAt: "2026-06-10T00:00:00.000Z",
-            createdAt: "2026-06-10T00:00:00.000Z",
-          },
-        ],
-      ],
-      {
-        // A next episode is "released" (reconcile would fabricate new-episode), but the
-        // authoritative signal says caught-up → bucket completed → no "new".
-        nextReleases: new Map([
-          [
-            "anilist:999",
-            { status: "released", releaseAt: "2019-01-01T00:00:00.000Z", season: 1, episode: 13 },
-          ],
-        ]),
-        releaseSignals: new Map([
-          ["anilist:999", { status: "caught-up", newEpisodeCount: 0, latestAiredEpisode: 12 }],
-        ]),
-      },
-    );
-
-    const row = options.find((option) => option.value === "anilist:999");
-    expect(row?.badge).not.toBe("new");
-  });
-
-  test("buildHistoryPickerOptions presents cached offline-ready projections with the full new count", () => {
-    const completed = {
-      key: "k",
-      titleId: "x",
-      title: "Weekly Show",
-      mediaKind: "series" as const,
-      season: 1,
-      episode: 5,
-      positionSeconds: 1440,
-      durationSeconds: 1440,
-      completed: true,
-      providerId: "allanime",
-      updatedAt: "2026-05-10T00:00:00.000Z",
-      createdAt: "2026-05-10T00:00:00.000Z",
-    };
-    const options = buildHistoryPickerOptions([["anilist:123", completed]], {
-      projections: new Map([
-        [
-          "anilist:123",
-          {
-            kind: "offline-ready",
-            titleId: "anilist:123",
-            title: "Weekly Show",
-            season: 1,
-            episode: 6,
-            sourceEntry: completed,
-            badge: "3 new",
-            freshness: "cached",
-            primaryAction: { kind: "play-local", season: 1, episode: 6 },
-          },
-        ],
-      ]),
-    });
-
-    expect(options[0]?.label).toBe("Continue Watching");
-    expect(options[1]?.label).toContain("S01E06");
-    expect(options[1]?.badge).toBe("3 new");
-    expect(options[1]?.detail).toContain("download ready in /library");
-  });
-
-  test("buildHistoryPickerOptions names the explicit local action when an offline job is addressable", () => {
-    const completed = {
-      key: "k",
-      titleId: "x",
-      title: "Weekly Show",
-      mediaKind: "series" as const,
-      season: 1,
-      episode: 5,
-      positionSeconds: 1440,
-      durationSeconds: 1440,
-      completed: true,
-      providerId: "allanime",
-      updatedAt: "2026-05-10T00:00:00.000Z",
-      createdAt: "2026-05-10T00:00:00.000Z",
-    };
-    const options = buildHistoryPickerOptions([["anilist:123", completed]], {
-      projections: new Map([
-        [
-          "anilist:123",
-          {
-            kind: "offline-ready",
-            titleId: "anilist:123",
-            title: "Weekly Show",
-            season: 1,
-            episode: 6,
-            sourceEntry: completed,
-            badge: "1 new",
-            freshness: "local",
-            primaryAction: { kind: "play-local", season: 1, episode: 6, jobId: "job-6" },
-          },
-        ],
-      ]),
-    });
-
-    expect(options[1]?.detail).toContain("enter plays downloaded episode");
-  });
-
-  describe("groupHistoryByRecency", () => {
-    const DAY_MS = 86_400_000;
-
-    function makeEntry(watchedAt: string): HistoryProgress {
-      return {
-        key: "k",
-        titleId: "x",
-        title: "Test Show",
-        mediaKind: "series",
-        season: 1,
-        episode: 1,
-        positionSeconds: 100,
-        durationSeconds: 300,
-        completed: false,
-        providerId: "vidking",
-        updatedAt: watchedAt,
-        createdAt: watchedAt,
-      };
-    }
-
-    test("places an entry watched 1 hour ago in Today", () => {
-      const now = Date.now();
-      const items: [string, ReturnType<typeof makeEntry>][] = [
-        ["a", makeEntry(new Date(now - 3_600_000).toISOString())],
-      ];
-      const groups = groupHistoryByRecency(items);
-      expect(groups).toHaveLength(1);
-      expect(groups[0]?.label).toBe("Today");
-      expect(groups[0]?.items).toHaveLength(1);
-    });
-
-    test("places an entry watched 3 days ago in This Week", () => {
-      const now = Date.now();
-      const items: [string, ReturnType<typeof makeEntry>][] = [
-        ["b", makeEntry(new Date(now - DAY_MS * 3).toISOString())],
-      ];
-      const groups = groupHistoryByRecency(items);
-      expect(groups).toHaveLength(1);
-      expect(groups[0]?.label).toBe("This Week");
-    });
-
-    test("places an entry watched 30 days ago in Earlier", () => {
-      const now = Date.now();
-      const items: [string, ReturnType<typeof makeEntry>][] = [
-        ["c", makeEntry(new Date(now - DAY_MS * 30).toISOString())],
-      ];
-      const groups = groupHistoryByRecency(items);
-      expect(groups).toHaveLength(1);
-      expect(groups[0]?.label).toBe("Earlier");
-    });
-
-    test("returns all three groups when entries span all periods", () => {
-      const now = Date.now();
-      const items: [string, ReturnType<typeof makeEntry>][] = [
-        ["today", makeEntry(new Date(now - 3_600_000).toISOString())],
-        ["week", makeEntry(new Date(now - DAY_MS * 3).toISOString())],
-        ["earlier", makeEntry(new Date(now - DAY_MS * 30).toISOString())],
-      ];
-      const groups = groupHistoryByRecency(items);
-      expect(groups).toHaveLength(3);
-      expect(groups.map((g) => g.label)).toEqual(["Today", "This Week", "Earlier"]);
-    });
-
-    test("returns empty array for empty input", () => {
-      expect(groupHistoryByRecency([])).toHaveLength(0);
-    });
-  });
-
-  test("buildHistoryPickerOptions adds section headers when entries span multiple periods", () => {
-    const now = Date.now();
-    const DAY_MS = 86_400_000;
-    const options = buildHistoryPickerOptions([
-      [
-        "today",
-        {
-          key: "k",
-          titleId: "x",
-          title: "Today Show",
-          mediaKind: "movie",
-          season: 1,
-          episode: 1,
-          positionSeconds: 300,
-          durationSeconds: 300,
-          completed: true,
-          providerId: "vidking",
-          updatedAt: new Date(now - 3_600_000).toISOString(),
-          createdAt: new Date(now - 3_600_000).toISOString(),
-        },
-      ],
-      [
-        "earlier",
-        {
-          key: "k",
-          titleId: "x",
-          title: "Earlier Show",
-          mediaKind: "movie",
-          season: 1,
-          episode: 1,
-          positionSeconds: 300,
-          durationSeconds: 300,
-          completed: true,
-          providerId: "vidking",
-          updatedAt: new Date(now - DAY_MS * 30).toISOString(),
-          createdAt: new Date(now - DAY_MS * 30).toISOString(),
-        },
-      ],
-    ]);
-
-    const sectionValues = options
-      .filter((o) => typeof o.value === "string" && o.value.startsWith("section:"))
-      .map((o) => o.label);
-    expect(sectionValues).toContain("Today");
-    expect(sectionValues).toContain("Earlier");
-  });
-
-  test("buildHistoryPickerOptions surfaces Continue Watching before recency groups", () => {
-    const now = Date.now();
-    const DAY_MS = 86_400_000;
-    const options = buildHistoryPickerOptions([
-      [
-        "completed-today",
-        {
-          key: "k",
-          titleId: "x",
-          title: "Finished Today",
-          mediaKind: "series",
-          season: 1,
-          episode: 1,
-          positionSeconds: 300,
-          durationSeconds: 300,
-          completed: true,
-          providerId: "vidking",
-          updatedAt: new Date(now - 3_600_000).toISOString(),
-          createdAt: new Date(now - 3_600_000).toISOString(),
-        },
-      ],
-      [
-        "in-progress-week",
-        {
-          key: "k",
-          titleId: "x",
-          title: "Still Watching",
-          mediaKind: "series",
-          season: 1,
-          episode: 4,
-          positionSeconds: 120,
-          durationSeconds: 300,
-          completed: false,
-          providerId: "vidking",
-          updatedAt: new Date(now - DAY_MS * 3).toISOString(),
-          createdAt: new Date(now - DAY_MS * 3).toISOString(),
-        },
-      ],
-    ]);
-
-    const sectionLabels = options
-      .filter((o) => String(o.value).startsWith("section:"))
-      .map((o) => o.label);
-    expect(sectionLabels[0]).toBe("Continue Watching");
-    expect(options.some((o) => o.value === "in-progress-week")).toBe(true);
-    expect(options.find((o) => o.value === "in-progress-week")?.historyProgress?.percentage).toBe(
-      40,
-    );
-    expect(options.find((o) => o.value === "in-progress-week")?.posterTitle).toBe("Still Watching");
-  });
-
-  test("buildHistoryPickerOptions omits section headers when all entries are in the same period", () => {
-    const options = buildHistoryPickerOptions([
-      [
-        "older",
-        {
-          key: "k",
-          titleId: "x",
-          title: "Older Show",
-          mediaKind: "movie",
-          season: 1,
-          episode: 2,
-          positionSeconds: 300,
-          durationSeconds: 300,
-          completed: true,
-          providerId: "vidking",
-          updatedAt: "2026-04-01T00:00:00.000Z",
-          createdAt: "2026-04-01T00:00:00.000Z",
-        },
-      ],
-      [
-        "newer",
-        {
-          key: "k",
-          titleId: "x",
-          title: "Newer Show",
-          mediaKind: "movie",
-          season: 2,
-          episode: 4,
-          positionSeconds: 300,
-          durationSeconds: 300,
-          completed: true,
-          providerId: "allanime",
-          updatedAt: "2026-04-20T00:00:00.000Z",
-          createdAt: "2026-04-20T00:00:00.000Z",
-        },
-      ],
-    ]);
-
-    // Both entries are in "Earlier" → only 1 group → no section headers
-    expect(options.every((o) => !String(o.value).startsWith("section:"))).toBe(true);
-  });
-
-  test("buildHistoryPanelLines emits recency section headers", () => {
-    const now = Date.now();
-    const DAY_MS = 86_400_000;
-    const lines = buildHistoryPanelLines([
-      [
-        "today",
-        {
-          key: "k",
-          titleId: "x",
-          title: "Today Show",
-          mediaKind: "series",
-          season: 1,
-          episode: 1,
-          positionSeconds: 100,
-          durationSeconds: 300,
-          completed: false,
-          providerId: "vidking",
-          updatedAt: new Date(now - 3_600_000).toISOString(),
-          createdAt: new Date(now - 3_600_000).toISOString(),
-        },
-      ],
-      [
-        "earlier",
-        {
-          key: "k",
-          titleId: "x",
-          title: "Earlier Show",
-          mediaKind: "series",
-          season: 1,
-          episode: 1,
-          positionSeconds: 100,
-          durationSeconds: 300,
-          completed: false,
-          providerId: "vidking",
-          updatedAt: new Date(now - DAY_MS * 30).toISOString(),
-          createdAt: new Date(now - DAY_MS * 30).toISOString(),
-        },
-      ],
-    ]);
-
-    const sectionLabels = lines.filter((l) => l.tone === "info").map((l) => l.label);
-    expect(sectionLabels).toContain("─── Today");
-    expect(sectionLabels).toContain("─── Earlier");
+    expect(lines.find((line) => line.label === "Sources")).toBeDefined();
+    expect(lines.some((line) => line.detail?.includes("not working"))).toBe(true);
   });
 
   test("buildDiagnosticsPanelLines exposes memory trend as a runtime-only diagnostic", () => {

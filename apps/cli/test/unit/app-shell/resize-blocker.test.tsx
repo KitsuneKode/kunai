@@ -52,10 +52,10 @@ describe("resize blocker — P3-9 strategy doc coverage", () => {
         <ResizeBlocker columns={50} rows={20} minColumns={60} minRows={20} />,
         { columns: 50, rows: 20 },
       );
-      expect(frame).toContain("Terminal too small");
-      expect(frame).toContain("Terminal is 50×20");
+      expect(frame).toContain("This window is too small");
+      expect(frame).toContain("Now 50×20");
       expect(frame).toContain("needs 60×20");
-      expect(frame).toContain("Zoom out or resize the terminal window.");
+      expect(frame).toContain("Zoom out, or widen the window.");
     });
 
     test("respects a custom message when the surface wants its own copy", () => {
@@ -65,12 +65,12 @@ describe("resize blocker — P3-9 strategy doc coverage", () => {
           rows={20}
           minColumns={80}
           minRows={24}
-          message="Resize terminal for post-play controls"
+          message="Pick a wider window"
         />,
         { columns: 40, rows: 20 },
       );
-      expect(frame).toContain("Resize terminal for post-play controls");
-      expect(frame).toContain("Terminal is 40×20");
+      expect(frame).toContain("Pick a wider window");
+      expect(frame).toContain("Now 40×20");
       expect(frame).toContain("needs 80×24");
     });
   });

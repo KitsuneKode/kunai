@@ -100,7 +100,7 @@ describe("formatPlaybackDownloadStripe", () => {
         progressPercent: 44,
       }),
     );
-    expect(line).toBe("S02E03  ·  downloading 44%");
+    expect(line).toBe("S2 E3, downloading 44%");
   });
 
   test("presents a legacy synthetic movie row as Film, never S01E01", () => {
@@ -115,7 +115,7 @@ describe("formatPlaybackDownloadStripe", () => {
         progressPercent: 44,
       }),
     );
-    expect(line).toBe("Film  ·  downloading 44%");
+    expect(line).toBe("Film, downloading 44%");
     expect(line).not.toContain("S01E01");
   });
 
@@ -131,7 +131,7 @@ describe("formatPlaybackDownloadStripe", () => {
           status: "queued",
         }),
       ),
-    ).toBe("E03  ·  queued");
+    ).toBe("E3, queued");
   });
 
   test("presents an anime film as Anime rather than a legacy episode code", () => {
@@ -146,7 +146,7 @@ describe("formatPlaybackDownloadStripe", () => {
         status: "queued",
       }),
     );
-    expect(line).toBe("Anime  ·  queued");
+    expect(line).toBe("Anime, queued");
     expect(line).not.toContain("E01");
   });
 
@@ -161,7 +161,7 @@ describe("formatPlaybackDownloadStripe", () => {
         status: "queued",
       }),
     );
-    expect(line).toBe("Video  ·  queued");
+    expect(line).toBe("Video, queued");
     expect(line).not.toMatch(/E\d/);
   });
 });

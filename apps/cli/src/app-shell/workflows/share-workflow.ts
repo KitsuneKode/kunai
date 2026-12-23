@@ -67,7 +67,7 @@ export async function shareTarget(
   container.stateManager.dispatch({
     type: "SET_PLAYBACK_FEEDBACK",
     note: shared.copied
-      ? `Web share link for "${title.name}" copied${shared.shortCode ? ` · code ${shared.shortCode}` : ""}.`
+      ? `Web share link for "${title.name}" copied${shared.shortCode ? `, code ${shared.shortCode}` : ""}.`
       : `Share link (copy manually): ${shared.webUrl}`,
   });
   return "handled";

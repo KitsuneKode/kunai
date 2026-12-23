@@ -207,10 +207,10 @@ test("buildSourcePickerOptions includes provider health and host hints", () => {
   const options = buildSourcePickerOptions(stream);
 
   expect(options.find((option) => option.value === "source-a")?.detail).toContain(
-    "selected  ·  host fast.example",
+    "selected, host fast.example",
   );
   expect(options.find((option) => option.value === "source-b")?.detail).toContain(
-    "failed  ·  host slow.example",
+    "failed, host slow.example",
   );
 });
 
@@ -277,13 +277,13 @@ test("deferred-only streams stay resolvable but are excluded from manual quality
 
 test("buildQualityPickerOptions exposes audio and hard-subtitle language details", () => {
   const options = buildQualityPickerOptions(streamWithCandidates);
-  expect(options[0]?.detail).toContain("hls  ·  m3u8  ·  audio ja  ·  hardsub en");
-  expect(options[1]?.detail).toContain("hls  ·  m3u8  ·  audio en");
+  expect(options[0]?.detail).toContain("hls, m3u8, audio ja, hardsub en");
+  expect(options[1]?.detail).toContain("hls, m3u8, audio en");
 });
 
 test("buildQualityPickerOptions shows soft subtitles linked to the selected variant", () => {
   const options = buildQualityPickerOptions(streamWithSubtitles);
-  expect(options[0]?.detail).toContain("hls  ·  m3u8  ·  audio ja  ·  hardsub en  ·  soft subs en");
+  expect(options[0]?.detail).toContain("hls, m3u8, audio ja, hardsub en, soft subs en");
 });
 
 test("buildQualityPickerOptions includes selected host timing and subtitle hints", () => {
@@ -344,10 +344,10 @@ test("buildStreamPickerOptions combines source quality audio and subtitle detail
     "stream-720",
     "stream-480-source-b",
   ]);
-  expect(options[0]?.label).toBe("source-a  ·  1080p  ·  current");
-  expect(options[0]?.detail).toBe("hls  ·  m3u8  ·  audio ja  ·  hardsub en");
-  expect(options[1]?.label).toBe("source-a  ·  720p");
-  expect(options[1]?.detail).toBe("hls  ·  m3u8  ·  audio en");
+  expect(options[0]?.label).toBe("source-a, 1080p, current");
+  expect(options[0]?.detail).toBe("hls, m3u8, audio ja, hardsub en");
+  expect(options[1]?.label).toBe("source-a, 720p");
+  expect(options[1]?.detail).toBe("hls, m3u8, audio en");
 });
 
 test("buildMediaTrackPickerOptions combines streams and soft subtitle controls", () => {
@@ -373,13 +373,13 @@ test("buildMediaTrackPickerOptions combines streams and soft subtitle controls",
   ]);
   // Language badges come from the normalized ISO code + role via the typed seam.
   expect(options.find((option) => option.value === "audio:ja:stream-1080")?.label).toBe(
-    "JA audio  ·  current",
+    "JA audio, current",
   );
   expect(options.find((option) => option.value === "audio:en:stream-720")?.detail).toContain(
     "Switches to cached stream inventory",
   );
   expect(options.find((option) => option.value === "hardsub:en:stream-1080")?.label).toBe(
-    "EN hardsub  ·  current",
+    "EN hardsub, current",
   );
   expect(options.find((option) => option.value === "subtitle:none")?.label).toBe("Subtitles off");
 });

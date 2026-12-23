@@ -121,7 +121,7 @@ export function formatOfflineLibraryGroupLabel(group: OfflineLibraryGroup): stri
     contentType: group.contentType,
     count: group.entries.length,
   });
-  return `${group.titleName}  ·  ${itemLabel}`;
+  return `${group.titleName}, ${itemLabel}`;
 }
 
 export function formatOfflineLibraryGroupDetail(group: OfflineLibraryGroup): string {
@@ -133,7 +133,7 @@ export function formatOfflineLibraryGroupDetail(group: OfflineLibraryGroup): str
     group.entries.some((entry) => entry.job.introSkipJson) ? "timing cached" : null,
     formatOfflineRange(group.entries, group.contentType),
   ].filter(Boolean);
-  return parts.join("  ·  ");
+  return parts.join(", ");
 }
 
 /** Short label for pickers; matches `/downloads` completed row style. */
@@ -148,7 +148,7 @@ export function formatOfflineJobListingTitle(
     season: job.season,
     episode: job.episode,
   });
-  return `${job.titleName}  ·  ${positionLabel ?? kindLabel}`;
+  return `${job.titleName}, ${positionLabel ?? kindLabel}`;
 }
 
 export function formatOfflineSecondaryLine(
@@ -178,7 +178,7 @@ export function formatOfflineSecondaryLine(
     artworkLabel,
     basename(dirname(job.outputPath)),
   ].filter(Boolean);
-  return parts.join("  ·  ");
+  return parts.join(", ");
 }
 
 export function formatOfflineShelfBadge(
@@ -205,7 +205,7 @@ export function formatOfflineShelfDetail(
     job.thumbnailPath ? "thumbnail ready" : job.posterUrl ? "poster linked" : null,
     status === "ready" ? basename(dirname(job.outputPath)) : offlineStatusLabel(status),
   ].filter(Boolean);
-  return parts.join(" · ");
+  return parts.join(", ");
 }
 
 function formatDownloadSidecarNote(job: DownloadJobRecord): string | null {
@@ -325,8 +325,8 @@ function formatOfflineRange(
     first.position.seasonIsMeaningful === last.position.seasonIsMeaningful &&
     first.position.season === last.position.season;
   return sameSeason
-    ? `${first.label}-E${String(last.position.episode).padStart(2, "0")}`
-    : `${first.label}-${last.label}`;
+    ? `${first.label} to E${last.position.episode}`
+    : `${first.label} to ${last.label}`;
 }
 
 export function parseIntroSkipTiming(introSkipJson?: string): PlaybackTimingMetadata | null {

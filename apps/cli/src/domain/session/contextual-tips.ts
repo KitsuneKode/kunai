@@ -50,9 +50,9 @@ export type ContextualTip = {
    */
   readonly bindingId?: string;
   /**
-   * The verb half of the line, e.g. "opens up next" → `tip: Shift+Q opens up next`.
+   * The verb half of the line, e.g. "opens up next" → `Tip: Shift+Q opens up next`.
    * For bindingless tips this is the whole advice: "just type a title to
-   * search" → `tip: just type a title to search`.
+   * search" → `Tip: just type a title to search`.
    */
   readonly teach: string;
 };

@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
 import {
-  companionLineFor,
   KANNA_DONE_PICKS,
   KANNA_MOMENTS,
   kannaDoneKindForSkipKind,
@@ -11,7 +10,6 @@ import {
   kannaLinesFor,
   kannaText,
   LINE_BUDGET,
-  momentForStateKind,
   searchLoaderSublabel,
   stablePick,
 } from "@/app-shell/kanna-voice";
@@ -98,30 +96,6 @@ describe("the done moment", () => {
   });
 });
 
-describe("which surfaces speak", () => {
-  test("only the kinds that leave a person with nothing to look at", () => {
-    expect(momentForStateKind("empty")).toBe("empty");
-    expect(momentForStateKind("error")).toBe("error");
-    for (const quiet of ["loading", "info", "success"]) {
-      expect(momentForStateKind(quiet), quiet).toBeNull();
-    }
-  });
-
-  test("a switched-off companion says nothing anywhere", () => {
-    expect(companionLineFor("empty", "off", 0)).toBeNull();
-    expect(companionLineFor("error", "off", 0)).toBeNull();
-  });
-
-  test("the glyph tier still speaks — the copy is the tier every terminal gets", () => {
-    expect(companionLineFor("empty", "glyph", 0)).toBe(kannaLine("empty", 0));
-    expect(companionLineFor("empty", "graphics", 0)).toBe(kannaLine("empty", 0));
-  });
-
-  test("a quiet kind stays quiet even when the companion is on", () => {
-    expect(companionLineFor("loading", "graphics", 0)).toBeNull();
-  });
-});
-
 describe("the moments of a session", () => {
   test("every moment the plan names has a pool", () => {
     for (const moment of [
@@ -177,7 +151,7 @@ describe("plain-text slots", () => {
     const hers = searchLoaderSublabel("Searching for “dune”…", "glyph");
     expect(kannaLinesFor("searching").map((line) => `🦊 ${line}`)).toContain(hers);
     expect(searchLoaderSublabel("Searching for “dune”…", "off")).toBe(
-      "Matching titles across the catalog · usually a few seconds",
+      "Looking through the catalog. It usually takes a few seconds",
     );
   });
 });

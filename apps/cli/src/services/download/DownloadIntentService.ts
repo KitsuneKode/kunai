@@ -247,7 +247,7 @@ export async function commitDownloadIntent(
             mediaKind,
             contentType: title.type,
             count: queuedCount,
-          })} · ${title.name}`,
+          })}, ${title.name}`,
   });
   container.downloadService.kickQueue("download-intent");
   return { status: "queued", queuedCount };

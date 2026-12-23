@@ -37,7 +37,7 @@ const OPTIONS: readonly BrowseShellOption<string>[] = [
     previewMeta: ["Series", "2024", "downloaded", "release today"],
     previewFacts: [
       { label: "Offline", detail: "downloaded", tone: "success" },
-      { label: "Local progress", detail: "continue S01E04 · 12:00", tone: "warning" },
+      { label: "Local progress", detail: "stopped in S1 E4 at 12:00", tone: "warning" },
       { label: "Metadata source", detail: "allanime search", tone: "success" },
     ],
     localFilterFacts: {

@@ -247,7 +247,7 @@ export function startLateSubtitleResolver({
         updatePlaybackFeedback(context, {
           note:
             mergedSubtitleList.length > 1
-              ? `Attached subtitles · ${mergedSubtitleList.length} tracks available in the player`
+              ? `Subtitles are on. ${mergedSubtitleList.length} tracks to choose from in the player`
               : "Attached subtitles found by search",
         });
 

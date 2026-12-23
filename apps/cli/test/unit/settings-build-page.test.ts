@@ -120,13 +120,7 @@ test("registry organizes into five sections and every registered setting appears
   });
 
   const sections = listSettingsSectionLabels(ctx);
-  expect(sections).toEqual([
-    "General",
-    "Sources",
-    "Playback & Offline",
-    "Accounts & Sync",
-    "Privacy & System",
-  ]);
+  expect(sections).toEqual(["General", "Sources", "Playback", "Accounts", "Privacy"]);
 
   const allDefs = buildSettingsRegistry(ctx);
   // No row may appear before the first top-level section.
@@ -162,18 +156,18 @@ test("registry organizes into five sections and every registered setting appears
   expect(seenPerSection.size).toBe(expectedSettingIds.length);
 
   // Verify key structural invariants of the 5-section reorganization.
-  expect(sectionOfSetting.get("showMemory")).toBe("Privacy & System");
+  expect(sectionOfSetting.get("showMemory")).toBe("Privacy");
   expect(sectionOfSetting.get("companionPet")).toBe("General");
   expect(sectionOfSetting.get("resetTips")).toBe("General");
   expect(allIds).not.toContain("seeAllTips");
-  expect(sectionOfSetting.get("usageAnalytics")).toBe("Privacy & System");
-  expect(sectionOfSetting.get("presenceProvider")).toBe("Accounts & Sync");
-  expect(sectionOfSetting.get("sync:pause")).toBe("Accounts & Sync");
+  expect(sectionOfSetting.get("usageAnalytics")).toBe("Privacy");
+  expect(sectionOfSetting.get("presenceProvider")).toBe("Accounts");
+  expect(sectionOfSetting.get("sync:pause")).toBe("Accounts");
   expect(sectionOfSetting.get("providerRelayBaseUrl")).toBe("Sources");
   expect(sectionOfSetting.get("youtubeMetadataInstanceUrl")).toBe("Sources");
-  expect(sectionOfSetting.get("downloadsEnabled")).toBe("Playback & Offline");
-  expect(sectionOfSetting.get("autoNext")).toBe("Playback & Offline");
-  expect(sectionOfSetting.get("clearHistory")).toBe("Privacy & System");
+  expect(sectionOfSetting.get("downloadsEnabled")).toBe("Playback");
+  expect(sectionOfSetting.get("autoNext")).toBe("Playback");
+  expect(sectionOfSetting.get("clearHistory")).toBe("Privacy");
 
   // Memory panel lives under Advanced in Privacy & System, before Reset & Danger Zone.
   const privacyPage = buildSettingsPage(ctx, { activeSectionIndex: 4 });
@@ -205,16 +199,16 @@ test("resolveSettingsInitialLocation keeps deep links and legacy tab IDs working
     ["section:provider-toggles", "Sources", "provider:enabled:vidlink"],
     ["section:relay", "Sources", "providerRelayEnabled"],
     ["section:youtube", "Sources", "youtubeMetadataInstanceUrl"],
-    ["section:playback", "Playback & Offline", "recoveryMode"],
-    ["section:offline-continuation", "Playback & Offline", "downloadsEnabled"],
-    ["section:accounts", "Accounts & Sync", "sync:pause"],
-    ["section:sync", "Accounts & Sync", "sync:pause"],
-    ["section:presence", "Accounts & Sync", "presenceProvider"],
-    ["subheading:presence", "Accounts & Sync", "presenceProvider"],
-    ["section:privacy", "Privacy & System", "usageAnalytics"],
-    ["section:updates", "Privacy & System", "updateChecksEnabled"],
-    ["subheading:advanced", "Privacy & System", "showMemory"],
-    ["section:storage", "Privacy & System", "clearCache"],
+    ["section:playback", "Playback", "recoveryMode"],
+    ["section:offline-continuation", "Playback", "downloadsEnabled"],
+    ["section:accounts", "Accounts", "sync:pause"],
+    ["section:sync", "Accounts", "sync:pause"],
+    ["section:presence", "Accounts", "presenceProvider"],
+    ["subheading:presence", "Accounts", "presenceProvider"],
+    ["section:privacy", "Privacy", "usageAnalytics"],
+    ["section:updates", "Privacy", "updateChecksEnabled"],
+    ["subheading:advanced", "Privacy", "showMemory"],
+    ["section:storage", "Privacy", "clearCache"],
   ];
 
   for (const [targetId, expectedSection, expectedRowId] of cases) {

@@ -9,7 +9,7 @@ import type { ReleaseProgressDiagnosticsSummary } from "@/services/storage/stora
 import type { ProviderHealth, ProviderId } from "@kunai/types";
 
 import type { DiagnosticEvent } from "./diagnostic-event";
-import { NO_ACTION_LABEL } from "./diagnostics-health-format";
+import { NO_ACTION_LABEL, NOTHING_WRONG } from "./diagnostics-health-format";
 import { buildRuntimeHealthSnapshot } from "./runtime-health";
 import type { RuntimeMemorySample, RuntimeMemorySnapshot } from "./runtime-memory";
 
@@ -171,25 +171,25 @@ export function formatRecommendedActionLabel(action: RecommendedAction): string 
     case "none":
       return NO_ACTION_LABEL;
     case "wait":
-      return "Wait for background work";
+      return "Nothing to do";
     case "recover":
-      return "Try recover";
+      return "Try reloading the stream";
     case "fallback-provider":
-      return "Try fallback provider";
+      return "Try the next source";
     case "refresh-source":
-      return "Refresh source";
+      return "Reload the stream";
     case "retry":
       return "Retry";
     case "retry-download":
       return "Retry download";
     case "check-dependency":
-      return "Check dependency";
+      return "Check this computer";
     case "open-settings":
       return "Open settings";
     case "export-diagnostics":
-      return "Export diagnostics";
+      return "Save a report";
     case "report-issue":
-      return "Report issue";
+      return "Tell us about it";
     default:
       return "Unknown action";
   }
@@ -389,10 +389,10 @@ function buildHealthRows(
       "cache",
       cacheSeverity,
       cacheFallback
-        ? "Fresh source unavailable; kept current playable stream"
+        ? "No newer stream was found, so the current one carries on"
         : cacheSeverity === "degraded"
-          ? "Stale stream was detected and refreshed"
-          : "No cache issue in recent events",
+          ? "An old stream link was replaced"
+          : "Working",
       cacheSeverity === "degraded" ? "wait" : "none",
     ),
     buildHealthRow(
@@ -426,7 +426,7 @@ function buildHealthRows(
     buildHealthRow(
       "memory",
       memorySeverity,
-      runtimeHealth.memory.detail ?? "Memory within normal range",
+      runtimeHealth.memory.detail ?? "Normal",
       memorySeverity === "degraded" ? "export-diagnostics" : "none",
     ),
   ];
@@ -469,7 +469,7 @@ function resolveLikelyCause(
 ): string {
   const { state, recentEvents } = input;
   if (state.playbackStatus === "stalled" && !state.playbackProblem) {
-    return "Playback is stalled while waiting for progress or network data";
+    return "The video stopped and is waiting for the network";
   }
   if (state.playbackProblem) {
     return state.playbackProblem.userMessage;
@@ -485,7 +485,7 @@ function resolveLikelyCause(
         ? providerTimeline.context.failureClass
         : "failure";
     if (failureClass === "timeout" || isTimeoutFailure(providerTimeline)) {
-      return `${providerId} timed out while resolving the stream`;
+      return `${providerId} timed out while looking for a stream`;
     }
     const primaryFailure =
       typeof providerTimeline.context.primaryFailure === "string"
@@ -496,7 +496,7 @@ function resolveLikelyCause(
 
   const stalled = recentEvents.find((e) => e.context?.event === "stream-stalled");
   if (stalled) {
-    return "Playback stalled while waiting for network data";
+    return "The video stopped and is waiting for the network";
   }
 
   const worst = [...healthRows]
@@ -506,7 +506,7 @@ function resolveLikelyCause(
     return `${worst.subsystem}: ${worst.reason}`;
   }
 
-  return "No issues detected in recent diagnostics";
+  return NOTHING_WRONG;
 }
 
 function resolveRecommendedActions(
@@ -561,7 +561,7 @@ function buildCurrentPlaybackEvidence(
       e.operation === "playback.recover.requested" || e.operation === "playback.refresh.requested",
   );
 
-  const title = state.currentTitle?.name ?? "No title selected";
+  const title = state.currentTitle?.name ?? "Nothing is playing";
   const episode = state.currentEpisode
     ? `S${state.currentEpisode.season}E${state.currentEpisode.episode}`
     : state.currentTitle?.type === "movie"
@@ -661,9 +661,9 @@ function resolvePlaybackReason(
   playbackIssue: DiagnosticEvent | undefined,
 ): string {
   if (state.playbackProblem) return state.playbackProblem.userMessage;
-  if (state.playbackStatus === "stalled") return "Playback is stalled";
+  if (state.playbackStatus === "stalled") return "The video has stopped";
   if (playbackIssue) return playbackIssue.message;
-  return "No playback issue in recent events";
+  return "Working";
 }
 
 function resolvePlaybackAction(
@@ -746,7 +746,7 @@ function resolveProviderReason(
 }
 
 function resolveDiscordReason(presenceSnapshot: PresenceSnapshot | null | undefined): string {
-  if (!presenceSnapshot) return "Disabled or not used this session";
+  if (!presenceSnapshot) return "Off";
   return presenceStatusDetail(presenceSnapshot.status, presenceSnapshot.detail, ", ");
 }
 
@@ -765,7 +765,7 @@ function resolveDownloadReason(
     | null
     | undefined,
 ): string {
-  if (!summary) return "Queue status unavailable";
+  if (!summary) return "Not used yet";
   const failed = summary.failed ?? 0;
   const repairable = summary.repairable ?? 0;
   if (failed > 0) return `${failed} download${failed === 1 ? "" : "s"} failed`;
@@ -774,8 +774,8 @@ function resolveDownloadReason(
   if (repairable > 0) {
     return `${repairable} download${repairable === 1 ? "" : "s"} ${repairable === 1 ? "is" : "are"} missing subtitles or artwork`;
   }
-  if (summary.active > 0) return `${summary.active} active job${summary.active === 1 ? "" : "s"}`;
-  return "Queue idle";
+  if (summary.active > 0) return `${summary.active} in progress`;
+  return "Nothing in progress";
 }
 
 function resolveSubtitleReason(state: SessionState, event: DiagnosticEvent | undefined): string {
@@ -807,11 +807,11 @@ function formatReleaseReason(
   diagnostics: ReleaseProgressDiagnosticsSummary | null | undefined,
   recentReconciliation?: DiagnosticEvent,
 ): string {
-  if (!summary && !diagnostics) return "Cache summary unavailable";
+  if (!summary && !diagnostics) return "Not checked yet";
   const parts: string[] = [];
   if (summary && summary.episodeCount > 0) {
     parts.push(
-      `${summary.episodeCount} new episode${summary.episodeCount === 1 ? "" : "s"} across ${summary.titleCount} tracked title${summary.titleCount === 1 ? "" : "s"}`,
+      `${summary.episodeCount} new episode${summary.episodeCount === 1 ? "" : "s"} in ${summary.titleCount} title${summary.titleCount === 1 ? "" : "s"}`,
     );
   } else {
     parts.push("no new episodes");
