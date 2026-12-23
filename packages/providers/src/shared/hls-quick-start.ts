@@ -27,6 +27,60 @@ function attributes(tag: string): ReadonlyMap<string, string> {
   );
 }
 
+type Variant = {
+  readonly index: number;
+  readonly uriIndex: number;
+  readonly bandwidth: number;
+  readonly audio: string | undefined;
+  readonly quality: number | undefined;
+};
+
+function readVariants(lines: readonly string[]): readonly Variant[] {
+  return lines.flatMap((line, index) => {
+    if (!line.startsWith("#EXT-X-STREAM-INF:")) return [];
+    const offset = lines.slice(index + 1).findIndex((next) => next.trim() && !next.startsWith("#"));
+    if (offset < 0) return [];
+    const tag = attributes(line);
+    const uriIndex = index + 1 + offset;
+    return [
+      {
+        index,
+        uriIndex,
+        bandwidth: Number(tag.get("BANDWIDTH")) || 0,
+        audio: tag.get("AUDIO"),
+        quality: hlsResolutionQualityClass(line),
+      },
+    ];
+  });
+}
+
+/** The variants no better than the one asked for, or the smallest when all are. */
+function withinQuality(
+  variants: readonly Variant[],
+  preference: string | undefined,
+): readonly Variant[] {
+  const limit = qualityLimit(preference);
+  const within = variants.filter((variant) => (variant.quality ?? 0) <= limit);
+  if (within.length > 0) return within;
+  const smallest = Math.min(...variants.map((variant) => variant.quality ?? 0));
+  return variants.filter((variant) => (variant.quality ?? 0) === smallest);
+}
+
+/**
+ * The same master without the qualities above the one asked for. Unlike the
+ * quick start it needs no check first: what is left is every other quality.
+ */
+export function limitHlsMasterQuality(manifestText: string, quality: string | undefined): string {
+  const lines = manifestText.split(/\r?\n/);
+  const variants = readVariants(lines);
+  const kept = new Set(withinQuality(variants, quality));
+  if (kept.size === variants.length) return manifestText;
+  const dropped = new Set(
+    variants.flatMap((variant) => (kept.has(variant) ? [] : [variant.index, variant.uriIndex])),
+  );
+  return lines.filter((_line, index) => !dropped.has(index)).join("\n");
+}
+
 /**
  * Cut a master playlist down to what one viewing needs.
  *
@@ -44,27 +98,8 @@ export function quickStartHlsMaster(
   preference: PlaylistPreference = {},
 ): QuickStartMaster | null {
   const lines = manifestText.split(/\r?\n/);
-  const variants = lines.flatMap((line, index) => {
-    if (!line.startsWith("#EXT-X-STREAM-INF:")) return [];
-    const offset = lines.slice(index + 1).findIndex((next) => next.trim() && !next.startsWith("#"));
-    if (offset < 0) return [];
-    const tag = attributes(line);
-    const uriIndex = index + 1 + offset;
-    return [
-      {
-        index,
-        uriIndex,
-        bandwidth: Number(tag.get("BANDWIDTH")) || 0,
-        audio: tag.get("AUDIO"),
-        quality: hlsResolutionQualityClass(line),
-      },
-    ];
-  });
-  const wantedQuality = qualityLimit(preference.quality);
-  const within = variants.filter((variant) => (variant.quality ?? 0) <= wantedQuality);
-  const smallest = Math.min(...variants.map((variant) => variant.quality ?? 0));
-  const [first, ...others] =
-    within.length > 0 ? within : variants.filter((variant) => variant.quality === smallest);
+  const variants = readVariants(lines);
+  const [first, ...others] = withinQuality(variants, preference.quality);
   if (!first) return null;
   const best = others.reduce((top, next) => (next.bandwidth > top.bandwidth ? next : top), first);
 

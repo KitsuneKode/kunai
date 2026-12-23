@@ -189,8 +189,9 @@ async function resolveKaizoku(
   let attempt = await tryNextServer();
   for (let server = 1; server < MAX_SERVERS; server += 1) {
     if (attempt.value.status === "resolved" || !attempt.hasNext) break;
-    if (context.signal?.aborted) break;
     const next = await tryNextServer();
+    // Someone who left is told so, not that the last server had nothing.
+    if (context.signal?.aborted) return next.value;
     // Running out of servers says less than why the last real one was refused.
     if (!next.hasNext && next.value.status !== "resolved") break;
     attempt = next;

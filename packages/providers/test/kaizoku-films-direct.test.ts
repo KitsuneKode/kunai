@@ -128,6 +128,18 @@ describe("Kaizoku Films", () => {
     );
   });
 
+  test("asks a server picked by hand first, and the best one when that fails", async () => {
+    const picked = { ...FILM, preferredSourceId: "source:kaizoku-films:neptune" };
+    const works = site({ polaris, neptune: NEPTUNE });
+    const result = await kaizokuFilmsProviderModule.resolve(picked, works.context);
+    expect(result.streams[0]?.url).toBe("https://media.example.test/neptune/master.m3u8");
+    expect(works.servers()).toEqual(["neptune", "spica"]);
+
+    const gone = site({ polaris });
+    const other = await kaizokuFilmsProviderModule.resolve(picked, gone.context);
+    expect(other.streams[0]?.url).toBe("https://media.example.test/polaris/master.m3u8");
+  });
+
   test("says nothing was found once every server was asked", async () => {
     const { context, servers } = site({});
     const result = await kaizokuFilmsProviderModule.resolve(FILM, context);

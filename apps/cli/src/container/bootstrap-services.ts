@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 import { continueLastQueue } from "@/domain/queue/restore-queue-session";
 import { ActivePlaybackCheckpoint } from "@/services/continuation/active-playback-checkpoint";
+import { limitHlsMasterQuality } from "@kunai/providers";
 import { getKunaiPaths, type DownloadJobRecord } from "@kunai/storage";
 
 import { setCompanionPreferenceSource } from "../app-shell/companion-policy";
@@ -155,6 +156,7 @@ export function bootstrapServices(input: {
       config,
       mpv: options?.mpv,
       presentation: playerPresentation,
+      limitPlaylistQuality: limitHlsMasterQuality,
     });
   const player =
     playerMode.kind === "android-handoff"

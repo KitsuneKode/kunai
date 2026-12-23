@@ -33,6 +33,8 @@ import {
 import type { HdrMode, PrePlayConfirmMode } from "@kunai/config";
 import type { StreamCandidate, SubtitleCandidate } from "@kunai/types";
 
+import { qualityLimitFor } from "./picked-quality";
+
 function isPlayableStreamCandidate(stream: StreamCandidate): boolean {
   return typeof stream.url === "string" && stream.url.length > 0;
 }
@@ -499,9 +501,7 @@ export function applyPreferredStreamSelection(
 ): StreamInfo {
   const [, selection, qualityPreference] = input;
   const stream = selectPreferredStream(...input);
-  const { selectedStreamId: id, streams = [] } = stream.providerResolveResult ?? {};
-  const picked = streams.find((row) => row.id === id && id === selection.streamId);
-  const qualityLimit = picked ? picked.qualityLabel : qualityPreference;
+  const qualityLimit = qualityLimitFor(stream, selection.streamId, qualityPreference);
   return stream.qualityLimit === qualityLimit ? stream : { ...stream, qualityLimit };
 }
 
