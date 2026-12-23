@@ -285,7 +285,7 @@ Configure **HDR playback** in `/settings` (Playback) or override it for a single
 
 | Mode             | Effect                                                                                                                                 |
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `auto` (default) | Kunai adds no HDR options. `mpv` and your `mpv.conf` decide; by default `mpv` tone-maps HDR to SDR.                                    |
+| `auto` (default) | Kunai adds no HDR options. `mpv` 0.41 or newer shows HDR on a screen that reports it and converts it for any other screen.             |
 | `passthrough`    | For HDR displays: `--vo=gpu-next --target-colorspace-hint=yes`. When you pick a source, prefers the HDR variant at equal quality.      |
 | `tone-map`       | Forces SDR output: an SDR target (`--target-prim=bt.709 --target-trc=bt.1886`) that overrides `mpv.conf`, tone-mapped with `bt.2446a`. |
 | `sdr-only`       | Same output as `tone-map`. When you pick a source, also prefers the SDR variant at equal quality; a higher-resolution HDR stream wins. |

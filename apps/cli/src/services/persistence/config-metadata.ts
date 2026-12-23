@@ -152,6 +152,15 @@ export const CONFIG_METADATA = [
     options: ["balanced", "fast", "quality-first"],
   },
   {
+    key: "inlineTrailers",
+    label: "Trailers in the page",
+    section: "playback",
+    effect: "immediate",
+    privacy: "local",
+    editable: true,
+    options: ["on", "off"],
+  },
+  {
     key: "mpvHwdec",
     label: "Hardware decoding",
     section: "playback",

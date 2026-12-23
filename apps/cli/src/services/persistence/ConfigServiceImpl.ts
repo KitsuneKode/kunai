@@ -87,6 +87,7 @@ import {
   shouldMigrateInheritedAnimeDefaults,
   shouldMigrateInheritedSeriesDefaults,
 } from "./provider-defaults-history";
+import { relayHostForDebug } from "./relay-host-for-debug";
 import type { TuningConfig } from "./tuning";
 import { resolveTuning } from "./tuning";
 
@@ -338,6 +339,7 @@ export class ConfigServiceImpl implements ConfigService {
       providerDns: normalizeProviderDns(loaded.providerDns),
       sourceUpdates: loaded.sourceUpdates !== false,
       hdrMode: normalizeHdrMode(loaded.hdrMode),
+      inlineTrailers: loaded.inlineTrailers !== false,
       mpvHwdec: normalizeMpvHwdec(loaded.mpvHwdec),
       mpvAvsyncRecovery: loaded.mpvAvsyncRecovery !== false,
       mpvInProcessStreamReconnectMaxAttempts: normalizeMpvReconnectAttempts(
@@ -986,6 +988,10 @@ export class ConfigServiceImpl implements ConfigService {
     return this.sessionOverrides.hdrMode ?? this.config.hdrMode;
   }
 
+  get inlineTrailers(): boolean {
+    return this.config.inlineTrailers;
+  }
+
   get mpvHwdec(): KitsuneConfig["mpvHwdec"] {
     return this.sessionOverrides.mpvHwdec ?? this.config.mpvHwdec;
   }
@@ -1462,13 +1468,3 @@ const SESSION_PROFILE_KEYS = [
   "youtubeLanguageProfile",
 ] as const;
 const PROFILE_FIELDS = ["audio", "subtitle", "quality"] as const;
-
-/** Host-only relay URL for debug logs: the full URL can carry path/query. */
-function relayHostForDebug(baseUrl: string | undefined): string {
-  if (!baseUrl) return "";
-  try {
-    return new URL(baseUrl).host;
-  } catch {
-    return "unparseable";
-  }
-}

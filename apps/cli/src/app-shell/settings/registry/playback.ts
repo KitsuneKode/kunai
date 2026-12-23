@@ -88,6 +88,16 @@ export function playbackSettingsRows(_ctx: SettingsRegistryContext): SettingRowD
       }),
     },
     {
+      kind: "boolean",
+      id: "inlineTrailers",
+      effectTiming: "immediate",
+      configKeys: ["inlineTrailers"],
+      label: "Trailers in the page",
+      detail: "In Kitty and Ghostty. Off opens them in the player window",
+      read: (config) => config.inlineTrailers,
+      write: (config, value) => ({ ...config, inlineTrailers: value }),
+    },
+    {
       kind: "enum",
       id: "mpvHwdec",
       effectTiming: "next-playback",

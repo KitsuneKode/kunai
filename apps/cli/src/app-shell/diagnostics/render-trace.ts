@@ -62,12 +62,16 @@ export function recordRender(surface: string): void {
   }
 }
 
-/** Call at the start of a surface's input handler. Logs the previous key's fan-out. */
-export function recordKeystroke(surface: string, key?: string): void {
+/**
+ * Call at the start of a surface's input handler. Logs the previous key's fan-out.
+ * `typed` is how many characters arrived, never which: what someone searches for
+ * does not belong in a log they may send to someone else.
+ */
+export function recordKeystroke(surface: string, typed: number): void {
   const trace = surfaceTrace(surface);
   dbg(MODULE, "keystroke", {
     surface,
-    key,
+    typed,
     rendersForPrevKey: trace.rendersSinceKey,
   });
   trace.rendersSinceKey = 0;

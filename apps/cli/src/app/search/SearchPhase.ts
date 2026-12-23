@@ -57,15 +57,16 @@ import {
   type SearchStartupRoute,
 } from "@/app/search/search-startup-policy";
 import { loadLocalSuggestionCorpus, toCatalogSuggestions } from "@/app/search/search-suggestions";
+import { syncSelectedResultIndex } from "@/app/search/sync-selected-result";
 import { spawnTrailerMpv } from "@/app/search/trailer-mpv";
 import type { Phase, PhaseResult, PhaseContext } from "@/app/session/Phase";
 import { kitsuneErrorFromUnknown } from "@/domain/kitsune-error-mapping";
 import { titleInfoFromQueueEntry } from "@/domain/media/media-item-adapters";
 import { createSearchIntentEngine } from "@/domain/search/SearchIntentEngine";
 import { ensureSessionProviderMatchesLane } from "@/domain/session/session-display";
-import type { SessionStateManager } from "@/domain/session/SessionStateManager";
 import { countLabel } from "@/domain/text-display";
 import type { SearchResult, ShellMode, TitleInfo } from "@/domain/types";
+import { startInlineTrailer } from "@/infra/player/inline-trailer";
 import { discoverMpvInvocation } from "@/infra/player/mpv-discovery";
 import { isAllowedMpvUrl } from "@/infra/player/mpv-playback-url";
 import { openExternalUrl } from "@/infra/shell/open-external-url";
@@ -675,6 +676,7 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
               url,
             );
           },
+          ...(container.config.inlineTrailers && { openInlineTrailer: startInlineTrailer }),
           onOpenLink: (url) => {
             void openExternalUrl(url).then((opened) => {
               if (!opened.ok) {
@@ -1063,27 +1065,6 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
         error: failure.failure,
       };
     }
-  }
-}
-
-/**
- * Point `selectedResultIndex` at the row the shell says is highlighted.
- *
- * Browse keeps its cursor in local Ink state and only reports it back with the
- * action that carries a value. Every action that reads the selection out of
- * session state must call this first: results loads reset the index to 0, so an
- * unsynced action silently targets the first row rather than the highlighted
- * one.
- */
-function syncSelectedResultIndex(
-  stateManager: SessionStateManager,
-  selected: { readonly id: string },
-): void {
-  const selectedIndex = stateManager
-    .getState()
-    .searchResults.findIndex((result) => result.id === selected.id);
-  if (selectedIndex >= 0) {
-    stateManager.dispatch({ type: "SELECT_RESULT", index: selectedIndex });
   }
 }
 

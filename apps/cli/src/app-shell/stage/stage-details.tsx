@@ -27,6 +27,7 @@ export function detailsActions(
     readonly queue: boolean;
     readonly download: boolean;
     readonly trailer: boolean;
+    readonly trailerOn?: boolean;
     readonly page: boolean;
   },
 ): readonly DetailsAction[] {
@@ -36,7 +37,9 @@ export function detailsActions(
   if (can.watchlist) actions.push({ id: "watchlist", label: "Save" });
   if (can.queue) actions.push({ id: "queue", label: "Up Next" });
   if (can.download) actions.push({ id: "download", label: "Download" });
-  if (can.trailer && sheet?.trailerUrl) actions.push({ id: "trailer", label: "Trailer" });
+  if (can.trailer && sheet?.trailerUrl) {
+    actions.push({ id: "trailer", label: can.trailerOn ? "Stop trailer" : "Trailer" });
+  }
   if (can.page && link) actions.push({ id: "page", label: link.label });
   return actions;
 }
@@ -48,6 +51,7 @@ export function StageDetails({
   width,
   rows,
   poster,
+  trailer,
   active,
   onRun,
 }: {
@@ -58,6 +62,8 @@ export function StageDetails({
   readonly rows: number;
   /** Artwork beside the words, when it is not already behind them. */
   readonly poster?: PosterResult;
+  /** Plays in place of the summary and the facts, so it can be large. */
+  readonly trailer?: ((width: number, rows: number) => React.ReactNode) | null;
   readonly active: boolean;
   readonly onRun: (index: number) => void;
 }) {
@@ -75,21 +81,23 @@ export function StageDetails({
             {truncateLine([sheet.header.metaLine, ...sheet.header.genres].join(", "), textWidth)}
           </Text>
         </Box>
-        <Box flexDirection="column">
-          {wrapText(
-            sheet.synopsis.loading
-              ? plainModeEnabled()
-                ? "Loading details..."
-                : "Loading details…"
-              : sheet.synopsis.text,
-            Math.min(64, textWidth),
-            roomy ? 5 : 2,
-          ).map((line) => (
-            <Text key={line} color={palette.text}>
-              {line}
-            </Text>
-          ))}
-        </Box>
+        {trailer ? null : (
+          <Box flexDirection="column">
+            {wrapText(
+              sheet.synopsis.loading
+                ? plainModeEnabled()
+                  ? "Loading details..."
+                  : "Loading details…"
+                : sheet.synopsis.text,
+              Math.min(64, textWidth),
+              roomy ? 5 : 2,
+            ).map((line) => (
+              <Text key={line} color={palette.text}>
+                {line}
+              </Text>
+            ))}
+          </Box>
+        )}
         <StageActions
           id="details:action"
           labels={actions.map((action) => action.label)}
@@ -97,36 +105,39 @@ export function StageDetails({
           active={active}
           onRun={onRun}
         />
+        {trailer?.(textWidth, rows - (roomy ? 8 : 5))}
         {sheet.detailError ? <Text color={palette.dangerText}>{sheet.detailError}</Text> : null}
-        <Box flexDirection="column">
-          <StageFact label="Progress" value={your.progressLabel} width={textWidth} />
-          <StageFact
-            label="Length"
-            value={[
-              facts.episodes,
-              seasons > 1 && !facts.episodes ? `${seasons} seasons` : null,
-              facts.runtime,
-            ]
-              .filter(Boolean)
-              .join(", ")}
-            width={textWidth}
-          />
-          <StageFact label="Studio" value={facts.studio} width={textWidth} />
-          {roomy ? (
-            <>
-              <StageFact label="Cast" value={sheet.cast.names.join(", ")} width={textWidth} />
-              <StageFact label="Rated" value={facts.contentRating} width={textWidth} />
-              <StageFact
-                label="Sources"
-                value={[...your.providers, your.offline ? "downloaded" : ""]
-                  .filter(Boolean)
-                  .join(", ")}
-                width={textWidth}
-              />
-              <StageFact label="Subtitles" value={your.subs.join(", ")} width={textWidth} />
-            </>
-          ) : null}
-        </Box>
+        {trailer ? null : (
+          <Box flexDirection="column">
+            <StageFact label="Progress" value={your.progressLabel} width={textWidth} />
+            <StageFact
+              label="Length"
+              value={[
+                facts.episodes,
+                seasons > 1 && !facts.episodes ? `${seasons} seasons` : null,
+                facts.runtime,
+              ]
+                .filter(Boolean)
+                .join(", ")}
+              width={textWidth}
+            />
+            <StageFact label="Studio" value={facts.studio} width={textWidth} />
+            {roomy ? (
+              <>
+                <StageFact label="Cast" value={sheet.cast.names.join(", ")} width={textWidth} />
+                <StageFact label="Rated" value={facts.contentRating} width={textWidth} />
+                <StageFact
+                  label="Sources"
+                  value={[...your.providers, your.offline ? "downloaded" : ""]
+                    .filter(Boolean)
+                    .join(", ")}
+                  width={textWidth}
+                />
+                <StageFact label="Subtitles" value={your.subs.join(", ")} width={textWidth} />
+              </>
+            ) : null}
+          </Box>
+        )}
       </Box>
       {image ? <PosterOutput poster={image} /> : null}
     </Box>
