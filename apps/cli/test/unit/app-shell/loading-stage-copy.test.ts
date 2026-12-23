@@ -4,15 +4,13 @@ import { loadingStageCopy, resolveHonestLoadingStageDetail } from "@/app-shell/l
 
 describe("loading stage copy", () => {
   test("maps startup timeline stages to honest user-facing status", () => {
-    expect(loadingStageCopy("resolve-started")).toBe("Resolving provider stream");
+    expect(loadingStageCopy("resolve-started")).toBe("Finding a stream");
     expect(loadingStageCopy("mpv-process-started")).toBe("Starting mpv");
     expect(loadingStageCopy("subtitle-attached")).toBe("Subtitles attached");
   });
 
   test("uses YouTube-specific loading copy for yt-dlp phases", () => {
-    expect(loadingStageCopy("resolve-started", "youtube")).toBe(
-      "Resolving YouTube metadata and watch URL",
-    );
+    expect(loadingStageCopy("resolve-started", "youtube")).toBe("Opening YouTube");
     expect(loadingStageCopy("stream-prepared", "youtube")).toBe(
       "Preparing yt-dlp playback arguments",
     );
@@ -23,9 +21,9 @@ describe("loading stage copy", () => {
     expect(
       resolveHonestLoadingStageDetail({
         startupStage: "player-ready",
-        playbackDetail: "Opening provider stream",
+        playbackDetail: "Opening the stream",
       }),
-    ).toBe("Opening provider stream");
+    ).toBe("Opening the stream");
   });
 
   test("falls back to startup stage copy when playback detail is absent", () => {

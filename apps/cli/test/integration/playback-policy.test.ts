@@ -665,7 +665,7 @@ describe("toEpisodeNavigationState", () => {
     );
 
     expect(navigation.hasNext).toBe(false);
-    expect(navigation.nextUnavailableReason).toContain("Anime release timing");
+    expect(navigation.nextUnavailableReason).toContain("last episode this source has");
   });
 
   test("explains uncertain anime next when the catalog cannot confirm a successor", () => {
@@ -683,7 +683,7 @@ describe("toEpisodeNavigationState", () => {
     );
 
     expect(navigation.hasNext).toBe(false);
-    expect(navigation.nextUnavailableReason).toContain("(release timing is unknown)");
+    expect(navigation.nextUnavailableReason).toContain("isn't listed yet");
   });
 
   test("notes TMDB-upcoming instalment when next navigation is exhausted", () => {

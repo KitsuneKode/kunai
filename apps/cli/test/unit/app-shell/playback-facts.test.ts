@@ -41,7 +41,7 @@ describe("sourceRows", () => {
 test("internal progress notes stay off the screen", () => {
   const [row] = sourceRows({
     stage: "starting-playback",
-    stageDetail: "Resolving provider stream · SmokeServer · 1080p",
+    stageDetail: "Finding a stream · SmokeServer · 1080p",
     providerName: "Miruro",
   });
   expect(row?.words).toBe("opening the player");

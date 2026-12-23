@@ -65,7 +65,7 @@ const activeJobs: DownloadJobRecord[] = [
   }),
   job({
     // Legacy movie row: persisted with a synthetic season 1 / episode 1 before
-    // movies became title-level jobs. It must still read as a quiet "Movie".
+    // movies became title-level jobs. It must still read as a quiet "Film".
     id: "legacy-movie",
     titleId: "dune-2",
     titleName: "Dune: Part Two",

@@ -31,7 +31,7 @@ function result(
   return {
     label: title,
     previewTitle: title,
-    previewMeta: [type === "movie" ? "Movie" : "Series", year, ...facts],
+    previewMeta: [type === "movie" ? "Film" : "Series", year, ...facts],
     previewBody: `${title} is here to show how a synopsis wraps beside the list of results.`,
     value: { id: title, type, title, year, overview: "", posterPath: null },
   };

@@ -262,7 +262,7 @@ describe("launch entry helpers", () => {
     });
   });
 
-  test("anime replay restores the anime default provider instead of the active YouTube provider", async () => {
+  test("anime replay restores the anime default provider instead of the active YouTube source", async () => {
     const transitions: unknown[] = [];
     let state: {
       mode: "series" | "anime" | "youtube";
@@ -369,7 +369,7 @@ describe("launch entry helpers", () => {
     });
   });
 
-  test("applyHistorySelectionProvider switches to anime mode for anime history rows", () => {
+  test("applyHistorySelectionTurn sources on and off to anime mode for anime history rows", () => {
     const transitions: unknown[] = [];
 
     applyHistorySelectionProvider(
@@ -477,7 +477,7 @@ describe("launch entry helpers", () => {
     });
   });
 
-  test("applyHistorySelectionProvider switches to youtube mode for youtube history rows", () => {
+  test("applyHistorySelectionTurn sources on and off to youtube mode for youtube history rows", () => {
     const transitions: unknown[] = [];
 
     applyHistorySelectionProvider(

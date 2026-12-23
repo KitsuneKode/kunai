@@ -124,7 +124,7 @@ export class PlaybackPhase implements Phase<TitleInfo, PlaybackOutcome> {
     stateManager.dispatch({ type: "SET_PLAYBACK_STATUS", status: "loading" });
     updatePlaybackFeedback(context, {
       detail: "Preparing playback",
-      note: `Provider: ${stateManager.getState().provider}`,
+      note: `Source: ${stateManager.getState().provider}`,
     });
     const session = createPlaybackPhaseSession(title, context, {
       ledger: this.ledger,

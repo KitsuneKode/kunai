@@ -242,7 +242,7 @@ describe("experimental Stremio addons toggle", () => {
     // Off but already acknowledged (a past disable): guidance, not the warning.
     const disabled = submenu({ ...DEFAULT_CONFIG, stremioAddonsRiskAcknowledgedAt: ACK });
     expect(disabled.view.subtitle).not.toContain("third-party servers you choose");
-    expect(disabled.view.subtitle).toContain("next resolve");
+    expect(disabled.view.subtitle).toContain("Restart Kunai");
 
     expect(submenu(ENABLED_CONFIG).view.subtitle).not.toContain("third-party servers you choose");
   });

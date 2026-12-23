@@ -30,9 +30,9 @@ describe("service keys in /diagnostics and settings", () => {
       },
       wyzieConfigured: false,
     });
-    expect(rejected.detail).toContain("keyless mirrors");
+    expect(rejected.detail).toContain("works without it");
     expect(rejected.tone).toBe("warning");
-    expect(rejected.detail).toContain("TMDB rejected your key (401)");
+    expect(rejected.detail).toContain("TMDB refused your key");
     expect(rejected.detail).toContain("no Wyzie key");
   });
 

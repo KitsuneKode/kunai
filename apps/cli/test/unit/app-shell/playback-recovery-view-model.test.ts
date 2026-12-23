@@ -72,7 +72,7 @@ describe("buildPlaybackRecoveryViewModel", () => {
       buildPlaybackRecoveryViewModel(
         baseState({
           operation: "resolving",
-          latestIssue: "Recoverable provider failures retry before fallback.",
+          latestIssue: "Kunai retries here before it changes source.",
           fallbackAvailable: true,
         }),
       ),
@@ -112,7 +112,7 @@ describe("buildPlaybackRecoveryViewModel", () => {
       baseState({
         operation: "loading",
         failureClass: "ipc-stuck",
-        latestIssue: "Recoverable provider failures retry before fallback.",
+        latestIssue: "Kunai retries here before it changes source.",
         hasNextEpisode: true,
       }),
     );
@@ -143,7 +143,7 @@ describe("buildPlaybackRecoveryViewModel", () => {
     const model = buildPlaybackRecoveryViewModel(
       baseState({
         operation: "resolving",
-        latestIssue: "Recoverable provider failures retry before fallback.",
+        latestIssue: "Kunai retries here before it changes source.",
         problem: {
           stage: "provider-resolve",
           severity: "blocking",

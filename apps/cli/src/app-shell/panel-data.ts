@@ -173,10 +173,10 @@ export interface ServiceKeysStatus {
 export function describeServiceKeys(status: ServiceKeysStatus): ShellPanelLine {
   const { active, userKeyRejected } = status.tmdb;
   const tmdb = userKeyRejected
-    ? "TMDB rejected your key (401) — using keyless mirrors. Check KUNAI_TMDB_API_KEY or Settings → Accounts."
+    ? "TMDB refused your key, so search works without it. Check it in Settings → Accounts."
     : active.source === "user"
       ? `TMDB: your ${active.kind === "bearer" ? "read token" : "key"} (${active.origin === "env" ? "KUNAI_TMDB_API_KEY" : "settings"}), direct to TMDB`
-      : "TMDB: keyless mirrors — add a key in Settings → Accounts for direct search";
+      : "TMDB: no key. Add one in Settings → Accounts for faster search";
   const subtitles = status.wyzieConfigured
     ? "subtitle search: your Wyzie key"
     : "subtitle search: no Wyzie key (online subtitle search off)";
@@ -236,7 +236,7 @@ export function buildDiagnosticsPanelLines({
   if (stremioAddonsEnabled !== undefined) {
     supplemental.push({
       label: "Experimental: Stremio addons",
-      detail: stremioAddonsEnabled ? "on — third-party addon servers may be asked" : "off",
+      detail: stremioAddonsEnabled ? "on" : "off",
       tone: stremioAddonsEnabled ? "info" : "neutral",
     });
   }

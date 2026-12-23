@@ -42,7 +42,7 @@ export const helpSymptoms: readonly HelpSymptom[] = [
     fixes: [
       {
         press: "mpv --version",
-        does: "If this fails, install mpv and make sure it is on your PATH.",
+        does: "If this fails, install mpv with the guide below.",
       },
       { press: "kunai --setup", does: "Checks again for mpv, yt-dlp and the rest." },
     ],
@@ -83,7 +83,10 @@ export const helpSymptoms: readonly HelpSymptom[] = [
         press: "kunai doctor",
         does: "Finds duplicate installs and PATH problems, and says how to fix them.",
       },
-      { press: "kunai rollback", does: "Goes back to the last version that worked." },
+      {
+        press: "kunai rollback",
+        does: "Goes back to the previous version, if it is still on your computer.",
+      },
     ],
     more: {
       label: "More on install problems",

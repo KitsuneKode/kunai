@@ -265,8 +265,8 @@ export function deriveNotifications(
         kind: "provider-health",
         title: `${signal.providerId} is unreachable`,
         body: signal.suggestedProviderId
-          ? `Your default provider is down. Try ${signal.suggestedProviderId} — change it in Settings → Provider order.`
-          : "Your default provider is down and no healthy fallback is on record. Check provider status or pick another provider in Settings.",
+          ? `Your default source is down. Try ${signal.suggestedProviderId}: change it in Settings → Sources.`
+          : "Your default source is down. Pick another in Settings → Sources.",
         createdAt: input.now,
         updatedAt: input.now,
       });
@@ -278,12 +278,12 @@ export function deriveNotifications(
       const summary =
         changed.length > 0
           ? `Updated ${changed.slice(0, 4).join(", ")}${changed.length > 4 ? ` (+${changed.length - 4})` : ""}.`
-          : "Signed provider definitions applied.";
+          : "Sources were updated.";
       derived.push({
         dedupKey: `provider-manifest-updated:${signal.revision}`,
         kind: "provider-manifest-updated",
-        title: `Provider definitions updated · rev ${signal.revision}`,
-        body: `${summary} Active playback keeps its current stream; use /providers or \`kunai providers rollback\` to inspect or undo.`,
+        title: `Sources updated · rev ${signal.revision}`,
+        body: `${summary} What you're watching isn't affected. To undo: kunai providers rollback.`,
         createdAt: input.now,
         updatedAt: input.now,
       });

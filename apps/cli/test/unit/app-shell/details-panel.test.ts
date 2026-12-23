@@ -154,7 +154,7 @@ describe("buildBrowseDetailsPanel", () => {
     const option: BrowseShellOption<string> = {
       value: "demo",
       label: "Provider-only title",
-      previewMeta: ["Movie", "2024"],
+      previewMeta: ["Film", "2024"],
     };
 
     const panel = buildDetailsPanelDataFromBrowseOption(option);

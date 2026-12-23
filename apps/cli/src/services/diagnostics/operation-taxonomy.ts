@@ -328,7 +328,7 @@ export const DIAGNOSTIC_OPERATION_CATALOG: readonly DiagnosticOperationCatalogEn
     summary:
       "The HLS playlist could not be pre-fetched (CDN blocked or errored), so mpv was handed the direct URL instead.",
     userAction:
-      "Usually harmless. If playback then fails, try another source or provider — the CDN is likely rejecting this client.",
+      "Usually harmless. If playback then fails, try another source. This server is probably refusing Kunai.",
   },
   {
     operation: "playback.startup-stall.aborted",

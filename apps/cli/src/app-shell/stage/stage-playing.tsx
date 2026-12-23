@@ -125,7 +125,7 @@ export function StagePlaying({
         <Box justifyContent="space-between" width={width}>
           <StageHead
             title={state.title}
-            line={[state.subtitle, favorite ? "in favourites" : ""].filter(Boolean).join(", ")}
+            line={[state.subtitle, favorite ? "in favorites" : ""].filter(Boolean).join(", ")}
             width={Math.max(12, width - statusWidth - 2)}
             size={roomy ? 2 : 1}
           />

@@ -104,7 +104,7 @@ describe("provider-health-reset", () => {
     expect(result.clearedGlobal).toBe(1);
     expect(harness.providerHealth.get("miruro")).toBeUndefined();
     expect(harness.providerHealth.get("allanime")).toBeDefined();
-    expect(harness.stateManagerDispatch[0]).toContain("Cleared global provider failure memory");
+    expect(harness.stateManagerDispatch[0]).toContain("Forgot which sources failed");
   });
 
   test("applyProviderHealthResetScope clears anime lane providers", async () => {
@@ -137,7 +137,7 @@ describe("provider-health-reset", () => {
     };
 
     // isAnimeProvider === false used to match YouTube too — a "series lane"
-    // reset silently wiped the YouTube provider's health memory.
+    // reset silently wiped the YouTube source's health memory.
     // SAFETY: deliberately partial test stub — the test only exercises the members it defines.
     const result = await applyProviderHealthResetScope(container as never, "series-lane");
     expect(result.clearedGlobal).toBe(1);

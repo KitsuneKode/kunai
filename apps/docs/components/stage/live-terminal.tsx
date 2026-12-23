@@ -142,7 +142,7 @@ export function PlayableTerminal() {
           Search for “moth”
         </button>
         <button type="button" onClick={run((t) => t.play("lantern", 1))}>
-          Press play
+          Play Lantern Tide
         </button>
         <span className="stage-try__note">A preview. Its titles are invented.</span>
       </div>

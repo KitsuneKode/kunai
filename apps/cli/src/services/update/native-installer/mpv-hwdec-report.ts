@@ -43,7 +43,7 @@ export function describeMpvHwaccel(hw: CapabilitySnapshot["mpvHardwareAccel"]): 
     case "probe-failed":
       return `probe failed or timed out${listed}`;
     case "mpv-not-found":
-      return "skipped — mpv not found";
+      return "skipped, mpv not found";
     case "not-probed":
       return "not probed yet";
   }

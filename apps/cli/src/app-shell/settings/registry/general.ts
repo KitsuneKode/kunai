@@ -5,9 +5,9 @@ import { languageSettingsRows } from "./language";
 import { FOOTER_HINT_OPTIONS } from "./shared";
 
 const DEFAULT_MODE_OPTIONS = [
-  { value: "series", label: "Series mode", detail: "Browse movies and TV on launch" },
-  { value: "anime", label: "Anime mode", detail: "Browse anime on launch" },
-  { value: "youtube", label: "YouTube mode", detail: "Browse and play YouTube on launch" },
+  { value: "series", label: "Series & films", detail: "Open on series and films" },
+  { value: "anime", label: "Anime", detail: "Open on anime" },
+  { value: "youtube", label: "YouTube", detail: "Open on YouTube" },
 ] as const;
 
 export function generalSettingsRows(ctx: SettingsRegistryContext): SettingRowDef[] {
@@ -29,8 +29,8 @@ export function generalSettingsRows(ctx: SettingsRegistryContext): SettingRowDef
       id: "defaultMode",
       effectTiming: "next-launch",
       configKeys: ["defaultMode"],
-      label: "Default startup mode",
-      detail: "First catalog after launch: series, anime, or YouTube",
+      label: "Start on",
+      detail: "The tab Kunai opens on",
       options: DEFAULT_MODE_OPTIONS,
       presentation: "submenu",
       read: (config) => config.defaultMode,
@@ -47,7 +47,7 @@ export function generalSettingsRows(ctx: SettingsRegistryContext): SettingRowDef
       effectTiming: "immediate",
       configKeys: ["footerHints"],
       label: "Footer hints",
-      detail: "Detailed = footer shows key legend; minimal = task line only during playback",
+      detail: "How many keys to show at the bottom of the screen",
       options: FOOTER_HINT_OPTIONS,
       presentation: "submenu",
       read: (config) => config.footerHints,
@@ -63,7 +63,7 @@ export function generalSettingsRows(ctx: SettingsRegistryContext): SettingRowDef
       effectTiming: "immediate",
       configKeys: ["companionPet"],
       label: "Mascot & tips",
-      detail: "Show Kanna on empty and error screens — off hides her until /pet or this setting",
+      detail: "Show Kanna on empty and error screens",
       read: (config) => config.companionPet !== "off",
       write: (config, value) => ({ ...config, companionPet: value ? "auto" : "off" }),
     },
@@ -73,8 +73,7 @@ export function generalSettingsRows(ctx: SettingsRegistryContext): SettingRowDef
       effectTiming: "immediate",
       configKeys: ["tipsEnabled"],
       label: "Shortcut tips",
-      detail:
-        "One-line hints that teach the direct key after you reach something through the palette — each shows once, ever",
+      detail: "Show the direct key once after you use a command the long way",
       read: (config) => config.tipsEnabled,
       write: (config, value) => ({ ...config, tipsEnabled: value }),
     },
@@ -83,7 +82,7 @@ export function generalSettingsRows(ctx: SettingsRegistryContext): SettingRowDef
       id: "resetTips",
       configKeys: ["seenTips"],
       label: "Reset tips",
-      detail: "Let already-shown once-ever shortcut tips teach once more",
+      detail: "Show every shortcut tip once more",
       run: async (actionCtx) => {
         const count = actionCtx.container.config.seenTips.length;
         if (count === 0) {
@@ -91,7 +90,7 @@ export function generalSettingsRows(ctx: SettingsRegistryContext): SettingRowDef
         }
         await actionCtx.container.config.update({ seenTips: [] });
         await actionCtx.container.config.save();
-        return `Reset ${count} shortcut ${count === 1 ? "tip" : "tips"} — each will show once more.`;
+        return `Reset ${count} shortcut ${count === 1 ? "tip" : "tips"}. Each will show once more.`;
       },
     },
     ...languageSettingsRows(ctx),

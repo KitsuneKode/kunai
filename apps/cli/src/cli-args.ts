@@ -67,13 +67,13 @@ export type CliArgs = {
 
 /** `--help` output. Grouped by purpose; mirrors the flags parsed in parseCliArgs. */
 export function buildCliHelpText(version: string): string {
-  return `Kunai ${version} — terminal-first anime & series streaming.
+  return `Kunai ${version}. Search anime, films, series and YouTube, and watch in mpv.
 
 USAGE
-  kunai [options]            Launch the interactive shell
+  kunai [options]            Open Kunai
   kunai -S "Dune"            Search straight away
   kunai -i 438631 -t movie   Open a known TMDB id
-  kunai -i anilist:21        Open a known AniList id (anime lane)
+  kunai -i anilist:21        Open a known AniList id
   kunai -a                   Start in anime mode
   kunai -y                   Start in YouTube mode
 
@@ -83,25 +83,25 @@ LAUNCH
                              (bare = TMDB; or anilist:<id>, mal:<id>,
                              tmdb:<id>, youtube:<id>)
   -t, --type <movie|tv>      Content type for --id (tv = series)
-  -a, --anime                Anime mode (HiAnime default with provider fallback)
-  -y, --youtube              YouTube mode (YouTube provider)
+  -a, --anime                Start in anime
+  -y, --youtube              Start in YouTube
       --continue, --resume   Jump into Continue Watching
       --history              Open watch history
-      --offline              Offline library only (no provider calls)
+      --offline              Only show what you downloaded
       --discover             Open recommendations
       --calendar             Open the release calendar
-      --random               Open the random picks tray
+      --random               Open random picks
       --download             Download a title without playback (-S or -i required)
       --onboarding, --setup  Check for mpv, yt-dlp and the rest
 
 DISPLAY
-  -m, --minimal              Minimal chrome
-  -z, --zen                  Zen mode (bare, ani-cli-style)
-      --plain                Plain / screen-reader mode (no animation, no box art, text state)
+  -m, --minimal              Fewer things on screen
+  -z, --zen                  Almost nothing on screen, like ani-cli
+      --plain                For screen readers: plain text, no animation or pictures
   -q, --quick                Quick layout
       --jump <n>             Auto-pick the n-th search result (1-based, with -S)
 
-PLAYBACK PICKS (this run only — config.json untouched)
+PLAYBACK (this run only, your settings stay the same)
   -e, --episode <n>        Start at episode n (anime: absolute; series: S1)
       --season <n>         Season for --episode (series only)
       --quality <q>        Stream quality: best | 2160p | 1440p | 1080p | 720p | 480p
@@ -114,7 +114,7 @@ PLAYBACK PICKS (this run only — config.json untouched)
                            Correct sustained mpv audio/video drift
 
 PLAYER
-      --player <mode>        Player backend: desktop <auto|mpv|vlc>; Android/Termux <auto|mpv|vlc>
+      --player <mode>        Video player: desktop <auto|mpv|vlc>; Android/Termux <auto|mpv|vlc>
 
 mpv
       --mpv-debug            Verbose mpv logging
@@ -140,13 +140,13 @@ DIAGNOSTICS
 
 MAINTENANCE
   kunai install                Install or reinstall Kunai (binary default)
-  kunai upgrade                Update to the latest release (channel-aware)
+  kunai upgrade                Update to the latest release
   kunai upgrade --check        Report whether an update is available
-  kunai rollback               Roll back to the previous verified local version
-  kunai rollback --list        List local verified rollback candidates
-  kunai rollback --to <ver>    Roll back to an explicit local verified version
-  kunai rollback --dry-run     Show the planned rollback without changing state
-  kunai doctor                 Read-only install health report (PATH, ownership)
+  kunai rollback               Go back to the previous version
+  kunai rollback --list        List the versions you can go back to
+  kunai rollback --to <ver>    Go back to a specific version
+  kunai rollback --dry-run     Show what a rollback would do
+  kunai doctor                 Check the install for problems, changing nothing
   kunai doctor --json          Print the same report as JSON (add --strict to fail on warnings)
   kunai capabilities --json    Machine-readable CLI/provider contract for agents & scripts
   kunai providers status       Inspect production providers and signed hotfix manifest state
@@ -598,11 +598,11 @@ export function parseCliArgs(argv: readonly string[]): CliArgs {
       const ns = nsMatch[1].toLowerCase();
       const nsId = nsMatch[2].trim();
       if ((ns === "tmdb" || ns === "anilist" || ns === "mal") && !/^[1-9]\d*$/.test(nsId)) {
-        throw new CliUsageError(`invalid -i/--id "${args.id}" — ${ns}: ids are positive integers`);
+        throw new CliUsageError(`invalid -i/--id "${args.id}": ${ns} ids are positive integers`);
       }
     } else if (!/^[1-9]\d*$/.test(id)) {
       throw new CliUsageError(
-        `invalid -i/--id "${args.id}" — accepted forms: <tmdb-id>, tmdb:<id>, anilist:<id>, mal:<id>, youtube:<id>`,
+        `invalid -i/--id "${args.id}". Accepted forms: <tmdb-id>, tmdb:<id>, anilist:<id>, mal:<id>, youtube:<id>`,
       );
     }
     args.id = id;
@@ -638,16 +638,14 @@ export function parseCliArgs(argv: readonly string[]): CliArgs {
   if (options.episode !== undefined) {
     if (!/^[1-9]\d*$/.test(options.episode)) {
       throw new CliUsageError(
-        `invalid -e/--episode "${options.episode}" — expected a positive episode number`,
+        `invalid -e/--episode "${options.episode}". Use a positive episode number`,
       );
     }
     args.episode = Number.parseInt(options.episode, 10);
   }
   if (options.season !== undefined) {
     if (!/^[1-9]\d*$/.test(options.season)) {
-      throw new CliUsageError(
-        `invalid --season "${options.season}" — expected a positive season number`,
-      );
+      throw new CliUsageError(`invalid --season "${options.season}". Use a positive season number`);
     }
     if (args.episode === undefined) {
       // `--season 2` alone is ambiguous (S2E1? "browse season 2"?) and silently
@@ -666,7 +664,7 @@ export function parseCliArgs(argv: readonly string[]): CliArgs {
       : options.quality.toLowerCase();
     if (!PROVIDER_QUALITY_PREFERENCE_OPTIONS.some((o) => o.value === quality)) {
       throw new CliUsageError(
-        `invalid --quality "${options.quality}" — one of: ${PROVIDER_QUALITY_PREFERENCE_OPTIONS.map((o) => o.value).join(", ")}`,
+        `invalid --quality "${options.quality}". Use one of: ${PROVIDER_QUALITY_PREFERENCE_OPTIONS.map((o) => o.value).join(", ")}`,
       );
     }
     args.quality = quality;
@@ -681,7 +679,7 @@ export function parseCliArgs(argv: readonly string[]): CliArgs {
     const audio = options.audio.toLowerCase();
     if (!AUDIO_PREFERENCE_OPTIONS.some((o) => o.value === audio)) {
       throw new CliUsageError(
-        `invalid --audio "${options.audio}" — one of: ${AUDIO_PREFERENCE_OPTIONS.map((o) => o.value).join(", ")}`,
+        `invalid --audio "${options.audio}". Use one of: ${AUDIO_PREFERENCE_OPTIONS.map((o) => o.value).join(", ")}`,
       );
     }
     args.audio = audio;
@@ -690,7 +688,7 @@ export function parseCliArgs(argv: readonly string[]): CliArgs {
     const subtitle = options.sub.toLowerCase();
     if (!SUBTITLE_PREFERENCE_OPTIONS.some((o) => o.value === subtitle)) {
       throw new CliUsageError(
-        `invalid --sub "${options.sub}" — one of: ${SUBTITLE_PREFERENCE_OPTIONS.map((o) => o.value).join(", ")}`,
+        `invalid --sub "${options.sub}". Use one of: ${SUBTITLE_PREFERENCE_OPTIONS.map((o) => o.value).join(", ")}`,
       );
     }
     args.subtitle = subtitle;
@@ -698,7 +696,9 @@ export function parseCliArgs(argv: readonly string[]): CliArgs {
   if (options.hdr !== undefined) {
     const hdr = options.hdr.toLowerCase();
     if (!isHdrMode(hdr)) {
-      throw new CliUsageError(`invalid --hdr "${options.hdr}" — one of: ${HDR_MODES.join(", ")}`);
+      throw new CliUsageError(
+        `invalid --hdr "${options.hdr}". Use one of: ${HDR_MODES.join(", ")}`,
+      );
     }
     args.hdr = hdr;
   }
@@ -707,7 +707,7 @@ export function parseCliArgs(argv: readonly string[]): CliArgs {
     const mode = options.mpvHwdec.toLowerCase();
     if (!isMpvHwdecMode(mode)) {
       throw new CliUsageError(
-        `invalid --mpv-hwdec "${options.mpvHwdec}" — one of: ${MPV_HWDEC_MODES.join(", ")}`,
+        `invalid --mpv-hwdec "${options.mpvHwdec}". Use one of: ${MPV_HWDEC_MODES.join(", ")}`,
       );
     }
     args.mpvHwdec = mode;
@@ -716,7 +716,7 @@ export function parseCliArgs(argv: readonly string[]): CliArgs {
     const value = options.mpvAvsyncRecovery.toLowerCase();
     if (value !== "on" && value !== "off") {
       throw new CliUsageError(
-        `invalid --mpv-avsync-recovery "${options.mpvAvsyncRecovery}" — one of: on, off`,
+        `invalid --mpv-avsync-recovery "${options.mpvAvsyncRecovery}". Use one of: on, off`,
       );
     }
     args.mpvAvsyncRecovery = value === "on";
@@ -778,8 +778,8 @@ export function parseCliArgs(argv: readonly string[]): CliArgs {
     if (suggestion !== undefined) {
       throw new CliUsageError(
         suggestion === positionals[0]
-          ? `"${suggestion}" is a maintenance command — run "kunai ${suggestion}" directly`
-          : `unknown command "${positionals[0]}" — did you mean "kunai ${suggestion}"?`,
+          ? `"${suggestion}" is a maintenance command. Run "kunai ${suggestion}" directly`
+          : `unknown command "${positionals[0]}". Did you mean "kunai ${suggestion}"?`,
       );
     }
     args.search = positionals.join(" ");

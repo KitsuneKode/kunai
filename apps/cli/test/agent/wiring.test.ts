@@ -1827,7 +1827,7 @@ describe("agent wiring · offline-first shell", () => {
         await s.waitSettled();
         s.press("calendar", K.enter);
         await s.waitForFrame(
-          (f) => f.includes("No cached schedule offline") || f.includes("cached"),
+          (f) => f.includes("The schedule needs the internet"),
           "calendar offline state",
         );
 

@@ -146,5 +146,5 @@ it("keeps a YouTube video identity in the details header despite movie structure
     availability: null,
   });
   expect(sheet.header.metaLine).toContain("Video");
-  expect(sheet.header.metaLine).not.toContain("Movie");
+  expect(sheet.header.metaLine).not.toContain("Film");
 });

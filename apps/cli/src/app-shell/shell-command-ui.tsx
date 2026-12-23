@@ -163,7 +163,7 @@ function paletteTitleSummary(entry: LocalTitleEntry): string {
       : entry.mediaKind === "anime"
         ? "Anime"
         : entry.contentType === "movie"
-          ? "Movie"
+          ? "Film"
           : "Series";
   return `${kind} · ${entry.providerId ?? entry.source}`;
 }

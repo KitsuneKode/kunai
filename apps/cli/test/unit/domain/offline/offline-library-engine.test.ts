@@ -100,13 +100,13 @@ describe("OfflineLibraryEngine", () => {
 
     const group = shelf.groups[0];
     expect(group?.entries[0]?.presentation).toMatchObject({
-      kindLabel: "Movie",
+      kindLabel: "Film",
       position: { kind: "title" },
       positionLabel: null,
       itemNoun: "movie",
     });
-    expect(group?.nextPlayableEpisodeLabel).toBe("Movie");
-    expect(group?.actionSummary).toBe("Play Movie · inspect 1 movie");
+    expect(group?.nextPlayableEpisodeLabel).toBe("Film");
+    expect(group?.actionSummary).toBe("Play Film · inspect 1 movie");
     expect(JSON.stringify(shelf)).not.toContain("S01E01");
   });
 

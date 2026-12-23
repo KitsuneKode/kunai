@@ -42,7 +42,7 @@ const HISTORY_TYPE_FILTERS = ["all", "anime", "series", "movie", "youtube"] as c
 export type HistoryTypeFilter = (typeof HISTORY_TYPE_FILTERS)[number];
 
 export function historyTypeFilterLabels(): readonly string[] {
-  return ["All", "Anime", "Series", "Movies", "YouTube"];
+  return ["All", "Anime", "Series", "Films", "YouTube"];
 }
 
 export function historyTypeFilterIndex(filter: HistoryTypeFilter): number {

@@ -18,7 +18,7 @@ const RESET_SCOPE_LABELS: Record<Exclude<ProviderHealthResetScope, false>, strin
   "current-title-provider": "this show on the active provider",
   "anime-lane": "all anime providers",
   "series-lane": "all series providers",
-  all: "all providers and shows",
+  all: "every source and title",
 };
 
 export type ProviderHealthResetOption = {
@@ -41,12 +41,12 @@ function describeResetResult(
   if (clearedGlobal > 0) {
     parts.push(
       clearedGlobal === 1
-        ? "Cleared global provider failure memory"
+        ? "Forgot which sources failed"
         : `Cleared global failure memory for ${clearedGlobal} providers`,
     );
   }
   if (clearedTitle > 0) {
-    parts.push("Cleared per-show provider memory");
+    parts.push("Forgot source failures for titles");
   }
   if (clearedEndpoints > 0) {
     parts.push(
@@ -70,24 +70,24 @@ export function buildProviderHealthResetOptions(
     ? [
         {
           value: "anime-lane" as const,
-          label: "Reset all anime provider health",
-          detail: "Global failure memory for every anime provider (current mode)",
+          label: "Forget anime source failures",
+          detail: "Try every anime source again",
         },
         {
           value: "series-lane" as const,
-          label: "Reset all series provider health",
+          label: "Forget series and film source failures",
           detail: "Global failure memory for series and movie providers",
         },
       ]
     : [
         {
           value: "series-lane" as const,
-          label: "Reset all series provider health",
-          detail: "Global failure memory for every series/movie provider (current mode)",
+          label: "Forget series and film source failures",
+          detail: "Try every series and film source again",
         },
         {
           value: "anime-lane" as const,
-          label: "Reset all anime provider health",
+          label: "Forget anime source failures",
           detail: "Global failure memory for anime providers",
         },
       ];
@@ -96,27 +96,27 @@ export function buildProviderHealthResetOptions(
     {
       value: "current-provider" as const,
       label: `Forget failures for ${providerName}`,
-      detail: "Global memory — removes down/degraded status for the active provider",
+      detail: "Try this source again everywhere",
     },
     ...(title
       ? [
           {
             value: "current-title" as const,
-            label: `Forget all provider memory for ${title.name}`,
-            detail: "Per-show memory — clears failure suggestions for every provider on this title",
+            label: `Forget source failures for ${title.name}`,
+            detail: "Try every source again for this title",
           },
           {
             value: "current-title-provider" as const,
             label: `Forget ${providerName} on ${title.name}`,
-            detail: "Per-show memory — only this provider on the current title",
+            detail: "Try this source again for this title",
           },
         ]
       : []),
     ...laneOptions,
     {
       value: "all" as const,
-      label: "Forget all provider failure memory",
-      detail: "Global + per-show memory — use when multiple providers feel stuck",
+      label: "Forget every source failure",
+      detail: "Try every source again for everything",
     },
     { value: false, label: "Cancel" },
   ];

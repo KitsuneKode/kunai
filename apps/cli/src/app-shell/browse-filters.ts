@@ -277,8 +277,8 @@ function getOptionYear<T>(option: BrowseShellOption<T>): number | null {
 }
 
 function getLegacyPreviewType<T>(option: BrowseShellOption<T>): "movie" | "series" | undefined {
-  const type = option.previewMeta?.find((value) => value === "Movie" || value === "Series");
-  return type === "Movie" ? "movie" : type === "Series" ? "series" : undefined;
+  const type = option.previewMeta?.find((value) => value === "Film" || value === "Series");
+  return type === "Film" ? "movie" : type === "Series" ? "series" : undefined;
 }
 
 function parseOptionRating<T>(option: BrowseShellOption<T>): number | null {

@@ -94,7 +94,7 @@ describe("playback problem model", () => {
       recommendedAction: "settings",
       secondaryActions: ["diagnostics"],
     });
-    expect(problem.userMessage).toContain("Install yt-dlp");
+    expect(problem.userMessage).toContain("needs yt-dlp");
     expect(toErrorScenario(problem)).toBeUndefined();
   });
 
@@ -280,8 +280,8 @@ describe("playback problem model", () => {
     });
 
     expect(problem.cause).toBe("provider-access");
-    expect(problem.userMessage).toContain("regional blocking");
-    expect(problem.userMessage).toContain("metadata relay");
+    expect(problem.userMessage).toContain("your region");
+    expect(problem.userMessage).toContain("a relay you run yourself");
   });
 
   test("AllManga's own captcha failure earns the same relay hint", () => {
@@ -302,7 +302,7 @@ describe("playback problem model", () => {
     });
 
     expect(problem.cause).toBe("provider-access");
-    expect(problem.userMessage).toContain("metadata relay");
+    expect(problem.userMessage).toContain("a relay you run yourself");
   });
 
   test("a geo-blocked non-relay provider names the block without suggesting relay", () => {
@@ -319,8 +319,8 @@ describe("playback problem model", () => {
     });
 
     expect(problem.cause).toBe("provider-access");
-    expect(problem.userMessage).toContain("regional blocking");
-    expect(problem.userMessage).not.toContain("metadata relay");
+    expect(problem.userMessage).toContain("your region");
+    expect(problem.userMessage).not.toContain("a relay you run yourself");
   });
 
   test("an ordinary blocked failure carries no geo-block hint", () => {
@@ -329,7 +329,7 @@ describe("playback problem model", () => {
     });
 
     expect(problem.cause).toBe("provider-access");
-    expect(problem.userMessage).not.toContain("regional blocking");
+    expect(problem.userMessage).not.toContain("your region");
   });
 });
 

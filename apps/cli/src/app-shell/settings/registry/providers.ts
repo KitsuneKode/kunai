@@ -44,10 +44,10 @@ function providerToggleRows(
     label: `Enable ${stripCurrentLabel(option.label)}`,
     detail:
       kind === "series"
-        ? "Movies and series: off removes it from resolve and fallback"
+        ? "Series and films: off means Kunai never uses it"
         : kind === "anime"
-          ? "Anime: off removes it from resolve and fallback"
-          : "YouTube: off removes it from resolve and fallback",
+          ? "Anime: off means Kunai never uses it"
+          : "YouTube: off means Kunai never uses it",
     read: (config) => isProviderEnabled(config.disabledProviders, option.value),
     write: (config, value) => ({
       ...config,
@@ -63,21 +63,21 @@ export function providerSettingsRows(ctx: SettingsRegistryContext): SettingRowDe
       id: "section:sources",
       label: "Sources",
       tabLabel: "Sources",
-      detail: "Providers, fallback order, switches, relay, and YouTube metadata",
+      detail: "Where streams come from, and the order Kunai tries them",
     },
     {
       kind: "subheading",
       id: "subheading:providers",
-      label: "Providers",
-      detail: "Choose a default provider and order your automatic fallbacks",
+      label: "Sources",
+      detail: "The source to try first, and the ones after it",
     },
     {
       kind: "enum",
       id: "provider",
       effectTiming: "next-playback",
       configKeys: ["provider"],
-      label: "Movies and series provider",
-      detail: "Movies and series: used on new searches until you pick another provider",
+      label: "Series and films source",
+      detail: "Tried first for series and films",
       options: providerEnumOptions(ctx, "series"),
       presentation: "submenu",
       read: (config) => config.provider,
@@ -88,8 +88,8 @@ export function providerSettingsRows(ctx: SettingsRegistryContext): SettingRowDe
       id: "animeProvider",
       effectTiming: "next-playback",
       configKeys: ["animeProvider"],
-      label: "Anime provider",
-      detail: "Anime mode default: used on new anime searches until changed in-session",
+      label: "Anime source",
+      detail: "Tried first for anime",
       options: providerEnumOptions(ctx, "anime"),
       presentation: "submenu",
       read: (config) => config.animeProvider,
@@ -101,8 +101,8 @@ export function providerSettingsRows(ctx: SettingsRegistryContext): SettingRowDe
       effectTiming: "next-playback",
       configKeys: ["youtubeProvider"],
       gate: { predicate: () => ctx.youtubeProviderOptions.length > 1 },
-      label: "YouTube provider",
-      detail: "YouTube mode default: used on new YouTube searches until changed in-session",
+      label: "YouTube source",
+      detail: "Tried first for YouTube",
       options: providerEnumOptions(ctx, "youtube"),
       presentation: "submenu",
       read: (config) => config.youtubeProvider,
@@ -114,7 +114,7 @@ export function providerSettingsRows(ctx: SettingsRegistryContext): SettingRowDe
       effectTiming: "next-playback",
       configKeys: ["provider", "providerPriority"],
       label: configLabel("providerPriority"),
-      detail: "Try order for movies and series — first entry is default, rest are fallbacks",
+      detail: "The order Kunai tries sources for series and films",
       resolveOrder: resolveSeriesProviderOrder,
       applyOrder: applySeriesProviderOrder,
       providerOptions: (orderCtx) => orderCtx.seriesProviderOptions,
@@ -125,8 +125,7 @@ export function providerSettingsRows(ctx: SettingsRegistryContext): SettingRowDe
       effectTiming: "next-playback",
       configKeys: ["animeProvider", "animeProviderPriority"],
       label: configLabel("animeProviderPriority"),
-      detail:
-        "Your configured anime fallback order; the provider picker offers every available provider",
+      detail: "The order Kunai tries sources for anime",
       resolveOrder: resolveAnimeProviderOrder,
       applyOrder: applyAnimeProviderOrder,
       providerOptions: (orderCtx) => orderCtx.animeProviderOptions,
@@ -138,7 +137,7 @@ export function providerSettingsRows(ctx: SettingsRegistryContext): SettingRowDe
       configKeys: ["youtubeProvider", "youtubeProviderPriority"],
       gate: { predicate: () => ctx.youtubeProviderOptions.length > 1 },
       label: configLabel("youtubeProviderPriority"),
-      detail: "Try order for YouTube — first entry is default, rest are fallbacks",
+      detail: "The order Kunai tries sources for YouTube",
       resolveOrder: resolveYoutubeProviderOrder,
       applyOrder: applyYoutubeProviderOrder,
       providerOptions: (orderCtx) => orderCtx.youtubeProviderOptions,
@@ -146,8 +145,8 @@ export function providerSettingsRows(ctx: SettingsRegistryContext): SettingRowDe
     {
       kind: "subheading",
       id: "subheading:provider-toggles",
-      label: "Provider switches",
-      detail: "Off providers stay off; enable a provider to restore an empty lane",
+      label: "Turn sources on and off",
+      detail: "If nothing plays, turn a source back on here",
       configKeys: ["disabledProviders"],
     },
     ...providerToggleRows(ctx, "series"),

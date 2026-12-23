@@ -34,6 +34,8 @@ function optionSearchText<T>(option: BrowseShellOption<T>): string {
     if (fact.detail) facts.push(fact.detail);
   }
   return [
+    // The row says "Film"; people also type "movie" to narrow to films.
+    option.previewMeta?.includes("Film") ? "movie" : undefined,
     option.label,
     option.detail,
     option.previewTitle,

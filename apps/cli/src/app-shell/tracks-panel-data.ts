@@ -145,7 +145,7 @@ export async function buildTracksPanelData(
           title: "Source",
           selectable: false,
           emptyReason:
-            "Use player controls for downloaded audio and subtitles. Open the title online to change providers or sources.",
+            "Change audio and subtitles in the player. Stream the title to change its source.",
           rows: [
             {
               section: "source",
@@ -165,7 +165,7 @@ export async function buildTracksPanelData(
             ...group,
             selectable: false,
             emptyReason:
-              "Use player controls for downloaded audio and subtitles. Open the title online to change providers or sources.",
+              "Change audio and subtitles in the player. Stream the title to change its source.",
             rows: group.rows.map((row) => ({
               ...row,
               enabled: false,

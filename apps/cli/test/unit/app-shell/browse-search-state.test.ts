@@ -48,7 +48,7 @@ describe("filterBrowseOptionsByResultFilter", () => {
   test("filters in-memory options without changing submitted query", () => {
     const options: BrowseShellOption<string>[] = [
       { value: "a", label: "Arcane", previewTitle: "Arcane", previewMeta: ["Series"] },
-      { value: "b", label: "Dune", previewTitle: "Dune", previewMeta: ["Movie"] },
+      { value: "b", label: "Dune", previewTitle: "Dune", previewMeta: ["Film"] },
     ];
     expect(filterOptions(options, "movie").map((option) => option.label)).toEqual(["Dune"]);
     expect(filterOptions(options, "").length).toBe(2);

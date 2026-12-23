@@ -71,7 +71,7 @@ export function downloadQueueStatusLabel(status: DownloadJobRecord["status"]): s
   if (status === "completed-with-notes") return plain ? "[playable]" : "✓ playable";
   if (status === "repairable") return plain ? "[repairable]" : "◇ repairable";
   if (status === "failed") return plain ? "[failed]" : "✗ failed";
-  return plain ? "[aborted]" : "— aborted";
+  return plain ? "[aborted]" : "aborted";
 }
 
 function queueStatePresentation(job: DownloadJobRecord): { label: string; color: string } {
@@ -429,15 +429,15 @@ export function DownloadManagerContent({
         if (repairableCount === 0) return;
         setRepairSweepRunning(true);
         setRepairSweepStatus(
-          `Repairing ${repairableCount} sidecar${repairableCount === 1 ? "" : "s"}...`,
+          `Repairing ${repairableCount} download${repairableCount === 1 ? "" : "s"}…`,
         );
         void container.downloadService
           .repairRepairableSidecars()
           .then((summary) => {
             setRepairSweepStatus(
               summary.checked === 0
-                ? "No repairable sidecars found"
-                : `Repair sweep: ${summary.repaired} repaired, ${summary.stillRepairable} still pending, ${summary.failed} failed`,
+                ? "Nothing to repair"
+                : `${summary.repaired} repaired, ${summary.stillRepairable} still pending, ${summary.failed} failed`,
             );
             refresh();
             return undefined;
@@ -670,8 +670,7 @@ export function DownloadManagerContent({
           model={{
             kind: "empty",
             title: "No downloads queued",
-            detail:
-              "Use /download from a selected title or playback. Kunai confirms the profile before resolving provider streams.",
+            detail: "Open a title and choose Download, or type /download while watching.",
           }}
         />
       ) : (
@@ -704,13 +703,13 @@ export function DownloadManagerContent({
             selected.status === "running"
               ? "x to abort"
               : selected.status === "repairable"
-                ? "r repair sidecars  ·  x delete files  ·  X remove record"
+                ? "r repair subtitles and poster  ·  x delete files  ·  X remove from list"
                 : selected.status === "failed" || selected.status === "aborted"
                   ? offlineMode.active
-                    ? "waiting for connection  ·  x remove record"
-                    : "r to retry  ·  x remove record"
+                    ? "waiting for connection  ·  x remove from list"
+                    : "r to retry  ·  x remove from list"
                   : selected.status === "completed" || selected.status === "completed-with-notes"
-                    ? "enter play local file  ·  x delete files  ·  X remove record"
+                    ? "enter play local file  ·  x delete files  ·  X remove from list"
                     : selected.status === "queued"
                       ? "x to remove from queue"
                       : null;

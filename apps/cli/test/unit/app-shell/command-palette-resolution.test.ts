@@ -8,8 +8,8 @@ function cmd(id: string, aliases: readonly string[], description: string): Resol
 }
 
 const COMMANDS = [
-  cmd("continue", ["c", "continue"], "Open unfinished and recent watch progress"),
-  cmd("calendar", ["calendar", "schedule"], "Anime and series release schedule"),
+  cmd("continue", ["c", "continue"], "Pick up something you started"),
+  cmd("calendar", ["calendar", "schedule"], "New episodes, day by day"),
   cmd("recommendation", ["recommendation", "recommend"], "Personalized recommendations"),
 ];
 
@@ -18,7 +18,7 @@ test("a command prefix narrows the palette instead of matching incidental descri
     cmd("filters", ["filters", "filter"], "Filter search results"),
     cmd("notifications", ["notifications"], "Review actionable app notices"),
     cmd("settings", ["settings"], "Configure playback and profile settings"),
-    cmd("continue", ["continue"], "Open unfinished and recent watch progress"),
+    cmd("continue", ["continue"], "Pick up something you started"),
   ];
   expect(buildCommandPickerModel("fi", commands, 0).options.map((row) => row.value)).toEqual([
     "filters",
@@ -111,7 +111,7 @@ test("a hyphenated command id matches the palette query", () => {
       id: "image-pane",
       label: "Image Pane",
       aliases: ["image", "preview", "poster"],
-      description: "Toggle the image and details companion pane",
+      description: "Show or hide the poster and details",
       enabled: true,
     } as unknown as ResolvedAppCommand,
   ];

@@ -103,7 +103,7 @@ export async function resolveTracksPanelPick(
   ) {
     container.stateManager.dispatch({
       type: "SET_PLAYBACK_FEEDBACK",
-      note: "Use player controls for downloaded tracks. Open the title online to change providers or sources.",
+      note: "Change audio and subtitles in the player. Stream the title to change its source.",
     });
     return { kind: "noop" };
   }
@@ -322,8 +322,7 @@ async function resolveSubtitleTrackPick(
     return {
       kind: "stale-pick",
       section: "subtitle",
-      reason:
-        "That subtitle is no longer available — the subtitle list changed. Pick again from the refreshed list.",
+      reason: "That subtitle is gone. The list has changed, so pick again.",
     };
   }
 
@@ -333,8 +332,7 @@ async function resolveSubtitleTrackPick(
       return {
         kind: "stale-pick",
         section: "subtitle",
-        reason:
-          "That subtitle is no longer available — the subtitle list changed. Pick again from the refreshed list.",
+        reason: "That subtitle is gone. The list has changed, so pick again.",
       };
     }
     return {
@@ -415,7 +413,7 @@ export function matchTrackSelectionAgainstInventory(
     Array.isArray(inventory.streams) &&
     !inventory.streams.some((candidate) => candidate.id === selection.streamId)
   ) {
-    return "That stream is no longer available — the source list changed. Pick again from the refreshed list.";
+    return "That stream is gone. The list has changed, so pick again.";
   }
   if (
     selection.sourceId &&
@@ -429,7 +427,7 @@ export function matchTrackSelectionAgainstInventory(
       inventory.sources.some((candidate) => candidate.id === selection.sourceId)
     )
   ) {
-    return "That source is no longer available — the source list changed. Pick again from the refreshed list.";
+    return "That source is gone. The list has changed, so pick again.";
   }
   return null;
 }

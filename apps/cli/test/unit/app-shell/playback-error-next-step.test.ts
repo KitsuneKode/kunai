@@ -111,7 +111,7 @@ describe("the panel puts the next step between the cause and the evidence", () =
         ],
       },
       waterfall: {
-        title: "Provider attempts",
+        title: "What Kunai tried",
         truncated: false,
         rows: [{ label: "hianime", detail: "blocked", status: "failed" }],
       },
@@ -124,7 +124,7 @@ describe("the panel puts the next step between the cause and the evidence", () =
       "To fix it for good, install curl-impersonate:",
       "sudo pacman -S curl-impersonate",
       "",
-      "Provider attempts",
+      "What Kunai tried",
       "x hianime  blocked",
     ]);
   });

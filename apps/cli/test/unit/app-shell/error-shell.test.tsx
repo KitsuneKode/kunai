@@ -11,7 +11,7 @@ const props = {
   message: "An unknown error occurred",
   scenario: { kind: "provider-timeout", providerName: "allmanga", elapsedSec: 12 } as const,
   waterfall: {
-    title: "Source attempts",
+    title: "What Kunai tried",
     truncated: false,
     rows: [
       { label: "search", detail: "0.4s", status: "succeeded" as const },
@@ -27,7 +27,7 @@ describe("ErrorShell", () => {
     const frame = captureFrame(<ErrorShell {...props} />, { columns: CAPTURE_WIDTHS.medium });
     expect(frame).toContain("Playback failed");
     expect(frame).toContain("allmanga did not answer in 12 s.");
-    expect(frame).toContain("Source attempts");
+    expect(frame).toContain("What Kunai tried");
     expect(frame).toContain("resolve");
     expect(frame).toContain("r try again");
   });

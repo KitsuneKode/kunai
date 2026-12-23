@@ -168,7 +168,7 @@ test("parseArgs supports developer debug session mode", () => {
  * This test previously asserted `args.quick === true`. `--quick` is not a
  * layout flag — `bootstrap-intent` reads it as "auto-pick result #1" — so zen
  * silently skipped the result list and played the top hit, while both `--help`
- * ("Zen mode (bare, ani-cli-style)") and `docs/users/cli-reference.mdx`
+ * ("Almost nothing on screen, like ani-cli") and `docs/users/cli-reference.mdx`
  * describe zen as layout and list only `--jump`/`--quick` as auto-playing.
  *
  * Zen now sets chrome only. `--zen --quick` still composes for anyone who
@@ -347,8 +347,8 @@ test("parseArgs rejects a mistyped subcommand as a usage error", () => {
   // `runCli` only dispatches maintenance commands in argv[0]; a near-miss in
   // the query slot must name the command the caller probably meant instead
   // of becoming a network search.
-  expect(() => parseArgs(["doctro"])).toThrow(/did you mean "kunai doctor"/);
-  expect(() => parseArgs(["upgarde"])).toThrow(/did you mean "kunai upgrade"/);
+  expect(() => parseArgs(["doctro"])).toThrow(/Did you mean "kunai doctor"/);
+  expect(() => parseArgs(["upgarde"])).toThrow(/Did you mean "kunai upgrade"/);
 });
 
 test("parseArgs rejects a subcommand buried behind flags", () => {

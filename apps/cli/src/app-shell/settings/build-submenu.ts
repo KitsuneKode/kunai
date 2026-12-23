@@ -59,14 +59,17 @@ export function buildSettingsSubmenuView(
     const options = def.providerOptions(ctx);
     return {
       title: def.label,
-      subtitle: "Your fallback order · first provider is the default",
+      subtitle: "Kunai tries these from the top",
       choices: order.map((providerId, index) => {
         const option = options.find((entry) => entry.value === providerId);
         const name = option ? stripCurrentLabel(option.label) : providerId;
         return {
           value: providerId,
           label: `${index + 1}. ${name}`,
-          detail: index === 0 ? "Default — tried first" : `Fallback #${index}`,
+          detail:
+            index === 0
+              ? "Tried first"
+              : `Tried ${index === 1 ? "second" : `after ${index} others`}`,
         };
       }),
     };

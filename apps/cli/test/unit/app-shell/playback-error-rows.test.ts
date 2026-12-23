@@ -59,7 +59,7 @@ describe("buildErrorRows", () => {
     const rows = buildErrorRows({
       ...base,
       waterfall: {
-        title: "Source attempts",
+        title: "What Kunai tried",
         truncated: false,
         rows: [
           { label: "search", detail: "0.4s", status: "succeeded" },
@@ -69,7 +69,7 @@ describe("buildErrorRows", () => {
       },
     });
     const lines = rows.map(rowText);
-    expect(lines).toContain("Source attempts");
+    expect(lines).toContain("What Kunai tried");
     expect(lines).toContain("✓ search  0.4s");
     expect(lines).toContain("x resolve  timed out");
     expect(lines).toContain("· play");
@@ -84,12 +84,12 @@ describe("buildErrorRows", () => {
     const lines = linesOf({
       ...base,
       waterfall: {
-        title: "Provider attempts",
+        title: "What Kunai tried",
         truncated: true,
         rows: [{ label: "search", detail: null, status: "failed" }],
       },
     });
-    expect(lines).toContain("Provider attempts, more in /diagnostics");
+    expect(lines).toContain("What Kunai tried, more in /diagnostics");
   });
 
   test("appends the debug excerpt when present, and omits it otherwise", () => {
@@ -131,7 +131,7 @@ describe("buildErrorRows", () => {
       ...base,
       scenario: { kind: "provider-timeout", providerName: "allmanga", elapsedSec: 12 },
       waterfall: {
-        title: "Source attempts",
+        title: "What Kunai tried",
         truncated: false,
         rows: [{ label: "search", detail: "0.4s", status: "succeeded" }],
       },
@@ -169,7 +169,7 @@ describe("buildErrorRows", () => {
     const rows = buildErrorRows({
       ...base,
       waterfall: {
-        title: "Source attempts",
+        title: "What Kunai tried",
         truncated: false,
         rows: [
           {
@@ -200,7 +200,7 @@ describe("buildErrorRows", () => {
     const rows = buildErrorRows({
       ...base,
       waterfall: {
-        title: "Source attempts",
+        title: "What Kunai tried",
         truncated: false,
         rows: [
           { label: `s${"o".repeat(200)}urce`, detail: `d${"e".repeat(200)}tail`, status: "failed" },

@@ -25,7 +25,7 @@ test("toBrowseResultOption labels YouTube videos by content shape, not transport
   const detail = option.detail ?? "";
 
   expect(detail.startsWith("Video")).toBe(true);
-  expect(detail.startsWith("Movie")).toBe(false);
+  expect(detail.startsWith("Film")).toBe(false);
   expect(option.previewMeta).toContain("Video");
   expect(option.previewMeta).toContain("Rick Astley");
   expect(option.previewImageUrl).toBe("https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg");
@@ -46,7 +46,7 @@ test("toBrowseResultOption labels AniList films as Anime even without isAnime", 
 
   const option = toBrowseResultOption(result);
   expect(option.detail?.startsWith("Anime")).toBe(true);
-  expect(option.detail?.startsWith("Movie")).toBe(false);
+  expect(option.detail?.startsWith("Film")).toBe(false);
   expect(option.previewMeta).toContain("Anime");
   expect(option.previewMeta?.some((item) => /episodes/i.test(item))).toBe(false);
 });

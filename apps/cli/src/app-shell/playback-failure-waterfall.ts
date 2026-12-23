@@ -37,7 +37,7 @@ export function buildPlaybackFailureWaterfall({
   if (!rows.length) return null;
 
   return {
-    title: sourceRows.length > 0 ? "Source attempts" : "Provider attempts",
+    title: sourceRows.length > 0 ? "What Kunai tried" : "What Kunai tried",
     rows: rows.slice(0, rowBudget),
     truncated: rows.length > rowBudget || event.context.truncated === true,
   };

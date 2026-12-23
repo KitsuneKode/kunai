@@ -45,7 +45,7 @@ export async function openProviderPicker({
 }): Promise<string | null> {
   return chooseFromListShell({
     title: "Choose provider",
-    subtitle: `Current provider ${currentProvider}`,
+    subtitle: `Using ${currentProvider}`,
     actionContext,
     options: providerOptionsForListShell(
       buildProviderPickerOptions({ providers, currentProvider, ...sources }),
@@ -247,8 +247,8 @@ export async function openThemePicker(
   const picked = await chooseFromListShell<string>({
     title: "Theme",
     subtitle: envTheme
-      ? `KUNAI_THEME=${envTheme} overrides on launch — a pick still applies now`
-      : "Applies instantly — saved for next launch",
+      ? `KUNAI_THEME=${envTheme} wins next time you start Kunai`
+      : "Changes straight away",
     actionContext,
     options: listThemes().map((theme) => ({
       value: theme.name,

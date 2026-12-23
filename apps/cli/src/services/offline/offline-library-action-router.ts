@@ -54,7 +54,7 @@ export function describeOfflineRepairOutcome(input: {
     );
   }
   if (parts.length === 0) {
-    return `Nothing to repair — all ${input.inspected} local ${
+    return `Nothing to repair: all ${input.inspected} local ${
       input.inspected === 1 ? "item is" : "items are"
     } complete.`;
   }
@@ -195,7 +195,7 @@ export async function routeOfflineLibraryGroupAction(
         {
           value: { mode: "keep-last-watched", count: 1 },
           label: "Keep latest watched episode",
-          detail: "Keep one watched local fallback and suggest older watched files",
+          detail: "Keep the last one you watched and offer to delete older ones",
         },
         {
           value: { mode: "cleanup-watched", graceDays: container.config.autoCleanupGraceDays },

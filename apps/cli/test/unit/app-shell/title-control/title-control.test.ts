@@ -129,7 +129,7 @@ describe("buildTitleControlActions", () => {
     const actions = buildTitleControlActions(baseCtx({ providerCount: 1 }));
     const provider = actions.find((action) => action.id === "switch-provider");
     expect(provider?.enabled).toBe(false);
-    expect(provider?.reason).toContain("one provider");
+    expect(provider?.reason).toContain("one source");
   });
 });
 
@@ -150,7 +150,7 @@ describe("buildTitleControlMenuModel", () => {
     expect(providers?.disclosed).toBe(false);
 
     const collapsed = titleControlMenuOptions(model, new Set());
-    expect(collapsed.some((option) => option.label.startsWith("▸ Providers & data"))).toBe(true);
+    expect(collapsed.some((option) => option.label.startsWith("▸ Sources & data"))).toBe(true);
     expect(collapsed.some((option) => option.value === "next")).toBe(true);
 
     const expanded = titleControlMenuOptions(

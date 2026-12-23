@@ -72,7 +72,7 @@ describe("loading shell runtime policy", () => {
     ).toEqual({
       message: "Preparing playback…",
       tone: "info",
-      footerTask: "Starting playback  ·  ⇧F fallback · q / Esc cancel",
+      footerTask: "Starting playback  ·  ⇧F next source · q / Esc cancel",
     });
 
     // A structured problem takes priority over elapsed-based degradation.
@@ -94,7 +94,7 @@ describe("loading shell runtime policy", () => {
     ).toEqual({
       message: "Slow source",
       tone: "warning",
-      footerTask: "Starting playback  ·  ⇧F fallback · q / Esc cancel",
+      footerTask: "Starting playback  ·  ⇧F next source · q / Esc cancel",
     });
 
     // With only prose and no structured problem, the message is shown verbatim
@@ -109,7 +109,7 @@ describe("loading shell runtime policy", () => {
     ).toEqual({
       message: "Issue: vidking: CDN request timed out",
       tone: "warning",
-      footerTask: "Starting playback  ·  ⇧F fallback · q / Esc cancel",
+      footerTask: "Starting playback  ·  ⇧F next source · q / Esc cancel",
     });
 
     // Without latestIssue, elapsed >= 20 triggers degradation hint
@@ -121,7 +121,7 @@ describe("loading shell runtime policy", () => {
     ).toEqual({
       message: "Slow source. Still trying.",
       tone: "warning",
-      footerTask: "Slow source  ·  o source · ⇧F fallback · Esc cancel · d diagnostics",
+      footerTask: "Slow source  ·  o source · ⇧F next source · Esc cancel · d diagnostics",
     });
   });
 
@@ -147,13 +147,11 @@ describe("loading shell runtime policy", () => {
   });
 
   test("loading copy does not promote provider retry progress into an issue", () => {
-    expect(
-      normalizeLoadingIssue("Recoverable provider failures retry before fallback."),
-    ).toBeNull();
+    expect(normalizeLoadingIssue("Kunai retries here before it changes source.")).toBeNull();
     expect(
       getProviderResolveWaitPresentation({
         elapsedSeconds: 4,
-        latestIssue: "Recoverable provider failures retry before fallback.",
+        latestIssue: "Kunai retries here before it changes source.",
         stageDetail: "Resolving via AllManga",
       }).message,
     ).toBe("Resolving via AllManga");

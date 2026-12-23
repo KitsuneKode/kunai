@@ -107,8 +107,8 @@ export function resolveProviderPickerStatus(
         degraded ? "degraded" : "failing",
         [
           degraded
-            ? `degraded · ${streak ?? "most recent resolves failed"}, last ${age}`
-            : `last resolve failed ${age}`,
+            ? `degraded · ${streak ?? "mostly failing"}, last ${age}`
+            : `last try failed ${age}`,
           "still used in auto-fallback",
           quarantined,
           claim,
@@ -124,7 +124,7 @@ export function resolveProviderPickerStatus(
         "failing",
         [
           `${onTitle}${errorClass ? ` (${errorClass})` : ""}`,
-          `healthy elsewhere, last resolve ${age}`,
+          `works elsewhere, last tried ${age}`,
           quarantined,
         ],
         errorClass ? `${errorClass} on this title` : "failed on this title",
@@ -134,18 +134,18 @@ export function resolveProviderPickerStatus(
       const ms = health.stored?.medianResolveMs;
       const speed =
         ms && Number.isFinite(ms) && ms > 0
-          ? `median resolve ${ms < 1000 ? ms + " ms" : (ms / 1000).toFixed(1) + " s"}`
+          ? `usually ready in ${ms < 1000 ? ms + " ms" : (ms / 1000).toFixed(1) + " s"}`
           : null;
       return state(
         "success",
         `healthy · ${age}`,
         "healthy",
-        ["healthy", `last resolve succeeded ${age}`, speed, quarantined],
+        ["healthy", `last worked ${age}`, speed, quarantined],
         join([quarantined, speed]) || null,
       );
     }
     // An aged-out streak falls through to the aged evidence copy below: the
-    // last recorded outcome was a failure, so "last resolve succeeded" would
+    // last recorded outcome was a failure, so "last worked" would
     // be a lie — but the stain is too old to keep warning about either.
   }
 
@@ -170,7 +170,7 @@ export function resolveProviderPickerStatus(
       "warning",
       onTitle ? "failing on this title" : (quarantined ?? ""),
       onTitle ? "failing" : "quarantined",
-      [onTitle, quarantined, agedOut ?? "no successful resolve recorded"],
+      [onTitle, quarantined, agedOut ?? "never worked here yet"],
       onTitle ? quarantined : null,
     );
   }
@@ -180,7 +180,7 @@ export function resolveProviderPickerStatus(
     "not checked",
     agedOut
       ? [agedOut, "that failure has aged out, so it will be tried again"]
-      : ["not checked yet", "no resolve recorded on this device"],
+      : ["not checked yet", "never used on this computer"],
   );
 }
 

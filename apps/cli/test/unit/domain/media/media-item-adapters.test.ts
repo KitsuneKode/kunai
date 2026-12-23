@@ -57,7 +57,7 @@ test("search results convert to media identity for shared action policy", () => 
   expect(
     mediaItemFromSearchResult({
       id: "tmdb:2",
-      title: "Movie",
+      title: "Film",
       type: "movie",
       year: "2026",
       overview: "",
@@ -66,7 +66,7 @@ test("search results convert to media identity for shared action policy", () => 
   ).toMatchObject({
     mediaKind: "movie",
     titleId: "tmdb:2",
-    title: "Movie",
+    title: "Film",
   });
 });
 

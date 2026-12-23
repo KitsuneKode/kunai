@@ -52,7 +52,7 @@ test("a bounded window follows the last selection and accounts for every rendere
       id: String(i),
       title: `Dune chapter ${i + 1}`,
       source: "catalog" as const,
-      meta: "2026 · Movie",
+      meta: "2026 · Film",
       value: i,
     })),
   });

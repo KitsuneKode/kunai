@@ -201,7 +201,7 @@ describe("buildDoctorReport", () => {
             {
               id: "mpv-missing",
               severity: "degraded",
-              message: "mpv not found — required for playback (shell still available).",
+              message: "mpv not found. You can look around, but nothing will play.",
               install: { arch: "sudo pacman -S mpv" },
               remediation: ["Arch    sudo pacman -S mpv"],
             },
@@ -288,7 +288,7 @@ describe("buildDoctorReport", () => {
             {
               id: "mpv-missing",
               severity: "degraded",
-              message: "mpv not found — required for playback (shell still available).",
+              message: "mpv not found. You can look around, but nothing will play.",
               install: MPV_INSTALL,
               remediation: [...buildRemediationLines(MPV_INSTALL)],
             },
@@ -343,7 +343,7 @@ describe("buildDoctorReport", () => {
         }),
     });
     expect(formatDoctorReportText(missing)).toContain(
-      "mpv-hwdec=mpv-default · passes no --hwdec flag · probe: skipped — mpv not found",
+      "mpv-hwdec=mpv-default · passes no --hwdec flag · probe: skipped, mpv not found",
     );
   });
 

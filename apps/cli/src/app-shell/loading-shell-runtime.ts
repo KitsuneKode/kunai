@@ -40,8 +40,8 @@ export function shouldShowStallRecoveryPrompt(input: {
 }
 
 export function stallRecoveryPromptDetail(input: { canOpenDiagnostics: boolean }): string {
-  const base = "No fallback available. Press Ctrl+C to exit, or wait.";
-  return input.canOpenDiagnostics ? `${base} Diagnostics may help: try \`/diagnostics\`.` : base;
+  const base = "No other source to try. Wait, or press Ctrl+C to quit.";
+  return input.canOpenDiagnostics ? `${base} /diagnostics shows why.` : base;
 }
 
 export function getLoadingShellTimerPolicy(input: {
@@ -80,7 +80,7 @@ export function getProviderResolveWaitPresentation(input: {
   readonly stageDetail?: string;
   readonly dominantPhaseLabel?: string;
 }): ProviderResolveWaitPresentation {
-  const fallbackHint = input.fallbackAvailable ? "⇧F fallback · " : "";
+  const fallbackHint = input.fallbackAvailable ? "⇧F next source · " : "";
   const issue = normalizeLoadingIssue(input.latestIssue);
 
   // Classify from structured state only. `latestIssue` is advisory copy and is
@@ -155,9 +155,7 @@ export function normalizeLoadingIssue(issue: string | null | undefined): string 
     /^\d+\s+late subtitle tracks? attached$/.test(normalized) ||
     normalized === "primary subtitle is ready" ||
     normalized === "primary subtitle attached" ||
-    normalized === "recoverable provider failures retry before fallback." ||
-    normalized.includes("retry before fallback") ||
-    normalized.includes("retrying before fallback") ||
+    normalized.includes("before it changes source") ||
     (normalized.includes("trying ") && normalized.includes(" fallback")) ||
     /track switched in mpv/i.test(normalized) ||
     /skipped automatically/i.test(normalized) ||

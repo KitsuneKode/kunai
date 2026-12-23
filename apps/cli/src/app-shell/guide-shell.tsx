@@ -138,7 +138,7 @@ export function GuideShell({
         <Text color={palette.dim}>
           {plain
             ? "Enter runs the selected command; ? shows keybindings"
-            : "Enter runs it — rows marked → live on another screen · ? shows keybindings"}
+            : "Enter runs it · rows marked → need another screen · ? shows the keys"}
         </Text>
         {statusNote ? <Text color={palette.accent}>{statusNote}</Text> : null}
         <Box flexDirection="column" marginTop={1}>

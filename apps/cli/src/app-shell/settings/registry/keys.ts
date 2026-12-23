@@ -9,7 +9,7 @@ export function keySettingsRows(_ctx: SettingsRegistryContext): SettingRowDef[] 
       kind: "subheading",
       id: "subheading:keys",
       label: "Your API keys",
-      detail: "Optional — free, personal keys that make catalogs faster and independent of Kunai",
+      detail: "Optional. Free keys of your own make search faster",
     },
     {
       kind: "text",
@@ -18,7 +18,7 @@ export function keySettingsRows(_ctx: SettingsRegistryContext): SettingRowDef[] 
       configKeys: ["tmdbApiKey"],
       label: "TMDB key",
       detail:
-        "Free at themoviedb.org/settings/api — paste the API Key or the API Read Access Token. Search, trending and episode lists then go to TMDB directly.",
+        "Free at themoviedb.org/settings/api. Paste the API Key or the API Read Access Token. Search, trending and episode lists then go to TMDB directly.",
       placeholder: "Paste your TMDB API key or read access token, then press Enter",
       sensitive: true,
       envOverride: "KUNAI_TMDB_API_KEY",

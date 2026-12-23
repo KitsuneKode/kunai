@@ -7,7 +7,7 @@ import {
 } from "@/domain/provider-lane-contract";
 import { streamRequestToResolveInput } from "@/services/providers/stream-request-adapter";
 
-test("classifies YouTube identities as the YouTube provider lane", () => {
+test("classifies YouTube identities as the YouTube source lane", () => {
   expect(
     resolveTitleProviderLane({
       id: "youtube:dQw4w9WgXcQ",

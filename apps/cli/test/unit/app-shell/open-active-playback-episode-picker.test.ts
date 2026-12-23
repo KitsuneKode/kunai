@@ -172,7 +172,7 @@ describe("openActivePlaybackEpisodePicker", () => {
     });
 
     expect(stateManager.getState().playbackNote).toBe(
-      "Could not load seasons — check the connection and retry",
+      "Could not load the seasons. Check your connection and try again",
     );
   });
 

@@ -65,9 +65,7 @@ describe("track pick restart policy", () => {
       expect(result.startIntent).toBeNull();
       expect(result.requiresFreshResolve).toBe(false);
       expect(result.notice).toBe(
-        applied
-          ? "Subtitles: French"
-          : "Couldn't switch subtitles — the player rejected the track.",
+        applied ? "Subtitles: French" : "Couldn't switch subtitles: mpv refused the file.",
       );
       expect(calls).toEqual([]);
     },

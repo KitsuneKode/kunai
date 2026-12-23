@@ -103,7 +103,7 @@ describe("buildDownloadManagerRailModel", () => {
       "none",
     );
 
-    expect(model?.subtitle).toBe("Movie");
+    expect(model?.subtitle).toBe("Film");
     expect(JSON.stringify(model)).not.toContain("S01E01");
   });
 

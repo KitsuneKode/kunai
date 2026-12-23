@@ -100,7 +100,7 @@ test("startupCandidate skips a finished newest title and continues the unfinishe
   });
   // Watched to the end afterwards: the newest title, with nothing left to play.
   repo.upsertProgress({
-    title: { id: "tmdb:movie", kind: "movie", title: "Movie" },
+    title: { id: "tmdb:movie", kind: "movie", title: "Film" },
     positionSeconds: 7000,
     durationSeconds: 7000,
     completed: true,
@@ -119,7 +119,7 @@ test("startupCandidate skips a finished newest title and continues the unfinishe
 test("startupCandidate returns nothing when no recent title has anything to play", () => {
   const repo = makeRepo();
   repo.upsertProgress({
-    title: { id: "tmdb:movie", kind: "movie", title: "Movie" },
+    title: { id: "tmdb:movie", kind: "movie", title: "Film" },
     positionSeconds: 7000,
     durationSeconds: 7000,
     completed: true,

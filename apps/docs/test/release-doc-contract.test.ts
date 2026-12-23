@@ -106,7 +106,7 @@ describe("0.3.0 public truth contract", () => {
     expect(joined).toMatch(
       /do not need Bun|no Bun|without Bun|Bun runtime embedded|embed(?:s|ded)? Bun/i,
     );
-    expect(gettingStarted).toMatch(/npm global installs need \*\*Node\*\*/i);
+    expect(gettingStarted).toMatch(/npm install -g[\s\S]{0,60}needs \*\*Node\*\*/i);
     expect(cliReadme).toMatch(/Node launcher|does not need Bun|do not need Bun/i);
     expect(installDoc).toMatch(/bun install -g/i);
   });

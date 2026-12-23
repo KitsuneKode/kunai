@@ -30,7 +30,7 @@ export type GuideSection = {
 export const GUIDE_SECTIONS: readonly GuideSection[] = [
   {
     title: "Find something to watch",
-    blurb: "Search is the front door — these are the other ways in.",
+    blurb: "Search is the quickest. These are the other ways.",
     entries: [
       { command: "search" },
       { command: "trending" },
@@ -42,7 +42,7 @@ export const GUIDE_SECTIONS: readonly GuideSection[] = [
   },
   {
     title: "Pick up where you left off",
-    blurb: "Progress, queues, and the things you saved for later.",
+    blurb: "What you started, queued, saved or downloaded.",
     entries: [
       { command: "continue" },
       { command: "history" },
@@ -55,7 +55,7 @@ export const GUIDE_SECTIONS: readonly GuideSection[] = [
   },
   {
     title: "While it's playing",
-    blurb: "These live on the player and post-play screens.",
+    blurb: "These work while a video plays and just after it ends.",
     entries: [
       { command: "next" },
       { command: "previous" },
@@ -73,7 +73,7 @@ export const GUIDE_SECTIONS: readonly GuideSection[] = [
   },
   {
     title: "Keep track of it",
-    blurb: "Mark, save, and share — history fills itself in either way.",
+    blurb: "Kunai fills in your history on its own.",
     entries: [
       { command: "mark-watched" },
       { command: "mark-season-watched" },
@@ -87,7 +87,7 @@ export const GUIDE_SECTIONS: readonly GuideSection[] = [
   },
   {
     title: "Make it yours",
-    blurb: "Providers, panes, the fox — the settings that change how it feels.",
+    blurb: "Sources, colors, and the fox.",
     entries: [
       { command: "settings" },
       { command: "providers" },
@@ -201,7 +201,7 @@ export const GUIDE_SURFACE_TAGS = {
 
 /** Feedback note for Enter on a row whose command lives on another screen. */
 export const GUIDE_SURFACE_NOTE = {
-  search: "lives on the search screen — Esc back, then try it",
+  search: "works on the search screen: press Esc, then try it",
   playing: "runs while something is playing",
   "post-play": "runs on the post-play screen",
 } as const satisfies Record<Exclude<GuideSurface, "run">, string>;

@@ -267,7 +267,7 @@ export function buildPostPlayView(props: BuildPostPlayViewProps): PostPlayView {
         },
         {
           id: "fallback",
-          label: "Other provider",
+          label: "Next source",
           primary: false,
         },
         {
@@ -295,7 +295,7 @@ export function buildPostPlayView(props: BuildPostPlayViewProps): PostPlayView {
         },
         {
           id: "fallback",
-          label: "Other provider",
+          label: "Next source",
           primary: false,
         },
         {

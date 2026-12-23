@@ -565,7 +565,7 @@ function buildCurrentPlaybackEvidence(
   const episode = state.currentEpisode
     ? `S${state.currentEpisode.season}E${state.currentEpisode.episode}`
     : state.currentTitle?.type === "movie"
-      ? "Movie"
+      ? "Film"
       : "No episode";
 
   return {

@@ -115,7 +115,7 @@ export function createSourceSelectionEngine(): SourceSelectionEngine {
 const PLAY_LOCAL: SourceSelectionAction = {
   kind: "play-local",
   label: "Play downloaded copy",
-  detail: "Use the verified local file without provider resolution",
+  detail: "Play the file on this computer",
 };
 
 const WATCH_ONLINE: SourceSelectionAction = {

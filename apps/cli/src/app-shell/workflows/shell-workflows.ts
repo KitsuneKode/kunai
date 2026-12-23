@@ -442,8 +442,7 @@ async function handleStaticOverlay(
           },
           {
             label: "Type to filter pickers",
-            detail:
-              "Season, episode, provider, subtitle, history, and settings pickers support filtering.",
+            detail: "Most lists narrow as you type.",
           },
           {
             label: "Ctrl+W Delete previous word",
@@ -453,11 +452,10 @@ async function handleStaticOverlay(
             label: "Tab Switch destination mode",
             detail: "Jump directly into the destination mode shown in the footer.",
           },
-          { label: "Ctrl+T Trending", detail: "Loads the cached discovery list on demand." },
+          { label: "Ctrl+T Trending", detail: "What is popular now." },
           {
             label: "Playback actions",
-            detail:
-              "Replay, episode picker, provider switch, diagnostics, and more stay available after playback ends.",
+            detail: "Replay, pick an episode or change source when a video ends.",
           },
           {
             label: "Why commands are disabled",
@@ -519,7 +517,7 @@ async function handleCompanionToggle(container: Container): Promise<"handled"> {
   if (!companionToggleable()) {
     container.stateManager.dispatch({
       type: "SET_PLAYBACK_FEEDBACK",
-      note: "KUNAI_PET pins the companion for this run — unset it to change her here.",
+      note: "KUNAI_PET decides this for now. Unset it to change her here.",
     });
     return "handled";
   }
@@ -550,15 +548,14 @@ async function handleClearCache(container: Container): Promise<"handled"> {
     "episode" | "title" | "streams" | "provider-memory" | "all" | false
   >({
     title: "Clear cache?",
-    subtitle:
-      "Stream cache = saved m3u8 URLs. Provider memory = failure history that can skip fallbacks. History and config are never touched.",
+    subtitle: "Your history and settings are never touched.",
     options: [
       ...(title && episode
         ? [
             {
               value: "episode" as const,
               label: `Purge episode stream cache${episodeCode ? `  ·  ${episodeCode}` : ""}`,
-              detail: `Drop cached URLs and source inventory for ${title.name}`,
+              detail: `Forget this episode's saved links`,
             },
           ]
         : []),
@@ -567,24 +564,24 @@ async function handleClearCache(container: Container): Promise<"handled"> {
             {
               value: "title" as const,
               label: `Purge title stream cache  ·  ${title.name}`,
-              detail: "Drop cached stream URLs for every episode you've watched on this title",
+              detail: "Forget saved links for every episode of this title",
             },
           ]
         : []),
       {
         value: "streams",
         label: "Clear entire stream cache",
-        detail: "All cached m3u8 URLs and resolve results — provider memory is kept",
+        detail: "Saved stream links only",
       },
       {
         value: "provider-memory",
-        label: "Reset provider health memory…",
-        detail: "Opens scoped reset for down/degraded providers and per-show failures",
+        label: "Forget source failures…",
+        detail: "Try sources again that failed before",
       },
       {
         value: "all",
-        label: "Clear stream cache + all provider memory",
-        detail: "Nuclear option — cached URLs plus all global and per-show failure memory",
+        label: "Clear saved links and source failures",
+        detail: "Saved stream links, and which sources failed before",
       },
       { value: false, label: "Cancel" },
     ],
@@ -599,7 +596,7 @@ async function handleClearCache(container: Container): Promise<"handled"> {
     await purgeEpisodePlaybackCache(container, title, episode);
     container.stateManager.dispatch({
       type: "SET_PLAYBACK_FEEDBACK",
-      note: `Cleared episode stream cache for ${title.name}${episodeCode ? ` ${episodeCode}` : ""}. Kept provider memory. ${keptNote}`,
+      note: `Forgot saved links for ${title.name}${episodeCode ? ` ${episodeCode}` : ""}. ${keptNote}`,
     });
     return "handled";
   }
@@ -608,7 +605,7 @@ async function handleClearCache(container: Container): Promise<"handled"> {
     await purgeTitlePlaybackCaches(container, title, episode ? [episode] : undefined);
     container.stateManager.dispatch({
       type: "SET_PLAYBACK_FEEDBACK",
-      note: `Cleared title stream cache for ${title.name}. Kept provider memory. ${keptNote}`,
+      note: `Forgot saved links for ${title.name}. ${keptNote}`,
     });
     return "handled";
   }
@@ -627,7 +624,7 @@ async function handleClearCache(container: Container): Promise<"handled"> {
     );
     container.stateManager.dispatch({
       type: "SET_PLAYBACK_FEEDBACK",
-      note: `Cleared entire stream cache. Kept provider failure memory. ${keptNote}`,
+      note: `Forgot every saved link. ${keptNote}`,
     });
     return "handled";
   }
@@ -649,7 +646,7 @@ async function handleClearCache(container: Container): Promise<"handled"> {
     );
     container.stateManager.dispatch({
       type: "SET_PLAYBACK_FEEDBACK",
-      note: `Cleared stream cache and all provider failure memory. ${keptNote}`,
+      note: `Forgot every saved link and source failure. ${keptNote}`,
     });
   }
   return "handled";
@@ -776,8 +773,7 @@ async function handleAnalyticsShow(container: Container): Promise<"handled"> {
   const json = JSON.stringify(payload, null, 2);
   await chooseFromListShell({
     title: "Analytics payload",
-    subtitle:
-      "Exact JSON that would be sent. Never includes titles, queries, providers, URLs, or paths.",
+    subtitle: "Exactly what would be sent. Never titles, searches, sources, links or folders.",
     options: [
       {
         value: "ok" as const,
@@ -795,7 +791,7 @@ async function handleAnalytics(container: Container): Promise<"handled"> {
   const subtitle = [
     `Status: ${status}`,
     "Off by default · explicit opt-in · at most one ping per day.",
-    `Fields: ${Object.keys(payload).join(", ")} — never titles, queries, providers, URLs, or paths.`,
+    `Fields: ${Object.keys(payload).join(", ")} . Never titles, searches, sources, links or folders.`,
     "The id is a monthly HMAC of a local id · `kunai analytics log` lists every ping sent.",
     "Turning it off deletes the id · DO_NOT_TRACK=1 and CI=true block sends regardless.",
   ].join("  ·  ");
@@ -1598,7 +1594,7 @@ async function handleWatchlist(container: Container): Promise<"handled"> {
                 {
                   value: "follow" as SubAction,
                   label: "Follow releases",
-                  detail: "Surface new episodes in Calendar, Home, and notifications",
+                  detail: "Show new episodes on Home, in the schedule and in notifications",
                 },
               ]),
         ...(!isFollowing && !isMuted

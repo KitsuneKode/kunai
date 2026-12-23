@@ -113,7 +113,7 @@ describe("PlaybackPhase.execute characterization (online provider path)", () => 
     expect(report.shellCalls).toEqual(["post-play"]);
     expect(report.playbackStatus).toBe("idle");
     expect(report.feedback).toContainEqual({
-      detail: "Resolving provider stream",
+      detail: "Finding a stream",
       note: "Esc cancel · returns to results",
     });
   });
@@ -137,8 +137,8 @@ describe("PlaybackPhase.execute characterization (online provider path)", () => 
     expect(report.played).toEqual([played("alpha-s1-e1")]);
     expect(report.phases).toEqual(["resolving", "failed", ...PLAY_ENDED, "post-playback"]);
     expect(report.feedback).toContainEqual({
-      detail: "Retrying with fresh provider sources…",
-      note: "Cached failures and stale source inventory are bypassed for this attempt.",
+      detail: "Trying again from the start…",
+      note: "Kunai ignores what it saved last time.",
     });
   });
 
@@ -211,7 +211,7 @@ describe("PlaybackPhase.execute characterization (online provider path)", () => 
     expect(report.phases).toEqual(PLAY);
     expect(report.feedback).toContainEqual({
       detail: "Trying Beta…",
-      note: "Fallback provider selected for the rest of this session",
+      note: "Kunai uses it until you quit",
     });
   });
 

@@ -322,7 +322,7 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
     // Deliberate chord: switching providers mid-session is disruptive, so it
     // must not fire from a stray keypress the way a bare `f` could.
     chord: { input: "F", shift: true },
-    label: "Switch to another provider (fallback)",
+    label: "Try the next source",
     hintLabel: "fallback",
     scope: "player",
     group: "In the player",
@@ -339,8 +339,8 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
     // costing consistency for nothing.
     id: "player-favorite",
     chord: { input: "l" },
-    label: "Favourite or unfavourite the current title",
-    hintLabel: "favourite",
+    label: "Add the current title to favorites, or remove it",
+    hintLabel: "favorite",
     scope: "player",
     group: "In the player",
     commandId: "bookmark",
@@ -533,7 +533,7 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
   {
     id: "post-fallback",
     chord: { input: "F", shift: true },
-    label: "Switch to another provider (fallback)",
+    label: "Try the next source",
     hintLabel: "fallback",
     scope: "postPlayback",
     group: "After playback",
@@ -832,7 +832,7 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
     id: "stats-type",
     chord: { named: "leftArrow" },
     display: "←→",
-    label: "Cycle media type forward / back (All · Anime · Series · Movies · YouTube)",
+    label: "Cycle media type forward / back (All · Anime · Series · Films · YouTube)",
     hintLabel: "type",
     scope: "stats",
     group: "Stats",
