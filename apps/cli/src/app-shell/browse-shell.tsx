@@ -2,7 +2,6 @@ import { createLatestRequestGate, runBrowseMutation } from "@/app-shell/browse-a
 import { browseOptionFromMediaItem } from "@/app-shell/browse-option-from-media-item";
 import { companionMode } from "@/app-shell/companion-policy";
 import { recordKeystroke, recordRender } from "@/app-shell/diagnostics/render-trace";
-import { useCalendarNow } from "@/app-shell/hooks/use-calendar-now";
 import { useDwellPrefetch } from "@/app-shell/hooks/use-dwell-prefetch";
 import { useSettledValue } from "@/app-shell/hooks/use-settled-value";
 import { kannaDoneText, type KannaDoneKind } from "@/app-shell/kanna-voice";
@@ -55,80 +54,37 @@ import {
 } from "./browse-focus-zone";
 import { setBrowseIdleRefreshListener } from "./browse-idle-context";
 import { browseFilterPlaceholder, browseIdleHint } from "./browse-placeholder-copy";
-import {
-  browseResultStatusLine,
-  filterBrowseOptionsByResultFilter,
-  mapPosterPreviewState,
-} from "./browse-preview-rail";
+import { browseResultStatusLine, filterBrowseOptionsByResultFilter } from "./browse-preview-rail";
 import { isQueryDirty, normalizeBrowseCommandInput } from "./browse-search-state";
 import type { BrowseShellProps, DetailsSheetLocalContext } from "./browse-shell-props";
 import {
   buildBrowseDetailsSheetSeed,
   formatBrowseShellError,
   MIN_RESULTS_FOR_LOCAL_FILTER,
-  PREVIEW_POSTER_ROWS,
 } from "./browse-shell-view";
-import { CalendarHeader, CalendarScheduleRow, CalendarScheduleStatus } from "./calendar-ui";
-import {
-  buildCalendarEmptyState,
-  calendarNotice,
-  buildCalendarErrorState,
-  buildCalendarLoadingState,
-  buildCalendarPreviewRailModel,
-  buildCalendarRenderRows,
-  shouldOpenCalendarDetailsInsteadOfPlay,
-  filterCalendarOptionsByDay,
-  filterCalendarOptionsByType,
-  windowCalendarRowsByLines,
-} from "./calendar-ui.model";
-import { sortCalendarOptions } from "./calendar-view";
 import { momentForBrowseEmpty } from "./companion-moment";
 import { CompanionHost } from "./CompanionHost";
-import { DetailsSheetUI } from "./details-pane-ui";
-import {
-  buildDetailsPanelDataFromBrowseOption,
-  buildDetailsSheetLines,
-  resolveBrowseDetailsSecondary,
-  type DetailsPanelData,
-} from "./details-panel";
 import {
   buildDetailsFetchErrorSheet,
   buildDetailsSheet,
   type DetailsSheetModel,
 } from "./details-sheet.model";
-import { useCalendarCursor, type CalendarKeyboardCursor } from "./hooks/use-calendar-cursor";
-import {
-  useCalendarRoute,
-  useCalendarSessionStatus,
-  type CalendarRouteRequest,
-} from "./hooks/use-calendar-route";
-import { useCalendarState } from "./hooks/use-calendar-state";
 import { useFlashMessage } from "./hooks/use-flash-message";
 import { useHiddenTitles } from "./hooks/use-hidden-titles";
 import { useResultPointer } from "./hooks/use-result-pointer";
 import { resolveSuggestionDebounceMs } from "./hooks/use-search-suggestions";
 import { useSuggestionBand } from "./hooks/use-suggestion-band";
-import {
-  getBrowseChromeRows,
-  getBrowseCommandPaletteMaxVisible,
-  getBrowseListMaxVisible,
-  ROOT_CHROME_ROWS,
-  TRANSIENT_ROW_SLOTS,
-} from "./layout-policy";
 import { MouseTarget, useMouseRegion } from "./mouse/MouseRegions";
 import { useOfflineBrowseCommands } from "./offline-mode-context";
 import { plainModeEnabled } from "./plain-mode";
 import { plainPlaceholder, plainTimerAllowed } from "./plain-mode";
 import { prefetchPosterSources } from "./poster-source-cache";
 import { suppressPosterWhileNavigating } from "./poster-types";
-import { PreviewRail } from "./primitives/PreviewRail";
-import { shouldRenderPreviewRail } from "./primitives/PreviewRail.model";
 import {
   getNotificationDetailsPending,
   subscribeNotificationDetails,
   takeNotificationDetailsItem,
 } from "./root-overlay-bridge";
-import { SakuraLoader } from "./SakuraLoader";
 import {
   getCommandAutocompleteTarget,
   getCommandMatches,
@@ -210,16 +166,11 @@ export function BrowseShell<T>({
   initialEmptyMessage,
   initialWarnings,
   initialSelectedIndex,
-  initialCalendarTypeTab,
-  initialCalendarRoute,
   startupPicks,
   searchOnOpen,
   placeholder,
   commands: baseCommands,
   onSearch,
-  onLoadCalendar,
-  onCalendarAccepted,
-  onCalendarStatus,
   onLoadDiscovery,
   onLoadRecommendations,
   settings,
@@ -338,18 +289,6 @@ export function BrowseShell<T>({
   // Focus zones: query (text) → list (arrows) → filter (local narrow).
   // See browse-focus-zone.ts and .docs/ux-architecture.md.
   const [focusZone, setFocusZone] = useState<BrowseFocusZone>(() => {
-    // The calendar surface has no search box, so the `query` zone is a dead zone:
-    // arrows would only switch the (invisible) zone and the FIRST ↑/↓ would do
-    // nothing visible. Boot straight into `list` so the schedule owns the keyboard
-    // immediately. Mirrored by the focus effect below for route-loaded calendars.
-    const bootsIntoCalendar =
-      initialCalendarRoute !== undefined ||
-      (initialResults ?? []).some(
-        (opt) => opt.calendar !== undefined || opt.previewGroup !== undefined,
-      ) ||
-      (initialResultSubtitle ?? "").includes("schedule") ||
-      (initialResultSubtitle ?? "").includes("airing today");
-    if (bootsIntoCalendar) return "list";
     // Remount after playback / Esc-cancel-resolve preserves results — own the list
     // so selection highlight and Enter/m match what the user left on.
     if ((initialResults?.length ?? 0) > 0) return "list";
@@ -373,35 +312,6 @@ export function BrowseShell<T>({
       mountedRef.current = false;
     };
   }, []);
-
-  // The calendar route is MOUNTED work: the surface exists first and the hook
-  // owns loading / retrying / success / empty / error underneath it. Esc clears
-  // the request, which aborts whatever is in flight.
-  const [calendarRoute, setCalendarRoute] = useState<CalendarRouteRequest | undefined>(
-    onLoadCalendar ? initialCalendarRoute : undefined,
-  );
-  const handleCalendarAccepted = useCallback(
-    (request: CalendarRouteRequest, accepted: BrowseShellSearchResponse<T>) => {
-      setOptions(accepted.options);
-      setSelectedIndex(0);
-      setResultSubtitle(accepted.subtitle);
-      if (accepted.emptyMessage) setEmptyMessage(accepted.emptyMessage);
-      setSearchState("ready");
-      setErrorMessage(null);
-      setLastSearchedQuery("");
-      onCalendarAccepted?.(request, accepted);
-    },
-    [onCalendarAccepted],
-  );
-  const noCalendarLoader = useCallback(async () => ({ options: [], subtitle: "" }), []);
-  const calendarRouteState = useCalendarRoute<T>({
-    request: calendarRoute,
-    load: onLoadCalendar ?? noCalendarLoader,
-    onAccepted: handleCalendarAccepted,
-  });
-  const calendarRouteKind = calendarRouteState.state.kind;
-  const calendarRoutePending = calendarRouteKind === "loading" || calendarRouteKind === "retrying";
-  useCalendarSessionStatus(calendarRouteKind, onCalendarStatus);
 
   useEffect(() => {
     if (!loadIdleContext) return;
@@ -451,74 +361,13 @@ export function BrowseShell<T>({
     return () => setBrowseIdleRefreshListener(null);
   }, [loadIdleContext]);
 
-  const [companionDetails, setCompanionDetails] = useState<DetailsPanelData>(() =>
-    buildDetailsPanelDataFromBrowseOption(initialResults?.[initialSelectedIndex ?? 0]),
-  );
-
-  // Calendar view detection and day-strip derived state.
-  // Route identity is authoritative; a structured `calendar` item is only
-  // attached by the calendar surface, so it remains the fallback signal for
-  // opens that were not routed (previewGroup/subtitle are legacy fallbacks).
-  const isCalendarView =
-    calendarRouteKind !== "inactive" ||
-    options.some((opt) => opt.calendar !== undefined || opt.previewGroup !== undefined) ||
-    resultSubtitle.includes("schedule") ||
-    resultSubtitle.includes("airing today");
   const rootContentSuspended = useRootContentSuspended();
-  const calendarNow = useCalendarNow(isCalendarView, rootContentSuspended);
-
-  // Calendar UI state owns the active type and one concrete date scope.
-  const calendar = useCalendarState({
-    isCalendarView,
-    options: options as readonly BrowseShellOption<import("@/domain/types").SearchResult>[],
-    initialTypeTab: initialCalendarTypeTab,
-    nowMs: calendarNow,
-  });
-  const calendarTypeTab = calendar.typeTab;
-  const calendarDayFilter = calendar.dayFilter;
-  const calendarDays = calendar.days;
-  // Stable action refs (each is useCallback-memoized in the hook) so consuming
-  // callbacks/effects can depend on them without re-creating every render.
-  const {
-    reset: resetCalendar,
-    cycleType: cycleCalendarType,
-    setDayFilter: setCalendarDayFilter,
-  } = calendar;
-
-  /**
-   * Leaving the schedule for other content (search, trending, recommendations,
-   * Esc). Releases BOTH the calendar UI state and the route request, so an
-   * in-flight schedule fetch is aborted and a settled route can no longer claim
-   * the surface for rows that are not calendar rows.
-   */
-  const leaveCalendarSurface = useCallback(() => {
-    setCalendarRoute(undefined);
-    resetCalendar();
-  }, [resetCalendar]);
-
   const openOptions = useHiddenTitles(options, hiddenTitles, lastSearchedQuery === "");
-  const narrowedOptions = useMemo(
+  const displayOptions = useMemo(
     () => filterBrowseOptionsByResultFilter(openOptions, resultFilter),
     [openOptions, resultFilter],
   );
   const structuredFilterChips = useMemo(() => getStructuredFilterChips(query), [query]);
-  const calendarOptionsForDay = useCallback(
-    (dayKey: string | null): readonly BrowseShellOption<T>[] => {
-      const scheduleOptions = narrowedOptions as readonly BrowseShellOption<
-        import("@/domain/types").SearchResult
-      >[];
-      const typed = filterCalendarOptionsByType(scheduleOptions, calendarTypeTab);
-      return sortCalendarOptions(
-        filterCalendarOptionsByDay(typed, dayKey),
-      ) as readonly BrowseShellOption<T>[];
-    },
-    [calendarTypeTab, narrowedOptions],
-  );
-  const displayOptions = useMemo(() => {
-    if (!isCalendarView) return narrowedOptions;
-    return calendarOptionsForDay(calendarDayFilter);
-  }, [calendarDayFilter, calendarOptionsForDay, isCalendarView, narrowedOptions]);
-
   const clearResults = useCallback(() => {
     setOptions([]);
     setSelectedIndex(0);
@@ -531,8 +380,7 @@ export function BrowseShell<T>({
     setResultFilter("");
     setFilterModeOpen(false);
     setFocusZone("query");
-    leaveCalendarSurface();
-  }, [leaveCalendarSurface]);
+  }, []);
 
   const commandsRef = useRef(offlineCommands);
   // Snapshot title entries once per open — the matcher stays a pure in-memory
@@ -566,7 +414,7 @@ export function BrowseShell<T>({
     submittedQuery: lastSearchedQuery,
     mode,
     provider,
-    blocked: commandMode || isCalendarView || viewport.ultraCompact || details !== null,
+    blocked: commandMode || viewport.ultraCompact || details !== null,
     searching: searchState === "loading",
     onSuggest,
     loadLocalSuggestions,
@@ -605,10 +453,9 @@ export function BrowseShell<T>({
       resetBand();
       setResultSubtitle("");
       setSearchWarnings([]);
-      leaveCalendarSurface();
       return () => mountedRef.current && searchRequestGateRef.current.isCurrent(requestId);
     },
-    [leaveCalendarSurface, searchRequestGateRef, resetBand],
+    [searchRequestGateRef, resetBand],
   );
   const failList = useCallback((error: Error) => {
     if (error.name === "AbortError") return;
@@ -761,31 +608,12 @@ export function BrowseShell<T>({
   const boundedSelectedIndex =
     displayOptions.length === 0 ? 0 : Math.min(selectedIndex, displayOptions.length - 1);
   const selectedOption = displayOptions[boundedSelectedIndex];
-  // Ink drains every available raw stdin chunk before React paints. Keep the
-  // calendar's intended row in a ref so a burst like → ↓ ← ↓ ↵ never resolves
-  // the row that was selected before the burst began.
-  const calendarKeyboardCursorRef = useRef<CalendarKeyboardCursor<T>>({
-    dayKey: null,
-    optionIndex: 0,
-    option: null,
-  });
-
-  useEffect(() => {
-    calendarKeyboardCursorRef.current = {
-      dayKey: isCalendarView ? calendarDayFilter : null,
-      optionIndex: boundedSelectedIndex,
-      option: isCalendarView ? (selectedOption ?? null) : null,
-    };
-  }, [boundedSelectedIndex, calendarDayFilter, isCalendarView, selectedOption]);
-
   // Preview-side work — network poster fetch + chafa/kitty render and secondary
   // detail resolution — is deferred until the selection settles. During rapid
   // ↑/↓ only the highlight (boundedSelectedIndex) moves, which is cheap; the heavy
   // per-row work must NOT fire on every intermediate row or it floods the main
   // thread and Ink's frame writes, making navigation feel blocked and dropping
-  // keypresses. Calendar feels this worst: its lists are large (the "All" tab
-  // aggregates everything) and every row carries a poster, so without this gate
-  // the highlight appears stuck while the side panel/poster churn catches up.
+  // keypresses.
   // `selectedOption` stays live for input handlers (Enter/details/follow/queue);
   // only the preview surface reads `settledOption`. The settle window (see
   // PREVIEW_SETTLE_MS) means a run of ↑/↓ presses spawns no poster subprocess
@@ -889,7 +717,6 @@ export function BrowseShell<T>({
         action: "narrow-results",
         searchState,
         optionCount: options.length,
-        isCalendarView,
       });
       if (decision.kind === "open-narrow") {
         setFilterModeOpen(true);
@@ -963,7 +790,7 @@ export function BrowseShell<T>({
     {
       onWheel: scrollResults,
     },
-    { active: pointerActive && !isCalendarView && displayOptions.length > 0 },
+    { active: pointerActive && displayOptions.length > 0 },
   );
 
   // ── Home ─────────────────────────────────────────────────────────────────
@@ -976,8 +803,7 @@ export function BrowseShell<T>({
     [activeIdleContext, offlineMode.active, openedAt, mode],
   );
   const homeAt = clampHomePosition(shelves, homePosition);
-  const onHome =
-    !isCalendarView && options.length === 0 && searchState === "idle" && query.length === 0;
+  const onHome = options.length === 0 && searchState === "idle" && query.length === 0;
   /** Nothing watched, saved or queued yet: Home is a place to type. */
   const opening = onHome && shelves.length === 0 && idleContextStatus !== "loading";
   const openArtwork = useOpenArtwork(mode, { wanted: opening && !offlineMode.active });
@@ -1133,7 +959,6 @@ export function BrowseShell<T>({
   const showResultFilterBar =
     searchState === "ready" &&
     options.length >= MIN_RESULTS_FOR_LOCAL_FILTER &&
-    !isCalendarView &&
     !viewport.ultraCompact &&
     (filterModeOpen || resultFilter.length > 0);
 
@@ -1154,13 +979,8 @@ export function BrowseShell<T>({
   );
 
   // Never strand focus on a list that has emptied — hand focus back to query.
-  // Calendar is the exception: it has no search box, and an empty day (←/→ onto
-  // a date with no releases) must NOT dump focus into the invisible `query`
-  // zone. If it does, the next ↑/↓ after landing on a populated day is burned
-  // on focus-only and feels like a dropped keypress during fast navigation.
   useEffect(() => {
     if (displayOptions.length === 0 && isBrowseListFocused(focusZone)) {
-      if (isCalendarView) return;
       setFocusZone((current) =>
         browseFocusZoneReducer(
           current,
@@ -1169,25 +989,13 @@ export function BrowseShell<T>({
         ),
       );
     }
-  }, [displayOptions.length, focusZone, isCalendarView]);
-
-  // Calendar owns the keyboard: there is no search box to focus, so `query` is a
-  // dead zone where the first arrow key only flips an invisible focus state and
-  // appears to do nothing. Whenever the schedule is showing rows, force `list`
-  // focus so ↑/↓ navigate on the first press and re-entering from a closed
-  // details overlay (which sets `query`) never strands navigation again.
-  useEffect(() => {
-    if (isCalendarView && displayOptions.length > 0 && !isBrowseListFocused(focusZone)) {
-      setFocusZone("list");
-    }
-  }, [isCalendarView, displayOptions.length, focusZone]);
+  }, [displayOptions.length, focusZone]);
 
   // Keep AppHeader destination in sync with the live browse surface (trending /
   // recommendations / surprise / search) — ink-shell reads this store.
   useEffect(() => {
     setBrowseDestinationLabel(
       resolveBrowseDestinationLabel({
-        isCalendar: isCalendarView,
         query,
         resultSubtitle,
         emptyMessage,
@@ -1195,51 +1003,11 @@ export function BrowseShell<T>({
         searchState,
       }),
     );
-  }, [emptyMessage, isCalendarView, options.length, query, resultSubtitle, searchState]);
+  }, [emptyMessage, options.length, query, resultSubtitle, searchState]);
 
-  const calendarCursor = useCalendarCursor({
-    cursorRef: calendarKeyboardCursorRef,
-    dayFilter: calendarDayFilter,
-    days: calendarDays,
-    optionsForDay: calendarOptionsForDay,
-    setDayFilter: setCalendarDayFilter,
-    setTypeTab: calendar.setTypeTab,
-    setSelectedIndex,
-    focusList: () => setFocusZone("list"),
-    submit: (option) => {
-      if (searchState === "ready") onSubmit(option.value);
-    },
-  });
-  const { moveDay: moveCalendarDayFromInput, moveRow: moveCalendarRowFromInput } = calendarCursor;
-
-  useEffect(() => {
-    const primaryData = buildDetailsPanelDataFromBrowseOption(settledOption);
-    setCompanionDetails(primaryData);
-    let cancelled = false;
-    void (async () => {
-      await Bun.sleep(32);
-      if (cancelled) return;
-      const secondary = resolveBrowseDetailsSecondary(settledOption, { providerName: provider });
-      setCompanionDetails((current) => ({
-        ...current,
-        primary: primaryData.primary,
-        secondary,
-      }));
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [provider, settledOption]);
-
-  const { compact, minColumns, minRows } = viewport;
+  const { minColumns, minRows } = viewport;
   const plain = plainModeEnabled();
-  const calendarSurface =
-    isCalendarView ||
-    resultSubtitle.toLowerCase().includes("schedule") ||
-    emptyMessage.toLowerCase().includes("schedule");
-  const onStage = !calendarSurface || details !== null;
-  useStageMounted(onStage && !rootContentSuspended && viewport.breakpoint !== "blocked");
-  // Short terminals: collapse schedule chrome margins so the list keeps its rows.
+  useStageMounted(!rootContentSuspended && viewport.breakpoint !== "blocked");
   const denseChrome = viewport.rows < 28;
   const emptyMoment = (kind: "empty" | "error" | "no-results") =>
     momentForBrowseEmpty({
@@ -1248,27 +1016,17 @@ export function BrowseShell<T>({
       cramped: denseChrome,
       mode: companionMode(),
     });
-  const denseInput = viewport.breakpoint === "narrow";
-  const wideBrowse = viewport.breakpoint === "wide";
   const margin = plain ? 0 : stageMargin(viewport.columns);
   const stageWidth = Math.max(24, viewport.columns - 2 - margin * 2);
   // The root keeps one notice row and one blank row above the surface.
   const stageRows = viewport.rows - 2;
-  const innerWidth = calendarSurface ? Math.max(24, viewport.columns - 8) : stageWidth;
-  const previewWidth = wideBrowse ? Math.max(28, Math.floor(innerWidth * 0.3)) : innerWidth;
-  const showCompanion =
-    calendarSurface && wideBrowse && !commandMode && Boolean(selectedOption) && listFocused;
-  const listWidth = wideBrowse ? Math.max(48, innerWidth - previewWidth - 4) : innerWidth;
-  const rowWidth = Math.max(20, listWidth - 4);
-  const companionBesideList = !plain && showCompanion;
-
   const backdrop = !viewport.zen && supportsStageBackdrop();
   const splitResults = !viewport.zen && stageWidth >= 72;
   const shownOption = details?.option ?? (onHome ? homeOption : settledOption);
   // SAFETY: options carry a SearchResult or a test double of one; every field is optional.
   const shownValue = shownOption?.value as Partial<SearchResult> | undefined;
   const stageArtwork = useStageArtwork(
-    backdrop && onStage && shownOption
+    backdrop && shownOption
       ? {
           titleId: shownValue?.id,
           titleType:
@@ -1282,18 +1040,11 @@ export function BrowseShell<T>({
     { online: !offlineMode.active },
   );
   // Beside the words only where it cannot go behind them.
-  const sidePosterRows =
-    calendarSurface && !details ? PREVIEW_POSTER_ROWS : stageRows >= 30 ? 14 : 10;
+  const sidePosterRows = stageRows >= 30 ? 14 : 10;
   const sidePosterUrl =
     onHome && !details ? undefined : (shownOption?.previewImageUrl ?? undefined);
-  const showSidePoster =
-    Boolean(sidePosterUrl) &&
-    (calendarSurface && !details ? showCompanion : !backdrop && splitResults);
-  const {
-    poster,
-    posterState: posterPreviewState,
-    spinner: posterSpinner,
-  } = usePosterPreview(sidePosterUrl, {
+  const showSidePoster = Boolean(sidePosterUrl) && !backdrop && splitResults;
+  const { poster } = usePosterPreview(sidePosterUrl, {
     rows: sidePosterRows,
     cols: Math.round(sidePosterRows * 1.4),
     enabled: showSidePoster,
@@ -1302,12 +1053,6 @@ export function BrowseShell<T>({
     debounceMs: 16,
     variant: "detail",
     placementSlot: "browse-preview",
-  });
-  const mappedPosterState = mapPosterPreviewState({
-    hasPosterPath: Boolean(settledOption?.previewImageUrl),
-    poster,
-    posterState: posterPreviewState,
-    spinner: posterSpinner,
   });
   // Neighbor prefetch: warm the rows around the live highlight so settling on
   // an adjacent row lands on cached source bytes (memory or disk lane) instead
@@ -1318,26 +1063,15 @@ export function BrowseShell<T>({
     prefetchPosterSources(
       displayOptions.map((option) => option.previewImageUrl),
       boundedSelectedIndex,
-      { cols: Math.max(14, Math.min(20, previewWidth - 6)), variant: "detail" },
+      { cols: 20, variant: "detail" },
     );
-  }, [displayOptions, boundedSelectedIndex, previewWidth]);
-  const previewRailModel = buildCalendarPreviewRailModel(
-    settledOption as BrowseShellOption<SearchResult> | undefined,
-    mappedPosterState,
-  );
-  const showPreviewRail =
-    showCompanion &&
-    viewport.previewRail &&
-    shouldRenderPreviewRail({ columns: viewport.columns, hasModel: previewRailModel !== null });
+  }, [displayOptions, boundedSelectedIndex]);
   const resultStatus = browseResultStatusLine({
     resultSubtitle,
     resultFilter,
     displayCount: displayOptions.length,
     totalCount: options.length,
   });
-  const calendarRouteLoadingModel = buildCalendarLoadingState(calendarRouteKind === "retrying");
-  const calendarEmptyModeLabel =
-    calendarTypeTab === "All" ? "calendar" : calendarTypeTab.toLowerCase();
   const suggestionMaxRows = Math.max(5, Math.min(10, viewport.rows - 14));
   const suggestionRows = band.visible
     ? getSuggestionBandRowCount(band.model, suggestionMaxRows) + 1
@@ -1352,80 +1086,17 @@ export function BrowseShell<T>({
     (chipsShown ? 1 : 0) -
     searchWarnings.length -
     suggestionRows;
-  const maxVisible = calendarSurface
-    ? getBrowseListMaxVisible(
-        viewport.rows,
-        getBrowseChromeRows({
-          hasResultSubtitle: !denseInput && Boolean(resultStatus.primary),
-          hasFilterBar: false,
-          hasFilterBadges: false,
-          hasCalendarChrome: calendarRouteKind !== "error" && calendarDays.length > 0,
-          hasContextStrip: false,
-          hasQueryDirtyHint: false,
-          commandMode,
-          denseInput,
-        }),
-        ROOT_CHROME_ROWS,
-        TRANSIENT_ROW_SLOTS,
-        denseInput ? "dense" : "normal",
-      )
-    : Math.max(1, Math.floor((stageBodyRows - 1) / resultRowHeight(stageBodyRows)));
-  // The card follows the selected row at once; enriched details arrive when the
-  // selection settles. Rendering only the settled data flashed "No selection"
-  // over a row that was plainly selected.
-  const companionView =
-    settledOption === selectedOption
-      ? companionDetails
-      : buildDetailsPanelDataFromBrowseOption(selectedOption);
+  const maxVisible = Math.max(1, Math.floor((stageBodyRows - 1) / resultRowHeight(stageBodyRows)));
   const windowStart = getWindowStart(boundedSelectedIndex, displayOptions.length, maxVisible);
   const windowEnd = Math.min(windowStart + maxVisible, displayOptions.length);
   const visibleOptions = displayOptions.slice(windowStart, windowEnd);
 
-  // Calendar rows inject section headers (For You / day bands) that cost extra
-  // rendered lines, so the schedule windows by rendered LINES, not option count —
-  // otherwise headers push rows past the viewport and into the footer.
-  //
-  // Memoized deliberately: building the rows runs an O(n log n) chronological sort
-  // (Date.parse per comparison) plus per-row day-header/week-tag/isNew work across
-  // the WHOLE schedule. Without this it reran on every render — including every ↑/↓
-  // keystroke (setSelectedIndex) — and Ink renders synchronously on the main thread,
-  // so that work blocked keypress handling and made calendar nav feel laggy / drop
-  // arrows. Selection is intentionally NOT a dependency: navigation only re-slices the
-  // window + flips the `selected` flag below, both cheap.
-  const lastCalendarVisitAt = settings?.lastCalendarVisitAt ?? 0;
-  const calendarRenderRows = useMemo(
-    () =>
-      isCalendarView
-        ? buildCalendarRenderRows(
-            displayOptions as readonly BrowseShellOption<import("@/domain/types").SearchResult>[],
-            0,
-            displayOptions.length,
-            calendarNow,
-            calendarDayFilter,
-            false,
-            lastCalendarVisitAt,
-          )
-        : [],
-    [isCalendarView, displayOptions, calendarNow, calendarDayFilter, lastCalendarVisitAt],
-  );
-  // Minimal-scroll windowing: remember where the window started last render so
-  // arrow presses move the highlight through a stable window instead of
-  // re-anchoring (which slid the whole list and re-rendered every row).
-  const calendarWindowStartRef = useRef(0);
-  const calendarWindow = windowCalendarRowsByLines(
-    calendarRenderRows,
-    boundedSelectedIndex,
-    maxVisible,
-    calendarWindowStartRef.current,
-  );
   useLayoutEffect(() => {
     focusZoneContextRef.current = {
       hasResults: displayOptions.length > 0,
       hasFilterBar: showResultFilterBar,
     };
-    calendarWindowStartRef.current = calendarWindow.start;
   });
-  const visibleCalendarRows = calendarRenderRows.slice(calendarWindow.start, calendarWindow.end);
 
   const homePosters = !viewport.zen && homeUsesPosters(shelves, stageRows - 5);
   /** Arrow keys on home. False hands the key on: ↑ from the top is search history. */
@@ -1527,14 +1198,13 @@ export function BrowseShell<T>({
   };
   const noMatch =
     searchState === "ready" && displayOptions.length === 0 && lastSearchedQuery.length > 0;
-  const nextSteps =
-    queryDirty || calendarSurface
-      ? NO_STEPS
-      : noMatch && options.length === 0
-        ? noResultsSteps(mode, OUTAGE.test(emptyMessage))
-        : searchState === "error"
-          ? failedSteps(!offlineMode.active)
-          : NO_STEPS;
+  const nextSteps = queryDirty
+    ? NO_STEPS
+    : noMatch && options.length === 0
+      ? noResultsSteps(mode, OUTAGE.test(emptyMessage))
+      : searchState === "error"
+        ? failedSteps(!offlineMode.active)
+        : NO_STEPS;
   const runNextStep = (step: BrowseNextStep | undefined) => {
     if (step?.id === "retry") {
       const last = lastListRef.current;
@@ -1546,8 +1216,6 @@ export function BrowseShell<T>({
     if (step?.id === "lane")
       onResolve(`${step.lane}-mode`, undefined, { query: lastSearchedQuery, run: true });
   };
-  /** The calendar moves its cursor ahead of React during a burst of arrows. */
-  const calendarTarget = () => calendarKeyboardCursorRef.current.option ?? selectedOption;
 
   useInput((input, key) => {
     pointer.forget();
@@ -1613,13 +1281,6 @@ export function BrowseShell<T>({
       return;
     }
 
-    // The calendar error state advertises `r`; it must work while the surface
-    // has no rows, which is exactly when the list hotkeys below do nothing.
-    if (calendarRouteKind === "error" && input.toLowerCase() === "r") {
-      calendarRouteState.retry();
-      return;
-    }
-
     if (input === "z" && key.ctrl) {
       onUndo?.();
       return;
@@ -1656,7 +1317,7 @@ export function BrowseShell<T>({
     // has focus; from a list they start a new search.
     if (listFocused && isTypedCharacter(input, key)) {
       if (input === " " && typedBeforePaint.current === "") {
-        openDetails(isCalendarView ? calendarTarget() : focusOption);
+        openDetails(focusOption);
         return;
       }
       startTyping(input);
@@ -1739,15 +1400,8 @@ export function BrowseShell<T>({
     // ── Results-zone bindings (list focused = non-text state) ──
     // Plain Enter plays the highlighted row; these never fire while the query
     // field is focused, so typing in search is never hijacked.
-    const inputSelectedOption = isCalendarView ? calendarTarget() : selectedOption;
-    if (listFocused && key.return && !key.shift && inputSelectedOption && searchState === "ready") {
-      if (isCalendarView) {
-        if (shouldOpenCalendarDetailsInsteadOfPlay(inputSelectedOption, calendarNow)) {
-          openDetails(inputSelectedOption);
-          return;
-        }
-      }
-      onSubmit(inputSelectedOption.value);
+    if (listFocused && key.return && !key.shift && selectedOption && searchState === "ready") {
+      onSubmit(selectedOption.value);
       return;
     }
 
@@ -1756,9 +1410,9 @@ export function BrowseShell<T>({
       (input === "o" && key.ctrl) ||
       input === "\x0f" ||
       (key.return && key.shift) ||
-      (listFocused && !isCalendarView && key.rightArrow)
+      (listFocused && key.rightArrow)
     ) {
-      openDetails(isCalendarView ? calendarTarget() : focusOption, onHome ? homeCard : undefined);
+      openDetails(focusOption, onHome ? homeCard : undefined);
       return;
     }
 
@@ -1772,38 +1426,14 @@ export function BrowseShell<T>({
       return;
     }
 
-    // Calendar: Tab / Shift+Tab cycle the type tabs (All · Anime · TV · Movies ·
-    // Tracked). Mode toggle is unavailable while browsing the schedule.
-    if (isCalendarView && !commandMode && key.tab) {
-      // Cycle type tabs (All · Anime · TV · Movies · Tracked). The hook also clears
-      // the day filter, since the new tab has a different day strip.
-      cycleCalendarType(key.shift ? -1 : 1);
-      setSelectedIndex(0);
-      return;
-    }
-
     if (key.tab) {
-      // Tab forward, Shift+Tab back — the same pairing the calendar type tabs
-      // use, so a three-mode cycle never has to be walked the long way round.
+      // Tab forward, Shift+Tab back, so a three-mode cycle never has to be
+      // walked the long way round.
       onResolve(key.shift ? "toggle-mode-reverse" : "toggle-mode", undefined, laneCarry());
       return;
     }
 
-    // Calendar remains date-scoped: arrows move only between available dates.
-    if (isCalendarView && calendarDays.length > 0 && key.leftArrow) {
-      moveCalendarDayFromInput(-1);
-      return;
-    }
-    if (isCalendarView && calendarDays.length > 0 && key.rightArrow) {
-      moveCalendarDayFromInput(1);
-      return;
-    }
     if (key.escape) {
-      if (isCalendarView) {
-        clearResults();
-        return;
-      }
-
       const escLayer = nextBrowseEscFilterLayer({
         searchLoading: searchState === "loading",
         narrowOpenOrFocused: resultFilterFocused || filterModeOpen,
@@ -1870,10 +1500,6 @@ export function BrowseShell<T>({
     }
 
     if (key.downArrow && displayOptions.length > 0) {
-      if (isCalendarView) {
-        moveCalendarRowFromInput(1);
-        return;
-      }
       if (!listFocused) {
         dispatchFocusZone({ type: "arrow-down" });
         return;
@@ -1890,10 +1516,6 @@ export function BrowseShell<T>({
     }
 
     if (key.upArrow && displayOptions.length > 0) {
-      if (isCalendarView) {
-        moveCalendarRowFromInput(-1);
-        return;
-      }
       // Both arrows out of the search box mean the same thing: resume the list
       // where it was left. (↑ used to jump to the last row; with the list
       // wrapping that is simply one ↑ from row 0.)
@@ -1919,29 +1541,23 @@ export function BrowseShell<T>({
         action: detailActions[details.action]?.label,
         choices: detailActions.length,
       }
-    : calendarSurface
-      ? {
-          kind: "calendar",
-          failed: calendarRouteKind === "error" || searchState === "error",
-          rows: displayOptions.length > 0,
-        }
-      : resultFilterFocused
-        ? { kind: "narrow" }
-        : onHome
-          ? opening
-            ? { kind: "open" }
-            : { kind: "home", verb: homeCard?.verb, details: homeOption !== undefined }
-          : searchState === "loading"
-            ? { kind: "loading" }
-            : listFocused
-              ? { kind: "results", suggested: lastSearchedQuery === "" }
-              : suggesting || queryDirty || searchState === "idle"
-                ? { kind: "typing", suggesting, results: displayOptions.length > 0 }
-                : searchState === "error"
-                  ? { kind: "failed" }
-                  : noMatch
-                    ? { kind: "no-results" }
-                    : { kind: "typing", suggesting, results: displayOptions.length > 0 };
+    : resultFilterFocused
+      ? { kind: "narrow" }
+      : onHome
+        ? opening
+          ? { kind: "open" }
+          : { kind: "home", verb: homeCard?.verb, details: homeOption !== undefined }
+        : searchState === "loading"
+          ? { kind: "loading" }
+          : listFocused
+            ? { kind: "results", suggested: lastSearchedQuery === "" }
+            : suggesting || queryDirty || searchState === "idle"
+              ? { kind: "typing", suggesting, results: displayOptions.length > 0 }
+              : searchState === "error"
+                ? { kind: "failed" }
+                : noMatch
+                  ? { kind: "no-results" }
+                  : { kind: "typing", suggesting, results: displayOptions.length > 0 };
 
   if (viewport.breakpoint === "blocked") {
     return (
@@ -1972,12 +1588,8 @@ export function BrowseShell<T>({
       catalogSearch
       catalogSearchOffline={offlineMode.active}
       titleMatches={titleMatches}
-      maxVisible={
-        onStage
-          ? Math.max(3, Math.min(18, stageRows - 12))
-          : getBrowseCommandPaletteMaxVisible(viewport.rows, false, false)
-      }
-      width={innerWidth}
+      maxVisible={Math.max(3, Math.min(18, stageRows - 12))}
+      width={stageWidth}
     />
   ) : null;
   const feedback = actionFeedback ? (
@@ -1986,153 +1598,10 @@ export function BrowseShell<T>({
   const keyRow = commandMode ? null : (
     <StageKeyRow
       keys={browseStageKeys(stage, mode)}
-      width={innerWidth}
+      width={stageWidth}
       active={!rootContentSuspended}
     />
   );
-
-  if (!onStage) {
-    return (
-      <Box flexDirection="column" flexGrow={1}>
-        <Box flexDirection="column" flexGrow={1}>
-          {calendarRouteKind !== "error" && calendarDays.length > 0 ? (
-            <CalendarHeader
-              activeTab={calendarTypeTab}
-              days={calendarDays}
-              selectedDayKey={calendarDayFilter}
-              notice={calendarNotice(resultSubtitle)}
-              compact={compact}
-              narrow={viewport.breakpoint === "narrow"}
-              maxWidth={listWidth}
-              dense={denseChrome}
-              cursor={pointerActive ? calendarCursor : undefined}
-            />
-          ) : null}
-          {calendarRoutePending ? (
-            <Box marginTop={2} flexGrow={1} flexDirection="column">
-              <SakuraLoader
-                label={calendarRouteLoadingModel.title}
-                sublabel={calendarRouteLoadingModel.detail}
-                active={!rootContentSuspended}
-              />
-            </Box>
-          ) : calendarRouteState.state.kind === "error" ? (
-            <CalendarScheduleStatus
-              model={buildCalendarErrorState(calendarRouteState.state.message)}
-              width={Math.min(innerWidth, 72)}
-            />
-          ) : displayOptions.length > 0 ? (
-            <Box
-              flexDirection={companionBesideList ? "row" : "column"}
-              marginTop={1}
-              justifyContent="space-between"
-              flexGrow={1}
-            >
-              <Box flexDirection="column" width={companionBesideList ? listWidth : undefined}>
-                {plain ? (
-                  <Text color={palette.muted}>
-                    {`Schedule, ${boundedSelectedIndex + 1} of ${displayOptions.length}`}
-                  </Text>
-                ) : null}
-                {calendarWindow.start > 0 ? (
-                  <Text color={palette.muted}>{plain ? "More above" : "  ▲"}</Text>
-                ) : null}
-                {visibleCalendarRows.map((row) => {
-                  const selected = row.optionIndex === boundedSelectedIndex;
-                  return (
-                    <CalendarScheduleRow
-                      key={`${row.option.label}-${row.optionIndex}-${row.timeLabel}`}
-                      option={row.option}
-                      selected={selected}
-                      rowWidth={rowWidth}
-                      timeLabel={row.timeLabel}
-                      episodeCode={row.episodeCode}
-                      statusLabel={row.statusLabel}
-                      statusColor={row.statusColor}
-                      statusDim={row.statusDim}
-                      statusGlyph={row.statusGlyph}
-                      showDayHeader={row.showDayHeader}
-                      dayHeaderLabel={row.dayHeaderLabel}
-                      weekTag={row.weekTag}
-                      showForYouHeader={false}
-                      showForYouHeaderOnce={row.showForYouHeaderOnce}
-                      isNew={row.isNew}
-                      tracked={row.tracked}
-                      optionIndex={row.optionIndex}
-                      pointer={pointerActive ? calendarCursor : undefined}
-                    />
-                  );
-                })}
-                {calendarWindow.end < calendarRenderRows.length ? (
-                  <Text color={palette.muted}>{plain ? "More below" : "  ▼"}</Text>
-                ) : null}
-              </Box>
-              {/* Companion pane */}
-              {showCompanion ? (
-                <Box
-                  // Stable key: a selection-derived key here force-UNMOUNTED and
-                  // remounted the whole preview pane (PreviewRail + poster + details)
-                  // on every ↑/↓, synchronously on the keypress path — a primary
-                  // cause of calendar nav feeling like it "registers late". The pane
-                  // is now reconciled (cheap, memoized) and the poster hook clears
-                  // stale images on fetch, so no remount is needed for correctness.
-                  key="browse-companion"
-                  marginLeft={companionBesideList ? 2 : 0}
-                  marginTop={companionBesideList ? 0 : 1}
-                  flexDirection="column"
-                  width={previewWidth}
-                >
-                  {showPreviewRail && previewRailModel ? (
-                    <PreviewRail
-                      model={previewRailModel}
-                      width={previewWidth}
-                      // While navigating, suppress framebuffer-heavy text and sixel.
-                      // Sixel is out-of-band, but unlike Kitty it has no independent
-                      // delete command; unmounting hands its stale rectangle back to
-                      // the overlay manager immediately. reserveRows keeps the slot
-                      // stable while the settled poster replaces it.
-                      poster={
-                        navigating && suppressPosterWhileNavigating(poster) ? undefined : poster
-                      }
-                      reserveRows={PREVIEW_POSTER_ROWS}
-                    />
-                  ) : (
-                    <DetailsSheetUI
-                      data={companionView}
-                      lines={buildDetailsSheetLines(selectedOption, companionView.secondary)}
-                      width={previewWidth}
-                      scrollIndex={0}
-                      maxVisibleLines={viewport.breakpoint === "wide" ? 14 : 10}
-                    />
-                  )}
-                </Box>
-              ) : null}
-            </Box>
-          ) : searchState === "error" && errorMessage ? (
-            <CalendarScheduleStatus
-              model={buildCalendarErrorState(errorMessage)}
-              width={Math.min(innerWidth, 72)}
-            />
-          ) : (
-            <CalendarScheduleStatus
-              model={
-                searchState === "loading"
-                  ? buildCalendarLoadingState()
-                  : buildCalendarEmptyState(
-                      calendarEmptyModeLabel,
-                      options.length === 0 ? emptyMessage : undefined,
-                    )
-              }
-              width={Math.min(innerWidth, 72)}
-            />
-          )}
-        </Box>
-        {palettePanel}
-        {feedback}
-        {keyRow}
-      </Box>
-    );
-  }
 
   const sidePoster =
     !showSidePoster || (navigating && suppressPosterWhileNavigating(poster)) ? undefined : poster;

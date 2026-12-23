@@ -38,7 +38,7 @@ export type RootContentRendererContext = {
  * `Box` identity (keyed by session id) and the `RootContentSuspension`
  * wrapper are present in both states — only `display` and the suspended
  * flag change — so React never unmounts the session's local state (typed
- * query, selection, focus zone, calendar cursor, …) while an overlay is
+ * query, selection, focus zone, …) while an overlay is
  * open on top of it.
  */
 export function RetainedRootContentLayer({

@@ -1,6 +1,6 @@
-import { formatLocalDayKey } from "@/app-shell/calendar-ui.model";
 import type { BrowseIdleContext } from "@/app-shell/types";
 import type { Container } from "@/container";
+import { localDayKey } from "@/domain/calendar/local-day";
 import {
   historyLaunchSelectionFromContinuation,
   type HistoryLaunchSelection,
@@ -179,7 +179,7 @@ export async function buildBrowseIdleContext(
     // UTC date of "now" and of each airing time put a user east or west of
     // UTC on the wrong day, so the nudge and the calendar's Today disagreed.
     // Muted titles stay silent here too.
-    const todayKey = formatLocalDayKey(new Date());
+    const todayKey = localDayKey(new Date());
     const mutedTitles = new Set(
       container.followedTitleRepository.listByPreference("muted").map((record) => record.titleId),
     );
@@ -188,7 +188,7 @@ export async function buildBrowseIdleContext(
     for (const projection of progressMap.values()) {
       if (!projection.nextAiringAt || mutedTitles.has(projection.titleId)) continue;
       const airingAt = new Date(projection.nextAiringAt);
-      if (!Number.isNaN(airingAt.getTime()) && formatLocalDayKey(airingAt) === todayKey) {
+      if (!Number.isNaN(airingAt.getTime()) && localDayKey(airingAt) === todayKey) {
         airingTodayCount += 1;
       }
     }

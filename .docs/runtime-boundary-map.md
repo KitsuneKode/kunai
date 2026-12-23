@@ -88,10 +88,10 @@ surface it owns.
 - **`.ts` logic modules:** kebab-case filenames (`playback-resolve-policy.ts`,
   `download-service.ts`). Class export names stay PascalCase
   (`export class DownloadService`).
-- **`.tsx` Ink components:** PascalCase (`ListRow.tsx`) or the shell suffixes
+- **`.tsx` Ink components:** PascalCase (`PreviewRail.tsx`) or the shell suffixes
   `*-shell.tsx` / `*-ui.tsx`.
 - **`.model.ts` companions:** PascalCase prefix matching the component
-  (`ListRow.model.ts`).
+  (`PreviewRail.model.ts`).
 - Existing PascalCase `.ts` service/phase files are migration debt. Rename them
   only under the rename policy below; new `.ts` files must be kebab-case.
 

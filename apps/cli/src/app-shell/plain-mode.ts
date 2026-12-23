@@ -70,14 +70,6 @@ export function compactSelectionPrefix(
   return selected ? "▌" : " ";
 }
 
-/** Suppresses Ink box-drawing borders in plain mode so screen readers skip box art. */
-export function plainBorderStyle<T extends "single" | "round">(
-  style: T,
-  plain: boolean = plainModeEnabled(),
-): T | undefined {
-  return plain ? undefined : style;
-}
-
 /** Brand text without decorative fox emoji in plain mode. */
 export function plainBrandLabel(plain: boolean = plainModeEnabled()): string {
   return plain ? "Kunai" : "🦊 Kunai";

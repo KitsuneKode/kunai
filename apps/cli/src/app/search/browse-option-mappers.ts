@@ -1,7 +1,5 @@
 import type { BrowseShellOption, ShellPanelLine } from "@/app-shell/types";
 import { buildLocalFilterFacts } from "@/app/search/browse-local-filter-facts";
-import { isCalendarSearchResult } from "@/app/search/calendar-results";
-import type { CalendarItem } from "@/domain/calendar/calendar-item";
 import { resolveCatalogPosterUrl } from "@/domain/catalog/resolve-catalog-poster-url";
 import type { ListService } from "@/domain/lists/ListService";
 import { isAnimeContent } from "@/domain/media/content-kind";
@@ -105,50 +103,6 @@ function formatRating(rating: number | null | undefined): string | undefined {
   return `${rating.toFixed(1)}/10 TMDB`;
 }
 
-function kindLabel(kind: CalendarItem["contentKind"]): string {
-  return kind === "anime" ? "Anime" : kind === "movie" ? "Film" : "Series";
-}
-
-function toCalendarBrowseOption(
-  result: SearchResult,
-  listService?: ListService,
-): BrowseShellOption<SearchResult> {
-  const calendar = result.calendar;
-  const inWatchlist = calendar?.inWatchlist ?? listService?.isInWatchlist(result.id) ?? false;
-  const posterUrl = toPosterUrl(result.posterPath);
-  return {
-    value: result,
-    localFilterFacts: buildLocalFilterFacts({
-      result,
-      calendar,
-    }),
-    label: result.title,
-    detail: result.overview?.trim() ?? "",
-    calendar,
-    previewTitle: result.title,
-    previewMeta: [
-      calendar ? kindLabel(calendar.contentKind) : result.type === "series" ? "Series" : "Film",
-      result.year || undefined,
-      calendar?.display.time ?? undefined,
-      formatRating(result.rating),
-    ].filter((value): value is string => Boolean(value)),
-    previewDayKey: calendar?.dayKey ?? undefined,
-    previewTime: calendar?.display.time ?? undefined,
-    previewBadge: inWatchlist ? "wl" : calendar?.display.badge,
-    previewFacts: [
-      {
-        label: "Release",
-        detail: calendar?.display.statusLabel || result.overview || "Schedule details unavailable",
-        tone: "info" as const,
-      },
-    ],
-    previewImageUrl: posterUrl,
-    previewRating: formatRating(result.rating),
-    previewBody: result.overview || "No schedule details available.",
-    previewNote: "Press Enter to open this release.",
-  };
-}
-
 function buildHistoryBadge(entry: HistoryProgress | null | undefined): string | undefined {
   if (!entry) return undefined;
   const ep =
@@ -177,10 +131,6 @@ export function toBrowseResultOption(
   listService?: ListService,
   optionContext?: BrowseResultOptionContext,
 ): BrowseShellOption<SearchResult> {
-  if (isCalendarSearchResult(result)) {
-    return toCalendarBrowseOption(result, listService);
-  }
-
   const historyBadge = buildHistoryBadge(historyEntry);
   const enrichmentBadges = enrichment?.badges ?? [];
   const inWatchlist = listService?.isInWatchlist(result.id) ?? false;
@@ -244,11 +194,8 @@ export function toBrowseResultOption(
     }${overview ? ` · ${overview}` : ""}`,
     previewTitle: displayTitle,
     previewMeta: meta,
-    // Membership stays first. `previewBadge` is not free-form: calendar banding
-    // (`isCalendarTrackedOption`), the calendar episode-code slot, and the preview
-    // rail all exact-match "wl", so a live label in front would quietly drop a
-    // watchlisted broadcast out of all three. Live state is carried by the meta line
-    // and the preview facts, so nothing is lost by ranking it below.
+    // Membership stays first: results match "wl" exactly, so a live label in front
+    // would hide that a broadcast is saved.
     previewBadge: inWatchlist
       ? "wl"
       : isFollowing

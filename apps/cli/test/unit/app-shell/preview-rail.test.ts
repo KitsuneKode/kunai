@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test";
 
 import {
   getPreviewPosterLabel,
-  shouldRenderPreviewRail,
   visiblePreviewFacts,
 } from "@/app-shell/primitives/PreviewRail.model";
 
@@ -22,11 +21,5 @@ describe("PreviewRail helpers", () => {
         { label: "Provider", value: "" },
       ]),
     ).toEqual([{ label: "State", value: "available" }]);
-  });
-
-  test("collapses rail before list on narrow terminals", () => {
-    expect(shouldRenderPreviewRail({ columns: 119, hasModel: true })).toBe(false);
-    expect(shouldRenderPreviewRail({ columns: 120, hasModel: true })).toBe(true);
-    expect(shouldRenderPreviewRail({ columns: 132, hasModel: true })).toBe(true);
   });
 });

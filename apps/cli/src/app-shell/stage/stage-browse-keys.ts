@@ -16,8 +16,7 @@ export type BrowseStage =
   | { readonly kind: "loading" }
   | { readonly kind: "failed" }
   | { readonly kind: "narrow" }
-  | { readonly kind: "details"; readonly action?: string; readonly choices: number }
-  | { readonly kind: "calendar"; readonly failed: boolean; readonly rows: boolean };
+  | { readonly kind: "details"; readonly action?: string; readonly choices: number };
 
 export const LANES = [
   { id: "series", label: "Series & films" },
@@ -84,15 +83,6 @@ export function browseStageKeys(stage: BrowseStage, mode: ShellMode): readonly S
         ...(stage.action ? [enter(stage.action.toLowerCase())] : []),
         ...(stage.choices > 1 ? [{ key: "←→", label: "choose" }] : []),
         esc("back"),
-        COMMANDS,
-      ];
-    case "calendar":
-      if (stage.failed) return [{ key: "r", label: "retry", press: "r" }, esc("home"), COMMANDS];
-      return [
-        ...(stage.rows ? [enter("play"), space] : []),
-        { key: "←→", label: "day" },
-        { key: "Tab", label: "type", press: PRESS.tab },
-        esc("home"),
         COMMANDS,
       ];
   }

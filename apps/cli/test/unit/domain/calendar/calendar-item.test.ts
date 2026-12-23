@@ -18,15 +18,14 @@ function scheduleItem(overrides: Partial<CatalogScheduleItem>): CatalogScheduleI
   };
 }
 
-test("anime airing today maps to airing-today reason with time + episode code", () => {
+test("anime airing today maps to airing-today reason and keeps its episode", () => {
   const item = buildCalendarItem(scheduleItem({ episode: 29 }), { nowMs: NOW });
   expect(item.contentKind).toBe("anime");
   expect(item.releaseStatus).toBe("upcoming");
   expect(item.reason).toBe("airing-today");
   expect(item.providerConfirmed).toBe(false);
-  expect(item.display.episodeCode).toBe("E29");
-  expect(item.display.statusLabel).toContain("airs today");
-  expect(item.display.time).not.toBeNull();
+  expect(item.episode).toBe(29);
+  expect(item.releasePrecision).toBe("timestamp");
 });
 
 test("anime released in the past maps to catalog-only", () => {
@@ -38,7 +37,7 @@ test("anime released in the past maps to catalog-only", () => {
   expect(item.reason).toBe("catalog-only");
 });
 
-test("series next episode keeps S/E code and date precision", () => {
+test("series next episode keeps season, episode and date precision", () => {
   const item = buildCalendarItem(
     scheduleItem({
       source: "tmdb",
@@ -55,7 +54,7 @@ test("series next episode keeps S/E code and date precision", () => {
     { nowMs: NOW },
   );
   expect(item.contentKind).toBe("series");
-  expect(item.display.episodeCode).toBe("S05E03");
+  expect(item).toMatchObject({ season: 5, episode: 3 });
   expect(item.releasePrecision).toBe("date");
   expect(item.reason).toBe("upcoming-episode");
 });
@@ -75,9 +74,8 @@ test("movie release item has no episode and movie-release reason", () => {
     { nowMs: NOW },
   );
   expect(item.contentKind).toBe("movie");
-  expect(item.display.episodeCode).toBe("");
+  expect(item.episode).toBeUndefined();
   expect(item.reason).toBe("movie-release");
-  expect(item.display.statusLabel.toLowerCase()).toContain("releases");
 });
 
 test("today date-only stays upcoming and is not confirmed", () => {
@@ -105,7 +103,6 @@ test("unknown release date never renders as confirmed", () => {
   expect(item.releaseStatus).toBe("unknown");
   expect(item.providerConfirmed).toBe(false);
   expect(item.reason).toBe("catalog-only");
-  expect(item.display.statusLabel.toLowerCase()).toContain("unknown");
 });
 
 test("provider-confirmed available item is marked confirmed", () => {

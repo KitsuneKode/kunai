@@ -1,9 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
-import { CalendarDayStrip, CalendarScheduleRow, CalendarTypeTabs } from "@/app-shell/calendar-ui";
 import { CapabilityIssueStrip } from "@/app-shell/CapabilityIssueStrip";
 import { companionMode, companionToggleable } from "@/app-shell/companion-policy";
-import { DetailsSheetUI } from "@/app-shell/details-pane-ui";
 import {
   buildDiagnosticsPanelModel,
   flattenDiagnosticsPanelSpans,
@@ -19,8 +17,6 @@ import { PostPlayShell } from "@/app-shell/post-play-shell";
 import { ActionList } from "@/app-shell/primitives/ActionList";
 import { AppHeader } from "@/app-shell/primitives/AppHeader";
 import { ClaudeTabRow } from "@/app-shell/primitives/ClaudeTabRow";
-import { ListRow } from "@/app-shell/primitives/ListRow";
-import { listRowTitleColumn } from "@/app-shell/primitives/ListRow.model";
 import { LoadingState } from "@/app-shell/primitives/LoadingState";
 import { SectionGroup } from "@/app-shell/primitives/SectionGroup";
 import { SegmentedControl } from "@/app-shell/primitives/SegmentedControl";
@@ -232,12 +228,6 @@ describe("plain / screen-reader rendering across every shell surface", () => {
     const frame = captureFrame(
       <>
         <InputField label="Search" value="Dune" onChange={() => {}} focus />
-        <ListRow selected rowWidth={80} columns={[listRowTitleColumn("Dune: Part Two", 40)]} />
-        <ListRow
-          selected={false}
-          rowWidth={80}
-          columns={[listRowTitleColumn("Blade Runner 2049", 40)]}
-        />
         <SearchSuggestionBand
           width={80}
           selectedIndex={0}
@@ -288,11 +278,10 @@ describe("plain / screen-reader rendering across every shell surface", () => {
 
     expect(frame).not.toMatch(DECORATIVE_NOISE);
     expect(frame).toContain("Search (focused): Dune");
-    expect(frame).toContain("[selected] Dune: Part Two");
     expect(frame).toContain("Loading suggestions...");
   });
 
-  test("details surfaces: the title page and the calendar pane", () => {
+  test("the title page says what a glyph would", () => {
     enablePlainMode();
     const frame = captureFrame(
       <>
@@ -316,14 +305,6 @@ describe("plain / screen-reader rendering across every shell surface", () => {
             links: { items: [] },
             trailerUrl: "https://example.test/trailer",
           }}
-        />
-        <DetailsSheetUI
-          width={76}
-          data={{
-            primary: { title: "Arrival", type: "movie", year: "2016", genres: ["Sci-Fi"] },
-            secondary: null,
-          }}
-          lines={[{ label: "Runtime", detail: "116 min" }]}
         />
       </>,
       { columns: 100, rows: 60 },
@@ -572,7 +553,7 @@ describe("plain / screen-reader rendering across every shell surface", () => {
     expect(machine).toContain("ok      mpv");
   });
 
-  test("playing, diagnostics and the calendar drop decorative glyphs", () => {
+  test("playing and diagnostics drop decorative glyphs", () => {
     enablePlainMode();
     const frame = captureFrame(
       <>
@@ -609,20 +590,6 @@ describe("plain / screen-reader rendering across every shell surface", () => {
             ],
           }}
         />
-        <CalendarScheduleRow
-          option={{ value: "andor", label: "Andor" }}
-          selected
-          rowWidth={60}
-          timeLabel="20:00"
-          isNew
-        />
-        <CalendarScheduleRow
-          option={{ value: "dune", label: "Dune" }}
-          selected={false}
-          rowWidth={60}
-          timeLabel="21:00"
-          tracked
-        />
       </>,
       { columns: 100, rows: 80 },
     );
@@ -634,8 +601,6 @@ describe("plain / screen-reader rendering across every shell surface", () => {
     expect(frame).toContain("Next: Episode 3");
     expect(frame).toContain("Verdict");
     expect(frame).not.toContain("───");
-    expect(frame).toContain("[new] Andor");
-    expect(frame).toContain("[tracked] Dune");
     expect(frame).not.toContain("▸");
   });
 
@@ -764,14 +729,6 @@ function diagnosticSpanLines() {
   }));
 }
 
-function calendarDays() {
-  return Array.from({ length: 10 }, (_, index) => ({
-    key: `2026-11-${String(index + 1).padStart(2, "0")}`,
-    label: `DAY ${index + 1}`,
-    isToday: index === 5,
-  }));
-}
-
 describe("plain mode glyph guard", () => {
   beforeEach(() => {
     savedPlain = process.env.KUNAI_PLAIN;
@@ -785,7 +742,6 @@ describe("plain mode glyph guard", () => {
 
   test("root shells and overlays at 80 and 140 columns stay free of decorative glyphs", async () => {
     enablePlainMode();
-    const days = calendarDays();
     const registry = settingsRegistry();
     const page = buildSettingsPage(registry, { activeSectionIndex: 0 });
     const settingsState = {
@@ -843,15 +799,6 @@ describe("plain mode glyph guard", () => {
             footerActions={[]}
             onClose={() => {}}
           />
-          <CalendarDayStrip days={days} selectedDayKey={days[4]?.key ?? null} />
-          <CalendarTypeTabs activeTab="TV" compact={false} maxWidth={140} />
-          <CalendarScheduleRow
-            option={{ value: "andor", label: "Andor" }}
-            selected
-            rowWidth={Math.max(40, columns - 8)}
-            timeLabel="20:00"
-            isNew
-          />
           <SettingsOverlay
             page={page}
             state={settingsState}
@@ -883,10 +830,6 @@ describe("plain mode glyph guard", () => {
       expect(frame).toContain("[collapsed]");
       expect(frame).toContain("42%");
       expect(frame).toContain("[active]");
-      expect(frame).toContain("(today)");
-      expect(frame).toContain("previous");
-      expect(frame).toContain("next");
-      expect(frame).toContain("Tab cycles type");
       expect(frame).toContain("Help");
       expect(frame).not.toMatch(PLAIN_MODE_GLYPHS);
     }

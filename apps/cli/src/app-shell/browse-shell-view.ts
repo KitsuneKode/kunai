@@ -8,9 +8,6 @@ import type { BrowseShellOption } from "./types";
 /** Minimum loaded results before local narrow mode is worth its space. */
 export const MIN_RESULTS_FOR_LOCAL_FILTER = 12;
 
-/** Rendered height of the companion poster; reserved so the slot never reflows. */
-export const PREVIEW_POSTER_ROWS = 9;
-
 /**
  * Render an unknown error in a user-visible string. An `Error` with a message
  * gets its message; everything else gets `String(error)` so we never show

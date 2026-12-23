@@ -174,15 +174,13 @@ or closing the overlay.
 
 Other surfaces currently receive unhandled vertical wheel reports as arrow
 keys. That is a keyboard fallback, not complete pointer support for their
-controls. Calendar rows, player-window controls, and destructive menus
-must add their own tested pointer ownership before claiming click parity.
+controls. Player-window controls must add their own tested pointer ownership before claiming click parity.
 Incomplete reports expire after 50 ms idle or 64 buffered bytes; expiry
 returns held bytes rather than silently swallowing later keystrokes.
 
 ### Browse
 
-Browse is one stage with four views: home, results, title, and the schedule
-(which keeps its own layout). Rules that hold in all of them:
+Browse is one stage with three views: home, results and title. Rules that hold in all of them:
 
 - **Letters search.** A letter typed anywhere in Browse goes into the search
   box, so no letter is a shortcut. Actions on the title in focus live in the
@@ -328,30 +326,17 @@ Ink to flush its first frame before entering the background scheduler.
 A surface that owns a route must exist before its I/O starts. The calendar is the reference
 implementation:
 
-- `SearchPhase` does not await a schedule bundle. It increments a monotonic
-  `calendarRequestKey`, clears the ordinary query/result state for the route, and opens the
-  browse shell immediately with that request.
-- `useCalendarRoute` (`apps/cli/src/app-shell/hooks/use-calendar-route.ts`) owns the five states
-  the surface can be in: `loading`, `retrying`, `success`, `empty`, `error`. Route identity comes
-  from the request, never from whether the loaded rows happen to look like calendar rows.
-- Loading and retrying render the existing Sakura loader under the existing reduced-motion policy
-  (`KUNAI_REDUCED_MOTION` / `NO_MOTION`); there is no calendar-specific motion setting.
-- Zero rows are an `empty` calendar, not a fallback to generic browse idle copy. The route keeps
-  its chrome and its keyboard.
-- Failure keeps calendar chrome, shows one bounded sentence (source URLs and tokens stay in
-  structured diagnostics), and offers `r` to retry. Retry reloads in place — the surface does not
-  remount.
-- Every attempt owns one `AbortController` plus a latest-request gate. A superseded, cancelled, or
-  unmounted attempt can never call the acceptance callback, so it can never write results,
-  diagnostics, the route subtitle, or the calendar visit stamp. Esc aborts the in-flight request.
+- `/calendar` opens a list (`apps/cli/src/app-shell/lists/calendar-list.tsx`) at once, showing the
+  schedule kept from the last visit. The new one is loaded underneath and takes its place, so there
+  is something to read before the network answers.
+- Loading says so in the list; an empty list, a failed load and being offline are three different
+  screens, each with its one next step. A failure offers "Try again" and keeps what was shown.
+- Closing the list aborts the request. An aborted attempt never writes results or the visit stamp.
 - Cancellation outranks source outcomes underneath: `loadCalendarResults` settles only the source
   operations that actually exist, re-checks the signal after `allSettled`, keeps partial success
   usable, and raises a bounded `AggregateError` when every real source failed.
   `ResultEnrichmentService.enrichResults()` takes the same signal and refuses to seed its cache
   from an abandoned attempt.
-- Leaving the schedule for other content (Esc, search, trending, recommendations) releases the
-  route as well as the calendar UI state, so a settled route can never keep rendering ordinary
-  results through calendar chrome.
 
 ### Search type-ahead suggestion band
 
@@ -415,9 +400,9 @@ Keyboard contract:
 
 Suppression — the band simply does not exist:
 
-- command mode, calendar view, any open overlay, loading/searching states, and playback or
+- command mode, any open overlay, loading/searching states, and playback or
   post-play surfaces (the band lives inside browse only).
-- blocked/ultra-compact terminals — same `<40 cols / <16 rows` threshold as `viewport.ultraCompact`. Portrait phones (40–55 cols) get the narrow single-column track rather than the blocker; Calendar shows its active type as one line there.
+- blocked/ultra-compact terminals — same `<40 cols / <16 rows` threshold as `viewport.ultraCompact`. Portrait phones (40–55 cols) get the narrow single-column track rather than the blocker.
 - a draft below 2 chars, a draft equal to the submitted query (bootstrap `-S` results and
   preserved-search remounts land here — the band stays quiet until the user edits).
 

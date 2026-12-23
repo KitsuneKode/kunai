@@ -447,7 +447,3 @@ function compareCalendarItems(left: CatalogScheduleItem, right: CatalogScheduleI
   if (popularityDelta !== 0) return popularityDelta;
   return left.titleName.localeCompare(right.titleName);
 }
-
-export function isCalendarSearchResult(result: SearchResult): boolean {
-  return result.calendar !== undefined;
-}

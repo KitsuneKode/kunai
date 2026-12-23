@@ -9,7 +9,6 @@ describe("decideBrowseFilterAction", () => {
         action: "filters",
         searchState: "idle",
         optionCount: 0,
-        isCalendarView: false,
       }),
     ).toEqual({ kind: "open-facets" });
   });
@@ -20,7 +19,6 @@ describe("decideBrowseFilterAction", () => {
         action: "filters",
         searchState: "ready",
         optionCount: 12,
-        isCalendarView: false,
       }),
     ).toEqual({ kind: "open-facets" });
   });
@@ -31,7 +29,6 @@ describe("decideBrowseFilterAction", () => {
         action: "narrow-results",
         searchState: "ready",
         optionCount: 12,
-        isCalendarView: false,
       }),
     ).toEqual({ kind: "open-narrow" });
 
@@ -40,7 +37,6 @@ describe("decideBrowseFilterAction", () => {
         action: "narrow-results",
         searchState: "idle",
         optionCount: 0,
-        isCalendarView: false,
       }),
     ).toEqual({ kind: "ignore" });
   });
