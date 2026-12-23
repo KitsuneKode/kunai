@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-01"
+lastReviewed: "2026-12-22T23:02:00Z"
 ---
 
 # Terminal pointer controls

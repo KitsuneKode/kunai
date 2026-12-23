@@ -1,7 +1,7 @@
 {
   "version": "0.4.1",
   "cliVersion": "0.4.1",
-  "commandCount": 86,
+  "commandCount": 87,
   "providerIds": [
     "vidlink",
     "vidrock",
@@ -645,6 +645,12 @@
       "description": "Add this title to favorites, or remove it"
     },
     {
+      "id": "not-interested",
+      "label": "Not Interested",
+      "aliases": ["not-interested", "hide", "hide-title", "unhide"],
+      "description": "Stop suggesting this title, or suggest it again"
+    },
+    {
       "id": "follow",
       "label": "Follow Releases",
       "aliases": ["follow", "track", "track-releases"],
@@ -1265,6 +1271,24 @@
       "label": "Download the highlighted title",
       "tier": "surface",
       "order": 220
+    },
+    {
+      "id": "browse-save",
+      "scope": "browse",
+      "group": "While browsing",
+      "keys": "⌃S",
+      "label": "Save the highlighted title for later",
+      "tier": "surface",
+      "order": 230
+    },
+    {
+      "id": "browse-not-interested",
+      "scope": "browse",
+      "group": "While browsing",
+      "keys": "⌃X",
+      "label": "Stop suggesting the highlighted title",
+      "tier": "surface",
+      "order": 240
     },
     {
       "id": "browse-trending",

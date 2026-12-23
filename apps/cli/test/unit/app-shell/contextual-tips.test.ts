@@ -20,6 +20,7 @@ import {
   type ContextualTipSurface,
 } from "@/domain/session/contextual-tips";
 import { SessionStateManagerImpl } from "@/domain/session/SessionStateManager";
+import type { ActivePlayerControl } from "@/infra/player/PlayerControlService";
 import type { KitsuneConfig } from "@/services/persistence/ConfigService";
 import { ConfigServiceImpl } from "@/services/persistence/ConfigServiceImpl";
 import type { ConfigStore } from "@/services/persistence/ConfigStore";
@@ -297,7 +298,7 @@ describe("first times", () => {
     const shown: string[] = [];
     const lines: string[] = [];
     setContextualTipListener((line) => lines.push(line));
-    const playing = (player: object) =>
+    const playing = (player: Pick<ActivePlayerControl, "showOsdMessage">) =>
       // SAFETY: the tip reads the active player's message call and nothing else.
       ({ ...container, playerControl: { getActive: () => player } }) as never as Container;
 

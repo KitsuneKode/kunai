@@ -358,7 +358,11 @@ test("post-playback recommendation seed is immediate and prefetched-only", () =>
   ).toEqual([]);
 });
 
-function lane(getForTitle: (id: string) => Promise<unknown>, watched: readonly unknown[] = []) {
+function lane(
+  getForTitle: (id: string) => Promise<{ readonly items: readonly object[] }>,
+  watched: readonly unknown[] = [],
+): never {
+  // SAFETY: picks read only these four calls of the container.
   return {
     recommendationService: { getForTitle },
     historyRepository: { listLatestByTitle: () => watched },

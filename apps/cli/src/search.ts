@@ -128,12 +128,10 @@ export async function lookupTmdbTitleByImdb(
   imdbId: string,
   signal?: AbortSignal,
 ): Promise<SearchResult[]> {
-  const found = (await fetchTmdbSearchJson(
-    `/find/${encodeURIComponent(imdbId)}?external_source=imdb_id`,
-    signal,
-  )) as Record<string, unknown> | null;
+  const path = `/find/${encodeURIComponent(imdbId)}?external_source=imdb_id`;
+  const found = readSearchRecord(await fetchTmdbSearchJson(path, signal));
   const read = (key: string, type: "movie" | "series") => {
-    const records = found?.[key];
+    const records = found[key];
     return Array.isArray(records)
       ? records.map((record) => tmdbRecordToSearchResult(readSearchRecord(record), type))
       : [];

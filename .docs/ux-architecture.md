@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-22T14:11:59Z"
+lastReviewed: "2026-12-22T23:02:00Z"
 ---
 
 # Kunai — UX Architecture
@@ -488,9 +488,8 @@ get no decorative animation.
 - data-driven pickers that can grow beyond the compact threshold keep type-to-filter behavior
 - picker filtering should keep terminal-style editing semantics where practical
 - if a picker filter is non-empty, the first `Esc` clears the filter and the second `Esc` closes the picker — unless a destructive confirmation is armed, because confirmation cancellation is always higher priority
-- picker states should keep a compact local title strip with:
-  - task title, like `Choose episode`
-  - one short context line, like `Season 2 · 12 episodes`
+- a picker opened from a title keeps that title and its artwork on screen, with one short
+  context line, like `Season 2, 12 episodes`
 - picker rows should stay dense and single-line by default
 - selected-item detail should live in a companion or selection panel, not by expanding every row
 - when a picker is active, the picker owns interaction but should keep a lighter selection or companion panel visible when space allows

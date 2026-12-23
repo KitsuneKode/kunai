@@ -2,7 +2,7 @@
 title: Kunai CLI Keybindings
 description: Screen-by-screen keybinding map for the Kunai terminal shell.
 status: current
-lastReviewed: "2026-12-22T14:11:59Z"
+lastReviewed: "2026-12-22T23:02:00Z"
 ---
 
 # Kunai CLI Keybindings
@@ -62,12 +62,12 @@ Saving, queueing, following, downloading and favouriting the title in focus are
 | `Ctrl+Z`            | Undo the last list, queue or follow change              |
 | `Esc`               | Back one view; clear while typing                       |
 
-Use `/provider` from browse or playback command surfaces to change provider. From browse it opens the provider actions menu (switch for this session, defaults and priority, on/off switches, definitions) and the picker is its first row; a session switch does not rewrite the saved default. While playing, the same command opens the Tracks panel at its provider section instead. Provider switching should stay explicit; opening the provider picker does not change provider until a row is confirmed. Its footer is the whole key reference — `[↑↓] select`, `[enter] switch`, `[esc] close` (`show all` while a filter is typed), `[/] commands` — and a chip a narrow terminal drops is named in the footer's text line instead.
+Use `/provider` from browse or playback command surfaces to change provider. From browse it opens the provider actions menu (switch for this session, defaults and priority, on/off switches, definitions) and the picker is its first row; a session switch does not rewrite the saved default. While playing, the same command opens the sources panel at its Source tab instead. Provider switching should stay explicit; opening the provider picker does not change provider until a row is confirmed. Its footer is the whole key reference — `[↑↓] select`, `[enter] switch`, `[esc] close` (`show all` while a filter is typed), `[/] commands` — and a chip a narrow terminal drops is named in the footer's text line instead.
 
 ## Mouse in browse results
 
 In a compatible terminal, the pointer selects the card or result under it and a
-click plays it. Click the search field to resume typing. Scrolling
+click plays it. A right click opens its page. Click the search field to resume typing. Scrolling
 stops at the list boundaries; keyboard arrows still wrap. Covered results do
 not accept clicks while an overlay or command palette owns focus. This does
 not imply click support for every surface.
@@ -145,7 +145,7 @@ These keys are available while `mpv` is active and the shell is supervising it.
 | `o`         | Open source picker without changing source until selection is confirmed                                                                            |
 | `Shift+F`   | Try fallback provider when available (bare `f` is intentionally unbound)                                                                           |
 | `l`         | Favourite / unfavourite the current title (not `f`, which sits beside `Shift+F`)                                                                   |
-| `/provider` | Open the Tracks panel at its provider section; nothing changes until a row is confirmed                                                            |
+| `/provider` | Open the sources panel at its Source tab; nothing changes until a row is confirmed                                                                 |
 | `Ctrl+R`    | Refresh / recover the current stream                                                                                                               |
 | `s`         | Reload subtitles                                                                                                                                   |
 | `b`         | Manually skip the currently offered timing segment                                                                                                 |

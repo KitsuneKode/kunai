@@ -28,7 +28,7 @@ export interface MediaActionRouterDeps {
   };
   readonly watchlist?: {
     readonly addToWatchlist: (item: MediaItemIdentity) => Promise<void> | void;
-    readonly toggleWatchlist?: (item: MediaItemIdentity) => Promise<unknown> | unknown;
+    readonly toggleWatchlist?: (item: MediaItemIdentity) => Promise<void>;
   };
   readonly favorites?: {
     /** Reports which way it went, so the caller can say so without re-reading. */

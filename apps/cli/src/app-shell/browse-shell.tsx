@@ -2187,7 +2187,10 @@ export function BrowseShell<T>({
         active={pointerActive}
         onSelect={setHomePosition}
         onRun={runHomeCard}
-        onOpen={(card) => openDetails(homeCardOption(card) as BrowseShellOption<T>, card)}
+        // SAFETY: a home card's option carries a SearchResult, which T is on every lane.
+        onOpen={(card) =>
+          openDetails(homeCardOption(card) as BrowseShellOption<T> | undefined, card)
+        }
       />
       {opening ? <CompanionHost moment={emptyMoment("empty")} rows={4} /> : null}
       {showIdleLoadingHint ? <Text color={palette.muted}>Loading your titles…</Text> : null}

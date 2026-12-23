@@ -121,7 +121,7 @@ export type MomentTip = {
   readonly teach: string;
 };
 
-export const MOMENT_TIPS: Readonly<Record<ContextualTipMoment, MomentTip>> = {
+export const MOMENT_TIPS = {
   "row-clicked": {
     id: "tip-row-click",
     teach: "click again to play, right click for more",
@@ -135,7 +135,7 @@ export const MOMENT_TIPS: Readonly<Record<ContextualTipMoment, MomentTip>> = {
     id: "tip-player-keys",
     teach: "? shows the keys",
   },
-};
+} satisfies Readonly<Record<ContextualTipMoment, MomentTip>>;
 
 /**
  * The tip a palette selection teaches on this surface, or null when the

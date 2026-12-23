@@ -89,6 +89,7 @@ describe("resolvePlaceholderTitle", () => {
 
 describe("nameFromHistory", () => {
   const watched = (title: string) => ({
+    // SAFETY: the lookup reads the title and nothing else.
     getLatestForTitleIdentity: () => ({ title }) as HistoryProgress,
   });
 
