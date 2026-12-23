@@ -15,6 +15,7 @@ import { reducedMotionEnabled } from "../motion-policy";
 import { MouseDispatchContext, type MouseDispatcher } from "../mouse/MouseRegions";
 import { allocKittyImageId, onTerminalImagesWiped } from "../poster-renderer";
 import { supportsStageBackdrop } from "../stage/stage-backdrop";
+import { useStageState } from "../stage/stage-store";
 import { useShellDimensions } from "../use-viewport-policy";
 import { letKannaRoam, type KannaRoamer } from "./roamer";
 import { kannaIsOut, sceneFor } from "./roaming";
@@ -110,7 +111,8 @@ export function KannaRoam({ state }: { readonly state: SessionState }) {
   const anchor = useRef<DOMElement | null>(null);
   const [roamer, setRoamer] = useState<KannaRoamer | null>(null);
 
-  const out = cell !== null && cols >= MIN_COLUMNS && rows >= MIN_ROWS && kannaMayRoam();
+  const { bare } = useStageState();
+  const out = !bare && cell !== null && cols >= MIN_COLUMNS && rows >= MIN_ROWS && kannaMayRoam();
   const tall = rows >= ROOMY_ROWS;
   const still = reducedMotionEnabled();
   const scene = sceneFor(state);

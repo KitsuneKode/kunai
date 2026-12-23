@@ -1152,7 +1152,7 @@ export function AppRoot({ container }: { container: Container }) {
       height={plain ? undefined : shellHeight}
       // A painted cell would cover the picture behind the text.
       backgroundColor={plain || stage.picture ? undefined : palette.bg}
-      paddingX={plain ? 0 : ROOT_HORIZONTAL_PADDING}
+      paddingX={plain || stage.bare ? 0 : ROOT_HORIZONTAL_PADDING}
       paddingY={0}
     >
       <KannaRoam state={state} />
@@ -1176,6 +1176,7 @@ export function AppRoot({ container }: { container: Container }) {
       )}
       <TransientRowSlot width={Math.max(36, shellWidth - 8)}>
         {(() => {
+          if (stage.bare) return null;
           const transient = selectTransientRow({
             alert: rootStatusSummary.alert ?? null,
             notificationToast,
@@ -1206,7 +1207,7 @@ export function AppRoot({ container }: { container: Container }) {
           downloadsEnabled={container.config.downloadsEnabled}
         />
       ) : null}
-      <Box marginTop={1} flexDirection="column" flexGrow={1}>
+      <Box marginTop={stage.bare ? 0 : 1} flexDirection="column" flexGrow={1}>
         <RootContentBody
           resolved={resolvedRootContent}
           ctx={{
