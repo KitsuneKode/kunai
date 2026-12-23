@@ -1,0 +1,41 @@
+{
+  "first": {
+    "success": true,
+    "alias": "re",
+    "attempt": "00000000-0000-4000-8000-000000000001",
+    "telemetry": true,
+    "data": {
+      "sources": [
+        { "url": "https://media.example.test/first.m3u8", "isM3U8": true, "quality": "default", "type": "hls" }
+      ],
+      "subtitles": [
+        { "url": "https://media.example.test/SIGNS.ass", "lang": "eng", "label": "English", "isDefault": false },
+        { "url": "https://media.example.test/FULL.ass", "lang": "Unknown", "label": "Unknown", "isDefault": true },
+        { "url": "https://media.example.test/SPANISH.ass", "lang": "Unknown", "label": "Unknown", "isDefault": false },
+        { "url": "https://media.example.test/NAMELESS.srt", "lang": "Unknown", "label": "Unknown", "isDefault": false }
+      ],
+      "intro": { "start": 3, "end": 93 },
+      "hasSub": true,
+      "hasDub": null
+    }
+  },
+  "second": {
+    "success": true,
+    "alias": "manu",
+    "attempt": "00000000-0000-4000-8000-000000000002",
+    "telemetry": true,
+    "data": {
+      "sources": [
+        { "url": "https://media.example.test/second.m3u8", "isM3U8": true, "quality": "default", "type": "hls" }
+      ],
+      "subtitles": [
+        {
+          "url": "https://media.example.test/PLAIN.vtt",
+          "lang": "Spanish (- Spanish(Latin America))",
+          "isDefault": true
+        }
+      ]
+    }
+  },
+  "exhausted": { "success": false, "data": null, "code": "EXHAUSTED" }
+}

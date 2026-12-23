@@ -173,12 +173,10 @@ async function sweepSource(id: string, lane: keyof typeof TITLES): Promise<void>
       const { stream } = resolved;
       const from = "from" in resolved ? resolved.from : undefined;
       if (!stream?.url) return { ...row, plays: false, problem: "no stream" };
-      const media = await materializePlaybackMediaForPlayback(
-        stream,
-        undefined,
-        undefined,
-        languages.audio,
-      );
+      const media = await materializePlaybackMediaForPlayback(stream, undefined, undefined, {
+        audio: languages.audio,
+        quality: languages.quality,
+      });
       const openedAt = Date.now();
       const shown = await verifyStreamPlaysInMpv({
         url: media.stream.url,

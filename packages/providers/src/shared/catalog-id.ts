@@ -40,3 +40,12 @@ export function resolveTmdbCatalogId(title: TitleIdentity): number | null {
     parseTmdbIdCandidate(title.id)
   );
 }
+
+/** The AniList id behind an anime title: an explicit id, or an `anilist:` prefixed `title.id`. */
+export function resolveAnilistCatalogId(title: TitleIdentity): string | undefined {
+  const prefixed = /^anilist:(\d+)$/.exec(title.id)?.[1];
+  for (const value of [title.externalIds?.anilistId, title.anilistId, prefixed]) {
+    if (parseCompletePositiveDecimalId(value) !== null) return value;
+  }
+  return undefined;
+}

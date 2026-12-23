@@ -134,6 +134,8 @@ export interface StreamInfo {
   readonly playbackSubtitle?: PlaybackSubtitleObservation;
   /** Presentation authority only; local player access still requires a validated LocalPlaybackSource. */
   readonly playbackSourceKind?: "local";
+  /** The best quality to open from an adaptive playlist: a hand pick, else the setting. */
+  readonly qualityLimit?: string;
   readonly url: string;
   readonly deferredLocator?: string;
   readonly headers: Record<string, string>;

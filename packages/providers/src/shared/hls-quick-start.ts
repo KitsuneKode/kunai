@@ -1,9 +1,16 @@
+import { hlsResolutionQualityClass } from "./hls-ladder";
 import { normalizeSubtitleLanguage } from "./subtitle-helpers";
 
 /** With this many audio tracks or fewer, every one is kept. */
 const KEEP_EVERY_AUDIO_UP_TO = 2;
 /** The usual sub and dub pair, so the player's audio key always has both. */
 const COMMON_AUDIO = new Set(["ja", "en"]);
+
+/** The saved audio and quality settings, as written: "dub", "ja", "best", "1080p". */
+export type PlaylistPreference = {
+  readonly audio?: string;
+  readonly quality?: string;
+};
 
 export type QuickStartMaster = {
   readonly text: string;
@@ -26,15 +33,15 @@ function attributes(tag: string): ReadonlyMap<string, string> {
  * FFmpeg opens every quality and every audio track in a master, one after
  * another, before the first frame. A show with nine languages and three
  * qualities took 16 to 25 seconds to start, and 3 to 4 once cut to one of
- * each. This keeps the quality mpv picks anyway (the highest bandwidth), and of
- * its audio the default, the language asked for, Japanese and English.
+ * each. This keeps the best quality within the one asked for, and of its audio
+ * the default, the language asked for, Japanese and English.
  *
  * Null when there is nothing to gain. When someone asks for a language the
  * playlist does not name, every audio track stays, so none is hidden.
  */
 export function quickStartHlsMaster(
   manifestText: string,
-  audioPreference?: string,
+  preference: PlaylistPreference = {},
 ): QuickStartMaster | null {
   const lines = manifestText.split(/\r?\n/);
   const variants = lines.flatMap((line, index) => {
@@ -44,10 +51,20 @@ export function quickStartHlsMaster(
     const tag = attributes(line);
     const uriIndex = index + 1 + offset;
     return [
-      { index, uriIndex, bandwidth: Number(tag.get("BANDWIDTH")) || 0, audio: tag.get("AUDIO") },
+      {
+        index,
+        uriIndex,
+        bandwidth: Number(tag.get("BANDWIDTH")) || 0,
+        audio: tag.get("AUDIO"),
+        quality: hlsResolutionQualityClass(line),
+      },
     ];
   });
-  const [first, ...others] = variants;
+  const wantedQuality = qualityLimit(preference.quality);
+  const within = variants.filter((variant) => (variant.quality ?? 0) <= wantedQuality);
+  const smallest = Math.min(...variants.map((variant) => variant.quality ?? 0));
+  const [first, ...others] =
+    within.length > 0 ? within : variants.filter((variant) => variant.quality === smallest);
   if (!first) return null;
   const best = others.reduce((top, next) => (next.bandwidth > top.bandwidth ? next : top), first);
 
@@ -66,7 +83,7 @@ export function quickStartHlsMaster(
   });
 
   const offered = audio.filter((track) => track.wanted);
-  const keptAudio = new Set(chooseAudio(offered, audioPreference).map((track) => track.index));
+  const keptAudio = new Set(chooseAudio(offered, preference.audio).map((track) => track.index));
   if (variants.length === 1 && keptAudio.size === audio.length) return null;
 
   const dropped = new Set([
@@ -77,6 +94,14 @@ export function quickStartHlsMaster(
     text: lines.filter((_line, index) => !dropped.has(index)).join("\n"),
     variantUri: lines[best.uriIndex]?.trim() ?? "",
   };
+}
+
+/** Encodes are rarely exact, so 1080p still takes a 1920x1088 one. */
+function qualityLimit(preference: string | undefined): number {
+  const value = preference?.trim().toLowerCase();
+  if (value === "4k") return 2160 * 1.1;
+  const stated = /^(\d{3,4})p?$/.exec(value ?? "")?.[1];
+  return stated ? Number(stated) * 1.1 : Number.POSITIVE_INFINITY;
 }
 
 type AudioTrack = {

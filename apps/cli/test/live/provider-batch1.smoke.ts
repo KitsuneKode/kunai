@@ -25,7 +25,24 @@ const config = {
     mode: "series" as const,
     title: { id: "550", type: "movie" as const, name: "Fight Club", year: "1999" },
   },
+  punkflix: {
+    mode: "series" as const,
+    title: { id: "438631", type: "movie" as const, name: "Dune", year: "2021" },
+  },
+  "kaizoku-films": {
+    mode: "series" as const,
+    title: { id: "438631", type: "movie" as const, name: "Dune", year: "2021" },
+  },
   anilight: {
+    mode: "anime" as const,
+    title: {
+      id: "anilist:21",
+      type: "series" as const,
+      name: "One Piece",
+      externalIds: { anilistId: "21" },
+    },
+  },
+  kaizoku: {
     mode: "anime" as const,
     title: {
       id: "anilist:21",
@@ -60,7 +77,7 @@ if (!config) {
     JSON.stringify({
       ok: false,
       stage: "argv",
-      reason: "expected cineruv|modiplay|anilight|anidap|anizone",
+      reason: "expected cineruv|modiplay|punkflix|kaizoku-films|anilight|kaizoku|anidap|anizone",
     }),
   );
   process.exit(1);

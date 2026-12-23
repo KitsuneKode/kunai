@@ -38,6 +38,14 @@ export interface PinnedRelayTransportOptions {
   readonly request?: RelayNodeRequest;
   readonly maxRequestBodyBytes: number;
   readonly maxResponseBodyBytes: number;
+  /** Give up on an address that has not finished connecting by then, and try the next one. */
+  readonly connectTimeoutMs?: number;
+  /**
+   * How many connections may be opened for one request, going round the addresses
+   * again if needed. Some networks reset a share of connections at random while
+   * they are being set up; the next one usually works. Defaults to one per address.
+   */
+  readonly connectAttempts?: number;
 }
 
 interface DiagnosticProviderContext {
@@ -122,7 +130,10 @@ export function createPinnedRelayTransport(options: PinnedRelayTransportOptions)
     });
     headers.host = url.host;
     const method = init.method ?? "GET";
-    for (const [index, selected] of answers.entries()) {
+    const attempts = Math.max(answers.length, options.connectAttempts ?? 0);
+    for (let index = 0; index < attempts; index += 1) {
+      const selected = answers[index % answers.length];
+      if (!selected) break;
       const requestOptions: RelayNodeRequestOptions = {
         protocol: url.protocol,
         hostname: selected.address,
@@ -144,6 +155,7 @@ export function createPinnedRelayTransport(options: PinnedRelayTransportOptions)
           requestOptions,
           body,
           options.maxResponseBodyBytes,
+          options.connectTimeoutMs,
         );
       } catch (error) {
         if (error instanceof RelayRequestAttemptError && !error.responseStarted) {
@@ -157,7 +169,15 @@ export function createPinnedRelayTransport(options: PinnedRelayTransportOptions)
             code: connectionDiagnosticCode(error.attemptCause),
           });
         }
-        if (!shouldRetryAddress(error, method, index, answers.length, init.signal)) {
+        if (
+          !shouldRetryAddress(
+            error,
+            method,
+            index,
+            { answers: answers.length, attempts },
+            init.signal,
+          )
+        ) {
           throw unwrapAttemptError(error);
         }
       }
@@ -216,14 +236,18 @@ function sendBoundedRequest(
   requestOptions: RelayNodeRequestOptions,
   body: Uint8Array,
   maxResponseBodyBytes: number,
+  connectTimeoutMs: number | undefined,
 ): Promise<Response> {
   return new Promise((resolve, reject) => {
     let settled = false;
     let responseStarted = false;
+    let connecting = false;
+    let connectTimer: ReturnType<typeof setTimeout> | undefined;
     const settleReject = (cause: unknown): void => {
       if (settled) return;
       settled = true;
-      reject(new RelayRequestAttemptError(cause, responseStarted));
+      clearTimeout(connectTimer);
+      reject(new RelayRequestAttemptError(cause, responseStarted, connecting));
     };
 
     let outbound: ClientRequest;
@@ -276,6 +300,21 @@ function sendBoundedRequest(
     }
 
     outbound.on("error", settleReject);
+    outbound.once("socket", (socket) => {
+      connecting = true;
+      if (connectTimeoutMs !== undefined) {
+        connectTimer = setTimeout(() => {
+          settleReject(
+            Object.assign(new Error("Connecting to the upstream timed out"), { code: "ETIMEDOUT" }),
+          );
+          outbound.destroy();
+        }, connectTimeoutMs);
+      }
+      socket.once(requestOptions.protocol === "https:" ? "secureConnect" : "connect", () => {
+        connecting = false;
+        clearTimeout(connectTimer);
+      });
+    });
     outbound.end(body.byteLength > 0 ? body : undefined);
   });
 }
@@ -287,6 +326,8 @@ class RelayRequestAttemptError extends Error {
   constructor(
     cause: unknown,
     readonly responseStarted: boolean,
+    /** The connection was still being set up, so nothing of the request was sent. */
+    readonly neverSent: boolean,
   ) {
     const attemptCause = normalizeRelayError(cause);
     super(attemptCause.message, { cause: attemptCause });
@@ -298,11 +339,15 @@ function shouldRetryAddress(
   cause: unknown,
   method: string,
   index: number,
-  answerCount: number,
+  limits: { readonly answers: number; readonly attempts: number },
   signal: AbortSignal | null | undefined,
 ): boolean {
   if (!(cause instanceof RelayRequestAttemptError) || cause.responseStarted) return false;
-  if (index + 1 >= answerCount || signal?.aborted) return false;
+  if (signal?.aborted) return false;
+  if (cause.neverSent) {
+    return index + 1 < limits.attempts && isRetryableConnectionError(cause.attemptCause);
+  }
+  if (index + 1 >= limits.answers) return false;
   const normalizedMethod = method.toUpperCase();
   if (normalizedMethod !== "GET" && normalizedMethod !== "HEAD") return false;
   return isRetryableConnectionError(cause.attemptCause);
