@@ -10,6 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
+import { kannaLinesFor, type KannaMoment } from "@/app-shell/kanna-voice";
 import {
   getKunaiPaths,
   PROFILE_MARKER,
@@ -199,8 +200,16 @@ function uploads(bytes: string): string[] {
 
 const idOf = (keys: string) => /(?:^|,)i=(\d+)/u.exec(keys)?.[1];
 
-const FIRST_RUN = /i can wait\.|take your time\.|just this one thing\./u;
-const RESOLVING = /a few providers deep\.|checking which mirrors are awake\.|running them down\./u;
+// One of a moment's lines is picked at random, so every one of them counts.
+const anyLine = (moment: KannaMoment) =>
+  new RegExp(
+    kannaLinesFor(moment)
+      .map((line) => line.replaceAll(".", "\\."))
+      .join("|"),
+    "u",
+  );
+const FIRST_RUN = anyLine("first-run");
+const RESOLVING = anyLine("resolving");
 const animated = (text: string) =>
   uploads(text).some((keys) => keys.startsWith("a=a,") && keys.includes("s=3"));
 /** The frames sent for one image. Each pose has its own count. */
@@ -316,8 +325,11 @@ describe("kanna on a kitty terminal", () => {
       const cleared = session.read().length;
       session.type("smoke");
       await session.waitFor((text) => text.slice(cleared).includes("smoke"), "the second query");
+      const searched = session.read().length;
       session.type("\r");
-      await session.waitFor((text) => text.includes("Smoke Movie"), "search results");
+      // The title alone can be a suggestion, and Enter does nothing while the
+      // search runs. Only a list of results offers "details".
+      await session.waitFor((text) => text.slice(searched).includes("details"), "search results");
       session.type("\r");
       const racing = await session.waitFor(
         (text) => RESOLVING.test(text) && playing(text) !== peek,
