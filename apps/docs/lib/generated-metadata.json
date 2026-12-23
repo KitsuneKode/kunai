@@ -23,7 +23,7 @@
     {
       "id": "vidlink",
       "displayName": "VidLink",
-      "description": "Movies and series with multi-language subtitles",
+      "description": "Films and series with subtitles in many languages",
       "domain": "vidlink.pro",
       "recommended": true,
       "mediaKinds": ["movie", "series"],
@@ -37,7 +37,7 @@
     {
       "id": "vidrock",
       "displayName": "VidRock",
-      "description": "Backup source for movies and series with direct video files",
+      "description": "Films and series as plain video files",
       "domain": "vidrock.net",
       "recommended": false,
       "mediaKinds": ["movie", "series"],
@@ -56,7 +56,7 @@
     {
       "id": "rivestream",
       "displayName": "Rivestream",
-      "description": "Mirror-aggregator for movies/series; coverage varies by title",
+      "description": "Films and series from several servers. Some titles are missing",
       "domain": "rivestream.app",
       "recommended": true,
       "mediaKinds": ["movie", "series"],
@@ -66,7 +66,7 @@
     {
       "id": "movy",
       "displayName": "Movy",
-      "description": "Movies and series via a multi-lane source aggregator",
+      "description": "Films and series from several servers",
       "domain": "movy.sx",
       "recommended": false,
       "mediaKinds": ["movie", "series"],
@@ -81,7 +81,7 @@
     {
       "id": "cineruv",
       "displayName": "Cineruv",
-      "description": "Movies and series through Cineruv's multi-source API (CineJoy, VidZee, VidNest)",
+      "description": "Films and series from several servers",
       "domain": "cineruv.website",
       "recommended": false,
       "mediaKinds": ["movie", "series"],
@@ -96,7 +96,7 @@
     {
       "id": "modiplay",
       "displayName": "ModiPlay",
-      "description": "Movies and series through ModiPlay's vsembed dual-audio HLS backend",
+      "description": "Films and series, some with a second language",
       "domain": "rozgarlelo.modiplay.xyz",
       "recommended": false,
       "mediaKinds": ["movie", "series"],
@@ -110,7 +110,7 @@
     {
       "id": "hianime",
       "displayName": "HiAnime",
-      "description": "Anime episodes in sub and dub via HiAnime (ani-cli parity lane)",
+      "description": "Anime with subtitles or dubbed",
       "domain": "hianime.fm",
       "recommended": true,
       "mediaKinds": ["anime"],
@@ -134,7 +134,7 @@
     {
       "id": "miruro",
       "displayName": "Miruro",
-      "description": "Primary anime source — sub and dub from many backends behind one AniList-keyed pipe",
+      "description": "Anime with subtitles or dubbed, from several servers",
       "domain": "www.miruro.bz",
       "recommended": true,
       "mediaKinds": ["anime"],
@@ -166,7 +166,7 @@
     {
       "id": "animegg",
       "displayName": "AnimeGG",
-      "description": "Independent anime source — direct MP4s, sub and dub, no AniList dependency",
+      "description": "Anime with subtitles or dubbed, as plain video files",
       "domain": "www.animegg.org",
       "recommended": true,
       "mediaKinds": ["anime"],
@@ -186,7 +186,7 @@
     {
       "id": "kickassanime",
       "displayName": "KickAssAnime",
-      "description": "Independent anime source — HLS with separate subtitle tracks, sub and dub",
+      "description": "Anime with subtitles or dubbed",
       "domain": "kaa.al",
       "recommended": true,
       "mediaKinds": ["anime"],
@@ -206,7 +206,7 @@
     {
       "id": "anilight",
       "displayName": "AniLight",
-      "description": "Anime episodes in sub and dub through AniLight's AniList-native API",
+      "description": "Anime with subtitles or dubbed",
       "domain": "anilight.live",
       "recommended": false,
       "mediaKinds": ["anime"],
@@ -227,7 +227,7 @@
     {
       "id": "anizone",
       "displayName": "AniZone",
-      "description": "Independent anime origin — AES-128 HLS with multi-audio renditions and multi-language soft subtitles",
+      "description": "Anime with subtitles in several languages",
       "domain": "anizone.to",
       "recommended": true,
       "mediaKinds": ["anime"],
@@ -242,7 +242,7 @@
     {
       "id": "anidap",
       "displayName": "Anidap",
-      "description": "Anime episodes in sub and dub through Anidap's catalog and server slots",
+      "description": "Anime with subtitles or dubbed, from several servers",
       "domain": "anidap.lol",
       "recommended": false,
       "mediaKinds": ["anime"],
@@ -263,7 +263,7 @@
     {
       "id": "allanime",
       "displayName": "AllManga",
-      "description": "Anime episodes in sub and dub — the ani-cli parity source",
+      "description": "Anime with subtitles or dubbed",
       "domain": "mkissa.to",
       "recommended": false,
       "mediaKinds": ["anime"],
@@ -278,7 +278,7 @@
     {
       "id": "youtube",
       "displayName": "YouTube",
-      "description": "YouTube via Invidious search and yt-dlp playback",
+      "description": "YouTube videos",
       "domain": "youtube.com",
       "recommended": true,
       "mediaKinds": ["video"],

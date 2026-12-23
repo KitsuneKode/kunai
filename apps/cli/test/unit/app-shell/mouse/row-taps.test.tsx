@@ -48,8 +48,16 @@ describe("Source rows take taps", () => {
   test("one tap brings a source into focus, the next one uses it", () => {
     const calls: string[] = [];
     const ui = renderWithPointer(<Harness calls={calls} />, { columns: 100 });
-    ui.click("source-picker:row:1");
-    ui.click("source-picker:row:1");
+    ui.click("source-lantern:vidlink");
+    ui.click("source-lantern:vidlink");
+    expect(calls).toEqual(["select:1", "activate:1"]);
+  });
+
+  test("rows answer the same way where the lanterns don't fit", () => {
+    const calls: string[] = [];
+    const ui = renderWithPointer(<Harness calls={calls} />, { columns: 100, rows: 12 });
+    ui.click("source-picker:row:vidlink");
+    ui.click("source-picker:row:vidlink");
     expect(calls).toEqual(["select:1", "activate:1"]);
   });
 });

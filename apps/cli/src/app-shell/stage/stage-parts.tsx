@@ -34,17 +34,21 @@ export const PRESS = {
   space: " ",
 } as const;
 
-/** Keep the hints that fit, in order; the first is the one that matters most. */
+const keyColumns = (item: StageKey) => measureColumns(item.key) + measureColumns(item.label) + 4;
+
+/** Keep the hints that fit, in order. The first matters most, and the way out always stays. */
 export function fitStageKeys(keys: readonly StageKey[], width: number): readonly StageKey[] {
-  const kept: StageKey[] = [];
-  let used = 0;
-  for (const item of keys) {
-    const size = measureColumns(item.key) + measureColumns(item.label) + (kept.length > 0 ? 4 : 1);
-    if (used + size > width) break;
-    used += size;
-    kept.push(item);
-  }
-  return kept;
+  const total = keys.reduce((sum, item) => sum + keyColumns(item), -3);
+  if (total <= width) return keys;
+  const exit = keys.find(({ key }) => key === "Esc");
+  let left = width + 3 - (exit ? keyColumns(exit) : 0);
+  let full = false;
+  return keys.filter((item) => {
+    if (item === exit) return true;
+    full ||= keyColumns(item) > left;
+    left -= keyColumns(item);
+    return !full;
+  });
 }
 
 export function StageKeyRow({

@@ -24,6 +24,7 @@ const EDGES = [
   ".stage-kinds article",
   ".stage-train",
   ".stage-questions",
+  ".source-line",
   "article figure",
   "article table",
   "article blockquote",

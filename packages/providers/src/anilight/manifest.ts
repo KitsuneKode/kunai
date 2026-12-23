@@ -6,7 +6,7 @@ export const anilightManifest = defineProviderManifest({
   id: ANILIGHT_PROVIDER_ID,
   displayName: "AniLight",
   aliases: ["anilight.live"],
-  description: "Anime episodes in sub and dub through AniLight's AniList-native API",
+  description: "Anime with subtitles or dubbed",
   domain: "anilight.live",
   recommended: false,
   mediaKinds: ["anime"],

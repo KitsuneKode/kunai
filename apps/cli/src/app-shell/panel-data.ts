@@ -499,6 +499,14 @@ export function buildProviderMemoryPanelLines(input: {
   return lines;
 }
 
+export type SourceOption = ShellPickerOption<string> & {
+  /** The state in a word or two, for a lantern. */
+  readonly shortBadge?: string;
+  readonly resolveMs?: number;
+  /** What it has, without how it has been doing. */
+  readonly about?: string;
+};
+
 /**
  * Rows for the provider picker. The trailing badge is the provider's state in
  * words, read from the health stores and the manifest, so it survives both
@@ -522,19 +530,23 @@ export function buildProviderPickerOptions({
   /** Narrow terminal: the trailing state shrinks to one or two words. */
   compact?: boolean;
   now?: Date;
-}): readonly ShellPickerOption<string>[] {
+}): readonly SourceOption[] {
   return providers.map((provider) => {
     const isCurrentProvider = provider.id === currentProvider;
     const status = providerPickerStatusFor(provider, isCurrentProvider, sources, now);
-    const aliases = provider.aliases?.length ? `Known as ${provider.aliases.join(", ")}` : null;
+    const aliases = provider.aliases?.length ? `also called ${provider.aliases.join(", ")}` : null;
     const crossLane = isCrossLane?.(provider) ? "via linked catalog id" : null;
     const label = markCurrentLabel(provider.name, isCurrentProvider);
+    const about = [provider.description, aliases, crossLane].filter(Boolean).join(", ");
     return {
       value: provider.id,
       label,
+      about,
       // The reason leads, so it is the last part of the detail to be truncated.
-      detail: [status.reason, provider.description, aliases, crossLane].filter(Boolean).join(", "),
+      detail: [status.reason, about].filter(Boolean).join(", "),
       badge: compact ? status.compactBadge : status.badge,
+      shortBadge: status.compactBadge,
+      resolveMs: status.resolveMs,
       tone: status.tone,
       previewBody: `${status.explanation}.`,
       previewImageUrl,

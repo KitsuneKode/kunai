@@ -5,7 +5,7 @@ export const RIVESTREAM_PROVIDER_ID = "rivestream" as const;
 export const rivestreamManifest = defineProviderManifest({
   id: RIVESTREAM_PROVIDER_ID,
   displayName: "Rivestream",
-  description: "Mirror-aggregator for movies/series; coverage varies by title",
+  description: "Films and series from several servers. Some titles are missing",
   domain: "rivestream.app",
   recommended: true,
   mediaKinds: ["movie", "series"],

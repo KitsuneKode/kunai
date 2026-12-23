@@ -6,7 +6,7 @@ export const cineruvManifest = defineProviderManifest({
   id: CINERUV_PROVIDER_ID,
   displayName: "Cineruv",
   aliases: ["cineruv.website", "api.cineruv.website"],
-  description: "Movies and series through Cineruv's multi-source API (CineJoy, VidZee, VidNest)",
+  description: "Films and series from several servers",
   domain: "cineruv.website",
   recommended: false,
   mediaKinds: ["movie", "series"],

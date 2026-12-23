@@ -6,7 +6,7 @@ export const animeggManifest = defineProviderManifest({
   id: ANIMEGG_PROVIDER_ID,
   displayName: "AnimeGG",
   domain: "www.animegg.org",
-  description: "Independent anime source — direct MP4s, sub and dub, no AniList dependency",
+  description: "Anime with subtitles or dubbed, as plain video files",
   recommended: true,
   mediaKinds: ["anime"],
   catalogIdentity: "provider-native",

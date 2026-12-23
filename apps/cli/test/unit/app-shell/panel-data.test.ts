@@ -773,7 +773,7 @@ describe("panel-data", () => {
       ],
     });
 
-    expect(options[0]?.detail).toBe("streams answer HTTP 502, Backup source, Known as Granite");
+    expect(options[0]?.detail).toBe("streams answer HTTP 502, Backup source, also called Granite");
     expect(options[0]?.badge).toBe("problem");
     expect(options[0]?.tone).toBe("error");
   });

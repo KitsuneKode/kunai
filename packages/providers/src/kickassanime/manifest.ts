@@ -7,7 +7,7 @@ export const kickassanimeManifest = defineProviderManifest({
   displayName: "KickAssAnime",
   aliases: ["KAA", "kaa.al", "kaa.lt"],
   domain: "kaa.al",
-  description: "Independent anime source — HLS with separate subtitle tracks, sub and dub",
+  description: "Anime with subtitles or dubbed",
   recommended: true,
   mediaKinds: ["anime"],
   catalogIdentity: "provider-native",

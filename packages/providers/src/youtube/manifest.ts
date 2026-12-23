@@ -5,7 +5,7 @@ export const YOUTUBE_PROVIDER_ID = "youtube" as const;
 export const youtubeManifest = defineProviderManifest({
   id: YOUTUBE_PROVIDER_ID,
   displayName: "YouTube",
-  description: "YouTube via Invidious search and yt-dlp playback",
+  description: "YouTube videos",
   domain: "youtube.com",
   recommended: true,
   mediaKinds: ["video"],

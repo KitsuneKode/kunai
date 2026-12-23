@@ -6,7 +6,7 @@ export const modiplayManifest = defineProviderManifest({
   id: MODIPLAY_PROVIDER_ID,
   displayName: "ModiPlay",
   aliases: ["rozgarlelo.modiplay.xyz", "vsembed.com"],
-  description: "Movies and series through ModiPlay's vsembed dual-audio HLS backend",
+  description: "Films and series, some with a second language",
   domain: "rozgarlelo.modiplay.xyz",
   recommended: false,
   mediaKinds: ["movie", "series"],
