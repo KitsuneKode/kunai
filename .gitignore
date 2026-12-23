@@ -20,6 +20,7 @@ next-env.d.ts
 .context
 # output
 out
+.native-binaries
 dist
 *.tgz
 # VHS tape outputs — screen recordings for docs/issues, never verified

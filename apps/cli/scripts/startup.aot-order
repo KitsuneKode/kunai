@@ -1,0 +1,4085 @@
+aot-order v1
+E src/main.ts
+M 0 node:fs
+F 0 0 b0 175301259 1:1 
+M 1 internal:validators
+F 1 0 b0 524753986 1:1 
+M 2 internal:shared
+F 2 0 b0 976871508 1:1 
+F 2 2 e0 - 30:1 hideFromStack
+F 2 2 b0 - 30:1 hideFromStack
+M 3 internal:fs/binding
+F 3 0 b0 - 1:1 
+F - 58 b0 - 0:0 
+M 4 internal:process/next_tick_queue
+F 4 0 b0 457709391 1:1 
+F 4 12 e0 - 170:1 install
+F 4 12 b0 - 170:1 install
+M 5 src/app/session/shutdown-request.ts
+F 5 0 b0 550516677 1:1 
+M 6 src/domain/media/media-preferences.ts
+F 6 0 b0 914207573 1:1 
+F - 0 b0 - 0:0 map
+F 6 5 e0 - 37:10 
+F 6 5 b0 - 37:10 
+F 6 6 e0 - 54:10 
+F 6 6 b0 - 54:10 
+M 7 ../../packages/types/src/provider-http-error.ts
+F 7 0 b0 184929135 1:1 
+M 8 ../../packages/types/src/share.ts
+F 8 0 b0 164020740 1:1 
+M 9 ../../packages/types/src/index.ts
+F 9 0 b0 291401324 1:1 
+M 10 ../../packages/config/src/defaults.ts
+F 10 0 b0 - 1:1 
+M 11 ../../node_modules/.bun/zod@4.6.7/node_modules/zod/v4/core/util.js
+F 11 0 b0 186877670 1:1 
+F 11 83 b0 - 401:52 
+M 12 ../../node_modules/.bun/zod@4.6.7/node_modules/zod/v4/core/core.js
+F 12 0 b0 5045275 1:1 
+M 13 ../../node_modules/.bun/zod@4.6.7/node_modules/zod/v4/core/errors.js
+F 13 0 b0 145798627 1:1 
+F 12 1 b0 - 35:1 I9g
+M 14 ../../node_modules/.bun/zod@4.6.7/node_modules/zod/v4/core/parse.js
+F 14 0 b0 873445601 1:1 
+M 15 ../../node_modules/.bun/zod@4.6.7/node_modules/zod/v4/core/regexes.js
+F 15 0 b0 853883952 1:1 
+M 16 ../../node_modules/.bun/zod@4.6.7/node_modules/zod/v4/core/checks.js
+F 16 0 b0 681659928 1:1 
+M 17 ../../node_modules/.bun/zod@4.6.7/node_modules/zod/v4/core/doc.js
+F 17 0 b0 349177404 1:1 
+M 18 ../../node_modules/.bun/zod@4.6.7/node_modules/zod/v4/core/versions.js
+F 18 0 b0 - 1:1 
+M 19 ../../node_modules/.bun/zod@4.6.7/node_modules/zod/v4/core/schemas.js
+F 19 0 b0 983274151 1:1 
+M 20 ../../node_modules/.bun/zod@4.6.7/node_modules/zod/v4/core/memoizer.js
+F 20 0 b0 419642283 1:1 
+M 21 ../../node_modules/.bun/zod@4.6.7/node_modules/zod/v4/core/registries.js
+F 21 0 b0 819298214 1:1 
+F 21 2 b0 - 5:16 QUk
+M 22 ../../node_modules/.bun/zod@4.6.7/node_modules/zod/v4/core/compile.js
+F 22 0 b0 - 1:1 
+M 23 ../../node_modules/.bun/zod@4.6.7/node_modules/zod/v4/core/to-json-schema.js
+F 23 0 b0 439586820 1:1 
+M 24 ../../node_modules/.bun/zod@4.6.7/node_modules/zod/v4/core/json-schema-processors.js
+F 24 0 b0 344932014 1:1 
+M 25 ../../node_modules/.bun/zod@4.6.7/node_modules/zod/v4/locales/en.js
+F 25 0 b0 124916148 1:1 
+M 26 ../../node_modules/.bun/zod@4.6.7/node_modules/zod/v4/classic/errors.js
+F 26 0 b0 319610805 1:1 
+M 27 ../../node_modules/.bun/zod@4.6.7/node_modules/zod/v4/classic/parse.js
+F 27 0 b0 - 1:1 
+M 28 ../../node_modules/.bun/zod@4.6.7/node_modules/zod/v4/classic/schemas.js
+F 28 0 b0 735682014 1:1 
+F 11 21 b0 - 753:1 iZug
+M 29 ../../node_modules/.bun/zod@4.6.7/node_modules/zod/v4/classic/compat.js
+F 29 0 b0 - 1:1 
+M 30 ../../packages/schemas/src/index.ts
+F 30 0 b0 - 1:1 
+F 28 4 b0 - 1137:1 uGtd
+F 28 280 b0 - 1138:75 
+F - 0 b0 - 0:0 fromEntries
+F 11 43 b0 - 339:1 Mghc
+F 12 8 b0 - 94:5 KSA
+F 12 7 b0 - 50:5 sNp
+F 28 266 b0 - 1096:67 
+F 19 87 b0 - 2007:69 
+F 19 45 b0 - 8:69 
+F 11 40 b0 - 732:1 q19f
+F 11 29 b0 - 17:1 apy
+F - 0 b0 - 0:0 filter
+F 11 102 b0 - 18:57 
+F 11 103 e0 - 20:17 
+F 11 103 b0 - 20:17 
+F 11 104 e0 - 21:14 
+F 11 104 b0 - 21:14 
+F 11 20 b0 - 804:1 kGOg
+F 28 98 b0 - 19:67 
+F 28 14 b0 - 10:1 K2a
+F 25 1 b0 - 121:1 default
+F 12 2 b0 - 137:1 e6R
+F 19 115 b0 - 29:34 
+M 31 ../../node_modules/.bun/zod@4.6.7/node_modules/zod/v4/core/api.js
+F 31 51 b0 - 82:1 U8R
+F 28 201 b0 - 393:65 
+F 19 54 b0 - 263:67 
+F 19 50 b0 - 176:85 
+F 16 11 b0 - 339:95 
+F 16 2 b0 - 5:71 
+F 19 49 b0 - 155:73 
+F 28 193 b0 - 338:83 
+F 28 147 b0 - 196:73 
+F 31 43 b0 - 11:1 QKe
+F 28 166 b0 - 252:71 
+F 28 9 b0 - 1023:1 Il1c
+F 28 265 b0 - 1015:71 
+F 28 15 b0 - 15:1 Ahc
+F 19 86 b0 - 1719:73 
+F 20 12 b0 - 220:5 attach
+F 20 18 b0 - 229:33 
+F 11 123 b0 - 773:9 get
+F 11 49 b0 - 744:1 kqhg
+F 28 107 b0 - 57:5 optional
+F 28 21 b0 - 1241:1 KiSd
+F 28 269 b0 - 1235:75 
+F 19 90 b0 - 2102:77 
+F 28 8 b0 - 900:1 Kyic
+F 28 248 b0 - 849:71 
+F 19 83 b0 - 1086:79 
+F 19 82 b0 - 1003:73 
+F 11 11 b0 - 47:1 AOV
+F 11 78 b0 - 38:5 value
+F 11 81 b0 - 218:49 
+F 11 34 b0 - 846:1 s__g
+F 28 155 e0 - 218:5 min
+F 31 31 b0 - 603:1 eDie
+F 16 9 b0 - 288:89 
+F 28 99 e0 - 26:5 check
+F 28 99 b0 - 26:5 check
+F 28 283 b0 - 31:29 
+F 11 42 b0 - 168:1 a95a
+F 28 101 b0 - 38:5 clone
+F 11 14 b0 - 333:1 ST9b
+F 12 8 e1 - 94:5 KSA
+F 31 3 b0 - 382:1 IW9b
+F 28 238 b0 - 674:73 
+F 19 76 b0 - 666:75 
+F 28 5 b0 - 1174:1 C_Fd
+F 28 267 b0 - 1160:73 
+F 19 88 b0 - 2031:75 
+F 28 113 b0 - 75:5 or
+F 28 11 b0 - 932:1 ozyc
+F 28 263 b0 - 926:69 
+F 19 84 b0 - 1243:71 
+F 31 21 b0 - 284:1 QKjb
+F 28 194 b0 - 342:81 
+F 19 62 b0 - 367:83 
+F 15 1 b0 - 98:1 Wtt
+F 15 5 b0 - 81:1 uDj
+F 31 37 b0 - 324:1 SrDb
+F 28 217 b0 - 585:71 
+F 19 74 b0 - 632:73 
+F 28 224 b0 - 612:5 min
+F 31 14 b0 - 531:1 Y2Ad
+F 16 5 b0 - 44:93 
+F 28 227 b0 - 621:5 max
+F 31 29 b0 - 510:1 wcrd
+F 16 4 b0 - 26:87 
+F 28 240 b0 - 773:73 
+F 19 78 b0 - 764:75 
+F 28 228 b0 - 624:5 int
+F 28 16 b0 - 659:1 K2fb
+F 31 17 b0 - 332:1 siNb
+F 28 237 b0 - 655:83 
+F 19 75 b0 - 662:85 
+F 16 7 b0 - 84:95 
+F 28 231 b0 - 633:5 nonnegative
+F 31 0 b0 673143286 728:1 GZuf
+F 28 242 b0 - 818:69 
+F 19 81 b0 - 852:71 
+F 19 18 b0 - 820:1 axJa
+F 11 60 b0 - 554:1 KPze
+F 28 230 b0 - 630:5 positive
+F 31 13 b0 - 522:1 K7vd
+F 31 36 b0 - 446:1 MkNc
+F 28 239 b0 - 756:67 
+F 19 77 b0 - 743:69 
+F 28 245 b0 - 831:5 max
+F 31 30 b0 - 594:1 atce
+F 16 8 b0 - 265:89 
+F 19 102 b0 - 824:38 
+F - 0 b0 - 0:0 minOfList
+M 32 ../../packages/config/src/schema.ts
+F 32 0 b0 - 1:1 
+F 28 251 b0 - 863:5 passthrough
+F 28 12 b0 - 778:1 aoYb
+M 33 ../../packages/config/src/parse.ts
+F 33 0 b0 881504874 1:1 
+M 34 ../../packages/config/src/retired-production-providers.ts
+F 34 0 b0 236446607 1:1 
+F 34 8 e0 - 22:39 
+F 34 8 b0 - 22:39 
+M 35 ../../packages/config/src/types.ts
+F 35 0 b0 848373996 1:1 
+M 36 src/cli-args.ts
+F 36 0 b0 62897873 1:1 
+M 37 package.json
+F 37 0 b0 - 1:1 
+M 38 src/main.ts
+F 38 0 b0 540110271 1:1 
+M 39 src/infra/build/entrypoint.ts
+F 39 0 b0 - 19:1 JOb
+F 38 5 b0 - 1486:1 SHlf
+F 38 5 o0 - 1486:1 SHlf
+F 38 17 b0 - 1474:1 EMgf
+M 40 src/infra/storage/config-lock.ts
+F 40 16 o0 - 147:43 s_h
+M 41 node:os
+F 41 0 b0 176711788 1:1 
+F 41 2 b0 - 133:1 bound
+M 42 node:path
+F 42 0 b0 998321114 1:1 
+M 43 bun:sqlite
+F 43 0 b0 430934558 1:1 
+M 44 node:crypto
+F 44 0 b0 569233239 1:1 
+M 45 internal:streams/lazy_transform
+F 45 0 b0 99804033 1:1 
+M 46 internal:streams/transform
+F 46 0 b0 112146357 1:1 
+M 47 internal:streams/duplex
+F 47 0 b0 590533044 1:1 
+M 48 internal:streams/legacy
+F 48 0 b0 895467748 1:1 
+M 49 node:events
+F 49 0 b0 760744250 1:1 
+M 50 internal:abort_listener
+F 50 0 b0 549966195 1:1 
+M 51 internal:streams/readable
+F 51 0 b0 562544397 1:1 
+M 52 internal:streams/add-abort-signal
+F 52 0 b0 499414256 1:1 
+M 53 internal:streams/utils
+F 53 0 b0 855685425 1:1 
+M 54 internal:streams/state
+F 54 0 b0 45048499 1:1 
+M 55 internal:streams/end-of-stream
+F 55 0 b0 534408612 1:1 
+M 56 internal:streams/destroy
+F 56 0 b0 658367321 1:1 
+M 57 internal:errors
+F 57 0 b0 287827693 1:1 
+M 58 internal:primordials
+F 58 0 b0 861292665 1:1 
+F 58 3 b0 - 41:28 createSafeIterator
+F 58 2 b0 - 34:19 sealClass
+F 58 4 b0 - 58:31 wrapMakersOfIterators
+M 59 internal:streams/from
+F 59 0 b0 939351022 1:1 
+M 60 internal:streams/load_all
+F 60 0 b0 - 1:1 
+M 61 internal:streams/writable
+F 61 0 b0 867345767 1:1 
+F 47 3 b0 - 179:1 areWritableMethods
+M 62 internal:promisify
+F 62 0 b0 341970470 1:1 
+M 63 internal:util/deprecate
+F 63 0 b0 667016991 1:1 
+F 62 2 e0 - 14:1 defineCustomPromisifyArgs
+F 62 2 b0 - 14:1 defineCustomPromisifyArgs
+F 63 1 e0 - 5:1 getDeprecationWarningEmitter
+F 63 1 b0 - 5:1 getDeprecationWarningEmitter
+F 63 2 b0 - 33:1 deprecate
+F 41 16 b0 - 171:5 tmpdir
+M 64 ../../packages/storage/src/migrations.ts
+F 64 0 b0 417950578 1:1 
+M 65 ../../packages/storage/src/maintenance.ts
+F 65 0 b0 355178562 1:1 
+M 66 ../../packages/core/src/desktop-profile.ts
+F 66 0 b0 648847415 1:1 
+M 67 ../../packages/storage/src/paths.ts
+F 67 0 b0 192313284 1:1 
+M 68 ../../packages/storage/src/sqlite.ts
+F 68 0 b0 225489548 1:1 
+M 69 ../../packages/storage/src/ttl.ts
+F 69 0 b0 182742662 1:1 
+M 70 ../../packages/core/src/bounded-cache.ts
+F 70 0 b0 385414220 1:1 
+M 71 ../../packages/core/src/provider-failure-classifier.ts
+F 71 0 b0 384602683 1:1 
+M 72 ../../packages/core/src/offline-evidence.ts
+F 72 0 b0 603383111 1:1 
+M 73 ../../packages/core/src/provider-attempt-cancellation.ts
+F 73 0 b0 765730222 1:1 
+M 74 ../../packages/core/src/provider-id-aliases.ts
+F 74 0 b0 - 1:1 
+M 75 ../../packages/core/src/resolver.ts
+F 75 0 b0 331101335 1:1 
+M 76 ../../packages/core/src/provider-engine-helpers.ts
+F 76 0 b0 81849020 1:1 
+M 77 ../../packages/core/src/provider-sdk.ts
+F 77 0 b0 725507155 1:1 
+M 78 ../../packages/core/src/provider-engine.ts
+F 78 0 b0 61977851 1:1 
+M 79 ../../packages/core/src/provider-cycle-engine.ts
+F 79 0 b0 610832767 1:1 
+M 80 ../../packages/core/src/provider-attempt-budget.ts
+F 80 0 b0 171286904 1:1 
+M 81 ../../packages/core/src/stream-target-guard.ts
+F 81 0 b0 153589081 1:1 
+M 82 ../../packages/core/src/doh-resolver.ts
+F 82 0 b0 282608545 1:1 
+M 83 ../../packages/storage/src/repositories/history-title-aliases.ts
+F 83 0 b0 827425020 1:1 
+M 84 ../../packages/storage/src/repositories/sync-reconciliation.ts
+F 84 0 b0 542487149 1:1 
+M 85 ../../packages/storage/src/repositories/history.ts
+F 85 0 b0 532071562 1:1 
+M 86 ../../packages/storage/src/repositories/catalog-crosswalk.ts
+F 86 0 b0 488221144 1:1 
+M 87 ../../packages/storage/src/repositories/playback-events.ts
+F 87 0 b0 214171935 1:1 
+M 88 ../../packages/storage/src/repositories/watch-stats.ts
+F 88 0 b0 774476885 1:1 
+M 89 ../../packages/storage/src/repositories/download-jobs.ts
+F 89 0 b0 805769426 1:1 
+M 90 ../../packages/storage/src/repositories/offline-assets.ts
+F 90 0 b0 33815372 1:1 
+M 91 ../../packages/storage/src/repositories/offline-title-policies.ts
+F 91 0 b0 43771202 1:1 
+M 92 ../../packages/storage/src/repositories/offline-maintenance-jobs.ts
+F 92 0 b0 595253235 1:1 
+M 93 ../../packages/storage/src/repositories/provider-health.ts
+F 93 0 b0 573826018 1:1 
+M 94 ../../packages/storage/src/repositories/provider-endpoint-health.ts
+F 94 0 b0 339742081 1:1 
+M 95 ../../packages/storage/src/repositories/provider-cache.ts
+F 95 0 b0 252029498 1:1 
+M 96 ../../packages/storage/src/repositories/youtube-metadata-cache.ts
+F 96 0 b0 545692602 1:1 
+M 97 ../../packages/storage/src/repositories/title-provider-health.ts
+F 97 0 b0 162013034 1:1 
+M 98 ../../packages/storage/src/repositories/resolve-trace.ts
+F 98 0 b0 455066079 1:1 
+M 99 ../../packages/storage/src/repositories/diagnostic-events.ts
+F 99 0 b0 232105761 1:1 
+M 100 ../../packages/storage/src/repositories/recommendation-cache.ts
+F 100 0 b0 263037073 1:1 
+M 101 ../../packages/storage/src/repositories/release-progress-cache.ts
+F 101 0 b0 704329903 1:1 
+M 102 ../../packages/storage/src/repositories/provider-title-bridge.ts
+F 102 0 b0 147008016 1:1 
+M 103 ../../packages/storage/src/repositories/schedule-cache.ts
+F 103 0 b0 891903758 1:1 
+M 104 ../../packages/storage/src/repositories/calendar-archive.ts
+F 104 0 b0 755478792 1:1 
+M 105 ../../packages/storage/src/repositories/source-inventory.ts
+F 105 0 b0 978653204 1:1 
+M 106 ../../packages/storage/src/repositories/stream-cache.ts
+F 106 0 b0 271785196 1:1 
+M 107 ../../packages/storage/src/repositories/lists.ts
+F 107 0 b0 338284683 1:1 
+M 108 ../../packages/storage/src/repositories/queue.ts
+F 108 0 b0 963880457 1:1 
+M 109 ../../packages/storage/src/repositories/notifications.ts
+F 109 0 b0 957637009 1:1 
+M 110 ../../packages/storage/src/repositories/followed-titles.ts
+F 110 0 b0 699131451 1:1 
+M 111 ../../packages/storage/src/repositories/playlists.ts
+F 111 0 b0 742148133 1:1 
+M 112 ../../packages/storage/src/repositories/sync-outbox.ts
+F 112 0 b0 287144109 1:1 
+M 113 src/infra/storage/desktop-profile-startup.ts
+F 113 0 b0 - 9:1 oQb
+F 67 3 b0 - 595:1 Opsc
+F 67 24 b0 - 535:1 CX9b
+F 67 1 b0 - 227:1 wkca
+F 67 2 b0 - 93:1 E8l
+F 67 27 b0 - 628:1 WJEc
+F 67 26 b0 - 620:1 IOzc
+F 67 28 b0 - 640:1 _TKc
+F 67 5 b0 - 76:1 cic
+F 41 4 b0 - 45:14 tmpdir
+F 41 23 b0 - 48:12 tmpdir
+F 66 1 b0 - 15:1 bic
+F 67 6 b0 - 133:1 _nD
+F 67 33 b0 - 144:20 AeN
+F - 0 b0 - 0:0 some
+F 67 34 b0 - 159:7 
+F 67 9 b0 - 249:1 qJja
+F 67 8 b0 - 188:1 SjY
+F 67 30 b0 - 183:10 lstat
+F 67 7 b0 - 166:1 EoT
+F 67 35 b0 - 268:22 IOua
+F 38 16 b0 - 1418:1 U87e
+F 5 1 b0 - 14:1 eGb
+M 114 src/infra/diagnostics/memory-watchdog.ts
+F 114 0 b0 707595412 1:1 
+F 114 1 b0 - 60:1 erA
+F 38 41 b0 - 1494:5 
+F - 0 e0 - 0:0 nextTick
+F - 0 b0 - 0:0 nextTick
+F 4 2 b0 - 34:1 setUp
+M 115 internal:process/tick_ring
+F 115 0 b0 532788671 1:1 
+M 116 internal:async_hooks_tick
+F 116 0 b0 - 1:1 
+F - 0 b0 - 0:0 startRing
+F 115 9 e0 - 212:1 start
+F 115 9 b0 - 212:1 start
+F 115 11 b0 - 35:14 Tick
+F 4 3 b0 - 43:1 takeTick
+F 115 4 b0 - 61:1 growRing
+M 117 node:fs/promises
+F 117 0 b0 538801322 1:1 
+F 117 12 b0 - 471:1 asyncWrap
+M 118 internal:fs/file_handles
+F 118 0 b0 - 1:1 
+M 119 src/infra/diagnostics/event-loop-monitor.ts
+F 119 0 b0 342091163 51:1 rPr
+F 38 4 o0 - 549:1 wYYb
+F 38 3 b0 - 61:1 M4d
+F 36 2 b0 - 553:1 w6Z
+F 36 4 o1 - 467:1 wSs
+F 36 4 b0 - 467:1 wSs
+F 36 3 b0 - 434:1 I4d
+F - 57 b0 - 0:0 
+M 120 node:tty
+F 120 0 b0 613780782 1:1 
+F 120 8 b0 - 259:3 ReadStream
+F 120 2 b0 - 73:1 setUpReadStream
+M 121 internal:fs/streams
+F 121 0 b0 432092778 1:1 
+M 122 node:stream
+F 122 0 b0 - 1:1 
+M 123 internal:stream
+F 123 0 b0 158785894 1:1 
+M 124 internal:streams/operators
+F 124 0 b0 64621391 1:1 
+M 125 internal:streams/compose
+F 125 0 b0 530878332 1:1 
+M 126 internal:streams/pipeline
+F 126 0 b0 928934204 1:1 
+M 127 internal:streams/passthrough
+F 127 0 b0 798055297 1:1 
+M 128 internal:streams/duplexpair
+F 128 0 b0 936835246 1:1 
+F 121 22 b0 - 126:1 takeFileHandleInternals
+F 120 1 e1 - 62:1 ReadStream
+F 120 6 b0 - 80:3 get
+F 120 1 b0 - 62:1 ReadStream
+F 121 6 b0 - 272:1 ReadStream
+F 121 4 b0 - 211:1 getStreamOptions
+F 121 3 b0 - 204:1 copyObject
+F 121 2 b0 - 195:1 getValidatedPath
+F 51 5 b0 - 258:1 Readable
+F 54 5 b0 - 386:1 ReadableState
+F 54 23 b0 - 89:34 getHighWaterMark
+F 49 20 b0 - 194:1 EventEmitter
+F 56 15 b0 - 348:1 construct
+F 49 35 b0 - 691:20 once
+F 51 75 b0 - 1400:25 
+F 49 8 b0 - 562:1 _addListener
+F 49 42 b0 - 871:29 listenerCount
+F - 68 b0 - 0:0 
+F 54 32 b0 - 519:5 set
+F - 56 b0 - 0:0 
+F 120 7 b0 - 155:3 get
+M 129 internal:tty
+F 129 0 b0 736263502 1:1 
+F 121 9 b0 - 531:1 WriteStream
+F 61 23 b0 - 214:10 value
+F 61 3 b0 - 172:1 Writable
+F 61 22 b0 - 205:20 value
+F 61 1 b0 - 152:1 preallocatedEvents
+F 54 8 b0 - 1167:1 WritableState
+F 54 24 b0 - 105:34 getHighWaterMark
+M 130 src/infra/diagnostics/memory-watchdog-worker.ts
+F 130 0 b0 - 1:1 
+F 130 0 o0 - 1:1 
+F 114 2 b0 - 22:1 QOb
+F 38 28 b0 - 864:24 
+F 38 28 o0 - 864:24 
+M 131 node:stream/promises
+F 131 0 b0 - 1:1 
+F 123 3 b0 - 87:3 get
+M 132 internal:stream/promises
+F 132 0 b0 722415163 1:1 
+M 133 node:zlib
+F 133 0 b0 213289817 1:1 
+F - 50 b0 - 0:0 
+F 133 54 e0 - 1071:61 
+F 133 54 b0 - 1071:61 
+F - 0 b0 - 0:0 maxOfList
+F 133 55 e0 - 1073:61 
+F 133 55 b0 - 1073:61 
+F 133 40 b0 - 971:1 createAsyncMethod
+F 38 31 b0 - 885:31 
+F 38 31 o0 - 885:31 
+M 134 node:url
+F 134 0 b0 265107448 1:1 
+M 135 internal:url
+F 135 0 b0 494114810 1:1 
+M 136 node:child_process
+F 136 0 b0 730232149 1:1 
+F 2 17 e0 - 466:1 builtinChannel
+F 2 17 b0 - 466:1 builtinChannel
+F 136 95 b0 - 1736:3 
+M 137 node:dns/promises
+F 137 0 b0 257798002 1:1 
+M 138 internal:dns
+F 138 0 b0 254979030 1:1 
+M 139 internal:net/isIP
+F 139 0 b0 193739698 1:1 
+F 138 5 e0 - 206:1 createResolverClass
+F 138 5 b0 - 206:1 createResolverClass
+F 137 6 e0 - 79:3 
+F 137 6 b0 - 79:3 
+F 138 6 e0 - 233:1 bindDefaultResolver
+F 138 6 b0 - 233:1 bindDefaultResolver
+M 140 node:http
+F 140 0 b0 515208733 1:1 
+M 141 node:_http_agent
+F 141 0 b0 471286952 1:1 
+M 142 internal:http
+F 142 0 b0 626875118 1:1 
+M 143 internal:net/symbols
+F 143 0 b0 - 1:1 
+M 144 internal:async_context_frame
+F 144 0 b0 530724236 1:1 
+F 141 14 b0 - 746:1 shouldUseEnvProxy
+F 141 3 b0 - 120:1 Agent
+M 145 node:_http_client
+F 145 0 b0 266463467 1:1 
+M 146 node:_http_common
+F 146 0 b0 911020070 1:1 
+M 147 internal:freelist
+F 147 0 b0 233497650 1:1 
+M 148 node:_http_incoming
+F 148 0 b0 672455266 1:1 
+F 147 1 e0 - 8:14 FreeList
+F 147 1 b0 - 8:14 FreeList
+M 149 node:_http_outgoing
+F 149 0 b0 98843406 1:1 
+F 146 13 b0 - 100:28 validateHeaderName
+F 149 86 b0 - 992:14 HeaderShape
+M 150 internal:timers
+F 150 0 b0 381982266 1:1 
+M 151 node:_http_server
+F 151 0 b0 21255749 1:1 
+M 152 internal:cluster/isPrimary
+F 152 0 b0 499254857 1:1 
+M 153 internal:net/server_abort_signal
+F 153 0 b0 192406822 1:1 
+M 154 internal:http/FakeSocket
+F 154 0 b0 830548052 1:1 
+M 155 node:https
+F 155 0 b0 882581492 1:1 
+M 156 node:net
+F 156 0 b0 279414961 1:1 
+M 157 internal:async_hooks
+F 157 0 b0 295458918 1:1 
+M 158 node:util
+F 158 0 b0 489200771 1:1 
+M 159 internal:util/mime
+F 159 0 b0 - 1:1 
+M 160 internal:util/comparisons
+F 160 0 b0 - 1:1 
+M 161 src/app-shell/plain-mode.ts
+F 161 0 b0 901003138 1:1 
+M 162 src/app/session/session-overrides.ts
+F 162 0 b0 62441767 1:1 
+M 163 src/domain/text-display.ts
+F 163 0 b0 44744803 1:1 
+M 164 src/app/bootstrap/bootstrap-intent.ts
+F 164 0 b0 80513804 1:1 
+M 165 src/infra/player/mpv-discovery.ts
+F 165 0 b0 884020682 1:1 
+F 38 27 b0 - 679:54 
+M 166 src/services/update/self-replace.ts
+F 166 0 b0 148828021 28:1 TVr
+F 166 0 o0 148828021 28:1 TVr
+F 117 20 b0 - 411:7 rm
+F 117 20 o0 - 411:7 rm
+F 38 30 b0 - 883:5 
+M 167 src/app/bootstrap/startup-config-peek.ts
+F 167 0 b0 326723812 12:1 BDb
+F 167 0 o0 326723812 12:1 BDb
+M 168 src/services/update/version.ts
+F 168 0 b0 54871361 1:1 
+M 169 src/services/update/checksum-signature.ts
+F 169 0 b0 258510665 1:1 
+M 170 src/infra/fs/atomic-write.ts
+F 170 0 b0 684245197 1:1 
+M 171 src/services/update/native-installer/install-layout.ts
+F 171 0 b0 933883350 1:1 
+M 172 src/infra/os/process-owner-identity.ts
+F 172 0 b0 910548280 1:1 
+M 173 src/services/update/native-installer/activation-lock.ts
+F 173 0 b0 838969578 1:1 
+M 174 src/services/update/native-installer/version-lock.ts
+F 174 0 b0 721000282 1:1 
+M 175 src/services/update/native-installer/version-metadata.ts
+F 175 0 b0 634871925 1:1 
+M 176 src/services/update/install-manifest.ts
+F 176 0 b0 350645482 1:1 
+M 177 src/services/update/latest-version.ts
+F 177 0 b0 853579305 1:1 
+M 178 src/services/update/platform-assets.ts
+F 178 0 b0 301195936 1:1 
+F 178 8 b0 - 56:1 oGa
+M 179 src/services/update/release-marker.ts
+F 179 0 b0 104825663 1:1 
+M 180 src/services/update/native-installer/transaction.ts
+F 180 0 b0 450408071 1:1 
+M 181 src/services/update/native-installer/download.ts
+F 181 0 b0 53912894 1:1 
+M 182 src/services/update/native-installer/launcher.ts
+F 182 0 b0 820676460 1:1 
+M 183 src/services/update/native-installer/release-archive.ts
+F 183 0 b0 702374126 1:1 
+F - 2 b0 - 0:0 from
+F 183 20 e0 - 30:55 
+F 183 20 b0 - 30:55 
+M 184 src/services/update/native-installer/install-latest.ts
+F 184 0 b0 981386631 1:1 
+M 185 src/image/probe.ts
+F 185 0 b0 527589427 1:1 
+M 186 src/image/capability.ts
+F 186 0 b0 337273168 1:1 
+M 187 src/infra/os/install-commands.ts
+F 187 0 b0 262734480 1:1 
+F 187 3 e0 - 85:38 
+F 187 3 b0 - 85:38 
+M 188 src/infra/concurrency/keyed-joiner.ts
+F 188 0 b0 227265651 1:1 
+M 189 src/infra/os/child-env.ts
+F 189 0 b0 192975276 1:1 
+M 190 src/infra/player/mpv-process-registry.ts
+F 190 0 b0 447833609 1:1 
+M 191 src/infra/player/mpv-hwaccel-probe.ts
+F 191 0 b0 38442884 1:1 
+F 28 236 b0 - 648:5 finite
+F 188 1 b0 - 94:1 sge
+M 192 src/services/diagnostics/redaction.ts
+F 192 0 b0 269263641 1:1 
+M 193 ../../packages/providers/src/shared/manifest-bundle.ts
+F 193 0 b0 192988339 1:1 
+M 194 ../../packages/providers/src/shared/hotfix-runtime.ts
+F 194 0 b0 533822149 1:1 
+M 195 ../../packages/providers/src/runtime/fetch.ts
+F 195 0 b0 829694131 1:1 
+M 196 ../../packages/providers/src/shared/provider-cache.ts
+F 196 0 b0 619351534 1:1 
+M 197 ../../packages/providers/src/shared/anime-metadata.ts
+F 197 0 b0 574869212 1:1 
+F 196 1 b0 - 23:14 zDo
+M 198 ../../packages/providers/src/shared/bounded-text-body.ts
+F 198 0 b0 252795134 1:1 
+M 199 ../../packages/providers/src/shared/hls-manifest.ts
+F 199 0 b0 993408693 1:1 
+M 200 ../../packages/providers/src/shared/subtitle-helpers.ts
+F 200 0 b0 475061914 1:1 
+M 201 ../../packages/providers/src/shared/stream-reachability.ts
+F 201 0 b0 619073393 1:1 
+M 202 ../../packages/providers/src/shared/hls-ladder.ts
+F 202 0 b0 602535999 1:1 
+M 203 ../../packages/providers/src/allmanga/cache-clock.ts
+F 203 0 b0 392876801 1:1 
+M 204 ../../packages/providers/src/allmanga/manifest.ts
+F 204 0 b0 - 1:1 
+M 205 ../../packages/providers/src/allmanga/ak-lane.ts
+F 205 0 b0 363001932 1:1 
+M 206 ../../packages/providers/src/allmanga/crypto.ts
+F 206 0 b0 610243498 1:1 
+M 207 ../../packages/providers/src/allmanga/episode-query.ts
+F 207 0 b0 - 1:1 
+M 208 ../../packages/providers/src/allmanga/mp4upload.ts
+F 208 0 b0 534862940 1:1 
+M 209 ../../packages/providers/src/allmanga/api-client.ts
+F 209 0 b0 156003141 1:1 
+F - 4 b0 - 0:0 from
+F 209 38 e0 - 150:37 
+F 209 38 b0 - 150:37 
+M 210 ../../packages/providers/src/shared/stream-health.ts
+F 210 0 b0 986778427 1:1 
+M 211 ../../packages/providers/src/shared/resolve-gate.ts
+F 211 0 b0 127874828 1:1 
+M 212 ../../packages/providers/src/allmanga/resolve-show-id.ts
+F 212 0 b0 342295533 1:1 
+M 213 ../../packages/providers/src/allmanga/direct.ts
+F 213 0 b0 918420587 1:1 
+M 214 ../../packages/providers/src/shared/direct-stream-source.ts
+F 214 0 b0 350859468 1:1 
+M 215 ../../packages/providers/src/shared/provider-title-match.ts
+F 215 0 b0 460979975 1:1 
+M 216 ../../packages/providers/src/shared/user-agent.ts
+F 216 0 b0 - 1:1 
+M 217 ../../packages/providers/src/anidap/manifest.ts
+F 217 0 b0 - 1:1 
+M 218 ../../packages/providers/src/anidap/direct.ts
+F 218 0 b0 7117441 1:1 
+F 28 110 b0 - 66:5 nullish
+F 28 23 b0 - 1265:1 EHZd
+F 28 271 b0 - 1259:75 
+F 19 92 b0 - 2140:77 
+F 28 115 b0 - 81:5 transform
+F 28 20 b0 - 1229:1 mCOd
+F 28 268 b0 - 1192:77 
+F 19 89 b0 - 2074:79 
+F 20 11 b0 - 204:5 guard
+F 20 17 b0 - 207:33 
+F 28 28 b0 - 1361:1 EXue
+F 28 276 b0 - 1354:67 
+F 19 97 b0 - 2297:69 
+M 219 ../../packages/providers/src/shared/provider-json-fetch.ts
+F 219 0 b0 47673453 49:1 XSp
+M 220 ../../packages/providers/src/anilight/manifest.ts
+F 220 0 b0 - 1:1 
+M 221 ../../packages/providers/src/anilight/direct.ts
+F 221 0 b0 652980029 1:1 
+M 222 ../../packages/providers/src/animegg/manifest.ts
+F 222 0 b0 - 1:1 
+M 223 ../../packages/providers/src/shared/markup-text.ts
+F 223 0 b0 448001601 1:1 
+M 224 ../../packages/providers/src/animegg/site.ts
+F 224 0 b0 260444694 1:1 
+M 225 ../../packages/providers/src/animegg/direct.ts
+F 225 0 b0 577094671 1:1 
+M 226 ../../packages/providers/src/anizone/manifest.ts
+F 226 0 b0 - 1:1 
+M 227 ../../packages/providers/src/anizone/site.ts
+F 227 0 b0 93740489 1:1 
+M 228 ../../packages/providers/src/anizone/direct.ts
+F 228 0 b0 478440663 1:1 
+M 229 ../../packages/providers/src/cineruv/manifest.ts
+F 229 0 b0 - 1:1 
+M 230 ../../packages/providers/src/cineruv/direct.ts
+F 230 0 b0 79806905 1:1 
+M 231 ../../packages/providers/src/shared/child-env.ts
+F 231 0 b0 793487239 1:1 
+M 232 ../../packages/providers/src/shared/curl-impersonate.ts
+F 232 0 b0 344551618 1:1 
+M 233 ../../packages/providers/src/hianime/embed.ts
+F 233 0 b0 158659753 1:1 
+M 234 ../../packages/providers/src/hianime/manifest.ts
+F 234 0 b0 - 1:1 
+M 235 ../../packages/providers/src/hianime/parsers.ts
+F 235 0 b0 862585179 1:1 
+M 236 ../../packages/providers/src/hianime/client.ts
+F 236 0 b0 331841806 1:1 
+M 237 ../../packages/providers/src/hianime/direct.ts
+F 237 0 b0 582606035 1:1 
+M 238 ../../packages/providers/src/kickassanime/manifest.ts
+F 238 0 b0 - 1:1 
+M 239 ../../packages/providers/src/kickassanime/direct.ts
+F 239 0 b0 441570488 1:1 
+M 240 ../../packages/providers/src/miruro/manifest.ts
+F 240 0 b0 - 1:1 
+M 241 ../../packages/providers/src/catalogs/miruro.ts
+F 241 0 b0 248106840 1:1 
+M 242 ../../packages/providers/src/miruro/mirrors.ts
+F 242 0 b0 155652119 1:1 
+M 243 ../../packages/providers/src/miruro/pipe-codec.ts
+F 243 0 b0 690784459 1:1 
+M 244 ../../packages/providers/src/miruro/pipe-transport.ts
+F 244 0 b0 706351343 1:1 
+M 245 ../../packages/providers/src/miruro/direct.ts
+F 245 0 b0 279487629 1:1 
+M 246 ../../packages/providers/src/modiplay/manifest.ts
+F 246 0 b0 - 1:1 
+M 247 ../../packages/providers/src/modiplay/direct.ts
+F 247 0 b0 571004671 1:1 
+M 248 ../../packages/providers/src/shared/vdrk-subtitles.ts
+F 248 0 b0 598165159 1:1 
+M 249 ../../packages/providers/src/movy/manifest.ts
+F 249 0 b0 - 1:1 
+M 250 ../../packages/providers/src/movy/streamcrypto.ts
+F 250 0 b0 575685966 1:1 
+M 251 ../../packages/providers/src/movy/transport.ts
+F 251 0 b0 746447735 1:1 
+M 252 ../../packages/providers/src/movy/direct.ts
+F 252 0 b0 806633601 1:1 
+M 253 ../../packages/providers/src/rivestream/manifest.ts
+F 253 0 b0 - 1:1 
+M 254 ../../packages/providers/src/rivestream/proxy-url.ts
+F 254 0 b0 558941193 1:1 
+M 255 ../../packages/providers/src/rivestream/direct.ts
+F 255 0 b0 199703296 1:1 
+F 255 18 e0 - 198:56 
+F 255 18 b0 - 198:56 
+M 256 ../../packages/providers/src/vidlink/manifest.ts
+F 256 0 b0 - 1:1 
+M 257 ../../packages/providers/src/catalogs/allmanga.ts
+F 257 0 b0 111503892 1:1 
+M 258 ../../packages/providers/src/catalogs/rivestream.ts
+F 258 0 b0 897052378 1:1 
+M 259 ../../packages/providers/src/catalogs/tmdb-mirrors.ts
+F 259 0 b0 - 1:1 
+M 260 ../../packages/providers/src/shared/anidb-identity.ts
+F 260 0 b0 857247141 1:1 
+M 261 ../../packages/providers/src/shared/remote-subtitle.ts
+F 261 0 b0 191760145 1:1 
+M 262 ../../packages/providers/src/shared/legacy-provider-ids.ts
+F 262 0 b0 318326554 1:1 
+M 263 ../../packages/providers/src/stremio-addon/addon-url.ts
+F 263 0 b0 406089253 1:1 
+M 264 ../../packages/providers/src/stremio-addon/protocol.ts
+F 264 0 b0 317217431 1:1 
+F 28 156 e0 - 221:5 max
+F 28 104 b0 - 48:5 refine
+F 28 31 b0 - 1474:1 Mvcf
+F 31 39 b0 - 969:1 _L2h
+F 28 278 b0 - 1457:71 
+F 19 99 b0 - 2606:73 
+F 28 3 b0 - 1471:1 yA7e
+F 31 8 b0 - 956:1 o8Vh
+M 265 ../../packages/providers/src/stremio-addon/client.ts
+F 265 0 b0 571176699 1:1 
+M 266 ../../packages/providers/src/stremio-addon/streams.ts
+F 266 0 b0 448347204 1:1 
+M 267 ../../packages/providers/src/stremio-addon/module.ts
+F 267 0 b0 669187112 1:1 
+M 268 ../../packages/providers/src/vidlink/direct.ts
+F 268 0 b0 897425125 1:1 
+M 269 ../../packages/providers/src/vidrock/manifest.ts
+F 269 0 b0 - 1:1 
+M 270 ../../packages/providers/src/vidrock/direct.ts
+F 270 0 b0 555821889 1:1 
+M 271 ../../packages/providers/src/youtube/manifest.ts
+F 271 0 b0 - 1:1 
+M 272 ../../packages/providers/src/youtube/invidious-instance-pool.ts
+F 272 0 b0 332852060 1:1 
+M 273 ../../packages/providers/src/youtube/invidious-client.ts
+F 273 0 b0 462243612 1:1 
+M 274 ../../packages/providers/src/youtube/piped-client.ts
+F 274 0 b0 54821292 1:1 
+M 275 ../../packages/providers/src/youtube/map-search-result.ts
+F 275 0 b0 113290082 1:1 
+M 276 ../../packages/providers/src/youtube/metadata-failure.ts
+F 276 0 b0 288505778 1:1 
+M 277 ../../packages/providers/src/youtube/youtube-metadata.ts
+F 277 0 b0 - 1:1 
+M 278 ../../packages/providers/src/youtube/spawn-ytdlp.ts
+F 278 0 b0 854000454 1:1 
+M 279 ../../packages/providers/src/youtube/subtitle-language.ts
+F 279 0 b0 157107485 1:1 
+M 280 ../../packages/providers/src/youtube/ytdl-options.ts
+F 280 0 b0 904383959 1:1 
+M 281 ../../packages/providers/src/youtube/yt-dlp-metadata.ts
+F 281 0 b0 792859079 1:1 
+M 282 ../../packages/providers/src/youtube/youtube-metadata-service.ts
+F 282 0 b0 176924418 1:1 
+M 283 ../../packages/providers/src/youtube/direct.ts
+F 283 0 b0 217182543 1:1 
+M 284 ../../packages/providers/src/youtube/version-freshness.ts
+F 284 0 b0 598673689 1:1 
+F 176 3 o0 - 164:1 sbJa
+F 176 17 o0 - 190:1 yy4
+F 171 3 b0 - 69:1 Nnu
+F 171 23 b0 - 106:25 FjP
+F 176 1 o0 - 198:1 A$S
+F 176 19 b0 - 435:1 qKWa
+F 0 63 b0 - 494:16 existsSync
+F 176 4 o0 - 233:1 kD$
+F - 0 b0 - 0:0 processTicksAndRejections
+F 56 9 b0 - 373:1 constructNT
+F 121 24 b0 - 383:1 streamConstruct
+F 56 20 b0 - 404:24 
+F 56 19 b0 - 376:3 onConstruct
+F 49 29 e0 - 372:14 emit
+F 49 29 b0 - 372:14 emit
+F 49 55 e0 - 672:19 onceWrapper
+F 49 55 b0 - 672:19 onceWrapper
+F 51 76 b0 - 1440:37 
+F 49 38 b0 - 742:24 removeListener
+F 51 107 b0 - 243:33 
+F 51 62 b0 - 175:43 onConstructed
+F - 0 b0 - 0:0 openIterator
+F - 0 b0 - 0:0 stepIterator
+F - 0 b0 - 0:0 closeIterator
+F 161 5 b0 - 42:1 zNm
+F 161 17 b0 - 28:1 Fof
+F 38 76 b0 - 890:39 
+F 185 3 o0 - 112:1 C$xa
+F 185 4 b0 - 35:1 Kza
+M 285 src/image/tmux.ts
+F 285 2 o0 - 14:1 Y1s
+F 285 1 b0 - 14:1 COb
+F 185 12 o0 - 153:1 aVS
+F 185 1 b0 - 112:1 GFB
+F 185 8 b0 - 74:1 ylp
+F - 0 e0 - 0:0 Promise
+F - 0 b0 - 0:0 Promise
+F 185 13 e0 - 218:62 
+F 185 13 b0 - 218:62 
+F 120 12 b0 - 103:28 
+F - 73 b0 - 0:0 
+F - 0 b0 - 0:0 own
+F 51 78 b0 - 1520:53 
+F 51 32 b0 - 1549:1 resume
+F 4 10 b0 - 145:1 queueTick2
+F 4 4 b0 - 86:1 enqueueTick
+F 121 19 b0 - 887:1 writeFast
+F 121 29 b0 - 380:20 open
+F 51 33 b0 - 1556:1 resume_
+F 148 58 b0 - 1406:1 resumeRequestBody
+F - 74 b0 - 0:0 
+F 51 70 b0 - 777:50 
+F 51 23 b0 - 826:1 read
+F - 0 b0 - 0:0 triggerRead
+F - 0 b0 - 0:0 internalRead
+F - 0 o0 - 0:0 internalRead
+F 51 71 b0 - 794:5 read
+F 51 34 b0 - 1568:1 finishResume
+F 51 16 b0 - 604:1 emitsToListeners
+F - 75 b0 - 0:0 
+F 51 68 b0 - 682:31 
+F 56 14 b0 - 262:1 undestroy
+F 54 34 b0 - 530:5 set
+F 54 48 b0 - 608:5 set
+F 54 50 b0 - 619:5 set
+F 54 46 b0 - 597:5 set
+F 54 56 b0 - 657:5 set
+F 54 40 b0 - 566:5 set
+F 54 28 b0 - 499:5 set
+F 54 30 b0 - 509:5 set
+F 51 35 b0 - 1611:1 flow
+M 286 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/@xmldom+xmldom@0.9.12-ab8fd67ca322442f/node_modules/@xmldom/xmldom/lib/index.js
+F 286 1 e0 - 1:1 
+F 286 1 b0 - 1:1 
+F 286 0 b0 811449565 1:1 
+M 287 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/@xmldom+xmldom@0.9.12-ab8fd67ca322442f/node_modules/@xmldom/xmldom/lib/conventions.js
+F 287 0 b0 385457369 1:1 
+F 287 2 b0 - 56:1 mKn
+F 287 12 e0 - 364:46 
+F 287 12 b0 - 364:46 
+M 288 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/@xmldom+xmldom@0.9.12-ab8fd67ca322442f/node_modules/@xmldom/xmldom/lib/errors.js
+F 288 0 b0 690870355 1:1 
+F 287 2 e0 - 56:1 mKn
+F 288 1 b0 - 5:1 fqb
+M 289 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/@xmldom+xmldom@0.9.12-ab8fd67ca322442f/node_modules/@xmldom/xmldom/lib/dom.js
+F 289 0 b0 883011104 1:1 
+M 290 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/@xmldom+xmldom@0.9.12-ab8fd67ca322442f/node_modules/@xmldom/xmldom/lib/grammar.js
+F 290 0 b0 869788367 1:1 
+F 290 1 b0 - 13:1 gqb
+F 290 2 b0 - 31:1 ulg
+F 290 4 b0 - 69:1 yvm
+F 290 6 b0 - 74:9 
+F 290 5 b0 - 92:1 CFs
+F 290 4 e0 - 69:1 yvm
+F 290 3 b0 - 47:1 aPi
+F 289 10 b0 - 219:1 hGI
+F 289 9 b0 - 196:1 VKD
+M 291 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/@xmldom+xmldom@0.9.12-ab8fd67ca322442f/node_modules/@xmldom/xmldom/lib/dom-parser.js
+F 291 0 b0 49339298 1:1 
+M 292 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/@xmldom+xmldom@0.9.12-ab8fd67ca322442f/node_modules/@xmldom/xmldom/lib/entities.js
+F 292 0 b0 - 1:1 
+M 293 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/@xmldom+xmldom@0.9.12-ab8fd67ca322442f/node_modules/@xmldom/xmldom/lib/sax.js
+F 293 0 b0 60006876 1:1 
+F 291 30 b0 - 550:2 
+M 294 src/container.ts
+F 294 0 b0 - 1:1 
+M 295 src/services/network/NetworkStatus.ts
+F 295 0 b0 708633455 1:1 
+M 296 src/services/network/network-observation.ts
+F 296 0 b0 41626684 1:1 
+M 297 src/logger.ts
+F 297 0 b0 311077601 1:1 
+M 298 src/domain/catalog/strip-html.ts
+F 298 0 b0 114290637 1:1 
+M 299 src/domain/media/anilist-format.ts
+F 299 0 b0 439273238 1:1 
+M 300 src/services/catalog/anilist-client.ts
+F 300 0 b0 207864344 1:1 
+M 301 src/services/catalog/catalog-source-ledger.ts
+F 301 0 b0 571153563 1:1 
+M 302 src/services/catalog/arm-client.ts
+F 302 0 b0 585442199 1:1 
+M 303 src/services/catalog/jikan-trending.ts
+F 303 0 b0 45244479 1:1 
+M 304 src/services/catalog/kitsu-trending.ts
+F 304 0 b0 630323037 1:1 
+M 305 src/services/catalog/tmdb-host-failure.ts
+F 305 0 b0 887388692 1:1 
+M 306 src/services/catalog/tmdb-proxy.ts
+F 306 0 b0 966335332 1:1 
+F 306 28 e0 - 127:77 
+F 306 28 b0 - 127:77 
+M 307 src/infra/concurrency/cache-generation.ts
+F 307 0 b0 997770465 33:1 LOb
+M 308 src/services/youtube/YoutubeRecommendationService.ts
+F 308 0 b0 575294852 1:1 
+M 309 src/services/catalog/CatalogDiscoveryService.ts
+F 309 0 b0 684719780 1:1 
+M 310 src/services/catalog/durable-json-cache.ts
+F 310 0 b0 175137808 1:1 
+M 311 src/app-shell/interactive-shell-state.ts
+F 311 0 b0 821623492 1:1 
+M 312 src/domain/lists/ListService.ts
+F 312 0 b0 5323888 1:1 
+M 313 src/domain/lists/StatsFormatter.ts
+F 313 0 b0 714435951 1:1 
+M 314 src/domain/lists/WatchGenreStats.ts
+F 314 0 b0 39378678 1:1 
+M 315 src/domain/lists/StatsService.ts
+F 315 0 b0 627223494 1:1 
+M 316 src/domain/queue/QueuePlanner.ts
+F 316 0 b0 37239376 1:1 
+M 317 src/domain/queue/QueueService.ts
+F 317 0 b0 144710920 1:1 
+M 318 src/infra/logger/StructuredLogger.ts
+F 318 0 b0 148421650 1:1 
+F 40 0 b0 940138125 1:1 
+M 319 src/infra/storage/FileStorage.ts
+F 319 0 b0 828591522 1:1 
+M 320 src/infra/tracer/TracerImpl.ts
+F 320 0 b0 614257564 1:1 
+M 321 src/services/diagnostics/diagnostic-event.ts
+F 321 0 b0 38095950 1:1 
+M 322 src/services/diagnostics/DebugTraceReporter.ts
+F 322 0 b0 931164875 1:1 
+M 323 src/subtitle.ts
+F 323 0 b0 849035764 1:1 
+M 324 src/domain/playback/playback-generation.ts
+F 324 0 b0 463954403 1:1 
+M 325 src/services/playback/PlaybackSourceInventoryProjection.ts
+F 325 0 b0 72053090 1:1 
+M 326 src/services/diagnostics/diagnostics-health-format.ts
+F 326 0 b0 86602292 1:1 
+M 327 src/services/diagnostics/runtime-memory.ts
+F 327 0 b0 814745588 1:1 
+M 328 src/services/diagnostics/runtime-health.ts
+F 328 0 b0 598167016 1:1 
+M 329 src/services/diagnostics/bundle-redaction.ts
+F 329 0 b0 783171664 1:1 
+M 330 src/services/diagnostics/operation-taxonomy.ts
+F 330 0 b0 811449565 1:1 
+F 330 3 e0 - 512:36 
+F 330 3 b0 - 512:36 
+M 331 src/services/diagnostics/support-bundle.ts
+F 331 0 b0 692610526 1:1 
+M 332 src/services/diagnostics/DiagnosticsServiceImpl.ts
+F 332 0 b0 118605727 1:1 
+M 333 src/services/diagnostics/DiagnosticsStoreImpl.ts
+F 333 0 b0 338319487 1:1 
+M 334 src/services/diagnostics/DurableDiagnosticsSink.ts
+F 334 0 b0 148468019 1:1 
+M 335 src/services/diagnostics/ResolveTraceSink.ts
+F 335 0 b0 196911136 1:1 
+M 336 src/domain/provider/stremio-addons.ts
+F 336 0 b0 466879938 1:1 
+M 337 src/services/download/StorageBudgetPolicy.ts
+F 337 0 b0 604371989 1:1 
+M 338 ../../packages/relay/src/forward-headers.ts
+F 338 0 b0 357844143 1:1 
+M 339 ../../packages/relay/src/pinned-transport.ts
+F 339 0 b0 998062318 1:1 
+M 340 ../../packages/relay/src/doh-transport.ts
+F 340 0 b0 403984779 1:1 
+M 341 ../../packages/relay/src/types.ts
+F 341 0 b0 - 1:1 
+M 342 ../../packages/relay/src/create-relay-fetch-port.ts
+F 342 0 b0 602379750 1:1 
+M 343 ../../packages/relay/src/detect-geo-block.ts
+F 343 0 b0 26585686 1:1 
+M 344 src/domain/analytics/analytics-day.ts
+F 344 0 b0 235824780 1:1 
+M 345 src/services/persistence/analytics-consent.ts
+F 345 0 b0 444739205 1:1 
+M 346 src/services/persistence/config-leaf-merge.ts
+F 346 0 b0 654235798 1:1 
+M 347 src/services/persistence/credential-vault.ts
+F 347 0 b0 - 1:1 
+M 348 src/services/persistence/config-vault-fields.ts
+F 348 0 b0 671260468 1:1 
+M 349 src/services/persistence/provider-defaults-history.ts
+F 349 0 b0 286017843 1:1 
+F 349 5 e0 - 202:19 
+F 349 5 b0 - 202:19 
+F 349 6 e0 - 284:23 
+F 349 6 b0 - 284:23 
+F 349 7 e0 - 304:23 
+F 349 7 b0 - 304:23 
+F 349 8 e0 - 320:19 
+F 349 8 b0 - 320:19 
+M 350 src/services/persistence/tuning.ts
+F 350 0 b0 819393088 1:1 
+F 350 6 e0 - 75:40 
+F 350 6 b0 - 75:40 
+M 351 src/services/persistence/ConfigServiceImpl.ts
+F 351 0 b0 429996567 1:1 
+M 352 src/services/persistence/ConfigStoreImpl.ts
+F 352 0 b0 764709204 1:1 
+M 353 src/services/persistence/credential-vault-backends.ts
+F 353 0 b0 130097394 1:1 
+M 354 src/services/persistence/SyncTokenStore.ts
+F 354 0 b0 705663709 1:1 
+M 355 src/services/persistence/CacheStore.ts
+F 355 0 b0 - 1:1 
+M 356 src/services/persistence/SqliteCacheStoreImpl.ts
+F 356 0 b0 527483668 1:1 
+M 357 src/services/persistence/StorageMaintenanceService.ts
+F 357 0 b0 34708360 1:1 
+M 358 src/services/playback/EpisodePlaybackSelectionService.ts
+F 358 0 b0 641025875 1:1 
+M 359 src/services/playback/ProviderEndpointHealthService.ts
+F 359 0 b0 574588192 1:1 
+M 360 src/services/playback/SourceInventoryService.ts
+F 360 0 b0 721090862 1:1 
+M 361 src/services/playback/TitlePlaybackSourceService.ts
+F 361 0 b0 63091696 1:1 
+M 362 src/services/playback/TitleProviderHealthService.ts
+F 362 0 b0 543863941 1:1 
+M 363 src/infra/os/external-open.ts
+F 363 0 b0 458583608 1:1 
+M 364 src/services/sync/auth-contract.ts
+F 364 0 b0 233115072 1:1 
+M 365 src/services/sync/rate-limit.ts
+F 365 0 b0 611100 1:1 
+M 366 src/services/sync/types.ts
+F 366 0 b0 22942603 1:1 
+M 367 src/services/sync/request-deadline.ts
+F 367 0 b0 778005310 1:1 
+M 368 src/services/sync/AniListAdapter.ts
+F 368 0 b0 822604884 1:1 
+M 369 src/services/sync/SyncService.ts
+F 369 0 b0 941853587 1:1 
+M 370 src/services/sync/TmdbAdapter.ts
+F 370 0 b0 877611699 1:1 
+M 371 src/domain/recovery/RecoveryPolicy.ts
+F 371 0 b0 191431068 1:1 
+M 372 src/services/playback/provider-health-observation.ts
+F 372 0 b0 208739749 1:1 
+M 373 src/services/playback/provider-resolve-budget-policy.ts
+F 373 0 b0 34581897 1:1 
+M 374 src/services/playback/provider-ordering.ts
+F 374 0 b0 571917383 1:1 
+M 375 src/services/playback/StreamHealthService.ts
+F 375 0 b0 350834790 1:1 
+M 376 src/services/playback/PlaybackResolveService.ts
+F 376 0 b0 752147024 1:1 
+M 377 src/services/playback/PlaybackResolveCoordinator.ts
+F 377 0 b0 426894766 1:1 
+M 378 src/services/playback/PlaybackResolveWorkService.ts
+F 378 0 b0 845516695 1:1 
+M 379 src/services/providers/manifest-fetch.ts
+F 379 0 b0 811449565 1:1 
+M 380 src/services/providers/provider-manifest-pin.json
+F 380 0 b0 - 1:1 
+M 381 src/services/providers/provider-hotfix-manifest.ts
+F 381 0 b0 531505678 1:1 
+M 382 src/services/providers/provider-registry-hotfix.ts
+F 382 0 b0 889109830 1:1 
+M 383 src/services/providers/ProviderRegistry.ts
+F 383 0 b0 692722669 1:1 
+M 384 src/services/providers/stremio-addon-modules.ts
+F 384 0 b0 383763648 1:1 
+M 385 src/services/continuation/active-playback-checkpoint.ts
+F 385 0 b0 542679055 1:1 
+M 386 src/app-shell/companion-policy.ts
+F 386 0 b0 356831694 1:1 
+M 387 src/domain/session/layout.ts
+F 387 0 b0 629574620 1:1 
+M 388 src/domain/session/session-playback-transition.ts
+F 388 0 b0 824620539 1:1 
+M 389 src/domain/session/SessionState.ts
+F 389 0 b0 562138446 1:1 
+M 390 src/domain/session/SessionStateManager.ts
+F 390 0 b0 459726294 1:1 
+M 391 src/domain/playback/player-capabilities.ts
+F 391 0 b0 - 1:1 
+M 392 src/infra/player/android-intent-launcher.ts
+F 392 0 b0 389557531 1:1 
+M 393 src/infra/player/dash-gateway-manifest.ts
+F 393 0 b0 615669107 1:1 
+M 394 src/infra/os/curl-features.ts
+F 394 0 b0 265027379 1:1 
+M 395 src/infra/player/mpv-network-backend.ts
+F 395 0 b0 112706967 1:1 
+M 396 src/infra/player/mpv-stream-http-headers.ts
+F 396 0 b0 863862942 1:1 
+M 397 src/infra/player/hls-relay.ts
+F 397 0 b0 852121701 1:1 
+M 398 src/infra/player/stream-gateway.ts
+F 398 0 b0 239445746 1:1 
+M 399 src/infra/player/handoff-player-service.ts
+F 399 0 b0 490945163 1:1 
+M 400 src/infra/player/PlayerControlServiceImpl.ts
+F 400 0 b0 685572428 1:1 
+M 401 src/domain/media/media-presentation.ts
+F 401 0 b0 805030260 1:1 
+M 402 src/infra/player/mpv-hdr.ts
+F 402 0 b0 128126856 1:1 
+M 403 src/infra/player/mpv-ipc.ts
+F 403 0 b0 250365111 1:1 
+M 404 src/infra/player/mpv-ipc-endpoint.ts
+F 404 0 b0 661805757 1:1 
+M 405 src/infra/player/mpv-in-process-reconnect.ts
+F 405 0 b0 905200744 1:1 
+M 406 src/infra/player/mpv-launch-error.ts
+F 406 0 b0 304343938 1:1 
+M 407 src/infra/player/mpv-stats.ts
+F 407 0 b0 666655217 1:1 
+M 408 src/infra/player/playback-aborted.ts
+F 408 0 b0 - 1:1 
+M 409 src/infra/player/playback-output-gate.ts
+F 409 0 b0 154887718 1:1 
+M 410 src/infra/player/subtitle-files.ts
+F 410 0 b0 442769515 1:1 
+M 411 src/infra/timing/PlaybackTimingSource.ts
+F 411 0 b0 47243019 1:1 
+M 412 src/aniskip.ts
+F 412 0 b0 363131990 1:1 
+M 413 src/infra/timing/AniSkipTimingSource.ts
+F 413 0 b0 476537123 1:1 
+M 414 src/domain/catalog/tmdb-identity.ts
+F 414 0 b0 115437324 1:1 
+M 415 src/introdb.ts
+F 415 0 b0 793831467 1:1 
+M 416 src/infra/timing/IntroDbTimingSource.ts
+F 416 0 b0 476537123 1:1 
+M 417 src/infra/timing/mpv-chapters.ts
+F 417 0 b0 850053242 1:1 
+M 418 src/infra/timing/PlaybackTimingAggregator.ts
+F 418 0 b0 58437564 1:1 
+M 419 src/domain/media/content-kind.ts
+F 419 0 b0 149520884 1:1 
+M 420 src/services/playback/hls-manifest-materializer.ts
+F 420 0 b0 240369763 1:1 
+M 421 src/infra/player/mpv-hwdec-policy.ts
+F 421 0 b0 537586695 1:1 
+M 422 src/domain/playback/player-key-requests.ts
+F 422 0 b0 28869192 1:1 
+M 423 src/infra/clipboard.ts
+F 423 0 b0 198785270 1:1 
+M 424 assets/mpv/kunai-bridge.lua
+F 424 0 b0 - 1:1 
+M 425 src/infra/player/kunai-mpv-bridge.ts
+F 425 0 b0 162984307 1:1 
+M 426 src/infra/player/mpv-avsync-recovery.ts
+F 426 0 b0 60054406 1:1 
+M 427 src/infra/player/mpv-avsync-controller.ts
+F 427 0 b0 723410736 1:1 
+M 428 src/infra/player/persistent-mpv-property-router.ts
+F 428 0 b0 983077723 1:1 
+M 429 src/infra/player/persistent-ready-work-executor.ts
+F 429 0 b0 775192378 1:1 
+M 430 src/infra/player/persistent-subtitle-manager.ts
+F 430 0 b0 523225988 1:1 
+M 431 src/infra/player/PersistentMpvSession.ts
+F 431 0 b0 867817355 1:1 
+M 432 src/infra/player/player-presentation-port.ts
+F 432 0 b0 567123145 1:1 
+M 433 src/infra/player/PlayerServiceImpl.ts
+F 433 0 b0 428209422 1:1 
+M 434 src/infra/player/vlc/vlc-auto-skip.ts
+F 434 0 b0 671108228 1:1 
+M 435 src/infra/player/vlc/vlc-player-service.ts
+F 435 0 b0 703533098 1:1 
+M 436 src/infra/work/WorkControlServiceImpl.ts
+F 436 0 b0 276796081 1:1 
+M 437 src/services/analytics/ping-log.ts
+F 437 0 b0 717472973 1:1 
+M 438 src/services/analytics/install-id.ts
+F 438 0 b0 844759271 1:1 
+M 439 src/services/analytics/usage-analytics-service.ts
+F 439 0 b0 231679259 1:1 
+M 440 src/services/attention/AttentionRefreshWorker.ts
+F 440 0 b0 722211467 1:1 
+M 441 src/services/attention/provider-availability-refresh.ts
+F 441 0 b0 811449565 1:1 
+M 442 src/services/background/BackgroundWorkScheduler.ts
+F 442 0 b0 380773129 1:1 
+M 443 src/services/catalog/CatalogIdentityService.ts
+F 443 0 b0 68735826 1:1 
+M 444 src/services/catalog/catalog-source.ts
+F 444 0 b0 38032003 1:1 
+M 445 src/services/catalog/wikidata-search.ts
+F 445 0 b0 996669189 1:1 
+M 446 src/services/catalog/tvmaze-schedule.ts
+F 446 0 b0 267779768 1:1 
+M 447 src/services/catalog/CatalogScheduleService.ts
+F 447 0 b0 108182241 1:1 
+M 448 src/services/catalog/ResultEnrichmentService.ts
+F 448 0 b0 366779473 1:1 
+M 449 src/services/catalog/TimelineService.ts
+F 449 0 b0 481483390 1:1 
+M 450 src/domain/catalog/title-detail.ts
+F 450 0 b0 357375123 1:1 
+M 451 src/services/catalog/TitleDetailService.ts
+F 451 0 b0 541187934 1:1 
+M 452 src/services/continuation/ContinuationProjectionService.ts
+F 452 0 b0 664346396 1:1 
+M 453 src/domain/playback/progress-engage-policy.ts
+F 453 0 b0 657451864 1:1 
+M 454 src/services/continuation/ContinueWatchingService.ts
+F 454 0 b0 884394538 1:1 
+M 455 src/services/offline/offline-artwork-cache.ts
+F 455 0 b0 258795148 1:1 
+M 456 src/services/download/download-path-naming.ts
+F 456 0 b0 791296465 1:1 
+M 457 src/services/download/DownloadService.ts
+F 457 0 b0 980719524 1:1 
+M 458 src/services/history-metadata/create-history-metadata-resolver.ts
+F 458 0 b0 10293332 1:1 
+M 459 src/services/history-metadata/select-heal-targets.ts
+F 459 0 b0 804691639 1:1 
+M 460 src/services/history-metadata/HistoryMetadataHealer.ts
+F 460 0 b0 537558813 1:1 
+M 461 src/services/network/Connectivity.ts
+F 461 0 b0 671876357 1:1 
+M 462 src/services/notifications/notification-sink.ts
+F 462 0 b0 890541089 1:1 
+M 463 src/services/notifications/notification-sinks.ts
+F 463 0 b0 665880649 1:1 
+M 464 src/services/notifications/NotificationService.ts
+F 464 0 b0 91414656 1:1 
+M 465 src/services/offline/offline-title-identity.ts
+F 465 0 b0 849515686 1:1 
+M 466 src/services/offline/OfflineAssetService.ts
+F 466 0 b0 333166865 1:1 
+M 467 src/domain/playback/playback-policy.ts
+F 467 0 b0 341449183 1:1 
+M 468 src/services/offline/OfflineLibraryService.ts
+F 468 0 b0 557038319 1:1 
+M 469 src/services/offline/OfflineMaintenanceService.ts
+F 469 0 b0 923531207 1:1 
+M 470 src/services/offline/OfflineRunwayService.ts
+F 470 0 b0 843529838 1:1 
+M 471 src/services/playlists/DurablePlaylistService.ts
+F 471 0 b0 112776217 1:1 
+M 472 src/services/presence/discord-activity-links.ts
+F 472 0 b0 107145943 1:1 
+M 473 src/services/presence/discord-ipc-client.ts
+F 473 0 b0 745194218 1:1 
+M 474 src/services/presence/PresenceServiceImpl.ts
+F 474 0 b0 200248057 1:1 
+M 475 src/services/recommendations/RecommendationServiceImpl.ts
+F 475 0 b0 60680526 1:1 
+M 476 src/services/release-reconciliation/ReleaseProgressWriter.ts
+F 476 0 b0 311339792 1:1 
+M 477 src/services/release-reconciliation/ReleaseReconciliationPlanner.ts
+F 477 0 b0 498630682 1:1 
+M 478 src/services/release-reconciliation/ReleaseReconciliationService.ts
+F 478 0 b0 43701578 1:1 
+F 478 11 e0 - 18:48 
+F 478 11 b0 - 18:48 
+M 479 src/services/search/definitions/anilist.ts
+F 479 0 b0 498337306 1:1 
+M 480 src/services/anime-classifier.ts
+F 480 0 b0 305083890 1:1 
+M 481 src/search.ts
+F 481 0 b0 810134381 1:1 
+F 70 2 b0 - 41:14 wWA
+M 482 src/services/search/definitions/tmdb.ts
+F 482 0 b0 165847938 1:1 
+M 483 src/services/search/definitions/index.ts
+F 483 0 b0 - 1:1 
+M 484 src/services/search/SearchRegistry.ts
+F 484 0 b0 655540925 1:1 
+M 485 src/domain/search/SearchIntentParser.ts
+F 485 0 b0 261331589 1:1 
+M 486 src/services/search/anime-metadata.ts
+F 486 0 b0 772670425 1:1 
+M 487 src/domain/undo/session-undo-journal.ts
+F 487 0 b0 871520620 1:1 
+M 488 src/services/session-undo/session-undo-service.ts
+F 488 0 b0 314265117 1:1 
+M 489 src/services/update/UpdateService.ts
+F 489 0 b0 663438329 1:1 
+M 490 src/services/update/BinaryAutoUpdater.ts
+F 490 0 b0 28565762 1:1 
+M 491 src/container/dispose-container.ts
+F 491 0 b0 940878958 1:1 
+F 185 16 b0 - 282:26 
+F 185 14 b0 - 221:22 Odja
+F - 112 b0 - 0:0 
+F - 72 b0 - 0:0 
+F 51 79 b0 - 1594:28 
+F - 76 b0 - 0:0 
+M 492 src/infra/player/installed-players.ts
+F 492 1 b0 - 21:1 Wge
+M 493 src/domain/playback/player-choice.ts
+F 493 0 b0 332298056 57:1 dOr
+M 494 src/domain/platform-runtime.ts
+F 494 0 b0 - 1:1 tMb
+F 492 0 b0 274651240 13:1 oPb
+F 165 1 b0 - 42:1 uPb
+M 495 src/infra/os/which.ts
+F 495 0 b0 - 8:1 dPb
+M 496 src/infra/player/vlc/vlc-launch.ts
+F 496 2 b0 - 25:1 gQb
+F 493 4 b0 - 80:1 FEB
+F 167 1 b0 - 21:1 h5d
+F 35 2 b0 - 58:1 asi
+M 497 src/tmdb.ts
+F 497 39 o0 - 228:30 mQxa
+M 498 src/ui.ts
+F 498 0 o0 857967071 169:1 UNx
+F 498 5 b0 - 210:35 
+F 232 6 b0 - 298:1 _rna
+F 232 10 b0 - 151:1 Yuy
+F 232 9 b0 - 117:1 Uks
+F 232 7 b0 - 91:1 y5a
+F - 0 b0 - 0:0 sort
+M 499 /$bun/js/prelude/array-sort.ts
+F 499 18 b0 - 450:1 takeValuesOrSort
+F 499 19 b0 - 470:1 countValuesInOrder
+F 232 19 e0 - 325:17 
+F 232 19 b0 - 325:17 
+F 232 8 b0 - 109:1 Qam
+F 499 21 b0 - 498:1 insertValues
+F 499 20 b0 - 485:1 moveUpAndPut
+F 499 22 b0 - 514:1 mergeRunsAndPutBack
+F 232 20 b0 - 329:24 kWFa
+F 498 6 b0 - 237:6 
+F 186 1 b0 - 394:1 gQX
+F 186 10 b0 - 153:1 CPH
+F 186 9 b0 - 129:1 e7D
+F 186 11 b0 - 188:1 GZN
+F 186 2 b0 - 53:1 UEl
+F 186 4 b0 - 90:1 Egu
+F 186 8 b0 - 109:1 kKw
+F 191 3 o0 - 528:1 OUrb
+F 191 19 o1 - 429:1 u6Ya
+F 191 19 b0 - 429:1 u6Ya
+F 191 5 b0 - 127:1 KKg
+F 191 7 b0 - 135:1 YFl
+F 191 6 b0 - 131:1 grk
+F 191 10 o0 - 150:1 MrA
+F - 81 b0 - 0:0 
+F 51 91 b0 - 1930:10 get
+F 54 13 b0 - 1262:1 isReadableState
+F - 0 b0 - 0:0 disown
+F 498 2 b0 - 116:1 aSc
+F 498 3 o0 - 116:1 e0i
+F 498 1 b0 - 111:1 uoa
+M 500 src/container/compiled-smoke-provider-override.ts
+F 500 0 b0 592570425 15:1 lMb
+F 500 0 o0 592570425 15:1 lMb
+F 500 2 b0 - 39:1 pWh
+F 500 2 o0 - 39:1 pWh
+F 500 1 b0 - 32:1 Jsf
+F 500 1 o0 - 32:1 Jsf
+F 491 21 o0 - 90:22 oMb
+M 501 src/container/bootstrap-persistence.ts
+F 501 0 b0 159047155 193:1 c9i
+F 501 2 b0 - 180:1 iMb
+F 318 1 b0 - 53:14 CwL
+M 502 src/services/diagnostics/correlation.ts
+F 502 0 b0 - 8:1 MRb
+F 320 5 b0 - 43:14 KRH
+F 501 1 o0 - 193:1 aIw
+F 319 5 b0 - 65:14 jDW
+F 68 2 b0 - 131:1 Osy
+F 68 1 b0 - 50:1 QVk
+F 68 3 b0 - 17:1 o3a
+F 43 37 e0 - 369:14 Database
+F 43 37 b0 - 369:14 Database
+F 43 49 e0 - 512:3 run
+F 43 49 b0 - 512:3 run
+F 68 5 b0 - 103:1 U3q
+F 43 61 b0 - 599:3 query
+F 43 59 b0 - 587:3 [prepareOwned]
+F 43 8 b0 - 173:14 Statement
+F 43 9 b0 - 231:3 #getNoArgs
+F 68 4 b0 - 23:1 MLe
+F 64 7 b0 - 1167:1 $hc
+F 43 16 e0 - 280:3 #all
+F 43 16 b0 - 280:3 #all
+F 64 8 b0 - 1186:12 
+F 43 62 b0 - 632:3 transaction
+F 43 64 b0 - 666:23 getController
+F 43 15 e0 - 276:3 #get
+F 43 15 b0 - 276:3 #get
+F 64 1 b0 - 1240:1 Tdx
+F 85 11 o1 - 103:14 wxib
+F 85 11 b0 - 103:14 wxib
+F 310 1 b0 - 89:1 HRr
+F 310 2 b0 - 116:1 TjK
+F 359 3 b0 - 39:14 dBL
+F 89 5 b0 - 202:14 I5$b
+M 503 src/services/offline/offline-asset-identity-backfill.ts
+F 503 0 b0 - 20:1 OSb
+F 90 10 b0 - 204:3 listDistinctTitleIds
+F 43 10 b0 - 235:3 #allNoArgs
+F 107 6 b0 - 107:14 YUFa
+F - 0 b0 - 0:0 $4s
+M 504 src/domain/features/feature-flags.ts
+F 504 0 b0 611972704 22:1 otf
+F 504 1 b0 - 14:1 aya
+F 322 2 b0 - 50:1 E$h
+F 322 3 b0 - 42:1 ARb
+F 334 4 b0 - 33:14 ipF
+F 332 6 b0 - 40:14 xKla
+F 335 1 b0 - 26:14 Gop
+F 358 3 b0 - 31:14 AUH
+F 361 3 b0 - 22:14 zZC
+F 315 3 b0 - 80:14 XZxa
+F 353 1 o0 - 1:1 C9Ia
+F 501 15 b0 - 410:17 onFallback
+F 297 1 b0 - 23:1 ryg
+F 353 2 b0 - 327:1 UeUa
+F 353 4 b0 - 52:1 E6s
+F 364 1 b0 - 149:1 g8s
+F 364 2 b0 - 188:1 osF
+F 364 3 b0 - 88:1 WFa
+F 501 16 b0 - 432:26 
+F 501 16 o0 - 432:26 
+F 353 31 o0 - 245:32 Jgz
+F 351 17 b0 - 250:3 load
+F 351 17 o0 - 250:3 load
+F 352 4 b0 - 28:3 withLock
+F 352 4 o0 - 28:3 withLock
+F 319 11 b0 - 199:3 withLock
+F 319 11 o0 - 199:3 withLock
+F 319 13 b0 - 265:3 pathFor
+F 319 12 b0 - 260:3 lookupPath
+F 319 1 b0 - 40:1 vBa
+F 41 11 b0 - 155:15 hostname
+F 117 64 e0 - 472:19 wrapped
+F 117 64 b0 - 472:19 wrapped
+F 117 64 o0 - 472:19 wrapped
+F 354 8 b0 - 176:14 QHGa
+F 368 5 b0 - 222:14 D_Hb
+F 365 3 b0 - 82:14 jHG
+F 370 1 b0 - 83:14 k$S
+F 364 7 o0 - 104:1 NUb
+M 505 src/services/sync/init-sync-adapters.ts
+F 505 0 e0 - 17:18 
+F 505 0 b0 - 17:18 
+F 505 0 o0 - 17:18 
+F 368 6 b0 - 232:3 init
+F 368 6 o0 - 232:3 init
+F 354 9 b0 - 187:3 load
+F 370 3 b0 - 148:3 init
+F 370 3 o0 - 148:3 init
+F 354 24 b0 - 190:29 
+F 354 18 b0 - 145:3 readTokens
+F 354 18 o0 - 145:3 readTokens
+F 354 7 o0 - 91:1 mUH
+F 117 18 e0 - 394:13 readFile
+F 117 18 b0 - 394:13 readFile
+F 117 18 o0 - 394:13 readFile
+F 40 2 o0 - 33:1 Ndz
+F 170 2 o0 - 269:1 hEWa
+M 506 ../../packages/types/src/json-value.ts
+F 506 1 b0 - 20:1 pec
+F 354 3 b0 - 59:1 Yfj
+F 354 4 b0 - 32:1 mEa
+F 354 5 b0 - 44:1 Kke
+F 354 25 b0 - 193:21 So_a
+F 170 14 o0 - 161:1 ps4
+F 170 7 b0 - 5:1 $za
+F 170 19 o0 - 348:53 
+F 117 17 b0 - 384:9 open
+F 117 17 o0 - 384:9 open
+F 117 24 e0 - 503:16 FileHandle
+F 117 24 b0 - 503:16 FileHandle
+F 117 42 b0 - 766:5 writeFile
+F 117 42 o0 - 766:5 writeFile
+F 117 5 b0 - 1648:1 throwEBADFIfNecessary
+F 117 55 b0 - 1626:5 [kRef]
+F 117 19 e0 - 398:14 writeFile
+F 117 19 b0 - 398:14 writeFile
+F 117 19 o0 - 398:14 writeFile
+F 117 4 b0 - 316:1 writeFileTo
+F 117 56 b0 - 1630:5 [kUnref]
+F 117 29 b0 - 553:5 chmod
+F 117 29 o0 - 553:5 chmod
+F 117 43 b0 - 795:5 close
+F 117 43 o0 - 795:5 close
+F 117 67 b0 - 809:72 
+F 40 5 o0 - 54:1 lDW
+F 319 24 b0 - 211:9 
+F 319 24 o0 - 211:9 
+F 319 3 o0 - 314:1 The
+M 507 src/infra/fs/errno.ts
+F 507 0 b0 - 4:1 SOb
+F 40 8 o0 - 159:20 ja8
+F 351 137 b0 - 251:18 tm3b
+F 351 18 b0 - 255:3 loadWithinLock
+F 351 18 o0 - 255:3 loadWithinLock
+F 351 16 o1 - 238:14 dKGb
+F 351 16 b0 - 238:14 dKGb
+F 351 136 e0 - 231:39 
+F 351 136 b0 - 231:39 
+F 352 2 b0 - 18:3 load
+F 352 2 o0 - 18:3 load
+F 319 8 b0 - 88:3 read
+F 319 8 o0 - 88:3 read
+F 345 2 b0 - 54:1 FJl
+F 345 3 b0 - 23:1 Bzf
+F 345 4 b0 - 14:1 dTb
+F 345 5 b0 - 99:1 XOw
+F 349 2 b0 - 221:1 AOg
+F 349 1 b0 - 17:1 mTb
+F 349 9 e0 - 226:5 
+F 349 9 b0 - 226:5 
+F 349 3 b0 - 347:1 oAv
+F 506 2 b0 - 24:1 D9g
+F 349 11 e0 - 366:5 
+F 349 11 b0 - 366:5 
+F 33 1 b0 - 79:1 ejI
+F 33 6 b0 - 69:1 uHz
+F 351 1 b0 - 92:1 hEa
+F 351 2 b0 - 100:1 lOg
+F 262 1 b0 - 4:1 _kc
+F 336 6 b0 - 139:1 B6D
+F 336 7 b0 - 117:1 tOr
+F 351 5 b0 - 127:1 $zv
+F 351 4 b0 - 121:1 NEq
+F 351 10 b0 - 190:1 jB$
+M 508 src/services/persistence/config-scalar-normalizers.ts
+F 508 1 b0 - 50:1 YlK
+F 508 12 b0 - 55:1 awQ
+F 508 14 b0 - 72:1 Qh3
+F 508 3 b0 - 42:1 wvA
+F 35 1 b0 - 31:1 Yhc
+F 508 6 b0 - 46:1 KqF
+F 508 7 b0 - 60:1 orV
+F 508 8 b0 - 84:1 Ur9
+F 508 15 b0 - 88:1 gnea
+F 351 14 b0 - 1429:1 Zmea
+F 351 7 b0 - 151:1 hUH
+F 351 6 b0 - 136:1 xgz
+F 351 11 b0 - 1396:1 xw4
+F 351 12 b0 - 1411:1 d_6
+F 34 1 b0 - 71:1 Fsy
+F 34 3 b0 - 25:1 Xhc
+F 34 9 b0 - 56:21 
+F 34 7 b0 - 59:1 L3q
+F 34 2 b0 - 89:1 TnD
+F 33 2 b0 - 28:1 GVk
+F 351 15 b0 - 1453:1 bxka
+F 351 13 b0 - 1418:1 BGaa
+F 348 4 b0 - 80:1 jAv
+F 319 25 b0 - 243:13 
+F 319 25 o0 - 243:13 
+F 306 12 b0 - 53:1 iRb
+M 509 ../../packages/design/src/tokens.ts
+F 509 0 b0 - 1:1 
+M 510 ../../packages/design/src/color-resolution.ts
+F 510 0 b0 631898317 1:1 
+F 510 15 b0 - 131:1 VgB
+F 510 16 e0 - 152:28 
+F 510 16 b0 - 152:28 
+F 510 4 b0 - 103:1 blg
+M 511 ../../packages/design/src/palettes/catppuccin-mocha.ts
+F 511 0 b0 - 1:1 
+M 512 ../../packages/design/src/palettes/dracula.ts
+F 512 0 b0 - 1:1 
+M 513 ../../packages/design/src/palettes/gruvbox.ts
+F 513 0 b0 - 1:1 
+M 514 ../../packages/design/src/palettes/high-contrast-dark.ts
+F 514 0 b0 - 1:1 
+M 515 ../../packages/design/src/palettes/high-contrast-light.ts
+F 515 0 b0 - 1:1 
+M 516 ../../packages/design/src/palettes/kitsunebi.ts
+F 516 0 b0 - 1:1 
+M 517 ../../packages/design/src/palettes/nord.ts
+F 517 0 b0 - 1:1 
+M 518 ../../packages/design/src/palettes/paper-sakura.ts
+F 518 0 b0 - 1:1 
+M 519 ../../packages/design/src/palettes/rose-pine.ts
+F 519 0 b0 - 1:1 
+M 520 ../../packages/design/src/palettes/sumi-sakura.ts
+F 520 0 b0 - 1:1 
+M 521 ../../packages/design/src/palettes/tokyo-night.ts
+F 521 0 b0 - 1:1 
+M 522 ../../packages/design/src/themes.ts
+F 522 0 b0 83365369 1:1 
+M 523 ../../packages/design/src/index.ts
+F 523 0 b0 695025458 1:1 
+F 510 1 b0 - 255:1 HRya
+F 510 10 b0 - 224:1 Jila
+F 510 12 b0 - 251:1 j9ua
+F 510 2 b0 - 311:1 lSOa
+F 510 17 e0 - 325:33 
+F 510 17 b0 - 325:33 
+F 510 13 b0 - 278:1 dyCa
+F 351 60 o1 - 867:3 theme
+F 351 60 b0 - 867:3 theme
+F 523 2 b0 - 48:1 z6e
+F 112 6 b0 - 108:14 jdSa
+F 369 7 b0 - 285:14 $Zrb
+F 369 37 b0 - 259:14 
+F 369 6 b0 - 254:1 r3x
+F 501 50 o0 - 442:59 Vnk
+M 524 src/services/providers/provider-priority.ts
+F 524 0 b0 811449565 5:1 eUb
+F 351 29 o1 - 720:3 provider
+F 351 29 b0 - 720:3 provider
+F 351 35 b0 - 744:3 providerPriority
+F 351 31 o1 - 728:3 animeProvider
+F 351 31 b0 - 728:3 animeProvider
+F 351 36 b0 - 748:3 animeProviderPriority
+F 351 32 o1 - 732:3 youtubeProvider
+F 351 32 b0 - 732:3 youtubeProvider
+F 351 33 b0 - 736:3 youtubeProviderPriority
+F 351 126 o1 - 1134:3 getRaw
+F 351 126 b0 - 1134:3 getRaw
+M 525 src/container/configure-youtube-provider.ts
+F 525 0 b0 95156089 31:1 Ksf
+F 525 1 b0 - 16:1 wxa
+F 43 20 e0 - 303:3 #run
+F 43 20 b0 - 303:3 #run
+F 282 1 b0 - 21:1 ylc
+F 283 1 b0 - 98:1 jZk
+M 526 src/container/bootstrap-providers.ts
+F 526 1 b0 - 230:1 bY1
+F 526 1 o0 - 230:1 bY1
+F 526 18 b0 - 234:25 zE5
+F 351 41 b0 - 777:3 readStremioAddonsConsent
+F 352 5 b0 - 40:3 readStremioAddonsConsent
+F 319 14 b0 - 281:3 readJsonSync
+F 526 0 b0 378876272 60:1 jMb
+F 526 0 o0 378876272 60:1 jMb
+M 527 ../../packages/providers/src/roster.ts
+F 527 0 b0 805301969 1:1 
+F 526 17 e0 - 67:64 
+F 526 17 b0 - 67:64 
+F 527 1 b0 - 27:11 load
+F 527 1 o0 - 27:11 load
+F 527 2 b0 - 32:11 load
+F 527 2 o0 - 32:11 load
+F 527 3 b0 - 37:11 load
+F 527 3 o0 - 37:11 load
+F 527 4 b0 - 42:11 load
+F 527 4 o0 - 42:11 load
+F 527 5 b0 - 47:11 load
+F 527 5 o0 - 47:11 load
+F 527 6 b0 - 52:11 load
+F 527 6 o0 - 52:11 load
+F 527 7 b0 - 57:11 load
+F 527 7 o0 - 57:11 load
+F 527 8 b0 - 62:11 load
+F 527 8 o0 - 62:11 load
+F 527 9 b0 - 67:11 load
+F 527 9 o0 - 67:11 load
+F 527 10 b0 - 72:11 load
+F 527 10 o0 - 72:11 load
+F 527 11 b0 - 77:11 load
+F 527 11 o0 - 77:11 load
+F 527 12 b0 - 82:11 load
+F 527 12 o0 - 82:11 load
+F 527 13 b0 - 87:11 load
+F 527 13 o0 - 87:11 load
+F 527 14 b0 - 93:11 load
+F 527 14 o0 - 93:11 load
+F 527 15 b0 - 98:11 load
+F 527 15 o0 - 98:11 load
+M 528 ../../packages/core/src/provider-priority.ts
+F 528 1 b0 - 24:1 pHj
+F - 1 b0 - 0:0 forEach
+F 528 5 b0 - 72:31 
+F 528 6 b0 - 33:20 
+F 528 2 b0 - 16:1 T_f
+F 528 4 b0 - 79:1 pXQ
+F 528 10 b0 - 84:10 
+F 528 11 o1 - 89:11 
+F 528 11 b0 - 89:11 
+F 528 12 b0 - 90:10 
+F 528 7 b0 - 37:20 
+F 528 8 b0 - 41:20 
+F 528 9 b0 - 49:22 
+M 529 ../../packages/relay/src/registry.ts
+F 529 0 b0 167132913 5:1 BEc
+F 526 4 b0 - 325:1 lZxa
+F 82 1 b0 - 133:1 H9B
+F 351 83 o1 - 963:3 startupPriority
+F 351 83 b0 - 963:3 startupPriority
+F 373 3 b0 - 16:1 kAf
+F 373 2 b0 - 41:1 eZm
+F 78 1 b0 - 814:1 jHj
+F 78 4 b0 - 196:14 heCb
+F 351 37 b0 - 752:3 disabledProviders
+F 383 1 b0 - 300:1 _Tb
+F 383 2 b0 - 52:14 e$6
+F 383 18 b0 - 293:3 rebuildPriorityRanks
+M 530 ../../packages/core/src/provider-manifest.ts
+F 530 0 b0 - 54:1 sic
+F 375 1 b0 - 35:14 iBL
+F 378 4 b0 - 61:14 JL5
+M 531 src/container/bootstrap-services.ts
+F 531 0 b0 424587318 88:1 kMb
+F 390 1 b0 - 47:14 zKM
+F 389 1 b0 - 344:1 Waj
+F 387 1 b0 - 67:1 hOb
+F 387 2 b0 - 132:1 jvv
+F 400 5 b0 - 84:14 XQX
+F 433 3 b0 - 88:14 RMga
+F 474 18 b0 - 65:14 jwFb
+F 351 67 o1 - 895:3 presenceProvider
+F 351 67 b0 - 895:3 presenceProvider
+F 461 2 b0 - 23:14 ZIl
+F 462 3 b0 - 28:3 register
+F 464 3 b0 - 25:14 xvQ
+F 457 23 b0 - 420:14 kDpf
+M 532 src/services/download/transcode-slots.ts
+F 532 0 b0 173461716 23:1 mSb
+F 461 3 b0 - 26:3 isOnline
+F 531 3 b0 - 172:41 
+F 351 76 b0 - 935:3 offlineMode
+F 461 5 b0 - 35:3 subscribe
+F 466 10 b0 - 73:3 purgeOrphanedAssets
+F 90 15 b0 - 334:3 deleteOrphaned
+F 172 2 b0 - 14:1 $Ob
+F 172 3 b0 - 40:1 rUm
+F 108 28 b0 - 586:3 listActiveQueueSessionsWithPendingWork
+F 108 25 b0 - 498:3 createQueueSession
+F 108 26 b0 - 522:3 getQueueSession
+F 108 3 b0 - 184:1 fti
+F 464 20 b0 - 155:3 deleteByKind
+F 109 18 b0 - 230:3 deleteByKind
+F 464 6 b0 - 42:3 emitChange
+F 464 8 b0 - 87:3 listActive
+F 109 5 b0 - 103:3 listActive
+F 531 6 b0 - 189:22 deliverActive
+F 108 32 b0 - 687:3 listRecoverableQueueSessions
+F 442 3 b0 - 53:14 TeP
+F 471 2 b0 - 37:14 LwQ
+F 484 1 b0 - 26:14 yBv
+F 479 1 b0 - 107:1 CUb
+F 479 7 b0 - 44:14 KIqa
+F 482 1 b0 - 48:1 EUb
+F 482 2 b0 - 20:14 Mco
+F 475 14 o1 - 109:14 wctb
+F 475 14 b0 - 109:14 wctb
+F 447 1 b0 - 510:1 pxf
+F 447 30 b0 - 153:14 voUf
+F 448 14 b0 - 60:14 Odob
+M 533 src/services/update/install-method.ts
+F 533 0 b0 540980781 46:1 $Ub
+M 534 src/services/update/managed-package-context.ts
+F 534 0 b0 - 10:1 bVb
+F 533 2 o1 - 143:1 DsF
+F 533 2 b0 - 143:1 DsF
+F 533 4 e0 - 102:41 
+F 533 4 b0 - 102:41 
+F 490 5 o1 - 75:14 hTwa
+F 490 5 b0 - 75:14 hTwa
+F 439 3 b0 - 520:1 loF
+F 437 2 b0 - 54:1 HQb
+F 439 7 b0 - 188:14 nRwb
+F 439 1 b0 - 99:1 JQb
+F 488 1 b0 - 71:14 JiP
+F 487 3 b0 - 85:14 B3ca
+F 491 3 b0 - 18:1 nMb
+F 78 7 b0 - 231:3 getProviderIds
+F 484 4 b0 - 42:3 getAllIds
+F 318 4 b0 - 74:3 info
+F 318 8 b0 - 90:3 log
+F 162 1 o1 - 72:1 cGb
+F 162 1 b0 - 72:1 cGb
+M 535 src/app/providers/provider-definitions-actions.ts
+F 535 0 b0 47673453 85:1 FPh
+F 381 4 b0 - 280:1 Deoa
+F 381 8 b0 - 78:1 bUb
+F 351 44 b0 - 803:3 animeLanguageProfile
+F 351 45 b0 - 807:3 seriesLanguageProfile
+F 351 46 b0 - 811:3 movieLanguageProfile
+F 390 2 b0 - 49:3 initialize
+F 164 6 b0 - 105:1 bpq
+F 164 10 b0 - 91:1 Ptl
+F 351 30 o1 - 724:3 defaultMode
+F 351 30 b0 - 724:3 defaultMode
+F 164 5 b0 - 253:1 rhka
+F 164 4 b0 - 124:1 N0y
+F 457 47 b0 - 1132:3 kickQueue
+F 457 49 b0 - 1149:3 processQueuePass
+F 457 49 o0 - 1149:3 processQueuePass
+F 457 76 b0 - 2383:3 resumeEligiblePausedJobs
+F 89 33 b0 - 954:3 listPaused
+F 457 77 b0 - 2393:3 reconcileInterruptedJobs
+F 457 77 o0 - 2393:3 reconcileInterruptedJobs
+F 457 2 b0 - 100:1 S4c
+F 457 1 b0 - 95:1 kDa
+F 89 34 b0 - 969:3 listRunning
+F 38 33 b0 - 1098:11 
+F 38 33 o0 - 1098:11 
+F 351 77 b0 - 939:3 maxConcurrentDownloads
+F 508 4 b0 - 67:1 Cm_
+F 457 110 b0 - 1182:67 
+F 457 109 b0 - 1177:22 yi7i
+F 457 109 o0 - 1177:22 yi7i
+F 457 42 o0 - 785:3 processNextQueued
+F 457 28 o1 - 499:3 getEnqueueEligibility
+F 457 28 b0 - 499:3 getEnqueueEligibility
+M 536 src/services/download/DownloadFeature.ts
+F 536 0 b0 - 12:1 _Rb
+F 351 75 o1 - 931:3 downloadsEnabled
+F 351 75 b0 - 931:3 downloadsEnabled
+F 93 5 b0 - 53:3 list
+M 537 src/services/playback/provider-health-policy.ts
+F 537 3 b0 - 45:1 ZOg
+F 439 15 b0 - 306:3 onSessionStart
+F 439 15 o0 - 306:3 onSessionStart
+M 538 src/domain/analytics/consent-policy.ts
+F 538 2 b0 - 38:1 nok
+F 538 0 b0 10680656 32:1 RHg
+F 538 1 b0 - 26:1 DMb
+F 439 12 b0 - 266:3 settleLocalPingLog
+F 439 12 o0 - 266:3 settleLocalPingLog
+F 437 5 b0 - 84:5 remove
+F 437 5 o0 - 84:5 remove
+M 539 src/app/bootstrap/startup-player-diagnostic.ts
+F 539 0 b0 914207573 11:1 CDb
+F 490 6 b0 - 77:3 runOnce
+F 490 6 o0 - 77:3 runOnce
+F 490 10 b0 - 173:3 now
+F 490 2 b0 - 37:1 XUb
+M 540 src/services/update/update-check-cache.ts
+F 540 0 b0 368748865 5:1 oVb
+F 176 4 b0 - 233:1 kD$
+F 490 7 b0 - 149:3 startBackground
+M 541 ../../node_modules/.bun/react@19.3.1/node_modules/react/jsx-runtime.js
+F 541 1 e0 - 1:1 
+F 541 1 b0 - 1:1 
+F 541 0 b0 811449565 1:1 
+M 542 ../../node_modules/.bun/react@19.3.1/node_modules/react/cjs/react-jsx-runtime.production.js
+F 542 0 b0 268485449 1:1 
+M 543 ../../node_modules/.bun/react@19.3.1/node_modules/react/index.js
+F 543 1 e0 - 1:1 
+F 543 1 b0 - 1:1 
+F 543 0 b0 811449565 1:1 
+M 544 ../../node_modules/.bun/react@19.3.1/node_modules/react/cjs/react.production.js
+F 544 0 b0 911483800 1:1 
+F 544 3 b0 - 64:1 oti
+M 545 ../../node_modules/.bun/react-reconciler@0.34.0+0441d6f8f57aca1e/node_modules/react-reconciler/constants.js
+F 545 1 b0 - 1:1 
+F 545 0 b0 811449565 1:1 
+M 546 ../../node_modules/.bun/react-reconciler@0.34.0+0441d6f8f57aca1e/node_modules/react-reconciler/cjs/react-reconciler-constants.production.js
+F 546 0 b0 - 1:1 
+M 547 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/signal-exit@3.0.7-9192eb21db87cb73/node_modules/signal-exit/index.js
+F 547 1 e0 - 1:1 
+F 547 1 b0 - 1:1 
+F 547 0 b0 834372397 1:1 
+F 547 2 b0 - 7:19 wAc
+M 548 node:assert
+F 548 0 b0 824523420 1:1 
+M 549 internal:assert/utils
+F 549 0 b0 63872633 1:1 
+M 550 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/signal-exit@3.0.7-9192eb21db87cb73/node_modules/signal-exit/signals.js
+F 550 0 b0 - 1:1 
+F 49 20 e1 - 194:1 EventEmitter
+F 49 27 b0 - 280:41 setMaxListeners
+F 547 7 b0 - 110:19 
+M 551 ../../node_modules/.bun/react-reconciler@0.34.0+0441d6f8f57aca1e/node_modules/react-reconciler/index.js
+F 551 1 b0 - 1:1 
+F 551 0 b0 811449565 1:1 
+M 552 ../../node_modules/.bun/react-reconciler@0.34.0+0441d6f8f57aca1e/node_modules/react-reconciler/cjs/react-reconciler.production.js
+F 552 0 b0 99199769 1:1 
+M 553 src/app-shell/root-content-state.ts
+F 553 13 b0 - 1:1 
+M 554 src/image/cell-size.ts
+F 554 0 b0 848026628 1:1 
+M 555 src/app-shell/diagnostics/render-trace.ts
+F 555 0 b0 357029702 1:1 
+M 556 src/app-shell/kitty-placement-registry.ts
+F 556 0 b0 499784000 1:1 
+M 557 src/image/kitty-transport.ts
+F 557 0 b0 868699310 1:1 
+M 558 src/image/renderers/sixel.ts
+F 558 0 b0 313075027 1:1 
+M 559 src/image/sixel.ts
+F 559 0 b0 760902063 1:1 
+M 560 src/app-shell/poster-renderer.ts
+F 560 0 b0 86363423 1:1 
+M 561 src/image/decode.ts
+F 561 0 b0 650166941 1:1 
+M 562 src/image/native-image.ts
+F 562 0 b0 587439555 1:1 
+M 563 src/app-shell/poster-byte-cache.ts
+F 563 0 b0 375073018 1:1 
+M 564 src/app-shell/poster-disk-cache.ts
+F 564 0 b0 267198375 1:1 
+M 565 src/app-shell/poster-source-cache.ts
+F 565 0 b0 945829796 1:1 
+F 563 1 b0 - 30:14 kEw
+M 566 src/app-shell/prepared-poster-cache.ts
+F 566 0 b0 231301314 1:1 
+M 567 src/app-shell/image-pane.ts
+F 567 0 b0 189503554 1:1 
+M 568 src/app-shell/shell-screen-clear.ts
+F 568 0 b0 344943253 1:1 
+F 553 0 b0 439020092 1:1 
+M 569 src/app/session/SessionController.ts
+F 569 1 b0 - 1:1 
+M 570 src/app/bootstrap/share-bootstrap-start.ts
+F 570 0 b0 274691998 1:1 
+M 571 src/app-shell/kanna-voice.ts
+F 571 0 b0 746876899 1:1 
+M 572 src/app-shell/playback-shell-error-capture.ts
+F 572 0 b0 - 1:1 
+M 573 src/app/playback/policies/playback-result-policy.ts
+F 573 0 b0 105158882 1:1 
+M 574 src/app/playback/mpv-session-lifecycle.ts
+F 574 0 b0 358094208 1:1 
+F 569 0 b0 964694160 1:1 
+M 575 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/onetime@5.1.2-b925180a22f90f6a/node_modules/onetime/index.js
+F 575 1 e0 - 1:1 
+F 575 1 b0 - 1:1 
+F 575 0 b0 501371586 1:1 
+M 576 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/mimic-fn@2.1.0-82b3837089d79811/node_modules/mimic-fn/index.js
+F 576 0 b0 403926636 1:1 
+M 577 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/stack-utils@2.0.6-76db6cb6778226c1/node_modules/stack-utils/index.js
+F 577 1 e0 - 1:1 
+F 577 1 b0 - 1:1 
+F 577 0 b0 540466042 1:1 
+M 578 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/escape-string-regexp@2.0.0-04ba879a25e3da4f/node_modules/escape-string-regexp/index.js
+F 578 0 b0 811449565 1:1 
+F 577 11 b0 - 13:7 
+F 158 49 b0 - 802:3 stripVTControlCharacters
+M 579 internal:util/inspect
+F 579 0 b0 206039131 1:1 
+F 58 11 e0 - 265:14 SafeSet
+F 58 11 b0 - 265:14 SafeSet
+F 579 73 b0 - 692:1 defineColorAlias
+M 580 src/app-shell/ink-shell.tsx
+F 580 5 b0 - 1:1 
+M 581 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/cli-boxes@4.0.1-ed1deb2c631e9e5b/node_modules/cli-boxes/boxes.json
+F 581 0 e0 - 1:1 
+F 581 0 b0 - 1:1 
+M 582 src/app-shell/brand/pets/go.png
+F 582 0 e0 - 1:1 
+F 582 0 b0 - 1:1 
+M 583 src/app-shell/brand/pets/go.strip.png
+F 583 0 e0 - 1:1 
+F 583 0 b0 - 1:1 
+M 584 src/app-shell/brand/pets/idle.png
+F 584 0 e0 - 1:1 
+F 584 0 b0 - 1:1 
+M 585 src/app-shell/brand/pets/idle.strip.png
+F 585 0 e0 - 1:1 
+F 585 0 b0 - 1:1 
+M 586 src/app-shell/brand/pets/motion.json
+F 586 0 e0 - 1:1 
+F 586 0 b0 - 1:1 
+M 587 src/app-shell/brand/pets/nap.png
+F 587 0 e0 - 1:1 
+F 587 0 b0 - 1:1 
+M 588 src/app-shell/brand/pets/nap.strip.png
+F 588 0 e0 - 1:1 
+F 588 0 b0 - 1:1 
+M 589 src/app-shell/brand/pets/oops.png
+F 589 0 e0 - 1:1 
+F 589 0 b0 - 1:1 
+M 590 src/app-shell/brand/pets/oops.strip.png
+F 590 0 e0 - 1:1 
+F 590 0 b0 - 1:1 
+M 591 src/app-shell/brand/pets/peek.png
+F 591 0 e0 - 1:1 
+F 591 0 b0 - 1:1 
+M 592 src/app-shell/brand/pets/peek.strip.png
+F 592 0 e0 - 1:1 
+F 592 0 b0 - 1:1 
+M 593 src/app-shell/brand/pets/seek.png
+F 593 0 e0 - 1:1 
+F 593 0 b0 - 1:1 
+M 594 src/app-shell/brand/pets/seek.strip.png
+F 594 0 e0 - 1:1 
+F 594 0 b0 - 1:1 
+M 595 src/app-shell/brand/pets/wait.png
+F 595 0 e0 - 1:1 
+F 595 0 b0 - 1:1 
+M 596 src/app-shell/brand/pets/wait.strip.png
+F 596 0 e0 - 1:1 
+F 596 0 b0 - 1:1 
+M 597 src/app-shell/brand/pets/watch.png
+F 597 0 e0 - 1:1 
+F 597 0 b0 - 1:1 
+M 598 src/app-shell/brand/pets/watch.strip.png
+F 598 0 e0 - 1:1 
+F 598 0 b0 - 1:1 
+M 599 src/app-shell/mpv-window-keys.ts
+F 599 0 b0 811449565 1:1 
+F 599 1 e0 - 27:7 
+F 599 1 b0 - 27:7 
+M 600 src/app-shell/keybindings.ts
+F 600 0 b0 416354372 1:1 
+F 600 16 e0 - 969:44 
+F 600 16 b0 - 969:44 
+M 601 src/app-shell/loading-shell-model.ts
+F 601 0 b0 593027577 1:1 
+M 602 src/app/playback/playback-bootstrap-presenter.ts
+F 602 0 b0 734815745 1:1 
+M 603 src/domain/playback/track-capabilities.ts
+F 603 0 b0 986650146 1:1 
+M 604 src/domain/session/mode-target.ts
+F 604 0 b0 88462740 1:1 
+M 605 src/domain/session/offline-mode.ts
+F 605 0 b0 950511511 1:1 
+M 606 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/environment@1.1.0-e7cfebacd59bb7ee/node_modules/environment/index.js
+F 606 0 b0 - 1:1 
+M 607 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/ansi-escapes@7.3.0-ac51edf6867fa6e3/node_modules/ansi-escapes/base.js
+F 607 0 b0 139157622 1:1 
+F 607 7 b0 - 104:22 DIDa
+M 608 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/is-in-ci@2.0.0-56a127a495ccf82d/node_modules/is-in-ci/index.js
+F 608 0 b0 82184901 1:1 
+F 608 1 b0 - 3:15 rAc
+M 609 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/auto-bind@5.0.1-4fa245ed5c1aa0ae/node_modules/auto-bind/index.js
+F 609 0 b0 734053854 1:1 
+M 610 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/patch-console@2.0.0-7cb92a2fdd7aaf53/node_modules/patch-console/dist/index.js
+F 610 0 b0 665553114 1:1 
+M 611 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/yoga-layout@3.2.1-362379de7cf8cd95/node_modules/yoga-layout/dist/binaries/yoga-wasm-base64-esm.js
+F 611 0 b0 363845271 1:1 
+M 612 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/yoga-layout@3.2.1-362379de7cf8cd95/node_modules/yoga-layout/dist/src/generated/YGEnums.js
+F 612 0 b0 - 1:1 
+M 613 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/yoga-layout@3.2.1-362379de7cf8cd95/node_modules/yoga-layout/dist/src/index.js
+F 613 0 b0 - 1:1 
+F 613 0 o0 - 1:1 
+F 611 2 b0 - 6:1 
+F 611 62 b0 - 10:92 
+F 611 13 b0 - 16:143 TVU
+F 611 11 b0 - 15:312 ZwN
+F 611 109 b0 - 63:2 
+F 611 185 b0 - 64:79 
+F 611 184 b0 - 63:243 T9Ok
+F 611 9 b0 - 15:1 LBI
+F 611 61 b0 - 67:1 TV2d
+M 614 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/strip-ansi@7.2.0-3dcd55290c756246/node_modules/strip-ansi/index.js
+F 614 0 b0 483963892 1:1 
+M 615 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/ansi-regex@6.5.0-4a58d228343c481c/node_modules/ansi-regex/index.js
+F 615 0 b0 - 1:1 IAc
+M 616 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/get-east-asian-width@1.7.0-19740cf9ab221674/node_modules/get-east-asian-width/lookup-data.js
+F 616 0 b0 - 1:1 
+M 617 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/get-east-asian-width@1.7.0-19740cf9ab221674/node_modules/get-east-asian-width/utilities.js
+F 617 0 b0 746600089 1:1 
+M 618 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/get-east-asian-width@1.7.0-19740cf9ab221674/node_modules/get-east-asian-width/lookup.js
+F 618 0 b0 630053144 1:1 
+F 618 1 b0 - 30:1 Ylb
+M 619 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/string-width@8.3.0-6cfb47dc94ad3885/node_modules/string-width/index.js
+F 619 0 b0 926334813 1:1 
+M 620 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/ansi-styles@6.2.3-7fd36dc29ad773e8/node_modules/ansi-styles/index.js
+F 620 0 b0 869601640 1:1 
+F 620 1 b0 - 73:1 bmb
+M 621 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/wrap-ansi@10.0.2-2baf6c4cbc506a6a/node_modules/wrap-ansi/index.js
+F 621 0 b0 177119431 1:1 
+M 622 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/terminal-size@4.0.1-3f03ecf9a203fb14/node_modules/terminal-size/index.js
+F 622 0 b0 961569715 1:1 
+M 623 ../../node_modules/.bun/ink@8.0.0+c841d34b494ec30a/node_modules/ink/build/utils.js
+F 623 0 b0 401377028 1:1 
+M 624 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/quick-lru@7.3.0-82d9c514866b879a/node_modules/quick-lru/index.js
+F 624 0 b0 13498134 1:1 
+M 625 ../../node_modules/.bun/ink@8.0.0+c841d34b494ec30a/node_modules/ink/build/measure-text.js
+F 625 0 b0 295228676 1:1 
+F 624 1 b0 - 9:13 fBc
+M 626 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/ansi-styles@7.0.0-92ad072007cc9c8e/node_modules/ansi-styles/index.js
+F 626 0 b0 887728065 1:1 
+F 626 1 b0 - 109:1 tmb
+M 627 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/slice-ansi@10.0.0-05675a3240c26ece/node_modules/slice-ansi/tokenize-ansi.js
+F 627 0 b0 858136840 1:1 
+M 628 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/slice-ansi@10.0.0-05675a3240c26ece/node_modules/slice-ansi/index.js
+F 628 0 b0 750907561 1:1 
+M 629 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/cli-truncate@6.2.0-4e44c77081db7826/node_modules/cli-truncate/index.js
+F 629 0 b0 814081959 1:1 
+M 630 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/@alcalzone+ansi-tokenize@0.3.1-e356c5dcfea8581a/node_modules/@alcalzone/ansi-tokenize/build/consts.js
+F 630 0 b0 811449565 1:1 
+F 630 1 e0 - 23:69 
+F 630 1 b0 - 23:69 
+M 631 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/@alcalzone+ansi-tokenize@0.3.1-e356c5dcfea8581a/node_modules/@alcalzone/ansi-tokenize/build/ansiCodes.js
+F 631 0 b0 182656958 1:1 
+F 620 11 b0 - 3:36 
+M 632 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/@alcalzone+ansi-tokenize@0.3.1-e356c5dcfea8581a/node_modules/@alcalzone/ansi-tokenize/build/tokenize.js
+F 632 0 b0 683131187 1:1 
+M 633 ../../node_modules/.bun/ink@8.0.0+c841d34b494ec30a/node_modules/ink/build/wrap-text.js
+F 633 0 b0 78682732 1:1 
+M 634 ../../node_modules/.bun/ink@8.0.0+c841d34b494ec30a/node_modules/ink/build/ansi-tokenizer.js
+F 634 0 b0 890343443 1:1 
+M 635 ../../node_modules/.bun/ink@8.0.0+c841d34b494ec30a/node_modules/ink/build/sanitize-ansi.js
+F 635 0 b0 256592996 1:1 
+M 636 ../../node_modules/.bun/ink@8.0.0+c841d34b494ec30a/node_modules/ink/build/squash-text-nodes.js
+F 636 0 b0 94377013 1:1 
+M 637 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/cli-boxes@4.0.1-ed1deb2c631e9e5b/node_modules/cli-boxes/index.js
+F 637 0 b0 - 1:1 
+M 638 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/chalk@6.0.1-080c641b5b09920f/node_modules/chalk/source/vendor/supports-color/index.js
+F 638 0 b0 396297540 1:1 
+F 638 1 b0 - 7:1 mnb
+F 638 6 b0 - 192:1 itC
+F 638 5 b0 - 71:1 uHn
+F 638 3 b0 - 38:1 Y_j
+M 639 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/chalk@6.0.1-080c641b5b09920f/node_modules/chalk/source/vendor/ansi-styles/index.js
+F 639 0 b0 570796529 1:1 
+F 639 1 b0 - 106:1 onb
+M 640 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/chalk@6.0.1-080c641b5b09920f/node_modules/chalk/source/index.js
+F 640 0 b0 191816413 1:1 
+F 640 6 b0 - 52:22 uNO
+F 640 5 b0 - 35:22 cID
+F 640 2 b0 - 17:26 Wnr
+M 641 ../../node_modules/.bun/ink@8.0.0+c841d34b494ec30a/node_modules/ink/build/colorize.js
+F 641 0 b0 839977448 1:1 
+M 642 ../../node_modules/.bun/ink@8.0.0+c841d34b494ec30a/node_modules/ink/build/render-border.js
+F 642 0 b0 233075955 1:1 
+M 643 ../../node_modules/.bun/ink@8.0.0+c841d34b494ec30a/node_modules/ink/build/render-background.js
+F 643 0 b0 680935172 1:1 
+M 644 ../../node_modules/.bun/ink@8.0.0+c841d34b494ec30a/node_modules/ink/build/output.js
+F 644 0 b0 656368425 1:1 
+M 645 ../../node_modules/.bun/ink@8.0.0+c841d34b494ec30a/node_modules/ink/build/cursor-helpers.js
+F 645 0 b0 512864661 1:1 
+M 646 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/restore-cursor@4.0.0-d55c2e93909aec07/node_modules/restore-cursor/index.js
+F 646 0 b0 914207573 1:1 
+F 575 2 e0 - 6:17 oRd
+F 575 2 b0 - 6:17 oRd
+F 576 1 b0 - 3:17 Gnb
+M 647 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/cli-cursor@4.0.0-a32f367a6ef9b434/node_modules/cli-cursor/index.js
+F 647 0 b0 914207573 1:1 
+M 648 ../../node_modules/.bun/ink@8.0.0+c841d34b494ec30a/node_modules/ink/build/line-update.js
+F 648 0 b0 896443756 1:1 
+M 649 ../../node_modules/.bun/ink@8.0.0+c841d34b494ec30a/node_modules/ink/build/log-update.js
+F 649 0 b0 818751097 1:1 
+M 650 ../../node_modules/.bun/ink@8.0.0+c841d34b494ec30a/node_modules/ink/build/write-synchronized.js
+F 650 0 b0 287040872 1:1 
+M 651 ../../node_modules/.bun/ink@8.0.0+c841d34b494ec30a/node_modules/ink/build/instances.js
+F 651 0 b0 - 1:1 
+M 652 ../../node_modules/.bun/ink@8.0.0+c841d34b494ec30a/node_modules/ink/build/input-parser.js
+F 652 0 b0 641902781 1:1 
+M 653 ../../node_modules/.bun/ink@8.0.0+c841d34b494ec30a/node_modules/ink/build/kitty-keyboard.js
+F 653 0 b0 289532114 1:1 
+M 654 ../../node_modules/.bun/ink@8.0.0+c841d34b494ec30a/node_modules/ink/build/parse-keypress.js
+F 654 0 b0 335789638 1:1 
+M 655 ../../node_modules/.bun/ink@8.0.0+c841d34b494ec30a/node_modules/ink/build/stream.js
+F 655 0 b0 975545208 1:1 
+M 656 ../../node_modules/.bun/ink@8.0.0+c841d34b494ec30a/node_modules/ink/build/components/AppContext.js
+F 656 0 b0 507865384 1:1 
+F 544 32 e0 - 437:25 
+F 544 32 b0 - 437:25 
+M 657 ../../node_modules/.bun/ink@8.0.0+c841d34b494ec30a/node_modules/ink/build/components/StdinContext.js
+F 657 0 b0 812240613 1:1 
+M 658 ../../node_modules/.bun/ink@8.0.0+c841d34b494ec30a/node_modules/ink/build/components/StdoutContext.js
+F 658 0 b0 898582018 1:1 
+M 659 ../../node_modules/.bun/ink@8.0.0+c841d34b494ec30a/node_modules/ink/build/components/StderrContext.js
+F 659 0 b0 898582018 1:1 
+M 660 ../../node_modules/.bun/ink@8.0.0+c841d34b494ec30a/node_modules/ink/build/components/FocusContext.js
+F 660 0 b0 3880098 1:1 
+M 661 ../../node_modules/.bun/ink@8.0.0+c841d34b494ec30a/node_modules/ink/build/components/AnimationContext.js
+F 661 0 b0 342142882 1:1 
+M 662 ../../node_modules/.bun/ink@8.0.0+c841d34b494ec30a/node_modules/ink/build/components/CursorContext.js
+F 662 0 b0 271848772 1:1 
+M 663 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/convert-to-spaces@2.0.1-e60158e211a3c724/node_modules/convert-to-spaces/dist/index.js
+F 663 0 b0 342342406 1:1 
+M 664 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/code-excerpt@4.0.0-2d92079b384c1954/node_modules/code-excerpt/dist/index.js
+F 664 0 b0 963554881 1:1 
+M 665 ../../node_modules/.bun/ink@8.0.0+c841d34b494ec30a/node_modules/ink/build/components/AccessibilityContext.js
+F 665 0 b0 - 1:1 
+M 666 ../../node_modules/.bun/ink@8.0.0+c841d34b494ec30a/node_modules/ink/build/components/BackgroundContext.js
+F 666 0 b0 - 1:1 
+M 667 ../../node_modules/.bun/ink@8.0.0+c841d34b494ec30a/node_modules/ink/build/components/Box.js
+F 667 0 b0 811449565 1:1 
+F 544 35 e0 - 480:22 
+F 544 35 b0 - 480:22 
+M 668 ../../node_modules/.bun/ink@8.0.0+c841d34b494ec30a/node_modules/ink/build/components/ErrorOverview.js
+F 668 0 b0 926071016 1:1 
+F 577 5 b0 - 45:3 nodeInternals
+F 577 4 e0 - 22:15 gaq
+F 577 4 b0 - 22:15 gaq
+F 577 3 b0 - 306:1 Gjg
+M 669 ../../node_modules/.bun/ink@8.0.0+c841d34b494ec30a/node_modules/ink/build/components/ErrorBoundary.js
+F 669 0 b0 18747088 1:1 
+M 670 ../../node_modules/.bun/ink@8.0.0+c841d34b494ec30a/node_modules/ink/build/components/App.js
+F 670 0 b0 710877537 1:1 
+M 671 ../../node_modules/.bun/ink@8.0.0+c841d34b494ec30a/node_modules/ink/build/components/RootNodeContext.js
+F 671 0 b0 - 1:1 
+M 672 ../../node_modules/.bun/ink@8.0.0+c841d34b494ec30a/node_modules/ink/build/hooks/use-stdin.js
+F 672 0 b0 - 1:1 
+M 673 src/services/catalog/episode-display.ts
+F 673 0 b0 933045552 1:1 
+F 497 0 b0 253227125 1:1 
+M 674 src/app-shell/session-picker.ts
+F 674 0 b0 365654934 1:1 
+M 675 src/app-shell/browse-destination.ts
+F 675 0 b0 514064409 1:1 
+M 676 src/app-shell/shell-theme.ts
+F 676 0 b0 428612921 1:1 
+M 677 src/app-shell/command-router.ts
+F 677 1 b0 - 1:1 
+M 678 src/app-shell/search-browse-command-ids.ts
+F 678 0 b0 - 1:1 
+M 679 src/domain/session/offline-command-availability.ts
+F 679 0 b0 835383234 1:1 
+M 680 src/domain/session/command-registry.ts
+F 680 0 b0 658337457 1:1 
+M 681 src/app-shell/commands.ts
+F 681 0 b0 511117110 1:1 
+M 682 src/app-shell/history-selection-launch.ts
+F 682 2 b0 - 1:1 
+M 683 src/domain/playback-source/SourceSelectionEngine.ts
+F 683 0 b0 277130204 1:1 
+M 684 src/app/offline/offline-playback-launch.ts
+F 684 1 b0 - 1:1 
+M 685 src/app-shell/root-history-bridge.ts
+F 685 0 b0 224313754 1:1 
+M 686 src/app-shell/palette-workflow-port.ts
+F 686 0 b0 424870873 1:1 
+F 686 1 b0 - 60:1 fIb
+M 687 src/app-shell/root-queue-bridge.ts
+F 687 0 b0 507878674 1:1 
+M 688 src/app-shell/dispatch-palette-command.ts
+F 688 0 b0 724616575 1:1 
+M 689 src/domain/session/contextual-tips.ts
+F 689 0 b0 53922629 1:1 
+M 690 src/app-shell/contextual-tips.ts
+F 690 0 b0 35055244 1:1 
+M 691 src/app-shell/dismiss-timer-registry.ts
+F 691 0 b0 675377128 1:1 
+F 691 1 b0 - 28:1 YGb
+M 692 src/app-shell/download-status-monitor.ts
+F 692 0 b0 453234501 1:1 
+M 693 src/app-shell/companion-moment.ts
+F 693 0 b0 10373596 1:1 
+M 694 src/app-shell/companion-assets.ts
+F 694 0 b0 236410693 1:1 
+M 695 src/image/kitty-animation.ts
+F 695 0 b0 46445330 1:1 
+M 696 src/app-shell/kanna-sprite.ts
+F 696 0 b0 506795663 1:1 
+M 697 src/app-shell/motion-policy.ts
+F 697 0 b0 722124260 1:1 
+M 698 src/app-shell/sixel-overlay.ts
+F 698 0 b0 15538963 1:1 
+M 699 src/app-shell/use-poster-preview.ts
+F 699 0 b0 644780764 1:1 
+M 700 src/app-shell/layout-policy.ts
+F 700 0 b0 442757437 1:1 
+M 701 src/app-shell/mouse/terminal-mouse.ts
+F 701 0 b0 502614109 1:1 
+M 702 src/app-shell/mouse/mouse-stdin.ts
+F 702 0 b0 140188630 1:1 
+M 703 src/app-shell/RootContentSuspension.tsx
+F 703 0 b0 504099229 1:1 
+M 704 src/app-shell/notification-kinds.ts
+F 704 0 b0 - 1:1 
+M 705 src/app-shell/notification-queue.ts
+F 705 0 b0 235643240 1:1 
+M 706 src/app/discover/discovery-lists.ts
+F 706 0 b0 48519112 1:1 
+F 309 1 b0 - 475:1 vRr
+F 309 21 b0 - 211:14 ftKd
+M 707 src/app/post-play/post-playback-recommendations.ts
+F 707 0 b0 332687302 1:1 
+M 708 src/services/sync/mirror-targets.ts
+F 708 0 b0 666929237 1:1 
+M 709 src/services/sync/reconcile-sync-mutations.ts
+F 709 0 b0 580454598 1:1 
+M 710 src/services/media-actions/MediaActionRouter.ts
+F 710 0 b0 876213952 1:1 
+M 711 src/domain/palette/local-title-index.ts
+F 711 0 b0 590184008 1:1 
+M 712 src/services/palette/collect-local-titles.ts
+F 712 0 b0 377113861 1:1 
+M 713 src/app-shell/hooks/use-loading-elapsed.ts
+F 713 0 b0 416421979 1:1 
+M 714 src/app/playback/provider-resolve-user-state.ts
+F 714 0 b0 429231603 1:1 
+M 715 src/app-shell/shell-command-mode.tsx
+F 715 0 b0 158132832 1:1 
+M 716 src/app-shell/line-editor.ts
+F 716 0 b0 694719240 1:1 
+M 717 src/app-shell/palette-ranking.ts
+F 717 0 b0 294918382 1:1 
+M 718 src/app-shell/shell-command-model.ts
+F 718 0 b0 749444087 1:1 
+M 719 src/app-shell/mouse/footer-key-sequence.ts
+F 719 0 b0 571978707 1:1 
+M 720 src/app-shell/stage/stage-store.ts
+F 720 0 b0 261948340 1:1 
+M 721 src/app-shell/stage/stage-scrim.ts
+F 721 0 b0 160127211 1:1 
+M 722 src/app-shell/stage/stage-backdrop.tsx
+F 722 0 b0 191491076 1:1 
+M 723 src/app-shell/stage/playback-facts.ts
+F 723 0 b0 627889053 1:1 
+M 724 src/app-shell/palette-title-launch.ts
+F 724 0 b0 660351117 1:1 
+M 725 src/app-shell/title-control/title-control-actions.ts
+F 725 0 b0 285404146 1:1 
+M 726 src/app-shell/title-control/title-control-post-play.ts
+F 726 0 b0 839325282 1:1 
+M 727 src/app-shell/format/segmented.ts
+F 727 0 b0 380367163 1:1 
+M 728 src/services/persistence/config-metadata.ts
+F 728 0 b0 478440975 1:1 
+M 729 src/app-shell/settings/registry/shared.ts
+F 729 0 b0 324835518 1:1 
+F 729 4 e0 - 77:70 
+F 729 4 b0 - 77:70 
+F 729 5 e0 - 138:82 
+F 729 5 b0 - 138:82 
+F 729 6 e0 - 242:3 
+F 729 6 b0 - 242:3 
+F 729 7 e0 - 250:3 
+F 729 7 b0 - 250:3 
+M 730 src/app-shell/settings/registry/general.ts
+F 730 0 b0 393179370 1:1 
+M 731 src/services/persistence/pre-setup-snapshot.ts
+F 731 0 b0 268568061 1:1 
+M 732 src/app-shell/settings/registry/privacy.ts
+F 732 0 b0 576650043 1:1 
+M 733 src/domain/provider-relay-settings.ts
+F 733 0 b0 332503788 1:1 
+M 734 src/app-shell/settings/registry/sync.ts
+F 734 0 b0 705180077 1:1 
+M 735 src/app-shell/settings/build-page.ts
+F 735 0 b0 551123163 1:1 
+M 736 src/domain/playback/playback-problem.ts
+F 736 0 b0 325850764 1:1 
+M 737 src/app-shell/offline-mode-context.ts
+F 737 0 b0 423680014 1:1 
+M 738 src/app-shell/playback-error-next-step.ts
+F 738 0 b0 478312355 1:1 
+M 739 src/app-shell/root-overlay-bridge.ts
+F 739 0 b0 615975334 1:1 
+M 740 src/app-shell/playback-error-rows.ts
+F 740 0 b0 612456045 1:1 
+M 741 src/app-shell/stats-view.ts
+F 741 0 b0 241819111 1:1 
+M 742 src/app-shell/streak-milestone.ts
+F 742 0 b0 454595231 1:1 
+M 743 src/app-shell/hooks/use-calendar-now.ts
+F 743 0 b0 787505743 1:1 
+M 744 src/app-shell/hooks/use-dwell-prefetch.ts
+F 744 0 b0 674959715 1:1 
+M 745 src/app-shell/hooks/use-settled-value.ts
+F 745 0 b0 332176120 1:1 
+M 746 src/domain/search/suggestion-engine.ts
+F 746 0 b0 86929656 1:1 
+M 747 src/services/persistence/search-history.ts
+F 747 0 b0 525854496 1:1 
+F 747 2 b0 - 39:1 r1h
+M 748 src/app-shell/browse-filters.ts
+F 748 0 b0 386207480 1:1 
+M 749 src/app-shell/return-loop-copy.ts
+F 749 0 b0 513969344 1:1 
+M 750 src/app-shell/calendar-ui.model.ts
+F 750 0 b0 199405331 1:1 
+M 751 src/app-shell/stage/home-titles.ts
+F 751 0 b0 808929244 1:1 
+M 752 src/app-shell/browse-idle-context.ts
+F 752 0 b0 497054355 1:1 
+M 753 src/app-shell/browse-shell-view.ts
+F 753 0 b0 292764519 1:1 
+M 754 src/app-shell/details-panel.ts
+F 754 0 b0 344200735 1:1 
+M 755 src/app-shell/hooks/use-calendar-route.ts
+F 755 0 b0 478888281 1:1 
+M 756 src/app-shell/hooks/use-search-suggestions.ts
+F 756 0 b0 279064684 1:1 
+M 757 src/app-shell/primitives/ContextCard.model.ts
+F 757 0 b0 207865843 1:1 
+M 758 src/app-shell/stage/browse-row-command.ts
+F 758 0 b0 926275293 1:1 
+M 759 src/app-shell/stage/home-shelves.ts
+F 759 0 b0 303902167 1:1 
+M 760 src/app-shell/stage/use-stage-artwork.ts
+F 760 0 b0 252997176 1:1 
+M 761 src/app-shell/pickers/list-shell-filter.ts
+F 761 0 b0 159411943 1:1 
+M 762 src/app-shell/esc-stack.ts
+F 762 0 b0 72147199 1:1 
+M 763 src/app-shell/primitives/ConfirmStrip.model.ts
+F 763 0 b0 639084148 1:1 
+F 611 118 b0 - 15:140 
+F 611 199 b0 - 63:274 
+F 611 200 b0 - 63:329 
+F 611 183 b0 - 63:215 lIMk
+F 611 182 b0 - 63:13 FeKk
+F 611 4 b0 - 12:28 JUo
+F 611 116 b0 - 66:90 xa3k
+F 611 144 b0 - 67:15 J83d
+F 611 85 e0 - 49:193 f
+F 611 85 b0 - 49:193 f
+F 611 15 b0 - 17:288 Dx1
+F 611 44 b0 - 30:223 $dac
+F 611 35 b0 - 24:1 vZob
+F 611 29 b0 - 20:122 PfRa
+F 611 128 b0 - 20:270 
+F 611 127 b0 - 20:140 bbWa
+F 611 157 e0 - 49:385 
+F 611 157 b0 - 49:385 
+F 611 41 e1 - 29:1 vdWb
+F 611 41 o1 - 29:1 vdWb
+F 611 41 b0 - 29:1 vdWb
+F 611 42 b0 - 29:197 zn0b
+F 611 88 e0 - 53:3 a
+F 611 88 b0 - 53:3 a
+F 611 47 b0 - 33:202 HXJc
+F 611 129 b0 - 20:333 
+F 611 160 b0 - 53:68 
+F 611 86 e0 - 51:36 d
+F 611 86 b0 - 51:36 d
+F 611 158 b0 - 51:99 
+F 611 87 e0 - 51:462 p
+F 611 87 b0 - 51:462 p
+F 611 159 b0 - 52:22 
+F 611 196 b0 - 52:422 
+F 611 46 b0 - 32:1 ZMnc
+F 611 194 b0 - 51:330 
+F 611 95 e0 - 59:303 k
+F 611 95 b0 - 59:303 k
+F 611 96 e0 - 59:371 h
+F 611 96 b0 - 59:371 h
+F 611 82 b0 - 47:241 j
+F 611 150 o1 - 47:310 
+F 611 150 b0 - 47:310 
+F 611 151 o1 - 47:332 
+F 611 151 b0 - 47:332 
+F 611 198 e0 - 53:377 
+F 611 198 b0 - 53:377 
+F 611 97 b0 - 59:469 C
+F 611 31 b0 - 22:1 $J7a
+F 611 130 b0 - 22:356 
+F 611 186 b0 - 20:423 
+F 611 84 e0 - 48:372 B
+F 611 84 b0 - 48:372 B
+F 611 30 b0 - 21:1 tg5a
+F 611 91 e0 - 54:324 e
+F 611 91 b0 - 54:324 e
+F 611 51 b0 - 35:1 Tp0c
+F 611 83 b0 - 48:357 v
+F 611 90 b0 - 54:153 n
+F 611 50 b0 - 34:1 PfWc
+F 611 152 b0 - 47:350 
+F 611 189 b0 - 47:373 
+F 611 93 b0 - 55:369 o
+F 611 94 b0 - 58:243 i
+F 611 89 b0 - 53:477 A
+F 611 92 b0 - 55:105 b
+M 764 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/yoga-layout@3.2.1-362379de7cf8cd95/node_modules/yoga-layout/dist/src/wrapAssembly.js
+F 764 0 b0 194860549 15:1 EAc
+M 765 ../../node_modules/.bun/ink@8.0.0+c841d34b494ec30a/node_modules/ink/build/dom.js
+F 765 0 b0 978546632 1:1 
+M 766 ../../node_modules/.bun/ink@8.0.0+c841d34b494ec30a/node_modules/ink/build/styles.js
+F 766 0 b0 772911584 1:1 
+M 767 ../../node_modules/.bun/ink@8.0.0+c841d34b494ec30a/node_modules/ink/build/reconciler.js
+F 767 0 b0 269177972 1:1 
+F 767 0 o0 269177972 1:1 
+F 552 1 b0 - 12:18 
+M 768 ../../node_modules/.bun/scheduler@0.28.0/node_modules/scheduler/index.js
+F 768 0 b0 - 1:1 
+M 769 ../../node_modules/.bun/scheduler@0.28.0/node_modules/scheduler/cjs/scheduler.production.js
+F 769 0 b0 117020785 1:1 
+F 552 4 b0 - 17:3 XZj
+M 770 ../../node_modules/.bun/ink@8.0.0+c841d34b494ec30a/node_modules/ink/build/get-max-width.js
+F 770 0 b0 253983163 1:1 
+M 771 ../../node_modules/.bun/ink@8.0.0+c841d34b494ec30a/node_modules/ink/build/render-node-to-output.js
+F 771 0 b0 45487684 1:1 
+M 772 ../../node_modules/.bun/ink@8.0.0+c841d34b494ec30a/node_modules/ink/build/renderer.js
+F 772 0 b0 560849759 1:1 
+M 773 ../../node_modules/.bun/ink@8.0.0+c841d34b494ec30a/node_modules/ink/build/measure-element.js
+F 773 0 b0 292807035 1:1 
+M 774 ../../node_modules/.bun/ink@8.0.0+c841d34b494ec30a/node_modules/ink/build/ink.js
+F 774 0 b0 812473401 1:1 
+M 775 ../../node_modules/.bun/ink@8.0.0+c841d34b494ec30a/node_modules/ink/build/render.js
+F 775 0 b0 489076769 1:1 
+M 776 ../../node_modules/.bun/ink@8.0.0+c841d34b494ec30a/node_modules/ink/build/hooks/use-input.js
+F 776 0 b0 428235448 1:1 
+M 777 src/app-shell/use-viewport-policy.ts
+F 777 0 b0 158312450 1:1 
+M 778 src/app-shell/primitives/SakuraPetal.tsx
+F 778 0 b0 165934627 1:1 
+M 779 src/app-shell/primitives/KannaLine.tsx
+F 779 0 b0 622489802 1:1 
+M 780 src/app-shell/CompanionHost.tsx
+F 780 0 b0 544116147 1:1 
+M 781 src/app-shell/exit-shell.tsx
+F 781 0 b0 529977836 1:1 
+M 782 src/app-shell/mouse/MouseRegions.tsx
+F 782 0 b0 172326998 1:1 
+M 783 src/app-shell/shell-command-input.ts
+F 783 0 b0 629925405 1:1 
+M 784 src/app-shell/shell-command-ui.tsx
+F 784 0 b0 896930980 1:1 
+M 785 src/app-shell/shell-primitives.tsx
+F 785 0 b0 758252696 1:1 
+F 544 37 e0 - 491:16 
+F 544 37 b0 - 491:16 
+M 786 src/app-shell/stage/stage-parts.tsx
+F 786 0 b0 863346127 1:1 
+M 787 src/app-shell/SakuraLoader.tsx
+F 787 0 b0 998149065 1:1 
+M 788 src/app-shell/stage/stage-title.tsx
+F 788 0 b0 615083528 1:1 
+M 789 src/app-shell/stage/stage-finding.tsx
+F 789 0 b0 486585067 1:1 
+M 790 src/app-shell/stage/stage-playing.tsx
+F 790 0 b0 45787759 1:1 
+M 791 src/app-shell/loading-shell.tsx
+F 791 0 b0 670361775 1:1 
+M 792 src/app-shell/post-play-shell.tsx
+F 792 0 b0 234400300 1:1 
+M 793 src/app-shell/playback-mount-shell.tsx
+F 793 0 b0 660615571 1:1 
+M 794 src/app-shell/primitives/AppHeader.tsx
+F 794 0 b0 645479346 1:1 
+M 795 src/app-shell/primitives/ClaudeTabRow.tsx
+F 795 0 b0 118636718 1:1 
+M 796 src/app-shell/primitives/SegmentedControl.tsx
+F 796 0 b0 47673453 1:1 
+M 797 src/app-shell/root-status-shells.tsx
+F 797 0 b0 713926581 1:1 
+M 798 src/app-shell/RootOverlayLoader.tsx
+F 798 0 b0 900300584 1:1 
+M 799 src/app-shell/browse-first-run-ui.tsx
+F 799 0 b0 128685676 1:1 
+M 800 src/app-shell/primitives/ListRow.tsx
+F 800 0 b0 758602096 1:1 
+M 801 src/app-shell/primitives/SectionGroup.tsx
+F 801 0 b0 811449565 1:1 
+M 802 src/app-shell/calendar-ui.tsx
+F 802 0 b0 733654967 1:1 
+M 803 src/app-shell/details-pane-ui.tsx
+F 803 0 b0 287559840 1:1 
+M 804 src/app-shell/stage/stage-browse-keys.ts
+F 804 0 b0 790614670 1:1 
+M 805 src/app-shell/stage/stage-home.tsx
+F 805 0 b0 209970134 1:1 
+M 806 src/app-shell/stage/stage-open.tsx
+F 806 0 b0 698204287 1:1 
+M 807 src/app-shell/stage/stage-results.tsx
+F 807 0 b0 439352885 1:1 
+M 808 src/app-shell/suggestion-band-ui.tsx
+F 808 0 b0 561780470 1:1 
+M 809 src/app-shell/browse-shell.tsx
+F 809 0 b0 76214703 1:1 
+M 810 src/app-shell/primitives/ConfirmStrip.tsx
+F 810 0 b0 224760201 1:1 
+M 811 src/app-shell/pickers/list-shell.tsx
+F 811 0 b0 52478553 1:1 
+F 580 0 b0 466817734 1:1 
+F 580 11 b0 - 136:3 setup
+F - 70 b0 - 0:0 
+M 812 src/services/diagnostics/cli-startup-milestone.ts
+F 812 0 b0 - 12:1 LRb
+M 813 src/services/diagnostics/diagnostic-event-helpers.ts
+F 813 1 b0 - 80:1 NRb
+F 813 11 b0 - 276:1 dbU
+F 813 13 e0 - 278:34 
+F 813 13 b0 - 278:34 
+F 192 2 b0 - 15:1 TRb
+F 192 1 b0 - 87:1 Dtk
+F 192 4 b0 - 104:1 dku
+F 192 8 b0 - 178:1 NuQ
+F 192 13 b0 - 232:1 Fq9
+F 332 10 b0 - 58:3 record
+F 321 1 b0 - 43:1 ORb
+F 321 2 b0 - 57:1 aNg
+F 321 6 b0 - 82:1 CDq
+F 333 4 b0 - 15:3 record
+F 333 1 b0 - 43:1 PCa
+F 333 2 b0 - 55:1 lje
+F 332 18 b0 - 160:3 persist
+F 334 6 b0 - 41:3 enqueue
+F 334 1 b0 - 203:1 QCa
+F 334 7 b0 - 72:3 coalesceProgressSample
+F 334 15 b0 - 178:3 scheduleFlush
+F 332 20 b0 - 189:3 log
+F 332 9 b0 - 53:3 emitChange
+F 580 1 b0 - 1227:1 Yr4c
+F 568 2 b0 - 17:1 Apf
+F 531 2 b0 - 171:32 
+F 351 121 b0 - 1114:3 plainMode
+F 560 4 b0 - 90:1 RXs
+F 560 20 b0 - 27:26 detectImageCapability
+F 556 1 b0 - 101:1 FyB
+F 696 16 b0 - 188:1 xE0
+F 696 13 b0 - 183:1 tuW
+F 567 9 b0 - 47:1 Pnf
+M 814 src/app-shell/mouse/mouse-session.ts
+F 814 0 b0 439963923 11:1 UJb
+F 702 3 b0 - 74:14 BrL
+F 4 9 b0 - 133:1 queueTick1
+F 702 6 b0 - 111:3 enableTracking
+F 814 3 b0 - 57:12 write
+F 542 1 e0 - 14:1 s4a
+F 542 1 b0 - 14:1 s4a
+F 775 1 b0 - 8:16 bkg
+F 775 2 b0 - 39:20 R5u
+F 775 3 b0 - 48:21 xzx
+F 774 1 b0 - 241:16 R2ja
+F 774 33 b0 - 91:22 
+F 609 1 b0 - 14:1 tAc
+F 609 2 b0 - 2:26 r7p
+F 765 1 b0 - 5:27 cxh
+F 764 12 e0 - 18:23 
+F 764 12 b0 - 18:23 
+F - 0 e0 - 0:0 call
+F - 0 b0 - 0:0 call
+F 764 8 b0 - 97:29 
+F 611 135 e0 - 32:287 
+F 611 135 b0 - 32:287 
+F 611 78 b0 - 42:26 
+F 611 17 b0 - 18:1 HH7
+F 611 22 b0 - 18:340 lIna
+F 611 25 b0 - 19:47 DNya
+F 611 26 b0 - 19:250 $tCa
+F 611 125 b0 - 19:369 $tCa
+F 774 4 b0 - 419:5 resolveInteractiveOption
+M 815 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/es-toolkit@1.53.2-e6f7aa8f1bcc7f33/node_modules/es-toolkit/dist/compat/function/throttle.mjs
+F 815 0 b0 - 33:1 S6a
+M 816 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/es-toolkit@1.53.2-e6f7aa8f1bcc7f33/node_modules/es-toolkit/dist/compat/function/debounce.mjs
+F 816 0 b0 1706352 3:1 Q6a
+M 817 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/es-toolkit@1.53.2-e6f7aa8f1bcc7f33/node_modules/es-toolkit/dist/function/debounce.mjs
+F 817 0 b0 209531741 38:1 O6a
+F 649 4 b0 - 261:16 _UJa
+F 649 3 b0 - 109:27 uEY
+F 623 2 b0 - 13:30 bLi
+F 552 421 e0 - 12534:29 
+F 552 421 b0 - 12534:29 
+F 552 378 b0 - 11538:3 LfWJ
+F 552 377 b0 - 11494:3 DXJJ
+F 552 22 b0 - 381:3 LfBa
+F 552 368 e1 - 11240:3 PVZI
+F 552 368 o1 - 11240:3 PVZI
+F 552 368 b0 - 11240:3 PVZI
+F 547 4 b0 - 54:20 
+F 548 22 e0 - 269:26 equal
+F 548 22 b0 - 269:26 equal
+F 547 9 b0 - 144:14 m3K
+F 547 17 b0 - 156:30 
+F 49 33 b0 - 615:21 addListener
+F 774 3 o1 - 411:5 setAlternateScreen
+F 774 3 b0 - 411:5 setAlternateScreen
+F 774 5 b0 - 422:5 resolveAlternateScreenOption
+F 774 7 b0 - 431:5 writeBestEffort
+F 774 24 b0 - 925:5 patchConsole
+F 610 1 b0 - 23:22 d2e
+F 46 1 b0 - 90:1 Transform
+F 47 2 b0 - 96:1 Duplex
+F 47 1 b0 - 76:1 preallocatedEvents
+F - 32 b0 - 0:0 
+F 158 47 b0 - 793:3 inspect
+F 158 45 b0 - 777:3 formatWithOptions
+M 818 internal:util/debuglog
+F 818 0 b0 655582480 1:1 
+F - 0 e1 - 0:0 Console
+F - 0 b0 - 0:0 Console
+F - 33 e0 - 0:0 
+F - 33 b0 - 0:0 
+F - 1 b0 - 0:0 value
+F - 3 e0 - 0:0 value
+F - 3 b0 - 0:0 value
+F 774 12 b0 - 546:5 initKittyKeyboard
+F 702 14 b0 - 218:3 isTTY
+F 774 13 b0 - 577:5 confirmKittySupport
+F 774 41 b0 - 332:40 
+F 774 17 b0 - 684:5 render
+F 544 33 e0 - 437:25 
+F 552 447 b0 - 12931:33 
+F 552 381 b0 - 11597:3 tqgK
+F 552 105 b0 - 2437:3 H5Oi
+F 552 97 b0 - 2356:3 j9di
+F 552 101 b0 - 2403:3 zNCi
+F 552 328 b0 - 9977:3 F8QE
+F 552 71 b0 - 1214:3 vDme
+F 552 78 b0 - 1397:3 Db4e
+F 552 106 b0 - 2454:3 BuWi
+F 552 333 b0 - 10325:3 V0KF
+F 552 72 b0 - 1224:3 b5oe
+F 552 17 b0 - 270:3 ZW8
+F 552 16 b0 - 215:3 Be5
+F 552 358 b0 - 11066:3 z13H
+F 552 354 b0 - 10922:3 zNyH
+F 552 355 b0 - 10950:3 jpHH
+F 552 356 b0 - 10974:3 dOOH
+F 552 359 b0 - 11075:3 pg5H
+F 552 329 b0 - 10005:3 T3VE
+F 552 18 o1 - 310:3 p0ja
+F 552 18 b0 - 310:3 p0ja
+F 552 341 b0 - 10445:3 NY3F
+F 552 335 b0 - 10347:3 rJOF
+F 552 334 b0 - 10330:3 LfMF
+F 552 370 o1 - 11268:3 zx6I
+F 552 370 b0 - 11268:3 zx6I
+F 552 19 b0 - 318:3 NIna
+F 552 96 b0 - 2331:3 Ji4h
+F 552 100 b0 - 2374:3 P9ti
+F 552 233 b0 - 5539:3 RCKu
+F 552 231 b0 - 5414:3 zxzu
+F 552 45 b0 - 851:3 PpMc
+F 767 6 b0 - 133:25 getRootHostContext
+F 552 103 b0 - 2423:3 DXIi
+F 552 109 b0 - 2514:3 NYcj
+F 552 56 b0 - 992:3 Zqgd
+F 552 473 b0 - 2310:12 
+F 552 472 b0 - 2135:5 diQh
+F 552 372 b0 - 11340:3 $ngJ
+F 552 213 b0 - 4548:3 pMvs
+F 670 1 b0 - 30:1 Job
+F 544 54 e0 - 545:18 
+F 544 54 b0 - 545:18 
+F 552 394 b0 - 12112:15 useRef
+F 552 132 b0 - 2865:3 taPk
+F 544 55 e0 - 548:20 
+F 544 55 b0 - 548:20 
+F 552 395 b0 - 12117:17 useState
+F 552 148 b0 - 3192:3 Jiem
+F 652 12 b0 - 174:34 wKna
+F 544 41 e0 - 508:23 
+F 544 41 b0 - 508:23 
+F 552 388 b0 - 12044:20 useCallback
+F 544 45 e0 - 518:21 
+F 544 45 b0 - 518:21 
+F 552 166 b0 - 3504:3 di3n
+F 552 164 b0 - 3478:3 zhPn
+F 552 162 b0 - 3460:3 FUHn
+F 655 2 b0 - 2:25 y4e
+F 544 49 e0 - 530:30 
+F 544 49 b0 - 530:30 
+F 552 391 b0 - 12065:27 useInsertionEffect
+F 544 51 e0 - 536:19 
+F 544 51 b0 - 536:19 
+F 552 392 b0 - 12068:16 useMemo
+F 670 35 b0 - 475:37 
+F 670 36 b0 - 480:39 
+F 670 37 b0 - 496:40 
+F 670 38 b0 - 500:40 
+F 670 39 b0 - 504:40 
+F 670 40 e0 - 507:39 
+F 670 40 b0 - 507:39 
+F 670 41 b0 - 530:43 
+F 552 126 b0 - 2785:3 x4nk
+F 552 195 b0 - 3908:3 DHvq
+F 552 215 b0 - 4603:3 VMLs
+F - 0 e0 - 0:0 Lyh
+F 544 4 b0 - 66:1 eIj
+F 552 212 b0 - 4535:3 bRqs
+F 669 4 b0 - 20:5 render
+F 782 1 b0 - 208:1 VTh
+F 580 8 b0 - 358:1 _oL
+F 555 4 b0 - 49:1 Zpf
+F 555 5 b0 - 39:1 Lua
+F 544 56 e0 - 551:32 
+F 544 56 b0 - 551:32 
+F 552 398 b0 - 12145:29 useSyncExternalStore
+M 819 src/app-shell/use-session-selector.ts
+F 819 3 b0 - 50:5 
+F 580 22 b0 - 348:43 
+M 820 src/app-shell/root-shell-state.ts
+F 820 0 b0 845332892 63:1 dEg
+F 820 3 b0 - 38:1 $ta
+F 553 4 b0 - 53:1 oae
+F 777 2 b0 - 117:1 vPC
+F 544 39 e0 - 502:15 
+F 544 39 b0 - 502:15 
+F 552 136 b0 - 2932:3 Lf_k
+F 552 63 b0 - 1164:3 pMYd
+F 552 65 b0 - 1171:3 tW2d
+F 777 10 b0 - 119:56 
+F 777 7 b0 - 65:1 xgp
+F 777 4 b0 - 26:1 zJb
+M 821 src/app-shell/use-terminal-resize-cleanup.ts
+F 821 0 b0 811449565 11:1 yJb
+M 822 src/app-shell/hooks/use-session-undo-line.ts
+F 822 0 b0 781854079 14:1 PJb
+F 580 23 b0 - 382:43 
+F 580 24 b0 - 389:5 
+F 580 25 b0 - 390:77 
+F 705 2 b0 - 256:1 BmAa
+F 544 50 e0 - 533:27 
+F 544 50 b0 - 533:27 
+F 552 390 b0 - 12062:24 useLayoutEffect
+F 776 1 b0 - 27:18 XNi
+F 544 46 e0 - 521:26 
+F 544 46 b0 - 521:26 
+F 552 402 b0 - 12240:23 useEffectEvent
+M 823 src/app-shell/root-status-summary.ts
+F 823 3 b0 - 36:1 TIb
+F 793 3 b0 - 431:1 Hrva
+F 419 6 o1 - 149:1 WzW
+F 419 6 o0 - 149:1 WzW
+F 419 7 b0 - 96:1 QIw
+F 419 10 b0 - 76:1 Wjp
+F 419 2 b0 - 62:1 oSm
+M 824 src/app/playback/subtitle-status.ts
+F 824 2 b0 - 36:1 rPh
+F 675 5 b0 - 25:1 Y7d
+M 825 src/app-shell/resolve-header-destination.ts
+F 825 0 b0 - 13:1 FIb
+F 580 39 b0 - 728:5 
+M 826 src/domain/playback/local-playback-stream.ts
+F 826 0 b0 - 4:1 nNb
+M 827 src/app-shell/hooks/use-connectivity-online.ts
+F 827 2 b0 - 7:5 
+F 605 1 b0 - 13:1 kOb
+F 580 40 e0 - 738:5 
+F 580 40 b0 - 738:5 
+F 580 42 e0 - 785:62 
+F 580 42 b0 - 785:62 
+F 823 0 b0 488225193 143:1 Vpv
+F 823 5 b0 - 97:1 Rfp
+F 823 7 b0 - 185:26 
+F 383 3 b0 - 174:3 get
+F 526 11 b0 - 163:31 dpQ
+M 828 src/domain/session/session-display.ts
+F 828 2 b0 - 30:1 Kuf
+F 823 6 o1 - 128:1 xJr
+F 823 6 b0 - 128:1 xJr
+F 820 2 b0 - 68:1 rzl
+F 389 2 b0 - 62:1 aOb
+F 580 46 b0 - 873:5 
+F 332 12 o1 - 84:3 getRecent
+F 332 12 b0 - 84:3 getRecent
+F 332 17 b0 - 138:3 mergeRecentEvents
+F 333 5 b0 - 30:3 getRecent
+F 332 19 b0 - 172:3 readDurable
+F 332 25 b0 - 146:38 
+F 334 10 b0 - 105:3 listBySession
+F 334 12 b0 - 127:3 flush
+F 99 4 b0 - 73:3 insert
+F 99 8 b0 - 144:3 prune
+F 43 70 e0 - 703:3 transaction
+F 43 70 b0 - 703:3 transaction
+F 43 14 b0 - 251:3 #runNoArgs
+F 99 10 b0 - 150:39 
+F 99 6 b0 - 122:3 listBySession
+F 99 1 b0 - 179:1 c4a
+F 99 2 b0 - 199:1 Kxd
+F 332 1 b0 - 213:1 NCa
+F 332 4 b0 - 244:1 hSr
+F 602 1 b0 - 133:1 fvB
+F 602 3 b0 - 44:1 $Db
+F 389 3 b0 - 83:1 yuf
+F 602 4 b0 - 71:1 rJm
+F 602 5 b0 - 114:1 Ppq
+F - 0 b0 - 0:0 find
+F 602 9 o1 - 119:11 
+F 602 9 b0 - 119:11 
+F 580 47 b0 - 881:48 
+F 601 2 b0 - 83:1 V9t
+F 580 48 b0 - 905:38 
+F 580 67 e0 - 1050:5 
+F 580 67 b0 - 1050:5 
+F 580 68 e0 - 1091:5 
+F 580 68 b0 - 1091:5 
+F 720 7 b0 - 32:42 
+F 580 69 b0 - 1137:5 
+F 553 7 b0 - 163:1 GvW
+F 553 8 b0 - 181:1 YA5
+F 676 12 b0 - 15:3 bg
+F 580 70 b0 - 1175:11 
+M 829 src/app-shell/transient-row.ts
+F 829 0 b0 - 39:1 pJb
+F 552 203 b0 - 4162:3 vTlr
+F 667 1 b0 - 8:24 
+F 552 47 b0 - 864:3 blRc
+F 767 11 b0 - 173:5 getChildHostContext
+F 552 470 b0 - 1952:5 Lvlh
+F 552 467 b0 - 1763:5 JO1g
+F 552 93 b0 - 1611:3 Ns5f
+F 785 2 b0 - 24:1 bJb
+F 676 49 b0 - 132:3 dim
+F 163 10 b0 - 48:1 m5D
+F 163 8 b0 - 15:1 AMb
+M 830 ../../node_modules/.bun/ink@8.0.0+c841d34b494ec30a/node_modules/ink/build/components/Text.js
+F 830 0 b0 449355441 9:1 tDc
+F 552 348 b0 - 10745:3 PVUG
+F 552 246 b0 - 6340:3 FU$v
+F 552 43 b0 - 829:3 LfGc
+F 552 52 b0 - 926:3 xA6c
+F 767 14 b0 - 210:5 createTextInstance
+F 765 10 b0 - 117:31 ak0
+F 765 13 b0 - 147:25 wzha
+F 765 12 b0 - 144:29 Q5ea
+F 552 245 b0 - 6316:3 LvUv
+F 552 48 b0 - 878:3 pgWc
+F 552 13 b0 - 200:3 RCY
+F 767 13 b0 - 179:5 createInstance
+F 764 5 b0 - 75:47 
+F 764 2 b0 - 61:3 MUo
+F 611 162 b0 - 54:72 toWireType
+F 611 64 b0 - 17:107 HXOe
+F 611 48 b0 - 33:273 L5Pc
+F 611 40 b0 - 28:1 ZwSb
+F 611 37 b0 - 25:1 jLDb
+F 766 1 b0 - 8:29 IQd
+F 766 2 b0 - 32:27 ssm
+F 766 3 b0 - 55:28 Q8p
+F 766 4 b0 - 121:25 geB
+F 611 164 b0 - 54:242 toWireType
+F 611 168 b0 - 54:483 
+F 766 5 b0 - 193:30 yjM
+F 766 6 b0 - 246:28 W$P
+F 766 7 b0 - 251:27 sIT
+F 766 8 b0 - 267:24 ck0
+F 552 237 b0 - 6066:3 b50u
+F 765 2 b0 - 21:32 qsm
+F 552 241 b0 - 6239:3 Tzzv
+F 552 57 b0 - 999:3 lmld
+F 611 38 b0 - 25:136 xGIb
+F 611 166 o1 - 54:418 Rsqi
+F 611 166 b0 - 54:418 Rsqi
+F 611 167 o1 - 54:455 
+F 611 167 b0 - 54:455 
+M 831 src/app-shell/CapabilityIssueStrip.tsx
+F 831 0 b0 - 21:1 fGb
+M 832 src/app-shell/dependency-rows.ts
+F 832 0 b0 497031108 55:1 lnf
+F 832 3 b0 - 60:17 fMm
+F 832 4 e0 - 251:22 
+F 832 4 b0 - 251:22 
+M 833 src/app-shell/root-content-shell.tsx
+F 833 0 b0 433062645 167:1 rAR
+F 833 6 b0 - 181:1 lZY
+F 833 4 b0 - 159:1 xbK
+F 797 2 b0 - 23:1 SIb
+F 764 4 e0 - 31:39 
+F 764 4 b0 - 31:39 
+F 552 54 b0 - 975:3 Lvbd
+F 552 239 b0 - 6195:3 nzjv
+F 552 330 b0 - 10180:3 $n6E
+F 552 350 b0 - 10799:3 pM2G
+F 552 351 b0 - 10839:3 VMiH
+F 552 24 b0 - 390:3 vTJa
+F 769 21 b0 - 272:37 
+F 769 10 b0 - 63:26 
+F 769 1 b0 - 12:1 jmb
+F 769 12 b0 - 194:38 dfla
+F 767 34 b0 - 309:31 getCurrentUpdatePriority
+F 767 33 b0 - 306:5 setCurrentUpdatePriority
+F 552 285 b0 - 7722:3 z1Lz
+F 767 7 b0 - 136:23 prepareForCommit
+F 552 286 b0 - 7763:3 tqTz
+F 552 299 b0 - 8410:3 DXpB
+F 552 298 b0 - 8360:3 vDdB
+F 552 300 b0 - 8767:3 PpIB
+F 552 250 b0 - 6987:3 rdsw
+F 552 249 b0 - 6965:3 $7gw
+F 670 21 b0 - 358:24 
+F 774 25 o1 - 941:5 registerInputControl
+F 774 25 b0 - 941:5 registerInputControl
+F 552 263 b0 - 7173:3 pgIx
+F 552 264 b0 - 7184:3 XJKx
+F 552 265 b0 - 7209:3 DbNx
+F 552 256 b0 - 7112:3 Xtdx
+F 767 10 b0 - 139:5 resetAfterCommit
+F 767 5 b0 - 86:24 IDY
+F 774 58 b0 - 195:23 calculateLayout
+F 764 11 e0 - 112:48 
+F 764 11 b0 - 112:48 
+F 611 100 b0 - 60:223 m
+F 611 60 b0 - 38:1 PLYd
+F 611 180 b0 - 60:287 
+F 611 59 b0 - 37:436 r3Ud
+F 611 98 e0 - 60:73 s
+F 611 98 b0 - 60:73 s
+F 611 63 b0 - 17:37 $tMe
+F 611 58 b0 - 37:374 VmRd
+F 611 181 b0 - 60:386 
+F 611 136 b0 - 34:42 
+F 611 163 b0 - 54:209 fromWireType
+F 611 142 b0 - 35:186 
+F 764 13 e0 - 63:16 measure
+F 765 11 b0 - 128:25 y03
+F 636 1 b0 - 9:25 EQd
+F 635 2 b0 - 38:22 wdl
+F 634 12 b0 - 157:41 Akga
+F 625 1 b0 - 4:21 P2e
+F 624 11 b0 - 105:2 get
+M 834 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/widest-line@6.0.0-2210507fed9a7641/node_modules/widest-line/index.js
+F 834 0 b0 - 3:1 dBc
+F 619 1 b0 - 146:1 xiM
+F 624 12 b0 - 120:2 set
+F 624 7 b0 - 68:2 #xGn
+F 611 191 b0 - 48:144 toWireType
+F 611 27 b0 - 20:1 L5Ka
+F 611 102 b0 - 61:136 r
+F 765 16 b0 - 179:36 ygBa
+F 774 34 b0 - 270:38 
+F 816 2 b0 - 15:20 EUp
+F 817 7 e0 - 73:16 G2v
+F 817 3 b0 - 55:19 s7q
+F 817 1 b0 - 43:17 Wqn
+F 816 1 e0 - 11:32 
+F 816 1 b0 - 11:32 
+F 774 60 b0 - 210:16 onRender
+F 772 2 b0 - 13:18 m$j
+F 772 1 b0 - 4:30 Qig
+F 644 5 b0 - 69:16 u0P
+F 771 4 b0 - 71:28 WjM
+F 611 165 b0 - 54:388 Rsqi
+F 643 1 b0 - 2:26 mCc
+F 641 2 b0 - 5:18 mMi
+F 640 10 b0 - 121:4 get
+F 640 24 b0 - 124:27 eFsa
+F 640 3 b0 - 26:2 get
+F 640 22 b0 - 99:32 
+F 626 7 b0 - 176:4 value
+F 626 14 b0 - 8:37 
+F 640 15 b0 - 172:23 KFIa
+F 640 25 e0 - 174:18 YANa
+F 640 25 b0 - 174:18 YANa
+F 640 16 b0 - 200:20 E2Pa
+F 642 2 b0 - 12:22 Msm
+F 770 1 b0 - 2:21 YBc
+F 771 1 b0 - 15:28 _dl
+F - 0 b0 - 0:0 at
+F 644 7 b0 - 179:5 write
+F 644 11 b0 - 230:5 get
+F 644 6 b0 - 74:5 applyWriteOperation
+F 632 1 b0 - 125:1 yeR
+F - 0 b0 - 0:0 wayToStepIterator
+F 632 6 b0 - 66:1 wxx
+F 632 8 b0 - 93:1 YnH
+F 632 9 b0 - 123:20 
+F 631 2 b0 - 20:1 cdl
+M 835 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/is-fullwidth-code-point@5.1.0-b2cf59b67fd518c2/node_modules/is-fullwidth-code-point/index.js
+F 835 0 b0 - 6:1 CBc
+F 618 4 b0 - 65:28 S_P
+F 618 5 b0 - 98:23 CCY
+M 836 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/@alcalzone+ansi-tokenize@0.3.1-e356c5dcfea8581a/node_modules/@alcalzone/ansi-tokenize/build/styledChars.js
+F 836 0 b0 115495885 4:1 ABc
+M 837 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/@alcalzone+ansi-tokenize@0.3.1-e356c5dcfea8581a/node_modules/@alcalzone/ansi-tokenize/build/reduce.js
+F 837 0 b0 47673453 8:1 Shg
+F 644 17 e0 - 38:67 
+F 644 17 b0 - 38:67 
+F 644 18 e0 - 87:40 
+F 644 18 b0 - 87:40 
+F 836 1 b0 - 20:1 u_j
+M 838 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/@alcalzone+ansi-tokenize@0.3.1-e356c5dcfea8581a/node_modules/@alcalzone/ansi-tokenize/build/diff.js
+F 838 4 b0 - 14:38 
+F 631 3 b0 - 57:1 uiw
+M 839 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/@alcalzone+ansi-tokenize@0.3.1-e356c5dcfea8581a/node_modules/@alcalzone/ansi-tokenize/build/undo.js
+F 839 0 b0 811449565 3:1 wBc
+F 838 5 b0 - 23:22 
+F 839 1 b0 - 6:14 
+F 830 1 e0 - 20:23 lzx
+F 830 1 b0 - 20:23 lzx
+F 640 7 b0 - 70:3 get
+M 840 ../../../../../home/kitsunekode/Depot/.bun/install/cache/links/chalk@6.0.1-080c641b5b09920f/node_modules/chalk/source/utilities.js
+F 840 1 o1 - 2:1 bCc
+F 840 1 b0 - 2:1 bCc
+F 837 2 b0 - 25:31 
+F 837 1 b0 - 17:30 
+F 644 20 b0 - 259:18 
+M 841 /$bun/js/engine/ArrayPrototype.ts
+F 841 15 b0 - 788:1 mapFrom
+F 631 5 b0 - 53:44 
+F 774 2 o1 - 340:5 renderFrame
+F 774 2 b0 - 340:5 renderFrame
+F 774 11 b0 - 455:5 renderInteractiveFrame
+F 774 29 b0 - 42:37 xgR
+F 649 23 b0 - 252:32 
+F 816 2 e0 - 15:20 EUp
+F 774 35 b0 - 284:24 
+F 649 25 b0 - 257:25 
+F 649 17 b0 - 119:24 iqba
+F 645 1 b0 - 9:38 yMi
+F 774 6 o1 - 427:5 shouldSync
+F 774 6 b0 - 427:5 shouldSync
+F 649 18 b0 - 123:20 wlga
+F 647 2 b0 - 17:18 
+F 575 4 b0 - 15:18 iel
+F - 0 b0 - 0:0 apply
+F 646 1 b0 - 5:31 
+F 645 2 b0 - 24:34 MHn
+F 607 6 o1 - 77:27 $89
+F 607 6 b0 - 77:27 $89
+F 817 5 b0 - 68:17 _At
+F 817 4 b0 - 62:22 ims
+F 580 15 b0 - 1279:19 onRender
+F 698 8 b0 - 129:3 afterInkRender
+F 552 287 b0 - 7840:3 Lv2z
+F 552 304 b0 - 8955:3 lmhC
+F 580 31 b0 - 579:19 
+F 580 41 b0 - 782:19 
+F 552 111 b0 - 2650:3 TPCj
+F 774 27 b0 - 25:14 DTJ
+F 552 29 b0 - 505:3 zhlb
+F 552 317 b0 - 9699:3 blSD
+F 552 316 b0 - 9680:3 ZaMD
+F 552 310 b0 - 9253:3 NsYC
+F 552 309 b0 - 9234:3 T3QC
+F 552 145 b0 - 3173:3 Vw$l
+F 819 2 b0 - 41:5 
+F 819 0 b0 238179589 16:1 Zzl
+F 390 5 b0 - 99:3 subscribe
+F 552 144 b0 - 3168:3 RmVl
+F 552 146 b0 - 3178:3 hs4l
+F 553 10 b0 - 57:1 WDg
+F 777 11 b0 - 121:13 
+F 777 8 b0 - 83:1 VYs
+F 821 1 b0 - 15:13 
+F 822 1 b0 - 18:13 
+F 822 2 b0 - 21:21 TTh
+F 488 7 b0 - 126:3 peekStrip
+F 487 5 b0 - 114:3 peek
+F 487 9 b0 - 153:3 pruneExpired
+F 487 14 b0 - 86:32 
+F 552 186 b0 - 3764:3 R6xp
+F 552 325 b0 - 9943:3 diHE
+F 767 35 b0 - 310:5 resolveUpdatePriority
+F 552 187 b0 - 3768:3 VgEp
+F 552 189 b0 - 3837:3 fLWp
+F 552 138 b0 - 2975:3 l67k
+F 488 3 b0 - 95:3 subscribe
+F 580 26 b0 - 401:13 
+F 580 27 b0 - 413:13 
+F 580 90 b0 - 416:21 SABa
+F 315 4 b0 - 84:3 computeStreak
+F 88 13 b0 - 340:3 streakDates
+F 88 2 b0 - 378:1 Nsi
+F 552 98 b0 - 2366:3 njki
+F 552 191 b0 - 3853:3 Rm3p
+F 351 124 o1 - 1126:3 sync
+F 351 124 b0 - 1126:3 sync
+F 369 11 b0 - 322:3 getHealth
+M 842 src/services/sync/sync-pause.ts
+F 842 2 b0 - 20:1 VUb
+F 369 10 b0 - 313:3 getConnectedAdapters
+F 369 8 b0 - 304:3 adapters
+F 369 42 b0 - 314:33 
+F 368 9 b0 - 280:3 isConnected
+F 370 4 b0 - 162:3 isConnected
+F 317 8 b0 - 86:3 getStatus
+F 108 23 b0 - 482:3 countUnplayed
+F 108 13 b0 - 309:3 peekNext
+F 108 24 b0 - 491:3 getLastActivity
+F 580 28 b0 - 477:13 
+F 580 29 b0 - 481:13 
+F 464 5 b0 - 35:3 subscribe
+F 580 30 b0 - 546:13 
+F 351 125 o1 - 1130:3 lastWeeklyDigestShownAt
+F 351 125 b0 - 1130:3 lastWeeklyDigestShownAt
+F 315 5 b0 - 147:3 getStats
+F 315 1 b0 - 324:1 dya
+F 88 4 b0 - 82:3 totalsSince
+F 88 1 b0 - 356:1 T3a
+F 88 5 b0 - 122:3 dailyActivitySince
+F 88 9 b0 - 211:3 topShowsSince
+F 88 6 b0 - 145:3 weeklyBucketsSince
+F 88 7 b0 - 168:3 kindBreakdownSince
+F 88 8 b0 - 188:3 dailyKindMixSince
+F 88 10 b0 - 244:3 providerBreakdownSince
+F 88 11 b0 - 272:3 hourOfDaySince
+F 776 2 b0 - 30:15 
+F 670 17 e0 - 248:42 
+F 670 17 b0 - 248:42 
+F 702 12 b0 - 209:3 setEncoding
+F 51 69 b0 - 689:34 
+F 702 15 b0 - 222:3 ref
+F 702 13 b0 - 213:3 setRawMode
+F 814 4 b0 - 60:5 onRawMode
+F 814 1 b0 - 42:17 gVN
+F 670 16 b0 - 240:48 
+F 776 4 b0 - 110:15 
+F 580 33 b0 - 597:13 
+F 186 3 b0 - 76:1 qlp
+F 390 4 b0 - 76:3 dispatch
+F 389 4 b0 - 406:1 UJw
+F 388 1 b0 - 12:1 Vfe
+F 389 5 b0 - 850:1 CUS
+F 318 3 b0 - 70:3 debug
+F 819 5 b0 - 24:33 
+F 552 475 b0 - 3174:22 
+F 552 147 b0 - 3188:3 lCam
+F 552 99 b0 - 2370:3 rtqi
+F 580 34 b0 - 605:5 
+F 400 12 b0 - 156:3 subscribePickerRequest
+F 580 35 b0 - 619:13 
+F 580 36 b0 - 665:13 
+F 692 1 b0 - 21:1 dHb
+F 580 104 b0 - 666:27 cjpb
+F 390 3 o1 - 72:3 getState
+F 390 3 b0 - 72:3 getState
+F 457 36 b0 - 667:3 describeQueueSummary
+F 89 39 b0 - 1036:3 listActive
+F 89 38 b0 - 1022:3 listRepairable
+F 89 37 b0 - 1007:3 listFailed
+F 692 4 b0 - 34:23 bep
+F 457 37 b0 - 681:3 hasActiveJobs
+F 457 24 b0 - 403:3 onEvent
+F 675 6 b0 - 35:1 aik
+F 827 1 b0 - 6:5 
+F 580 43 b0 - 802:13 
+F 720 5 b0 - 20:1 tde
+F 670 7 b0 - 123:15 
+F 670 26 b0 - 399:15 
+F 670 34 b0 - 457:15 
+F 552 357 b0 - 11060:3 bl0H
+F 552 67 b0 - 1191:3 x48d
+F 552 232 b0 - 5419:3 XdDu
+F 552 230 b0 - 5383:3 lCuu
+F 552 142 b0 - 3110:3 bBGl
+F 552 133 b0 - 2878:3 $DRk
+F 552 167 b0 - 3507:3 B_6n
+F 552 165 b0 - 3488:3 tGWn
+F 552 124 b0 - 2749:3 zxak
+F 552 403 b0 - 12263:17 useState
+F 552 139 b0 - 2978:3 JObl
+F 552 140 b0 - 2982:3 fvfl
+F 552 163 b0 - 3475:3 J2Nn
+F 552 171 b0 - 3536:3 f$mo
+F 552 169 b0 - 3524:3 lCfo
+F 552 168 b0 - 3510:3 ZGao
+F 552 176 b0 - 3575:3 ZWHo
+F 552 175 b0 - 3566:3 VMBo
+F 552 468 b0 - 1833:5 XJ6g
+F 552 459 b0 - 1645:5 ZWng
+F 552 469 b0 - 1881:5 R6dh
+F 552 464 b0 - 1691:5 RSIg
+F 552 60 b0 - 1095:3 VwHd
+F 552 240 b0 - 6206:3 rJpv
+F 767 30 b0 - 263:5 commitUpdate
+F 767 2 b0 - 24:14 GWE
+F 390 7 b0 - 101:12 
+F 461 11 b0 - 37:12 
+F 580 107 b0 - 822:12 
+F 774 21 b0 - 870:5 waitUntilExit
+F 774 21 o0 - 870:5 waitUntilExit
+M 843 src/app/bootstrap/post-paint-startup-work.ts
+F 843 0 b0 260444965 30:1 wDb
+F 843 0 o0 260444965 30:1 wDb
+F 774 22 b0 - 879:5 waitUntilRenderFlush
+F 774 22 o0 - 879:5 waitUntilRenderFlush
+F 774 28 b0 - 26:24 t6K
+F 774 28 o0 - 26:24 t6K
+F 774 49 b0 - 26:48 
+F 843 1 b0 - 60:1 EXn
+F 843 1 o0 - 60:1 EXn
+M 844 src/services/diagnostics/background-task.ts
+F 844 0 b0 97588162 22:1 JRb
+F 38 40 b0 - 1346:12 run
+F 38 40 o0 - 1346:12 run
+F 334 19 b0 - 181:20 
+F 552 450 b0 - 1399:27 
+F 552 74 b0 - 1272:3 jpBe
+F 552 75 b0 - 1299:3 V0Je
+M 845 src/app-shell/workflows.ts
+F 845 0 b0 - 1:1 
+M 846 src/app-shell/workflows/picker-workflows.ts
+F 846 9 b0 - 1:1 
+M 847 src/app-shell/overlay-provider-picker.ts
+F 847 0 b0 393259959 1:1 
+M 848 src/domain/session/command-help-panel.ts
+F 848 0 b0 749116879 1:1 
+M 849 src/app-shell/diagnostics-dashboard-model.ts
+F 849 0 b0 986985607 1:1 
+M 850 src/app-shell/diagnostics-panel.model.ts
+F 850 0 b0 65872519 1:1 
+M 851 src/app-shell/diagnostics-panel-lines.ts
+F 851 0 b0 340035786 1:1 
+M 852 src/app-shell/panel-data.ts
+F 852 0 b0 301025067 1:1 
+M 853 src/app-shell/pickers/index.ts
+F 853 0 b0 - 1:1 
+M 854 src/app-shell/workflows/first-run.ts
+F 854 4 b0 - 1:1 
+M 855 src/app-shell/stage/count-install.tsx
+F 855 0 b0 963749248 1:1 
+M 856 src/app-shell/stage/player-missing.tsx
+F 856 0 b0 453229572 1:1 
+M 857 src/app-shell/workflows/quit-workflow.ts
+F 857 1 b0 - 1:1 
+M 858 src/app-shell/workflows/shell-workflows.ts
+F 858 7 b0 - 1:1 
+M 859 src/services/diagnostics/write-support-bundle.ts
+F 859 0 b0 871522391 1:1 
+M 860 src/app-shell/root-library-playback-bridge.ts
+F 860 0 b0 211311719 1:1 
+M 861 src/app/discover/anime-provider-mapping.ts
+F 861 0 b0 571295742 1:1 
+M 862 src/domain/calendar/calendar-item.ts
+F 862 0 b0 490401868 1:1 
+M 863 src/app/search/calendar-results.ts
+F 863 0 b0 554857646 1:1 
+M 864 src/app/search/browse-option-mappers.ts
+F 864 0 b0 142317148 1:1 
+M 865 src/services/diagnostics/IssueReportBuilder.ts
+F 865 0 b0 906429066 1:1 
+M 866 src/app-shell/workflows/share-workflow.ts
+F 866 1 b0 - 1:1 
+F 858 0 b0 860500337 1:1 
+F 854 0 o0 138808699 28:1 hHg
+F 38 9 b0 - 198:1 aJC
+F 38 13 o0 - 334:1 ixRa
+F 569 3 b0 - 61:14 c4O
+F 351 113 o1 - 1082:3 discoverShowOnStartup
+F 351 113 b0 - 1082:3 discoverShowOnStartup
+F 164 3 b0 - 134:1 xEH
+F 569 7 o0 - 78:3 run
+M 867 src/app/session/pending-bootstrap.ts
+F 867 0 b0 - 51:1 aGb
+F 320 6 b0 - 45:3 span
+F 320 6 o0 - 45:3 span
+F 320 9 b0 - 70:3 createSpan
+F 320 1 b0 - 14:14 Ywf
+F 320 10 o1 - 78:3 pushSpan
+F 320 10 b0 - 78:3 pushSpan
+F 569 9 b0 - 112:34 
+F 569 9 o0 - 112:34 
+F 51 31 b0 - 1513:1 nReadingNextTick
+F 769 8 b0 - 121:1 HiM
+F 769 5 b0 - 85:1 XGD
+F 552 491 b0 - 10868:44 
+F 769 3 b0 - 26:1 Lcl
+F 774 31 b0 - 71:32 pcaa
+F 61 33 b0 - 829:5 get
+F 61 40 b0 - 896:5 get
+F 61 35 b0 - 843:5 get
+F 54 14 b0 - 1288:1 isWritableState
+F 774 32 b0 - 77:24 NUda
+F 816 3 b0 - 29:16 kms
+F 649 24 b0 - 256:28 
+F 774 46 b0 - 908:31 
+F 774 62 b0 - 909:47 
+F 38 35 b0 - 1268:72 
+F 843 3 b0 - 39:29 
+F 817 8 b0 - 57:26 
+F 817 2 b0 - 50:21 MFo
+M 868 src/app/search/SearchPhase.ts
+F 868 1 b0 - 1:1 
+M 869 src/app/discover/random-results.ts
+F 869 0 b0 353851406 1:1 
+M 870 src/app/search/prefetch-browse-entry.ts
+F 870 0 b0 656898579 1:1 
+M 871 src/app/search/search-empty-message.ts
+F 871 0 b0 253770272 1:1 
+M 872 src/app/search/search-suggestions.ts
+F 872 0 b0 7983614 1:1 
+M 873 src/app/search/trailer-mpv.ts
+F 873 0 b0 31197506 1:1 
+M 874 src/services/release-reconciliation/enqueue-release-reconciliation.ts
+F 874 0 b0 849831499 1:1 
+M 875 src/services/search/suggest-titles.ts
+F 875 0 b0 422686326 1:1 
+F 868 0 b0 127181196 1:1 
+F 569 10 b0 - 305:36 
+F 569 10 o0 - 305:36 
+F 868 7 b0 - 236:3 execute
+F 868 7 o0 - 236:3 execute
+F 828 3 b0 - 39:1 OEl
+M 876 src/domain/provider-lane.ts
+F 876 3 o1 - 40:1 rSC
+F 876 3 b0 - 40:1 rSC
+M 877 src/app/search/browse-initial-results.ts
+F 877 0 b0 47673453 23:1 DFb
+F 748 2 b0 - 42:1 tGb
+F 485 2 b0 - 48:1 ZNb
+M 878 src/domain/search/SearchIntent.ts
+F 878 3 b0 - 78:1 xEl
+F 878 5 b0 - 163:1 fPH
+F 748 4 b0 - 51:1 Rmf
+F 748 7 b0 - 136:1 $nL
+F 878 1 b0 - 146:1 J6D
+F 878 8 e0 - 160:12 
+F 878 8 b0 - 160:12 
+F 748 25 e0 - 140:12 
+F 748 25 b0 - 140:12 
+F 680 9 b0 - 939:22 
+F - 0 b0 - 0:0 flatMap
+F 841 33 b0 - 1371:1 flatMapOfPristineArray
+F 680 10 b0 - 941:27 
+F 680 4 b0 - 960:1 J2Y
+F 680 5 b0 - 1042:1 Dr4
+F 679 1 b0 - 24:1 jOb
+F 604 1 b0 - 10:1 iOb
+M 879 src/app-shell/open-browse-shell.tsx
+F 879 0 o1 503684295 19:1 XHb
+F 879 0 b0 503684295 19:1 XHb
+F 553 6 b0 - 203:1 kwaa
+F 553 17 b0 - 223:39 
+F 879 1 e0 - 125:20 renderContent
+F 879 1 b0 - 125:20 renderContent
+F 553 14 b0 - 47:1 Sta
+F 843 6 b0 - 46:63 
+F 843 5 b0 - 40:22 q0i
+F 553 22 b0 - 59:10 
+F 552 20 b0 - 334:3 H5ua
+F 823 1 b0 - 83:1 XSh
+F 676 6 b0 - 152:1 eJb
+F 676 26 b0 - 59:3 ok
+F 552 204 b0 - 4196:3 NYwr
+F 552 205 b0 - 4252:3 nPGr
+F 794 1 b0 - 21:37 
+M 880 src/app-shell/format/header.ts
+F 880 0 b0 811449565 21:1 DJb
+F 880 1 b0 - 23:13 
+F 163 5 b0 - 21:1 Ysf
+F 794 3 b0 - 73:29 iH0
+F 676 46 b0 - 123:3 text
+F 676 48 b0 - 129:3 muted
+F 833 1 b0 - 42:1 HIb
+F 703 1 b0 - 13:1 iGb
+F 809 1 b0 - 196:1 DGb
+F 737 1 b0 - 13:1 C9d
+F 737 2 b0 - 9:1 WHb
+F 544 42 e0 - 511:22 
+F 544 42 b0 - 511:22 
+F 737 3 b0 - 18:5 
+F 737 5 b0 - 19:24 
+F 737 4 b0 - 23:5 
+F 777 1 b0 - 145:1 R2T
+F 777 5 b0 - 32:1 NEg
+F 700 10 b0 - 48:1 AHb
+F 809 3 b0 - 250:43 
+F 809 6 b0 - 274:5 
+F 711 3 b0 - 212:1 oU6
+F 711 4 o1 - 85:1 sya
+F 711 4 b0 - 85:1 sya
+F 716 3 b0 - 380:1 hiVa
+F 716 16 b0 - 396:35 
+F 716 5 b0 - 68:1 ZMm
+F 809 11 b0 - 333:5 
+F 809 12 b0 - 345:63 
+F 809 13 b0 - 370:43 
+M 881 src/app-shell/browse-async.ts
+F 881 0 b0 520967043 10:1 pGb
+F 809 14 b0 - 371:43 
+F 809 15 b0 - 372:45 
+F 755 1 b0 - 99:1 Ubu
+F 755 5 b0 - 117:61 
+F 755 7 b0 - 135:27 
+F 755 2 b0 - 68:1 WEg
+F 809 21 b0 - 459:78 
+F 754 1 b0 - 57:1 hMm
+F 703 2 b0 - 27:1 Uhk
+F 743 1 b0 - 10:1 HJb
+F 743 2 b0 - 11:34 
+M 882 src/app-shell/hooks/use-calendar-state.ts
+F 882 0 b0 785242853 36:1 JJb
+F 882 1 b0 - 49:24 
+F 882 2 b0 - 59:5 
+F 750 13 b0 - 122:1 OHH
+F 809 24 b0 - 505:5 
+M 883 src/app-shell/browse-preview-rail.ts
+F 883 1 b0 - 51:1 Z3y
+F 809 25 b0 - 508:41 
+M 884 src/app-shell/browse-filter-chips.ts
+F 884 1 b0 - 102:1 UMS
+F 884 8 b0 - 113:1 uD0
+F 809 27 b0 - 521:34 
+F 745 1 b0 - 18:1 QJb
+F 744 1 b0 - 20:1 LJb
+F 739 1 b0 - 88:1 zuq
+M 885 src/app-shell/browse-search-state.ts
+F 885 0 b0 697587353 90:1 ydp
+F 782 3 b0 - 226:1 Pgp
+F 809 49 b0 - 1018:35 
+F 809 50 b0 - 1020:5 
+F 759 1 b0 - 185:1 XRS
+F 759 2 b0 - 220:1 nX1
+F 806 2 b0 - 45:1 ZQm
+F 809 51 b0 - 1036:5 
+F 809 52 b0 - 1049:5 
+F 758 3 b0 - 37:23 
+F 809 112 b0 - 1050:40 
+F 746 3 b0 - 295:1 Y4Ya
+F 756 2 b0 - 43:1 kqf
+F 756 5 b0 - 65:27 
+F 809 58 b0 - 1212:73 
+F 809 59 b0 - 1233:5 
+F 746 1 b0 - 236:1 O3sa
+F 746 11 e0 - 189:1 sQba
+F 746 11 b0 - 189:1 sQba
+F 809 60 b0 - 1248:35 
+M 886 src/app-shell/hooks/use-calendar-cursor.ts
+F 886 0 b0 684816777 52:1 GJb
+F 886 5 b0 - 87:5 
+F 720 2 b0 - 36:1 V3n
+F 722 2 b0 - 35:1 ALb
+F 760 1 b0 - 26:1 PLb
+F 699 1 b0 - 174:1 h2D
+F 544 53 e0 - 542:22 
+F 544 53 b0 - 542:22 
+F 552 393 b0 - 12083:19 useReducer
+F 554 2 b0 - 8:1 tOb
+F 699 3 b0 - 114:1 JEg
+F 699 4 b0 - 141:1 xqv
+F 750 5 b0 - 456:1 mlFc
+F 883 0 b0 659582609 7:1 zGb
+F 163 3 b0 - 124:1 YYha
+F 809 70 b0 - 1515:5 
+F 750 16 b0 - 655:1 gePd
+F 805 3 b0 - 48:1 bsf
+F 804 1 b0 - 38:1 PGg
+F 804 2 b0 - 28:1 Lwa
+F 161 7 b0 - 177:1 HBBa
+F 722 1 b0 - 47:1 Yrf
+F 782 2 b0 - 266:1 $KH
+M 887 src/app-shell/shell-frame.tsx
+F 887 0 b0 269328977 206:1 IWNa
+F 676 21 b0 - 44:3 accent
+F 784 2 b0 - 20:1 $Ib
+F 716 1 b0 - 357:1 HrLa
+F 805 1 b0 - 160:1 VD5
+F 786 5 b0 - 50:1 Gip
+F 782 4 b0 - 202:1 RJb
+F 786 8 b0 - 38:1 esf
+F 786 11 e0 - 62:38 
+F 786 11 b0 - 62:38 
+F 552 266 b0 - 7253:3 xAUx
+F 765 3 b0 - 34:33 Enr
+F 552 293 b0 - 8090:3 lCJA
+F 619 2 b0 - 30:1 $lb
+F 619 8 b0 - 76:1 vBs
+F 619 9 b0 - 125:1 NGD
+F 617 1 o1 - 8:26 NAc
+F 617 1 b0 - 8:26 NAc
+F 634 14 b0 - 176:29 Spra
+F 634 7 b0 - 38:25 UCI
+F 634 3 b0 - 18:29 eRt
+F 635 1 b0 - 8:28 _wh
+F 614 1 b0 - 5:1 KAc
+F 552 253 b0 - 7052:3 dyUw
+F 767 18 b0 - 223:24 getPublicInstance
+F 782 16 b0 - 240:19 
+F 782 17 b0 - 242:19 
+F 773 1 b0 - 20:24 dTd
+F 782 8 b0 - 74:3 register
+F 755 6 b0 - 129:19 
+F 755 10 b0 - 73:19 
+F 809 53 b0 - 1068:19 
+F 756 6 b0 - 71:19 
+F 886 1 b0 - 54:19 
+F 809 71 b0 - 1539:19 
+F 552 319 b0 - 9762:3 Db0D
+F 552 291 b0 - 8058:3 B_AA
+F 552 291 o1 - 8058:3 B_AA
+F 552 315 b0 - 9666:3 BuID
+F 554 4 b0 - 18:1 nbj
+F 722 3 b0 - 64:13 
+F 722 4 b0 - 71:13 
+F 720 1 b0 - 27:1 RVh
+F 720 4 b0 - 14:1 Xwa
+F 698 7 b0 - 111:3 unregister
+F 716 17 b0 - 400:13 
+F 716 18 b0 - 415:13 
+F 49 10 o1 - 635:1 copyWithInserted
+F 49 10 b0 - 635:1 copyWithInserted
+F 777 9 b0 - 153:13 
+F 809 8 b0 - 286:5 
+F 809 10 b0 - 318:13 
+F 747 7 b0 - 150:39 jtFa
+F 747 10 b0 - 67:5 subscribe
+F 747 6 b0 - 149:37 NMBa
+F 747 11 b0 - 73:5 refresh
+F 747 8 b0 - 40:47 PJl
+F 188 6 b0 - 157:3 GrQ
+F 188 10 e0 - 134:27 
+F 188 10 b0 - 134:27 
+F 747 17 b0 - 76:36 
+F 809 16 b0 - 375:13 
+F 755 9 b0 - 152:13 
+F 881 4 b0 - 21:5 invalidate
+F 755 11 b0 - 77:13 
+F 755 3 o1 - 57:1 IJb
+F 755 3 b0 - 57:1 IJb
+F 809 19 b0 - 411:13 
+F 881 2 b0 - 14:5 begin
+F 809 96 b0 - 421:11 
+F 809 96 o0 - 421:11 
+F 868 16 b0 - 551:13 
+F 868 16 o0 - 551:13 
+F 868 6 b0 - 179:3 readLocalBrowseHistory
+F 85 24 b0 - 513:3 listLatestByTitle
+M 888 src/services/continuation/history-progress.ts
+F 888 9 b0 - 97:1 NtA
+F 874 1 b0 - 54:1 RAf
+F 110 6 b0 - 79:3 listByPreference
+F 874 2 b0 - 70:1 ZUr
+F 868 9 b0 - 195:15 
+F 868 9 o0 - 195:15 
+F 460 3 b0 - 59:3 heal
+F 460 3 o0 - 59:3 heal
+F 459 1 b0 - 52:1 y0h
+F 752 1 o0 - 1:1 wGb
+F 317 4 o1 - 61:3 peekNext
+F 317 4 b0 - 61:3 peekNext
+F 101 8 b0 - 223:3 summarizeActive
+F 466 8 b0 - 53:3 listNextReadyByTitleCursors
+F 90 12 b0 - 253:3 listNextReadyByTitleCursors
+F 101 5 b0 - 171:3 getByTitleIds
+F 454 1 b0 - 71:1 oRb
+F 466 7 b0 - 49:3 listAllAssets
+F 90 9 b0 - 192:3 listByTitleIds
+F 841 12 b0 - 698:1 filterTruthy
+F 750 12 b0 - 112:1 q$D
+F 351 118 o1 - 1102:3 lastCalendarVisitAt
+F 351 118 b0 - 1102:3 lastCalendarVisitAt
+F 312 3 b0 - 12:3 getWatchlist
+F 107 12 b0 - 172:3 getItems
+F 751 1 b0 - 44:1 YBl
+F 809 20 b0 - 444:13 
+F 743 3 b0 - 13:13 
+F 809 36 b0 - 780:13 
+F 809 38 b0 - 794:13 
+F 809 39 b0 - 814:13 
+F 745 2 b0 - 20:13 
+F 744 2 b0 - 25:13 
+F 739 8 b0 - 81:1 bOm
+F 809 43 b0 - 915:13 
+F 809 46 b0 - 981:13 
+F 806 3 b0 - 51:13 
+F 809 57 b0 - 1200:13 
+F 756 7 e0 - 75:13 
+F 756 7 b0 - 75:13 
+F 809 62 b0 - 1279:13 
+F 809 63 b0 - 1297:13 
+F 809 64 b0 - 1305:13 
+F 675 1 b0 - 51:1 esq
+F 675 2 b0 - 29:1 EBg
+F 809 67 b0 - 1333:13 
+F 809 119 b0 - 1337:11 
+F 809 119 o0 - 1337:11 
+F 720 6 b0 - 37:13 
+F 760 3 b0 - 34:13 
+F 699 7 e0 - 235:13 
+F 699 7 b0 - 235:13 
+F 699 5 b0 - 162:1 V6y
+F 567 4 b0 - 68:1 pep
+F 556 5 b0 - 82:1 dIr
+F 552 185 b0 - 3746:3 NYrp
+F 809 69 b0 - 1434:13 
+F 809 73 b0 - 1632:13 
+F 552 457 b0 - 1629:5 njfg
+F 699 2 b0 - 61:1 Fua
+F 552 258 o1 - 7132:3 H5lx
+F 552 258 b0 - 7132:3 H5lx
+F 767 32 b0 - 299:5 removeChild
+F 767 4 b0 - 69:36 uIT
+F 765 4 b0 - 56:32 yMy
+F 765 6 b0 - 87:32 _CI
+F 764 10 b0 - 106:46 
+F 764 9 b0 - 101:37 
+F 765 5 b0 - 69:26 MHD
+F 767 24 b0 - 248:5 detachDeletedInstance
+F 747 25 b0 - 90:27 
+F 747 24 b0 - 79:24 B2N
+F 747 24 o0 - 79:24 B2N
+F 747 1 o0 - 1:1 xEa
+F 881 3 b0 - 18:5 isCurrent
+F 747 9 b0 - 50:19 Ngz
+F 188 11 b0 - 194:7 
+F 552 76 b0 - 1373:3 blWe
+F 552 61 b0 - 1140:3 lCSd
+F 809 130 o1 - 319:73 
+F 809 130 b0 - 319:73 
+F 809 68 b0 - 1362:23 DGqf
+F 386 2 b0 - 70:1 dMm
+F 531 1 b0 - 170:32 
+F 351 59 o1 - 863:3 companionPet
+F 351 59 b0 - 863:3 companionPet
+F 693 1 b0 - 218:1 etG
+F 806 1 b0 - 22:1 HLb
+F 788 1 b0 - 57:1 gyG
+F 788 3 o1 - 29:1 ude
+F 788 3 b0 - 29:1 ude
+F 788 2 b0 - 24:1 OLb
+F 720 3 b0 - 31:1 nCl
+F 786 6 b0 - 203:1 Abza
+F 786 12 b0 - 216:17 
+F 780 2 b0 - 53:1 O7d
+F 780 4 b0 - 73:33 
+F 767 31 b0 - 296:5 commitTextUpdate
+F 644 14 b0 - 17:21 IHn
+F 644 4 b0 - 51:5 getWidestLine
+F 644 19 e0 - 110:35 
+F 644 19 b0 - 110:35 
+F 644 3 b0 - 43:5 getStringWidth
+F 644 10 b0 - 204:5 sliceLineToColumns
+F 644 2 b0 - 34:5 getStyledChars
+F 837 3 b0 - 30:34 
+F 648 1 b0 - 12:1 ECc
+F 607 2 b0 - 29:25 TAs
+F 843 4 b0 - 65:23 aEr
+F 442 4 b0 - 71:3 enqueue
+F 442 7 b0 - 99:3 drain
+F 442 7 o0 - 99:3 drain
+F 442 9 o2 - 126:3 drainQueue
+F 442 9 b0 - 126:3 drainQueue
+F 442 9 o0 - 126:3 drainQueue
+F 442 11 b0 - 230:3 takeNextBatch
+F 442 14 b0 - 146:19 
+F 442 14 o0 - 146:19 
+F 843 7 b0 - 71:12 run
+F 843 7 o0 - 71:12 run
+F 843 2 o0 - 60:1 ozw
+F 369 28 b0 - 813:3 refreshIdentities
+F 369 28 o0 - 813:3 refreshIdentities
+F 369 51 b0 - 818:25 
+F 369 51 o0 - 818:25 
+F 368 7 b0 - 241:3 refreshIdentity
+F 368 7 o0 - 241:3 refreshIdentity
+F 370 6 b0 - 181:3 refreshIdentity
+F 370 6 o0 - 181:3 refreshIdentity
+F 709 1 o0 - 50:1 SUb
+F 709 3 b0 - 203:1 QHW
+F 369 9 o1 - 309:3 lifetimeSignal
+F 369 9 b0 - 309:3 lifetimeSignal
+F 709 9 b0 - 59:31 
+F 84 6 b0 - 131:3 purgeUnprojectable
+F 709 10 b0 - 60:39 
+F 84 5 b0 - 112:3 listDue
+F 84 7 b0 - 140:3 nextAttemptAt
+F 369 22 b0 - 569:3 drain
+F 369 22 o0 - 569:3 drain
+F 369 23 b0 - 583:3 drainBatches
+F 369 23 o0 - 583:3 drainBatches
+F 369 24 b0 - 598:3 drainOnce
+F 369 24 o0 - 598:3 drainOnce
+F 501 19 b0 - 482:22 isOfflineIntent
+F 501 18 b0 - 481:21 read
+F 501 18 o0 - 481:21 read
+F 369 39 b0 - 291:29 
+F 112 8 b0 - 185:3 claimDue
+F 112 24 b0 - 191:39 
+F 112 16 b0 - 374:3 counts
+F 369 36 b0 - 136:22 Dhob
+F 369 48 b0 - 572:13 
+F 369 30 b0 - 833:3 scheduleNextPendingAttempt
+F 112 17 b0 - 390:3 nextPendingAttemptAt
+F 369 32 b0 - 858:3 clearRetryWake
+F 369 49 b0 - 576:16 
+F 38 36 b0 - 1282:16 run
+F 357 2 b0 - 24:3 runStartupMaintenance
+F 357 2 o0 - 24:3 runStartupMaintenance
+F 65 1 b0 - 69:1 aic
+F 65 3 b0 - 254:1 CoT
+F 65 6 b0 - 268:32 
+F 65 2 b0 - 113:1 C8l
+F 65 5 b0 - 130:32 
+F 65 4 b0 - 334:1 OS9
+F 38 77 b0 - 1282:80 
+F 442 13 b0 - 134:22 $Owa
+F 788 6 b0 - 82:13 
+F 788 7 b0 - 83:13 
+F 38 37 b0 - 1286:16 run
+F 38 15 b0 - 476:1 KDwb
+F 38 15 o0 - 476:1 KDwb
+F 351 79 o1 - 947:3 autoCleanupWatched
+F 351 79 b0 - 947:3 autoCleanupWatched
+F 38 38 b0 - 1292:22 run
+F 38 38 o0 - 1292:22 run
+F 381 3 b0 - 105:1 tZm
+F 381 5 o0 - 280:1 BNGc
+M 889 src/services/providers/provider-manifest-pin.ts
+F 889 0 b0 434240492 22:1 rPg
+F 889 1 b0 - 12:1 dUb
+F 889 2 e0 - 14:57 
+F 889 2 b0 - 14:57 
+F 381 17 b0 - 259:1 boea
+F 381 11 b0 - 95:1 f2h
+F 381 14 b0 - 220:1 H8Y
+F 381 2 o0 - 796:1 xT0a
+F 193 2 b0 - 66:1 Ceh
+F 193 7 o1 - 57:1 y4a
+F 193 7 b0 - 57:1 y4a
+F 81 1 b0 - 17:1 Aic
+F 81 14 o1 - 332:1 Mw2a
+F 81 14 b0 - 332:1 Mw2a
+F 81 11 b0 - 107:1 uXQ
+F 81 7 b0 - 49:1 Esi
+M 890 ../../packages/core/src/timeout-signal.ts
+F 890 1 e0 - 38:1 Cic
+F 890 1 b0 - 38:1 Cic
+F 379 1 o0 - 1:1 xAf
+F 754 3 b0 - 94:1 fjA
+F 809 134 b0 - 1341:27 
+F 745 3 b0 - 21:30 
+F 552 130 o1 - 2841:3 JyGk
+F 552 130 b0 - 2841:3 JyGk
+F 774 43 b0 - 587:34 
+F 774 42 b0 - 579:24 rVyc
+F 379 2 o0 - 1:1 $Tb
+F 890 12 b0 - 91:5 release
+F 890 10 b0 - 84:19 KCo
+F 38 39 b0 - 1320:16 run
+F 38 39 o0 - 1320:16 run
+M 891 src/services/history-metadata/HistoryIdentityEnrichBackfill.ts
+F 891 0 b0 285460980 1:1 
+F 891 1 o0 - 1:1 jfj
+F 442 10 b0 - 190:3 recordDrainDiagnostics
+F 580 106 b0 - 803:30 
+F 580 96 b0 - 529:35 
+F 114 3 b0 - 28:1 cKg
+F 38 62 b0 - 1434:25 
+F 38 60 b0 - 1428:33 ACaf
+F - 0 e0 - 0:0 log
+F - 0 b0 - 0:0 log
+F - 6 b0 - 0:0 value
+F - 5 b0 - 0:0 value
+F 579 75 e0 - 2733:1 formatWithOptions
+F 579 75 b0 - 2733:1 formatWithOptions
+F 579 65 b0 - 2746:1 formatWithOptionsInternal
+F - 4 e0 - 0:0 value
+F - 4 b0 - 0:0 value
+F 610 2 b0 - 26:20 
+F 774 47 b0 - 929:44 
+F 774 18 b0 - 698:5 writeToStdout
+F 649 19 b0 - 208:20 
+F 645 6 b0 - 76:32 SyN
+F 774 57 b0 - 177:25 restoreLastOutput
+F 38 8 b0 - 184:1 kuB
+F 38 7 b0 - 97:1 _$i
+F 38 2 b0 - 122:1 cap
+M 892 src/app/session/shutdown-coordinator.ts
+F 892 0 b0 652384582 42:1 dGb
+F 892 4 b0 - 102:5 request
+F 892 3 b0 - 74:15 zVs
+F 892 3 o0 - 74:15 zVs
+F 892 1 o0 - 42:1 vLm
+F 892 7 b0 - 88:33 
+F 38 18 b0 - 125:14 quiesce
+F 38 18 o0 - 125:14 quiesce
+F 38 42 b0 - 99:20 getController
+F 569 4 b0 - 68:3 beginShutdown
+F 433 5 o1 - 117:3 beginShutdown
+F 433 5 b0 - 117:3 beginShutdown
+F 433 7 b0 - 132:3 invalidateProcessGeneration
+F 436 4 b0 - 24:3 cancelActive
+F 491 1 b0 - 25:1 BHg
+F 38 43 b0 - 100:19 getContainer
+F 457 46 o1 - 1111:3 beginShutdown
+F 457 46 b0 - 1111:3 beginShutdown
+F 442 5 b0 - 86:3 beginShutdown
+F 442 8 b0 - 113:3 recordShutdown
+F 490 8 b0 - 162:3 stopBackground
+F 547 16 b0 - 111:25 
+F 892 8 b0 - 89:42 
+F 38 19 b0 - 132:22 restoreTerminal
+F 38 19 o0 - 132:22 restoreTerminal
+F 38 6 e0 - 78:1 syg
+F 38 6 b0 - 78:1 syg
+F 38 6 o0 - 78:1 syg
+F 580 4 o0 - 1782:1 Mdjd
+F 553 3 b0 - 82:1 mJr
+F 553 19 b0 - 235:12 YQCa
+F 775 6 b0 - 32:9 cleanup
+F 774 20 b0 - 752:5 unmount
+F 649 22 b0 - 236:19 
+F 547 14 b0 - 70:18 u7p
+F 49 40 b0 - 853:35 listeners
+F 610 4 b0 - 38:12 
+F 782 21 b0 - 240:25 
+F 782 9 o1 - 90:3 unregister
+F 782 9 b0 - 90:3 unregister
+F 552 254 b0 - 7085:3 Fo2w
+F 767 29 b0 - 256:5 removeChildFromContainer
+F 670 45 b0 - 123:21 
+F 670 4 b0 - 61:45 
+F 670 54 b0 - 422:16 
+F 49 37 o1 - 710:24 removeListener
+F 49 37 b0 - 710:24 removeListener
+F 670 62 b0 - 457:21 
+F 647 1 b0 - 8:18 
+F 670 10 b0 - 140:40 
+F 702 16 b0 - 226:3 unref
+F - 71 b0 - 0:0 
+F 670 9 b0 - 135:41 
+F 652 17 b0 - 197:9 reset
+F 670 3 b0 - 54:48 
+F 670 8 b0 - 128:48 
+F 777 13 b0 - 108:10 
+F 822 3 b0 - 31:12 
+F 488 23 b0 - 97:12 
+F 580 89 b0 - 407:12 
+F 580 91 b0 - 464:12 
+F 691 5 b0 - 45:5 dispose
+F 580 92 b0 - 477:19 
+F 691 6 b0 - 49:5 flush
+F 580 97 b0 - 537:12 
+F 464 22 b0 - 37:12 
+F 776 5 b0 - 35:16 
+F 776 7 b0 - 115:16 
+F 400 55 b0 - 158:12 
+F 580 103 b0 - 658:12 
+F 692 6 b0 - 52:10 
+F 457 101 b0 - 405:12 
+F 675 7 b0 - 37:10 
+F 720 8 b0 - 22:10 
+F 809 91 b0 - 286:11 
+F 747 16 b0 - 69:14 
+F 809 94 b0 - 377:12 
+F 809 97 b0 - 437:12 
+F 809 99 b0 - 456:12 
+F 745 4 b0 - 22:12 
+F 739 14 b0 - 83:10 
+F 756 8 b0 - 81:14 
+F 809 120 b0 - 1347:12 
+F 720 9 b0 - 40:12 
+F 554 5 b0 - 20:10 
+F 699 10 b0 - 335:12 
+F 722 5 b0 - 65:12 
+F 788 9 b0 - 82:19 
+F 774 44 b0 - 791:31 BW2c
+F 774 40 b0 - 327:38 
+F 649 20 b0 - 215:19 
+F 774 61 b0 - 837:37 ho5c
+F 774 30 b0 - 69:22 JK7
+F 580 16 b0 - 1293:24 eMgd
+F 814 6 b0 - 75:19 y_Y
+F 702 5 b0 - 100:3 detach
+F 702 7 b0 - 117:3 disableTracking
+F 782 10 b0 - 96:3 clear
+F 782 6 b0 - 61:3 cancelPress
+F 782 7 b0 - 67:3 hover
+F 698 10 b0 - 159:3 discard
+F 320 4 o1 - 32:3 end
+F 320 4 b0 - 32:3 end
+F 320 11 b0 - 83:3 popSpan
+F 567 1 b0 - 55:1 bjk
+F 567 10 b0 - 81:1 tov
+F 567 6 b0 - 62:1 JMm
+F 565 1 b0 - 83:1 eTx
+F 563 8 b0 - 83:3 clear
+F 188 8 b0 - 206:12 clear
+F 566 1 b0 - 38:1 MDg
+F 892 9 b0 - 90:49 
+F 38 20 b0 - 135:28 preserveCriticalState
+F 38 20 o0 - 135:28 preserveCriticalState
+F 351 131 b0 - 1340:3 flushPending
+F 351 131 o0 - 1340:3 flushPending
+F 457 56 b0 - 1373:3 pauseActiveJobsForShutdown
+F 457 56 o0 - 1373:3 pauseActiveJobsForShutdown
+F 457 65 b0 - 1984:3 collectActiveProcesses
+F 457 65 o0 - 1984:3 collectActiveProcesses
+F 38 68 b0 - 139:32 
+F 38 70 b0 - 149:32 
+F 317 26 b0 - 223:3 prepareForShutdown
+F 38 71 b0 - 150:32 
+F 332 14 b0 - 92:3 flush
+F 38 69 b0 - 141:62 
+F 892 10 b0 - 91:52 
+F 38 21 b0 - 153:31 releaseExternalResources
+F 38 21 o0 - 153:31 releaseExternalResources
+F 569 5 b0 - 78:3 releaseExternalResources
+F 569 5 o0 - 78:3 releaseExternalResources
+F 433 14 b0 - 463:3 releasePersistentSession
+F 433 14 o0 - 463:3 releasePersistentSession
+F 433 15 b0 - 479:3 retirePersistentSession
+F 433 15 o0 - 479:3 retirePersistentSession
+F 433 16 b0 - 499:3 releasePersistentSessionOwned
+F 433 16 o0 - 499:3 releasePersistentSessionOwned
+F 433 30 b0 - 974:3 stopActiveHlsRelay
+F 433 21 b0 - 580:3 flushDeferredMaterializedCleanups
+F 433 21 o0 - 580:3 flushDeferredMaterializedCleanups
+F 474 27 b0 - 295:3 shutdown
+F 474 27 o0 - 295:3 shutdown
+F 474 33 o1 - 450:3 stopHeartbeat
+F 474 33 b0 - 450:3 stopHeartbeat
+F 474 38 o1 - 520:3 resetWatchSession
+F 474 38 b0 - 520:3 resetWatchSession
+F 38 44 b0 - 102:24 awaitLifetimeLock
+F 38 72 b0 - 156:39 
+F 38 45 b0 - 103:25 releaseVersionLock
+F 38 45 o0 - 103:25 releaseVersionLock
+F 174 6 o0 - 340:1 BUMa
+F 892 11 b0 - 94:33 
+F 38 22 b0 - 160:14 dispose
+F 38 22 o0 - 160:14 dispose
+F 38 46 b0 - 108:23 disposeContainer
+F 38 46 o0 - 108:23 disposeContainer
+F 491 2 b0 - 35:1 Znk
+F 491 4 b0 - 48:1 byq
+F 491 4 o0 - 48:1 byq
+F 491 5 o0 - 48:1 zeu
+F 491 6 b0 - 58:22 
+F 491 7 b0 - 59:22 
+F 491 8 b0 - 60:22 
+F 491 9 b0 - 61:22 
+F 491 10 b0 - 62:22 
+F 491 11 b0 - 63:22 
+F 491 11 o0 - 63:22 
+F 491 12 b0 - 70:22 
+F 491 13 b0 - 71:22 
+F 491 14 b0 - 77:22 
+F 369 34 b0 - 873:3 shutdown
+F 369 34 o0 - 873:3 shutdown
+F 369 33 o1 - 864:3 stopAccepting
+F 369 33 b0 - 864:3 stopAccepting
+F 491 15 b0 - 78:22 
+F 491 16 b0 - 79:22 
+F 491 17 b0 - 89:22 
+F 43 47 b0 - 501:3 close
+F 491 18 b0 - 90:22 
+F 892 2 b0 - 63:20 JGr
+F 38 24 b0 - 175:17 unrefStdin
+F 38 47 b0 - 113:11 exit
+F 38 65 b0 - 1443:22 
+F 457 55 b0 - 1362:3 killActiveProcessesSync
+F 433 11 b0 - 166:3 killActiveMpvProcessesSync
+F 190 1 b0 - 35:1 fwf
+F 547 10 b0 - 171:27 gsS
+F 547 6 b0 - 99:14 owx
+F 646 2 b0 - 6:13 

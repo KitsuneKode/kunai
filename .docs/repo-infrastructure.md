@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-22T20:07:30Z"
+lastReviewed: "2026-12-22T20:39:00Z"
 ---
 
 # Kunai — Repo Infrastructure
@@ -308,9 +308,17 @@ silently fetch another formatter version.
 
 **Compiled binaries** are trimmed (`trimFor`), and Linux ones keep only English
 ICU data (`trimOptionFor`). A target that matches the build machine is compiled
-ahead of time (`aotByDefault`); Bun cannot do that for another platform, so of
-the release binaries, which one Linux x64 runner builds, only `linux-x64` gets
-it. The other Linux and macOS targets carry JSC bytecode instead
+ahead of time (`aotByDefault`). Bun cannot do that for another platform, so
+`.github/workflows/native-binaries.yml` builds the `NATIVE_BUILD_TARGETS` on
+their own runners and `build-binaries --prebuilt` takes them from there; a
+missing one fails the release. AOT builds also leave out the parts of Bun that
+Kunai never calls (`UNUSED_BUN_FEATURES`): a call to one throws
+`ERR_FEATURE_REMOVED`, in release binaries only, so
+`removed-bun-features.test.ts` rejects such code. They lay startup code out by
+`apps/cli/scripts/startup.aot-order`; run `bun run build:startup-order` after a change to
+what a launch loads. On Linux x64 an AOT build starts in under half
+the time of a bytecode one, a quarter of a plain one, and uses less than half
+the memory. A Linux or macOS target compiled elsewhere carries JSC bytecode
 (`bytecodeByDefault` in `apps/cli/scripts/build-shared.ts`): measured on
 linux-x64, the shell mounts in ~220 ms instead of ~340 ms and `--help` runs in
 0.02–0.04 s instead of 0.10 s, for ~11 MiB more per binary. Windows and Android
@@ -319,7 +327,7 @@ stay plain because every published updater refuses a binary over 128 MiB
 windows-x64 at 124.6 MiB and android-x64 at 129.1 MiB. `KUNAI_COMPILE_BYTECODE=1`
 or `=0` overrides the default for A/B measurement. `build-binaries` enforces
 the per-target budgets in `COMPILED_BINARY_BUDGET_MIB_BY_TARGET` (measured
-size plus ~3.5 MiB, each under the 128 MiB ceiling); raising one needs a new
+size plus about 4 MiB, each under the 128 MiB ceiling); raising one needs a new
 measurement in that table's comment.
 
 The glibc Linux x64 build limits bytecode to two nested function levels.

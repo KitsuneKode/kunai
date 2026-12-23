@@ -280,7 +280,7 @@ describe("release build shared options", () => {
   test("enforces per-target compiled binary size budget and supports bytecode opt-in", () => {
     const linuxBudgetMib = compiledBinaryBudgetMib("linux-x64");
     const darwinBudgetMib = compiledBinaryBudgetMib("darwin-arm64");
-    expect(darwinBudgetMib).toBeLessThan(linuxBudgetMib);
+    expect(darwinBudgetMib).not.toBe(linuxBudgetMib);
     expect(compiledBinaryBudgetMib("unknown-target")).toBe(COMPILED_BINARY_BUDGET_MIB);
 
     const linuxBudgetBytes = linuxBudgetMib * 1024 * 1024;
@@ -288,6 +288,10 @@ describe("release build shared options", () => {
     expect(() => assertCompiledBinaryBudget("linux-x64", linuxBudgetBytes + 1)).toThrow(
       `budget ${linuxBudgetMib} MiB`,
     );
+    // Compiled on another machine it never ships, so only the general ceiling holds.
+    expect(() =>
+      assertCompiledBinaryBudget("linux-x64", linuxBudgetBytes + 1, { standIn: true }),
+    ).not.toThrow();
     const darwinBudgetBytes = darwinBudgetMib * 1024 * 1024;
     expect(() => assertCompiledBinaryBudget("darwin-arm64", darwinBudgetBytes + 1)).toThrow(
       `budget ${darwinBudgetMib} MiB`,
@@ -311,7 +315,7 @@ describe("release build shared options", () => {
     );
     expect(withAot.bytecode).toBeUndefined();
     expect(releaseCompileFlags(withAot).aot).toBe(true);
-    expect(releaseCompileFlags(withAot).trim).toEqual({ locales: ["en"] });
+    expect(releaseCompileFlags(withAot).trim).toEqual(trimOptionFor("bun-linux-x64", true));
     expect(releaseCompileFlags(withAot).functionSource).toBe(false);
 
     const withoutTrim = compileBinaryBuildOptions(
@@ -363,7 +367,7 @@ describe("AOT, trim, bytecode and size budgets per release target", () => {
         outfile: "/tmp/kunai",
       });
       expect(releaseCompileFlags(opts).aot).toBeUndefined();
-      expect(releaseCompileFlags(opts).trim).toEqual(trimOptionFor(hostTriple!));
+      expect(releaseCompileFlags(opts).trim).toEqual(trimOptionFor(hostTriple!, false));
     } finally {
       if (prev === undefined) delete process.env.KUNAI_COMPILE_AOT;
       else process.env.KUNAI_COMPILE_AOT = prev;
@@ -371,7 +375,7 @@ describe("AOT, trim, bytecode and size budgets per release target", () => {
   });
 
   test("only Linux builds drop the other languages' formatting data", () => {
-    const keepsEnglishOnly = (triple: string) => trimOptionFor(triple) !== true;
+    const keepsEnglishOnly = (triple: string) => trimOptionFor(triple, false) !== true;
     expect(keepsEnglishOnly("bun-linux-x64-baseline")).toBe(true);
     expect(keepsEnglishOnly("bun-linux-arm64-musl")).toBe(true);
     expect(keepsEnglishOnly("bun-linux-arm64-android")).toBe(false);

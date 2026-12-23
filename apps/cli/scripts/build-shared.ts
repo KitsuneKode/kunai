@@ -20,6 +20,9 @@ export type BunBuildMetafile = NonNullable<Awaited<ReturnType<typeof Bun.build>>
 export type BunBuildOptions = NonNullable<Parameters<typeof Bun.build>[0]>;
 
 export const CLI_ENTRY = "src/main.ts";
+export const WATCHDOG_WORKER_ENTRY = "src/infra/diagnostics/memory-watchdog-worker.ts";
+/** Written by `scripts/record-startup-order.ts`. */
+export const STARTUP_ORDER_FILE = "scripts/startup.aot-order";
 export const NPM_BUNDLE_OUT = "dist/kunai.js";
 /**
  * Plain Node ESM launcher source and its local compatibility output. The public
@@ -289,6 +292,19 @@ export function aotByDefault(
 }
 
 /**
+ * Release targets built on their own kind of runner so they get AOT too
+ * (`.github/workflows/native-binaries.yml`). `linux-x64` is the release
+ * runner itself. musl and Android have no such runner and stay cross-compiled.
+ */
+export const NATIVE_BUILD_TARGETS: readonly string[] = [
+  "linux-arm64",
+  "darwin-x64",
+  "darwin-arm64",
+  "windows-x64",
+  "windows-arm64",
+];
+
+/**
  * `KUNAI_COMPILE_AOT=1` forces AOT on, `=0` forces it off (falling back to
  * bytecode/plain + trim for A/B measurement or emergency rollback); anything
  * else uses {@link aotByDefault}.
@@ -352,16 +368,70 @@ function bytecodeFor(triple: string, explicit: boolean | undefined): boolean {
 }
 
 /**
+ * Parts of Bun that Kunai never calls. Naming them matters: `process` and
+ * emitters pass through Ink and React, so the compiler cannot prove that these
+ * are unused and keeps them, 17 MB on Linux x64. A call to one throws
+ * `ERR_FEATURE_REMOVED`. `interpreter` also means no `eval`, `new Function` or
+ * worker made from text.
+ */
+export const UNUSED_BUN_FEATURES: readonly string[] = [
+  "archive",
+  "bun-info",
+  "bundler",
+  "cookie",
+  "dialogs",
+  "diff",
+  "execve",
+  "ffi",
+  "fs-router",
+  "glob",
+  "html-rewriter",
+  "http2",
+  "http3",
+  "inspector",
+  "interpreter",
+  "json5",
+  "jsonc",
+  "jsonl",
+  "macros",
+  "markdown",
+  "native-addons",
+  "plugin",
+  "redis",
+  "reload",
+  "s3",
+  "secrets",
+  "semver",
+  "shadow-realm",
+  "shell",
+  "sql",
+  "temporal",
+  "terminal",
+  "toml",
+  "udp",
+  "url-pattern",
+  "webview",
+  "xml",
+  "yaml",
+];
+
+interface TrimOptions {
+  locales?: readonly string[];
+  remove?: readonly string[];
+}
+
+/**
  * What `--trim` keeps besides the code Kunai reaches.
  *
  * Bun on Linux formats with en-US whatever `LANG` says, so the other ICU
  * locales are dead weight there. macOS uses the system ICU, and a Windows build
  * without the user's locale exits at start, so both keep the default.
  */
-export function trimOptionFor(triple: string): true | { readonly locales: readonly string[] } {
-  return triple.startsWith("bun-linux-") && !triple.endsWith("-android")
-    ? { locales: ["en"] }
-    : true;
+export function trimOptionFor(triple: string, aot: boolean): TrimOptions | true {
+  const options: TrimOptions = {};
+  if (triple.startsWith("bun-linux-") && !triple.endsWith("-android")) options.locales = ["en"];
+  if (aot) options.remove = UNUSED_BUN_FEATURES;
+  return options.locales || options.remove ? options : true;
 }
 
 /** `compile` as this repo sends it: these are Bun 1.5 flags its types do not list yet. */
@@ -371,23 +441,34 @@ interface ReleaseCompileOptions {
   readonly autoloadBunfig: boolean;
   readonly autoloadDotenv: boolean;
   readonly aot?: boolean;
-  readonly trim?: true | { readonly locales: readonly string[] };
+  readonly trim?: TrimOptions | true;
   readonly functionSource?: boolean;
+  readonly aotOrder?: string;
+  readonly aotRecordOrder?: boolean;
 }
 
 /** Read the size and AOT flags back from options `compileBinaryBuildOptions` built. */
 export function releaseCompileFlags(
   options: BunBuildOptions,
-): Pick<ReleaseCompileOptions, "aot" | "trim" | "functionSource"> {
+): Pick<ReleaseCompileOptions, "aot" | "aotOrder" | "trim" | "functionSource"> {
   // SAFETY: only compileBinaryBuildOptions fills `compile` here, always as ReleaseCompileOptions.
-  return options.compile as Pick<ReleaseCompileOptions, "aot" | "trim" | "functionSource">;
+  return options.compile as Pick<
+    ReleaseCompileOptions,
+    "aot" | "aotOrder" | "trim" | "functionSource"
+  >;
 }
 
 /** Bun.build options for a single compiled binary target. */
 export function compileBinaryBuildOptions(
   root: string,
   target: { readonly triple: string; readonly outfile: string },
-  options: { readonly bytecode?: boolean; readonly aot?: boolean; readonly trim?: boolean } = {},
+  options: {
+    readonly bytecode?: boolean;
+    readonly aot?: boolean;
+    readonly trim?: boolean;
+    /** Build an executable that records its startup instead of one laid out by a recording. */
+    readonly recordStartup?: boolean;
+  } = {},
 ): BunBuildOptions {
   const aot = aotFor(target.triple, options.aot);
   const trim = trimFor(options.trim);
@@ -399,14 +480,19 @@ export function compileBinaryBuildOptions(
     autoloadBunfig: false,
     autoloadDotenv: false,
     aot: aot || undefined,
-    trim: trim ? trimOptionFor(target.triple) : undefined,
+    trim: trim ? trimOptionFor(target.triple, aot) : undefined,
     // Nothing in Kunai reads a function's source text, so AOT need not ship it.
     functionSource: aot ? false : undefined,
+    aotOrder: aot && !options.recordStartup ? join(root, STARTUP_ORDER_FILE) : undefined,
+    aotRecordOrder: options.recordStartup,
   };
   // SAFETY: target.triple is a validated ReleaseBinaryTarget triple; Bun's CompileTarget union is narrower than string.
   const base = {
     ...releaseBuildBaseOptions(root),
-    entrypoints: [join(root, CLI_ENTRY)],
+    // AOT finds the worker from `new Worker(…)`; the other builds need it named.
+    entrypoints: aot
+      ? [join(root, CLI_ENTRY)]
+      : [join(root, CLI_ENTRY), join(root, WATCHDOG_WORKER_ENTRY)],
     sourcemap: "none",
     minify: true,
     compile: compileOptions,
@@ -992,32 +1078,40 @@ export const COMPILED_BINARY_BUDGET_MIB = 120;
 
 /**
  * Per-target compiled binary ceilings (MiB), enforced by build-binaries.
- * Measured 2026-11-24 (Bun 1.4.4) plus ~3.5 MiB headroom, bytecode where
- * {@link bytecodeByDefault}: darwin-arm64 99.8, darwin-x64 108.3, linux-x64
- * 118.7, linux-arm64 118.8, linux-x64-musl 112.6, linux-arm64-musl 111.6;
- * plain: windows-x64 113.4, windows-arm64 99.0, android-arm64 112.6,
- * android-x64 117.8. Every value stays under the 128 MiB ceiling shipped
- * updaters enforce. Raising one is a deliberate edit with a new measurement.
+ * Measured 2026-12-23 (Bun 1.5.0, `build-binaries.yml`) plus about 4 MiB:
+ * built natively, darwin-arm64 57.1, darwin-x64 59.1, linux-x64 66.9,
+ * linux-arm64 68.3, windows-arm64 85.3, windows-x64 86.8; cross-compiled,
+ * linux-arm64-musl 83.2, linux-x64-musl 86.7, android-arm64 88.2,
+ * android-x64 94.4. Shipped updaters refuse anything over 128 MiB. Raising one
+ * is a deliberate edit with a new measurement.
  */
 export const COMPILED_BINARY_BUDGET_MIB_BY_TARGET = new Map([
-  ["darwin-arm64", 104],
-  ["darwin-x64", 112],
-  ["linux-arm64", 122],
-  ["linux-arm64-musl", 115],
-  ["linux-x64", 122],
-  ["linux-x64-musl", 116],
-  ["android-arm64", 116],
-  ["android-x64", 121],
-  ["windows-x64", 117],
-  ["windows-arm64", 103],
+  ["darwin-arm64", 61],
+  ["darwin-x64", 63],
+  ["linux-arm64", 72],
+  ["linux-arm64-musl", 87],
+  ["linux-x64", 71],
+  ["linux-x64-musl", 91],
+  ["android-arm64", 92],
+  ["android-x64", 98],
+  ["windows-x64", 91],
+  ["windows-arm64", 89],
 ]);
 
 export function compiledBinaryBudgetMib(targetId: string): number {
   return COMPILED_BINARY_BUDGET_MIB_BY_TARGET.get(targetId) ?? COMPILED_BINARY_BUDGET_MIB;
 }
 
-export function assertCompiledBinaryBudget(targetId: string, bytes: number): void {
-  const budgetMib = compiledBinaryBudgetMib(targetId);
+/**
+ * `standIn` is a target that releases build natively, compiled here from another
+ * machine. It never ships and is much larger, so only the general ceiling holds.
+ */
+export function assertCompiledBinaryBudget(
+  targetId: string,
+  bytes: number,
+  { standIn = false }: { readonly standIn?: boolean } = {},
+): void {
+  const budgetMib = standIn ? COMPILED_BINARY_BUDGET_MIB : compiledBinaryBudgetMib(targetId);
   const budgetBytes = budgetMib * 1024 * 1024;
   if (bytes <= budgetBytes) return;
   throw new Error(

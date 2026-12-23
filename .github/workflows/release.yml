@@ -23,6 +23,7 @@ on:
       - "bun.lock"
       - "turbo.json"
       - ".github/workflows/release.yml"
+      - ".github/workflows/native-binaries.yml"
       - ".release/**"
       - "scripts/release-changelog.ts"
       - "scripts/generate-release-notes.ts"
@@ -109,8 +110,16 @@ jobs:
   # ---------------------------------------------------------------------------
   # Manual dispatch: build + verify + preserve candidate artifacts (no publish).
   # ---------------------------------------------------------------------------
+  native-binaries:
+    name: Native binaries
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/native-binaries.yml
+
   candidate:
     name: Build release candidate
+    needs: native-binaries
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -191,8 +200,15 @@ jobs:
       - name: Release notes guard
         run: bun run release:notes:check 2>&1 | tee -a artifacts/gates/repository.log
 
+      - name: Download natively built binaries
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # actions/download-artifact@v8
+        with:
+          pattern: native-binary-*
+          path: .native-binaries
+          merge-multiple: true
+
       - name: Build all release binaries
-        run: bunx turbo run build:binaries --filter=@kitsunekode/kunai -- --jobs 2
+        run: bun run --cwd apps/cli build:binaries --jobs 2 --prebuilt "$GITHUB_WORKSPACE/.native-binaries"
 
       - name: Verify release binaries
         run: bash apps/cli/scripts/verify-release-binaries.sh 2>&1 | tee artifacts/gates/releaseAssets.log

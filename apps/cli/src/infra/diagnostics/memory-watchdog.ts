@@ -6,9 +6,8 @@
 // `SIGKILL`s the process if it crosses a cap (SIGKILL is uncatchable, so it works
 // regardless of event-loop state). Disable with KUNAI_NO_MEMORY_GUARD=1.
 //
-// The worker is created from an INLINE blob URL (not a separate file) so it is
-// always present in dev, the npm bundle, and `bun build --compile` binaries —
-// Bun's bundler does not emit `new Worker(new URL(...))` entries in this setup.
+// The worker is a file, not code in a string: code in a string would make every
+// compiled binary carry a JavaScript parser and interpreter (about 8 MB).
 
 const DEFAULT_CAP_MB = 3072;
 const REQUIRED_OVER_CAP_SAMPLES = 2;
@@ -53,56 +52,20 @@ export function shouldTerminateMemoryGuard(input: {
   return { terminate: false, nextOverCapSamples, reason: "over-cap" };
 }
 
-// Self-contained worker source (no backslashes → no template-escaping hazards;
-// the VmRSS parse mirrors parseVmRssKb above without a regex).
-const WATCHDOG_WORKER_SOURCE = `
-import { readFileSync } from "node:fs";
-const NL = String.fromCharCode(10);
-const cap = (() => { const r = Number.parseInt(process.env.KUNAI_MEM_CAP_MB ?? "", 10); return Number.isFinite(r) && r > 0 ? r : ${DEFAULT_CAP_MB}; })();
-const pid = process.pid;
-let overCapSamples = 0;
-function rssMb() {
-  try {
-    const txt = readFileSync("/proc/" + pid + "/status", "utf8");
-    for (const line of txt.split(NL)) {
-      if (line.startsWith("VmRSS:")) {
-        return Number.parseInt(line.replace("VmRSS:", "").trim(), 10) / 1024;
-      }
-    }
-  } catch (e) {}
-  return process.memoryUsage().rss / 1048576;
-}
-(async () => {
-  for (;;) {
-    await Bun.sleep(2000);
-    const mb = rssMb();
-    if (mb < cap) {
-      overCapSamples = 0;
-      continue;
-    }
-    overCapSamples += 1;
-    const emergency = mb >= cap * ${EMERGENCY_OVERSHOOT_MULTIPLIER};
-    if (emergency || overCapSamples >= ${REQUIRED_OVER_CAP_SAMPLES}) {
-      const reason = emergency ? "emergency overshoot" : "sustained over-cap memory";
-      process.stderr.write(NL + "[kunai] memory guard: RSS " + Math.round(mb) + "MB >= cap " + cap + "MB (" + reason + ") — terminating to protect your system. Set KUNAI_MEM_CAP_MB to adjust or KUNAI_NO_MEMORY_GUARD=1 to disable." + NL);
-      process.kill(pid, "SIGKILL");
-      return;
-    }
-  }
-})();
-`;
-
-/** Spawn the watchdog Worker (no-op if disabled or unsupported). */
-export function installMemoryWatchdog(): void {
+/**
+ * Start the watchdog thread (no-op when disabled). The caller builds the Worker,
+ * because the path must be written out next to the entrypoint for the compiler to
+ * find it.
+ */
+export function installMemoryWatchdog(createWorker: () => Worker): void {
   if (process.env.KUNAI_NO_MEMORY_GUARD === "1") return;
   try {
-    const url = URL.createObjectURL(
-      new Blob([WATCHDOG_WORKER_SOURCE], { type: "text/javascript" }),
-    );
-    const worker = new Worker(url);
+    const worker = createWorker();
+    // The local JavaScript bundle has no worker file; it runs without the guard.
+    worker.addEventListener("error", (event) => event.preventDefault());
     // Never let the watchdog keep the process alive on its own.
-    (worker as unknown as { unref?: () => void }).unref?.();
+    worker.unref();
   } catch {
-    // Workers / Blob URLs unavailable in this runtime — skip silently.
+    // No Worker support in this runtime.
   }
 }
