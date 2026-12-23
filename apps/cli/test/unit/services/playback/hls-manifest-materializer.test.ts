@@ -198,7 +198,11 @@ describe("hls manifest materializer", () => {
       "#EXT-X-STREAM-INF:BANDWIDTH=4000000,RESOLUTION=1920x1080",
       "1080.m3u8",
     ].join("\n");
-    const materialize = async (best: () => Response, stream: Partial<StreamInfo> = {}) => {
+    const materialize = async (
+      best: () => Response,
+      stream: Partial<StreamInfo> = {},
+      preference: { readonly quality?: string } = {},
+    ) => {
       const originalFetch = globalThis.fetch;
       // SAFETY: deliberately partial test stub — the test only exercises the members it defines.
       // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- fetch's branded preconnect member forces the unknown hop
@@ -207,11 +211,16 @@ describe("hls manifest materializer", () => {
           ? best()
           : new Response(master)) as unknown as typeof fetch;
       try {
-        const result = await materializeHlsManifestForPlayback({
-          ...createHlsStream(),
-          url: "https://cdn.example/ep1/master.m3u8",
-          ...stream,
-        });
+        const result = await materializeHlsManifestForPlayback(
+          {
+            ...createHlsStream(),
+            url: "https://cdn.example/ep1/master.m3u8",
+            ...stream,
+          },
+          undefined,
+          undefined,
+          preference,
+        );
         if (result) cleanup.push(result.cleanup);
         return result && (await readFile(result.stream.url, "utf8"));
       } finally {
@@ -236,6 +245,13 @@ describe("hls manifest materializer", () => {
       ],
     ])("keeps every quality when the best one is %s", async (_state, best) => {
       expect(await materialize(best)).toContain("https://cdn.example/ep1/720.m3u8");
+    });
+
+    test("a best quality that is dead never brings back one above the limit", async () => {
+      const dead = () => new Response("gone", { status: 404 });
+      const playlist = await materialize(dead, {}, { quality: "720p" });
+      expect(playlist).toContain("https://cdn.example/ep1/720.m3u8");
+      expect(playlist).not.toContain("1080");
     });
 
     test("trusts a source that says an address without .m3u8 is a playlist", async () => {

@@ -424,6 +424,8 @@ export interface HlsRelayHandle {
 }
 
 export type StartHlsRelayOptions = {
+  /** Drops the qualities this viewing may not use, so a retry at 1080p is not offered 4K again. */
+  readonly limitQuality?: (playlist: string) => string;
   readonly onStopped?: (reason: HlsRelayStopReason) => void;
   readonly onUpstreamError?: (info: {
     readonly status?: number;
@@ -510,8 +512,9 @@ export function startHlsRelay(
             return new Response(`upstream ${r.status}`, { status: r.status });
           }
           if (looksLikeHlsPlaylist(r.body)) {
+            const playlist = r.body.toString("utf-8");
             const rewritten = rewriteHlsPlaylistForRelay(
-              r.body.toString("utf-8"),
+              options.limitQuality?.(playlist) ?? playlist,
               r.effectiveUrl,
               relayOrigin,
             );

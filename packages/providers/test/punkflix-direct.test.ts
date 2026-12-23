@@ -73,6 +73,8 @@ describe("PunkFlix direct resolver", () => {
     expect(qualityFromPunkflixResolution("1920x804", undefined)).toBe("1080p");
     expect(qualityFromPunkflixResolution("1280x544", undefined)).toBe("720p");
     expect(qualityFromPunkflixResolution(undefined, 1080)).toBe("1080p");
+    // The original is 4K, but the playlist is what plays.
+    expect(qualityFromPunkflixResolution("3840x2160", 1080)).toBe("1080p");
   });
 
   test("resolves movie HLS with ISO audio and subtitle codes, passing image-labeled fMP4 segments", async () => {

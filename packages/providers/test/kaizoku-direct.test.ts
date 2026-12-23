@@ -57,11 +57,16 @@ function withProxiedSubtitles(answer: Answer): string {
 
 function site(
   answers: readonly Answer[],
-  options: { readonly deadHosts?: readonly string[] } = {},
+  options: {
+    readonly deadHosts?: readonly string[];
+    readonly signal?: AbortSignal;
+    readonly onRequest?: (count: number) => void;
+  } = {},
 ) {
   const requests: { readonly url: string; readonly body: unknown }[] = [];
   const context: ProviderRuntimeContext = {
     providerId: "kaizoku",
+    signal: options.signal,
     now: () => "2026-12-23T00:00:00.000Z",
     fetch: {
       runtime: "direct-http",
@@ -69,6 +74,8 @@ function site(
         const url = input instanceof Request ? input.url : String(input);
         if (url.includes("/resolve")) {
           requests.push({ url, body: JSON.parse(String(init?.body)) });
+          options.onRequest?.(requests.length);
+          options.signal?.throwIfAborted();
           return new Response(
             withProxiedSubtitles(answers[requests.length - 1] ?? fixture.exhausted),
             { headers: { "content-type": "application/json" } },
@@ -140,6 +147,19 @@ describe("Kaizoku", () => {
     expect(result.status).toBe("exhausted");
     expect(result.streams).toEqual([]);
     expect(requests).toHaveLength(3);
+  });
+
+  test("someone who leaves during the second server is not told nothing was found", async () => {
+    const leaving = new AbortController();
+    const { context } = site([fixture.first, fixture.second], {
+      deadHosts: ["first"],
+      signal: leaving.signal,
+      onRequest: (count) => {
+        if (count === 2) leaving.abort();
+      },
+    });
+    const result = await kaizokuProviderModule.resolve(INPUT, context);
+    expect(result.failures.map(({ code }) => code)).toEqual(["cancelled"]);
   });
 
   test("asks for the dub when that is what was wanted", async () => {

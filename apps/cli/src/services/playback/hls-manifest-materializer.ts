@@ -10,6 +10,7 @@ import {
   fetchGuardedStreamTarget,
   isHlsMasterPlaylist,
   isHlsPlaylistUrl,
+  limitHlsMasterQuality,
   quickStartHlsMaster,
   resolveHlsPlaylistUrl,
   shouldMaterializeHlsManifest,
@@ -115,7 +116,9 @@ export async function materializeHlsManifestForPlayback(
       onSkipped?.("fetch-failed", `manifest body exceeds ${MAX_MANIFEST_BYTES} bytes`);
       return null;
     }
-    manifestText = body;
+    // Kept through every fallback below: a dead or live best quality must not
+    // bring back one that is above what was asked for.
+    manifestText = limitHlsMasterQuality(body, preference?.quality);
   } catch (error: unknown) {
     // Connection reset / TLS rejection / timeout mid-body: the CDN likely
     // blocks Bun's fetch fingerprint the same way those CDNs block mpv. mpv
