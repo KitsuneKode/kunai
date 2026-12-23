@@ -137,7 +137,6 @@ test("Settings enable and an unrelated save preserve one install id on disk", as
       commandMode={false}
       onClose={() => undefined}
       onStatus={() => undefined}
-      onRedraw={() => undefined}
     />,
     { columns: 100, rows: 30 },
   );
@@ -206,7 +205,6 @@ test("closing Settings inside the save debounce still persists the pending chang
       commandMode={false}
       onClose={() => undefined}
       onStatus={() => undefined}
-      onRedraw={() => undefined}
     />,
     { columns: 100, rows: 30 },
   );
@@ -317,7 +315,6 @@ for (const withdrawalSource of ["same instance", "another instance"] as const) {
         commandMode={false}
         onClose={() => {}}
         onStatus={() => {}}
-        onRedraw={() => {}}
       />,
       { columns: 100, rows: 30 },
     );
@@ -365,7 +362,6 @@ test("mouse clicks focus analytics but never grant keystroke-gated consent", asy
       onStatus={(message) => {
         if (message) status.push(message);
       }}
-      onRedraw={() => {}}
     />,
     { columns: 100, rows: 30 },
   );
@@ -395,7 +391,6 @@ test("clicking the Enter hint under analytics changes nothing", async () => {
       initialSectionId="section:privacy"
       onClose={() => {}}
       onStatus={() => {}}
-      onRedraw={() => {}}
     />,
     { columns: 100, rows: 30 },
   );
@@ -422,7 +417,6 @@ test("mouse selects a settings choice before committing and respects palette own
       commandMode={commandMode}
       onClose={() => {}}
       onStatus={() => {}}
-      onRedraw={() => {}}
     />
   );
   const handle = renderWithPointer(node(false), { columns: 100, rows: 30 });
@@ -515,7 +509,6 @@ test.each(["separate", "batched"] as const)(
           closed += 1;
         }}
         onStatus={() => {}}
-        onRedraw={() => {}}
       />,
       { columns: 100, rows: 30 },
     );
@@ -578,7 +571,6 @@ test("mouse settings save failures retain visible feedback and diagnostics", asy
       commandMode={false}
       onClose={() => {}}
       onStatus={() => {}}
-      onRedraw={() => {}}
     />,
   );
   try {

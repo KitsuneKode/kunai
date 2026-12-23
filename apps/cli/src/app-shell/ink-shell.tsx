@@ -77,7 +77,12 @@ import {
   type SyncHealth,
 } from "./root-status-summary";
 import { TransientRowSlot } from "./shell-primitives";
-import { clearShellScreenArtifacts, setMountedFrameClear } from "./shell-screen-clear";
+import {
+  redrawScreen,
+  repaintFrame,
+  setMountedFrameClear,
+  useWholeFrame,
+} from "./shell-screen-clear";
 import { truncateLine } from "./shell-text";
 import { palette, statusColor } from "./shell-theme";
 import { sixelOverlayManager } from "./sixel-overlay";
@@ -89,7 +94,6 @@ import { getNextStreakMilestone } from "./streak-milestone";
 import { selectTransientRow } from "./transient-row";
 import { type ShellAction, type ShellStatusTone } from "./types";
 import { useSessionSelector } from "./use-session-selector";
-import { useTerminalResizeCleanup } from "./use-terminal-resize-cleanup";
 import { useShellDimensions } from "./use-viewport-policy";
 
 export { openPlaybackShell } from "./playback-mount-shell";
@@ -117,9 +121,6 @@ const ROOT_STATUS_DEBOUNCE_MS = 250;
 
 let rootShellInk: ReturnType<typeof render> | null = null;
 let rootShellExitPromise: Promise<unknown> | null = null;
-
-/** Hot-path terminal image cleanup; Ink's reconciler owns the frame repaint. */
-export const clearShellScreen = clearShellScreenArtifacts;
 
 export async function openPlaybackStreamSelectionPicker(
   container: Container,
@@ -311,12 +312,12 @@ export function AppRoot({ container }: { container: Container }) {
   // tracer flags every AppRoot render as an "idle render", so `--debug` exposes
   // background-timer-driven full-frame redraws while parked on /calendar.
   recordRender("ink-shell");
+  useWholeFrame();
   const { stateManager } = container;
   const state = useSessionState(stateManager);
   const rootOverlay = useSessionSelector(stateManager, getRootOwnedOverlay);
   const rootContent = useRootContentSession();
   const { cols: shellWidth, rows: shellHeight } = useShellDimensions();
-  useTerminalResizeCleanup();
   const [exiting, setExiting] = useState(false);
   const [downloadStatus, setDownloadStatus] = useState<string | null>(null);
   const [streak, setStreak] = useState<number | undefined>(undefined);
@@ -536,8 +537,7 @@ export function AppRoot({ container }: { container: Container }) {
   // Resize repaint is owned by Ink's reconciler in alternate-screen mode (its
   // own resize handler clears + relayouts on width decrease, and replaces the
   // buffer cleanly otherwise). A manual `\x1b[2J\x1b[H` here double-clears and
-  // forces a blank intermediate frame, so it is intentionally omitted — see the
-  // clearShellScreen doctrine above.
+  // forces a blank intermediate frame, so it is intentionally omitted.
   const latestPresenceProviderRef = useRef(container.config.presenceProvider);
   useLayoutEffect(() => {
     latestPresenceProviderRef.current = container.config.presenceProvider;
@@ -551,6 +551,7 @@ export function AppRoot({ container }: { container: Container }) {
   // letter name with key.ctrl=true, so we check both forms for safety.
   // The shutdown coordinator in main.ts owns cleanup.
   useInput((input, key) => {
+    if (key.ctrl && input === "l") redrawScreen();
     if ((input === "c" && key.ctrl) || input === "\x03") {
       stdinManager.cleanup();
       requestAppShutdown({ reason: "SIGINT", exitCode: 130 });
@@ -1183,7 +1184,6 @@ export function AppRoot({ container }: { container: Container }) {
             stateManager,
             rootOverlay,
             playbackRootInput,
-            clearShellScreen,
             offlineMode,
           }}
         />
@@ -1202,7 +1202,6 @@ export function launchSessionApp(container: Container) {
 
   stdinManager.enterShell();
   markInteractiveShellMounted();
-  clearShellScreen();
 
   // Mouse support: a stdin facade sits between the real TTY and Ink. It reads
   // stdin itself, takes mouse reports out before Ink's keypress parser can see
@@ -1228,16 +1227,12 @@ export function launchSessionApp(container: Container) {
     });
     if (!plain) stdinManager.hush(true);
     const dispatcher = mouseSession?.tracking ? mouseSession.dispatcher : null;
-    const root = () => (
+    const root = (
       <MouseDispatchProvider dispatcher={dispatcher}>
         <AppRoot container={container} />
       </MouseDispatchProvider>
     );
-    const repaintFrame = () => {
-      rootShellInk?.clear();
-      rootShellInk?.rerender(root());
-    };
-    rootShellInk = render(root(), {
+    rootShellInk = render(root, {
       exitOnCtrlC: false,
       alternateScreen,
       incrementalRendering,

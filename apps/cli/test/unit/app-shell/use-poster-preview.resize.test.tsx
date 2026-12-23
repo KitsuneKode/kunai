@@ -60,8 +60,8 @@ afterEach(() => {
   for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-describe("usePosterPreview resize cleanup", () => {
-  test("removes stale placements when the cell pixel size changes at a fixed grid", () => {
+describe("a poster while the window changes size", () => {
+  test("nothing is deleted, whether the cells or the window change", () => {
     paneTesting.runtime.detectImageCapability = kittyCapability;
     rendererTesting.runtime.detectImageCapability = kittyCapability;
     const writes: string[] = [];
@@ -73,33 +73,12 @@ describe("usePosterPreview resize cleanup", () => {
     try {
       act(() => setTerminalCellPixels({ width: 9, height: 22 }));
       expect(handle.lastFrame()).toContain("poster-cols=12");
-      expect(writes).toContain("\x1b_Ga=d,d=A;\x1b\\");
-    } finally {
-      handle.unmount();
-    }
-  });
-
-  test("clears terminal image placements immediately when poster dimensions change", () => {
-    paneTesting.runtime.detectImageCapability = kittyCapability;
-    rendererTesting.runtime.detectImageCapability = kittyCapability;
-    const writes: string[] = [];
-    outputSpy = spyOn(process.stdout, "write").mockImplementation((chunk) => {
-      writes.push(String(chunk));
-      return true;
-    });
-
-    const handle = render(<PosterResizeProbe />, { columns: 80, rows: 30 });
-    try {
-      expect(handle.lastFrame()).toContain("poster-cols=12");
-      writes.length = 0;
-
       act(() => {
         handle.stdout.columns = 120;
         handle.stdout.emit("resize");
       });
-
       expect(handle.lastFrame()).toContain("poster-cols=16");
-      expect(writes.join("")).toContain("\x1b_Ga=d,d=A;");
+      expect(writes.join("")).not.toContain("a=d");
     } finally {
       handle.unmount();
     }

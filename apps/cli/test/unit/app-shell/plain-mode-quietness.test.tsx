@@ -11,7 +11,6 @@ import {
   plainPlaceholder,
   plainTimerAllowed,
   setPlainModePreferenceSource,
-  shouldSuppressRedraw,
 } from "@/app-shell/plain-mode";
 import { fallbackCommandState } from "@/app-shell/shell-command-model";
 
@@ -44,8 +43,10 @@ const FUNCTIONAL_OR_MOTION_TIMERS: ReadonlyMap<string, string> = new Map([
   ["apps/cli/src/app-shell/pickers/list-shell.tsx", "confirm delay before submit"],
   ["apps/cli/src/app-shell/playback-mount-shell.tsx", "playback position poll"],
   ["apps/cli/src/app-shell/primitives/SakuraPetal.tsx", "petal frames gated by reduced motion"],
+  ["apps/cli/src/app-shell/shell-screen-clear.ts", "whole frame once a resize stops"],
   ["apps/cli/src/app-shell/sixel-overlay.ts", "flush a queued sixel paint"],
   ["apps/cli/src/app-shell/stats-shell.tsx", "takes a short note away again"],
+  ["apps/cli/src/app-shell/stage/stage-backdrop.tsx", "waits for a resize to stop"],
   ["apps/cli/src/app-shell/stage/player-missing.tsx", "looks for an installed player"],
   ["apps/cli/src/app-shell/use-poster-preview.ts", "poster fetch debounce"],
   ["apps/cli/src/app-shell/use-viewport-policy.ts", "debounce terminal resize"],
@@ -87,8 +88,6 @@ describe("plain quiet policy", () => {
     expect(plainTimerAllowed("decorative", true)).toBe(false);
     expect(plainTimerAllowed("decorative", false)).toBe(true);
     expect(plainTimerAllowed("functional", true)).toBe(true);
-    expect(shouldSuppressRedraw(true)).toBe(true);
-    expect(shouldSuppressRedraw(false)).toBe(false);
     expect(plainPlaceholder("Breaking Bad", true)).toBe("(empty, e.g. Breaking Bad)");
     expect(plainPlaceholder("Breaking Bad", false)).toBe("Breaking Bad");
   });

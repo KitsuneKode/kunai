@@ -131,7 +131,6 @@ function mount(
       initialSectionId={initialSectionId}
       onClose={() => {}}
       onStatus={onStatus}
-      onRedraw={() => {}}
     />,
     { columns: 100, rows: 30 },
   );

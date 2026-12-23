@@ -13,10 +13,11 @@ import { useContext, useEffect, useRef, useState, useSyncExternalStore } from "r
 import { companionMode } from "../companion-policy";
 import { reducedMotionEnabled } from "../motion-policy";
 import { MouseDispatchContext, type MouseDispatcher } from "../mouse/MouseRegions";
-import { allocKittyImageId, onTerminalImagesWiped } from "../poster-renderer";
+import { allocKittyImageId } from "../poster-renderer";
 import { playSound } from "../sound/sounds";
 import { supportsStageBackdrop } from "../stage/stage-backdrop";
 import { useStageState } from "../stage/stage-store";
+import { onPicturesLost } from "../terminal-pictures";
 import { useShellDimensions } from "../use-viewport-policy";
 import { letKannaRoam, type KannaRoamer } from "./roamer";
 import { kannaIsOut, sceneFor } from "./roaming";
@@ -84,7 +85,7 @@ function start(options: {
     remember: (memory) => writeKannaMemory(memory),
     petted: () => playSound("purr"),
   });
-  const undo = [kannaIsOut(roamer), onTerminalImagesWiped(roamer.wiped)];
+  const undo = [kannaIsOut(roamer), onPicturesLost(roamer.wiped)];
   if (dispatcher) {
     dispatcher.companion = roamer.mouse;
     undo.push(() => {

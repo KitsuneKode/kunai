@@ -13,6 +13,8 @@ export type ByteBudgetCacheOptions<K, V> = {
   readonly maxEntries: number;
   readonly maxBytes: number;
   readonly weight: (value: V) => number;
+  /** Never evicted to make room, even past the budget. */
+  readonly inUse?: (value: V) => boolean;
   readonly onEvict?: (key: K, value: V) => void;
 };
 
@@ -91,13 +93,13 @@ export class ByteBudgetLruCache<K, V> {
   }
 
   private evictUntilWithinBudget(protectedKey: K): void {
-    while (this.entries.size > this.options.maxEntries || this.totalBytes > this.options.maxBytes) {
-      const oldest = this.entries.keys().next();
-      if (oldest.done) break;
+    for (const [key, entry] of this.entries) {
+      if (this.entries.size <= this.options.maxEntries && this.totalBytes <= this.options.maxBytes)
+        return;
       // The just-inserted entry is never the thing we drop to make room for
       // itself; `set()` has already refused anything that cannot fit.
-      if (oldest.value === protectedKey && this.entries.size === 1) break;
-      this.delete(oldest.value);
+      if (key === protectedKey || this.options.inUse?.(entry.value)) continue;
+      this.delete(key);
     }
   }
 }

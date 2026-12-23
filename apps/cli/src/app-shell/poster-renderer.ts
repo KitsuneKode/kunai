@@ -11,13 +11,7 @@ import { pixelBudgetForCells } from "@/image/renderers/sixel";
 import { renderSixelFromImage } from "@/image/sixel";
 import { wrapTmuxPassthrough } from "@/image/tmux";
 
-import {
-  clearKittyPlacementRegistry,
-  registerKittyPlacement,
-  setKittyPlacementDeleteFn,
-  type KittyPlacementSlot,
-} from "./kitty-placement-registry";
-import type { PosterResult } from "./poster-types";
+import type { PictureSlot, PosterResult } from "./poster-types";
 
 type PosterRuntime = {
   detectImageCapability: typeof detectImageCapability;
@@ -61,40 +55,12 @@ export function allocKittyImageId(shared: boolean): number {
   return shared ? allocSharedKittyId() : allocId();
 }
 
-const wipeListeners = new Set<() => void>();
-
-/**
- * Hear about a global wipe. `d=A` frees every image in the terminal, including
- * ones the placement registry never knew about; an owner that keeps its own
- * ids has to forget them here or it will go on printing cells for a dead image.
- */
-export function onTerminalImagesWiped(listener: () => void): () => void {
-  wipeListeners.add(listener);
-  return () => {
-    wipeListeners.delete(listener);
-  };
-}
-
 export function deleteKittyImage(imageId: number): void {
   if (tmuxImages.delete(imageId)) {
     process.stdout.write(wrapTmuxPassthrough(`\x1b_Ga=d,d=I,i=${imageId},q=2;\x1b\\`));
     return;
   }
-  const capability = runtime.detectImageCapability();
-  if (capability.renderer !== "kitty-native" || capability.kittyPassthrough) return;
-  process.stdout.write(`\x1b_Ga=d,d=I,i=${imageId};\x1b\\`);
-}
-
-setKittyPlacementDeleteFn(deleteKittyImage);
-
-export function deleteAllTerminalImages(): void {
-  for (const imageId of tmuxImages) deleteKittyImage(imageId);
-  const capability = runtime.detectImageCapability();
-  if (capability.renderer === "kitty-native" && !capability.kittyPassthrough) {
-    process.stdout.write("\x1b_Ga=d,d=A;\x1b\\");
-  }
-  clearKittyPlacementRegistry();
-  for (const listener of wipeListeners) listener();
+  process.stdout.write(`\x1b_Ga=d,d=I,i=${imageId},q=2;\x1b\\`);
 }
 
 const DIACRITICS: readonly number[] = [
@@ -190,33 +156,13 @@ export type PosterRenderPlan = {
   readonly exactPixels?: boolean;
 };
 
-/**
- * A Kitty image that has been uploaded but has not claimed its slot yet.
- *
- * Upload and placement are deliberately separate: by the time an upload
- * finishes, the caller may have been superseded, and registering the slot inside
- * rendering would let a stale poster replace a live one. The caller commits only
- * after it has confirmed it is still current.
- */
-export type UncommittedKittyPoster = {
-  readonly kind: "kitty-upload";
-  readonly placeholder: string;
-  readonly rows: number;
-  readonly cols: number;
-  readonly imageId: number;
-};
-
-export type RenderedPosterCandidate =
-  | UncommittedKittyPoster
-  | Exclude<PosterResult, { readonly kind: "kitty" }>;
-
 export type PreparedRenderOptions = {
   readonly rows: number;
   readonly cols: number;
   readonly allowKitty?: boolean;
   readonly allowSixel?: boolean;
   readonly inkEmbedded?: boolean;
-  readonly placementSlot?: KittyPlacementSlot;
+  readonly placementSlot?: PictureSlot;
   readonly signal?: AbortSignal;
 };
 
@@ -288,15 +234,11 @@ const drawsQuarterBlocks = (): boolean =>
   process.env.TERM !== "linux" &&
   (process.platform !== "win32" || runtime.detectImageCapability().terminal !== "unknown");
 
-/**
- * Draw a prepared poster. Kitty returns an uncommitted upload; everything else
- * returns a finished result, having no terminal resource to release.
- */
 export async function renderPreparedPoster(
   poster: PreparedPoster,
   plan: PosterRenderPlan,
   options: PreparedRenderOptions,
-): Promise<RenderedPosterCandidate> {
+): Promise<PosterResult> {
   const { rows, cols, placementSlot, signal } = options;
   try {
     if (signal?.aborted) return { kind: "none" };
@@ -369,11 +311,7 @@ export async function renderPreparedPoster(
   }
 }
 
-function renderPreparedHalfBlock(
-  poster: PreparedPoster,
-  rows: number,
-  cols: number,
-): RenderedPosterCandidate {
+function renderPreparedHalfBlock(poster: PreparedPoster, rows: number, cols: number): PosterResult {
   const text = buildHalfBlockOutput(poster.image, {
     size: `${cols}x${rows}`,
     maxRows: rows,
@@ -386,9 +324,9 @@ function renderPreparedHalfBlock(
 
 async function uploadPreparedKitty(
   poster: PreparedPoster,
-  { rows, cols, signal }: PreparedRenderOptions,
+  { rows, cols }: PreparedRenderOptions,
   passthrough: PosterRenderPlan["kittyPassthrough"],
-): Promise<RenderedPosterCandidate> {
+): Promise<PosterResult> {
   if (poster.png.byteLength === 0) return { kind: "none" };
   const imageId = passthrough ? allocSharedKittyId() : allocId();
   // The prepared PNG *is* the payload: no deflate, no RGBA transport, no
@@ -405,48 +343,14 @@ async function uploadPreparedKitty(
     },
   );
   if (passthrough) tmuxImages.add(imageId);
-  if (signal?.aborted) {
-    // Upload finished after cancel — delete the orphan so it cannot clobber a
-    // winner. Direct deletion, not a registry release: it owns no slot yet.
-    deleteKittyImage(imageId);
-    return { kind: "none" };
-  }
   return {
-    kind: "kitty-upload",
+    kind: "kitty",
     placeholder: buildPlaceholder(imageId, rows, cols),
     rows,
     cols,
     imageId,
   };
 }
-
-/** Claim the slot for a confirmed-current upload, replacing any prior image. */
-export function commitKittyPlacementCandidate(
-  candidate: UncommittedKittyPoster,
-  placementSlot?: KittyPlacementSlot,
-): PosterResult {
-  if (placementSlot) registerKittyPlacement(placementSlot, candidate.imageId);
-  return {
-    kind: "kitty",
-    placeholder: candidate.placeholder,
-    rows: candidate.rows,
-    cols: candidate.cols,
-    imageId: candidate.imageId,
-  };
-}
-
-/**
- * Drop a stale or aborted upload.
- *
- * Direct deletion is load-bearing: an uncommitted id has no registry ownership,
- * so releasing it through the registry would disturb bookkeeping for whichever
- * image legitimately holds the slot.
- */
-export function deleteUncommittedKittyCandidate(candidate: UncommittedKittyPoster): void {
-  deleteKittyImage(candidate.imageId);
-}
-
-export type { KittyPlacementSlot };
 
 type PosterFallbackColor = "amber" | "teal" | "purple" | "pink";
 const POSTER_COLORS: readonly PosterFallbackColor[] = ["amber", "teal", "purple", "pink"];

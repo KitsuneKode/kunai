@@ -1,19 +1,23 @@
+import { detectImageCapability } from "@/image";
 import {
   getTerminalCellPixels,
   subscribeTerminalCellPixels,
   type CellPixels,
 } from "@/image/cell-size";
-import { startTransition, useEffect, useReducer, useRef, useSyncExternalStore } from "react";
-
 import {
-  fetchPoster,
-  isPosterCached,
-  releasePosterPlacement,
-  undisplayRenderedPosterImages,
-  type KittyPlacementSlot,
-} from "./image-pane";
+  startTransition,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useSyncExternalStore,
+} from "react";
+
+import { fetchPoster, isPosterCached } from "./image-pane";
 import { plainModeEnabled } from "./plain-mode";
-import type { PosterResult, PosterState } from "./poster-types";
+import { buildPlaceholder } from "./poster-renderer";
+import type { PictureSlot, PosterResult, PosterState } from "./poster-types";
+import { onPicturesLost, showPicture } from "./terminal-pictures";
 
 /**
  * How long an uncached poster may stay pending before a surface may show a
@@ -120,7 +124,7 @@ function posterRequestKey(
     readonly allowKitty: boolean;
     readonly allowSixel: boolean;
     readonly inkEmbedded: boolean;
-    readonly placementSlot: KittyPlacementSlot | undefined;
+    readonly placementSlot: PictureSlot | undefined;
     readonly cellPixels?: CellPixels | null;
     readonly fadeInto?: string;
   },
@@ -158,19 +162,20 @@ function visiblePosterPreviewState(
 }
 
 /**
- * Release this hook's Kitty placement without wiping sibling slots.
- * Falls back to global wipe only when no placementSlot is bound.
+ * The last picture, cut to a pane that has just become smaller, until the next
+ * one arrives. Every cell names its own part of the picture, so the terminal
+ * needs nothing new. Colour blocks cannot be cut, and would wrap.
  */
-function releaseOwnedPlacement(
-  placementSlot: KittyPlacementSlot | undefined,
-  preserveTerminalImages: boolean,
-): void {
-  if (preserveTerminalImages) return;
-  if (placementSlot) {
-    releasePosterPlacement(placementSlot);
-    return;
-  }
-  undisplayRenderedPosterImages();
+function posterWithin(poster: PosterResult, rows: number, cols: number): PosterResult {
+  if (poster.kind === "none" || (poster.rows <= rows && poster.cols <= cols)) return poster;
+  if (poster.kind !== "kitty") return poster.kind === "text" ? { kind: "none" } : poster;
+  const size = { rows: Math.min(rows, poster.rows), cols: Math.min(cols, poster.cols) };
+  if (size.rows <= 0 || size.cols <= 0) return { kind: "none" };
+  return {
+    ...poster,
+    ...size,
+    placeholder: buildPlaceholder(poster.imageId, size.rows, size.cols),
+  };
 }
 
 export function usePosterPreview(
@@ -184,7 +189,6 @@ export function usePosterPreview(
     allowKitty = true,
     allowSixel = true,
     inkEmbedded = false,
-    preserveTerminalImages = false,
     placementSlot,
     fadeInto,
   }: {
@@ -196,10 +200,8 @@ export function usePosterPreview(
     allowKitty?: boolean;
     allowSixel?: boolean;
     inkEmbedded?: boolean;
-    /** When true, never delete Kitty placements (text mini-tiles alongside a hero). */
-    preserveTerminalImages?: boolean;
-    /** Named Kitty slot — per-fetch cleanup deletes only this slot. */
-    placementSlot?: KittyPlacementSlot;
+    /** The place on screen, so an overlay swaps its picture instead of adding one. */
+    placementSlot?: PictureSlot;
     /** Fill the pane and fade its edges into this colour. */
     fadeInto?: string;
   },
@@ -207,11 +209,6 @@ export function usePosterPreview(
   const [state, dispatch] = useReducer(posterPreviewReducer, initialPosterPreviewState);
   const measuredCells = useSyncExternalStore(subscribeTerminalCellPixels, getTerminalCellPixels);
   const cellPixels = allowKitty && !inkEmbedded ? measuredCells : null;
-  const previousGeometry = useRef<{
-    readonly rows: number;
-    readonly cols: number;
-    readonly cellPixels: CellPixels | null;
-  } | null>(null);
   // Bounded delayed retries per requestKey: transient failures (busy machine
   // right after mpv teardown, a TMDB edge blip) used to leave the initials
   // fallback up forever after a single retry. Two attempts with backoff give
@@ -235,17 +232,12 @@ export function usePosterPreview(
     fadeInto,
   });
 
+  useEffect(() => onPicturesLost(bumpRetryToken), []);
+
   const plain = plainModeEnabled();
   const effectiveEnabled = enabled && !plain;
 
   useEffect(() => {
-    const geometryChanged =
-      previousGeometry.current !== null &&
-      (previousGeometry.current.rows !== rows ||
-        previousGeometry.current.cols !== cols ||
-        previousGeometry.current.cellPixels !== cellPixels);
-    previousGeometry.current = { rows, cols, cellPixels };
-
     let cancelled = false;
     const abort = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -253,27 +245,8 @@ export function usePosterPreview(
     let spinnerTimer: ReturnType<typeof setTimeout> | undefined;
 
     if (!url || !effectiveEnabled) {
-      releaseOwnedPlacement(placementSlot, preserveTerminalImages);
       dispatch({ type: "reset", posterState: url ? "unavailable" : "idle" });
     } else {
-      // Chafa / denied-Kitty paths must still drop a prior Kitty for this slot so
-      // a sibling (hero) can own the budget without a ghost rail image.
-      if (placementSlot && (inkEmbedded || !allowKitty) && !preserveTerminalImages) {
-        releasePosterPlacement(placementSlot);
-      }
-
-      // A Kitty placement is anchored to terminal cells. Keep the previous image while
-      // changing titles, but clear this slot immediately when its geometry becomes invalid.
-      // Geometry changes on a slotted preview only release this slot; unslotted previews
-      // still use a global wipe because placeholders may misalign everywhere after resize.
-      if (geometryChanged) {
-        if (placementSlot && !preserveTerminalImages) {
-          releasePosterPlacement(placementSlot);
-        } else if (!preserveTerminalImages && !placementSlot) {
-          undisplayRenderedPosterImages();
-        }
-      }
-
       const scheduleRetry = () => {
         const key = requestKey ?? url;
         if (retryBudget.current.key !== key) {
@@ -286,34 +259,34 @@ export function usePosterPreview(
           if (!cancelled) bumpRetryToken();
         }, POSTER_RETRY_DELAYS_MS[attempt]);
       };
+      const wanted = {
+        rows,
+        cols,
+        variant,
+        allowKitty,
+        allowSixel,
+        inkEmbedded,
+        placementSlot,
+        fadeInto,
+      };
+      const cached = isPosterCached(url, wanted);
+      const wait = cached && detectImageCapability().renderer === "kitty-native" ? 0 : debounceMs;
       // Defer both the "loading" commit and the fetch until the debounce fires.
       // Dispatching "loading" immediately on enable forced an extra Ink frame on
       // every selection change (rail previews) even when the
       // fetch was about to be cancelled by the next keystroke.
       timer = setTimeout(() => {
         if (cancelled) return;
-        // Do NOT global-wipe before fetch. Slot registration replaces the previous
-        // imageId for this slot; siblings keep their placements.
         dispatch({ type: "loading", sourceKey: requestKey ?? undefined });
-        const fetchOptions = {
-          rows,
-          cols,
-          variant,
-          allowKitty,
-          allowSixel,
-          inkEmbedded,
-          placementSlot,
-          fadeInto,
-        };
         // Arm the spinner only for a genuine cache miss. A cached poster paints on
         // the next frame, so spinning for it would flash on every revisit — the
         // exact "spinner on every navigation move" this policy exists to avoid.
-        if (!isPosterCached(url, fetchOptions)) {
+        if (!cached) {
           spinnerTimer = setTimeout(() => {
             if (!cancelled && !abort.signal.aborted) dispatch({ type: "spinner" });
           }, POSTER_SPINNER_DELAY_MS);
         }
-        fetchPoster(url, { ...fetchOptions, signal: abort.signal })
+        fetchPoster(url, { ...wanted, signal: abort.signal })
           .then((result) => {
             if (cancelled || abort.signal.aborted) return undefined;
             if (result.kind === "none") {
@@ -336,7 +309,7 @@ export function usePosterPreview(
           .finally(() => {
             if (spinnerTimer !== undefined) clearTimeout(spinnerTimer);
           });
-      }, debounceMs);
+      }, wait);
     }
 
     return () => {
@@ -345,22 +318,18 @@ export function usePosterPreview(
       if (timer !== undefined) clearTimeout(timer);
       if (retryTimer !== undefined) clearTimeout(retryTimer);
       if (spinnerTimer !== undefined) clearTimeout(spinnerTimer);
-      // Do not release the slot here — the incoming effect's fetch registers a
-      // replacement imageId (or the disable path releases explicitly).
     };
   }, [
     allowKitty,
     allowSixel,
-    cellPixels,
     cols,
     debounceMs,
     effectiveEnabled,
     fadeInto,
     inkEmbedded,
     placementSlot,
-    preserveTerminalImages,
     requestKey,
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- bumping retryToken is how a failed poster load is retried
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- bumping retryToken sends the poster again after a failure or Ctrl+L
     retryToken,
     rows,
     url,
@@ -368,8 +337,14 @@ export function usePosterPreview(
   ]);
 
   const visibleState = visiblePosterPreviewState(state, effectiveEnabled ? requestKey : null);
+  const poster = useMemo(
+    () => posterWithin(visibleState.poster, rows, cols),
+    [visibleState.poster, rows, cols],
+  );
+  const imageId = poster.kind === "kitty" ? poster.imageId : null;
+  useEffect(() => (imageId === null ? undefined : showPicture(imageId)), [imageId]);
   return {
-    poster: visibleState.poster,
+    poster,
     posterState: visibleState.posterState,
     spinner: visibleState.spinner,
   };

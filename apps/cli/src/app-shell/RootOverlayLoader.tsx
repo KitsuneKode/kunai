@@ -13,7 +13,6 @@ type RootOverlayLoaderProps = {
   readonly overlay: PanelOverlayState;
   readonly state: SessionState;
   readonly container: Container;
-  readonly onRedraw: () => void;
 };
 
 let loadedModule: RootOverlayModule | null = null;

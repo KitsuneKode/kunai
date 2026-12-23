@@ -41,8 +41,8 @@ import {
   allocKittyImageId,
   buildPlaceholder,
   kittyPlaceholderPassthrough,
-  onTerminalImagesWiped,
 } from "./poster-renderer";
+import { onPicturesLost } from "./terminal-pictures";
 
 export type KannaSprite = {
   readonly imageId: number;
@@ -194,7 +194,7 @@ function forgetSprites(): void {
   for (const listener of epochListeners) listener();
 }
 
-onTerminalImagesWiped(forgetSprites);
+onPicturesLost(forgetSprites);
 
 function hookExit(): void {
   if (exitHooked) return;

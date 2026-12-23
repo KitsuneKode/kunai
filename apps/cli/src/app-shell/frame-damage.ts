@@ -116,6 +116,7 @@ export function watchFrames(
     write: { value: write },
     on: { value: stdout.on.bind(stdout) },
     once: { value: stdout.once.bind(stdout) },
+    prependListener: { value: stdout.prependListener.bind(stdout) },
     addListener: { value: stdout.addListener.bind(stdout) },
     off: { value: stdout.off.bind(stdout) },
     removeListener: { value: stdout.removeListener.bind(stdout) },

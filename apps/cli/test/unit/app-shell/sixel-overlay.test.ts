@@ -184,6 +184,40 @@ describe("sixel overlay placement", () => {
     expect(removed).toBeGreaterThan(output.indexOf("place-8"));
   });
 
+  test("a kept picture moves without a gap and is never freed", async () => {
+    const writes: string[] = [];
+    overlayTesting.runtime.isWindows = () => false;
+    overlayTesting.runtime.write = (text) => {
+      writes.push(text);
+    };
+    const manager = new SixelOverlayManager();
+    const backdrop = (imageId: number, width: number) => ({
+      rect: { x: 0, y: 0, width, height: 24 },
+      sixel: `place-${imageId}-${width};`,
+      kitty: { imageId, transmission: "", kept: true },
+    });
+    manager.register("backdrop", backdrop(7, 80));
+    await nextTurn();
+    writes.length = 0;
+
+    manager.register("backdrop", backdrop(7, 60));
+    await nextTurn();
+    expect(writes.join("")).toContain("place-7-60;");
+    expect(writes.join("")).not.toContain("a=d");
+
+    manager.register("backdrop", backdrop(8, 60));
+    await nextTurn();
+    manager.unregister("backdrop");
+    await nextTurn();
+    manager.register("backdrop", backdrop(7, 60));
+    await nextTurn();
+    manager.discard();
+    const output = writes.join("");
+    expect(output.split("a=d,d=i,i=7")).toHaveLength(3);
+    expect(output).toContain("a=d,d=i,i=8");
+    expect(output).not.toContain("d=I");
+  });
+
   test("does not erase through the Ink frame that removed an overlay", async () => {
     const writes: string[] = [];
     overlayTesting.runtime.isWindows = () => false;

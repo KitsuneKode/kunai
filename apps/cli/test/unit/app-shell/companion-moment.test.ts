@@ -283,7 +283,7 @@ describe("single ownership", () => {
   });
 
   test("only one placement slot is declared for the companion", () => {
-    const slots = [...read("kitty-placement-registry.ts").matchAll(/\|\s*"(companion[a-z-]*)"/gu)];
+    const slots = [...read("poster-types.ts").matchAll(/\|\s*"(companion[a-z-]*)"/gu)];
     expect(slots.map((m) => m[1])).toEqual(["companion"]);
   });
 

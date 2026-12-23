@@ -47,7 +47,6 @@ function ReducerBackedRootHost({ stateManager }: { stateManager: SessionStateMan
         state={state}
         // SAFETY: deliberately partial test stub — the test only exercises the members it defines.
         container={{ stateManager } as never}
-        onRedraw={() => {}}
       />
     );
   }
@@ -67,7 +66,6 @@ function mountLoader(actions: unknown[]) {
           },
         } as never
       }
-      onRedraw={() => {}}
     />,
     { columns: 100, rows: 30 },
   );

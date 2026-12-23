@@ -10,7 +10,7 @@ import {
   kannaSpriteAvailable,
   releaseAllKannaSprites,
 } from "@/app-shell/kanna-sprite";
-import { deleteAllTerminalImages } from "@/app-shell/poster-renderer";
+import { resendPictures } from "@/app-shell/terminal-pictures";
 import { setTerminalCellPixels } from "@/image/cell-size";
 import { __testing as transportTesting, uploadKittyPayload } from "@/image/kitty-transport";
 
@@ -173,11 +173,9 @@ describe("lifetime", () => {
     const release = holdKannaSprites();
     const sprite = await acquireKannaSprite("go", kannaSlot(4), true);
     const before = kannaEpoch();
-    deleteAllTerminalImages();
+    resendPictures();
     expect(kannaEpoch()).toBe(before + 1);
     await ticks(2);
-    // Deleted by name as well: whether `d=A` reaches a virtual placement is the
-    // terminal's call, and deleting a dead id is free.
     expect(commands()).toContain(`a=d,d=I,i=${sprite?.imageId},q=2`);
     expect(__testing.sprites.size).toBe(0);
     release();
@@ -194,7 +192,7 @@ describe("lifetime", () => {
       write(text);
       if (!wiped && text.includes("a=a,") && text.includes("s=3")) {
         wiped = true;
-        deleteAllTerminalImages();
+        resendPictures();
       }
     };
     const sprite = await acquireKannaSprite("seek", kannaSlot(4), true);
@@ -216,7 +214,7 @@ describe("lifetime", () => {
       write(text);
       if (!queued && text.includes("a=a,") && text.includes("s=3")) {
         queued = true;
-        queueMicrotask(() => deleteAllTerminalImages());
+        queueMicrotask(() => resendPictures());
       }
     };
 

@@ -2,7 +2,7 @@ import { CELL_ASPECT } from "@/image/renderers/sixel";
 import { Text } from "ink";
 import React from "react";
 
-import type { KittyPlacementSlot } from "../kitty-placement-registry";
+import type { PictureSlot } from "../poster-types";
 import { sanitizeTerminalText } from "../shell-text";
 import { palette } from "../shell-theme";
 import { PosterOutput } from "../SixelPosterPane";
@@ -52,7 +52,7 @@ export function MiniPosterTile({
   readonly allowKitty?: boolean;
   /** Permit measured Sixel overlays when the terminal is sixel-capable. */
   readonly allowSixel?: boolean;
-  readonly placementSlot?: KittyPlacementSlot;
+  readonly placementSlot?: PictureSlot;
   /** Prefer square aspect (channel avatars): cols ≈ rows. */
   readonly square?: boolean;
 }) {
@@ -72,7 +72,6 @@ export function MiniPosterTile({
     inkEmbedded: !useGraphics,
     allowKitty: useGraphics,
     allowSixel: useGraphics && allowSixel,
-    preserveTerminalImages: !useGraphics,
     placementSlot: useGraphics ? placementSlot : undefined,
     debounceMs,
   });

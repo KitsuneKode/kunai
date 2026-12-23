@@ -1,15 +1,8 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 
 import {
-  clearKittyPlacementRegistry,
-  getKittyPlacement,
-  releaseKittySlot,
-} from "@/app-shell/kitty-placement-registry";
-import {
   __testing as rendererTesting,
-  commitKittyPlacementCandidate,
-  deleteAllTerminalImages,
-  deleteUncommittedKittyCandidate,
+  deleteKittyImage,
   fittedCellBox,
   hashTitleToColor,
   renderPreparedPoster,
@@ -130,7 +123,6 @@ afterEach(() => {
   }
   probeTesting.reset();
   setTerminalCellPixels(null);
-  clearKittyPlacementRegistry();
 });
 
 describe("resolvePosterRenderPlan", () => {
@@ -148,34 +140,24 @@ describe("resolvePosterRenderPlan", () => {
     expect(resolvePosterRenderPlan(size)?.bounds).toEqual({ maxWidthPx: 14, maxHeightPx: 12 });
   });
 
-  test("cleans up tmux placements by id, leaving images from other panes alone", async () => {
+  test("in tmux a picture is wrapped for the outer terminal and deleted by id", async () => {
     rendererTesting.runtime.detectImageCapability = () => ({
       ...capability("kitty-native"),
       kittyPassthrough: "tmux",
     });
-    const image = await prepared();
+    const size = { rows: 2, cols: 3 };
     const { writes } = captureStdout();
-    const plan = resolvePosterRenderPlan({ rows: 2, cols: 3 });
-    expect(plan).toBeDefined();
-    if (!plan) return;
-    const first = await renderPreparedPoster(image, plan, { rows: 2, cols: 3 });
-    const second = await renderPreparedPoster(image, plan, { rows: 2, cols: 3 });
-    if (first.kind !== "kitty-upload" || second.kind !== "kitty-upload") {
-      throw new Error("expected two Kitty uploads");
-    }
-    commitKittyPlacementCandidate(first, "stage-art");
-    commitKittyPlacementCandidate(second, "overlay-picker");
-    expect(first.placeholder).toContain("\u{10EEEE}");
+    const plan = resolvePosterRenderPlan(size);
+    if (!plan) throw new Error("expected a render plan");
+    const poster = await renderPreparedPoster(await prepared(), plan, size);
+    if (poster.kind !== "kitty") throw new Error("expected a Kitty picture");
+    expect(poster.placeholder).toContain("\u{10EEEE}");
     writes.length = 0;
 
-    releaseKittySlot("stage-art");
-    expect(getKittyPlacement("overlay-picker")).toBe(second.imageId);
-    deleteAllTerminalImages();
+    deleteKittyImage(poster.imageId);
     expect(writes).toEqual([
-      `\x1bPtmux;\x1b\x1b_Ga=d,d=I,i=${first.imageId},q=2;\x1b\x1b\\\x1b\\`,
-      `\x1bPtmux;\x1b\x1b_Ga=d,d=I,i=${second.imageId},q=2;\x1b\x1b\\\x1b\\`,
+      `\x1bPtmux;\x1b\x1b_Ga=d,d=I,i=${poster.imageId},q=2;\x1b\x1b\\\x1b\\`,
     ]);
-    expect(getKittyPlacement("overlay-picker")).toBeUndefined();
   });
 
   test("routes a kitty terminal to kitty with a pixel budget", () => {
@@ -277,7 +259,7 @@ describe("renderPreparedPoster", () => {
       cols: 8,
     });
 
-    expect(candidate.kind).toBe("kitty-upload");
+    expect(candidate.kind).toBe("kitty");
     const escapes = writes.join("");
     expect(escapes).toContain("f=100"); // PNG, not RGBA
     expect(escapes).not.toContain("f=32");
@@ -297,58 +279,11 @@ describe("renderPreparedPoster", () => {
       cols: 8,
     });
 
-    expect(candidate.kind).toBe("kitty-upload");
+    expect(candidate.kind).toBe("kitty");
     expect(writes.join("")).toContain("f=100");
   });
 
-  test("an upload claims no placement slot until it is committed", async () => {
-    forceDirectTransport();
-    rendererTesting.runtime.detectImageCapability = () => capability("kitty-native");
-    captureStdout();
-
-    const candidate = await renderPreparedPoster(await prepared(), planFor("kitty-native"), {
-      rows: 4,
-      cols: 8,
-      placementSlot: "stage-art",
-    });
-
-    // Registering inside rendering is what let a superseded upload replace a
-    // live placement, so the slot must still be empty here.
-    expect(getKittyPlacement("stage-art")).toBeUndefined();
-
-    if (candidate.kind === "kitty-upload") {
-      commitKittyPlacementCandidate(candidate, "stage-art");
-      expect(getKittyPlacement("stage-art")).toBe(candidate.imageId);
-    }
-  });
-
-  test("a superseded upload can be dropped without disturbing the live slot", async () => {
-    forceDirectTransport();
-    rendererTesting.runtime.detectImageCapability = () => capability("kitty-native");
-    captureStdout();
-
-    const live = await renderPreparedPoster(await prepared(), planFor("kitty-native"), {
-      rows: 4,
-      cols: 8,
-      placementSlot: "stage-art",
-    });
-    if (live.kind !== "kitty-upload") throw new Error("expected an upload");
-    commitKittyPlacementCandidate(live, "stage-art");
-
-    const superseded = await renderPreparedPoster(await prepared(), planFor("kitty-native"), {
-      rows: 4,
-      cols: 8,
-      placementSlot: "stage-art",
-    });
-    if (superseded.kind !== "kitty-upload") throw new Error("expected an upload");
-    deleteUncommittedKittyCandidate(superseded);
-
-    // The uncommitted id owns no slot, so dropping it must leave the committed
-    // one in place rather than releasing the registry entry.
-    expect(getKittyPlacement("stage-art")).toBe(live.imageId);
-  });
-
-  test("an aborted upload is discarded rather than returned", async () => {
+  test("nothing is sent for a page that has already gone", async () => {
     forceDirectTransport();
     rendererTesting.runtime.detectImageCapability = () => capability("kitty-native");
     captureStdout();
