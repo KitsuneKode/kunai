@@ -3,6 +3,7 @@ import { RelatedDocLinks } from "@/components/docs/related-doc-links";
 import { docColor } from "@/lib/doc-color";
 import { navGroupForHref } from "@/lib/doc-page-nav";
 import { docsEditUrl } from "@/lib/docs-github";
+import { markdownPath } from "@/lib/guide-markdown";
 import {
   breadcrumbListJsonLd,
   faqPageJsonLd,
@@ -29,6 +30,12 @@ type PageProps = {
   readonly params: Promise<{ readonly slug?: string[] }>;
 };
 
+/** Kanna, printed in the color of the page, on the two pages people start from. */
+const HUB_PRINTS = new Map([
+  ["/docs", "reading"],
+  ["/docs/users", "reading"],
+]);
+
 export const dynamic = "force-static";
 export const dynamicParams = false;
 
@@ -40,7 +47,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const page = source.getPage((await params).slug);
   if (!page) notFound();
 
-  return buildPageMetadata({
+  const metadata = buildPageMetadata({
     title: page.data.searchTitle ?? page.data.title,
     absoluteTitle: page.data.searchTitle !== undefined,
     description: page.data.description ?? "",
@@ -50,6 +57,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     // of "CLI reference" no longer unfurl identically.
     socialImageUrl: docsOgImagePath(page.url),
   });
+  return {
+    ...metadata,
+    alternates: { ...metadata.alternates, types: { "text/markdown": markdownPath(page.url) } },
+  };
 }
 
 function readLastModified(pageData: { readonly lastModified?: Date }): Date | undefined {
@@ -66,6 +77,7 @@ export default async function Page({ params }: PageProps) {
   const editUrl = docsEditUrl(page.path);
   const lastModified = readLastModified(page.data);
   const isIndexHub = page.path === "index.mdx" || page.path.endsWith("/index.mdx");
+  const print = HUB_PRINTS.get(page.url);
   const pageStatus = page.data.status;
   const navGroup = navGroupForHref(page.url);
   const articleJsonLd = techArticleJsonLd({
@@ -113,11 +125,16 @@ export default async function Page({ params }: PageProps) {
         <header className="guide-head" data-kind={docColor(page.url, navGroup ?? "overview")}>
           <h1>{page.data.title}</h1>
           <p>{page.data.description}</p>
+          {print ? (
+            <img src={`/brand/kanna/prints/${print}.avif`} width={1000} height={800} alt="" />
+          ) : null}
         </header>
         <div className="not-prose flex items-center justify-between gap-4">
           <DocsStatusBadge status={pageStatus} />
           <div className="ml-auto">
-            <ViewOptionsPopover githubUrl={editUrl} markdownUrl={`${page.url}.md`} />
+            <ViewOptionsPopover githubUrl={editUrl} markdownUrl={markdownPath(page.url)}>
+              Page options
+            </ViewOptionsPopover>
           </div>
         </div>
         <DocsBody>
@@ -131,7 +148,7 @@ export default async function Page({ params }: PageProps) {
               href="/feedback"
               className="text-fd-muted-foreground hover:text-fd-foreground text-sm transition-colors"
             >
-              Report an issue or give feedback
+              Send feedback
             </Link>
             {lastModified ? <PageLastUpdate date={lastModified} /> : null}
           </div>
