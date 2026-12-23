@@ -20,6 +20,24 @@ export type NotificationSignal =
       readonly catalogSource?: string;
       readonly availableAt: string;
       readonly streamUrl?: string;
+      /** The first of several that came out together. */
+      readonly firstNewEpisode?: number;
+    }
+  | {
+      readonly type: "new-season";
+      readonly titleId: string;
+      readonly mediaKind: string;
+      readonly title: string;
+      /** Absent when the catalog lists the next season as a title of its own. */
+      readonly season?: number;
+      readonly episode?: undefined;
+      readonly absoluteEpisode?: undefined;
+      readonly contentType?: ContentType;
+      readonly sourceId?: string;
+      readonly externalIds?: ProviderExternalIds;
+      readonly providerId: string;
+      /** The title it follows on from. Muting that one silences this too. */
+      readonly followsTitleId?: string;
     }
   | {
       readonly type: "download-complete";
@@ -130,8 +148,21 @@ export function noticeKey(
 }
 
 type TitleSignal = Extract<NotificationSignal, { readonly titleId: string }>;
+type NewEpisodeSignal = Extract<NotificationSignal, { readonly type: "new-playable-episode" }>;
 
-function mediaItemOf(signal: TitleSignal, providerIds: readonly string[]): MediaItemIdentity {
+/** "S2 E4 is out", "S2 E3 and E4 are out", "S2 E3 to E8 are out". */
+function newEpisodesText(signal: NewEpisodeSignal): string {
+  const last = signal.episode ?? signal.absoluteEpisode;
+  const first = signal.firstNewEpisode ?? last;
+  if (last === undefined || first === undefined) return "A new episode is out";
+  if (first >= last) return `${noticePart(signal)} is out`;
+  const from = noticePart({ season: signal.season, episode: first });
+  return `${from} ${last - first === 1 ? "and" : "to"} E${last} are out`;
+}
+
+type NoticeItem = Omit<TitleSignal, "type" | keyof EpisodeNumbers> & EpisodeNumbers;
+
+function mediaItemOf(signal: NoticeItem, providerIds: readonly string[]): MediaItemIdentity {
   return {
     mediaKind: normalizeMediaKind(signal.mediaKind),
     contentType: signal.contentType,
@@ -167,8 +198,23 @@ function deriveNotice(
         dedupKey: noticeKey(signal.type, signal.titleId, signal),
         kind: "new-episode",
         title: signal.title,
-        body: `${noticePart(signal) || "A new episode"} is out`,
+        body: newEpisodesText(signal),
+        // The newest one: the notice stands until that is watched.
         item: mediaItemOf(signal, [signal.providerId]),
+      };
+    case "new-season":
+      if (input.flags?.newEpisodeProjection === false) return null;
+      if (input.mutedTitleIds.has(signal.titleId)) return null;
+      if (signal.followsTitleId && input.mutedTitleIds.has(signal.followsTitleId)) return null;
+      return {
+        dedupKey: `new-season:${signal.titleId}:${signal.season ?? "-"}`,
+        kind: "new-episode",
+        title: signal.title,
+        body: signal.season ? `Season ${signal.season} is out` : "The next season is out",
+        item: mediaItemOf(
+          signal.season ? { ...signal, episode: 1 } : { ...signal, absoluteEpisode: 1 },
+          [signal.providerId],
+        ),
       };
     case "download-complete":
       return {

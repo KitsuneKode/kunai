@@ -20,7 +20,6 @@ test("a settings save failure is visible and recorded without enabling analytics
       initialSectionId="subheading:advanced"
       onClose={() => {}}
       onStatus={() => {}}
-      onRedraw={() => {}}
     />,
     { columns: 100, rows: 30 },
   );

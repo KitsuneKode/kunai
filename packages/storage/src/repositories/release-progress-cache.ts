@@ -346,19 +346,9 @@ function mapReleaseProgressRow(row: ReleaseProgressRow): ReleaseProgressProjecti
 function parseNewSeason(value: string | null): ReleaseNewSeason | undefined {
   if (!value) return undefined;
   try {
-    const parsed = JSON.parse(value) as Partial<ReleaseNewSeason>;
-    const out: ReleaseNewSeason = {
-      ...(typeof parsed.mediaId === "number" ? { mediaId: parsed.mediaId } : {}),
-      ...(typeof parsed.season === "number" ? { season: parsed.season } : {}),
-      ...(typeof parsed.latestAiredEpisode === "number"
-        ? { latestAiredEpisode: parsed.latestAiredEpisode }
-        : {}),
-      ...(typeof parsed.nextAiringEpisode === "number"
-        ? { nextAiringEpisode: parsed.nextAiringEpisode }
-        : {}),
-      ...(typeof parsed.nextAiringAt === "string" ? { nextAiringAt: parsed.nextAiringAt } : {}),
-    };
-    return Object.keys(out).length > 0 ? out : undefined;
+    // SAFETY: this column is only ever written from a ReleaseNewSeason.
+    const parsed = JSON.parse(value) as ReleaseNewSeason | null;
+    return parsed && Object.keys(parsed).length > 0 ? parsed : undefined;
   } catch {
     return undefined;
   }

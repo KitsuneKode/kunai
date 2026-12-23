@@ -126,12 +126,10 @@ export function RootOverlayShell({
   overlay,
   state,
   container,
-  onRedraw,
 }: {
   overlay: PanelOverlayState;
   state: SessionState;
   container: Container;
-  onRedraw: () => void;
 }) {
   const { cols, rows } = useShellDimensions();
   const overlayInitialIndex = getRootOverlayInitialIndex(overlay);
@@ -220,7 +218,6 @@ export function RootOverlayShell({
       setFilterQuery(nextValue);
       setSelectedIndex(0);
     },
-    onRedraw,
   });
   const [overlayStatus, setOverlayStatusState] = useState<string | null>(null);
   // Status lines can embed provider/history titles — sanitize at entry so every
@@ -672,7 +669,6 @@ export function RootOverlayShell({
         initialSectionId={overlay.initialSectionId}
         onClose={() => container.stateManager.dispatch({ type: "CLOSE_TOP_OVERLAY" })}
         onStatus={setOverlayStatus}
-        onRedraw={onRedraw}
       />,
     );
   }

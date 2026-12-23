@@ -28,7 +28,6 @@ export type RootContentRendererContext = {
   readonly stateManager: SessionStateManager;
   readonly rootOverlay: RootOwnedOverlay | null;
   readonly playbackRootInput: PlaybackRootContentInput;
-  readonly clearShellScreen: () => void;
   readonly offlineMode: OfflineMode;
 };
 
@@ -57,7 +56,7 @@ export function RetainedRootContentLayer({
 
 export function renderRootOverlayContent(
   overlay: RootOwnedOverlay,
-  ctx: Pick<RootContentRendererContext, "container" | "state" | "clearShellScreen">,
+  ctx: Pick<RootContentRendererContext, "container" | "state">,
 ): React.ReactElement {
   if (isListOverlay(overlay)) {
     return (
@@ -75,7 +74,6 @@ export function renderRootOverlayContent(
       overlay={overlay}
       state={ctx.state}
       container={ctx.container}
-      onRedraw={ctx.clearShellScreen}
     />
   );
 }

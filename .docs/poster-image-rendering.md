@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-23T13:14:11Z"
+lastReviewed: "2026-12-23T13:42:49Z"
 ---
 
 # Poster and terminal image output
@@ -11,14 +11,14 @@ Use this doc when changing terminal poster previews, capability detection, the s
 
 ## Code map
 
-| Area                                                 | Role                                                                                                                                                                                                                                                                                                                        |
-| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/cli/src/image/`                                | Shared subsystem: capability detection (`detectImageCapability()`), the `Bun.Image` preparation seam (`native-image.ts`), and the PNG bridge (`decode.ts`). The old `convert.ts` ImageMagick path and the runtime `jpeg-js` decoder were removed. Ink shell renders from prepared posters in `app-shell/poster-renderer.ts` |
-| `apps/cli/src/app-shell/poster-renderer.ts`          | App-shell rendering: plans one renderer, then draws a `PreparedPoster` — Kitty graphics, iTerm2 inline images, measured Sixel overlays, or half-block text; returns `PosterResult` (`kitty`, `sixel`, `text`, or `none`)                                                                                                    |
-| `apps/cli/src/app-shell/kitty-placement-registry.ts` | Named Kitty slots (`stage-art`, `browse-preview`, `home-poster-0` to `7`, `postplay-discovery-0` to `2`, `overlay-picker`, `companion`); per-slot delete so siblings coexist                                                                                                                                                |
-| `apps/cli/src/app-shell/image-pane.ts`               | Fetches TMDB/remote bytes or local thumbnail bytes, calls `renderPoster`, LRU cache keyed by URL/path + dimensions + **renderer id** (+ named placement slot for Kitty/Sixel)                                                                                                                                               |
-| `apps/cli/src/app-shell/poster-source-cache.ts`      | Resolves TMDB poster paths, absolute remote URLs, and local `file://` / absolute thumbnail paths without confusing local files for TMDB paths                                                                                                                                                                               |
-| `apps/cli/src/ui.ts`                                 | `checkDeps()` snapshot: `image` capability plus playback tools; posters contribute no dependency                                                                                                                                                                                                                            |
+| Area                                            | Role                                                                                                                                                                                                                                                                                                                        |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/cli/src/image/`                           | Shared subsystem: capability detection (`detectImageCapability()`), the `Bun.Image` preparation seam (`native-image.ts`), and the PNG bridge (`decode.ts`). The old `convert.ts` ImageMagick path and the runtime `jpeg-js` decoder were removed. Ink shell renders from prepared posters in `app-shell/poster-renderer.ts` |
+| `apps/cli/src/app-shell/poster-renderer.ts`     | App-shell rendering: plans one renderer, then draws a `PreparedPoster` — Kitty graphics, iTerm2 inline images, measured Sixel overlays, or half-block text; returns `PosterResult` (`kitty`, `sixel`, `text`, or `none`)                                                                                                    |
+| `apps/cli/src/app-shell/terminal-pictures.ts`   | What Kitty and Ghostty hold for us: one upload per picture and size, freed by id when newer ones need the room (24 MB, 96 pictures) and on exit. What is on screen is never freed                                                                                                                                           |
+| `apps/cli/src/app-shell/image-pane.ts`          | Fetches TMDB/remote bytes or local thumbnail bytes and draws them. Kitty pictures go to `terminal-pictures`; Sixel, inline and block drawings stay in an 8 MB cache keyed by URL/path, dimensions, **renderer id** and, for Sixel and inline, the slot                                                                      |
+| `apps/cli/src/app-shell/poster-source-cache.ts` | Resolves TMDB poster paths, absolute remote URLs, and local `file://` / absolute thumbnail paths without confusing local files for TMDB paths                                                                                                                                                                               |
+| `apps/cli/src/ui.ts`                            | `checkDeps()` snapshot: `image` capability plus playback tools; posters contribute no dependency                                                                                                                                                                                                                            |
 
 Use `@/image` or `apps/cli/src/image/index.ts` (the old `apps/cli/src/image.ts` file was removed).
 
@@ -92,8 +92,8 @@ instead of sitting in a slot. `KannaRoam` is mounted once, at the root, and
   `a=p` with a source rectangle and `z=-1`: above painted cells, below letters.
   Sitting and sleeping are terminal animations, so they write nothing.
 - **She yields to typing.** A key puts her next step off by 60 ms.
-- `poster-renderer` tells her when every image was wiped. Exit, unmount and a
-  resize delete what she sent.
+- `terminal-pictures` tells her when Ctrl+L has freed everything. Exit and unmount
+  delete what she sent.
 
 Tmux, SSH, a small window and the terminals below keep the sprite in its slot.
 
@@ -145,8 +145,7 @@ image id and two uploaders writing in each other's gaps splice their images.
 
 **Lifetime.** One upload per pose and pixel size, shared by every surface
 showing her. When the last surface lets go every id is deleted (`a=d,d=I`); the
-same happens on a global wipe (`onTerminalImagesWiped`, since `d=A` kills ids
-the placement registry never knew) and on process exit. Image ids come from the
+same happens on Ctrl+L (`onPicturesLost`) and on process exit. Image ids come from the
 poster renderer's counter (`allocKittyImageId`) — ids are a terminal-wide
 namespace.
 
@@ -220,12 +219,31 @@ offline artwork caching, failed artwork fetch/decode, missing terminal graphics 
 terminal must degrade to text without blocking playback or marking the download failed. Kunai does
 not require or spawn `ffmpeg` for normal playback or offline artwork.
 
-## Multi-image Kitty (Ink)
+## Pictures Kitty and Ghostty hold
 
-- Each `usePosterPreview` / `fetchPoster` call that owns Kitty graphics should pass a `placementSlot`.
-- Slot cleanup deletes **only that image id** (`d=I`). Outside tmux, surface exit or terminal resize (unslotted) can use the global wipe (`d=A`). Inside tmux, these paths delete Kunai's image ids individually because other panes share the outer terminal.
-- Post-play shows wide artwork (behind or beside the text) and up to **3** discovery posters.
-- Unsupported or invalid image bytes degrade to the visible text-only state instead of invoking a fallback process.
+An upload is the expensive part, and the terminal keeps it for as long as we like. So a
+picture goes up once, and closing a page, scrolling or resizing only stops showing it.
+
+- **Never delete all.** `a=d,d=A` skips virtual placements, which is every poster. It looks
+  like a cleanup and leaks each one until the terminal hits its own limit (320 MB in Kitty).
+  Delete by id with `d=I`.
+- **A resize sends nothing at first.** A poster keeps its picture, cropped if its pane got
+  smaller. The backdrop is placed again over the new size under the same number, which
+  replaces the old placement with no gap. Once the window has been still for 150 ms, one
+  sharper backdrop is made. `KittyOverlayImage.kept` tells the overlay manager that it may
+  take the picture off the screen but not free it.
+- **On screen is safe.** `showPicture(id)` counts the places showing a picture. The store
+  passes over those when it makes room.
+- **Ctrl+L** is the only thing that sends everything again. Settings and page changes do not.
+- Unsupported or invalid image bytes degrade to text instead of starting another program.
+
+## The text after a resize
+
+Kitty wraps old rows when a window gets narrower, which moves the cursor and leaves the
+wrapped halves on rows Ink takes for blank. Ink writes only the lines it thinks changed, so
+they stayed. `useWholeFrame` (`shell-screen-clear.ts`) erases before Ink's first frame at a
+narrower size, and draws the whole frame once more when the window stops. It goes through
+Ink's own `write`, so the erase and the frame reach the terminal as one update.
 
 ## Manual Ghostty / Kitty smoke (not CI)
 
@@ -274,8 +292,9 @@ Use Windows Terminal 1.22+ and force the path with
 - `apps/cli/test/unit/image/native-image.test.ts` — native JPEG/WebP/PNG preparation and failure bounds.
 - `apps/cli/test/unit/app-shell/poster-renderer.test.ts` — renderer result kinds under mocked capabilities.
 - `apps/cli/test/unit/app-shell/image-pane.test.ts` — cache key segregation by renderer + existing poster URL helpers.
-- `apps/cli/test/unit/app-shell/kitty-placement-registry.test.ts` — multi-slot delete isolation.
-- `apps/cli/test/unit/app-shell/use-poster-preview.resize.test.tsx` — unslotted geometry change still emits `d=A`.
+- `apps/cli/test/unit/app-shell/terminal-pictures.test.ts` — what is freed, when, and never by a delete-all.
+- `apps/cli/test/unit/app-shell/use-poster-preview.resize.test.tsx` — a resize deletes nothing.
+- `apps/cli/test/unit/app-shell/shell-screen-clear.test.ts` — the whole frame after a resize, and Ctrl+L.
 
 Run:
 
@@ -284,5 +303,5 @@ bun run --cwd apps/cli test:file test/unit/image.test.ts
 bun run --cwd apps/cli test:file test/unit/image/native-image.test.ts
 bun run --cwd apps/cli test:file test/unit/app-shell/poster-renderer.test.ts
 bun run --cwd apps/cli test:file test/unit/app-shell/image-pane.test.ts
-bun run --cwd apps/cli test:file test/unit/app-shell/kitty-placement-registry.test.ts
+bun run --cwd apps/cli test:file test/unit/app-shell/terminal-pictures.test.ts
 ```

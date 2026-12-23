@@ -37,7 +37,6 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { COMMAND_CONTEXTS, resolveCommandContext } from "./commands";
 import { companionMode } from "./companion-policy";
 import { notePaletteCommand, noteTipMoment } from "./contextual-tips";
-import { usePosterSurfaceBoundaryCleanup } from "./image-pane";
 import { kannaText, stablePick } from "./kanna-voice";
 import { isUndoKey } from "./keybinding-runtime";
 import { LoadingShell } from "./loading-shell";
@@ -453,7 +452,6 @@ function PlaybackShell({
   onResolve: (result: PlaybackShellResult) => void;
   readonly recommendationRail?: PostPlaybackRecommendationRail;
 }) {
-  usePosterSurfaceBoundaryCleanup(true);
   useEffect(preloadTracksPanelModules, []);
   const playbackViewport = useDebouncedViewportPolicy("playback");
   const overlayBlocksInput = useSessionSelector(

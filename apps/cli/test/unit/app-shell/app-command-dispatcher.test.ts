@@ -71,7 +71,7 @@ describe("dispatchAppCommand", () => {
     expect(result).toEqual({
       status: "ignored",
       surface: "active-playback",
-      reason: "Track controls are available in managed mpv playback only",
+      reason: "Switch tracks in the player itself",
     });
   });
 });

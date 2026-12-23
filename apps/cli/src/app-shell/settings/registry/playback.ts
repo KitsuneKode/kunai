@@ -331,20 +331,20 @@ export function playbackSettingsRows(_ctx: SettingsRegistryContext): SettingRowD
   ];
 }
 
-/**
- * VLC is an Android handoff target; desktop playback is mpv, so it is not
- * offered there. On Android a saved VLC or mpv-android is also what external
- * subtitles need — the system chooser cannot pass them.
- */
+/** On Android a saved app is also what external subtitles need: the chooser cannot pass them. */
 export function playerOptions(platform = detectPlayerPlatform()): readonly EnumOption[] {
   const android = platform === "android";
   return [
     {
       value: "auto",
       label: "Auto",
-      detail: android ? "Ask Android which app plays each stream" : "mpv",
+      detail: android ? "Ask Android which app plays each stream" : "mpv, or VLC without it",
     },
     { value: "mpv", label: android ? "mpv-android" : "mpv", detail: "Always this player" },
-    ...(android ? [{ value: "vlc", label: "VLC", detail: "Always this player" }] : []),
+    {
+      value: "vlc",
+      label: "VLC",
+      detail: android ? "Always this player" : "Always this player, except YouTube",
+    },
   ];
 }

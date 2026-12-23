@@ -3,19 +3,19 @@ import {
   AniListRequestError,
   postAniListGraphql as postSharedAniList,
 } from "@/services/catalog/anilist-client";
+import { loadAniListReleaseProgressBatch } from "@/services/catalog/anilist-release-progress";
 import { evictOverflowedEntries } from "@/services/catalog/bounded-cache";
 import { walkCatalogSources, type CatalogSource } from "@/services/catalog/catalog-source";
+import type { CatalogSeriesReleaseProgress } from "@/services/catalog/release-progress";
 import { fetchTmdbJsonCached } from "@/services/catalog/tmdb-proxy";
 import {
-  summarizeTmdbSeasonEpisodes as summarizeTmdbSeasonEpisodesImpl,
+  summarizeTmdbSeasonEpisodes,
   type TmdbSeasonAiring,
 } from "@/services/catalog/tmdb-release";
 import { loadTvmazeAiringToday } from "@/services/catalog/tvmaze-schedule";
-import type { ReleaseNewSeason } from "@kunai/types";
-import type { JsonValue } from "@kunai/types";
+import type { JsonValue, ReleaseNewSeason } from "@kunai/types";
 
-export type { TmdbSeasonAiring };
-export const summarizeTmdbSeasonEpisodes = summarizeTmdbSeasonEpisodesImpl;
+export { summarizeTmdbSeasonEpisodes, type TmdbSeasonAiring };
 const NEXT_RELEASE_TTL_MS = 2 * 60 * 60 * 1000;
 const RELEASING_TODAY_TTL_MS = 30 * 60 * 1000;
 const HISTORICAL_RELEASE_TTL_MS = 24 * 60 * 60 * 1000;
@@ -101,24 +101,6 @@ export type CatalogScheduleLoaders = {
     titleIds: readonly string[],
     signal?: AbortSignal,
   ) => Promise<ReadonlyMap<string, CatalogSeriesReleaseProgress | null>>;
-};
-
-/**
- * A sequel cour/season detected via AniList SEQUEL relations. AniList models each
- * cour as a separate media id, so a finished season's history anchor can't see the
- * next cour by episode delta alone — this is surfaced as a DISTINCT signal (never
- * folded into a +N episode count, which would corrupt the cross-media numbering).
- */
-export type CatalogSeriesReleaseProgress = {
-  readonly latestAiredSeason?: number;
-  readonly latestAiredEpisode?: number;
-  readonly nextAiringSeason?: number;
-  readonly nextAiringEpisode?: number;
-  readonly nextAiringAt?: string;
-  readonly latestKnownReleaseAt?: string;
-  /** A newer cour/season exists (AniList SEQUEL or TMDB later season). Distinct from the episode delta. */
-  readonly newSeason?: ReleaseNewSeason;
-  readonly sourceFingerprint: string;
 };
 
 export type CatalogScheduleCacheStore = {
@@ -218,7 +200,7 @@ export class CatalogScheduleService {
 
     const uniqueIds = [...new Set(staleIds)].sort();
     const inflightKey = `progress-batch:anilist:${uniqueIds.join(",")}`;
-    const loadBatch = this.loaders.animeProgress ?? loadAniListReleaseProgressBatch;
+    const loadBatch = this.loaders.animeProgress ?? loadAniListProgress;
     // The batch runs on its own signal: one caller leaving must not cancel
     // the batch another caller still waits on (it used to take the first
     // caller's signal), and a batch cancelled or cleared mid-flight writes
@@ -231,7 +213,7 @@ export class CatalogScheduleService {
         for (const titleId of uniqueIds) {
           const key = `progress:anilist:anime:${titleId}`;
           const progress = progressById.get(titleId) ?? null;
-          const expiresAt = nowMs + NEXT_RELEASE_TTL_MS;
+          const expiresAt = releaseProgressExpiry(progress, nowMs);
           this.store(key, { expiresAt, value: progress });
           this.persistentCache?.set(key, JSON.stringify(progress), {
             expiresAt: new Date(expiresAt).toISOString(),
@@ -265,8 +247,8 @@ export class CatalogScheduleService {
     input: CatalogScheduleInput,
     signal?: AbortSignal,
   ): Promise<CatalogSeriesReleaseProgress | null> {
-    if (input.source !== "tmdb" || input.type !== "series" || !input.season) return null;
-    const key = `progress:${input.source}:${input.type}:${input.titleId}:${input.season}`;
+    if (input.source !== "tmdb" || input.type !== "series") return null;
+    const key = `progress:${input.source}:${input.type}:${input.titleId}:${input.season ?? "latest"}`;
     return this.loadCached(
       key,
       NEXT_RELEASE_TTL_MS,
@@ -466,6 +448,16 @@ export function buildLocalWindow(nowMs: number, days: number): CatalogScheduleWi
   };
 }
 
+/** An answer about an episode is out of date once that episode airs. */
+function releaseProgressExpiry(
+  progress: CatalogSeriesReleaseProgress | null,
+  nowMs: number,
+): number {
+  const expiresAt = nowMs + NEXT_RELEASE_TTL_MS;
+  const nextAiringMs = Date.parse(progress?.nextAiringAt ?? "");
+  return nextAiringMs > nowMs ? Math.min(expiresAt, nextAiringMs) : expiresAt;
+}
+
 function ttlForScheduleValue<T>(value: T, fallbackTtlMs: number, nowMs: number): number {
   if (isScheduleItem(value) && value.status === "released") return HISTORICAL_RELEASE_TTL_MS;
   if (isScheduleItem(value) && value.status === "upcoming" && value.releaseAt) {
@@ -521,144 +513,13 @@ const defaultCatalogScheduleLoaders: CatalogScheduleLoaders = {
   },
   movieWindow: loadTmdbMovieUpcoming,
   seriesProgress: loadTmdbSeriesReleaseProgress,
-  animeProgress: loadAniListReleaseProgressBatch,
+  animeProgress: loadAniListProgress,
 };
 
-async function loadAniListReleaseProgressBatch(
-  titleIds: readonly string[],
-  signal?: AbortSignal,
-): Promise<ReadonlyMap<string, CatalogSeriesReleaseProgress | null>> {
-  const ids = titleIds.map(Number).filter(Number.isFinite);
-  if (ids.length === 0) return new Map();
-  const query = `query($ids:[Int]){Page(perPage:50){media(id_in:$ids,type:ANIME){id episodes status nextAiringEpisode{airingAt episode} airingSchedule(notYetAired:false,perPage:1){nodes{airingAt episode}} relations{edges{relationType node{id type status episodes nextAiringEpisode{episode airingAt}}}}}}}`;
-  const data = await postAniListGraphql<{
-    readonly data?: {
-      readonly Page?: {
-        readonly media?: readonly {
-          readonly id?: number;
-          readonly episodes?: number | null;
-          readonly status?: string | null;
-          readonly nextAiringEpisode?: {
-            readonly airingAt?: number | null;
-            readonly episode?: number | null;
-          } | null;
-          readonly airingSchedule?: AniListAiringSchedule | null;
-          readonly relations?: { readonly edges?: readonly AniListRelationEdge[] | null } | null;
-        }[];
-      } | null;
-    };
-  }>({ query, variables: { ids } }, signal);
-  const progress = new Map<string, CatalogSeriesReleaseProgress | null>();
-  for (const media of data?.data?.Page?.media ?? []) {
-    if (!media?.id) continue;
-    const titleId = String(media.id);
-    const airing = media.nextAiringEpisode;
-    const newSeason = extractAniListSequelSignal(media.relations?.edges);
-    const sequelFingerprint = newSeason
-      ? `:seq${newSeason.mediaId}:${newSeason.latestAiredEpisode ?? newSeason.nextAiringEpisode ?? "-"}`
-      : "";
-    if (typeof airing?.episode === "number" && airing.episode > 0) {
-      const latestAiredEpisode = Math.max(0, airing.episode - 1);
-      const latestKnownReleaseAt = latestKnownReleaseAtFromAniListSchedule(
-        media.airingSchedule,
-        latestAiredEpisode,
-      );
-      progress.set(titleId, {
-        latestAiredEpisode,
-        nextAiringEpisode: airing.episode,
-        nextAiringAt: airing.airingAt ? new Date(airing.airingAt * 1000).toISOString() : undefined,
-        latestKnownReleaseAt,
-        newSeason,
-        sourceFingerprint: `anilist:${titleId}:ongoing:${airing.episode}:${airing.airingAt ?? "-"}:${latestKnownReleaseAt ?? "-"}${sequelFingerprint}`,
-      });
-      continue;
-    }
-    if (media.status === "FINISHED" && typeof media.episodes === "number" && media.episodes > 0) {
-      const latestKnownReleaseAt = latestKnownReleaseAtFromAniListSchedule(
-        media.airingSchedule,
-        media.episodes,
-      );
-      progress.set(titleId, {
-        latestAiredEpisode: media.episodes,
-        latestKnownReleaseAt,
-        newSeason,
-        sourceFingerprint: `anilist:${titleId}:finished:${media.episodes}:${latestKnownReleaseAt ?? "-"}${sequelFingerprint}`,
-      });
-    } else {
-      progress.set(titleId, null);
-    }
-  }
-  return progress;
-}
-
-type AniListAiringSchedule = {
-  readonly nodes?:
-    | readonly {
-        readonly airingAt?: number | null;
-        readonly episode?: number | null;
-      }[]
-    | null;
-};
-
-function latestKnownReleaseAtFromAniListSchedule(
-  schedule: AniListAiringSchedule | null | undefined,
-  latestAiredEpisode: number | undefined,
-): string | undefined {
-  if (typeof latestAiredEpisode !== "number" || latestAiredEpisode <= 0) return undefined;
-  const node = schedule?.nodes?.find(
-    (entry) =>
-      entry?.episode === latestAiredEpisode &&
-      typeof entry.airingAt === "number" &&
-      entry.airingAt > 0,
-  );
-  return node?.airingAt ? new Date(node.airingAt * 1000).toISOString() : undefined;
-}
-
-type AniListRelationEdge = {
-  readonly relationType?: string | null;
-  readonly node?: {
-    readonly id?: number | null;
-    readonly type?: string | null;
-    readonly status?: string | null;
-    readonly episodes?: number | null;
-    readonly nextAiringEpisode?: {
-      readonly episode?: number | null;
-      readonly airingAt?: number | null;
-    } | null;
-  } | null;
-};
-
-/**
- * Pick the immediate sequel cour from AniList relation edges: the first SEQUEL edge
- * to an ANIME node that is releasing, has aired episodes, or has a known next airing.
- * Pure — unit-tested without the network.
- */
-export function extractAniListSequelSignal(
-  edges: readonly AniListRelationEdge[] | null | undefined,
-): ReleaseNewSeason | undefined {
-  for (const edge of edges ?? []) {
-    if (edge?.relationType !== "SEQUEL") continue;
-    const node = edge.node;
-    if (!node || typeof node.id !== "number" || node.type !== "ANIME") continue;
-    const airing = node.nextAiringEpisode;
-    const nextEpisode =
-      typeof airing?.episode === "number" && airing.episode > 0 ? airing.episode : undefined;
-    const latestAiredEpisode =
-      nextEpisode !== undefined
-        ? Math.max(0, nextEpisode - 1)
-        : node.status === "FINISHED" && typeof node.episodes === "number" && node.episodes > 0
-          ? node.episodes
-          : undefined;
-    const isReleasing = node.status === "RELEASING";
-    if (!isReleasing && nextEpisode === undefined && (latestAiredEpisode ?? 0) <= 0) continue;
-    return {
-      mediaId: node.id,
-      latestAiredEpisode,
-      nextAiringEpisode: nextEpisode,
-      nextAiringAt: airing?.airingAt ? new Date(airing.airingAt * 1000).toISOString() : undefined,
-    };
-  }
-  return undefined;
+function loadAniListProgress(titleIds: readonly string[], signal?: AbortSignal) {
+  return loadAniListReleaseProgressBatch(postAniListGraphql, titleIds, signal).catch((error) => {
+    throw normalizeCatalogError(error);
+  });
 }
 
 async function loadAniListNextRelease(
@@ -796,6 +657,15 @@ async function fetchSeasonEpisodeRows(
   return Array.isArray(episodePayload) ? episodePayload.map(readRecord) : [];
 }
 
+/** The season a show is in now: where someone who has not started it would hear news from. */
+async function fetchCurrentSeason(titleId: string, signal?: AbortSignal): Promise<number> {
+  const show = readRecord(await fetchJson(`/tv/${titleId}`, signal));
+  const { season_number: season } = readRecord(
+    show.last_episode_to_air ?? show.next_episode_to_air,
+  );
+  return Number(season) || 1;
+}
+
 async function loadTmdbNextRelease(
   input: CatalogScheduleInput,
   signal?: AbortSignal,
@@ -823,8 +693,8 @@ async function loadTmdbSeriesReleaseProgress(
   input: CatalogScheduleInput,
   signal?: AbortSignal,
 ): Promise<CatalogSeriesReleaseProgress | null> {
-  if (!input.season) return null;
-  const episodes = await fetchSeasonEpisodeRows(input.titleId, input.season, signal);
+  const season = input.season ?? (await fetchCurrentSeason(input.titleId, signal));
+  const episodes = await fetchSeasonEpisodeRows(input.titleId, season, signal);
   const today = formatDateKey(new Date());
   const { aired, next } = summarizeTmdbSeasonEpisodes(episodes, today);
   if (!aired && !next) return null;
@@ -834,18 +704,18 @@ async function loadTmdbSeriesReleaseProgress(
   // told "new season" instead of a permanent "caught-up". Conditional => no overfetch.
   const newSeason =
     aired && !next
-      ? await probeTmdbNextSeason(input.titleId, input.season + 1, today, signal)
+      ? await probeTmdbNextSeason(input.titleId, season + 1, today, signal)
       : undefined;
 
   return {
-    latestAiredSeason: aired ? input.season : undefined,
+    latestAiredSeason: aired ? season : undefined,
     latestAiredEpisode: aired?.number,
-    nextAiringSeason: next ? input.season : undefined,
+    nextAiringSeason: next ? season : undefined,
     nextAiringEpisode: next?.number,
     nextAiringAt: next?.releaseAt,
     latestKnownReleaseAt: aired?.releaseAt,
     newSeason,
-    sourceFingerprint: `tmdb:${input.titleId}:${input.season}:${aired?.number ?? "-"}:${next?.number ?? "-"}${
+    sourceFingerprint: `tmdb:${input.titleId}:${season}:${aired?.number ?? "-"}:${next?.number ?? "-"}${
       newSeason
         ? `:s${newSeason.season}:${newSeason.latestAiredEpisode ?? newSeason.nextAiringEpisode ?? "-"}`
         : ""
@@ -869,6 +739,7 @@ async function probeTmdbNextSeason(
     if (!aired && !next) return undefined;
     return {
       season,
+      startedAt: aired ? readString(episodes[0]?.air_date) || undefined : undefined,
       latestAiredEpisode: aired?.number,
       nextAiringEpisode: next?.number,
       nextAiringAt: next?.releaseAt,

@@ -5,10 +5,12 @@ import {
   type CalendarItem,
 } from "@/domain/calendar/calendar-item";
 import type { SearchResult } from "@/domain/types";
-import type {
-  CatalogScheduleItem,
-  CatalogScheduleMode,
+import {
+  normalizeScheduleItem,
+  type CatalogScheduleItem,
+  type CatalogScheduleMode,
 } from "@/services/catalog/CatalogScheduleService";
+import { formatTmdbDateKey } from "@/services/catalog/tmdb-release";
 import type {
   ContinuationSignals,
   ContinueWatchingService,
@@ -17,10 +19,14 @@ import {
   historyContentType,
   readLatestHistoryByTitle,
 } from "@/services/continuation/history-progress";
+import { collectReleaseReconciliationRows } from "@/services/release-reconciliation/enqueue-release-reconciliation";
 import { activeNewEpisodeCount } from "@/services/release-reconciliation/release-notification-policy";
 import type { ReleaseProgressWriter } from "@/services/release-reconciliation/ReleaseProgressWriter";
+import { getCatalogIdentity } from "@/services/release-reconciliation/ReleaseReconciliationPlanner";
+import { releaseInstant } from "@/services/release-reconciliation/ReleaseReconciliationService";
 import type {
   CalendarArchiveRepository,
+  FollowedTitleRepository,
   HistoryProgress,
   HistoryRepository,
   ReleaseProgressCacheRepository,
@@ -45,6 +51,7 @@ export type CalendarResultBundle = {
 type CalendarContainer = Pick<Container, "stateManager" | "timelineService" | "listService"> & {
   readonly continueWatchingService?: Pick<ContinueWatchingService, "titleDecision">;
   readonly historyRepository?: Pick<HistoryRepository, "listLatestByTitle">;
+  readonly followedTitleRepository?: Pick<FollowedTitleRepository, "listByPreference">;
   readonly releaseProgressCache?: Pick<ReleaseProgressCacheRepository, "getByTitleIds" | "upsert">;
   readonly releaseProgressWriter?: Pick<ReleaseProgressWriter, "upsertOptimistic">;
   readonly calendarArchive?: Pick<
@@ -84,18 +91,11 @@ function buildCalendarResults(
   forwardItems: readonly CatalogScheduleItem[],
   nowMs: number,
 ): readonly SearchResult[] {
-  const items = mergeArchivedPastWindow(container, forwardItems, nowMs);
-  // Collapse duplicate schedule entries for the same (titleId, releaseAt) slot so a
-  // title cannot appear twice for one airing (sources occasionally emit dupes, and
-  // the archive merge only dedupes when an archive is present).
-  const seenReleaseKeys = new Set<string>();
-  const deduped = [...items].filter((item) => {
-    const key = `${item.titleId}|${item.releaseAt ?? "-"}`;
-    if (seenReleaseKeys.has(key)) return false;
-    seenReleaseKeys.add(key);
-    return true;
-  });
-  const sorted = deduped.sort(compareCalendarItems);
+  const items = withOwnReleases(
+    mergeArchivedPastWindow(container, forwardItems, nowMs),
+    ownReleases(container, nowMs),
+  );
+  const sorted = [...items].sort(compareCalendarItems);
   const isInWatchlist = (titleId: string) => container.listService.isInWatchlist(titleId);
   let historyMatches = new Map<
     string,
@@ -153,7 +153,7 @@ function buildCalendarResults(
         // writer race). Schedule the next check on a normal cadence instead.
         nextCheckAt: new Date(nowMs + 2 * 60 * 60 * 1000).toISOString(),
         staleAfterAt: new Date(nowMs + 24 * 60 * 60 * 1000).toISOString(),
-        latestKnownReleaseAt: item.releaseAt ?? undefined,
+        latestKnownReleaseAt: releaseInstant(item.releaseAt ?? undefined),
         sourceFingerprint: `calendar:${item.source}:${item.titleId}:${item.episode}:${item.releaseAt ?? "-"}`,
         errorCount: 0,
       };
@@ -178,6 +178,59 @@ function buildCalendarResults(
     });
     return toCalendarSearchResult(item, calendar);
   });
+}
+
+/**
+ * The next and the latest episode of each show the user watches or follows. The
+ * catalogs' own lists hold what is popular, which leaves most of these out.
+ */
+function ownReleases(container: CalendarContainer, nowMs: number): readonly CatalogScheduleItem[] {
+  const { historyRepository, followedTitleRepository, releaseProgressCache } = container;
+  if (!historyRepository || !followedTitleRepository || !releaseProgressCache) return [];
+  const rows = collectReleaseReconciliationRows({ historyRepository, followedTitleRepository });
+  const progress = releaseProgressCache.getByTitleIds(rows.map((row) => row.titleId));
+  return rows.flatMap((row) => {
+    const release = progress.get(row.titleId);
+    const identity = getCatalogIdentity(row);
+    if (!release || !identity) return [];
+    const base = {
+      source: identity.source,
+      titleId: identity.catalogId,
+      titleName: row.title,
+      type: identity.source === "anilist" ? "anime" : "series",
+      releasePrecision: identity.source === "anilist" ? "timestamp" : "date",
+    } as const;
+    const episodes = [
+      [release.latestAiredSeason, release.latestAiredEpisode, release.latestKnownReleaseAt],
+      [release.nextAiringSeason, release.nextAiringEpisode, release.nextAiringAt],
+    ] as const;
+    return episodes.flatMap(([season, episode, airsAt]) => {
+      const airsAtMs = Date.parse(airsAt ?? "");
+      if (!airsAt || !episode || !isInCalendarWindow(airsAtMs, nowMs)) return [];
+      const releaseAt =
+        base.releasePrecision === "date" ? formatTmdbDateKey(new Date(airsAtMs)) : airsAt;
+      return [
+        normalizeScheduleItem({ ...base, season, episode, releaseAt, status: "unknown" }, nowMs),
+      ];
+    });
+  });
+}
+
+/**
+ * One entry for each airing: sources now and then list one twice. The user's
+ * own entry knows the episode; the catalog's copy of it has the picture.
+ */
+function withOwnReleases(
+  items: readonly CatalogScheduleItem[],
+  own: readonly CatalogScheduleItem[],
+): readonly CatalogScheduleItem[] {
+  const slotOf = (item: CatalogScheduleItem) => `${item.source}|${item.titleId}|${item.releaseAt}`;
+  const merged = new Map<string, CatalogScheduleItem>();
+  for (const item of items) {
+    if (!merged.has(slotOf(item))) merged.set(slotOf(item), item);
+  }
+  for (const item of own) merged.set(slotOf(item), { ...merged.get(slotOf(item)), ...item });
+  return [...merged.values()];
 }
 
 function matchCalendarHistory(
@@ -352,13 +405,19 @@ function mergeArchivedPastWindow(
   // the forward edge carries one extra day so an item dated "tomorrow" in the
   // provider's timezone does not fall off the far side. Items with no concrete
   // releaseAt (TBD) are always kept.
-  const windowStartMs = nowMs - CALENDAR_PAST_WINDOW_DAYS * 24 * 60 * 60 * 1000;
-  const windowEndMs = nowMs + (CALENDAR_PAST_WINDOW_DAYS + 1) * 24 * 60 * 60 * 1000;
   return [...merged.values()].filter((item) => {
     if (!item.releaseAt) return true;
     const ms = Date.parse(item.releaseAt);
-    return !Number.isFinite(ms) || (ms >= windowStartMs && ms <= windowEndMs);
+    return !Number.isFinite(ms) || isInCalendarWindow(ms, nowMs);
   });
+}
+
+function isInCalendarWindow(ms: number, nowMs: number): boolean {
+  const dayMs = 24 * 60 * 60 * 1000;
+  return (
+    ms >= nowMs - CALENDAR_PAST_WINDOW_DAYS * dayMs &&
+    ms <= nowMs + (CALENDAR_PAST_WINDOW_DAYS + 1) * dayMs
+  );
 }
 
 function parseArchivedCalendarItem(payloadJson: string): CatalogScheduleItem | null {

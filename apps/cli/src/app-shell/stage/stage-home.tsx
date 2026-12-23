@@ -8,9 +8,9 @@ import { detectImageCapability } from "@/image";
 import { Box, Text } from "ink";
 import React from "react";
 
-import type { KittyPlacementSlot } from "../kitty-placement-registry";
 import { MouseTarget } from "../mouse/MouseRegions";
 import { plainModeEnabled } from "../plain-mode";
+import type { PictureSlot } from "../poster-types";
 import { measureColumns, truncateLine } from "../shell-text";
 import { palette } from "../shell-theme";
 import { PosterOutput } from "../SixelPosterPane";
@@ -31,7 +31,7 @@ const POSTER_SLOTS = [
   "home-poster-5",
   "home-poster-6",
   "home-poster-7",
-] as const satisfies readonly KittyPlacementSlot[];
+] as const satisfies readonly PictureSlot[];
 
 /** Cells are about twice as tall as wide, and posters are 2:3. */
 const POSTER_COLUMNS_PER_ROW = 4 / 3;
@@ -89,7 +89,7 @@ function HomePoster({
   online,
 }: {
   readonly card: HomeCard;
-  readonly slot: KittyPlacementSlot;
+  readonly slot: PictureSlot;
   readonly rows: number;
   readonly columns: number;
   readonly selected: boolean;

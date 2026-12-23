@@ -212,7 +212,6 @@ export function InputField({
   focus = true,
   hint,
   maxWidth,
-  onRedraw,
   terminalWidth: terminalWidthProp,
   ignoreInput,
   ghostSuffix,
@@ -228,7 +227,6 @@ export function InputField({
   focus?: boolean;
   hint?: string;
   maxWidth?: number;
-  onRedraw?: () => void;
   terminalWidth?: number;
   /** When true, skip line-editor handling (parent surface owns the chord). */
   ignoreInput?: (input: string, key: LineEditorKey) => boolean;
@@ -249,7 +247,6 @@ export function InputField({
     value,
     onChange,
     onSubmit,
-    onRedraw,
     focus,
   });
   if (cursorRef) cursorRef.current = editor.cursor;

@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-23T07:38:27Z"
+lastReviewed: "2026-12-23T14:10:05Z"
 ---
 
 # Kunai — UX Architecture
@@ -690,7 +690,7 @@ arrange it.
 - **Playing** (`stage-playing.tsx`) is a remote for the player: position, time
   left, what comes next, and the tracks in use. `b` appears as a button only
   while the playhead is inside a part the player can skip. A live stream has no
-  timeline. A player without `trackControl` gets one line instead of track keys.
+  timeline. A player Kunai cannot reach (Android) gets one line instead of track keys.
 - **Up next** (`stage-next.tsx`) shows the countdown, from
   `SessionState.autoNext`. `n` starts now, `q` stops here, `a` turns autoplay off.
 - **After** (`post-play-shell.tsx`) and **failed** (`ErrorShell`) lead with what

@@ -60,6 +60,7 @@ function fakeVlc(script: Script, discovered: string | null = "/usr/bin/vlc") {
     },
     clearTimeout: () => {},
     now: () => 1_000_000 + step * 500,
+    streamAnswers: async () => true,
   };
   const flush = async () => {
     for (let i = 0; i < 20; i += 1) await Promise.resolve();
@@ -104,7 +105,7 @@ function status(input: {
         input.video === false
           ? { "Stream 0": { Type: "Audio", Codec: "AAC" } }
           : {
-              "Stream 0": { Type: "Video", Codec: "H264" },
+              "Stream 0": { Type: "Video", Codec: "H264 - MPEG-4 AVC (part 10) (avc1)" },
               "Stream 1": { Type: "Audio", Codec: "AAC" },
             },
     },
@@ -208,7 +209,10 @@ describe("VlcPlayerService", () => {
     expect(types(h.events)).not.toContain("playback-started");
     expect(types(h.events)).not.toContain("playback-progress");
     expect(h.events).toContainEqual(
-      expect.objectContaining({ type: "video-not-decoding", codec: "H264" }),
+      expect.objectContaining({
+        type: "video-not-decoding",
+        codec: expect.stringContaining("avc1"),
+      }),
     );
   });
 
@@ -263,7 +267,7 @@ describe("VlcPlayerService", () => {
     const ytdl = harness(() => null);
     await expect(
       ytdl.service.play({ ...STREAM, requiresYtdl: true }, ytdl.options),
-    ).rejects.toThrow("--player mpv");
+    ).rejects.toThrow("mpv is not installed");
 
     // Provider targets are HTTP(S) only, as with mpv: no files, no other schemes.
     for (const unsafe of [

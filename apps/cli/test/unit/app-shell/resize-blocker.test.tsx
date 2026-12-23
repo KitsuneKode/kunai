@@ -60,12 +60,12 @@ describe("resize blocker — P3-9 strategy doc coverage", () => {
     test("names the side that is short", () => {
       const advice = (columns: number, rows: number) =>
         captureFrame(<ResizeBlocker columns={columns} rows={rows} minColumns={40} minRows={16} />, {
-          columns: 60,
+          columns: 31,
           rows: 20,
         });
-      expect(advice(30, 20)).toContain("make the window wider.");
-      expect(advice(80, 12)).toContain("make the window taller.");
-      expect(advice(30, 12)).toContain("make the window bigger.");
+      expect(advice(30, 20)).toContain("Make it wider, or zoom out.");
+      expect(advice(80, 12)).toContain("Make it taller, or zoom out.");
+      expect(advice(30, 12)).toContain("Make it bigger, or zoom out.");
     });
 
     test("respects a custom message when the surface wants its own copy", () => {

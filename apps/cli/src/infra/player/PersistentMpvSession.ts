@@ -1944,20 +1944,11 @@ export class PersistentMpvSession {
     if (!isCurrent()) return;
     const opts = this.currentCycleOptions();
     try {
-      if (spec.shouldSeek && this.ipcSession) {
-        const seekResult = await this.avsyncController.sendKunaiSeek(
-          this.ipcSession,
-          spec.seekSeconds,
-          3_000,
-        );
-        if (!isCurrent()) return;
-        if (seekResult.ok) {
-          this.currentPositionSeconds = spec.seekSeconds;
-        }
+      // The reload itself starts there, and a pause the viewer set stays set.
+      if (spec.shouldSeek) {
+        this.currentPositionSeconds = spec.seekSeconds;
+        if (this.activeCycle) noteTrustedSeek(this.activeCycle.stats, spec.seekSeconds);
       }
-      await this.ipcSession?.send(["set_property", "pause", false], 500);
-      if (!isCurrent()) return;
-
       await this.replaceSubtitleInventory(
         opts.primarySubtitle,
         opts.subtitleTracks,

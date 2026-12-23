@@ -1,55 +1,36 @@
 import { detectImageCapability } from "@/image";
 import { getTerminalCellPixels } from "@/image/cell-size";
-import { useEffect, useRef } from "react";
 
 import { recordPosterFetch } from "./diagnostics/render-trace";
-import {
-  getKittyPlacement,
-  releaseKittyImageId,
-  releaseKittySlot,
-  setKittyPlacementEvictFn,
-  type KittyPlacementSlot,
-} from "./kitty-placement-registry";
-import {
-  commitKittyPlacementCandidate,
-  deleteAllTerminalImages,
-  deleteKittyImage,
-  deleteUncommittedKittyCandidate,
-  renderPreparedPoster,
-  resolvePosterRenderPlan,
-} from "./poster-renderer";
+import { ByteBudgetLruCache } from "./poster-byte-cache";
+import { renderPreparedPoster, resolvePosterRenderPlan } from "./poster-renderer";
 import { clearPosterSourceCache, fetchPosterSource, resolvePosterUrl } from "./poster-source-cache";
-import type { PosterResult } from "./poster-types";
+import type { PictureSlot, PosterResult } from "./poster-types";
 import { clearPreparedPosterCache, fadedPoster, getPreparedPoster } from "./prepared-poster-cache";
+import { freePictures, heldPicture, holdPicture, isPictureHeld } from "./terminal-pictures";
 
-// LRU-style cache keyed by "url:WxH"
-const posterCache = new Map<string, PosterResult>();
+// Finished drawings that are bytes on our side: encoded Sixel, inline images and
+// colour blocks. What Kitty holds is in `terminal-pictures`.
+const drawings = new ByteBudgetLruCache<string, PosterResult>({
+  maxEntries: 64,
+  maxBytes: 8 * 1024 * 1024,
+  weight: (drawing) =>
+    drawing.kind === "sixel"
+      ? drawing.sixel.length + (drawing.kitty?.transmission.length ?? 0)
+      : drawing.kind === "text"
+        ? drawing.placeholder.length
+        : 0,
+});
 const posterInflight = new Map<string, Promise<PosterResult>>();
-// Sized for navigation: stepping through a calendar/search list and back must not
-// constantly evict + re-spawn chafa for rows just visited. 12 was small enough that
-// a single screen of scrolling thrashed the cache; 64 keeps a comfortable window
-// of recently-rendered posters resident.
-const MAX_CACHE = 64;
 const runtime = {
   detectImageCapability,
 };
 
-function evictKittyCacheEntries(imageId: number): void {
-  for (const [key, value] of posterCache) {
-    if (value.kind === "kitty" && value.imageId === imageId) {
-      posterCache.delete(key);
-    }
-  }
-}
-
-setKittyPlacementEvictFn(evictKittyCacheEntries);
-
-function dropAllKittyCacheEntries(): void {
-  for (const [key, value] of posterCache) {
-    if (value.kind === "kitty") {
-      posterCache.delete(key);
-    }
-  }
+/** Free what the terminal holds and forget what was drawn. */
+export function clearRenderedPosterImages(): void {
+  freePictures();
+  drawings.clear();
+  posterInflight.clear();
 }
 
 export function deleteAllKittyImages(): void {
@@ -58,97 +39,9 @@ export function deleteAllKittyImages(): void {
   clearPreparedPosterCache();
 }
 
-/** Global wipe — surface exit / resize only. Prefer releasePosterPlacement for slots. */
-export function undisplayRenderedPosterImages(): void {
-  deleteAllTerminalImages();
-  dropAllKittyCacheEntries();
-}
-
-/** Drop only this slot's Kitty placement; siblings stay on screen. */
-export function releasePosterPlacement(slot: KittyPlacementSlot): void {
-  releaseKittySlot(slot);
-}
-
-/**
- * Clear terminal Kitty placements but keep source bytes and chafa text cache.
- * Kitty cache entries are dropped so the next fetch re-uploads (d=A invalidated them).
- */
-export function undisplayPlacementsKeepCache(): void {
-  deleteAllTerminalImages();
-  dropAllKittyCacheEntries();
-}
-
-export function clearRenderedPosterImages(): void {
-  undisplayRenderedPosterImages();
-  posterCache.clear();
-  posterInflight.clear();
-}
-
-export type PlaybackPosterSurfacePhase = "bootstrap" | "playing";
-
-export function playbackPosterSurfacePhase(
-  operation: "resolving" | "loading" | "playing",
-): PlaybackPosterSurfacePhase {
-  return operation === "playing" ? "playing" : "bootstrap";
-}
-
-/**
- * Playback bootstrap + Now Playing do not own Kitty placements except the optional
- * wide playing rail. Clear out-of-band images on surface entry and when operation
- * becomes "playing" so poster-bearing surfaces (browse, post-play, pickers) cannot
- * leave ghosts after unmount or in-flight fetches.
- */
-export function usePlaybackPosterSurfaceCleanup(
-  operation: "resolving" | "loading" | "playing",
-): void {
-  const phase = playbackPosterSurfacePhase(operation);
-  const sawBootstrapRef = useRef(false);
-  useEffect(() => {
-    if (phase === "bootstrap") {
-      sawBootstrapRef.current = true;
-      // Placements only: a full cache wipe here blanks browse/post-play art
-      // and drops in-flight fetches, whose late uploads then ghost back after
-      // the wipe. Byte caches stay warm across the hop; shutdown owns the
-      // full clear.
-      undisplayPlacementsKeepCache();
-      return;
-    }
-    if (phase === "playing") {
-      if (sawBootstrapRef.current) {
-        // Loading → playing keeps the same poster in cache; clearing here caused flicker.
-        sawBootstrapRef.current = false;
-        return;
-      }
-      undisplayPlacementsKeepCache();
-    }
-  }, [phase]);
-}
-
-/**
- * Short-lived poster surfaces (post-play): on mount, clear placements only so
- * cached PNG/chafa bytes stay warm; on unmount, full clear including caches.
- */
-export function usePosterSurfaceBoundaryCleanup(active: boolean): void {
-  useEffect(() => {
-    if (!active) return undefined;
-    undisplayPlacementsKeepCache();
-    return () => {
-      undisplayPlacementsKeepCache();
-    };
-  }, [active]);
-}
-
 export const __testing = {
   runtime,
 };
-
-function evictPosterCacheEntry(key: string): void {
-  const cached = posterCache.get(key);
-  if (cached?.kind === "kitty") {
-    releaseKittyImageId(cached.imageId);
-  }
-  posterCache.delete(key);
-}
 
 export type PosterFetchOptions = {
   rows: number;
@@ -159,7 +52,7 @@ export type PosterFetchOptions = {
   allowSixel?: boolean;
   /** Chafa symbols inside Ink — does not claim Kitty placements. */
   inkEmbedded?: boolean;
-  placementSlot?: KittyPlacementSlot;
+  placementSlot?: PictureSlot;
   /** Crop to fill the pane and fade every edge into this colour. */
   fadeInto?: string;
   signal?: AbortSignal;
@@ -192,8 +85,9 @@ function posterCacheKey(
           detectedRenderer === "kitty-direct")
       ? `${detectedRenderer}-text-fallback`
       : detectedRenderer;
-  // Slot in the key so concurrent Kitty placements of the same URL get distinct imageIds.
-  const slotKey = placementSlot && !inkEmbedded ? `:${placementSlot}` : "";
+  // Kitty shows one upload in as many places as it likes. The others name the slot they draw in.
+  const slotKey =
+    placementSlot && !inkEmbedded && rendererKey !== "kitty-native" ? `:${placementSlot}` : "";
   const pixels =
     !inkEmbedded &&
     (rendererKey === "kitty-native" ||
@@ -216,18 +110,12 @@ function posterCacheKey(
  * Only the spinner policy uses this: a poster already in cache paints on the
  * very next frame, so arming a spinner for it would flash rose for one frame on
  * every revisit. Deliberately conservative — an in-flight entry counts as a miss
- * (it has not painted yet), and a stale slotted Kitty id counts as a miss for
- * the same reason `fetchPoster` re-uploads it.
+ * (it has not painted yet).
  */
 export function isPosterCached(url: string | undefined, options: PosterFetchOptions): boolean {
   if (!url) return false;
   const { key } = posterCacheKey(url, options);
-  const cached = posterCache.get(key);
-  if (!cached) return false;
-  if (cached.kind === "kitty" && options.placementSlot) {
-    return getKittyPlacement(options.placementSlot) === cached.imageId;
-  }
-  return true;
+  return isPictureHeld(key) || drawings.has(key);
 }
 
 export async function fetchPoster(
@@ -264,24 +152,10 @@ export async function fetchPoster(
   // The URL contract refused this reference — nothing safe to fetch.
   if (!resolved) return { kind: "none" };
 
-  const cached = posterCache.get(key);
+  const cached = heldPicture(key)?.poster ?? drawings.get(key);
   if (cached) {
-    // Slotted Kitty cache is only valid while the registry still owns that imageId.
-    // Per-slot deletes / d=A otherwise leave dead ids that look like hits.
-    // Unslotted Kitty entries are dropped wholesale on global wipe, so a remaining
-    // cache hit is still live for this process.
-    if (cached.kind === "kitty" && placementSlot) {
-      const liveId = getKittyPlacement(placementSlot);
-      if (liveId !== cached.imageId) {
-        posterCache.delete(key);
-      } else {
-        recordPosterFetch({ cacheHit: true, renderer: rendererKey });
-        return cached;
-      }
-    } else {
-      recordPosterFetch({ cacheHit: true, renderer: rendererKey });
-      return cached;
-    }
+    recordPosterFetch({ cacheHit: true, renderer: rendererKey });
+    return cached;
   }
 
   // Never join an in-flight task when this caller has an AbortSignal — the leader
@@ -294,7 +168,6 @@ export async function fetchPoster(
 
   recordPosterFetch({ cacheHit: false, spawned: true, renderer: rendererKey });
   const task = (async (): Promise<PosterResult> => {
-    let result: PosterResult;
     try {
       if (signal?.aborted) return { kind: "none" };
       // Plan before fetching: the plan carries the pixel bounds preparation
@@ -320,33 +193,20 @@ export async function fetchPoster(
         : await getPreparedPoster(source, plan.bounds, signal);
       if (!prepared || signal?.aborted) return { kind: "none" };
 
-      const candidate = await renderPreparedPoster(prepared, plan, renderOptions);
-      if (signal?.aborted) {
-        // Superseded after upload: drop the orphan rather than letting it
-        // replace a placement that is still correct.
-        if (candidate.kind === "kitty-upload") deleteUncommittedKittyCandidate(candidate);
-        return { kind: "none" };
+      const result = await renderPreparedPoster(prepared, plan, renderOptions);
+      if (result.kind === "kitty") {
+        const { width, height } = prepared.image;
+        const picture = { imageId: result.imageId, bytes: width * height * 4, poster: result };
+        // Sent is sent: a row passed by while scrolling is ready when it comes back.
+        const { poster } = holdPicture(key, picture);
+        return poster && !signal?.aborted ? poster : { kind: "none" };
       }
-      // Commit is synchronous and adjacent to the abort check above, so no newer
-      // request can interleave between confirming currentness and claiming the slot.
-      result =
-        candidate.kind === "kitty-upload"
-          ? commitKittyPlacementCandidate(candidate, placementSlot)
-          : candidate;
+      if (signal?.aborted) return { kind: "none" };
+      if (result.kind !== "none") drawings.set(key, result);
+      return result;
     } catch {
-      result = { kind: "none" };
+      return { kind: "none" };
     }
-
-    if (signal?.aborted) return { kind: "none" };
-
-    if (posterCache.size >= MAX_CACHE) {
-      const first = posterCache.keys().next().value;
-      if (first) evictPosterCacheEntry(first);
-    }
-    if (result.kind !== "none") {
-      posterCache.set(key, result);
-    }
-    return result;
   })();
 
   posterInflight.set(key, task);
@@ -364,6 +224,3 @@ export async function fetchPoster(
 
 export { resolvePosterUrl } from "./poster-source-cache";
 export type { PosterResult } from "./poster-types";
-export type { KittyPlacementSlot } from "./kitty-placement-registry";
-
-export { deleteKittyImage };

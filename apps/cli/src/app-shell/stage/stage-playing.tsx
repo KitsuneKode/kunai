@@ -32,8 +32,7 @@ import { StageButton, StageFact } from "./stage-parts";
 /** What the keys on this screen cannot do with the player in use. */
 function playerLimit(state: LoadingShellState): string | null {
   const player = state.playerCapabilities ?? MANAGED_MPV_CAPABILITIES;
-  if (player.observation === "detached") return "Controls are in the player";
-  return player.trackControl ? null : "Switching tracks needs mpv";
+  return player.observation === "detached" ? "Controls are in the player" : null;
 }
 
 const RUN_GLYPH = { played: "━", part: "━", rest: "─" } as const;
@@ -119,8 +118,8 @@ export function StagePlaying({
 }) {
   const covered = useShellCommandModeOpen();
   const roomy = rows >= 22;
-  // The title is above the picture and the timeline below it.
-  const { textWidth: beside, ...picture } = stageArtBeside(art, width, rows - (roomy ? 9 : 6));
+  // The title and its line are above the picture, the timeline is below it.
+  const { textWidth: beside, ...picture } = stageArtBeside(art, width, rows - (roomy ? 9 : 7));
   const textWidth = Math.min(beside, 84);
   const next = state.upNextLabel?.trim() ? splitEpisodeLabel(state.upNextLabel) : undefined;
   const part = canSkip ? skippablePart(state.skipTiming, state.currentPosition) : null;

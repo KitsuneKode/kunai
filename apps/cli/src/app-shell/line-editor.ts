@@ -27,7 +27,6 @@ export type LineEditorResult = {
   state: LineEditorState;
   handled: boolean;
   submitted: boolean;
-  redrew: boolean;
 };
 
 export type LineEditorViewport = {
@@ -170,11 +169,11 @@ export function applyLineEditorInput(
   const lowerInput = safeInput.toLowerCase();
 
   if (key.return) {
-    return { state: current, handled: true, submitted: true, redrew: false };
+    return { state: current, handled: true, submitted: true };
   }
 
   if (key.home || (key.ctrl && lowerInput === "a")) {
-    return { state: { ...current, cursor: 0 }, handled: true, submitted: false, redrew: false };
+    return { state: { ...current, cursor: 0 }, handled: true, submitted: false };
   }
 
   if (key.end || (key.ctrl && lowerInput === "e")) {
@@ -182,7 +181,6 @@ export function applyLineEditorInput(
       state: { ...current, cursor: current.value.length },
       handled: true,
       submitted: false,
-      redrew: false,
     };
   }
 
@@ -191,7 +189,6 @@ export function applyLineEditorInput(
       state: { ...current, cursor: previousWordBoundary(current.value, cursor) },
       handled: true,
       submitted: false,
-      redrew: false,
     };
   }
 
@@ -200,7 +197,6 @@ export function applyLineEditorInput(
       state: { ...current, cursor: nextWordBoundary(current.value, cursor) },
       handled: true,
       submitted: false,
-      redrew: false,
     };
   }
 
@@ -209,7 +205,6 @@ export function applyLineEditorInput(
       state: { ...current, cursor: previousGrapheme(current.value, cursor) },
       handled: true,
       submitted: false,
-      redrew: false,
     };
   }
 
@@ -218,7 +213,6 @@ export function applyLineEditorInput(
       state: { ...current, cursor: nextGrapheme(current.value, cursor) },
       handled: true,
       submitted: false,
-      redrew: false,
     };
   }
 
@@ -231,7 +225,6 @@ export function applyLineEditorInput(
       },
       handled: true,
       submitted: false,
-      redrew: false,
     };
   }
 
@@ -244,7 +237,6 @@ export function applyLineEditorInput(
       },
       handled: true,
       submitted: false,
-      redrew: false,
     };
   }
 
@@ -258,13 +250,12 @@ export function applyLineEditorInput(
       },
       handled: true,
       submitted: false,
-      redrew: false,
     };
   }
 
   if (key.ctrl && lowerInput === "y") {
     if (!current.killRing) {
-      return { state: current, handled: true, submitted: false, redrew: false };
+      return { state: current, handled: true, submitted: false };
     }
     return {
       state: {
@@ -274,12 +265,7 @@ export function applyLineEditorInput(
       },
       handled: true,
       submitted: false,
-      redrew: false,
     };
-  }
-
-  if (key.ctrl && lowerInput === "l") {
-    return { state: current, handled: true, submitted: false, redrew: true };
   }
 
   if (key.backspace) {
@@ -292,7 +278,6 @@ export function applyLineEditorInput(
       },
       handled: true,
       submitted: false,
-      redrew: false,
     };
   }
 
@@ -305,7 +290,6 @@ export function applyLineEditorInput(
       },
       handled: true,
       submitted: false,
-      redrew: false,
     };
   }
 
@@ -319,7 +303,7 @@ export function applyLineEditorInput(
     !key.escape
   ) {
     if (!safeInput) {
-      return { state: current, handled: true, submitted: false, redrew: false };
+      return { state: current, handled: true, submitted: false };
     }
     return {
       state: {
@@ -329,11 +313,10 @@ export function applyLineEditorInput(
       },
       handled: true,
       submitted: false,
-      redrew: false,
     };
   }
 
-  return { state: current, handled: false, submitted: false, redrew: false };
+  return { state: current, handled: false, submitted: false };
 }
 
 export function splitCursor(
@@ -381,13 +364,11 @@ export function useLineEditor({
   value,
   onChange,
   onSubmit,
-  onRedraw,
   focus = true,
 }: {
   value: string;
   onChange: (nextValue: string) => void;
   onSubmit?: (value: string) => void;
-  onRedraw?: () => void;
   /** Regaining focus puts the caret back at the end of the text. */
   focus?: boolean;
 }) {
@@ -436,13 +417,10 @@ export function useLineEditor({
       if (result.submitted) {
         onSubmit?.(result.state.value);
       }
-      if (result.redrew) {
-        onRedraw?.();
-      }
 
       return true;
     },
-    [onChange, onRedraw, onSubmit],
+    [onChange, onSubmit],
   );
 
   const setValue = useCallback(

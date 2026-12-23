@@ -1,6 +1,10 @@
 import { isJsonNumber, isJsonObject, isJsonString } from "@kunai/types";
 
-import { applyObservedPropertySample, type PlayerStatsState } from "../mpv-stats";
+import {
+  applyObservedPropertySample,
+  type PlayerStatsSample,
+  type PlayerStatsState,
+} from "../mpv-stats";
 
 /** What one `GET /requests/status.json` from VLC's HTTP interface says. */
 export type VlcStatus = {
@@ -12,7 +16,19 @@ export type VlcStatus = {
   readonly video?: { readonly codec?: string };
   /** Pictures that reached the video output — VLC's proof a frame decoded. */
   readonly displayedPictures: number;
+  /** Playback speed, 1 when VLC does not say. */
+  readonly rate: number;
+  /** VLC's ids for the subtitle streams it has open, as `subtitle_track` takes them. */
+  readonly subtitleTrackIds: readonly number[];
 };
+
+// VLC translates every label it reports ("Stream 0" is "0. adatfolyam" in
+// Hungarian), and most values. These read the same in every language.
+const STREAM_NUMBER = /^\D*(\d+)\D*$/;
+const CODEC = /\(.{4}\)$/;
+const VIDEO = /^(?:Video|\d+x\d+|.*\((?:avc1|h26[45]|hevc|hvc1|hev1|vp[089]\d|av01|mp[4g]v)\))$/i;
+/** A sample rate, a bit rate: a subtitle has nothing to measure. */
+const MEASURED = /^\d/;
 
 /** Parse VLC's status JSON; null when it is not a VLC status document. */
 export function parseVlcStatus<T>(json: T): VlcStatus | null {
@@ -24,14 +40,23 @@ export function parseVlcStatus<T>(json: T): VlcStatus | null {
   const stats = isJsonObject(json.stats) ? json.stats : null;
   const displayed = stats && isJsonNumber(stats.displayedpictures) ? stats.displayedpictures : 0;
 
+  const rate = isJsonNumber(json.rate) && json.rate > 0 ? json.rate : 1;
+
   let video: VlcStatus["video"];
+  const subtitleTrackIds: number[] = [];
   const information = isJsonObject(json.information) ? json.information : null;
   const category = information && isJsonObject(information.category) ? information.category : null;
   if (category) {
     for (const [key, value] of Object.entries(category)) {
-      if (!key.startsWith("Stream") || !isJsonObject(value) || value.Type !== "Video") continue;
-      video = isJsonString(value.Codec) ? { codec: value.Codec } : {};
-      break;
+      const id = STREAM_NUMBER.exec(key)?.[1];
+      if (id === undefined || !isJsonObject(value)) continue;
+      const facts = Object.values(value).filter(isJsonString);
+      if (facts.some((fact) => VIDEO.test(fact))) {
+        const codec = facts.find((fact) => CODEC.test(fact));
+        video ??= codec ? { codec } : {};
+      } else if (!facts.some((fact) => MEASURED.test(fact))) {
+        subtitleTrackIds.push(Number(id));
+      }
     }
   }
 
@@ -44,9 +69,34 @@ export function parseVlcStatus<T>(json: T): VlcStatus | null {
         : raw === "stopped"
           ? "stopped"
           : "other";
-  return video
-    ? { state, positionSeconds, durationSeconds: length, video, displayedPictures: displayed }
-    : { state, positionSeconds, durationSeconds: length, displayedPictures: displayed };
+  const status = {
+    state,
+    positionSeconds,
+    durationSeconds: length,
+    displayedPictures: displayed,
+    rate,
+    subtitleTrackIds,
+  };
+  return video ? { ...status, video } : status;
+}
+
+/** Slack for poll timing and VLC's rounding before a change of position counts as a seek. */
+const BACKWARD_JUMP_SECONDS = 1;
+const FORWARD_JUMP_SECONDS = 3;
+/** A jump into this last part that nobody asked Kunai for may be a broken file running out. */
+const UNTRUSTED_END_FRACTION = 0.95;
+
+/**
+ * VLC never reports a seek. Its position moving back, or ahead by more than the
+ * time between two polls allows, is one: the watchdog, the skip tracker and the
+ * reached position all have to follow it there, as they do for mpv's `seeking`.
+ */
+export function isVlcSeek(previous: PlayerStatsSample | null, next: VlcStatus, at: number) {
+  if (!previous || previous.durationSeconds <= 0 || next.durationSeconds <= 0) return false;
+  const moved = next.positionSeconds - previous.positionSeconds;
+  if (moved < -BACKWARD_JUMP_SECONDS) return true;
+  const possible = ((at - previous.observedAt) / 1_000) * next.rate + FORWARD_JUMP_SECONDS;
+  return moved > possible && next.positionSeconds < next.durationSeconds * UNTRUSTED_END_FRACTION;
 }
 
 /**

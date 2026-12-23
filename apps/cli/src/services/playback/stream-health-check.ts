@@ -9,6 +9,7 @@ export {
 
 import type { StreamInfo } from "@/domain/types";
 import {
+  isStreamReachableForResolve,
   isStremioAddonProviderId,
   runStreamHealthCheck,
   STREAM_HEALTH_DEFAULTS,
@@ -53,6 +54,21 @@ export async function checkStreamPreflight(
     fetchImpl: options.fetchImpl,
   });
   return result.probe ?? { status: "reachable" };
+}
+
+const STILL_ANSWERS_TIMEOUT_MS = 3_000;
+
+/**
+ * Whether a stream that stopped on its own is still being served. Only a clear
+ * refusal says no: a slow or odd answer must not reopen what the user stopped.
+ */
+export async function streamStillAnswers(stream: {
+  readonly url: string;
+  readonly headers: Record<string, string>;
+}): Promise<boolean> {
+  return isStreamReachableForResolve(
+    await checkStreamPreflight(stream.url, stream.headers, STILL_ANSWERS_TIMEOUT_MS),
+  );
 }
 
 /**

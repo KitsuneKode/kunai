@@ -91,11 +91,6 @@ export function plainTimerAllowed(
   return kind === "functional" || !plain;
 }
 
-/** Skip Kitty cleanup and other forced redraws while plain mode owns the frame. */
-export function shouldSuppressRedraw(plain: boolean = plainModeEnabled()): boolean {
-  return plain;
-}
-
 /** Start a dismiss timer only when plain mode is not keeping the frame still. */
 export function armDecorativeTimer(
   slot: { current: ReturnType<typeof setTimeout> | null },

@@ -3,7 +3,7 @@ import { getDesignThemeName, setDesignTheme } from "@kunai/design";
 import { useInput } from "ink";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
-import { plainTimerAllowed, shouldSuppressRedraw } from "../plain-mode";
+import { plainTimerAllowed } from "../plain-mode";
 import { useStagePageSpace } from "../stage/stage-page";
 import { buildSettingsPage, resolveSettingsInitialLocation } from "./build-page";
 import { buildSettingsSubmenuView } from "./build-submenu";
@@ -32,7 +32,6 @@ export function SettingsShell({
   initialSectionId,
   onClose,
   onStatus,
-  onRedraw,
 }: {
   readonly container: Container;
   readonly commandMode: boolean;
@@ -42,7 +41,6 @@ export function SettingsShell({
   readonly initialSectionId?: string;
   readonly onClose: () => void;
   readonly onStatus: (message: string | null) => void;
-  readonly onRedraw: () => void;
 }) {
   const activeActionRef = useRef<{ id: string; controller: AbortController } | null>(null);
   const [state, setState] = useState<SettingsUiState>(() => {
@@ -246,7 +244,6 @@ export function SettingsShell({
     if (result.runActionId) {
       void runAction(result.runActionId);
     }
-    if (!shouldSuppressRedraw()) onRedraw();
   };
 
   useInput(
@@ -262,7 +259,6 @@ export function SettingsShell({
         ) {
           activeActionRef.current?.controller.abort();
           onStatus("Cancelling…");
-          if (!shouldSuppressRedraw()) onRedraw();
         }
         return;
       }

@@ -13,8 +13,8 @@ import { getKunaiPaths } from "@kunai/storage";
 const MINUTE_MS = 60_000;
 /** A terminal reads a picture at once. */
 const PICTURE_AGE_MS = 10 * MINUTE_MS;
-/** mpv may sit paused overnight with one of these still to read. */
-const PLAYBACK_AGE_MS = 48 * 60 * MINUTE_MS;
+/** Another Kunai may sit paused for days with one of these still to read. */
+const PLAYBACK_AGE_MS = 14 * 24 * 60 * MINUTE_MS;
 
 const PICTURE = /^kunai-tty-graphics-protocol-.+\.bin$/;
 /** From `createPrivateTempDir`: a label, then the six characters `mkdtemp` adds. */

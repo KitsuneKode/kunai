@@ -1,14 +1,17 @@
-import type {
-  CatalogScheduleInput,
-  CatalogSeriesReleaseProgress,
-} from "@/services/catalog/CatalogScheduleService";
+import type { CatalogScheduleInput } from "@/services/catalog/CatalogScheduleService";
+import type { CatalogSeriesReleaseProgress } from "@/services/catalog/release-progress";
 
-import type { CatalogProgressResult } from "./ReleaseReconciliationService";
+import type {
+  CatalogProgressFailure,
+  CatalogProgressReport,
+  CatalogProgressResult,
+} from "./ReleaseReconciliationService";
 import type { ReleaseReconciliationCandidate } from "./types";
 
 const ANILIST_BATCH_SIZE = 50;
 const ANILIST_BATCH_LIMIT = 2;
-const TMDB_TITLE_LIMIT = 5;
+const TMDB_TITLE_LIMIT = 10;
+const TMDB_CONCURRENCY = 5;
 
 export type CatalogProgressPort = {
   readonly prefetchAnimeReleaseProgressForTitles: (
@@ -25,52 +28,64 @@ export type CatalogProgressPort = {
 export async function loadCatalogProgress(
   catalog: CatalogProgressPort,
   candidates: readonly ReleaseReconciliationCandidate[],
-  signal?: AbortSignal,
-): Promise<readonly CatalogProgressResult[]> {
-  if (signal?.aborted) return [];
-  const workSignal = signal ?? new AbortController().signal;
+  signal: AbortSignal = new AbortController().signal,
+): Promise<CatalogProgressReport> {
+  const found: CatalogProgressResult[] = [];
+  const empty: ReleaseReconciliationCandidate[] = [];
+  const failed: CatalogProgressFailure[] = [];
+  const report: CatalogProgressReport = { found, empty, failed };
+  const settle = (
+    candidate: ReleaseReconciliationCandidate,
+    progress: CatalogSeriesReleaseProgress | null,
+  ) => {
+    if (progress) found.push({ candidate, ...progress });
+    else empty.push(candidate);
+  };
+
   const anilist = candidates.filter((candidate) => candidate.source === "anilist");
-  const tmdb = candidates
-    .filter((candidate) => candidate.source === "tmdb")
-    .slice(0, TMDB_TITLE_LIMIT);
-  const allowedAniList = anilist.slice(0, ANILIST_BATCH_SIZE * ANILIST_BATCH_LIMIT);
-
-  for (let offset = 0; offset < allowedAniList.length; offset += ANILIST_BATCH_SIZE) {
-    if (workSignal.aborted) break;
-    await catalog.prefetchAnimeReleaseProgressForTitles(
-      allowedAniList
-        .slice(offset, offset + ANILIST_BATCH_SIZE)
-        .map((candidate) => candidate.catalogId),
-      workSignal,
-    );
+  for (const batch of batches(anilist, ANILIST_BATCH_SIZE).slice(0, ANILIST_BATCH_LIMIT)) {
+    if (signal.aborted) return report;
+    try {
+      await catalog.prefetchAnimeReleaseProgressForTitles(
+        batch.map((candidate) => candidate.catalogId),
+        signal,
+      );
+      for (const candidate of batch) {
+        settle(candidate, catalog.peekAnimeReleaseProgress(candidate.catalogId));
+      }
+    } catch (error) {
+      failed.push(...batch.map((candidate) => ({ candidate, error })));
+    }
   }
 
-  const anilistProgress = allowedAniList.flatMap((candidate) => {
-    const progress = catalog.peekAnimeReleaseProgress(candidate.catalogId);
-    if (!progress) return [];
-    return [
-      {
-        candidate,
-        ...progress,
-      },
-    ];
-  });
-
-  const tmdbProgress: CatalogProgressResult[] = [];
-  for (const candidate of tmdb) {
-    if (workSignal.aborted || !candidate.anchorSeason) break;
-    const result = await catalog.getSeriesReleaseProgress(
-      {
-        source: "tmdb",
-        titleId: candidate.catalogId,
-        titleName: candidate.title,
-        type: "series",
-        season: candidate.anchorSeason,
-      },
-      workSignal,
+  const tmdb = candidates.filter((candidate) => candidate.source === "tmdb");
+  for (const batch of batches(tmdb.slice(0, TMDB_TITLE_LIMIT), TMDB_CONCURRENCY)) {
+    if (signal.aborted) return report;
+    await Promise.all(
+      batch.map(async (candidate) => {
+        try {
+          const progress = await catalog.getSeriesReleaseProgress(
+            {
+              source: "tmdb",
+              titleId: candidate.catalogId,
+              titleName: candidate.title,
+              type: "series",
+              season: candidate.anchorSeason,
+            },
+            signal,
+          );
+          settle(candidate, progress);
+        } catch (error) {
+          failed.push({ candidate, error });
+        }
+      }),
     );
-    if (result) tmdbProgress.push({ candidate, ...result });
   }
+  return report;
+}
 
-  return [...anilistProgress, ...tmdbProgress];
+function batches<T>(items: readonly T[], size: number): readonly (readonly T[])[] {
+  return Array.from({ length: Math.ceil(items.length / size) }, (_, index) =>
+    items.slice(index * size, (index + 1) * size),
+  );
 }

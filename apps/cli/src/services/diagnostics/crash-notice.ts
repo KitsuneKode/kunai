@@ -77,7 +77,7 @@ export function crashNotice(cause: Error | string, context: CrashContext): strin
   return [
     `Kunai closed because of an error: ${summary || "unknown"}`,
     context.started
-      ? "Your place and lists are saved. Run kunai to carry on."
+      ? "Run kunai again to pick up where you were."
       : "Run kunai doctor to check your setup.",
     "",
     "To report it, open this link:",

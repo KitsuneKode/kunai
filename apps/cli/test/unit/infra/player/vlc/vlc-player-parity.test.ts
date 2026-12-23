@@ -4,9 +4,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { PlaybackGeneration } from "@/domain/playback/playback-generation";
+import { MANAGED_MPV_CAPABILITIES } from "@/domain/playback/player-capabilities";
 import type { PlaybackTimingMetadata, StreamInfo } from "@/domain/types";
 import type { ActivePlayerControl } from "@/infra/player/PlayerControlService";
-import type { PlayerOptions, PlayerPlaybackEvent } from "@/infra/player/PlayerService";
+import type {
+  PlayerOptions,
+  PlayerPlaybackEvent,
+  PlayerService,
+} from "@/infra/player/PlayerService";
 import { stopSharedStreamGateway } from "@/infra/player/stream-gateway";
 import { VlcPlayerService, type VlcRuntime } from "@/infra/player/vlc/vlc-player-service";
 import type { JsonValue } from "@kunai/types";
@@ -19,7 +24,7 @@ type Answer = JsonValue | null;
  * A scripted VLC that can be launched more than once. Polls answer
  * `answer()`; the test swaps it to move the fake file along.
  */
-function fakeVlc() {
+function fakeVlc(answersCommand: (command: string) => void = () => {}) {
   const timers: Array<() => void> = [];
   const requests: string[] = [];
   const launches: string[][] = [];
@@ -27,6 +32,9 @@ function fakeVlc() {
   let answer: () => Answer = () => null;
   let exitCurrent: (code: number) => void = () => {};
   let clock = 1_000_000;
+  const asked: string[] = [];
+  const downloads: string[] = [];
+  let online = true;
   const launchWaiters: Array<{ count: number; resolve: () => void }> = [];
   const runtime: VlcRuntime = {
     discover: () => "/usr/bin/vlc",
@@ -51,6 +59,7 @@ function fakeVlc() {
     },
     getJson: async (url) => {
       requests.push(url);
+      answersCommand(new URL(url).search);
       return answer();
     },
     freePort: async () => 45678,
@@ -63,6 +72,14 @@ function fakeVlc() {
     },
     clearTimeout: () => {},
     now: () => clock,
+    streamAnswers: async ({ url }) => {
+      asked.push(url);
+      return online;
+    },
+    downloadSubtitle: async (url) => {
+      downloads.push(url);
+      return { bytes: new TextEncoder().encode("1"), extension: "srt" };
+    },
   };
   const settle = async () => {
     // Session setup does real file I/O; let it and every queued promise run.
@@ -75,7 +92,12 @@ function fakeVlc() {
     requests,
     launches,
     kills,
+    asked,
+    downloads,
     settle,
+    goOffline: () => {
+      online = false;
+    },
     /** Resolves once VLC has been launched `count` times, then lets the first poll queue. */
     launched: async (count = 1) => {
       if (launches.length < count) {
@@ -134,8 +156,8 @@ const TIMING: PlaybackTimingMetadata = {
   preview: [],
 };
 
-function harness() {
-  const vlc = fakeVlc();
+function harness(answersCommand?: (command: string) => void, mpv?: () => PlayerService) {
+  const vlc = fakeVlc(answersCommand);
   let active: ActivePlayerControl | null = null;
   const service = new VlcPlayerService({
     playerControl: {
@@ -145,6 +167,7 @@ function harness() {
       getActive: () => active,
     },
     runtime: vlc.runtime,
+    mpv,
   });
   const events: PlayerPlaybackEvent[] = [];
   const generations: PlaybackGeneration[] = [];
@@ -280,17 +303,169 @@ describe("VLC keeps its window for the next episode", () => {
     await second;
   });
 
-  test("outside autoplay-chain VLC exits with its file, as before", async () => {
+  test("outside autoplay-chain Kunai closes the window when the file ends", async () => {
     const h = harness();
     const playback = h.service.play(STREAM, h.options());
     await h.vlc.launched();
-    expect(h.vlc.launches[0]).toContain("--play-and-exit");
     await playFrom(h, 1_430, 10);
-    // A poll can catch VLC's last "stopped" status before it exits; the file
-    // still ends where it was, not as a file that never opened.
     h.vlc.setAnswer(() => STOPPED);
     await h.vlc.poll();
-    await h.vlc.exit(0);
+    expect((await playback).endReason).toBe("eof");
+    expect(h.vlc.kills).toEqual(["SIGTERM"]);
+    expect(h.events.at(-1)).toEqual({ type: "player-closed" });
+  });
+
+  test("the old file leaves VLC's list before the next one plays", async () => {
+    const h = harness();
+    const chain = h.options({ playbackMode: "autoplay-chain" });
+    const first = h.service.play(STREAM, chain);
+    await h.vlc.launched();
+    await playFrom(h, 1_430, 10);
+    h.vlc.setAnswer(() => STOPPED);
+    await h.vlc.poll();
+    await first;
+    const second = h.service.play(STREAM, chain);
+    await h.vlc.settle();
+    const commands = h.vlc.requests.filter((url) => /pl_empty|in_play/.test(url));
+    expect(commands[0]).toEndWith("?command=pl_empty");
+    expect(commands[1]).toContain("command=in_play");
+    await h.vlc.exit();
+    await second;
+  });
+});
+
+describe("VLC positions Kunai can trust", () => {
+  test("a rewind is where the viewer is now, and it is not a stall", async () => {
+    const h = harness();
+    const playback = h.service.play(STREAM, h.options());
+    await h.vlc.launched();
+    await playFrom(h, 600, 5);
+    await playFrom(h, 200, 5);
+    await h.vlc.exit();
+    const result = await playback;
+    expect(result.endReason).toBe("quit");
+    expect(result.lastReliableProgressSeconds).toBeLessThan(210);
+    expect(h.events.map((event) => event.type)).not.toContain("stream-stalled");
+  });
+
+  test("a credits skip that ends the file finishes the episode", async () => {
+    const h = harness();
+    const playback = h.service.play(
+      STREAM,
+      h.options({ timing: { ...TIMING, credits: [{ startMs: 1_300_000, endMs: 1_440_000 }] } }),
+    );
+    await h.vlc.launched();
+    await playFrom(h, 1_290, 11);
+    expect(seeks(h.vlc.requests)).toEqual(["1440"]);
+    // Measured: VLC stops within 300 ms of that seek, before another poll.
+    h.vlc.setAnswer(() => STOPPED);
+    await h.vlc.poll();
     expect((await playback).endReason).toBe("eof");
   });
+});
+
+describe("VLC stops partway through a stream", () => {
+  async function stopAt600(prepare: (h: ReturnType<typeof harness>) => void) {
+    const h = harness();
+    const playback = h.service.play(STREAM, h.options());
+    await h.vlc.launched();
+    await playFrom(h, 600, 5);
+    prepare(h);
+    h.vlc.setAnswer(() => STOPPED);
+    await h.vlc.poll();
+    return { h, result: await playback };
+  }
+
+  test("a server that went away is a dead stream, so Kunai carries on elsewhere", async () => {
+    const { h, result } = await stopAt600((current) => current.vlc.goOffline());
+    expect(h.vlc.asked).toEqual([STREAM.url]);
+    expect(result.endReason).toBe("error");
+    expect(result.suspectedDeadStream).toBe(true);
+    expect(result.lastReliableProgressSeconds).toBeGreaterThan(600);
+  });
+
+  test("a server that still answers means the viewer pressed Stop", async () => {
+    const { result } = await stopAt600(() => {});
+    expect(result.endReason).toBe("quit");
+    expect(result.suspectedDeadStream).toBeUndefined();
+  });
+
+  test("a window the viewer closed is never questioned", async () => {
+    const h = harness();
+    const playback = h.service.play(STREAM, h.options());
+    await h.vlc.launched();
+    await playFrom(h, 600, 5);
+    h.vlc.goOffline();
+    await h.vlc.exit();
+    expect((await playback).endReason).toBe("quit");
+    expect(h.vlc.asked).toEqual([]);
+  });
+});
+
+describe("VLC subtitles while playing", () => {
+  test("a subtitle picked in Kunai is loaded once, shown, and can be turned off", async () => {
+    const subtitles: number[] = [];
+    const h = harness((command) => {
+      if (command.includes("command=addsubtitle")) subtitles.push(2 + subtitles.length);
+    });
+    const withTracks = () => {
+      const category: Record<string, JsonValue> = {
+        "Stream 0": { Type: "Video", Codec: "H264" },
+        "Stream 1": { Type: "Audio", Codec: "AAC" },
+      };
+      for (const id of subtitles) category[`Stream ${id}`] = { Type: "Subtitle" };
+      return {
+        state: "playing",
+        time: 30,
+        length: 1_440,
+        position: 30 / 1_440,
+        stats: { displayedpictures: 700 },
+        information: { category },
+      };
+    };
+    const playback = h.service.play(STREAM, h.options());
+    await h.vlc.launched();
+    h.vlc.setAnswer(withTracks);
+    await h.vlc.poll();
+
+    const picked = "https://subs.example/en.srt";
+    expect(await h.active()?.selectSubtitle?.({ subtitleUrl: picked })).toBe(true);
+    expect(await h.active()?.selectSubtitle?.({ subtitleUrl: null })).toBe(true);
+    expect(await h.active()?.selectSubtitle?.({ subtitleUrl: picked })).toBe(true);
+    const shown = h.vlc.requests.flatMap(
+      (url) => /subtitle_track&val=(-?\d+)/.exec(url)?.slice(1) ?? [],
+    );
+    expect(shown).toEqual(["2", "-1", "2"]);
+    expect(h.vlc.downloads).toEqual([picked]);
+    // VLC is given Kunai's own file, never the address.
+    expect(h.vlc.requests.some((url) => url.includes("subs.example"))).toBe(false);
+
+    expect(
+      await h.active()?.attachSubtitles?.({ primarySubtitle: "https://subs.example/fr.srt" }),
+    ).toBe(1);
+    expect(h.events).toContainEqual({ type: "late-subtitles-attached", trackCount: 1 });
+    await h.vlc.exit();
+    await playback;
+  });
+});
+
+test("YouTube plays in mpv when VLC is the chosen player", async () => {
+  const played: string[] = [];
+  const h = harness(undefined, () => ({
+    capabilities: MANAGED_MPV_CAPABILITIES,
+    play: async (stream) => {
+      played.push(stream.url);
+      return { watchedSeconds: 5, duration: 5, endReason: "eof" };
+    },
+    playLocal: async () => ({ watchedSeconds: 0, duration: 0, endReason: "quit" }),
+    releasePersistentSession: async () => {},
+    killActiveMpvProcessesSync: () => {},
+    beginShutdown: () => {},
+    isAvailable: async () => true,
+  }));
+  const url = "https://www.youtube.com/watch?v=aqz-KE-bpKQ";
+  const result = await h.service.play({ ...STREAM, url, requiresYtdl: true }, h.options());
+  expect(result.endReason).toBe("eof");
+  expect(played).toEqual([url]);
+  expect(h.vlc.launches).toEqual([]);
 });

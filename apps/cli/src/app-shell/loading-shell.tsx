@@ -8,7 +8,6 @@ import type { AppCommandId } from "./commands";
 import { momentForLoading } from "./companion-moment";
 import { CompanionCueHost } from "./CompanionHost";
 import { useLoadingElapsed as useElapsed } from "./hooks/use-loading-elapsed";
-import { usePlaybackPosterSurfaceCleanup } from "./image-pane";
 import { isUndoKey } from "./keybinding-runtime";
 import { buildLoadingFooterActions } from "./loading-shell-model";
 import {
@@ -199,7 +198,6 @@ export const LoadingShell = React.memo(function LoadingShell({
   const [, setFavoriteTick] = React.useState(0);
   const memoryPanelPinned = Boolean(state.showMemory && memoryPanelVisible);
 
-  usePlaybackPosterSurfaceCleanup(state.operation);
   const supervisingPlayback = isPlaybackSupervisionOperation(state.operation);
   const rootContentSuspended = useRootContentSuspended();
   const waitingForPlayback =

@@ -5,6 +5,7 @@ import { join, posix, win32 } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { whichLive } from "../../os/which";
+import { toMpvLanguageToken } from "../mpv-stream-http-headers";
 
 /**
  * How Kunai drives desktop VLC. Measured against VLC 3.0.24 (see
@@ -103,16 +104,14 @@ export type VlcItem = {
   readonly startAtSeconds?: number;
   /** One subtitle, attached to this input only (a global one leaks into the next). */
   readonly subtitle?: string;
+  /** The saved audio and subtitle choices, in the words mpv's options take. */
+  readonly audioPreference?: string;
+  readonly subtitlePreference?: string;
 };
 
 export type VlcLaunchInput = VlcItem & {
   readonly port: number;
   readonly configPath: string;
-  /**
-   * Keep the window open when the file ends (`--play-and-stop`), so the next
-   * episode can play in it; otherwise VLC exits with the file.
-   */
-  readonly keepOpen?: boolean;
   /** Test and headless hooks (`--intf=dummy`, `--vout=dummy`); empty in normal use. */
   readonly extraArgs?: readonly string[];
 };
@@ -135,6 +134,12 @@ export function vlcItemOptions(item: VlcItem): string[] {
         : `:sub-file=${item.subtitle}`,
     );
   }
+  const audio = toMpvLanguageToken(item.audioPreference, { forSubtitle: false });
+  // VLC has no word for "the original": its own first track is that.
+  if (audio && audio !== "orig") options.push(`:audio-language=${audio}`);
+  const subtitles = toMpvLanguageToken(item.subtitlePreference, { forSubtitle: true });
+  if (subtitles === "no") options.push(":no-spu");
+  else if (subtitles && subtitles !== "orig") options.push(`:sub-language=${subtitles}`);
   return options;
 }
 
@@ -156,7 +161,10 @@ export function buildVlcInPlayQuery(item: VlcItem): string {
  * only adds a loopback control interface and pins the behaviours that would
  * otherwise break observation.
  */
-export function buildVlcArgs(input: VlcLaunchInput): string[] {
+export function buildVlcArgs(
+  input: VlcLaunchInput,
+  platform: NodeJS.Platform = process.platform,
+): string[] {
   return [
     "--extraintf=http",
     "--http-host=127.0.0.1",
@@ -170,9 +178,12 @@ export function buildVlcArgs(input: VlcLaunchInput): string[] {
     "--no-loop",
     "--no-repeat",
     "--no-random",
-    input.keepOpen ? "--play-and-stop" : "--play-and-exit",
+    // The window outlives the file, so a file that stopped and a window the user
+    // closed are different things. Kunai closes it when nothing follows.
+    "--play-and-stop",
     "--no-video-title-show",
-    "--no-qt-privacy-ask",
+    // VLC for macOS has no Qt interface, and refuses to start on an unknown option.
+    ...(platform === "darwin" ? [] : ["--no-qt-privacy-ask"]),
     ...(input.extraArgs ?? []),
     input.url,
     ...vlcItemOptions(input),

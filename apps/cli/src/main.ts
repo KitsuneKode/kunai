@@ -1,5 +1,4 @@
 #!/usr/bin/env bun
-import { existsSync } from "node:fs";
 // =============================================================================
 // Kunai - Canonical Runtime Entry Point
 //
@@ -42,6 +41,7 @@ import type { createContainer } from "@/container";
 import type { KunaiShareAction, PlaybackTargetRef } from "@/domain/share/playback-target-ref";
 import type { EpisodeInfo, SearchResult, TitleInfo } from "@/domain/types";
 import { isProcessEntrypoint } from "@/infra/build/entrypoint";
+import { isClosedTerminal } from "@/infra/closed-terminal";
 import { prepareCliProfile } from "@/infra/storage/desktop-profile-startup";
 import type { HistoryProgress } from "@kunai/storage";
 
@@ -74,6 +74,7 @@ let processHandlersInitialized = false;
 /** Resolves once startup lifetime-lock acquisition settled (versioned binary). */
 let lifetimeLockReady: Promise<void> = Promise.resolve();
 let fatalExitError: Error | string | null = null;
+let windowClosed = false;
 
 async function printCrash(cause: Error | string): Promise<void> {
   try {
@@ -87,6 +88,16 @@ async function printCrash(cause: Error | string): Promise<void> {
   } catch {
     console.error("Fatal error:", cause);
   }
+}
+
+/** What fails once the window is closed is part of closing, not a crash to report. */
+function shutDownAfter(reason: string, cause: unknown): Promise<void> {
+  windowClosed ||= isClosedTerminal(cause);
+  if (windowClosed) {
+    return getShutdownCoordinator().request({ reason: "terminal closed", exitCode: 129 });
+  }
+  fatalExitError = cause instanceof Error ? cause : String(cause);
+  return getShutdownCoordinator().request({ reason, exitCode: 1, fatal: true });
 }
 
 async function shutdownShell(): Promise<void> {
@@ -125,7 +136,7 @@ function liveMainShutdownDeps(): MainShutdownDeps {
       await disposeContainer(globalContainer);
     },
     exit: async (code) => {
-      if (fatalExitError) await printCrash(fatalExitError);
+      if (fatalExitError) await Promise.race([printCrash(fatalExitError), Bun.sleep(1_000)]);
       process.exit(code);
     },
   };
@@ -1104,48 +1115,14 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
 
   if (!config.offlineMode) {
     container.downloadService.kickQueue("startup");
+    // The scheduler takes no work once the app is closing, so nothing has to stop it.
+    void import("@/services/release-reconciliation/enqueue-release-reconciliation").then(
+      ({ startReleaseChecks }) => startReleaseChecks(container),
+    );
+    void import("@/services/update/background-update").then(({ startBackgroundUpdate }) =>
+      startBackgroundUpdate(container, KUNAI_VERSION),
+    );
   }
-  // Background update: binary channel auto-applies; others notify-only.
-  if (!config.offlineMode)
-    void (async () => {
-      try {
-        const { readInstallManifest } = await import("./services/update/install-manifest");
-        const { detectInstallMethod } = await import("./services/update/install-method");
-        const manifest = await readInstallManifest();
-        const channel = manifest?.method ?? detectInstallMethod({ fileExists: existsSync }).kind;
-        const rawConfig = container.config.getRaw();
-
-        if (channel === "binary" && rawConfig.autoApplyBinaryUpdates) {
-          const result = await container.binaryAutoUpdater.runOnce();
-          if (
-            (result.status === "installed" || result.status === "pending-restart") &&
-            "version" in result
-          ) {
-            container.notificationService.recordSignals([
-              {
-                type: "app-update",
-                currentVersion: KUNAI_VERSION,
-                latestVersion: result.version,
-                pendingRestart: true,
-              },
-            ]);
-          }
-          // The startup check above already ran and produced the user-facing
-          // notification. Arm only the interval here so startup never performs
-          // the same ownership/network checks twice.
-          container.binaryAutoUpdater.startBackground({ runImmediately: false });
-          return;
-        }
-
-        const { updateSignalFromCheck } =
-          await import("@/services/notifications/notification-update-signal");
-        const result = await container.updateService.checkForUpdate();
-        const signal = updateSignalFromCheck(result);
-        if (signal) container.notificationService.recordSignals([signal]);
-      } catch {
-        // checkForUpdate records its own failures; keep startup fire-and-forget.
-      }
-    })();
 
   // Provider-health notice: if a lane's configured default provider is
   // measured `down`, surface a one-row suggestion for a healthier alternative.
@@ -1274,10 +1251,7 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
     });
   }
   const { waitForFirstFrame, exited } = launchSessionApp(container);
-  void exited.catch((error) => {
-    fatalExitError = error instanceof Error ? error : String(error);
-    return getShutdownCoordinator().request({ reason: "shell failure", exitCode: 1, fatal: true });
-  });
+  void exited.catch((error) => shutDownAfter("shell failure", error));
   recordCliStartupMilestone(container.diagnosticsService, "shell-mounted");
   const firstScreen = firstScreenDrawn(waitForFirstFrame, rootContent, () =>
     recordCliStartupMilestone(container.diagnosticsService, "shell-frame-flushed"),
@@ -1378,8 +1352,7 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
     await getShutdownCoordinator().request({ reason: "normal exit", exitCode: 0 });
   } catch (e) {
     logger.error("Kunai crashed", { error: String(e) });
-    fatalExitError = e instanceof Error ? e : String(e);
-    await getShutdownCoordinator().request({ reason: "fatal error", exitCode: 1, fatal: true });
+    await shutDownAfter("fatal error", e);
   }
 }
 
@@ -1395,7 +1368,8 @@ function setupSignalHandlers(): void {
   bindShutdownRequestHandler((intent) => getShutdownCoordinator().request(intent));
 
   const requestSignalShutdown = (signal: string, exitCode: number): void => {
-    console.log(`\nReceived ${signal}, shutting down cleanly...`);
+    windowClosed ||= signal === "SIGHUP";
+    if (!windowClosed) console.log(`\nReceived ${signal}, shutting down cleanly...`);
     void getShutdownCoordinator().request({ reason: signal, exitCode });
   };
 
@@ -1418,23 +1392,8 @@ function setupSignalHandlers(): void {
     }
   });
 
-  process.on("uncaughtException", (e) => {
-    fatalExitError = e instanceof Error ? e : String(e);
-    void getShutdownCoordinator().request({
-      reason: "uncaught exception",
-      exitCode: 1,
-      fatal: true,
-    });
-  });
-
-  process.on("unhandledRejection", (e) => {
-    fatalExitError = e instanceof Error ? e : String(e);
-    void getShutdownCoordinator().request({
-      reason: "unhandled rejection",
-      exitCode: 1,
-      fatal: true,
-    });
-  });
+  process.on("uncaughtException", (e) => void shutDownAfter("uncaught exception", e));
+  process.on("unhandledRejection", (e) => void shutDownAfter("unhandled rejection", e));
 }
 
 // Every maintenance subcommand runs before the shell boots; one list feeds both.

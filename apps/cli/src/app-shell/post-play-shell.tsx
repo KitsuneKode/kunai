@@ -10,7 +10,6 @@ import type { ContentType } from "@/domain/types";
 import { Box, Text } from "ink";
 import React from "react";
 
-import type { KittyPlacementSlot } from "./kitty-placement-registry";
 import { resolveSeasonAwarePosterUrl } from "./media-art";
 import { reducedMotionEnabled } from "./motion-policy";
 import { plainModeEnabled } from "./plain-mode";
@@ -20,6 +19,7 @@ import {
   type PostPlayHeroKind,
   type PostPlayView,
 } from "./post-play-view";
+import type { PictureSlot } from "./poster-types";
 import { useFrameTick } from "./primitives/SakuraPetal";
 import { ViewportResizeGate } from "./shell-primitives";
 import { measureColumns, truncateLine } from "./shell-text";
@@ -117,7 +117,7 @@ const PICK_SLOTS = [
   "postplay-discovery-0",
   "postplay-discovery-1",
   "postplay-discovery-2",
-] as const satisfies readonly KittyPlacementSlot[];
+] as const satisfies readonly PictureSlot[];
 
 function PickPoster({
   card,
@@ -126,7 +126,7 @@ function PickPoster({
   columns,
 }: {
   readonly card: PostPlayDiscoveryCard;
-  readonly slot: KittyPlacementSlot;
+  readonly slot: PictureSlot;
   readonly rows: number;
   readonly columns: number;
 }) {

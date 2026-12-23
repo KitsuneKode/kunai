@@ -389,7 +389,12 @@ describe("PersistentMpvSession fake IPC lifecycle harness", () => {
       expect(pendingLoadOwners(session)).toBe(1);
       harness.callbacks().onFileLoaded?.({ observedAt: 5 });
       await completed.promise;
-      expect(harness.commands).toContainEqual(["seek", 100, "absolute"]);
+      // The reload carries the position: no second seek, and a paused viewer stays paused.
+      const reload = harness.commands.findIndex((command) => command[0] === "loadfile");
+      expect(harness.commands[reload]?.at(-1)).toMatchObject({ start: "100" });
+      const afterReload = harness.commands.slice(reload).map((command) => command.slice(0, 2));
+      expect(afterReload.some(([name]) => name === "seek")).toBe(false);
+      expect(afterReload).not.toContainEqual(["set_property", "pause"]);
       expect(harness.commands).toContainEqual(["sub-add", ownedSubtitlePath, "select", "", ""]);
       const playback = session.waitForCurrentPlayback();
       harness.callbacks().onEndFile({ reason: "quit", observedAt: 6 });
@@ -1295,63 +1300,6 @@ describe("PersistentMpvSession fake IPC lifecycle harness", () => {
     const playbackResult = session.waitForCurrentPlayback();
     harness.callbacks().onEndFile({ reason: "quit", observedAt: 18_200 });
     await playbackResult;
-  });
-
-  test("a replacement during reconnect seek blocks every stale completion command", async () => {
-    let releaseSeek!: () => void;
-    let seekStarted!: () => void;
-    const seekReached = new Promise<void>((resolve) => {
-      seekStarted = resolve;
-    });
-    const seekGate = new Promise<void>((resolve) => {
-      releaseSeek = resolve;
-    });
-    const harness = createHarness({
-      beforeSend: async (command) => {
-        if (command[0] !== "seek") return;
-        seekStarted();
-        await seekGate;
-      },
-    });
-    const session = await PersistentMpvSession.create({
-      stream: createStream({ url: "https://video.example/reconnect-race.m3u8" }),
-      options: {
-        displayTitle: "Episode 1",
-        primarySubtitle: "https://subs.example/episode-1.vtt",
-      },
-      kitsuneConfig: {
-        mpvInProcessStreamReconnect: true,
-        mpvInProcessStreamReconnectMaxAttempts: 1,
-        mpvKunaiScriptOpts: "",
-      } as never,
-      onControlReady: () => {},
-      runtime: harness.runtime,
-    });
-    harness.callbacks().onFileLoaded?.({ observedAt: 1 });
-    harness.callbacks().onPropertyUpdate({ name: "duration", value: 600, observedAt: 2 });
-    harness.callbacks().onPropertyUpdate({ name: "time-pos", value: 100, observedAt: 3 });
-    harness
-      .callbacks()
-      .onPropertyUpdate({ name: "demuxer-via-network", value: true, observedAt: 4 });
-    harness.callbacks().onPropertyUpdate({
-      name: "demuxer-cache-state",
-      value: { "fw-bytes": 0 },
-      observedAt: 5,
-    });
-    harness.callbacks().onEndFile({ reason: "error", observedAt: 6 });
-    await flushAsyncWork();
-    harness.callbacks().onFileLoaded?.({ observedAt: 7 });
-    await seekReached;
-
-    // A stop/replacement retires the reconnect's generation before its IPC
-    // command resolves. Drive that private seam directly so the test controls
-    // the exact await boundary instead of needing a second active cycle.
-    (session as unknown as { advanceCycleGeneration(): unknown }).advanceCycleGeneration();
-    const replacementCommandCount = harness.commands.length;
-    releaseSeek();
-    await flushAsyncWork();
-
-    expect(harness.commands.slice(replacementCommandCount)).toEqual([]);
   });
 
   test("a replacement during reconnect subtitle cleanup blocks stale subtitle attachment", async () => {

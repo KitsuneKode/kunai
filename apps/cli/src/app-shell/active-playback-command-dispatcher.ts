@@ -190,7 +190,7 @@ export async function dispatchActivePlaybackCommand(
     action === "source" ||
     action === "quality"
   ) {
-    if (!capabilities.trackControl) return "ignored";
+    if (capabilities.observation === "detached") return "ignored";
     await deps.openStreamSelectionPicker(deps, action, `playback-loading-command-${action}`);
     return "handled";
   }

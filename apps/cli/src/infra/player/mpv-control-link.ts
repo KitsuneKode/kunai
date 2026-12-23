@@ -53,7 +53,6 @@ export class MpvControlLink {
     void session.send(["observe_property", 200, "user-data/kunai-request"], 1_000);
     void session.send(["observe_property", 201, "user-data/kunai-resume-choice"], 1_000);
     void session.send(["observe_property", 202, "user-data/kunai-track-changed"], 1_000);
-    void session.send(["observe_property", 203, "pause"], 1_000);
   }
 
   /**

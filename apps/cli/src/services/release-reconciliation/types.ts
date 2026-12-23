@@ -23,6 +23,8 @@ export type ReleaseReconciliationHistoryRow = EpisodeCursor & {
   readonly completed: boolean;
   readonly externalIds?: ProviderExternalIds;
   readonly updatedAt: string;
+  /** Followed and not started: every episode is still ahead, whatever the season. */
+  readonly notStarted?: boolean;
 };
 
 export type ReleaseReconciliationCandidate = EpisodeCursor & {

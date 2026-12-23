@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 
 import { loadCalendarResults } from "@/app/search/calendar-results";
+import { formatTmdbDateKey } from "@/services/catalog/tmdb-release";
 
 function withCalendarServices(input: {
   readonly stateManager: { readonly getState: () => { readonly mode: "anime" | "series" } };
@@ -9,6 +10,7 @@ function withCalendarServices(input: {
   readonly releaseProgressWriter?: Record<string, unknown>;
   readonly historyRepository?: Record<string, unknown>;
   readonly continueWatchingService?: Record<string, unknown>;
+  readonly followedTitleRepository?: { readonly listByPreference: () => readonly object[] };
 }) {
   return {
     ...input,
@@ -661,4 +663,49 @@ test("treats three fulfilled empty source responses as a real empty week", async
   );
   expect(bundle.results).toEqual([]);
   expect(bundle.missing).toEqual([]);
+});
+
+test("a followed show the catalog's list leaves out is still on the calendar, once", async () => {
+  const inTwoDays = new Date();
+  inTwoDays.setDate(inTwoDays.getDate() + 2);
+  inTwoDays.setHours(23, 59, 0, 0);
+  const releaseAt = formatTmdbDateKey(inTwoDays);
+  const listed = {
+    source: "tmdb",
+    titleId: "1",
+    titleName: "Listed",
+    type: "series",
+    releaseAt,
+    releasePrecision: "date",
+    status: "upcoming",
+    posterPath: "/listed.jpg",
+  };
+  const follow = (id: string) => ({
+    titleId: id,
+    mediaKind: "series",
+    title: id === "1" ? "Listed" : "Left out",
+    preference: "following",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+    externalIds: { tmdbId: id },
+  });
+  const airing = { nextAiringSeason: 2, nextAiringEpisode: 5 };
+  const { results } = await loadCalendarResults(
+    withCalendarServices({
+      stateManager: { getState: () => ({ mode: "series" }) },
+      timelineService: {
+        loadReleaseWindow: async (mode: string) => (mode === "series" ? [listed] : []),
+      },
+      historyRepository: { listLatestByTitle: () => [] },
+      followedTitleRepository: { listByPreference: () => [follow("1"), follow("2")] },
+      releaseProgressCache: {
+        getByTitleIds: (ids: readonly string[]) =>
+          new Map(ids.map((id) => [id, { ...airing, nextAiringAt: inTwoDays.toISOString() }])),
+      },
+    }) as never,
+  );
+
+  expect(results).toMatchObject([
+    { id: "2", title: "Left out", calendar: { season: 2, episode: 5 } },
+    { id: "1", title: "Listed", posterPath: "/listed.jpg", calendar: { season: 2, episode: 5 } },
+  ]);
 });

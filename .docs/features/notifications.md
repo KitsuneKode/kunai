@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-23"
+lastReviewed: "2026-12-23T14:10:05Z"
 ---
 
 # Notifications
@@ -23,6 +23,21 @@ They are not diagnostics. Diagnostics explain technical evidence; notifications 
   watched, or the update is installed or replaced by a newer one
   (`apps/cli/src/services/notifications/settle-notices.ts`, run when the list opens)
 - desktop notices are off until asked for
+
+## New episodes
+
+`apps/cli/src/services/release-reconciliation/` asks the catalogs about every
+title you watch or follow, when home opens and every 30 minutes while the app
+stays open. Power saver turns it off.
+
+- a title is asked about again 15 minutes after its next episode airs, and at
+  least once a day. One with nothing new for 60 days waits a week
+- one title that fails, or that the catalog has no dates for, waits on its own
+- an episode is news only when it aired after you last watched. For a title you
+  follow and have not started, that is since you followed it
+- the next season is news once, when it starts after you finished the last one
+- AniList gives exact times. TMDB gives days, which count as over at midnight
+  local time
 
 ## Inbox
 

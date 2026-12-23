@@ -231,7 +231,8 @@ export class SixelOverlayManager {
   }
 
   private deleteKittyOverlay(image: KittyOverlayImage, free: boolean): void {
-    runtime.write(`\x1b_Ga=d,d=${free ? "I" : "i"},i=${image.imageId},q=2;\x1b\\`);
+    const how = free && !image.kept ? "I" : "i";
+    runtime.write(`\x1b_Ga=d,d=${how},i=${image.imageId},q=2;\x1b\\`);
   }
 
   /**
@@ -310,7 +311,8 @@ export class SixelOverlayManager {
             if (next?.kitty && sameRect(shown.rect, next.rect)) replaced.push(shown.kitty);
             else this.deleteKittyOverlay(shown.kitty, true);
             this.shown.delete(id);
-          } else if (next && !sameRect(shown.rect, next.rect)) {
+          } else if (next && !shown.kitty.kept && !sameRect(shown.rect, next.rect)) {
+            // A kept picture is placed under the same number, which moves it with no gap.
             this.deleteKittyOverlay(shown.kitty, false);
           }
         } else if (!next || !sameRect(shown.rect, next.rect)) {
@@ -338,7 +340,9 @@ export class SixelOverlayManager {
       }
       for (const image of replaced) this.deleteKittyOverlay(image, true);
       // What a moved picture left behind sits on rows the next frame would skip.
-      if (moved) this.repaintFrame?.();
+      // Not now: Ink may still be writing the frame that moved it, and would
+      // take the older one for the last.
+      if (moved) runtime.schedule(() => this.repaintFrame?.());
     } catch (error) {
       debugImage(`sixel overlay failed: ${error instanceof Error ? error.message : String(error)}`);
     } finally {

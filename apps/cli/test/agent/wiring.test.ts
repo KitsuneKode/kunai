@@ -176,6 +176,10 @@ async function withSession(
   }
 }
 
+/** The results page marks the same title, so the top of the page has to be there too. */
+const onUpNext = (frame: string): boolean =>
+  /Up Next .*\d waiting/.test(frame) && frame.includes("▌ Smoke Movie");
+
 /** Letters search, so every command goes through the palette. */
 async function runCommand(s: AgentSession, command: string): Promise<void> {
   s.press("/");
@@ -355,7 +359,7 @@ describe("agent wiring · remove and undo", () => {
           await runCommand(s, "queue-add");
           await s.waitForBackend((i) => i.queue().length === 1, "queued");
           await runCommand(s, "up-next");
-          await s.waitForFrame((f) => f.includes("▌ Smoke Movie"), "up-next surface");
+          await s.waitForFrame(onUpNext, "up-next surface");
           await s.waitSettled();
           s.press(K.delete);
           await s.waitForBackend((i) => i.queue().length === 0, "removed from the queue");
@@ -440,7 +444,7 @@ describe("agent wiring · session undo", () => {
       await s.waitForBackend((i) => i.queue().length === 1, "queued again");
 
       await runCommand(s, "up-next");
-      await s.waitForFrame((f) => f.includes("▌ Smoke Movie"), "up-next surface");
+      await s.waitForFrame(onUpNext, "up-next surface");
       await s.waitSettled();
       s.press(K.delete);
       await s.waitForBackend((i) => i.queue().length === 0, "Delete removed the row");
@@ -1630,7 +1634,7 @@ describe("agent wiring · playing", () => {
     );
   }, 45_000);
 
-  it("VLC capabilities replace track shortcuts with one line", async () => {
+  it("VLC keeps the same track keys as mpv", async () => {
     await withSession(
       "wiring-now-playing-vlc",
       {
@@ -1646,8 +1650,7 @@ describe("agent wiring · playing", () => {
       async (s) => {
         await openNowPlaying(s, "series", "Smoke Series");
         const frame = s.frame();
-        expect(frame).toContain("Switching tracks needs mpv");
-        expect(keyRow(frame)).not.toContain("o source");
+        expect(keyRow(frame)).toContain("o source");
         expect(keyRow(frame)).toContain("e episodes");
       },
     );

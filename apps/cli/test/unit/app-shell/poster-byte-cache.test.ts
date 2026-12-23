@@ -147,6 +147,31 @@ describe("ByteBudgetLruCache", () => {
     ]);
   });
 
+  test("never evicts an entry in use, even past the budget", () => {
+    const evicted: string[] = [];
+    const inUse = new Set(["aaaa"]);
+    const cache = new ByteBudgetLruCache<string, string>({
+      maxEntries: 2,
+      maxBytes: 8,
+      weight: (value) => value.length,
+      inUse: (value) => inUse.has(value),
+      onEvict: (key) => evicted.push(key),
+    });
+    cache.set("a", "aaaa");
+    cache.set("b", "bbbb");
+    cache.set("c", "cccc");
+    expect(evicted).toEqual(["b"]);
+
+    inUse.add("cccc");
+    cache.set("d", "dddd");
+    expect(evicted).toEqual(["b"]);
+    expect(cache.size).toBe(3);
+
+    inUse.clear();
+    cache.set("e", "eeee");
+    expect(evicted).toEqual(["b", "a", "c"]);
+  });
+
   test("works without an onEvict callback", () => {
     const cache = new ByteBudgetLruCache<string, string>({
       maxEntries: 1,

@@ -9,7 +9,7 @@ export {
   markDataMigrationApplied,
   markHistoryIdentityConsolidatorApplied,
   markWatchLedgerBackfillApplied,
-} from "./migrations";
+} from "./data-migration-markers";
 export { runDatabaseMaintenance } from "./maintenance";
 export type {
   CacheMaintenancePruneCounts,

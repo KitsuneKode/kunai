@@ -56,6 +56,22 @@ describe("playback-watchdog", () => {
     timers = [];
   });
 
+  test("a buffering player is reported once a second, however often it speaks", () => {
+    const events: PlayerPlaybackEvent[] = [];
+    const watchdog = createPlaybackWatchdog((event) => events.push(event));
+    const waits = () => events.filter((event) => event.type === "network-buffering").length;
+    const sample = { source: "ipc", positionSeconds: 10, durationSeconds: 100 } as const;
+    for (let observedAt = 0; observedAt < 3_000; observedAt += 50) {
+      watchdog.observe({ ...sample, observedAt, pausedForCache: true });
+    }
+    expect(waits()).toBe(3);
+    // A new wait shows at once.
+    watchdog.observe({ ...sample, observedAt: 3_050, pausedForCache: false });
+    watchdog.observe({ ...sample, observedAt: 3_100, pausedForCache: true });
+    expect(waits()).toBe(4);
+    watchdog.stop();
+  });
+
   test("the first sample starts the progress clock after a slow player launch", () => {
     const events: PlayerPlaybackEvent[] = [];
     const watchdog = createPlaybackWatchdog((event) => events.push(event), { stallAfterMs: 1_000 });

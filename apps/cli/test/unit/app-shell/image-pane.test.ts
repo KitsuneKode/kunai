@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,9 +7,8 @@ import {
   __testing as paneTesting,
   clearRenderedPosterImages,
   fetchPoster,
-  playbackPosterSurfacePhase,
+  isPosterCached,
   resolvePosterUrl,
-  undisplayRenderedPosterImages,
 } from "@/app-shell/image-pane";
 import { setPosterDiskCacheDir } from "@/app-shell/poster-disk-cache";
 import { __testing as posterRendererTesting } from "@/app-shell/poster-renderer";
@@ -119,53 +118,46 @@ afterEach(async () => {
   for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
+function onUpload(uploaded: () => void): void {
+  spyOn(process.stdout, "write").mockImplementation((chunk) => {
+    if (String(chunk).includes("a=T")) uploaded();
+    return true;
+  });
+}
+
 describe("app-shell image pane cache", () => {
-  test("undisplaying Kitty posters drops cache so the next visit re-uploads", async () => {
-    setFetchMock(async () => {
-      const png = realPng();
-      return new Response(png, { status: 200 });
-    });
-    process.stdout.write = (() => true) as typeof process.stdout.write;
+  test("a Kitty picture is sent once, however many pages show it", async () => {
+    setFetchMock(async () => new Response(realPng(), { status: 200 }));
+    let sent = 0;
+    onUpload(() => (sent += 1));
     paneTesting.runtime.detectImageCapability = () => cap("kitty-native");
     posterRendererTesting.runtime.detectImageCapability = () => cap("kitty-native");
+    const size = { rows: 4, cols: 8 };
 
-    const first = await fetchPoster("/cached.jpg", {
-      rows: 4,
-      cols: 8,
-      placementSlot: "browse-preview",
-    });
-    undisplayRenderedPosterImages();
-    const revisited = await fetchPoster("/cached.jpg", {
-      rows: 4,
-      cols: 8,
-      placementSlot: "browse-preview",
-    });
+    const browse = await fetchPoster("/once.jpg", { ...size, placementSlot: "browse-preview" });
+    const details = await fetchPoster("/once.jpg", { ...size, placementSlot: "stage-art" });
+    expect(browse.kind).toBe("kitty");
+    expect(details).toBe(browse);
+    expect(sent).toBe(1);
 
-    expect(first.kind).toBe("kitty");
-    expect(revisited.kind).toBe("kitty");
-    // Source bytes may stay warm; Kitty placements must get a fresh imageId after d=A.
-    if (first.kind === "kitty" && revisited.kind === "kitty") {
-      expect(revisited.imageId).not.toBe(first.imageId);
-    }
+    clearRenderedPosterImages();
+    const again = await fetchPoster("/once.jpg", size);
+    expect(again.kind).toBe("kitty");
+    expect(again).not.toEqual(browse);
+    expect(sent).toBe(2);
   });
 
-  test("half-block text cache survives undisplay for back navigation", async () => {
-    let fetchCalls = 0;
-    setFetchMock(async () => {
-      fetchCalls += 1;
-      const png = realPng();
-      return new Response(png, { status: 200 });
-    });
-    paneTesting.runtime.detectImageCapability = () => cap("half-block");
-    posterRendererTesting.runtime.detectImageCapability = () => cap("half-block");
+  test("a row passed by while its picture was being sent has it ready next time", async () => {
+    setFetchMock(async () => new Response(realPng(), { status: 200 }));
+    const page = new AbortController();
+    onUpload(() => page.abort());
+    paneTesting.runtime.detectImageCapability = () => cap("kitty-native");
+    posterRendererTesting.runtime.detectImageCapability = () => cap("kitty-native");
+    const options = { rows: 4, cols: 8 };
 
-    const first = await fetchPoster("/half-block.jpg", { rows: 4, cols: 8 });
-    undisplayRenderedPosterImages();
-    const revisited = await fetchPoster("/half-block.jpg", { rows: 4, cols: 8 });
-
-    expect(first.kind).toBe("text");
-    expect(revisited).toEqual(first);
-    expect(fetchCalls).toBe(1);
+    const left = await fetchPoster("/passed.jpg", { ...options, signal: page.signal });
+    expect(left.kind).toBe("none");
+    expect(isPosterCached("/passed.jpg", options)).toBe(true);
   });
 
   test("cache key is segregated by renderer capability", async () => {
@@ -266,14 +258,6 @@ describe("app-shell image pane cache", () => {
     const [secondResult, joinedResult] = await Promise.all([second, joined]);
     expect(joinedResult).toBe(secondResult);
     expect(fetchCalls).toBe(1);
-  });
-});
-
-describe("playback poster surface cleanup", () => {
-  test("maps bootstrap operations to one phase and playing to its own", () => {
-    expect(playbackPosterSurfacePhase("resolving")).toBe("bootstrap");
-    expect(playbackPosterSurfacePhase("loading")).toBe("bootstrap");
-    expect(playbackPosterSurfacePhase("playing")).toBe("playing");
   });
 });
 

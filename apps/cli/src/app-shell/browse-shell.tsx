@@ -92,10 +92,7 @@ import {
 import { CommandPalette } from "./shell-command-ui";
 import { InputField } from "./shell-frame";
 import { ResizeBlocker } from "./shell-primitives";
-import {
-  clearRootContentTransitionFrame,
-  clearShellScreenArtifacts as clearShellScreen,
-} from "./shell-screen-clear";
+import { clearRootContentTransitionFrame } from "./shell-screen-clear";
 import { getWindowStart, sanitizeTerminalText, truncateLine } from "./shell-text";
 import { palette } from "./shell-theme";
 import { failedSteps, noResultsSteps, type BrowseNextStep } from "./stage/browse-next-steps";
@@ -247,7 +244,6 @@ export function BrowseShell<T>({
         ),
       );
     },
-    onRedraw: clearShellScreen,
   });
   const [details, setDetails] = useState<DetailsTarget<T> | null>(null);
   const [options, setOptions] = useState<readonly BrowseShellOption<T>[]>(initialResults ?? []);
@@ -1746,7 +1742,6 @@ export function BrowseShell<T>({
               ghostSuffix={band.ghost?.suffix}
               cursorRef={queryCursorRef}
               maxWidth={stageWidth - 16}
-              onRedraw={clearShellScreen}
               ignoreInput={(input, key) => {
                 if (commandModeRef.current || (input.startsWith("/") && !key.ctrl && !key.meta)) {
                   return true;
@@ -1835,7 +1830,6 @@ export function BrowseShell<T>({
               placeholder={browseFilterPlaceholder(mode)}
               focus={resultFilterFocused}
               maxWidth={stageWidth}
-              onRedraw={clearShellScreen}
             />
           ) : null}
           {chipsShown ? (

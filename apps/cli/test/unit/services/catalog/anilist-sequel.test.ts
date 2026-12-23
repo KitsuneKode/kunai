@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { extractAniListSequelSignal } from "@/services/catalog/CatalogScheduleService";
+import { extractAniListSequelSignal } from "@/services/catalog/anilist-release-progress";
 
 test("a RELEASING sequel cour surfaces with latest-aired = nextAiring - 1", () => {
   const signal = extractAniListSequelSignal([
