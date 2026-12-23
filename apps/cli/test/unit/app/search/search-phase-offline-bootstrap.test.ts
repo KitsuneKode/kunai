@@ -56,7 +56,7 @@ test("bootstrap network failure opens browse once with retained query and recove
       get: () => provider,
       getDefaultForMode: () => provider,
     },
-    queueService: { peekNext: () => null },
+    queueService: { getUnplayed: () => [] },
     releaseProgressCache: {
       summarizeActive: () => ({ episodeCount: 0, titleCount: 0 }),
       getByTitleIds: () => new Map(),
@@ -139,7 +139,7 @@ test("offline onSuggest returns no catalog rows and never calls the registry, wh
       get: () => provider,
       getDefaultForMode: () => provider,
     },
-    queueService: { peekNext: () => null },
+    queueService: { getUnplayed: () => [] },
     releaseProgressCache: {
       summarizeActive: () => ({ episodeCount: 0, titleCount: 0 }),
       getByTitleIds: () => new Map(),

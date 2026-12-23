@@ -136,7 +136,8 @@ export function buildPlaybackRootLoadingShellState(
     state.playbackStatus === "seeking" ||
     state.playbackStatus === "stalled";
 
-  const queueNextLabel = formatQueueEntryLabel(container.queueService.peekNext());
+  const queued = container.queueService.getUnplayed().filter(({ status }) => status === "pending");
+  const queueNextLabel = formatQueueEntryLabel(queued[0]);
 
   return {
     title: state.currentTitle?.name || "Resolving...",
@@ -239,6 +240,8 @@ export function buildPlaybackRootLoadingShellState(
     upNextLabel: state.episodeNavigation.hasNext
       ? state.episodeNavigation.nextLabel
       : queueNextLabel,
+    queueLabel:
+      queued.length > 1 ? `${queueNextLabel ?? ""} and ${queued.length - 1} more` : queueNextLabel,
     queueNextLabel: state.episodeNavigation.hasNext ? undefined : queueNextLabel,
     titleDetail: playingTitleDetail ?? undefined,
     // The media panel resolves the next-episode still itself (season-aware, with

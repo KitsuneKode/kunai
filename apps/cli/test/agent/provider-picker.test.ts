@@ -72,7 +72,7 @@ function stateOf(frame: string, name: string): string {
 
 /** The line under the rack starts with the name in focus, two spaces, then what it has. */
 function focusedSource(frame: string): string {
-  return /^ +(\S+) {2}(?! )/m.exec(frame)?.[1] ?? "";
+  return /^ +(\S+) {2}[A-Z]/m.exec(frame)?.[1] ?? "";
 }
 
 /** Walk the rack to a source by name; the line under it says which one is in focus. */

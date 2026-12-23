@@ -64,6 +64,8 @@ export function titleInfoFromQueuePlaybackLaunch(launch: QueuePlaybackLaunch): T
     ...(launch.intent.mediaKind === "anime" ? { isAnime: true } : {}),
     ...(launch.intent.externalIds ? { externalIds: launch.intent.externalIds } : {}),
     queuePlaybackIntent: launch.intent,
+    // A row that names an episode plays that one, whatever was watched last.
+    ...(episodeInfoFromQueuePlaybackLaunch(launch) ? { launchSource: "picked" as const } : {}),
   };
 }
 

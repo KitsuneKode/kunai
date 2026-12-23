@@ -45,7 +45,6 @@ const LINES = {
   // has nothing to warn about, so the line only has to confirm it landed.
   done: [
     "saved your spot.",
-    "queued.",
     "on disk now.",
     "intro dodged.",
     "recap dodged.",
@@ -108,19 +107,18 @@ export function kannaLine(moment: KannaMoment, pick: number): string {
  * Which `done` line each completion surface holds.
  *
  * These are picks, not a rotation: `kannaLine` is pure, so a surface that calls
- * `kannaDoneLine("queued", mode)` always gets the same line — the pick IS the
+ * `kannaDoneLine("saved", mode)` always gets the same line — the pick IS the
  * surface's copy, and the constant is what keeps a magic index out of the call
  * sites. Indexes must line up with the `done` pool above.
  */
 export const KANNA_DONE_PICKS = {
   saved: 0,
-  queued: 1,
-  downloaded: 2,
-  "skip-intro": 3,
-  "skip-recap": 4,
-  "skip-preview": 5,
-  "skip-credits": 6,
-  skipped: 7,
+  downloaded: 1,
+  "skip-intro": 2,
+  "skip-recap": 3,
+  "skip-preview": 4,
+  "skip-credits": 5,
+  skipped: 6,
 } as const;
 
 export type KannaDoneKind = keyof typeof KANNA_DONE_PICKS;

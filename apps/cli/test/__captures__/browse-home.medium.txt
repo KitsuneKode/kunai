@@ -9,4 +9,4 @@
     Continue    New    Saved
     ▌ Frieren: Beyond Journey's End                                    Episode 9, 9 min left
 
-    Enter resume   Space details   ↑↓←→ move   / commands   Tab Anime
+    Enter resume   Space details   ↑↓←→ move   / commands   Tab Anime   Ctrl+N up next

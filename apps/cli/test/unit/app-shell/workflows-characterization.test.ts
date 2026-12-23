@@ -98,7 +98,6 @@ describe("handleShellAction routing contract", () => {
     "pick-episode",
     "play-local",
     "play-offline-ready",
-    "play-queue-next",
     "previous",
     "quality",
     "random",
@@ -146,14 +145,14 @@ describe("handleShellAction routing contract", () => {
     }
   });
 
-  test("the pass-through set is exactly 41 actions", () => {
+  test("the pass-through set is exactly 40 actions", () => {
     // A handler added for one of these, or a new unhandled action, changes this
     // number. Updating it should be a conscious edit in the same change set.
     // `image-pane` left the set when 92a7cc66f wired it to TOGGLE_COMPANION_PANE.
     // `notifications` left it when the modalPicker context listed it with no
     // map entry — the flag-gated overlay open is its handler.
     // `search` left it when it became the way home from every page.
-    expect(new Set(PASS_THROUGH_ACTIONS).size).toBe(41);
+    expect(new Set(PASS_THROUGH_ACTIONS).size).toBe(40);
   });
 
   test("a workflow-owned action still reaches its handler", async () => {

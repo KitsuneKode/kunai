@@ -107,7 +107,10 @@ export function StagePlaying({
   // The title and its line are above the picture, the timeline is below it.
   const { textWidth: beside, ...picture } = stageArtBeside(art, width, rows - (roomy ? 9 : 7));
   const textWidth = Math.min(beside, 84);
-  const next = state.upNextLabel?.trim() ? splitEpisodeLabel(state.upNextLabel) : undefined;
+  const next =
+    state.upNextLabel?.trim() && state.upNextLabel !== state.queueNextLabel
+      ? splitEpisodeLabel(state.upNextLabel)
+      : undefined;
   const part = canSkip ? skippablePart(state.skipTiming, state.currentPosition) : null;
   const status = state.paused
     ? "Paused"
@@ -188,6 +191,12 @@ export function StagePlaying({
                   : undefined
               }
               width={textWidth}
+            />
+            <StageFact
+              label="Up Next"
+              value={state.queueLabel}
+              width={textWidth}
+              onPress={covered ? undefined : () => state.onCommandAction?.("up-next")}
             />
             <StageFact label="Audio" value={plainLanguages(state.audioTrack)} width={textWidth} />
             <StageFact label="Subtitles" value={state.subtitleTrack} width={textWidth} />

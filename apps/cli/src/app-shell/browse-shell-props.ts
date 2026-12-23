@@ -49,7 +49,8 @@ export type BrowseShellProps<T> = {
   onLoadDiscovery?: () => Promise<BrowseShellSearchResponse<T>>;
   onLoadRecommendations?: (isCurrent: () => boolean) => Promise<BrowseShellSearchResponse<T>>;
   settings?: KitsuneConfig;
-  onQueueSelected?: (value: T) => Promise<void> | void;
+  /** May answer with what to say instead of "Added". */
+  onQueueSelected?: (value: T) => Promise<string | void> | string | void;
   /** Saves the title, or takes it off again; resolves to the line to show. */
   onWatchlistSelected?: (value: T) => Promise<string | void> | string | void;
   /** Live lookup, like `isFavorite`. */
@@ -68,6 +69,8 @@ export type BrowseShellProps<T> = {
   onResolve: (action: ShellAction, value?: T, carry?: BrowseLaneCarry) => void;
   /** Enter landed on a JUMP TO title row. */
   onTitlePick?: (entry: LocalTitleEntry) => void;
+  /** Start this Up Next row. */
+  onQueuedPick?: (entryId: string) => void;
   /** With an episode when one was picked, and otherwise wherever you left off. */
   onSubmit: (value: T, at?: EpisodeAt) => void;
   onCancel: () => void;

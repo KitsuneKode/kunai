@@ -31,13 +31,18 @@ export function isRowCommand(id: AppCommandId): id is RowCommand {
   return ROW_COMMANDS.has(id);
 }
 
-/** The two answers to a suggestion, one key each. */
+const CHORDS = new Map<string, RowCommand>([
+  ["n", "playlist-add"],
+  ["s", "bookmark"],
+  ["x", "not-interested"],
+]);
+
+/** What one key does to the title in focus. */
 export function rowCommandForChord(
   input: string,
   key: { readonly ctrl?: boolean },
 ): RowCommand | undefined {
-  if (!key.ctrl) return undefined;
-  return input === "s" ? "bookmark" : input === "x" ? "not-interested" : undefined;
+  return key.ctrl ? CHORDS.get(input) : undefined;
 }
 
 /** A title in focus is a target even when the session has none. */

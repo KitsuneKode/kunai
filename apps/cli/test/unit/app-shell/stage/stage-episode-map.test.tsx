@@ -159,7 +159,8 @@ async function open(
     }
   };
   const until = async (text: string) => {
-    for (let turn = 0; turn < 200 && !page.lastFrame()?.includes(text); turn += 1) {
+    for (let turn = 0; turn < 200; turn += 1) {
+      if (page.lastFrame()?.includes(text)) break;
       await act(async () => {
         await new Promise<void>((resolve) => {
           setImmediate(resolve);

@@ -20,6 +20,16 @@ const watching = {
   mediaKind: "series",
 } as const;
 
+const queued = (...titles: readonly { title: string; ep?: string }[]) => ({
+  total: titles.length,
+  titles: titles.map((title, index) => ({
+    ...title,
+    entryId: `row-${index + 1}`,
+    titleId: `tmdb:30${index}`,
+    mediaKind: title.ep ? "series" : "movie",
+  })),
+});
+
 const shelfIds = (shelves: readonly HomeShelf[]) => shelves.map((shelf) => shelf.id);
 const cards = (context: BrowseIdleContext) =>
   buildHomeShelves(context, online).flatMap((shelf) => shelf.cards);
@@ -29,35 +39,53 @@ const actionOf = (context: BrowseIdleContext, id: string) => {
 };
 
 describe("home shelves", () => {
-  test("opens on what was being watched, then the local copy, then the queue", () => {
+  test("opens on what was being watched, then the local copy, then Up Next", () => {
     const context: BrowseIdleContext = {
       continueWatching: watching,
-      playlistNext: { title: "Queued", ep: "S02E01", titleId: "tmdb:3", mediaKind: "series" },
+      upNext: queued({ title: "Queued", ep: "S02E01" }),
       offlineReadyNext: { title: "Local", ep: "S01E06", titleId: "tmdb:2", offlineJobId: "job-1" },
       todayReleaseCount: 2,
       todayReleaseTitleCount: 1,
       calendarNudge: { airingTodayCount: 3 },
     };
     const shelves = buildHomeShelves(context, online);
-    expect(shelfIds(shelves)).toEqual(["continue", "new"]);
-    expect(shelves[0]?.cards.map((card) => card.id)).toEqual(["continue", "offline", "queue"]);
-    expect(shelves[1]?.cards.map((card) => card.id)).toEqual(["releases", "airing"]);
+    expect(shelfIds(shelves)).toEqual(["continue", "up-next", "new"]);
+    expect(shelves[0]?.cards.map((card) => card.id)).toEqual(["continue", "offline"]);
+    expect(shelves[2]?.cards.map((card) => card.id)).toEqual(["releases", "airing"]);
     expect(actionOf(context, "offline")).toBe("play-offline-ready");
-    expect(actionOf(context, "queue")).toBe("play-queue-next");
     expect(actionOf(context, "releases")).toBe("notifications");
   });
 
-  test("a title gets one card, however many reasons there are to show it", () => {
-    const unfinished = {
-      entry: { titleId: "tmdb:9", title: "Severance", contentType: "series" },
-    } as unknown as NonNullable<BrowseIdleContext["shelves"]>["unfinished"][number];
-    const queued = { title: "Severance", ep: "S02E05", titleId: "tmdb:9", mediaKind: "series" };
-    const shown = cards({
-      continueWatching: watching,
-      playlistNext: queued as BrowseIdleContext["playlistNext"],
-      shelves: { unfinished: [unfinished], fresh: [], saved: [] } as never,
-    });
-    expect(shown.filter((card) => card.titleId === "tmdb:9")).toHaveLength(1);
+  test("Up Next shows every waiting title in order, and Enter starts the one in focus", () => {
+    const shelf = buildHomeShelves(
+      { upNext: queued({ title: "Severance", ep: "S02E05" }, { title: "Dune" }) },
+      online,
+    )[0];
+    expect(shelf?.label).toBe("Up Next (2)");
+    expect(shelf?.cards.map(({ title, line, note }) => [title, line, note])).toEqual([
+      ["Severance", "Season 2, episode 5", "Plays next"],
+      ["Dune", "Film", undefined],
+      ["Up Next", "2 titles", undefined],
+    ]);
+    expect(shelf?.cards.map((card) => card.run)).toEqual([
+      { kind: "queued", entryId: "row-1" },
+      { kind: "queued", entryId: "row-2" },
+      { kind: "action", action: "up-next" },
+    ]);
+  });
+
+  test("one waiting title has no order to change", () => {
+    const shelf = buildHomeShelves({ upNext: queued({ title: "Dune" }) }, online)[0];
+    expect(shelf?.label).toBe("Up Next");
+    expect(shelf?.cards).toHaveLength(1);
+  });
+
+  test("a shelf that appears above does not move the place", () => {
+    const saved = { savedNext: { title: "Saved", titleId: "tmdb:7", total: 1 } };
+    const at = clampHomePosition(buildHomeShelves(saved, online), { shelf: 0, card: 0 });
+    const after = buildHomeShelves({ ...saved, upNext: queued({ title: "Dune" }) }, online);
+    expect(shelfIds(after)).toEqual(["up-next", "saved"]);
+    expect(clampHomePosition(after, at)).toEqual({ shelf: 1, card: 0, on: "saved" });
   });
 
   test("the YouTube lane shows videos, and is a place to type when there are none", () => {
@@ -74,7 +102,7 @@ describe("home shelves", () => {
 
   test("a finished episode offers the next one as Play, not Resume", () => {
     const [card] = cards({ continueWatching: { ...watching, nextUp: true } });
-    expect(card).toMatchObject({ verb: "Play", note: "Up next", line: "Episode 2" });
+    expect(card).toMatchObject({ verb: "Play", note: "Next episode", line: "Episode 2" });
   });
 
   test("anything counted from tracked titles opens the schedule on Tracked", () => {
@@ -117,12 +145,7 @@ describe("home shelves", () => {
   test("provider-controlled titles cannot carry terminal control sequences", () => {
     const all = cards({
       continueWatching: { ...watching, title: "Evil\x1b[2J\x1b[H title\x07", ep: "S01\x1b[31mE02" },
-      playlistNext: {
-        title: "Queued\x1b]52;c;Y2xpcA==\x07 Title",
-        ep: "S02E01\x07",
-        titleId: "tmdb:3",
-        mediaKind: "series",
-      },
+      upNext: queued({ title: "Queued\x1b]52;c;Y2xpcA==\x07 Title", ep: "S02E01\x07" }),
       offlineReadyNext: {
         title: "Off\x1b[8mline",
         ep: "S01\x07E06",
@@ -144,6 +167,6 @@ test("episode codes are spoken, and an unknown one is shown as it came", () => {
 
 test("the position stays on a card after the shelves under it shrink", () => {
   const shelves = buildHomeShelves({ continueWatching: watching }, online);
-  expect(clampHomePosition(shelves, { shelf: 4, card: 9 })).toEqual({ shelf: 0, card: 0 });
-  expect(clampHomePosition([], { shelf: 1, card: 1 })).toEqual({ shelf: 0, card: 0 });
+  expect(clampHomePosition(shelves, { shelf: 4, card: 9 })).toMatchObject({ shelf: 0, card: 0 });
+  expect(clampHomePosition([], { shelf: 1, card: 1 })).toMatchObject({ shelf: 0, card: 0 });
 });

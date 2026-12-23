@@ -109,7 +109,6 @@ export type ShellAction =
   | "resume-continue-watching"
   | "continue"
   | "play-offline-ready"
-  | "play-queue-next"
   | "play-local"
   | "watch-online"
   | "menu";
@@ -280,6 +279,8 @@ export type LoadingShellState = {
   hasPreviousEpisode?: boolean;
   /** What plays after this — the next episode, else the Up Next queue head. */
   upNextLabel?: string;
+  /** What waits in Up Next, whatever this series does next. */
+  queueLabel?: string;
   latestIssue?: string | null;
   /**
    * Structured resolve/playback problem. Authoritative for alarm UI.
@@ -339,6 +340,16 @@ export type HomeTitle = {
   readonly posterUrl?: string;
 };
 
+export type QueuedHomeTitle = {
+  /** The Up Next row, so Enter starts this one and not the first. */
+  readonly entryId: string;
+  readonly title: string;
+  readonly ep?: string;
+  readonly titleId: string;
+  readonly mediaKind: string;
+  readonly posterUrl?: string;
+};
+
 export type BrowseIdleContext = {
   /** More titles behind the lead rows below, newest first. */
   shelves?: {
@@ -346,15 +357,8 @@ export type BrowseIdleContext = {
     readonly fresh: readonly HomeTitle[];
     readonly saved: readonly HomeTitle[];
   };
-  playlistNext?: {
-    title: string;
-    ep?: string;
-    titleId: string;
-    mediaKind: string;
-    season?: number;
-    episode?: number;
-    absoluteEpisode?: number;
-  };
+  /** Up Next, first to play first. */
+  upNext?: { readonly titles: readonly QueuedHomeTitle[]; readonly total: number };
   continueWatching?: {
     title: string;
     ep?: string;

@@ -4,7 +4,6 @@ import { companionMode } from "@/app-shell/companion-policy";
 import { recordKeystroke, recordRender } from "@/app-shell/diagnostics/render-trace";
 import { useDwellPrefetch } from "@/app-shell/hooks/use-dwell-prefetch";
 import { useSettledValue } from "@/app-shell/hooks/use-settled-value";
-import { kannaDoneText, type KannaDoneKind } from "@/app-shell/kanna-voice";
 import { useLineEditor } from "@/app-shell/line-editor";
 import { defaultPaletteSelectionIndex } from "@/app-shell/palette-ranking";
 import { useRootContentSuspended } from "@/app-shell/RootContentSuspension";
@@ -170,6 +169,7 @@ export function BrowseShell<T>({
   onOpenLink,
   onResolve,
   onTitlePick,
+  onQueuedPick,
   onSubmit,
   onCancel,
   onPrefetchOption,
@@ -623,15 +623,10 @@ export function BrowseShell<T>({
       operation: () => Promise<string | void> | string | void,
       successMessage: string,
       failurePrefix: string,
-      doneKind?: KannaDoneKind,
     ) => {
       void runBrowseMutation(operation).then((result) => {
         flashActionFeedback(
-          result.ok
-            ? (result.note ??
-                (doneKind ? kannaDoneText(doneKind, companionMode()) : undefined) ??
-                successMessage)
-            : `${failurePrefix}: ${result.message}`,
+          result.ok ? (result.note ?? successMessage) : `${failurePrefix}: ${result.message}`,
         );
         return undefined;
       });
@@ -784,10 +779,8 @@ export function BrowseShell<T>({
   });
 
   const runHomeCard = (card: HomeCard) => {
-    if (card.run.kind === "title") {
-      onTitlePick?.(card.run.entry);
-      return;
-    }
+    if (card.run.kind === "title") return onTitlePick?.(card.run.entry);
+    if (card.run.kind === "queued") return onQueuedPick?.(card.run.entryId);
     const { action } = card.run;
     if (!handleLocalAction(action)) onResolve(action);
   };
@@ -811,11 +804,11 @@ export function BrowseShell<T>({
         return true;
       case "playlist-add":
         if (!onQueueSelected) return false;
+        if (onHome) setHomePosition(homeAt);
         runMutationWithFeedback(
           () => onQueueSelected(value),
           `Added ${name} to Up Next`,
-          "Could not queue",
-          "queued",
+          "Could not add it",
         );
         return true;
       case "bookmark":
@@ -1542,7 +1535,7 @@ export function BrowseShell<T>({
         art={art}
         online={!offlineMode.active}
         active={pointerActive}
-        onSelect={setHomePosition}
+        onSelect={(at) => setHomePosition(clampHomePosition(shelves, at))}
         onRun={runHomeCard}
         onOpen={(card) => openDetails(cardOption<T>(card), card)}
       />

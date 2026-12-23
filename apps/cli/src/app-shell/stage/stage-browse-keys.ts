@@ -39,6 +39,7 @@ function nextLane(mode: ShellMode): string {
 const enter = (label: string): StageKey => ({ key: "Enter", label, press: PRESS.enter });
 const esc = (label: string): StageKey => ({ key: "Esc", label, press: PRESS.escape });
 const space: StageKey = { key: "Space", label: "details", press: PRESS.space };
+const queue: StageKey = { key: "Ctrl+N", label: "up next", press: "\x0e" };
 const COMMANDS: StageKey = { key: "/", label: "commands", press: PRESS.slash };
 
 export function browseStageKeys(stage: BrowseStage, mode: ShellMode): readonly StageKey[] {
@@ -53,6 +54,7 @@ export function browseStageKeys(stage: BrowseStage, mode: ShellMode): readonly S
         ...(stage.verb ? [{ key: "↑↓←→", label: "move" }] : []),
         COMMANDS,
         lane,
+        ...(stage.details ? [queue] : []),
       ];
     case "typing":
       return [
@@ -75,8 +77,9 @@ export function browseStageKeys(stage: BrowseStage, mode: ShellMode): readonly S
             { key: "Ctrl+X", label: "not interested", press: "\x18" },
             esc("home"),
             { key: "→", label: "details" },
+            queue,
           ]
-        : [enter("play"), { key: "→", label: "details" }, esc("home"), COMMANDS, lane];
+        : [enter("play"), { key: "→", label: "details" }, esc("home"), COMMANDS, lane, queue];
     case "no-results":
       return [esc("home"), lane, COMMANDS];
     case "loading":

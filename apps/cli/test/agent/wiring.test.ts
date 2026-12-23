@@ -412,7 +412,7 @@ describe("agent wiring · session undo", () => {
       await s.waitForFrame((f) => f.includes("Ctrl+Z undoes it"), "undo strip");
 
       s.press(K.ctrlZ);
-      await s.waitForFrame((f) => f.includes("Undid queue add"), "undo outcome line");
+      await s.waitForFrame((f) => f.includes("Undid add"), "undo outcome line");
       await s.waitForBackend(
         (i) => i.queue().length === baseline.length,
         "playlist_queue back to baseline after z",
@@ -673,7 +673,7 @@ describe("agent wiring · shell v4 narrow layout", () => {
         expect(frame).not.toContain("Filter");
 
         s.press(K.down);
-        await s.waitForFrame((f) => f.includes("▌ ☰ Pick"), "arrow moves compact selection");
+        await s.waitForFrame((f) => f.includes("▌ Pick"), "arrow moves compact selection");
         s.press(K.esc);
         await s.waitForFrame(
           (f) => onBrowse(f) && !f.includes("Where to start?"),
@@ -742,7 +742,7 @@ describe("agent wiring · shell v4 narrow layout", () => {
 
         const frame = s.frame();
         expectFrameWithinWidth(frame, 40);
-        expect(frame).toMatch(/Smoke Movie +Share/);
+        expect(frame).toMatch(/Smoke Movie +Home +Share/);
         expect(keyRow(frame)).toContain("q stop");
         expect(keyRow(frame)).toContain("/ c");
       },
@@ -817,7 +817,7 @@ describe("agent wiring · next up on the home row", () => {
 
     await withSession("wiring-next-up", { mpv: "fake", beforeMount: seedNextUp }, async (s) => {
       await s.waitForFrame(
-        (f) => f.includes("Smoke Series") && /Episode 2 +Up next/.test(f),
+        (f) => f.includes("Smoke Series") && /Episode 2 +Next episode/.test(f),
         "next-up continue row",
       );
       await s.waitSettled();
@@ -1627,8 +1627,8 @@ describe("agent wiring · playing", () => {
       async (s) => {
         await openNowPlaying(s, "series", "Smoke Series");
         const frame = s.frame();
-        const strip = keyRow(frame);
-        expect(strip).toContain("[e] episodes");
+        // Plain text wraps, so the keys may take two lines.
+        expect(frame).toContain("[e] episodes");
         expect(frame).toMatch(/0:12, \d+%, \d+:\d\d left/);
       },
     );

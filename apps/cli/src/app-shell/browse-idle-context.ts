@@ -20,10 +20,15 @@ import {
   historyEpisodeLabel,
   readLatestHistoryByTitle,
 } from "@/services/continuation/history-progress";
-import type { HistoryProgress } from "@/services/storage/storage-read-models";
+import type { HistoryProgress, QueueEntry } from "@/services/storage/storage-read-models";
 import { applyYoutubeHistoryEnrichment } from "@/services/youtube/youtube-history-metadata";
 
-import { collectHomeTitles, minutesLeft, watchedShare } from "./stage/home-titles";
+import {
+  collectHomeTitles,
+  HOME_SHELF_LIMIT,
+  minutesLeft,
+  watchedShare,
+} from "./stage/home-titles";
 
 type IdleContextContainer = Pick<
   Container,
@@ -36,6 +41,31 @@ type IdleContextContainer = Pick<
   | "config"
 >;
 
+function queuedHomeTitles(
+  waiting: readonly QueueEntry[],
+  history: Record<string, HistoryProgress> = {},
+): BrowseIdleContext["upNext"] {
+  if (waiting.length === 0) return undefined;
+  return {
+    total: waiting.length,
+    titles: waiting.slice(0, HOME_SHELF_LIMIT).map((entry) => ({
+      entryId: entry.id,
+      title: entry.title,
+      ep: queuedEpisode(entry),
+      titleId: entry.titleId,
+      mediaKind: entry.mediaKind,
+      posterUrl: history[entry.titleId]?.posterUrl,
+    })),
+  };
+}
+
+/** Films carry `undefined` here, not `null`. Both mean there is no episode. */
+function queuedEpisode({ mediaKind, season, episode }: QueueEntry): string | undefined {
+  if (typeof episode !== "number") return undefined;
+  if (mediaKind === "video") return `#${episode}`;
+  return typeof season === "number" ? seasonEpisodeCode(season, episode) : undefined;
+}
+
 export async function buildBrowseIdleContext(
   container: IdleContextContainer,
   options?: {
@@ -45,7 +75,10 @@ export async function buildBrowseIdleContext(
   readonly idleContext: BrowseIdleContext | undefined;
   readonly continueWatchingSelection: ContinueWatchingSelection | null;
 }> {
-  const playlistNextItem = container.queueService.peekNext();
+  const waiting = container.queueService
+    .getUnplayed()
+    .filter((entry) => entry.status !== "in-flight");
+  let upNext = queuedHomeTitles(waiting);
   const releaseSummary = container.releaseProgressCache.summarizeActive();
 
   let continueWatching: BrowseIdleContext["continueWatching"];
@@ -59,6 +92,7 @@ export async function buildBrowseIdleContext(
   try {
     const allHistory =
       options?.preloadedHistory ?? readLatestHistoryByTitle(container.historyRepository);
+    upNext = queuedHomeTitles(waiting, allHistory);
     const entries = Object.entries(allHistory);
     const sortedByRecency = [...entries].sort(
       ([, left], [, right]) =>
@@ -239,7 +273,7 @@ export async function buildBrowseIdleContext(
   }
 
   const idleContext =
-    playlistNextItem ||
+    upNext ||
     continueWatching ||
     offlineReadyNext ||
     savedNext ||
@@ -247,26 +281,7 @@ export async function buildBrowseIdleContext(
     calendarNudge ||
     newSinceVisit
       ? {
-          playlistNext: playlistNextItem
-            ? {
-                title: playlistNextItem.title,
-                // Movie queue items carry `undefined` (not `null`) for season and
-                // episode; a strict `!== null` check rendered "SundefinedEundefined".
-                ep:
-                  playlistNextItem.mediaKind === "video" &&
-                  (playlistNextItem.episode ?? null) !== null
-                    ? `#${playlistNextItem.episode}`
-                    : typeof playlistNextItem.season === "number" &&
-                        typeof playlistNextItem.episode === "number"
-                      ? seasonEpisodeCode(playlistNextItem.season, playlistNextItem.episode)
-                      : undefined,
-                titleId: playlistNextItem.titleId,
-                mediaKind: playlistNextItem.mediaKind,
-                season: playlistNextItem.season ?? undefined,
-                episode: playlistNextItem.episode ?? undefined,
-                absoluteEpisode: playlistNextItem.absoluteEpisode,
-              }
-            : undefined,
+          upNext,
           continueWatching,
           offlineReadyNext,
           savedNext,

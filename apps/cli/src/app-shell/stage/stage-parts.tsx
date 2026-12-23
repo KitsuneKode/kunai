@@ -230,10 +230,13 @@ export function StageFact({
   label,
   value,
   width,
+  onPress,
 }: {
   readonly label: string;
   readonly value: string | null | undefined;
   readonly width: number;
+  /** Set when the fact is also a way to the page behind it. */
+  readonly onPress?: () => void;
 }) {
   if (!value) return null;
   if (plainModeEnabled()) return <Text>{truncateLine(`${label}: ${value}`, width)}</Text>;
@@ -242,9 +245,19 @@ export function StageFact({
       <Box width={FACT_LABEL_COLUMNS} flexShrink={0}>
         <Text color={palette.muted}>{label}</Text>
       </Box>
-      <Text color={palette.text}>
-        {truncateLine(value, Math.max(8, width - FACT_LABEL_COLUMNS))}
-      </Text>
+      <MouseTarget
+        id={`stage:fact:${label}`}
+        active={onPress !== undefined}
+        onClick={() => onPress?.()}
+        render={(state) => (
+          <Text
+            color={state === "idle" ? palette.text : palette.accent}
+            underline={state !== "idle"}
+          >
+            {truncateLine(value, Math.max(8, width - FACT_LABEL_COLUMNS))}
+          </Text>
+        )}
+      />
     </Box>
   );
 }

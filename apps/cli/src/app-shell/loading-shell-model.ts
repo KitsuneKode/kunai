@@ -128,6 +128,9 @@ export function buildLoadingFooterActions(state: LoadingShellState): readonly Fo
         : []),
       // Ahead of the rest: a narrow row drops keys from the end.
       footerActionFromBinding("player-stop", "quit", bindings, { label: "stop" }),
+      ...(isSeriesPlayback
+        ? [footerActionFromBinding("player-episode", "pick-episode", bindings)]
+        : []),
       ...(reachable
         ? [
             footerActionFromBinding("player-source", "source", bindings, {
@@ -135,9 +138,6 @@ export function buildLoadingFooterActions(state: LoadingShellState): readonly Fo
               primary: !state.hasNextEpisode,
             }),
           ]
-        : []),
-      ...(isSeriesPlayback
-        ? [footerActionFromBinding("player-episode", "pick-episode", bindings)]
         : []),
       ...(reachable ? [footerActionFromBinding("player-quality", "quality", bindings)] : []),
       ...(reachable && state.hasPreviousEpisode
