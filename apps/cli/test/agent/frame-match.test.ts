@@ -3,8 +3,11 @@ import { describe, expect, it } from "bun:test";
 import { bootSurface } from "./frame-match";
 
 describe("interactive boot readiness", () => {
-  it("accepts an offline library without a brand header", () => {
-    expect(bootSurface("No offline titles yet\n[Tab] Downloads\nLibrary")).toBe("Library");
+  it("names the list that opened, with or without a fact beside its name", () => {
+    const foot = "\n     Tab next list   / commands   Esc close";
+    expect(bootSurface(`     Downloads\n\n     Nothing downloaded yet${foot}`)).toBe("Downloads");
+    expect(bootSurface(`     Up Next          3 waiting\n\n     Dune${foot}`)).toBe("Up Next");
+    expect(bootSurface(`     Dune\n\n     Downloads later${foot}`)).toBeNull();
   });
 
   it("accepts the active search surface after typing", () => {
@@ -18,6 +21,6 @@ describe("interactive boot readiness", () => {
   it("rejects brand-only startup output and unrecognized screens", () => {
     expect(bootSurface("Kunai\nloading…")).toBeNull();
     expect(bootSurface("Kunai\n[debug] fatal exception")).toBeNull();
-    expect(bootSurface("Library")).toBeNull();
+    expect(bootSurface("Downloads")).toBeNull();
   });
 });
