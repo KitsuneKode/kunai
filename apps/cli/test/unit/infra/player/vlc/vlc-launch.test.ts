@@ -9,6 +9,7 @@ import {
   buildVlcInPlayQuery,
   discoverVlcBinary,
   userVlcConfigPath,
+  vlcItemOptions,
   writeVlcSessionConfig,
 } from "@/infra/player/vlc/vlc-launch";
 
@@ -113,7 +114,7 @@ describe("buildVlcArgs", () => {
     expect(args).toContain("--http-port=41234");
     expect(args).toContain("--config=/tmp/kunai-vlc-x/vlcrc");
     expect(args).toContain("--no-one-instance");
-    expect(args).toContain("--play-and-exit");
+    expect(args).toContain("--play-and-stop");
     expect(args.some((arg) => arg.includes("password"))).toBe(false);
   });
 
@@ -147,10 +148,19 @@ describe("keeping the window for the next episode", () => {
     title: "Show · S1E1",
   };
 
-  test("a kept window stops at the end of the file instead of exiting", () => {
-    const args = buildVlcArgs({ ...base, keepOpen: true });
-    expect(args).toContain("--play-and-stop");
-    expect(args).not.toContain("--play-and-exit");
+  test("the option only VLC's Qt interface knows is left out on macOS", () => {
+    expect(buildVlcArgs(base, "linux")).toContain("--no-qt-privacy-ask");
+    expect(buildVlcArgs(base, "win32")).toContain("--no-qt-privacy-ask");
+    expect(buildVlcArgs(base, "darwin").some((arg) => arg.includes("qt"))).toBe(false);
+  });
+
+  test("saved languages go to the file, and Off keeps every subtitle hidden", () => {
+    const options = (audioPreference: string, subtitlePreference: string) =>
+      vlcItemOptions({ url: base.url, title: "T", audioPreference, subtitlePreference }).slice(1);
+    expect(options("ja", "en")).toEqual([":audio-language=ja", ":sub-language=en"]);
+    expect(options("dub", "none")).toEqual([":audio-language=en", ":no-spu"]);
+    // VLC plays the first track by itself, which is the original.
+    expect(options("original", "original")).toEqual([]);
   });
 
   test("in_play carries the same per-input options a launch does", () => {

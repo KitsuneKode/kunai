@@ -1630,7 +1630,7 @@ describe("agent wiring · playing", () => {
     );
   }, 45_000);
 
-  it("VLC capabilities replace track shortcuts with one line", async () => {
+  it("VLC keeps the same track keys as mpv", async () => {
     await withSession(
       "wiring-now-playing-vlc",
       {
@@ -1646,8 +1646,7 @@ describe("agent wiring · playing", () => {
       async (s) => {
         await openNowPlaying(s, "series", "Smoke Series");
         const frame = s.frame();
-        expect(frame).toContain("Switching tracks needs mpv");
-        expect(keyRow(frame)).not.toContain("o source");
+        expect(keyRow(frame)).toContain("o source");
         expect(keyRow(frame)).toContain("e episodes");
       },
     );

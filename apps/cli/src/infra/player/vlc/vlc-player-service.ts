@@ -8,6 +8,7 @@ import { scrubbedChildEnv } from "@/infra/os/child-env";
 import type { LocalPlaybackSource } from "@/services/offline/local-playback-source";
 import { materializeDeferredMediaDocument } from "@/services/playback/deferred-media-materializer";
 import {
+  checkStreamPreflight,
   checkStremioPlaybackPreflight,
   isStremioPlayback,
 } from "@/services/playback/stream-health-check";
@@ -21,8 +22,10 @@ import {
 import { isAllowedMpvUrl } from "../mpv-playback-url";
 import {
   applyEndFileEvent,
+  applyObservedPropertySample,
   createPlayerStatsState,
   finalizePlaybackResult,
+  noteTrustedSeek,
   recordPlayerExit,
 } from "../mpv-stats";
 import { resolveNearEofPrefetchTriggerSeconds } from "../persistent-ready-work-policy";
@@ -38,6 +41,7 @@ import type {
 } from "../PlayerService";
 import { promptlessResumeStartAt } from "../promptless-resume-start";
 import { getSharedStreamGateway, type GatewaySession } from "../stream-gateway";
+import { resolvePlayerSubtitle, SubtitleFiles } from "../subtitle-files";
 import { createVlcSkipTracker, vlcSeekTarget } from "./vlc-auto-skip";
 import {
   buildVlcArgs,
@@ -47,7 +51,13 @@ import {
   writeVlcSessionConfig,
   type VlcItem,
 } from "./vlc-launch";
-import { applyVlcStatus, parseVlcStatus, vlcTrackList, type VlcStatus } from "./vlc-status";
+import {
+  applyVlcStatus,
+  isVlcSeek,
+  parseVlcStatus,
+  vlcTrackList,
+  type VlcStatus,
+} from "./vlc-status";
 
 /** Raised before VLC owns playback, with the remediation the user needs. */
 export class VlcLaunchError extends Error {
@@ -79,11 +89,16 @@ export type VlcRuntime = {
   readonly setTimeout: (callback: () => void, ms: number) => ReturnType<typeof setTimeout>;
   readonly clearTimeout: (handle: ReturnType<typeof setTimeout>) => void;
   readonly now: () => number;
+  /** False only when the address clearly no longer serves the stream. */
+  readonly streamAnswers: (stream: StreamAddress) => Promise<boolean>;
+  readonly downloadSubtitle?: ConstructorParameters<typeof SubtitleFiles>[0];
   /** Extra argv for headless runs (`--intf=dummy`, `--vout=dummy`); empty normally. */
   readonly extraArgs?: readonly string[];
   /** One output gate per playback; native tests inject a short decode grace. */
   readonly createPlaybackOutputGate?: typeof createPlaybackOutputGate;
 };
+
+type StreamAddress = { readonly url: string; readonly headers: Record<string, string> };
 
 async function freeLoopbackPort(): Promise<number> {
   const listener = Bun.listen({ hostname: "127.0.0.1", port: 0, socket: { data() {} } });
@@ -142,9 +157,16 @@ export const defaultVlcRuntime: VlcRuntime = {
   setTimeout: (callback, ms) => setTimeout(callback, ms),
   clearTimeout: (handle) => clearTimeout(handle),
   now: () => Date.now(),
+  // No answer in time is no proof. VLC stops when it is refused, and waits otherwise.
+  streamAnswers: async ({ url, headers }) =>
+    (await checkStreamPreflight(url, headers, STREAM_ANSWERS_TIMEOUT_MS)).status !== "unreachable",
 };
 
 const POLL_INTERVAL_MS = 500;
+const STREAM_ANSWERS_TIMEOUT_MS = 3_000;
+/** VLC lists a subtitle file shortly after it is told to load it. */
+const SUBTITLE_LOAD_POLL_MS = 200;
+const SUBTITLE_LOAD_POLLS = 10;
 /** VLC must answer its control interface within this, or Kunai cannot observe it. */
 const CONTROL_READY_TIMEOUT_MS = 15_000;
 /** Within this of the end, a file that stops on its own finished. */
@@ -159,9 +181,8 @@ const OPEN_GRACE_MS = 3_000;
 const RELEASE_KILL_AFTER_MS = 2_000;
 
 /**
- * One VLC process. In autoplay-chain mode it is started with
- * `--play-and-stop`, so the window outlives a file and the next episode plays
- * in it through `in_play`; otherwise VLC exits with its file.
+ * One VLC process. Its window outlives a file. In autoplay-chain mode the next
+ * episode plays in it through `in_play`; otherwise Kunai closes it.
  */
 type VlcSession = {
   readonly proc: VlcProcess;
@@ -189,11 +210,14 @@ export class VlcPlayerService implements PlayerService {
   private process = 0;
   private session: VlcSession | null = null;
   private fileInFlight = false;
+  private mpv: PlayerService | null = null;
 
   constructor(
     private readonly deps: {
       readonly playerControl: Pick<PlayerControlService, "setActive" | "getActive">;
       readonly runtime?: VlcRuntime;
+      /** Plays what VLC cannot: YouTube, through yt-dlp. Made when first needed. */
+      readonly mpv?: () => PlayerService;
     },
   ) {}
 
@@ -207,6 +231,11 @@ export class VlcPlayerService implements PlayerService {
 
   /** Close the window kept open for the next episode (post-play, exit, a new title). */
   async releasePersistentSession(): Promise<void> {
+    await this.mpv?.releasePersistentSession();
+    await this.releaseWindow();
+  }
+
+  private async releaseWindow(): Promise<void> {
     const session = this.session;
     if (!session || this.fileInFlight) return;
     this.session = null;
@@ -215,10 +244,12 @@ export class VlcPlayerService implements PlayerService {
 
   killActiveMpvProcessesSync(): void {
     this.session?.proc.kill("SIGKILL");
+    this.mpv?.killActiveMpvProcessesSync();
   }
 
   beginShutdown(): void {
     this.shuttingDown = true;
+    this.mpv?.beginShutdown();
   }
 
   async playLocal(options: {
@@ -252,9 +283,14 @@ export class VlcPlayerService implements PlayerService {
       throw new VlcLaunchError("no-control", "VLC is already playing a file for Kunai.");
     }
     if (stream.requiresYtdl) {
+      const mpv = (this.mpv ??= this.deps.mpv?.() ?? null);
+      if (mpv && (await mpv.isAvailable())) {
+        await this.releaseWindow();
+        return await mpv.play(stream, options);
+      }
       throw new VlcLaunchError(
         "unsupported-stream",
-        "This stream needs yt-dlp, which VLC cannot run. Play it with --player mpv.",
+        "YouTube plays in mpv, and mpv is not installed.",
       );
     }
     if (!isSafeVlcTarget(stream, options.localPlaybackSource)) {
@@ -309,8 +345,13 @@ export class VlcPlayerService implements PlayerService {
           resumeOfferOverlayOnly: options.resumeOfferOverlayOnly,
         }),
         subtitle: target.subtitle,
+        audioPreference: options.audioPreference,
+        subtitlePreference: options.subtitlePreference,
       };
       if (session) {
+        // Without this VLC keeps the old file in its list, and its own Previous
+        // button plays that episode again behind Kunai's back.
+        await this.runtime.getJson(`${session.statusUrl}?command=pl_empty`, session.headers);
         // A window that closed between the check and this command answers
         // nothing; the file then ends as "could not open" and recovery runs.
         await this.runtime.getJson(
@@ -322,7 +363,19 @@ export class VlcPlayerService implements PlayerService {
         session = await this.launch(binary ?? "", item, keepOpen, generation.process);
         this.session = session;
       }
-      return await this.observe({ session, generation, emit, options });
+      const subtitleFiles = new SubtitleFiles(
+        this.runtime.downloadSubtitle,
+        isStremioPlayback(stream) ? undefined : stream,
+      );
+      cleanups.push(async () => await subtitleFiles.close());
+      return await this.observe({
+        session,
+        generation,
+        emit,
+        options,
+        subtitleFiles,
+        address: target.address,
+      });
     } finally {
       this.fileInFlight = false;
       for (const cleanup of cleanups.reverse()) {
@@ -362,7 +415,6 @@ export class VlcPlayerService implements PlayerService {
           ...item,
           port,
           configPath,
-          keepOpen,
           extraArgs: this.runtime.extraArgs,
         }),
       ]);
@@ -416,7 +468,12 @@ export class VlcPlayerService implements PlayerService {
     stream: StreamInfo,
     options: PlayerOptions,
     cleanups: Array<() => Promise<void> | void>,
-  ): Promise<{ readonly url: string; readonly subtitle?: string }> {
+  ): Promise<{
+    readonly url: string;
+    readonly subtitle?: string;
+    /** Where the stream really is, to ask it again when VLC stops partway. None for a file. */
+    readonly address?: StreamAddress;
+  }> {
     const subtitle = stream.subtitle?.trim() || undefined;
     if (options.localPlaybackSource) {
       return subtitle ? { url: stream.url, subtitle } : { url: stream.url };
@@ -439,9 +496,10 @@ export class VlcPlayerService implements PlayerService {
       };
     }
     const needsHeaders = Object.values(stream.headers).some((value) => value.trim().length > 0);
-    if (!document && !needsHeaders) {
-      return subtitle ? { url: stream.url, subtitle } : { url: stream.url };
-    }
+    // A generated document is ours; the media it names is what can go away.
+    const addressUrl = document ? document.remoteUrls[0] : stream.url;
+    const address = addressUrl ? { url: addressUrl, headers: stream.headers } : undefined;
+    if (!document && !needsHeaders) return { url: stream.url, subtitle, address };
     // Exactly the candidate's headers, injected by the gateway: VLC itself can
     // send only Referer and User-Agent, and the probed request had them all.
     const gateway: GatewaySession = getSharedStreamGateway().registerSession({
@@ -450,10 +508,7 @@ export class VlcPlayerService implements PlayerService {
       subtitles: subtitle ? [subtitle] : [],
     });
     cleanups.push(() => gateway.stop());
-    const gatewaySubtitle = gateway.subtitleUrls[0];
-    return gatewaySubtitle
-      ? { url: gateway.mediaUrl, subtitle: gatewaySubtitle }
-      : { url: gateway.mediaUrl };
+    return { url: gateway.mediaUrl, subtitle: gateway.subtitleUrls[0], address };
   }
 
   /** Watch one file until it ends, VLC exits, or Kunai stops it. */
@@ -462,8 +517,10 @@ export class VlcPlayerService implements PlayerService {
     readonly generation: PlaybackGeneration;
     readonly emit: (event: PlayerPlaybackEvent) => void;
     readonly options: PlayerOptions;
+    readonly subtitleFiles: SubtitleFiles;
+    readonly address: StreamAddress | undefined;
   }): Promise<PlaybackResult> {
-    const { session, emit, options } = input;
+    const { session, emit, options, subtitleFiles } = input;
     const runtime = this.runtime;
     const stats = createPlayerStatsState();
     const watchdog = createPlaybackWatchdog(emit);
@@ -502,8 +559,41 @@ export class VlcPlayerService implements PlayerService {
     const command = async (query: string): Promise<void> => {
       await runtime.getJson(`${session.statusUrl}?${query}`, session.headers);
     };
-    const seekTo = async (seconds: number) =>
+    // A skip that ends the file can stop VLC before the next poll, so where it
+    // was sent is where it counts as being.
+    const seekTo = async (seconds: number) => {
       await command(`command=seek&val=${vlcSeekTarget(seconds)}`);
+      if (!lastOpen) return;
+      const positionSeconds = Math.min(seconds, lastOpen.durationSeconds);
+      noteTrustedSeek(stats, positionSeconds);
+      lastOpen = { ...lastOpen, positionSeconds };
+    };
+
+    const subtitleTracks = new Map<string, number>();
+    const loadSubtitle = async (url: string): Promise<number | null> => {
+      const kind = url === options.localPlaybackSource?.subtitlePath ? "local" : "remote";
+      const path = await resolvePlayerSubtitle(url, kind, subtitleFiles, options.abortSignal);
+      if (!path || ended) return null;
+      const before = new Set((await readStatus())?.subtitleTrackIds);
+      await command(`command=addsubtitle&val=${encodeURIComponent(path)}`);
+      for (let tries = 0; tries < SUBTITLE_LOAD_POLLS; tries += 1) {
+        if (ended) return null;
+        const added = (await readStatus())?.subtitleTrackIds.find((id) => !before.has(id));
+        if (added !== undefined) return added;
+        await new Promise<void>((resolve) => {
+          runtime.setTimeout(resolve, SUBTITLE_LOAD_POLL_MS);
+        });
+      }
+      return null;
+    };
+    /** VLC loads a file without showing it; showing it is a second command. */
+    const showSubtitle = async (url: string | null | undefined): Promise<boolean> => {
+      const track = url ? (subtitleTracks.get(url) ?? (await loadSubtitle(url))) : -1;
+      if (track === null || ended) return false;
+      if (url) subtitleTracks.set(url, track);
+      await command(`command=subtitle_track&val=${track}`);
+      return true;
+    };
 
     const output = createPlaybackOutputDriver({
       gate: runtime.createPlaybackOutputGate?.(),
@@ -540,6 +630,12 @@ export class VlcPlayerService implements PlayerService {
       updateTiming: (timing) => skips.setTiming(timing),
       updateAutoSkipEnabled: (enabled) => skips.setAutoSkipEnabled(enabled),
       getTimingSnapshot: () => skips.timing(),
+      selectSubtitle: async (selection) => await showSubtitle(selection.subtitleUrl),
+      attachSubtitles: async ({ primarySubtitle }) => {
+        if (!primarySubtitle || !(await showSubtitle(primarySubtitle))) return 0;
+        emit({ type: "late-subtitles-attached", trackCount: 1 });
+        return 1;
+      },
     };
     // Next/previous/recover stop the file and keep the window for what follows.
     const control: ActivePlayerControl = session.keepOpen
@@ -568,16 +664,22 @@ export class VlcPlayerService implements PlayerService {
       }
       if (status.state === "stopped") {
         stoppedSince ??= observedAt;
-        // Without a window to keep, VLC exits with its file and the exit ends
-        // it. A kept window stays: opened and now stopped means the file
-        // ended; never opened gets `in_play` and a slow start their grace.
-        if (!session.keepOpen) return;
+        // Opened and now stopped means the file ended; never opened gets
+        // `in_play` and a slow start their grace.
         if (opened() !== null || observedAt - stoppedSince >= OPEN_GRACE_MS) endFile();
         return;
       }
       stoppedSince = null;
       if (vlcTrackList(status) !== undefined) lastOpen = status;
+      const seeked = isVlcSeek(stats.latestIpcSample, status, observedAt);
+      if (seeked) {
+        applyObservedPropertySample(stats, { name: "seeking", value: true, observedAt });
+        if (stats.latestIpcSample) watchdog.observe(stats.latestIpcSample);
+      }
       applyVlcStatus(stats, status, lastDisplayed, observedAt);
+      if (seeked) {
+        applyObservedPropertySample(stats, { name: "seeking", value: false, observedAt });
+      }
       lastDisplayed = status.displayedPictures;
       const sample = stats.latestIpcSample;
       if (sample) {
@@ -654,7 +756,7 @@ export class VlcPlayerService implements PlayerService {
     watchdog.stop();
     options.abortSignal?.removeEventListener("abort", onAbort);
     if (this.deps.playerControl.getActive() === control) this.deps.playerControl.setActive(null);
-    if (session.exited) emit({ type: "player-closed" });
+    if (session.exited || !session.keepOpen) emit({ type: "player-closed" });
 
     const final = opened();
     const endedNaturally =
@@ -670,6 +772,17 @@ export class VlcPlayerService implements PlayerService {
         fileError: session.connected
           ? "VLC could not open the stream"
           : "VLC exited before it could be controlled",
+      });
+    } else if (
+      stopRequested === null &&
+      !session.exited &&
+      input.address &&
+      !(await runtime.streamAnswers(input.address))
+    ) {
+      // VLC stops the same way for its Stop button and for a server that went
+      // away. Only the server can tell which it was.
+      applyEndFileEvent(stats, "error", runtime.now(), {
+        fileError: "The stream stopped answering",
       });
     } else {
       // The user closed or stopped VLC, or Kunai stopped the file.

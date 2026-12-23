@@ -32,8 +32,7 @@ import { StageButton, StageFact } from "./stage-parts";
 /** What the keys on this screen cannot do with the player in use. */
 function playerLimit(state: LoadingShellState): string | null {
   const player = state.playerCapabilities ?? MANAGED_MPV_CAPABILITIES;
-  if (player.observation === "detached") return "Controls are in the player";
-  return player.trackControl ? null : "Switching tracks needs mpv";
+  return player.observation === "detached" ? "Controls are in the player" : null;
 }
 
 const RUN_GLYPH = { played: "━", part: "━", rest: "─" } as const;

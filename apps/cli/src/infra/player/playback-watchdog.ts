@@ -15,6 +15,8 @@ export interface PlaybackWatchdog {
 
 /** A timer this late was not slow, it was asleep with the computer. */
 const SLEEP_GAP_MS = 10_000;
+/** mpv sends many samples a second while it buffers; once a second is enough to show. */
+const BUFFERING_EVENT_EVERY_MS = 1_000;
 
 function isPlaybackInactive(sample: PlayerStatsSample): boolean {
   // core-idle also means cache starvation or restart, not a user pause.
@@ -68,6 +70,7 @@ export function createPlaybackWatchdog(
   let networkReadDeadSince: number | null = null;
   let emittedNetworkReadDead = false;
   let bufferingSince: number | null = null;
+  let lastBufferingEventAt: number | null = null;
   let emittedSlowNetwork = false;
   let lastNetworkSampleAt = 0;
   // Frames that stop while the clock keeps running (audio plays on, picture
@@ -322,6 +325,13 @@ export function createPlaybackWatchdog(
           lastCacheProgressAt = sample.observedAt;
         }
         lastCacheAheadSeconds = cacheAhead;
+        if (
+          lastBufferingEventAt !== null &&
+          sample.observedAt - lastBufferingEventAt < BUFFERING_EVENT_EVERY_MS
+        ) {
+          return;
+        }
+        lastBufferingEventAt = sample.observedAt;
 
         emit({
           type: "network-buffering",
@@ -336,6 +346,8 @@ export function createPlaybackWatchdog(
           cacheAheadSeconds: sample.demuxerCacheDurationSeconds,
           cacheSpeed: sample.cacheSpeedBytesPerSecond,
         });
+      } else {
+        lastBufferingEventAt = null;
       }
     },
     reset() {
@@ -351,6 +363,7 @@ export function createPlaybackWatchdog(
       bufferingSince = null;
       emittedSlowNetwork = false;
       lastNetworkSampleAt = 0;
+      lastBufferingEventAt = null;
       hadDecodedVideo = false;
       videoLostAtPosition = null;
       emittedVideoLost = false;

@@ -60,6 +60,7 @@ function fakeVlc(script: Script, discovered: string | null = "/usr/bin/vlc") {
     },
     clearTimeout: () => {},
     now: () => 1_000_000 + step * 500,
+    streamAnswers: async () => true,
   };
   const flush = async () => {
     for (let i = 0; i < 20; i += 1) await Promise.resolve();
@@ -263,7 +264,7 @@ describe("VlcPlayerService", () => {
     const ytdl = harness(() => null);
     await expect(
       ytdl.service.play({ ...STREAM, requiresYtdl: true }, ytdl.options),
-    ).rejects.toThrow("--player mpv");
+    ).rejects.toThrow("mpv is not installed");
 
     // Provider targets are HTTP(S) only, as with mpv: no files, no other schemes.
     for (const unsafe of [

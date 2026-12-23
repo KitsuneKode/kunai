@@ -77,8 +77,8 @@ function mapPlaybackFailureToDiagnosticFailure(
 ): DiagnosticFailureClass | undefined {
   switch (failureClass) {
     case "none":
-      return undefined;
     case "network-buffering":
+      return undefined;
     case "slow-stream":
     case "expired-stream":
       return "http";

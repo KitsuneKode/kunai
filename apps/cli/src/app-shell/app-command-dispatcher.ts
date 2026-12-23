@@ -41,14 +41,14 @@ function ignoredActivePlaybackReason(
     return "Autoskip needs a player Kunai watches: mpv or VLC";
   }
   if (
-    !capabilities.trackControl &&
+    capabilities.observation === "detached" &&
     (action === "provider" ||
       action === "source" ||
       action === "quality" ||
       action === "audio" ||
       action === "subtitle")
   ) {
-    return "Track controls are available in managed mpv playback only";
+    return "Switch tracks in the player itself";
   }
   switch (action) {
     case "next":

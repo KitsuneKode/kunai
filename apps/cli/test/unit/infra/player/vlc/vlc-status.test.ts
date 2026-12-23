@@ -2,7 +2,12 @@ import { describe, expect, test } from "bun:test";
 
 import { createPlayerStatsState } from "@/infra/player/mpv-stats";
 import { readPlaybackOutputReadiness } from "@/infra/player/playback-output-gate";
-import { applyVlcStatus, parseVlcStatus, vlcTrackList } from "@/infra/player/vlc/vlc-status";
+import {
+  applyVlcStatus,
+  isVlcSeek,
+  parseVlcStatus,
+  vlcTrackList,
+} from "@/infra/player/vlc/vlc-status";
 
 // Trimmed from a real VLC 3.0.24 `status.json` (healthy H.264 + AAC clip).
 const HEALTHY = {
@@ -49,6 +54,22 @@ describe("parseVlcStatus", () => {
     expect(vlcTrackList(status!)).toBeUndefined();
   });
 
+  test("subtitle streams are listed by the number VLC selects them with", () => {
+    const status = parseVlcStatus({
+      ...HEALTHY,
+      rate: 1.5,
+      information: {
+        category: {
+          "Stream 0": { Type: "Video", Codec: "H264" },
+          "Stream 3": { Type: "Subtitle", Codec: "subt" },
+          "Stream 12": { Type: "Subtitle", Codec: "subt" },
+        },
+      },
+    });
+    expect(status?.subtitleTrackIds).toEqual([3, 12]);
+    expect(status?.rate).toBe(1.5);
+  });
+
   test("anything that is not a VLC status is rejected", () => {
     expect(parseVlcStatus(null)).toBeNull();
     expect(parseVlcStatus({ error: "nope" })).toBeNull();
@@ -90,5 +111,28 @@ describe("applyVlcStatus", () => {
     applyVlcStatus(stats, { ...at(27), state: "paused" }, 27, 2_000);
     expect(stats.latestIpcSample?.voConfigured).toBe(true);
     expect(stats.latestIpcSample?.paused).toBe(true);
+  });
+});
+
+describe("isVlcSeek", () => {
+  const at = (seconds: number, rate = 1) =>
+    parseVlcStatus({ ...HEALTHY, length: 1_000, position: seconds / 1_000, rate })!;
+  const sampleAt = (seconds: number) => {
+    const stats = createPlayerStatsState();
+    applyVlcStatus(stats, at(seconds), 0, 10_000);
+    return stats.latestIpcSample;
+  };
+
+  test("a step back or a leap ahead is a seek, playing on is not", () => {
+    expect(isVlcSeek(sampleAt(300), at(290), 10_500)).toBe(true);
+    expect(isVlcSeek(sampleAt(300), at(360), 10_500)).toBe(true);
+    expect(isVlcSeek(sampleAt(300), at(300.5), 10_500)).toBe(false);
+    // A poll that came late, or a faster speed, covers more ground by itself.
+    expect(isVlcSeek(sampleAt(300), at(320), 30_000)).toBe(false);
+    expect(isVlcSeek(sampleAt(300), at(320, 4), 14_500)).toBe(false);
+  });
+
+  test("a leap into the last moments stays suspect, since a broken file ends that way", () => {
+    expect(isVlcSeek(sampleAt(300), at(980), 10_500)).toBe(false);
   });
 });

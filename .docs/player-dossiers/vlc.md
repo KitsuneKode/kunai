@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-11-25T04:42:41Z"
+lastReviewed: "2026-12-23T14:10:05Z"
 ---
 
 # Player: VLC (desktop)
@@ -26,19 +26,49 @@ recovery, history, presence).
 
 ## Same window, next episode
 
-`playbackMode: "autoplay-chain"` launches VLC with `--play-and-stop`, so the
-window stays when a file ends, and the next chain `play()` sends `in_play` with
-that file's own options (`buildVlcInPlayQuery`, `vlcItemOptions`). A reused
-window keeps the process number and takes the next cycle, as mpv's persistent
-session does. In this mode a file ends on the first `stopped` status after it
-opened; one that never opens is given `OPEN_GRACE_MS` (right after `in_play`
-the status can still describe the previous file) and then ends as `error`.
-`stopCurrentFile` (Kunai's next, previous, recover) sends `pl_stop` and keeps
-the window; `releasePersistentSession` (post-play, exit, a new title) closes
-it. A window the user closes between episodes is noticed and replaced by a
-fresh launch. Every other mode keeps `--play-and-exit` and ends a file when VLC
-exits. In both, end-of-file is judged from the last status that still
-described the file, because VLC's final `stopped` status has no length left.
+Every launch uses `--play-and-stop`, so a file that stopped and a window the
+user closed are two different events. With `playbackMode: "autoplay-chain"` the
+next `play()` sends `pl_empty` and then `in_play` with that file's own options
+(`buildVlcInPlayQuery`, `vlcItemOptions`); in every other mode Kunai closes the
+window when the file ends. A reused window keeps the process number and takes
+the next cycle, as mpv's persistent session does. A file ends on the first
+`stopped` status after it opened; one that never opens is given `OPEN_GRACE_MS`
+(right after `in_play` the status can still describe the previous file) and then
+ends as `error`. `stopCurrentFile` (Kunai's next, previous, recover) sends
+`pl_stop` and keeps the window; `releasePersistentSession` (post-play, exit, a
+new title) closes it. A window the user closes between episodes is noticed and
+replaced by a fresh launch. End-of-file is judged from the last status that
+still described the file, because VLC's final `stopped` status has no length
+left.
+
+## Seeks
+
+VLC never reports one. `isVlcSeek` compares two polls: a step back, or a leap
+ahead that the time and the speed between them cannot explain, is a seek, and is
+fed to the stats and the watchdog as mpv's `seeking` would be. A leap into the
+last 5% stays untrusted, because a broken file ends that way. Where Kunai itself
+sends VLC (a skip) counts as reached at once: a skip to the end stops VLC before
+the next poll.
+
+## A stream that dies
+
+VLC reports `stopped` within about a second when the server refuses it, exactly
+as it does for its Stop button. For a remote stream Kunai then asks the server
+(`streamAnswers`, the playback preflight): refused means a dead stream and the
+normal recovery, answered or no answer in time means the user pressed Stop. A
+closed window is always the user's choice.
+
+## Tracks
+
+Source, quality and audio picks restart the file, as in mpv. A picked or late
+subtitle goes through `SubtitleFiles`, then `addsubtitle` with the local path
+and `subtitle_track` with the new stream's number. The saved languages become
+`:audio-language` and `:sub-language`; subtitles off is `:no-spu`.
+
+## YouTube
+
+VLC cannot run yt-dlp, so `requiresYtdl` streams play in mpv when it is
+installed, and say so when it is not.
 
 ## Auto-skip
 
@@ -72,13 +102,21 @@ no Kunai overlay.
 | Start, title                                        | `:start-time=` and `--start-time`; `:meta-title=`                                                                                                                                        |
 | Request shape                                       | `:http-referrer=` and `:http-user-agent=` reach the server; Origin and cookies cannot be set → streams with headers go through the loopback stream gateway                               |
 | Subtitles                                           | HTTP: `:input-slave=<url>` (not `:sub-file`); local: `:sub-file=`, or `addsubtitle` with a path mid-play. A global `--sub-file` carries into the next `in_play` item — keep it per input |
+| Seek reply                                          | the reply to `seek` already carries the asked position; HLS may land on an earlier keyframe                                                                                              |
+| Seek to the end                                     | `stopped` within 300 ms                                                                                                                                                                  |
+| Server gone (HLS)                                   | `stopped` within about 1 s of the next request                                                                                                                                           |
+| `pl_previous` after `in_play`                       | plays the previous file again; `pl_empty` before `in_play` prevents it                                                                                                                   |
+| `addsubtitle`                                       | loads a local path without showing it; HTTP is ignored. `subtitle_track&val=N` shows it, N from `Stream N` of type Subtitle, `-1` hides                                                  |
+| `:audio-language`, `:sub-language`                  | work per item, two or three letter codes; without them no embedded subtitle shows and the first audio plays                                                                              |
+| `:no-spu`                                           | hides every subtitle; a later `subtitle_track` still works                                                                                                                               |
+| Arch packages                                       | `vlc` alone has no H.264 decoder, no subtitle text and no TS demuxer; `vlc-plugins-all` has all of them                                                                                  |
 
 ## Pinned launch flags
 
 `--no-one-instance` and `--no-playlist-enqueue` (a user's single-instance
 setting would hand the URL to another VLC and exit), `--no-loop --no-repeat
---no-random` (the file must end), `--play-and-exit`, `--no-video-title-show`,
-`--no-qt-privacy-ask`.
+--no-random` (the file must end), `--play-and-stop`, `--no-video-title-show`, and
+`--no-qt-privacy-ask` except on macOS, whose VLC has no Qt interface.
 
 ## End reasons
 
@@ -88,9 +126,9 @@ exiting without ever opening the input → `error`.
 
 ## Not yet
 
-An on-screen skip prompt, the Kunai in-player menu and share key, in-player
-track picks (`trackControl` stays false), yt-dlp streams (refused with
-`--player mpv` as the way out). Flatpak VLC is not
+An on-screen skip prompt, and the Kunai menu and share key inside the player.
+`stats.demuxreadbytes` rises for HTTP and HLS, so `networkEvidence` is possible
+but not used. Flatpak VLC is not
 used: its private `/tmp` cannot see the session config. macOS and Windows
 discovery paths are implemented but unmeasured; the native test
 (`apps/cli/test/integration/vlc-player-native.test.ts`) runs wherever VLC is

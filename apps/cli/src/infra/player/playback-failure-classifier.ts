@@ -12,10 +12,9 @@ export interface PlaybackRecoveryGuidance {
 
 export function classifyPlaybackFailureFromEvent(event: PlayerPlaybackEvent): PlaybackFailureClass {
   switch (event.type) {
+    // Every wait starts with an empty buffer. A stream that has really stopped
+    // sending arrives as `stream-stalled`.
     case "network-buffering":
-      if ((event.cacheSpeed ?? 0) <= 0 && (event.cacheAheadSeconds ?? 0) <= 0) {
-        return "expired-stream";
-      }
       return "network-buffering";
     case "stream-slow":
       return event.state === "slow-network-suspected" ? "slow-stream" : "network-buffering";

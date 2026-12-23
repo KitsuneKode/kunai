@@ -146,20 +146,22 @@ export function bootstrapServices(input: {
   const playerPresentation: PlayerPresentationPort = {
     isInteractiveShellMounted,
   };
+  const createMpvPlayer = () =>
+    new PlayerServiceImpl({
+      logger,
+      tracer,
+      diagnostics: diagnosticsService,
+      playerControl,
+      config,
+      mpv: options?.mpv,
+      presentation: playerPresentation,
+    });
   const player =
     playerMode.kind === "android-handoff"
       ? new HandoffPlayerService({ target: playerMode.target })
       : playerMode.kind === "managed-vlc"
-        ? new VlcPlayerService({ playerControl })
-        : new PlayerServiceImpl({
-            logger,
-            tracer,
-            diagnostics: diagnosticsService,
-            playerControl,
-            config,
-            mpv: options?.mpv,
-            presentation: playerPresentation,
-          });
+        ? new VlcPlayerService({ playerControl, mpv: createMpvPlayer })
+        : createMpvPlayer();
   const presence = new PresenceServiceImpl({ config, diagnostics: diagnosticsService });
 
   const offlineTitleIdentity = new OfflineTitleIdentityService(historyTitleAliases, offlineAssets);
