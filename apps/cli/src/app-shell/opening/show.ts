@@ -4,11 +4,12 @@
 // It runs on a clock, not on a frame count. A slow terminal gets fewer frames of
 // the same five seconds, and the sound stays with the picture.
 
+import { OPENING } from "@kunai/design/opening";
+
 import {
   closedEyes,
   createFilm,
   drawChange,
-  OPENING,
   printPainting,
   type Grade,
   type Raster,

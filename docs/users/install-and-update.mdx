@@ -67,10 +67,9 @@ curl -fsSL https://kunai.kitsunekode.in/install.sh | bash -s -- --dry-run
 
 If a release asset is missing or empty, the installer prints recovery options (`--method npm`, `--method bun`, `--method source`, or pin `--version X.Y.Z`).
 
-If `~/.local/bin` is not already on `PATH`, the installer prints the current-shell
-`export` plus the correct persistent command for bash, zsh, fish, or a generic
-profile. It reports the actual PATH winner but does not rewrite shell startup
-files automatically.
+If `~/.local/bin` is not on your `PATH`, the installer adds it to your shell's startup file,
+between two marker lines, and prints the command that turns it on in the window you are in.
+`--skip-path-update` leaves the file alone.
 
 Supported binary targets: `linux-x64`, `linux-arm64`, `linux-x64-musl`, `linux-arm64-musl`, `darwin-x64`, `darwin-arm64`.
 
@@ -138,7 +137,7 @@ cleans up its own staging files, and `kunai uninstall` preserves history,
 cache, and downloaded videos in that shared directory.
 
 Open a new terminal after installation if `kunai` is not visible yet. The
-installer prints the PATH winner. If another `kunai` is still earlier (npm,
+installer checks which `kunai` your PATH finds first. If it is another one (npm,
 Bun, pnpm, Yarn, Scoop, Chocolatey, or WinGet), it lists each competing path
 and the command that removes it, and does not delete those installs itself.
 
@@ -297,17 +296,22 @@ skipped. Before 0.3.0 a missing terminal defaulted to yes and could run
 
 ### What the installer tells you to run
 
-The installer ends with the two commands that matter:
+The installer ends with the commands that matter:
 
 ```
-Watch something:
-  kunai -q -S "Dune"     search and play in one step
-  kunai                  browse, with a two-question setup
+Done. Type kunai to start.
+
+  kunai -q -S "Dune"     find a film and play it
+  kunai upgrade          get the newest version
+  kunai uninstall        remove it
+
+Open Kunai now? [Y/n]
 ```
 
-`kunai -q -S "Dune"` plays the top result and does not stop for setup. A bare
-`kunai` on a new machine asks two things first. See
-[Getting started](/docs/users/getting-started#the-first-run).
+Press `Enter` to open it there and then. The first time, a bare `kunai` plays a short
+[opening](/docs/users/getting-started#the-first-run) and asks what you watch.
+`kunai -q -S "Dune"` skips that and plays the top result. The question is not asked with
+`--yes`, in CI, or when the output goes to a file.
 
 ### Optional dependencies
 

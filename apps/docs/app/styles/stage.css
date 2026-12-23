@@ -179,9 +179,13 @@
   color: #ece6f3;
   font-size: 1.125rem;
 }
-.stage-lead .stage-install,
 .stage-lead .stage-recording {
   width: var(--film);
+  max-width: 100%;
+}
+/* As wide as the film, but never too narrow to show the whole command. */
+.stage-lead .stage-install {
+  width: max(var(--film), 50rem);
   max-width: 100%;
 }
 .stage-lead > .stage-fine {

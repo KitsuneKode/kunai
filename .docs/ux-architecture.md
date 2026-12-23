@@ -103,9 +103,12 @@ The first interactive start without a target plays the opening (`playOpeningOnce
 - Reduced motion shows the lit picture at once: no film, no blinking, no music.
 - It writes `theme` and `defaultMode` only when someone finishes, and `sounds` when they press
   `m`. It never touches the analytics question.
-- Sounds are synthesized (`sound/score.ts`) and played by whatever the computer has
+- Sounds are synthesized (`packages/design/src/opening/score.ts`, shared with the website) and played by whatever the computer has
   (`infra/sound/player.ts`). Outside the opening only petting Kanna
   and a finished download make one, and a download stays quiet while a video plays. Moving about stays silent.
+- The home page plays the same film (`apps/docs/lib/opening/`): a shader lights the same painting
+  and the same score is worked out in a worker. It only starts from a press, which is also what
+  lets a browser play sound. Without WebGL it shows the lit picture and the words at once.
 
 ### Hotkey philosophy
 

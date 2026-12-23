@@ -5,9 +5,9 @@
 // times a day is a noise.
 
 import { createSoundPlayer, type SoundPlayer } from "@/infra/sound/player";
+import { openingScore, smallSound, type SmallSound } from "@kunai/design/opening";
 
 import { plainModeEnabled } from "../plain-mode";
-import { openingScore, smallSound, type SmallSound } from "./score";
 
 /** Silent until bootstrap says where sounds are kept and whether they are wanted. */
 let wanted: () => boolean = () => false;

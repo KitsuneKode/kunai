@@ -3,14 +3,12 @@ import { describe, expect, test } from "bun:test";
 import {
   createFilm,
   drawChange,
-  eyelids,
-  LANTERNS,
-  OPENING,
   printPainting,
   type Grade,
   type Raster,
 } from "@/app-shell/opening/light";
 import { loadPicture, PICTURES } from "@/app-shell/opening/pictures";
+import { eyelids, LANTERNS, OPENING } from "@kunai/design/opening";
 
 const WIDTH = 160;
 const HEIGHT = 90;

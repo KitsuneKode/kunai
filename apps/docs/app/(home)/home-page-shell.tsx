@@ -1,9 +1,11 @@
 import { stagePicture } from "@/components/stage/art";
 import { InstallBox } from "@/components/stage/install-box";
 import { PlayableTerminal } from "@/components/stage/live-terminal";
+import { Opening } from "@/components/stage/opening";
 import { Race } from "@/components/stage/race";
 import { Recording } from "@/components/stage/recording";
 import { Scene } from "@/components/stage/scene";
+import { SendLink } from "@/components/stage/send-link";
 import { ShareMoment } from "@/components/stage/share-moment";
 import { Sky } from "@/components/stage/sky";
 import { SponsorStrip } from "@/components/support/sponsor-strip";
@@ -35,7 +37,11 @@ export default function HomePageShell() {
         <div className="stage-in stage-lead">
           <h1>{homeHero.title}</h1>
           <p>{homeHero.description}</p>
-          <InstallBox id="install" />
+          <div className="stage-take">
+            <InstallBox id="install" />
+            <SendLink className="stage-send" />
+            <Opening />
+          </div>
           <Recording />
           <p className="stage-fine">
             <span>{homeHero.fine}</span> <span>{homeHero.credit}</span>

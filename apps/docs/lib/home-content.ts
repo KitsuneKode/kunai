@@ -27,6 +27,35 @@ export const homeHero = {
   credit: "Recorded in Kitty, waits trimmed. Films by Blender Studio, CC BY.",
 } as const;
 
+/**
+ * The opening, in the words the app uses for it. `art` is the painting each
+ * answer turns to, and the title the drawn terminal then searches for.
+ */
+export const homeOpening = {
+  button: "Play the opening",
+  name: "Kunai",
+  line: "Type a title, watch it.",
+  start: "Start",
+  question: "What do you watch?",
+  answers: [
+    { label: "Films and series", art: "bus", command: 'kunai -S "Dune"' },
+    { label: "Anime", art: "moth", command: 'kunai -a -S "Frieren"' },
+    { label: "YouTube", art: "bridge", command: "kunai -y" },
+  ],
+  computer: { title: "Paste this in your terminal", next: "Then run" },
+  phone: {
+    title: "Kunai runs on a computer",
+    line: "Send yourself this page and open it there.",
+    android: "Set it up on Android (experimental)",
+  },
+  tryHere: "Try it here first",
+} as const;
+
+export const homeSend = {
+  label: "Send it to your computer",
+  sent: "Link copied",
+} as const;
+
 /** Real source names, so the race on the page is between sources Kunai ships. */
 export function raceSources(count = 4): readonly string[] {
   // The order Kunai tries films and series in, from the shipped defaults.

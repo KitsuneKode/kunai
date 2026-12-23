@@ -62,6 +62,8 @@ DOWNLOAD_PROGRESS_MIN_BYTES="${KUNAI_DOWNLOAD_PROGRESS_MIN_BYTES:-1048576}"
 # Set once report_path_winner has named a conflicting install, so the PATH
 # success line does not immediately contradict the warning above it.
 PATH_CONFLICT_REPORTED=0
+# The rc file that puts kunai on PATH, when this shell does not have it yet.
+ACTIVATE_WITH=""
 ACTIVATION_LOCK_TIMEOUT_MS="${KUNAI_ACTIVATION_LOCK_TIMEOUT_MS:-10000}"
 ACTIVATION_LOCK_POLL_MS="${KUNAI_ACTIVATION_LOCK_POLL_MS:-50}"
 ACTIVATION_LOCK_CORRUPT_GRACE_MS="${KUNAI_ACTIVATION_LOCK_CORRUPT_GRACE_MS:-250}"
@@ -338,11 +340,40 @@ for _v in DRY YES SKIP_DEPS SKIP_PATH_UPDATE; do
 done
 unset _v
 
-bold() { printf '\033[1m%s\033[0m\n' "$*"; }
+# Colour is for a person at a terminal. A log or a pipe gets plain words.
+if [[ -t 1 && -z "${NO_COLOR:-}" && "${TERM:-dumb}" != dumb ]]; then PRETTY=1; else PRETTY=0; fi
+styled() { if [[ "$PRETTY" == 1 ]]; then printf '\033[%sm%s\033[0m\n' "$1" "$2"; else printf '%s\n' "$2"; fi; }
+bold() { styled 1 "$*"; }
 info() { printf '→ %s\n' "$*"; }
-warn() { printf '! \033[33m%s\033[0m\n' "$*"; }
+warn() { styled 33 "! $*"; }
 err() { printf '✗ %s\n' "$*" >&2; }
 have() { command -v "$1" >/dev/null 2>&1; }
+
+# Kanna, in half blocks. Colours by number, which every colour terminal has.
+greet() {
+	local title="$1" line="$2"
+	if [[ "$PRETTY" != 1 ]]; then
+		printf '%s\n' "$title"
+		return 0
+	fi
+	title=$'\033[1m'"$title"$'\033[0m'
+	{
+		printf '\n'
+		printf '\033[0m \033[0;38;5;211m█\033[38;5;211;48;5;224m▀\033[0;38;5;211m▄\033[0m     \033[0;38;5;211m▄\033[38;5;211;48;5;224m▀\033[0;38;5;211m█\033[0m \033[0m%s\n' ""
+		printf '\033[0;38;5;211m▄█\033[38;5;224;48;5;211m▀\033[0;38;5;211m███████\033[38;5;224;48;5;211m▀\033[0;38;5;211m█▄\033[0m%s\n' "  $title"
+		printf '\033[0;38;5;211m███\033[0;38;5;235m█\033[0;38;5;211m█████\033[0;38;5;235m█\033[0;38;5;211m███\033[0m%s\n' "  $line"
+		printf '\033[0;38;5;211m▀\033[0;38;5;224m█████\033[38;5;235;48;5;224m▀\033[0;38;5;224m█████\033[0;38;5;211m▀\033[0m%s\n' ""
+		printf '\033[0m  \033[0;38;5;211m▀▀\033[0;38;5;224m▀▀▀▀▀\033[0;38;5;211m▀▀\033[0m  \033[0m%s\n' ""
+	}
+}
+
+# A path the way a person would write it.
+short_path() {
+	case "$1" in
+	"${HOME:-/nonexistent}"/*) printf '~%s' "${1#"$HOME"}" ;;
+	*) printf '%s' "$1" ;;
+	esac
+}
 
 # Prompt the user via the controlling terminal, so it still works under
 # `curl … | bash` (where stdin is the script pipe, not the keyboard).
@@ -545,12 +576,16 @@ resolve_published_version() {
 	local tag canonical
 	tag="$(curl -fsSL \
 		--connect-timeout "$DOWNLOAD_CONNECT_TIMEOUT" \
-		--max-time 30 \
+		--max-time 30 --retry 2 \
 		-H "user-agent: kunai-installer" "$KUNAI_RELEASES_API" |
 		sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' |
 		head -1)"
 	canonical="$(normalize_requested_version "$tag" 2>/dev/null)" || {
-		err "Could not resolve a stable latest release version from '$tag'."
+		if [[ -z "$tag" ]]; then
+			err "Could not reach GitHub to find the newest version. Check the connection and run this again."
+		else
+			err "Could not resolve a stable latest release version from '$tag'."
+		fi
 		err "Try --version X.Y.Z or --method npm."
 		exit 1
 	}
@@ -1144,7 +1179,6 @@ write_manifest() {
 		rm -f "$tmp"
 		return 1
 	fi
-	info "Recorded install method ($method) in $manifest_path"
 }
 
 write_version_metadata() {
@@ -1914,7 +1948,7 @@ persist_path() {
 			continue
 		}
 
-		info "Added $dir to PATH in $rc_file."
+		info "Added $(short_path "$dir") to PATH in $(short_path "$rc_file")."
 		wrote=1
 		[[ -n "$activate" ]] || activate="$rc_file"
 	done <<<"$(path_rc_files)"
@@ -1923,8 +1957,9 @@ persist_path() {
 		warn "Could not persist PATH; add '$line' to your shell profile yourself."
 		return 1
 	fi
-	# One copy-pasteable line, so the user need not open a new terminal.
-	[[ -n "$activate" ]] && info "Run this to use kunai now: source $activate"
+	# One copy-pasteable line, so the user need not open a new terminal. Said at
+	# the end, where the command it makes possible is.
+	ACTIVATE_WITH="$activate"
 	return 0
 }
 
@@ -2330,7 +2365,7 @@ install_binary() {
 	rmdir "$CACHE_DIR/staging" 2>/dev/null || true
 	trap - EXIT
 
-	info "Installed kunai → $BIN_DIR/kunai (v$resolved_version at $version_path)"
+	info "Installed kunai v$resolved_version in $(short_path "$BIN_DIR")"
 	fetch_release_marker "$base" "$activation_previous" "$resolved_version"
 	report_path_winner
 	path_hint "$BIN_DIR"
@@ -2395,7 +2430,6 @@ report_path_winner() {
 	[[ "$DRY" == 1 ]] && return 0
 
 	winner="$(command -v kunai 2>/dev/null || true)"
-	info "PATH winner: $winner"
 	[[ "$winner" == "$launcher" ]] && return 0
 
 	while IFS= read -r found; do
@@ -2406,6 +2440,7 @@ report_path_winner() {
 	[[ "${#others[@]}" -eq 0 ]] && return 0
 
 	printf '\n'
+	info "PATH winner: $winner"
 	warn "Another kunai comes earlier on your PATH and will keep running instead:"
 	for entry in "${others[@]}"; do
 		printf '    %s\n' "$entry"
@@ -2769,6 +2804,20 @@ usage() {
 	fi
 }
 
+# The first run can start here, before anyone has to find a new window. Only
+# someone at the keyboard is asked: --yes, CI and a pipe never open an app.
+offer_to_open() {
+	local launcher="$BIN_DIR/kunai" reply=""
+	[[ "$METHOD" == binary ]] || launcher="$(command -v kunai 2>/dev/null || true)"
+	[[ "$YES" != 1 && -z "${CI:-}" && -t 1 && -x "$launcher" ]] || return 0
+	: 2>/dev/null </dev/tty || return 0
+	printf '\n'
+	read -r -p "Open Kunai now? [Y/n] " reply </dev/tty || return 0
+	[[ -z "$reply" || "$reply" =~ ^([yY]|[yY][eE][sS])$ ]] || return 0
+	# The install is finished whatever happens in there.
+	"$launcher" </dev/tty || true
+}
+
 main() {
 	while [[ $# -gt 0 ]]; do
 		case "$1" in
@@ -2846,7 +2895,7 @@ main() {
 		claim_profile_root
 	fi
 
-	bold "Kunai installer"
+	greet "Kunai installer" "Films, series, anime and YouTube in your terminal"
 	[[ "$DRY" == 1 ]] && info "Dry run: no install commands will be executed."
 
 	local deps_offered=0
@@ -2872,11 +2921,9 @@ main() {
 		return
 	fi
 
-	# The last lines are the first instruction a new user reads, so the first
-	# one plays something. `-q` takes the top result; a bare `kunai` browses.
-	bold "Done."
 	if [[ -n "$PROFILE_DIR" ]]; then
 		local _q
+		bold "Done."
 		printf -v _q '%q' "$BIN_DIR/kunai"
 		printf 'This install belongs to the profile at %s.\nInvoke its profile launcher directly, e.g.:\n' "$PROFILE_DIR"
 		printf '  %s -S "Frieren" -a\n\n' "$_q"
@@ -2884,14 +2931,20 @@ main() {
 		printf 'Remove:           %s uninstall\n' "$_q"
 		return
 	fi
-	cat <<EOF
-Watch something:
-  kunai -q -S "Dune"     search and play in one step
-  kunai                  browse, with a two-question setup
 
-Update any time:  kunai upgrade
-Remove:           kunai uninstall
-EOF
+	# The last lines are the first instruction a new user reads.
+	printf '\n'
+	bold "Done. Type kunai to start."
+	if [[ -n "$ACTIVATE_WITH" ]]; then
+		printf '  In this window, run this first: source %s\n' "$(short_path "$ACTIVATE_WITH")"
+	fi
+	cat <<-'EOF'
+
+		  kunai -q -S "Dune"     find a film and play it
+		  kunai upgrade          get the newest version
+		  kunai uninstall        remove it
+	EOF
+	offer_to_open
 }
 
 main "$@"

@@ -6,7 +6,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./kanna": "./src/kanna/index.ts"
+    "./kanna": "./src/kanna/index.ts",
+    "./opening": "./src/opening/index.ts"
   },
   "scripts": {
     "typecheck": "bun tsc --noEmit",

@@ -69,6 +69,8 @@ function Choice<Id extends string>({
 export function PlayableTerminal() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const term = useRef<Term | null>(null);
+  /** What to show once it is here, for someone who asked before it was. */
+  const look = useRef<((term: Term) => void) | null>(null);
   const [said, setSaid] = useState("");
   const [tier, setTier] = useState<TermTier>("kitty");
   const [theme, setTheme] = useState<TermTheme>("sumi");
@@ -91,6 +93,7 @@ export function PlayableTerminal() {
       release = Art.watch(() => made.fresh());
       made.first = "orbit";
       made.go("open");
+      look.current?.(made);
       element.setAttribute("data-ready", "");
     };
     const near = new IntersectionObserver(
@@ -102,6 +105,18 @@ export function PlayableTerminal() {
       { rootMargin: "400px" },
     );
     near.observe(element);
+
+    // The opening ends here, on a search for what was just chosen.
+    const tried = (event: Event) => {
+      const query = event instanceof CustomEvent ? String(event.detail) : "";
+      look.current = (made) => {
+        made.go("search", { q: query });
+        made.canvas.focus({ preventScroll: true });
+      };
+      element.scrollIntoView({ block: "center" });
+      if (term.current) look.current(term.current);
+    };
+    addEventListener("kunai:try", tried);
 
     let width = innerWidth;
     const resize = () => {
@@ -115,6 +130,7 @@ export function PlayableTerminal() {
       near.disconnect();
       release();
       removeEventListener("resize", resize);
+      removeEventListener("kunai:try", tried);
       term.current?.destroy();
       term.current = null;
     };

@@ -1196,7 +1196,10 @@ exec ${quoteShellArgument(realDd)} "$@"
             `/download/v9.8.7/${asset}`,
           ]);
           expect(existsSync(join(sandbox.binDir, "kunai"))).toBe(true);
-          expect(result.stdout).toContain(`PATH winner: ${join(sandbox.binDir, "kunai")}`);
+          // This one is first on PATH, so there is nothing to settle.
+          expect(result.stdout).not.toContain("PATH winner");
+          expect(result.stdout).not.toContain("Open Kunai now?");
+          expect(result.stdout).not.toContain("\u001b[");
 
           const manifest = readInstallerManifest(sandbox.configDir);
           expect(manifest.schemaVersion).toBe(2);
@@ -2707,6 +2710,61 @@ describe("install.sh consent without a terminal", () => {
   });
 });
 
+/** The last thing a new user sees, and the only one that starts a program. */
+describe("install.sh offer to open Kunai", () => {
+  const scriptBin = Bun.which("script");
+  function offer(
+    typed: string,
+    options: { readonly yes?: 0 | 1; readonly ci?: string } = {},
+  ): { readonly said: string; readonly opened: boolean } {
+    const sandbox = createInstallerSandbox("install-sh-offer");
+    try {
+      const source = readFileSync(INSTALL_SH, "utf8");
+      const body = /^offer_to_open\(\) \{[\s\S]*?^\}/m.exec(source)?.[0];
+      if (!body) throw new Error("could not extract the offer from install.sh");
+      const opened = join(sandbox.root, "opened");
+      const launcher = join(sandbox.binDir, "kunai");
+      mkdirSync(sandbox.binDir, { recursive: true });
+      writeFileSync(launcher, `#!/bin/sh\ntouch '${opened}'\nexit 3\n`, { mode: 0o755 });
+      const file = join(sandbox.root, "offer.sh");
+      writeFileSync(
+        file,
+        [
+          "set -euo pipefail",
+          `METHOD=binary YES=${options.yes ?? 0} BIN_DIR='${sandbox.binDir}'`,
+          `CI='${options.ci ?? ""}'`,
+          body,
+          "offer_to_open",
+          "echo finished",
+        ].join("\n"),
+      );
+      const result = spawnSync("script", ["-qec", `bash '${file}'`, "/dev/null"], {
+        encoding: "utf8",
+        input: typed,
+        timeout: 10_000,
+      });
+      // A program that ends badly is not an install that failed.
+      expect(result.stdout).toContain("finished");
+      return { said: result.stdout, opened: existsSync(opened) };
+    } finally {
+      rmSync(sandbox.root, { recursive: true, force: true });
+    }
+  }
+
+  test.skipIf(!scriptBin)("requires script(1): Enter opens it and n does not", () => {
+    expect(offer("\n")).toMatchObject({ opened: true });
+    expect(offer("n\n")).toMatchObject({ opened: false });
+  });
+
+  test.skipIf(!scriptBin)("requires script(1): --yes and CI are never asked", () => {
+    for (const quiet of [{ yes: 1 }, { ci: "true" }] as const) {
+      const { said, opened } = offer("\n", quiet);
+      expect(said).not.toContain("Open Kunai now?");
+      expect(opened).toBe(false);
+    }
+  });
+});
+
 /**
  * A script cannot change its parent shell's environment, so printing PATH
  * advice was the same as doing nothing for anyone who did not already have the
@@ -2723,17 +2781,20 @@ describe("install.sh PATH persistence", () => {
     const helpers = /^KUNAI_PATH_BLOCK_BEGIN=[\s\S]*?^path_hint\(\) \{[\s\S]*?^\}/m.exec(
       source,
     )?.[0];
-    if (!helpers) throw new Error("could not extract PATH helpers from install.sh");
+    const shortPath = /^short_path\(\) \{[\s\S]*?^\}/m.exec(source)?.[0];
+    if (!helpers || !shortPath) throw new Error("could not extract PATH helpers from install.sh");
     const script = [
       "HOST_OS=linux",
       `DRY=${options.dry ?? 0}`,
       `SKIP_PATH_UPDATE=${options.skip ?? 0}`,
       'info() { printf "> %s\\n" "$*"; }',
       'warn() { printf "! %s\\n" "$*"; }',
+      shortPath,
       helpers,
       // A PATH deliberately missing the bin dir — the case that used to no-op.
       'PATH="/usr/bin:/bin"',
       'path_hint "$HOME/.local/bin"',
+      'printf "activate with %s\\n" "${ACTIVATE_WITH:-nothing}"',
     ].join("\n");
     return spawnSync("bash", ["-c", script], {
       encoding: "utf8",
@@ -2758,8 +2819,9 @@ describe("install.sh PATH persistence", () => {
       expect(contents.match(/^export PATH=/gm)).toHaveLength(1);
       // Appending must never cost the user what was already in the file.
       expect(contents).toContain('alias ll="ls -la"');
-      // The activation line is the whole point of writing it.
-      expect(first.stdout).toContain("source ");
+      expect(first.stdout).toContain("Added ~/.local/bin to PATH in ~/.zshrc.");
+      // What makes it work in this window is said last, next to the command.
+      expect(first.stdout).toContain(`activate with ${rc}`);
     } finally {
       sandbox.cleanup();
     }

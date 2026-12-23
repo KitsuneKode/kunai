@@ -3,6 +3,7 @@
 // binary; each is the site's own picture at the size a terminal can show.
 
 import { preparePoster } from "@/image/native-image";
+import { PAINTINGS } from "@kunai/design/opening";
 
 import bridge from "../brand/opening/bridge.webp" with { type: "file" };
 import bus from "../brand/opening/bus.webp" with { type: "file" };
@@ -12,10 +13,10 @@ import type { Raster } from "./light";
 
 /** Each painting, and where the light in it comes from. */
 export const PICTURES = {
-  kanna: { file: kanna, light: { x: 0.7513, y: 0.36 } },
-  moth: { file: moth, light: { x: 0.735, y: 0.44 } },
-  bus: { file: bus, light: { x: 0.7, y: 0.47 } },
-  bridge: { file: bridge, light: { x: 0.73, y: 0.37 } },
+  kanna: { file: kanna, light: PAINTINGS.kanna },
+  moth: { file: moth, light: PAINTINGS.moth },
+  bus: { file: bus, light: PAINTINGS.bus },
+  bridge: { file: bridge, light: PAINTINGS.bridge },
 } as const satisfies Record<
   string,
   { readonly file: string; readonly light: { readonly x: number; readonly y: number } }

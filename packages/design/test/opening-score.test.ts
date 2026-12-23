@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { OPENING } from "@/app-shell/opening/light";
-import { openingScore, SAMPLE_RATE, smallSound } from "@/app-shell/sound/score";
+import { OPENING, openingScore, SAMPLE_RATE, smallSound } from "../src/opening";
 
 function read(bytes: Uint8Array) {
   const view = new DataView(bytes.buffer, bytes.byteOffset);

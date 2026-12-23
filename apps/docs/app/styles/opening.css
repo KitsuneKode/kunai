@@ -1,0 +1,256 @@
+/* The opening: a film over the whole window, and the few words after it. */
+
+.stage-opening-button,
+.stage-quiet {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.75rem;
+  color: var(--cream);
+  font-weight: var(--kunai-weight-semibold);
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, currentColor 45%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.3em;
+  transition: text-decoration-color 200ms ease;
+}
+.stage-take {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+/* It can sit in front of the moon, so it brings its own night. */
+.stage-opening-button {
+  gap: 0.65rem;
+  padding: 0.3rem 1.1rem 0.3rem 0.3rem;
+  border-radius: var(--kunai-radius-pill);
+  background: #090a2ae6;
+}
+.stage-opening-button img {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  transition: transform 260ms var(--ease-out);
+}
+.stage-opening-button:active img {
+  transform: scale(0.94);
+}
+@media (hover: hover) {
+  :is(.stage-opening-button, .stage-quiet):hover {
+    text-decoration-color: currentColor;
+  }
+}
+
+.stage-opening {
+  /* The same night as the far left of the painting. */
+  --night: #040917;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  overflow: hidden;
+  background: var(--night);
+  opacity: 0;
+  transition:
+    opacity 260ms ease,
+    overlay 260ms allow-discrete,
+    display 260ms allow-discrete;
+}
+.stage-opening[open] {
+  opacity: 1;
+  @starting-style {
+    opacity: 0;
+  }
+}
+.stage-opening::backdrop {
+  background: none;
+}
+html:has(.stage-opening[open]) {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+.stage-opening > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 78% 50%;
+  mask-image: linear-gradient(90deg, transparent 20%, #000 52%);
+}
+.stage-opening canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.stage-opening__controls {
+  position: absolute;
+  top: max(1rem, env(safe-area-inset-top));
+  right: max(1rem, env(safe-area-inset-right));
+  z-index: 1;
+  display: flex;
+  gap: 0.5rem;
+}
+.stage-opening__controls button {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  border-radius: 50%;
+  background: #040917a6;
+  color: var(--cream);
+  cursor: pointer;
+  transition: transform var(--dur-press) var(--ease-out);
+}
+.stage-opening__controls button:active {
+  transform: scale(0.94);
+}
+.stage-opening__controls svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.stage-opening__words {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1.25rem;
+  width: min(48%, 42rem);
+  padding-left: clamp(1.5rem, 6vw, 7rem);
+  pointer-events: none;
+}
+.stage-opening__words > * {
+  pointer-events: auto;
+  animation: stage-opening-up 620ms var(--ease-out) both;
+}
+.stage-opening__words > :nth-child(2) {
+  animation-delay: 70ms;
+}
+.stage-opening__words > :nth-child(n + 3) {
+  animation-delay: 130ms;
+}
+@keyframes stage-opening-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+.stage-opening h2 {
+  font-size: clamp(2rem, 3.4vw, 3.25rem);
+}
+.stage-opening h2.stage-opening__name {
+  font-size: clamp(3.5rem, 9vw, 8.5rem);
+  line-height: 1;
+}
+.stage-opening p {
+  color: var(--cream);
+  font-size: clamp(1.0625rem, 1.5vw, 1.375rem);
+}
+.stage-opening p code {
+  padding: 0.2em 0.45em;
+  border-radius: 0.375rem;
+  background: #ffffff14;
+  font-size: 0.9em;
+  white-space: nowrap;
+}
+.stage-opening ul {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.stage-opening li button {
+  min-height: 3.5rem;
+  color: var(--mist);
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-size: clamp(1.35rem, 2.1vw, 2rem);
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    color 200ms ease,
+    transform 260ms var(--ease-out);
+}
+.stage-opening li button[data-shown] {
+  color: var(--sakura);
+  transform: translateX(0.6rem);
+}
+/* Half a screen is a narrow place for a command, so its two rows stack. */
+.stage-opening .stage-install {
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+}
+.stage-opening .stage-install code {
+  font-size: 0.75rem;
+}
+.stage-opening .stage-install .stage-button {
+  min-width: 5.75rem;
+}
+
+/* Upright, the picture has the top of the screen and the words the rest. */
+@media (max-aspect-ratio: 1) {
+  .stage-opening__words {
+    inset: auto 0 0;
+    width: auto;
+    padding: 0 1.5rem max(2rem, env(safe-area-inset-bottom));
+    gap: 0.9rem;
+  }
+}
+@media (max-aspect-ratio: 1) {
+  .stage-opening > img {
+    height: 62%;
+    object-position: 76% 50%;
+    mask-image: linear-gradient(#000 68%, transparent);
+  }
+}
+/* A phone on its side has room for the words and nothing else. */
+@media (max-height: 30rem) and (min-aspect-ratio: 1) {
+  .stage-opening__words {
+    gap: 0.6rem;
+  }
+  .stage-opening h2.stage-opening__name {
+    font-size: 3.25rem;
+  }
+  .stage-opening li button {
+    min-height: 2.75rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage-opening,
+  .stage-opening li button {
+    transition: none;
+  }
+  .stage-opening__words > * {
+    animation: none;
+  }
+  .stage-opening li button[data-shown] {
+    transform: none;
+  }
+}
+
+/* A phone has no terminal, so the first screen offers to carry the page to one. */
+.stage-send {
+  display: none;
+}
+@media (hover: none) and (pointer: coarse) {
+  .stage-send {
+    display: block;
+    width: 100%;
+  }
+  /* One thing to press first, and on a phone it is not the command. */
+  .stage-lead .stage-install .stage-button {
+    background: var(--color-fd-accent);
+    color: var(--cream);
+  }
+}

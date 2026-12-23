@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 
-import { OPENING, type Grade, type Raster } from "@/app-shell/opening/light";
+import { type Grade, type Raster } from "@/app-shell/opening/light";
 import { createShow } from "@/app-shell/opening/show";
+import { OPENING } from "@kunai/design/opening";
 
 const GRADE: Grade = {
   ground: [12, 12, 11],

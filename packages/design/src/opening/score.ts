@@ -6,7 +6,7 @@
 // that lands on the same mark as the light. Everything is in one scale, so any
 // two of these sounds agree with each other however fast someone presses keys.
 
-import { LANTERNS, OPENING } from "../opening/light";
+import { LANTERNS, OPENING } from "./marks";
 
 export const SAMPLE_RATE = 32_000;
 const TAU = Math.PI * 2;
@@ -103,7 +103,7 @@ const between = (t: number, from: number, to: number) =>
   Math.min(1, Math.max(0, (t - from) / (to - from)));
 
 /** Sixteen bit stereo in a WAV, with the loudest moment at `peak`. */
-export function wav({ left, right }: Stereo, peak: number): Uint8Array<ArrayBuffer> {
+function wav({ left, right }: Stereo, peak: number): Uint8Array<ArrayBuffer> {
   let top = 0;
   for (let i = 0; i < left.length; i += 1)
     top = Math.max(top, Math.abs(left[i]!), Math.abs(right[i]!));

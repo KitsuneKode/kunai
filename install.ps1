@@ -345,6 +345,41 @@ function Write-Utf8File([string]$Path, [string]$Content) {
 
 function Write-Info($m) { Write-Host "-> $m" }
 function Write-Warn($m) { Write-Host "! $m" -ForegroundColor Yellow }
+
+# Kanna, in half blocks, for a person at a terminal that has colour. The blocks
+# are spelled as numbers: Windows PowerShell 5 can misread them in a download.
+function Write-Greeting([string]$Title, [string]$Line) {
+  $pretty = $Host.UI.SupportsVirtualTerminal -and -not $env:NO_COLOR -and -not [Console]::IsOutputRedirected
+  if (-not $pretty) {
+    Write-Host $Title -ForegroundColor Cyan
+    return
+  }
+  $rows = @(
+    '.PP.......PP.', '.PCP.....PCP.',
+    '.PCPPPPPPPCP.', 'PPPPPPPPPPPPP',
+    'PPPEPPPPPEPPP', 'PPPEPPPPPEPPP',
+    'PCCCCCECCCCCP', '.CCCCCCCCCCC.',
+    '..PPCCCCCPP..', '.............'
+  )
+  $ink = @{ P = 211; C = 224; E = 235 }
+  $esc = [char]27
+  $upper = [char]0x2580
+  $lower = [char]0x2584
+  $beside = @('', "  $esc[1m$Title$esc[0m", "  $Line", '', '')
+  Write-Host ''
+  for ($y = 0; $y -lt $rows.Count; $y += 2) {
+    $text = ''
+    for ($x = 0; $x -lt $rows[$y].Length; $x++) {
+      $above = [string]$rows[$y][$x]
+      $below = [string]$rows[$y + 1][$x]
+      if ($above -ne '.' -and $below -ne '.') { $text += "$esc[38;5;$($ink[$above]);48;5;$($ink[$below])m$upper$esc[0m" }
+      elseif ($above -ne '.') { $text += "$esc[38;5;$($ink[$above])m$upper$esc[0m" }
+      elseif ($below -ne '.') { $text += "$esc[38;5;$($ink[$below])m$lower$esc[0m" }
+      else { $text += ' ' }
+    }
+    Write-Host ($text + $beside[$y / 2])
+  }
+}
 function Test-Cmd($name) { [bool](Get-Command $name -ErrorAction SilentlyContinue) }
 # Mirrors the CLI's own VLC discovery: PATH, then the default install roots.
 function Test-VlcPresent {
@@ -1163,7 +1198,6 @@ function Write-Manifest(
   $tmp = "$manifestPath.tmp-$PID"
   Write-Utf8File $tmp (($manifest | ConvertTo-Json -Depth 6) + "`n")
   Move-Item -Force -Path $tmp -Destination $manifestPath
-  Write-Info "Recorded install method ($MethodName)."
 }
 
 function Invoke-WithManifestPublication([string]$Ver, [scriptblock]$Action) {
@@ -1950,8 +1984,6 @@ function Write-KunaiPathDiagnostic {
 
   $candidates = @(Get-KunaiPathCandidates)
   $winner = if ($candidates.Count -gt 0) { $candidates[0] } else { $null }
-  $winnerText = if ($null -eq $winner) { '(none)' } else { $winner }
-  Write-Info "PATH winner: $winnerText"
 
   if ($null -eq $winner -or -not [string]::Equals($winner, $InstalledPath, [System.StringComparison]::OrdinalIgnoreCase)) {
     Write-Info "Planned native path: $InstalledPath"
@@ -1968,6 +2000,7 @@ function Write-KunaiPathDiagnostic {
     $others = @($candidates | Where-Object {
         -not [string]::Equals($_, $InstalledPath, [System.StringComparison]::OrdinalIgnoreCase)
       })
+    Write-Info "PATH winner: $winner"
     Write-Warn 'Another kunai comes earlier on your PATH and will keep running instead:'
     foreach ($entry in $others) { Write-Host "    $entry" }
 
@@ -2734,10 +2767,7 @@ function Install-Binary {
   elseif ($SkipPathUpdate) {
     Write-Info "PATH activation is environment-managed; ensure $BinDir is present before running kunai."
   }
-  else {
-    Write-Info "PATH activation: new terminals inherit $BinDir. Reopen the terminal if this shell cannot find kunai."
-  }
-  Write-Info "Installed kunai -> $BinPath (v$resolved at $versionPath)"
+  Write-Info "Installed kunai v$resolved in $BinDir"
   Send-ReleaseMarker $base $activationPrevious $resolved
 }
 
@@ -2827,7 +2857,7 @@ if ($null -ne $ProfileDir -and $Method -ne 'binary') {
 }
 Assert-ProfileFilesystem
 
-Write-Host 'Kunai installer' -ForegroundColor Cyan
+Write-Greeting 'Kunai installer' 'Films, series, anime and YouTube in your terminal'
 
 switch ($Method) {
   'binary' { Install-Binary }
@@ -2911,8 +2941,8 @@ Install-OptionalDeps
 if ($DryRun) {
   Write-Host 'Dry run complete.'
 }
-else { Write-Host 'Done.' -ForegroundColor Green }
 if ($ProfileDir) {
+  if (-not $DryRun) { Write-Host 'Done.' -ForegroundColor Green }
   $binEscaped = $BinPath.Replace("'", "''")
   if (-not $DryRun) { Write-Host "This install belongs to the profile at $ProfileDir." }
   Write-Host "Invoke its profile launcher directly, e.g.:"
@@ -2920,10 +2950,24 @@ if ($ProfileDir) {
   Write-Host "Update any time:  & '$binEscaped' upgrade"
   Write-Host "Remove:           & '$binEscaped' uninstall"
 }
-else {
-  Write-Host 'Watch something:'
-  Write-Host '  kunai -q -S "Dune"     search and play in one step'
-  Write-Host '  kunai                  browse, with a two-question setup'
-  Write-Host 'Update any time:  kunai upgrade'
-  Write-Host 'Remove:          kunai uninstall'
+elseif (-not $DryRun) {
+  Write-Host ''
+  Write-Host 'Done. Type kunai to start.' -ForegroundColor Green
+  Write-Host ''
+  Write-Host '  kunai -q -S "Dune"     find a film and play it'
+  Write-Host '  kunai upgrade          get the newest version'
+  Write-Host '  kunai uninstall        remove it'
+
+  # The first run can start here, before anyone has to find a new window. Only
+  # someone at the keyboard is asked: -Yes, CI and a pipe never open an app.
+  $opens = if ($Method -eq 'binary') { $BinPath } else { (Get-Command kunai -ErrorAction SilentlyContinue).Source }
+  $asked = -not $Yes -and -not $env:CI -and -not [Console]::IsInputRedirected -and -not [Console]::IsOutputRedirected
+  if ($asked -and $opens -and (Test-Path -LiteralPath $opens)) {
+    Write-Host ''
+    if ((Read-Host 'Open Kunai now? [Y/n]') -match '^\s*([Yy].*)?$') {
+      # The install is finished whatever happens in there.
+      try { & $opens } catch { Write-Warn "Kunai did not open: $($_.Exception.Message)" }
+      $global:LASTEXITCODE = 0
+    }
+  }
 }
