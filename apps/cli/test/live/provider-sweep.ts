@@ -98,6 +98,8 @@ type Answer = {
   readonly from?: string;
   readonly plays: boolean;
   readonly waitMs?: number;
+  /** The part of the wait that was the video loading, after a stream was found. */
+  readonly loadMs?: number;
   readonly tries?: number;
   readonly problem?: string;
 };
@@ -194,8 +196,9 @@ async function sweepSource(id: string, lane: keyof typeof TITLES): Promise<void>
         const problem = `only ${Math.round(shown.mediaSeconds)} s long`;
         return { ...row, from, plays: false, problem };
       }
-      const waitMs = openedAt - startedAt + (shown.timeToFirstFrameMs ?? 0);
-      return { ...row, from, plays: true, waitMs, tries: dead.length + 1 };
+      const loadMs = shown.timeToFirstFrameMs ?? 0;
+      const waitMs = openedAt - startedAt + loadMs;
+      return { ...row, from, plays: true, waitMs, loadMs, tries: dead.length + 1 };
     } catch (error) {
       const failure = providerSmokeError(error);
       const problem = failure.failureMessages?.[0] ?? failure.error;
@@ -237,7 +240,10 @@ function report(lane: string, sources: readonly string[], answers: readonly Answ
       if (row?.plays && source === APP) {
         const again = row.tries === 1 ? "" : `, try ${row.tries}`;
         const seconds = ((row.waitMs ?? 0) / 1_000).toFixed(1);
-        lines.push(`      ${title}: ${seconds} s from ${row.from}${again}`);
+        const loading = ((row.loadMs ?? 0) / 1_000).toFixed(1);
+        lines.push(
+          `      ${title}: ${seconds} s from ${row.from}, ${loading} s of it loading${again}`,
+        );
       }
       if (!row?.plays) lines.push(`      ${title}: ${row?.problem ?? "no answer"}`);
     }
