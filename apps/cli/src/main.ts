@@ -41,6 +41,7 @@ import type { createContainer } from "@/container";
 import type { KunaiShareAction, PlaybackTargetRef } from "@/domain/share/playback-target-ref";
 import type { EpisodeInfo, SearchResult, TitleInfo } from "@/domain/types";
 import { isProcessEntrypoint } from "@/infra/build/entrypoint";
+import { isClosedTerminal } from "@/infra/closed-terminal";
 import { prepareCliProfile } from "@/infra/storage/desktop-profile-startup";
 import type { HistoryProgress } from "@kunai/storage";
 
@@ -73,6 +74,7 @@ let processHandlersInitialized = false;
 /** Resolves once startup lifetime-lock acquisition settled (versioned binary). */
 let lifetimeLockReady: Promise<void> = Promise.resolve();
 let fatalExitError: Error | string | null = null;
+let windowClosed = false;
 
 async function printCrash(cause: Error | string): Promise<void> {
   try {
@@ -86,6 +88,16 @@ async function printCrash(cause: Error | string): Promise<void> {
   } catch {
     console.error("Fatal error:", cause);
   }
+}
+
+/** What fails once the window is closed is part of closing, not a crash to report. */
+function shutDownAfter(reason: string, cause: unknown): Promise<void> {
+  windowClosed ||= isClosedTerminal(cause);
+  if (windowClosed) {
+    return getShutdownCoordinator().request({ reason: "terminal closed", exitCode: 129 });
+  }
+  fatalExitError = cause instanceof Error ? cause : String(cause);
+  return getShutdownCoordinator().request({ reason, exitCode: 1, fatal: true });
 }
 
 async function shutdownShell(): Promise<void> {
@@ -1239,10 +1251,7 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
     });
   }
   const { waitForFirstFrame, exited } = launchSessionApp(container);
-  void exited.catch((error) => {
-    fatalExitError = error instanceof Error ? error : String(error);
-    return getShutdownCoordinator().request({ reason: "shell failure", exitCode: 1, fatal: true });
-  });
+  void exited.catch((error) => shutDownAfter("shell failure", error));
   recordCliStartupMilestone(container.diagnosticsService, "shell-mounted");
   const firstScreen = firstScreenDrawn(waitForFirstFrame, rootContent, () =>
     recordCliStartupMilestone(container.diagnosticsService, "shell-frame-flushed"),
@@ -1343,8 +1352,7 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
     await getShutdownCoordinator().request({ reason: "normal exit", exitCode: 0 });
   } catch (e) {
     logger.error("Kunai crashed", { error: String(e) });
-    fatalExitError = e instanceof Error ? e : String(e);
-    await getShutdownCoordinator().request({ reason: "fatal error", exitCode: 1, fatal: true });
+    await shutDownAfter("fatal error", e);
   }
 }
 
@@ -1360,7 +1368,8 @@ function setupSignalHandlers(): void {
   bindShutdownRequestHandler((intent) => getShutdownCoordinator().request(intent));
 
   const requestSignalShutdown = (signal: string, exitCode: number): void => {
-    console.log(`\nReceived ${signal}, shutting down cleanly...`);
+    windowClosed ||= signal === "SIGHUP";
+    if (!windowClosed) console.log(`\nReceived ${signal}, shutting down cleanly...`);
     void getShutdownCoordinator().request({ reason: signal, exitCode });
   };
 
@@ -1383,23 +1392,8 @@ function setupSignalHandlers(): void {
     }
   });
 
-  process.on("uncaughtException", (e) => {
-    fatalExitError = e instanceof Error ? e : String(e);
-    void getShutdownCoordinator().request({
-      reason: "uncaught exception",
-      exitCode: 1,
-      fatal: true,
-    });
-  });
-
-  process.on("unhandledRejection", (e) => {
-    fatalExitError = e instanceof Error ? e : String(e);
-    void getShutdownCoordinator().request({
-      reason: "unhandled rejection",
-      exitCode: 1,
-      fatal: true,
-    });
-  });
+  process.on("uncaughtException", (e) => void shutDownAfter("uncaught exception", e));
+  process.on("unhandledRejection", (e) => void shutDownAfter("unhandled rejection", e));
 }
 
 // Every maintenance subcommand runs before the shell boots; one list feeds both.

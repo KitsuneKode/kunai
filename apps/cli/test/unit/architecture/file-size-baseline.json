@@ -12,7 +12,7 @@
   "apps/cli/src/infra/player/PersistentMpvSession.ts": 1984,
   "apps/cli/src/infra/player/PlayerControlServiceImpl.ts": 803,
   "apps/cli/src/infra/player/PlayerServiceImpl.ts": 999,
-  "apps/cli/src/main.ts": 1443,
+  "apps/cli/src/main.ts": 1437,
   "apps/cli/src/mpv.ts": 1019,
   "apps/cli/src/services/catalog/CatalogDiscoveryService.ts": 875,
   "apps/cli/src/services/catalog/CatalogScheduleService.ts": 877,
