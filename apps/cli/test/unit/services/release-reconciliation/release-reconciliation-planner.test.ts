@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import {
   planReleaseReconciliationCandidates,
-  RECONCILIATION_TRIGGER_BUDGETS,
+  RECONCILIATION_LIMIT,
 } from "@/services/release-reconciliation/ReleaseReconciliationPlanner";
 import type { ReleaseReconciliationHistoryRow } from "@/services/release-reconciliation/types";
 
@@ -95,14 +95,12 @@ describe("ReleaseReconciliationPlanner", () => {
   });
 
   test("applies trigger budgets before catalog work", () => {
-    const rows = Array.from(
-      { length: RECONCILIATION_TRIGGER_BUDGETS["browse-idle"] + 5 },
-      (_, index) =>
-        row({
-          titleId: `anilist:${index + 1}`,
-          title: `Demo ${index + 1}`,
-          externalIds: { anilistId: String(index + 1) },
-        }),
+    const rows = Array.from({ length: RECONCILIATION_LIMIT + 5 }, (_, index) =>
+      row({
+        titleId: `anilist:${index + 1}`,
+        title: `Demo ${index + 1}`,
+        externalIds: { anilistId: String(index + 1) },
+      }),
     );
 
     const plan = planReleaseReconciliationCandidates({
@@ -112,7 +110,7 @@ describe("ReleaseReconciliationPlanner", () => {
       existingProjections: new Map(),
     });
 
-    expect(plan.candidates).toHaveLength(RECONCILIATION_TRIGGER_BUDGETS["browse-idle"]);
+    expect(plan.candidates).toHaveLength(RECONCILIATION_LIMIT);
     expect(plan.skipped.filter((skip) => skip.reason === "budget-exhausted")).toHaveLength(5);
   });
 

@@ -27,6 +27,10 @@ export interface ReleaseNewSeason {
   readonly mediaId?: number;
   /** TMDB season number, when the newer season is on the same series (TMDB). */
   readonly season?: number;
+  /** The sequel's own name (AniList). A TMDB season keeps the name of its series. */
+  readonly title?: string;
+  /** The date its first episode aired, when it has started. */
+  readonly startedAt?: string;
   readonly latestAiredEpisode?: number;
   readonly nextAiringEpisode?: number;
   readonly nextAiringAt?: string;

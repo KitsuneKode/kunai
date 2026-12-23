@@ -847,6 +847,16 @@ export const dataMigrations: readonly Migration[] = [
       ALTER TABLE download_jobs ADD COLUMN stream_provider_id TEXT;
     `,
   },
+  {
+    id: "048_data_followed_title_external_ids",
+    database: "data",
+    // A followed title could only be checked for new episodes when its own id
+    // named a catalog. One followed from search has a bare id, so nothing was
+    // ever looked up for it.
+    sql: `
+      ALTER TABLE followed_titles ADD COLUMN external_ids_json TEXT;
+    `,
+  },
 ];
 
 export const cacheMigrations: readonly Migration[] = [

@@ -231,7 +231,7 @@ export class CatalogScheduleService {
         for (const titleId of uniqueIds) {
           const key = `progress:anilist:anime:${titleId}`;
           const progress = progressById.get(titleId) ?? null;
-          const expiresAt = nowMs + NEXT_RELEASE_TTL_MS;
+          const expiresAt = releaseProgressExpiry(progress, nowMs);
           this.store(key, { expiresAt, value: progress });
           this.persistentCache?.set(key, JSON.stringify(progress), {
             expiresAt: new Date(expiresAt).toISOString(),
@@ -265,8 +265,8 @@ export class CatalogScheduleService {
     input: CatalogScheduleInput,
     signal?: AbortSignal,
   ): Promise<CatalogSeriesReleaseProgress | null> {
-    if (input.source !== "tmdb" || input.type !== "series" || !input.season) return null;
-    const key = `progress:${input.source}:${input.type}:${input.titleId}:${input.season}`;
+    if (input.source !== "tmdb" || input.type !== "series") return null;
+    const key = `progress:${input.source}:${input.type}:${input.titleId}:${input.season ?? "latest"}`;
     return this.loadCached(
       key,
       NEXT_RELEASE_TTL_MS,
@@ -466,6 +466,16 @@ export function buildLocalWindow(nowMs: number, days: number): CatalogScheduleWi
   };
 }
 
+/** An answer about an episode is out of date once that episode airs. */
+function releaseProgressExpiry(
+  progress: CatalogSeriesReleaseProgress | null,
+  nowMs: number,
+): number {
+  const expiresAt = nowMs + NEXT_RELEASE_TTL_MS;
+  const nextAiringMs = Date.parse(progress?.nextAiringAt ?? "");
+  return nextAiringMs > nowMs ? Math.min(expiresAt, nextAiringMs) : expiresAt;
+}
+
 function ttlForScheduleValue<T>(value: T, fallbackTtlMs: number, nowMs: number): number {
   if (isScheduleItem(value) && value.status === "released") return HISTORICAL_RELEASE_TTL_MS;
   if (isScheduleItem(value) && value.status === "upcoming" && value.releaseAt) {
@@ -524,94 +534,89 @@ const defaultCatalogScheduleLoaders: CatalogScheduleLoaders = {
   animeProgress: loadAniListReleaseProgressBatch,
 };
 
+type AniListReleaseMedia = {
+  readonly id?: number;
+  readonly episodes?: number | null;
+  readonly status?: string | null;
+  readonly nextAiringEpisode?: {
+    readonly airingAt?: number | null;
+    readonly episode?: number | null;
+  } | null;
+  readonly relations?: { readonly edges?: readonly AniListRelationEdge[] | null } | null;
+};
+
+type AniListAiredEpisode = {
+  readonly mediaId?: number | null;
+  readonly episode?: number | null;
+  readonly airingAt?: number | null;
+};
+
 async function loadAniListReleaseProgressBatch(
   titleIds: readonly string[],
   signal?: AbortSignal,
 ): Promise<ReadonlyMap<string, CatalogSeriesReleaseProgress | null>> {
   const ids = titleIds.map(Number).filter(Number.isFinite);
   if (ids.length === 0) return new Map();
-  const query = `query($ids:[Int]){Page(perPage:50){media(id_in:$ids,type:ANIME){id episodes status nextAiringEpisode{airingAt episode} airingSchedule(notYetAired:false,perPage:1){nodes{airingAt episode}} relations{edges{relationType node{id type status episodes nextAiringEpisode{episode airingAt}}}}}}}`;
+  // `aired` is the newest episodes across every title. A title's own
+  // `airingSchedule` lists the oldest first and cannot be sorted.
+  const query = `query($ids:[Int]){Page(perPage:50){media(id_in:$ids,type:ANIME){id episodes status nextAiringEpisode{airingAt episode} relations{edges{relationType node{id type status episodes title{romaji english} startDate{year month day} nextAiringEpisode{episode airingAt}}}}}} aired:Page(perPage:50){airingSchedules(mediaId_in:$ids,notYetAired:false,sort:TIME_DESC){mediaId episode airingAt}}}`;
   const data = await postAniListGraphql<{
     readonly data?: {
-      readonly Page?: {
-        readonly media?: readonly {
-          readonly id?: number;
-          readonly episodes?: number | null;
-          readonly status?: string | null;
-          readonly nextAiringEpisode?: {
-            readonly airingAt?: number | null;
-            readonly episode?: number | null;
-          } | null;
-          readonly airingSchedule?: AniListAiringSchedule | null;
-          readonly relations?: { readonly edges?: readonly AniListRelationEdge[] | null } | null;
-        }[];
-      } | null;
+      readonly Page?: { readonly media?: readonly AniListReleaseMedia[] } | null;
+      readonly aired?: { readonly airingSchedules?: readonly AniListAiredEpisode[] } | null;
     };
   }>({ query, variables: { ids } }, signal);
+
+  const newestAired = new Map<number, AniListAiredEpisode>();
+  for (const entry of data?.data?.aired?.airingSchedules ?? []) {
+    if (entry.mediaId && !newestAired.has(entry.mediaId)) newestAired.set(entry.mediaId, entry);
+  }
   const progress = new Map<string, CatalogSeriesReleaseProgress | null>();
   for (const media of data?.data?.Page?.media ?? []) {
     if (!media?.id) continue;
-    const titleId = String(media.id);
-    const airing = media.nextAiringEpisode;
-    const newSeason = extractAniListSequelSignal(media.relations?.edges);
-    const sequelFingerprint = newSeason
-      ? `:seq${newSeason.mediaId}:${newSeason.latestAiredEpisode ?? newSeason.nextAiringEpisode ?? "-"}`
-      : "";
-    if (typeof airing?.episode === "number" && airing.episode > 0) {
-      const latestAiredEpisode = Math.max(0, airing.episode - 1);
-      const latestKnownReleaseAt = latestKnownReleaseAtFromAniListSchedule(
-        media.airingSchedule,
-        latestAiredEpisode,
-      );
-      progress.set(titleId, {
-        latestAiredEpisode,
-        nextAiringEpisode: airing.episode,
-        nextAiringAt: airing.airingAt ? new Date(airing.airingAt * 1000).toISOString() : undefined,
-        latestKnownReleaseAt,
-        newSeason,
-        sourceFingerprint: `anilist:${titleId}:ongoing:${airing.episode}:${airing.airingAt ?? "-"}:${latestKnownReleaseAt ?? "-"}${sequelFingerprint}`,
-      });
-      continue;
-    }
-    if (media.status === "FINISHED" && typeof media.episodes === "number" && media.episodes > 0) {
-      const latestKnownReleaseAt = latestKnownReleaseAtFromAniListSchedule(
-        media.airingSchedule,
-        media.episodes,
-      );
-      progress.set(titleId, {
-        latestAiredEpisode: media.episodes,
-        latestKnownReleaseAt,
-        newSeason,
-        sourceFingerprint: `anilist:${titleId}:finished:${media.episodes}:${latestKnownReleaseAt ?? "-"}${sequelFingerprint}`,
-      });
-    } else {
-      progress.set(titleId, null);
-    }
+    progress.set(String(media.id), aniListReleaseProgress(media, newestAired.get(media.id)));
   }
   return progress;
 }
 
-type AniListAiringSchedule = {
-  readonly nodes?:
-    | readonly {
-        readonly airingAt?: number | null;
-        readonly episode?: number | null;
-      }[]
-    | null;
-};
+function aniListReleaseProgress(
+  media: AniListReleaseMedia,
+  newest: AniListAiredEpisode | undefined,
+): CatalogSeriesReleaseProgress | null {
+  const next = media.nextAiringEpisode;
+  const nextEpisode = next?.episode && next.episode > 0 ? next.episode : undefined;
+  const latestAiredEpisode =
+    nextEpisode !== undefined
+      ? nextEpisode - 1
+      : media.status === "FINISHED" && media.episodes
+        ? media.episodes
+        : (newest?.episode ?? undefined);
+  if (latestAiredEpisode === undefined) return null;
 
-function latestKnownReleaseAtFromAniListSchedule(
-  schedule: AniListAiringSchedule | null | undefined,
-  latestAiredEpisode: number | undefined,
-): string | undefined {
-  if (typeof latestAiredEpisode !== "number" || latestAiredEpisode <= 0) return undefined;
-  const node = schedule?.nodes?.find(
-    (entry) =>
-      entry?.episode === latestAiredEpisode &&
-      typeof entry.airingAt === "number" &&
-      entry.airingAt > 0,
-  );
-  return node?.airingAt ? new Date(node.airingAt * 1000).toISOString() : undefined;
+  const latestKnownReleaseAt =
+    newest?.airingAt && newest.episode === latestAiredEpisode
+      ? isoFromSeconds(newest.airingAt)
+      : undefined;
+  const newSeason = extractAniListSequelSignal(media.relations?.edges);
+  const state =
+    nextEpisode === undefined
+      ? `${media.status === "FINISHED" ? "finished" : "waiting"}:${latestAiredEpisode}`
+      : `ongoing:${nextEpisode}:${next?.airingAt ?? "-"}`;
+  const sequel = newSeason
+    ? `:seq${newSeason.mediaId}:${newSeason.latestAiredEpisode ?? newSeason.nextAiringEpisode ?? "-"}`
+    : "";
+  return {
+    latestAiredEpisode,
+    nextAiringEpisode: nextEpisode,
+    nextAiringAt: nextEpisode && next?.airingAt ? isoFromSeconds(next.airingAt) : undefined,
+    latestKnownReleaseAt,
+    newSeason,
+    sourceFingerprint: `anilist:${media.id}:${state}:${latestKnownReleaseAt ?? "-"}${sequel}`,
+  };
+}
+
+function isoFromSeconds(seconds: number): string {
+  return new Date(seconds * 1000).toISOString();
 }
 
 type AniListRelationEdge = {
@@ -621,6 +626,12 @@ type AniListRelationEdge = {
     readonly type?: string | null;
     readonly status?: string | null;
     readonly episodes?: number | null;
+    readonly title?: { readonly romaji?: string | null; readonly english?: string | null } | null;
+    readonly startDate?: {
+      readonly year?: number | null;
+      readonly month?: number | null;
+      readonly day?: number | null;
+    } | null;
     readonly nextAiringEpisode?: {
       readonly episode?: number | null;
       readonly airingAt?: number | null;
@@ -651,11 +662,14 @@ export function extractAniListSequelSignal(
           : undefined;
     const isReleasing = node.status === "RELEASING";
     if (!isReleasing && nextEpisode === undefined && (latestAiredEpisode ?? 0) <= 0) continue;
+    const { year, month, day } = node.startDate ?? {};
     return {
       mediaId: node.id,
+      title: node.title?.english ?? node.title?.romaji ?? undefined,
+      startedAt: year && month && day ? formatDateKey(new Date(year, month - 1, day)) : undefined,
       latestAiredEpisode,
       nextAiringEpisode: nextEpisode,
-      nextAiringAt: airing?.airingAt ? new Date(airing.airingAt * 1000).toISOString() : undefined,
+      nextAiringAt: airing?.airingAt ? isoFromSeconds(airing.airingAt) : undefined,
     };
   }
   return undefined;
@@ -796,6 +810,15 @@ async function fetchSeasonEpisodeRows(
   return Array.isArray(episodePayload) ? episodePayload.map(readRecord) : [];
 }
 
+/** The season a show is in now: where someone who has not started it would hear news from. */
+async function fetchCurrentSeason(titleId: string, signal?: AbortSignal): Promise<number> {
+  const show = readRecord(await fetchJson(`/tv/${titleId}`, signal));
+  const { season_number: season } = readRecord(
+    show.last_episode_to_air ?? show.next_episode_to_air,
+  );
+  return Number(season) || 1;
+}
+
 async function loadTmdbNextRelease(
   input: CatalogScheduleInput,
   signal?: AbortSignal,
@@ -823,8 +846,8 @@ async function loadTmdbSeriesReleaseProgress(
   input: CatalogScheduleInput,
   signal?: AbortSignal,
 ): Promise<CatalogSeriesReleaseProgress | null> {
-  if (!input.season) return null;
-  const episodes = await fetchSeasonEpisodeRows(input.titleId, input.season, signal);
+  const season = input.season ?? (await fetchCurrentSeason(input.titleId, signal));
+  const episodes = await fetchSeasonEpisodeRows(input.titleId, season, signal);
   const today = formatDateKey(new Date());
   const { aired, next } = summarizeTmdbSeasonEpisodes(episodes, today);
   if (!aired && !next) return null;
@@ -834,18 +857,18 @@ async function loadTmdbSeriesReleaseProgress(
   // told "new season" instead of a permanent "caught-up". Conditional => no overfetch.
   const newSeason =
     aired && !next
-      ? await probeTmdbNextSeason(input.titleId, input.season + 1, today, signal)
+      ? await probeTmdbNextSeason(input.titleId, season + 1, today, signal)
       : undefined;
 
   return {
-    latestAiredSeason: aired ? input.season : undefined,
+    latestAiredSeason: aired ? season : undefined,
     latestAiredEpisode: aired?.number,
-    nextAiringSeason: next ? input.season : undefined,
+    nextAiringSeason: next ? season : undefined,
     nextAiringEpisode: next?.number,
     nextAiringAt: next?.releaseAt,
     latestKnownReleaseAt: aired?.releaseAt,
     newSeason,
-    sourceFingerprint: `tmdb:${input.titleId}:${input.season}:${aired?.number ?? "-"}:${next?.number ?? "-"}${
+    sourceFingerprint: `tmdb:${input.titleId}:${season}:${aired?.number ?? "-"}:${next?.number ?? "-"}${
       newSeason
         ? `:s${newSeason.season}:${newSeason.latestAiredEpisode ?? newSeason.nextAiringEpisode ?? "-"}`
         : ""
@@ -869,6 +892,7 @@ async function probeTmdbNextSeason(
     if (!aired && !next) return undefined;
     return {
       season,
+      startedAt: aired ? readString(episodes[0]?.air_date) || undefined : undefined,
       latestAiredEpisode: aired?.number,
       nextAiringEpisode: next?.number,
       nextAiringAt: next?.releaseAt,

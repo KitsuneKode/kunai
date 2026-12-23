@@ -2,9 +2,20 @@ import type { Container } from "@/container";
 import { toEpisodeCursor } from "@/domain/media/episode-cursor";
 import { buildAttentionRefreshCandidates } from "@/services/attention/build-attention-refresh-candidates";
 import { readLatestHistoryByTitle, isFinished } from "@/services/continuation/history-progress";
-import type { FollowedTitleRecord, HistoryProgress } from "@kunai/storage";
+import type { NotificationSignal } from "@/services/notifications/NotificationEngine";
+import type {
+  FollowedTitleRecord,
+  FollowedTitleRepository,
+  HistoryProgress,
+  HistoryRepository,
+  ReleaseProgressProjection,
+} from "@kunai/storage";
 
-import { shouldNotifyForReleaseProjection } from "./release-notification-policy";
+import {
+  isFollowedOnly,
+  shouldNotifyForNewSeason,
+  shouldNotifyForReleaseProjection,
+} from "./release-notification-policy";
 import type {
   ReleaseReconciliationAttention,
   ReleaseReconciliationHistoryRow,
@@ -41,6 +52,7 @@ function syntheticHistoryFromFollowed(record: FollowedTitleRecord): HistoryProgr
     titleId: record.titleId,
     mediaKind: record.mediaKind as HistoryProgress["mediaKind"],
     title: record.title,
+    externalIds: record.externalIds,
     season: 1,
     episode: 0,
     positionSeconds: 0,
@@ -51,9 +63,10 @@ function syntheticHistoryFromFollowed(record: FollowedTitleRecord): HistoryProgr
 }
 
 /** History anchors plus followed titles that have no watch history yet. */
-export function collectReleaseReconciliationRows(
-  container: Pick<Container, "historyRepository" | "followedTitleRepository">,
-): readonly HistoryProgress[] {
+export function collectReleaseReconciliationRows(container: {
+  readonly historyRepository: Pick<HistoryRepository, "listLatestByTitle">;
+  readonly followedTitleRepository: Pick<FollowedTitleRepository, "listByPreference">;
+}): readonly HistoryProgress[] {
   const history = Object.values(readLatestHistoryByTitle(container.historyRepository));
   const historyIds = new Set(history.map((row) => row.titleId));
   const followedOnly = container.followedTitleRepository
@@ -63,8 +76,75 @@ export function collectReleaseReconciliationRows(
   return [...history, ...followedOnly];
 }
 
-function catalogSourceLabel(source: string): boolean {
-  return source === "anilist" || source === "tmdb";
+/** What a checked title has to tell: new episodes, or a next season that has started. */
+export function releaseSignals(
+  projection: ReleaseProgressProjection,
+  row: HistoryProgress | undefined,
+): readonly NotificationSignal[] {
+  const catalogSource =
+    projection.source === "anilist" || projection.source === "tmdb" ? projection.source : undefined;
+  const base = {
+    titleId: projection.titleId,
+    mediaKind: projection.mediaKind,
+    sourceId: projection.source,
+    title: projection.title,
+    externalIds: row?.externalIds,
+    providerId: row?.providerId ?? projection.source,
+    catalogSource,
+    availableAt: projection.checkedAt,
+  };
+  if (shouldNotifyForReleaseProjection(projection, row)) {
+    const latest = projection.latestAiredEpisode;
+    const first = latest === undefined ? undefined : latest - projection.newEpisodeCount + 1;
+    // AniList counts straight through with no season. Stored as `episode`, the
+    // launch would miss the absolute number the anime sources look up.
+    const numbers =
+      projection.source === "anilist" || projection.mediaKind === "anime"
+        ? { absoluteEpisode: latest }
+        : { episode: latest };
+    return [
+      {
+        ...base,
+        ...numbers,
+        type: "new-playable-episode",
+        contentType: projection.mediaKind === "movie" ? "movie" : "series",
+        season: projection.latestAiredSeason,
+        firstNewEpisode: first,
+      },
+    ];
+  }
+  if (!shouldNotifyForNewSeason(projection, row)) return [];
+  const { mediaId, season, title } = projection.newSeason ?? {};
+  // AniList lists a sequel as its own title, so the notice opens that one.
+  if (mediaId === undefined) return [{ ...base, type: "new-season", season }];
+  if (!title) return [];
+  return [
+    {
+      ...base,
+      type: "new-season",
+      titleId: `anilist:${mediaId}`,
+      followsTitleId: projection.titleId,
+      title,
+      externalIds: { anilistId: String(mediaId) },
+    },
+  ];
+}
+
+const CHECK_AGAIN_MS = 30 * 60 * 1000;
+
+/**
+ * Look again while the app stays open. Coming back to the home page looks too,
+ * so this is for a film running, or a window left in a corner. It reads the
+ * local list and asks a catalog only about titles that are due.
+ */
+export function startReleaseChecks(container: ReleaseReconciliationContainer): void {
+  setInterval(() => {
+    enqueueReleaseReconciliation(
+      container,
+      collectReleaseReconciliationRows(container),
+      "browse-idle",
+    );
+  }, CHECK_AGAIN_MS).unref();
 }
 
 export function enqueueReleaseReconciliation(
@@ -105,6 +185,11 @@ export function enqueueReleaseReconciliation(
         trigger,
         now: new Date().toISOString(),
         historyRows,
+        mutedTitleIds: new Set(
+          container.followedTitleRepository
+            .listByPreference("muted")
+            .map((record) => record.titleId),
+        ),
         attentionByTitleId,
         signal: workSignal,
       });
@@ -119,35 +204,9 @@ export function enqueueReleaseReconciliation(
       if (reconciledTitleIds.length > 0) {
         const historyByTitle = new Map(rows.map((row) => [row.titleId, row] as const));
         const projections = container.releaseProgressCache.getByTitleIds(reconciledTitleIds);
-        const newEpisodeSignals = [...projections.values()]
-          .filter((projection) =>
-            shouldNotifyForReleaseProjection(projection, historyByTitle.get(projection.titleId)),
-          )
-          .map((projection) => {
-            const historyRow = historyByTitle.get(projection.titleId);
-            const providerId = historyRow?.providerId ?? projection.source;
-            const animeSourced =
-              projection.source === "anilist" || projection.mediaKind === "anime";
-            return {
-              type: "new-playable-episode" as const,
-              titleId: projection.titleId,
-              mediaKind: projection.mediaKind,
-              contentType:
-                projection.mediaKind === "movie" ? ("movie" as const) : ("series" as const),
-              sourceId: projection.source,
-              title: projection.title,
-              // AniList projects a flat episode number (no season); persisting it
-              // as `episode` would leave the launch missing its absoluteEpisode,
-              // which is the identity the anime lane resolves against.
-              season: projection.latestAiredSeason,
-              episode: animeSourced ? undefined : projection.latestAiredEpisode,
-              absoluteEpisode: animeSourced ? projection.latestAiredEpisode : undefined,
-              externalIds: historyRow?.externalIds,
-              providerId,
-              catalogSource: catalogSourceLabel(projection.source) ? projection.source : undefined,
-              availableAt: projection.checkedAt,
-            };
-          });
+        const newEpisodeSignals = [...projections.values()].flatMap((projection) =>
+          releaseSignals(projection, historyByTitle.get(projection.titleId)),
+        );
         if (newEpisodeSignals.length > 0) {
           container.notificationService.recordSignals(newEpisodeSignals);
         }
@@ -210,6 +269,7 @@ export function toReleaseReconciliationHistoryRows(
         completed: isFinished(row),
         externalIds: row.externalIds,
         updatedAt: row.updatedAt,
+        notStarted: isFollowedOnly(row),
         ...cursor,
       },
     ];

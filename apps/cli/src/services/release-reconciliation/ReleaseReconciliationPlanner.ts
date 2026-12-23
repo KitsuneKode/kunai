@@ -10,16 +10,15 @@ import type {
   ReleaseReconciliationAttention,
   ReleaseReconciliationHistoryRow,
   ReleaseReconciliationSkip,
+  ReleaseReconciliationSource,
   ReleaseReconciliationTrigger,
 } from "./types";
 
-export const RECONCILIATION_TRIGGER_BUDGETS: Record<ReleaseReconciliationTrigger, number> = {
-  startup: 25,
-  "browse-idle": 10,
-  history: 50,
-  calendar: 50,
-  "post-playback": 1,
-};
+/**
+ * Most titles looked at in one go. Fifty anime share a request, and the loader
+ * caps the shows that need one each, so this only bounds the bookkeeping.
+ */
+export const RECONCILIATION_LIMIT = 100;
 
 export type PlanReleaseReconciliationCandidatesInput = {
   readonly trigger: ReleaseReconciliationTrigger;
@@ -68,7 +67,7 @@ export function planReleaseReconciliationCandidates(
   }
 
   const planned: ReleaseReconciliationCandidate[] = [];
-  const budget = RECONCILIATION_TRIGGER_BUDGETS[input.trigger];
+  const budget = input.trigger === "post-playback" ? 1 : RECONCILIATION_LIMIT;
   const sortedGroups = [...grouped.entries()].sort((left, right) =>
     compareCandidateGroups(left, right, input),
   );
@@ -97,6 +96,7 @@ export function planReleaseReconciliationCandidates(
     }
 
     const rowForTitle = pickHighestRow(rows);
+    const notStarted = rows.every((row) => row.notStarted);
     const anchorWatchedAt = rows.reduce<string | undefined>((latest, row) => {
       if (!row.updatedAt) return latest;
       return !latest || row.updatedAt > latest ? row.updatedAt : latest;
@@ -110,8 +110,8 @@ export function planReleaseReconciliationCandidates(
       season: highest.season,
       episode: highest.episode,
       absoluteEpisode: highest.absoluteEpisode,
-      anchorSeason: highest.season,
-      anchorEpisode: highest.episode,
+      anchorSeason: notStarted ? undefined : highest.season,
+      anchorEpisode: notStarted ? 0 : highest.episode,
       anchorWatchedAt,
       attention: attentionForTitle(first.titleId, input.attentionByTitleId),
     });
@@ -169,9 +169,10 @@ function pickHighestRow(
   })[0];
 }
 
-function getCatalogIdentity(
-  row: ReleaseReconciliationHistoryRow,
-): { source: "anilist" | "tmdb"; catalogId: string } | undefined {
+/** Which catalog knows this title, and under what id. */
+export function getCatalogIdentity(
+  row: Pick<ReleaseReconciliationHistoryRow, "titleId" | "externalIds">,
+): { source: ReleaseReconciliationSource; catalogId: string } | undefined {
   if (row.externalIds?.anilistId) {
     return { source: "anilist", catalogId: row.externalIds.anilistId };
   }

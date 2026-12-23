@@ -80,6 +80,9 @@ export function noticeText(notice: Notice): string {
   const [first] = notice.items;
   if (!words || !first) return notice.records[0]?.body ?? "";
   if (notice.items.length > 1) return `${plural(notice.items.length, "episode")} ${words.many}`;
+  // One notice can cover a whole drop or a season, which its episode alone does not say.
+  const body = notice.records[0]?.body ?? "";
+  if (/ (is|are) out$/.test(body)) return body;
   return `${episodeLabel(first) ?? "It"} ${words.one}`;
 }
 

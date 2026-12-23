@@ -1,7 +1,12 @@
 import { describe, expect, test } from "bun:test";
 
 import { ReleaseProgressWriter } from "@/services/release-reconciliation/ReleaseProgressWriter";
-import { ReleaseReconciliationService } from "@/services/release-reconciliation/ReleaseReconciliationService";
+import {
+  releaseInstant,
+  ReleaseReconciliationService,
+  type CatalogProgressReport,
+  type CatalogProgressResult,
+} from "@/services/release-reconciliation/ReleaseReconciliationService";
 import type { ReleaseReconciliationHistoryRow } from "@/services/release-reconciliation/types";
 import type { ReleaseProgressProjection } from "@kunai/storage";
 
@@ -21,6 +26,10 @@ function row(
   };
 }
 
+function found(results: readonly CatalogProgressResult[]): CatalogProgressReport {
+  return { found: results, empty: [], failed: [] };
+}
+
 describe("ReleaseReconciliationService", () => {
   test("writes catalog-only new episode projections from one batched loader pass", async () => {
     const repo = new MemoryReleaseProgressRepository();
@@ -32,16 +41,18 @@ describe("ReleaseReconciliationService", () => {
       loadProgress: async (candidates) => {
         loaderCalls += 1;
         loadedCandidateCount += candidates.length;
-        return candidates.map((candidate) => ({
-          candidate,
-          latestAiredSeason: 1,
-          latestAiredEpisode: candidate.catalogId === "1" ? 8 : 3,
-          nextAiringSeason: 1,
-          nextAiringEpisode: candidate.catalogId === "1" ? 9 : 4,
-          nextAiringAt: "2026-05-30T10:00:00.000Z",
-          latestKnownReleaseAt: "2026-05-23T10:00:00.000Z",
-          sourceFingerprint: `${candidate.source}:${candidate.catalogId}`,
-        }));
+        return found(
+          candidates.map((candidate) => ({
+            candidate,
+            latestAiredSeason: 1,
+            latestAiredEpisode: candidate.catalogId === "1" ? 8 : 3,
+            nextAiringSeason: 1,
+            nextAiringEpisode: candidate.catalogId === "1" ? 9 : 4,
+            nextAiringAt: "2026-05-30T10:00:00.000Z",
+            latestKnownReleaseAt: "2026-05-23T10:00:00.000Z",
+            sourceFingerprint: `${candidate.source}:${candidate.catalogId}`,
+          })),
+        );
       },
     });
 
@@ -143,16 +154,14 @@ describe("ReleaseReconciliationService", () => {
     const service = new ReleaseReconciliationService({
       repository: repo,
       writer: new ReleaseProgressWriter(repo),
-      loadProgress: async ([candidate]) =>
-        candidate
-          ? [
-              {
-                candidate,
-                latestAiredEpisode: 7,
-                sourceFingerprint: "anime:7",
-              },
-            ]
-          : [],
+      loadProgress: async (candidates) =>
+        found(
+          candidates.map((candidate) => ({
+            candidate,
+            latestAiredEpisode: 7,
+            sourceFingerprint: "anime:7",
+          })),
+        ),
     });
 
     await service.reconcile({
@@ -169,7 +178,95 @@ describe("ReleaseReconciliationService", () => {
 
     expect(repo.rows.get("anilist:99")?.mediaKind).toBe("anime");
   });
+
+  test("one title that fails or has no dates leaves the others alone", async () => {
+    const repo = new MemoryReleaseProgressRepository();
+    const service = new ReleaseReconciliationService({
+      repository: repo,
+      writer: new ReleaseProgressWriter(repo),
+      loadProgress: async ([ok, blank, broken]) => ({
+        found: [
+          { candidate: ok!, latestAiredEpisode: 7, nextAiringAt: soon, sourceFingerprint: "ok" },
+        ],
+        empty: [blank!],
+        failed: [{ candidate: broken!, error: new Error("gone") }],
+      }),
+    });
+
+    await service.reconcile({
+      trigger: "history",
+      now,
+      historyRows: ["1", "2", "3"].map((id) =>
+        row({ titleId: `anilist:${id}`, externalIds: { anilistId: id } }),
+      ),
+    });
+
+    expect(repo.rows.get("anilist:1")).toMatchObject({ status: "new-episodes", errorCount: 0 });
+    // Asked again tomorrow, not on every visit to the home page.
+    expect(repo.rows.get("anilist:2")).toMatchObject({
+      status: "unknown",
+      errorCount: 0,
+      nextCheckAt: "2026-05-24T12:00:00.000Z",
+    });
+    expect(repo.rows.get("anilist:3")).toMatchObject({ errorCount: 1, lastError: "gone" });
+  });
+
+  test("leaving mid-check does not count against the titles", async () => {
+    const repo = new MemoryReleaseProgressRepository();
+    const leaving = new AbortController();
+    const service = new ReleaseReconciliationService({
+      repository: repo,
+      writer: new ReleaseProgressWriter(repo),
+      loadProgress: async () => {
+        leaving.abort();
+        throw new Error("aborted");
+      },
+    });
+
+    await service.reconcile({
+      trigger: "history",
+      now,
+      historyRows: [row()],
+      signal: leaving.signal,
+    });
+
+    expect(repo.rows.size).toBe(0);
+  });
+
+  test.each([
+    ["a date within the day", { nextAiringAt: soon }, "2026-05-23T14:15:00.000Z"],
+    ["a date next week", { nextAiringAt: "2026-05-30T14:00:00.000Z" }, "2026-05-24T12:00:00.000Z"],
+    [
+      "nothing since last year",
+      { latestKnownReleaseAt: "2025-05-01T00:00:00.000Z" },
+      "2026-05-30T12:00:00.000Z",
+    ],
+  ])("with %s it knows when to look again", async (_name, dates, nextCheckAt) => {
+    const repo = new MemoryReleaseProgressRepository();
+    const service = new ReleaseReconciliationService({
+      repository: repo,
+      writer: new ReleaseProgressWriter(repo),
+      loadProgress: async ([candidate]) =>
+        found([{ candidate: candidate!, latestAiredEpisode: 7, ...dates, sourceFingerprint: "x" }]),
+    });
+
+    await service.reconcile({ trigger: "history", now, historyRows: [row()] });
+
+    const stored = repo.rows.get("anilist:1");
+    expect(stored?.nextCheckAt).toBe(nextCheckAt);
+    // A badge that went out before the next check would vanish for days.
+    expect(Date.parse(stored?.staleAfterAt ?? "")).toBeGreaterThan(Date.parse(nextCheckAt));
+  });
+
+  test("a date with no time lasts until the end of that day where the user is", () => {
+    const at = new Date(releaseInstant("2026-05-28") ?? "");
+    expect([at.getMonth(), at.getDate(), at.getHours()]).toEqual([4, 28, 23]);
+    expect(releaseInstant(soon)).toBe(soon);
+  });
 });
+
+const now = "2026-05-23T12:00:00.000Z";
+const soon = "2026-05-23T14:00:00.000Z";
 
 class MemoryReleaseProgressRepository {
   readonly rows = new Map<string, ReleaseProgressProjection>();

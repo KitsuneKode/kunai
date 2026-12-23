@@ -125,3 +125,15 @@ test("a real title still replaces a stored followed placeholder", () => {
 
   expect(repo.get("1396")?.title).toBe("Breaking Bad");
 });
+
+test("following keeps the catalog ids that new episodes are looked up by", () => {
+  const repo = follows();
+  const followed = { titleId: "1396", mediaKind: "series", title: "Demo", updatedAt: "2026-05-01" };
+  repo.upsert({ ...followed, preference: "following", externalIds: { tmdbId: "1396" } });
+  repo.upsert({ ...followed, preference: "muted" });
+
+  expect(repo.get("1396")).toMatchObject({
+    preference: "muted",
+    externalIds: { tmdbId: "1396" },
+  });
+});

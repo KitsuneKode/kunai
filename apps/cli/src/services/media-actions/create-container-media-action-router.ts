@@ -424,6 +424,7 @@ function upsertAttentionPreference(
       title: item.title,
       preference,
       updatedAt: new Date().toISOString(),
+      externalIds: item.externalIds,
     });
   // Explicit fallback: `sessionUndo?.` would skip the upsert entirely on
   // containers built without the service (partial test stubs).

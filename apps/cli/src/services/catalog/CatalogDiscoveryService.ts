@@ -631,7 +631,7 @@ export const ANILIST_MEDIA_FIELDS = `
 async function loadAnimeDiscoveryList(signal?: AbortSignal): Promise<SearchResult[]> {
   const gqlQuery = `query{
     Page(page:1, perPage:12){
-      media(type:ANIME, sort:TRENDING_DESC, status_not:NOT_YET_RELEASED){
+      media(type:ANIME, sort:TRENDING_DESC, status_not:NOT_YET_RELEASED, isAdult:false){
 ${ANILIST_MEDIA_FIELDS}
       }
     }

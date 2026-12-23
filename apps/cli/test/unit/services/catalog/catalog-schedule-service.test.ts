@@ -505,9 +505,14 @@ describe("CatalogScheduleService", () => {
                     episodes: null,
                     status: "RELEASING",
                     nextAiringEpisode: { episode: 29, airingAt: 1_716_000_000 },
-                    airingSchedule: { nodes: [{ episode: 28, airingAt: 1_715_395_200 }] },
                     relations: { edges: [] },
                   },
+                ],
+              },
+              aired: {
+                airingSchedules: [
+                  { mediaId: 21, episode: 28, airingAt: 1_715_395_200 },
+                  { mediaId: 21, episode: 27, airingAt: 1_714_790_400 },
                 ],
               },
             },
@@ -544,9 +549,14 @@ describe("CatalogScheduleService", () => {
                     episodes: 28,
                     status: "FINISHED",
                     nextAiringEpisode: null,
-                    airingSchedule: { nodes: [{ episode: 28, airingAt: 1_715_395_200 }] },
                     relations: { edges: [] },
                   },
+                ],
+              },
+              aired: {
+                airingSchedules: [
+                  { mediaId: 21, episode: 28, airingAt: 1_715_395_200 },
+                  { mediaId: 21, episode: 27, airingAt: 1_714_790_400 },
                 ],
               },
             },

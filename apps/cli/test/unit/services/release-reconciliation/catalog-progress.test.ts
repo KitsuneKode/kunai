@@ -42,7 +42,7 @@ describe("loadCatalogProgress", () => {
     );
 
     expect(calls.map((batch) => batch.length)).toEqual([50, 50]);
-    expect(progress).toHaveLength(100);
+    expect(progress.found).toHaveLength(100);
   });
 
   test("keeps finished AniList shows visible when no future airing episode exists", async () => {
@@ -60,30 +60,39 @@ describe("loadCatalogProgress", () => {
       new AbortController().signal,
     );
 
-    expect(progress[0]).toMatchObject({ latestAiredEpisode: 12 });
+    expect(progress.found[0]).toMatchObject({ latestAiredEpisode: 12 });
   });
 
-  test("limits TMDB work to five season-level progress reads", async () => {
-    const calls: string[] = [];
+  test("reads at most ten shows from TMDB, and one that fails does not stop the rest", async () => {
     const progress = await loadCatalogProgress(
       {
-        prefetchAnimeReleaseProgressForTitles: async () => {},
+        prefetchAnimeReleaseProgressForTitles: async () => {
+          throw new Error("AniList is down");
+        },
         peekAnimeReleaseProgress: () => null,
         getSeriesReleaseProgress: async (input) => {
-          calls.push(input.titleId);
-          return {
-            latestAiredSeason: input.season,
-            latestAiredEpisode: 4,
-            latestKnownReleaseAt: "2026-05-20",
-            sourceFingerprint: `tmdb:${input.titleId}:4`,
-          };
+          if (input.titleId === "2") throw new Error("not found");
+          if (input.titleId === "3") return null;
+          return { latestAiredEpisode: 4, sourceFingerprint: `tmdb:${input.titleId}` };
         },
       },
-      Array.from({ length: 9 }, (_, index) => candidate(String(index + 1), "tmdb")),
-      new AbortController().signal,
+      [
+        candidate("99"),
+        ...Array.from({ length: 14 }, (_, index) => candidate(String(index + 1), "tmdb")),
+      ],
     );
 
-    expect(calls).toEqual(["1", "2", "3", "4", "5"]);
-    expect(progress).toHaveLength(5);
+    expect(progress.found.map((entry) => entry.candidate.catalogId)).toEqual([
+      "1",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+    ]);
+    expect(progress.empty.map((entry) => entry.catalogId)).toEqual(["3"]);
+    expect(progress.failed.map((entry) => entry.candidate.catalogId)).toEqual(["99", "2"]);
   });
 });

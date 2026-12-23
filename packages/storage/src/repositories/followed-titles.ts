@@ -1,6 +1,8 @@
-import { isPlaceholderTitleName } from "@kunai/core";
+import { isPlaceholderTitleName, mergeBackfillExternalIds } from "@kunai/core";
+import type { ProviderExternalIds } from "@kunai/types";
 
 import type { KunaiDatabase } from "../sqlite";
+import { parseExternalIds } from "./download-job-json";
 
 export type FollowedTitlePreference = "implicit" | "following" | "muted";
 
@@ -10,6 +12,7 @@ export interface FollowedTitleRecord {
   readonly title: string;
   readonly preference: FollowedTitlePreference;
   readonly updatedAt: string;
+  readonly externalIds?: ProviderExternalIds;
 }
 
 interface FollowedTitleRow {
@@ -18,6 +21,7 @@ interface FollowedTitleRow {
   readonly title: string;
   readonly preference: FollowedTitlePreference;
   readonly updated_at: string;
+  readonly external_ids_json: string | null;
 }
 
 function mapFollowedTitleRow(row: FollowedTitleRow): FollowedTitleRecord {
@@ -27,6 +31,7 @@ function mapFollowedTitleRow(row: FollowedTitleRow): FollowedTitleRecord {
     title: row.title,
     preference: row.preference,
     updatedAt: row.updated_at,
+    externalIds: parseExternalIds(row.external_ids_json),
   };
 }
 
@@ -43,17 +48,27 @@ export class FollowedTitleRepository {
       !isPlaceholderTitleName(existing.title, existing.titleId)
         ? existing.title
         : input.title;
+    const externalIds = mergeBackfillExternalIds(existing?.externalIds, input.externalIds);
     this.db
       .query(
-        `INSERT INTO followed_titles (title_id, media_kind, title, preference, updated_at)
-         VALUES (?, ?, ?, ?, ?)
+        `INSERT INTO followed_titles
+           (title_id, media_kind, title, preference, updated_at, external_ids_json)
+         VALUES (?, ?, ?, ?, ?, ?)
          ON CONFLICT(title_id) DO UPDATE SET
            media_kind = excluded.media_kind,
            title = excluded.title,
            preference = excluded.preference,
-           updated_at = excluded.updated_at`,
+           updated_at = excluded.updated_at,
+           external_ids_json = excluded.external_ids_json`,
       )
-      .run(input.titleId, input.mediaKind, title, input.preference, input.updatedAt);
+      .run(
+        input.titleId,
+        input.mediaKind,
+        title,
+        input.preference,
+        input.updatedAt,
+        externalIds ? JSON.stringify(externalIds) : null,
+      );
     const row = this.get(input.titleId);
     if (!row) throw new Error(`Followed title not found after upsert: ${input.titleId}`);
     return row;

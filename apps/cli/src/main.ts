@@ -1104,6 +1104,10 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
 
   if (!config.offlineMode) {
     container.downloadService.kickQueue("startup");
+    // The scheduler takes no work once the app is closing, so nothing has to stop it.
+    void import("@/services/release-reconciliation/enqueue-release-reconciliation").then(
+      ({ startReleaseChecks }) => startReleaseChecks(container),
+    );
   }
   // Background update: binary channel auto-applies; others notify-only.
   if (!config.offlineMode)
