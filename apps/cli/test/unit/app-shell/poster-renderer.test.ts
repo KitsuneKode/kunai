@@ -145,7 +145,7 @@ describe("resolvePosterRenderPlan", () => {
       });
     }
     rendererTesting.runtime.detectImageCapability = () => capability("half-block");
-    expect(resolvePosterRenderPlan(size)?.bounds).toEqual({ maxWidthPx: 7, maxHeightPx: 6 });
+    expect(resolvePosterRenderPlan(size)?.bounds).toEqual({ maxWidthPx: 14, maxHeightPx: 12 });
   });
 
   test("cleans up tmux placements by id, leaving images from other panes alone", async () => {
@@ -199,14 +199,14 @@ describe("resolvePosterRenderPlan", () => {
     expect(resolvePosterRenderPlan({ rows: 4, cols: 8 })?.renderer).toBe("sixel");
   });
 
-  test("half-block bounds double the height, for two pixels per cell row", () => {
+  test("colour blocks keep two pixels across a cell and four down it", () => {
     rendererTesting.runtime.detectImageCapability = () => capability("half-block");
 
     const plan = resolvePosterRenderPlan({ rows: 4, cols: 8 });
 
     expect(plan).toEqual({
       renderer: "half-block",
-      bounds: { maxWidthPx: 8, maxHeightPx: 8 },
+      bounds: { maxWidthPx: 16, maxHeightPx: 16 },
     });
   });
 

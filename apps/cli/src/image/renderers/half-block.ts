@@ -1,17 +1,23 @@
 // Poster output that needs no external binary.
 //
-// Each character cell carries two pixels: U+2580 UPPER HALF BLOCK painted with
-// the top pixel as foreground and the bottom pixel as background. A terminal
-// cell is roughly twice as tall as it is wide, so half a cell is close to
-// square and the image keeps its aspect ratio without correction.
+// A cell shows two colours, one for its glyph and one for its ground. Half blocks
+// give each colour the top or the bottom. Quarter blocks look at all four corners
+// and let the two colours take whichever corners suit them, which draws an edge
+// where it is instead of at the nearest cell. A cell is about twice as tall as it
+// is wide, so half a cell is close to square and shapes keep their proportions.
 //
-// This is the universal fallback. Only kitty-native and chafa beat it, and both
-// are conditional; this path always works on any truecolour terminal.
+// This is the universal fallback: it works on any truecolour terminal.
 
 import type { DecodedImage } from "../decode";
 import type { ImageRenderOptions } from "../types";
 
-const UPPER_HALF_BLOCK = "▀";
+/** Indexed by the corners the glyph fills: 1 top left, 2 top right, 4 bottom left, 8 bottom right. */
+const GLYPHS = [..." ▘▝▀▖▌▞▛▗▚▐▜▄▙▟█"];
+const UPPER_HALF = 3;
+const LOWER_HALF = 12;
+const EVERY_CORNER = 15;
+/** Each way to split four corners in two, once. */
+const SPLITS = [UPPER_HALF, 1, 2, 4, 5, 6, 7] as const;
 const RESET = "[0m";
 
 /** Below this alpha a pixel is treated as absent rather than blended to black. */
@@ -110,51 +116,115 @@ function pixelAt(rgba: Uint8Array, width: number, x: number, y: number): Rgb | n
   };
 }
 
+type Blend = { readonly color: Rgb; readonly error: number };
+type Corners = readonly [Rgb | null, Rgb | null, Rgb | null, Rgb | null];
+
+/** The colour that stands in for these corners, and how wrong it is in total. */
+function blend(corners: Corners, mask: number): Blend {
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  let count = 0;
+  for (let at = 0; at < 4; at += 1) {
+    const corner = corners[at];
+    if (!corner || (mask & (1 << at)) === 0) continue;
+    r += corner.r;
+    g += corner.g;
+    b += corner.b;
+    count += 1;
+  }
+  const color = {
+    r: Math.round(r / Math.max(1, count)),
+    g: Math.round(g / Math.max(1, count)),
+    b: Math.round(b / Math.max(1, count)),
+  };
+  let error = 0;
+  for (let at = 0; at < 4; at += 1) {
+    const corner = corners[at];
+    if (!corner || (mask & (1 << at)) === 0) continue;
+    error += (corner.r - color.r) ** 2 + (corner.g - color.g) ** 2 + (corner.b - color.b) ** 2;
+  }
+  return { color, error };
+}
+
+type Cell = { readonly mask: number; readonly ink: Rgb | null; readonly ground: Rgb | null };
+
+function drawCell(corners: Corners, quarters: boolean): Cell {
+  let visible = 0;
+  for (let at = 0; at < 4; at += 1) if (corners[at]) visible |= 1 << at;
+  if (visible === 0) return { mask: 0, ink: null, ground: null };
+  if (visible !== EVERY_CORNER) {
+    // A clear corner has to stay the ground: as ink it would be the text colour.
+    const halves =
+      (visible & UPPER_HALF ? UPPER_HALF : 0) | (visible & LOWER_HALF ? LOWER_HALF : 0);
+    const mask = quarters ? visible : halves;
+    return { mask, ink: blend(corners, mask).color, ground: null };
+  }
+  let best: Cell = { mask: UPPER_HALF, ink: null, ground: null };
+  let least = Number.POSITIVE_INFINITY;
+  for (const mask of quarters ? SPLITS : [UPPER_HALF]) {
+    const ink = blend(corners, mask);
+    const ground = blend(corners, EVERY_CORNER ^ mask);
+    if (ink.error + ground.error >= least) continue;
+    least = ink.error + ground.error;
+    best = { mask, ink: ink.color, ground: ground.color };
+  }
+  return best;
+}
+
 /**
  * Build the escape-sequence body. Pure and exported so tests can assert on the
- * emitted colours without touching a real terminal.
+ * emitted colours without touching a real terminal. `quarters` needs a font with
+ * the quadrant glyphs, which the old Windows console does not have.
  */
-export function buildHalfBlockOutput(image: DecodedImage, options: ImageRenderOptions): string {
+export function buildHalfBlockOutput(
+  image: DecodedImage,
+  options: ImageRenderOptions & { readonly quarters?: boolean },
+): string {
   const spec = parseSizeSpec(options.size) ?? { columns: 30, rows: options.maxRows };
   const cellRows = Math.max(1, Math.min(spec.rows, options.maxRows));
-  // Two vertical pixels per cell row is what makes the half-block trick work.
   const fitted = fitDimensions(image, spec.columns, cellRows * 2);
-  // An odd pixel height would leave a half-painted final row, so round up to a
-  // whole cell and let the bottom pixel fall through as transparent.
-  const pixelHeight = fitted.height + (fitted.height % 2);
-  const resampled = resampleRgba(image, fitted.width, pixelHeight);
+  // An odd height would leave a half-painted final row.
+  const height = fitted.height + (fitted.height % 2);
+  const width = fitted.width * 2;
+  const resampled = resampleRgba(image, width, height);
 
   const lines: string[] = [];
-  for (let y = 0; y < pixelHeight; y += 2) {
+  for (let y = 0; y < height; y += 2) {
     let line = "";
-    let activeTop: Rgb | null | undefined;
-    let activeBottom: Rgb | null | undefined;
+    let ink: Rgb | null | undefined;
+    let ground: Rgb | null | undefined;
 
-    for (let x = 0; x < fitted.width; x += 1) {
-      const top = pixelAt(resampled, fitted.width, x, y);
-      const bottom = y + 1 < pixelHeight ? pixelAt(resampled, fitted.width, x, y + 1) : TRANSPARENT;
-
-      if (top === null && bottom === null) {
-        if (activeTop !== undefined || activeBottom !== undefined) {
-          line += RESET;
-          activeTop = undefined;
-          activeBottom = undefined;
-        }
+    for (let x = 0; x < width; x += 2) {
+      const cell = drawCell(
+        [
+          pixelAt(resampled, width, x, y),
+          pixelAt(resampled, width, x + 1, y),
+          pixelAt(resampled, width, x, y + 1),
+          pixelAt(resampled, width, x + 1, y + 1),
+        ],
+        options.quarters ?? false,
+      );
+      if (cell.mask === 0) {
+        if (ink !== undefined || ground !== undefined) line += RESET;
+        ink = undefined;
+        ground = undefined;
         line += " ";
         continue;
       }
-
       // Only re-emit an SGR sequence when the colour actually changes; a poster
       // has large flat regions and this roughly halves the bytes written.
-      if (!sameColor(top, activeTop)) {
-        line += top === null ? "[39m" : `[38;2;${top.r};${top.g};${top.b}m`;
-        activeTop = top;
+      if (cell.ink && !sameColor(cell.ink, ink)) {
+        line += `\x1b[38;2;${cell.ink.r};${cell.ink.g};${cell.ink.b}m`;
+        ink = cell.ink;
       }
-      if (!sameColor(bottom, activeBottom)) {
-        line += bottom === null ? "[49m" : `[48;2;${bottom.r};${bottom.g};${bottom.b}m`;
-        activeBottom = bottom;
+      if (cell.ground && !sameColor(cell.ground, ground)) {
+        line += `\x1b[48;2;${cell.ground.r};${cell.ground.g};${cell.ground.b}m`;
+      } else if (!cell.ground && ground) {
+        line += "\x1b[49m";
       }
-      line += UPPER_HALF_BLOCK;
+      ground = cell.ground;
+      line += GLYPHS[cell.mask];
     }
 
     lines.push(`${line}${RESET}`);

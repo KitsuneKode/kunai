@@ -240,7 +240,8 @@ export function usePressKey(): ((keys: string) => void) | null {
 
 /** Test/debug seam: swap the dispatcher a tree dispatches into. */
 export function MouseDispatchProvider(props: {
-  readonly dispatcher: MouseDispatcher;
+  /** Null without a mouse: every target is then plain text. */
+  readonly dispatcher: MouseDispatcher | null;
   readonly children: ReactElement | readonly ReactElement[];
 }) {
   return (

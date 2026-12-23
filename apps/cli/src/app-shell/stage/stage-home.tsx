@@ -17,6 +17,7 @@ import { PosterOutput } from "../SixelPosterPane";
 import type { BrowseShellOption } from "../types";
 import { usePosterPreview } from "../use-poster-preview";
 import type { HomeCard, HomePosition, HomeShelf } from "./home-shelves";
+import { StageArt, stageArtBeside } from "./stage-art";
 import { StageBar, StageButton, StageTabs } from "./stage-parts";
 import { StageTitle } from "./stage-title";
 import { useTitlePoster } from "./use-stage-artwork";
@@ -104,8 +105,6 @@ function HomePoster({
     cols: columns,
     enabled: Boolean(posterUrl),
     variant: "preview",
-    // Eight sixel images repainted after every frame is a slideshow; blocks are not.
-    allowSixel: false,
     placementSlot: slot,
   });
   return (
@@ -163,6 +162,7 @@ export function StageHome({
   width,
   rows,
   posters,
+  art,
   online,
   active,
   onSelect,
@@ -177,6 +177,8 @@ export function StageHome({
   readonly rows: number;
   /** The terminal can show artwork; otherwise cards are rows of text. */
   readonly posters: boolean;
+  /** The wide picture of the card in focus, when it is not already behind the page. */
+  readonly art?: string;
   readonly online: boolean;
   readonly active: boolean;
   readonly onSelect: (position: HomePosition) => void;
@@ -199,7 +201,9 @@ export function StageHome({
       : Math.max(1, Math.min(shelf.cards.length, rows - 11));
   const first = firstVisibleCard(position.card, shelf.cards.length, visible);
   const cards = shelf.cards.slice(first, first + visible);
-  const barWidth = Math.max(8, Math.min(30, width - 16));
+  const shelfRows = posterRows > 0 ? posterRows + 3 : cards.length + 1;
+  const { textWidth, ...picture } = stageArtBeside(art, width, rows - shelfRows - 1);
+  const barWidth = Math.max(8, Math.min(30, textWidth - 16));
   const facts = [card.line, card.progress === undefined ? card.note : undefined].filter(Boolean);
 
   const press = (index: number, item: HomeCard) => {
@@ -209,22 +213,25 @@ export function StageHome({
 
   return (
     <Box flexDirection="column" flexGrow={1} justifyContent="space-between">
-      <Box flexDirection="column">
-        <StageTitle title={card.title} width={width} size={rows >= 30 ? 3 : 2} />
-        {facts.length > 0 ? (
-          <Text bold color={palette.text}>
-            {truncateLine(facts.join("   "), width)}
-          </Text>
-        ) : null}
-        {card.progress === undefined ? null : (
-          <Box>
-            <StageBar share={card.progress} width={barWidth} />
-            <Text color={palette.textDim}>{card.note ? `  ${card.note}` : ""}</Text>
+      <Box justifyContent="space-between">
+        <Box flexDirection="column" width={textWidth}>
+          <StageTitle title={card.title} width={textWidth} size={rows >= 30 ? 3 : 2} />
+          {facts.length > 0 ? (
+            <Text bold color={palette.text}>
+              {truncateLine(facts.join("   "), textWidth)}
+            </Text>
+          ) : null}
+          {card.progress === undefined ? null : (
+            <Box>
+              <StageBar share={card.progress} width={barWidth} />
+              <Text color={palette.textDim}>{card.note ? `  ${card.note}` : ""}</Text>
+            </Box>
+          )}
+          <Box marginTop={rows >= 18 ? 1 : 0}>
+            <StageButton label={card.verb} active={active} />
           </Box>
-        )}
-        <Box marginTop={rows >= 18 ? 1 : 0}>
-          <StageButton label={card.verb} active={active} />
         </Box>
+        <StageArt {...picture} />
       </Box>
 
       <Box flexDirection="column">

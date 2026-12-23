@@ -66,11 +66,11 @@ describe("medianCut", () => {
 
 describe("quantize", () => {
   test("diffuses palette error across repeated midtones", () => {
-    const tones = [0, 0, 100, 100, 100, 100, 100, 100, 100, 100, 255, 255, 255];
+    const tones = [0, 0, 0, 0, 140, 140, 140, 140, 140, 140, 140, 140, 240, 240, 240, 240];
     const rgba = rgbaOf(tones.map((tone) => [tone, tone, tone, 255]));
     const { indices } = quantize(rgba, tones.length, 1, 3);
 
-    expect(new Set(indices.slice(2, 10)).size).toBe(2);
+    expect(new Set(indices.slice(4, 12)).size).toBe(2);
   });
 
   test("reserves index 0 for transparency and never assigns it to a visible pixel", () => {
@@ -140,6 +140,13 @@ describe("encodeSixel", () => {
     const sixel = renderSixelFromImage(decodePng(png), { maxWidth: 4, maxHeight: 8 });
     if (!sixel) throw new Error("expected Sixel data");
     expect(dataBytesAreInRange(sixel)).toBe(true);
+  });
+
+  test("sends nothing after a colour's last pixel", () => {
+    const rgba = new Uint8Array(40 * 6 * 4);
+    for (let row = 0; row < 6; row += 1) rgba.set([255, 0, 0, 255], row * 40 * 4);
+    const sixel = encodeSixel(quantize(rgba, 40, 6, 256));
+    expect(sixel).toEndWith(`#1~-${SIXEL_END}`);
   });
 
   test("skips a fully transparent band rather than painting it", () => {

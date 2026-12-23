@@ -49,64 +49,106 @@ type QuantizedImage = {
   readonly palette: readonly Rgb[];
 };
 
-type BoxSpread = {
-  /** Widest channel spread in this box, and the channel it belongs to. */
-  readonly spread: number;
-  readonly channel: 0 | 1 | 2;
-};
-
-type Box = BoxSpread & {
-  readonly pixels: Uint32Array;
-  readonly offset: number;
-  readonly length: number;
-};
-
 /**
- * Measure a box's widest channel once, at the moment it is created.
- *
- * All three channels are tracked in a single pass: the pixels are already in
- * cache, and reading them three times costs three times as much for no extra
- * information. The result is stored on the box because a split only changes the
- * two boxes it produces — re-measuring every surviving box on every iteration
- * made palette building O(colours x pixels x 3) when it is naturally linear.
+ * Colours are counted and looked up in steps of four per channel. That is finer
+ * than the 0..100 scale a register can hold, and it turns a poster's hundreds of
+ * thousands of pixels into a few thousand distinct colours to work on.
  */
-function measureBox(pixels: Uint32Array, offset: number, length: number): BoxSpread {
-  let minR = 255;
-  let maxR = 0;
-  let minG = 255;
-  let maxG = 0;
-  let minB = 255;
-  let maxB = 0;
+const BIN_BITS = 6;
+const BIN_SHIFT = 8 - BIN_BITS;
+const BIN_COUNT = 1 << (BIN_BITS * 3);
 
-  for (let p = offset; p < offset + length; p += 1) {
-    const packed = pixels[p] ?? 0;
+const binOf = (r: number, g: number, b: number): number =>
+  (r >> BIN_SHIFT) | ((g >> BIN_SHIFT) << BIN_BITS) | ((b >> BIN_SHIFT) << (BIN_BITS * 2));
+
+type Channel = 0 | 1 | 2;
+
+/** Every distinct colour once: its average, and how many pixels have it. */
+type ColorCounts = {
+  readonly channels: readonly [Uint8Array, Uint8Array, Uint8Array];
+  readonly weight: Uint32Array;
+};
+
+function countColors(pixels: Uint32Array): ColorCounts {
+  const slotOf = new Int32Array(BIN_COUNT).fill(-1);
+  const count: number[] = [];
+  const sums: number[] = [];
+  for (const packed of pixels) {
     const r = packed & 0xff;
     const g = (packed >>> 8) & 0xff;
     const b = (packed >>> 16) & 0xff;
-    if (r < minR) minR = r;
-    if (r > maxR) maxR = r;
-    if (g < minG) minG = g;
-    if (g > maxG) maxG = g;
-    if (b < minB) minB = b;
-    if (b > maxB) maxB = b;
+    const bin = binOf(r, g, b);
+    let slot = slotOf[bin] ?? -1;
+    if (slot < 0) {
+      slot = count.length;
+      slotOf[bin] = slot;
+      count.push(0);
+      sums.push(0, 0, 0);
+    }
+    count[slot] = (count[slot] ?? 0) + 1;
+    const at = slot * 3;
+    sums[at] = (sums[at] ?? 0) + r;
+    sums[at + 1] = (sums[at + 1] ?? 0) + g;
+    sums[at + 2] = (sums[at + 2] ?? 0) + b;
   }
-
-  // Ties resolve to the lowest channel index, matching a plain 0,1,2 scan.
-  const spreadR = maxR - minR;
-  const spreadG = maxG - minG;
-  const spreadB = maxB - minB;
-  if (spreadR >= spreadG && spreadR >= spreadB) return { spread: spreadR, channel: 0 };
-  if (spreadG >= spreadB) return { spread: spreadG, channel: 1 };
-  return { spread: spreadB, channel: 2 };
+  const mean = (channel: Channel) =>
+    Uint8Array.from(count, (n, slot) => Math.round((sums[slot * 3 + channel] ?? 0) / n));
+  return { channels: [mean(0), mean(1), mean(2)], weight: Uint32Array.from(count) };
 }
 
-function createBox(pixels: Uint32Array, offset: number, length: number): Box {
-  const { spread, channel } = measureBox(pixels, offset, length);
-  return { pixels, offset, length, spread, channel };
+type Box = {
+  /** Slots in `order` this box owns. */
+  readonly from: number;
+  readonly to: number;
+  /** Widest channel spread in this box, and the channel it belongs to. */
+  readonly spread: number;
+  readonly channel: Channel;
+};
+
+/** Measured once, when a split creates the box: the others do not change. */
+function createBox(colors: ColorCounts, order: Uint32Array, from: number, to: number): Box {
+  let spread = -1;
+  let widest: Channel = 0;
+  // Ties resolve to the lowest channel.
+  for (const channel of [0, 1, 2] as const) {
+    const values = colors.channels[channel];
+    let low = 255;
+    let high = 0;
+    for (let at = from; at < to; at += 1) {
+      const value = values[order[at] ?? 0] ?? 0;
+      if (value < low) low = value;
+      if (value > high) high = value;
+    }
+    if (high - low > spread) {
+      spread = high - low;
+      widest = channel;
+    }
+  }
+  return { from, to, spread, channel: widest };
 }
 
-function channelAt(packed: number, channel: 0 | 1 | 2): number {
-  return (packed >>> (channel * 8)) & 0xff;
+/** Order the box along its widest channel, then cut where half its pixels are on each side. */
+function splitBox(colors: ColorCounts, order: Uint32Array, box: Box): readonly [Box, Box] {
+  const values = colors.channels[box.channel];
+  // The channel value above the slot number sorts natively, without a comparator.
+  const keys = Uint32Array.from(
+    order.subarray(box.from, box.to),
+    (slot) => ((values[slot] ?? 0) << 18) | slot,
+  ).sort();
+  let total = 0;
+  for (const [offset, key] of keys.entries()) {
+    const slot = key & 0x3ffff;
+    order[box.from + offset] = slot;
+    total += colors.weight[slot] ?? 0;
+  }
+  let seen = 0;
+  let cut = box.from + 1;
+  for (let at = box.from; at < box.to - 1; at += 1) {
+    seen += colors.weight[order[at] ?? 0] ?? 0;
+    cut = at + 1;
+    if (seen * 2 >= total) break;
+  }
+  return [createBox(colors, order, box.from, cut), createBox(colors, order, cut, box.to)];
 }
 
 /**
@@ -121,86 +163,70 @@ function channelAt(packed: number, channel: 0 | 1 | 2): number {
 function medianCut(pixels: Uint32Array, maxColors: number): Rgb[] {
   if (pixels.length === 0) return [{ r: 0, g: 0, b: 0 }];
 
-  const boxes: Box[] = [createBox(pixels, 0, pixels.length)];
+  const colors = countColors(pixels);
+  const order = Uint32Array.from(colors.weight, (_, slot) => slot);
+  const boxes: Box[] = [createBox(colors, order, 0, order.length)];
 
   while (boxes.length < maxColors) {
     let target = -1;
     let targetSpread = 0;
-
     for (const [i, box] of boxes.entries()) {
-      if (box.length < 2) continue;
-      if (box.spread > targetSpread) {
-        targetSpread = box.spread;
-        target = i;
-      }
+      if (box.to - box.from < 2 || box.spread <= targetSpread) continue;
+      targetSpread = box.spread;
+      target = i;
     }
-
     // Every remaining box is a single colour: more registers cannot help.
     const box = boxes[target];
-    if (!box || targetSpread === 0) break;
-    const targetChannel = box.channel;
-    const slice = box.pixels.subarray(box.offset, box.offset + box.length);
-    slice.sort((a, b) => channelAt(a, targetChannel) - channelAt(b, targetChannel));
-
-    // Replace the box in place with its two halves. Order matters: selection
-    // resolves ties to the lowest index, so appending instead would change
-    // which box splits next, and with it the palette.
-    const half = box.length >> 1;
-    boxes.splice(
-      target,
-      1,
-      createBox(box.pixels, box.offset, half),
-      createBox(box.pixels, box.offset + half, box.length - half),
-    );
+    if (!box) break;
+    // In place, because selection resolves ties to the lowest index.
+    boxes.splice(target, 1, ...splitBox(colors, order, box));
   }
 
-  return boxes.map((box) => {
-    let r = 0;
-    let g = 0;
-    let b = 0;
-    for (let p = box.offset; p < box.offset + box.length; p += 1) {
-      const packed = box.pixels[p] ?? 0;
-      r += channelAt(packed, 0);
-      g += channelAt(packed, 1);
-      b += channelAt(packed, 2);
+  return boxes.map(({ from, to }) => {
+    let weight = 0;
+    const sums: [number, number, number] = [0, 0, 0];
+    for (const slot of order.subarray(from, to)) {
+      const n = colors.weight[slot] ?? 0;
+      weight += n;
+      for (const channel of [0, 1, 2] as const) {
+        sums[channel] += (colors.channels[channel][slot] ?? 0) * n;
+      }
     }
-    const n = Math.max(1, box.length);
-    return { r: Math.round(r / n), g: Math.round(g / n), b: Math.round(b / n) };
+    const [r, g, b] = sums.map((sum) => Math.round(sum / Math.max(1, weight)));
+    return { r: r ?? 0, g: g ?? 0, b: b ?? 0 };
   });
 }
 
-/** Nearest palette entry by squared distance, memoised per distinct colour. */
-function buildMapper(palette: readonly Rgb[]): (packed: number) => number {
-  const cache = new Map<number, number>();
-  return (packed) => {
-    const hit = cache.get(packed);
-    if (hit !== undefined) return hit;
-
-    const r = channelAt(packed, 0);
-    const g = channelAt(packed, 1);
-    const b = channelAt(packed, 2);
+/** Nearest palette entry by squared distance, remembered per colour bin. */
+function buildMapper(palette: readonly Rgb[]): (r: number, g: number, b: number) => number {
+  const known = new Int16Array(BIN_COUNT).fill(-1);
+  const reds = Int32Array.from(palette, ({ r }) => r);
+  const greens = Int32Array.from(palette, ({ g }) => g);
+  const blues = Int32Array.from(palette, ({ b }) => b);
+  return (r, g, b) => {
+    const bin = binOf(r, g, b);
+    const hit = known[bin] ?? -1;
+    if (hit >= 0) return hit;
     let best = 0;
     let bestDistance = Number.POSITIVE_INFINITY;
-    for (let i = 0; i < palette.length; i += 1) {
-      // The loop bounds the index to the dense palette built by medianCut.
-      // oxlint-disable-next-line eslint/no-non-null-assertion
-      const entry = palette[i]!;
-      const dr = r - entry.r;
-      const dg = g - entry.g;
-      const db = b - entry.b;
+    for (let i = 0; i < reds.length; i += 1) {
+      const dr = r - (reds[i] ?? 0);
+      const dg = g - (greens[i] ?? 0);
+      const db = b - (blues[i] ?? 0);
       const distance = dr * dr + dg * dg + db * db;
       if (distance < bestDistance) {
         bestDistance = distance;
         best = i;
       }
     }
-    cache.set(packed, best);
+    known[bin] = best;
     return best;
   };
 }
 
 function correctedChannel(pixel: number, error: number): number {
-  return Math.min(255, Math.max(0, Math.round(pixel + error)));
+  const value = Math.round(pixel + error);
+  return value < 0 ? 0 : value > 255 ? 255 : value;
 }
 
 /** Floyd–Steinberg diffusion to the next pixel and three in the next row. */
@@ -237,7 +263,7 @@ function ditherPixels(
       const r = correctedChannel(rgba[start] ?? 0, current[offset] ?? 0);
       const g = correctedChannel(rgba[start + 1] ?? 0, current[offset + 1] ?? 0);
       const b = correctedChannel(rgba[start + 2] ?? 0, current[offset + 2] ?? 0);
-      const index = map(r | (g << 8) | (b << 16));
+      const index = map(r, g, b);
       const color = palette[index];
       if (!color) continue;
       indices[pixel] = index + 1;
@@ -256,6 +282,7 @@ export function quantize(
   width: number,
   height: number,
   maxColors: number,
+  ground?: readonly [number, number, number],
 ): QuantizedImage {
   // Packed straight into the typed array the palette builder wants. A `number[]`
   // of every opaque pixel plus a `Uint32Array.from` copy is two allocations the
@@ -273,7 +300,14 @@ export function quantize(
   // One register is spent on transparency, so the palette gets the rest.
   // `subarray` is a view, and median cut sorts its ranges in place — which is
   // exactly what it wants, and why this must not be a copy.
-  const palette = medianCut(opaque.subarray(0, opaqueCount), Math.max(1, maxColors - 1));
+  const registers = Math.max(1, maxColors - 1);
+  const kept = ground && registers > 1 ? [{ r: ground[0], g: ground[1], b: ground[2] }] : [];
+  const palette = [
+    ...medianCut(opaque.subarray(0, opaqueCount), registers - kept.length),
+    // Without its own register the darkest average stands in for the page, and
+    // the edge of a fade shows as a line.
+    ...kept,
+  ];
   return { width, height, indices: ditherPixels(rgba, width, height, palette), palette };
 }
 
@@ -310,23 +344,29 @@ export function encodeSixel(image: QuantizedImage): string {
   }
 
   const bandCount = Math.ceil(height / 6);
+  // One row of masks per colour, filled in a single walk over the band.
+  const masks = new Uint8Array((palette.length + 1) * width);
+  const lastColumn = new Int32Array(palette.length + 1);
   for (let band = 0; band < bandCount; band += 1) {
     const top = band * 6;
     const rows = Math.min(6, height - top);
 
-    // Which colours appear in this band at all — replaying a colour that does
+    // Which colours appear in this band at all: replaying a colour that does
     // not is pure output with no pixels.
     const present = new Set<number>();
     for (let row = 0; row < rows; row += 1) {
       const base = (top + row) * width;
       for (let x = 0; x < width; x += 1) {
         const index = indices[base + x] ?? TRANSPARENT_INDEX;
-        if (index !== TRANSPARENT_INDEX) present.add(index);
+        if (index === TRANSPARENT_INDEX) continue;
+        if (!present.has(index)) {
+          present.add(index);
+          lastColumn[index] = -1;
+        }
+        const at = index * width + x;
+        masks[at] = (masks[at] ?? 0) | (1 << row);
+        if (x > (lastColumn[index] ?? -1)) lastColumn[index] = x;
       }
-    }
-    if (present.size === 0) {
-      out.push("-");
-      continue;
     }
 
     let first = true;
@@ -335,22 +375,23 @@ export function encodeSixel(image: QuantizedImage): string {
       first = false;
       out.push(`#${colorIndex}`);
 
-      let runMask = -1;
-      let runLength = 0;
-      for (let x = 0; x < width; x += 1) {
-        let mask = 0;
-        for (let row = 0; row < rows; row += 1) {
-          if (indices[(top + row) * width + x] === colorIndex) mask |= 1 << row;
-        }
+      const base = colorIndex * width;
+      const end = lastColumn[colorIndex] ?? -1;
+      let runMask = masks[base] ?? 0;
+      let runLength = 1;
+      // Nothing after the colour's last pixel is sent.
+      for (let x = 1; x <= end; x += 1) {
+        const mask = masks[base + x] ?? 0;
         if (mask === runMask) {
           runLength += 1;
           continue;
         }
-        if (runLength > 0) appendRun(out, runMask, runLength);
+        appendRun(out, runMask, runLength);
         runMask = mask;
         runLength = 1;
       }
-      if (runLength > 0) appendRun(out, runMask, runLength);
+      appendRun(out, runMask, runLength);
+      masks.fill(0, base, base + end + 1);
     }
 
     out.push("-");
@@ -373,10 +414,12 @@ export type SixelRenderOptions = {
    * this; unbounded replays on ConPTY-class terminals are visible flicker.
    */
   readonly maxBytes?: number;
+  /** A colour that must be exact: the page a picture fades into. */
+  readonly ground?: readonly [number, number, number];
 };
 
 /** Degrade steps before giving up: halve colours, then shrink dimensions. */
-const SIXEL_DEGRADE_ATTEMPTS = 4;
+const SIXEL_DEGRADE_ATTEMPTS = 6;
 
 export function renderSixelFromImage(
   decoded: DecodedImage,
@@ -393,7 +436,9 @@ export function renderSixelFromImage(
     if (signal?.aborted) return null;
     const fitted = fitDimensions(decoded, width, height);
     const resampled = resampleRgba(decoded, fitted.width, fitted.height);
-    const sixel = encodeSixel(quantize(resampled, fitted.width, fitted.height, colors));
+    const sixel = encodeSixel(
+      quantize(resampled, fitted.width, fitted.height, colors, options.ground),
+    );
     if (options.maxBytes === undefined || sixel.length <= options.maxBytes) return sixel;
     if (signal?.aborted) return null;
     // Over budget: colours first (halving the palette roughly halves the

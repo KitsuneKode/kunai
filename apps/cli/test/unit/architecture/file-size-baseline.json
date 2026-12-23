@@ -1,5 +1,5 @@
 {
-  "apps/cli/src/app-shell/browse-shell.tsx": 1886,
+  "apps/cli/src/app-shell/browse-shell.tsx": 1872,
   "apps/cli/src/app-shell/ink-shell.tsx": 1310,
   "apps/cli/src/app-shell/keybindings.ts": 830,
   "apps/cli/src/app-shell/root-overlay-shell.tsx": 822,
@@ -12,7 +12,7 @@
   "apps/cli/src/infra/player/PersistentMpvSession.ts": 1993,
   "apps/cli/src/infra/player/PlayerControlServiceImpl.ts": 803,
   "apps/cli/src/infra/player/PlayerServiceImpl.ts": 999,
-  "apps/cli/src/main.ts": 1492,
+  "apps/cli/src/main.ts": 1478,
   "apps/cli/src/mpv.ts": 1019,
   "apps/cli/src/services/catalog/CatalogDiscoveryService.ts": 875,
   "apps/cli/src/services/catalog/CatalogScheduleService.ts": 1006,

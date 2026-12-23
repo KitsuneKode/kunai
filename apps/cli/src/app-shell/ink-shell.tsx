@@ -1204,22 +1204,18 @@ export function launchSessionApp(container: Container) {
   markInteractiveShellMounted();
   clearShellScreen();
 
-  // Mouse support: a stdin facade sits between the real TTY and Ink. It pumps
-  // real stdin itself (so Ink's readable/read loop is untouched by a second
-  // consumer), splits SGR mouse reports out before Ink's keypress parser can
-  // see them, and dispatches them as semantic pointer events. Keyboard bytes
-  // pass through untouched.
+  // Mouse support: a stdin facade sits between the real TTY and Ink. It reads
+  // stdin itself, takes mouse reports out before Ink's keypress parser can see
+  // them, and passes keyboard bytes through untouched.
   // The facade stays active when tracking is disabled and a graphics renderer
   // requests pixel dimensions, so resize replies cannot become keyboard input.
   // Plain mode disables both.
   const plain = plainModeEnabled();
   const alternateScreen = !plain;
   const renderer = plain ? "none" : detectImageCapability().renderer;
-  const pixelOverlay =
-    renderer === "kitty-direct" || renderer === "sixel" || renderer === "iterm-inline";
-  // These transports paint separately from Ink's text cells. Their old
-  // rectangles rely on a full repaint when a surface changes or shrinks.
-  const incrementalRendering = alternateScreen && Boolean(process.stdout.isTTY) && !pixelOverlay;
+  const pixelOverlay = ["kitty-direct", "sixel", "iterm-inline"].includes(renderer);
+  const incrementalRendering = alternateScreen && Boolean(process.stdout.isTTY);
+  const writesAroundPictures = pixelOverlay && incrementalRendering;
   let mouseSession: ReturnType<typeof startMouseSession> = null;
   try {
     mouseSession = startMouseSession({
@@ -1231,29 +1227,33 @@ export function launchSessionApp(container: Container) {
       measureCells: (pixelOverlay || renderer === "kitty-native") && canProbeTerminal(),
     });
     if (!plain) stdinManager.hush(true);
-    rootShellInk = render(
-      mouseSession?.tracking ? (
-        <MouseDispatchProvider dispatcher={mouseSession.dispatcher}>
-          <AppRoot container={container} />
-        </MouseDispatchProvider>
-      ) : (
+    const dispatcher = mouseSession?.tracking ? mouseSession.dispatcher : null;
+    const root = () => (
+      <MouseDispatchProvider dispatcher={dispatcher}>
         <AppRoot container={container} />
-      ),
-      {
-        exitOnCtrlC: false,
-        alternateScreen,
-        incrementalRendering,
-        maxFps: incrementalRendering ? 60 : 30,
-        kittyKeyboard: plain ? { mode: "disabled" } : { mode: "auto" },
-        // SAFETY: MouseSplitStdin implements Ink's readable/read/setRawMode/isTTY stdin subset.
-        stdin: (mouseSession?.stdin ?? process.stdin) as NodeJS.ReadStream,
-        // Ink can still have a throttled write pending when onRender runs.
-        onRender: () => {
-          sixelOverlayManager.afterInkRender();
-          kannaAfterInkRender();
-        },
-      },
+      </MouseDispatchProvider>
     );
+    const repaintFrame = () => {
+      rootShellInk?.clear();
+      rootShellInk?.rerender(root());
+    };
+    rootShellInk = render(root(), {
+      exitOnCtrlC: false,
+      alternateScreen,
+      incrementalRendering,
+      stdout: writesAroundPictures
+        ? sixelOverlayManager.watch(process.stdout, repaintFrame)
+        : process.stdout,
+      maxFps: incrementalRendering ? 60 : 30,
+      kittyKeyboard: plain ? { mode: "disabled" } : { mode: "auto" },
+      // SAFETY: MouseSplitStdin implements Ink's readable/read/setRawMode/isTTY stdin subset.
+      stdin: (mouseSession?.stdin ?? process.stdin) as NodeJS.ReadStream,
+      // Ink can still have a throttled write pending when onRender runs.
+      onRender: () => {
+        sixelOverlayManager.afterInkRender();
+        kannaAfterInkRender();
+      },
+    });
     if (pixelOverlay) setMountedFrameClear(rootShellInk.clear);
   } catch (error) {
     stdinManager.hush(false);

@@ -8,10 +8,9 @@ import React from "react";
 
 import type { DetailsSheetModel } from "../details-sheet.model";
 import { plainModeEnabled } from "../plain-mode";
-import type { PosterResult } from "../poster-types";
 import { truncateLine, wrapText } from "../shell-text";
 import { palette } from "../shell-theme";
-import { PosterOutput } from "../SixelPosterPane";
+import { StageArt, stageArtBeside } from "./stage-art";
 import { StageActions, StageFact } from "./stage-parts";
 import { StageTitle } from "./stage-title";
 
@@ -50,7 +49,7 @@ export function StageDetails({
   selected,
   width,
   rows,
-  poster,
+  art,
   trailer,
   active,
   onRun,
@@ -60,16 +59,16 @@ export function StageDetails({
   readonly selected: number;
   readonly width: number;
   readonly rows: number;
-  /** Artwork beside the words, when it is not already behind them. */
-  readonly poster?: PosterResult;
+  /** The wide picture, when it is not already behind the words. */
+  readonly art?: string;
   /** Plays in place of the summary and the facts, so it can be large. */
   readonly trailer?: ((width: number, rows: number) => React.ReactNode) | null;
   readonly active: boolean;
   readonly onRun: (index: number) => void;
 }) {
   const roomy = rows >= 22;
-  const image = poster && poster.kind !== "none" && width >= 76 ? poster : undefined;
-  const textWidth = Math.min(image ? width - image.cols - 4 : width, 84);
+  const { textWidth: beside, ...picture } = stageArtBeside(art, width, rows);
+  const textWidth = Math.min(beside, 84);
   const { facts, your } = sheet;
   const seasons = sheet.seasons.items.length;
   return (
@@ -139,7 +138,7 @@ export function StageDetails({
           </Box>
         )}
       </Box>
-      {image ? <PosterOutput poster={image} /> : null}
+      <StageArt {...picture} />
     </Box>
   );
 }

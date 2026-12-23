@@ -10,11 +10,10 @@ import React from "react";
 
 import { MouseTarget } from "../mouse/MouseRegions";
 import { plainModeEnabled } from "../plain-mode";
-import type { PosterResult } from "../poster-types";
 import { measureColumns, sanitizeTerminalText, truncateLine, wrapText } from "../shell-text";
 import { contentTintColor, palette } from "../shell-theme";
-import { PosterOutput } from "../SixelPosterPane";
 import type { BrowseShellOption } from "../types";
+import { StageArt, stageArtRows } from "./stage-art";
 import { supportsStageBackdrop } from "./stage-backdrop";
 import { useStageState } from "./stage-store";
 import { StageTitle } from "./stage-title";
@@ -150,7 +149,7 @@ export function StageResults<T>({
   width,
   rows,
   split,
-  poster,
+  art,
   synopsis,
   active,
   isFavorite,
@@ -170,8 +169,8 @@ export function StageResults<T>({
   readonly rows: number;
   /** Room for a second column. */
   readonly split: boolean;
-  /** Artwork to draw beside the list, when it is not already behind it. */
-  readonly poster?: PosterResult;
+  /** The wide picture, when it is not already behind the list. */
+  readonly art?: string;
   readonly synopsis?: string;
   readonly active: boolean;
   readonly isFavorite?: (value: T) => boolean;
@@ -184,6 +183,7 @@ export function StageResults<T>({
 }) {
   const listWidth = split ? Math.floor(width * 0.5) : width;
   const sideWidth = Math.max(0, width - listWidth - 4);
+  const artRows = split && art ? stageArtRows(sideWidth, rows - 8) : 0;
   const gap = resultRowHeight(rows) === 3;
   const selected = options[selectedIndex - first];
   const row = selected ? toResultRow(selected) : undefined;
@@ -235,11 +235,7 @@ export function StageResults<T>({
           justifyContent={atFoot ? "flex-end" : "flex-start"}
           flexShrink={0}
         >
-          {poster && poster.kind !== "none" ? (
-            <Box marginBottom={1}>
-              <PosterOutput poster={poster} />
-            </Box>
-          ) : null}
+          <StageArt url={art} columns={sideWidth} rows={artRows} />
           {measureColumns(row.title) <= sideWidth ? (
             <StageTitle title={row.title} width={sideWidth} />
           ) : (

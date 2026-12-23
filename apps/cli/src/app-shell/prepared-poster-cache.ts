@@ -9,11 +9,14 @@
 // Both halves of a PreparedPoster stay resident, so the cache weighs the PNG and
 // the decoded RGBA together; counting one would under-report by the larger.
 
+import { encodePng } from "@/image/encode-png";
 import { preparePoster, type PosterPixelBounds, type PreparedPoster } from "@/image/native-image";
 import { createKeyedJoiner } from "@/infra/concurrency/keyed-joiner";
 
 import { ByteBudgetLruCache } from "./poster-byte-cache";
+import type { PosterRenderPlan } from "./poster-renderer";
 import type { PosterSource } from "./poster-source-cache";
+import { parseHexColor, shadeStagePane } from "./stage/stage-scrim";
 
 export const MAX_PREPARED_POSTER_CACHE_ENTRIES = 64;
 export const MAX_PREPARED_POSTER_CACHE_BYTES = 32 * 1024 * 1024;
@@ -74,6 +77,34 @@ export async function getPreparedPoster(
       { signal },
     )
     .catch(() => null);
+}
+
+/**
+ * Artwork cropped to fill its pane and faded into the page. The full picture is
+ * prepared at twice the size, so the crop has pixels to choose from.
+ */
+export async function fadedPoster(
+  source: PosterSource,
+  { bounds, renderer }: Pick<PosterRenderPlan, "bounds" | "renderer">,
+  color: string,
+  signal?: AbortSignal,
+): Promise<PreparedPoster | null> {
+  const ground = parseHexColor(color);
+  const longest = Math.max(bounds.maxWidthPx, bounds.maxHeightPx) * 2;
+  const full = await getPreparedPoster(
+    source,
+    { maxWidthPx: longest, maxHeightPx: longest },
+    signal,
+  );
+  if (!full || !ground || signal?.aborted) return null;
+  const image = shadeStagePane({
+    image: full.image,
+    width: bounds.maxWidthPx,
+    height: bounds.maxHeightPx,
+    ground,
+  });
+  const sendsPixels = renderer === "sixel" || renderer === "half-block";
+  return { image, ground, png: sendsPixels ? new Uint8Array() : encodePng(image) };
 }
 
 export const __testing = {

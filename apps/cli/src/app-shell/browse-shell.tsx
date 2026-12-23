@@ -77,7 +77,6 @@ import { useOfflineBrowseCommands } from "./offline-mode-context";
 import { plainModeEnabled } from "./plain-mode";
 import { plainPlaceholder, plainTimerAllowed } from "./plain-mode";
 import { prefetchPosterSources } from "./poster-source-cache";
-import { suppressPosterWhileNavigating } from "./poster-types";
 import {
   getNotificationDetailsPending,
   subscribeNotificationDetails,
@@ -131,7 +130,6 @@ import {
   type BrowseShellSearchResponse,
   type ShellAction,
 } from "./types";
-import { usePosterPreview } from "./use-poster-preview";
 import { useDebouncedViewportPolicy } from "./use-viewport-policy";
 
 export type { BrowseQueryDraft, DetailsSheetLocalContext } from "./browse-shell-props";
@@ -623,9 +621,6 @@ export function BrowseShell<T>({
   // PREVIEW_SETTLE_MS) means a run of ↑/↓ presses spawns no poster subprocess
   // until navigation rests, keeping the event loop free to service keypresses.
   const settledOption = useSettledValue(selectedOption);
-  // True while the highlight is ahead of the settled preview, i.e. actively
-  // navigating. Used to suppress the heavy poster block from intermediate frames.
-  const navigating = selectedOption !== settledOption;
 
   // Dwell prefetch: a row rested on ~500ms warms the catalog/provider work
   // Enter would pay, so a rested Enter resolves from warm caches. The hook is
@@ -1020,7 +1015,7 @@ export function BrowseShell<T>({
   // SAFETY: options carry a SearchResult or a test double of one; every field is optional.
   const shownValue = shownOption?.value as Partial<SearchResult> | undefined;
   const stageArtwork = useStageArtwork(
-    backdrop && shownOption
+    !viewport.zen && shownOption
       ? {
           titleId: shownValue?.id,
           titleType:
@@ -1034,20 +1029,7 @@ export function BrowseShell<T>({
     { online: !offlineMode.active },
   );
   // Beside the words only where it cannot go behind them.
-  const sidePosterRows = stageRows >= 30 ? 14 : 10;
-  const sidePosterUrl =
-    onHome && !details ? undefined : (shownOption?.previewImageUrl ?? undefined);
-  const showSidePoster = Boolean(sidePosterUrl) && !backdrop && splitResults;
-  const { poster } = usePosterPreview(sidePosterUrl, {
-    rows: sidePosterRows,
-    cols: Math.round(sidePosterRows * 1.4),
-    enabled: showSidePoster,
-    // `settledOption` already absorbs the rapid-navigation burst, so the poster
-    // hook only needs a tiny guard rather than re-debouncing on top of it.
-    debounceMs: 16,
-    variant: "detail",
-    placementSlot: "browse-preview",
-  });
+  const art = backdrop ? undefined : stageArtwork;
   // Neighbor prefetch: warm the rows around the live highlight so settling on
   // an adjacent row lands on cached source bytes (memory or disk lane) instead
   // of paying fetch + re-encode per scroll step. Keyed on the live highlight,
@@ -1055,11 +1037,16 @@ export function BrowseShell<T>({
   useEffect(() => {
     if (displayOptions.length === 0) return;
     prefetchPosterSources(
-      displayOptions.map((option) => option.previewImageUrl),
+      // The picture the surface will ask for: the wide one, or the poster without one.
+      displayOptions.map(
+        ({ value, previewImageUrl }) =>
+          // SAFETY: options carry a SearchResult or a test double of one; every field is optional.
+          (value as Partial<SearchResult>).artwork?.backdropUrl ?? previewImageUrl,
+      ),
       boundedSelectedIndex,
-      { cols: 20, variant: "detail" },
+      { cols: viewport.columns, variant: "detail" },
     );
-  }, [displayOptions, boundedSelectedIndex]);
+  }, [displayOptions, boundedSelectedIndex, viewport.columns]);
   const resultStatus = browseResultStatusLine({
     resultSubtitle,
     resultFilter,
@@ -1598,8 +1585,6 @@ export function BrowseShell<T>({
     />
   );
 
-  const sidePoster =
-    !showSidePoster || (navigating && suppressPosterWhileNavigating(poster)) ? undefined : poster;
   const lanes = (
     <Box marginTop={stageRows >= 20 ? 1 : 0} justifyContent="space-between" flexShrink={0}>
       <StageTabs
@@ -1631,7 +1616,7 @@ export function BrowseShell<T>({
       selected={details.action}
       width={stageWidth}
       rows={stageRows - 3}
-      poster={sidePoster}
+      art={art}
       trailer={trailer.view}
       active={!rootContentSuspended}
       onRun={(index) => {
@@ -1647,6 +1632,7 @@ export function BrowseShell<T>({
         width={stageWidth}
         rows={stageRows - 5}
         posters={homePosters}
+        art={art}
         online={!offlineMode.active}
         active={pointerActive}
         onSelect={setHomePosition}
@@ -1672,7 +1658,7 @@ export function BrowseShell<T>({
         width={stageWidth}
         rows={stageBodyRows}
         split={splitResults}
-        poster={sidePoster}
+        art={art}
         synopsis={settledOption?.previewBody}
         active={pointerActive}
         isFavorite={isFavorite}

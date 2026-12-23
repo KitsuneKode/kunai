@@ -6,6 +6,7 @@
 
 export type KittyPlacementSlot =
   | "browse-preview"
+  | "stage-art"
   | "home-poster-0"
   | "home-poster-1"
   | "home-poster-2"

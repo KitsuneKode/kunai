@@ -38,7 +38,6 @@ import { StagePlaying } from "./stage/stage-playing";
 import { useStageMounted } from "./stage/stage-store";
 import type { FooterAction, LoadingShellState, ShellPanelLine } from "./types";
 import { usePlayerKeyRequests } from "./use-player-key-requests";
-import { usePosterPreview } from "./use-poster-preview";
 import { useDebouncedViewportPolicy } from "./use-viewport-policy";
 
 const MEMORY_PANEL_AUTO_HIDE_MS = 8_000;
@@ -325,14 +324,7 @@ export const LoadingShell = React.memo(function LoadingShell({
     fallbackPosterUrl: state.posterUrl,
   });
   const artwork = state.titleDetail?.artwork?.backdrop ?? posterUrl;
-  const posterRows = Math.min(14, stageRows - 9);
-  const { poster } = usePosterPreview(posterUrl, {
-    rows: posterRows,
-    cols: Math.round((posterRows * 4) / 3),
-    enabled: isPlaying && onScreen && !backdrop && posterRows >= 6 && Boolean(posterUrl),
-    variant: "preview",
-    placementSlot: "playing-rail",
-  });
+  const picture = (state.autoNext ? state.nextEpisodeThumbUrl : undefined) ?? artwork;
 
   const waitPresentation = getProviderResolveWaitPresentation({
     elapsedSeconds: elapsed,
@@ -433,21 +425,27 @@ export const LoadingShell = React.memo(function LoadingShell({
         onToggleMemory={() => setMemoryPanelVisible((visible) => !visible)}
       />
       <StageBackdrop
-        url={(state.autoNext ? state.nextEpisodeThumbUrl : undefined) ?? artwork}
+        url={picture}
         look={state.autoNext ? "after" : isPlaying ? "title" : "heavy"}
         columns={columns}
         rows={rows}
         active={onScreen}
       />
       {state.autoNext ? (
-        <StageNext notice={state.autoNext} title={state.title} width={width} rows={stageRows} />
+        <StageNext
+          notice={state.autoNext}
+          title={state.title}
+          width={width}
+          rows={stageRows}
+          art={onScreen && !backdrop ? picture : undefined}
+        />
       ) : isPlaying ? (
         <StagePlaying
           state={state}
           width={width}
           rows={stageRows}
           favorite={isFavorite?.() ?? false}
-          poster={poster}
+          art={onScreen && !backdrop ? picture : undefined}
           trouble={playbackTroubleActive ? (loadingIssue ?? "The stream stopped") : null}
           canSkip={
             Boolean(onSkipSegment) &&
