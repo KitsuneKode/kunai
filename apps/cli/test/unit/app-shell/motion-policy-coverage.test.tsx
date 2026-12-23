@@ -73,7 +73,7 @@ const NON_ANIMATION_INTERVAL_FILES: ReadonlyMap<string, string> = new Map([
   ],
   ["apps/cli/src/app-shell/browse-shell.tsx", "action-feedback and search debounce timers"],
   [
-    "apps/cli/src/app-shell/stage/stage-backdrop.tsx",
+    "apps/cli/src/app-shell/stage/picture-handover.ts",
     "one-shot handover before an unclaimed picture is dropped",
   ],
   [

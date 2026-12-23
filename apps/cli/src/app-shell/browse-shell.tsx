@@ -196,6 +196,9 @@ type DetailsTarget<T> = {
   readonly action: number;
 };
 
+// SAFETY: a home card is a catalog title; Browse only ever holds SearchResult rows beside it.
+const cardOption = <T,>(card: HomeCard) => homeCardOption(card) as BrowseShellOption<T> | undefined;
+
 export function BrowseShell<T>({
   mode,
   provider,
@@ -979,11 +982,7 @@ export function BrowseShell<T>({
   const opening = onHome && shelves.length === 0 && idleContextStatus !== "loading";
   const openArtwork = useOpenArtwork(mode, { wanted: opening && !offlineMode.active });
   const homeCard = onHome ? shelves[homeAt.shelf]?.cards[homeAt.card] : undefined;
-  const homeOption = useMemo(
-    // SAFETY: a home card is a catalog title; Browse only ever holds SearchResult rows beside it.
-    () => (homeCard ? (homeCardOption(homeCard) as BrowseShellOption<T> | undefined) : undefined),
-    [homeCard],
-  );
+  const homeOption = useMemo(() => homeCard && cardOption<T>(homeCard), [homeCard]);
 
   /** The title a command or a chord acts on right now. */
   const focusOption = details
@@ -2187,10 +2186,7 @@ export function BrowseShell<T>({
         active={pointerActive}
         onSelect={setHomePosition}
         onRun={runHomeCard}
-        // SAFETY: a home card's option carries a SearchResult, which T is on every lane.
-        onOpen={(card) =>
-          openDetails(homeCardOption(card) as BrowseShellOption<T> | undefined, card)
-        }
+        onOpen={(card) => openDetails(cardOption<T>(card), card)}
       />
       {opening ? <CompanionHost moment={emptyMoment("empty")} rows={4} /> : null}
       {showIdleLoadingHint ? <Text color={palette.muted}>Loading your titles…</Text> : null}

@@ -163,10 +163,12 @@ test("the countdown starts on Enter and stops on Esc, by key or by click", async
     page.stdin.enqueue("\r");
     await act(async () => {});
     page.stdin.enqueue("\u001b");
+    // sleep-allow: Ink holds a lone ESC briefly; no clock seam
     await escapeRead();
     page.click("stage:button:Play now");
     await act(async () => {});
     page.click("stage:key:Esc");
+    // sleep-allow: Ink holds a lone ESC briefly; no clock seam
     await escapeRead();
     expect(did).toEqual(["start", "stop", "start", "stop"]);
   } finally {
