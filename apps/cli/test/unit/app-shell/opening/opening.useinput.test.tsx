@@ -55,7 +55,7 @@ describe("the opening", () => {
     await it.press(ENTER);
     expect(it.frame()).toContain("What do you watch?");
     await it.press(DOWN, ENTER);
-    expect(it.frame()).toContain("Pick your colours");
+    expect(it.frame()).toContain("Pick your colors");
     await it.press(DOWN);
     const picked = getDesignThemeName();
     expect(picked).not.toBe(DEFAULT_THEME_NAME);
@@ -95,7 +95,7 @@ describe("the opening", () => {
       { columns: 200, rows: 60 },
     ]) {
       using it = await open(size);
-      for (const step of ["Type a title", "What do you watch?", "Pick your colours"]) {
+      for (const step of ["Type a title", "What do you watch?", "Pick your colors"]) {
         expect(it.frame(), `${size.columns}x${size.rows}`).toContain(step);
         expect(it.frame(), `${step} at ${size.columns}x${size.rows}`).toContain("Esc skip");
         await it.press(ENTER);

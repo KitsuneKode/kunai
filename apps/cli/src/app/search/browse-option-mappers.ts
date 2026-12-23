@@ -114,7 +114,7 @@ function buildHistoryBadge(entry: HistoryProgress | null | undefined): string | 
     return ep ? `Watched ${ep}` : "Watched";
   }
   const ts = entry.positionSeconds > 10 ? formatTimestamp(entry.positionSeconds) : null;
-  if (ep) return ts ? `Stopped in ${ep} at ${ts}` : `Started ${ep}`;
+  if (ep) return ts ? `stopped in ${ep} at ${ts}` : `started ${ep}`;
   return ts ? `Stopped at ${ts}` : "Started";
 }
 

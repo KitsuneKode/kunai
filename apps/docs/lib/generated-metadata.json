@@ -405,7 +405,7 @@
       "id": "notifications",
       "label": "Notifications",
       "aliases": ["notifications", "inbox", "alerts"],
-      "description": "New episodes, updates and unfinished queues"
+      "description": "New episodes and updates"
     },
     {
       "id": "toggle-mode",
@@ -525,7 +525,7 @@
       "id": "welcome",
       "label": "Watch the Intro",
       "aliases": ["welcome", "intro", "opening", "onboarding"],
-      "description": "Watch it again, and pick your colours"
+      "description": "Watch it again, and pick your colors"
     },
     {
       "id": "toggle-autoplay",
@@ -791,8 +791,8 @@
     {
       "id": "playlist-add",
       "label": "Add to Up Next",
-      "aliases": ["playlist-add", "pl-add", "add-to-up-next", "queue-add", "add-to-queue"],
-      "description": "Play this after what is on now"
+      "aliases": ["add-to-up-next", "playlist-add", "pl-add", "queue-add", "add-to-queue"],
+      "description": "Play this title after the ones already there"
     },
     {
       "id": "queue-season",
@@ -1170,7 +1170,7 @@
     {
       "id": "command-palette",
       "scope": "global",
-      "group": "Global",
+      "group": "Everywhere",
       "keys": "/",
       "label": "Open the list of commands",
       "tier": "core",
@@ -1179,7 +1179,7 @@
     {
       "id": "help",
       "scope": "global",
-      "group": "Global",
+      "group": "Everywhere",
       "keys": "?",
       "label": "Show this help",
       "tier": "core",
@@ -1188,7 +1188,7 @@
     {
       "id": "back",
       "scope": "global",
-      "group": "Global",
+      "group": "Everywhere",
       "keys": "Esc",
       "label": "Go back, or clear what you typed",
       "tier": "core",
@@ -1251,7 +1251,7 @@
     {
       "id": "quit",
       "scope": "global",
-      "group": "Global",
+      "group": "Everywhere",
       "keys": "Ctrl+C",
       "label": "Quit",
       "tier": "core",
@@ -1316,7 +1316,7 @@
       "scope": "browse",
       "group": "While browsing",
       "keys": "Ctrl+F",
-      "label": "Narrow loaded results",
+      "label": "Filter these results",
       "tier": "surface",
       "order": 270
     },

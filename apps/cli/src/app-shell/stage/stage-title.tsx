@@ -23,9 +23,9 @@ import { useStageState } from "./stage-store";
 const OVERLAY_ID = "stage-title";
 
 /** The title that has the large glyphs now. A page left under another gives them up. */
-let holder: object | null = null;
+let holder: symbol | null = null;
 
-function release(who: object): void {
+function release(who: symbol): void {
   if (holder !== who) return;
   holder = null;
   sixelOverlayManager.unregister(OVERLAY_ID);
@@ -83,7 +83,7 @@ export function StageTitle({
   const scale = titleScale(text, width, size);
   const { picture } = useStageState();
   const covered = useRootContentSuspended();
-  const self = useRef({}).current;
+  const self = useRef(Symbol(OVERLAY_ID)).current;
   // One row is written too. Ink does not repaint a row it believes unchanged, so
   // a title that shrinks in place would vanish with the large glyphs it replaces.
   const sequence =

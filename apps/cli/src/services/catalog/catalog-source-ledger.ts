@@ -106,7 +106,8 @@ export function describeCatalogAnswers(
   const parts = ordered.map((answer) => {
     const lane = answer.lane === "anime" ? "anime " : "";
     const why = answer.fallback && answer.reason ? ` (${answer.reason})` : "";
-    return `${lane}${CAPABILITY_LABELS[answer.capability]}: ${answer.sourceName}${why}, ${formatAge(now - answer.at)}`;
+    const what = `${lane}${CAPABILITY_LABELS[answer.capability]}`;
+    return `${what.charAt(0).toUpperCase()}${what.slice(1)}: ${answer.sourceName}${why}, ${formatAge(now - answer.at)}`;
   });
   return { detail: parts.join(". "), degraded: ordered.some((answer) => answer.fallback) };
 }

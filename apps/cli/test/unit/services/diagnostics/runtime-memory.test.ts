@@ -23,7 +23,7 @@ describe("runtime memory trend", () => {
   test("waits for more than one sample before claiming a trend", () => {
     expect(summarizeRuntimeMemoryTrend([sample(1000, 256)])).toEqual({
       label: "Memory trend",
-      detail: "collecting trend, 1 sample",
+      detail: "Needs a few minutes to tell",
       tone: "neutral",
     });
   });
@@ -31,7 +31,7 @@ describe("runtime memory trend", () => {
   test("keeps small movement calm across the sampled window", () => {
     expect(summarizeRuntimeMemoryTrend([sample(1000, 256), sample(31_000, 264)])).toEqual({
       label: "Memory trend",
-      detail: "stable, +8.0 MiB over 30s",
+      detail: "Steady, +8 MB in 30s",
       tone: "success",
     });
   });
@@ -39,7 +39,7 @@ describe("runtime memory trend", () => {
   test("warns when memory grows quickly across recent samples", () => {
     expect(summarizeRuntimeMemoryTrend([sample(1000, 256), sample(31_000, 420, 190)])).toEqual({
       label: "Memory trend",
-      detail: "growing, +164.0 MiB over 30s, heap +110.0 MiB",
+      detail: "Growing, +164 MB in 30s",
       tone: "warning",
     });
   });

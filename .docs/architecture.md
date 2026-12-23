@@ -214,7 +214,7 @@ the URL is blocked, sources are walked, a 4K rung steps down, then one provider
 hop, and every attempt starts at `recoveryStartIntent`. That is the reached
 position without a prompt, or the attempt's own intended start when the failed
 source never reached it. A mid-stream notice keeps that position (`preservedSeconds`)
-and uses tone `warn` while another named provider or source remains. Publishing that notice sets `failoverAwaitingPlayback`. The notice stays through the publish, including when status is already `playing`, and the next `SET_PLAYBACK_STATUS` of `playing` clears it. A startup notice with no destination (`toLabel` null, error tone) does not set the flag: it stays until the user acts or playback leaves (`idle` or `finished`). A provider hop the user asks for (⇧F) still offers the
+and uses tone `warn` while another named provider or source remains. Publishing that notice sets `failoverAwaitingPlayback`. The notice stays through the publish, including when status is already `playing`, and the next `SET_PLAYBACK_STATUS` of `playing` clears it. A startup notice with no destination (`toLabel` null, error tone) does not set the flag: it stays until the user acts or playback leaves (`idle` or `finished`). A provider hop the user asks for (Shift+F) still offers the
 position as a prompt, since another provider's cut can differ. `recoveryMode:
 "manual"` never hops providers automatically.
 

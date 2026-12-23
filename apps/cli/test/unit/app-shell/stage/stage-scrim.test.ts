@@ -60,6 +60,16 @@ describe("stage artwork shade", () => {
     expect(at(95, 12)).toBeGreaterThan(180);
   });
 
+  test("a pale picture has no bright band between the tabs and the words below", () => {
+    const at = shade({ look: "results" });
+    const down = Array.from({ length: 50 }, (_, y) => at(95, y));
+    expect(Math.max(...down)).toBeLessThan(150);
+    // Dark artwork is left as it is: the hold only reaches what would glare.
+    const dark = white(200, 100);
+    dark.rgba.forEach((_, i) => i % 4 !== 3 && (dark.rgba[i] = 70));
+    expect(shade({ look: "results", image: dark })(95, 14)).toBeGreaterThan(55);
+  });
+
   test("a hard edge is blended, so drawn lines do not turn into stairs", () => {
     // Three black columns, then a white one: the edge lands where nothing is shaded.
     const rgba = new Uint8Array(4 * 2 * 4).fill(255);

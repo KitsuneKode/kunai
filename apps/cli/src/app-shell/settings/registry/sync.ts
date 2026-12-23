@@ -23,35 +23,26 @@ function connectionSummary(connection: ConnectionState): ConnectionSummary {
   switch (connection.state) {
     case "connected":
       return {
-        detail: connection.username ? `connected as @${connection.username}` : "connected",
+        detail: connection.username ? `Connected as @${connection.username}` : "Connected",
         tone: "success",
       };
     case "needs-reauth":
       return {
-        detail: "sign-in ran out. Changes wait until you connect again",
+        detail: "Sign-in ran out. Changes wait until you connect again",
         tone: "warning",
       };
     case "unavailable":
       return { detail: "Sync unavailable", tone: "warning" };
     case "disconnected":
-      return { detail: "not connected", tone: "info" };
+      return { detail: "Not connected", tone: "info" };
   }
-}
-
-/** What each tracker actually writes, phrased from its declared capabilities. */
-function capabilitySummary(adapter: SyncAdapter): string {
-  const parts: string[] = [];
-  if (adapter.capabilities.episodeProgress) parts.push("episode progress");
-  if (adapter.capabilities.watchlistMembership) parts.push("watchlist");
-  if (adapter.capabilities.favoriteMembership) parts.push("favorites");
-  return parts.length > 0 ? parts.join(", ") : "nothing yet";
 }
 
 function unavailableDetail(ctx: SettingsRegistryContext, tracker: TrackerId): string | null {
   const availability = ctx.sync.authAvailability[tracker];
   if (availability.available) return null;
   if (tracker === "tmdb") return TMDB_CONNECT_HINT;
-  return `unavailable: ${availability.reason}`;
+  return `Not available: ${availability.reason}`;
 }
 
 const PAUSE_CHOICES = [
@@ -73,7 +64,7 @@ function trackerRows(ctx: SettingsRegistryContext, adapter: SyncAdapter): Settin
       kind: "status",
       id: `sync:${tracker}:status`,
       label: adapter.displayName,
-      detail: unavailable ?? `${summary.detail}. Can receive ${capabilitySummary(adapter)}`,
+      detail: unavailable ?? summary.detail,
       tone: unavailable ? "warning" : summary.tone,
     },
     {
@@ -183,8 +174,8 @@ export function syncSettingsRows(ctx: SettingsRegistryContext): SettingRowDef[] 
   const overallDetail =
     describePauseState(pause) ??
     (status.needsReauth > 0
-      ? "sign in again to carry on"
-      : (stuck ?? (status.connected === 0 ? "nothing connected" : (backlog ?? "up to date"))));
+      ? "Sign in again to carry on"
+      : (stuck ?? (status.connected === 0 ? "Nothing connected" : (backlog ?? "Up to date"))));
 
   return [
     {
@@ -219,7 +210,7 @@ export function syncSettingsRows(ctx: SettingsRegistryContext): SettingRowDef[] 
       label: "Pause sync",
       detail: "Changes wait and are sent when you resume",
       summarize: (config) =>
-        describePauseState(resolvePauseState(config.sync.pausedUntil)) ?? "off",
+        describePauseState(resolvePauseState(config.sync.pausedUntil)) ?? "Off",
       buildChoices: () => [...PAUSE_CHOICES],
       onPick: (config, value) => ({
         ...config,

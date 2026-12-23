@@ -1,7 +1,7 @@
 import { useInput } from "ink";
 import { useMemo, useState, type ReactNode } from "react";
 
-import { GUIDE_SURFACE_TAGS, type GuideRow, type GuideSectionRows } from "./guide-model";
+import { type GuideRow, type GuideSectionRows } from "./guide-model";
 import { MouseTarget } from "./mouse/MouseRegions";
 import { useRowTap } from "./mouse/row-tap";
 import { measureColumns } from "./shell-text";
@@ -120,7 +120,7 @@ export function GuideShell({
               width={width}
               label={line.row.invocation}
               detail={line.row.description}
-              end={GUIDE_SURFACE_TAGS[line.row.surface]}
+              end={line.row.tag}
               endColor={palette.muted}
               labelColumns={labelColumns}
               quiet={!line.row.enabled}

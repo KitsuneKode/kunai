@@ -319,12 +319,12 @@ See [Customization](/docs/users/customization).
 
 Kunai uses three distinct user-facing actions. They are not interchangeable.
 
-| Action                | Keys / command    | What happens                                                                                               |
-| --------------------- | ----------------- | ---------------------------------------------------------------------------------------------------------- |
-| **Recover**           | `r`, `/recover`   | Refresh current playback intent on the **active** provider: new resolve, cache revalidation, or mpv reload |
-| **Retry** (automatic) | none              | Provider-local cycling through sources/variants before global fallback; shown in diagnostics timeline      |
-| **Fallback provider** | `⇧F`, `/fallback` | Stop active provider; global engine picks **next compatible provider**                                     |
-| **Recompute**         | `/recompute`      | Bypass stream cache and provider health memory for current episode                                         |
+| Action                | Keys / command         | What happens                                                                                               |
+| --------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------- |
+| **Recover**           | `r`, `/recover`        | Refresh current playback intent on the **active** provider: new resolve, cache revalidation, or mpv reload |
+| **Retry** (automatic) | none                   | Provider-local cycling through sources/variants before global fallback; shown in diagnostics timeline      |
+| **Fallback provider** | `Shift+F`, `/fallback` | Stop active provider; global engine picks **next compatible provider**                                     |
+| **Recompute**         | `/recompute`           | Bypass stream cache and provider health memory for current episode                                         |
 
 <Callout type="idea" title="Recover before fallback">
   When a stream dies mid-playback, try recover first. Fallback switches providers and may change

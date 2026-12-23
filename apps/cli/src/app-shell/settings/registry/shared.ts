@@ -58,14 +58,14 @@ export const PRE_PLAY_CONFIRM_SETTINGS_OPTIONS: readonly EnumOption[] = [
 const HDR_MODE_META = {
   auto: {
     label: "Auto",
-    detail: "Let mpv decide. It shows HDR as normal colour unless mpv.conf says otherwise",
+    detail: "Let mpv decide. It shows HDR as normal color unless mpv.conf says otherwise",
   },
   passthrough: {
     label: "Show HDR",
     detail: "For HDR screens. Needs mpv with gpu-next",
   },
   "tone-map": {
-    label: "Turn HDR into normal colour",
+    label: "Turn HDR into normal color",
     detail: "For screens without HDR. Overrides mpv.conf",
   },
   "sdr-only": {

@@ -3,7 +3,6 @@ import {
   type ContinueHistoryRelease,
   type ContinueHistoryReconciliationDecision,
 } from "@/domain/continuation/history-reconciliation";
-import { projectWatchProgress } from "@/domain/continuation/watch-progress";
 import { seasonEpisodeCode } from "@/domain/media/spoken-episode";
 import type { SearchResult } from "@/domain/types";
 import type {

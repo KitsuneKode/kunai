@@ -101,13 +101,10 @@ export function TrackerConnectShell({
   });
 
   const failed = phase.kind === "failed";
-  const next = failed
-    ? "Nothing changed. You can try again now or later."
-    : "Say yes in the browser and come back here.";
   return (
     <StageScreen
       title={failed ? `${trackerName} did not connect` : `Connect ${trackerName}`}
-      lines={(width) => noteLines(phase.message, Math.min(width, 72)).length + 3}
+      lines={(width) => noteLines(phase.message, Math.min(width, 72)).length + (failed ? 3 : 1)}
       keys={[
         ...(failed ? [{ key: "R", label: "try again", press: "r" }] : []),
         { key: "Esc", label: failed ? "back" : "stop", press: PRESS.escape },
@@ -120,9 +117,11 @@ export function TrackerConnectShell({
               {line}
             </Text>
           ))}
-          <Box marginTop={1}>
-            <Text color={palette.textDim}>{next}</Text>
-          </Box>
+          {failed ? (
+            <Box marginTop={1}>
+              <Text color={palette.textDim}>Nothing changed.</Text>
+            </Box>
+          ) : null}
         </>
       )}
     </StageScreen>

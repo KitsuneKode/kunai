@@ -214,7 +214,7 @@ export function buildDiagnosticsPanelLines({
   if (stremioAddonsEnabled !== undefined) {
     supplemental.push({
       label: "Experimental: Stremio addons",
-      detail: stremioAddonsEnabled ? "on" : "off",
+      detail: stremioAddonsEnabled ? "On" : "Off",
       tone: stremioAddonsEnabled ? "info" : "neutral",
     });
   }
@@ -480,7 +480,7 @@ export function buildProviderMemoryPanelLines(input: {
     const badge = formatProviderHealthBadge(effective ?? undefined);
     lines.push({
       label: provider.name,
-      detail: badge ?? "No failures",
+      detail: badge ? badge.charAt(0).toUpperCase() + badge.slice(1) : "No failures",
       tone:
         effective?.effectiveStatus === "down"
           ? "error"

@@ -360,7 +360,6 @@ export function StatsShell({
     return (
       <HelpShell
         sections={helpSectionsForScope("stats")}
-        scopeLabel="In stats"
         commandMode={false}
         hasCommands={false}
         onClose={() => setShowKeys(false)}

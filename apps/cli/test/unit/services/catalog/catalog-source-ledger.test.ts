@@ -70,7 +70,7 @@ describe("catalog source ledger", () => {
     expect(line).toEqual({
       degraded: true,
       detail:
-        "episodes: saved TMDB copy (TMDB unreachable), 5m ago. anime trending: AniList, 4m ago",
+        "Episodes: saved TMDB copy (TMDB unreachable), 5m ago. Anime trending: AniList, 4m ago",
     });
     expect(describeCatalogAnswers([], 0)).toBeNull();
   });
@@ -98,6 +98,6 @@ describe("catalog source ledger", () => {
     });
     const line = lines.find((entry) => entry.label === "Search and details");
     expect(line?.tone).toBe("warning");
-    expect(line?.detail).toContain("search: Wikidata (TMDB unreachable)");
+    expect(line?.detail).toContain("Search: Wikidata (TMDB unreachable)");
   });
 });

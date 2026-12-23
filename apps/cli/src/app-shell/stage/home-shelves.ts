@@ -85,12 +85,17 @@ function continueCards(context: BrowseIdleContext): HomeCard[] {
   }
   const offline = offlineCard(context);
   if (offline && offline.titleId !== watching?.titleId) cards.push(offline);
-  if (queued?.titleId) {
+  const started = new Set([
+    watching?.titleId,
+    ...(context.shelves?.unfinished ?? []).map((title) => title.entry.titleId),
+  ]);
+  // One card a title: where someone stopped says more than its place in the queue.
+  if (queued?.titleId && !started.has(queued.titleId)) {
     cards.push({
       id: "queue",
       title: sanitizeTerminalText(queued.title),
       line: spokenEpisode(queued.ep),
-      note: "Next in queue",
+      note: "In Up Next",
       titleId: queued.titleId,
       titleType: queued.mediaKind === "movie" ? "movie" : "series",
       verb: "Play",
@@ -98,6 +103,7 @@ function continueCards(context: BrowseIdleContext): HomeCard[] {
     });
   }
   for (const title of context.shelves?.unfinished ?? []) {
+    if (cards.some((card) => card.titleId === title.entry.titleId)) continue;
     cards.push(titleCard("unfinished", title, "Resume"));
   }
   return cards;

@@ -137,7 +137,7 @@ describe("diagnostics-panel-lines", () => {
 
     const downloads = lines.find((line) => line.label === "Downloads");
     expect(downloads?.detail).toContain("1 download failed");
-    expect(downloads?.detail).toMatch(/retry/i);
+    expect(downloads?.detail).toContain("Try again from /downloads");
   });
 
   test("developer evidence includes correlation and timeline", () => {

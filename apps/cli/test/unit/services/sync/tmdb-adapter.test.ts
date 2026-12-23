@@ -313,12 +313,22 @@ describe("TmdbAdapter.connect reachability", () => {
     await adapter.refreshIdentity();
     expect(await adapter.connect(signal())).toMatchObject({
       ok: false,
-      error: expect.stringContaining("KUNAI_TMDB_API_KEY"),
+      error: expect.stringContaining("Add your TMDB key in Settings"),
     });
     expect(calls).toEqual([]);
     const restored = new TmdbAdapter(connectedTokenStore, "test-key", fetchImpl);
     await restored.init();
     expect(restored.isConnected()).toBe(true);
+  });
+
+  test("a key typed into Settings later wakes the saved session", async () => {
+    const { fetchImpl } = recordingFetch();
+    let key = "";
+    const adapter = new TmdbAdapter(connectedTokenStore, () => key, fetchImpl);
+    await adapter.init();
+    expect(adapter.isConnected()).toBe(false);
+    key = "typed-later";
+    expect(adapter.isConnected()).toBe(true);
   });
 
   test("a dormant session can be removed locally without contacting TMDB", async () => {

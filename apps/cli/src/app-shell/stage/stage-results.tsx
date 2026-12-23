@@ -105,7 +105,8 @@ function ResultLine({
   const end = [favorite ? (plain ? "favorite" : "♥") : "", row.year ?? ""]
     .filter(Boolean)
     .join(" ");
-  const endWidth = end ? measureColumns(end) + 2 : 0;
+  // Two columns before it, and one after, so it does not touch the edge of the highlight.
+  const endWidth = end ? measureColumns(end) + 3 : 0;
   const nameWidth = Math.max(8, width - 2 - endWidth);
   const title = truncateLine(row.title, nameWidth);
   const spare = nameWidth - measureColumns(title) - 2;
@@ -124,7 +125,7 @@ function ResultLine({
           </Text>
           {original ? `  ${original}` : ""}
           {" ".repeat(Math.max(0, pad))}
-          {end ? `  ${end}` : ""}
+          {end ? `  ${end} ` : ""}
         </Text>
       </Box>
       <Box width={width} backgroundColor={ground}>

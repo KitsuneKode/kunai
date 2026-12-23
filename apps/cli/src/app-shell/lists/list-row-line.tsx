@@ -43,7 +43,8 @@ export function ListRowLine({
   const mark = selected ? (plain ? "> " : "▌ ") : "  ";
   const title = sanitizeTerminalText(row.title);
   const part = row.part ? `  ${row.part}` : "";
-  const end = row.end ? `  ${row.end}` : "";
+  // One column after it, so it does not touch the edge of the highlight.
+  const end = row.end ? `  ${row.end} ` : "";
   const room = Math.max(4, width - 2 - measureColumns(part) - measureColumns(end));
   const name = truncateLine(title, room);
   const pad = " ".repeat(Math.max(0, room - measureColumns(name)));
@@ -55,7 +56,7 @@ export function ListRowLine({
       .join(", "),
   );
   const kind = row.kind?.label ?? "";
-  const factsRoom = width - 2 - (bar ? BAR_COLUMNS + 2 : 0);
+  const factsRoom = width - 2 - (bar ? BAR_COLUMNS + 3 : 0);
   const kindWidth = kind ? measureColumns(kind) + 2 : 0;
   const shownFacts = facts ? truncateLine(facts, Math.max(4, factsRoom - kindWidth)) : "";
   const factsPad = bar
@@ -87,6 +88,7 @@ export function ListRowLine({
           {factsPad}
           {bar ? "  " : ""}
           {bar ? <Bar share={share} /> : null}
+          {bar ? " " : ""}
         </Text>
       </Box>
     </>

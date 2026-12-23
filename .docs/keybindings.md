@@ -99,7 +99,7 @@ blocks provider changes, it opens the filtered palette with the existing disable
 reason instead. A failure offers `r` Recover only when a recovery handler exists.
 Cancel uses the cancellable-resolve route; Stop uses the active-player route.
 
-Every other footer chip that names one key (`r`, `enter`, `esc`, `⇧F`,
+Every other footer chip that names one key (`r`, `enter`, `esc`, `Shift+F`,
 `ctrl+a`) presses that key when clicked: `Footer` injects the keystroke through
 `MouseSplitStdin.inject`, so it reaches the same `useInput` handlers a typed key
 does and a click cannot disagree with the keyboard. Chips whose label reads as
@@ -260,34 +260,34 @@ Calendar, history, Up Next, playlists, saved, downloads and notifications share
 one set. Letters always type, so no action is a letter and a title starting with
 any letter can be found at once.
 
-| Key             | Action                                                    |
-| --------------- | --------------------------------------------------------- |
-| Letters         | Find a title in the list                                  |
-| `↑` / `↓`       | Choose                                                    |
-| `Enter`         | The first thing the row offers: play, resume, open, retry |
-| `→` / `Space`   | Everything else it offers. `←` or `Esc` goes back         |
-| `Tab` / `⇧Tab`  | Next / previous tab                                       |
-| `⇧↑` / `⇧↓`     | Move it, in Up Next and playlists                         |
-| `Del`           | Remove it. Deleting a file asks once                      |
-| `Ctrl+Z`        | Undo                                                      |
-| `PgUp` / `PgDn` | A page; `Home` / `End` for the ends                       |
-| `Esc`           | Clear what was typed, then close                          |
+| Key                   | Action                                                    |
+| --------------------- | --------------------------------------------------------- |
+| Letters               | Find a title in the list                                  |
+| `↑` / `↓`             | Choose                                                    |
+| `Enter`               | The first thing the row offers: play, resume, open, retry |
+| `→` / `Space`         | Everything else it offers. `←` or `Esc` goes back         |
+| `Tab` / `Shift+Tab`   | Next / previous tab                                       |
+| `Shift+↑` / `Shift+↓` | Move it, in Up Next and playlists                         |
+| `Del`                 | Remove it. Deleting a file asks once                      |
+| `Ctrl+Z`              | Undo                                                      |
+| `PgUp` / `PgDn`       | A page; `Home` / `End` for the ends                       |
+| `Esc`                 | Clear what was typed, then close                          |
 
 What `Enter` will do is always written out as the first action beside the row,
-and `⇧↑`/`⇧↓` rest while something is typed, because a filtered list has no
+and `Shift+↑`/`Shift+↓` rest while something is typed, because a filtered list has no
 order of its own.
 
 ## Stats
 
-| Key            | Action                                                                    |
-| -------------- | ------------------------------------------------------------------------- |
-| `Tab` / `⇧Tab` | Next / previous stats tab (Overview · Titles · Insights)                  |
-| `r` / `⇧R`     | Cycle range forward / back (All time · Last 7d · Last 30d)                |
-| `←` / `→`      | Cycle media type forward / back (All · Anime · Series · Movies · YouTube) |
-| `1`–`3`        | Jump straight to a range                                                  |
-| `s`            | Copy a shareable summary                                                  |
-| `e`            | Export stats to a file                                                    |
-| `q`            | Back                                                                      |
+| Key                 | Action                                                                    |
+| ------------------- | ------------------------------------------------------------------------- |
+| `Tab` / `Shift+Tab` | Next / previous stats tab (Overview · Titles · Insights)                  |
+| `r` / `Shift+R`     | Cycle range forward / back (All time · Last 7d · Last 30d)                |
+| `←` / `→`           | Cycle media type forward / back (All · Anime · Series · Movies · YouTube) |
+| `1`–`3`             | Jump straight to a range                                                  |
+| `s`                 | Copy a shareable summary                                                  |
+| `e`                 | Export stats to a file                                                    |
+| `q`                 | Back                                                                      |
 
 ## Outside The Ink Shell
 
@@ -311,6 +311,6 @@ The `player` scope is the mpv window's key map too. `kunai-bridge.lua` binds
 each help key to the same action — directly where it has a verb (`n`, `p`,
 `b`, `k`, `o`, Ctrl+R, Alt+R), otherwise by sending `key:<binding id>`, which
 the playback shell resolves through `resolvePlayerKeyRequest` exactly as a
-terminal keypress. mpv-only keys (`c`, `⇧A`, `Ctrl+⇧S`) are help-only entries
+terminal keypress. mpv-only keys (`c`, `Shift+A`, `Ctrl+Shift+S`) are help-only entries
 in `mpv-window-keys.ts`. `mpv-bridge-keys.test.ts` fails if the two disagree
 or if the bridge takes mpv's `v` again.

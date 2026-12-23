@@ -42,7 +42,7 @@ export const THEMES = {
   "sumi-sakura": {
     name: "sumi-sakura",
     label: "Sumi Sakura",
-    detail: "Near black with a little pink. The colours of the Kunai website",
+    detail: "Near black with a little pink. The colors of the Kunai website",
     appearance: "dark",
     contrast: "standard",
     palette: sumiSakuraPalette,

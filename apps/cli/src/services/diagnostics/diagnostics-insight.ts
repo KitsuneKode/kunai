@@ -179,9 +179,9 @@ export function formatRecommendedActionLabel(action: RecommendedAction): string 
     case "refresh-source":
       return "Reload the stream";
     case "retry":
-      return "Retry";
+      return "Try again";
     case "retry-download":
-      return "Retry download";
+      return "Try again from /downloads";
     case "check-dependency":
       return "Check this computer";
     case "open-settings":
@@ -746,7 +746,7 @@ function resolveProviderReason(
 }
 
 function resolveDiscordReason(presenceSnapshot: PresenceSnapshot | null | undefined): string {
-  if (!presenceSnapshot) return "Off";
+  if (!presenceSnapshot || presenceSnapshot.status === "disabled") return "Off";
   return presenceStatusDetail(presenceSnapshot.status, presenceSnapshot.detail, ", ");
 }
 

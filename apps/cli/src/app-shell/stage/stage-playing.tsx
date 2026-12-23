@@ -123,7 +123,10 @@ export function StagePlaying({
       ? "Buffering"
       : state.videoMeta?.liveStatus === "live"
         ? "Live"
-        : "Playing";
+        : state.currentPosition === undefined &&
+            state.playerCapabilities?.observation !== "detached"
+          ? "Starting"
+          : "Playing";
   const shareLabel = onShare ? "Share" : "";
   const statusWidth = measureColumns(status) + (shareLabel ? shareLabel.length + 3 : 0);
   const limit = playerLimit(state);

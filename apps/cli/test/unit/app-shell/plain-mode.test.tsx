@@ -424,6 +424,7 @@ describe("plain / screen-reader rendering across every shell surface", () => {
                 invocation: "/settings",
                 description: "Open preferences",
                 surface: "run",
+                tag: "",
                 enabled: true,
                 note: undefined,
                 reason: undefined,
@@ -478,7 +479,6 @@ describe("plain / screen-reader rendering across every shell surface", () => {
             items: [{ keys: "space", label: "Pause" }],
           },
         ]}
-        scopeLabel="playing"
         commandMode={false}
         onClose={() => {}}
       />,
@@ -738,7 +738,6 @@ describe("plain mode glyph guard", () => {
                 ],
               },
             ]}
-            scopeLabel="playing"
             commandMode={false}
             onClose={() => {}}
           />

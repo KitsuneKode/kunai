@@ -28,7 +28,7 @@ deliberately reduced public reference generated from the keybinding registry.
   `→` shuffles it, opens it to change, renames, saves it to a file or deletes it.
 - `/up-next` opens what plays next. A queue from the last two weeks is still there
   when you come back.
-- `/playlist-add` adds the selected or active title to the queue.
+- `/add-to-up-next` puts the selected or active title in Up Next.
 - `/queue-season` queues the rest of the current season after the selected episode.
 - `/image` toggles the image and details companion pane when the terminal supports it.
 - `/library` opens what you downloaded. It plays without a connection.
@@ -109,16 +109,16 @@ never deletes a file or clears the queue: that takes the row's menu and a yes.
 The calendar, history, Up Next, playlists, saved titles, downloads and
 notifications share one set of keys:
 
-| Key            | Action                                 |
-| -------------- | -------------------------------------- |
-| Letters        | Find a title in the list               |
-| `Enter`        | Play, resume or open                   |
-| `→` or `Space` | Everything else you can do with it     |
-| `Tab` / `⇧Tab` | Next / previous tab                    |
-| `⇧↑` / `⇧↓`    | Move it, in Up Next and playlists      |
-| `Del`          | Remove it (deleting a file asks first) |
-| `Ctrl+Z`       | Undo                                   |
-| `Esc`          | Clear what you typed, then close       |
+| Key                   | Action                                 |
+| --------------------- | -------------------------------------- |
+| Letters               | Find a title in the list               |
+| `Enter`               | Play, resume or open                   |
+| `→` or `Space`        | Everything else you can do with it     |
+| `Tab` / `Shift+Tab`   | Next / previous tab                    |
+| `Shift+↑` / `Shift+↓` | Move it, in Up Next and playlists      |
+| `Del`                 | Remove it (deleting a file asks first) |
+| `Ctrl+Z`              | Undo                                   |
+| `Esc`                 | Clear what you typed, then close       |
 
 What you started keeps going, then Up Next. A series plays to its end before the
 queue takes over, and Up Next shows it standing in its place. Drag a title above
@@ -148,7 +148,7 @@ you run `bun run --cwd apps/docs generate`.
 Locked chords worth calling out:
 
 - `Tab` cycles browse catalog mode (series / anime / YouTube).
-- Provider fallback during playback is `⇧F` (`Shift+F`). Bare `f` is not bound.
+- Provider fallback during playback is `Shift+F`. Bare `f` is not bound.
 - During playback, live `m` opens the title control menu. The memory panel is
   `/memory`, not a competing bare-key binding.
 

@@ -439,7 +439,7 @@ export const COMMANDS: readonly AppCommand[] = [
     id: "notifications",
     label: "Notifications",
     aliases: ["notifications", "inbox", "alerts"],
-    description: "New episodes, updates and unfinished queues",
+    description: "New episodes and updates",
   },
   {
     id: "toggle-mode",
@@ -560,7 +560,7 @@ export const COMMANDS: readonly AppCommand[] = [
     id: "welcome",
     label: "Watch the Intro",
     aliases: ["welcome", "intro", "opening", "onboarding"],
-    description: "Watch it again, and pick your colours",
+    description: "Watch it again, and pick your colors",
   },
   {
     id: "toggle-autoplay",
@@ -826,8 +826,8 @@ export const COMMANDS: readonly AppCommand[] = [
   {
     id: "playlist-add",
     label: "Add to Up Next",
-    aliases: ["playlist-add", "pl-add", "add-to-up-next", "queue-add", "add-to-queue"],
-    description: "Play this after what is on now",
+    aliases: ["add-to-up-next", "playlist-add", "pl-add", "queue-add", "add-to-queue"],
+    description: "Play this title after the ones already there",
   },
   {
     id: "queue-season",
@@ -905,7 +905,7 @@ export function resolveCommands(
     const resolved = {
       ...resolveCommandPresentation(command, state),
       ...resolveCommandState(command.id, state),
-      ...(options?.shortList && TYPED_ONLY.has(id) ? { typedOnly: true } : {}),
+      typedOnly: options?.shortList === true && TYPED_ONLY.has(id),
     };
     return [applyOfflineCommandAvailability(resolved, options?.offline ?? false)];
   });

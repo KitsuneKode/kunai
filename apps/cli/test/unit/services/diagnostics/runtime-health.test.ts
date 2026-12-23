@@ -168,7 +168,7 @@ describe("runtime health diagnostics", () => {
 
     expect(health.memory).toEqual({
       label: "Memory",
-      detail: "App 256.0 MiB, mpv 512.0 MiB, total 768.0 MiB, heap 80.0/128.0 MiB",
+      detail: "Kunai 256 MB, the player 512 MB, 768 MB together",
       tone: "success",
     });
   });

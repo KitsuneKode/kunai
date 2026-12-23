@@ -30,7 +30,6 @@ export const GUIDE_SECTIONS: readonly GuideSection[] = [
   {
     title: "Find something to watch",
     entries: [
-      { command: "search" },
       { command: "trending" },
       { command: "recommendation" },
       { command: "calendar" },
@@ -144,6 +143,8 @@ export type GuideRow = {
   readonly enabled: boolean;
   readonly reason: string | undefined;
   readonly surface: GuideSurface;
+  /** Where the row works, said only when Enter cannot run it from here. */
+  readonly tag: string;
 };
 
 export type GuideSectionRows = {
@@ -159,10 +160,13 @@ export function buildGuideRows({
   commands,
   runnableHere,
   searchSurface,
+  searchOpen = false,
 }: {
   readonly commands: readonly ResolvedAppCommand[];
   readonly runnableHere: ReadonlySet<string>;
   readonly searchSurface: ReadonlySet<string>;
+  /** The search page is under the guide, so its commands run straight from here. */
+  readonly searchOpen?: boolean;
 }): readonly GuideSectionRows[] {
   const byId = new Map(commands.map((command) => [command.id, command]));
   return GUIDE_SECTIONS.map((section) => ({
@@ -170,6 +174,7 @@ export function buildGuideRows({
     rows: section.entries.flatMap((entry) => {
       const resolved = byId.get(entry.command);
       if (!resolved) return [];
+      const surface = guideSurfaceFor(entry.command, runnableHere, searchSurface);
       return [
         {
           command: entry.command,
@@ -178,7 +183,8 @@ export function buildGuideRows({
           note: entry.note,
           enabled: resolved.enabled,
           reason: resolved.reason,
-          surface: guideSurfaceFor(entry.command, runnableHere, searchSurface),
+          surface,
+          tag: surface === "search" && searchOpen ? "" : GUIDE_SURFACE_TAGS[surface],
         },
       ];
     }),

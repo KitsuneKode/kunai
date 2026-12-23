@@ -92,24 +92,6 @@ describe("syncSettingsRows capability truth", () => {
 
     expect(row?.kind === "boolean" && row.gate?.predicate?.(DEFAULT_CONFIG)).toBe(true);
   });
-
-  test("describes each tracker by what it actually writes", () => {
-    const rows = syncSettingsRows(
-      context({
-        adapters: [
-          adapter("anilist", { state: "connected" }, ANILIST_CAPS),
-          adapter("tmdb", { state: "connected" }, TMDB_CAPS),
-        ],
-      }),
-    );
-
-    const anilist = rows.find((row) => row.id === "sync:anilist:status");
-    const tmdb = rows.find((row) => row.id === "sync:tmdb:status");
-
-    expect(anilist?.detail).toContain("episode progress");
-    expect(tmdb?.detail).not.toContain("episode progress");
-    expect(tmdb?.detail).toContain("watchlist");
-  });
 });
 
 describe("syncSettingsRows connection truth", () => {
@@ -118,7 +100,7 @@ describe("syncSettingsRows connection truth", () => {
       adapters: [adapter("tmdb", { state: "disconnected" }, TMDB_CAPS)],
       authAvailability: { ...availableAuth, tmdb: { available: false, reason: "api-key-missing" } },
     });
-    expect(rowById(ctx, "sync:tmdb:status")?.detail).toContain("KUNAI_TMDB_API_KEY");
+    expect(rowById(ctx, "sync:tmdb:status")?.detail).toContain("Add your TMDB key in Settings");
   });
 
   test("offers Connect when disconnected and Disconnect when connected", () => {
@@ -145,7 +127,7 @@ describe("syncSettingsRows connection truth", () => {
       ],
     });
 
-    expect(rowById(ctx, "sync:anilist:status")?.detail).toContain("sign-in ran out");
+    expect(rowById(ctx, "sync:anilist:status")?.detail).toContain("Sign-in ran out");
     const anilistStatus = rowById(ctx, "sync:anilist:status");
     expect(anilistStatus?.kind === "status" && anilistStatus.tone).toBe("warning");
     expect(rowById(ctx, "sync:anilist:connection")?.label).toBe("Connect AniList");
@@ -187,7 +169,7 @@ describe("syncSettingsRows connection truth", () => {
       },
     });
 
-    expect(rowById(ctx, "sync:anilist:status")?.detail).toBe("unavailable: callback-missing");
+    expect(rowById(ctx, "sync:anilist:status")?.detail).toBe("Not available: callback-missing");
     const anilistStatus = rowById(ctx, "sync:anilist:status");
     expect(anilistStatus?.kind === "status" && anilistStatus.tone).toBe("warning");
   });
@@ -199,7 +181,7 @@ describe("syncSettingsRows pause", () => {
     const row = rowById(ctx, "sync:pause");
 
     expect(row?.kind).toBe("submenu");
-    expect(row?.kind === "submenu" && row.summarize(ctx.config)).toContain("paused for");
+    expect(row?.kind === "submenu" && row.summarize(ctx.config)).toContain("Paused for");
     const choices = row?.kind === "submenu" ? row.buildChoices(ctx) : [];
     expect(choices.map((choice) => choice.value)).toContain("resume");
   });
@@ -235,7 +217,7 @@ describe("syncSettingsRows pause", () => {
 
   test("prioritises a needed sign-in over the backlog", () => {
     const ctx = context({ status: { pending: 3, needsReauth: 1, connected: 1 } });
-    expect(rowById(ctx, "sync:status")?.detail).toContain("sign in again to carry on");
+    expect(rowById(ctx, "sync:status")?.detail).toContain("Sign in again to carry on");
   });
 });
 

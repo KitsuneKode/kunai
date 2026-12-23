@@ -219,7 +219,7 @@ VmSwap:\t128 kB
         playbackChildCount: children.count,
         appSwapBytes: 7_118_108 * 1024,
       }),
-    ).toBe("App 9.8 GiB, mpv 601.7 MiB, total 10.4 GiB, heap 80.0/128.0 MiB, swap 6.8 GiB");
+    ).toBe("Kunai 9.8 GB, the player 602 MB, 10.4 GB together, 6.8 GB moved to disk");
   });
 });
 

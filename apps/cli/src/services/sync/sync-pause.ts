@@ -53,8 +53,8 @@ export function pauseUntil(preset: SyncPausePreset, now: Date = new Date()): str
 export function describePauseState(state: SyncPauseState, now: Date = new Date()): string | null {
   if (!state.paused) return null;
   const minutes = Math.max(1, Math.round((state.until.getTime() - now.getTime()) / 60_000));
-  if (minutes < 60) return `paused for ${minutes}m`;
+  if (minutes < 60) return `Paused for ${minutes}m`;
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `paused for ${hours}h`;
-  return `paused until ${state.until.toLocaleDateString()}`;
+  if (hours < 24) return `Paused for ${hours}h`;
+  return `Paused until ${state.until.toLocaleDateString()}`;
 }

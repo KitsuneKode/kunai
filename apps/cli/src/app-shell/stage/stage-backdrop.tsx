@@ -45,6 +45,18 @@ function leavePicture(token: symbol): void {
   handover.leave(token, pictureUrl !== null);
 }
 
+/**
+ * For a screen that paints its own pictures. The last backdrop comes down at
+ * once, and the screen that owned it can no longer switch pictures off.
+ */
+export function takeOverStagePicture(): () => void {
+  const token = Symbol("own-picture");
+  handover.release();
+  handover.claim(token);
+  setStagePicture(supportsStageBackdrop());
+  return () => handover.leave(token, false);
+}
+
 export function supportsStageBackdrop(): boolean {
   if (plainModeEnabled()) return false;
   const capability = detectImageCapability();

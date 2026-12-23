@@ -76,7 +76,7 @@ export function buildProviderHealthResetOptions(
         {
           value: "series-lane" as const,
           label: "Forget series and film source failures",
-          detail: "Global failure memory for series and movie providers",
+          detail: "Try every series and film source again",
         },
       ]
     : [
@@ -88,7 +88,7 @@ export function buildProviderHealthResetOptions(
         {
           value: "anime-lane" as const,
           label: "Forget anime source failures",
-          detail: "Global failure memory for anime providers",
+          detail: "Try every anime source again",
         },
       ];
 

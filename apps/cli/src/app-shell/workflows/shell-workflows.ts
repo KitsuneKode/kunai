@@ -733,7 +733,8 @@ async function openUpdateShell(container: Container): Promise<void> {
     installerMod.getInstallDiagnostics(),
   ]);
   const diagText = diagnostics
-    .filter((d) => d.code !== "ok")
+    // What is fine, such as which file runs, is for `kunai doctor`.
+    .filter((d) => d.level !== "info" && d.code !== "ok")
     .map((d) => d.message)
     .join(" ");
 
@@ -752,10 +753,9 @@ async function openUpdateShell(container: Container): Promise<void> {
     title: "Update",
     subtitle,
     options: [
-      {
-        value: "snooze" as const,
-        label: "Remind me in a week",
-      },
+      ...(updateCheck.status === "update-available"
+        ? [{ value: "snooze" as const, label: "Remind me in a week" }]
+        : []),
       {
         value: "toggle-auto" as const,
         label: autoApply ? "Stop installing updates by itself" : "Install updates by itself",

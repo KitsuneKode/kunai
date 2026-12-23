@@ -25,6 +25,16 @@ type Shade = {
   readonly bottom: { readonly from: number; readonly stops: readonly Stop[] };
   /** Top edge, where the search line and the tabs sit: full cover down to `hold`, gone by `to`. */
   readonly top?: { readonly hold: number; readonly to: number; readonly cover: number };
+  /** Where words are read. Bright artwork is held back there, dark artwork is left as it is. */
+  readonly words?: readonly WordArea[];
+  /** How much of that holding back the rest of the picture gets, so no bright band is left between words. */
+  readonly calm?: number;
+};
+
+/** Free, then held, along one direction: `[0.4, 0.5]` holds from half way on, `[0.3, 0.2]` up to a fifth. */
+type WordArea = {
+  readonly across?: readonly [free: number, held: number];
+  readonly down?: readonly [free: number, held: number];
 };
 
 const SHADES = {
@@ -47,6 +57,7 @@ const SHADES = {
       ],
     },
     top: { hold: 0.05, to: 0.18, cover: 0.62 },
+    words: [{ down: [0.2, 0.09] }],
   },
   title: {
     left: {
@@ -66,6 +77,7 @@ const SHADES = {
       ],
     },
     top: { hold: 0.07, to: 0.24, cover: 0.7 },
+    words: [{ across: [0.84, 0.72] }],
   },
   results: {
     left: {
@@ -86,6 +98,8 @@ const SHADES = {
       ],
     },
     top: { hold: 0.13, to: 0.27, cover: 0.7 },
+    words: [{ down: [0.4, 0.13] }, { down: [0.25, 0.5] }],
+    calm: 0.55,
   },
   heavy: {
     flat: 0.62,
@@ -191,6 +205,25 @@ function softenHighlight(value: number): number {
   return value <= HIGHLIGHT_FROM ? value : HIGHLIGHT_FROM + (value - HIGHLIGHT_FROM) * 0.4;
 }
 
+/** The most a pixel under words may differ from the ground: 4.5 to 1 against the dimmest text. */
+const WORDS_REACH = 62;
+/** A little of the difference stays, so the picture keeps its shape. */
+const WORDS_SLACK = 0.12;
+
+/** How far words hold the picture back along one direction, 0 to 1. */
+function heldAt(area: readonly [free: number, held: number] | undefined, at: number): number {
+  if (!area) return 1;
+  const [free, held] = area;
+  return Math.max(0, Math.min(1, (at - free) / (held - free)));
+}
+
+/** For each area, one column and one row of factors whose product is its strength. */
+function wordAreas(areas: readonly WordArea[], width: number, height: number) {
+  const line = (size: number, area: readonly [number, number] | undefined) =>
+    Float32Array.from({ length: size }, (_, i) => heldAt(area, i / Math.max(1, size - 1)));
+  return areas.map(({ across, down }) => ({ x: line(width, across), y: line(height, down) }));
+}
+
 const SOFTENED = Float32Array.from({ length: 256 }, (_, value) => softenHighlight(value));
 
 /** Crop to fill, shade toward the ground, and return opaque RGB. */
@@ -234,6 +267,8 @@ export function shadeStageArtwork(input: StageShadeInput): Uint8Array {
 
   const across = blendPairs(width, image.width, sourceX, scale, left);
   const down = blendPairs(height, image.height, sourceY, scale, 0);
+  const words = wordAreas(shade.words ?? [], width, height);
+  const groundLight = 0.299 * ground[0] + 0.587 * ground[1] + 0.114 * ground[2];
   const out = new Uint8Array(width * height * 3);
   const { rgba } = image;
   let offset = 0;
@@ -265,6 +300,7 @@ export function shadeStageArtwork(input: StageShadeInput): Uint8Array {
       const wc = weight * (1 - farShare) * lowerShare * (rgba[c + 3] ?? 255);
       const wd = weight * farShare * lowerShare * (rgba[d + 3] ?? 255);
       const rest = 1 - wa - wb - wc - wd;
+      const pixel = offset;
       for (let channel = 0; channel < 3; channel += 1) {
         out[offset + channel] =
           (ground[channel] ?? 0) * rest +
@@ -272,6 +308,21 @@ export function shadeStageArtwork(input: StageShadeInput): Uint8Array {
           (SOFTENED[rgba[b + channel] ?? 0] ?? 0) * wb +
           (SOFTENED[rgba[c + channel] ?? 0] ?? 0) * wc +
           (SOFTENED[rgba[d + channel] ?? 0] ?? 0) * wd;
+      }
+      let held = shade.calm ?? 0;
+      for (const area of words) held = Math.max(held, (area.x[x] ?? 0) * (area.y[y] ?? 0));
+      if (held > 0) {
+        const light =
+          0.299 * (out[pixel] ?? 0) + 0.587 * (out[pixel + 1] ?? 0) + 0.114 * (out[pixel + 2] ?? 0);
+        const apart = Math.abs(light - groundLight);
+        if (apart > WORDS_REACH) {
+          const allowed = WORDS_REACH + (apart - WORDS_REACH) * WORDS_SLACK;
+          const share = 1 - held * (1 - allowed / apart);
+          for (let channel = 0; channel < 3; channel += 1) {
+            const base = ground[channel] ?? 0;
+            out[pixel + channel] = base + ((out[pixel + channel] ?? 0) - base) * share;
+          }
+        }
       }
       offset += 3;
     }

@@ -35,6 +35,7 @@ function guideRow(command: GuideRow["command"], invocation: string): GuideRow {
     enabled: true,
     reason: undefined,
     surface: "run",
+    tag: "",
   };
 }
 

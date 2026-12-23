@@ -23,7 +23,7 @@ export interface HdrCapabilityGapInput {
 export function describeHdrCapabilityGap(input: HdrCapabilityGapInput): string | null {
   if (!input.capability.probed || input.capability.supportsGpuNext) return null;
   if (input.dynamicRange === "dolby-vision") {
-    return "Dolby Vision needs mpv with gpu-next (libplacebo); colours may look wrong. Update mpv or pick another source.";
+    return "Dolby Vision needs mpv with gpu-next (libplacebo). Colors may look wrong until then. Update mpv or pick another source.";
   }
   if (input.hdrMode === "passthrough") {
     return "HDR passthrough needs mpv with gpu-next (libplacebo); playing as SDR.";

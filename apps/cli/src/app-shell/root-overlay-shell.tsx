@@ -34,10 +34,7 @@ import { resolveCommandContext, resolveCommands } from "./commands";
 import { toggleEpisodeWatched, withMarks } from "./episode-picker-mark";
 import { isUndoKey } from "./keybinding-runtime";
 import { useOfflineMode } from "./offline-mode-context";
-import {
-  findDiagnosticsSpanIdNearScroll,
-  HELP_SCOPE_LABELS,
-} from "./root-overlay-history-projections";
+import { findDiagnosticsSpanIdNearScroll } from "./root-overlay-history-projections";
 import { sanitizeTerminalText } from "./shell-text";
 
 /**
@@ -698,7 +695,6 @@ export function RootOverlayShell({
     return wrapWithLayout(
       <HelpShell
         sections={helpScopeSections}
-        scopeLabel={HELP_SCOPE_LABELS[helpScope]}
         commandMode={commandMode}
         panel={palettePanel}
         onClose={() => container.stateManager.dispatch({ type: "CLOSE_TOP_OVERLAY" })}
@@ -711,6 +707,7 @@ export function RootOverlayShell({
       commands: resolveCommands(state, GUIDE_COMMAND_IDS),
       runnableHere: GUIDE_RUNNABLE_HERE,
       searchSurface: GUIDE_SEARCH_SURFACE,
+      searchOpen: getRootContentSession()?.kind === "browse",
     });
     const activateGuideRow = (row: GuideRow) => {
       // Disabled rows carry the palette's own refusal reason — say why instead

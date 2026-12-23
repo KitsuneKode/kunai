@@ -31,7 +31,6 @@ export function buildHelpTabRows(tab: string): readonly { key: string; desc: str
 
 export function HelpShell({
   sections,
-  scopeLabel,
   commandMode,
   hasCommands = true,
   panel,
@@ -39,8 +38,6 @@ export function HelpShell({
 }: {
   /** Scope-filtered help sections for the surface beneath the overlay. */
   sections: readonly HelpSection[];
-  /** Human label for the active scope, shown in the header (e.g. "playing"). */
-  scopeLabel: string;
   commandMode: boolean;
   /** `/` opens the command list from here. */
   hasCommands?: boolean;
@@ -53,11 +50,11 @@ export function HelpShell({
     () => new Map(sections.map((section) => [section.group, section])),
     [sections],
   );
-  const [wantedTab, setWantedTab] = useState<string>(tabs[0] ?? "Global");
+  const [wantedTab, setWantedTab] = useState<string>(tabs[0] ?? "Everywhere");
   const [scroll, setScroll] = useState(0);
   // Scope can change while the overlay is open (playback starts/ends); keep the
   // active tab valid instead of rendering an empty body.
-  const tab = tabs.includes(wantedTab) ? wantedTab : (tabs[0] ?? "Global");
+  const tab = tabs.includes(wantedTab) ? wantedTab : (tabs[0] ?? "Everywhere");
   const items = sectionByGroup.get(tab)?.items ?? [];
 
   const space = useStagePageSpace(tabs.length > 1);
@@ -113,7 +110,6 @@ export function HelpShell({
   return (
     <StagePage
       name="Help"
-      aside={scopeLabel}
       tabs={tabs.map((group) => ({ id: group, label: group }))}
       tab={tab}
       onTab={open}
