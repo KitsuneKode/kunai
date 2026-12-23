@@ -56,6 +56,7 @@ import {
 import type { DownloadJobRecord } from "@/services/storage/storage-read-models";
 
 import { cancelRootOverlay } from "../cancel-root-overlay";
+import { goHome } from "../go-home";
 import type { ShellAction } from "../types";
 import { openMachineCheck } from "./first-run";
 import {
@@ -258,14 +259,13 @@ const actionHandlers: Record<string, ActionHandler | undefined> = {
   "export-diagnostics": (c) => handleExportDiagnostics(c),
   "report-issue": (c) => handleReportIssue(c),
   update: (c) => handleUpdate(c),
-  // The command existed with an availability gate but no handler — its owner is
-  // the companion-pane layout preference, which nothing else toggled.
   "image-pane": async (c) => {
     c.stateManager.dispatch({ type: "TOGGLE_COMPANION_PANE" });
     return "handled";
   },
   pet: (c) => toggleKanna(c),
   "call-kanna": (c) => bringKanna(c),
+  search: async (c) => goHome(c),
   welcome: async (c) => (await import("./welcome")).replayOpening(c),
   "mark-anime": (c) => handleMarkKind(c, "anime"),
   "mark-series": (c) => handleMarkKind(c, "series"),

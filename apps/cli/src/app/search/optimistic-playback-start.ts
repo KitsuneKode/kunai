@@ -31,7 +31,7 @@ export function announcePlaybackTitleStart(
 export async function resolvePlaybackTitleFromSearchSelection(
   container: Pick<
     Container,
-    "stateManager" | "catalogIdentityService" | "config" | "providerRegistry"
+    "stateManager" | "catalogIdentityService" | "config" | "providerRegistry" | "workControl"
   >,
   originalSelected: SearchResult,
   selectionMode: ShellMode,
@@ -39,7 +39,8 @@ export async function resolvePlaybackTitleFromSearchSelection(
   deferAnimeProviderMapping: boolean,
   forceStartingMenu = false,
 ): Promise<TitleInfo> {
-  const { stateManager, config } = container;
+  const { stateManager, config, workControl } = container;
+  workControl.beginLaunch();
   const optimisticTitle = titleInfoFromSearchResult(
     originalSelected,
     chooseSearchResultTitle(originalSelected, config.animeTitlePreference),
@@ -73,6 +74,7 @@ export async function resolvePlaybackTitleFromSearchSelection(
     announcePlaybackTitleStart(stateManager, title, videoMetaFromSearchResult(selected));
     return title;
   } catch (error) {
+    workControl.endLaunch();
     stateManager.dispatch({ type: "RESET_CONTENT" });
     throw error;
   }

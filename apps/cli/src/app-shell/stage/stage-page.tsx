@@ -12,13 +12,22 @@ import { LineEditorText } from "../shell-command-ui";
 import { truncateLine, wrapText } from "../shell-text";
 import { palette } from "../shell-theme";
 import { useViewportPolicy } from "../use-viewport-policy";
-import { StageKeyRow, stageMargin, StageTabs, type StageKey, type StageTab } from "./stage-parts";
+import {
+  StageHomeLink,
+  StageKeyRow,
+  stageMargin,
+  StageTabs,
+  type StageKey,
+  type StageTab,
+} from "./stage-parts";
 import { STAGE_ROW_MAX } from "./stage-row";
 import { useStageMounted } from "./stage-store";
 import { StageTitle } from "./stage-title";
 
 /** Beside each other from here up; one above the other below it. */
 const SPLIT_FROM = 76;
+/** Narrower than this, the row is for the name and what you type. */
+const HOME_LINK_FROM = 60;
 
 export type StagePageSpace = {
   /** Columns between the margins. */
@@ -115,6 +124,12 @@ export function StagePage({
     <Box flexDirection="column" flexGrow={1} paddingX={margin} overflow="hidden">
       <Box justifyContent="space-between" flexShrink={0}>
         <Box flexShrink={0}>
+          {width >= HOME_LINK_FROM ? (
+            <>
+              <StageHomeLink active={active} />
+              <Text color={palette.muted}>{"  /  "}</Text>
+            </>
+          ) : null}
           <Text bold color={palette.text}>{`${name}   `}</Text>
           {find ? (
             <LineEditorText

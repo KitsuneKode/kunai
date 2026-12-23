@@ -102,6 +102,7 @@ export function browseStageKeys(stage: BrowseStage, mode: ShellMode): readonly S
         ...(stage.episodes === "below" ? [{ key: "↓", label: "episodes", press: PRESS.down }] : []),
         esc(stage.trailer ? "stop" : "back"),
         COMMANDS,
+        { key: "Ctrl+G", label: "home", press: PRESS.home },
       ];
   }
 }

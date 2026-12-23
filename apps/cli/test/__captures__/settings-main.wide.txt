@@ -1,5 +1,5 @@
 # settings-main · wide (140×45)
-    Settings
+    Home  /  Settings
 
     General    Sources    Playback    Accounts    Privacy
 

@@ -5,6 +5,8 @@ import type { ActiveWorkControl, WorkControlService } from "./WorkControlService
 
 export class WorkControlServiceImpl implements WorkControlService {
   private active: ActiveWorkControl | null = null;
+  private launching = false;
+  private cancelledEarly: string | null = null;
 
   constructor(
     private readonly deps: {
@@ -13,8 +15,23 @@ export class WorkControlServiceImpl implements WorkControlService {
     },
   ) {}
 
+  beginLaunch({ join = false }: { readonly join?: boolean } = {}): void {
+    if (join && this.launching) return;
+    this.launching = true;
+    this.cancelledEarly = null;
+  }
+
+  endLaunch(): void {
+    this.launching = false;
+    this.cancelledEarly = null;
+  }
+
   setActive(control: ActiveWorkControl | null): void {
     this.active = control;
+    if (!control) return;
+    const reason = this.cancelledEarly;
+    this.endLaunch();
+    if (reason !== null) this.cancelActive(reason);
   }
 
   getActive(): ActiveWorkControl | null {
@@ -23,6 +40,10 @@ export class WorkControlServiceImpl implements WorkControlService {
 
   cancelActive(reason = "user-requested"): boolean {
     const active = this.active;
+    if (!active && this.launching) {
+      this.cancelledEarly = reason;
+      return true;
+    }
     if (!active) {
       this.deps.diagnostics.record({
         category: "session",

@@ -141,6 +141,8 @@ export function resolvePlaybackShellInput(
   ctx: PlaybackShellInputContext,
 ): PlaybackShellInputEffect | null {
   const normalized = normalizedKey(input);
+  // Ctrl+G is not g. Chords only ever match a binding that names them.
+  const chord = key.ctrl === true || key.meta === true;
   const isPlaying = ctx.operation === "playing";
   const scopes: readonly import("./keybindings").KeyScope[] = isPlaying
     ? ["player"]
@@ -156,7 +158,9 @@ export function resolvePlaybackShellInput(
           canOpenSourcePicker: ctx.canOpenSourcePicker,
           handlers: ctx.handlers,
         })
-      : resolveRecoveryOrTroubleKeys(input, normalized, ctx);
+      : chord
+        ? null
+        : resolveRecoveryOrTroubleKeys(input, normalized, ctx);
     if (recoveryEffect) return recoveryEffect;
   }
 
@@ -171,6 +175,7 @@ export function resolvePlaybackShellInput(
     if (bindingEffect) return bindingEffect;
   }
 
+  if (chord) return null;
   if (!isPlaying) {
     return resolveBootstrapKeys(input, normalized, ctx);
   }

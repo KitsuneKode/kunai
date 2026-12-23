@@ -32,6 +32,8 @@ export const PRESS = {
   down: "\x1b[B",
   slash: "/",
   space: " ",
+  /** Ctrl+G */
+  home: "\x07",
 } as const;
 
 const keyColumns = (item: StageKey) => measureColumns(item.key) + measureColumns(item.label) + 4;
@@ -89,6 +91,27 @@ export function StageKeyRow({
         />
       ))}
     </Box>
+  );
+}
+
+/** The way out of everything, in the same corner of every page. */
+export function StageHomeLink({ active = true }: { readonly active?: boolean }) {
+  const press = usePressKey();
+  if (plainModeEnabled()) return null;
+  return (
+    <MouseTarget
+      id="stage:home"
+      active={active && press !== null}
+      onClick={() => press?.(PRESS.home)}
+      render={(state) => (
+        <Text
+          color={state === "idle" ? palette.muted : palette.accent}
+          underline={state !== "idle"}
+        >
+          Home
+        </Text>
+      )}
+    />
   );
 }
 

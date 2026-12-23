@@ -26,7 +26,7 @@ import {
 } from "./playback-facts";
 import { StageArt, stageArtBeside } from "./stage-art";
 import { StageHead } from "./stage-head";
-import { StageButton, StageFact } from "./stage-parts";
+import { StageButton, StageFact, StageHomeLink } from "./stage-parts";
 import { StageTimeline } from "./stage-timeline";
 import type { PlayerRemote } from "./use-player-remote";
 
@@ -122,6 +122,8 @@ export function StagePlaying({
   const statusWidth =
     measureColumns(status) +
     (shareLabel ? shareLabel.length + 3 : 0) +
+    "Home".length +
+    3 +
     (remote?.said ? measureColumns(remote.said) + 3 : 0);
   const statusText = (
     <Text
@@ -156,6 +158,7 @@ export function StagePlaying({
                 {remote.said}
               </Text>
             ) : null}
+            <StageHomeLink active={!covered} />
             {onShare ? (
               <MouseTarget id="playback:share" lift active={!covered} onClick={onShare}>
                 <Text color={palette.muted}>{shareLabel}</Text>

@@ -27,7 +27,7 @@ describe("the browse key line", () => {
 
   test("details with one action offers nothing to choose between", () => {
     const keys = browseStageKeys({ kind: "details", action: "play", choices: 1 }, "series");
-    expect(labels(keys)).toEqual(["Enter play", "Esc back", "/ commands"]);
+    expect(labels(keys)).toEqual(["Enter play", "Esc back", "/ commands", "Ctrl+G home"]);
   });
 });
 

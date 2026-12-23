@@ -1,5 +1,6 @@
 import type { LineEditorKey } from "@/app-shell/line-editor";
 
+import { EDITING_KEYBINDINGS } from "./editing-keys";
 import type {
   HelpSection,
   KeyBinding,
@@ -73,6 +74,16 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
     docs: { tier: "core", order: 30 },
   },
   {
+    id: "home",
+    chord: { input: "g", ctrl: true },
+    label: "Go home from anywhere",
+    hintLabel: "home",
+    scope: "global",
+    group: "Everywhere",
+    commandId: "search",
+    docs: { tier: "core", order: 35 },
+  },
+  {
     id: "quit",
     chord: { input: "c", ctrl: true },
     label: "Quit",
@@ -96,33 +107,7 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
     helpOnly: true,
   },
 
-  // ── Editing — handled by the line editor; documented here, not matched ──
-  {
-    id: "edit-home-end",
-    chord: { input: "a", ctrl: true },
-    display: "Ctrl+A, Ctrl+E",
-    label: "Go to the start or end of the text",
-    scope: "editing",
-    group: "Editing",
-    helpOnly: true,
-  },
-  {
-    id: "edit-delete-word",
-    chord: { input: "w", ctrl: true },
-    label: "Delete the word before the cursor",
-    scope: "editing",
-    group: "Editing",
-    helpOnly: true,
-  },
-  {
-    id: "edit-word-move",
-    chord: { named: "leftArrow", ctrl: true },
-    display: "Ctrl+←, Ctrl+→",
-    label: "Move one word",
-    scope: "editing",
-    group: "Editing",
-    helpOnly: true,
-  },
+  ...EDITING_KEYBINDINGS,
 
   // ── Browse — letters always search, so every key here is an arrow or a chord ──
   {

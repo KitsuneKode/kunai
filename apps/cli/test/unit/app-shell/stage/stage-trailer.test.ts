@@ -49,5 +49,6 @@ test("the button and the keys say what they do while it plays", () => {
     "←→ choose",
     "Esc stop",
     "/ commands",
+    "Ctrl+G home",
   ]);
 });

@@ -192,7 +192,7 @@ describe("PlaybackPhase mpv dependency boundary", () => {
           killActiveMpvProcessesSync: () => {},
           beginShutdown: () => {},
         },
-        workControl: { setActive: () => {} },
+        workControl: { setActive: () => {}, beginLaunch: () => {}, endLaunch: () => {} },
         episodePlaybackSelection: {
           get: () => null,
           set: async () => {},
@@ -313,7 +313,7 @@ describe("PlaybackPhase mpv dependency boundary", () => {
           killActiveMpvProcessesSync: () => {},
           beginShutdown: () => {},
         },
-        workControl: { setActive: () => {} },
+        workControl: { setActive: () => {}, beginLaunch: () => {}, endLaunch: () => {} },
         episodePlaybackSelection: {
           get: () => null,
           set: async () => {},

@@ -150,6 +150,7 @@ export const COMMAND_CONTEXTS = {
     "guide",
     "about",
     "update",
+    "search",
   ],
   activePlayback: [
     "recover",
@@ -211,6 +212,7 @@ export const COMMAND_CONTEXTS = {
     "menu",
     "about",
     "update",
+    "search",
     "quit",
   ],
   postPlayback: [
@@ -290,11 +292,6 @@ export const COMMAND_CONTEXTS = {
    * overlays that open, inform, and return. Anything that starts playback or
    * moves to another catalog surface would strand that question with no way
    * back to it.
-   *
-   * Kept here rather than inline at the call sites: the two picker surfaces
-   * previously carried their own hand-written arrays, which drifted apart and
-   * left `/analytics` and `/presence` answering "no matching commands" on a
-   * screen where the footer still advertised `[/] commands`.
    */
   modalPicker: [
     "settings",
@@ -314,6 +311,7 @@ export const COMMAND_CONTEXTS = {
     "help",
     "guide",
     "about",
+    "search",
     "quit",
   ],
 } as const satisfies Record<string, readonly AppCommandId[]>;
@@ -347,9 +345,9 @@ export const COMMANDS: readonly AppCommand[] = [
   },
   {
     id: "search",
-    label: "Search",
-    aliases: ["search", "find"],
-    description: "Start a new search",
+    label: "Home",
+    aliases: ["home", "search", "find"],
+    description: "Go back to the first screen and search",
   },
   {
     id: "filters",

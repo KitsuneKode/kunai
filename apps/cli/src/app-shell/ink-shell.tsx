@@ -19,6 +19,7 @@ import { setSessionLane, switchSessionMode } from "@/app/session/mode-switch";
 import { requestAppShutdown } from "@/app/session/shutdown-request";
 import type { Container } from "@/container";
 import { deriveOfflineMode } from "@/domain/session/offline-mode";
+import { isPlaybackSessionActive } from "@/domain/session/SessionState";
 import type { SessionStateManager } from "@/domain/session/SessionStateManager";
 import { detectImageCapability, isKittyCompatible } from "@/image";
 import { canProbeTerminal } from "@/image/probe";
@@ -36,6 +37,7 @@ import { recordRender } from "./diagnostics/render-trace";
 import { createDismissTimerRegistry, shellFeedbackTimers } from "./dismiss-timer-registry";
 import { startDownloadStatusMonitor } from "./download-status-monitor";
 import { ExitShell } from "./exit-shell";
+import { goHome } from "./go-home";
 import { useSessionUndoLine } from "./hooks/use-session-undo-line";
 import { deleteAllKittyImages } from "./image-pane";
 import {
@@ -98,14 +100,6 @@ import { useShellDimensions } from "./use-viewport-policy";
 
 export { openPlaybackShell } from "./playback-mount-shell";
 
-const ACTIVE_PLAYBACK_STATUSES = [
-  "ready",
-  "buffering",
-  "seeking",
-  "stalled",
-  "playing",
-  "paused",
-] as const;
 // Statuses where mpv owns the session and `q` means stop, not cancel. `ready`
 // is deliberately absent: bootstrap can sit in `ready` before first frame, and
 // cancel must stay available there (it always has been).
@@ -552,6 +546,7 @@ export function AppRoot({ container }: { container: Container }) {
   // The shutdown coordinator in main.ts owns cleanup.
   useInput((input, key) => {
     if (key.ctrl && input === "l") redrawScreen();
+    if (key.ctrl && input === "g") goHome(container);
     if ((input === "c" && key.ctrl) || input === "\x03") {
       stdinManager.cleanup();
       requestAppShutdown({ reason: "SIGINT", exitCode: 130 });
@@ -657,9 +652,8 @@ export function AppRoot({ container }: { container: Container }) {
     state.currentEpisode?.episode,
   ]);
 
-  const playbackIsActive = ACTIVE_PLAYBACK_STATUSES.some(
-    (status) => status === state.playbackStatus,
-  );
+  const playbackIsActive =
+    state.playbackStatus !== "loading" && isPlaybackSessionActive(state.playbackStatus);
   const rootStatus = resolveShellRootStatus(state);
   const playbackSubtitle = buildPlaybackSubtitleLine(state);
   const playbackSubtitleStatus = buildPlaybackSubtitleStatusLine(state);

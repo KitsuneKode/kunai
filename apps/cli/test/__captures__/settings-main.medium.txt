@@ -1,5 +1,5 @@
 # settings-main · medium (100×45)
-    Settings
+    Home  /  Settings
 
     General    Sources    Playback    Accounts    Privacy
 

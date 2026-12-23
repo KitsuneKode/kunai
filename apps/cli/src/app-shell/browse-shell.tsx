@@ -62,6 +62,7 @@ import { momentForBrowseEmpty } from "./companion-moment";
 import { CompanionHost } from "./CompanionHost";
 import { useFlashMessage } from "./hooks/use-flash-message";
 import { useHiddenTitles } from "./hooks/use-hidden-titles";
+import { useHomeRequest } from "./hooks/use-home-request";
 import { useResultPointer } from "./hooks/use-result-pointer";
 import { resolveSuggestionDebounceMs } from "./hooks/use-search-suggestions";
 import { useSuggestionBand } from "./hooks/use-suggestion-band";
@@ -363,6 +364,11 @@ export function BrowseShell<T>({
     setFocusZone("query");
   }, []);
 
+  const closePalette = () => {
+    setCommandMode(false);
+    setCommandInput("");
+    setHighlightedCommandIndex(0);
+  };
   const commandsRef = useRef(offlineCommands);
   // Snapshot title entries once per open — the matcher stays a pure in-memory
   // index against this list, so a keystroke never hits storage.
@@ -659,24 +665,18 @@ export function BrowseShell<T>({
       });
       if (decision.kind === "open-narrow") {
         setFilterModeOpen(true);
-        setCommandMode(false);
-        setCommandInput("");
-        setHighlightedCommandIndex(0);
+        closePalette();
         setFocusZone("filter");
       }
       return true;
     }
     if (action === "trending") {
-      setCommandMode(false);
-      setCommandInput("");
-      setHighlightedCommandIndex(0);
+      closePalette();
       void loadDiscovery();
       return true;
     }
     if (action === "recommendation") {
-      setCommandMode(false);
-      setCommandInput("");
-      setHighlightedCommandIndex(0);
+      closePalette();
       void loadRecommendations();
       return true;
     }
@@ -1087,20 +1087,31 @@ export function BrowseShell<T>({
       }
     }
     if (row?.kind === "title") {
-      setCommandMode(false);
-      setCommandInput("");
-      setHighlightedCommandIndex(0);
+      closePalette();
       onTitlePick?.(row.match.entry);
     }
     if (row?.kind === "search" && !row.disabledReason) {
-      setCommandMode(false);
-      setCommandInput("");
-      setHighlightedCommandIndex(0);
+      closePalette();
       if (details) closeDetails();
       setQuery(row.query);
       void runSearch(row.query);
     }
   }
+
+  /** Past either end the list comes round again. */
+  const moveSelection = (by: 1 | -1) => {
+    const rows = displayOptions.length;
+    setSelectedIndex((now) => (Math.min(Math.max(0, now), rows - 1) + by + rows) % rows);
+  };
+
+  useHomeRequest(() => {
+    searchRequestGateRef.current.invalidate();
+    page.close();
+    closePalette();
+    clearResults();
+    updateQuery("");
+    setHomePosition({ shelf: 0, card: 0 });
+  });
 
   // The burst typed since the list last painted. A fast typist, or a paste,
   // lands several keys before focus has moved to the search box.
@@ -1377,13 +1388,9 @@ export function BrowseShell<T>({
         return;
       }
 
-      if (options.length > 0 || searchState !== "idle") {
-        clearResults();
-        updateQuery("");
-        return;
-      }
-
-      if (escLayer === "query") {
+      const searched = options.length > 0 || searchState !== "idle";
+      if (searched) clearResults();
+      if (searched || escLayer === "query") {
         updateQuery("");
         return;
       }
@@ -1413,11 +1420,7 @@ export function BrowseShell<T>({
       // Closed loop: the last row wraps to the first instead of dropping back
       // into the search box. Bouncing to the query zone here made row 0
       // unreachable going down whenever the remembered row was the last one.
-      setSelectedIndex((current) => {
-        const max = displayOptions.length - 1;
-        const bounded = Math.min(Math.max(0, current), max);
-        return bounded >= max ? 0 : bounded + 1;
-      });
+      moveSelection(1);
       return;
     }
 
@@ -1429,11 +1432,7 @@ export function BrowseShell<T>({
         dispatchFocusZone({ type: "arrow-up" });
         return;
       }
-      setSelectedIndex((current) => {
-        const max = displayOptions.length - 1;
-        const bounded = Math.min(Math.max(0, current), max);
-        return bounded <= 0 ? max : bounded - 1;
-      });
+      moveSelection(-1);
       return;
     }
 
