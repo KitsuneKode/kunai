@@ -5,6 +5,7 @@
 // Outer loop: Search → Playback → (repeat or quit)
 // =============================================================================
 
+import { nameFromHistory } from "@/app/bootstrap/resolve-placeholder-title";
 import { primeShareBootstrapStartSeconds } from "@/app/bootstrap/share-bootstrap-start";
 import { alignSessionLane } from "@/app/playback/launch-lane";
 import { playlistAdvanceEpisode } from "@/app/playback/playback-outcome";
@@ -137,7 +138,7 @@ export class SessionController {
           await Bun.sleep(0);
           let title: TitleInfo;
           if (pending.initialTitle) {
-            title = pending.initialTitle;
+            title = nameFromHistory(pending.initialTitle, this.container.historyRepository);
             stateManager.dispatch({ type: "SELECT_TITLE", title });
             if (pending.initialEpisode) {
               stateManager.dispatch({ type: "SELECT_EPISODE", episode: pending.initialEpisode });

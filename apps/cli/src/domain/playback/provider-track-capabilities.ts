@@ -87,15 +87,15 @@ export function buildProviderTrackCapabilities(
           : health?.status === "degraded"
             ? "fallback"
             : "normal",
-      reason: selected ? "Current provider" : undefined,
+      reason: selected ? "Already playing from here" : undefined,
     };
   });
 
   return {
     section: "provider",
-    title: "Provider",
+    title: "Source",
     rows,
     selectable: rows.some((row) => row.enabled),
-    emptyReason: rows.length === 0 ? "No compatible providers for this mode" : undefined,
+    emptyReason: rows.length === 0 ? "No other source has this" : undefined,
   };
 }

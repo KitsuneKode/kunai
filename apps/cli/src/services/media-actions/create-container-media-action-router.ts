@@ -164,6 +164,27 @@ export function createContainerMediaActionRouter(
         );
         await mirrorListMembershipChange(container, item, { list: "watchlist", present: true });
       },
+      toggleWatchlist: async (item) => {
+        const undoBefore = container.sessionUndo?.captureListItem("watchlist", item.titleId);
+        const outcome = container.listService.toggleWatchlist({
+          titleId: item.titleId,
+          mediaKind: item.mediaKind,
+          contentType: item.contentType,
+          title: item.title,
+          season: item.season,
+          episode: item.episode,
+          externalIds: item.externalIds,
+        });
+        const added = outcome === "added";
+        container.sessionUndo?.recordListItem(
+          "watchlist",
+          item.titleId,
+          added ? `Saved ${item.title}` : `Removed ${item.title} from saved`,
+          added ? "save" : "removal",
+          undoBefore,
+        );
+        await mirrorListMembershipChange(container, item, { list: "watchlist", present: added });
+      },
     },
     favorites: {
       toggleFavorite: async (item) => {

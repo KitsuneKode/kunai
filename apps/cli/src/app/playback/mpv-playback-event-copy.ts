@@ -1,7 +1,3 @@
-import {
-  classifyPlaybackFailureFromEvent,
-  recoveryForPlaybackFailure,
-} from "@/infra/player/playback-failure-classifier";
 import type { PlaybackSkipKind } from "@/infra/player/playback-skip";
 import type { PlayerPlaybackEvent } from "@/infra/player/PlayerService";
 
@@ -19,28 +15,19 @@ export type MpvPlaybackFeedback = {
 export function describeMpvPlayerEvent(event: PlayerPlaybackEvent): MpvPlaybackFeedback {
   switch (event.type) {
     case "media-materialized":
-      return {
-        detail:
-          event.kind === "dash-mpd"
-            ? "Preparing DASH media"
-            : event.kind === "hls-manifest"
-              ? "Preparing HLS playlist for mpv"
-              : "Preparing media",
-      };
+      return { detail: "Getting it ready" };
     case "launching-player":
-      return { detail: "Launching player" };
+      return { detail: "Opening the player" };
     case "mpv-process-started":
-      return { detail: "mpv launched" };
+      return { detail: "Opening the player" };
     case "ipc-connected":
-      return { detail: "Connected to mpv" };
+      return { detail: "Opening the player" };
     case "ipc-command-failed":
-      return {
-        note: `Player command failed: ${event.command} (${event.error})`,
-      };
+      return { note: "The player did not take that. Try once more." };
     case "ipc-stalled":
       return {
-        detail: "mpv is not answering",
-        note: `No reply to ${event.command}. The video may still be playing.`,
+        detail: "The player is not answering",
+        note: "The video may still be playing.",
       };
     case "opening-stream":
       return { detail: "Opening the stream" };
@@ -67,10 +54,10 @@ export function describeMpvPlayerEvent(event: PlayerPlaybackEvent): MpvPlaybackF
       };
     case "subtitle-inventory-ready":
       return {
-        detail: "Attaching subtitles",
+        detail: "Adding subtitles",
         note:
           event.trackCount > 0
-            ? `${event.trackCount} alternate subtitle tracks are ready in mpv`
+            ? `${event.trackCount} subtitle tracks attached`
             : "Primary subtitle is ready",
       };
     case "subtitle-attached":
@@ -85,48 +72,49 @@ export function describeMpvPlayerEvent(event: PlayerPlaybackEvent): MpvPlaybackF
         note: `${event.trackCount} late subtitle ${event.trackCount === 1 ? "track" : "tracks"} attached`,
       };
     case "player-ready":
-      return { detail: "Player controls ready" };
+      return { detail: "Opening the player" };
     case "playback-started":
       return { detail: "Playing" };
     case "stream-stalled": {
       if (event.duringStartup) {
         return {
-          detail: "Waiting for the first frame",
-          note: "Still buffering · trying to restore the connection",
+          detail: "Waiting for the picture",
+          note: "Still loading. Trying to reconnect.",
         };
       }
-      const guidance = recoveryForPlaybackFailure(classifyPlaybackFailureFromEvent(event)).label;
       if (event.stallKind === "video-lost") {
         return {
-          detail: "Video stopped",
-          note: `No new frames for ${event.secondsWithoutProgress}s while audio played · ${guidance}`,
+          detail: "The picture froze",
+          note: "The sound kept playing. Reloading from the same place.",
         };
       }
-      const dead = event.stallKind === "network-read-dead";
       return {
-        detail: "Stream stalled",
-        note: `${dead ? "The source stopped sending video" : `Stuck for ${event.secondsWithoutProgress}s`} · ${guidance}`,
+        detail: "The stream stopped",
+        note:
+          event.stallKind === "network-read-dead"
+            ? "The source stopped sending video."
+            : `Nothing new for ${event.secondsWithoutProgress} s.`,
       };
     }
     case "stream-unrecoverable":
       return {
-        detail: "Stream stopped",
-        note: `Reload did not help after ${event.secondsWithoutProgress}s`,
+        detail: "The stream stopped",
+        note: "Reloading did not help.",
       };
     case "video-not-decoding":
       return {
-        detail: "mpv can't show this video",
-        note: `${event.codec ? `${event.codec} ` : ""}video produced no frames in ${event.secondsWithoutVideo}s · ${recoveryForPlaybackFailure(classifyPlaybackFailureFromEvent(event)).label}`,
+        detail: "This picture will not show",
+        note: "Your player can't decode it. Try another source or a lower quality.",
       };
     case "seek-stalled":
       return {
-        detail: "Seek stalled",
-        note: `mpv has been seeking for ${event.secondsSeeking}s · ${recoveryForPlaybackFailure(classifyPlaybackFailureFromEvent(event)).label}`,
+        detail: "Still jumping there",
+        note: "The source is slow to answer. Reload if it stays stuck.",
       };
     case "player-closing":
-      return { detail: "Closing player" };
+      return { detail: "Closing the player" };
     case "player-closed":
-      return { detail: "Player closed" };
+      return { detail: "The player closed" };
     case "segment-skipped":
       return {
         note: `${event.kind.charAt(0).toUpperCase()}${event.kind.slice(1)} ${event.automatic ? "skipped automatically" : "skipped"}`,
@@ -136,20 +124,15 @@ export function describeMpvPlayerEvent(event: PlayerPlaybackEvent): MpvPlaybackF
       return {
         note: `${event.trackType === "audio" ? "Audio" : "Subtitle"} track switched in mpv (id ${event.id})`,
       };
-    case "mpv-in-process-reconnect": {
-      const phaseLabel =
-        event.phase === "started"
-          ? "Reloading same stream in mpv"
-          : event.phase === "complete"
-            ? "Reload finished"
-            : "Reload failed";
+    case "mpv-in-process-reconnect":
       return {
-        detail: phaseLabel,
-        note: event.detail
-          ? `Attempt ${event.attempt} · ${event.detail}`
-          : `Attempt ${event.attempt}`,
+        detail:
+          event.phase === "started"
+            ? "Reloading the stream"
+            : event.phase === "complete"
+              ? "Playing again"
+              : "Reloading did not work",
       };
-    }
   }
   return {};
 }

@@ -14,7 +14,7 @@
    Plain / screen-reader mode · ○ off
    Mascot & tips · ● on
    Desktop notifications · ○ off
-   Shortcut tips · ● on
+   Tips · ● on
    Reset tips
 
  LANGUAGE & SUBTITLES ───────────────────────────────────────────────────────────────────────────

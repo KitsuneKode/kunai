@@ -21,12 +21,11 @@ const recs: readonly PlaybackRecommendationRailItem[] = [
 
 const base: PostPlayShellProps = {
   title: "DR. STONE",
-  episodeLabel: "S04E07",
+  episodeLabel: "Season 4, episode 7",
   nextEpisodeLabel: "S04 E32 — Challengers of Science",
   postPlayState: { kind: "mid-series" },
   recommendations: recs,
   totalEpisodes: 12,
-  watchedEpisodes: 7,
   currentSeason: 4,
 };
 
@@ -53,10 +52,16 @@ export function postPlayFixtures(): ReadonlyArray<readonly [string, React.ReactE
   ]);
 }
 
-if (import.meta.main) {
+async function captureAll(): Promise<void> {
+  // The finish line is captured drawn, not on its way.
+  process.env.KUNAI_REDUCED_MOTION = "1";
   for (const [name, node] of postPlayFixtures()) {
     await captureSurface(name, node);
   }
   console.log(`captured ${states.length} post-play states`);
+}
+
+if (import.meta.main) {
+  await captureAll();
   process.exit(0);
 }

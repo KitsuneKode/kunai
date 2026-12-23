@@ -1,0 +1,103 @@
+import { alignSessionToShareTarget } from "@/app/bootstrap/apply-resolved-share-target";
+import { resolveShareTarget } from "@/app/bootstrap/resolve-share-target";
+import { primeShareBootstrapStartSeconds } from "@/app/bootstrap/share-bootstrap-start";
+import type { Container } from "@/container";
+import { shellModeToProviderLane } from "@/domain/provider-lane";
+import { parsePastedLink, type PastedLink } from "@/domain/search/pasted-link";
+import type { SearchIntent } from "@/domain/search/SearchIntent";
+import type { EpisodeInfo, SearchResult, ShellMode, TitleInfo } from "@/domain/types";
+import { lookupTmdbTitle, lookupTmdbTitleByImdb } from "@/search";
+import { lookupAnime } from "@/services/catalog/anime-lookup";
+import type { searchTitles } from "@/services/search/SearchRoutingService";
+import { lookupYoutubeLink } from "@/services/youtube/youtube-link";
+
+import { loadLocalSuggestionCorpus } from "./search-suggestions";
+import { searchWithRescue, type RescuedSearch } from "./search-with-rescue";
+
+export type BrowseSearch = RescuedSearch & {
+  /** Set when the search box held a link instead of words. */
+  readonly link?: PastedLink;
+};
+
+type BrowseSearchInput = {
+  readonly container: Container;
+  readonly intent: SearchIntent;
+  /** Exactly what was typed: a link must not go through the filter parser. */
+  readonly typed: string;
+  readonly mode: ShellMode;
+  readonly signal: AbortSignal;
+  readonly searchTitles: typeof searchTitles;
+  /** Leaves browse and plays this exact title and episode. */
+  readonly launch: (target: { readonly title: TitleInfo; readonly episode?: EpisodeInfo }) => void;
+};
+
+async function titlesBehind(link: PastedLink, signal: AbortSignal): Promise<SearchResult[]> {
+  switch (link.kind) {
+    case "tmdb":
+      return lookupTmdbTitle(link.type, link.id, signal);
+    case "imdb":
+      return lookupTmdbTitleByImdb(link.id, signal);
+    case "anilist":
+    case "mal":
+      return (await lookupAnime(link.kind, link.id, signal)).map((result) => ({
+        ...result,
+        resolvedLane: "anime",
+      }));
+    case "youtube":
+      return lookupYoutubeLink(link, signal);
+    case "share":
+    case "unknown":
+      return [];
+  }
+}
+
+/** Opens a Kunai share link at its episode and minute. Returns a search to run when it names only words. */
+async function openShareLink(
+  link: Extract<PastedLink, { kind: "share" }>,
+  { container, launch }: BrowseSearchInput,
+): Promise<string | null> {
+  const resolved = await resolveShareTarget(link.ref, container);
+  alignSessionToShareTarget(container, resolved, link.ref);
+  if (resolved.searchQuery) return resolved.searchQuery;
+  primeShareBootstrapStartSeconds(resolved.startSeconds);
+  launch({ title: resolved.title, episode: resolved.episode });
+  return null;
+}
+
+/** What Enter in the search box does: follow a link, or search and forgive a misspelling. */
+export async function runBrowseSearch(input: BrowseSearchInput): Promise<BrowseSearch> {
+  const { container, mode, signal } = input;
+  let intent = input.intent;
+  const link = parsePastedLink(input.typed);
+  if (link) {
+    const words = link.kind === "share" ? await openShareLink(link, input) : null;
+    if (words === null) {
+      return {
+        results: await titlesBehind(link, signal),
+        resolvedLane: shellModeToProviderLane(mode),
+        sourceId: "link",
+        sourceName: "Link",
+        strategy: "registry",
+        evidence: { upstream: [], local: [], unsupported: [] },
+        link,
+      };
+    }
+    intent = { ...intent, query: words };
+  }
+  return searchWithRescue({
+    intent,
+    mode,
+    searchTitles: input.searchTitles,
+    knownTitles: () => loadLocalSuggestionCorpus(container, mode),
+    context: {
+      mode,
+      providerId: container.stateManager.getState().provider,
+      animeLanguageProfile: container.config.animeLanguageProfile,
+      youtubeLanguageProfile: container.config.youtubeLanguageProfile,
+      signal,
+      searchRegistry: container.searchRegistry,
+      providerRegistry: container.providerRegistry,
+      enrichAnimeMetadata: true,
+    },
+  });
+}

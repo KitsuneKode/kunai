@@ -41,14 +41,14 @@ export type PostPlayDiscoveryCard = {
   readonly id: string;
   readonly index: number; // 1-based for display
   readonly title: string;
-  readonly reason: string; // dim snippet: overview excerpt or year
+  readonly reason: string; // "2023, film", or the channel
   readonly posterUrl?: string;
 };
 
 // ── Series-complete celebration ───────────────────────────────────────────────
 
 export type PostPlayCelebration = {
-  readonly statLine: string; // "28 episodes · 2 seasons · 2023"
+  readonly statLine: string; // "28 episodes, 2 seasons"
   readonly watchTimeLine?: string;
 };
 
@@ -109,7 +109,6 @@ export type BuildPostPlayViewProps = {
   readonly postPlayState: PostPlayState;
   readonly recommendations?: readonly PlaybackRecommendationRailItem[];
   readonly totalEpisodes?: number;
-  readonly watchedEpisodes?: number;
   readonly currentSeason?: number;
   readonly titleDetail?: TitleDetail;
   readonly autoplayPaused?: boolean;
@@ -121,23 +120,10 @@ export type BuildPostPlayViewProps = {
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-function buildProgressBar(watched: number, total: number, suffix = ""): PostPlayProgressBar {
-  const percent = Math.round((watched / total) * 100);
-  const label = `${watched} of ${total}${suffix ? ` ${suffix}` : ""}`;
-  return { watched, total, percent, label };
-}
-
 /**
- * "12:04 / 48:30" — position inside the thing that was just playing.
- *
- * The stopped-early hero used the season bar, so quitting 23 seconds into an
- * episode reported "3 / 10 · 30%": true about the season, and not an answer to
- * the question the screen is asking, which is where you stopped. Films got no
- * bar at all for the same reason — they have no episode counts.
- *
- * Returns undefined unless the player reported a usable runtime. A stopped
- * episode with no runtime should not fall back to a season percentage: that
- * answers a different question and is easy to mistake for playback progress.
+ * How far into what was just playing. Undefined unless the player reported a
+ * usable runtime: a season count answers a different question and reads as
+ * playback progress.
  */
 function buildTimeProgressBar(
   positionSeconds: number | undefined,
@@ -152,8 +138,14 @@ function buildTimeProgressBar(
     watched: Math.round(clamped),
     total: Math.round(durationSeconds),
     percent,
-    label: `${formatTimestamp(clamped)} / ${formatTimestamp(durationSeconds)}`,
+    label: timeLeft(durationSeconds - clamped),
   };
+}
+
+/** "36m left". A film's credits still count, so nothing here says "done". */
+function timeLeft(seconds: number): string {
+  if (seconds < 60) return "less than a minute left";
+  return `${formatRuntimeMinutes(Math.round(seconds / 60))} left`;
 }
 
 function buildUpNextMeta(titleDetail: TitleDetail | undefined, autoplayPaused = false): string {
@@ -216,13 +208,17 @@ function buildDiscovery(
   recs: readonly PlaybackRecommendationRailItem[],
 ): readonly PostPlayDiscoveryCard[] {
   return recs.slice(0, 3).map((rec, i) => {
-    // Prefer a dim overview snippet (its first sentence), else year
-    const reason = rec.overview
-      ? (rec.overview.split(/[.!?]/u)[0]?.trim() ?? rec.year ?? "")
-      : (rec.year ?? "");
+    const reason =
+      rec.channelTitle ??
+      [rec.year, rec.type === "movie" ? "film" : "series"].filter(Boolean).join(", ");
     const posterUrl = resolveCatalogPosterUrl(rec.posterPath, { tmdbSize: "w185" }) ?? undefined;
     return { id: rec.id, index: i + 1, title: rec.title, reason, posterUrl };
   });
+}
+
+/** What the picks have in common. They load late, so none is the usual start. */
+function discoveryHeading(recs: readonly PlaybackRecommendationRailItem[]): string {
+  return recs[0]?.pickReason ?? "Watch next";
 }
 
 // ── Main builder ──────────────────────────────────────────────────────────────
@@ -233,7 +229,6 @@ export function buildPostPlayView(props: BuildPostPlayViewProps): PostPlayView {
     postPlayState,
     recommendations = [],
     totalEpisodes,
-    watchedEpisodes,
     currentSeason,
     titleDetail,
     resumePositionSeconds,
@@ -276,7 +271,7 @@ export function buildPostPlayView(props: BuildPostPlayViewProps): PostPlayView {
           primary: false,
         },
       ],
-      discoveryHeading: "You might also like",
+      discoveryHeading: discoveryHeading(recommendations),
       discovery,
     };
   }
@@ -309,7 +304,7 @@ export function buildPostPlayView(props: BuildPostPlayViewProps): PostPlayView {
           primary: false,
         },
       ],
-      discoveryHeading: "You might also like",
+      discoveryHeading: discoveryHeading(recommendations),
       discovery,
     };
   }
@@ -319,9 +314,9 @@ export function buildPostPlayView(props: BuildPostPlayViewProps): PostPlayView {
     const bar = buildTimeProgressBar(resumePositionSeconds, episodeDurationSeconds);
     return {
       heroKind: "stopped-early",
-      heroLabel: "Stopped early",
-      heroSub:
-        bar || !resumePositionSeconds ? undefined : `at ${formatTimestamp(resumePositionSeconds)}`,
+      heroLabel: resumePositionSeconds
+        ? `Stopped at ${formatTimestamp(resumePositionSeconds)}`
+        : "Stopped",
       // Where you stopped, not how far into the season you are. Films get one
       // too — the season bar never applied to them.
       progressBar: bar,
@@ -346,7 +341,7 @@ export function buildPostPlayView(props: BuildPostPlayViewProps): PostPlayView {
           primary: false,
         },
       ],
-      discoveryHeading: "You might also like",
+      discoveryHeading: discoveryHeading(recommendations),
       discovery,
     };
   }
@@ -357,20 +352,20 @@ export function buildPostPlayView(props: BuildPostPlayViewProps): PostPlayView {
     return {
       heroKind: "movie-complete",
       nextUpHero: buildNextUpHero(props, "queue-only"),
-      heroLabel: "Film finished",
+      heroLabel: `You finished ${props.title}`,
       actions: withQueueNextPrimary(props, [
-        {
-          id: "replay",
-          label: "Replay",
-          primary: true,
-        },
         {
           id: "search",
           label: "Search",
+          primary: true,
+        },
+        {
+          id: "replay",
+          label: "Replay",
           primary: false,
         },
       ]),
-      discoveryHeading: "Because you watched this",
+      discoveryHeading: discoveryHeading(recommendations),
       discovery,
       // Movies have no episode chain, but a queued title can still be Up Next.
     };
@@ -395,7 +390,7 @@ export function buildPostPlayView(props: BuildPostPlayViewProps): PostPlayView {
         },
         {
           id: "copy-share-link",
-          label: "Share link",
+          label: "Share",
           primary: false,
         },
         {
@@ -403,13 +398,8 @@ export function buildPostPlayView(props: BuildPostPlayViewProps): PostPlayView {
           label: "Replay",
           primary: false,
         },
-        {
-          id: "source",
-          label: "Tracks",
-          primary: false,
-        },
       ],
-      discoveryHeading: "Because you watched this",
+      discoveryHeading: discoveryHeading(recommendations),
       discovery,
     };
   }
@@ -441,7 +431,7 @@ export function buildPostPlayView(props: BuildPostPlayViewProps): PostPlayView {
           primary: false,
         },
       ]),
-      discoveryHeading: "You might also like",
+      discoveryHeading: discoveryHeading(recommendations),
       discovery,
       // Caught up on this series, but a queued title can still be Up Next now.
     };
@@ -451,11 +441,6 @@ export function buildPostPlayView(props: BuildPostPlayViewProps): PostPlayView {
   if (postPlayState.kind === "season-finale") {
     const seasonLabel = currentSeason ? `Season ${currentSeason}` : "Season";
 
-    const seasonProgress =
-      totalEpisodes && watchedEpisodes !== undefined && totalEpisodes > 0
-        ? buildProgressBar(watchedEpisodes, totalEpisodes, "this season")
-        : undefined;
-
     return {
       heroKind: "season-finale",
       nextUpHero: buildNextUpHero(
@@ -463,7 +448,6 @@ export function buildPostPlayView(props: BuildPostPlayViewProps): PostPlayView {
         postPlayState.hasNextSeason ? "next-season" : "queue-only",
       ),
       heroLabel: `${seasonLabel} finished`,
-      progressBar: seasonProgress,
       actions: postPlayState.hasNextSeason
         ? [
             {
@@ -489,7 +473,7 @@ export function buildPostPlayView(props: BuildPostPlayViewProps): PostPlayView {
               primary: false,
             },
           ]),
-      discoveryHeading: "You might also like",
+      discoveryHeading: discoveryHeading(recommendations),
       discovery,
     };
   }
@@ -500,7 +484,7 @@ export function buildPostPlayView(props: BuildPostPlayViewProps): PostPlayView {
   const episodes = titleDetail?.episodeCount ?? totalEpisodes;
   const seriesMeta = [
     episodes ? `${episodes} episodes` : undefined,
-    seasons ? `${seasons} season${seasons === 1 ? "" : "s"}` : undefined,
+    seasons && seasons > 1 ? `${seasons} seasons` : undefined,
   ]
     .filter(Boolean)
     .join(", ");
@@ -513,7 +497,7 @@ export function buildPostPlayView(props: BuildPostPlayViewProps): PostPlayView {
   return {
     heroKind: "series-complete",
     nextUpHero: buildNextUpHero(props, "queue-only"),
-    heroLabel: "Series finished",
+    heroLabel: `You finished ${props.title}`,
     heroSub: seriesMeta || undefined,
     celebration,
     actions: withQueueNextPrimary(props, [
@@ -524,7 +508,7 @@ export function buildPostPlayView(props: BuildPostPlayViewProps): PostPlayView {
       },
       {
         id: "copy-share-link",
-        label: "Share link",
+        label: "Share",
         primary: false,
       },
       {
@@ -533,7 +517,7 @@ export function buildPostPlayView(props: BuildPostPlayViewProps): PostPlayView {
         primary: false,
       },
     ]),
-    discoveryHeading: "Because you finished this",
+    discoveryHeading: discoveryHeading(recommendations),
     discovery,
     // No episode chain remains, but a queued title can still be Up Next.
   };

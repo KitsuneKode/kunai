@@ -999,7 +999,7 @@ describe("PersistentMpvSession fake IPC lifecycle harness", () => {
     expect(harness.commands).toContainEqual(["seek", 90, "absolute"]);
   });
 
-  test("resume prompt timeout starts over without applying the resume seek", async () => {
+  test("a resume prompt nobody answers resumes", async () => {
     const harness = createHarness();
     const session = await PersistentMpvSession.create({
       stream: createStream(),
@@ -1051,18 +1051,13 @@ describe("PersistentMpvSession fake IPC lifecycle harness", () => {
         ).length >= 2,
       { label: "resume offer timed out" },
     );
-    harness.callbacks().onPropertyUpdate({
-      name: "user-data/kunai-resume-choice",
-      value: "resume",
-      observedAt: 4,
-    });
     await flushAsyncWork();
     harness.callbacks().onPropertyUpdate({ name: "duration", value: 600, observedAt: 5 });
     harness.callbacks().onPropertyUpdate({ name: "time-pos", value: 5, observedAt: 6 });
     harness.callbacks().onEndFile({ reason: "eof", observedAt: 7 });
 
     expect(await nextPlayback).toMatchObject({ endReason: "eof" });
-    expect(harness.commands).not.toContainEqual(["seek", 90, "absolute"]);
+    expect(harness.commands).toContainEqual(["seek", 90, "absolute"]);
   });
 
   test("in-process reconnect reloads the stream and restores subtitles after file-loaded", async () => {

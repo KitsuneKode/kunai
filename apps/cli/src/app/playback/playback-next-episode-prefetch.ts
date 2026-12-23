@@ -19,6 +19,7 @@ import { updatePlaybackFeedback } from "@/app/playback/playback-phase-feedback";
 import type { PlaybackLoopState } from "@/app/playback/playback-phase-session";
 import { resolveEpisodePrefetchBundle } from "@/app/playback/playback-stream-prepare";
 import type { ReadyEpisodeStream } from "@/app/playback/playback-stream-ready";
+import { loadPicksLike } from "@/app/post-play/post-playback-recommendations";
 import type { SearchResult } from "@/domain/types";
 
 export type NextEpisodePrefetch = {
@@ -185,9 +186,10 @@ export function createNextEpisodePrefetch(
         lane: "recommendation-warm",
         signal: context.signal,
         run: async () => {
-          const section = await container.recommendationService.getForTitle(title.id, title.type);
-          prefetchedRecommendationItems = section.items.filter(
-            (item) => item.title.trim().length > 0,
+          prefetchedRecommendationItems = await loadPicksLike(
+            container,
+            title,
+            stateManager.getState().mode,
           );
         },
       });

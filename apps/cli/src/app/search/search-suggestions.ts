@@ -12,6 +12,7 @@
 // =============================================================================
 
 import type { Container } from "@/container";
+import { spokenEpisode } from "@/domain/media/spoken-episode";
 import { shellModeToProviderLane } from "@/domain/provider-lane";
 import type { SearchSuggestion } from "@/domain/search/suggestion-engine";
 import type { ProviderLane, SearchResult, ShellMode } from "@/domain/types";
@@ -116,12 +117,13 @@ function searchResultFromStoredTitle(input: {
 function watchedSuggestion(row: HistoryProgress): SearchSuggestion<SearchResult> {
   const kind = correctedHistoryMediaKind(row);
   const ep = historyEpisodeLabel(row);
+  const finished = isFinished(row);
   return {
     id: `watched:${row.titleId}`,
     title: row.title,
     source: "watched",
-    badge: isFinished(row) ? "watched" : "continue",
-    meta: [kindLabel(kind), ep ?? ""].filter(Boolean).join(" · "),
+    badge: finished ? "watched" : undefined,
+    meta: [kindLabel(kind), !finished && ep ? spokenEpisode(ep) : ""].filter(Boolean).join("  "),
     recencyMs: epochMs(row.updatedAt),
     value: searchResultFromHistory(row),
   };
@@ -248,12 +250,12 @@ export function toCatalogSuggestions(
     title: chooseSearchResultTitle(result, titlePreference),
     source: "catalog",
     meta: [
-      result.year || "",
+      /^\d{4}$/u.test(result.year) ? result.year : "",
       result.isAnime ? "Anime" : kindLabel(result.type === "movie" ? "movie" : "series"),
-      result.episodeCount ? `${result.episodeCount} eps` : "",
+      result.episodeCount ? `${result.episodeCount} episodes` : "",
     ]
       .filter(Boolean)
-      .join(" · "),
+      .join("  "),
     value: result,
   }));
 }

@@ -336,7 +336,7 @@ async function pickEpisodeSelection(
       opts.currentId,
     );
     if (episode === "switch-season") {
-      // `s` from the episode picker: reopen the season picker explicitly.
+      // Tab from the episode picker: reopen the season picker explicitly.
       continue;
     }
     if (!episode) {

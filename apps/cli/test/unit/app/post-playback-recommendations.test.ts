@@ -286,6 +286,7 @@ test("post-playback recommendation items preserve playable identity for queue ac
       year: "2015",
       overview: "A careful follow-up pick.",
       posterPath: "/poster.jpg",
+      pickReason: "More like Breaking Bad",
     },
   ]);
 });
@@ -355,4 +356,62 @@ test("post-playback recommendation seed is immediate and prefetched-only", () =>
       prefetchedItems: null,
     }),
   ).toEqual([]);
+});
+
+function lane(
+  getForTitle: (id: string) => Promise<{ readonly items: readonly object[] }>,
+  watched: readonly unknown[] = [],
+): never {
+  // SAFETY: picks read only these four calls of the container.
+  return {
+    recommendationService: { getForTitle },
+    historyRepository: { listLatestByTitle: () => watched },
+    stateManager: { getState: () => ({ mode: "series" }) },
+    providerRegistry: { getAll: () => [] },
+  } as never;
+}
+
+test("picks use the catalog's own number and leave out what was already watched", async () => {
+  const asked: string[] = [];
+  const pick = (id: string, title: string) => ({
+    id,
+    type: "series",
+    title,
+    year: "2020",
+    overview: "",
+    posterPath: null,
+  });
+  const items = await loadPostPlaybackRecommendationItems(
+    lane(
+      async (id) => {
+        asked.push(id);
+        return { items: [pick("7", "Seen Already"), pick("8", "Something New")] };
+      },
+      [
+        {
+          key: "k",
+          titleId: "7",
+          title: "Seen Already",
+          mediaKind: "series",
+          positionSeconds: 1200,
+          completed: true,
+          providerId: "vidking",
+          updatedAt: "2026-06-01T10:00:00.000Z",
+          createdAt: "2026-06-01T10:00:00.000Z",
+        },
+      ],
+    ),
+    {
+      id: "allmanga-abc",
+      externalIds: { tmdbId: "95396" },
+      type: "series",
+      name: "Severance: The Show",
+    },
+    "series",
+    null,
+  );
+  expect(asked).toEqual(["95396"]);
+  expect(items.map((item) => [item.title, item.pickReason])).toEqual([
+    ["Something New", "More like Severance"],
+  ]);
 });

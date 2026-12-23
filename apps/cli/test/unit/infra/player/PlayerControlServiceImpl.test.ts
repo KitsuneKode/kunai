@@ -320,7 +320,7 @@ test("PlayerControlServiceImpl coalesces rapid episode navigation so the latest 
   expect(await previous).toBe(true);
   expect(service.consumeLastAction()).toBe("previous");
   expect(stoppedCurrentReasons).toEqual(["next-key"]);
-  expect(overlays).toEqual(["Kunai · Loading next episode…", "Kunai · Loading previous episode…"]);
+  expect(overlays).toEqual(["Loading the next episode…", "Loading the previous episode…"]);
 });
 
 test("PlayerControlServiceImpl clears a newer intent when its coalesced file-stop fails", async () => {
@@ -446,7 +446,7 @@ test("PlayerControlServiceImpl rejects unavailable episode navigation before sto
   expect(await service.nextCurrentPlayback("next-key")).toBe(false);
   expect(service.consumeLastAction()).toBeNull();
   expect(stoppedCurrentReasons).toEqual([]);
-  expect(messages).toEqual(["Kunai · No next episode · No released next episode"]);
+  expect(messages).toEqual(["No released next episode"]);
 });
 
 test("PlayerControlServiceImpl pushes episode navigation availability into active mpv controls", async () => {
@@ -515,7 +515,7 @@ test("PlayerControlServiceImpl opens stream picker requests without stopping pla
   expect(await service.pickStreamCurrentPlayback("streams-key")).toBe(true);
   expect(service.consumeLastAction()).toBeNull();
   expect(stoppedCurrentReasons).toEqual([]);
-  expect(messages).toEqual(["Kunai · Select a stream in the terminal…"]);
+  expect(messages).toEqual(["Pick a stream in the terminal"]);
 });
 
 test("PlayerControlServiceImpl stops only after a confirmed stream selection", async () => {
@@ -598,7 +598,7 @@ test("PlayerControlServiceImpl shows persistent loading overlay before stopCurre
   });
 
   expect(await service.nextCurrentPlayback("k")).toBe(true);
-  expect(ordering).toEqual(["Kunai · Loading next episode…", "stop:k"]);
+  expect(ordering).toEqual(["Loading the next episode…", "stop:k"]);
 });
 
 test("PlayerControlServiceImpl falls back to full stop when file-stop control is unavailable", async () => {

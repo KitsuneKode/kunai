@@ -228,10 +228,6 @@ describe("shouldShowSuggestionBand", () => {
   const base = {
     query: "du",
     submittedQuery: "",
-    commandMode: false,
-    calendarView: false,
-    ultraCompact: false,
-    overlayActive: false,
     searching: false,
     dismissedForQuery: null,
   };
@@ -250,16 +246,8 @@ describe("shouldShowSuggestionBand", () => {
     );
   });
 
-  test("hidden in command mode, calendar, ultra-compact, overlays, and loading", () => {
-    for (const flag of [
-      "commandMode",
-      "calendarView",
-      "ultraCompact",
-      "overlayActive",
-      "searching",
-    ] as const) {
-      expect(shouldShowSuggestionBand({ ...base, [flag]: true })).toBe(false);
-    }
+  test("hidden while a search is running", () => {
+    expect(shouldShowSuggestionBand({ ...base, searching: true })).toBe(false);
   });
 
   test("dismissal sticks to the exact draft and lifts on the next keystroke", () => {

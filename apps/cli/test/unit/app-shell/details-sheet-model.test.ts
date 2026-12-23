@@ -132,7 +132,7 @@ describe("buildDetailsSheet", () => {
       },
       availability: { providers: ["videasy"], offline: true, subs: ["en"] },
     });
-    expect(sheet.your.progressLabel).toContain("S01E05");
+    expect(sheet.your.progressLabel).toContain("Episode 5");
     expect(sheet.your.providers).toEqual(["videasy"]);
     expect(sheet.your.offline).toBe(true);
   });

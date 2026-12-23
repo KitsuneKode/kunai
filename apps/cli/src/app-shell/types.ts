@@ -69,6 +69,7 @@ export type ShellAction =
   | "share-qr"
   | "bookmark"
   | "favorite"
+  | "not-interested"
   | "follow"
   | "unfollow"
   | "mute"
@@ -189,7 +190,6 @@ export type PlaybackShellState = {
    */
   readonly queueNextEntryId?: string;
   readonly totalEpisodes?: number;
-  readonly watchedEpisodes?: number;
   readonly currentSeason?: number;
   /** Current episode number — feeds the season-aware media panel art chain. */
   readonly currentEpisode?: number;
@@ -221,6 +221,8 @@ export type PlaybackRecommendationRailItem = {
   readonly overview?: string;
   readonly posterPath?: string | null;
   readonly episodeCount?: number;
+  /** Heads the picks this one came with: "More like Severance". */
+  readonly pickReason?: string;
   readonly externalIds?: import("@/domain/types").SearchResult["externalIds"];
   readonly channelId?: string;
   readonly channelTitle?: string;
@@ -436,7 +438,16 @@ export type BrowseShellSearchResponse<T> = {
   unsupportedFilterBadges?: readonly string[];
   /** Calm parser corrections/warnings surfaced in the shell (e.g. type:anime alias). */
   warnings?: readonly string[];
-  revalidate?: Promise<BrowseShellSearchResponse<T>>;
+  /** The title searched instead of a misspelled one that found nothing. */
+  correctedTo?: string;
+};
+
+/** Titles kept out of suggestions. `toggle` answers with the line to show. */
+export type HiddenTitlesControl<T> = {
+  readonly subscribe: (listener: () => void) => () => void;
+  readonly version: () => number;
+  readonly has: (value: T) => boolean;
+  readonly toggle: (value: T) => string;
 };
 
 export type ShellPanelLine = {
@@ -461,9 +472,18 @@ export type ShellPickerOption<T> = {
   historyProgress?: { readonly percentage: number; readonly completed: boolean };
 };
 
+/** What was typed, taken along to another lane; `run` when it had been searched. */
+export type BrowseLaneCarry = { readonly query: string; readonly run: boolean };
+
 export type BrowseShellResult<T> =
   | { type: "selected"; value: T }
-  | { type: "action"; action: ShellAction; value?: T }
+  | {
+      type: "action";
+      action: ShellAction;
+      value?: T;
+      /** The words in the search box, for an action that changes lane. */
+      carry?: BrowseLaneCarry;
+    }
   /**
    * Leave the browse surface and start playing this exact title/episode.
    *
@@ -601,6 +621,7 @@ export function toShellAction(commandId: AppCommandId): ShellAction {
     case "share-qr":
     case "bookmark":
     case "favorite":
+    case "not-interested":
     case "follow":
     case "unfollow":
     case "mute":

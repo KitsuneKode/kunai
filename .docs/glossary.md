@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-22T15:11:40Z"
+lastReviewed: "2026-12-23"
 ---
 
 # Kunai — Glossary

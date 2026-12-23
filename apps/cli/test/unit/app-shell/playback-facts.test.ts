@@ -2,10 +2,14 @@ import { describe, expect, test } from "bun:test";
 
 import {
   buildTimeline,
+  plainLanguages,
+  plainQuality,
+  plainSource,
   skippablePart,
   sourceRows,
   splitEpisodeLabel,
 } from "@/app-shell/stage/playback-facts";
+import { compactPlaybackSubtitleStatus } from "@/app/playback/subtitle-status";
 import type { PlaybackTimingMetadata } from "@/domain/types";
 
 const timing: PlaybackTimingMetadata = {
@@ -90,5 +94,29 @@ test("splitEpisodeLabel keeps real names and drops placeholders", () => {
     name: "Like a Fairy Tale",
   });
   expect(splitEpisodeLabel("S02 E07 — Episode 7")).toEqual({ number: "Episode 7" });
+  expect(splitEpisodeLabel("S02E07")).toEqual({ number: "Episode 7" });
   expect(splitEpisodeLabel("Dune: Part Two")).toEqual({ name: "Dune: Part Two" });
+});
+
+test("the playing screen names quality, source and language in plain words", () => {
+  expect(plainQuality("1080p · VP9 · 30fps · 5.32 Mb/s · #614")).toBe("1080p");
+  expect(plainQuality("1080p · AV1 · 60fps · 6 Mb/s")).toBe("1080p60");
+  expect(plainQuality("1080p60 · AV1 · 60fps")).toBe("1080p60");
+  expect(plainQuality(undefined)).toBeUndefined();
+  expect(plainSource("YouTube · primary connection")).toBe("YouTube");
+  expect(plainSource("AllManga · server 2")).toBe("AllManga · server 2");
+  expect(plainLanguages("ja, en")).toBe("Japanese, English");
+  expect(plainLanguages("original")).toBe("original");
+});
+
+test.each([
+  ["subtitle selected", "on"],
+  ["subtitles off in mpv", "off"],
+  ["subtitles not found", "none found"],
+  ["subtitle lookup pending", "looking"],
+  ["1 subtitle track available", "1 to pick from"],
+  ["hardsub en", "in the picture"],
+  ["subtitle playing · English", "English"],
+])("subtitles: %s is %s", (status, words) => {
+  expect(compactPlaybackSubtitleStatus(status)).toBe(words);
 });

@@ -18,6 +18,26 @@ import type { BrowseShellOption } from "../types";
 import { useStageState } from "./stage-store";
 import { StageTitle } from "./stage-title";
 
+/**
+ * After the kind: why it is suggested, then the facts. A tight row leaves out
+ * the facts, then says "Like Breaking Bad", rather than cut a word in half.
+ */
+function secondLine({ reason, facts }: ResultRow, width: number): string {
+  if (!reason) {
+    // Whole facts only, the last one first to go.
+    let shown = facts;
+    while (measureColumns(shown) + 2 > width && shown.includes(", ")) {
+      shown = shown.slice(0, shown.lastIndexOf(", "));
+    }
+    return shown ? `  ${shown}` : "";
+  }
+  const forms = [reason, reason.replace(/^Because you \w+ /, "Like ")].flatMap((text) => [
+    ...(facts ? [`  ${text}  ${facts}`] : []),
+    `  ${text}`,
+  ]);
+  return forms.find((text) => measureColumns(text) <= width) ?? forms.at(-1) ?? "";
+}
+
 /** Two lines of text, and a gap once there is room to breathe. */
 export function resultRowHeight(rows: number): 2 | 3 {
   return rows >= 26 ? 3 : 2;
@@ -29,12 +49,14 @@ export type ResultRow = {
   readonly year?: string;
   readonly kind: string;
   readonly tint: "anime" | "series" | "movie" | "video";
+  /** Why Kunai suggests it, said before the facts. */
+  readonly reason?: string;
   readonly facts: string;
 };
 
 const VIDEO_KINDS = new Set(["Video", "Playlist", "Channel", "Short"]);
 
-export function toResultRow(option: BrowseShellOption<unknown>): ResultRow {
+export function toResultRow(option: BrowseShellOption<unknown>, saved?: boolean): ResultRow {
   // SAFETY: browse options carry a SearchResult or a test double of one; every field is optional here.
   const value = (option.value ?? {}) as Partial<SearchResult>;
   const title = sanitizeTerminalText(option.previewTitle ?? option.label);
@@ -51,11 +73,12 @@ export function toResultRow(option: BrowseShellOption<unknown>): ResultRow {
     year,
     kind,
     tint,
+    reason: value.pickReason ? sanitizeTerminalText(value.pickReason) : undefined,
     facts: [
       ...rest
         .filter((fact) => fact !== value.year && fact !== "[wl]")
         .map((fact) => fact.replace(/^(\d+(?:\.\d)?)\/10 TMDB$/, "★ $1")),
-      option.previewBadge === "wl" ? "Saved" : undefined,
+      (saved ?? option.previewBadge === "wl") ? "Saved" : undefined,
     ]
       .filter((fact): fact is string => Boolean(fact))
       .map(sanitizeTerminalText)
@@ -109,7 +132,7 @@ function ResultLine({
         </Box>
         <Text wrap="truncate" color={palette.textDim}>
           <Text color={contentTintColor(row.tint)}>{row.kind}</Text>
-          {row.facts ? `  ${row.facts}` : ""}
+          {secondLine(row, width - 2 - measureColumns(row.kind))}
         </Text>
       </Box>
     </Box>
@@ -129,9 +152,11 @@ export function StageResults<T>({
   synopsis,
   active,
   isFavorite,
+  isSaved,
   onWheel,
   onRowHover,
   onRowClick,
+  onRowOpen,
 }: {
   /** The visible window, starting at `first`. */
   readonly options: readonly BrowseShellOption<T>[];
@@ -148,9 +173,12 @@ export function StageResults<T>({
   readonly synopsis?: string;
   readonly active: boolean;
   readonly isFavorite?: (value: T) => boolean;
+  readonly isSaved?: (value: T) => boolean;
   readonly onWheel: (direction: "up" | "down") => void;
   readonly onRowHover: (index: number) => void;
   readonly onRowClick: (index: number) => void;
+  /** Right click: the title's page, with everything that can be done with it. */
+  readonly onRowOpen: (index: number) => void;
 }) {
   const listWidth = split ? Math.floor(width * 0.5) : width;
   const sideWidth = Math.max(0, width - listWidth - 4);
@@ -181,10 +209,11 @@ export function StageResults<T>({
               onWheel={onWheel}
               onHover={() => onRowHover(index)}
               onClick={() => onRowClick(index)}
+              onRightClick={() => onRowOpen(index)}
               flexShrink={0}
             >
               <ResultLine
-                row={toResultRow(option)}
+                row={toResultRow(option, isSaved?.(option.value))}
                 selected={listFocused && index === selectedIndex}
                 favorite={isFavorite?.(option.value) ?? false}
                 width={listWidth}
@@ -207,7 +236,15 @@ export function StageResults<T>({
               <PosterOutput poster={poster} />
             </Box>
           ) : null}
-          <StageTitle title={row.title} width={sideWidth} />
+          {measureColumns(row.title) <= sideWidth ? (
+            <StageTitle title={row.title} width={sideWidth} />
+          ) : (
+            wrapText(row.title, sideWidth, 3).map((line) => (
+              <Text key={line} bold color={palette.text}>
+                {line}
+              </Text>
+            ))
+          )}
           {synopsis
             ? wrapText(sanitizeTerminalText(synopsis), Math.min(46, sideWidth), 4).map((line) => (
                 <Text key={line} color={palette.text}>

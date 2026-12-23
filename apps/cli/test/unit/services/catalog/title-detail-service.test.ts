@@ -614,7 +614,7 @@ describe("TitleDetailService — graceful degradation", () => {
     const detail = await fetchTitleDetail("tmdb:1", "movie");
     expect(detail.id).toBe("tmdb:1");
     expect(detail.type).toBe("movie");
-    expect(detail.title).toBe("Unknown");
+    expect(detail.title).toBe("");
 
     restore();
   });
@@ -635,7 +635,7 @@ describe("TitleDetailService — graceful degradation", () => {
     });
 
     const degraded = await fetchTitleDetail("tmdb:701", "movie");
-    expect(degraded.title).toBe("Unknown");
+    expect(degraded.title).toBe("");
     expect(peekTitleDetail("tmdb:701", "movie")).toBeUndefined();
 
     // Clear TMDB proxy host breaker state, then verify the next call succeeds
@@ -650,7 +650,7 @@ describe("TitleDetailService — graceful degradation", () => {
     const abortController = new AbortController();
     abortController.abort();
     const aborted = await fetchTitleDetail("tmdb:702", "movie", abortController.signal);
-    expect(aborted.title).toBe("Unknown");
+    expect(aborted.title).toBe("");
     expect(peekTitleDetail("tmdb:702", "movie")).toBeUndefined();
 
     restore();
@@ -871,6 +871,46 @@ describe("anime detail stays coherent across catalogs", () => {
       expect(detail.year).toBe("2012");
       expect(detail.runtimeMinutes).toBe(109);
       expect(detail.genres?.[0]).not.toBe("Comedy");
+    } finally {
+      restore();
+    }
+  });
+
+  test("a season on AniList keeps its own count and status, not the whole show's", async () => {
+    const restore = mockFetch((url) => {
+      if (url.includes("graphql") || url.includes("anilist")) {
+        return jsonResponse({
+          data: { Media: anilistMediaPayload({ id: 154587, episodes: 28, status: "FINISHED" }) },
+        });
+      }
+      return jsonResponse(tmdbSeriesPayload({ id: 209867, status: "Returning Series" }));
+    });
+    try {
+      const detail = await fetchTitleDetail("anilist:154587", "series", undefined, {
+        isAnime: true,
+        externalIds: { anilistId: "154587", tmdbId: "209867" },
+      });
+      expect(detail.episodeCount).toBe(28);
+      expect(detail.seasonCount).toBeUndefined();
+      expect(detail.status).toBe("released");
+    } finally {
+      restore();
+    }
+  });
+
+  test.each([
+    ["Returning Series", null, "between-seasons"],
+    ["Returning Series", { air_date: "2027-01-15" }, "airing"],
+    ["In Production", null, "upcoming"],
+    ["Ended", null, "released"],
+  ] as const)("a %s show with next episode %p is %s", async (status, next, expected) => {
+    const restore = mockFetch((url) =>
+      /\/tv\/1396(?:\?|$)/u.test(url)
+        ? jsonResponse(tmdbSeriesPayload({ status, next_episode_to_air: next }))
+        : null,
+    );
+    try {
+      expect((await fetchTitleDetail("1396", "series")).status).toBe(expected);
     } finally {
       restore();
     }

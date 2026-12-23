@@ -136,7 +136,7 @@ export async function resolveEpisodeSourceAuthority(
   const { context, title, run, isOfflineLaunch } = loop;
   const { container } = context;
   const { providerRegistry, stateManager, diagnosticsService } = container;
-  const configuredProviderId = stateManager.getState().provider;
+  let configuredProviderId = stateManager.getState().provider;
   if (run.sessionSoftProviderId && run.sessionSoftProviderId !== configuredProviderId) {
     run.sessionSoftProviderId = null;
   }
@@ -177,8 +177,28 @@ export async function resolveEpisodeSourceAuthority(
             run.pendingSourceRefreshAction !== null),
         forceLocal: isOfflineLaunch || run.episodePlaybackSourceOverride === "local",
       }),
-    getProvider: (id) => providerRegistry.get(id),
+    // A title saved with a source this version no longer has plays from the
+    // lane's own source instead of stopping there.
+    getProvider: (id) => {
+      const found = providerRegistry.get(id);
+      if (found) return found;
+      try {
+        const standIn = providerRegistry.getDefaultForMode(stateManager.getState().mode);
+        return providerRegistry.get(standIn.metadata.id);
+      } catch {
+        // The registry throws for a lane with no sources at all.
+        return undefined;
+      }
+    },
   });
+  if (
+    sourceAuthority.kind === "provider" &&
+    !run.sessionSoftProviderId &&
+    sourceAuthority.provider.metadata.id !== configuredProviderId
+  ) {
+    configuredProviderId = sourceAuthority.provider.metadata.id;
+    stateManager.dispatch({ type: "SET_PROVIDER", provider: configuredProviderId });
+  }
   run.episodePlaybackSourceOverride = null;
   if (sourceAuthority.kind === "provider-unavailable") {
     return {

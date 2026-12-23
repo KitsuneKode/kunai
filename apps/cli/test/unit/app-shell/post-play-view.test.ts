@@ -73,7 +73,6 @@ describe("anime film complete", () => {
       titleType: "movie",
       postPlayState: { kind: "mid-series" },
       totalEpisodes: 2,
-      watchedEpisodes: 1,
       titleDetail: {
         id: "anilist:181053",
         type: "movie",
@@ -95,11 +94,11 @@ describe("series-complete celebration", () => {
       postPlayState: { kind: "series-complete" },
       totalEpisodes: 28,
       currentSeason: 2,
-      watchTimeSummary: "You watched ~11h over 9 days",
+      watchTimeSummary: "About 11 hours over 9 days",
     });
     expect(view.celebration).toBeDefined();
     expect(view.celebration?.statLine).toContain("28 episodes");
-    expect(view.celebration?.watchTimeLine).toBe("You watched ~11h over 9 days");
+    expect(view.celebration?.watchTimeLine).toBe("About 11 hours over 9 days");
   });
 
   it("omits watch-time line when not provided", () => {
@@ -126,7 +125,6 @@ describe("stopped-early progress", () => {
     resumeLabel: "resume S01E03  ·  0:23",
     postPlayState: { kind: "mid-series" as const },
     totalEpisodes: 10,
-    watchedEpisodes: 3,
   };
 
   it("reports position inside the episode, not progress through the season", () => {
@@ -137,7 +135,7 @@ describe("stopped-early progress", () => {
     });
 
     expect(view.heroKind).toBe("stopped-early");
-    expect(view.progressBar?.label).toBe("0:23 / 48:11");
+    expect(view.progressBar?.label).toBe("48m left");
     expect(view.progressBar?.percent).toBe(1);
     // The season numbers must not be what the bar reports.
     expect(view.progressBar?.label).not.toContain("3 / 10");
@@ -149,12 +147,11 @@ describe("stopped-early progress", () => {
       ...stoppedEarly,
       titleType: "movie",
       totalEpisodes: undefined,
-      watchedEpisodes: undefined,
       resumePositionSeconds: 1800,
       episodeDurationSeconds: 7200,
     });
 
-    expect(view.progressBar?.label).toBe("30:00 / 2:00:00");
+    expect(view.progressBar?.label).toBe("1h 30m left");
   });
 
   it("omits progress when the player reported no runtime", () => {

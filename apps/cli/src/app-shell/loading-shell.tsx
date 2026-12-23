@@ -106,11 +106,14 @@ function useRuntimeHealthLine(
  */
 function PlaybackShellInput({
   input,
+  counting,
   onCancel,
   onUndo,
   onToggleMemory,
 }: {
   readonly input: PlaybackShellInputContext;
+  /** Something starts by itself in a moment: Enter starts it now, Esc stops it. */
+  readonly counting: boolean;
   readonly onCancel?: () => void;
   readonly onUndo?: () => void;
   readonly onToggleMemory: () => void;
@@ -125,7 +128,8 @@ function PlaybackShellInput({
       requestAppShutdown({ reason: "SIGINT", exitCode: 130 });
       return;
     }
-    if (modifiers.escape && input.cancellable && onCancel) return onCancel();
+    if (counting && modifiers.return) return input.handlers.onNext?.();
+    if (modifiers.escape && (input.cancellable || counting) && onCancel) return onCancel();
     // Unbound here otherwise, and the service no-ops when nothing is undoable.
     if (isUndoKey(key, modifiers) && onUndo) {
       onUndo();
@@ -398,6 +402,7 @@ export const LoadingShell = React.memo(function LoadingShell({
       letterKeysHandledExternally
       escapeAction={null}
       onFooterAction={(action) => {
+        if (action.key === "Esc") return onCancel?.();
         const shiftedFallback = action.key === "⇧F";
         const effect = resolvePlaybackShellInput(
           shiftedFallback ? "F" : action.key,
@@ -422,6 +427,7 @@ export const LoadingShell = React.memo(function LoadingShell({
     >
       <PlaybackShellInput
         input={playbackInput}
+        counting={Boolean(state.autoNext)}
         onCancel={onCancel}
         onUndo={onUndo}
         onToggleMemory={() => setMemoryPanelVisible((visible) => !visible)}
@@ -442,7 +448,7 @@ export const LoadingShell = React.memo(function LoadingShell({
           rows={stageRows}
           favorite={isFavorite?.() ?? false}
           poster={poster}
-          trouble={playbackTroubleActive ? (loadingIssue ?? "Stream stalled") : null}
+          trouble={playbackTroubleActive ? (loadingIssue ?? "The stream stopped") : null}
           canSkip={
             Boolean(onSkipSegment) &&
             (state.playerCapabilities ?? MANAGED_MPV_CAPABILITIES).autoSkip

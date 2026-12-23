@@ -5,6 +5,7 @@
 
 import type { ContentType, SearchResult } from "@/domain/types";
 import { createCacheGenerationGate } from "@/infra/concurrency/cache-generation";
+import { classifyRecordAnime } from "@/services/anime-classifier";
 import { parseCachedSearchResults } from "@/services/catalog/cached-search-results";
 import {
   recordFallbackCatalogAnswer,
@@ -88,6 +89,7 @@ function toSearchResult(
     overview: String(item["overview"] ?? ""),
     posterPath: item["poster_path"] ? String(item["poster_path"]) : null,
     rating: typeof item["vote_average"] === "number" ? item["vote_average"] : null,
+    ...(classifyRecordAnime(item) ? { isAnime: true } : null),
   };
 }
 

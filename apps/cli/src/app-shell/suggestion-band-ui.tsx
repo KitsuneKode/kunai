@@ -6,6 +6,7 @@ import type { ScoredSuggestion, SuggestionBandModel } from "@/domain/search/sugg
 import { Box, Text } from "ink";
 import React from "react";
 
+import { MouseTarget } from "./mouse/MouseRegions";
 import { plainModeEnabled, selectionPrefix } from "./plain-mode";
 import { measureColumns, sanitizeTerminalText, truncateLine } from "./shell-text";
 import { palette } from "./shell-theme";
@@ -60,7 +61,7 @@ function SuggestionRow<TValue>({
   const { suggestion } = item;
   const badge = suggestion.badge?.trim() ?? "";
   const meta = suggestion.meta?.trim() ?? "";
-  const rightText = [meta, badge].filter(Boolean).join("  ·  ");
+  const rightText = [meta, badge].filter(Boolean).join("  ");
   const plain = plainModeEnabled();
   if (plain) {
     const suffix = rightText ? ` — ${rightText}` : "";
@@ -74,15 +75,13 @@ function SuggestionRow<TValue>({
     );
   }
   const rightWidth =
-    rightText.length > 0
-      ? Math.min(measureColumns(rightText), 24, Math.max(0, rowWidth - MARKER_WIDTH - 10))
-      : 0;
+    rightText.length > 0 ? Math.min(measureColumns(rightText), Math.floor(rowWidth * 0.55)) : 0;
   const titleBudget = Math.max(1, rowWidth - MARKER_WIDTH - (rightWidth > 0 ? rightWidth + 2 : 0));
 
   return (
     <Box
       width={rowWidth}
-      backgroundColor={selected ? palette.accentFill : undefined}
+      backgroundColor={selected ? palette.surfaceActive : undefined}
       flexDirection="row"
       overflow="hidden"
     >
@@ -92,9 +91,8 @@ function SuggestionRow<TValue>({
           {titleSegments(suggestion.title, item.matchIndices, titleBudget).map((segment) => (
             <Text
               key={segment.start}
-              color={segment.matched ? palette.accent : selected ? palette.text : palette.textDim}
-              bold={selected && segment.matched}
-              dimColor={!selected && !segment.matched}
+              color={segment.matched ? palette.accent : palette.text}
+              bold={selected}
             >
               {segment.text}
             </Text>
@@ -103,7 +101,7 @@ function SuggestionRow<TValue>({
       </Box>
       {rightWidth > 0 ? (
         <Box width={rightWidth + 2} justifyContent="flex-end">
-          <Text wrap="truncate" color={palette.dim} dimColor>
+          <Text wrap="truncate" color={palette.muted}>
             {truncateLine(rightText, rightWidth)}
           </Text>
         </Box>
@@ -126,11 +124,17 @@ export function SearchSuggestionBand<TValue>({
   selectedIndex = -1,
   width,
   maxRows = 9,
+  active = true,
+  onHover,
+  onPick,
 }: {
   readonly model: SuggestionBandModel<TValue>;
   readonly selectedIndex?: number;
   readonly width: number;
   readonly maxRows?: number;
+  readonly active?: boolean;
+  readonly onHover?: (index: number) => void;
+  readonly onPick?: (item: ScoredSuggestion<TValue>) => void;
 }) {
   const capacity = getSuggestionBandRowCount(model, maxRows);
   if (capacity === 0) return null;
@@ -153,12 +157,19 @@ export function SearchSuggestionBand<TValue>({
             );
           case "item":
             return (
-              <SuggestionRow
+              <MouseTarget
                 key={`i:${row.item.suggestion.id}`}
-                item={row.item}
-                selected={row.item.suggestion === selected}
-                rowWidth={width}
-              />
+                id={`suggestion:${row.item.suggestion.id}`}
+                active={active && onPick !== undefined}
+                onHover={() => onHover?.(model.items.indexOf(row.item))}
+                onClick={() => onPick?.(row.item)}
+              >
+                <SuggestionRow
+                  item={row.item}
+                  selected={row.item.suggestion === selected}
+                  rowWidth={width}
+                />
+              </MouseTarget>
             );
           case "skeleton":
             return (

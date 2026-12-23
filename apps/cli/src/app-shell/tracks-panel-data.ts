@@ -144,8 +144,7 @@ export async function buildTracksPanelData(
           section: "source",
           title: "Source",
           selectable: false,
-          emptyReason:
-            "Change audio and subtitles in the player. Stream the title to change its source.",
+          emptyReason: "Audio and subtitles are in the player.",
           rows: [
             {
               section: "source",
@@ -153,7 +152,7 @@ export async function buildTracksPanelData(
               value: "local-file",
               selected: true,
               enabled: false,
-              reason: "Validated local file",
+              reason: "This is your downloaded file",
               detail: "Tracks: player controls",
               risk: "normal",
             },
@@ -240,7 +239,7 @@ export async function buildTracksPanelData(
       return {
         ...group,
         selectable: !automatic,
-        emptyReason: "No alternate quality reported by this source",
+        emptyReason: "This source has one quality",
         rows: [
           {
             ...only,
@@ -251,7 +250,7 @@ export async function buildTracksPanelData(
             detail: knownQuality
               ? `${only.label} · only reported quality`
               : "Quality chosen by the stream",
-            reason: automatic ? "No alternate quality reported by this source" : undefined,
+            reason: automatic ? "This source has one quality" : undefined,
           },
         ],
       };

@@ -36,31 +36,31 @@ type StopBackedIntentOptions = PlaybackIntentPayload & {
 function episodeTransitionLoadingLabel(action: PlaybackControlAction): string | null {
   switch (action) {
     case "next":
-      return "Kunai · Loading next episode…";
+      return "Loading the next episode…";
     case "previous":
-      return "Kunai · Loading previous episode…";
+      return "Loading the previous episode…";
     case "refresh":
-      return "Kunai · Refreshing stream…";
+      return "Reloading the stream…";
     case "recover":
-      return "Kunai · Recovering playback…";
+      return "Getting the stream back…";
     case "recompute":
-      return "Kunai · Recomputing sources…";
+      return "Looking for sources again…";
     case "fallback":
-      return "Kunai · Trying another provider…";
+      return "Trying another source…";
     case "pick-stream":
-      return "Kunai · Select a stream in the terminal…";
+      return "Pick a stream in the terminal";
     case "pick-source":
-      return "Kunai · Select a source in the terminal…";
+      return "Pick a source in the terminal";
     case "pick-quality":
-      return "Kunai · Select quality in the terminal…";
+      return "Pick the quality in the terminal";
     case "pick-episode":
-      return "Kunai · Select an episode in the terminal…";
+      return "Pick an episode in the terminal";
     case "cycle-source":
-      return "Kunai · Cycling server / source…";
+      return "Trying the next source…";
     case "cycle-audio":
-      return "Kunai · Toggling Sub / Dub…";
+      return "Switching between sub and dub…";
     case "switch-title":
-      return "Kunai · Switching title…";
+      return "Switching title…";
     default:
       return null;
   }
@@ -628,11 +628,11 @@ export class PlayerControlServiceImpl implements PlayerControlService {
   ): Promise<void> {
     const label =
       this.pendingStreamSelection && action === "pick-source"
-        ? "Kunai · Switching source…"
+        ? "Switching source…"
         : this.pendingStreamSelection && action === "pick-quality"
-          ? "Kunai · Switching quality…"
+          ? "Switching quality…"
           : this.pendingStreamSelection && action === "pick-stream"
-            ? "Kunai · Switching stream…"
+            ? "Switching stream…"
             : episodeTransitionLoadingLabel(action);
     if (!label) return;
     if (active.setEpisodeTransitionLoading) {
@@ -688,10 +688,9 @@ export class PlayerControlServiceImpl implements PlayerControlService {
       action === "next"
         ? availability.nextUnavailableReason
         : availability.previousUnavailableReason;
-    const message = compact([
-      action === "next" ? "Kunai · No next episode" : "Kunai · No previous episode",
-      unavailableReason,
-    ]).join(" · ");
+    const message =
+      unavailableReason ??
+      (action === "next" ? "This is the last episode." : "This is the first episode.");
 
     if (active?.showOsdMessage) {
       await active.showOsdMessage(message, 2_500);
@@ -797,10 +796,6 @@ function normalizeSubtitleAttachmentResult(
       : { status: "none-requested", attachedCount: 0 };
   }
   return value ?? { status: "no-ipc", attachedCount: 0 };
-}
-
-function compact(values: readonly (string | null | undefined | false)[]): string[] {
-  return values.filter((value): value is string => typeof value === "string" && value.length > 0);
 }
 
 function isPlaybackPickerAction(action: PlaybackControlAction): action is PlaybackPickerAction {

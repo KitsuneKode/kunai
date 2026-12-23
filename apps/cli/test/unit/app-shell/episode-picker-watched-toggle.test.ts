@@ -1,40 +1,26 @@
 import { expect, test } from "bun:test";
 
-import { isFinished } from "@/services/continuation/history-progress";
-import type { HistoryProgress } from "@kunai/storage";
+import { pickedEpisode, withMarks } from "@/app-shell/episode-picker-mark";
 
-function episodePickerAlreadyWatched(progress: HistoryProgress | undefined): boolean {
-  return progress ? isFinished(progress) : false;
-}
-
-function row(partial: Partial<HistoryProgress>): HistoryProgress {
-  return {
-    key: "k",
-    titleId: "t1",
-    mediaKind: "series",
-    title: "Demo",
-    positionSeconds: 0,
-    completed: false,
-    updatedAt: "2026-01-01T00:00:00.000Z",
-    createdAt: "2026-01-01T00:00:00.000Z",
-    ...partial,
-  };
-}
-
-test("episode picker preserves unfinished credits progress for explicit m toggle", () => {
-  const progress = row({
-    completed: false,
-    positionSeconds: 1_152,
-    durationSeconds: 1_200,
-  });
-  expect(episodePickerAlreadyWatched(progress)).toBe(false);
+test("a picked value is an episode with or without its season", () => {
+  expect(pickedEpisode("2:4", 1)).toEqual({ season: 2, episode: 4 });
+  expect(pickedEpisode("2:4:provider-id", 1)).toEqual({ season: 2, episode: 4 });
+  expect(pickedEpisode("4", 3)).toEqual({ season: 3, episode: 4 });
+  expect(pickedEpisode("__kunai:switch-season__", 3)).toBeNull();
 });
 
-test("episode picker treats partial progress as unwatched for m toggle", () => {
-  const progress = row({
-    completed: false,
-    positionSeconds: 400,
-    durationSeconds: 1_200,
-  });
-  expect(episodePickerAlreadyWatched(progress)).toBe(false);
+test("a mark shows at once on the list that was already open", () => {
+  const options = [
+    { value: "1:1", label: "Episode 1", tone: "success" as const, badge: "✓" },
+    { value: "1:2", label: "Episode 2", badge: "40%" },
+    { value: "1:3", label: "Episode 3" },
+  ];
+  const marked = withMarks(
+    options,
+    new Map([
+      ["1:1", false],
+      ["1:2", true],
+    ]),
+  );
+  expect(marked.map((option) => option.badge)).toEqual([undefined, "✓", undefined]);
 });

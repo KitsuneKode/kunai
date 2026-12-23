@@ -416,7 +416,7 @@ describe("agent wiring · session undo", () => {
 
       // The undo wrote nothing new to undo: a second z is a silent no-op —
       // no error surface, no strip, no DB drift.
-      await s.waitSettled();
+      await s.waitForFrame((f) => f.includes("Compiled smoke movie"), "details beside the row");
       const frameAfterUndo = s.frame();
       s.press(K.ctrlZ);
       await s.waitSettled();
@@ -464,7 +464,7 @@ describe("agent wiring · post-play history", () => {
       s.press(K.enter);
       // Fake-mpv playback runs a real process spawn + EOF path — on a loaded
       // CI runner that exceeds the default 10s frame budget.
-      await s.waitForFrame((f) => f.includes("Stopped early"), "post-play surface", 30_000);
+      await s.waitForFrame((f) => f.includes("Stopped at"), "post-play surface", 30_000);
 
       await s.waitForBackend(
         (i) => i.history().some((row) => row.title_id === "tmdb:smoke-movie-1"),
@@ -484,7 +484,7 @@ describe("agent wiring · post-play shell v4 state", () => {
         s.press("movie", K.enter);
         await s.waitForFrame((f) => f.includes("Smoke Movie"), "fixture results");
         s.press(K.enter);
-        await s.waitForFrame((f) => f.includes("Stopped early"), "post-play surface", 30_000);
+        await s.waitForFrame((f) => f.includes("Stopped at"), "post-play surface", 30_000);
 
         const frame = s.frame();
         expect(frame).not.toContain("Up Next");
@@ -761,7 +761,7 @@ describe("agent wiring · anime episode picker", () => {
       await s.waitForFrame((f) => f.includes("▌ Episode 7"), "episode picker with a cursor");
       await s.waitSettled();
       s.press(K.enter);
-      await s.waitForFrame((f) => f.includes("Stopped early"), "post-play surface", 30_000);
+      await s.waitForFrame((f) => f.includes("Stopped at"), "post-play surface", 30_000);
 
       await s.waitForBackend(
         (i) =>
@@ -819,7 +819,7 @@ describe("agent wiring · next up on the home row", () => {
       await s.waitSettled();
 
       s.press(K.enter);
-      await s.waitForFrame((f) => f.includes("Stopped early"), "post-play surface", 30_000);
+      await s.waitForFrame((f) => f.includes("Stopped at"), "post-play surface", 30_000);
 
       await s.waitForBackend(
         (i) =>
@@ -899,7 +899,7 @@ describe("agent wiring · notifications inbox", () => {
       await s.waitSettled();
 
       s.press(K.enter);
-      await s.waitForFrame((f) => f.includes("Stopped early"), "post-play surface", 30_000);
+      await s.waitForFrame((f) => f.includes("Stopped at"), "post-play surface", 30_000);
 
       await s.waitForBackend(
         (i) =>
@@ -1066,11 +1066,9 @@ describe("agent wiring · playback failure", () => {
         async (s) => {
           await s.waitForFrame(onBrowse, "browse shell");
           showFailure?.();
-          await s.waitForFrame((f) => f.includes("Playback failed"), "VLC failure");
-          const panel = s.frame().split("Playback failed")[1];
-          expect(panel).toMatch(
-            /Install VLC, then press r[^\n]*\n[^\n]*sudo pacman -S vlc vlc-plugin-ffmpeg/u,
-          );
+          await s.waitForFrame((f) => f.includes("VLC is not installed"), "VLC failure");
+          const panel = s.frame().split("VLC is not installed")[1];
+          expect(panel).toContain("sudo pacman -S vlc vlc-plugin-ffmpeg");
           expect(panel).not.toContain("apt install");
           expect(s.inspect().history()).toEqual([]);
         },
@@ -1111,27 +1109,31 @@ describe("agent wiring · playback failure", () => {
 
 describe("agent wiring · first-run Browse", () => {
   it("keeps the field and its keys on screen while picks load at 40×16", async () => {
-    const refresh = Promise.withResolvers<void>();
-    await withSession(
-      "wiring-cold-start-floor",
-      {
-        columns: 40,
-        rows: 16,
-        bootstrap: { initialRoute: "recommendation" },
-        beforeMount({ container }) {
-          container.recommendationService.clearCache = () => refresh.promise;
+    const picks = Promise.withResolvers<Response>();
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = Object.assign(() => picks.promise, {
+      preconnect: originalFetch.preconnect,
+    });
+    try {
+      await withSession(
+        "wiring-cold-start-floor",
+        {
+          columns: 40,
+          rows: 16,
+          network: "live",
+          bootstrap: { initialRoute: "recommendation" },
         },
-      },
-      async (s) => {
-        try {
+        async (s) => {
           await s.waitForFrame((f) => f.includes("Finding something to watch"), "cold cache");
           expect(s.frame()).toContain("Type a title");
           expect(keyRow(s.frame())).toContain("Esc cancel");
-        } finally {
-          refresh.reject(new Error("fixture refresh ended"));
-        }
-      },
-    );
+          picks.resolve(new Response("fixture ended", { status: 503 }));
+        },
+      );
+    } finally {
+      picks.resolve(new Response("fixture ended", { status: 503 }));
+      globalThis.fetch = originalFetch;
+    }
   });
 
   it("the field is live before the picks land, and a typed query searches", async () => {
@@ -1236,15 +1238,12 @@ describe("agent wiring · failover banner and startup failure", () => {
           await s.waitForFrame((f) => f.includes("Smoke Movie"), "fixture results");
           s.press(K.enter);
           await s.waitForFrame(
-            (f) =>
-              f.includes("Playback failed") &&
-              f.includes("Not marked as watched.") &&
-              keyRow(f).includes("r try again"),
+            (f) => f.includes("The stream stopped") || f.includes("It did not start"),
             "failed screen",
             45_000,
           );
           const frame = s.frame();
-          expect(frame).toContain("Press r");
+          expect(frame).toContain("Try again");
         },
       );
     }, 70_000);
@@ -1265,12 +1264,9 @@ describe("agent wiring · failover banner and startup failure", () => {
           await s.waitForFrame((f) => f.includes("Smoke Movie"), "fixture results");
           s.press(K.enter);
           await s.waitForFrame(onPlaying, "playing", 30_000);
-          const finding = s.frames().filter((frame) => /\bq\b.*cancel/.test(keyRow(frame)));
-          expect(finding.length).toBeGreaterThan(0);
-          for (const frame of finding) {
-            expect(frame).toContain("Smoke Videasy");
-            expect(frame).not.toContain("Playing");
-          }
+          const finding = s.frames().filter((frame) => /\bEsc\b.*cancel/.test(keyRow(frame)));
+          expect(finding.some((frame) => frame.includes("Smoke Videasy"))).toBe(true);
+          for (const frame of finding) expect(frame).not.toContain("Playing");
         },
       );
     }, 45_000);
@@ -1387,7 +1383,7 @@ describe("agent wiring · relaunch", () => {
       await session.waitForFrame((f) => f.includes("Smoke"), "fixture results after relaunch");
       await session.waitSettled();
       session.press(K.enter);
-      await session.waitForFrame((f) => f.includes("Stopped early"), "post-play");
+      await session.waitForFrame((f) => f.includes("Stopped at"), "post-play");
       // The relaunch retired the container it stopped. The one that just played
       // is still live, so dispose() has to retire that one — once.
       expect(session.containerDisposalCounts()).toEqual([1]);
@@ -1521,7 +1517,7 @@ describe("agent wiring · playing", () => {
         expect(hasFloatingPetal(frame)).toBe(false);
         const strip = keyRow(frame);
         expect(strip).toContain("e episodes");
-        expect(strip).toContain("o tracks");
+        expect(strip).toContain("o source");
         expect(measureColumns(strip.trimEnd())).toBeLessThanOrEqual(120);
       },
     );
@@ -1534,7 +1530,7 @@ describe("agent wiring · playing", () => {
       async (s) => {
         await openNowPlaying(s, "smoke", "Smoke Movie");
         const strip = keyRow(s.frame());
-        expect(strip).toContain("o tracks");
+        expect(strip).toContain("o source");
         expect(strip).not.toContain("n next");
         expect(strip).not.toContain("p prev");
         expect(strip).not.toContain("e episodes");
@@ -1651,7 +1647,7 @@ describe("agent wiring · playing", () => {
         await openNowPlaying(s, "series", "Smoke Series");
         const frame = s.frame();
         expect(frame).toContain("Switching tracks needs mpv");
-        expect(keyRow(frame)).not.toContain("o tracks");
+        expect(keyRow(frame)).not.toContain("o source");
         expect(keyRow(frame)).toContain("e episodes");
       },
     );

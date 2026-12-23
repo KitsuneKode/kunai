@@ -45,7 +45,7 @@ describe("search failure policy", () => {
       },
     );
 
-    expect(note).toBe("Search failed: Search service unreachable · retry or open /offline");
+    expect(note).toBe("You're offline. /offline has what you downloaded.");
   });
 
   test("limited failures offer retry without falsely declaring full offline mode", () => {
@@ -63,6 +63,6 @@ describe("search failure policy", () => {
       },
     );
 
-    expect(note).toBe("Search failed: Search service timed out · retry");
+    expect(note).toBe("Search is not answering right now.");
   });
 });

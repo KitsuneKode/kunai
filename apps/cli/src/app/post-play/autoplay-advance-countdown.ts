@@ -32,7 +32,7 @@ export async function runAutoplayAdvanceCountdown(
  * notice stays until the next thing takes the screen, which clears it.
  */
 export async function runVisibleAdvanceCountdown(
-  stateManager: Pick<SessionStateManager, "dispatch" | "getState">,
+  stateManager: Pick<SessionStateManager, "dispatch" | "getState" | "subscribe">,
   {
     next,
     ...options
@@ -47,11 +47,24 @@ export async function runVisibleAdvanceCountdown(
       notice: { ...next, secondsLeft, secondsTotal: options.seconds },
     });
   const answer = () => stateManager.getState().autoNext?.answer;
+  // An answer ends the second it was given in, not the next one.
+  let wake = () => {};
+  const unsubscribe = stateManager.subscribe(() => {
+    if (answer()) wake();
+  });
+  const sleep = options.sleep ?? ((ms: number) => Bun.sleep(ms));
   let result: AutoplayAdvanceCountdownResult = "cancelled";
   try {
     result = await runAutoplayAdvanceCountdown({
-      sleep: (ms) => Bun.sleep(ms),
       ...options,
+      sleep: (ms) =>
+        Promise.race([
+          sleep(ms),
+          new Promise<void>((resolve) => {
+            wake = resolve;
+            if (answer()) resolve();
+          }),
+        ]),
       isCancelled: () => answer() === "stop" || options.isCancelled(),
       shouldSkip: () => answer() === "start" || options.shouldSkip?.() === true,
       onTick: (remaining) => {
@@ -61,6 +74,7 @@ export async function runVisibleAdvanceCountdown(
     });
     return result;
   } finally {
+    unsubscribe();
     if (result === "cancelled") stateManager.dispatch({ type: "SET_AUTO_NEXT", notice: null });
     else publish(0);
   }

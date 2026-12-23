@@ -1,5 +1,6 @@
 import { toBrowseResultOption } from "@/app/search/browse-option-mappers";
 import type { PhaseContext } from "@/app/session/Phase";
+import { resolveTitleHistoryLookupId } from "@/domain/catalog/title-history-lookup";
 import type { SearchResult } from "@/domain/types";
 import {
   resultEnrichmentKey,
@@ -64,7 +65,12 @@ export function mapBrowseResultOption(
 ): ReturnType<typeof toBrowseResultOption> {
   return toBrowseResultOption(
     result,
-    context.historyMap[result.id] ?? null,
+    // History files a TMDB title as `tmdb:123`; the catalog row says `123`.
+    context.historyMap[result.id] ??
+      context.historyMap[
+        resolveTitleHistoryLookupId(result, container.stateManager.getState().mode)
+      ] ??
+      null,
     container.config.animeTitlePreference,
     context.enrichments.get(resultEnrichmentKey(result)) ?? null,
     container.listService,

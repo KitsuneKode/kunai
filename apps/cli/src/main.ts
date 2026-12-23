@@ -138,8 +138,8 @@ export function createMainShutdownRuntime(deps: MainShutdownDeps): ShutdownRunti
       await Promise.allSettled([
         Promise.resolve().then(() => container.activePlaybackCheckpoint.flush()),
         container.config.flushPending(),
-        import("@/services/persistence/search-history").then(({ flushSearchHistory }) =>
-          flushSearchHistory(),
+        import("@/services/persistence/flush-lists").then(({ flushPersistedLists }) =>
+          flushPersistedLists(),
         ),
         container.downloadService.pauseActiveJobsForShutdown("download paused by shutdown", {
           gracefulWaitMs: shutdownWaitBudgetMs,

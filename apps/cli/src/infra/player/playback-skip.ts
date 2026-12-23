@@ -120,13 +120,13 @@ export function findPlaybackSegmentAtPosition(
 export function playbackSkipKindLabel(kind: PlaybackSkipKind): string {
   switch (kind) {
     case "intro":
-      return "SKIP INTRO";
+      return "Skip intro";
     case "recap":
-      return "SKIP RECAP";
+      return "Skip recap";
     case "credits":
-      return "SKIP CREDITS";
+      return "Skip credits";
     case "preview":
-      return "SKIP PREVIEW";
+      return "Skip preview";
   }
 }
 

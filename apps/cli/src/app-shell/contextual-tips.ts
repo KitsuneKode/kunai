@@ -17,7 +17,9 @@ import {
   CONTEXTUAL_TIPS,
   contextualTipEligible,
   contextualTipForCommand,
+  MOMENT_TIPS,
   type ContextualTip,
+  type ContextualTipMoment,
   type ContextualTipSurface,
 } from "@/domain/session/contextual-tips";
 
@@ -59,31 +61,53 @@ export function notePaletteCommand(
   commandId: AppCommandId,
 ): void {
   const tip = contextualTipForCommand(commandId, surface);
-  if (!tip) return;
+  const line = tip && contextualTipLine(tip);
+  if (tip && line && claimTip(container, tip.id)) tipListener?.(line);
+}
 
+/** One line at the moment it helps, once ever. Gated and remembered like the rest. */
+export function noteTipMoment(container: Container, moment: ContextualTipMoment): void {
+  const tip = MOMENT_TIPS[moment];
+  if (moment === "player-opened") {
+    // A player that cannot show it keeps the tip for one that can.
+    const player = container.playerControl.getActive();
+    if (player?.showOsdMessage && claimTip(container, tip.id)) {
+      void player.showOsdMessage(tip.teach, 5_000).catch(() => undefined);
+    }
+    return;
+  }
+  if (claimTip(container, tip.id)) tipListener?.(`tip: ${tip.teach}`);
+}
+
+/** What a surface needs to teach: palette picks and first times. */
+export function tipHandlers(container: Container, surface: ContextualTipSurface) {
+  return {
+    onPaletteCommand: (commandId: AppCommandId) =>
+      notePaletteCommand(container, surface, commandId),
+    onTipMoment: (moment: ContextualTipMoment) => noteTipMoment(container, moment),
+  };
+}
+
+/** True once per tip, ever, and only while tips are on and nothing covers the screen. */
+function claimTip(container: Container, id: string): boolean {
   const config = container.config;
   const overlayOpen = container.stateManager.getState().activeModals.length > 0;
   if (
-    !contextualTipEligible(tip, {
-      tipsEnabled: config.tipsEnabled,
-      seenTips: config.seenTips,
-      overlayOpen,
-    })
+    !contextualTipEligible(
+      { id },
+      { tipsEnabled: config.tipsEnabled, seenTips: config.seenTips, overlayOpen },
+    )
   ) {
-    return;
+    return false;
   }
-
-  const line = contextualTipLine(tip);
-  if (!line) return;
 
   // update() is memory-only; save() is what makes the tip once-ever across
   // restarts. Fire-and-forget matches how other shell-owned config writes go.
   void config
-    .update({ seenTips: [...config.seenTips, tip.id] })
+    .update({ seenTips: [...config.seenTips, id] })
     .then(() => config.save())
     .catch(() => undefined);
-
-  tipListener?.(line);
+  return true;
 }
 
 export type ContextualTipCatalogEntry = {
@@ -96,9 +120,17 @@ export type ContextualTipCatalogEntry = {
 export function contextualTipCatalog(
   seenTips: readonly string[],
 ): readonly ContextualTipCatalogEntry[] {
-  return CONTEXTUAL_TIPS.flatMap((tip) => {
-    const line = contextualTipLine(tip);
-    if (!line) return [];
-    return [{ id: tip.id, line, seen: seenTips.includes(tip.id) }];
-  });
+  const moments = Object.values(MOMENT_TIPS).map((tip) => ({
+    id: tip.id,
+    line: `tip: ${tip.teach}`,
+    seen: seenTips.includes(tip.id),
+  }));
+  return [
+    ...CONTEXTUAL_TIPS.flatMap((tip) => {
+      const line = contextualTipLine(tip);
+      if (!line) return [];
+      return [{ id: tip.id, line, seen: seenTips.includes(tip.id) }];
+    }),
+    ...moments,
+  ];
 }

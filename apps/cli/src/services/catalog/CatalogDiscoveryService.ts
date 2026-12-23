@@ -614,7 +614,7 @@ async function loadTmdbSurpriseList(
     });
 }
 
-const ANILIST_MEDIA_FIELDS = `
+export const ANILIST_MEDIA_FIELDS = `
         id
         title{romaji english native}
         coverImage{extraLarge large}
@@ -765,7 +765,7 @@ async function postAniList(
   }
 }
 
-async function fetchAniListMedia(
+export async function fetchAniListMedia(
   source: string,
   body: JsonObject,
   signal?: AbortSignal,
@@ -805,7 +805,7 @@ type AniListDiscoveryMedia = {
   readonly synonyms?: readonly string[] | null;
 };
 
-function anilistMediaToSearchResult(media: AniListDiscoveryMedia): SearchResult {
+export function anilistMediaToSearchResult(media: AniListDiscoveryMedia): SearchResult {
   const title = media.title?.english || media.title?.romaji || media.title?.native || "Unknown";
   const aliases = buildAniListAliases(title, media);
   const posterPath = media.coverImage?.extraLarge ?? media.coverImage?.large ?? null;

@@ -82,8 +82,8 @@ export function generalSettingsRows(ctx: SettingsRegistryContext): SettingRowDef
       id: "tipsEnabled",
       effectTiming: "immediate",
       configKeys: ["tipsEnabled"],
-      label: "Shortcut tips",
-      detail: "Show the direct key once after you use a command the long way",
+      label: "Tips",
+      detail: "One line the first time it helps, never twice",
       read: (config) => config.tipsEnabled,
       write: (config, value) => ({ ...config, tipsEnabled: value }),
     },
@@ -92,15 +92,15 @@ export function generalSettingsRows(ctx: SettingsRegistryContext): SettingRowDef
       id: "resetTips",
       configKeys: ["seenTips"],
       label: "Reset tips",
-      detail: "Show every shortcut tip once more",
+      detail: "Show every tip once more",
       run: async (actionCtx) => {
         const count = actionCtx.container.config.seenTips.length;
         if (count === 0) {
-          return "No shortcut tips have been shown yet.";
+          return "No tips have been shown yet.";
         }
         await actionCtx.container.config.update({ seenTips: [] });
         await actionCtx.container.config.save();
-        return `Reset ${count} shortcut ${count === 1 ? "tip" : "tips"}. Each will show once more.`;
+        return `Reset ${count} ${count === 1 ? "tip" : "tips"}. Each will show once more.`;
       },
     },
     ...languageSettingsRows(ctx),

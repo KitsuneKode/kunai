@@ -1,3 +1,7 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+
+import { forceSettleAllRootContent } from "@/app-shell/root-content-state";
 /**
  * L2 agent driver — mounts the REAL root shell (`AppRoot`) plus the REAL
  * session loop (`SessionController.run`) against a REAL container on a
@@ -30,16 +34,14 @@
  *  - relaunch() is a fresh container on that same profile. It disposes the
  *    old one completely, then boots again. beforeMount does not re-run.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
-
-import { forceSettleAllRootContent } from "@/app-shell/root-content-state";
+import { clearDiscoveryListCache } from "@/app/discover/discovery-lists";
 import type { SessionBootstrap, SessionController } from "@/app/session/SessionController";
 import type { ShutdownIntent } from "@/app/session/shutdown-coordinator";
 import { bindShutdownRequestHandler } from "@/app/session/shutdown-request";
 import type { Container } from "@/container";
 import { disposeContainer } from "@/container/dispose-container";
 import type { SessionState } from "@/domain/session/SessionState";
+import { clearTmdbSessionCache } from "@/services/catalog/tmdb-proxy";
 import { createElement } from "react";
 
 import { render, stripAnsi, type RenderHandle } from "../harness/render-capture";
@@ -358,6 +360,9 @@ export async function createAgentSession(options: AgentSessionOptions): Promise<
 
   const cleanups: Array<() => void> = [];
   cleanups.push(installActWarningFilter());
+  // Process-wide lists would hand one session's picks to the next.
+  clearDiscoveryListCache();
+  clearTmdbSessionCache();
   const nativeFetch = globalThis.fetch;
   const blockedHosts = new Set<string>();
   if ((options.network ?? "off") === "off") {

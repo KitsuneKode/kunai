@@ -708,8 +708,8 @@ describe("toEpisodeNavigationState", () => {
     expect(navigation.hasNext).toBe(false);
     expect(navigation.hasUpcomingNext).toBe(true);
     expect(navigation.upcomingNextLabel).toBe("S02E01");
-    expect(navigation.nextUnavailableReason).toContain("S02E01");
-    expect(navigation.nextUnavailableReason).toContain("not out yet");
-    expect(navigation.nextUnavailableReason).toContain("Pilot");
+    expect(navigation.nextUnavailableReason).toBe(
+      "You're caught up. The next one is out Nov 2, 3099.",
+    );
   });
 });
