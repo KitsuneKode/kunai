@@ -628,7 +628,7 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
           },
           loadLocalSuggestions: () =>
             loadLocalSuggestionCorpus(container, stateManager.getState().mode),
-          detailsContextFor: (titleId) => detailsSheetContextFor(container, titleId),
+          detailsContextFor: (result) => detailsSheetContextFor(container, result),
           // Dwell prefetch (~500ms on a rested row): warms exactly what the
           // select path below pays — provider mapping, identity enrich, title
           // detail, and the episode catalog — so Enter resolves from cache.
@@ -1044,7 +1044,6 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
           !!input && "deferAnimeProviderMapping" in input && input.deferAnimeProviderMapping;
         const selectionMode = applySearchSelectionSessionRouting(container, originalSelected);
         syncSelectedResultIndex(stateManager, originalSelected);
-
         const title = await resolvePlaybackTitleFromSearchSelection(
           container,
           originalSelected,
@@ -1052,8 +1051,9 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
           context.signal,
           deferAnimeProviderMapping === true,
         );
-
-        return { status: "success", value: title };
+        if (!outcome.at) return { status: "success", value: title };
+        stateManager.dispatch({ type: "SELECT_EPISODE", episode: outcome.at });
+        return { status: "success", value: { ...title, launchSource: "picked" } };
       }
     } catch (e) {
       if (context.signal.aborted) {

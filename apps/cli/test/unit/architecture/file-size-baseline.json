@@ -1,5 +1,5 @@
 {
-  "apps/cli/src/app-shell/browse-shell.tsx": 1866,
+  "apps/cli/src/app-shell/browse-shell.tsx": 1776,
   "apps/cli/src/app-shell/ink-shell.tsx": 1305,
   "apps/cli/src/app-shell/keybindings.ts": 830,
   "apps/cli/src/app-shell/workflows/shell-workflows.ts": 1334,
@@ -15,7 +15,7 @@
   "apps/cli/src/mpv.ts": 1019,
   "apps/cli/src/services/catalog/CatalogDiscoveryService.ts": 875,
   "apps/cli/src/services/catalog/CatalogScheduleService.ts": 877,
-  "apps/cli/src/services/catalog/TitleDetailService.ts": 987,
+  "apps/cli/src/services/catalog/TitleDetailService.ts": 970,
   "apps/cli/src/services/diagnostics/diagnostics-insight.ts": 979,
   "apps/cli/src/services/download/DownloadService.ts": 3004,
   "apps/cli/src/services/persistence/ConfigServiceImpl.ts": 1437,

@@ -1,4 +1,5 @@
 import type { TitleDetail } from "@/domain/catalog/title-detail";
+import type { EpisodeAt } from "@/domain/media/episode-map";
 import type { AskedSource } from "@/domain/playback/asked-source";
 import type { PlaybackFailoverNotice } from "@/domain/playback/playback-failover-notice";
 import type { PlaybackFailureClass } from "@/domain/playback/playback-failure-class";
@@ -473,7 +474,7 @@ export type ShellPickerOption<T> = {
 export type BrowseLaneCarry = { readonly query: string; readonly run: boolean };
 
 export type BrowseShellResult<T> =
-  | { type: "selected"; value: T }
+  | { type: "selected"; value: T; at?: EpisodeAt }
   | {
       type: "action";
       action: ShellAction;

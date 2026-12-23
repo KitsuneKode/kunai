@@ -86,6 +86,8 @@ export interface TitleDetail {
   readonly seasonCount?: number;
   readonly episodeCount?: number;
   readonly seasons?: readonly SeasonSummary[];
+  /** Episodes out so far of an AniList entry, which counts them from 1 in one run. */
+  readonly airedEpisodes?: number;
   readonly cast?: readonly CastMember[];
   readonly artwork?: ArtworkSet;
   readonly externalIds?: ProviderExternalIds;

@@ -13,6 +13,7 @@ import {
 } from "@/app/playback/playback-cache-purge";
 import { applyUserProviderSwitch } from "@/app/playback/playback-provider-switch";
 import type { Container } from "@/container";
+import { seasonEpisodeCode } from "@/domain/media/spoken-episode";
 import { resolveEpisodeAvailability } from "@/domain/playback/playback-policy";
 import { providerMetadataMatchesLane, shellModeToProviderLane } from "@/domain/provider-lane";
 import { COMMAND_CONTEXTS, type AppCommandId } from "@/domain/session/command-registry";
@@ -170,13 +171,13 @@ export async function chooseMovieStartingPoint(opts: {
     options: [
       {
         value: "resume" as const,
-        label: "▶ Resume",
-        detail: `Continue from ${resumeAt}`,
+        label: "Resume",
+        detail: `From ${resumeAt}`,
       },
       {
         value: "restart" as const,
-        label: "↻ Restart",
-        detail: "Play from the beginning",
+        label: "Start over",
+        detail: "",
       },
     ],
   });
@@ -438,7 +439,6 @@ export async function chooseStartingEpisode(opts: SelectionOpts): Promise<Episod
   const withName = (base: string, name: string | undefined): string =>
     name ? `${base}, ${name}` : base;
 
-  const startingScope = opts.isAnime ? "episode" : "season and episode";
   const titleForProviderSwitch: TitleInfo = {
     id: opts.currentId,
     name: history.title,
@@ -455,9 +455,7 @@ export async function chooseStartingEpisode(opts: SelectionOpts): Promise<Episod
     const providerName = opts.container ? describeActiveProvider(opts.container) : null;
     const picked = await openListShell<StartingEpisodePickerChoice>({
       title: "Where to start?",
-      subtitle: providerName
-        ? `${history.title} on ${providerName}. Choose the starting ${startingScope}`
-        : `${history.title}. Choose the starting ${startingScope}`,
+      subtitle: history.title,
       actionContext: createPickerActionContext(
         opts.container,
         "Choose starting point",
@@ -468,47 +466,45 @@ export async function chooseStartingEpisode(opts: SelectionOpts): Promise<Episod
           ? [
               {
                 value: "resume" as const,
-                label: `▶ Resume S${historySeason}E${historyEpisode}`,
-                detail: withName(`Continue from ${resumeAt}`, currentName),
+                label: `Resume ${seasonEpisodeCode(historySeason, historyEpisode)}`,
+                detail: withName(`From ${resumeAt}`, currentName),
               },
               {
                 value: "restart" as const,
-                label: `↻ Restart S${historySeason}E${historyEpisode}`,
-                detail: withName("Start the current episode from the beginning", currentName),
+                label: `Start ${seasonEpisodeCode(historySeason, historyEpisode)} over`,
+                detail: "",
               },
             ]
           : []),
         {
           value: "next" as const,
           label: nextEpisode
-            ? `⏭ Next episode  S${nextEpisode.season}E${nextEpisode.episode}`
-            : "⏭ Next episode unavailable",
-          detail: nextEpisode
-            ? withName("Advance to the next released episode", nextName)
-            : "No later released episode is available yet",
+            ? `Play ${seasonEpisodeCode(nextEpisode.season, nextEpisode.episode)}`
+            : "Next episode",
+          detail: nextEpisode ? withName("Next episode", nextName) : "Not out yet",
         },
         {
           value: "pick" as const,
-          label: opts.isAnime ? "☰ Pick episode…" : "☰ Pick season & episode…",
-          detail: "Choose manually from metadata",
+          label: "Pick another episode",
+          detail: "",
           shortcut: "e",
         },
         ...(opts.container
           ? [
               {
                 value: "switch-provider" as const,
-                label: `Switch source, now ${providerName ?? opts.container.stateManager.getState().provider}`,
-                detail: "Saved for this title",
+                label: "Change source",
+                detail: `Now ${providerName ?? opts.container.stateManager.getState().provider}`,
               },
               {
                 value: "purge-episode-cache" as const,
-                label: `Clear the saved streams for S${historySeason} E${historyEpisode}`,
-                detail: "Drop resolved stream + source inventory for this episode only",
+                label: `Search ${seasonEpisodeCode(historySeason, historyEpisode)} again`,
+                detail: "Forgets the streams found before",
               },
               {
                 value: "purge-title-cache" as const,
-                label: "⌫ Purge title cache",
-                detail: "Drop cached resolves for every watched episode of this title",
+                label: "Search every episode again",
+                detail: "For the whole show",
               },
             ]
           : []),

@@ -1265,6 +1265,19 @@ describe("title detail cache completeness and generation", () => {
     expect(peekTitleDetail("anilist:1", "series")).toBeUndefined();
   });
 
+  test("a saved match that cannot be read does not cost the anime its page", async () => {
+    bindTitleDetailCrosswalk(() => {
+      throw new Error("database is locked");
+    });
+    mockFetch((url) =>
+      url.includes("graphql.anilist.co")
+        ? jsonResponse({ data: { Media: anilistMediaPayload() } })
+        : null,
+    );
+    const detail = await fetchTitleDetail("anilist:21", "series", undefined, { isAnime: true });
+    expect(detail.title).toBe("One Piece");
+  });
+
   test("an anime title fetched through the crosswalk does not cache when TMDB fails", async () => {
     bindTitleDetailCrosswalk(() => ({ tmdbId: "555" }));
     let tmdbDown = true;

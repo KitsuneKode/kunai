@@ -21,6 +21,8 @@ export type BrowseStage =
       readonly action?: string;
       readonly choices: number;
       readonly trailer?: boolean;
+      /** The grid of episodes: the keys are in it, or one ↓ away. */
+      readonly episodes?: "in" | "below";
     };
 
 export const LANES = [
@@ -85,14 +87,19 @@ export function browseStageKeys(stage: BrowseStage, mode: ShellMode): readonly S
       return [enter("done"), esc("close")];
     case "details":
       return [
-        ...(stage.action ? [enter(stage.action.toLowerCase())] : []),
+        ...(stage.action ? [enter(stage.action)] : []),
         ...(stage.trailer
           ? [
               { key: "Space", label: "pause", press: PRESS.space },
               { key: "m", label: "mute", press: "m" },
             ]
           : []),
-        ...(stage.choices > 1 ? [{ key: "←→", label: "choose" }] : []),
+        ...(stage.episodes === "in"
+          ? [{ key: "↑↓←→", label: "move" }]
+          : stage.choices > 1
+            ? [{ key: "←→", label: "choose" }]
+            : []),
+        ...(stage.episodes === "below" ? [{ key: "↓", label: "episodes", press: PRESS.down }] : []),
         esc(stage.trailer ? "stop" : "back"),
         COMMANDS,
       ];

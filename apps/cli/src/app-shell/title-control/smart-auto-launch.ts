@@ -1,3 +1,4 @@
+import type { TitleInfo } from "@/domain/types";
 import type { EpisodeSelectionResult } from "@/session-flow";
 
 export type PlaybackHistorySnapshot = {
@@ -14,7 +15,7 @@ export type PlaybackEpisodeEntryContext = {
   readonly titleId: string;
   readonly titleType: "series" | "movie";
   readonly isAnime: boolean;
-  readonly launchSource?: "search" | "history" | "continue" | "offline-library" | "notification";
+  readonly launchSource?: TitleInfo["launchSource"];
   readonly preselectedEpisode?: { readonly season: number; readonly episode: number };
   readonly history: PlaybackHistorySnapshot | null;
   /**
@@ -86,10 +87,13 @@ export function shouldAutoLaunchPlayback(ctx: PlaybackEpisodeEntryContext): bool
   // `m` is the user's own request for the menu — it outranks every auto-entry
   // path, including launches that carry an exact episode identity.
   if (ctx.forceMenu) return false;
-  // Notification play-now and offline-library both name an exact episode —
-  // the identity IS the selection, so a missing history row must not defer to
-  // the "Where to start?" menu.
-  if (ctx.launchSource === "offline-library" || ctx.launchSource === "notification") {
+  // These name an exact episode — the identity IS the selection, so history
+  // about another one, or none, must not defer to the "Where to start?" menu.
+  if (
+    ctx.launchSource === "offline-library" ||
+    ctx.launchSource === "notification" ||
+    ctx.launchSource === "picked"
+  ) {
     return Boolean(ctx.preselectedEpisode);
   }
   if (ctx.failedProvider) return false;

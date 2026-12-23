@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 
 import { buildDetailsSheet } from "@/app-shell/details-sheet.model";
-import { StageDetails } from "@/app-shell/stage/stage-details";
+import { detailsLayout, StageDetails } from "@/app-shell/stage/stage-details";
 import { detailsSheetContextFor } from "@/app/search/details-sheet-context";
 import React from "react";
 
@@ -22,20 +22,24 @@ const progress = (updatedAt: string, episode: number, positionSeconds: number) =
 // availability: null`, so "Your progress" and "Where" never rendered.
 test("the details sheet shows your latest progress and where the title is available", () => {
   const context = detailsSheetContextFor(
-    // SAFETY: the builder reads only listByTitle and listCompleted.
+    // SAFETY: the builder reads only listByTitleIdentity and listCompleted.
     {
       historyRepository: {
-        listByTitle: () => [
-          progress("2026-01-01T00:00:00.000Z", 3, 1200),
+        listByTitleIdentity: () => [
+          { ...progress("2026-01-01T00:00:00.000Z", 3, 1200), completed: true },
           progress("2026-01-02T00:00:00.000Z", 4, 504),
         ],
       },
       downloadService: { listCompleted: () => [{ titleId: "tmdb:1" }] },
     } as never,
-    "tmdb:1",
+    { id: "tmdb:1", type: "series", title: "Show" },
   );
 
   expect(context.history).toMatchObject({ season: 1, episode: 4, positionSeconds: 504 });
+  expect(context.seen).toEqual([
+    { season: 1, episode: 3, done: true },
+    { season: 1, episode: 4, done: false },
+  ]);
   expect(context.availability).toEqual({ providers: ["vidking"], offline: true, subs: [] });
 
   const frame = captureFrame(
@@ -47,10 +51,11 @@ test("the details sheet shows your latest progress and where the title is availa
       })}
       actions={[{ id: "play", label: "Play" }]}
       selected={0}
-      rows={30}
+      layout={detailsLayout({ art: undefined, width: 90, rows: 30, episodes: false })}
+      episodes={null}
       active
       onRun={() => {}}
-      width={90}
+      onEpisode={() => {}}
     />,
     { columns: 100 },
   );
@@ -61,12 +66,12 @@ test("the details sheet shows your latest progress and where the title is availa
 
 test("a title you have never touched has no local context", () => {
   const context = detailsSheetContextFor(
-    // SAFETY: the builder reads only listByTitle and listCompleted.
+    // SAFETY: the builder reads only listByTitleIdentity and listCompleted.
     {
-      historyRepository: { listByTitle: () => [] },
+      historyRepository: { listByTitleIdentity: () => [] },
       downloadService: { listCompleted: () => [] },
     } as never,
-    "tmdb:2",
+    { id: "tmdb:2", type: "series", title: "Show" },
   );
-  expect(context).toEqual({ history: null, availability: null });
+  expect(context).toEqual({ history: null, availability: null, seen: [] });
 });

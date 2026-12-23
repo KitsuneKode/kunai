@@ -1,4 +1,7 @@
 import type { Container } from "@/container";
+import type { SeenEpisode } from "@/domain/media/episode-map";
+import type { SearchResult } from "@/domain/types";
+import { isFinished } from "@/services/continuation/history-progress";
 
 /** The details sheet's local inputs (structurally its history and availability). */
 export type DetailsSheetContext = {
@@ -14,6 +17,7 @@ export type DetailsSheetContext = {
     readonly offline: boolean;
     readonly subs: readonly string[];
   } | null;
+  readonly seen: readonly SeenEpisode[];
 };
 
 /**
@@ -24,14 +28,21 @@ export type DetailsSheetContext = {
  */
 export function detailsSheetContextFor(
   container: Pick<Container, "historyRepository" | "downloadService">,
-  titleId: string,
+  title: Pick<SearchResult, "id" | "type" | "title" | "isAnime" | "externalIds">,
 ): DetailsSheetContext {
-  const latest = container.historyRepository
-    .listByTitle(titleId)
-    .toSorted((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))[0];
+  const watched = container.historyRepository
+    // The same show has another id in another lane, or from an older version.
+    .listByTitleIdentity({
+      id: title.id,
+      title: title.title,
+      kind: title.isAnime ? "anime" : title.type,
+      externalIds: title.externalIds,
+    })
+    .toSorted((a, b) => Date.parse(a.updatedAt) - Date.parse(b.updatedAt));
+  const latest = watched.at(-1);
   const offline = container.downloadService
     .listCompleted(500)
-    .some((job) => job.titleId === titleId);
+    .some((job) => job.titleId === title.id);
   const history: DetailsSheetContext["history"] = latest
     ? {
         season: latest.season,
@@ -45,5 +56,9 @@ export function detailsSheetContextFor(
   return {
     history,
     availability: providers.length > 0 || offline ? { providers, offline, subs: [] } : null,
+    seen: watched.flatMap((row) => {
+      const episode = row.episode ?? row.absoluteEpisode;
+      return episode ? [{ season: row.season ?? 1, episode, done: isFinished(row) }] : [];
+    }),
   };
 }

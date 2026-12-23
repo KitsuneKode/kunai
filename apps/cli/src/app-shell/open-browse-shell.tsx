@@ -34,7 +34,7 @@ export function openBrowseShell<T>(
             ...(carry ? { carry } : null),
           })
         }
-        onSubmit={(value) => finish({ type: "selected", value })}
+        onSubmit={(value, at) => finish({ type: "selected", value, ...(at && { at }) })}
         onCancel={() => finish({ type: "cancelled" })}
       />
     ),

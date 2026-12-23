@@ -26,7 +26,7 @@ import { CommandPalette } from "@/app-shell/shell-command-ui";
 import { InputField } from "@/app-shell/shell-frame";
 import { Footer } from "@/app-shell/shell-primitives";
 import { SourcePicker } from "@/app-shell/source-picker";
-import { StageDetails } from "@/app-shell/stage/stage-details";
+import { detailsLayout, StageDetails } from "@/app-shell/stage/stage-details";
 import { stagePageSpace } from "@/app-shell/stage/stage-page";
 import { SearchSuggestionBand } from "@/app-shell/suggestion-band-ui";
 import { TracksPanelShell } from "@/app-shell/tracks-panel-shell";
@@ -254,8 +254,9 @@ describe("plain / screen-reader rendering across every shell surface", () => {
     const frame = captureFrame(
       <>
         <StageDetails
-          width={80}
-          rows={30}
+          layout={detailsLayout({ art: undefined, width: 80, rows: 30, episodes: false })}
+          episodes={null}
+          onEpisode={() => {}}
           active
           actions={[
             { id: "play", label: "Play" },

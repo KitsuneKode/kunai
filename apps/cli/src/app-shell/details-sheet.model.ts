@@ -66,7 +66,13 @@ export type DetailsSheetModel = {
   readonly cast: { readonly loading: boolean; readonly names: readonly string[] };
   readonly seasons: {
     readonly loading: boolean;
-    readonly items: readonly { readonly season: number; readonly label: string }[];
+    readonly items: readonly {
+      readonly season: number;
+      readonly label: string;
+      readonly episodes?: number;
+    }[];
+    /** Set for an AniList entry: one run counted from 1, whatever `items` says. */
+    readonly aired?: number;
   };
   readonly links: { readonly items: readonly TitleLink[] };
   readonly trailerUrl?: string;
@@ -168,7 +174,9 @@ export function buildDetailsSheet(input: {
       items: (detail?.seasons ?? []).map((season) => ({
         season: season.season,
         label: sanitizeTerminalText(season.name ?? `Season ${season.season}`),
+        episodes: season.episodeCount,
       })),
+      aired: detail?.airedEpisodes,
     },
     links: {
       items: (detail?.externalLinks ?? []).map((link) => ({

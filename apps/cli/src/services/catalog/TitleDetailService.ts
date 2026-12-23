@@ -49,6 +49,7 @@ import {
 import type { ProviderExternalIds } from "@kunai/types";
 import { isJsonObject } from "@kunai/types";
 
+import { ANILIST_DETAIL_QUERY } from "./anilist-detail-query";
 import { aniListExternalLinks, tmdbExternalLinks, toTrailerUrl } from "./title-detail-extras";
 import { dedupe, readEpisodeCount, readRecord, readString } from "./title-detail-read";
 import { mapAniListStatus, mapTmdbStatus } from "./title-status";
@@ -89,6 +90,15 @@ let boundCrosswalkLookup: CatalogCrosswalkLookup | undefined;
 
 export function bindTitleDetailCrosswalk(lookup: CatalogCrosswalkLookup | undefined): void {
   boundCrosswalkLookup = lookup;
+}
+
+/** A saved match is a shortcut, so a locked or closed database only costs the shortcut. */
+function savedTmdbId(anilistId: string): string | null {
+  try {
+    return boundCrosswalkLookup?.(anilistId)?.tmdbId ?? null;
+  } catch {
+    return null;
+  }
 }
 
 /** True while a container's crosswalk is bound; dispose must clear it. */
@@ -224,8 +234,7 @@ async function resolveTitleDetail(
   // For anime, recover the real TMDB id from the crosswalk rather than losing
   // TMDB data entirely. Without this an AniList-lane title falls back to
   // AniList-only detail even when the TMDB mapping is already cached.
-  const crosswalkTmdbId =
-    !hintedTmdbId && anilistId ? (boundCrosswalkLookup?.(anilistId)?.tmdbId ?? null) : null;
+  const crosswalkTmdbId = !hintedTmdbId && anilistId ? savedTmdbId(anilistId) : null;
   let tmdbId = extractTmdbId(id) ?? hintedTmdbId ?? crosswalkTmdbId;
   // Bare-numeric anime id that is really the AniList id must not drive a TMDB
   // fetch (it would resolve a wrong unrelated title).
@@ -404,6 +413,7 @@ function mergeDetails(
         ? undefined
         : (entryEpisodes ?? tmdb?.episodeCount ?? anilist?.episodeCount),
     seasons: resolvedType === "movie" ? undefined : seasons,
+    airedEpisodes: resolvedType === "movie" ? undefined : anilist?.airedEpisodes,
     cast: cast.length ? cast : undefined,
     artwork: Object.keys(artwork).length ? artwork : undefined,
     externalIds: Object.keys(externalIds).length ? externalIds : undefined,
@@ -759,6 +769,7 @@ interface AniListDetailResult {
   readonly releaseDate?: string;
   readonly status?: TitleStatus;
   readonly episodeCount?: number;
+  readonly airedEpisodes?: number;
   readonly format?: string;
   readonly cast?: readonly CastMember[];
   readonly artwork: ArtworkCandidate;
@@ -767,38 +778,6 @@ interface AniListDetailResult {
   readonly trailerUrl?: string;
   readonly externalLinks?: readonly TitleLink[];
 }
-
-const ANILIST_DETAIL_QUERY = `
-query($id: Int) {
-  Media(id: $id, type: ANIME) {
-    id
-    idMal
-    averageScore
-    title { romaji english native }
-    description(asHtml: false)
-    genres
-    episodes
-    duration
-    format
-    status
-    startDate { year month day }
-    endDate { year }
-    coverImage { extraLarge large }
-    bannerImage
-    streamingEpisodes { title thumbnail }
-    trailer { id site }
-    studios(isMain: true) { nodes { name } }
-    characters(role: MAIN, page: 1, perPage: 15, sort: [ROLE]) {
-      nodes {
-        name { full }
-        image { medium }
-        gender
-      }
-    }
-    externalLinks { site url type }
-  }
-}
-`;
 
 function anilistFailureIsTransient(error: Error): boolean {
   if (!(error instanceof AniListRequestError)) return true;
@@ -883,6 +862,9 @@ async function fetchAniListDetail(
     site: "anilist-media",
     titleId: String(media.id ?? "unknown"),
   });
+  const nextEpisode = Number(readRecord(media.nextAiringEpisode).episode) || null;
+  const airedEpisodes =
+    nextEpisode !== null ? nextEpisode - 1 : status === "upcoming" ? 0 : episodeCount;
   const runtimeMinutes = typeof media.duration === "number" ? media.duration : undefined;
   const format = readString(media.format) || undefined;
 
@@ -928,6 +910,7 @@ async function fetchAniListDetail(
       releaseDate,
       status,
       episodeCount,
+      airedEpisodes,
       format,
       cast: cast.length ? cast : undefined,
       artwork,

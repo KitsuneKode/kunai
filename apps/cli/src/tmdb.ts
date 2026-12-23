@@ -29,6 +29,8 @@ export type EpisodeInfo = {
   overview: string;
   stillPath?: string;
   runtimeMinutes?: number;
+  /** 0 to 10; absent until somebody has voted. */
+  rating?: number;
 };
 
 export type SeasonInfo = {
@@ -95,6 +97,7 @@ function mapTmdbEpisodeRows(rows: readonly Record<string, unknown>[]): EpisodeIn
       stillPath: readString(episode.still_path) || undefined,
       runtimeMinutes:
         typeof episode.runtime === "number" && episode.runtime > 0 ? episode.runtime : undefined,
+      rating: Number(episode.vote_average) || undefined,
     };
   });
 }
