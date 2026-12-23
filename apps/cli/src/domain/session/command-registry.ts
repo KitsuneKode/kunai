@@ -59,6 +59,7 @@ export type AppCommandId =
   | "watch"
   | "bookmark"
   | "favorite"
+  | "not-interested"
   | "follow"
   | "unfollow"
   | "mute"
@@ -313,8 +314,6 @@ export const COMMAND_CONTEXTS = {
 } as const satisfies Record<string, readonly AppCommandId[]>;
 
 export type CommandContextId = keyof typeof COMMAND_CONTEXTS;
-
-export type AppCommandGroup = "Core" | "Playback" | "Attention" | "Advanced" | "Experimental";
 
 export const COMMANDS: readonly AppCommand[] = [
   {
@@ -682,6 +681,12 @@ export const COMMANDS: readonly AppCommand[] = [
     description: "Add this title to favorites, or remove it",
   },
   {
+    id: "not-interested",
+    label: "Not Interested",
+    aliases: ["not-interested", "hide", "hide-title", "unhide"],
+    description: "Stop suggesting this title, or suggest it again",
+  },
+  {
     id: "follow",
     label: "Follow Releases",
     aliases: ["follow", "track", "track-releases"],
@@ -851,67 +856,14 @@ export const COMMANDS: readonly AppCommand[] = [
   },
 ] as const;
 
-export function commandGroupFor(id: AppCommandId): AppCommandGroup {
-  switch (id) {
-    case "search":
-    case "continue":
-    case "watchlist":
-    case "playlists":
-    case "up-next":
-    case "download":
-    case "downloads":
-    case "library":
-    case "share":
-    case "share-qr":
-    case "settings":
-    case "theme":
-    case "providers":
-    case "help":
-      return "Core";
-    case "next":
-    case "previous":
-    case "pick-episode":
-    case "replay":
-    case "source":
-    case "quality":
-    case "audio":
-    case "subtitle":
-    case "recover":
-    case "fallback":
-    case "toggle-autoplay":
-    case "toggle-autoskip":
-    case "stop-after-current":
-    case "playlist-add":
-    case "queue-season":
-    case "play-local":
-    case "watch-online":
-    case "memory":
-      return "Playback";
-    case "follow":
-    case "unfollow":
-    case "mute":
-    case "notifications":
-    case "calendar":
-    case "anime-calendar":
-    case "series-calendar":
-      return "Attention";
-    case "sync":
-    case "sync-connect-anilist":
-    case "sync-connect-tmdb":
-    case "sync-disconnect":
-    case "favorites":
-      return "Experimental";
-    // Discovery surfaces, not experiments: they sit alongside /trending and
-    // /recommendation. ADR 0001 kept them out of the palettes until they had a
-    // stable product role; the tray now honours discoverItemLimit and preserves
-    // its stratified quota, so that condition is met.
-    case "random":
-    case "surprise":
-      return "Attention";
-    default:
-      return "Advanced";
-  }
-}
+/** Commands a palette offers only once they are proven in daily use. */
+const EXPERIMENTAL: ReadonlySet<AppCommandId> = new Set([
+  "sync",
+  "sync-connect-anilist",
+  "sync-connect-tmdb",
+  "sync-disconnect",
+  "favorites",
+]);
 
 export function parseCommand(input: string): AppCommand | null {
   const normalized = input.trim().replace(/^\//, "").toLowerCase();
@@ -940,13 +892,12 @@ export function resolveCommands(
   state: SessionState,
   allowed: readonly AppCommandId[] = COMMANDS.map((command) => command.id),
   options?: {
-    readonly excludeGroups?: readonly AppCommandGroup[];
+    readonly hideExperimental?: boolean;
     readonly offline?: boolean;
   },
 ): readonly ResolvedAppCommand[] {
-  const excluded = new Set(options?.excludeGroups ?? []);
-  const filtered = excluded.size
-    ? allowed.filter((id) => !excluded.has(commandGroupFor(id)))
+  const filtered = options?.hideExperimental
+    ? allowed.filter((id) => !EXPERIMENTAL.has(id))
     : allowed;
   return filtered.flatMap((id) => {
     const command = COMMANDS.find((candidate) => candidate.id === id);
@@ -1329,6 +1280,7 @@ function resolveCommandState(id: AppCommandId, state: SessionState): ResolvedCom
           };
 
     case "favorite":
+    case "not-interested":
       // Only Browse offers it, and Browse enables it for the title in focus.
       return { enabled: false, reason: "Highlight a title first." };
 

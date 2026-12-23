@@ -101,7 +101,7 @@ function humanReadableRootStatus(raw: string): string {
     case "buffering":
       return "Buffering…";
     case "stalled":
-      return "Stream stalled";
+      return "The stream stopped";
     case "seeking":
       return "Seeking…";
     case "loading":

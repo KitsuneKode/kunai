@@ -17,7 +17,7 @@ import { StageHead, stageHeadroom } from "./stage-head";
 import { StageButton } from "./stage-parts";
 
 const NARROW = 72;
-const MAX_NAME_COLUMNS = 16;
+const NAME_COLUMNS = { least: 16, most: 28 };
 
 function SourceLine({
   row,
@@ -89,7 +89,7 @@ export function StageFinding({
 }) {
   const sources = sourceRows(state);
   const nameWidth = Math.min(
-    MAX_NAME_COLUMNS,
+    Math.min(NAME_COLUMNS.most, Math.max(NAME_COLUMNS.least, Math.floor(width / 4))),
     2 + Math.max(...sources.map((row) => measureColumns(row.name))),
   );
   const held = state.failover?.preservedSeconds;

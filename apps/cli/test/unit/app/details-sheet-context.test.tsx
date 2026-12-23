@@ -54,7 +54,7 @@ test("the details sheet shows your latest progress and where the title is availa
     />,
     { columns: 100 },
   );
-  expect(frame).toContain("S01E04 · 42%");
+  expect(frame).toContain("Episode 4, 42%");
   expect(frame).toContain("vidking");
   expect(frame).toContain("downloaded");
 });

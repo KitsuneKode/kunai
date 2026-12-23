@@ -92,7 +92,9 @@ test("the playing provider always lists even when lane eligibility excludes it",
   });
   expect(group.rows.map((row) => row.value)).toEqual(["vidking", "allanime"]);
   expect(group.rows.find((row) => row.value === "allanime")?.selected).toBe(true);
-  expect(group.rows.find((row) => row.value === "allanime")?.reason).toBe("Current provider");
+  expect(group.rows.find((row) => row.value === "allanime")?.reason).toBe(
+    "Already playing from here",
+  );
 });
 
 test("anime providers lead shared providers while preserving configured order within each lane", () => {

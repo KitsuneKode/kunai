@@ -6,7 +6,7 @@ import { resolveRootShellSurface } from "@/app-shell/root-shell-state";
 import type { LoadingShellState } from "@/app-shell/types";
 import { SessionStateManagerImpl } from "@/domain/session/SessionStateManager";
 import type { Logger } from "@/infra/logger/Logger";
-import React from "react";
+import React, { act } from "react";
 
 import { captureFrame } from "../../harness/render-capture";
 import { renderWithPointer } from "../../support/pointer-render";
@@ -137,6 +137,40 @@ test("clicking an action after playback runs that action", () => {
   try {
     page.click("post-play:action:1");
     expect(ran).toEqual([1]);
+  } finally {
+    page.unmount();
+  }
+});
+
+test("the countdown starts on Enter and stops on Esc, by key or by click", async () => {
+  const did: string[] = [];
+  const escapeRead = () =>
+    act(async () => {
+      // sleep-allow: Ink holds a lone ESC briefly to tell it from an escape sequence
+      await Bun.sleep(60);
+    });
+  const page = renderWithPointer(
+    <LoadingShell
+      state={counting}
+      onNext={() => did.push("start")}
+      onCancel={() => did.push("stop")}
+    />,
+    { columns: 100, rows: 30 },
+  );
+  try {
+    await act(async () => {});
+    expect(page.lastFrame()).toContain("Esc stop");
+    page.stdin.enqueue("\r");
+    await act(async () => {});
+    page.stdin.enqueue("\u001b");
+    // sleep-allow: Ink holds a lone ESC briefly; no clock seam
+    await escapeRead();
+    page.click("stage:button:Play now");
+    await act(async () => {});
+    page.click("stage:key:Esc");
+    // sleep-allow: Ink holds a lone ESC briefly; no clock seam
+    await escapeRead();
+    expect(did).toEqual(["start", "stop", "start", "stop"]);
   } finally {
     page.unmount();
   }

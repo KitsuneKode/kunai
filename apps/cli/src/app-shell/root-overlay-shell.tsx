@@ -1,8 +1,9 @@
 import { useLineEditor } from "@/app-shell/line-editor";
 import { forceCloseRootContent, getRootContentSession } from "@/app-shell/root-content-state";
 import type { Container } from "@/container";
+import { spokenSeasonEpisode } from "@/domain/media/spoken-episode";
 import type { LocalTitleMatch } from "@/domain/palette/local-title-index";
-import { sortByFavorites, toggleFavoriteSource } from "@/domain/playback/source-name";
+import { toggleFavoriteSource } from "@/domain/playback/source-name";
 import {
   encodeTrackSelection,
   type TrackCapability,
@@ -18,9 +19,7 @@ import { rankFuzzyMatches } from "@/domain/session/fuzzy-match";
 import { type SessionState } from "@/domain/session/SessionState";
 import { countLabel, truncateLine } from "@/domain/text-display";
 import type { SearchResult } from "@/domain/types";
-import { isFinished } from "@/services/continuation/history-progress";
 import { buildUiDiagnosticEvent } from "@/services/diagnostics/diagnostic-event-helpers";
-import { createContainerMediaActionRouter } from "@/services/media-actions/create-container-media-action-router";
 import { collectLocalTitleEntries } from "@/services/palette/collect-local-titles";
 import { Box, Text, useInput } from "ink";
 import {
@@ -35,6 +34,7 @@ import {
 import { cancelAllRootOverlays, cancelRootOverlay } from "./cancel-root-overlay";
 import { resolveCommandContext, resolveCommands } from "./commands";
 import { diagnosticsVisibleRows } from "./diagnostics-dashboard-model";
+import { toggleEpisodeWatched, withMarks } from "./episode-picker-mark";
 import { isUndoKey } from "./keybinding-runtime";
 import { useOfflineMode } from "./offline-mode-context";
 import {
@@ -84,7 +84,6 @@ import {
   resolveOverlayPanelKind,
 } from "./layout-policy";
 import { type PanelOverlayState } from "./lists/list-overlay-state";
-import { tracksFooterActions } from "./overlay-footer-actions";
 import { isOverlayCancelActive, shouldHandleOverlayEscape } from "./overlay-input-safety";
 import { OverlayLayoutProvider, type OverlayLayoutValue } from "./overlay-layout-context";
 import { type BrowseOverlay, OverlayPanel } from "./overlay-panel";
@@ -120,10 +119,12 @@ import {
 } from "./shell-command-ui";
 import { ContextStrip, ShellFooter, ViewportResizeGate } from "./shell-primitives";
 import { palette } from "./shell-theme";
-import { tracksNavigationColumns } from "./tracks-panel-layout";
+import { pickerArtwork, pickerKeys, StagePicker } from "./stage/stage-picker";
 import {
-  createInitialTracksNav,
-  tracksPanelNavReducer,
+  moveInTracks,
+  openTracks,
+  trackRows,
+  tracksMoveFor,
   type TracksNavState,
 } from "./tracks-panel-nav";
 import { TracksPanelShell } from "./tracks-panel-shell";
@@ -197,13 +198,6 @@ export function RootOverlayShell({
           providerOptions.findIndex((option) => option.value === overlay.currentProvider),
         )
       : 0;
-  const tracksInitialSectionIndex =
-    overlay.type === "tracks_panel"
-      ? Math.max(
-          0,
-          overlay.groups.findIndex((group) => group.section === overlay.initialSection),
-        )
-      : 0;
   const [scrollIndex, setScrollIndex] = useState(0);
   /** null = use newest-span-expanded defaults from the view model */
   const [diagnosticsExpandedSpanIds, setDiagnosticsExpandedSpanIds] =
@@ -213,11 +207,9 @@ export function RootOverlayShell({
     overlay.type === "provider_picker" ? providerInitialIndex : overlayInitialIndex,
   );
   const [tracksNav, setTracksNav] = useState<TracksNavState>(() =>
-    createInitialTracksNav({
-      initialSectionIndex: tracksInitialSectionIndex,
-      focusedPane:
-        overlay.type === "tracks_panel" && overlay.initialSection ? "options" : "sections",
-    }),
+    overlay.type === "tracks_panel"
+      ? openTracks(overlay.groups, overlay.favorites, overlay.initialSection)
+      : { sectionIndex: 0, optionIndex: 0 },
   );
   const [tracksFavorites, setTracksFavorites] = useState<readonly string[]>(
     overlay.type === "tracks_panel" ? overlay.favorites : EMPTY_TRACKS_FAVORITES,
@@ -314,6 +306,7 @@ export function RootOverlayShell({
         : overlay.type === "diagnostics"
           ? diagnosticsLines
           : [];
+  const [episodeMarks, setEpisodeMarks] = useState<ReadonlyMap<string, boolean>>(new Map());
   const genericPickerOptions = useMemo(
     () =>
       overlay.type === "season_picker" ||
@@ -334,12 +327,16 @@ export function RootOverlayShell({
   );
   const filteredGenericPickerOptions = useMemo(
     () =>
-      rankFuzzyMatches(genericPickerOptions, pickerFilterQuery, (option) => [
-        { value: option.label, weight: 0 },
-        { value: option.detail, weight: 8 },
-        { value: option.badge, weight: 12 },
-      ]),
-    [genericPickerOptions, pickerFilterQuery],
+      rankFuzzyMatches(
+        withMarks(genericPickerOptions, episodeMarks),
+        pickerFilterQuery,
+        (option) => [
+          { value: option.label, weight: 0 },
+          { value: option.detail, weight: 8 },
+          { value: option.badge, weight: 12 },
+        ],
+      ),
+    [genericPickerOptions, episodeMarks, pickerFilterQuery],
   );
   const title = getRootOverlayTitle(overlay, state);
   const subtitle = getRootOverlaySubtitle({
@@ -359,14 +356,6 @@ export function RootOverlayShell({
       ? providerPickerFooter(filteredProviderOptions, selectedIndex, filterQuery, cols)
       : null;
   const footerActions: readonly FooterAction[] = providerFooter?.actions ?? [
-    // Media pickers carry their nav keys in the footer so the title can be the
-    // single hint line (no duplicate "Type to filter, Enter to select" guidance).
-    ...(isRootMediaPickerOverlay(overlay)
-      ? ([
-          { key: "↑↓", label: "select", action: "details" as const },
-          { key: "enter", label: "open", action: "details" as const, primary: true },
-        ] satisfies readonly FooterAction[])
-      : []),
     ...(overlay.type === "diagnostics"
       ? ([{ key: "e", label: "export bundle", primary: true }] satisfies readonly FooterAction[])
       : []),
@@ -450,12 +439,6 @@ export function RootOverlayShell({
     return () => clearTimeout(timer);
   }, [overlayStatus, setOverlayStatus]);
 
-  const sortedTrackRows = (section: TrackCapabilitySection) => {
-    const match = trackGroups.find((group) => group.section === section);
-    return match?.section === "source"
-      ? sortByFavorites(match.rows, tracksFavorites, (row) => row.label)
-      : (match?.rows ?? []);
-  };
   const activateTrack = (row: TrackCapability, pointer = false) => {
     if (overlay.type !== "tracks_panel" || (!pointer && Date.now() < tracksFrozenUntil)) return;
     if (!row.enabled) {
@@ -472,17 +455,13 @@ export function RootOverlayShell({
   };
   const selectTrackOption = (section: TrackCapabilitySection, value: string) => {
     const sectionIndex = trackGroups.findIndex((group) => group.section === section);
-    const sectionRows = sortedTrackRows(section);
-    const optionIndex = sectionRows.findIndex((candidate) => candidate.value === value);
-    const row = sectionRows[optionIndex];
-    if (sectionIndex < 0 || !row) return;
-    if (
-      tracksNav.focusedPane !== "options" ||
-      sectionIndex !== tracksNav.sectionIndex ||
-      optionIndex !== tracksNav.optionIndex
-    ) {
-      setTracksNav({ focusedPane: "options", sectionIndex, optionIndex });
-    } else activateTrack(row, true);
+    const listed = trackRows(trackGroups[sectionIndex], tracksFavorites);
+    const optionIndex = listed.findIndex((candidate) => candidate.value === value);
+    const row = listed[optionIndex];
+    if (!row) return;
+    if (sectionIndex === tracksNav.sectionIndex && optionIndex === tracksNav.optionIndex) {
+      activateTrack(row, true);
+    } else setTracksNav({ sectionIndex, optionIndex });
   };
 
   const pickerActions = createRootPickerActions({
@@ -530,91 +509,34 @@ export function RootOverlayShell({
       return;
     }
     if (overlay.type === "tracks_panel") {
-      // Nested two-pane: sections (left) ⇄ options (right). Selection resolves
-      // through the picker bridge (RESOLVE/CANCEL_PICKER). See tracks-panel-nav.ts.
-      const focusedGroup = trackGroups[tracksNav.sectionIndex];
-      // Subtitles render as a grid, so the cursor has to step by the same number
-      // of columns the renderer draws — otherwise "down" walks sideways.
-      const navCtx = {
-        sectionCount: trackGroups.length,
-        optionCount: focusedGroup?.rows.length ?? 0,
-        gridColumns: tracksNavigationColumns(overlayLayout.contentColumns, focusedGroup?.section),
-      };
-      const inSubtitleGrid = tracksNav.focusedPane === "options" && navCtx.gridColumns > 1;
-
       if (key.escape) {
-        const backAction = resolveEscStack([
-          ...(tracksNav.focusedPane === "options" ? [{ kind: "nested-pane" } as const] : []),
-          { kind: "picker" },
-        ]);
-        if (backAction === "exit-pane") {
-          setTracksNav((nav) => tracksPanelNavReducer(nav, { type: "exit-section" }, navCtx));
-        } else if (backAction === "cancel-picker") {
-          container.stateManager.dispatch({ type: "CLOSE_TOP_OVERLAY" });
-          container.stateManager.dispatch({ type: "CANCEL_PICKER", id: overlay.id });
-        }
+        container.stateManager.dispatch({ type: "CLOSE_TOP_OVERLAY" });
+        container.stateManager.dispatch({ type: "CANCEL_PICKER", id: overlay.id });
         return;
       }
-      if (key.leftArrow && tracksNav.focusedPane === "options") {
-        // Inside a grid row, left moves one cell; only at the row start does it
-        // mean "leave the pane".
-        const atRowStart = tracksNav.optionIndex % navCtx.gridColumns === 0;
-        setTracksNav((nav) =>
-          tracksPanelNavReducer(
-            nav,
-            { type: inSubtitleGrid && !atRowStart ? "left" : "exit-section" },
-            navCtx,
-          ),
-        );
+      const move = tracksMoveFor(input, key);
+      if (move) {
+        setTracksNav((nav) => moveInTracks(nav, move, trackGroups, tracksFavorites));
         return;
       }
-      if (key.rightArrow && tracksNav.focusedPane === "sections") {
-        setTracksNav((nav) => tracksPanelNavReducer(nav, { type: "enter-section" }, navCtx));
+      const group = trackGroups[tracksNav.sectionIndex];
+      const row = trackRows(group, tracksFavorites)[tracksNav.optionIndex];
+      if (!row) return;
+      if (input === "f" && row.section === "source") {
+        const next = toggleFavoriteSource(tracksFavorites, row.label);
+        setTracksFavorites(next);
+        // update() is memory-only; without the save() the favourite is gone at
+        // next launch and the panel only appears to remember it.
+        void container.config
+          .update({ favoriteSources: next })
+          .then(() => container.config.save())
+          .catch(() => undefined);
+        // The row moves to its new place, and the cursor goes with it.
+        const optionIndex = trackRows(group, next).findIndex(({ value }) => value === row.value);
+        setTracksNav((nav) => ({ ...nav, optionIndex: Math.max(0, optionIndex) }));
         return;
       }
-      if (key.rightArrow && inSubtitleGrid) {
-        setTracksNav((nav) => tracksPanelNavReducer(nav, { type: "right" }, navCtx));
-        return;
-      }
-      if (key.upArrow || key.downArrow || input === "j" || input === "k") {
-        const down = key.downArrow || input === "j";
-        setTracksNav((nav) => tracksPanelNavReducer(nav, { type: down ? "down" : "up" }, navCtx));
-        return;
-      }
-      if (input === "f" && focusedGroup?.section === "source") {
-        const sorted = sortByFavorites(focusedGroup.rows, tracksFavorites, (r) => r.label);
-        const row = sorted[tracksNav.optionIndex];
-        if (row) {
-          const next = toggleFavoriteSource(tracksFavorites, row.label);
-          setTracksFavorites(next);
-          // update() is memory-only; without the save() the favourite is gone at
-          // next launch and the panel only appears to remember it.
-          void container.config
-            .update({ favoriteSources: next })
-            .then(() => container.config.save())
-            .catch(() => undefined);
-        }
-        return;
-      }
-      if (key.return) {
-        if (Date.now() < tracksFrozenUntil) return;
-        if (tracksNav.focusedPane === "sections") {
-          setTracksNav((nav) => tracksPanelNavReducer(nav, { type: "enter-section" }, navCtx));
-          return;
-        }
-        const sorted =
-          focusedGroup?.section === "source"
-            ? sortByFavorites(focusedGroup.rows, tracksFavorites, (r) => r.label)
-            : (focusedGroup?.rows ?? []);
-        const safeOptionIndex = Math.min(
-          Math.max(0, tracksNav.optionIndex),
-          Math.max(0, sorted.length - 1),
-        );
-        const row = sorted[safeOptionIndex];
-        if (!focusedGroup || !row) return;
-        activateTrack(row);
-        return;
-      }
+      if (key.return) activateTrack(row);
       return;
     }
     if (key.escape) {
@@ -752,67 +674,22 @@ export function RootOverlayShell({
       return;
     }
     if (isRootChoiceOverlay(overlay)) {
-      // Episode picker: `m` TOGGLES the highlighted episode watched/unwatched
-      // (writes completed history via the shared action router — single source of
-      // truth). Intercepted before the filter editor so it is an action, not a
-      // typed filter character.
-      if (
-        overlay.type === "episode_picker" &&
-        input.toLowerCase() === "m" &&
-        !key.ctrl &&
-        !key.meta
-      ) {
-        const pickerState = container.stateManager.getState();
-        const pickerTitle = pickerState.currentTitle;
-        const optionValue = filteredGenericPickerOptions[pickerSelectedIndex]?.value;
-        if (pickerTitle && optionValue) {
-          const [seasonRaw, episodeRaw] = optionValue.split(":");
-          const season = Number(seasonRaw);
-          const episode = Number(episodeRaw);
-          if (Number.isFinite(season) && Number.isFinite(episode)) {
-            const mediaKind = pickerState.mode === "anime" ? "anime" : pickerTitle.type;
-            const progress = container.historyRepository.getProgress(
-              { id: pickerTitle.id, kind: mediaKind, title: pickerTitle.name },
-              { season, episode },
-            );
-            const alreadyWatched = progress ? isFinished(progress) : false;
-            void createContainerMediaActionRouter(container).run({
-              actionId: alreadyWatched ? "mark-unwatched" : "mark-watched",
-              item: {
-                titleId: pickerTitle.id,
-                title: pickerTitle.name,
-                mediaKind,
-                season,
-                episode,
-              },
-              source: "episode-picker",
-            });
-            setOverlayStatus(
-              `Marked S${String(season).padStart(2, "0")}E${String(episode).padStart(2, "0")} ${
-                alreadyWatched ? "unwatched" : "watched"
-              }`,
-            );
-          }
+      if (overlay.type === "episode_picker" && overlay.id) {
+        // A space before any letter finds nothing, so it is free to mark.
+        const value = filteredGenericPickerOptions[pickerSelectedIndex]?.value;
+        if (input === " " && pickerFilterQuery === "" && value) {
+          const watched = toggleEpisodeWatched(container, value, overlay.season);
+          if (watched !== null) setEpisodeMarks((marks) => new Map(marks).set(value, watched));
+          return;
         }
-        return;
-      }
-      // Episode picker: `s` jumps to the season picker without hunting for Esc.
-      // Resolves the picker with a reserved value the opener maps to "switch
-      // season"; interception happens before the filter editor so it acts as a
-      // shortcut, not a typed filter character.
-      if (
-        overlay.type === "episode_picker" &&
-        input.toLowerCase() === "s" &&
-        !key.ctrl &&
-        !key.meta &&
-        overlay.id
-      ) {
-        container.stateManager.dispatch({
-          type: "RESOLVE_PICKER",
-          id: overlay.id,
-          value: EPISODE_PICKER_SWITCH_SEASON,
-        });
-        return;
+        if (key.tab && overlay.canSwitchSeason) {
+          container.stateManager.dispatch({
+            type: "RESOLVE_PICKER",
+            id: overlay.id,
+            value: EPISODE_PICKER_SWITCH_SEASON,
+          });
+          return;
+        }
       }
       // With nothing to undo, the key still reaches the filter as text.
       if (isUndoKey(input, key) && container.sessionUndo?.hasLiveUndo()) {
@@ -834,37 +711,66 @@ export function RootOverlayShell({
           selectedIndex: Math.min(selectedIndex, Math.max(filteredProviderOptions.length - 1, 0)),
           busy: false,
         }
-      : overlay.type === "season_picker" ||
-          overlay.type === "episode_picker" ||
-          overlay.type === "subtitle_picker" ||
-          overlay.type === "recommendation_picker"
+      : overlay.type === "help" || overlay.type === "about" || overlay.type === "diagnostics"
         ? {
-            type: "episode-picker",
+            type: overlay.type,
             title,
             subtitle: effectiveSubtitle,
-            options: filteredGenericPickerOptions,
-            filterQuery: pickerFilterQuery,
-            selectedIndex: Math.min(
-              pickerSelectedIndex,
-              Math.max(filteredGenericPickerOptions.length - 1, 0),
-            ),
-            busy: false,
+            lines,
+            scrollIndex,
           }
-        : overlay.type === "help" || overlay.type === "about" || overlay.type === "diagnostics"
-          ? {
-              type: overlay.type,
-              title,
-              subtitle: effectiveSubtitle,
-              lines,
-              scrollIndex,
-            }
-          : {
-              type: "help",
-              title: "Help",
-              subtitle: "Global commands, editing, filtering, and shell behavior",
-              lines: buildHelpPanelLines(),
-              scrollIndex: 0,
-            };
+        : {
+            type: "help",
+            title: "Help",
+            subtitle: "Global commands, editing, filtering, and shell behavior",
+            lines: buildHelpPanelLines(),
+            scrollIndex: 0,
+          };
+
+  if (isRootMediaPickerOverlay(overlay)) {
+    const picked = filteredGenericPickerOptions[pickerSelectedIndex];
+    return wrapWithLayout(
+      <Box flexDirection="column" flexGrow={1}>
+        <StagePicker
+          kind={overlay.type}
+          title={state.currentTitle?.name ?? title}
+          season={
+            overlay.type === "episode_picker" && state.mode !== "anime" ? overlay.season : undefined
+          }
+          artwork={pickerArtwork(state)}
+          online={!offlineMode.active}
+          options={filteredGenericPickerOptions}
+          total={genericPickerOptions.length}
+          emptyMessage={overlay.emptyMessage}
+          selectedIndex={Math.min(
+            pickerSelectedIndex,
+            Math.max(filteredGenericPickerOptions.length - 1, 0),
+          )}
+          filter={pickerFilterQuery}
+          keys={pickerKeys({
+            kind: overlay.type,
+            filtering: pickerFilterQuery !== "",
+            hasRows: filteredGenericPickerOptions.length > 0,
+            canSwitchSeason: overlay.type === "episode_picker" && overlay.canSwitchSeason === true,
+            canMark: overlay.type === "episode_picker" && state.currentTitle !== null,
+            watched: picked?.tone === "success",
+          })}
+          columns={cols}
+          rows={rows}
+          covered={commandMode}
+          taps={pickerActions.taps}
+        />
+        {commandMode ? (
+          <CommandPalette
+            input={commandInput}
+            cursor={commandCursor}
+            commands={commands}
+            highlightedIndex={highlightedIndex}
+          />
+        ) : null}
+      </Box>,
+    );
+  }
 
   if (overlay.type === "settings") {
     return wrapWithLayout(
@@ -978,67 +884,35 @@ export function RootOverlayShell({
   }
 
   if (overlay.type === "tracks_panel") {
-    const tracksHasSwitchable = trackGroups.some((group) => group.rows.some((row) => row.enabled));
     return wrapWithLayout(
       <Box flexDirection="column" flexGrow={1}>
-        {effectiveSubtitle.trim() ? (
-          <ContextStrip items={[{ label: effectiveSubtitle, tone: "neutral" }]} />
-        ) : null}
         <TracksPanelShell
-          onBack={
-            commandMode
-              ? undefined
-              : () => container.stateManager.dispatch({ type: "CANCEL_PICKER", id: overlay.id })
+          title={state.currentTitle?.name ?? "Now playing"}
+          line={
+            state.currentTitle?.type === "series" && state.currentEpisode
+              ? spokenSeasonEpisode(state.currentEpisode.season, state.currentEpisode.episode)
+              : undefined
           }
+          status={overlayStatus ?? undefined}
           groups={trackGroups}
           nav={tracksNav}
+          favorites={tracksFavorites}
+          artwork={pickerArtwork(state)}
+          online={!offlineMode.active}
+          columns={cols}
+          rows={rows}
+          covered={commandMode}
           pointer={
             commandMode
               ? undefined
               : {
-                  section: (section) => {
-                    const sectionIndex = trackGroups.findIndex(
-                      (group) => group.section === section,
-                    );
-                    if (sectionIndex >= 0)
-                      setTracksNav({ focusedPane: "options", sectionIndex, optionIndex: 0 });
-                  },
+                  section: (section) =>
+                    setTracksNav(openTracks(trackGroups, tracksFavorites, section)),
                   option: selectTrackOption,
-                  scroll: (section, direction) => {
-                    const sectionIndex = trackGroups.findIndex(
-                      (group) => group.section === section,
-                    );
-                    if (sectionIndex < 0) return;
-                    const group = trackGroups[sectionIndex];
-                    const sectionRows = sortedTrackRows(section);
-                    const context = {
-                      sectionCount: trackGroups.length,
-                      optionCount: sectionRows.length,
-                      gridColumns: tracksNavigationColumns(
-                        overlayLayout.contentColumns,
-                        group?.section,
-                      ),
-                    };
-                    setTracksNav((current) =>
-                      tracksPanelNavReducer(
-                        {
-                          ...current,
-                          focusedPane: "options",
-                          sectionIndex,
-                          optionIndex:
-                            current.sectionIndex === sectionIndex ? current.optionIndex : 0,
-                        },
-                        { type: direction === "up" ? "up" : "down" },
-                        context,
-                      ),
-                    );
-                  },
+                  move: (move) =>
+                    setTracksNav((nav) => moveInTracks(nav, move, trackGroups, tracksFavorites)),
                 }
           }
-          favorites={tracksFavorites}
-          providerLabel={overlay.type === "tracks_panel" ? overlay.providerLabel : undefined}
-          width={overlayLayout.contentColumns}
-          height={overlayLayout.contentRows}
         />
         {commandMode ? (
           <CommandPalette
@@ -1048,16 +922,6 @@ export function RootOverlayShell({
             highlightedIndex={highlightedIndex}
           />
         ) : null}
-        <ShellFooter
-          taskLabel={`Tracks · ${tracksNav.focusedPane}`}
-          actions={tracksFooterActions({
-            hasSwitchable: tracksHasSwitchable,
-            sourceSectionActive: trackGroups[tracksNav.sectionIndex]?.section === "source",
-          })}
-          mode="detailed"
-          commandMode={commandMode}
-          companionHint
-        />
       </Box>,
     );
   }
@@ -1080,9 +944,7 @@ export function RootOverlayShell({
                   label:
                     overlay.type === "provider_picker"
                       ? countLabel(filteredProviderOptions.length, "option")
-                      : isRootMediaPickerOverlay(overlay)
-                        ? countLabel(filteredGenericPickerOptions.length, "option")
-                        : `${Math.min(scrollIndex + maxLines, lines.length)}/${lines.length} lines`,
+                      : `${Math.min(scrollIndex + maxLines, lines.length)}/${lines.length} lines`,
                   tone: "info" as const,
                 },
               ]
@@ -1112,9 +974,7 @@ export function RootOverlayShell({
               ? // The footer actions row already carries export/close/commands.
                 // Repeating them here was the second of two competing footers.
                 "↑/↓ scroll · Space toggle span"
-              : isRootMediaPickerOverlay(overlay)
-                ? title
-                : "Esc closes"
+              : "Esc closes"
         }
         actions={footerActions}
         mode="detailed"

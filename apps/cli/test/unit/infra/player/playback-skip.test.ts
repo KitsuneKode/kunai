@@ -32,7 +32,7 @@ test("findPlaybackSegmentAtPosition ignores user toggles", () => {
     endSeconds: 120,
   });
   expect(findPlaybackSegmentAtPosition(timing, 70)).not.toBeNull();
-  expect(playbackSkipKindLabel("intro")).toBe("SKIP INTRO");
+  expect(playbackSkipKindLabel("intro")).toBe("Skip intro");
 });
 
 test("findPlaybackSegmentAtPosition accepts partial timing metadata", () => {

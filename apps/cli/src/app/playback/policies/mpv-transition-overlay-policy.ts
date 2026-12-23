@@ -1,3 +1,4 @@
+import { spokenSeasonEpisode } from "@/domain/media/spoken-episode";
 import type { EpisodeInfo } from "@/domain/types";
 import type { ActivePlayerControl } from "@/infra/player/PlayerControlService";
 
@@ -6,7 +7,7 @@ export async function applyMpvEpisodeLoadingOverlay(
   episode: EpisodeInfo,
 ): Promise<void> {
   if (!control) return;
-  const label = `Kunai · Loading S${String(episode.season).padStart(2, "0")}E${String(episode.episode).padStart(2, "0")}…`;
+  const label = spokenSeasonEpisode(episode.season, episode.episode);
   if (control.setEpisodeTransitionLoading) {
     await control.setEpisodeTransitionLoading(label);
   } else {
@@ -19,10 +20,9 @@ export async function applyMpvStreamSwitchOverlay(
   detail = "Switching source…",
 ): Promise<void> {
   if (!control) return;
-  const label = `Kunai · ${detail}`;
   if (control.setEpisodeTransitionLoading) {
-    await control.setEpisodeTransitionLoading(label);
+    await control.setEpisodeTransitionLoading(detail);
   } else {
-    await control.showOsdMessage?.(label, 120_000);
+    await control.showOsdMessage?.(detail, 120_000);
   }
 }

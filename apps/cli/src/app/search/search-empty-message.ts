@@ -1,38 +1,35 @@
-import type { ShellMode } from "@/domain/types";
+import type { PastedLink } from "@/domain/search/pasted-link";
 
 /** The parts of a search answer that explain an empty one. */
 export type EmptySearchEvidence = {
   readonly providerSearchFailures?: readonly { readonly providerId: string }[];
   readonly diagnosis?: { readonly code?: string };
+  readonly link?: PastedLink;
 };
 
-/** What Tab reaches from `mode`: Series & films, then Anime, then YouTube. */
-const TAB_REACHES = {
-  series: "to search anime",
-  anime: "twice to search series and films",
-  youtube: "to search series and films",
-} satisfies Record<ShellMode, string>;
+function unopenedLink(link: PastedLink): string {
+  return link.kind === "unknown"
+    ? `Kunai can't open links from ${link.host}. TMDB, IMDb, AniList, MyAnimeList and YouTube links work.`
+    : "That link leads nowhere. Search for the title instead.";
+}
 
 /**
- * An empty answer must say *why* when we know: providers that threw get named
- * (the lane failed over and still found nothing), an unsupported advanced
- * search says the catalog can't answer, and only a real "nothing matches"
- * keeps the generic copy (#464).
- *
- * The generic copy names where Tab leads, because the commonest first miss is
- * an anime title searched in series & films, and Tab is the whole fix.
+ * Why a search came back empty, when that is known: a source that failed, a
+ * link that names nothing, a filter the catalog cannot apply. Undefined for a
+ * plain miss, which needs no explaining; the buttons under it say what next.
  */
-export function buildSearchEmptyMessage(search: EmptySearchEvidence, mode: ShellMode): string {
+export function buildSearchEmptyMessage(search: EmptySearchEvidence): string | undefined {
+  if (search.link) return unopenedLink(search.link);
   const failures = search.providerSearchFailures;
   if (failures && failures.length > 0) {
-    const names = [...new Set(failures.map((failure) => failure.providerId))].join(", ");
-    return `Search failed (${names}). Switch source with /provider, or see /diagnostics.`;
+    const names = [...new Set(failures.map((failure) => failure.providerId))].join(" and ");
+    return `${names} did not answer.`;
   }
   if (search.diagnosis?.code === "catalog-fallback") {
-    return "TMDB is not answering, and the backup catalog found no match. Try the original title, or search again later.";
+    return "TMDB is not answering, and the backup catalog has no match.";
   }
   if (search.diagnosis?.code === "compatible-catalog-unavailable") {
     return "This source can't use those filters. Remove one, or switch source with /provider.";
   }
-  return `Try fewer words, or press Tab ${TAB_REACHES[mode]}.`;
+  return undefined;
 }

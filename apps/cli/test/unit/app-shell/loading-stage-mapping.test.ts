@@ -25,7 +25,7 @@ describe("provider resolve wait presentation", () => {
         secondaryActions: ["try-next-provider", "diagnostics"],
       },
     });
-    expect(result.message).toBe("Slow source");
+    expect(result.message).toBe("This source is slow");
     expect(result.tone).toBe("warning");
   });
 
@@ -43,7 +43,7 @@ describe("provider resolve wait presentation", () => {
       elapsedSeconds: 25,
       fallbackAvailable: true,
     });
-    expect(result.message).toContain("Slow source");
+    expect(result.message).toContain("This source is slow");
     expect(result.tone).toBe("warning");
     expect(result.footerTask).toContain("next source");
   });

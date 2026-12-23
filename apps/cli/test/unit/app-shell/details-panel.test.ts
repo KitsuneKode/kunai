@@ -50,9 +50,7 @@ describe("buildBrowseDetailsPanel", () => {
     // No fabricated Artwork/Rating placeholder rows in the compact model.
     expect(panel.lines.find((line) => line.label === "Artwork")).toBeUndefined();
     expect(panel.lines.find((line) => line.label === "Rating")).toBeUndefined();
-    expect(panel.lines.find((line) => line.label === "Overview")?.detail).toBe(
-      "No overview available yet.",
-    );
+    expect(panel.lines.find((line) => line.label === "Overview")).toBeUndefined();
   });
 
   test("promotes local progress and offline state in title details", () => {

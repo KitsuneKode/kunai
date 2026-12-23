@@ -10,6 +10,7 @@
 // then one SPARQL query for the ids, label, date, anime flag and sitelink
 // count (the popularity proxy used for ranking).
 
+import type { TitleCandidate } from "@/domain/search/title-closeness";
 import type { SearchResult } from "@/domain/types";
 import { withTimeoutSignal } from "@/infra/abort/timeout-signal";
 import { isJsonObject, isJsonString, type JsonValue } from "@kunai/types";
@@ -274,6 +275,82 @@ export async function searchWikidataTmdbTitles(
     ),
   );
   return wikidataRowsToSearchResults(text, rows);
+}
+
+/** Shorter words are left exact: one edit turns "the" into half the dictionary. */
+const FUZZY_WORD_LENGTH = 4;
+const FUZZY_LIMIT = 50;
+
+/** "braking bad" → "braking~ bad": longer words may be a letter or two off. */
+export function fuzzyWikidataSearch(query: string): string {
+  return query
+    .normalize("NFKC")
+    .replace(/[^\p{L}\p{N}\s]+/gu, " ")
+    .trim()
+    .split(/\s+/)
+    .map((word) => (word.length >= FUZZY_WORD_LENGTH ? `${word}~` : word))
+    .join(" ");
+}
+
+/** Wikidata splits long anime by season ("Frieren, season 1"); the show is what was meant. */
+function withoutSeason(label: string): string {
+  return label.replace(/,? season \d+.*$/iu, "").trim();
+}
+
+/** Titles and how many Wikipedias cover each, from one `generator=search` answer. */
+export function readTitleCandidates(payload: JsonValue): TitleCandidate[] {
+  if (!isJsonObject(payload) || !isJsonObject(payload.query)) return [];
+  const pages = payload.query.pages;
+  if (!Array.isArray(pages)) return [];
+  const candidates: TitleCandidate[] = [];
+  for (const page of pages) {
+    if (!isJsonObject(page) || !isJsonObject(page.entityterms)) continue;
+    const labels = page.entityterms.label;
+    const label = Array.isArray(labels) ? labels[0] : undefined;
+    if (!isJsonString(label)) continue;
+    const links = isJsonObject(page.pageprops) ? page.pageprops["wb-sitelinks"] : undefined;
+    const weight = isJsonString(links) ? Number.parseInt(links, 10) : 0;
+    const title = withoutSeason(label);
+    if (title) candidates.push({ title, weight: Number.isFinite(weight) ? weight : 0 });
+  }
+  return candidates;
+}
+
+/**
+ * Films, series or anime whose names are near `query`, for working out what a
+ * misspelled search meant. One request. Rejects with
+ * `WikidataSearchUnavailableError` when Wikidata cannot answer.
+ */
+export async function findSimilarWikidataTitles(
+  query: string,
+  lane: "anime" | "series",
+  options: WikidataSearchOptions = {},
+): Promise<TitleCandidate[]> {
+  const words = fuzzyWikidataSearch(query);
+  if (!words) return [];
+  const url = new URL(WIKIDATA_API);
+  // P8729 is AniList's id; P4947 and P4983 are TMDB's film and series ids.
+  url.search = new URLSearchParams({
+    action: "query",
+    generator: "search",
+    gsrsearch: `${words} haswbstatement:${lane === "anime" ? "P8729" : "P4947|P4983"}`,
+    gsrlimit: String(FUZZY_LIMIT),
+    prop: "entityterms|pageprops",
+    wbetterms: "label",
+    wbetlanguage: "en",
+    ppprop: "wb-sitelinks",
+    format: "json",
+    formatversion: "2",
+  }).toString();
+  return readTitleCandidates(
+    await fetchJson(
+      url.toString(),
+      { headers: { "user-agent": WIKIDATA_USER_AGENT, accept: "application/json" } },
+      SEARCH_TIMEOUT_MS,
+      options,
+      "similar titles",
+    ),
+  );
 }
 
 /** A show's ids on sites Wikidata links to TMDB. */

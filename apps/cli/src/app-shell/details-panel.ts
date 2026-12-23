@@ -231,7 +231,7 @@ export function buildBrowseDetailsPanel<T>(
       ? [{ label: "─── Management", detail: "", tone: "info" as const }, ...managementFacts]
       : []),
     { label: "─── Synopsis", detail: "", tone: "info" },
-    { label: "Overview", detail: option.previewBody || "No overview available yet." },
+    ...(option.previewBody ? [{ label: "Overview", detail: option.previewBody }] : []),
     ...(detailsFacts.length > 0
       ? [{ label: "─── Details", detail: "", tone: "info" as const }, ...detailsFacts]
       : []),

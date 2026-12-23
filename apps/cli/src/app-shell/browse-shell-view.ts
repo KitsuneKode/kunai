@@ -1,4 +1,5 @@
 import { resolveContentKind } from "@/domain/media/content-kind";
+import { isYoutubeTitleId } from "@/domain/media/youtube-id";
 import type { SearchResult } from "@/domain/types";
 
 import type { DetailsSheetSeed } from "./details-sheet.model";
@@ -45,5 +46,7 @@ export function buildBrowseDetailsSheetSeed<T>(option: BrowseShellOption<T>): De
     posterUrl: option.previewImageUrl,
     synopsis: value?.overview || undefined,
     episodeCount: value?.episodeCount,
+    // A video's facts are the ones its row already shows.
+    videoFacts: isYoutubeTitleId(value?.id) ? option.previewMeta : undefined,
   };
 }

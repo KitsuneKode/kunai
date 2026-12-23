@@ -4,14 +4,10 @@
 
 
 
-  Playback failed
-  allmanga did not answer in 12 s.
+  Frieren: Beyond Journey's End
+  It did not start
+  The stream did not start.
 
-  Press r to try again, or p to pick another source.
+   Enter  Try again   Another source   Back
 
-  What Kunai tried, more in /diagnostics
-  ✓ search  0.4s
-  ✓ scrape  1.1s
-  x resolve  timed out
-
-  r try again   Esc back
+  ←→ choose   Esc back   d details

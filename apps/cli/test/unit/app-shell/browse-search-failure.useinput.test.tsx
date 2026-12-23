@@ -26,7 +26,7 @@ test("failed bootstrap search keeps its query and offline recovery visible", asy
       mode="series"
       provider="videasy"
       initialQuery="Bojack Horseman"
-      initialErrorMessage="Search failed: Search service unreachable · retry or open /offline"
+      initialErrorMessage="You're offline. /offline has what you downloaded."
       placeholder="Search"
       commands={[]}
       onSearch={async (query) => {
@@ -42,8 +42,8 @@ test("failed bootstrap search keeps its query and offline recovery visible", asy
 
   try {
     expect(handle.lastFrame()).toContain("Bojack Horseman");
-    expect(handle.lastFrame()).toContain("Search failed");
-    expect(handle.lastFrame()).toContain("retry or open /offline");
+    expect(handle.lastFrame()).toContain("You're offline");
+    expect(handle.lastFrame()).toContain("/offline");
 
     await act(async () => {
       handle.stdin.enqueue(["\r"]);

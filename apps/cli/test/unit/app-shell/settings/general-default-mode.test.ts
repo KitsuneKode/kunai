@@ -74,7 +74,7 @@ test("resetTips clears seenTips via config.update and save", async () => {
 
   expect(patch).toEqual({ seenTips: [] });
   expect(saved).toBe(1);
-  expect(String(message)).toContain("Reset 2 shortcut tips");
+  expect(String(message)).toContain("Reset 2 tips");
 });
 
 test("usage analytics is a visible opt-in setting that clears the id when disabled", () => {

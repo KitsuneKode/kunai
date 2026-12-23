@@ -95,7 +95,7 @@ export function getRootOverlayTitle(overlay: RootOwnedOverlay, _state: SessionSt
   if (overlay.type === "subtitle_picker") return "Choose subtitles";
   if (overlay.type === "recommendation_picker") return "Recommendations";
   if (overlay.type === "tracks_panel") return "Tracks";
-  return "Provider";
+  return "Source";
 }
 
 export function getRootOverlaySubtitle({

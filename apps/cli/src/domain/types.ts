@@ -219,6 +219,8 @@ export interface SearchResult {
   readonly resultKind?: YouTubeResultKind;
   /** Lane that produced this row at the search-routing boundary (selection prefers this over shell mode). */
   readonly resolvedLane?: ProviderLane;
+  /** Why this title was suggested, in words for the row: "Because you watched Severance". */
+  readonly pickReason?: string;
 }
 
 export type TitleAliasKind = "english" | "romaji" | "native" | "provider" | "synonym";

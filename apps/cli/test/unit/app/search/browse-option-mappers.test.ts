@@ -129,19 +129,19 @@ test("a watchlisted live broadcast keeps the exact 'wl' badge", () => {
 
   expect(option.previewBadge).toBe("wl");
   // Nothing is lost: live state is still carried by the meta line and the facts.
-  expect(option.previewMeta).toContain("● LIVE");
+  expect(option.previewMeta).toContain("live now");
 });
 
 test("an untracked live broadcast still badges its live state", () => {
   const option = toBrowseResultOption(youtubeLiveResult());
-  expect(option.previewBadge).toBe("● LIVE");
+  expect(option.previewBadge).toBe("live now");
 });
 
 test("live state renders identically wherever it appears", () => {
   for (const [liveStatus, label] of [
-    ["live", "● LIVE"],
-    ["upcoming", "Upcoming"],
-    ["post_live", "Was Live"],
+    ["live", "live now"],
+    ["upcoming", "not started yet"],
+    ["post_live", "was live"],
   ] as const) {
     const option = toBrowseResultOption(youtubeLiveResult({ liveStatus }));
     expect(option.previewBadge).toBe(label);
@@ -181,9 +181,9 @@ test("every YouTube shape and live state renders distinctly in the browse row", 
     // A three-minute Short is still a Short; a 45-second upload is still a video.
     ["long short", { resultKind: "short", durationSeconds: 170 }, "Short", undefined],
     ["brief video", { resultKind: "video", durationSeconds: 45 }, "Video", undefined],
-    ["live", { resultKind: "video", liveStatus: "live" }, "Video", "● LIVE"],
-    ["upcoming", { resultKind: "video", liveStatus: "upcoming" }, "Video", "Upcoming"],
-    ["post_live", { resultKind: "video", liveStatus: "post_live" }, "Video", "Was Live"],
+    ["live", { resultKind: "video", liveStatus: "live" }, "Video", "live now"],
+    ["upcoming", { resultKind: "video", liveStatus: "upcoming" }, "Video", "not started yet"],
+    ["post_live", { resultKind: "video", liveStatus: "post_live" }, "Video", "was live"],
     ["playlist", { resultKind: "playlist", episodeCount: 24 }, "Playlist", undefined],
     ["channel", { resultKind: "channel", episodeCount: 310 }, "Channel", undefined],
   ];

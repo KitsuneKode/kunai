@@ -15,6 +15,7 @@ import {
   showsEpisodeLabel,
 } from "@/domain/media/content-kind";
 import type { MediaItemIdentity } from "@/domain/media/media-item-identity";
+import { spokenSeasonEpisode } from "@/domain/media/spoken-episode";
 import { isPlaybackFailureClass } from "@/domain/playback/playback-failure-class";
 import {
   describePlaybackStatsSnapshot,
@@ -35,7 +36,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 
 import { COMMAND_CONTEXTS, resolveCommandContext } from "./commands";
 import { companionMode } from "./companion-policy";
-import { notePaletteCommand } from "./contextual-tips";
+import { notePaletteCommand, noteTipMoment } from "./contextual-tips";
 import { usePosterSurfaceBoundaryCleanup } from "./image-pane";
 import { kannaText, stablePick } from "./kanna-voice";
 import { isUndoKey } from "./keybinding-runtime";
@@ -324,6 +325,12 @@ export function PlaybackRootContent(input: PlaybackRootContentInput) {
   }, [input.container.playerControl, playbackIsActive]);
 
   const activePlaybackStatsSnapshot = playbackIsActive ? statsSnapshot : null;
+  const pictureIsUp =
+    activePlaybackStatsSnapshot?.voConfigured === true &&
+    (activePlaybackStatsSnapshot.positionSeconds ?? 0) > 0;
+  useEffect(() => {
+    if (pictureIsUp) noteTipMoment(input.container, "player-opened");
+  }, [input.container, pictureIsUp]);
   const statsInput = useMemo(
     () => ({
       ...input,
@@ -421,10 +428,9 @@ export function PlaybackRootContent(input: PlaybackRootContentInput) {
 }
 
 export function buildPlaybackSubtitleLine(state: SessionState): string | undefined {
-  return state.currentEpisode && showsEpisodeLabel(state.currentTitle)
-    ? `S${String(state.currentEpisode.season).padStart(2, "0")}E${String(
-        state.currentEpisode.episode,
-      ).padStart(2, "0")}`
+  const { currentEpisode, currentTitle } = state;
+  return currentEpisode && showsEpisodeLabel(currentTitle)
+    ? spokenSeasonEpisode(currentEpisode.season, currentEpisode.episode)
     : undefined;
 }
 
@@ -520,7 +526,6 @@ function PlaybackShell({
     postPlayState,
     recommendations: activeRecommendations,
     totalEpisodes: state.totalEpisodes,
-    watchedEpisodes: state.watchedEpisodes,
     currentSeason: state.currentSeason ?? state.season,
     titleDetail: state.titleDetail,
     titleType: state.titleType,
@@ -680,7 +685,6 @@ function PlaybackShell({
           postPlayState={postPlayState}
           recommendations={activeRecommendations}
           totalEpisodes={state.totalEpisodes}
-          watchedEpisodes={state.watchedEpisodes}
           currentSeason={state.currentSeason ?? state.season}
           titleType={state.titleType}
           posterUrl={state.posterUrl}

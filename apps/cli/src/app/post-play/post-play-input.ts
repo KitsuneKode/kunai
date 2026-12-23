@@ -1,3 +1,4 @@
+import { spokenSeasonEpisode } from "@/domain/media/spoken-episode";
 import type { EpisodeAvailability } from "@/domain/playback/playback-policy";
 import { formatCatalogAirDateLabel } from "@/domain/playback/playback-policy";
 import type { PostPlayInput } from "@/domain/playback/post-play-state";
@@ -71,19 +72,9 @@ export function buildPostPlayInputFromPlaybackContext(
   };
 }
 
-export function buildPostPlayEpisodeLabel(
-  title: TitleInfo,
-  currentEpisode: EpisodeInfo,
-  totalEpisodesInSeason?: number,
-): string {
-  if (title.type !== "series") {
-    return "";
-  }
-  const location = `S${String(currentEpisode.season).padStart(2, "0")}  ·  E${String(currentEpisode.episode).padStart(2, "0")}`;
-  if (totalEpisodesInSeason && totalEpisodesInSeason > 0) {
-    return `${location} of ${totalEpisodesInSeason}`;
-  }
-  return location;
+export function buildPostPlayEpisodeLabel(title: TitleInfo, currentEpisode: EpisodeInfo): string {
+  if (title.type !== "series") return "";
+  return spokenSeasonEpisode(currentEpisode.season, currentEpisode.episode);
 }
 
 export function buildPostPlayNextEpisodeLabel(

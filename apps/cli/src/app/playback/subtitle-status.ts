@@ -118,13 +118,29 @@ function isYoutubePlaybackStream(stream: StreamInfo | null | undefined): boolean
   return stream.requiresYtdl === true || isYoutubeWatchUrl(stream.url);
 }
 
+/** The status as the playing screen says it, after the word "Subtitles". */
 export function compactPlaybackSubtitleStatus(status: string): string {
-  if (status === "subtitle attached") return "subs ready";
-  if (status === "subtitle selected") return "subs selected";
-  if (status === "subtitles disabled") return "subs off";
-  if (status === "subtitles not found") return "subs missing";
-  if (status.endsWith(" subtitle tracks available")) {
-    return status.replace(" subtitle tracks available", " subs");
+  const track = /^subtitle playing · (.+)$/u.exec(status)?.[1];
+  if (track) return track;
+  const count = /^(\d+) subtitle tracks? available$/u.exec(status)?.[1];
+  if (count) return `${count} to pick from`;
+  if (/^hardsub\b/u.test(status)) return "in the picture";
+  switch (status) {
+    case "subtitle attached":
+    case "subtitle selected":
+    case "subtitle playing":
+      return "on";
+    case "subtitles disabled":
+    case "subtitles off in mpv":
+      return "off";
+    case "subtitles hidden in mpv":
+      return "hidden";
+    case "subtitle lookup pending":
+      return "looking";
+    case "subtitles not found":
+    case "subtitle lookup failed":
+      return "none found";
+    default:
+      return status;
   }
-  return status;
 }

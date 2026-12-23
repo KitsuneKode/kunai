@@ -1,0 +1,97 @@
+import { describe, expect, test } from "bun:test";
+
+import { searchWithRescue } from "@/app/search/search-with-rescue";
+import type { SearchResult, ShellMode } from "@/domain/types";
+import type { SearchRoutingResult } from "@/services/search/SearchRoutingService";
+
+const severance: SearchResult = {
+  id: "95396",
+  type: "series",
+  title: "Severance",
+  year: "2022",
+  overview: "",
+  posterPath: null,
+};
+
+function rescue(input: {
+  readonly query: string;
+  readonly mode?: ShellMode;
+  readonly known?: readonly string[];
+  readonly similar?: readonly { title: string; weight: number }[] | Error;
+  readonly first?: Partial<SearchRoutingResult>;
+}) {
+  const asked: string[] = [];
+  const lanes: string[] = [];
+  const mode = input.mode ?? "series";
+  const answer = searchWithRescue({
+    intent: { query: input.query, mode: "all", filters: {}, sort: "relevance" },
+    mode,
+    // SAFETY: only `signal` is read by the code under test; the search is a double.
+    context: {} as Parameters<typeof searchWithRescue>[0]["context"],
+    knownTitles: () => (input.known ?? []).map((title) => ({ title })),
+    findSimilar: async (_query, lane) => {
+      lanes.push(lane);
+      if (input.similar instanceof Error) throw input.similar;
+      return [...(input.similar ?? [])];
+    },
+    searchTitles: async (intent) => {
+      const query = typeof intent === "string" ? intent : intent.query;
+      asked.push(query);
+      return {
+        results: query === "Severance" ? [severance] : [],
+        resolvedLane: "series",
+        sourceId: "tmdb",
+        sourceName: "TMDB",
+        strategy: "registry",
+        evidence: { upstream: [], local: [], unsupported: [] },
+        ...(asked.length === 1 ? input.first : null),
+      };
+    },
+  });
+  return { answer, asked, lanes };
+}
+
+describe("searchWithRescue", () => {
+  test("a title you know needs no second catalog", async () => {
+    const { answer, lanes } = rescue({ query: "sevrance", known: ["Severance"] });
+    expect(await answer).toMatchObject({ correctedTo: "Severance", results: [severance] });
+    expect(lanes).toEqual([]);
+  });
+
+  test("otherwise the open catalog says what was meant", async () => {
+    const { answer, asked, lanes } = rescue({
+      query: "sevrance",
+      similar: [{ title: "Severance", weight: 36 }],
+    });
+    expect((await answer).correctedTo).toBe("Severance");
+    expect(asked).toEqual(["sevrance", "Severance"]);
+    expect(lanes).toEqual(["series"]);
+  });
+
+  test("a search that found something is left alone", async () => {
+    const { answer, asked } = rescue({ query: "Severance", known: ["Severance"] });
+    expect((await answer).correctedTo).toBeUndefined();
+    expect(asked).toEqual(["Severance"]);
+  });
+
+  test("an outage is not a typo", async () => {
+    const { answer, asked } = rescue({
+      query: "sevrance",
+      known: ["Severance"],
+      first: { providerSearchFailures: [{ providerId: "a", message: "down" }] },
+    });
+    expect((await answer).results).toEqual([]);
+    expect(asked).toEqual(["sevrance"]);
+  });
+
+  test("YouTube corrects spelling itself", async () => {
+    const { answer, lanes } = rescue({ query: "sevrance", mode: "youtube", known: ["Severance"] });
+    expect((await answer).correctedTo).toBeUndefined();
+    expect(lanes).toEqual([]);
+  });
+
+  test("when the open catalog is down the plain miss still stands", async () => {
+    const { answer } = rescue({ query: "sevrance", similar: new Error("down") });
+    expect((await answer).results).toEqual([]);
+  });
+});

@@ -89,12 +89,11 @@ describe("PostPlayShell Next-Up hero", () => {
         resumePositionSeconds={23}
         episodeDurationSeconds={2891}
         totalEpisodes={10}
-        watchedEpisodes={3}
       />,
       { columns: 130 },
     );
-    expect(frame).toContain("0:23 / 48:11");
-    expect(frame).not.toContain("0:23 / 48:11 · 1%");
+    expect(frame).toMatch(/My Show, s01 e03\s+Stopped at 0:23/iu);
+    expect(frame).toContain("48m left");
     expect(frame).not.toContain("3 / 10 · 30%");
   });
 
@@ -137,13 +136,49 @@ describe("PostPlayShell series-complete celebration", () => {
         postPlayState={{ kind: "series-complete" }}
         totalEpisodes={28}
         currentSeason={2}
-        watchTimeSummary="You watched ~11h over 9 days"
+        watchTimeSummary="About 11 hours over 9 days"
       />,
       { columns: 130 },
     );
-    expect(frame).toContain("Series finished");
+    expect(frame).toMatch(/You finished\s+My Show/u);
     expect(frame).toContain("28 episodes");
-    expect(frame).toContain("You watched ~11h over 9 days");
+    expect(frame).toContain("About 11 hours over 9 days");
+  });
+});
+
+describe("PostPlayShell finish line", () => {
+  const finished = (
+    <PostPlayShell title="My Show" episodeLabel="" postPlayState={{ kind: "series-complete" }} />
+  );
+
+  it("draws itself once and then flowers", () => {
+    expect(captureFrame(finished, { columns: 100 })).not.toContain("✿");
+  });
+
+  it("is simply there when motion is off", () => {
+    const before = process.env.KUNAI_REDUCED_MOTION;
+    process.env.KUNAI_REDUCED_MOTION = "1";
+    try {
+      expect(captureFrame(finished, { columns: 100 })).toContain("━ ✿");
+    } finally {
+      if (before === undefined) delete process.env.KUNAI_REDUCED_MOTION;
+      else process.env.KUNAI_REDUCED_MOTION = before;
+    }
+  });
+
+  it("stays away from an episode that was only stopped", () => {
+    const frame = captureFrame(
+      <PostPlayShell
+        title="My Show"
+        episodeLabel="Season 2, episode 4"
+        postPlayState={{ kind: "series-complete" }}
+        resumeLabel="Resume at 12:04"
+        resumePositionSeconds={724}
+      />,
+      { columns: 100 },
+    );
+    expect(frame).toContain("My Show, season 2, episode 4");
+    expect(frame).not.toContain("You finished");
   });
 });
 

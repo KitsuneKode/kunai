@@ -35,7 +35,7 @@ describe("Picker rows take taps", () => {
     return (
       <OverlayPanel
         overlay={{
-          type: "episode-picker",
+          type: "provider",
           title: "Episodes",
           subtitle: "",
           options,

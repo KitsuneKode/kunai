@@ -165,6 +165,18 @@ export class SessionUndoService {
     return outcome;
   }
 
+  /** A change with one plain inverse that nothing else can have moved. */
+  recordReversible(label: string, undoNoun: string, undo: () => void): SessionUndoEntry {
+    return this.push({
+      label,
+      undoNoun,
+      revert: () => {
+        undo();
+        return { kind: "reverted" };
+      },
+    });
+  }
+
   // ── Queue ────────────────────────────────────────────────────────────────
   // Snapshot is the whole session queue: every covered op (add, remove,
   // clear, reorder, refill, playlist load) is a subset of the same inverse.

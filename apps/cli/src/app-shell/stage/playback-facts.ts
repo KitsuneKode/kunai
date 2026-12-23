@@ -129,12 +129,36 @@ export function buildTimeline(input: {
   return { runs, labels };
 }
 
+/** "1080p · VP9 · 60fps · 5.32 Mb/s" is 1080p60. The rest is for the picker. */
+export function plainQuality(label: string | undefined): string | undefined {
+  const [size, ...rest] = label?.split(" · ") ?? [];
+  const fast = rest.some((part) => /^(?:4[89]|5\d|6\d|1\d\d)\s?fps$/iu.test(part));
+  return size && fast && size.endsWith("p") ? `${size}60` : size;
+}
+
+const LANGUAGES = new Intl.DisplayNames(["en"], { type: "language", fallback: "none" });
+
+/** Language codes as names: "ja, en" is "Japanese, English". */
+export function plainLanguages(codes: string | undefined): string | undefined {
+  return codes
+    ?.split(", ")
+    .map((code) =>
+      /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/iu.test(code) ? (LANGUAGES.of(code) ?? code) : code,
+    )
+    .join(", ");
+}
+
+/** "YouTube · primary connection" is YouTube, however it was reached. */
+export function plainSource(label: string | undefined): string | undefined {
+  return label?.replace(/ · (?:primary|fallback) connection.*$/iu, "");
+}
+
 /** "S01 E06 — Name" as the number and the name, when there is a real name. */
 export function splitEpisodeLabel(label: string): {
   readonly number?: string;
   readonly name?: string;
 } {
-  const match = /^S\d+\s+E(\d+)\s+—\s+(.+)$/u.exec(label);
+  const match = /^S\d+\s*E(\d+)(?:\s+—\s+(.+))?$/u.exec(label);
   if (!match) return { name: label };
   const number = `Episode ${Number(match[1])}`;
   const name = match[2]?.trim() ?? "";

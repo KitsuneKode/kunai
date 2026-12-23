@@ -7,7 +7,7 @@ import React from "react";
 import { palette } from "../shell-theme";
 import { splitEpisodeLabel } from "./playback-facts";
 import { StageHead, stageHeadroom } from "./stage-head";
-import { StageBar, StageButton } from "./stage-parts";
+import { PRESS, StageBar, StageButton, StageKeyRow } from "./stage-parts";
 
 export function StageNext({
   notice,
@@ -40,8 +40,9 @@ export function StageNext({
         width={Math.min(34, width)}
       />
       {waiting ? (
-        <Box marginTop={1}>
-          <StageButton keyLabel="n" press="n" label="Play now" />
+        <Box marginTop={1} columnGap={3}>
+          <StageButton label="Play now" />
+          <StageKeyRow keys={[{ key: "Esc", label: "stop", press: PRESS.escape }]} width={12} />
         </Box>
       ) : null}
     </Box>

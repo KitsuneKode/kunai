@@ -4,13 +4,14 @@ import { loadSurpriseList } from "@/app/discover/discovery-lists";
 import { SEARCH_BROWSE_COMMAND_IDS } from "@/app/search/SearchPhase";
 
 test("search browse command palette exposes stable watch and library surfaces first", () => {
-  expect([...SEARCH_BROWSE_COMMAND_IDS].slice(0, 16)).toEqual([
+  expect([...SEARCH_BROWSE_COMMAND_IDS].slice(0, 17)).toEqual([
     "continue",
     "filters",
     "recommendation",
     "calendar",
     "bookmark",
     "favorite",
+    "not-interested",
     "follow",
     "watchlist",
     "playlists",

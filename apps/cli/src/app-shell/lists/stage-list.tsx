@@ -44,7 +44,8 @@ import { ListActions, ListSide } from "./stage-list-side";
 /** Under this many columns the actions take the list's place instead of its side. */
 const SPLIT_FROM = 76;
 
-const ROW_COMMAND_ACTIONS: Readonly<Record<Exclude<RowCommand, "menu">, string>> = {
+/** A command with no entry here is not something a list row can do. */
+const ROW_COMMAND_ACTIONS: Readonly<Partial<Record<RowCommand, string>>> = {
   details: "details",
   bookmark: "save",
   favorite: "favorite",

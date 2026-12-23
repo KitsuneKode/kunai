@@ -11,7 +11,7 @@ export type BrowseStage =
   | { readonly kind: "open" }
   | { readonly kind: "home"; readonly verb?: string; readonly details: boolean }
   | { readonly kind: "typing"; readonly suggesting: boolean; readonly results: boolean }
-  | { readonly kind: "results" }
+  | { readonly kind: "results"; readonly suggested?: boolean }
   | { readonly kind: "no-results" }
   | { readonly kind: "loading" }
   | { readonly kind: "failed" }
@@ -60,7 +60,17 @@ export function browseStageKeys(stage: BrowseStage, mode: ShellMode): readonly S
         COMMANDS,
       ];
     case "results":
-      return [enter("play"), { key: "→", label: "details" }, esc("home"), COMMANDS, lane];
+      // A suggestion wants an answer; a search already is one.
+      return stage.suggested
+        ? [
+            enter("play"),
+            { key: "⌃S", label: "save", press: "\x13" },
+            { key: "⌃X", label: "not interested", press: "\x18" },
+            COMMANDS,
+            esc("home"),
+            { key: "→", label: "details" },
+          ]
+        : [enter("play"), { key: "→", label: "details" }, esc("home"), COMMANDS, lane];
     case "no-results":
       return [esc("home"), lane, COMMANDS];
     case "loading":

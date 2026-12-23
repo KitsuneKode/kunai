@@ -148,7 +148,11 @@ test("a lane switch clears an unsubmitted shared browse draft", async () => {
     expect(handle.lastFrame()).toContain("Dune");
 
     handle.stdin.enqueue("\t");
-    expect(await firstOutcome).toEqual({ type: "action", action: "toggle-mode" });
+    expect(await firstOutcome).toEqual({
+      type: "action",
+      action: "toggle-mode",
+      carry: { query: "Dune", run: false },
+    });
 
     act(() => {
       stateManager.dispatch({ type: "SET_MODE", mode: "anime", provider: "allanime" });

@@ -223,8 +223,9 @@ export interface SuggestionBandModel<TValue = unknown> {
   readonly items: readonly ScoredSuggestion<TValue>[];
 }
 
-export const SUGGESTION_LOCAL_HEADER = "From your list";
-export const SUGGESTION_CATALOG_HEADER = "Catalog";
+export const SUGGESTION_LOCAL_HEADER = "Yours";
+export const SUGGESTION_CATALOG_HEADER = "Titles";
+export const SUGGESTION_RECENT_HEADER = "Recent searches";
 export const SUGGESTION_EMPTY_HINT = "keep typing · ↵ search anyway";
 
 /**
@@ -284,6 +285,31 @@ export function buildSuggestionBand<TValue>(input: {
   return { rows, items };
 }
 
+/** The same band with nothing typed: the last few searches, newest first. */
+export function buildRecentSearchBand<TValue>(
+  recent: readonly string[],
+  maxItems = SUGGESTION_MAX_ITEMS,
+): SuggestionBandModel<TValue> {
+  const items = recent.slice(0, maxItems).map((query, index): ScoredSuggestion<TValue> => ({
+    suggestion: {
+      id: `history:${index}:${query}`,
+      title: query,
+      source: "query-history",
+      commitQuery: query,
+    },
+    score: 0,
+    matchIndices: [],
+  }));
+  if (items.length === 0) return { rows: [], items };
+  return {
+    rows: [
+      { kind: "header", label: SUGGESTION_RECENT_HEADER },
+      ...items.map((item): SuggestionBandRow<TValue> => ({ kind: "item", item })),
+    ],
+    items,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Visibility predicate + ghost completion
 // ---------------------------------------------------------------------------
@@ -295,10 +321,6 @@ export function buildSuggestionBand<TValue>(input: {
 export function shouldShowSuggestionBand(input: {
   readonly query: string;
   readonly submittedQuery: string;
-  readonly commandMode: boolean;
-  readonly calendarView: boolean;
-  readonly ultraCompact: boolean;
-  readonly overlayActive: boolean;
   readonly searching: boolean;
   readonly dismissedForQuery: string | null;
   readonly minQueryLength?: number;
@@ -308,13 +330,7 @@ export function shouldShowSuggestionBand(input: {
   if (draft.length < min) return false;
   if (draft === input.submittedQuery.trim()) return false;
   if (input.dismissedForQuery !== null && input.dismissedForQuery === input.query) return false;
-  return !(
-    input.commandMode ||
-    input.calendarView ||
-    input.ultraCompact ||
-    input.overlayActive ||
-    input.searching
-  );
+  return !input.searching;
 }
 
 /**

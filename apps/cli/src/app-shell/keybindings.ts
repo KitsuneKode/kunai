@@ -1,8 +1,14 @@
 import type { LineEditorKey } from "@/app-shell/line-editor";
-import type { AppCommandId } from "@/domain/session/command-registry";
 
+import type {
+  HelpSection,
+  KeyBinding,
+  KeyChord,
+  KeyHint,
+  KeyScope,
+  PublicShortcutMetadata,
+} from "./keybinding-types";
 import { MPV_WINDOW_KEYBINDINGS } from "./mpv-window-keys";
-import type { FooterAction, ShellAction } from "./types";
 
 /**
  * Single source of truth for raw key chords (Esc / arrows / Enter / `/` / `?`, the
@@ -17,81 +23,7 @@ import type { FooterAction, ShellAction } from "./types";
  * and `mpv-bridge-keys.test.ts` checks the two agree.
  */
 
-export type KeyScope =
-  | "global"
-  | "editing"
-  | "browse"
-  | "search"
-  | "loading"
-  | "lists"
-  | "player"
-  | "postPlayback"
-  | "stats";
-
-export type KeyChord = {
-  /** Printable trigger character, e.g. "/", "?", "n". Omit for pure named keys. */
-  readonly input?: string;
-  /** Named key from {@link LineEditorKey}, e.g. "escape", "return", "upArrow". */
-  readonly named?: keyof LineEditorKey;
-  readonly ctrl?: boolean;
-  readonly shift?: boolean;
-  readonly meta?: boolean;
-};
-
-/**
- * Deliberately reduced public shortcut row for generated docs / README core lists.
- * Only bindings that opt in via {@link KeyBinding.docs} appear here.
- */
-export interface PublicShortcutMetadata {
-  readonly id: string;
-  readonly scope: KeyScope;
-  readonly group: string;
-  readonly keys: string;
-  readonly label: string;
-  readonly tier: "core" | "surface";
-  readonly order: number;
-}
-
-export type KeyBinding = {
-  readonly id: string;
-  readonly chord: KeyChord;
-  /** Intent label shown in help + footer (e.g. "Back", "Next episode"). */
-  readonly label: string;
-  /** Compact copy for dense hint rows, e.g. "next" instead of "Next episode". */
-  readonly hintLabel?: string;
-  readonly scope: KeyScope;
-  /** Group heading for the `?` help overlay. */
-  readonly group: string;
-  /** Lower = more prominent in the footer hint row. Omit to keep out of the footer. */
-  readonly footerPriority?: number;
-  /** Override the rendered key label for composite hints, e.g. "↑↓", "Shift+Enter". */
-  readonly display?: string;
-  /**
-   * Documentation-only entry: shown in help but never matched as live input here
-   * (handled by another layer — the line editor, the list controller, or mpv).
-   */
-  readonly helpOnly?: boolean;
-  /** Optional slash-command id for palette / footer / help parity. */
-  readonly commandId?: AppCommandId;
-  /**
-   * Opt-in public docs inclusion. Omit to keep the binding out of generated
-   * shortcut tables / README core lists. Must not be set on helpOnly bindings.
-   */
-  readonly docs?: {
-    readonly tier: "core" | "surface";
-    readonly order: number;
-  };
-};
-
-export type KeyHint = {
-  readonly keys: string;
-  readonly label: string;
-};
-
-export type HelpSection = {
-  readonly group: string;
-  readonly items: readonly KeyHint[];
-};
+export type * from "./keybinding-types";
 
 const NAMED_LABELS: Partial<Record<keyof LineEditorKey, string>> = {
   escape: "Esc",
@@ -261,6 +193,26 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
     scope: "browse",
     group: "While browsing",
     docs: { tier: "surface", order: 220 },
+  },
+  {
+    id: "browse-save",
+    chord: { input: "s", ctrl: true },
+    display: "⌃S",
+    label: "Save the highlighted title for later",
+    hintLabel: "save",
+    scope: "browse",
+    group: "While browsing",
+    docs: { tier: "surface", order: 230 },
+  },
+  {
+    id: "browse-not-interested",
+    chord: { input: "x", ctrl: true },
+    display: "⌃X",
+    label: "Stop suggesting the highlighted title",
+    hintLabel: "not interested",
+    scope: "browse",
+    group: "While browsing",
+    docs: { tier: "surface", order: 240 },
   },
   {
     id: "browse-trending",
@@ -830,76 +782,12 @@ export function matchBinding(
   return null;
 }
 
-export type FooterBindingsContext = {
-  /** Binding ids to include, in order. Defaults to footer-priority bindings for the scope. */
-  readonly ids?: readonly string[];
-  /** Map binding id → dispatchable shell action (browse/post-play footers). */
-  readonly actions?: Partial<Record<string, ShellAction>>;
-  /** Per-binding overrides for keys, labels, primary state, or actions. */
-  readonly overrides?: Partial<
-    Record<
-      string,
-      {
-        readonly key?: string;
-        readonly label?: string;
-        readonly primary?: boolean;
-        readonly action?: ShellAction;
-      }
-    >
-  >;
-  /** Append `/ commands` + `esc close` (default true). */
-  readonly tail?: boolean;
-  readonly tailCloseLabel?: string;
-};
-
 /** Rendered footer key for a binding — preserves display overrides such as `J / K`. */
 export function footerKeyFromBinding(binding: KeyBinding): string {
   if (binding.display) return binding.display;
   if (binding.chord.named === "return") return "enter";
   if (binding.chord.named === "escape") return "esc";
   return formatChord(binding.chord);
-}
-
-/** Build structured footer actions from the keybinding registry for a scope. */
-export function buildFooterActionsFromBindings(
-  scope: KeyScope,
-  ctx: FooterBindingsContext = {},
-): readonly FooterAction[] {
-  const scopeBindings = bindingsForScope(scope);
-  const byId = new Map(scopeBindings.map((binding) => [binding.id, binding]));
-  const selected = ctx.ids
-    ? ctx.ids
-        .map((id) => byId.get(id) ?? KEYBINDINGS.find((binding) => binding.id === id))
-        .filter((binding): binding is KeyBinding => binding !== undefined)
-    : scopeBindings
-        .filter((binding) => binding.footerPriority !== undefined && !binding.helpOnly)
-        .sort((a, b) => (a.footerPriority ?? 0) - (b.footerPriority ?? 0));
-
-  const actions: FooterAction[] = selected.map((binding) => {
-    const override = ctx.overrides?.[binding.id];
-    return {
-      key: override?.key ?? footerKeyFromBinding(binding),
-      label: override?.label ?? binding.hintLabel ?? binding.label,
-      action: override?.action ?? ctx.actions?.[binding.id],
-      primary: override?.primary,
-    };
-  });
-
-  if (ctx.tail === false) return actions;
-
-  const commandPalette = KEYBINDINGS.find((binding) => binding.id === "command-palette");
-  const back = KEYBINDINGS.find((binding) => binding.id === "back");
-  actions.push({
-    key: commandPalette ? footerKeyFromBinding(commandPalette) : "/",
-    label: commandPalette?.hintLabel ?? "commands",
-    action: "command-mode",
-  });
-  actions.push({
-    key: back ? footerKeyFromBinding(back) : "esc",
-    label: ctx.tailCloseLabel ?? "close",
-    action: "quit",
-  });
-  return actions;
 }
 
 /** Footer hints for a surface, ordered by priority, optionally capped. */

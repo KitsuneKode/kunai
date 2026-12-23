@@ -14,13 +14,14 @@ import {
 import { debugImage } from "@/image/debug";
 import { buildKittyRasterTransmission } from "@/image/kitty-transport";
 import { preparePoster } from "@/image/native-image";
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { plainModeEnabled } from "../plain-mode";
 import { allocKittyImageId, onTerminalImagesWiped } from "../poster-renderer";
 import { fetchPosterSource } from "../poster-source-cache";
 import { palette } from "../shell-theme";
 import { sixelOverlayManager } from "../sixel-overlay";
+import { createPictureHandover } from "./picture-handover";
 import { parseHexColor, shadeStageArtwork, type StageLook } from "./stage-scrim";
 import { setStagePicture } from "./stage-store";
 
@@ -31,6 +32,18 @@ const FALLBACK_CELL: CellPixels = { width: 10, height: 20 };
 /** Shaded artwork has no fine detail left to lose; half size sends a quarter of the bytes. */
 const DETAIL = 0.5;
 const MAX_WIDTH_PX = 960;
+
+let pictureUrl: string | null = null;
+
+const handover = createPictureHandover(() => {
+  pictureUrl = null;
+  setStagePicture(false);
+  sixelOverlayManager.unregister(OVERLAY_ID);
+});
+
+function leavePicture(token: symbol): void {
+  handover.leave(token, pictureUrl !== null);
+}
 
 export function supportsStageBackdrop(): boolean {
   if (plainModeEnabled()) return false;
@@ -61,19 +74,16 @@ export function StageBackdrop({
   const shown = active && supportsStageBackdrop() ? url : undefined;
   const ground = palette.bg;
 
-  useEffect(() => {
-    return () => {
-      setStagePicture(false);
-      sixelOverlayManager.unregister(OVERLAY_ID);
-    };
-  }, []);
+  const [token] = useState(() => Symbol("stage-backdrop"));
+
+  useEffect(() => () => leavePicture(token), [token]);
 
   useEffect(() => {
     if (!shown) {
-      setStagePicture(false);
-      sixelOverlayManager.unregister(OVERLAY_ID);
+      leavePicture(token);
       return;
     }
+    handover.claim(token);
     const controller = new AbortController();
     const paint = async () => {
       const color = parseHexColor(ground);
@@ -85,7 +95,9 @@ export function StageBackdrop({
       const { signal } = controller;
 
       const source = await fetchPosterSource(shown, { cols: columns, variant: "detail", signal });
-      if (!source || signal.aborted) return;
+      if (signal.aborted) return;
+      // Nothing to replace the last screen's picture with, so it goes.
+      if (!source) return pictureUrl === shown ? undefined : handover.release();
       const longest = Math.max(width, height) * 2;
       const prepared = await preparePoster(
         source.bytes,
@@ -110,6 +122,7 @@ export function StageBackdrop({
         kitty: { imageId, transmission },
         repaintAfterInkRender: false,
       });
+      pictureUrl = shown;
       setStagePicture(true);
     };
     const repaint = () => {
@@ -122,7 +135,7 @@ export function StageBackdrop({
       unsubscribe();
       controller.abort();
     };
-  }, [shown, look, columns, rows, cell, ground]);
+  }, [shown, look, columns, rows, cell, ground, token]);
 
   return null;
 }

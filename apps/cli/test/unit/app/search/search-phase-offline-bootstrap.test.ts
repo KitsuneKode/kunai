@@ -76,9 +76,7 @@ test("bootstrap network failure opens browse once with retained query and recove
     searchState: "error",
   });
   expect(browseInput?.initialQuery).toBe("Bojack Horseman");
-  expect(browseInput?.initialErrorMessage).toBe(
-    "Search failed: Unable to connect. Is the computer able to access the url? · retry",
-  );
+  expect(browseInput?.initialErrorMessage).toBe("Search is not answering right now.");
   const failures = diagnostics.filter(
     (event) =>
       typeof event === "object" &&

@@ -1,9 +1,11 @@
 import type { Container } from "@/container";
+import { titleKeys } from "@/domain/catalog/title-keys";
 import type { SearchResult, TitleInfo } from "@/domain/types";
 import {
   resultEnrichmentKey,
   type ResultEnrichment,
 } from "@/services/catalog/ResultEnrichmentService";
+import { hiddenTitles } from "@/services/persistence/hidden-titles";
 import { loadYoutubeRecommendations } from "@/services/youtube/YoutubeRecommendationService";
 
 import { buildDiscoverSections } from "./discover-sections";
@@ -40,29 +42,32 @@ export async function loadDiscoverResults(
   const sections = await buildDiscoverSections(container, { light: options?.light });
   const discoverMode = container.config.discoverMode;
   const itemLimit = Math.max(6, Math.min(80, container.config.discoverItemLimit || 24));
-  const flatten: SearchResult[] = [];
+  const lanes = sections.map((section) =>
+    section.items
+      .filter((item) => shouldIncludeDiscoverItem(discoverMode, mode, item))
+      .map((item): SearchResult => ({ ...item, pickReason: section.label })),
+  );
+  // Picks from each title take turns, so the first screen shows the range.
+  // What is popular comes after them.
+  const personal = lanes.slice(0, -1);
+  const longest = Math.max(0, ...personal.map((lane) => lane.length));
+  const ordered = [
+    ...Array.from({ length: longest }, (_, turn) =>
+      personal.flatMap((lane) => lane[turn] ?? []),
+    ).flat(),
+    ...(lanes.at(-1) ?? []),
+  ];
   const seen = new Set<string>();
-
-  for (const section of sections) {
-    for (const item of section.items) {
-      if (!shouldIncludeDiscoverItem(discoverMode, mode, item)) {
-        continue;
-      }
+  const picks = ordered
+    .filter((item) => {
       const key = `${item.type}:${item.id}`;
-      if (seen.has(key)) continue;
+      if (seen.has(key)) return false;
       seen.add(key);
-      flatten.push({
-        ...item,
-        metadataSource: [item.metadataSource, section.label || section.reason]
-          .filter(Boolean)
-          .join(" · "),
-      });
-      if (flatten.length >= itemLimit) break;
-    }
-    if (flatten.length >= itemLimit) break;
-  }
+      return true;
+    })
+    .slice(0, itemLimit);
 
-  return finalizeDiscoverResults(container, flatten, discoverMode, mode);
+  return finalizeDiscoverResults(container, picks, mode);
 }
 
 async function loadYoutubeDiscoverResults(
@@ -99,36 +104,25 @@ async function loadYoutubeDiscoverResults(
       .catch((): readonly SearchResult[] => []);
   }
 
-  const flatten = items.slice(0, itemLimit).map((item) => ({
-    ...item,
-    metadataSource: [item.metadataSource, "YouTube recommendations"].filter(Boolean).join(" · "),
-  }));
-  return finalizeDiscoverResults(container, flatten, container.config.discoverMode, "youtube");
+  const picks = items
+    .filter((item) => !hiddenTitles.has(titleKeys(item, "series")))
+    .slice(0, itemLimit);
+  return finalizeDiscoverResults(container, picks, "youtube");
 }
 
 async function finalizeDiscoverResults(
   container: Pick<Container, "resultEnrichmentService">,
   flatten: readonly SearchResult[],
-  discoverMode: "auto" | "unified" | "anime-only" | "series-only",
   mode: import("@/domain/types").ShellMode,
 ): Promise<DiscoverResultBundle> {
   const enrichments = await container.resultEnrichmentService
     .enrichResults(flatten)
     .catch(() => new Map<string, ResultEnrichment>());
   const enriched = flatten.map((result) => applyResultEnrichment(result, enrichments));
-  const discoverModeLabel = labelDiscoverMode(discoverMode, mode);
   return {
     results: enriched,
-    subtitle:
-      flatten.length > 0
-        ? `${flatten.length} recommendation picks · ${discoverModeLabel}`
-        : "No recommendation picks yet",
-    emptyMessage:
-      mode === "youtube"
-        ? "No YouTube recommendations right now. Watch something, then retry /recommendation."
-        : discoverMode === "anime-only" || (discoverMode === "auto" && mode === "anime")
-          ? "No anime recommendations right now. Finish a few episodes, then retry /recommendation."
-          : "No recommendations right now. Finish something from history, then retry /recommendation.",
+    subtitle: mode === "youtube" ? "Videos for you" : "For you",
+    emptyMessage: "Nothing to suggest yet. Watch something and picks follow from it.",
   };
 }
 
@@ -168,15 +162,4 @@ export function shouldIncludeDiscoverItem(
   }
   if (discoverMode === "series-only") return item.type === "movie" || item.type === "series";
   return true;
-}
-
-function labelDiscoverMode(
-  discoverMode: "auto" | "unified" | "anime-only" | "series-only",
-  shellMode: import("@/domain/types").ShellMode,
-): string {
-  if (shellMode === "youtube") return "YouTube mode";
-  if (discoverMode === "unified") return "unified";
-  if (discoverMode === "anime-only") return "anime only";
-  if (discoverMode === "series-only") return "series and movies only";
-  return shellMode === "anime" ? "anime mode" : "series and movies";
 }

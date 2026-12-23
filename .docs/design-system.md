@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-22T00:00:00Z"
+lastReviewed: "2026-12-23"
 ---
 
 # Kunai — Terminal Design System (Sakura)
@@ -128,11 +128,11 @@ would miss wrapped dividers in the real app. Inside a root overlay
 difference. Narrow list surfaces stay full-width and actionable and drop their companion rail
 first; a wide surface adds one constrained rail driven by the settled selection, never by the raw
 cursor. Truncated cells always keep a one-column gutter before the next column.
-The title view replaces the results list instead of covering it, and drops cast, sources and artwork before the title or synopsis on short terminals. Tracks uses the same recovery grammar: current values stay readable, failed alternatives carry a concise reason, and narrow terminals collapse the section pane into a tab strip instead of overwriting rows.
+The title view replaces the results list instead of covering it, and drops cast, sources and artwork before the title or synopsis on short terminals. Tracks uses the same recovery grammar: one list under a row of tabs at every size, the playing choice is marked, and a failed choice carries a short reason.
 
 ### Failure motion
 
-The playback failure panel (`ErrorShell` in `apps/cli/src/app-shell/root-status-shells.tsx`) uses static row content in [`apps/cli/src/app-shell/playback-error-rows.ts`](../apps/cli/src/app-shell/playback-error-rows.ts) at an explicit terminal-derived width so recovery actions stay stable and never reflow across terminal sizes.
+The playback failure panel (`ErrorShell` in `apps/cli/src/app-shell/root-status-shells.tsx`) draws what `apps/cli/src/app-shell/playback-failure-view.ts` decides: one plain headline, one line, the command that fixes it when there is one, and the best next step selected. What Kunai tried stays behind `d`. Nothing on it moves.
 
 ## Portability (degradation order)
 
