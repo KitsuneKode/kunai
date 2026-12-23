@@ -6,15 +6,16 @@ import React from "react";
 import type { ResolvedAppCommand } from "./commands";
 import { MouseTarget } from "./mouse/MouseRegions";
 import { buildPaletteRows, type PaletteRankedRow } from "./palette-ranking";
-import { plainModeEnabled, selectionPrefix } from "./plain-mode";
+import { plainModeEnabled } from "./plain-mode";
 import {
   COMMAND_GROUP_LABELS,
   CONTEXT_COMMAND_IDS,
   getPlaybackCommandPaletteMaxVisible,
-  resolveCommandPaletteWidth,
 } from "./shell-command-model";
-import { getWindowStart, measureColumns, padColumnsEnd, truncateLine } from "./shell-text";
+import { getWindowStart, measureColumns, truncateLine } from "./shell-text";
 import { palette } from "./shell-theme";
+import { PRESS, StageKeyRow, type StageKey } from "./stage/stage-parts";
+import { STAGE_ROW_MAX, StageGroup, StageMore, StageRow } from "./stage/stage-row";
 import { useShellDimensions } from "./use-viewport-policy";
 
 export function LineEditorText({
@@ -87,8 +88,6 @@ export function LineEditorText({
   );
 }
 
-const TITLE_SECTION_LABEL = "JUMP TO";
-
 /**
  * Overlay shells render CommandPalette through ~10 per-overlay call sites that
  * all share one useShellInput — this context hands titleMatches to every site
@@ -111,44 +110,6 @@ export function PaletteTitleMatchesProvider({
   );
 }
 
-function AccentTitleLabel({
-  title,
-  ranges,
-  width,
-}: {
-  title: string;
-  ranges: readonly [number, number][];
-  width: number;
-}) {
-  const visible = truncateLine(title, width);
-  const clipped = ranges
-    .map(([start, end]): [number, number] => [start, Math.min(end, visible.length)])
-    .filter(([start, end]) => end > start);
-  const nodes: { start: number; text: string; accent: boolean }[] = [];
-  let cursor = 0;
-  for (const [start, end] of clipped) {
-    if (start > cursor)
-      nodes.push({ start: cursor, text: visible.slice(cursor, start), accent: false });
-    nodes.push({ start, text: visible.slice(start, end), accent: true });
-    cursor = end;
-  }
-  if (cursor < visible.length)
-    nodes.push({ start: cursor, text: visible.slice(cursor), accent: false });
-  return (
-    <Text wrap="truncate">
-      {nodes.map((node) => (
-        <Text
-          key={`${node.start}:${node.accent ? "m" : "t"}`}
-          color={node.accent ? palette.accent : palette.text}
-          bold={node.accent}
-        >
-          {node.text}
-        </Text>
-      ))}
-    </Text>
-  );
-}
-
 export type PalettePointerActions = {
   readonly select: (index: number) => void;
   readonly activate: (index: number) => void;
@@ -156,47 +117,14 @@ export type PalettePointerActions = {
 };
 export const PalettePointerContext = React.createContext<PalettePointerActions | null>(null);
 
-function paletteTitleSummary(entry: LocalTitleEntry): string {
-  const kind =
-    entry.mediaKind === "video"
-      ? "YouTube"
-      : entry.mediaKind === "anime"
-        ? "Anime"
-        : entry.contentType === "movie"
-          ? "Film"
-          : "Series";
-  return `${kind} · ${entry.providerId ?? entry.source}`;
+function paletteTitleKind(entry: LocalTitleEntry): string {
+  if (entry.mediaKind === "video") return "YouTube";
+  if (entry.mediaKind === "anime") return "Anime";
+  return entry.contentType === "movie" ? "Film" : "Series";
 }
 
-function paletteTitlePreviewRows(titleCount: number, terminalRows: number): number {
-  return titleCount > 0 && terminalRows >= 30 ? 3 : 0;
-}
-
-function PaletteTitlePreview({
-  entry,
-  width,
-}: {
-  readonly entry?: LocalTitleEntry;
-  readonly width: number;
-}) {
-  return (
-    <Box flexDirection="column" height={3} paddingLeft={2}>
-      {entry ? (
-        <>
-          <Text color={palette.text} bold wrap="truncate">
-            {truncateLine(entry.title, width - 2)}
-          </Text>
-          <Text color={palette.muted} wrap="truncate">
-            {truncateLine(`${paletteTitleSummary(entry)} · ${entry.detail}`, width - 2)}
-          </Text>
-          <Text color={palette.dim}>Enter open title · Esc close</Text>
-        </>
-      ) : (
-        <Text color={palette.dim}>Point at a title or use ↑↓ to preview</Text>
-      )}
-    </Box>
-  );
-}
+/** Names are short; the words after them get what is left. */
+const PALETTE_NAME_COLUMNS = 22;
 
 export function CommandPalette({
   input,
@@ -206,7 +134,7 @@ export function CommandPalette({
   titleMatches: titleMatchesProp,
   highlightedIndex,
   maxVisible: maxVisibleProp,
-  width,
+  width: widthProp,
   catalogSearch = false,
   catalogSearchOffline = false,
 }: {
@@ -229,273 +157,157 @@ export function CommandPalette({
   const contextTitleMatches = React.useContext(PaletteTitleMatchesContext);
   const titleMatches = titleMatchesProp ?? contextTitleMatches ?? [];
   const { cols: shellColumns, rows: terminalRows } = useShellDimensions();
-  const shellWidth = Math.max(28, width ?? shellColumns);
+  const shellWidth = Math.max(28, widthProp ?? shellColumns);
   const maxVisible = maxVisibleProp ?? getPlaybackCommandPaletteMaxVisible(terminalRows);
   const rows = buildPaletteRows(input, commands, titleMatches, {
     catalogSearch,
     offline: catalogSearchOffline,
   });
-  const showGrouped = input.trim().length === 0 && rows.length > 0;
-  const selectedRow = rows[highlightedIndex];
-  const selectedTitle = selectedRow?.kind === "title" ? selectedRow.match.entry : undefined;
-  const previewRows = paletteTitlePreviewRows(titleMatches.length, terminalRows);
-  const reserveTitlePreview = previewRows > 0;
-  const visibleCount = Math.max(1, maxVisible - previewRows);
-  const windowStart = getWindowStart(highlightedIndex, rows.length, visibleCount);
-  const windowEnd = Math.min(windowStart + visibleCount, rows.length);
-  const visibleRows = rows.slice(windowStart, windowEnd);
-  const contentWidth = resolveCommandPaletteWidth(Math.min(shellWidth, shellColumns));
-
   const plain = plainModeEnabled();
-  const renderCommand = (command: ResolvedAppCommand, absoluteIndex: number) => {
-    const selected = absoluteIndex === highlightedIndex;
-    const alias = `/${command.aliases[0]}`;
-    if (plain) {
-      const status = !command.enabled ? ` [unavailable: ${command.reason ?? "unavailable"}]` : "";
-      return (
-        <Text
-          key={command.id}
-          color={!command.enabled ? palette.dim : selected ? palette.text : palette.textDim}
-          bold={selected && command.enabled}
-        >
-          {`${selectionPrefix(selected, true)}${alias} — ${command.description}${status}`}
-        </Text>
-      );
-    }
-    const aliasWidth = Math.min(20, Math.max(10, Math.floor(contentWidth * 0.28)));
-    const detailWidth = Math.max(10, contentWidth - aliasWidth - 7);
-    const detail = padColumnsEnd(truncateLine(command.description, detailWidth), detailWidth);
-    const showReason = !command.enabled && selected;
-    return (
-      <MouseTarget
-        key={command.id}
-        id={`palette:command:${command.id}`}
-        active={Boolean(pointer)}
-        onClick={() => {
-          if (selected && command.enabled) pointer?.activate(absoluteIndex);
-          else pointer?.select(absoluteIndex);
-        }}
-        onWheel={(direction) =>
-          pointer?.select(
-            Math.max(
-              0,
-              Math.min(rows.length - 1, highlightedIndex + (direction === "up" ? -1 : 1)),
-            ),
-          )
-        }
-      >
-        <Box flexDirection="column" width={contentWidth + 4}>
-          <Box width={contentWidth + 4} backgroundColor={selected ? palette.accentFill : undefined}>
-            <Text color={selected ? palette.accent : palette.dim}>{selected ? "▌ " : "  "}</Text>
-            <Text
-              color={!command.enabled ? palette.dim : selected ? palette.accent : palette.text}
-              bold={selected && command.enabled}
-              dimColor={!command.enabled}
-            >
-              {padColumnsEnd(truncateLine(alias, aliasWidth), aliasWidth)}
-            </Text>
-            <Text color={palette.dim}> </Text>
-            <Text
-              wrap="truncate"
-              color={command.enabled ? (selected ? palette.text : palette.muted) : palette.dim}
-              dimColor={!command.enabled}
-            >
-              {detail}
-            </Text>
-          </Box>
-          {showReason ? (
-            <Box paddingLeft={4}>
-              <Text color={palette.dim} dimColor>
-                {command.reason ?? "unavailable"}
-              </Text>
-            </Box>
-          ) : null}
-        </Box>
-      </MouseTarget>
-    );
-  };
+  const grouped = input.trim().length === 0;
+  const width = Math.min(STAGE_ROW_MAX, shellWidth);
+  const first = getWindowStart(highlightedIndex, rows.length, maxVisible);
+  const shown = rows.slice(first, first + maxVisible);
+  const selectedRow = rows[highlightedIndex];
 
-  const renderTitle = (match: LocalTitleMatch, absoluteIndex: number) => {
-    const selected = absoluteIndex === highlightedIndex;
-    if (plain) {
-      return (
-        <Text
-          key={`title:${match.entry.source}:${match.entry.titleId}`}
-          color={selected ? palette.text : palette.textDim}
-          bold={selected}
-        >
-          {`${selectionPrefix(selected, true)}${match.entry.title} — ${match.entry.detail}`}
-        </Text>
-      );
-    }
-    const aliasWidth = Math.min(20, Math.max(10, Math.floor(contentWidth * 0.28)));
-    const titleWidth = Math.max(12, contentWidth - aliasWidth - 7);
-    const detail = padColumnsEnd(truncateLine(match.entry.detail, aliasWidth), aliasWidth);
+  const step = (direction: "up" | "down") =>
+    pointer?.select(
+      Math.max(0, Math.min(rows.length - 1, highlightedIndex + (direction === "up" ? -1 : 1))),
+    );
+
+  const renderRow = (row: PaletteRankedRow, index: number) => {
+    const selected = index === highlightedIndex;
+    const view = paletteRowView(row, selected);
     return (
       <MouseTarget
-        key={`title:${match.entry.source}:${match.entry.titleId}`}
-        id={`palette:title:${match.entry.source}:${match.entry.titleId}`}
+        key={view.id}
+        id={view.id}
+        flexShrink={0}
         active={Boolean(pointer)}
-        onHover={() => pointer?.select(absoluteIndex)}
+        onHover={row.kind === "command" ? undefined : () => pointer?.select(index)}
         onClick={() =>
-          selected ? pointer?.activate(absoluteIndex) : pointer?.select(absoluteIndex)
+          selected && view.usable ? pointer?.activate(index) : pointer?.select(index)
         }
+        onWheel={step}
       >
-        <Box width={contentWidth + 4} backgroundColor={selected ? palette.accentFill : undefined}>
-          <Text color={selected ? palette.accent : palette.dim}>{selected ? "▌ " : "  "}</Text>
-          <Box width={titleWidth}>
-            <AccentTitleLabel title={match.entry.title} ranges={match.ranges} width={titleWidth} />
-          </Box>
-          <Text color={palette.dim}> </Text>
-          <Text wrap="truncate" color={selected ? palette.text : palette.muted}>
-            {detail}
-          </Text>
-        </Box>
+        <StageRow
+          selected={selected}
+          width={width}
+          label={view.name}
+          labelColumns={row.kind === "command" ? PALETTE_NAME_COLUMNS : undefined}
+          marks={row.kind === "title" ? row.match.ranges : undefined}
+          detail={view.detail}
+          end={view.end}
+          quiet={!view.usable}
+        />
       </MouseTarget>
     );
   };
 
-  const renderSearch = (
-    row: Extract<PaletteRankedRow, { kind: "search" }>,
-    absoluteIndex: number,
-  ) => {
-    const query = row.query;
-    const selected = absoluteIndex === highlightedIndex;
-    const label = `Search catalog for "${query}"`;
-    if (plain) {
-      return (
-        <Text
-          key={`search:${query}`}
-          color={selected ? palette.text : palette.textDim}
-          bold={selected}
-        >
-          {`${selectionPrefix(selected, true)}${label}${row.disabledReason && selected ? ` — ${row.disabledReason}` : ""}`}
-        </Text>
+  const body: React.ReactNode[] = [];
+  let group: string | null = null;
+  for (const [offset, row] of shown.entries()) {
+    const index = first + offset;
+    const name = paletteGroupOf(row, grouped);
+    if (name !== group && (grouped || rows.some((other) => other.kind === "title"))) {
+      body.push(
+        <StageGroup key={`group:${name}:${index}`} name={name} first={body.length === 0} />,
       );
     }
-    return (
-      <MouseTarget
-        key={`search:${query}`}
-        id="palette:search-catalog"
-        active={Boolean(pointer)}
-        onHover={() => pointer?.select(absoluteIndex)}
-        onClick={() =>
-          selected ? pointer?.activate(absoluteIndex) : pointer?.select(absoluteIndex)
-        }
-      >
-        <Box width={contentWidth + 4} backgroundColor={selected ? palette.accentFill : undefined}>
-          <Text color={selected ? palette.accent : palette.dim}>{selected ? "▌ " : "  "}</Text>
-          <Text color={selected ? palette.accent : palette.text} bold={selected} wrap="truncate">
-            {truncateLine(label, contentWidth - 2)}
-          </Text>
-          <Text color={palette.dim}>
-            {" "}
-            {selected && row.disabledReason ? row.disabledReason : "enter"}
-          </Text>
-        </Box>
-      </MouseTarget>
+    group = name;
+    body.push(renderRow(row, index));
+  }
+  if (body.length === 0) {
+    body.push(
+      <Text key="none" color={palette.muted}>
+        {`No command called ${input.trim()}`}
+      </Text>,
     );
-  };
-
-  const renderRow = (row: PaletteRankedRow, absoluteIndex: number) => {
-    if (row.kind === "command") return renderCommand(row.command, absoluteIndex);
-    if (row.kind === "title") return renderTitle(row.match, absoluteIndex);
-    return renderSearch(row, absoluteIndex);
-  };
-
-  const renderedRows: React.ReactNode[] = [];
-  let previousGroup: "context" | "global" | null = null;
-  let wroteTitleSection = false;
-  let wroteCommandSectionAfterTitles = false;
-  for (const [index, row] of visibleRows.entries()) {
-    const absoluteIndex = windowStart + index;
-    if (showGrouped && row.kind === "command") {
-      const group = CONTEXT_COMMAND_IDS.has(row.command.id) ? "context" : "global";
-      if (group !== previousGroup) {
-        renderedRows.push(
-          <Box key={`group:${group}:${absoluteIndex}`} marginTop={index > 0 ? 1 : 0}>
-            <Text color={palette.dim} dimColor>
-              {COMMAND_GROUP_LABELS[group].toUpperCase()}
-            </Text>
-          </Box>,
-        );
-        previousGroup = group;
-      }
-    }
-    if (!showGrouped && row.kind === "title" && !wroteTitleSection) {
-      renderedRows.push(
-        <Text key="jump-to-header" color={palette.dim} dimColor>
-          {TITLE_SECTION_LABEL}
-        </Text>,
-      );
-      wroteTitleSection = true;
-    }
-    if (
-      !showGrouped &&
-      row.kind === "command" &&
-      wroteTitleSection &&
-      !wroteCommandSectionAfterTitles
-    ) {
-      renderedRows.push(
-        <Text key="commands-after-titles-header" color={palette.dim} dimColor>
-          COMMANDS
-        </Text>,
-      );
-      wroteCommandSectionAfterTitles = true;
-    }
-    renderedRows.push(renderRow(row, absoluteIndex));
   }
 
+  const verb =
+    selectedRow?.kind === "title" ? "open" : selectedRow?.kind === "search" ? "search" : "run";
+  const keys: readonly StageKey[] = [
+    ...(selectedRow ? [{ key: "Enter", label: verb, press: PRESS.enter }] : []),
+    ...(selectedRow?.kind === "command"
+      ? [{ key: "Tab", label: "fill in", press: PRESS.tab }]
+      : []),
+    { key: "Esc", label: "back", press: PRESS.escape },
+  ];
+
   return (
-    <Box flexDirection="column" marginTop={1} width={shellWidth} flexShrink={0}>
-      {pointer ? (
-        <MouseTarget id="palette:back" onClick={pointer.close}>
-          <Text color={palette.textDim}>
-            ← Back <Text color={palette.muted}>(Esc)</Text>
+    <Box flexDirection="column" width={shellWidth} flexGrow={1} flexShrink={0}>
+      {plain ? (
+        <Text bold>{`Commands (focused): /${input}`}</Text>
+      ) : (
+        <Box flexShrink={0}>
+          <Text bold color={palette.accent}>
+            /
           </Text>
-        </MouseTarget>
-      ) : null}
-      <Box marginTop={0}>
-        {plain ? (
-          <Text color={palette.text} bold>
-            {`Command palette (focused): /${input}`}
-          </Text>
-        ) : (
-          <>
-            <Text color={palette.accent}>/</Text>
-            <LineEditorText
-              value={input}
-              cursor={cursor}
-              focused
-              placeholder="type a command"
-              maxWidth={Math.max(8, contentWidth - 2)}
-            />
-          </>
-        )}
+          <LineEditorText
+            value={input}
+            cursor={cursor}
+            focused
+            placeholder="Type a command"
+            maxWidth={Math.max(8, width - 2)}
+          />
+        </Box>
+      )}
+      <Box flexDirection="column" marginTop={plain ? 0 : 1} flexShrink={0}>
+        {body}
+        <StageMore above={first} below={rows.length - first - shown.length} />
       </Box>
-      <Text color={palette.dim} dimColor={!plain}>
-        {plain
-          ? `Tab autocomplete, Up/Down choose, Enter run, Esc close${rows.length > visibleCount ? ` (${rows.length} rows)` : ""}`
-          : `Tab autocomplete · ↑↓ choose · Enter run${rows.length > visibleCount ? ` · ${rows.length} rows` : ""}`}
-      </Text>
-      {reserveTitlePreview ? (
-        <PaletteTitlePreview entry={selectedTitle} width={contentWidth} />
-      ) : null}
-      <Box flexDirection="column">
-        {rows.length > 0 ? (
-          <>
-            {windowStart > 0 ? (
-              <Text color={palette.dim}>{plain ? "More rows above" : " ▲ more"}</Text>
-            ) : null}
-            {renderedRows}
-            {windowEnd < rows.length ? (
-              <Text color={palette.dim}>{plain ? "More rows below" : " ▼ more"}</Text>
-            ) : null}
-          </>
-        ) : (
-          <Text color={palette.dim}>No matching commands</Text>
-        )}
+      <Box flexGrow={1} />
+      <Box marginTop={1} flexShrink={0}>
+        <StageKeyRow keys={keys} width={width} active={Boolean(pointer)} />
       </Box>
     </Box>
   );
+}
+
+function paletteGroupOf(row: PaletteRankedRow, grouped: boolean): string {
+  if (row.kind === "title") return "Your titles";
+  if (row.kind === "search") return "Search";
+  if (!grouped) return "Commands";
+  return CONTEXT_COMMAND_IDS.has(row.command.id)
+    ? COMMAND_GROUP_LABELS.context
+    : COMMAND_GROUP_LABELS.global;
+}
+
+function paletteRowView(
+  row: PaletteRankedRow,
+  selected: boolean,
+): {
+  readonly id: string;
+  readonly name: string;
+  readonly detail?: string;
+  readonly end?: string;
+  readonly usable: boolean;
+} {
+  if (row.kind === "title") {
+    const { entry } = row.match;
+    return {
+      id: `palette:title:${entry.source}:${entry.titleId}`,
+      name: entry.title,
+      detail: entry.detail,
+      end: paletteTitleKind(entry),
+      usable: true,
+    };
+  }
+  if (row.kind === "search") {
+    return {
+      id: "palette:search-catalog",
+      name: `Search for "${row.query}"`,
+      detail: selected ? row.disabledReason : undefined,
+      usable: !row.disabledReason,
+    };
+  }
+  const { command } = row;
+  return {
+    id: `palette:command:${command.id}`,
+    name: `/${command.aliases[0] ?? command.id}`,
+    // Why not matters more than what it does, once it cannot be done.
+    detail: command.enabled ? command.description : (command.reason ?? "Not available here"),
+    usable: command.enabled,
+  };
 }

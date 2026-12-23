@@ -18,44 +18,33 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { resolveEscStack, type EscLayer } from "../esc-stack";
 import { useSettledValue } from "../hooks/use-settled-value";
-import { getPickerChromeRows, getPickerLayout, getPickerListMaxVisible } from "../layout-policy";
-import { plainModeEnabled, selectionPrefix } from "../plain-mode";
+import { MouseTarget } from "../mouse/MouseRegions";
 import { suppressPosterWhileNavigating } from "../poster-types";
-import { ConfirmStrip } from "../primitives/ConfirmStrip";
-import {
-  confirmStripFooterActions,
-  confirmStripKeyDecision,
-  confirmStripOwnsInput,
-} from "../primitives/ConfirmStrip.model";
-import { SakuraPetal } from "../primitives/SakuraPetal";
+import { confirmLine } from "../primitives/ConfirmStrip";
+import { confirmStripKeyDecision, confirmStripOwnsInput } from "../primitives/ConfirmStrip.model";
 import { useConfirmStripController } from "../primitives/use-confirm-strip";
 import { mountRootContent } from "../root-content-state";
 import {
   getCommandAutocompleteTarget,
   getCommandMatches,
-  getListShellCommandPaletteMaxVisible,
   movePaletteSelection,
   paletteSelectableCount,
   resolveHighlightedPaletteRow,
-  shouldHideCompanionForCommandPalette,
 } from "../shell-command-model";
 import { CommandPalette } from "../shell-command-ui";
-import { InputField } from "../shell-frame";
-import { LocalSection, ResizeBlocker, ShellFooter } from "../shell-primitives";
-import { clearShellScreenArtifacts } from "../shell-screen-clear";
-import { getWindowStart, padColumnsEnd, truncateLine, wrapText } from "../shell-text";
+import { ResizeBlocker } from "../shell-primitives";
+import { getWindowStart, wrapText } from "../shell-text";
 import { palette } from "../shell-theme";
 import { PosterOutput } from "../SixelPosterPane";
-import { toShellAction, type FooterAction, type ShellAction, type ShellFooterMode } from "../types";
+import { StageAside, StagePage, useStagePageSpace } from "../stage/stage-page";
+import { PRESS, type StageKey } from "../stage/stage-parts";
+import { layoutStageRow, STAGE_ROW_MAX, StageMore, StageRow } from "../stage/stage-row";
+import { StageScreen } from "../stage/stage-screen";
+import { toShellAction, type ShellAction } from "../types";
 import { usePosterPreview } from "../use-poster-preview";
 import { useDebouncedViewportPolicy } from "../use-viewport-policy";
 
-const LIST_SHELL_FOOTER_ACTIONS: readonly FooterAction[] = [
-  { key: "/", label: "commands", action: "command-mode" },
-  { key: "esc", label: "back", action: "quit" },
-];
-
-export type ListShellActionResult = {
+type ListShellActionResult = {
   type: "action";
   action: ShellAction;
   filterQuery: string;
@@ -91,6 +80,7 @@ export function ListShell<T>({
   onSubmit,
   onCancel,
   onAction,
+  onHighlight,
 }: {
   title: string;
   subtitle: string;
@@ -102,6 +92,8 @@ export function ListShell<T>({
   onSubmit: (value: T) => void;
   onCancel: () => void;
   onAction?: (result: ListShellActionResult) => void;
+  /** The row in focus changed, for a page that shows what a choice looks like. */
+  onHighlight?: (value: T) => void;
 }) {
   const [index, setIndex] = useState(initialSelectedIndex ?? 0);
   const [confirmed, setConfirmed] = useState(false);
@@ -178,35 +170,38 @@ export function ListShell<T>({
   const settledOption = useSettledValue(selectedOption);
   const navigating = selectedOption !== settledOption;
 
-  const { ultraCompact, tooSmall, minColumns, minRows } = viewport;
-  const maxVisible = getPickerListMaxVisible(
-    viewport.rows,
-    getPickerChromeRows({
-      hasSubtitle: subtitle.length > 0,
-      commandMode,
-    }),
-  );
-  const pickerLayout = getPickerLayout(viewport.columns, viewport.rows);
-  const {
-    innerWidth,
-    listWidth,
-    companionWidth,
-    rowWidth,
-    showCompanion: showSelectionCompanion,
-  } = pickerLayout;
-  const showCompanion =
-    showSelectionCompanion && !shouldHideCompanionForCommandPalette(commandMode);
-  const selectedLabel = selectedOption?.label ?? "Nothing selected";
-  const selectedDetail =
-    selectedOption?.detail ??
-    (filteredOptions.length > 0
-      ? "Use ↑↓ to move through results"
-      : "No matching results. Keep typing or press Esc to clear the filter.");
-  const detailLines = wrapText(selectedDetail, Math.max(20, companionWidth - 2), 7);
-  const { poster, spinner: posterSpinner } = usePosterPreview(settledOption?.previewImageUrl, {
+  const highlight = useRef(onHighlight);
+  highlight.current = onHighlight;
+  useEffect(() => {
+    if (selectedOption) highlight.current?.(selectedOption.value);
+  }, [selectedOption]);
+
+  const { tooSmall, minColumns, minRows } = viewport;
+  const space = useStagePageSpace();
+  // A panel only where a row cannot say it all itself.
+  const beside =
+    space.split &&
+    filterVisible &&
+    options.some(
+      (option) =>
+        option.previewImageUrl !== undefined ||
+        (option.detail !== undefined &&
+          layoutStageRow({ width: Math.min(space.width, STAGE_ROW_MAX), ...rowText(option) })
+            .detail !== option.detail),
+    );
+  const rowWidth = Math.min(beside ? space.listWidth : space.width, STAGE_ROW_MAX);
+  // A fact goes on the top row; anything longer is a line of its own.
+  const asideFits = subtitle.length <= Math.max(24, Math.floor(space.width / 3));
+  const intro =
+    asideFits || subtitle.length === 0
+      ? []
+      : wrapText(subtitle, Math.min(space.width, STAGE_ROW_MAX), 4);
+  const maxVisible = Math.max(1, space.rows - 1 - (intro.length > 0 ? intro.length + 1 : 0));
+
+  const { poster } = usePosterPreview(settledOption?.previewImageUrl, {
     rows: 9,
-    cols: Math.max(18, Math.min(30, companionWidth - 4)),
-    enabled: showCompanion && Boolean(settledOption?.previewImageUrl),
+    cols: Math.max(18, Math.min(30, space.sideWidth - 4)),
+    enabled: beside && Boolean(settledOption?.previewImageUrl),
     // `settledOption` already absorbs the rapid-navigation burst; the hook only
     // needs a tiny guard on top rather than re-debouncing.
     debounceMs: 16,
@@ -217,21 +212,6 @@ export function ListShell<T>({
   // independent placement and can remain until the settled selection replaces it.
   const showHeavyPoster =
     poster.kind !== "none" && !(navigating && suppressPosterWhileNavigating(poster));
-
-  const windowStart = getWindowStart(index, filteredOptions.length, maxVisible);
-  const windowEnd = Math.min(windowStart + maxVisible, filteredOptions.length);
-  const visibleOptions = filteredOptions.slice(windowStart, windowEnd);
-  const footerTask =
-    normalizedFilter.length > 0
-      ? "Refine the filter or confirm the highlighted match"
-      : (actionContext?.taskLabel ??
-        (filterVisible ? "Filter this list and confirm a selection" : "Choose an action"));
-  // List/picker shells use the minimal footer: the surface is a focused filter +
-  // select, and the command palette ("/") plus Esc-back are the only chrome.
-  const effectiveFooterMode: ShellFooterMode = "minimal";
-  const footerActions = confirmStripOwnsInput(confirm.state)
-    ? confirmStripFooterActions(confirm.state)
-    : LIST_SHELL_FOOTER_ACTIONS;
 
   // Snapshot title entries once per open — the matcher is a pure in-memory
   // index against this list, so a keystroke never hits storage.
@@ -249,6 +229,7 @@ export function ListShell<T>({
       openPalette();
     }
   };
+  const filterEditor = useLineEditor({ value: filterQuery, onChange: updateFilterQuery });
   const commandEditor = useLineEditor({
     value: commandInput,
     onChange: (nextValue) => {
@@ -286,6 +267,26 @@ export function ListShell<T>({
       setHighlightedCommandIndex(0);
       actionContext?.onTitlePick?.(row.match.entry);
     }
+  }
+
+  /** Enter, a number key or a second click. */
+  function choose(option: ShellOption<T> | undefined) {
+    if (!option || confirmed) return;
+    if (!option.destructive) {
+      scheduleSubmit(option.value);
+      return;
+    }
+    const targetId = listShellOptionKey(option);
+    const armed = targetId ? resolveArmedListOption(filteredOptions, targetId) : null;
+    if (!targetId || armed?.kind !== "one") return;
+    confirm.transition({
+      type: "arm",
+      targetId,
+      label: option.label,
+      verb: option.confirmVerb ?? "confirm",
+      executingLabel: `Applying ${option.label}`,
+      visibleIds: visibleConfirmationIds,
+    });
   }
 
   useInput((input, key) => {
@@ -391,45 +392,13 @@ export function ListShell<T>({
       const shortcutOption = shortcutIndex === null ? undefined : filteredOptions[shortcutIndex];
       if (shortcutIndex !== null && shortcutOption && !confirmed) {
         setIndex(shortcutIndex);
-        if (shortcutOption.destructive) {
-          const targetId = listShellOptionKey(shortcutOption);
-          const armed = targetId ? resolveArmedListOption(filteredOptions, targetId) : null;
-          if (targetId && armed?.kind === "one") {
-            confirm.transition({
-              type: "arm",
-              targetId,
-              label: shortcutOption.label,
-              verb: shortcutOption.confirmVerb ?? "confirm",
-              executingLabel: `Applying ${shortcutOption.label}`,
-              visibleIds: visibleConfirmationIds,
-            });
-          }
-        } else {
-          scheduleSubmit(shortcutOption.value);
-        }
+        choose(shortcutOption);
       }
       return;
     }
 
     if (key.return) {
-      const selected = filteredOptions[index];
-      if (selected && !confirmed) {
-        if (selected.destructive) {
-          const targetId = listShellOptionKey(selected);
-          const armed = targetId ? resolveArmedListOption(filteredOptions, targetId) : null;
-          if (!targetId || armed?.kind !== "one") return;
-          confirm.transition({
-            type: "arm",
-            targetId,
-            label: selected.label,
-            verb: selected.confirmVerb ?? "confirm",
-            executingLabel: `Applying ${selected.label}`,
-            visibleIds: visibleConfirmationIds,
-          });
-          return;
-        }
-        scheduleSubmit(selected.value);
-      }
+      choose(filteredOptions[index]);
       return;
     }
     if (key.upArrow && filteredOptions.length > 0) {
@@ -438,195 +407,185 @@ export function ListShell<T>({
     }
     if (key.downArrow && filteredOptions.length > 0) {
       setIndex((current) => (current + 1) % filteredOptions.length);
+      return;
     }
+    if (filterVisible && !key.tab) filterEditor.handleInput(input, key);
   });
 
-  return (
-    <Box flexDirection="column" paddingX={1} flexGrow={1}>
-      <Box flexDirection="column" flexGrow={1}>
-        <Box flexDirection="column">
-          <Text bold color={confirmed ? palette.ok : palette.text}>
-            {confirmed ? "Selected" : title}
-          </Text>
-          <Text color={palette.muted}>{confirmed ? selectedLabel : subtitle}</Text>
-        </Box>
-        {filterVisible ? (
-          <InputField
-            label="Filter"
-            value={filterQuery}
-            onChange={updateFilterQuery}
-            placeholder="Type to narrow this list"
-            focus={!commandMode}
-            ignoreInput={() => confirmStripOwnsInput(confirm.getState())}
-            hint={actionContext ? "Type to filter · / opens commands" : undefined}
-            onRedraw={clearShellScreenArtifacts}
-          />
-        ) : null}
-        {tooSmall ? (
-          <ResizeBlocker
-            columns={viewport.columns}
-            rows={viewport.rows}
-            minColumns={minColumns}
-            minRows={minRows}
-          />
-        ) : (
-          <>
-            <Text color={palette.dim} dimColor>
-              {`${filteredOptions.length > 0 ? index + 1 : 0} of ${filteredOptions.length}`}
-            </Text>
-            <Box
-              flexDirection={showCompanion && !plainModeEnabled() ? "row" : "column"}
-              marginTop={1}
-              justifyContent="space-between"
-            >
-              <Box
-                flexDirection="column"
-                width={showCompanion && !plainModeEnabled() ? listWidth : undefined}
-              >
-                {windowStart > 0 && (
-                  <Text color={palette.dim}>
-                    {plainModeEnabled() ? "More items above" : " ▲ ..."}
-                  </Text>
-                )}
-                {visibleOptions.map((option) => {
-                  const plain = plainModeEnabled();
-                  const selected = option === selectedOption;
-                  const isConfirmed = confirmed && selected;
-                  const itemPrefix = plain
-                    ? isConfirmed
-                      ? "[confirmed] "
-                      : selectionPrefix(selected, true)
-                    : isConfirmed
-                      ? "✓"
-                      : selected
-                        ? "▌"
-                        : " ";
-                  // Availability and consequence have to be legible before the
-                  // pick. An unavailable row used to look identical to a live
-                  // one, and a row that discards data looked like a row that
-                  // plays something -- both only revealed themselves after
-                  // being chosen.
-                  const itemTone = isConfirmed
-                    ? palette.ok
-                    : option.disabled
-                      ? palette.dim
-                      : selected
-                        ? option.destructive
-                          ? palette.warn
-                          : palette.accent
-                        : option.destructive
-                          ? palette.warnDim
-                          : palette.dim;
-                  const shortcutHint = filterVisible
-                    ? ""
-                    : (option.shortcut ??
-                      `${filteredOptions.indexOf(option) + 1 <= 9 ? filteredOptions.indexOf(option) + 1 : ""}`);
-                  const detailWithShortcut = [option.detail, shortcutHint]
-                    .filter(Boolean)
-                    .join("  ");
-                  const secondary = detailWithShortcut
-                    ? `  ${truncateLine(detailWithShortcut, Math.max(12, rowWidth - option.label.length - 4))}`
-                    : "";
-                  const rowText = truncateLine(`${option.label}${secondary}`, rowWidth - 2);
-                  const highlighted = selected && !option.disabled;
-                  const rowColor = option.disabled
-                    ? palette.textDim
-                    : option.destructive
-                      ? selected
-                        ? palette.warn
-                        : palette.warnDim
-                      : selected || isConfirmed
-                        ? palette.text
-                        : palette.textDim;
-                  return (
-                    <Box
-                      key={`${option.label}-${option.detail ?? ""}`}
-                      width={rowWidth}
-                      backgroundColor={
-                        highlighted
-                          ? option.destructive
-                            ? palette.warnFill
-                            : palette.accentFill
-                          : undefined
-                      }
-                    >
-                      <Text
-                        color={rowColor}
-                        bold={highlighted || isConfirmed}
-                        dimColor={option.disabled || (!selected && !isConfirmed)}
-                      >
-                        <Text color={itemTone}>{`${itemPrefix} `}</Text>
-                        {padColumnsEnd(rowText, rowWidth - 2)}
-                      </Text>
-                    </Box>
-                  );
-                })}
-                {windowEnd < filteredOptions.length && <Text color={palette.dim}> ▼ ...</Text>}
-              </Box>
-              {!ultraCompact && showCompanion ? (
-                <Box marginLeft={2} flexDirection="column" width={companionWidth}>
-                  <LocalSection title="Current Selection" tone="success" marginTop={0}>
-                    {showHeavyPoster ? (
-                      <Box flexDirection="column" marginBottom={1}>
-                        <PosterOutput poster={poster} />
-                      </Box>
-                    ) : selectedOption?.previewImageUrl && posterSpinner && !navigating ? (
-                      // Only a settled selection whose artwork genuinely missed
-                      // the cache earns the petal — spinning while `navigating`
-                      // put a loading state on every ↑/↓ through the list.
-                      <Box marginBottom={1}>
-                        <SakuraPetal mode="loading" />
-                      </Box>
-                    ) : null}
-                    <Text bold color={palette.text}>
-                      {truncateLine(selectedLabel, companionWidth)}
-                    </Text>
-                    <Box marginTop={1} flexDirection="column">
-                      {detailLines.map((line) => (
-                        <Text key={`detail-${selectedLabel}-${line}`} color={palette.muted}>
-                          {line}
-                        </Text>
-                      ))}
-                    </Box>
-                  </LocalSection>
-                </Box>
-              ) : null}
-            </Box>
-          </>
-        )}
-      </Box>
-
-      {commandMode && actionContext ? (
-        <CommandPalette
-          pointer={{
-            select: setHighlightedCommandIndex,
-            activate: activateListPalette,
-            close: () => {
-              setCommandMode(false);
-              setHighlightedCommandIndex(0);
-            },
-          }}
-          input={commandInput}
-          cursor={commandEditor.cursor}
-          commands={actionContext.commands}
-          highlightedIndex={highlightedCommandIndex}
-          titleMatches={titleMatches}
-          maxVisible={getListShellCommandPaletteMaxVisible(
-            viewport.rows,
-            subtitle.split("\n").length,
-          )}
-          width={innerWidth}
-        />
-      ) : null}
-      <ConfirmStrip state={confirm.state} width={innerWidth} />
-      <ShellFooter
-        taskLabel={`${footerTask}  ·  ${subtitle}`}
-        actions={footerActions}
-        mode={effectiveFooterMode}
-        commandMode={commandMode}
+  if (tooSmall) {
+    return (
+      <ResizeBlocker
+        columns={viewport.columns}
+        rows={viewport.rows}
+        minColumns={minColumns}
+        minRows={minRows}
       />
+    );
+  }
+
+  const palettePanel =
+    commandMode && actionContext ? (
+      <CommandPalette
+        pointer={{
+          select: setHighlightedCommandIndex,
+          activate: activateListPalette,
+          close: () => {
+            setCommandMode(false);
+            setHighlightedCommandIndex(0);
+          },
+        }}
+        input={commandInput}
+        cursor={commandEditor.cursor}
+        commands={actionContext.commands}
+        highlightedIndex={highlightedCommandIndex}
+        titleMatches={titleMatches}
+        width={space.width}
+      />
+    ) : null;
+
+  const asking = confirmStripOwnsInput(confirm.state);
+  const keys: readonly StageKey[] = asking
+    ? [
+        ...(confirm.state.kind === "armed" ? [{ key: "Y", label: "yes", press: "y" }] : []),
+        { key: "Esc", label: "no", press: PRESS.escape },
+      ]
+    : [
+        ...(selectedOption ? [{ key: "Enter", label: "choose", press: PRESS.enter }] : []),
+        ...(actionContext ? [{ key: "/", label: "commands", press: PRESS.slash }] : []),
+        { key: "Esc", label: filterQuery ? "clear" : "back", press: PRESS.escape },
+      ];
+  const asked = confirmLine(confirm.state);
+
+  const first = getWindowStart(index, filteredOptions.length, maxVisible);
+  const shown = filteredOptions.slice(first, first + maxVisible);
+  const rows = (
+    <Box flexDirection="column" width={rowWidth} flexShrink={0}>
+      {shown.map((option, offset) => {
+        const at = first + offset;
+        const selected = at === index;
+        return (
+          <MouseTarget
+            key={listShellOptionKey(option) ?? `${option.label}:${at}`}
+            id={`list-shell:row:${at}`}
+            active={!asking && !commandMode && !confirmed}
+            flexShrink={0}
+            onClick={() => (selected ? choose(option) : setIndex(at))}
+            onWheel={(direction) =>
+              setIndex((current) =>
+                Math.max(
+                  0,
+                  Math.min(filteredOptions.length - 1, current + (direction === "up" ? -1 : 1)),
+                ),
+              )
+            }
+          >
+            <StageRow
+              selected={selected}
+              width={rowWidth}
+              {...rowText(option)}
+              end={
+                option.chips
+                  ? undefined
+                  : filterVisible
+                    ? undefined
+                    : (option.shortcut ?? numberFor(at))
+              }
+              chips={option.chips}
+              quiet={option.disabled}
+              labelColor={option.destructive ? palette.warn : undefined}
+            />
+          </MouseTarget>
+        );
+      })}
+      <StageMore above={first} below={filteredOptions.length - first - shown.length} />
     </Box>
   );
+
+  // Nothing to look through: one question, asked the way every other one is.
+  if (!filterVisible && !palettePanel) {
+    return (
+      <StageScreen
+        title={title}
+        keys={keys}
+        lines={(width) =>
+          2 + wrapText(subtitle, Math.min(width, 72), 6).length + options.length + (asked ? 2 : 0)
+        }
+      >
+        {({ width }) => (
+          <>
+            {subtitle
+              ? wrapText(subtitle, Math.min(width, 72), 6).map((line) => (
+                  <Text key={line} color={palette.textDim}>
+                    {line}
+                  </Text>
+                ))
+              : null}
+            <Box marginTop={1} flexDirection="column" flexShrink={0}>
+              {rows}
+            </Box>
+            {asked ? (
+              <Box marginTop={1}>
+                <Text color={asked.color}>{asked.text}</Text>
+              </Box>
+            ) : null}
+          </>
+        )}
+      </StageScreen>
+    );
+  }
+
+  return (
+    <StagePage
+      name={title}
+      find={{ value: filterQuery, cursor: filterEditor.cursor, focused: !asking }}
+      aside={asideFits ? subtitle : undefined}
+      space={space}
+      notice={asked?.text}
+      noticeColor={asked?.color}
+      keys={keys}
+      panel={palettePanel}
+    >
+      {intro.length > 0 ? (
+        <Box flexDirection="column" marginBottom={1} flexShrink={0}>
+          {intro.map((line) => (
+            <Text key={line} color={palette.textDim}>
+              {line}
+            </Text>
+          ))}
+        </Box>
+      ) : null}
+      {filteredOptions.length === 0 ? (
+        <Text color={palette.muted}>{`Nothing here called ${filterQuery.trim()}`}</Text>
+      ) : (
+        <Box justifyContent="space-between" overflow="hidden">
+          {rows}
+          {beside && selectedOption ? (
+            <StageAside
+              title={selectedOption.label}
+              text={selectedOption.detail}
+              width={space.sideWidth}
+              rows={space.rows}
+            >
+              {showHeavyPoster ? (
+                <Box marginTop={1}>
+                  <PosterOutput poster={poster} />
+                </Box>
+              ) : null}
+            </StageAside>
+          ) : null}
+        </Box>
+      )}
+    </StagePage>
+  );
+}
+
+/** Rows can be picked by number while there are only a few of them. */
+function numberFor(index: number): string | undefined {
+  return index < 9 ? String(index + 1) : undefined;
+}
+
+function rowText(option: { readonly label: string; readonly detail?: string }) {
+  return { label: option.label, detail: option.detail };
 }
 
 export function openListShell<T>({
@@ -637,6 +596,7 @@ export function openListShell<T>({
   initialSelectedIndex,
   actionContext,
   filter = "auto",
+  onHighlight,
 }: {
   title: string;
   subtitle: string;
@@ -645,6 +605,7 @@ export function openListShell<T>({
   initialSelectedIndex?: number;
   actionContext?: ListShellActionContext;
   filter?: ListShellFilterPreference;
+  onHighlight?: (value: T) => void;
 }): Promise<T | null> {
   let filterQuery = initialFilter ?? "";
   let selectedIndex = initialSelectedIndex ?? 0;
@@ -653,7 +614,6 @@ export function openListShell<T>({
     while (true) {
       const session = mountRootContent<ListShellSubmitResult<T>>({
         kind: "picker",
-        headerLabel: title,
         renderContent: (finish) => (
           <ListShell
             title={title}
@@ -666,6 +626,7 @@ export function openListShell<T>({
             onSubmit={(value) => finish({ type: "selected", value })}
             onCancel={() => finish({ type: "cancelled" })}
             onAction={(action) => finish(action)}
+            onHighlight={onHighlight}
           />
         ),
         fallbackValue: { type: "cancelled" },

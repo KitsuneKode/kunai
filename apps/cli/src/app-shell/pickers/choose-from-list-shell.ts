@@ -11,6 +11,7 @@ export async function chooseFromListShell<T>({
   actionContext,
   initialSelectedIndex,
   filter = "auto",
+  onHighlight,
 }: {
   title: string;
   subtitle: string;
@@ -19,7 +20,16 @@ export async function chooseFromListShell<T>({
   /** Re-open a list on the row the user was working on, not the top. */
   initialSelectedIndex?: number;
   filter?: ListShellFilterPreference;
+  onHighlight?: (value: T) => void;
 }): Promise<T | null> {
   const { openListShell } = await import("@/app-shell/ink-shell");
-  return openListShell({ title, subtitle, options, actionContext, initialSelectedIndex, filter });
+  return openListShell({
+    title,
+    subtitle,
+    options,
+    actionContext,
+    initialSelectedIndex,
+    filter,
+    onHighlight,
+  });
 }

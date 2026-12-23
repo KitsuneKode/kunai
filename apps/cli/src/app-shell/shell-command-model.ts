@@ -12,8 +12,8 @@ import {
 export { CONTEXT_COMMAND_IDS } from "./palette-ranking";
 
 export const COMMAND_GROUP_LABELS = {
-  context: "Context",
-  global: "Global",
+  context: "For this video",
+  global: "Everywhere",
 } as const;
 
 export function getCommandMatches(

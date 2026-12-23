@@ -44,7 +44,7 @@ export async function openProviderPicker({
   actionContext?: ListShellActionContext;
 }): Promise<string | null> {
   return chooseFromListShell({
-    title: "Choose provider",
+    title: "Sources",
     subtitle: `Using ${currentProvider}`,
     actionContext,
     options: providerOptionsForListShell(
@@ -240,23 +240,45 @@ export async function openThemePicker(
   container: Container,
   actionContext?: ListShellActionContext,
 ): Promise<void> {
-  const { isThemeName, listThemes, setDesignTheme } = await import("@kunai/design");
+  const { getDesignThemeName, isThemeName, listThemes, setDesignTheme } =
+    await import("@kunai/design");
+  const { repaintStage } = await import("../stage/stage-store");
   const envTheme = process.env.KUNAI_THEME;
   const config = container.config.getRaw();
   const active = envTheme ?? config.theme;
+  const themes = listThemes();
+  const shown = getDesignThemeName();
   const picked = await chooseFromListShell<string>({
     title: "Theme",
-    subtitle: envTheme
-      ? `KUNAI_THEME=${envTheme} wins next time you start Kunai`
-      : "Changes straight away",
+    subtitle: envTheme ? `KUNAI_THEME sets ${envTheme} when Kunai starts` : "",
     actionContext,
-    options: listThemes().map((theme) => ({
+    initialSelectedIndex: Math.max(
+      0,
+      themes.findIndex((theme) => theme.name === active),
+    ),
+    options: themes.map((theme) => ({
       value: theme.name,
       label: markCurrentLabel(theme.label, theme.name === active),
       detail: theme.detail,
+      chips: [
+        theme.palette.accent,
+        theme.palette.typeAnime,
+        theme.palette.typeSeries,
+        theme.palette.typeMovie,
+        theme.palette.text,
+      ],
     })),
+    // The whole screen is the preview.
+    onHighlight: (name) => {
+      setDesignTheme(name);
+      repaintStage();
+    },
   });
-  if (!picked || !isThemeName(picked) || picked === active) return;
+  if (!picked || !isThemeName(picked) || picked === active) {
+    setDesignTheme(shown);
+    repaintStage();
+    return;
+  }
   await persistSettingsDraft(container, { ...config, theme: picked }, config);
   // persist is a no-op when the pick already equals config.theme (env mask),
   // so repaint explicitly — an explicit pick wins over the env for this run.

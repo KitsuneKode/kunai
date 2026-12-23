@@ -10,19 +10,20 @@ function capitalize(value: string): string {
   return value.length === 0 ? value : value.charAt(0).toUpperCase() + value.slice(1);
 }
 
-function stripLine(state: Exclude<ConfirmStripState, { kind: "idle" }>) {
+/** The question a page is asking now, for one that has its own place to put it. */
+export function confirmLine(
+  state: ConfirmStripState,
+): { readonly text: string; readonly color: string } | null {
+  if (state.kind === "idle") return null;
   const label = sanitizeTerminalText(state.label);
   if (state.kind === "armed") {
-    return {
-      text: `⚠ ${capitalize(state.verb)} ${label}?`,
-      color: palette.warn,
-    };
+    return { text: `${capitalize(state.verb)} ${label}?`, color: palette.warn };
   }
   if (state.kind === "executing") {
     const executing = state.executingLabel ?? `${capitalize(state.verb)} ${label}`;
-    return { text: `◌ ${sanitizeTerminalText(executing)}…`, color: palette.accent };
+    return { text: sanitizeTerminalText(executing), color: palette.textDim };
   }
-  return { text: `× ${sanitizeTerminalText(state.message)}`, color: palette.dangerText };
+  return { text: sanitizeTerminalText(state.message), color: palette.dangerText };
 }
 
 function plainStripLines(state: Exclude<ConfirmStripState, { kind: "idle" }>): readonly string[] {
@@ -57,7 +58,8 @@ export const ConfirmStrip = React.memo(function ConfirmStrip({
       </Box>
     );
   }
-  const line = stripLine(state);
+  const line = confirmLine(state);
+  if (!line) return null;
   return (
     <Box marginTop={1}>
       <Text color={line.color}>{width ? truncateLine(line.text, width) : line.text}</Text>
