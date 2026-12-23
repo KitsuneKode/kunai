@@ -1,4 +1,3 @@
-import { KunaiFoxBanner } from "@/components/brand/kunai-fox-banner";
 import { DocSectionCards } from "@/components/docs/doc-section-cards";
 import { DocsRootCards } from "@/components/docs/docs-root-cards";
 import { ProviderDocSection } from "@/components/docs/provider-doc-section";
@@ -42,7 +41,6 @@ const kunaiMdxComponents = {
   QuickStartSteps,
   ScopeCallout,
   ProviderDocSection,
-  KunaiFoxBanner,
 } satisfies MDXComponents;
 
 export function useMDXComponents(components?: MDXComponents): MDXComponents {

@@ -1,6 +1,7 @@
 ---
-title: Customization
-description: "Configure Kunai through config.json: provider relay, mpv forwarding, download paths, posters, keybindings, and the settings that survive an upgrade."
+title: "Change settings"
+searchTitle: "Kunai settings: themes, source order, mpv options and keys"
+description: "Pick a theme, change the source order, adjust mpv or move your download folder. Includes every option in Kunai’s settings file."
 status: shipped
 ---
 
@@ -42,7 +43,7 @@ The main config file is created on first run or after `kunai --setup`. Kunai mer
 
 Unknown provider ids in priority arrays are ignored. Providers not listed remain available after configured entries.
 
-More on fallback behavior: [Providers](/docs/users/providers).
+More on fallback behavior: [Sources](/docs/users/providers).
 
 ### YouTube metadata and cookies
 
@@ -118,7 +119,7 @@ Example (not the shipped defaults; those use `audio: "original"` and `quality: "
 - `animeTitlePreference`: display English, romaji, native, or provider-native titles.
 - `favoriteSources`: pin preferred source/server names to the top of pickers.
 
-See [Media selection](/docs/users/media-selection) for how profiles flow into resolution and mpv. The per-run `--quality`, `--audio`, and `--sub` flags apply to all four profiles for that launch only, including YouTube; invalid values are usage errors before the shell starts.
+See [Choose what plays](/docs/users/media-selection) for how profiles flow into resolution and mpv. The per-run `--quality`, `--audio`, and `--sub` flags apply to all four profiles for that launch only, including YouTube; invalid values are usage errors before the shell starts.
 
 ### Playback and recovery
 
@@ -180,7 +181,7 @@ Kunai uses plain output automatically when `TERM=dumb` or `INK_SCREEN_READER=tru
 | `autoCleanupGraceDays` | Days a watched download is kept before it becomes a cleanup candidate (default `7`) |
 | `offlineArtworkCacheEnabled` | Cache poster artwork alongside downloads for offline browsing (default `true`) |
 
-See [Downloads and offline](/docs/users/downloads-and-offline).
+See [Download a film or episode](/docs/users/downloads-and-offline).
 
 ### Sync integrations (opt-in)
 
@@ -239,7 +240,7 @@ Kunai always launches `mpv` for playback. You can forward diagnostic flags for a
 | `--mpv-hwdec <mode>` | Override hardware decoding for one run (`mpv-default`, `auto`, `auto-safe`, `auto-copy`, `off`, or an explicit mpv decoder) |
 | `--mpv-avsync-recovery <on\|off>` | Enable or disable sustained A/V-drift correction for one run |
 
-These are process flags; see [CLI Reference](/docs/users/cli-reference#mpv-and-diagnostics).
+These are process flags; see [Command reference](/docs/users/cli-reference#mpv-and-diagnostics).
 
 ### Persistent mpv bridge settings
 
@@ -313,7 +314,7 @@ The buttons on the card are for other people: Discord does not show you your own
 
 Diagnostics record presence connect/clear failures. Check `/diagnostics` if Discord shows `unavailable` or `error`.
 
-More: [Diagnostics and reporting](/docs/users/diagnostics-and-reporting).
+More: [Report a problem](/docs/users/diagnostics-and-reporting).
 
 ## Editing config safely
 
@@ -333,5 +334,5 @@ Use `/settings` or `/setup` for guided changes. Settings persist immediately to 
 </Tabs>
 
 <Callout type="idea" title="Reset without uninstall">
-Delete `config.json` to reset preferences. Use `kunai uninstall --purge` only when you want config, history, cache, and default downloaded videos removed together (Linux: `~/.local/share/kunai/downloads`, or `$XDG_DATA_HOME/kunai/downloads`). Custom/external download directories outside Kunai's config, data, and cache directories are preserved. See [Install and update](/docs/users/install-and-update#lifecycle-cli-only) for all platform paths.
+Delete `config.json` to reset preferences. Use `kunai uninstall --purge` only when you want config, history, cache, and default downloaded videos removed together (Linux: `~/.local/share/kunai/downloads`, or `$XDG_DATA_HOME/kunai/downloads`). Custom/external download directories outside Kunai's config, data, and cache directories are preserved. See [Install or update Kunai](/docs/users/install-and-update#lifecycle-cli-only) for all platform paths.
 </Callout>

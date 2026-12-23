@@ -45,7 +45,8 @@ function listDocFiles(dir: string): string[] {
 
 function readMetaPages(metaPath: string): string[] {
   const meta = JSON.parse(fs.readFileSync(metaPath, "utf-8")) as { pages?: string[] };
-  return meta.pages ?? [];
+  // `---Label---` heads a group in the sidebar; it is not a page.
+  return (meta.pages ?? []).filter((page) => !page.startsWith("---"));
 }
 
 describe("docs codegen drift", () => {
@@ -218,6 +219,11 @@ describe("docs codegen drift", () => {
         const mdx = path.join(path.dirname(metaPath), `${page}.mdx`);
         expect(fs.existsSync(md) || fs.existsSync(mdx)).toBe(true);
       }
+      // A page left out of the list is a page nobody finds in the sidebar.
+      const written = fs
+        .readdirSync(path.dirname(metaPath))
+        .flatMap((file) => file.match(/^(.+)\.mdx?$/)?.[1] ?? []);
+      expect(readMetaPages(metaPath).toSorted()).toEqual(written.toSorted());
     }
   });
 

@@ -1,6 +1,7 @@
 ---
-title: Feature tour
-description: "Every Kunai capability in one place: what is shipped, what is experimental, and what is explicitly out of scope, with the shell commands that reach each one."
+title: "Commands and sources"
+searchTitle: "Every Kunai command, source and feature"
+description: "Look up what each Kunai command and source supports, and which features are still experimental."
 ---
 
 Kunai is a terminal-first media shell. It resolves media streams from third-party
@@ -14,7 +15,7 @@ in the same session.
 ## Launch entry points
 
 Common launch patterns. For the full flag list synced from `kunai --help`, see
-[CLI Reference](/docs/users/cli-reference).
+[Command reference](/docs/users/cli-reference).
 
 | Invocation                    | What it does                                         |
 | ----------------------------- | ---------------------------------------------------- |
@@ -46,11 +47,11 @@ Common launch patterns. For the full flag list synced from `kunai --help`, see
 
 Press `/` to open the context-aware command palette. The complete, searchable
 table of every registered shell command lives on
-[Commands and shortcuts](/docs/users/commands-and-shortcuts#every-shell-command).
+[Keyboard shortcuts](/docs/users/commands-and-shortcuts#every-shell-command).
 
 ## Active providers
 
-Live registry; same table as [Providers](/docs/users/providers#active-providers). Provider names link to per-provider notes.
+Live registry; same table as [Sources](/docs/users/providers#active-providers). Provider names link to per-provider notes.
 
 <ProviderTable />
 
@@ -125,11 +126,11 @@ Live registry; same table as [Providers](/docs/users/providers#active-providers)
 --debug-session     → full session trace
 ```
 
-See [Diagnostics and reporting](/docs/users/diagnostics-and-reporting) for the user-facing guide.
+See [Report a problem](/docs/users/diagnostics-and-reporting) for the user-facing guide.
 
 ## Platform support
 
-Release binaries via `install.sh` (Linux/macOS) and `install.ps1` (Windows) embed the Bun runtime, so you do not need Bun installed to run them. **Linux is supported**; macOS and Windows x64 are **beta**; Windows ARM64 is **experimental**. Unsigned binaries may trigger SmartScreen or Gatekeeper on first run; see [Install and update](/docs/users/install-and-update). Keep installs current with `kunai upgrade`.
+Release binaries via `install.sh` (Linux/macOS) and `install.ps1` (Windows) embed the Bun runtime, so you do not need Bun installed to run them. **Linux is supported**; macOS and Windows x64 are **beta**; Windows ARM64 is **experimental**. Unsigned binaries may trigger SmartScreen or Gatekeeper on first run; see [Install or update Kunai](/docs/users/install-and-update). Keep installs current with `kunai upgrade`.
 
 | Platform                     | Install                         | Playback | Downloads        | Poster previews                                  |
 | ---------------------------- | ------------------------------- | -------- | ---------------- | ------------------------------------------------ |

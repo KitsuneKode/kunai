@@ -1,114 +1,70 @@
 ---
-title: Getting started
-searchTitle: "Get started with Kunai: install it and play a title"
-description: Install Kunai, find something to watch, and know what to press when a stream stops.
+title: "Play your first film"
+searchTitle: "How to play your first film in Kunai with mpv or VLC"
+description: "Search for a film or episode in Kunai, start it in mpv or VLC, switch sources if it stops and resume it later."
 ---
 
-Kunai runs in your terminal. Search for a title and pick what to watch. Kunai finds a stream and opens it in `mpv`, or in VLC if that is the player you have. It stays open behind the video, so the next episode or another source is one key away.
+You’ll use two windows. Choose a title in the terminal, then watch it in the player that opens. Leave the terminal open so you can try another source or choose the next episode.
 
-<ScopeCallout variant="beta" />
-
-## Quick start
+## Get ready to watch
 
 <QuickStartSteps />
 
-Already have mpv? Run these commands on Linux or macOS:
+To check both at once, run `kunai --version` and `mpv --version`. `kunai --setup` shows which other tools this computer has.
+
+## On your first visit
+
+The intro has sound. Press `m` to mute it or Enter to skip it. Choose what you watch and a color theme, or press Esc at a question to go straight to search. You can change your answers in `/settings`.
+
+If Kunai says it needs a player, run the command it shows in another terminal. Leave Kunai open while the player installs.
+
+## Find a film
+
+1. Press Tab until **Series & films** is selected. Anime and YouTube have their own tabs.
+2. Type `Dune` and press Enter.
+3. Use the arrow keys to highlight the film you want. Check the year if several films have the same name.
+4. Press Enter to play. If you picked a series, choose an episode first.
+
+### Go straight to search next time
 
 ```sh
-curl -fsSL https://kunai.kitsunekode.in/install.sh | bash
 kunai -S "Dune"
+kunai -a -S "Frieren"   # anime
 ```
 
-Add `-q` to play the top result without choosing:
+Searching this way skips the intro for that visit. Add `-q` to play the top result without choosing.
 
-```sh
-kunai -q -S "Dune"
-```
+## Finish watching later
 
-If the terminal says `kunai: command not found`, open a new terminal window first. If that doesn't help, run the `export` line the installer printed. On Windows, add `%LOCALAPPDATA%\kunai\bin` to your PATH.
+Close the player when you’re done. In mpv, press `q`. Type `/quit` in Kunai to exit.
 
-`kunai --version` and `mpv --version` check that both are installed. `kunai --setup` shows which other tools this computer has and which are missing.
+The first time you leave, Kunai asks whether to count this install and shows the whole message it would send. Press `y` for yes, or `n` or Esc for no. Nothing is sent unless you say yes. You can change your answer in `/settings`. [What Kunai stores and sends](/docs/users/reliability-and-privacy)
 
-## The first run
+When you come back, run `kunai --continue`, or choose a title on Home and press Enter.
 
-The first time you run `kunai`, it plays a short animated intro with sound. Any key skips it, and `m` turns the sound off. Then it asks what you watch and which colours you like. Press `Esc` at a question to go straight to search. You can change both answers in `/settings`, and `/welcome` plays the intro again.
+## Find your way around
 
-Then you are on the search field: type a title and press Enter, or press `↓` to see what is popular. `Tab` switches between series & films, anime and YouTube.
+Type `/` inside Kunai to see commands.
 
-If you type a title with the command, as in `kunai -S "Dune"`, you get the title and the intro waits for another day.
+| To do this               | Type         |
+| ------------------------ | ------------ |
+| Resume an earlier title  | `/history`   |
+| Find titles you saved    | `/watchlist` |
+| See what plays next      | `/up-next`   |
+| Open your playlists      | `/playlists` |
+| Play a finished download | `/library`   |
+| Check a download         | `/downloads` |
 
-If you have no video player, Kunai says so and shows the command that installs one. Run it in another terminal and Kunai carries on by itself. Press `Esc` to look around without a player.
+## If the film won’t play
 
-The first time you leave with `/quit`, Kunai asks once whether to count this install, and shows the whole message it would send. `y` is yes, `n` or `Esc` is no. Nothing is sent unless you say yes, and you can change your answer in `/settings`. See [Reliability and privacy](/docs/users/reliability-and-privacy).
+- **No results.** Check the tab and try a shorter title.
+- **No player opens.** Run `kunai doctor` in a separate terminal, then [check your player](/docs/users/mpv-setup).
+- **The picture freezes.** Return to Kunai and press `r`. If that fails, press `Shift+F` to try another source. During playback, press `o` to choose a source yourself.
+- **Nothing plays.** [Check sources from your computer](/docs/users/provider-status) or [find the symptom in Help](/help).
 
-After you have watched something, Home shows it next to new episodes and what you saved. Move with the arrow keys and press Enter to play.
+## What to try next
 
-## Other ways to install
-
-<Tabs items={["npm", "Bun", "Source code"]}>
-<Tab value="npm">
-
-```sh
-npm install -g @kitsunekode/kunai
-```
-
-This needs **Node** on your PATH.
-
-</Tab>
-<Tab value="Bun">
-
-```sh
-bun install -g @kitsunekode/kunai
-```
-
-</Tab>
-<Tab value="Source code">
-
-For people who want to change Kunai:
-
-```sh
-git clone https://github.com/KitsuneKode/kunai.git
-cd kunai
-bun install
-bun run link:global   # needs node on your PATH
-```
-
-See [Contribute](/docs/developer/contribute).
-
-</Tab>
-</Tabs>
-
-## Keys worth knowing
-
-Press `/` to see the available commands. These are the ones you will use most:
-
-| Type         | To see                                     |
-| ------------ | ------------------------------------------ |
-| `/history`   | What you watched and where you stopped     |
-| `/watchlist` | Titles you saved for later                 |
-| `/queue`     | What plays next                            |
-| `/playlists` | Your own lists                             |
-| `/library`   | What you downloaded                        |
-| `/downloads` | What is still downloading, and what failed |
-
-Press `Ctrl+F` to narrow the results, or type `/filters` for more options.
-
-## When a video won't play
-
-Kunai says what went wrong and what to press next:
-
-- `r` tries the same source again.
-- `Shift+F` tries the next source.
-- `o` lets you choose a source yourself.
-
-If a search finds nothing, check the tab you are on. Anime is easy to miss from series & films: press `Tab` and search again.
-
-If anime searches keep coming back empty, `curl` may be missing. Run `kunai doctor` to check. More fixes are in [Troubleshooting](/docs/users/troubleshooting).
-
-## Next
-
-- [What you can do](/docs/users/what-you-can-do): downloads, links, YouTube and the rest
-- [Install and update](/docs/users/install-and-update): upgrade, go back a version, or uninstall
-- [Platforms](/docs/users/platforms): what each system and terminal supports
-- [CLI reference](/docs/users/cli-reference): every option
-- [Disclaimer](/docs/users/supported-and-unsupported#disclaimer): Kunai is a client and does not host video
+- [Follow a series](/docs/users/continue-watching-and-new-episodes)
+- [Watch anime](/docs/users/anime)
+- [Set up YouTube](/docs/users/youtube)
+- [Save an episode offline](/docs/users/downloads-and-offline)

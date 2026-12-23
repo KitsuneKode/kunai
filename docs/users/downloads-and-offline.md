@@ -1,6 +1,7 @@
 ---
-title: Downloads and offline
-description: Queue Kunai downloads, play local files, manage the offline library, clean up finished jobs, and diagnose a download that stalled or failed to resume.
+title: "Download a film or episode"
+searchTitle: "Download films and episodes in Kunai to watch offline"
+description: "Save films and episodes, track a download, find finished videos in your library and fix a download that failed."
 status: beta
 ---
 
@@ -63,7 +64,7 @@ Inside a normal session:
 - `/downloads`: queue overlay (queued, running, failed jobs)
 - `/download` during playback: queue the current item for offline
 
-## How Titles Are Labelled
+## How Titles Are Labeled
 
 Kunai names a download the way the content is actually shaped, everywhere it appears:
 the queue, the offline library, notifications, the mpv window title, and the file on disk:
@@ -75,7 +76,7 @@ the queue, the offline library, notifications, the mpv window title, and the fil
 - **Videos** (YouTube and similar) keep their own identity rather than borrowing series labels.
 
 Older movie downloads that were saved with a placeholder season 1 / episode 1 keep working
-and are re-labelled on sight; nothing is rewritten or migrated on disk.
+and are re-labeled on sight; nothing is rewritten or migrated on disk.
 
 ## Resume after quit
 
@@ -105,11 +106,11 @@ Use `/watch-online` when you want to return from offline posture to online shell
 
 ## Download quality
 
-`defaultDownloadQuality` sets the shared quality floor for new jobs. See [Customization](/docs/users/customization).
+`defaultDownloadQuality` sets the shared quality floor for new jobs. See [Change settings](/docs/users/customization).
 
 ## Share links for downloads
 
-`kunai://download?...` uses the same query params as play links but queues a download instead. See [Share links](/docs/users/share-links).
+`kunai://download?...` uses the same query params as play links but queues a download instead. See [Share a link](/docs/users/share-links).
 
-More detail is in [Diagnostics and reporting](/docs/users/diagnostics-and-reporting) and the [CLI Reference](/docs/users/cli-reference#download-modes-do-not-confuse).
-Continue Watching behavior is covered in [Continue watching and new episodes](/docs/users/continue-watching-and-new-episodes).
+More detail is in [Report a problem](/docs/users/diagnostics-and-reporting) and the [Command reference](/docs/users/cli-reference#download-modes-do-not-confuse).
+Continue Watching behavior is covered in [Continue watching](/docs/users/continue-watching-and-new-episodes).

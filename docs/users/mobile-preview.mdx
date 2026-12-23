@@ -25,7 +25,7 @@ A run does exactly four things, in order:
 
 **"Accepted" means the OS took the request.** It does not prove VLC played anything; seeing the media begin is a human's job, and the preview says so itself.
 
-No analytics, no install ID, no account, no relay, no media proxy. The probe URL is requested from its HTTPS origin, and the media URL is passed to VLC. Neither is sent to Kunai analytics. The same no-telemetry posture documented on [Reliability and privacy](/docs/users/reliability-and-privacy) binds the preview, only stricter: there is nothing to opt out of because nothing exists.
+No analytics, no install ID, no account, no relay, no media proxy. The probe URL is requested from its HTTPS origin, and the media URL is passed to VLC. Neither is sent to Kunai analytics. The same no-telemetry posture documented on [Your data](/docs/users/reliability-and-privacy) binds the preview, only stricter: there is nothing to opt out of because nothing exists.
 
 ## Requirements
 
@@ -102,4 +102,4 @@ The preview graduates when one physical ARM64 Android row and one physical iPhon
 
 On Android, also interrupt a pending probe and confirm VLC stays closed and the next run can start normally. Keep URLs, headers, cookies, raw device logs, and device identifiers out of reports. Record only redacted outcomes; deterministic tests and an accepted OS request are not physical playback evidence.
 
-For the supported surface today, see [Supported and unsupported](/docs/users/supported-and-unsupported) and [Providers](/docs/users/providers).
+For the supported surface today, see [Supported and unsupported](/docs/users/supported-and-unsupported) and [Sources](/docs/users/providers).

@@ -1,4 +1,5 @@
 import { MotionProvider } from "@/components/providers/motion-provider";
+import { SEARCH_FALLBACK_LINKS } from "@/components/search/kunai-search-empty";
 import { LazySearchDialog } from "@/components/search/lazy-search-dialog";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { baseOptions, docsSidebar } from "@/lib/layout.shared";
@@ -16,12 +17,7 @@ export default function Layout({ children }: { readonly children: ReactNode }) {
     <RootProvider
       search={{
         SearchDialog: LazySearchDialog,
-        links: [
-          ["Getting started", "/docs/users/getting-started"],
-          ["Troubleshooting", "/docs/users/troubleshooting"],
-          ["CLI Reference", "/docs/users/cli-reference"],
-          ["Documentation index", "/docs"],
-        ],
+        links: SEARCH_FALLBACK_LINKS.map(({ name, href }) => [name, href]),
         options: { api: "/api/search" },
       }}
       theme={{ enabled: false }}

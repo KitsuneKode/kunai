@@ -7,26 +7,24 @@ function providerName(id: string): string {
 
 function ProviderOrder({ ids }: { readonly ids: readonly string[] }) {
   return (
-    <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-      {ids.map((id, index) => (
-        <span key={id} className="flex items-center gap-1.5">
-          {index > 0 && <span className="text-fd-muted-foreground">→</span>}
+    <ol className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0">
+      {ids.map((id) => (
+        <li key={id}>
           <Link
             href={`/docs/users/providers#${id}`}
-            className="text-fd-primary font-medium underline-offset-4 hover:underline"
+            className="underline decoration-1 underline-offset-4"
           >
             {providerName(id)}
           </Link>
-          <span className="text-fd-muted-foreground font-mono text-[11px]">{id}</span>
-        </span>
+        </li>
       ))}
-    </span>
+    </ol>
   );
 }
 
 export function ProviderOrderTable() {
   const rows = [
-    { lane: "Movies / series", metadata: codeMetadata.providerDefaults.series },
+    { lane: "Films and series", metadata: codeMetadata.providerDefaults.series },
     { lane: "Anime", metadata: codeMetadata.providerDefaults.anime },
     { lane: "YouTube", metadata: codeMetadata.providerDefaults.youtube },
   ];
@@ -36,9 +34,9 @@ export function ProviderOrderTable() {
       <table className="w-full border-collapse text-sm">
         <thead>
           <tr className="border-b text-left">
-            <th className="py-2 pr-4 font-medium">Lane</th>
-            <th className="py-2 pr-4 font-medium">Default</th>
-            <th className="py-2 font-medium">Automatic order</th>
+            <th className="py-2 pr-4 font-medium">For</th>
+            <th className="py-2 pr-4 font-medium">First</th>
+            <th className="py-2 font-medium">Then, in this order</th>
           </tr>
         </thead>
         <tbody>
@@ -49,16 +47,14 @@ export function ProviderOrderTable() {
                 <ProviderOrder ids={[row.metadata.defaultProvider]} />
               </td>
               <td className="py-3">
-                <ProviderOrder ids={row.metadata.order} />
+                <ProviderOrder
+                  ids={row.metadata.order.filter((id) => id !== row.metadata.defaultProvider)}
+                />
               </td>
             </tr>
           ))}
         </tbody>
       </table>
-      <p className="text-fd-muted-foreground mt-2 text-xs">
-        Generated from config defaults revision {codeMetadata.providerDefaults.revision} in Kunai{" "}
-        {codeMetadata.cliVersion}.
-      </p>
     </div>
   );
 }

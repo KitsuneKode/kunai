@@ -1,14 +1,18 @@
 ---
-title: Install and update
-searchTitle: "Install, update or remove Kunai on any system"
-description: "Install Kunai on Linux, macOS, Windows or Android with one command. Then update it, go back a version, or remove it."
+title: "Install or update Kunai"
+searchTitle: "Install, update or remove Kunai on Linux, macOS and Windows"
+description: "Get the Kunai install command for Linux, macOS or Windows. Check your player, update Kunai or remove it while keeping your history."
 ---
 
-Most people should use the install command below. It downloads a standalone app, so you do not need Node or Bun.
+Open Terminal on Linux or macOS, or PowerShell on Windows. Choose your system below, copy the command, paste it and press Enter. Run it as your usual user. You do not need Node or Bun.
+
+To watch video, you’ll also need [mpv](/docs/users/mpv-setup) or VLC. YouTube needs mpv and yt-dlp, and downloads need yt-dlp.
 
 <ScopeCallout variant="beta" />
 
-## Install
+<a id="install"></a>
+
+## Choose your system
 
 <Tabs items={["Linux / macOS", "Windows", "Android (Termux)", "Homebrew", "Scoop", "AUR", "npm", "Bun", "Source"]}>
 <Tab value="Linux / macOS">
@@ -17,15 +21,13 @@ Most people should use the install command below. It downloads a standalone app,
 curl -fsSL https://kunai.kitsunekode.in/install.sh | bash
 ```
 
-This puts Kunai at `~/.local/bin/kunai`.
+The installer puts Kunai in `~/.local/bin`. On Alpine, install [two libraries](#alpine) first.
 
-To see what it would do without changing anything:
+To preview changes without installing:
 
 ```sh
 curl -fsSL https://kunai.kitsunekode.in/install.sh | bash -s -- --dry-run
 ```
-
-On Alpine, install [two libraries](#alpine) first.
 
 </Tab>
 <Tab value="Windows">
@@ -34,7 +36,7 @@ On Alpine, install [two libraries](#alpine) first.
 irm https://kunai.kitsunekode.in/install.ps1 | iex
 ```
 
-This puts Kunai at `%LOCALAPPDATA%\kunai\bin\kunai.exe`, and adds yt-dlp and a helper for anime search. Open a new terminal afterwards if `kunai` is not found.
+Open a new PowerShell window when installation finishes. The installer puts Kunai in `%LOCALAPPDATA%\kunai\bin`, and adds yt-dlp and a helper for anime search.
 
 If another `kunai` comes first on your PATH, from npm or Scoop for example, the installer lists it with the command that removes it. It never removes it for you.
 
@@ -107,7 +109,7 @@ bun install -g @kitsunekode/kunai
 </Tab>
 <Tab value="Source">
 
-For working on Kunai itself. You need Node and Bun:
+For people changing Kunai’s code. You need Node and Bun:
 
 ```sh
 git clone https://github.com/KitsuneKode/kunai.git
@@ -120,9 +122,18 @@ kunai
 </Tab>
 </Tabs>
 
-You also need a player: [mpv](/docs/users/mpv-setup) or VLC. If you have neither, the installer shows the command that installs mpv and offers to run it.
+If you have no player, the installer shows the command that installs mpv and offers to run it.
 
-## Update, go back or remove
+## Check the installation
+
+Open a new terminal and run `kunai --version`. If you see a version number, Kunai is installed. Then run `kunai doctor` to check for a player.
+
+- If your terminal can’t find Kunai, [check where it looks for commands](#path).
+- If Kunai can’t find a player, [set up mpv](/docs/users/mpv-setup).
+
+Next, [play your first film](/docs/users/getting-started).
+
+## Update Kunai or go back a version
 
 | Command                       | What it does                                                |
 | ----------------------------- | ----------------------------------------------------------- |
@@ -133,19 +144,23 @@ You also need a player: [mpv](/docs/users/mpv-setup) or VLC. If you have neither
 | `kunai rollback --to X.Y.Z`   | Goes back to that version.                                  |
 | `kunai install --force X.Y.Z` | Downloads and installs that version.                        |
 | `kunai doctor`                | Checks that Kunai can play, and says what to fix.           |
-| `kunai uninstall`             | Removes Kunai. Your history, settings and downloads stay.   |
-| `kunai uninstall --purge`     | Removes Kunai with your history, settings and downloads.    |
 
-If you used Homebrew, Scoop or the AUR, `kunai upgrade` and `kunai uninstall` show the command to run in that package manager.
+If you used Homebrew, Scoop or an Arch package, Kunai shows the command to run in that tool instead.
+
+## Remove Kunai
+
+Run `kunai uninstall`. Your history, settings and downloads stay.
+
+`kunai uninstall --purge` also deletes your settings, your history and the default download folder.
 
 <Callout type="warning" title="--purge deletes your downloaded videos">
-  It deletes the default download folder. Kunai shows you the folder and asks first, but a script
-  that passes `--purge` is not asked. If you chose your own download folder, it is kept.
+  Kunai shows you the folder and asks first, but a script that passes `--purge` is not asked. A
+  folder you chose for downloads stays in place.
 </Callout>
 
 <a id="lifecycle-cli-only"></a>
 
-### Automatic updates
+## How automatic updates work
 
 Kunai looks for a new version when it starts, without slowing the start. If you used the install command, it downloads the new version and uses it the next time you open Kunai. With npm, Bun or a package manager, it only tells you.
 
@@ -153,7 +168,7 @@ To change this, open `/settings` and turn off **Auto-install updates** or **Upda
 
 <a id="unsigned-binaries-beta"></a>
 
-## Warnings from Windows and macOS
+## Why Windows or macOS may show a warning
 
 Kunai does not have a paid signing certificate from Microsoft or Apple yet, so your computer may warn you the first time.
 
@@ -163,7 +178,9 @@ Kunai does not have a paid signing certificate from Microsoft or Apple yet, so y
 
 Linux shows no warning. On every system, the installer [checks the download](#how-downloads-are-checked) before it installs anything.
 
-## PATH
+<a id="path"></a>
+
+## If your terminal can’t find Kunai
 
 PATH is the list of folders your terminal searches for commands. The installer adds Kunai's folder for you, but it cannot change a terminal that is already open. Open a new one, or run the `source` line the installer printed.
 
@@ -198,7 +215,7 @@ Do not run the installer with `sudo` or as Administrator. It would install Kunai
 
 If a release has no file for your system, the installer lists the other ways to install.
 
-### Optional dependencies
+## Extra tools for playback and downloads
 
 Kunai needs mpv or VLC to play anything, and `yt-dlp` for YouTube and downloads. If something is missing, the installer shows the exact command for your package manager and asks before running it:
 
@@ -226,7 +243,9 @@ The installer also offers a newer `curl`, which some sources need. `--skip-deps`
 | FreeBSD, other BSDs | No ready-made version. Try npm, Bun or source.        |
 | iPhone and iPad     | [Not supported](/docs/users/android#iphone).          |
 
-### Alpine
+<a id="alpine"></a>
+
+## Install on Alpine Linux
 
 Kunai needs `libstdc++` and `libgcc` on Alpine:
 
@@ -235,7 +254,9 @@ sudo apk add libstdc++ libgcc mpv yt-dlp ffmpeg
 curl -fsSL https://kunai.kitsunekode.in/install.sh | bash
 ```
 
-### Windows or WSL
+<a id="windows-or-wsl"></a>
+
+## Choose Windows or WSL
 
 They are two separate installs. Each needs its own player, and has its own settings and history.
 
@@ -247,7 +268,7 @@ They are two separate installs. Each needs its own player, and has its own setti
 | Settings, history  | `%APPDATA%\kunai`, `%LOCALAPPDATA%\kunai` | `~/.config/kunai`, `~/.local/share/kunai` |
 | Open a shared link | `kunai --open "<link>"`                   | Same, or register `kunai://` links        |
 
-## Where Kunai keeps its files
+## Where Kunai saves your files
 
 With the install command on Linux:
 
@@ -261,7 +282,9 @@ Downloads go to `~/.local/share/kunai/downloads` on Linux, `~/Library/Applicatio
 
 `kunai --version` prints the version and how it was installed, such as `binary`, `npm-global` or `homebrew`.
 
-### Custom profile root
+<a id="custom-profile-root"></a>
+
+## Keep a separate profile
 
 To keep a separate copy of Kunai with its own settings and history, set `KUNAI_CONFIG_DIR` to a folder of its own. The installer, the app and `kunai uninstall` all follow it.
 
@@ -286,7 +309,9 @@ After installing, run `<root>/bin/kunai`. It finds its own folder, so you do not
 
 If Kunai on Windows cannot tell which folder it belongs to, it stops and asks you to set `KUNAI_CONFIG_DIR` or reinstall. It checks for the profile marker instead of guessing from folder names.
 
-## How downloads are checked
+<a id="how-downloads-are-checked"></a>
+
+## How the installer checks a download
 
 The installer and `kunai upgrade` check every download twice, once as the archive and again as the program inside it. If a check fails, nothing is installed.
 
@@ -308,4 +333,4 @@ To download from your own mirror:
 KUNAI_DL_BASE=https://example.com/kunai/releases ./install.sh
 ```
 
-If something goes wrong, see [installer problems](/docs/users/troubleshooting#kunai-will-not-install-update-or-start). What changed in each version is on the [releases page](https://github.com/KitsuneKode/kunai/releases).
+[Fix an installation problem](/docs/users/troubleshooting#kunai-will-not-install-update-or-start) or [see what changed in each release](/releases).

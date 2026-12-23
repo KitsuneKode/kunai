@@ -1,19 +1,20 @@
 ---
-title: Source status
-description: Which of Kunai's sources play today, how fast each one answers, and why one is dark. Checked every day.
+title: "Source status"
+searchTitle: "Kunai source status | Check which sources found a stream"
+description: "See which sources returned a stream in Kunai’s latest check. Use /sources in Kunai to test them from your own connection."
 status: shipped
 ---
 
-Once a day Kunai asks every source for a well-known title. A lit lantern played it, and the number is how long it took.
+A server asks each source for a sample title. A lit lantern means the source returned a stream in time, and the number shows how long that took. The check ends before a video player opens.
 
 <ProviderStatusBoard />
 
-## Check from your own connection
+## Check from your computer
 
-This check runs on a server, and some sites turn servers away. To see how they do from your home, type `/sources` in Kunai. `Space` tries the source in focus, `Tab` tries them all, and `Enter` switches to the one you like.
+Some sites turn servers away, so your own connection can give a different answer. Type `/sources` in Kunai and use the arrow keys to highlight a source. Press Space to test it, Tab to test all the sources shown or Enter to switch to the highlighted one.
 
-## When your source is dark
+## If one source fails
 
-You don't have to do anything. If a source fails, Kunai [moves to the next one](/docs/users/providers) by itself and uses it less from then on.
+You don’t have to do anything: Kunai [tries the next source](/docs/users/providers) by itself. To switch at once, press `Shift+F` during playback. You can also change the order in [Settings](/docs/users/customization).
 
-If your usual source stays dark for days, pick another in **Sources** or change the order in [Settings](/docs/users/customization). If nothing plays at all, the cause is usually somewhere else: see [playback and recovery](/docs/users/playback-and-recovery).
+If nothing plays, [check the player and connection](/docs/users/playback-and-recovery).

@@ -1,95 +1,56 @@
 ---
-title: Playback and recovery
-description: "Recover, recompute, replay, resume, and fall back: the five ways Kunai handles a stalled stream, and which one to reach for when playback stops behaving."
+title: "Fix playback"
+searchTitle: "How to fix a video that freezes or stops in Kunai"
+description: "What to press when a video freezes, stops or never starts: get a fresh stream, change sources or start again."
 status: shipped
 ---
 
-Kunai keeps playback centered on one shell session. After `mpv` exits, you return to Kunai with browse context, history, and recovery tools intact.
+Sites that host video go down often. When yours stops, these three keys fix most of it.
 
-This guide covers the full playback lifecycle, from first resolve through recovery when providers or networks misbehave.
+## What to press
 
-## Desktop VLC
+1. **Press `r`.** Kunai gets a fresh stream from the same source and carries on where you were.
+2. **Press `Shift+F`.** Kunai tries the next source.
+3. **Press `o`** and choose a source yourself. Once Kunai has stopped trying, that key is `p`.
 
-`kunai --player vlc` plays in VLC instead of mpv, keeping your VLC interface,
-hotkeys and settings. With the default `--player auto`, Kunai also uses VLC when
-it is installed and mpv is not, so a first play works without installing
-anything. Kunai talks to VLC through a private control interface on
-`127.0.0.1` (its password is never on the command line), so VLC playback still
-gets:
+They work in the terminal and in the mpv window.
 
-- resume from your last position, watch history, Continue Watching and
-  tracker sync;
-- completion and the next episode, startup-stall and "video isn't decoding"
-  recovery to another source;
-- auto-skip of intros, recaps and credits (the same toggles as mpv, and the
-  skip key for a segment you are in), by seeking past them;
-- autoplay in one window: the next episode opens in the VLC window you are
-  already watching instead of a new one;
-- provider streams that need special headers, through Kunai's local stream
-  gateway, and external subtitles;
-- downloaded episodes offline.
+Kunai also does this by itself. If a stream dies halfway through an episode, it reloads it once, then moves to the next source and continues from the same moment.
 
-Not yet in VLC: an on-screen "Skip intro" prompt (VLC skips without one),
-Kunai's in-player menu and share key, switching audio or subtitle tracks from
-Kunai's Tracks panel, and streams that need yt-dlp (YouTube). Use
-`--player mpv` for those. On Linux, install VLC's ffmpeg decoder too (`vlc-plugin-ffmpeg` on Arch);
-without it VLC plays the sound but no picture, which Kunai now reports instead
-of calling it playback.
+Nothing plays at all? Run `kunai doctor` in another terminal to check your player and connection. For anything else, [find the symptom in Troubleshooting](/docs/users/troubleshooting).
 
-## Android external-player preview
+## Every way to recover
 
-Inside Termux, `--player auto|vlc|mpv` hands a qualified direct stream to the
-Android chooser, VLC, or mpv-android. Kunai returns to a dedicated “opened
-externally” state as soon as Android accepts the intent. That does **not** prove
-the media started or finished.
+| Action                  | Keys / command                                            | Effect                                        |
+| ----------------------- | --------------------------------------------------------- | --------------------------------------------- |
+| Recover stream          | `r` in the recovery prompt or during playback, `/recover` | Get a fresh stream from the same source       |
+| Refresh stream (in mpv) | `Ctrl+R`                                                  | Same, without leaving the player              |
+| Resume saved position   | `Alt+R`                                                   | Jump back to your last position after refresh |
+| Next source             | `Shift+F`, `/fallback`                                    | Try the next source                           |
+| Recompute               | `/recompute`                                              | Forget the saved stream and look again        |
+| Replay                  | `/replay`                                                 | Start current episode from beginning          |
+| Source                  | `o`, `/source`                                            | Choose a source yourself                      |
+| Quality                 | `k`, `/quality`                                           | Switch quality                                |
+| Forget failures         | `/reset-provider-health`                                  | Let Kunai try sources that failed earlier     |
+| Clear cache             | `/clear-cache`                                            | Forget saved stream links                     |
+| Diagnostics             | `/diagnostics`                                            | See what each source answered                 |
+| Export                  | `/export-diagnostics`                                     | Save a report without your searches or links  |
 
-Detached playback therefore has deliberately smaller behavior:
+<Callout type="idea" title="Try r before Shift+F">
+  A fresh stream keeps the same source. Another source can have a different quality or other
+  subtitles.
+</Callout>
 
-- no automatic progress, completion, watched-state, or provider-health inference;
-- no autoplay, auto-skip, near-EOF prefetch, or in-terminal player controls;
-- a claimed queue item returns to pending instead of being marked played;
-- offline/local files, external subtitles, yt-dlp-dependent playback, and
-  streams requiring headers or cookies are rejected before launch.
+### Recovery mode
 
-Use desktop mpv or VLC when you need full history/resume, subtitle attachment,
-recovery, or autoplay parity. iOS is not implemented.
+Choose how much Kunai does by itself, in `/settings`:
 
-## Playback flow
+- **guided** (default): Kunai says what failed and what to press.
+- **fallback-first:** Kunai moves to the next source sooner.
+- **manual:** you decide. Kunai may still try other servers of the same source,
+  but never changes source by itself.
 
-<Steps>
-<Step>
-### Search or continue
-
-```sh
-kunai -S "Title"
-kunai --continue
-kunai -i 438631 -t movie
-```
-
-Search lands on results unless you add `--jump 1` or `-q` for auto-select.
-
-</Step>
-<Step>
-### Pick season, episode, and media options
-
-When inventory has choices, Kunai shows source, quality, audio, and subtitle pickers. See [Media selection](/docs/users/media-selection).
-
-</Step>
-<Step>
-### Watch in the selected player
-
-Desktop Kunai launches mpv (or VLC, with `--player vlc`) with required headers
-and subtitle attachments, then supervises it. Android uses the limited detached handoff described
-above.
-
-</Step>
-<Step>
-### Return to the shell
-
-When mpv closes, press `Enter` for the choice Kunai offers first: resume or the next episode. `/` opens everything else.
-
-</Step>
-</Steps>
+See [Change settings](/docs/users/customization) and [Sources](/docs/users/providers).
 
 ## Resume and continue
 
@@ -107,7 +68,7 @@ The overlay itself is mpv's persistent autoplay session. Player paths that canno
 
 Episode numbers in the UI are **1-based**. Providers adapt internally.
 
-More: [Continue watching and new episodes](/docs/users/continue-watching-and-new-episodes), [Share links](/docs/users/share-links).
+More: [Continue watching](/docs/users/continue-watching-and-new-episodes), [Share a link](/docs/users/share-links).
 
 ## Keys in the mpv window
 
@@ -121,70 +82,6 @@ or sub/dub, and `Ctrl+Shift+S` copies a share link at the current moment. mpv's 
 
 When the resume card appears, click it (or press Enter) to resume; right-click
 or Esc keeps playing from where it loaded.
-
-## Recovery commands
-
-Provider catalogs drift. Recovery is normal usage.
-
-| Action                  | Keys / command                                            | Effect                                                 |
-| ----------------------- | --------------------------------------------------------- | ------------------------------------------------------ |
-| Recover stream          | `r` in the recovery prompt or during playback, `/recover` | Refresh current provider intent                        |
-| Refresh stream (in mpv) | `Ctrl+R`                                                  | Re-resolve the same episode without leaving playback   |
-| Resume saved position   | `Alt+R`                                                   | Jump back to your last position after refresh          |
-| Fallback provider       | `Shift+F`, `/fallback`                                    | Next compatible provider                               |
-| Recompute               | `/recompute`                                              | Bypass stale cache for current episode                 |
-| Replay                  | `/replay`                                                 | Start current episode from beginning                   |
-| Source                  | `o`, `/source`                                            | Switch source / mirror                                 |
-| Quality                 | `k`, `/quality`                                           | Switch quality                                         |
-| Reset provider health   | `/reset-provider-health`                                  | Forget down-provider memory so auto-fallback can retry |
-| Clear cache             | `/clear-cache`                                            | Drop cached stream URLs                                |
-| Diagnostics             | `/diagnostics`                                            | Runtime panel with attempt timeline                    |
-| Export                  | `/export-diagnostics`                                     | Redacted support bundle                                |
-
-<Callout type="idea" title="Try recover before fallback">
-  Recover keeps the same provider and may reload mpv or re-resolve. Fallback switches providers and
-  may change quality or subtitles.
-</Callout>
-
-### Recovery mode
-
-Configure in `/settings` or `config.json`:
-
-- **guided** (default): explain failures; suggest recover then fallback
-- **fallback-first:** move to next provider sooner after classified failures
-- **manual:** you drive `/recover` and `/fallback`. Kunai may still try the
-  provider's other sources, but never moves to another provider on its own
-
-See [Customization](/docs/users/customization) and [Providers](/docs/users/providers).
-
-## Hardware decoding and sync recovery
-
-On desktop mpv, `mpvHwdec` controls hardware video decoding. The default
-`mpv-default` passes no `--hwdec` override, so mpv.conf and mpv's own defaults
-keep control. Choosing `auto` uses a small bounded probe, cached for seven
-days, as evidence that mpv can open a hardware decode path. A successful cache
-entry makes the next mpv process pass `--hwdec=auto-safe`; mpv then chooses the
-backend with the real video output at playback time. On a cache miss playback
-starts immediately with mpv's own behavior while the probe warms in the
-background for the next mpv process start. Discovery is OS-aware on Linux,
-macOS, and Windows; explicit mpv decoder names are also accepted. `auto-safe` and
-`auto-copy` use mpv's automatic modes directly, and `off` forces software
-decoding. If mpv is missing, the probe cannot run, or no GPU path proves
-usable, `auto` playback falls back to mpv's own default rather than failing.
-Settings → Playback, `config.json`, or `--mpv-hwdec` can change or disable the
-behavior. Changes apply when an mpv process starts; an already-running
-persistent mpv process keeps its launch-time mode.
-
-Supervised persistent playback also watches mpv's audio/video drift. Brief
-drift is left to mpv, but drift larger than about 0.3 seconds sustained across
-several samples can trigger one corrective seek at the current position. Its
-startup grace begins when mpv reports playback output or a playback restart, not
-when the process is spawned. It does not run while you pause or seek, while
-cache is stalled or the decoder is idle, during reconnects or Kunai-issued resume seeks,
-before video output starts, or for live streams. Corrections cool down for five
-seconds, repeated immediate drift gives up instead of seek-looping, and an
-episode is limited to two corrections. Set `mpvAvsyncRecovery` to `false` or use
-`--mpv-avsync-recovery off` to turn it off.
 
 ## Autoplay and auto-skip
 
@@ -215,7 +112,128 @@ AniSkip for split-cour anime: when the only MAL mapping is TMDB season-1, Kunai 
 
 Use `/source` or `/tracks` during playback for the grouped media panel.
 
-## mpv supervision
+## After the video ends
+
+When mpv exits:
+
+- **Near end:** `quitNearEndBehavior` controls whether autoplay may still advance
+- **Autoplay chain:** the next episode counts down. `n` starts it now, `q` stops here
+- **Recommendation rail:** optional compact suggestions after series completion
+- **History write:** position and watched state persist locally
+
+Queue recovery: if a previous session crashed with pending queue items, Kunai may show a recoverable queue notice. Restoring moves items into the current session without autoplaying them.
+
+## Playing in VLC
+
+`kunai --player vlc` plays in VLC instead of mpv, keeping your VLC interface,
+hotkeys and settings. With the default `--player auto`, Kunai also uses VLC when
+it is installed and mpv is not, so a first play works without installing
+anything. Kunai talks to VLC through a private control interface on
+`127.0.0.1` (its password is never on the command line), so VLC playback still
+gets:
+
+- resume from your last position, watch history, Continue Watching and
+  tracker sync;
+- completion and the next episode, startup-stall and "video isn't decoding"
+  recovery to another source;
+- auto-skip of intros, recaps and credits (the same toggles as mpv, and the
+  skip key for a segment you are in), by seeking past them;
+- autoplay in one window: the next episode opens in the VLC window you are
+  already watching instead of a new one;
+- provider streams that need special headers, through Kunai's local stream
+  gateway, and external subtitles;
+- downloaded episodes offline.
+
+Not yet in VLC: an on-screen "Skip intro" prompt (VLC skips without one),
+Kunai's in-player menu and share key, switching audio or subtitle tracks from
+Kunai's Tracks panel, and streams that need yt-dlp (YouTube). Use
+`--player mpv` for those. On Linux, install VLC's ffmpeg decoder too (`vlc-plugin-ffmpeg` on Arch);
+without it VLC plays the sound but no picture, which Kunai now reports instead
+of calling it playback.
+
+## Playing on Android
+
+Inside Termux, `--player auto|vlc|mpv` hands a qualified direct stream to the
+Android chooser, VLC, or mpv-android. Kunai returns to a dedicated “opened
+externally” state as soon as Android accepts the intent. That does **not** prove
+the media started or finished.
+
+Detached playback therefore has deliberately smaller behavior:
+
+- no automatic progress, completion, watched-state, or provider-health inference;
+- no autoplay, auto-skip, near-EOF prefetch, or in-terminal player controls;
+- a claimed queue item returns to pending instead of being marked played;
+- offline/local files, external subtitles, yt-dlp-dependent playback, and
+  streams requiring headers or cookies are rejected before launch.
+
+Use desktop mpv or VLC when you need full history/resume, subtitle attachment,
+recovery, or autoplay parity. iOS is not implemented.
+
+## HDR and 4K playback
+
+Kunai detects `HDR10` (`VIDEO-RANGE=PQ`), `HLG`, and Dolby Vision (`dvh1`/`dvhe`) streams from HLS master playlists and labels them in the Tracks picker (`2160p HDR10`, `2160p DV`). When a playlist mixes SDR and HDR rungs, the label shows the strongest range present; `mpv` still picks the rung it plays.
+
+Configure **HDR playback** in `/settings` (Playback) or override it for a single run with `--hdr`:
+
+| Mode             | Effect                                                                                                                                 |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `auto` (default) | Kunai adds no HDR options. `mpv` 0.41 or newer shows HDR on a screen that reports it and converts it for any other screen.             |
+| `passthrough`    | For HDR displays: `--vo=gpu-next --target-colorspace-hint=yes`. When you pick a source, prefers the HDR variant at equal quality.      |
+| `tone-map`       | Forces SDR output: an SDR target (`--target-prim=bt.709 --target-trc=bt.1886`) that overrides `mpv.conf`, tone-mapped with `bt.2446a`. |
+| `sdr-only`       | Same output as `tone-map`. When you pick a source, also prefers the SDR variant at equal quality; a higher-resolution HDR stream wins. |
+
+The explicit modes use `gpu-next` options (`mpv` 0.35 or newer, built with libplacebo). Kunai checks `mpv --vo=help` before the first launch that needs it and remembers a successful answer for the session. Without `gpu-next`, older `mpv` builds still start: `passthrough` sends only `--hdr-compute-peak=yes`, and the SDR modes send the SDR target and `--hdr-compute-peak=yes`, leaving tone-mapping to `mpv`'s default. During an autoplay chain the running `mpv` keeps the mode it started with; a change applies the next time `mpv` starts.
+
+When your `mpv` has no `gpu-next`, Kunai says so instead of degrading silently: `passthrough` shows that it is playing as SDR, and a Dolby Vision stream warns that colors may look wrong (Dolby Vision needs libplacebo; profile 5 shows purple and green without it). Detection covers Dolby Vision on HEVC, AV1 and AVC.
+
+```sh
+kunai --hdr passthrough -S "Dune"
+kunai --hdr tone-map -S "Dune"
+```
+
+## Offline playback
+
+Completed downloads play through the same mpv path with local file URLs:
+
+```sh
+kunai --offline
+/library
+```
+
+Offline playback writes history with the same shape as online. Opening the offline library never calls providers.
+
+More: [Download a film or episode](/docs/users/downloads-and-offline).
+
+## Hardware decoding and sound sync
+
+On desktop mpv, `mpvHwdec` controls hardware video decoding. The default
+`mpv-default` passes no `--hwdec` override, so mpv.conf and mpv's own defaults
+keep control. Choosing `auto` uses a small bounded probe, cached for seven
+days, as evidence that mpv can open a hardware decode path. A successful cache
+entry makes the next mpv process pass `--hwdec=auto-safe`; mpv then chooses the
+backend with the real video output at playback time. On a cache miss playback
+starts immediately with mpv's own behavior while the probe warms in the
+background for the next mpv process start. Discovery is OS-aware on Linux,
+macOS, and Windows; explicit mpv decoder names are also accepted. `auto-safe` and
+`auto-copy` use mpv's automatic modes directly, and `off` forces software
+decoding. If mpv is missing, the probe cannot run, or no GPU path proves
+usable, `auto` playback falls back to mpv's own default rather than failing.
+Settings → Playback, `config.json`, or `--mpv-hwdec` can change or disable the
+behavior. Changes apply when an mpv process starts; an already-running
+persistent mpv process keeps its launch-time mode.
+
+Supervised persistent playback also watches mpv's audio/video drift. Brief
+drift is left to mpv, but drift larger than about 0.3 seconds sustained across
+several samples can trigger one corrective seek at the current position. Its
+startup grace begins when mpv reports playback output or a playback restart, not
+when the process is spawned. It does not run while you pause or seek, while
+cache is stalled or the decoder is idle, during reconnects or Kunai-issued resume seeks,
+before video output starts, or for live streams. Corrections cool down for five
+seconds, repeated immediate drift gives up instead of seek-looping, and an
+episode is limited to two corrections. Set `mpvAvsyncRecovery` to `false` or use
+`--mpv-avsync-recovery off` to turn it off.
+
+## How Kunai watches over mpv
 
 Kunai monitors mpv through IPC and the Kunai bridge Lua script:
 
@@ -255,59 +273,4 @@ Debug mpv for one run:
 kunai --mpv-debug --mpv-log-file /tmp/kunai-mpv.log -S "Title"
 ```
 
-See [CLI Reference](/docs/users/cli-reference#mpv-and-diagnostics).
-
-## Post-playback behavior
-
-When mpv exits:
-
-- **Near end:** `quitNearEndBehavior` controls whether autoplay may still advance
-- **Autoplay chain:** the next episode counts down. `n` starts it now, `q` stops here
-- **Recommendation rail:** optional compact suggestions after series completion
-- **History write:** position and watched state persist locally
-
-Queue recovery: if a previous session crashed with pending queue items, Kunai may show a recoverable queue notice. Restoring moves items into the current session without autoplaying them.
-
-## When playback fails
-
-1. Open `/diagnostics`: read provider timeline and mpv/player section.
-2. Press `r` to try again.
-3. Press `p` to pick another source, or `Shift+F` if recover loops or failure class suggests provider exhaustion.
-4. Export evidence: `/export-diagnostics`.
-
-Symptom-specific steps: [Troubleshooting](/docs/users/troubleshooting).
-
-## HDR and 4K playback
-
-Kunai detects `HDR10` (`VIDEO-RANGE=PQ`), `HLG`, and Dolby Vision (`dvh1`/`dvhe`) streams from HLS master playlists and labels them in the Tracks picker (`2160p HDR10`, `2160p DV`). When a playlist mixes SDR and HDR rungs, the label shows the strongest range present; `mpv` still picks the rung it plays.
-
-Configure **HDR playback** in `/settings` (Playback) or override it for a single run with `--hdr`:
-
-| Mode             | Effect                                                                                                                                 |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `auto` (default) | Kunai adds no HDR options. `mpv` 0.41 or newer shows HDR on a screen that reports it and converts it for any other screen.             |
-| `passthrough`    | For HDR displays: `--vo=gpu-next --target-colorspace-hint=yes`. When you pick a source, prefers the HDR variant at equal quality.      |
-| `tone-map`       | Forces SDR output: an SDR target (`--target-prim=bt.709 --target-trc=bt.1886`) that overrides `mpv.conf`, tone-mapped with `bt.2446a`. |
-| `sdr-only`       | Same output as `tone-map`. When you pick a source, also prefers the SDR variant at equal quality; a higher-resolution HDR stream wins. |
-
-The explicit modes use `gpu-next` options (`mpv` 0.35 or newer, built with libplacebo). Kunai checks `mpv --vo=help` before the first launch that needs it and remembers a successful answer for the session. Without `gpu-next`, older `mpv` builds still start: `passthrough` sends only `--hdr-compute-peak=yes`, and the SDR modes send the SDR target and `--hdr-compute-peak=yes`, leaving tone-mapping to `mpv`'s default. During an autoplay chain the running `mpv` keeps the mode it started with; a change applies the next time `mpv` starts.
-
-When your `mpv` has no `gpu-next`, Kunai says so instead of degrading silently: `passthrough` shows that it is playing as SDR, and a Dolby Vision stream warns that colours may look wrong (Dolby Vision needs libplacebo; profile 5 shows purple and green without it). Detection covers Dolby Vision on HEVC, AV1 and AVC.
-
-```sh
-kunai --hdr passthrough -S "Dune"
-kunai --hdr tone-map -S "Dune"
-```
-
-## Offline playback
-
-Completed downloads play through the same mpv path with local file URLs:
-
-```sh
-kunai --offline
-/library
-```
-
-Offline playback writes history with the same shape as online. Opening the offline library never calls providers.
-
-More: [Downloads and offline](/docs/users/downloads-and-offline).
+See [Command reference](/docs/users/cli-reference#mpv-and-diagnostics).

@@ -19,9 +19,9 @@ export function ShortcutTable({ tier }: { readonly tier?: "core" | "surface" } =
         <table className="w-full border-collapse text-sm">
           <thead>
             <tr className="border-b text-left">
-              <th className="py-2 pr-4 font-medium">Context</th>
+              <th className="py-2 pr-4 font-medium">Where</th>
               <th className="py-2 pr-4 font-medium">Keys</th>
-              <th className="py-2 font-medium">Action</th>
+              <th className="py-2 font-medium">What it does</th>
             </tr>
           </thead>
           <tbody>
@@ -35,10 +35,8 @@ export function ShortcutTable({ tier }: { readonly tier?: "core" | "surface" } =
           </tbody>
         </table>
       </div>
-      <p className="text-fd-muted-foreground mt-2 text-xs tabular-nums">
-        {rows.length} stable shortcuts from the keybinding registry
-        {tier ? ` (${tier})` : ""}. Press <span className="font-mono">?</span> in the shell for the
-        full live help overlay.
+      <p className="text-fd-muted-foreground mt-3">
+        Press <kbd>?</kbd> in Kunai to see this list there.
       </p>
     </div>
   );
