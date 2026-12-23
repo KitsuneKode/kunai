@@ -153,7 +153,7 @@ If Kunai is part of your evenings, you can [sponsor it](https://kunai.kitsunekod
 
 <!-- sponsors:start -->
 
-No company sponsors Kunai yet. [Your logo could be here](https://kunai.kitsunekode.in/support).
+[See how your company can appear in this README](https://kunai.kitsunekode.in/support#tiers).
 
 <!-- sponsors:end -->
 

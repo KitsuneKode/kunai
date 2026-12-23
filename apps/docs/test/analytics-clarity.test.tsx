@@ -59,11 +59,9 @@ describe("scrollDeltaToReveal", () => {
 describe("toggle selected state", () => {
   const classes = toggleVariants({ variant: "outline", size: "sm" });
 
-  test("a pressed toggle is tinted and ringed with the accent, not a barely-there muted fill", () => {
-    expect(classes).toContain("aria-pressed:bg-[color-mix(in_oklab,var(--kunai-accent)_16%");
-    expect(classes).toContain(
-      "aria-pressed:shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--kunai-accent)",
-    );
+  test("a pressed toggle is filled with the text color, not a barely-there muted fill", () => {
+    expect(classes).toContain("aria-pressed:bg-foreground");
+    expect(classes).toContain("aria-pressed:text-background");
     expect(classes).not.toContain("aria-pressed:bg-muted");
   });
 

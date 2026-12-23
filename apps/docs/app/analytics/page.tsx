@@ -1,6 +1,7 @@
 import { NpmSection } from "@/components/analytics/npm-downloads";
 import { TrendSection } from "@/components/analytics/trend-section";
 import { BreakdownSection, TrustSection, UsagePanel } from "@/components/analytics/usage-panel";
+import { PageHead } from "@/components/layout/page-head";
 import { fetchDocsAnalyticsMetrics } from "@/lib/analytics-metrics";
 import { fetchNpmDownloads } from "@/lib/analytics-npm";
 import { fetchDocsAnalyticsSeries } from "@/lib/analytics-series";
@@ -39,22 +40,17 @@ export default async function AnalyticsPage() {
       breakpoint would flip a four-up row to two columns while the column
       itself never changed width.
     */
-    <main
-      id="content"
-      className="kunai-home @container/analytics relative mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-6 py-14 md:px-10"
-    >
-      <header className="border-border flex flex-col gap-4 border-b pb-8">
-        <h1 className="kunai-display-title max-w-none text-4xl md:text-5xl">Usage analytics</h1>
-        <p className="text-muted-foreground max-w-3xl text-base leading-7 text-pretty">
-          How many people use Kunai, counted only from those who said yes.
-        </p>
-      </header>
-
-      <UsagePanel metrics={metrics} series={series} nowMs={nowMs} />
-      <TrendSection series={series} />
-      <NpmSection series={npm} />
-      <BreakdownSection metrics={metrics} />
-      <TrustSection />
+    <main id="content">
+      <PageHead color="series" title="Usage counts">
+        <p className="lead">How many people use Kunai, counted only from those who said yes.</p>
+      </PageHead>
+      <div className="kunai-home band band__in @container/analytics flex flex-col gap-8">
+        <UsagePanel metrics={metrics} series={series} nowMs={nowMs} />
+        <TrendSection series={series} />
+        <NpmSection series={npm} />
+        <BreakdownSection metrics={metrics} />
+        <TrustSection />
+      </div>
     </main>
   );
 }

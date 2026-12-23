@@ -18,14 +18,14 @@ export function websiteJsonLd() {
     "@type": "WebSite",
     name: "Kunai",
     url: docsSiteUrl,
-    description: "Watch anime, films, series and YouTube from your terminal, in mpv.",
+    description: "Watch films, series, anime and YouTube from your terminal.",
   };
 }
 
 /**
  * The home page describes an installable application, not just a website.
  *
- * This tells a search engine the platforms, the price, the licence and where to
+ * This tells a search engine the platforms, the price, the license and where to
  * get it, which `WebSite` alone does not. It does not promise a rich result:
  * Google's software-app result also asks for a rating or review, and there are
  * deliberately none here because there are none to claim. Every field is a fact
@@ -48,7 +48,8 @@ export function softwareApplicationJsonLd(input: {
     applicationSubCategory: "Command Line Media Player",
     operatingSystem: "Linux, macOS, Windows",
     ...(input.version ? { softwareVersion: input.version } : null),
-    softwareRequirements: "mpv for desktop playback; yt-dlp for YouTube and downloads",
+    softwareRequirements:
+      "mpv or VLC for films, series and anime; mpv and yt-dlp for YouTube; yt-dlp for downloads",
     downloadUrl: "https://github.com/KitsuneKode/kunai/releases/latest",
     license: "https://github.com/KitsuneKode/kunai/blob/main/LICENSE",
     isAccessibleForFree: true,
@@ -112,28 +113,6 @@ export function pageBreadcrumbJsonLd(name: string, path: string) {
     { name: "Kunai", url: docsSiteUrl },
     { name, url: `${docsSiteUrl}${path}` },
   ]);
-}
-
-/**
- * The clip at the top of the home page. Google shows a video result only for a
- * page whose main subject is the video, so this describes, it does not promise.
- */
-export function videoObjectJsonLd(input: {
-  readonly name: string;
-  readonly description: string;
-  readonly recordedOn: string;
-  readonly seconds: number;
-}) {
-  return {
-    "@context": "https://schema.org",
-    "@type": "VideoObject",
-    name: input.name,
-    description: input.description,
-    thumbnailUrl: `${docsSiteUrl}/stage/recording.webp`,
-    contentUrl: `${docsSiteUrl}/stage/recording.mp4`,
-    uploadDate: input.recordedOn,
-    duration: `PT${Math.round(input.seconds)}S`,
-  };
 }
 
 export function faqPageJsonLd(

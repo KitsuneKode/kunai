@@ -1,26 +1,24 @@
-import { KunaiFox } from "@/components/brand/kunai-fox";
+import { Scene } from "@/components/layout/scene";
 import { SiteFrame } from "@/components/layout/site-frame";
-import { Scene } from "@/components/stage/scene";
-import { sceneSlots } from "@/lib/scene-slots";
 import Link from "next/link";
 
 export default function NotFound() {
   return (
     <SiteFrame>
-      <main className="stage" id="content">
-        <section className="stage-in stage-lost">
-          {sceneSlots.lost ? (
-            <Scene className="stage-lost__scene" art={sceneSlots.lost} first />
-          ) : (
-            <KunaiFox pose="oops" size={260} animated />
-          )}
-          <h1>Nothing at this address</h1>
-          <p>The page may have moved. Use the search above, or start again from home.</p>
-          <div>
-            <Link className="stage-button" href="/">
-              Kunai home
-            </Link>
-            <Link href="/docs">Read the docs</Link>
+      <main id="content">
+        <section className="view lost">
+          <Scene first art={{ wide: "/brand/kanna/scenes/not-found.webp" }} />
+          <div className="band__in">
+            <h1 className="big">Nothing plays here</h1>
+            <p className="lead">The page may have moved, or the address has a typo.</p>
+            <div className="actions">
+              <Link className="button button--main" href="/">
+                Go home
+              </Link>
+              <Link className="link" href="/docs">
+                Read the guides
+              </Link>
+            </div>
           </div>
         </section>
       </main>

@@ -61,16 +61,7 @@ function StatCard({
     <Card className="@container/card">
       <CardHeader>
         <CardDescription>{label}</CardDescription>
-        {/*
-          `font-sans` overrides the card heading face on purpose. `--font-heading`
-          is the display serif, and a serif numeral at tile size reads as
-          ornament rather than as a figure you can compare across four cards —
-          the same call the page's original hero figure documented. Tabular so
-          the four tiles keep their column widths when the counts change.
-        */}
-        <CardTitle className="font-sans text-2xl font-semibold tabular-nums @[250px]/card:text-3xl">
-          {value}
-        </CardTitle>
+        <CardTitle className="font-display text-6xl leading-none tabular-nums">{value}</CardTitle>
         {badge ? (
           <CardAction>
             <Badge variant="outline" className="tabular-nums">
@@ -87,7 +78,7 @@ function StatCard({
         />
       ) : null}
       <CardFooter className="mt-auto flex-col items-start gap-1.5 text-sm">
-        <div className="line-clamp-1 flex gap-2 font-medium">
+        <div className="line-clamp-1 flex gap-2 font-bold">
           {headline}
           {TrendIcon ? <TrendIcon className="size-4" stroke={1.5} /> : null}
         </div>
@@ -146,7 +137,7 @@ export function SectionCards({
   const newThatDay = latest?.day === metrics.day ? (latest.newInstalls ?? null) : null;
 
   return (
-    <div className="*:data-[slot=card]:from-primary/5 *:data-[slot=card]:to-card grid grid-cols-1 gap-4 *:data-[slot=card]:bg-gradient-to-t *:data-[slot=card]:shadow-xs @xl/analytics:grid-cols-2 @5xl/analytics:grid-cols-4">
+    <div className="grid grid-cols-1 gap-4 @xl/analytics:grid-cols-2 @5xl/analytics:grid-cols-4">
       <StatCard
         label="Lifetime installs"
         value={metrics.lifetimeInstalls.toLocaleString("en-US")}
@@ -175,7 +166,7 @@ export function SectionCards({
       />
       <StatCard
         label="Reporting window"
-        value={points.length > 0 ? `${points.length} days` : "—"}
+        value={points.length > 0 ? `${points.length} days` : "None yet"}
         headline={
           /*
             The tile summarizes the day-by-day card lower on the page; an
@@ -186,7 +177,7 @@ export function SectionCards({
               href="#day-by-day"
               className="-my-1 inline-block py-1 underline-offset-4 hover:underline"
             >
-              {`${series.from} → ${series.to}`}
+              {`${series.from} to ${series.to}`}
             </Link>
           ) : (
             "History not published yet"

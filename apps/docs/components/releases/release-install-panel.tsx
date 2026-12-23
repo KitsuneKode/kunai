@@ -1,52 +1,34 @@
 import { CopyButton } from "@/components/ui/copy-button";
-import { CANONICAL_INSTALL, CANONICAL_SETUP, NATIVE_INSTALL_PS1 } from "@/lib/install-commands";
+import { CANONICAL_INSTALL, NATIVE_INSTALL_PS1 } from "@/lib/install-commands";
 import type { ReleaseNotesArtifact } from "@/lib/release-notes";
 
-type ReleaseInstallPanelProps = {
-  readonly release?: ReleaseNotesArtifact | null;
-  readonly showCanonical?: boolean;
-};
-
-export function ReleaseInstallPanel({
-  release = null,
-  showCanonical = true,
-}: ReleaseInstallPanelProps) {
-  const showVersioned = release?.status === "published";
+/** How to get Kunai, and this exact version of it when it was published. */
+export function ReleaseInstallPanel({ release }: { readonly release: ReleaseNotesArtifact }) {
+  const commands = [
+    ["Linux and macOS", CANONICAL_INSTALL],
+    ["Windows PowerShell", NATIVE_INSTALL_PS1],
+    ...(release.status === "published"
+      ? [
+          ["This version, from npm", release.install.npm],
+          ["This version, without installing", release.install.bunx],
+        ]
+      : []),
+  ] as const;
 
   return (
-    <div className="border-fd-border bg-fd-background flex flex-col gap-3 rounded-md border p-4 text-sm">
-      {showCanonical ? (
-        <>
-          <p className="kunai-type-caption m-0">Install</p>
-          <p className="text-fd-muted-foreground m-0 text-xs">Linux and macOS</p>
-          <code className="kunai-code-row">
-            <span>{CANONICAL_INSTALL}</span>
-            <CopyButton text={CANONICAL_INSTALL} label="release-canonical-install" />
-          </code>
-          <p className="text-fd-muted-foreground m-0 text-xs">Windows (PowerShell)</p>
-          <code className="kunai-code-row">
-            <span>{NATIVE_INSTALL_PS1}</span>
-            <CopyButton text={NATIVE_INSTALL_PS1} label="release-windows-install" />
-          </code>
-          <code className="kunai-code-row">
-            <span>{CANONICAL_SETUP}</span>
-            <CopyButton text={CANONICAL_SETUP} label="release-setup" />
-          </code>
-        </>
-      ) : null}
-      {showVersioned && release ? (
-        <>
-          <p className="kunai-type-caption m-0 mt-2">This version from npm</p>
-          <code className="kunai-code-row">
-            <span>{release.install.bunx}</span>
-            <CopyButton text={release.install.bunx} label={`release-bunx-${release.tag}`} />
-          </code>
-          <code className="kunai-code-row">
-            <span>{release.install.npm}</span>
-            <CopyButton text={release.install.npm} label={`release-npm-${release.tag}`} />
-          </code>
-        </>
-      ) : null}
-    </div>
+    <section aria-labelledby="release-install">
+      <h2 id="release-install" className="sub">
+        Install
+      </h2>
+      <ul className="commands">
+        {commands.map(([label, command]) => (
+          <li key={label}>
+            <span>{label}</span>
+            <code>{command}</code>
+            <CopyButton text={command ?? ""} label={`release-${label}`} />
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

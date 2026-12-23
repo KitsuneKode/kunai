@@ -49,9 +49,7 @@ export function TrendSync({
         <Card id="day-by-day" className="@container/card scroll-mt-24">
           <CardHeader>
             <CardTitle>Day by day</CardTitle>
-            <CardDescription>
-              Every plotted value, as text — the chart’s accessible twin.
-            </CardDescription>
+            <CardDescription>Every value in the chart, as a table.</CardDescription>
           </CardHeader>
           <CardContent>
             <TrendTable points={series.points} hoveredDay={hoveredDay} />

@@ -1,3 +1,4 @@
+import { PageHead } from "@/components/layout/page-head";
 import {
   docsGithubDiscussionsUrl,
   docsGithubIssueTemplateUrl,
@@ -56,31 +57,35 @@ const ACTIONS = [
 
 export default function FeedbackPage() {
   return (
-    <main id="content" className="stage">
-      <section className="stage-in stage-section">
-        <div className="stage-head">
-          <h1>Tell us what happened</h1>
-          <p>
-            Reports live on GitHub. If you want to keep watching first,{" "}
-            <Link href={HELP_PATH}>get help</Link>.
+    <main id="content">
+      <PageHead color="youtube" print="transmitter" title="Tell us what happened">
+        <p className="lead">
+          Reports live on GitHub. If you want to keep watching first,{" "}
+          <Link className="link" href={HELP_PATH}>
+            get help
+          </Link>
+          .
+        </p>
+      </PageHead>
+      <section className="band">
+        <div className="band__in">
+          <ul className="rows">
+            {ACTIONS.map((action) => (
+              <li key={action.href}>
+                <h2>{action.title}</h2>
+                <p>{action.body}</p>
+                <a className="link" href={action.href} target="_blank" rel="noreferrer">
+                  {action.cta}
+                  <span className="sr-only"> (opens in a new tab)</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+          <p className="lead">
+            Reporting a problem? Run <code>/export-diagnostics</code> in Kunai first and attach the
+            file. It leaves out stream links. Read it before you share it.
           </p>
         </div>
-        <ul className="stage-ways">
-          {ACTIONS.map((action) => (
-            <li key={action.href}>
-              <h2>{action.title}</h2>
-              <p>{action.body}</p>
-              <a href={action.href} target="_blank" rel="noreferrer">
-                {action.cta}
-                <span className="sr-only"> (opens in a new tab)</span>
-              </a>
-            </li>
-          ))}
-        </ul>
-        <p className="stage-report">
-          Reporting a problem? Run <code>/export-diagnostics</code> in Kunai first and attach the
-          file. It leaves out stream links. Read it before you share it.
-        </p>
       </section>
     </main>
   );

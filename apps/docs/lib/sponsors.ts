@@ -14,7 +14,7 @@ export type Sponsor = {
   readonly tier: TierId;
   /** Where the name or logo links. Leave out for a sponsor who wants no link. */
   readonly url?: string;
-  /** A path under `public/`, such as `/sponsors/acme.svg`. Light on dark, wider than tall. */
+  /** A path under `public/`, such as `/sponsors/acme.svg`. Wider than tall, and readable on white and on black. */
   readonly logo?: string;
 };
 
@@ -25,8 +25,8 @@ export type Place = "home" | "support" | "readme";
 export type Tier = {
   readonly id: TierId;
   readonly title: string;
-  readonly for: string;
-  readonly gives: readonly string[];
+  readonly gives: string;
+  readonly suits: string;
   readonly shownOn: readonly Place[];
 };
 
@@ -37,23 +37,23 @@ export type Tier = {
 export const tiers: readonly Tier[] = [
   {
     id: "lantern",
-    title: "Lantern",
-    for: "For a person",
-    gives: ["Your name on this page, with a link if you want one"],
+    title: "Your name here",
+    gives: "Your name on this page, with a link if you want one.",
+    suits: "For someone who watches with Kunai and wants it to last.",
     shownOn: ["support"],
   },
   {
     id: "boat",
-    title: "Boat",
-    for: "For a company",
-    gives: ["Your logo on this page", "Your logo in the README on GitHub"],
+    title: "Your logo in the README",
+    gives: "Your logo in Kunai's README on GitHub, and on this page.",
+    suits: "For a company whose users read READMEs: developer tools, terminals, hosting.",
     shownOn: ["support", "readme"],
   },
   {
     id: "moon",
-    title: "Moon",
-    for: "For the company that leads",
-    gives: ["Your logo on the home page", "First in the README and on this page"],
+    title: "Your logo on the home page",
+    gives: "Your logo on the home page, in the README and on this page, ahead of the others.",
+    suits: "For a company that wants to be seen by everyone who comes to install Kunai.",
     shownOn: ["home", "support", "readme"],
   },
 ];
@@ -85,7 +85,7 @@ export function readmeSponsors(site: string, list: readonly Sponsor[] = sponsors
   const body =
     shown.length > 0
       ? `<p align="center">\n  ${shown.join("\n  ")}\n</p>`
-      : `No company sponsors Kunai yet. [Your logo could be here](${site}/support).`;
+      : `[See how your company can appear in this README](${site}/support#tiers).`;
   return `${README_START}\n\n${body}\n\n${README_END}`;
 }
 

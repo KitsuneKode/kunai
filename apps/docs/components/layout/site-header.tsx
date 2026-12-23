@@ -12,7 +12,7 @@ export const siteLinks = [
   { text: "Docs", href: "/docs" },
   { text: "Help", href: HELP_PATH },
   { text: "Releases", href: "/releases" },
-  { text: "Support Kunai", href: SUPPORT_PATH },
+  { text: "Sponsor", href: SUPPORT_PATH },
 ] as const;
 
 function Links() {
@@ -34,30 +34,32 @@ function Links() {
 
 export function SiteHeader() {
   return (
-    <header className="site-bar">
-      <a className="site-skip" href="#content">
-        Skip to the page
-      </a>
-      <div className="site-bar__in">
-        <Link href="/" className="site-bar__home">
+    <header className="bar">
+      <div className="bar__in">
+        <a className="skip" href="#content">
+          Skip to content
+        </a>
+        <Link href="/" className="bar__home" prefetch={false}>
           <NavTitle />
         </Link>
         <nav aria-label="Main">
-          <ul className="site-bar__links">
+          <ul>
             <Links />
           </ul>
         </nav>
         <SiteSearch />
-        <a className="site-bar__install" href="/#install">
+        <a className="bar__install" href="/#install">
           Install
         </a>
-        <button
-          type="button"
-          className="site-bar__menu"
-          popoverTarget="site-menu"
-          aria-label="Menu"
-        />
-        <nav id="site-menu" popover="auto" aria-label="Menu" className="site-menu">
+        <button type="button" className="bar__menu" popoverTarget="menu" aria-label="Menu" />
+        <nav id="menu" popover="auto" aria-label="Menu" className="menu">
+          <button
+            type="button"
+            className="menu__close"
+            popoverTarget="menu"
+            popoverTargetAction="hide"
+            aria-label="Close menu"
+          />
           <ul>
             <Links />
           </ul>

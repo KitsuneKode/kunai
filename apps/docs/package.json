@@ -4,7 +4,6 @@
   "description": "Fumadocs-powered documentation site for Kunai user and developer docs.",
   "type": "module",
   "scripts": {
-    "recording": "bun run scripts/build-recording.ts",
     "sponsors": "bun run scripts/sync-sponsors.ts",
     "generate": "bun ../../scripts/packaging/render-installers.ts public --website && bun run scripts/sync-code-metadata.ts && bun run scripts/sync-repo-content.ts && fumadocs-mdx",
     "verify:codegen": "bun run scripts/check-codegen-freshness.ts",

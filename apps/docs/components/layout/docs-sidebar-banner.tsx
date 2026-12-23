@@ -26,7 +26,7 @@ export function DocsSidebarBanner() {
           </Link>
           {revision && commitUrl ? (
             <>
-              {" · "}
+              {", built from "}
               <a
                 href={commitUrl}
                 className="text-fd-muted-foreground underline-offset-4 hover:underline"

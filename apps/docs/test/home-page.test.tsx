@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import HomePageShell from "../app/(home)/home-page-shell";
 import { codeMetadata } from "../lib/code-metadata";
-import { homeKinds, homeQuestions, raceSources } from "../lib/home-content";
+import { homeKinds, homeQuestions } from "../lib/home-content";
 import { NATIVE_INSTALL_PS1, NATIVE_INSTALL_SH } from "../lib/install-commands";
 
 const PUBLIC = path.resolve(import.meta.dir, "../public");
@@ -30,16 +30,21 @@ describe("home page", () => {
     expect(text).toContain("third-party");
   });
 
-  test("the race is between sources Kunai ships, and the count is the real one", () => {
-    const shipped = new Set(codeMetadata.providers.map((provider) => provider.displayName));
-    expect(raceSources()).toHaveLength(4);
-    for (const name of raceSources()) {
-      expect(shipped.has(name)).toBe(true);
-      expect(html).toContain(name);
-    }
-    // The page says "more than ten"; the roster has to keep that true.
-    expect(text).toContain("more than ten sources");
-    expect(codeMetadata.providerIds.length).toBeGreaterThan(10);
+  test("the lanterns are sources Kunai ships, in the order it asks them", () => {
+    const names = [...html.matchAll(/<button[^>]*data-light[^>]*>.*?<\/button>/gs)].map((lantern) =>
+      lantern[0].replace(/<[^>]+>/g, " "),
+    );
+    const order = codeMetadata.providerDefaults.series.order;
+    expect(names.length).toBeGreaterThan(3);
+    names.forEach((name, at) => {
+      const source = codeMetadata.providers.find((provider) => provider.id === order[at]);
+      expect(name).toContain(source!.displayName);
+    });
+  });
+
+  test("says the demo is a demo", () => {
+    expect(text).toContain("nothing streams in this demo");
+    expect(text).toContain("made up");
   });
 
   test("answers are in the served page and each links to more", () => {

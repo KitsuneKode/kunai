@@ -1,5 +1,6 @@
 import { DocsStatusBadge } from "@/components/docs/docs-status-badge";
 import { RelatedDocLinks } from "@/components/docs/related-doc-links";
+import { docColor } from "@/lib/doc-color";
 import { navGroupForHref } from "@/lib/doc-page-nav";
 import { docsEditUrl } from "@/lib/docs-github";
 import {
@@ -15,9 +16,7 @@ import { troubleshootingFaqEntries } from "@/lib/troubleshooting-faq";
 import { useMDXComponents } from "@/mdx-components";
 import {
   DocsBody,
-  DocsDescription,
   DocsPage,
-  DocsTitle,
   EditOnGitHub,
   PageLastUpdate,
   ViewOptionsPopover,
@@ -111,12 +110,16 @@ export default async function Page({ params }: PageProps) {
           style: "clerk",
         }}
       >
-        <div className="not-prose -mt-2 mb-2 flex justify-end">
-          <ViewOptionsPopover githubUrl={editUrl} />
+        <header className="guide-head" data-kind={docColor(page.url, navGroup ?? "overview")}>
+          <h1>{page.data.title}</h1>
+          <p>{page.data.description}</p>
+        </header>
+        <div className="not-prose flex items-center justify-between gap-4">
+          <DocsStatusBadge status={pageStatus} />
+          <div className="ml-auto">
+            <ViewOptionsPopover githubUrl={editUrl} markdownUrl={`${page.url}.md`} />
+          </div>
         </div>
-        <DocsTitle>{page.data.title}</DocsTitle>
-        <DocsDescription>{page.data.description}</DocsDescription>
-        <DocsStatusBadge status={pageStatus} />
         <DocsBody>
           <MDX components={components} />
         </DocsBody>

@@ -181,7 +181,7 @@ const CONTROLS = [
 function ControlsSection() {
   return (
     <section className="flex flex-col gap-4">
-      <h2 className="kunai-type-title text-xl">Control it in the CLI</h2>
+      <h2 className="kunai-type-title">Control it in the CLI</h2>
       <div className="grid gap-4 @2xl/analytics:grid-cols-3">
         {CONTROLS.map((row) => (
           <Card key={row.cmd} size="sm" className="@container/card">
@@ -297,9 +297,7 @@ export function UsagePanel({
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-muted-foreground m-0 text-xs">
-              Snapshot day <span className="font-mono tabular-nums">{metrics.day}</span>
-              {" · "}
-              updated{" "}
+              Counted for {metrics.day}, updated{" "}
               <LocalTime iso={metrics.updatedAt} utcLabel={formatUpdatedAt(metrics.updatedAt)} />
             </p>
             {/* A native disclosure: the changeover detail is reference material for
@@ -330,7 +328,7 @@ export function BreakdownSection({ metrics }: { readonly metrics: DocsAnalyticsM
   if (!metrics) return null;
   return (
     <section className="flex flex-col gap-4">
-      <h2 className="kunai-type-title text-xl">Breakdowns</h2>
+      <h2 className="kunai-type-title">Breakdowns</h2>
       <BreakdownCards metrics={metrics} />
     </section>
   );

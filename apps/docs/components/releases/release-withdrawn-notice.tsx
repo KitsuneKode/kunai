@@ -25,31 +25,22 @@ export function ReleaseWithdrawnNotice({ release }: ReleaseWithdrawnNoticeProps)
   const isLatest = latest?.tag === release.tag;
 
   return (
-    <aside
-      role="note"
-      aria-labelledby="withdrawn-heading"
-      className="border-fd-border bg-fd-muted/40 flex flex-col gap-3 rounded-md border border-dashed p-4 text-sm"
-    >
-      <p id="withdrawn-heading" className="kunai-type-caption m-0">
-        Withdrawn: do not install {release.tag}
-      </p>
-      <p className="text-fd-muted-foreground m-0 leading-6">
+    <aside role="note" aria-labelledby="withdrawn-heading" className="warn">
+      <h2 id="withdrawn-heading">Withdrawn: do not install {release.tag}</h2>
+      <p>
         This release was pulled after publication. It is kept here so links to it still explain
         themselves, but it is no longer a supported version.
       </p>
-      <ul className="text-fd-muted-foreground m-0 flex list-disc flex-col gap-1 pl-5 leading-6">
+      <ul>
         <li>
-          Already on {release.tag}? Run <code className="font-mono text-xs">kunai rollback</code> to
-          restore the previously installed version.
+          Already on {release.tag}? Run <code>kunai rollback</code> to restore the previously
+          installed version.
         </li>
         <li>
           {latest && !isLatest ? (
             <>
               Otherwise install{" "}
-              <Link
-                href={`/releases/${latest.tag}`}
-                className="text-fd-primary underline-offset-4 hover:underline"
-              >
+              <Link href={`/releases/${latest.tag}`} className="link">
                 {latest.tag}
               </Link>
               , the current release.
@@ -57,7 +48,7 @@ export function ReleaseWithdrawnNotice({ release }: ReleaseWithdrawnNoticeProps)
           ) : (
             <>
               Otherwise see{" "}
-              <Link href="/releases" className="text-fd-primary underline-offset-4 hover:underline">
+              <Link href="/releases" className="link">
                 all releases
               </Link>{" "}
               for the current version.

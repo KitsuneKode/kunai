@@ -10,20 +10,28 @@
 @source "../../../node_modules/fumadocs-ui/dist/**/*.js";
 
 @import "./styles/tokens.css";
-@import "./styles/typography.css";
-@import "./styles/surfaces.css";
 @import "./styles/docs-chrome.css";
-@import "./styles/site-bar.css";
+@import "./styles/site.css";
+@import "./styles/demo.css";
 @import "./styles/home.css";
-@import "./styles/stage.css";
+@import "./styles/pages.css";
 @import "./styles/sources.css";
 @import "./styles/fox.css";
-@import "./styles/footer.css";
 @import "./styles/charts.css";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-@custom-variant dark (&:is(.dark *));
+/* Both looks come from `light-dark()` tokens, so this is only for library classes. */
+@custom-variant dark {
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-look="light"]) *) {
+      @slot;
+    }
+  }
+  &:where([data-look="dark"] *) {
+    @slot;
+  }
+}
 
 html {
   -webkit-font-smoothing: antialiased;
@@ -32,15 +40,19 @@ html {
   scroll-behavior: smooth;
   /* Custom anchors (`#install`, release sections, TOC landings) must clear the
      sticky chrome; fumadocs headings carry scroll-m-28 but hand-rolled ids don't. */
-  scroll-padding-block-start: 6rem;
+  scroll-padding-block-start: calc(var(--bar) + 1.5rem);
+  scrollbar-color: var(--kunai-line-control) transparent;
   font-family: var(--font-sans), system-ui, sans-serif;
+}
+::selection {
+  background: var(--world);
+  color: var(--ink);
 }
 
 body {
   font-family: inherit;
   font-size: var(--kunai-text-body);
   line-height: var(--kunai-leading-body);
-  letter-spacing: -0.01em;
   background-color: var(--kunai-bg);
   color: var(--color-fd-foreground);
   padding-block-start: env(safe-area-inset-top, 0px);
@@ -49,15 +61,14 @@ body {
   padding-inline-end: env(safe-area-inset-right, 0px);
 }
 
-/* The display face is one very heavy weight, for h1 and h2. Smaller headings inherit the sans. */
+/* The display face is one very heavy cut, for h1 and h2. Smaller headings use the sans.
+   In the base layer, so a utility on the element can still choose another one. */
 @layer base {
-  /* In the base layer so a utility on the element (`font-sans` on a small h2) can
-     override it. Unlayered, this rule outranked every Tailwind utility, and a
-     12px footer heading marked `font-sans` was still rendering in Cormorant. */
   h1,
   h2,
   .font-display {
-    font-family: var(--font-display), var(--font-sans), sans-serif;
+    font-family: var(--font-display), sans-serif;
+    font-weight: var(--kunai-weight-display);
   }
 }
 
@@ -65,104 +76,6 @@ code,
 pre,
 .font-mono {
   font-family: var(--font-mono), ui-monospace, monospace;
-}
-
-/* Custom Scrollbar */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-::-webkit-scrollbar-thumb {
-  background: color-mix(in oklab, var(--kunai-accent) 12%, transparent);
-  border-radius: 4px;
-}
-@media (hover: hover) and (pointer: fine) {
-  ::-webkit-scrollbar-thumb:hover {
-    background: color-mix(in oklab, var(--kunai-accent) 24%, transparent);
-  }
-}
-
-.kunai-button {
-  display: inline-flex;
-  position: relative;
-  min-height: 2.75rem;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--kunai-line);
-  border-radius: 0.75rem;
-  background: var(--kunai-surface);
-  padding: 0.72rem 1.5rem;
-  color: var(--color-fd-foreground);
-  font-size: 0.875rem;
-  font-weight: 600;
-  text-decoration: none;
-  transition:
-    border-color 180ms var(--kunai-ease-out),
-    background 180ms var(--kunai-ease-out),
-    box-shadow 180ms var(--kunai-ease-out),
-    transform 180ms var(--kunai-ease-out);
-  cursor: pointer;
-  letter-spacing: 0.02em;
-  touch-action: manipulation;
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .kunai-button:hover {
-    border-color: var(--kunai-accent);
-    background: var(--kunai-surface-strong);
-    box-shadow: 0 4px 16px var(--kunai-accent-glow);
-  }
-}
-
-.kunai-button:active {
-  transform: scale(0.96);
-}
-
-/* Dark ink on rose, not white on it. White measured 3.6:1 at the light end of the
-   old gradient and 2.1:1 on hover; the ink passes at every point (5.5:1 on the
-   deep end, 9.1:1 on the accent), so the label is readable wherever the gradient is. */
-.kunai-button-primary {
-  border-color: var(--kunai-accent-deep);
-  background: linear-gradient(135deg in oklab, var(--kunai-accent), var(--kunai-accent-deep));
-  color: var(--kunai-bg);
-  box-shadow: 0 8px 24px color-mix(in oklab, var(--kunai-accent-deep) 24%, transparent);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .kunai-button-primary:hover {
-    border-color: var(--kunai-accent-soft);
-    background: linear-gradient(135deg in oklab, var(--kunai-accent-soft), var(--kunai-accent));
-    box-shadow: 0 12px 28px color-mix(in oklab, var(--kunai-accent) 30%, transparent);
-  }
-}
-
-/* The third level of the CTA hierarchy. A row of same-weight buttons asks the
-   visitor to choose; this one steps out of the running and reads as a link
-   while keeping the button's hit area and baseline. */
-.kunai-button-quiet {
-  border-color: transparent;
-  background: transparent;
-  padding-inline: 0.75rem;
-  color: var(--color-fd-muted-foreground);
-  box-shadow: none;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .kunai-button-quiet:hover {
-    border-color: transparent;
-    background: transparent;
-    box-shadow: none;
-    color: var(--color-fd-foreground);
-    text-decoration: underline;
-    text-decoration-color: color-mix(in oklab, var(--kunai-accent) 60%, transparent);
-    text-underline-offset: 0.3em;
-    text-decoration-thickness: 1px;
-  }
 }
 
 button,

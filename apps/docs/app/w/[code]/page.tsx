@@ -1,5 +1,5 @@
-import { stagePicture } from "@/components/stage/art";
-import { InstallBox } from "@/components/stage/install-box";
+import { InstallBox } from "@/components/home/install-box";
+import { PageHead } from "@/components/layout/page-head";
 import { buildPageMetadata } from "@/lib/page-metadata";
 import { positionFor, startFor, titleFor } from "@/lib/share-presentation";
 import {
@@ -43,66 +43,55 @@ function ValidShareLanding({ shared }: { readonly shared: ParsedKunaiShare }) {
   const poster = shared.presentation?.posterUrl;
 
   return (
-    <main id="content" className="stage">
-      <section className="stage-page stage-shared">
-        <ShareArt />
-        <div className="stage-in">
+    <main id="content">
+      <PageHead color="films" title={title}>
+        <p className="lead">
+          {positionFor(ref)}
+          {start ? `, ${start}` : ""}
+          {ref.anchor.by === "search" ? (
+            <>
+              <br />
+              Kunai will search for this title and open the first match.
+            </>
+          ) : null}
+        </p>
+        <div className="actions">
+          <a className="button button--ink" href={encodePlaybackTargetRef(ref, action)}>
+            {action === "download" ? "Download in Kunai" : "Open in Kunai"}
+          </a>
+        </div>
+      </PageHead>
+      <section className="band">
+        <div className="band__in shared">
           <div>
-            <h1>{title}</h1>
-            <p>
-              {positionFor(ref)}
-              {start ? `, ${start}` : ""}
-              {ref.anchor.by === "search" ? (
-                <>
-                  <br />
-                  Kunai will search for this title and open the first match.
-                </>
-              ) : null}
-            </p>
-            <a className="stage-button" href={encodePlaybackTargetRef(ref, action)}>
-              {action === "download" ? "Download in Kunai" : "Open in Kunai"}
-            </a>
-            <h2>No Kunai yet?</h2>
+            <h2 className="big big--2">No Kunai yet?</h2>
             <p>Install Kunai and copy this link. Then type /watch in Kunai.</p>
             <InstallBox />
-            <p className="stage-fine">
+            <p className="note">
               This page stores nothing. Anyone with the link can see the title.{" "}
               <Link href="/docs/users/share-links">How sharing works</Link>
             </p>
           </div>
-          {poster ? <img className="stage-shared__poster" src={poster} alt="" /> : null}
+          {poster ? <img className="shared__poster" src={poster} alt="" /> : null}
         </div>
       </section>
     </main>
   );
 }
 
-function ShareArt() {
-  return (
-    <div className="stage-page__art" aria-hidden="true">
-      <picture>
-        <source media="(max-width: 860px)" srcSet={stagePicture("lantern", "tall")} />
-        <img src={stagePicture("lantern", "wide")} alt="" fetchPriority="high" />
-      </picture>
-    </div>
-  );
-}
-
 function InvalidShareLanding() {
   return (
-    <main id="content" className="stage">
-      <section className="stage-page stage-shared">
-        <ShareArt />
-        <div className="stage-in">
-          <div>
-            <h1>This share link is incomplete</h1>
-            <p>Part of it was lost when it was copied. Ask for the whole link again.</p>
-            <Link className="stage-button" href="/">
-              Kunai home
-            </Link>
-          </div>
+    <main id="content">
+      <PageHead color="youtube" title="This share link is incomplete">
+        <p className="lead">
+          Part of it was lost when it was copied. Ask for the whole link again.
+        </p>
+        <div className="actions">
+          <Link className="button button--ink" href="/">
+            Kunai home
+          </Link>
         </div>
-      </section>
+      </PageHead>
     </main>
   );
 }

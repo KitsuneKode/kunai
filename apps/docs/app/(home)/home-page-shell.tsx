@@ -1,129 +1,155 @@
-import { stagePicture } from "@/components/stage/art";
-import { InstallBox } from "@/components/stage/install-box";
-import { PlayableTerminal } from "@/components/stage/live-terminal";
-import { Opening } from "@/components/stage/opening";
-import { Race } from "@/components/stage/race";
-import { Recording } from "@/components/stage/recording";
-import { Scene } from "@/components/stage/scene";
-import { SendLink } from "@/components/stage/send-link";
-import { ShareMoment } from "@/components/stage/share-moment";
-import { Sky } from "@/components/stage/sky";
+import { Hero } from "@/components/home/hero";
+import { InstallBox } from "@/components/home/install-box";
+import { KindButton } from "@/components/home/kind-button";
+import { SendLink } from "@/components/home/send-link";
+import { ShareMoment } from "@/components/home/share-moment";
+import { SourceLine } from "@/components/home/source-line";
+import { Scene } from "@/components/layout/scene";
 import { SponsorStrip } from "@/components/support/sponsor-strip";
-import {
-  homeEnd,
-  homeHero,
-  homeKinds,
-  homeOffline,
-  homeQuestions,
-  homeRace,
-  homeShare,
-  homeTrust,
-  homeTry,
-  raceSources,
-} from "@/lib/home-content";
-import { sceneSlots } from "@/lib/scene-slots";
+import { demoSources } from "@/lib/demo/sources";
+import { homeKinds, homeQuestions, homeTrust } from "@/lib/home-content";
 import Link from "next/link";
 
 /**
- * Section order is the argument: see it work and take it, what it plays, why
- * to trust it, try it, how it fits a day. Doubts are answered last, right above
- * the second chance to copy the command.
+ * Section order is the argument: use it and take it, what it plays, what it
+ * does when a site fails, two things worth having, why it is safe. Doubts are
+ * answered last, right above the second chance to copy the command.
  */
 export default function HomePageShell() {
+  const sources = demoSources();
   return (
-    <main className="stage" id="content">
-      <section className="stage-hero">
-        <Sky />
-        <div className="stage-in stage-lead">
-          <h1>{homeHero.title}</h1>
-          <p>{homeHero.description}</p>
-          <div className="stage-take">
-            <InstallBox id="install" />
-            <SendLink className="stage-send" />
-            <Opening />
-          </div>
-          <Recording />
-          <p className="stage-fine">
-            <span>{homeHero.fine}</span> <span>{homeHero.credit}</span>
+    <main id="content">
+      <Hero sources={sources}>
+        <div className="hero__lead">
+          <p>
+            Kunai finds a stream on a third-party site, opens it in your video player and remembers
+            where you stopped.
           </p>
+          <div className="hero__phone">
+            <SendLink />
+            <Link className="link" href="/docs/users/android" prefetch={false}>
+              Try the Android setup (experimental)
+            </Link>
+          </div>
+          <InstallBox id="install">
+            Free and open source, no account. You also need{" "}
+            <Link href="/docs/users/mpv-setup" prefetch={false}>
+              mpv or VLC
+            </Link>
+            .
+          </InstallBox>
         </div>
-      </section>
+      </Hero>
 
-      <section className="stage-kinds" aria-label="What you can watch">
+      <section className="kinds" aria-label="What you can watch">
         {homeKinds.map((kind) => (
-          <article key={kind.title}>
-            <img
-              src={stagePicture(kind.art, "card")}
-              alt=""
-              width={600}
-              height={900}
-              loading="lazy"
-              decoding="async"
-            />
+          <article key={kind.kind} data-kind={kind.kind}>
+            <div className="kinds__field">
+              <img
+                src={`/demo/print-${kind.kind}.avif`}
+                alt=""
+                width={800}
+                height={640}
+                loading="lazy"
+                decoding="async"
+              />
+            </div>
             <h2>{kind.title}</h2>
             <p>{kind.line}</p>
+            <KindButton kind={kind.kind}>Try it in the demo</KindButton>
           </article>
         ))}
       </section>
 
-      <Race sources={raceSources()}>
-        <div className="stage-head">
-          <h2 id="race">{homeRace.title}</h2>
-          <p>{homeRace.line}</p>
+      <section className="band sources" aria-labelledby="sources">
+        <div className="band__in">
+          <h2 id="sources" className="big big--2">
+            A site goes down. You keep watching.
+          </h2>
+          <p className="lead">
+            Kunai can check several sources at once. If a stream stops, press r to try again or
+            Shift+F for another source.
+          </p>
+          <SourceLine sources={sources.films.slice(0, 5)} />
+          <p className="note">
+            Real sources, pretend outage.{" "}
+            <Link href="/docs/users/provider-status" prefetch={false}>
+              See the latest check
+            </Link>
+          </p>
         </div>
-      </Race>
+      </section>
 
-      <section className="stage-in stage-trust" aria-label="Why trust it">
-        {homeTrust.map((reason) => (
-          <div key={reason.title}>
-            <h3>{reason.title}</h3>
-            <p>{reason.line}</p>
-            {reason.link.href.startsWith("/") && !reason.link.href.includes(".") ? (
-              <Link href={reason.link.href}>{reason.link.label}</Link>
-            ) : (
-              <a href={reason.link.href}>{reason.link.label}</a>
-            )}
+      <section className="band share" aria-labelledby="share">
+        <div className="band__in">
+          <div>
+            <h2 id="share" className="big big--2">
+              Send someone this exact second
+            </h2>
+            <p className="lead">
+              Press Ctrl+Shift+S in mpv to copy a link. Your friend opens it in Kunai, which finds a
+              stream on their computer.
+            </p>
           </div>
-        ))}
-      </section>
-
-      <section className="stage-in stage-section" aria-labelledby="try">
-        <div className="stage-head">
-          <h2 id="try">{homeTry.title}</h2>
-          <p>{homeTry.line}</p>
+          <div>
+            <ShareMoment />
+            <p className="note">Sintel by Blender Foundation, CC BY.</p>
+          </div>
         </div>
-        <PlayableTerminal />
-        <p className="stage-credit">{homeTry.note}</p>
       </section>
 
-      <section className="stage-in stage-section stage-split" aria-labelledby="share">
-        <div className="stage-head">
-          <h2 id="share">{homeShare.title}</h2>
-          <p>{homeShare.line}</p>
+      <section className="view" aria-labelledby="offline">
+        <Scene art={{ wide: "/demo/snow-wide.avif", tall: "/demo/snow-tall.webp" }} />
+        <div className="band__in">
+          <h2 id="offline" className="big big--2">
+            Save it for the train
+          </h2>
+          <p className="lead">
+            Type /download while a video plays. Later, with no connection, run this.
+          </p>
+          <code className="command">kunai --offline</code>
         </div>
-        <ShareMoment />
       </section>
 
-      <section className="stage-train" aria-labelledby="offline">
-        <Scene art={{ wide: stagePicture("snow", "wide"), tall: stagePicture("snow", "tall") }} />
-        <div className="stage-in">
-          <h2 id="offline">{homeOffline.title}</h2>
-          <p>{homeOffline.line}</p>
-          <code>kunai --offline</code>
+      <section className="band trust" aria-labelledby="trust">
+        <div className="band__in">
+          <h2 id="trust" className="big big--2">
+            Before you paste a command
+          </h2>
+          <ul>
+            {homeTrust.map((reason) => (
+              <li key={reason.title}>
+                <h3>{reason.title}</h3>
+                <p>{reason.line}</p>
+                <p className="actions">
+                  {reason.links.map((link) => (
+                    <a key={link.href} className="link" href={link.href}>
+                      {link.label}
+                    </a>
+                  ))}
+                </p>
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
 
       <SponsorStrip />
 
-      <section className="stage-questions" aria-labelledby="questions">
-        <div className="stage-in">
-          <h2 id="questions">Before you paste that command</h2>
+      <section className="band asked" aria-labelledby="questions">
+        <div className="band__in">
+          <h2 id="questions" className="big big--2">
+            Questions about Kunai
+          </h2>
           <div>
-            {homeQuestions.map((item, index) => (
-              <details key={item.question} name="questions" open={index === 0}>
+            {homeQuestions.map((item) => (
+              <details key={item.question} name="questions">
                 <summary>{item.question}</summary>
+                <p>{item.answer}</p>
                 <p>
-                  {item.answer} <Link href={item.link.href}>{item.link.label}</Link>
+                  <Link className="link" href={item.link.href} prefetch={false}>
+                    {item.link.label}
+                  </Link>
                 </p>
               </details>
             ))}
@@ -131,11 +157,24 @@ export default function HomePageShell() {
         </div>
       </section>
 
-      <section className="stage-end" aria-labelledby="end">
-        <Scene slot={sceneSlots.homeEnd} art={{ wide: stagePicture("orbit", "wide") }} />
-        <div className="stage-in">
-          <h2 id="end">{homeEnd.title}</h2>
-          <InstallBox />
+      <section className="view end" aria-labelledby="end">
+        <Scene
+          art={{
+            wide: "/brand/kanna/scenes/hero-wide.webp",
+            tall: "/brand/kanna/scenes/hero-tall.webp",
+          }}
+        />
+        <div className="band__in">
+          <h2 id="end" className="big">
+            Pick something to watch
+          </h2>
+          <InstallBox>
+            Already watching?{" "}
+            <Link href="/docs/users/continue-watching-and-new-episodes" prefetch={false}>
+              Pick up where you stopped
+            </Link>
+            .
+          </InstallBox>
         </div>
       </section>
     </main>

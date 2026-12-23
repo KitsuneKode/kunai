@@ -1,26 +1,75 @@
+/* Four colors, one for each kind of thing you can watch. The first three are the app's own, from
+   packages/design/src/tokens.ts; YouTube has none there, so this one belongs to the site. */
 :root {
-  /* The lantern sea at night. The accent and the status colours are the terminal's own, from
-     packages/design/src/tokens.ts; the surfaces belong to this site. */
-  --color-fd-background: #090a2a;
-  --color-fd-foreground: #fff1d6;
-  --color-fd-primary: #ff8fb0;
-  --color-fd-primary-foreground: #1c0713;
-  --color-fd-border: color-mix(in oklab, #4a4896 62%, transparent);
-  --color-fd-muted: #12133a;
-  --color-fd-muted-foreground: #c3c0dd;
-  --color-fd-accent: #24245a;
-  --color-fd-accent-foreground: #fff1d6;
-  --color-fd-popover: #14153f;
-  --color-fd-popover-foreground: #fff1d6;
-  --color-fd-card: #14153f;
-  --color-fd-card-foreground: #fff1d6;
-  --color-fd-secondary: #1c1d50;
-  --color-fd-secondary-foreground: #fff1d6;
-  --color-fd-ring: #ff8fb0;
-  --color-fd-overlay: rgba(4, 5, 24, 0.76);
+  --films: #ebc95c;
+  --series: #4ad0cf;
+  --anime: #d885f1;
+  --youtube: #ff7d66;
+  --ink: #170d14;
+  --paper: #fffdfa;
+  /* Kanna, and the one thing to press. Only ever on ink: on the four colors it disappears. */
+  --rose: #ff8fb0;
+
+  /* What the page is painted in right now. */
+  --world: var(--films);
+}
+[data-kind="films"] {
+  --world: var(--films);
+  --world-text: light-dark(#735400, #ebc95c);
+}
+[data-kind="series"] {
+  --world: var(--series);
+  --world-text: light-dark(#00656a, #4ad0cf);
+}
+[data-kind="anime"] {
+  --world: var(--anime);
+  --world-text: light-dark(#8a2aa8, #d885f1);
+}
+[data-kind="youtube"] {
+  --world: var(--youtube);
+  --world-text: light-dark(#ad3119, #ff7d66);
+}
+
+/* Follows the system, unless the visitor picked one with the switch in the footer. */
+:root {
+  color-scheme: light dark;
+}
+:root[data-look="light"] {
+  color-scheme: light;
+}
+:root[data-look="dark"] {
+  color-scheme: dark;
+}
+/* Terminals, players and code stay dark in both looks, like the things they are. */
+.night {
+  color-scheme: dark;
+}
+
+:root,
+.night {
+  --color-fd-background: light-dark(#fffdfa, #170d14);
+  --color-fd-foreground: light-dark(#170d14, #fbf4ee);
+  --color-fd-primary: light-dark(#a51e4d, #ff8fb0);
+  --color-fd-primary-foreground: light-dark(#fffdfa, #170d14);
+  --color-fd-border: light-dark(#e2d8d8, #3d2c37);
+  --color-fd-muted: light-dark(#f6efee, #211520);
+  --color-fd-muted-foreground: light-dark(#665660, #c6b5be);
+  --color-fd-accent: light-dark(#f0e7e7, #33232e);
+  --color-fd-accent-foreground: light-dark(#170d14, #fbf4ee);
+  --color-fd-popover: light-dark(#fffdfa, #211520);
+  --color-fd-popover-foreground: light-dark(#170d14, #fbf4ee);
+  --color-fd-card: light-dark(#f8f2f1, #211520);
+  --color-fd-card-foreground: light-dark(#170d14, #fbf4ee);
+  --color-fd-secondary: light-dark(#f0e7e7, #2c1d28);
+  --color-fd-secondary-foreground: light-dark(#170d14, #fbf4ee);
+  --color-fd-ring: light-dark(#170d14, #fbf4ee);
+  --color-fd-overlay: rgb(23 13 20 / 0.6);
   /* Border for controls (inputs, outlined buttons, toggles): 3:1 on every surface. */
-  --kunai-line-control: #7b79c9;
-  --fd-layout-width: 92rem;
+  --kunai-line-control: light-dark(#8a7681, #8f7a86);
+  --kunai-ok: light-dark(#0a6f4a, #54d6a0);
+  --kunai-warning: light-dark(#8f4a00, #f59a3c);
+  --kunai-danger: light-dark(#b3231f, #ff7a7a);
+  --kunai-info: light-dark(#1a5f9e, #7cc4ff);
 
   /* shadcn semantic aliases */
   --background: var(--color-fd-background);
@@ -42,61 +91,46 @@
 
   /* Kunai aliases */
   --kunai-bg: var(--color-fd-background);
+  --kunai-text: var(--color-fd-foreground);
   --kunai-surface: var(--color-fd-card);
   --kunai-surface-strong: var(--color-fd-secondary);
-  --kunai-surface-elevated: #24245a;
+  --kunai-surface-elevated: var(--color-fd-accent);
   --kunai-line: var(--color-fd-border);
   --kunai-accent: var(--color-fd-primary);
-  --kunai-accent-deep: #d85f86;
-  --kunai-accent-soft: #ffc6d8;
-  --kunai-accent-glow: rgba(255, 143, 176, 0.1);
-  --kunai-ok: #54d6a0;
-  --kunai-warning: #f59a3c;
-  --kunai-danger: #ff5d5d;
-  --kunai-info: #5fb6ff;
+}
 
-  /* Typography scale */
-  --kunai-text-display: clamp(2.35rem, 4.8vw, 3.75rem);
-  --kunai-text-title: clamp(1.65rem, 2.8vw, 2.35rem);
-  --kunai-text-lead: clamp(1rem, 1.4vw, 1.125rem);
-  --kunai-text-body: 1rem;
-  /* The smallest text anywhere on the site. Labels, meta and captions stop here:
-     below 12px the counters close up. If something will not fit at this size, shorten it. */
-  --kunai-text-caption: 0.75rem;
-  --kunai-text-code: 0.8125rem;
-  --kunai-leading-tight: 1.05;
-  --kunai-leading-body: 1.65;
-  --kunai-tracking-eyebrow: 0.16em;
+:root {
+  --fd-layout-width: 92rem;
 
-  /* Weight scale. Four names, and nothing else is written as a number.
-     - regular   body copy, code, table cells
-     - medium    UI that is acted on: nav, tabs, buttons, labels
-     - semibold  emphasis and active state; the sans has no 600, so this is its 700
-     - display   Dela Gothic One, which is drawn in a single very heavy weight */
+  /* Page rhythm: the gutter, the column and the space between sections. */
+  --gutter: clamp(1.25rem, 4vw, 4rem);
+  --page: min(100% - 2 * var(--gutter), 82rem);
+  --bar: 4.5rem;
+  --beat: clamp(4rem, 7.5vw, 7.5rem);
+  /* Every slanted edge on the site is this one cut. */
+  --cut: clamp(1.75rem, 5vw, 5.5rem);
+
+  --kunai-text-display: clamp(3.25rem, 8.1vw, 8.25rem);
+  --kunai-text-title: clamp(2.6rem, 5.4vw, 5.25rem);
+  --kunai-text-lead: clamp(1.125rem, 1.35vw, 1.375rem);
+  --kunai-text-body: 1.0625rem;
+  /* The smallest text anywhere on the site. */
+  --kunai-text-caption: 0.8125rem;
+  --kunai-text-code: 0.875rem;
+  --kunai-leading-tight: 0.9;
+  --kunai-leading-body: 1.6;
+
+  /* Weight scale. Four names, and nothing else is written as a number. */
   --kunai-weight-regular: 400;
-  --kunai-weight-medium: 500;
+  --kunai-weight-medium: 550;
   --kunai-weight-semibold: 700;
-  --kunai-weight-display: 400;
+  --kunai-weight-display: 900;
 
-  /* Surfaces — concentric radii (outer = inner + padding) */
-  --kunai-radius-shell: 1.25rem;
-  --kunai-radius-outer: 1rem;
-  --kunai-radius-inner: 0.625rem;
+  --kunai-radius-shell: 0.75rem;
+  --kunai-radius-outer: 0.5rem;
+  --kunai-radius-inner: 0.375rem;
   --kunai-radius-pill: 9999px;
-  --kunai-shell-pad: 0.375rem;
 
-  /* Shadows — tinted, no harsh black */
-  --kunai-shadow-sm:
-    inset 0 1px 0 color-mix(in oklab, white 6%, transparent),
-    0 2px 10px color-mix(in oklab, var(--kunai-bg) 40%, black);
-  --kunai-shadow-md:
-    inset 0 1px 0 color-mix(in oklab, white 5%, transparent),
-    0 10px 32px color-mix(in oklab, var(--kunai-bg) 35%, black),
-    0 28px 56px color-mix(in oklab, black 22%, transparent);
-  --kunai-shadow-diffuse: 0 24px 64px -20px color-mix(in oklab, var(--kunai-accent) 8%, transparent);
-  --kunai-card-shadow: var(--kunai-shadow-md);
-
-  /* Motion — Emil design-eng tokens */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
@@ -107,6 +141,12 @@
   --kunai-ease-drawer: var(--ease-drawer);
   --kunai-duration-fast: var(--dur-press);
   --kunai-duration-ui: var(--dur-pop);
+}
+
+@media (min-width: 120rem) {
+  :root {
+    --page: min(100% - 2 * var(--gutter), 104rem);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

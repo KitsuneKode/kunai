@@ -1,8 +1,8 @@
-import { ReleaseInstallPanel } from "@/components/releases/release-install-panel";
+import { PageHead } from "@/components/layout/page-head";
 import { ReleaseTimeline } from "@/components/releases/release-timeline";
 import { buildPageMetadata } from "@/lib/page-metadata";
 import { RELEASE_FEED_PATH } from "@/lib/release-feed";
-import { latestReleaseNotesArtifact, releaseNotesArtifacts } from "@/lib/release-notes";
+import { releaseNotesArtifacts } from "@/lib/release-notes";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -24,33 +24,25 @@ export const metadata: Metadata = {
 };
 
 export default function ReleaseNotesPage() {
-  const releases = releaseNotesArtifacts;
-  const latest = latestReleaseNotesArtifact();
-
   return (
-    <main
-      id="content"
-      className="kunai-home relative mx-auto flex w-full max-w-5xl flex-1 flex-col gap-10 px-6 py-14 md:px-10"
-    >
-      <header className="border-fd-border flex flex-col gap-4 border-b pb-8">
-        <h1 className="kunai-display-title max-w-none text-4xl md:text-5xl">Kunai releases</h1>
-        <p className="text-fd-muted-foreground max-w-3xl text-base leading-7">
-          What changed in each version. Run <code className="font-mono text-sm">kunai upgrade</code>{" "}
-          to get the newest one. Something got worse?{" "}
-          <Link href="/feedback" className="text-fd-primary underline underline-offset-4">
+    <main id="content">
+      <PageHead color="series" print="fireworks" title="Kunai releases">
+        <p className="lead">
+          What changed in each version. Run <code>kunai upgrade</code> to get the newest one.
+          Something got worse?{" "}
+          <Link href="/feedback" className="link">
             Tell us
           </Link>
           . To hear about new versions, follow the{" "}
-          <a href={RELEASE_FEED_PATH} className="text-fd-primary underline underline-offset-4">
+          <a href={RELEASE_FEED_PATH} className="link">
             release feed
           </a>
           .
         </p>
-      </header>
-
-      {latest ? <ReleaseInstallPanel release={latest} showCanonical /> : null}
-
-      <ReleaseTimeline releases={releases} />
+      </PageHead>
+      <div className="kunai-home band band__in">
+        <ReleaseTimeline releases={releaseNotesArtifacts} />
+      </div>
     </main>
   );
 }

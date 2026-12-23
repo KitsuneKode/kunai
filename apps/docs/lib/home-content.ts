@@ -1,148 +1,126 @@
-import { codeMetadata } from "./code-metadata";
+import type { Kind } from "./demo/titles";
 import { docsGithubRepoUrl } from "./docs-github";
-import { CANONICAL_INSTALL, NATIVE_INSTALL_PS1 } from "./install-commands";
 
 /**
- * Every word on the home page, in the order it is read.
+ * The words of the home page that repeat a shape: kinds, reasons, questions.
  *
  * The page sells one action, copying the install command, so a line earns its
- * place by helping someone decide that. Numbers and names come from code
- * metadata, never from memory.
+ * place by helping someone decide that.
  */
 
-/** Films and shows share one search mode; the page still names all four kinds. */
+/** Films and series share one search tab; the page still names all four kinds. */
 export const homeKinds = [
-  { title: "Anime", line: "Sub or dub, with openings skipped when timings exist.", art: "moth" },
-  { title: "Series", line: "Opens where you stopped, then lines up the next.", art: "bus" },
-  { title: "Films", line: "Choose the quality, audio and subtitles.", art: "salt" },
-  { title: "YouTube", line: "Videos, Shorts and playlists.", art: "bridge" },
-] as const;
-
-export const homeHero = {
-  title: "Type a title, watch it in mpv",
-  description:
-    "Watch anime, films, series and YouTube from your terminal. Kunai finds streams on third-party sites and checks them first.",
-  installCommands: { unix: CANONICAL_INSTALL, windows: NATIVE_INSTALL_PS1 },
-  fine: "Free, open source, no account. Plays in mpv or VLC.",
-  credit: "Recorded in Kitty, waits trimmed. Films by Blender Studio, CC BY.",
-} as const;
-
-/**
- * The opening, in the words the app uses for it. `art` is the painting each
- * answer turns to, and the title the drawn terminal then searches for.
- */
-export const homeOpening = {
-  button: "Watch the intro",
-  name: "Kunai",
-  line: "Type a title, watch it.",
-  start: "Start",
-  question: "What do you watch?",
-  answers: [
-    { label: "Series & films", art: "bus", command: 'kunai -S "Dune"' },
-    { label: "Anime", art: "moth", command: 'kunai -a -S "Frieren"' },
-    { label: "YouTube", art: "bridge", command: "kunai -y" },
-  ],
-  computer: { title: "Paste this in your terminal", next: "Then run" },
-  phone: {
-    title: "Kunai runs on a computer",
-    line: "Send yourself this page and open it there.",
-    android: "Set it up on Android (experimental)",
+  {
+    kind: "films",
+    title: "Films",
+    line: "Choose the quality, audio and subtitles the source offers.",
   },
-  tryHere: "Try it here first",
-} as const;
+  {
+    kind: "series",
+    title: "Series",
+    line: "Resume an episode, or start the next one from Home.",
+  },
+  {
+    kind: "anime",
+    title: "Anime",
+    line: "Subtitles or a dub, and openings skipped when the timing is known.",
+  },
+  {
+    kind: "youtube",
+    title: "YouTube",
+    line: "Videos, Shorts and playlists, played in mpv.",
+  },
+] as const satisfies readonly {
+  readonly kind: Kind;
+  readonly title: string;
+  readonly line: string;
+}[];
 
-export const homeSend = {
-  label: "Send it to your computer",
-  sent: "Link copied",
-} as const;
-
-/** Real source names, so the race on the page is between sources Kunai ships. */
-export function raceSources(count = 4): readonly string[] {
-  // The order Kunai tries films and series in, from the shipped defaults.
-  const names = new Map<string, string>(
-    codeMetadata.providers.map((provider) => [provider.id, provider.displayName]),
-  );
-  return codeMetadata.providerDefaults.series.order
-    .slice(0, count)
-    .map((id) => names.get(id) ?? id);
-}
-
-export const homeRace = {
-  title: "Kunai asks several sources at once",
-  line: "More than ten sources. If one is down or stalls, Kunai moves to the next.",
-} as const;
+type Proof = { readonly label: string; readonly href: string };
 
 /** Why it is safe to paste a command from a stranger, each with its proof. */
-export const homeTrust = [
+export const homeTrust: readonly {
+  readonly title: string;
+  readonly line: string;
+  readonly links: readonly Proof[];
+}[] = [
   {
-    title: "Open source",
-    line: "MIT licensed. Every line is public.",
-    link: { label: "Read the code", href: docsGithubRepoUrl() },
+    title: "Read the code",
+    line: "Kunai is free to use and change under the MIT license.",
+    links: [{ label: "View Kunai on GitHub", href: docsGithubRepoUrl() }],
   },
   {
-    title: "No account",
-    line: "History stays on your machine. Usage counting is off until you say yes.",
-    link: { label: "What it sends", href: "/privacy" },
+    title: "Your history stays with you",
+    line: "You can watch without an account. Kunai counts your install only if you say yes.",
+    links: [{ label: "See what Kunai sends", href: "/privacy" }],
   },
   {
-    title: "Checked download",
-    line: "The installer compares the file with its published checksum before it runs.",
-    link: { label: "Read the script", href: "/install.sh" },
+    title: "The download is checked",
+    line: "The installer compares it with the published checksum. If they differ, it stops.",
+    links: [
+      { label: "Linux and macOS script", href: "/install.sh" },
+      { label: "Windows script", href: "/install.ps1" },
+    ],
   },
-] as const;
-
-export const homeTry = {
-  title: "Try Kunai here",
-  line: "Type a title, or tap a screen below. There are twelve themes.",
-  note: "The titles in this preview are invented.",
-} as const;
-
-export const homeShare = {
-  title: "Send someone this exact moment",
-  line: "Press Ctrl+Shift+S in mpv to copy a link that opens at that second.",
-} as const;
-
-export const homeOffline = {
-  title: "Download now, watch on the train",
-  line: "Downloads run in the background and play with no connection.",
-} as const;
+];
 
 export type HomeQuestion = {
   readonly question: string;
   readonly answer: string;
-  readonly link: { readonly label: string; readonly href: string };
+  readonly link: Proof;
 };
 
+/** Each answer stands on its own, because search engines and assistants quote it alone. */
 export const homeQuestions: readonly HomeQuestion[] = [
   {
-    question: "What do I need?",
+    question: "What is Kunai, and is it free?",
     answer:
-      "Linux, macOS or Windows, and mpv or VLC. YouTube needs mpv and yt-dlp, and downloads need yt-dlp. Android is experimental.",
-    link: { label: "Set up your system", href: "/docs/users/platforms" },
+      "Kunai is a free, open-source terminal app for films, series, anime and YouTube. It finds a stream and opens it in a video player. Every feature is free, and you don’t need a Kunai account.",
+    link: { label: "See what Kunai can do", href: "/docs/users/what-you-can-do" },
   },
   {
-    question: "Where does the video come from?",
+    question: "What do I need to run Kunai?",
     answer:
-      "Sites Kunai does not run. It hosts nothing: it looks a title up, finds a stream and hands it to your player.",
-    link: { label: "What works and what does not", href: "/docs/users/supported-and-unsupported" },
+      "Kunai runs on Linux, macOS and Windows. Use mpv or VLC for films, series and anime. YouTube requires mpv and yt-dlp. Android support through Termux is experimental.",
+    link: { label: "Choose your system", href: "/docs/users/platforms" },
   },
   {
-    question: "How is it different from ani-cli?",
+    question: "Where does Kunai get videos?",
     answer:
-      "ani-cli is a small script for anime. Kunai also plays films, series and YouTube, and changes source when one fails.",
-    link: { label: "Compare them", href: "/docs/users/kunai-and-ani-cli" },
+      "Kunai finds streams on third-party sites. Your player connects to the site directly. Kunai neither hosts nor uploads videos. Titles, quality and subtitles depend on the source.",
+    link: { label: "Read about sources", href: "/docs/users/supported-and-unsupported#disclaimer" },
   },
   {
-    question: "What does it cost?",
-    answer: "Nothing. Every feature is free for everyone.",
-    link: { label: "Support Kunai", href: "/support" },
+    question: "How does Kunai compare with ani-cli?",
+    answer:
+      "Both apps let you search for anime in a terminal. Kunai also plays films, series and YouTube. It can try another source when a stream fails and keep downloaded episodes in a local library.",
+    link: { label: "Compare Kunai and ani-cli", href: "/docs/users/kunai-and-ani-cli" },
   },
   {
-    question: "How do I remove it?",
+    question: "How do I resume a film or series in Kunai?",
     answer:
-      "Run kunai uninstall. Add --purge to also delete settings, history and the default downloads folder.",
-    link: { label: "Install and update guide", href: "/docs/users/install-and-update" },
+      "Run kunai --continue to pick up where you stopped. To choose a different title, type /history inside Kunai, select the title and press Enter.",
+    link: {
+      label: "Continue watching",
+      href: "/docs/users/continue-watching-and-new-episodes",
+    },
+  },
+  {
+    question: "What can I do if a stream freezes?",
+    answer:
+      "In the Kunai terminal window, press r to retry the current source. If the picture still doesn’t move, press Shift+F to try another source. In the mpv window, use Ctrl+R to retry.",
+    link: { label: "Fix playback", href: "/docs/users/playback-and-recovery" },
+  },
+  {
+    question: "Can I watch offline with Kunai?",
+    answer:
+      "Kunai can save videos for offline playback with yt-dlp. Type /downloads in Kunai to check progress. Open /library to play completed downloads without a connection.",
+    link: { label: "Download a video", href: "/docs/users/downloads-and-offline" },
+  },
+  {
+    question: "How do I uninstall Kunai without losing my history?",
+    answer:
+      "Run kunai uninstall to remove Kunai and keep your history, settings and downloads. Avoid --purge if you want to keep them. It deletes your settings, history and default download folder.",
+    link: { label: "See removal options", href: "/docs/users/install-and-update" },
   },
 ];
-
-export const homeEnd = { title: "Install Kunai" } as const;

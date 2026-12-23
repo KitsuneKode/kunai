@@ -37,7 +37,7 @@ export function TrendSection({ series }: { readonly series: DocsAnalyticsSeries 
 
       <p className="text-muted-foreground m-0 text-xs leading-5 text-pretty">
         These counts are anonymous and best-effort. Anyone willing to fake pings can inflate them,
-        so read them as a pulse rather than a measurement — Kunai deliberately collects no IP or
+        so read them as a pulse rather than a measurement. Kunai deliberately collects no IP or
         identity that would let it prove otherwise.
       </p>
 

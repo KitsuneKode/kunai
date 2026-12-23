@@ -199,3 +199,12 @@ export function releaseOneLineSummary(release: ReleaseNotesArtifact): string {
   if (compact.length <= 180) return compact;
   return `${compact.slice(0, 177).trimEnd()}…`;
 }
+
+const DATE = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" });
+
+/** "June 1, 2026", or what the notes say when that is not a date. */
+export function releaseDate(release: ReleaseNotesArtifact): string {
+  if (!release.date) return "";
+  const date = new Date(release.date);
+  return Number.isNaN(date.getTime()) ? release.date : DATE.format(date);
+}

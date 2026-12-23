@@ -237,8 +237,8 @@ function ChartInstallsView({
 
   const spanLabel =
     range === "all"
-      ? `${from} → ${to}`
-      : `${visible[0]?.day ?? from} → ${visible.at(-1)?.day ?? to}`;
+      ? `${from} to ${to}`
+      : `${visible[0]?.day ?? from} to ${visible.at(-1)?.day ?? to}`;
 
   return (
     <Card className="@container/card">
@@ -256,9 +256,9 @@ function ChartInstallsView({
             {effectiveMetric === "day"
               ? "Installs active and first seen each day"
               : effectiveMetric === "platforms"
-                ? "Active installs by platform — parts of each day's total"
-                : "Installs ever observed, cumulative"}{" "}
-            · {spanLabel}
+                ? "Active installs by platform, as parts of each day's total"
+                : "Installs ever observed, cumulative"}
+            , {spanLabel}
           </span>
           <span className="@[540px]/card:hidden">{spanLabel}</span>
         </CardDescription>

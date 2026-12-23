@@ -96,19 +96,19 @@
    ease-out. It used to overshoot (scale 1.16 on a bounce curve, 320ms), which is fine for
    a one-off perk and tiring on something you pass over constantly. Hover is gated to
    devices that can hover; keyboard focus is not, because focus is not a stuck hover. */
-.kunai-nav-title .kunai-fox,
+.wordmark .kunai-fox,
 .kunai-sidebar-banner .kunai-fox {
   transition: transform 160ms var(--ease-out);
   transform-origin: 50% 88%;
 }
 
-a:focus-visible .kunai-nav-title .kunai-fox {
+a:focus-visible .wordmark .kunai-fox {
   transform: scale(1.06) rotate(-3deg);
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .kunai-nav-title:hover .kunai-fox,
-  a:hover .kunai-nav-title .kunai-fox,
+  .wordmark:hover .kunai-fox,
+  a:hover .wordmark .kunai-fox,
   .kunai-sidebar-banner:hover .kunai-fox {
     transform: scale(1.06) rotate(-3deg);
   }
@@ -151,14 +151,14 @@ a:focus-visible .kunai-nav-title .kunai-fox {
     animation: none;
   }
 
-  .kunai-nav-title .kunai-fox,
+  .wordmark .kunai-fox,
   .kunai-sidebar-banner .kunai-fox {
     transition: none;
   }
 
-  .kunai-nav-title:hover .kunai-fox,
-  a:hover .kunai-nav-title .kunai-fox,
-  a:focus-visible .kunai-nav-title .kunai-fox,
+  .wordmark:hover .kunai-fox,
+  a:hover .wordmark .kunai-fox,
+  a:focus-visible .wordmark .kunai-fox,
   .kunai-sidebar-banner:hover .kunai-fox {
     transform: none;
   }
@@ -236,7 +236,7 @@ a:focus-visible .kunai-nav-title .kunai-fox {
   width: calc(var(--kanna-size) * 0.64);
   height: 6px;
   border-radius: 50%;
-  background: rgb(2 3 16 / 0.5);
+  background: rgb(23 13 20 / 0.45);
   filter: blur(2px);
 }
 
@@ -278,7 +278,7 @@ a:focus-visible .kunai-nav-title .kunai-fox {
 
 .kanna__heart::before {
   content: "\2665";
-  color: var(--kunai-accent);
+  color: var(--rose);
   font-size: 15px;
   line-height: 1;
 }
@@ -309,7 +309,7 @@ a:focus-visible .kunai-nav-title .kunai-fox {
 .kunai-footer-kanna {
   position: absolute;
   inset-block-start: 0;
-  inset-inline-end: max(1.25rem, calc(50% - 38rem));
+  inset-inline-end: max(var(--gutter), calc(50% - 41rem));
   height: 0;
   pointer-events: none;
 }
@@ -326,31 +326,6 @@ a:focus-visible .kunai-nav-title .kunai-fox {
 
 .kunai-footer-kanna > span[data-pose="sleep"] {
   background-image: url("/brand/kanna/sleep.webp");
-}
-
-.kunai-kanna-button {
-  color: inherit;
-  font: inherit;
-  padding: 0.25rem 0.5rem;
-  border: 1px solid var(--kunai-line-control);
-  border-radius: 0.375rem;
-  background: transparent;
-  cursor: pointer;
-}
-
-.kunai-kanna-button:focus-visible {
-  outline: 2px solid var(--kunai-accent);
-  outline-offset: 3px;
-}
-
-.kunai-kanna-button:active {
-  background: var(--kunai-surface);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .kunai-kanna-button:hover {
-    color: var(--kunai-text);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

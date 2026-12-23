@@ -89,7 +89,7 @@ export function NpmDownloads({ series }: { readonly series: NpmDownloadSeries })
       <CardHeader>
         <CardTitle>npm downloads</CardTitle>
         <CardDescription>
-          Registry tarball fetches per UTC day · {series.from} → {series.to}
+          Downloads from npm per UTC day, {series.from} to {series.to}
         </CardDescription>
       </CardHeader>
       <CardContent className="px-2 sm:px-6">
@@ -218,7 +218,7 @@ export function NpmSection({ series }: { readonly series: NpmDownloadSeries | nu
 
   return (
     <section className="flex flex-col gap-4">
-      <h2 className="kunai-type-title text-xl">Install channels</h2>
+      <h2 className="kunai-type-title">Install channels</h2>
       <dl className="m-0 flex flex-wrap gap-x-10 gap-y-3">
         <Stat
           label={`Downloads, ${series.points.length} days`}
@@ -233,9 +233,8 @@ export function NpmSection({ series }: { readonly series: NpmDownloadSeries | nu
       </dl>
       <NpmDownloads series={series} />
       <p className="text-muted-foreground m-0 text-xs text-pretty">
-        npm counts every tarball fetch — reinstalls, upgrades, and CI included — and never sees
-        install.sh or GitHub-binary installs. A channel pulse, not an install count, and its days
-        are UTC.
+        npm counts every download, reinstalls, upgrades and CI included, and never sees install.sh
+        or GitHub-binary installs. A channel pulse, not an install count, and its days are UTC.
       </p>
     </section>
   );

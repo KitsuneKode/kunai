@@ -1,411 +1,255 @@
-/* Fumadocs chrome, in the colours and type of the rest of the site */
-
+/* The docs: Fumadocs' layout in the site's own type and colors. */
 #nd-docs-layout {
   background: var(--kunai-bg);
 }
-
-/* Desktop: restore Fumadocs column widths only above md */
 @media (min-width: 768px) {
   #nd-docs-layout {
     --fd-sidebar-width: 18rem;
     --fd-toc-width: 0px;
   }
 }
-
 /* The list of headings is a column only from here; below, it is a menu above the page. */
 @media (min-width: 1280px) {
   #nd-docs-layout {
     --fd-toc-width: 17rem;
   }
 }
-
-/* Mobile: never force desktop sidebar/TOC column math */
+/* On a phone the page is the only column. */
 @media (max-width: 767.98px) {
   #nd-docs-layout {
     --fd-sidebar-width: 0px;
     --fd-toc-width: 0px;
   }
-
-  #nd-docs-layout #nd-page,
-  #nd-docs-layout main,
-  #nd-docs-layout article {
+  #nd-docs-layout :is(#nd-page, main, article) {
     width: 100%;
-    max-width: 100%;
     min-width: 0;
-  }
-
-  #nd-docs-layout .prose,
-  #nd-docs-layout [data-toc-popover] {
     max-width: 100%;
   }
-}
-
-@media (hover: hover) and (pointer: fine) {
-  #nd-nav a[href="/"]:hover .kunai-nav-wordmark {
-    color: var(--color-fd-primary);
+  #nd-docs-layout :is(.prose, [data-toc-popover]) {
+    max-width: 100%;
   }
 }
 
 #nd-sidebar {
+  background: var(--kunai-bg);
   border-inline-end-color: var(--kunai-line);
 }
-
-#nd-toc {
-  border-inline-start: 1px solid var(--kunai-line);
-}
-
-#nd-toc [data-toc-title] {
-  font-size: 0.8125rem;
-  font-weight: var(--kunai-weight-semibold);
-  color: var(--color-fd-foreground);
-}
-
-#nd-toc a {
-  font-size: 0.8125rem;
-  color: var(--color-fd-muted-foreground);
-  transition: color var(--kunai-duration-ui) var(--kunai-ease-out);
-}
-
-#nd-toc a[data-active="true"] {
-  color: var(--kunai-accent);
-  font-weight: var(--kunai-weight-semibold);
-}
-
 #nd-sidebar a[data-active="true"] {
-  color: var(--kunai-accent);
-  background: color-mix(in oklab, var(--kunai-accent) 11%, transparent);
+  border-radius: var(--kunai-radius-inner);
+  background: var(--color-fd-foreground);
+  color: var(--kunai-bg);
+  font-weight: var(--kunai-weight-semibold);
+}
+#nd-toc [data-toc-title] {
+  color: var(--color-fd-foreground);
+  font-size: 0.9375rem;
+  font-weight: var(--kunai-weight-semibold);
+}
+#nd-toc a {
+  color: var(--color-fd-muted-foreground);
+  font-size: 0.9375rem;
+}
+#nd-toc a[data-active="true"] {
+  color: var(--color-fd-foreground);
   font-weight: var(--kunai-weight-semibold);
 }
 
-/* Page title hierarchy */
-#nd-docs-layout h1 {
-  font-family: var(--font-display), var(--font-sans), sans-serif;
-  /* Long single words, such as "Documentation", must fit a 320 px phone. */
-  font-size: min(var(--kunai-text-display), 9.6vw);
-  font-weight: var(--kunai-weight-display);
-  line-height: var(--kunai-leading-tight);
+/* The title of a guide, on the color of its part of the docs. */
+.guide-head {
+  --focus: var(--ink);
+  position: relative;
+  padding: clamp(1.25rem, 3vw, 2.25rem) clamp(1.25rem, 3vw, 2.25rem)
+    calc(var(--cut) * 0.6 + clamp(1rem, 2.5vw, 2rem));
+  border-radius: var(--kunai-radius-shell) var(--kunai-radius-shell) 0 0;
+  background: var(--world);
+  color: var(--ink);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--cut) * 0.6), 0 100%);
+}
+.guide-head h1 {
+  max-width: 16ch;
+  margin: 0;
+  font-size: clamp(2.75rem, 5.6vw, 5rem);
+  line-height: 0.92;
   letter-spacing: -0.01em;
   text-wrap: balance;
-  margin-bottom: 0.75rem;
 }
-
-#nd-docs-layout [data-docs-description],
-#nd-docs-layout .text-fd-muted-foreground.text-lg {
+.guide-head p {
+  max-width: 52ch;
+  margin: 1rem 0 0;
+  color: inherit;
   font-size: var(--kunai-text-lead);
-  line-height: var(--kunai-leading-body);
-  max-width: 62ch;
+  line-height: 1.45;
   text-wrap: pretty;
-  color: var(--color-fd-muted-foreground);
 }
 
-/* Hub index pages — slightly wider prose, standard 3-column Fumadocs grid */
-.kunai-docs-index .prose {
-  --fd-prose-width: 48rem;
-}
-
-.kunai-docs-hub-intro {
-  position: relative;
-  display: flex;
-  min-height: 17rem;
-  align-items: flex-end;
-  margin-block: 0 2.5rem;
-  padding: clamp(1.25rem, 3vw, 2rem);
-  border-radius: var(--kunai-radius-outer);
-  overflow: hidden;
-  isolation: isolate;
-}
-
-.kunai-docs-hub-intro img {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 90% 50%;
-}
-
-.kunai-docs-hub-intro p {
-  max-width: 15ch;
-  margin: 0;
-  color: #fff;
-  font-family: var(--font-display), var(--font-sans), sans-serif;
-  font-size: clamp(1.4rem, 2.6vw, 2rem);
-  line-height: 1.15;
-  text-wrap: balance;
-}
-
-.kunai-docs-doors {
+/* ── Hub pages ── */
+.doors {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.75rem;
-  margin-block: 1.5rem 3rem;
+  margin-block: 0.5rem 3rem;
 }
-
-.kunai-docs-doors a {
-  position: relative;
-  display: grid;
+.doors a {
+  --focus: var(--color-fd-foreground);
+  display: flex;
   min-height: 15rem;
-  align-content: end;
-  gap: 0.25rem;
-  padding: 1.1rem;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.25rem;
   border-radius: var(--kunai-radius-outer);
-  overflow: hidden;
-  isolation: isolate;
-  color: #fff;
+  background: var(--world);
+  color: var(--ink);
 }
-
-.kunai-docs-doors img {
-  position: absolute;
-  inset: 0;
-  z-index: -2;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 50% 12%;
-  transition: transform 700ms var(--ease-out);
+.doors strong {
+  font:
+    900 clamp(2rem, 3vw, 2.75rem) / 0.95 var(--font-display),
+    sans-serif;
 }
-
-.kunai-docs-doors a::after {
-  content: "";
-  position: absolute;
-  inset: 30% 0 0;
-  z-index: -1;
-  background: linear-gradient(#090a2a00, #090a2af2 80%);
+.guides {
+  margin-block: 3rem;
 }
-
-.kunai-docs-doors strong {
-  font-family: var(--font-display), var(--font-sans), sans-serif;
-  font-size: 1.25rem;
-  font-weight: 400;
-  line-height: 1.15;
+.guides h2 {
+  margin: 0;
+  font-size: 2.5rem;
+  line-height: 1;
 }
-
-.kunai-docs-doors span {
-  color: #e6e0f0;
-  font-size: 0.9375rem;
-  line-height: 1.4;
-}
-
-.kunai-docs-links {
+.guides ul {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.25rem 1.5rem;
-  margin: 0 0 1rem -0.75rem;
+  column-gap: 2rem;
+  margin: 1rem 0 0;
   padding: 0;
   list-style: none;
 }
-
-.kunai-docs-links a {
+.guides a {
   display: block;
-  padding: 0.7rem 0.75rem;
-  border-radius: 0.6rem;
-  color: var(--color-fd-foreground);
-  transition: background-color 160ms ease;
+  height: 100%;
+  padding-block: 0.9rem;
+  border-top: 1px solid var(--kunai-line);
 }
-
-.kunai-docs-links strong {
+.guides strong {
   display: block;
   font-weight: var(--kunai-weight-semibold);
 }
-
-.kunai-docs-links span {
+.guides span {
   color: var(--color-fd-muted-foreground);
-  font-size: 0.9375rem;
 }
-
-@media (hover: hover) and (pointer: fine) {
-  .kunai-docs-links a:hover {
-    background: var(--color-fd-card);
-  }
-
-  .kunai-docs-links a:hover strong {
-    color: var(--kunai-accent);
-  }
-
-  .kunai-docs-doors a:hover img {
-    transform: scale(1.05);
+@media (hover: hover) {
+  .guides a:hover strong,
+  .doors a:hover strong {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.2em;
   }
 }
-
 @media (max-width: 640px) {
-  .kunai-docs-doors,
-  .kunai-docs-links {
+  .doors,
+  .guides ul {
     grid-template-columns: minmax(0, 1fr);
   }
-
-  .kunai-docs-doors a {
-    min-height: 10rem;
+  .doors a {
+    min-height: 9rem;
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .kunai-docs-doors img {
-    transition: none;
-  }
-}
-
-/* Prose refinement */
+/* ── Reading ── */
 #nd-docs-layout .prose {
-  --tw-prose-body: var(--color-fd-muted-foreground);
+  --tw-prose-body: var(--color-fd-foreground);
   --tw-prose-headings: var(--color-fd-foreground);
-  --tw-prose-links: var(--kunai-accent);
+  --tw-prose-links: var(--color-fd-foreground);
   --tw-prose-code: var(--color-fd-foreground);
+  --tw-prose-bullets: var(--color-fd-muted-foreground);
   font-size: var(--kunai-text-body);
   line-height: var(--kunai-leading-body);
 }
-
+#nd-docs-layout .prose > :is(p, ul, ol) {
+  max-width: 70ch;
+}
+#nd-docs-layout .prose :where(a):not(:where([class~="not-prose"], [class~="not-prose"] *)) {
+  font-weight: var(--kunai-weight-medium);
+  text-decoration-color: color-mix(in oklab, currentcolor 45%, transparent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.22em;
+}
 #nd-docs-layout .prose :where(h2):not(:where([class~="not-prose"], [class~="not-prose"] *)) {
-  font-family: var(--font-display), var(--font-sans), sans-serif;
-  font-size: var(--kunai-text-title);
-  font-weight: var(--kunai-weight-regular);
-  letter-spacing: -0.02em;
-  margin-top: 2.5rem;
+  margin-top: 3.25rem;
+  font-family: var(--font-display), sans-serif;
+  font-size: clamp(2rem, 3.4vw, 2.75rem);
+  font-weight: var(--kunai-weight-display);
+  line-height: 1;
   text-wrap: balance;
 }
-
 #nd-docs-layout .prose :where(h3, h4):not(:where([class~="not-prose"], [class~="not-prose"] *)) {
-  /* Sans: the display face is too heavy at 18px. */
-  font-family: var(--font-sans), system-ui, sans-serif;
   font-weight: var(--kunai-weight-semibold);
-  letter-spacing: -0.01em;
   text-wrap: balance;
 }
-
-#nd-docs-layout .prose :where(code):not(:where([class~="not-prose"], [class~="not-prose"] *)) {
-  border: 1px solid var(--kunai-line);
-  background: color-mix(in oklab, var(--kunai-surface) 82%, transparent);
-  border-radius: 0.4rem;
-  padding-inline: 0.4rem;
-  font-size: 0.86em;
-  font-family: var(--font-mono), ui-monospace, monospace;
-}
-
-#nd-docs-layout pre {
-  border: 1px solid var(--kunai-line);
-  background: color-mix(in oklab, var(--kunai-bg) 96%, transparent);
-  box-shadow: var(--kunai-shadow-sm);
-  border-radius: var(--kunai-radius-inner);
-  margin-block: 0.85rem;
-  padding: 0.85rem 1rem;
-  min-height: 0;
-  line-height: 1.45;
-}
-
-/* Fumadocs code figure — keep one-line fences compact */
-#nd-docs-layout .fd-codeblock,
-#nd-docs-layout figure.shiki,
-#nd-docs-layout figure:has(> pre),
-#nd-docs-layout [data-rehype-pretty-code-figure] {
-  margin-block: 0.85rem;
-  min-height: 0;
-}
-
-/* Inside a code figure the figure owns the frame. `pre` sits two wrappers deep
-   (copy bar + scroll region), so the old `figure:has(> pre) > pre` reset matched
-   nothing and the generic `pre` rule above painted a second bezel inside the
-   frame — the "box inside a box" gap around every fenced block. */
-#nd-docs-layout .fd-codeblock pre,
-#nd-docs-layout figure.shiki pre,
-#nd-docs-layout figure:has(> pre) > pre,
-#nd-docs-layout [data-rehype-pretty-code-figure] pre {
+#nd-docs-layout
+  .prose
+  :where(code):not(:where([class~="not-prose"], [class~="not-prose"] *, pre *)) {
+  padding: 0.12em 0.4em;
   border: 0;
-  background: transparent;
+  border-radius: 0.25rem;
+  background: var(--color-fd-secondary);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.9em;
+}
+
+/* Code is always on ink, in both looks, like the terminal it goes into. */
+#nd-docs-layout figure.shiki,
+#nd-docs-layout pre {
+  color-scheme: dark;
+}
+#nd-docs-layout figure.shiki {
+  --color-fd-card: #170d14;
+  --color-fd-secondary: #170d14;
+  --color-fd-foreground: #fbf4ee;
+  --color-fd-muted-foreground: #c6b5be;
+  margin-block: 1.25rem;
+  border: 0;
+  outline: 1px solid var(--kunai-line);
+  border-radius: var(--kunai-radius-outer);
+  background: #170d14;
   box-shadow: none;
-  border-radius: 0;
+  color: #fbf4ee;
+}
+#nd-docs-layout figure.shiki pre {
   margin: 0;
-  padding: 0;
-  min-height: 0;
+  background: transparent;
+  font-size: 0.9375rem;
 }
-
-#nd-docs-layout .fd-codeblock [data-line],
-#nd-docs-layout [data-rehype-pretty-code-figure] [data-line] {
-  min-height: 0;
-  padding-block: 0.05rem;
+#nd-docs-layout figure.shiki pre span {
+  color: var(--shiki-dark, inherit);
 }
-
-/* Fumadocs Callout — liquid glass edge */
-#nd-docs-layout [data-callout] {
-  border-radius: var(--kunai-radius-inner);
-  border: 1px solid var(--kunai-line);
-  box-shadow: inset 0 1px 0 color-mix(in oklab, white 4%, transparent);
-}
-
-/* Steps */
-#nd-docs-layout [data-step] {
-  border-color: var(--kunai-line);
-}
-
-/* Tables */
-#nd-docs-layout .prose :where(table),
-#nd-docs-layout table {
-  width: 100%;
-  border-collapse: separate;
-  border-spacing: 0;
-  margin-block: 1.75rem;
-  border: 1px solid var(--kunai-line);
-  border-radius: var(--kunai-radius-inner);
-  background: color-mix(in oklab, var(--kunai-surface) 50%, transparent);
-  box-shadow: var(--kunai-shadow-sm);
-}
-
-/* The highlighter's comment colour is #6a737d, 3.7:1 on the code surface. Comments are
-   content here (the install notes live in them), so they take the muted token (6.2:1)
-   instead. The selector matches the inline custom properties the highlighter writes, so
-   it follows the theme: if the theme ever changes its comment colour this stops matching,
-   so recheck the rendered contrast then (`test/palette.test.ts` pins the numbers).
-
-   It matches on the colour alone, not on `--shiki-dark: #6A737D`. The server writes the
-   attribute without the space after the colon (`--shiki-dark:#6A737D`) while the
-   browser's CSSOM serialises it with one, so a selector spelled either way silently
-   matched nothing on the other. The `i` flag covers the hex's case for the same reason. */
+/* The highlighter's comment color is #6a737d, too dim to read on ink, and comments hold the
+   install notes. The selector matches the custom properties the highlighter writes. It matches
+   on the color alone, because the server writes the attribute without the space the browser
+   puts after the colon; the `i` flag covers the case of the hex. */
 #nd-docs-layout pre span[style*="#6A737D" i] {
   --shiki-dark: var(--color-fd-muted-foreground) !important;
   --shiki-light: var(--color-fd-muted-foreground) !important;
 }
 
+#nd-docs-layout :is(.prose :where(table), table) {
+  width: 100%;
+  margin-block: 1.75rem;
+  border: 0;
+  border-collapse: collapse;
+  background: none;
+}
 #nd-docs-layout th {
-  background: color-mix(in oklab, var(--kunai-surface-strong) 85%, transparent);
-  color: var(--color-fd-foreground);
-  font-family: var(--font-sans), system-ui, sans-serif;
-  font-weight: var(--kunai-weight-semibold);
-  font-size: 0.875rem;
-  padding: 0.9rem 1.1rem;
-  border-bottom: 1px solid var(--kunai-line);
+  padding: 0.75rem 1.25rem 0.75rem 0;
+  border-bottom: 2px solid var(--color-fd-foreground);
+  background: none;
   text-align: left;
 }
-
 #nd-docs-layout td {
-  padding: 0.9rem 1.1rem;
+  padding: 0.85rem 1.25rem 0.85rem 0;
   border-bottom: 1px solid var(--kunai-line);
-  font-size: 0.875rem;
-  color: var(--color-fd-muted-foreground);
+  font-size: 1rem;
 }
-
-#nd-docs-layout tr:last-child td {
-  border-bottom: none;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  #nd-docs-layout tr:hover td {
-    color: var(--color-fd-foreground);
-    background: color-mix(in oklab, var(--kunai-surface-elevated) 55%, transparent);
-  }
-}
-
-/* Mobile table scroll — keep wide reference tables usable */
 @media (max-width: 767.98px) {
-  #nd-docs-layout .prose :where(.table-wrapper),
-  #nd-docs-layout .kunai-table-scroll {
-    display: block;
-    width: 100%;
-    max-width: 100%;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  #nd-docs-layout .prose :where(table),
-  #nd-docs-layout table {
+  #nd-docs-layout :is(.prose :where(table), table) {
     display: block;
     width: max-content;
     min-width: 100%;

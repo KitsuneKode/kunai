@@ -7,9 +7,9 @@ export function DocSectionCards({ group }: { readonly group: DocHubGroupId }) {
   if (!section) return null;
 
   return (
-    <section className="not-prose my-8">
-      <h2 className="kunai-type-title m-0 mb-3">{section.title}</h2>
-      <ul className="kunai-docs-links">
+    <section className="guides not-prose">
+      <h2>{section.title}</h2>
+      <ul>
         {section.items.map((item) => (
           <li key={item.href}>
             <Link href={item.href}>
