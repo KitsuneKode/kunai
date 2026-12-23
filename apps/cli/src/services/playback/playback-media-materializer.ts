@@ -27,12 +27,10 @@ export async function materializePlaybackMediaForPlayback(
     return { ...deferred, kind: "dash-mpd" };
   }
 
-  const hls = await materializeHlsManifestForPlayback(
-    deferred.stream,
-    onHlsSkipped,
-    callerSignal,
-    preference,
-  );
+  const hls = await materializeHlsManifestForPlayback(deferred.stream, onHlsSkipped, callerSignal, {
+    ...preference,
+    quality: stream.qualityLimit ?? preference?.quality,
+  });
   if (hls) {
     return { ...hls, kind: "hls-manifest" };
   }
