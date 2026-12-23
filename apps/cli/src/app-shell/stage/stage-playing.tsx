@@ -118,8 +118,8 @@ export function StagePlaying({
 }) {
   const covered = useShellCommandModeOpen();
   const roomy = rows >= 22;
-  // The title is above the picture and the timeline below it.
-  const { textWidth: beside, ...picture } = stageArtBeside(art, width, rows - (roomy ? 9 : 6));
+  // The title and its line are above the picture, the timeline is below it.
+  const { textWidth: beside, ...picture } = stageArtBeside(art, width, rows - (roomy ? 9 : 7));
   const textWidth = Math.min(beside, 84);
   const next = state.upNextLabel?.trim() ? splitEpisodeLabel(state.upNextLabel) : undefined;
   const part = canSkip ? skippablePart(state.skipTiming, state.currentPosition) : null;

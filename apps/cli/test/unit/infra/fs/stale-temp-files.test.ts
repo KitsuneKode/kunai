@@ -36,8 +36,8 @@ test("removes what an earlier run left and nothing else", async () => {
     await age(join(pictures, name), hours);
   }
   for (const [name, hours] of [
-    ["kunai-subtitles-a1B2c3", 72],
-    ["kunai-hls-a1B2c3", 5],
+    ["kunai-subtitles-a1B2c3", 24 * 15],
+    ["kunai-hls-a1B2c3", 24 * 5],
     ["my-notes", 500],
   ] as const) {
     await mkdir(join(playback, name));

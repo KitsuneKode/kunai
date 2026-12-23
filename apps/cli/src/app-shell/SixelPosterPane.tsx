@@ -3,6 +3,7 @@ import type { DOMElement } from "ink";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import type { PosterResult } from "./poster-types";
+import { useRootContentSuspended } from "./RootContentSuspension";
 import { sixelOverlayManager } from "./sixel-overlay";
 
 /**
@@ -22,20 +23,26 @@ export function SixelPosterPane({
   // surfaces, so unmount cleanup must only release its own registration.
   const [ownerId] = useState(() => Math.random().toString(36).slice(2));
 
-  // A layout effect is cleaned up before the frame without this pane is written.
-  useLayoutEffect(() => {
-    return () => sixelOverlayManager.unregister(poster.overlayId, ownerId);
-  }, [poster.overlayId, ownerId]);
-
   const lastStateRef = useRef<{
     rect: { x: number; y: number; width: number; height: number };
     sixel: string;
     repaint: boolean;
   } | null>(null);
 
+  // A page kept behind another still renders, and a picture ignores what hides it.
+  const suspended = useRootContentSuspended();
+  // A layout effect is cleaned up before the frame without this pane is written.
+  useLayoutEffect(() => {
+    if (suspended) return;
+    return () => {
+      lastStateRef.current = null;
+      sixelOverlayManager.unregister(poster.overlayId, ownerId);
+    };
+  }, [poster.overlayId, ownerId, suspended]);
+
   useEffect(() => {
     const node = ref.current;
-    if (!node) return;
+    if (!node || suspended) return;
     const rect = measureElement(node);
     if (rect.width <= 0 || rect.height <= 0) return;
 

@@ -38,11 +38,18 @@ test("a target knows when the pointer is over it and when it is pressed", () => 
 });
 
 test("a target that turns off under the pointer goes back to idle", () => {
-  const ui = renderWithPointer(target("play"));
+  let turn = (_on: boolean): void => {};
+  function Turning() {
+    const [on, setOn] = React.useState(true);
+    turn = setOn;
+    return target("play", on);
+  }
+  const ui = renderWithPointer(<Turning />);
   ui.hover("play");
-  ui.rerender(target("play", false));
+  expect(ui.lastFrame()).toContain("play hover");
+  React.act(() => turn(false));
   expect(ui.lastFrame()).toContain("play idle");
-  ui.rerender(target("play"));
+  React.act(() => turn(true));
   expect(ui.lastFrame()).toContain("play idle");
   ui.unmount();
 });

@@ -437,7 +437,7 @@ export const ResizeBlocker = React.memo(function ResizeBlocker({
         {`Now ${columns}×${rows}, needs ${minColumns}×${minRows}`}
       </Text>
       <Text color={palette.dim} wrap="truncate">
-        {`Zoom out, or make the window ${grow}.`}
+        {`Make it ${grow}, or zoom out.`}
       </Text>
       <Box marginTop={1} flexShrink={0}>
         <Text color={palette.dim} dimColor wrap="truncate">

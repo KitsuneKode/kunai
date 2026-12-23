@@ -124,7 +124,7 @@ function liveMainShutdownDeps(): MainShutdownDeps {
       await disposeContainer(globalContainer);
     },
     exit: async (code) => {
-      if (fatalExitError) await printCrash(fatalExitError);
+      if (fatalExitError) await Promise.race([printCrash(fatalExitError), Bun.sleep(1_000)]);
       process.exit(code);
     },
   };

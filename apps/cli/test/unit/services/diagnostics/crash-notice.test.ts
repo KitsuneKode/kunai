@@ -19,7 +19,7 @@ test("says what happened and how to report it, and keeps the stack in a file", (
   const error = new Error("the page could not be drawn");
   const notice = crashNotice(error, context());
   expect(notice).toContain("the page could not be drawn");
-  expect(notice).toContain("Your place and lists are saved");
+  expect(notice).toContain("Run kunai again to pick up where you were.");
   expect(notice).not.toContain(" at ");
   const report = readFileSync(join(directory, "crash.txt"), "utf8");
   expect(report).toContain("Kunai 9.9.9");

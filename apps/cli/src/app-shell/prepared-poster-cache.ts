@@ -79,6 +79,8 @@ export async function getPreparedPoster(
     .catch(() => null);
 }
 
+const BLACK = [0, 0, 0] as const;
+
 /**
  * Artwork cropped to fill its pane and faded into the page. The full picture is
  * prepared at twice the size, so the crop has pixels to choose from.
@@ -89,7 +91,8 @@ export async function fadedPoster(
   color: string,
   signal?: AbortSignal,
 ): Promise<PreparedPoster | null> {
-  const ground = parseHexColor(color);
+  // With 16 colours the page is a name, not a number.
+  const ground = color === "black" ? BLACK : parseHexColor(color);
   const longest = Math.max(bounds.maxWidthPx, bounds.maxHeightPx) * 2;
   const full = await getPreparedPoster(
     source,
