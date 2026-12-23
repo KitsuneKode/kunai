@@ -2,6 +2,11 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { publicShortcutMetadata } from "../../cli/src/app-shell/keybindings.ts";
+import {
+  parsePlayerChoice,
+  requiredManagedPlayer,
+  resolvePlayerMode,
+} from "../../cli/src/domain/playback/player-choice.ts";
 import { extractArray, extractBoolean, extractString } from "../lib/manifest-parsing";
 import {
   computeCliSourceFingerprint,
@@ -427,11 +432,16 @@ function unionStringValues(content: string, typeName: string): string[] {
 function syncPlayerSupport(): PlayerSupportMetadata {
   const playerChoicePath = path.join(ROOT_DIR, "apps/cli/src/domain/playback/player-choice.ts");
   const content = fs.readFileSync(playerChoicePath, "utf-8");
+  const choices = unionStringValues(content, "PlayerChoice").map(parsePlayerChoice);
+  // Ask the resolver what each choice opens, so the table can't promise a
+  // player the app no longer starts.
+  const desktop = choices.map((choice) =>
+    requiredManagedPlayer(resolvePlayerMode({ choice, platform: "linux" })),
+  );
+  const android = choices.map((choice) => resolvePlayerMode({ choice, platform: "android" }));
   return {
-    desktopManagedPlayers: unionStringValues(content, "PlayerChoice").filter(
-      (choice) => choice !== "auto",
-    ),
-    androidTargets: unionStringValues(content, "DetachedPlayerTarget"),
+    desktopManagedPlayers: [...new Set(desktop.filter((player) => player !== null))],
+    androidTargets: android.flatMap((mode) => (mode.kind === "android-handoff" ? mode.target : [])),
   };
 }
 

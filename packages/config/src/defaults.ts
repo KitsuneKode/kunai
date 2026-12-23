@@ -162,7 +162,6 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
     providers: {},
   },
   videasySessionExpiresAt: 0,
-  videasyAppId: "bc-frontend",
   downloadsEnabled: false,
   offlineMode: false,
   maxConcurrentDownloads: 3,

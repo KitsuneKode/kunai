@@ -8,6 +8,7 @@ import {
   recordFallbackCatalogAnswer,
   recordPrimaryCatalogAnswer,
 } from "@/services/catalog/catalog-source-ledger";
+import { lookupFetch } from "@/services/network/lookup-fetch";
 import { observeOnlineIfBound } from "@/services/network/network-observation";
 import { classifyNetworkFailure } from "@/services/network/NetworkStatus";
 import { TMDB_CATALOG_MIRROR_BASE, TMDB_CATALOG_MIRROR_BASES } from "@kunai/providers";
@@ -429,7 +430,7 @@ async function fetchTmdbHostJson(
     // mirror failing, not a document to chase.
     const deadline = createDeadlineSignal(signal, timeoutMs, { timers });
     try {
-      const res = await fetch(url, {
+      const res = await lookupFetch(url, {
         headers,
         redirect: "manual",
         signal: deadline.signal,

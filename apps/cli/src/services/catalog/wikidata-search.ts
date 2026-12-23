@@ -13,6 +13,7 @@
 import type { TitleCandidate } from "@/domain/search/title-closeness";
 import type { SearchResult } from "@/domain/types";
 import { withTimeoutSignal } from "@/infra/abort/timeout-signal";
+import { lookupFetch } from "@/services/network/lookup-fetch";
 import { isJsonObject, isJsonString, type JsonValue } from "@kunai/types";
 
 const WIKIDATA_API = "https://www.wikidata.org/w/api.php";
@@ -73,7 +74,7 @@ async function fetchJson(
   options: WikidataSearchOptions,
   step: string,
 ): Promise<JsonValue> {
-  const fetchImpl = options.fetchImpl ?? fetch;
+  const fetchImpl = options.fetchImpl ?? lookupFetch;
   let response: Response;
   try {
     response = await fetchImpl(url, {

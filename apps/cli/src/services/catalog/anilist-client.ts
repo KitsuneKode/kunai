@@ -8,6 +8,7 @@
 // authenticated, mutating, and owns its own retry policy.
 
 import { createKeyedJoiner } from "@/infra/concurrency/keyed-joiner";
+import { lookupFetch } from "@/services/network/lookup-fetch";
 import { isJsonObject, type JsonObject, type JsonValue } from "@kunai/types";
 
 export const ANILIST_GRAPHQL_URL = "https://graphql.anilist.co";
@@ -149,7 +150,7 @@ async function sendAniList(
   const timedOut = () => deadline.aborted && !abandon.aborted;
   let response: Response;
   try {
-    response = await (fetchImpl ?? fetch)(ANILIST_GRAPHQL_URL, {
+    response = await (fetchImpl ?? lookupFetch)(ANILIST_GRAPHQL_URL, {
       method: "POST",
       signal: transport,
       headers: { "content-type": "application/json", accept: "application/json" },

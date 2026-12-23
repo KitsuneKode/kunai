@@ -12,6 +12,7 @@ import { clipProse } from "@/domain/text-display";
 import type { SearchResult, TitleAlias } from "@/domain/types";
 import { withTimeoutSignal } from "@/infra/abort/timeout-signal";
 import { fetchArmIdGraph, type ArmIdGraph } from "@/services/catalog/arm-client";
+import { lookupFetch } from "@/services/network/lookup-fetch";
 
 export const JIKAN_TOP_AIRING_URL =
   "https://api.jikan.moe/v4/top/anime?filter=airing&sfw=true&limit=15";
@@ -131,7 +132,7 @@ export async function loadJikanAnimeTrending(
   signal?: AbortSignal,
   deps: JikanTrendingDeps = {},
 ): Promise<SearchResult[]> {
-  const fetchImpl = deps.fetchImpl ?? fetch;
+  const fetchImpl = deps.fetchImpl ?? lookupFetch;
   const lookupArm =
     deps.lookupArm ?? ((malId, armSignal) => fetchArmIdGraph("myanimelist", malId, armSignal));
   let response: Response;

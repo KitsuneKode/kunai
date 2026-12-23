@@ -227,7 +227,6 @@ export interface KitsuneConfig {
   videasySessionToken: string;
   providerRelay: ProviderRelayConfig;
   videasySessionExpiresAt: number;
-  videasyAppId: "vidking" | "bc-frontend";
   downloadsEnabled: boolean;
   offlineMode: boolean;
   maxConcurrentDownloads: number;

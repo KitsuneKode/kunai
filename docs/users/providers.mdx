@@ -426,6 +426,9 @@ Kunai looks up provider site names through DNS-over-HTTPS (Cloudflare,
 `1.1.1.1`) to get past that, and falls back to your normal DNS when Cloudflare
 cannot be reached.
 
+Titles, schedules and posters use your normal DNS first. Kunai looks them up
+through Cloudflare only when that fails or gets no answer.
+
 - Video is still looked up with your normal DNS, the same way your player does,
   so Kunai never approves a stream your player cannot open.
 - Local addresses (`localhost`, `*.lan`, `*.local`, IP addresses) and requests

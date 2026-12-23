@@ -9,6 +9,7 @@
 //      the first row, matching the pre-existing AniSkip behavior)
 
 import { withTimeoutSignal } from "@/infra/abort/timeout-signal";
+import { lookupFetch } from "@/services/network/lookup-fetch";
 
 export const ARM_IDS_API = "https://arm.haglund.dev/api/v2/ids";
 export const ARM_TMDB_API = "https://arm.haglund.dev/api/v2/themoviedb";
@@ -92,7 +93,7 @@ export async function fetchArmIdGraph(
   try {
     // Always bounded: a caller signal (navigation, superseded search) is
     // combined with the timeout, not substituted for it.
-    const res = await fetch(url, {
+    const res = await lookupFetch(url, {
       signal: withTimeoutSignal(signal, ARM_TIMEOUT_MS),
       headers: { accept: "application/json" },
     });

@@ -75,6 +75,8 @@ export class PersistentSubtitleManager {
 
   private lastTrackList: unknown = null;
   private externalSubtitleIds: number[] = [];
+  /** Tracks mpv did not answer for once. They get one more try, not one per episode. */
+  private readonly unansweredRemovals = new Set<number>();
 
   updateTrackList(trackList: unknown): void {
     this.lastTrackList = trackList;
@@ -111,27 +113,22 @@ export class PersistentSubtitleManager {
     if (!ipcSession || !isCurrent()) return false;
     if (this.externalSubtitleIds.length === 0) return true;
 
-    const ids = this.externalSubtitleIds;
-    const retry: number[] = [];
-    const abort = (index: number): false => {
-      this.externalSubtitleIds = [...retry, ...ids.slice(index)];
-      return false;
-    };
-
-    for (const [index, trackId] of ids.entries()) {
-      if (!isCurrent()) return abort(index);
+    // Every change below makes a new array, so this walks the one it started with.
+    for (const trackId of this.externalSubtitleIds) {
+      if (!isCurrent()) return false;
       const result = await ipcSession.send(["sub-remove", trackId], 1_000);
-      if (!isCurrent()) return abort(index);
-      if (result.ok) continue;
-      if (result.error === "session closed" || result.error === "mpv IPC session is closed") {
-        return abort(index);
+      if (!result.ok && result.sessionEnded) return false;
+      const unanswered = !result.ok && result.error === "timeout";
+      if (unanswered && !this.unansweredRemovals.has(trackId)) {
+        this.unansweredRemovals.add(trackId);
+        continue;
       }
-      if (result.error === "timeout") {
-        retry.push(trackId);
-      }
+      // Removed, or refused because it was already gone. mpv may have sent a
+      // newer track list meanwhile, so only this one leaves the list.
+      this.unansweredRemovals.delete(trackId);
+      this.externalSubtitleIds = this.externalSubtitleIds.filter((id) => id !== trackId);
     }
-    this.externalSubtitleIds = retry;
-    return true;
+    return isCurrent();
   }
 
   async replaceSubtitleInventory(
