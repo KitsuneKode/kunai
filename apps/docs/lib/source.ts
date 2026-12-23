@@ -1,7 +1,8 @@
 import { docs } from "@/.source/server";
+import { IconBook2, IconTool } from "@tabler/icons-react";
 import { loader } from "fumadocs-core/source";
 import type { StaticSource } from "fumadocs-core/source";
-import { lucideIconsPlugin } from "fumadocs-core/source/plugins/lucide-icons";
+import { createElement } from "react";
 
 type GeneratedSource = ReturnType<typeof docs.toFumadocsSource>;
 type PageDataOf<F> = F extends { type: "page"; data: infer D } ? D : never;
@@ -10,6 +11,19 @@ type DocsSourceConfig = {
   pageData: PageDataOf<GeneratedSource["files"][number]>;
   metaData: MetaDataOf<GeneratedSource["files"][number]>;
 };
+
+// The names the `icon` field of a docs meta.json may use.
+const SECTION_ICONS = new Map([
+  ["BookOpen", IconBook2],
+  ["Wrench", IconTool],
+]);
+
+function sectionIcon(name: string | undefined) {
+  if (name === undefined) return undefined;
+  const Icon = SECTION_ICONS.get(name);
+  if (!Icon) throw new Error(`Unknown docs icon "${name}". Add it to SECTION_ICONS.`);
+  return createElement(Icon);
+}
 
 export const source = loader({
   baseUrl: "/docs",
@@ -20,11 +34,5 @@ export const source = loader({
   // Re-anchor the same runtime object to this workspace's `StaticSource`
   // declaration.
   source: docs.toFumadocsSource() as StaticSource<DocsSourceConfig>,
-  plugins: [
-    // SAFETY: `lucideIconsPlugin()` is declared against the default storage
-    // generic and fumadocs 16.15.x made `plugins` storage-invariant, so it no
-    // longer assigns directly. It only rewrites icon names into component
-    // refs, so pinning the type is safe.
-    lucideIconsPlugin() as never,
-  ],
+  icon: sectionIcon,
 });

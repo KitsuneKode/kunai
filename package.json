@@ -164,10 +164,10 @@
   },
   "devDependencies": {
     "@changesets/changelog-github": "^1.0.1",
-    "@changesets/cli": "^3.0.3",
+    "@changesets/cli": "^3.2.0",
     "@oxlint/plugins": "catalog:lint",
     "husky": "^9.1.7",
-    "lint-staged": "^17.6.2",
+    "lint-staged": "^17.7.1",
     "oxfmt": "catalog:lint",
     "oxlint": "catalog:lint",
     "turbo": "catalog:repo"
