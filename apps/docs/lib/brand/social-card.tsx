@@ -1,14 +1,14 @@
 import generatedMascot from "@/lib/generated-mascot.json";
 import { ImageResponse } from "next/og";
+import sharp from "sharp";
 
 import socialAssets from "./social-assets.json";
 
 export const SOCIAL_SIZE = { width: 1200, height: 630 } as const;
+export const SOCIAL_TYPE = "image/jpeg";
 
 const DISPLAY = Uint8Array.from(Buffer.from(socialAssets.font, "base64")).buffer;
 
-/** The card's width inside its side padding. */
-const TEXT_WIDTH = 1200 - 2 * 64;
 const LARGEST = 108;
 
 /**
@@ -22,25 +22,33 @@ function letterWidth(letter: string): number {
   return 1.12;
 }
 
-/** The largest size at which every line stays inside the card. */
-export function headlineSize(lines: readonly string[]): number {
+/** The largest size at which every line stays inside the room the picture leaves. */
+export function headlineSize(lines: readonly string[], textWidth: number): number {
   const widest = Math.max(
     ...lines.map((line) => [...line].reduce((sum, letter) => sum + letterWidth(letter), 0)),
   );
-  return Math.min(LARGEST, Math.floor(TEXT_WIDTH / widest));
+  return Math.min(LARGEST, Math.floor(textWidth / widest));
 }
+
+/** One of the pictures in `social-art`, and the room it leaves for words. */
+type SocialArt = {
+  readonly art: string;
+  readonly textWidth: number;
+  readonly credit?: string;
+};
 
 type SocialCard = {
   readonly headline: readonly string[];
   readonly line: string;
+  readonly art: SocialArt;
 };
 
 /**
- * What a Kunai link looks like in a chat: the lantern sea, a few large words and
- * one line. It is read at thumbnail size, so anything smaller is left out.
+ * What a Kunai link looks like in a chat: a picture, a few large words and one
+ * line. It is read at thumbnail size, so anything smaller is left out.
  */
-export function socialCard({ headline, line }: SocialCard): ImageResponse {
-  return new ImageResponse(
+export async function socialCard({ headline, line, art }: SocialCard): Promise<Response> {
+  const card = new ImageResponse(
     <div
       style={{
         width: "100%",
@@ -55,22 +63,11 @@ export function socialCard({ headline, line }: SocialCard): ImageResponse {
       }}
     >
       <img
-        src={socialAssets.art}
+        src={art.art}
         alt=""
         width={1200}
         height={630}
         style={{ position: "absolute", top: 0, left: 0 }}
-      />
-      <div
-        style={{
-          display: "flex",
-          position: "absolute",
-          top: 0,
-          left: 0,
-          width: 1200,
-          height: 630,
-          background: "linear-gradient(90deg, #090a2af2, #090a2ab0 55%, #090a2a00 92%)",
-        }}
       />
       <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
         {generatedMascot.mascotDataUrl ? (
@@ -85,7 +82,7 @@ export function socialCard({ headline, line }: SocialCard): ImageResponse {
             style={{
               display: "flex",
               fontFamily: "Dela Gothic One",
-              fontSize: headlineSize(headline),
+              fontSize: headlineSize(headline, art.textWidth),
               lineHeight: 1.08,
             }}
           >
@@ -93,12 +90,38 @@ export function socialCard({ headline, line }: SocialCard): ImageResponse {
           </div>
         ))}
         <div
-          style={{ display: "flex", marginTop: 26, maxWidth: 780, fontSize: 32, lineHeight: 1.35 }}
+          style={{
+            display: "flex",
+            marginTop: 26,
+            maxWidth: Math.min(780, art.textWidth),
+            fontSize: 32,
+            lineHeight: 1.35,
+          }}
         >
           {line}
         </div>
+        {art.credit ? (
+          <div style={{ display: "flex", marginTop: 22, fontSize: 18, color: "#fff1d6b0" }}>
+            {art.credit}
+          </div>
+        ) : null}
       </div>
     </div>,
     { ...SOCIAL_SIZE, fonts: [{ name: "Dela Gothic One", data: DISPLAY, style: "normal" }] },
   );
+  return smaller(card);
+}
+
+/**
+ * The same card as a JPEG. ImageResponse only writes PNG, which made a painted
+ * card a megabyte, and chat apps leave out a preview that large.
+ */
+async function smaller(card: Response): Promise<Response> {
+  const jpeg = await sharp(await card.arrayBuffer())
+    .jpeg({ quality: 82, mozjpeg: true })
+    .toBuffer();
+  const headers = new Headers(card.headers);
+  headers.set("content-type", SOCIAL_TYPE);
+  headers.delete("content-length");
+  return new Response(new Uint8Array(jpeg), { status: card.status, headers });
 }

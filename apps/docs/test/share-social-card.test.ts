@@ -2,7 +2,8 @@ import { describe, expect, test } from "bun:test";
 
 import { decodePlaybackTargetWebCode, encodePlaybackTargetShortCode } from "@kunai/types";
 
-import { headlineSize } from "../lib/brand/social-card";
+import docsArt from "../lib/brand/social-art/docs.json";
+import { headlineSize, socialCard } from "../lib/brand/social-card";
 import { clipLine, splitHeadline as splitHeadlineWith } from "../lib/brand/split-headline";
 import { positionFor, startFor, titleFor } from "../lib/share-presentation";
 
@@ -113,7 +114,7 @@ describe("share presentation is shared with the landing page", () => {
     if (!decoded) return;
 
     expect(titleFor(decoded.ref)).toBe("Frieren");
-    expect(positionFor(decoded.ref)).toBe("Season 1 · Episode 4");
+    expect(positionFor(decoded.ref)).toBe("Season 1, episode 4");
   });
 
   test("a damaged code decodes to null so the card can fall back", () => {
@@ -132,15 +133,24 @@ describe("headlineSize", () => {
   test("even the widest letters stay inside the card", () => {
     // Dela Gothic One sets W at 1.1 em; the card has 1072 px for text.
     for (const length of [1, 4, 10, 13, 17, 22]) {
-      expect(headlineSize(["W".repeat(length)]) * 1.1 * length).toBeLessThanOrEqual(1072);
+      expect(headlineSize(["W".repeat(length)], 1072) * 1.1 * length).toBeLessThanOrEqual(1072);
     }
   });
 
   test("the longest line sets the size, and a short title is not shrunk", () => {
-    expect(headlineSize(["Dune"])).toBe(108);
-    expect(headlineSize(["Dune", "Attack on Titan The"])).toBe(
-      headlineSize(["Attack on Titan The"]),
+    expect(headlineSize(["Dune"], 1072)).toBe(108);
+    expect(headlineSize(["Dune", "Attack on Titan The"], 1072)).toBe(
+      headlineSize(["Attack on Titan The"], 1072),
     );
-    expect(headlineSize(["Attack on Titan The"])).toBeLessThan(108);
+    expect(headlineSize(["Attack on Titan The"], 1072)).toBeLessThan(108);
   });
+});
+
+test("a card is a JPEG small enough for a chat app to show", async () => {
+  // The painted window seat is the heaviest picture of the set.
+  const card = await socialCard({ art: docsArt, headline: ["What went", "wrong?"], line: "Help" });
+  const bytes = new Uint8Array(await card.arrayBuffer());
+  expect(card.headers.get("content-type")).toBe("image/jpeg");
+  expect(bytes.slice(0, 2)).toEqual(new Uint8Array([0xff, 0xd8]));
+  expect(bytes.length).toBeLessThan(300_000);
 });

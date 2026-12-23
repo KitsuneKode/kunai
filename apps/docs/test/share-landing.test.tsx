@@ -29,7 +29,7 @@ test("share landing renders a catalog episode with install and app handoff actio
   const html = renderToStaticMarkup(await SharePage({ params: Promise.resolve({ code }) }));
 
   expect(html).toContain("Breaking Bad");
-  expect(html).toContain("Season 1 · Episode 3");
+  expect(html).toContain("Season 1, episode 3");
   expect(html).toContain("Open in Kunai");
   expect(html).toContain("breaking-bad.jpg");
   expect(html).toContain("kunai://play?");

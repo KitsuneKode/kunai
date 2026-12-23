@@ -19,7 +19,7 @@ export function titleFor(ref: PlaybackTargetRef): string {
 /** Where in the work the share points — season/episode, absolute episode, or the kind. */
 export function positionFor(ref: PlaybackTargetRef): string {
   if (ref.season !== undefined && ref.episode !== undefined) {
-    return `Season ${ref.season} · Episode ${ref.episode}`;
+    return `Season ${ref.season}, episode ${ref.episode}`;
   }
   if (ref.absoluteEpisode !== undefined) return `Episode ${ref.absoluteEpisode}`;
   return ref.kind === "movie" ? "Film" : ref.kind === "video" ? "Video" : "Series";
