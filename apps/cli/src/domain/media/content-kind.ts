@@ -44,6 +44,7 @@ const ANIME_ONLY_PROVIDER_IDS: ReadonlySet<string> = new Set([
   "animeparadise",
   "anizone",
   "hianime",
+  "kaizoku",
   "kickassanime",
   "miruro",
 ]);

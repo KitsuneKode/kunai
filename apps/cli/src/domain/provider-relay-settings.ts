@@ -17,6 +17,8 @@ export const RELAY_CAPABLE_PROVIDER_OPTIONS = [
   { value: "animegg", label: "AnimeGG" },
   { value: "anizone", label: "AniZone" },
   { value: "hianime", label: "HiAnime" },
+  { value: "kaizoku", label: "Kaizoku" },
+  { value: "kaizoku-films", label: "Kaizoku Films" },
   { value: "kickassanime", label: "KickAssAnime" },
   { value: "miruro", label: "Miruro" },
   { value: "vidlink", label: "VidLink" },
