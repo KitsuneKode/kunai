@@ -21,7 +21,8 @@ export function rankSearch<T extends Result>(results: readonly T[], search: stri
   const named = ([page]: T[]) => {
     // Matches arrive marked, for example `Kunai on <mark>Windows</mark>`.
     const title = String(page?.content ?? "")
-      .replace(/<[^>]*>/g, "")
+      .replaceAll("<mark>", "")
+      .replaceAll("</mark>", "")
       .toLowerCase();
     return words.length > 0 && words.every((word) => title.includes(word));
   };

@@ -82,7 +82,7 @@ function store(overrides: Partial<SourcePackStore> = {}): SourcePackStore {
 /** A pack with one source that answers with `says`. */
 function script(says: string, id = "vidlink"): string {
   return `kunaiHost.provide(async () => [{ providerId: "${id}", manifest: { id: "${id}" },
-    resolve: async () => { throw new Error(${JSON.stringify(says)}); } }]);`;
+    resolve: async () => { throw new Error(decodeURIComponent("${encodeURIComponent(says)}")); } }]);`;
 }
 
 function publish(

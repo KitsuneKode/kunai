@@ -363,3 +363,9 @@ describe("anizoneProviderModule", () => {
     expect(movie.failures[0]?.code).toBe("unsupported-title");
   });
 });
+
+test("an unfinished list of escapes is refused at once", () => {
+  // Reading each escape two ways doubled the work with every one: 40 took hours.
+  const page = `items: JSON.parse('${"\\!".repeat(5000)}`;
+  expect(parseAnizoneSearchResults(page)).toEqual([]);
+});

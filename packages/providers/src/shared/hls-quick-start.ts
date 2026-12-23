@@ -13,7 +13,7 @@ export type QuickStartMaster = {
 
 function attributes(tag: string): ReadonlyMap<string, string> {
   return new Map(
-    [...tag.matchAll(/([A-Z0-9-]+)=("[^"]*"|[^",]*)/g)].map(([, name = "", value = ""]) => [
+    [...tag.matchAll(/[:,]\s*([A-Z0-9-]+)=("[^"]*"|[^",]*)/g)].map(([, name = "", value = ""]) => [
       name,
       value.replaceAll('"', ""),
     ]),

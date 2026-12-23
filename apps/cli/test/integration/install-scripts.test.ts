@@ -2712,8 +2712,10 @@ describe("install.sh consent without a terminal", () => {
 
 /** The last thing a new user sees, and the only one that starts a program. */
 describe("install.sh offer to open Kunai", () => {
-  const scriptBin = Bun.which("script");
-  function offer(typed: string, options: { readonly yes?: 0 | 1; readonly ci?: string } = {}) {
+  async function offer(
+    typed: string,
+    options: { readonly yes?: 0 | 1; readonly ci?: string } = {},
+  ) {
     const sandbox = createInstallerSandbox("install-sh-offer");
     try {
       const source = readFileSync(INSTALL_SH, "utf8");
@@ -2735,27 +2737,33 @@ describe("install.sh offer to open Kunai", () => {
           "echo finished",
         ].join("\n"),
       );
-      const result = spawnSync("script", ["-qec", `bash '${file}'`, "/dev/null"], {
-        encoding: "utf8",
-        input: typed,
+      let said = "";
+      const child = Bun.spawn(["bash", file], {
+        env: sandbox.env,
         timeout: 10_000,
+        terminal: {
+          data: (_terminal, chunk) => {
+            said += new TextDecoder().decode(chunk);
+          },
+        },
       });
+      child.terminal?.write(typed);
       // A program that ends badly is not an install that failed.
-      expect(result.stdout).toContain("finished");
-      return { said: result.stdout, opened: existsSync(opened) };
+      expect(await child.exited).toBe(0);
+      return { said, opened: existsSync(opened) };
     } finally {
       rmSync(sandbox.root, { recursive: true, force: true });
     }
   }
 
-  test.skipIf(!scriptBin)("requires script(1): Enter opens it and n does not", () => {
-    expect(offer("\n")).toMatchObject({ opened: true });
-    expect(offer("n\n")).toMatchObject({ opened: false });
+  test.skipIf(process.platform === "win32")("Enter opens it and n does not", async () => {
+    expect(await offer("\n")).toMatchObject({ opened: true });
+    expect(await offer("n\n")).toMatchObject({ opened: false });
   });
 
-  test.skipIf(!scriptBin)("requires script(1): --yes and CI are never asked", () => {
+  test.skipIf(process.platform === "win32")("--yes and CI are never asked", async () => {
     for (const quiet of [{ yes: 1 }, { ci: "true" }] as const) {
-      const { said, opened } = offer("\n", quiet);
+      const { said, opened } = await offer("\n", quiet);
       expect(said).not.toContain("Open Kunai now?");
       expect(opened).toBe(false);
     }

@@ -25,8 +25,16 @@ describe("what Kanna remembers", () => {
   });
 
   test("a profile that cannot be written is not an error", async () => {
-    const memory = { pets: 0, lastSeen: 0, spot: null };
-    writeKannaMemory(memory, "/dev/null/kanna.json");
-    expect(await readKannaMemory("/dev/null/kanna.json")).toBeUndefined();
+    const dir = await mkdtemp(join(tmpdir(), "kunai-kanna-"));
+    try {
+      // A file where the folder should be cannot be written on any system.
+      const file = join(dir, "not-a-folder");
+      await Bun.write(file, "");
+      const path = join(file, "kanna.json");
+      writeKannaMemory({ pets: 0, lastSeen: 0, spot: null }, path);
+      expect(await readKannaMemory(path)).toBeUndefined();
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });
