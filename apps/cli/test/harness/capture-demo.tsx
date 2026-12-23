@@ -52,12 +52,16 @@ export function postPlayFixtures(): ReadonlyArray<readonly [string, React.ReactE
   ]);
 }
 
-if (import.meta.main) {
+async function captureAll(): Promise<void> {
   // The finish line is captured drawn, not on its way.
   process.env.KUNAI_REDUCED_MOTION = "1";
   for (const [name, node] of postPlayFixtures()) {
     await captureSurface(name, node);
   }
   console.log(`captured ${states.length} post-play states`);
+}
+
+if (import.meta.main) {
+  await captureAll();
   process.exit(0);
 }
