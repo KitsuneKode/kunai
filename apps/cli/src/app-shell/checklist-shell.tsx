@@ -200,6 +200,7 @@ export function ChecklistShell<T>({
             <MouseTarget
               key={`${option.label}-${option.detail ?? ""}`}
               id={`checklist:row:${at}`}
+              lift
               flexShrink={0}
               onClick={() => {
                 setIndex(at);

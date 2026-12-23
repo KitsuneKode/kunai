@@ -10,7 +10,7 @@ import { plainBrandLabel, plainModeEnabled } from "./plain-mode";
 import { measureColumns, padColumnsEnd, sanitizeTerminalText, truncateLine } from "./shell-text";
 import { hotkeyLabel, palette, semanticToneColor } from "./shell-theme";
 import { stageMargin } from "./stage/stage-parts";
-import { useStageState } from "./stage/stage-store";
+import { useStageMounted, useStageState } from "./stage/stage-store";
 import type { FooterAction, ShellFooterMode } from "./types";
 import { useDebouncedViewportPolicy, useShellDimensions } from "./use-viewport-policy";
 
@@ -424,6 +424,10 @@ export const ResizeBlocker = React.memo(function ResizeBlocker({
   minRows: number;
   message?: string;
 }) {
+  // The header is noise here, and its rows are the ones that are missing.
+  useStageMounted(true);
+  const narrow = columns < minColumns;
+  const grow = rows >= minRows ? "wider" : narrow ? "bigger" : "taller";
   return (
     <Box marginTop={1} flexDirection="column" paddingX={1} flexShrink={0}>
       <Text color={palette.accentDeep} wrap="truncate">
@@ -433,7 +437,7 @@ export const ResizeBlocker = React.memo(function ResizeBlocker({
         {`Now ${columns}×${rows}, needs ${minColumns}×${minRows}`}
       </Text>
       <Text color={palette.dim} wrap="truncate">
-        Zoom out, or widen the window.
+        {`Zoom out, or make the window ${grow}.`}
       </Text>
       <Box marginTop={1} flexShrink={0}>
         <Text color={palette.dim} dimColor wrap="truncate">

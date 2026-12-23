@@ -105,6 +105,7 @@ export function StageChoices<T extends StageChoice>({
             <MouseTarget
               key={keyOf(choice, at)}
               id={`${id}:${keyOf(choice, at)}`}
+              lift
               active={active && onPick !== undefined}
               flexShrink={0}
               onClick={() => onPick?.(at)}

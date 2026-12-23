@@ -9,7 +9,7 @@ import React from "react";
 import { MouseTarget } from "../mouse/MouseRegions";
 import { plainModeEnabled } from "../plain-mode";
 import { sanitizeTerminalText, truncateLine, wrapText } from "../shell-text";
-import { contentTintColor, palette } from "../shell-theme";
+import { contentTintColor, onAccent, palette } from "../shell-theme";
 import { StageArt, stageArtRows } from "../stage/stage-art";
 import { useStageState } from "../stage/stage-store";
 import { StageTitle } from "../stage/stage-title";
@@ -115,6 +115,7 @@ export function ListActions({
           <Box key={action.id} flexShrink={0} marginTop={spaced && action.apart ? 1 : 0}>
             <MouseTarget
               id={`list:action:${action.id}`}
+              lift
               active={active}
               flexShrink={0}
               onClick={() => onRun(index)}
@@ -125,9 +126,7 @@ export function ListActions({
                 <Text>
                   <Text
                     bold={on || (focus === null && index === 0)}
-                    color={on ? palette.bg : index === 0 ? palette.text : palette.textDim}
-                    backgroundColor={on ? palette.accent : undefined}
-                    inverse={on && palette.accent === ""}
+                    {...(on ? onAccent() : { color: index === 0 ? palette.text : palette.textDim })}
                   >
                     {on ? ` ${label} ` : label}
                   </Text>

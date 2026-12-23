@@ -103,6 +103,7 @@ export function SettingsRows({
             <MouseTarget
               key={row.def.id}
               id={`settings:row:${row.def.id}`}
+              lift
               active={Boolean(pointer)}
               flexShrink={0}
               onClick={() => pointer?.({ type: "row", id: row.def.id })}

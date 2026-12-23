@@ -32,6 +32,9 @@ export function renderWithPointer(node: ReactElement, options: CaptureOptions = 
       handle.rerender(
         <MouseDispatchProvider dispatcher={dispatcher}>{next}</MouseDispatchProvider>,
       ),
+    /** Move over a region with no button held. */
+    hover: (id: string) => act(() => void send(id, { kind: "drag", button: "none" })),
+    press: (id: string) => act(() => void send(id, { kind: "press", button: "left" })),
     click: (id: string) =>
       act(() => {
         send(id, { kind: "press", button: "left" });

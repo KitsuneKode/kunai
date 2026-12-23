@@ -148,7 +148,7 @@ export function StagePlaying({
           />
           <Box flexShrink={0} columnGap={3}>
             {onShare ? (
-              <MouseTarget id="playback:share" active={!covered} onClick={onShare}>
+              <MouseTarget id="playback:share" lift active={!covered} onClick={onShare}>
                 <Text color={palette.muted}>{shareLabel}</Text>
               </MouseTarget>
             ) : null}

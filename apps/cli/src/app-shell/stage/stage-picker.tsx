@@ -208,6 +208,7 @@ export function StagePicker({
                 <MouseTarget
                   key={option.value}
                   id={`picker:row:${index}`}
+                  lift
                   active={Boolean(taps) && !covered}
                   flexShrink={0}
                   onClick={() =>

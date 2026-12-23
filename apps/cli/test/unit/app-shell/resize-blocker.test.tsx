@@ -55,7 +55,17 @@ describe("resize blocker — P3-9 strategy doc coverage", () => {
       expect(frame).toContain("This window is too small");
       expect(frame).toContain("Now 50×20");
       expect(frame).toContain("needs 60×20");
-      expect(frame).toContain("Zoom out, or widen the window.");
+    });
+
+    test("names the side that is short", () => {
+      const advice = (columns: number, rows: number) =>
+        captureFrame(<ResizeBlocker columns={columns} rows={rows} minColumns={40} minRows={16} />, {
+          columns: 60,
+          rows: 20,
+        });
+      expect(advice(30, 20)).toContain("make the window wider.");
+      expect(advice(80, 12)).toContain("make the window taller.");
+      expect(advice(30, 12)).toContain("make the window bigger.");
     });
 
     test("respects a custom message when the surface wants its own copy", () => {

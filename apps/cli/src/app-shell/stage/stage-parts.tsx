@@ -10,7 +10,7 @@ import { MouseTarget, usePressKey } from "../mouse/MouseRegions";
 import { plainModeEnabled } from "../plain-mode";
 import { useShellCommandModeOpen } from "../shell-command-mode";
 import { measureColumns, truncateLine } from "../shell-text";
-import { palette } from "../shell-theme";
+import { onAccent, palette } from "../shell-theme";
 
 /** Side margin of the stage. The root already pads one column. */
 export function stageMargin(columns: number): number {
@@ -67,15 +67,22 @@ export function StageKeyRow({
           onClick={() => {
             if (item.press !== undefined) press?.(item.press);
           }}
-        >
-          <Text color={palette.muted}>
-            {index > 0 ? "   " : ""}
-            <Text bold color={palette.text}>
-              {item.key}
+
+          render={(state) => (
+            <Text color={palette.muted}>
+              {index > 0 ? "   " : ""}
+              <Text bold color={state === "idle" ? palette.text : palette.accent}>
+                {item.key}
+              </Text>{" "}
+              <Text
+                color={state === "idle" ? palette.muted : palette.text}
+                underline={state !== "idle"}
+              >
+                {item.label}
+              </Text>
             </Text>
-            {` ${item.label}`}
-          </Text>
-        </MouseTarget>
+          )}
+        />
       ))}
     </Box>
   );
@@ -102,16 +109,17 @@ export function StageButton({
         id={`stage:button:${label}`}
         active={active && !covered}
         onClick={() => press?.(bytes)}
-      >
-        <Text
-          bold
-          backgroundColor={palette.accent}
-          color={palette.bg}
-          inverse={palette.accent === ""}
-        >
-          {` ${keyLabel}  ${label} `}
-        </Text>
-      </MouseTarget>
+
+        render={(state) => (
+          <Text
+            bold
+            {...onAccent(state === "hover" ? palette.accentSoft : palette.accent)}
+            underline={state !== "idle"}
+          >
+            {` ${keyLabel}  ${label} `}
+          </Text>
+        )}
+      />
     </Box>
   );
 }
@@ -153,20 +161,26 @@ export function StageActions({
             active={active}
             flexShrink={0}
             onClick={() => onRun(index)}
-          >
-            {plain ? (
-              <Text>{on ? `[${label}]` : ` ${label} `}</Text>
-            ) : (
-              <Text
-                bold={on}
-                color={on ? palette.bg : palette.text}
-                backgroundColor={on ? palette.accent : palette.surfaceActive}
-                inverse={on && palette.accent === ""}
-              >
-                {on ? ` Enter  ${label} ` : ` ${label} `}
-              </Text>
-            )}
-          </MouseTarget>
+
+            render={(state) =>
+              plain ? (
+                <Text>{on ? `[${label}]` : ` ${label} `}</Text>
+              ) : (
+                <Text
+                  bold={on}
+                  {...(on
+                    ? onAccent()
+                    : {
+                        color: state === "idle" ? palette.text : palette.accent,
+                        backgroundColor: palette.surfaceActive,
+                      })}
+                  underline={state !== "idle"}
+                >
+                  {on ? ` Enter  ${label} ` : ` ${label} `}
+                </Text>
+              )
+            }
+          />
         );
       })}
     </Box>

@@ -135,6 +135,16 @@ export const palette = {
 } as const;
 
 /**
+ * Words on a block of accent colour. With 16 colours the dark text turns grey
+ * when bold, so the terminal's own background shows through as the letters.
+ */
+export function onAccent(fill: string = palette.accent) {
+  if (fill === "") return { inverse: true };
+  if (!fill.startsWith("#")) return { color: fill, inverse: true };
+  return { color: palette.bg, backgroundColor: fill };
+}
+
+/**
  * The brand as it appears in chrome.
  *
  * The emoji, not a drawn kaomoji. A face built from Canadian syllabics reads
