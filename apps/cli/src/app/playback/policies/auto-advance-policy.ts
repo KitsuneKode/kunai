@@ -8,6 +8,11 @@ export type AutoAdvanceGuards = {
   readonly autoplayPaused: boolean;
   readonly autoplaySessionPaused: boolean;
   readonly signalAborted: boolean;
+  /**
+   * The viewer said to stay: they asked to stop after this title, or dismissed
+   * a countdown. It covers every automatic destination until something else plays.
+   */
+  readonly staying: boolean;
 };
 
 export function shouldOfferAutoAdvance(guards: AutoAdvanceGuards): boolean {
@@ -15,7 +20,8 @@ export function shouldOfferAutoAdvance(guards: AutoAdvanceGuards): boolean {
     guards.endReason === "eof" &&
     !guards.autoplayPaused &&
     !guards.autoplaySessionPaused &&
-    !guards.signalAborted
+    !guards.signalAborted &&
+    !guards.staying
   );
 }
 

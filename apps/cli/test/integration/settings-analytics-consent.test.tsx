@@ -384,6 +384,33 @@ test("mouse clicks focus analytics but never grant keystroke-gated consent", asy
   }
 });
 
+test("clicking the Enter hint under analytics changes nothing", async () => {
+  const profile = await createTemporaryProfile();
+  const config = await profile.loadConfig();
+  const handle = renderWithPointer(
+    <SettingsShell
+      container={createSettingsContainer(config)}
+      status={null}
+      commandMode={false}
+      initialSectionId="section:privacy"
+      onClose={() => {}}
+      onStatus={() => {}}
+      onRedraw={() => {}}
+    />,
+    { columns: 100, rows: 30 },
+  );
+  try {
+    handle.click("settings:row:usageAnalytics");
+    const pressable = () => handle.dispatcher.debugRegions().map((region) => region.id);
+    expect(pressable()).toContain("stage:key:Esc");
+    expect(pressable()).not.toContain("stage:key:Enter");
+    expect(config.analytics).toBe("unset");
+  } finally {
+    handle.unmount();
+    await rm(profile.directory, { recursive: true, force: true });
+  }
+});
+
 test("mouse selects a settings choice before committing and respects palette ownership", async () => {
   const profile = await createTemporaryProfile();
   const config = await profile.loadConfig();

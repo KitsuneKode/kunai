@@ -359,6 +359,20 @@ export class QueueRepository {
     return true;
   }
 
+  /** What started turned out not to be the title: the claim is open again. */
+  reopenAcknowledged(id: string, sessionId: string, at: string): boolean {
+    const result = this.db
+      .query(
+        `UPDATE playlist_queue
+         SET status = 'in-flight', played_at = NULL, completed_at = NULL
+         WHERE id = ? AND session_id = ? AND status = 'played'`,
+      )
+      .run(id, sessionId);
+    if (result.changes === 0) return false;
+    this.touchSessionActivity(sessionId, at);
+    return true;
+  }
+
   /**
    * Pre-start failure: restore the exact in-flight row to pending with failure context.
    * Preserves queue_position so the item stays in place.

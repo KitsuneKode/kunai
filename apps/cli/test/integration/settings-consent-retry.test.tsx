@@ -362,6 +362,34 @@ test("a later explicit enable survives equal-valued in-flight consent", async ()
   expect((await p.disk()).installId).not.toBe("");
 });
 
+test("a nested choice changed back while the first save runs ends up changed back", async () => {
+  const p = await profile();
+  const initial = p.config.getRaw();
+  const original = initial.animeLanguageProfile.audio;
+  const writer = createSettingsDraftWriter(p.container, initial);
+  const saved = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const save = p.config.save.bind(p.config);
+  let writes = 0;
+  p.config.save = async () => {
+    await save();
+    if (++writes === 1) {
+      saved.resolve();
+      await release.promise;
+    }
+  };
+  const audio = (value: typeof original) => ({
+    ...initial,
+    animeLanguageProfile: { ...initial.animeLanguageProfile, audio: value },
+  });
+  const first = writer.save(audio("dub"));
+  await saved.promise;
+  const back = writer.save(audio(original));
+  release.resolve();
+  await Promise.all([first, back]);
+  expect((await p.disk()).animeLanguageProfile?.audio).toBe(original);
+});
+
 test("a failed withdrawal is retried when the pane closes", async () => {
   const p = await profile();
   await p.container.usageAnalytics.setConsent("enabled");

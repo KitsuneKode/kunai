@@ -201,6 +201,41 @@ describe("TmdbAdapter.apply", () => {
   });
 });
 
+describe("TmdbAdapter.connect", () => {
+  /** TMDB approving the link; `account` is what the last step answers. */
+  const approving =
+    (account: { id?: number; username?: string }) => async (input: string | URL | Request) =>
+      Response.json(
+        String(input).includes("/account")
+          ? account
+          : { success: true, request_token: "token", session_id: "session-1" },
+      );
+
+  test("stays disconnected when TMDB names no account or the link cannot be saved", async () => {
+    const nameless = new TmdbAdapter(tokenStore, "test-key", approving({}));
+    expect(await nameless.connect(signal())).toMatchObject({ ok: false });
+    expect(nameless.getConnection().state).not.toBe("connected");
+
+    const unsaved = new TmdbAdapter(
+      { ...tokenStore, patchTmdb: () => Promise.reject(new Error("disk full")) },
+      "test-key",
+      approving({ id: 12345, username: "kitsune" }),
+    );
+    expect(await unsaved.connect(signal())).toMatchObject({ ok: false });
+    expect(unsaved.getConnection().state).not.toBe("connected");
+  });
+
+  test("is connected once the link is saved", async () => {
+    const adapter = new TmdbAdapter(
+      tokenStore,
+      "test-key",
+      approving({ id: 12345, username: "kitsune" }),
+    );
+    expect(await adapter.connect(signal())).toMatchObject({ ok: true });
+    expect(adapter.getConnection()).toMatchObject({ state: "connected", username: "kitsune" });
+  });
+});
+
 describe("TmdbAdapter.disconnect", () => {
   test("uses the injected transport and cancellation signal to revoke the session", async () => {
     const { calls, fetchImpl } = recordingFetch();

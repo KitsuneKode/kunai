@@ -16,6 +16,9 @@ export type SettingsPointerEvent =
   | { readonly type: "search" }
   | { readonly type: "scroll"; readonly direction: "up" | "down" };
 
+/** The analytics answer only ever comes from a key the user pressed. */
+export const KEYSTROKE_ONLY_SETTING = "usageAnalytics";
+
 /** Pointer focus is explicit; clicks never masquerade as consent keystrokes. */
 export function handleSettingsPointer(
   event: SettingsPointerEvent,
@@ -90,7 +93,7 @@ export function handleSettingsPointer(
   const focused = { ...state, searchFocused: false, selectedIndex: index, error: null };
   if (index !== state.selectedIndex || state.searchFocused)
     return { handled: true, state: focused };
-  if (row.def.id === "usageAnalytics")
+  if (row.def.id === KEYSTROKE_ONLY_SETTING)
     return {
       handled: true,
       state: focused,

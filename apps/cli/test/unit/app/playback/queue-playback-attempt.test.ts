@@ -19,7 +19,7 @@ describe("createQueuePlaybackAttempt", () => {
     const acknowledgePlaybackStarted = mock(() => true);
     const rollbackBeforeStart = mock(() => true);
     const attempt = createQueuePlaybackAttempt(
-      { acknowledgePlaybackStarted, rollbackBeforeStart },
+      { acknowledgePlaybackStarted, rollbackBeforeStart, reopenAcknowledged: () => true },
       INTENT,
       { now: () => "2026-07-20T10:00:00.000Z" },
     );
@@ -41,7 +41,7 @@ describe("createQueuePlaybackAttempt", () => {
     const acknowledgePlaybackStarted = mock(() => true);
     const rollbackBeforeStart = mock(() => true);
     const attempt = createQueuePlaybackAttempt(
-      { acknowledgePlaybackStarted, rollbackBeforeStart },
+      { acknowledgePlaybackStarted, rollbackBeforeStart, reopenAcknowledged: () => true },
       INTENT,
       { now: () => "2026-07-20T11:00:00.000Z" },
     );
@@ -63,11 +63,29 @@ describe("createQueuePlaybackAttempt", () => {
     expect(rollbackBeforeStart).toHaveBeenCalledTimes(1);
   });
 
+  test("a start that was not the title gives the row back, and the next source can take it", () => {
+    const acknowledgePlaybackStarted = mock(() => true);
+    const rollbackBeforeStart = mock(() => true);
+    const reopenAcknowledged = mock(() => true);
+    const attempt = createQueuePlaybackAttempt(
+      { acknowledgePlaybackStarted, rollbackBeforeStart, reopenAcknowledged },
+      INTENT,
+    );
+    attempt.acknowledgeStarted();
+    attempt.withdrawStart();
+    expect(attempt.acknowledged).toBe(false);
+    expect(attempt.acknowledgeStarted()).toBe(true);
+    attempt.withdrawStart();
+    expect(attempt.rollbackIfUnacknowledged("playback-aborted")).toBe(true);
+    expect(reopenAcknowledged).toHaveBeenCalledTimes(2);
+  });
+
   test("failed acknowledge does not flip acknowledged", () => {
     const attempt = createQueuePlaybackAttempt(
       {
         acknowledgePlaybackStarted: () => false,
         rollbackBeforeStart: () => true,
+        reopenAcknowledged: () => true,
       },
       INTENT,
     );
@@ -95,7 +113,7 @@ describe("a claim naming an episode is consumed only by that episode", () => {
     const acknowledgePlaybackStarted = mock(() => true);
     const rollbackBeforeStart = mock(() => true);
     const attempt = createQueuePlaybackAttempt(
-      { acknowledgePlaybackStarted, rollbackBeforeStart },
+      { acknowledgePlaybackStarted, rollbackBeforeStart, reopenAcknowledged: () => true },
       SERIES,
     );
 
@@ -108,7 +126,11 @@ describe("a claim naming an episode is consumed only by that episode", () => {
   test("the named episode starting consumes it", () => {
     const acknowledgePlaybackStarted = mock(() => true);
     const attempt = createQueuePlaybackAttempt(
-      { acknowledgePlaybackStarted, rollbackBeforeStart: mock(() => true) },
+      {
+        acknowledgePlaybackStarted,
+        rollbackBeforeStart: mock(() => true),
+        reopenAcknowledged: () => true,
+      },
       SERIES,
     );
 

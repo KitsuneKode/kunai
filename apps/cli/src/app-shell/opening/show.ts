@@ -163,7 +163,6 @@ export function createShow(host: ShowHost): Show {
     ready: async () => void (await picture("kanna")),
     async film(grade, onWords) {
       const mine = begin();
-      skipping = host.still;
       const painting = await picture("kanna");
       if (mine !== scene) return;
       if (!painting) {
@@ -193,6 +192,7 @@ export function createShow(host: ShowHost): Show {
       }
       await settle(mine, "kanna", painting, grade);
     },
+    /** Also counts before the film begins, while its picture is loading. */
     skip() {
       skipping = true;
     },

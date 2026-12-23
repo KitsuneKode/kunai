@@ -190,7 +190,8 @@ export function resolveTmdbAuth(
   settingsKey = "",
 ): TmdbAuthResolution {
   const raw = env.KUNAI_TMDB_API_KEY;
-  const fromSettings = raw === undefined ? meaningful(settingsKey) : null;
+  // Blank counts as unset, as it does for catalog requests. A placeholder does not.
+  const fromSettings = raw?.trim() ? null : meaningful(settingsKey);
   if (fromSettings) {
     return { availability: { available: true, apiKeySource: "settings" }, apiKey: fromSettings };
   }

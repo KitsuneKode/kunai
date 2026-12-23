@@ -170,6 +170,15 @@ describe("resolveTmdbAuth", () => {
     }
   });
 
+  test("a blank environment key leaves the one from Settings in charge", () => {
+    const key = "0123456789abcdef0123456789abcdef";
+    expect(resolveTmdbAuth({ KUNAI_TMDB_API_KEY: " " }, key)).toEqual({
+      availability: { available: true, apiKeySource: "settings" },
+      apiKey: key,
+    });
+    expect(resolveTmdbAuth({ KUNAI_TMDB_API_KEY: "changeme" }, key).apiKey).toBeNull();
+  });
+
   test("requires an explicit application key for sync", () => {
     const resolution = resolveTmdbAuth({});
 
@@ -182,10 +191,6 @@ describe("resolveTmdbAuth", () => {
 
     expect(resolution.apiKey).toBe("typed-key");
     expect(resolution.availability).toEqual({ available: true, apiKeySource: "settings" });
-  });
-
-  test("an unusable environment value is not hidden by the key from Settings", () => {
-    expect(resolveTmdbAuth({ KUNAI_TMDB_API_KEY: "" }, "typed-key").apiKey).toBeNull();
   });
 
   test("availability carries no key value", () => {

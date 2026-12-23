@@ -9,11 +9,15 @@ import {
   runPostPlaybackMenu,
   type PostPlaybackMenuDeps,
 } from "@/app/playback/run-post-playback-menu";
+import { settleStartupFailurePanel } from "@/app/playback/startup-failure-menu";
 import { applyTrackPickRestart } from "@/app/playback/track-pick-restart";
 import type { TracksPanelPickResult } from "@/app/playback/tracks-panel-pick";
 import type { Container } from "@/container";
 import type { EpisodeAvailability } from "@/domain/playback/playback-policy";
+import type { SessionState } from "@/domain/session/SessionState";
 import type { EpisodeInfo, PlaybackResult, StreamInfo, TitleInfo } from "@/domain/types";
+
+import { testDouble } from "../../../harness/test-double";
 
 const title: TitleInfo = { id: "1396", name: "Test Show", type: "series" };
 const currentEpisode: EpisodeInfo = { season: 1, episode: 5 };
@@ -149,7 +153,9 @@ function createDeps(overrides: Partial<PostPlaybackMenuDeps> = {}): TestDeps {
       autoplayPaused: false,
       autoplaySessionPaused: false,
       signalAborted: false,
+      staying: false,
     }),
+    stayHere: () => {},
     getCompatibleProviders: () => [],
     switchPlaybackProviderFallback: async () => ({
       fromProviderId: "allanime",
@@ -320,6 +326,30 @@ describe("runPostPlaybackMenu", () => {
     // preference — only an explicit `a` toggle does.
     expect(run.playbackSession.autoplayPaused).toBe(false);
     expect(deps.dispatchCalls.some((c) => c.type === "autoplay" && c.value === true)).toBe(false);
+  });
+
+  test("an advance dismissed before the menu opened is not offered again by itself", async () => {
+    let countdowns = 0;
+    const deps = createDeps({
+      recommendationRail: testDouble<PostPlaybackMenuDeps["recommendationRail"]>({
+        resolveRailItems: async () => [
+          { id: "tmdb:9", type: "movie", title: "Next film", sourceId: "tmdb" },
+        ],
+      }),
+      updatePlaybackFeedback: ({ note }) => {
+        if (note?.startsWith("Up next")) countdowns += 1;
+      },
+      readAutoAdvanceGuards: () => ({
+        endReason: "eof",
+        autoplayPaused: false,
+        autoplaySessionPaused: false,
+        signalAborted: false,
+        staying: true,
+      }),
+    });
+    const result = await runPostPlaybackMenu(createRun(), createBaseIteration(), deps);
+    expect(result.kind).toBe("exit");
+    expect(countdowns).toBe(0);
   });
 
   test("degraded recovery without streams sets recompute flag (B6)", async () => {
@@ -519,6 +549,41 @@ describe("runPostPlaybackMenu", () => {
       },
     });
     expect(beginCalls).toEqual([{ id: "qe-advertised" }]);
+  });
+});
+
+describe("settleStartupFailurePanel", () => {
+  test("Try again keeps the position the failed attempt had already spent", async () => {
+    const run = createRun();
+    const deps = createDeps();
+    type Listener = Parameters<Container["stateManager"]["subscribe"]>[0];
+    let notify: Listener = () => {};
+    const stateManager = {
+      dispatch: () => {},
+      subscribe: (listener: Listener) => {
+        notify = listener;
+        return () => {};
+      },
+    };
+    const iteration = createBaseIteration({ streams: [{ id: "s1" }] });
+    const settled = settleStartupFailurePanel({
+      run,
+      iteration,
+      deps,
+      result: { ...iteration.result, endReason: "error" },
+      preparedStream: iteration.preparedStream,
+      container: testDouble<Container>({ ...deps.container, stateManager }),
+      signal: new AbortController().signal,
+      currentEpisode,
+      resolvedProviderId: "allanime",
+      resumeSeconds: 900,
+      title,
+    });
+    const at = (playbackStatus: SessionState["playbackStatus"]) =>
+      testDouble<SessionState>({ playbackStatus });
+    notify(at("loading"), { type: "SET_PLAYBACK_STATUS", status: "loading" }, at("error"));
+    expect(await settled).toBe("restart");
+    expect(run.pendingStart).toMatchObject({ startAt: 900, suppressResumePrompt: true });
   });
 });
 

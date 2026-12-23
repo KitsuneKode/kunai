@@ -226,6 +226,7 @@ export function Opening({
   );
   const [sound, setSound] = useState(soundOn);
   const show = useRef<Show | null>(null);
+  const skipped = useRef(false);
   const screen = useRef<OpeningScreen | null>(null);
   const side = wordsSide(columns, rows);
   const measured = useMeasured();
@@ -281,7 +282,7 @@ export function Opening({
       if (!still) {
         await soundReady();
         if (gone) return;
-        await playOpeningScore();
+        if (!skipped.current) await playOpeningScore();
       }
       if (gone) return;
       const night = nightOf(day);
@@ -355,6 +356,7 @@ export function Opening({
     if (step === "leaving") return;
     if (step === "film") {
       // The rest of the music belongs to a film nobody is watching any more.
+      skipped.current = true;
       quietSounds();
       playSound("choose", 0);
       show.current?.skip();

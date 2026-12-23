@@ -116,7 +116,8 @@ export function StageBackdrop({
         { maxWidthPx: longest, maxHeightPx: longest },
         signal,
       );
-      if (!prepared || signal.aborted) return;
+      if (signal.aborted) return;
+      if (!prepared) return pictureUrl === shown ? undefined : handover.release();
       const rgb = shadeStageArtwork({
         image: prepared.image,
         look,
@@ -138,7 +139,11 @@ export function StageBackdrop({
       setStagePicture(true);
     };
     const repaint = () => {
-      void paint().catch((error) => debugImage(`Stage backdrop failed: ${String(error)}`));
+      void paint().catch((error) => {
+        debugImage(`Stage backdrop failed: ${String(error)}`);
+        // The last title's picture must not stand in for this one's.
+        if (!controller.signal.aborted && pictureUrl !== shown) handover.release();
+      });
     };
     repaint();
     // A cleared screen takes the picture with it.

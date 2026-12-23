@@ -104,6 +104,7 @@ export type CreatePostPlaybackMenuDepsInput = {
   readonly chooseEpisodeFromMetadata: PostPlaybackMenuDeps["chooseEpisodeFromMetadata"];
   readonly episodeInfoFromSelection: PostPlaybackMenuDeps["episodeInfoFromSelection"];
   readonly readAutoAdvanceGuards: () => AutoAdvanceGuards;
+  readonly stayHere: () => void;
   readonly getCompatibleProviders: () => readonly { metadata: { id: string } }[];
   readonly teardownPlaybackForPostPlayExit: () => Promise<void>;
 };
@@ -148,6 +149,7 @@ export function createPostPlaybackMenuDeps(
     chooseEpisodeFromMetadata: input.chooseEpisodeFromMetadata,
     episodeInfoFromSelection: input.episodeInfoFromSelection,
     readAutoAdvanceGuards: input.readAutoAdvanceGuards,
+    stayHere: input.stayHere,
     getCompatibleProviders: input.getCompatibleProviders,
     switchPlaybackProviderFallback,
     teardownPlaybackForPostPlayExit: input.teardownPlaybackForPostPlayExit,
@@ -210,7 +212,7 @@ export async function runPostPlayMenu(
   } = episodeContext;
   const { effectiveTiming, preparedStream } = ready;
   const { handoffNextEpisodePrefetch } = prefetch;
-  const { nextEpisode, catalogAutoplayEndBanner, readAutoAdvanceGuards } = plan;
+  const { nextEpisode, catalogAutoplayEndBanner, readAutoAdvanceGuards, stayHere } = plan;
   const { stopAfterCurrentAtMenuEntry, recommendationRail } = upNext;
   const { openPlaybackShell } = await import("../../app-shell/ink-shell");
 
@@ -297,6 +299,7 @@ export async function runPostPlayMenu(
     },
     episodeInfoFromSelection,
     readAutoAdvanceGuards,
+    stayHere,
     getCompatibleProviders: () =>
       sourceAuthority.kind === "provider"
         ? providerRegistry.getCompatible(title, stateManager.getState().mode)

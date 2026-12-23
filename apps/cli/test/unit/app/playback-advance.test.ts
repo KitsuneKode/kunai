@@ -11,6 +11,7 @@ const guards = {
   autoplayPaused: false,
   autoplaySessionPaused: false,
   signalAborted: false,
+  staying: false,
 };
 
 const queueHead = {
@@ -26,6 +27,7 @@ describe("shouldOfferAutoAdvance", () => {
     expect(shouldOfferAutoAdvance({ ...guards, endReason: "quit" })).toBe(false);
     expect(shouldOfferAutoAdvance({ ...guards, autoplayPaused: true })).toBe(false);
     expect(shouldOfferAutoAdvance({ ...guards, signalAborted: true })).toBe(false);
+    expect(shouldOfferAutoAdvance({ ...guards, staying: true })).toBe(false);
   });
 });
 

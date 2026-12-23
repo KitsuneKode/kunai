@@ -254,24 +254,25 @@ export class TmdbAdapter implements SyncAdapter {
         return { ok: false, error: "TMDB session creation was not successful." };
       }
 
-      this.sessionId = sessionData.session_id;
+      const sessionId = sessionData.session_id;
 
       // The numeric id is required, not decorative: without it there is no
       // account path to write to, so a connect that cannot resolve one is a
       // failed connect rather than a half-usable link.
-      const identity = await this.fetchAccountIdentity(this.sessionId, signal);
+      const identity = await this.fetchAccountIdentity(sessionId, signal);
       if (!identity) {
-        this.sessionId = undefined;
         return { ok: false, error: "TMDB approved the session but returned no account id." };
       }
-      this.accountId = identity.accountId;
-      this.username = identity.username;
-
       await this.tokenStore.patchTmdb({
-        sessionId: this.sessionId,
+        sessionId,
         accountId: identity.accountId,
         ...(identity.username ? { username: identity.username } : {}),
       });
+      // Connected only once it is saved: a step that fails above leaves the
+      // account as it was, and connecting again starts over.
+      this.sessionId = sessionId;
+      this.accountId = identity.accountId;
+      this.username = identity.username;
 
       return { ok: true };
     } catch (e) {

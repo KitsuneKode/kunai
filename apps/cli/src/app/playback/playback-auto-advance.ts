@@ -50,6 +50,8 @@ export type CatalogAdvancePlan = {
     PlaybackLoopState["context"]["container"]["queueService"]["peekNext"]
   >;
   readonly readAutoAdvanceGuards: () => AutoAdvanceGuards;
+  /** A dismissed countdown: nothing else may start by itself after this title. */
+  readonly stayHere: () => void;
 };
 
 export type CatalogAdvanceOutcome =
@@ -101,11 +103,17 @@ export async function advanceToNextEpisode(
       quitNearEndThresholdMode: config.quitNearEndThresholdMode,
     },
   };
+  // Read before post-play consumes the session flag, and kept for the whole menu.
+  let staying = run.playbackSession.stopAfterCurrent;
+  const stayHere = () => {
+    staying = true;
+  };
   const readAutoAdvanceGuards = (): AutoAdvanceGuards => ({
     endReason: result.endReason,
     autoplayPaused: run.playbackSession.autoplayPaused,
     autoplaySessionPaused: stateManager.getState().autoplaySessionPaused,
     signalAborted: context.signal.aborted,
+    staying,
   });
   // One decision owns one exact queue head. Re-reading after the
   // catalog path would let a reordered row bypass or replace the
@@ -148,6 +156,7 @@ export async function advanceToNextEpisode(
     if (countdownResult === "cancelled") {
       // Stop/back/previous cancels this advance only; the session
       // autoplay preference reflects what the user set with `a`.
+      stayHere();
       const autoplayPaused = stateManager.getState().autoplaySessionPaused;
       run.playbackSession = {
         ...run.playbackSession,
@@ -221,6 +230,7 @@ export async function advanceToNextEpisode(
     catalogAutoplayEndBanner,
     autoAdvanceQueueHead,
     readAutoAdvanceGuards,
+    stayHere,
   };
 }
 
@@ -252,7 +262,7 @@ export async function openPostPlayAndRunUpNext(
   const { stateManager, player } = container;
   const { currentEpisode, playbackIterationAbort } = attempt;
   const { episodeAvailability } = episodeContext;
-  const { nextEpisode, autoAdvanceQueueHead, readAutoAdvanceGuards } = plan;
+  const { nextEpisode, autoAdvanceQueueHead, readAutoAdvanceGuards, stayHere } = plan;
   const stopAfterCurrentAtMenuEntry = run.playbackSession.stopAfterCurrent;
   if (run.playbackSession.stopAfterCurrent) {
     stateManager.dispatch({ type: "SET_SESSION_STOP_AFTER_CURRENT", enabled: false });
@@ -351,6 +361,7 @@ export async function openPostPlayAndRunUpNext(
         };
       }
       container.queueService.rollbackBeforeStart(autoNextDecision.intent, autoNextDecision.failure);
+      stayHere();
     }
     {
       const autoplayPaused = stateManager.getState().autoplaySessionPaused;
@@ -399,6 +410,7 @@ export async function openPostPlayAndRunUpNext(
         },
       };
     }
+    stayHere();
     {
       const autoplayPaused = stateManager.getState().autoplaySessionPaused;
       run.playbackSession = {

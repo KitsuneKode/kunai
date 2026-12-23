@@ -474,8 +474,11 @@ export async function playEpisode(
       localPlaybackSource: run.localPlaybackSource ?? undefined,
     });
     // Videos and local files can honestly be this short; a source's film cannot.
-    if (attempt.sourceAuthority.kind === "provider" && stateManager.getState().mode !== "youtube")
-      result = rejectPlaceholderClip(result);
+    if (attempt.sourceAuthority.kind === "provider" && stateManager.getState().mode !== "youtube") {
+      const played = result;
+      result = rejectPlaceholderClip(played);
+      if (result !== played) queueAttempt?.withdrawStart();
+    }
     if (isDetachedHandoffResult(result)) {
       queueAttempt?.rollbackIfUnacknowledged(
         "playback-aborted",
