@@ -18,7 +18,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { resolveEscStack, type EscLayer } from "../esc-stack";
 import { useSettledValue } from "../hooks/use-settled-value";
-import { MouseTarget } from "../mouse/MouseRegions";
 import { suppressPosterWhileNavigating } from "../poster-types";
 import { confirmLine } from "../primitives/ConfirmStrip";
 import { confirmStripKeyDecision, confirmStripOwnsInput } from "../primitives/ConfirmStrip.model";
@@ -33,12 +32,13 @@ import {
 } from "../shell-command-model";
 import { CommandPalette } from "../shell-command-ui";
 import { ResizeBlocker } from "../shell-primitives";
-import { getWindowStart, wrapText } from "../shell-text";
+import { wrapText } from "../shell-text";
 import { palette } from "../shell-theme";
 import { PosterOutput } from "../SixelPosterPane";
-import { StageAside, StagePage, useStagePageSpace } from "../stage/stage-page";
+import { choicesNeedAside, StageChoices } from "../stage/stage-choices";
+import { StagePage, useStagePageSpace } from "../stage/stage-page";
 import { PRESS, type StageKey } from "../stage/stage-parts";
-import { layoutStageRow, STAGE_ROW_MAX, StageMore, StageRow } from "../stage/stage-row";
+import { STAGE_ROW_MAX } from "../stage/stage-row";
 import { StageScreen } from "../stage/stage-screen";
 import { toShellAction, type ShellAction } from "../types";
 import { usePosterPreview } from "../use-poster-preview";
@@ -178,25 +178,14 @@ export function ListShell<T>({
 
   const { tooSmall, minColumns, minRows } = viewport;
   const space = useStagePageSpace();
-  // A panel only where a row cannot say it all itself.
-  const beside =
-    space.split &&
-    filterVisible &&
-    options.some(
-      (option) =>
-        option.previewImageUrl !== undefined ||
-        (option.detail !== undefined &&
-          layoutStageRow({ width: Math.min(space.width, STAGE_ROW_MAX), ...rowText(option) })
-            .detail !== option.detail),
-    );
-  const rowWidth = Math.min(beside ? space.listWidth : space.width, STAGE_ROW_MAX);
+  const beside = filterVisible && choicesNeedAside(options, space);
   // A fact goes on the top row; anything longer is a line of its own.
   const asideFits = subtitle.length <= Math.max(24, Math.floor(space.width / 3));
   const intro =
     asideFits || subtitle.length === 0
       ? []
       : wrapText(subtitle, Math.min(space.width, STAGE_ROW_MAX), 4);
-  const maxVisible = Math.max(1, space.rows - 1 - (intro.length > 0 ? intro.length + 1 : 0));
+  const maxVisible = Math.max(1, space.rows - (intro.length > 0 ? intro.length + 1 : 0));
 
   const { poster } = usePosterPreview(settledOption?.previewImageUrl, {
     rows: 9,
@@ -456,49 +445,26 @@ export function ListShell<T>({
       ];
   const asked = confirmLine(confirm.state);
 
-  const first = getWindowStart(index, filteredOptions.length, maxVisible);
-  const shown = filteredOptions.slice(first, first + maxVisible);
   const rows = (
-    <Box flexDirection="column" width={rowWidth} flexShrink={0}>
-      {shown.map((option, offset) => {
-        const at = first + offset;
-        const selected = at === index;
-        return (
-          <MouseTarget
-            key={listShellOptionKey(option) ?? `${option.label}:${at}`}
-            id={`list-shell:row:${at}`}
-            active={!asking && !commandMode && !confirmed}
-            flexShrink={0}
-            onClick={() => (selected ? choose(option) : setIndex(at))}
-            onWheel={(direction) =>
-              setIndex((current) =>
-                Math.max(
-                  0,
-                  Math.min(filteredOptions.length - 1, current + (direction === "up" ? -1 : 1)),
-                ),
-              )
-            }
-          >
-            <StageRow
-              selected={selected}
-              width={rowWidth}
-              {...rowText(option)}
-              end={
-                option.chips
-                  ? undefined
-                  : filterVisible
-                    ? undefined
-                    : (option.shortcut ?? numberFor(at))
-              }
-              chips={option.chips}
-              quiet={option.disabled}
-              labelColor={option.destructive ? palette.warn : undefined}
-            />
-          </MouseTarget>
-        );
-      })}
-      <StageMore above={first} below={filteredOptions.length - first - shown.length} />
-    </Box>
+    <StageChoices
+      id="list-shell:row"
+      choices={filteredOptions}
+      index={index}
+      space={space}
+      rows={maxVisible}
+      beside={beside}
+      ends={filterVisible ? undefined : (at, option) => option.shortcut ?? numberFor(at)}
+      keyOf={(option, at) => `${listShellOptionKey(option) ?? option.label}:${at}`}
+      active={!asking && !commandMode && !confirmed}
+      onPick={(at) => (at === index ? choose(filteredOptions[at]) : setIndex(at))}
+      onMove={setIndex}
+    >
+      {showHeavyPoster ? (
+        <Box marginTop={1}>
+          <PosterOutput poster={poster} />
+        </Box>
+      ) : null}
+    </StageChoices>
   );
 
   // Nothing to look through: one question, asked the way every other one is.
@@ -557,23 +523,7 @@ export function ListShell<T>({
       {filteredOptions.length === 0 ? (
         <Text color={palette.muted}>{`Nothing here called ${filterQuery.trim()}`}</Text>
       ) : (
-        <Box justifyContent="space-between" overflow="hidden">
-          {rows}
-          {beside && selectedOption ? (
-            <StageAside
-              title={selectedOption.label}
-              text={selectedOption.detail}
-              width={space.sideWidth}
-              rows={space.rows}
-            >
-              {showHeavyPoster ? (
-                <Box marginTop={1}>
-                  <PosterOutput poster={poster} />
-                </Box>
-              ) : null}
-            </StageAside>
-          ) : null}
-        </Box>
+        rows
       )}
     </StagePage>
   );
@@ -582,10 +532,6 @@ export function ListShell<T>({
 /** Rows can be picked by number while there are only a few of them. */
 function numberFor(index: number): string | undefined {
   return index < 9 ? String(index + 1) : undefined;
-}
-
-function rowText(option: { readonly label: string; readonly detail?: string }) {
-  return { label: option.label, detail: option.detail };
 }
 
 export function openListShell<T>({

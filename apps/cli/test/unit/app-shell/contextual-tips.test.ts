@@ -161,7 +161,7 @@ describe("tip eligibility", () => {
 describe("tip copy", () => {
   test("renders the real chord, so copy can never drift from the binding", () => {
     const mode = contextualTipForCommand("toggle-mode", "browse")!;
-    expect(contextualTipLine(mode)).toBe("tip: Tab / ⇧Tab switches to anime or YouTube");
+    expect(contextualTipLine(mode)).toBe("tip: Tab / Shift+Tab switches to anime or YouTube");
 
     const help = contextualTipForCommand("help", "postPlayback")!;
     expect(contextualTipLine(help)).toBe("tip: ? opens help");
@@ -191,7 +191,7 @@ describe("notePaletteCommand", () => {
     await drainMicrotasks();
     await config.flushPending();
 
-    expect(lines).toEqual(["tip: Tab / ⇧Tab switches to anime or YouTube"]);
+    expect(lines).toEqual(["tip: Tab / Shift+Tab switches to anime or YouTube"]);
     expect(config.seenTips).toEqual(["tip-mode-tab"]);
 
     // Second pick on the same service: already seen, stays silent.
@@ -220,7 +220,10 @@ describe("notePaletteCommand", () => {
     notePaletteCommand(container, "browse", "toggle-mode");
     await drainMicrotasks();
 
-    expect(lines).toEqual(["tip: h opens history", "tip: Tab / ⇧Tab switches to anime or YouTube"]);
+    expect(lines).toEqual([
+      "tip: h opens history",
+      "tip: Tab / Shift+Tab switches to anime or YouTube",
+    ]);
   });
 
   test("stays silent when the user disabled tips", async () => {
@@ -253,7 +256,7 @@ describe("notePaletteCommand", () => {
     stateManager.dispatch({ type: "CLOSE_TOP_OVERLAY" });
     notePaletteCommand(container, "browse", "toggle-mode");
     await drainMicrotasks();
-    expect(lines).toEqual(["tip: Tab / ⇧Tab switches to anime or YouTube"]);
+    expect(lines).toEqual(["tip: Tab / Shift+Tab switches to anime or YouTube"]);
   });
 
   test("does nothing for commands with no lesson on this surface", async () => {
@@ -323,7 +326,7 @@ describe("the tips catalog", () => {
     expect(catalog.length).toBe(CONTEXTUAL_TIPS.length + Object.keys(MOMENT_TIPS).length);
     const mode = catalog.find((entry) => entry.id === "tip-mode-tab");
     expect(mode?.seen).toBe(true);
-    expect(mode?.line).toBe("tip: Tab / ⇧Tab switches to anime or YouTube");
+    expect(mode?.line).toBe("tip: Tab / Shift+Tab switches to anime or YouTube");
     const unseen = catalog.find((entry) => entry.id === "tip-help-key");
     expect(unseen?.seen).toBe(false);
   });
@@ -337,11 +340,13 @@ describe("the transient row", () => {
     presenceBootLine: null,
     streakAtRiskAlert: null,
     weeklyDigestLine: null,
-    tipLine: "tip: Tab / ⇧Tab switches to anime or YouTube",
+    tipLine: "tip: Tab / Shift+Tab switches to anime or YouTube",
   };
 
   test("shows the tip when nothing louder is pending", () => {
-    expect(selectTransientRow(base)?.text).toBe("tip: Tab / ⇧Tab switches to anime or YouTube");
+    expect(selectTransientRow(base)?.text).toBe(
+      "tip: Tab / Shift+Tab switches to anime or YouTube",
+    );
     expect(selectTransientRow(base)?.dim).toBe(true);
   });
 

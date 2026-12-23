@@ -141,5 +141,5 @@ export function formatProviderHealthBadge(
   if (health.effectiveStatus === "down") {
     parts.push("skipped in auto-fallback");
   }
-  return parts.join(" · ");
+  return parts.join(", ");
 }

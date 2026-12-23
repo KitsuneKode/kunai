@@ -23,14 +23,14 @@ export type TransientRowLine = {
   readonly tone: ShellStatusTone;
   /** Bright accent (a fresh notification arrival) — overrides the tone color. */
   readonly accent: boolean;
-  /** Render dim (calm/info) vs full intensity. */
-  readonly dim: boolean;
+  /** Nothing to act on: drawn in the muted text colour instead of a status hue. */
+  readonly quiet: boolean;
 };
 
 // The shell reserves ONE transient row; exactly one line wins, by priority:
 // genuine alert → notification arrival toast → undo strip → streak milestone →
 // presence boot → streak-at-risk → weekly digest → contextual tip. Arrivals
-// render bright; calm infos dim. The undo strip outranks the standing
+// render bright; calm lines stay quiet. The undo strip outranks the standing
 // decorations because it is the only transient that offers a keypress (`z`),
 // but it stays below genuine alerts and fresh notification arrivals, which
 // carry more urgency. The tip sits last on purpose: a coaching line must
@@ -38,19 +38,19 @@ export type TransientRowLine = {
 // Keeping this pure makes the priority testable without mounting the shell.
 export function selectTransientRow(input: TransientRowInput): TransientRowLine | null {
   if (input.notificationToast && input.notificationToastPriority === "immediate") {
-    return { text: input.notificationToast, tone: "info", accent: true, dim: false };
+    return { text: input.notificationToast, tone: "info", accent: true, quiet: false };
   }
   if (input.alert) {
-    return { text: input.alert.text, tone: input.alert.tone, accent: false, dim: true };
+    return { text: input.alert.text, tone: input.alert.tone, accent: false, quiet: false };
   }
   if (input.undoLine) {
-    return { text: input.undoLine.text, tone: input.undoLine.tone, accent: false, dim: false };
+    return { text: input.undoLine.text, tone: input.undoLine.tone, accent: false, quiet: false };
   }
   if (input.notificationToast) {
-    return { text: input.notificationToast, tone: "info", accent: true, dim: false };
+    return { text: input.notificationToast, tone: "info", accent: true, quiet: false };
   }
   if (input.streakMilestoneAlert) {
-    return { text: input.streakMilestoneAlert, tone: "warning", accent: false, dim: true };
+    return { text: input.streakMilestoneAlert, tone: "info", accent: false, quiet: true };
   }
   if (input.presenceBootLine) {
     const calm =
@@ -59,17 +59,17 @@ export function selectTransientRow(input: TransientRowInput): TransientRowLine |
       text: input.presenceBootLine.text,
       tone: input.presenceBootLine.tone,
       accent: false,
-      dim: calm,
+      quiet: calm,
     };
   }
   if (input.streakAtRiskAlert) {
-    return { text: input.streakAtRiskAlert, tone: "warning", accent: false, dim: true };
+    return { text: input.streakAtRiskAlert, tone: "info", accent: false, quiet: true };
   }
   if (input.weeklyDigestLine) {
-    return { text: input.weeklyDigestLine, tone: "info", accent: false, dim: true };
+    return { text: input.weeklyDigestLine, tone: "info", accent: false, quiet: true };
   }
   if (input.tipLine) {
-    return { text: input.tipLine, tone: "info", accent: false, dim: true };
+    return { text: input.tipLine, tone: "info", accent: false, quiet: true };
   }
   return null;
 }

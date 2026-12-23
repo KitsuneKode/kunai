@@ -21,9 +21,9 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingRowD
     {
       kind: "section",
       id: "section:accounts",
-      label: "Accounts & Sync",
+      label: "Accounts",
       tabLabel: "Accounts",
-      detail: "AniList and TMDB tracker sync, your own API keys, and Discord Rich Presence",
+      detail: "AniList, TMDB, Discord and your own keys",
     },
     ...syncSettingsRows(ctx),
     ...keySettingsRows(ctx),

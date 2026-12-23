@@ -38,8 +38,8 @@ export async function handleSync(container: Container): Promise<"handled"> {
         if (connection.state === "unavailable" && connection.savedSession) {
           return {
             value: { type: "disconnect", id: adapter.id } as const,
-            label: `${adapter.displayName}  ·  sync paused`,
-            detail: "Select to disconnect locally",
+            label: adapter.displayName,
+            detail: "Paused. Choose it to disconnect",
           };
         }
         const who = connection.state === "connected" ? connection.username : undefined;
@@ -49,32 +49,26 @@ export async function handleSync(container: Container): Promise<"handled"> {
           connection.state === "connected"
             ? { type: "disconnect", id: adapter.id }
             : { type: "connect", id: adapter.id };
-        const label =
-          connection.state === "connected"
-            ? `${adapter.displayName}  ·  connected${who ? ` as @${who}` : ""}`
-            : connection.state === "needs-reauth"
-              ? `${adapter.displayName}  ·  sign-in expired`
-              : `${adapter.displayName}  ·  not connected`;
         return {
           value: action,
-          label,
+          label: adapter.displayName,
           detail:
             connection.state === "connected"
-              ? "Select to disconnect"
+              ? `Connected${who ? ` as @${who}` : ""}. Choose it to disconnect`
               : connection.state === "needs-reauth"
-                ? "Queued changes are held until you sign in again"
-                : "Select to connect",
+                ? "Sign in again. Your changes are waiting"
+                : "Not connected. Choose it to sign in",
         };
       }),
-      { value: { type: "push-now" }, label: "Sync now" },
+      { value: { type: "push-now" }, label: "Send everything now" },
       { value: { type: "back" }, label: "Back" },
     ];
 
     const connectedCount = adapters.filter((a) => a.getConnection().state === "connected").length;
     const subtitle =
       connectedCount > 0
-        ? `${connectedCount} service${connectedCount === 1 ? "" : "s"} connected`
-        : "No sync services connected. Select a service to link your account.";
+        ? "What you watch is copied to your account."
+        : "Sign in to copy what you watch to your account.";
 
     const picked = await chooseFromListShell({
       title: "Sync",
@@ -91,7 +85,7 @@ export async function handleSync(container: Container): Promise<"handled"> {
 
       container.stateManager.dispatch({
         type: "SET_PLAYBACK_FEEDBACK",
-        note: `Syncing ${entries.length} entries…`,
+        note: "Sending what you watched…",
       });
 
       // One call for the whole batch. The old loop pushed each entry through a
@@ -103,7 +97,7 @@ export async function handleSync(container: Container): Promise<"handled"> {
         type: "SET_PLAYBACK_FEEDBACK",
         note:
           result.status === "already-running"
-            ? `Sync already running; ${result.enqueued} new operation(s) remain pending.`
+            ? "Already sending. The rest will follow."
             : describeSyncSummary(result.summary),
       });
       continue;
@@ -122,10 +116,10 @@ export async function handleSync(container: Container): Promise<"handled"> {
 
       const confirm = await chooseFromListShell({
         title: `Disconnect ${adapter.displayName}?`,
-        subtitle: "Your local history will be kept",
+        subtitle: "Your history on this computer stays.",
         actionContext,
         options: [
-          { value: true, label: `Yes, disconnect ${adapter.displayName}` },
+          { value: true, label: "Disconnect" },
           { value: false, label: "Cancel" },
         ],
       });

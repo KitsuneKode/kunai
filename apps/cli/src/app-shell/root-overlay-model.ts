@@ -1,8 +1,6 @@
 import type { OverlayState, SessionState } from "@/domain/session/SessionState";
-import type { KitsuneConfig } from "@/services/persistence/ConfigService";
 
 import type { RootOwnedOverlay } from "./root-shell-state";
-import { buildSettingsSummary } from "./settings/build-page";
 import type { ShellPickerOption } from "./types";
 
 export function isRootChoiceOverlay(
@@ -95,46 +93,5 @@ export function getRootOverlayTitle(overlay: RootOwnedOverlay, _state: SessionSt
   if (overlay.type === "subtitle_picker") return "Choose subtitles";
   if (overlay.type === "recommendation_picker") return "Recommendations";
   if (overlay.type === "tracks_panel") return "Tracks";
-  return "Source";
-}
-
-export function getRootOverlaySubtitle({
-  overlay,
-  state,
-  settingsDraft,
-  config,
-  settingsError,
-}: {
-  readonly overlay: RootOwnedOverlay;
-  readonly state: SessionState;
-  readonly settingsDraft: KitsuneConfig | null;
-  readonly config: KitsuneConfig;
-  readonly settingsError: string | null;
-}): string {
-  if (overlay.type === "help") return "Global commands, editing, filtering, and shell behavior";
-  if (overlay.type === "guide") return "What Kunai can do, grouped by task · Enter runs it";
-  if (overlay.type === "about") return "Kunai";
-  if (overlay.type === "diagnostics") return "Current runtime snapshot and recent spans";
-  if (overlay.type === "settings")
-    return settingsError ?? buildSettingsSummary(settingsDraft ?? config);
-  if (overlay.type === "season_picker") return `Current season ${overlay.currentSeason}`;
-  if (overlay.type === "episode_picker") {
-    const seriesName = state.currentTitle?.name ?? "Series";
-    const watched = overlay.options.filter((option) => option.tone === "success").length;
-    const total = overlay.options.length;
-    const progress = total > 0 ? Math.round((watched / total) * 100) : 0;
-    const parts = [seriesName, `S${String(overlay.season).padStart(2, "0")}`, `${total} eps`];
-    if (progress > 0) parts.push(`${progress}% complete`);
-    parts.push("s season", "m watched");
-    return parts.join("  ·  ");
-  }
-  if (overlay.type === "subtitle_picker") return `${overlay.options.length} tracks available`;
-  if (overlay.type === "recommendation_picker")
-    return `${overlay.options.length} picks based on your watch history`;
-  if (overlay.type === "tracks_panel") {
-    if (overlay.providerLabel) return overlay.providerLabel;
-    const provider = state.provider;
-    return provider ? `Source: ${provider}` : "Choose source, quality, or audio";
-  }
-  return `Using ${state.provider}`;
+  return "Sources";
 }

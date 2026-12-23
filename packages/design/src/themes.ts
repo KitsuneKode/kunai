@@ -26,7 +26,7 @@ export const THEMES = {
   "ember-dusk": {
     name: "ember-dusk",
     label: "Ember Dusk",
-    detail: "Kunai brand theme — warm ink surfaces, rose accent",
+    detail: "Warm dark brown with rose",
     appearance: "dark",
     contrast: "standard",
     palette: emberDuskPalette,
@@ -34,7 +34,7 @@ export const THEMES = {
   "paper-sakura": {
     name: "paper-sakura",
     label: "Paper Sakura (Light)",
-    detail: "Light washi surfaces, deep plum ink, rose accent — AA contrast",
+    detail: "Light paper with dark plum text",
     appearance: "light",
     contrast: "standard",
     palette: paperSakuraPalette,
@@ -42,7 +42,7 @@ export const THEMES = {
   "sumi-sakura": {
     name: "sumi-sakura",
     label: "Sumi Sakura",
-    detail: "Website ink-stone surfaces, paper-white text, rare sakura accent",
+    detail: "Near black with a little pink. The colours of the Kunai website",
     appearance: "dark",
     contrast: "standard",
     palette: sumiSakuraPalette,
@@ -50,7 +50,7 @@ export const THEMES = {
   "high-contrast-dark": {
     name: "high-contrast-dark",
     label: "High Contrast Dark",
-    detail: "Pure black canvas, AAA text and status contrast, crisp borders",
+    detail: "Pure black with the brightest text",
     appearance: "dark",
     contrast: "high",
     palette: highContrastDarkPalette,
@@ -58,7 +58,7 @@ export const THEMES = {
   "high-contrast-light": {
     name: "high-contrast-light",
     label: "High Contrast Light",
-    detail: "Pure white canvas, AAA text and status contrast, crisp borders",
+    detail: "Pure white with the darkest text",
     appearance: "light",
     contrast: "high",
     palette: highContrastLightPalette,
@@ -66,7 +66,7 @@ export const THEMES = {
   kitsunebi: {
     name: "kitsunebi",
     label: "Kitsunebi",
-    detail: "Foxfire teal over warm lacquer — the sibling brand experiment",
+    detail: "Dark brown with teal",
     appearance: "dark",
     contrast: "standard",
     palette: kitsunebiPalette,
@@ -74,7 +74,7 @@ export const THEMES = {
   nord: {
     name: "nord",
     label: "Nord",
-    detail: "Arctic blues, frost accent — the classic nordtheme palette",
+    detail: "Cool grey blue",
     appearance: "dark",
     contrast: "standard",
     palette: nordPalette,
@@ -82,7 +82,7 @@ export const THEMES = {
   "tokyo-night": {
     name: "tokyo-night",
     label: "Tokyo Night",
-    detail: "Deep indigo, signature blue — the tokyonight.nvim palette",
+    detail: "Deep indigo with bright blue",
     appearance: "dark",
     contrast: "standard",
     palette: tokyoNightPalette,
@@ -90,7 +90,7 @@ export const THEMES = {
   "catppuccin-mocha": {
     name: "catppuccin-mocha",
     label: "Catppuccin Mocha",
-    detail: "Pastel on the darkest Catppuccin flavour, mauve accent",
+    detail: "Dark with soft pastels",
     appearance: "dark",
     contrast: "standard",
     palette: catppuccinMochaPalette,
@@ -98,7 +98,7 @@ export const THEMES = {
   dracula: {
     name: "dracula",
     label: "Dracula",
-    detail: "Purple-grey surfaces, pink accent — the draculatheme palette",
+    detail: "Purple grey with pink",
     appearance: "dark",
     contrast: "standard",
     palette: draculaPalette,
@@ -106,7 +106,7 @@ export const THEMES = {
   "rose-pine": {
     name: "rose-pine",
     label: "Rosé Pine",
-    detail: "Muted violets, rose accent — the Rosé Pine main variant",
+    detail: "Muted violet with rose",
     appearance: "dark",
     contrast: "standard",
     palette: rosePinePalette,
@@ -114,7 +114,7 @@ export const THEMES = {
   gruvbox: {
     name: "gruvbox",
     label: "Gruvbox",
-    detail: "Warm retro groove — brown surfaces, signature orange accent",
+    detail: "Warm brown with orange",
     appearance: "dark",
     contrast: "standard",
     palette: gruvboxPalette,

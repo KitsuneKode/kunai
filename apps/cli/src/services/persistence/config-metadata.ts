@@ -241,7 +241,7 @@ export const CONFIG_METADATA = [
   },
   {
     key: "providerPriority",
-    label: "Series provider priority",
+    label: "Series and films order",
     section: "providers",
     effect: "after-save",
     privacy: "local",
@@ -249,7 +249,7 @@ export const CONFIG_METADATA = [
   },
   {
     key: "animeProviderPriority",
-    label: "Anime provider priority",
+    label: "Anime order",
     section: "providers",
     effect: "after-save",
     privacy: "local",
@@ -257,7 +257,7 @@ export const CONFIG_METADATA = [
   },
   {
     key: "youtubeProviderPriority",
-    label: "YouTube provider priority",
+    label: "YouTube order",
     section: "providers",
     effect: "after-save",
     privacy: "local",

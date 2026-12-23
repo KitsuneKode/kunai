@@ -15,13 +15,13 @@ export const MPV_WINDOW_KEYBINDINGS: readonly KeyBinding[] = [
   {
     id: "player-cycle-audio",
     chord: { input: "A", shift: true },
-    display: "⇧A",
+    display: "Shift+A",
     label: "Cycle audio or sub/dub (mpv window)",
   },
   {
     id: "player-share-moment",
     chord: { input: "s", ctrl: true, shift: true },
-    display: "Ctrl+⇧S",
+    display: "Ctrl+Shift+S",
     label: "Copy a share link at this moment (mpv window)",
   },
 ].map((binding) => ({ ...binding, scope: "player", group: "In the player", helpOnly: true }));

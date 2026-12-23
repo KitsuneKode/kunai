@@ -30,7 +30,7 @@ export function describeProviderResolveAttemptNote({
     return "Last try here before Kunai changes source.";
   }
 
-  return "⇧F skips to the next source.";
+  return "Shift+F skips to the next source.";
 }
 
 export function describeProviderResolveProviderNote(isFallback: boolean): string {

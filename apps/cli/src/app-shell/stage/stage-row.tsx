@@ -112,7 +112,7 @@ export const StageRow = React.memo(function StageRow({
     width,
     label,
     detail,
-    end: chips ? "██".repeat(chips.length) : end,
+    end: chips ? `${end ? `${end}  ` : ""}${"██".repeat(chips.length)}` : end,
     labelColumns,
   });
   return (
@@ -132,11 +132,14 @@ export const StageRow = React.memo(function StageRow({
         {fit.detail ? <Text color={palette.muted}>{`  ${fit.detail}`}</Text> : null}
         {fit.gap}
         {chips ? (
-          chips.map((color) => (
-            <Text key={color} color={color}>
-              ██
-            </Text>
-          ))
+          <>
+            {end ? <Text color={endColor ?? palette.textDim}>{`${end}  `}</Text> : null}
+            {chips.map((color) => (
+              <Text key={color} color={color}>
+                ██
+              </Text>
+            ))}
+          </>
         ) : (
           <Text color={endColor ?? palette.textDim}>{fit.end}</Text>
         )}

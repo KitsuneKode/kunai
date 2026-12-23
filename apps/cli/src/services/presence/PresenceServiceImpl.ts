@@ -809,13 +809,13 @@ export function describePresenceConfiguration(
   const source = resolvePresenceClientIdSource(config, env);
   const clientIdSource =
     source === "config"
-      ? "config client id"
+      ? ", with your own Discord app"
       : source === "environment"
-        ? "env client id"
+        ? ", with your own Discord app"
         : source === "default"
-          ? "default client id"
-          : "missing client id";
-  return `${config.presenceProvider}  ·  privacy ${config.presencePrivacy}  ·  ${clientIdSource}`;
+          ? ""
+          : ", but no Discord app is set";
+  return `on, ${config.presencePrivacy === "full" ? "showing the title" : "hiding the title"}${clientIdSource}`;
 }
 
 export function resolvePresenceClientId(
@@ -893,9 +893,9 @@ export function buildPresenceSnapshot({
       clientIdSource,
       canConnect: false,
       detail: unavailableReason
-        ? `unavailable  ·  ${unavailableReason}${retrySeconds ? `  ·  retrying in ${retrySeconds}s` : ""}`
+        ? `unavailable, ${unavailableReason}${retrySeconds ? `, retrying in ${retrySeconds}s` : ""}`
         : retrySeconds
-          ? `unavailable  ·  retrying in ${retrySeconds}s`
+          ? `unavailable, retrying in ${retrySeconds}s`
           : "unavailable",
     };
   }

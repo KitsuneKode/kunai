@@ -65,7 +65,7 @@ function formatFailureCode(failure: Record<string, unknown> | null): string | nu
   ];
   if (message) parts.push(message);
 
-  return parts.filter((part): part is string => Boolean(part)).join(" · ");
+  return parts.filter((part): part is string => Boolean(part)).join(", ");
 }
 
 function formatProviderAttemptFailure(context: Record<string, unknown> | null): string | null {
@@ -80,7 +80,7 @@ function formatProviderAttemptFailure(context: Record<string, unknown> | null): 
     message,
   ]
     .filter((part): part is string => Boolean(part))
-    .join(" · ");
+    .join(", ");
 }
 
 function formatElapsedMs(ms: number): string {
@@ -108,7 +108,7 @@ function summarizeTraceContext(context: Record<string, unknown>): string | null 
     subtitleCandidates !== null ? `${subtitleCandidates} subtitles` : null,
   ];
 
-  return parts.filter((part): part is string => Boolean(part)).join(" · ");
+  return parts.filter((part): part is string => Boolean(part)).join(", ");
 }
 
 export function formatNetworkRate(bytesPerSecond: number | null | undefined): string {
@@ -158,7 +158,7 @@ export function summarizePlaybackNetworkHealth(
     const seconds = asFiniteNumber(context.secondsWithoutProgress);
     return {
       label: "Network",
-      detail: `${kind === "network-read-dead" ? "read idle" : "stalled"}${seconds ? ` for ${seconds}s` : ""} · recover or switch source`,
+      detail: `${kind === "network-read-dead" ? "read idle" : "stalled"}${seconds ? ` for ${seconds}s` : ""}, recover or switch source`,
       tone: "error",
     };
   }
@@ -168,7 +168,7 @@ export function summarizePlaybackNetworkHealth(
     const attempt = asFiniteNumber(context.attempt);
     return {
       label: "Network",
-      detail: `same-stream reconnect ${phase}${attempt ? ` · attempt ${attempt}` : ""}`,
+      detail: `same-stream reconnect ${phase}${attempt ? `, attempt ${attempt}` : ""}`,
       tone: phase === "failed" ? "error" : phase === "complete" ? "success" : "warning",
     };
   }
@@ -188,7 +188,7 @@ export function summarizePlaybackNetworkHealth(
 
     return {
       label: "Network",
-      detail: `${parts.join(" · ")} · buffering`,
+      detail: `${parts.join(", ")}, buffering`,
       tone: speed && speed > 0 ? "warning" : "error",
     };
   }
@@ -201,14 +201,14 @@ export function summarizePlaybackNetworkHealth(
 
     return {
       label: "Network",
-      detail: `${parts.join(" · ")} · HLS active`,
+      detail: `${parts.join(", ")}, HLS active`,
       tone: speed === 0 ? "warning" : "success",
     };
   }
 
   return {
     label: "Network",
-    detail: "playback started · waiting for speed sample",
+    detail: "playback started, waiting for speed sample",
     tone: "info",
   };
 }
@@ -257,7 +257,7 @@ export function summarizeProviderHealth(
     }
     return {
       label: "Provider",
-      detail: `${provider} · no resolve traces yet`,
+      detail: `${provider}, nothing played yet`,
       tone: "neutral",
     };
   }
@@ -271,7 +271,7 @@ export function summarizeProviderHealth(
     const readableStage = stage.replaceAll("-", " ");
     return {
       label: "Provider",
-      detail: `${provider} · ${readableStage}`,
+      detail: `${provider}, ${readableStage}`,
       tone: "info",
     };
   }
@@ -288,7 +288,7 @@ export function summarizeProviderHealth(
       duration ?? (attemptElapsedMs ? formatElapsedMs(attemptElapsedMs) : null);
     return {
       label: "Provider",
-      detail: `${provider} · failed${stage}${resolvedDuration ? ` after ${resolvedDuration}` : ""}${failure ? ` · ${failure}` : ""}`,
+      detail: `${provider}, failed${stage}${resolvedDuration ? ` after ${resolvedDuration}` : ""}${failure ? `, ${failure}` : ""}`,
       tone: "error",
     };
   }
@@ -296,7 +296,7 @@ export function summarizeProviderHealth(
   if (providerEvent.message.includes("cache hit") || providerEvent.message.includes("prefetched")) {
     return {
       label: "Provider",
-      detail: `${provider} · cached stream ready`,
+      detail: `${provider}, cached stream ready`,
       tone: "success",
     };
   }
@@ -314,18 +314,18 @@ export function summarizeProviderHealth(
     const subtitleCandidates = asFiniteNumber(context?.subtitleCandidates);
     const inventory =
       streamCandidates !== null
-        ? ` · ${streamCandidates} streams${subtitleCandidates !== null ? ` · ${subtitleCandidates} subtitles` : ""}`
+        ? `, ${streamCandidates} streams${subtitleCandidates !== null ? `, ${subtitleCandidates} subtitles` : ""}`
         : "";
     return {
       label: "Provider",
-      detail: `${provider} · resolved${duration ? ` in ${duration}` : ""}${inventory}`,
+      detail: `${provider}, resolved${duration ? ` in ${duration}` : ""}${inventory}`,
       tone: "success",
     };
   }
 
   return {
     label: "Provider",
-    detail: `${provider} · resolving`,
+    detail: `${provider}, resolving`,
     tone: "info",
   };
 }
@@ -363,7 +363,7 @@ function appendProviderHealthResetHint(
   status: EffectiveProviderHealthStatus | undefined,
 ): string {
   if (status !== "degraded" && status !== "down") return detail;
-  return `${detail}  ·  /reset-provider-health`;
+  return `${detail}, /reset-provider-health`;
 }
 
 export function buildRuntimeHealthSnapshot(input: {
@@ -379,7 +379,7 @@ export function buildRuntimeHealthSnapshot(input: {
   const persistedBadge = formatProviderHealthBadge(effective ?? undefined);
   const healthDetail = persistedBadge
     ? appendProviderHealthResetHint(
-        `${eventProvider.detail}  ·  health: ${persistedBadge}`,
+        `${eventProvider.detail}, health: ${persistedBadge}`,
         effective?.effectiveStatus,
       )
     : eventProvider.detail;

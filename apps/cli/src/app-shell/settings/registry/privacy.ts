@@ -24,7 +24,7 @@ export function analyticsSettingDetail(config: KitsuneConfig): string {
   if (config.analytics !== "enabled") return ANALYTICS_DETAIL;
 
   const sentAt = config.lastAnalyticsPingAt;
-  if (!sentAt) return `${ANALYTICS_DETAIL} · nothing sent yet`;
+  if (!sentAt) return `${ANALYTICS_DETAIL}. Nothing sent yet`;
 
   // A hand-edited or corrupt config must not take the Settings screen down.
   // `toISOString()` throws on an invalid Date, and "finite and positive" is not
@@ -34,7 +34,7 @@ export function analyticsSettingDetail(config: KitsuneConfig): string {
   if (!Number.isFinite(sentAt) || sentAt <= 0 || sentAt > MAX_TIME_MS) return ANALYTICS_DETAIL;
 
   const when = formatRelativeTime(new Date(sentAt).toISOString());
-  return when ? `${ANALYTICS_DETAIL} · last sent ${when}` : ANALYTICS_DETAIL;
+  return when ? `${ANALYTICS_DETAIL}. Last sent ${when}` : ANALYTICS_DETAIL;
 }
 
 /**
@@ -46,8 +46,8 @@ function installIdDetail(config: KitsuneConfig): string {
   // Same rule as the ping detail above: a hand-edited or partial config must
   // not take the Settings screen down, so this cannot assume the key is present.
   const id = typeof config.installId === "string" ? config.installId.trim() : "";
-  if (!id) return "No identifier exists yet";
-  return `${id.slice(0, 8)}… · stays on this computer; Kunai sends a scrambled code that changes monthly`;
+  if (!id) return "There is no id yet";
+  return `${id.slice(0, 8)}…, which stays on this computer. Kunai sends a scrambled code that changes every month`;
 }
 
 export function privacySettingsRows(ctx: SettingsRegistryContext): SettingRowDef[] {
@@ -55,14 +55,14 @@ export function privacySettingsRows(ctx: SettingsRegistryContext): SettingRowDef
     {
       kind: "section",
       id: "section:privacy",
-      label: "Privacy & System",
+      label: "Privacy",
       tabLabel: "Privacy",
-      detail: "Usage analytics, updates, diagnostics, and reset actions",
+      detail: "What Kunai sends, updates, and starting over",
     },
     {
       kind: "subheading",
       id: "subheading:analytics",
-      label: "Analytics & Privacy",
+      label: "What Kunai sends",
     },
     {
       kind: "boolean",
@@ -104,9 +104,8 @@ export function privacySettingsRows(ctx: SettingsRegistryContext): SettingRowDef
       id: "showMemory",
       effectTiming: "immediate",
       configKeys: ["showMemory"],
-      label: "Memory panel",
-      detail:
-        "Hidden by default. Use /memory during playback for app, mpv, total, heap, and swap usage",
+      label: "Show memory use",
+      detail: "Show how much memory Kunai uses while a video plays",
       read: (config) => config.showMemory,
       write: (config, value) => ({ ...config, showMemory: value }),
     },

@@ -3,9 +3,9 @@ import { Box, Text, useInput } from "ink";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 
 import { mountRootContent } from "./root-content-state";
-import { ShellFooter, ViewportResizeGate } from "./shell-primitives";
 import { palette } from "./shell-theme";
-import { useShellDimensions } from "./use-viewport-policy";
+import { PRESS } from "./stage/stage-parts";
+import { noteLines, StageScreen } from "./stage/stage-screen";
 import { connectNamedTracker, type TrackerConnectOutcome } from "./workflows/tracker-connect";
 
 export type { TrackerConnectOutcome } from "./workflows/tracker-connect";
@@ -28,11 +28,10 @@ export function TrackerConnectShell({
   readonly connect: TrackerConnect;
   readonly finish: (outcome: TrackerConnectOutcome) => void;
 }) {
-  const { cols } = useShellDimensions();
   const [attempt, setAttempt] = useState(0);
   const [phase, setPhase] = useState<ConnectPhase>({
     kind: "connecting",
-    message: "Opening your browser…",
+    message: "Opening your browser",
   });
   const controllerRef = useRef<AbortController | null>(null);
   const finishedRef = useRef(false);
@@ -51,7 +50,7 @@ export function TrackerConnectShell({
     controllerRef.current = controller;
     let active = true;
 
-    setPhase({ kind: "connecting", message: "Opening your browser…" });
+    setPhase({ kind: "connecting", message: "Opening your browser" });
 
     const run = async () => {
       try {
@@ -102,42 +101,31 @@ export function TrackerConnectShell({
   });
 
   const failed = phase.kind === "failed";
-
+  const next = failed
+    ? "Nothing changed. You can try again now or later."
+    : "Say yes in the browser and come back here.";
   return (
-    <ViewportResizeGate kind="picker" message="Resize terminal to connect an account">
-      <Box flexDirection="column" flexGrow={1} paddingX={2}>
-        <Box flexDirection="column" flexGrow={1} justifyContent="center" alignItems="center">
-          <Box flexDirection="column" width={Math.min(68, Math.max(36, cols - 8))}>
-            <Text color={failed ? palette.dangerText : palette.accent} bold>
-              {failed ? `Could not connect ${trackerName}` : `Connecting ${trackerName}`}
+    <StageScreen
+      title={failed ? `${trackerName} did not connect` : `Connect ${trackerName}`}
+      lines={(width) => noteLines(phase.message, Math.min(width, 72)).length + 3}
+      keys={[
+        ...(failed ? [{ key: "R", label: "try again", press: "r" }] : []),
+        { key: "Esc", label: failed ? "back" : "stop", press: PRESS.escape },
+      ]}
+    >
+      {({ width }) => (
+        <>
+          {noteLines(phase.message, Math.min(width, 72)).map((line) => (
+            <Text key={line} color={failed ? palette.dangerText : palette.text}>
+              {line}
             </Text>
-            <Box marginTop={1}>
-              <Text color={failed ? palette.text : palette.muted}>{phase.message}</Text>
-            </Box>
-            <Box marginTop={1}>
-              <Text color={palette.dim}>
-                {failed
-                  ? "Retry here or close this screen. Your settings were not changed."
-                  : "Complete approval in the browser. Kunai will continue here automatically."}
-              </Text>
-            </Box>
+          ))}
+          <Box marginTop={1}>
+            <Text color={palette.textDim}>{next}</Text>
           </Box>
-        </Box>
-        <ShellFooter
-          taskLabel={failed ? `${trackerName} sign-in failed` : `Waiting for ${trackerName}`}
-          actions={
-            failed
-              ? [
-                  { key: "r", label: "retry", primary: true },
-                  { key: "esc", label: "close" },
-                ]
-              : [{ key: "esc", label: "cancel", primary: true }]
-          }
-          mode="minimal"
-          terminalWidth={cols}
-        />
-      </Box>
-    </ViewportResizeGate>
+        </>
+      )}
+    </StageScreen>
   );
 }
 
@@ -158,7 +146,6 @@ export async function openTrackerConnectShell(
   const fallbackValue: TrackerConnectOutcome = { status: "cancelled" };
   const session = mountRootContent<TrackerConnectOutcome>({
     kind: "picker",
-    headerLabel: `Connect ${trackerName}`,
     renderContent: (finish) => (
       <TrackerConnectShell trackerName={trackerName} connect={connect} finish={finish} />
     ),

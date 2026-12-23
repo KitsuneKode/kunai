@@ -1,5 +1,3 @@
-import type { FooterAction } from "../types";
-
 export type ConfirmStripState =
   | { readonly kind: "idle" }
   | {
@@ -204,37 +202,7 @@ export function confirmStripKeyDecision(
   return "hold";
 }
 
-/** Pointer row actions wait until a destructive execute finishes. */
-export function confirmStripBlocksPointer(kind: ConfirmStripState["kind"]): boolean {
-  return kind === "executing";
-}
-
 /** Whether a human-readable destructive action is currently awaiting y/Esc. */
 export function confirmStripArmed(state: ConfirmStripState): boolean {
   return state.kind === "armed";
-}
-
-/**
- * While armed the footer is the confirmation contract and nothing else: one
- * affirmative key, one cancel key. Mouse activation is deliberately explicit
- * through `allowMouseDestructive`; ordinary destructive footer chips remain
- * keyboard-only in ShellFooter.
- */
-export function confirmStripFooterActions(state: ConfirmStripState): readonly FooterAction[] {
-  if (state.kind === "armed") {
-    return [
-      {
-        key: "y",
-        label: state.verb,
-        primary: true,
-        narrowEssential: true,
-        allowMouseDestructive: true,
-      },
-      { key: "esc", label: "cancel", narrowEssential: true, allowMouseDestructive: true },
-    ];
-  }
-  if (state.kind === "failed") {
-    return [{ key: "esc", label: "dismiss", narrowEssential: true }];
-  }
-  return [];
 }

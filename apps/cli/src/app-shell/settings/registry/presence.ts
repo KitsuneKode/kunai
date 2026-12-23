@@ -20,10 +20,10 @@ function presenceConnectionLabel(
   config: SettingsRegistryContext["config"],
   status: PresenceStatus,
 ): string {
-  if (config.presenceProvider !== "discord") return "Connect Discord now";
+  if (config.presenceProvider !== "discord") return "Connect to Discord";
   if (status === "ready") return "Disconnect Discord";
-  if (status === "unavailable" || status === "error") return "Reconnect Discord now";
-  return "Connect Discord now";
+  if (status === "unavailable" || status === "error") return "Try Discord again";
+  return "Connect to Discord";
 }
 
 function presenceConnectionDetail(
@@ -31,13 +31,13 @@ function presenceConnectionDetail(
   status: PresenceStatus,
 ): string {
   if (config.presenceProvider !== "discord") {
-    return "Set Presence to Discord first, then connect local Discord IPC";
+    return "Turn on Show on Discord first";
   }
-  if (status === "ready") return "Clear Rich Presence and close the local Discord IPC client";
+  if (status === "ready") return "Stop showing what you watch";
   if (status === "unavailable" || status === "error") {
-    return "Retry local Discord IPC connection after a failed attempt";
+    return "It did not work last time";
   }
-  return "Save pending presence settings and verify local Discord IPC without starting playback";
+  return "Check that it works before you play something";
 }
 
 export function presenceSettingsRows(ctx: SettingsRegistryContext): SettingRowDef[] {
@@ -46,16 +46,16 @@ export function presenceSettingsRows(ctx: SettingsRegistryContext): SettingRowDe
     {
       kind: "subheading",
       id: "subheading:presence",
-      label: "Discord Presence",
-      detail: "Discord status integration",
+      label: "Discord",
+      detail: "Show what you watch on your Discord profile",
     },
     {
       kind: "enum",
       id: "presenceProvider",
       effectTiming: "immediate",
       configKeys: ["presenceProvider"],
-      label: "Presence",
-      detail: "Optional local social presence integration. Off by default.",
+      label: "Show on Discord",
+      detail: "Friends see what you are watching",
       options: PRESENCE_PROVIDER_OPTIONS,
       presentation: "submenu",
       read: (config) => config.presenceProvider,
@@ -69,8 +69,8 @@ export function presenceSettingsRows(ctx: SettingsRegistryContext): SettingRowDe
       id: "presencePrivacy",
       effectTiming: "immediate",
       configKeys: ["presencePrivacy"],
-      label: "Presence privacy",
-      detail: "Controls how much title detail presence integrations may expose",
+      label: "What friends see",
+      detail: "The title and episode, or only that Kunai is open",
       options: PRESENCE_PRIVACY_OPTIONS,
       presentation: "submenu",
       read: (config) => config.presencePrivacy,
@@ -82,12 +82,10 @@ export function presenceSettingsRows(ctx: SettingsRegistryContext): SettingRowDe
     {
       kind: "status",
       id: "presenceStatus",
-      label: "Discord status",
+      label: "Connection",
       detail:
         ctx.presenceSnapshot?.detail ??
-        (ctx.config.presenceProvider === "off"
-          ? "off"
-          : "ready to connect. Connect now to verify local Discord IPC."),
+        (ctx.config.presenceProvider === "off" ? "off" : "ready to connect"),
       tone:
         status === "ready"
           ? "success"
@@ -100,16 +98,16 @@ export function presenceSettingsRows(ctx: SettingsRegistryContext): SettingRowDe
       id: "presenceDiscordClientId",
       effectTiming: "immediate",
       configKeys: ["presenceDiscordClientId"],
-      label: "Discord client ID",
-      detail: "Type a Discord application client id, or use KUNAI_DISCORD_CLIENT_ID",
-      placeholder: "Type your Discord application client id, then press Enter",
+      label: "Your own Discord app",
+      detail: "The application ID, if you made one. Most people leave this empty",
+      placeholder: "Paste the application ID, then press Enter",
       envOverride: "KUNAI_DISCORD_CLIENT_ID",
       read: (config) => config.presenceDiscordClientId,
       apply: (config, value) => ({ ...config, presenceDiscordClientId: value.trim() }),
       validate: (value) =>
         !value.trim() || /^\d{12,32}$/.test(value.trim())
           ? null
-          : "Type a numeric Discord application client id, or clear to unset.",
+          : "An application ID is only numbers. Clear it to use the one Kunai comes with.",
     },
     {
       kind: "action",
@@ -118,12 +116,12 @@ export function presenceSettingsRows(ctx: SettingsRegistryContext): SettingRowDe
       detail: presenceConnectionDetail(ctx.config, status),
       run: async (actionCtx) => {
         if (actionCtx.config.presenceProvider !== "discord") {
-          return "Set Presence to Discord first, then retry this action.";
+          return "Turn on Show on Discord first.";
         }
         const currentSnapshot = actionCtx.container.presence.getSnapshot();
         if (currentSnapshot.status === "ready") {
           const snapshot = await actionCtx.container.presence.disconnect("settings-disconnect");
-          return `Discord presence: ${presenceStatusDetail(snapshot.status, snapshot.detail)}`;
+          return `Discord: ${presenceStatusDetail(snapshot.status, snapshot.detail)}`;
         }
 
         const { applySettingsToRuntime } =
@@ -137,15 +135,15 @@ export function presenceSettingsRows(ctx: SettingsRegistryContext): SettingRowDe
         );
         await applySettingsToRuntime({ container: actionCtx.container, next: presencePatch });
         const snapshot = await actionCtx.container.presence.connect();
-        return `Discord presence: ${presenceStatusDetail(snapshot.status, snapshot.detail)}`;
+        return `Discord: ${presenceStatusDetail(snapshot.status, snapshot.detail)}`;
       },
     },
     {
       kind: "status",
       id: "presenceClientIdStatus",
-      label: "Discord client ID source",
+      label: "Discord app in use",
       detail: describeDiscordClientId(ctx.config),
-      tone: describeDiscordClientId(ctx.config) === "bundled default" ? "info" : "success",
+      tone: !ctx.config.presenceDiscordClientId?.trim() ? "info" : "success",
     },
   ];
 }

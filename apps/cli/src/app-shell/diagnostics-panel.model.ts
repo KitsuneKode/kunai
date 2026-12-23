@@ -177,7 +177,7 @@ export function flattenDiagnosticsPanelSpans(
     lines.push({
       spanId: span.id,
       label: `${marker} ${span.headline}`,
-      detail: `${span.eventCount} event${span.eventCount === 1 ? "" : "s"} · ${span.worstSeverity}`,
+      detail: `${span.eventCount} event${span.eventCount === 1 ? "" : "s"}, ${span.worstSeverity}`,
       tone: diagnosticsSeverityTone(span.worstSeverity),
     });
 
@@ -187,7 +187,7 @@ export function flattenDiagnosticsPanelSpans(
     for (const event of newestFirst) {
       lines.push({
         label: `  ${new Date(event.timestamp).toISOString()} [${event.level}]`,
-        detail: [event.message, event.operation].filter(Boolean).join("  ·  "),
+        detail: [event.message, event.operation].filter(Boolean).join(", "),
         tone: event.level === "error" ? "error" : event.level === "warn" ? "warning" : "neutral",
       });
     }

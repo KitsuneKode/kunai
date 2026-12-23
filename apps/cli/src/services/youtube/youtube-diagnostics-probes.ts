@@ -104,14 +104,14 @@ export function formatYoutubeDiagnosticsDetail(probe: YoutubeDiagnosticsProbe): 
   // playback 403s, so name it next to the tool it belongs to rather than leaving
   // the user to discover it from a failed stream.
   const poTokenNote = probe.poToken.provider
-    ? " · PO Token provider ready"
-    : " · no PO Token provider (YouTube may 403)";
+    ? ", PO Token provider ready"
+    : ", no PO Token provider (YouTube may 403)";
   const stale = probe.ytDlp.available ? describeStaleYtDlp(probe.ytDlp.version) : null;
   const tooling = probe.ytDlp.available
-    ? `yt-dlp ${probe.ytDlp.version ?? "ready"}${stale ? ` · ${stale.daysOld}d old — update` : ""}${poTokenNote}`
+    ? `yt-dlp ${probe.ytDlp.version ?? "ready"}${stale ? `, ${stale.daysOld}d old, update it` : ""}${poTokenNote}`
     : "yt-dlp missing (required for YouTube playback quality + downloads)";
   const invidious = probe.invidious.ok
-    ? `${probe.invidious.instance ?? "instance"} · ${probe.invidious.latencyMs ?? "?"}ms · ${probe.invidious.instanceCount ?? 1} available`
+    ? `${probe.invidious.instance ?? "instance"}, ${probe.invidious.latencyMs ?? "?"}ms, ${probe.invidious.instanceCount ?? 1} available`
     : (probe.invidious.error ?? "Invidious metadata unreachable");
   return {
     tooling,

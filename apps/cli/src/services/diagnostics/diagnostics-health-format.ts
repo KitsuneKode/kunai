@@ -13,5 +13,5 @@ export function formatHealthRowDetail(row: {
     if (meaningful.some((seen) => seen.toLowerCase() === trimmed.toLowerCase())) continue;
     meaningful.push(trimmed);
   }
-  return meaningful.join("  ·  ");
+  return meaningful.join(". ");
 }

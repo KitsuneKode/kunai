@@ -44,7 +44,7 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
   {
     id: "command-palette",
     chord: { input: "/" },
-    label: "Open command palette",
+    label: "Open the list of commands",
     hintLabel: "commands",
     scope: "global",
     group: "Global",
@@ -65,7 +65,7 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
   {
     id: "back",
     chord: { named: "escape" },
-    label: "Back · close panel · clear filter",
+    label: "Go back, or clear what you typed",
     hintLabel: "back",
     scope: "global",
     group: "Global",
@@ -89,7 +89,7 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
     id: "session-undo",
     chord: { input: "z", ctrl: true },
     display: "Ctrl+Z",
-    label: "Undo the action named at the top (while it shows)",
+    label: "Undo what the top line says you just did",
     hintLabel: "undo",
     scope: "global",
     group: "Global",
@@ -100,8 +100,8 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
   {
     id: "edit-home-end",
     chord: { input: "a", ctrl: true },
-    display: "Ctrl+A / E",
-    label: "Jump to start / end of input",
+    display: "Ctrl+A, Ctrl+E",
+    label: "Go to the start or end of the text",
     scope: "editing",
     group: "Editing",
     helpOnly: true,
@@ -109,7 +109,7 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
   {
     id: "edit-delete-word",
     chord: { input: "w", ctrl: true },
-    label: "Delete word backward",
+    label: "Delete the word before the cursor",
     scope: "editing",
     group: "Editing",
     helpOnly: true,
@@ -117,8 +117,8 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
   {
     id: "edit-word-move",
     chord: { named: "leftArrow", ctrl: true },
-    display: "Ctrl+← / →",
-    label: "Move cursor by word",
+    display: "Ctrl+←, Ctrl+→",
+    label: "Move one word",
     scope: "editing",
     group: "Editing",
     helpOnly: true,
@@ -156,8 +156,8 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
   {
     id: "browse-mode",
     chord: { named: "tab" },
-    display: "Tab / ⇧Tab",
-    label: "Cycle catalog mode forward (⇧Tab back): series / anime / YouTube",
+    display: "Tab, Shift+Tab",
+    label: "Cycle catalog mode forward (Shift+Tab back): series / anime / YouTube",
     hintLabel: "mode",
     scope: "browse",
     group: "While browsing",
@@ -167,7 +167,7 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
   {
     id: "browse-details",
     chord: { named: "rightArrow" },
-    display: "→ / Space",
+    display: "→ or Space",
     label: "Show title details",
     hintLabel: "details",
     scope: "browse",
@@ -247,7 +247,7 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
   {
     id: "player-next",
     chord: { input: "n" },
-    display: "n / N",
+    display: "n, Shift+N",
     label: "Next episode",
     hintLabel: "next",
     scope: "player",
@@ -258,7 +258,7 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
   {
     id: "player-previous",
     chord: { input: "p" },
-    display: "p / P",
+    display: "p, Shift+P",
     label: "Previous episode",
     hintLabel: "prev",
     scope: "player",
@@ -279,7 +279,7 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
     docs: { tier: "core", order: 60 },
   },
   {
-    // `l`, not browse's `f`. In the player `⇧F` is the provider fallback, and
+    // `l`, not browse's `f`. In the player `Shift+F` is the provider fallback, and
     // `keybindings.test.ts` deliberately locks out an unshifted `f` so a
     // slipped shift cannot sit between "favourite this" and "switch provider
     // mid-session" — two actions with very different costs. `l` is free across
@@ -335,7 +335,7 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
   {
     id: "player-return-search",
     chord: { input: "S" },
-    display: "⇧S",
+    display: "Shift+S",
     label: "Return to search",
     scope: "player",
     group: "In the player",
@@ -401,7 +401,7 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
   {
     id: "player-quality",
     chord: { input: "k" },
-    display: "k / K",
+    display: "k, Shift+K",
     label: "Choose quality",
     hintLabel: "quality",
     scope: "player",
@@ -527,7 +527,7 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
   {
     id: "post-play-recommendation",
     chord: { input: "1" },
-    display: "1·2·3",
+    display: "1 2 3",
     label: "Play a recommended title now",
     scope: "postPlayback",
     group: "After playback",
@@ -548,7 +548,7 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
   {
     id: "lists-actions",
     chord: { named: "rightArrow" },
-    display: "→ · space",
+    display: "→ or Space",
     label: "Everything else you can do with it",
     scope: "lists",
     group: "Your lists",
@@ -556,7 +556,7 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
   {
     id: "lists-tab",
     chord: { named: "tab" },
-    display: "Tab · ⇧Tab",
+    display: "Tab, Shift+Tab",
     label: "Next / previous list",
     scope: "lists",
     group: "Your lists",
@@ -564,7 +564,7 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
   {
     id: "lists-reorder",
     chord: { named: "upArrow", shift: true },
-    display: "⇧↑ · ⇧↓",
+    display: "Shift+↑ ↓",
     label: "Move it, in Up Next and playlists",
     scope: "lists",
     group: "Your lists",
@@ -587,15 +587,15 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
   // ── Stats ──
   //
   // Three independent axes live on this surface: the view tabs, the range, and
-  // the media type. Tab/⇧Tab belong to the tab strip that is visibly on screen —
+  // the media type. Tab/Shift+Tab belong to the tab strip that is visibly on screen —
   // they used to drive range and type respectively, which put forward/back of
   // one cycle on two unrelated filters. The filters take mnemonic letters, each
   // with a shift-reverse, so no axis is forward-only.
   {
     id: "stats-tab",
     chord: { named: "tab" },
-    display: "Tab / ⇧Tab",
-    label: "Next / previous stats tab (Overview · Titles · Insights)",
+    display: "Tab, Shift+Tab",
+    label: "Next or previous page",
     hintLabel: "tabs",
     scope: "stats",
     group: "Stats",
@@ -605,8 +605,8 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
   {
     id: "stats-range",
     chord: { input: "r" },
-    display: "r / ⇧R",
-    label: "Cycle range forward / back (All time · Last 7d · Last 30d)",
+    display: "R, Shift+R",
+    label: "All time, last 7 days or last 30 days",
     hintLabel: "range",
     scope: "stats",
     group: "Stats",
@@ -617,7 +617,7 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
     id: "stats-type",
     chord: { named: "leftArrow" },
     display: "←→",
-    label: "Cycle media type forward / back (All · Anime · Series · Films · YouTube)",
+    label: "Everything, anime, series, films or YouTube",
     hintLabel: "type",
     scope: "stats",
     group: "Stats",
@@ -692,11 +692,11 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
   },
 ];
 
-/** Human-readable chord using locked glyphs: ⇧ Shift, ⌃ Ctrl. */
+/** Human-readable chord in words, as the key caps spell it: Ctrl+Shift+S. */
 export function formatChord(chord: KeyChord): string {
   const modifiers: string[] = [];
-  if (chord.ctrl) modifiers.push("⌃");
-  if (chord.shift) modifiers.push("⇧");
+  if (chord.ctrl) modifiers.push("Ctrl+");
+  if (chord.shift) modifiers.push("Shift+");
   const base = chord.named
     ? (NAMED_LABELS[chord.named] ?? chord.named)
     : formatPrintable(chord.input ?? "", modifiers.length > 0 || chord.meta === true);

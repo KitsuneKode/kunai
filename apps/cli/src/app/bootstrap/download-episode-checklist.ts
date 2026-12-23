@@ -81,7 +81,7 @@ export async function pickEpisodesToDownload(args: {
     }
     options = episodes.map((ep) => ({
       value: { season, episode: ep.number, name: ep.name, airDate: ep.airDate },
-      label: `E${ep.number}${ep.name ? ` · ${ep.name}` : ""}`,
+      label: ep.name ? `${ep.number}  ${ep.name}` : `Episode ${ep.number}`,
       detail: ep.airDate,
     }));
   }
@@ -91,8 +91,8 @@ export async function pickEpisodesToDownload(args: {
   }
 
   const picked = await openChecklistShell({
-    title: `Download · ${title.name}`,
-    subtitle: `${options.length} episode(s) · Space toggle · Ctrl+A all · Enter confirm`,
+    title: `Download ${title.name}`,
+    subtitle: `${options.length} ${options.length === 1 ? "episode" : "episodes"}`,
     options,
   });
 

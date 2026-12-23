@@ -27,7 +27,7 @@ export type FallbackProviderCandidate = {
 export function pickCompatibleFallbackProvider(input: {
   readonly providers: readonly FallbackProviderCandidate[];
   readonly currentProviderId: string;
-  /** Providers already attempted this cycle — excluded so ⇧F walks forward. */
+  /** Providers already attempted this cycle — excluded so Shift+F walks forward. */
   readonly excludedProviderIds?: ReadonlySet<string>;
   /** Extra gate, e.g. health-aware fallback eligibility. Defaults to allow. */
   readonly isFallbackEligible?: (providerId: string) => boolean;
@@ -56,7 +56,7 @@ export function isProviderIdFallbackEligible(
 }
 
 /**
- * Session-scoped provider hop for ⇧F and the automatic failover cascade.
+ * Session-scoped provider hop for Shift+F and the automatic failover cascade.
  *
  * Unlike `applyUserProviderSwitch` (the explicit picker switch), this does NOT
  * persist a per-title preference and does NOT clear learned per-title provider

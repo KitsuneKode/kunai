@@ -21,9 +21,14 @@ export type DownloadConfirmationEditAction =
 const SUBTITLE_OPTIONS = ["en", "none", "interactive"] as const;
 const QUALITY_OPTIONS = ["best", "1080p", "720p"] as const;
 
-function cycle(options: readonly string[], current: string | undefined, fallback: string): string {
+function cycle(
+  options: readonly string[],
+  current: string | undefined,
+  fallback: string,
+  step: 1 | -1,
+): string {
   const index = Math.max(0, options.indexOf(current ?? fallback));
-  return options[(index + 1) % options.length] ?? fallback;
+  return options[(index + step + options.length) % options.length] ?? fallback;
 }
 
 export function updateDownloadConfirmationProfile(
@@ -31,6 +36,7 @@ export function updateDownloadConfirmationProfile(
   action: DownloadConfirmationEditAction,
   configuredOutputDirectory?: string,
   configuredCleanupGraceDays = 7,
+  step: 1 | -1 = 1,
 ): DownloadConfirmationProfile {
   if (action === "cycle-audio") {
     // Reuse the settings vocabulary rather than duplicating language values —
@@ -42,19 +48,20 @@ export function updateDownloadConfirmationProfile(
         AUDIO_SETTINGS_OPTIONS.map((option) => option.value),
         profile.audioPreference,
         "original",
+        step,
       ),
     };
   }
   if (action === "cycle-subtitle") {
     return {
       ...profile,
-      subtitlePreference: cycle(SUBTITLE_OPTIONS, profile.subtitlePreference, "en"),
+      subtitlePreference: cycle(SUBTITLE_OPTIONS, profile.subtitlePreference, "en", step),
     };
   }
   if (action === "cycle-quality") {
     return {
       ...profile,
-      qualityPreference: cycle(QUALITY_OPTIONS, profile.qualityPreference, "best"),
+      qualityPreference: cycle(QUALITY_OPTIONS, profile.qualityPreference, "best", step),
     };
   }
   if (action === "toggle-artwork") return { ...profile, cacheArtwork: !profile.cacheArtwork };

@@ -60,27 +60,26 @@ export async function openPostPlaybackRecommendationActionPanel({
     container,
     taskLabel: `Recommendation: ${item.title}`,
   });
-  const titleLabel = `${item.title}${item.year ? ` (${item.year})` : ""}${item.type ? `  ·  ${item.type}` : ""}`;
   const action = await openListShell<RecommendationRailPanelAction>({
     title: item.title,
-    subtitle:
-      "Recommendation actions  ·  queue is local-only  ·  download confirms before resolving",
+    subtitle: [item.type === "movie" ? "Film" : item.type ? "Series" : "", item.year ?? ""]
+      .filter(Boolean)
+      .join(", "),
     actionContext,
     options: [
       {
         value: { type: "queue" as const, item },
-        label: `Queue  ·  ${titleLabel}`,
-        detail: "Play it later",
+        label: "Play it later",
+        detail: "Adds it to your queue",
       },
       {
         value: { type: "download" as const, item },
-        label: `Download  ·  ${titleLabel}`,
+        label: "Download it",
         detail: "Asks first",
       },
       {
         value: { type: "details" as const, item },
-        label: `Details  ·  ${titleLabel}`,
-        detail: "Read about it",
+        label: "Read about it",
       },
       { value: { type: "back" as const }, label: "Back" },
     ],

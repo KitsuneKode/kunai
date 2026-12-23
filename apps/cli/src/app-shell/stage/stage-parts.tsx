@@ -204,13 +204,18 @@ export function StageTabs({
   tabs,
   selected,
   active = true,
+  width,
   onSelect,
 }: {
   readonly tabs: readonly StageTab[];
   readonly selected: string;
   readonly active?: boolean;
+  /** Columns to stay inside; names move closer before one is lost. */
+  readonly width?: number;
   readonly onSelect: (id: string) => void;
 }) {
+  const names = tabs.reduce((sum, tab) => sum + measureColumns(tab.label), 0);
+  const gap = width !== undefined && names + (tabs.length - 1) * 4 > width ? "  " : "    ";
   return (
     <Box flexShrink={0}>
       {tabs.map((tab, index) => {
@@ -224,7 +229,7 @@ export function StageTabs({
             onClick={() => onSelect(tab.id)}
           >
             <Text>
-              {index > 0 ? "    " : ""}
+              {index > 0 ? gap : ""}
               <Text bold={on} underline={on} color={on ? palette.text : palette.muted}>
                 {label}
               </Text>

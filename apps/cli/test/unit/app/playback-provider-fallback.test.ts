@@ -126,7 +126,7 @@ describe("playback provider fallback", () => {
       provider: "rivestream",
       forceFreshResolve: true,
     });
-    // ⇧F is a recovery hop, not a durable per-title preference — the explicit
+    // Shift+F is a recovery hop, not a durable per-title preference — the explicit
     // provider picker remains the only path that writes one.
     expect(configUpdates).toEqual([]);
     expect(sourceInventoryDeletes.sort()).toEqual(["rivestream", "vidking"]);

@@ -106,6 +106,8 @@ export type AppCommand = {
 export type ResolvedAppCommand = AppCommand & {
   readonly enabled: boolean;
   readonly reason?: string;
+  /** Not worth a line in the list, but found the moment someone types it. */
+  readonly typedOnly?: boolean;
 };
 
 export const COMMAND_CONTEXTS = {
@@ -685,7 +687,7 @@ export const COMMANDS: readonly AppCommand[] = [
   {
     id: "favorite",
     label: "Favorite",
-    aliases: ["favourite", "favorite", "unfavourite", "love"],
+    aliases: ["favorite", "favourite", "unfavorite", "unfavourite", "love"],
     description: "Add this title to favorites, or remove it",
   },
   {
@@ -805,7 +807,7 @@ export const COMMANDS: readonly AppCommand[] = [
   {
     id: "favorites",
     label: "Favorites",
-    aliases: ["fav", "favs", "favorites"],
+    aliases: ["favorites", "favourites", "fav", "favs"],
     description: "Titles you marked as favorites",
   },
   {
@@ -864,14 +866,26 @@ export const COMMANDS: readonly AppCommand[] = [
   },
 ] as const;
 
-/** Commands a palette offers only once they are proven in daily use. */
-const EXPERIMENTAL: ReadonlySet<AppCommandId> = new Set([
+/** Left off a surface's list to keep it short, but still there for whoever types the name. */
+const TYPED_ONLY: ReadonlySet<AppCommandId> = new Set([
   "sync",
   "sync-connect-anilist",
   "sync-connect-tmdb",
   "sync-disconnect",
-  "favorites",
+  "anime-calendar",
+  "series-calendar",
+  "analytics-show",
 ]);
+
+/** Why a real command is not on offer here. A typed command never turns into a film search. */
+export function commandElsewhereReason(id: AppCommandId): string {
+  if (id === "search") return "Just start typing a title.";
+  const during: readonly AppCommandId[] = COMMAND_CONTEXTS.activePlayback;
+  const after: readonly AppCommandId[] = COMMAND_CONTEXTS.postPlayback;
+  if (during.includes(id)) return "Works while a video plays.";
+  if (after.includes(id)) return "Works after a video.";
+  return "Works on the search page.";
+}
 
 export function parseCommand(input: string): AppCommand | null {
   const normalized = input.trim().replace(/^\//, "").toLowerCase();
@@ -900,19 +914,18 @@ export function resolveCommands(
   state: SessionState,
   allowed: readonly AppCommandId[] = COMMANDS.map((command) => command.id),
   options?: {
-    readonly hideExperimental?: boolean;
+    /** Mark the rarely used commands, so a list shows them only once they are typed. */
+    readonly shortList?: boolean;
     readonly offline?: boolean;
   },
 ): readonly ResolvedAppCommand[] {
-  const filtered = options?.hideExperimental
-    ? allowed.filter((id) => !EXPERIMENTAL.has(id))
-    : allowed;
-  return filtered.flatMap((id) => {
+  return allowed.flatMap((id) => {
     const command = COMMANDS.find((candidate) => candidate.id === id);
     if (!command) return [];
     const resolved = {
       ...resolveCommandPresentation(command, state),
       ...resolveCommandState(command.id, state),
+      ...(options?.shortList && TYPED_ONLY.has(id) ? { typedOnly: true } : {}),
     };
     return [applyOfflineCommandAvailability(resolved, options?.offline ?? false)];
   });

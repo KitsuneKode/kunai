@@ -330,7 +330,7 @@ export async function recoverAfterPlayback(
       }
       updatePlaybackFeedback(context, {
         detail: recoveryExhaustedDetail(result),
-        note: "Press r to try again, ⇧F for the next source, or o to choose",
+        note: "Press r to try again, Shift+F for the next source, or o to choose",
       });
       skipRefreshContinue = true;
     } else if (stepDown) {
@@ -368,7 +368,7 @@ export async function recoverAfterPlayback(
         sourceIds: listOrderedPlaybackSourceIds(preparedStream.providerResolveResult),
         currentSourceId,
         triedSourceIds: new Set(run.triedFailoverSourceIds),
-        // `manual` never hops providers on its own; the user drives ⇧F/fallback.
+        // `manual` never hops providers on its own; the user drives Shift+F/fallback.
         hasFallbackProvider:
           config.recoveryMode !== "manual" &&
           Boolean(
@@ -465,7 +465,7 @@ export async function recoverAfterPlayback(
         }
         updatePlaybackFeedback(context, {
           detail: recoveryExhaustedDetail(result),
-          note: "Press r to try again, ⇧F for the next source, or o to choose",
+          note: "Press r to try again, Shift+F for the next source, or o to choose",
         });
         skipRefreshContinue = true;
       }

@@ -227,7 +227,7 @@ export async function runMpvPlaybackSession(
             note: [
               `${reason.evidence.codec ? `${reason.evidence.codec} ` : ""}video produced no frames in ${reason.evidence.secondsWithoutVideo}s of playback`,
               route,
-              "auto failover · o source · ⇧F fallback",
+              "auto failover · o source · Shift+F fallback",
             ]
               .filter(Boolean)
               .join(" · "),
@@ -244,7 +244,7 @@ export async function runMpvPlaybackSession(
                       : "no data from the server"
                 } for ${reason.evidence.secondsWithoutProgress}s, reload did not help`,
                 route,
-                "resumes here · o source · ⇧F fallback",
+                "resumes here · o source · Shift+F fallback",
               ]
                 .filter(Boolean)
                 .join(" · "),
@@ -259,7 +259,7 @@ export async function runMpvPlaybackSession(
                   ? `startup-stall: no data from the server within ${reason.timeoutMs / 1000}s`
                   : `startup-stall: no playback progress within ${reason.timeoutMs / 1000}s`,
                 route,
-                "auto failover · o source · ⇧F fallback",
+                "auto failover · o source · Shift+F fallback",
               ]
                 .filter(Boolean)
                 .join(" · "),

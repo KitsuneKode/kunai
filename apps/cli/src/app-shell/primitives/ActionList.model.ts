@@ -8,11 +8,3 @@ export type ActionRowModel = {
   readonly tone?: ActionRowTone;
   readonly disabledReason?: string;
 };
-
-export function normalizeActionShortcut(shortcut: string): string {
-  return shortcut.replace(/^\[/u, "").replace(/\]$/u, "");
-}
-
-export function getEnabledActionRows(rows: readonly ActionRowModel[]): readonly ActionRowModel[] {
-  return rows.filter((row) => !row.disabledReason);
-}

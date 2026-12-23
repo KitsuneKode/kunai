@@ -178,7 +178,7 @@ describe("reverse mode cycling", () => {
   });
 
   test("steps backward through the cycle and wraps below the first mode", () => {
-    // ⇧Tab is what makes a three-mode cycle usable: without it, reaching the
+    // Shift+Tab is what makes a three-mode cycle usable: without it, reaching the
     // previous mode means walking the whole ring forward.
     expect(getModeSwitchTarget(stateInMode("youtube"), "backward").mode).toBe("anime");
     expect(getModeSwitchTarget(stateInMode("anime"), "backward").mode).toBe("series");

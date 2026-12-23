@@ -41,13 +41,13 @@ function providerToggleRows(
     id: `provider:enabled:${option.value}`,
     effectTiming: "next-playback",
     configKeys: ["disabledProviders"],
-    label: `Enable ${stripCurrentLabel(option.label)}`,
+    label: stripCurrentLabel(option.label),
     detail:
       kind === "series"
-        ? "Series and films: off means Kunai never uses it"
+        ? "For series and films. When it is off, Kunai never uses it"
         : kind === "anime"
-          ? "Anime: off means Kunai never uses it"
-          : "YouTube: off means Kunai never uses it",
+          ? "For anime. When it is off, Kunai never uses it"
+          : "For YouTube. When it is off, Kunai never uses it",
     read: (config) => isProviderEnabled(config.disabledProviders, option.value),
     write: (config, value) => ({
       ...config,
@@ -68,7 +68,7 @@ export function providerSettingsRows(ctx: SettingsRegistryContext): SettingRowDe
     {
       kind: "subheading",
       id: "subheading:providers",
-      label: "Sources",
+      label: "Order",
       detail: "The source to try first, and the ones after it",
     },
     {

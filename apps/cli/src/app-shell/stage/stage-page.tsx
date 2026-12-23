@@ -138,6 +138,7 @@ export function StagePage({
             tabs={tabs}
             selected={tab ?? ""}
             active={active && onTab !== undefined}
+            width={width}
             onSelect={(id) => onTab?.(id)}
           />
         </Box>

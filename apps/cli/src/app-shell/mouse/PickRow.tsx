@@ -11,7 +11,7 @@ import { MouseTarget, usePressKey } from "./MouseRegions";
  */
 export function PressRow(props: {
   readonly id: string;
-  /** A key hint as shown (`d`, `enter`, `⇧F`, …). */
+  /** A key hint as shown (`d`, `enter`, `Shift+F`, …). */
   readonly keyHint: string;
   readonly children: ReactNode;
 }) {

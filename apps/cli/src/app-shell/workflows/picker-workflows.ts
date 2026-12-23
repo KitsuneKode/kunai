@@ -243,6 +243,7 @@ export async function openThemePicker(
   const { getDesignThemeName, isThemeName, listThemes, setDesignTheme } =
     await import("@kunai/design");
   const { repaintStage } = await import("../stage/stage-store");
+  const { themeChips } = await import("../theme-chips");
   const envTheme = process.env.KUNAI_THEME;
   const config = container.config.getRaw();
   const active = envTheme ?? config.theme;
@@ -260,13 +261,7 @@ export async function openThemePicker(
       value: theme.name,
       label: markCurrentLabel(theme.label, theme.name === active),
       detail: theme.detail,
-      chips: [
-        theme.palette.accent,
-        theme.palette.typeAnime,
-        theme.palette.typeSeries,
-        theme.palette.typeMovie,
-        theme.palette.text,
-      ],
+      chips: themeChips(theme.name),
     })),
     // The whole screen is the preview.
     onHighlight: (name) => {

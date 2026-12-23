@@ -19,7 +19,7 @@ export function showSourceAsked(context: PhaseContext, event: ProviderEngineEven
     stateManager.dispatch({ type: "NOTE_ASKED_SOURCE", source: { id, name: nameOf(id), outcome } });
   switch (event.type) {
     case "provider-attempt-started":
-      // Tried from here on, so ⇧F and its label move past it.
+      // Tried from here on, so Shift+F and its label move past it.
       stateManager.dispatch({
         type: "RECORD_FALLBACK_TRIED_PROVIDERS",
         providerIds: [event.providerId],
@@ -37,7 +37,7 @@ export function showSourceAsked(context: PhaseContext, event: ProviderEngineEven
           fromProviderName: nameOf(event.fromProviderId),
           toProviderName: nameOf(event.toProviderId),
         }),
-        note: "⇧F skips to the next source.",
+        note: "Shift+F skips to the next source.",
       });
     case "provider-hedge-started": {
       // Named here because the last fallback sentence would otherwise sit

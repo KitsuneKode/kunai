@@ -6,7 +6,7 @@ import { footerRowBudget } from "./footer-width";
 import { type ShellViewportKind, TRANSIENT_ROW_SLOTS } from "./layout-policy";
 import { footerKeySequence } from "./mouse/footer-key-sequence";
 import { MouseTarget, usePressKey } from "./mouse/MouseRegions";
-import { plainBrandLabel, plainModeEnabled, selectionPrefix } from "./plain-mode";
+import { plainBrandLabel, plainModeEnabled } from "./plain-mode";
 import { measureColumns, padColumnsEnd, sanitizeTerminalText, truncateLine } from "./shell-text";
 import { hotkeyLabel, palette, semanticToneColor } from "./shell-theme";
 import { stageMargin } from "./stage/stage-parts";
@@ -123,25 +123,6 @@ function narrowFooterActions(
     selected.push(firstCandidate);
   }
   return commandAction ? [...selected, commandAction] : selected;
-}
-
-export type ContextStripItem = {
-  label: string;
-  tone?: InlineBadgeTone;
-};
-
-/**
- * Empty-list footer grammar. Row-scoped hints (`requiresSelection`) vanish when
- * there is no row they can act on; navigation, palette, and close affordances
- * stay because they still work. Callers mark scope at the binding/footer model
- * instead of every surface re-learning which keys are dead.
- */
-export function emptySafeFooterActions(
-  actions: readonly FooterAction[],
-  hasRows: boolean,
-): readonly FooterAction[] {
-  if (hasRows) return actions;
-  return actions.filter((action) => action.requiresSelection !== true);
 }
 
 /** A key as the stage writes it: no brackets, named keys with a capital. */
@@ -567,23 +548,6 @@ export const Badge = React.memo(function Badge({
   );
 });
 
-export type SelectableRowStyle = {
-  readonly prefix: string;
-  readonly color: string;
-  readonly backgroundColor?: string;
-};
-
-/** The single selection treatment: accent rule + accent-tinted fill (or `[selected] ` in plain mode). */
-export function selectableRowStyle(selected: boolean): SelectableRowStyle {
-  if (plainModeEnabled()) {
-    return { prefix: selectionPrefix(selected, true), color: palette.text };
-  }
-  if (selected) {
-    return { prefix: "▌", color: palette.accentSoft, backgroundColor: palette.accentFill };
-  }
-  return { prefix: "  ", color: palette.text };
-}
-
 /** Pads (or truncates) the label to a fixed column for tabular detail rows. */
 export function detailRowColumns(
   label: string,
@@ -625,27 +589,6 @@ export const DetailRow = React.memo(function DetailRow({
     <Box>
       <Text color={palette.muted}>{cols.label}</Text>
       <Text color={valueColor}> {cols.value}</Text>
-    </Box>
-  );
-});
-
-export const ContextStrip = React.memo(function ContextStrip({
-  items,
-}: {
-  items: readonly ContextStripItem[];
-}) {
-  const plain = plainModeEnabled();
-  const visibleItems = items.filter((item) => item.label.trim().length > 0);
-  if (visibleItems.length === 0) return null;
-
-  return (
-    <Box flexWrap="wrap">
-      {visibleItems.map((item, index) => (
-        <React.Fragment key={item.label}>
-          {index > 0 ? <Text color={palette.dim}>{plain ? ", " : " · "}</Text> : null}
-          <Text color={semanticToneColor(item.tone)}>{truncateLine(item.label, 34)}</Text>
-        </React.Fragment>
-      ))}
     </Box>
   );
 });

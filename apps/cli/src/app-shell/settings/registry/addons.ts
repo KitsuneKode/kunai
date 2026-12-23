@@ -52,13 +52,12 @@ export function addonSettingsRows(ctx: SettingsRegistryContext): SettingRowDef[]
       // read at the next resolve, turning them on needs a restart to load them.
       effectTiming: globallyOff ? "next-launch" : "next-playback",
       label: "Experimental: Stremio addons",
-      detail:
-        "Third-party addon servers you choose. Off by default; turning it off stops addons at the next resolve.",
+      detail: "Servers other people run, which you choose. Off until you turn it on",
       configKeys: ["experimentalStremioAddons", "stremioAddonsRiskAcknowledgedAt"],
       summarize: (config) => (stremioAddonsEnabled(config) ? "On" : "Off"),
       subtitle: (config) =>
         stremioAddonsEnabled(config)
-          ? "Off applies to the next thing you play. Restart Kunai to load new addons."
+          ? "Turning it off counts from the next video. New addons load when Kunai starts."
           : config.stremioAddonsRiskAcknowledgedAt
             ? "Restart Kunai after turning addons on."
             : STREMIO_ADDONS_RISK_WARNING,
@@ -92,7 +91,7 @@ export function addonSettingsRows(ctx: SettingsRegistryContext): SettingRowDef[]
       id: "subheading:stremio-addons",
       label: "Stremio addons",
       detail:
-        "Film and series sources you add yourself, by manifest URL. Kunai includes none and plays only their direct video links.",
+        "Sources for films and series that you add yourself. Kunai comes with none, and plays only their direct video links",
       configKeys: ["stremioAddons"],
     },
     {
@@ -101,9 +100,8 @@ export function addonSettingsRows(ctx: SettingsRegistryContext): SettingRowDef[]
       effectTiming: "next-launch",
       configKeys: ["stremioAddons"],
       label: "Add an addon",
-      detail:
-        "Paste the addon's https manifest.json URL. It joins the end of your series and films order the next time Kunai starts.",
-      placeholder: "Paste the addon's https://…/manifest.json URL, then press Enter",
+      detail: "Paste its address. It goes to the end of your series and films order",
+      placeholder: "Paste the addon's https://…/manifest.json address, then press Enter",
       // A configured addon's URL can hold an account token, so it is masked
       // as it is typed and never shown again.
       sensitive: true,
@@ -140,7 +138,7 @@ export function addonSettingsRows(ctx: SettingsRegistryContext): SettingRowDef[]
         "titleProviderPreferences",
       ],
       label: `Keep ${addon.displayName}`,
-      detail: `${addon.host}: ${globallyOff ? `${STREMIO_ADDONS_DISABLED}. ` : ""}turn off to remove this addon and its place in your order. To pause it instead, use its provider switch.`,
+      detail: `${addon.host}: ${globallyOff ? `${STREMIO_ADDONS_DISABLED}. ` : ""}turn it off to remove it and its place in your order. To pause it, turn the source off below instead`,
       read: (config) => isStremioAddonInstalled(config.stremioAddons, addon.providerId),
       write: (config, value) => {
         if (!value) return removeStremioAddonFromConfig(config, addon.providerId);

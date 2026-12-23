@@ -6,7 +6,7 @@ export function updateSettingsRows(_ctx: SettingsRegistryContext): SettingRowDef
       kind: "subheading",
       id: "subheading:updates",
       label: "Updates",
-      detail: "Release check behavior",
+      detail: "New versions of Kunai",
     },
     {
       kind: "boolean",
@@ -14,7 +14,7 @@ export function updateSettingsRows(_ctx: SettingsRegistryContext): SettingRowDef
       effectTiming: "next-launch",
       configKeys: ["updateChecksEnabled"],
       label: "Update checks",
-      detail: "Check for new Kunai releases during startup when the network is available",
+      detail: "Look for a new version when Kunai starts",
       read: (config) => config.updateChecksEnabled,
       write: (config, value) => ({ ...config, updateChecksEnabled: value }),
     },
@@ -23,9 +23,9 @@ export function updateSettingsRows(_ctx: SettingsRegistryContext): SettingRowDef
       id: "autoApplyBinaryUpdates",
       effectTiming: "next-launch",
       configKeys: ["autoApplyBinaryUpdates"],
-      label: "Auto-install updates",
+      label: "Install updates by itself",
       detail:
-        "Install new releases in the background on native installs; takes effect after a restart. Other install methods only notify.",
+        "In the background, ready the next time you start Kunai. If you installed with a package manager, Kunai only tells you",
       // Auto-apply cannot run with checks off (BinaryAutoUpdater requires both),
       // so showing the toggle then would offer a switch that does nothing.
       gate: { predicate: (config) => config.updateChecksEnabled },

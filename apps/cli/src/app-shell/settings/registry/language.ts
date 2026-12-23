@@ -12,7 +12,7 @@ export function languageSettingsRows(_ctx: SettingsRegistryContext): SettingRowD
     {
       kind: "subheading",
       id: "subheading:language",
-      label: "Language & Subtitles",
+      label: "Language and quality",
       detail: "The audio, subtitles and quality to pick when there is a choice",
     },
     {
@@ -230,7 +230,7 @@ export function languageSettingsRows(_ctx: SettingsRegistryContext): SettingRowD
       validate: (value) =>
         !value.trim() || value.trim().length >= 8
           ? null
-          : "That looks too short for a Wyzie key. Paste the whole key, or clear it to disable subtitle search.",
+          : "That looks too short for a Wyzie key. Paste the whole key, or clear it to turn subtitle search off.",
     },
     {
       kind: "enum",
@@ -238,7 +238,7 @@ export function languageSettingsRows(_ctx: SettingsRegistryContext): SettingRowD
       effectTiming: "immediate",
       configKeys: ["animeTitlePreference"],
       label: "Anime title names",
-      detail: "English, Romaji, Japanese, or the source's own titles",
+      detail: "Which name to show for anime",
       options: ANIME_TITLE_SETTINGS_OPTIONS,
       presentation: "submenu",
       read: (config) => config.animeTitlePreference,

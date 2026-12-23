@@ -416,7 +416,7 @@ describe("SessionState overlays", () => {
     expect(state.stopAfterCurrent).toBe(false);
   });
 
-  test("tracks tried fallback providers per episode so ⇧F walks forward instead of looping", () => {
+  test("tracks tried fallback providers per episode so Shift+F walks forward instead of looping", () => {
     let state = createInitialState("vidking", "allanime", {
       anime: { audio: "original", subtitle: "en" },
       series: { audio: "original", subtitle: "none" },
@@ -436,7 +436,7 @@ describe("SessionState overlays", () => {
     expect(state.fallbackTriedProviderIds).toEqual(["vidking", "rivestream", "miruro"]);
 
     // Picking a different episode starts a fresh cycle — the tried list is
-    // per-episode, not per-session, so ⇧F on the new episode offers every
+    // per-episode, not per-session, so Shift+F on the new episode offers every
     // provider again.
     state = reduceState(state, {
       type: "SELECT_EPISODE",

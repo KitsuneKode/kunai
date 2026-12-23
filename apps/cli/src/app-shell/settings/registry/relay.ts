@@ -19,7 +19,7 @@ export function relaySettingsRows(ctx: SettingsRegistryContext): SettingRowDef[]
       effectTiming: "immediate",
       configKeys: ["sourceUpdates"],
       label: "Fix sources automatically",
-      detail: "Gets fixes signed by Kunai between releases. Off: only when you ask",
+      detail: "Get fixes between releases. When it is off, only when you ask",
       read: (config) => config.sourceUpdates,
       write: (config, value) => ({ ...config, sourceUpdates: value }),
     },
@@ -35,8 +35,8 @@ export function relaySettingsRows(ctx: SettingsRegistryContext): SettingRowDef[]
       id: "providerRelayEnabled",
       effectTiming: "next-launch",
       configKeys: ["providerRelay"],
-      label: "Relay enabled",
-      detail: "Off means Kunai asks sources directly, even with a relay address set",
+      label: "Use a relay",
+      detail: "When it is off, Kunai asks sources directly",
       read: (config) => config.providerRelay.enabled !== false,
       write: (config, value) => ({
         ...config,
@@ -48,9 +48,9 @@ export function relaySettingsRows(ctx: SettingsRegistryContext): SettingRowDef[]
       id: "providerRelayBaseUrl",
       effectTiming: "next-launch",
       configKeys: ["providerRelay"],
-      label: "Relay server URL",
-      detail: "https:// user-owned relay endpoint, or local http://127.0.0.1 for dev",
-      placeholder: "Type your relay server URL, then press Enter",
+      label: "Relay address",
+      detail: "The https:// address of a relay you run",
+      placeholder: "Paste the address of your relay, then press Enter",
       envOverride: "KUNAI_RELAY_BASE_URL",
       read: (config) => config.providerRelay.baseUrl?.trim() ?? "",
       apply: (config, value) => ({
@@ -64,16 +64,16 @@ export function relaySettingsRows(ctx: SettingsRegistryContext): SettingRowDef[]
       validate: (value) =>
         !value.trim() || isSafeProviderRelayBaseUrl(value.trim())
           ? null
-          : "Type a safe https:// relay URL or local http://127.0.0.1 URL.",
+          : "The address has to start with https://, or be on this computer.",
     },
     {
       kind: "text",
       id: "providerRelayToken",
       effectTiming: "next-launch",
       configKeys: ["providerRelay"],
-      label: "Relay token",
-      detail: "Bearer token when your relay requires authentication",
-      placeholder: "Type your relay bearer token, then press Enter",
+      label: "Relay password",
+      detail: "If your relay asks for one",
+      placeholder: "Paste the password, then press Enter",
       envOverride: "KUNAI_RELAY_TOKEN",
       sensitive: true,
       read: (config) => config.providerRelay.token?.trim() ?? "",
@@ -84,15 +84,15 @@ export function relaySettingsRows(ctx: SettingsRegistryContext): SettingRowDef[]
       validate: (value) =>
         !value.trim() || isLikelyRelayToken(value.trim())
           ? null
-          : "Type a relay bearer token, or clear to unset.",
+          : "Paste the password, or clear it.",
     },
     {
       kind: "boolean",
       id: "providerRelayFallbackToDirect",
       effectTiming: "next-launch",
       configKeys: ["providerRelay"],
-      label: "Relay fallback",
-      detail: "Ask the source directly when the relay fails",
+      label: "If the relay fails",
+      detail: "Ask the source directly instead",
       read: (config) => config.providerRelay.fallbackToDirect !== false,
       write: (config, value) => ({
         ...config,
@@ -104,8 +104,8 @@ export function relaySettingsRows(ctx: SettingsRegistryContext): SettingRowDef[]
       id: "providerRelayProviders",
       effectTiming: "next-launch",
       configKeys: ["providerRelay"],
-      label: "Relay providers",
-      detail: "Which sources use your relay",
+      label: "Sources that use it",
+      detail: "The rest are asked directly",
       summarize: (config) => describeProviderRelayProviders(config),
       buildChoices: (choiceCtx) =>
         RELAY_CAPABLE_PROVIDER_OPTIONS.map((option) => {
@@ -113,10 +113,10 @@ export function relaySettingsRows(ctx: SettingsRegistryContext): SettingRowDef[]
             choiceCtx.config.providerRelay.providers?.[option.value]?.enabled !== false;
           return {
             value: option.value,
-            label: `${option.label}  ·  ${enabled ? "relay" : "direct"}`,
+            label: `${option.label}, ${enabled ? "through the relay" : "direct"}`,
             detail: enabled
-              ? "Metadata requests route through your relay when relay is active"
-              : "Always use direct fetch for this provider",
+              ? "Asked through your relay. Video still comes straight to you"
+              : "Always asked directly",
           };
         }),
       onPick: (config, value) => ({
@@ -130,7 +130,7 @@ export function relaySettingsRows(ctx: SettingsRegistryContext): SettingRowDef[]
     {
       kind: "status",
       id: "providerRelayStatus",
-      label: "Relay status",
+      label: "Right now",
       detail: describeRelaySectionSummary(ctx.config),
       tone: "info",
     },
@@ -152,9 +152,9 @@ export function providerDnsSettingsRows(): SettingRowDef[] {
       id: "providerDns",
       effectTiming: "immediate",
       configKeys: ["providerDns"],
-      label: "DNS-over-HTTPS",
+      label: "Look up addresses privately",
       detail:
-        "On: look up source addresses with Cloudflare (1.1.1.1), then your own DNS. Video always uses your own DNS",
+        "Ask Cloudflare (1.1.1.1) where a source is, over HTTPS, before your own network. Video always uses your own network",
       envOverride: "KUNAI_DOH_DISABLE",
       read: (config) => config.providerDns !== "system",
       write: (config, value) => ({ ...config, providerDns: value ? "doh" : "system" }),

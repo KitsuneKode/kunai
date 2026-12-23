@@ -50,7 +50,7 @@ export type ContextualTip = {
    */
   readonly bindingId?: string;
   /**
-   * The verb half of the line, e.g. "opens up next" → `tip: ⇧Q opens up next`.
+   * The verb half of the line, e.g. "opens up next" → `tip: Shift+Q opens up next`.
    * For bindingless tips this is the whole advice: "just type a title to
    * search" → `tip: just type a title to search`.
    */
@@ -60,7 +60,7 @@ export type ContextualTip = {
 // Every entry was audited against two sources: the palette list for the
 // surface (`SEARCH_BROWSE_COMMAND_IDS`, `COMMAND_CONTEXTS`) and the keybinding
 // scope that owns the taught key. `/details` has no tip because its key is
-// focus-split (→ on the list, ⌃O in the search box), so a one-line teach would
+// focus-split (→ on the list, Ctrl+O in the search box), so a one-line teach would
 // be wrong half the time.
 export const CONTEXTUAL_TIPS: readonly ContextualTip[] = [
   {

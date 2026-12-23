@@ -1,6 +1,3 @@
-import { mkdir } from "node:fs/promises";
-import { join } from "node:path";
-
 import { useConnectivityOnline } from "@/app-shell/hooks/use-connectivity-online";
 import { resolveHonestLoadingStageDetail } from "@/app-shell/loading-shell-model";
 import {
@@ -25,7 +22,6 @@ import { deriveOfflineMode } from "@/domain/session/offline-mode";
 import type { SessionStateManager } from "@/domain/session/SessionStateManager";
 import { detectImageCapability, isKittyCompatible } from "@/image";
 import { canProbeTerminal } from "@/image/probe";
-import { copyToClipboard } from "@/infra/clipboard";
 import { peekTitleDetail } from "@/services/catalog/TitleDetailService";
 import { presenceStatusDetail } from "@/services/presence/presence-status-line";
 import { Box, Text, render, useInput } from "ink";
@@ -48,7 +44,6 @@ import {
 } from "./interactive-shell-state";
 import { KannaRoam } from "./kanna/KannaRoam";
 import { kannaAfterInkRender } from "./kanna/roaming";
-import { helpSectionsForScope } from "./keybindings";
 import { ROOT_HORIZONTAL_PADDING } from "./layout-policy";
 import { startMouseSession } from "./mouse/mouse-session";
 import { MouseDispatchProvider } from "./mouse/MouseRegions";
@@ -67,13 +62,10 @@ import {
   type PlaybackRootContentHandlers,
 } from "./playback-mount-shell";
 import { AppHeader } from "./primitives/AppHeader";
-import { ClaudeTabRow } from "./primitives/ClaudeTabRow";
-import { SegmentedControl } from "./primitives/SegmentedControl";
 import { resolveHeaderDestination } from "./resolve-header-destination";
 import { RootContentBody } from "./root-content-shell";
 import {
   clearRootContentSession,
-  mountRootContent,
   resolveRootContentFromSession,
   useRootContentSession,
 } from "./root-content-state";
@@ -84,8 +76,7 @@ import {
   resolveShellRootStatus,
   type SyncHealth,
 } from "./root-status-summary";
-import { InputField } from "./shell-frame";
-import { ShellFooter, TransientRowSlot } from "./shell-primitives";
+import { TransientRowSlot } from "./shell-primitives";
 import { clearShellScreenArtifacts, setMountedFrameClear } from "./shell-screen-clear";
 import { truncateLine } from "./shell-text";
 import { palette, statusColor } from "./shell-theme";
@@ -93,16 +84,6 @@ import { sixelOverlayManager } from "./sixel-overlay";
 import { soundForNotice } from "./sound/download-sound";
 import { closeSounds } from "./sound/sounds";
 import { useStageState } from "./stage/stage-store";
-import {
-  buildStatsView,
-  STATS_KINDS,
-  STATS_RANGE_DAYS,
-  STATS_RANGES,
-  STATS_TABS,
-  statsKindFromIndex,
-  statsRangeFromIndex,
-  statsTabFromIndex,
-} from "./stats-view";
 import { stdinManager } from "./stdin-manager";
 import { getNextStreakMilestone } from "./streak-milestone";
 import { selectTransientRow } from "./transient-row";
@@ -404,7 +385,7 @@ export function AppRoot({ container }: { container: Container }) {
         const lastCelebrated = container.config.lastStreakMilestoneDays ?? 0;
         const nextMilestone = getNextStreakMilestone(days, lastCelebrated);
         if (nextMilestone) {
-          setStreakMilestoneAlert(`🔥 ${nextMilestone}-day streak! Keep it going.`);
+          setStreakMilestoneAlert(`You have watched something ${nextMilestone} days in a row.`);
           // Must persist: update() is memory-only, so without the save() the same
           // milestone is celebrated again on every launch.
           void container.config
@@ -420,7 +401,9 @@ export function AppRoot({ container }: { container: Container }) {
           try {
             const watchedToday = container.statsService.watchedToday();
             if (!watchedToday) {
-              setStreakAtRiskAlert(`🔥 ${days}d streak ends tonight unless you watch something`);
+              setStreakAtRiskAlert(
+                `Watch something tonight and it will be ${days + 1} days in a row.`,
+              );
               dismissTimers.schedule(() => setStreakAtRiskAlert(null), 10_000);
             }
           } catch {
@@ -1160,18 +1143,24 @@ export function AppRoot({ container }: { container: Container }) {
             notificationToast,
             notificationToastPriority,
             undoLine,
-            streakMilestoneAlert,
+            // Small talk belongs on the first page, not over a page opened for a reason.
+            streakMilestoneAlert: rootOverlay ? null : streakMilestoneAlert,
             presenceBootLine: visiblePresenceBootLine,
-            streakAtRiskAlert,
-            weeklyDigestLine,
+            streakAtRiskAlert: rootOverlay ? null : streakAtRiskAlert,
+            weeklyDigestLine: rootOverlay ? null : weeklyDigestLine,
             tipLine,
           });
           if (!transient) return null;
           return (
             <Text
-              dimColor={transient.dim}
               bold={transient.accent}
-              color={transient.accent ? palette.accent : statusColor(transient.tone)}
+              color={
+                transient.accent
+                  ? palette.accent
+                  : transient.quiet
+                    ? palette.muted
+                    : statusColor(transient.tone)
+              }
             >
               {truncateLine(transient.text, Math.max(36, shellWidth - 8))}
             </Text>
@@ -1316,503 +1305,6 @@ export {
 
 export { openBrowseShell } from "./open-browse-shell";
 
-// ─── StatsShell ─────────────────────────────────────────────────────────────
-
-export function StatsShell({
-  statsService,
-  statsFormatter,
-  exportDir,
-  onBack,
-}: {
-  statsService: import("@/domain/lists/StatsService").StatsService;
-  statsFormatter: import("@/domain/lists/StatsFormatter").StatsFormatter;
-  exportDir: string;
-  onBack: () => void;
-}) {
-  const [tabIdx, setTabIdx] = useState(0);
-  const [rangeIdx, setRangeIdx] = useState(0);
-  const [kindIdx, setKindIdx] = useState(0);
-  const [copiedFlash, setCopiedFlash] = useState<string | null>(null);
-  const [showStatsKeys, setShowStatsKeys] = useState(false);
-  const { cols, rows } = useShellDimensions();
-  const innerWidth = Math.max(30, cols - 6);
-  const available = rows - 4;
-
-  const activeTab = statsTabFromIndex(tabIdx);
-  const activeRange = statsRangeFromIndex(rangeIdx);
-  const activeKind = statsKindFromIndex(kindIdx);
-  const windowDays = STATS_RANGE_DAYS[activeRange];
-  const mediaKindFilter = activeKind === "all" ? undefined : activeKind;
-
-  const stats = useMemo(
-    () => statsService.getStats(windowDays, mediaKindFilter),
-    [statsService, windowDays, mediaKindFilter],
-  );
-  const [statsWithGenres, setStatsWithGenres] = useState(stats);
-
-  useEffect(() => {
-    setStatsWithGenres(stats);
-    let cancelled = false;
-    void statsService.fetchGenreBreakdown(windowDays, mediaKindFilter).then((breakdown) => {
-      if (cancelled) return undefined;
-      setStatsWithGenres(statsService.applyGenreBreakdown(stats, breakdown));
-      return undefined;
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [stats, statsService, windowDays, mediaKindFilter]);
-
-  const view = useMemo(
-    () =>
-      buildStatsView({
-        stats: statsWithGenres,
-        statsFormatter,
-        tab: activeTab,
-        range: activeRange,
-        kind: activeKind,
-        innerWidth,
-        availableRows: available,
-      }),
-    [statsWithGenres, statsFormatter, activeTab, activeRange, activeKind, innerWidth, available],
-  );
-
-  useInput((input, key) => {
-    if (key.ctrl && (input === "c" || input === "\x03")) {
-      requestAppShutdown({ reason: "SIGINT", exitCode: 130 });
-      return;
-    }
-    const plainKey = !key.ctrl && !key.meta;
-    if (key.escape || (plainKey && input === "q")) return onBack();
-    // Three independent axes live here. Tab/⇧Tab belong to the tab strip that
-    // is visibly on screen — they used to drive range and type respectively,
-    // putting forward/back of one cycle onto two unrelated filters,
-    // arrows walk the media type, and the range takes a mnemonic plus its
-    // direct 1-3 keys. Every axis now has a reverse — walking back one of five
-    // types used to take four presses — and each has exactly one control.
-    const step = (index: number, length: number, delta: number): number =>
-      (index + delta + length) % length;
-    if (plainKey && input === "?") {
-      // Stats is a root view, not an overlay, so the shared `?` overlay has no
-      // state to select it from and pressing `?` here did nothing at all. The
-      // surface owns its hint row already; it owns the expanded list too, built
-      // from the same registry so the two can never disagree.
-      setShowStatsKeys((shown) => !shown);
-      return;
-    }
-    if (key.tab) {
-      setTabIdx((i) => step(i, STATS_TABS.length, key.shift ? -1 : 1));
-      return;
-    }
-    if (plainKey && (input === "r" || input === "R")) {
-      setRangeIdx((i) => step(i, STATS_RANGES.length, input === "R" ? -1 : 1));
-      return;
-    }
-    if (key.leftArrow || key.rightArrow) {
-      setKindIdx((i) => step(i, STATS_KINDS.length, key.leftArrow ? -1 : 1));
-      return;
-    }
-    if (plainKey && input === "1") setRangeIdx(0);
-    else if (plainKey && input === "2") setRangeIdx(1);
-    else if (plainKey && input === "3") setRangeIdx(2);
-    else if (plainKey && input === "s") {
-      const shareText = [
-        statsFormatter.formatSummaryLine(stats),
-        statsFormatter.formatWeeklyDigest(stats),
-        "",
-        statsFormatter.formatTopShows(stats.topShows.slice(0, 5)),
-      ]
-        .join("\n")
-        .trim();
-      void (async () => {
-        const ok = await copyToClipboard(shareText);
-        setCopiedFlash(ok ? "Copied to clipboard!" : "Couldn't copy: no clipboard tool found");
-        setTimeout(() => setCopiedFlash(null), 2_000);
-      })();
-    } else if (plainKey && input === "e") {
-      void (async () => {
-        const dir = join(exportDir, "stats");
-        await mkdir(dir, { recursive: true });
-        const stamp = new Date().toISOString().slice(0, 10);
-        const base = `kunai-stats-${stamp}`;
-        const jsonPath = join(dir, `${base}.json`);
-        const csvPath = join(dir, `${base}.csv`);
-        await Bun.write(jsonPath, statsService.exportStatsJson(windowDays, mediaKindFilter));
-        await Bun.write(csvPath, statsService.exportStatsCsv(windowDays, mediaKindFilter));
-        setCopiedFlash(`Exported to ${dir}`);
-        setTimeout(() => setCopiedFlash(null), 3_000);
-      })();
-    }
-  });
-
-  const metricsPairs: {
-    left: (typeof view.metrics)[number] | null;
-    right: (typeof view.metrics)[number] | null;
-  }[] = [];
-  for (let i = 0; i < view.metrics.length; i += 2) {
-    metricsPairs.push({ left: view.metrics[i] ?? null, right: view.metrics[i + 1] ?? null });
-  }
-
-  return (
-    <Box flexDirection="column" paddingX={1}>
-      <Box justifyContent="space-between" alignItems="flex-start">
-        <ClaudeTabRow labels={view.tabLabels} activeIndex={view.tabIndex} />
-        <SegmentedControl
-          labels={view.rangeLabels}
-          activeIndex={view.rangeIndex}
-          activeFg={palette.text}
-          activeBg={palette.accentFill}
-        />
-      </Box>
-
-      <Box marginBottom={1}>
-        <SegmentedControl
-          labels={view.kindLabels}
-          activeIndex={view.kindIndex}
-          activeFg={palette.text}
-          activeBg={palette.accentFill}
-        />
-      </Box>
-
-      {view.state === "empty" ? (
-        <Box marginTop={1} flexDirection="column">
-          <Text bold color={palette.text}>
-            No watch stats yet
-          </Text>
-          <Text color={palette.muted}>Watch an episode and Kunai will build your rhythm here.</Text>
-        </Box>
-      ) : (
-        <>
-          <Box marginTop={1} flexDirection="column">
-            {view.streakHero ? (
-              <Text>
-                <Text color={palette.accentDeep}>{"🔥 " + view.streakHero}</Text>
-                {view.streakDetail ? (
-                  <Text color={palette.muted}>{" · " + view.streakDetail}</Text>
-                ) : null}
-              </Text>
-            ) : (
-              <Text color={palette.muted}>{view.streakDetail}</Text>
-            )}
-            <Text color={palette.dim}>{view.weeklyLine}</Text>
-          </Box>
-
-          {view.tab === "overview" ? (
-            <>
-              {(() => {
-                const heatmap = view.heatmap;
-                if (!heatmap) return null;
-                return (
-                  <Box marginTop={1} flexDirection="column">
-                    <Box>
-                      <Text color={palette.dim}>{"    "}</Text>
-                      {heatmap.grid.map((week) => {
-                        const monthEntry = heatmap.monthLabels.find(
-                          (m) => m.weekStartDate === week.weekStartDate,
-                        );
-                        return (
-                          <Text key={`month-${week.weekStartDate}`} color={palette.dim}>
-                            {(monthEntry?.label ?? " ") + " "}
-                          </Text>
-                        );
-                      })}
-                    </Box>
-                    {heatmap.dayLabels.map((dayLabel, dayIdx) => {
-                      const firstCellDate = heatmap.grid.find((week) => week.cells[dayIdx])?.cells[
-                        dayIdx
-                      ]?.date;
-                      return (
-                        <Box key={`dow-${dayLabel || firstCellDate || "blank"}`}>
-                          <Text color={palette.dim}>{(dayLabel || "  ").padEnd(4)}</Text>
-                          {heatmap.grid.map((week) => {
-                            const cell = week.cells[dayIdx];
-                            return (
-                              <Text
-                                key={cell?.date ?? `${week.weekStartDate}:empty`}
-                                color={cell?.color ?? palette.dim}
-                              >
-                                {(cell?.char ?? " ") + " "}
-                              </Text>
-                            );
-                          })}
-                        </Box>
-                      );
-                    })}
-                    <Box marginTop={1}>
-                      <Text color={palette.muted}>Less </Text>
-                      {heatmap.legend.slice(1).map((entry) => (
-                        <Text key={`legend-${entry.color}:${entry.char}`} color={entry.color}>
-                          {entry.char}
-                        </Text>
-                      ))}
-                      <Text color={palette.muted}> More · hue = what you watched</Text>
-                    </Box>
-                  </Box>
-                );
-              })()}
-
-              {view.typeBreakdownBar.length > 0 ? (
-                <Box marginTop={1} flexDirection="column">
-                  <Text color={palette.muted}>{view.typeBreakdownTitle}</Text>
-                  <Box>
-                    {view.typeBreakdownBar.map((segment) => (
-                      <Text
-                        key={segment.color}
-                        color={segment.color}
-                        backgroundColor={segment.color}
-                      >
-                        {"█".repeat(Math.max(1, Math.round((segment.widthPct / 100) * 24)))}
-                      </Text>
-                    ))}
-                  </Box>
-                  {view.typeBreakdownLabel ? (
-                    <Text color={palette.dim}>{view.typeBreakdownLabel}</Text>
-                  ) : null}
-                </Box>
-              ) : null}
-
-              <Box marginTop={1} flexDirection="column">
-                {metricsPairs.map((pair) => (
-                  <Box key={pair.left?.label ?? pair.right?.label ?? "metric-row"}>
-                    <Box width={Math.floor(innerWidth / 2)}>
-                      {pair.left ? (
-                        <>
-                          <Text color={palette.muted}>{pair.left.label.padEnd(18)}</Text>
-                          <Text bold color={palette.text}>
-                            {pair.left.value}
-                            {pair.left.suffix ? (
-                              <Text color={palette.muted}>{pair.left.suffix}</Text>
-                            ) : null}
-                          </Text>
-                        </>
-                      ) : null}
-                    </Box>
-                    <Box width={Math.floor(innerWidth / 2)}>
-                      {pair.right ? (
-                        <>
-                          <Text color={palette.muted}>{pair.right.label.padEnd(18)}</Text>
-                          <Text bold color={palette.text}>
-                            {pair.right.value}
-                            {pair.right.suffix ? (
-                              <Text color={palette.muted}>{pair.right.suffix}</Text>
-                            ) : null}
-                          </Text>
-                        </>
-                      ) : null}
-                    </Box>
-                  </Box>
-                ))}
-              </Box>
-
-              {view.comparisonLine ? (
-                <Box marginTop={1}>
-                  <Text color={palette.ok}>{view.comparisonLine}</Text>
-                </Box>
-              ) : null}
-            </>
-          ) : null}
-
-          {view.tab === "insights" ? (
-            <Box marginTop={1} flexDirection="column">
-              {view.insights.map((row) => (
-                <Box key={row.label}>
-                  <Text color={palette.muted}>{row.label.padEnd(18)}</Text>
-                  <Text bold color={palette.text}>
-                    {row.value}
-                  </Text>
-                  {row.detail ? <Text color={palette.dim}>{" · " + row.detail}</Text> : null}
-                </Box>
-              ))}
-              {view.genreRows.length > 0 ? (
-                <Box marginTop={1} flexDirection="column">
-                  <Text color={palette.muted}>Top genres</Text>
-                  {view.genreRows.map((genre) => (
-                    <Box key={genre.label}>
-                      <Text color={palette.text}>{genre.label}</Text>
-                      <Text color={palette.dim}>{"  "}</Text>
-                      <Text color={palette.accentDeep}>{genre.barFilled}</Text>
-                      <Text color={palette.dim}>{genre.barEmpty}</Text>
-                      <Text color={palette.dim}>{`  ${genre.durationLabel}`}</Text>
-                    </Box>
-                  ))}
-                  {view.genreAffinityNote ? (
-                    <Text color={palette.dim}>{view.genreAffinityNote}</Text>
-                  ) : null}
-                </Box>
-              ) : (
-                <Box marginTop={1}>
-                  <Text color={palette.dim}>
-                    Genre affinity unavailable offline or without TMDB ids.
-                  </Text>
-                </Box>
-              )}
-            </Box>
-          ) : null}
-
-          {view.tab === "titles" || view.tab === "overview" ? (
-            view.topTitles.length > 0 ? (
-              <Box marginTop={1} flexDirection="column">
-                <Text color={palette.muted}>Top titles</Text>
-                {view.topTitles.map((show) => (
-                  <Box key={show.titleId}>
-                    <Text color={palette.text}>{show.title}</Text>
-                    <Text color={palette.dim}>{"  "}</Text>
-                    <Text color={palette.accentDeep}>{show.barFilled}</Text>
-                    <Text color={palette.dim}>{show.barEmpty}</Text>
-                    <Text color={palette.dim}>{`  ${show.meta}`}</Text>
-                  </Box>
-                ))}
-              </Box>
-            ) : null
-          ) : null}
-        </>
-      )}
-
-      <Box marginTop={1} flexDirection="column">
-        <Text color={palette.dim}>{"─".repeat(Math.max(0, Math.min(innerWidth, cols - 4)))}</Text>
-        {copiedFlash ? (
-          <Box marginTop={1}>
-            <Text color={copiedFlash.startsWith("Copied") ? palette.ok : palette.dangerText}>
-              {copiedFlash}
-            </Text>
-          </Box>
-        ) : (
-          <Box marginTop={1}>
-            <Text color={palette.dim}>{`${view.footerHints} · ? keys`}</Text>
-          </Box>
-        )}
-        {showStatsKeys ? (
-          <Box marginTop={1} flexDirection="column">
-            {helpSectionsForScope("stats").map((section) => (
-              <Box key={section.group} flexDirection="column" marginBottom={1}>
-                <Text color={palette.muted} bold>
-                  {section.group}
-                </Text>
-                {section.items.map((item) => (
-                  <Text key={`${section.group}-${item.keys}`}>
-                    <Text color={palette.accent}>{item.keys.padEnd(12)}</Text>
-                    <Text color={palette.textDim}>{item.label}</Text>
-                  </Text>
-                ))}
-              </Box>
-            ))}
-          </Box>
-        ) : null}
-      </Box>
-    </Box>
-  );
-}
-
-function TextInputShell({
-  title,
-  subtitle,
-  initialValue,
-  placeholder,
-  label,
-  onSubmit,
-  onCancel,
-}: {
-  title: string;
-  subtitle: string;
-  initialValue: string;
-  placeholder?: string;
-  label: string;
-  onSubmit: (value: string) => void;
-  onCancel: () => void;
-}) {
-  const [value, setValue] = useState(initialValue);
-  const { cols } = useShellDimensions();
-  const clearTextInputScreen = useCallback(() => {
-    clearShellScreenArtifacts();
-  }, []);
-
-  useInput((_input, key) => {
-    if (key.escape) {
-      onCancel();
-    }
-  });
-
-  return (
-    <Box flexDirection="column" paddingX={1} flexGrow={1}>
-      <Box flexDirection="column" flexGrow={1}>
-        <Text bold color={palette.text}>
-          {title}
-        </Text>
-        <Text color={palette.muted}>{truncateLine(subtitle, Math.max(20, cols - 6))}</Text>
-        <InputField
-          label={label}
-          value={value}
-          onChange={setValue}
-          placeholder={placeholder}
-          hint="Enter confirms · Esc cancels"
-          onSubmit={(nextValue) => {
-            const normalized = nextValue.trim();
-            if (normalized.length > 0) {
-              onSubmit(normalized);
-            }
-          }}
-          onRedraw={clearTextInputScreen}
-          focus
-        />
-      </Box>
-      <ShellFooter
-        taskLabel="Enter a name and press Return to confirm"
-        actions={[
-          { key: "enter", label: "confirm", primary: true },
-          { key: "esc", label: "cancel", action: "quit" },
-        ]}
-        mode="minimal"
-      />
-    </Box>
-  );
-}
-
-export function openTextInputShell({
-  title,
-  subtitle,
-  initialValue = "",
-  placeholder,
-  label = "Name",
-}: {
-  title: string;
-  subtitle: string;
-  initialValue?: string;
-  placeholder?: string;
-  label?: string;
-}): Promise<string | null> {
-  const session = mountRootContent<string | null>({
-    kind: "picker",
-    renderContent: (finish) => (
-      <TextInputShell
-        title={title}
-        subtitle={subtitle}
-        initialValue={initialValue}
-        placeholder={placeholder}
-        label={label}
-        onSubmit={(value) => finish(value)}
-        onCancel={() => finish(null)}
-      />
-    ),
-    fallbackValue: null,
-  });
-  return session.result;
-}
-
-export function openStatsShell(container: Container): Promise<void> {
-  const session = mountRootContent<undefined>({
-    kind: "picker",
-    headerLabel: "Stats",
-    renderContent: (finish) => (
-      <StatsShell
-        statsService={container.statsService}
-        statsFormatter={container.statsFormatter}
-        exportDir={container.dataDir}
-        onBack={() => finish(undefined)}
-      />
-    ),
-    fallbackValue: undefined,
-  });
-  return session.result;
-}
-
+export { openStatsShell } from "./stats-shell";
+export { openTextInputShell } from "./text-input-shell";
 export { openListShell } from "@/app-shell/pickers/list-shell";

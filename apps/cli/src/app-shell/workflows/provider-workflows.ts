@@ -24,8 +24,8 @@ export async function handleProvidersHub(container: Container): Promise<"handled
   const disabledCount = container.config.getRaw().disabledProviders.length;
 
   const choice = await chooseFromListShell<ProvidersHubChoice>({
-    title: "Providers",
-    subtitle: `${currentName} · ${laneLabel}${disabledCount > 0 ? ` · ${disabledCount} off` : ""} · session, defaults, switches, or updates`,
+    title: "Sources",
+    subtitle: `${laneLabel === "YouTube" ? laneLabel : laneLabel.charAt(0).toUpperCase() + laneLabel.slice(1)} plays from ${currentName}${disabledCount > 0 ? `. ${disabledCount} turned off` : ""}`,
     actionContext: buildPickerActionContext({
       container,
       taskLabel: "Sources",
@@ -34,17 +34,17 @@ export async function handleProvidersHub(container: Container): Promise<"handled
     options: [
       {
         value: "session",
-        label: "Switch for this session",
+        label: "Switch for now",
         detail: `Use another ${laneLabel} source until you quit`,
       },
       {
         value: "defaults",
-        label: "Set defaults & priority",
-        detail: "Which sources Kunai tries, and in what order",
+        label: "Choose the order",
+        detail: "Which source Kunai tries first, and after that",
       },
       {
         value: "toggle",
-        label: "Turn sources on or off",
+        label: "Turn some off",
         detail: "Kunai never uses a source that is off",
       },
       {
@@ -81,7 +81,7 @@ async function handleSourceUpdates(container: Container): Promise<"handled"> {
       : "The sources this version came with";
     const action = await chooseFromListShell<SourceUpdatesAction>({
       title: "Source updates",
-      subtitle: note ? `${inUse} · ${note}` : inUse,
+      subtitle: note ? `${inUse}. ${note}` : inUse,
       actionContext: buildPickerActionContext({
         container,
         taskLabel: "Source updates",
@@ -95,14 +95,14 @@ async function handleSourceUpdates(container: Container): Promise<"handled"> {
             ? "Offline mode is on. Turn it off to check"
             : sourceUpdates
               ? "Kunai also checks by itself every few hours"
-              : "Automatic checks are off in Settings › Sources",
+              : "Kunai does not check by itself. You can change that in Settings",
         },
         {
           value: "undo",
           label: "Undo the last update",
           detail: "Use this if a source got worse",
         },
-        { value: "back", label: "Done", detail: "Return to Kunai" },
+        { value: "back", label: "Done" },
       ],
     });
     if (!action || action === "back") return "handled";
@@ -125,11 +125,11 @@ async function handleProviderToggles(container: Container): Promise<"handled"> {
       container.config.getRaw().disabledProviders.map((entry) => entry.trim().toLowerCase()),
     );
     const picked = await chooseFromListShell<string>({
-      title: "Sources on or off",
-      subtitle: `${lane} · Enter turns one on or off, Esc when done`,
+      title: "Turn sources on or off",
+      subtitle: "",
       actionContext: buildPickerActionContext({
         container,
-        taskLabel: "Toggle provider",
+        taskLabel: "Sources",
         allowed: ["settings", "history", "diagnostics", "help", "about", "quit"],
       }),
       options: laneIds.map((id) => {
@@ -137,7 +137,7 @@ async function handleProviderToggles(container: Container): Promise<"handled"> {
         const off = disabled.has(id.toLowerCase());
         return {
           value: id,
-          label: `${off ? "○" : "●"} ${name}`,
+          label: name,
           detail: off ? "Off" : "On",
         };
       }),

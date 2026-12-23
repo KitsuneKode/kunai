@@ -595,7 +595,7 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
           initialEmptyMessage,
           placeholder: syncedState.mode === "youtube" ? "Type a video or channel" : "Type a title",
           commands: resolveCommands(syncedState, SEARCH_BROWSE_COMMAND_IDS, {
-            hideExperimental: true,
+            shortList: true,
           }),
           localTitles: () => collectLocalTitleEntries(container),
           onTitlePick: (entry) => pickPaletteTitle(container, entry),
@@ -1100,13 +1100,15 @@ async function chooseSearchFilterChip(
   const library = browseLibraryFilterAvailability({
     downloadsEnabled: context.downloadsEnabled,
   });
-  const options = buildSearchFilterChipOptions({ sessionMode: context.sessionMode, library });
+  const options = buildSearchFilterChipOptions({
+    sessionMode: context.sessionMode,
+    library,
+    year: new Date().getFullYear(),
+  });
 
   const picked = await chooseFromListShell<string | null>({
-    title: "Filter by category",
-    subtitle: currentQuery.trim()
-      ? `Adds to "${currentQuery.trim()}"  ·  type to narrow chips`
-      : "Pick a filter, or type its name (genre, year, rating).",
+    title: "Filters",
+    subtitle: currentQuery.trim() ? `Adds to "${currentQuery.trim()}"` : "",
     options,
   });
   return picked ?? null;
