@@ -29,15 +29,15 @@ const view = (cause: string, more: Partial<FailureViewInput> = {}) =>
 describe("the failed screen", () => {
   test("a source that has nothing leads with another source", () => {
     expect(view("no-stream")).toEqual({
-      headline: "No source has this right now",
+      headline: "No stream found",
       actions: ["source", "retry", "tracks", "back"],
     });
   });
 
   test("only claims no source has it when more than one was asked", () => {
-    expect(view("no-stream", { asked: ["VidLink"] }).headline).toBe("VidLink doesn't have this");
+    expect(view("no-stream", { asked: ["VidLink"] }).headline).toBe("No stream found on VidLink");
     const many = view("no-stream", { asked: ["VidLink", "Movy", "Cineruv"] });
-    expect(many.headline).toBe("No source has this right now");
+    expect(many.headline).toBe("No stream found");
     expect(many.line).toBe("Asked VidLink, Movy and Cineruv.");
   });
 

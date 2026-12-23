@@ -62,8 +62,8 @@ function classifyProblem(problem: PlaybackProblem): ProviderResolveUserStateCopy
   if (NO_SOURCE_CAUSES.has(problem.cause)) {
     return {
       state: "no-playable-source",
-      title: "No source has this right now",
-      detail: "No source has this right now. Try another one, or come back later.",
+      title: "No stream found",
+      detail: "Try another source, or come back later.",
     };
   }
   if (PROVIDER_TITLE_CAUSES.has(problem.cause)) {

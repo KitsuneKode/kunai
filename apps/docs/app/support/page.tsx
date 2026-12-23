@@ -72,7 +72,7 @@ export default function SupportPage() {
 
       <section className="stage-in stage-section" id="tiers" aria-labelledby="tiers-title">
         <div className="stage-head">
-          <h2 id="tiers-title">Light a lantern, or bring a boat</h2>
+          <h2 id="tiers-title">What sponsors get</h2>
           <p>Give once or every month. You choose the amount on GitHub.</p>
         </div>
         <ul className="stage-tiers">

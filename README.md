@@ -5,7 +5,7 @@
 <h1>Kunai</h1>
 
 **Watch anime, films, series and YouTube from your terminal.**<br />
-Kunai finds a stream on third-party sites, checks that it plays, and opens it in `mpv` or VLC.
+Kunai finds a stream on third-party sites, checks it, and opens it in `mpv` or VLC.
 
 [![CI](https://github.com/KitsuneKode/kunai/actions/workflows/ci.yml/badge.svg)](https://github.com/KitsuneKode/kunai/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/@kitsunekode/kunai?color=ff8fb0&label=version)](https://www.npmjs.com/package/@kitsunekode/kunai)
@@ -44,9 +44,9 @@ kunai -S "Frieren"    # or go straight to a search
 
 ## What it does
 
-- **Everything in one search.** Press `Tab` to switch between series and films, anime, and YouTube.
-- **A stream dies, you keep watching.** Press `r` for a fresh stream or `Shift+F` for the next source.
-- **It remembers.** Resume where you stopped, play the next episode, follow a series, keep a watchlist.
+- **Films, series, anime and YouTube.** `Tab` switches between them.
+- **Another source when one fails.** If playback stops, press `r` for a fresh stream or `Shift+F` for the next source.
+- **Resume where you stopped.** Play the next episode, follow a series or keep a watchlist.
 - **Watch offline.** Download episodes and play them with no connection.
 - **Posters in your terminal.** Full pictures in Kitty and Ghostty, sixel or colour blocks elsewhere, and `--plain` for screen readers.
 - **Share a moment.** `Ctrl+Shift+S` in mpv copies a link that opens at that second.

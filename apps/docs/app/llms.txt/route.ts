@@ -14,7 +14,7 @@ export async function GET() {
   const lines = [
     "# Kunai",
     "",
-    "> Kunai is a free, open-source terminal program for Linux, macOS and Windows. It searches anime, films, series and YouTube, finds a stream on third-party sites, checks that it plays, and opens it in mpv or VLC.",
+    "> Kunai is a free, open-source terminal program for Linux, macOS and Windows. It searches anime, films, series and YouTube, finds a stream on third-party sites, checks it, and opens it in mpv or VLC.",
     "",
     `@doc-version: ${codeMetadata.cliVersion}`,
     `@cli-source-revision: ${provenance.cliSourceRevision}`,

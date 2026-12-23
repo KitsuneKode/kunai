@@ -28,7 +28,7 @@ const drawn = (position: number, width = 48) =>
 describe("sourceRows", () => {
   test("one source shows its step until a second one takes over", () => {
     expect(sourceRows({ stage: "preparing-provider", providerName: "Miruro" })).toEqual([
-      { name: "Miruro", words: "checking it plays", share: 0.5, dead: false },
+      { name: "Miruro", words: "checking the stream", share: 0.5, dead: false },
     ]);
     const rows = sourceRows({
       stage: "finding-stream",
@@ -53,12 +53,12 @@ describe("sourceRows", () => {
         (row) => [row.name, row.words],
       );
     expect(words(asked)).toEqual([
-      ["VidLink", "doesn't have it"],
+      ["VidLink", "found nothing"],
       ["Movy", "asking"],
       ["VidRock", "asking"],
     ]);
     expect(words([asked[0], asked[1], { ...asked[2], outcome: "found" }])).toEqual([
-      ["VidRock", "checking it plays"],
+      ["VidRock", "checking the stream"],
     ]);
   });
 });

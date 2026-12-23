@@ -47,7 +47,7 @@ describe("provider resolve user state", () => {
       "Your connection looks unsteady",
     );
     expect(classifyProviderResolveUserState({ problem: problem("no-stream") })?.title).toBe(
-      "No source has this right now",
+      "No stream found",
     );
     expect(classifyProviderResolveUserState({ problem: problem("provider-timeout") })?.title).toBe(
       "This source is slow",
@@ -72,6 +72,6 @@ describe("provider resolve user state", () => {
         problem: problem("no-stream", "blocking"),
         elapsedSeconds: 45,
       })?.title,
-    ).toBe("No source has this right now");
+    ).toBe("No stream found");
   });
 });

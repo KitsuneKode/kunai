@@ -40,7 +40,7 @@ export function ShareMoment() {
       <div className="stage-share__film">
         <img
           src="/stage/sintel.webp"
-          alt={`Sintel at ${clock(seconds)}`}
+          alt="A still from Sintel, near the chosen moment"
           width={2560}
           height={1088}
           loading="lazy"

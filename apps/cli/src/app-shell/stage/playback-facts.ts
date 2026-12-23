@@ -17,7 +17,7 @@ export type SourceRow = {
 
 const STAGE_STEPS = {
   "finding-stream": { share: 0.2, words: "asking" },
-  "preparing-provider": { share: 0.5, words: "checking it plays" },
+  "preparing-provider": { share: 0.5, words: "checking the stream" },
   "preparing-player": { share: 0.8, words: "getting it ready" },
   "starting-playback": { share: 1, words: "opening the player" },
 } as const satisfies Record<LoadingShellStage, { share: number; words: string }>;
@@ -25,7 +25,7 @@ const STAGE_STEPS = {
 const ASKED_WORDS = {
   asking: "asking",
   found: "has it",
-  missing: "doesn't have it",
+  missing: "found nothing",
   "no-answer": "didn't answer",
   unusable: "didn't work",
 } as const satisfies Record<AskedSource["outcome"], string>;

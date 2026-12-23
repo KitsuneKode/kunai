@@ -28,7 +28,8 @@ export const helpSymptoms: readonly HelpSymptom[] = [
     title: "A title won't play, or it stopped",
     fixes: [
       { press: "r", does: "Gets a fresh stream from the same source and picks up where you were." },
-      { press: "Shift+F", does: "Tries the next source." },
+      { press: "Shift+F", does: "Tries the next source while it loads or plays." },
+      { press: "p", does: "Picks another source once Kunai has stopped trying." },
       { press: "/recompute", does: "Forgets the saved stream for this episode and looks again." },
     ],
     more: {
@@ -70,7 +71,7 @@ export const helpSymptoms: readonly HelpSymptom[] = [
     id: "subtitles-audio",
     title: "Wrong subtitles, audio or quality",
     fixes: [
-      { press: "/tracks", does: "Shows every source, quality, audio and subtitle this title has." },
+      { press: "/tracks", does: "Lists the sources, qualities, audio and subtitles Kunai found." },
       { press: "Shift+F", does: "Tries another source when this one has no subtitles." },
     ],
     more: {

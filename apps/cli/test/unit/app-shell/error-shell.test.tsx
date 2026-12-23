@@ -9,7 +9,7 @@ import { renderWithPointer } from "../../support/pointer-render";
 import { renderedWidth } from "../../support/rendered-width";
 
 const view: FailureView = {
-  headline: "No source has this right now",
+  headline: "No stream found",
   actions: ["source", "retry", "back"],
 };
 
@@ -30,7 +30,7 @@ describe("ErrorShell", () => {
   test("one headline and its buttons; what was tried only when asked", () => {
     const handle = render(<ErrorShell {...props()} />, { columns: CAPTURE_WIDTHS.medium });
     try {
-      expect(handle.lastFrame()).toContain("No source has this right now");
+      expect(handle.lastFrame()).toContain("No stream found");
       expect(handle.lastFrame()).toContain("Enter  Another source");
       expect(handle.lastFrame()).not.toContain("timed out");
       handle.stdin.enqueue("d");
@@ -109,7 +109,7 @@ describe("ErrorShell", () => {
         />,
         { columns },
       );
-      expect(frame).toContain("No source has");
+      expect(frame).toContain("No stream found");
       for (const line of frame.split("\n")) {
         expect(renderedWidth(line)).toBeLessThanOrEqual(columns);
       }

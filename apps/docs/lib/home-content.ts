@@ -21,7 +21,7 @@ export const homeKinds = [
 export const homeHero = {
   title: "Type a title, watch it in mpv",
   description:
-    "Anime, films, series and YouTube, from your terminal. Kunai finds a stream on third-party sites and checks that it plays.",
+    "Watch anime, films, series and YouTube from your terminal. Kunai finds streams on third-party sites and checks them first.",
   installCommands: { unix: CANONICAL_INSTALL, windows: NATIVE_INSTALL_PS1 },
   fine: "Free, open source, no account. Plays in mpv or VLC.",
   credit: "Recorded in Kitty, waits trimmed. Films by Blender Studio, CC BY.",
@@ -68,7 +68,7 @@ export function raceSources(count = 4): readonly string[] {
 }
 
 export const homeRace = {
-  title: "Sources race. The first that plays wins.",
+  title: "Kunai asks several sources at once",
   line: "More than ten sources. If one is down or stalls, Kunai moves to the next.",
 } as const;
 
@@ -92,9 +92,9 @@ export const homeTrust = [
 ] as const;
 
 export const homeTry = {
-  title: "Go on, type in it",
-  line: "Keys, mouse or thumb. It draws the best pictures your terminal can show, in any of twelve themes.",
-  note: "A preview. Its titles are invented.",
+  title: "Try Kunai here",
+  line: "Type a title, or tap a screen below. There are twelve themes.",
+  note: "The titles in this preview are invented.",
 } as const;
 
 export const homeShare = {
@@ -145,4 +145,4 @@ export const homeQuestions: readonly HomeQuestion[] = [
   },
 ];
 
-export const homeEnd = { title: "Pick something to watch tonight" } as const;
+export const homeEnd = { title: "Install Kunai" } as const;

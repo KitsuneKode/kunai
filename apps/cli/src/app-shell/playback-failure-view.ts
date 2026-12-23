@@ -92,8 +92,8 @@ function words(input: FailureViewInput): Words {
     case "provider-access": {
       const fix = input.curlImpersonates === false ? commands?.curlImpersonate : null;
       return {
-        headline: `${source} turned Kunai away`,
-        ...(fix ? { line: "Installing this usually lets Kunai in:", command: fix } : null),
+        headline: `${source} refused the request`,
+        ...(fix ? { line: "Installing this often helps:", command: fix } : null),
         sourceFirst: true,
       };
     }
@@ -125,9 +125,9 @@ function words(input: FailureViewInput): Words {
 function nothingFound(asked: readonly string[]): Words {
   const [only, ...more] = asked;
   if (only && more.length === 0)
-    return { headline: `${only} doesn't have this`, sourceFirst: true };
+    return { headline: `No stream found on ${only}`, sourceFirst: true };
   return {
-    headline: "No source has this right now",
+    headline: "No stream found",
     ...(only ? { line: `Asked ${asked.slice(0, -1).join(", ")} and ${asked.at(-1)}.` } : null),
     sourceFirst: true,
   };

@@ -4,7 +4,7 @@
 
   Count this install?
 
-  One message a day. This is all of it:
+  At most one message a day. This is all of it:
 
   id        <generated when you enable>
   cohort    <the month you enable>

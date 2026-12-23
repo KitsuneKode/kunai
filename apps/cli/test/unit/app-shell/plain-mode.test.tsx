@@ -416,7 +416,7 @@ describe("plain / screen-reader rendering across every shell surface", () => {
     );
 
     expect(frame).not.toMatch(DECORATIVE_NOISE);
-    expect(frame).toContain("Source: checking it plays");
+    expect(frame).toContain("Source: checking the stream");
     expect(frame).toContain("[Next episode]");
     expect(frame).toMatch(/> VidLink Primary +playing/);
     expect(frame).toContain("Kunai closed. See you next time.");
@@ -502,7 +502,7 @@ describe("plain / screen-reader rendering across every shell surface", () => {
           rows={[{ id: "retry", label: "Retry", detail: "Try again", shortcut: "r" }]}
         />
         <ErrorShell
-          view={{ headline: "No source has this right now", actions: ["retry", "back"] }}
+          view={{ headline: "No stream found", actions: ["retry", "back"] }}
           details={[]}
           onResolve={() => {}}
         />
@@ -519,7 +519,7 @@ describe("plain / screen-reader rendering across every shell surface", () => {
     expect(overlayFrame).toContain("[selected] VidLink");
     expect(overlayFrame).toContain("[selected] /settings — Open preferences");
     expect(overlayFrame).toContain("[selected] Retry");
-    expect(overlayFrame).toContain("No source has this right now");
+    expect(overlayFrame).toContain("No stream found");
   });
 
   test("help and the full-screen pages are one column of words", () => {

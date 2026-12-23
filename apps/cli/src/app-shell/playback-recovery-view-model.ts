@@ -89,7 +89,7 @@ export function buildPlaybackRecoveryViewModel(
     : didNotStart
       ? "It did not start"
       : noSource
-        ? "No source has this right now"
+        ? "No stream found"
         : (classified?.title ?? "This source is having trouble");
 
   return {

@@ -94,7 +94,7 @@ describe("buildPlaybackRecoveryViewModel", () => {
         hasNextEpisode: true,
       }),
     );
-    expect(model?.state.title).toBe("No source has this right now");
+    expect(model?.state.title).toBe("No stream found");
     expect(model?.actions.map((action) => action.id)).toEqual([
       "recover",
       "sources",
@@ -155,7 +155,7 @@ describe("buildPlaybackRecoveryViewModel", () => {
         hasNextEpisode: true,
       }),
     );
-    expect(model?.state.title).toBe("No source has this right now");
+    expect(model?.state.title).toBe("No stream found");
     expect(model?.actions.map((action) => action.id)).toEqual([
       "recover",
       "sources",

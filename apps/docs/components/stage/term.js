@@ -1237,7 +1237,7 @@ export class Term {
       m = Math.min(60, W - 2 * x);
     let y = Math.max(2, Math.round(H * 0.14));
     y += this.big(x, y, "Count this install?", 2, { max: W - 2 * x }) + 1;
-    for (const l of wrap("One message a day. Here is an example:", m))
+    for (const l of wrap("At most one message a day. Here is an example:", m))
       this.put(x, y++, l, { fg: k.soft });
     y++;
     const J = [
