@@ -81,7 +81,7 @@ function start(options: {
     random: Math.random,
     after,
     memory: options.memory,
-    remember: (memory) => void writeKannaMemory(memory),
+    remember: (memory) => writeKannaMemory(memory),
     petted: () => playSound("purr"),
   });
   const undo = [kannaIsOut(roamer), onTerminalImagesWiped(roamer.wiped)];

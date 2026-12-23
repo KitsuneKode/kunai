@@ -1,6 +1,6 @@
-import { join } from "node:path";
+import { mkdirSync, renameSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 
-import { writeAtomicJson } from "@/infra/fs/atomic-write";
 import { parseKannaMemory, type KannaMemory } from "@kunai/design/kanna";
 import { getKunaiPaths } from "@kunai/storage";
 
@@ -23,12 +23,16 @@ export async function readKannaMemory(
   }
 }
 
-export async function writeKannaMemory(
-  memory: KannaMemory,
-  path: string = kannaMemoryPath(),
-): Promise<void> {
+/**
+ * Done before it returns: she writes as she leaves, and closing the window ends
+ * the process before a write in the background could finish.
+ */
+export function writeKannaMemory(memory: KannaMemory, path: string = kannaMemoryPath()): void {
+  const draft = `${path}.tmp`;
   try {
-    await writeAtomicJson(path, memory);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(draft, JSON.stringify(memory));
+    renameSync(draft, path);
   } catch {
     // A full disk or a read-only profile. She will not remember this one.
   }
