@@ -103,7 +103,7 @@ export function buildDiagnosticsPanelLinesFromInsight({
     startupFailureLead.length > 0
       ? verdictRow
       : verdictRow.length > 0
-        ? [sectionHeader("In short"), ...verdictRow]
+        ? [sectionHeader("Right now"), ...verdictRow]
         : [];
 
   return [

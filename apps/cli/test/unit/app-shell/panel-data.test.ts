@@ -516,10 +516,10 @@ describe("panel-data", () => {
     });
 
     const provider = lines.find((line) => line.label === "Source");
-    expect(provider?.detail).toContain("Resolved");
-    expect(provider?.detail).toMatch(/\d+ sources/);
-    expect(provider?.detail).toContain("1 qualities");
-    expect(provider?.detail).toContain("2 subtitle choices");
+    expect(provider?.detail).toContain("Playing in 720p. Found 1 stream");
+    expect(provider?.detail).toContain("Found 1 stream,");
+    expect(provider?.detail).toContain("1 quality,");
+    expect(provider?.detail).toContain("2 subtitles");
     expect(provider?.detail).not.toContain("private-stream");
     expect(provider?.detail).not.toContain("private-en.vtt");
     expect(provider?.tone).toBe("success");
@@ -604,7 +604,7 @@ describe("panel-data", () => {
       (line) => line.label === "Source",
     );
 
-    expect(provider?.detail).toContain("selected source selected");
+    expect(provider?.detail).toContain("Found 1 stream,");
     expect(provider?.detail).toContain("host cdn.example");
     expect(provider?.detail).toContain("has timing");
     expect(provider?.detail).toContain("seek thumbnails");
@@ -661,14 +661,14 @@ describe("panel-data", () => {
       },
     });
 
-    expect(lines[0]?.label).toBe("─── In short");
+    expect(lines[0]?.label).toBe("─── Right now");
     expect(lines.find((line) => line.label === "In short")?.detail).toMatch(/stopped/i);
     expect(lines.find((line) => line.label === "Downloads")?.tone).toBe("warning");
     expect(lines.find((line) => line.label === "New episodes")?.detail).toContain("4 new episodes");
     expect(lines.find((line) => line.label === "New episodes")?.detail).toContain(
       "5 titles followed",
     );
-    expect(lines.findIndex((line) => line.label === "─── In short")).toBeLessThan(
+    expect(lines.findIndex((line) => line.label === "─── Right now")).toBeLessThan(
       lines.findIndex((line) => line.label === "─── Send a report"),
     );
   });

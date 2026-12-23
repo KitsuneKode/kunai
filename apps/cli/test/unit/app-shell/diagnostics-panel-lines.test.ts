@@ -45,7 +45,7 @@ describe("diagnostics-panel-lines", () => {
     // group with no rows is omitted — nothing is broken in this fixture, so
     // there is no "Needs attention" heading.
     expect(sectionHeaders).toEqual([
-      "─── In short",
+      "─── Right now",
       "─── Not measured yet",
       "─── Healthy",
       "─── What is playing",

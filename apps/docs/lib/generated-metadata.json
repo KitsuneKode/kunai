@@ -1226,7 +1226,7 @@
       "scope": "player",
       "group": "In the player",
       "keys": "m",
-      "label": "Open title control menu",
+      "label": "Everything you can do with this title",
       "tier": "core",
       "order": 70
     },
@@ -1361,7 +1361,7 @@
       "scope": "player",
       "group": "In the player",
       "keys": "b",
-      "label": "Skip intro / recap / credits (when offered)",
+      "label": "Skip the intro, recap or credits",
       "tier": "surface",
       "order": 340
     },
@@ -1388,7 +1388,7 @@
       "scope": "player",
       "group": "In the player",
       "keys": "a",
-      "label": "Toggle autoplay",
+      "label": "Play the next episode by itself, or not",
       "tier": "surface",
       "order": 360
     },
@@ -1397,7 +1397,7 @@
       "scope": "player",
       "group": "In the player",
       "keys": "u",
-      "label": "Toggle autoskip",
+      "label": "Skip intros by itself, or not",
       "tier": "surface",
       "order": 370
     },
@@ -1433,7 +1433,7 @@
       "scope": "player",
       "group": "In the player",
       "keys": "Ctrl+R",
-      "label": "Refresh the stream (same episode)",
+      "label": "Load the stream again",
       "tier": "surface",
       "order": 410
     },
@@ -1505,7 +1505,7 @@
       "scope": "postPlayback",
       "group": "After playback",
       "keys": "m",
-      "label": "Open title control menu",
+      "label": "Everything you can do with this title",
       "tier": "surface",
       "order": 560
     },

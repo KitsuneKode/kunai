@@ -319,7 +319,7 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
   {
     id: "player-skip",
     chord: { input: "b" },
-    label: "Skip intro / recap / credits (when offered)",
+    label: "Skip the intro, recap or credits",
     scope: "player",
     group: "In the player",
     docs: { tier: "surface", order: 340 },
@@ -344,7 +344,7 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
   {
     id: "player-autoplay",
     chord: { input: "a" },
-    label: "Toggle autoplay",
+    label: "Play the next episode by itself, or not",
     hintLabel: "autoplay",
     scope: "player",
     group: "In the player",
@@ -354,7 +354,7 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
   {
     id: "player-autoskip",
     chord: { input: "u" },
-    label: "Toggle autoskip",
+    label: "Skip intros by itself, or not",
     hintLabel: "autoskip",
     scope: "player",
     group: "In the player",
@@ -374,7 +374,7 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
   {
     id: "title-control-menu",
     chord: { input: "m" },
-    label: "Open title control menu",
+    label: "Everything you can do with this title",
     hintLabel: "menu",
     scope: "player",
     group: "In the player",
@@ -385,7 +385,7 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
     id: "player-memory",
     chord: { input: "m" },
     display: "/memory",
-    label: "Toggle memory panel",
+    label: "Show or hide how much memory Kunai uses",
     scope: "player",
     group: "In the player",
     helpOnly: true,
@@ -411,7 +411,7 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
   {
     id: "player-refresh",
     chord: { input: "r", ctrl: true },
-    label: "Refresh the stream (same episode)",
+    label: "Load the stream again",
     scope: "player",
     group: "In the player",
     docs: { tier: "surface", order: 410 },
@@ -517,7 +517,7 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
   {
     id: "post-title-control-menu",
     chord: { input: "m" },
-    label: "Open title control menu",
+    label: "Everything you can do with this title",
     hintLabel: "menu",
     scope: "postPlayback",
     group: "After playback",
@@ -666,7 +666,7 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
   {
     id: "loading-title-control-menu",
     chord: { input: "m" },
-    label: "Open title control menu",
+    label: "Everything you can do with this title",
     hintLabel: "menu",
     scope: "loading",
     group: "While loading",

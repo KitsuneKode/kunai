@@ -212,7 +212,7 @@ test("public shortcuts lock Tab browse mode, Shift+F fallback, and one playback 
   );
   expect(livePlayerM.map((binding) => binding.id)).toEqual(["title-control-menu"]);
   expect(publicRows.find((row) => row.id === "title-control-menu")?.label).toBe(
-    "Open title control menu",
+    "Everything you can do with this title",
   );
 });
 

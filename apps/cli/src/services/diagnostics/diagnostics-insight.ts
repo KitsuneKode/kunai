@@ -690,20 +690,20 @@ function resolveProviderReason(
       state.stream.providerResolveResult,
       { selectedSubtitleUrl: state.stream.subtitle },
     );
-    const selected = summary.selected
-      ? `${summary.selected.sourceId ?? "source?"}/${summary.selected.qualityLabel ?? "quality?"}`
-      : "none";
-    const hints = summary.sourceGroups.find((group) => group.state === "selected")?.hints;
-    return [
-      summary.status,
-      `selected ${selected}`,
-      hints?.length ? `selected source ${hints.join(", ")}` : null,
-      `${summary.sourceGroups.length} sources`,
-      `${summary.qualityOptions.length} qualities`,
-      `${summary.subtitleOptions.length} subtitle choices`,
-    ]
-      .filter(Boolean)
+    const quality = summary.selected?.qualityLabel;
+    const count = (number: number, one: string, many: string) =>
+      `${number} ${number === 1 ? one : many}`;
+    const found = [
+      count(summary.sourceGroups.length, "stream", "streams"),
+      count(summary.qualityOptions.length, "quality", "qualities"),
+      count(summary.subtitleOptions.length, "subtitle", "subtitles"),
+    ].join(", ");
+    const about = summary.sourceGroups
+      .find((group) => group.state === "selected")
+      ?.hints.filter((hint) => hint !== "selected")
       .join(", ");
+    const picked = quality ? `Playing in ${quality}` : "Nothing picked yet";
+    return `${picked}. Found ${found}${about ? `. This one: ${about}` : ""}`;
   }
 
   const traceEvent = recentEvents.find(
