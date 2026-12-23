@@ -8,7 +8,7 @@ export const contentType = SOCIAL_TYPE;
 export default function OpenGraphImage() {
   return socialCard({
     art,
-    headline: ["What is new", "in Kunai"],
+    headline: ["What is", "new in", "Kunai"],
     line: "Every release and what changed.",
   });
 }

@@ -8,7 +8,7 @@ import {
 /** Sintel is an open film, so the home page may show it and link to it. */
 export const SINTEL_SECONDS = 750;
 
-/** The second each still in `/stage/sintel.webp` was taken at, left to right, top to bottom. */
+/** The second each still in `/demo/sintel-frames.webp` was taken at, left to right, top to bottom. */
 export const SINTEL_FRAMES: readonly number[] = Array.from({ length: 16 }, (_, i) => 66 + i * 44);
 
 /** The same link Kunai copies when you share this film at this second. */

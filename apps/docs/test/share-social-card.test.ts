@@ -131,23 +131,23 @@ describe("share presentation is shared with the landing page", () => {
 
 describe("headlineSize", () => {
   test("even the widest letters stay inside the card", () => {
-    // Dela Gothic One sets W at 1.1 em; the card has 1072 px for text.
+    // The display face sets W at 0.75 em; the card has 1072 px for text.
     for (const length of [1, 4, 10, 13, 17, 22]) {
-      expect(headlineSize(["W".repeat(length)], 1072) * 1.1 * length).toBeLessThanOrEqual(1072);
+      expect(headlineSize(["W".repeat(length)], 1072) * 0.75 * length).toBeLessThanOrEqual(1072);
     }
   });
 
   test("the longest line sets the size, and a short title is not shrunk", () => {
-    expect(headlineSize(["Dune"], 1072)).toBe(108);
+    expect(headlineSize(["Dune"], 1072)).toBe(168);
     expect(headlineSize(["Dune", "Attack on Titan The"], 1072)).toBe(
       headlineSize(["Attack on Titan The"], 1072),
     );
-    expect(headlineSize(["Attack on Titan The"], 1072)).toBeLessThan(108);
+    expect(headlineSize(["Attack on Titan The"], 1072)).toBeLessThan(168);
   });
 });
 
 test("a card is a JPEG small enough for a chat app to show", async () => {
-  // The painted window seat is the heaviest picture of the set.
+  // The window seat is the heaviest picture of the set.
   const card = await socialCard({ art: docsArt, headline: ["What went", "wrong?"], line: "Help" });
   const bytes = new Uint8Array(await card.arrayBuffer());
   expect(card.headers.get("content-type")).toBe("image/jpeg");
