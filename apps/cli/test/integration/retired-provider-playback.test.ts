@@ -1,11 +1,26 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { availableParallelism, tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { storageRootEnv } from "../helpers/storage-env";
 
-async function runScenario(scenario: string) {
+// Each scenario starts the whole app. Twenty at once on a four-core Windows
+// machine finished none of them inside a minute, so only a few run together, and
+// the limit counts the wait for a turn as well.
+setDefaultTimeout(180_000);
+const slots = Math.max(2, Math.min(8, Math.floor(availableParallelism() / 2)));
+const lanes = Array.from({ length: slots }, () => Promise.resolve<unknown>(null));
+let nextLane = 0;
+
+function runScenario(scenario: string) {
+  const lane = nextLane++ % slots;
+  const run = (lanes[lane] ?? Promise.resolve()).then(() => playScenario(scenario));
+  lanes[lane] = Promise.allSettled([run]);
+  return run;
+}
+
+async function playScenario(scenario: string) {
   const dir = mkdtempSync(join(tmpdir(), "kunai-retired-provider-"));
   try {
     const child = Bun.spawn(

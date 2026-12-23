@@ -10,6 +10,7 @@ import type {
 } from "@kunai/types";
 
 import type { KunaiDatabase } from "../sqlite";
+import { parseExternalIds, parseHeaders } from "./download-job-json";
 
 export type DownloadJobStatus =
   | "queued"
@@ -966,6 +967,17 @@ export class DownloadJobsRepository {
       .map(mapRow);
   }
 
+  /** When the earliest postponed job may run again, or null when none is waiting. */
+  nextRetryDueAt(): string | null {
+    const row = this.db
+      .query<{ due: string | null }, []>(
+        `SELECT MIN(next_retry_at) AS due FROM download_jobs
+         WHERE status = 'queued' AND next_retry_at IS NOT NULL`,
+      )
+      .get();
+    return row?.due ?? null;
+  }
+
   listRunning(limit = 100): readonly DownloadJobRecord[] {
     return this.db
       .query<DownloadJobRow, [number]>(
@@ -1109,25 +1121,6 @@ function mapRow(row: DownloadJobRow): DownloadJobRecord {
     updatedAt: row.updated_at,
     completedAt: row.completed_at ?? undefined,
   };
-}
-
-function parseExternalIds(value: string | null): ProviderExternalIds | undefined {
-  if (!value) return undefined;
-  try {
-    const parsed = JSON.parse(value) as ProviderExternalIds;
-    return typeof parsed === "object" && parsed !== null ? parsed : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-function parseHeaders(value: string): Record<string, string> {
-  try {
-    const parsed = JSON.parse(value) as Record<string, string>;
-    return typeof parsed === "object" && parsed !== null ? parsed : {};
-  } catch {
-    return {};
-  }
 }
 
 interface ClaimSeedRow {

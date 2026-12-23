@@ -45,7 +45,8 @@ export function looksLikeHlsPlaylist(body: Buffer): boolean {
   return body.subarray(0, HLS_PLAYLIST_MAGIC.length).equals(HLS_PLAYLIST_MAGIC);
 }
 /** Safety-net only; playback owns stop() for the real lifetime. */
-const IDLE_TIMEOUT_MS = 15 * 60_000;
+/** Longer than a pause for dinner or a night: a paused player asks for nothing. */
+const IDLE_TIMEOUT_MS = 12 * 60 * 60_000;
 const CURL_META_MARKER = "__KUNAI_CURL_META__";
 /**
  * Upstream responses are buffered whole before being served back. Segments are

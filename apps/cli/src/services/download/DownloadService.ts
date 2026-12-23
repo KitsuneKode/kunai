@@ -63,6 +63,8 @@ import {
   ytDlpFormatSelectorForQuality,
 } from "./download-quality-policy";
 import type { DownloadDeleteResult } from "./download-removal";
+import { DownloadRetryWake } from "./download-retry-wake";
+import { diskFullMessage, diskReserveMessage } from "./download-storage-messages";
 import { resolveDownloadFeatureState } from "./DownloadFeature";
 import {
   formatPlaybackDownloadStripe,
@@ -284,7 +286,8 @@ export type DownloadQueueKickSource =
   | "offline-repair"
   | "offline-runway"
   | "online-resume"
-  | "queue-coalesced";
+  | "queue-coalesced"
+  | "retry-due";
 
 type DownloadEventListener = (event: DownloadEvent) => void;
 
@@ -376,6 +379,7 @@ export class DownloadService {
   // this, a job enqueued after workers paged past it sat invisible until the
   // next external kick. Coalesced into one follow-up pass in the finally below.
   private pendingKick = false;
+  private readonly retryWake = new DownloadRetryWake(() => this.kickQueue("retry-due"));
   private reconciledStartupJobs = false;
   private shutdownRequested = false;
   private readonly cancellationRequests = new Map<
@@ -551,7 +555,7 @@ export class DownloadService {
     if (!storage.allowed) {
       throw new DownloadEnqueueRejectedError(
         "insufficient-disk",
-        this.formatInsufficientDiskMessage(storage.requiredBytes),
+        diskReserveMessage(storage.requiredBytes),
       );
     }
 
@@ -786,7 +790,7 @@ export class DownloadService {
         this.claimedJobIds.delete(next.id);
         this.deferForInsufficientStorage(
           next.id,
-          this.formatInsufficientDiskMessage(storage.requiredBytes),
+          diskReserveMessage(storage.requiredBytes),
           storage.requiredBytes,
         );
         continue;
@@ -985,7 +989,7 @@ export class DownloadService {
           // retry budget survives to be useful once space is freed.
           this.deps.repo.pause(
             next.id,
-            this.formatDiskExhaustedMessage(),
+            diskFullMessage(),
             new Date(monotonicNowMs() + STORAGE_DEFERRAL_RETRY_MS + retryJitterMs()).toISOString(),
             failedAt,
             this.jobClaims.get(next.id),
@@ -1059,6 +1063,7 @@ export class DownloadService {
   beginShutdown(reason = "download paused by shutdown"): void {
     if (this.shutdownRequested) return;
     this.shutdownRequested = true;
+    this.retryWake.clear();
     for (const job of this.deps.repo.listRunning(200)) {
       if (!this.cancellationRequests.has(job.id)) {
         this.cancellationRequests.set(job.id, { mode: "pause", reason });
@@ -1082,12 +1087,18 @@ export class DownloadService {
       this.pendingKick = true;
       return;
     }
+    this.retryWake.clear();
     let failureContext: DownloadQueueFailureContext | undefined;
     void this.processQueuePass((context) => {
       failureContext = context;
-    }).catch((cause: unknown) => {
-      this.reportQueuePassFailure(source, cause, failureContext);
-    });
+    })
+      .then(() => {
+        if (this.shutdownRequested || this.queueWorkerRunning) return;
+        return this.retryWake.schedule(this.deps.repo.nextRetryDueAt());
+      })
+      .catch((cause: unknown) => {
+        this.reportQueuePassFailure(source, cause, failureContext);
+      });
   }
 
   async processQueue(): Promise<void> {
@@ -2757,27 +2768,6 @@ export class DownloadService {
     return (
       this.deps.config.offlineUnknownEpisodeEstimateBytes ?? DEFAULT_UNKNOWN_EPISODE_ESTIMATE_BYTES
     );
-  }
-
-  /**
-   * Deliberately not phrased as a reserve breach: the reserve message names a
-   * figure the pre-flight check computed, and there is no such figure once the
-   * volume is actually full.
-   *
-   * It also does not promise an automatic resume. Freeing space triggers
-   * nothing on its own — the deferral is time-based, and a queue pass only
-   * happens on a `kickQueue` (startup, opening downloads, queueing another,
-   * offline repair). There is no periodic tick, so an idle session can hold a
-   * due job indefinitely. Stating the action the user can actually take beats
-   * a promise the runtime does not keep.
-   */
-  private formatDiskExhaustedMessage(): string {
-    return "Download paused because the download volume ran out of space. Free space, then retry it from /downloads.";
-  }
-
-  private formatInsufficientDiskMessage(requiredBytes: number): string {
-    const requiredGB = requiredBytes / (1024 * 1024 * 1024);
-    return `Download paused because the offline safety reserve needs ${requiredGB.toFixed(1)}GB available on the download volume.`;
   }
 }
 

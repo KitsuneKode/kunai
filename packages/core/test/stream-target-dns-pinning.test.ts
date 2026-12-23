@@ -57,6 +57,37 @@ describe("stream fetch DNS binding", () => {
     expect(calls[1]?.init).toMatchObject({ tls: { serverName: "cdn.example" } });
   });
 
+  test("tries IPv4 first and one other address when the first refuses", async () => {
+    const reach = async (addresses: string[], refuses: (url: string) => boolean) => {
+      const urls: string[] = [];
+      const result = await fetchProbeTarget({
+        url: "https://media.example/video",
+        init: {},
+        remaining: () => 1000,
+        resolveNamesFor: () => true,
+        resolveAddresses: async () => addresses,
+        fetchImpl: async (url) => {
+          urls.push(url);
+          if (refuses(url)) throw new Error("refused");
+          return new Response("media");
+        },
+      }).catch((error: Error) => error);
+      return { urls, result };
+    };
+    const v6 = "2606:4700:4700::1111";
+    const mixed = await reach([v6, "93.184.216.34"], () => false);
+    expect(mixed.urls).toEqual(["https://93.184.216.34/video"]);
+
+    const fallback = await reach([v6, "93.184.216.34"], (url) => url.includes("93.184"));
+    expect(fallback.urls).toEqual(["https://93.184.216.34/video", `https://[${v6}]/video`]);
+    expect(fallback.result).toMatchObject({ kind: "response" });
+
+    // Two attempts, never one per address a host happens to publish.
+    const dead = await reach(["93.184.216.34", "93.184.216.35", "93.184.216.36"], () => true);
+    expect(dead.urls).toHaveLength(2);
+    expect(dead.result).toBeInstanceOf(Error);
+  });
+
   for (const answers of [[], ["93.184.216.34", "127.0.0.1"]]) {
     test(`never falls back to hostname resolution for ${JSON.stringify(answers)}`, async () => {
       let calls = 0;
