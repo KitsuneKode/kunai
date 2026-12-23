@@ -13,7 +13,7 @@ const PLACES = [
   { id: "search", label: "Search", show: (term: Term) => term.go("search", { q: "moth" }) },
   { id: "play", label: "Play", show: (term: Term) => term.play("lantern", 1) },
   { id: "calendar", label: "Calendar", show: (term: Term) => term.go("calendar") },
-  { id: "queue", label: "Queue", show: (term: Term) => term.go("queue") },
+  { id: "queue", label: "Up Next", show: (term: Term) => term.go("queue") },
   { id: "downloads", label: "Downloads", show: (term: Term) => term.go("down") },
   { id: "sync", label: "Sync", show: (term: Term) => term.go("sync") },
 ] as const;

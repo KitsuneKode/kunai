@@ -2,7 +2,7 @@
 title: Kunai CLI Keybindings
 description: Screen-by-screen keybinding map for the Kunai terminal shell.
 status: current
-lastReviewed: "2026-12-23"
+lastReviewed: "2026-12-23T07:38:27Z"
 ---
 
 # Kunai CLI Keybindings
@@ -78,7 +78,7 @@ a click selects, a second click is Enter, a right click opens the row's actions,
 the wheel moves, and a drag reorders in Up Next and playlists. See
 [features/pointer-controls.md](./features/pointer-controls.md).
 
-`/guide` and every `OverlayPanel` picker (season, episode, subtitle, provider,
+`/guide` and every picker (season, episode, subtitle, provider,
 recommendation) select on the first tap and run Enter on the second, through one
 rule (`app-shell/mouse/row-tap.ts`). Termux delivers phone taps as clicks, so
 this is the touch model too. The checklist (multi-select) is the one exception:
@@ -281,8 +281,8 @@ order of its own.
 
 | Key                 | Action                                                                    |
 | ------------------- | ------------------------------------------------------------------------- |
-| `Tab` / `Shift+Tab` | Next / previous stats tab (Overview · Titles · Insights)                  |
-| `r` / `Shift+R`     | Cycle range forward / back (All time · Last 7d · Last 30d)                |
+| `Tab` / `Shift+Tab` | Next / previous stats tab (Overview · Titles · Habits)                    |
+| `r` / `Shift+R`     | Cycle range forward / back (All time · 7 days · 30 days)                  |
 | `←` / `→`           | Cycle media type forward / back (All · Anime · Series · Movies · YouTube) |
 | `1`–`3`             | Jump straight to a range                                                  |
 | `s`                 | Copy a shareable summary                                                  |

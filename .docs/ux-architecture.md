@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-23"
+lastReviewed: "2026-12-23T07:38:27Z"
 ---
 
 # Kunai — UX Architecture
@@ -39,7 +39,7 @@ Kunai should behave like a terminal app shell, not a sequence of unrelated promp
 - compact status strip for user-critical runtime state
 - command bar for global actions
 - overlays for secondary flows
-- overlay pickers size against `OverlayLayoutProvider` inner viewport (`contentRows` / `contentColumns`), not raw terminal dimensions — see `apps/cli/src/app-shell/overlay-layout-context.tsx`
+- every page and picker sizes against `useStagePageSpace` (`width` / `rows`), not raw terminal dimensions — see `apps/cli/src/app-shell/stage/stage-page.tsx`
 - playback surfaces should keep title, episode identity, provider, and subtitle state visible without making users infer where they are
 
 ### Fullscreen TUI consensus
@@ -475,16 +475,13 @@ fills caches the real path already reads.
 
 ### The browse home return loop
 
-An empty query is the home screen, and `browse-idle-context.ts` +
-`browse-idle-actions.ts` own its strip of local shortcut rows. "New since you
-left" leads it — above Continue Watching — when the attention system's
-`release_progress_cache` holds provider-confirmed releases newer than
-`lastCalendarVisitAt` (the same anchor the calendar's own newness marker uses,
-so a first-ever visit claims nothing). Muted titles never count. It is one `●`
-row — `3 new episodes since Tuesday` — Enter opens the calendar on the
-Yours tab, and the row is absent entirely when nothing qualifies: never an
-empty strip. Every row in the strip renders instantly; high-frequency paths
-get no decorative animation.
+An empty query is the home screen. `browse-idle-context.ts` gathers what is known locally and
+`apps/cli/src/app-shell/stage/home-shelves.ts` turns it into shelves of cards: Continue, New and
+Saved. A title gets one card: where someone stopped wins over its place in Up Next. "New since
+your last visit" counts provider-confirmed releases newer than `lastCalendarVisitAt` (the same
+anchor the calendar uses, so a first-ever visit claims nothing) and leaves muted titles out. It
+opens the calendar on Yours. A shelf with nothing in it is absent. Everything on home draws
+instantly from local data.
 
 ## Picker Filtering
 

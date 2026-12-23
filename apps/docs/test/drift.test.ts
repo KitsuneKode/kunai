@@ -365,12 +365,14 @@ describe("docs codegen drift", () => {
       codeMetadata.shortcuts.every((row) => row.tier === "core" || row.tier === "surface"),
     ).toBe(true);
     expect(
-      // Tab cycles forward, ⇧Tab back — the registry renders both in one row,
+      // Tab cycles forward, Shift+Tab back — the registry renders both in one row,
       // so this asserts the pair rather than the bare forward key.
-      codeMetadata.shortcuts.some((row) => row.id === "browse-mode" && row.keys === "Tab / ⇧Tab"),
+      codeMetadata.shortcuts.some(
+        (row) => row.id === "browse-mode" && row.keys === "Tab / Shift+Tab",
+      ),
     ).toBe(true);
     expect(
-      codeMetadata.shortcuts.some((row) => row.id === "player-fallback" && row.keys === "⇧F"),
+      codeMetadata.shortcuts.some((row) => row.id === "player-fallback" && row.keys === "Shift+F"),
     ).toBe(true);
   });
 

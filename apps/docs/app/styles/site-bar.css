@@ -7,7 +7,7 @@
   transition: background-color 240ms var(--ease-out);
 }
 html[data-nav-compact="true"] .site-bar {
-  background: color-mix(in oklab, var(--kunai-bg) 95%, transparent);
+  background: var(--kunai-bg);
 }
 .site-bar__in {
   display: flex;

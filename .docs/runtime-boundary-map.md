@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-11-24T10:55:19Z"
+lastReviewed: "2026-12-23T07:38:27Z"
 ---
 
 # Kunai Runtime Boundary Map
@@ -86,12 +86,12 @@ surface it owns.
 ### Filename casing (locked)
 
 - **`.ts` logic modules:** kebab-case filenames (`playback-resolve-policy.ts`,
-  `download-service.ts`). Class export names stay PascalCase
+  `command-registry.ts`). Class export names stay PascalCase
   (`export class DownloadService`).
-- **`.tsx` Ink components:** PascalCase (`PreviewRail.tsx`) or the shell suffixes
-  `*-shell.tsx` / `*-ui.tsx`.
-- **`.model.ts` companions:** PascalCase prefix matching the component
-  (`PreviewRail.model.ts`).
+- **`.tsx` Ink components:** kebab-case (`stage-list.tsx`), with `*-shell.tsx` for a whole page.
+  Older PascalCase components keep their names.
+- **`.model.ts` companions:** the name of the component they belong to
+  (`details-sheet.model.ts`).
 - Existing PascalCase `.ts` service/phase files are migration debt. Rename them
   only under the rename policy below; new `.ts` files must be kebab-case.
 

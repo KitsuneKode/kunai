@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-23"
+lastReviewed: "2026-12-23T07:38:27Z"
 ---
 
 # Kunai — Terminal Design System (Sakura)
@@ -95,11 +95,10 @@ Keep these composable; screen-specific policy lives in the caller.
 
 ### Shared shell components (Sakura rollout)
 
-- **`ClaudeTabRow`** (`apps/cli/src/app-shell/primitives/ClaudeTabRow.tsx`) — tier-1 tabs with `accentFill` active pill; used on Stats. Prefer over ad-hoc tab text.
+- **`StageTabs`** (`apps/cli/src/app-shell/stage/stage-parts.tsx`) — the one row of tabs: the open one is underlined, a narrow screen keeps it in view, and each tab takes a click.
 - **`StageList`** (`apps/cli/src/app-shell/lists/stage-list.tsx`) — the one list for everything that is yours: calendar, history, Up Next, playlists, saved, downloads, notifications. Two-line rows, artwork behind, the title in focus and its actions beside the list where there is room, below it where there is not. A new list of titles is a `rowOf`, an `actionsOf` and an empty state, never a new layout.
-- **`ShellFooter` / `ContextStrip`** (`apps/cli/src/app-shell/shell-primitives.tsx`) — shared state and footer grammar. Footer callers pass only live actions; selection-dependent actions go through `emptySafeFooterActions` so empty queue, history, inbox, and tracks surfaces keep navigation/recovery keys but never advertise dead row actions.
+- **`ShellFooter`** (`apps/cli/src/app-shell/shell-primitives.tsx`) — shared footer grammar. Callers pass only actions that work now: an empty list offers its next step, never a row action.
 - **Calendar** — a `StageList` that opens on All: your titles out today first, then the rest of today, then the days after. What is not out yet says when in plain words.
-- **Discover** — hybrid list + preview rail per [`.reference/design/cli/surfaces/recommendations-viewer.md`](../.reference/design/cli/surfaces/recommendations-viewer.md); section header + **emphasized reason line** (`discover-reason.ts`) in the list, reason echoed in the rail note.
 - **Return loop copy** — shared strings in `return-loop-copy.ts` for what is new since the last visit on home.
 
 F1 layout captures: `bun apps/cli/test/harness/capture-*.tsx` → `apps/cli/test/__captures__/*.txt` (see `render-capture.ts`).
@@ -120,14 +119,11 @@ Kunai feels like a calm, fast media command shell: content-first in normal use, 
 
 Loading · success · empty · error — see [.reference/design/cli/02-state-ux.md](../.reference/design/cli/02-state-ux.md). Failure/recovery surfaces (`playback did not start`, `stream stalled`, `no source`, `provider degraded`, diagnostics) are first-class, not afterthoughts — they are where a scraper app earns trust.
 
-Width budget is owned by the container, not the terminal. Setup subtracts
-`ROOT_HORIZONTAL_PADDING` on both sides before sizing its frame and content.
-Its committed captures include the padded parent; rendering setup by itself
-would miss wrapped dividers in the real app. Inside a root overlay
-`OverlayLayoutProvider.contentColumns` is authoritative, because the frame consumes the
-difference. Narrow list surfaces stay full-width and actionable and drop their companion rail
-first; a wide surface adds one constrained rail driven by the settled selection, never by the raw
-cursor. Truncated cells always keep a one-column gutter before the next column.
+Width budget is owned by the page, not the terminal: `useStagePageSpace`
+(`apps/cli/src/app-shell/stage/stage-page.tsx`) says how many columns and rows a page may
+draw in, and `stageWindow` keeps the selected row inside them. A wide list shows the title in
+focus and its actions beside it; a narrow one keeps the rows and moves the rest below. Cells
+that are cut keep one column free before the next.
 The title view replaces the results list instead of covering it, and drops cast, sources and artwork before the title or synopsis on short terminals. Tracks uses the same recovery grammar: one list under a row of tabs at every size, the playing choice is marked, and a failed choice carries a short reason.
 
 ### Failure motion

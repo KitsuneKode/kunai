@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-10-12"
+lastReviewed: "2026-12-23T07:38:27Z"
 ---
 
 # New Episode Tracking
@@ -20,7 +20,7 @@ Only provider-confirmed playable releases create playable notifications. Aired b
 - The calendar marks unseen releases against `settings.lastCalendarVisitAt`.
 - Browse home reads the same projections through
   `ReleaseProgressCacheRepository.listNewSince(lastCalendarVisitAt)` and shows a
-  single "N new since {day}" idle row (`browse-idle-actions.ts`). It follows the
+  single "N new since {day}" idle row (`home-shelves.ts`). It follows the
   same rules: provider-confirmed only, muted titles excluded, stale or
   upcoming projections never count, and no visit stamp means no strip.
 
