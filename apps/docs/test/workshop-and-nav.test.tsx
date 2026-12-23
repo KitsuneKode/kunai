@@ -10,7 +10,7 @@ describe("footer workshop column", () => {
   const html = renderToStaticMarkup(<SiteFooter />);
 
   test("lists every curated project and never the fork", () => {
-    for (const project of workshop) expect(html).toContain(project.siteUrl ?? project.repoUrl);
+    for (const project of workshop) expect(html).toContain(project.url);
     expect(html).not.toContain("portless");
   });
 });

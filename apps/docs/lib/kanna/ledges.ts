@@ -20,7 +20,7 @@ const EDGES = [
   ".install__row",
   ".term",
   ".moment",
-  ".line__cord",
+  ".lamps__cord",
   ".places figure",
   ".rows > li",
   ".symptoms details",

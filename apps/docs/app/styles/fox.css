@@ -14,83 +14,8 @@
   transform: scaleX(-1);
 }
 
-/*
- * A settle, not a bob. The previous shorthand ran an *ease-out* curve on a
- * two-keyframe infinite loop, which decelerates into each end and then snaps
- * back — mechanical rather than breathing. A symmetric sine-ish curve is what
- * makes a loop read as alive, and the scale gives it weight the pure translate
- * never had.
- */
-.kunai-fox--animated {
-  transform-origin: 50% 92%;
-  animation: kunai-fox-breathe 5.2s cubic-bezier(0.37, 0, 0.63, 1) infinite;
-}
-
-.kunai-fox--mirrored.kunai-fox--animated {
-  /* scaleX and the keyframes both drive `transform`, so the flip has to live
-     inside the animation for a mirrored pose that also breathes. */
-  animation-name: kunai-fox-breathe-mirrored;
-}
-
-@keyframes kunai-fox-breathe {
-  0%,
-  100% {
-    transform: translateY(0) scale(1);
-  }
-  50% {
-    transform: translateY(-3px) scale(1.015);
-  }
-}
-
-@keyframes kunai-fox-breathe-mirrored {
-  0%,
-  100% {
-    transform: translateY(0) scale(1) scaleX(-1);
-  }
-  50% {
-    transform: translateY(-3px) scale(1.015) scaleX(-1);
-  }
-}
-
-/* ── Banner ─────────────────────────────────────────────────────────────── */
-
-.kunai-fox-banner {
-  display: flex;
-  align-items: center;
-  gap: 1.25rem;
-  border: 1px solid var(--kunai-line);
-  border-radius: 1rem;
-  background:
-    radial-gradient(circle at 12% 80%, var(--kunai-accent-glow), transparent 46%),
-    var(--kunai-surface);
-  padding: 1rem 1.25rem;
-}
-
-.kunai-fox-banner__copy {
-  min-width: 0;
-}
-
-.kunai-fox-banner__title {
-  margin: 0.2rem 0 0;
-  color: var(--kunai-text);
-  font-size: 1.05rem;
-  font-weight: var(--kunai-weight-semibold);
-  letter-spacing: -0.02em;
-  text-wrap: balance;
-}
-
-.kunai-fox-banner__body {
-  margin-top: 0.35rem;
-  color: var(--color-fd-muted-foreground);
-  font-size: 0.875rem;
-  line-height: 1.5;
-}
-
-/* ── Reactive marks ─────────────────────────────────────────────────────────
-   Every fox the reader can put a pointer on answers to it. The small marks —
-   nav, sidebar — are not animated, so a plain transform is enough and costs no
-   JavaScript. `transform-origin` sits low so she pivots on her feet rather than
-   swinging around her middle. */
+/* The small marks in the bar and the sidebar answer a pointer. `transform-origin` sits low so
+   she turns on her feet rather than around her middle. */
 
 /* The nav mark is hovered many times a day, so it gets a small, quick answer on a plain
    ease-out. It used to overshoot (scale 1.16 on a bounce curve, 320ms), which is fine for
@@ -114,43 +39,7 @@ a:focus-visible .wordmark .kunai-fox {
   }
 }
 
-/* The larger marks already breathe. One element cannot hold two animations of
-   `transform`, so hovering swaps the loop for a one-shot perk that settles and
-   holds — rather than the two fighting and neither reading. */
-@media (hover: hover) and (pointer: fine) {
-  .kunai-fox-banner:hover .kunai-fox--animated {
-    animation: kunai-fox-perk 340ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
-  }
-}
-
-/* Same trap as the breathe loop: the perk keyframes drive `transform`, so a
-   mirrored pose that hovers would drop its `scaleX(-1)` and flip to face the
-   wrong way mid-animation. The flip has to live inside every keyframe set that
-   touches transform, not alongside them. */
-@media (hover: hover) and (pointer: fine) {
-  .kunai-fox-banner:hover .kunai-fox--mirrored.kunai-fox--animated {
-    animation-name: kunai-fox-perk-mirrored;
-  }
-}
-
-@keyframes kunai-fox-perk {
-  to {
-    transform: translateY(-4px) scale(1.08) rotate(-5deg);
-  }
-}
-
-@keyframes kunai-fox-perk-mirrored {
-  to {
-    transform: translateY(-4px) scale(1.08) rotate(-5deg) scaleX(-1);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .kunai-fox--animated,
-  .kunai-fox-banner:hover .kunai-fox--animated {
-    animation: none;
-  }
-
   .wordmark .kunai-fox,
   .kunai-sidebar-banner .kunai-fox {
     transition: none;

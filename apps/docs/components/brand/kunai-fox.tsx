@@ -8,7 +8,6 @@ type KunaiFoxProps = {
   readonly pose?: KunaiFoxPose;
   readonly facing?: KunaiFoxFacing;
   readonly size?: number;
-  readonly animated?: boolean;
   readonly title?: string;
   readonly className?: string;
   readonly style?: CSSProperties;
@@ -80,7 +79,6 @@ export function KunaiFox({
   pose = "idle",
   facing,
   size = 160,
-  animated = false,
   title,
   className,
   style,
@@ -89,12 +87,7 @@ export function KunaiFox({
   const side = facing ?? DEFAULT_FACING[pose];
   const { src, mirrored } = resolveFoxStill(pose, side);
   const label = title ?? "Kunai fox";
-  const classes = [
-    "kunai-fox",
-    animated ? "kunai-fox--animated" : "",
-    mirrored ? "kunai-fox--mirrored" : "",
-    className,
-  ]
+  const classes = ["kunai-fox", mirrored ? "kunai-fox--mirrored" : "", className]
     .filter(Boolean)
     .join(" ");
 

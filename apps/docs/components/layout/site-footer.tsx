@@ -66,7 +66,7 @@ const GROUPS: readonly FooterGroup[] = [
   {
     title: "Also by KitsuneKode",
     links: workshop.map((project) => ({
-      href: project.siteUrl ?? project.repoUrl,
+      href: project.url,
       label: project.name,
       external: true,
     })),

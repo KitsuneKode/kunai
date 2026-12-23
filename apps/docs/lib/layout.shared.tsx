@@ -42,7 +42,7 @@ export function baseOptions(): BaseLayoutProps {
         active: "url",
         on: "menu",
       },
-      { text: "Support Kunai", url: SUPPORT_PATH, active: "url", on: "nav" },
+      { text: "Sponsor", url: SUPPORT_PATH, active: "url", on: "nav" },
       { text: "GitHub", url: docsGithubRepoUrl(), external: true, on: "nav" },
     ],
   };

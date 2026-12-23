@@ -82,6 +82,28 @@
   text-wrap: pretty;
 }
 
+.guide-head img {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: 38%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 70% 60%;
+  clip-path: polygon(calc(var(--cut) * 1.2) 0, 100% 0, 100% 100%, 0 100%);
+}
+.guide-head:has(img) p {
+  max-width: 34ch;
+}
+@media (max-width: 767.98px) {
+  .guide-head img {
+    display: none;
+  }
+  .guide-head:has(img) p {
+    max-width: none;
+  }
+}
+
 /* ── Hub pages ── */
 .doors {
   display: grid;
@@ -205,13 +227,15 @@
   --color-fd-secondary: #170d14;
   --color-fd-foreground: #fbf4ee;
   --color-fd-muted-foreground: #c6b5be;
-  margin-block: 1.25rem;
   border: 0;
   outline: 1px solid var(--kunai-line);
   border-radius: var(--kunai-radius-outer);
   background: #170d14;
   box-shadow: none;
   color: #fbf4ee;
+}
+#nd-docs-layout .prose > figure.shiki {
+  margin-block: 1.25rem;
 }
 #nd-docs-layout figure.shiki pre {
   margin: 0;
@@ -237,6 +261,9 @@
   border-collapse: collapse;
   background: none;
 }
+#nd-docs-layout :is(th, td) {
+  border-inline: 0;
+}
 #nd-docs-layout th {
   padding: 0.75rem 1.25rem 0.75rem 0;
   border-bottom: 2px solid var(--color-fd-foreground);
@@ -256,4 +283,41 @@
     max-width: none;
     overflow-x: auto;
   }
+}
+
+/* A command in a tab fills it; one with words around it sits in the text. */
+#nd-docs-layout [role="tabpanel"] figure.shiki {
+  margin-block: 0;
+}
+#nd-docs-layout [role="tabpanel"] > :is(p, ul) + figure.shiki,
+#nd-docs-layout [role="tabpanel"] > figure.shiki + :is(p, ul) {
+  margin-top: 1rem;
+}
+#nd-docs-layout [role="tab"] {
+  min-height: 2.75rem;
+  font-size: 1rem;
+}
+#nd-docs-layout [role="tab"][data-state="active"] {
+  border-color: var(--color-fd-foreground);
+  color: var(--color-fd-foreground);
+}
+
+/* A note is a quiet panel. The framework's colored edge says nothing the icon does not. */
+#nd-docs-layout .prose div[style*="--callout-color"] {
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+  border: 0;
+  background: var(--color-fd-secondary);
+  font-size: 1rem;
+}
+#nd-docs-layout .prose div[style*="--callout-color"] > [role="none"] {
+  display: none;
+}
+#nd-docs-layout .prose div[style*="--callout-color"] :is(p, div) {
+  color: var(--color-fd-foreground);
+}
+#nd-docs-layout .prose div[style*="--callout-color"] > svg {
+  margin-top: 0.15rem;
+  fill: none;
+  color: var(--color-fd-foreground);
 }

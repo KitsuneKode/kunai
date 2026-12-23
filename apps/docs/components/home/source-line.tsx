@@ -18,8 +18,8 @@ export function SourceLine({ sources }: { readonly sources: readonly string[] })
     setOut(out.includes(name) ? out.filter((other) => other !== name) : [...out, name]);
 
   return (
-    <div className="line">
-      <div className="line__cord">
+    <div className="lamps">
+      <div className="lamps__cord">
         {sources.map((name) => {
           const dark = out.includes(name);
           return (
@@ -37,7 +37,7 @@ export function SourceLine({ sources }: { readonly sources: readonly string[] })
           );
         })}
       </div>
-      <p className="line__said" aria-live="polite">
+      <p className="lamps__said" aria-live="polite">
         {playing ? (
           <>
             {lastOut ? `${lastOut} stopped. ` : ""}
@@ -54,7 +54,7 @@ export function SourceLine({ sources }: { readonly sources: readonly string[] })
           Light them again
         </button>
       ) : (
-        <p className="line__hint">Blow one out.</p>
+        <p className="lamps__hint">Blow one out.</p>
       )}
     </div>
   );

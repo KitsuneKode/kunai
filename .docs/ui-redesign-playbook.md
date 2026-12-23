@@ -212,30 +212,8 @@ the page's side of it. `apps/docs/components/brand/README.md` lists the files.
 - Nothing of hers runs while she sleeps, is scrolled away, or the tab is hidden.
 - "Send Kanna to bed" on the footer and in the docs sidebar is remembered. "Call Kanna" undoes it.
 
-`apps/docs/components/layout/footer-wordmark.tsx` is a decorative, oversized
-signature below the navigation. Its pointer light uses a local CSS mask,
-fine-pointer hover only, and disappears under reduced motion; it never changes
-the link layout or accessibility tree. Sibling project links use the curated
-website when available, otherwise GitHub, with no category sublabels.
-
-Workshop previews in `apps/docs/lib/workshop.ts` are reviewed local images or
-short text introductions, never live iframes, embeds or a runtime screenshot service.
-NvChad Themes replaces Arche in the shared list. The Tokyonight editor image
-comes from `KitsuneKode/nvchad-themes` commit
-`02b23368fd66fc415f056ef5a0a770d3deaabe56`; its palettes credit NvChad/base46.
-The run-cli social image comes from `KitsuneKode/run-cli` commit
-`60b414d3639a9b115148709d09982037a8a4d882`. Both are resized WebP derivatives,
-served locally with reserved aspect ratios and descriptive alternative text.
-
-Sweep, kittymux and JS Questions Lab link to their maintained websites. Sweep
-and kittymux use copies of their websites' `og.png` social images; JS Questions
-Lab uses its GitHub repository social image, labelled as a repository preview
-rather than a website screenshot. These assets were retrieved on 2026-10-27.
-The cards on `/support` retain a separate GitHub source link.
-
-The footer links to these projects are plain links. The hover preview they once had
-(`project-link-preview.tsx`) was removed on 2026-12-23: it added a script to every
-page and showed nothing the linked page does not.
+The footer lists the maintainer's other projects from `apps/docs/lib/workshop.ts` as plain links, to
+their website when they have one. Every entry is a maintained repository, never a fork.
 
 ## The site outside the docs pages
 
@@ -243,8 +221,22 @@ Every page except `/docs` uses `apps/docs/components/layout/site-frame.tsx`: one
 the page. The docs framework, its search dialog and its theme code load in
 `apps/docs/app/docs/layout.tsx` and nowhere else.
 
-Kanna has one mount, `apps/docs/components/brand/kanna.tsx`, in the root layout. Painted scenes with her
-go in `apps/docs/lib/scene-slots.ts`; a slot left at `null` keeps the art the page has.
+The page is painted in the color of what you are watching: films gold, series teal, anime orchid,
+YouTube coral. `data-kind` on an element sets `--world` for everything inside it, and pink is kept
+for Kanna and the main button. Text on a color is always ink. The tokens are in
+`apps/docs/app/styles/tokens.css`, and `apps/docs/test/palette.test.ts` measures the contrast.
+One shape repeats: the slanted cut, `--cut`.
 
-`bun run recording <wide> [tall]` in `apps/docs` builds every file of the clip on the home
-page. `bun run sponsors` writes the sponsors in `apps/docs/lib/sponsors.ts` into the README.
+The terminal on the home page is a pure reducer, `apps/docs/lib/demo/machine.ts`, drawn by
+`apps/docs/components/demo/terminal.tsx`. Its pictures are ours or from Blender open films under
+CC BY, credited in `apps/docs/lib/demo/titles.ts`. Never add a real poster or trailer.
+
+Kanna has one mount, `apps/docs/components/brand/kanna.tsx`, in the root layout. Her paintings,
+printed in ink on the four colors, are in `apps/docs/public/brand/kanna/prints/`; page heads and
+share cards use them.
+
+`bun run sponsors` in `apps/docs` writes the sponsors in `apps/docs/lib/sponsors.ts` into the README.
+
+Every guide is also Markdown at its own address with `.md` after it. After a deploy,
+`bun run indexnow` in `apps/docs` lists the pages that changed and `--send` tells the search engines
+that use IndexNow. It needs `INDEXNOW_KEY` here and on the site.
