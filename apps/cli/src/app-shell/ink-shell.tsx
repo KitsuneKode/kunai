@@ -1275,6 +1275,9 @@ export function launchSessionApp(container: Container) {
       term: process.env.TERM,
       measureCells: (pixelOverlay || renderer === "kitty-native") && canProbeTerminal(),
     });
+    // Ink asks the terminal about its keyboard while it mounts, before any
+    // component turns raw mode on. Without this the answer is echoed on screen.
+    if (!plain && process.stdin.isTTY) process.stdin.setRawMode(true);
     rootShellInk = render(
       mouseSession?.tracking ? (
         <MouseDispatchProvider dispatcher={mouseSession.dispatcher}>
@@ -1300,6 +1303,7 @@ export function launchSessionApp(container: Container) {
     );
     if (pixelOverlay) setMountedFrameClear(rootShellInk.clear);
   } catch (error) {
+    if (!plain && process.stdin.isTTY) process.stdin.setRawMode(false);
     mouseSession?.dispose();
     setMountedFrameClear();
     clearInteractiveShellMounted();

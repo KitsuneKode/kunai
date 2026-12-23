@@ -1168,7 +1168,7 @@ async function handleBookmark(container: Container): Promise<"handled"> {
   if (!title) {
     container.stateManager.dispatch({
       type: "SET_PLAYBACK_FEEDBACK",
-      note: "Play or select a title before bookmarking it.",
+      note: "Pick a title first, then save it.",
     });
     return "handled";
   }
@@ -1201,7 +1201,7 @@ async function handleBookmark(container: Container): Promise<"handled"> {
     type: "SET_PLAYBACK_FEEDBACK",
     note:
       result === "added"
-        ? `Bookmarked "${title.name}" in your watchlist.`
+        ? `Saved "${title.name}" to your watchlist.`
         : `Removed "${title.name}" from your watchlist.`,
   });
   return "handled";

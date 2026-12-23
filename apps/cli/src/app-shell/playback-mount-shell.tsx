@@ -514,6 +514,8 @@ function PlaybackShell({
   const activeRecommendations = state.postPlayState
     ? (railRecommendations ?? recommendations)
     : recommendations;
+  const titleId = container.stateManager.getState().currentTitle?.id;
+  const saved = titleId !== undefined && container.listService.isInWatchlist(titleId);
   const postPlayView = buildPostPlayView({
     title: state.title,
     episodeLabel: state.episodeLabel ?? "",
@@ -530,6 +532,7 @@ function PlaybackShell({
     titleDetail: state.titleDetail,
     titleType: state.titleType,
     autoplayPaused: state.autoplayPaused,
+    saved,
   });
   const [selectedActionIndex, setSelectedActionIndex] = useState(0);
   const postPlayResetKey = `${postPlayState.kind}|${state.episodeLabel ?? ""}|${state.resumeLabel ?? ""}`;
@@ -691,6 +694,7 @@ function PlaybackShell({
           nextEpisodeThumbUrl={state.nextEpisodeThumbUrl}
           titleDetail={state.titleDetail}
           autoplayPaused={state.autoplayPaused}
+          saved={saved}
           selectedActionIndex={selectedActionIndex}
           onRunAction={runPostPlayAction}
           watchTimeSummary={watchTimeSummary ?? undefined}

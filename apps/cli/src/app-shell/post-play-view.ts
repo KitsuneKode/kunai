@@ -112,6 +112,8 @@ export type BuildPostPlayViewProps = {
   readonly currentSeason?: number;
   readonly titleDetail?: TitleDetail;
   readonly autoplayPaused?: boolean;
+  /** Already on the watchlist. The save action is a toggle, so offering it would remove the title. */
+  readonly saved?: boolean;
   /** Pre-formatted personal watch-time line; omitted when disabled or below threshold. */
   readonly watchTimeSummary?: string;
   /** Catalog structure — films use movie-complete, never episode-count progress. */
@@ -415,15 +417,13 @@ export function buildPostPlayView(props: BuildPostPlayViewProps): PostPlayView {
       heroLabel: "You're caught up",
       heroSub: airLine,
       actions: withQueueNextPrimary(props, [
-        {
-          id: "bookmark",
-          label: "Save to watchlist",
-          primary: true,
-        },
+        ...(props.saved
+          ? []
+          : [{ id: "bookmark" as const, label: "Save to watchlist", primary: true }]),
         {
           id: "calendar",
           label: "Calendar",
-          primary: false,
+          primary: props.saved === true,
         },
         {
           id: "search",

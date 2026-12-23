@@ -3,6 +3,9 @@ import type { SessionStateManager } from "@/domain/session/SessionStateManager";
 
 export type AutoplayAdvanceCountdownResult = "continue" | "cancelled" | "skipped";
 
+/** Long enough to read the next title and reach for a key, short enough to binge. */
+export const AUTO_NEXT_SECONDS = 5;
+
 type AdvanceCountdownOptions = {
   readonly seconds: number;
   readonly sleep: (ms: number) => Promise<void>;

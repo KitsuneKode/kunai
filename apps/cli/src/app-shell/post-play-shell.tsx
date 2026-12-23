@@ -55,6 +55,7 @@ export type PostPlayShellProps = {
   nextEpisodeThumbUrl?: string;
   titleDetail?: TitleDetail;
   autoplayPaused?: boolean;
+  saved?: boolean;
   selectedActionIndex?: number;
   /** A click on an action. Absent: actions answer to keys only. */
   onRunAction?: (index: number) => void;

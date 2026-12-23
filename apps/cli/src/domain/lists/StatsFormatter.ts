@@ -144,12 +144,9 @@ export class StatsFormatter {
     if (!thisWeek) return "No watch history yet.";
     const lastWeek = buckets[buckets.length - 2];
 
-    let trend = "";
-    if (lastWeek) {
-      if (thisWeek.watchedCount > lastWeek.watchedCount) trend = " ↑ more than last week";
-      else if (thisWeek.watchedCount < lastWeek.watchedCount) trend = " ↓ less than last week";
-    }
-
-    return `This week: ${thisWeek.watchedCount} ep · ${formatDuration(thisWeek.totalSeconds)}${trend}`;
+    // Only the good news is worth a line: nobody wants a scolding for a busy week.
+    const more = lastWeek && thisWeek.watchedCount > lastWeek.watchedCount;
+    const count = `${thisWeek.watchedCount} ${thisWeek.watchedCount === 1 ? "episode" : "episodes"}`;
+    return `You watched ${count} this week, ${formatDuration(thisWeek.totalSeconds)}${more ? ", more than last week" : ""}`;
   }
 }
