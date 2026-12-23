@@ -5,7 +5,7 @@
 // `/welcome` plays it again.
 
 import { detectImageCapability } from "@/image";
-import { getTerminalCellPixels } from "@/image/cell-size";
+import { getTerminalCellPixels, whenCellAnswered } from "@/image/cell-size";
 import { canUseFileTransmission } from "@/image/kitty-transport";
 import { getDesignThemeName, listThemes, setDesignTheme, type ThemeDef } from "@kunai/design";
 import { Box, Text, useInput } from "ink";
@@ -91,6 +91,24 @@ function canDrawAt(columns: number, rows: number): boolean {
   return detectImageCapability().available && parseHexColor(palette.bg) !== null;
 }
 
+const takesPixels = () => supportsStageBackdrop() && canUseFileTransmission();
+
+/**
+ * True once the kind of screen is settled. A built Kunai is on screen before the
+ * terminal has answered, and starting then would mean blocks in a window that
+ * can show the painting.
+ */
+function useMeasured(): boolean {
+  const [measured, setMeasured] = useState(
+    () => !takesPixels() || getTerminalCellPixels() !== null,
+  );
+  useEffect(() => {
+    if (measured) return undefined;
+    return whenCellAnswered(() => setMeasured(true));
+  }, [measured]);
+  return measured;
+}
+
 function chooseScreen(columns: number, rows: number): OpeningScreen | null {
   if (!canDrawAt(columns, rows)) return null;
   const host = {
@@ -99,7 +117,7 @@ function chooseScreen(columns: number, rows: number): OpeningScreen | null {
     write: (text: string) => void process.stdout.write(text),
   };
   const cell = getTerminalCellPixels();
-  if (cell && supportsStageBackdrop() && canUseFileTransmission())
+  if (cell && takesPixels())
     return pixelScreen({ ...host, cell, allocateId: () => allocKittyImageId(true) });
   return blockScreen({ ...host, ground: () => parseHexColor(palette.bg) ?? BLACK });
 }
@@ -210,6 +228,7 @@ export function Opening({
   const show = useRef<Show | null>(null);
   const screen = useRef<OpeningScreen | null>(null);
   const side = wordsSide(columns, rows);
+  const measured = useMeasured();
 
   useStageMounted(true);
   useStageBare();
@@ -222,6 +241,7 @@ export function Opening({
   // One show per window size. The first plays the film; a resize goes straight
   // back to where the person was.
   useEffect(() => {
+    if (!measured) return undefined;
     let gone = false;
     const drawn = chooseScreen(columns, rows);
     if (!drawn) {
@@ -280,7 +300,7 @@ export function Opening({
       screen.current = null;
     };
     // Colours and choices reach the show through `turnTo`, not by starting it again.
-  }, [columns, rows, side]);
+  }, [columns, rows, side, measured]);
 
   // Ink may have written over the picture beside the words.
   useEffect(() => {
