@@ -1,13 +1,14 @@
 import { ReleaseInstallPanel } from "@/components/releases/release-install-panel";
 import { ReleaseTimeline } from "@/components/releases/release-timeline";
 import { buildPageMetadata } from "@/lib/page-metadata";
+import { RELEASE_FEED_PATH } from "@/lib/release-feed";
 import { latestReleaseNotesArtifact, releaseNotesArtifacts } from "@/lib/release-notes";
 import type { Metadata } from "next";
 import Link from "next/link";
 
 export const dynamic = "force-static";
 
-export const metadata: Metadata = buildPageMetadata({
+const page: Metadata = buildPageMetadata({
   title: "Kunai releases: what is new in each version",
   absoluteTitle: true,
   description:
@@ -16,6 +17,11 @@ export const metadata: Metadata = buildPageMetadata({
   path: "/releases",
   socialImage: "segment",
 });
+
+export const metadata: Metadata = {
+  ...page,
+  alternates: { ...page.alternates, types: { "application/rss+xml": RELEASE_FEED_PATH } },
+};
 
 export default function ReleaseNotesPage() {
   const releases = releaseNotesArtifacts;
@@ -34,6 +40,10 @@ export default function ReleaseNotesPage() {
           <Link href="/feedback" className="text-fd-primary underline underline-offset-4">
             Tell us
           </Link>
+          . To hear about new versions, follow the{" "}
+          <a href={RELEASE_FEED_PATH} className="text-fd-primary underline underline-offset-4">
+            release feed
+          </a>
           .
         </p>
       </header>
