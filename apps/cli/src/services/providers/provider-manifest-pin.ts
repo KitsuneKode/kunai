@@ -35,7 +35,7 @@ export function publishedUrl(file: string): string {
 
 /** The same file on another host. What Kunai runs or obeys is signed, so either will do. */
 export function backupUrlFor(url: string): string | undefined {
-  const home = publishedUrl("");
+  const home = publishedUrl(".");
   return url.startsWith(home)
     ? new URL(url.slice(home.length), pin.backupUrl).toString()
     : undefined;
