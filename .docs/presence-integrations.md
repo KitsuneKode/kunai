@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-11-28T15:51:12Z"
+lastReviewed: "2026-12-23T12:30:00Z"
 ---
 
 # Kunai — Presence Integrations
@@ -34,8 +34,8 @@ Discord presence is optional and local-only:
 4. While playing, playback progress uses Discord `timestamps.start` + `timestamps.end` for a
    Cider-style progress bar once mpv reports a duration. Full privacy also includes an exact
    `position / duration` label in `state` for clients that render time remaining differently.
-5. Paused playback sends `timestamps: null` with static `Paused at …` text so Discord does not
-   keep advancing the old timer. After three minutes paused (tunable), Kunai clears the activity.
+5. Paused playback sends `timestamps: null` with static `S2 E3, paused at …` text. Discord moves
+   the bar by its own clock, so a paused bar has to come off. After three minutes paused (tunable), Kunai clears the activity.
 6. Full privacy adds safe poster artwork, a **Play on Kunai** button, and catalog links when ids are known.
 
 If any requirement is missing, Kunai records a diagnostics event and disables automatic retry until
@@ -90,7 +90,7 @@ elapsed line cannot both use native Discord timers.
 
 Kunai tracks continuous watch time internally across autoplay episodes (pause time excluded). After
 `presenceSessionShowAfterMs` (default 15 minutes), full-privacy `state` gains a suffix such as
-`· 45m with Kunai`. The suffix is hidden while paused and resets when presence clears.
+`, 45m with Kunai`. The suffix is hidden while paused and resets when presence clears.
 
 Tuning env keys:
 
@@ -122,7 +122,7 @@ Presence integrations must never receive:
 - diagnostics payloads
 - local file paths unless the user explicitly opts into that later
 
-`presencePrivacy: "private"` only reports generic Kunai playback and the bundled Kunai asset.
+`presencePrivacy: "private"` only reports generic Kunai playback and Kunai's own picture.
 `presencePrivacy: "full"` may include title, episode, catalog ids, playback timestamps, and safe
 poster artwork.
 
@@ -150,19 +150,29 @@ the `kunai://` text ref and the https play button are derived from the live acti
 `presenceDiscordOpenUrl` remains readable in config for compatibility, but it is not exposed in
 settings because no activity payload consumes it; catalog buttons are built from title ids instead.
 
-Full privacy cards are laid out like music-player presence (Cider-style): show title on
-`details`, `S# E# · episode name` on `state`, playback progress via Discord timestamps, and the
-show poster as `assets.large_image` when a safe `https://` poster URL is available on the title,
-title artwork, or episode artwork (fallback asset key `kunai`). TMDB relative paths such as
-`/abc.jpg` must be expanded to `https://image.tmdb.org/t/p/w500/...` before sending to Discord;
-`resolve-catalog-poster-url.ts` is the shared resolver. Title-detail prefetch artwork is merged into
-presence when search/history rows only stored relative paths. When full privacy still falls back to
-`kunai`, diagnostics record `presence.poster.fallback` with the reason. Provider stream URLs,
-subtitle URLs, headers, and local paths stay out of Discord payloads.
+Full privacy cards are laid out like music-player presence: the title on `details`, `S2 E3: name`
+on `state`, progress via Discord timestamps, and the poster as `assets.large_image` when a safe
+`https://` address is known. `status_display_type: 2` puts the title in the member list, so it reads
+"Watching Dune" and not "Watching Kunai". TMDB relative paths such as `/abc.jpg` are expanded by
+`resolve-catalog-poster-url.ts` first. Provider stream URLs, subtitle URLs, headers, and local paths
+stay out of Discord payloads.
 
-Upload portal assets from `apps/cli/assets/discord/` with keys `kunai` and `subtitles` for
-**fallback** artwork only. External TMDB/AniList HTTPS URLs are the primary series-poster path and
-do not require Developer Portal uploads (Discord proxies public HTTPS images).
+### Kunai's own pictures
+
+`discord-art.ts` names four pictures the website serves from `apps/docs/public/brand/discord/`:
+
+| Picture                                  | Where it shows                                                        |
+| ---------------------------------------- | --------------------------------------------------------------------- |
+| `watching.jpg`, `paused.jpg`             | The large picture when browsing, in private mode, or without a poster |
+| `watching-badge.jpg`, `paused-badge.jpg` | The small round picture on a poster's corner                          |
+
+They are web addresses and not Developer Portal keys, so they also show for a user who sets their own
+application id, and nothing has to be uploaded. Discord fetches them; Kunai does not. Released
+versions keep asking for these names, so a picture can be replaced but never renamed or removed.
+Versions before 0.5.0 use the portal key `kunai`, whose source is `apps/cli/assets/discord/`; leave
+that upload in place.
+
+When full privacy has no poster, diagnostics record `presence.poster.fallback` with the reason.
 
 ## Authentication Model
 
@@ -177,22 +187,19 @@ Discord Rich Presence here is local IPC, not OAuth:
 
 1. Start Discord desktop app.
 2. Ensure a client id is available via `presenceDiscordClientId` or `KUNAI_DISCORD_CLIENT_ID`.
-3. Upload Discord Developer Portal assets with keys `kunai` and `subtitles` when testing artwork.
-4. Set `presenceProvider: "discord"` and preferred `presencePrivacy`.
-5. Start playback in Kunai.
-6. Confirm Discord activity shows poster (or uploaded `kunai` fallback), `S# E# · episode`,
+3. Set `presenceProvider: "discord"` and preferred `presencePrivacy`.
+4. Start playback in Kunai.
+5. Confirm Discord activity shows the poster with Kanna on its corner, `S2 E3: name`,
    progress bar after duration is known, clickable catalog URLs, a **Play on Kunai** button, and a
    catalog button when ids exist.
-7. Pause → static card, no advancing timer; after ~3 minutes → presence clears.
-8. Autoplay next episode → card updates without clearing binge session suffix (after 15+ minutes).
-9. Return to search / quit → presence clears.
-10. Check `/diagnostics` for presence events.
+6. Pause → static card, no advancing timer; after ~3 minutes → presence clears.
+7. Autoplay next episode → card updates without clearing binge session suffix (after 15+ minutes).
+8. Return to search / quit → presence clears.
+9. Check `/diagnostics` for presence events.
 
 ## Remaining Work
 
 - Keep the Bun-native IPC client covered by unit tests because it owns Discord transport behavior.
-- Upload stable Discord application assets from `apps/cli/assets/discord/` with keys `kunai` and
-  `subtitles` in the Discord Developer Portal before treating artwork as guaranteed.
 - Keep `presenceDiscordOpenUrl` opt-in until packaged installers can run protocol registration as
   part of installation.
 

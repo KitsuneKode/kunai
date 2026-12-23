@@ -7,6 +7,7 @@ import {
 import { buildShareRefFromTitleContext } from "@/domain/share/share-ref-from-title-context";
 import type { EpisodeInfo, ShellMode, TitleInfo } from "@/domain/types";
 
+import { discordBadge, discordOwnArt } from "./discord-art";
 import type { PresencePlaybackActivity } from "./PresenceService";
 
 export type DiscordCatalogLink = {
@@ -189,10 +190,13 @@ export function explainDiscordPosterFallbackReason(
 export function buildDiscordPosterAsset(
   title: Pick<TitleInfo, "posterUrl" | "artwork" | "name" | "year">,
   episode?: Pick<EpisodeInfo, "artwork">,
+  paused = false,
 ): {
   readonly large_image: string;
   readonly large_text: string;
   readonly large_url?: string;
+  readonly small_image?: string;
+  readonly small_text?: string;
   readonly fallbackReason?: DiscordPosterFallbackReason;
 } {
   const candidates = [
@@ -205,12 +209,12 @@ export function buildDiscordPosterAsset(
     episode?.artwork?.backdropUrl,
   ] as const;
   const posterUrl = resolveDiscordArtworkUrl(...candidates);
-  const hover = compact([title.name, title.year]).join(" · ") || "Kunai";
+  const hover = title.name ? (title.year ? `${title.name} (${title.year})` : title.name) : "Kunai";
   if (posterUrl) {
-    return { large_image: posterUrl, large_text: hover };
+    return { large_image: posterUrl, large_text: hover, ...discordBadge(paused) };
   }
   return {
-    large_image: "kunai",
+    large_image: discordOwnArt(paused),
     large_text: hover,
     fallbackReason: explainDiscordPosterFallbackReason(...candidates),
   };
@@ -228,8 +232,4 @@ function resolveTmdbId(title: Pick<TitleInfo, "id" | "externalIds">): string | n
   if (fromExternal) return fromExternal;
   const match = /^tmdb:(\d+)$/.exec(title.id.trim());
   return match?.[1] ?? null;
-}
-
-function compact(values: readonly (string | undefined | null | false)[]): string[] {
-  return values.filter((value): value is string => typeof value === "string" && value.length > 0);
 }

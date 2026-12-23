@@ -1,4 +1,6 @@
 import { expect, test } from "bun:test";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 
 import {
   buildBestCatalogLink,
@@ -11,6 +13,7 @@ import {
   buildPlayableWebUrlForActivity,
   buildShareRefForActivity,
 } from "@/services/presence/discord-activity-links";
+import { discordBadge, discordOwnArt } from "@/services/presence/discord-art";
 
 const baseActivity = {
   mode: "anime" as const,
@@ -84,6 +87,7 @@ test("buildDiscordPosterAsset uses HTTPS poster URLs for Discord large_image", (
   expect(buildDiscordPosterAsset(baseActivity.title)).toEqual({
     large_image: "https://image.example/poster.jpg",
     large_text: "One Piece",
+    ...discordBadge(false),
   });
 });
 
@@ -96,18 +100,19 @@ test("buildDiscordPosterAsset expands TMDB relative poster paths", () => {
   ).toEqual({
     large_image: "https://image.tmdb.org/t/p/w500/w500abc123.jpg",
     large_text: "Study Group",
+    ...discordBadge(false),
   });
 });
 
-test("buildDiscordPosterAsset falls back to the kunai asset key", () => {
+test("buildDiscordPosterAsset shows Kanna when there is no poster", () => {
   expect(
     buildDiscordPosterAsset({
       name: "Demo",
       year: "2024",
     }),
   ).toEqual({
-    large_image: "kunai",
-    large_text: "Demo · 2024",
+    large_image: discordOwnArt(false),
+    large_text: "Demo (2024)",
     fallbackReason: "missing-artwork",
   });
 });
@@ -121,6 +126,7 @@ test("buildDiscordPosterAsset falls back to episode artwork", () => {
   ).toEqual({
     large_image: "https://image.example/episode.jpg",
     large_text: "Demo",
+    ...discordBadge(false),
   });
 });
 
@@ -133,6 +139,7 @@ test("buildDiscordPosterAsset accepts title thumbnail artwork", () => {
   ).toEqual({
     large_image: "https://image.example/study-group.jpg",
     large_text: "Study Group",
+    ...discordBadge(false),
   });
 });
 
@@ -197,4 +204,27 @@ test("buildBestCatalogLink prefers episode pages over series pages", () => {
     label: "View episode on TMDB",
     url: "https://www.themoviedb.org/tv/1396/season/1/episode/1",
   });
+});
+
+test("a paused title without a poster shows Kanna asleep", () => {
+  expect(buildDiscordPosterAsset({ name: "Demo" }, undefined, true).large_image).toBe(
+    discordOwnArt(true),
+  );
+});
+
+test("a paused poster carries the paused badge", () => {
+  const asset = buildDiscordPosterAsset(
+    { name: "Demo", posterUrl: "https://image.example/demo.jpg" },
+    undefined,
+    true,
+  );
+  expect(asset).toMatchObject({ ...discordBadge(true), small_text: "Paused" });
+});
+
+test("every picture of Kunai's own on the card is one the website ships", () => {
+  const badge = (paused: boolean) => discordBadge(paused).small_image;
+  for (const url of [discordOwnArt(false), discordOwnArt(true), badge(false), badge(true)]) {
+    const path = new URL(url).pathname;
+    expect(existsSync(join(import.meta.dir, "../../../../../docs/public", path))).toBe(true);
+  }
 });
