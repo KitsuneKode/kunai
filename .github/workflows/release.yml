@@ -709,7 +709,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force artifacts | Out-Null
-          bun run --cwd apps/cli test:file -- test/integration/install-scripts-pwsh.test.ts 2>&1 |
+          bun run --cwd apps/cli test:file -- test/integration/install-scripts-pwsh.test.ts test/integration/install-scripts-pwsh-lifecycle.test.ts 2>&1 |
             Tee-Object -FilePath artifacts/installer-powershell.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 

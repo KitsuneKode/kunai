@@ -919,9 +919,8 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
     import("@/app/bootstrap/startup-player-diagnostic"),
   ]);
   const configJson = await configPeekReady;
-  // Must precede checkDeps: that snapshot records the chosen image protocol, and
-  // it is what diagnostics and `/report-issue` carry into a bug report. Probing
-  // afterwards would have every report claim the pre-probe fallback.
+  // Must precede checkDeps: that snapshot records the chosen image protocol, which
+  // diagnostics and `/report-issue` carry into a bug report.
   await graphicsProbeReady;
 
   args.player = effectivePlayerChoice(args.player, configJson.player);
@@ -969,12 +968,9 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
     if (process.stdin.isTTY) process.stdin.unref();
     process.exit(code);
   }
-  // `--zen` / `-m,--minimal` are transient session overrides: the minimal/single-
-  // column layout renders for this run without touching the user's config file.
-  // They go through applySessionOverrides, NOT update() — update() writes into the
-  // persisted object, and save() persists that whole object, so the unconditional
-  // background saves from UpdateService/UsageAnalyticsService below would otherwise
-  // make a one-run flag permanent.
+  // `--zen` / `-m,--minimal` change the layout for this run only. They go through
+  // applySessionOverrides, NOT update(): a later background save() would persist
+  // whatever update() wrote.
   // `--zen` implies minimal (cli-args sets args.minimal), so a zen launch collapses
   // the companion pane and dims chrome too — matching what each flag's name claims.
   const sessionOverrides = resolveSessionConfigOverrides(args, config);
@@ -1246,14 +1242,16 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
     { launchSessionApp },
     { recordCliStartupMilestone },
     { runBackgroundTask },
-    { schedulePostPaintStartupWork },
+    { firstScreenDrawn, schedulePostPaintStartupWork },
     { SessionController },
+    rootContent,
   ] = await Promise.all([
     import("./app-shell/ink-shell"),
     import("@/services/diagnostics/cli-startup-milestone"),
     import("@/services/diagnostics/background-task"),
     import("@/app/bootstrap/post-paint-startup-work"),
     import("@/app/session/SessionController"),
+    import("./app-shell/root-content-state"),
   ]);
   recordCliStartupMilestone(container.diagnosticsService, "shell-module-loaded");
   if (args.debug) {
@@ -1267,6 +1265,9 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
     return getShutdownCoordinator().request({ reason: "shell failure", exitCode: 1, fatal: true });
   });
   recordCliStartupMilestone(container.diagnosticsService, "shell-mounted");
+  const firstScreen = firstScreenDrawn(waitForFirstFrame, rootContent, () =>
+    recordCliStartupMilestone(container.diagnosticsService, "shell-frame-flushed"),
+  );
   runBackgroundTask({
     task: "startup.post-paint-maintenance",
     category: "cache",
@@ -1274,9 +1275,7 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
     logger,
     run: schedulePostPaintStartupWork({
       scheduler: container.backgroundWorkScheduler,
-      firstFrame: waitForFirstFrame().then(() =>
-        recordCliStartupMilestone(container.diagnosticsService, "shell-frame-flushed"),
-      ),
+      firstFrame: firstScreen,
       tasks: [
         {
           id: "storage-maintenance",
@@ -1345,6 +1344,7 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
       diagnostics: container.diagnosticsService,
       logger,
       run: async (signal?: AbortSignal) => {
+        await firstScreen;
         await container.syncService.refreshIdentities(signal ? { signal } : undefined);
         const { reconcileSyncMutations } = await import("./services/sync/reconcile-sync-mutations");
         await reconcileSyncMutations(container, signal ? { signal } : undefined);

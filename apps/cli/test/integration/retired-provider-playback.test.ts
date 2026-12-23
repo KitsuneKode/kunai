@@ -31,7 +31,8 @@ async function runScenario(scenario: string) {
   }
 }
 
-describe("retired-provider playback through the real container and phase", () => {
+// Every scenario owns its profile folder and process, so they can overlap.
+describe.concurrent("retired-provider playback through the real container and phase", () => {
   test("selected anime identity wins over a newer artifact at the same numeric episode", async () => {
     const report = await runScenario("anime-selected-identity");
     expect(report.played).toHaveLength(1);

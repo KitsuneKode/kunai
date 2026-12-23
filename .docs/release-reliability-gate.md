@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-01T06:27:26Z"
+lastReviewed: "2026-12-22T20:07:30Z"
 ---
 
 # Kunai Release Reliability Gate
@@ -37,8 +37,8 @@ Expected result:
 - unit and integration tests report 0 failures
 - typecheck exits 0
 - build writes `apps/cli/dist/kunai.js` and the host compiled binary under `apps/cli/dist/bin/`
-- an all-target release build writes exactly ten deterministic archives,
-  ten preserved raw binaries, `SHA256SUMS`, and `SHA256SUMS.archives`
+- an all-target release build writes exactly eighteen deterministic archives
+  (ten `.tar.gz`/`.zip`, eight `.tar.zst`), ten preserved raw binaries, `SHA256SUMS`, and `SHA256SUMS.archives`
 - package check rejects `dist/bin/**`, source/maps, analyze metafiles, lifecycle scripts, dependency drift, and oversized launcher tarballs
 - release dry-run completes build, checks, and packability without publishing
 
@@ -66,8 +66,8 @@ uses those same verified bytes rather than repacking them.
 
 For native release assets, the legacy `SHA256SUMS` name continues to cover the
 ten raw compatibility binaries because already-published installers and
-updaters request it. `SHA256SUMS.archives` separately covers the ten
-archives. Verification rejects
+updaters request it. `SHA256SUMS.archives` separately covers every
+archive. Verification rejects
 missing, duplicate, unexpected, empty, oversized, hash-mismatched, or
 non-canonical assets. A canonical archive has one entry whose name is the raw
 asset name and no directory prefix; tar metadata is normalized with executable
@@ -75,7 +75,7 @@ mode `0755`, while zip records that Unix mode but Windows extraction does not
 promise to restore it. GitHub artifact and release downloads do not preserve the
 raw file's Unix executable mode either, so verification restores mode only for
 the Linux smoke after hashes pass; this does not change file bytes. CI isolates
-the 22 native files under the candidate's `native/` directory and runs the exact
+the 30 native files under the candidate's `native/` directory and runs the exact
 directory verifier immediately before candidate upload, confirmation, draft
 asset upload, and public promotion. No boundary rebuilds or recompresses them.
 The blocking native smoke matrix then serves only the preserved host archive
@@ -106,7 +106,7 @@ manifest name and the SHA-256 of the manifest bytes. The format is
 `kunai-release-manifest v1`, specified in [RELEASING.md](../RELEASING.md).
 Verifiers rebuild that statement from the version they resolved, so an old
 release's signed set served at a newer tag fails before extraction or
-activation. Draft and public verification keep the 22
+activation. Draft and public verification keep the 30
 native files in their own directory and independently check the two detached
 signatures, the pinned installers and all three rendered package recipes.
 Native clients with an embedded key require a signature for every manifest they
@@ -275,7 +275,8 @@ bun run --cwd apps/cli test:file -- \
   test/unit/services/update/native-installer/native-uninstall.test.ts \
   test/unit/services/update/native-installer/install-diagnostic.test.ts \
   test/integration/install-scripts.test.ts \
-  test/integration/install-scripts-pwsh.test.ts
+  test/integration/install-scripts-pwsh.test.ts \
+  test/integration/install-scripts-pwsh-lifecycle.test.ts
 ```
 
 The PowerShell integration suite skips when `pwsh` is unavailable locally;

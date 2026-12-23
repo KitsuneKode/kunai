@@ -32,6 +32,7 @@ import {
   smokeReleaseKeyDefine,
   topReleaseInputs,
   trimFor,
+  trimOptionFor,
   type BunBuildMetafile,
 } from "../../../scripts/build-shared";
 
@@ -300,7 +301,8 @@ describe("release build shared options", () => {
     expect(withBytecode.format).toBe("esm");
     expect(withBytecode.bytecodeDepth).toBe(2);
     expect(releaseCompileFlags(withBytecode).aot).toBeUndefined();
-    expect(releaseCompileFlags(withBytecode).trim).toBe(true);
+    expect(releaseCompileFlags(withBytecode).trim).toEqual({ locales: ["en"] });
+    expect(releaseCompileFlags(withBytecode).functionSource).toBeUndefined();
 
     const withAot = compileBinaryBuildOptions(
       root,
@@ -309,7 +311,8 @@ describe("release build shared options", () => {
     );
     expect(withAot.bytecode).toBeUndefined();
     expect(releaseCompileFlags(withAot).aot).toBe(true);
-    expect(releaseCompileFlags(withAot).trim).toBe(true);
+    expect(releaseCompileFlags(withAot).trim).toEqual({ locales: ["en"] });
+    expect(releaseCompileFlags(withAot).functionSource).toBe(false);
 
     const withoutTrim = compileBinaryBuildOptions(
       root,
@@ -360,11 +363,20 @@ describe("AOT, trim, bytecode and size budgets per release target", () => {
         outfile: "/tmp/kunai",
       });
       expect(releaseCompileFlags(opts).aot).toBeUndefined();
-      expect(releaseCompileFlags(opts).trim).toBe(true);
+      expect(releaseCompileFlags(opts).trim).toEqual(trimOptionFor(hostTriple!));
     } finally {
       if (prev === undefined) delete process.env.KUNAI_COMPILE_AOT;
       else process.env.KUNAI_COMPILE_AOT = prev;
     }
+  });
+
+  test("only Linux builds drop the other languages' formatting data", () => {
+    const keepsEnglishOnly = (triple: string) => trimOptionFor(triple) !== true;
+    expect(keepsEnglishOnly("bun-linux-x64-baseline")).toBe(true);
+    expect(keepsEnglishOnly("bun-linux-arm64-musl")).toBe(true);
+    expect(keepsEnglishOnly("bun-linux-arm64-android")).toBe(false);
+    expect(keepsEnglishOnly("bun-darwin-arm64")).toBe(false);
+    expect(keepsEnglishOnly("bun-windows-x64")).toBe(false);
   });
 
   test("trimFor defaults to true and respects explicit and env overrides", () => {

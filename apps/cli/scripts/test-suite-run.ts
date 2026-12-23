@@ -2,10 +2,18 @@
  * Shared `bun test` entry for Turbo suite tasks (`test:unit`, `test:integration`,
  * `test:agent`, `test:future`, `test:file`).
  *
- * Honors `KUNAI_TEST_TIMEOUT_MS` and optional timing files for CI shard balance.
+ * Honors `KUNAI_TEST_TIMEOUT_MS`. The integration suite runs in balanced lanes
+ * unless the arguments narrow it (see `integration-lanes.ts`).
  */
+import { availableParallelism } from "node:os";
 import { join } from "node:path";
 
+import {
+  integrationLaneCount,
+  laneCommands,
+  runIntegrationLanes,
+  shardForLanes,
+} from "./integration-lanes";
 import { timeoutFlagFor } from "./test-suite-timeout";
 
 const cwd = join(import.meta.dir, "..");
@@ -13,35 +21,19 @@ const passthrough = process.argv.slice(2);
 const suite = passthrough[0];
 const extraArgs = passthrough.slice(1);
 
-const TIMINGS_ENV = "KUNAI_TEST_TIMINGS_FILE";
-const TIMINGS_UPDATE_ENV = "KUNAI_TEST_TIMINGS_UPDATE";
-
-function timingsArgs(): string[] {
-  const args: string[] = [];
-  const file = process.env[TIMINGS_ENV];
-  if (file) {
-    args.push(`--timings=${file}`);
-    if (process.env[TIMINGS_UPDATE_ENV] === "1") {
-      args.push("--update-timings");
-    }
-  }
-  return args;
-}
-
 function bunTestArgs(testArgs: string[]): string[] {
   return ["bun", "test", ...testArgs];
 }
 
 const baselineTimeout = timeoutFlagFor();
-const timingFlags = timingsArgs();
 
 let testArgs: string[];
 switch (suite) {
   case "unit":
-    testArgs = ["test/unit", baselineTimeout, "--parallel", ...timingFlags, ...extraArgs];
+    testArgs = ["test/unit", baselineTimeout, "--parallel", ...extraArgs];
     break;
   case "integration":
-    testArgs = ["test/integration", baselineTimeout, ...timingFlags, ...extraArgs];
+    testArgs = ["test/integration", baselineTimeout, ...extraArgs];
     break;
   case "agent":
     testArgs = ["test/agent", baselineTimeout, ...extraArgs];
@@ -64,6 +56,21 @@ switch (suite) {
       `test-suite-run: unknown suite ${JSON.stringify(suite)} (expected unit|integration|agent|future|file)`,
     );
     process.exit(2);
+}
+
+if (suite === "integration") {
+  const shard = shardForLanes(extraArgs);
+  const lanes = integrationLaneCount(availableParallelism());
+  if (shard && lanes > 1) {
+    const timeouts = extraArgs.filter((arg) => arg.startsWith("--timeout="));
+    process.exit(
+      await runIntegrationLanes(
+        bunTestArgs([baselineTimeout, ...timeouts]),
+        laneCommands(shard, lanes),
+        cwd,
+      ),
+    );
+  }
 }
 
 const proc = Bun.spawn(bunTestArgs(testArgs), {

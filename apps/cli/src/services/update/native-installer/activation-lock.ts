@@ -422,6 +422,19 @@ export async function tryAcquireActivationLock(
   );
 }
 
+/**
+ * An uninstall can delete this folder while it is being created. macOS then
+ * reports EEXIST for a folder that is gone; the caller's write finds out which
+ * it is and comes back here if the folder is missing.
+ */
+async function ensureLockDirectory(path: string): Promise<void> {
+  try {
+    await mkdir(dirname(path), { recursive: true });
+  } catch (error) {
+    if (errorCode(error) !== "EEXIST") throw error;
+  }
+}
+
 async function tryAcquireActivationLockFromFilesystem(
   path: string,
   canonical: string,
@@ -453,7 +466,7 @@ async function tryAcquireActivationLockFromFilesystem(
   let holderPid: number | undefined;
   let attempted = false;
 
-  await mkdir(dirname(path), { recursive: true });
+  await ensureLockDirectory(path);
 
   const acquiredResult = (): ActivationLockAcquireResult => ({
     acquired: true,
@@ -529,7 +542,7 @@ async function tryAcquireActivationLockFromFilesystem(
       continue;
     } catch (error) {
       if (errorCode(error) === "ENOENT") {
-        await mkdir(dirname(path), { recursive: true });
+        await ensureLockDirectory(path);
         continue;
       }
       if (!(await isCreationContention(errorCode(error), path, deadlineAt, processStartIdLookup))) {

@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-22T13:34:58Z"
+lastReviewed: "2026-12-22T20:07:30Z"
 ---
 
 # Kunai — Testing Strategy
@@ -361,6 +361,19 @@ per-file `jest.setTimeout` covers only the file it sits in, which is useless
 when the failing test moves. `test-timeout-budget.test.ts` fails if a budget is
 dropped. Step-level `timeout-minutes` in CI stays the real hang detector.
 
+### Integration lanes
+
+`test:integration` runs as up to three `bun test` processes side by side
+(`apps/cli/scripts/integration-lanes.ts`), because most of its files wait on a
+child process. `apps/cli/test/integration-timings.json` holds a duration per
+file so the slow ones land in different lanes, and in different CI shards. Any
+argument that narrows the run, such as a path or `-t`, keeps it in one process.
+Tests that use the checkout's own `dist/` run together in a separate process
+(`SHARED_DIST_FILES`), because two builds at once delete each other's output.
+A new file works without an entry. When a file becomes slow, set its entry to
+its worst time across the CI systems; a local measurement does not show how slow
+`pwsh` is on Windows.
+
 ### Determinism: prefer `simulateTicks` over `countCommits`
 
 For asynchronous process tests, await a fixture-owned process-start promise
@@ -511,7 +524,7 @@ Keep these few and high-signal.
   restart restores that row first, shell returns to Up Next after playback
 
 ```sh
-bun run --cwd apps/cli test:integration -- test/integration/queue-playback-lifecycle.test.ts
+bun run --cwd apps/cli test:file -- test/integration/queue-playback-lifecycle.test.ts
 ```
 
 #### Native installer Docker smoke
@@ -530,13 +543,13 @@ bun run test:installer:docker
 **CI job order** (`.github/workflows/ci.yml`):
 
 1. `changes` — path filter (`cli` vs `installer`)
-2. `checks` — typecheck, lint, test, npm build (always)
+2. `fmt`, `lint`, `typecheck`, `test` — separate jobs, always
 3. `build-binaries` — linux glibc + musl when `cli` or `installer` paths change; uploads artifact
 4. `installer-docker` — only when `installer` paths change; reuses binaries artifact, caches Docker images, runs `run-local.sh --skip-build --skip-image-build`
 
 Local equivalent: `KUNAI_INSTALLER_DOCKER=1 bun run test:installer:docker`
 
-**PowerShell installer dry-run** (`apps/cli/test/integration/install-scripts-pwsh.test.ts`):
+**PowerShell installer dry-run** (`apps/cli/test/integration/install-scripts-pwsh.test.ts`; activation, PATH, and package-manager cases are in `install-scripts-pwsh-lifecycle.test.ts`):
 
 - Spawns `pwsh -File install.ps1 -DryRun` (no downloads, no sandbox directories)
 - Localhost release fixtures cover empty assets and missing `SHA256SUMS` entries
@@ -717,8 +730,8 @@ delay, so nothing races a clock.
 mp4 over `Bun.serve`, remaps a fixture stream URL via `KUNAI_SMOKE_MEDIA_BASE`,
 and proves playback with two independent witnesses — mpv IPC `time-pos`
 advancing AND Kunai's own `history_progress` row. CI runs it on pushes to
-main (the Test job installs mpv/ffmpeg/tmux); elsewhere absence prints a skip
-line. The same Test job runs `bun run test:agent` on PRs — L2 is in-process,
+main (the `agent-real-mpv` job installs mpv/ffmpeg/tmux); elsewhere absence
+prints a skip line. The Test job runs `bun run test:agent` on PRs — L2 is in-process,
 no external tools needed. `onboarding.test.ts` drives a real first
 session over tmux (fresh seed → search field → `/quit`, with `analytics` still
 `unset`) and self-gates on `Bun.which("tmux")`.

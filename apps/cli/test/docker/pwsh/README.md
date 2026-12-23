@@ -1,6 +1,7 @@
 # PowerShell installer harness
 
-Runs `test/integration/install-scripts-pwsh.test.ts` — the `install.ps1` suite —
+Runs `test/integration/install-scripts-pwsh.test.ts` and
+`test/integration/install-scripts-pwsh-lifecycle.test.ts` — the `install.ps1` suite —
 inside a container that has PowerShell, so it does not need a Windows machine.
 
 ```sh

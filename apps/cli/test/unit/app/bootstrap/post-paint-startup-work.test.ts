@@ -1,6 +1,9 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, jest, test } from "bun:test";
 
-import { schedulePostPaintStartupWork } from "@/app/bootstrap/post-paint-startup-work";
+import {
+  firstScreenDrawn,
+  schedulePostPaintStartupWork,
+} from "@/app/bootstrap/post-paint-startup-work";
 import { BackgroundWorkScheduler } from "@/services/background/BackgroundWorkScheduler";
 
 describe("post-paint startup work", () => {
@@ -125,5 +128,62 @@ describe("post-paint startup work", () => {
     expect(maintenanceStarted).toBe(false);
     expect(cleanupStarted).toBe(false);
     expect(result.skipped).toEqual([{ id: "startup.01.storage-maintenance", reason: "aborted" }]);
+  });
+});
+
+describe("first screen", () => {
+  function contentSlot() {
+    let session: { readonly id: number } | null = null;
+    const listeners = new Set<() => void>();
+    return {
+      getRootContentSession: () => session,
+      subscribeRootContentSession: (listener: () => void) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+      mount: () => {
+        session = { id: 1 };
+        for (const listener of listeners) listener();
+      },
+      listeners,
+    };
+  }
+
+  test("waits for content, then for the frame that draws it", async () => {
+    const order: string[] = [];
+    const slot = contentSlot();
+    const firstFrame = Promise.withResolvers<void>();
+    const drawn = firstScreenDrawn(
+      async () => {
+        order.push("frame");
+      },
+      slot,
+      () => {
+        order.push("first-frame");
+        firstFrame.resolve();
+      },
+    ).then(() => order.push("drawn"));
+
+    await firstFrame.promise;
+    expect(order).toEqual(["frame", "first-frame"]);
+    slot.mount();
+    await drawn;
+    expect(order).toEqual(["frame", "first-frame", "frame", "drawn"]);
+    expect(slot.listeners.size).toBe(0);
+  });
+
+  test("a launch that never shows content still gets its housekeeping", async () => {
+    jest.useFakeTimers();
+    try {
+      const slot = contentSlot();
+      const firstFrame = Promise.withResolvers<void>();
+      const drawn = firstScreenDrawn(async () => {}, slot, firstFrame.resolve, 2_000);
+      await firstFrame.promise;
+      jest.advanceTimersByTime(2_000);
+      await drawn;
+      expect(slot.listeners.size).toBe(0);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });
