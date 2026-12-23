@@ -1,26 +1,26 @@
 [
   {
     "question": "Why does provider resolve fail?",
-    "answer": "Search works but playback never starts; resolve spinner stops with a provider error; `/diagnostics` shows failed resolve stages. Open `/diagnostics` and read the **provider attempt timeline**. Note the failure class (timeout, empty inventory, HTTP error, offline/network). Press `⇧F` (`Shift+F`) or `/fallback` to try the next provider in your priority list."
+    "answer": "Search works, but the video never starts, or Kunai says \"No stream found\". Press `Shift+F` to try the next source, or `p` to pick one yourself once Kunai has stopped trying. Open `/diagnostics` and read what each source answered. The table below says what to do for each message. If the same source is always tried first and always fails, run `/reset-provider-health`, then `/clear-cache`."
   },
   {
     "question": "What if the network is offline during playback?",
-    "answer": "Diagnostics shows offline or unreachable network; provider errors mention connectivity; downloads stall. Confirm general connectivity outside Kunai (browser, ping). Open `/diagnostics` and check the **network snapshot**. Do **not** assume every provider is down; Kunai avoids marking providers unhealthy from local network evidence alone."
+    "answer": "Kunai says it cannot reach the network, or every source fails at once. Check that a website opens in your browser. If you have downloads, watch those with `kunai --offline`. When the connection is back, press `r`. You do not need to restart Kunai."
   },
   {
     "question": "Why is my offline library empty or invalid?",
-    "answer": "Completed download missing from library; playback fails for local file; artifact marked invalid; wrong duration or resume position. Open `/library` or `/offline` and check artifact status: **ready**, **missing**, or **invalid**. Use **reveal folder** to confirm the file exists on disk. Run **repair** or **re-download** from the title group; Kunai uses saved download intent when available."
+    "answer": "A download is gone from `/library`, will not play, or shows \"The file is missing\". Open `/library` and select the title. Choose **Download the missing file again** if it is offered. If you moved the file, or its drive is unplugged, put it back where it was. If the length or details look wrong, choose **Fix missing details**. This works best with `ffprobe` installed, which comes with ffmpeg."
   },
   {
     "question": "Why does Kunai say mpv is missing?",
-    "answer": "Setup warns mpv is missing; playback never launches; diagnostics shows player unavailable. Run `kunai --setup` again to refresh capability detection. Launch with `--debug` and confirm mpv appears in startup capabilities. Test a simple file: `mpv /path/to/local/file.mkv` to isolate Kunai from player issues."
+    "answer": "Kunai says it has no video player, or nothing opens when you press play. Install mpv with the command for your system, below. VLC works too. Open a new terminal and run `mpv --version`. If that fails, mpv is not on your PATH. Run `kunai --setup` to see what Kunai can find."
   },
   {
     "question": "Why does a share link or protocol handler fail?",
-    "answer": "`/watch` says clipboard is empty or invalid; `kunai --open` fails to resolve; OS does not offer Kunai for `kunai://` links. Copy a fresh link with `/share` from an active session; links need `cat=` or `q=` query params. For clipboard open, run `/watch` immediately after copying (some terminals clear clipboard on focus change). Trusted terminal launch: `kunai --open \"kunai://play?...\"` works without OS registration."
+    "answer": "`/watch` says there is no link, a link does not open, or your system does not offer Kunai for `kunai://` links. Copy the link again with `/share`, then run `/watch` straight away. Or open it from the terminal, which works on every system: `kunai --open \"kunai://play?...\"`. On Linux and WSL, run `kunai --install-protocol-handler` once, so links open from your browser. Windows and macOS do not have this yet."
   },
   {
     "question": "Why is kunai missing, shadowed, or failing install health?",
-    "answer": "`kunai: command not found`; wrong binary runs; upgrade/uninstall refuses ownership; install fails checksum or 404; unsigned binary blocked or `killed: 9` on Apple Silicon; rollback needed after a bad upgrade. List every `kunai` on PATH (shadowing is the most common failure): Run read-only install health: **Ownership mismatch:** use the owner channel. Binary installs → `kunai upgrade` / `kunai uninstall`. npm → `npm uninstall -g @kitsunekode/kunai` or ownership-aware `kunai uninstall`. Do not delete a package-manager install with a raw `rm` of another channel's launcher."
+    "answer": "`kunai: command not found`, an old version keeps opening, the install stops with an error, or your system blocks the app. Open a new terminal. The installer cannot change one that is already open. Run `kunai doctor`. It finds duplicate installs and PATH problems, and says how to fix them. If an update broke something, run `kunai rollback` to go back to the previous version."
   }
 ]

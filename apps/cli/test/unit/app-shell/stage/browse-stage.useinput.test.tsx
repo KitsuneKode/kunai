@@ -206,7 +206,7 @@ describe("suggestions", () => {
     const control = hiddenTitles();
     using shell = mount({ initialResults: RESULTS, hiddenTitles: control });
     await shell.press(DOWN);
-    expect(shell.frame()).toContain("⌃S save");
+    expect(shell.frame()).toContain("Ctrl+S save");
     await shell.press("\x13");
     expect(shell.calls).toEqual(["save:Dune"]);
     await shell.press(DOWN, "\x18");

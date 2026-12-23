@@ -64,8 +64,8 @@ export function browseStageKeys(stage: BrowseStage, mode: ShellMode): readonly S
       return stage.suggested
         ? [
             enter("play"),
-            { key: "⌃S", label: "save", press: "\x13" },
-            { key: "⌃X", label: "not interested", press: "\x18" },
+            { key: "Ctrl+S", label: "save", press: "\x13" },
+            { key: "Ctrl+X", label: "not interested", press: "\x18" },
             COMMANDS,
             esc("home"),
             { key: "→", label: "details" },

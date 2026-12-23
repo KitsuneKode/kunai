@@ -1,121 +1,31 @@
 ---
 title: Install and update
 searchTitle: "Install, update or remove Kunai on any system"
-description: Install Kunai on Android, Linux, macOS, or Windows via the native binary or npm, then keep it current, with upgrade, rollback, and uninstall behaviour explained.
+description: "Install Kunai on Linux, macOS, Windows or Android with one command. Then update it, go back a version, or remove it."
 ---
 
-Kunai supports **compiled binaries** (default), global package installs, installer scripts, and source checkouts. Packaged binaries embed the Bun runtime, so you do not need Bun installed to run them. The npm channel is a Node launcher that spawns a platform binary (no Bun). `bun install -g` and source checkouts still need Bun.
-
-<KunaiFoxBanner pose="wait" eyebrow="Install" title="One command, then keep it current.">
-  Native binaries are the default. npm is a launcher around the same platform binary.
-</KunaiFoxBanner>
+Most people should use the install command below. It downloads a standalone app, so you do not need Node or Bun.
 
 <ScopeCallout variant="beta" />
 
-## Install paths
+## Install
 
-The v0.3.0 native installers check SHA-256 hashes. Starting with v0.4.0, official binaries and the branded installers for signed releases also verify Ed25519 signatures on the checksum manifests. Each signature names its release version, so an older release cannot be served in place of the one you asked for. A missing or invalid signature stops installation. You can also download the key-pinned `install.sh` or `install.ps1` from the signed release. Source installers without an embedded key print a checksum-only diagnostic. Existing binaries keep their original verification behavior.
-
-Signed shell installs need OpenSSL 3. They use the first OpenSSL 3 they find: on PATH, then Homebrew's `openssl@3`, then Git for Windows. macOS ships LibreSSL as `openssl`, so run `brew install openssl@3` there. The compiled updater verifies signatures internally.
-
-To check a downloaded archive independently, fetch its manifest and verify GitHub's build attestation before checking the hash. For example, on Linux x64:
-
-```sh
-gh release download v0.4.0 -R KitsuneKode/kunai -p kunai-linux-x64.tar.gz -p SHA256SUMS.archives
-gh attestation verify SHA256SUMS.archives -R KitsuneKode/kunai --signer-workflow KitsuneKode/kunai/.github/workflows/release.yml
-sha256sum --ignore-missing -c SHA256SUMS.archives
-```
-
-<Tabs items={["Linux / macOS", "Android (Termux)", "Windows", "Homebrew", "Scoop", "AUR", "Bun global", "npm global", "Source"]}>
+<Tabs items={["Linux / macOS", "Windows", "Android (Termux)", "Homebrew", "Scoop", "AUR", "npm", "Bun", "Source"]}>
 <Tab value="Linux / macOS">
-
-Default: downloads a verified release binary into a versioned store and links `~/.local/bin/kunai`:
 
 ```sh
 curl -fsSL https://kunai.kitsunekode.in/install.sh | bash
 ```
 
-The installer downloads the platform archive (the smaller `.tar.zst` when
-`zstd` is installed, the `.tar.gz` otherwise), verifies it with
-`SHA256SUMS.archives`, accepts exactly one expected regular-file member, and
-verifies the extracted binary again with `SHA256SUMS`. It needs the standard
-`gzip` and `tar` tools; `zstd` is optional and saves about a fifth of the
-download. Releases from before archive publication use the legacy
-raw binary only when the archive or archive-checksum endpoint returns HTTP 404
-or 410; integrity and network failures do not downgrade verification.
+This puts Kunai at `~/.local/bin/kunai`.
 
-Or from an existing Kunai binary:
-
-```sh
-kunai install
-kunai install --force 1.2.3
-```
-
-On-disk layout (binary channel):
-
-```text
-~/.local/share/kunai/versions/X.Y.Z/kunai   # versioned binary
-~/.local/bin/kunai                            # launcher symlink
-~/.config/kunai/install.json                  # channel manifest
-```
-
-Dry run first when you want to inspect actions without creating directories or downloading:
+To see what it would do without changing anything:
 
 ```sh
 curl -fsSL https://kunai.kitsunekode.in/install.sh | bash -s -- --dry-run
 ```
 
-If a release asset is missing or empty, the installer prints recovery options (`--method npm`, `--method bun`, `--method source`, or pin `--version X.Y.Z`).
-
-If `~/.local/bin` is not on your `PATH`, the installer adds it to your shell's startup file,
-between two marker lines, and prints the command that turns it on in the window you are in.
-`--skip-path-update` leaves the file alone.
-
-Supported binary targets: `linux-x64`, `linux-arm64`, `linux-x64-musl`, `linux-arm64-musl`, `darwin-x64`, `darwin-arm64`.
-
-</Tab>
-<Tab value="Android (Termux)">
-
-Android support is an experimental terminal preview for ARM64 and x64 Termux.
-The artifact targets Android 9 / API 28 or newer, but physical-device
-qualification is still pending. It is not a native Android app.
-
-```sh
-pkg update
-pkg install curl termux-am
-curl -fsSL https://kunai.kitsunekode.in/install.sh | bash
-kunai --player vlc
-```
-
-The installer detects Termux before generic Linux and selects
-`android-arm64-bionic` or `android-x64-bionic`. It installs under Termux-owned
-storage, not shared `/sdcard`. Install VLC or mpv-android separately as an
-Android app. Use `--player auto` for the chooser, `--player vlc`, or
-`--player mpv`, or save the choice in Settings → Playback → Player so every
-launch uses it.
-
-Streams that need headers, cookies, or external subtitles play through a
-per-playback loopback gateway: Kunai serves the stream on `127.0.0.1` under an
-unguessable token path and injects the provider's headers upstream, so VLC or
-mpv-android sees a plain localhost URL. HLS playlists are rewritten through it,
-and DASH BaseURLs, segment lists, and standard segment templates use the same
-guarded connection, including redirects and range requests.
-External subtitles ride the gateway and arrive as `subtitles_location` (VLC) or
-`subs` (mpv-android) extras, and deferred locators materialize into a served
-manifest. Choose VLC or mpv-android (Settings → Playback → Player, or
-`--player`) for external subtitles; the Android chooser cannot pass them, and
-Kunai says so instead of playing without them.
-Idle shutdown waits for an active stream to finish. Shell exit stops the gateway.
-Blocked playlist URLs stay on a local refusal route, and every route requires
-the session token.
-
-Still refused, with an explanation instead of a broken launch: yt-dlp-only
-streams, local files, and non-HTTP schemes. DRM, malformed DASH, alternative
-BaseURLs, unknown segment variables, and external DASH resources are not
-supported; the gateway returns a short refusal instead of forwarding them.
-Headered, subtitled, and deferred streams are covered by unit and contract tests
-but still need a physical-device
-pass before they graduate from preview. iOS is not supported.
+On Alpine, install [two libraries](#alpine) first.
 
 </Tab>
 <Tab value="Windows">
@@ -124,107 +34,80 @@ pass before they graduate from preview. iOS is not supported.
 irm https://kunai.kitsunekode.in/install.ps1 | iex
 ```
 
-PowerShell downloads the platform `.zip`, verifies the archive and its single
-`kunai.exe` member independently, and extracts through bounded .NET streams; no
-separate zip utility is required. The same HTTP 404/410-only legacy fallback
-rule applies. On a terminal the download shows one updating progress line
-(size, rate, bar); a pipe or CI log stays on the single quiet line.
+This puts Kunai at `%LOCALAPPDATA%\kunai\bin\kunai.exe`, and adds yt-dlp and a helper for anime search. Open a new terminal afterwards if `kunai` is not found.
 
-Installs to `%LOCALAPPDATA%\kunai\bin\kunai.exe`, prepends that directory to your **User** PATH so the native binary wins over an older npm/Bun shim, and records the install channel in `%APPDATA%\kunai\install.json`. After the binary is in place it also drops portable `yt-dlp` and (on x64) curl-impersonate into `%LOCALAPPDATA%\kunai\deps\`; see [Optional dependencies](#optional-dependencies). `mpv` remains a package-manager prompt.
+If another `kunai` comes first on your PATH, from npm or Scoop for example, the installer lists it with the command that removes it. It never removes it for you.
 
-Windows stores both data and cache in `%LOCALAPPDATA%\kunai`. The installer
-cleans up its own staging files, and `kunai uninstall` preserves history,
-cache, and downloaded videos in that shared directory.
+</Tab>
+<Tab value="Android (Termux)">
 
-Open a new terminal after installation if `kunai` is not visible yet. The
-installer checks which `kunai` your PATH finds first. If it is another one (npm,
-Bun, pnpm, Yarn, Scoop, Chocolatey, or WinGet), it lists each competing path
-and the command that removes it, and does not delete those installs itself.
+Android is experimental. Install VLC or mpv as an Android app, then run this in Termux:
 
-Supported binary targets: `windows-x64`, `windows-arm64`.
+```sh
+pkg update
+pkg install curl termux-am
+curl -fsSL https://kunai.kitsunekode.in/install.sh | bash
+kunai --player vlc
+```
+
+[What works on Android, and what does not](/docs/users/android).
 
 </Tab>
 <Tab value="Homebrew">
-
-For macOS and Linuxbrew users, from the Kunai repository:
 
 ```sh
 brew tap kitsunekode/kunai https://github.com/KitsuneKode/kunai
 brew install kitsunekode/kunai/kunai
 ```
 
-The formula fetches the same checksum-pinned release archives as the installer
-and installs the binary as `kunai`. The player is your own install: `brew install
-mpv` (recommended), or VLC. Kunai needs one of them for playback, but the
-formula does not force either as a dependency. Use `brew upgrade kunai` and `brew uninstall kunai` for this install,
-including v0.3.0. Starting with v0.4.0, Kunai detects the Cellar path and
-displays those commands.
+Update with `brew upgrade kunai` and remove with `brew uninstall kunai`.
 
 </Tab>
 <Tab value="Scoop">
-
-For Windows users, from the Kunai repository:
 
 ```powershell
 scoop bucket add kunai https://github.com/KitsuneKode/kunai
 scoop install kunai/kunai
 ```
 
-The manifest fetches the same `kunai-windows-*.zip` release archives and shims
-the exe as `kunai`. Scoop suggests `extras/mpv` for playback. Use `scoop update kunai` and
-`scoop uninstall kunai` for this install, including v0.3.0. Starting with
-v0.4.0, Kunai detects the Scoop install and displays those commands.
+Update with `scoop update kunai` and remove with `scoop uninstall kunai`.
 
 </Tab>
 <Tab value="AUR">
 
-For Arch Linux, the `kunai-bin` package (binary `-bin` package, built from the
-published release archives) is available as a PKGBUILD starting with v0.4.0:
+Each release comes with a `PKGBUILD` for the `kunai-bin` package:
 
 ```sh
 mkdir kunai-bin && cd kunai-bin
-gh release download v0.4.0 -R KitsuneKode/kunai -p PKGBUILD
+gh release download -R KitsuneKode/kunai -p PKGBUILD
 less PKGBUILD
 makepkg -si
 ```
 
-A desktop player (`mpv` or VLC) is required for playback; `yt-dlp`, `ffmpeg`, and `curl` are optional
-dependencies for extra sources and downloads. `kunai upgrade` detects
-`/usr/bin/kunai` and prints your package-manager update path (`yay -Syu
-kunai-bin` or your AUR helper); `kunai uninstall` prints `sudo pacman -R
-kunai-bin`.
+Remove it with `sudo pacman -R kunai-bin`.
 
 </Tab>
-<Tab value="Bun global">
+<Tab value="npm">
 
-```sh
-bun install -g @kitsunekode/kunai
-kunai --setup
-```
-
-</Tab>
-<Tab value="npm global">
-
-Requires Node on your `PATH` (the published bin is a Node launcher that spawns a platform binary, so you do not need Bun for npm):
+You need Node, but do not need Bun:
 
 ```sh
 npm install -g @kitsunekode/kunai
-kunai --setup
 ```
 
-Diagnose PATH shadows with `kunai doctor`. `kunai upgrade` / `kunai uninstall` follow install ownership when a manifest exists.
+If npm says it has no permission, run `npm config set prefix ~/.local` and try again.
 
-If your global npm prefix is system-owned on Linux or macOS, run
-`npm config set prefix ~/.local` and retry the install, or use the native
-binary installer. The installer scripts check the selected manager's launcher
-directory and help put it on PATH.
+</Tab>
+<Tab value="Bun">
+
+```sh
+bun install -g @kitsunekode/kunai
+```
 
 </Tab>
 <Tab value="Source">
 
-Contributor-oriented, and not the preferred end-user path. Needs Node.js on
-PATH (the linked launcher is plain Node ESM) and builds the checkout's own
-binary the first time:
+For working on Kunai itself. You need Node and Bun:
 
 ```sh
 git clone https://github.com/KitsuneKode/kunai.git
@@ -237,12 +120,52 @@ kunai
 </Tab>
 </Tabs>
 
+You also need a player: [mpv](/docs/users/mpv-setup) or VLC. If you have neither, the installer shows the command that installs mpv and offers to run it.
+
+## Update, go back or remove
+
+| Command                       | What it does                                                          |
+| ----------------------------- | --------------------------------------------------------------------- |
+| `kunai upgrade`               | Gets the newest version.                                              |
+| `kunai upgrade --check`       | Says whether there is a newer version, and changes nothing.           |
+| `kunai rollback`              | Goes back to the previous version on your computer.                   |
+| `kunai rollback --list`       | Lists the versions you can go back to.                                |
+| `kunai rollback --to X.Y.Z`   | Goes back to that version.                                            |
+| `kunai install --force X.Y.Z` | Downloads and installs that version.                                  |
+| `kunai doctor`                | Finds duplicate installs and PATH problems, and says how to fix them. |
+| `kunai uninstall`             | Removes Kunai. Your history, settings and downloads stay.             |
+| `kunai uninstall --purge`     | Removes Kunai with your history, settings and downloads.              |
+
+If you used Homebrew, Scoop or the AUR, `kunai upgrade` and `kunai uninstall` show the command to run in that package manager.
+
+<Callout type="warning" title="--purge deletes your downloaded videos">
+  It deletes the default download folder. Kunai shows you the folder and asks first, but a script
+  that passes `--purge` is not asked. If you chose your own download folder, it is kept.
+</Callout>
+
+<a id="lifecycle-cli-only"></a>
+
+### Automatic updates
+
+Kunai looks for a new version when it starts, without slowing the start. If you used the install command, it downloads the new version and uses it the next time you open Kunai. With npm, Bun or a package manager, it only tells you.
+
+To change this, open `/settings` and turn off **Auto-install updates** or **Update checks**. `/update` checks right away, and shows the update command for the way you installed Kunai.
+
+<a id="unsigned-binaries-beta"></a>
+
+## Warnings from Windows and macOS
+
+Kunai does not have a paid signing certificate from Microsoft or Apple yet, so your computer may warn you the first time.
+
+- **Windows says it protected your PC.** Run `Unblock-File "$env:LOCALAPPDATA\kunai\bin\kunai.exe"`, or right-click the file, choose Properties and tick Unblock. The installer normally does this for you.
+- **A Mac with Apple silicon says `killed: 9`.** Run `codesign --force --sign - ~/.local/bin/kunai`. The installer normally does this too, so you mostly need it after a manual download.
+- **A Mac refuses to open a file you downloaded in the browser.** Run `xattr -dr com.apple.quarantine ~/.local/bin/kunai`.
+
+Linux shows no warning. On every system, the installer [checks the download](#how-downloads-are-checked) before it installs anything.
+
 ## PATH
 
-The installer puts `kunai` on your PATH for you. A script cannot change the
-shell that launched it, so it writes your shell startup file instead, the same
-thing rustup, bun, and Homebrew do, and prints one `source` line if you want
-the current terminal to pick it up without reopening.
+PATH is the list of folders your terminal searches for commands. The installer adds Kunai's folder for you, but it cannot change a terminal that is already open. Open a new one, or run the `source` line the installer printed.
 
 | Shell         | File written                                                                                      |
 | ------------- | ------------------------------------------------------------------------------------------------- |
@@ -252,27 +175,13 @@ the current terminal to pick it up without reopening.
 | anything else | `~/.profile`                                                                                      |
 | Windows       | the persistent **User** `Path` environment variable                                               |
 
-bash gets two files because `~/.bashrc` is read by interactive non-login shells
-and a login shell reads only the login file; writing exactly one of the login
-files keeps the line from being applied twice.
+In a shell file, Kunai's lines sit between `# >>> kunai installer >>>` and `# <<< kunai installer <<<`, and running the installer again does not add them twice.
 
-The installer writes one delimited block per added directory. Re-running the
-same install does not duplicate its block:
+If you manage PATH yourself, pass `--skip-path-update`. The installer then prints the folder to add and leaves your files alone.
 
-```sh
-# >>> kunai installer >>>
-# <<< kunai installer <<<
-```
+## Installer options
 
-**To opt out** (managed environments, images, or a dotfile setup that owns
-PATH itself): use `--skip-path-update`. The installer then prints the directory
-to add and changes nothing.
-
-## Installer flags
-
-`install.sh` uses POSIX flags; `install.ps1` takes the same switches in
-PowerShell form. Either can be set by environment variable instead, which is
-what a Dockerfile or CI step usually wants.
+Add these to the command, or set the variable in a Dockerfile or CI job.
 
 | `install.sh`         | `install.ps1`     | Environment                | Effect                                                                                                                             |
 | -------------------- | ----------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
@@ -283,273 +192,120 @@ what a Dockerfile or CI step usually wants.
 | `--skip-deps`        | `-SkipDeps`       | `KUNAI_SKIP_DEPS=1`        | Skip optional dependencies (`mpv` via your package manager; on Windows also the portable `yt-dlp` and `curl-impersonate` helpers). |
 | `--skip-path-update` | `-SkipPathUpdate` | `KUNAI_SKIP_PATH_UPDATE=1` | Leave PATH alone; see [PATH](#path).                                                                                               |
 
-Both installers refuse to run **as root / elevated** by default: a `sudo` or
-Administrator install lands Kunai in the wrong profile and the user never gets
-`kunai` on PATH. Run as the account that will use Kunai, or opt in with
-`KUNAI_INSTALL_ALLOW_ROOT=1` (`install.sh`) / `KUNAI_INSTALL_ALLOW_ELEVATED=1`
-(`install.ps1`) for a container or system install.
+With `install.sh`, options go after `bash -s --`, as in `| bash -s -- --version X.Y.Z`.
 
-Without a terminal (`curl … | bash` in CI, a container, or a sandbox), optional
-prompts are **skipped, not accepted**, and the installer says which step it
-skipped. Before 0.3.0 a missing terminal defaulted to yes and could run
-`sudo apt-get`/`pacman`/`dnf install` unattended.
+Do not run the installer with `sudo` or as Administrator. It would install Kunai for the wrong user, so it stops. If you mean to, for a container, set `KUNAI_INSTALL_ALLOW_ROOT=1` for `install.sh` or `KUNAI_INSTALL_ALLOW_ELEVATED=1` for `install.ps1`.
 
-### What the installer tells you to run
-
-The installer ends with the commands that matter:
-
-```
-Done. Type kunai to start.
-
-  kunai -q -S "Dune"     find a film and play it
-  kunai upgrade          get the newest version
-  kunai uninstall        remove it
-
-Open Kunai now? [Y/n]
-```
-
-Press `Enter` to open it there and then. The first time, a bare `kunai` plays a short
-[opening](/docs/users/getting-started#the-first-run) and asks what you watch.
-`kunai -q -S "Dune"` skips that and plays the top result. The question is not asked with
-`--yes`, in CI, or when the output goes to a file.
+If a release has no file for your system, the installer lists the other ways to install.
 
 ### Optional dependencies
 
-Kunai needs `mpv` or VLC to play anything on desktop, and `yt-dlp` for YouTube. **Package-manager
-installs are never run unless you confirm on a real terminal.** The installer
-checks whether they are already present, and if they are not it prints the exact
-command for your package manager.
+Kunai needs mpv or VLC to play anything, and `yt-dlp` for YouTube and downloads. If something is missing, the installer shows the exact command for your package manager and asks before running it:
 
-With VLC present and no `mpv`, the installer says that Kunai will play in VLC
-and that `mpv` is optional. It still shows the command, in case you want `mpv`
-too.
+- Pressing Enter means no.
+- `--yes` does not count as a yes here. It covers Kunai, not system packages.
+- In a script or CI job, the installer prints the command and does not run it.
+- If you say yes, your package manager still asks you to confirm.
 
-On a TTY it offers to run that command:
+It knows `pacman`, `apt`, `dnf`, `zypper` and `apk` on Linux, `brew` and `port` on macOS, and `winget`, `scoop` and `choco` on Windows. For anything else, follow [mpv's install guide](https://mpv.io/installation/).
 
-```
-! No video player found; Kunai needs mpv or VLC to play anything.
+On **Windows**, two tools need no package manager. The installer downloads them into `%LOCALAPPDATA%\kunai\deps`, checks them, and repairs them if a later install finds them damaged:
 
-  This will run:
-    sudo pacman -S --needed mpv yt-dlp
+- `yt-dlp`, for YouTube and downloads.
+- `curl-impersonate`, which anime search uses on sites behind Cloudflare. There is no version for Windows on ARM.
 
-Run it now? [y/N]
-```
+The installer also offers a newer `curl`, which some sources need. `--skip-deps` skips all of this.
 
-Without a terminal (`curl … | bash`, `--yes`, `--dry-run`) it does not claim it
-will run anything. It prints the same command as something you should run:
-
-```
-Run this to install them:
-    sudo pacman -S --needed mpv yt-dlp
-```
-
-Three rules hold for every package-manager prompt:
-
-- **The command is always shown**, with a verb that matches the next step, and
-  printed again if you decline, so nothing is hidden either way.
-- **The prompt defaults to no.** Pressing Enter never escalates.
-- **`--yes` does not answer this one.** It is consent to install Kunai, not
-  consent to become root or to accept a third party's licence agreements. A run
-  with no terminal prints the command instead of running it.
-
-Saying yes runs the command as shown, without `--noconfirm`, `-y`, or
-`--accept-package-agreements`, so your package manager still confirms too.
-
-On **Windows**, the native installer also drops **portable** `yt-dlp` and, on
-x64, curl-impersonate into Kunai's own data directory
-(`%LOCALAPPDATA%\kunai\deps\`) and puts those folders on your User PATH. These
-are GitHub release binaries, verified by checksum (not winget packages), so a
-one-line `irm … | iex` actually leaves YouTube and anime search working:
-
-Kunai records the verified digests beside helpers it manages. A later install
-rechecks those bytes and repairs missing, partial, or modified helper files
-instead of trusting a matching filename.
-
-- `yt-dlp`: YouTube playback and downloads. The winget query `yt-dlp` matches
-  both `yt-dlp.yt-dlp` and a Microsoft Store listing, so the installer never
-  runs that command; it fetches `yt-dlp.exe` (or `yt-dlp_arm64.exe`) instead.
-  The copy-pasteable fallback is `winget install --id yt-dlp.yt-dlp -e`.
-- `curl-impersonate`: Cloudflare TLS bypass for anime search (x64). There is
-  no winget/scoop/choco package; the installer uses the same Windows archive CI
-  pins. Windows ARM64 has no upstream build, so that host is pointed at the
-  [releases page](https://github.com/lexiforest/curl-impersonate/releases).
-  Kunai looks in `%LOCALAPPDATA%\kunai\deps\curl-impersonate` even when that
-  folder is not on PATH, so extracting a release there by hand works too, with
-  no PATH edit and no new terminal.
-
-The Windows `curl` prompt is still offered alongside these. curl-impersonate
-clears Cloudflare for anime search; it does not give you an HTTP/2 `curl.exe`,
-which is a different binary that other playback paths spawn by name. The
-installer says so rather than skipping the prompt.
-
-`--skip-deps` skips the portable helpers and the package-manager prompt,
-including Windows `curl`.
-
-Recognised managers for `mpv` (and for `yt-dlp` on Linux/macOS): `pacman`,
-`apt`, `dnf`, `zypper`, `apk` on Linux; `brew` and `port` on macOS; `winget`,
-`scoop` and `choco` on Windows. Anything else gets a link to
-[mpv's install guide](https://mpv.io/installation/).
-
-## Unsigned binaries (beta)
-
-Release binaries are **not code-signed or notarized** today. That is intentional for beta:
-
-- **Windows:** SmartScreen may warn on first run. After download, `install.ps1` runs `Unblock-File` on the staged binary. You can also run `Unblock-File` manually on `kunai.exe`, or right-click → Properties → Unblock.
-- **macOS (Apple Silicon):** release binaries are cross-compiled on Linux, so they arrive **unsigned**, and arm64 macOS refuses to execute an unsigned Mach-O outright. The shell reports only `killed: 9`: no Gatekeeper dialog, and `xattr` does not help, because quarantine is not what failed. `install.sh` now ad-hoc signs the binary on your Mac (`codesign --force --sign -`); if `codesign` is unavailable it prints the exact command to run.
-- **macOS (Intel, or downloads outside the installer):** Gatekeeper quarantine can still block a manually downloaded binary. Clear it with `xattr -dr com.apple.quarantine ~/.local/bin/kunai` (or your install path).
-- **Linux:** No signing step. Archives are covered by `SHA256SUMS.archives`; the extracted executable is independently covered by `SHA256SUMS`.
-
-Production code signing and notarization are a post-beta goal, not a beta blocker.
-
-## Lifecycle (CLI only)
-
-After install, all lifecycle commands run through the binary. **`kunai upgrade` is the primary update path** for every channel:
-
-```text
-kunai install              # binary install/reinstall (default)
-kunai upgrade              # primary channel-aware self-update
-kunai upgrade --check      # report only (+ install diagnostics)
-kunai rollback             # previous verified local version
-kunai rollback --list      # list local verified candidates
-kunai rollback --to <ver>  # explicit verified version
-kunai doctor               # PATH / ownership health
-kunai doctor --json        # same report as JSON
-kunai uninstall            # ownership-aware removal
-kunai uninstall --purge    # also delete config, data, cache, and default downloads
-```
-
-**`--purge` deletes downloaded videos in the default download directory.**
-Kunai shows the directory before deleting and asks for confirmation in an
-interactive terminal. Scripts that pass `--purge` authorize deletion.
-The default directory is
-Linux `~/.local/share/kunai/downloads` (or `$XDG_DATA_HOME/kunai/downloads`),
-macOS `~/Library/Application Support/kunai/downloads`, and Windows
-`%LOCALAPPDATA%\kunai\downloads`. Custom/external download directories outside
-Kunai's config, data, and cache directories are preserved.
-
-Install scripts (`install.sh`, `install.ps1`) only install. They do not upgrade or uninstall; lifecycle logic stays inside the binary.
-
-## Custom profile root
-
-`KUNAI_CONFIG_DIR` selects a dedicated Kunai **profile root** for the CLI and both installer scripts. Kunai builds the whole layout underneath it:
-
-```text
-<root>/config/config.json          # config + install.json manifest
-<root>/config/mpv/kunai-bridge.lua # mpv bridge script
-<root>/data/kunai-data.sqlite      # watch history and metadata
-<root>/cache/kunai-cache.sqlite    # stream cache
-<root>/tmp                         # scratch
-<root>/bin                         # installer launcher (install.sh/install.ps1)
-```
-
-Rules that apply:
-
-- **The value must be absolute.** An empty or relative value, including a Windows drive-root-relative path such as `\kunai`, is a startup error, not a fallback to defaults; both the CLI and the installer scripts abort.
-- **The root must be a dedicated directory.** It cannot be the filesystem root, your home directory, an ancestor of home, or overlap any platform-default Kunai directory (including through symlinks). On Windows, 8.3 short names do not bypass those checks. On Android/Termux the variable is ignored; the app-owned HOME layout is used instead.
-- **Ownership is marked.** The first real write creates `<root>/.kunai-profile` (`kunai-profile-v1`). An empty or missing directory is claimed; a _nonempty_ directory without that marker is never adopted; the CLI and both installers refuse rather than risk touching something else's files. The CLI and both installers exit with status 2 when they refuse a profile.
-- **Credentials stay inside the profile.** Under a profile root Kunai always uses file-based credential storage; the account-wide OS vaults (Keychain, libsecret, Windows PasswordVault) are never reachable, even with `KUNAI_CREDENTIAL_BACKEND` set.
-- **Unset it to go back.** Removing the variable returns Kunai to the platform-default layout. Kunai does not copy or migrate data between profiles.
-- Uninstall's profile purge removes the `config`, `data`, `cache` and `tmp` directories and the managed launcher. It never removes the profile root, the `.kunai-profile` marker, or unrelated files beside them.
-- Debug logs still go to `./logs.txt` with `--debug`. A custom download directory can live outside the profile root.
-
-Under `KUNAI_CONFIG_DIR` the installers accept `KUNAI_DATA_DIR`, `KUNAI_CACHE_DIR`, and `KUNAI_BIN_DIR` only when they name exactly `<root>/data`, `<root>/cache`, and `<root>/bin`; leave them unset so the installers and the CLI agree on the layout.
-
-The launcher in `<root>/bin` is a small wrapper (`kunai` on Linux/macOS, `kunai.cmd` on Windows) that binds the profile from its own directory and runs the active versioned payload (on Windows the `kunai.exe` binary lives only inside `<root>/data/versions/<version>/`). Profile installs never persist PATH; the installers print a session-local PATH command and a direct wrapper invocation instead. Subsequent calls need no environment variable, for example `<root>/bin/kunai upgrade` or `<root>/bin/kunai uninstall`. Under a profile the installers also refuse the account-wide methods; only the binary method is supported. On Windows, the versioned executable validates the profile from its real on-disk location; an explicit `KUNAI_CONFIG_DIR` still takes precedence. Windows profile installs require Kunai 0.4.0 or later.
-
-That Windows path shape is evidence-based rather than assumed to be a profile. A valid `.kunai-profile` marker proves a dedicated profile. Without one, the default `%APPDATA%\kunai\install.json` can prove an ordinary binary install, including a custom install root whose data directory happens to end in `data`. Missing or contradictory evidence is ambiguous, so Kunai refuses startup and asks you either to set `KUNAI_CONFIG_DIR` deliberately or reinstall rather than risk adopting the wrong root. A bare `kunai --version` (no other arguments), which only prints the version, is exempt from inference so a fresh installer can verify the payload before writing `install.json`.
-
-If you exported `KUNAI_CONFIG_DIR` before but want to keep using your existing runtime profile, unset it. The platform-default layout is unchanged. To move the installation itself into the new layout, reinstall with `kunai install` or the installer script rather than copying the old `install.json`, which records absolute paths.
-
-`kunai --version` prints `kunai <version> (<channel>)`. `install.json` is
-authoritative when present; otherwise Kunai detects the channel from the
-checkout, launcher, or executable path (`source`, `binary`, `npm-global`,
-`bun-global`, `homebrew`, `scoop`, `system-package`, or `dev` when it cannot
-tell).
-
-## Update checks
-
-Kunai runs a **cached, non-blocking** background update check at startup.
-Release-metadata requests stop after 15 seconds, so an unavailable GitHub or npm
-endpoint cannot leave startup checks or `kunai upgrade` waiting indefinitely.
-
-- **Binary installs:** when `autoApplyBinaryUpdates` is enabled (default), Kunai downloads and stages the new version under `versions/` automatically. Restart Kunai to run the new binary. Toggle this from `/update`.
-- **npm/bun/source:** notify-only; run `kunai upgrade` or your package manager manually.
-- **Homebrew/Scoop/AUR (v0.4.0 onward):** `kunai upgrade` leaves package-manager-owned files with their manager; it prints your package manager's update command.
-- **Turning it off:** set `updateChecksEnabled` to `false` in `config.json` (default `true`) and Kunai stops checking entirely: no background request, and no update notice.
-
-Manual check from the shell:
-
-```text
-/update
-```
-
-The update panel shows install-method-aware guidance:
-
-| Install method   | Typical update path                                           |
-| ---------------- | ------------------------------------------------------------- |
-| Binary (default) | `kunai upgrade` or background auto-apply (restart to pick up) |
-| Source checkout  | Pull the repository, refresh dependencies/build as needed     |
-| Bun global       | `bun update --global @kitsunekode/kunai` or `kunai upgrade`   |
-| npm global       | `npm install -g @kitsunekode/kunai` or `kunai upgrade`        |
-| Homebrew         | `brew upgrade kunai`                                          |
-| Scoop            | `scoop update kunai`                                          |
-| AUR (system pkg) | `yay -Syu kunai-bin` (or your AUR helper)                     |
-
-You can snooze automatic checks for seven days or disable them from the update panel. Manual `/update` always remains available.
-
-## Platform support matrix
+## Supported systems
 
 <PlatformSupportTable />
 
-| Environment               | Status                                                                    |
-| ------------------------- | ------------------------------------------------------------------------- |
-| WSL                       | Linux binary + Linux player/PATH/data, not Windows-native                 |
-| FreeBSD / other BSD       | **Unsupported** binary; npm/bun/source only                               |
-| iOS / iPadOS              | **Unsupported**; terminal runtime and VLC handoff remain unproven         |
-| Code signing/notarization | Not in beta scope; see [Unsigned binaries](#unsigned-binaries-beta) above |
+| Also asked about    | Answer                                                |
+| ------------------- | ----------------------------------------------------- |
+| WSL                 | Works. It uses the Linux version with a Linux player. |
+| FreeBSD, other BSDs | No ready-made version. Try npm, Bun or source.        |
+| iPhone and iPad     | [Not supported](/docs/users/android#iphone).          |
 
-### Alpine / musl quick start
+### Alpine
+
+Kunai needs `libstdc++` and `libgcc` on Alpine:
 
 ```sh
-apk add libstdc++ libgcc mpv yt-dlp ffmpeg
+sudo apk add libstdc++ libgcc mpv yt-dlp ffmpeg
 curl -fsSL https://kunai.kitsunekode.in/install.sh | bash
-kunai --version
-kunai --setup
 ```
 
-The native binary needs `libstdc++` and `libgcc` even if you use another player.
-If the installer reports a loader error, run `sudo apk add libstdc++ libgcc`
-on Alpine and rerun the installer as your regular user.
+### Windows or WSL
 
-### Windows-native vs WSL
+They are two separate installs. Each needs its own player, and has its own settings and history.
 
-| Concern          | Windows-native                               | WSL                                       |
-| ---------------- | -------------------------------------------- | ----------------------------------------- |
-| Installer        | `install.ps1`                                | Linux `install.sh` inside the distro      |
-| Binary           | `kunai.exe` under `%LOCALAPPDATA%\kunai\bin` | `~/.local/bin/kunai` (Linux)              |
-| Player           | Windows `mpv.exe` on User PATH               | Linux `mpv` on WSL PATH                   |
-| Config / data    | `%APPDATA%\kunai`, `%LOCALAPPDATA%\kunai`    | `~/.config/kunai`, `~/.local/share/kunai` |
-| Protocol handler | Not registered; use `kunai --open`           | Linux-only registration available         |
+|                    | Windows                                   | WSL                                       |
+| ------------------ | ----------------------------------------- | ----------------------------------------- |
+| Install with       | `install.ps1` in PowerShell               | `install.sh` inside WSL                   |
+| Kunai is at        | `%LOCALAPPDATA%\kunai\bin`                | `~/.local/bin/kunai`                      |
+| Player             | mpv for Windows                           | mpv for Linux, installed in WSL           |
+| Settings, history  | `%APPDATA%\kunai`, `%LOCALAPPDATA%\kunai` | `~/.config/kunai`, `~/.local/share/kunai` |
+| Open a shared link | `kunai --open "<link>"`                   | Same, or register `kunai://` links        |
 
-Do not point a Windows-native Kunai at WSL `mpv`, or a WSL Kunai at Windows PATH entries.
+## Where Kunai keeps its files
 
-When install, PATH, ownership, checksum, or rollback fails, see [Installer troubleshooting](/docs/users/troubleshooting#installer-and-path-issues). Isolated Docker installer smokes are contributor-only; see [Contribute](/docs/developer/contribute).
+With the install command on Linux:
 
-Override the download mirror for air-gapped or future CDN hosting:
+```text
+~/.local/bin/kunai                           # the command
+~/.local/share/kunai/versions/X.Y.Z/kunai    # each installed version
+~/.config/kunai/install.json                 # how Kunai was installed
+```
+
+Downloads go to `~/.local/share/kunai/downloads` on Linux, `~/Library/Application Support/kunai/downloads` on macOS and `%LOCALAPPDATA%\kunai\downloads` on Windows.
+
+`kunai --version` prints the version and how it was installed, such as `binary`, `npm-global` or `homebrew`.
+
+### Custom profile root
+
+To keep a separate copy of Kunai with its own settings and history, set `KUNAI_CONFIG_DIR` to a folder of its own. The installer, the app and `kunai uninstall` all follow it.
+
+```text
+<root>/config/config.json          # settings and install.json
+<root>/data/kunai-data.sqlite      # watch history
+<root>/cache/kunai-cache.sqlite    # saved streams
+<root>/tmp                         # temporary files
+<root>/bin                         # the command to run
+```
+
+After installing, run `<root>/bin/kunai`. It finds its own folder, so you do not need the variable again. Nothing is added to PATH.
+
+- **Use a full path.** Kunai refuses to start with an empty or relative one.
+- **Use a new or empty folder.** Kunai marks it with a `.kunai-profile` file. It refuses a folder that already has other files in it, your home folder, and Kunai's normal folders.
+- **Only the standalone app works here**, not npm or Bun. Windows needs Kunai 0.4.0 or later.
+- **Sign-ins are saved in a file** inside the folder, not in your system's keychain.
+- **Nothing is copied over.** Unset the variable to go back to your usual settings and history.
+- **Android ignores it.**
+
+`kunai uninstall --purge` removes `config`, `data`, `cache`, `tmp` and the command, and leaves the folder itself. If you set `KUNAI_DATA_DIR`, `KUNAI_CACHE_DIR` or `KUNAI_BIN_DIR` for the installer, they have to match the folders above, so it is easier to leave them unset.
+
+If Kunai on Windows cannot tell which folder it belongs to, it stops and asks you to set `KUNAI_CONFIG_DIR` or reinstall. It checks for the profile marker instead of guessing from folder names.
+
+## How downloads are checked
+
+The installer and `kunai upgrade` check every download twice, once as the archive and again as the program inside it. If a check fails, nothing is installed.
+
+From 0.4.0, the list of checksums is also signed with a key built into Kunai. The signature names the version, so nobody can hand you an older release in its place. You need nothing extra for this. The installers use OpenSSL 3 if you have it. Without it, `install.sh` uses Perl, which macOS and most Linux systems include, and `install.ps1` uses .NET, which is part of Windows.
+
+To check a download yourself, for example on Linux x64:
 
 ```sh
-KUNAI_DL_BASE=https://github.com/KitsuneKode/kunai/releases ./install.sh
+gh release download v0.4.0 -R KitsuneKode/kunai -p kunai-linux-x64.tar.gz -p SHA256SUMS.archives
+gh attestation verify SHA256SUMS.archives -R KitsuneKode/kunai --signer-workflow KitsuneKode/kunai/.github/workflows/release.yml
+sha256sum --ignore-missing -c SHA256SUMS.archives
 ```
 
-## Release notes and support
+`SHA256SUMS.archives` covers the archives, and `SHA256SUMS` covers the programs inside them.
 
-Published versions live on [GitHub Releases](https://github.com/KitsuneKode/kunai/releases). After updating, run `/update` inside Kunai to confirm the active version and install method.
+To download from your own mirror:
 
-For support after an update:
+```sh
+KUNAI_DL_BASE=https://example.com/kunai/releases ./install.sh
+```
 
-1. Run `/report-issue` from Kunai for a guided bundle path.
-2. For verbose traces, launch with `--debug-session`, reproduce, then `/export-diagnostics`.
-
-Contributor release steps: [Docs maintenance](/docs/developer/docs-maintenance).
-
-More flag detail: [CLI Reference](/docs/users/cli-reference).
+If something goes wrong, see [installer problems](/docs/users/troubleshooting#installer-and-path-issues). What changed in each version is on the [releases page](https://github.com/KitsuneKode/kunai/releases).

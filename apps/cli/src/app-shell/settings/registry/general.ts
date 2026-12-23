@@ -73,7 +73,7 @@ export function generalSettingsRows(ctx: SettingsRegistryContext): SettingRowDef
       effectTiming: "immediate",
       configKeys: ["sounds"],
       label: "Sounds",
-      detail: "The opening, Kanna's purr and a finished download",
+      detail: "The intro, Kanna's purr and a finished download",
       read: (config) => config.sounds,
       write: (config, value) => ({ ...config, sounds: value }),
     },

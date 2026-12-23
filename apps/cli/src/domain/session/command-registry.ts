@@ -555,8 +555,8 @@ export const COMMANDS: readonly AppCommand[] = [
   },
   {
     id: "welcome",
-    label: "Play the Opening",
-    aliases: ["welcome", "opening", "onboarding"],
+    label: "Watch the Intro",
+    aliases: ["welcome", "intro", "opening", "onboarding"],
     description: "Watch it again, and pick your colours",
   },
   {

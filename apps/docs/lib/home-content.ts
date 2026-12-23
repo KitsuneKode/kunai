@@ -32,13 +32,13 @@ export const homeHero = {
  * answer turns to, and the title the drawn terminal then searches for.
  */
 export const homeOpening = {
-  button: "Play the opening",
+  button: "Watch the intro",
   name: "Kunai",
   line: "Type a title, watch it.",
   start: "Start",
   question: "What do you watch?",
   answers: [
-    { label: "Films and series", art: "bus", command: 'kunai -S "Dune"' },
+    { label: "Series & films", art: "bus", command: 'kunai -S "Dune"' },
     { label: "Anime", art: "moth", command: 'kunai -a -S "Frieren"' },
     { label: "YouTube", art: "bridge", command: "kunai -y" },
   ],

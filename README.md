@@ -48,13 +48,13 @@ kunai -S "Frieren"    # or go straight to a search
 - **Another source when one fails.** If playback stops, press `r` for a fresh stream or `Shift+F` for the next source.
 - **Resume where you stopped.** Play the next episode, follow a series or keep a watchlist.
 - **Watch offline.** Download episodes and play them with no connection.
-- **Posters in your terminal.** Full pictures in Kitty and Ghostty, sixel or colour blocks elsewhere, and `--plain` for screen readers.
+- **Posters in your terminal.** Sharp in Kitty and Ghostty, simpler elsewhere, and `--plain` for screen readers.
 - **Share a moment.** `Ctrl+Shift+S` in mpv copies a link that opens at that second.
 - **Private by default.** No account. History stays on your machine. Usage counting is off until you turn it on.
 
 Kunai is in beta. What a title offers, from quality to subtitles, depends on the site it comes from.
 
-## Quick Start
+## Quick start
 
 ### Install
 
@@ -111,7 +111,7 @@ kunai --offline             # open your downloads
 
 | Key            | What it does                             |
 | -------------- | ---------------------------------------- |
-| `/`            | Open every command                       |
+| `/`            | Open the command list                    |
 | `Tab`          | Switch between series, anime and YouTube |
 | `r`            | Get a fresh stream                       |
 | `Shift+F`      | Try the next source                      |

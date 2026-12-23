@@ -35,7 +35,7 @@ export type OpeningAnswers = {
 };
 
 const LANES = [
-  { value: "series", label: "Films and series", picture: "bus" },
+  { value: "series", label: "Series & films", picture: "bus" },
   { value: "anime", label: "Anime", picture: "moth" },
   { value: "youtube", label: "YouTube", picture: "bridge" },
 ] as const satisfies readonly {

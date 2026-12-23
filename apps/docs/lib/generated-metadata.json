@@ -523,8 +523,8 @@
     },
     {
       "id": "welcome",
-      "label": "Play the Opening",
-      "aliases": ["welcome", "opening", "onboarding"],
+      "label": "Watch the Intro",
+      "aliases": ["welcome", "intro", "opening", "onboarding"],
       "description": "Watch it again, and pick your colours"
     },
     {
@@ -1270,7 +1270,7 @@
       "id": "browse-details-ctrl",
       "scope": "browse",
       "group": "While browsing",
-      "keys": "⌃O",
+      "keys": "Ctrl+O",
       "label": "Show title details from the search box",
       "tier": "surface",
       "order": 210
@@ -1279,7 +1279,7 @@
       "id": "browse-download",
       "scope": "browse",
       "group": "While browsing",
-      "keys": "⌃D",
+      "keys": "Ctrl+D",
       "label": "Download the highlighted title",
       "tier": "surface",
       "order": 220
@@ -1288,7 +1288,7 @@
       "id": "browse-save",
       "scope": "browse",
       "group": "While browsing",
-      "keys": "⌃S",
+      "keys": "Ctrl+S",
       "label": "Save the highlighted title for later",
       "tier": "surface",
       "order": 230
@@ -1297,7 +1297,7 @@
       "id": "browse-not-interested",
       "scope": "browse",
       "group": "While browsing",
-      "keys": "⌃X",
+      "keys": "Ctrl+X",
       "label": "Stop suggesting the highlighted title",
       "tier": "surface",
       "order": 240

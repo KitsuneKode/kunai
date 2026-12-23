@@ -88,7 +88,7 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
     // registry documents the key but never matches it here.
     id: "session-undo",
     chord: { input: "z", ctrl: true },
-    display: "⌃Z",
+    display: "Ctrl+Z",
     label: "Undo the action named at the top (while it shows)",
     hintLabel: "undo",
     scope: "global",
@@ -100,7 +100,7 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
   {
     id: "edit-home-end",
     chord: { input: "a", ctrl: true },
-    display: "⌃A / E",
+    display: "Ctrl+A / E",
     label: "Jump to start / end of input",
     scope: "editing",
     group: "Editing",
@@ -117,7 +117,7 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
   {
     id: "edit-word-move",
     chord: { named: "leftArrow", ctrl: true },
-    display: "⌃← / →",
+    display: "Ctrl+← / →",
     label: "Move cursor by word",
     scope: "editing",
     group: "Editing",
@@ -177,7 +177,7 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
   {
     id: "browse-details-ctrl",
     chord: { input: "o", ctrl: true },
-    display: "⌃O",
+    display: "Ctrl+O",
     label: "Show title details from the search box",
     hintLabel: "details",
     scope: "browse",
@@ -187,7 +187,7 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
   {
     id: "browse-download",
     chord: { input: "d", ctrl: true },
-    display: "⌃D",
+    display: "Ctrl+D",
     label: "Download the highlighted title",
     hintLabel: "download",
     scope: "browse",
@@ -197,7 +197,7 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
   {
     id: "browse-save",
     chord: { input: "s", ctrl: true },
-    display: "⌃S",
+    display: "Ctrl+S",
     label: "Save the highlighted title for later",
     hintLabel: "save",
     scope: "browse",
@@ -207,7 +207,7 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
   {
     id: "browse-not-interested",
     chord: { input: "x", ctrl: true },
-    display: "⌃X",
+    display: "Ctrl+X",
     label: "Stop suggesting the highlighted title",
     hintLabel: "not interested",
     scope: "browse",

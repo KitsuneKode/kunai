@@ -86,7 +86,7 @@ export const helpSymptoms: readonly HelpSymptom[] = [
       { press: "/image", does: "Turns the picture pane on or off." },
       {
         press: "set -g allow-passthrough on",
-        does: "Add this to your tmux settings. It needs tmux 3.3 or later, inside Kitty or Ghostty.",
+        does: "If you use tmux, add this to its config. It needs tmux 3.3 or later, inside Kitty or Ghostty.",
       },
     ],
     more: {

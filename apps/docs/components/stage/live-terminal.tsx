@@ -19,7 +19,7 @@ const PLACES = [
 ] as const;
 
 const TIERS = [
-  { id: "kitty", label: "Kitty, Ghostty" },
+  { id: "kitty", label: "Sharp (Kitty, Ghostty)" },
   { id: "cells", label: "Most terminals" },
   { id: "text", label: "Text only" },
 ] as const satisfies readonly { readonly id: TermTier; readonly label: string }[];
