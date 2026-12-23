@@ -10,15 +10,17 @@ export type AskedSource = {
   readonly outcome: "asking" | "found" | "missing" | "no-answer" | "unusable";
 };
 
-const FAILED_OUTCOME: Partial<Record<ResolveErrorCode, AskedSource["outcome"]>> = {
-  "not-found": "missing",
-  "unsupported-title": "missing",
-  timeout: "no-answer",
-  "network-error": "no-answer",
-};
-
 export function outcomeOfFailure(code: ResolveErrorCode): AskedSource["outcome"] {
-  return FAILED_OUTCOME[code] ?? "unusable";
+  switch (code) {
+    case "not-found":
+    case "unsupported-title":
+      return "missing";
+    case "timeout":
+    case "network-error":
+      return "no-answer";
+    default:
+      return "unusable";
+  }
 }
 
 /** The list with this source's latest news, in the order they were first asked. */

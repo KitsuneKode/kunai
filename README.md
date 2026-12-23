@@ -28,7 +28,7 @@ kunai                 # search for something to watch
 kunai -S "Frieren"    # or go straight to a search
 ```
 
-<img src=".reference/design/brand/readme-demo.webp" alt="A search for the film Sintel in Kunai, which then plays in mpv" width="100%" />
+<img src=".reference/design/brand/readme-demo.webp" alt="Petting Kanna the fox in Kunai, then a search for the film Sintel, which plays in mpv" width="100%" />
 
 <sub>Recorded in Kitty, waits trimmed. Films by <a href="https://studio.blender.org">Blender Studio</a>, CC BY.</sub>
 

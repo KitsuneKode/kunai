@@ -84,7 +84,7 @@ export function Recording() {
         loop
         playsInline
         preload="none"
-        aria-label="A search for a film in Kunai, which then plays in mpv. No sound."
+        aria-label="Kanna the fox gets petted in Kunai, then a search for a film, which plays in mpv. No sound."
         onPlaying={() => {
           setBegun(true);
           setPlaying(true);

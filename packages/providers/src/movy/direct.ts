@@ -779,10 +779,8 @@ export async function resolveMovyDirect(
     candidateGateStream,
     candidateGateVerified,
   } = cycleResult.selected;
-  const streams = [...selectedStreams];
-  const variants = [...selectedVariants];
-  streams.sort((a, b) => (b.qualityRank || 0) - (a.qualityRank || 0));
-  variants.sort((a, b) => (b.qualityRank || 0) - (a.qualityRank || 0));
+  const streams = selectedStreams.toSorted((a, b) => (b.qualityRank || 0) - (a.qualityRank || 0));
+  const variants = selectedVariants.toSorted((a, b) => (b.qualityRank || 0) - (a.qualityRank || 0));
 
   const selection = selectRequestedStream(selectedStreams, input);
 
