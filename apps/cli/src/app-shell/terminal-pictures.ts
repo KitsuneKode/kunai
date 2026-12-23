@@ -29,7 +29,9 @@ const onScreen = new Map<number, number>();
 const held = new ByteBudgetLruCache<string, HeldPicture>({
   maxEntries: MAX_HELD_PICTURES,
   maxBytes: MAX_HELD_BYTES,
-  weight: (picture) => picture.bytes,
+  // One larger than the budget takes all of it. Refused, it would stay in the
+  // terminal with nobody left to free it.
+  weight: (picture) => Math.min(picture.bytes, MAX_HELD_BYTES),
   inUse: (picture) => onScreen.has(picture.imageId),
   onEvict: (_key, picture) => deleteKittyImage(picture.imageId),
 });

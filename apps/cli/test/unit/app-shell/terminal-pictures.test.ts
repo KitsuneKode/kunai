@@ -60,6 +60,15 @@ describe("pictures the terminal holds", () => {
     expect(deleted).toEqual([2, 3, 1]);
   });
 
+  test("one larger than all the room is still kept track of, and freed", () => {
+    holdPicture("a", big(1));
+    holdPicture("wall", { imageId: 2, bytes: MAX_HELD_BYTES * 2 });
+    expect(heldPicture("wall")?.imageId).toBe(2);
+    expect(deleted).toEqual([1]);
+    freePictures();
+    expect(deleted).toEqual([1, 2]);
+  });
+
   test("two uploads of one picture leave one", () => {
     expect(holdPicture("a", big(1)).imageId).toBe(1);
     expect(holdPicture("a", big(2)).imageId).toBe(1);

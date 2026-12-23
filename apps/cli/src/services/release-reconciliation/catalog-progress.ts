@@ -1,7 +1,5 @@
-import type {
-  CatalogScheduleInput,
-  CatalogSeriesReleaseProgress,
-} from "@/services/catalog/CatalogScheduleService";
+import type { CatalogScheduleInput } from "@/services/catalog/CatalogScheduleService";
+import type { CatalogSeriesReleaseProgress } from "@/services/catalog/release-progress";
 
 import type {
   CatalogProgressFailure,

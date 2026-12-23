@@ -6,8 +6,8 @@ import {
   CatalogScheduleRequestError,
   classifyReleaseStatus,
   type CatalogScheduleLoaders,
-  type CatalogSeriesReleaseProgress,
 } from "@/services/catalog/CatalogScheduleService";
+import type { CatalogSeriesReleaseProgress } from "@/services/catalog/release-progress";
 
 const NOW = Date.parse("2026-05-08T12:00:00.000Z");
 

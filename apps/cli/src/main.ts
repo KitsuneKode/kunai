@@ -1,5 +1,4 @@
 #!/usr/bin/env bun
-import { existsSync } from "node:fs";
 // =============================================================================
 // Kunai - Canonical Runtime Entry Point
 //
@@ -1108,48 +1107,10 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
     void import("@/services/release-reconciliation/enqueue-release-reconciliation").then(
       ({ startReleaseChecks }) => startReleaseChecks(container),
     );
+    void import("@/services/update/background-update").then(({ startBackgroundUpdate }) =>
+      startBackgroundUpdate(container, KUNAI_VERSION),
+    );
   }
-  // Background update: binary channel auto-applies; others notify-only.
-  if (!config.offlineMode)
-    void (async () => {
-      try {
-        const { readInstallManifest } = await import("./services/update/install-manifest");
-        const { detectInstallMethod } = await import("./services/update/install-method");
-        const manifest = await readInstallManifest();
-        const channel = manifest?.method ?? detectInstallMethod({ fileExists: existsSync }).kind;
-        const rawConfig = container.config.getRaw();
-
-        if (channel === "binary" && rawConfig.autoApplyBinaryUpdates) {
-          const result = await container.binaryAutoUpdater.runOnce();
-          if (
-            (result.status === "installed" || result.status === "pending-restart") &&
-            "version" in result
-          ) {
-            container.notificationService.recordSignals([
-              {
-                type: "app-update",
-                currentVersion: KUNAI_VERSION,
-                latestVersion: result.version,
-                pendingRestart: true,
-              },
-            ]);
-          }
-          // The startup check above already ran and produced the user-facing
-          // notification. Arm only the interval here so startup never performs
-          // the same ownership/network checks twice.
-          container.binaryAutoUpdater.startBackground({ runImmediately: false });
-          return;
-        }
-
-        const { updateSignalFromCheck } =
-          await import("@/services/notifications/notification-update-signal");
-        const result = await container.updateService.checkForUpdate();
-        const signal = updateSignalFromCheck(result);
-        if (signal) container.notificationService.recordSignals([signal]);
-      } catch {
-        // checkForUpdate records its own failures; keep startup fire-and-forget.
-      }
-    })();
 
   // Provider-health notice: if a lane's configured default provider is
   // measured `down`, surface a one-row suggestion for a healthier alternative.
