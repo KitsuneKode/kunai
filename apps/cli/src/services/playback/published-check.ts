@@ -1,10 +1,6 @@
 import { isJsonObject, isJsonString, type JsonValue } from "@kunai/types";
 
-import {
-  fetchManifestResponse,
-  readResponseBytesBounded,
-  type ManifestFetch,
-} from "../providers/manifest-fetch";
+import { readPublishedFile, type ManifestFetch } from "../providers/manifest-fetch";
 import { publishedUrl } from "../providers/provider-manifest-pin";
 
 const TIMEOUT_MS = 8_000;
@@ -37,15 +33,14 @@ export function loadPublishedCheck(
 ): Promise<PublishedCheck | null> {
   if (last && nowMs - last.at < 60 * 60 * 1_000) return last.check;
   const check = (async () => {
-    const signal = AbortSignal.timeout(TIMEOUT_MS);
-    const response = await fetchManifestResponse(
+    const file = await readPublishedFile(
       fetchImpl,
       publishedUrl("provider-status.json"),
-      signal,
+      AbortSignal.timeout(TIMEOUT_MS),
+      MAX_BYTES,
     );
-    if (!response.ok) return null;
-    const text = new TextDecoder().decode(await readResponseBytesBounded(response, MAX_BYTES));
-    const value: JsonValue = JSON.parse(text);
+    if (!file.ok) return null;
+    const value: JsonValue = JSON.parse(new TextDecoder().decode(file.bytes));
     return readCheck(value, nowMs);
   })().catch(() => {
     last = null;
