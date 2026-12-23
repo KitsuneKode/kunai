@@ -75,6 +75,20 @@ let processHandlersInitialized = false;
 let lifetimeLockReady: Promise<void> = Promise.resolve();
 let fatalExitError: Error | string | null = null;
 
+async function printCrash(cause: Error | string): Promise<void> {
+  try {
+    const [{ crashNotice }, { getKunaiPaths }] = await Promise.all([
+      import("@/services/diagnostics/crash-notice"),
+      import("@kunai/storage"),
+    ]);
+    const directory = getKunaiPaths().dataDir;
+    const started = globalContainer !== null;
+    console.error(crashNotice(cause, { version: KUNAI_VERSION, started, directory }));
+  } catch {
+    console.error("Fatal error:", cause);
+  }
+}
+
 async function shutdownShell(): Promise<void> {
   const { shutdownSessionApp } = await import("./app-shell/ink-shell");
   await shutdownSessionApp();
@@ -91,7 +105,7 @@ export type MainShutdownDeps = {
   awaitLifetimeLock(): Promise<void>;
   releaseVersionLock(): Promise<void>;
   disposeContainer(): Promise<void>;
-  exit(code: number): void;
+  exit(code: number): void | Promise<void>;
 };
 
 function liveMainShutdownDeps(): MainShutdownDeps {
@@ -110,10 +124,8 @@ function liveMainShutdownDeps(): MainShutdownDeps {
       const { disposeContainer } = await import("@/container");
       await disposeContainer(globalContainer);
     },
-    exit: (code) => {
-      if (fatalExitError) {
-        console.error("Fatal error:", fatalExitError);
-      }
+    exit: async (code) => {
+      if (fatalExitError) await printCrash(fatalExitError);
       process.exit(code);
     },
   };
@@ -1243,6 +1255,7 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
     { recordCliStartupMilestone },
     { runBackgroundTask },
     { firstScreenDrawn, schedulePostPaintStartupWork },
+    { startupTasks },
     { SessionController },
     rootContent,
   ] = await Promise.all([
@@ -1250,6 +1263,7 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
     import("@/services/diagnostics/cli-startup-milestone"),
     import("@/services/diagnostics/background-task"),
     import("@/app/bootstrap/post-paint-startup-work"),
+    import("@/app/bootstrap/startup-tasks"),
     import("@/app/session/SessionController"),
     import("./app-shell/root-content-state"),
   ]);
@@ -1276,38 +1290,10 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
     run: schedulePostPaintStartupWork({
       scheduler: container.backgroundWorkScheduler,
       firstFrame: firstScreen,
-      tasks: [
-        {
-          id: "storage-maintenance",
-          run: () => container.storageMaintenance.runStartupMaintenance().then(() => undefined),
-        },
-        {
-          id: "download-cleanup-scan",
-          run: () => maybeRunAutoCleanupDownloads(container),
-        },
-        {
-          id: "source-refresh",
-          run: async () => {
-            const { refreshSourcesAfterStartup } = await import("@/app/providers/source-refresh");
-            await refreshSourcesAfterStartup(container);
-          },
-        },
-        {
-          id: "history-identity-backfill",
-          run: async () => {
-            const { runHistoryIdentityEnrichBackfill } =
-              await import("./services/history-metadata/HistoryIdentityEnrichBackfill");
-            const stats = await runHistoryIdentityEnrichBackfill({
-              db: container.dataDb,
-              identity: container.catalogIdentityService,
-              log: args.debug ? (message) => logger.info(message) : undefined,
-            });
-            if (stats.enriched > 0) {
-              logger.info("History identity backfill", { ...stats });
-            }
-          },
-        },
-      ],
+      tasks: startupTasks(container, {
+        debug: Boolean(args.debug),
+        cleanUpDownloads: () => maybeRunAutoCleanupDownloads(container),
+      }),
     }),
   });
   if (!config.offlineMode) {
