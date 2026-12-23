@@ -13,6 +13,7 @@ import {
   isCurrentStreamSelection,
   streamSelectionFromSource,
   streamSelectionFromStream,
+  type StreamSelectionIntent,
   streamSelectionFromTrackPick,
   shouldOfferPrePlayConfirm,
   shouldSkipExternalSubtitleLookup,
@@ -417,6 +418,15 @@ test("applyPreferredStreamSelection prefers explicit stream id override", () => 
   expect(next.audioLanguages).toEqual(["en"]);
   expect(next.hardSubLanguage).toBeUndefined();
   expect(next.providerResolveResult?.selectedStreamId).toBe("stream-720");
+});
+
+test("a hand-picked stream may open its own quality; anything else keeps to the setting", () => {
+  const limit = (selection: StreamSelectionIntent) =>
+    applyPreferredStreamSelection(streamWithCandidates, selection, "720p").qualityLimit;
+
+  expect(limit(streamSelectionFromStream("stream-1080"))).toBe("1080p");
+  expect(limit({ sourceId: null, streamId: null })).toBe("720p");
+  expect(limit(streamSelectionFromStream("a stream that is gone"))).toBe("720p");
 });
 
 test("applyPreferredStreamSelection drops reachability attestation when the selection changes", () => {

@@ -10,6 +10,9 @@ const MAX_REDIRECTS = 5;
 /** Metadata and manifests only: media bytes are fetched by the player, never here. */
 const MAX_REQUEST_BODY_BYTES = 2 * 1024 * 1024;
 const MAX_RESPONSE_BODY_BYTES = 64 * 1024 * 1024;
+/** A distant server needs well under a second to connect; past this the address is dead. */
+const CONNECT_TIMEOUT_MS = 2_500;
+const CONNECT_ATTEMPTS = 5;
 const REDIRECT_STATUSES: ReadonlySet<number> = new Set([301, 302, 303, 307, 308]);
 
 export interface DohFetchOptions {
@@ -49,6 +52,8 @@ export function createDohFetch(options: DohFetchOptions): RelayFetch {
         resolveAddresses: async () => answers,
         maxRequestBodyBytes: MAX_REQUEST_BODY_BYTES,
         maxResponseBodyBytes: MAX_RESPONSE_BODY_BYTES,
+        connectTimeoutMs: CONNECT_TIMEOUT_MS,
+        connectAttempts: CONNECT_ATTEMPTS,
       }));
 
   const hop = async (url: URL, init: RequestInit): Promise<Response> => {

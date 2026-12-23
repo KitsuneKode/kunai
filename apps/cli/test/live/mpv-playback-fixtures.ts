@@ -53,6 +53,20 @@ export const MPV_PLAYBACK_FIXTURES = new Map<string, MpvFixture>([
     },
   ],
   [
+    "punkflix",
+    {
+      title: { id: "438631", type: "movie", name: "Dune", year: "2021" },
+      mode: "series",
+    },
+  ],
+  [
+    "kaizoku-films",
+    {
+      title: { id: "438631", type: "movie", name: "Dune", year: "2021" },
+      mode: "series",
+    },
+  ],
+  [
     "hianime",
     {
       title: { id: "naruto-1335", type: "series", name: "Naruto", isAnime: true },
@@ -96,6 +110,21 @@ export const MPV_PLAYBACK_FIXTURES = new Map<string, MpvFixture>([
   ],
   [
     "anilight",
+    {
+      title: {
+        id: "anilist:21",
+        type: "series",
+        name: "One Piece",
+        isAnime: true,
+        externalIds: { anilistId: "21" },
+      },
+      mode: "anime",
+      season: 1,
+      episode: 1,
+    },
+  ],
+  [
+    "kaizoku",
     {
       title: {
         id: "anilist:21",

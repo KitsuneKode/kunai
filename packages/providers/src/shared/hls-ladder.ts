@@ -289,6 +289,21 @@ export function detectHlsVariantDynamicRange(streamInfLine: string): VideoDynami
   return detectDynamicRangeFromLabel(name);
 }
 
+/**
+ * The label people know a quality class by. Encodes are rarely exact (1916x1036
+ * is sold as 1080p), so each label covers everything nearer to it than to its
+ * neighbours.
+ */
+export function qualityLabelForClass(qualityClass: number | undefined): string | undefined {
+  if (!qualityClass || qualityClass <= 0) return undefined;
+  if (qualityClass >= 1800) return "2160p";
+  if (qualityClass >= 1260) return "1440p";
+  if (qualityClass >= 900) return "1080p";
+  if (qualityClass >= 600) return "720p";
+  if (qualityClass >= 420) return "480p";
+  return "360p";
+}
+
 /** Highest declared variant height (`RESOLUTION=WxH`) in an HLS master playlist. */
 export function parseHlsMasterMaxHeight(manifestText: string): number | undefined {
   let maxHeight = 0;

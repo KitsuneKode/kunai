@@ -1,0 +1,22 @@
+{
+  "success": true,
+  "data": {
+    "sources": [
+      {
+        "sourceId": "fixture-source",
+        "url": "https://media.example.test/polaris/master.m3u8",
+        "isM3U8": true,
+        "type": "hls",
+        "quality": "Auto",
+        "server": "Server 1 (Auto)",
+        "canPlay": true,
+        "maxVerifiedHeight": 2160
+      }
+    ],
+    "provider": "polaris",
+    "subtitles": [
+      { "label": "en", "file": "https://media.example.test/polaris/en.sub", "type": "vtt", "source": "polaris" }
+    ],
+    "checking": false
+  }
+}

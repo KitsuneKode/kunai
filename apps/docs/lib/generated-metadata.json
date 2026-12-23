@@ -9,11 +9,14 @@
     "movy",
     "cineruv",
     "modiplay",
+    "punkflix",
+    "kaizoku-films",
     "hianime",
     "miruro",
     "animegg",
     "kickassanime",
     "anilight",
+    "kaizoku",
     "anizone",
     "anidap",
     "allanime",
@@ -105,6 +108,35 @@
         "TMDB-addressed embed lookup on rozgarlelo.modiplay.xyz resolving the vsembed slot.",
         "Serves multi-quality fMP4 HLS playlists (often Hindi and English dual audio) with .txt/.woff2 names.",
         "Local HTTP only: no browser, credentials, or relay."
+      ]
+    },
+    {
+      "id": "punkflix",
+      "displayName": "PunkFlix",
+      "description": "Films and series in 1080p and 4K, many with more than one audio language",
+      "domain": "punkflix.net",
+      "recommended": false,
+      "mediaKinds": ["movie", "series"],
+      "capabilities": ["source-resolve", "subtitle-resolve", "quality-ranked"],
+      "notes": [
+        "Unencrypted TMDB-addressed JSON API: GET punkflix.net/{movie|tv}/...json.",
+        "Serves 720p-2160p fMP4 HLS on media.punkflix.net, frequently with multi-audio (hi/en, de/en) and WebVTT subtitles.",
+        "Uses the VidCine web origin as Referer/Origin for HLS requests; segments carry fMP4 bytes with image/jpeg labels.",
+        "Local HTTP only: no browser, credentials, or relay."
+      ]
+    },
+    {
+      "id": "kaizoku-films",
+      "displayName": "Kaizoku Films",
+      "description": "Films and series up to 4K from several servers",
+      "domain": "movies.kaizoku.site",
+      "recommended": true,
+      "mediaKinds": ["movie", "series"],
+      "capabilities": ["source-resolve", "subtitle-resolve", "multi-source", "quality-ranked"],
+      "notes": [
+        "One GET per server, keyed by TMDB id. Each server is a different upstream with its own video host.",
+        "The best server is asked first and alone; the others fill its gaps two at a time.",
+        "A server that is cooling down answers 429 with code COOLDOWN; it is skipped, never retried."
       ]
     },
     {
@@ -222,6 +254,20 @@
         "Browserless AniList bridge: /api/anime/check-exists?anilistId= resolves the provider slug, /api/watch/{slug} carries episode availability, and /api/sources uses a short-lived x-source-session token.",
         "Sub and dub are separate audio presentations; a missing requested mode fails closed rather than silently substituting the other audio.",
         "Opaque upstream media tokens are played through the provider-declared streamProxies (/e/{token}); caption tokens use /api/proxy/captions?token=... ."
+      ]
+    },
+    {
+      "id": "kaizoku",
+      "displayName": "Kaizoku",
+      "description": "Anime with Japanese and English audio and many subtitle languages",
+      "domain": "kaizoku.site",
+      "recommended": true,
+      "mediaKinds": ["anime"],
+      "capabilities": ["source-resolve", "subtitle-resolve", "multi-source", "quality-ranked"],
+      "notes": [
+        "One POST per episode, keyed by AniList id and sub or dub. The answer names one upstream server and an attempt id.",
+        "Sending that attempt id back as `failed` returns the next server, so a dead stream moves on inside this source.",
+        "Subtitle rows often carry no language. The file name inside the proxied address does (`eng_3.ass`), so it is read from there."
       ]
     },
     {
@@ -1538,16 +1584,16 @@
     }
   ],
   "providerDefaults": {
-    "revision": 19,
+    "revision": 20,
     "series": {
       "defaultProvider": "movy",
-      "fallbackPriority": ["vidrock", "cineruv", "vidlink", "rivestream", "modiplay"],
-      "order": ["movy", "vidrock", "cineruv", "vidlink", "rivestream", "modiplay"]
+      "fallbackPriority": ["vidrock", "punkflix", "kaizoku-films", "cineruv", "vidlink", "rivestream", "modiplay"],
+      "order": ["movy", "vidrock", "punkflix", "kaizoku-films", "cineruv", "vidlink", "rivestream", "modiplay"]
     },
     "anime": {
       "defaultProvider": "anilight",
-      "fallbackPriority": ["anizone", "anidap", "kickassanime", "hianime", "animegg", "allanime", "miruro"],
-      "order": ["anilight", "anizone", "anidap", "kickassanime", "hianime", "animegg", "allanime", "miruro"]
+      "fallbackPriority": ["anizone", "kaizoku", "anidap", "kickassanime", "hianime", "animegg", "allanime", "miruro"],
+      "order": ["anilight", "anizone", "kaizoku", "anidap", "kickassanime", "hianime", "animegg", "allanime", "miruro"]
     },
     "youtube": {
       "defaultProvider": "youtube",

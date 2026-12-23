@@ -437,12 +437,13 @@ Provider priority is user-configurable:
 - `provider` / `animeProvider` remain the default provider for a new session mode.
 - `providerPriority` controls movie/series fallback and picker order.
   New profiles start with `movy`. The fallback order in
-  `packages/config/src/defaults.ts` is `["vidrock", "cineruv", "vidlink", "rivestream", "modiplay"]`.
+  `packages/config/src/defaults.ts` is `["vidrock", "punkflix", "kaizoku-films", "cineruv", "vidlink", "rivestream", "modiplay"]`.
   Revision 15 retired Videasy and removed saved `videasy` and `vidking` entries.
   Revision 18 retired MoanaTV: it answers other apps with a fifteen second
   notice asking people to watch on its own site, for every title.
   Revision 19 leads with Movy and retired FileSuN (its operator asks apps to
   stay away), VidBolt, AnimeOnsen and AnimeParadise (none plays any more).
+  Revision 20 adds PunkFlix, Kaizoku Films and Kaizoku.
   The picker preserves configured order regardless of provider health. For
   what each row says about its provider, see
   [title-provider-health-and-cache-reset.md](./title-provider-health-and-cache-reset.md).
@@ -838,6 +839,8 @@ only the contracts every provider must honour.
 | Movy                | [movy.md](./provider-dossiers/movy.md)                                                                                        |
 | Rivestream          | [rivestream.md](./provider-dossiers/rivestream.md)                                                                            |
 | VidRock             | [vidrock.md](./provider-dossiers/vidrock.md)                                                                                  |
+| PunkFlix            | [punkflix.md](./provider-dossiers/punkflix.md)                                                                                |
+| Kaizoku             | [kaizoku.md](./provider-dossiers/kaizoku.md)                                                                                  |
 | Videasy (retired)   | [videasy.md](./provider-dossiers/videasy.md) — historical shutdown record                                                     |
 | HiAnime             | [hianime.md](./provider-dossiers/hianime.md)                                                                                  |
 | KickAssAnime        | [kickassanime.md](./provider-dossiers/kickassanime.md)                                                                        |
@@ -860,14 +863,14 @@ check the [mpv fixtures](../apps/cli/test/live/mpv-playback-fixtures.ts) and req
 decode of the requested frame count. Record a skipped player check as unverified.
 
 `anilight` is the **default** anime provider (`animeProvider: "anilight"`,
-`animeProviderPriority: ["anizone", "anidap", "kickassanime", "hianime", "animegg", "allanime", "miruro"]`,
-provider-defaults revision 19). Revision 16 moved the lane default off HiAnime:
+`animeProviderPriority: ["anizone", "kaizoku", "anidap", "kickassanime", "hianime", "animegg", "allanime", "miruro"]`,
+provider-defaults revision 20). Revision 16 moved the lane default off HiAnime:
 HiAnime is the richer residential provider but Cloudflare-blocks datacenter egress
 structurally — the 2026-12-17 release signoff failed its anime lane from GitHub
 runners twice while every lane passed residentially — and users behind filtered
 networks share that vantage shape, while AniLight resolved and probed from every
-vantage with full sub+dub coverage. Revision 19 orders the fallbacks by
-twelve titles each on 2026-12-23 (how many played, then how soon); captcha-gated AllAnime and unreachable Miruro sit
+vantage with full sub+dub coverage. Revisions 19 and 20 order the fallbacks by
+twelve titles each on 2026-12-23 and 24 (how many played, then how soon); captcha-gated AllAnime and unreachable Miruro sit
 at the tail. The lead
 originally moved off AniDB when anidb.app stopped
 serving the old origin (HTTP 302 to an unrelated site, 2026-10-24), matching
@@ -967,23 +970,26 @@ builds was released.
 A future lane-default change must bump the revision **and** add the previous
 default to the table — a bump alone stamps configs without changing them.
 
-| ID             | Content Types | Runtime     | Module Location                                 |
-| -------------- | ------------- | ----------- | ----------------------------------------------- |
-| `vidlink`      | movie, series | direct-http | `packages/providers/src/vidlink/direct.ts`      |
-| `rivestream`   | movie, series | direct-http | `packages/providers/src/rivestream/direct.ts`   |
-| `movy`         | movie, series | direct-http | `packages/providers/src/movy/direct.ts`         |
-| `vidrock`      | movie, series | direct-http | `packages/providers/src/vidrock/direct.ts`      |
-| `cineruv`      | movie, series | direct-http | `packages/providers/src/cineruv/direct.ts`      |
-| `modiplay`     | movie, series | direct-http | `packages/providers/src/modiplay/direct.ts`     |
-| `anizone`      | anime         | direct-http | `packages/providers/src/anizone/direct.ts`      |
-| `animegg`      | anime         | direct-http | `packages/providers/src/animegg/direct.ts`      |
-| `kickassanime` | anime         | direct-http | `packages/providers/src/kickassanime/direct.ts` |
-| `allanime`     | anime         | direct-http | `packages/providers/src/allmanga/direct.ts`     |
-| `hianime`      | anime         | direct-http | `packages/providers/src/hianime/direct.ts`      |
-| `miruro`       | anime         | direct-http | `packages/providers/src/miruro/direct.ts`       |
-| `anilight`     | anime         | direct-http | `packages/providers/src/anilight/direct.ts`     |
-| `anidap`       | anime         | direct-http | `packages/providers/src/anidap/direct.ts`       |
-| `youtube`      | video         | direct-http | `packages/providers/src/youtube/direct.ts`      |
+| ID              | Content Types | Runtime     | Module Location                                  |
+| --------------- | ------------- | ----------- | ------------------------------------------------ |
+| `vidlink`       | movie, series | direct-http | `packages/providers/src/vidlink/direct.ts`       |
+| `rivestream`    | movie, series | direct-http | `packages/providers/src/rivestream/direct.ts`    |
+| `movy`          | movie, series | direct-http | `packages/providers/src/movy/direct.ts`          |
+| `vidrock`       | movie, series | direct-http | `packages/providers/src/vidrock/direct.ts`       |
+| `cineruv`       | movie, series | direct-http | `packages/providers/src/cineruv/direct.ts`       |
+| `modiplay`      | movie, series | direct-http | `packages/providers/src/modiplay/direct.ts`      |
+| `punkflix`      | movie, series | direct-http | `packages/providers/src/punkflix/direct.ts`      |
+| `kaizoku-films` | movie, series | direct-http | `packages/providers/src/kaizoku-films/direct.ts` |
+| `kaizoku`       | anime         | direct-http | `packages/providers/src/kaizoku/direct.ts`       |
+| `anizone`       | anime         | direct-http | `packages/providers/src/anizone/direct.ts`       |
+| `animegg`       | anime         | direct-http | `packages/providers/src/animegg/direct.ts`       |
+| `kickassanime`  | anime         | direct-http | `packages/providers/src/kickassanime/direct.ts`  |
+| `allanime`      | anime         | direct-http | `packages/providers/src/allmanga/direct.ts`      |
+| `hianime`       | anime         | direct-http | `packages/providers/src/hianime/direct.ts`       |
+| `miruro`        | anime         | direct-http | `packages/providers/src/miruro/direct.ts`        |
+| `anilight`      | anime         | direct-http | `packages/providers/src/anilight/direct.ts`      |
+| `anidap`        | anime         | direct-http | `packages/providers/src/anidap/direct.ts`        |
+| `youtube`       | video         | direct-http | `packages/providers/src/youtube/direct.ts`       |
 
 ### Anime catalog identity
 
