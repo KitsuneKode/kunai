@@ -22,12 +22,16 @@ describe("PosterOutput", () => {
     const original = { ...runtime };
     afterEach(() => void Object.assign(runtime, original));
 
-    test("draws nothing while it is covered, and comes back with the page", async () => {
+    test("draws nothing while it is covered, and comes back with the page", () => {
       let written = "";
       runtime.isWindows = () => false;
       runtime.write = (text) => void (written += text);
-      const settled = async () => {
-        await new Promise((resolve) => setImmediate(resolve));
+      let waiting: (() => void)[] = [];
+      runtime.schedule = (flush) => void waiting.push(flush);
+      const settled = () => {
+        const due = waiting;
+        waiting = [];
+        for (const flush of due) flush();
         const drawn = written;
         written = "";
         return drawn;
@@ -50,19 +54,19 @@ describe("PosterOutput", () => {
         );
       }
       const ui = render(<Page />);
-      expect(await settled()).not.toContain("first");
+      expect(settled()).not.toContain("first");
       React.act(() => load("second"));
-      expect(await settled()).not.toContain("second");
+      expect(settled()).not.toContain("second");
       React.act(() => cover(false));
-      expect(await settled()).toContain("second");
+      expect(settled()).toContain("second");
       // Another page takes the same place, and gives it back.
       React.act(() => cover(true));
       const pixels = { rect: { x: 0, y: 0, width: 4, height: 2 }, sixel: "theirs", owner: "them" };
       sixelOverlayManager.commit("covered", pixels);
-      await settled();
+      settled();
       sixelOverlayManager.unregister("covered", "them");
       React.act(() => cover(false));
-      expect(await settled()).toContain("second");
+      expect(settled()).toContain("second");
       ui.unmount();
     });
   });
