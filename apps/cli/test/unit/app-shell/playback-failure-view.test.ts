@@ -34,6 +34,13 @@ describe("the failed screen", () => {
     });
   });
 
+  test("only claims no source has it when more than one was asked", () => {
+    expect(view("no-stream", { asked: ["VidLink"] }).headline).toBe("VidLink doesn't have this");
+    const many = view("no-stream", { asked: ["VidLink", "Movy", "Cineruv"] });
+    expect(many.headline).toBe("No source has this right now");
+    expect(many.line).toBe("Asked VidLink, Movy and Cineruv.");
+  });
+
   test("a stream that stopped leads with trying again", () => {
     for (const failure of ["expired-stream", "player-exited", "seek-stuck"] as const) {
       const said = buildFailureView({ problem: buildPlayerFailureProblem(failure), can: ALL });

@@ -1291,19 +1291,7 @@ export class PersistentMpvSession {
 
   private maybeEmitPlaybackProgress(cycle: PlayerCycleState, observedAt: number): void {
     const sample = cycle.stats.latestIpcSample;
-    if (
-      !shouldEmitPlaybackProgress(
-        cycle,
-        sample
-          ? {
-              positionSeconds: sample.positionSeconds,
-              durationSeconds: sample.durationSeconds,
-            }
-          : null,
-        observedAt,
-      ) ||
-      !sample
-    ) {
+    if (!shouldEmitPlaybackProgress(cycle, sample, observedAt) || !sample) {
       return;
     }
     cycle.onPlaybackEvent?.({

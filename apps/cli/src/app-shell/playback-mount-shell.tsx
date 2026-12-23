@@ -187,6 +187,7 @@ export function buildPlaybackRootLoadingShellState(
       return cause && isPlaybackFailureClass(cause) ? cause : null;
     })(),
     failover: state.playbackFailover,
+    askedSources: state.askedSources,
     currentPosition: activePlaybackStatsSnapshot?.positionSeconds,
     duration: activePlaybackStatsSnapshot?.durationSeconds,
     bufferHealth:

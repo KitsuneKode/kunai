@@ -1,3 +1,4 @@
+import { noteAskedSource } from "../playback/asked-source";
 import type { PlaybackFailoverNotice } from "../playback/playback-failover-notice";
 import type { PlaybackStatus, SessionState, StateTransition } from "./SessionState";
 
@@ -48,6 +49,10 @@ export function reducePlaybackSessionTransition(
         playbackFailover: transition.failover,
         failoverAwaitingPlayback: failoverAwaitsPlayback(transition.failover),
       };
+    case "NOTE_ASKED_SOURCE":
+      return { ...state, askedSources: noteAskedSource(state.askedSources, transition.source) };
+    case "FORGET_ASKED_SOURCES":
+      return state.askedSources.length === 0 ? state : { ...state, askedSources: [] };
     case "SET_AUTO_NEXT":
       return { ...state, autoNext: transition.notice };
     case "SET_PLAYBACK_RECOVERY_REQUEST":

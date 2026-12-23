@@ -175,7 +175,7 @@ const DEFAULT_RETRY_DELAY_MS = 250;
  */
 const OFFLINE_EVIDENCE_MAX_ATTEMPTS = 2;
 const DEFAULT_HEDGE_DELAY_MS = 0;
-const DEFAULT_MAX_CONCURRENT_CANDIDATES = 2;
+const DEFAULT_MAX_CONCURRENT_CANDIDATES = 3;
 
 export class ProviderEngine {
   private readonly modulesById = new Map<ProviderId, CoreProviderModule>();

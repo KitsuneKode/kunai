@@ -105,6 +105,7 @@ export function renderErrorRootContent(
         problem,
         message,
         source: container.providerRegistry.get(state.provider)?.metadata.name,
+        asked: state.askedSources.map(({ name }) => name),
         can: { retry: true, source: Boolean(state.currentTitle), tracks: canOpenTracks },
         commands: {
           player: fixFor(problem?.cause === "vlc-missing" ? "vlc" : "mpv"),

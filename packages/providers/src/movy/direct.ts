@@ -216,13 +216,15 @@ async function fetchMovyLaneSources(
       const accessRefused = httpStatusToResolveErrorCode(response.status) === "blocked";
       const body = accessRefused ? "" : await response.text().catch(() => "");
       const detail = /"message"\s*:\s*"([^"]{3,120})"/.exec(body)?.[1];
+      // A lane that lacks the title says so in a 500. Asking again gets the same.
+      const missing = /\b(?:title|movie|show|episode|media) not found\b/iu.test(detail ?? "");
       throw new ProviderHttpError({
         message: detail ? `${lane}: ${detail}` : `${lane} sources failed: HTTP ${response.status}`,
         providerId: MOVY_PROVIDER_ID,
         stage: "sources",
         status: response.status,
-        code: accessRefused ? "blocked" : "network-error",
-        retryable: response.status >= 500 || response.status === 429,
+        code: accessRefused ? "blocked" : missing ? "not-found" : "network-error",
+        retryable: !missing && (response.status >= 500 || response.status === 429),
       });
     }
     const ciphertext = await response.text();
@@ -704,7 +706,7 @@ export async function resolveMovyDirect(
                 failureClass:
                   error.code === "blocked"
                     ? ("candidate-blocked" as const)
-                    : error.status === 404 || error.status === 410
+                    : error.code === "not-found" || error.status === 404 || error.status === 410
                       ? ("candidate-empty" as const)
                       : ("candidate-network" as const),
               }

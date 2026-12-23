@@ -10,6 +10,7 @@ import {
   splitEpisodeLabel,
 } from "@/app-shell/stage/playback-facts";
 import { compactPlaybackSubtitleStatus } from "@/app/playback/subtitle-status";
+import type { AskedSource } from "@/domain/playback/asked-source";
 import type { PlaybackTimingMetadata } from "@/domain/types";
 
 const timing: PlaybackTimingMetadata = {
@@ -38,6 +39,26 @@ describe("sourceRows", () => {
     expect(rows.map(({ name, words, dead }) => [name, words, dead])).toEqual([
       ["AllManga", "didn't work", true],
       ["Miruro", "Cancelling…", false],
+    ]);
+  });
+
+  test("every source asked is named with how it went", () => {
+    const asked = [
+      { id: "a", name: "VidLink", outcome: "missing" },
+      { id: "b", name: "Movy", outcome: "asking" },
+      { id: "c", name: "VidRock", outcome: "asking" },
+    ] as const;
+    const words = (askedSources: readonly AskedSource[]) =>
+      sourceRows({ stage: "preparing-provider", providerName: "VidLink", askedSources }).map(
+        (row) => [row.name, row.words],
+      );
+    expect(words(asked)).toEqual([
+      ["VidLink", "doesn't have it"],
+      ["Movy", "asking"],
+      ["VidRock", "asking"],
+    ]);
+    expect(words([asked[0], asked[1], { ...asked[2], outcome: "found" }])).toEqual([
+      ["VidRock", "checking it plays"],
     ]);
   });
 });
@@ -103,6 +124,7 @@ test("the playing screen names quality, source and language in plain words", () 
   expect(plainQuality("1080p · AV1 · 60fps · 6 Mb/s")).toBe("1080p60");
   expect(plainQuality("1080p60 · AV1 · 60fps")).toBe("1080p60");
   expect(plainQuality(undefined)).toBeUndefined();
+  expect(plainQuality("m3u8")).toBeUndefined();
   expect(plainSource("YouTube · primary connection")).toBe("YouTube");
   expect(plainSource("AllManga · server 2")).toBe("AllManga · server 2");
   expect(plainLanguages("ja, en")).toBe("Japanese, English");

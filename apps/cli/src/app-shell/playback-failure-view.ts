@@ -33,6 +33,8 @@ export type FailureViewInput = {
   readonly message?: string | null;
   /** The source that failed last. */
   readonly source?: string;
+  /** Every source that was asked, by name. */
+  readonly asked?: readonly string[];
   readonly can: Readonly<Record<Exclude<FailureActionId, "back">, boolean>>;
   /** The single install command for this machine, per tool; absent when unknown. */
   readonly commands?: {
@@ -96,7 +98,7 @@ function words(input: FailureViewInput): Words {
       };
     }
     case "no-stream":
-      return { headline: "No source has this right now", sourceFirst: true };
+      return nothingFound(input.asked ?? []);
     case "expired-stream":
     case "seek-stuck":
     case "ipc-stuck":
@@ -118,6 +120,17 @@ function words(input: FailureViewInput): Words {
     default:
       return { headline: "It did not start", line: input.message?.trim() || undefined };
   }
+}
+
+function nothingFound(asked: readonly string[]): Words {
+  const [only, ...more] = asked;
+  if (only && more.length === 0)
+    return { headline: `${only} doesn't have this`, sourceFirst: true };
+  return {
+    headline: "No source has this right now",
+    ...(only ? { line: `Asked ${asked.slice(0, -1).join(", ")} and ${asked.at(-1)}.` } : null),
+    sourceFirst: true,
+  };
 }
 
 function missing(name: string, line: string, command: string | null | undefined): Words {

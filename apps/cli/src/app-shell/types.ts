@@ -1,5 +1,6 @@
 import type { CalendarItem } from "@/domain/calendar/calendar-item";
 import type { TitleDetail } from "@/domain/catalog/title-detail";
+import type { AskedSource } from "@/domain/playback/asked-source";
 import type { PlaybackFailoverNotice } from "@/domain/playback/playback-failover-notice";
 import type { PlaybackFailureClass } from "@/domain/playback/playback-failure-class";
 import type { PlaybackProblem } from "@/domain/playback/playback-problem";
@@ -292,6 +293,8 @@ export type LoadingShellState = {
   failureClass?: PlaybackFailureClass | null;
   /** Structured from→to switch. The shell renders it and does not rebuild it. */
   failover?: PlaybackFailoverNotice | null;
+  /** Every source asked for this, in order, and how each one went. */
+  askedSources?: readonly AskedSource[];
   stopHint?: string;
   controlHint?: string;
   /** Active source line (flavor · provider · host). */

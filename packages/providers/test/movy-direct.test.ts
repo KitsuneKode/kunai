@@ -300,6 +300,17 @@ describe("resolveMovyDirect", () => {
     );
   });
 
+  test("a title Movy does not have is a miss that is not asked for again", async () => {
+    const ctx = contextReturning((url) =>
+      url.includes("/seed")
+        ? new Response(JSON.stringify({ seed: FIXTURE.seed, ttlMs: 30000 }), { status: 200 })
+        : new Response(JSON.stringify({ message: "title not found on kinoger" }), { status: 500 }),
+    );
+    const result = await movyProviderModule.resolve(MOVIE_INPUT, ctx);
+    expect(result.status).toBe("exhausted");
+    expect(result.failures?.every((f) => f.code === "not-found" && !f.retryable)).toBe(true);
+  });
+
   test("a decrypt failure classifies as parse-failed and non-retryable, not a network error", async () => {
     const ctx = contextReturning((url) => {
       if (url.includes("/seed")) {
