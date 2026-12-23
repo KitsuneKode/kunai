@@ -1,0 +1,43 @@
+{
+  "success": true,
+  "alias": "re",
+  "data": {
+    "sources": [
+      {
+        "url": "https://example-kaizoku.invalid/hls/ep1/master.m3u8",
+        "isM3U8": true,
+        "quality": "default",
+        "type": "hls"
+      },
+      {
+        "url": "http://insecure.invalid/bad.m3u8",
+        "isM3U8": true,
+        "type": "hls"
+      }
+    ],
+    "subtitles": [
+      {
+        "url": "https://example-kaizoku.invalid/subs/en.vtt",
+        "lang": "eng",
+        "label": "English",
+        "isDefault": true
+      },
+      {
+        "url": "https://example-kaizoku.invalid/subs/es.srt",
+        "lang": "spa",
+        "label": "Spanish",
+        "isDefault": false
+      },
+      {
+        "url": "https://example-kaizoku.invalid/subs/unknown.vtt",
+        "lang": "Unknown",
+        "label": "Unknown",
+        "isDefault": false
+      }
+    ],
+    "intro": { "start": 3, "end": 93 },
+    "outro": { "start": 1379, "end": 1470 },
+    "hasSub": true,
+    "hasDub": true
+  }
+}

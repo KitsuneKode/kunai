@@ -45,6 +45,8 @@ const PROVIDER_ID_CONSTANTS: Record<string, string> = {
   ANIMEGG_PROVIDER_ID: "animegg",
   ANIZONE_PROVIDER_ID: "anizone",
   HIANIME_PROVIDER_ID: "hianime",
+  KAIZOKU_PROVIDER_ID: "kaizoku",
+  PIRATEXPLAY_PROVIDER_ID: "piratexplay",
   KICKASSANIME_PROVIDER_ID: "kickassanime",
   MIRURO_PROVIDER_ID: "miruro",
   MOVY_PROVIDER_ID: "movy",

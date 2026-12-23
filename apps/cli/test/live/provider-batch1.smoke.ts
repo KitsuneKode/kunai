@@ -53,6 +53,26 @@ const config = {
       externalIds: { anilistId: "21" },
     },
   },
+  kaizoku: {
+    mode: "anime" as const,
+    title: {
+      id: "anilist:21",
+      type: "series" as const,
+      name: "One Piece",
+      year: "1999",
+      externalIds: { anilistId: "21" },
+    },
+  },
+  piratexplay: {
+    mode: "anime" as const,
+    title: {
+      id: "anilist:21",
+      type: "series" as const,
+      name: "One Piece",
+      year: "1999",
+      externalIds: { anilistId: "21" },
+    },
+  },
 }[providerId];
 
 if (!config) {
@@ -60,7 +80,7 @@ if (!config) {
     JSON.stringify({
       ok: false,
       stage: "argv",
-      reason: "expected cineruv|modiplay|anilight|anidap|anizone",
+      reason: "expected cineruv|modiplay|anilight|anidap|anizone|kaizoku|piratexplay",
     }),
   );
   process.exit(1);

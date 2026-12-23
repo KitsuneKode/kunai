@@ -5,8 +5,10 @@ import {
   animeggProviderModule,
   anizoneProviderModule,
   hianimeProviderModule,
+  kaizokuProviderModule,
   kickassanimeProviderModule,
   movyProviderModule,
+  piratexplayProviderModule,
   vidrockProviderModule,
   miruroProviderModule,
   rivestreamProviderModule,
@@ -35,6 +37,8 @@ export const relayProviderModules = [
   miruroProviderModule,
   anilightProviderModule,
   anidapProviderModule,
+  kaizokuProviderModule,
+  piratexplayProviderModule,
 ] as const;
 
 export const relayRegistry = buildProviderRelayRegistry(relayProviderModules);

@@ -109,6 +109,20 @@ export const PRODUCTION_PROVIDER_MATRIX: readonly ProviderMatrixEntry[] = [
     fixture: "One Piece E01 (AES-128 HLS, multi-audio + softsubs)",
   },
   {
+    provider: "kaizoku",
+    command: ["bun", "test/live/provider-batch1.smoke.ts", "kaizoku"],
+    playbackCommand: mpvPlayback("kaizoku"),
+    media: "anime",
+    fixture: "One Piece E01 (Re:ANIME / FlixCloud AES-128 HLS, multi-audio + softsubs)",
+  },
+  {
+    provider: "piratexplay",
+    command: ["bun", "test/live/provider-batch1.smoke.ts", "piratexplay"],
+    playbackCommand: mpvPlayback("piratexplay"),
+    media: "anime",
+    fixture: "One Piece E01 (Ravok 1080p multi-audio HLS + WEBVTT)",
+  },
+  {
     provider: "allanime",
     command: ["bun", "test/live/allanime-demonslayer.smoke.ts"],
     playbackCommand: mpvPlayback("allanime"),

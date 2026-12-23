@@ -16,6 +16,8 @@ export const FRONT_DOORS = {
   kickassanime: "https://kaa.al",
   anilight: "https://api.anilight.live",
   anizone: "https://anizone.to",
+  kaizoku: "https://itasha.live",
+  piratexplay: "https://piratexplay.cc",
   anidap: "https://anidap.lol",
   allanime: "https://api.allanime.day",
   youtube: "https://www.youtube.com",
