@@ -9,6 +9,7 @@ import {
   buildDiscordPresenceButtons,
   buildCatalogViewLink,
 } from "./discord-activity-links";
+import { discordOwnArt } from "./discord-art";
 import { createDiscordIpcClient, type DiscordPresenceClient } from "./discord-ipc-client";
 import type {
   PresenceBrowseActivity,
@@ -31,6 +32,8 @@ const DEFAULT_DISCORD_CLIENT_ID = "1502307419047461025";
  */
 export const PRESENCE_SHUTDOWN_CLEAR_BUDGET_MS = 1_500;
 const DISCORD_ACTIVITY_TEXT_LIMIT = 128;
+/** Discord's `status_display_type` for the first line of the card. */
+const DISCORD_STATUS_SHOWS_DETAILS = 2;
 
 /** Shown in diagnostics when IPC/update fails and another consumer may hold the Discord app pipe. */
 const DISCORD_PRESENCE_MULTI_INSTANCE_DIAGNOSTIC =
@@ -213,7 +216,7 @@ export class PresenceServiceImpl implements PresenceService {
 
     try {
       const privacy = this.deps.config.presencePrivacy;
-      const assets = { large_image: "kunai", large_text: "Kunai" };
+      const assets = { large_image: discordOwnArt(false), large_text: "Kunai" };
       const payload: Record<string, unknown> =
         privacy === "private"
           ? { type: 3, details: "Browsing with Kunai", assets }
@@ -639,7 +642,7 @@ export function buildDiscordActivity(
       type: 3,
       details: "Watching with Kunai",
       state: activity.paused ? "Paused" : "Playing",
-      assets: { large_image: "kunai", large_text: "Kunai" },
+      assets: { large_image: discordOwnArt(activity.paused === true), large_text: "Kunai" },
       ...(activity.paused ? { timestamps: null } : {}),
     };
   }
@@ -649,7 +652,11 @@ export function buildDiscordActivity(
     activity.positionSeconds,
     activity.durationSeconds,
   );
-  const posterAsset = buildDiscordPosterAsset(activity.title, activity.episode);
+  const posterAsset = buildDiscordPosterAsset(
+    activity.title,
+    activity.episode,
+    activity.paused === true,
+  );
   const viewLink = buildCatalogViewLink({ mode: activity.mode, title: activity.title });
   const assets = {
     ...posterAsset,
@@ -663,14 +670,15 @@ export function buildDiscordActivity(
     context,
   );
 
-  const hasPlaybackTimeline = "timestamps" in timeline;
-
   return {
     type: 3,
+    // The member list then reads "Watching Dune" rather than "Watching Kunai".
+    status_display_type: DISCORD_STATUS_SHOWS_DETAILS,
     details: limitDiscordText(activity.title.name),
     state: limitDiscordText(stateLine),
     ...urlFields,
-    ...(hasPlaybackTimeline ? timeline : activity.paused ? { timestamps: null } : timeline),
+    // Discord moves the bar by its own clock, so a paused one has to come off.
+    ...(activity.paused ? { timestamps: null } : timeline),
     assets,
     ...(buttons.length > 0 ? { buttons } : null),
   };
@@ -699,25 +707,11 @@ function buildDiscordPlaybackStateLine(
 
   const episodeName = activity.episode.name?.trim();
   const numbered = `S${activity.episode.season} E${activity.episode.episode}`;
-  const episodeLabel = episodeName ? `${numbered} · ${episodeName}` : numbered;
   if (activity.paused) {
-    if (hasDiscordPlaybackTimeline(activity)) {
-      return episodeLabel;
-    }
-    return compact([episodeLabel, progressLabel ? `Paused at ${progressLabel}` : "Paused"]).join(
-      " · ",
-    );
+    return progressLabel ? `${numbered}, paused at ${progressLabel}` : `${numbered}, paused`;
   }
 
-  return episodeLabel;
-}
-
-function hasDiscordPlaybackTimeline(
-  activity: Pick<PresencePlaybackActivity, "positionSeconds" | "durationSeconds">,
-): boolean {
-  const positionSeconds = normalizePresenceSeconds(activity.positionSeconds);
-  const durationSeconds = normalizePresenceSeconds(activity.durationSeconds);
-  return durationSeconds > 0 && durationSeconds > positionSeconds;
+  return episodeName ? `${numbered}: ${episodeName}` : numbered;
 }
 
 export const __testing = {
@@ -733,7 +727,7 @@ function appendWatchSessionSuffix(
   const elapsedMs = context.sessionElapsedMs ?? 0;
   const thresholdMs = context.sessionShowAfterMs ?? 900_000;
   if (elapsedMs < thresholdMs) return state;
-  return `${state} · ${formatSessionDuration(elapsedMs)} with Kunai`;
+  return `${state}, ${formatSessionDuration(elapsedMs)} with Kunai`;
 }
 
 function formatSessionDuration(elapsedMs: number): string {
@@ -789,10 +783,6 @@ function formatMediaTime(seconds: number): string {
     return `${hours}:${String(minutes).padStart(2, "0")}:${String(remainingSeconds).padStart(2, "0")}`;
   }
   return `${minutes}:${String(remainingSeconds).padStart(2, "0")}`;
-}
-
-function compact(values: readonly (string | undefined | null | false)[]): string[] {
-  return values.filter((value): value is string => typeof value === "string" && value.length > 0);
 }
 
 function limitDiscordText(value: string): string {

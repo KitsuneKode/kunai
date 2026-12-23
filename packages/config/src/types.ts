@@ -244,6 +244,8 @@ export interface KitsuneConfig {
   /** Fetch signed source fixes between releases. Off: only when asked. */
   sourceUpdates: boolean;
   hdrMode: HdrMode;
+  /** Trailers play inside the details page where the terminal can draw them. */
+  inlineTrailers: boolean;
   /**
    * Managed mpv hardware decoding. `mpv-default` emits no Kunai `--hwdec`
    * override, so mpv.conf and mpv's own default remain authoritative. `auto` is

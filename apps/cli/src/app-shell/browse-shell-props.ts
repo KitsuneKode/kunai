@@ -3,6 +3,7 @@ import type {
   DetailsSheetAvailability,
   DetailsSheetHistory,
 } from "@/app-shell/details-sheet.model";
+import type { OpenInlineTrailer } from "@/app-shell/stage/stage-trailer";
 import type {
   BrowseIdleContextLoader,
   BrowseLaneCarry,
@@ -58,6 +59,8 @@ export type BrowseShellProps<T> = {
   /** Titles kept out of suggestions, and the way to change that. */
   hiddenTitles?: HiddenTitlesControl<T>;
   onPlayTrailer?: (url: string) => void;
+  /** Absent when the setting keeps trailers in the player window. */
+  openInlineTrailer?: OpenInlineTrailer;
   onOpenLink?: (url: string) => void;
   onResolve: (action: ShellAction, value?: T, carry?: BrowseLaneCarry) => void;
   /** Enter landed on a JUMP TO title row. */

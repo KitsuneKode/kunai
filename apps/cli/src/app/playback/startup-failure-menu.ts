@@ -1,6 +1,7 @@
 import type { PlaybackIteration } from "@/app/playback/playback-iteration";
 import { presentStartupPlaybackFailure } from "@/app/playback/playback-phase-feedback";
 import type { PlaybackRunState } from "@/app/playback/playback-run-state";
+import { recoveryStartIntent } from "@/app/playback/playback-start-intent";
 import type { PostPlaybackMenuDeps } from "@/app/playback/run-post-playback-menu";
 import { streamSelectionFromTrackPick } from "@/app/playback/source-quality";
 import type { Container } from "@/container";
@@ -87,6 +88,8 @@ export async function settleStartupFailurePanel(input: {
     decision = await presentStartupPlaybackFailure({ container, signal, problem });
   }
   if (decision === "retry") {
+    // The attempt that just failed spent its start point, so give it back.
+    run.pendingStart = recoveryStartIntent(resumeSeconds, run.pendingStart);
     run.pendingSourceRefreshAction = "recover";
     return "restart";
   }

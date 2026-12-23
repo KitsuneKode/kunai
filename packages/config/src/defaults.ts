@@ -173,6 +173,7 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   providerDns: "doh",
   sourceUpdates: true,
   hdrMode: "auto",
+  inlineTrailers: true,
   mpvHwdec: "mpv-default",
   mpvAvsyncRecovery: true,
   player: "auto",

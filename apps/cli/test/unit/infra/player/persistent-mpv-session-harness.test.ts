@@ -65,6 +65,8 @@ function createHarness(
   harnessOptions: {
     readonly beforeSend?: (command: readonly unknown[]) => Promise<void> | void;
     readonly downloadSubtitle?: PersistentMpvSessionRuntime["downloadSubtitle"];
+    /** The one command mpv says no to. */
+    readonly refuse?: string;
   } = {},
 ) {
   let callbacks!: CapturedCallbacks;
@@ -88,6 +90,8 @@ function createHarness(
     async send(command) {
       commands.push([...command]);
       await harnessOptions.beforeSend?.(command);
+      if (command[0] === harnessOptions.refuse)
+        return { ok: false, command, requestId: commands.length, error: "refused" };
       return {
         ok: true,
         command,
@@ -113,7 +117,8 @@ function createHarness(
     waitForIpcEndpoint: async () => true,
     async openIpcSession(options) {
       callbacks = options;
-      return ipc;
+      // Every connection is its own link, as it is with mpv.
+      return { ...ipc };
     },
   };
   return {
@@ -447,9 +452,17 @@ describe("PersistentMpvSession fake IPC lifecycle harness", () => {
       duringStartup,
     });
 
-    async function startSession(maxAttempts: number) {
+    async function startSession(
+      maxAttempts: number,
+      harnessOptions: Parameters<typeof createHarness>[0] = {},
+    ) {
       const events: PlayerPlaybackEvent[] = [];
-      const harness = createHarness();
+      const harness = createHarness(harnessOptions);
+      const waits: { readonly ms: number; readonly end: () => void }[] = [];
+      harness.runtime.sleep = (ms) =>
+        new Promise((resolve) => {
+          waits.push({ ms, end: resolve });
+        });
       let emitWatchdog!: (event: PlayerPlaybackEvent) => void;
       harness.runtime.createPlaybackWatchdog = (emit) => {
         emitWatchdog = emit;
@@ -484,8 +497,83 @@ describe("PersistentMpvSession fake IPC lifecycle harness", () => {
         emit: (event: PlayerPlaybackEvent) => emitWatchdog(event),
         loads,
         escalations,
+        /** Lets the wait of this length pass. */
+        endWait: async (ms: number) => {
+          await waitFor(() => waits.some((wait) => wait.ms === ms));
+          for (const wait of waits) if (wait.ms === ms) wait.end();
+          await flushAsyncWork();
+        },
       };
     }
+
+    test("a reload mpv accepted but never opened ends in source failover, once", async () => {
+      const run = await startSession(1);
+      try {
+        run.emit(stall(false));
+        await run.endWait(30_000);
+        expect(run.escalations()).toHaveLength(1);
+        expect(pendingLoadOwners(run.session)).toBe(0);
+      } finally {
+        run.harness.endProcess();
+        await run.session.close();
+      }
+    });
+
+    test("a reload that did open is left alone by its deadline", async () => {
+      const run = await startSession(1);
+      try {
+        run.emit(stall(false));
+        await flushAsyncWork();
+        run.harness.callbacks().onFileLoaded?.({ observedAt: 5 });
+        await run.endWait(30_000);
+        expect(run.escalations()).toEqual([]);
+      } finally {
+        run.harness.endProcess();
+        await run.session.close();
+      }
+    });
+
+    test("a reload mpv refuses goes to source failover instead of a frozen picture", async () => {
+      const run = await startSession(2, { refuse: "loadfile" });
+      try {
+        run.emit(stall(false));
+        await waitFor(() => run.escalations().length > 0);
+        expect(run.escalations()).toHaveLength(1);
+      } finally {
+        run.harness.endProcess();
+        await run.session.close();
+      }
+    });
+
+    test("a dropped control link is opened again, and playback goes on", async () => {
+      const run = await startSession(0);
+      try {
+        run.harness.callbacks().onClose?.("dropped");
+        expect(run.session.isReusable()).toBe(false);
+        await run.endWait(1_000);
+        expect(run.session.isReusable()).toBe(true);
+        expect(run.escalations()).toEqual([]);
+      } finally {
+        run.harness.endProcess();
+        await run.session.close();
+      }
+    });
+
+    test("a control link that stays gone hands the stream on; an mpv that quit does not", async () => {
+      for (const quits of [false, true]) {
+        const run = await startSession(0);
+        try {
+          run.harness.runtime.openIpcSession = () => Promise.reject(new Error("no answer"));
+          run.harness.callbacks().onClose?.("dropped");
+          if (quits) run.harness.endProcess();
+          await run.endWait(1_000);
+          expect(run.escalations()).toHaveLength(quits ? 0 : 1);
+        } finally {
+          run.harness.endProcess();
+          await run.session.close();
+        }
+      }
+    });
 
     test("with the in-place reload off, a post-start stall goes straight to source failover", async () => {
       const run = await startSession(0);

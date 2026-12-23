@@ -91,3 +91,12 @@ export function computeInProcessReconnectSeek(
   const seekSeconds = Math.min(pos, Math.max(durationSeconds - 0.5, 0));
   return { seekSeconds, shouldSeek: seekSeconds >= 0.25 };
 }
+
+/** What the app hears about a reload: that it began, and how it went. */
+export function reconnectEvent(
+  phase: "started" | "complete" | "failed",
+  attempt: number,
+  detail: string,
+): PlayerPlaybackEvent {
+  return { type: "mpv-in-process-reconnect", phase, attempt, detail };
+}

@@ -65,6 +65,7 @@ describe("outer loop autoplay predicates", () => {
         autoplayPaused: false,
         autoplaySessionPaused: true,
         signalAborted: false,
+        staying: false,
       }),
     ).toBe(false);
   });

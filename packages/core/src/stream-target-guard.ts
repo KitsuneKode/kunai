@@ -169,6 +169,19 @@ async function resolveHostAddresses(host: string): Promise<string[]> {
 }
 
 /**
+ * The addresses to connect to, in order. A player tries both families and keeps
+ * whichever answers. A check that held on to the first answer called a stream
+ * dead on every network that offers IPv6 and does not carry it, so IPv4 goes
+ * first and one other address gets its turn.
+ */
+function addressesToTry(addresses: readonly string[]): readonly string[] {
+  const v4 = addresses.filter((address) => !address.includes(":"));
+  const v6 = addresses.filter((address) => address.includes(":"));
+  const [first, second] = v4.length > 0 ? [v4[0], v6[0] ?? v4[1]] : v6;
+  return [first, second].filter((address): address is string => address !== undefined);
+}
+
+/**
  * Which hop a probe failed on. After a redirect the failing host is the
  * redirect target, not the URL the caller asked for, and refusal evidence must
  * name the host that actually failed. Recorded beside the error rather than by
@@ -247,7 +260,7 @@ export async function fetchProbeTarget(options: {
     if (literalBlocked) {
       return blocked(literalBlocked);
     }
-    let requestTarget = target;
+    let requestTargets: readonly string[] = [target];
     let requestInit: RequestInit & { proxy?: false; tls?: { serverName: string } } =
       headersInit === options.init.headers
         ? options.init
@@ -273,13 +286,13 @@ export async function fetchProbeTarget(options: {
           return blocked(`${reason} (DNS answer for ${host})`);
         }
       }
-      const address = addresses[0];
-      if (!address) return blocked(`No vetted DNS address for ${host}`);
-      const pinned = new URL(target);
-      pinned.hostname = address.includes(":") ? `[${address}]` : address;
+      requestTargets = addressesToTry(addresses).map((address) => {
+        const pinned = new URL(target);
+        pinned.hostname = address.includes(":") ? `[${address}]` : address;
+        return pinned.toString();
+      });
       const headers = new Headers(headersInit);
       headers.set("Host", parsed.host);
-      requestTarget = pinned.toString();
       requestInit = {
         ...options.init,
         headers,
@@ -293,17 +306,24 @@ export async function fetchProbeTarget(options: {
     if (signal?.aborted || options.remaining() <= 0) {
       return { kind: "timeout" };
     }
-    let response: Response;
-    try {
-      response = await options.fetchImpl(requestTarget, {
-        ...requestInit,
-        redirect: "manual",
-        signal: signal ?? null,
-      });
-    } catch (error) {
-      if (error instanceof Error) probeFailureTargets.set(error, target);
-      throw error;
+    let response: Response | undefined;
+    for (const [index, requestTarget] of requestTargets.entries()) {
+      try {
+        response = await options.fetchImpl(requestTarget, {
+          ...requestInit,
+          redirect: "manual",
+          signal: signal ?? null,
+        });
+        break;
+      } catch (error) {
+        // An address that refuses says nothing about the host's other one.
+        const another = index + 1 < requestTargets.length;
+        if (another && !signal?.aborted && options.remaining() > 0) continue;
+        if (error instanceof Error) probeFailureTargets.set(error, target);
+        throw error;
+      }
     }
+    if (!response) return { kind: "timeout" };
     if (options.followRedirects !== false && REDIRECT_STATUSES.has(response.status)) {
       const location = response.headers.get("location");
       if (location && hop < MAX_PROBE_REDIRECT_HOPS) {

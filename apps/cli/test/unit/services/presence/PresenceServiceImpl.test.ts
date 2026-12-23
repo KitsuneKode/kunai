@@ -5,6 +5,7 @@ import type { ConfigService, KitsuneConfig } from "@/services/persistence/Config
 import { DEFAULT_CONFIG } from "@/services/persistence/ConfigStore";
 import { resolveTuning } from "@/services/persistence/tuning";
 import { buildPlayableWebUrlForActivity } from "@/services/presence/discord-activity-links";
+import { discordOwnArt } from "@/services/presence/discord-art";
 import {
   __testing as presenceTesting,
   buildDiscordActivity,
@@ -120,7 +121,7 @@ describe("PresenceServiceImpl", () => {
       details: "Watching with Kunai",
       state: "Playing",
       type: 3,
-      assets: { large_image: "kunai", large_text: "Kunai" },
+      assets: { large_image: discordOwnArt(false), large_text: "Kunai" },
     });
     expect(buildDiscordActivity(activity, "private").buttons).toBeUndefined();
     expect(buildDiscordActivity(activity, "private")).not.toHaveProperty("timestamps");
@@ -164,10 +165,10 @@ describe("PresenceServiceImpl", () => {
 
       expect(buildDiscordActivity(activity, "full")).toMatchObject({
         timestamps: { start: 880, end: 2380 },
-        assets: { large_image: "kunai" },
+        assets: { large_image: discordOwnArt(false) },
       });
       expect(buildDiscordActivity(activity, "full").assets).toMatchObject({
-        large_image: "kunai",
+        large_image: discordOwnArt(false),
         large_text: "Breaking Bad",
       });
     } finally {
@@ -266,7 +267,7 @@ describe("PresenceServiceImpl", () => {
     });
     // AniList has no per-episode page, so linking the state row would repeat the title link.
     expect(payload).not.toHaveProperty("state_url");
-    expect(String(payload.state)).toContain("S1 E14 · Smells Like Trouble");
+    expect(String(payload.state)).toContain("S1 E14: Smells Like Trouble");
     expect(payload).not.toHaveProperty("largeImageKey");
     expect(payload).not.toHaveProperty("smallImageKey");
     expect(JSON.stringify(payload)).not.toContain("signed-provider.example");
@@ -349,10 +350,10 @@ describe("PresenceServiceImpl", () => {
     const payload = buildDiscordActivity(activity, "full");
     expect(payload.details).toBe("Breaking Bad");
     expect(String(payload.state)).toContain("S4 E9");
-    // SAFETY: the fixture activity always carries a timestamps pair.
-    const timestamps = payload.timestamps as { start: number; end: number };
-    expect(timestamps.end - timestamps.start).toBe(1440);
-    expect(payload).not.toHaveProperty("small_image");
+    // Discord advances the bar by its own clock, so a paused title has none.
+    expect(payload.timestamps).toBeNull();
+    expect(payload.state).toBe("S4 E9, paused at 12:14 / 24:00");
+    expect(payload.assets).toMatchObject({ large_image: discordOwnArt(true) });
   });
 
   test("falls back to paused text when duration is unknown", () => {
@@ -369,9 +370,7 @@ describe("PresenceServiceImpl", () => {
     expect(buildDiscordActivity(activity, "full")).toMatchObject({
       timestamps: null,
     });
-    expect(String(buildDiscordActivity(activity, "full").state)).toContain(
-      "S4 E9 · Paused at 2:00",
-    );
+    expect(String(buildDiscordActivity(activity, "full").state)).toContain("S4 E9, paused at 2:00");
   });
 
   test("includes episode numbers even when the episode has a title", () => {
@@ -383,7 +382,7 @@ describe("PresenceServiceImpl", () => {
       startedAtMs: 1000,
     };
 
-    expect(String(buildDiscordActivity(activity, "full").state)).toContain("S1 E5 · Jiwon&Jiwon");
+    expect(String(buildDiscordActivity(activity, "full").state)).toContain("S1 E5: Jiwon&Jiwon");
   });
 
   test("appends binge session suffix after the configured threshold", () => {
@@ -404,7 +403,7 @@ describe("PresenceServiceImpl", () => {
           sessionShowAfterMs: 15 * 60_000,
         }).state,
       ),
-    ).toContain("S4 E9 · Bug");
+    ).toContain("S4 E9: Bug");
 
     expect(
       String(
@@ -413,7 +412,7 @@ describe("PresenceServiceImpl", () => {
           sessionShowAfterMs: 15 * 60_000,
         }).state,
       ),
-    ).toContain("S4 E9 · Bug");
+    ).toContain("S4 E9: Bug");
     expect(
       String(
         buildDiscordActivity(activity, "full", {

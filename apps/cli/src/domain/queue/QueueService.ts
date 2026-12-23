@@ -78,6 +78,11 @@ export class QueueService {
     return this.repo.acknowledgePlaybackStarted(intent.queueEntryId, this.sessionId, at);
   }
 
+  /** Take back an acknowledgement: the source played a notice, not the title. */
+  reopenAcknowledged(intent: QueuePlaybackIntent, at = new Date().toISOString()): boolean {
+    return this.repo.reopenAcknowledged(intent.queueEntryId, this.sessionId, at);
+  }
+
   /** Pre-start failure: restore the exact claimed row and retain failure context. */
   rollbackBeforeStart(intent: QueuePlaybackIntent, failure: QueuePlaybackFailureContext): boolean {
     return this.repo.restoreInFlightToPending(intent.queueEntryId, this.sessionId, failure);

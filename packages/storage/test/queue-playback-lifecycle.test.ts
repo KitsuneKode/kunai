@@ -280,3 +280,16 @@ test("non-object external_ids_json values read as absent, not as truthy garbage"
   );
   expect(repo.getById(entry.id)?.externalIds).toEqual({ anilistId: "123" });
 });
+
+test("a start that turned out wrong can be taken back, and only by its own session", () => {
+  const repo = createRepo();
+  const a = enqueue(repo, "session", "a");
+  expect(repo.reopenAcknowledged(a.id, "session", NOW)).toBe(false);
+  repo.markInFlight(a.id, "session", NOW);
+  repo.acknowledgePlaybackStarted(a.id, "session", NOW);
+
+  expect(repo.reopenAcknowledged(a.id, "other-session", NOW)).toBe(false);
+  expect(repo.reopenAcknowledged(a.id, "session", NOW)).toBe(true);
+  expect(repo.getById(a.id)).toMatchObject({ status: "in-flight" });
+  expect(repo.getById(a.id)?.playedAt).toBeUndefined();
+});

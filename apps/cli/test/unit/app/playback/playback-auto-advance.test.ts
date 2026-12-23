@@ -293,7 +293,9 @@ describe("openPostPlayAndRunUpNext", () => {
         autoplayPaused: false,
         autoplaySessionPaused: false,
         signalAborted: false,
+        staying: false,
       }),
+      stayHere: () => {},
     };
 
     const outcome = await openPostPlayAndRunUpNext(
@@ -327,7 +329,9 @@ describe("openPostPlayAndRunUpNext", () => {
         autoplayPaused: false,
         autoplaySessionPaused: false,
         signalAborted: false,
+        staying: false,
       }),
+      stayHere: () => {},
     };
 
     const outcome = await openPostPlayAndRunUpNext(
@@ -367,7 +371,9 @@ describe("openPostPlayAndRunUpNext", () => {
         autoplayPaused: false,
         autoplaySessionPaused: false,
         signalAborted: false,
+        staying: false,
       }),
+      stayHere: () => {},
     };
 
     const outcome = await openPostPlayAndRunUpNext(
@@ -382,5 +388,46 @@ describe("openPostPlayAndRunUpNext", () => {
     expect(outcome.kind).toBe("proceed");
     expect(h.rollbacks).toHaveLength(1);
     expect(h.loop.run.playbackSession.autoplayPaused).toBe(true);
+  });
+
+  test("stop after this title holds back the queue as well as the next episode", async () => {
+    const queueHead = makeQueueEntry(planMediaQueuePlacement("next").priority);
+    const h = createHarness({ queueHead, stopAfterCurrent: true });
+    const plan = await advanceToNextEpisode(
+      h.loop,
+      h.attempt,
+      h.episodeContext,
+      h.ready,
+      h.prefetch,
+      eofResult(),
+    );
+    if (plan.kind !== "proceed") throw new Error("the next episode started");
+    const outcome = await openPostPlayAndRunUpNext(
+      h.loop,
+      h.attempt,
+      h.episodeContext,
+      h.prefetch,
+      eofResult(),
+      plan,
+    );
+    expect(outcome.kind).toBe("proceed");
+    expect(h.rollbacks).toHaveLength(0);
+    // The session flag is spent by now; the menu must still be told to stay.
+    expect(plan.readAutoAdvanceGuards().staying).toBe(true);
+  });
+
+  test("a dismissed countdown keeps every later automatic start quiet", async () => {
+    const h = createHarness({});
+    const plan = await advanceToNextEpisode(
+      h.loop,
+      h.attempt,
+      h.episodeContext,
+      h.ready,
+      h.prefetch,
+      eofResult(),
+    );
+    if (plan.kind !== "proceed") return;
+    plan.stayHere();
+    expect(plan.readAutoAdvanceGuards().staying).toBe(true);
   });
 });

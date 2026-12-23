@@ -47,8 +47,11 @@ import {
  *   through `@kunai/core`.
  */
 
-/** Safety net only — the caller owns stop() for real lifetime. */
-const DEFAULT_IDLE_TIMEOUT_MS = 15 * 60_000;
+/**
+ * Safety net only: the caller owns stop() for the real lifetime. It is longer
+ * than a pause for dinner or a night, since a paused player asks for nothing.
+ */
+const DEFAULT_IDLE_TIMEOUT_MS = 12 * 60 * 60_000;
 /** Playlists and MPDs are small; a hostile body is not allowed to be a movie. */
 const MAX_PLAYLIST_BYTES = 4 * 1024 * 1024;
 const MAX_SNIFF_BYTES = 16 * 1024;

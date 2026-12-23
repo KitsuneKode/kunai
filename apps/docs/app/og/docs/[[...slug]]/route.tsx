@@ -1,3 +1,4 @@
+import art from "@/lib/brand/social-art/docs.json";
 import { socialCard } from "@/lib/brand/social-card";
 import { clipLine, splitHeadline } from "@/lib/brand/split-headline";
 import { source } from "@/lib/source";
@@ -37,6 +38,7 @@ export async function GET(
   const page = source.getPage((await params).slug);
 
   return socialCard({
+    art,
     headline: splitHeadline(page?.data.title ?? "", "Kunai docs"),
     line: page?.data.description
       ? clipLine(page.data.description, LINE_BUDGET)

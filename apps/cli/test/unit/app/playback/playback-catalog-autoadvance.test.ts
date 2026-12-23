@@ -49,6 +49,7 @@ async function plan(head: QueueEntry) {
       autoplayPaused: false,
       autoplaySessionPaused: false,
       signalAborted: false,
+      staying: false,
     },
     queueHead: head,
     seriesDone: false,

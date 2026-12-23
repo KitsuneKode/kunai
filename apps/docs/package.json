@@ -41,6 +41,7 @@
     "react-markdown": "catalog:web",
     "recharts": "3.11.1",
     "remark-gfm": "catalog:web",
+    "sharp": "0.35.5",
     "tailwind-merge": "catalog:web",
     "tw-animate-css": "catalog:web"
   },

@@ -22,6 +22,7 @@ export const metadata: Metadata = buildPageMetadata({
   description: HOME_DESCRIPTION,
   socialDescription: "Type a title in your terminal, watch it in mpv.",
   path: "/",
+  socialVideo: true,
 });
 
 export default function HomePage() {

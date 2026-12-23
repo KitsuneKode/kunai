@@ -13,6 +13,9 @@ export interface PlaybackWatchdog {
   reset(): void;
 }
 
+/** A timer this late was not slow, it was asleep with the computer. */
+const SLEEP_GAP_MS = 10_000;
+
 function isPlaybackInactive(sample: PlayerStatsSample): boolean {
   // core-idle also means cache starvation or restart, not a user pause.
   // Explicit pause and no loaded file are the states that stop stall clocks.
@@ -73,6 +76,7 @@ export function createPlaybackWatchdog(
   let videoLostAtPosition: number | null = null;
   let emittedVideoLost = false;
   let emittedProgressEscalation = false;
+  let lastTickAt = Date.now();
 
   const observeVideoOutput = (sample: PlayerStatsSample) => {
     if (hasDecodedVideo(sample)) {
@@ -105,36 +109,45 @@ export function createPlaybackWatchdog(
     lastProgressAt = observedAt;
     lastCacheProgressAt = observedAt;
     emittedStreamStall = false;
+    emittedProgressEscalation = false;
+  };
+
+  /** Start every stall clock again from now, keeping what has already played. */
+  const forgiveElapsed = (now: number, positionSeconds: number) => {
+    resetProgressClock(now, positionSeconds);
+    seekingSince = null;
+    emittedSeekStall = false;
+    networkReadDeadSince = null;
+    emittedNetworkReadDead = false;
+    bufferingSince = null;
+    emittedSlowNetwork = false;
   };
 
   const timer = setInterval(() => {
+    const now = Date.now();
+    const sinceLastTick = now - lastTickAt;
+    lastTickAt = now;
     const sample = latest;
     if (!sample) return;
 
-    const now = Date.now();
+    // The timer itself did not run: the computer slept. The clock moved on but
+    // the player never had that time to make progress, so it gets a fresh start.
+    if (sinceLastTick > intervalMs + SLEEP_GAP_MS) {
+      forgiveElapsed(now, sample.positionSeconds);
+      return;
+    }
+
     const userPausedOrIdle = isPlaybackInactive(sample);
 
     if (userPausedOrIdle) {
       pausedOrIdle = true;
-      resetProgressClock(now, sample.positionSeconds);
-      seekingSince = null;
-      emittedSeekStall = false;
-      networkReadDeadSince = null;
-      emittedNetworkReadDead = false;
-      bufferingSince = null;
-      emittedSlowNetwork = false;
+      forgiveElapsed(now, sample.positionSeconds);
       return;
     }
 
     if (pausedOrIdle) {
       pausedOrIdle = false;
-      resetProgressClock(now, sample.positionSeconds);
-      seekingSince = null;
-      emittedSeekStall = false;
-      networkReadDeadSince = null;
-      emittedNetworkReadDead = false;
-      bufferingSince = null;
-      emittedSlowNetwork = false;
+      forgiveElapsed(now, sample.positionSeconds);
     }
 
     if (sample.seeking) {
@@ -143,6 +156,16 @@ export function createPlaybackWatchdog(
       if (seekingForMs >= seekStallAfterMs && !emittedSeekStall) {
         emittedSeekStall = true;
         emit({ type: "seek-stalled", secondsSeeking: Math.round(seekingForMs / 1000) });
+      }
+      // A seek that never lands is a dead stream like any other.
+      if (seekingForMs >= progressEscalateAfterMs && !emittedProgressEscalation) {
+        emittedProgressEscalation = true;
+        emit({
+          type: "stream-stalled",
+          secondsWithoutProgress: Math.round(seekingForMs / 1000),
+          stallKind: "progress",
+          duringStartup: !hasProgress,
+        });
       }
       return;
     }
@@ -278,6 +301,7 @@ export function createPlaybackWatchdog(
         lastProgressAt = sample.observedAt;
         lastCacheProgressAt = sample.observedAt;
         emittedStreamStall = false;
+        emittedProgressEscalation = false;
         networkReadDeadSince = null;
         emittedNetworkReadDead = false;
         bufferingSince = null;
@@ -330,7 +354,6 @@ export function createPlaybackWatchdog(
       hadDecodedVideo = false;
       videoLostAtPosition = null;
       emittedVideoLost = false;
-      emittedProgressEscalation = false;
     },
     stop() {
       clearInterval(timer);

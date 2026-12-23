@@ -6,6 +6,7 @@ import type { EpisodeInfo } from "@/domain/types";
 
 export interface QueuePlaybackAttemptPort {
   acknowledgePlaybackStarted(intent: QueuePlaybackIntent, at?: string): boolean;
+  reopenAcknowledged(intent: QueuePlaybackIntent, at?: string): boolean;
   rollbackBeforeStart(intent: QueuePlaybackIntent, failure: QueuePlaybackFailureContext): boolean;
 }
 
@@ -15,6 +16,8 @@ export interface QueuePlaybackAttempt {
   setStage(stage: QueuePlaybackFailureContext["stage"]): void;
   /** `started` is the episode that began; a claim naming another one is not consumed. */
   acknowledgeStarted(at?: string, started?: EpisodeInfo): boolean;
+  /** What started was not the title, so the next source or the rollback decides. */
+  withdrawStart(): void;
   rollbackIfUnacknowledged(code: QueuePlaybackFailureContext["code"], detail?: string): boolean;
 }
 
@@ -48,6 +51,9 @@ export function createQueuePlaybackAttempt(
       const ok = queue.acknowledgePlaybackStarted(intent, at ?? now());
       if (ok) acknowledged = true;
       return ok;
+    },
+    withdrawStart() {
+      if (acknowledged && queue.reopenAcknowledged(intent, now())) acknowledged = false;
     },
     rollbackIfUnacknowledged(code, detail) {
       if (acknowledged || rolledBack) return false;

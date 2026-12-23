@@ -99,6 +99,16 @@ describe("the opening as a show", () => {
     expect(it.settled()).toBe(1);
   });
 
+  test("a key pressed while the picture loads counts too", async () => {
+    const it = stage();
+    let words = 0;
+    it.show.skip();
+    void it.show.film(GRADE, () => void (words += 1));
+    await it.run(50);
+    expect(words).toBe(1);
+    expect(it.settled()).toBe(1);
+  });
+
   test("a second choice takes over from the first in the middle", async () => {
     const it = stage();
     void it.show.turnTo("bus", GRADE);

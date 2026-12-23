@@ -650,4 +650,51 @@ describe("playback-watchdog", () => {
     expect(escalations).toHaveLength(0);
     watchdog.stop();
   });
+
+  describe("time the player never had", () => {
+    const watch = () => {
+      const events: PlayerPlaybackEvent[] = [];
+      const watchdog = createPlaybackWatchdog((event) => events.push(event), {
+        intervalMs: 1_000,
+        stallAfterMs: 5_000,
+        progressEscalateAfterMs: 30_000,
+      });
+      watchdog.observe({ source: "ipc", observedAt: 0, positionSeconds: 50, durationSeconds: 900 });
+      return { watchdog, stalls: () => events.filter((event) => event.type === "stream-stalled") };
+    };
+    const tick = (seconds: number) => {
+      for (let i = 0; i < seconds; i++) {
+        nowMs += 1_000;
+        runTimers();
+      }
+    };
+
+    test("a computer that slept comes back without a stall", () => {
+      const { watchdog, stalls } = watch();
+      tick(2);
+      nowMs += 60 * 60 * 1_000;
+      runTimers();
+      expect(stalls()).toEqual([]);
+      // From there the clock is a normal one again.
+      tick(6);
+      expect(stalls()).toHaveLength(1);
+      watchdog.stop();
+    });
+
+    test("a seek that never lands is reported once as a dead stream", () => {
+      const { watchdog, stalls } = watch();
+      watchdog.observe({
+        source: "ipc",
+        observedAt: 0,
+        positionSeconds: 50,
+        durationSeconds: 900,
+        seeking: true,
+      });
+      tick(29);
+      expect(stalls()).toEqual([]);
+      tick(10);
+      expect(stalls()).toMatchObject([{ stallKind: "progress" }]);
+      watchdog.stop();
+    });
+  });
 });

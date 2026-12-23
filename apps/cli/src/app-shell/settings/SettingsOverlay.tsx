@@ -15,6 +15,7 @@ import { listSettingsTabLabels } from "./build-page";
 import { buildSettingsSubmenuView } from "./build-submenu";
 import { selectableSettingsRows } from "./navigation";
 import type { SettingsPointerEvent } from "./pointer";
+import { KEYSTROKE_ONLY_SETTING } from "./pointer";
 import { settingLine, SettingsRows } from "./settings-rows";
 import type {
   BuiltSettingsPage,
@@ -28,6 +29,7 @@ const UP_DOWN: StageKey = { key: "↑ ↓", label: "choose" };
 
 function rowKeys(row: BuiltSettingsRow | undefined, sections: boolean): readonly StageKey[] {
   const kind = row?.def.kind;
+  const consent = row?.def.id === KEYSTROKE_ONLY_SETTING;
   const verb =
     kind === "boolean"
       ? row?.valueSummary === "on"
@@ -39,7 +41,8 @@ function rowKeys(row: BuiltSettingsRow | undefined, sections: boolean): readonly
           ? "next"
           : "change";
   return [
-    ...(row ? [{ key: "Enter", label: verb, press: PRESS.enter }] : []),
+    // Consent is typed. Naming the key is fine, pressing it for a click is not.
+    ...(row ? [{ key: "Enter", label: verb, ...(consent ? null : { press: PRESS.enter }) }] : []),
     ...(sections ? [{ key: "Tab", label: "next page", press: PRESS.tab }] : []),
     { key: "/", label: "find", press: PRESS.slash },
     { key: "Esc", label: "back", press: PRESS.escape },

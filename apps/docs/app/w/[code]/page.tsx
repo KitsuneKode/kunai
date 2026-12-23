@@ -21,7 +21,7 @@ export async function generateMetadata({ params }: SharePageProps): Promise<Meta
   const title = titleFor(shared.ref);
   return {
     ...buildPageMetadata({
-      title: `${title} · shared with Kunai`,
+      title: `${title}, shared with you`,
       description: `${positionFor(shared.ref)}. Open it in Kunai, or install Kunai first.`,
       path: `/w/${code}`,
       socialImage: "segment",

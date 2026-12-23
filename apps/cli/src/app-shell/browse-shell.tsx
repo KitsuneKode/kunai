@@ -13,7 +13,7 @@ import { matchLocalTitles, type LocalTitleEntry } from "@/domain/palette/local-t
 import type { FilterStateKey } from "@/domain/search/SearchIntent";
 import type { ScoredSuggestion } from "@/domain/search/suggestion-engine";
 import type { SearchResult } from "@/domain/types";
-import { fetchTitlePage, peekTitleDetail } from "@/services/catalog/title-page";
+import { peekTitleDetail } from "@/services/catalog/title-page";
 import { addSearchQuery } from "@/services/persistence/search-history";
 import { Box, Text, useInput, type DOMElement } from "ink";
 import React, {
@@ -65,16 +65,13 @@ import {
 } from "./browse-shell-view";
 import { momentForBrowseEmpty } from "./companion-moment";
 import { CompanionHost } from "./CompanionHost";
-import {
-  buildDetailsFetchErrorSheet,
-  buildDetailsSheet,
-  type DetailsSheetModel,
-} from "./details-sheet.model";
+import { buildDetailsSheet, type DetailsSheetModel } from "./details-sheet.model";
 import { useFlashMessage } from "./hooks/use-flash-message";
 import { useHiddenTitles } from "./hooks/use-hidden-titles";
 import { useResultPointer } from "./hooks/use-result-pointer";
 import { resolveSuggestionDebounceMs } from "./hooks/use-search-suggestions";
 import { useSuggestionBand } from "./hooks/use-suggestion-band";
+import { loadDetailsSheet } from "./load-details-sheet";
 import { MouseTarget, useMouseRegion } from "./mouse/MouseRegions";
 import { useOfflineBrowseCommands } from "./offline-mode-context";
 import { plainModeEnabled } from "./plain-mode";
@@ -124,6 +121,7 @@ import { OPEN_EXAMPLES, StageOpen, useOpenArtwork } from "./stage/stage-open";
 import { StageKeyRow, stageMargin, StageTabs } from "./stage/stage-parts";
 import { resultRowHeight, StageResults } from "./stage/stage-results";
 import { useStageMounted } from "./stage/stage-store";
+import { useTrailer } from "./stage/stage-trailer";
 import { useStageArtwork } from "./stage/use-stage-artwork";
 import { getSuggestionBandRowCount, SearchSuggestionBand } from "./suggestion-band-ui";
 import {
@@ -183,6 +181,7 @@ export function BrowseShell<T>({
   onFollowSelected,
   hiddenTitles,
   onPlayTrailer,
+  openInlineTrailer,
   onOpenLink,
   onResolve,
   onTitlePick,
@@ -585,14 +584,22 @@ export function BrowseShell<T>({
     onOpenRef.current = null;
   }, []);
 
+  const trailer = useTrailer({
+    open: openInlineTrailer,
+    openWindow: onPlayTrailer,
+    // A page or the command list on top takes the place it plays in.
+    active: !rootContentSuspended && !commandMode,
+  });
+  const { stop: stopTrailer } = trailer;
   const closeDetails = useCallback(() => {
     detailRequestGateRef.current.invalidate();
     clearRootContentTransitionFrame();
     setDetails(null);
+    stopTrailer();
     const restore = focusZoneBeforeOverlayRef.current;
     focusZoneBeforeOverlayRef.current = null;
     if (restore) setFocusZone(restore);
-  }, [detailRequestGateRef]);
+  }, [detailRequestGateRef, stopTrailer]);
 
   useEffect(() => {
     if (displayOptions.length === 0) {
@@ -655,17 +662,8 @@ export function BrowseShell<T>({
         if (!detailRequestGateRef.current.isCurrent(requestId)) return;
         setDetails((current) => (current ? { ...current, sheet } : current));
       };
-      void (async () => {
-        try {
-          const detail = await fetchTitlePage(titleId, seed.type, undefined, {
-            externalIds: value?.externalIds,
-            isAnime: mode === "anime" || value?.isAnime === true,
-          });
-          show(buildDetailsSheet({ seed, detail, ...local }));
-        } catch {
-          show(buildDetailsFetchErrorSheet({ seed, ...local }));
-        }
-      })();
+      const isAnime = mode === "anime" || value?.isAnime === true;
+      void loadDetailsSheet(titleId, { seed, ...local }, value?.externalIds, isAnime).then(show);
     },
     [mode, focusZone, detailsContextFor, detailRequestGateRef, setCommandMode],
   );
@@ -922,6 +920,7 @@ export function BrowseShell<T>({
         queue: Boolean(onQueueSelected),
         download: true,
         trailer: Boolean(onPlayTrailer),
+        trailerOn: trailer.on,
         page: Boolean(onOpenLink),
       })
     : [];
@@ -942,12 +941,10 @@ export function BrowseShell<T>({
         runRowCommand("download", details.option);
         return;
       case "trailer":
-        if (details.sheet.trailerUrl) onPlayTrailer?.(details.sheet.trailerUrl);
+        if (details.sheet.trailerUrl) trailer.toggle(details.sheet.trailerUrl);
         return;
-      case "page": {
-        const link = details.sheet.links.items[0];
-        if (link) onOpenLink?.(link.url);
-      }
+      case "page":
+        details.sheet.links.items.slice(0, 1).forEach((link) => onOpenLink?.(link.url));
     }
   };
 
@@ -1217,7 +1214,7 @@ export function BrowseShell<T>({
   useInput((input, key) => {
     pointer.forget();
     if (rootContentSuspended) return;
-    recordKeystroke("browse", key.upArrow ? "up" : key.downArrow ? "down" : input);
+    recordKeystroke("browse", input.length);
     if ((input === "c" && key.ctrl) || input === "\x03") {
       requestAppShutdown({ reason: "SIGINT", exitCode: 130 });
     }
@@ -1289,6 +1286,7 @@ export function BrowseShell<T>({
     }
 
     if (details) {
+      if (trailer.key(input, key.escape)) return;
       if (key.escape) {
         closeDetails();
         return;
@@ -1537,6 +1535,7 @@ export function BrowseShell<T>({
         kind: "details",
         action: detailActions[details.action]?.label,
         choices: detailActions.length,
+        trailer: trailer.on,
       }
     : resultFilterFocused
       ? { kind: "narrow" }
@@ -1633,6 +1632,7 @@ export function BrowseShell<T>({
       width={stageWidth}
       rows={stageRows - 3}
       poster={sidePoster}
+      trailer={trailer.view}
       active={!rootContentSuspended}
       onRun={(index) => {
         setDetails({ ...details, action: index });

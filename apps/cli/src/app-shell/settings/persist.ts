@@ -108,6 +108,11 @@ export function createSettingsDraftWriter(container: Container, initial: Kitsune
         delete pending[key];
         delete pendingBase[key];
         revisions.delete(key);
+      } else {
+        // Its next write starts from what this one saved. Measured from the value
+        // before both, turning something on and straight off again looked like
+        // no change at all, and it stayed on.
+        Object.assign(pendingBase, { [key]: batch[key] });
       }
     }
   }

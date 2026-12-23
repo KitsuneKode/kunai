@@ -120,3 +120,14 @@ test("retry cannot revoke a running claim admitted after a stale queued read", (
   expect(b.get("job")?.status).toBe("running");
   expect(b.withRunningClaim(owner, () => "owned")).toEqual({ owned: true, value: "owned" });
 });
+
+test("the next due time names a postponed job, and nothing once it runs", () => {
+  const { a, at } = twoOwners();
+  expect(a.nextRetryDueAt()).toBeNull();
+  const attempt = a.markRunning("job", at)!;
+  const due = "2030-01-01T00:00:00.000Z";
+  a.scheduleRetry("job", "server busy", due, at, attempt);
+  expect(a.nextRetryDueAt()).toBe(due);
+  a.markRunning("job", at);
+  expect(a.nextRetryDueAt()).toBeNull();
+});

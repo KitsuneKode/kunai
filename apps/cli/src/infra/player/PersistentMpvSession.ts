@@ -32,9 +32,7 @@ import {
   isStremioPlayback,
 } from "@/services/playback/stream-health-check";
 import { MPV_IN_PROCESS_RECONNECT_MAX_ATTEMPTS } from "@kunai/config";
-import { isJsonString } from "@kunai/types";
 
-import { whichLive } from "../os/which";
 import {
   buildKunaiBridgeScriptOptsArg,
   isEphemeralKunaiLuaScript,
@@ -42,21 +40,19 @@ import {
   resolveKunaiMpvBridgeScriptPath,
 } from "./kunai-mpv-bridge";
 import { MpvAvsyncController } from "./mpv-avsync-controller";
+import { MpvControlLink, sendEpisodeNavigation } from "./mpv-control-link";
 import { discoverMpvInvocation } from "./mpv-discovery";
 import {
   computeInProcessReconnectSeek,
   isSameUrlRetryWorthwhile,
   isWatchdogReconnectTrigger,
+  reconnectEvent,
   unrecoverableStallEvent,
   watchdogReconnectTrigger,
   type InProcessReconnectTrigger,
+  type WatchdogReconnectTrigger,
 } from "./mpv-in-process-reconnect";
-import {
-  MPV_PERSISTENT_OBSERVED_PROPERTIES,
-  openMpvIpcSession,
-  waitForMpvIpcEndpoint,
-  type MpvIpcSession,
-} from "./mpv-ipc";
+import { MPV_PERSISTENT_OBSERVED_PROPERTIES, type MpvIpcSession } from "./mpv-ipc";
 import {
   createMpvIpcEndpoint,
   ipcServerCliArg,
@@ -81,7 +77,14 @@ import {
 } from "./mpv-stats";
 import { buildPersistentLoadfileCommand } from "./mpv-stream-http-headers";
 import { PersistentMpvPropertyRouter } from "./persistent-mpv-property-router";
-import type { PersistentMpvSessionRuntime } from "./persistent-mpv-runtime";
+import {
+  defaultPersistentMpvSessionRuntime,
+  isMpvRunning,
+  readMpvExitSignal,
+  unrefSleep,
+  type MpvProcess,
+  type PersistentMpvSessionRuntime,
+} from "./persistent-mpv-runtime";
 import type { PlayerCycleOptions, PlayerCycleState } from "./persistent-player-cycle";
 import { PersistentReadyWorkExecutor } from "./persistent-ready-work-executor";
 import {
@@ -116,6 +119,8 @@ export {
 
 const IN_PROCESS_RECONNECT_BASE_BACKOFF_MS = 1_800;
 const IN_PROCESS_RECONNECT_MAX_BACKOFF_MS = 16_000;
+/** How long an accepted reload may go without a file before the source is given up. */
+const RELOAD_DEADLINE_MS = 30_000;
 /**
  * Upper bound on a reconnect budget handed to `create` in a raw config object.
  * Well above the persisted cap (`MPV_IN_PROCESS_RECONNECT_MAX_ATTEMPTS`) so the
@@ -123,21 +128,6 @@ const IN_PROCESS_RECONNECT_MAX_BACKOFF_MS = 16_000;
  * reaches it.
  */
 const RECONNECT_ATTEMPT_CEILING = 12;
-
-type MpvProcess = Pick<Bun.Subprocess, "exited" | "killed" | "exitCode" | "kill"> & {
-  readonly signalCode?: Bun.Subprocess["signalCode"];
-};
-function readMpvExitSignal(proc: MpvProcess | null): NodeJS.Signals | null {
-  if (proc?.signalCode === undefined) return proc?.killed ? "SIGTERM" : null;
-  return isJsonString(proc.signalCode) ? proc.signalCode : null;
-}
-
-const defaultPersistentMpvSessionRuntime: PersistentMpvSessionRuntime = {
-  which: (command) => whichLive(command),
-  spawn: (command, options) => Bun.spawn(command, options),
-  waitForIpcEndpoint: waitForMpvIpcEndpoint,
-  openIpcSession: openMpvIpcSession,
-};
 
 export class PersistentMpvSession {
   private static readonly readyWorkFallbackMs = 750;
@@ -280,6 +270,7 @@ export class PersistentMpvSession {
   private reconnectBackoffUntilMs = 0;
   private reconnectInFlight = false;
   private readonly avsyncController: MpvAvsyncController;
+  private readonly controlLink: MpvControlLink;
   private pendingInProcessReconnect: {
     seekSeconds: number;
     shouldSeek: boolean;
@@ -304,6 +295,32 @@ export class PersistentMpvSession {
       ipcSession: () => this.ipcSession,
       positionSeconds: () => this.currentPositionSeconds,
       emit: (event) => this.currentCycleOptions().onPlaybackEvent?.(event),
+    });
+    this.controlLink = new MpvControlLink({
+      open: (options) => this.runtime.openIpcSession(options),
+      sleep: (ms) => (this.runtime.sleep ?? unrefSleep)(ms),
+      options: () => ({
+        endpoint: this.ipcEndpoint,
+        observedProperties: MPV_PERSISTENT_OBSERVED_PROPERTIES,
+        onPropertyUpdate: (update) => {
+          this.avsyncController.observeProperty(update);
+          this.propertyRouter.handlePropertyUpdate(update);
+        },
+        onPlaybackRestart: () => this.avsyncController.notePlaybackRestart(),
+        onEndFile: ({ reason, fileError, observedAt }) =>
+          void this.handlePlaybackEnded(reason, observedAt, fileError),
+        onFileLoaded: () => this.handleFileLoaded(),
+        onCommandResult: (result) => {
+          const emit = this.currentCycleOptions().onPlaybackEvent;
+          for (const event of mpvIpcFailureEvents(result, isSubtitleIpcCommand)) emit?.(event);
+        },
+      }),
+      current: () => this.ipcSession,
+      install: (session) => {
+        this.ipcSession = session;
+      },
+      playing: () => (this.retired || !isMpvRunning(this.mpv) ? null : this.activeCycle),
+      onLost: () => this.giveUpOnStream("progress", 0),
     });
     this.playbackStream = initialStream;
     this.currentOptions = initialOptions;
@@ -344,34 +361,7 @@ export class PersistentMpvSession {
         );
       },
       setEpisodeNavigationAvailability: async (state) => {
-        if (!this.ipcSession) return;
-        await Promise.all([
-          this.ipcSession.send(["set_property", "user-data/kunai-can-next", state.hasNext], 1_000),
-          this.ipcSession.send(
-            ["set_property", "user-data/kunai-can-previous", state.hasPrevious],
-            1_000,
-          ),
-          this.ipcSession.send(
-            ["set_property", "user-data/kunai-next-label", state.nextLabel ?? ""],
-            1_000,
-          ),
-          this.ipcSession.send(
-            ["set_property", "user-data/kunai-previous-label", state.previousLabel ?? ""],
-            1_000,
-          ),
-          this.ipcSession.send(
-            ["set_property", "user-data/kunai-next-unavailable", state.nextUnavailableReason ?? ""],
-            1_000,
-          ),
-          this.ipcSession.send(
-            [
-              "set_property",
-              "user-data/kunai-previous-unavailable",
-              state.previousUnavailableReason ?? "",
-            ],
-            1_000,
-          ),
-        ]);
+        if (this.ipcSession) await sendEpisodeNavigation(this.ipcSession, state);
       },
     };
   }
@@ -852,48 +842,9 @@ export class PersistentMpvSession {
         return failBootstrap(
           `IPC endpoint was not ready after ${Date.now() - ipcBootstrapStarted}ms at ${ipcServerCliArg(this.ipcEndpoint)}.${mpvIpcBootstrapDiagnosticsHintSuffix()}`,
         );
-      let ipcClosed = false;
-      let openedIpcSession: MpvIpcSession | undefined;
+      let openedIpcSession: MpvIpcSession;
       try {
-        openedIpcSession = await this.runtime.openIpcSession({
-          endpoint: this.ipcEndpoint,
-          observedProperties: MPV_PERSISTENT_OBSERVED_PROPERTIES,
-          onPropertyUpdate: (update) => {
-            this.avsyncController.observeProperty(update);
-            this.propertyRouter.handlePropertyUpdate(update);
-          },
-          onPlaybackRestart: () => this.avsyncController.notePlaybackRestart(),
-          onEndFile: ({ reason, fileError, observedAt }) =>
-            void this.handlePlaybackEnded(reason, observedAt, fileError),
-          onFileLoaded: () => {
-            void this.releaseInitialConf();
-            const pending = this.pendingFileLoad;
-            // mpv's file-loaded carries no identity. Without a pending owner it
-            // belongs to a load nobody is waiting for, so it must do nothing.
-            if (!pending) return;
-            this.pendingFileLoad = null;
-            if (!this.isGenerationCurrent(pending.generation)) return;
-            this.loadedFileGeneration = pending.generation;
-
-            void this.ipcSession?.send(["set_property", "user-data/kunai-loading", ""], 300);
-            const reconnect = this.pendingInProcessReconnect;
-            if (reconnect) {
-              this.pendingInProcessReconnect = null;
-              if (!this.isGenerationCurrent(reconnect.generation)) return;
-              void this.finishInProcessReconnectAfterLoad(reconnect);
-              return;
-            }
-            this.drainPendingReadyWork();
-          },
-          onCommandResult: (result) => {
-            const emit = this.currentCycleOptions().onPlaybackEvent;
-            for (const event of mpvIpcFailureEvents(result, isSubtitleIpcCommand)) emit?.(event);
-          },
-          onClose: () => {
-            ipcClosed = true;
-            if (openedIpcSession && this.ipcSession === openedIpcSession) this.ipcSession = null;
-          },
-        });
+        openedIpcSession = await this.controlLink.open();
       } catch (error) {
         const totalMs = Date.now() - ipcBootstrapStarted;
         const message = error instanceof Error ? error.message : String(error);
@@ -905,12 +856,11 @@ export class PersistentMpvSession {
         await openedIpcSession.close().catch(() => {});
         return;
       }
-      if (ipcClosed)
+      if (this.controlLink.isClosed(openedIpcSession))
         return failBootstrap(
           `IPC session closed before bootstrap completed${mpvIpcBootstrapDiagnosticsHintSuffix()}`,
         );
       this.ipcSession = openedIpcSession;
-
       dbg("mpv-ipc", "ipc-bootstrap-complete", {
         ipcTransport: mpvIpcTransportTag(this.ipcEndpoint),
         endpoint: ipcServerCliArg(this.ipcEndpoint),
@@ -921,18 +871,43 @@ export class PersistentMpvSession {
       this.currentCycleOptions().onPlaybackEvent?.({ type: "ipc-connected" });
       this.currentCycleOptions().onPlaybackEvent?.({ type: "opening-stream" });
 
-      // Observe user-data properties written by the kunai Lua script so that
-      // key presses inside the mpv window are routed back to the app.
-      void this.ipcSession.send(["observe_property", 200, "user-data/kunai-request"], 1_000);
-      void this.ipcSession.send(["observe_property", 201, "user-data/kunai-resume-choice"], 1_000);
-      void this.ipcSession.send(["observe_property", 202, "user-data/kunai-track-changed"], 1_000);
-      void this.ipcSession.send(["observe_property", 203, "pause"], 1_000);
+      this.controlLink.use(openedIpcSession);
     }
     this.queueReadyWork(this.initialOptions, { armFallback: false });
     this.armReadyWorkFallback(
       this.initialOptions,
       PersistentMpvSession.loadfileReadyWorkFallbackMs,
     );
+  }
+
+  private handleFileLoaded(): void {
+    void this.releaseInitialConf();
+    const pending = this.pendingFileLoad;
+    // mpv's file-loaded carries no identity. Without a pending owner it
+    // belongs to a load nobody is waiting for, so it must do nothing.
+    if (!pending) return;
+    this.pendingFileLoad = null;
+    if (!this.isGenerationCurrent(pending.generation)) return;
+    this.loadedFileGeneration = pending.generation;
+
+    void this.ipcSession?.send(["set_property", "user-data/kunai-loading", ""], 300);
+    const reconnect = this.pendingInProcessReconnect;
+    if (reconnect) {
+      this.pendingInProcessReconnect = null;
+      if (!this.isGenerationCurrent(reconnect.generation)) return;
+      void this.finishInProcessReconnectAfterLoad(reconnect);
+      return;
+    }
+    this.drainPendingReadyWork();
+  }
+
+  /** Reloading in place is spent; the app moves to the next source from here. */
+  private giveUpOnStream(stallKind: WatchdogReconnectTrigger, secondsWithoutProgress: number) {
+    this.currentCycleOptions().onPlaybackEvent?.({
+      type: "stream-unrecoverable",
+      stallKind,
+      secondsWithoutProgress,
+    });
   }
 
   private beginCycle(
@@ -1769,8 +1744,9 @@ export class PersistentMpvSession {
   private async handleWatchdogStall(stall: PlayerPlaybackEvent): Promise<void> {
     const trigger = watchdogReconnectTrigger(stall);
     const active = this.activeCycle;
-    if (!trigger || !active || !this.ipcSession) return;
+    if (!trigger || !active) return;
     if (
+      !this.ipcSession ||
       !this.mpvInProcessStreamReconnectEnabled ||
       this.reconnectTryCount >= this.mpvInProcessStreamReconnectMaxAttempts
     ) {
@@ -1784,6 +1760,11 @@ export class PersistentMpvSession {
         reason: "backoff-or-limit-or-in-flight",
         attempt: this.reconnectTryCount,
       });
+      // One still on its way has its own deadline. Otherwise mpv refused the
+      // reload and the frozen picture is all that is left.
+      if (this.activeCycle !== active || this.retired || this.reconnectInFlight) return;
+      const escalation = unrecoverableStallEvent(stall);
+      if (escalation) this.currentCycleOptions().onPlaybackEvent?.(escalation);
     }
   }
 
@@ -1839,12 +1820,7 @@ export class PersistentMpvSession {
       : computeInProcessReconnectSeek(positionSeconds, durationSeconds);
 
     try {
-      opts.onPlaybackEvent?.({
-        type: "mpv-in-process-reconnect",
-        phase: "started",
-        attempt: this.reconnectTryCount,
-        detail: trigger,
-      });
+      opts.onPlaybackEvent?.(reconnectEvent("started", this.reconnectTryCount, trigger));
 
       // An addon reload is strict-checked before anything is mutated: a stale
       // or refused verdict must leave no pending owner and no replaced stats.
@@ -1907,6 +1883,7 @@ export class PersistentMpvSession {
         throw new Error(loadResult.error ?? "loadfile failed");
       }
       if (!this.isGenerationCurrent(reconnectGeneration)) return false;
+      void this.expectReloadedFile(reconnectLoadId, reconnectGeneration, trigger);
 
       this.reconnectBackoffUntilMs = 0;
       void this.ipcSession.send(["set_property", "user-data/kunai-loading", ""], 500);
@@ -1921,14 +1898,40 @@ export class PersistentMpvSession {
           this.reconnectMaxBackoffMs,
           this.reconnectBaseBackoffMs * 2 ** (this.reconnectTryCount - 1),
         );
-      opts.onPlaybackEvent?.({
-        type: "mpv-in-process-reconnect",
-        phase: "failed",
-        attempt: this.reconnectTryCount,
-        detail: `${trigger}: ${message}`,
-      });
+      opts.onPlaybackEvent?.(
+        reconnectEvent("failed", this.reconnectTryCount, `${trigger}: ${message}`),
+      );
       return false;
     }
+  }
+
+  /**
+   * mpv accepts a reload before it has opened anything, and a server that takes
+   * the connection and says nothing never leads to `file-loaded`. The stall
+   * clocks were just reset for the new file, so this is what ends that wait.
+   */
+  private async expectReloadedFile(
+    loadId: number,
+    generation: PlaybackGeneration,
+    trigger: InProcessReconnectTrigger,
+  ): Promise<void> {
+    await (this.runtime.sleep ?? unrefSleep)(RELOAD_DEADLINE_MS);
+    const pending = this.pendingFileLoad;
+    if (this.retired || pending?.id !== loadId || !this.isGenerationCurrent(generation)) return;
+    this.clearPendingFileLoadIf(loadId, generation);
+    this.pendingInProcessReconnect = null;
+    this.reconnectInFlight = false;
+    this.currentCycleOptions().onPlaybackEvent?.(
+      reconnectEvent(
+        "failed",
+        this.reconnectTryCount,
+        `${trigger}: no file after ${RELOAD_DEADLINE_MS / 1_000}s`,
+      ),
+    );
+    this.giveUpOnStream(
+      isWatchdogReconnectTrigger(trigger) ? trigger : "progress",
+      RELOAD_DEADLINE_MS / 1_000,
+    );
   }
 
   private async finishInProcessReconnectAfterLoad(spec: {
@@ -1967,21 +1970,13 @@ export class PersistentMpvSession {
       );
       if (!isCurrent()) return;
 
-      opts.onPlaybackEvent?.({
-        type: "mpv-in-process-reconnect",
-        phase: "complete",
-        attempt: this.reconnectTryCount,
-        detail: spec.trigger,
-      });
+      opts.onPlaybackEvent?.(reconnectEvent("complete", this.reconnectTryCount, spec.trigger));
     } catch (error) {
       if (!isCurrent()) return;
       const message = error instanceof Error ? error.message : String(error);
-      opts.onPlaybackEvent?.({
-        type: "mpv-in-process-reconnect",
-        phase: "failed",
-        attempt: this.reconnectTryCount,
-        detail: `${spec.trigger}: ${message}`,
-      });
+      opts.onPlaybackEvent?.(
+        reconnectEvent("failed", this.reconnectTryCount, `${spec.trigger}: ${message}`),
+      );
     } finally {
       if (isCurrent()) {
         this.reconnectInFlight = false;

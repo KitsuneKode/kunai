@@ -53,6 +53,7 @@ import {
   evaluateAutoAdvanceNextUp,
   type AutoAdvanceGuards,
 } from "@/app/playback/policies/auto-advance-policy";
+import type { PostPlaybackMenuResult } from "@/app/playback/post-playback-menu-result";
 import { streamSelectionFromTrackPick } from "@/app/playback/source-quality";
 import type { StreamSelectionIntent } from "@/app/playback/source-quality";
 import { settleStartupFailurePanel } from "@/app/playback/startup-failure-menu";
@@ -85,14 +86,6 @@ import { aggregateWatchTime, formatWatchTimeSummary } from "@/domain/playback/wa
 import type { EpisodeInfo, EpisodePickerOption, ShellMode, TitleInfo } from "@/domain/types";
 import { peekTitleDetail } from "@/services/catalog/TitleDetailService";
 import { formatTimestamp } from "@/services/continuation/history-progress";
-
-export type PostPlaybackMenuResult =
-  | { readonly kind: "restart" }
-  | { readonly kind: "exit"; readonly result: PhaseResult<PlaybackOutcome> }
-  | {
-      readonly kind: "playlist-advance";
-      readonly value: Extract<PlaybackOutcome, { type: "playlist-advance" }>;
-    };
 
 export type PostPlaybackMenuDeps = {
   readonly container: Container;
@@ -186,6 +179,7 @@ export type PostPlaybackMenuDeps = {
     providerEpisodeIdentity?: EpisodeInfo["providerEpisodeIdentity"];
   }) => EpisodeInfo;
 
+  readonly stayHere: () => void;
   readonly readAutoAdvanceGuards: () => AutoAdvanceGuards;
   readonly getCompatibleProviders: () => readonly { metadata: { id: string } }[];
   readonly switchPlaybackProviderFallback: typeof switchPlaybackProviderFallback;
@@ -381,6 +375,7 @@ export async function runPostPlaybackMenu(
           },
         };
       }
+      deps.stayHere();
       // Cancelled only when the user already paused autoplay — mirror, don't force.
       const autoplayPaused = deps.getAutoplaySessionPaused();
       run.playbackSession = {
