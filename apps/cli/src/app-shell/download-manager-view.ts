@@ -24,7 +24,7 @@ const DOWNLOAD_MANAGER_RAIL_WIDTH = 32;
 
 /**
  * Minimum content width that can seat a list plus a rail without squeezing the
- * list below usability. Shared with `shouldRenderPreviewRail`.
+ * list below usability.
  */
 const DOWNLOAD_MANAGER_RAIL_MIN_COLUMNS = 124;
 

@@ -136,9 +136,9 @@ describe("buildDownloadManagerRailModel", () => {
 
   test("carries the required poster state through unchanged", () => {
     expect(
-      buildDownloadManagerRailModel(job({ id: "1", posterUrl: "https://x/p.jpg" }), "pending")
+      buildDownloadManagerRailModel(job({ id: "1", posterUrl: "https://x/p.jpg" }), "loading")
         ?.posterState,
-    ).toBe("pending");
+    ).toBe("loading");
   });
 
   test("a failed job surfaces its failure as a fact", () => {

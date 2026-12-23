@@ -2,50 +2,51 @@ import { expect, test } from "bun:test";
 import { join } from "node:path";
 
 /**
- * Week bucketing must agree with the LOCAL day, because every row's dayKey is
- * built from local getFullYear/getMonth/getDate. Mixing in a UTC date shifts the
- * week for anyone east or west of UTC — in IST (+05:30) the current week loses
- * its band before 05:30, and "Week of …" headers name the Sunday.
+ * "Today" on the calendar is the day on this machine's clock. A date without an
+ * hour is that day here, not midnight in London the evening before, and half
+ * past midnight already belongs to the new day.
  *
- * Each timezone runs in its own subprocess. Setting `process.env.TZ` in-process
- * is not hermetic — the runtime caches the zone for `Date`, so restoring the var
- * does not reliably undo it and unrelated date-sensitive suites start failing.
- *
- * It lives in `test/integration` because that is what it is: spawning four Bun
- * processes is not a unit test, and `test:unit` runs `--parallel`, where those
- * blocking spawns compete with the whole suite for the same cores and reliably
- * cross the 20s budget. `test:integration` runs serially, so the same work
- * finishes in a fraction of a second.
+ * Each timezone runs in its own subprocess: setting `process.env.TZ` in-process
+ * is not hermetic, because the runtime caches the zone for `Date`. It lives in
+ * `test/integration` because `test:unit` runs `--parallel`, where blocking
+ * spawns compete with the whole suite for the same cores.
  */
-const MODEL = join(import.meta.dirname, "../../src/app-shell/calendar-ui.model.ts");
+const MODEL = join(import.meta.dirname, "../../src/app-shell/lists/calendar-model.ts");
+const LOCAL_DAY = join(import.meta.dirname, "../../src/domain/calendar/local-day.ts");
 
 const ZONES = ["UTC", "Asia/Kolkata", "America/New_York", "Pacific/Auckland"];
-const DAYS = ["2026-07-22", "2026-07-20", "2026-07-26"] as const;
 
-/**
- * One subprocess per zone, not one per assertion.
- *
- * `TZ` is read once per process, so each zone genuinely needs its own -- but
- * every day under that zone can be answered by the same run. Spawning per
- * assertion meant 12 Bun startups to make 12 comparisons, and Bun startup, not
- * the comparison, is the whole cost: 280ms locally and past the 20s per-test
- * budget under parallel CI load, where the suite competes for the same cores.
- * Batching makes it 4 startups, computed once and reused by all three tests.
- */
-const weekKeysByZone = new Map<string, Record<string, string>>();
+/** Release dates as a schedule gives them; those without a zone are local time. */
+const RELEASES = {
+  "dated the day before": "2026-07-21",
+  "dated today": "2026-07-22",
+  "late tonight": "2026-07-22T23:30:00",
+  "dated tomorrow": "2026-07-23",
+} as const;
 
-function weekKeysUnderTz(tz: string): Record<string, string> {
-  const cached = weekKeysByZone.get(tz);
-  if (cached) return cached;
-
+function daysFromToday(tz: string, now: string): Record<string, number | string> {
   const result = Bun.spawnSync({
     cmd: [
       "bun",
       "-e",
-      `import { calendarWeekKeyFromIsoDay } from ${JSON.stringify(MODEL)};
-       const days = ${JSON.stringify(DAYS)};
-       const out = {};
-       for (const day of days) out[day] = calendarWeekKeyFromIsoDay(day);
+      `import { calendarEntries } from ${JSON.stringify(MODEL)};
+       import { localDayKey } from ${JSON.stringify(LOCAL_DAY)};
+       const now = new Date(${JSON.stringify(now)});
+       const results = Object.entries(${JSON.stringify(RELEASES)}).map(([title, releaseAt]) => ({
+         title,
+         calendar: {
+           titleId: title,
+           title,
+           contentKind: "anime",
+           releaseAt,
+           releasePrecision: releaseAt.includes("T") ? "timestamp" : "date",
+         },
+       }));
+       const ties = { tieOf: () => undefined, watchedOf: () => false };
+       const out = { today: localDayKey(now) };
+       for (const entry of calendarEntries(results, ties, now.getTime())) {
+         out[entry.item.title] = entry.day;
+       }
        process.stdout.write(JSON.stringify(out));`,
     ],
     env: { ...process.env, TZ: tz },
@@ -55,33 +56,20 @@ function weekKeysUnderTz(tz: string): Record<string, string> {
   if (result.exitCode !== 0) {
     throw new Error(`TZ=${tz} run failed: ${result.stderr.toString()}`);
   }
-  const parsed = JSON.parse(result.stdout.toString().trim()) as Record<string, string>;
-  weekKeysByZone.set(tz, parsed);
-  return parsed;
+  // SAFETY: the script above prints exactly this shape.
+  return JSON.parse(result.stdout.toString().trim()) as Record<string, number | string>;
 }
 
-function weekKeyUnderTz(tz: string, isoDay: string): string {
-  const key = weekKeysUnderTz(tz)[isoDay];
-  if (key === undefined) throw new Error(`${isoDay} is not in DAYS; add it there so it is batched`);
-  return key;
+for (const now of ["2026-07-22T00:30:00", "2026-07-22T23:00:00"]) {
+  test(`at ${now.slice(11, 16)} the local day decides, in every timezone`, () => {
+    for (const tz of ZONES) {
+      expect(daysFromToday(tz, now), `TZ=${tz}`).toEqual({
+        today: "2026-07-22",
+        "dated the day before": -1,
+        "dated today": 0,
+        "late tonight": 0,
+        "dated tomorrow": 1,
+      });
+    }
+  });
 }
-
-test("week key is the local Monday in every timezone", () => {
-  // 2026-07-22 is a Wednesday; its week starts Monday 2026-07-20.
-  for (const tz of ZONES) {
-    expect(weekKeyUnderTz(tz, "2026-07-22"), `TZ=${tz}`).toBe("2026-07-20");
-  }
-});
-
-test("a Monday is its own week key, not the Sunday before it", () => {
-  // The off-by-one that produced "Week of Jul 19" for a week starting Jul 20.
-  for (const tz of ZONES) {
-    expect(weekKeyUnderTz(tz, "2026-07-20"), `TZ=${tz}`).toBe("2026-07-20");
-  }
-});
-
-test("a Sunday belongs to the week that started the previous Monday", () => {
-  for (const tz of ZONES) {
-    expect(weekKeyUnderTz(tz, "2026-07-26"), `TZ=${tz}`).toBe("2026-07-20");
-  }
-});

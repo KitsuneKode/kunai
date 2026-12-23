@@ -282,7 +282,7 @@ export function usePosterPreview(
       };
       // Defer both the "loading" commit and the fetch until the debounce fires.
       // Dispatching "loading" immediately on enable forced an extra Ink frame on
-      // every selection change (calendar mini-posters, rail previews) even when the
+      // every selection change (rail previews) even when the
       // fetch was about to be cancelled by the next keystroke.
       timer = setTimeout(() => {
         if (cancelled) return;

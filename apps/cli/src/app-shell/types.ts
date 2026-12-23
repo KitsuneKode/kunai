@@ -1,4 +1,3 @@
-import type { CalendarItem } from "@/domain/calendar/calendar-item";
 import type { TitleDetail } from "@/domain/catalog/title-detail";
 import type { AskedSource } from "@/domain/playback/asked-source";
 import type { PlaybackFailoverNotice } from "@/domain/playback/playback-failover-notice";
@@ -419,12 +418,6 @@ export type BrowseShellOption<T> = {
   previewTitle?: string;
   previewMeta?: readonly string[];
   readonly localFilterFacts?: BrowseLocalFilterFacts;
-  /** Structured calendar item — calendar renderer reads this instead of strings. */
-  calendar?: CalendarItem;
-  previewGroup?: string;
-  /** ISO date (YYYY-MM-DD) for schedule day dedup and strip labels. */
-  previewDayKey?: string;
-  previewTime?: string;
   previewBadge?: string;
   previewFacts?: readonly ShellPanelLine[];
   previewImageUrl?: string;

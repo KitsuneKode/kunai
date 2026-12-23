@@ -89,11 +89,8 @@ test("loadCalendarResults maps releasing-today items into structured calendar ca
     releaseStatus: "upcoming",
     providerConfirmed: false,
   });
-  expect(results.results[0]?.calendar?.display.episodeCode).toBe("E29");
-  expect(results.results[0]?.calendar?.display.statusLabel).toContain("airs today");
-  expect(results.results[0]?.calendar?.display.badge).toBe("E29");
+  expect(results.results[0]?.calendar?.episode).toBe(29);
   expect(results.results[1]?.calendar?.reason).toBe("upcoming-episode");
-  expect(results.results[1]?.calendar?.display.statusLabel).toContain("airs");
 });
 
 test("loadCalendarResults distinguishes already released rows from timed upcoming rows", async () => {
@@ -130,7 +127,7 @@ test("loadCalendarResults distinguishes already released rows from timed upcomin
     contentKind: "series",
     releaseStatus: "released",
   });
-  expect(results.results[0]?.calendar?.display.episodeCode).toBe("S05E03");
+  expect(results.results[0]?.calendar).toMatchObject({ season: 5, episode: 3 });
   expect(results.results[0]?.overview).toBe("Signals");
 });
 
@@ -186,7 +183,7 @@ test("loadCalendarResults surfaces cached new-episode counts without fetching pr
     }) as never,
   );
 
-  expect(results.results[0]?.calendar?.display.badge).toBe("3 new");
+  expect(results.results[0]?.calendar?.newEpisodeCount).toBe(3);
 });
 
 test("loadCalendarResults projects already-loaded released rows without another schedule fetch", async () => {
@@ -241,7 +238,7 @@ test("loadCalendarResults projects already-loaded released rows without another 
   );
 
   expect(writes).toHaveLength(1);
-  expect(results.results[0]?.calendar?.display.badge).toBe("3 new");
+  expect(results.results[0]?.calendar?.newEpisodeCount).toBe(3);
 });
 
 test("loadCalendarResults annotates released tracked rows with continuation decisions", async () => {
@@ -405,7 +402,7 @@ test("loadCalendarResults joins AniList schedule rows to provider-native history
   );
 
   expect(writes[0]?.titleId).toBe("allmanga:opaque");
-  expect(results.results[0]?.calendar?.display.badge).toBe("3 new");
+  expect(results.results[0]?.calendar?.newEpisodeCount).toBe(3);
 });
 
 test("loadCalendarResults collapses duplicate releases with the same title and release time", async () => {

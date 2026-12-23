@@ -12,7 +12,12 @@ import {
   type PreviewFact,
   type PreviewRailModel,
 } from "./PreviewRail.model";
-import { SakuraPetal } from "./SakuraPetal";
+
+/**
+ * Fixed height (in rows) for the poster slot, for the resolved image and the
+ * placeholder tile alike, so swapping one for the other never moves what is below.
+ */
+const POSTER_ROWS = 6;
 
 function factColor(tone: PreviewFact["tone"]): string {
   if (tone === "success") return palette.ok;
@@ -25,18 +30,11 @@ export function PreviewRail({
   model,
   width = 32,
   poster,
-  reserveRows = 6,
 }: {
   readonly model: PreviewRailModel;
   readonly width?: number;
   /** Rendered poster (text or Kitty placeholder). When ready, shown instead of the letter tile. */
   readonly poster?: PosterResult;
-  /**
-   * Fixed height (in rows) for the poster slot. Both the resolved image and the
-   * placeholder tile reserve this height so the placeholder -> image swap (e.g. on
-   * selection settle) never reflows the metadata below it.
-   */
-  readonly reserveRows?: number;
 }) {
   const plain = plainModeEnabled();
   const facts = visiblePreviewFacts(model.facts).slice(0, 4);
@@ -71,28 +69,21 @@ export function PreviewRail({
           framed placeholder tile (initials centred in a poster-shaped frame) so it
           reads as "art pending" instead of two letters floating in empty space. */}
       {hasPosterImage ? (
-        <Box minHeight={reserveRows} justifyContent="center">
+        <Box minHeight={POSTER_ROWS} justifyContent="center">
           <PosterOutput poster={poster} />
         </Box>
       ) : (
         <Box
-          minHeight={reserveRows}
+          minHeight={POSTER_ROWS}
           width={bodyWidth}
           justifyContent="center"
           alignItems="center"
           borderStyle="round"
           borderColor={palette.lineSoft}
         >
-          {/* A single ❀ replaces the initials only once the fetch has missed the
-              cache and stayed pending — a cached poster paints on the next frame,
-              so spinning for it would flash rose on every revisit. */}
-          {model.posterState === "pending" ? (
-            <SakuraPetal mode="loading" />
-          ) : (
-            <Text color={model.posterState === "loading" ? palette.muted : palette.dim} bold>
-              {posterLabel}
-            </Text>
-          )}
+          <Text color={model.posterState === "loading" ? palette.muted : palette.dim} bold>
+            {posterLabel}
+          </Text>
         </Box>
       )}
       <Box marginTop={1} flexDirection="column">

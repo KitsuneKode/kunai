@@ -3,13 +3,11 @@ import { useEffect, useRef, useState } from "react";
 
 import {
   getShellViewportPolicy,
-  type ShellTerminalProfile,
   type ShellViewportKind,
   type ShellViewportPolicy,
 } from "./layout-policy";
 
 const RESIZE_DEBOUNCE_MS = 120;
-type ShellEnv = Record<string, string | undefined>;
 
 export type ViewportDimensions = {
   readonly cols: number;
@@ -27,12 +25,6 @@ export function sanitizeDimension(value: number | undefined, fallback: number): 
   return typeof value === "number" && Number.isFinite(value) && value > 0
     ? Math.floor(value)
     : fallback;
-}
-
-export function getShellTerminalProfile(env: ShellEnv = process.env): ShellTerminalProfile {
-  if (env.SSH_CONNECTION || env.SSH_TTY || env.TMUX || env.STY) return "constrained";
-  if (/^(?:screen|tmux)(?:-|$)/i.test(env.TERM ?? "")) return "constrained";
-  return "local";
 }
 
 /** Shrink on either axis settles immediately so layout never overflows a smaller terminal. */
@@ -132,10 +124,7 @@ export function useViewportPolicy(
   options: { forceCompact?: boolean; zen?: boolean } = {},
 ): ShellViewportPolicy {
   const { cols, rows } = useShellDimensions();
-  return getShellViewportPolicy(kind, cols, rows, {
-    ...options,
-    terminalProfile: getShellTerminalProfile(),
-  });
+  return getShellViewportPolicy(kind, cols, rows, options);
 }
 
 /**
@@ -173,8 +162,5 @@ export function useDebouncedViewportPolicy(
     };
   }, [cols, rows, settled]);
 
-  return getShellViewportPolicy(kind, settled.cols, settled.rows, {
-    ...options,
-    terminalProfile: getShellTerminalProfile(),
-  });
+  return getShellViewportPolicy(kind, settled.cols, settled.rows, options);
 }

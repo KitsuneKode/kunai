@@ -5,19 +5,16 @@ export type ShellViewportKind = "browse" | "picker" | "playback";
 export type OverlayPanelKind = "picker" | "line" | "dedicated" | "tracks";
 
 export type ShellViewportBreakpoint = "narrow" | "medium" | "wide" | "blocked";
-export type ShellTerminalProfile = "local" | "constrained";
 
 export type ShellViewportPolicy = {
   columns: number;
   rows: number;
-  terminalProfile: ShellTerminalProfile;
   breakpoint: ShellViewportBreakpoint;
   compact: boolean;
   ultraCompact: boolean;
   tooSmall: boolean;
   wideBrowse: boolean;
   mediumBrowse: boolean;
-  previewRail: boolean;
   zen: boolean;
   minColumns: number;
   minRows: number;
@@ -51,9 +48,8 @@ export function getShellViewportPolicy(
   rows: number,
   options: {
     forceCompact?: boolean;
-    terminalProfile?: ShellTerminalProfile;
     /**
-     * Zen mode: collapse to a single column (no companion / preview rail) at any
+     * Zen mode: collapse to a single column (no companion) at any
      * width for ani-cli-style minimal chrome, without forking the layout math.
      * Never overrides the blocked breakpoint — a too-small terminal is still
      * too-small. Treated as "narrow" so every single-column caller path applies.
@@ -62,13 +58,12 @@ export function getShellViewportPolicy(
   } = {},
 ): ShellViewportPolicy {
   const forceCompact = options.forceCompact ?? false;
-  const terminalProfile = options.terminalProfile ?? "local";
   const zen = options.zen ?? false;
 
   const blocked =
     forceCompact || columns < GLOBAL_BLOCKED_MIN_COLS || rows < GLOBAL_BLOCKED_MIN_ROWS;
   // Zen forces the single-column ("narrow") track for any unblocked terminal, so
-  // medium/wide companions and the preview rail never appear regardless of width.
+  // medium/wide companions never appear regardless of width.
   const narrow = !blocked && (zen || columns < 80);
   const medium = !blocked && !narrow && columns < 120;
   const wide = !blocked && !narrow && !medium;
@@ -90,11 +85,6 @@ export function getShellViewportPolicy(
   // mediumBrowse: compact companion below list at medium (80–119) — kept as compat flag for existing callers
   const wideBrowse = !blocked && kind === "browse" && wide;
   const mediumBrowse = !blocked && kind === "browse" && medium;
-  const previewRail =
-    // Policy gate (120+): the wide breakpoint itself is 120, and the component
-    // threshold in PreviewRail.model.ts must agree so Search does not fall back
-    // to the raw details dump on exactly the width the design targets.
-    wideBrowse && terminalProfile === "local" && columns >= 120 && rows >= GLOBAL_BLOCKED_MIN_ROWS;
 
   const { minColumns, minRows } = KIND_MINIMUMS[kind];
   const tooSmall = blocked || columns < minColumns || rows < minRows;
@@ -104,14 +94,12 @@ export function getShellViewportPolicy(
   return {
     columns,
     rows,
-    terminalProfile,
     breakpoint,
     compact,
     ultraCompact,
     tooSmall,
     wideBrowse,
     mediumBrowse,
-    previewRail,
     zen,
     minColumns,
     minRows,
@@ -149,24 +137,6 @@ export function getPickerLayout(
   return { innerWidth, listWidth, companionWidth, rowWidth, showCompanion, maxVisible };
 }
 
-export function getBrowseCommandPaletteMaxVisible(
-  rows: number,
-  hasSubtitle: boolean,
-  hasFilters: boolean,
-): number {
-  // Row accounting for commandMode=true in BrowseShell:
-  // AppRoot/header safety(4), browse chrome(10-13), command input chrome(4),
-  // and a small resize/Ink buffer(3). Keep the list bounded on small terminals,
-  // but do not reserve the normal browse footer here: the palette replaces that
-  // footer, so charging it twice turns a 32-row terminal into a one-row
-  // peephole. The extra buffer row absorbs transient root banners, such as
-  // streak or presence notices, which can otherwise make Ink reconcile the
-  // bottom "more" row over the last visible command for a frame.
-  const browseChromeRows = 1 + (hasSubtitle ? 1 : 0) + (hasFilters ? 2 : 0) + 9;
-  const availableRows = rows - 4 - browseChromeRows - 4 - 3;
-  return Math.max(1, Math.min(18, availableRows));
-}
-
 /** Columns reserved on each side of the app root. */
 export const ROOT_HORIZONTAL_PADDING = 1;
 
@@ -183,7 +153,6 @@ const OVERLAY_CONTEXT_STRIP_ROWS = 1;
 const OVERLAY_COMMAND_PALETTE_ROWS = 4;
 const OVERLAY_DEDICATED_SHELL_HEADER_ROWS = 2;
 const OVERLAY_INK_BUFFER_ROWS = 2;
-const BROWSE_INK_BUFFER_ROWS = 1;
 const SCROLL_AFFORDANCE_ROWS = 2;
 
 const OVERLAY_PANEL_CHROME_BY_KIND: Record<OverlayPanelKind, number> = {
@@ -306,57 +275,6 @@ export function getOverlayListMaxVisible(input: {
   });
   const panelChrome = getOverlayPanelChromeRows(panelKind);
   return Math.max(1, Math.min(18, viewport.contentRows - panelChrome));
-}
-
-const BROWSE_BASE_CHROME_ROWS = 7;
-const BROWSE_DENSE_BASE_CHROME_ROWS = 5;
-const BROWSE_FOOTER_ROWS = 3;
-const BROWSE_DENSE_FOOTER_ROWS = 3;
-const BROWSE_DENSE_INK_BUFFER_ROWS = 1;
-const BROWSE_DENSE_ROOT_CHROME_ROWS = 3;
-
-export function getBrowseChromeRows(flags: {
-  readonly hasResultSubtitle: boolean;
-  readonly hasFilterBar: boolean;
-  readonly hasFilterBadges: boolean;
-  readonly hasCalendarChrome: boolean;
-  readonly hasContextStrip: boolean;
-  readonly hasQueryDirtyHint: boolean;
-  readonly commandMode: boolean;
-  /** Narrow terminals use the one-line input treatment and no separate divider. */
-  readonly denseInput?: boolean;
-  /** Rendered rows of the type-ahead suggestion band (headers + items + skeletons). */
-  readonly suggestionBandRows?: number;
-}): number {
-  let rows = flags.denseInput ? BROWSE_DENSE_BASE_CHROME_ROWS : BROWSE_BASE_CHROME_ROWS;
-  if (flags.hasResultSubtitle) rows += 1;
-  if (flags.hasFilterBar) rows += 3;
-  if (flags.hasFilterBadges) rows += 1;
-  if (flags.hasCalendarChrome) rows += 2;
-  if (flags.hasContextStrip) rows += 1;
-  if (flags.hasQueryDirtyHint) rows += 1;
-  if (flags.commandMode) rows += 4;
-  rows += flags.suggestionBandRows ?? 0;
-  return rows;
-}
-
-export function getBrowseListMaxVisible(
-  rows: number,
-  chromeRows: number,
-  rootHeaderRows: number = ROOT_CHROME_ROWS,
-  transientRows: number = TRANSIENT_ROW_SLOTS,
-  density: "normal" | "dense" = "normal",
-): number {
-  const dense = density === "dense";
-  const available =
-    rows -
-    (dense ? BROWSE_DENSE_ROOT_CHROME_ROWS : rootHeaderRows) -
-    transientRows -
-    chromeRows -
-    (dense ? BROWSE_DENSE_FOOTER_ROWS : BROWSE_FOOTER_ROWS) -
-    (dense ? BROWSE_DENSE_INK_BUFFER_ROWS : BROWSE_INK_BUFFER_ROWS) -
-    SCROLL_AFFORDANCE_ROWS;
-  return Math.max(1, Math.min(18, available));
 }
 
 const PICKER_BASE_CHROME_ROWS = 4;
