@@ -2,6 +2,7 @@ import type { SearchIntent } from "@/domain/search/SearchIntent";
 import {
   closestTitle,
   exactTitleFirst,
+  respelledFrom,
   type TitleCandidate,
 } from "@/domain/search/title-closeness";
 import type { ShellMode } from "@/domain/types";
@@ -37,12 +38,39 @@ async function meantTitle(input: RescueInput): Promise<string | null> {
       input.mode === "anime" ? "anime" : "series",
       { signal: input.context.signal },
     );
-    return closestTitle(input.intent.query, similar);
+    return closestTitle(input.intent.query, similar) ?? (await meantWord(input));
   } catch (error) {
     if (input.context.signal?.aborted) throw error;
     // The catalog's own answer, "nothing", is still true without this.
     return null;
   }
+}
+
+/** Words tried, longest first: "of" and "the" are rarely the one spelled wrong. */
+const DOUBTED_WORDS = 3;
+
+/**
+ * One bad word hides a title the others would find. Searches without each
+ * doubtful word, then reads its spelling off the titles that come back.
+ */
+async function meantWord(input: RescueInput): Promise<string | null> {
+  const typed = input.intent.query.trim();
+  const words = typed.split(/\s+/u);
+  if (words.length < 2) return null;
+  const doubted = words
+    .map((word, index) => ({ index, length: word.length }))
+    .filter(({ length }) => length > 2)
+    .toSorted((a, b) => b.length - a.length)
+    .slice(0, DOUBTED_WORDS);
+  const found = await Promise.all(
+    doubted.map(async ({ index }) => {
+      const query = words.toSpliced(index, 1).join(" ");
+      const answer = await input.searchTitles({ ...input.intent, query }, input.context);
+      return answer.results.map(({ title }) => ({ title }));
+    }),
+  );
+  const title = closestTitle(typed, found.flat());
+  return title ? respelledFrom(typed, title) : null;
 }
 
 /**

@@ -18,6 +18,8 @@ function rescue(input: {
   readonly mode?: ShellMode;
   readonly known?: readonly string[];
   readonly similar?: readonly { title: string; weight: number }[] | Error;
+  /** What the catalog finds for other searches. */
+  readonly catalog?: Readonly<Record<string, readonly SearchResult[]>>;
   readonly first?: Partial<SearchRoutingResult>;
 }) {
   const asked: string[] = [];
@@ -38,7 +40,7 @@ function rescue(input: {
       const query = typeof intent === "string" ? intent : intent.query;
       asked.push(query);
       return {
-        results: query === "Severance" ? [severance] : [],
+        results: query === "Severance" ? [severance] : [...(input.catalog?.[query] ?? [])],
         resolvedLane: "series",
         sourceId: "tmdb",
         sourceName: "TMDB",
@@ -66,6 +68,21 @@ describe("searchWithRescue", () => {
     expect((await answer).correctedTo).toBe("Severance");
     expect(asked).toEqual(["sevrance", "Severance"]);
     expect(lanes).toEqual(["series"]);
+  });
+
+  test("one misspelled word is read off the titles the others find", async () => {
+    const towers = { ...severance, id: "121", title: "The Lord of the Rings: The Two Towers" };
+    const { answer } = rescue({
+      query: "lord of the rngs",
+      catalog: { "lord of the": [towers], "Lord of the Rings": [towers] },
+    });
+    expect(await answer).toMatchObject({ correctedTo: "Lord of the Rings", results: [towers] });
+  });
+
+  test("other titles that merely share a word are not offered", async () => {
+    const other = { ...severance, id: "9", title: "Lord of War" };
+    const { answer } = rescue({ query: "lord zzqqxx", catalog: { lord: [other] } });
+    expect((await answer).results).toEqual([]);
   });
 
   test("a search that found something is left alone", async () => {

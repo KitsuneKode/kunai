@@ -103,6 +103,25 @@ export function closestTitle(typed: string, candidates: readonly TitleCandidate[
 }
 
 /**
+ * The typed words with their spelling taken from a title that contains them:
+ * "lord of the rngs" against "The Lord of the Rings: The Two Towers" is
+ * "Lord of the Rings", which finds all of them.
+ */
+export function respelledFrom(typed: string, title: string): string {
+  const query = withoutArticle(foldTitle(typed));
+  const words = title.split(/\s+/u).filter((word) => foldTitle(word) !== "");
+  const wanted = query.split(" ").length;
+  if (words.length <= wanted) return title;
+  let best = { text: title, score: 0 };
+  for (let start = 0; start + wanted <= words.length; start += 1) {
+    const text = words.slice(start, start + wanted).join(" ");
+    const score = similarity(query, foldTitle(text));
+    if (score > best.score) best = { text, score };
+  }
+  return best.text.replace(/[\s:;,.–-]+$/u, "");
+}
+
+/**
  * Catalogs rank by popularity, which can bury the exact title that was typed.
  * Two words or more is a name, so its exact match goes first. One word may be
  * half a title ("breaking"), so the catalog's order stands.

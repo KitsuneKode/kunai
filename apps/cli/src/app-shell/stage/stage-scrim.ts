@@ -69,7 +69,7 @@ const SHADES = {
   },
   results: {
     left: {
-      to: 0.86,
+      to: 0.78,
       stops: [
         [0, 1],
         [0.5, 1],
@@ -85,7 +85,7 @@ const SHADES = {
         [1, 0.96],
       ],
     },
-    top: { hold: 0.13, to: 0.36, cover: 0.7 },
+    top: { hold: 0.13, to: 0.27, cover: 0.7 },
   },
   heavy: {
     flat: 0.62,
