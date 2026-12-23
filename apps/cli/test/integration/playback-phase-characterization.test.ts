@@ -302,7 +302,7 @@ describe("PlaybackPhase.execute characterization (online provider path)", () => 
     expect(report.feedback).toContainEqual({
       note: "✓ Fixture Anime S01E01 · episode complete",
     });
-    expect(report.feedback.filter(({ detail }) => detail === "Auto-next ready")).toHaveLength(3);
+    expect(report.feedback.filter(({ detail }) => detail === "Auto-next ready")).toHaveLength(5);
     expect(report.feedback).toContainEqual({ detail: "Loading next episode", note: "S01E02" });
   });
 

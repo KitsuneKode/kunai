@@ -37,10 +37,7 @@ import {
   NEXT_ITERATION,
 } from "@/app/playback/playback-phase-session";
 import { applyMpvEpisodeLoadingOverlay } from "@/app/playback/policies/mpv-transition-overlay-policy";
-import {
-  AUTO_NEXT_SECONDS,
-  runVisibleAdvanceCountdown,
-} from "@/app/post-play/autoplay-advance-countdown";
+import { runVisibleAdvanceCountdown } from "@/app/post-play/autoplay-advance-countdown";
 import type { Phase, PhaseResult, PhaseContext } from "@/app/session/Phase";
 import { kitsuneErrorFromUnknown } from "@/domain/kitsune-error-mapping";
 import type { TitleInfo, EpisodeInfo } from "@/domain/types";
@@ -80,7 +77,6 @@ export class PlaybackPhase implements Phase<TitleInfo, PlaybackOutcome> {
 
     const outcome = await runVisibleAdvanceCountdown(stateManager, {
       next: { kind: "episode", label: nextLabel },
-      seconds: AUTO_NEXT_SECONDS,
       signal: context.signal,
       sleep: this.timing.countdownSleep ?? ((ms) => Bun.sleep(ms)),
       onTick: (remaining) => {

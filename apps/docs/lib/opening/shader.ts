@@ -1,11 +1,11 @@
 import { EYE, EYES, EYESHINE, LANTERNS, MOON } from "@kunai/design/opening";
 
 /** Height over width of every painting. */
-export const SHAPE = 0.5625;
+export const HEIGHT_PER_WIDTH = 0.5625;
 
 const float = (value: number) => (Number.isInteger(value) ? `${value}.0` : String(value));
 const point = ({ x, y }: { readonly x: number; readonly y: number }) =>
-  `vec2(${float(x)}, ${float(Number((y * SHAPE).toFixed(5)))})`;
+  `vec2(${float(x)}, ${float(Number((y * HEIGHT_PER_WIDTH).toFixed(5)))})`;
 
 export const VERTEX = `
 attribute vec2 corner;
@@ -58,7 +58,7 @@ float eye(vec2 q, vec2 at, float open) {
 }
 
 vec3 paint(sampler2D painting, vec2 q) {
-  return texture2D(painting, vec2(q.x, q.y / ${float(SHAPE)})).rgb;
+  return texture2D(painting, vec2(q.x, q.y / ${float(HEIGHT_PER_WIDTH)})).rgb;
 }
 
 /** The sea under the boat runs. The boat, and the lantern in front, do not. */

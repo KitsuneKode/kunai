@@ -8,8 +8,14 @@ import { join } from "node:path";
 
 import { writeAtomicJson } from "@/infra/fs/atomic-write";
 import { getKunaiPaths } from "@/services/storage/storage-read-models";
+import { z } from "zod";
 
-export type RememberedArtwork = { readonly backdrop?: string; readonly poster?: string };
+const STORED = z.record(
+  z.string(),
+  z.object({ backdrop: z.string().optional(), poster: z.string().optional() }),
+);
+
+export type RememberedArtwork = Readonly<z.infer<typeof STORED>[string]>;
 
 const MAX_TITLES = 200;
 
@@ -58,27 +64,13 @@ export class ArtworkMemory {
   private load(): Promise<void> {
     this.loading ??= Bun.file(this.path())
       .json()
-      .then((stored: unknown) => {
-        this.titles = new Map(readTitles(stored));
+      .then((stored) => {
+        this.titles = new Map(Object.entries(STORED.parse(stored)));
         return undefined;
       })
       .catch(() => undefined);
     return this.loading;
   }
-}
-
-function readTitles(stored: unknown): [string, RememberedArtwork][] {
-  if (typeof stored !== "object" || stored === null) return [];
-  return Object.entries(stored).flatMap(([titleId, value]): [string, RememberedArtwork][] => {
-    if (typeof value !== "object" || value === null) return [];
-    const backdrop = address("backdrop" in value ? value.backdrop : undefined);
-    const poster = address("poster" in value ? value.poster : undefined);
-    return backdrop || poster ? [[titleId, { backdrop, poster }]] : [];
-  });
-}
-
-function address(value: unknown): string | undefined {
-  return typeof value === "string" && value.length > 0 ? value : undefined;
 }
 
 export const artworkMemory = new ArtworkMemory(() =>

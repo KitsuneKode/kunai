@@ -6,7 +6,7 @@ import { LANTERNS, PAINTINGS } from "@kunai/design/opening";
 
 import { homeOpening } from "../lib/home-content";
 import { fitPainting, paintingFile, type PaintingName } from "../lib/opening/film";
-import { FRAGMENT, SHAPE } from "../lib/opening/shader";
+import { FRAGMENT, HEIGHT_PER_WIDTH } from "../lib/opening/shader";
 
 const SCREENS = [
   ["a laptop", 1440, 900],
@@ -26,10 +26,10 @@ describe("the opening on the page", () => {
       expect(left).toBeGreaterThanOrEqual(0);
       expect(top).toBeGreaterThanOrEqual(0);
       expect(left + w / across).toBeLessThanOrEqual(1.000001);
-      expect(top + room / across).toBeLessThanOrEqual(SHAPE + 0.000001);
+      expect(top + room / across).toBeLessThanOrEqual(HEIGHT_PER_WIDTH + 0.000001);
       const light = PAINTINGS[name];
       const x = (light.x - left) * across;
-      const y = (light.y * SHAPE - top) * across;
+      const y = (light.y * HEIGHT_PER_WIDTH - top) * across;
       // Beside the words on a wide screen, above them on an upright one.
       expect(x).toBeGreaterThan(upright ? w * 0.3 : w * 0.5);
       expect(x).toBeLessThan(w * 0.9);

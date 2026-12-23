@@ -3,11 +3,11 @@ import type { SessionStateManager } from "@/domain/session/SessionStateManager";
 
 export type AutoplayAdvanceCountdownResult = "continue" | "cancelled" | "skipped";
 
-/** Long enough to read the next title and reach for a key, short enough to binge. */
-export const AUTO_NEXT_SECONDS = 5;
+/** Seconds. Long enough to read the next title and reach for a key, short enough to binge. */
+const AUTO_NEXT_SECONDS = 5;
 
 type AdvanceCountdownOptions = {
-  readonly seconds: number;
+  readonly seconds?: number;
   readonly sleep: (ms: number) => Promise<void>;
   readonly onTick: (remainingSeconds: number) => void;
   readonly isCancelled: () => boolean;
@@ -18,7 +18,7 @@ type AdvanceCountdownOptions = {
 export async function runAutoplayAdvanceCountdown(
   options: AdvanceCountdownOptions,
 ): Promise<AutoplayAdvanceCountdownResult> {
-  const seconds = Math.max(0, Math.floor(options.seconds));
+  const seconds = Math.max(0, Math.floor(options.seconds ?? AUTO_NEXT_SECONDS));
   for (let remaining = seconds; remaining > 0; remaining--) {
     if (options.signal?.aborted || options.isCancelled()) return "cancelled";
     options.onTick(remaining);
@@ -47,7 +47,7 @@ export async function runVisibleAdvanceCountdown(
   const publish = (secondsLeft: number) =>
     stateManager.dispatch({
       type: "SET_AUTO_NEXT",
-      notice: { ...next, secondsLeft, secondsTotal: options.seconds },
+      notice: { ...next, secondsLeft, secondsTotal: options.seconds ?? AUTO_NEXT_SECONDS },
     });
   const answer = () => stateManager.getState().autoNext?.answer;
   // An answer ends the second it was given in, not the next one.

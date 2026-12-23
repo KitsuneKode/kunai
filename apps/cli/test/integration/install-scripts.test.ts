@@ -2713,10 +2713,7 @@ describe("install.sh consent without a terminal", () => {
 /** The last thing a new user sees, and the only one that starts a program. */
 describe("install.sh offer to open Kunai", () => {
   const scriptBin = Bun.which("script");
-  function offer(
-    typed: string,
-    options: { readonly yes?: 0 | 1; readonly ci?: string } = {},
-  ): { readonly said: string; readonly opened: boolean } {
+  function offer(typed: string, options: { readonly yes?: 0 | 1; readonly ci?: string } = {}) {
     const sandbox = createInstallerSandbox("install-sh-offer");
     try {
       const source = readFileSync(INSTALL_SH, "utf8");

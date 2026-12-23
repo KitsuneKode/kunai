@@ -32,10 +32,7 @@ import {
 import { clearPresenceInBackground } from "@/app/playback/playback-presence-writer";
 import type { ReadyEpisodeStream } from "@/app/playback/playback-stream-ready";
 import type { AutoAdvanceGuards } from "@/app/playback/policies/auto-advance-policy";
-import {
-  AUTO_NEXT_SECONDS,
-  runVisibleAdvanceCountdown,
-} from "@/app/post-play/autoplay-advance-countdown";
+import { runVisibleAdvanceCountdown } from "@/app/post-play/autoplay-advance-countdown";
 import { PostPlaybackRecommendationRail } from "@/app/post-play/post-playback-recommendations";
 import type { MediaItemIdentity } from "@/domain/media/media-item-identity";
 import { isQueuedEpisode } from "@/domain/playback/resolve-next-up";
@@ -327,7 +324,6 @@ export async function openPostPlayAndRunUpNext(
       const nextPlaylistLabel = formatQueueEntryLabel(nextPlaylistItem) ?? nextPlaylistItem.title;
       const playlistCountdown = await runVisibleAdvanceCountdown(stateManager, {
         next: { kind: "queue", label: nextPlaylistLabel },
-        seconds: AUTO_NEXT_SECONDS,
         signal: context.signal,
         onTick: (remaining) => {
           updatePlaybackFeedback(context, {
@@ -374,7 +370,6 @@ export async function openPostPlayAndRunUpNext(
     const topRecAdvance = playlistAutoNext.item;
     const recCountdown = await runVisibleAdvanceCountdown(stateManager, {
       next: { kind: "recommendation", label: topRecAdvance.title },
-      seconds: AUTO_NEXT_SECONDS,
       signal: context.signal,
       onTick: (remaining) => {
         updatePlaybackFeedback(context, {

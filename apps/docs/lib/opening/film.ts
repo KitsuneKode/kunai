@@ -1,6 +1,6 @@
 import { clamp, eyelids, flame, LANTERNS, OPENING, PAINTINGS, smooth } from "@kunai/design/opening";
 
-import { FRAGMENT, SHAPE, VERTEX } from "./shader";
+import { FRAGMENT, HEIGHT_PER_WIDTH, VERTEX } from "./shader";
 
 export type PaintingName = keyof typeof PAINTINGS;
 
@@ -13,21 +13,22 @@ const GROUND = [4, 9, 23] as const;
 type Picture = { readonly texture: WebGLTexture; readonly name: PaintingName };
 
 /** Where a painting sits: its left and top, and how many pixels wide all of it is. */
-export function fitPainting(
-  name: PaintingName,
-  width: number,
-  height: number,
-): { readonly left: number; readonly top: number; readonly across: number } {
+export function fitPainting(name: PaintingName, width: number, height: number) {
   const light = PAINTINGS[name];
   const tall = width < height;
   // On a phone held upright the words are below, so the picture has the top.
   const room = tall ? height * 0.62 : height;
-  const across = Math.max(width, room / SHAPE);
+  const across = Math.max(width, room / HEIGHT_PER_WIDTH);
   const seen = { x: width / across, y: height / across };
   const left = light.x - seen.x * (tall ? 0.5 : light.x);
   return {
     left: Math.min(Math.max(0, left), 1 - seen.x),
-    top: tall ? 0 : Math.min(Math.max(0, light.y * SHAPE - seen.y * light.y), SHAPE - seen.y),
+    top: tall
+      ? 0
+      : Math.min(
+          Math.max(0, light.y * HEIGHT_PER_WIDTH - seen.y * light.y),
+          HEIGHT_PER_WIDTH - seen.y,
+        ),
     across,
   };
 }

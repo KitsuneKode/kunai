@@ -103,6 +103,7 @@ import {
   statsRangeFromIndex,
   statsTabFromIndex,
 } from "./stats-view";
+import { stdinManager } from "./stdin-manager";
 import { getNextStreakMilestone } from "./streak-milestone";
 import { selectTransientRow } from "./transient-row";
 import { type ShellAction, type ShellStatusTone } from "./types";
@@ -132,41 +133,6 @@ const ROOT_STATUS_DEBOUNCE_MS = 250;
 // Ink calls unref when unmounting, which can drain the loop before
 // the next shell mounts. We keep one persistent ref throughout the app.
 // =============================================================================
-
-const stdinManager = {
-  _refCount: 0,
-  _isSetup: false,
-
-  setup() {
-    if (this._isSetup || !process.stdin.isTTY) return;
-    this._isSetup = true;
-    // Keep one persistent ref to prevent event loop drainage between shell
-    // transitions. We do NOT add a "data" listener here — doing so puts stdin
-    // into flowing mode, which conflicts with Ink's "readable" + read() pattern
-    // and prevents Ink from receiving key events in the built binary. Ctrl+C is
-    // handled inside the AppRoot useInput hook instead.
-    process.stdin.ref();
-  },
-
-  // Track shell nesting (for debugging/monitoring)
-  enterShell() {
-    this._refCount++;
-    this.setup();
-  },
-
-  exitShell() {
-    this._refCount--;
-    // Never unref - we keep stdin alive until app exits
-  },
-
-  cleanup() {
-    if (!process.stdin.isTTY) return;
-    process.stdin.unref();
-  },
-};
-
-// Initialize on module load
-stdinManager.setup();
 
 let rootShellInk: ReturnType<typeof render> | null = null;
 let rootShellExitPromise: Promise<unknown> | null = null;
@@ -1275,9 +1241,7 @@ export function launchSessionApp(container: Container) {
       term: process.env.TERM,
       measureCells: (pixelOverlay || renderer === "kitty-native") && canProbeTerminal(),
     });
-    // Ink asks the terminal about its keyboard while it mounts, before any
-    // component turns raw mode on. Without this the answer is echoed on screen.
-    if (!plain && process.stdin.isTTY) process.stdin.setRawMode(true);
+    if (!plain) stdinManager.hush(true);
     rootShellInk = render(
       mouseSession?.tracking ? (
         <MouseDispatchProvider dispatcher={mouseSession.dispatcher}>
@@ -1303,7 +1267,7 @@ export function launchSessionApp(container: Container) {
     );
     if (pixelOverlay) setMountedFrameClear(rootShellInk.clear);
   } catch (error) {
-    if (!plain && process.stdin.isTTY) process.stdin.setRawMode(false);
+    stdinManager.hush(false);
     mouseSession?.dispose();
     setMountedFrameClear();
     clearInteractiveShellMounted();

@@ -58,10 +58,7 @@ import type { StreamSelectionIntent } from "@/app/playback/source-quality";
 import { settleStartupFailurePanel } from "@/app/playback/startup-failure-menu";
 import { describePlaybackSubtitleStatus } from "@/app/playback/subtitle-status";
 import { buildTrackPickTransitionContext } from "@/app/playback/tracks-panel-pick";
-import {
-  AUTO_NEXT_SECONDS,
-  runVisibleAdvanceCountdown,
-} from "@/app/post-play/autoplay-advance-countdown";
+import { runVisibleAdvanceCountdown } from "@/app/post-play/autoplay-advance-countdown";
 import {
   buildPostPlayEpisodeLabel,
   buildPostPlayInputFromPlaybackContext,
@@ -360,7 +357,6 @@ export async function runPostPlaybackMenu(
       const topRecAdvance = recommendationAutoNext.item;
       const recCountdown = await runVisibleAdvanceCountdown(container.stateManager, {
         next: { kind: "recommendation", label: topRecAdvance.title },
-        seconds: AUTO_NEXT_SECONDS,
         signal,
         onTick: (remaining) =>
           deps.updatePlaybackFeedback({
