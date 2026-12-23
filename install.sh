@@ -959,6 +959,86 @@ find_openssl3() {
 	return 1
 }
 
+# The same Ed25519 check in plain Perl, for a computer without OpenSSL 3. macOS
+# ships LibreSSL, which cannot do it, and Perl with these modules. Verifying uses
+# only public data, so timing gives nothing away. Follows RFC 8032 section 5.1.7:
+# S must be below the group order, and [S]B - [h]A must encode to exactly R.
+# Arguments: base64 SPKI key, signature file, statement file. Exit 0 = valid.
+# Keep in step with Test-Ed25519Signature in install.ps1.
+# shellcheck disable=SC2016
+readonly ED25519_VERIFY_PL='
+use strict; use warnings;
+use Math::BigInt; use Digest::SHA qw(sha512); use MIME::Base64;
+sub num { Math::BigInt->new($_[0]) }
+sub slurp { open(my $f, "<:raw", $_[0]) or exit 1; local $/; my $b = <$f>; defined $b ? $b : "" }
+sub from_le { num("0x" . unpack("H*", scalar reverse $_[0])) }
+my $p = num(2)->bpow(255)->bsub(19);
+my $l = num("7237005577332262213973186563042994240857116359379907606001950938285454250989");
+my $d = num("37095705934669439343138083508754565189542113879843219016388785533085940283555");
+my $der = decode_base64($ARGV[0]);
+my ($sig, $msg) = (slurp($ARGV[1]), slurp($ARGV[2]));
+exit 1 unless length($der) == 44 && length($sig) == 64;
+my $key = substr($der, -32);
+my ($r, $s) = (substr($sig, 0, 32), from_le(substr($sig, 32)));
+exit 1 if $s->bcmp($l) >= 0;
+sub mul { $_[0]->copy->bmul($_[1])->bmod($p) }
+sub add { $_[0]->copy->badd($_[1])->bmod($p) }
+sub sub_ { $_[0]->copy->bsub($_[1])->bmod($p) }
+sub point_add {
+  my ($q, $o) = @_;
+  my $a = mul(sub_($q->[1], $q->[0]), sub_($o->[1], $o->[0]));
+  my $b = mul(add($q->[1], $q->[0]), add($o->[1], $o->[0]));
+  my $c = mul(mul($q->[3], $o->[3]), $d); $c = add($c, $c);
+  my $e = mul($q->[2], $o->[2]); $e = add($e, $e);
+  my ($f, $g, $h, $i) = (sub_($b, $a), sub_($e, $c), add($e, $c), add($b, $a));
+  [mul($f, $g), mul($h, $i), mul($g, $h), mul($f, $i)];
+}
+sub point { my ($x, $y) = @_; [$x, $y, num(1), mul($x, $y)] }
+my $odd = ord(substr($key, 31)) >> 7;
+my $y = from_le(substr($key, 0, 31) . chr(ord(substr($key, 31)) & 127));
+exit 1 if $y->bcmp($p) >= 0;
+my $yy = mul($y, $y);
+my $xx = mul(sub_($yy, num(1)), add(mul($d, $yy), num(1))->bmodpow($p->copy->bsub(2), $p));
+# In a list, bdiv also returns the remainder.
+my ($root, $turn) = (scalar $p->copy->badd(3)->bdiv(8), scalar $p->copy->bsub(1)->bdiv(4));
+my $x = $xx->copy->bmodpow($root, $p);
+$x = mul($x, num(2)->bmodpow($turn, $p)) if mul($x, $x)->bcmp($xx);
+exit 1 if mul($x, $x)->bcmp($xx) || ($x->is_zero && $odd);
+$x = sub_($p, $x) if ($x->is_odd ? 1 : 0) != $odd;
+my $base = point(num("15112221349535400772501151409588531511454012693041857206046113283949847762202"),
+  num("46316835694926478169428394003475163141307993866256225615783033603165251855960"));
+my $minus_a = point(sub_($p, $x), $y);
+my @table = (undef, $base, $minus_a, point_add($base, $minus_a));
+my $h = from_le(sha512($r . $key . $msg))->bmod($l);
+my ($sb, $hb) = map { my $b = substr($_->as_bin, 2); ("0" x (256 - length $b)) . $b } ($s, $h);
+my $sum = [num(0), num(1), num(1), num(0)];
+for my $bit (0 .. 255) {
+  $sum = point_add($sum, $sum);
+  my $pick = substr($sb, $bit, 1) + 2 * substr($hb, $bit, 1);
+  $sum = point_add($sum, $table[$pick]) if $pick;
+}
+my $inverse = $sum->[2]->copy->bmodpow($p->copy->bsub(2), $p);
+my ($rx, $ry) = (mul($sum->[0], $inverse), mul($sum->[1], $inverse));
+$ry->badd(num(2)->bpow(255)) if $rx->is_odd;
+my $hex = substr($ry->as_hex, 2);
+exit(reverse(pack("H*", ("0" x (64 - length $hex)) . $hex)) eq $r ? 0 : 1);
+'
+
+perl_can_verify() {
+	command -v perl >/dev/null 2>&1 &&
+		LC_ALL=C perl -MMath::BigInt -MDigest::SHA -MMIME::Base64 -e 1 >/dev/null 2>&1
+}
+
+manifest_signature_is_valid() {
+	local verifier="$1" manifest="$2"
+	if [[ "$verifier" == "perl" ]]; then
+		LC_ALL=C perl -e "$ED25519_VERIFY_PL" "$RELEASE_PUBLIC_KEY" "$manifest.sig" "$manifest.statement" >/dev/null 2>&1
+		return
+	fi
+	printf '%s\n' '-----BEGIN PUBLIC KEY-----' "$RELEASE_PUBLIC_KEY" '-----END PUBLIC KEY-----' >"$manifest.pem"
+	"$verifier" pkeyutl -verify -pubin -inkey "$manifest.pem" -rawin -in "$manifest.statement" -sigfile "$manifest.sig" >/dev/null 2>&1
+}
+
 # Verify <manifest> against <url>.sig for release <version>. The signature
 # covers a statement rebuilt here, never parsed from the download, so a signed
 # manifest from another release or for the other manifest does not verify.
@@ -968,15 +1048,17 @@ verify_manifest_signature() {
 	local url="$1" manifest="$2" name="$3" version="$4" verifier digest
 	[[ -n "$RELEASE_PUBLIC_KEY" ]] || return 0
 	if ! verifier="$(find_openssl3)"; then
-		err "Signed installs require OpenSSL 3 (openssl pkeyutl -rawin). macOS: brew install openssl@3."
-		return 1
+		if ! perl_can_verify; then
+			err "Kunai needs OpenSSL 3 or Perl to check that the download is genuine. Install one of them and run this again."
+			return 1
+		fi
+		verifier="perl"
 	fi
 	bounded_download "$url.sig" "$manifest.sig" 64 "checksum signature" || return 1
 	digest="$(sha256_of "$manifest")"
 	printf 'kunai-release-manifest v1\nversion: %s\nfile: %s\nsha256: %s\n' \
 		"$version" "$name" "$digest" >"$manifest.statement"
-	printf '%s\n' '-----BEGIN PUBLIC KEY-----' "$RELEASE_PUBLIC_KEY" '-----END PUBLIC KEY-----' >"$manifest.pem"
-	if ! "$verifier" pkeyutl -verify -pubin -inkey "$manifest.pem" -rawin -in "$manifest.statement" -sigfile "$manifest.sig" >/dev/null 2>&1; then
+	if ! manifest_signature_is_valid "$verifier" "$manifest"; then
 		err "Checksum signature verification failed: $name is not signed for v$version."
 		return 1
 	fi
