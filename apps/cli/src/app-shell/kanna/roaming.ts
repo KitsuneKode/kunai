@@ -40,6 +40,25 @@ export function callKanna(): boolean {
   return out !== null;
 }
 
+let shown: KannaScene | null = null;
+const audience = new Set<() => void>();
+
+/** A page with news of its own gives her that instead. Null hands her back. */
+export function showKanna(scene: KannaScene | null): void {
+  if (scene === shown) return;
+  shown = scene;
+  for (const listener of audience) listener();
+}
+
+export const shownToKanna = (): KannaScene | null => shown;
+
+export function subscribeShownToKanna(listener: () => void): () => void {
+  audience.add(listener);
+  return () => {
+    audience.delete(listener);
+  };
+}
+
 /** What the session is doing, in the only terms she cares about. */
 export function sceneFor(state: Pick<SessionState, "playbackStatus" | "searchState">): KannaScene {
   switch (state.playbackStatus) {

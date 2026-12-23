@@ -10,9 +10,11 @@ import type { OverlayState, SessionState } from "@/domain/session/SessionState";
 import { loadPublishedCheck, type PublishedCheck } from "@/services/playback/published-check";
 import { recordSourceOutcome } from "@/services/playback/record-source-outcome";
 import { checkSources, type SourceCheck } from "@/services/playback/source-check";
+import type { KannaScene } from "@kunai/design/kanna";
 import type { Key } from "ink";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { showKanna } from "./kanna/roaming";
 import { providerPickerSources } from "./overlay-provider-picker";
 import {
   buildProviderPickerOptions,
@@ -40,6 +42,14 @@ function direction(key: Key): "up" | "down" | "left" | "right" | null {
   if (key.leftArrow) return "left";
   if (key.rightArrow) return "right";
   return null;
+}
+
+/** Trying sources, for Kanna: she looks about, then fetches what was found or droops. */
+export function sceneForChecks(checks: ReadonlyMap<string, SourceCheck>): KannaScene | null {
+  const states = [...checks.values()].map(({ state }) => state);
+  if (states.length === 0) return null;
+  if (states.includes("checking")) return "searching";
+  return states.includes("works") ? "found" : "failed";
 }
 
 /** The live side of the Sources page: today's published check, and trying sources now. */
@@ -81,6 +91,12 @@ export function useSourceRack({
       setChecks(NO_CHECKS);
     };
   }, [open, online]);
+
+  const scene = sceneForChecks(checks);
+  useEffect(() => {
+    showKanna(scene);
+    return () => showKanna(null);
+  }, [scene]);
 
   const check = (ids: readonly string[]) => {
     const busy = [...checks.values()].some(({ state }) => state === "checking");

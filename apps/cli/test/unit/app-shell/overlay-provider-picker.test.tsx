@@ -8,7 +8,9 @@ import { buildProviderPickerOptions } from "@/app-shell/panel-data";
 import { setPlainModePreferenceSource } from "@/app-shell/plain-mode";
 import { SourcePicker } from "@/app-shell/source-picker";
 import { lanternRack, moveOnRack } from "@/app-shell/stage/stage-lanterns";
+import { sceneForChecks } from "@/app-shell/use-source-rack";
 import type { ProviderMetadata } from "@/domain/types";
+import type { SourceCheck } from "@/services/playback/source-check";
 import type { ProviderHealth } from "@kunai/types";
 import type { ComponentProps } from "react";
 
@@ -216,6 +218,15 @@ describe("sources as lanterns", () => {
     expect(moveOnRack(5, "up", 7, 4)).toBe(1);
     expect(moveOnRack(1, "up", 7, 4)).toBe(1);
   });
+});
+
+test("Kanna looks about while sources are tried, and takes the result to heart", () => {
+  const scene = (...checks: SourceCheck[]) =>
+    sceneForChecks(new Map(checks.map((check, index) => [`source ${index}`, check])));
+  expect(scene()).toBeNull();
+  expect(scene({ state: "works", ms: 900 }, { state: "checking" })).toBe("searching");
+  expect(scene({ state: "works", ms: 900 }, { state: "failed" })).toBe("found");
+  expect(scene({ state: "failed" })).toBe("failed");
 });
 
 test("the list shell gets the state at the front of the detail", () => {
