@@ -68,11 +68,20 @@ function site() {
       writeFileSync(join(repo, "apps/docs/lib/generated-provider-status.json"), observed);
       return Bun.spawnSync(["bash", PUBLISHER], { cwd: repo, env }).exitCode;
     },
-    put(file: string, text: string) {
+    put(file: string, text: string, newestBy = "") {
       const path = join(root, file);
       writeFileSync(path, text);
-      return Bun.spawnSync(["bash", PACK_PUBLISHER, "Source update", path], { cwd: repo, env })
-        .exitCode;
+      return Bun.spawnSync(["bash", PACK_PUBLISHER, "Source update", path], {
+        cwd: repo,
+        env: { ...env, PUBLISH_NEWEST_BY: newestBy },
+      }).exitCode;
+    },
+    /** The remote turns the next push away once, as it does when someone else got there first. */
+    refuseOnce() {
+      const hook = join(remote, "hooks/pre-receive");
+      mkdirSync(join(remote, "hooks"), { recursive: true });
+      writeFileSync(hook, '#!/bin/sh\nrm "$0"\nexit 1\n');
+      chmodSync(hook, 0o755);
     },
   };
 }
@@ -98,6 +107,28 @@ describe.skipIf(process.platform === "win32")("publishing for installed apps", (
     expect(to.status(OLDER)).toBe(0);
     expect(to.published("provider-status.json")).toBe(NEWER);
     expect(to.commits()).toBe(2);
+  });
+
+  test("tries again when a push is refused, with the branch there and without", () => {
+    const to = site();
+    to.refuseOnce();
+    expect(to.status(OLDER)).toBe(0);
+    expect(to.published("provider-status.json")).toBe(OLDER);
+    to.refuseOnce();
+    expect(to.status(NEWER)).toBe(0);
+    expect(to.published("provider-status.json")).toBe(NEWER);
+  });
+
+  test("running an old source update again leaves the newer one", () => {
+    const workflow = readFileSync(join(ROOT, ".github/workflows/source-pack.yml"), "utf8");
+    const newestBy = /PUBLISH_NEWEST_BY: (\S+)/.exec(workflow)?.[1] ?? "";
+    const pack = (revision: number) => JSON.stringify({ manifest: { revision } });
+    const to = site();
+    to.put("sources.json", pack(2), newestBy);
+    expect(to.put("sources.json", pack(1), newestBy)).toBe(0);
+    expect(to.published("sources.json")).toBe(pack(2));
+    to.put("sources.json", pack(3), newestBy);
+    expect(to.published("sources.json")).toBe(pack(3));
   });
 
   test("repairs a damaged published file", () => {
