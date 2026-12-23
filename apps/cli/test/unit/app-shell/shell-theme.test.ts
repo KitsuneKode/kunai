@@ -1,6 +1,12 @@
 import { describe, expect, test } from "bun:test";
 
-import { contentTintColor, heatColor, hotkeyLabel, palette } from "@/app-shell/shell-theme";
+import {
+  contentTintColor,
+  heatColor,
+  hotkeyLabel,
+  onAccent,
+  palette,
+} from "@/app-shell/shell-theme";
 
 describe("hotkeyLabel", () => {
   test("wraps plain key in brackets", () => {
@@ -48,5 +54,16 @@ describe("heatColor", () => {
     expect(heatColor(4)).toBe(palette.accent); // last step is the full rose
     expect(heatColor(99)).toBe(palette.accent);
     expect(heatColor(-3)).toBe(heatColor(0));
+  });
+});
+
+describe("onAccent", () => {
+  test("16 colours and no colour let the terminal pick the letters", () => {
+    expect(onAccent("magenta")).toEqual({ color: "magenta", inverse: true });
+    expect(onAccent("")).toEqual({ inverse: true });
+  });
+
+  test("a full colour gets the page colour for its letters", () => {
+    expect(onAccent("#ff8fb0")).toEqual({ color: palette.bg, backgroundColor: "#ff8fb0" });
   });
 });

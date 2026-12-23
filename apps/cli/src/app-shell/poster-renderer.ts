@@ -278,10 +278,15 @@ export function resolvePosterRenderPlan(options: PreparedRenderOptions): PosterR
   return { renderer: "half-block", bounds: halfBlockBounds(rows, cols) };
 }
 
-/** Half-block encodes two pixels per cell row, so height doubles. */
+/** Two pixels across a cell; four down it, because a cell is twice as tall. */
 function halfBlockBounds(rows: number, cols: number): PosterPixelBounds {
-  return { maxWidthPx: cols, maxHeightPx: rows * 2 };
+  return { maxWidthPx: cols * 2, maxHeightPx: rows * 4 };
 }
+
+/** The old Windows console and the Linux console have no font with quarter blocks. */
+const drawsQuarterBlocks = (): boolean =>
+  process.env.TERM !== "linux" &&
+  (process.platform !== "win32" || runtime.detectImageCapability().terminal !== "unknown");
 
 /**
  * Draw a prepared poster. Kitty returns an uncommitted upload; everything else
@@ -344,6 +349,7 @@ export async function renderPreparedPoster(
             getProbedGraphicsSupport()?.sixelColorRegisters ?? APP_SHELL_SIXEL_UNPROBED_COLORS,
           ),
           maxBytes: APP_SHELL_SIXEL_MAX_BYTES,
+          ground: poster.ground,
         },
         signal,
       );
@@ -372,6 +378,7 @@ function renderPreparedHalfBlock(
     size: `${cols}x${rows}`,
     maxRows: rows,
     debug: false,
+    quarters: drawsQuarterBlocks(),
   }).trimEnd();
   if (!text) return { kind: "none" };
   return { kind: "text", placeholder: text, rows, cols };

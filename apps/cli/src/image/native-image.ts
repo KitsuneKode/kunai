@@ -96,6 +96,8 @@ export type PosterPixelBounds = {
 export type PreparedPoster = {
   readonly png: Uint8Array;
   readonly image: DecodedImage;
+  /** The page colour this artwork fades into, kept exact by palette formats. */
+  readonly ground?: readonly [number, number, number];
 };
 
 /**

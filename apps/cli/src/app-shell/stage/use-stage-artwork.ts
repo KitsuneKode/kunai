@@ -2,7 +2,7 @@
 //
 // Search rows usually carry one. History and watchlist rows carry a poster at
 // most, so the title's catalog entry is asked once the selection has rested.
-// Terminals that cannot put a picture behind text never ask.
+// Terminals that draw no pictures never ask.
 
 import { fetchTitleDetail, peekTitleDetail } from "@/services/catalog/TitleDetailService";
 import type { ProviderExternalIds } from "@kunai/types";
@@ -10,7 +10,7 @@ import { useEffect, useState } from "react";
 
 import { plainTimerAllowed } from "../plain-mode";
 import { artworkMemory, type RememberedArtwork } from "./artwork-memory";
-import { supportsStageBackdrop } from "./stage-backdrop";
+import { showsStageArtwork } from "./stage-art";
 
 export type StageArtworkSubject = {
   readonly titleId?: string;
@@ -56,7 +56,7 @@ export function useStageArtwork(
   const { online } = options;
 
   useEffect(() => {
-    if (!supportsStageBackdrop() || !plainTimerAllowed("decorative")) return;
+    if (!showsStageArtwork() || !plainTimerAllowed("decorative")) return;
     const cached =
       titleId && titleType ? peekTitleDetail(titleId, titleType)?.artwork?.backdrop : undefined;
     const known = backdropUrl ?? cached;

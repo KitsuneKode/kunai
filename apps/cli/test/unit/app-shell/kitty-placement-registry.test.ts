@@ -26,21 +26,21 @@ describe("kitty placement registry", () => {
       deleted.push(id);
     });
 
-    registerKittyPlacement("postplay-hero", 10);
-    registerKittyPlacement("postplay-prev", 15);
-    registerKittyPlacement("postplay-next", 16);
+    registerKittyPlacement("stage-art", 10);
+    registerKittyPlacement("postplay-discovery-1", 15);
+    registerKittyPlacement("postplay-discovery-2", 16);
     registerKittyPlacement("postplay-discovery-0", 20);
 
-    releaseKittySlot("postplay-hero");
+    releaseKittySlot("stage-art");
 
     expect(deleted).toEqual([10]);
-    expect(getKittyPlacement("postplay-hero")).toBeUndefined();
-    expect(getKittyPlacement("postplay-prev")).toBe(15);
-    expect(getKittyPlacement("postplay-next")).toBe(16);
+    expect(getKittyPlacement("stage-art")).toBeUndefined();
+    expect(getKittyPlacement("postplay-discovery-1")).toBe(15);
+    expect(getKittyPlacement("postplay-discovery-2")).toBe(16);
     expect(getKittyPlacement("postplay-discovery-0")).toBe(20);
     expect(listKittyPlacementSlots()).toEqual([
-      "postplay-prev",
-      "postplay-next",
+      "postplay-discovery-1",
+      "postplay-discovery-2",
       "postplay-discovery-0",
     ]);
   });
@@ -70,15 +70,15 @@ describe("kitty placement registry", () => {
     });
 
     registerKittyPlacement("browse-preview", 11);
-    registerKittyPlacement("download-manager-preview", 12);
+    registerKittyPlacement("overlay-picker", 12);
     expect(deleted).toEqual([]);
 
-    registerKittyPlacement("download-manager-preview", 13);
+    registerKittyPlacement("overlay-picker", 13);
     expect(deleted).toEqual([12]);
     expect(getKittyPlacement("browse-preview")).toBe(11);
 
     releaseKittyImageId(13);
-    expect(getKittyPlacement("download-manager-preview")).toBeUndefined();
+    expect(getKittyPlacement("overlay-picker")).toBeUndefined();
     expect(getKittyPlacement("browse-preview")).toBe(11);
   });
 
@@ -88,11 +88,11 @@ describe("kitty placement registry", () => {
       deleted.push(id);
     });
 
-    registerKittyPlacement("postplay-rail", 42);
+    registerKittyPlacement("overlay-picker", 42);
     releaseKittyImageId(42);
 
     expect(deleted).toEqual([42]);
-    expect(getKittyPlacement("postplay-rail")).toBeUndefined();
+    expect(getKittyPlacement("overlay-picker")).toBeUndefined();
   });
 
   test("clearKittyPlacementRegistry drops bookkeeping without calling delete", () => {
@@ -101,7 +101,7 @@ describe("kitty placement registry", () => {
       deleted.push(id);
     });
 
-    registerKittyPlacement("postplay-hero", 7);
+    registerKittyPlacement("stage-art", 7);
     clearKittyPlacementRegistry();
 
     expect(deleted).toEqual([]);

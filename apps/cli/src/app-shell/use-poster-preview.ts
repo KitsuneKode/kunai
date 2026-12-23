@@ -122,6 +122,7 @@ function posterRequestKey(
     readonly inkEmbedded: boolean;
     readonly placementSlot: KittyPlacementSlot | undefined;
     readonly cellPixels?: CellPixels | null;
+    readonly fadeInto?: string;
   },
 ): string | null {
   if (!url) return null;
@@ -135,6 +136,7 @@ function posterRequestKey(
     options.inkEmbedded ? "ink" : "terminal",
     options.placementSlot ?? "unslotted",
     options.cellPixels,
+    options.fadeInto,
   ]);
 }
 
@@ -184,6 +186,7 @@ export function usePosterPreview(
     inkEmbedded = false,
     preserveTerminalImages = false,
     placementSlot,
+    fadeInto,
   }: {
     rows: number;
     cols: number;
@@ -197,6 +200,8 @@ export function usePosterPreview(
     preserveTerminalImages?: boolean;
     /** Named Kitty slot — per-fetch cleanup deletes only this slot. */
     placementSlot?: KittyPlacementSlot;
+    /** Fill the pane and fade its edges into this colour. */
+    fadeInto?: string;
   },
 ) {
   const [state, dispatch] = useReducer(posterPreviewReducer, initialPosterPreviewState);
@@ -227,6 +232,7 @@ export function usePosterPreview(
     inkEmbedded,
     placementSlot,
     cellPixels,
+    fadeInto,
   });
 
   const plain = plainModeEnabled();
@@ -297,6 +303,7 @@ export function usePosterPreview(
           allowSixel,
           inkEmbedded,
           placementSlot,
+          fadeInto,
         };
         // Arm the spinner only for a genuine cache miss. A cached poster paints on
         // the next frame, so spinning for it would flash on every revisit — the
@@ -348,6 +355,7 @@ export function usePosterPreview(
     cols,
     debounceMs,
     effectiveEnabled,
+    fadeInto,
     inkEmbedded,
     placementSlot,
     preserveTerminalImages,

@@ -101,6 +101,7 @@ export function GuideShell({
           <MouseTarget
             key={line.row.command}
             id={`guide:row:${line.row.command}`}
+            lift
             flexDirection="column"
             flexShrink={0}
             active={!commandMode}

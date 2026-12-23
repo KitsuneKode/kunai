@@ -190,6 +190,7 @@ export function TracksPanelShell({
                   <MouseTarget
                     key={`${row.value}-${index}`}
                     id={`tracks:option:${row.section}:${row.value}`}
+                    lift
                     active={Boolean(pointer)}
                     flexShrink={0}
                     onClick={() => pointer?.option(row.section, row.value)}

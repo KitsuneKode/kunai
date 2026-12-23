@@ -13,7 +13,7 @@ import {
   getPlaybackCommandPaletteMaxVisible,
 } from "./shell-command-model";
 import { getWindowStart, measureColumns, truncateLine } from "./shell-text";
-import { palette } from "./shell-theme";
+import { onAccent, palette } from "./shell-theme";
 import { PRESS, StageKeyRow, type StageKey } from "./stage/stage-parts";
 import { STAGE_ROW_MAX, StageGroup, StageMore, StageRow } from "./stage/stage-row";
 import { useShellDimensions } from "./use-viewport-policy";
@@ -54,9 +54,7 @@ export function LineEditorText({
     }
     return (
       <>
-        <Text backgroundColor={palette.accent} color={palette.bg} inverse={palette.accent === ""}>
-          {" "}
-        </Text>
+        <Text {...onAccent()}> </Text>
         {visiblePlaceholder ? <Text color={palette.dim}>{visiblePlaceholder}</Text> : null}
       </>
     );
@@ -79,9 +77,7 @@ export function LineEditorText({
   return (
     <>
       <Text color={palette.text}>{before}</Text>
-      <Text backgroundColor={palette.accent} color={palette.bg} inverse={palette.accent === ""}>
-        {visibleCursor}
-      </Text>
+      <Text {...onAccent()}>{visibleCursor}</Text>
       <Text color={palette.text}>{after}</Text>
       {visibleGhost ? <Text color={palette.dim}>{visibleGhost}</Text> : null}
     </>

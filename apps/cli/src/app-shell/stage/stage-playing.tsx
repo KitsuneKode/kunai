@@ -11,13 +11,11 @@ import React from "react";
 
 import { MouseTarget } from "../mouse/MouseRegions";
 import { plainModeEnabled } from "../plain-mode";
-import type { PosterResult } from "../poster-types";
 import { FailoverBanner } from "../primitives/FailoverBanner";
 import { failoverBannerModel } from "../primitives/FailoverBanner.model";
 import { useShellCommandModeOpen } from "../shell-command-mode";
 import { measureColumns, truncateLine } from "../shell-text";
 import { palette } from "../shell-theme";
-import { PosterOutput } from "../SixelPosterPane";
 import type { LoadingShellState } from "../types";
 import {
   buildTimeline,
@@ -27,6 +25,7 @@ import {
   skippablePart,
   splitEpisodeLabel,
 } from "./playback-facts";
+import { StageArt, stageArtBeside } from "./stage-art";
 import { StageHead } from "./stage-head";
 import { StageButton, StageFact } from "./stage-parts";
 
@@ -101,7 +100,7 @@ export function StagePlaying({
   width,
   rows,
   favorite,
-  poster,
+  art,
   trouble,
   canSkip,
   diagnostics,
@@ -111,8 +110,8 @@ export function StagePlaying({
   readonly width: number;
   readonly rows: number;
   readonly favorite: boolean;
-  /** Artwork beside the words, when it is not already behind them. */
-  readonly poster?: PosterResult;
+  /** The wide picture, when it is not already behind the words. */
+  readonly art?: string;
   readonly trouble?: string | null;
   readonly canSkip: boolean;
   readonly diagnostics: readonly { readonly label: string; readonly value: string }[];
@@ -120,8 +119,9 @@ export function StagePlaying({
 }) {
   const covered = useShellCommandModeOpen();
   const roomy = rows >= 22;
-  const image = poster && poster.kind !== "none" && width >= 76 ? poster : undefined;
-  const textWidth = Math.min(image ? width - image.cols - 4 : width, 84);
+  // The title is above the picture and the timeline below it.
+  const { textWidth: beside, ...picture } = stageArtBeside(art, width, rows - (roomy ? 9 : 6));
+  const textWidth = Math.min(beside, 84);
   const next = state.upNextLabel?.trim() ? splitEpisodeLabel(state.upNextLabel) : undefined;
   const part = canSkip ? skippablePart(state.skipTiming, state.currentPosition) : null;
   const status = state.paused
@@ -148,7 +148,7 @@ export function StagePlaying({
           />
           <Box flexShrink={0} columnGap={3}>
             {onShare ? (
-              <MouseTarget id="playback:share" active={!covered} onClick={onShare}>
+              <MouseTarget id="playback:share" lift active={!covered} onClick={onShare}>
                 <Text color={palette.muted}>{shareLabel}</Text>
               </MouseTarget>
             ) : null}
@@ -159,7 +159,7 @@ export function StagePlaying({
             )}
           </Box>
         </Box>
-        <Box justifyContent="space-between" marginTop={roomy ? 1 : 0}>
+        <Box justifyContent="space-between" width={width} marginTop={roomy ? 1 : 0}>
           <Box flexDirection="column">
             <StageFact
               label="Next"
@@ -199,7 +199,7 @@ export function StagePlaying({
             ) : null}
             {limit ? <Text color={palette.muted}>{truncateLine(limit, textWidth)}</Text> : null}
           </Box>
-          {image ? <PosterOutput poster={image} /> : null}
+          <StageArt {...picture} />
         </Box>
       </Box>
       <Box flexDirection="column" flexShrink={0} rowGap={roomy ? 1 : 0}>

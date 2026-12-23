@@ -112,7 +112,7 @@ describe("usePosterPreview reducer", () => {
       variant: "preview" as const,
       allowKitty: true,
       inkEmbedded: false,
-      placementSlot: "playing-rail" as const,
+      placementSlot: "stage-art" as const,
     };
     expect(posterRequestKey("poster.jpg", { ...base, allowSixel: true })).not.toBe(
       posterRequestKey("poster.jpg", { ...base, allowSixel: false }),

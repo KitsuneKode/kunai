@@ -19,7 +19,7 @@ export function PressRow(props: {
   const keys = rowKeySequence(props.keyHint);
   if (!pressKey || !keys) return <>{props.children}</>;
   return (
-    <MouseTarget id={props.id} onClick={() => pressKey(keys)}>
+    <MouseTarget id={props.id} lift onClick={() => pressKey(keys)}>
       {props.children}
     </MouseTarget>
   );

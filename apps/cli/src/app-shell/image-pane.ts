@@ -20,7 +20,7 @@ import {
 } from "./poster-renderer";
 import { clearPosterSourceCache, fetchPosterSource, resolvePosterUrl } from "./poster-source-cache";
 import type { PosterResult } from "./poster-types";
-import { clearPreparedPosterCache, getPreparedPoster } from "./prepared-poster-cache";
+import { clearPreparedPosterCache, fadedPoster, getPreparedPoster } from "./prepared-poster-cache";
 
 // LRU-style cache keyed by "url:WxH"
 const posterCache = new Map<string, PosterResult>();
@@ -160,6 +160,8 @@ export type PosterFetchOptions = {
   /** Chafa symbols inside Ink — does not claim Kitty placements. */
   inkEmbedded?: boolean;
   placementSlot?: KittyPlacementSlot;
+  /** Crop to fill the pane and fade every edge into this colour. */
+  fadeInto?: string;
   signal?: AbortSignal;
 };
 
@@ -177,6 +179,7 @@ function posterCacheKey(
     allowSixel = true,
     inkEmbedded = false,
     placementSlot,
+    fadeInto,
   }: PosterFetchOptions,
 ) {
   const resolved = resolvePosterUrl(url, { cols, variant });
@@ -201,7 +204,7 @@ function posterCacheKey(
       : null;
   const pixelKey = pixels ? `:${pixels.width}x${pixels.height}px` : "";
   return {
-    key: `${resolved}:${rows}x${cols}:${rendererKey}${slotKey}${pixelKey}`,
+    key: `${resolved}:${rows}x${cols}:${rendererKey}${slotKey}${pixelKey}${fadeInto ?? ""}`,
     resolved,
     rendererKey,
   };
@@ -237,6 +240,7 @@ export async function fetchPoster(
     allowSixel = true,
     inkEmbedded = false,
     placementSlot,
+    fadeInto,
     signal,
   }: PosterFetchOptions,
 ): Promise<PosterResult> {
@@ -254,6 +258,7 @@ export async function fetchPoster(
     allowSixel,
     inkEmbedded,
     placementSlot,
+    fadeInto,
   });
 
   // The URL contract refused this reference — nothing safe to fetch.
@@ -310,7 +315,9 @@ export async function fetchPoster(
       const source = await fetchPosterSource(resolved, { cols, variant, signal });
       if (!source || signal?.aborted) return { kind: "none" };
 
-      const prepared = await getPreparedPoster(source, plan.bounds, signal);
+      const prepared = fadeInto
+        ? await fadedPoster(source, plan, fadeInto, signal)
+        : await getPreparedPoster(source, plan.bounds, signal);
       if (!prepared || signal?.aborted) return { kind: "none" };
 
       const candidate = await renderPreparedPoster(prepared, plan, renderOptions);

@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-23T07:38:48Z"
+lastReviewed: "2026-12-23T13:14:11Z"
 ---
 
 # Kunai Debugging Map
@@ -152,8 +152,7 @@ the `ESC[2J` from landing. Its sibling `clearShellScreen()` documents the
 opposite rule — "the raw ANSI clear is intentionally omitted, Ink's reconciler
 handles repaint" — so the two disagree and one of them is wrong.
 
-**Still open:** `sixel-overlay.ts`, which writes at absolute positions on a
-`setTimeout(0)` — unthrottled, unlike Ink — and the interaction between the
+**Still open:** the interaction between the
 image renderer actually in use and the host terminal. Reproducing needs the
 reporter's environment: which renderer `detectImageCapability()` chose, and the
 terminal itself. The repro recipe that eliminated the two rows above is a PTY at
@@ -196,9 +195,9 @@ The DA1 probe (`apps/cli/src/image/probe.ts`) is therefore the only automatic wa
 to confirm sixel support; if it times out, capability falls back to half-block.
 `KUNAI_IMAGE_PROTOCOL=sixel` forces it; `kunai doctor` reports the resolved
 renderer and the reason it was chosen. `half-block` only improves text-mode fallback.
-The Now Playing rail intentionally uses half-block on Sixel terminals because
-its one-second playback-stats frames otherwise replay and blink the framebuffer;
-browse and post-play should still use sharp Sixel output.
+Every page should show sharp Sixel output, Now Playing included. A picture that
+blinks once a second is being resent: text is landing under it, so
+`frame-damage.ts` could not write around it.
 
 **Providers behave differently than on Linux.** The `curl.exe` Windows ships in
 System32 is a Schannel build with no HTTP/2 (`curl --version` lists no `HTTP2`

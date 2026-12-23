@@ -32,8 +32,10 @@ export type MouseRect = {
   readonly height: number;
 };
 
+export type MouseInteraction = "idle" | "hover" | "pressed";
+
 export type MouseRegionHandlers = {
-  readonly onInteractionChange?: (state: "idle" | "hover" | "pressed") => void;
+  readonly onInteractionChange?: (state: MouseInteraction) => void;
   /** Left click = press + release inside the same region. */
   readonly onClick?: (event: MouseEvent) => void;
   readonly onWheel?: (direction: "up" | "down", event: MouseEvent) => void;
@@ -240,7 +242,8 @@ export function usePressKey(): ((keys: string) => void) | null {
 
 /** Test/debug seam: swap the dispatcher a tree dispatches into. */
 export function MouseDispatchProvider(props: {
-  readonly dispatcher: MouseDispatcher;
+  /** Null without a mouse: every target is then plain text. */
+  readonly dispatcher: MouseDispatcher | null;
   readonly children: ReactElement | readonly ReactElement[];
 }) {
   return (
@@ -306,6 +309,8 @@ export function MouseTarget(props: {
   readonly onDragEnd?: MouseRegionHandlers["onDragEnd"];
   readonly active?: boolean;
   readonly feedback?: boolean;
+  /** Tint the target under the pointer. Unlike `feedback` it takes no column. */
+  readonly lift?: boolean;
   /** Focus/preview only; hover must never activate a command. */
   readonly onHover?: () => void;
   readonly flexShrink?: number;
@@ -316,10 +321,14 @@ export function MouseTarget(props: {
    * shrink to the Box instead.
    */
   readonly flexDirection?: "row" | "column";
-  readonly children: ReactNode;
+  /** Draws the content itself, once per state. Use instead of `children`. */
+  readonly render?: (state: MouseInteraction) => ReactNode;
+  readonly children?: ReactNode;
 }) {
   const ref = useRef<InkBoxRef | null>(null);
-  const [interaction, setInteraction] = useState<"idle" | "hover" | "pressed">("idle");
+  const [interaction, setInteraction] = useState<MouseInteraction>("idle");
+  const drawsState = props.feedback || props.lift || props.render !== undefined;
+  const shown = drawsState && props.active !== false ? interaction : "idle";
   useMouseRegion(
     ref,
     props.id,
@@ -330,9 +339,9 @@ export function MouseTarget(props: {
       onDrag: props.onDrag,
       onDragEnd: props.onDragEnd,
       onInteractionChange:
-        props.feedback || props.onHover
+        drawsState || props.onHover
           ? (state) => {
-              if (props.feedback) setInteraction(state);
+              if (drawsState) setInteraction(state);
               if (state === "hover") props.onHover?.();
             }
           : undefined,
@@ -346,23 +355,19 @@ export function MouseTarget(props: {
       flexGrow={props.flexGrow}
       flexDirection={props.flexDirection}
       backgroundColor={
-        props.feedback && props.active !== false && interaction !== "idle"
-          ? interaction === "pressed"
+        shown === "idle" || !(props.feedback || props.lift)
+          ? undefined
+          : shown === "pressed"
             ? palette.accentFill
             : palette.surfaceElevated
-          : undefined
       }
     >
       {props.feedback ? (
         <Text color={palette.accent}>
-          {props.active !== false && interaction === "pressed"
-            ? "▾"
-            : props.active !== false && interaction === "hover"
-              ? "›"
-              : " "}
+          {shown === "pressed" ? "▾" : shown === "hover" ? "›" : " "}
         </Text>
       ) : null}
-      {props.children}
+      {props.render ? props.render(shown) : props.children}
     </Box>
   );
 }

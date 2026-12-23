@@ -26,6 +26,7 @@ import { measureColumns, truncateLine } from "./shell-text";
 import { palette } from "./shell-theme";
 import { PosterOutput } from "./SixelPosterPane";
 import { splitEpisodeLabel } from "./stage/playback-facts";
+import { StageArt, stageArtBeside } from "./stage/stage-art";
 import { StageBackdrop, supportsStageBackdrop } from "./stage/stage-backdrop";
 import { StageHead, stageHeadroom } from "./stage/stage-head";
 import { StageActions, StageBar, stageMargin } from "./stage/stage-parts";
@@ -248,28 +249,22 @@ export const PostPlayShell = React.memo(function PostPlayShell({
     fallbackPosterUrl: titlePosterUrl,
   });
   const artwork = nextEpisodeThumbUrl ?? props.titleDetail?.artwork?.backdrop ?? posterUrl;
-  const imageRows = Math.min(12, space - 12);
-  const { poster } = usePosterPreview(posterUrl, {
-    rows: imageRows,
-    cols: Math.round((imageRows * 4) / 3),
-    enabled: !covered && !backdrop && width >= 76 && imageRows >= 6 && Boolean(posterUrl),
-    variant: "preview",
-    placementSlot: "postplay-hero",
-  });
-  const image = poster.kind === "none" ? undefined : poster;
-  const textWidth = image ? width - image.cols - 4 : width;
+  const headroom = roomy ? stageHeadroom(space, 0.14) : 0;
   const showsPosters =
     !plain && width >= 90 && space >= 28 && view.discovery.some((card) => card.posterUrl);
+  // The picks take a heading, a gap and three lines, or a row of posters.
+  const picks = space < 16 || view.discovery.length === 0 ? 0 : showsPosters ? 9 : 5;
+  const { textWidth, ...picture } = stageArtBeside(
+    backdrop ? undefined : artwork,
+    width,
+    space - headroom - picks,
+  );
 
   return (
     <ViewportResizeGate kind="playback">
       <StageBackdrop url={artwork} look="after" columns={columns} rows={rows} active={!covered} />
       <Box flexDirection="column" flexGrow={1} justifyContent="space-between" overflow="hidden">
-        <Box
-          justifyContent="space-between"
-          paddingTop={roomy ? stageHeadroom(space, 0.14) : 0}
-          flexShrink={0}
-        >
+        <Box width={width} justifyContent="space-between" paddingTop={headroom} flexShrink={0}>
           <Box flexDirection="column" width={textWidth}>
             <StageHead {...headline} width={textWidth} size={roomy ? 3 : 2} />
             {view.progressBar ? (
@@ -294,7 +289,7 @@ export const PostPlayShell = React.memo(function PostPlayShell({
               />
             </Box>
           </Box>
-          {image ? <PosterOutput poster={image} /> : null}
+          <StageArt {...picture} active={!covered} />
         </Box>
         {space >= 16 ? <Picks view={view} width={width} posterRows={showsPosters ? 6 : 0} /> : null}
       </Box>

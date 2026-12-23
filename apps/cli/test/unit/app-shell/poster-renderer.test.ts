@@ -145,7 +145,7 @@ describe("resolvePosterRenderPlan", () => {
       });
     }
     rendererTesting.runtime.detectImageCapability = () => capability("half-block");
-    expect(resolvePosterRenderPlan(size)?.bounds).toEqual({ maxWidthPx: 7, maxHeightPx: 6 });
+    expect(resolvePosterRenderPlan(size)?.bounds).toEqual({ maxWidthPx: 14, maxHeightPx: 12 });
   });
 
   test("cleans up tmux placements by id, leaving images from other panes alone", async () => {
@@ -163,19 +163,19 @@ describe("resolvePosterRenderPlan", () => {
     if (first.kind !== "kitty-upload" || second.kind !== "kitty-upload") {
       throw new Error("expected two Kitty uploads");
     }
-    commitKittyPlacementCandidate(first, "postplay-hero");
-    commitKittyPlacementCandidate(second, "postplay-rail");
+    commitKittyPlacementCandidate(first, "stage-art");
+    commitKittyPlacementCandidate(second, "overlay-picker");
     expect(first.placeholder).toContain("\u{10EEEE}");
     writes.length = 0;
 
-    releaseKittySlot("postplay-hero");
-    expect(getKittyPlacement("postplay-rail")).toBe(second.imageId);
+    releaseKittySlot("stage-art");
+    expect(getKittyPlacement("overlay-picker")).toBe(second.imageId);
     deleteAllTerminalImages();
     expect(writes).toEqual([
       `\x1bPtmux;\x1b\x1b_Ga=d,d=I,i=${first.imageId},q=2;\x1b\x1b\\\x1b\\`,
       `\x1bPtmux;\x1b\x1b_Ga=d,d=I,i=${second.imageId},q=2;\x1b\x1b\\\x1b\\`,
     ]);
-    expect(getKittyPlacement("postplay-rail")).toBeUndefined();
+    expect(getKittyPlacement("overlay-picker")).toBeUndefined();
   });
 
   test("routes a kitty terminal to kitty with a pixel budget", () => {
@@ -199,14 +199,14 @@ describe("resolvePosterRenderPlan", () => {
     expect(resolvePosterRenderPlan({ rows: 4, cols: 8 })?.renderer).toBe("sixel");
   });
 
-  test("half-block bounds double the height, for two pixels per cell row", () => {
+  test("colour blocks keep two pixels across a cell and four down it", () => {
     rendererTesting.runtime.detectImageCapability = () => capability("half-block");
 
     const plan = resolvePosterRenderPlan({ rows: 4, cols: 8 });
 
     expect(plan).toEqual({
       renderer: "half-block",
-      bounds: { maxWidthPx: 8, maxHeightPx: 8 },
+      bounds: { maxWidthPx: 16, maxHeightPx: 16 },
     });
   });
 
@@ -309,16 +309,16 @@ describe("renderPreparedPoster", () => {
     const candidate = await renderPreparedPoster(await prepared(), planFor("kitty-native"), {
       rows: 4,
       cols: 8,
-      placementSlot: "postplay-hero",
+      placementSlot: "stage-art",
     });
 
     // Registering inside rendering is what let a superseded upload replace a
     // live placement, so the slot must still be empty here.
-    expect(getKittyPlacement("postplay-hero")).toBeUndefined();
+    expect(getKittyPlacement("stage-art")).toBeUndefined();
 
     if (candidate.kind === "kitty-upload") {
-      commitKittyPlacementCandidate(candidate, "postplay-hero");
-      expect(getKittyPlacement("postplay-hero")).toBe(candidate.imageId);
+      commitKittyPlacementCandidate(candidate, "stage-art");
+      expect(getKittyPlacement("stage-art")).toBe(candidate.imageId);
     }
   });
 
@@ -330,22 +330,22 @@ describe("renderPreparedPoster", () => {
     const live = await renderPreparedPoster(await prepared(), planFor("kitty-native"), {
       rows: 4,
       cols: 8,
-      placementSlot: "postplay-hero",
+      placementSlot: "stage-art",
     });
     if (live.kind !== "kitty-upload") throw new Error("expected an upload");
-    commitKittyPlacementCandidate(live, "postplay-hero");
+    commitKittyPlacementCandidate(live, "stage-art");
 
     const superseded = await renderPreparedPoster(await prepared(), planFor("kitty-native"), {
       rows: 4,
       cols: 8,
-      placementSlot: "postplay-hero",
+      placementSlot: "stage-art",
     });
     if (superseded.kind !== "kitty-upload") throw new Error("expected an upload");
     deleteUncommittedKittyCandidate(superseded);
 
     // The uncommitted id owns no slot, so dropping it must leave the committed
     // one in place rather than releasing the registry entry.
-    expect(getKittyPlacement("postplay-hero")).toBe(live.imageId);
+    expect(getKittyPlacement("stage-art")).toBe(live.imageId);
   });
 
   test("an aborted upload is discarded rather than returned", async () => {

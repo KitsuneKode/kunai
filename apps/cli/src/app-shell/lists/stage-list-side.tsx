@@ -9,15 +9,11 @@ import React from "react";
 import { MouseTarget } from "../mouse/MouseRegions";
 import { plainModeEnabled } from "../plain-mode";
 import { sanitizeTerminalText, truncateLine, wrapText } from "../shell-text";
-import { contentTintColor, palette } from "../shell-theme";
-import { PosterOutput } from "../SixelPosterPane";
+import { contentTintColor, onAccent, palette } from "../shell-theme";
+import { StageArt, stageArtRows } from "../stage/stage-art";
 import { useStageState } from "../stage/stage-store";
 import { StageTitle } from "../stage/stage-title";
-import { useTitlePoster } from "../stage/use-stage-artwork";
-import { usePosterPreview } from "../use-poster-preview";
 import { REMOVE_ACTION, type ListAction, type ListRow } from "./list-model";
-
-const NO_ART = {};
 
 export function ListSide({
   row,
@@ -25,8 +21,7 @@ export function ListSide({
   focus,
   width,
   rows,
-  artworkBehind,
-  online,
+  art,
   active,
   onRun,
 }: {
@@ -36,12 +31,11 @@ export function ListSide({
   readonly focus: number | null;
   readonly width: number;
   readonly rows: number;
-  readonly artworkBehind: boolean;
-  readonly online: boolean;
+  /** The wide picture, when it is not already behind the words. */
+  readonly art?: string;
   readonly active: boolean;
   readonly onRun: (index: number) => void;
 }) {
-  const plain = plainModeEnabled();
   const { picture } = useStageState();
   const about = (row.about ?? []).flatMap((line) =>
     wrapText(sanitizeTerminalText(line), Math.max(12, Math.min(52, width)), 3),
@@ -50,17 +44,7 @@ export function ListSide({
   const visible = Math.max(1, Math.min(actions.length, rows - words));
   const start = Math.max(0, Math.min((focus ?? 0) - visible + 1, actions.length - visible));
 
-  // Beside the words only where it cannot go behind them, and only if it fits.
-  const posterRows = Math.min(14, rows - words - visible - 1);
-  const wantsPoster = !artworkBehind && !plain && posterRows >= 8 && Boolean(row.art);
-  const posterUrl = useTitlePoster(wantsPoster && row.art ? row.art : NO_ART, { online });
-  const { poster } = usePosterPreview(posterUrl, {
-    rows: posterRows,
-    cols: Math.round(posterRows * 1.4),
-    enabled: wantsPoster && Boolean(posterUrl),
-    variant: "detail",
-    placementSlot: "browse-preview",
-  });
+  const artRows = art ? stageArtRows(width, rows - words - visible - 1) : 0;
 
   return (
     <Box
@@ -69,9 +53,9 @@ export function ListSide({
       flexShrink={0}
       justifyContent={picture ? "flex-end" : "flex-start"}
     >
-      {wantsPoster && poster.kind !== "none" ? (
+      {artRows > 0 ? (
         <Box marginBottom={1}>
-          <PosterOutput poster={poster} />
+          <StageArt url={art} columns={width} rows={artRows} />
         </Box>
       ) : null}
       <StageTitle title={row.title} width={width} />
@@ -131,6 +115,7 @@ export function ListActions({
           <Box key={action.id} flexShrink={0} marginTop={spaced && action.apart ? 1 : 0}>
             <MouseTarget
               id={`list:action:${action.id}`}
+              lift
               active={active}
               flexShrink={0}
               onClick={() => onRun(index)}
@@ -141,9 +126,7 @@ export function ListActions({
                 <Text>
                   <Text
                     bold={on || (focus === null && index === 0)}
-                    color={on ? palette.bg : index === 0 ? palette.text : palette.textDim}
-                    backgroundColor={on ? palette.accent : undefined}
-                    inverse={on && palette.accent === ""}
+                    {...(on ? onAccent() : { color: index === 0 ? palette.text : palette.textDim })}
                   >
                     {on ? ` ${label} ` : label}
                   </Text>

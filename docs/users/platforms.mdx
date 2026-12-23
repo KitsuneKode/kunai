@@ -18,15 +18,16 @@ FreeBSD and other BSDs have no ready-made program. Use [npm, Bun or the source](
 
 Posters need nothing installed. Kunai asks the terminal what it can draw:
 
-| Terminal                      | What you see                                                    |
-| ----------------------------- | --------------------------------------------------------------- |
-| Kitty, Ghostty                | Full pictures                                                   |
-| iTerm2, VS Code 1.80 or later | Full pictures                                                   |
-| WezTerm                       | Full pictures, once `enable_kitty_graphics` is on in its config |
-| Konsole, others with sixel    | Pictures through sixel                                          |
-| Everything else               | Coloured half-block pictures                                    |
+| Terminal                       | What you see                                                    |
+| ------------------------------ | --------------------------------------------------------------- |
+| Kitty, Ghostty                 | Full pictures                                                   |
+| iTerm2, VS Code 1.80 or later  | Full pictures                                                   |
+| WezTerm                        | Full pictures, once `enable_kitty_graphics` is on in its config |
+| Windows Terminal 1.22 or later | Pictures through sixel, beside the text                         |
+| Konsole, others with sixel     | Pictures through sixel, beside the text                         |
+| Everything else                | Pictures made of coloured blocks                                |
 
-**tmux** 3.3 or later passes full pictures through in Kitty and Ghostty when you add `set -g allow-passthrough on` to its settings. Set `KUNAI_IMAGE_TMUX=0` to stop that for one run. tmux 3.4 or later built with sixel can show sixel without it. Screen uses half-blocks.
+**tmux** 3.3 or later passes full pictures through in Kitty and Ghostty when you add `set -g allow-passthrough on` to its settings. Set `KUNAI_IMAGE_TMUX=0` to stop that for one run. tmux 3.4 or later built with sixel can show sixel without it. Screen uses coloured blocks.
 
 `kunai --plain` turns pictures off.
 

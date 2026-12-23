@@ -9,7 +9,7 @@
 import type { DecodedImage } from "@/image/decode";
 
 /** Where text sits on the surface, and so where the picture must step back. */
-export type StageLook = "home" | "results" | "title" | "heavy" | "after" | "open";
+export type StageLook = "home" | "results" | "title" | "heavy" | "after" | "open" | "beside";
 
 export type Rgb = readonly [number, number, number];
 
@@ -150,6 +150,34 @@ const SHADES = {
       stops: [
         [0, 0],
         [1, 0.94],
+      ],
+    },
+  },
+  // Next to the words, for terminals that cannot put a picture behind them. It fades
+  // toward the words and the shelf, and keeps its corner where it meets the margin.
+  beside: {
+    left: {
+      to: 0.62,
+      stops: [
+        [0, 1],
+        [0.12, 0.97],
+        [0.3, 0.84],
+        [0.5, 0.56],
+        [0.7, 0.26],
+        [0.86, 0.07],
+        [1, 0],
+      ],
+    },
+    bottom: {
+      from: 0.42,
+      stops: [
+        [0, 0],
+        [0.16, 0.07],
+        [0.34, 0.26],
+        [0.55, 0.58],
+        [0.76, 0.86],
+        [0.9, 0.97],
+        [1, 1],
       ],
     },
   },
@@ -328,6 +356,26 @@ export function shadeStageArtwork(input: StageShadeInput): Uint8Array {
     }
   }
   return out;
+}
+
+/** This close to the ground a pixel is left out. */
+const GROUND_SLACK = 1;
+
+/** The same shading as a picture of its own: clear where only the ground would show. */
+export function shadeStagePane(input: Omit<StageShadeInput, "look" | "columns">): DecodedImage {
+  const { width, height, ground } = input;
+  const rgb = shadeStageArtwork({ ...input, look: "beside", columns: NARROW_COLUMNS });
+  const rgba = new Uint8Array(width * height * 4);
+  for (let from = 0, to = 0; from < rgb.length; from += 3, to += 4) {
+    let apart = 0;
+    for (let channel = 0; channel < 3; channel += 1) {
+      const value = rgb[from + channel] ?? 0;
+      rgba[to + channel] = value;
+      apart = Math.max(apart, Math.abs(value - (ground[channel] ?? 0)));
+    }
+    rgba[to + 3] = apart > GROUND_SLACK ? 255 : 0;
+  }
+  return { width, height, rgba };
 }
 
 type BlendPairs = {

@@ -58,6 +58,7 @@ function Choices({
           <MouseTarget
             key={label}
             id={`stats:${id}:${at}`}
+            lift
             active={onPick !== undefined}
             flexShrink={0}
             onClick={() => onPick?.(at)}

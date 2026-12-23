@@ -446,8 +446,7 @@ export function StageList<T>(props: StageListProps<T>) {
       focus={focus}
       width={split ? sideWidth : width}
       rows={bodyRows}
-      artworkBehind={backdrop}
-      online={host.online}
+      art={backdrop || viewport.zen ? undefined : artwork}
       active={pointerActive}
       onRun={(index) => run(actions[index])}
     />

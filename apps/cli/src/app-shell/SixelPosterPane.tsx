@@ -1,14 +1,14 @@
 import { Box, measureElement, Text } from "ink";
 import type { DOMElement } from "ink";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import type { PosterResult } from "./poster-types";
 import { sixelOverlayManager } from "./sixel-overlay";
 
 /**
  * Reserves a measured Ink rectangle for a graphics overlay. The rectangle contains
- * no text by design: Ink clears/repaints it on every frame, then the overlay
- * manager paints the pixels after the frame has reached the terminal.
+ * no text by design: Ink clears it once, the overlay manager paints the pixels
+ * after that frame has reached the terminal, and later text is written around it.
  */
 export function SixelPosterPane({
   poster,
@@ -22,7 +22,8 @@ export function SixelPosterPane({
   // surfaces, so unmount cleanup must only release its own registration.
   const [ownerId] = useState(() => Math.random().toString(36).slice(2));
 
-  useEffect(() => {
+  // A layout effect is cleaned up before the frame without this pane is written.
+  useLayoutEffect(() => {
     return () => sixelOverlayManager.unregister(poster.overlayId, ownerId);
   }, [poster.overlayId, ownerId]);
 

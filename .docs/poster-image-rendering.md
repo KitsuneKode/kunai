@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-23"
+lastReviewed: "2026-12-23T13:14:11Z"
 ---
 
 # Poster and terminal image output
@@ -15,7 +15,7 @@ Use this doc when changing terminal poster previews, capability detection, the s
 | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `apps/cli/src/image/`                                | Shared subsystem: capability detection (`detectImageCapability()`), the `Bun.Image` preparation seam (`native-image.ts`), and the PNG bridge (`decode.ts`). The old `convert.ts` ImageMagick path and the runtime `jpeg-js` decoder were removed. Ink shell renders from prepared posters in `app-shell/poster-renderer.ts` |
 | `apps/cli/src/app-shell/poster-renderer.ts`          | App-shell rendering: plans one renderer, then draws a `PreparedPoster` — Kitty graphics, iTerm2 inline images, measured Sixel overlays, or half-block text; returns `PosterResult` (`kitty`, `sixel`, `text`, or `none`)                                                                                                    |
-| `apps/cli/src/app-shell/kitty-placement-registry.ts` | Named Kitty slots (`postplay-hero`, `postplay-rail`, `postplay-prev`, `postplay-next`, discovery 0–2, `playing-next`, `companion`, …); per-slot delete so siblings coexist                                                                                                                                                  |
+| `apps/cli/src/app-shell/kitty-placement-registry.ts` | Named Kitty slots (`stage-art`, `browse-preview`, `home-poster-0` to `7`, `postplay-discovery-0` to `2`, `overlay-picker`, `companion`); per-slot delete so siblings coexist                                                                                                                                                |
 | `apps/cli/src/app-shell/image-pane.ts`               | Fetches TMDB/remote bytes or local thumbnail bytes, calls `renderPoster`, LRU cache keyed by URL/path + dimensions + **renderer id** (+ named placement slot for Kitty/Sixel)                                                                                                                                               |
 | `apps/cli/src/app-shell/poster-source-cache.ts`      | Resolves TMDB poster paths, absolute remote URLs, and local `file://` / absolute thumbnail paths without confusing local files for TMDB paths                                                                                                                                                                               |
 | `apps/cli/src/ui.ts`                                 | `checkDeps()` snapshot: `image` capability plus playback tools; posters contribute no dependency                                                                                                                                                                                                                            |
@@ -32,16 +32,16 @@ Use `@/image` or `apps/cli/src/image/index.ts` (the old `apps/cli/src/image.ts` 
 - **Native Sixel in tmux**: when Kitty passthrough is unavailable, tmux 3.4+ selects the measured Sixel overlay only if the running server advertises sixel in its own DA1 reply **and** the single attached client lists `sixel` in `#{client_termfeatures}`. tmux answers DA1 for itself in any sixel-enabled build, whatever the outer terminal can do, and replaces the image with the text `SIXEL IMAGE (WxH)` for a client that cannot draw it, so the DA1 answer alone is not enough. The query and the pixels go directly to tmux. `KUNAI_IMAGE_TMUX=0` controls Kitty passthrough only.
 - **Auto path**: Kitty/Ghostty → `kitty-native`; WezTerm with an accepted Kitty query → `kitty-direct` (not Konsole: it treats `d=I` like `d=i` and never frees stored image data, so it stays on its probe-confirmed sixel path); probe-confirmed Kitty on an unknown terminal → `kitty-native`; iTerm2 or VSCode ≥1.80 → `iterm-inline`; probe-confirmed sixel or WezTerm → `sixel`; otherwise **half-block**. Direct Kitty, iTerm2 and Sixel use measured post-frame overlays.
 - **`iterm-inline` outranks sixel.** It transmits the prepared PNG verbatim. Sixel uses a limited palette even on a terminal that supports both.
-- **Sixel colour** uses median cut followed by Floyd–Steinberg error diffusion. After a positive DA1 answer, xterm, foot, and native tmux can report their colour register limit through XTSMGRAPHICS. The interactive encoder uses up to 128 register slots, including its transparency index: at HiDPI cell sizes 256 colours roughly doubled encode time (synchronous on the input thread) and replay bytes without a visible gain. It keeps the 64-slot cap without a reply, including on Windows Terminal, and caps each replay at 256 KiB. Over the cap it cuts the palette in proportion to the overshoot (at least halving), so a large poster can still fit at 16 or 8 colours, then shrinks the image, and falls back to half-block only if it still exceeds the cap.
+- **Sixel colour** uses median cut followed by Floyd–Steinberg error diffusion. After a positive DA1 answer, xterm, foot, and native tmux can report their colour register limit through XTSMGRAPHICS. The interactive encoder uses up to 128 register slots, including its transparency index: at HiDPI cell sizes 256 colours roughly doubled encode time (synchronous on the input thread) and replay bytes without a visible gain. It keeps the 64-slot cap without a reply, including on Windows Terminal, and caps each replay at 256 KiB. Over the cap it cuts the palette in proportion to the overshoot (at least halving), so a large poster can still fit at 16 or 8 colours, then shrinks the image, and falls back to half-block only if it still exceeds the cap. A picture that fades into the page passes `ground`, which keeps the page colour as an exact palette entry; otherwise the darkest average stands in for it and the edge of the fade shows.
 - **iTerm2 detection accepts `LC_TERMINAL`,** which iTerm2 forwards through ssh where `TERM_PROGRAM` is lost. It is checked after the kitty-compatible names so an inherited value cannot outrank the terminal actually in front of the user.
 - **VSCode is version-gated** on `TERM_PROGRAM_VERSION` ≥ 1.80, the release that implemented the protocol. An unreported or older version stays on half-block, for the same reason Windows Terminal sixel stays off without a probe answer: emitting the escape to a build that does not understand it sprays raw bytes across the UI.
 - **WezTerm uses sixel without a successful Kitty reply.** To enable Kitty graphics, set `enable_kitty_graphics = true` in WezTerm. Kunai needs a successful reply even when `KUNAI_IMAGE_PROTOCOL=kitty` is set.
 - **Half-block is the universal floor.** It decodes in-process and needs no external binary, which is what makes posters work on Windows at all — `chafa` is effectively never installed there.
 - **Graphics geometry** uses XTWINOPS after Ink enters raw input mode and again on SIGWINCH. A `CSI 16 t` cell report takes precedence over the `CSI 14 t` text-area pixel dimensions divided by the current grid. The input facade consumes these replies even when mouse tracking is disabled. Without a usable report the existing 10×20 pixel estimate applies. Measured cell dimensions participate in poster request and render-cache identity; half-block still uses two pixels per cell row.
 - **Graphics fit** prepares Kitty, Sixel and iTerm2 source pixels inside the measured cell rectangle while preserving aspect ratio. With a measured rectangle, iTerm2 draws the prepared PNG at its pixel dimensions. Sixel encodes against the same bounds used for preparation.
-- **Ink app shell**: graphics overlays reserve a blank measured Ink rectangle. They use absolute cursor movement after Ink frames and apply Yazi's three-move ConPTY workaround on Windows. Sixel and iTerm2 rely on Ink to clear a moved or removed pane. Direct Kitty uploads only after a pane is measured and places its image with `a=p`. Moving releases the old placement but keeps the upload. Removal, replacement, and shell exit explicitly delete the owned image ID.
-- **Frame changes**: Kitty placeholders and text-cell graphics can use incremental rendering. Sixel, iTerm2, and direct Kitty use full repaints. When those transports switch surfaces, the host clears the frame through Ink so its cursor and repaint bookkeeping remain synchronized.
-- **Now Playing**: unrelated one-second playback stats do not resend the framebuffer payload. Its high-frequency rail repaints only when the poster pane commits; history, browse, and other navigation surfaces repaint after Ink frames so a later metadata commit cannot erase a newly displayed cached poster.
+- **Ink app shell**: graphics overlays reserve a blank measured Ink rectangle. They use absolute cursor movement after Ink frames and apply Yazi's three-move ConPTY workaround on Windows. Direct Kitty uploads only after a pane is measured and places its image with `a=p`. Moving releases the old placement but keeps the upload. Removal, replacement, and shell exit explicitly delete the owned image ID.
+- **Frame changes**: every renderer runs under Ink's incremental rendering. Sixel and inline images live in the cells, so `frame-damage.ts` wraps stdout and cuts each changed line at the pictures on it (`ESC[nX` and a column move instead of `ESC[K`). A picture is therefore sent once, and again only when text really lands under it or the whole frame is redrawn. A new picture waits for the frame that clears its place. One that leaves is erased at once, because Ink believes those cells were always blank. One that moves triggers a full repaint.
+- **Wide artwork**: only Kitty and Ghostty can put a picture behind text (`stage/stage-backdrop.tsx`). Every other picture terminal gets the same artwork in a pane beside the words (`stage/stage-art.tsx`), cropped and faded into the page colour in process by `fadedPoster`. `stageArtBeside` gives the pane and the text width for all pages.
 
 Details live in `apps/cli/src/image/capability.ts`.
 
@@ -172,13 +172,18 @@ Posters need no external binary. Every renderer consumes one natively prepared
 image; half-block is the universal in-process floor. `chafa` and ImageMagick
 were retired, and `jpeg-js` is test-support only.
 
+The terminal deletes a file once it has read it. What it leaves is removed after
+30 seconds or when Kunai closes. `infra/fs/stale-temp-files.ts` runs after startup
+and removes what an earlier run could not: picture files older than ten minutes
+and playback folders older than two days.
+
 ## App-shell `PosterResult` kinds
 
 - **`kitty`**: Kitty graphics protocol + placeholder grid for Ink layout.
 - **`sixel`**: In-process encoded pixels + dimensions and a named overlay id;
   `SixelPosterPane` reserves/measures the Ink rectangle and the overlay manager
   writes the payload after the frame.
-- **`text`**: in-process half-block output as placeholder text. Covers terminals and multiplexers without usable graphics support.
+- **`text`**: in-process block output as placeholder text. Quarter blocks draw four corners in a cell with two colours; the old Windows console and the Linux console have no font for them and get half blocks. A clear pixel stays the page, never the text colour. Covers terminals and multiplexers without usable graphics support.
 - **`none`**: Silent skip; UI shows “Poster unavailable” when appropriate.
 
 In Ink, browse and playback companion panes both render `placeholder` for **`kitty`** and **`text`**; only **`none`** (or missing URL while loading) shows the unavailable copy.
@@ -219,7 +224,7 @@ not require or spawn `ffmpeg` for normal playback or offline artwork.
 
 - Each `usePosterPreview` / `fetchPoster` call that owns Kitty graphics should pass a `placementSlot`.
 - Slot cleanup deletes **only that image id** (`d=I`). Outside tmux, surface exit or terminal resize (unslotted) can use the global wipe (`d=A`). Inside tmux, these paths delete Kunai's image ids individually because other panes share the outer terminal.
-- Post-play wide budget: hero + rail primary + prev/next mini-cards as Kitty/Sixel, plus up to **3** discovery cards. Now Playing may also render the up-next mini-card as Kitty/Sixel (`playing-next`). Unslotted list tiles use in-process half-block text.
+- Post-play shows wide artwork (behind or beside the text) and up to **3** discovery posters.
 - Unsupported or invalid image bytes degrade to the visible text-only state instead of invoking a fallback process.
 
 ## Manual Ghostty / Kitty smoke (not CI)
@@ -237,7 +242,7 @@ For the post-play flow, smoke locally in Ghostty or Kitty:
 
 1. `KUNAI_IMAGE_DEBUG=1 bun run dev` — confirm capability line shows `kitty-native`.
 2. Play any title with a poster, finish playback → post-play wide (≥120 cols).
-3. Expect: next-up hero art, rail primary, prev/next episode stills, **and** up to 3 discovery thumbs visible together (no blank slots racing).
+3. Expect: the title's wide artwork **and** up to 3 discovery posters visible together (no blank slots racing).
 4. Change selection / leave post-play — no ghost images left on the browse screen.
 5. Confirm the same flow on a machine without poster helper binaries; JPEG and
    WebP preparation must remain in-process and invalid artwork must degrade to

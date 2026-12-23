@@ -123,6 +123,7 @@ export function MachineCheck({
                 <MouseTarget
                   key={item.id}
                   id={`machine:${item.id}`}
+                  lift
                   active
                   onClick={() => move(index)}
                 >

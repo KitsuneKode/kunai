@@ -145,3 +145,33 @@ describe("buildHalfBlockOutput", () => {
     expect(output).toContain(" ");
   });
 });
+
+describe("quarter blocks", () => {
+  const R = [255, 0, 0, 255];
+  const B = [0, 0, 255, 255];
+  const CLEAR = [0, 0, 0, 0];
+  /** One cell: two pixels across and two down. */
+  const cell = (corners: number[][], quarters: boolean) =>
+    buildHalfBlockOutput(
+      { width: 2, height: 2, rgba: Uint8Array.from(corners.flat()) },
+      { size: "1x1", maxRows: 1, debug: false, quarters },
+    )
+      // oxlint-disable-next-line eslint/no-control-regex -- terminal sequences start with ESC
+      .replace(/\x1b\[0m\n$/, "");
+
+  test("an edge down the middle of a cell stays where it is", () => {
+    expect(cell([R, B, R, B], true)).toBe("\x1b[38;2;255;0;0m\x1b[48;2;0;0;255m▌");
+    expect(cell([R, B, B, B], true)).toBe("\x1b[38;2;255;0;0m\x1b[48;2;0;0;255m▘");
+  });
+
+  test("a font without them gets halves", () => {
+    expect(cell([R, R, B, B], false)).toBe("\x1b[38;2;255;0;0m\x1b[48;2;0;0;255m▀");
+    expect(cell([R, B, R, B], false)).toContain("▀");
+  });
+
+  test("a clear corner shows the page and never the text colour", () => {
+    expect(cell([CLEAR, CLEAR, CLEAR, R], true)).toBe("\x1b[38;2;255;0;0m▗");
+    expect(cell([CLEAR, CLEAR, R, R], false)).toBe("\x1b[38;2;255;0;0m▄");
+    expect(cell([CLEAR, CLEAR, CLEAR, CLEAR], true)).toBe(" ");
+  });
+});

@@ -1,6 +1,9 @@
 import { debugImage } from "@/image/debug";
 
+import { watchFrames, type FrameDamage } from "./frame-damage";
 import type { KittyOverlayImage } from "./poster-types";
+import { palette } from "./shell-theme";
+import { parseHexColor } from "./stage/stage-scrim";
 
 export type SixelRect = {
   readonly x: number;
@@ -34,6 +37,8 @@ const RESTORE_CURSOR = `${ESC}8`;
 const SHOW_CURSOR = `${ESC}[?25h`;
 const HIDE_CURSOR = `${ESC}[?25l`;
 const RESET_ATTRIBUTES = `${ESC}[0m`;
+/** Longer than Ink holds a frame back at 60 a second. */
+const FRAME_WAIT_MS = 24;
 const conPtySettleCell = new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT));
 
 const runtime = {
@@ -41,8 +46,8 @@ const runtime = {
   write: (text: string): void => {
     process.stdout.write(text);
   },
-  schedule: (flush: () => void): void => {
-    setTimeout(flush, 0);
+  schedule: (flush: () => void, delayMs = 0): void => {
+    setTimeout(flush, delayMs);
   },
   settleConPty: (): void => {
     // Yazi sleeps while holding its exclusive TTY lock. `Bun.sleep()` would
@@ -86,8 +91,57 @@ export class SixelOverlayManager {
   /** Slots whose owning Ink component committed and may have cleared pixels. */
   private readonly dirty = new Set<string>();
   private flushQueued = false;
+  private lateFlushQueued = false;
   private flushing = false;
   private redrawRequested = false;
+  /** Set while the frame writer says which rows it rewrote; draws the whole frame again. */
+  private repaintFrame: (() => void) | null = null;
+
+  /**
+   * Follow a frame writer that only rewrites changed lines. Text is then written
+   * around the pictures, and one is sent again only when that was not possible.
+   */
+  watch(stdout: NodeJS.WriteStream, repaintFrame: () => void): NodeJS.WriteStream {
+    this.repaintFrame = repaintFrame;
+    return watchFrames(stdout, {
+      pictures: () => this.settledRects(),
+      damaged: (damage) => this.frameWritten(damage),
+      settle: () => {
+        if (this.dirty.size > 0) this.flush();
+      },
+    });
+  }
+
+  /** Pictures that are on screen where their page still wants them. */
+  private settledRects(): SixelRect[] {
+    const rects: SixelRect[] = [];
+    for (const [id, { rect }] of this.shown) {
+      const wanted = this.desired.get(id);
+      if (wanted && sameRect(wanted.measure?.() ?? wanted.rect, rect)) rects.push(rect);
+    }
+    return rects;
+  }
+
+  private frameWritten(damage: FrameDamage): void {
+    this.followMoves();
+    for (const [id, { rect }] of this.desired) {
+      if (!this.shown.has(id)) continue;
+      const hit =
+        damage === "all" || [...damage].some((row) => row >= rect.y && row < rect.y + rect.height);
+      if (hit) this.dirty.add(id);
+    }
+    if (this.dirty.size > 0) this.scheduleFlush(true);
+  }
+
+  /** A sibling can move a pane without rendering it again. */
+  private followMoves(): void {
+    for (const [id, registered] of this.desired) {
+      const rect = registered.measure?.();
+      if (!rect || rect.width <= 0 || rect.height <= 0 || sameRect(rect, registered.rect)) continue;
+      this.desired.set(id, { ...registered, rect });
+      this.scheduleFlush();
+    }
+  }
 
   register(id: string, overlay: SixelOverlay): void {
     const previous = this.desired.get(id);
@@ -117,6 +171,13 @@ export class SixelOverlayManager {
     }
     if (!this.desired.delete(id)) return;
     this.dirty.delete(id);
+    const shown = this.shown.get(id);
+    if (this.repaintFrame && shown && !shown.kitty) {
+      // The pane leaves before its frame is written, and that frame will skip
+      // the rows it believes were blank all along.
+      this.writeAt(shown.rect, this.eraseContent(shown.rect));
+      this.shown.delete(id);
+    }
     this.scheduleFlush();
   }
 
@@ -127,12 +188,9 @@ export class SixelOverlayManager {
    * poster continuously on ConPTY.
    */
   afterInkRender(): void {
-    for (const [id, registered] of this.desired) {
-      const rect = registered.measure?.();
-      const moved = rect && rect.width > 0 && rect.height > 0 && !sameRect(rect, registered.rect);
-      const overlay = moved ? { ...registered, rect } : registered;
-      if (moved) this.desired.set(id, overlay);
-      if (overlay.repaintAfterInkRender !== false) {
+    this.followMoves();
+    for (const [id, overlay] of this.desired) {
+      if (!this.repaintFrame && overlay.repaintAfterInkRender !== false) {
         this.dirty.add(id);
         this.scheduleFlush();
         continue;
@@ -168,6 +226,7 @@ export class SixelOverlayManager {
       this.shown.clear();
       this.dirty.clear();
       this.redrawRequested = false;
+      this.repaintFrame = null;
     }
   }
 
@@ -175,7 +234,20 @@ export class SixelOverlayManager {
     runtime.write(`\x1b_Ga=d,d=${free ? "I" : "i"},i=${image.imageId},q=2;\x1b\\`);
   }
 
-  private scheduleFlush(): void {
+  /**
+   * A new picture waits for the frame that clears its place, or what stood there
+   * would stay around its edges. If no frame is coming, it goes a moment later.
+   */
+  private scheduleFlush(frameWritten = false): void {
+    if (this.repaintFrame && !frameWritten) {
+      if (this.lateFlushQueued) return;
+      this.lateFlushQueued = true;
+      runtime.schedule(() => {
+        this.lateFlushQueued = false;
+        this.flush();
+      }, FRAME_WAIT_MS);
+      return;
+    }
     if (this.flushQueued) return;
     this.flushQueued = true;
     runtime.schedule(() => {
@@ -205,7 +277,9 @@ export class SixelOverlayManager {
    * visibly blanking a poster from top to bottom before its replacement arrived.
    */
   private eraseContent(rect: SixelRect): string {
-    const line = `${RESET_ATTRIBUTES}${" ".repeat(rect.width)}`;
+    const ground = parseHexColor(palette.bg);
+    const color = ground ? `${ESC}[48;2;${ground.join(";")}m` : "";
+    const line = `${RESET_ATTRIBUTES}${color}${" ".repeat(rect.width)}`;
     const output: string[] = [];
     for (let row = 0; row < rect.height; row++) {
       if (row > 0) output.push(moveTo({ x: rect.x, y: rect.y + row }));
@@ -228,6 +302,7 @@ export class SixelOverlayManager {
       // A replaced Kitty image goes only after its successor is on screen: a
       // full-size upload takes long enough that deleting first showed a gap.
       const replaced: KittyOverlayImage[] = [];
+      let moved = false;
       for (const [id, shown] of this.shown) {
         const next = this.desired.get(id);
         if (shown.kitty) {
@@ -239,6 +314,7 @@ export class SixelOverlayManager {
             this.deleteKittyOverlay(shown.kitty, false);
           }
         } else if (!next || !sameRect(shown.rect, next.rect)) {
+          moved = moved || next !== undefined;
           this.shown.delete(id);
         }
       }
@@ -261,6 +337,8 @@ export class SixelOverlayManager {
         this.dirty.delete(id);
       }
       for (const image of replaced) this.deleteKittyOverlay(image, true);
+      // What a moved picture left behind sits on rows the next frame would skip.
+      if (moved) this.repaintFrame?.();
     } catch (error) {
       debugImage(`sixel overlay failed: ${error instanceof Error ? error.message : String(error)}`);
     } finally {

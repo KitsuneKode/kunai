@@ -12,6 +12,7 @@
 // our filesystem.
 
 import { createHash } from "node:crypto";
+import { unlinkSync } from "node:fs";
 import { unlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -88,6 +89,8 @@ export type KittyUploadOptions = {
 };
 
 let tempFileSequence = 0;
+/** Written and not yet swept. Whatever is left goes when Kunai closes. */
+const unswept = new Set<string>();
 
 /** Long enough that no real terminal is still reading; short enough to bound the leak. */
 const TEMP_FILE_SWEEP_MS = 30_000;
@@ -210,12 +213,28 @@ export function transmitKittyTempFile(control: string, body: Uint8Array): Promis
  * The timer is unref'd so a pending sweep cannot hold the process open at exit.
  */
 function scheduleTempFileSweep(path: string): void {
+  if (unswept.size === 0) process.once("exit", removeUnswept);
+  unswept.add(path);
   const timer = setTimeout(() => {
+    unswept.delete(path);
+    if (unswept.size === 0) process.off("exit", removeUnswept);
     void runtime.removeFile(path).catch(() => {
       // Expected whenever the terminal already deleted it.
     });
   }, TEMP_FILE_SWEEP_MS);
   timer.unref?.();
+}
+
+/** A process that is closing gets no more turns, so this cannot wait. */
+function removeUnswept(): void {
+  for (const path of unswept) {
+    try {
+      unlinkSync(path);
+    } catch {
+      // Expected whenever the terminal already deleted it.
+    }
+  }
+  unswept.clear();
 }
 
 let streamTail: Promise<void> = Promise.resolve();
