@@ -161,6 +161,7 @@ export async function bootstrapProviders(
     attemptTimeoutMs: resolveProviderAttemptTimeoutMs(config.startupPriority),
     maxAttempts: resolveProviderMaxAttempts(config.startupPriority),
     hedgeDelayMs: resolveProviderHedgeDelayMs(config.startupPriority),
+    extraCandidatesWhenStalled: 2,
     fetch: createProviderFetchPort,
     endpointHealth,
     cache: providerCachePort,

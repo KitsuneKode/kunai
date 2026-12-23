@@ -5,6 +5,7 @@ export * from "./offline-evidence";
 export * from "./provider-attempt-cancellation";
 export * from "./provider-id-aliases";
 export * from "./provider-engine";
+export * from "./provider-engine-events";
 export * from "./provider-cycle-engine";
 export * from "./provider-attempt-budget";
 export * from "./provider-manifest";

@@ -1448,6 +1448,30 @@ test("hedged fallback honours the concurrency cap", async () => {
   expect(resolved.attempts.map((attempt) => attempt.providerId)).toEqual(["a", "b", "c"] as never);
 });
 
+test("a backup starts past the cap once the running sources go quiet", async () => {
+  const log = hedgeLog();
+  const engine = createProviderEngine({
+    modules: [
+      hedgeModule("silent-a", { delayMs: 60_000, succeeds: false }, log),
+      hedgeModule("silent-b", { delayMs: 60_000, succeeds: false }, log),
+      hedgeModule("backup", { delayMs: 1, succeeds: true }, log),
+    ],
+    maxAttempts: 1,
+    hedgeDelayMs: 5,
+    maxConcurrentCandidates: 2,
+    extraCandidatesWhenStalled: 1,
+  });
+
+  const resolved = await engine.resolveWithFallback(
+    // SAFETY: deliberately partial test stub — the test only exercises the members it defines.
+    HEDGE_INPUT as never,
+    // SAFETY: deliberately partial test stub — the test only exercises the members it defines.
+    ["silent-a", "silent-b", "backup"] as never,
+  );
+
+  expect(String(resolved.providerId)).toBe("backup");
+});
+
 test("hedged fallback still halts on cross-provider offline evidence", async () => {
   const started: string[] = [];
   const offline = (id: string): CoreProviderModule => ({
