@@ -43,9 +43,10 @@ export const tokyoNightPalette: ThemePalette = {
   dim: "#8c96bd",
   faint: "#3b4261",
 
-  typeAnime: "#bb9af7",
+  typeAnime: "#c4a8fa",
   typeSeries: "#7dcfff",
   typeMovie: "#e0af68",
+  typeVideo: "#ff9e64",
   typeMixed: "#9aa2cc",
   heatRamp: ["#292e42", "#3d4570", "#4e62b0", "#5d84d6", "#7aa2f7"],
 };

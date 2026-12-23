@@ -69,7 +69,8 @@ const WORDS: Readonly<Record<string, { readonly one: string; readonly many: stri
 };
 
 const TONES: Readonly<Record<string, ListTone>> = {
-  "new-episode": "accent",
+  "new-episode": "new",
+  "download-complete": "done",
   "download-failed": "warn",
   "provider-health": "warn",
 };

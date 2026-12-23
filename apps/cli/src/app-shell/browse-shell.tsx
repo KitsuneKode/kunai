@@ -1502,18 +1502,20 @@ export function BrowseShell<T>({
       active={!rootContentSuspended}
     />
   );
-
+  const laneTabs = (
+    <StageTabs
+      tabs={LANES}
+      selected={mode}
+      active={pointerActive}
+      width={onHome ? Math.max(16, stageWidth - 36) : undefined}
+      onSelect={(lane) => {
+        if (lane !== mode) onResolve(`${lane}-mode`, undefined, laneCarry());
+      }}
+    />
+  );
   const lanes = (
     <Box marginTop={stageRows >= 20 ? 1 : 0} justifyContent="space-between" flexShrink={0}>
-      <StageTabs
-        tabs={LANES}
-        selected={mode}
-        active={pointerActive}
-        onSelect={(lane) => {
-          const picked = LANES.find((candidate) => candidate.id === lane);
-          if (picked && picked.id !== mode) onResolve(`${picked.id}-mode`, undefined, laneCarry());
-        }}
-      />
+      {laneTabs}
       {resultStatus.primary && stageWidth >= 72 ? (
         <Text color={palette.muted} wrap="truncate">
           {truncateLine(
@@ -1699,13 +1701,11 @@ export function BrowseShell<T>({
               }}
             />
           </MouseTarget>
-          <Text color={offlineMode.active ? palette.warn : palette.muted}>
-            {offlineMode.active
-              ? "Offline"
-              : onHome && !opening
-                ? (LANES.find((lane) => lane.id === mode)?.label ?? "")
-                : ""}
-          </Text>
+          {offlineMode.active ? (
+            <Text color={palette.warn}>Offline</Text>
+          ) : onHome && !opening ? (
+            laneTabs
+          ) : null}
         </Box>
       )}
       {commandMode || details ? null : (

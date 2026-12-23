@@ -3,6 +3,7 @@
 // A filled cell is still to watch, a bare number is behind you, so what is left
 // shows at a glance. The words about one episode are the page's own facts block.
 
+import type { ContentKind } from "@/domain/media/content-kind";
 import {
   placeOnMap,
   ratingHeat,
@@ -16,7 +17,7 @@ import React, { useRef } from "react";
 import { useMouseRegion } from "../mouse/MouseRegions";
 import { useRowTap } from "../mouse/row-tap";
 import type { MouseEvent } from "../mouse/terminal-mouse";
-import { heatColor, onAccent, palette } from "../shell-theme";
+import { contentTintColor, onAccent, palette, ratingColor } from "../shell-theme";
 import type { EpisodeMap } from "./use-episode-map";
 
 /** Room for "S12↑ " before the first episode, or for the arrow alone. */
@@ -33,10 +34,12 @@ const same = (a: EpisodeAt | null, b: EpisodeAt) =>
 
 export function StageEpisodeMap({
   map,
+  tint,
   active,
   onPlay,
 }: {
   readonly map: EpisodeMap;
+  readonly tint: ContentKind;
   readonly active: boolean;
   readonly onPlay: (at: EpisodeAt) => void;
 }) {
@@ -44,6 +47,7 @@ export function StageEpisodeMap({
   const tap = useRowTap<string>();
   const { cell, visible, selected, pointed } = map;
   const label = labelColumns(map.manySeasons);
+  const color = contentTintColor(tint);
 
   const under = (event: MouseEvent): EpisodeAt | null => {
     if (!ref.current) return null;
@@ -93,7 +97,10 @@ export function StageEpisodeMap({
               text={String(episode)
                 .padStart(cell - 1)
                 .padEnd(cell)}
-              heat={heatColor(ratingHeat(map.about({ season: row.season, episode })?.rating))}
+              heat={ratingColor(
+                ratingHeat(map.about({ season: row.season, episode })?.rating),
+                color,
+              )}
               watched={map.watched({ season: row.season, episode })}
               on={same(selected, { season: row.season, episode })}
               under={same(pointed, { season: row.season, episode })}

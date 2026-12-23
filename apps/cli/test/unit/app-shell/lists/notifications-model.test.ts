@@ -46,7 +46,7 @@ test("new ones come first and do not drag the seen ones back up", () => {
     ["S1 E7 is out", false],
   ]);
   const now = Date.parse("2026-05-17T10:00:00.000Z");
-  expect(noticeRow(notices[0]!, now)).toMatchObject({ tone: "accent", quiet: false });
+  expect(noticeRow(notices[0]!, now)).toMatchObject({ tone: "new", quiet: false });
   expect(noticeRow(notices[1]!, now)).toMatchObject({ tone: undefined, quiet: true });
 });
 

@@ -265,7 +265,12 @@ describe("plain / screen-reader rendering across every shell surface", () => {
           selected={0}
           onRun={() => {}}
           sheet={{
-            header: { title: "Severance", metaLine: "Series · 2022", genres: ["Sci-Fi"] },
+            header: {
+              title: "Severance",
+              kind: "series",
+              metaLine: "Series · 2022",
+              genres: ["Sci-Fi"],
+            },
             your: { providers: ["vidlink"], subs: ["en"], offline: false },
             synopsis: { text: "", loading: true },
             facts: { loading: false, episodes: "19 eps" },

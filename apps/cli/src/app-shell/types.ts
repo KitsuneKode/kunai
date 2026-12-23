@@ -360,7 +360,7 @@ export type BrowseIdleContext = {
     ep?: string;
     remainingLabel?: string;
     titleId?: string;
-    mediaKind?: "movie" | "series" | "video";
+    mediaKind?: import("@/domain/media/content-kind").ContentKind;
     /** The last episode is finished and `ep` is the next one, not a resume. */
     nextUp?: boolean;
     /** Watched share of the episode being resumed, 0 to 1. */

@@ -47,9 +47,9 @@ const TAB_IDS: readonly CalendarTabId[] = ["all", "yours", "anime", "series", "f
 const TABS: readonly StageTab[] = [
   { id: "all", label: "All" },
   { id: "yours", label: "Yours" },
-  { id: "anime", label: "Anime" },
-  { id: "series", label: "Series" },
-  { id: "films", label: "Films" },
+  { id: "anime", label: "Anime", tint: "anime" },
+  { id: "series", label: "Series", tint: "series" },
+  { id: "films", label: "Films", tint: "movie" },
 ];
 
 const LANE_WORDS = {

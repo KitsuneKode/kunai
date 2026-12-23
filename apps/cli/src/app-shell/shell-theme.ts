@@ -105,7 +105,7 @@ export const palette = {
     return tokens.milestoneText;
   }, // series-complete, as text
 
-  // ---- media-type hues (Stats surface only) ----
+  // ---- media-type hues ----
   get typeAnime() {
     return tokens.typeAnime;
   },
@@ -114,6 +114,9 @@ export const palette = {
   },
   get typeMovie() {
     return tokens.typeMovie;
+  },
+  get typeVideo() {
+    return tokens.typeVideo;
   },
   get typeMixed() {
     return tokens.typeMixed;
@@ -174,12 +177,11 @@ export function statusColor(tone: ShellStatus["tone"] = "neutral"): string {
   }
 }
 
+/** The hue of the kind word, and of what belongs to that title on the page. */
 export function contentTintColor(kind: "anime" | "series" | "movie" | "video"): string {
-  // Media-type hue is allowed only where type is the data (Stats). Other
-  // surfaces should keep rows neutral and let weight carry hierarchy.
   if (kind === "anime") return palette.typeAnime;
   if (kind === "movie") return palette.typeMovie;
-  if (kind === "video") return palette.accent;
+  if (kind === "video") return palette.typeVideo;
   return palette.typeSeries;
 }
 
@@ -245,19 +247,29 @@ export function resolveStatsTintColor(input: {
     input.mix.video > 0,
   ].filter(Boolean).length;
   if (activeKinds >= 2) {
-    if (!palette.typeAnime || !palette.typeSeries || !palette.typeMovie || !palette.accent) {
+    if (!palette.typeAnime || !palette.typeSeries || !palette.typeMovie || !palette.typeVideo) {
       return "";
     }
     let blended = parseHexColor(palette.typeAnime);
     blended = mixRgb(blended, parseHexColor(palette.typeSeries), input.mix.series / total);
     blended = mixRgb(blended, parseHexColor(palette.typeMovie), input.mix.movie / total);
-    blended = mixRgb(blended, parseHexColor(palette.accent), input.mix.video / total);
+    blended = mixRgb(blended, parseHexColor(palette.typeVideo), input.mix.video / total);
     return formatHexColor(blended);
   }
   if (input.mix.anime > 0) return palette.typeAnime;
   if (input.mix.series > 0) return palette.typeSeries;
-  if (input.mix.video > 0) return palette.accent;
+  if (input.mix.video > 0) return palette.typeVideo;
   return palette.typeMovie;
+}
+
+const RATING_SHARES = [0, 0.3, 0.5, 0.74, 1] as const;
+
+/** Episode ratings, in the hue of the show: 0 has no votes, 4 stands out. */
+export function ratingColor(heat: number, tint: string): string {
+  const share = RATING_SHARES[heat] ?? 0;
+  if (share === 0) return heatColor(0);
+  if (!tint.startsWith("#")) return heat > 1 ? tint : heatColor(heat);
+  return mixHexColors(palette.surfaceActive, tint, share);
 }
 
 export function heatColor(rampIndex: number): string {

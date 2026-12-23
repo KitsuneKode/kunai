@@ -7,7 +7,7 @@ import React from "react";
 import { MouseRail } from "../mouse/MouseRail";
 import { plainModeEnabled } from "../plain-mode";
 import { useShellCommandModeOpen } from "../shell-command-mode";
-import { palette } from "../shell-theme";
+import { contentTintColor, palette } from "../shell-theme";
 import type { LoadingShellState } from "../types";
 import { buildTimeline } from "./playback-facts";
 
@@ -56,7 +56,11 @@ export function StageTimeline({
     return <Text>{`${formatTimestamp(position)}, ${share}%, ${left}`}</Text>;
   }
   const line = buildTimeline({ position, duration, timing: state.skipTiming, width });
-  const colors = { played: palette.accent, part: palette.muted, rest: palette.lineStrong };
+  const colors = {
+    played: state.contentKind ? contentTintColor(state.contentKind) : palette.accent,
+    part: palette.muted,
+    rest: palette.lineStrong,
+  };
   const draw = (pointed: number | null) => {
     const column = pointed === null ? null : Math.round(pointed * (width - 1));
     const row = timeRow(

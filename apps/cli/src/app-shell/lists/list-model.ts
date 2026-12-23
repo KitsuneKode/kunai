@@ -8,7 +8,8 @@ import type { StageArtworkSubject } from "../stage/use-stage-artwork";
 
 export type ListTint = "anime" | "series" | "movie" | "video";
 
-export type ListTone = "accent" | "warn" | "danger";
+/** New is blue, done is mint, the other two need a look. */
+export type ListTone = "new" | "done" | "warn" | "danger";
 
 export type ListRow = {
   readonly title: string;

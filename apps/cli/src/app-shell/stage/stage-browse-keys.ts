@@ -5,7 +5,7 @@
 
 import type { ShellMode } from "@/domain/types";
 
-import { PRESS, type StageKey } from "./stage-parts";
+import { PRESS, type StageKey, type StageTab } from "./stage-parts";
 
 export type BrowseStage =
   | { readonly kind: "open" }
@@ -26,10 +26,10 @@ export type BrowseStage =
     };
 
 export const LANES = [
-  { id: "series", label: "Series & films" },
-  { id: "anime", label: "Anime" },
-  { id: "youtube", label: "YouTube" },
-] as const satisfies readonly { readonly id: ShellMode; readonly label: string }[];
+  { id: "series", label: "Series & films", tint: "series" },
+  { id: "anime", label: "Anime", tint: "anime" },
+  { id: "youtube", label: "YouTube", tint: "video" },
+] as const satisfies readonly StageTab<ShellMode>[];
 
 function nextLane(mode: ShellMode): string {
   const index = LANES.findIndex((lane) => lane.id === mode);

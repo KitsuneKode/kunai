@@ -45,6 +45,8 @@ export type DetailsSheetModel = {
     readonly title: string;
     readonly posterUrl?: string;
     readonly metaLine: string;
+    /** What it is, and with it the colour of the page. */
+    readonly kind: ContentKind;
     readonly score?: number;
     readonly genres: readonly string[];
     readonly statusLabel?: string;
@@ -144,6 +146,7 @@ export function buildDetailsSheet(input: {
       title: sanitizeTerminalText(seed.title),
       posterUrl: detail?.artwork?.poster ?? seed.posterUrl,
       metaLine: sanitizeTerminalText(metaLine),
+      kind: kind === "series" && seed.type === "movie" ? "movie" : kind,
       score,
       genres: genres.slice(0, 4).map(sanitizeTerminalText),
       statusLabel: status,

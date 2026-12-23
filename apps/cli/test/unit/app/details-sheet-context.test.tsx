@@ -31,6 +31,9 @@ test("the details sheet shows your latest progress and where the title is availa
         ],
       },
       downloadService: { listCompleted: () => [{ titleId: "tmdb:1" }] },
+      providerRegistry: {
+        get: (id: string) => (id === "vidking" ? { metadata: { name: "VidKing" } } : undefined),
+      },
     } as never,
     { id: "tmdb:1", type: "series", title: "Show" },
   );
@@ -40,7 +43,7 @@ test("the details sheet shows your latest progress and where the title is availa
     { season: 1, episode: 3, done: true },
     { season: 1, episode: 4, done: false },
   ]);
-  expect(context.availability).toEqual({ providers: ["vidking"], offline: true, subs: [] });
+  expect(context.availability).toEqual({ providers: ["VidKing"], offline: true, subs: [] });
 
   const frame = captureFrame(
     <StageDetails
@@ -60,7 +63,7 @@ test("the details sheet shows your latest progress and where the title is availa
     { columns: 100 },
   );
   expect(frame).toContain("Episode 4, 42%");
-  expect(frame).toContain("vidking");
+  expect(frame).toContain("VidKing");
   expect(frame).toContain("downloaded");
 });
 
@@ -70,6 +73,7 @@ test("a title you have never touched has no local context", () => {
     {
       historyRepository: { listByTitleIdentity: () => [] },
       downloadService: { listCompleted: () => [] },
+      providerRegistry: { get: () => undefined },
     } as never,
     { id: "tmdb:2", type: "series", title: "Show" },
   );

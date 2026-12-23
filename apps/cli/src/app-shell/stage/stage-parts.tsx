@@ -3,6 +3,7 @@
 // One line of keys, one button, one progress bar, one row of tabs. A surface
 // arranges these; it does not restyle them.
 
+import type { ContentKind } from "@/domain/media/content-kind";
 import { Box, Text } from "ink";
 import React from "react";
 
@@ -10,7 +11,7 @@ import { MouseTarget, usePressKey } from "../mouse/MouseRegions";
 import { plainModeEnabled } from "../plain-mode";
 import { useShellCommandModeOpen } from "../shell-command-mode";
 import { measureColumns, truncateLine } from "../shell-text";
-import { onAccent, palette } from "../shell-theme";
+import { contentTintColor, onAccent, palette } from "../shell-theme";
 
 /** Side margin of the stage. The root already pads one column. */
 export function stageMargin(columns: number): number {
@@ -151,12 +152,21 @@ export function StageButton({
   );
 }
 
-export function StageBar({ share, width }: { readonly share: number; readonly width: number }) {
+export function StageBar({
+  share,
+  width,
+  tint,
+}: {
+  readonly share: number;
+  readonly width: number;
+  /** The kind of the title it measures. Time running out is rose. */
+  readonly tint?: ContentKind;
+}) {
   if (plainModeEnabled()) return <Text>{`${Math.round(share * 100)}%`}</Text>;
   const filled = Math.max(0, Math.min(width, Math.round(share * width)));
   return (
     <Text>
-      <Text color={palette.accent}>{"━".repeat(filled)}</Text>
+      <Text color={tint ? contentTintColor(tint) : palette.accent}>{"━".repeat(filled)}</Text>
       <Text color={palette.lineStrong}>{"─".repeat(width - filled)}</Text>
     </Text>
   );
@@ -239,7 +249,12 @@ export function StageFact({
   );
 }
 
-export type StageTab = { readonly id: string; readonly label: string };
+export type StageTab<Id extends string = string> = {
+  readonly id: Id;
+  readonly label: string;
+  /** Set when the tab holds one kind of title. */
+  readonly tint?: ContentKind;
+};
 
 /** The names that fit, always with the one you are on among them. */
 export function fitStageTabs(
@@ -264,19 +279,19 @@ export function fitStageTabs(
   }
 }
 
-export function StageTabs({
+export function StageTabs<Id extends string>({
   tabs,
   selected,
   active = true,
   width,
   onSelect,
 }: {
-  readonly tabs: readonly StageTab[];
+  readonly tabs: readonly StageTab<Id>[];
   readonly selected: string;
   readonly active?: boolean;
   /** Columns to stay inside; names move closer before one is lost. */
   readonly width?: number;
-  readonly onSelect: (id: string) => void;
+  readonly onSelect: (id: Id) => void;
 }) {
   const names = tabs.reduce((sum, tab) => sum + measureColumns(tab.label), 0);
   const fits = (gap: number) => width === undefined || names + (tabs.length - 1) * gap <= width;
@@ -297,14 +312,19 @@ export function StageTabs({
             id={`stage:tab:${tab.id}`}
             active={active}
             onClick={() => onSelect(tab.id)}
-          >
-            <Text>
-              {index > 0 ? gap : ""}
-              <Text bold={on} underline={on} color={on ? palette.text : palette.muted}>
-                {label}
-              </Text>
-            </Text>
-          </MouseTarget>
+            render={(state) => {
+              const lit = on || state !== "idle";
+              const tint = tab.tint ? contentTintColor(tab.tint) : palette.text;
+              return (
+                <Text>
+                  {index > 0 ? gap : ""}
+                  <Text bold={on} underline={lit} color={lit ? tint : palette.muted}>
+                    {label}
+                  </Text>
+                </Text>
+              );
+            }}
+          />
         );
       })}
       {end < tabs.length ? <Text color={palette.muted}>{`${gap}…`}</Text> : null}

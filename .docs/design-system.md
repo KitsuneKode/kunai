@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-23T07:38:27Z"
+lastReviewed: "2026-12-24T08:00:00Z"
 ---
 
 # Kunai — Terminal Design System (Sakura)
@@ -21,7 +21,7 @@ Do not duplicate raw hex anywhere else. New code references semantic palette nam
 
 ## User-selectable themes
 
-Users pick a theme in **Settings › General**, set `"theme"` in `config.json`, or override per run with `KUNAI_THEME`. Themes only recolor surfaces — the rules below (THE ONE RULE, semantic roles, Stats-only type hues) hold in every palette, so a theme is a palette swap, not a design fork.
+Users pick a theme in **Settings › General**, set `"theme"` in `config.json`, or override per run with `KUNAI_THEME`. Themes only recolor surfaces — the rules below (THE ONE RULE, semantic roles) hold in every palette, so a theme is a palette swap, not a design fork.
 
 - Selection comes from `KitsuneConfig.theme` (`@kunai/config`); the registry in `@kunai/design` is the validator, unknown names fall back to `sumi-sakura`.
 - `sumi-sakura` is the terminal translation of the website's Sumi & Sakura skin: neutral ink-stone surfaces, paper-white text, the same sakura accent, and no plum cast. It is still a palette swap, not a separate layout or typography system.
@@ -39,11 +39,17 @@ A vivid **alarm red** is held back for real, actionable errors — deliberately 
 
 ## THE ONE RULE
 
-**Color encodes state or focus — never identity.**
+**One color, one meaning.** A color never means two things, and nothing is colored for its own sake.
 
-Titles win by _weight_ (bright + bold), not by hue. Provider, audio language, episode codes, and recency are muted text. A list never goes rainbow.
+| Color                                               | Means                                                                                                           |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Rose (`accent`)                                     | What Enter does, the text cursor, letters that matched, Kanna                                                   |
+| Orchid, teal, gold, leaf (`contentTintColor(kind)`) | Anime, series, film, video: the kind word, and what belongs to that title (row marker, progress, tab, timeline) |
+| Mint (`ok`)                                         | Done: watched, downloaded, playing as it should                                                                 |
+| Blue (`info`)                                       | New: out now, a new episode                                                                                     |
+| Amber (`warn`), red (`dangerText`)                  | Needs a look, failed                                                                                            |
 
-The single exception: **media-type hue** (anime / series / movie) is allowed **only on the Stats surface**, where "type" is literally the data being charted (`contentTintColor`, the paint-mix heatmap). Everywhere else, type is a muted label or glyph.
+Titles win by _weight_ (bright + bold), not by hue. Source, audio language, episode codes, and recency are muted text. The kind word always stands next to its color, so nobody has to tell colors apart. `kind-colors.test.ts` holds the four kinds to 4.5:1 on the page and on the selected row in every theme.
 
 ## Semantic Tokens
 
@@ -68,15 +74,15 @@ tokens.milestone                 // series-complete glyph and fill; text uses to
 // text ramp — carries ~80% of hierarchy
 tokens.text  tokens.textDim  tokens.muted  tokens.dim  tokens.faint
 
-// media-type hues — STATS SURFACE ONLY
-tokens.typeAnime  tokens.typeSeries  tokens.typeMovie  tokens.typeMixed
+// media-type hues
+tokens.typeAnime  tokens.typeSeries  tokens.typeMovie  tokens.typeVideo  tokens.typeMixed
 tokens.heatRamp   // rose, 5-step
 ```
 
 Use the helpers, not raw tokens, where one exists:
 
 - `statusColor(tone)` — `success → ok`, `warning → accentDeep`, `error → danger`, `info`/`neutral → muted`.
-- `contentTintColor(kind)` — type hue; **Stats only**.
+- `contentTintColor(kind)` — the hue of a title's kind. `ratingColor(heat, tint)` — episode ratings in that hue.
 - `heatColor(index)` — clamps into the rose ramp.
 
 ### Deprecated color-named tokens
@@ -109,8 +115,8 @@ Kunai feels like a calm, fast media command shell: content-first in normal use, 
 
 - Put the title/active task in the strongest position; everything else supports that one job.
 - One compact context strip per screen for stable state (provider, mode, episode, filters). Do not repeat the same fact in header, badges, detail lines, and footer.
-- Selection: a rose left rule (`▌`) + `accentFill` band. Unselected rows are calm (no fill, two-space prefix).
-- Progress: `accentDeep → accent` fill while in-progress; settles to `ok` on complete, `danger` on failure — so color alone reads state.
+- Selection: a left rule (`▌`) in the color of the title's kind, rose for anything that is not a title, on a `surfaceActive` band. Unselected rows are calm (no fill, two-space prefix).
+- Progress: the kind of the title while in progress, `ok` when complete, `dangerText` when it failed. A countdown is rose.
 - Badges only for active filters, warnings/errors, and actionable exceptional state. Never badge rendering state (poster loading/ready, selection preview).
 - Missing data stays honest but quiet (dim placeholder) unless it blocks the task.
 - Footer teaches live actions: prefer 3–4 shortcuts plus `[/] commands`; never duplicate footer instructions in companion panels.

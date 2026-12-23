@@ -43,9 +43,10 @@ export const draculaPalette: ThemePalette = {
   dim: "#96a4d2",
   faint: "#44475a",
 
-  typeAnime: "#ff79c6",
+  typeAnime: "#caa6fa",
   typeSeries: "#8be9fd",
   typeMovie: "#f1fa8c",
+  typeVideo: "#ffcb95",
   typeMixed: "#a9abbd",
   heatRamp: ["#343746", "#53395c", "#8f4a74", "#d660a4", "#ff79c6"],
 };

@@ -4,11 +4,13 @@
 // queue, downloads, the release cache and the watchlist. A card says what it
 // is, how far along, and what Enter does. Nothing on it fetches.
 
+import type { ContentKind } from "@/domain/media/content-kind";
 import { spokenEpisode as sayEpisode } from "@/domain/media/spoken-episode";
 import { isYoutubeTitleId } from "@/domain/media/youtube-id";
 import type { LocalTitleEntry } from "@/domain/palette/local-title-index";
 import type { ShellMode } from "@/domain/types";
 
+import { kindLabel } from "../lists/list-words";
 import { formatNewSinceVisitLine, formatReadyForYouNowMeta } from "../return-loop-copy";
 import { sanitizeTerminalText } from "../shell-text";
 import type { BrowseIdleContext, HomeTitle, ShellAction } from "../types";
@@ -30,6 +32,8 @@ export type HomeCard = {
   /** Names the catalog row whose artwork and details belong to this card. */
   readonly titleId?: string;
   readonly titleType?: "movie" | "series";
+  /** Its colour on the page. Absent on cards that are not one title. */
+  readonly kind?: ContentKind;
   readonly verb: string;
   readonly run: HomeRun;
 };
@@ -60,6 +64,7 @@ function titleCard(id: string, source: HomeTitle, verb: string): HomeCard {
     posterUrl: source.posterUrl,
     titleId: entry.titleId,
     titleType: entry.contentType,
+    kind: entry.mediaKind,
     verb,
     run: { kind: "title", entry },
   };
@@ -78,6 +83,7 @@ function continueCards(context: BrowseIdleContext): HomeCard[] {
       posterUrl: watching.posterUrl,
       titleId: watching.titleId,
       titleType: watching.mediaKind === "movie" ? "movie" : "series",
+      kind: watching.mediaKind,
       verb: watching.nextUp ? "Play" : "Resume",
       // Without a target there is nothing to resume; the full list can still help.
       run: act(watching.titleId ? "resume-continue-watching" : "continue"),
@@ -98,6 +104,7 @@ function continueCards(context: BrowseIdleContext): HomeCard[] {
       note: "In Up Next",
       titleId: queued.titleId,
       titleType: queued.mediaKind === "movie" ? "movie" : "series",
+      kind: kindLabel(queued.mediaKind).tint,
       verb: "Play",
       run: act("play-queue-next"),
     });

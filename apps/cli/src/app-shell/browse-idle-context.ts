@@ -15,6 +15,7 @@ import {
   offlineContinuationSignal,
 } from "@/services/continuation/history-continuation-signals";
 import {
+  correctedHistoryMediaKind,
   historyContentType,
   historyEpisodeLabel,
   readLatestHistoryByTitle,
@@ -117,7 +118,7 @@ export async function buildBrowseIdleContext(
         progress: isResume ? watchedShare(progressed) : undefined,
         posterUrl: displayTop.posterUrl,
         titleId: target.titleId,
-        mediaKind: target.mediaKind,
+        mediaKind: correctedHistoryMediaKind(sourceEntry),
         nextUp: !isResume,
       };
     }

@@ -16,7 +16,7 @@ import React from "react";
 import type { DetailsSheetModel } from "../details-sheet.model";
 import { plainModeEnabled } from "../plain-mode";
 import { sanitizeTerminalText, truncateLine, wrapText } from "../shell-text";
-import { palette } from "../shell-theme";
+import { contentTintColor, palette } from "../shell-theme";
 import { StageArt, stageArtBeside } from "./stage-art";
 import { StageEpisodeMap } from "./stage-episode-map";
 import { StageActions, StageFact } from "./stage-parts";
@@ -103,6 +103,8 @@ export function StageDetails({
 }) {
   const { roomy, textWidth, rows } = layout;
   const about = episodes?.pointed ?? episodes?.selected;
+  const meta = truncateLine([sheet.header.metaLine, ...sheet.header.genres].join(", "), textWidth);
+  const [kindWord = ""] = /^[A-Z]\w+/.exec(meta) ?? [];
   // 9 rows of words and the 5 gaps between them.
   const airy = roomy || (episodes?.visible.length ?? 0) + 14 <= rows;
   return (
@@ -111,7 +113,8 @@ export function StageDetails({
         <Box flexDirection="column">
           <StageTitle title={sheet.header.title} width={textWidth} size={roomy ? 3 : 2} />
           <Text color={palette.textDim}>
-            {truncateLine([sheet.header.metaLine, ...sheet.header.genres].join(", "), textWidth)}
+            <Text color={contentTintColor(sheet.header.kind)}>{kindWord}</Text>
+            {meta.slice(kindWord.length)}
           </Text>
         </Box>
         {trailer ? null : (
@@ -140,7 +143,12 @@ export function StageDetails({
         />
         {trailer?.(textWidth, rows - (roomy ? 8 : 5))}
         {episodes && !plainModeEnabled() ? (
-          <StageEpisodeMap map={episodes} active={active} onPlay={onEpisode} />
+          <StageEpisodeMap
+            map={episodes}
+            tint={sheet.header.kind}
+            active={active}
+            onPlay={onEpisode}
+          />
         ) : null}
         {sheet.detailError ? <Text color={palette.dangerText}>{sheet.detailError}</Text> : null}
         {trailer ? null : about && episodes ? (
@@ -180,7 +188,7 @@ function TitleFacts({
           <StageFact label="Cast" value={sheet.cast.names.join(", ")} width={width} />
           <StageFact label="Rated" value={facts.contentRating} width={width} />
           <StageFact
-            label="Sources"
+            label="Source"
             value={[...your.providers, your.offline ? "downloaded" : ""].filter(Boolean).join(", ")}
             width={width}
           />

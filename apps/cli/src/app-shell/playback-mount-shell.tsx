@@ -697,6 +697,7 @@ function PlaybackShell({
           totalEpisodes={state.totalEpisodes}
           currentSeason={state.currentSeason ?? state.season}
           titleType={state.titleType}
+          contentKind={state.contentKind}
           posterUrl={state.posterUrl}
           nextEpisodeThumbUrl={state.nextEpisodeThumbUrl}
           titleDetail={state.titleDetail}

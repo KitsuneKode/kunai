@@ -27,7 +27,7 @@ export type DetailsSheetContext = {
  * "Your progress" and "Where" never appeared (Neon features review #4).
  */
 export function detailsSheetContextFor(
-  container: Pick<Container, "historyRepository" | "downloadService">,
+  container: Pick<Container, "historyRepository" | "downloadService" | "providerRegistry">,
   title: Pick<SearchResult, "id" | "type" | "title" | "isAnime" | "externalIds">,
 ): DetailsSheetContext {
   const watched = container.historyRepository
@@ -52,7 +52,9 @@ export function detailsSheetContextFor(
         completed: latest.completed,
       }
     : null;
-  const providers = latest?.providerId ? [latest.providerId] : [];
+  // A source that is gone is not a place to watch it.
+  const source = latest?.providerId && container.providerRegistry.get(latest.providerId);
+  const providers = source ? [source.metadata.name] : [];
   return {
     history,
     availability: providers.length > 0 || offline ? { providers, offline, subs: [] } : null,

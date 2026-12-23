@@ -169,7 +169,7 @@ export function historyRow(
     end: dayLabel(entry.updatedAt, now),
     kind: kindLabel(correctedHistoryMediaKind(entry)),
     facts: facts.filter(Boolean).join(", "),
-    tone: fresh && target.state === "next" ? "accent" : undefined,
+    tone: target.state === "again" ? "done" : fresh && target.state === "next" ? "new" : undefined,
     progress: target.state === "resume" ? watchedShare(entry) : undefined,
     quiet: target.state === "again",
     art: {

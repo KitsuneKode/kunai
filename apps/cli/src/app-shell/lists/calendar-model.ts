@@ -215,7 +215,7 @@ export function calendarRow(entry: CalendarEntry, now: number): ListRow {
     end: at !== undefined && hasClock(item) ? CLOCK.format(at) : undefined,
     kind: kindLabel(item.contentKind),
     facts: sentence([state, tie && !watched ? TIE_WORDS[tie] : ""].filter(Boolean).join(", ")),
-    tone: tie && out && !watched ? "accent" : undefined,
+    tone: watched ? "done" : tie && out ? "new" : undefined,
     quiet: watched,
     about: [
       `${calendarWhen(entry, now)}${watched ? ". You have seen it" : ""}`,

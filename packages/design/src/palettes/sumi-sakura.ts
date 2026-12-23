@@ -63,6 +63,7 @@ export const sumiSakuraPalette: ThemePalette = {
   typeAnime: "#d885f1",
   typeSeries: "#4ad0cf",
   typeMovie: "#ebc95c",
+  typeVideo: "#b4dc6a",
   typeMixed: "#a69faa",
   heatRamp: ["#252522", "#59303c", "#96455c", "#d85f86", "#ff8fb0"],
 };

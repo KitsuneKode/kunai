@@ -43,9 +43,10 @@ export const nordPalette: ThemePalette = {
   dim: "#a3b0c4",
   faint: "#4c566a",
 
-  typeAnime: "#cca8c6",
-  typeSeries: "#8fbcbb",
+  typeAnime: "#d6b6d1",
+  typeSeries: "#9dc9c7",
   typeMovie: "#ebcb8b",
+  typeVideo: "#eab29c",
   typeMixed: "#9ea7bb",
   heatRamp: ["#3b4252", "#4a5d73", "#5e87a0", "#6aa6b8", "#88c0d0"],
 };
