@@ -138,6 +138,8 @@ jobs:
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
+          # Running an old commit's job again must not take newer sources away.
+          PUBLISH_NEWEST_BY: .manifest.revision
         run: |
           set -euo pipefail
           .github/scripts/publish-files.sh 'Source update' \

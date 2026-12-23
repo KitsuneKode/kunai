@@ -4,36 +4,56 @@ import { backupUrlFor } from "./provider-manifest-pin";
 
 export type ManifestFetch = (input: string, init?: RequestInit) => Promise<Response>;
 
-export async function releaseUnreadBody(response: Response): Promise<void> {
+async function releaseUnreadBody(response: Response): Promise<void> {
   await response.body?.cancel().catch(() => undefined);
 }
 
 const MAX_MANIFEST_REDIRECTS = 5;
-/** Some networks swallow requests to one host. The other gets its turn after this. */
+/** Some networks swallow requests to one host. The other gets its turn after this much silence. */
 const FIRST_HOST_MS = 5_000;
 
-/** Fetch a published file, from the backup host when the first one fails or stays silent. */
-export async function fetchManifestResponse(
+export type PublishedFile =
+  | { readonly ok: true; readonly bytes: Uint8Array<ArrayBuffer> }
+  | { readonly ok: false; readonly status: number };
+
+/**
+ * Read a published file, from the backup host when the first one fails or goes
+ * silent, whether that is before it answers or halfway through the file.
+ */
+export async function readPublishedFile(
   fetchFn: ManifestFetch,
   url: string,
   signal: AbortSignal,
+  maxBytes: number,
   firstHostMs = FIRST_HOST_MS,
-): Promise<Response> {
-  const backup = backupUrlFor(url);
-  if (!backup) return followRedirects(fetchFn, url, signal);
-  const silent = new AbortController();
-  const timer = setTimeout(() => silent.abort(), firstHostMs);
-  try {
-    const response = await followRedirects(fetchFn, url, AbortSignal.any([signal, silent.signal]));
-    // Not there is an answer: nothing has been published.
-    if (response.ok || response.status === 404) return response;
+): Promise<PublishedFile> {
+  const read = async (from: string, until: AbortSignal, onBytes?: () => void) => {
+    const response = await followRedirects(fetchFn, from, until);
+    if (response.ok) {
+      const bytes = await readResponseBytesBounded(response, maxBytes, onBytes);
+      return { ok: true, bytes } as const;
+    }
     await releaseUnreadBody(response);
+    return { ok: false, status: response.status } as const;
+  };
+  const backup = backupUrlFor(url);
+  if (!backup) return read(url, signal);
+  const silent = new AbortController();
+  const listen = () => setTimeout(() => silent.abort(), firstHostMs);
+  let timer = listen();
+  try {
+    const file = await read(url, AbortSignal.any([signal, silent.signal]), () => {
+      clearTimeout(timer);
+      timer = listen();
+    });
+    // Not there is an answer: nothing has been published.
+    if (file.ok || file.status === 404) return file;
   } catch (error) {
     if (signal.aborted) throw error;
   } finally {
     clearTimeout(timer);
   }
-  return followRedirects(fetchFn, backup, signal);
+  return read(backup, signal);
 }
 
 /**
@@ -65,9 +85,10 @@ async function followRedirects(
 }
 
 /** Read a body without ever holding more than `maxBytes` of it. */
-export async function readResponseBytesBounded(
+async function readResponseBytesBounded(
   response: Response,
   maxBytes: number,
+  onBytes?: () => void,
 ): Promise<Uint8Array<ArrayBuffer>> {
   const tooLarge = () => new Error(`Manifest exceeds maximum size (${maxBytes} bytes)`);
   const declared = Number(response.headers.get("content-length") ?? 0);
@@ -83,6 +104,7 @@ export async function readResponseBytesBounded(
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
+      onBytes?.();
       total += value.byteLength;
       if (total > maxBytes) {
         await reader.cancel();

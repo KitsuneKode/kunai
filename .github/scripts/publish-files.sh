@@ -18,15 +18,9 @@ shift
 readonly branch='published'
 readonly keep_packs=5
 remote="${PUBLISH_REMOTE:-https://github.com/$GITHUB_REPOSITORY.git}"
-work="$(mktemp -d "${TMPDIR:-/tmp}/kunai-publish.XXXXXX")"
-trap 'rm -rf "$work"' EXIT
-
-git init --quiet "$work"
+scratch="$(mktemp -d "${TMPDIR:-/tmp}/kunai-publish.XXXXXX")"
+trap 'rm -rf "$scratch"' EXIT
 in_work() { git -C "$work" "$@"; }
-in_work remote add origin "$remote"
-in_work config user.name 'github-actions[bot]'
-in_work config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-in_work config commit.gpgsign false
 if [ -n "${GH_TOKEN:-}" ]; then
   # Through the environment, so the token is in no file and no argument list.
   export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0='http.https://github.com/.extraheader'
@@ -35,6 +29,14 @@ if [ -n "${GH_TOKEN:-}" ]; then
 fi
 
 for attempt in 1 2 3; do
+  # A new copy each time, so nothing from a refused push looks published.
+  work="$scratch/$attempt"
+  git init --quiet "$work"
+  in_work remote add origin "$remote"
+  in_work config user.name 'github-actions[bot]'
+  in_work config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+  in_work config commit.gpgsign false
+
   if in_work ls-remote --exit-code --heads origin "$branch" >/dev/null; then
     in_work fetch --quiet --depth 1 origin "$branch"
     in_work checkout --quiet --force -B "$branch" FETCH_HEAD

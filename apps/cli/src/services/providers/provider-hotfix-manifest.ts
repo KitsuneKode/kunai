@@ -25,12 +25,7 @@ import {
 } from "@kunai/providers";
 import { isJsonNumber, isJsonObject, isJsonString, type JsonValue } from "@kunai/types";
 
-import {
-  fetchManifestResponse,
-  readResponseBytesBounded,
-  releaseUnreadBody,
-  type ManifestFetch,
-} from "./manifest-fetch";
+import { readPublishedFile, type ManifestFetch } from "./manifest-fetch";
 import { defaultManifestUrl, pinnedManifestPublicKeys } from "./provider-manifest-pin";
 
 export const PROVIDER_MANIFEST_FILENAME = "providers-manifest.json";
@@ -389,18 +384,15 @@ export async function fetchAndCacheProviderHotfixManifest(options: {
 
   let parsed: JsonValue;
   try {
-    const response = await fetchManifestResponse(fetchFn, options.url, deadline.signal);
-    if (!response.ok) {
-      await releaseUnreadBody(response);
+    const file = await readPublishedFile(fetchFn, options.url, deadline.signal, maxBytes);
+    if (!file.ok) {
       return {
         status: "rejected",
         path,
-        reason: `Manifest fetch failed with HTTP ${response.status}`,
+        reason: `Manifest fetch failed with HTTP ${file.status}`,
       };
     }
-    const text = new TextDecoder("utf-8", { fatal: true }).decode(
-      await readResponseBytesBounded(response, maxBytes),
-    );
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(file.bytes);
     parsed = parseJsonPayload(text);
   } catch (error) {
     const detail = deadline.signal.aborted
