@@ -26,10 +26,9 @@ Qualification describes that fixture and runner, before player handoff. An
 explicit resolver refusal takes precedence over the front-door HEAD hint, and
 URLs and query strings are stripped before publishing notes or logging them.
 
-`.github/scripts/publish-provider-status.sh` uploads that file to the
-`provider-status` prerelease. It never commits: `main` accepts changes only
-through pull requests, so the daily commit it used to make was refused. The
-newer observation wins, and publishing the same one twice changes nothing. The
+`.github/scripts/publish-provider-status.sh` puts that file on the `published`
+branch. It never commits to `main`, which accepts changes only through pull
+requests. The newer observation wins, and publishing the same one twice changes nothing. The
 status page reads the published file hourly and falls back to the copy in the
 repository. If the scheduled sweep itself breaks, the workflow opens one issue.
 
@@ -262,9 +261,15 @@ below is for the smaller case of moving a host or switching a source off.
   sources stay.
 - **Publishing.** `.github/workflows/source-pack.yml` builds the pack, tries
   every source, and waits for approval of `release-production`. It then signs,
-  runs the pack in the newest released app, and uploads to the
-  `provider-manifest` release. CI runs a pack in a compiled binary on every
-  change, since only a compiled binary can prove that it works.
+  runs the pack in the newest released app, and pushes it to the `published`
+  branch. CI runs a pack in a compiled binary on every change, since only a
+  compiled binary can prove that it works.
+- **Where it is read from.** `.github/scripts/publish-files.sh` writes source
+  packs, the hotfix manifest and the daily status to the `published` branch.
+  Apps read it from `raw.githubusercontent.com`, then from jsDelivr when that
+  host fails or is silent for five seconds (`manifest-fetch.ts`). These files
+  were release assets until 2026-12-23. The repository locks its releases, so
+  no file could be added to one, and nothing had ever been published.
 
 ### Signed provider hotfix manifest
 
@@ -279,8 +284,7 @@ always the fallback.
 
 - **Trust.** Envelopes are Ed25519-signed. The project's own channel is pinned
   in `apps/cli/src/services/providers/provider-manifest-pin.json`: a fixed URL
-  on the repository's `provider-manifest` prerelease plus the public keys allowed
-  to sign it (read by `provider-manifest-pin.ts`). The channel is inert while no
+  on the repository's `published` branch plus the public keys allowed to sign it (read by `provider-manifest-pin.ts`). The channel is inert while no
   key is pinned; `scripts/setup-signing-keys.ts` pins one. An operator's own
   channel replaces the pin entirely: `KUNAI_PROVIDER_MANIFEST_PUBKEYS` takes
   precedence, and with operator keys the pinned URL is never used, so a fork's
@@ -338,7 +342,8 @@ always the fallback.
   (clamped to the `setTimeout` ceiling and re-armed) that restores it.
 - **Authoring.** `scripts/generate-hotfix-manifest.ts` builds an unsigned
   manifest (optionally from a provider status report);
-  `scripts/sign-provider-manifest.ts sign` signs it.
+  `scripts/sign-provider-manifest.ts sign` signs it, and
+  `.github/scripts/publish-files.sh` publishes it as `provider-manifest.json`.
 
 `kunai capabilities --json` (`apps/cli/src/services/agent/run-capabilities.ts`)
 publishes the machine-readable contract scripts and agents can rely on —

@@ -1,5 +1,7 @@
 import { isSafeManifestHttpsUrl } from "@kunai/providers";
 
+import { backupUrlFor } from "./provider-manifest-pin";
+
 export type ManifestFetch = (input: string, init?: RequestInit) => Promise<Response>;
 
 export async function releaseUnreadBody(response: Response): Promise<void> {
@@ -7,14 +9,38 @@ export async function releaseUnreadBody(response: Response): Promise<void> {
 }
 
 const MAX_MANIFEST_REDIRECTS = 5;
+/** Some networks swallow requests to one host. The other gets its turn after this. */
+const FIRST_HOST_MS = 5_000;
+
+/** Fetch a published file, from the backup host when the first one fails or stays silent. */
+export async function fetchManifestResponse(
+  fetchFn: ManifestFetch,
+  url: string,
+  signal: AbortSignal,
+  firstHostMs = FIRST_HOST_MS,
+): Promise<Response> {
+  const backup = backupUrlFor(url);
+  if (!backup) return followRedirects(fetchFn, url, signal);
+  const silent = new AbortController();
+  const timer = setTimeout(() => silent.abort(), firstHostMs);
+  try {
+    const response = await followRedirects(fetchFn, url, AbortSignal.any([signal, silent.signal]));
+    // Not there is an answer: nothing has been published.
+    if (response.ok || response.status === 404) return response;
+    await releaseUnreadBody(response);
+  } catch (error) {
+    if (signal.aborted) throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+  return followRedirects(fetchFn, backup, signal);
+}
 
 /**
- * GitHub release downloads answer 302 to their asset CDN, so a pinned release
- * URL needs redirects. Each hop is followed by hand and must pass the same
- * HTTPS-and-public-target guard as the original URL; the manifest's signature
- * is still what decides trust.
+ * Each hop is followed by hand and must pass the same HTTPS-and-public-target
+ * guard as the original URL; the signature is still what decides trust.
  */
-export async function fetchManifestResponse(
+async function followRedirects(
   fetchFn: ManifestFetch,
   url: string,
   signal: AbortSignal,

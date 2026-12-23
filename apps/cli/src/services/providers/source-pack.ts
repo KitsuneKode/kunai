@@ -24,7 +24,7 @@ import {
   type ManifestFetch,
 } from "./manifest-fetch";
 import { withManifestLock } from "./provider-hotfix-manifest";
-import { sourcePackUrl } from "./provider-manifest-pin";
+import { publishedUrl } from "./provider-manifest-pin";
 import { openSignedSourcePack } from "./source-pack-signature";
 
 declare global {
@@ -95,7 +95,7 @@ export function sourcePackStore(overrides: Partial<SourcePackStore> = {}): Sourc
     statePath: join(paths.configDir, "source-pack.json"),
     publicKey: embeddedReleaseKey,
     bundledRevision: import.meta.kunaiSourcesRevision ?? null,
-    urlFor: sourcePackUrl,
+    urlFor: publishedUrl,
     fetchImpl: fetch,
     now: Date.now,
     ...overrides,

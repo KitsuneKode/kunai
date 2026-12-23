@@ -1,13 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -41,80 +33,103 @@ function status(generatedAt: string, providers = [{ id: "fixture", effectiveStat
   return JSON.stringify({ schemaVersion: 1, generatedAt, providers });
 }
 
-// Stands in for GitHub: one directory is the release, its files are the assets.
-const FAKE_GH = `#!/usr/bin/env bash
-set -euo pipefail
-echo "$1 $2" >>"$FAKE_RELEASE.log"
-case "$2" in
-  view) [ -d "$FAKE_RELEASE" ] ;;
-  create) mkdir "$FAKE_RELEASE" ;;
-  download)
-    while [ "$1" != --dir ]; do shift; done
-    cp "$FAKE_RELEASE/provider-status.json" "$2/" ;;
-  upload) cp "$4" "$FAKE_RELEASE/" ;;
-esac
-`;
+const PACK_PUBLISHER = join(ROOT, ".github/scripts/publish-files.sh");
 
-function publish(observed: string, published?: string) {
+/** A bare repository stands in for GitHub. */
+function site() {
   const root = mkdtempSync(join(tmpdir(), "kunai-status-publication-"));
   roots.push(root);
   const repo = join(root, "repo");
-  const release = join(root, "release");
+  const remote = join(root, "remote.git");
   const bin = join(root, "bin");
   mkdirSync(join(repo, "apps/docs/lib"), { recursive: true });
   mkdirSync(bin);
-  writeFileSync(join(repo, "apps/docs/lib/generated-provider-status.json"), observed);
-  writeFileSync(join(bin, "gh"), FAKE_GH);
-  chmodSync(join(bin, "gh"), 0o755);
-  if (published !== undefined) {
-    mkdirSync(release);
-    writeFileSync(join(release, "provider-status.json"), published);
-  }
+  // Nothing in a test may ask a real mirror to drop its copy.
+  writeFileSync(join(bin, "curl"), "#!/bin/sh\nexit 0\n");
+  chmodSync(join(bin, "curl"), 0o755);
   const env = {
     ...withoutGitEnv(),
     GIT_CONFIG_GLOBAL: "/dev/null",
     GITHUB_REPOSITORY: "owner/repo",
-    FAKE_RELEASE: release,
+    GH_TOKEN: "",
+    PUBLISH_REMOTE: remote,
     PATH: `${bin}:${process.env.PATH}`,
   };
-  Bun.spawnSync(["git", "init", "-q"], { cwd: repo, env });
-  const { exitCode } = Bun.spawnSync(["bash", PUBLISHER], { cwd: repo, env });
-  const asset = join(release, "provider-status.json");
+  const git = (...args: string[]) =>
+    Bun.spawnSync(["git", "-C", remote, ...args], { env }).stdout.toString();
+  Bun.spawnSync(["git", "init", "-q", "--bare", remote], { env });
+  Bun.spawnSync(["git", "init", "-q", repo], { env });
   return {
-    exitCode,
-    asset: existsSync(asset) ? readFileSync(asset, "utf8") : undefined,
-    calls: existsSync(`${release}.log`) ? readFileSync(`${release}.log`, "utf8") : "",
+    root,
+    published: (file: string) => git("show", `published:${file}`),
+    files: () => git("ls-tree", "-r", "--name-only", "published").trim().split("\n"),
+    commits: () => Number(git("rev-list", "--count", "published")),
+    status(observed: string) {
+      writeFileSync(join(repo, "apps/docs/lib/generated-provider-status.json"), observed);
+      return Bun.spawnSync(["bash", PUBLISHER], { cwd: repo, env }).exitCode;
+    },
+    put(file: string, text: string) {
+      const path = join(root, file);
+      writeFileSync(path, text);
+      return Bun.spawnSync(["bash", PACK_PUBLISHER, "Source update", path], { cwd: repo, env })
+        .exitCode;
+    },
   };
 }
 
 const OLDER = status("2026-10-02T00:00:00.000Z");
 const NEWER = status("2026-10-03T00:00:00.000Z");
 
-describe.skipIf(process.platform === "win32")("provider-status publication", () => {
-  test("creates the release the first time, then uploads", () => {
-    const result = publish(NEWER);
-    expect(result.exitCode).toBe(0);
-    expect(result.asset).toBe(NEWER);
-    expect(result.calls).toContain("release create");
+describe.skipIf(process.platform === "win32")("publishing for installed apps", () => {
+  test("makes the branch the first time and builds no website from it", () => {
+    const to = site();
+    expect(to.status(NEWER)).toBe(0);
+    expect(to.published("provider-status.json")).toBe(NEWER);
+    for (const config of ["vercel.json", "apps/docs/vercel.json"]) {
+      expect(JSON.parse(to.published(config))).toEqual({ git: { deploymentEnabled: false } });
+    }
   });
 
   test("replaces an older observation and never a newer one", () => {
-    expect(publish(NEWER, OLDER).asset).toBe(NEWER);
-    const stale = publish(OLDER, NEWER);
-    expect(stale.exitCode).toBe(0);
-    expect(stale.asset).toBe(NEWER);
+    const to = site();
+    to.status(OLDER);
+    expect(to.status(NEWER)).toBe(0);
+    expect(to.published("provider-status.json")).toBe(NEWER);
+    expect(to.status(OLDER)).toBe(0);
+    expect(to.published("provider-status.json")).toBe(NEWER);
+    expect(to.commits()).toBe(2);
   });
 
   test("repairs a damaged published file", () => {
-    expect(publish(NEWER, "{").asset).toBe(NEWER);
+    const to = site();
+    to.put("provider-status.json", "{");
+    expect(to.status(NEWER)).toBe(0);
+    expect(to.published("provider-status.json")).toBe(NEWER);
   });
 
-  test("refuses malformed or empty output before touching the release", () => {
+  test("refuses malformed or empty output before publishing anything", () => {
+    const to = site();
+    to.status(OLDER);
     for (const bad of ["{", status("yesterday"), status("2026-10-03T00:00:00.000Z", [])]) {
-      const result = publish(bad, OLDER);
-      expect(result.exitCode).not.toBe(0);
-      expect(result.asset).toBe(OLDER);
-      expect(result.calls).toBe("");
+      expect(to.status(bad)).not.toBe(0);
     }
+    expect(to.published("provider-status.json")).toBe(OLDER);
+    expect(to.commits()).toBe(1);
+  });
+
+  test("keeps the other files and the five newest source packs", () => {
+    const to = site();
+    to.status(NEWER);
+    for (const n of [1, 2, 3, 4, 5, 6]) to.put(`sources-20261200000${n}.js.gz`, `pack ${n}`);
+    expect(to.files().filter((file) => file.startsWith("sources-"))).toEqual(
+      [2, 3, 4, 5, 6].map((n) => `sources-20261200000${n}.js.gz`),
+    );
+    expect(to.published("provider-status.json")).toBe(NEWER);
+  });
+
+  test("says so when the remote cannot be reached", () => {
+    const to = site();
+    rmSync(join(to.root, "remote.git"), { recursive: true });
+    expect(to.status(NEWER)).not.toBe(0);
   });
 });

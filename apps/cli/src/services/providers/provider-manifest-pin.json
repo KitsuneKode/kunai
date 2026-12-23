@@ -1,5 +1,6 @@
 {
-  "url": "https://github.com/KitsuneKode/kunai/releases/download/provider-manifest/provider-manifest.json",
+  "url": "https://raw.githubusercontent.com/KitsuneKode/kunai/published/provider-manifest.json",
+  "backupUrl": "https://cdn.jsdelivr.net/gh/KitsuneKode/kunai@published/provider-manifest.json",
   "publicKeysById": {
     "kunai-manifest-202611": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAVcADfQG3VLB3xW8WG+nyUJGpG4uaiTXxqKC+uX3Mjf0=\n-----END PUBLIC KEY-----\n"
   }

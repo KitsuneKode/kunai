@@ -1,8 +1,8 @@
 name: Provider status sweep
 
 # Daily upstream health check: resolves a known-good title through every
-# source in the roster from the runner's network and publishes the result as an
-# asset of the `provider-status` release, which the docs site's status page reads.
+# source in the roster from the runner's network and publishes the result on the
+# `published` branch, which the website and the app read.
 #
 # Scheduled on purpose: upstream status is a property of the providers, not of
 # any PR, and the sweep needs real network time (up to ~4 min worst case).
@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write # replaces the status asset on its release
+  contents: write # pushes to the published branch
   issues: write # says so when this job breaks
 
 # One sweep at a time: a second run overlapping the first would race the

@@ -135,7 +135,7 @@ describe("provider hotfix manifest runtime", () => {
     expect(fetchCalls).toBe(0);
   });
 
-  test("follows a release download's redirect to its CDN, but only to safe HTTPS targets", async () => {
+  test("follows a redirect to another host, but only to safe HTTPS targets", async () => {
     const { publicPem, privatePem } = makeKeypair();
     const keys = { "key-2026": publicPem };
     const signed = signProviderManifest(makeManifest({ revision: 4 }), privatePem, "key-2026");
@@ -479,7 +479,7 @@ describe("provider hotfix manifest runtime", () => {
       },
     });
     expect(asked).toEqual([
-      "https://github.com/KitsuneKode/kunai/releases/download/provider-manifest/provider-manifest.json",
+      "https://raw.githubusercontent.com/KitsuneKode/kunai/published/provider-manifest.json",
     ]);
     expect(absent).not.toBe("updated");
     expect(getActiveProviderHotfixManifest(NOW_MS)).toBeNull();
