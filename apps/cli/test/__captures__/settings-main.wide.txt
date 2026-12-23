@@ -13,13 +13,13 @@
    Theme · Sumi Sakura
    Plain / screen-reader mode · ○ off
    Mascot & tips · ● on
-   Shortcut tips · ● on
+   Sounds · ● on
+   Desktop notifications · ○ off
+   Tips · ● on
    Reset tips
 
  LANGUAGE & SUBTITLES ───────────────────────────────────────────────────────────────────────────
  The audio, subtitles and quality to pick when there is a choice
    Anime audio · Original
    Anime subtitles · English
-   Anime quality · Best available
-   Series audio · Original
   ▼ ...

@@ -92,7 +92,7 @@ describe("loading shell runtime policy", () => {
         },
       }),
     ).toEqual({
-      message: "Slow source",
+      message: "This source is slow",
       tone: "warning",
       footerTask: "Starting playback  ·  ⇧F next source · q / Esc cancel",
     });
@@ -119,7 +119,7 @@ describe("loading shell runtime policy", () => {
         fallbackAvailable: true,
       }),
     ).toEqual({
-      message: "Slow source. Still trying.",
+      message: "This source is slow. Still trying.",
       tone: "warning",
       footerTask: "Slow source  ·  o source · ⇧F next source · Esc cancel · d diagnostics",
     });

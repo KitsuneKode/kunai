@@ -35,6 +35,7 @@ import type { AutoAdvanceGuards } from "@/app/playback/policies/auto-advance-pol
 import { runVisibleAdvanceCountdown } from "@/app/post-play/autoplay-advance-countdown";
 import { PostPlaybackRecommendationRail } from "@/app/post-play/post-playback-recommendations";
 import type { MediaItemIdentity } from "@/domain/media/media-item-identity";
+import { isQueuedEpisode } from "@/domain/playback/resolve-next-up";
 import { formatQueueEntryLabel } from "@/domain/queue/queue-entry-label";
 import type { PlaybackResult } from "@/domain/types";
 
@@ -117,6 +118,7 @@ export async function advanceToNextEpisode(
       seriesDone: !episodeAvailability.nextEpisode,
       autoplayRecommendations: container.config.autoplayRecommendations,
       isAnime: stateManager.getState().mode === "anime",
+      fromQueue: isQueuedEpisode(title.queuePlaybackIntent, currentEpisode),
       anilistTitleId: title.id,
       catalogScheduleService: container.catalogScheduleService,
     });
@@ -312,6 +314,7 @@ export async function openPostPlayAndRunUpNext(
     seriesHasNextEpisode: Boolean(episodeAvailability.nextEpisode),
     autoplayRecommendations: container.config.autoplayRecommendations,
     topRecommendation,
+    fromQueue: isQueuedEpisode(title.queuePlaybackIntent, currentEpisode),
   });
   if (playlistAutoNext?.kind === "queue") {
     const nextPlaylistItem = playlistAutoNext.entry;
@@ -321,7 +324,6 @@ export async function openPostPlayAndRunUpNext(
       const nextPlaylistLabel = formatQueueEntryLabel(nextPlaylistItem) ?? nextPlaylistItem.title;
       const playlistCountdown = await runVisibleAdvanceCountdown(stateManager, {
         next: { kind: "queue", label: nextPlaylistLabel },
-        seconds: 3,
         signal: context.signal,
         onTick: (remaining) => {
           updatePlaybackFeedback(context, {
@@ -368,7 +370,6 @@ export async function openPostPlayAndRunUpNext(
     const topRecAdvance = playlistAutoNext.item;
     const recCountdown = await runVisibleAdvanceCountdown(stateManager, {
       next: { kind: "recommendation", label: topRecAdvance.title },
-      seconds: 5,
       signal: context.signal,
       onTick: (remaining) => {
         updatePlaybackFeedback(context, {

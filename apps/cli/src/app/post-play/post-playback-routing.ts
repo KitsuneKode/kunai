@@ -50,14 +50,7 @@ export function resolvePostPlaybackExitOutcome(
   if (routedAction === "back-to-results") {
     return { status: "success", value: "back_to_results" };
   }
-  // The seeded calendars were listed in the post-play palette and fell
-  // through here as "Unhandled post-play shell action".
-  if (
-    routedAction === "calendar" ||
-    routedAction === "anime-calendar" ||
-    routedAction === "series-calendar" ||
-    routedAction === "random"
-  ) {
+  if (routedAction === "random") {
     return { status: "success", value: { type: "browse_route", route: routedAction } };
   }
   return null;

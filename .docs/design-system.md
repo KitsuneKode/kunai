@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-22T00:00:00Z"
+lastReviewed: "2026-12-23"
 ---
 
 # Kunai — Terminal Design System (Sakura)
@@ -95,11 +95,10 @@ Keep these composable; screen-specific policy lives in the caller.
 
 ### Shared shell components (Sakura rollout)
 
-- **`ClaudeTabRow`** (`apps/cli/src/app-shell/primitives/ClaudeTabRow.tsx`) — tier-1 tabs with `accentFill` active pill; used on History, Calendar type filters, and Stats. Prefer over ad-hoc tab text.
-- **`MediaListShell`** — list + `PreviewRail` two-pane layout; collapses rail on narrow terminals. Calendar, History, Discover, and Library queue rows should compose through it. The rail threshold is 120 terminal columns; below that the list owns the width.
+- **`ClaudeTabRow`** (`apps/cli/src/app-shell/primitives/ClaudeTabRow.tsx`) — tier-1 tabs with `accentFill` active pill; used on Stats. Prefer over ad-hoc tab text.
+- **`StageList`** (`apps/cli/src/app-shell/lists/stage-list.tsx`) — the one list for everything that is yours: calendar, history, Up Next, playlists, saved, downloads, notifications. Two-line rows, artwork behind, the title in focus and its actions beside the list where there is room, below it where there is not. A new list of titles is a `rowOf`, an `actionsOf` and an empty state, never a new layout.
 - **`ShellFooter` / `ContextStrip`** (`apps/cli/src/app-shell/shell-primitives.tsx`) — shared state and footer grammar. Footer callers pass only live actions; selection-dependent actions go through `emptySafeFooterActions` so empty queue, history, inbox, and tracks surfaces keep navigation/recovery keys but never advertise dead row actions.
-- **`ListRow` / `SectionGroup` / `ResumeCard`** — History makeover list rhythm (title · ep · status · recency) with resume card under selection.
-- **Calendar (locked)** — visual authority: [`.reference/design/cli/kunai-sakura-calendar-locked.html`](../.reference/design/cli/kunai-sakura-calendar-locked.html). Shipped shape: `ClaudeTabRow` type tabs + horizontal day strip + unified schedule rows (`calendar-ui.tsx`). Calendar is always scoped to one selected date (today or the first available date); it is not an all-days or week view.
+- **Calendar** — a `StageList` that opens on All: your titles out today first, then the rest of today, then the days after. What is not out yet says when in plain words.
 - **Discover** — hybrid list + preview rail per [`.reference/design/cli/surfaces/recommendations-viewer.md`](../.reference/design/cli/surfaces/recommendations-viewer.md); section header + **emphasized reason line** (`discover-reason.ts`) in the list, reason echoed in the rail note.
 - **Return loop copy** — shared strings in `return-loop-copy.ts` for browse idle “Unwatched releases”, calendar empty tail, history new-episodes section “Ready for you now”, and post-play caught-up calendar action.
 
@@ -129,11 +128,11 @@ would miss wrapped dividers in the real app. Inside a root overlay
 difference. Narrow list surfaces stay full-width and actionable and drop their companion rail
 first; a wide surface adds one constrained rail driven by the settled selection, never by the raw
 cursor. Truncated cells always keep a one-column gutter before the next column.
-The title view replaces the results list instead of covering it, and drops cast, sources and artwork before the title or synopsis on short terminals. Tracks uses the same recovery grammar: current values stay readable, failed alternatives carry a concise reason, and narrow terminals collapse the section pane into a tab strip instead of overwriting rows.
+The title view replaces the results list instead of covering it, and drops cast, sources and artwork before the title or synopsis on short terminals. Tracks uses the same recovery grammar: one list under a row of tabs at every size, the playing choice is marked, and a failed choice carries a short reason.
 
 ### Failure motion
 
-The playback failure panel (`ErrorShell` in `apps/cli/src/app-shell/root-status-shells.tsx`) uses static row content in [`apps/cli/src/app-shell/playback-error-rows.ts`](../apps/cli/src/app-shell/playback-error-rows.ts) at an explicit terminal-derived width so recovery actions stay stable and never reflow across terminal sizes.
+The playback failure panel (`ErrorShell` in `apps/cli/src/app-shell/root-status-shells.tsx`) draws what `apps/cli/src/app-shell/playback-failure-view.ts` decides: one plain headline, one line, the command that fixes it when there is one, and the best next step selected. What Kunai tried stays behind `d`. Nothing on it moves.
 
 ## Portability (degradation order)
 

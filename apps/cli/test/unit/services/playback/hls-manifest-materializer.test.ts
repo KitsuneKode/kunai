@@ -190,6 +190,106 @@ describe("hls manifest materializer", () => {
     }
   });
 
+  describe("a master with several qualities", () => {
+    const master = [
+      "#EXTM3U",
+      "#EXT-X-STREAM-INF:BANDWIDTH=900000,RESOLUTION=1280x720",
+      "720.m3u8",
+      "#EXT-X-STREAM-INF:BANDWIDTH=4000000,RESOLUTION=1920x1080",
+      "1080.m3u8",
+    ].join("\n");
+    const materialize = async (best: () => Response, stream: Partial<StreamInfo> = {}) => {
+      const originalFetch = globalThis.fetch;
+      // SAFETY: deliberately partial test stub — the test only exercises the members it defines.
+      // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- fetch's branded preconnect member forces the unknown hop
+      globalThis.fetch = (async (input: string | URL | Request) =>
+        String(input).endsWith("/1080.m3u8")
+          ? best()
+          : new Response(master)) as unknown as typeof fetch;
+      try {
+        const result = await materializeHlsManifestForPlayback({
+          ...createHlsStream(),
+          url: "https://cdn.example/ep1/master.m3u8",
+          ...stream,
+        });
+        if (result) cleanup.push(result.cleanup);
+        return result && (await readFile(result.stream.url, "utf8"));
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    };
+
+    test("plays from a list with only the best one", async () => {
+      const playlist = await materialize(() => new Response("#EXTM3U\n#EXT-X-ENDLIST"));
+      expect(playlist).toContain("https://cdn.example/ep1/1080.m3u8");
+      expect(playlist).not.toContain("720");
+    });
+
+    test.each([
+      ["dead", () => new Response("gone", { status: 404 })],
+      ["live", () => new Response("#EXTM3U\n#EXTINF:3,\n1.ts")],
+      [
+        "unreachable",
+        () => {
+          throw new Error("connection reset");
+        },
+      ],
+    ])("keeps every quality when the best one is %s", async (_state, best) => {
+      expect(await materialize(best)).toContain("https://cdn.example/ep1/720.m3u8");
+    });
+
+    test("trusts a source that says an address without .m3u8 is a playlist", async () => {
+      const url = "https://cdn.example/ep1/play?id=7";
+      const best = () => new Response("#EXTM3U\n#EXT-X-ENDLIST");
+      expect(await materialize(best, { url })).toBeNull();
+      const providerResolveResult: StreamInfo["providerResolveResult"] = {
+        status: "resolved",
+        providerId: "movy",
+        streams: [
+          {
+            id: "best",
+            providerId: "movy",
+            url,
+            protocol: "hls",
+            confidence: 1,
+            cachePolicy: { ttlClass: "stream-manifest", scope: "memory", keyParts: [] },
+          },
+        ],
+        subtitles: [],
+        failures: [],
+        trace: {
+          id: "trace-1",
+          startedAt: "2026-04-29T00:00:00.000Z",
+          title: { id: "tmdb:1", kind: "movie", title: "Example" },
+          cacheHit: false,
+          steps: [],
+          failures: [],
+        },
+      };
+      expect(await materialize(best, { url, providerResolveResult })).toContain("1080.m3u8");
+    });
+  });
+
+  test("hands over a finished list, but leaves one that still grows to mpv", async () => {
+    const originalFetch = globalThis.fetch;
+    let body = "#EXTM3U\n#EXTINF:3,\n1.ts\n#EXT-X-ENDLIST";
+    // SAFETY: deliberately partial test stub — the test only exercises the members it defines.
+    // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- fetch's branded preconnect member forces the unknown hop
+    globalThis.fetch = (async () => new Response(body)) as unknown as typeof fetch;
+    const stream = { ...createHlsStream(), url: "https://cdn.example/ep1/index.m3u8" };
+    try {
+      const finished = await materializeHlsManifestForPlayback(stream);
+      cleanup.push(finished!.cleanup);
+      expect(await readFile(finished!.stream.url, "utf8")).toContain(
+        "https://cdn.example/ep1/1.ts",
+      );
+      body = "#EXTM3U\n#EXTINF:3,\n1.ts";
+      expect(await materializeHlsManifestForPlayback(stream)).toBeNull();
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
   test("refuses a manifest body past the size cap", async () => {
     const oversized = new ReadableStream<Uint8Array>({
       start(controller) {

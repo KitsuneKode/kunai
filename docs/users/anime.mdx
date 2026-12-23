@@ -1,0 +1,55 @@
+---
+title: Watch anime in your terminal
+searchTitle: "How to watch anime in your terminal, sub or dub"
+description: "How to watch anime from the terminal with Kunai: search, choose sub or dub, skip openings, follow new episodes, and what to do when a search finds nothing."
+---
+
+Kunai searches for an anime, finds a stream on a third-party site, checks it, and opens it in mpv or VLC.
+
+```sh
+kunai -a -S "Frieren"
+```
+
+Not installed yet? Follow the steps for [Windows](/docs/users/windows), [macOS](/docs/users/macos) or [Linux](/docs/users/linux).
+
+## Find it
+
+Anime has its own search. Start with `kunai -a`, or press `Tab` in Kunai until you reach Anime. If you search for an anime under series and films, you may get a different version of it, or nothing.
+
+Each season is often its own title, because that is how the sites list them. If season 2 is not inside a show, search for it by name.
+
+## Sub or dub
+
+```sh
+kunai -a --dub -S "Frieren"      # this time only
+```
+
+To keep a choice, set the anime language in `/settings`. If an episode has no dub, Kunai plays the subbed version and says so.
+
+While you watch, `o` lists the sources, audio and subtitles this episode has. On some sites the subtitles are part of the picture and cannot be turned off. Another source may have separate ones: press `Shift+F`.
+
+## Skip openings
+
+Kunai skips openings and endings when [AniSkip](https://aniskip.com) has their times. Not every episode does. Turn it off, or add recaps, in `/settings`.
+
+## Keep up with a show
+
+| To                           | Use                                              |
+| ---------------------------- | ------------------------------------------------ |
+| See what comes out this week | `kunai --calendar`                               |
+| Carry on where you stopped   | `kunai --continue`                               |
+| Play the next episode        | `n`, or let it play                              |
+| Update your AniList          | `/sync`. Experimental, and off until you connect |
+| Take episodes with you       | `/download`                                      |
+
+## When a search finds nothing
+
+1. Check that you are on Anime, not Series and films.
+2. Try the Japanese title, or fewer words.
+3. Run `kunai doctor`. If it says `curl=missing` or `curl=plain`, some anime sites may refuse your network. [Here is the fix](/docs/users/platforms#anime-searches-that-find-nothing).
+
+## Good to know
+
+Kunai does not host video. What is available, and in which quality, depends on the sites. Watch officially where you can: it pays the people who made the show.
+
+If you only want anime and like small scripts, look at ani-cli too. [Here is how they compare](/docs/users/kunai-and-ani-cli).

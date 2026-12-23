@@ -12,7 +12,7 @@ import {
   type QueuePlaybackFailureContext,
   type QueuePlaybackIntent,
 } from "./queue-playback-intent";
-import { planMediaQueuePlacement } from "./QueuePlanner";
+import { INTERRUPTING_QUEUE_PRIORITY, planMediaQueuePlacement } from "./QueuePlanner";
 
 export type { QueueEntry, QueueEntryInput };
 export type { QueuePlaybackFailureContext, QueuePlaybackIntent };
@@ -86,7 +86,7 @@ export class QueueService {
   getStatus(): QueueStatus {
     const unplayedCount = this.repo.countUnplayed(this.sessionId);
     const nextItem = this.repo.peekNext(this.sessionId);
-    const lastActivityAt = this.repo.getLastActivity();
+    const lastActivityAt = this.repo.getLastActivity(this.sessionId);
     const isStale =
       lastActivityAt !== undefined &&
       Date.now() - new Date(lastActivityAt).getTime() > STALE_THRESHOLD_MS;
@@ -106,86 +106,49 @@ export class QueueService {
     this.repo.remove(id);
   }
 
-  /**
-   * Reorder an unplayed item one slot earlier (-1) or later (+1) in the Up Next
-   * queue. Played items keep their leading slots; only the unplayed tail is
-   * reordered. Returns true if the queue actually changed.
-   */
-  private moveUnplayed(id: string, direction: -1 | 1): boolean {
-    const all = this.repo.getAll(this.sessionId);
-    const played = all.filter((entry) => entry.playedAt !== undefined);
-    const unplayed = all.filter((entry) => entry.playedAt === undefined);
-    const index = unplayed.findIndex((entry) => entry.id === id);
-    const target = index + direction;
-    if (index < 0 || target < 0 || target >= unplayed.length) return false;
-    const moved = unplayed[index];
-    const displaced = unplayed[target];
-    if (!moved || !displaced) return false;
-    unplayed[index] = displaced;
-    unplayed[target] = moved;
-    this.repo.setQueuePositions([...played, ...unplayed].map((entry) => entry.id));
-    return true;
-  }
-
-  moveUp(id: string): boolean {
-    return this.moveUnplayed(id, -1);
-  }
-
-  moveDown(id: string): boolean {
-    return this.moveUnplayed(id, 1);
-  }
-
-  /** Reorder any queue item one slot earlier in the full persisted list. */
-  moveUpInQueue(id: string): boolean {
-    return this.moveInFullList(id, -1);
-  }
-
-  /** Reorder any queue item one slot later in the full persisted list. */
-  moveDownInQueue(id: string): boolean {
-    return this.moveInFullList(id, 1);
-  }
-
-  private moveInFullList(id: string, direction: -1 | 1): boolean {
-    const all = this.repo.getAll(this.sessionId);
-    const index = all.findIndex((entry) => entry.id === id);
-    const target = index + direction;
-    if (index < 0 || target < 0 || target >= all.length) return false;
-    const moved = all[index];
-    const displaced = all[target];
-    if (!moved || !displaced) return false;
-    all[index] = displaced;
-    all[target] = moved;
-    this.repo.setQueuePositions(all.map((entry) => entry.id));
-    return true;
-  }
-
-  /**
-   * Jump an unplayed item to the front ("play next") or back of the Up Next
-   * queue. Played items keep their leading slots; only the unplayed tail moves.
-   * Returns true if the queue actually changed.
-   */
-  private moveUnplayedToEnd(id: string, end: "top" | "bottom"): boolean {
-    const all = this.repo.getAll(this.sessionId);
-    const played = all.filter((entry) => entry.playedAt !== undefined);
-    const unplayed = all.filter((entry) => entry.playedAt === undefined);
-    const index = unplayed.findIndex((entry) => entry.id === id);
-    if (index < 0) return false;
-    const target = end === "top" ? 0 : unplayed.length - 1;
-    if (index === target) return false;
-    const [moved] = unplayed.splice(index, 1);
-    if (!moved) return false;
-    if (end === "top") unplayed.unshift(moved);
-    else unplayed.push(moved);
-    this.repo.setQueuePositions([...played, ...unplayed].map((entry) => entry.id));
-    return true;
-  }
-
+  /** Make this the next one, in front even of rows added with "play next". */
   moveToTop(id: string): boolean {
-    return this.moveUnplayedToEnd(id, "top");
+    const waiting = this.getUnplayed();
+    const row = waiting.find((entry) => entry.id === id);
+    if (!row) return false;
+    const others = waiting.filter((entry) => entry.id !== id);
+    const ahead = others.filter((entry) => entry.priority >= INTERRUPTING_QUEUE_PRIORITY).length;
+    return this.arrange([id, ...others.map((entry) => entry.id)], ahead > 0 ? ahead + 1 : 0);
   }
 
-  moveToBottom(id: string): boolean {
-    return this.moveUnplayedToEnd(id, "bottom");
+  /**
+   * Put everything still waiting into exactly this order. The first `ahead`
+   * rows play before the series on screen; the rest wait for it to finish.
+   * Ids this queue does not hold are ignored, and rows the caller did not name
+   * (added meanwhile) stay in front or behind, whichever they were added as.
+   */
+  arrange(orderedIds: readonly string[], ahead: number): boolean {
+    const waiting = this.getUnplayed();
+    const byId = new Map(waiting.map((entry) => [entry.id, entry]));
+    const named = orderedIds.flatMap((id) => byId.get(id) ?? []);
+    const namedIds = new Set(named.map((entry) => entry.id));
+    const unnamed = waiting
+      .filter((entry) => !namedIds.has(entry.id))
+      .map((entry) => ({ id: entry.id, priority: entry.priority }));
+    const next = [
+      ...unnamed.filter((row) => row.priority >= INTERRUPTING_QUEUE_PRIORITY),
+      ...named.map((entry, index) => ({
+        id: entry.id,
+        priority:
+          index < ahead
+            ? Math.max(entry.priority, INTERRUPTING_QUEUE_PRIORITY)
+            : entry.priority >= INTERRUPTING_QUEUE_PRIORITY
+              ? 0
+              : entry.priority,
+      })),
+      ...unnamed.filter((row) => row.priority < INTERRUPTING_QUEUE_PRIORITY),
+    ];
+    const unchanged = next.every(
+      (row, index) => waiting[index]?.id === row.id && waiting[index]?.priority === row.priority,
+    );
+    if (unchanged) return false;
+    this.repo.arrange(next);
+    return true;
   }
 
   getAll(): QueueEntry[] {

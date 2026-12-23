@@ -6,34 +6,32 @@ import {
   buildBrowseIdleContext,
   type ContinueWatchingSelection,
 } from "@/app-shell/browse-idle-context";
-import type { CalendarTypeTab } from "@/app-shell/calendar-ui.model";
 import { routeSearchShellAction } from "@/app-shell/command-router";
 import { resolveCommands } from "@/app-shell/commands";
-import { notePaletteCommand } from "@/app-shell/contextual-tips";
+import { tipHandlers } from "@/app-shell/contextual-tips";
 import { noteForExternalOpenFailure } from "@/app-shell/external-open-fallback";
-import type { CalendarRouteRequest } from "@/app-shell/hooks/use-calendar-route";
 import { openBrowseShell } from "@/app-shell/ink-shell";
-import { pickPaletteTitle } from "@/app-shell/palette-title-launch";
+import {
+  launchPaletteTitle,
+  pickPaletteTitle,
+  takePaletteTitleLaunch,
+} from "@/app-shell/palette-title-launch";
 import { chooseFromListShell } from "@/app-shell/pickers";
 import { getRootContentSession, waitForRootContentSlot } from "@/app-shell/root-content-state";
-import type { BrowseIdleContext, ShellAction } from "@/app-shell/types";
+import type { BrowseIdleContext } from "@/app-shell/types";
 import {
   applyHistorySelectionProvider,
   episodeFromHistorySelection,
   prepareReplayTitleForProvider,
   continueTitleFromHistorySelection,
 } from "@/app/bootstrap/launch-entry";
-import { loadDiscoverResults } from "@/app/discover/discover-results";
-import { describeTrendingSource, loadDiscoverySection } from "@/app/discover/discovery-lists";
 import { buildBrowseInitialResults } from "@/app/search/browse-initial-results";
+import { browseLists } from "@/app/search/browse-lists";
 import { browseLibraryFilterAvailability } from "@/app/search/browse-local-filter-facts";
-import {
-  chooseSearchResultTitle,
-  describeSearchResultAvailability,
-} from "@/app/search/browse-option-mappers";
+import { describeSearchResultAvailability } from "@/app/search/browse-option-mappers";
+import { browseRowMutations } from "@/app/search/browse-row-mutations";
+import { runBrowseSearch, type BrowseSearch } from "@/app/search/browse-search";
 import { createBrowseSearchAbort } from "@/app/search/browse-search-abort";
-import { launchCalendarContinue } from "@/app/search/calendar-continue-launch";
-import { isCalendarSearchResult, loadCalendarResults } from "@/app/search/calendar-results";
 import { detailsSheetContextFor } from "@/app/search/details-sheet-context";
 import { playTrailer } from "@/app/search/details-trailer";
 import { loadSearchRoute } from "@/app/search/load-search-route";
@@ -64,10 +62,7 @@ import { loadLocalSuggestionCorpus, toCatalogSuggestions } from "@/app/search/se
 import { spawnTrailerMpv } from "@/app/search/trailer-mpv";
 import type { Phase, PhaseResult, PhaseContext } from "@/app/session/Phase";
 import { kitsuneErrorFromUnknown } from "@/domain/kitsune-error-mapping";
-import {
-  mediaItemFromSearchResult,
-  titleInfoFromQueueEntry,
-} from "@/domain/media/media-item-adapters";
+import { titleInfoFromQueueEntry } from "@/domain/media/media-item-adapters";
 import { createSearchIntentEngine } from "@/domain/search/SearchIntentEngine";
 import { ensureSessionProviderMatchesLane } from "@/domain/session/session-display";
 import type { SessionStateManager } from "@/domain/session/SessionStateManager";
@@ -81,12 +76,7 @@ import { readLatestHistoryByTitle } from "@/services/continuation/history-progre
 import { recordCliStartupMilestone } from "@/services/diagnostics/cli-startup-milestone";
 import { buildSearchDiagnosticEvent } from "@/services/diagnostics/diagnostic-event-helpers";
 import { seedCaughtUpReleaseProgressFromCatalogCount } from "@/services/history-metadata/history-catalog-seed";
-import { createContainerMediaActionRouter } from "@/services/media-actions/create-container-media-action-router";
-import {
-  observeOnline,
-  recordNetworkFailure,
-  recordNetworkSuccess,
-} from "@/services/network/network-observation";
+import { observeOnline } from "@/services/network/network-observation";
 import { collectLocalTitleEntries } from "@/services/palette/collect-local-titles";
 import { addSearchQuery } from "@/services/persistence/search-history";
 import {
@@ -95,19 +85,7 @@ import {
 } from "@/services/release-reconciliation/enqueue-release-reconciliation";
 import { searchTitles, type SearchFilterEvidence } from "@/services/search/SearchRoutingService";
 import { suggestCatalogTitles } from "@/services/search/suggest-titles";
-import { describeMirrorTargets, resolveMirrorTargets } from "@/services/sync/mirror-targets";
 import type { FollowedTitlePreference, HistoryProgress } from "@kunai/storage";
-
-/**
- * Entry points that open the calendar already filtered. Each loads the same
- * schedule route; the value only seeds which type tab the shell opens on, so a
- * surface never promises one thing and lands the user on another.
- */
-const SEEDED_CALENDAR_TYPE_TABS: Partial<Record<ShellAction, CalendarTypeTab>> = {
-  "anime-calendar": "Anime",
-  "series-calendar": "TV",
-  "tracked-calendar": "Tracked",
-};
 
 export type SearchPhaseInput = {
   initialQuery?: string;
@@ -295,36 +273,13 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
         browseQueryDraft.value = stateManager.getState().searchQuery;
       };
 
-      // Carries a one-shot calendar type tab from a pre-filtered entry point into
-      // the next BrowseShell open (which seeds the useCalendarState hook). Reset
-      // after each open so a plain /calendar afterwards is not stuck on a filter.
-      let pendingCalendarType: CalendarTypeTab | undefined;
       let startupPicks = false;
+      let searchOnOpen = false;
 
-      // The subtitle for the most recently loaded route (calendar/trending/surprise/
+      // The subtitle for the most recently loaded route (trending/surprise/
       // discover). Without this, an empty-query results view always showed the generic
-      // "N recommendation picks · loaded" even on the calendar. Cleared on manual search.
+      // "N recommendation picks · loaded" even on trending. Cleared on manual search.
       let routeSubtitle: string | undefined;
-
-      // The calendar route is MOUNTED, not awaited: the shell opens immediately
-      // with this request and loads the schedule underneath its own loader. The
-      // accepted key is the ONLY evidence that a routed calendar really loaded —
-      // close-time visit bookkeeping must never infer it from leftover rows.
-      let calendarRequestKey = 0;
-      let pendingCalendarRoute: CalendarRouteRequest | undefined;
-      let acceptedCalendarRequestKey: number | undefined;
-      const beginCalendarRoute = (typeTab?: CalendarTypeTab) => {
-        calendarRequestKey += 1;
-        pendingCalendarRoute = { kind: "calendar", requestKey: calendarRequestKey };
-        if (typeTab) pendingCalendarType = typeTab;
-        // Clear the ordinary query/results state for the route so the shell opens
-        // on calendar chrome instead of a stale result list.
-        stateManager.dispatch({ type: "SET_SEARCH_QUERY", query: "" });
-        stateManager.dispatch({ type: "SET_SEARCH_RESULTS", results: [] });
-        stateManager.dispatch({ type: "SET_SEARCH_STATE", state: "loading" });
-        routeSubtitle = undefined;
-        syncBrowseQueryDraft();
-      };
 
       // Filter evidence + parser warnings from the most recent bootstrap/`-S`
       // search, consumed once when the browse shell mounts so bootstrap results
@@ -366,6 +321,14 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
               resolve();
             });
           });
+          // A file picked there has no search screen to go through.
+          const picked = takePaletteTitleLaunch();
+          if (picked) {
+            return {
+              status: "success",
+              value: adoptHistoryEntry(container, { ...picked }),
+            };
+          }
           return { status: "cancelled" };
         }
         if (
@@ -386,11 +349,12 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
             continue;
           }
           if (isCalendarStartupRoute(pendingInitialRoute)) {
-            beginCalendarRoute(SEEDED_CALENDAR_TYPE_TABS[pendingInitialRoute]);
+            const action = pendingInitialRoute;
             pendingInitialRoute = undefined;
+            await routeSearchShellAction({ action, container });
             continue;
           }
-          // Startup picks are MOUNTED, not awaited, like the calendar: Browse
+          // Startup picks are MOUNTED, not awaited: Browse
           // opens with a live field and loads them underneath.
           if (pendingInitialRoute === "recommendation") startupPicks = true;
           else {
@@ -405,7 +369,7 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
         }
 
         if (shouldRunBootstrapSearch(currentState)) {
-          // A real text search supersedes any route subtitle (calendar/trending/etc).
+          // A real text search supersedes any route subtitle (trending and such).
           routeSubtitle = undefined;
           stateManager.dispatch({ type: "SET_SEARCH_STATE", state: "loading" });
 
@@ -413,19 +377,18 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
             currentMode: currentState.mode,
           });
           const searchMode = stateManager.getState().mode;
-          let search: Awaited<ReturnType<typeof searchTitles>>;
+          let search: BrowseSearch;
           const searchAbort = createBrowseSearchAbort(context.signal);
           try {
             search = await observeOnline(container, "search-error", () =>
-              this.dependencies.searchTitles(searchIntent.intent, {
+              runBrowseSearch({
+                container,
+                intent: searchIntent.intent,
+                typed: currentState.searchQuery,
                 mode: searchMode,
-                providerId: currentState.provider,
-                animeLanguageProfile: container.config.animeLanguageProfile,
-                youtubeLanguageProfile: container.config.youtubeLanguageProfile,
                 signal: searchAbort.signal,
-                searchRegistry,
-                providerRegistry,
-                enrichAnimeMetadata: true,
+                searchTitles: this.dependencies.searchTitles,
+                launch: (target) => launchPaletteTitle(container, target),
               }),
             );
           } catch (error) {
@@ -450,7 +413,7 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
           pendingSearchEvidence = search.evidence;
           pendingSearchWarnings = searchIntent.warnings;
           pendingSearchEmptyMessage =
-            search.results.length === 0 ? buildSearchEmptyMessage(search, searchMode) : undefined;
+            search.results.length === 0 ? buildSearchEmptyMessage(search) : undefined;
 
           logger.info("Bootstrap search complete", {
             query: searchIntent.intent.query,
@@ -523,7 +486,6 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
           query: currentState.searchQuery,
           resultCount: currentState.searchResults.length,
           initialRoute: pendingInitialRoute,
-          hasPendingCalendarRoute: pendingCalendarRoute !== undefined,
         });
         const allHistory = deferIdleContext ? {} : this.readLocalBrowseHistory(context);
         const browseContext =
@@ -565,12 +527,10 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
             }
           : undefined;
 
-        const initialCalendarTypeTab = pendingCalendarType;
-        pendingCalendarType = undefined;
-        const openedCalendarRoute = pendingCalendarRoute;
-        pendingCalendarRoute = undefined;
         const openedStartupPicks = startupPicks;
         startupPicks = false;
+        const searchesOnOpen = searchOnOpen;
+        searchOnOpen = false;
         // Fresh, not the loop-top snapshot: a bootstrap search dispatched its
         // results after that snapshot was taken, so reading it here handed the
         // shell an empty list while the state already held the hits.
@@ -616,68 +576,10 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
           mode: syncedState.mode,
           provider: syncedState.provider,
           settings: container.config.getRaw(),
-          onPaletteCommand: (commandId) => notePaletteCommand(container, "browse", commandId),
-          initialCalendarTypeTab,
-          initialCalendarRoute: openedCalendarRoute,
+          ...tipHandlers(container, "browse"),
           startupPicks: openedStartupPicks,
+          searchOnOpen: searchesOnOpen,
           initialErrorMessage: initialSearchError,
-          onLoadCalendar: async (signal) => {
-            const bundle = await loadCalendarResults(container, signal, {
-              offline: !container.connectivity.isOnline(),
-            });
-            signal.throwIfAborted();
-            const results = [...bundle.results];
-            const display = await loadBrowseDisplayContext(container, results, { signal });
-            signal.throwIfAborted();
-            return {
-              options: results.map((result) => mapBrowseResultOption(container, display, result)),
-              subtitle: bundle.subtitle,
-              emptyMessage: bundle.emptyMessage,
-            };
-          },
-          // Every non-success end of a calendar load reaches the session here,
-          // so the header's "Searching…" cannot outlive the request.
-          onCalendarStatus: (status) => {
-            stateManager.dispatch({ type: "SET_SEARCH_STATE", state: status });
-          },
-          // The single acceptance commit point: the hook calls this only after
-          // mounted / current / not-aborted checks, so no superseded or cancelled
-          // schedule response can write global state, diagnostics, or the subtitle.
-          onCalendarAccepted: (request, response) => {
-            const results = response.options.map((option) => option.value);
-            stateManager.dispatch({ type: "SET_SEARCH_RESULTS", results });
-            stateManager.dispatch({ type: "SET_SEARCH_STATE", state: "ready" });
-            if (results.length > 0) {
-              stateManager.dispatch({ type: "SELECT_RESULT", index: 0 });
-            }
-            routeSubtitle = response.subtitle;
-            acceptedCalendarRequestKey = request.requestKey;
-            logger.info("Search route loaded", {
-              route: "calendar",
-              mode: stateManager.getState().mode,
-              count: results.length,
-            });
-            diagnosticsService.record(
-              buildSearchDiagnosticEvent({
-                operation: "search.route.loaded",
-                status: "succeeded",
-                severity: "healthy",
-                recommendedAction: "none",
-                message: "Search route loaded",
-                context: {
-                  route: "calendar",
-                  mode: stateManager.getState().mode,
-                  count: results.length,
-                },
-              }),
-            );
-            enqueueReleaseReconciliation(
-              container,
-              collectReleaseReconciliationRows(container),
-              "calendar",
-              context.signal,
-            );
-          },
           initialQuery: browseState.searchQuery,
           queryDraft: browseQueryDraft,
           initialResults: initialBrowse.options,
@@ -693,7 +595,7 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
           initialEmptyMessage,
           placeholder: syncedState.mode === "youtube" ? "Type a video or channel" : "Type a title",
           commands: resolveCommands(syncedState, SEARCH_BROWSE_COMMAND_IDS, {
-            excludeGroups: ["Experimental"],
+            hideExperimental: true,
           }),
           localTitles: () => collectLocalTitleEntries(container),
           onTitlePick: (entry) => pickPaletteTitle(container, entry),
@@ -751,70 +653,7 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
           onUndo: () => {
             container.sessionUndo?.undoLatest();
           },
-          onQueueSelected: async (result) => {
-            const router = createContainerMediaActionRouter(container);
-            await router.run({
-              actionId: "add-to-up-next",
-              item: mediaItemFromSearchResult(result),
-              source: "search",
-            });
-            stateManager.dispatch({
-              type: "SET_PLAYBACK_FEEDBACK",
-              note: `Added ${chooseSearchResultTitle(result, container.config.animeTitlePreference)} to Up Next.`,
-            });
-          },
-          onWatchlistSelected: async (result) => {
-            const router = createContainerMediaActionRouter(container);
-            await router.run({
-              actionId: "add-to-watchlist",
-              item: mediaItemFromSearchResult(result),
-              source: "search",
-            });
-            stateManager.dispatch({
-              type: "SET_PLAYBACK_FEEDBACK",
-              note: `Added ${chooseSearchResultTitle(result, container.config.animeTitlePreference)} to Watchlist.`,
-            });
-          },
-          isFavorite: (result) =>
-            container.listService.isInFavorites(mediaItemFromSearchResult(result).titleId),
-          onFavoriteSelected: async (result) => {
-            const router = createContainerMediaActionRouter(container);
-            const item = mediaItemFromSearchResult(result);
-            await router.run({ actionId: "toggle-favorite", item, source: "search" });
-            // Read the state back rather than assuming which way it went: the
-            // list is the authority, and the message has to match what is now
-            // true or the next keypress reads as a no-op.
-            const added = container.listService.isInFavorites(item.titleId);
-            const title = chooseSearchResultTitle(result, container.config.animeTitlePreference);
-            // The mirror ran during `router.run`, so this resolve hits the warm
-            // crosswalk and reports the same targets the enqueue used. Saying
-            // "saved here only" is the whole point: a title no tracker can
-            // address used to look exactly like one that synced.
-            const targets = await resolveMirrorTargets(container, item);
-            const reach =
-              describeMirrorTargets(targets) ??
-              (container.syncService.getConnectedAdapters().length > 0
-                ? "saved here only, trackers don't list it"
-                : null);
-            const note = `${added ? "♥ Added" : "Removed"} ${title} ${added ? "to" : "from"} favorites`;
-            stateManager.dispatch({
-              type: "SET_PLAYBACK_FEEDBACK",
-              note: reach ? `${note} · ${reach}` : `${note}.`,
-            });
-            return reach ? `${note} · ${reach}` : `${note}.`;
-          },
-          onFollowSelected: async (result) => {
-            const router = createContainerMediaActionRouter(container);
-            await router.run({
-              actionId: "follow",
-              item: mediaItemFromSearchResult(result),
-              source: "search",
-            });
-            stateManager.dispatch({
-              type: "SET_PLAYBACK_FEEDBACK",
-              note: `Following ${chooseSearchResultTitle(result, container.config.animeTitlePreference)}.`,
-            });
-          },
+          ...browseRowMutations(container),
           onPlayTrailer: (url) => {
             void playTrailer(
               {
@@ -863,19 +702,18 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
               addSearchQuery(query, searchMode);
               return resolveOfflineSearchResponse({ container, query, stateManager });
             }
-            let search: Awaited<ReturnType<typeof searchTitles>>;
+            let search: BrowseSearch;
             const searchAbort = createBrowseSearchAbort(context.signal);
             try {
               search = await observeOnline(container, "search-error", () =>
-                this.dependencies.searchTitles(searchIntent.intent, {
+                runBrowseSearch({
+                  container,
+                  intent: searchIntent.intent,
+                  typed: query,
                   mode: searchMode,
-                  providerId: stateManager.getState().provider,
-                  animeLanguageProfile: container.config.animeLanguageProfile,
-                  youtubeLanguageProfile: container.config.youtubeLanguageProfile,
                   signal: searchAbort.signal,
-                  searchRegistry,
-                  providerRegistry,
-                  enrichAnimeMetadata: true,
+                  searchTitles: this.dependencies.searchTitles,
+                  launch: (target) => launchPaletteTitle(container, target),
                 }),
               );
             } catch (error) {
@@ -931,139 +769,26 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
             const freshBrowseContext = await loadBrowseDisplayContext(container, results);
             return {
               options: results.map((r) => mapBrowseResultOption(container, freshBrowseContext, r)),
-              subtitle: countLabel(results.length, "result"),
+              subtitle: results.length > 0 ? countLabel(results.length, "result") : "",
               upstreamFilterBadges: search.evidence.upstream,
               localFilterBadges: search.evidence.local,
               unsupportedFilterBadges: search.evidence.unsupported,
               warnings: searchIntent.warnings,
-              emptyMessage: buildSearchEmptyMessage(search, stateManager.getState().mode),
+              emptyMessage: buildSearchEmptyMessage(search),
+              correctedTo: search.correctedTo,
             };
           },
-          onLoadDiscovery: async () => {
-            stateManager.dispatch({ type: "SET_SEARCH_QUERY", query: "" });
-            stateManager.dispatch({ type: "SET_SEARCH_STATE", state: "loading" });
-            const mode = stateManager.getState().mode;
-            // Trending rejects when every source and the saved list failed,
-            // which records the failure. A saved list served during an outage
-            // is not evidence the network is up, so only a live answer records
-            // success. Browse still degrades to the empty-state copy below.
-            const section = await loadDiscoverySection(mode, context.signal).then(
-              (loaded) => {
-                if (loaded.staleSince === undefined)
-                  recordNetworkSuccess(container, "search-error");
-                return loaded;
-              },
-              (error: Error) => {
-                // A cancelled navigation is not an empty tray. Swallowing it here
-                // recorded a "succeeded / healthy" discovery event and pushed state
-                // into a phase the user had already left.
-                if (context.signal.aborted) throw error;
-                recordNetworkFailure(container, error, "search-error");
-                return { results: [], sourceId: "none" };
-              },
-            );
-            const results = [...section.results];
-
-            logger.info("Discovery list loaded", {
-              mode,
-              count: results.length,
-            });
-            diagnosticsService.record(
-              buildSearchDiagnosticEvent({
-                operation: "search.discovery.loaded",
-                status: "succeeded",
-                severity: "healthy",
-                recommendedAction: "none",
-                message: "Discovery list loaded",
-                context: {
-                  mode,
-                  count: results.length,
-                },
-              }),
-            );
-
-            stateManager.dispatch({ type: "SET_SEARCH_RESULTS", results });
-            const freshBrowseContext = await loadBrowseDisplayContext(container, results);
-            return {
-              options: results.map((r) => mapBrowseResultOption(container, freshBrowseContext, r)),
-              subtitle: `${results.length} trending · ${describeTrendingSource(section)}`,
-              emptyMessage: "Trending is unavailable right now. Search still works normally.",
-            };
-          },
-          onLoadRecommendations: async (isCurrent) => {
-            stateManager.dispatch({ type: "SET_SEARCH_QUERY", query: "" });
-            stateManager.dispatch({ type: "SET_SEARCH_STATE", state: "loading" });
-            const toBrowseResponse = async (
-              discover: Awaited<ReturnType<typeof loadDiscoverResults>>,
-            ) => {
-              const results = [...discover.results];
-              const freshBrowseContext = await loadBrowseDisplayContext(container, results);
-              if (isCurrent()) stateManager.dispatch({ type: "SET_SEARCH_RESULTS", results });
-              return {
-                options: results.map((r) =>
-                  mapBrowseResultOption(container, freshBrowseContext, r),
-                ),
-                subtitle: discover.subtitle,
-                emptyMessage: discover.emptyMessage,
-              };
-            };
-
-            // SWR: immediately return cached/in-memory discover list if present, then refresh in background.
-            const currentResults = stateManager.getState().searchResults;
-            const hasDiscoverLoaded = stateManager.getState().searchQuery.trim().length === 0;
-            const warmResponse =
-              hasDiscoverLoaded && currentResults.length > 0
-                ? {
-                    options: currentResults.map((r) =>
-                      mapBrowseResultOption(container, browseContext, r),
-                    ),
-                    subtitle: `${currentResults.length} recommendation picks · cached`,
-                    emptyMessage: "No recommendations available.",
-                  }
-                : {
-                    options: [],
-                    subtitle: "Refreshing recommendation picks…",
-                    emptyMessage: "Recommendations are loading in the background.",
-                  };
-
-            return {
-              ...warmResponse,
-              revalidate: (async () => {
-                const discover = await observeOnline(container, "search-error", () =>
-                  loadDiscoverResults(container, { refresh: true }),
-                );
-                return toBrowseResponse(discover);
-              })(),
-            };
-          },
+          ...browseLists({
+            container,
+            signal: context.signal,
+            toOption: (result, display) => mapBrowseResultOption(container, display, result),
+          }),
         });
         recordCliStartupMilestone(diagnosticsService, "browse-mounted");
         const outcome = await outcomePromise;
-        // An unmount aborts any calendar load still in flight and reports
-        // nothing, so a "loading" left behind belongs to no request.
+        // A "loading" left behind by a closed screen belongs to no request.
         if (stateManager.getState().searchState === "loading") {
           stateManager.dispatch({ type: "SET_SEARCH_STATE", state: "idle" });
-        }
-
-        // Leaving the calendar surface — stamp the visit so the next open marks
-        // only releases that aired since now as "new". Done at this close event
-        // (not a render effect) so the just-shown rows still used the prior value.
-        // Stamp the visit only when this open really showed a calendar: either the
-        // routed request was accepted, or a non-routed remount re-showed rows that
-        // an earlier accepted route already committed. Leftover rows behind a
-        // failed/aborted route are NOT evidence of a visit.
-        const firstShownResult = currentState.searchResults[0];
-        const calendarWasShown =
-          openedCalendarRoute !== undefined
-            ? acceptedCalendarRequestKey === openedCalendarRoute.requestKey
-            : Boolean(firstShownResult && isCalendarSearchResult(firstShownResult));
-        if (calendarWasShown) {
-          try {
-            await container.config.update({ lastCalendarVisitAt: Date.now() });
-            await container.config.save();
-          } catch {
-            // best-effort; a failed visit stamp only over-reports "new" next open
-          }
         }
 
         if (outcome.type === "cancelled") {
@@ -1073,17 +798,8 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
           // launder it into a real Esc. Park until the slot frees, then
           // remount rather than reporting a cancel the user never made.
           if (outcome.displaced) {
-            // The evicted mount consumed the one-shot inputs. A calendar route
-            // that never reached onCalendarAccepted committed nothing — hand
-            // the request back so the remount still opens it; the pending
-            // search evidence belongs to this mount and goes back with it.
-            if (
-              openedCalendarRoute !== undefined &&
-              acceptedCalendarRequestKey !== openedCalendarRoute.requestKey
-            ) {
-              pendingCalendarRoute = openedCalendarRoute;
-              pendingCalendarType = initialCalendarTypeTab;
-            }
+            // The evicted mount consumed the one-shot inputs, so the pending
+            // search evidence goes back for the remount.
             pendingSearchEvidence = consumedSearchEvidence;
             pendingSearchWarnings = initialWarnings;
             pendingSearchEmptyMessage = initialEmptyMessage;
@@ -1109,9 +825,6 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
             const chip = await chooseSearchFilterChip(stateManager.getState().searchQuery, {
               sessionMode: stateManager.getState().mode,
               downloadsEnabled: container.config.downloadsEnabled,
-              calendarReleaseContext: stateManager
-                .getState()
-                .searchResults.some(isCalendarSearchResult),
             });
             if (chip) {
               const nextQuery = appendSearchFilterChip(stateManager.getState().searchQuery, chip);
@@ -1289,11 +1002,6 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
             continue;
           }
 
-          if (outcome.action === "calendar") {
-            beginCalendarRoute();
-            continue;
-          }
-
           if (
             outcome.action === "trending" ||
             outcome.action === "random" ||
@@ -1304,15 +1012,6 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
             pendingSearchEmptyMessage = loaded.emptyMessage;
             initialSearchError = loaded.errorMessage;
             syncBrowseQueryDraft();
-            continue;
-          }
-
-          // These all load the same schedule route but seed the next BrowseShell
-          // open with a matching type tab, so it opens pre-filtered to whatever
-          // the entry point promised.
-          const seededCalendarTab = SEEDED_CALENDAR_TYPE_TABS[outcome.action];
-          if (seededCalendarTab) {
-            beginCalendarRoute(seededCalendarTab);
             continue;
           }
 
@@ -1328,6 +1027,12 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
             return { status: "success", value: adoptHistoryEntry(container, routedAction) };
           }
           if (routedAction === "mode-switch" || routedAction === "handled") {
+            const { mode } = stateManager.getState();
+            if (outcome.carry && mode !== browseQueryDraft.mode) {
+              browseQueryDraft.value = outcome.carry.query;
+              browseQueryDraft.mode = mode;
+              searchOnOpen = outcome.carry.run;
+            }
             continue;
           }
 
@@ -1336,14 +1041,6 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
         }
 
         const originalSelected = outcome.value;
-        if (
-          isCalendarSearchResult(originalSelected) &&
-          originalSelected.calendar?.continuation?.playable
-        ) {
-          const launch = await launchCalendarContinue(container, originalSelected);
-          // Already selected, title then episode, by the launcher.
-          if (launch) return { status: "success", value: launch.title };
-        }
         const deferAnimeProviderMapping =
           !!input && "deferAnimeProviderMapping" in input && input.deferAnimeProviderMapping;
         const selectionMode = applySearchSelectionSessionRouting(container, originalSelected);
@@ -1398,12 +1095,10 @@ async function chooseSearchFilterChip(
   context: {
     readonly sessionMode: ShellMode;
     readonly downloadsEnabled: boolean;
-    readonly calendarReleaseContext?: boolean;
   },
 ): Promise<string | null> {
   const library = browseLibraryFilterAvailability({
     downloadsEnabled: context.downloadsEnabled,
-    calendarReleaseContext: context.calendarReleaseContext,
   });
   const options = buildSearchFilterChipOptions({ sessionMode: context.sessionMode, library });
 

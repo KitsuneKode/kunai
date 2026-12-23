@@ -204,6 +204,7 @@ export async function chooseEpisodeFromOptions(
     const picked = await openSessionPicker(container.stateManager, {
       type: "episode_picker",
       season,
+      canSwitchSeason: true,
       initialIndex: nearestOptionIndex(
         episodes.map((episode) => episode.number),
         currentEpisode,

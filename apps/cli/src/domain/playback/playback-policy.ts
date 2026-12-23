@@ -390,14 +390,12 @@ function describeSeriesNextUnavailableReason(
   if (!isAnime) {
     const upcoming = availability.upcomingNext;
     if (upcoming) {
-      const tag = seasonEpisodeTag(upcoming.season, upcoming.episode);
-      const titleSuffix = upcoming.name ? ` "${upcoming.name}"` : "";
       if (upcoming.airDate) {
-        return `Caught up through released episodes. ${tag}${titleSuffix} is not out yet (${formatCatalogAirDateLabel(upcoming.airDate)}).`;
+        return `You're caught up. The next one is out ${formatCatalogAirDateLabel(upcoming.airDate)}.`;
       }
-      return `Caught up through released episodes. ${tag}${titleSuffix} is listed but has no air date in metadata.`;
+      return "You're caught up. The next one has no date yet.";
     }
-    return "Already at the latest released episode.";
+    return "This is the latest episode.";
   }
   if (availability.animeNextReleaseUnknown) {
     return "The next episode isn't listed yet. Check again later.";
@@ -416,9 +414,9 @@ export function toEpisodeNavigationState(
       hasNext: false,
       hasNextSeason: false,
       hasUpcomingNext: false,
-      previousUnavailableReason: "Previous episode is only available for episodic playback.",
-      nextUnavailableReason: "Next episode is only available for episodic playback.",
-      nextSeasonUnavailableReason: "Season jump is only available for episodic playback.",
+      previousUnavailableReason: "A film has no episodes.",
+      nextUnavailableReason: "A film has no episodes.",
+      nextSeasonUnavailableReason: "A film has no seasons.",
     };
   }
 
@@ -440,15 +438,13 @@ export function toEpisodeNavigationState(
       ? seasonEpisodeTag(availability.upcomingNext.season, availability.upcomingNext.episode)
       : undefined,
     previousUnavailableReason:
-      availability.previousEpisode === null ? "Already at the first released episode." : undefined,
+      availability.previousEpisode === null ? "This is the first episode." : undefined,
     nextUnavailableReason:
       availability.nextEpisode === null
         ? describeSeriesNextUnavailableReason(availability, options?.isAnime)
         : undefined,
     nextSeasonUnavailableReason:
-      availability.nextSeasonEpisode === null
-        ? "No later released season is available."
-        : undefined,
+      availability.nextSeasonEpisode === null ? "No later season is out yet." : undefined,
   };
 }
 

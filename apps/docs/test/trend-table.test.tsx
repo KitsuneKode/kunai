@@ -203,7 +203,7 @@ describe("staleness badge", () => {
     const html = renderToStaticMarkup(
       <UsagePanel nowMs={NOW_MS} metrics={{ ...metrics, updatedAt: old }} series={series} />,
     );
-    expect(html).toContain("data may be stale");
+    expect(html).toContain("These numbers may be old");
   });
 
   test("a fresh snapshot renders no stale marker", () => {
@@ -211,6 +211,6 @@ describe("staleness badge", () => {
     const html = renderToStaticMarkup(
       <UsagePanel nowMs={NOW_MS} metrics={{ ...metrics, updatedAt: fresh }} series={series} />,
     );
-    expect(html).not.toContain("data may be stale");
+    expect(html).not.toContain("These numbers may be old");
   });
 });

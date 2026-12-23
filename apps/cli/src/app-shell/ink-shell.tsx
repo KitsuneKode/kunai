@@ -46,6 +46,8 @@ import {
   clearInteractiveShellMounted,
   markInteractiveShellMounted,
 } from "./interactive-shell-state";
+import { KannaRoam } from "./kanna/KannaRoam";
+import { kannaAfterInkRender } from "./kanna/roaming";
 import { helpSectionsForScope } from "./keybindings";
 import { ROOT_HORIZONTAL_PADDING } from "./layout-policy";
 import { startMouseSession } from "./mouse/mouse-session";
@@ -88,6 +90,8 @@ import { clearShellScreenArtifacts, setMountedFrameClear } from "./shell-screen-
 import { truncateLine } from "./shell-text";
 import { palette, statusColor } from "./shell-theme";
 import { sixelOverlayManager } from "./sixel-overlay";
+import { soundForNotice } from "./sound/download-sound";
+import { closeSounds } from "./sound/sounds";
 import { useStageState } from "./stage/stage-store";
 import {
   buildStatsView,
@@ -99,6 +103,7 @@ import {
   statsRangeFromIndex,
   statsTabFromIndex,
 } from "./stats-view";
+import { stdinManager } from "./stdin-manager";
 import { getNextStreakMilestone } from "./streak-milestone";
 import { selectTransientRow } from "./transient-row";
 import { type ShellAction, type ShellStatusTone } from "./types";
@@ -128,41 +133,6 @@ const ROOT_STATUS_DEBOUNCE_MS = 250;
 // Ink calls unref when unmounting, which can drain the loop before
 // the next shell mounts. We keep one persistent ref throughout the app.
 // =============================================================================
-
-const stdinManager = {
-  _refCount: 0,
-  _isSetup: false,
-
-  setup() {
-    if (this._isSetup || !process.stdin.isTTY) return;
-    this._isSetup = true;
-    // Keep one persistent ref to prevent event loop drainage between shell
-    // transitions. We do NOT add a "data" listener here — doing so puts stdin
-    // into flowing mode, which conflicts with Ink's "readable" + read() pattern
-    // and prevents Ink from receiving key events in the built binary. Ctrl+C is
-    // handled inside the AppRoot useInput hook instead.
-    process.stdin.ref();
-  },
-
-  // Track shell nesting (for debugging/monitoring)
-  enterShell() {
-    this._refCount++;
-    this.setup();
-  },
-
-  exitShell() {
-    this._refCount--;
-    // Never unref - we keep stdin alive until app exits
-  },
-
-  cleanup() {
-    if (!process.stdin.isTTY) return;
-    process.stdin.unref();
-  },
-};
-
-// Initialize on module load
-stdinManager.setup();
 
 let rootShellInk: ReturnType<typeof render> | null = null;
 let rootShellExitPromise: Promise<unknown> | null = null;
@@ -514,6 +484,11 @@ export function AppRoot({ container }: { container: Container }) {
         seenKeys: notificationSeenKeysRef.current,
         now: Date.now(),
       });
+      soundForNotice(
+        notificationQueueRef.current.current,
+        synced.state.current,
+        container.stateManager.getState().playbackStatus,
+      );
       notificationQueueRef.current = synced.state;
       notificationSeenKeysRef.current = synced.seenKeys;
       setNotificationToast(synced.toast);
@@ -541,7 +516,12 @@ export function AppRoot({ container }: { container: Container }) {
         clearTimeout(notificationQueueTimerRef.current);
       }
     };
-  }, [container.notificationService, notificationQueueRef, notificationSnapshotSigRef]);
+  }, [
+    container.notificationService,
+    container.stateManager,
+    notificationQueueRef,
+    notificationSnapshotSigRef,
+  ]);
 
   useEffect(() => {
     const lastShown = container.config.lastWeeklyDigestShownAt;
@@ -1150,9 +1130,10 @@ export function AppRoot({ container }: { container: Container }) {
       height={plain ? undefined : shellHeight}
       // A painted cell would cover the picture behind the text.
       backgroundColor={plain || stage.picture ? undefined : palette.bg}
-      paddingX={plain ? 0 : ROOT_HORIZONTAL_PADDING}
+      paddingX={plain || stage.bare ? 0 : ROOT_HORIZONTAL_PADDING}
       paddingY={0}
     >
+      <KannaRoam state={state} />
       {/* Single canonical header: brand · destination pill · crumb · status · size */}
       {stage.mounted > 0 || (resolvedRootContent.kind === "idle" && !state.currentTitle) ? null : (
         <AppHeader
@@ -1173,6 +1154,7 @@ export function AppRoot({ container }: { container: Container }) {
       )}
       <TransientRowSlot width={Math.max(36, shellWidth - 8)}>
         {(() => {
+          if (stage.bare) return null;
           const transient = selectTransientRow({
             alert: rootStatusSummary.alert ?? null,
             notificationToast,
@@ -1203,7 +1185,7 @@ export function AppRoot({ container }: { container: Container }) {
           downloadsEnabled={container.config.downloadsEnabled}
         />
       ) : null}
-      <Box marginTop={1} flexDirection="column" flexGrow={1}>
+      <Box marginTop={stage.bare ? 0 : 1} flexDirection="column" flexGrow={1}>
         <RootContentBody
           resolved={resolvedRootContent}
           ctx={{
@@ -1259,6 +1241,7 @@ export function launchSessionApp(container: Container) {
       term: process.env.TERM,
       measureCells: (pixelOverlay || renderer === "kitty-native") && canProbeTerminal(),
     });
+    if (!plain) stdinManager.hush(true);
     rootShellInk = render(
       mouseSession?.tracking ? (
         <MouseDispatchProvider dispatcher={mouseSession.dispatcher}>
@@ -1276,11 +1259,15 @@ export function launchSessionApp(container: Container) {
         // SAFETY: MouseSplitStdin implements Ink's readable/read/setRawMode/isTTY stdin subset.
         stdin: (mouseSession?.stdin ?? process.stdin) as NodeJS.ReadStream,
         // Ink can still have a throttled write pending when onRender runs.
-        onRender: () => sixelOverlayManager.afterInkRender(),
+        onRender: () => {
+          sixelOverlayManager.afterInkRender();
+          kannaAfterInkRender();
+        },
       },
     );
     if (pixelOverlay) setMountedFrameClear(rootShellInk.clear);
   } catch (error) {
+    stdinManager.hush(false);
     mouseSession?.dispose();
     setMountedFrameClear();
     clearInteractiveShellMounted();
@@ -1307,6 +1294,7 @@ export function launchSessionApp(container: Container) {
 }
 
 export async function shutdownSessionApp(): Promise<void> {
+  closeSounds();
   if (!rootShellInk || !rootShellExitPromise) {
     return;
   }

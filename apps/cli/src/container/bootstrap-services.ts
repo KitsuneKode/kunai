@@ -1,12 +1,17 @@
 import { existsSync } from "node:fs";
+import { join } from "node:path";
 
+import { continueLastQueue } from "@/domain/queue/restore-queue-session";
 import { ActivePlaybackCheckpoint } from "@/services/continuation/active-playback-checkpoint";
+import { getKunaiPaths, type DownloadJobRecord } from "@kunai/storage";
 
 import { setCompanionPreferenceSource } from "../app-shell/companion-policy";
 import { isInteractiveShellMounted } from "../app-shell/interactive-shell-state";
 import { setPlainModePreferenceSource } from "../app-shell/plain-mode";
+import { configureSounds } from "../app-shell/sound/sounds";
 import { shouldRecoverQueueOwner } from "../domain/queue/queue-owner-recovery";
 import { SessionStateManagerImpl } from "../domain/session/SessionStateManager";
+import { showDesktopNotice } from "../infra/os/desktop-notice";
 import {
   isProcessAlive,
   normalizedHostname,
@@ -40,14 +45,8 @@ import { DownloadService } from "../services/download/DownloadService";
 import { createHistoryMetadataResolver } from "../services/history-metadata/create-history-metadata-resolver";
 import { HistoryMetadataHealer } from "../services/history-metadata/HistoryMetadataHealer";
 import { Connectivity } from "../services/network/Connectivity";
-import {
-  mapRecordToSinkDelivery,
-  NotificationSinkRegistry,
-} from "../services/notifications/notification-sink";
-import {
-  LogNotificationSink,
-  OsNotificationSink,
-} from "../services/notifications/notification-sinks";
+import { DesktopNotices } from "../services/notifications/desktop-notices";
+import { noticeKey } from "../services/notifications/NotificationEngine";
 import { NotificationService } from "../services/notifications/NotificationService";
 import { OfflineTitleIdentityService } from "../services/offline/offline-title-identity";
 import { OfflineAssetService } from "../services/offline/OfflineAssetService";
@@ -83,6 +82,7 @@ export type ServicesBootstrap = Omit<
   | "engine"
   | "providerRegistry"
   | "playbackResolveWork"
+  | "sourceUpdates"
 >;
 
 export function bootstrapServices(input: {
@@ -169,34 +169,34 @@ export function bootstrapServices(input: {
   // separate state to drift out of sync with config.json.
   setCompanionPreferenceSource(() => config.companionPet);
   setPlainModePreferenceSource(() => config.plainMode);
+  configureSounds({ on: () => config.sounds, directory: join(getKunaiPaths().cacheDir, "sounds") });
   const connectivity = new Connectivity(() => config.offlineMode);
-  const notificationSinkRegistry = new NotificationSinkRegistry();
-  notificationSinkRegistry.register(
-    new LogNotificationSink((message, context) => {
-      logger.debug(message, context);
-    }),
-  );
-  notificationSinkRegistry.register(new OsNotificationSink());
+  const desktopNotices = new DesktopNotices({
+    enabled: () => config.desktopNotifications,
+    downloadsRunning: () => downloadService.hasActiveJobs(),
+    show: (notice) => void showDesktopNotice(notice),
+  });
   const notificationService = new NotificationService({
     repo: notificationRepository,
     getMutedTitleIds: () =>
       new Set(followedTitleRepository.listByPreference("muted").map((item) => item.titleId)),
     derivationFlags: {
       newEpisodeProjection: featureFlags.newEpisodeProjection,
-      queueRecovery: featureFlags.queueRecovery,
     },
-    sinks: {
-      deliverActive: (records) => {
-        for (const record of records) {
-          notificationSinkRegistry.deliver(mapRecordToSinkDelivery(record));
-        }
-      },
-      dismiss: (dedupKey) => {
-        notificationSinkRegistry.dismiss(dedupKey);
-      },
+    onNew: (records) => {
+      logger.debug("notices.new", { keys: records.map((record) => record.dedupKey) });
+      desktopNotices.add(records);
     },
   });
 
+  const downloadNoticeKey = (
+    kind: "download-complete" | "download-failed",
+    job: DownloadJobRecord,
+  ): string =>
+    noticeKey(kind, job.titleId, {
+      season: job.mediaKind === "anime" ? undefined : job.season,
+      episode: job.episode,
+    });
   const downloadService = new DownloadService({
     repo: downloadJobs,
     titleAliases: historyTitleAliases,
@@ -208,6 +208,7 @@ export function bootstrapServices(input: {
     diagnostics: diagnosticsService,
     onCompletedArtifact: (job) => {
       const asset = offlineAssetService.adoptCompletedJob(job);
+      notificationService.remove(downloadNoticeKey("download-failed", job));
       if (asset?.state !== "ready") return;
       notificationService.recordSignals(
         [
@@ -230,6 +231,8 @@ export function bootstrapServices(input: {
       );
     },
     onTerminalFailure: (job, error) => {
+      // It was tried again since the last notice, so this is news once more.
+      notificationService.remove(downloadNoticeKey("download-failed", job));
       notificationService.recordSignals([
         {
           type: "download-failed",
@@ -357,21 +360,16 @@ export function bootstrapServices(input: {
     ownerHostname,
     ownerProcessStartId: ownStartId ?? undefined,
   });
+  // Older versions kept a notice about this instead of doing it.
   notificationService.deleteByKind("queue-recovery");
-  const latestRecoverableSession = queueRepository.listRecoverableQueueSessions()[0];
-  if (latestRecoverableSession) {
-    notificationService.recordSignals(
-      [
-        {
-          type: "queue-recoverable" as const,
-          queueSessionId: latestRecoverableSession.id,
-          itemCount: latestRecoverableSession.itemCount,
-          // Prefer last real queue activity so restore windowing stays honest.
-          updatedAt: latestRecoverableSession.lastActivityAt ?? latestRecoverableSession.updatedAt,
-        },
-      ],
-      startupAt,
+  if (featureFlags.queueRecovery) {
+    const continued = continueLastQueue(
+      { queue: queueService, readHistory: () => historyRepository.listLatestByTitle() },
+      Date.parse(startupAt),
     );
+    if (continued.restoredCount > 0) {
+      logger.info("Queue continued from the last run", { count: continued.restoredCount });
+    }
   }
   const continuationProjectionService = new ContinuationProjectionService();
   const continueWatchingService = new ContinueWatchingService(historyRepository);

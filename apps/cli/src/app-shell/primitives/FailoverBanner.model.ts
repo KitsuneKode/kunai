@@ -27,11 +27,11 @@ export type FailoverBannerCopy = {
 export function failoverBannerCopy(model: PlaybackFailoverBannerModel): FailoverBannerCopy {
   const headline =
     model.toLabel && model.toLabel !== model.fromLabel
-      ? `Switching from ${model.fromLabel} to ${model.toLabel}`
-      : `Switching from ${model.fromLabel}`;
+      ? `${model.fromLabel} didn't work. Trying ${model.toLabel}.`
+      : `${model.fromLabel} didn't work. Trying another source.`;
   const detail =
     model.preservedSeconds === null
       ? null
-      : `Holding position at ${formatTimestamp(model.preservedSeconds)}`;
+      : `Starts again at ${formatTimestamp(model.preservedSeconds)}`;
   return { headline, detail };
 }

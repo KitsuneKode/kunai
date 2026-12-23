@@ -10,12 +10,15 @@ import type {
 } from "@/app-shell/hooks/use-calendar-route";
 import type {
   BrowseIdleContextLoader,
+  BrowseLaneCarry,
   BrowseShellOption,
   BrowseShellSearchResponse,
+  HiddenTitlesControl,
   ShellAction,
 } from "@/app-shell/types";
 import type { LocalTitleEntry } from "@/domain/palette/local-title-index";
 import type { SearchSuggestion } from "@/domain/search/suggestion-engine";
+import type { ContextualTipMoment } from "@/domain/session/contextual-tips";
 import type { ShellMode } from "@/domain/types";
 import type { KitsuneConfig } from "@/services/persistence/ConfigService";
 
@@ -45,6 +48,8 @@ export type BrowseShellProps<T> = {
    */
   initialCalendarRoute?: CalendarRouteRequest;
   startupPicks?: boolean;
+  /** Search the draft as soon as the shell opens: it came along from another lane. */
+  searchOnOpen?: boolean;
   placeholder: string;
   commands: readonly ResolvedAppCommand[];
   onSearch: (query: string) => Promise<BrowseShellSearchResponse<T>>;
@@ -58,15 +63,20 @@ export type BrowseShellProps<T> = {
   onLoadRecommendations?: (isCurrent: () => boolean) => Promise<BrowseShellSearchResponse<T>>;
   settings?: KitsuneConfig;
   onQueueSelected?: (value: T) => Promise<void> | void;
-  onWatchlistSelected?: (value: T) => Promise<void> | void;
+  /** Saves the title, or takes it off again; resolves to the line to show. */
+  onWatchlistSelected?: (value: T) => Promise<string | void> | string | void;
+  /** Live lookup, like `isFavorite`. */
+  isSaved?: (value: T) => boolean;
   /** Resolves to the message to flash, so add and remove can read differently. */
   onFavoriteSelected?: (value: T) => Promise<string | void> | string | void;
   /** Live lookup, re-read on every render so a toggle shows immediately. */
   isFavorite?: (value: T) => boolean;
   onFollowSelected?: (value: T) => Promise<void> | void;
+  /** Titles kept out of suggestions, and the way to change that. */
+  hiddenTitles?: HiddenTitlesControl<T>;
   onPlayTrailer?: (url: string) => void;
   onOpenLink?: (url: string) => void;
-  onResolve: (action: ShellAction, value?: T) => void;
+  onResolve: (action: ShellAction, value?: T, carry?: BrowseLaneCarry) => void;
   /** Enter landed on a JUMP TO title row. */
   onTitlePick?: (entry: LocalTitleEntry) => void;
   onSubmit: (value: T) => void;
@@ -85,6 +95,8 @@ export type BrowseShellProps<T> = {
   onUndo?: () => void;
   /** Fires when a command is picked from this shell's `/` palette. */
   onPaletteCommand?: (commandId: AppCommandId) => void;
+  /** Something happened here for the first time that is worth one line about. */
+  onTipMoment?: (moment: ContextualTipMoment) => void;
   idleContext?: import("./types").BrowseIdleContext;
   loadIdleContext?: BrowseIdleContextLoader;
   /**

@@ -300,6 +300,17 @@ describe("resolveMovyDirect", () => {
     );
   });
 
+  test("a title Movy does not have is a miss that is not asked for again", async () => {
+    const ctx = contextReturning((url) =>
+      url.includes("/seed")
+        ? new Response(JSON.stringify({ seed: FIXTURE.seed, ttlMs: 30000 }), { status: 200 })
+        : new Response(JSON.stringify({ message: "title not found on kinoger" }), { status: 500 }),
+    );
+    const result = await movyProviderModule.resolve(MOVIE_INPUT, ctx);
+    expect(result.status).toBe("exhausted");
+    expect(result.failures?.every((f) => f.code === "not-found" && !f.retryable)).toBe(true);
+  });
+
   test("a decrypt failure classifies as parse-failed and non-retryable, not a network error", async () => {
     const ctx = contextReturning((url) => {
       if (url.includes("/seed")) {
@@ -517,4 +528,36 @@ test("Movy falls back to the candidate-gated stream when bounded final probes fa
   const selected = result.streams.find((stream) => stream.id === result.selectedStreamId);
   expect(selected?.url).toBe(lowUrl);
   expect(result.streams.map((stream) => stream.url)).toEqual([lowUrl]);
+});
+
+test("Movy checks the stream it plays once, and asks for subtitles once", async () => {
+  const requests: string[] = [];
+  const best = "https://cdn.example/1080.mp4";
+  const body = encryptFixturePayload({
+    sources: [
+      { url: "https://cdn.example/360.mp4", type: "mp4", quality: "360p" },
+      { url: best, type: "mp4", quality: "1080p" },
+    ],
+  });
+  const ctx = contextReturning((url) => {
+    requests.push(new URL(url).host + new URL(url).pathname);
+    if (url.includes("/seed")) return Response.json({ seed: FIXTURE.seed, ttlMs: 30000 });
+    if (url.includes("/sources")) return new Response(body);
+    if (url.includes("sub.vdrk.site"))
+      return Response.json([{ label: "English", file: "https://sub.example/en.vtt" }]);
+    return new Response(null, {
+      status: 200,
+      headers: { "content-type": "video/mp4", "content-length": "1024" },
+    });
+  });
+
+  const result = await movyProviderModule.resolve(MOVIE_INPUT, ctx);
+
+  const selected = result.streams.find((stream) => stream.id === result.selectedStreamId);
+  expect(selected?.url).toBe(best);
+  expect(requests.filter((path) => path.startsWith("cdn.example"))).toEqual([
+    "cdn.example/1080.mp4",
+  ]);
+  expect(requests.filter((path) => path.startsWith("sub."))).toHaveLength(1);
+  expect(result.subtitles).toMatchObject([{ language: "en", sourceId: selected?.sourceId }]);
 });

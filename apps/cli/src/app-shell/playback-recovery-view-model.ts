@@ -85,12 +85,12 @@ export function buildPlaybackRecoveryViewModel(
   });
 
   const title = stalled
-    ? "Stream stalled"
+    ? "The stream stopped"
     : didNotStart
-      ? "Playback did not start"
+      ? "It did not start"
       : noSource
-        ? "No playable source found"
-        : (classified?.title ?? "This source has a problem");
+        ? "No stream found"
+        : (classified?.title ?? "This source is having trouble");
 
   return {
     state: {

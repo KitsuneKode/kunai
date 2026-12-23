@@ -17,12 +17,13 @@ export function shouldRunBootstrapSearch(state: BootstrapSearchState): boolean {
   );
 }
 
+/** What went wrong, in words. The buttons under it retry; diagnostics keep the raw error. */
 export function buildSearchFailureNote(error: KitsuneError, snapshot: NetworkSnapshot): string {
   if (snapshot.status === "offline") {
-    return `Search failed: ${error.message} · retry or open /offline`;
+    return "You're offline. /offline has what you downloaded.";
   }
   if (error.retryable) {
-    return `Search failed: ${error.message} · retry`;
+    return "Search is not answering right now.";
   }
-  return `Search failed: ${error.message} · open /diagnostics`;
+  return "That search did not work. /diagnostics shows why.";
 }

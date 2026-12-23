@@ -18,6 +18,7 @@ export function planPlaylistAutoAdvance(input: {
   readonly seriesHasNextEpisode: boolean;
   readonly autoplayRecommendations: boolean;
   readonly topRecommendation: MediaItemIdentity | null;
+  readonly fromQueue?: boolean;
 }): NextUp | null {
   const nextUp = evaluateAutoAdvanceNextUp({
     guards: input.guards,
@@ -29,6 +30,7 @@ export function planPlaylistAutoAdvance(input: {
     topRecommendation: input.topRecommendation,
     seriesDone: !input.seriesHasNextEpisode,
     autoplayRecommendations: input.autoplayRecommendations,
+    fromQueue: input.fromQueue,
   });
   // The episode chain is the caller's own catalog-advance path; this planner
   // only reports the cross-title outcomes it is responsible for.

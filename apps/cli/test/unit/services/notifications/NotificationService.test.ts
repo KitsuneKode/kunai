@@ -19,72 +19,112 @@ test("NotificationService stores derived notices and lists active inbox rows", (
   service.recordSignals(
     [
       {
-        type: "queue-recoverable",
-        queueSessionId: "queue-session-1",
-        itemCount: 2,
-        updatedAt: "2026-05-17T00:00:00.000Z",
+        type: "download-failed",
+        titleId: "queue-session-1",
+        mediaKind: "movie",
+        title: "Dune",
+        error: "network",
       },
     ],
     "2026-05-17T00:01:00.000Z",
   );
 
   expect(service.listActive()[0]).toMatchObject({
-    dedupKey: "queue-recoverable:queue-session-1",
-    kind: "queue-recovery",
-    title: "Previous queue available",
+    dedupKey: "download-failed:queue-session-1:-:-",
+    kind: "download-failed",
+    title: "Dune",
   });
-  expect(JSON.parse(service.listActive()[0]?.itemJson ?? "{}")).toEqual({
-    queueSessionId: "queue-session-1",
+  expect(JSON.parse(service.listActive()[0]?.itemJson ?? "{}")).toMatchObject({
+    titleId: "queue-session-1",
   });
-  expect(JSON.parse(service.listActive()[0]?.actionJson ?? "[]")).toEqual([
-    "restore-queue",
-    "dismiss",
-  ]);
 
   db.close();
 });
 
-test("NotificationService only stores notification actions the root overlay can execute", () => {
+const EPISODE = {
+  type: "new-playable-episode",
+  titleId: "tmdb:1",
+  mediaKind: "series",
+  title: "Example",
+  season: 1,
+  episode: 6,
+  providerId: "vidking",
+  availableAt: "2026-05-17T00:00:00.000Z",
+} as const;
+
+function inbox() {
   const db = openKunaiDatabase(":memory:");
   runMigrations(db, "data");
+  const repo = new NotificationRepository(db);
+  const announced: string[][] = [];
   const service = new NotificationService({
-    repo: new NotificationRepository(db),
+    repo,
     getMutedTitleIds: () => new Set(),
+    onNew: (records) => announced.push(records.map((record) => record.title)),
   });
+  return { db, repo, service, announced };
+}
 
-  service.recordSignals(
-    [
-      {
-        type: "new-playable-episode",
-        titleId: "tmdb:1",
-        mediaKind: "series",
-        title: "Example",
-        season: 1,
-        episode: 6,
-        providerId: "vidking",
-        availableAt: "2026-05-17T00:00:00.000Z",
-      },
-    ],
-    "2026-05-17T00:01:00.000Z",
-  );
+test("the same episode is announced once, whatever source it plays from", () => {
+  const { db, service, announced } = inbox();
+  service.recordSignals([EPISODE], "2026-05-17T00:01:00.000Z");
+  service.markAllRead("2026-05-17T00:02:00.000Z");
+  const revision = service.getRevision();
+  service.recordSignals([EPISODE], "2026-05-17T00:03:00.000Z");
+  expect(service.getRevision()).toBe(revision);
+  service.recordSignals([{ ...EPISODE, providerId: "other" }], "2026-05-17T00:04:00.000Z");
+  expect(announced).toEqual([["Example"]]);
+  expect(service.listAllActive()).toHaveLength(1);
+  // Still read, still in its place.
+  expect(service.countUnread()).toBe(0);
+  expect(service.listAllActive()[0]?.updatedAt).toBe("2026-05-17T00:01:00.000Z");
+  db.close();
+});
 
-  // A new-episode notice must be able to play the episode it announces — the
-  // payload used to offer only queueing, so the inbox could never start playback.
-  expect(JSON.parse(service.listActive()[0]?.actionJson ?? "[]")).toEqual([
-    "play-now",
-    "open-details",
-    "add-to-up-next",
-    "queue-end",
-    "mute",
-    "dismiss",
-  ]);
+test("an episode an older version announced under its source is not announced again", () => {
+  const { db, repo, service, announced } = inbox();
+  repo.upsert({
+    dedupKey: "new-playable-episode:tmdb:1:1:6:vidking",
+    kind: "new-episode",
+    title: "Example",
+    body: "",
+    createdAt: "2026-05-17T00:00:00.000Z",
+    updatedAt: "2026-05-17T00:00:00.000Z",
+  });
+  service.recordSignals([EPISODE], "2026-05-17T00:01:00.000Z");
+  expect(announced).toEqual([]);
+  expect(service.listAllActive()).toHaveLength(1);
+  // Episode 60 is not under episode 6.
+  service.recordSignals([{ ...EPISODE, episode: 60 }], "2026-05-17T00:02:00.000Z");
+  expect(announced).toEqual([["Example"]]);
+  db.close();
+});
 
+test("an update to the source list is kept but never asks for attention", () => {
+  const { db, service, announced } = inbox();
+  service.recordSignals([{ type: "provider-manifest-updated", revision: 4 }]);
+  expect(announced).toEqual([]);
+  expect(service.countUnread()).toBe(0);
+  expect(service.listAllActive()).toHaveLength(1);
+  db.close();
+});
+
+test("a notice put away comes back where it was", () => {
+  const { db, service } = inbox();
+  service.recordSignals([EPISODE], "2026-05-17T00:01:00.000Z");
+  const [before] = service.listAllActive();
+  service.archive(before!.dedupKey, "2026-05-17T00:05:00.000Z");
+  expect(service.listAllActive()).toEqual([]);
+  service.unarchive(before!.dedupKey);
+  expect(service.listAllActive()[0]).toMatchObject({
+    dedupKey: before!.dedupKey,
+    updatedAt: before!.updatedAt,
+  });
   db.close();
 });
 
 test("NotificationService persists playable identity through a storage read round-trip", async () => {
-  const { parseNotificationMediaItem } =
-    await import("@/services/notifications/NotificationActionRouter");
+  const { parseNotificationMediaItem } = await import("@/services/notifications/notification-item");
   const { episodeInfoFromMediaItemIdentity, titleInfoFromMediaItemIdentity } =
     await import("@/domain/media/media-item-adapters");
   const db = openKunaiDatabase(":memory:");
@@ -185,14 +225,15 @@ test("delete is sticky: a re-emitted signal does not resurrect a deleted notific
   });
 
   const signal = {
-    type: "queue-recoverable" as const,
-    queueSessionId: "q1",
-    itemCount: 1,
-    updatedAt: "2026-06-16T00:00:00.000Z",
+    type: "download-failed" as const,
+    titleId: "q1",
+    mediaKind: "movie",
+    title: "Dune",
+    error: "network",
   };
   service.recordSignals([signal], "2026-06-16T00:00:00.000Z");
   const row = service.listActive()[0];
-  expect(row?.dedupKey).toBe("queue-recoverable:q1");
+  expect(row?.dedupKey).toBe("download-failed:q1:-:-");
 
   service.delete(row!.dedupKey, "2026-06-16T00:01:00.000Z");
   expect(service.listActive()).toHaveLength(0);
@@ -202,8 +243,8 @@ test("delete is sticky: a re-emitted signal does not resurrect a deleted notific
   expect(service.listActive()).toHaveLength(0);
 
   // A genuinely new session (different dedupKey) still appears.
-  service.recordSignals([{ ...signal, queueSessionId: "q2" }], "2026-06-16T00:03:00.000Z");
-  expect(service.listActive().map((n) => n.dedupKey)).toEqual(["queue-recoverable:q2"]);
+  service.recordSignals([{ ...signal, titleId: "q2" }], "2026-06-16T00:03:00.000Z");
+  expect(service.listActive().map((n) => n.dedupKey)).toEqual(["download-failed:q2:-:-"]);
 
   db.close();
 });
@@ -222,10 +263,11 @@ test("NotificationService exposes a revision for render-safe snapshots", () => {
   service.recordSignals(
     [
       {
-        type: "queue-recoverable",
-        queueSessionId: "q1",
-        itemCount: 1,
-        updatedAt: "2026-07-16T00:00:00.000Z",
+        type: "download-failed",
+        titleId: "q1",
+        mediaKind: "movie",
+        title: "Dune",
+        error: "network",
       },
     ],
     "2026-07-16T00:00:00.000Z",
@@ -293,10 +335,11 @@ test("NotificationService lifecycle: records, counts unread, archives", () => {
   service.recordSignals(
     [
       {
-        type: "queue-recoverable",
-        queueSessionId: "q1",
-        itemCount: 3,
-        updatedAt: "2026-06-14T01:00:00.000Z",
+        type: "download-failed",
+        titleId: "q1",
+        mediaKind: "movie",
+        title: "Dune",
+        error: "network",
       },
     ],
     "2026-06-14T01:00:00.000Z",
@@ -341,7 +384,6 @@ test("a download-failed notice stores its job id for an exact Retry", () => {
     absoluteEpisode: 12,
     downloadJobId: "job-12",
   });
-  expect(JSON.parse(service.listActive()[0]?.actionJson ?? "[]")).toContain("retry-download");
 
   db.close();
 });

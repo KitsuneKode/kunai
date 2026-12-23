@@ -52,49 +52,6 @@
   }
 }
 
-/* ── Live fox ───────────────────────────────────────────────────────────────
-   Three transform layers, because `transform` is a single property and this
-   needs three independent animations of it: the host leans toward the pointer,
-   the stage hops on a copy, and each still breathes on its own clock. */
-
-.kunai-fox-live {
-  position: relative;
-  display: block;
-  transform: translate(var(--fox-dx, 0), var(--fox-dy, 0));
-  transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: transform;
-}
-
-.kunai-fox-live__stage {
-  position: absolute;
-  inset: 0;
-}
-
-.kunai-fox-live__stage > .kunai-fox {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-
-.kunai-fox-live__alert {
-  opacity: 0;
-  transition: opacity 240ms ease-out;
-}
-
-.kunai-fox-live__rest {
-  opacity: 1;
-  transition: opacity 240ms ease-out;
-}
-
-.kunai-fox-live.is-noticed .kunai-fox-live__alert {
-  opacity: 1;
-}
-
-.kunai-fox-live.is-noticed .kunai-fox-live__rest {
-  opacity: 0;
-}
-
 /* ── Banner ─────────────────────────────────────────────────────────────── */
 
 .kunai-fox-banner {
@@ -188,33 +145,8 @@ a:focus-visible .kunai-nav-title .kunai-fox {
   }
 }
 
-/* ── Copy reward ────────────────────────────────────────────────────────────
-   One 620ms hop when the install command is copied. This is the only motion on
-   the page tied to something the reader did on purpose, so it is allowed to be
-   the largest. */
-
-.kunai-fox--rewarded {
-  animation: kunai-fox-hop 620ms cubic-bezier(0.34, 1.56, 0.64, 1) 1;
-}
-
-@keyframes kunai-fox-hop {
-  0% {
-    transform: translateY(0) scale(1);
-  }
-  35% {
-    transform: translateY(-9px) scale(1.06, 0.96);
-  }
-  70% {
-    transform: translateY(0) scale(0.97, 1.03);
-  }
-  100% {
-    transform: translateY(0) scale(1);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .kunai-fox--animated,
-  .kunai-fox--rewarded,
   .kunai-fox-banner:hover .kunai-fox--animated {
     animation: none;
   }
@@ -230,245 +162,199 @@ a:focus-visible .kunai-nav-title .kunai-fox {
   .kunai-sidebar-banner:hover .kunai-fox {
     transform: none;
   }
-
-  .kunai-fox-live {
-    transform: none;
-    transition: none;
-  }
-
-  .kunai-fox-live__alert,
-  .kunai-fox-live__rest {
-    transition: none;
-  }
 }
 
-/* ── Hero perch ─────────────────────────────────────────────────────────────
-   She sits on the top edge of the terminal window. The plane is the positioning
-   context; her feet are drawn near the bottom of the still, so `bottom: 100%`
-   with a small sink puts them on the frame instead of above it. Pointer events
-   pass through: the live fox reads the pointer from `window`, and a mascot that
-   eats clicks over the window chrome is in the way. */
+/* ── Kanna ──────────────────────────────────────────────────────────────────
+   One element in page coordinates, moved by her own loop. Its origin is the
+   point between her feet. Only `__hand`, her body, takes the pointer: the layer
+   around her never does, and in the air she lets everything through. */
 
-/* ── Footer patrol ──────────────────────────────────────────────────────────
-   A zero-height lane along the top border of the footer. The fox's feet sit on
-   the border line. She is positioned from JavaScript each frame, so nothing
-   here may transition `transform`. */
-
-.kunai-footer-patrol {
+.kanna {
   position: absolute;
-  inset-block-start: 0;
-  inset-inline: 0;
+  top: 0;
+  left: 0;
+  /* Above the page, below the sticky nav (40) and the search dialog (50). */
+  z-index: 20;
+  width: 0;
   height: 0;
   pointer-events: none;
 }
 
-.kunai-footer-patrol__fox {
+.kanna__body {
   position: absolute;
-  inset-block-end: -3px;
-  inset-inline-start: 0;
-  /* `will-change` is set from the component only while she is walking and on screen:
-     declared here it would hold a compositor layer on every page forever. */
+  will-change: transform;
 }
 
-.kunai-footer-patrol__caption {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+.kanna__lean,
+.kanna__sprite {
+  position: absolute;
+  left: calc(var(--kanna-size) / -2);
+  top: calc(var(--kanna-size) * var(--kanna-feet) * -1);
+  width: var(--kanna-size);
+  height: var(--kanna-size);
 }
 
-.kunai-footer-patrol__toggle {
+.kanna__lean {
+  transform-origin: 50% calc(var(--kanna-feet) * 100%);
+}
+
+.kanna__sprite {
+  left: 0;
+  top: 0;
+  overflow: hidden;
+}
+
+.kanna__sprite > img {
+  position: absolute;
+  inset: 0 auto auto 0;
+  max-width: none;
+  height: 100%;
+}
+
+.kanna[data-paused] .kanna__sprite > img {
+  animation-play-state: paused !important;
+}
+
+.kanna[data-facing="left"] .kanna__sprite {
+  transform: scaleX(-1);
+}
+
+@keyframes kanna-strip {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(var(--kanna-last));
+  }
+}
+
+/* The dark spot under her feet is what puts her on the edge instead of over it. */
+.kanna__shadow {
+  position: absolute;
+  left: calc(var(--kanna-size) * -0.32);
+  top: -3px;
+  width: calc(var(--kanna-size) * 0.64);
+  height: 6px;
+  border-radius: 50%;
+  background: rgb(2 3 16 / 0.5);
+  filter: blur(2px);
+}
+
+.kanna[data-held] .kanna__shadow {
+  opacity: 0;
+}
+
+.kanna[data-held] .kanna__lean {
+  transform: rotate(-8deg);
+}
+
+.kanna__hand {
+  position: absolute;
+  left: calc(var(--kanna-size) * -0.36);
+  top: calc(var(--kanna-size) * -0.8);
+  width: calc(var(--kanna-size) * 0.72);
+  height: calc(var(--kanna-size) * 0.8);
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.kanna[data-air] .kanna__hand {
+  pointer-events: none;
+}
+
+.kanna[data-held] .kanna__hand {
+  cursor: grabbing;
+}
+
+.kanna__heart {
+  position: absolute;
+  left: -7px;
+  top: calc(var(--kanna-size) * -0.95);
+  opacity: 0;
+}
+
+.kanna__heart::before {
+  content: "\2665";
+  color: var(--kunai-accent);
+  font-size: 15px;
+  line-height: 1;
+}
+
+.kanna__bed {
+  position: absolute;
+  left: calc(var(--kanna-size) * 0.4);
+  top: calc(var(--kanna-size) * -0.86);
+  padding: 0.1rem 0.45rem;
+  border: 1px solid var(--kunai-line);
+  border-radius: var(--kunai-radius-pill);
+  background: var(--kunai-surface);
+  color: var(--color-fd-muted-foreground);
+  font-size: var(--kunai-text-caption);
+  line-height: 1.4;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 160ms var(--ease-out);
+}
+
+.kanna[data-near] .kanna__bed {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Her place at home: on the footer's edge, asleep or sitting still. */
+.kunai-footer-kanna {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: max(1.25rem, calc(50% - 38rem));
+  height: 0;
+  pointer-events: none;
+}
+
+.kunai-footer-kanna > span {
+  position: absolute;
+  inset-inline-end: 0;
+  /* Her feet are drawn at 228 of 256. */
+  top: calc(76px * -0.89);
+  width: 76px;
+  height: 76px;
+  background: url("/brand/kanna/idle.webp") 0 0 / auto 100% no-repeat;
+}
+
+.kunai-footer-kanna > span[data-pose="sleep"] {
+  background-image: url("/brand/kanna/sleep.webp");
+}
+
+.kunai-kanna-button {
   color: inherit;
   font: inherit;
-  padding: 0.25rem 0.35rem;
-  border: 1px solid var(--kunai-line);
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--kunai-line-control);
   border-radius: 0.375rem;
   background: transparent;
   cursor: pointer;
-  text-underline-offset: 0.2em;
 }
 
-.kunai-footer-patrol__toggle:focus-visible {
+.kunai-kanna-button:focus-visible {
   outline: 2px solid var(--kunai-accent);
   outline-offset: 3px;
 }
 
-.kunai-footer-patrol__toggle:active {
+.kunai-kanna-button:active {
   background: var(--kunai-surface);
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .kunai-footer-patrol__toggle:hover {
+  .kunai-kanna-button:hover {
     color: var(--kunai-text);
-    text-decoration: underline;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .kunai-footer-patrol__toggle {
-    display: none;
-  }
-}
-
-/* ── Roamer ─────────────────────────────────────────────────────────────────
-   Kanna loose on the page. Fixed and transformed every frame from a ref, so
-   moving her never queues a React render. Pointer events pass straight through
-   the host — only she and her dismiss button are clickable, because a companion
-   that eats clicks is a companion people close. */
-
-.kunai-roamer {
-  position: fixed;
-  top: 0;
-  left: 0;
-  /* Above page content, below the sticky nav (40) and the search dialog (50):
-     a companion that covers navigation is a companion people close. */
-  z-index: 20;
-  pointer-events: none;
-  will-change: transform;
-}
-
-.kunai-roamer__fox,
-.kunai-roamer__close {
-  pointer-events: auto;
-  border: none;
-  background: none;
-  padding: 0;
-  cursor: pointer;
-  font: inherit;
-  color: inherit;
-}
-
-.kunai-roamer__fox {
-  display: block;
-  transform-origin: 50% 90%;
-  transition: transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .kunai-roamer__fox:hover {
-    transform: scale(1.08);
-  }
-}
-
-/* While she walks, the legs are the animation: `KunaiFoxWalker` is posed every
-   frame from the distance she has covered, so her footfalls land exactly when
-   she actually moves and she is perfectly still the moment she stops. Nothing
-   here may add motion of its own, and the hover lift is off so the pose is the
-   only thing moving the drawing. */
-.kunai-roamer__fox.is-walking {
-  transition: none;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .kunai-roamer__fox.is-walking:hover {
-    transform: none;
-  }
-}
-
-/* Walking and resting are different drawings. A short fade from the one that
-   was just mounted hides the hand-off, which would otherwise show as a single
-   frame where the art style changes. */
-.kunai-roamer__fox > img,
-.kunai-roamer__fox > .kunai-fox-walker {
-  animation: kunai-fox-handoff 140ms var(--ease-out) both;
-}
-
-@keyframes kunai-fox-handoff {
-  from {
-    opacity: 0.55;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-/* Facing left is a flip of the one drawing, and it is instant. Easing it would sweep
-   her through zero width (a paper-thin fox for a few frames); the roaming fox already
-   slows on a change of heading, which is what makes a turn read as a turn. */
-.kunai-fox-walker {
-  display: block;
-  overflow: visible;
-}
-
-.kunai-fox-walker[data-facing="left"] {
-  transform: scaleX(-1);
-}
-
-.kunai-roamer__fox.is-sitting {
-  animation: kunai-fox-breathe 5.2s cubic-bezier(0.37, 0, 0.63, 1) infinite;
-}
-
-.kunai-roamer__fox.is-asleep {
-  animation: kunai-roamer-snooze 4.4s cubic-bezier(0.37, 0, 0.63, 1) infinite;
-}
-
-@keyframes kunai-roamer-snooze {
-  0%,
-  100% {
-    transform: translateY(0) scale(1);
-  }
-  50% {
-    transform: translateY(1px) scale(1.02, 0.98);
-  }
-}
-
-.kunai-roamer__bubble {
-  position: absolute;
-  bottom: 100%;
-  left: 50%;
-  margin: 0 0 0.4rem;
-  transform: translateX(-50%);
-  width: max-content;
-  max-width: 15rem;
-  padding: 0.4rem 0.7rem;
-  border: 1px solid var(--kunai-line);
-  border-radius: 0.7rem;
-  background: var(--kunai-surface);
-  box-shadow: 0 6px 20px rgb(0 0 0 / 0.35);
-  color: var(--color-fd-foreground);
-  font-size: 0.8rem;
-  line-height: 1.4;
-  text-wrap: balance;
-  animation: kunai-roamer-say 220ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
-}
-
-@keyframes kunai-roamer-say {
-  from {
-    opacity: 0;
-    transform: translateX(-50%) translateY(4px) scale(0.94);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(-50%) translateY(0) scale(1);
-  }
-}
-
-.kunai-roamer__close {
-  position: absolute;
-  top: -2px;
-  right: -2px;
-  width: 1.15rem;
-  height: 1.15rem;
-  border-radius: 999px;
-  background: var(--kunai-surface);
-  border: 1px solid var(--kunai-line);
-  color: var(--color-fd-muted-foreground);
-  font-size: 0.72rem;
-  line-height: 1;
-  opacity: 0;
-  transition: opacity 160ms ease-out;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .kunai-roamer:hover .kunai-roamer__close {
-    opacity: 1;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  /* She is not rendered at all under reduced motion — see the component. This
-     is only a floor in case the query flips after mount. */
-  .kunai-roamer {
+  .kanna {
     display: none;
   }
 }

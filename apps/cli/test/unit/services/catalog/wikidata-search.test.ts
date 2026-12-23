@@ -2,6 +2,8 @@ import { describe, expect, test } from "bun:test";
 
 import {
   buildWikidataTitleQuery,
+  findSimilarWikidataTitles,
+  fuzzyWikidataSearch,
   readSearchEntityIds,
   readSparqlRows,
   searchWikidataTmdbTitles,
@@ -184,5 +186,37 @@ describe("Wikidata movie/series search", () => {
     }).catch((error: Error) => error);
     expect(failure).not.toBeInstanceOf(WikidataSearchUnavailableError);
     expect(failure).toBeInstanceOf(DOMException);
+  });
+});
+
+describe("similar titles for a misspelled search", () => {
+  test("longer words may be a letter or two off; short ones stay exact", () => {
+    expect(fuzzyWikidataSearch("lord of the rngs!")).toBe("lord~ of the rngs~");
+    // Search operators typed by a person are words, not operators.
+    expect(fuzzyWikidataSearch('"dune" -haswbstatement:P31')).toBe("dune~ haswbstatement~ P31");
+  });
+
+  test("one request, limited to the lane's own ids", async () => {
+    const urls: string[] = [];
+    const page = (label: string | null, links?: string): JsonObject => ({
+      entityterms: label === null ? {} : { label: [label] },
+      ...(links ? { pageprops: { "wb-sitelinks": links } } : {}),
+    });
+    const found = await findSimilarWikidataTitles("frieran", "anime", {
+      fetchImpl: async (url) => {
+        urls.push(url);
+        return Response.json({
+          query: { pages: [page("Frieren, season 2", "1"), page(null), page("Crying Freeman")] },
+        });
+      },
+    });
+    expect(found).toEqual([
+      { title: "Frieren", weight: 1 },
+      { title: "Crying Freeman", weight: 0 },
+    ]);
+    expect(urls).toHaveLength(1);
+    expect(new URL(urls[0] ?? "").searchParams.get("gsrsearch")).toBe(
+      "frieran~ haswbstatement:P8729",
+    );
   });
 });

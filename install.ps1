@@ -345,6 +345,41 @@ function Write-Utf8File([string]$Path, [string]$Content) {
 
 function Write-Info($m) { Write-Host "-> $m" }
 function Write-Warn($m) { Write-Host "! $m" -ForegroundColor Yellow }
+
+# Kanna, in half blocks, for a person at a terminal that has colour. The blocks
+# are spelled as numbers: Windows PowerShell 5 can misread them in a download.
+function Write-Greeting([string]$Title, [string]$Line) {
+  $pretty = $Host.UI.SupportsVirtualTerminal -and -not $env:NO_COLOR -and -not [Console]::IsOutputRedirected
+  if (-not $pretty) {
+    Write-Host $Title -ForegroundColor Cyan
+    return
+  }
+  $rows = @(
+    '.PP.......PP.', '.PCP.....PCP.',
+    '.PCPPPPPPPCP.', 'PPPPPPPPPPPPP',
+    'PPPEPPPPPEPPP', 'PPPEPPPPPEPPP',
+    'PCCCCCECCCCCP', '.CCCCCCCCCCC.',
+    '..PPCCCCCPP..', '.............'
+  )
+  $ink = @{ P = 211; C = 224; E = 235 }
+  $esc = [char]27
+  $upper = [char]0x2580
+  $lower = [char]0x2584
+  $beside = @('', "  $esc[1m$Title$esc[0m", "  $Line", '', '')
+  Write-Host ''
+  for ($y = 0; $y -lt $rows.Count; $y += 2) {
+    $text = ''
+    for ($x = 0; $x -lt $rows[$y].Length; $x++) {
+      $above = [string]$rows[$y][$x]
+      $below = [string]$rows[$y + 1][$x]
+      if ($above -ne '.' -and $below -ne '.') { $text += "$esc[38;5;$($ink[$above]);48;5;$($ink[$below])m$upper$esc[0m" }
+      elseif ($above -ne '.') { $text += "$esc[38;5;$($ink[$above])m$upper$esc[0m" }
+      elseif ($below -ne '.') { $text += "$esc[38;5;$($ink[$below])m$lower$esc[0m" }
+      else { $text += ' ' }
+    }
+    Write-Host ($text + $beside[$y / 2])
+  }
+}
 function Test-Cmd($name) { [bool](Get-Command $name -ErrorAction SilentlyContinue) }
 # Mirrors the CLI's own VLC discovery: PATH, then the default install roots.
 function Test-VlcPresent {
@@ -832,6 +867,83 @@ function Find-OpenSsl3 {
   return $null
 }
 
+# The same Ed25519 check in plain .NET, for a computer without OpenSSL 3, which
+# is every Windows PC without Git. Verifying uses only public data, so timing
+# gives nothing away. Follows RFC 8032 section 5.1.7: S must be below the group
+# order, and [S]B - [h]A must encode to exactly R.
+# Keep in step with ED25519_VERIFY_PL in install.sh.
+function Test-Ed25519Signature([byte[]]$Key, [byte[]]$Signature, [byte[]]$Message) {
+  if ($Key.Length -ne 32 -or $Signature.Length -ne 64) { return $false }
+  Add-Type -AssemblyName System.Numerics
+  $big = [System.Numerics.BigInteger]
+  $one = $big::One
+  $p = $big::Pow(2, 255) - 19
+  $l = $big::Parse('7237005577332262213973186563042994240857116359379907606001950938285454250989')
+  $d = $big::Parse('37095705934669439343138083508754565189542113879843219016388785533085940283555')
+  # A trailing zero byte keeps the little-endian number positive.
+  $number = { param([byte[]]$Bytes) New-Object System.Numerics.BigInteger (, [byte[]]($Bytes + [byte]0)) }
+  # Points are X, Y, Z, T. One formula adds and doubles, and it has no exceptions.
+  $sum = {
+    param($Q, $O)
+    $a = $big::Remainder($big::Multiply($Q[1] - $Q[0] + $p, $O[1] - $O[0] + $p), $p)
+    $b = $big::Remainder($big::Multiply($Q[1] + $Q[0], $O[1] + $O[0]), $p)
+    $c = $big::Remainder($big::Multiply($big::Remainder($big::Multiply($Q[3], $O[3]), $p), $d + $d), $p)
+    $e = $big::Remainder($big::Multiply($Q[2] + $Q[2], $O[2]), $p)
+    $f = $b - $a + $p; $g = $e - $c + $p; $h = $e + $c; $i = $b + $a
+    return , @($big::Remainder($big::Multiply($f, $g), $p), $big::Remainder($big::Multiply($h, $i), $p),
+      $big::Remainder($big::Multiply($g, $h), $p), $big::Remainder($big::Multiply($f, $i), $p))
+  }
+
+  [byte[]]$r = $Signature[0..31]
+  $s = & $number $Signature[32..63]
+  if ($s.CompareTo($l) -ge 0) { return $false }
+
+  [byte[]]$yBytes = $Key.Clone()
+  $odd = $yBytes[31] -shr 7
+  $yBytes[31] = $yBytes[31] -band 127
+  $y = & $number $yBytes
+  if ($y.CompareTo($p) -ge 0) { return $false }
+  $yy = $big::Remainder($y * $y, $p)
+  $xx = $big::Remainder(($yy - $one + $p) * $big::ModPow($d * $yy + $one, $p - 2, $p), $p)
+  $x = $big::ModPow($xx, $big::Divide($p + 3, 8), $p)
+  if (-not $big::Remainder($x * $x, $p).Equals($xx)) {
+    $x = $big::Remainder($x * $big::ModPow(2, $big::Divide($p - 1, 4), $p), $p)
+  }
+  if (-not $big::Remainder($x * $x, $p).Equals($xx) -or ($x.IsZero -and $odd)) { return $false }
+  if ([int](-not $x.IsEven) -ne $odd) { $x = $p - $x }
+
+  $bx = $big::Parse('15112221349535400772501151409588531511454012693041857206046113283949847762202')
+  $by = $big::Parse('46316835694926478169428394003475163141307993866256225615783033603165251855960')
+  $base = @($bx, $by, $one, $big::Remainder($bx * $by, $p))
+  $minusX = $p - $x
+  $minusA = @($minusX, $y, $one, $big::Remainder($minusX * $y, $p))
+  $both = & $sum $base $minusA
+
+  $sha = [System.Security.Cryptography.SHA512]::Create()
+  try { $digest = $sha.ComputeHash([byte[]]($r + $Key + $Message)) }
+  finally { $sha.Dispose() }
+  [byte[]]$hBytes = ($big::Remainder((& $number $digest), $l)).ToByteArray() + (New-Object byte[] 32)
+
+  $total = @($big::Zero, $one, $one, $big::Zero)
+  for ($bit = 255; $bit -ge 0; $bit--) {
+    $total = & $sum $total $total
+    $byte = $bit -shr 3
+    $mask = 1 -shl ($bit -band 7)
+    $useBase = [bool]($Signature[32 + $byte] -band $mask)
+    $useKey = [bool]($hBytes[$byte] -band $mask)
+    if ($useBase -and $useKey) { $total = & $sum $total $both }
+    elseif ($useBase) { $total = & $sum $total $base }
+    elseif ($useKey) { $total = & $sum $total $minusA }
+  }
+
+  $inverse = $big::ModPow($total[2], $p - 2, $p)
+  $rx = $big::Remainder($total[0] * $inverse, $p)
+  $ry = $big::Remainder($total[1] * $inverse, $p)
+  [byte[]]$encoded = ($ry.ToByteArray() + (New-Object byte[] 32))[0..31]
+  if (-not $rx.IsEven) { $encoded[31] = $encoded[31] -bor 128 }
+  return [Convert]::ToBase64String($encoded) -ceq [Convert]::ToBase64String($r)
+}
+
 # Verify $Manifest against "$Url.sig" for release $ReleaseVersion. The signature
 # covers a statement rebuilt here, never parsed from the download, so a signed
 # manifest from another release or for the other manifest does not verify.
@@ -839,15 +951,22 @@ function Find-OpenSsl3 {
 # apps/cli/src/services/update/checksum-signature.ts (format: RELEASING.md).
 function Assert-ManifestSignature([string]$Url, [string]$Manifest, [string]$Name, [string]$ReleaseVersion) {
   if (-not $ReleasePublicKey) { return }
-  $opensslPath = Find-OpenSsl3
-  if (-not $opensslPath) { throw 'Signed installs require OpenSSL 3 (openssl pkeyutl -rawin): install Git for Windows, or on macOS run brew install openssl@3.' }
   Invoke-BoundedDownload -Url "$Url.sig" -DestinationPath "$Manifest.sig" -MaxBytes 64 -Label 'checksum signature'
   $digest = (Get-FileHash -LiteralPath $Manifest -Algorithm SHA256).Hash.ToLowerInvariant()
-  $statement = "kunai-release-manifest v1`nversion: $ReleaseVersion`nfile: $Name`nsha256: $digest`n"
-  [IO.File]::WriteAllBytes("$Manifest.statement", [Text.Encoding]::ASCII.GetBytes($statement))
-  [IO.File]::WriteAllBytes("$Manifest.der", [Convert]::FromBase64String($ReleasePublicKey))
-  $result = Invoke-CapturedProcess $opensslPath @('pkeyutl', '-verify', '-pubin', '-keyform', 'DER', '-inkey', "$Manifest.der", '-rawin', '-in', "$Manifest.statement", '-sigfile', "$Manifest.sig")
-  if ($result.ExitCode -ne 0) { throw "Checksum signature verification failed: $Name is not signed for v$ReleaseVersion." }
+  $statement = [Text.Encoding]::ASCII.GetBytes("kunai-release-manifest v1`nversion: $ReleaseVersion`nfile: $Name`nsha256: $digest`n")
+  $spki = [Convert]::FromBase64String($ReleasePublicKey)
+  $opensslPath = Find-OpenSsl3
+  if ($opensslPath) {
+    [IO.File]::WriteAllBytes("$Manifest.statement", $statement)
+    [IO.File]::WriteAllBytes("$Manifest.der", $spki)
+    $result = Invoke-CapturedProcess $opensslPath @('pkeyutl', '-verify', '-pubin', '-keyform', 'DER', '-inkey', "$Manifest.der", '-rawin', '-in', "$Manifest.statement", '-sigfile', "$Manifest.sig")
+    $valid = $result.ExitCode -eq 0
+  }
+  else {
+    # An Ed25519 SPKI is a fixed 12-byte header and the 32-byte key.
+    $valid = $spki.Length -eq 44 -and (Test-Ed25519Signature $spki[12..43] ([IO.File]::ReadAllBytes("$Manifest.sig")) $statement)
+  }
+  if (-not $valid) { throw "Checksum signature verification failed: $Name is not signed for v$ReleaseVersion." }
 }
 
 function Get-ChecksumEntry([string]$ManifestPath, [string]$AssetName) {
@@ -1163,7 +1282,6 @@ function Write-Manifest(
   $tmp = "$manifestPath.tmp-$PID"
   Write-Utf8File $tmp (($manifest | ConvertTo-Json -Depth 6) + "`n")
   Move-Item -Force -Path $tmp -Destination $manifestPath
-  Write-Info "Recorded install method ($MethodName)."
 }
 
 function Invoke-WithManifestPublication([string]$Ver, [scriptblock]$Action) {
@@ -1950,8 +2068,6 @@ function Write-KunaiPathDiagnostic {
 
   $candidates = @(Get-KunaiPathCandidates)
   $winner = if ($candidates.Count -gt 0) { $candidates[0] } else { $null }
-  $winnerText = if ($null -eq $winner) { '(none)' } else { $winner }
-  Write-Info "PATH winner: $winnerText"
 
   if ($null -eq $winner -or -not [string]::Equals($winner, $InstalledPath, [System.StringComparison]::OrdinalIgnoreCase)) {
     Write-Info "Planned native path: $InstalledPath"
@@ -1968,6 +2084,7 @@ function Write-KunaiPathDiagnostic {
     $others = @($candidates | Where-Object {
         -not [string]::Equals($_, $InstalledPath, [System.StringComparison]::OrdinalIgnoreCase)
       })
+    Write-Info "PATH winner: $winner"
     Write-Warn 'Another kunai comes earlier on your PATH and will keep running instead:'
     foreach ($entry in $others) { Write-Host "    $entry" }
 
@@ -2734,10 +2851,7 @@ function Install-Binary {
   elseif ($SkipPathUpdate) {
     Write-Info "PATH activation is environment-managed; ensure $BinDir is present before running kunai."
   }
-  else {
-    Write-Info "PATH activation: new terminals inherit $BinDir. Reopen the terminal if this shell cannot find kunai."
-  }
-  Write-Info "Installed kunai -> $BinPath (v$resolved at $versionPath)"
+  Write-Info "Installed kunai v$resolved in $BinDir"
   Send-ReleaseMarker $base $activationPrevious $resolved
 }
 
@@ -2827,7 +2941,7 @@ if ($null -ne $ProfileDir -and $Method -ne 'binary') {
 }
 Assert-ProfileFilesystem
 
-Write-Host 'Kunai installer' -ForegroundColor Cyan
+Write-Greeting 'Kunai installer' 'Films, series, anime and YouTube in your terminal'
 
 switch ($Method) {
   'binary' { Install-Binary }
@@ -2911,8 +3025,8 @@ Install-OptionalDeps
 if ($DryRun) {
   Write-Host 'Dry run complete.'
 }
-else { Write-Host 'Done.' -ForegroundColor Green }
 if ($ProfileDir) {
+  if (-not $DryRun) { Write-Host 'Done.' -ForegroundColor Green }
   $binEscaped = $BinPath.Replace("'", "''")
   if (-not $DryRun) { Write-Host "This install belongs to the profile at $ProfileDir." }
   Write-Host "Invoke its profile launcher directly, e.g.:"
@@ -2920,10 +3034,24 @@ if ($ProfileDir) {
   Write-Host "Update any time:  & '$binEscaped' upgrade"
   Write-Host "Remove:           & '$binEscaped' uninstall"
 }
-else {
-  Write-Host 'Watch something:'
-  Write-Host '  kunai -q -S "Dune"     search and play in one step'
-  Write-Host '  kunai                  browse, with a two-question setup'
-  Write-Host 'Update any time:  kunai upgrade'
-  Write-Host 'Remove:          kunai uninstall'
+elseif (-not $DryRun) {
+  Write-Host ''
+  Write-Host 'Done. Type kunai to start.' -ForegroundColor Green
+  Write-Host ''
+  Write-Host '  kunai -q -S "Dune"     find a film and play it'
+  Write-Host '  kunai upgrade          get the newest version'
+  Write-Host '  kunai uninstall        remove it'
+
+  # The first run can start here, before anyone has to find a new window. Only
+  # someone at the keyboard is asked: -Yes, CI and a pipe never open an app.
+  $opens = if ($Method -eq 'binary') { $BinPath } else { (Get-Command kunai -ErrorAction SilentlyContinue).Source }
+  $asked = -not $Yes -and -not $env:CI -and -not [Console]::IsInputRedirected -and -not [Console]::IsOutputRedirected
+  if ($asked -and $opens -and (Test-Path -LiteralPath $opens)) {
+    Write-Host ''
+    if ((Read-Host 'Open Kunai now? [Y/n]') -match '^\s*([Yy].*)?$') {
+      # The install is finished whatever happens in there.
+      try { & $opens } catch { Write-Warn "Kunai did not open: $($_.Exception.Message)" }
+      $global:LASTEXITCODE = 0
+    }
+  }
 }

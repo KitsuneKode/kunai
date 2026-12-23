@@ -4,14 +4,11 @@ import {
   buildPickerActionContext,
   chooseFromListShell,
   type ListShellActionContext,
-  type ShellOption,
 } from "@/app-shell/pickers";
 
-import { exportDurablePlaylist, importDurablePlaylist } from "./playlist-exchange-workflow";
-import { editPlaylistItems } from "./playlist-items-workflow";
+import { bringKanna, toggleKanna } from "./kanna-workflow";
 
 export { buildPickerActionContext };
-import { companionFallbackGlyph, companionToggleable } from "@/app-shell/companion-policy";
 import { shellFeedbackTimers } from "@/app-shell/dismiss-timer-registry";
 import { exportLocalSupportBundle } from "@/app-shell/export-local-support-bundle";
 import {
@@ -33,19 +30,13 @@ import { titleInfoFromSearchResult } from "@/app/bootstrap/title-info";
 import { mapAnimeDiscoveryResultToProviderNative } from "@/app/discover/anime-provider-mapping";
 import { chooseSearchResultTitle } from "@/app/search/browse-option-mappers";
 import type { Container } from "@/container";
-import { projectWatchProgress } from "@/domain/continuation/watch-progress";
 import { isTitleLevelContent } from "@/domain/media/content-kind";
-import { normalizeMediaKind, presentMedia } from "@/domain/media/media-presentation";
+import { presentMedia } from "@/domain/media/media-presentation";
 import { isPlaybackSessionActive } from "@/domain/session/SessionState";
 import { parsePlaybackTargetRef } from "@/domain/share/playback-target-ref";
 import type { EpisodeInfo as PlaybackEpisodeInfo, SearchResult, TitleInfo } from "@/domain/types";
 import { readClipboard } from "@/infra/clipboard";
 import { openExternalUrlAndWait, defaultKunaiDocsUrl } from "@/infra/shell/open-external-url";
-import {
-  readLatestHistoryByTitle,
-  historyContentType,
-  isFinished,
-} from "@/services/continuation/history-progress";
 import {
   buildDiagnosticEvent,
   buildDownloadDiagnosticEvent,
@@ -66,8 +57,6 @@ import type { DownloadJobRecord } from "@/services/storage/storage-read-models";
 import { cancelRootOverlay } from "../cancel-root-overlay";
 import type { ShellAction } from "../types";
 import { openMachineCheck } from "./first-run";
-import { relativeHistoryDate } from "./history-workflows";
-import { promptPlaylistName } from "./playlist-name-prompt";
 import {
   handleForgetTitleProviderPreference,
   handleProvidersHub,
@@ -294,7 +283,9 @@ const actionHandlers: Record<string, ActionHandler | undefined> = {
     c.stateManager.dispatch({ type: "TOGGLE_COMPANION_PANE" });
     return "handled";
   },
-  pet: async (c) => handleCompanionToggle(c),
+  pet: (c) => toggleKanna(c),
+  "call-kanna": (c) => bringKanna(c),
+  welcome: async (c) => (await import("./welcome")).replayOpening(c),
   "mark-anime": (c) => handleMarkKind(c, "anime"),
   "mark-series": (c) => handleMarkKind(c, "series"),
   share: (c) => handleShare(c),
@@ -308,11 +299,11 @@ const actionHandlers: Record<string, ActionHandler | undefined> = {
   "mark-season-watched": (c) => handleMarkSeasonWatched(c),
   "mark-up-to-episode": (c) => handleMarkUpToEpisode(c),
   watch: (c) => handleWatch(c),
-  watchlist: (c) => handleWatchlist(c),
-  favorites: (c) => handleFavorites(c),
-  playlists: (c) => handlePlaylists(c),
-  "up-next": (c) => handleUpNext(c),
-  playlist: (c) => handlePlaylists(c),
+  watchlist: (c) => openListScreen(c, { type: "saved", view: "watchlist" }),
+  favorites: (c) => openListScreen(c, { type: "saved", view: "favorites" }),
+  playlists: (c) => openListScreen(c, { type: "queue", view: "playlists" }),
+  "up-next": (c) => openListScreen(c, { type: "queue" }),
+  playlist: (c) => openListScreen(c, { type: "queue", view: "playlists" }),
   "playlist-add": (c) => handlePlaylistAdd(c),
   "queue-season": (c) => handleQueueSeason(c),
   stats: (c) => handleStats(c),
@@ -390,6 +381,15 @@ const withOverlay = async <T>(
     }
   }
 };
+
+/** A list plays what is picked by itself, on whatever screen is underneath. */
+async function openListScreen(
+  container: Container,
+  overlay: Parameters<typeof openRootOwnedOverlay>[1],
+): Promise<"handled"> {
+  await openRootOwnedOverlay(container, overlay);
+  return "handled";
+}
 
 async function handleHistory(container: Container): Promise<"handled"> {
   await openRootOwnedOverlay(container, { type: "history" });
@@ -504,32 +504,6 @@ async function handleSettings(
   await openRootOwnedOverlay(container, {
     type: "settings",
     ...(options.initialSectionId ? { initialSectionId: options.initialSectionId } : {}),
-  });
-  return "handled";
-}
-
-/**
- * `/pet` — the in-app way back for Kanna. The toggle writes the persisted
- * `companionPet` preference; `companion-policy`'s preference source reads it
- * live, so she appears/disappears on the next render without a restart.
- */
-async function handleCompanionToggle(container: Container): Promise<"handled"> {
-  if (!companionToggleable()) {
-    container.stateManager.dispatch({
-      type: "SET_PLAYBACK_FEEDBACK",
-      note: "KUNAI_PET decides this for now. Unset it to change her here.",
-    });
-    return "handled";
-  }
-  const next = container.config.companionPet === "off" ? "auto" : "off";
-  await container.config.update({ companionPet: next });
-  await container.config.save();
-  container.stateManager.dispatch({
-    type: "SET_PLAYBACK_FEEDBACK",
-    note:
-      next === "off"
-        ? "Kanna is resting. /pet brings her back."
-        : `${companionFallbackGlyph()} Kanna is back.`,
   });
   return "handled";
 }
@@ -1194,7 +1168,7 @@ async function handleBookmark(container: Container): Promise<"handled"> {
   if (!title) {
     container.stateManager.dispatch({
       type: "SET_PLAYBACK_FEEDBACK",
-      note: "Play or select a title before bookmarking it.",
+      note: "Pick a title first, then save it.",
     });
     return "handled";
   }
@@ -1227,7 +1201,7 @@ async function handleBookmark(container: Container): Promise<"handled"> {
     type: "SET_PLAYBACK_FEEDBACK",
     note:
       result === "added"
-        ? `Bookmarked "${title.name}" in your watchlist.`
+        ? `Saved "${title.name}" to your watchlist.`
         : `Removed "${title.name}" from your watchlist.`,
   });
   return "handled";
@@ -1467,806 +1441,6 @@ async function handleWatch(container: Container): Promise<ShellWorkflowResult> {
     episode: resolved.episode,
     ...(resolved.startSeconds !== undefined ? { startSeconds: resolved.startSeconds } : {}),
   };
-}
-
-async function handleWatchlist(container: Container): Promise<"handled"> {
-  const { listService, historyRepository, releaseProgressCache } = container;
-  const actionContext = buildPickerActionContext({ container, taskLabel: "Watchlist" });
-  // History cannot change inside this picker — read it once instead of per
-  // dialog iteration.
-  const history = readLatestHistoryByTitle(historyRepository);
-
-  while (true) {
-    const items = listService.getWatchlist();
-
-    // Build per-title progress from history
-    const progressMap = new Map<string, string>();
-    const nextEpisodeMap = new Map<string, string>();
-    const newEpisodeMap = new Map<string, number>();
-    const releaseProjections = releaseProgressCache.getByTitleIds(
-      items.map((item) => item.titleId),
-    );
-    for (const item of items) {
-      const latest = history[item.titleId];
-      if (!latest) continue;
-      const epCode =
-        historyContentType(latest) === "series" && latest.season && latest.episode
-          ? `S${String(latest.season).padStart(2, "0")}E${String(latest.episode).padStart(2, "0")}`
-          : null;
-      const progress = projectWatchProgress({
-        timestamp: latest.positionSeconds,
-        duration: latest.durationSeconds,
-        completed: latest.completed,
-      });
-      const statusLabel = isFinished(latest)
-        ? "watched"
-        : progress.percentage !== null
-          ? `${progress.percentage}%`
-          : "in progress";
-      const dateLabel = relativeHistoryDate(latest.updatedAt);
-      progressMap.set(item.titleId, [epCode, statusLabel, dateLabel].filter(Boolean).join(" · "));
-
-      // Compute next episode to watch (last watched + 1 for series)
-      if (historyContentType(latest) === "series" && latest.season && latest.episode) {
-        const nextEp = isFinished(latest)
-          ? `S${String(latest.season).padStart(2, "0")}E${String(latest.episode + 1).padStart(2, "0")}`
-          : epCode;
-        if (nextEp) nextEpisodeMap.set(item.titleId, nextEp);
-      }
-
-      const release = releaseProjections.get(item.titleId);
-      if (release?.status === "new-episodes" && release.newEpisodeCount > 0) {
-        newEpisodeMap.set(item.titleId, release.newEpisodeCount);
-      }
-    }
-
-    type WlAction = { type: "select"; titleId: string; title: string } | { type: "back" };
-
-    const options: ShellOption<WlAction>[] = [
-      ...items.map((item) => {
-        const progress = progressMap.get(item.titleId);
-        const nextEp = nextEpisodeMap.get(item.titleId);
-        const newCount = newEpisodeMap.get(item.titleId);
-        const newBadge = newCount ? `+${newCount} new` : null;
-        const nextBadge = nextEp ? `→ ${nextEp}` : null;
-        const detail = [item.mediaKind, progress ?? "not started", nextBadge, newBadge]
-          .filter(Boolean)
-          .join("  ·  ");
-        return {
-          value: { type: "select" as const, titleId: item.titleId, title: item.title },
-          label: newCount ? `${item.title}  ·  +${newCount} new` : item.title,
-          detail,
-        };
-      }),
-      { value: { type: "back" as const }, label: "Back" },
-    ];
-
-    const subtitle =
-      items.length > 0
-        ? `${items.length} title${items.length === 1 ? "" : "s"}`
-        : "Nothing in your watchlist yet. Add titles from search results via /wl.";
-
-    const picked = await chooseFromListShell({
-      title: "Watchlist",
-      subtitle,
-      actionContext,
-      options,
-    });
-
-    if (!picked || picked.type === "back") return "handled";
-
-    const attentionPreference = container.followedTitleRepository.get(picked.titleId)?.preference;
-    const isMuted = attentionPreference === "muted";
-    const isFollowing = attentionPreference === "following";
-
-    type SubAction = "search" | "follow" | "unfollow" | "unmute" | "mute" | "remove" | "back";
-
-    const sub = await chooseFromListShell({
-      title: picked.title,
-      subtitle: [
-        "Watchlist title",
-        isMuted ? "muted" : isFollowing ? "following releases" : "not following releases",
-      ].join("  ·  "),
-      actionContext,
-      options: [
-        {
-          value: "search" as SubAction,
-          label: "Open in search",
-          detail: "Search for this title to play it",
-        },
-        ...(isFollowing
-          ? [
-              {
-                value: "unfollow" as SubAction,
-                label: "Unfollow releases",
-                detail: "Return to neutral release attention without removing from Watchlist",
-              },
-            ]
-          : isMuted
-            ? [
-                {
-                  value: "unmute" as SubAction,
-                  label: "Unmute release notices",
-                  detail: "Stop suppressing release nudges for this title",
-                },
-              ]
-            : [
-                {
-                  value: "follow" as SubAction,
-                  label: "Follow releases",
-                  detail: "Show new episodes on Home, in the schedule and in notifications",
-                },
-              ]),
-        ...(!isFollowing && !isMuted
-          ? [
-              {
-                value: "mute" as SubAction,
-                label: "Mute release notices",
-                detail: "Keep it in Watchlist, but stop new-episode nudges",
-              },
-            ]
-          : isFollowing
-            ? [
-                {
-                  value: "mute" as SubAction,
-                  label: "Mute release notices",
-                  detail: "Suppress release nudges while keeping Watchlist saved",
-                },
-              ]
-            : []),
-        { value: "remove" as SubAction, label: "Remove from watchlist" },
-        { value: "back" as SubAction, label: "Back" },
-      ],
-    });
-
-    if (!sub || sub === "back") continue;
-
-    if (sub === "search") {
-      container.stateManager.dispatch({ type: "SET_SEARCH_QUERY", query: picked.title });
-      return "handled";
-    }
-
-    if (sub === "follow" || sub === "mute" || sub === "unfollow" || sub === "unmute") {
-      const pickedItem = items.find((item) => item.titleId === picked.titleId);
-      const actionId =
-        sub === "follow"
-          ? "follow"
-          : sub === "mute"
-            ? "mute"
-            : sub === "unmute"
-              ? "unmute"
-              : "unfollow";
-      const result = await createContainerMediaActionRouter(container).run({
-        actionId,
-        item: {
-          mediaKind: normalizeMediaKind(pickedItem?.mediaKind ?? "series"),
-          titleId: picked.titleId,
-          title: picked.title,
-        },
-        source: "watchlist",
-      });
-      if (result.status === "unsupported") {
-        container.stateManager.dispatch({
-          type: "SET_PLAYBACK_FEEDBACK",
-          note: result.reason,
-        });
-        continue;
-      }
-      container.stateManager.dispatch({
-        type: "SET_PLAYBACK_FEEDBACK",
-        note:
-          sub === "follow"
-            ? `Following future releases for "${picked.title}".`
-            : sub === "mute"
-              ? `Muted future release notices for "${picked.title}".`
-              : isMuted
-                ? `Unmuted release notices for "${picked.title}".`
-                : `Stopped following future releases for "${picked.title}".`,
-      });
-      continue;
-    }
-
-    if (sub === "remove") {
-      const pickedItem = items.find((item) => item.titleId === picked.titleId);
-      const confirm = await chooseFromListShell({
-        title: `Remove "${picked.title}" from watchlist?`,
-        subtitle: "This only removes it from your watchlist, not your history",
-        actionContext,
-        options: [
-          { value: true, label: "Remove from watchlist" },
-          { value: false, label: "Keep it" },
-        ],
-      });
-      if (confirm) {
-        const undoBefore = container.sessionUndo?.captureListItem("watchlist", picked.titleId);
-        listService.removeFromWatchlist(picked.titleId);
-        container.sessionUndo?.recordListItem(
-          "watchlist",
-          picked.titleId,
-          "removed from watchlist",
-          "watchlist remove",
-          undoBefore,
-        );
-        await mirrorListMembershipChange(
-          container,
-          {
-            titleId: picked.titleId,
-            mediaKind: pickedItem?.mediaKind === "movie" ? "movie" : "series",
-            title: picked.title,
-          },
-          { list: "watchlist", present: false },
-        );
-      }
-    }
-  }
-}
-
-// ─── Favorites ─────────────────────────────────────────────────────────────────
-
-async function handleFavorites(container: Container): Promise<"handled"> {
-  const { listService } = container;
-  const actionContext = buildPickerActionContext({ container, taskLabel: "Favorites" });
-
-  while (true) {
-    const items = listService.getFavorites();
-
-    type FavAction = { type: "remove"; titleId: string; title: string } | { type: "back" };
-
-    const options: ShellOption<FavAction>[] = [
-      ...items.map((item) => ({
-        value: { type: "remove" as const, titleId: item.titleId, title: item.title },
-        label: item.title,
-        detail: item.mediaKind,
-      })),
-      { value: { type: "back" as const }, label: "Back" },
-    ];
-
-    const subtitle =
-      items.length > 0
-        ? `${items.length} title${items.length === 1 ? "" : "s"}  ·  select to remove`
-        : "No favorites yet.";
-
-    const picked = await chooseFromListShell({
-      title: "Favorites",
-      subtitle,
-      actionContext,
-      options,
-    });
-
-    if (!picked || picked.type === "back") return "handled";
-
-    const undoBefore = container.sessionUndo?.captureListItem("favorites", picked.titleId);
-    listService.removeFromFavorites(picked.titleId);
-    container.sessionUndo?.recordListItem(
-      "favorites",
-      picked.titleId,
-      "removed from favorites",
-      "favorite remove",
-      undoBefore,
-    );
-    await mirrorListMembershipChange(
-      container,
-      {
-        titleId: picked.titleId,
-        mediaKind:
-          items.find((item) => item.titleId === picked.titleId)?.mediaKind === "movie"
-            ? "movie"
-            : "series",
-        title: picked.title,
-      },
-      { list: "favorite", present: false },
-    );
-  }
-}
-
-// ─── Playlists ─────────────────────────────────────────────────────────────────
-
-async function handlePlaylists(container: Container): Promise<ShellWorkflowResult> {
-  const { durablePlaylistService, queueService } = container;
-  const actionContext = buildPickerActionContext({ container, taskLabel: "Playlists" });
-
-  while (true) {
-    const playlists = durablePlaylistService.listPlaylists();
-
-    type PlaylistAction =
-      | { type: "playlist"; id: string; name: string }
-      | { type: "create" }
-      | { type: "export" }
-      | { type: "import" }
-      | { type: "up-next" }
-      | { type: "back" };
-    const options: ShellOption<PlaylistAction>[] = [
-      ...playlists.map((playlist) => ({
-        value: { type: "playlist" as const, id: playlist.id, name: playlist.name },
-        label: playlist.name,
-        detail: playlist.description,
-      })),
-      { value: { type: "create" as const }, label: "Create empty playlist" },
-      ...(container.featureFlags.playlistSharing
-        ? [
-            {
-              value: { type: "export" as const },
-              label: "Export playlist",
-              detail: "Write a safe Kunai playlist JSON file",
-            },
-            {
-              value: { type: "import" as const },
-              label: "Import playlist",
-              detail: "Read a Kunai playlist JSON file from the exchange folder",
-            },
-          ]
-        : []),
-      {
-        value: { type: "up-next" as const },
-        label: "Open Up Next",
-        detail: "Manage the current playback order",
-      },
-      { value: { type: "back" as const }, label: "Back" },
-    ];
-
-    const picked = await chooseFromListShell({
-      title: "Playlists",
-      subtitle:
-        playlists.length > 0
-          ? `${playlists.length} saved playlist${playlists.length === 1 ? "" : "s"}`
-          : "No saved playlists yet. Save Up Next as a playlist to start.",
-      actionContext,
-      options,
-    });
-
-    if (!picked || picked.type === "back") return "handled";
-
-    if (picked.type === "up-next") {
-      return handleUpNext(container);
-    }
-
-    if (picked.type === "create") {
-      const name = await promptPlaylistName(container, {
-        title: "Create playlist",
-        subtitle: "Choose a name for the new playlist",
-        actionContext,
-      });
-      if (!name) continue;
-      const playlist = durablePlaylistService.createPlaylist(name);
-      container.stateManager.dispatch({
-        type: "SET_PLAYBACK_FEEDBACK",
-        note: `Created playlist "${playlist.name}".`,
-      });
-      continue;
-    }
-
-    if (picked.type === "export") {
-      await exportDurablePlaylist(container, actionContext);
-      continue;
-    }
-
-    if (picked.type === "import") {
-      await importDurablePlaylist(container, actionContext);
-      continue;
-    }
-
-    const itemAction = await chooseFromListShell({
-      title: picked.name,
-      subtitle: "Saved playlist",
-      actionContext,
-      options: [
-        {
-          value: "load" as const,
-          label: "Load into Up Next",
-          detail: "Append playlist items without autoplaying",
-        },
-        {
-          value: "edit" as const,
-          label: "Edit items",
-          detail: "Reorder or remove what this playlist holds",
-        },
-        {
-          value: "rename" as const,
-          label: "Rename playlist",
-        },
-        {
-          value: "delete" as const,
-          label: "Delete playlist",
-          detail: "Remove this durable playlist and its saved items",
-        },
-        { value: "export" as const, label: "Export playlist" },
-        { value: "back" as const, label: "Back" },
-      ],
-    });
-
-    if (itemAction === "load") {
-      const loaded = durablePlaylistService.loadIntoQueue(queueService, picked.id);
-      container.stateManager.dispatch({
-        type: "SET_PLAYBACK_FEEDBACK",
-        note:
-          loaded > 0
-            ? `Loaded ${loaded} item(s) from "${picked.name}" into Up Next.`
-            : "Selected playlist is empty.",
-      });
-    } else if (itemAction === "edit") {
-      await editPlaylistItems(container, picked, actionContext);
-    } else if (itemAction === "rename") {
-      const nextName = await promptPlaylistName(container, {
-        title: "Rename playlist",
-        subtitle: picked.name,
-        initialValue: picked.name,
-        actionContext,
-      });
-      if (!nextName || nextName === picked.name) {
-        continue;
-      }
-      const renamed = durablePlaylistService.renamePlaylist(picked.id, nextName);
-      container.stateManager.dispatch({
-        type: "SET_PLAYBACK_FEEDBACK",
-        note: `Renamed playlist to "${renamed.name}".`,
-      });
-    } else if (itemAction === "delete") {
-      const confirm = await chooseFromListShell({
-        title: `Delete "${picked.name}"?`,
-        subtitle: "This removes the durable playlist only, not Watchlist or Up Next.",
-        actionContext,
-        options: [
-          { value: true, label: "Delete playlist" },
-          { value: false, label: "Keep playlist" },
-        ],
-      });
-      if (confirm) {
-        durablePlaylistService.deletePlaylist(picked.id);
-        container.stateManager.dispatch({
-          type: "SET_PLAYBACK_FEEDBACK",
-          note: `Deleted playlist "${picked.name}".`,
-        });
-      }
-    } else if (itemAction === "export") {
-      await exportDurablePlaylist(container, actionContext);
-    }
-  }
-}
-
-// ─── Up Next ───────────────────────────────────────────────────────────────────
-
-async function handleUpNext(container: Container): Promise<ShellWorkflowResult> {
-  const { queueService, listService } = container;
-  const actionContext = buildPickerActionContext({ container, taskLabel: "Up Next" });
-
-  while (true) {
-    const status = queueService.getStatus();
-    const all = queueService.getAll();
-
-    type PlAction =
-      | {
-          type: "item";
-          id: string;
-          title: string;
-          mediaKind: string;
-          titleId: string;
-          season?: number;
-          episode?: number;
-          played: boolean;
-        }
-      | { type: "clear-played" }
-      | { type: "clear-all" }
-      | { type: "refill" }
-      | { type: "snapshot-queue" }
-      | { type: "export-durable" }
-      | { type: "import-durable" }
-      | { type: "load-durable" }
-      | { type: "back" };
-
-    const staleNote =
-      status.isStale && status.lastActivityAt
-        ? `  ·  last active ${describeStaleness(status.lastActivityAt)}`
-        : "";
-
-    const subtitle =
-      all.length > 0
-        ? `${status.unplayedCount} up next · ${all.length - status.unplayedCount} played${staleNote}`
-        : "Up Next is empty. Add a title with /playlist-add.";
-
-    const firstUnplayedId = all.find((i) => !i.playedAt)?.id;
-
-    const options: ShellOption<PlAction>[] = [
-      ...all.map((item) => {
-        const ep =
-          item.season !== null &&
-          item.season !== undefined &&
-          item.episode !== null &&
-          item.episode !== undefined
-            ? ` S${String(item.season).padStart(2, "0")}E${String(item.episode).padStart(2, "0")}`
-            : "";
-        const played = item.playedAt !== undefined;
-        const isNext = !played && item.id === firstUnplayedId;
-        const addedLabel = relativeHistoryDate(item.addedAt);
-        const prefix = played ? "✓  " : isNext ? "▶  " : "   ";
-        const label = `${prefix}${item.title}${ep}`;
-        const detail = played
-          ? `played ${relativeHistoryDate(item.playedAt ?? item.addedAt)}  ·  ${item.mediaKind}`
-          : isNext
-            ? `next up  ·  ${item.mediaKind}  ·  added ${addedLabel}`
-            : `queued  ·  ${item.mediaKind}  ·  added ${addedLabel}`;
-        return {
-          value: {
-            type: "item" as const,
-            id: item.id,
-            title: item.title,
-            mediaKind: item.mediaKind,
-            titleId: item.titleId,
-            season: item.season,
-            episode: item.episode,
-            played,
-          },
-          label,
-          detail,
-        };
-      }),
-      ...(all.some((i) => i.playedAt)
-        ? [{ value: { type: "clear-played" as const }, label: "Clear played items" }]
-        : []),
-      ...(all.length > 0
-        ? [{ value: { type: "clear-all" as const }, label: "Clear entire queue" }]
-        : []),
-      ...(all.length > 0
-        ? [
-            {
-              value: { type: "snapshot-queue" as const },
-              label: "Save Up Next as playlist",
-              detail: "Create a durable playlist from the current Up Next identities",
-            },
-          ]
-        : []),
-      // Import/export are the "sharing" surface — gated behind the playlistSharing
-      // feature flag so the playlist exchange folder I/O only appears when enabled.
-      ...(container.featureFlags.playlistSharing
-        ? [
-            {
-              value: { type: "export-durable" as const },
-              label: "Export playlist",
-              detail: "Write a safe Kunai playlist JSON file",
-            },
-            {
-              value: { type: "import-durable" as const },
-              label: "Import playlist",
-              detail: "Read a Kunai playlist JSON file from the playlist exchange folder",
-            },
-          ]
-        : []),
-      { value: { type: "refill" as const }, label: "Refill from watchlist" },
-      {
-        value: { type: "load-durable" as const },
-        label: "Play saved playlist",
-        detail: "Load a durable playlist into Up Next",
-      },
-      { value: { type: "back" as const }, label: "Back" },
-    ];
-
-    const picked = await chooseFromListShell({
-      title: `Up Next · ${status.unplayedCount} queued`,
-      subtitle,
-      actionContext,
-      options,
-    });
-
-    if (!picked || picked.type === "back") return "handled";
-
-    if (picked.type === "refill") {
-      const undoBefore = container.sessionUndo?.captureQueue();
-      const added = queueService.refillFromWatchlist(listService);
-      container.sessionUndo?.recordQueueChange(
-        "refilled queue from watchlist",
-        "queue refill",
-        undoBefore ?? [],
-      );
-      container.stateManager.dispatch({
-        type: "SET_PLAYBACK_FEEDBACK",
-        note: added > 0 ? `Added ${added} titles from watchlist.` : "Nothing new to add.",
-      });
-      continue;
-    }
-
-    if (picked.type === "snapshot-queue") {
-      const playlist = container.durablePlaylistService.createPlaylist(
-        `Queue ${new Date().toISOString().slice(0, 10)}`,
-        "Saved from Up Next",
-      );
-      for (const item of all) {
-        container.durablePlaylistService.addItem(playlist.id, {
-          titleId: item.titleId,
-          mediaKind: item.mediaKind,
-          contentType: item.contentType,
-          externalIds: item.externalIds,
-          title: item.title,
-          season: item.season,
-          episode: item.episode,
-          absoluteEpisode: item.absoluteEpisode,
-        });
-      }
-      container.stateManager.dispatch({
-        type: "SET_PLAYBACK_FEEDBACK",
-        note: `Saved ${all.length} Up Next item(s) to "${playlist.name}".`,
-      });
-      continue;
-    }
-
-    if (picked.type === "export-durable") {
-      await exportDurablePlaylist(container, actionContext);
-      continue;
-    }
-
-    if (picked.type === "import-durable") {
-      await importDurablePlaylist(container, actionContext);
-      continue;
-    }
-
-    if (picked.type === "load-durable") {
-      const playlists = container.durablePlaylistService.listPlaylists();
-      if (playlists.length === 0) {
-        container.stateManager.dispatch({
-          type: "SET_PLAYBACK_FEEDBACK",
-          note: "No saved playlists yet. Save the queue as a durable playlist first.",
-        });
-        continue;
-      }
-
-      const selectedPlaylist = await chooseFromListShell({
-        title: "Play Saved Playlist",
-        subtitle: "Load playlist items into Up Next without autoplaying",
-        actionContext,
-        options: playlists.map((playlist) => ({
-          value: playlist.id,
-          label: playlist.name,
-          detail: playlist.description,
-        })),
-      });
-      if (!selectedPlaylist) continue;
-
-      const undoBefore = container.sessionUndo?.captureQueue();
-      const loaded = container.durablePlaylistService.loadIntoQueue(queueService, selectedPlaylist);
-      container.sessionUndo?.recordQueueChange(
-        "loaded playlist into queue",
-        "playlist load",
-        undoBefore ?? [],
-      );
-      const playlist = playlists.find((item) => item.id === selectedPlaylist);
-      container.stateManager.dispatch({
-        type: "SET_PLAYBACK_FEEDBACK",
-        note:
-          loaded > 0
-            ? `Loaded ${loaded} item(s) from "${playlist?.name ?? "playlist"}" into Up Next.`
-            : "Selected playlist is empty.",
-      });
-      continue;
-    }
-
-    if (picked.type === "clear-played") {
-      const undoBefore = container.sessionUndo?.captureQueue();
-      queueService.clearPlayed();
-      container.sessionUndo?.recordQueueChange(
-        "cleared played items",
-        "played clear",
-        undoBefore ?? [],
-      );
-      continue;
-    }
-
-    if (picked.type === "clear-all") {
-      const confirm = await chooseFromListShell({
-        title: "Clear entire queue?",
-        subtitle: "Clears every queued item (z restores it briefly after)",
-        actionContext,
-        options: [
-          { value: true, label: "Yes, clear all" },
-          { value: false, label: "Cancel" },
-        ],
-      });
-      if (confirm) {
-        const undoBefore = container.sessionUndo?.captureQueue();
-        queueService.clear();
-        container.sessionUndo?.recordQueueChange("cleared queue", "queue clear", undoBefore ?? []);
-      }
-      continue;
-    }
-
-    if (picked.type === "item") {
-      const allIndex = all.findIndex((item) => item.id === picked.id);
-      const canMoveUp = allIndex > 0;
-      const canMoveDown = allIndex >= 0 && allIndex < all.length - 1;
-      const itemAction = await chooseFromListShell({
-        title: picked.title,
-        subtitle: picked.played
-          ? "Played queue item"
-          : "Queued item  ·  play now or manage this entry",
-        actionContext,
-        options: [
-          ...(picked.played
-            ? []
-            : [
-                {
-                  value: "play" as const,
-                  label: "Play now",
-                  detail: "Start this queue item immediately",
-                },
-              ]),
-          ...(canMoveUp
-            ? [
-                {
-                  value: "move-up" as const,
-                  label: "Move up",
-                  detail: "Play this earlier in the queue",
-                },
-              ]
-            : []),
-          ...(canMoveDown
-            ? [
-                {
-                  value: "move-down" as const,
-                  label: "Move down",
-                  detail: "Play this later in the queue",
-                },
-              ]
-            : []),
-          {
-            value: "back" as const,
-            label: "Back",
-            detail: "Keep this item in the queue",
-          },
-          {
-            value: "remove" as const,
-            label: "Remove from queue",
-            detail: "Delete only this queue item",
-          },
-        ],
-      });
-      if (itemAction === "remove") {
-        const undoBefore = container.sessionUndo?.captureQueue();
-        queueService.remove(picked.id);
-        container.sessionUndo?.recordQueueChange(
-          "removed from queue",
-          "queue remove",
-          undoBefore ?? [],
-        );
-      } else if (itemAction === "move-up") {
-        const undoBefore = container.sessionUndo?.captureQueue();
-        queueService.moveUpInQueue(picked.id);
-        container.sessionUndo?.recordQueueChange(
-          "reordered queue",
-          "queue reorder",
-          undoBefore ?? [],
-        );
-        continue;
-      } else if (itemAction === "move-down") {
-        const undoBefore = container.sessionUndo?.captureQueue();
-        queueService.moveDownInQueue(picked.id);
-        container.sessionUndo?.recordQueueChange(
-          "reordered queue",
-          "queue reorder",
-          undoBefore ?? [],
-        );
-        continue;
-      } else if (itemAction === "play") {
-        return {
-          type: "history-entry",
-          title: {
-            id: picked.titleId,
-            type: picked.mediaKind === "movie" ? "movie" : "series",
-            name: picked.title,
-          },
-          episode:
-            picked.season !== undefined && picked.episode !== undefined
-              ? { season: picked.season, episode: picked.episode }
-              : undefined,
-        };
-      }
-      continue;
-    }
-  }
-}
-
-function describeStaleness(lastActivityAt: string): string {
-  const ms = Date.now() - new Date(lastActivityAt).getTime();
-  const days = Math.floor(ms / 86400000);
-  if (days === 0) return "today";
-  if (days === 1) return "yesterday";
-  return `${days} days ago`;
 }
 
 // ─── Stats ──────────────────────────────────────────────────────────────────────

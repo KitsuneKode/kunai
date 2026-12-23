@@ -1,6 +1,8 @@
 import { Text } from "ink";
+import { useSyncExternalStore } from "react";
 
 import { companionFallbackGlyph } from "../companion-policy";
+import { kannaRoams, subscribeKannaRoams } from "../kanna/roaming";
 import { measureColumns, truncateLine } from "../shell-text";
 import { palette } from "../shell-theme";
 import { useShellDimensions } from "../use-viewport-policy";
@@ -41,13 +43,14 @@ const TAIL_INTERVAL_MS = 90;
  * terminal that cannot host an image gets the same reaction. The whole line
  * arrives immediately and only the mark moves. Reduced motion keeps it still.
  *
- * `showGlyph` is off where the illustrated fox stands beside the line: one fox
- * per surface, never her picture and her emoji together.
+ * `showGlyph` is off where the illustrated fox stands beside the line, and it
+ * stays off while she walks about on this screen: one fox, never her picture and
+ * her emoji together.
  */
 export function KannaLine({
   line,
   tone = "resting",
-  showGlyph = true,
+  showGlyph: mayShowGlyph = true,
   maxWidth,
 }: {
   readonly line: string;
@@ -57,6 +60,8 @@ export function KannaLine({
   readonly maxWidth?: number;
 }) {
   const { cols } = useShellDimensions();
+  const roams = useSyncExternalStore(subscribeKannaRoams, kannaRoams);
+  const showGlyph = mayShowGlyph && !roams;
   const twitch = useFrameTick(tone === "resting", TWITCH_INTERVAL_MS, TWITCH_BEAT + 1);
   const flick = useFrameTick(tone === "working", TAIL_INTERVAL_MS, TAIL.length - 1);
 

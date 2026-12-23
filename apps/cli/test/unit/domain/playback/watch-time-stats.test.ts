@@ -34,13 +34,13 @@ describe("aggregateWatchTime", () => {
 
   it("formats hours and days", () => {
     expect(formatWatchTimeSummary({ watchedSeconds: 39600, episodeCount: 28, dayCount: 9 })).toBe(
-      "You watched ~11h over 9 days",
+      "About 11 hours over 9 days",
     );
   });
 
   it("uses singular day", () => {
     expect(formatWatchTimeSummary({ watchedSeconds: 7200, episodeCount: 4, dayCount: 1 })).toBe(
-      "You watched ~2h over 1 day",
+      "About 2 hours over 1 day",
     );
   });
 });

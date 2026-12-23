@@ -284,10 +284,10 @@ export function UsagePanel({
     <div className="flex flex-col gap-6">
       <Alert className="border-border/80 bg-card/60">
         <IconShieldCheck />
-        <AlertTitle>Opt-in, aggregates only</AlertTitle>
+        <AlertTitle>Only totals, and only from people who said yes</AlertTitle>
         <AlertDescription>
-          Public day and lifetime counts, plus version, OS and architecture breakdowns. Never who is
-          running Kunai, what they watched, or any install UUID. Turn it on or off in Settings.
+          Counts by day, version, system and processor. Never who you are or what you watch. Turn it
+          on or off in Settings.
         </AlertDescription>
       </Alert>
 
@@ -314,10 +314,7 @@ export function UsagePanel({
                 18.5-hour changeover day ending at 18:30 UTC; earlier days end at midnight UTC.
               </p>
             </details>
-            <div className="flex flex-wrap items-center gap-2">
-              {stale ? <Badge variant="outline">data may be stale</Badge> : null}
-              <Badge variant="outline">schema v{metrics.schemaVersion}</Badge>
-            </div>
+            {stale ? <Badge variant="outline">These numbers may be old</Badge> : null}
           </div>
 
           <SectionCards metrics={metrics} series={series} />

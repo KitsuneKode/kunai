@@ -113,7 +113,7 @@ const TITLES: readonly StageTitle[] = [
   },
 ];
 
-type Crop = "wide" | "tall";
+type Crop = "wide" | "card";
 type Options = {
   readonly letter?: boolean | undefined;
   /** Moves the view inside a wider picture, so one picture gives many episode stills. */
@@ -128,25 +128,32 @@ const by: Readonly<Record<string, StageTitle>> = Object.fromEntries(
   TITLES.map((title) => [title.id, title]),
 );
 
-/** `door` is a small crop for the three tiles on the docs page. */
-export const stagePicture = (id: string, crop: Crop | "door") => `/stage/${id}-${crop}.webp`;
+/**
+ * `wide` fills a scene, `tall` fills one on a phone, `card` is a poster, and
+ * `door` is the small crop on the docs page. Only the scenes have a `tall`.
+ */
+export const stagePicture = (id: string, crop: Crop | "tall" | "door") =>
+  `/stage/${id}-${crop}.webp`;
 
-/** Fetches every picture, calling back as each title is ready to draw. */
-function load(onReady: (id: string) => void): void {
-  for (const { id } of TITLES) {
-    let waiting = 2;
-    for (const crop of ["wide", "tall"] satisfies Crop[]) {
-      const image = new Image();
-      image.addEventListener("load", () => {
-        pictures.set(`${id}-${crop}`, image);
-        waiting -= 1;
-        if (waiting > 0) return;
-        cache.clear();
-        onReady(id);
-      });
-      image.src = stagePicture(id, crop);
-    }
-  }
+const asked = new Set<string>();
+const watchers = new Set<() => void>();
+
+/** Calls back each time a picture that was asked for has arrived. */
+function watch(onReady: () => void): () => void {
+  watchers.add(onReady);
+  return () => watchers.delete(onReady);
+}
+
+/** Fetches one picture the first time a screen needs it, so a glance costs one download. */
+function ask(key: string, src: string): void {
+  if (asked.has(key)) return;
+  asked.add(key);
+  const image = new Image();
+  image.addEventListener("load", () => {
+    pictures.set(key, image);
+    for (const ready of watchers) ready();
+  });
+  image.src = src;
 }
 
 /** The page's own font families, resolved once per draw so a late font still lands. */
@@ -204,9 +211,11 @@ function get(
   if (!g || !title) return canvas;
 
   const tall = w < h;
-  const image = pictures.get(`${id}-${tall ? "tall" : "wide"}`);
+  const crop: Crop = tall ? "card" : "wide";
+  const image = pictures.get(`${id}-${crop}`);
   if (!image) {
-    // Never cached: the picture is on its way and `load` redraws when it lands.
+    // Never cached: the picture is on its way and the screen is redrawn when it lands.
+    ask(`${id}-${crop}`, stagePicture(id, crop));
     g.fillStyle = "#1b1a18";
     g.fillRect(0, 0, w, h);
     return canvas;
@@ -227,7 +236,7 @@ function get(
   return canvas;
 }
 
-export const Art = { T: TITLES, by, load, get, clear: () => cache.clear() };
+export const Art = { T: TITLES, by, watch, get, clear: () => cache.clear() };
 
 const foxes = new Map<string, HTMLImageElement>();
 

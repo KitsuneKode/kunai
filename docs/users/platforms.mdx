@@ -1,179 +1,83 @@
 ---
 title: Platforms
-description: "Platform-specific notes for Kunai on Linux, macOS, and Windows: install, playback, poster support, protocol handlers, and the troubleshooting each one needs."
+searchTitle: "Kunai: supported systems, terminals and pictures"
+description: "Which systems and terminals Kunai runs on, how well each is supported, where posters show, and the setup steps for Linux, macOS, Windows, WSL and Android."
 ---
 
-Kunai is terminal-first. Playback uses mpv or VLC on desktop and hands off to a player app on Android; optional downloads use `yt-dlp`; `ffprobe` can validate completed artifacts when available. Poster previews need nothing installed: Kitty graphics on Kitty/Ghostty, iTerm2 inline images on iTerm2 and VSCode 1.80+, sixel where the terminal reports it, and a built-in half-block fallback everywhere else.
+Kunai runs in a terminal and plays in mpv or VLC. Pick your system for the setup steps.
 
-To display Kitty posters inside tmux 3.3 or later, use Kitty or Ghostty and add
-`set -g allow-passthrough on` to your tmux configuration. Set `KUNAI_IMAGE_TMUX=0`
-to disable Kitty passthrough for a run. tmux 3.4 or later built with Sixel support
-can show Sixel previews on a compatible terminal without passthrough. Screen
-uses half-block previews.
+<DocSectionCards group="systems" />
 
-WezTerm can draw Kitty posters when its Kitty graphics query succeeds; enable
-`enable_kitty_graphics` in your configuration. Konsole shows posters through
-sixel, because it does not free Kitty image data when an image is replaced.
-
-**Who this is for:** anyone choosing an install path or optional tools for their OS.
-
-**You will learn:** recommended installers per platform, optional dependencies, and platform-specific handoff behavior.
-
-<Callout type="info" title="Optional tools stay optional">
-  Missing `yt-dlp` or `ffprobe` should degrade gracefully; setup and diagnostics explain the gap
-  instead of breaking unrelated playback paths. Posters have no external dependency at all.
-</Callout>
-
-## Support posture
+## How well each is supported
 
 <PlatformSupportTable />
 
-| Environment         | Notes                                                       |
-| ------------------- | ----------------------------------------------------------- |
-| WSL                 | Linux install + Linux player/PATH/data (not Windows-native) |
-| FreeBSD / other BSD | **Unsupported** binary; npm/bun/source only                 |
+FreeBSD and other BSDs have no ready-made program. Use [npm, Bun or the source](/docs/users/install-and-update).
 
-`kunai://` protocol registration is **Linux-only** (including WSL). macOS/Windows can still use `kunai --open` without OS handler registration.
+## Pictures in your terminal
 
-<Tabs items={["Linux", "Alpine / musl", "macOS", "Windows", "WSL", "Source checkout"]}>
-<Tab value="Linux">
+Posters need nothing installed. Kunai asks the terminal what it can draw:
 
-Recommended install (self-contained binary; Bun runtime embedded, you do not need Bun installed):
+| Terminal                      | What you see                                                    |
+| ----------------------------- | --------------------------------------------------------------- |
+| Kitty, Ghostty                | Full pictures                                                   |
+| iTerm2, VS Code 1.80 or later | Full pictures                                                   |
+| WezTerm                       | Full pictures, once `enable_kitty_graphics` is on in its config |
+| Konsole, others with sixel    | Pictures through sixel                                          |
+| Everything else               | Coloured half-block pictures                                    |
 
-```sh
-curl -fsSL https://kunai.kitsunekode.in/install.sh | bash
-kunai --version
-mpv --version
-kunai --setup
-```
+**tmux** 3.3 or later passes full pictures through in Kitty and Ghostty when you add `set -g allow-passthrough on` to its settings. Set `KUNAI_IMAGE_TMUX=0` to stop that for one run. tmux 3.4 or later built with sixel can show sixel without it. Screen uses half-blocks.
 
-Package install alternatives:
+`kunai --plain` turns pictures off.
 
-```sh
-# npm — Node launcher, no Bun
-npm install -g @kitsunekode/kunai
-# bun global — needs Bun on PATH
-bun install -g @kitsunekode/kunai
-kunai --setup
-```
+## WSL
 
-Recommended optional tools:
-
-- `mpv` or VLC: playback engine (one is required for watching; setup/browsing work without either). Arch: `sudo pacman -S mpv` or `sudo pacman -S vlc vlc-plugin-ffmpeg`. Debian/Ubuntu: `sudo apt install mpv` or `sudo apt install vlc`. Fedora: `sudo dnf install mpv` or `sudo dnf install vlc`.
-- `yt-dlp`: offline download jobs and YouTube playback
-- `ffprobe`: optional validation of completed artifacts
-- `xdg-open`: `/docs`, `/report-issue`, folder reveal, and account auth handoffs
-- `curl`: used by anime providers such as HiAnime and Miruro when they sit behind Cloudflare
-
-</Tab>
-<Tab value="Alpine / musl">
-
-Alpine and other musl hosts use the `kunai-linux-*-musl` release assets. `install.sh` selects musl automatically when the host libc is musl.
+WSL counts as Linux. Install everything inside it:
 
 ```sh
-apk add libstdc++ libgcc mpv yt-dlp ffmpeg
-curl -fsSL https://kunai.kitsunekode.in/install.sh | bash
-kunai --version
-kunai --setup
-```
-
-Ensure `~/.local/bin` is on your shell `PATH` after install. Treat this as a normal Linux environment, not a Windows PATH.
-
-</Tab>
-<Tab value="macOS">
-
-Recommended install (beta binaries):
-
-```sh
+sudo apt install mpv yt-dlp ffmpeg
 curl -fsSL https://kunai.kitsunekode.in/install.sh | bash
 kunai --setup
 ```
 
-Package install alternative:
+Kunai in WSL cannot use the Windows mpv, and Kunai on Windows cannot use the WSL one. They also keep separate settings and history. If you do not need WSL for anything else, [Kunai on Windows](/docs/users/windows) is simpler.
 
-```sh
-bun install -g @kitsunekode/kunai
-kunai --setup
-```
+On Alpine, install these first: `apk add libstdc++ libgcc mpv yt-dlp ffmpeg`.
 
-Install `mpv` and optional download tools through Homebrew:
+## The player on Windows
 
-```sh
-brew install mpv yt-dlp ffmpeg
-```
-
-Kunai uses `open` for browser and folder handoffs. Protocol registration is Linux-only; use `kunai --open` for share links. Unsigned binaries may need quarantine cleared; see [Install and update](/docs/users/install-and-update#unsigned-binaries-beta).
-
-</Tab>
-<Tab value="Windows">
-
-Recommended install (PowerShell; x64 beta, ARM64 experimental):
-
-```powershell
-irm https://kunai.kitsunekode.in/install.ps1 | iex
-kunai --setup
-```
-
-Kunai runs where a capable terminal and **native Windows `mpv.exe`** are available on the **same** PATH as Kunai. Windows Terminal is the most predictable surface. Kunai looks for `mpv.exe`, not `mpvnet.exe`; after install, `where.exe mpv` must resolve.
+Kunai looks for `mpv.exe`, not `mpvnet.exe`. After this, `where.exe mpv` must print a path:
 
 ```powershell
 winget install --id mpv-player.mpv-CI.MSVC -e
-where.exe mpv
-kunai doctor
 ```
 
-Kunai uses `cmd /c start` for browser handoffs such as `/docs` and `/report-issue`. If an opener is missing, the shell should keep running and explain the limitation. Protocol registration is Linux-only; use `kunai --open` for share links.
+## Optional tools
 
-Do **not** mix this with a WSL install: Windows-native Kunai cannot use WSL `mpv`, WSL PATH entries, or Linux config/data directories.
+| Tool               | Used for                             |
+| ------------------ | ------------------------------------ |
+| `yt-dlp`           | YouTube and downloads                |
+| `ffprobe`          | Checks a finished download           |
+| `curl`             | Some anime sites                     |
+| `xdg-open` (Linux) | Opening pages and folders from Kunai |
 
-</Tab>
-<Tab value="WSL">
+If one is missing, the rest of Kunai keeps working. `kunai --setup` shows what this computer has.
 
-WSL is a **Linux** environment. Install the Linux binary and Linux tools inside the distro; do not expect Windows-native `kunai.exe` / `mpv.exe` / `%APPDATA%` to apply.
+## Links that start with kunai://
 
-```sh
-# Inside WSL (Ubuntu/Debian example)
-sudo apt install mpv yt-dlp ffmpeg
-curl -fsSL https://kunai.kitsunekode.in/install.sh | bash
-kunai --version
-kunai --setup
-```
+Opening them with a click is Linux-only, WSL included. On macOS and Windows, use `kunai --open` with the link.
 
-On Alpine WSL, use the Alpine recipe instead (`apk add …`). Config and data live under the Linux home (`~/.config/kunai`, `~/.local/share/kunai`), separate from any Windows-native install.
+## Anime searches that find nothing
 
-</Tab>
-<Tab value="Source checkout">
+Some anime sites sit behind Cloudflare, which can refuse a program that does not
+look like a browser. The refusal arrives as an ordinary web page, so the search
+comes back empty instead of showing an error.
 
-Contributor-oriented:
+A home connection is usually let through. This mostly happens on a VPN, or on a
+company or school network. A tool called curl-impersonate gets past it by
+connecting the way a browser does.
 
-```sh
-bun install
-bun run dev
-bun run dev -- -S "Dune"
-bun run dev -- -a -S "Attack on Titan"
-```
-
-Source checkouts are the best path for debugging provider changes, playback recovery, and documentation contributions, not the preferred end-user install. BSD hosts without a published binary should use this path (or npm/bun global), not `install.sh`.
-
-</Tab>
-</Tabs>
-
-## Anime streams and curl-impersonate
-
-The anime providers sit behind Cloudflare. Kunai
-tries its own HTTP client first and falls back to `curl` when Cloudflare refuses
-it. At Miruro's API that is every time. A provider
-relay, if you run one, answers on Kunai's behalf and needs no `curl`. Cloudflare
-scores the TLS handshake, not just the `User-Agent`, so a plain `curl` is
-sometimes refused too even though the site is up. Either way anime search can come back with **no results** rather than an
-error, because the refusal arrives as an ordinary-looking web page; with Miruro,
-Kunai then falls back to searching AniList, so episodes are more likely to be the
-part that fails.
-
-Most people never see this; a normal home connection is usually let through. It
-shows up on VPNs, corporate networks, cloud shells, and CI runners.
-
-Run `kunai doctor` to see which of the three states you are in:
+Run `kunai doctor` to see where you stand:
 
 | `doctor` reports            | Meaning                                             |
 | --------------------------- | --------------------------------------------------- |
@@ -205,11 +109,3 @@ alone is not a wrapper and `doctor` will keep reporting `plain`.
 
 This is optional. Without it Kunai still runs and still falls back to plain
 `curl`; you may just get empty anime searches on a restricted network.
-
-## Platform guardrails
-
-- If an opener is missing, Kunai keeps running and leaves you in the current shell context.
-- Provider and Discord live smokes are **manual** release checks, not background activity triggered by normal use.
-- Episode numbers are **1-based** in the UI; providers adapt internally.
-- Discord Rich Presence uses local Unix-socket IPC on Linux/macOS (and WSL) and a named pipe on Windows-native.
-- Windows-native and WSL installs are separate worlds: separate PATH, separate mpv, separate config/data.

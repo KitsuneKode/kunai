@@ -8,6 +8,7 @@ import {
   setActiveProviderHotfixManifest,
   type ManifestFetch,
 } from "@/services/providers/provider-hotfix-manifest";
+import { defaultManifestUrl } from "@/services/providers/provider-manifest-pin";
 import {
   reloadProviderRegistryPriority,
   type ExpiryScheduler,
@@ -112,7 +113,7 @@ export async function updateProviderDefinitionsFromShell(
   if (container.config.getRaw().offlineMode) {
     return "Skipped: offline mode is on";
   }
-  const manifestUrl = (options.manifestUrl ?? process.env.KUNAI_PROVIDER_MANIFEST_URL)?.trim();
+  const manifestUrl = options.manifestUrl ?? defaultManifestUrl();
   if (!manifestUrl) {
     return "Set KUNAI_PROVIDER_MANIFEST_URL or run `kunai providers update --url <url>`";
   }

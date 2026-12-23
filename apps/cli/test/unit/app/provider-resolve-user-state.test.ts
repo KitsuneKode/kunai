@@ -23,7 +23,7 @@ describe("provider resolve user state", () => {
   test("advisory copy mentioning fallback never claims a source failed", () => {
     // Regression: the healthy-path note "Recoverable provider failures retry
     // before fallback." used to substring-match `fallback` and render
-    // "Trying another provider" over a successful resolve.
+    // "Trying another source" over a successful resolve.
     expect(
       classifyProviderResolveUserState({
         problem: null,
@@ -35,34 +35,34 @@ describe("provider resolve user state", () => {
 
   test("trying another provider requires fallback to have actually started", () => {
     expect(classifyProviderResolveUserState({ fallbackInProgress: true })?.title).toBe(
-      "Trying another provider",
+      "Trying another source",
     );
   });
 
   test("maps structured causes to truthful titles", () => {
     expect(classifyProviderResolveUserState({ problem: problem("network-offline") })?.title).toBe(
-      "Network looks unstable",
+      "Your connection looks unsteady",
     );
     expect(classifyProviderResolveUserState({ problem: problem("network") })?.title).toBe(
-      "Network looks unstable",
+      "Your connection looks unsteady",
     );
     expect(classifyProviderResolveUserState({ problem: problem("no-stream") })?.title).toBe(
-      "No playable source found",
+      "No stream found",
     );
     expect(classifyProviderResolveUserState({ problem: problem("provider-timeout") })?.title).toBe(
-      "Slow source",
+      "This source is slow",
     );
     expect(classifyProviderResolveUserState({ problem: problem("provider-session") })?.title).toBe(
-      "This source has a problem",
+      "This source is having trouble",
     );
     expect(classifyProviderResolveUserState({ problem: problem("provider-access") })?.title).toBe(
-      "This source has a problem",
+      "This source is having trouble",
     );
   });
 
   test("a long wait is reported as slow without blaming the source for failing", () => {
     const slow = classifyProviderResolveUserState({ elapsedSeconds: 20 });
-    expect(slow?.title).toBe("Slow source");
+    expect(slow?.title).toBe("This source is slow");
     expect(slow?.detail).not.toContain("did not resolve");
   });
 
@@ -72,6 +72,6 @@ describe("provider resolve user state", () => {
         problem: problem("no-stream", "blocking"),
         elapsedSeconds: 45,
       })?.title,
-    ).toBe("No playable source found");
+    ).toBe("No stream found");
   });
 });

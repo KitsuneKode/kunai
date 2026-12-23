@@ -149,11 +149,11 @@ MAINTENANCE
   kunai doctor                 Check the install for problems, changing nothing
   kunai doctor --json          Print the same report as JSON (add --strict to fail on warnings)
   kunai capabilities --json    Machine-readable CLI/provider contract for agents & scripts
-  kunai providers status       Inspect production providers and signed hotfix manifest state
-  kunai providers update       Fetch & verify an Ed25519-signed manifest (--url, --dry-run, --force)
-  kunai providers verify       Check the cached manifest and AllManga crypto freshness (--json)
-  kunai providers rollback     Restore the previous verified hotfix manifest backup
-  kunai providers reset        Remove cached hotfix manifest and return to bundled defaults
+  kunai providers status       List the sources and which update is in use
+  kunai providers update       Get the latest signed source fixes (--url, --dry-run, --force)
+  kunai providers verify       Check that the installed source update works (--json)
+  kunai providers rollback     Undo the last source update
+  kunai providers reset        Go back to the sources this version came with
   kunai addons list            List the Stremio addons you added (--json)
   kunai addons enable          Turn the experimental addon feature on
                                (--accept-risk acknowledges the warning non-interactively)

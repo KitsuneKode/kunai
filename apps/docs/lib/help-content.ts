@@ -28,12 +28,13 @@ export const helpSymptoms: readonly HelpSymptom[] = [
     title: "A title won't play, or it stopped",
     fixes: [
       { press: "r", does: "Gets a fresh stream from the same source and picks up where you were." },
-      { press: "Shift+F", does: "Tries the next source." },
+      { press: "Shift+F", does: "Tries the next source while it loads or plays." },
+      { press: "p", does: "Picks another source once Kunai has stopped trying." },
       { press: "/recompute", does: "Forgets the saved stream for this episode and looks again." },
     ],
     more: {
       label: "More on playback failures",
-      href: "/docs/users/troubleshooting#provider-resolve-failed",
+      href: "/docs/users/troubleshooting#no-stream-found",
     },
   },
   {
@@ -48,19 +49,34 @@ export const helpSymptoms: readonly HelpSymptom[] = [
     ],
     more: {
       label: "Install mpv on your system",
-      href: "/docs/users/troubleshooting#mpv-missing-or-not-found",
+      href: "/docs/users/mpv-setup",
+    },
+  },
+  {
+    id: "no-results",
+    title: "A search finds nothing",
+    fixes: [
+      {
+        press: "Tab",
+        does: "Switches between series and films, anime, and YouTube. Search again there.",
+      },
+      { press: "kunai doctor", does: "Says whether an anime site may be refusing your network." },
+    ],
+    more: {
+      label: "Anime searches that find nothing",
+      href: "/docs/users/platforms#anime-searches-that-find-nothing",
     },
   },
   {
     id: "subtitles-audio",
     title: "Wrong subtitles, audio or quality",
     fixes: [
-      { press: "/tracks", does: "Shows every source, quality, audio and subtitle this title has." },
+      { press: "/tracks", does: "Lists the sources, qualities, audio and subtitles Kunai found." },
       { press: "Shift+F", does: "Tries another source when this one has no subtitles." },
     ],
     more: {
       label: "More on subtitles",
-      href: "/docs/users/troubleshooting#subtitles-missing-during-playback",
+      href: "/docs/users/troubleshooting#no-subtitles-or-the-wrong-ones",
     },
   },
   {
@@ -70,10 +86,13 @@ export const helpSymptoms: readonly HelpSymptom[] = [
       { press: "/image", does: "Turns the picture pane on or off." },
       {
         press: "set -g allow-passthrough on",
-        does: "Add this to your tmux settings. It needs tmux 3.3 or later, inside Kitty or Ghostty.",
+        does: "If you use tmux, add this to its config. It needs tmux 3.3 or later, inside Kitty or Ghostty.",
       },
     ],
-    more: { label: "What each terminal can draw", href: "/docs/users/platforms" },
+    more: {
+      label: "What each terminal can draw",
+      href: "/docs/users/platforms#pictures-in-your-terminal",
+    },
   },
   {
     id: "install",
@@ -90,7 +109,7 @@ export const helpSymptoms: readonly HelpSymptom[] = [
     ],
     more: {
       label: "More on install problems",
-      href: "/docs/users/troubleshooting#installer-and-path-issues",
+      href: "/docs/users/troubleshooting#kunai-will-not-install-update-or-start",
     },
   },
   {

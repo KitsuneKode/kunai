@@ -50,7 +50,7 @@ export async function askForMissingPlayer(
   return result;
 }
 
-function closeActiveOverlays(container: Container): void {
+export function closeActiveOverlays(container: Container): void {
   const depth = container.stateManager.getState().activeModals.length;
   for (let closed = 0; closed < depth; closed += 1)
     container.stateManager.dispatch({ type: "CLOSE_TOP_OVERLAY" });

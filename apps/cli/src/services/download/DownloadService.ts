@@ -254,13 +254,6 @@ export type DownloadResolveIntent = {
   readonly selectedQualityLabel?: string;
 };
 
-export type DownloadRepairSummary = {
-  readonly checked: number;
-  readonly repaired: number;
-  readonly stillRepairable: number;
-  readonly failed: number;
-};
-
 export type DownloadResolveResult = {
   readonly stream: StreamInfo;
   readonly providerId: string;
@@ -664,18 +657,16 @@ export class DownloadService {
     return job ? formatPlaybackDownloadStripe(job) : null;
   }
 
+  /** What is on its way. One that did not finish has a notice, not a standing line. */
   describeQueueSummary(): string | null {
     const active = this.listActive(120);
     const running = active.filter((job) => job.status === "running").length;
-    const queued = active.filter((job) => job.status === "queued").length;
-    const repairable = this.listRepairable(20).length;
-    const terminalFailed = this.listFailed(20).length;
-    const parts: string[] = [];
-    if (running > 0) parts.push(`${running} running`);
-    if (queued > 0) parts.push(`${queued} queued`);
-    if (repairable > 0) parts.push(`${repairable} repairable`);
-    if (terminalFailed > 0) parts.push(`${terminalFailed} failed`);
-    return parts.length > 0 ? parts.join(" / ") : null;
+    const waiting = active.filter((job) => job.status === "queued").length;
+    const parts = [
+      running > 0 ? `${running} downloading` : "",
+      waiting > 0 ? `${waiting} waiting` : "",
+    ].filter(Boolean);
+    return parts.length > 0 ? parts.join(", ") : null;
   }
 
   hasActiveJobs(): boolean {
@@ -689,6 +680,16 @@ export class DownloadService {
     readonly providerEpisodeIdentity?: EpisodeInfo["providerEpisodeIdentity"];
   }): boolean {
     return this.deps.repo.findBlockingEpisodeIntent(input) !== undefined;
+  }
+
+  /** Room left where downloads go, or undefined when that folder cannot be read. */
+  async freeBytes(): Promise<number | undefined> {
+    try {
+      const stats = await this.statfs(this.resolveDefaultDownloadDirectory());
+      return stats.bavail * stats.bsize;
+    } catch {
+      return undefined;
+    }
   }
 
   async estimateAvailableEpisodeSlots(outputDirectory?: string): Promise<number> {
@@ -727,59 +728,6 @@ export class DownloadService {
       }
       throw error;
     }
-  }
-
-  async repairRepairableSidecars(limit = 100): Promise<DownloadRepairSummary> {
-    const jobs = this.listRepairable(limit);
-    let repaired = 0;
-    let stillRepairable = 0;
-    let failed = 0;
-
-    for (const job of jobs) {
-      try {
-        await this.repairSidecars(job);
-        const refreshed = this.deps.repo.get(job.id);
-        if (refreshed?.status === "completed" || refreshed?.status === "completed-with-notes") {
-          repaired += 1;
-        } else if (refreshed?.status === "repairable") {
-          stillRepairable += 1;
-        } else {
-          failed += 1;
-        }
-      } catch (error) {
-        failed += 1;
-        const message = error instanceof Error ? error.message : String(error);
-        this.deps.logger.warn("Download sidecar repair failed", {
-          jobId: job.id,
-          error: message,
-        });
-        this.deps.diagnostics?.record({
-          category: "download",
-          level: "warn",
-          operation: "download.artifact.repairable",
-          message: "Download sidecar repair failed",
-          context: {
-            jobId: job.id,
-            error: message,
-          },
-        });
-      }
-    }
-
-    this.deps.diagnostics?.record({
-      category: "download",
-      level: failed > 0 ? "warn" : "info",
-      operation: "download.artifact.repairable",
-      message: "Download sidecar repair sweep completed",
-      context: {
-        checked: jobs.length,
-        repaired,
-        stillRepairable,
-        failed,
-      },
-    });
-
-    return { checked: jobs.length, repaired, stillRepairable, failed };
   }
 
   async processNextQueued(

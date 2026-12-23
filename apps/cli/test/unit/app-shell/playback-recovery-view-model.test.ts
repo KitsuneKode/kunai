@@ -23,7 +23,7 @@ describe("buildPlaybackRecoveryViewModel", () => {
       }),
     );
     expect(model?.state.kind).toBe("error");
-    expect(model?.state.title).toBe("Stream stalled");
+    expect(model?.state.title).toBe("The stream stopped");
     expect(model?.actions.map((action) => action.id)).toEqual([
       "recover",
       "fallback",
@@ -41,7 +41,7 @@ describe("buildPlaybackRecoveryViewModel", () => {
       }),
     );
     expect(model?.actions.some((action) => action.id === "next")).toBe(false);
-    expect(model?.state.title).toBe("Playback did not start");
+    expect(model?.state.title).toBe("It did not start");
   });
 
   test("slow provider source is warning, not hard error", () => {
@@ -62,7 +62,7 @@ describe("buildPlaybackRecoveryViewModel", () => {
       }),
     );
     expect(model?.state.kind).toBe("info");
-    expect(model?.state.title).toBe("Slow source");
+    expect(model?.state.title).toBe("This source is slow");
   });
 
   test("advisory copy mentioning fallback does not open the recovery panel", () => {
@@ -94,7 +94,7 @@ describe("buildPlaybackRecoveryViewModel", () => {
         hasNextEpisode: true,
       }),
     );
-    expect(model?.state.title).toBe("No playable source found");
+    expect(model?.state.title).toBe("No stream found");
     expect(model?.actions.map((action) => action.id)).toEqual([
       "recover",
       "sources",
@@ -117,7 +117,7 @@ describe("buildPlaybackRecoveryViewModel", () => {
       }),
     );
     expect(model?.state.kind).toBe("error");
-    expect(model?.state.title).toBe("Stream stalled");
+    expect(model?.state.title).toBe("The stream stopped");
     expect(model?.actions.map((action) => action.id)).toEqual([
       "recover",
       "sources",
@@ -135,7 +135,7 @@ describe("buildPlaybackRecoveryViewModel", () => {
         hasNextEpisode: true,
       }),
     );
-    expect(model?.state.title).toBe("Playback did not start");
+    expect(model?.state.title).toBe("It did not start");
     expect(model?.actions.some((action) => action.id === "next")).toBe(false);
   });
 
@@ -155,7 +155,7 @@ describe("buildPlaybackRecoveryViewModel", () => {
         hasNextEpisode: true,
       }),
     );
-    expect(model?.state.title).toBe("No playable source found");
+    expect(model?.state.title).toBe("No stream found");
     expect(model?.actions.map((action) => action.id)).toEqual([
       "recover",
       "sources",

@@ -8,14 +8,8 @@ import {
   buildDiagnosticsPanelModel,
   flattenDiagnosticsPanelSpans,
 } from "@/app-shell/diagnostics-panel.model";
-import {
-  DownloadManagerContent,
-  downloadQueueStatusLabel,
-} from "@/app-shell/download-manager-shell";
 import { ExitShell } from "@/app-shell/exit-shell";
-import { compactProgressBar } from "@/app-shell/format/bar";
 import { GuideShell } from "@/app-shell/guide-shell";
-import { LibraryShell, libraryResumeCardCopy } from "@/app-shell/library-shell";
 import { LoadingShell } from "@/app-shell/loading-shell";
 import { reducedMotionEnabled } from "@/app-shell/motion-policy";
 import { OverlayLayoutProvider } from "@/app-shell/overlay-layout-context";
@@ -28,9 +22,6 @@ import { ClaudeTabRow } from "@/app-shell/primitives/ClaudeTabRow";
 import { ListRow } from "@/app-shell/primitives/ListRow";
 import { listRowTitleColumn } from "@/app-shell/primitives/ListRow.model";
 import { LoadingState } from "@/app-shell/primitives/LoadingState";
-import { MediaListShell } from "@/app-shell/primitives/MediaListShell";
-import { ProgressBar } from "@/app-shell/primitives/ProgressBar";
-import { ResumeCard } from "@/app-shell/primitives/ResumeCard";
 import { SectionGroup } from "@/app-shell/primitives/SectionGroup";
 import { SegmentedControl } from "@/app-shell/primitives/SegmentedControl";
 import { StateBlock } from "@/app-shell/primitives/StateBlock";
@@ -58,16 +49,14 @@ import { createInitialState } from "@/domain/session/SessionState";
 import { emptyMpvHardwareAccelProbe } from "@/infra/player/mpv-hwaccel-probe";
 import { buildHelpText, parseArgs } from "@/main";
 import type { DiagnosticEvent } from "@/services/diagnostics/diagnostic-event";
-import type { OfflineLibraryEntry } from "@/services/offline/offline-library";
-import type { DownloadJobRecord, HistoryProgress } from "@/services/storage/storage-read-models";
 import { SHIPPED_ANILIST_REDIRECT_URI } from "@/services/sync/auth-contract";
 import type { CapabilitySnapshot } from "@/ui";
 import { DEFAULT_CONFIG } from "@kunai/config";
-import { Box, Text } from "ink";
-import { act } from "react";
+import { Box } from "ink";
 
+import { ListCapture } from "../../harness/capture-lists";
 import { pageFixtures } from "../../harness/capture-pages";
-import { captureFrame, render, stripAnsi } from "../../harness/render-capture";
+import { captureFrame } from "../../harness/render-capture";
 import { readRepoFile } from "../../support/repo-scan";
 
 /** Box-drawing lines and decorative glyphs that screen readers announce as noise. */
@@ -146,12 +135,6 @@ describe("plain mode policy, flag, env, and setting", () => {
       expect(plainRow.read(disabled)).toBe(false);
     }
   });
-
-  test("compactProgressBar outputs text percentage in plain mode", () => {
-    enablePlainMode();
-    expect(compactProgressBar(42)).toBe("42%");
-    expect(compactProgressBar(42)).not.toMatch(DECORATIVE_NOISE);
-  });
 });
 
 describe("plain / screen-reader rendering across every shell surface", () => {
@@ -173,7 +156,6 @@ describe("plain / screen-reader rendering across every shell surface", () => {
       <Box flexDirection="column">
         <BooleanSwitch on />
         <BooleanSwitch on={false} />
-        <ProgressBar value={65} max={100} width={20} />
         <StateBlock
           model={{ kind: "empty", title: "Nothing here yet", detail: "Try searching." }}
         />
@@ -237,7 +219,6 @@ describe("plain / screen-reader rendering across every shell surface", () => {
     expect(tabs).toContain("RESULTS (3 items)");
     expect(controls).toContain("[on]");
     expect(controls).toContain("[off]");
-    expect(controls).toContain("[65%]");
     expect(controls).toContain("Empty: Nothing here yet");
     expect(controls).toContain("Try searching.");
     expect(controls).toContain("Loading: Fetching catalog");
@@ -246,35 +227,16 @@ describe("plain / screen-reader rendering across every shell surface", () => {
     expect(banners).toContain("Actions: [enter] play, [/] commands");
   });
 
-  test("browse & search surfaces: list rows, stacked preview rail, suggestions, input, idle", () => {
+  test("browse & search surfaces: list rows, suggestions, input, idle", () => {
     enablePlainMode();
     const frame = captureFrame(
       <>
         <InputField label="Search" value="Dune" onChange={() => {}} focus />
-        <MediaListShell
-          columns={140}
-          listWidth={80}
-          list={
-            <>
-              <ListRow
-                selected
-                rowWidth={80}
-                columns={[listRowTitleColumn("Dune: Part Two", 40)]}
-              />
-              <ListRow
-                selected={false}
-                rowWidth={80}
-                columns={[listRowTitleColumn("Blade Runner 2049", 40)]}
-              />
-            </>
-          }
-          railModel={{
-            title: "Dune: Part Two",
-            subtitle: "Film · 2024",
-            overview: "Paul Atreides unites with the Fremen.",
-            posterState: "loading",
-            facts: [{ label: "Rating", value: "8.3" }],
-          }}
+        <ListRow selected rowWidth={80} columns={[listRowTitleColumn("Dune: Part Two", 40)]} />
+        <ListRow
+          selected={false}
+          rowWidth={80}
+          columns={[listRowTitleColumn("Blade Runner 2049", 40)]}
         />
         <SearchSuggestionBand
           width={80}
@@ -327,8 +289,6 @@ describe("plain / screen-reader rendering across every shell surface", () => {
     expect(frame).not.toMatch(DECORATIVE_NOISE);
     expect(frame).toContain("Search (focused): Dune");
     expect(frame).toContain("[selected] Dune: Part Two");
-    expect(frame).toContain("Preview: Dune: Part Two");
-    expect(frame).toContain("Rating: 8.3");
     expect(frame).toContain("Loading suggestions...");
   });
 
@@ -425,13 +385,13 @@ describe("plain / screen-reader rendering across every shell surface", () => {
           postPlayState={{ kind: "mid-series" }}
           selectedActionIndex={0}
           totalEpisodes={12}
-          watchedEpisodes={3}
         />
         <TracksPanelShell
-          width={120}
-          height={20}
-          showNavHint
-          nav={{ focusedPane: "options", sectionIndex: 0, optionIndex: 0 }}
+          title="Andor"
+          columns={120}
+          rows={24}
+          favorites={[]}
+          nav={{ sectionIndex: 0, optionIndex: 0 }}
           groups={[
             {
               section: "source",
@@ -456,9 +416,9 @@ describe("plain / screen-reader rendering across every shell surface", () => {
     );
 
     expect(frame).not.toMatch(DECORATIVE_NOISE);
-    expect(frame).toContain("Source: checking it plays");
+    expect(frame).toContain("Source: checking the stream");
     expect(frame).toContain("[Next episode]");
-    expect(frame).toContain("[selected] VidLink Primary [active]");
+    expect(frame).toMatch(/> VidLink Primary +playing/);
     expect(frame).toContain("Kunai closed. See you next time.");
   });
 
@@ -541,7 +501,11 @@ describe("plain / screen-reader rendering across every shell surface", () => {
           selectedIndex={0}
           rows={[{ id: "retry", label: "Retry", detail: "Try again", shortcut: "r" }]}
         />
-        <ErrorShell message="No playable source found" onResolve={() => {}} />
+        <ErrorShell
+          view={{ headline: "No stream found", actions: ["retry", "back"] }}
+          details={[]}
+          onResolve={() => {}}
+        />
       </Box>,
       { columns: 100, rows: 45 },
     );
@@ -555,7 +519,7 @@ describe("plain / screen-reader rendering across every shell surface", () => {
     expect(overlayFrame).toContain("[selected] VidLink");
     expect(overlayFrame).toContain("[selected] /settings — Open preferences");
     expect(overlayFrame).toContain("[selected] Retry");
-    expect(overlayFrame).toContain("No playable source found");
+    expect(overlayFrame).toContain("No stream found");
   });
 
   test("help and the full-screen pages are one column of words", () => {
@@ -608,12 +572,8 @@ describe("plain / screen-reader rendering across every shell surface", () => {
     expect(machine).toContain("ok      mpv");
   });
 
-  test("playing, diagnostics, downloads, calendar, and library drop decorative glyphs", () => {
+  test("playing, diagnostics and the calendar drop decorative glyphs", () => {
     enablePlainMode();
-    const resume = libraryResumeCardCopy({
-      titleName: "Andor",
-      nextPlayableEpisodeLabel: "S01E02",
-    });
     const frame = captureFrame(
       <>
         <LoadingShell
@@ -649,11 +609,6 @@ describe("plain / screen-reader rendering across every shell surface", () => {
             ],
           }}
         />
-        {(["running", "queued", "completed", "completed-with-notes", "failed"] as const).map(
-          (status) => (
-            <Text key={status}>{downloadQueueStatusLabel(status)}</Text>
-          ),
-        )}
         <CalendarScheduleRow
           option={{ value: "andor", label: "Andor" }}
           selected
@@ -668,26 +623,19 @@ describe("plain / screen-reader rendering across every shell surface", () => {
           timeLabel="21:00"
           tracked
         />
-        <ResumeCard label={resume.label} action={resume.action} />
       </>,
       { columns: 100, rows: 80 },
     );
 
     expect(frame).not.toMatch(DECORATIVE_NOISE);
     expect(frame).toContain("Buffering");
-    expect(frame).toContain("Next: S01E02");
+    expect(frame).toContain("Next: Episode 2");
     expect(frame).toContain("Warning: Stream stalled");
-    expect(frame).toContain("Next: S01E03");
+    expect(frame).toContain("Next: Episode 3");
     expect(frame).toContain("Verdict");
     expect(frame).not.toContain("───");
-    expect(frame).toContain("[downloading]");
-    expect(frame).toContain("[queued]");
-    expect(frame).toContain("[complete]");
-    expect(frame).toContain("[playable]");
-    expect(frame).toContain("[failed]");
     expect(frame).toContain("[new] Andor");
     expect(frame).toContain("[tracked] Dune");
-    expect(frame).toContain("Resume: S01E02 offline (enter)");
     expect(frame).not.toContain("▸");
   });
 
@@ -725,25 +673,27 @@ describe("plain / screen-reader rendering across every shell surface", () => {
       { columns: 140, rows: 40 },
     );
 
-    expect(frame).toContain("Next: S01E02");
+    expect(frame).toContain("Next: Episode 2");
     expect(frame).toContain("Next: Aftershow");
     expect(frame).toContain("Live\n");
     expect(frame).toContain("in favorites");
-    expect(frame).toContain("S01E02");
     expect(frame).not.toContain("QX");
     expect(frame).not.toMatch(PLAIN_MODE_GLYPHS);
   });
 
-  test("a settled library shelf speaks ready, protected, progress, issues, and delete", async () => {
+  test("a list of your things speaks the row in focus, its place and how far along it is", () => {
     enablePlainMode();
-    const frame = await libraryShelfFrames(80, 18);
-    expect(frame).toContain("Dune 1/1 ready [protected]");
-    expect(frame).toContain("33%");
-    expect(frame).toContain("1 issue");
-    expect(frame).toContain("more above");
-    expect(frame).toContain("more below");
-    expect(frame).toContain("Confirm: Delete Andor and all local files?");
+    const frame = captureFrame(<ListCapture surface="list-history" />, { columns: 100, rows: 40 });
+    expect(frame).toContain("History list, 1 of 3");
+    expect(frame).toContain("> Frieren: Beyond Journey's End");
+    expect(frame).toContain("55%");
     expect(frame).not.toMatch(PLAIN_MODE_GLYPHS);
+    const failed = captureFrame(<ListCapture surface="list-downloads" />, {
+      columns: 60,
+      rows: 20,
+    });
+    expect(failed).toContain("No space left on this disk");
+    expect(failed).not.toMatch(PLAIN_MODE_GLYPHS);
   });
 });
 
@@ -783,201 +733,6 @@ function settingsRegistry(): SettingsRegistryContext {
     // SAFETY: deliberately partial test stub — the test only exercises the members it defines.
     container: {} as Container,
   };
-}
-
-function offlineEntry(
-  job: Partial<OfflineLibraryEntry["job"]> &
-    Pick<OfflineLibraryEntry["job"], "id" | "titleId" | "titleName">,
-  status: OfflineLibraryEntry["status"],
-): OfflineLibraryEntry {
-  // SAFETY: deliberately partial test stub — the test only exercises the members it defines.
-  return {
-    job: {
-      mediaKind: "movie",
-      outputPath: `/tmp/${job.id}.mp4`,
-      tempPath: `/tmp/${job.id}.part`,
-      streamUrl: "https://example/title",
-      headers: {},
-      status: "completed",
-      progressPercent: 100,
-      fileSize: 1000,
-      retryCount: 0,
-      attempt: 1,
-      maxAttempts: 3,
-      createdAt: "2026-08-01T00:00:00.000Z",
-      updatedAt: "2026-08-01T00:00:00.000Z",
-      completedAt: "2026-08-01T00:00:00.000Z",
-      providerId: "vidking",
-      posterUrl: "https://img.example/poster.jpg",
-      ...job,
-    },
-    status,
-  } as OfflineLibraryEntry;
-}
-
-function libraryFixture() {
-  const entries: readonly OfflineLibraryEntry[] = [
-    offlineEntry(
-      {
-        id: "dune-job",
-        titleId: "dune",
-        titleName: "Dune",
-        mediaKind: "movie",
-        completedAt: "2026-08-03T00:00:00.000Z",
-      },
-      "ready",
-    ),
-    offlineEntry(
-      {
-        id: "blade-job",
-        titleId: "blade",
-        titleName: "Blade",
-        mediaKind: "movie",
-        completedAt: "2026-08-02T00:00:00.000Z",
-      },
-      "ready",
-    ),
-    offlineEntry(
-      {
-        id: "andor-job",
-        titleId: "andor",
-        titleName: "Andor",
-        mediaKind: "series",
-        season: 1,
-        episode: 1,
-        completedAt: "2026-08-01T00:00:00.000Z",
-      },
-      "missing",
-    ),
-  ];
-  const history: HistoryProgress = {
-    key: "dune",
-    titleId: "dune",
-    mediaKind: "movie",
-    title: "Dune",
-    positionSeconds: 33,
-    durationSeconds: 100,
-    completed: false,
-    updatedAt: "2026-08-03T00:00:00.000Z",
-    createdAt: "2026-08-01T00:00:00.000Z",
-  };
-  let open!: () => void;
-  const gate = new Promise<void>((resolve) => {
-    open = resolve;
-  });
-  // SAFETY: deliberately partial test stub — the test only exercises the members it defines.
-  const container = {
-    config: {
-      zenMode: false,
-      downloadsEnabled: true,
-      protectedDownloadJobIds: ["dune-job"],
-      update: async () => undefined,
-      save: async () => undefined,
-    },
-    downloadService: {
-      listActive: () => [],
-      listCompleted: () => [],
-      listFailed: () => [],
-      onEvent: () => () => undefined,
-      deleteJob: async () => ({ status: "deleted", jobId: "dune-job" }),
-      abort: async () => undefined,
-      retry: async () => undefined,
-      kickQueue: () => undefined,
-      repairRepairableSidecars: async () => ({
-        checked: 0,
-        repaired: 0,
-        stillRepairable: 0,
-        failed: 0,
-      }),
-    },
-    offlineLibraryService: {
-      listCompletedEntries: async () => {
-        await gate;
-        return entries;
-      },
-    },
-    historyRepository: {
-      listLatestByTitle: () => [history],
-      listByTitle: () => [],
-    },
-    stateManager: { dispatch: () => undefined },
-    connectivity: { isOnline: () => true, subscribe: () => () => undefined },
-  } as never;
-  return {
-    container,
-    settle: async () => {
-      open();
-      await gate;
-    },
-  };
-}
-
-/** Frames from the settled shelf, then scrolled, then delete-armed. */
-async function libraryShelfFrames(columns: number, rows = 22): Promise<string> {
-  const { container, settle } = libraryFixture();
-  const handle = render(<LibraryShell container={container} onClose={() => undefined} />, {
-    columns,
-    rows,
-  });
-  try {
-    await act(async () => {
-      await settle();
-    });
-    const frames = [stripAnsi(handle.lastFrame())];
-    handle.stdin.enqueue("\u001b[B");
-    frames.push(stripAnsi(handle.lastFrame()));
-    handle.stdin.enqueue("\u001b[B");
-    frames.push(stripAnsi(handle.lastFrame()));
-    handle.stdin.enqueue("x");
-    frames.push(stripAnsi(handle.lastFrame()));
-    return frames.join("\n");
-  } finally {
-    handle.unmount();
-  }
-}
-
-function completedDownload(): DownloadJobRecord {
-  // SAFETY: deliberately partial test stub — the test only exercises the members it defines.
-  return {
-    id: "job-1",
-    titleId: "title-1",
-    titleName: "Frieren",
-    status: "completed",
-    mediaKind: "anime",
-    mode: "series",
-    providerId: "videasy",
-    season: 1,
-    episode: 3,
-    createdAt: "2026-06-24T00:00:00.000Z",
-    updatedAt: "2026-06-24T00:00:00.000Z",
-    progressPercent: 100,
-    outputPath: "/tmp/frieren.mp4",
-  } as DownloadJobRecord;
-}
-
-function downloadContainer(): Container {
-  const job = completedDownload();
-  // SAFETY: deliberately partial test stub — the test only exercises the members it defines.
-  return {
-    stateManager: { dispatch: () => undefined },
-    config: { zenMode: false },
-    downloadService: {
-      listActive: () => [],
-      listCompleted: () => [job],
-      listFailed: () => [],
-      onEvent: () => () => undefined,
-      repairRepairableSidecars: async () => ({
-        checked: 0,
-        repaired: 0,
-        stillRepairable: 0,
-        failed: 0,
-      }),
-      abort: async () => undefined,
-      deleteJob: async () => ({ status: "deleted", jobId: job.id }),
-      retry: async () => undefined,
-      kickQueue: () => undefined,
-    },
-  } as never;
 }
 
 function diagnosticSpanLines() {
@@ -1068,7 +823,6 @@ describe("plain mode glyph guard", () => {
             postPlayState={{ kind: "mid-series" }}
             selectedActionIndex={0}
             totalEpisodes={12}
-            watchedEpisodes={3}
           />
           <HelpShell
             sections={[
@@ -1120,27 +874,14 @@ describe("plain mode glyph guard", () => {
         { columns, rows: 48 },
       );
 
-      const downloads = render(
-        <DownloadManagerContent container={downloadContainer()} onClose={() => undefined} />,
-        { columns, rows: 30 },
-      );
-      downloads.stdin.enqueue("x");
-      const downloadFrame = stripAnsi(downloads.lastFrame());
-      downloads.unmount();
+      const list = captureFrame(<ListCapture surface="list-downloads" />, { columns, rows: 30 });
+      const frame = [staticFrame, list].join("\n");
 
-      const libraryFrame = await libraryShelfFrames(columns);
-      const frame = [staticFrame, downloadFrame, libraryFrame].join("\n");
-
-      expect(frame).toContain("Next: S01E02");
+      expect(frame).toContain("Next: Episode 2");
       expect(frame).toContain("in favorites");
       expect(frame).toContain("[expanded]");
       expect(frame).toContain("[collapsed]");
-      expect(frame).toContain("Focus: Confirmation");
-      expect(frame).toContain("[protected]");
-      expect(frame).toContain("33%");
-      expect(frame).toContain("1 issue");
-      expect(frame).toContain("more above");
-      expect(frame).toContain("more below");
+      expect(frame).toContain("42%");
       expect(frame).toContain("[active]");
       expect(frame).toContain("(today)");
       expect(frame).toContain("previous");

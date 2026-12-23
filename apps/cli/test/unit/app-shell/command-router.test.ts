@@ -75,14 +75,7 @@ describe("routePlaybackShellAction", () => {
     expect(result).toBe("pick-episode");
   });
 
-  test("calendar and random actions during search are handled by the search phase", async () => {
-    await expect(
-      routeSearchShellAction({
-        action: "calendar",
-        // SAFETY: deliberately partial test stub — the test only exercises the members it defines.
-        container: {} as never,
-      }),
-    ).resolves.toBe("handled");
+  test("random during search is handled by the search phase", async () => {
     await expect(
       routeSearchShellAction({
         action: "random",
@@ -113,7 +106,7 @@ describe("routePlaybackShellAction", () => {
     expect(dispatched).toEqual([
       {
         type: "SET_PLAYBACK_FEEDBACK",
-        note: "Attention inbox is disabled.",
+        note: "Notifications are turned off.",
       },
     ]);
   });

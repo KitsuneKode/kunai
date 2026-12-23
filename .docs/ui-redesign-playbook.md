@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-10-27T17:19:27Z"
+lastReviewed: "2026-12-23"
 ---
 
 # Kunai — UI Redesign Playbook
@@ -203,30 +203,14 @@ A UI redesign pass is not done unless it leaves behind:
 
 ## Kanna on the docs site
 
-The footer uses the small jointed SVG in
-`apps/docs/components/brand/kunai-fox-walker.tsx`, with cream tail/chest markings,
-offset far paws and a visible eye highlight. `apps/docs/lib/fox-gait.ts` advances
-her stride by actual distance, with a short 0.65-width cycle and a six-unit torso
-bob. The footer pace is 40 pixels/second; the pointer roamer retains its own pace.
-The gait remains pure; React renders state changes, while the rig writes joint
-transforms directly without a render per frame.
+She walks along the visible edges of a page: windows, cards, code blocks, the footer. The site and
+the terminal share one pure state machine in `packages/design/src/kanna`; `apps/docs/lib/kanna` holds
+the page's side of it. `apps/docs/components/brand/README.md` lists the files.
 
-`apps/docs/components/brand/kunai-fox-patrol.tsx` owns the footer observers and
-frame loop. Offscreen or hidden tabs pause it, live reduced-motion changes plant
-her feet, and the visible Pause/Resume control stops and resumes her at the same
-position. Cleanup removes media/visibility listeners, observers and the pending
-frame. The decorative SVG stays outside the accessibility tree; the pause button
-has an ordinary keyboard-focusable name and focus outline.
-
-The footer control reads the shared in-memory store in
-`apps/docs/lib/kanna-motion.ts`. Pause stops both the patrol and the pointer
-roamer, including unprompted chatter. Resume keeps their positions, resets the
-frame clock and never overrides reduced motion or a roamer dismissal. The
-roamer also cancels its frame while the document is hidden. Navigation within
-the app preserves the shared choice; a full reload starts a fresh page session.
-Restoring the roamer while paused mounts it at its saved position without starting
-the frame loop. A click-triggered speech bubble remains visible immediately while
-paused; only its entrance animation is omitted, and unprompted chatter stays stopped.
+- Her code loads after the page is idle, and only when she is up and motion is allowed.
+- She may only stand where the air above an edge is clear of words, pictures and controls.
+- Nothing of hers runs while she sleeps, is scrolled away, or the tab is hidden.
+- "Send Kanna to bed" on the footer and in the docs sidebar is remembered. "Call Kanna" undoes it.
 
 `apps/docs/components/layout/footer-wordmark.tsx` is a decorative, oversized
 signature below the navigation. Its pointer light uses a local CSS mask,
@@ -247,16 +231,20 @@ Sweep, kittymux and JS Questions Lab link to their maintained websites. Sweep
 and kittymux use copies of their websites' `og.png` social images; JS Questions
 Lab uses its GitHub repository social image, labelled as a repository preview
 rather than a website screenshot. These assets were retrieved on 2026-10-27.
-The home cards retain a separate GitHub source link.
+The cards on `/support` retain a separate GitHub source link.
 
-`apps/docs/components/layout/project-link-preview.tsx` adds a supplementary
-preview to the compact footer links using the installed Base UI Preview Card.
-Mouse hover and keyboard focus open it after a short intent delay; Escape or
-leaving the link closes it. Touch activation follows the native link without
-requiring an extra tap. The portal avoids footer clipping, and positioning
-flips within the viewport. The popup contains no additional interactive links
-or essential information; the named native anchor remains usable before
-hydration. Local media is requested only when the popup mounts, with fixed
-geometry and a readable fallback on image failure. Reduced motion retains
-only the opacity transition. No third party screenshot API receives visitors'
-link interests.
+The footer links to these projects are plain links. The hover preview they once had
+(`project-link-preview.tsx`) was removed on 2026-12-23: it added a script to every
+page and showed nothing the linked page does not.
+
+## The site outside the docs pages
+
+Every page except `/docs` uses `apps/docs/components/layout/site-frame.tsx`: one bar, then
+the page. The docs framework, its search dialog and its theme code load in
+`apps/docs/app/docs/layout.tsx` and nowhere else.
+
+Kanna has one mount, `apps/docs/components/brand/kanna.tsx`, in the root layout. Painted scenes with her
+go in `apps/docs/lib/scene-slots.ts`; a slot left at `null` keeps the art the page has.
+
+`bun run recording <wide> [tall]` in `apps/docs` builds every file of the clip on the home
+page. `bun run sponsors` writes the sponsors in `apps/docs/lib/sponsors.ts` into the README.

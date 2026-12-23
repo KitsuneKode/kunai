@@ -61,13 +61,14 @@ export async function openActivePlaybackEpisodePicker(
     const picked = await deps.openPicker(container.stateManager, {
       type: "episode_picker",
       season: pickerEpisode.season,
+      canSwitchSeason: !isAnime && !local,
       initialIndex: picker.initialIndex,
       options: picker.options,
     });
     if (!picked) return;
 
     if (picked === EPISODE_PICKER_SWITCH_SEASON) {
-      // `s` mid-playback: hop seasons without leaving the episode picker flow.
+      // Tab mid-playback: hop seasons without leaving the episode picker flow.
       if (isAnime || local) continue;
       const { chooseSeasonFromOptions } = await import("./pickers");
       const loadSeasons =

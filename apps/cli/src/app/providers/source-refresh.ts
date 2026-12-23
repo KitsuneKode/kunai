@@ -1,0 +1,69 @@
+import type { Container } from "@/container";
+import {
+  getActiveProviderHotfixManifest,
+  groupProvidersByLane,
+  maybeBackgroundRefreshProviderManifest,
+} from "@/services/providers/provider-hotfix-manifest";
+import { reloadProviderRegistryPriority } from "@/services/providers/provider-registry-hotfix";
+
+import {
+  rollbackProviderDefinitionsFromShell,
+  updateProviderDefinitionsFromShell,
+} from "./provider-definitions-actions";
+
+type RefreshContainer = Pick<
+  Container,
+  "config" | "engine" | "notificationService" | "providerRegistry" | "sourceUpdates"
+>;
+
+/** After the first frame: load the installed source pack, then look for newer fixes. */
+export async function refreshSourcesAfterStartup(container: RefreshContainer): Promise<void> {
+  await container.sourceUpdates.ready();
+  const { offlineMode, sourceUpdates } = container.config.getRaw();
+  if (offlineMode || !sourceUpdates) return;
+
+  const [pack, manifest] = await Promise.all([
+    container.sourceUpdates.refresh("background"),
+    maybeBackgroundRefreshProviderManifest({
+      knownProvidersByLane: groupProvidersByLane(container.engine.modules),
+    }),
+  ]);
+  if (manifest === "updated") reloadProviderRegistryPriority(container);
+  if (pack.status === "updated") {
+    container.notificationService.recordSignals([
+      { type: "provider-manifest-updated", revision: pack.manifest.revision },
+    ]);
+    return;
+  }
+  const active = manifest === "updated" ? getActiveProviderHotfixManifest() : null;
+  if (active) {
+    container.notificationService.recordSignals([
+      {
+        type: "provider-manifest-updated",
+        revision: active.revision,
+        updatedProviders: Object.keys(active.providers),
+      },
+    ]);
+  }
+}
+
+/** `/providers` › Source updates › Check now. Returns the line to show. */
+export async function checkForSourceUpdates(container: RefreshContainer): Promise<string> {
+  if (container.config.getRaw().offlineMode) return "Offline mode is on. Turn it off to check";
+  const [pack, manifest] = await Promise.all([
+    container.sourceUpdates.refresh("asked"),
+    updateProviderDefinitionsFromShell(container),
+  ]);
+  if (pack.status === "updated") return "Updated. The new sources are in use now";
+  if (pack.status === "failed") return `Could not update: ${pack.reason}`;
+  return manifest.startsWith("Updated") ? manifest : "You have the newest sources";
+}
+
+/** `/providers` › Source updates › Undo. Returns the line to show. */
+export async function undoSourceUpdate(container: RefreshContainer): Promise<string> {
+  const undone = await container.sourceUpdates.rollback();
+  if (undone === "previous") return "Back to the update before that one";
+  if (undone === "bundled") return "Back to the sources this version came with";
+  const manifest = await rollbackProviderDefinitionsFromShell(container);
+  return manifest.startsWith("Rolled back") ? manifest : "Nothing to undo";
+}

@@ -14,6 +14,7 @@ export type RivestreamResolvedCandidate = {
   readonly variants: readonly ProviderVariantCandidate[];
   readonly subtitles: readonly SubtitleCandidate[];
   readonly candidateGateStream: StreamCandidate;
+  readonly candidateGateVerified: boolean;
 };
 
 export type RivestreamRawSource = {

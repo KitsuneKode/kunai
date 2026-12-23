@@ -113,6 +113,14 @@ export class SessionUndoService {
     return this.journal.record(input);
   }
 
+  /**
+   * For what no snapshot here covers (a playlist, a dismissed notice): the
+   * caller supplies the inverse and must report `stale` when it no longer fits.
+   */
+  recordInverse(input: Parameters<SessionUndoJournal["record"]>[0]): SessionUndoEntry {
+    return this.push(input);
+  }
+
   /** True while `z` has a live entry to pop — the only gate `z` needs. */
   hasLiveUndo(): boolean {
     return this.journal.peek() !== undefined;
@@ -120,7 +128,7 @@ export class SessionUndoService {
 
   /**
    * The line for the shell's transient row, or null when nothing is live.
-   * An undo outcome ("undid queue add" / "can't undo — changed since")
+   * An undo outcome ("Undid queue add", "Could not undo queue add: …")
    * outranks a still-live entry briefly, then falls back to it.
    */
   peekStrip(now: number): SessionUndoStripLine | null {
@@ -131,7 +139,7 @@ export class SessionUndoService {
     const entry = this.journal.peek();
     if (!entry) return null;
     return {
-      text: `${entry.label} · Ctrl+Z undo`,
+      text: `${sentence(entry.label)} · Ctrl+Z undo`,
       tone: "info",
       expiresAt: entry.expiresAt,
     };
@@ -145,16 +153,28 @@ export class SessionUndoService {
     const outcome = this.journal.undo();
     const until = this.now + OUTCOME_LINE_MS;
     if (outcome.kind === "undone") {
-      this.outcome = { text: `undid ${outcome.entry.undoNoun}`, tone: "success", expiresAt: until };
+      this.outcome = { text: `Undid ${outcome.entry.undoNoun}`, tone: "success", expiresAt: until };
     } else if (outcome.kind === "skipped") {
       this.outcome = {
-        text: `can't undo ${outcome.entry.undoNoun} — ${outcome.reason}`,
+        text: `Could not undo ${outcome.entry.undoNoun}: ${outcome.reason}`,
         tone: "warning",
         expiresAt: until,
       };
     }
     this.notify();
     return outcome;
+  }
+
+  /** A change with one plain inverse that nothing else can have moved. */
+  recordReversible(label: string, undoNoun: string, undo: () => void): SessionUndoEntry {
+    return this.push({
+      label,
+      undoNoun,
+      revert: () => {
+        undo();
+        return { kind: "reverted" };
+      },
+    });
   }
 
   // ── Queue ────────────────────────────────────────────────────────────────
@@ -352,4 +372,8 @@ export class SessionUndoService {
     this.recordHistoryChange(label, undoNoun, before);
     return result;
   }
+}
+
+function sentence(label: string): string {
+  return label.charAt(0).toUpperCase() + label.slice(1);
 }

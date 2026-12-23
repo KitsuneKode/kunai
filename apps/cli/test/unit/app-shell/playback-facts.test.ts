@@ -2,10 +2,15 @@ import { describe, expect, test } from "bun:test";
 
 import {
   buildTimeline,
+  plainLanguages,
+  plainQuality,
+  plainSource,
   skippablePart,
   sourceRows,
   splitEpisodeLabel,
 } from "@/app-shell/stage/playback-facts";
+import { compactPlaybackSubtitleStatus } from "@/app/playback/subtitle-status";
+import type { AskedSource } from "@/domain/playback/asked-source";
 import type { PlaybackTimingMetadata } from "@/domain/types";
 
 const timing: PlaybackTimingMetadata = {
@@ -23,7 +28,7 @@ const drawn = (position: number, width = 48) =>
 describe("sourceRows", () => {
   test("one source shows its step until a second one takes over", () => {
     expect(sourceRows({ stage: "preparing-provider", providerName: "Miruro" })).toEqual([
-      { name: "Miruro", words: "checking it plays", share: 0.5, dead: false },
+      { name: "Miruro", words: "checking the stream", share: 0.5, dead: false },
     ]);
     const rows = sourceRows({
       stage: "finding-stream",
@@ -34,6 +39,26 @@ describe("sourceRows", () => {
     expect(rows.map(({ name, words, dead }) => [name, words, dead])).toEqual([
       ["AllManga", "didn't work", true],
       ["Miruro", "Cancelling…", false],
+    ]);
+  });
+
+  test("every source asked is named with how it went", () => {
+    const asked = [
+      { id: "a", name: "VidLink", outcome: "missing" },
+      { id: "b", name: "Movy", outcome: "asking" },
+      { id: "c", name: "VidRock", outcome: "asking" },
+    ] as const;
+    const words = (askedSources: readonly AskedSource[]) =>
+      sourceRows({ stage: "preparing-provider", providerName: "VidLink", askedSources }).map(
+        (row) => [row.name, row.words],
+      );
+    expect(words(asked)).toEqual([
+      ["VidLink", "found nothing"],
+      ["Movy", "asking"],
+      ["VidRock", "asking"],
+    ]);
+    expect(words([asked[0], asked[1], { ...asked[2], outcome: "found" }])).toEqual([
+      ["VidRock", "checking the stream"],
     ]);
   });
 });
@@ -90,5 +115,30 @@ test("splitEpisodeLabel keeps real names and drops placeholders", () => {
     name: "Like a Fairy Tale",
   });
   expect(splitEpisodeLabel("S02 E07 — Episode 7")).toEqual({ number: "Episode 7" });
+  expect(splitEpisodeLabel("S02E07")).toEqual({ number: "Episode 7" });
   expect(splitEpisodeLabel("Dune: Part Two")).toEqual({ name: "Dune: Part Two" });
+});
+
+test("the playing screen names quality, source and language in plain words", () => {
+  expect(plainQuality("1080p · VP9 · 30fps · 5.32 Mb/s · #614")).toBe("1080p");
+  expect(plainQuality("1080p · AV1 · 60fps · 6 Mb/s")).toBe("1080p60");
+  expect(plainQuality("1080p60 · AV1 · 60fps")).toBe("1080p60");
+  expect(plainQuality(undefined)).toBeUndefined();
+  expect(plainQuality("m3u8")).toBeUndefined();
+  expect(plainSource("YouTube · primary connection")).toBe("YouTube");
+  expect(plainSource("AllManga · server 2")).toBe("AllManga · server 2");
+  expect(plainLanguages("ja, en")).toBe("Japanese, English");
+  expect(plainLanguages("original")).toBe("original");
+});
+
+test.each([
+  ["subtitle selected", "on"],
+  ["subtitles off in mpv", "off"],
+  ["subtitles not found", "none found"],
+  ["subtitle lookup pending", "looking"],
+  ["1 subtitle track available", "1 to pick from"],
+  ["hardsub en", "in the picture"],
+  ["subtitle playing · English", "English"],
+])("subtitles: %s is %s", (status, words) => {
+  expect(compactPlaybackSubtitleStatus(status)).toBe(words);
 });

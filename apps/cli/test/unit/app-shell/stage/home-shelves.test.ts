@@ -47,6 +47,13 @@ describe("home shelves", () => {
     expect(actionOf(context, "releases")).toBe("notifications");
   });
 
+  test("the YouTube lane shows videos, and is a place to type when there are none", () => {
+    const video = { ...watching, title: "A video", ep: undefined, titleId: "youtube:abc" };
+    const lane = { ...online, mode: "youtube" } as const;
+    expect(buildHomeShelves({ continueWatching: watching }, lane)).toEqual([]);
+    expect(buildHomeShelves({ continueWatching: video }, lane)[0]?.cards[0]?.title).toBe("A video");
+  });
+
   test("resumes the title it shows; with no target it opens the full list", () => {
     expect(actionOf({ continueWatching: watching }, "continue")).toBe("resume-continue-watching");
     expect(actionOf({ continueWatching: { title: "Lost" } }, "continue")).toBe("continue");

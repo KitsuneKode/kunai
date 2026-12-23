@@ -21,35 +21,24 @@ Stills are cut to alpha and quantized by the export script. They must never be s
 masters: those carry a solid `#1c1620` plate that shows as a lighter box on the hero and a dark box
 over a light terminal background.
 
-## Walking
+## Living on the page
 
-A still can bob but it cannot swing a leg, so whenever she is travelling she is drawn as vector parts
-instead (`kunai-fox-walker.tsx`): the same palette and proportions as the `go` still, rebuilt with a hip
-and a knee on each leg, a tail that sways from its root, and ears that trail the head. Resting poses
-(sitting, napping) stay raster; the roamer cross-fades between the two over 140ms so the hand-off does
-not show as a change of art style.
+She is one element that walks along the real edges of a page. What she wants, where her feet are and
+which frame to draw is decided in `packages/design/src/kanna`, which the terminal uses too.
 
-| file                                    | owns                                                                          |
-| --------------------------------------- | ----------------------------------------------------------------------------- |
-| `lib/fox-gait.ts`                       | pure: stride phase to joint angles, the standing pose, blending between poses |
-| `components/brand/kunai-fox-walker.tsx` | the drawing, and the rig that hangs a pose on it every frame                  |
-| `lib/patrol-machine.ts`                 | pure: where she goes when nothing is steering her (the footer)                |
-| `lib/roamer-machine.ts`                 | pure: where she goes when she is following the pointer                        |
+| file                                  | owns                                                                       |
+| ------------------------------------- | -------------------------------------------------------------------------- |
+| `packages/design/src/kanna/brain.ts`  | pure: events in, action out, on a clock and dice the host hands her        |
+| `packages/design/src/kanna/keeper.ts` | the one loop: a frame while she moves, a timer while she rests, or nothing |
+| `lib/kanna/ledges.ts`                 | which edges she may stand on, clear of every word, picture and control     |
+| `lib/kanna/roam.ts`                   | drawing her, pointer and touch, giving everything back when she goes       |
+| `lib/kanna/bedtime.ts`                | whether she is in bed, and what she remembers                              |
+| `lib/kanna-frames.json`               | frames, speed and baseline of each strip in `public/brand/kanna/`          |
+| `components/brand/kanna.tsx`          | loads her once the page is idle; her place on the footer; the bed button   |
 
-- The stride advances by **distance travelled** (`advancePhase`), never by a timer, so her feet keep pace
-  with her speed and stop on the frame she does.
-- The rig writes `transform` attributes directly; a pose is never React state, because it changes every
-  animation frame.
-- She walks in three places: following the pointer (`kunai-fox-roamer.tsx`, fine pointers only), along the
-  home timeline as the section scrolls (`home-flow-timeline.tsx`), and pacing the footer
-  (`kunai-fox-patrol.tsx`, only while the footer is on screen and the tab is visible).
-- Under `prefers-reduced-motion` she never walks: the roamer is not rendered, the timeline fox stands at the
-  last step, and the footer fox stands still.
-- The drawing faces right. Facing left is `data-facing="left"` flipped in CSS, not a second drawing.
-- She leans into her path. `withHeading` tilts the torso nose-up on a climb and nose-down on a descent
-  (capped at 52 degrees), the head leads a little further, and on a steep climb the front paws reach and
-  the hind legs drive. The heading is smoothed with a fixed time constant, so it feels the same at any
-  frame rate. Facing stays horizontal: a vertical move keeps whichever way she was already facing, and
-  the tilt sign is the same for both facings because the flip is applied outside the rig.
-- If the pose stills are redrawn, redraw the walker's shapes against the new `go` still; the palette
-  constants at the top of `kunai-fox-walker.tsx` are sampled from it.
+- Her legs advance by **distance travelled**, never by a timer. `STRIDE` in `brain.ts` is measured from
+  the drawn paws. Measure it again when a walk or run strip is redrawn, or her feet will skate.
+- She never swaps standing, sitting and lying down without the strip between them.
+- To give her a new place to stand, add a selector to `EDGES`. It has to have a top edge people can see.
+- Under `prefers-reduced-motion` her code is not loaded. She sits still on the footer.
+- Strips face right. Facing left is a flip in CSS, not a second drawing.

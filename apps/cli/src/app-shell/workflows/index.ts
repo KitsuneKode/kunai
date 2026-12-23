@@ -11,6 +11,7 @@ export {
   openTracksPanel,
 } from "./picker-workflows";
 export { askForMissingPlayer, confirmProtocolHandoff, openMachineCheck } from "./first-run";
+export { playOpeningOnce } from "./welcome";
 export { resolveQuit } from "./quit-workflow";
 export {
   buildPickerActionContext,

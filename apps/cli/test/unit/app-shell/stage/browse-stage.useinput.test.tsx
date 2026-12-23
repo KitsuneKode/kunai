@@ -180,6 +180,50 @@ describe("results", () => {
   });
 });
 
+describe("suggestions", () => {
+  /** A real little store, so hiding and bringing back both reach the screen. */
+  function hiddenTitles() {
+    const hidden = new Set<string>();
+    const listeners = new Set<() => void>();
+    let version = 0;
+    return {
+      subscribe: (listener: () => void) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+      version: () => version,
+      has: (value: SearchResult) => hidden.has(value.title),
+      toggle: (value: SearchResult) => {
+        if (!hidden.delete(value.title)) hidden.add(value.title);
+        version += 1;
+        for (const listener of listeners) listener();
+        return "";
+      },
+    };
+  }
+
+  test("one key saves a pick, one key takes it off the list for good", async () => {
+    const control = hiddenTitles();
+    using shell = mount({ initialResults: RESULTS, hiddenTitles: control });
+    await shell.press(DOWN);
+    expect(shell.frame()).toContain("Ctrl+S save");
+    await shell.press("\x13");
+    expect(shell.calls).toEqual(["save:Dune"]);
+    await shell.press(DOWN, "\x18");
+    expect(shell.frame()).not.toContain("Prophecy");
+    act(() => void control.toggle({ ...RESULTS[2]!.value }));
+    expect(shell.frame()).toContain("Prophecy");
+  });
+
+  test("a search still finds a title that is no longer suggested", async () => {
+    const control = hiddenTitles();
+    using shell = mount({ ...results, hiddenTitles: control });
+    await shell.press(DOWN, DOWN, "\x18");
+    expect(shell.frame()).toContain("Prophecy");
+    expect(shell.frame()).not.toContain("not interested");
+  });
+});
+
 describe("details", () => {
   test("the row in focus opens, and its buttons act on that title", async () => {
     using shell = mount(results);

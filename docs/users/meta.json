@@ -1,5 +1,5 @@
 {
-  "title": "User Guides",
+  "title": "User guides",
   "description": "Install Kunai, play media, recover streams, and use the shell day to day.",
   "icon": "BookOpen",
   "root": true,
@@ -8,9 +8,16 @@
     "getting-started",
     "install-and-update",
     "platforms",
-    "mobile-preview",
+    "windows",
+    "macos",
+    "linux",
+    "android",
+    "mpv-setup",
     "supported-and-unsupported",
     "what-you-can-do",
+    "anime",
+    "youtube",
+    "kunai-and-ani-cli",
     "feature-tour",
     "commands-and-shortcuts",
     "media-selection",
@@ -27,6 +34,7 @@
     "reliability-and-privacy",
     "kanna",
     "cli-reference",
-    "glossary"
+    "glossary",
+    "mobile-preview"
   ]
 }

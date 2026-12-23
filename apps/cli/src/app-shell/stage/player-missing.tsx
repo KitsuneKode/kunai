@@ -41,7 +41,9 @@ export function PlayerMissing({
     (row) => row.id === player.toLowerCase(),
   )?.fix;
   const [note, setNote] = useState("");
-  const why = `Kunai plays video in ${player}.${command ? " Run this in another terminal:" : ""}`;
+  // Without a command for this system, the fix is the player's download page.
+  const how = command?.startsWith("https://") ? " Get it here:" : " Run this in another terminal:";
+  const why = `Kunai plays video in ${player}.${command ? how : ""}`;
   const status = note || `Continues by itself once ${player} is there.`;
   const looking = useRef(false);
 

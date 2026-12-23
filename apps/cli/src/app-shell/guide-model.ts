@@ -93,6 +93,8 @@ export const GUIDE_SECTIONS: readonly GuideSection[] = [
       { command: "providers" },
       { command: "image-pane" },
       { command: "pet" },
+      { command: "call-kanna" },
+      { command: "welcome" },
       { command: "notifications" },
       { command: "sync" },
       { command: "toggle-mode" },

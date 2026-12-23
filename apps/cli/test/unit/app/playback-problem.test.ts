@@ -6,7 +6,6 @@ import {
   buildOfflineFileUnavailableProblem,
   buildPlayerFailureProblem,
   buildProviderResolveProblem,
-  toErrorScenario,
 } from "@/domain/playback/playback-problem";
 
 describe("playback problem model", () => {
@@ -21,7 +20,6 @@ describe("playback problem model", () => {
       secondaryActions: ["relaunch"],
     });
     expect(problem.userMessage).toContain("downloaded file");
-    expect(toErrorScenario(problem, { title: "Obsession" })).toBeUndefined();
   });
 
   test("maps an unplayable downloaded file to a blocking problem that names the remedy", () => {
@@ -39,15 +37,6 @@ describe("playback problem model", () => {
     expect(problem.userMessage).toContain("integrity check");
   });
 
-  test("renders an unplayable download through the error surface, not a raw slug", () => {
-    // Without a case in `toErrorScenario` this fell through to undefined, and
-    // the shell showed the bare cause slug "offline-file-unavailable" instead of
-    // the error screen every other blocking failure gets.
-    expect(
-      toErrorScenario(buildOfflineFileUnavailableProblem(), { title: "Obsession" }),
-    ).toBeUndefined();
-  });
-
   test("maps missing mpv to a blocking playback dependency problem", () => {
     const problem = buildMpvMissingProblem({
       remediationSummary: "Install mpv to enable playback.",
@@ -61,7 +50,6 @@ describe("playback problem model", () => {
       recommendedAction: "settings",
     });
     expect(problem.userMessage).toContain("apt install mpv");
-    expect(toErrorScenario(problem)).toBeUndefined();
   });
 
   test("maps runtime dependency failures to blocking diagnostics", () => {
@@ -95,7 +83,6 @@ describe("playback problem model", () => {
       secondaryActions: ["diagnostics"],
     });
     expect(problem.userMessage).toContain("needs yt-dlp");
-    expect(toErrorScenario(problem)).toBeUndefined();
   });
 
   test("maps player exit to relaunch before provider fallback", () => {
@@ -104,73 +91,6 @@ describe("playback problem model", () => {
     expect(problem.stage).toBe("mpv");
     expect(problem.recommendedAction).toBe("relaunch");
     expect(problem.secondaryActions).toContain("try-next-provider");
-  });
-
-  test("toErrorScenario maps provider timeout and network failures", () => {
-    expect(
-      toErrorScenario(
-        buildProviderResolveProblem({
-          attempts: [{ failure: { message: "timed out waiting for vidking" } }],
-        }),
-      ),
-    ).toEqual({
-      kind: "provider-timeout",
-      providerName: "provider",
-      elapsedSec: 30,
-    });
-
-    expect(
-      toErrorScenario(
-        buildProviderResolveProblem({
-          attempts: [{ failure: { message: "timed out waiting for vidking" } }],
-        }),
-        { providerName: "vidking" },
-      ),
-    ).toEqual({
-      kind: "provider-timeout",
-      providerName: "vidking",
-      elapsedSec: 30,
-    });
-
-    expect(
-      toErrorScenario(
-        buildProviderResolveProblem({
-          attempts: [{ failure: { message: "ERR_INTERNET_DISCONNECTED" } }],
-        }),
-      ),
-    ).toEqual({ kind: "network-offline" });
-
-    expect(
-      toErrorScenario(
-        buildProviderResolveProblem({
-          attempts: [{ failure: { message: "403 forbidden for Severance" } }],
-        }),
-      ),
-    ).toBeUndefined();
-
-    expect(
-      toErrorScenario(
-        buildProviderResolveProblem({
-          attempts: [
-            {
-              failure: {
-                message: "Videasy requires a valid browser session: session_missing",
-              },
-            },
-          ],
-        }),
-        { providerName: "VidKing" },
-      ),
-    ).toEqual({
-      kind: "provider-session",
-      providerName: "VidKing",
-    });
-
-    expect(toErrorScenario(buildPlayerFailureProblem("expired-stream"))).toEqual({
-      kind: "stream-broken",
-      attempt: 1,
-      maxAttempts: 3,
-    });
   });
 
   test("maps missing stream candidates to a blocking no-stream problem", () => {
@@ -196,7 +116,6 @@ describe("playback problem model", () => {
       recommendedAction: "diagnostics",
       secondaryActions: ["refresh"],
     });
-    expect(toErrorScenario(problem)).toEqual({ kind: "network-offline" });
   });
 
   test("does not offer try-next-provider when every compatible provider already ran", () => {
@@ -331,13 +250,4 @@ describe("playback problem model", () => {
     expect(problem.cause).toBe("provider-access");
     expect(problem.userMessage).not.toContain("your region");
   });
-});
-
-test("provider extraction and access failures retain their actual message rather than claim title absence", () => {
-  for (const code of ["PARSE_ERROR", "BLOCKED", "NO_STREAM"]) {
-    const problem = buildProviderResolveProblem({
-      attempts: [{ failure: { code, message: "Provider could not return a playable stream" } }],
-    });
-    expect(toErrorScenario(problem, { title: "Known catalog title" })).toBeUndefined();
-  }
 });

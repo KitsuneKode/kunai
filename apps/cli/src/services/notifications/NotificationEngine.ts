@@ -22,12 +22,6 @@ export type NotificationSignal =
       readonly streamUrl?: string;
     }
   | {
-      readonly type: "queue-recoverable";
-      readonly queueSessionId: string;
-      readonly itemCount: number;
-      readonly updatedAt: string;
-    }
-  | {
       readonly type: "download-complete";
       readonly titleId: string;
       readonly mediaKind: string;
@@ -80,7 +74,6 @@ export interface DerivedNotification {
   readonly dedupKey: string;
   readonly kind:
     | "new-episode"
-    | "queue-recovery"
     | "download-complete"
     | "download-failed"
     | "app-update"
@@ -90,7 +83,6 @@ export interface DerivedNotification {
   readonly title: string;
   readonly body: string;
   readonly item?: MediaItemIdentity;
-  readonly queueSessionId?: string;
   /** Stored beside the item so a download-failed Retry can requeue its exact job. */
   readonly downloadJobId?: string;
   readonly createdAt: string;
@@ -103,7 +95,6 @@ export interface DerivedNotification {
  */
 export interface NotificationDerivationFlags {
   readonly newEpisodeProjection?: boolean;
-  readonly queueRecovery?: boolean;
 }
 
 export interface DeriveNotificationsInput {
@@ -113,193 +104,124 @@ export interface DeriveNotificationsInput {
   readonly flags?: NotificationDerivationFlags;
 }
 
+type EpisodeNumbers = {
+  readonly season?: number;
+  readonly episode?: number;
+  readonly absoluteEpisode?: number;
+};
+
+/** "S2 E4", "E13" when the source counts straight through, "" when it is one film. */
+export function noticePart({ season, episode, absoluteEpisode }: EpisodeNumbers): string {
+  const number = episode ?? absoluteEpisode;
+  if (number === undefined) return "";
+  return season === undefined ? `E${number}` : `S${season} E${number}`;
+}
+
+/**
+ * One key per thing that happened. Where it plays is not part of it: changing
+ * your source must not announce the same episode a second time.
+ */
+export function noticeKey(
+  kind: "new-playable-episode" | "download-complete" | "download-failed",
+  titleId: string,
+  { season, episode, absoluteEpisode }: EpisodeNumbers,
+): string {
+  return [kind, titleId, season ?? "-", episode ?? absoluteEpisode ?? "-"].join(":");
+}
+
+type TitleSignal = Extract<NotificationSignal, { readonly titleId: string }>;
+
+function mediaItemOf(signal: TitleSignal, providerIds: readonly string[]): MediaItemIdentity {
+  return {
+    mediaKind: normalizeMediaKind(signal.mediaKind),
+    contentType: signal.contentType,
+    sourceId: signal.sourceId,
+    titleId: signal.titleId,
+    title: signal.title,
+    season: signal.season,
+    episode: signal.episode,
+    absoluteEpisode: signal.absoluteEpisode,
+    providerHints: sanitizeProviderHints(providerIds.map((providerId) => ({ providerId }))),
+    externalIds: signal.externalIds,
+  };
+}
+
 export function deriveNotifications(
   input: DeriveNotificationsInput,
 ): readonly DerivedNotification[] {
-  const derived: DerivedNotification[] = [];
-  for (const signal of input.signals) {
-    if (signal.type === "new-playable-episode") {
-      if (input.flags?.newEpisodeProjection === false) continue;
-      if (input.mutedTitleIds.has(signal.titleId)) continue;
-      const episodePart =
-        signal.season !== undefined && signal.episode !== undefined
-          ? `S${signal.season}E${signal.episode}`
-          : signal.absoluteEpisode !== undefined
-            ? `EP${signal.absoluteEpisode}`
-            : "new episode";
-      const body = signal.catalogSource
-        ? `${episodePart} reported by catalog (${signal.catalogSource})`
-        : `${episodePart} is available on ${signal.providerId}`;
-      derived.push({
-        dedupKey: [
-          "new-playable-episode",
-          signal.titleId,
-          signal.season ?? "-",
-          signal.episode ?? signal.absoluteEpisode ?? "-",
-          signal.providerId,
-        ].join(":"),
+  return input.signals.flatMap((signal) => {
+    const notice = deriveNotice(signal, input);
+    return notice ? [{ ...notice, createdAt: input.now, updatedAt: input.now }] : [];
+  });
+}
+
+function deriveNotice(
+  signal: NotificationSignal,
+  input: DeriveNotificationsInput,
+): Omit<DerivedNotification, "createdAt" | "updatedAt"> | null {
+  switch (signal.type) {
+    case "new-playable-episode":
+      if (input.flags?.newEpisodeProjection === false) return null;
+      if (input.mutedTitleIds.has(signal.titleId)) return null;
+      return {
+        dedupKey: noticeKey(signal.type, signal.titleId, signal),
         kind: "new-episode",
-        title: `${signal.title} ${episodePart}`,
-        body,
-        item: {
-          mediaKind: normalizeMediaKind(signal.mediaKind),
-          contentType: signal.contentType,
-          sourceId: signal.sourceId,
-          titleId: signal.titleId,
-          title: signal.title,
-          season: signal.season,
-          episode: signal.episode,
-          absoluteEpisode: signal.absoluteEpisode,
-          providerHints: sanitizeProviderHints([{ providerId: signal.providerId }]),
-          externalIds: signal.externalIds,
-        },
-        createdAt: input.now,
-        updatedAt: input.now,
-      });
-      continue;
-    }
-
-    if (signal.type === "download-complete") {
-      const episodePart =
-        signal.season !== undefined && signal.episode !== undefined
-          ? `S${signal.season}E${signal.episode}`
-          : "download";
-      derived.push({
-        dedupKey: [
-          "download-complete",
-          signal.titleId,
-          signal.season ?? "-",
-          signal.episode ?? "-",
-        ].join(":"),
+        title: signal.title,
+        body: `${noticePart(signal) || "A new episode"} is out`,
+        item: mediaItemOf(signal, [signal.providerId]),
+      };
+    case "download-complete":
+      return {
+        dedupKey: noticeKey(signal.type, signal.titleId, signal),
         kind: "download-complete",
-        title: `Downloaded · ${signal.title} ${episodePart}`,
-        body: "Available offline",
-        item: {
-          mediaKind: normalizeMediaKind(signal.mediaKind),
-          contentType: signal.contentType,
-          sourceId: signal.sourceId,
-          titleId: signal.titleId,
-          title: signal.title,
-          season: signal.season,
-          episode: signal.episode,
-          absoluteEpisode: signal.absoluteEpisode,
-          providerHints: sanitizeProviderHints([]),
-          externalIds: signal.externalIds,
-        },
-        createdAt: input.now,
-        updatedAt: input.now,
-      });
-      continue;
-    }
-
-    if (signal.type === "download-failed") {
-      // Anime jobs carry only an absolute episode. Keying on season/episode
-      // alone collapsed every failed episode of a show into one notice.
-      const episodePart =
-        signal.season !== undefined && signal.episode !== undefined
-          ? `S${signal.season}E${signal.episode}`
-          : signal.absoluteEpisode !== undefined
-            ? `E${signal.absoluteEpisode}`
-            : "episode";
-      derived.push({
-        dedupKey: [
-          "download-failed",
-          signal.titleId,
-          signal.season ?? "-",
-          signal.episode ?? signal.absoluteEpisode ?? "-",
-        ].join(":"),
+        title: signal.title,
+        body: `${noticePart(signal)} is downloaded`.trim().replace(/^is/, "It is"),
+        item: mediaItemOf(signal, []),
+      };
+    case "download-failed":
+      return {
+        dedupKey: noticeKey(signal.type, signal.titleId, signal),
         kind: "download-failed",
         downloadJobId: signal.downloadJobId,
-        title: `Download failed · ${signal.title} ${episodePart}`,
-        body: signal.error,
-        item: {
-          mediaKind: normalizeMediaKind(signal.mediaKind),
-          contentType: signal.contentType,
-          sourceId: signal.sourceId,
-          titleId: signal.titleId,
-          title: signal.title,
-          season: signal.season,
-          episode: signal.episode,
-          absoluteEpisode: signal.absoluteEpisode,
-          providerHints: sanitizeProviderHints([]),
-          externalIds: signal.externalIds,
-        },
-        createdAt: input.now,
-        updatedAt: input.now,
-      });
-      continue;
-    }
-
-    if (signal.type === "app-update") {
-      // An already-installed update is a different state from an available one:
-      // there is nothing to download and no action to offer beyond restarting,
-      // so it gets its own dedupKey and never collides with the "available"
-      // notice for the same version.
-      derived.push(
-        signal.pendingRestart
-          ? {
-              dedupKey: `app-restart-required:${signal.latestVersion}`,
-              kind: "app-restart-required",
-              title: `Restart to finish updating · ${signal.latestVersion}`,
-              body: `${signal.latestVersion} is installed. Restart Kunai to leave ${signal.currentVersion}.`,
-              createdAt: input.now,
-              updatedAt: input.now,
-            }
-          : {
-              dedupKey: `app-update:${signal.latestVersion}`,
-              kind: "app-update",
-              title: `Update available · ${signal.latestVersion}`,
-              body: `You are on ${signal.currentVersion}. Update to ${signal.latestVersion}.`,
-              createdAt: input.now,
-              updatedAt: input.now,
-            },
-      );
-      continue;
-    }
-
-    if (signal.type === "provider-health") {
-      derived.push({
-        // The signal only exists while the provider is down, so a stable key
-        // refreshes the same row rather than stacking notices per launch.
+        title: signal.title,
+        body: `${noticePart(signal)} did not download`.trim().replace(/^did/, "It did"),
+        item: mediaItemOf(signal, []),
+      };
+    case "app-update":
+      // Installed already is a different state from available: nothing is left
+      // but a restart, so it has its own key and never offers the update again.
+      return signal.pendingRestart
+        ? {
+            dedupKey: `app-restart-required:${signal.latestVersion}`,
+            kind: "app-restart-required",
+            title: `Kunai ${signal.latestVersion} is ready`,
+            body: "It starts the next time you open Kunai",
+          }
+        : {
+            dedupKey: `app-update:${signal.latestVersion}`,
+            kind: "app-update",
+            title: `Kunai ${signal.latestVersion} is out`,
+            body: `You have ${signal.currentVersion}`,
+          };
+    case "provider-health":
+      return {
+        // The signal only exists while the source is down, so a stable key
+        // refreshes the same row rather than stacking one per launch.
         dedupKey: `provider-health:${signal.providerId}`,
         kind: "provider-health",
-        title: `${signal.providerId} is unreachable`,
+        title: `${signal.providerId} is not answering`,
         body: signal.suggestedProviderId
-          ? `Your default source is down. Try ${signal.suggestedProviderId}: change it in Settings → Sources.`
-          : "Your default source is down. Pick another in Settings → Sources.",
-        createdAt: input.now,
-        updatedAt: input.now,
-      });
-      continue;
-    }
-
-    if (signal.type === "provider-manifest-updated") {
+          ? `It is your default source. ${signal.suggestedProviderId} works right now`
+          : "It is your default source. Pick another in settings",
+      };
+    case "provider-manifest-updated": {
       const changed = signal.updatedProviders?.filter(Boolean) ?? [];
-      const summary =
-        changed.length > 0
-          ? `Updated ${changed.slice(0, 4).join(", ")}${changed.length > 4 ? ` (+${changed.length - 4})` : ""}.`
-          : "Sources were updated.";
-      derived.push({
+      return {
         dedupKey: `provider-manifest-updated:${signal.revision}`,
         kind: "provider-manifest-updated",
-        title: `Sources updated · rev ${signal.revision}`,
-        body: `${summary} What you're watching isn't affected. To undo: kunai providers rollback.`,
-        createdAt: input.now,
-        updatedAt: input.now,
-      });
-      continue;
+        title: "Sources updated",
+        body: `${changed.length > 0 ? changed.join(", ") : "Newer fixes"}. To undo: kunai providers rollback`,
+      };
     }
-
-    if (input.flags?.queueRecovery === false) continue;
-    derived.push({
-      dedupKey: `queue-recoverable:${signal.queueSessionId}`,
-      kind: "queue-recovery",
-      title: "Previous queue available",
-      body: `${signal.itemCount} queued ${signal.itemCount === 1 ? "item" : "items"} can be restored`,
-      queueSessionId: signal.queueSessionId,
-      createdAt: input.now,
-      updatedAt: input.now,
-    });
   }
-  return derived;
 }

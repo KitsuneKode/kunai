@@ -59,22 +59,23 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   animeProvider: "anilight",
   youtubeProvider: "youtube",
   // `createProviderPrioritySnapshot` prepends `provider` to this array, so it
-  // holds the *rest* of the order, not the lane default. Same sweep, six titles
-  // each: Cineruv 6, VidRock 4, Rivestream 4, VidLink 4, ModiPlay 3 (a smaller
+  // holds the *rest* of the order, not the lane default. 2026-12-23, twelve
+  // titles each and how long a play usually took: VidRock 9 (6.5 s), Cineruv 8
+  // (15.6 s), VidLink 6 (6.3 s), Rivestream 5 (6.8 s), ModiPlay 4 (a smaller
   // catalogue, but on hosts none of the others use).
-  providerPriority: ["cineruv", "vidrock", "rivestream", "vidlink", "modiplay"],
+  providerPriority: ["vidrock", "cineruv", "vidlink", "rivestream", "modiplay"],
   // Ordering, not an allowlist: every registered anime module stays reachable.
   // `createProviderPrioritySnapshot` prepends `animeProvider`, so this array
   // holds the *rest* of the order and must not repeat the lane default.
-  // 2026-12-22, five titles each: AniZone, HiAnime and Anidap played all five,
-  // KickAssAnime played all it was asked for once it searched plain names. The
-  // last three failed that day (slow origin, CAPTCHA, unreachable) and stay
-  // because they can answer from other networks.
+  // 2026-12-23, twelve titles each and how long a play usually took: AniZone 10
+  // (5.4 s), Anidap 12 (10.7 s), KickAssAnime 10 (12 s), HiAnime 6 (18 s),
+  // AnimeGG 7 (19.3 s). The last two played nothing that day (CAPTCHA,
+  // unreachable) and stay because they can answer from other networks.
   animeProviderPriority: [
     "anizone",
-    "hianime",
     "anidap",
     "kickassanime",
+    "hianime",
     "animegg",
     "allanime",
     "miruro",
@@ -170,6 +171,7 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   recoveryMode: "guided",
   startupPriority: DEFAULT_STARTUP_PRIORITY,
   providerDns: "doh",
+  sourceUpdates: true,
   hdrMode: "auto",
   mpvHwdec: "mpv-default",
   mpvAvsyncRecovery: true,
@@ -182,6 +184,8 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   protectedDownloadJobIds: [],
   downloadPath: "",
   tipsEnabled: true,
+  sounds: true,
+  openingSeen: false,
   seenTips: [],
   analytics: "unset",
   analyticsNoticeShown: false,
@@ -190,6 +194,7 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   lastAnalyticsPingAt: 0,
   analyticsRetryAfter: 0,
   analyticsEndpoint: "",
+  desktopNotifications: false,
   updateChecksEnabled: true,
   autoApplyBinaryUpdates: true,
   updateCheckIntervalDays: 7,

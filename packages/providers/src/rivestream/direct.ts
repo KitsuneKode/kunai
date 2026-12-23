@@ -61,7 +61,7 @@ import {
   qualityRankFromLabel,
   streamPresentationFields,
 } from "../shared/source-inventory";
-import { selectReadyStream } from "../shared/startup-selection";
+import { selectRequestedStream } from "../shared/startup-selection";
 import { inferSubtitleFormat, normalizeIsoLanguageCode } from "../shared/subtitle-helpers";
 import { createTimeoutSignal } from "../shared/timeout-signal";
 import { trimTrailingSlashes } from "../shared/trim-trailing-slashes";
@@ -507,6 +507,7 @@ export const rivestreamProviderModule: CoreProviderModule = {
         subtitles,
         provider: serverUsed,
         candidateGateStream,
+        candidateGateVerified,
       } = cycleResult.selected;
       const streams = [...selectedStreams];
       const variants = [...selectedVariants];
@@ -514,18 +515,13 @@ export const rivestreamProviderModule: CoreProviderModule = {
       streams.sort((a, b) => (b.qualityRank || 0) - (a.qualityRank || 0));
       variants.sort((a, b) => (b.qualityRank || 0) - (a.qualityRank || 0));
 
-      const selectableStreams = input.startupPriority === "fast" ? selectedStreams : streams;
-      const selection = selectReadyStream(selectableStreams, {
-        startupPriority: input.startupPriority,
-        qualityPreference: input.qualityPreference,
-        preferredStreamId: input.preferredStreamId,
-        preferredSourceId: input.preferredSourceId,
-      });
+      const selection = selectRequestedStream(selectedStreams, input);
 
       const gated = await selectProbedFinalStream({
         selected: selection.selected,
         selectableStreams: selection.ordered,
         candidateGateStream,
+        candidateGateVerified,
         context,
         signal: context.signal,
         timeoutMs: gateTimeoutMs,
@@ -1214,9 +1210,11 @@ async function resolveRivestreamProviderCandidate({
   // Segment-probe before accepting the candidate. Rivestream's dead mirrors
   // answer 200 on the master playlist and refuse every segment, so without this
   // the cycle stops at the first server that merely *responds* and never
-  // reaches one that plays.
+  // reaches one that plays. The stream about to be played goes first, so its
+  // proof also serves the final gate.
+  const { selected, ordered } = selectRequestedStream(streams, input);
   const selection = await selectVerifiedStream({
-    streams,
+    streams: [selected, ...ordered.filter((stream) => stream !== selected)],
     context,
     timeoutMs: gateTimeoutMs,
   });
@@ -1244,6 +1242,7 @@ async function resolveRivestreamProviderCandidate({
     variants,
     subtitles,
     candidateGateStream: selection.stream,
+    candidateGateVerified: selection.verified,
   };
 }
 

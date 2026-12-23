@@ -238,7 +238,9 @@ export type ProbedFinalStreamSelection<TStream> =
  * proof that let this candidate survive cycling: when the walk exhausts, that
  * exact object is still eligible unless the walk just gathered URL or host
  * evidence against it. Object identity is deliberate — a duplicate URL with
- * different playback headers is a different request.
+ * different playback headers is a different request. For the same reason, a
+ * selected stream that is the very object the candidate gate just verified is
+ * not probed again: the second answer cost a second or two on every play.
  */
 export async function selectProbedFinalStream<
   TStream extends Pick<StreamCandidate, "url" | "headers">,
@@ -246,6 +248,7 @@ export async function selectProbedFinalStream<
   selected,
   selectableStreams,
   candidateGateStream,
+  candidateGateVerified,
   context,
   signal,
   timeoutMs,
@@ -254,11 +257,16 @@ export async function selectProbedFinalStream<
   readonly selected: TStream;
   readonly selectableStreams: readonly TStream[];
   readonly candidateGateStream: TStream;
+  /** The candidate gate saw media answer, rather than an inconclusive probe. */
+  readonly candidateGateVerified: boolean;
   readonly context: ProviderRuntimeContext;
   readonly signal?: AbortSignal;
   readonly timeoutMs?: number;
   readonly maxProbes: number;
 }): Promise<ProbedFinalStreamSelection<TStream>> {
+  if (candidateGateVerified && selected === candidateGateStream) {
+    return { accepted: true, stream: selected, refusals: new Set() };
+  }
   const gateOrder = [selected, ...selectableStreams.filter((stream) => stream !== selected)];
   const gated = await selectVerifiedStream({
     streams: gateOrder,

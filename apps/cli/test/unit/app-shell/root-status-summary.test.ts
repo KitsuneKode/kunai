@@ -474,7 +474,7 @@ describe("buildRootStatusSummary", () => {
       offlineMode: true,
     });
     expect(offlineBrowse.crumb).toContain("offline mode");
-    expect(offlineBrowse.alert?.text).toBe("offline mode · library only");
+    expect(offlineBrowse.alert?.text).toBe("Offline mode");
 
     const localPlayback = buildRootStatusSummary({
       state: playingLocal,

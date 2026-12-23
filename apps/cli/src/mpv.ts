@@ -301,19 +301,7 @@ async function launchMpvInner(
   });
   const maybeEmitPlaybackProgress = (observedAt: number) => {
     const sample = stats.latestIpcSample;
-    if (
-      !shouldEmitPlaybackProgress(
-        playbackProgressThrottle,
-        sample
-          ? {
-              positionSeconds: sample.positionSeconds,
-              durationSeconds: sample.durationSeconds,
-            }
-          : null,
-        observedAt,
-      ) ||
-      !sample
-    ) {
+    if (!shouldEmitPlaybackProgress(playbackProgressThrottle, sample, observedAt) || !sample) {
       return;
     }
     emitPlaybackEvent({

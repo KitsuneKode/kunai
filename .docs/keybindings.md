@@ -2,7 +2,7 @@
 title: Kunai CLI Keybindings
 description: Screen-by-screen keybinding map for the Kunai terminal shell.
 status: current
-lastReviewed: "2026-12-22T14:11:59Z"
+lastReviewed: "2026-12-23"
 ---
 
 # Kunai CLI Keybindings
@@ -62,32 +62,29 @@ Saving, queueing, following, downloading and favouriting the title in focus are
 | `Ctrl+Z`            | Undo the last list, queue or follow change              |
 | `Esc`               | Back one view; clear while typing                       |
 
-Use `/provider` from browse or playback command surfaces to change provider. From browse it opens the provider actions menu (switch for this session, defaults and priority, on/off switches, definitions) and the picker is its first row; a session switch does not rewrite the saved default. While playing, the same command opens the Tracks panel at its provider section instead. Provider switching should stay explicit; opening the provider picker does not change provider until a row is confirmed. Its footer is the whole key reference — `[↑↓] select`, `[enter] switch`, `[esc] close` (`show all` while a filter is typed), `[/] commands` — and a chip a narrow terminal drops is named in the footer's text line instead.
+Use `/provider` from browse or playback command surfaces to change provider. From browse it opens the provider actions menu (switch for this session, defaults and priority, on/off switches, definitions) and the picker is its first row; a session switch does not rewrite the saved default. While playing, the same command opens the sources panel at its Source tab instead. Provider switching should stay explicit; opening the provider picker does not change provider until a row is confirmed. Its footer is the whole key reference — `[↑↓] select`, `[enter] switch`, `[esc] close` (`show all` while a filter is typed), `[/] commands` — and a chip a narrow terminal drops is named in the footer's text line instead.
 
 ## Mouse in browse results
 
 In a compatible terminal, the pointer selects the card or result under it and a
-click plays it. Click the search field to resume typing. Scrolling
+click plays it. A right click opens its page. Click the search field to resume typing. Scrolling
 stops at the list boundaries; keyboard arrows still wrap. Covered results do
 not accept clicks while an overlay or command palette owns focus. This does
 not imply click support for every surface.
 
-Library, Up Next, History, Notifications (the inbox and its action and
-play-now pickers), the download manager, `/guide`, the Schedule and every
-`OverlayPanel` picker (season, episode, subtitle, provider, recommendation) use
-the same select-then-open gesture, through one rule
-(`app-shell/mouse/row-tap.ts`): the first tap on a row selects it, a second tap
-on that same still-selected row runs the Enter path. Taps call the functions
-Enter calls (`root-overlay-taps.ts`, `activateSelectedHistoryRow`, the download
-manager's `runJobAction`, `hooks/use-calendar-cursor.ts`). Termux delivers phone
-taps as clicks, so this is the touch model too. Library tabs, Schedule type tabs
-and Schedule date chips switch directly. The checklist (multi-select) is the one
-exception: a tap toggles its row at once, because a check is undone by another
-tap and nothing runs until confirm; its footer's confirm, all-in-view, toggle
-and back are tappable too. Section and date headers are never targets. Mouse selection and wheel movement never delete files or remove
-queue entries; their existing keyboard confirmation rules remain in effect.
-Up Next uses the same exact-row claim as Enter and refuses items already starting
-or played. Large queues keep only the selected window on screen.
+The calendar, history, Up Next, playlists, saved titles, downloads and
+notifications are one list with one pointer model: pointing puts a row in focus,
+a click selects, a second click is Enter, a right click opens the row's actions,
+the wheel moves, and a drag reorders in Up Next and playlists. See
+[features/pointer-controls.md](./features/pointer-controls.md).
+
+`/guide` and every `OverlayPanel` picker (season, episode, subtitle, provider,
+recommendation) select on the first tap and run Enter on the second, through one
+rule (`app-shell/mouse/row-tap.ts`). Termux delivers phone taps as clicks, so
+this is the touch model too. The checklist (multi-select) is the one exception:
+a tap toggles its row at once, because a check is undone by another tap and
+nothing runs until confirm; its footer's confirm, all-in-view, toggle and back
+are tappable too. Headings are never targets.
 
 Shared frame footers (including loading, playback and post-play) accept a left
 press and release on the same stationary control. A held press shows `▾` and a
@@ -145,7 +142,7 @@ These keys are available while `mpv` is active and the shell is supervising it.
 | `o`         | Open source picker without changing source until selection is confirmed                                                                            |
 | `Shift+F`   | Try fallback provider when available (bare `f` is intentionally unbound)                                                                           |
 | `l`         | Favourite / unfavourite the current title (not `f`, which sits beside `Shift+F`)                                                                   |
-| `/provider` | Open the Tracks panel at its provider section; nothing changes until a row is confirmed                                                            |
+| `/provider` | Open the sources panel at its Source tab; nothing changes until a row is confirmed                                                                 |
 | `Ctrl+R`    | Refresh / recover the current stream                                                                                                               |
 | `s`         | Reload subtitles                                                                                                                                   |
 | `b`         | Manually skip the currently offered timing segment                                                                                                 |
@@ -224,8 +221,7 @@ shows the chord only when an untried, healthy candidate actually exists.
 
 ## Pickers
 
-Applies to episode, provider, stream, source, quality, settings choices, and
-history pickers.
+Applies to episode, provider, stream, source, quality and settings choices.
 
 | Key       | Action                                                                           |
 | --------- | -------------------------------------------------------------------------------- |
@@ -234,14 +230,6 @@ history pickers.
 | `Enter`   | Confirm selected row                                                             |
 | `Esc`     | Clear filter first; close picker if filter is already empty                      |
 | `/`       | Command palette only when the picker router gives command ownership to the shell |
-
-Library and History lists filter as you type and also bind single letters to
-the highlighted row (`x`/`p`/`2` in Library; `m`/`w`/`q`/`x`/`l`/`s` in History).
-A filter is a focus (`routeListFilterKey`): a key is an action only while nothing
-is being filtered. Once the filter holds text, or `Ctrl+F` opened it, every
-printable key is text, so "Spy x Family" never arms a delete. `Esc` leaves the
-filter before it closes the surface; `Enter` still opens the highlighted row. A
-title starting with an action letter needs `Ctrl+F` first.
 
 For download episode checklists specifically, `Space` toggles the highlighted
 episode, `Ctrl+A` selects all visible episodes, and `Enter` queues the selected
@@ -266,44 +254,28 @@ automatic segment skipping for the current title/session so you can watch intros
 or outros without changing your permanent preferences. The mpv skip banner and
 manual skip key can still offer finite known segments while autoskip is paused.
 
-## Up Next Queue
+## Your lists
 
-| Key       | Action                           |
-| --------- | -------------------------------- |
-| `Enter`   | Play the selected item now       |
-| `J` / `K` | Move item down / up one slot     |
-| `g` / `G` | Move to top (play next) / bottom |
-| `x`       | Remove the selected item         |
-| `c` / `C` | Clear queue / clear played       |
-| `r`       | Restore your last queue          |
+Calendar, history, Up Next, playlists, saved, downloads and notifications share
+one set. Letters always type, so no action is a letter and a title starting with
+any letter can be found at once.
 
-## History
+| Key             | Action                                                    |
+| --------------- | --------------------------------------------------------- |
+| Letters         | Find a title in the list                                  |
+| `↑` / `↓`       | Choose                                                    |
+| `Enter`         | The first thing the row offers: play, resume, open, retry |
+| `→` / `Space`   | Everything else it offers. `←` or `Esc` goes back         |
+| `Tab` / `⇧Tab`  | Next / previous tab                                       |
+| `⇧↑` / `⇧↓`     | Move it, in Up Next and playlists                         |
+| `Del`           | Remove it. Deleting a file asks once                      |
+| `Ctrl+Z`        | Undo                                                      |
+| `PgUp` / `PgDn` | A page; `Home` / `End` for the ends                       |
+| `Esc`           | Clear what was typed, then close                          |
 
-| Key            | Action                                     |
-| -------------- | ------------------------------------------ |
-| `Enter`        | Resume the highlighted title               |
-| `q`            | Add the highlighted title to Up Next       |
-| `m`            | Open title actions for the highlighted row |
-| `w`            | Toggle watched for the highlighted row     |
-| `Tab` / `⇧Tab` | Cycle history tabs (Shift reverses)        |
-| `←` / `→`      | Cycle type filter (← reverse, → forward)   |
-| `x`            | Delete episode progress                    |
-| `⇧X`           | Delete whole title from history            |
-
-## Notifications
-
-| Key       | Action                              |
-| --------- | ----------------------------------- |
-| `Enter`   | Run the primary notification action |
-| `a`       | Open all notification actions       |
-| `s`       | Cycle notification sort             |
-| `r`       | Mark selected notification as read  |
-| `d`       | Delete selected notification        |
-| `A`       | Mark all notifications as read      |
-| `x`       | Archive the selected notification   |
-| `C`       | Clear archived notifications        |
-| `[` / `]` | Previous / next page                |
-| `Tab`     | Switch Active / Archive             |
+What `Enter` will do is always written out as the first action beside the row,
+and `⇧↑`/`⇧↓` rest while something is typed, because a filtered list has no
+order of its own.
 
 ## Stats
 
@@ -316,22 +288,6 @@ manual skip key can still offer finite known segments while autoskip is paused.
 | `s`            | Copy a shareable summary                                                  |
 | `e`            | Export stats to a file                                                    |
 | `q`            | Back                                                                      |
-
-## Library
-
-| Key     | Action                     |
-| ------- | -------------------------- |
-| `Enter` | Open selected title        |
-| `x`     | Delete offline title       |
-| `p`     | Toggle cleanup protection  |
-| `Tab`   | Switch Library / Downloads |
-
-The library has no title-control menu key. `m` was registered for one and shown
-in the footer, but no handler read it — the keystroke fell through to the filter
-input. The binding was removed rather than wired: `openTitleControlMenu` drives
-its own picker from a phase, so reaching it from inside the mounted library
-overlay needs a phase/shell seam and a decision about what the menu offers for an
-offline entry.
 
 ## Outside The Ink Shell
 

@@ -1,24 +1,35 @@
-import type { Sponsor } from "@/lib/support";
+import type { Sponsor } from "@/lib/sponsors";
 
-/** The people who back Kunai, by name. Takes the list so both states can be tested. */
+import { SponsorFace } from "./sponsor-face";
+
+/** Companies as logos, people as lit lanterns. Takes the list so both states can be tested. */
 export function SponsorWall({ sponsors }: { readonly sponsors: readonly Sponsor[] }) {
-  if (sponsors.length === 0) {
-    return <p>No sponsors yet. The first lantern is still waiting.</p>;
-  }
+  const people = sponsors.filter((sponsor) => sponsor.tier === "lantern");
+  const companies = sponsors.filter((sponsor) => sponsor.tier !== "lantern");
   return (
-    <ul className="stage-sponsors">
-      {sponsors.map((sponsor) => (
-        <li key={sponsor.name}>
-          {sponsor.url ? (
-            <a href={sponsor.url} target="_blank" rel="noreferrer noopener">
-              {sponsor.name}
-              <span className="sr-only"> (opens in a new tab)</span>
-            </a>
-          ) : (
-            <span>{sponsor.name}</span>
-          )}
-        </li>
-      ))}
-    </ul>
+    <div className="stage-wall">
+      <ul className="stage-wall__logos" aria-label="Companies">
+        {companies.map((sponsor) => (
+          <li key={sponsor.name}>
+            <SponsorFace sponsor={sponsor} />
+          </li>
+        ))}
+        {companies.length === 0 ? (
+          <li>
+            <span className="stage-slot">Your logo here</span>
+          </li>
+        ) : null}
+      </ul>
+      {people.length > 0 ? (
+        <ul className="stage-wall__names" aria-label="People">
+          {people.map((sponsor) => (
+            <li key={sponsor.name}>
+              <SponsorFace sponsor={sponsor} />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {sponsors.length === 0 ? <p>No sponsors yet. The first lantern is still waiting.</p> : null}
+    </div>
   );
 }

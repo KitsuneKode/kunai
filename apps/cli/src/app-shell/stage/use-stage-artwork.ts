@@ -9,6 +9,7 @@ import type { ProviderExternalIds } from "@kunai/types";
 import { useEffect, useState } from "react";
 
 import { plainTimerAllowed } from "../plain-mode";
+import { artworkMemory, type RememberedArtwork } from "./artwork-memory";
 import { supportsStageBackdrop } from "./stage-backdrop";
 
 export type StageArtworkSubject = {
@@ -22,6 +23,29 @@ export type StageArtworkSubject = {
 
 /** Long enough that holding an arrow key asks for nothing. */
 const REST_MS = 220;
+
+/** What this title had last time, or what the catalog says. Undefined when neither knows. */
+async function lookUpArtwork(
+  subject: Required<Pick<StageArtworkSubject, "titleId" | "titleType">> &
+    Pick<StageArtworkSubject, "externalIds" | "isAnime">,
+  want: "backdrop" | "poster",
+  signal: AbortSignal,
+): Promise<RememberedArtwork | undefined> {
+  const remembered = await artworkMemory.recall(subject.titleId);
+  if (remembered?.[want]) return remembered;
+  try {
+    const { externalIds, isAnime } = subject;
+    const detail = await fetchTitleDetail(subject.titleId, subject.titleType, signal, {
+      externalIds,
+      isAnime,
+    });
+    const artwork = { backdrop: detail.artwork?.backdrop, poster: detail.artwork?.poster };
+    void artworkMemory.remember(subject.titleId, artwork);
+    return artwork;
+  } catch {
+    return remembered;
+  }
+}
 
 export function useStageArtwork(
   subject: StageArtworkSubject | undefined,
@@ -43,9 +67,12 @@ export function useStageArtwork(
           setUrl(known ?? posterUrl);
           return;
         }
-        void fetchTitleDetail(titleId, titleType, controller.signal, { externalIds, isAnime })
-          .then((detail) => detail.artwork?.backdrop ?? detail.artwork?.poster)
-          .catch(() => undefined)
+        void lookUpArtwork(
+          { titleId, titleType, externalIds, isAnime },
+          "backdrop",
+          controller.signal,
+        )
+          .then((artwork) => artwork?.backdrop ?? artwork?.poster)
           .then((found) => {
             if (!controller.signal.aborted) setUrl(found ?? posterUrl);
             return undefined;
@@ -76,12 +103,14 @@ export function useTitlePoster(
     if (!wanted || !titleId || !titleType || !plainTimerAllowed("decorative")) return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      void fetchTitleDetail(titleId, titleType, controller.signal, { externalIds, isAnime })
-        .then((detail) => {
-          if (!controller.signal.aborted) setFound({ titleId, url: detail.artwork?.poster });
-          return undefined;
-        })
-        .catch(() => undefined);
+      void lookUpArtwork(
+        { titleId, titleType, externalIds, isAnime },
+        "poster",
+        controller.signal,
+      ).then((artwork) => {
+        if (!controller.signal.aborted) setFound({ titleId, url: artwork?.poster });
+        return undefined;
+      });
     }, REST_MS);
     return () => {
       controller.abort();

@@ -44,7 +44,7 @@ test("buildRandomResultBundle describes random tray rerolls", () => {
     random: () => 0,
   });
 
-  expect(bundle.subtitle).toBe("2 random picks · /random to reshuffle · /surprise for one pick");
+  expect(bundle.subtitle).toBe("Random");
   expect(bundle.results).toHaveLength(2);
 });
 
@@ -113,10 +113,12 @@ test("pickSurpriseCandidate prefers poster-backed picks", () => {
   expect(pickSurpriseCandidate(pool, () => 0)?.title).toBe("Poster pick");
 });
 
-test("loadRandomResults and loadSurpriseResults report network failures with next steps", async () => {
+test("loadRandomResults and loadSurpriseResults report network failures with the cause", async () => {
   const fakeContainer = testDouble<Parameters<typeof loadRandomResults>[0]>({
     stateManager: { getState: () => ({ mode: "series" }) },
     config: { discoverItemLimit: 12 },
+    historyRepository: { listLatestByTitle: () => [] },
+    providerRegistry: { getAll: () => [] },
   });
   const failing = async () => {
     throw new Error("ENETUNREACH");
@@ -126,19 +128,15 @@ test("loadRandomResults and loadSurpriseResults report network failures with nex
     loaders: { loadTrending: failing, loadDiscover: failing, loadSurprise: failing },
   });
   expect(randomBundle.results).toHaveLength(0);
-  expect(randomBundle.subtitle).toBe("Random unavailable");
+  expect(randomBundle.subtitle).toBe("Random");
   expect(randomBundle.errorMessage).toContain("ENETUNREACH");
-  expect(randomBundle.errorMessage).toContain("/random");
-  expect(randomBundle.errorMessage).toContain("/library");
 
   const surpriseBundle = await loadSurpriseResults(fakeContainer, {
     loaders: { loadTrending: failing, loadSurprise: failing },
   });
   expect(surpriseBundle.results).toHaveLength(0);
-  expect(surpriseBundle.subtitle).toBe("Surprise unavailable");
+  expect(surpriseBundle.subtitle).toBe("Surprise");
   expect(surpriseBundle.errorMessage).toContain("ENETUNREACH");
-  expect(surpriseBundle.errorMessage).toContain("/surprise");
-  expect(surpriseBundle.errorMessage).toContain("/library");
 });
 
 test("a configured tray size is honoured instead of the old hard five-item clamp", () => {

@@ -75,7 +75,7 @@ export async function buildPlaybackEpisodePickerOptions({
   if (title.type !== "series") {
     return {
       options: [],
-      subtitle: "Episode picker is only available for episodic playback",
+      subtitle: "A film has no episodes",
       initialIndex: 0,
     };
   }

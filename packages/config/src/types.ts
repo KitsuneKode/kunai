@@ -241,6 +241,8 @@ export interface KitsuneConfig {
    * the OS resolver only. Media hosts always use system DNS, like the player.
    */
   providerDns: "doh" | "system";
+  /** Fetch signed source fixes between releases. Off: only when asked. */
+  sourceUpdates: boolean;
   hdrMode: HdrMode;
   /**
    * Managed mpv hardware decoding. `mpv-default` emits no Kunai `--hwdec`
@@ -266,6 +268,10 @@ export interface KitsuneConfig {
    * tips back on does not re-teach what was already shown.
    */
   tipsEnabled: boolean;
+  /** The opening, petting Kanna, and a finished download. Nothing else makes a sound. */
+  sounds: boolean;
+  /** The opening plays by itself once. `/welcome` plays it again. */
+  openingSeen: boolean;
   /**
    * Ids of every contextual tip that has already rendered. A tip is once-ever:
    * once its id lands here it never displays again, including across restarts.
@@ -293,6 +299,8 @@ export interface KitsuneConfig {
   analyticsRetryAfter: number;
   /** Optional operator-configured analytics ingest URL. Empty disables sending. */
   analyticsEndpoint: string;
+  /** Also show notices on the desktop. Off until someone turns it on. */
+  desktopNotifications: boolean;
   updateChecksEnabled: boolean;
   autoApplyBinaryUpdates: boolean;
   updateCheckIntervalDays: number;

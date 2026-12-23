@@ -52,6 +52,7 @@ import {
   normalizeRunwayTarget,
   normalizeStartupPriority,
   normalizeStringList,
+  normalizeVideasyAppId,
   normalizeVideasySessionExpiresAt,
   isExpiredVideasySession,
 } from "./config-scalar-normalizers";
@@ -335,6 +336,7 @@ export class ConfigServiceImpl implements ConfigService {
       prePlayConfirm: normalizePrePlayConfirm(loaded.prePlayConfirm),
       startupPriority: normalizeStartupPriority(loaded.startupPriority),
       providerDns: normalizeProviderDns(loaded.providerDns),
+      sourceUpdates: loaded.sourceUpdates !== false,
       hdrMode: normalizeHdrMode(loaded.hdrMode),
       mpvHwdec: normalizeMpvHwdec(loaded.mpvHwdec),
       mpvAvsyncRecovery: loaded.mpvAvsyncRecovery !== false,
@@ -373,6 +375,11 @@ export class ConfigServiceImpl implements ConfigService {
       // Anything but an explicit `false` keeps tips on — a hand-edited `0` or
       // `"no"` must not silently opt a user out of a feature they never saw.
       tipsEnabled: loaded.tipsEnabled !== false,
+      sounds: loaded.sounds !== false,
+      // Someone who already has settings has met Kunai. An update must not stop
+      // them at the door.
+      openingSeen: loaded.openingSeen ?? Object.keys(loaded).length > 0,
+      desktopNotifications: loaded.desktopNotifications === true,
       seenTips: normalizeStringList(loaded.seenTips),
     };
     // One debug line, not per-field: enough to see what normalization did on a
@@ -968,6 +975,10 @@ export class ConfigServiceImpl implements ConfigService {
     return this.config.providerDns;
   }
 
+  get sourceUpdates(): boolean {
+    return this.config.sourceUpdates;
+  }
+
   get player(): KitsuneConfig["player"] {
     return this.config.player;
   }
@@ -1013,6 +1024,18 @@ export class ConfigServiceImpl implements ConfigService {
 
   get downloadPath(): string {
     return this.config.downloadPath;
+  }
+
+  get desktopNotifications(): boolean {
+    return this.config.desktopNotifications;
+  }
+
+  get sounds(): boolean {
+    return this.config.sounds;
+  }
+
+  get openingSeen(): boolean {
+    return this.config.openingSeen;
   }
 
   get tipsEnabled(): boolean {
@@ -1424,15 +1447,6 @@ function shouldPersistVideasyAppIdMigration(
     !normalizeOptionalSecret(loaded.videasySessionToken) &&
     normalized.videasyAppId === "bc-frontend"
   );
-}
-
-function normalizeVideasyAppId<T>(value: T, sessionToken = ""): KitsuneConfig["videasyAppId"] {
-  const appId = typeof value === "string" ? value.trim() : "";
-  if (appId === "bc-frontend") return "bc-frontend";
-  // Legacy persisted default before Cineplay became primary. Without a paired vidking.net
-  // session token, the vidking app id resolves embed-tier HLS that stalls in mpv.
-  if (appId === "vidking" && normalizeOptionalSecret(sessionToken)) return "vidking";
-  return "bc-frontend";
 }
 
 /** An update split into what to persist and which launch-flag fields stay overridden. */

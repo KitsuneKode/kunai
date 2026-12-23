@@ -4,6 +4,7 @@ import {
   contextualTipCatalog,
   contextualTipLine,
   notePaletteCommand,
+  noteTipMoment,
   setContextualTipListener,
 } from "@/app-shell/contextual-tips";
 import { KEYBINDINGS } from "@/app-shell/keybindings";
@@ -15,9 +16,11 @@ import {
   CONTEXTUAL_TIPS,
   contextualTipEligible,
   contextualTipForCommand,
+  MOMENT_TIPS,
   type ContextualTipSurface,
 } from "@/domain/session/contextual-tips";
 import { SessionStateManagerImpl } from "@/domain/session/SessionStateManager";
+import type { ActivePlayerControl } from "@/infra/player/PlayerControlService";
 import type { KitsuneConfig } from "@/services/persistence/ConfigService";
 import { ConfigServiceImpl } from "@/services/persistence/ConfigServiceImpl";
 import type { ConfigStore } from "@/services/persistence/ConfigStore";
@@ -158,7 +161,7 @@ describe("tip eligibility", () => {
 describe("tip copy", () => {
   test("renders the real chord, so copy can never drift from the binding", () => {
     const mode = contextualTipForCommand("toggle-mode", "browse")!;
-    expect(contextualTipLine(mode)).toBe("tip: Tab / ⇧Tab cycles catalog mode");
+    expect(contextualTipLine(mode)).toBe("tip: Tab / ⇧Tab switches to anime or YouTube");
 
     const help = contextualTipForCommand("help", "postPlayback")!;
     expect(contextualTipLine(help)).toBe("tip: ? opens help");
@@ -188,7 +191,7 @@ describe("notePaletteCommand", () => {
     await drainMicrotasks();
     await config.flushPending();
 
-    expect(lines).toEqual(["tip: Tab / ⇧Tab cycles catalog mode"]);
+    expect(lines).toEqual(["tip: Tab / ⇧Tab switches to anime or YouTube"]);
     expect(config.seenTips).toEqual(["tip-mode-tab"]);
 
     // Second pick on the same service: already seen, stays silent.
@@ -217,7 +220,7 @@ describe("notePaletteCommand", () => {
     notePaletteCommand(container, "browse", "toggle-mode");
     await drainMicrotasks();
 
-    expect(lines).toEqual(["tip: h opens history", "tip: Tab / ⇧Tab cycles catalog mode"]);
+    expect(lines).toEqual(["tip: h opens history", "tip: Tab / ⇧Tab switches to anime or YouTube"]);
   });
 
   test("stays silent when the user disabled tips", async () => {
@@ -250,7 +253,7 @@ describe("notePaletteCommand", () => {
     stateManager.dispatch({ type: "CLOSE_TOP_OVERLAY" });
     notePaletteCommand(container, "browse", "toggle-mode");
     await drainMicrotasks();
-    expect(lines).toEqual(["tip: Tab / ⇧Tab cycles catalog mode"]);
+    expect(lines).toEqual(["tip: Tab / ⇧Tab switches to anime or YouTube"]);
   });
 
   test("does nothing for commands with no lesson on this surface", async () => {
@@ -271,13 +274,56 @@ describe("notePaletteCommand", () => {
   });
 });
 
+describe("first times", () => {
+  afterEach(() => {
+    setContextualTipListener(null);
+  });
+
+  test("the first saved title says where it went, once", async () => {
+    const { container, config } = await createContainer(new MemoryConfigStore());
+    const lines: string[] = [];
+    setContextualTipListener((line) => lines.push(line));
+
+    noteTipMoment(container, "title-saved");
+    await drainMicrotasks();
+    noteTipMoment(container, "title-saved");
+    await drainMicrotasks();
+
+    expect(lines).toEqual(["tip: saved titles wait on the home screen"]);
+    expect(config.seenTips).toEqual(["tip-saved-shelf"]);
+  });
+
+  test("the key list is mentioned inside the player, by a player that can show it", async () => {
+    const { container, config } = await createContainer(new MemoryConfigStore());
+    const shown: string[] = [];
+    const lines: string[] = [];
+    setContextualTipListener((line) => lines.push(line));
+    const playing = (player: Pick<ActivePlayerControl, "showOsdMessage">) =>
+      // SAFETY: the tip reads the active player's message call and nothing else.
+      ({ ...container, playerControl: { getActive: () => player } }) as never as Container;
+
+    noteTipMoment(playing({}), "player-opened");
+    await drainMicrotasks();
+    expect(config.seenTips).toEqual([]);
+
+    const mpv = { showOsdMessage: async (text: string) => void shown.push(text) };
+    noteTipMoment(playing(mpv), "player-opened");
+    await drainMicrotasks();
+    noteTipMoment(playing(mpv), "player-opened");
+    await drainMicrotasks();
+
+    expect(shown).toEqual(["? shows the keys"]);
+    expect(lines).toEqual([]);
+  });
+});
+
 describe("the tips catalog", () => {
   test("lists every tip with its rendered line and seen state", () => {
     const catalog = contextualTipCatalog(["tip-mode-tab"]);
-    expect(catalog.length).toBe(CONTEXTUAL_TIPS.length);
+    expect(catalog.length).toBe(CONTEXTUAL_TIPS.length + Object.keys(MOMENT_TIPS).length);
     const mode = catalog.find((entry) => entry.id === "tip-mode-tab");
     expect(mode?.seen).toBe(true);
-    expect(mode?.line).toBe("tip: Tab / ⇧Tab cycles catalog mode");
+    expect(mode?.line).toBe("tip: Tab / ⇧Tab switches to anime or YouTube");
     const unseen = catalog.find((entry) => entry.id === "tip-help-key");
     expect(unseen?.seen).toBe(false);
   });
@@ -291,11 +337,11 @@ describe("the transient row", () => {
     presenceBootLine: null,
     streakAtRiskAlert: null,
     weeklyDigestLine: null,
-    tipLine: "tip: Tab / ⇧Tab cycles catalog mode",
+    tipLine: "tip: Tab / ⇧Tab switches to anime or YouTube",
   };
 
   test("shows the tip when nothing louder is pending", () => {
-    expect(selectTransientRow(base)?.text).toBe("tip: Tab / ⇧Tab cycles catalog mode");
+    expect(selectTransientRow(base)?.text).toBe("tip: Tab / ⇧Tab switches to anime or YouTube");
     expect(selectTransientRow(base)?.dim).toBe(true);
   });
 

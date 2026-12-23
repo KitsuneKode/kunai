@@ -1,8 +1,14 @@
 import type { LineEditorKey } from "@/app-shell/line-editor";
-import type { AppCommandId } from "@/domain/session/command-registry";
 
+import type {
+  HelpSection,
+  KeyBinding,
+  KeyChord,
+  KeyHint,
+  KeyScope,
+  PublicShortcutMetadata,
+} from "./keybinding-types";
 import { MPV_WINDOW_KEYBINDINGS } from "./mpv-window-keys";
-import type { FooterAction, ShellAction } from "./types";
 
 /**
  * Single source of truth for raw key chords (Esc / arrows / Enter / `/` / `?`, the
@@ -17,84 +23,7 @@ import type { FooterAction, ShellAction } from "./types";
  * and `mpv-bridge-keys.test.ts` checks the two agree.
  */
 
-export type KeyScope =
-  | "global"
-  | "editing"
-  | "browse"
-  | "search"
-  | "loading"
-  | "library"
-  | "player"
-  | "postPlayback"
-  | "queue"
-  | "history"
-  | "notifications"
-  | "stats";
-
-export type KeyChord = {
-  /** Printable trigger character, e.g. "/", "?", "n". Omit for pure named keys. */
-  readonly input?: string;
-  /** Named key from {@link LineEditorKey}, e.g. "escape", "return", "upArrow". */
-  readonly named?: keyof LineEditorKey;
-  readonly ctrl?: boolean;
-  readonly shift?: boolean;
-  readonly meta?: boolean;
-};
-
-/**
- * Deliberately reduced public shortcut row for generated docs / README core lists.
- * Only bindings that opt in via {@link KeyBinding.docs} appear here.
- */
-export interface PublicShortcutMetadata {
-  readonly id: string;
-  readonly scope: KeyScope;
-  readonly group: string;
-  readonly keys: string;
-  readonly label: string;
-  readonly tier: "core" | "surface";
-  readonly order: number;
-}
-
-export type KeyBinding = {
-  readonly id: string;
-  readonly chord: KeyChord;
-  /** Intent label shown in help + footer (e.g. "Back", "Next episode"). */
-  readonly label: string;
-  /** Compact copy for dense hint rows, e.g. "next" instead of "Next episode". */
-  readonly hintLabel?: string;
-  readonly scope: KeyScope;
-  /** Group heading for the `?` help overlay. */
-  readonly group: string;
-  /** Lower = more prominent in the footer hint row. Omit to keep out of the footer. */
-  readonly footerPriority?: number;
-  /** Override the rendered key label for composite hints, e.g. "↑↓", "Shift+Enter". */
-  readonly display?: string;
-  /**
-   * Documentation-only entry: shown in help but never matched as live input here
-   * (handled by another layer — the line editor, the list controller, or mpv).
-   */
-  readonly helpOnly?: boolean;
-  /** Optional slash-command id for palette / footer / help parity. */
-  readonly commandId?: AppCommandId;
-  /**
-   * Opt-in public docs inclusion. Omit to keep the binding out of generated
-   * shortcut tables / README core lists. Must not be set on helpOnly bindings.
-   */
-  readonly docs?: {
-    readonly tier: "core" | "surface";
-    readonly order: number;
-  };
-};
-
-export type KeyHint = {
-  readonly keys: string;
-  readonly label: string;
-};
-
-export type HelpSection = {
-  readonly group: string;
-  readonly items: readonly KeyHint[];
-};
+export type * from "./keybinding-types";
 
 const NAMED_LABELS: Partial<Record<keyof LineEditorKey, string>> = {
   escape: "Esc",
@@ -159,7 +88,7 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
     // registry documents the key but never matches it here.
     id: "session-undo",
     chord: { input: "z", ctrl: true },
-    display: "⌃Z",
+    display: "Ctrl+Z",
     label: "Undo the action named at the top (while it shows)",
     hintLabel: "undo",
     scope: "global",
@@ -171,7 +100,7 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
   {
     id: "edit-home-end",
     chord: { input: "a", ctrl: true },
-    display: "⌃A / E",
+    display: "Ctrl+A / E",
     label: "Jump to start / end of input",
     scope: "editing",
     group: "Editing",
@@ -188,7 +117,7 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
   {
     id: "edit-word-move",
     chord: { named: "leftArrow", ctrl: true },
-    display: "⌃← / →",
+    display: "Ctrl+← / →",
     label: "Move cursor by word",
     scope: "editing",
     group: "Editing",
@@ -248,7 +177,7 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
   {
     id: "browse-details-ctrl",
     chord: { input: "o", ctrl: true },
-    display: "⌃O",
+    display: "Ctrl+O",
     label: "Show title details from the search box",
     hintLabel: "details",
     scope: "browse",
@@ -258,12 +187,32 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
   {
     id: "browse-download",
     chord: { input: "d", ctrl: true },
-    display: "⌃D",
+    display: "Ctrl+D",
     label: "Download the highlighted title",
     hintLabel: "download",
     scope: "browse",
     group: "While browsing",
     docs: { tier: "surface", order: 220 },
+  },
+  {
+    id: "browse-save",
+    chord: { input: "s", ctrl: true },
+    display: "Ctrl+S",
+    label: "Save the highlighted title for later",
+    hintLabel: "save",
+    scope: "browse",
+    group: "While browsing",
+    docs: { tier: "surface", order: 230 },
+  },
+  {
+    id: "browse-not-interested",
+    chord: { input: "x", ctrl: true },
+    display: "Ctrl+X",
+    label: "Stop suggesting the highlighted title",
+    hintLabel: "not interested",
+    scope: "browse",
+    group: "While browsing",
+    docs: { tier: "surface", order: 240 },
   },
   {
     id: "browse-trending",
@@ -585,219 +534,55 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
     helpOnly: true,
   },
 
-  // ── Up Next queue ──
+  // ── Your lists: history, Up Next, playlists, saved, downloads, notifications ──
+  //
+  // One set for all of them. Letters always type, so a key that acts on a row
+  // is never a letter and nothing has to be learned twice.
   {
-    id: "queue-play",
+    id: "lists-open",
     chord: { named: "return" },
-    label: "Play the selected item now",
-    hintLabel: "play",
-    scope: "queue",
-    group: "Up Next",
-    footerPriority: 10,
+    label: "Do the first thing: play, resume or open",
+    scope: "lists",
+    group: "Your lists",
   },
   {
-    id: "queue-reorder",
-    chord: { input: "J" },
-    display: "J / K",
-    label: "Move item down / up one slot",
-    hintLabel: "reorder",
-    scope: "queue",
-    group: "Up Next",
-    footerPriority: 15,
+    id: "lists-actions",
+    chord: { named: "rightArrow" },
+    display: "→ · space",
+    label: "Everything else you can do with it",
+    scope: "lists",
+    group: "Your lists",
   },
   {
-    id: "queue-move-ends",
-    chord: { input: "g" },
-    display: "g / G",
-    label: "Move to top (play next) / bottom",
-    scope: "queue",
-    group: "Up Next",
-    footerPriority: 20,
-  },
-  {
-    id: "queue-remove",
-    chord: { input: "x" },
-    label: "Remove the selected item",
-    hintLabel: "remove",
-    scope: "queue",
-    group: "Up Next",
-    footerPriority: 25,
-  },
-  {
-    id: "queue-clear",
-    chord: { input: "c" },
-    display: "c / C",
-    label: "Clear queue / clear played",
-    hintLabel: "clear",
-    scope: "queue",
-    group: "Up Next",
-    footerPriority: 28,
-  },
-  {
-    id: "queue-restore",
-    chord: { input: "r" },
-    label: "Restore your last queue",
-    hintLabel: "restore",
-    scope: "queue",
-    group: "Up Next",
-    footerPriority: 30,
-  },
-
-  // ── History ──
-  {
-    id: "history-resume",
-    chord: { named: "return" },
-    label: "Resume the highlighted title",
-    hintLabel: "resume",
-    scope: "history",
-    group: "History",
-    footerPriority: 10,
-  },
-  {
-    id: "history-queue",
-    chord: { input: "q" },
-    label: "Add the highlighted title to Up Next",
-    hintLabel: "up next",
-    scope: "history",
-    group: "History",
-    footerPriority: 15,
-    commandId: "playlist-add",
-  },
-  {
-    id: "history-menu",
-    chord: { input: "m" },
-    label: "Open title actions for the highlighted row",
-    hintLabel: "actions",
-    scope: "history",
-    group: "History",
-    footerPriority: 12,
-  },
-  {
-    id: "history-mark-watched",
-    chord: { input: "w" },
-    label: "Toggle watched for the highlighted row",
-    hintLabel: "watched",
-    scope: "history",
-    group: "History",
-    helpOnly: true,
-  },
-  {
-    id: "history-tab",
+    id: "lists-tab",
     chord: { named: "tab" },
     display: "Tab · ⇧Tab",
-    label: "Cycle history tabs (Shift reverses)",
-    hintLabel: "tabs",
-    scope: "history",
-    group: "History",
-    footerPriority: 20,
+    label: "Next / previous list",
+    scope: "lists",
+    group: "Your lists",
   },
   {
-    id: "history-type-filter",
-    chord: { named: "leftArrow" },
-    display: "←→",
-    label: "Cycle type filter (← reverse, → forward)",
-    hintLabel: "filter",
-    scope: "history",
-    group: "History",
-    helpOnly: true,
+    id: "lists-reorder",
+    chord: { named: "upArrow", shift: true },
+    display: "⇧↑ · ⇧↓",
+    label: "Move it, in Up Next and playlists",
+    scope: "lists",
+    group: "Your lists",
   },
   {
-    id: "history-delete-episode",
-    chord: { input: "x" },
-    label: "Delete episode progress",
-    hintLabel: "delete ep",
-    scope: "history",
-    group: "History",
-    footerPriority: 35,
+    id: "lists-remove",
+    chord: { named: "delete" },
+    display: "Del",
+    label: "Remove it",
+    scope: "lists",
+    group: "Your lists",
   },
   {
-    id: "history-delete-title",
-    chord: { input: "X", shift: true },
-    display: "⇧X",
-    label: "Delete whole title from history",
-    hintLabel: "delete title",
-    scope: "history",
-    group: "History",
-    footerPriority: 36,
-  },
-
-  // ── Notifications ──
-  {
-    id: "notifications-action",
-    chord: { named: "return" },
-    label: "Run the primary notification action",
-    hintLabel: "action",
-    scope: "notifications",
-    group: "Notifications",
-    footerPriority: 10,
-  },
-  {
-    id: "notifications-all-actions",
-    chord: { input: "a" },
-    label: "Open all notification actions",
-    hintLabel: "actions",
-    scope: "notifications",
-    group: "Notifications",
-    footerPriority: 12,
-  },
-  {
-    id: "notifications-sort",
-    chord: { input: "s" },
-    label: "Cycle notification sort",
-    hintLabel: "sort",
-    scope: "notifications",
-    group: "Notifications",
-    footerPriority: 14,
-  },
-  {
-    id: "notifications-mark-read",
-    chord: { input: "r" },
-    label: "Mark selected notification as read",
-    hintLabel: "read",
-    scope: "notifications",
-    group: "Notifications",
-    helpOnly: true,
-  },
-  {
-    id: "notifications-delete",
-    chord: { input: "d" },
-    label: "Delete selected notification",
-    hintLabel: "delete",
-    scope: "notifications",
-    group: "Notifications",
-    helpOnly: true,
-  },
-  {
-    id: "notifications-mark-all",
-    chord: { input: "A" },
-    display: "A",
-    label: "Mark all notifications as read",
-    hintLabel: "read all",
-    scope: "notifications",
-    group: "Notifications",
-    footerPriority: 15,
-    helpOnly: true,
-  },
-  {
-    id: "notifications-archive",
-    chord: { input: "x" },
-    label: "Archive the selected notification",
-    hintLabel: "archive",
-    scope: "notifications",
-    group: "Notifications",
-    footerPriority: 20,
-    helpOnly: true,
-  },
-  {
-    id: "notifications-clear",
-    chord: { input: "C" },
-    display: "C",
-    label: "Clear archived notifications",
-    hintLabel: "clear",
-    scope: "notifications",
-    group: "Notifications",
-    footerPriority: 25,
-    helpOnly: true,
+    id: "lists-undo",
+    chord: { input: "z", ctrl: true },
+    label: "Undo",
+    scope: "lists",
+    group: "Your lists",
   },
   // ── Stats ──
   //
@@ -877,27 +662,6 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
     footerPriority: 40,
   },
 
-  {
-    id: "notifications-page",
-    chord: { input: "[" },
-    display: "[ / ]",
-    label: "Previous / next page",
-    hintLabel: "page",
-    scope: "notifications",
-    group: "Notifications",
-    footerPriority: 28,
-    helpOnly: true,
-  },
-  {
-    id: "notifications-tab",
-    chord: { named: "tab" },
-    label: "Switch Active / Archive",
-    hintLabel: "switch",
-    scope: "notifications",
-    group: "Notifications",
-    footerPriority: 30,
-  },
-
   // ── Loading — playback bootstrap surface ──
   {
     id: "loading-title-control-menu",
@@ -926,56 +690,6 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
     group: "While loading",
     footerPriority: 42,
   },
-
-  // ── Library ──
-  {
-    id: "library-open",
-    chord: { named: "return" },
-    label: "Open selected title",
-    hintLabel: "open",
-    scope: "library",
-    group: "In the library",
-    footerPriority: 10,
-  },
-  {
-    id: "library-delete",
-    chord: { input: "x" },
-    label: "Delete offline title",
-    hintLabel: "delete",
-    scope: "library",
-    group: "In the library",
-    footerPriority: 15,
-  },
-  {
-    id: "library-protect",
-    chord: { input: "p" },
-    label: "Toggle cleanup protection",
-    hintLabel: "protect",
-    scope: "library",
-    group: "In the library",
-    footerPriority: 20,
-  },
-  {
-    id: "library-tab",
-    chord: { named: "tab" },
-    label: "Switch Library / Downloads",
-    hintLabel: "Tab → Downloads",
-    scope: "library",
-    group: "In the library",
-    footerPriority: 25,
-  },
-  // Type-to-filter lists: once a filter holds text every letter is text, so a
-  // title starting with an action letter needs the filter opened first.
-  ...(["library", "history"] as const).map((scope) => ({
-    id: `${scope}-filter-focus`,
-    chord: { input: "f", ctrl: true },
-    label: "Filter by title (letters are text until Esc)",
-    scope,
-    group: scope === "library" ? "In the library" : "History",
-    helpOnly: true,
-  })),
-  // A library `m` (title menu) binding was removed: nothing read it. Re-add it
-  // with its reader, which needs a phase/shell bridge for `openTitleControlMenu`.
 ];
 
 /** Human-readable chord using locked glyphs: ⇧ Shift, ⌃ Ctrl. */
@@ -1068,76 +782,12 @@ export function matchBinding(
   return null;
 }
 
-export type FooterBindingsContext = {
-  /** Binding ids to include, in order. Defaults to footer-priority bindings for the scope. */
-  readonly ids?: readonly string[];
-  /** Map binding id → dispatchable shell action (browse/post-play footers). */
-  readonly actions?: Partial<Record<string, ShellAction>>;
-  /** Per-binding overrides for keys, labels, primary state, or actions. */
-  readonly overrides?: Partial<
-    Record<
-      string,
-      {
-        readonly key?: string;
-        readonly label?: string;
-        readonly primary?: boolean;
-        readonly action?: ShellAction;
-      }
-    >
-  >;
-  /** Append `/ commands` + `esc close` (default true). */
-  readonly tail?: boolean;
-  readonly tailCloseLabel?: string;
-};
-
 /** Rendered footer key for a binding — preserves display overrides such as `J / K`. */
 export function footerKeyFromBinding(binding: KeyBinding): string {
   if (binding.display) return binding.display;
   if (binding.chord.named === "return") return "enter";
   if (binding.chord.named === "escape") return "esc";
   return formatChord(binding.chord);
-}
-
-/** Build structured footer actions from the keybinding registry for a scope. */
-export function buildFooterActionsFromBindings(
-  scope: KeyScope,
-  ctx: FooterBindingsContext = {},
-): readonly FooterAction[] {
-  const scopeBindings = bindingsForScope(scope);
-  const byId = new Map(scopeBindings.map((binding) => [binding.id, binding]));
-  const selected = ctx.ids
-    ? ctx.ids
-        .map((id) => byId.get(id) ?? KEYBINDINGS.find((binding) => binding.id === id))
-        .filter((binding): binding is KeyBinding => binding !== undefined)
-    : scopeBindings
-        .filter((binding) => binding.footerPriority !== undefined && !binding.helpOnly)
-        .sort((a, b) => (a.footerPriority ?? 0) - (b.footerPriority ?? 0));
-
-  const actions: FooterAction[] = selected.map((binding) => {
-    const override = ctx.overrides?.[binding.id];
-    return {
-      key: override?.key ?? footerKeyFromBinding(binding),
-      label: override?.label ?? binding.hintLabel ?? binding.label,
-      action: override?.action ?? ctx.actions?.[binding.id],
-      primary: override?.primary,
-    };
-  });
-
-  if (ctx.tail === false) return actions;
-
-  const commandPalette = KEYBINDINGS.find((binding) => binding.id === "command-palette");
-  const back = KEYBINDINGS.find((binding) => binding.id === "back");
-  actions.push({
-    key: commandPalette ? footerKeyFromBinding(commandPalette) : "/",
-    label: commandPalette?.hintLabel ?? "commands",
-    action: "command-mode",
-  });
-  actions.push({
-    key: back ? footerKeyFromBinding(back) : "esc",
-    label: ctx.tailCloseLabel ?? "close",
-    action: "quit",
-  });
-  return actions;
 }
 
 /** Footer hints for a surface, ordered by priority, optionally capped. */

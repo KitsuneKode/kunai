@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 
+import { isListOverlay } from "@/app-shell/lists/list-overlay-state";
 import { openBrowseShell } from "@/app-shell/open-browse-shell";
 import {
   forceSettleAllRootContent,
@@ -39,7 +40,7 @@ function ReducerBackedRootHost({ stateManager }: { stateManager: SessionStateMan
   const state = useSessionSelector(stateManager, (snapshot) => snapshot);
   const rootContent = useRootContentSession();
   const overlay = getRootOwnedOverlay(state);
-  if (overlay) {
+  if (overlay && !isListOverlay(overlay)) {
     return (
       <RootOverlayLoader
         overlay={overlay}
@@ -147,7 +148,11 @@ test("a lane switch clears an unsubmitted shared browse draft", async () => {
     expect(handle.lastFrame()).toContain("Dune");
 
     handle.stdin.enqueue("\t");
-    expect(await firstOutcome).toEqual({ type: "action", action: "toggle-mode" });
+    expect(await firstOutcome).toEqual({
+      type: "action",
+      action: "toggle-mode",
+      carry: { query: "Dune", run: false },
+    });
 
     act(() => {
       stateManager.dispatch({ type: "SET_MODE", mode: "anime", provider: "allanime" });

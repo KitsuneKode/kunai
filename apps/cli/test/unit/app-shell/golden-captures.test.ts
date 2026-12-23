@@ -12,11 +12,11 @@ const CAPTURE_DIR = path.join(import.meta.dir, "../../__captures__");
  * harnesses and their overflow is not this change's contract to enforce.
  */
 const PR4_CAPTURE_FAMILIES = [
-  "downloads",
   "calendar-daystrip",
   "calendar-rows",
-  "library-empty",
-  "library-populated",
+  "list-downloads",
+  "list-empty",
+  "list-history",
   // A row that overflows does not truncate in Ink: it wraps, which breaks the
   // columns and puts blank lines between rows.
   "page-count-install",
@@ -104,47 +104,20 @@ describe("PR 4 capture width budget", () => {
     }
   });
 
-  test("narrow and medium downloads carry no rail-only facts", async () => {
-    for (const width of ["narrow", "medium"] as const) {
-      const content = await readFile(path.join(CAPTURE_DIR, `downloads.${width}.txt`), "utf8");
-      // "Status" is a rail-only fact label; list rows show a bare state chip.
-      expect(content, `downloads.${width} must not render the rail`).not.toContain("Status");
-    }
+  test("only the wide list has room for the actions beside it", async () => {
+    const read = (width: string) =>
+      readFile(path.join(CAPTURE_DIR, `list-history.${width}.txt`), "utf8");
+    expect(await read("narrow")).not.toContain("Remove from history");
+    expect(await read("wide")).toContain("Remove from history");
   });
 
-  test("wide downloads show the selected-job rail and canonical position labels", async () => {
-    const content = await readFile(path.join(CAPTURE_DIR, "downloads.wide.txt"), "utf8");
-    expect(content).toContain("Status");
-    // Series keep SxxExx, anime keep episode-only, movies stay quiet "Film".
-    expect(content).toMatch(/S\d\dE\d\d/);
-    expect(content).toMatch(/(^|[^S\d])E\d\d/m);
-    expect(content).toContain("Film");
-  });
-
-  test("no download capture invents a synthetic movie episode", async () => {
+  test("a film is never given an episode", async () => {
     for (const width of ["narrow", "medium", "wide"] as const) {
-      const content = await readFile(path.join(CAPTURE_DIR, `downloads.${width}.txt`), "utf8");
-      const movieLine = content.split("\n").find((line) => line.includes("Dune: Part Two"));
-      expect(movieLine, `downloads.${width} should show the legacy movie job`).toBeDefined();
-      expect(movieLine).not.toContain("S01E01");
-      // Narrow truncates the title column, so only the widths that can show the
-      // whole label are asserted on it. What matters at every width is that the
-      // synthetic S01E01 never appears.
-      if (width !== "narrow") expect(movieLine).toContain("Film");
+      const content = await readFile(path.join(CAPTURE_DIR, `list-downloads.${width}.txt`), "utf8");
+      const film = content.split("\n").find((line) => line.includes("Dune: Part Two"));
+      expect(film).toBeDefined();
+      expect(film).not.toMatch(/S\d/);
     }
-  });
-
-  test("library captures show a real empty state and a real populated shelf", async () => {
-    const empty = await readFile(path.join(CAPTURE_DIR, "library-empty.medium.txt"), "utf8");
-    expect(empty).toContain("No offline titles yet");
-
-    const populated = await readFile(
-      path.join(CAPTURE_DIR, "library-populated.medium.txt"),
-      "utf8",
-    );
-    expect(populated).toContain("Dune: Part Two");
-    expect(populated).toContain("Severance");
-    expect(populated).toContain("Frieren");
   });
 
   test("width-filling surfaces actually widen with the terminal budget", async () => {
@@ -163,7 +136,7 @@ describe("PR 4 capture width budget", () => {
       );
     };
 
-    for (const family of ["calendar-rows", "downloads", "library-populated"] as const) {
+    for (const family of ["calendar-rows", "list-downloads", "list-history"] as const) {
       const narrow = await widest(`${family}.narrow.txt`);
       const medium = await widest(`${family}.medium.txt`);
       const wide = await widest(`${family}.wide.txt`);

@@ -75,7 +75,6 @@ import {
 import type { PhaseResult } from "@/app/session/Phase";
 import type { Container } from "@/container";
 import { episodeThumbKey } from "@/domain/catalog/title-detail";
-import { projectFurthestWatchedEpisode } from "@/domain/continuation/watch-progress";
 import { resolveContentKind } from "@/domain/media/content-kind";
 import { toHistoryTimestamp } from "@/domain/playback/playback-history";
 import { didPlaybackEndNearNaturalEnd } from "@/domain/playback/playback-policy";
@@ -86,7 +85,6 @@ import { aggregateWatchTime, formatWatchTimeSummary } from "@/domain/playback/wa
 import type { EpisodeInfo, EpisodePickerOption, ShellMode, TitleInfo } from "@/domain/types";
 import { peekTitleDetail } from "@/services/catalog/TitleDetailService";
 import { formatTimestamp } from "@/services/continuation/history-progress";
-import type { HistoryProgress } from "@kunai/storage";
 
 export type PostPlaybackMenuResult =
   | { readonly kind: "restart" }
@@ -109,7 +107,6 @@ export type PostPlaybackMenuDeps = {
    * taken before the episode plays, so season progress read from it is always one
    * episode stale — and reads 0 on a first watch.
    */
-  readonly readWatchedEntries: () => readonly HistoryProgress[];
 
   readonly getMode: () => ShellMode;
   readonly getAutoplaySessionPaused: () => boolean;
@@ -360,7 +357,6 @@ export async function runPostPlaybackMenu(
       const topRecAdvance = recommendationAutoNext.item;
       const recCountdown = await runVisibleAdvanceCountdown(container.stateManager, {
         next: { kind: "recommendation", label: topRecAdvance.title },
-        seconds: 5,
         signal,
         onTick: (remaining) =>
           deps.updatePlaybackFeedback({
@@ -454,20 +450,11 @@ export async function runPostPlaybackMenu(
       const episodesInCurrentSeason = iteration.shellEpisodePicker.options.filter((option) =>
         option.value.startsWith(`${currentEpisode.season}:`),
       ).length;
-      // ONE season total for both the "E08 of N" line and the progress bar. The
-      // playable list wins over the catalog count: the two disagree often (a
-      // provider carrying 200 of a catalog's 201 episodes), and a denominator you
-      // cannot reach is the wrong one to show next to a playable episode number.
+      // The playable list wins over the catalog count: the two disagree often,
+      // and an episode nobody can reach should not be counted.
       const seasonEpisodeTotal = isFilmStructure
         ? undefined
         : episodesInCurrentSeason || title.episodeCount;
-      // Furthest episode reached, read AFTER the episode played. The iteration
-      // snapshot predates this episode's history row, so it reads 0 on a first watch.
-      const watchedEpisodes = projectFurthestWatchedEpisode({
-        entries: deps.readWatchedEntries(),
-        ...(title.type === "series" ? { season: currentEpisode.season } : {}),
-        currentEpisode: currentEpisode.episode,
-      });
       const nextEpisodeThumbUrl =
         upcomingEpisode && postPlayTitleDetail?.artwork?.episodeThumbnails
           ? postPlayTitleDetail.artwork.episodeThumbnails[
@@ -503,9 +490,7 @@ export async function runPostPlaybackMenu(
           showMemory: false,
           mode,
           resumeLabel: canResumePlayback
-            ? title.type === "series"
-              ? `resume S${String(currentEpisode.season).padStart(2, "0")}E${String(currentEpisode.episode).padStart(2, "0")}  ·  ${formatTimestamp(resumeSeconds)}`
-              : `resume ${formatTimestamp(resumeSeconds)}`
+            ? `Resume at ${formatTimestamp(resumeSeconds)}`
             : undefined,
           // The stopped-early bar answers "where did I stop", which needs both
           // ends of the episode, not the season's episode counts.
@@ -523,7 +508,7 @@ export async function runPostPlaybackMenu(
               },
           footerMode: "minimal",
           postPlayState,
-          episodeLabel: buildPostPlayEpisodeLabel(title, currentEpisode, seasonEpisodeTotal),
+          episodeLabel: buildPostPlayEpisodeLabel(title, currentEpisode),
           nextEpisodeLabel: buildPostPlayNextEpisodeLabel(
             upcomingEpisode,
             nextEpisodePickerOption?.label,
@@ -537,7 +522,6 @@ export async function runPostPlaybackMenu(
           nextEpisodeThumbUrl,
           previousEpisodeThumbUrl,
           totalEpisodes: seasonEpisodeTotal,
-          watchedEpisodes,
           currentSeason: currentEpisode.season,
           currentEpisode: currentEpisode.episode,
           contentKind: resolveContentKind(title, mode),

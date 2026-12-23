@@ -8,6 +8,7 @@ import { applyCatalogDetailToTitle } from "@/domain/catalog/apply-title-detail";
 
 import type { TitleDetail } from "../catalog/title-detail";
 import { videoMetaFromSearchResult } from "../media/video-meta";
+import type { AskedSource } from "../playback/asked-source";
 import type { AutoNextNotice } from "../playback/auto-next-notice";
 import type { PlaybackFailoverNotice } from "../playback/playback-failover-notice";
 import {
@@ -15,6 +16,7 @@ import {
   type PlaybackGeneration,
 } from "../playback/playback-generation";
 import type { PlaybackProblem } from "../playback/playback-problem";
+import type { PlaybackStatus } from "../playback/playback-status";
 import type { TrackCapabilityGroup, TrackCapabilitySection } from "../playback/track-capabilities";
 import { sanitizeTerminalText } from "../text-display";
 import type {
@@ -35,6 +37,7 @@ import {
   type ResponsiveLayoutState,
   type ViewportSize,
 } from "./layout";
+import type { OverlayPickerOption, PickerOverlayState } from "./picker-overlay";
 import { reducePlaybackSessionTransition } from "./session-playback-transition";
 
 export type ShellMode = "series" | "anime" | "youtube";
@@ -47,17 +50,7 @@ export type ShellView =
   | "playback"
   | "history"
   | "diagnostics";
-export type PlaybackStatus =
-  | "idle"
-  | "loading"
-  | "ready"
-  | "buffering"
-  | "seeking"
-  | "stalled"
-  | "playing"
-  | "paused"
-  | "finished"
-  | "error";
+export type { PlaybackStatus };
 
 export function isPlaybackSessionActive(status: PlaybackStatus): boolean {
   return (
@@ -106,23 +99,7 @@ export interface EpisodeNavigationState {
   readonly nextSeasonUnavailableReason?: string;
 }
 
-export interface OverlayPickerOption {
-  readonly value: string;
-  readonly label: string;
-  readonly detail?: string;
-  readonly previewBody?: string;
-  readonly previewImageUrl?: string;
-  readonly tone?: "neutral" | "info" | "success" | "warning" | "error";
-  readonly badge?: string;
-}
-
-export type PickerOverlayState = {
-  readonly id?: string;
-  readonly options: readonly OverlayPickerOption[];
-  readonly selectedIndex?: number;
-  readonly filterQuery?: string;
-  readonly emptyMessage?: string;
-};
+export type { OverlayPickerOption, PickerOverlayState } from "./picker-overlay";
 
 export type OverlayState =
   | { type: "settings"; initialSectionId?: string }
@@ -142,8 +119,9 @@ export type OverlayState =
     }
   | { type: "history"; initialFilterMode?: "all" | "watching" | "completed" }
   | { type: "notifications" }
-  | { type: "queue" }
-  | { type: "downloads" }
+  | { type: "calendar"; view?: "all" | "yours" | "anime" | "series" | "films" }
+  | { type: "queue"; view?: "up-next" | "playlists" }
+  | { type: "saved"; view?: "watchlist" | "favorites" | "following" }
   | { type: "library"; view?: "library" | "queue" }
   | { type: "diagnostics" }
   | { type: "help" }
@@ -220,6 +198,7 @@ export interface SessionState {
   readonly playbackProblem: PlaybackProblem | null;
   /** Failover notice the shell renders. A mid-stream named hop clears on the next `playing`. */
   readonly playbackFailover: PlaybackFailoverNotice | null;
+  readonly askedSources: readonly AskedSource[];
   readonly failoverAwaitingPlayback: boolean;
   /** Set only while the next thing is counting down to start by itself. */
   readonly autoNext: AutoNextNotice | null;
@@ -300,6 +279,8 @@ export type StateTransition =
   | { type: "SET_PLAYBACK_PROBLEM"; problem: PlaybackProblem }
   | { type: "CLEAR_PLAYBACK_PROBLEM" }
   | { type: "SET_PLAYBACK_FAILOVER"; failover: PlaybackFailoverNotice | null }
+  | { type: "NOTE_ASKED_SOURCE"; source: AskedSource }
+  | { type: "FORGET_ASKED_SOURCES" }
   | { type: "SET_AUTO_NEXT"; notice: AutoNextNotice | null }
   | { type: "SET_PLAYBACK_RECOVERY_REQUEST"; request: "tracks" | null }
   | { type: "SET_RESOLVE_RETRY_COUNT"; count: number }
@@ -385,6 +366,7 @@ export function createInitialState(
     watchTimeSummary: null,
     playbackProblem: null,
     playbackFailover: null,
+    askedSources: [],
     failoverAwaitingPlayback: false,
     autoNext: null,
     playbackRecoveryRequest: null,
@@ -527,6 +509,7 @@ export function reduceState(state: SessionState, transition: StateTransition): S
         playbackStatus: "idle",
         playbackProblem: null,
         playbackFailover: null,
+        askedSources: [],
         failoverAwaitingPlayback: false,
         playbackRecoveryRequest: null,
       };

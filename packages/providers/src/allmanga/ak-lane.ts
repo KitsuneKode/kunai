@@ -1,3 +1,4 @@
+import { sharedAcrossCopies } from "@kunai/core";
 import type { ProviderRuntimeContext } from "@kunai/types";
 
 import { createProviderHttpError, providerFetch } from "../runtime/fetch";
@@ -30,37 +31,37 @@ export type AllMangaAkDeferredDescriptor = {
 const ALLMANGA_AK_DEFERRED_TTL_MS = 5 * 60_000;
 const ALLMANGA_AK_DEFERRED_MAX_ENTRIES = 128;
 
-const akDeferredRegistry = new TTLCache<string, AllMangaAkDeferredDescriptor>(
-  ALLMANGA_AK_DEFERRED_TTL_MS,
-  {
+/** Shared: the app opens a locator that a source pack registered. */
+const akDeferred = sharedAcrossCopies("allmanga-ak-deferred", () => ({
+  count: 0,
+  registry: new TTLCache<string, AllMangaAkDeferredDescriptor>(ALLMANGA_AK_DEFERRED_TTL_MS, {
     maxEntries: ALLMANGA_AK_DEFERRED_MAX_ENTRIES,
     now: readProviderCacheClock,
-  },
-);
-let akDeferredCounter = 0;
+  }),
+}));
 
 export function registerAllMangaAkDeferredDescriptor(
   descriptor: AllMangaAkDeferredDescriptor,
 ): string {
-  akDeferredCounter += 1;
-  const locator = `allmanga-ak:${readProviderCacheClock().toString(36)}-${akDeferredCounter.toString(36)}`;
-  akDeferredRegistry.set(locator, descriptor);
+  akDeferred.count += 1;
+  const locator = `allmanga-ak:${readProviderCacheClock().toString(36)}-${akDeferred.count.toString(36)}`;
+  akDeferred.registry.set(locator, descriptor);
   return locator;
 }
 
 export function resolveAllMangaAkDeferredLocator(
   locator: string,
 ): AllMangaAkDeferredDescriptor | null {
-  return akDeferredRegistry.get(locator) ?? null;
+  return akDeferred.registry.get(locator) ?? null;
 }
 
 export function releaseAllMangaAkDeferredLocator(locator: string): void {
-  akDeferredRegistry.delete(locator);
+  akDeferred.registry.delete(locator);
 }
 
 export function clearAllMangaAkDeferredRegistry(): void {
-  akDeferredRegistry.clear();
-  akDeferredCounter = 0;
+  akDeferred.registry.clear();
+  akDeferred.count = 0;
 }
 
 type AkRawRepresentation = {

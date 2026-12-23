@@ -55,29 +55,28 @@ function classifyProblem(problem: PlaybackProblem): ProviderResolveUserStateCopy
   if (NETWORK_CAUSES.has(problem.cause)) {
     return {
       state: "network-unstable",
-      title: "Network looks unstable",
+      title: "Your connection looks unsteady",
       detail: "Check your connection. Kunai stopped trying other sources.",
     };
   }
   if (NO_SOURCE_CAUSES.has(problem.cause)) {
     return {
       state: "no-playable-source",
-      title: "No playable source found",
-      detail:
-        "No confirmed stream is available for this selection. Try another source or provider.",
+      title: "No stream found",
+      detail: "Try another source, or come back later.",
     };
   }
   if (PROVIDER_TITLE_CAUSES.has(problem.cause)) {
     return {
       state: "provider-title-issue",
-      title: "This source has a problem",
+      title: "This source is having trouble",
       detail: "It keeps failing for this title. Other titles may still work.",
     };
   }
   if (SLOW_CAUSES.has(problem.cause)) {
     return {
       state: "slow-source",
-      title: "Slow source",
+      title: "This source is slow",
       detail: "This source is taking longer than expected. You can wait or try another source.",
     };
   }
@@ -104,7 +103,7 @@ export function classifyProviderResolveUserState(
   if (input.fallbackInProgress) {
     return {
       state: "trying-another-source",
-      title: "Trying another provider",
+      title: "Trying another source",
       detail: "The last source didn't work, so Kunai is trying another.",
     };
   }
@@ -114,7 +113,7 @@ export function classifyProviderResolveUserState(
   if ((input.elapsedSeconds ?? 0) >= SLOW_RESOLVE_SECONDS) {
     return {
       state: "slow-source",
-      title: "Slow source",
+      title: "This source is slow",
       detail: "This source is taking longer than expected. You can wait or try another source.",
     };
   }

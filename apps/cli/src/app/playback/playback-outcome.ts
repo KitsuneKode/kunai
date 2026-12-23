@@ -6,7 +6,7 @@ import type { EpisodeInfo, ShellMode, TitleInfo } from "@/domain/types";
 
 import { shellModeForQueueIntent } from "./launch-lane";
 /** Browse routes post-play can hand back to search; each opens as its browse command does. */
-export type PostPlaybackBrowseRoute = "calendar" | "anime-calendar" | "series-calendar" | "random";
+export type PostPlaybackBrowseRoute = "random";
 
 /** Terminal outcomes from PlaybackPhase.execute() — shared by the phase and post-play menu. */
 export type PlaybackOutcome =

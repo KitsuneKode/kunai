@@ -114,3 +114,15 @@ test("caught-up with a queued item puts queue-next first and resolves n to that 
     result: { type: "play-queue-entry", queueEntryId: "qe-caught-up-1" },
   });
 });
+
+test("caught-up never offers to save a title that is already on the watchlist", () => {
+  const actionIds = (saved: boolean) =>
+    buildPostPlayView({
+      ...base,
+      postPlayState: { kind: "caught-up" },
+      nextEpisodeLabel: undefined,
+      saved,
+    }).actions.map((action) => [action.id, action.primary]);
+  expect(actionIds(false)[0]).toEqual(["bookmark", true]);
+  expect(actionIds(true)[0]).toEqual(["calendar", true]);
+});

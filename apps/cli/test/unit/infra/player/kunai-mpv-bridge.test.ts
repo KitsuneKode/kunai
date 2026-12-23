@@ -5,14 +5,11 @@ import { join } from "node:path";
 const BRIDGE_PATH = join(import.meta.dir, "../../../../assets/mpv/kunai-bridge.lua");
 
 describe("kunai mpv bridge resume prompt", () => {
-  test("resume prompt offers resume (Enter / middle-click) and dismiss (Esc / left-click)", () => {
+  test("resume prompt offers resume (Enter / click) and start over (Esc / right-click)", () => {
     const source = readFileSync(BRIDGE_PATH, "utf8");
 
-    // Visible hint advertises the resume + dismiss affordances.
-    expect(source).toContain("resume");
-    expect(source).toContain("dismiss");
     expect(source).toContain("Resume at ");
-    expect(source).toContain("from where you left off");
+    expect(source).toContain("Enter  resume now        Esc  start over");
 
     // Alt+R still resumes (kept for parity with the in-app shortcut)…
     expect(source).toContain('mp.add_forced_key_binding("Alt+r", "kunai-resume-alt-r"');
@@ -20,6 +17,26 @@ describe("kunai mpv bridge resume prompt", () => {
     expect(source).toContain('mp.add_forced_key_binding("MBTN_MID", "kunai-resume-mbtn-mid"');
     expect(source).toContain('mp.add_forced_key_binding("MBTN_LEFT", "kunai-resume-mbtn-left"');
     expect(source).toContain('mp.add_forced_key_binding("ESC", "kunai-resume-esc"');
+  });
+});
+
+describe("kunai mpv bridge key list", () => {
+  test("? lists only keys that do something in the player", () => {
+    const source = readFileSync(BRIDGE_PATH, "utf8");
+    const rows = source.slice(source.indexOf("local function help_rows"));
+    const listed = [...rows.matchAll(/^\s+add\("([^"]+)"/gmu)].flatMap(([, keys]) =>
+      (keys ?? "").split(/\s+/u),
+    );
+    expect(listed).toContain("b");
+    // mpv's own keys, which the bridge leaves alone.
+    const mpvOwn = new Set(["space", "v", "j", "q"]);
+    for (const key of listed) {
+      if (mpvOwn.has(key)) continue;
+      const bound = source.includes(`key_binding("${key}"`) || source.includes(`{ "${key}", "`);
+      expect(bound, key).toBe(true);
+    }
+    expect(source).toContain('mp.add_forced_key_binding("?", "kunai-help"');
+    expect(source).toContain('mp.register_event("end-file", close_help)');
   });
 });
 

@@ -17,8 +17,8 @@ export function ReleaseInstallPanel({
     <div className="border-fd-border bg-fd-background flex flex-col gap-3 rounded-md border p-4 text-sm">
       {showCanonical ? (
         <>
-          <p className="kunai-type-caption m-0">Canonical install</p>
-          <p className="text-fd-muted-foreground m-0 text-xs">Linux / macOS</p>
+          <p className="kunai-type-caption m-0">Install</p>
+          <p className="text-fd-muted-foreground m-0 text-xs">Linux and macOS</p>
           <code className="kunai-code-row">
             <span>{CANONICAL_INSTALL}</span>
             <CopyButton text={CANONICAL_INSTALL} label="release-canonical-install" />
@@ -36,7 +36,7 @@ export function ReleaseInstallPanel({
       ) : null}
       {showVersioned && release ? (
         <>
-          <p className="kunai-type-caption m-0 mt-2">Versioned package shortcuts</p>
+          <p className="kunai-type-caption m-0 mt-2">This version from npm</p>
           <code className="kunai-code-row">
             <span>{release.install.bunx}</span>
             <CopyButton text={release.install.bunx} label={`release-bunx-${release.tag}`} />

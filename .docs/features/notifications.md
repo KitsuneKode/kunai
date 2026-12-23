@@ -1,13 +1,13 @@
 ---
 status: current
-lastReviewed: "2026-11-26T10:34:49Z"
+lastReviewed: "2026-12-23"
 ---
 
 # Notifications
 
 > Agent-facing (L3). Never linked from published docs. Users: see `docs/users/`.
 
-Kunai notifications are local attention items for new episodes, recoverable queues, downloads, and app notices.
+Kunai notifications are local notices for new episodes, finished and failed downloads, source trouble, and updates.
 
 They are not diagnostics. Diagnostics explain technical evidence; notifications are user-facing actions.
 
@@ -18,10 +18,11 @@ They are not diagnostics. Diagnostics explain technical evidence; notifications 
 - opening the inbox must not stop, replace, or steal active playback
 - provider availability sync is experimental and off by default
 - muted titles suppress new episode notifications
-- clearing the Archive permanently suppresses those exact notification identities,
-  just like individual deletion; repeated reconciliation cannot recreate them
-- archive clearing preserves active notices and allows newer episode identities;
-  suppression and deletion commit together or both roll back
+- a dismissed notice never comes back; a newer episode of the same title still can
+- a notice settles by itself once it has nothing left to say: the episode was
+  watched, or the update is installed or replaced by a newer one
+  (`apps/cli/src/services/notifications/settle-notices.ts`, run when the list opens)
+- desktop notices are off until asked for
 
 ## Inbox
 
@@ -33,47 +34,46 @@ Use:
 /alerts
 ```
 
-The inbox is safe to open during playback. It shows local notices and routes safe actions through the notification/media action routers:
+The list is safe to open during playback. There is one row per title and kind, however many episodes it covers ("3 episodes are out"), and what is new since the last visit stands above what was already seen (`groupNotices` in `apps/cli/src/app-shell/lists/notifications-model.ts`). A notice counts as read once the list has shown it, so the count on home clears by looking.
 
-- `Enter` runs the primary action for the selected notice
-- `a` opens the explicit action menu for the selected notice
-- `x` dismisses the selected notice
-- recoverable queues restore into the current queue session, but do not autoplay
-- new episode notices queue by default instead of replacing active playback
+- `Enter` does the one thing the notice is about: play the episode, try the
+  download again, update, choose another source
+- `→`, space or a right click shows the rest, including "Mute this title"
+- `Del` dismisses the row and everything grouped in it; `Ctrl+Z` brings it back
+- a queue from last time is not a notice: it is simply in Up Next again
 - a download-failed notice's Retry requeues the failed job itself (its
   `downloadJobId`), with that job's source, profile and output — the same
   `DownloadService.retry` Downloads uses, never a fresh download of the
   notice's numbers. A notice from before job ids were stored retries only when
   exactly one failed job matches its episode, and otherwise says to open
-  Downloads. A refused or no-longer-failed retry is reported and leaves the
-  notice unread. Anime failures are one notice per absolute episode.
+  Downloads. A refused or no-longer-failed retry is reported and the notice
+  stays. Anime failures are stored per absolute episode.
 - a download or retry-download action counts as done only when at least one
   job was admitted: a refused enqueue (missing yt-dlp, downloads disabled, a
-  failed write) returns `unsupported` with its reason, so the inbox shows
-  "Action unavailable: …" and leaves the notice unread instead of saying
-  "Download queued" (`DownloadAdmission` in `MediaActionRouter.ts`)
+  failed write) returns `unsupported` with its reason, so the list shows that
+  reason and keeps the notice instead of saying it is downloading (`DownloadAdmission` in `MediaActionRouter.ts`)
 
 ### Play now
 
-`Enter` on a notice carrying a playable target — an episode identity, or a
-movie identity — runs `play-now`: it launches the announced episode through
-the normal playback intent/phase loop rather than a parallel path. Anime
-notices carry `absoluteEpisode` and play that episode; series notices carry
-`season`/`episode`. A notice with only title identity leads with
-`open-details` (the details/search path) instead of a dead play, and a notice
-with no media identity offers no play action at all.
+`Enter` on a new episode carries on with that title: the episode after your last
+one, so three new episodes start with the first you have not seen. A title you
+never watched plays the episode the notice names (`playExactly` in
+`apps/cli/src/app-shell/lists/launch-from-list.ts`). The label says which one
+before you press it. Anime notices carry `absoluteEpisode`; series notices carry
+`season`/`episode`. While something plays, that stops with its place kept and
+the pick takes over, without asking. A finished download plays its file, so it
+works offline.
 
-Both open routes deliver the intent: through the awaited
-`openNotificationsOverlay()` the row resolves the overlay bridge and the
-opener returns a `history-entry` result; through a direct `OPEN_OVERLAY`
-dispatch the row executor self-delivers — a retained browse or post-play
-session settles with `launch-playback`, and a live or resolving playback
-session receives a stop-backed `switch-title` intent consumed after the
-stop/resolve abort. When playback is active, `play-now` asks for
-confirmation before switching titles. If nothing can take the launch — no
-browse, post-play, or playback surface — the row reports that instead of
-silently dropping the intent.
+New episode notices persist media identity and provider hints, including
+`contentType`, `externalIds`, and `absoluteEpisode` for anime, so the stored row
+replays the same launch the signal described. Nothing stores stream URLs,
+headers, cookies, or tokens.
 
-Recoverable queue notices are deliberate restore prompts. They should never auto-restore or autoplay on startup.
+## On the desktop
 
-Queue recovery notices persist only the recoverable queue session id. New episode notices persist media identity and provider hints — including `contentType`, `externalIds`, and `absoluteEpisode` for anime — so the stored row replays the same launch the signal described. Neither path stores stream URLs, headers, cookies, or tokens.
+`desktopNotifications` is off by default. It is turned on and off in Settings, or
+from the notifications list itself, where the system can show them. While Kunai
+is open, one desktop notice goes out per batch and kind ("4 new episodes"), and
+downloads wait until the last one is done
+(`apps/cli/src/services/notifications/desktop-notices.ts`). Kunai runs nothing in
+the background after it closes.

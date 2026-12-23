@@ -29,11 +29,17 @@ import type {
 
 /** How many days of past schedule to retain + surface alongside the upcoming window. */
 const CALENDAR_PAST_WINDOW_DAYS = 7;
+const CALENDAR_AHEAD_DAYS = 7;
+
+/** One part of the schedule. Each comes from its own place and can fail alone. */
+export type CalendarLane = "anime" | "series" | "movie";
 
 export type CalendarResultBundle = {
   readonly results: readonly SearchResult[];
-  readonly subtitle: string;
-  readonly emptyMessage: string;
+  /** Parts that did not load, so a partial week never passes for a full one. */
+  readonly missing: readonly CalendarLane[];
+  /** Set when this is the copy kept on this machine, with the time it was saved. */
+  readonly savedAtMs?: number;
 };
 
 type CalendarContainer = Pick<Container, "stateManager" | "timelineService" | "listService"> & {
@@ -47,36 +53,37 @@ type CalendarContainer = Pick<Container, "stateManager" | "timelineService" | "l
   >;
 };
 
+/** The schedule for the coming week. Throws when none of it could be loaded. */
 export async function loadCalendarResults(
   container: CalendarContainer,
   signal?: AbortSignal,
-  options?: { readonly offline?: boolean },
 ): Promise<CalendarResultBundle> {
-  // Keep every calendar fact in this load on one local-day boundary. A series of
-  // independent Date.now() calls can straddle midnight and make row labels, the
-  // selected day, and subtitle counts disagree for the same response.
+  const { items, unavailable } = await loadUnifiedCalendarWindow(
+    container.timelineService,
+    CALENDAR_AHEAD_DAYS,
+    signal,
+  );
+  return { results: buildCalendarResults(container, items, Date.now()), missing: unavailable };
+}
+
+/** The last schedule seen, straight from disk. Null when there is none. */
+export function readSavedCalendar(container: CalendarContainer): CalendarResultBundle | null {
   const nowMs = Date.now();
-  const days = 7;
-  let forwardItems: readonly CatalogScheduleItem[];
-  let unavailable: readonly ("anime" | "series" | "movie")[] = [];
-  let cachedAtMs: number | undefined;
-  try {
-    const loaded = await loadUnifiedCalendarWindow(container.timelineService, days, signal);
-    forwardItems = loaded.items;
-    unavailable = [...loaded.unavailable];
-  } catch (error) {
-    if (!options?.offline) throw error;
-    const cached = readArchivedScheduleWindow(container, nowMs);
-    if (!cached) {
-      return {
-        results: [],
-        subtitle: "offline",
-        emptyMessage: "The schedule needs the internet. Your downloads and history still work.",
-      };
-    }
-    forwardItems = cached.items;
-    cachedAtMs = cached.cachedAtMs;
-  }
+  const saved = readArchivedScheduleWindow(container, nowMs);
+  if (!saved) return null;
+  return {
+    results: buildCalendarResults(container, saved.items, nowMs),
+    missing: [],
+    savedAtMs: saved.cachedAtMs,
+  };
+}
+
+/** Every fact here is read against one `nowMs`, so a load over midnight cannot disagree. */
+function buildCalendarResults(
+  container: CalendarContainer,
+  forwardItems: readonly CatalogScheduleItem[],
+  nowMs: number,
+): readonly SearchResult[] {
   const items = mergeArchivedPastWindow(container, forwardItems, nowMs);
   // Collapse duplicate schedule entries for the same (titleId, releaseAt) slot so a
   // title cannot appear twice for one airing (sources occasionally emit dupes, and
@@ -154,50 +161,23 @@ export async function loadCalendarResults(
       releaseProgress = new Map(releaseProgress).set(item.titleId, projection);
     }
   }
-  const calendarPairs = sorted.map((item) => {
+  return sorted.map((item) => {
     const progress = releaseProgress.get(item.titleId);
-    return {
-      item,
-      calendar: buildCalendarItem(item, {
-        nowMs,
-        inWatchlist: isInWatchlist(item.titleId),
-        inHistory: historyMatches.has(item.titleId),
-        newEpisodeCount: activeNewEpisodeCount(progress),
-        providerConfirmed: false,
-        continuation: calendarContinuationForItem({
-          item,
-          match: historyMatches.get(item.titleId),
-          progress,
-          continueWatchingService: container.continueWatchingService,
-        }),
+    const calendar = buildCalendarItem(item, {
+      nowMs,
+      inWatchlist: isInWatchlist(item.titleId),
+      inHistory: historyMatches.has(item.titleId),
+      newEpisodeCount: activeNewEpisodeCount(progress),
+      providerConfirmed: false,
+      continuation: calendarContinuationForItem({
+        item,
+        match: historyMatches.get(item.titleId),
+        progress,
+        continueWatchingService: container.continueWatchingService,
       }),
-    };
+    });
+    return toCalendarSearchResult(item, calendar);
   });
-  const results = calendarPairs.map(({ item, calendar }) => toCalendarSearchResult(item, calendar));
-  const releasedCount = sorted.filter((item) => item.status === "released").length;
-  const airingTodayCount = sorted.filter(
-    (item) => item.status !== "released" && isSameLocalDay(item.releaseAt, nowMs),
-  ).length;
-  const newEpisodeCount = [...releaseProgress.values()].reduce(
-    (total, projection) => total + activeNewEpisodeCount(projection),
-    0,
-  );
-  const forYouCount = calendarPairs.filter(({ calendar }) => isCalendarItemForYou(calendar)).length;
-  const newEpisodeSuffix = newEpisodeCount > 0 ? ` · ${newEpisodeCount} new for you` : "";
-  const forYouSuffix = forYouCount > 0 ? ` · ${forYouCount} tracked` : "";
-  const sourceSuffix = describeCalendarSources(forwardItems, unavailable);
-
-  return {
-    results,
-    subtitle:
-      results.length > 0
-        ? `${results.length} this week · ${airingTodayCount} airing today · ${releasedCount} released${newEpisodeSuffix}${forYouSuffix}${cachedAtMs ? ` · cached ${formatCacheAge(nowMs - cachedAtMs)}` : ""}${sourceSuffix}`
-        : `No releases found for the next week${sourceSuffix}`,
-    emptyMessage:
-      unavailable.length > 0
-        ? `No releases found. The ${unavailable.join(" and ")} schedule could not be loaded; try again later.`
-        : "No releases found for the next week. Search and recommendations still work normally.",
-  };
 }
 
 function matchCalendarHistory(
@@ -290,7 +270,7 @@ function toCalendarSearchResult(item: CatalogScheduleItem, calendar: CalendarIte
           : undefined,
     title: item.titleName,
     year,
-    overview: formatCalendarOverview(calendar),
+    overview: calendar.episodeTitle ?? "",
     posterPath: item.posterPath ?? null,
     metadataSource: `${item.via ?? (item.source === "anilist" ? "AniList" : "TMDB")} calendar`,
     rating: typeof item.averageScore === "number" ? item.averageScore / 10 : undefined,
@@ -298,36 +278,6 @@ function toCalendarSearchResult(item: CatalogScheduleItem, calendar: CalendarIte
     calendar,
     episodeCount: item.episode,
   };
-}
-
-function isCalendarItemForYou(calendar: CalendarItem): boolean {
-  return (
-    calendar.inWatchlist === true ||
-    calendar.inHistory === true ||
-    Boolean(calendar.newEpisodeCount && calendar.newEpisodeCount > 0)
-  );
-}
-
-function formatCalendarOverview(calendar: CalendarItem): string {
-  const parts = [
-    calendar.display.episodeCode || null,
-    calendar.display.statusLabel,
-    calendar.newEpisodeCount && calendar.newEpisodeCount > 0
-      ? `${calendar.newEpisodeCount} new for you`
-      : null,
-    calendar.inWatchlist ? "watchlist" : null,
-    calendar.inHistory && !calendar.inWatchlist ? "from history" : null,
-  ].filter((value): value is string => Boolean(value));
-  return parts.join(" · ");
-}
-
-function formatCacheAge(ageMs: number): string {
-  const minutes = Math.max(0, Math.floor(ageMs / 60_000));
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-  return `${Math.floor(hours / 24)}d ago`;
 }
 
 function readArchivedScheduleWindow(
@@ -419,28 +369,9 @@ function parseArchivedCalendarItem(payloadJson: string): CatalogScheduleItem | n
   }
 }
 
-/** Which calendar lanes failed to load (shown, never silently dropped). */
-type CalendarLane = "anime" | "series" | "movie";
-
 interface UnifiedCalendarWindow {
   readonly items: readonly CatalogScheduleItem[];
   readonly unavailable: readonly CalendarLane[];
-}
-
-/**
- * Header suffix naming lanes that failed and stand-in sources that answered,
- * so a partial calendar never passes for a complete one.
- */
-export function describeCalendarSources(
-  items: readonly CatalogScheduleItem[],
-  unavailable: readonly CalendarLane[],
-): string {
-  const standIns = [...new Set(items.flatMap((item) => (item.via ? [item.via] : [])))];
-  const parts = [
-    ...unavailable.map((lane) => `${lane} schedule unavailable`),
-    ...standIns.map((via) => `series via ${via} (TMDB unreachable)`),
-  ];
-  return parts.length > 0 ? ` · ${parts.join(" · ")}` : "";
 }
 
 async function loadUnifiedCalendarWindow(
@@ -515,17 +446,6 @@ function compareCalendarItems(left: CatalogScheduleItem, right: CatalogScheduleI
   const popularityDelta = (right.popularity ?? 0) - (left.popularity ?? 0);
   if (popularityDelta !== 0) return popularityDelta;
   return left.titleName.localeCompare(right.titleName);
-}
-
-function isSameLocalDay(releaseAt: string | null, nowMs: number): boolean {
-  if (!releaseAt) return false;
-  const release = new Date(releaseAt);
-  const now = new Date(nowMs);
-  return (
-    release.getFullYear() === now.getFullYear() &&
-    release.getMonth() === now.getMonth() &&
-    release.getDate() === now.getDate()
-  );
 }
 
 export function isCalendarSearchResult(result: SearchResult): boolean {

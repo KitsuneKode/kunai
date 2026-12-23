@@ -17,6 +17,7 @@
     "./kickassanime": "./src/kickassanime/direct.ts",
     "./miruro": "./src/miruro/direct.ts",
     "./modiplay": "./src/modiplay/direct.ts",
+    "./pack": "./src/pack/index.ts",
     "./roster": "./src/roster.ts",
     "./rivestream": "./src/rivestream/direct.ts",
     "./stremio-addon": "./src/stremio-addon/index.ts",

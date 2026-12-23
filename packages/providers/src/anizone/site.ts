@@ -64,7 +64,7 @@ export function decodeJsSingleQuotedString(raw: string): string {
 
 function extractEmbeddedJsonBlocks(html: string): unknown[] {
   const results: unknown[] = [];
-  const pattern = /JSON\.parse\('((?:\\.|[^'])*)'\)/g;
+  const pattern = /JSON\.parse\('((?:\\.|[^'\\])*)'\)/g;
   let match: RegExpExecArray | null;
   while ((match = pattern.exec(html)) !== null) {
     const raw = match[1];
@@ -126,7 +126,7 @@ function positiveInt<T>(value: T): number | undefined {
  * Parse `GET /anime?search=...` HTML into catalog rows from `items: JSON.parse('...')`.
  */
 export function parseAnizoneSearchResults(html: string): AnizoneSearchResult[] {
-  const match = /items:\s*JSON\.parse\('((?:\\.|[^'])*)'\)/.exec(html);
+  const match = /items:\s*JSON\.parse\('((?:\\.|[^'\\])*)'\)/.exec(html);
   if (!match?.[1]) return [];
   let parsed: unknown;
   try {

@@ -5,7 +5,7 @@
 <h1>Kunai</h1>
 
 **Watch anime, films, series and YouTube from your terminal.**<br />
-Kunai finds a stream on third-party sites, checks that it plays, and opens it in `mpv` or VLC.
+Kunai finds a stream on third-party sites, checks it, and opens it in `mpv` or VLC.
 
 [![CI](https://github.com/KitsuneKode/kunai/actions/workflows/ci.yml/badge.svg)](https://github.com/KitsuneKode/kunai/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/@kitsunekode/kunai?color=ff8fb0&label=version)](https://www.npmjs.com/package/@kitsunekode/kunai)
@@ -28,7 +28,7 @@ kunai                 # search for something to watch
 kunai -S "Frieren"    # or go straight to a search
 ```
 
-<img src=".reference/design/brand/readme-demo.webp" alt="A search for the film Sintel in Kunai, which then plays in mpv" width="100%" />
+<img src=".reference/design/brand/readme-demo.webp" alt="Petting Kanna the fox in Kunai, then a search for the film Sintel, which plays in mpv" width="100%" />
 
 <sub>Recorded in Kitty, waits trimmed. Films by <a href="https://studio.blender.org">Blender Studio</a>, CC BY.</sub>
 
@@ -44,17 +44,17 @@ kunai -S "Frieren"    # or go straight to a search
 
 ## What it does
 
-- **Everything in one search.** Press `Tab` to switch between series and films, anime, and YouTube.
-- **A stream dies, you keep watching.** Press `r` for a fresh stream or `Shift+F` for the next source.
-- **It remembers.** Resume where you stopped, play the next episode, follow a series, keep a watchlist.
+- **Films, series, anime and YouTube.** `Tab` switches between them.
+- **Another source when one fails.** If playback stops, press `r` for a fresh stream or `Shift+F` for the next source.
+- **Resume where you stopped.** Play the next episode, follow a series or keep a watchlist.
 - **Watch offline.** Download episodes and play them with no connection.
-- **Posters in your terminal.** Full pictures in Kitty and Ghostty, sixel or colour blocks elsewhere, and `--plain` for screen readers.
+- **Posters in your terminal.** Sharp in Kitty and Ghostty, simpler elsewhere, and `--plain` for screen readers.
 - **Share a moment.** `Ctrl+Shift+S` in mpv copies a link that opens at that second.
 - **Private by default.** No account. History stays on your machine. Usage counting is off until you turn it on.
 
 Kunai is in beta. What a title offers, from quality to subtitles, depends on the site it comes from.
 
-## Quick Start
+## Quick start
 
 ### Install
 
@@ -80,9 +80,11 @@ winget install --id mpv-player.mpv-CI.MSVC -e    # Windows
 ```
 
 YouTube and downloads also need [yt-dlp](https://github.com/yt-dlp/yt-dlp#installation).
-The [platform guide](https://kunai.kitsunekode.in/docs/users/platforms) covers WSL,
-Alpine and terminal pictures. Android in Termux is
-[experimental](https://kunai.kitsunekode.in/docs/users/mobile-preview).
+There are short guides for [Windows](https://kunai.kitsunekode.in/docs/users/windows),
+[macOS](https://kunai.kitsunekode.in/docs/users/macos) and
+[Linux](https://kunai.kitsunekode.in/docs/users/linux). The
+[platform guide](https://kunai.kitsunekode.in/docs/users/platforms) covers WSL and terminal pictures. Android in Termux is
+[experimental](https://kunai.kitsunekode.in/docs/users/android).
 
 ### Verify
 
@@ -109,7 +111,7 @@ kunai --offline             # open your downloads
 
 | Key            | What it does                             |
 | -------------- | ---------------------------------------- |
-| `/`            | Open every command                       |
+| `/`            | Open the command list                    |
 | `Tab`          | Switch between series, anime and YouTube |
 | `r`            | Get a fresh stream                       |
 | `Shift+F`      | Try the next source                      |
@@ -148,9 +150,16 @@ Streaming sites change often. The most useful thing you can send is
 Code and guide fixes are welcome too: start with [CONTRIBUTING.md](CONTRIBUTING.md).
 If Kunai is part of your evenings, you can [sponsor it](https://kunai.kitsunekode.in/support).
 
+<!-- sponsors:start -->
+
+No company sponsors Kunai yet. [Your logo could be here](https://kunai.kitsunekode.in/support).
+
+<!-- sponsors:end -->
+
 Built on [mpv](https://mpv.io), [yt-dlp](https://github.com/yt-dlp/yt-dlp),
 [AniSkip](https://aniskip.com) and [VLC](https://www.videolan.org/vlc/), after the
-example of [ani-cli](https://github.com/pystardust/ani-cli). Written with Bun,
+example of [ani-cli](https://github.com/pystardust/ani-cli)
+([how they compare](https://kunai.kitsunekode.in/docs/users/kunai-and-ani-cli)). Written with Bun,
 TypeScript and Ink. [MIT licensed](LICENSE).
 
 ## Disclaimer

@@ -14,7 +14,7 @@ import { palette } from "../shell-theme";
 import { PRESS } from "./stage-parts";
 import { noteLines, StageNote, StageScreen } from "./stage-screen";
 
-const INTRO = "One message a day. This is all of it:";
+const INTRO = "At most one message a day. This is all of it:";
 const NEVER = "Never titles, searches, sources or your IP address.";
 const LATER = "The id changes every month. You can change your answer in /settings.";
 

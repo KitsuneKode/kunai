@@ -62,6 +62,8 @@ DOWNLOAD_PROGRESS_MIN_BYTES="${KUNAI_DOWNLOAD_PROGRESS_MIN_BYTES:-1048576}"
 # Set once report_path_winner has named a conflicting install, so the PATH
 # success line does not immediately contradict the warning above it.
 PATH_CONFLICT_REPORTED=0
+# The rc file that puts kunai on PATH, when this shell does not have it yet.
+ACTIVATE_WITH=""
 ACTIVATION_LOCK_TIMEOUT_MS="${KUNAI_ACTIVATION_LOCK_TIMEOUT_MS:-10000}"
 ACTIVATION_LOCK_POLL_MS="${KUNAI_ACTIVATION_LOCK_POLL_MS:-50}"
 ACTIVATION_LOCK_CORRUPT_GRACE_MS="${KUNAI_ACTIVATION_LOCK_CORRUPT_GRACE_MS:-250}"
@@ -338,11 +340,40 @@ for _v in DRY YES SKIP_DEPS SKIP_PATH_UPDATE; do
 done
 unset _v
 
-bold() { printf '\033[1m%s\033[0m\n' "$*"; }
+# Colour is for a person at a terminal. A log or a pipe gets plain words.
+if [[ -t 1 && -z "${NO_COLOR:-}" && "${TERM:-dumb}" != dumb ]]; then PRETTY=1; else PRETTY=0; fi
+styled() { if [[ "$PRETTY" == 1 ]]; then printf '\033[%sm%s\033[0m\n' "$1" "$2"; else printf '%s\n' "$2"; fi; }
+bold() { styled 1 "$*"; }
 info() { printf '→ %s\n' "$*"; }
-warn() { printf '! \033[33m%s\033[0m\n' "$*"; }
+warn() { styled 33 "! $*"; }
 err() { printf '✗ %s\n' "$*" >&2; }
 have() { command -v "$1" >/dev/null 2>&1; }
+
+# Kanna, in half blocks. Colours by number, which every colour terminal has.
+greet() {
+	local title="$1" line="$2"
+	if [[ "$PRETTY" != 1 ]]; then
+		printf '%s\n' "$title"
+		return 0
+	fi
+	title=$'\033[1m'"$title"$'\033[0m'
+	{
+		printf '\n'
+		printf '\033[0m \033[0;38;5;211m█\033[38;5;211;48;5;224m▀\033[0;38;5;211m▄\033[0m     \033[0;38;5;211m▄\033[38;5;211;48;5;224m▀\033[0;38;5;211m█\033[0m \033[0m%s\n' ""
+		printf '\033[0;38;5;211m▄█\033[38;5;224;48;5;211m▀\033[0;38;5;211m███████\033[38;5;224;48;5;211m▀\033[0;38;5;211m█▄\033[0m%s\n' "  $title"
+		printf '\033[0;38;5;211m███\033[0;38;5;235m█\033[0;38;5;211m█████\033[0;38;5;235m█\033[0;38;5;211m███\033[0m%s\n' "  $line"
+		printf '\033[0;38;5;211m▀\033[0;38;5;224m█████\033[38;5;235;48;5;224m▀\033[0;38;5;224m█████\033[0;38;5;211m▀\033[0m%s\n' ""
+		printf '\033[0m  \033[0;38;5;211m▀▀\033[0;38;5;224m▀▀▀▀▀\033[0;38;5;211m▀▀\033[0m  \033[0m%s\n' ""
+	}
+}
+
+# A path the way a person would write it.
+short_path() {
+	case "$1" in
+	"${HOME:-/nonexistent}"/*) printf '~%s' "${1#"$HOME"}" ;;
+	*) printf '%s' "$1" ;;
+	esac
+}
 
 # Prompt the user via the controlling terminal, so it still works under
 # `curl … | bash` (where stdin is the script pipe, not the keyboard).
@@ -545,12 +576,16 @@ resolve_published_version() {
 	local tag canonical
 	tag="$(curl -fsSL \
 		--connect-timeout "$DOWNLOAD_CONNECT_TIMEOUT" \
-		--max-time 30 \
+		--max-time 30 --retry 2 \
 		-H "user-agent: kunai-installer" "$KUNAI_RELEASES_API" |
 		sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' |
 		head -1)"
 	canonical="$(normalize_requested_version "$tag" 2>/dev/null)" || {
-		err "Could not resolve a stable latest release version from '$tag'."
+		if [[ -z "$tag" ]]; then
+			err "Could not reach GitHub to find the newest version. Check the connection and run this again."
+		else
+			err "Could not resolve a stable latest release version from '$tag'."
+		fi
 		err "Try --version X.Y.Z or --method npm."
 		exit 1
 	}
@@ -924,6 +959,86 @@ find_openssl3() {
 	return 1
 }
 
+# The same Ed25519 check in plain Perl, for a computer without OpenSSL 3. macOS
+# ships LibreSSL, which cannot do it, and Perl with these modules. Verifying uses
+# only public data, so timing gives nothing away. Follows RFC 8032 section 5.1.7:
+# S must be below the group order, and [S]B - [h]A must encode to exactly R.
+# Arguments: base64 SPKI key, signature file, statement file. Exit 0 = valid.
+# Keep in step with Test-Ed25519Signature in install.ps1.
+# shellcheck disable=SC2016
+readonly ED25519_VERIFY_PL='
+use strict; use warnings;
+use Math::BigInt; use Digest::SHA qw(sha512); use MIME::Base64;
+sub num { Math::BigInt->new($_[0]) }
+sub slurp { open(my $f, "<:raw", $_[0]) or exit 1; local $/; my $b = <$f>; defined $b ? $b : "" }
+sub from_le { num("0x" . unpack("H*", scalar reverse $_[0])) }
+my $p = num(2)->bpow(255)->bsub(19);
+my $l = num("7237005577332262213973186563042994240857116359379907606001950938285454250989");
+my $d = num("37095705934669439343138083508754565189542113879843219016388785533085940283555");
+my $der = decode_base64($ARGV[0]);
+my ($sig, $msg) = (slurp($ARGV[1]), slurp($ARGV[2]));
+exit 1 unless length($der) == 44 && length($sig) == 64;
+my $key = substr($der, -32);
+my ($r, $s) = (substr($sig, 0, 32), from_le(substr($sig, 32)));
+exit 1 if $s->bcmp($l) >= 0;
+sub mul { $_[0]->copy->bmul($_[1])->bmod($p) }
+sub add { $_[0]->copy->badd($_[1])->bmod($p) }
+sub sub_ { $_[0]->copy->bsub($_[1])->bmod($p) }
+sub point_add {
+  my ($q, $o) = @_;
+  my $a = mul(sub_($q->[1], $q->[0]), sub_($o->[1], $o->[0]));
+  my $b = mul(add($q->[1], $q->[0]), add($o->[1], $o->[0]));
+  my $c = mul(mul($q->[3], $o->[3]), $d); $c = add($c, $c);
+  my $e = mul($q->[2], $o->[2]); $e = add($e, $e);
+  my ($f, $g, $h, $i) = (sub_($b, $a), sub_($e, $c), add($e, $c), add($b, $a));
+  [mul($f, $g), mul($h, $i), mul($g, $h), mul($f, $i)];
+}
+sub point { my ($x, $y) = @_; [$x, $y, num(1), mul($x, $y)] }
+my $odd = ord(substr($key, 31)) >> 7;
+my $y = from_le(substr($key, 0, 31) . chr(ord(substr($key, 31)) & 127));
+exit 1 if $y->bcmp($p) >= 0;
+my $yy = mul($y, $y);
+my $xx = mul(sub_($yy, num(1)), add(mul($d, $yy), num(1))->bmodpow($p->copy->bsub(2), $p));
+# In a list, bdiv also returns the remainder.
+my ($root, $turn) = (scalar $p->copy->badd(3)->bdiv(8), scalar $p->copy->bsub(1)->bdiv(4));
+my $x = $xx->copy->bmodpow($root, $p);
+$x = mul($x, num(2)->bmodpow($turn, $p)) if mul($x, $x)->bcmp($xx);
+exit 1 if mul($x, $x)->bcmp($xx) || ($x->is_zero && $odd);
+$x = sub_($p, $x) if ($x->is_odd ? 1 : 0) != $odd;
+my $base = point(num("15112221349535400772501151409588531511454012693041857206046113283949847762202"),
+  num("46316835694926478169428394003475163141307993866256225615783033603165251855960"));
+my $minus_a = point(sub_($p, $x), $y);
+my @table = (undef, $base, $minus_a, point_add($base, $minus_a));
+my $h = from_le(sha512($r . $key . $msg))->bmod($l);
+my ($sb, $hb) = map { my $b = substr($_->as_bin, 2); ("0" x (256 - length $b)) . $b } ($s, $h);
+my $sum = [num(0), num(1), num(1), num(0)];
+for my $bit (0 .. 255) {
+  $sum = point_add($sum, $sum);
+  my $pick = substr($sb, $bit, 1) + 2 * substr($hb, $bit, 1);
+  $sum = point_add($sum, $table[$pick]) if $pick;
+}
+my $inverse = $sum->[2]->copy->bmodpow($p->copy->bsub(2), $p);
+my ($rx, $ry) = (mul($sum->[0], $inverse), mul($sum->[1], $inverse));
+$ry->badd(num(2)->bpow(255)) if $rx->is_odd;
+my $hex = substr($ry->as_hex, 2);
+exit(reverse(pack("H*", ("0" x (64 - length $hex)) . $hex)) eq $r ? 0 : 1);
+'
+
+perl_can_verify() {
+	command -v perl >/dev/null 2>&1 &&
+		LC_ALL=C perl -MMath::BigInt -MDigest::SHA -MMIME::Base64 -e 1 >/dev/null 2>&1
+}
+
+manifest_signature_is_valid() {
+	local verifier="$1" manifest="$2"
+	if [[ "$verifier" == "perl" ]]; then
+		LC_ALL=C perl -e "$ED25519_VERIFY_PL" "$RELEASE_PUBLIC_KEY" "$manifest.sig" "$manifest.statement" >/dev/null 2>&1
+		return
+	fi
+	printf '%s\n' '-----BEGIN PUBLIC KEY-----' "$RELEASE_PUBLIC_KEY" '-----END PUBLIC KEY-----' >"$manifest.pem"
+	"$verifier" pkeyutl -verify -pubin -inkey "$manifest.pem" -rawin -in "$manifest.statement" -sigfile "$manifest.sig" >/dev/null 2>&1
+}
+
 # Verify <manifest> against <url>.sig for release <version>. The signature
 # covers a statement rebuilt here, never parsed from the download, so a signed
 # manifest from another release or for the other manifest does not verify.
@@ -933,15 +1048,17 @@ verify_manifest_signature() {
 	local url="$1" manifest="$2" name="$3" version="$4" verifier digest
 	[[ -n "$RELEASE_PUBLIC_KEY" ]] || return 0
 	if ! verifier="$(find_openssl3)"; then
-		err "Signed installs require OpenSSL 3 (openssl pkeyutl -rawin). macOS: brew install openssl@3."
-		return 1
+		if ! perl_can_verify; then
+			err "Kunai needs OpenSSL 3 or Perl to check that the download is genuine. Install one of them and run this again."
+			return 1
+		fi
+		verifier="perl"
 	fi
 	bounded_download "$url.sig" "$manifest.sig" 64 "checksum signature" || return 1
 	digest="$(sha256_of "$manifest")"
 	printf 'kunai-release-manifest v1\nversion: %s\nfile: %s\nsha256: %s\n' \
 		"$version" "$name" "$digest" >"$manifest.statement"
-	printf '%s\n' '-----BEGIN PUBLIC KEY-----' "$RELEASE_PUBLIC_KEY" '-----END PUBLIC KEY-----' >"$manifest.pem"
-	if ! "$verifier" pkeyutl -verify -pubin -inkey "$manifest.pem" -rawin -in "$manifest.statement" -sigfile "$manifest.sig" >/dev/null 2>&1; then
+	if ! manifest_signature_is_valid "$verifier" "$manifest"; then
 		err "Checksum signature verification failed: $name is not signed for v$version."
 		return 1
 	fi
@@ -1144,7 +1261,6 @@ write_manifest() {
 		rm -f "$tmp"
 		return 1
 	fi
-	info "Recorded install method ($method) in $manifest_path"
 }
 
 write_version_metadata() {
@@ -1914,7 +2030,7 @@ persist_path() {
 			continue
 		}
 
-		info "Added $dir to PATH in $rc_file."
+		info "Added $(short_path "$dir") to PATH in $(short_path "$rc_file")."
 		wrote=1
 		[[ -n "$activate" ]] || activate="$rc_file"
 	done <<<"$(path_rc_files)"
@@ -1923,8 +2039,9 @@ persist_path() {
 		warn "Could not persist PATH; add '$line' to your shell profile yourself."
 		return 1
 	fi
-	# One copy-pasteable line, so the user need not open a new terminal.
-	[[ -n "$activate" ]] && info "Run this to use kunai now: source $activate"
+	# One copy-pasteable line, so the user need not open a new terminal. Said at
+	# the end, where the command it makes possible is.
+	ACTIVATE_WITH="$activate"
 	return 0
 }
 
@@ -2330,7 +2447,7 @@ install_binary() {
 	rmdir "$CACHE_DIR/staging" 2>/dev/null || true
 	trap - EXIT
 
-	info "Installed kunai → $BIN_DIR/kunai (v$resolved_version at $version_path)"
+	info "Installed kunai v$resolved_version in $(short_path "$BIN_DIR")"
 	fetch_release_marker "$base" "$activation_previous" "$resolved_version"
 	report_path_winner
 	path_hint "$BIN_DIR"
@@ -2395,7 +2512,6 @@ report_path_winner() {
 	[[ "$DRY" == 1 ]] && return 0
 
 	winner="$(command -v kunai 2>/dev/null || true)"
-	info "PATH winner: $winner"
 	[[ "$winner" == "$launcher" ]] && return 0
 
 	while IFS= read -r found; do
@@ -2406,6 +2522,7 @@ report_path_winner() {
 	[[ "${#others[@]}" -eq 0 ]] && return 0
 
 	printf '\n'
+	info "PATH winner: $winner"
 	warn "Another kunai comes earlier on your PATH and will keep running instead:"
 	for entry in "${others[@]}"; do
 		printf '    %s\n' "$entry"
@@ -2769,6 +2886,20 @@ usage() {
 	fi
 }
 
+# The first run can start here, before anyone has to find a new window. Only
+# someone at the keyboard is asked: --yes, CI and a pipe never open an app.
+offer_to_open() {
+	local launcher="$BIN_DIR/kunai" reply=""
+	[[ "$METHOD" == binary ]] || launcher="$(command -v kunai 2>/dev/null || true)"
+	[[ "$YES" != 1 && -z "${CI:-}" && -t 1 && -x "$launcher" ]] || return 0
+	: 2>/dev/null </dev/tty || return 0
+	printf '\n'
+	read -r -p "Open Kunai now? [Y/n] " reply </dev/tty || return 0
+	[[ -z "$reply" || "$reply" =~ ^([yY]|[yY][eE][sS])$ ]] || return 0
+	# The install is finished whatever happens in there.
+	"$launcher" </dev/tty || true
+}
+
 main() {
 	while [[ $# -gt 0 ]]; do
 		case "$1" in
@@ -2846,7 +2977,7 @@ main() {
 		claim_profile_root
 	fi
 
-	bold "Kunai installer"
+	greet "Kunai installer" "Films, series, anime and YouTube in your terminal"
 	[[ "$DRY" == 1 ]] && info "Dry run: no install commands will be executed."
 
 	local deps_offered=0
@@ -2872,11 +3003,9 @@ main() {
 		return
 	fi
 
-	# The last lines are the first instruction a new user reads, so the first
-	# one plays something. `-q` takes the top result; a bare `kunai` browses.
-	bold "Done."
 	if [[ -n "$PROFILE_DIR" ]]; then
 		local _q
+		bold "Done."
 		printf -v _q '%q' "$BIN_DIR/kunai"
 		printf 'This install belongs to the profile at %s.\nInvoke its profile launcher directly, e.g.:\n' "$PROFILE_DIR"
 		printf '  %s -S "Frieren" -a\n\n' "$_q"
@@ -2884,14 +3013,20 @@ main() {
 		printf 'Remove:           %s uninstall\n' "$_q"
 		return
 	fi
-	cat <<EOF
-Watch something:
-  kunai -q -S "Dune"     search and play in one step
-  kunai                  browse, with a two-question setup
 
-Update any time:  kunai upgrade
-Remove:           kunai uninstall
-EOF
+	# The last lines are the first instruction a new user reads.
+	printf '\n'
+	bold "Done. Type kunai to start."
+	if [[ -n "$ACTIVATE_WITH" ]]; then
+		printf '  In this window, run this first: source %s\n' "$(short_path "$ACTIVATE_WITH")"
+	fi
+	cat <<-'EOF'
+
+		  kunai -q -S "Dune"     find a film and play it
+		  kunai upgrade          get the newest version
+		  kunai uninstall        remove it
+	EOF
+	offer_to_open
 }
 
 main "$@"

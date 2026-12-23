@@ -5,10 +5,13 @@
   "description": "Kitsune design token primitives — shared by CLI and web.",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./kanna": "./src/kanna/index.ts",
+    "./opening": "./src/opening/index.ts"
   },
   "scripts": {
     "typecheck": "bun tsc --noEmit",
+    "test": "bun run ../../scripts/run-package-tests.ts 20000 test",
     "lint": "oxlint .",
     "fmt": "oxfmt --write .",
     "fmt:check": "oxfmt --check ."

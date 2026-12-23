@@ -1,5 +1,5 @@
 ---
-title: Reliability and Privacy
+title: Reliability and privacy
 description: What Kunai stores locally, what it never sends, how it limits third-party traffic, and how diagnostics stay redacted by default when you report a failure.
 ---
 
@@ -50,12 +50,15 @@ Error messages and diagnostics redact credential-bearing query values.
 
 ## Provider Fixes
 
-When a provider changes its address or encryption, Kunai can pick up a signed
-fix without a new release. About every six hours (sooner when a provider just
-failed) it downloads a small signed file from Kunai's GitHub releases. The
-request carries nothing about you or what you watch, and the file is ignored
-unless its Ed25519 signature matches the key built into Kunai.
-`kunai providers status` shows the fix in use; `kunai providers reset` drops it.
+When a site changes, Kunai picks up a repaired copy of its sources without a new
+version. About every six hours (sooner when a source just failed) it downloads
+two small files from Kunai's GitHub releases. The request carries nothing about
+you or what you watch. This is code that Kunai runs, so it is ignored unless it
+is signed with the same key as Kunai's own releases.
+
+- `kunai providers status` shows whether an update is in use.
+- `kunai providers rollback` undoes the last one.
+- **Fix sources automatically** in Settings turns this off.
 
 ## Recovery Behavior
 

@@ -9,6 +9,7 @@
 // =============================================================================
 
 import type { EpisodePrefetchTarget } from "@/app/playback/episode-prefetch";
+import { warmOriginalAudio } from "@/app/playback/original-audio";
 import type { EpisodeAttempt } from "@/app/playback/playback-episode-attempt";
 import { getAnimeEpisodeOptions } from "@/app/playback/playback-episode-catalog";
 import { buildPlaybackEpisodePickerOptions } from "@/app/playback/playback-episode-picker";
@@ -249,6 +250,13 @@ export async function loadEpisodeContext(
     title,
     config,
   };
+  if (playbackNetworkAllowed) {
+    warmOriginalAudio({
+      mode: profileContext.mode,
+      title,
+      audioPreference: playbackAudioPreference(profileContext),
+    });
+  }
 
   const buildPrefetchTarget = (
     nextEpisodeIntent: EpisodeInfo,

@@ -4,6 +4,7 @@ import type { ProviderRuntimeContext } from "@kunai/types";
 
 import {
   dropRefusedStreams,
+  selectProbedFinalStream,
   selectVerifiedStream,
   verifyCandidateStream,
 } from "../src/shared/resolve-gate";
@@ -361,5 +362,34 @@ describe("selectVerifiedStream", () => {
     const result = await selectVerifiedStream({ streams: [], context });
 
     expect(result.accepted).toBe(false);
+  });
+});
+
+describe("selectProbedFinalStream", () => {
+  const low = { url: "https://a.example/720.m3u8" };
+  const high = { url: "https://b.example/1080.m3u8" };
+  const probes = async (selected: typeof low, candidateGateVerified: boolean) => {
+    const { context, seen } = contextRecording((url) =>
+      url.endsWith(".ts") ? new Response("x".repeat(2_048)) : new Response(PLAYLIST),
+    );
+    const result = await selectProbedFinalStream({
+      selected,
+      selectableStreams: [high, low],
+      candidateGateStream: low,
+      candidateGateVerified,
+      context,
+      maxProbes: 3,
+    });
+    expect(result).toMatchObject({ accepted: true, stream: selected });
+    return seen.length;
+  };
+
+  test("does not repeat the proof of the stream the candidate gate just verified", async () => {
+    expect(await probes(low, true)).toBe(0);
+  });
+
+  test("still probes another stream, or one whose first probe was inconclusive", async () => {
+    expect(await probes(high, true)).toBeGreaterThan(0);
+    expect(await probes(low, false)).toBeGreaterThan(0);
   });
 });

@@ -4,7 +4,10 @@
 // queue, downloads, the release cache and the watchlist. A card says what it
 // is, how far along, and what Enter does. Nothing on it fetches.
 
+import { spokenEpisode as sayEpisode } from "@/domain/media/spoken-episode";
+import { isYoutubeTitleId } from "@/domain/media/youtube-id";
 import type { LocalTitleEntry } from "@/domain/palette/local-title-index";
+import type { ShellMode } from "@/domain/types";
 
 import { formatNewSinceVisitLine, formatReadyForYouNowMeta } from "../return-loop-copy";
 import { sanitizeTerminalText } from "../shell-text";
@@ -39,17 +42,9 @@ export type HomeShelf = {
   readonly cards: readonly HomeCard[];
 };
 
-const SEASON_EPISODE = /^S(\d+)E(\d+)$/;
-
 /** `S01E04` as a person says it. A code we do not know is shown as it came. */
 export function spokenEpisode(code: string | undefined): string | undefined {
-  if (!code) return undefined;
-  const clean = sanitizeTerminalText(code);
-  const match = SEASON_EPISODE.exec(clean);
-  if (!match) return clean;
-  const season = Number(match[1]);
-  const episode = `pisode ${Number(match[2])}`;
-  return season > 1 ? `Season ${season}, e${episode}` : `E${episode}`;
+  return code ? sayEpisode(sanitizeTerminalText(code)) : undefined;
 }
 
 const act = (action: ShellAction): HomeRun => ({ kind: "action", action });
@@ -131,8 +126,8 @@ function newCards(context: BrowseIdleContext, nowMs: number): HomeCard[] {
     cards.push({
       id: "since-visit",
       title: formatNewSinceVisitLine(since.episodeCount, since.sinceMs, nowMs),
-      verb: "Open schedule",
-      // Counts tracked titles, so it opens the schedule on Tracked. The All tab
+      verb: "Open calendar",
+      // Counts tracked titles, so it opens the calendar on Yours. The All tab
       // would show a different number.
       run: act("tracked-calendar"),
     });
@@ -151,9 +146,9 @@ function newCards(context: BrowseIdleContext, nowMs: number): HomeCard[] {
   if (airing > 0) {
     cards.push({
       id: "airing",
-      title: "On your schedule today",
+      title: "On your calendar today",
       line: airing === 1 ? "1 title airs" : `${airing} titles air`,
-      verb: "Open schedule",
+      verb: "Open calendar",
       run: act("tracked-calendar"),
     });
   }
@@ -188,6 +183,8 @@ export function buildHomeShelves(
     /** Only local copies can play. Everything that needs a stream is left out. */
     readonly offline: boolean;
     readonly nowMs: number;
+    /** In the YouTube lane: videos only, or nothing and the box to type in. */
+    readonly mode?: ShellMode;
   },
 ): readonly HomeShelf[] {
   if (options.offline) {
@@ -205,13 +202,13 @@ export function buildHomeShelves(
       ]),
     ];
   }
-  return context
-    ? [
-        shelf("continue", "Continue", continueCards(context)),
-        shelf("new", "New", newCards(context, options.nowMs)),
-        shelf("saved", "Saved", savedCards(context)),
-      ].filter((candidate) => candidate.cards.length > 0)
-    : [];
+  if (!context) return [];
+  const belongs = (card: HomeCard) => options.mode !== "youtube" || isYoutubeTitleId(card.titleId);
+  return [
+    shelf("continue", "Continue", continueCards(context).filter(belongs)),
+    shelf("new", "New", newCards(context, options.nowMs).filter(belongs)),
+    shelf("saved", "Saved", savedCards(context).filter(belongs)),
+  ].filter((candidate) => candidate.cards.length > 0);
 }
 
 export type HomePosition = { readonly shelf: number; readonly card: number };

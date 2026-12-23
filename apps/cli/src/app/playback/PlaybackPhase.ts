@@ -77,7 +77,6 @@ export class PlaybackPhase implements Phase<TitleInfo, PlaybackOutcome> {
 
     const outcome = await runVisibleAdvanceCountdown(stateManager, {
       next: { kind: "episode", label: nextLabel },
-      seconds: 3,
       signal: context.signal,
       sleep: this.timing.countdownSleep ?? ((ms) => Bun.sleep(ms)),
       onTick: (remaining) => {

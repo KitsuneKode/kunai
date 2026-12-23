@@ -22,7 +22,9 @@ test("new playable episode creates one dedupable notification without stream URL
   });
 
   expect(notifications).toHaveLength(1);
-  expect(notifications[0]?.dedupKey).toBe("new-playable-episode:tmdb:1:1:6:vidking");
+  // The source is not part of the key: a new source must not announce it twice.
+  expect(notifications[0]?.dedupKey).toBe("new-playable-episode:tmdb:1:1:6");
+  expect(notifications[0]).toMatchObject({ title: "Example", body: "S1 E6 is out" });
   expect(JSON.stringify(notifications[0])).not.toContain("http");
 });
 
@@ -45,24 +47,6 @@ test("muted titles suppress new episode notifications", () => {
   });
 
   expect(notifications).toEqual([]);
-});
-
-test("recoverable queue creates a deliberate restore notification", () => {
-  const notifications = deriveNotifications({
-    signals: [
-      {
-        type: "queue-recoverable",
-        queueSessionId: "queue-session-1",
-        itemCount: 3,
-        updatedAt: "2026-05-17T00:00:00.000Z",
-      },
-    ],
-    mutedTitleIds: new Set(),
-    now: "2026-05-17T00:01:00.000Z",
-  });
-
-  expect(notifications[0]?.kind).toBe("queue-recovery");
-  expect(notifications[0]?.dedupKey).toBe("queue-recoverable:queue-session-1");
 });
 
 test("derives a download-complete notification", () => {
@@ -122,9 +106,9 @@ test("anime download failures stay one notice per episode and carry their job", 
 
   // Keyed on season/episode alone, both collapsed into "download-failed:anilist:1:-:-".
   expect(new Set(notices.map((notice) => notice.dedupKey)).size).toBe(2);
-  expect(notices.map((notice) => notice.title)).toEqual([
-    "Download failed · Frieren E11",
-    "Download failed · Frieren E12",
+  expect(notices.map((notice) => notice.body)).toEqual([
+    "E11 did not download",
+    "E12 did not download",
   ]);
   expect(notices.map((notice) => notice.downloadJobId)).toEqual(["job-11", "job-12"]);
 });
@@ -153,8 +137,8 @@ test("a pending-restart update is announced as restart-required, not as availabl
   });
   expect(n?.kind).toBe("app-restart-required");
   expect(n?.dedupKey).toBe("app-restart-required:1.3.0");
-  expect(n?.title).toContain("Restart");
-  expect(n?.body).toContain("1.3.0");
+  expect(n?.title).toBe("Kunai 1.3.0 is ready");
+  expect(n?.body).not.toContain("1.2.0");
 });
 
 test("restart-required and available notices for one version never collide", () => {
@@ -192,29 +176,20 @@ test("newEpisodeProjection=false suppresses new-episode notifications but keeps 
   expect(notifications.map((n) => n.kind)).toEqual(["app-update"]);
 });
 
-test("queueRecovery=false suppresses queue-recovery notifications", () => {
-  const notifications = deriveNotifications({
-    signals: [{ type: "queue-recoverable", queueSessionId: "s1", itemCount: 2, updatedAt: "t" }],
+test("a film's notices read as sentences without an episode", () => {
+  const film = { titleId: "t", mediaKind: "movie", title: "Dune" } as const;
+  const notices = deriveNotifications({
+    signals: [
+      { type: "download-complete", ...film },
+      { type: "download-failed", ...film, error: "network" },
+    ],
     mutedTitleIds: new Set(),
-    now: "2026-05-17T00:01:00.000Z",
-    flags: { queueRecovery: false },
+    now: "2026-06-14T01:00:00.000Z",
   });
-
-  expect(notifications).toEqual([]);
+  expect(notices.map((notice) => notice.body)).toEqual(["It is downloaded", "It did not download"]);
 });
 
-test("flags default to enabled when omitted", () => {
-  const notifications = deriveNotifications({
-    signals: [{ type: "queue-recoverable", queueSessionId: "s1", itemCount: 2, updatedAt: "t" }],
-    mutedTitleIds: new Set(),
-    now: "2026-05-17T00:01:00.000Z",
-    flags: {},
-  });
-
-  expect(notifications).toHaveLength(1);
-});
-
-test("provider-manifest-updated derives one notice per revision with rollback guidance", () => {
+test("provider-manifest-updated derives one notice per revision, in plain words", () => {
   const [n] = deriveNotifications({
     signals: [
       {
@@ -229,7 +204,7 @@ test("provider-manifest-updated derives one notice per revision with rollback gu
 
   expect(n?.kind).toBe("provider-manifest-updated");
   expect(n?.dedupKey).toBe("provider-manifest-updated:42");
-  expect(n?.title).toContain("rev 42");
+  expect(n?.title).toBe("Sources updated");
   expect(n?.body).toContain("allanime, rivestream");
   expect(n?.body).toContain("kunai providers rollback");
 });

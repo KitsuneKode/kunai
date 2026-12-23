@@ -1,7 +1,7 @@
 {
   "version": "0.4.1",
   "cliVersion": "0.4.1",
-  "commandCount": 86,
+  "commandCount": 89,
   "providerIds": [
     "vidlink",
     "vidrock",
@@ -290,7 +290,7 @@
     {
       "id": "setup",
       "label": "This Computer",
-      "aliases": ["setup", "onboarding", "wizard"],
+      "aliases": ["setup", "wizard"],
       "description": "Check for mpv, yt-dlp and the rest"
     },
     {
@@ -337,19 +337,19 @@
     },
     {
       "id": "calendar",
-      "label": "Schedule",
+      "label": "Calendar",
       "aliases": ["calendar", "schedule", "airing", "today", "releases"],
       "description": "New episodes, day by day"
     },
     {
       "id": "anime-calendar",
-      "label": "Anime Schedule",
+      "label": "Anime Calendar",
       "aliases": ["anime-calendar", "anime-schedule", "anime-airing"],
       "description": "New anime episodes, day by day"
     },
     {
       "id": "series-calendar",
-      "label": "Series Schedule",
+      "label": "Series Calendar",
       "aliases": ["series-calendar", "tv-calendar", "series-schedule"],
       "description": "New series episodes, day by day"
     },
@@ -512,8 +512,20 @@
     {
       "id": "pet",
       "label": "Companion",
-      "aliases": ["pet", "kanna", "companion", "mascot", "fox"],
-      "description": "Show or hide Kanna, the fox on empty and error screens"
+      "aliases": ["pet", "companion", "mascot", "fox"],
+      "description": "Show or hide Kanna, the fox who lives in Kunai"
+    },
+    {
+      "id": "call-kanna",
+      "label": "Call Kanna",
+      "aliases": ["kanna", "call", "here", "call-kanna"],
+      "description": "Bring Kanna over, or back if she is hidden"
+    },
+    {
+      "id": "welcome",
+      "label": "Watch the Intro",
+      "aliases": ["welcome", "intro", "opening", "onboarding"],
+      "description": "Watch it again, and pick your colours"
     },
     {
       "id": "toggle-autoplay",
@@ -643,6 +655,12 @@
       "label": "Favorite",
       "aliases": ["favourite", "favorite", "unfavourite", "love"],
       "description": "Add this title to favorites, or remove it"
+    },
+    {
+      "id": "not-interested",
+      "label": "Not Interested",
+      "aliases": ["not-interested", "hide", "hide-title", "unhide"],
+      "description": "Stop suggesting this title, or suggest it again"
     },
     {
       "id": "follow",
@@ -1252,7 +1270,7 @@
       "id": "browse-details-ctrl",
       "scope": "browse",
       "group": "While browsing",
-      "keys": "⌃O",
+      "keys": "Ctrl+O",
       "label": "Show title details from the search box",
       "tier": "surface",
       "order": 210
@@ -1261,10 +1279,28 @@
       "id": "browse-download",
       "scope": "browse",
       "group": "While browsing",
-      "keys": "⌃D",
+      "keys": "Ctrl+D",
       "label": "Download the highlighted title",
       "tier": "surface",
       "order": 220
+    },
+    {
+      "id": "browse-save",
+      "scope": "browse",
+      "group": "While browsing",
+      "keys": "Ctrl+S",
+      "label": "Save the highlighted title for later",
+      "tier": "surface",
+      "order": 230
+    },
+    {
+      "id": "browse-not-interested",
+      "scope": "browse",
+      "group": "While browsing",
+      "keys": "Ctrl+X",
+      "label": "Stop suggesting the highlighted title",
+      "tier": "surface",
+      "order": 240
     },
     {
       "id": "browse-trending",
@@ -1505,13 +1541,13 @@
     "revision": 19,
     "series": {
       "defaultProvider": "movy",
-      "fallbackPriority": ["cineruv", "vidrock", "rivestream", "vidlink", "modiplay"],
-      "order": ["movy", "cineruv", "vidrock", "rivestream", "vidlink", "modiplay"]
+      "fallbackPriority": ["vidrock", "cineruv", "vidlink", "rivestream", "modiplay"],
+      "order": ["movy", "vidrock", "cineruv", "vidlink", "rivestream", "modiplay"]
     },
     "anime": {
       "defaultProvider": "anilight",
-      "fallbackPriority": ["anizone", "hianime", "anidap", "kickassanime", "animegg", "allanime", "miruro"],
-      "order": ["anilight", "anizone", "hianime", "anidap", "kickassanime", "animegg", "allanime", "miruro"]
+      "fallbackPriority": ["anizone", "anidap", "kickassanime", "hianime", "animegg", "allanime", "miruro"],
+      "order": ["anilight", "anizone", "anidap", "kickassanime", "hianime", "animegg", "allanime", "miruro"]
     },
     "youtube": {
       "defaultProvider": "youtube",

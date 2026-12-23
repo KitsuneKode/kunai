@@ -1,5 +1,6 @@
 import { SEARCH_BROWSE_COMMAND_IDS } from "@/app-shell/search-browse-command-ids";
 import type { Container } from "@/container";
+import { resolveCatalogPosterUrl } from "@/domain/catalog/resolve-catalog-poster-url";
 import type { SessionState } from "@/domain/session/SessionState";
 import type { EpisodeInfo, TitleInfo } from "@/domain/types";
 
@@ -30,7 +31,7 @@ export function resolveCommandsForPaletteSurface(
   switch (surface) {
     case "browse":
       return resolveCommands(state, SEARCH_BROWSE_COMMAND_IDS, {
-        excludeGroups: ["Experimental"],
+        hideExperimental: true,
       });
     case "playback":
       return resolveCommandContext(state, "activePlayback");
@@ -40,7 +41,7 @@ export function resolveCommandsForPaletteSurface(
       return resolveCommandContext(state, "rootOverlay");
     default:
       return resolveCommands(state, SEARCH_BROWSE_COMMAND_IDS, {
-        excludeGroups: ["Experimental"],
+        hideExperimental: true,
       });
   }
 }
@@ -70,9 +71,6 @@ type RoutedActionResult =
   | "memory"
   | "download"
   | "pick-episode"
-  | "calendar"
-  | "anime-calendar"
-  | "series-calendar"
   | "random"
   | { type: "history-entry"; title: TitleInfo; episode?: EpisodeInfo; startSeconds?: number }
   | "unhandled";
@@ -98,9 +96,6 @@ function playbackPassthrough(action: ShellAction): RoutedActionResult | null {
   if (action === "memory") return "memory";
   if (action === "download") return "download";
   if (action === "pick-episode") return "pick-episode";
-  if (action === "calendar") return "calendar";
-  if (action === "anime-calendar") return "anime-calendar";
-  if (action === "series-calendar") return "series-calendar";
   if (action === "random") return "random";
   return null;
 }
@@ -116,9 +111,6 @@ export async function routeSearchShellAction({
 }): Promise<RoutedActionResult> {
   if (action === "trending") return "handled";
   if (action === "recommendation") return "handled";
-  if (action === "calendar") return "handled";
-  if (action === "anime-calendar") return "handled";
-  if (action === "series-calendar") return "handled";
   if (action === "random") return "handled";
   if (action === "surprise") return "handled";
 
@@ -145,12 +137,17 @@ export async function routePlaybackShellAction({
       { loadDiscoverResults },
       { createSessionPickerId, openSessionPicker, waitForSessionPicker },
     ] = await Promise.all([import("../app/discover/discover-results"), import("./session-picker")]);
-    const recommendation = await loadDiscoverResults(container);
+    const recommendation = await loadDiscoverResults(container).catch(() => ({
+      results: [],
+      emptyMessage: "Could not load your picks.",
+    }));
     const id = createSessionPickerId("recommendation");
     const options = recommendation.results.map((r) => ({
       value: r.id,
       label: r.title,
-      detail: `${r.type === "movie" ? "movie" : "series"} · ${r.year}`,
+      detail: r.pickReason ?? r.year,
+      previewBody: r.overview,
+      previewImageUrl: resolveCatalogPosterUrl(r.posterPath, { tmdbSize: "w342" }) ?? undefined,
     }));
     void openSessionPicker(stateManager, {
       type: "recommendation_picker",

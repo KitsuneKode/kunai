@@ -22,6 +22,36 @@ export function subscribeTerminalCellPixels(listener: () => void): () => void {
   };
 }
 
+/** How long a terminal has to say how big its cells are. One that will not never answers. */
+const ANSWER_MS = 300;
+
+/** Runs `settled` once, when the cell size is known or the terminal has had its time. */
+export function whenCellAnswered(
+  settled: () => void,
+  after: (run: () => void, ms: number) => () => void = (run, ms) => {
+    const timer = setTimeout(run, ms);
+    return () => clearTimeout(timer);
+  },
+): () => void {
+  let forget = () => {};
+  let drop = () => {};
+  const stop = () => {
+    forget();
+    drop();
+  };
+  const settle = () => {
+    stop();
+    settled();
+  };
+  if (cellPixels) {
+    settled();
+    return stop;
+  }
+  forget = subscribeTerminalCellPixels(settle);
+  drop = after(settle, ANSWER_MS);
+  return stop;
+}
+
 /** CSI 6 reports a cell; CSI 4 reports the text area's pixel dimensions. */
 export function cellPixelsFromReport(
   report: string,

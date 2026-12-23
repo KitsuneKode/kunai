@@ -111,10 +111,12 @@ function parseManifest(manifestPath: string, fallbackDir: string): ProviderMetad
 }
 
 function syncProvidersFromRoster(): ProviderMetadata[] {
-  const rosterPath = path.join(ROOT_DIR, "packages/providers/src/roster.ts");
-  const content = fs.readFileSync(rosterPath, "utf-8");
+  // YouTube is listed in roster.ts, after everything in source-roster.ts.
+  const content = ["source-roster.ts", "roster.ts"]
+    .map((file) => fs.readFileSync(path.join(ROOT_DIR, "packages/providers/src", file), "utf-8"))
+    .join("\n");
   const dirs = [...content.matchAll(/import\("\.\/([a-z0-9-]+)\//g)].map((m) => m[1]);
-  if (dirs.length === 0) throw new Error("No providers found in packages/providers/src/roster.ts");
+  if (dirs.length === 0) throw new Error("No providers found in packages/providers/src/*roster.ts");
   return dirs.map((dir) => {
     const manifestPath = path.join(ROOT_DIR, `packages/providers/src/${dir}/manifest.ts`);
     if (!fs.existsSync(manifestPath)) {

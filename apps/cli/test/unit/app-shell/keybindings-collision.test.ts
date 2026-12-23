@@ -8,12 +8,9 @@ const SCOPES: KeyScope[] = [
   "browse",
   "search",
   "loading",
-  "library",
   "player",
   "postPlayback",
-  "queue",
-  "history",
-  "notifications",
+  "lists",
 ];
 
 describe("keybinding collisions", () => {

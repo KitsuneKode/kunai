@@ -109,12 +109,39 @@ const EPS = [
   "The Long Row Home",
   "Morning",
 ];
+/** One day per row of the calendar: what airs, and whether it is out yet. */
+const DAYS = [
+  [
+    "Today",
+    [
+      ["lantern", 10, "19:30", 1],
+      ["cedar", 4, "22:00", 0],
+    ],
+  ],
+  ["Tomorrow", [["snow", 8, "18:00", 0]]],
+  [
+    "Friday",
+    [
+      ["moth", 6, "20:00", 0],
+      ["bus", 8, "21:00", 0],
+    ],
+  ],
+];
+const QUEUE = [
+  ["lantern", 5, "24 min"],
+  ["lantern", 6, "24 min"],
+  ["orbit", 0, "1 h 52 min"],
+  ["bridge", 0, "18 min"],
+];
 const CMDS = [
   ["home", "Home", "home"],
-  ["downloads", "Offline files", "down"],
+  ["calendar", "New episodes, day by day", "calendar"],
+  ["queue", "What plays next", "queue"],
+  ["downloads", "Downloads", "down"],
   ["languages", "Audio and subtitles", "after"],
   ["privacy", "Sharing settings", "consent"],
-  ["offline", "Downloaded titles", "offline"],
+  ["library", "What you downloaded", "offline"],
+  ["sync", "AniList and TMDB", "sync"],
   ["start", "Opening screen", "open"],
 ];
 const wide = (c) =>
@@ -180,6 +207,8 @@ export class Term {
       cmd: false,
       dsel: 0,
       pick: -1,
+      queue: [...QUEUE],
+      synced: [0, 0],
     };
     this.cut = null;
     this.last = 0;
@@ -403,7 +432,7 @@ export class Term {
     const p = this.s.v;
     Object.assign(
       this.s,
-      { v, t0: performance.now(), q: "", cmd: false, sel: 0, pick: -1, paused: false },
+      { v, t0: performance.now(), q: "", cmd: false, sel: 0, dsel: 0, pick: -1, paused: false },
       o,
     );
     this.did = {};
@@ -568,6 +597,23 @@ export class Term {
       this.draw();
       return true;
     }
+    if (v === "calendar" || v === "queue" || v === "sync") {
+      const L = v === "calendar" ? DAYS.flatMap((d) => d[1]) : v === "queue" ? s.queue : [0, 1];
+      if (k === "Escape") return (this.go("home"), true);
+      if (up) s.dsel = Math.max(0, s.dsel - 1);
+      else if (dn) s.dsel = Math.min(L.length - 1, s.dsel + 1);
+      else if (k === "Enter" && v === "sync") s.synced[s.dsel] = s.synced[s.dsel] ? 0 : 1;
+      else if (k === "Enter" && L[s.dsel]) {
+        const [id, ep, , out] = L[s.dsel];
+        if (v === "calendar" && !out) return (this.go("title", { id, ep }), true);
+        return (this.play(id, ep || 1), true);
+      } else if (k === "Backspace" && v === "queue") {
+        s.queue.splice(s.dsel, 1);
+        s.dsel = Math.max(0, Math.min(s.dsel, s.queue.length - 1));
+      } else return false;
+      this.draw();
+      return true;
+    }
     if (v === "finding" && k === "Escape") return (this.go("home"), true);
     if (v === "open") {
       if (k === "Enter") return (this.go("search", { q: "lantern" }), true);
@@ -577,6 +623,23 @@ export class Term {
   }
   play(id, ep, p = 0) {
     this.go("finding", { id, ep: Math.min(12, ep), pos: p * 1420 });
+  }
+  /** One line of a list: marked when chosen, clicked to choose, clicked again to act. */
+  line(i, y, h, on, paint) {
+    const x = this.px,
+      w = this.cols - 2 * x,
+      g = on ? this.k.raised : undefined;
+    if (on) {
+      this.fill(x - 1, y, w + 2, h, g);
+      for (let j = 0; j < h; j++) this.put(x - 1, y + j, "▌", { fg: this.k.accent, bg: g });
+    }
+    paint(x + 1, g);
+    const choose = () => {
+      if (this.s.dsel === i) return;
+      this.s.dsel = i;
+      this.draw();
+    };
+    this.hit(x - 1, y, w + 2, h, () => (on ? this.key("Enter") : choose()), choose);
   }
   cmds() {
     const q = this.s.q.slice(1).toLowerCase();
@@ -1174,7 +1237,7 @@ export class Term {
       m = Math.min(60, W - 2 * x);
     let y = Math.max(2, Math.round(H * 0.14));
     y += this.big(x, y, "Count this install?", 2, { max: W - 2 * x }) + 1;
-    for (const l of wrap("One message a day. Here is an example:", m))
+    for (const l of wrap("At most one message a day. Here is an example:", m))
       this.put(x, y++, l, { fg: k.soft });
     y++;
     const J = [
@@ -1337,6 +1400,118 @@ export class Term {
   }
   view_offline(e, dt) {
     this.view_home(e, dt, true);
+  }
+  view_calendar() {
+    const k = this.k,
+      s = this.s,
+      W = this.cols,
+      H = this.rows,
+      x = this.px,
+      all = DAYS.flatMap((d) => d[1]),
+      [id] = all[s.dsel] || all[0],
+      thumbs = this.tier !== "text" && W >= 76;
+    this.img(id, 0, 0, W, H, { scrim: "heavy" });
+    this.query();
+    let y = 3;
+    y += this.big(x, y, "Schedule", H >= 24 ? 2 : 1) + 1;
+    let i = 0;
+    for (const [day, list] of DAYS) {
+      this.put(x, y++, day, { b: 1, fg: day === "Today" ? k.accent : k.soft });
+      for (const [a, ep, at, out] of list) {
+        const n = i++,
+          h = thumbs ? 4 : 2;
+        if (y + h > H - 3) break;
+        this.line(n, y, h, n === s.dsel, (X, g) => {
+          if (thumbs) {
+            const tw = Math.round((h * this.ratio() * 16) / 9);
+            this.img(a, X, y, tw, h, { shift: ep, z: 1, dimmed: !out });
+            X += tw + 2;
+          }
+          const top = y + (thumbs ? 1 : 0);
+          this.put(X, top, Art.by[a].t, { b: 1, bg: g, max: W - X - 18 });
+          this.put(X, top + 1, `Episode ${ep}`, { fg: k.soft, bg: g });
+          const when = out ? "Out now" : at;
+          this.put(W - x - len(when) - 1, top, when, { fg: out ? k.ok : k.soft, bg: g, b: out });
+        });
+        y += h;
+      }
+      y++;
+    }
+    this.keys([
+      ["Enter", all[s.dsel]?.[3] ? "play" : "details", "Enter"],
+      ["↑↓", "choose", "ArrowDown"],
+      ["Esc", "home", "Escape"],
+    ]);
+  }
+  view_queue() {
+    const k = this.k,
+      s = this.s,
+      W = this.cols,
+      H = this.rows,
+      x = this.px,
+      first = s.queue[s.dsel] || s.queue[0],
+      thumbs = this.tier !== "text" && W >= 76;
+    if (first) this.img(first[0], 0, 0, W, H, { scrim: "heavy" });
+    this.query();
+    let y = 3;
+    y += this.big(x, y, "Up next", H >= 24 ? 2 : 1) + 1;
+    if (!s.queue.length)
+      this.put(x, y, "Nothing is waiting. Type a title to add one.", { fg: k.soft });
+    s.queue.forEach(([a, ep, long], i) => {
+      const h = thumbs ? 5 : 3;
+      if (y + h > H - 2) return;
+      this.line(i, y, thumbs ? 4 : 2, i === s.dsel, (X, g) => {
+        if (thumbs) {
+          const tw = Math.round((4 * this.ratio() * 16) / 9);
+          this.img(a, X, y, tw, 4, { shift: ep || 4, z: 1, dimmed: i !== s.dsel });
+          X += tw + 2;
+        }
+        const top = y + (thumbs ? 1 : 0);
+        this.put(X, top, Art.by[a].t, { b: 1, bg: g, max: W - X - 16 });
+        this.put(X, top + 1, ep ? `Episode ${ep}  ${EPS[ep - 1]}` : KIND[Art.by[a].k], {
+          fg: k.soft,
+          bg: g,
+          max: W - X - 16,
+        });
+        this.put(W - x - len(long) - 1, top, long, { fg: k.dim, bg: g });
+      });
+      y += h;
+    });
+    this.keys([
+      ["Enter", "play", "Enter"],
+      ["Backspace", "remove", "Backspace"],
+      ["Esc", "home", "Escape"],
+    ]);
+  }
+  view_sync() {
+    const k = this.k,
+      s = this.s,
+      x = this.px,
+      H = this.rows;
+    this.img("snow", 0, 0, this.cols, H, { scrim: "heavy" });
+    this.query();
+    let y = 3;
+    y += this.big(x, y, "Sync", H >= 24 ? 2 : 1) + 1;
+    [
+      ["AniList", "Anime you finish"],
+      ["TMDB", "Watchlist and favorites"],
+    ].forEach(([name, what], i) => {
+      this.line(i, y, 2, i === s.dsel, (X, g) => {
+        this.put(X, y, name, { b: 1, bg: g });
+        this.put(X, y + 1, what, { fg: k.soft, bg: g, max: this.cols - X - 14 });
+        const on = s.synced[i];
+        const word = on ? "Connected" : "Off";
+        this.put(this.cols - x - len(word) - 1, y, word, { fg: on ? k.ok : k.dim, bg: g });
+      });
+      y += 3;
+    });
+    for (const l of wrap("Off until you connect one. An experiment for now.", this.cols - 2 * x))
+      this.put(x, y++, l, { fg: k.soft });
+    this.keys([
+      ["Enter", s.synced[s.dsel] ? "disconnect" : "connect", "Enter"],
+      ["↑↓", "choose", "ArrowDown"],
+      ["Esc", "home", "Escape"],
+    ]);
   }
   view_down(e) {
     const k = this.k,

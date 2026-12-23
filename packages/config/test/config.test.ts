@@ -105,10 +105,10 @@ describe("@kunai/config parse boundary", () => {
   test("defaults put Movy first in the series automatic lane", () => {
     expect(DEFAULT_CONFIG.provider).toBe("movy");
     expect(DEFAULT_CONFIG.providerPriority).toEqual([
-      "cineruv",
       "vidrock",
-      "rivestream",
+      "cineruv",
       "vidlink",
+      "rivestream",
       "modiplay",
     ]);
   });
@@ -119,9 +119,9 @@ describe("@kunai/config parse boundary", () => {
     // prepends the lane default — so it must not repeat it.
     expect(DEFAULT_CONFIG.animeProviderPriority).toEqual([
       "anizone",
-      "hianime",
       "anidap",
       "kickassanime",
+      "hianime",
       "animegg",
       "allanime",
       "miruro",

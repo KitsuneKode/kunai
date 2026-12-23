@@ -11,6 +11,7 @@ export type RowCommand =
   | "menu"
   | "bookmark"
   | "favorite"
+  | "not-interested"
   | "follow"
   | "playlist-add"
   | "download";
@@ -20,6 +21,7 @@ const ROW_COMMANDS: ReadonlySet<AppCommandId> = new Set<RowCommand>([
   "menu",
   "bookmark",
   "favorite",
+  "not-interested",
   "follow",
   "playlist-add",
   "download",
@@ -27,6 +29,15 @@ const ROW_COMMANDS: ReadonlySet<AppCommandId> = new Set<RowCommand>([
 
 export function isRowCommand(id: AppCommandId): id is RowCommand {
   return ROW_COMMANDS.has(id);
+}
+
+/** The two answers to a suggestion, one key each. */
+export function rowCommandForChord(
+  input: string,
+  key: { readonly ctrl?: boolean },
+): RowCommand | undefined {
+  if (!key.ctrl) return undefined;
+  return input === "s" ? "bookmark" : input === "x" ? "not-interested" : undefined;
 }
 
 /** A title in focus is a target even when the session has none. */

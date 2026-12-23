@@ -322,6 +322,11 @@ manifest's behaviour.
 
 ### Phase 2 — packs (needs decisions 1, 3)
 
+**Shipped, simpler than planned** (`.docs/providers.md`, "Source packs"): one
+signed pack for all sources instead of one per source, run in-process, signed
+with the release key, published after an approval. Not done: a worker host,
+staged rollout, and new sources through a pack.
+
 - Pack format, build script, signing, and verification (reuse the manifest's
   Ed25519 code and key handling).
 - Worker pack host behind the existing provider ports; bundled baselines keep

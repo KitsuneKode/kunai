@@ -1,14 +1,13 @@
+import { KannaAtHome, KannaBedButton } from "@/components/brand/kanna";
 import { KunaiFox } from "@/components/brand/kunai-fox";
-import { KunaiFoxPatrol } from "@/components/brand/kunai-fox-patrol";
 import { codeMetadata } from "@/lib/code-metadata";
 import { docsGithubIssuesUrl, docsGithubRepoUrl } from "@/lib/docs-github";
 import { HELP_PATH } from "@/lib/help-content";
 import { SUPPORT_PATH } from "@/lib/support";
-import { workshop, type WorkshopProject } from "@/lib/workshop";
+import { workshop } from "@/lib/workshop";
 import Link from "next/link";
 
 import { FooterWordmark } from "./footer-wordmark";
-import { ProjectLinkPreview } from "./project-link-preview";
 
 // Copyright follows the deployed server's year, never the viewer's clock.
 const COPYRIGHT_YEAR = new Date().getUTCFullYear();
@@ -31,12 +30,11 @@ type FooterLink = {
   readonly href: string;
   readonly label: string;
   readonly external?: boolean;
-  readonly project?: WorkshopProject;
 };
 
 const DOCS_LINKS: readonly FooterLink[] = [
   { href: "/docs/users/getting-started", label: "Getting started" },
-  { href: "/docs/users/install-and-update", label: "Install & update" },
+  { href: "/docs/users/install-and-update", label: "Install and update" },
   { href: "/docs/users/cli-reference", label: "CLI reference" },
   { href: "/docs/users/troubleshooting", label: "Troubleshooting" },
   { href: "/docs", label: "All documentation" },
@@ -75,11 +73,9 @@ const ECOSYSTEM_LINKS: readonly FooterLink[] = workshop.map((project) => ({
   href: project.siteUrl ?? project.repoUrl,
   label: project.name,
   external: true,
-  project,
 }));
 
 function FooterLinkItem({ link }: { readonly link: FooterLink }) {
-  if (link.project) return <ProjectLinkPreview project={link.project} />;
   const className =
     "text-fd-muted-foreground hover:text-fd-foreground text-[0.9375rem] transition-colors duration-150";
   if (link.external) {
@@ -121,6 +117,7 @@ function FooterColumn({
 export function SiteFooter() {
   return (
     <footer className="kunai-site-footer relative mt-auto">
+      <KannaAtHome />
       <div className="mx-auto flex w-full max-w-[80rem] flex-col gap-12 px-5 pt-20 pb-8">
         <div className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 lg:grid-cols-5">
           <div className="col-span-2 flex max-w-xs flex-col gap-3 sm:col-span-3 lg:col-span-1">
@@ -133,7 +130,7 @@ export function SiteFooter() {
               <span className="text-[1.05rem] font-medium tracking-tight">Kunai</span>
             </Link>
             <p className="text-fd-muted-foreground m-0 text-sm leading-6 text-pretty">
-              Watch anime, movies, TV series and YouTube from your terminal with mpv.
+              Watch anime, films, series and YouTube from your terminal.
             </p>
           </div>
           <FooterColumn title="Docs" links={DOCS_LINKS} />
@@ -145,7 +142,7 @@ export function SiteFooter() {
           <p className="m-0">
             © {COPYRIGHT_YEAR} KitsuneKode. Docs for Kunai v{codeMetadata.cliVersion}.
           </p>
-          <KunaiFoxPatrol />
+          <KannaBedButton />
         </div>
       </div>
       <FooterWordmark />

@@ -28,24 +28,25 @@ type Shade = {
 };
 
 const SHADES = {
+  // Home writes one title and a button, so the picture may come much closer than on a title page.
   home: {
     left: {
-      to: 0.8,
+      to: 0.72,
       stops: [
-        [0, 0.93],
-        [0.65, 0.8],
+        [0, 0.88],
+        [0.5, 0.7],
         [1, 0],
       ],
     },
     bottom: {
-      from: 0.4,
+      from: 0.46,
       stops: [
         [0, 0],
-        [0.45, 0.8],
+        [0.4, 0.66],
         [1, 1],
       ],
     },
-    top: { hold: 0.07, to: 0.24, cover: 0.7 },
+    top: { hold: 0.05, to: 0.18, cover: 0.62 },
   },
   title: {
     left: {
@@ -68,11 +69,11 @@ const SHADES = {
   },
   results: {
     left: {
-      to: 0.86,
+      to: 0.78,
       stops: [
         [0, 1],
-        [0.5, 1],
-        [0.62, 0.9],
+        [0.56, 1],
+        [0.68, 0.88],
         [1, 0],
       ],
     },
@@ -84,7 +85,7 @@ const SHADES = {
         [1, 0.96],
       ],
     },
-    top: { hold: 0.13, to: 0.36, cover: 0.7 },
+    top: { hold: 0.13, to: 0.27, cover: 0.7 },
   },
   heavy: {
     flat: 0.62,

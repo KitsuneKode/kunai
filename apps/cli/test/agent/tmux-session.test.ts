@@ -48,7 +48,7 @@ describe("tmux session env validation", () => {
       env: { KUNAI_LITERAL_PROBE: `$(touch '${marker}')` },
     });
     try {
-      await s.waitFor((frame) => bootSurface(frame) === "Library", "offline shell");
+      await s.waitFor((frame) => bootSurface(frame) === "Downloads", "offline shell");
       expect(existsSync(marker)).toBe(false);
     } finally {
       await s.stop();

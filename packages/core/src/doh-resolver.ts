@@ -16,6 +16,8 @@
  * the player resolves them with system DNS; see `ProviderFetchPort.probeFetch`.
  */
 
+import { sharedAcrossCopies } from "./across-copies";
+
 export type ProviderDnsMode = "doh" | "system";
 
 export interface DohAddress {
@@ -324,7 +326,9 @@ function parseAnswer(body: DohJsonBody | null, type: number): QueryOutcome {
   };
 }
 
-let activeResolver: DohResolver | null = null;
+const active = sharedAcrossCopies<{ resolver: DohResolver | null }>("doh-resolver", () => ({
+  resolver: null,
+}));
 
 /**
  * The process-wide resolver, set once by the composition root from the user's
@@ -332,9 +336,9 @@ let activeResolver: DohResolver | null = null;
  * they share the same cache and breaker as the fetch port.
  */
 export function setProviderDohResolver(resolver: DohResolver | null): void {
-  activeResolver = resolver;
+  active.resolver = resolver;
 }
 
 export function getProviderDohResolver(): DohResolver | null {
-  return activeResolver;
+  return active.resolver;
 }

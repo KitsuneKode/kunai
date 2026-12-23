@@ -41,12 +41,12 @@ describe("held session CLI", () => {
       expect(started.code).toBe(0);
       const health = await cli("doctor", "--name", name);
       expect(health.code).toBe(0);
-      expect(health.out).toContain("Library");
+      expect(health.out).toContain("Downloads");
       expect(health.out).toContain("file");
       expect((await cli("report", reportDir, "--name", name)).code).toBe(0);
       expect((await cli("stop", "--name", name)).code).toBe(0);
       expect(existsSync(tmuxSessionStatePath(name))).toBe(false);
-      expect(readFileSync(join(reportDir, "frame.txt"), "utf8")).toContain("Library");
+      expect(readFileSync(join(reportDir, "frame.txt"), "utf8")).toContain("Downloads");
     } finally {
       await cli("stop", "--name", name);
       rmSync(reportDir, { recursive: true, force: true });
@@ -131,7 +131,7 @@ describe("held session CLI", () => {
         keepProfile: false,
       };
       try {
-        await s.waitFor((frame) => bootSurface(frame) === "Library", "offline custom profile");
+        await s.waitFor((frame) => bootSurface(frame) === "Downloads", "offline custom profile");
         writeFileSync(statePath, JSON.stringify(state));
         const refused = await cli("stop", "--name", name);
         expect(refused.code).toBe(1);

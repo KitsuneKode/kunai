@@ -52,15 +52,11 @@ import {
   finalizeResolveTrace,
 } from "@/app/playback/resolve-trace";
 import { planEpisodeIterationDirective } from "@/app/playback/run-playback-episode-iteration";
+import { showSourceAsked } from "@/app/playback/source-asking-feedback";
 import { applyPreferredStreamSelection } from "@/app/playback/source-quality";
 import { resolveSourceRefreshDecision } from "@/app/playback/source-refresh-policy";
 import { buildProviderResolveProblem } from "@/domain/playback/playback-problem";
 import {
-  describeProviderFallbackDetail,
-  describeProviderFallbackHaltedDetail,
-  describeProviderFallbackHaltedNote,
-  describeProviderHedgeDetail,
-  describeProviderHedgeNote,
   describeProviderResolveAttemptDetail,
   describeProviderResolveAttemptNote,
 } from "@/domain/playback/provider-resolve-copy";
@@ -336,6 +332,7 @@ export async function acquireEpisodeStream(
 
     if (!stream) {
       recordStartupMark("resolve-started");
+      stateManager.dispatch({ type: "FORGET_ASKED_SOURCES" });
       const resolvePolicy = resolvePlaybackResolvePolicy({
         recomputeSources,
         pendingUserProviderSwitch,
@@ -431,39 +428,7 @@ export async function acquireEpisodeStream(
             }
 
             if (event.type === "provider-engine-event") {
-              // Live fallback progress — the post-hoc attempt/failure
-              // replay below narrates history; this is what the screen
-              // should say while the chain is still running.
-              const engineEvent = event.event;
-              const engineProviderName = (id: string) =>
-                providerRegistry.get(id)?.metadata.name ?? id;
-              if (engineEvent.type === "provider-fallback-started") {
-                updatePlaybackFeedback(context, {
-                  detail: describeProviderFallbackDetail({
-                    fromProviderName: engineProviderName(engineEvent.fromProviderId),
-                    toProviderName: engineProviderName(engineEvent.toProviderId),
-                  }),
-                  note: "⇧F skips to the next source.",
-                });
-              } else if (engineEvent.type === "provider-hedge-started") {
-                updatePlaybackFeedback(context, {
-                  // Name the parallel provider in the detail slot: the
-                  // previous fallback sentence ("X did not resolve —
-                  // trying Y") would otherwise sit stale on screen
-                  // while the hedged provider is the live attempt.
-                  detail: describeProviderHedgeDetail({
-                    toProviderName: engineProviderName(engineEvent.toProviderId),
-                  }),
-                  note: describeProviderHedgeNote({
-                    toProviderName: engineProviderName(engineEvent.toProviderId),
-                  }),
-                });
-              } else if (engineEvent.type === "provider-fallback-halted") {
-                updatePlaybackFeedback(context, {
-                  detail: describeProviderFallbackHaltedDetail(),
-                  note: describeProviderFallbackHaltedNote(),
-                });
-              }
+              showSourceAsked(context, event.event);
               return;
             }
 

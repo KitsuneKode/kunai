@@ -7,6 +7,7 @@
 
 import type { TitleDetail, TitleLink } from "@/domain/catalog/title-detail";
 import { resolveContentKind, type ContentKind } from "@/domain/media/content-kind";
+import { spokenSeasonEpisode } from "@/domain/media/spoken-episode";
 import { sanitizeTerminalText } from "@/domain/text-display";
 import { isFinished } from "@/services/continuation/history-progress";
 import type { HistoryProgress } from "@/services/storage/storage-read-models";
@@ -21,6 +22,8 @@ export type DetailsSheetSeed = {
   readonly genres?: readonly string[];
   readonly synopsis?: string;
   readonly episodeCount?: number;
+  /** "Video", then channel, length, views and age, for something on YouTube. */
+  readonly videoFacts?: readonly string[];
 };
 
 export type DetailsSheetHistory = {
@@ -73,23 +76,22 @@ export type DetailsSheetModel = {
 
 function statusLabel(status: TitleDetail["status"] | undefined): string | undefined {
   if (!status || status === "unknown") return undefined;
-  if (status === "airing") return "◉ airing";
-  if (status === "upcoming") return "upcoming";
-  return "finished";
+  if (status === "airing") return "airing now";
+  if (status === "between-seasons") return "between seasons";
+  if (status === "upcoming") return "not out yet";
+  return "complete";
 }
 
 function progressLabel(history: DetailsSheetHistory | null): string | undefined {
   if (!history) return undefined;
   const code =
-    history.season && history.episode
-      ? `S${String(history.season).padStart(2, "0")}E${String(history.episode).padStart(2, "0")}`
-      : null;
-  if (isFinished(history as HistoryProgress)) return [code, "watched"].filter(Boolean).join(" · ");
+    history.season && history.episode ? spokenSeasonEpisode(history.season, history.episode) : null;
+  if (isFinished(history as HistoryProgress)) return [code, "watched"].filter(Boolean).join(", ");
   const pct =
     history.durationSeconds && history.durationSeconds > 0
       ? `${Math.min(100, Math.round((history.positionSeconds / history.durationSeconds) * 100))}%`
       : null;
-  return [code, pct, "in progress"].filter(Boolean).join(" · ");
+  return [code, pct ?? "started"].filter(Boolean).join(", ");
 }
 
 export function buildDetailsSheet(input: {
@@ -113,20 +115,19 @@ export function buildDetailsSheet(input: {
         : seed.type === "movie"
           ? "Film"
           : "Series";
-  const metaLine = [
+  const titleFacts = [
     typeLabel,
     seed.year !== undefined ? sanitizeTerminalText(seed.year) : undefined,
     typeof score === "number" ? `★${score.toFixed(1)}` : undefined,
     // A film that is out is simply a film; only a series can still be going.
     seed.type === "movie" ? undefined : status,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  ];
+  const metaLine = (seed.videoFacts ?? titleFacts).filter(Boolean).join(" · ");
 
   const episodeCount = detail?.episodeCount ?? seed.episodeCount;
   const episodes =
-    episodeCount !== undefined
-      ? `${episodeCount} eps${detail?.seasonCount ? `, ${detail.seasonCount} ${detail.seasonCount === 1 ? "season" : "seasons"}` : ""}`
+    episodeCount !== undefined && !seed.videoFacts
+      ? `${episodeCount} ${episodeCount === 1 ? "episode" : "episodes"}${detail?.seasonCount ? `, ${detail.seasonCount} ${detail.seasonCount === 1 ? "season" : "seasons"}` : ""}`
       : undefined;
   const synopsisText = detail?.synopsis ?? seed.synopsis ?? "";
 

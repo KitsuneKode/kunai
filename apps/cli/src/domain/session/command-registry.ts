@@ -39,6 +39,8 @@ export type AppCommandId =
   | "update"
   | "image-pane"
   | "pet"
+  | "call-kanna"
+  | "welcome"
   | "toggle-autoplay"
   | "toggle-autoskip"
   | "stop-after-current"
@@ -58,6 +60,7 @@ export type AppCommandId =
   | "watch"
   | "bookmark"
   | "favorite"
+  | "not-interested"
   | "follow"
   | "unfollow"
   | "mute"
@@ -116,6 +119,7 @@ export const COMMAND_CONTEXTS = {
     "library",
     "downloads",
     "notifications",
+    "calendar",
     "history",
     "clear-history",
     // Title-scoped queue mutations belong beside the queue view: they show
@@ -128,6 +132,8 @@ export const COMMAND_CONTEXTS = {
     "theme",
     "image-pane",
     "pet",
+    "call-kanna",
+    "welcome",
     "sync",
     "providers",
     "presence",
@@ -181,6 +187,7 @@ export const COMMAND_CONTEXTS = {
     "downloads",
     "library",
     "notifications",
+    "calendar",
     "history",
     "stats",
     "diagnostics",
@@ -310,13 +317,11 @@ export const COMMAND_CONTEXTS = {
 
 export type CommandContextId = keyof typeof COMMAND_CONTEXTS;
 
-export type AppCommandGroup = "Core" | "Playback" | "Attention" | "Advanced" | "Experimental";
-
 export const COMMANDS: readonly AppCommand[] = [
   {
     id: "setup",
     label: "This Computer",
-    aliases: ["setup", "onboarding", "wizard"],
+    aliases: ["setup", "wizard"],
     description: "Check for mpv, yt-dlp and the rest",
   },
   {
@@ -363,19 +368,19 @@ export const COMMANDS: readonly AppCommand[] = [
   },
   {
     id: "calendar",
-    label: "Schedule",
+    label: "Calendar",
     aliases: ["calendar", "schedule", "airing", "today", "releases"],
     description: "New episodes, day by day",
   },
   {
     id: "anime-calendar",
-    label: "Anime Schedule",
+    label: "Anime Calendar",
     aliases: ["anime-calendar", "anime-schedule", "anime-airing"],
     description: "New anime episodes, day by day",
   },
   {
     id: "series-calendar",
-    label: "Series Schedule",
+    label: "Series Calendar",
     aliases: ["series-calendar", "tv-calendar", "series-schedule"],
     description: "New series episodes, day by day",
   },
@@ -539,8 +544,20 @@ export const COMMANDS: readonly AppCommand[] = [
   {
     id: "pet",
     label: "Companion",
-    aliases: ["pet", "kanna", "companion", "mascot", "fox"],
-    description: "Show or hide Kanna, the fox on empty and error screens",
+    aliases: ["pet", "companion", "mascot", "fox"],
+    description: "Show or hide Kanna, the fox who lives in Kunai",
+  },
+  {
+    id: "call-kanna",
+    label: "Call Kanna",
+    aliases: ["kanna", "call", "here", "call-kanna"],
+    description: "Bring Kanna over, or back if she is hidden",
+  },
+  {
+    id: "welcome",
+    label: "Watch the Intro",
+    aliases: ["welcome", "intro", "opening", "onboarding"],
+    description: "Watch it again, and pick your colours",
   },
   {
     id: "toggle-autoplay",
@@ -670,6 +687,12 @@ export const COMMANDS: readonly AppCommand[] = [
     label: "Favorite",
     aliases: ["favourite", "favorite", "unfavourite", "love"],
     description: "Add this title to favorites, or remove it",
+  },
+  {
+    id: "not-interested",
+    label: "Not Interested",
+    aliases: ["not-interested", "hide", "hide-title", "unhide"],
+    description: "Stop suggesting this title, or suggest it again",
   },
   {
     id: "follow",
@@ -841,67 +864,14 @@ export const COMMANDS: readonly AppCommand[] = [
   },
 ] as const;
 
-export function commandGroupFor(id: AppCommandId): AppCommandGroup {
-  switch (id) {
-    case "search":
-    case "continue":
-    case "watchlist":
-    case "playlists":
-    case "up-next":
-    case "download":
-    case "downloads":
-    case "library":
-    case "share":
-    case "share-qr":
-    case "settings":
-    case "theme":
-    case "providers":
-    case "help":
-      return "Core";
-    case "next":
-    case "previous":
-    case "pick-episode":
-    case "replay":
-    case "source":
-    case "quality":
-    case "audio":
-    case "subtitle":
-    case "recover":
-    case "fallback":
-    case "toggle-autoplay":
-    case "toggle-autoskip":
-    case "stop-after-current":
-    case "playlist-add":
-    case "queue-season":
-    case "play-local":
-    case "watch-online":
-    case "memory":
-      return "Playback";
-    case "follow":
-    case "unfollow":
-    case "mute":
-    case "notifications":
-    case "calendar":
-    case "anime-calendar":
-    case "series-calendar":
-      return "Attention";
-    case "sync":
-    case "sync-connect-anilist":
-    case "sync-connect-tmdb":
-    case "sync-disconnect":
-    case "favorites":
-      return "Experimental";
-    // Discovery surfaces, not experiments: they sit alongside /trending and
-    // /recommendation. ADR 0001 kept them out of the palettes until they had a
-    // stable product role; the tray now honours discoverItemLimit and preserves
-    // its stratified quota, so that condition is met.
-    case "random":
-    case "surprise":
-      return "Attention";
-    default:
-      return "Advanced";
-  }
-}
+/** Commands a palette offers only once they are proven in daily use. */
+const EXPERIMENTAL: ReadonlySet<AppCommandId> = new Set([
+  "sync",
+  "sync-connect-anilist",
+  "sync-connect-tmdb",
+  "sync-disconnect",
+  "favorites",
+]);
 
 export function parseCommand(input: string): AppCommand | null {
   const normalized = input.trim().replace(/^\//, "").toLowerCase();
@@ -930,13 +900,12 @@ export function resolveCommands(
   state: SessionState,
   allowed: readonly AppCommandId[] = COMMANDS.map((command) => command.id),
   options?: {
-    readonly excludeGroups?: readonly AppCommandGroup[];
+    readonly hideExperimental?: boolean;
     readonly offline?: boolean;
   },
 ): readonly ResolvedAppCommand[] {
-  const excluded = new Set(options?.excludeGroups ?? []);
-  const filtered = excluded.size
-    ? allowed.filter((id) => !excluded.has(commandGroupFor(id)))
+  const filtered = options?.hideExperimental
+    ? allowed.filter((id) => !EXPERIMENTAL.has(id))
     : allowed;
   return filtered.flatMap((id) => {
     const command = COMMANDS.find((candidate) => candidate.id === id);
@@ -1091,6 +1060,8 @@ function resolveCommandState(id: AppCommandId, state: SessionState): ResolvedCom
     // /pet stays available even when an env pin makes it a no-op — the handler
     // says why, which teaches more than a disabled row.
     case "pet":
+    case "call-kanna":
+    case "welcome":
       return { enabled: true };
 
     case "details":
@@ -1318,6 +1289,7 @@ function resolveCommandState(id: AppCommandId, state: SessionState): ResolvedCom
           };
 
     case "favorite":
+    case "not-interested":
       // Only Browse offers it, and Browse enables it for the title in focus.
       return { enabled: false, reason: "Highlight a title first." };
 

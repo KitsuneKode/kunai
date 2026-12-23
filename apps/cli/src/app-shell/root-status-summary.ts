@@ -101,7 +101,7 @@ function humanReadableRootStatus(raw: string): string {
     case "buffering":
       return "Buffering…";
     case "stalled":
-      return "Stream stalled";
+      return "The stream stopped";
     case "seeking":
       return "Seeking…";
     case "loading":
@@ -293,7 +293,7 @@ export function buildRootStatusSummary({
   } else if (downloadStatus) {
     alert = { text: `⬇ ${downloadStatus}`, tone: "info" };
   } else if (offlineMode && !isActivePlayback) {
-    alert = { text: "offline mode · library only", tone: "info" };
+    alert = { text: "Offline mode", tone: "info" };
   } else if (!networkAvailable && !offlineMode && !isActivePlayback) {
     // The companion states it and says what still works; with her off the
     // plain alert stands.

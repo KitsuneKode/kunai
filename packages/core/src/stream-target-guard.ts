@@ -1,3 +1,5 @@
+import { lookup } from "node:dns/promises";
+
 export type StreamReachabilityFetch = (url: string, init: RequestInit) => Promise<Response>;
 
 const MAX_PROBE_REDIRECT_HOPS = 3;
@@ -158,7 +160,6 @@ function awaitLookup(
 async function resolveHostAddresses(host: string): Promise<string[]> {
   if (parseIpv4(host) || host.includes(":")) return [host];
   try {
-    const { lookup } = await import("node:dns/promises");
     const answers = await lookup(host, { all: true });
     return answers.map((a) => a.address);
   } catch {

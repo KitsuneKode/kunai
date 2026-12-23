@@ -9,6 +9,7 @@
 
 import { confirmPlaybackStart } from "@/app/playback/confirmed-playback-start";
 import { startLateSubtitleResolver } from "@/app/playback/late-subtitle-resolver";
+import { playerAudioPreference } from "@/app/playback/original-audio";
 import type { EpisodeAttempt } from "@/app/playback/playback-episode-attempt";
 import { episodeIdentityForHistory } from "@/app/playback/playback-history-identity";
 import type { PlaybackLedgerSlot } from "@/app/playback/playback-ledger-slot";
@@ -181,6 +182,13 @@ export async function launchPlayback(input: PlayerLaunchInput): Promise<Playback
     );
   }
 
+  const audioPreference = playbackAudioPreference({
+    overrides: stateManager.getState().playbackTrackPreferences,
+    mode: stateManager.getState().mode,
+    title,
+    config,
+  });
+
   return runPlaybackSession({
     stream,
     title,
@@ -202,12 +210,13 @@ export async function launchPlayback(input: PlayerLaunchInput): Promise<Playback
     },
     playOptions: {
       abortSignal: context.signal,
-      audioPreference: playbackAudioPreference({
-        overrides: stateManager.getState().playbackTrackPreferences,
-        mode: stateManager.getState().mode,
-        title,
-        config,
-      }),
+      audioPreference: localPlaybackSource
+        ? audioPreference
+        : await playerAudioPreference({
+            mode: stateManager.getState().mode,
+            title,
+            audioPreference,
+          }),
       subtitlePreference: playbackSubtitlePreference({
         overrides: stateManager.getState().playbackTrackPreferences,
         mode: stateManager.getState().mode,

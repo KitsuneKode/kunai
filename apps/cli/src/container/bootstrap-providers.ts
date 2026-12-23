@@ -42,6 +42,8 @@ import {
 import { reloadProviderRegistryPriority } from "../services/providers/provider-registry-hotfix";
 import type { ProviderRegistry } from "../services/providers/ProviderRegistry";
 import { createProviderRegistry } from "../services/providers/ProviderRegistry";
+import { sourcePackStore } from "../services/providers/source-pack";
+import { createSourceUpdates, type SourceUpdates } from "../services/providers/source-updates";
 import { createStremioAddonModules } from "../services/providers/stremio-addon-modules";
 import type { PersistenceBootstrap } from "./bootstrap-persistence";
 import { applyYoutubeProviderConfig } from "./configure-youtube-provider";
@@ -50,6 +52,7 @@ export type ProviderBootstrap = {
   readonly engine: ProviderEngine;
   readonly providerRegistry: ProviderRegistry;
   readonly playbackResolveWork: PlaybackResolveWorkService;
+  readonly sourceUpdates: SourceUpdates;
 };
 
 /**
@@ -101,10 +104,16 @@ export async function bootstrapProviders(
   const readConsent = (): StremioAddonsConsent =>
     config.readStremioAddonsConsent?.() ?? config.getRaw();
   const addonsEnabled = () => stremioAddonsEnabled(readConsent());
-  const providerModules = providerModulesOverride
-    ? orderProviderModulesByPriority([...providerModulesOverride], providerPriority)
-    : await loadConfiguredProviderModules(config, providerPriority);
-  const relayRegistry = buildProviderRelayRegistry(providerModules);
+  const sourceUpdates = createSourceUpdates({
+    bundled: providerModulesOverride
+      ? orderProviderModulesByPriority([...providerModulesOverride], providerPriority)
+      : await loadConfiguredProviderModules(config, providerPriority),
+    // Injected modules are the ones to run: no downloaded pack may replace them.
+    store: sourcePackStore(providerModulesOverride ? { bundledRevision: null } : {}),
+    automatic: () => config.getRaw().sourceUpdates,
+    offline: () => config.offlineMode,
+  });
+  const providerModules = sourceUpdates.modules;
   const dohResolver = createProviderDnsResolver(
     () => config.getRaw().providerDns,
     (reason) =>
@@ -135,7 +144,8 @@ export async function bootstrapProviders(
     createRelayFetchPort({
       providerId,
       dohResolver,
-      registry: relayRegistry,
+      // Built per call: a source update can change which hosts a source uses.
+      registry: buildProviderRelayRegistry(providerModules),
       relayConfig: config.getRaw().providerRelay,
       env: {
         baseUrl: process.env.KUNAI_RELAY_BASE_URL,
@@ -191,6 +201,7 @@ export async function bootstrapProviders(
       cacheStore,
       providerHealth,
       onProviderDown: () => {
+        void sourceUpdates.refresh("source-down");
         void refreshHotfixAfterProviderDown(config, providerRegistry, engine.modules);
       },
       streamHealthService,
@@ -215,6 +226,7 @@ export async function bootstrapProviders(
     engine,
     providerRegistry,
     playbackResolveWork,
+    sourceUpdates,
   };
 }
 
@@ -306,7 +318,7 @@ async function refreshHotfixAfterProviderDown(
   providerRegistry: ProviderRegistry,
   modules: readonly CoreProviderModule[],
 ): Promise<void> {
-  if (config.offlineMode) return;
+  if (config.offlineMode || !config.getRaw().sourceUpdates) return;
   try {
     const outcome = await maybeUrgentProviderManifestRefresh({
       knownProvidersByLane: groupProvidersByLane(modules),

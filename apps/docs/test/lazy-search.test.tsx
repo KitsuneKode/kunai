@@ -14,13 +14,19 @@ describe("lazy search dialog", () => {
     expect(html).toBe("");
   });
 
-  test("the root layout never imports the heavy dialog directly", () => {
+  test("no layout imports the heavy dialog directly", () => {
     // The dialog pulls in the search client and Orama (~265 KB of JavaScript). Imported
     // from the layout it is downloaded and parsed by every page before a key is pressed.
     // Keep it behind LazySearchDialog; if this fails, search went eager again.
-    const layout = fs.readFileSync(path.join(APP_ROOT, "app/layout.tsx"), "utf-8");
-    expect(layout).not.toMatch(/from\s+"@\/components\/search\/kunai-search-dialog"/);
-    expect(layout).toContain("LazySearchDialog");
+    const files = ["app/layout.tsx", "app/docs/layout.tsx", "components/layout/site-search.tsx"];
+    for (const file of files) {
+      const source = fs.readFileSync(path.join(APP_ROOT, file), "utf-8");
+      expect(source, file).not.toMatch(/from\s+"@\/components\/search\/kunai-search-dialog"/);
+      expect(source, file).not.toMatch(/from\s+"\.\/site-search-dialog"/);
+    }
+    expect(fs.readFileSync(path.join(APP_ROOT, "app/docs/layout.tsx"), "utf-8")).toContain(
+      "LazySearchDialog",
+    );
   });
 
   test("the lazy wrapper imports the dialog dynamically and not at module top level", () => {

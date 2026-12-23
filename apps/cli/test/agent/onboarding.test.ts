@@ -1,9 +1,9 @@
 /**
  * A first session, in a real terminal (L3, tmux-gated).
  *
- * There is nothing to set up, so what this proves is mostly what does not
- * happen: no question before the search field, no config nobody chose, and no
- * analytics. The harness profile sets `DO_NOT_TRACK`, so quitting must not ask
+ * There is nothing that has to be set up, so what this proves is mostly what
+ * does not happen: the opening can be left at once, no config nobody chose, and
+ * no analytics. The harness profile sets `DO_NOT_TRACK`, so quitting must not ask
  * either; what each key does on that page is tested where it renders
  * (`stage/pages.useinput.test.tsx`).
  */
@@ -41,11 +41,16 @@ async function left(s: TmuxSession): Promise<void> {
 
 describe("agent driver · a first session", () => {
   itTmux(
-    "opens on the search field, remembers the lane, and leaves without asking",
+    "opens with the opening, then the search field, remembers the lane, and leaves without asking",
     async () => {
       const s = await startTmuxSession({ seed: "fresh" });
       try {
-        await s.waitFor((f) => f.includes("like Dune"), "the search field", BOOT_MS);
+        // The film may still be running; any key ends it, and then Esc leaves.
+        await s.waitFor((f) => f.trim() !== "", "the opening", BOOT_MS);
+        await s.send("x");
+        await s.waitFor((f) => f.includes("Type a title, watch it."), "the first words");
+        await s.send(K.esc);
+        await s.waitFor((f) => f.includes("like Dune"), "the search field");
         await s.send(K.tab);
         await s.waitFor((f) => f.includes("like Frieren"), "the anime lane");
         await s.send("/");

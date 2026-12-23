@@ -123,7 +123,7 @@ describe("buildTrackCapabilities", () => {
       }),
     );
     expect(groups.map((g) => g.section)).toEqual(["source", "quality"]);
-    expect(groups[0]?.title).toBe("Source");
+    expect(groups[0]?.title).toBe("Server");
   });
 
   test("marks the current row selected and only switchable alternatives enabled", () => {
@@ -225,7 +225,7 @@ describe("buildTrackCapabilities", () => {
     )[0];
     expect(informational?.selectable).toBe(false);
     expect(informational?.rows[0]?.enabled).toBe(false);
-    expect(informational?.rows[0]?.reason).toContain("mpv");
+    expect(informational?.rows[0]?.reason).toContain("in the player");
 
     const preplay = buildTrackCapabilities(
       view({ subtitleOptions: [subtitle({ restartRequired: true, state: "available" })] }),

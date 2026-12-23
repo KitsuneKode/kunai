@@ -138,8 +138,8 @@ export function createMainShutdownRuntime(deps: MainShutdownDeps): ShutdownRunti
       await Promise.allSettled([
         Promise.resolve().then(() => container.activePlaybackCheckpoint.flush()),
         container.config.flushPending(),
-        import("@/services/persistence/search-history").then(({ flushSearchHistory }) =>
-          flushSearchHistory(),
+        import("@/services/persistence/flush-lists").then(({ flushPersistedLists }) =>
+          flushPersistedLists(),
         ),
         container.downloadService.pauseActiveJobsForShutdown("download paused by shutdown", {
           gracefulWaitMs: shutdownWaitBudgetMs,
@@ -1114,7 +1114,7 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
                 type: "app-update",
                 currentVersion: KUNAI_VERSION,
                 latestVersion: result.version,
-                pendingRestart: result.status === "pending-restart",
+                pendingRestart: true,
               },
             ]);
           }
@@ -1285,36 +1285,13 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
           id: "download-cleanup-scan",
           run: () => maybeRunAutoCleanupDownloads(container),
         },
-        ...(!config.offlineMode
-          ? [
-              {
-                id: "provider-manifest-refresh",
-                run: async () => {
-                  const { groupProvidersByLane, maybeBackgroundRefreshProviderManifest } =
-                    await import("./services/providers/provider-hotfix-manifest");
-                  const outcome = await maybeBackgroundRefreshProviderManifest({
-                    knownProvidersByLane: groupProvidersByLane(container.engine.modules),
-                  });
-                  if (outcome === "updated") {
-                    const { getActiveProviderHotfixManifest } = await import("@kunai/providers");
-                    const { reloadProviderRegistryPriority } =
-                      await import("@/app/providers/provider-definitions-actions");
-                    const activeManifest = getActiveProviderHotfixManifest();
-                    reloadProviderRegistryPriority(container);
-                    if (activeManifest) {
-                      container.notificationService.recordSignals([
-                        {
-                          type: "provider-manifest-updated",
-                          revision: activeManifest.revision,
-                          updatedProviders: Object.keys(activeManifest.providers),
-                        },
-                      ]);
-                    }
-                  }
-                },
-              },
-            ]
-          : []),
+        {
+          id: "source-refresh",
+          run: async () => {
+            const { refreshSourcesAfterStartup } = await import("@/app/providers/source-refresh");
+            await refreshSourcesAfterStartup(container);
+          },
+        },
         {
           id: "history-identity-backfill",
           run: async () => {
@@ -1352,10 +1329,23 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
       },
     });
   }
+  const startupTarget = () =>
+    hasExplicitStartupTarget({
+      hasBootstrapTarget: Boolean(bootstrapTitle || bootstrapQuery),
+      offline: args.offline,
+      history: args.history,
+      continuePlayback: args.continuePlayback,
+      download: args.download,
+      shareLaunch: pendingShareLaunch !== null,
+    });
   if (setupIsInteractive && !args.download) {
-    const { askForMissingPlayer, openMachineCheck } = await import("./app-shell/workflows");
+    const { askForMissingPlayer, openMachineCheck, playOpeningOnce } =
+      await import("./app-shell/workflows");
     if (args.setup) await openMachineCheck(container);
-    else await askForMissingPlayer(container);
+    else {
+      await playOpeningOnce(container, Boolean(args.initialRoute) || startupTarget());
+      await askForMissingPlayer(container);
+    }
   }
   openOfflineLibrary(args, container);
   if (await maybeRunDownloadMode(args, container, bootstrapTitle)) {
@@ -1393,14 +1383,7 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
       initialRoute: resolveStartupInitialRoute({
         explicitRoute: args.initialRoute,
         discoverShowOnStartup: config.discoverShowOnStartup,
-        hasExplicitTarget: hasExplicitStartupTarget({
-          hasBootstrapTarget: Boolean(bootstrapTitle || bootstrapQuery),
-          offline: args.offline,
-          history: args.history,
-          continuePlayback: args.continuePlayback,
-          download: args.download,
-          shareLaunch: pendingShareLaunch !== null,
-        }),
+        hasExplicitTarget: startupTarget(),
       }),
       autoPickSearchResultIndex: autoPick,
     });

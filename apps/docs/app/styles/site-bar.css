@@ -1,0 +1,130 @@
+/* The bar on every page outside the docs. Clear over a picture, solid once the page has moved. */
+.site-bar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  height: var(--bar);
+  transition: background-color 240ms var(--ease-out);
+}
+html[data-nav-compact="true"] .site-bar {
+  background: color-mix(in oklab, var(--kunai-bg) 95%, transparent);
+}
+.site-bar__in {
+  display: flex;
+  width: min(1240px, 100% - 2.5rem);
+  height: 100%;
+  align-items: center;
+  gap: 0.5rem;
+  margin-inline: auto;
+}
+.site-bar__home {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  margin-right: 1rem;
+}
+.site-bar ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.site-bar__links {
+  display: flex;
+}
+.site-bar__links a,
+.site-search,
+.site-bar__install {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  padding-inline: 0.8rem;
+  border-radius: 0.55rem;
+  color: var(--color-fd-foreground);
+  font-size: 0.9375rem;
+  white-space: nowrap;
+  transition: color 160ms ease;
+}
+.site-bar a[aria-current="page"] {
+  color: var(--kunai-accent);
+}
+.site-search {
+  gap: 0.5rem;
+  margin-left: auto;
+  color: var(--color-fd-foreground);
+  cursor: pointer;
+}
+.site-search svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+.site-bar__install {
+  background: #38377f;
+  font-weight: var(--kunai-weight-semibold);
+}
+.site-bar__menu {
+  display: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  margin-right: -0.65rem;
+  cursor: pointer;
+}
+.site-bar__menu::before {
+  content: "";
+  width: 1.25rem;
+  height: 0.75rem;
+  border-block: 2px solid;
+}
+.site-menu {
+  position: fixed;
+  inset: calc(var(--bar) + env(safe-area-inset-top, 0px)) 0 auto;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0.5rem 1.25rem 1.25rem;
+  border: 0;
+  background: var(--kunai-bg);
+  color: var(--color-fd-foreground);
+}
+.site-menu::backdrop {
+  background: #04051899;
+}
+.site-menu a {
+  display: flex;
+  min-height: 3.25rem;
+  align-items: center;
+  font-family: var(--font-display), sans-serif;
+  font-size: 1.375rem;
+}
+.site-skip {
+  position: absolute;
+  top: 0.5rem;
+  left: 1.25rem;
+  z-index: 1;
+  padding: 0.6rem 1rem;
+  border-radius: 0.55rem;
+  background: var(--color-fd-foreground);
+  color: var(--kunai-bg);
+  transform: translateY(-200%);
+}
+.site-skip:focus {
+  transform: none;
+}
+@media (hover: hover) {
+  .site-bar__links a:hover,
+  .site-search:hover {
+    color: var(--kunai-accent);
+  }
+}
+@media (max-width: 860px) {
+  .site-bar__in > nav:first-of-type {
+    display: none;
+  }
+  .site-bar__menu {
+    display: grid;
+  }
+  .site-search kbd,
+  .site-search span {
+    display: none;
+  }
+}

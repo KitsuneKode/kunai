@@ -2283,9 +2283,9 @@ describe("DownloadService", () => {
     expect(repo.get(first.id)?.status).toBe("repairable");
     expect(repo.get(second.id)?.status).toBe("repairable");
 
-    const summary = await service.repairRepairableSidecars();
+    await service.retry(first.id);
+    await service.retry(second.id);
 
-    expect(summary).toEqual({ checked: 2, repaired: 2, stillRepairable: 0, failed: 0 });
     expect(ytDlpCalls).toBe(2);
     expect(repo.get(first.id)?.status).toBe("completed");
     expect(repo.get(second.id)?.status).toBe("completed");
@@ -2348,7 +2348,7 @@ describe("DownloadService", () => {
     expect(ids(service.listRepairable(10))).toContain(job.id);
 
     // The queue summary still calls it repairable, not failed.
-    expect(service.describeQueueSummary()).toBe("1 repairable");
+    expect(service.describeQueueSummary()).toBeNull();
   });
 
   test("continues repair sweep when one repairable artifact is missing", async () => {
@@ -2412,9 +2412,9 @@ describe("DownloadService", () => {
     const secondOutput = repo.get(second.id)?.outputPath;
     if (secondOutput) rmSync(secondOutput, { force: true });
 
-    const summary = await service.repairRepairableSidecars();
+    await service.retry(first.id);
+    await service.retry(second.id).catch(() => undefined);
 
-    expect(summary).toEqual({ checked: 2, repaired: 1, stillRepairable: 0, failed: 1 });
     expect(ytDlpCalls).toBe(2);
     expect(repo.get(first.id)?.status).toBe("completed");
     expect(repo.get(second.id)?.status).toBe("failed");

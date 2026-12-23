@@ -25,7 +25,12 @@ export function aggregateWatchTime(rows: readonly HistoryProgress[]): WatchTimeS
 export function formatWatchTimeSummary(stats: WatchTimeStats): string | null {
   if (stats.watchedSeconds < 600) return null;
   const hours = Math.round(stats.watchedSeconds / 3600);
-  const hoursPart = hours >= 1 ? `~${hours}h` : `~${Math.round(stats.watchedSeconds / 60)}m`;
+  const hoursPart =
+    hours > 1
+      ? `${hours} hours`
+      : hours === 1
+        ? "an hour"
+        : `${Math.round(stats.watchedSeconds / 60)} minutes`;
   const dayPart = `${stats.dayCount} ${stats.dayCount === 1 ? "day" : "days"}`;
-  return `You watched ${hoursPart} over ${dayPart}`;
+  return `About ${hoursPart} over ${dayPart}`;
 }

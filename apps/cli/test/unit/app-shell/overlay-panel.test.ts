@@ -5,7 +5,6 @@ import {
   overlayPickerBusyMessage,
   formatPickerDisplayRow,
   formatPickerOptionRow,
-  getOverlayPickerPreviewImageUrl,
 } from "@/app-shell/overlay-panel";
 
 test("overlay picker list budget uses inner viewport rows, not full terminal height", () => {
@@ -60,23 +59,6 @@ test("formatPickerDisplayRow reserves prefix width before truncating episode row
   expect(row.prefix.length + row.text.length + row.badgeSuffix.length).toBeLessThanOrEqual(64);
 });
 
-test("episode picker busy copy names episodes rather than settings", () => {
-  expect(overlayPickerBusyMessage("episode-picker")).toBe("Loading episodes…");
+test("a busy provider picker says what it is doing", () => {
   expect(overlayPickerBusyMessage("provider")).toBe("Updating provider…");
-});
-
-test("episode picker overlay resolves selected preview artwork", () => {
-  expect(
-    getOverlayPickerPreviewImageUrl({
-      type: "episode-picker",
-      title: "Choose episode",
-      subtitle: "Season 1",
-      filterQuery: "",
-      selectedIndex: 1,
-      options: [
-        { value: "1", label: "Episode 1", previewImageUrl: "/still-1.jpg" },
-        { value: "2", label: "Episode 2", previewImageUrl: "/still-2.jpg" },
-      ],
-    }),
-  ).toBe("/still-2.jpg");
 });

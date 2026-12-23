@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-11-25"
+lastReviewed: "2026-12-23"
 ---
 
 # Up Next
@@ -9,13 +9,20 @@ lastReviewed: "2026-11-25"
 
 Kunai treats **Up Next** as runtime watch intent, not a durable taste artifact. Some internal modules and storage tables still use `queue` because they predate the product vocabulary lock, but user-facing copy should say Up Next.
 
-Up Next is checkpointed to SQLite so crashes do not silently destroy user intent. On next startup, prior active sessions with pending items are marked recoverable and exposed as a notification.
+Up Next is checkpointed to SQLite, so a crash or a normal quit does not lose it. A queue used in the last 14 days is simply there again on the next start (`continueLastQueue` in `apps/cli/src/domain/queue/restore-queue-session.ts`). An older one stays on offer in Up Next as "Bring back the last N titles".
+
+## One order rule
+
+**What you started keeps going, then Up Next.** A series plays on to its end and the queue waits for it, unless a row was put in front on purpose ("Play next", or dragged above the series).
+
+The screen shows this instead of explaining it: the series on screen is a row of its own, standing where its next episode plays, with the headings "Next", "After <title>" and "Then". `upNextItems` in `apps/cli/src/app-shell/lists/up-next-model.ts` builds that order from the same priority the planner uses, so the list and the player cannot disagree. Moving the series row, or anything past it, is how you change it.
 
 ## Rules
 
 - Up Next recovery never autoplays
 - Up Next recovery never silently replaces current playback
-- restore is a user action from the inbox
+- a queue that comes back never starts anything; Enter or the end of an episode does
+- a queue is put back only when this run has none of its own
 - Up Next items store title identity and provider hints, not stream URLs
 - streams are resolved late when playback or download actually needs them
 
@@ -32,25 +39,24 @@ These actions can be offered from notifications, history, recommendations, searc
 
 The current shell exposes:
 
-- `/up-next`: inspect and manage the current playback order
-- `/queue`: compatibility alias for `/up-next`
-- `/notifications`: `Enter` restores recoverable Up Next sessions or queues new episode notices
-- `/history`: `q` adds the selected history item to Up Next without replacing playback
-- search, trending, and recommendation browse rows: `q` adds the highlighted row to Up Next without opening it
+- `/up-next`: the order, and everything you can do to it. `/queue` is an alias
+- every list of titles (history, saved, playlists, downloads, calendar, notifications): "Play next" and "Add to Up Next" under `→`, or a right click
+- search, trending and recommendation rows: `/playlist-add`
 - post-playback recommendation rail: `1`, `2`, or `3` **plays** that pick immediately
   (`post-play-view.ts` → `{ type: "recommendation" }`). The shifted variants `!`, `@`, `#`
   open that pick's action menu, which is where adding to Up Next lives
-  (`{ type: "recommendation-actions" }`). This doc previously described the shifted
-  behaviour against the unshifted keys.
+  (`{ type: "recommendation-actions" }`)
 - post-playback recommendation actions: `i` opens details/download actions; download requires confirmation before provider resolution
+
+In Up Next, Enter plays a row now, `⇧↑`/`⇧↓` or a mouse drag moves it, `Del` removes it and `Ctrl+Z` undoes the last change. The buttons under the list shuffle, save the order as a playlist, and clear it (which asks once). An empty queue offers the last one, or your watchlist.
 
 ## Ordering and claims
 
-The overlay labels the first pending row **up next**, and an in-flight claim
-**starting**. Neither proves that the player began. The queue records a row as
-played only after confirmed playback startup; that record means the intent was
-consumed, not that the video finished. Current playback must come from the
-player lifecycle, never from the first unplayed row or a VLC handoff return code.
+An in-flight claim says it is starting. That does not prove the player began.
+The queue records a row as played only after confirmed playback startup; that
+record means the intent was consumed, not that the video finished, and the row
+leaves the list. Current playback must come from the player lifecycle, never
+from the first unplayed row or a VLC handoff return code.
 
 Explicit reordering does not disable placement actions. Queue next precedes
 lower-priority pending rows; after-current-series precedes end placement. Equal
@@ -60,8 +66,8 @@ failed reorder leaves neither a new row nor partially changed positions.
 
 A start that fails before playback (no working source, the player did not
 open, a failed handoff) rolls the row back to pending and records
-`lastFailure`. The overlay reads it: the row says **didn't start** and the rail
-names the reason and that Enter tries again. A cancellation is the user's own
+`lastFailure`. The row then says it did not start and why, and Enter tries
+again. A cancellation is the user's own
 choice and is not flagged. Starting the row again hides the old reason.
 
 Only pending rows can be selected by `peekNext()`. An in-flight row still counts
@@ -71,9 +77,7 @@ to every caller of the shared queue service.
 
 ## Restore API
 
-Recoverable Up Next sessions can be restored into the current session through the queue service. This operation moves only pending items, closes the old queue session, and leaves playback untouched until the user chooses a play action.
-
-The restore path is intentionally explicit so crash recovery is durable without creating surprise autoplay after restart.
+Recoverable Up Next sessions are restored into the current session through the queue service. This moves only pending items, closes the old queue session, puts the row you were on first, and leaves playback untouched until the user chooses a play action.
 
 Startup records the owner PID, hostname and process-start identity. The recovery
 policy in `apps/cli/src/domain/queue/queue-owner-recovery.ts` retains verified live

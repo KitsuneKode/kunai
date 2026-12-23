@@ -1,7 +1,6 @@
 import { Box, Text } from "ink";
 import React from "react";
 
-import { useSettledValue } from "./hooks/use-settled-value";
 import { MouseTarget } from "./mouse/MouseRegions";
 import { useRowTap } from "./mouse/row-tap";
 import { useIsInsideOverlay } from "./overlay-layout-context";
@@ -13,21 +12,16 @@ import {
   VISUAL_SECTION_RULE,
 } from "./plain-mode";
 import { PosterInitialBlock } from "./poster-initial-block";
-import { suppressPosterWhileNavigating, type PosterResult } from "./poster-types";
 import { LoadingState } from "./primitives/LoadingState";
-import { SakuraPetal } from "./primitives/SakuraPetal";
 import {
   getWindowStart,
   padColumnsEnd,
   sanitizeTerminalText,
-  truncateAtWord,
   truncateLine,
   wrapText,
 } from "./shell-text";
 import { palette, semanticToneColor, statusColor } from "./shell-theme";
-import { PosterOutput } from "./SixelPosterPane";
 import type { ShellPanelLine, ShellPickerOption } from "./types";
-import { usePosterPreview } from "./use-poster-preview";
 
 export { formatPickerDisplayRow, formatPickerOptionRow } from "./overlay-picker-row.model";
 
@@ -68,82 +62,15 @@ export type BrowseOverlay =
       selectedIndex: number;
       busy?: boolean;
       filterMode?: "all" | "watching" | "completed";
-    }
-  | {
-      type: "episode-picker";
-      title: string;
-      subtitle: string;
-      options: readonly ShellPickerOption<string>[];
-      filterQuery: string;
-      selectedIndex: number;
-      busy?: boolean;
     };
-
-export function getOverlayPickerPreviewImageUrl(overlay: BrowseOverlay): string | undefined {
-  if (overlay.type !== "episode-picker") return undefined;
-  return overlay.options[overlay.selectedIndex]?.previewImageUrl;
-}
 
 function resolvePanelTone(tone: ShellPanelLine["tone"]): string {
   return statusColor(tone ?? "neutral");
 }
 
-// Right-hand preview rail for the episode picker. The poster slot is height-
-// reserved so the metadata below it never jumps when artwork resolves (spec:
-// episode-season-picker.md). Falls back to a quiet placeholder before/without art.
-/** Shared "no poster" sentinel so suppression doesn't allocate a new object per render. */
-const POSTER_NONE: PosterResult = { kind: "none" };
-
-const EpisodePreviewRail = React.memo(function EpisodePreviewRail({
-  poster,
-  spinner,
-  option,
-  width,
-}: {
-  poster: PosterResult;
-  /** Cache-missed and pending past the threshold — see usePosterPreview. */
-  spinner: boolean;
-  option: ShellPickerOption<string> | undefined;
-  width: number;
-}) {
-  const badgeColor = semanticToneColor(option?.tone);
-  return (
-    <Box flexDirection="column" width={width} marginLeft={2} flexShrink={0}>
-      <Box height={6} width={width}>
-        {poster.kind !== "none" ? (
-          <PosterOutput poster={poster} />
-        ) : spinner ? (
-          <SakuraPetal mode="loading" />
-        ) : (
-          <Text color={palette.dim} dimColor>
-            no preview art
-          </Text>
-        )}
-      </Box>
-      {option ? (
-        <Box flexDirection="column" marginTop={1}>
-          <Text color={palette.text} bold>
-            {truncateAtWord(option.label, Math.max(8, width))}
-          </Text>
-          {option.badge ? <Text color={badgeColor}>{option.badge}</Text> : null}
-          {option.previewBody ? (
-            <Text color={palette.dim}>
-              {truncateAtWord(option.previewBody, Math.max(8, width * 2))}
-            </Text>
-          ) : null}
-          {option.detail ? (
-            <Text color={palette.dim}>{truncateAtWord(option.detail, Math.max(8, width))}</Text>
-          ) : null}
-        </Box>
-      ) : null}
-    </Box>
-  );
-});
-
 export function overlayPickerBusyMessage(type: BrowseOverlay["type"]): string {
   if (type === "provider") return "Updating provider…";
   if (type === "history-picker") return "Loading history…";
-  if (type === "episode-picker") return "Loading episodes…";
   return "Saving settings…";
 }
 
@@ -168,11 +95,8 @@ export function OverlayPanel({
   const plain = plainModeEnabled();
   const insideOverlay = useIsInsideOverlay();
   const contentWidth = Math.max(24, width - 4);
-  const maxLines = maxLinesOverride ?? (overlay.type === "episode-picker" ? 8 : 6);
-  const isPickerOverlay =
-    overlay.type === "provider" ||
-    overlay.type === "history-picker" ||
-    overlay.type === "episode-picker";
+  const maxLines = maxLinesOverride ?? 6;
+  const isPickerOverlay = overlay.type === "provider" || overlay.type === "history-picker";
   const isLineOverlay =
     overlay.type === "help" ||
     overlay.type === "about" ||
@@ -187,30 +111,6 @@ export function OverlayPanel({
     : [];
   const pickerAccent = palette.accent;
   const pickerBusyMessage = overlayPickerBusyMessage(overlay.type);
-  const pickerPreviewImageUrl = getOverlayPickerPreviewImageUrl(overlay);
-  // Gate the poster pipeline on the settled selection so holding ↑/↓ through the
-  // episode list never spawns a chafa/Kitty subprocess mid-navigation.
-  const settledPickerImageUrl = useSettledValue(pickerPreviewImageUrl);
-  const pickerNavigating = pickerPreviewImageUrl !== settledPickerImageUrl;
-  const { poster: pickerPoster, spinner: pickerSpinner } = usePosterPreview(settledPickerImageUrl, {
-    rows: 6,
-    cols: 16,
-    enabled: overlay.type === "episode-picker" && Boolean(settledPickerImageUrl),
-    // `settledPickerImageUrl` already absorbs the navigation burst.
-    debounceMs: 16,
-    placementSlot: "overlay-picker",
-  });
-  // Sixel shares the same collision-sensitive rectangle as Ink text and must
-  // not keep repainting the previous episode while the selection is moving.
-  const pickerPosterSuppressed = pickerNavigating && suppressPosterWhileNavigating(pickerPoster);
-  // Two-pane episode picker: dense list (left) + anchored preview rail (right).
-  // The rail hides first on narrow terminals (spec: responsive). When shown it
-  // takes a fixed column so the list width — and every row — stays stable.
-  const railColumnWidth = 20;
-  const showPreviewRail = !plain && overlay.type === "episode-picker" && contentWidth >= 56;
-  const listContentWidth = showPreviewRail
-    ? Math.max(18, contentWidth - railColumnWidth - 2)
-    : contentWidth;
 
   return (
     <Box marginTop={insideOverlay ? 0 : 1} flexDirection="column" paddingX={insideOverlay ? 0 : 1}>
@@ -263,9 +163,7 @@ export function OverlayPanel({
                   ? "Type to narrow providers"
                   : overlay.type === "history-picker"
                     ? "Type to narrow history (or filter by 'completed', 'watching')"
-                    : overlay.type === "episode-picker"
-                      ? "Type to narrow episodes"
-                      : "Type to narrow this list"}
+                    : "Type to narrow this list"}
               </Text>
             )}
           </Box>
@@ -312,7 +210,7 @@ export function OverlayPanel({
                 const historyPosterWidth = 4;
                 const prefixWidth =
                   !plain && isHistoryPicker && option.posterTitle ? historyPosterWidth + 1 : 0;
-                const historyRowWidth = Math.max(0, listContentWidth - prefixWidth);
+                const historyRowWidth = Math.max(0, contentWidth - prefixWidth);
                 return (
                   <MouseTarget
                     key={`${option.value}-${optionIndex}`}
@@ -378,18 +276,10 @@ export function OverlayPanel({
                 <Text color={palette.dim}>{plain ? "More items below" : " ▼ ..."}</Text>
               ) : null}
             </Box>
-            {showPreviewRail ? (
-              <EpisodePreviewRail
-                poster={pickerPosterSuppressed ? POSTER_NONE : pickerPoster}
-                spinner={pickerSpinner && !pickerNavigating}
-                option={overlay.options[overlay.selectedIndex]}
-                width={railColumnWidth}
-              />
-            ) : null}
           </Box>
           {/*
-            Only the notifications list still carries its keys here. The episode
-            and provider pickers get their count from the context strip and
+            Only the notifications list still carries its keys here. The provider
+            picker gets its count from the context strip and
             their keys from the shell footer; a second copy was the same hint
             said twice, with two different counts.
           */}

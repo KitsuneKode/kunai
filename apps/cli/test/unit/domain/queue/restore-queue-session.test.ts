@@ -1,7 +1,10 @@
 import { expect, test } from "bun:test";
 
 import { QueueService } from "@/domain/queue/QueueService";
-import { restoreQueueSessionWithResume } from "@/domain/queue/restore-queue-session";
+import {
+  continueLastQueue,
+  restoreQueueSessionWithResume,
+} from "@/domain/queue/restore-queue-session";
 import {
   openKunaiDatabase,
   QueueRepository,
@@ -452,5 +455,37 @@ test("history inference never invents a row that was not in the restored session
 
   expect(result.resumeHead).toBeUndefined();
   expect(service.getUnplayed().map((entry) => entry.titleId)).toEqual(["tmdb:99"]);
+  close();
+});
+
+test("the last queue is simply still there after a restart, starting where it stopped", () => {
+  const { repo, service, close } = setup();
+  for (const titleId of ["a", "b"]) {
+    repo.enqueue({
+      title: titleId,
+      mediaKind: "series",
+      titleId,
+      season: 1,
+      episode: 1,
+      source: "manual",
+      sessionId: "old-session",
+    });
+  }
+  const deps = {
+    queue: service,
+    readHistory: () => [historyRow({ titleId: "b", updatedAt: "2026-07-19T00:59:00.000Z" })],
+  };
+  const { lastActivityAt } = service.listRecoverableSessions()[0]!;
+  const stopped = Date.parse(lastActivityAt ?? "");
+  const DAY = 86_400_000;
+
+  // Three weeks on it is an old plan: on offer, not brought back.
+  expect(continueLastQueue(deps, stopped + 21 * DAY).restoredCount).toBe(0);
+  expect(service.getUnplayed()).toEqual([]);
+
+  expect(continueLastQueue(deps, stopped + DAY).restoredCount).toBe(2);
+  expect(service.getUnplayed()).toHaveLength(2);
+  // A queue made since then is never mixed with it.
+  expect(continueLastQueue(deps, stopped + DAY).restoredCount).toBe(0);
   close();
 });

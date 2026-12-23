@@ -3,7 +3,6 @@ import { dirname } from "node:path";
 
 import { createQueuePlaybackAttempt } from "@/app/playback/queue-playback-attempt";
 import type { Container } from "@/container";
-import { restoreQueueSessionWithResume } from "@/domain/queue/restore-queue-session";
 import { isDetachedHandoffResult, type StreamInfo } from "@/domain/types";
 
 import {
@@ -250,31 +249,19 @@ async function runShutdownRestore(container: Container): Promise<number> {
   const fx = COMPILED_SMOKE_FIXTURES.shutdownRestore;
 
   if (phase === "restore") {
-    const recoverable = container.queueService.listRecoverableSessions();
-    const sourceId = recoverable[0]?.id;
-    if (!sourceId) {
-      appendRuntimeEvidence({ type: "shutdown-restore-missing-source" });
+    // Starting up is what puts the queue back, with the episode that was playing first.
+    const next = container.queueService.peekNext();
+    if (!next) {
+      appendRuntimeEvidence({ type: "shutdown-restore-missing-queue" });
       return 1;
     }
-    const restored = restoreQueueSessionWithResume(
-      {
-        queue: container.queueService,
-        readHistory: () => container.historyRepository.listRecent(50),
-      },
-      sourceId,
-    );
     appendRuntimeEvidence({
       type: "shutdown-restore-done",
-      sourceId,
-      restoredCount: restored.restoredCount,
-      resumeTitleId: restored.resumeHead?.titleId,
-      resumeAbsoluteEpisode: restored.resumeHead?.absoluteEpisode,
-      resumeId: restored.resumeHead?.id,
+      resumeTitleId: next.titleId,
+      resumeAbsoluteEpisode: next.absoluteEpisode,
+      resumeId: next.id,
     });
-    return restored.resumeHead?.titleId === fx.titleId &&
-      restored.resumeHead?.absoluteEpisode === fx.absoluteEpisode
-      ? 0
-      : 1;
+    return next.titleId === fx.titleId && next.absoluteEpisode === fx.absoluteEpisode ? 0 : 1;
   }
 
   process.env.KUNAI_FAKE_MPV_MODE = "hold";

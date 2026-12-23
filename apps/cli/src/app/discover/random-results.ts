@@ -2,6 +2,7 @@ import type { SearchResult } from "@/domain/types";
 
 import { loadDiscoverResults, type DiscoverResultBundle } from "./discover-results";
 import { loadDiscoveryList, loadSurpriseList } from "./discovery-lists";
+import { readSeenTitles } from "./seen-titles";
 
 export type RandomResultLoaders = {
   readonly loadTrending?: typeof loadDiscoveryList;
@@ -28,13 +29,10 @@ function buildDiscoveryFailureBundle(
   kind: "random" | "surprise",
   errors: readonly Error[],
 ): DiscoverResultBundle {
-  const reason = formatSourceError(errors[0]);
-  const label = kind === "random" ? "random picks" : "a surprise pick";
-  const retryCmd = kind === "random" ? "/random" : "/surprise";
-  const message = `Couldn't load ${label} (${reason}). Check your connection and retry ${retryCmd}, or open /library for offline titles.`;
+  const message = `Could not load picks: ${formatSourceError(errors[0])}`;
   return {
     results: [],
-    subtitle: `${kind === "random" ? "Random" : "Surprise"} unavailable`,
+    subtitle: kind === "random" ? "Random" : "Surprise",
     emptyMessage: message,
     errorMessage: message,
   };
@@ -90,7 +88,13 @@ export async function loadRandomResults(
     errors.push(new Error(lightDiscover.errorMessage));
   }
 
-  const pool = buildStratifiedRandomPool(trending, lightDiscover.results, surprise, random);
+  const { isNew } = readSeenTitles(container);
+  const pool = buildStratifiedRandomPool(
+    trending.filter(isNew),
+    lightDiscover.results,
+    surprise.filter(isNew),
+    random,
+  );
   if (pool.length === 0 && errors.length > 0) {
     return buildDiscoveryFailureBundle("random", errors);
   }
@@ -117,7 +121,10 @@ export async function loadSurpriseResults(
     }),
   ]);
 
-  const pick = pickSurpriseCandidate([...surprise, ...trending], random);
+  const pick = pickSurpriseCandidate(
+    [...surprise, ...trending].filter(readSeenTitles(container).isNew),
+    random,
+  );
   const results = pick ? [stampSpinPick(pick, "Surprise pick")] : [];
   if (results.length === 0 && errors.length > 0) {
     return buildDiscoveryFailureBundle("surprise", errors);
@@ -125,12 +132,8 @@ export async function loadSurpriseResults(
 
   return {
     results,
-    subtitle:
-      results.length > 0
-        ? "1 surprise pick · /surprise to spin again · /random for a tray"
-        : "No surprise pick available yet",
-    emptyMessage:
-      "Surprise needs trending or catalog signals. Try /trending first, then /surprise again.",
+    subtitle: "Surprise",
+    emptyMessage: "Nothing to surprise you with right now.",
   };
 }
 
@@ -162,12 +165,8 @@ export function buildRandomResultBundle(
 
   return {
     results,
-    subtitle:
-      results.length > 0
-        ? `${results.length} random picks · /random to reshuffle · /surprise for one pick`
-        : "No random picks available yet",
-    emptyMessage:
-      "Random needs trending or recommendation signals. Try /trending or finish something from history.",
+    subtitle: "Random",
+    emptyMessage: "Nothing to pick from right now.",
   };
 }
 

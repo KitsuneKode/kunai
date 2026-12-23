@@ -44,13 +44,23 @@ export function keyRow(frame: string): string {
   return frame.trimEnd().split("\n").at(-1) ?? "";
 }
 
+/** One of the lists of your things: its name on top, its keys at the foot. */
+function listScreen(frame: string): string | null {
+  if (!/ {2}Esc /.test(keyRow(frame))) return null;
+  const named =
+    /(?:^|\n) *(Calendar|History|Up Next|Playlists|Saved|Downloads|Notifications)(?: {2,}[^\n]*)?\n/;
+  return named.exec(frame)?.[1] ?? null;
+}
+
 /** A painted interactive surface, rather than a brand in startup output. */
 export function bootSurface(frame: string): string | null {
   if (onBrowse(frame)) return "Browse";
+  const list = listScreen(frame);
+  if (list) return list;
   if (!/\[[^\]\n]+\]/.test(frame)) return null;
   if (/setup\s+\d+⁄\d+/.test(frame)) return "Setup";
   return (
-    /(?:^|\n)\s*(Browse|Search|Trending|Recommendations|Surprise|Random|Schedule|Library|Downloads|Post-play|Tracks|Up Next|Choose episode|History|Settings|Playback|Error)\s*(?:\n|$)/.exec(
+    /(?:^|\n)\s*(Browse|Search|Trending|Recommendations|Surprise|Random|Post-play|Tracks|Choose episode|Settings|Playback|Error)\s*(?:\n|$)/.exec(
       frame,
     )?.[1] ?? null
   );

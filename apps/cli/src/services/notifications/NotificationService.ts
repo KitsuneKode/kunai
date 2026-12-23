@@ -1,7 +1,4 @@
-import {
-  mediaItemHasPlayableTarget,
-  type MediaItemIdentity,
-} from "@/domain/media/media-item-identity";
+import type { MediaItemIdentity } from "@/domain/media/media-item-identity";
 import type { NotificationRepository, NotificationRecord } from "@kunai/storage";
 
 import {
@@ -10,15 +7,16 @@ import {
   type NotificationSignal,
 } from "./NotificationEngine";
 
+/** Worth being able to look up, never worth a mark on the screen. */
+const QUIET_KINDS: ReadonlySet<string> = new Set(["provider-manifest-updated"]);
+
 export interface NotificationServiceDeps {
   readonly repo: NotificationRepository;
   readonly getMutedTitleIds: () => ReadonlySet<string>;
   /** Feature gates for which notification kinds are derived. Defaults to all on. */
   readonly derivationFlags?: NotificationDerivationFlags;
-  readonly sinks?: {
-    readonly deliverActive?: (records: readonly NotificationRecord[]) => void;
-    readonly dismiss?: (dedupKey: string) => void;
-  };
+  /** Called once for each notice, when it first appears. Never for one already shown. */
+  readonly onNew?: (records: readonly NotificationRecord[]) => void;
 }
 
 export class NotificationService {
@@ -41,7 +39,6 @@ export class NotificationService {
 
   private emitChange(): void {
     this.revision += 1;
-    this.deps.sinks?.deliverActive?.(this.listActive());
     for (const listener of this.listeners) listener();
   }
 
@@ -53,34 +50,39 @@ export class NotificationService {
       flags: this.deps.derivationFlags,
     });
 
-    // Never resurrect a notification the user explicitly deleted. Derived signals
-    // (new-episode, queue-recovery, …) re-fire every cycle; the suppression tombstone
-    // keyed by the stable dedupKey keeps deletes sticky while letting a genuinely new
-    // episode/session (different dedupKey) through.
+    // Signals come again every cycle. One that was deleted stays gone, and one
+    // that is already here keeps its place and its read state.
     const suppressed = this.deps.repo.listSuppressedKeys();
-
+    const fresh: NotificationRecord[] = [];
+    let changed = false;
     for (const notification of notifications) {
-      if (suppressed.has(notification.dedupKey)) continue;
-      this.deps.repo.upsert({
-        dedupKey: notification.dedupKey,
-        kind: notification.kind,
-        title: notification.title,
-        body: notification.body,
-        itemJson: notification.item
-          ? JSON.stringify(notificationItemPayload(notification.item, notification.downloadJobId))
-          : notification.queueSessionId
-            ? JSON.stringify({ queueSessionId: notification.queueSessionId })
-            : undefined,
-        actionJson: JSON.stringify(
-          defaultNotificationActionIds({
-            kind: notification.kind,
-            item: notification.item,
-          }),
-        ),
+      const { dedupKey, kind, title, body } = notification;
+      if (suppressed.has(dedupKey)) continue;
+      const itemJson = notification.item
+        ? JSON.stringify(notificationItemPayload(notification.item, notification.downloadJobId))
+        : undefined;
+      const existing = this.deps.repo.getByDedupKey(dedupKey);
+      if (existing?.title === title && existing.body === body && existing.itemJson === itemJson) {
+        continue;
+      }
+      // Older versions keyed an episode by source too; it was announced then.
+      if (!existing && kind === "new-episode" && this.deps.repo.hasKeyUnder(dedupKey)) continue;
+      const record = this.deps.repo.upsert({
+        dedupKey,
+        kind,
+        title,
+        body,
+        itemJson,
         createdAt: notification.createdAt,
-        updatedAt: notification.updatedAt,
+        updatedAt: existing?.updatedAt ?? notification.updatedAt,
       });
+      changed = true;
+      if (existing) continue;
+      if (QUIET_KINDS.has(kind)) this.deps.repo.markRead(dedupKey, now);
+      else fresh.push(record);
     }
+    if (!changed) return;
+    if (fresh.length > 0) this.deps.onNew?.(fresh);
     this.emitChange();
   }
 
@@ -119,22 +121,15 @@ export class NotificationService {
     return marked;
   }
 
-  archive(dedupKey: string, now = new Date().toISOString()): void {
-    this.deps.repo.archive(dedupKey, now);
-    this.deps.sinks?.dismiss?.(dedupKey);
+  /** Bring back what was just put away. */
+  unarchive(dedupKey: string): void {
+    this.deps.repo.unarchive(dedupKey);
     this.emitChange();
   }
 
-  /**
-   * Dismiss is archive. The old `dismissByDedupKey` set a `dismissed_at` column
-   * that no query reads, while bumping `updated_at` — so a dismissed notice
-   * stayed active AND unread AND jumped to the top of the inbox (which orders by
-   * `updated_at DESC`): the exact inverse of dismissing it. The inbox already
-   * worked around that by calling `archive` directly, so the two paths had
-   * silently diverged and only non-inbox surfaces got the broken one.
-   */
-  dismiss(dedupKey: string, now = new Date().toISOString()): void {
-    this.archive(dedupKey, now);
+  archive(dedupKey: string, now = new Date().toISOString()): void {
+    this.deps.repo.archive(dedupKey, now);
+    this.emitChange();
   }
 
   delete(dedupKey: string, now = new Date().toISOString()): void {
@@ -163,66 +158,6 @@ export class NotificationService {
     this.emitChange();
     return removed;
   }
-}
-
-/**
- * The actions a notification offers.
- *
- * This is the only writer of `actionJson`, and the inbox filters the executable
- * action catalogue against what is stored here — so an id missing from this
- * function can never appear, however complete its handler is. It used to key on
- * kind alone and never emitted `play-now` or `open-details`, which is why a
- * "new episode" notice could not play the episode it announced and a completed
- * download could not play the file that had just finished.
- *
- * Playback and details are only offered when the notification actually carries a
- * media identity; otherwise the action would resolve to nothing.
- */
-/**
- * Kinds whose action set this build actually models. Anything outside it — a
- * notice written by a newer build — keeps the actions stored on the record, so
- * downgrading never strips a notice of actions this build cannot name.
- */
-export const KNOWN_NOTIFICATION_KINDS: ReadonlySet<string> = new Set([
-  "queue-recovery",
-  "app-update",
-  "app-restart-required",
-  "download-failed",
-  "download-complete",
-  "new-episode",
-  "provider-health",
-  "provider-manifest-updated",
-]);
-
-export function defaultNotificationActionIds(input: {
-  readonly kind: string;
-  readonly item?: MediaItemIdentity;
-}): readonly string[] {
-  if (input.kind === "queue-recovery") return ["restore-queue", "dismiss"];
-  if (input.kind === "app-update") return ["update-app", "dismiss"];
-  // Already installed: the only remaining step is a restart, which the user
-  // performs outside the app. Offering "update" here would re-run a no-op.
-  if (input.kind === "app-restart-required") return ["dismiss"];
-
-  const item = input.item;
-  const hasItem = item !== undefined;
-  const playable = item !== undefined && mediaItemHasPlayableTarget(item);
-
-  if (input.kind === "download-failed") {
-    return hasItem ? ["retry-download", "open-details", "dismiss"] : ["retry-download", "dismiss"];
-  }
-
-  if (!hasItem) return ["dismiss"];
-
-  if (input.kind === "download-complete") {
-    return playable ? ["play-now", "open-details", "dismiss"] : ["open-details", "dismiss"];
-  }
-
-  // new-episode and anything else title-shaped. A title-level identity (no
-  // episode) is not playable — offering it would dead-end, so the row's
-  // primary action falls back to details instead.
-  const leading = playable ? (["play-now"] as const) : ([] as const);
-  return [...leading, "open-details", "add-to-up-next", "queue-end", "mute", "dismiss"];
 }
 
 /** The persisted item, plus the failed job a download-failed notice retries. */

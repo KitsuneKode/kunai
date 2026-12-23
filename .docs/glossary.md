@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-22T15:11:40Z"
+lastReviewed: "2026-12-23"
 ---
 
 # Kunai — Glossary
@@ -133,9 +133,8 @@ step, which is why crash recovery is its own machine (audit finding K-12).
   single authority for which `/history` tab a title belongs in: `continue`,
   `completed`, `new-episodes`. It decides off authoritative release status and
   never fabricates one.
-- **Continuation** (`apps/cli/src/domain/continuation/ContinuationEngine.ts`)
-  decides what to _offer_ next: `play-local`, `watch-online`, `download-more`,
-  `browse-offline`.
+- **Continuation** (`apps/cli/src/services/continuation/continuation-engine.ts`)
+  decides where a title goes on: resume, the next episode, or nothing yet.
 
 "New episode" means aired **since the user last watched** — not merely unwatched.
 A backlog you haven't got to is `continue`, not `new-episodes`.

@@ -12,8 +12,15 @@ import React from "react";
 
 import type { KittyPlacementSlot } from "./kitty-placement-registry";
 import { resolveSeasonAwarePosterUrl } from "./media-art";
+import { reducedMotionEnabled } from "./motion-policy";
 import { plainModeEnabled } from "./plain-mode";
-import { buildPostPlayView, type PostPlayDiscoveryCard, type PostPlayView } from "./post-play-view";
+import {
+  buildPostPlayView,
+  type PostPlayDiscoveryCard,
+  type PostPlayHeroKind,
+  type PostPlayView,
+} from "./post-play-view";
+import { useFrameTick } from "./primitives/SakuraPetal";
 import { ViewportResizeGate } from "./shell-primitives";
 import { measureColumns, truncateLine } from "./shell-text";
 import { palette } from "./shell-theme";
@@ -41,7 +48,6 @@ export type PostPlayShellProps = {
   postPlayState: PostPlayState;
   recommendations?: readonly PlaybackRecommendationRailItem[];
   totalEpisodes?: number;
-  watchedEpisodes?: number;
   currentSeason?: number;
   /** Catalog structure: anime films keep kind anime with type movie. */
   titleType?: ContentType;
@@ -49,6 +55,7 @@ export type PostPlayShellProps = {
   nextEpisodeThumbUrl?: string;
   titleDetail?: TitleDetail;
   autoplayPaused?: boolean;
+  saved?: boolean;
   selectedActionIndex?: number;
   /** A click on an action. Absent: actions answer to keys only. */
   onRunAction?: (index: number) => void;
@@ -58,26 +65,51 @@ export type PostPlayShellProps = {
   covered?: boolean;
 };
 
+const FINISHED: ReadonlySet<PostPlayHeroKind> = new Set(["movie-complete", "series-complete"]);
+
 /** The large line, what stands above it, and the one under it. */
 export function postPlayHeadline(
   view: PostPlayView,
   title: string,
   episodeLabel: string,
 ): { readonly above: string; readonly title: string; readonly line: string } {
-  const what = [title, episodeLabel].filter(Boolean).join("  ");
   const next = view.nextUpHero;
+  const finished = FINISHED.has(view.heroKind);
   if (!next) {
     const lines = view.celebration
       ? [view.celebration.statLine, view.celebration.watchTimeLine]
       : [view.heroSub];
-    return { above: what, title: view.heroLabel, line: lines.filter(Boolean).join(". ") };
+    const line = lines.filter(Boolean).join(". ");
+    // The title itself is the large line: it earned it.
+    if (finished) return { above: "You finished", title, line };
+    const what = [title, episodeLabel.toLowerCase()].filter(Boolean).join(", ");
+    return { above: view.heroKind === "caught-up" ? title : what, title: view.heroLabel, line };
   }
   const { number, name } = splitEpisodeLabel(next.label);
   return {
-    above: view.heroKind === "mid-series" ? title : `${title}, ${view.heroLabel.toLowerCase()}`,
+    above: finished
+      ? view.heroLabel
+      : view.heroKind === "season-finale"
+        ? `${title}, ${view.heroLabel.toLowerCase()}`
+        : title,
     title: name ?? number ?? next.label,
     line: [name ? number : undefined, next.meta].filter(Boolean).join(", "),
   };
+}
+
+const FINISH_STEPS = 18;
+const FINISH_STEP_MS = 40;
+
+/** The bar reaches the end once, and flowers. Then it is still. */
+function FinishLine({ width, active }: { readonly width: number; readonly active: boolean }) {
+  const tick = useFrameTick(active, FINISH_STEP_MS, FINISH_STEPS);
+  const left = reducedMotionEnabled() ? 0 : 1 - tick / FINISH_STEPS;
+  return (
+    <Box columnGap={1}>
+      <StageBar share={1 - left ** 3} width={width} />
+      <Text color={palette.accent}>{left <= 0 ? "✿" : " "}</Text>
+    </Box>
+  );
 }
 
 const PICK_SLOTS = [
@@ -239,7 +271,7 @@ export const PostPlayShell = React.memo(function PostPlayShell({
           flexShrink={0}
         >
           <Box flexDirection="column" width={textWidth}>
-            <StageHead {...headline} width={textWidth} size={view.nextUpHero && roomy ? 3 : 2} />
+            <StageHead {...headline} width={textWidth} size={roomy ? 3 : 2} />
             {view.progressBar ? (
               <Box>
                 <StageBar
@@ -248,6 +280,9 @@ export const PostPlayShell = React.memo(function PostPlayShell({
                 />
                 <Text color={palette.textDim}>{`  ${view.progressBar.label}`}</Text>
               </Box>
+            ) : null}
+            {FINISHED.has(view.heroKind) && !plain ? (
+              <FinishLine width={Math.max(8, Math.min(34, textWidth - 4))} active={!covered} />
             ) : null}
             <Box marginTop={1} flexDirection="column">
               <StageActions

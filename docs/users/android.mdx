@@ -1,0 +1,47 @@
+---
+title: Kunai on Android
+searchTitle: "Kunai on Android: watch from Termux in VLC or mpv"
+description: "Try Kunai on an Android phone in Termux: install it, choose VLC or mpv as the player, and know what does not work yet. Experimental."
+---
+
+Kunai runs in [Termux](https://github.com/termux/termux-app#installation), a terminal for Android, and opens the video in VLC or mpv. It is not an app you install from a store.
+
+<ScopeCallout variant="beta" title="Experimental">
+  The Android version is built and tested on computers. It has not been checked on enough real
+  phones to call it supported. If you try it, [tell us how it
+  went](https://github.com/KitsuneKode/kunai/discussions).
+</ScopeCallout>
+
+## Install
+
+1. Install Termux from F-Droid or its GitHub page.
+2. Install **VLC** or **mpv** as an Android app.
+3. In Termux, run:
+
+```sh
+pkg update
+pkg install curl termux-am
+curl -fsSL https://kunai.kitsunekode.in/install.sh | bash
+kunai --player vlc
+```
+
+Use `--player mpv` for mpv. To keep the choice, set it in `/settings`, under Playback.
+
+It needs Android 9 or later, on ARM64 or x64.
+
+## What works and what does not
+
+| Works                                | Does not work yet                              |
+| ------------------------------------ | ---------------------------------------------- |
+| Search, history, lists and the queue | Resume points: the player does not report back |
+| Playing a stream in VLC or mpv       | Autoplay and skipping openings                 |
+| Subtitles, in VLC or mpv             | YouTube, and anything else that needs yt-dlp   |
+| Tapping rows instead of typing       | Playing downloaded files                       |
+
+## Leave Termux open
+
+Kunai passes some videos through Termux to the player. If you close Termux, the video stops.
+
+## iPhone
+
+There is no Kunai for iPhone. There is a [technical test](/docs/users/mobile-preview) for people who want to help build one.

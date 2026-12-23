@@ -12,12 +12,13 @@ export type RootOwnedOverlay = Extract<
       | "guide"
       | "about"
       | "diagnostics"
-      | "downloads"
       | "library"
       | "provider_picker"
       | "history"
       | "queue"
+      | "saved"
       | "notifications"
+      | "calendar"
       | "settings"
       | "season_picker"
       | "episode_picker"
@@ -41,12 +42,13 @@ function isRootOwnedOverlay(overlay: OverlayState | null | undefined): overlay i
     overlay?.type === "guide" ||
     overlay?.type === "about" ||
     overlay?.type === "diagnostics" ||
-    overlay?.type === "downloads" ||
     overlay?.type === "library" ||
     overlay?.type === "provider_picker" ||
     overlay?.type === "history" ||
     overlay?.type === "queue" ||
+    overlay?.type === "saved" ||
     overlay?.type === "notifications" ||
+    overlay?.type === "calendar" ||
     overlay?.type === "settings" ||
     overlay?.type === "season_picker" ||
     overlay?.type === "episode_picker" ||
@@ -163,15 +165,12 @@ export function resolveHelpScope(state: SessionState): KeyScope {
   const overlay = overlayUnderHelp(state);
   switch (overlay?.type) {
     case "queue":
-      return "queue";
     case "history":
-      return "history";
-    case "notifications":
-      return "notifications";
-    // Downloads is the library's other view and shares its bindings.
-    case "downloads":
+    case "saved":
     case "library":
-      return "library";
+    case "notifications":
+    case "calendar":
+      return "lists";
     default:
       break;
   }

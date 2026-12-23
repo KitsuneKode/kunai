@@ -1,6 +1,6 @@
 import { catalogBackdropArtwork } from "@/domain/catalog/resolve-catalog-poster-url";
 import { clipProse } from "@/domain/text-display";
-import { isAnimeLikely } from "@/services/anime-classifier";
+import { classifyRecordAnime } from "@/services/anime-classifier";
 // Search service registry
 //
 // A SearchService wraps a search endpoint so the UI knows:
@@ -76,23 +76,67 @@ export async function searchTmdbCatalog(
   const results: SearchResult[] = rawResults
     .map(readSearchRecord)
     .filter((r) => r.media_type === "movie" || r.media_type === "tv")
+    // Stubs nobody has voted on or drawn a poster for go last, not between real titles.
+    .sort((left, right) => Number(isStub(left)) - Number(isStub(right)))
     .slice(0, 12)
-    .map((r) => ({
-      id: String(r.id),
-      type: (r.media_type === "tv" ? "series" : "movie") as "movie" | "series",
-      title: readString(r.title) || readString(r.name) || "Unknown",
-      year: (readString(r.release_date) || readString(r.first_air_date)).split("-")[0] || "?",
-      overview: clipProse(readString(r.overview)),
-      posterPath: readString(r.poster_path) || null,
-      artwork: catalogBackdropArtwork(readString(r.backdrop_path)),
-      rating: typeof r.vote_average === "number" ? r.vote_average : null,
-      popularity: typeof r.popularity === "number" ? r.popularity : null,
-      isAnime: classifyRecordAnime(r),
-      externalIds: { tmdbId: String(r.id) },
-    }));
+    .map((r) => tmdbRecordToSearchResult(r, r.media_type === "tv" ? "series" : "movie"));
 
   cache.set(key, results);
   return results;
+}
+
+function isStub(r: ReturnType<typeof readSearchRecord>): boolean {
+  return !readString(r.poster_path) && !r.vote_count;
+}
+
+function tmdbRecordToSearchResult(
+  r: ReturnType<typeof readSearchRecord>,
+  type: "movie" | "series",
+): SearchResult {
+  return {
+    id: String(r.id),
+    type,
+    title: readString(r.title) || readString(r.name) || "Unknown",
+    year: (readString(r.release_date) || readString(r.first_air_date)).split("-")[0] || "?",
+    overview: clipProse(readString(r.overview)),
+    posterPath: readString(r.poster_path) || null,
+    artwork: catalogBackdropArtwork(readString(r.backdrop_path)),
+    rating: typeof r.vote_average === "number" ? r.vote_average : null,
+    popularity: typeof r.popularity === "number" ? r.popularity : null,
+    isAnime: classifyRecordAnime(r),
+    externalIds: { tmdbId: String(r.id) },
+  };
+}
+
+/** One film or series by its TMDB id, as a search would have returned it. */
+export async function lookupTmdbTitle(
+  type: "movie" | "series",
+  id: string,
+  signal?: AbortSignal,
+): Promise<SearchResult[]> {
+  const path = `/${type === "series" ? "tv" : "movie"}/${encodeURIComponent(id)}?language=en`;
+  const record = readSearchRecord(await fetchTmdbSearchJson(path, signal));
+  if (!record.id) return [];
+  // A title's own page lists genres as objects; the anime check reads ids.
+  const genres = Array.isArray(record.genres) ? record.genres : [];
+  const genre_ids = genres.map((genre) => readSearchRecord(genre).id);
+  return [tmdbRecordToSearchResult({ ...record, genre_ids }, type)];
+}
+
+/** The film or series behind an IMDb id. Empty when TMDB does not know it. */
+export async function lookupTmdbTitleByImdb(
+  imdbId: string,
+  signal?: AbortSignal,
+): Promise<SearchResult[]> {
+  const path = `/find/${encodeURIComponent(imdbId)}?external_source=imdb_id`;
+  const found = readSearchRecord(await fetchTmdbSearchJson(path, signal));
+  const read = (key: string, type: "movie" | "series") => {
+    const records = found[key];
+    return Array.isArray(records)
+      ? records.map((record) => tmdbRecordToSearchResult(readSearchRecord(record), type))
+      : [];
+  };
+  return [...read("movie_results", "movie"), ...read("tv_results", "series")];
 }
 
 export type TmdbDiscoverPlan = {
@@ -118,25 +162,7 @@ export async function discoverTmdbCatalog(
       return rawResults
         .map(readSearchRecord)
         .filter((record) => record.id !== null && record.id !== undefined)
-        .map((record): SearchResult => {
-          const posterPath = readString(record.poster_path) || null;
-          return {
-            id: String(record.id),
-            type,
-            title: readString(record.title) || readString(record.name) || "Unknown",
-            year:
-              (readString(record.release_date) || readString(record.first_air_date)).split(
-                "-",
-              )[0] || "?",
-            overview: clipProse(readString(record.overview)),
-            posterPath,
-            artwork: catalogBackdropArtwork(readString(record.backdrop_path)),
-            rating: typeof record.vote_average === "number" ? record.vote_average : null,
-            popularity: typeof record.popularity === "number" ? record.popularity : null,
-            isAnime: classifyRecordAnime(record),
-            externalIds: { tmdbId: String(record.id) },
-          };
-        });
+        .map((record) => tmdbRecordToSearchResult(record, type));
     }),
   );
 
@@ -346,19 +372,6 @@ function readSearchRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : {};
-}
-
-/** Deterministic anime tag for a raw TMDB record (search has original_language + genre_ids). */
-function classifyRecordAnime(r: Record<string, unknown>): boolean {
-  return isAnimeLikely({
-    original_language: typeof r.original_language === "string" ? r.original_language : undefined,
-    genre_ids: Array.isArray(r.genre_ids)
-      ? r.genre_ids.filter((g): g is number => typeof g === "number")
-      : undefined,
-    origin_country: Array.isArray(r.origin_country)
-      ? r.origin_country.filter((c): c is string => typeof c === "string")
-      : undefined,
-  }).isAnime;
 }
 
 function readString(value: unknown): string {

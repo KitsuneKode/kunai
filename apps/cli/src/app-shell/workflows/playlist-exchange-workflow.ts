@@ -1,7 +1,7 @@
 import { mkdir, readdir, readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 
-import { chooseFromListShell, type ListShellActionContext } from "@/app-shell/pickers";
+import { buildPickerActionContext, chooseFromListShell } from "@/app-shell/pickers";
 import type { Container } from "@/container";
 import type { KunaiPlaylistDocument } from "@/services/playlists/KunaiPlaylistFormat";
 import { getKunaiPaths } from "@/services/storage/storage-read-models";
@@ -14,92 +14,47 @@ async function ensurePlaylistExchangeDir(): Promise<string> {
   return dir;
 }
 
+/** Write one playlist to a file. Returns what to tell the person who asked. */
 export async function exportDurablePlaylist(
   container: Container,
-  actionContext: ListShellActionContext,
-): Promise<void> {
-  const playlists = container.durablePlaylistService.listPlaylists();
-  if (playlists.length === 0) {
-    container.stateManager.dispatch({
-      type: "SET_PLAYBACK_FEEDBACK",
-      note: "No durable playlists to export. Save the queue as a playlist first.",
-    });
-    return;
-  }
-
-  const picked = await chooseFromListShell({
-    title: "Export Playlist",
-    subtitle: "Exports identity and progress only; never stream URLs or local paths",
-    actionContext,
-    options: playlists.map((playlist) => ({
-      value: playlist.id,
-      label: playlist.name,
-      detail: playlist.description,
-    })),
-  });
-  if (!picked) return;
-
-  const playlist = playlists.find((item) => item.id === picked);
-  if (!playlist) return;
-  // The picker promises "identity and progress": feed the playlist's own
-  // history rows, or the export silently carries identity alone.
+  playlist: { readonly id: string; readonly name: string },
+): Promise<string> {
+  // The file carries progress too, so it needs the playlist's own history rows.
   const titleIds = container.durablePlaylistService
     .listItems(playlist.id)
     .map((item) => item.titleId);
-  const progress = container.historyRepository.listByTitleIds(titleIds);
   const document = container.durablePlaylistService.exportPlaylist(
     playlist.id,
     playlist.name,
-    progress,
+    container.historyRepository.listByTitleIds(titleIds),
   );
   const dir = await ensurePlaylistExchangeDir();
   const filePath = join(dir, `${safeFileSlug(playlist.name)}.kunai-playlist.json`);
   await Bun.write(filePath, `${JSON.stringify(document, null, 2)}\n`);
-  container.stateManager.dispatch({
-    type: "SET_PLAYBACK_FEEDBACK",
-    note: `Exported playlist to ${filePath}.`,
-  });
+  return `Saved to ${filePath}`;
 }
 
-export async function importDurablePlaylist(
-  container: Container,
-  actionContext: ListShellActionContext,
-): Promise<void> {
+/** Pick a file from the playlist folder and keep it as a playlist. */
+export async function importDurablePlaylist(container: Container): Promise<string | null> {
   const dir = await ensurePlaylistExchangeDir();
-  const files = (await readdir(dir)).filter(
-    (name) => name.endsWith(".kunai-playlist.json") || name.endsWith(".json"),
-  );
-  if (files.length === 0) {
-    container.stateManager.dispatch({
-      type: "SET_PLAYBACK_FEEDBACK",
-      note: `No playlist files found in ${dir}.`,
-    });
-    return;
-  }
+  const files = (await readdir(dir)).filter((name) => name.endsWith(".json"));
+  if (files.length === 0) return `No playlist files in ${dir}`;
 
   const picked = await chooseFromListShell({
-    title: "Import Playlist",
-    subtitle: `Choose a Kunai playlist file from ${dir}`,
-    actionContext,
-    options: files.map((file) => ({
-      value: join(dir, file),
-      label: basename(file),
-    })),
+    title: "Open a playlist file",
+    subtitle: dir,
+    actionContext: buildPickerActionContext({ container, taskLabel: "Playlists" }),
+    options: files.map((file) => ({ value: join(dir, file), label: basename(file) })),
   });
-  if (!picked) return;
-
+  if (!picked) return null;
   const document = parseKunaiPlaylistDocument(await readFile(picked, "utf8"));
-  const playlist = container.durablePlaylistService.importPlaylist(document);
-  container.stateManager.dispatch({
-    type: "SET_PLAYBACK_FEEDBACK",
-    note: `Imported "${playlist.name}" without autoplaying anything.`,
-  });
+  return `Added ${container.durablePlaylistService.importPlaylist(document).name}.`;
 }
 
 function parseKunaiPlaylistDocument(json: string): KunaiPlaylistDocument {
   const parsed = JSON.parse(json) as KunaiPlaylistDocument;
   if (parsed.format !== "kunai-playlist" || parsed.version !== 1 || !Array.isArray(parsed.items)) {
-    throw new Error("Invalid Kunai playlist document");
+    throw new Error("That file is not a Kunai playlist.");
   }
   return parsed;
 }

@@ -29,6 +29,9 @@ const AUDITED_ANIMATED_FILES: ReadonlyMap<
   ["apps/cli/src/app-shell/SakuraLoader.tsx", { gate: "reducedMotionEnabled" }],
   ["apps/cli/src/app-shell/primitives/KannaLine.tsx", { gate: "useFrameTick" }],
   ["apps/cli/src/app-shell/exit-shell.tsx", { gate: "reducedMotionEnabled" }],
+  ["apps/cli/src/app-shell/opening/Opening.tsx", { gate: "reducedMotionEnabled" }],
+  ["apps/cli/src/app-shell/kanna/KannaRoam.tsx", { gate: "reducedMotionEnabled" }],
+  ["apps/cli/src/app-shell/post-play-shell.tsx", { gate: "reducedMotionEnabled" }],
   ["apps/cli/src/app-shell/loading-shell-runtime.ts", { gate: "reducedMotionEnabled" }],
 ]);
 
@@ -51,6 +54,10 @@ const NON_ANIMATION_INTERVAL_FILES: ReadonlyMap<string, string> = new Map([
   ],
   ["apps/cli/src/app-shell/download-status-monitor.ts", "active download queue progress poll"],
   [
+    "apps/cli/src/app-shell/lists/downloads-list.tsx",
+    "reads download progress, at most four times a second",
+  ],
+  [
     "apps/cli/src/app-shell/loading-shell.tsx",
     "elapsed seconds counter, memory panel auto-hide, and runtime health poll (animations delegated to SakuraBloom/GlimmerLabel)",
   ],
@@ -71,6 +78,10 @@ const NON_ANIMATION_INTERVAL_FILES: ReadonlyMap<string, string> = new Map([
     "decorative dismiss timer gated by plainTimerAllowed, not a glyph frame loop",
   ],
   ["apps/cli/src/app-shell/browse-shell.tsx", "action-feedback and search debounce timers"],
+  [
+    "apps/cli/src/app-shell/stage/picture-handover.ts",
+    "one-shot handover before an unclaimed picture is dropped",
+  ],
   [
     "apps/cli/src/app-shell/mouse/mouse-stdin.ts",
     "coalesce a partial mouse report, not a frame animation",
@@ -98,6 +109,10 @@ const NON_ANIMATION_INTERVAL_FILES: ReadonlyMap<string, string> = new Map([
   ["apps/cli/src/app-shell/sixel-overlay.ts", "flush a queued sixel paint after Ink's frame"],
   ["apps/cli/src/app-shell/settings/SettingsShell.tsx", "debounce settings draft persistence"],
   ["apps/cli/src/app-shell/root-overlay-shell.tsx", "clear a transient overlay status line"],
+  [
+    "apps/cli/src/app-shell/root-content-state.ts",
+    "let go of the finished screen when no other follows",
+  ],
 ]);
 
 const ANIMATION_SIGNAL_REGEX =

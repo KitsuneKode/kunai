@@ -34,7 +34,7 @@ describe("aniListExternalLinks", () => {
       "5114",
     );
     expect(links).toEqual([
-      { label: "Official Site", url: "https://show.example" },
+      { label: "Website", url: "https://show.example" },
       { label: "Crunchyroll", url: "https://cr.example/show" },
       { label: "MyAnimeList", url: "https://myanimelist.net/anime/5114" },
     ]);

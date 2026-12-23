@@ -127,12 +127,18 @@ describe("agent wiring · provider picker", () => {
         expect(frame.split(chip)).toHaveLength(2);
       }
 
-      // Picker order stays the configured order: the default puts Rivestream
-      // ahead of VidLink, and being down does not sink it below a healthy row.
+      // Picker order stays the configured order: being down does not sink
+      // Rivestream below a source that is healthy or was never checked.
       const rows = frame.split("\n");
-      expect(rows.indexOf(rowOf(frame, "Rivestream"))).toBeLessThan(
-        rows.indexOf(rowOf(frame, "VidLink")),
+      const places = ["VidLink", "Rivestream", "ModiPlay"].map((name) =>
+        rows.indexOf(rowOf(frame, name)),
       );
+      expect(DEFAULT_CONFIG.providerPriority.slice(-3)).toEqual([
+        "vidlink",
+        "rivestream",
+        "modiplay",
+      ]);
+      expect(places).toEqual(places.toSorted((left, right) => left - right));
     });
   }, 30_000);
 

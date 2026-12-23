@@ -996,9 +996,9 @@ export class PersistentMpvSession {
     if (!this.ipcSession) return Promise.resolve("resume");
 
     return new Promise<PersistentResumeStartChoice>((resolve) => {
-      const timeoutId = setTimeout(() => {
-        this.finishResumeChoiceWait("start");
-      }, this.resumeChoiceTimeoutMs);
+      // The player counts down and answers first; this covers one that never does.
+      const giveUp = () => this.finishResumeChoiceWait("resume");
+      const timeoutId = setTimeout(giveUp, this.resumeChoiceTimeoutMs);
 
       this.resumeChoiceWait = {
         resolve,
@@ -1291,19 +1291,7 @@ export class PersistentMpvSession {
 
   private maybeEmitPlaybackProgress(cycle: PlayerCycleState, observedAt: number): void {
     const sample = cycle.stats.latestIpcSample;
-    if (
-      !shouldEmitPlaybackProgress(
-        cycle,
-        sample
-          ? {
-              positionSeconds: sample.positionSeconds,
-              durationSeconds: sample.durationSeconds,
-            }
-          : null,
-        observedAt,
-      ) ||
-      !sample
-    ) {
+    if (!shouldEmitPlaybackProgress(cycle, sample, observedAt) || !sample) {
       return;
     }
     cycle.onPlaybackEvent?.({

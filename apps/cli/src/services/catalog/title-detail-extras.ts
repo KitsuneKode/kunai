@@ -31,7 +31,8 @@ export function aniListExternalLinks(
   idMal: string | undefined,
 ): TitleLink[] {
   const mapped = (externalLinks ?? []).map((link) => ({
-    label: (link.site ?? "").trim(),
+    // One name for the same thing, whichever catalog the link came from.
+    label: /^official (?:web)?site$/iu.test(link.site ?? "") ? "Website" : (link.site ?? "").trim(),
     url: (link.url ?? "").trim(),
   }));
   if (idMal) {

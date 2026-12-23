@@ -2,10 +2,15 @@ import type { MediaItemIdentity } from "@/domain/media/media-item-identity";
 import type { DownloadService } from "@/services/download/DownloadService";
 import type { DownloadJobRecord } from "@kunai/storage";
 
-import type {
-  NotificationDownloadRetryOutcome,
-  NotificationDownloadRetryTarget,
-} from "./NotificationActionRouter";
+/** The job a notice names, or (older notices) the identity to look it up by. */
+export type NotificationDownloadRetryTarget = {
+  readonly jobId: string | null;
+  readonly item: MediaItemIdentity;
+};
+
+export type NotificationDownloadRetryOutcome =
+  | { readonly status: "requeued" }
+  | { readonly status: "unavailable"; readonly reason: string };
 
 type RetryPort = Pick<DownloadService, "getJob" | "listFailed" | "retry" | "kickQueue">;
 

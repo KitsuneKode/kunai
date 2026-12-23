@@ -120,7 +120,7 @@ describe("command picker model", () => {
   test("tab completion completes the current best match before cycling", () => {
     const calendarCommand: ResolvedAppCommand = {
       id: "calendar",
-      label: "Schedule",
+      label: "Calendar",
       aliases: ["calendar", "schedule"],
       description: "New episodes, day by day",
       enabled: true,

@@ -9,6 +9,8 @@ import { MouseTarget, usePressKey } from "./mouse/MouseRegions";
 import { plainBrandLabel, plainModeEnabled, selectionPrefix } from "./plain-mode";
 import { measureColumns, padColumnsEnd, sanitizeTerminalText, truncateLine } from "./shell-text";
 import { hotkeyLabel, palette, semanticToneColor } from "./shell-theme";
+import { stageMargin } from "./stage/stage-parts";
+import { useStageState } from "./stage/stage-store";
 import type { FooterAction, ShellFooterMode } from "./types";
 import { useDebouncedViewportPolicy, useShellDimensions } from "./use-viewport-policy";
 
@@ -29,8 +31,11 @@ export function TransientRowSlot({
   width?: number;
 }) {
   const lineWidth = width ?? 40;
+  const { cols } = useShellDimensions();
+  // Under a stage the line starts where the stage's own text does.
+  const indent = useStageState().mounted > 0 && !plainModeEnabled() ? stageMargin(cols) : 0;
   return (
-    <Box flexDirection="column">
+    <Box flexDirection="column" paddingLeft={indent}>
       {children ?? (
         <Text color={palette.dim} dimColor>
           {truncateLine(" ", lineWidth)}

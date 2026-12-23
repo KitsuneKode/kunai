@@ -129,9 +129,9 @@ describe("browse shell suggestion band", () => {
         await nextMacrotask();
       });
       const frame = handle.lastFrame();
-      expect(frame).toContain("From your list");
+      expect(frame).toContain("Yours");
       expect(frame).toContain("Dune Patrol");
-      expect(frame).toContain("Catalog");
+      expect(frame).toContain("Titles");
       expect(frame).toContain("Dune Messiah");
       expect(frame).toContain("watched");
     } finally {

@@ -355,7 +355,7 @@ describe("buildPlaybackEpisodePickerOptions", () => {
     });
 
     expect(result.options).toEqual([]);
-    expect(result.subtitle).toBe("Episode picker is only available for episodic playback");
+    expect(result.subtitle).toBe("A film has no episodes");
     expect(result.initialIndex).toBe(0);
   });
 });

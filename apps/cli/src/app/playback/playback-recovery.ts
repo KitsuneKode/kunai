@@ -358,9 +358,7 @@ export async function recoverAfterPlayback(
       });
       void playerControl
         .getActive()
-        ?.setEpisodeTransitionLoading?.(
-          "Kunai · 4K stream failed, trying 1080p on the same server…",
-        );
+        ?.setEpisodeTransitionLoading?.("4K did not play. Trying 1080p.");
     } else if (isAutoSourceRecover) {
       if (currentSourceId && !run.triedFailoverSourceIds.includes(currentSourceId)) {
         run.triedFailoverSourceIds.push(currentSourceId);
@@ -435,8 +433,8 @@ export async function recoverAfterPlayback(
         });
         stateManager.dispatch({ type: "SET_PLAYBACK_FAILOVER", failover: failoverNotice });
         const failoverLine = failoverNotice.toLabel
-          ? `Kunai · Switching from ${failoverNotice.fromLabel} to ${failoverNotice.toLabel}…`
-          : `Kunai · Switching from ${failoverNotice.fromLabel}…`;
+          ? `${failoverNotice.fromLabel} didn't work. Trying ${failoverNotice.toLabel}.`
+          : `${failoverNotice.fromLabel} didn't work. Trying another source.`;
         void playerControl.getActive()?.setEpisodeTransitionLoading?.(failoverLine);
       } else if (failoverPlan.kind === "fallback-provider") {
         shouldAutoFallbackProvider = true;

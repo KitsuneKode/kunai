@@ -1,358 +1,199 @@
 ---
 title: Troubleshooting
-description: "A symptom-first index for Kunai: provider failures, playback crashes, network problems, setup errors, and poster issues, each with concrete fix steps."
+description: "What to do when Kunai will not play, finds nothing, loses subtitles, says mpv is missing, or will not install. Find the symptom, then follow the steps."
 status: shipped
 ---
 
-Use this page when something fails during normal use. Start with `/diagnostics` inside Kunai; it shows provider timelines, cache state, mpv status, and network snapshots without exposing stream URLs.
+Most playback errors happen because a streaming site is down. Kunai cannot fix a broken site, so it puts the next source one key away.
 
-Most failures turn out to be provider failures. Kunai cannot resurrect a dead mirror; it can put the next source one keypress away. That is the whole recovery model.
+Try these first:
 
-<KunaiFoxBanner pose="watch" eyebrow="Something broke" title="Start with /diagnostics, then match the symptom.">
-  Export evidence before you close the shell. Stream URLs stay off this page.
-</KunaiFoxBanner>
+| Press            | What it does                                                        |
+| ---------------- | ------------------------------------------------------------------- |
+| `r`              | Gets a fresh stream from the same source, and picks up where you were. |
+| `Shift+F`        | Tries the next source.                                              |
+| `/recompute`     | Forgets the saved stream for this episode and looks again.          |
+| `/diagnostics`   | Shows which sources Kunai asked and what each one answered.         |
 
-For exportable evidence, run `/export-diagnostics` before closing the shell. See [Diagnostics and reporting](/docs/users/diagnostics-and-reporting) for privacy rules.
+If none of that helps, find your symptom below.
 
-## Quick triage
+<a id="provider-resolve-failed"></a>
 
-<Steps>
-<Step>
-### Reproduce with diagnostics open
+## No stream found
 
-Launch with `--debug` if the failure happens at startup:
+Kunai asked the streaming sites it knows, and none of them had something it could play. The app calls each of these sites a source.
 
-```sh
-kunai --debug -S "Title"
-```
+**Symptoms:** Search works, but the video never starts, or Kunai says "No stream found".
 
-Then open `/diagnostics` during or after the failure.
-</Step>
-<Step>
-### Try recovery before reconfiguring
+1. Press `Shift+F` to try the next source, or `p` to pick one yourself once Kunai has stopped trying.
+2. Open `/diagnostics` and read what each source answered. The table below says what to do for each message.
+3. If the same source is always tried first and always fails, run `/reset-provider-health`, then `/clear-cache`.
+4. Update with `kunai upgrade`. Streaming sites move often, and updates follow them. Keep **Fix sources automatically** on in `/settings` to get those fixes between updates.
+5. To change which sources are tried first, see [Customization](/docs/users/customization).
+6. If the message mentions a captcha or a blocked country, another source is the quickest fix. If you run your own server, see [relays](/docs/users/providers#provider-geo-relay).
 
-- `r` or `/recover`: refresh current provider stream
-- `⇧F` (`Shift+F`) or `/fallback`: next compatible provider
-- `/recompute`: bypass stale cache for current episode
-</Step>
-<Step>
-### Export evidence if you need help
+### What each message means
 
-```text
-/export-diagnostics
-/report-issue
-```
+`/diagnostics` labels each failed attempt. Here is what each message means and what to try:
 
-Review the bundle locally before sharing. It must not contain raw stream URLs or tokens.
-</Step>
-</Steps>
+| Label             | What it says                                    | What to do                                          |
+| ----------------- | ----------------------------------------------- | --------------------------------------------------- |
+| timeout           | is taking longer than expected                  | Wait a moment, then press `r`.                      |
+| network           | had a network issue                             | Check your connection, then press `r`.              |
+| offline           | Kunai cannot reach the network right now        | Watch something you downloaded, in `/library`.      |
+| rate-limited      | is rate limiting requests                       | Wait a few minutes, or press `Shift+F`.             |
+| provider-empty    | did not return a playable stream                | Press `Shift+F`. The site may not have this title.  |
+| provider-parse    | returned data Kunai could not read              | Run `/recompute`, then press `Shift+F`.             |
+| expired-stream    | returned an expired stream                      | Press `r`.                                          |
+| blocked           | appears blocked right now                       | Press `Shift+F`.                                    |
+| sub-dub-mismatch  | does not match the selected sub/dub preference  | Change sub or dub in `/settings`, then try again.   |
+| title-episode-gap | does not have this episode available yet        | Press `Shift+F`, or wait for the episode.           |
 
----
+While Kunai is still asking other sources, you see its progress, not an error. Give it a few seconds to finish.
 
-## Provider resolve failed
+If it is the **search** that finds nothing in anime, run `kunai doctor`. See [anime searches that find nothing](/docs/users/platforms#anime-searches-that-find-nothing).
 
-**Symptoms:** Search works but playback never starts; resolve spinner stops with a provider error; `/diagnostics` shows failed resolve stages.
+<a id="subtitles-missing-during-playback"></a>
 
-### What to try
+## No subtitles, or the wrong ones
 
-1. Open `/diagnostics` and read the **provider attempt timeline**.
-2. Note the failure class (timeout, empty inventory, HTTP error, offline/network).
-3. Press `⇧F` (`Shift+F`) or `/fallback` to try the next provider in your priority list.
-4. If yesterday's provider still wins and always fails, run `/reset-provider-health` so auto-fallback can retry it. `/clear-cache` drops cached stream URLs (optionally health memory too).
-5. If one provider always fails, check [Customization](/docs/users/customization) for `providerPriority` / `animeProviderPriority`.
-6. For domain drift, update Kunai: media-provider domains (movie/TV + anime) are compiled in and no override file is read. Exception: YouTube metadata endpoints are configurable via `youtubeMetadata.instanceUrl` / `youtubeMetadata.pipedApiUrl` in settings/config, no rebuild needed. A user-owned relay (`providerRelay.baseUrl` in settings/config) changes the network path, not the provider domain.
-7. If diagnostics mention geo-blocking, captcha placeholders, or `NEED_CAPTCHA`, try a user-owned provider relay for metadata calls. See [Providers](/docs/users/providers#provider-geo-relay).
+**Symptoms:** The video plays, but there are no subtitles, or they are in the wrong language.
 
-### Failure classes
+1. Press `s` in Kunai while the video plays to load the subtitles again.
+2. Open `/tracks` and choose another subtitle, if the source has one.
+3. Press `Shift+F` to try another source.
+4. To search for subtitles online, get a free Wyzie key and enter it as **Subtitle search key** in `/settings`. Kunai does not search without one.
 
-`/diagnostics` labels each attempt. The strings below are what the classifier writes into `userSummary`:
+Some videos have subtitles drawn into the picture. Kunai cannot turn those off or change their language.
 
-| Class | What you see | What to do |
-| --- | --- | --- |
-| timeout | Provider is taking longer than expected | Wait, then `/recover`. `fallback-first` recovery auto-falls over after ~15s on a slow resolve |
-| network | Provider had a network issue | Check connectivity; `/recover` |
-| offline | Kunai cannot reach the network right now | Use `/library` if you have downloads; do not cycle providers |
-| rate-limited | Provider is rate limiting requests | Wait, then `/fallback` |
-| provider-empty | Provider did not return a playable stream | `/fallback` or another title |
-| provider-parse | Provider returned data Kunai could not read | `/recompute`, then `/fallback` |
-| expired-stream | Provider returned an expired stream | `r` / `/recover` |
-| blocked | Provider appears blocked right now | User-owned metadata relay, or `/fallback` |
-| sub-dub-mismatch | Does not match the selected sub/dub preference | Change language profile, then retry |
-| title-episode-gap | Does not have this episode available yet | Wait for the episode, or another provider |
+<a id="playback-started-but-died"></a>
 
-Empty **search** (not playback) with anime mode and AniDB often means **curl is missing**. `kunai doctor` reports it. Install curl, then search again; AniDB sits behind Cloudflare.
+## The video stops or closes
 
-### Evidence to collect
+**Symptoms:** The player opens and closes again, loads forever, or stops partway through.
 
-| Field | Where to find it |
-| --- | --- |
-| Provider id and failure class | `/diagnostics` → provider timeline |
-| Fallback path (which provider recovered) | `/diagnostics` → provider timeline |
-| Cache provenance (hit, stale, refetch) | `/diagnostics` → cache section |
-| Structured trace | `--debug-json` or `--debug-session` output path |
-| Title, mode, episode | Shell header or history entry |
-
-<Callout type="info" title="Retry is not always an error">
-If Kunai is still cycling sources or retrying within one provider, the UI may show progress rather than a final failure. Wait for the timeline to complete before assuming total failure.
-</Callout>
-
-More: [Providers](/docs/users/providers), [Supported and Unsupported](/docs/users/supported-and-unsupported).
-
----
-
-## Subtitles missing during playback
-
-**Symptoms:** Video plays, no soft subs; diagnostics mentions Wyzie or late subtitle lookup.
-
-### What to try
-
-1. Press `s` during playback to **reload subtitles** (hotkey, not a slash command).
-2. Open `/source` or `/tracks` if inventory already lists another subtitle.
-3. Late lookup uses **Wyzie** only when you set a Wyzie API key in Settings › General. Kunai ships none. Without a key, lookup is skipped and a one-time notice explains why.
-4. Hardsub sources have burned-in text; switching tracks cannot remove them.
-
----
-
-## Playback started but died
-
-**Symptoms:** mpv opens then exits; buffering never recovers; "stream expired" or IPC errors in diagnostics.
-
-### What to try
-
-1. Check **mpv/player** section in `/diagnostics` for `expired-stream`, `network-buffering`, `player-exited`, or IPC failures.
-2. Press `r` to recover; Kunai may reload the URL or re-resolve depending on failure class.
-3. If recovery loops, try `/fallback` for a different provider.
-4. Test mpv in isolation with `--mpv-clean --no-user-mpv-config` to rule out local mpv.conf conflicts.
-5. Enable in-process reconnect in Settings if network-read-dead stalls are common (`mpvInProcessStreamReconnect`).
-
-### Evidence to collect
-
-| Field | Where to find it |
-| --- | --- |
-| Player exit reason | `/diagnostics` → mpv/player |
-| Stream health events | `/diagnostics` → cache / playback events |
-| mpv log | `--mpv-log-file /tmp/kunai-mpv.log` |
-| Whether cache was stale | `/diagnostics` → cache provenance |
-| Subtitle attachment state | `/diagnostics` → subtitle evidence |
-
----
-
-## Network unavailable
-
-**Symptoms:** Diagnostics shows offline or unreachable network; provider errors mention connectivity; downloads stall.
-
-### What to try
-
-1. Confirm general connectivity outside Kunai (browser, ping).
-2. Open `/diagnostics` and check the **network snapshot**.
-3. Do **not** assume every provider is down; Kunai avoids marking providers unhealthy from local network evidence alone.
-4. Switch to offline library if you have completed downloads:
+1. Press `r` for a fresh stream. Links from streaming sites run out after a while.
+2. If it stops again, press `Shift+F` for the next source.
+3. Check whether your own mpv settings are the cause, by running without them:
 
    ```sh
-   kunai --offline
+   kunai --mpv-clean -S "Title"
    ```
 
-5. Retry online playback when connectivity returns; use `/recover` rather than restarting Kunai.
+4. If it still fails, save the player's log to send with a report:
 
-### Evidence to collect
+   ```sh
+   kunai --mpv-log-file ./mpv.log -S "Title"
+   ```
 
-| Field | Where to find it |
-| --- | --- |
-| Network snapshot status | `/diagnostics` → network |
-| Whether offline mode was active | Shell mode indicator |
-| Download job errors | `/downloads` overlay |
-| Timestamp of failure | `--debug` log in `./logs.txt` |
+<a id="network-unavailable"></a>
 
-<Callout type="warning" title="Offline library does not auto-repair online">
-Opening `/library` or `/offline` never calls providers. Re-download and repair are explicit actions.
-</Callout>
+## No connection
+
+**Symptoms:** Kunai says it cannot reach the network, or every source fails at once.
+
+1. Check that a website opens in your browser.
+2. If you have downloads, watch those with `kunai --offline`.
+3. When the connection is back, press `r`. You do not need to restart Kunai.
+
+If your browser works and Kunai does not, a VPN, firewall or DNS filter may be blocking it. `/diagnostics` shows what Kunai sees of the network.
+
+<a id="offline-library-issues"></a>
+
+## A download is missing or will not play
+
+**Symptoms:** A download is gone from `/library`, will not play, or shows "The file is missing".
+
+1. Open `/library` and select the title. Choose **Download the missing file again** if it is offered.
+2. If you moved the file, or its drive is unplugged, put it back where it was.
+3. If the length or details look wrong, choose **Fix missing details**. This works best with `ffprobe` installed, which comes with ffmpeg.
+4. If new downloads fail, free some disk space and check the download folder in `/settings`.
+
+Kunai never goes online from `/library` by itself. It downloads again only when you ask.
 
 More: [Downloads and offline](/docs/users/downloads-and-offline).
 
----
+<a id="mpv-missing-or-not-found"></a>
 
-## Offline library issues
+## Kunai cannot find mpv
 
-**Symptoms:** Completed download missing from library; playback fails for local file; artifact marked invalid; wrong duration or resume position.
+**Symptoms:** Kunai says it has no video player, or nothing opens when you press play.
 
-### What to try
-
-1. Open `/library` or `/offline` and check artifact status: **ready**, **missing**, or **invalid**.
-2. Use **reveal folder** to confirm the file exists on disk.
-3. Run **repair** or **re-download** from the title group; Kunai uses saved download intent when available.
-4. Confirm `ffprobe` is installed if duration metadata looks wrong (optional but helpful).
-5. Verify free disk space meets `offlineFreeSpaceReserveBytes` if new downloads fail.
-
-### Evidence to collect
-
-| Field | Where to find it |
-| --- | --- |
-| Artifact validation result | `/diagnostics` → download/offline section |
-| Local file size and duration | `/library` title details |
-| Download job history | `/downloads` → failed/completed jobs |
-| `downloadPath` setting | `/settings` or `config.json` |
-
----
-
-## mpv missing or not found
-
-**Symptoms:** Setup warns mpv is missing; playback never launches; diagnostics shows player unavailable.
-
-### What to try
-
-<Tabs items={["Linux", "macOS", "Windows"]}>
-<Tab value="Linux">
+1. Install mpv with the command for your system, below. VLC works too.
+2. Open a new terminal and run `mpv --version`. If that fails, mpv is not on your PATH.
+3. Run `kunai --setup` to see what Kunai can find.
 
 ```sh
-# Debian/Ubuntu
-sudo apt install mpv
-
-# Fedora
-sudo dnf install mpv
-
-# Arch
-sudo pacman -S mpv
+sudo pacman -S mpv                               # Arch Linux
+sudo apt install mpv                             # Debian, Ubuntu
+sudo dnf install mpv                             # Fedora
+brew install mpv                                 # macOS
+winget install --id mpv-player.mpv-CI.MSVC -e    # Windows
 ```
 
-Verify: `which mpv && mpv --version`
+If mpv is found but nothing plays, open a video file with `mpv` on its own. If that fails too, the problem is in mpv. See [mpv setup](/docs/users/mpv-setup).
 
-</Tab>
-<Tab value="macOS">
+<a id="share-link-or-protocol-handler-issues"></a>
 
-```sh
-brew install mpv
-which mpv && mpv --version
-```
+## A shared link does not open
 
-</Tab>
-<Tab value="Windows">
+**Symptoms:** `/watch` says there is no link, a link does not open, or your system does not offer Kunai for `kunai://` links.
 
-Install mpv from [mpv.io](https://mpv.io) or a package manager. Ensure `mpv.exe` is on your PATH in the same terminal session where you run Kunai.
+1. Copy the link again with `/share`, then run `/watch` straight away.
+2. Or open it from the terminal, which works on every system: `kunai --open "kunai://play?..."`.
+3. On Linux and WSL, run `kunai --install-protocol-handler` once, so links open from your browser. Windows and macOS do not have this yet.
 
-</Tab>
-</Tabs>
-
-After installing mpv:
-
-1. Run `kunai --setup` again to refresh capability detection.
-2. Launch with `--debug` and confirm mpv appears in startup capabilities.
-3. Test a simple file: `mpv /path/to/local/file.mkv` to isolate Kunai from player issues.
-
-### Evidence to collect
-
-| Field | Where to find it |
-| --- | --- |
-| mpv detected at startup | `/diagnostics` → capabilities |
-| PATH in terminal | `which mpv` output |
-| What is installed | `kunai --setup` transcript |
-| mpv version | `mpv --version` first line |
-
-More: [Platforms](/docs/users/platforms), [Getting started](/docs/users/getting-started).
-
----
-
-## Share link or protocol handler issues
-
-**Symptoms:** `/watch` says clipboard is empty or invalid; `kunai --open` fails to resolve; OS does not offer Kunai for `kunai://` links.
-
-### What to try
-
-1. Copy a fresh link with `/share` from an active session; links need `cat=` or `q=` query params.
-2. For clipboard open, run `/watch` immediately after copying (some terminals clear clipboard on focus change).
-3. Trusted terminal launch: `kunai --open "kunai://play?..."` works without OS registration.
-4. Register handler once (**Linux / WSL only**): `kunai --install-protocol-handler`, then retry from browser or chat app. macOS/Windows-native stay on `kunai --open`.
-5. Handoff URLs from the OS may require confirmation; that is expected for untrusted surfaces.
+Kunai asks before it plays a link that came from another app. That is on purpose.
 
 More: [Share links](/docs/users/share-links).
 
----
+<a id="installer-and-path-issues"></a>
 
-## Installer and PATH issues
+## Kunai will not install, update or start
 
-**Symptoms:** `kunai: command not found`; wrong binary runs; upgrade/uninstall refuses ownership; install fails checksum or 404; unsigned binary blocked or `killed: 9` on Apple Silicon; rollback needed after a bad upgrade.
+**Symptoms:** `kunai: command not found`, an old version keeps opening, the install stops with an error, or your system blocks the app.
 
-<Callout title="Just installed?">
-  The installer writes your shell startup file, but it cannot change the
-  terminal that is already open. Open a new terminal, or run the `source` line
-  the installer printed. If you passed `--skip-path-update`, add the install
-  directory to PATH yourself.
-</Callout>
+1. Open a new terminal. The installer cannot change one that is already open.
+2. Run `kunai doctor`. It finds duplicate installs and PATH problems, and says how to fix them.
+3. If an update broke something, run `kunai rollback` to go back to the previous version.
 
-### What to try
+### An old version keeps opening
 
-1. List every `kunai` on PATH (shadowing is the most common failure):
+You probably have two installs, and the older one comes first. List them all:
 
-   ```sh
-   # bash
-   type -a kunai
-   # or: which -a kunai
+```sh
+type -a kunai              # Linux and macOS
+```
 
-   # zsh
-   whence -a kunai
-   # or: which -a kunai / type -a kunai
-   ```
+```powershell
+Get-Command kunai -All     # Windows
+```
 
-   ```powershell
-   # Windows-native PowerShell
-   Get-Command kunai -All
-   ```
+Remove the one you do not want with the tool that installed it, such as `npm uninstall -g @kitsunekode/kunai`. Or move the folder you want to the front of your PATH: `~/.local/bin` on Linux and macOS, `%LOCALAPPDATA%\kunai\bin` on Windows.
 
-2. Run read-only install health:
+Windows and WSL are [separate installs](/docs/users/install-and-update#windows-or-wsl). Updating one does not update the other.
 
-   ```sh
-   kunai doctor
-   kunai doctor --json
-   ```
+### Kunai refuses to update or uninstall
 
-   Doctor reports PATH winners, ownership/`install.json`, version metadata, and remediations. It does not migrate or uninstall.
+Another tool installed it, so that tool has to do it. Kunai prints the command to use.
 
-3. **Ownership mismatch:** use the owner channel. Binary installs → `kunai upgrade` / `kunai uninstall`. npm → `npm uninstall -g @kitsunekode/kunai` or ownership-aware `kunai uninstall`. Do not delete a package-manager install with a raw `rm` of another channel's launcher.
+### The install stops with an error
 
-4. **Checksum / 404 on install or upgrade:** confirm the release tag exists and both `SHA256SUMS.archives` (downloaded archive) and `SHA256SUMS` (extracted binary) match. Retry with `kunai install --force` or pin an explicit version (`kunai install --force X.Y.Z` / `install.sh … --version X.Y.Z`). HTTP 404/410 on an archive endpoint may select the older raw compatibility asset; checksum failures, malformed archives, timeouts, and 5xx responses fail closed instead. A persistent 404 usually means the asset for your target (for example musl vs glibc) is missing; check [Platforms](/docs/users/platforms).
+- **A check failed.** Nothing was installed. Run the installer again. If it keeps failing, do not install that file, and [tell us](https://github.com/KitsuneKode/kunai/issues).
+- **404 or not found.** That version has no file for your system. Check the [supported systems](/docs/users/install-and-update#supported-systems), or ask for another version with `--version X.Y.Z`.
 
-5. **Rollback** to a previously verified local version (does not re-download):
+### Your system blocks the app
 
-   ```sh
-   kunai rollback --list
-   kunai rollback
-   kunai rollback --to <version>
-   ```
+- **`killed: 9` on a Mac with Apple silicon:** run `codesign --force --sign - ~/.local/bin/kunai`.
+- **A Mac will not open a file you downloaded in the browser:** run `xattr -dr com.apple.quarantine ~/.local/bin/kunai`.
+- **Windows says it protected your PC:** run `Unblock-File "$env:LOCALAPPDATA\kunai\bin\kunai.exe"`.
 
-6. **Unsigned binaries (beta):**
-
-   - **macOS on Apple Silicon, `killed: 9`:** the binary is unsigned, and arm64 macOS refuses to execute it. There is no Gatekeeper dialog and `xattr` will not fix it; quarantine is not what failed. Ad-hoc sign it:
-
-     ```sh
-     codesign --force --sign - ~/.local/bin/kunai
-     ```
-
-     `install.sh` does this for you; you only need it for a manual download.
-
-   - **macOS Gatekeeper quarantine** (Intel, or a binary downloaded outside the installer): `xattr -dr com.apple.quarantine` on the install path.
-   - **Windows SmartScreen:** `Unblock-File` on `kunai.exe`.
-   - **Linux:** verify the archive against `SHA256SUMS.archives` and the extracted binary against `SHA256SUMS`.
-
-   Details: [Unsigned binaries](/docs/users/install-and-update#unsigned-binaries-beta).
-
-7. **PATH shadowing:** put the intended install directory first (`~/.local/bin` on Unix, `%LOCALAPPDATA%\kunai\bin` on Windows). Remove or rename earlier shadowed copies. Re-check with `type -a` / `which -a` (bash), `whence -a` (zsh), or `Get-Command kunai -All` (PowerShell), then `kunai doctor`.
-
-8. Keep Windows-native and WSL installs separate; different PATH, mpv, and data roots. See [Platforms](/docs/users/platforms).
-
-### Evidence to collect
-
-| Field | Where to find it |
-| --- | --- |
-| PATH candidates / winner | `kunai doctor` or `kunai doctor --json` |
-| Install channel / ownership | `~/.config/kunai/install.json` (Windows: `%APPDATA%\kunai\install.json`) |
-| Checksum / verification | doctor findings; GitHub Release `SHA256SUMS.archives` and `SHA256SUMS` |
-| Rollback candidates | `kunai rollback --list` |
-
-More: [Install and update](/docs/users/install-and-update), [Platforms](/docs/users/platforms).
-
----
+[Why this happens](/docs/users/install-and-update#unsigned-binaries-beta).
 
 ## Still stuck?
 
-Binary installs: launch with `--debug` (writes `./logs.txt`), reproduce, then `/export-diagnostics`. Open an issue via `/report-issue` after reviewing redaction.
+1. Make it happen again, then run `/export-diagnostics` before you close Kunai. If it fails while starting, run `kunai --debug` instead, which writes `logs.txt` in the current folder.
+2. Read the file. Stream links, sign-ins and your home folder are left out of the export, but look before you share it.
+3. Run `/report-issue`, and say what you were watching and what you expected.
 
-Source-checkout traces (`KUNAI_TRACE`, `bun run dev`) live in [Debugging workflow](/docs/developer/debugging-workflow).
+More: [What is in a report](/docs/users/diagnostics-and-reporting).

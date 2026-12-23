@@ -19,13 +19,10 @@ export const HELP_SCOPE_LABELS = {
   browse: "browse",
   search: "search",
   loading: "loading",
-  library: "library",
+  lists: "your lists",
   player: "playing",
   postPlayback: "post-play",
   stats: "stats",
-  queue: "queue",
-  history: "history",
-  notifications: "notifications",
 } satisfies Record<KeyScope, string>;
 
 /** Prefer the span header at scrollIndex; otherwise the nearest header above. */
@@ -109,6 +106,11 @@ export function readCachedHistoryProjections(
     });
   }
   const projections = new Map();
+  // One read for the whole list: a query per title is most of the wait on a long history.
+  const rowsByTitle = Map.groupBy(
+    container.historyRepository.listByTitleIds(titleIds),
+    (row) => row.titleId,
+  );
   for (const [titleId, entry] of entries) {
     const releaseProgress = cachedProgress.get(titleId);
     const nextRelease = continueReleaseFromProjection(releaseProgress, entry);
@@ -136,6 +138,7 @@ export function readCachedHistoryProjections(
             offline,
             catalogBounds: catalogBounds.get(titleId) ?? null,
           }),
+          rowsByTitle.get(titleId) ?? [],
         ),
       ),
     );

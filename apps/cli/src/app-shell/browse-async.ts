@@ -29,7 +29,8 @@ export async function runBrowseMutation(
 ): Promise<BrowseMutationResult> {
   try {
     const note = await operation();
-    return typeof note === "string" && note.length > 0 ? { ok: true, note } : { ok: true };
+    // An empty note means the screen already says it.
+    return typeof note === "string" ? { ok: true, note } : { ok: true };
   } catch (error) {
     return {
       ok: false,

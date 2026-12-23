@@ -1,5 +1,5 @@
 import { Box } from "ink";
-import React from "react";
+import React, { useSyncExternalStore } from "react";
 
 import {
   poseForMoment,
@@ -10,6 +10,7 @@ import {
 import { companionMode } from "./companion-policy";
 import { CompanionPet } from "./CompanionPet";
 import { kannaLine } from "./kanna-voice";
+import { kannaRoams, subscribeKannaRoams } from "./kanna/roaming";
 import { KannaLine, type KannaLineTone } from "./primitives/KannaLine";
 import { useShellDimensions } from "./use-viewport-policy";
 
@@ -17,6 +18,15 @@ import { useShellDimensions } from "./use-viewport-policy";
 const SETTLED_MOMENTS: ReadonlySet<CompanionMoment> = new Set(["recovered", "handoff"]);
 /** Moments where she is waiting on the reader rather than working. */
 const RESTING_MOMENTS: ReadonlySet<CompanionMoment> = new Set(["setup", "farewell", "stuck"]);
+
+/** Moments her body already tells: sniffing, trotting off with it, sitting down to watch. */
+const SHOWN_NOT_SAID: ReadonlySet<CompanionMoment> = new Set([
+  "seeking",
+  "rerouting",
+  "dragging",
+  "recovered",
+  "handoff",
+]);
 
 function toneFor(moment: CompanionMoment): KannaLineTone {
   if (SETTLED_MOMENTS.has(moment)) return "settled";
@@ -73,14 +83,16 @@ export function CompanionHost({
   const [pick] = React.useState(() => Math.floor(Math.random() * 997));
   const { cols } = useShellDimensions();
   const mode = companionMode();
+  const roams = useSyncExternalStore(subscribeKannaRoams, kannaRoams);
   if (moment === null || companionMode() === "off") return null;
 
   const voice = voiceForMoment(moment);
-  const line = voice ? kannaLine(voice, pick) : null;
+  // Out on the screen she shows what is going on, so she does not also say it.
+  const line = voice && !(roams && SHOWN_NOT_SAID.has(moment)) ? kannaLine(voice, pick) : null;
   // The glyph tier draws her as the 🦊 in front of the line. With no line there
   // is nothing for it to stand in front of, so the lone glyph is the whole of
   // her — which is what that tier has always shown.
-  const picture = mayDraw && (mode === "graphics" || line === null);
+  const picture = !roams && mayDraw && (mode === "graphics" || line === null);
   if (!picture && line === null) return null;
 
   return (

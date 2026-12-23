@@ -303,7 +303,6 @@ export function postPlayProps(lane: WalkthroughLane): PostPlayShellProps {
     postPlayState: { kind: "mid-series" },
     recommendations: lane === "series" ? SERIES_RECS : ANIME_RECS,
     totalEpisodes: lane === "series" ? 12 : 28,
-    watchedEpisodes: lane === "series" ? 3 : 4,
     currentSeason: 1,
     titleType: "series",
     resumePositionSeconds: meta.startPositionSeconds,

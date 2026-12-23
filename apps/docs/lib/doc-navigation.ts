@@ -5,6 +5,7 @@
 
 export type DocNavGroup =
   | "setup"
+  | "systems"
   | "daily"
   | "offline"
   | "trust"
@@ -41,7 +42,7 @@ export const docNavEntries: readonly DocNavEntry[] = [
     surfaces: ["hub"],
   },
   {
-    title: "CLI Reference",
+    title: "CLI reference",
     href: "/docs/users/cli-reference",
     description: "Every flag and command.",
     group: "reference",
@@ -63,7 +64,7 @@ export const docNavEntries: readonly DocNavEntry[] = [
   },
   // Setup
   {
-    title: "Install and Update",
+    title: "Install and update",
     href: "/docs/users/install-and-update",
     description: "Every way to install, update, roll back and remove.",
     group: "setup",
@@ -77,6 +78,48 @@ export const docNavEntries: readonly DocNavEntry[] = [
     surfaces: ["hub"],
   },
   {
+    title: "Windows",
+    href: "/docs/users/windows",
+    description: "Windows Terminal and PowerShell. No Git Bash, no WSL.",
+    group: "systems",
+    surfaces: ["hub"],
+  },
+  {
+    title: "macOS",
+    href: "/docs/users/macos",
+    description: "Apple silicon and Intel, with Homebrew or one command.",
+    group: "systems",
+    surfaces: ["hub"],
+  },
+  {
+    title: "Linux",
+    href: "/docs/users/linux",
+    description: "Arch, Debian, Ubuntu, Fedora and Alpine.",
+    group: "systems",
+    surfaces: ["hub"],
+  },
+  {
+    title: "Android",
+    href: "/docs/users/android",
+    description: "In Termux, playing in VLC or mpv. Experimental.",
+    group: "systems",
+    surfaces: ["hub"],
+  },
+  {
+    title: "Install mpv",
+    href: "/docs/users/mpv-setup",
+    description: "Install the player and check that Kunai finds it.",
+    group: "setup",
+    surfaces: ["hub"],
+  },
+  {
+    title: "Kunai and ani-cli",
+    href: "/docs/users/kunai-and-ani-cli",
+    description: "What each does, and which to choose.",
+    group: "setup",
+    surfaces: ["hub"],
+  },
+  {
     title: "Customization",
     href: "/docs/users/customization",
     description: "Settings, sources, mpv options and themes.",
@@ -84,7 +127,7 @@ export const docNavEntries: readonly DocNavEntry[] = [
     surfaces: ["hub"],
   },
   {
-    title: "Supported And Unsupported",
+    title: "What works and what does not",
     href: "/docs/users/supported-and-unsupported",
     description: "What works today, and what Kunai will not do.",
     group: "setup",
@@ -92,49 +135,63 @@ export const docNavEntries: readonly DocNavEntry[] = [
   },
   // Daily
   {
-    title: "Share Links",
+    title: "Anime",
+    href: "/docs/users/anime",
+    description: "Sub or dub, openings, and new episodes.",
+    group: "daily",
+    surfaces: ["hub"],
+  },
+  {
+    title: "YouTube",
+    href: "/docs/users/youtube",
+    description: "Videos, Shorts, playlists and live streams.",
+    group: "daily",
+    surfaces: ["hub"],
+  },
+  {
+    title: "Share links",
     href: "/docs/users/share-links",
     description: "Send a title, an episode or an exact second.",
     group: "daily",
     surfaces: ["hub"],
   },
   {
-    title: "Feature Tour",
+    title: "Feature tour",
     href: "/docs/users/feature-tour",
     description: "Tables of every command and source.",
     group: "daily",
     surfaces: ["hub"],
   },
   {
-    title: "Commands and Shortcuts",
+    title: "Commands and shortcuts",
     href: "/docs/users/commands-and-shortcuts",
     description: "Keys and slash commands.",
     group: "daily",
     surfaces: ["hub"],
   },
   {
-    title: "Playback and Recovery",
+    title: "Playback and recovery",
     href: "/docs/users/playback-and-recovery",
     description: "What to do when a stream stops.",
     group: "daily",
     surfaces: ["hub"],
   },
   {
-    title: "Continue Watching",
+    title: "Continue watching",
     href: "/docs/users/continue-watching-and-new-episodes",
     description: "Resume, play the next episode, follow a series.",
     group: "daily",
     surfaces: ["hub"],
   },
   {
-    title: "Media Selection",
+    title: "Media selection",
     href: "/docs/users/media-selection",
     description: "Seasons, quality, audio and subtitles.",
     group: "daily",
     surfaces: ["hub"],
   },
   {
-    title: "Runtime Feedback",
+    title: "Runtime feedback",
     href: "/docs/users/runtime-feedback",
     description: "What the loading and status messages mean.",
     group: "daily",
@@ -156,7 +213,7 @@ export const docNavEntries: readonly DocNavEntry[] = [
   },
   // Offline
   {
-    title: "Downloads and Offline",
+    title: "Downloads and offline",
     href: "/docs/users/downloads-and-offline",
     description: "Save episodes and play them with no connection.",
     group: "offline",
@@ -164,14 +221,14 @@ export const docNavEntries: readonly DocNavEntry[] = [
   },
   // Trust
   {
-    title: "Reliability and Privacy",
+    title: "Reliability and privacy",
     href: "/docs/users/reliability-and-privacy",
     description: "What is stored, where, and how to delete it.",
     group: "trust",
     surfaces: ["hub"],
   },
   {
-    title: "Diagnostics and Reporting",
+    title: "Diagnostics and reporting",
     href: "/docs/users/diagnostics-and-reporting",
     description: "Save a report that is safe to share.",
     group: "trust",
@@ -179,7 +236,7 @@ export const docNavEntries: readonly DocNavEntry[] = [
   },
   // Developer
   {
-    title: "Debugging Workflow",
+    title: "Debugging workflow",
     href: "/docs/developer/debugging-workflow",
     description: "Find out why playback failed.",
     group: "develop",
@@ -193,14 +250,14 @@ export const docNavEntries: readonly DocNavEntry[] = [
     surfaces: ["hub"],
   },
   {
-    title: "Docs Maintenance",
+    title: "Docs maintenance",
     href: "/docs/developer/docs-maintenance",
     description: "Add a page and keep it in step with the app.",
     group: "develop",
     surfaces: ["hub"],
   },
   {
-    title: "Release Checklist",
+    title: "Release checklist",
     href: "/docs/developer/release-checklist",
     description: "The steps for a release.",
     group: "develop",
@@ -246,6 +303,7 @@ export function entriesForSurface(surface: DocNavSurface): readonly DocNavEntry[
 
 const HUB_GROUPS: readonly { readonly id: DocNavGroup; readonly title: string }[] = [
   { id: "setup", title: "Set up" },
+  { id: "systems", title: "Your system" },
   { id: "daily", title: "Watch" },
   { id: "offline", title: "Offline" },
   { id: "trust", title: "Privacy and reports" },
