@@ -8,7 +8,7 @@ export const movyManifest = defineProviderManifest({
   aliases: ["movy.sx"],
   description: "Films and series from several servers",
   domain: "movy.sx",
-  recommended: false,
+  recommended: true,
   mediaKinds: ["movie", "series"],
   capabilities: ["source-resolve", "subtitle-resolve", "quality-ranked", "multi-source"],
   runtimePorts: [

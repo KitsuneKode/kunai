@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-24T18:00:00Z"
+lastReviewed: "2026-12-24T19:00:00Z"
 ---
 
 # Feature Map
@@ -155,17 +155,17 @@ Download removal and retained-file feedback: [features/download-removal.md](./fe
 
 ## Diagnostics, privacy, distribution
 
-| Feature                               | Owned by                                                                                                            | Docs                                                                                                             |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `/diagnostics`, `/export-diagnostics` | `apps/cli/src/services/diagnostics/*`, `app-shell/diagnostics/*`                                                    | [diagnostics-guide.md](./diagnostics-guide.md)                                                                   |
-| `kunai doctor`                        | `apps/cli/src/services/update/run-doctor.ts`, `native-installer/doctor.ts`                                          | [debugging-map.md](./debugging-map.md)                                                                           |
-| Debug logging, tracing                | `apps/cli/src/logger.ts`, `infra/tracer/*`, `infra/diagnostics/*`                                                   | [diagnostics-guide.md](./diagnostics-guide.md)                                                                   |
-| Usage analytics (opt-in)              | `apps/cli/src/services/analytics/*`, `apps/cli/src/domain/analytics/*`, `apps/analytics-ingest`                     | [analytics-privacy-contract.md](./analytics-privacy-contract.md)                                                 |
-| Discord Rich Presence                 | `apps/cli/src/services/presence/*`                                                                                  | [presence-integrations.md](./presence-integrations.md)                                                           |
-| `kunai capabilities`, `-S --json`     | `apps/cli/src/services/agent/*` — machine-readable CLI/provider contract and headless search for scripts and agents | [providers.md](./providers.md#signed-provider-hotfix-manifest)                                                   |
-| `kunai completion <shell>`            | `apps/cli/src/services/completion/*`                                                                                | [repo-infrastructure.md](./repo-infrastructure.md)                                                               |
-| Update check                          | `apps/cli/src/services/update/*` (`version-display.ts` formats `--version`)                                         | [release-reliability-gate.md](./release-reliability-gate.md)                                                     |
-| Installers, binaries, npm packages    | `install.sh`, `install.ps1`, `apps/cli/scripts/build*.ts`, `scripts/publish-npm-release.ts`                         | [repo-infrastructure.md](./repo-infrastructure.md), [release-reliability-gate.md](./release-reliability-gate.md) |
+| Feature                               | Owned by                                                                                                                            | Docs                                                                                                             |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `/diagnostics`, `/export-diagnostics` | `apps/cli/src/services/diagnostics/*`, `app-shell/diagnostics/*`                                                                    | [diagnostics-guide.md](./diagnostics-guide.md)                                                                   |
+| `kunai doctor`                        | `apps/cli/src/services/update/run-doctor.ts`, `update/doctor/*` (short answer, live checks), `native-installer/doctor.ts` (`--all`) | [debugging-map.md](./debugging-map.md)                                                                           |
+| Debug logging, tracing                | `apps/cli/src/logger.ts`, `infra/tracer/*`, `infra/diagnostics/*`                                                                   | [diagnostics-guide.md](./diagnostics-guide.md)                                                                   |
+| Usage analytics (opt-in)              | `apps/cli/src/services/analytics/*`, `apps/cli/src/domain/analytics/*`, `apps/analytics-ingest`                                     | [analytics-privacy-contract.md](./analytics-privacy-contract.md)                                                 |
+| Discord Rich Presence                 | `apps/cli/src/services/presence/*`                                                                                                  | [presence-integrations.md](./presence-integrations.md)                                                           |
+| `kunai capabilities`, `-S --json`     | `apps/cli/src/services/agent/*` — machine-readable CLI/provider contract and headless search for scripts and agents                 | [providers.md](./providers.md#signed-provider-hotfix-manifest)                                                   |
+| `kunai completion <shell>`            | `apps/cli/src/services/completion/*`                                                                                                | [repo-infrastructure.md](./repo-infrastructure.md)                                                               |
+| Update check                          | `apps/cli/src/services/update/*` (`version-display.ts` formats `--version`)                                                         | [release-reliability-gate.md](./release-reliability-gate.md)                                                     |
+| Installers, binaries, npm packages    | `install.sh`, `install.ps1`, `apps/cli/scripts/build*.ts`, `scripts/publish-npm-release.ts`                                         | [repo-infrastructure.md](./repo-infrastructure.md), [release-reliability-gate.md](./release-reliability-gate.md) |
 
 ## Cross-cutting plumbing
 

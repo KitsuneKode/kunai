@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-23T13:43:01Z"
+lastReviewed: "2026-12-24T19:00:00Z"
 ---
 
 # Kunai Debugging Map
@@ -206,7 +206,7 @@ feature). Provider paths that negotiate HTTP/2 degrade against it; the winget
 plain curl (HTTP/2 or not) is often not enough for AniDB/Miruro. The native
 installer drops a portable curl-impersonate under
 `%LOCALAPPDATA%\kunai\deps\curl-impersonate` (x64, same archive CI pins) and
-puts that directory on the User PATH so `kunai doctor` reports `curl=ok
+puts that directory on the User PATH so `kunai doctor --all` reports `curl=ok
 (chrome…)` instead of `plain (no CF bypass)`.
 
 **curl-impersonate is not an HTTP/2 curl.** The two are separate binaries and

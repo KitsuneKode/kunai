@@ -129,7 +129,8 @@ you are on, and most of them can be clicked.
 ## When something goes wrong
 
 1. Open [Help](https://kunai.kitsunekode.in/help) and pick what you see.
-2. Run `kunai doctor` for install problems.
+2. Run `kunai doctor`. It checks the player, your connection and the sources, and
+   says what to fix.
 3. Run `/export-diagnostics` in Kunai, read the file, and attach it to a
    [report](https://github.com/KitsuneKode/kunai/issues/new/choose).
 

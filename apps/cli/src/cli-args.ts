@@ -146,8 +146,9 @@ MAINTENANCE
   kunai rollback --list        List the versions you can go back to
   kunai rollback --to <ver>    Go back to a specific version
   kunai rollback --dry-run     Show what a rollback would do
-  kunai doctor                 Check the install for problems, changing nothing
-  kunai doctor --json          Print the same report as JSON (add --strict to fail on warnings)
+  kunai doctor                 Check that Kunai can play, and say what to fix
+  kunai doctor --all           List every path, version and lock
+  kunai doctor --json          The same list as JSON (add --strict to fail on warnings)
   kunai capabilities --json    Machine-readable CLI/provider contract for agents & scripts
   kunai providers status       List the sources and which update is in use
   kunai providers update       Get the latest signed source fixes (--url, --dry-run, --force)

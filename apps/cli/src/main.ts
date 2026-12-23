@@ -576,15 +576,8 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
   // channel-aware maintenance. Handled before the shell boots so they can run
   // standalone (binary self-replace).
   if (argv[0] === "doctor") {
-    const { runDoctor } = await import("./services/update/run-doctor");
-    process.exit(
-      await runDoctor({
-        argv,
-        json: argv.includes("--json"),
-        strict: argv.includes("--strict"),
-        runningExecutable: { path: process.execPath, version: KUNAI_VERSION },
-      }),
-    );
+    const { runDoctorCommand } = await import("./services/update/run-doctor");
+    process.exit(await runDoctorCommand(argv, { path: process.execPath, version: KUNAI_VERSION }));
   }
   if (argv[0] === "capabilities") {
     const { runCapabilities } = await import("./services/agent/run-capabilities");

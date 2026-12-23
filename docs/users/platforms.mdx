@@ -78,15 +78,9 @@ A home connection is usually let through. This mostly happens on a VPN, or on a
 company or school network. A tool called curl-impersonate gets past it by
 connecting the way a browser does.
 
-Run `kunai doctor` to see where you stand:
-
-| `doctor` reports            | Meaning                                             |
-| --------------------------- | --------------------------------------------------- |
-| `curl=ok (chrome150)`       | An impersonating build is on `PATH`. Nothing to do  |
-| `curl=plain (no CF bypass)` | Plain `curl` only; anime search may come back empty |
-| `curl=missing`              | No `curl` at all; install one first                 |
-
-To move from `plain` to `ok`, install curl-impersonate:
+Run `kunai doctor`. The **Helpers** line says whether `curl` is missing or is
+the plain one, which some anime sources turn away. If it is, install
+curl-impersonate:
 
 ```bash
 # macOS
@@ -106,7 +100,7 @@ you do not configure which one.
 On Windows those wrappers are `.bat` files around `curl-impersonate.exe`, which
 is what the archive ships and what Kunai looks for. Extract the whole folder and
 add it to `PATH` rather than copying the `.exe` out on its own; the `.exe`
-alone is not a wrapper and `doctor` will keep reporting `plain`.
+alone is not a wrapper, and `doctor` will keep asking for curl-impersonate.
 
 This is optional. Without it Kunai still runs and still falls back to plain
 `curl`; you may just get empty anime searches on a restricted network.

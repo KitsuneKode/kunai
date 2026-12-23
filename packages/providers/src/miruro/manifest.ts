@@ -30,7 +30,7 @@ export const miruroManifest = defineProviderManifest({
   displayName: "Miruro",
   description: "Anime with subtitles or dubbed, from several servers",
   domain: "www.miruro.bz",
-  recommended: true,
+  recommended: false,
   mediaKinds: ["anime"],
   catalogIdentity: "anilist",
   capabilities: [

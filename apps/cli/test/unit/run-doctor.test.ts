@@ -444,7 +444,7 @@ describe("runDoctor", () => {
     }
   });
 
-  test("text mode prints human-readable report without writing", async () => {
+  test("--all prints the full install report", async () => {
     const { layout } = await makeLayout();
     const lines: string[] = [];
     const originalLog = console.log;
@@ -454,7 +454,10 @@ describe("runDoctor", () => {
     try {
       const code = await runDoctor({
         ...noProfileMpvHwdecRead,
-        json: false,
+        all: true,
+        checkLive: async () => {
+          throw new Error("the install report must not use the network");
+        },
         layout,
         now: () => FIXED_DATE,
         runningExecutable: { path: "/tmp/kunai", version: "0.3.0" },
@@ -468,6 +471,37 @@ describe("runDoctor", () => {
       expect(text).toContain("Kunai doctor");
       expect(text).toContain("/tmp/kunai");
       expect(text).not.toMatch(/^\s*\{/);
+    } finally {
+      console.log = originalLog;
+    }
+  });
+
+  test("a source that is down fails only a --strict run", async () => {
+    const { layout } = await makeLayout();
+    const originalLog = console.log;
+    const printed: string[] = [];
+    console.log = (text: string) => {
+      printed.push(text);
+    };
+    const run = (strict: boolean) =>
+      runDoctor({
+        ...noProfileMpvHwdecRead,
+        strict,
+        checkLive: async () => [
+          { area: "Film sources", state: "problem", detail: "No video from Movy", fix: "Pick one" },
+        ],
+        layout,
+        now: () => FIXED_DATE,
+        runningExecutable: { path: "/tmp/kunai", version: "0.3.0" },
+        pathValue: "",
+        platform: "linux",
+        fileExists: () => false,
+        probeCapabilities: async () => emptyCapabilities(),
+      });
+    try {
+      expect(await run(false)).toBe(0);
+      expect(await run(true)).toBe(1);
+      expect(printed[0]).toContain("No video from Movy");
     } finally {
       console.log = originalLog;
     }
