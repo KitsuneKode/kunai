@@ -1,11 +1,15 @@
 ---
 status: current
-lastReviewed: "2026-12-22"
+lastReviewed: "2026-12-24"
 ---
 
 # Provider: AnimeGG
 
 > Agent-facing (L3). Never linked from published docs. Users: see `docs/users/`.
+
+## Live check (2026-12-24)
+
+- **Status: not fixable in Kunai (slow origin).** `providers:sweep animegg` scored `0/12`, exhausting the 12 s budget on every title. Direct `curl -4 -m 25 "https://www.animegg.org/search/?q=Naruto"` reached Cloudflare in ~0.04 s and waited `24.184 s` for TTFB (HTTP 200, 50,086 B), confirming origin latency rather than a UA block, IPv6 issue, or adapter bug. Left untouched.
 
 ## Live verification (2026-12-22)
 
