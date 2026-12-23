@@ -10,6 +10,8 @@ import { useEffect, useRef, useState } from "react";
 import { InstallBox } from "./install-box";
 import { SendLink } from "./send-link";
 
+import "./opening-show.css";
+
 export { warmUp };
 
 export type OpeningShowProps = {

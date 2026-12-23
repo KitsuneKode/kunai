@@ -1456,3 +1456,63 @@
     display: none;
   }
 }
+/* The opening: a film over the whole window, and the few words after it. */
+
+.stage-opening-button,
+.stage-quiet {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.75rem;
+  color: var(--cream);
+  font-weight: var(--kunai-weight-semibold);
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, currentColor 45%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.3em;
+  transition: text-decoration-color 200ms ease;
+}
+.stage-take {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+/* It can sit in front of the moon, so it brings its own night. */
+.stage-opening-button {
+  gap: 0.65rem;
+  padding: 0.3rem 1.1rem 0.3rem 0.3rem;
+  border-radius: var(--kunai-radius-pill);
+  background: #090a2ae6;
+}
+.stage-opening-button img {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  transition: transform 260ms var(--ease-out);
+}
+.stage-opening-button:active img {
+  transform: scale(0.94);
+}
+@media (hover: hover) {
+  :is(.stage-opening-button, .stage-quiet):hover {
+    text-decoration-color: currentColor;
+  }
+}
+
+/* A phone has no terminal, so the first screen offers to carry the page to one. */
+.stage-send {
+  display: none;
+}
+@media (hover: none) and (pointer: coarse) {
+  .stage-send {
+    display: block;
+    width: 100%;
+  }
+  /* One thing to press first, and on a phone it is not the command. */
+  .stage-lead .stage-install .stage-button {
+    background: var(--color-fd-accent);
+    color: var(--cream);
+  }
+}

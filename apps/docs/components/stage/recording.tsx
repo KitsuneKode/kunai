@@ -8,11 +8,31 @@ import { useInView } from "./use-in-view";
 type Connection = { readonly saveData?: boolean };
 
 /**
- * How long after the page has loaded the clip first moves. The entrance is over
- * by then, and the browser has drawn the first screen: started earlier, the page
- * can freeze for most of a second while the video waits for the graphics process.
+ * Starting a video can freeze the page while the browser wakes its decoder, so
+ * it waits for a sign that someone is there. A still hand gets it too, later.
  */
-const FIRST_PLAY_MS = 1500;
+const SIGNS = ["pointermove", "pointerdown", "wheel", "touchstart", "keydown", "scroll"] as const;
+const UNPROMPTED_MS = 7000;
+/** Clear of the click or scroll that started it. */
+const AFTER_SIGN_MS = 250;
+
+/** Calls back once: soon after the first sign of a person, or after a quiet while. */
+function whenSomeoneIsHere(ready: () => void): () => void {
+  let timer = window.setTimeout(ready, UNPROMPTED_MS);
+  const stop = () => {
+    for (const sign of SIGNS) removeEventListener(sign, seen);
+  };
+  const seen = () => {
+    stop();
+    clearTimeout(timer);
+    timer = window.setTimeout(ready, AFTER_SIGN_MS);
+  };
+  for (const sign of SIGNS) addEventListener(sign, seen, { passive: true });
+  return () => {
+    stop();
+    clearTimeout(timer);
+  };
+}
 
 /** Someone who asked for less motion, or to save data, starts it themselves. */
 function wantsQuiet(): boolean {
@@ -25,8 +45,8 @@ function wantsQuiet(): boolean {
  * The real app, recorded: the first thing anyone sees.
  *
  * The poster is a plain picture, so it paints with the page and needs no script.
- * The video is fetched after the page has loaded, plays while it is on screen,
- * and stops when it is not. Replace the clip with `bun run recording`.
+ * The video is fetched once someone is there, plays while it is on screen, and
+ * stops when it is not. Replace the clip with `bun run recording`.
  */
 export function Recording() {
   const [frame, inView] = useInView<HTMLDivElement>({ threshold: 0.25 });
@@ -43,17 +63,9 @@ export function Recording() {
       return;
     }
     if (stopped || wantsQuiet()) return;
-    let timer = 0;
-    const play = () => {
-      const wait = element.currentTime > 0 ? 0 : FIRST_PLAY_MS;
-      timer = window.setTimeout(() => void element.play().catch(() => {}), wait);
-    };
-    if (document.readyState === "complete") play();
-    else addEventListener("load", play, { once: true });
-    return () => {
-      clearTimeout(timer);
-      removeEventListener("load", play);
-    };
+    const play = () => void element.play().catch(() => {});
+    if (element.currentTime === 0) return whenSomeoneIsHere(play);
+    play();
   }, [inView, stopped]);
 
   const toggle = () => {
