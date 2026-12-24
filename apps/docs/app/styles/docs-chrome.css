@@ -54,6 +54,11 @@
   font-weight: var(--kunai-weight-semibold);
 }
 
+/* Room for Kanna on the footer's edge, so she never sits on the last card. */
+#nd-docs-layout #nd-page {
+  padding-bottom: 5.5rem;
+}
+
 /* The title of a guide, on the color of its part of the docs. */
 .guide-head {
   --focus: var(--ink);

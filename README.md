@@ -24,9 +24,10 @@ curl -fsSL https://kunai.kitsunekode.in/install.sh | bash
 irm https://kunai.kitsunekode.in/install.ps1 | iex
 ```
 
-Open a new terminal and run `kunai`. Or choose one of these commands.
+Then open a new terminal.
 
 ```sh
+kunai                   # Open Kunai and pick a title
 kunai -S "Dune"         # Search for a film
 kunai -a -S "Frieren"   # Search for anime
 kunai --continue        # Pick up where you stopped
