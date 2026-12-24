@@ -6,6 +6,8 @@ export type PlayerMove =
   | { readonly kind: "go"; readonly to: number }
   /** Percent, down when negative. */
   | { readonly kind: "volume"; readonly by: number }
+  /** Exactly this loud, or only asks when left out. Leaves mute alone. */
+  | { readonly kind: "level"; readonly volume?: number }
   /** One step faster or slower, or 0 for normal speed. */
   | { readonly kind: "speed"; readonly step: 1 | 0 | -1 };
 

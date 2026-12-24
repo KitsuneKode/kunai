@@ -129,8 +129,8 @@ function PlaybackShellInput({
     }
     if (counting && modifiers.return) return input.handlers.onNext?.();
     if (modifiers.escape && (input.cancellable || counting) && onCancel) return onCancel();
-    // Unbound here otherwise, and the service no-ops when nothing is undoable.
-    if (isUndoKey(key, modifiers) && onUndo) {
+    // Only with Ctrl: a bare z is the sleep timer here.
+    if (modifiers.ctrl && isUndoKey(key, modifiers) && onUndo) {
       onUndo();
       return;
     }

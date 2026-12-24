@@ -251,6 +251,15 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
     docs: { tier: "surface", order: 380 },
   },
   {
+    id: "player-sleep",
+    chord: { input: "z" },
+    label: "Stop by itself after a while",
+    hintLabel: "sleep timer",
+    scope: "player",
+    group: "In the player",
+    docs: { tier: "surface", order: 382 },
+  },
+  {
     id: "player-up-next",
     chord: { input: "w" },
     label: "See what waits in Up Next",

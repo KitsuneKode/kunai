@@ -44,7 +44,7 @@ test("a title with no poster leaves the field unset rather than empty-stringing 
 // `ShellOption` carried neither flag, and `.map()` produces a non-fresh type so
 // TypeScript never flagged the extra properties -- both were dropped silently
 // between the menu and the renderer. Rows that discard data looked exactly like
-// rows that play something, and unavailable rows looked available until picked.
+// rows that play something.
 test("cache purges are marked destructive so the renderer can warn on them", () => {
   const model = buildTitleControlMenuModel(baseCtx);
   const options = titleControlMenuOptions(model, new Set(["providers-data", "this-title"]));
@@ -53,15 +53,29 @@ test("cache purges are marked destructive so the renderer can warn on them", () 
     .filter((option) => option.destructive)
     .map((option) => String(option.value))
     .sort();
-  expect(destructive).toEqual([
-    "purge-episode-cache",
-    "purge-title-cache",
-    "reset-provider-health",
-  ]);
+  expect(destructive).toEqual(["purge-episode-cache", "purge-title-cache"]);
   for (const option of options.filter((candidate) => candidate.destructive)) {
     expect(option.id).toBe(String(option.value));
   }
 
   // And a row that merely plays something must not inherit the tone.
   expect(options.find((option) => option.value === "pick-episode")?.destructive).toBeUndefined();
+});
+
+test("the menu is named after the title and offers only what can be done now", () => {
+  const film = buildTitleControlMenuModel({
+    ...baseCtx,
+    surface: "playing",
+    titleName: "Oppenheimer",
+    titleType: "movie",
+    isPlaying: true,
+    hasNextEpisode: false,
+    providerName: "Movy",
+  });
+  expect(film.title).toBe("Oppenheimer");
+  expect(film.subtitle).toBe("Source: Movy");
+  const values = titleControlMenuOptions(film, new Set()).map((option) => option.value);
+  expect(values).toContain("stop");
+  expect(values).not.toContain("next");
+  expect(values).not.toContain("pick-episode");
 });

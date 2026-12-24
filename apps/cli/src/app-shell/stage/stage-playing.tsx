@@ -5,6 +5,7 @@
 
 import { spokenEpisode } from "@/domain/media/spoken-episode";
 import { MANAGED_MPV_CAPABILITIES } from "@/domain/playback/player-capabilities";
+import type { AppCommandId } from "@/domain/session/command-list";
 import { Box, Text, type DOMElement } from "ink";
 import React from "react";
 
@@ -16,7 +17,7 @@ import { VOLUME_STEP } from "../remote-keys";
 import { useShellCommandModeOpen } from "../shell-command-mode";
 import { measureColumns, truncateLine } from "../shell-text";
 import { palette } from "../shell-theme";
-import type { LoadingShellState } from "../types";
+import type { LoadingShellState, ShellAction } from "../types";
 import {
   plainLanguages,
   plainQuality,
@@ -103,6 +104,13 @@ export function StagePlaying({
     },
     { active: remote !== undefined && !covered },
   );
+  /** What a click on a line does: the same as its command, when that can run now. */
+  const opens = (id: AppCommandId & ShellAction) =>
+    !covered &&
+    state.onCommandAction &&
+    state.commands?.some((command) => command.id === id && command.enabled)
+      ? () => state.onCommandAction?.(id)
+      : undefined;
   const roomy = rows >= 22;
   // The title and its line are above the picture, the timeline is below it.
   const { textWidth: beside, ...picture } = stageArtBeside(art, width, rows - (roomy ? 9 : 7));
@@ -196,21 +204,44 @@ export function StagePlaying({
               label="Up Next"
               value={state.queueLabel}
               width={textWidth}
-              onPress={covered ? undefined : () => state.onCommandAction?.("up-next")}
+              onPress={opens("up-next")}
             />
-            <StageFact label="Audio" value={plainLanguages(state.audioTrack)} width={textWidth} />
-            <StageFact label="Subtitles" value={state.subtitleTrack} width={textWidth} />
-            <StageFact label="Quality" value={plainQuality(state.qualityLabel)} width={textWidth} />
+            <StageFact
+              label="Audio"
+              value={plainLanguages(state.audioTrack)}
+              width={textWidth}
+              onPress={opens("audio")}
+            />
+            <StageFact
+              label="Subtitles"
+              value={state.subtitleTrack}
+              width={textWidth}
+              onPress={opens("subtitle")}
+            />
+            <StageFact
+              label="Quality"
+              value={plainQuality(state.qualityLabel)}
+              width={textWidth}
+              onPress={opens("quality")}
+            />
             <StageFact
               label="Source"
               value={plainSource(state.playbackSourceLine ?? state.providerName)}
               width={textWidth}
+              onPress={opens("source")}
             />
             <StageFact label="Channel" value={state.videoMeta?.channelTitle} width={textWidth} />
             <StageFact
               label="Speed"
               value={remote && remote.speed !== 1 ? `${remote.speed}×` : null}
               width={textWidth}
+              onPress={covered ? undefined : () => remote?.move({ kind: "speed", step: 0 })}
+            />
+            <StageFact
+              label="Sleep"
+              value={state.sleepLabel}
+              width={textWidth}
+              onPress={opens("sleep")}
             />
             <StageFact
               label="Autoplay"
@@ -218,11 +249,13 @@ export function StagePlaying({
                 state.stopAfterCurrent ? "Stops after this" : state.autoplayPaused ? "Off" : null
               }
               width={textWidth}
+              onPress={opens(state.stopAfterCurrent ? "stop-after-current" : "toggle-autoplay")}
             />
             <StageFact
               label="Skipping"
               value={state.autoskipPaused ? "Off" : null}
               width={textWidth}
+              onPress={opens("toggle-autoskip")}
             />
             {diagnostics.map((fact) => (
               <StageFact key={fact.label} {...fact} width={textWidth} />

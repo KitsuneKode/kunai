@@ -27,14 +27,6 @@ const GROUP_LABELS: Record<TitleControlMenuGroupId, string> = {
 
 const GROUP_ORDER: readonly TitleControlMenuGroupId[] = ["primary", "providers-data", "this-title"];
 
-function buildSubtitle(ctx: TitleControlContext): string {
-  const parts: string[] = [];
-  if (ctx.titleName) parts.push(ctx.titleName);
-  if (ctx.providerName) parts.push(ctx.providerName);
-  if (ctx.isAnime) parts.push("anime");
-  return parts.length > 0 ? parts.join(", ") : "Choose an action for this title";
-}
-
 /** Progressive-disclosure menu model driven by the action selector. */
 export function buildTitleControlMenuModel(ctx: TitleControlContext): TitleControlMenuModel {
   const actions = buildTitleControlActions(ctx);
@@ -42,12 +34,13 @@ export function buildTitleControlMenuModel(ctx: TitleControlContext): TitleContr
     id,
     label: GROUP_LABELS[id],
     disclosed: id === "primary",
-    actions: actions.filter((action) => action.group === id),
+    // What can't be done now is left out: a menu is for choosing.
+    actions: actions.filter((action) => action.group === id && action.enabled),
   })).filter((group) => group.actions.length > 0);
 
   return {
-    title: "Where to start?",
-    subtitle: buildSubtitle(ctx),
+    title: ctx.titleName || "This title",
+    subtitle: ctx.providerName ? `Source: ${ctx.providerName}` : "",
     groups,
     ...(ctx.posterUrl ? { posterUrl: ctx.posterUrl } : {}),
   };
@@ -83,13 +76,11 @@ export function titleControlMenuOptions(
   for (const group of model.groups) {
     const showActions = group.disclosed || expanded.has(group.id);
     if (!showActions) {
-      const enabledCount = group.actions.filter((action) => action.enabled).length;
-      if (enabledCount === 0) continue;
       options.push({
         value:
           group.id === "providers-data" ? "__expand-providers-data__" : "__expand-this-title__",
         label: `▸ ${group.label}`,
-        detail: `${enabledCount} more`,
+        detail: `${group.actions.length} more`,
       });
       continue;
     }
@@ -106,12 +97,8 @@ export function titleControlMenuOptions(
       options.push({
         value: action.id,
         id: action.id,
-        // A leading glyph makes the row scannable before it is read. Disabled
-        // rows lose theirs: an unavailable action should not carry the same
-        // visual weight as one you can actually pick.
-        label: action.enabled && action.icon ? `${action.icon} ${action.label}` : action.label,
-        detail: action.enabled ? action.detail : (action.reason ?? "Unavailable"),
-        disabled: !action.enabled,
+        label: action.label,
+        detail: action.detail,
         shortcut: action.shortcut,
         ...(action.destructive ? { destructive: true } : {}),
       });

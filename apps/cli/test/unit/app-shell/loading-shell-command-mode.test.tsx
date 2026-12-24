@@ -19,7 +19,7 @@ function mountPlayback(operation: "playing" | "resolving" = "playing") {
         operation,
         cancellable: operation === "resolving",
         commands: fallbackCommandState(COMMAND_CONTEXTS.activePlayback),
-        onCommandAction: () => undefined,
+        onCommandAction: (action) => calls.push(`command ${action}`),
       }}
       onStop={record("stop")}
       onNext={record("next")}
@@ -27,6 +27,7 @@ function mountPlayback(operation: "playing" | "resolving" = "playing") {
       onToggleAutoplay={record("autoplay")}
       onToggleAutoskip={record("autoskip")}
       onCancel={record("cancel")}
+      onUndo={record("undo")}
     />,
     { columns: 100, rows: 40 },
   );
@@ -68,6 +69,13 @@ describe("playback command palette", () => {
     const { calls, type, handle } = mountPlayback();
     type("q");
     expect(calls).toEqual(["stop"]);
+    handle.unmount();
+  });
+
+  test("z sets the sleep timer, and only Ctrl+Z undoes", () => {
+    const { calls, type, handle } = mountPlayback();
+    type("z\u001a");
+    expect(calls).toEqual(["command sleep", "undo"]);
     handle.unmount();
   });
 

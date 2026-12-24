@@ -27,6 +27,11 @@ export async function moveMpv(
       if (!(await say(["add", "volume", move.by]))) return null;
       return { volume: await read("volume") };
     }
+    case "level":
+      if (move.volume !== undefined && !(await say(["set_property", "volume", move.volume]))) {
+        return null;
+      }
+      return { volume: await read("volume") };
     case "speed": {
       const speed = nextSpeed((await read("speed")) ?? 1, move.step);
       return (await say(["set_property", "speed", speed])) ? { speed } : null;

@@ -35,6 +35,11 @@ export function createVlcRemote(vlc: {
         await vlc.command(`command=volume&val=${Math.round((volume / 100) * FULL)}`);
         return { volume };
       }
+      case "level": {
+        if (move.volume === undefined) return { volume: Math.round((status.volume / FULL) * 100) };
+        await vlc.command(`command=volume&val=${Math.round((move.volume / 100) * FULL)}`);
+        return { volume: move.volume };
+      }
       case "speed": {
         const speed = nextSpeed(status.rate, move.step);
         await vlc.command(`command=rate&val=${speed}`);

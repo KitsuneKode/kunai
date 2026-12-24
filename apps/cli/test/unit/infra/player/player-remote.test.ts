@@ -107,6 +107,13 @@ describe.each([
     expect(await player.move({ kind: "volume", by: 5 })).toEqual({ volume: 130 });
   });
 
+  test("a level is asked for, set exactly, and asked for again", async () => {
+    const player = open();
+    expect(await player.move({ kind: "level" })).toEqual({ volume: 70 });
+    await player.move({ kind: "level", volume: 0 });
+    expect(await player.move({ kind: "level" })).toEqual({ volume: 0 });
+  });
+
   test("speed goes in steps and back to normal", async () => {
     const player = open();
     expect(await player.move({ kind: "speed", step: 1 })).toEqual({ speed: 1.25 });
@@ -127,6 +134,7 @@ test("a player that is gone takes no move", async () => {
     }),
   };
   expect(await moveMpv(refuses, { kind: "volume", by: 5 })).toBeNull();
+  expect(await moveMpv(refuses, { kind: "level", volume: 5 })).toBeNull();
 });
 
 test("a jump stays inside the video, short of its end", () => {

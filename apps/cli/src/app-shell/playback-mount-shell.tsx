@@ -31,8 +31,9 @@ import { buildRuntimeHealthSnapshot } from "@/services/diagnostics/runtime-healt
 import { createContainerMediaActionRouter } from "@/services/media-actions/create-container-media-action-router";
 import { isEpisodeDownloaded } from "@/services/offline/offline-episode-index";
 import { collectLocalTitleEntries } from "@/services/palette/collect-local-titles";
+import { sleepWords } from "@/services/playback/sleep-timer";
 import type { ProviderId } from "@kunai/types";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
 import { COMMAND_CONTEXTS, resolveCommandContext } from "./commands";
 import { companionMode } from "./companion-policy";
@@ -347,7 +348,14 @@ export function PlaybackRootContent(input: PlaybackRootContentInput) {
     }),
     [activePlaybackStatsSnapshot, input, state.playbackNote],
   );
-  const loadingState = useMemo(() => buildPlaybackRootLoadingShellState(statsInput), [statsInput]);
+  const { sleepTimer } = input.container;
+  const sleepLabel = sleepWords(
+    useSyncExternalStore(sleepTimer.subscribe, sleepTimer.getState, sleepTimer.getState),
+  );
+  const loadingState = useMemo(
+    () => ({ ...buildPlaybackRootLoadingShellState(statsInput), sleepLabel }),
+    [statsInput, sleepLabel],
+  );
 
   const answerCountdown = (answer: "start" | "stop") => {
     const notice = state.autoNext;

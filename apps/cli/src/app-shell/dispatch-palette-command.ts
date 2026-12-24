@@ -100,6 +100,7 @@ export const PALETTE_WORKFLOW_ACTIONS: ReadonlySet<ShellAction> = new Set([
   "mark-up-to-episode",
   "playlist-add",
   "queue-season",
+  "sleep",
   "mark-anime",
   "mark-series",
 ]);

@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 import { continueLastQueue } from "@/domain/queue/restore-queue-session";
 import { ActivePlaybackCheckpoint } from "@/services/continuation/active-playback-checkpoint";
+import { createSessionSleepTimer } from "@/services/playback/session-sleep-timer";
 import { limitHlsMasterQuality } from "@kunai/providers";
 import { getKunaiPaths, type DownloadJobRecord } from "@kunai/storage";
 
@@ -144,6 +145,7 @@ export function bootstrapServices(input: {
     options?.playerMode ?? resolveMachinePlayerMode(options?.playerChoice ?? "auto");
   const playerControl = new PlayerControlServiceImpl({ logger, diagnostics: diagnosticsService });
   const workControl = new WorkControlServiceImpl({ logger, diagnostics: diagnosticsService });
+  const sleepTimer = createSessionSleepTimer({ stateManager, playerControl, workControl });
   const playerPresentation: PlayerPresentationPort = {
     isInteractiveShellMounted,
   };
@@ -535,6 +537,7 @@ export function bootstrapServices(input: {
     player,
     playerControl,
     workControl,
+    sleepTimer,
     storage,
     historyRepository,
     playbackEventRepository,

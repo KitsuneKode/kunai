@@ -5,7 +5,6 @@
   "apps/cli/src/app/playback/playback-stream-acquire.ts": 849,
   "apps/cli/src/app/playback/run-post-playback-menu.ts": 991,
   "apps/cli/src/app/search/SearchPhase.ts": 1076,
-  "apps/cli/src/domain/session/command-registry.ts": 1428,
   "apps/cli/src/domain/session/SessionState.ts": 952,
   "apps/cli/src/infra/player/PersistentMpvSession.ts": 1981,
   "apps/cli/src/infra/player/PlayerControlServiceImpl.ts": 803,

@@ -135,7 +135,7 @@ function syncProvidersFromRoster(): ProviderMetadata[] {
 }
 
 function syncCommands(): CommandMetadata[] {
-  const cmdRegistryPath = path.join(ROOT_DIR, "apps/cli/src/domain/session/command-registry.ts");
+  const cmdRegistryPath = path.join(ROOT_DIR, "apps/cli/src/domain/session/command-list.ts");
   if (!fs.existsSync(cmdRegistryPath)) {
     throw new Error(`Command registry not found: ${cmdRegistryPath}`);
   }
@@ -143,7 +143,7 @@ function syncCommands(): CommandMetadata[] {
   const content = fs.readFileSync(cmdRegistryPath, "utf-8");
   const startIndex = content.indexOf("export const COMMANDS: readonly AppCommand[] = [");
   if (startIndex === -1) {
-    throw new Error("COMMANDS array not found in command-registry.ts");
+    throw new Error("COMMANDS array not found in command-list.ts");
   }
 
   const block = content.slice(startIndex);

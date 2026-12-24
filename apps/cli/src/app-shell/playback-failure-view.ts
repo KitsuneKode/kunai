@@ -53,6 +53,7 @@ type Words = Omit<FailureView, "actions"> & {
   readonly local?: boolean;
 };
 
+const NOTHING = { retry: false, source: false, tracks: false } as const;
 const INSTALL_THEN_RETRY = "Install it, then try again.";
 
 function words(input: FailureViewInput): Words {
@@ -140,6 +141,11 @@ function missing(name: string, line: string, command: string | null | undefined)
     ...(command ? { command } : null),
     local: true,
   };
+}
+
+/** The same words in one line, for the screens you go back to. */
+export function failureHeadline(problem: PlaybackProblem): string {
+  return sanitizeTerminalText(words({ problem, can: NOTHING }).headline);
 }
 
 export function buildFailureView(input: FailureViewInput): FailureView {

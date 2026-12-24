@@ -54,52 +54,10 @@ export type TitleControlAction = {
   readonly reason?: string;
   readonly group: TitleControlActionGroup;
   readonly shellAction?: ShellAction;
-  /** Leading glyph, so a row is identifiable before it is read. */
-  readonly icon?: string;
   /** Compact-dialog accelerator shown on the row. */
   readonly shortcut?: string;
   /** Discards data or resets state. Rendered so it cannot be picked by accident. */
   readonly destructive?: boolean;
-};
-
-/**
- * Glyphs live in one map rather than baked into each label, so the icon
- * vocabulary stays consistent and a label can be rewritten by `labelFor`
- * without losing its mark.
- */
-const ACTION_ICONS: Partial<Record<TitleControlActionId, string>> = {
-  play: "▶",
-  resume: "▶",
-  restart: "↻",
-  replay: "↻",
-  next: "⏭",
-  previous: "⏮",
-  "next-season": "⏩",
-  "pick-episode": "☰",
-  cancel: "✕",
-  stop: "■",
-  source: "≡",
-  quality: "◆",
-  "lazy-resolve-source": "⣷",
-  "switch-provider": "⇄",
-  "recompute-sources": "↺",
-  fallback: "⤳",
-  recover: "✚",
-  "purge-episode-cache": "⌫",
-  "purge-title-cache": "⌫",
-  "clear-cache": "⌫",
-  "reset-provider-health": "⟲",
-  "forget-title-provider-preference": "⌫",
-  download: "↓",
-  "mark-watched": "✓",
-  "mark-unwatched": "○",
-  "mark-season-watched": "✓",
-  share: "↗",
-  bookmark: "★",
-  watchlist: "★",
-  search: "⌕",
-  diagnostics: "⚙",
-  setup: "⚙",
 };
 
 /**
@@ -621,7 +579,6 @@ function buildAction(spec: ActionSpec, ctx: TitleControlContext): TitleControlAc
     shellAction: spec.shellAction,
     enabled: state.enabled,
     reason: state.reason,
-    ...(ACTION_ICONS[spec.id] ? { icon: ACTION_ICONS[spec.id] } : {}),
     ...(DESTRUCTIVE_ACTIONS.has(spec.id) ? { destructive: true } : {}),
   };
 }

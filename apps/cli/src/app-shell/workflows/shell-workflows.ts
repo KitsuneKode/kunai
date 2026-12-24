@@ -287,13 +287,13 @@ const actionHandlers: Record<string, ActionHandler | undefined> = {
   playlist: (c) => openListScreen(c, { type: "queue", view: "playlists" }),
   "playlist-add": (c) => handlePlaylistAdd(c),
   "queue-season": (c) => handleQueueSeason(c),
+  sleep: async (c) => (await import("./sleep-workflow")).chooseSleepTimer(c),
   stats: (c) => handleStats(c),
   sync: (c) => handleSync(c),
   "sync-connect-anilist": (c) => handleSyncConnectAniList(c),
   "sync-connect-tmdb": (c) => handleSyncConnectTmdb(c),
   "sync-disconnect": (c) => handleSyncDisconnect(c),
-  // The overlay router gates on PALETTE_WORKFLOW_ACTIONS before dispatching —
-  // without a map entry here /theme listed in rootOverlay and dropped on Enter.
+  // Without an entry here, /theme is listed in rootOverlay and does nothing on Enter.
   theme: async (c) => {
     const { openThemePicker } = await import("./picker-workflows");
     await openThemePicker(c);

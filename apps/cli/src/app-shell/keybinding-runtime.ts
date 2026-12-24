@@ -85,6 +85,8 @@ export function resolvePlaybackBindingEffect(
     case "title-control-menu":
     case "loading-title-control-menu":
       return handlers.onCommandAction ? { kind: "shell-action", action: "menu" } : null;
+    case "player-sleep":
+      return handlers.onCommandAction ? { kind: "shell-action", action: "sleep" } : null;
     case "player-up-next":
       return handlers.onCommandAction ? { kind: "shell-action", action: "up-next" } : null;
     case "player-diagnostics":
