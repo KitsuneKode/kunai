@@ -149,13 +149,15 @@ async function serveIpc(
           buffer = buffer.slice(nl + 1);
           nl = buffer.indexOf("\n");
           if (!line) continue;
-          let parsed: { command?: unknown[]; request_id?: number };
+          let parsed: { command?: unknown; request_id?: number };
           try {
-            parsed = JSON.parse(line) as { command?: unknown[]; request_id?: number };
+            parsed = JSON.parse(line) as { command?: unknown; request_id?: number };
           } catch {
             continue;
           }
-          const command = Array.isArray(parsed.command) ? parsed.command : [];
+          // mpv takes a command as a list, or as an object that names its arguments.
+          const sent = parsed.command as unknown[] | { name?: unknown; url?: unknown } | undefined;
+          const command = Array.isArray(sent) ? sent : [sent?.name, sent?.url];
           const name = typeof command[0] === "string" ? command[0] : "";
           appendEvidence({
             type: "ipc-command",
