@@ -5,6 +5,7 @@ import { continueLastQueue } from "@/domain/queue/restore-queue-session";
 import { ActivePlaybackCheckpoint } from "@/services/continuation/active-playback-checkpoint";
 import { createSessionSleepTimer } from "@/services/playback/session-sleep-timer";
 import { limitHlsMasterQuality } from "@kunai/providers";
+import { findYoutubeMediaAddresses } from "@kunai/providers/youtube";
 import { getKunaiPaths, type DownloadJobRecord } from "@kunai/storage";
 
 import { setCompanionPreferenceSource } from "../app-shell/companion-policy";
@@ -165,7 +166,11 @@ export function bootstrapServices(input: {
     playerMode.kind === "android-handoff"
       ? new HandoffPlayerService({ target: playerMode.target })
       : playerMode.kind === "managed-vlc"
-        ? new VlcPlayerService({ playerControl, mpv: createMpvPlayer })
+        ? new VlcPlayerService({
+            playerControl,
+            findYoutubeMedia: findYoutubeMediaAddresses,
+            mpv: createMpvPlayer,
+          })
         : createMpvPlayer();
   const presence = new PresenceServiceImpl({ config, diagnostics: diagnosticsService });
 

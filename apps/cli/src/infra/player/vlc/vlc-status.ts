@@ -16,6 +16,8 @@ export type VlcStatus = {
   readonly video?: { readonly codec?: string };
   /** Pictures that reached the video output — VLC's proof a frame decoded. */
   readonly displayedPictures: number;
+  /** Bytes read from the stream so far. */
+  readonly readBytes: number;
   /** Playback speed, 1 when VLC does not say. */
   readonly rate: number;
   /** 256 is full volume. */
@@ -41,6 +43,9 @@ export function parseVlcStatus<T>(json: T): VlcStatus | null {
   const positionSeconds = length > 0 && position > 0 ? position * length : time;
   const stats = isJsonObject(json.stats) ? json.stats : null;
   const displayed = stats && isJsonNumber(stats.displayedpictures) ? stats.displayedpictures : 0;
+
+  const readBytes =
+    stats && isJsonNumber(stats.demuxreadbytes) ? Math.max(0, stats.demuxreadbytes) : 0;
 
   const rate = isJsonNumber(json.rate) && json.rate > 0 ? json.rate : 1;
 
@@ -78,6 +83,7 @@ export function parseVlcStatus<T>(json: T): VlcStatus | null {
     positionSeconds,
     durationSeconds: length,
     displayedPictures: displayed,
+    readBytes,
     rate,
     volume,
     subtitleTrackIds,
