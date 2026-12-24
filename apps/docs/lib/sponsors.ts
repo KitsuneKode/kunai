@@ -37,28 +37,25 @@ export const sponsors: readonly Sponsor[] = [];
 export type Spot = {
   readonly id: SpotId;
   readonly title: string;
-  /** How it is paid, as GitHub bills it. */
+  /** What it costs. The tiers on GitHub Sponsors must say the same. */
   readonly paid: string;
   readonly gives: string;
   readonly after: string;
 };
 
-/**
- * What each way of giving gets. Amounts live on GitHub, so a price is never
- * written in two places.
- */
+/** What each way of giving costs and gets. */
 export const spots: readonly Spot[] = [
   {
     id: "wall",
     title: "A place on the wall",
-    paid: "Give once, any amount",
+    paid: "Any amount, once",
     gives: "Your picture and name on this page and in the README, next to everyone else's.",
     after: "It stays for good. Nothing to renew.",
   },
   {
     id: "week",
     title: "A week on the home page",
-    paid: "Pay once for seven days",
+    paid: "$25 for seven days",
     gives:
       "Your logo on the home page and on this page, Monday to Sunday. There is one weekly sponsor at a time, next to the monthly ones.",
     after: "When the week ends the logo comes down and your name stays on the wall.",
@@ -66,14 +63,14 @@ export const spots: readonly Spot[] = [
   {
     id: "readme",
     title: "Your logo in the README",
-    paid: "Pay monthly",
+    paid: "$25 a month",
     gives: "Your logo in Kunai's README on GitHub and on this page.",
     after: "Stop on GitHub whenever you like. Your name stays on the wall.",
   },
   {
     id: "home",
     title: "Your logo on the home page",
-    paid: "Pay monthly",
+    paid: "$75 a month",
     gives: "Your logo on the home page, in the README and on this page, ahead of the others.",
     after: "Stop on GitHub whenever you like. Your name stays on the wall.",
   },

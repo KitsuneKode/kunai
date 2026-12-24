@@ -20,7 +20,7 @@ export const metadata: Metadata = buildPageMetadata({
   title: "Sponsor Kunai | Give once, or by the week or month",
   absoluteTitle: true,
   description:
-    "Support Kunai through GitHub Sponsors. Give once and stay on the supporters wall, or show your logo on the home page or in the README for a week or a month.",
+    "Support Kunai through GitHub Sponsors. Give once and stay on the supporters wall, or show your logo on the home page or in the README from $25.",
   socialDescription: "Help fix broken streams and test playback on Linux, macOS and Windows.",
   path: SUPPORT_PATH,
   socialImage: "segment",
@@ -154,8 +154,8 @@ export default function SupportPage() {
             <li>
               <h3>For a logo</h3>
               <p>
-                Ask first, so the spot and the amount are agreed before you pay. Then send your
-                name, a link, and an SVG or PNG that reads on both white and black.
+                Ask first, so the dates are agreed before you pay. Then send your name, a link, and
+                an SVG or PNG that reads on both white and black.
               </p>
               <Out href={docsGithubDiscussionsUrl()} className="link">
                 Ask about a spot
