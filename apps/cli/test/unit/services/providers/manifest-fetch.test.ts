@@ -63,6 +63,18 @@ describe("reading a published file", () => {
     }
   });
 
+  test("a copy missing from the backup does not mean nothing was published", async () => {
+    const without =
+      (first: ManifestFetch): ManifestFetch =>
+      async (url, init) =>
+        url === FIRST ? first(url, init) : new Response("", { status: 404 });
+    expect(await read(without(async () => new Response("", { status: 503 })))).toBe(503);
+    const unreachable = without(async () => {
+      throw new Error("no route");
+    });
+    expect(await read(unreachable).catch(String)).toContain("no route");
+  });
+
   test("stops when the caller gives up", async () => {
     const quit = new AbortController();
     const { asked, fetchFn } = hosts(async () => {

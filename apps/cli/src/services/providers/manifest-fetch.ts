@@ -41,6 +41,8 @@ export async function readPublishedFile(
   const silent = new AbortController();
   const listen = () => setTimeout(() => silent.abort(), firstHostMs);
   let timer = listen();
+  let refused: PublishedFile | undefined;
+  let failure: unknown;
   try {
     const file = await read(url, AbortSignal.any([signal, silent.signal]), () => {
       clearTimeout(timer);
@@ -48,12 +50,18 @@ export async function readPublishedFile(
     });
     // Not there is an answer: nothing has been published.
     if (file.ok || file.status === 404) return file;
+    refused = file;
   } catch (error) {
     if (signal.aborted) throw error;
+    failure = error;
   } finally {
     clearTimeout(timer);
   }
-  return read(backup, signal);
+  const copy = await read(backup, signal);
+  if (copy.ok || copy.status !== 404) return copy;
+  // The backup lags behind the first host, so its "not there" settles nothing.
+  if (refused) return refused;
+  throw failure;
 }
 
 /**
