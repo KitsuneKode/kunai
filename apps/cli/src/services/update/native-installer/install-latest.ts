@@ -250,6 +250,7 @@ async function installLatestImpl(options: InstallLatestOptions): Promise<Install
           throw new Error(`No checksum entry for ${assetName}`);
         }
 
+        const smallStaging = join(staging, "small-update");
         async function fromDifference(wanted: string): Promise<ExtractedReleaseBinary | null> {
           const from =
             manifest?.method === "binary" ? parseCanonicalVersion(manifest.activeVersion) : null;
@@ -258,7 +259,8 @@ async function installLatestImpl(options: InstallLatestOptions): Promise<Install
             return null;
           const oldBinaryPath = versionBinaryPath(layout, from);
           if (!existsSync(oldBinaryPath)) return null;
-          const listPath = join(staging, DIFFERENCE_MANIFEST_NAME);
+          await mkdir(smallStaging, { recursive: true });
+          const listPath = join(smallStaging, DIFFERENCE_MANIFEST_NAME);
           const listUrl = `${dlBase}/download/${tag}/${DIFFERENCE_MANIFEST_NAME}`;
           await downloadToFile({
             url: listUrl,
@@ -270,7 +272,7 @@ async function installLatestImpl(options: InstallLatestOptions): Promise<Install
           const name = releaseDifferenceName(assetName, from);
           const listed = pickChecksum(list, name);
           if (!listed) return null;
-          const differencePath = join(staging, name);
+          const differencePath = join(smallStaging, name);
           const downloaded = await downloadToFile({
             url: `${dlBase}/download/${tag}/${name}`,
             destinationPath: differencePath,
@@ -290,6 +292,9 @@ async function installLatestImpl(options: InstallLatestOptions): Promise<Install
         }
         // Whatever goes wrong with the small download, the full one below still runs.
         const rebuilt = await fromDifference(expected).catch(() => null);
+        // The full download may need the space these take.
+        await rm(smallStaging, { recursive: true, force: true }).catch(() => {});
+        if (!rebuilt) await rm(stagedBinary, { force: true }).catch(() => {});
 
         let artifactSha256: string;
         let artifactSizeBytes: number;

@@ -904,6 +904,13 @@ describe("installLatest", () => {
     const oldProgram = Buffer.from("the same words ".repeat(400));
     const newProgram = Buffer.concat([oldProgram, Buffer.from("and new ones")]);
 
+    /** What an update keeps on disk while it works. */
+    async function stagedFiles(layout: Parameters<typeof stagingDirForVersion>[0]) {
+      const root = stagingDirForVersion(layout, "1.1.0");
+      const entries = await readdir(root, { recursive: true, withFileTypes: true });
+      return entries.filter((entry) => entry.isFile()).map((entry) => entry.name);
+    }
+
     /** 1.0.0 is installed. 1.1.0 is published with the difference file it is given. */
     async function updateWith(difference: Uint8Array, scenario: SignedStatementScenario = "valid") {
       const { layout } = await makeLayout();
@@ -922,6 +929,7 @@ describe("installLatest", () => {
         files.set(`${list}.sig`, signStatement(privateKey, signed, "1.1.0", list, text));
       }
       const requested: string[] = [];
+      let leftOver: readonly string[] = [];
       const result = await installLatest({
         intent: "upgrade",
         layout,
@@ -931,11 +939,13 @@ describe("installLatest", () => {
         fetchImpl: async (input) => {
           const file = String(input).split("/").at(-1) ?? "";
           requested.push(file);
+          if (file === asset) leftOver = await stagedFiles(layout);
           const body = files.get(file);
           return body ? new Response(body) : new Response(null, { status: 404 });
         },
       });
       expect(result).toMatchObject({ status: "installed", version: "1.1.0" });
+      expect(leftOver.filter((path) => !/SHA256SUMS(\.archives)?(\.sig)?$/.test(path))).toEqual([]);
       expect(await readFile(versionBinaryPath(layout, "1.1.0"))).toEqual(newProgram);
       expect((await verifyStoredVersion(layout, "1.1.0")).status).toBe("verified");
       return requested;

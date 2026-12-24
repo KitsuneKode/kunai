@@ -163,8 +163,21 @@ function descriptorsFromRelease(release: GhReleaseView): ReleaseAssetDescriptor[
   }));
 }
 
-function downloadReleaseAssets(tag: string, directory: string): void {
-  const result = spawnSync("gh", ["release", "download", tag, "--dir", directory, "--clobber"], {
+/**
+ * Only the files a release must have: a small update that will not download is
+ * no reason to stop a release whose required files are fine.
+ */
+export function releaseDownloadArguments(
+  tag: string,
+  directory: string,
+  names: readonly string[],
+): readonly string[] {
+  const patterns = names.flatMap((name) => ["--pattern", name]);
+  return ["release", "download", tag, "--dir", directory, "--clobber", ...patterns];
+}
+
+function downloadReleaseAssets(tag: string, directory: string, names: readonly string[]): void {
+  const result = spawnSync("gh", releaseDownloadArguments(tag, directory, names), {
     encoding: "utf8",
   });
   if (result.status !== 0) {
@@ -256,7 +269,7 @@ async function main(): Promise<void> {
     }
     const tempDir = mkdtempSync(join(tmpdir(), "kunai-gh-release-assets-"));
     try {
-      downloadReleaseAssets(downloadTag, tempDir);
+      downloadReleaseAssets(downloadTag, tempDir, requiredNames);
       const native = join(tempDir, "native");
       mkdirSync(native);
       for (const name of REQUIRED_RELEASE_ASSET_NAMES)
