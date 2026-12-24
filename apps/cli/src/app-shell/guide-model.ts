@@ -19,6 +19,8 @@ export type GuideEntry = {
   readonly command: AppCommandId;
   /** One-line context shown under the command's own description. */
   readonly note?: string;
+  /** Said instead of the command's own description. */
+  readonly says?: string;
 };
 
 export type GuideSection = {
@@ -100,6 +102,7 @@ export const GUIDE_SECTIONS: readonly GuideSection[] = [
     title: "When something's off",
     entries: [
       { command: "help", note: "? opens it from anywhere" },
+      { command: "whats-new" },
       { command: "diagnostics" },
       { command: "docs" },
       { command: "report-issue" },
@@ -109,9 +112,11 @@ export const GUIDE_SECTIONS: readonly GuideSection[] = [
   },
 ];
 
-export const GUIDE_COMMAND_IDS: readonly AppCommandId[] = GUIDE_SECTIONS.flatMap((section) =>
-  section.entries.map((entry) => entry.command),
-);
+export function guideCommandIds(sections: readonly GuideSection[]): readonly AppCommandId[] {
+  return sections.flatMap((section) => section.entries.map((entry) => entry.command));
+}
+
+export const GUIDE_COMMAND_IDS: readonly AppCommandId[] = guideCommandIds(GUIDE_SECTIONS);
 
 /**
  * Where a guide row's command actually runs. `run` means the current surface's
@@ -163,15 +168,17 @@ export function buildGuideRows({
   runnableHere,
   searchSurface,
   searchOpen = false,
+  directory = GUIDE_SECTIONS,
 }: {
   readonly commands: readonly ResolvedAppCommand[];
   readonly runnableHere: ReadonlySet<string>;
   readonly searchSurface: ReadonlySet<string>;
   /** The search page is under the guide, so its commands run straight from here. */
   readonly searchOpen?: boolean;
+  readonly directory?: readonly GuideSection[];
 }): readonly GuideSectionRows[] {
   const byId = new Map(commands.map((command) => [command.id, command]));
-  return GUIDE_SECTIONS.map((section) => ({
+  return directory.map((section) => ({
     title: section.title,
     rows: section.entries.flatMap((entry) => {
       const resolved = byId.get(entry.command);
@@ -181,7 +188,7 @@ export function buildGuideRows({
         {
           command: entry.command,
           invocation: `/${resolved.aliases[0] ?? resolved.label.toLowerCase()}`,
-          description: resolved.description || resolved.label,
+          description: entry.says ?? (resolved.description || resolved.label),
           note: entry.note,
           enabled: resolved.enabled,
           reason: resolved.reason,

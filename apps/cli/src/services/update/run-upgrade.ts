@@ -18,6 +18,7 @@ import { isMuslEnvironmentSync } from "./native-installer/musl";
 import { detectPlatform, resolvePlatformLibc } from "./platform-assets";
 import { resolveLatestVersion } from "./resolve-latest-version";
 import { inspectPackageInstall, type PackageInstallEvidence } from "./run-install";
+import { showInstallProgress } from "./upgrade-line";
 import { planUpgrade } from "./upgrade-planner";
 import { normalizeRequestedVersion } from "./version";
 
@@ -115,7 +116,7 @@ export async function runUpgrade(opts: RunUpgradeOptions): Promise<number> {
     return 0;
   }
 
-  console.log(`Update available: ${opts.currentVersion} → ${latest} (channel: ${channel}).`);
+  console.log(`Kunai ${latest} is out. You have ${opts.currentVersion}.`);
   if (opts.checkOnly) return 0;
 
   if (plan.kind === "manual") {
@@ -166,15 +167,17 @@ export async function runUpgrade(opts: RunUpgradeOptions): Promise<number> {
   // Binary channel: migrate flat installs, then use versioned native installer.
   if (channel === "binary" || plan.kind === "self-replace") {
     await migrateFlatInstall({ manifest, currentVersion: opts.currentVersion });
+    const releaseMarker = (await ports.readAnalyticsConsented()) ? "update.marker" : undefined;
+    const hideProgress = showInstallProgress();
     const result = await installLatest({
       intent: "upgrade",
       version: latest,
       dlBase,
       force: true,
-      releaseMarker: (await ports.readAnalyticsConsented()) ? "update.marker" : undefined,
-    });
+      releaseMarker,
+    }).finally(hideProgress);
     if (result.status === "installed") {
-      console.log(`Updated to ${latest}.`);
+      console.log(`Kunai ${latest} is ready. Start it with: kunai`);
       // The update is done and reported. The caller exits right after this
       // returns, which would cut off the marker request, so give it the rest
       // of its short timeout. It never rejects.

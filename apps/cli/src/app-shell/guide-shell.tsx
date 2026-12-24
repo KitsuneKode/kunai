@@ -1,7 +1,8 @@
-import { useInput } from "ink";
+import { Box, useInput } from "ink";
 import { useMemo, useState, type ReactNode } from "react";
 
 import { type GuideRow, type GuideSectionRows } from "./guide-model";
+import { useUnveil } from "./hooks/use-unveil";
 import { MouseTarget } from "./mouse/MouseRegions";
 import { useRowTap } from "./mouse/row-tap";
 import { measureColumns } from "./shell-text";
@@ -34,12 +35,19 @@ function flattenGuideLines(sections: readonly GuideSectionRows[]): readonly Guid
  * to the search screen underneath, or name the surface it lives on.
  */
 export function GuideShell({
+  name,
+  aside,
+  unveil = false,
   sections,
   commandMode,
   panel,
   statusNote,
   onActivate,
 }: {
+  readonly name: string;
+  readonly aside: string;
+  /** Bring the rows in one after another as the page opens. */
+  readonly unveil?: boolean;
   readonly sections: readonly GuideSectionRows[];
   readonly commandMode: boolean;
   /** The command list, while it is open. */
@@ -73,14 +81,15 @@ export function GuideShell({
     lines.findIndex((line) => line.kind === "entry" && line.entryIndex === at),
     Math.max(1, space.rows - 1),
   );
+  const shown = useUnveil(end - start, unveil);
   const rowsIn = (from: number, to: number) =>
     lines.slice(from, to).filter((line) => line.kind === "entry").length;
   const labelColumns = Math.max(...entries.map((row) => measureColumns(row.invocation)), 1);
 
   return (
     <StagePage
-      name="Guide"
-      aside="Everything Kunai can do"
+      name={name}
+      aside={aside}
       space={space}
       notice={statusNote ?? (selected?.enabled ? selected.note : selected?.reason)}
       noticeColor={statusNote ? palette.accent : undefined}
@@ -93,6 +102,10 @@ export function GuideShell({
       ]}
     >
       {lines.slice(start, end).map((line, order) => {
+        if (order >= shown) {
+          const id = line.kind === "header" ? line.title : line.row.command;
+          return <Box key={id} height={line.kind === "header" && order > 0 ? 2 : 1} />;
+        }
         if (line.kind === "header") {
           return <StageGroup key={line.title} name={line.title} first={order === 0} />;
         }

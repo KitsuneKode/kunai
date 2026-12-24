@@ -24,6 +24,7 @@ import {
 } from "@/domain/session/contextual-tips";
 
 import { bindingKeys, KEYBINDINGS } from "./keybindings";
+import { hasNewsFor, WHATS_NEW } from "./whats-new";
 
 /**
  * The one-line hint for a tip, or null when the tip names a binding id that no
@@ -77,6 +78,16 @@ export function noteTipMoment(container: Container, moment: ContextualTipMoment)
     return;
   }
   if (claimTip(container, tip.id)) tipListener?.(`Tip: ${tip.teach}`);
+}
+
+/** After an update, one line that says where to see what it brought. Never on a first install. */
+export function noteWhatsNew(container: Container): void {
+  if (!hasNewsFor(container.updateService.currentVersion)) return;
+  const id = `whats-new:${WHATS_NEW.version}`;
+  const returning = container.historyRepository.listRecent(1).length > 0;
+  if (claimTip(container, id) && returning) {
+    tipListener?.(`New in ${WHATS_NEW.version}: type /new to see it`);
+  }
 }
 
 /** What a surface needs to teach: palette picks and first times. */

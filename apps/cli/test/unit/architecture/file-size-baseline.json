@@ -1,7 +1,7 @@
 {
   "apps/cli/src/app-shell/browse-shell.tsx": 1768,
   "apps/cli/src/app-shell/ink-shell.tsx": 1299,
-  "apps/cli/src/app-shell/workflows/shell-workflows.ts": 1334,
+  "apps/cli/src/app-shell/workflows/shell-workflows.ts": 1264,
   "apps/cli/src/app/playback/playback-stream-acquire.ts": 849,
   "apps/cli/src/app/playback/run-post-playback-menu.ts": 991,
   "apps/cli/src/app/search/SearchPhase.ts": 1076,

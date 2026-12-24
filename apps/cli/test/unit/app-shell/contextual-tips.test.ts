@@ -5,11 +5,13 @@ import {
   contextualTipLine,
   notePaletteCommand,
   noteTipMoment,
+  noteWhatsNew,
   setContextualTipListener,
 } from "@/app-shell/contextual-tips";
 import { KEYBINDINGS } from "@/app-shell/keybindings";
 import { SEARCH_BROWSE_COMMAND_IDS } from "@/app-shell/search-browse-command-ids";
 import { selectTransientRow } from "@/app-shell/transient-row";
+import { WHATS_NEW } from "@/app-shell/whats-new";
 import type { Container } from "@/container";
 import { COMMAND_CONTEXTS, type AppCommandId } from "@/domain/session/command-registry";
 import {
@@ -363,5 +365,38 @@ describe("the transient row", () => {
       "streak at risk",
     );
     expect(selectTransientRow({ ...base, weeklyDigestLine: "your week" })?.text).toBe("your week");
+  });
+});
+
+describe("the line after an update", () => {
+  async function linesFor(input: { readonly version: string; readonly watched: boolean }) {
+    const lines: string[] = [];
+    setContextualTipListener((line) => lines.push(line));
+    const { container, config } = await createContainer(new MemoryConfigStore());
+    Object.assign(container, {
+      updateService: { currentVersion: input.version },
+      historyRepository: { listRecent: () => (input.watched ? [{}] : []) },
+    });
+    noteWhatsNew(container);
+    await drainMicrotasks();
+    noteWhatsNew(container);
+    return { lines, seen: config.seenTips };
+  }
+
+  test("is said once, to someone who used Kunai before", async () => {
+    const { lines } = await linesFor({ version: WHATS_NEW.version, watched: true });
+    expect(lines).toEqual([`New in ${WHATS_NEW.version}: type /new to see it`]);
+  });
+
+  test("is never said on a first install, nor later on that one", async () => {
+    const { lines, seen } = await linesFor({ version: WHATS_NEW.version, watched: false });
+    expect(lines).toEqual([]);
+    expect(seen).toContain(`whats-new:${WHATS_NEW.version}`);
+  });
+
+  test("waits for the version the news is about", async () => {
+    const { lines, seen } = await linesFor({ version: "0.1.0", watched: true });
+    expect(lines).toEqual([]);
+    expect(seen).toEqual([]);
   });
 });
