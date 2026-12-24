@@ -1,16 +1,12 @@
-import { rm } from "node:fs/promises";
-
 import type { PlaybackGeneration } from "@/domain/playback/playback-generation";
 import { VLC_CAPABILITIES } from "@/domain/playback/player-capabilities";
 import type { PlaybackResult, StreamInfo } from "@/domain/types";
-import { createPrivateTempDir } from "@/infra/fs/temp-dir";
-import { scrubbedChildEnv } from "@/infra/os/child-env";
+import { formatTimestamp } from "@/services/continuation/history-progress";
 import type { LocalPlaybackSource } from "@/services/offline/local-playback-source";
 import { materializeDeferredMediaDocument } from "@/services/playback/deferred-media-materializer";
 import {
   checkStremioPlaybackPreflight,
   isStremioPlayback,
-  streamStillAnswers,
 } from "@/services/playback/stream-health-check";
 import { isJsonString, type JsonValue } from "@kunai/types";
 
@@ -19,7 +15,6 @@ import {
   createPlaybackProgressThrottleState,
   shouldEmitPlaybackProgress,
 } from "../mpv-playback-kernel";
-import { isAllowedMpvUrl } from "../mpv-playback-url";
 import {
   applyEndFileEvent,
   applyObservedPropertySample,
@@ -29,7 +24,7 @@ import {
   recordPlayerExit,
 } from "../mpv-stats";
 import { resolveNearEofPrefetchTriggerSeconds } from "../persistent-ready-work-policy";
-import { createPlaybackOutputDriver, type createPlaybackOutputGate } from "../playback-output-gate";
+import { createPlaybackOutputDriver } from "../playback-output-gate";
 import { createPlaybackWatchdog } from "../playback-watchdog";
 import { buildPlaybackStatsSnapshot } from "../PlaybackStatsSnapshot";
 import type { ActivePlayerControl, PlayerControlService } from "../PlayerControlService";
@@ -46,12 +41,20 @@ import { createVlcSkipTracker, vlcSeekTarget } from "./vlc-auto-skip";
 import {
   buildVlcArgs,
   buildVlcInPlayQuery,
-  discoverVlcBinary,
-  userVlcConfigPath,
   writeVlcSessionConfig,
   type VlcItem,
 } from "./vlc-launch";
+import { buildVlcSayQuery, vlcKeyIn, writeVlcPages, type VlcMessagePlace } from "./vlc-page";
+import { createVlcPrompts } from "./vlc-prompts";
 import { createVlcRemote } from "./vlc-remote";
+import {
+  defaultVlcRuntime,
+  isSafeVlcTarget,
+  VlcLaunchError,
+  type StreamAddress,
+  type VlcProcess,
+  type VlcRuntime,
+} from "./vlc-runtime";
 import {
   applyVlcStatus,
   isVlcSeek,
@@ -59,107 +62,6 @@ import {
   vlcTrackList,
   type VlcStatus,
 } from "./vlc-status";
-
-/** Raised before VLC owns playback, with the remediation the user needs. */
-export class VlcLaunchError extends Error {
-  override readonly name = "VlcLaunchError";
-  constructor(
-    readonly kind: "dependency" | "unsupported-stream" | "no-control",
-    message: string,
-  ) {
-    super(message);
-  }
-}
-
-type VlcProcess = {
-  readonly exited: Promise<number>;
-  readonly signalCode?: NodeJS.Signals | number | null;
-  kill(signal?: NodeJS.Signals | number): void;
-};
-
-/** Every outside effect, injectable so the whole lifecycle is testable without VLC. */
-export type VlcRuntime = {
-  readonly discover: () => string | null;
-  readonly spawn: (argv: readonly string[]) => VlcProcess;
-  /** GET a JSON document from VLC's control interface; null on any failure. */
-  readonly getJson: (url: string, headers: Record<string, string>) => Promise<JsonValue | null>;
-  readonly freePort: () => Promise<number>;
-  readonly makeSessionDir: () => Promise<string>;
-  readonly removeSessionDir: (dir: string) => Promise<void>;
-  readonly userConfigPath: () => string;
-  readonly setTimeout: (callback: () => void, ms: number) => ReturnType<typeof setTimeout>;
-  readonly clearTimeout: (handle: ReturnType<typeof setTimeout>) => void;
-  readonly now: () => number;
-  /** False only when the address clearly no longer serves the stream. */
-  readonly streamAnswers: (stream: StreamAddress) => Promise<boolean>;
-  readonly downloadSubtitle?: ConstructorParameters<typeof SubtitleFiles>[0];
-  /** Extra argv for headless runs (`--intf=dummy`, `--vout=dummy`); empty normally. */
-  readonly extraArgs?: readonly string[];
-  /** One output gate per playback; native tests inject a short decode grace. */
-  readonly createPlaybackOutputGate?: typeof createPlaybackOutputGate;
-};
-
-type StreamAddress = { readonly url: string; readonly headers: Record<string, string> };
-
-async function freeLoopbackPort(): Promise<number> {
-  const listener = Bun.listen({ hostname: "127.0.0.1", port: 0, socket: { data() {} } });
-  const { port } = listener;
-  listener.stop(true);
-  return port;
-}
-
-/**
- * The same target rule as mpv: provider URLs are HTTP(S) only, and a file only
- * when it is exactly the verified library file this playback names. A deferred
- * stream (AllManga Ak) carries its locator in `url`; VLC never sees it, since
- * the gateway serves the materialized document, whose own URLs it validates.
- */
-export function isSafeVlcTarget(
-  stream: Pick<StreamInfo, "url" | "subtitle" | "deferredLocator">,
-  local: LocalPlaybackSource | undefined,
-): boolean {
-  const deferred = !local && Boolean(stream.deferredLocator?.trim());
-  if (
-    !deferred &&
-    !isAllowedMpvUrl(stream.url, local?.filePath === stream.url ? "local" : "remote")
-  ) {
-    return false;
-  }
-  const subtitle = stream.subtitle?.trim();
-  return (
-    !subtitle || isAllowedMpvUrl(subtitle, local?.subtitlePath === subtitle ? "local" : "remote")
-  );
-}
-
-export const defaultVlcRuntime: VlcRuntime = {
-  discover: () => discoverVlcBinary(),
-  // Shell secrets never reach VLC or its Lua extensions, as with mpv.
-  spawn: (argv) =>
-    Bun.spawn([...argv], {
-      stdin: "ignore",
-      stdout: "ignore",
-      stderr: "ignore",
-      env: scrubbedChildEnv(),
-    }),
-  getJson: async (url, headers) => {
-    try {
-      const response = await fetch(url, { headers, signal: AbortSignal.timeout(1_500) });
-      if (!response.ok) return null;
-      const body: JsonValue = JSON.parse(await response.text());
-      return body;
-    } catch {
-      return null;
-    }
-  },
-  freePort: freeLoopbackPort,
-  makeSessionDir: async () => await createPrivateTempDir("vlc"),
-  removeSessionDir: async (dir) => await rm(dir, { recursive: true, force: true }),
-  userConfigPath: () => userVlcConfigPath(),
-  setTimeout: (callback, ms) => setTimeout(callback, ms),
-  clearTimeout: (handle) => clearTimeout(handle),
-  now: () => Date.now(),
-  streamAnswers: streamStillAnswers,
-};
 
 const POLL_INTERVAL_MS = 500;
 /** VLC lists a subtitle file shortly after it is told to load it. */
@@ -175,6 +77,15 @@ const NATURAL_END_SLACK_SECONDS = 3;
  * file, so one stopped poll is not yet a failure.
  */
 const OPEN_GRACE_MS = 3_000;
+/**
+ * mpv asks "resume or start over" before it plays. VLC cannot hold a file back,
+ * so it resumes, and the picture offers the start for a while.
+ */
+function resumedUnasked(options: PlayerOptions, startedAt: number | undefined): number | undefined {
+  const asked = (options.startAt ?? 0) > 0 || options.resumeStartChoicePrompt === false;
+  return !asked && startedAt !== undefined && startedAt > 0 ? startedAt : undefined;
+}
+
 /** A released VLC that ignores SIGTERM this long is killed. */
 const RELEASE_KILL_AFTER_MS = 2_000;
 
@@ -195,6 +106,14 @@ type VlcSession = {
   readonly dispose: () => Promise<void>;
 };
 
+/** VLC cannot run yt-dlp, so someone else must find the video and its sound. */
+export type FindYoutubeMedia = (input: {
+  readonly watchUrl: string;
+  readonly format?: string;
+  readonly mpvRawOptions?: string;
+  readonly signal?: AbortSignal;
+}) => Promise<{ readonly url: string; readonly audioUrl?: string } | null>;
+
 /**
  * Desktop VLC as an observed player. Kunai adds a loopback HTTP control
  * interface and otherwise leaves VLC's own window, hotkeys and settings alone.
@@ -212,9 +131,14 @@ export class VlcPlayerService implements PlayerService {
 
   constructor(
     private readonly deps: {
-      readonly playerControl: Pick<PlayerControlService, "setActive" | "getActive">;
+      readonly playerControl: Pick<
+        PlayerControlService,
+        "setActive" | "getActive" | "nextCurrentPlayback" | "previousCurrentPlayback"
+      >;
       readonly runtime?: VlcRuntime;
-      /** Plays what VLC cannot: YouTube, through yt-dlp. Made when first needed. */
+      /** Asks yt-dlp where a YouTube video is; null when it cannot say. */
+      readonly findYoutubeMedia: FindYoutubeMedia;
+      /** Plays a YouTube video yt-dlp cannot place for VLC. Made when first needed. */
       readonly mpv?: () => PlayerService;
     },
   ) {}
@@ -280,17 +204,42 @@ export class VlcPlayerService implements PlayerService {
     if (this.fileInFlight) {
       throw new VlcLaunchError("no-control", "VLC is already playing a file for Kunai.");
     }
-    if (stream.requiresYtdl) {
-      const mpv = (this.mpv ??= this.deps.mpv?.() ?? null);
-      if (mpv && (await mpv.isAvailable())) {
-        await this.releaseWindow();
-        return await mpv.play(stream, options);
-      }
-      throw new VlcLaunchError(
-        "unsupported-stream",
-        "YouTube plays in mpv, and mpv is not installed.",
-      );
+    if (stream.requiresYtdl) return await this.playYoutube(stream, options);
+    return await this.playFile(stream, options);
+  }
+
+  /**
+   * VLC cannot run yt-dlp, so Kunai asks it where the video is. A video yt-dlp
+   * cannot place that way still plays in mpv, when it is installed.
+   */
+  private async playYoutube(stream: StreamInfo, options: PlayerOptions): Promise<PlaybackResult> {
+    const media = await this.deps.findYoutubeMedia({
+      watchUrl: stream.url,
+      format: stream.ytdlFormat,
+      mpvRawOptions: stream.ytdlRawOptions,
+      signal: options.abortSignal,
+    });
+    if (options.abortSignal?.aborted) throw new DOMException("playback aborted", "AbortError");
+    if (media) {
+      const direct: StreamInfo = { ...stream, url: media.url, requiresYtdl: false };
+      return await this.playFile(direct, options, media.audioUrl);
     }
+    const mpv = (this.mpv ??= this.deps.mpv?.() ?? null);
+    if (mpv && (await mpv.isAvailable())) {
+      await this.releaseWindow();
+      return await mpv.play(stream, options);
+    }
+    throw new VlcLaunchError(
+      "unsupported-stream",
+      "yt-dlp could not find this video for VLC. Update yt-dlp, or install mpv.",
+    );
+  }
+
+  private async playFile(
+    stream: StreamInfo,
+    options: PlayerOptions,
+    audioUrl?: string,
+  ): Promise<PlaybackResult> {
     if (!isSafeVlcTarget(stream, options.localPlaybackSource)) {
       throw new VlcLaunchError(
         "unsupported-stream",
@@ -343,6 +292,7 @@ export class VlcPlayerService implements PlayerService {
           resumeOfferOverlayOnly: options.resumeOfferOverlayOnly,
         }),
         subtitle: target.subtitle,
+        audioUrl,
         audioPreference: options.audioPreference,
         subtitlePreference: options.subtitlePreference,
       };
@@ -373,6 +323,7 @@ export class VlcPlayerService implements PlayerService {
         options,
         subtitleFiles,
         address: target.address,
+        resumedAt: resumedUnasked(options, item.startAtSeconds),
       });
     } finally {
       this.fileInFlight = false;
@@ -406,6 +357,7 @@ export class VlcPlayerService implements PlayerService {
         password,
         userConfigPath: this.runtime.userConfigPath(),
       });
+      const pagesDir = await writeVlcPages(dir);
       const port = await this.runtime.freePort();
       const proc = this.runtime.spawn([
         binary,
@@ -413,6 +365,7 @@ export class VlcPlayerService implements PlayerService {
           ...item,
           port,
           configPath,
+          pagesDir,
           extraArgs: this.runtime.extraArgs,
         }),
       ]);
@@ -517,6 +470,8 @@ export class VlcPlayerService implements PlayerService {
     readonly options: PlayerOptions;
     readonly subtitleFiles: SubtitleFiles;
     readonly address: StreamAddress | undefined;
+    /** Where playback resumed without asking, to offer the start instead. */
+    readonly resumedAt: number | undefined;
   }): Promise<PlaybackResult> {
     const { session, emit, options, subtitleFiles } = input;
     const runtime = this.runtime;
@@ -541,8 +496,10 @@ export class VlcPlayerService implements PlayerService {
     const opened = (): VlcStatus | null => lastOpen;
     let stoppedSince: number | null = null;
     let lastDisplayed = 0;
+    let lastReadBytes = 0;
     let lastPaused: boolean | null = null;
     let nearEofFired = false;
+    let toldResumed = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
     const startedAt = runtime.now();
     const fileEnded = Promise.withResolvers<void>();
@@ -551,11 +508,40 @@ export class VlcPlayerService implements PlayerService {
       fileEnded.resolve();
     };
 
-    const readStatus = async (): Promise<VlcStatus | null> =>
-      parseVlcStatus(await runtime.getJson(session.statusUrl, session.headers));
-    const command = async (query: string): Promise<void> => {
-      await runtime.getJson(`${session.statusUrl}?${query}`, session.headers);
+    /** Every answer may carry a key press, and VLC reports each one only once. */
+    const ask = async (query?: string): Promise<JsonValue | null> => {
+      const url = query ? `${session.statusUrl}?${query}` : session.statusUrl;
+      const answer = await runtime.getJson(url, session.headers);
+      const key = ended ? null : vlcKeyIn(answer);
+      if (key) prompts.press(key, runtime.now());
+      return answer;
     };
+    const readStatus = async (): Promise<VlcStatus | null> => parseVlcStatus(await ask());
+    const command = async (query: string): Promise<void> => {
+      await ask(query);
+    };
+    const say = async (text: string, ms: number, at: VlcMessagePlace): Promise<void> => {
+      if (!ended) await command(buildVlcSayQuery(text, ms, at));
+    };
+    const skipHere = async (): Promise<boolean> => {
+      const segment = skips.manual();
+      if (!segment) return false;
+      await seekTo(segment.endSeconds);
+      emit({ type: "segment-skipped", kind: segment.kind, automatic: false });
+      prompts.skipped(segment.kind);
+      return true;
+    };
+    const prompts = createVlcPrompts({
+      say: (text, ms, at) => void say(text, ms, at),
+      skip: () => void skipHere(),
+      startOver: () => void seekTo(0),
+      episode: (direction) => {
+        const { playerControl } = this.deps;
+        void (direction === "next"
+          ? playerControl.nextCurrentPlayback("vlc-window")
+          : playerControl.previousCurrentPlayback("vlc-window"));
+      },
+    });
     // A skip that ends the file can stop VLC before the next poll, so where it
     // was sent is where it counts as being.
     const seekTo = async (seconds: number) => {
@@ -620,13 +606,8 @@ export class VlcPlayerService implements PlayerService {
         session.proc.kill("SIGTERM");
       },
       getStatsSnapshot: () => buildPlaybackStatsSnapshot(stats),
-      skipCurrentSegment: async () => {
-        const segment = skips.manual();
-        if (!segment) return false;
-        await seekTo(segment.endSeconds);
-        emit({ type: "segment-skipped", kind: segment.kind, automatic: false });
-        return true;
-      },
+      skipCurrentSegment: skipHere,
+      showOsdMessage: async (text, durationMs) => await say(text, durationMs, "top"),
       move: createVlcRemote({ status: readStatus, command, seekTo }),
       updateTiming: (timing) => skips.setTiming(timing),
       updateAutoSkipEnabled: (enabled) => skips.setAutoSkipEnabled(enabled),
@@ -671,6 +652,11 @@ export class VlcPlayerService implements PlayerService {
         return;
       }
       stoppedSince = null;
+      if (input.address && status.readBytes > lastReadBytes) {
+        // Bytes are arriving, so a slow start is not a dead stream.
+        if (!output.started) emit({ type: "network-sample", rawInputRate: status.readBytes });
+        lastReadBytes = status.readBytes;
+      }
       if (vlcTrackList(status) !== undefined) lastOpen = status;
       const seeked = isVlcSeek(stats.latestIpcSample, status, observedAt);
       if (seeked) {
@@ -687,6 +673,10 @@ export class VlcPlayerService implements PlayerService {
         watchdog.observe(sample);
         output.observe(sample);
         if (output.started) {
+          if (input.resumedAt !== undefined && !toldResumed) {
+            toldResumed = true;
+            prompts.offerStartOver(formatTimestamp(Math.floor(input.resumedAt)), observedAt);
+          }
           if (shouldEmitPlaybackProgress(throttle, sample, observedAt)) {
             emit({
               type: "playback-progress",
@@ -699,6 +689,9 @@ export class VlcPlayerService implements PlayerService {
           if (skip) {
             await seekTo(skip.endSeconds);
             emit({ type: "segment-skipped", kind: skip.kind, automatic: true });
+            prompts.skipped(skip.kind);
+          } else {
+            prompts.offerSkip(skips.waiting());
           }
           const trigger = resolveNearEofPrefetchTriggerSeconds(
             sample.durationSeconds,

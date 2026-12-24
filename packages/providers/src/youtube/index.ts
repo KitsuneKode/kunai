@@ -4,6 +4,7 @@ export * from "./ids";
 export * from "./invidious-client";
 export * from "./invidious-instance-pool";
 export * from "./manifest";
+export * from "./media-addresses";
 export * from "./map-search-result";
 export * from "./piped-client";
 export * from "./spawn-ytdlp";

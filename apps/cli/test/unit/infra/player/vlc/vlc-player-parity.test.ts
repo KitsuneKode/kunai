@@ -13,7 +13,8 @@ import type {
   PlayerService,
 } from "@/infra/player/PlayerService";
 import { stopSharedStreamGateway } from "@/infra/player/stream-gateway";
-import { VlcPlayerService, type VlcRuntime } from "@/infra/player/vlc/vlc-player-service";
+import { type FindYoutubeMedia, VlcPlayerService } from "@/infra/player/vlc/vlc-player-service";
+import type { VlcRuntime } from "@/infra/player/vlc/vlc-runtime";
 import type { JsonValue } from "@kunai/types";
 
 afterEach(() => stopSharedStreamGateway());
@@ -156,8 +157,14 @@ const TIMING: PlaybackTimingMetadata = {
   preview: [],
 };
 
-function harness(answersCommand?: (command: string) => void, mpv?: () => PlayerService) {
+function harness(
+  answersCommand?: (command: string) => void,
+  mpv?: () => PlayerService,
+  findYoutubeMedia: FindYoutubeMedia = async () => null,
+) {
   const vlc = fakeVlc(answersCommand);
+  /** The episodes asked for from inside VLC's window. */
+  const asked: string[] = [];
   let active: ActivePlayerControl | null = null;
   const service = new VlcPlayerService({
     playerControl: {
@@ -165,8 +172,17 @@ function harness(answersCommand?: (command: string) => void, mpv?: () => PlayerS
         active = control;
       },
       getActive: () => active,
+      nextCurrentPlayback: async () => {
+        asked.push("next");
+        return true;
+      },
+      previousCurrentPlayback: async () => {
+        asked.push("previous");
+        return true;
+      },
     },
     runtime: vlc.runtime,
+    findYoutubeMedia,
     mpv,
   });
   const events: PlayerPlaybackEvent[] = [];
@@ -178,7 +194,7 @@ function harness(answersCommand?: (command: string) => void, mpv?: () => PlayerS
     onGenerationActivated: (generation) => generations.push(generation),
     ...over,
   });
-  return { vlc, service, events, generations, options, active: () => active };
+  return { vlc, service, events, generations, options, asked, active: () => active };
 }
 
 /** Poll a decoding file from `from` seconds, one second per poll. */
@@ -449,7 +465,7 @@ describe("VLC subtitles while playing", () => {
   });
 });
 
-test("YouTube plays in mpv when VLC is the chosen player", async () => {
+test("a YouTube video yt-dlp cannot place for VLC plays in mpv", async () => {
   const played: string[] = [];
   const h = harness(undefined, () => ({
     capabilities: MANAGED_MPV_CAPABILITIES,
@@ -468,4 +484,140 @@ test("YouTube plays in mpv when VLC is the chosen player", async () => {
   expect(result.endReason).toBe("eof");
   expect(played).toEqual([url]);
   expect(h.vlc.launches).toEqual([]);
+});
+
+test("YouTube plays in VLC, its sound from a second address", async () => {
+  const h = harness(undefined, undefined, async ({ watchUrl, format }) => {
+    expect([watchUrl, format]).toEqual(["https://www.youtube.com/watch?v=aqz-KE-bpKQ", "bv*+ba"]);
+    return { url: "https://media.example/video", audioUrl: "https://media.example/audio" };
+  });
+  const url = "https://www.youtube.com/watch?v=aqz-KE-bpKQ";
+  const playback = h.service.play(
+    { ...STREAM, url, requiresYtdl: true, ytdlFormat: "bv*+ba" },
+    h.options(),
+  );
+  await h.vlc.launched();
+  expect(h.vlc.launches[0]).toContain("https://media.example/video");
+  expect(h.vlc.launches[0]).toContain(":input-slave=https://media.example/audio");
+  await h.vlc.exit();
+  await playback;
+});
+
+/** What Kunai wrote on the picture, in order. */
+const said = (requests: readonly string[]) =>
+  requests.map((url) => new URL(url).searchParams.get("say")).filter((text) => text !== null);
+
+/** One poll in which VLC also reports a key pressed in its window. */
+async function press(h: ReturnType<typeof harness>, key: number, position: number) {
+  let reported = false;
+  h.vlc.setAnswer(() => {
+    if (reported) return playing(position);
+    reported = true;
+    return { ...Object(playing(position)), kunaikey: key };
+  });
+  await h.vlc.poll();
+}
+
+const ENTER = 13;
+const BACKSPACE = 8;
+
+describe("inside VLC's window", () => {
+  test("a part that will not skip by itself is offered once, and Enter skips it", async () => {
+    const h = harness();
+    const playback = h.service.play(STREAM, h.options({ timing: TIMING, autoSkipEnabled: false }));
+    await h.vlc.launched();
+    await playFrom(h, 20, 14);
+    expect(said(h.vlc.requests)).toEqual(["Skip intro? Press Enter"]);
+    expect(seeks(h.vlc.requests)).toEqual([]);
+
+    await press(h, ENTER, 34);
+    expect(seeks(h.vlc.requests)).toEqual(["90"]);
+    expect(h.events).toContainEqual({ type: "segment-skipped", kind: "intro", automatic: false });
+    expect(said(h.vlc.requests).at(-1)).toBe("Skipped intro");
+    await h.vlc.exit();
+    await playback;
+  });
+
+  test("Enter outside such a part does nothing", async () => {
+    const h = harness();
+    const playback = h.service.play(STREAM, h.options({ timing: TIMING }));
+    await h.vlc.launched();
+    await playFrom(h, 5, 4);
+    await press(h, ENTER, 9);
+    expect(seeks(h.vlc.requests)).toEqual([]);
+    await h.vlc.exit();
+    await playback;
+  });
+
+  test("n and p ask Kunai for the next and previous episode", async () => {
+    const h = harness();
+    const playback = h.service.play(STREAM, h.options());
+    await h.vlc.launched();
+    await playFrom(h, 5, 3);
+    await press(h, "n".charCodeAt(0), 8);
+    await press(h, "p".charCodeAt(0), 9);
+    expect(h.asked).toEqual(["next", "previous"]);
+    // VLC's own next and previous would start this file again.
+    expect(h.vlc.launches[0]).toContain("--key-next=");
+    expect(h.vlc.launches[0]).toContain("--key-prev=");
+    await h.vlc.exit();
+    await playback;
+  });
+
+  test("a resume nobody was asked about can be undone with Backspace, for a while", async () => {
+    const h = harness();
+    const resume = { startAt: 0, resumePromptAt: 612, resumeStartChoicePrompt: true };
+    const playback = h.service.play(STREAM, h.options(resume));
+    await h.vlc.launched();
+    await playFrom(h, 612, 6);
+    expect(said(h.vlc.requests)).toEqual(["Resumed at 10:12. Backspace starts over"]);
+    await press(h, BACKSPACE, 618);
+    expect(seeks(h.vlc.requests)).toEqual(["0"]);
+
+    await playFrom(h, 0, 25);
+    await press(h, BACKSPACE, 25);
+    expect(seeks(h.vlc.requests)).toEqual(["0"]);
+    await h.vlc.exit();
+    await playback;
+  });
+
+  test("a start the person chose is not announced", async () => {
+    const h = harness();
+    const playback = h.service.play(STREAM, h.options({ startAt: 612 }));
+    await h.vlc.launched();
+    await playFrom(h, 612, 6);
+    expect(said(h.vlc.requests)).toEqual([]);
+    await h.vlc.exit();
+    await playback;
+  });
+
+  test("Kunai's own notices are written on the picture", async () => {
+    const h = harness();
+    const playback = h.service.play(STREAM, h.options());
+    await h.vlc.launched();
+    await playFrom(h, 5, 3);
+    await h.active()?.showOsdMessage?.("This is the last episode.", 2_500);
+    const last = new URL(h.vlc.requests.at(-1) ?? "").searchParams;
+    expect([last.get("say"), last.get("ms"), last.get("at")]).toEqual([
+      "This is the last episode.",
+      "2500",
+      "top",
+    ]);
+    await h.vlc.exit();
+    await playback;
+  });
+
+  test("bytes that arrive before the first picture are reported", async () => {
+    const h = harness();
+    const playback = h.service.play(STREAM, h.options());
+    await h.vlc.launched();
+    h.vlc.setAnswer(() => ({ state: "playing", length: 0, stats: { demuxreadbytes: 4_096 } }));
+    await h.vlc.poll();
+    await h.vlc.poll();
+    expect(h.events.filter((event) => event.type === "network-sample")).toEqual([
+      { type: "network-sample", rawInputRate: 4_096 },
+    ]);
+    await h.vlc.exit();
+    await playback;
+  });
 });

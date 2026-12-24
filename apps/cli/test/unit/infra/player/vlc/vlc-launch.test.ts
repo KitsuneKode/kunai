@@ -11,6 +11,7 @@ import {
   userVlcConfigPath,
   vlcItemOptions,
   writeVlcSessionConfig,
+  missingVlcPlugin,
 } from "@/infra/player/vlc/vlc-launch";
 
 let dir: string | null = null;
@@ -104,6 +105,7 @@ describe("buildVlcArgs", () => {
   const base = {
     port: 41234,
     configPath: "/tmp/kunai-vlc-x/vlcrc",
+    pagesDir: "/tmp/kunai-vlc/http",
     url: "https://cdn.example/ep1.m3u8",
     title: "Show · S1E1",
   };
@@ -144,6 +146,7 @@ describe("keeping the window for the next episode", () => {
   const base = {
     port: 41234,
     configPath: "/tmp/kunai-vlc-x/vlcrc",
+    pagesDir: "/tmp/kunai-vlc/http",
     url: "https://cdn.example/ep1.m3u8",
     title: "Show · S1E1",
   };
@@ -191,4 +194,26 @@ describe("keeping the window for the next episode", () => {
     expect(input).toStartWith("file:///");
     expect(input).toEndWith("/media/My%20Show/ep%202.mkv");
   });
+});
+
+test("a VLC split into packages says which part is missing", () => {
+  const folder = "/usr/lib/vlc/plugins";
+  const video = `${folder}/codec/libavcodec_plugin.so`;
+  const text = `${folder}/text_renderer/libfreetype_plugin.so`;
+  const installed = (...paths: string[]) => missingVlcPlugin((path) => paths.includes(path));
+  expect(installed(folder, video, text)).toBeNull();
+  expect(installed(folder, video)).toBe("text");
+  expect(installed(folder, text)).toBe("video");
+  // Debian and others keep them elsewhere, inside VLC's own package.
+  expect(installed()).toBeNull();
+});
+
+test("sound at its own address and a web subtitle share one option", () => {
+  const web = { url: "https://m.example/v", title: "V", audioUrl: "https://m.example/a" };
+  expect(vlcItemOptions({ ...web, subtitle: "https://m.example/s.vtt" })).toContain(
+    ":input-slave=https://m.example/a#https://m.example/s.vtt",
+  );
+  const local = vlcItemOptions({ ...web, subtitle: "/tmp/s.srt" });
+  expect(local).toContain(":input-slave=https://m.example/a");
+  expect(local).toContain(":sub-file=/tmp/s.srt");
 });

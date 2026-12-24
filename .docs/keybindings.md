@@ -2,7 +2,7 @@
 title: Kunai CLI Keybindings
 description: Screen-by-screen keybinding map for the Kunai terminal shell.
 status: current
-lastReviewed: "2026-12-24T18:00:00Z"
+lastReviewed: "2026-12-24T20:00:00Z"
 ---
 
 # Kunai CLI Keybindings
@@ -324,3 +324,7 @@ the playback shell resolves through `resolvePlayerKeyRequest` exactly as a
 terminal keypress. mpv-only keys (`c`, `Shift+A`, `Ctrl+Shift+S`) are help-only entries
 in `mpv-window-keys.ts`. `mpv-bridge-keys.test.ts` fails if the two disagree
 or if the bridge takes mpv's `v` again.
+
+VLC's window has four keys (`vlc/vlc-page.ts`, `vlc/vlc-prompts.ts`): Enter skips
+an offered part, Backspace starts over after a resume, `n` and `p` ask for the next
+and previous episode. All other keys stay VLC's own.

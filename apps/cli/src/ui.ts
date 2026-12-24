@@ -22,7 +22,7 @@ import {
   type MpvHardwareAccelProbe,
   type MpvHwaccelProbeDeps,
 } from "@/infra/player/mpv-hwaccel-probe";
-import { discoverVlcBinary } from "@/infra/player/vlc/vlc-launch";
+import { discoverVlcBinary, missingVlcPlugin } from "@/infra/player/vlc/vlc-launch";
 import { redactDiagnosticValue, resolveRedactionHomeDir } from "@/services/diagnostics/redaction";
 import type { MpvHwdecMode } from "@kunai/config";
 import { resolveAnidbCurl } from "@kunai/providers";
@@ -39,6 +39,7 @@ export interface CapabilityIssue {
   readonly id:
     | "mpv-missing"
     | "vlc-missing"
+    | "vlc-plugin-missing"
     | "yt-dlp-missing"
     | "ffmpeg-missing"
     | "curl-missing"
@@ -296,6 +297,21 @@ export async function probeCapabilities(
       // Missing VLC blocks playback only — setup and non-playback shell still mount.
       severity: "degraded",
       message: "VLC not found. You can look around, but nothing will play.",
+      install: VLC_INSTALL,
+      remediation: buildRemediationLines(VLC_INSTALL),
+    });
+  }
+
+  const vlcPlugin =
+    vlcRequired && vlc && platform === "linux" ? missingVlcPlugin(options.exists) : null;
+  if (vlcPlugin) {
+    issues.push({
+      id: "vlc-plugin-missing",
+      severity: "degraded",
+      message:
+        vlcPlugin === "video"
+          ? "VLC has no ffmpeg plugin. Most videos will have no picture."
+          : "VLC has no text plugin. Subtitles and Kunai's messages will not show.",
       install: VLC_INSTALL,
       remediation: buildRemediationLines(VLC_INSTALL),
     });

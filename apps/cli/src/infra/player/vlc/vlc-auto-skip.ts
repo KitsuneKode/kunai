@@ -11,9 +11,8 @@ import {
 
 /**
  * Intro, recap and credits skipping for VLC, decided by the same functions
- * mpv uses (`playback-skip.ts`). VLC has no Kunai overlay to show a prompt, so
- * this is mpv's instant path: inside an enabled segment, seek to its end once.
- * A backward seek re-arms segments still ahead, as it does in mpv.
+ * mpv uses (`playback-skip.ts`). Inside an enabled segment VLC seeks to its end
+ * once, without mpv's countdown. A backward seek re-arms segments still ahead, as it does in mpv.
  */
 export type VlcSkipTracker = {
   readonly timing: () => PlaybackTimingMetadata | null;
@@ -21,6 +20,8 @@ export type VlcSkipTracker = {
   readonly setAutoSkipEnabled: (enabled: boolean) => void;
   /** The segment to skip now, already marked done; null when there is none. */
   readonly observe: (positionSeconds: number) => ActivePlaybackSkip | null;
+  /** The segment under the playhead that nothing has skipped, to offer it. */
+  readonly waiting: () => ActivePlaybackSkip | null;
   /** The user's skip key: the segment under the playhead whatever the toggles, once. */
   readonly manual: () => ActivePlaybackSkip | null;
 };
@@ -56,6 +57,11 @@ export function createVlcSkipTracker(
       }
       lastPosition = positionSeconds;
       return take(findActivePlaybackSkip(timing, positionSeconds, playbackSkipConfig(options)));
+    },
+    waiting: () => {
+      const segment =
+        lastPosition === null ? null : findPlaybackSegmentAtPosition(timing, lastPosition);
+      return segment && !skipped.has(segment.key) ? segment : null;
     },
     manual: () =>
       lastPosition === null ? null : take(findPlaybackSegmentAtPosition(timing, lastPosition)),
