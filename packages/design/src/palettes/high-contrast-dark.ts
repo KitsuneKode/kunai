@@ -51,6 +51,7 @@ export const highContrastDarkPalette: ThemePalette = {
   typeAnime: "#e8a6ff",
   typeSeries: "#66ebeb",
   typeMovie: "#ffe070",
+  typeVideo: "#c3f56a",
   typeMixed: "#d4c4e8",
   heatRamp: ["#171717", "#6b2944", "#a8456c", "#ff7fb0", "#ffa8c8"],
 };

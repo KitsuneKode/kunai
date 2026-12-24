@@ -66,6 +66,7 @@ export const PALETTE_WORKFLOW_ACTIONS: ReadonlySet<ShellAction> = new Set([
   "image-pane",
   "pet",
   "call-kanna",
+  "search",
   "welcome",
   "theme",
   "watch",
@@ -99,6 +100,7 @@ export const PALETTE_WORKFLOW_ACTIONS: ReadonlySet<ShellAction> = new Set([
   "mark-up-to-episode",
   "playlist-add",
   "queue-season",
+  "sleep",
   "mark-anime",
   "mark-series",
 ]);

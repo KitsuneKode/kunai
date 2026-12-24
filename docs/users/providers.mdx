@@ -211,6 +211,16 @@ depends on the server and some subtitles are burned into the video.
 
 </ProviderDocSection>
 
+<ProviderDocSection id="piratexplay" title="PirateXPlay">
+
+**Adapter role:** registered anime fallback with Japanese, English, Hindi, Tamil and Telugu audio in one stream.
+
+**Config id:** `piratexplay`.
+
+**Caveats:** which languages an episode has depends on the title, and many plays in a row can be refused for a short while.
+
+</ProviderDocSection>
+
 <ProviderDocSection id="anidap" title="Anidap">
 
 **Adapter role:** registered anime fallback. Anidap exposes multiple sub and dub server slots with provider-supplied playback headers.
@@ -344,7 +354,14 @@ Configure order in `/settings` or `~/.config/kunai/config.json`:
     "modiplay"
   ],
   "animeProvider": "anilight",
-  "animeProviderPriority": ["anizone", "kaizoku", "anidap", "kickassanime", "hianime"]
+  "animeProviderPriority": [
+    "anizone",
+    "kaizoku",
+    "anidap",
+    "kickassanime",
+    "piratexplay",
+    "hianime"
+  ]
 }
 ```
 

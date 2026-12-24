@@ -12,6 +12,7 @@ import type {
   HiddenTitlesControl,
   ShellAction,
 } from "@/app-shell/types";
+import type { EpisodeAt, SeenEpisode } from "@/domain/media/episode-map";
 import type { LocalTitleEntry } from "@/domain/palette/local-title-index";
 import type { SearchSuggestion } from "@/domain/search/suggestion-engine";
 import type { ContextualTipMoment } from "@/domain/session/contextual-tips";
@@ -23,6 +24,8 @@ export type BrowseQueryDraft = { value: string; mode: ShellMode };
 export type DetailsSheetLocalContext = {
   readonly history: DetailsSheetHistory | null;
   readonly availability: DetailsSheetAvailability | null;
+  /** Every episode you started, oldest first. */
+  readonly seen?: readonly SeenEpisode[];
 };
 
 export type BrowseShellProps<T> = {
@@ -46,7 +49,8 @@ export type BrowseShellProps<T> = {
   onLoadDiscovery?: () => Promise<BrowseShellSearchResponse<T>>;
   onLoadRecommendations?: (isCurrent: () => boolean) => Promise<BrowseShellSearchResponse<T>>;
   settings?: KitsuneConfig;
-  onQueueSelected?: (value: T) => Promise<void> | void;
+  /** May answer with what to say instead of "Added". */
+  onQueueSelected?: (value: T) => Promise<string | void> | string | void;
   /** Saves the title, or takes it off again; resolves to the line to show. */
   onWatchlistSelected?: (value: T) => Promise<string | void> | string | void;
   /** Live lookup, like `isFavorite`. */
@@ -65,7 +69,10 @@ export type BrowseShellProps<T> = {
   onResolve: (action: ShellAction, value?: T, carry?: BrowseLaneCarry) => void;
   /** Enter landed on a JUMP TO title row. */
   onTitlePick?: (entry: LocalTitleEntry) => void;
-  onSubmit: (value: T) => void;
+  /** Start this Up Next row. */
+  onQueuedPick?: (entryId: string) => void;
+  /** With an episode when one was picked, and otherwise wherever you left off. */
+  onSubmit: (value: T, at?: EpisodeAt) => void;
   onCancel: () => void;
   /**
    * Dwell prefetch: fired ~500ms after a result row stops moving, warming what
@@ -93,7 +100,7 @@ export type BrowseShellProps<T> = {
   /** Sync local corpus read (watched / followed / lists / playlists). */
   loadLocalSuggestions?: () => readonly SearchSuggestion<T>[];
   /** Your progress and offline state for a title, for the details sheet. */
-  detailsContextFor?: (titleId: string) => DetailsSheetLocalContext;
+  detailsContextFor?: (value: T) => DetailsSheetLocalContext;
   /** Test seam: keystroke → catalog-fetch debounce. Defaults to the standard delay. */
   suggestionDebounceMs?: number;
   /** Local title source — consulted once per palette open for the JUMP TO section. */

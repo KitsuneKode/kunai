@@ -59,6 +59,7 @@ import type { SyncTokenStore } from "../services/persistence/SyncTokenStore";
 import type { EpisodePlaybackSelectionService } from "../services/playback/EpisodePlaybackSelectionService";
 import type { PlaybackResolveWorkService } from "../services/playback/PlaybackResolveWorkService";
 import type { ProviderEndpointHealthService } from "../services/playback/ProviderEndpointHealthService";
+import type { SleepTimer } from "../services/playback/sleep-timer";
 import type { SourceInventoryService } from "../services/playback/SourceInventoryService";
 import type { TitlePlaybackSourceService } from "../services/playback/TitlePlaybackSourceService";
 import type { TitleProviderHealthService } from "../services/playback/TitleProviderHealthService";
@@ -101,6 +102,7 @@ export interface Container {
   readonly player: PlayerService;
   readonly playerControl: PlayerControlService;
   readonly workControl: WorkControlService;
+  readonly sleepTimer: SleepTimer;
   readonly storage: StorageService;
 
   // Persistence stores

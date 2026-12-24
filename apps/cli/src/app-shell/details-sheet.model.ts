@@ -45,6 +45,8 @@ export type DetailsSheetModel = {
     readonly title: string;
     readonly posterUrl?: string;
     readonly metaLine: string;
+    /** What it is, and with it the colour of the page. */
+    readonly kind: ContentKind;
     readonly score?: number;
     readonly genres: readonly string[];
     readonly statusLabel?: string;
@@ -66,7 +68,13 @@ export type DetailsSheetModel = {
   readonly cast: { readonly loading: boolean; readonly names: readonly string[] };
   readonly seasons: {
     readonly loading: boolean;
-    readonly items: readonly { readonly season: number; readonly label: string }[];
+    readonly items: readonly {
+      readonly season: number;
+      readonly label: string;
+      readonly episodes?: number;
+    }[];
+    /** Set for an AniList entry: one run counted from 1, whatever `items` says. */
+    readonly aired?: number;
   };
   readonly links: { readonly items: readonly TitleLink[] };
   readonly trailerUrl?: string;
@@ -138,6 +146,7 @@ export function buildDetailsSheet(input: {
       title: sanitizeTerminalText(seed.title),
       posterUrl: detail?.artwork?.poster ?? seed.posterUrl,
       metaLine: sanitizeTerminalText(metaLine),
+      kind: kind === "series" && seed.type === "movie" ? "movie" : kind,
       score,
       genres: genres.slice(0, 4).map(sanitizeTerminalText),
       statusLabel: status,
@@ -168,7 +177,9 @@ export function buildDetailsSheet(input: {
       items: (detail?.seasons ?? []).map((season) => ({
         season: season.season,
         label: sanitizeTerminalText(season.name ?? `Season ${season.season}`),
+        episodes: season.episodeCount,
       })),
+      aired: detail?.airedEpisodes,
     },
     links: {
       items: (detail?.externalLinks ?? []).map((link) => ({

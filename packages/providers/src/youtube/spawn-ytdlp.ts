@@ -8,6 +8,7 @@ const DEFAULT_YTDLP_EXIT_GRACE_MS = 2_500;
 const DEFAULT_STREAMING_OUTPUT_LIMIT_BYTES = 64 * 1024;
 
 export type YtDlpProcess = {
+  readonly pid?: number;
   readonly stdout: ReadableStream<Uint8Array>;
   readonly stderr: ReadableStream<Uint8Array>;
   readonly exited: Promise<number>;
@@ -63,6 +64,7 @@ const defaultYtDlpSpawn: YtDlpSpawn = (command) => {
     detached,
   }) as YtDlpProcess;
   return {
+    pid: proc.pid,
     stdout: proc.stdout,
     stderr: proc.stderr,
     exited: proc.exited,

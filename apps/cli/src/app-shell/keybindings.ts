@@ -1,5 +1,7 @@
 import type { LineEditorKey } from "@/app-shell/line-editor";
 
+import { BROWSE_KEYBINDINGS } from "./browse-keys";
+import { EDITING_KEYBINDINGS } from "./editing-keys";
 import type {
   HelpSection,
   KeyBinding,
@@ -8,7 +10,7 @@ import type {
   KeyScope,
   PublicShortcutMetadata,
 } from "./keybinding-types";
-import { MPV_WINDOW_KEYBINDINGS } from "./mpv-window-keys";
+import { WHILE_PLAYING_KEYBINDINGS } from "./mpv-window-keys";
 
 /**
  * Single source of truth for raw key chords (Esc / arrows / Enter / `/` / `?`, the
@@ -73,6 +75,16 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
     docs: { tier: "core", order: 30 },
   },
   {
+    id: "home",
+    chord: { input: "g", ctrl: true },
+    label: "Go home from anywhere",
+    hintLabel: "home",
+    scope: "global",
+    group: "Everywhere",
+    commandId: "search",
+    docs: { tier: "core", order: 35 },
+  },
+  {
     id: "quit",
     chord: { input: "c", ctrl: true },
     label: "Quit",
@@ -96,142 +108,9 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
     helpOnly: true,
   },
 
-  // ── Editing — handled by the line editor; documented here, not matched ──
-  {
-    id: "edit-home-end",
-    chord: { input: "a", ctrl: true },
-    display: "Ctrl+A, Ctrl+E",
-    label: "Go to the start or end of the text",
-    scope: "editing",
-    group: "Editing",
-    helpOnly: true,
-  },
-  {
-    id: "edit-delete-word",
-    chord: { input: "w", ctrl: true },
-    label: "Delete the word before the cursor",
-    scope: "editing",
-    group: "Editing",
-    helpOnly: true,
-  },
-  {
-    id: "edit-word-move",
-    chord: { named: "leftArrow", ctrl: true },
-    display: "Ctrl+←, Ctrl+→",
-    label: "Move one word",
-    scope: "editing",
-    group: "Editing",
-    helpOnly: true,
-  },
+  ...EDITING_KEYBINDINGS,
 
-  // ── Browse — letters always search, so every key here is an arrow or a chord ──
-  {
-    id: "browse-type",
-    chord: { input: "a" },
-    display: "A–Z",
-    label: "Type anywhere to search",
-    scope: "browse",
-    group: "While browsing",
-    helpOnly: true,
-  },
-  {
-    id: "browse-nav",
-    chord: { named: "downArrow" },
-    display: "↑↓",
-    label: "Move through results",
-    scope: "browse",
-    group: "While browsing",
-    helpOnly: true,
-  },
-  {
-    id: "browse-open",
-    chord: { named: "return" },
-    label: "Play the highlighted title",
-    hintLabel: "play",
-    scope: "browse",
-    group: "While browsing",
-    footerPriority: 10,
-    docs: { tier: "core", order: 50 },
-  },
-  {
-    id: "browse-mode",
-    chord: { named: "tab" },
-    display: "Tab, Shift+Tab",
-    label: "Switch between series, anime and YouTube",
-    hintLabel: "mode",
-    scope: "browse",
-    group: "While browsing",
-    footerPriority: 15,
-    docs: { tier: "core", order: 40 },
-  },
-  {
-    id: "browse-details",
-    chord: { named: "rightArrow" },
-    display: "→ or Space",
-    label: "Show title details",
-    hintLabel: "details",
-    scope: "browse",
-    group: "While browsing",
-    docs: { tier: "surface", order: 200 },
-  },
-  {
-    id: "browse-details-ctrl",
-    chord: { input: "o", ctrl: true },
-    display: "Ctrl+O",
-    label: "Show title details from the search box",
-    hintLabel: "details",
-    scope: "browse",
-    group: "While browsing",
-    docs: { tier: "surface", order: 210 },
-  },
-  {
-    id: "browse-download",
-    chord: { input: "d", ctrl: true },
-    display: "Ctrl+D",
-    label: "Download the highlighted title",
-    hintLabel: "download",
-    scope: "browse",
-    group: "While browsing",
-    docs: { tier: "surface", order: 220 },
-  },
-  {
-    id: "browse-save",
-    chord: { input: "s", ctrl: true },
-    display: "Ctrl+S",
-    label: "Save the highlighted title for later",
-    hintLabel: "save",
-    scope: "browse",
-    group: "While browsing",
-    docs: { tier: "surface", order: 230 },
-  },
-  {
-    id: "browse-not-interested",
-    chord: { input: "x", ctrl: true },
-    display: "Ctrl+X",
-    label: "Stop suggesting the highlighted title",
-    hintLabel: "not interested",
-    scope: "browse",
-    group: "While browsing",
-    docs: { tier: "surface", order: 240 },
-  },
-  {
-    id: "browse-trending",
-    chord: { input: "t", ctrl: true },
-    label: "Reload trending results",
-    hintLabel: "trending",
-    scope: "browse",
-    group: "While browsing",
-    docs: { tier: "surface", order: 260 },
-  },
-  {
-    id: "browse-filter",
-    chord: { input: "f", ctrl: true },
-    label: "Filter these results",
-    hintLabel: "narrow",
-    scope: "browse",
-    group: "While browsing",
-    docs: { tier: "surface", order: 270 },
-  },
+  ...BROWSE_KEYBINDINGS,
 
   // ── In player — mpv window; mirrors kunai-bridge.lua ──
   {
@@ -303,7 +182,7 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
     hintLabel: "source",
     scope: "player",
     group: "In the player",
-    footerPriority: 25,
+    footerPriority: 30,
     docs: { tier: "surface", order: 320 },
   },
   {
@@ -313,7 +192,7 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
     hintLabel: "episodes",
     scope: "player",
     group: "In the player",
-    footerPriority: 30,
+    footerPriority: 25,
     docs: { tier: "surface", order: 330 },
   },
   {
@@ -372,6 +251,24 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
     docs: { tier: "surface", order: 380 },
   },
   {
+    id: "player-sleep",
+    chord: { input: "z" },
+    label: "Stop by itself after a while",
+    hintLabel: "sleep timer",
+    scope: "player",
+    group: "In the player",
+    docs: { tier: "surface", order: 382 },
+  },
+  {
+    id: "player-up-next",
+    chord: { input: "w" },
+    label: "See what waits in Up Next",
+    hintLabel: "up next",
+    scope: "player",
+    group: "In the player",
+    docs: { tier: "surface", order: 385 },
+  },
+  {
     id: "title-control-menu",
     chord: { input: "m" },
     label: "Everything you can do with this title",
@@ -425,7 +322,7 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
     group: "In the player",
     docs: { tier: "surface", order: 420 },
   },
-  ...MPV_WINDOW_KEYBINDINGS,
+  ...WHILE_PLAYING_KEYBINDINGS,
 
   // ── Post-play — terminal footer ──
   {

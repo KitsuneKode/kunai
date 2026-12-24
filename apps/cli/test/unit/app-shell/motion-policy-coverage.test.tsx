@@ -52,6 +52,7 @@ const NON_ANIMATION_INTERVAL_FILES: ReadonlyMap<string, string> = new Map([
     "notification, presence, and toast timers — not a glyph frame loop",
   ],
   ["apps/cli/src/app-shell/download-status-monitor.ts", "active download queue progress poll"],
+  ["apps/cli/src/app-shell/terminal-status.ts", "progress of what plays, for the tab"],
   [
     "apps/cli/src/app-shell/lists/downloads-list.tsx",
     "reads download progress, at most four times a second",
@@ -63,6 +64,10 @@ const NON_ANIMATION_INTERVAL_FILES: ReadonlyMap<string, string> = new Map([
   [
     "apps/cli/src/app-shell/use-poster-preview.ts",
     "poster fetch debounce and delayed spinner arm, not a glyph frame loop",
+  ],
+  [
+    "apps/cli/src/app-shell/stage/use-player-remote.ts",
+    "gives up on a jump the player never made, not a frame animation",
   ],
   [
     "apps/cli/src/app-shell/stats-shell.tsx",

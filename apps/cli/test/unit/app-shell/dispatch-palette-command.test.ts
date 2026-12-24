@@ -193,6 +193,7 @@ describe("dispatchPaletteCommand", () => {
         name: "Claimed Anime",
         isAnime: true,
         queuePlaybackIntent: claimed.intent,
+        launchSource: "picked",
       },
       episode: {
         season: 1,

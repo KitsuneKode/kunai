@@ -54,6 +54,7 @@ export const kitsunebiPalette: ThemePalette = {
   typeAnime: "#f69fc5",
   typeSeries: "#68ccf5",
   typeMovie: "#e1cc49",
+  typeVideo: "#b4dc6a",
   typeMixed: "#a496bf",
   heatRamp: ["#2c1f1c", "#314e4e", "#357879", "#2ea5a7", "#3ed6d9"],
 };

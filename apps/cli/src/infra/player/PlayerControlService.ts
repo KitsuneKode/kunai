@@ -1,4 +1,5 @@
 import type { PlaybackStatsSnapshot } from "@/domain/playback/playback-stats-snapshot";
+import type { PlayerLevels, PlayerMove } from "@/domain/playback/player-move";
 import type { EpisodeInfo, PlaybackTimingMetadata, SubtitleTrack, TitleInfo } from "@/domain/types";
 
 import type { SubtitleAttachmentResult } from "./persistent-subtitle-manager";
@@ -80,6 +81,8 @@ export interface ActivePlayerControl {
   reloadSubtitles?(): Promise<void>;
   selectSubtitle?(selection: PlaybackSubtitleSelection): Promise<boolean>;
   attachSubtitles?(attachment: LateSubtitleAttachment): Promise<number | SubtitleAttachmentResult>;
+  /** Pause, jump, volume, speed. Null when the player did not take it. */
+  move?(move: PlayerMove): Promise<PlayerLevels | null>;
   skipCurrentSegment?(): Promise<boolean>;
   updateTiming?(timing: PlaybackTimingMetadata | null): void;
   updateAutoSkipEnabled?(enabled: boolean): void;

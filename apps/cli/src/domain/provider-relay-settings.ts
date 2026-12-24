@@ -21,6 +21,7 @@ export const RELAY_CAPABLE_PROVIDER_OPTIONS = [
   { value: "kaizoku-films", label: "Kaizoku Films" },
   { value: "kickassanime", label: "KickAssAnime" },
   { value: "miruro", label: "Miruro" },
+  { value: "piratexplay", label: "PirateXPlay" },
   { value: "vidlink", label: "VidLink" },
   { value: "rivestream", label: "Rivestream" },
   { value: "movy", label: "Movy" },

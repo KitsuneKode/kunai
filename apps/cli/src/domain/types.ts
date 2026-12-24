@@ -79,7 +79,14 @@ export interface TitleInfo {
   /** Deterministic anime detection carried from the TMDB classifier — for the persisted content kind only (never routing). */
   readonly isAnime?: boolean;
   readonly episodeCount?: number;
-  readonly launchSource?: "search" | "history" | "continue" | "offline-library" | "notification";
+  /** `picked`: the user chose this very episode, so nothing asks where to start. */
+  readonly launchSource?:
+    | "search"
+    | "picked"
+    | "history"
+    | "continue"
+    | "offline-library"
+    | "notification";
   /** One-shot local/online answer already chosen for this launch, if any. */
   readonly playbackSourceOverride?: "local" | "online";
   /**

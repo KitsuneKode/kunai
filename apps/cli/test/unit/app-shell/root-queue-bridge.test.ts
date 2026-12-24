@@ -4,6 +4,7 @@ import {
   claimQueuePlaybackLaunch,
   hasPendingRootQueueSelection,
   resolveRootQueueSelection,
+  titleInfoFromQueuePlaybackLaunch,
   waitForRootQueueSelection,
 } from "@/app-shell/root-queue-bridge";
 import { QueueService } from "@/domain/queue/QueueService";
@@ -72,5 +73,24 @@ test("Escape resolves null without mutating queue state", async () => {
   expect(repo.getById(head.id)?.playedAt).toBeUndefined();
   expect(repo.getById(selected.id)?.playedAt).toBeUndefined();
 
+  db.close();
+});
+
+test("a row that names an episode is a pick; a whole series asks where to start", () => {
+  const { db, repo, service, selected } = setupQueue();
+  const series = repo.enqueue({
+    title: "Whole",
+    mediaKind: "series",
+    titleId: "whole",
+    source: "manual",
+    sessionId: "s",
+  });
+  const sourceOf = (id: string) => {
+    const launch = claimQueuePlaybackLaunch(service, id);
+    return launch && titleInfoFromQueuePlaybackLaunch(launch).launchSource;
+  };
+
+  expect(sourceOf(selected.id)).toBe("picked");
+  expect(sourceOf(series.id)).toBeUndefined();
   db.close();
 });

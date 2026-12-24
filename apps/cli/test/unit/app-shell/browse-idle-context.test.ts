@@ -6,13 +6,23 @@ describe("buildBrowseIdleContext", () => {
   test("prioritizes local resume and offline-ready reads without provider calls", async () => {
     const container = {
       queueService: {
-        peekNext: () => ({
-          title: "Queued",
-          titleId: "tmdb:9",
-          mediaKind: "series",
-          season: 1,
-          episode: 3,
-        }),
+        getUnplayed: () => [
+          {
+            id: "q0",
+            title: "Starting",
+            titleId: "tmdb:8",
+            mediaKind: "movie",
+            status: "in-flight",
+          },
+          {
+            id: "q1",
+            title: "Queued",
+            titleId: "tmdb:9",
+            mediaKind: "series",
+            season: 1,
+            episode: 3,
+          },
+        ],
       },
       releaseProgressCache: {
         summarizeActive: () => ({ titleCount: 0, episodeCount: 0 }),
@@ -87,7 +97,7 @@ describe("buildBrowseIdleContext", () => {
 
     expect(idleContext?.continueWatching?.title).toBe("Resume Me");
     expect(idleContext?.offlineReadyNext?.title).toBe("Offline Next");
-    expect(idleContext?.playlistNext?.title).toBe("Queued");
+    expect(idleContext?.upNext?.titles[0]?.title).toBe("Queued");
     expect(idleContext?.savedNext).toEqual({
       title: "Saved For Later",
       titleId: "tmdb:7",
@@ -99,7 +109,7 @@ describe("buildBrowseIdleContext", () => {
     const container = {
       queueService: {
         // Movie queue items carry undefined, not null, for season/episode.
-        peekNext: () => ({ title: "The Odyssey", titleId: "tmdb:11", mediaKind: "movie" }),
+        getUnplayed: () => [{ title: "The Odyssey", titleId: "tmdb:11", mediaKind: "movie" }],
       },
       releaseProgressCache: {
         summarizeActive: () => ({ titleCount: 0, episodeCount: 0 }),
@@ -117,14 +127,14 @@ describe("buildBrowseIdleContext", () => {
       preloadedHistory: {},
     });
 
-    expect(idleContext?.playlistNext?.title).toBe("The Odyssey");
-    expect(idleContext?.playlistNext?.ep).toBeUndefined();
+    expect(idleContext?.upNext?.titles[0]?.title).toBe("The Odyssey");
+    expect(idleContext?.upNext?.titles[0]?.ep).toBeUndefined();
   });
 
   test("Continue hero uses the resume floor (>10s), the same as --continue, and skips did-not-start rows", async () => {
     const container = {
       queueService: {
-        peekNext: () => null,
+        getUnplayed: () => [],
       },
       releaseProgressCache: {
         summarizeActive: () => ({ titleCount: 0, episodeCount: 0 }),
@@ -181,7 +191,7 @@ describe("buildBrowseIdleContext", () => {
       readonly readyNext?: readonly unknown[];
     }) {
       return {
-        queueService: { peekNext: () => null },
+        queueService: { getUnplayed: () => [] },
         releaseProgressCache: {
           summarizeActive: () => ({ titleCount: 0, episodeCount: 0 }),
           getByTitleIds: () => input.releases ?? new Map(),
@@ -304,7 +314,7 @@ describe("buildBrowseIdleContext", () => {
       ["tmdb:2", { titleId: "tmdb:2", nextAiringAt: earlyToday.toISOString() }],
     ]);
     const container = {
-      queueService: { peekNext: () => null },
+      queueService: { getUnplayed: () => [] },
       releaseProgressCache: {
         summarizeActive: () => ({ titleCount: 0, episodeCount: 0 }),
         getByTitleIds: () => projections,

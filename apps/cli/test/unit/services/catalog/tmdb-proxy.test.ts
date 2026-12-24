@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
 import {
   clearTmdbSessionCache,
@@ -63,6 +63,9 @@ describe("tmdb proxy search errors", () => {
 
 describe("fetchTmdbJsonCached", () => {
   const originalFetch = globalThis.fetch;
+
+  // Another file may have left the hosts marked as down.
+  beforeEach(clearTmdbSessionCache);
 
   afterEach(() => {
     globalThis.fetch = originalFetch;

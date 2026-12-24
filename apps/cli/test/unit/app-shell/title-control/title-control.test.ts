@@ -150,7 +150,7 @@ describe("buildTitleControlMenuModel", () => {
     expect(providers?.disclosed).toBe(false);
 
     const collapsed = titleControlMenuOptions(model, new Set());
-    expect(collapsed.some((option) => option.label.startsWith("▸ Sources & data"))).toBe(true);
+    expect(collapsed.some((option) => option.label.startsWith("▸ Sources"))).toBe(true);
     expect(collapsed.some((option) => option.value === "next")).toBe(true);
 
     const expanded = titleControlMenuOptions(
@@ -276,6 +276,20 @@ describe("smart auto-launch", () => {
       kind: "auto",
       selection: { season: 2, episode: 7 },
     });
+  });
+
+  test("an episode picked by hand plays, whatever you were watching before", () => {
+    const ctx = playbackCtx({
+      launchSource: "picked",
+      history: { season: 3, episode: 7, positionSeconds: 600, completed: false },
+      preselectedEpisode: { season: 5, episode: 4 },
+    });
+    expect(resolvePlaybackEpisodeEntry(ctx)).toEqual({
+      kind: "auto",
+      selection: { season: 5, episode: 4 },
+    });
+    // Unless the menu itself was asked for.
+    expect(resolvePlaybackEpisodeEntry({ ...ctx, forceMenu: true }).kind).toBe("menu");
   });
 
   test("a notification launch without episode identity still defers to the menu", () => {

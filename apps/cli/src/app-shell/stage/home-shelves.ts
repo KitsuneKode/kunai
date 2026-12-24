@@ -4,18 +4,21 @@
 // queue, downloads, the release cache and the watchlist. A card says what it
 // is, how far along, and what Enter does. Nothing on it fetches.
 
+import type { ContentKind } from "@/domain/media/content-kind";
 import { spokenEpisode as sayEpisode } from "@/domain/media/spoken-episode";
 import { isYoutubeTitleId } from "@/domain/media/youtube-id";
 import type { LocalTitleEntry } from "@/domain/palette/local-title-index";
 import type { ShellMode } from "@/domain/types";
 
+import { kindLabel } from "../lists/list-words";
 import { formatNewSinceVisitLine, formatReadyForYouNowMeta } from "../return-loop-copy";
 import { sanitizeTerminalText } from "../shell-text";
 import type { BrowseIdleContext, HomeTitle, ShellAction } from "../types";
 
 export type HomeRun =
   | { readonly kind: "action"; readonly action: ShellAction }
-  | { readonly kind: "title"; readonly entry: LocalTitleEntry };
+  | { readonly kind: "title"; readonly entry: LocalTitleEntry }
+  | { readonly kind: "queued"; readonly entryId: string };
 
 export type HomeCard = {
   readonly id: string;
@@ -30,11 +33,13 @@ export type HomeCard = {
   /** Names the catalog row whose artwork and details belong to this card. */
   readonly titleId?: string;
   readonly titleType?: "movie" | "series";
+  /** Its colour on the page. Absent on cards that are not one title. */
+  readonly kind?: ContentKind;
   readonly verb: string;
   readonly run: HomeRun;
 };
 
-export type HomeShelfId = "continue" | "new" | "saved" | "downloaded";
+export type HomeShelfId = "continue" | "up-next" | "new" | "saved" | "downloaded";
 
 export type HomeShelf = {
   readonly id: HomeShelfId;
@@ -60,6 +65,7 @@ function titleCard(id: string, source: HomeTitle, verb: string): HomeCard {
     posterUrl: source.posterUrl,
     titleId: entry.titleId,
     titleType: entry.contentType,
+    kind: entry.mediaKind,
     verb,
     run: { kind: "title", entry },
   };
@@ -67,17 +73,18 @@ function titleCard(id: string, source: HomeTitle, verb: string): HomeCard {
 
 function continueCards(context: BrowseIdleContext): HomeCard[] {
   const cards: HomeCard[] = [];
-  const { continueWatching: watching, playlistNext: queued } = context;
+  const { continueWatching: watching } = context;
   if (watching) {
     cards.push({
       id: "continue",
       title: sanitizeTerminalText(watching.title),
       line: spokenEpisode(watching.ep),
-      note: watching.nextUp ? "Up next" : watching.remainingLabel,
+      note: watching.nextUp ? "Next episode" : watching.remainingLabel,
       progress: watching.progress,
       posterUrl: watching.posterUrl,
       titleId: watching.titleId,
       titleType: watching.mediaKind === "movie" ? "movie" : "series",
+      kind: watching.mediaKind,
       verb: watching.nextUp ? "Play" : "Resume",
       // Without a target there is nothing to resume; the full list can still help.
       run: act(watching.titleId ? "resume-continue-watching" : "continue"),
@@ -85,28 +92,42 @@ function continueCards(context: BrowseIdleContext): HomeCard[] {
   }
   const offline = offlineCard(context);
   if (offline && offline.titleId !== watching?.titleId) cards.push(offline);
-  const started = new Set([
-    watching?.titleId,
-    ...(context.shelves?.unfinished ?? []).map((title) => title.entry.titleId),
-  ]);
-  // One card a title: where someone stopped says more than its place in the queue.
-  if (queued?.titleId && !started.has(queued.titleId)) {
-    cards.push({
-      id: "queue",
-      title: sanitizeTerminalText(queued.title),
-      line: spokenEpisode(queued.ep),
-      note: "In Up Next",
-      titleId: queued.titleId,
-      titleType: queued.mediaKind === "movie" ? "movie" : "series",
-      verb: "Play",
-      run: act("play-queue-next"),
-    });
-  }
   for (const title of context.shelves?.unfinished ?? []) {
     if (cards.some((card) => card.titleId === title.entry.titleId)) continue;
     cards.push(titleCard("unfinished", title, "Resume"));
   }
   return cards;
+}
+
+function upNextCards({ upNext }: BrowseIdleContext): HomeCard[] {
+  if (!upNext) return [];
+  const cards = upNext.titles.map((queued, index): HomeCard => {
+    const kind = kindLabel(queued.mediaKind).tint;
+    return {
+      id: `queued:${queued.entryId}`,
+      title: sanitizeTerminalText(queued.title),
+      line: spokenEpisode(queued.ep) ?? (kind === "movie" ? "Film" : undefined),
+      note: index === 0 ? "Plays next" : undefined,
+      posterUrl: queued.posterUrl,
+      titleId: queued.titleId,
+      titleType: kind === "movie" ? "movie" : "series",
+      kind,
+      verb: "Play",
+      run: { kind: "queued", entryId: queued.entryId },
+    };
+  });
+  // One title has no order to change.
+  if (upNext.total < 2) return cards;
+  return [
+    ...cards,
+    {
+      id: "up-next",
+      title: "Up Next",
+      line: `${upNext.total} titles`,
+      verb: "Change the order",
+      run: act("up-next"),
+    },
+  ];
 }
 
 function offlineCard(context: BrowseIdleContext): HomeCard | null {
@@ -212,19 +233,31 @@ export function buildHomeShelves(
   const belongs = (card: HomeCard) => options.mode !== "youtube" || isYoutubeTitleId(card.titleId);
   return [
     shelf("continue", "Continue", continueCards(context).filter(belongs)),
+    shelf(
+      "up-next",
+      context.upNext && context.upNext.total > 1 ? `Up Next (${context.upNext.total})` : "Up Next",
+      upNextCards(context).filter(belongs),
+    ),
     shelf("new", "New", newCards(context, options.nowMs).filter(belongs)),
     shelf("saved", "Saved", savedCards(context).filter(belongs)),
   ].filter((candidate) => candidate.cards.length > 0);
 }
 
-export type HomePosition = { readonly shelf: number; readonly card: number };
+export type HomePosition = {
+  readonly shelf: number;
+  readonly card: number;
+  /** Keeps the place when a shelf appears or goes above this one. */
+  readonly on?: HomeShelfId;
+};
 
 /** The card at a position, after the shelves underneath it may have changed. */
 export function clampHomePosition(
   shelves: readonly HomeShelf[],
   position: HomePosition,
 ): HomePosition {
-  const shelfIndex = Math.max(0, Math.min(position.shelf, shelves.length - 1));
-  const count = shelves[shelfIndex]?.cards.length ?? 0;
-  return { shelf: shelfIndex, card: Math.max(0, Math.min(position.card, count - 1)) };
+  const kept = shelves.findIndex((candidate) => candidate.id === position.on);
+  const shelfIndex = kept >= 0 ? kept : Math.max(0, Math.min(position.shelf, shelves.length - 1));
+  const at = shelves[shelfIndex];
+  const card = Math.max(0, Math.min(position.card, (at?.cards.length ?? 0) - 1));
+  return { shelf: shelfIndex, card, on: at?.id };
 }

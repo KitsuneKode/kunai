@@ -317,6 +317,7 @@ async function attachLateSubtitlesWhenPlayerReady(
   const player = context.container.playerControl;
   const iterationSignal = attachment.playbackIterationSignal ?? context.signal;
   const deadline = Date.now() + 30_000;
+  let retryMs = 250;
 
   while (!iterationSignal.aborted && Date.now() < deadline) {
     let active = player.getActive();
@@ -331,7 +332,9 @@ async function attachLateSubtitlesWhenPlayerReady(
     const attached = await player.attachLateSubtitles(attachment, "late-subtitle-resolver");
     if (attached) return true;
 
-    await Bun.sleep(250);
+    // A player still opening its file needs time, not more questions.
+    await Bun.sleep(retryMs);
+    retryMs = Math.min(retryMs * 2, 4_000);
   }
   context.container.diagnosticsService.record(
     buildSubtitleDiagnosticEvent({

@@ -19,6 +19,7 @@ export const FRONT_DOORS = {
   anilight: "https://api.anilight.live",
   kaizoku: "https://kaizoku.site",
   anizone: "https://anizone.to",
+  piratexplay: "https://piratexplay.cc",
   anidap: "https://anidap.lol",
   allanime: "https://api.allanime.day",
   youtube: "https://www.youtube.com",

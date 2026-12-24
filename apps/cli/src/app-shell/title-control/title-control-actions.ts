@@ -54,8 +54,6 @@ export type TitleControlAction = {
   readonly reason?: string;
   readonly group: TitleControlActionGroup;
   readonly shellAction?: ShellAction;
-  /** Leading glyph, so a row is identifiable before it is read. */
-  readonly icon?: string;
   /** Compact-dialog accelerator shown on the row. */
   readonly shortcut?: string;
   /** Discards data or resets state. Rendered so it cannot be picked by accident. */
@@ -63,48 +61,8 @@ export type TitleControlAction = {
 };
 
 /**
- * Glyphs live in one map rather than baked into each label, so the icon
- * vocabulary stays consistent and a label can be rewritten by `labelFor`
- * without losing its mark.
- */
-const ACTION_ICONS: Partial<Record<TitleControlActionId, string>> = {
-  play: "▶",
-  resume: "▶",
-  restart: "↻",
-  replay: "↻",
-  next: "⏭",
-  previous: "⏮",
-  "next-season": "⏩",
-  "pick-episode": "☰",
-  cancel: "✕",
-  stop: "■",
-  source: "≡",
-  quality: "◆",
-  "lazy-resolve-source": "⣷",
-  "switch-provider": "⇄",
-  "recompute-sources": "↺",
-  fallback: "⤳",
-  recover: "✚",
-  "purge-episode-cache": "⌫",
-  "purge-title-cache": "⌫",
-  "clear-cache": "⌫",
-  "reset-provider-health": "⟲",
-  "forget-title-provider-preference": "⌫",
-  download: "↓",
-  "mark-watched": "✓",
-  "mark-unwatched": "○",
-  "mark-season-watched": "✓",
-  share: "↗",
-  bookmark: "★",
-  watchlist: "★",
-  search: "⌕",
-  diagnostics: "⚙",
-  setup: "⚙",
-};
-
-/**
  * Irreversible or state-resetting actions. These sit next to ordinary ones in
- * the same list, so without a distinct tone "Purge title cache" reads exactly
+ * the same list, so without a distinct tone "Search every episode again" reads exactly
  * like "Switch provider" — one keystroke apart from each other.
  */
 const DESTRUCTIVE_ACTIONS: ReadonlySet<TitleControlActionId> = new Set([
@@ -215,7 +173,7 @@ const ACTION_SPECS: readonly ActionSpec[] = [
   {
     id: "resume",
     label: "Resume",
-    detail: "Continue from your saved position",
+    detail: "Where you stopped",
     group: "primary",
     shellAction: "resume",
     labelFor: (ctx) => {
@@ -224,7 +182,7 @@ const ACTION_SPECS: readonly ActionSpec[] = [
     },
     detailFor: (ctx) =>
       ctx.resumeAtLabel
-        ? withEpisodeName(`Continue from ${ctx.resumeAtLabel}`, ctx.currentEpisodeName)
+        ? withEpisodeName(`From ${ctx.resumeAtLabel}`, ctx.currentEpisodeName)
         : undefined,
     when: (ctx) => {
       if (ctx.surface === "post-play") {
@@ -251,11 +209,11 @@ const ACTION_SPECS: readonly ActionSpec[] = [
     label: "Next episode",
     group: "primary",
     shellAction: "next",
-    labelFor: (ctx) => (ctx.nextEpisodeLabel ? `Next episode  ${ctx.nextEpisodeLabel}` : undefined),
-    detailFor: (ctx) =>
+    labelFor: (ctx) =>
       ctx.nextEpisodeLabel
-        ? withEpisodeName("Advance to the next released episode", ctx.nextEpisodeName)
+        ? `Next, ${ctx.nextEpisodeLabel.replace(/^S(\d+)E/u, "S$1 E")}`
         : undefined,
+    detailFor: (ctx) => ctx.nextEpisodeName,
     when: (ctx) =>
       ctx.hasNextEpisode && !ctx.seriesComplete ? enabled() : disabled("No next episode available"),
   },
@@ -269,12 +227,9 @@ const ACTION_SPECS: readonly ActionSpec[] = [
   {
     id: "pick-episode",
     shortcut: "e",
-    label: "Pick episode",
-    detail: "Choose season and episode manually",
+    label: "Pick another episode",
     group: "primary",
     shellAction: "pick-episode",
-    labelFor: (ctx) => (ctx.isAnime ? "Pick episode…" : "Pick season & episode…"),
-    detailFor: () => "Choose manually from metadata",
     when: (ctx) =>
       ctx.titleType === "series" ? enabled() : disabled("Episode selection is only for series"),
   },
@@ -377,7 +332,7 @@ const ACTION_SPECS: readonly ActionSpec[] = [
   },
   {
     id: "purge-episode-cache",
-    label: "Purge episode cache",
+    label: "Search this episode again",
     group: "providers-data",
     shellAction: "clear-cache",
     when: (ctx) =>
@@ -387,7 +342,7 @@ const ACTION_SPECS: readonly ActionSpec[] = [
   },
   {
     id: "purge-title-cache",
-    label: "Purge title cache",
+    label: "Search every episode again",
     group: "providers-data",
     shellAction: "clear-cache",
     when: (ctx) => (ctx.hasTitle ? enabled() : disabled("Select a title first")),
@@ -624,7 +579,6 @@ function buildAction(spec: ActionSpec, ctx: TitleControlContext): TitleControlAc
     shellAction: spec.shellAction,
     enabled: state.enabled,
     reason: state.reason,
-    ...(ACTION_ICONS[spec.id] ? { icon: ACTION_ICONS[spec.id] } : {}),
     ...(DESTRUCTIVE_ACTIONS.has(spec.id) ? { destructive: true } : {}),
   };
 }

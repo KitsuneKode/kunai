@@ -116,6 +116,13 @@ export const PRODUCTION_PROVIDER_MATRIX: readonly ProviderMatrixEntry[] = [
     fixture: "One Piece E01",
   },
   {
+    provider: "piratexplay",
+    command: ["bun", "test/live/provider-batch1.smoke.ts", "piratexplay"],
+    playbackCommand: mpvPlayback("piratexplay"),
+    media: "anime",
+    fixture: "Naruto E01",
+  },
+  {
     provider: "anidap",
     command: ["bun", "test/live/provider-batch1.smoke.ts", "anidap"],
     playbackCommand: mpvPlayback("anidap"),

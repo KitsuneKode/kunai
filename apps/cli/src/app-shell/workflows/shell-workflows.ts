@@ -56,6 +56,7 @@ import {
 import type { DownloadJobRecord } from "@/services/storage/storage-read-models";
 
 import { cancelRootOverlay } from "../cancel-root-overlay";
+import { goHome } from "../go-home";
 import type { ShellAction } from "../types";
 import { openMachineCheck } from "./first-run";
 import {
@@ -258,14 +259,13 @@ const actionHandlers: Record<string, ActionHandler | undefined> = {
   "export-diagnostics": (c) => handleExportDiagnostics(c),
   "report-issue": (c) => handleReportIssue(c),
   update: (c) => handleUpdate(c),
-  // The command existed with an availability gate but no handler — its owner is
-  // the companion-pane layout preference, which nothing else toggled.
   "image-pane": async (c) => {
     c.stateManager.dispatch({ type: "TOGGLE_COMPANION_PANE" });
     return "handled";
   },
   pet: (c) => toggleKanna(c),
   "call-kanna": (c) => bringKanna(c),
+  search: async (c) => goHome(c),
   welcome: async (c) => (await import("./welcome")).replayOpening(c),
   "mark-anime": (c) => handleMarkKind(c, "anime"),
   "mark-series": (c) => handleMarkKind(c, "series"),
@@ -287,13 +287,13 @@ const actionHandlers: Record<string, ActionHandler | undefined> = {
   playlist: (c) => openListScreen(c, { type: "queue", view: "playlists" }),
   "playlist-add": (c) => handlePlaylistAdd(c),
   "queue-season": (c) => handleQueueSeason(c),
+  sleep: async (c) => (await import("./sleep-workflow")).chooseSleepTimer(c),
   stats: (c) => handleStats(c),
   sync: (c) => handleSync(c),
   "sync-connect-anilist": (c) => handleSyncConnectAniList(c),
   "sync-connect-tmdb": (c) => handleSyncConnectTmdb(c),
   "sync-disconnect": (c) => handleSyncDisconnect(c),
-  // The overlay router gates on PALETTE_WORKFLOW_ACTIONS before dispatching —
-  // without a map entry here /theme listed in rootOverlay and dropped on Enter.
+  // Without an entry here, /theme is listed in rootOverlay and does nothing on Enter.
   theme: async (c) => {
     const { openThemePicker } = await import("./picker-workflows");
     await openThemePicker(c);

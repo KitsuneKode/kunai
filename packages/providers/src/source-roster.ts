@@ -91,6 +91,11 @@ export const SOURCE_ROSTER = [
     load: async () => (await import("./anizone/direct")).anizoneProviderModule,
   },
   {
+    id: "piratexplay",
+    lane: "anime",
+    load: async () => (await import("./piratexplay/direct")).piratexplayProviderModule,
+  },
+  {
     id: "anidap",
     lane: "anime",
     load: async () => (await import("./anidap/direct")).anidapProviderModule,

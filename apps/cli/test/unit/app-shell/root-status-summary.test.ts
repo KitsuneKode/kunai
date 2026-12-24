@@ -88,7 +88,7 @@ describe("buildRootStatusSummary", () => {
     expect(summary.header.tone).toBe("success");
     expect(summary.crumb).toBe("anime, hianime");
     // autoplaySessionPaused fires as the alert (playbackProblem is null)
-    expect(summary.alert?.text).toBe("⚠ autoplay paused");
+    expect(summary.alert?.text).toBe("Autoplay is off");
     expect(summary.alert?.tone).toBe("warning");
   });
 
@@ -341,7 +341,7 @@ describe("buildRootStatusSummary", () => {
       rootStatus: "error",
     });
 
-    expect(summary.alert?.text).toBe("Problem: expired stream");
+    expect(summary.alert?.text).toBe("The stream stopped");
     expect(summary.alert?.tone).toBe("warning");
   });
 
@@ -449,7 +449,7 @@ describe("buildRootStatusSummary", () => {
       downloadStatus: "2 active  ·  1 failed  ·  4 completed",
     });
 
-    expect(summary.alert?.text).toBe("⬇ 2 active  ·  1 failed  ·  4 completed");
+    expect(summary.alert?.text).toBe("2 active  ·  1 failed  ·  4 completed");
     expect(summary.alert?.tone).toBe("info");
   });
 

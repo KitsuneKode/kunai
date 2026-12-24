@@ -116,6 +116,7 @@ export class PlaybackPhase implements Phase<TitleInfo, PlaybackOutcome> {
   async execute(title: TitleInfo, context: PhaseContext): Promise<PhaseResult<PlaybackOutcome>> {
     const { logger, player, stateManager } = context.container;
     resetLateSubtitleLookups();
+    context.container.workControl.beginLaunch({ join: true });
     // Acknowledge the play intent before dependency, catalog, or episode work.
     // The shell already knows title/provider here; quality arrives only when the
     // resolve gate produces evidence, so this never presents a guessed stream as ready.
@@ -159,6 +160,7 @@ export class PlaybackPhase implements Phase<TitleInfo, PlaybackOutcome> {
         }),
       };
     } finally {
+      context.container.workControl.endLaunch();
       queueAttempt?.rollbackIfUnacknowledged("playback-aborted");
       updatePlaybackFeedback(context, { detail: null, note: null });
       await player.releasePersistentSession();

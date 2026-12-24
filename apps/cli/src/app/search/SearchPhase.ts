@@ -3,12 +3,14 @@
 import {
   buildBrowseIdleContext,
   type ContinueWatchingSelection,
+  requestBrowseIdleContextRefresh,
 } from "@/app-shell/browse-idle-context";
 import { routeSearchShellAction } from "@/app-shell/command-router";
 import { resolveCommands } from "@/app-shell/commands";
 import { tipHandlers } from "@/app-shell/contextual-tips";
 import { noteForExternalOpenFailure } from "@/app-shell/external-open-fallback";
 import { openBrowseShell } from "@/app-shell/ink-shell";
+import { pickQueuedTitle } from "@/app-shell/lists/launch-from-list";
 import {
   launchPaletteTitle,
   pickPaletteTitle,
@@ -98,7 +100,6 @@ export type SearchPhaseInput = {
 
 import {
   claimAlignedQueueLaunch,
-  episodeInfoFromQueuePlaybackLaunch,
   titleInfoFromQueuePlaybackLaunch,
 } from "@/app-shell/root-queue-bridge";
 import { SEARCH_BROWSE_COMMAND_IDS } from "@/app-shell/search-browse-command-ids";
@@ -597,6 +598,7 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
           }),
           localTitles: () => collectLocalTitleEntries(container),
           onTitlePick: (entry) => pickPaletteTitle(container, entry),
+          onQueuedPick: (entryId) => pickQueuedTitle(container, entryId),
           idleContext: latestIdleContext,
           loadIdleContext,
           // Type-ahead band sources. Remote is ONE fast registry call — never
@@ -628,7 +630,7 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
           },
           loadLocalSuggestions: () =>
             loadLocalSuggestionCorpus(container, stateManager.getState().mode),
-          detailsContextFor: (titleId) => detailsSheetContextFor(container, titleId),
+          detailsContextFor: (result) => detailsSheetContextFor(container, result),
           // Dwell prefetch (~500ms on a rested row): warms exactly what the
           // select path below pays — provider mapping, identity enrich, title
           // detail, and the episode catalog — so Enter resolves from cache.
@@ -650,8 +652,9 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
           // callbacks below are what journaled those entries in the first place.
           onUndo: () => {
             container.sessionUndo?.undoLatest();
+            requestBrowseIdleContextRefresh();
           },
-          ...browseRowMutations(container),
+          ...browseRowMutations(container, requestBrowseIdleContextRefresh),
           onPlayTrailer: (url) => {
             void playTrailer(
               {
@@ -894,8 +897,11 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
                 });
               } else {
                 const queueNext = container.queueService.peekNext();
-                if (queueNext && latestIdleContext?.playlistNext?.titleId === queueNext.titleId) {
-                  // Claim like play-queue-next does: an attached-but-unclaimed
+                if (
+                  queueNext &&
+                  latestIdleContext?.upNext?.titles[0]?.titleId === queueNext.titleId
+                ) {
+                  // Claim it: an attached-but-unclaimed
                   // intent can never satisfy the in-flight ack CAS, so the
                   // head row would stay pending forever after it played.
                   const launch = claimAlignedQueueLaunch(container, queueNext.id);
@@ -969,29 +975,6 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
             return { status: "success", value: launch.title };
           }
 
-          if (outcome.action === "play-queue-next") {
-            const next = container.queueService.peekNext();
-            if (!next) {
-              logger.info("Queue-next idle row requested with an empty queue");
-              continue;
-            }
-            // Claim the exact peeked row — do not re-peek after claim.
-            const launch = claimAlignedQueueLaunch(container, next.id);
-            if (!launch) {
-              logger.info("Queue-next claim failed; leaving row pending for retry", {
-                queueEntryId: next.id,
-              });
-              continue;
-            }
-            const title = titleInfoFromQueuePlaybackLaunch(launch);
-            stateManager.dispatch({ type: "SELECT_TITLE", title });
-            const episode = episodeInfoFromQueuePlaybackLaunch(launch);
-            if (episode) {
-              stateManager.dispatch({ type: "SELECT_EPISODE", episode });
-            }
-            return { status: "success", value: title };
-          }
-
           if (outcome.action === "recommendation") {
             const loaded = await loadSearchRoute("recommendation", context);
             routeSubtitle = loaded.subtitle;
@@ -1044,7 +1027,6 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
           !!input && "deferAnimeProviderMapping" in input && input.deferAnimeProviderMapping;
         const selectionMode = applySearchSelectionSessionRouting(container, originalSelected);
         syncSelectedResultIndex(stateManager, originalSelected);
-
         const title = await resolvePlaybackTitleFromSearchSelection(
           container,
           originalSelected,
@@ -1052,8 +1034,9 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
           context.signal,
           deferAnimeProviderMapping === true,
         );
-
-        return { status: "success", value: title };
+        if (!outcome.at) return { status: "success", value: title };
+        stateManager.dispatch({ type: "SELECT_EPISODE", episode: outcome.at });
+        return { status: "success", value: { ...title, launchSource: "picked" } };
       }
     } catch (e) {
       if (context.signal.aborted) {

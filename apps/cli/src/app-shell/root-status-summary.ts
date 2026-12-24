@@ -7,6 +7,7 @@ import type { SessionState } from "@/domain/session/SessionState";
 
 import { companionMode } from "./companion-policy";
 import { kannaText } from "./kanna-voice";
+import { failureHeadline } from "./playback-failure-view";
 import type { ShellStatusTone } from "./types";
 
 type ProviderNameLookup = {
@@ -281,24 +282,24 @@ export function buildRootStatusSummary({
   // The failure screen says it in full, so the alert would only repeat it as a code.
   if (state.playbackProblem && state.playbackStatus !== "error") {
     alert = {
-      text: `Problem: ${state.playbackProblem.cause.replaceAll("-", " ")}`,
+      text: failureHeadline(state.playbackProblem),
       tone: state.playbackProblem.severity === "blocking" ? "error" : "warning",
     };
   } else if (state.autoplaySessionPaused) {
-    alert = { text: "⚠ autoplay paused", tone: "warning" };
+    alert = { text: "Autoplay is off", tone: "warning" };
   } else if (state.autoskipSessionPaused) {
-    alert = { text: "⚠ autoskip paused", tone: "warning" };
+    alert = { text: "Skipping is off", tone: "warning" };
   } else if (state.stopAfterCurrent) {
-    alert = { text: "⚠ stop after current", tone: "warning" };
+    alert = { text: "Stops after this episode", tone: "warning" };
   } else if (downloadStatus) {
-    alert = { text: `⬇ ${downloadStatus}`, tone: "info" };
+    alert = { text: downloadStatus, tone: "info" };
   } else if (offlineMode && !isActivePlayback) {
     alert = { text: "Offline mode", tone: "info" };
   } else if (!networkAvailable && !offlineMode && !isActivePlayback) {
     // The companion states it and says what still works; with her off the
     // plain alert stands.
     alert = {
-      text: kannaText("offline", companionMode(), 0) ?? "no connection, downloads still play",
+      text: kannaText("offline", companionMode(), 0) ?? "No connection. Downloads still play",
       tone: "warning",
     };
   }

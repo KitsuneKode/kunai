@@ -46,6 +46,7 @@ export const rosePinePalette: ThemePalette = {
   typeAnime: "#c4a7e7",
   typeSeries: "#9ccfd8",
   typeMovie: "#f6c177",
+  typeVideo: "#7fb4cd",
   typeMixed: "#908caa",
   heatRamp: ["#26233a", "#4a3a4a", "#8f5f6b", "#c89a9a", "#ebbcba"],
 };

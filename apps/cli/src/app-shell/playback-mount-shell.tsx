@@ -31,8 +31,9 @@ import { buildRuntimeHealthSnapshot } from "@/services/diagnostics/runtime-healt
 import { createContainerMediaActionRouter } from "@/services/media-actions/create-container-media-action-router";
 import { isEpisodeDownloaded } from "@/services/offline/offline-episode-index";
 import { collectLocalTitleEntries } from "@/services/palette/collect-local-titles";
+import { sleepWords } from "@/services/playback/sleep-timer";
 import type { ProviderId } from "@kunai/types";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
 import { COMMAND_CONTEXTS, resolveCommandContext } from "./commands";
 import { companionMode } from "./companion-policy";
@@ -54,6 +55,7 @@ import { fallbackCommandState } from "./shell-command-model";
 import { ShellFrame } from "./shell-frame";
 import { ResizeBlocker } from "./shell-primitives";
 import { APP_LABEL } from "./shell-theme";
+import type { SendMove } from "./stage/use-player-remote";
 import type {
   LoadingShellState,
   PlaybackRecommendationRailItem,
@@ -135,7 +137,8 @@ export function buildPlaybackRootLoadingShellState(
     state.playbackStatus === "seeking" ||
     state.playbackStatus === "stalled";
 
-  const queueNextLabel = formatQueueEntryLabel(container.queueService.peekNext());
+  const queued = container.queueService.getUnplayed().filter(({ status }) => status === "pending");
+  const queueNextLabel = formatQueueEntryLabel(queued[0]);
 
   return {
     title: state.currentTitle?.name || "Resolving...",
@@ -238,6 +241,8 @@ export function buildPlaybackRootLoadingShellState(
     upNextLabel: state.episodeNavigation.hasNext
       ? state.episodeNavigation.nextLabel
       : queueNextLabel,
+    queueLabel:
+      queued.length > 1 ? `${queueNextLabel ?? ""} and ${queued.length - 1} more` : queueNextLabel,
     queueNextLabel: state.episodeNavigation.hasNext ? undefined : queueNextLabel,
     titleDetail: playingTitleDetail ?? undefined,
     // The media panel resolves the next-episode still itself (season-aware, with
@@ -343,7 +348,14 @@ export function PlaybackRootContent(input: PlaybackRootContentInput) {
     }),
     [activePlaybackStatsSnapshot, input, state.playbackNote],
   );
-  const loadingState = useMemo(() => buildPlaybackRootLoadingShellState(statsInput), [statsInput]);
+  const { sleepTimer } = input.container;
+  const sleepLabel = sleepWords(
+    useSyncExternalStore(sleepTimer.subscribe, sleepTimer.getState, sleepTimer.getState),
+  );
+  const loadingState = useMemo(
+    () => ({ ...buildPlaybackRootLoadingShellState(statsInput), sleepLabel }),
+    [statsInput, sleepLabel],
+  );
 
   const answerCountdown = (answer: "start" | "stop") => {
     const notice = state.autoNext;
@@ -391,6 +403,12 @@ export function PlaybackRootContent(input: PlaybackRootContentInput) {
     });
   }, [favoriteTitle, input.container]);
 
+  const { playerControl } = input.container;
+  const sendMove = useCallback<SendMove>(
+    async (move) => (await playerControl.getActive()?.move?.(move)) ?? null,
+    [playerControl],
+  );
+
   return (
     <LoadingShell
       key={`playback-ep-${state.currentTitle?.id ?? "none"}:${state.currentEpisode?.season ?? 0}:${state.currentEpisode?.episode ?? 0}`}
@@ -407,6 +425,7 @@ export function PlaybackRootContent(input: PlaybackRootContentInput) {
       onPickEpisode={state.currentTitle?.type === "series" ? handlers.onPickEpisode : undefined}
       onReloadSubtitles={handlers.onReloadSubtitles}
       onSkipSegment={handlers.onSkipSegment}
+      onMove={sendMove}
       onToggleAutoplay={canToggleAutoplay ? handlers.onToggleAutoplay : undefined}
       onToggleAutoskip={handlers.onToggleAutoskip}
       onStopAfterCurrent={canStopAfterCurrent ? handlers.onStopAfterCurrent : undefined}
@@ -689,6 +708,7 @@ function PlaybackShell({
           totalEpisodes={state.totalEpisodes}
           currentSeason={state.currentSeason ?? state.season}
           titleType={state.titleType}
+          contentKind={state.contentKind}
           posterUrl={state.posterUrl}
           nextEpisodeThumbUrl={state.nextEpisodeThumbUrl}
           titleDetail={state.titleDetail}

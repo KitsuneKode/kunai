@@ -89,6 +89,7 @@ jobs:
               - 'apps/cli/src/container.ts'
               - 'packages/providers/src/roster.ts'
               - 'apps/cli/src/domain/session/command-registry.ts'
+              - 'apps/cli/src/domain/session/command-list.ts'
               - 'apps/cli/src/cli-args.ts'
               - 'packages/providers/**/manifest.ts'
               - 'packages/design/**'

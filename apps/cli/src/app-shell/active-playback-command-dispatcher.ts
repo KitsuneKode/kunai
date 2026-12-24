@@ -2,6 +2,7 @@ import type { PlayerCapabilities } from "@/domain/playback/player-capabilities";
 import type { EpisodeInfo, TitleInfo } from "@/domain/types";
 import { isJsonObject } from "@kunai/types";
 
+import { requestHome } from "./go-home";
 import type { ShellAction } from "./types";
 
 type TitleSwitchSelection = {
@@ -139,6 +140,7 @@ export async function dispatchActivePlaybackCommand(
     return "handled";
   }
   if (action === "search" || action === "back-to-search") {
+    requestHome();
     // Bootstrap may have no active player yet — abort resolve first, then ask
     // player control (no-op without a player) so search still exits resolve cleanly.
     deps.workControl.cancelActive("playback-loading-command-search");

@@ -1,4 +1,5 @@
 import type { LineEditorKey } from "@/app-shell/line-editor";
+import type { PlayerMove } from "@/domain/playback/player-move";
 
 import { resolveKeybinding, resolvePlaybackBindingEffect } from "./keybinding-runtime";
 import { KEYBINDINGS } from "./keybindings";
@@ -12,6 +13,7 @@ export type PlaybackShellInputHandlers = {
   readonly onNext?: () => void;
   readonly onPrevious?: () => void;
   readonly onSkipSegment?: () => void;
+  readonly onMove?: (move: PlayerMove) => void;
   readonly onPickEpisode?: () => void;
   readonly onPickSource?: () => void;
   readonly onPickQuality?: () => void;
@@ -33,6 +35,8 @@ export type PlaybackShellInputContext = {
   readonly recoveryViewActive: boolean;
   /** Active playback with stall or issue copy (r/f/o/d row). */
   readonly playbackTroubleActive: boolean;
+  /** Seconds, once the player has said. */
+  readonly duration?: number;
   readonly handlers: PlaybackShellInputHandlers;
 };
 
@@ -47,6 +51,7 @@ export type PlaybackShellInputEffect =
   | { readonly kind: "next" }
   | { readonly kind: "previous" }
   | { readonly kind: "skip-segment" }
+  | { readonly kind: "move"; readonly move: PlayerMove }
   | { readonly kind: "reload-subtitles" }
   | { readonly kind: "return-to-search" }
   | { readonly kind: "toggle-autoplay" }
@@ -96,12 +101,15 @@ function resolveBootstrapKeys(
 }
 
 function resolvePlayingKeys(
-  _input: string,
+  input: string,
   key: string,
   ctx: PlaybackShellInputContext,
 ): PlaybackShellInputEffect | null {
   const { handlers } = ctx;
   if (key === "r" && handlers.onRecover) return { kind: "recover" };
+  if (/^\d$/.test(input) && ctx.duration && handlers.onMove) {
+    return { kind: "move", move: { kind: "go", to: (Number(input) / 10) * ctx.duration } };
+  }
   return null;
 }
 
@@ -133,6 +141,8 @@ export function resolvePlaybackShellInput(
   ctx: PlaybackShellInputContext,
 ): PlaybackShellInputEffect | null {
   const normalized = normalizedKey(input);
+  // Ctrl+G is not g. Chords only ever match a binding that names them.
+  const chord = key.ctrl === true || key.meta === true;
   const isPlaying = ctx.operation === "playing";
   const scopes: readonly import("./keybindings").KeyScope[] = isPlaying
     ? ["player"]
@@ -148,7 +158,9 @@ export function resolvePlaybackShellInput(
           canOpenSourcePicker: ctx.canOpenSourcePicker,
           handlers: ctx.handlers,
         })
-      : resolveRecoveryOrTroubleKeys(input, normalized, ctx);
+      : chord
+        ? null
+        : resolveRecoveryOrTroubleKeys(input, normalized, ctx);
     if (recoveryEffect) return recoveryEffect;
   }
 
@@ -163,6 +175,7 @@ export function resolvePlaybackShellInput(
     if (bindingEffect) return bindingEffect;
   }
 
+  if (chord) return null;
   if (!isPlaying) {
     return resolveBootstrapKeys(input, normalized, ctx);
   }
@@ -205,6 +218,9 @@ export function applyPlaybackShellInputEffect(
       return;
     case "skip-segment":
       handlers.onSkipSegment?.();
+      return;
+    case "move":
+      handlers.onMove?.(effect.move);
       return;
     case "reload-subtitles":
       handlers.onReloadSubtitles?.();

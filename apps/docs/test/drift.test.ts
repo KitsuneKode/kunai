@@ -13,7 +13,7 @@ const DOCS_ROOT = path.join(ROOT, "docs");
 const PROVIDER_ROSTER_PATHS = ["source-roster.ts", "roster.ts"].map((file) =>
   path.join(ROOT, "packages/providers/src", file),
 );
-const REGISTRY_PATH = path.join(ROOT, "apps/cli/src/domain/session/command-registry.ts");
+const REGISTRY_PATH = path.join(ROOT, "apps/cli/src/domain/session/command-list.ts");
 const DEFAULT_CONFIG_PATH = path.join(ROOT, "packages/config/src/defaults.ts");
 const PLATFORM_ASSETS_PATH = path.join(ROOT, "apps/cli/src/services/update/platform-assets.ts");
 const INTERNAL_PROVIDERS_PATH = path.join(ROOT, ".docs/providers.md");
@@ -160,9 +160,9 @@ describe("docs codegen drift", () => {
     expect(activeEnd).toBeGreaterThan(activeStart);
     expect(activeSection).not.toContain("| AniDB");
     expect(content).toContain(
-      '`animeProviderPriority: ["anizone", "kaizoku", "anidap", "kickassanime", "hianime", "animegg", "allanime", "miruro"]`',
+      '`animeProviderPriority: ["anizone", "kaizoku", "anidap", "kickassanime", "piratexplay", "hianime", "animegg", "allanime", "miruro"]`',
     );
-    expect(content).toContain("provider-defaults revision 20");
+    expect(content).toContain("provider-defaults revision 21");
   });
 
   test("command count matches registry parse", () => {

@@ -1,4 +1,5 @@
 import type { TitleDetail } from "@/domain/catalog/title-detail";
+import type { EpisodeAt } from "@/domain/media/episode-map";
 import type { AskedSource } from "@/domain/playback/asked-source";
 import type { PlaybackFailoverNotice } from "@/domain/playback/playback-failover-notice";
 import type { PlaybackFailureClass } from "@/domain/playback/playback-failure-class";
@@ -89,6 +90,7 @@ export type ShellAction =
   | "playlist"
   | "playlist-add"
   | "queue-season"
+  | "sleep"
   | "stats"
   | "sync"
   | "sync-connect-anilist"
@@ -108,7 +110,6 @@ export type ShellAction =
   | "resume-continue-watching"
   | "continue"
   | "play-offline-ready"
-  | "play-queue-next"
   | "play-local"
   | "watch-online"
   | "menu";
@@ -279,6 +280,10 @@ export type LoadingShellState = {
   hasPreviousEpisode?: boolean;
   /** What plays after this — the next episode, else the Up Next queue head. */
   upNextLabel?: string;
+  /** What waits in Up Next, whatever this series does next. */
+  queueLabel?: string;
+  /** "In 24 min", while the sleep timer runs. */
+  sleepLabel?: string | null;
   latestIssue?: string | null;
   /**
    * Structured resolve/playback problem. Authoritative for alarm UI.
@@ -338,6 +343,16 @@ export type HomeTitle = {
   readonly posterUrl?: string;
 };
 
+export type QueuedHomeTitle = {
+  /** The Up Next row, so Enter starts this one and not the first. */
+  readonly entryId: string;
+  readonly title: string;
+  readonly ep?: string;
+  readonly titleId: string;
+  readonly mediaKind: string;
+  readonly posterUrl?: string;
+};
+
 export type BrowseIdleContext = {
   /** More titles behind the lead rows below, newest first. */
   shelves?: {
@@ -345,21 +360,14 @@ export type BrowseIdleContext = {
     readonly fresh: readonly HomeTitle[];
     readonly saved: readonly HomeTitle[];
   };
-  playlistNext?: {
-    title: string;
-    ep?: string;
-    titleId: string;
-    mediaKind: string;
-    season?: number;
-    episode?: number;
-    absoluteEpisode?: number;
-  };
+  /** Up Next, first to play first. */
+  upNext?: { readonly titles: readonly QueuedHomeTitle[]; readonly total: number };
   continueWatching?: {
     title: string;
     ep?: string;
     remainingLabel?: string;
     titleId?: string;
-    mediaKind?: "movie" | "series" | "video";
+    mediaKind?: import("@/domain/media/content-kind").ContentKind;
     /** The last episode is finished and `ep` is the next one, not a resume. */
     nextUp?: boolean;
     /** Watched share of the episode being resumed, 0 to 1. */
@@ -473,7 +481,7 @@ export type ShellPickerOption<T> = {
 export type BrowseLaneCarry = { readonly query: string; readonly run: boolean };
 
 export type BrowseShellResult<T> =
-  | { type: "selected"; value: T }
+  | { type: "selected"; value: T; at?: EpisodeAt }
   | {
       type: "action";
       action: ShellAction;
@@ -608,6 +616,7 @@ export function toShellAction(commandId: AppCommandId): ShellAction {
     case "up-next":
     case "playlist-add":
     case "queue-season":
+    case "sleep":
     case "stats":
     case "sync":
     case "sync-connect-anilist":

@@ -22,7 +22,7 @@
 #   bash "$(git rev-parse --show-toplevel)/scripts/vercel-ignored-build.sh" \
 #     apps/docs docs packages/design packages/types package.json bun.lock \
 #     apps/cli/src/cli-args.ts packages/providers/src/roster.ts packages/providers/src/source-roster.ts \
-#     apps/cli/src/domain/session/command-registry.ts \
+#     apps/cli/src/domain/session/command-registry.ts apps/cli/src/domain/session/command-list.ts \
 #     apps/cli/src/app-shell/keybindings.ts
 #
 # Keep the dashboard's "Skip deployments when there are no changes" toggle

@@ -52,8 +52,9 @@ export const paperSakuraPalette: ThemePalette = {
   faint: "#c5b5c2",
 
   typeAnime: "#7a2c96",
-  typeSeries: "#0d6b6b",
-  typeMovie: "#7d5900",
+  typeSeries: "#0b6363",
+  typeMovie: "#745200",
+  typeVideo: "#4b6400",
   typeMixed: "#5c4a6b",
   heatRamp: ["#e8dee6", "#e0b3c4", "#cf7b9a", "#b52659", "#9e1c4b"],
 };

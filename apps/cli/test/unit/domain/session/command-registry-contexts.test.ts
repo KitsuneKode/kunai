@@ -45,6 +45,7 @@ describe("command registry contexts", () => {
       "toggle-autoplay",
       "toggle-autoskip",
       "stop-after-current",
+      "sleep",
       "downloads",
       "library",
       "notifications",
@@ -69,10 +70,10 @@ describe("command registry contexts", () => {
       "menu",
       "about",
       "update",
+      "search",
       "quit",
     ] satisfies readonly AppCommandId[]);
 
-    expect(COMMAND_CONTEXTS.activePlayback).not.toContain("search");
     expect(COMMAND_CONTEXTS.activePlayback).not.toContain("clear-history");
   });
 
@@ -148,6 +149,7 @@ describe("command registry contexts", () => {
       "toggle-autoplay",
       "toggle-autoskip",
       "stop-after-current",
+      "sleep",
       "previous",
       "next-season",
       "provider",

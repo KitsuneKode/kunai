@@ -64,6 +64,7 @@ export const GUIDE_SECTIONS: readonly GuideSection[] = [
       { command: "toggle-autoplay" },
       { command: "toggle-autoskip" },
       { command: "stop-after-current" },
+      { command: "sleep" },
     ],
   },
   {

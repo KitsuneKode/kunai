@@ -222,6 +222,14 @@ const INHERITED_ANIME_DEFAULTS: readonly {
     animeProvider: "anilight",
     priorities: [["anizone", "anidap", "kickassanime", "hianime", "animegg", "allanime", "miruro"]],
   },
+  // Revision 21 adds PirateXPlay behind KickAssAnime.
+  {
+    revision: 20,
+    animeProvider: "anilight",
+    priorities: [
+      ["anizone", "kaizoku", "anidap", "kickassanime", "hianime", "animegg", "allanime", "miruro"],
+    ],
+  },
 ];
 
 export function shouldMigrateInheritedAnimeDefaults(loaded: Partial<KitsuneConfig>): boolean {

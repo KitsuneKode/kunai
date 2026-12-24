@@ -8,6 +8,7 @@ import {
 import { dbg } from "@/logger";
 import { postAniListGraphql } from "@/services/catalog/anilist-client";
 import { fetchArmIdGraph } from "@/services/catalog/arm-client";
+import { lookupFetch } from "@/services/network/lookup-fetch";
 import { setBoundedMapEntry } from "@kunai/core";
 import { fetchAnidbMalId } from "@kunai/providers";
 import { isJsonNumber, isJsonObject } from "@kunai/types";
@@ -65,7 +66,7 @@ async function fetchMalIdFromAllAnimeShow(
 
   try {
     const query = "query ($id: String!) { show(_id: $id) { malId } }";
-    const res = await fetch(ALLANIME_MAL_LOOKUP_API, {
+    const res = await lookupFetch(ALLANIME_MAL_LOOKUP_API, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -393,7 +394,7 @@ export async function fetchAniSkipTimingMetadataDetailed(opts: {
   if (episodeLength !== undefined) params.set("episode_length", String(episodeLength));
 
   try {
-    const res = await fetch(`${ANISKIP_API}/${malId}/${episode}?${params.toString()}`, {
+    const res = await lookupFetch(`${ANISKIP_API}/${malId}/${episode}?${params.toString()}`, {
       signal: withTimeoutSignal(signal, 5_000),
       headers: { accept: "application/json" },
     });

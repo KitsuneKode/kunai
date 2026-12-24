@@ -18,6 +18,8 @@ export type VlcStatus = {
   readonly displayedPictures: number;
   /** Playback speed, 1 when VLC does not say. */
   readonly rate: number;
+  /** 256 is full volume. */
+  readonly volume: number;
   /** VLC's ids for the subtitle streams it has open, as `subtitle_track` takes them. */
   readonly subtitleTrackIds: readonly number[];
 };
@@ -41,6 +43,8 @@ export function parseVlcStatus<T>(json: T): VlcStatus | null {
   const displayed = stats && isJsonNumber(stats.displayedpictures) ? stats.displayedpictures : 0;
 
   const rate = isJsonNumber(json.rate) && json.rate > 0 ? json.rate : 1;
+
+  const volume = isJsonNumber(json.volume) ? Math.max(0, json.volume) : 256;
 
   let video: VlcStatus["video"];
   const subtitleTrackIds: number[] = [];
@@ -75,6 +79,7 @@ export function parseVlcStatus<T>(json: T): VlcStatus | null {
     durationSeconds: length,
     displayedPictures: displayed,
     rate,
+    volume,
     subtitleTrackIds,
   };
   return video ? { ...status, video } : status;

@@ -40,6 +40,6 @@ describe("header connectivity reactivity", () => {
       networkAvailable: connectivity.isOnline(),
       offlineMode: false,
     });
-    expect(offlineSummary.alert?.text).toContain("no connection");
+    expect(offlineSummary.alert?.text).toContain("No connection");
   });
 });

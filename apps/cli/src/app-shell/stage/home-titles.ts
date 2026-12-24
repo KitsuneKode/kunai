@@ -19,7 +19,7 @@ import { minutesLeftLabel } from "../human-time";
 import type { BrowseIdleContext, HomeTitle } from "../types";
 
 /** More than any terminal shows in one row; the rest is what History is for. */
-const SHELF_LIMIT = 10;
+export const HOME_SHELF_LIMIT = 10;
 const SCAN_LIMIT = 60;
 
 export type HomeTitleInput = {
@@ -74,13 +74,13 @@ export function collectHomeTitles(
       posterUrl: entry.posterUrl,
     };
     const shelf = isNew ? fresh : unfinished;
-    if (shelf.length < SHELF_LIMIT) shelf.push(title);
+    if (shelf.length < HOME_SHELF_LIMIT) shelf.push(title);
   }
 
   return {
     unfinished,
     fresh,
-    saved: input.watchlist.slice(0, SHELF_LIMIT).map((item) => ({
+    saved: input.watchlist.slice(0, HOME_SHELF_LIMIT).map((item) => ({
       entry: listTitleEntry(item, "Watchlist"),
       posterUrl: posters.get(item.titleId),
     })),

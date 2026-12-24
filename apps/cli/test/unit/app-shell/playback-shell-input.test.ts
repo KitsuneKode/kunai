@@ -81,6 +81,23 @@ describe("resolvePlaybackShellInput", () => {
     expect(resolvePlaybackShellInput("v", emptyKey(), ctx)).toBeNull();
   });
 
+  test("a chord never counts as its plain letter", () => {
+    for (const operation of ["loading", "playing"] as const) {
+      const ctx = {
+        operation,
+        cancellable: false,
+        fallbackAvailable: true,
+        canOpenSourcePicker: true,
+        recoveryViewActive: true,
+        playbackTroubleActive: true,
+        handlers: handlers(),
+      };
+      for (const letter of ["g", "h", "r", "d", "o"]) {
+        expect(resolvePlaybackShellInput(letter, { ctrl: true }, ctx)).toBeNull();
+      }
+    }
+  });
+
   test("bootstrap footer keys resolve before playback starts", () => {
     const ctx = {
       operation: "loading" as const,

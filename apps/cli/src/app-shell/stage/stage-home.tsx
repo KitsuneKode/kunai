@@ -12,7 +12,7 @@ import { MouseTarget } from "../mouse/MouseRegions";
 import { plainModeEnabled } from "../plain-mode";
 import type { PictureSlot } from "../poster-types";
 import { measureColumns, truncateLine } from "../shell-text";
-import { palette } from "../shell-theme";
+import { contentTintColor, palette } from "../shell-theme";
 import { PosterOutput } from "../SixelPosterPane";
 import type { BrowseShellOption } from "../types";
 import { usePosterPreview } from "../use-poster-preview";
@@ -80,6 +80,8 @@ export function firstVisibleCard(selected: number, count: number, visible: numbe
   return Math.max(0, Math.min(selected - Math.floor(visible / 2), count - visible));
 }
 
+const cardColor = ({ kind }: HomeCard) => (kind ? contentTintColor(kind) : palette.accent);
+
 function HomePoster({
   card,
   slot,
@@ -125,7 +127,7 @@ function HomePoster({
           <PosterOutput poster={poster} />
         )}
       </Box>
-      <Text color={palette.accent}>{selected ? "━".repeat(columns) : " "}</Text>
+      <Text color={cardColor(card)}>{selected ? "━".repeat(columns) : " "}</Text>
     </Box>
   );
 }
@@ -145,7 +147,7 @@ function CardRow({
   const plain = plainModeEnabled();
   return (
     <Box width={width} backgroundColor={selected && !plain ? palette.surfaceActive : undefined}>
-      <Text color={palette.accent}>{selected ? (plain ? "> " : "▌ ") : "  "}</Text>
+      <Text color={cardColor(card)}>{selected ? (plain ? "> " : "▌ ") : "  "}</Text>
       <Box width={titleWidth} flexShrink={0}>
         <Text bold={selected} color={palette.text}>
           {truncateLine(card.title, titleWidth - 1)}
@@ -223,7 +225,7 @@ export function StageHome({
           ) : null}
           {card.progress === undefined ? null : (
             <Box>
-              <StageBar share={card.progress} width={barWidth} />
+              <StageBar share={card.progress} width={barWidth} tint={card.kind} />
               <Text color={palette.textDim}>{card.note ? `  ${card.note}` : ""}</Text>
             </Box>
           )}

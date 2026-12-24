@@ -19,6 +19,7 @@ import { setSessionLane, switchSessionMode } from "@/app/session/mode-switch";
 import { requestAppShutdown } from "@/app/session/shutdown-request";
 import type { Container } from "@/container";
 import { deriveOfflineMode } from "@/domain/session/offline-mode";
+import { isPlaybackSessionActive } from "@/domain/session/SessionState";
 import type { SessionStateManager } from "@/domain/session/SessionStateManager";
 import { detectImageCapability, isKittyCompatible } from "@/image";
 import { canProbeTerminal } from "@/image/probe";
@@ -36,6 +37,7 @@ import { recordRender } from "./diagnostics/render-trace";
 import { createDismissTimerRegistry, shellFeedbackTimers } from "./dismiss-timer-registry";
 import { startDownloadStatusMonitor } from "./download-status-monitor";
 import { ExitShell } from "./exit-shell";
+import { goHome } from "./go-home";
 import { useSessionUndoLine } from "./hooks/use-session-undo-line";
 import { deleteAllKittyImages } from "./image-pane";
 import {
@@ -91,6 +93,7 @@ import { closeSounds } from "./sound/sounds";
 import { useStageState } from "./stage/stage-store";
 import { stdinManager } from "./stdin-manager";
 import { getNextStreakMilestone } from "./streak-milestone";
+import { startTerminalStatus } from "./terminal-status";
 import { selectTransientRow } from "./transient-row";
 import { type ShellAction, type ShellStatusTone } from "./types";
 import { useSessionSelector } from "./use-session-selector";
@@ -98,14 +101,6 @@ import { useShellDimensions } from "./use-viewport-policy";
 
 export { openPlaybackShell } from "./playback-mount-shell";
 
-const ACTIVE_PLAYBACK_STATUSES = [
-  "ready",
-  "buffering",
-  "seeking",
-  "stalled",
-  "playing",
-  "paused",
-] as const;
 // Statuses where mpv owns the session and `q` means stop, not cancel. `ready`
 // is deliberately absent: bootstrap can sit in `ready` before first frame, and
 // cancel must stay available there (it always has been).
@@ -552,6 +547,7 @@ export function AppRoot({ container }: { container: Container }) {
   // The shutdown coordinator in main.ts owns cleanup.
   useInput((input, key) => {
     if (key.ctrl && input === "l") redrawScreen();
+    if (key.ctrl && input === "g") goHome(container);
     if ((input === "c" && key.ctrl) || input === "\x03") {
       stdinManager.cleanup();
       requestAppShutdown({ reason: "SIGINT", exitCode: 130 });
@@ -575,9 +571,8 @@ export function AppRoot({ container }: { container: Container }) {
     [container],
   );
 
-  // Eager Discord presence: choosing Discord in settings opens the local IPC pipe here and
-  // after saves that enable Discord / change the Discord app id (applySettings disconnects first).
-  // Failures backoff inside PresenceServiceImpl; never block Ink on this task.
+  // Turning Discord on, or changing its app id, connects right away. Retries wait
+  // inside PresenceServiceImpl, so this never holds up a frame.
   const presenceProvider = container.config.presenceProvider;
   const presenceDiscordClientId = container.config.presenceDiscordClientId;
   useEffect(() => {
@@ -657,9 +652,8 @@ export function AppRoot({ container }: { container: Container }) {
     state.currentEpisode?.episode,
   ]);
 
-  const playbackIsActive = ACTIVE_PLAYBACK_STATUSES.some(
-    (status) => status === state.playbackStatus,
-  );
+  const playbackIsActive =
+    state.playbackStatus !== "loading" && isPlaybackSessionActive(state.playbackStatus);
   const rootStatus = resolveShellRootStatus(state);
   const playbackSubtitle = buildPlaybackSubtitleLine(state);
   const playbackSubtitleStatus = buildPlaybackSubtitleStatusLine(state);
@@ -1129,9 +1123,7 @@ export function AppRoot({ container }: { container: Container }) {
               : headerStatusForRoot(rootStatus, rootStatusSummary.header).label
           }
           statusColor={statusColor(headerStatusForRoot(rootStatus, rootStatusSummary.header).tone)}
-          // Terminal size is noise at a comfortable size — only surface it when the
-          // terminal is cramped enough to actually affect the layout (then it reads
-          // as a useful "resize me" hint rather than permanent header clutter).
+          // Only worth saying when it is small enough to change the layout.
           size={shellWidth < 100 || shellHeight < 30 ? `${shellWidth}×${shellHeight}` : undefined}
           width={Math.max(0, shellWidth - 2)}
         />
@@ -1259,9 +1251,11 @@ export function launchSessionApp(container: Container) {
     throw error;
   }
   const exitPromise = rootShellInk.waitUntilExit();
+  const stopTerminalStatus = startTerminalStatus(container);
   rootShellExitPromise = exitPromise;
 
   const releaseShell = () => {
+    stopTerminalStatus();
     mouseSession?.dispose();
     sixelOverlayManager.discard();
     rootShellInk = null;

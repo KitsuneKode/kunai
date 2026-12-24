@@ -35,6 +35,7 @@ import { StageNext } from "./stage/stage-next";
 import { StageFact, stageMargin } from "./stage/stage-parts";
 import { StagePlaying } from "./stage/stage-playing";
 import { useStageMounted } from "./stage/stage-store";
+import { usePlayerRemote, type SendMove } from "./stage/use-player-remote";
 import type { FooterAction, LoadingShellState, ShellPanelLine } from "./types";
 import { usePlayerKeyRequests } from "./use-player-key-requests";
 import { useDebouncedViewportPolicy } from "./use-viewport-policy";
@@ -128,8 +129,8 @@ function PlaybackShellInput({
     }
     if (counting && modifiers.return) return input.handlers.onNext?.();
     if (modifiers.escape && (input.cancellable || counting) && onCancel) return onCancel();
-    // Unbound here otherwise, and the service no-ops when nothing is undoable.
-    if (isUndoKey(key, modifiers) && onUndo) {
+    // Only with Ctrl: a bare z is the sleep timer here.
+    if (modifiers.ctrl && isUndoKey(key, modifiers) && onUndo) {
       onUndo();
       return;
     }
@@ -152,6 +153,7 @@ export const LoadingShell = React.memo(function LoadingShell({
   onNext,
   onPrevious,
   onSkipSegment,
+  onMove,
   onPickStreams: _onPickStreams,
   onPickEpisode,
   onPickSource,
@@ -174,6 +176,7 @@ export const LoadingShell = React.memo(function LoadingShell({
   onNext?: () => void;
   onPrevious?: () => void;
   onSkipSegment?: () => void;
+  onMove?: SendMove;
   onPickStreams?: () => void;
   onPickEpisode?: () => void;
   onPickSource?: () => void;
@@ -248,6 +251,13 @@ export const LoadingShell = React.memo(function LoadingShell({
     })();
   }, [onToggleFavorite]);
 
+  const remote = usePlayerRemote({
+    send: isPlaying && !state.autoNext ? onMove : undefined,
+    position: state.currentPosition,
+    duration: state.duration,
+  });
+  const move = remote?.move;
+
   const playbackInputHandlers = React.useMemo(
     () => ({
       onCancel,
@@ -257,6 +267,7 @@ export const LoadingShell = React.memo(function LoadingShell({
       onNext,
       onPrevious,
       onSkipSegment,
+      onMove: move,
       onPickEpisode,
       onPickSource,
       onPickQuality,
@@ -276,6 +287,7 @@ export const LoadingShell = React.memo(function LoadingShell({
       onNext,
       onPrevious,
       onSkipSegment,
+      move,
       onPickEpisode,
       onPickSource,
       onPickQuality,
@@ -297,6 +309,7 @@ export const LoadingShell = React.memo(function LoadingShell({
     canOpenSourcePicker,
     recoveryViewActive: Boolean(recoveryView),
     playbackTroubleActive,
+    duration: state.duration,
     handlers: playbackInputHandlers,
   };
   const { columns, rows } = loadingViewport;
@@ -450,6 +463,7 @@ export const LoadingShell = React.memo(function LoadingShell({
             (state.playerCapabilities ?? MANAGED_MPV_CAPABILITIES).autoSkip
           }
           diagnostics={diagnostics}
+          remote={remote}
           onShare={canShare ? () => state.onCommandAction?.("share") : undefined}
         />
       ) : recoveryView?.state.kind === "error" ? (
