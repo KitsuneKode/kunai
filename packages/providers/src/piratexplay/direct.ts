@@ -225,14 +225,16 @@ async function sniffCaptionFormat(
   }
 }
 
-function selectAudioPresentation(
-  renditions: readonly HlsAudioRendition[],
-  requested: "sub" | "dub",
-): {
+type AudioChoice = {
   readonly presentation: "sub" | "dub";
   readonly language: string;
   readonly nativeLabel?: string;
-} {
+};
+
+function selectAudioPresentation(
+  renditions: readonly HlsAudioRendition[],
+  requested: "sub" | "dub",
+): AudioChoice {
   if (renditions.length === 0) {
     return { presentation: requested, language: requested === "dub" ? "en" : "ja" };
   }

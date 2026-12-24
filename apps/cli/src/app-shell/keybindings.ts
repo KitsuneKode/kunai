@@ -182,7 +182,7 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
     hintLabel: "source",
     scope: "player",
     group: "In the player",
-    footerPriority: 25,
+    footerPriority: 30,
     docs: { tier: "surface", order: 320 },
   },
   {
@@ -192,7 +192,7 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
     hintLabel: "episodes",
     scope: "player",
     group: "In the player",
-    footerPriority: 30,
+    footerPriority: 25,
     docs: { tier: "surface", order: 330 },
   },
   {

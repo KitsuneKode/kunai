@@ -740,6 +740,7 @@ describe("agent wiring · shell v4 narrow layout", () => {
         s.press(K.enter);
         await s.waitForFrame(onPlaying, "playback live", 30_000);
 
+        await s.waitSettled();
         const frame = s.frame();
         expectFrameWithinWidth(frame, 40);
         expect(frame).toMatch(/Smoke Movie +Home +Share/);
@@ -1601,6 +1602,7 @@ describe("agent wiring · playing", () => {
       },
       async (s) => {
         await openNowPlaying(s, "series", "Smoke Series");
+        await s.waitSettled();
         const frame = s.frame();
         const strip = keyRow(frame);
         expect(strip).toContain("q stop");
@@ -1626,6 +1628,7 @@ describe("agent wiring · playing", () => {
       },
       async (s) => {
         await openNowPlaying(s, "series", "Smoke Series");
+        await s.waitSettled();
         const frame = s.frame();
         // Plain text wraps, so the keys may take two lines.
         expect(frame).toContain("[e] episodes");

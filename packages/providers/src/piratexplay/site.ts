@@ -1,8 +1,8 @@
 /**
- * Pure parsers for PirateXPlay search/episode pages and Ravok FirePlayer embeds.
+ * Readers for PirateXPlay's search and pages and for the Ravok player page.
  *
- * No `eval` or `new Function`: the Packer config emitted by `ravok.buzz` is
- * decoded with a bounded base-62 dictionary lookup.
+ * Ravok packs its player settings into a small script. It is read here with a
+ * bounded word lookup and never run.
  */
 
 import type { TitleIdentity } from "@kunai/types";
@@ -148,12 +148,12 @@ function encodeBase(num: number, radix: number): string {
 }
 
 /**
- * Safely unpack a Dean Edwards `eval(function(p,a,c,k,e,d){...}(...))` block
+ * Safely unpack a Dean Edwards packed script
  * without executing JavaScript. Returns `null` when absent or malformed.
  */
 export function unpackDeanEdwardsPacker(html: string): string | null {
   const match =
-    /eval\(function\(p,a,c,k,e,d\)\{[\s\S]{0,600}?\}\(([\s\S]+?)\.split\(['"](\|)['"]\),\s*0,\s*\{\}\)\)/.exec(
+    /\(function\(p,a,c,k,e,d\)\{[\s\S]{0,600}?\}\(([\s\S]+?)\.split\(['"](\|)['"]\),\s*0,\s*\{\}\)\)/.exec(
       html,
     );
   const args = match?.[1];

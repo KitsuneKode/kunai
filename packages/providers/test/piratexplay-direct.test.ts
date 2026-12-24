@@ -57,15 +57,13 @@ const BASE_INPUT: ProviderResolveInput = {
   allowedRuntimes: ["direct-http"],
 };
 
-function makeContext(handler: (url: string, init?: RequestInit) => Promise<Response>) {
+function makeContext(
+  handler: (url: string, init?: RequestInit) => Promise<Response>,
+): ProviderRuntimeContext {
   return {
-    providerId: "piratexplay",
     now: () => "2026-12-24T00:00:00.000Z",
-    fetch: {
-      runtime: "direct-http" as const,
-      fetch: (input: string | URL | Request, init?: RequestInit) => handler(String(input), init),
-    },
-  } as unknown as ProviderRuntimeContext;
+    fetch: { runtime: "direct-http", fetch: (input, init) => handler(String(input), init) },
+  };
 }
 
 describe("piratexplay site helpers", () => {
