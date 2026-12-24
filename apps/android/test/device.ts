@@ -40,8 +40,8 @@ async function until<T>(what: string, look: () => Promise<T | false>, seconds = 
   throw new Error(`Not within ${seconds} seconds: ${what}`, { cause: last });
 }
 
-/** Runs one line inside the app's page. */
-async function page(expression: string): Promise<unknown> {
+/** Runs one line inside the app's page and says whether it came out as true. */
+async function page(expression: string): Promise<boolean> {
   const pid = (await shell("pidof", APP)).trim();
   await $`adb forward tcp:${DEVTOOLS_PORT} localabstract:webview_devtools_remote_${pid}`.quiet();
   const list = await fetch(`http://127.0.0.1:${DEVTOOLS_PORT}/json`);
@@ -65,7 +65,7 @@ async function page(expression: string): Promise<unknown> {
       socket.addEventListener("message", ({ data }) => {
         const { result } = JSON.parse(String(data));
         if (result?.exceptionDetails) failed(new Error(result.exceptionDetails.text));
-        else done(result?.result?.value);
+        else done(result?.result?.value === true);
       });
     });
   } finally {
@@ -79,7 +79,7 @@ const PICKED_TEXT = [
   "--es android.intent.extra.PROCESS_TEXT",
 ];
 
-const isTrue = (expression: string) => async () => (await page(expression)) === true;
+const isTrue = (expression: string) => () => page(expression);
 
 let steps = 0;
 async function step(name: string, act: () => Promise<unknown>): Promise<void> {
