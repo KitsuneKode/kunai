@@ -124,11 +124,18 @@ html:not([data-nav-compact]):has(.head) .bar__install {
   background: var(--field);
   color: var(--ink);
 }
-.places [data-tier="boat"] figure {
+.places [data-spot="week"] figure {
   --field: var(--series);
 }
-.places [data-tier="lantern"] figure {
+.places [data-spot="readme"] figure {
   --field: var(--anime);
+}
+.places [data-spot="home"] figure {
+  --field: var(--youtube);
+}
+.places .places__paid {
+  font-size: 1.125rem;
+  font-weight: var(--kunai-weight-semibold);
 }
 .places figcaption {
   margin-top: 1rem;
@@ -175,6 +182,50 @@ html:not([data-nav-compact]):has(.head) .bar__install {
 }
 .logo--dim {
   opacity: 0.55;
+}
+
+.logos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.5rem 3rem;
+}
+/* Everyone who gave: a face and a name, like the contributors on a GitHub page. */
+.wall {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem 1rem;
+}
+.backer {
+  display: grid;
+  width: 5.5rem;
+  justify-items: center;
+  gap: 0.5rem;
+  font-size: 0.9375rem;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.backer > :is(img, i) {
+  width: 4rem;
+  height: 4rem;
+  border-radius: 50%;
+}
+.backer > i {
+  display: grid;
+  place-items: center;
+  background: var(--ink);
+  color: var(--paper);
+  font:
+    900 1.75rem / 1 var(--font-display),
+    sans-serif;
+}
+.band__in > .wall .backer > i {
+  background: var(--color-fd-foreground);
+  color: var(--color-fd-background);
+}
+a.backer:hover > span:first-of-type {
+  text-decoration: underline;
 }
 
 /* ── Help ── */
