@@ -1,12 +1,12 @@
 import art from "@/lib/brand/social-art/share.json";
-import { SOCIAL_SIZE, SOCIAL_TYPE, socialCard } from "@/lib/brand/social-card";
+import { SOCIAL_SIZE, SOCIAL_TYPE_PNG, socialCardPng } from "@/lib/brand/social-card";
 import { splitHeadline } from "@/lib/brand/split-headline";
 import { positionFor, startFor, titleFor } from "@/lib/share-presentation";
 import { decodePlaybackTargetWebCode } from "@kunai/types";
 
 export const alt = "A title shared with Kunai";
 export const size = SOCIAL_SIZE;
-export const contentType = SOCIAL_TYPE;
+export const contentType = SOCIAL_TYPE_PNG;
 
 /**
  * The card a person actually sees when a share link is pasted into WhatsApp,
@@ -29,7 +29,7 @@ export default async function ShareOpenGraphImage({
   const shared = decodePlaybackTargetWebCode(code);
 
   if (!shared) {
-    return socialCard({
+    return socialCardPng({
       art,
       headline: ["This link", "is incomplete"],
       line: "Ask for the whole link again.",
@@ -37,7 +37,7 @@ export default async function ShareOpenGraphImage({
   }
 
   const { ref } = shared;
-  return socialCard({
+  return socialCardPng({
     art,
     headline: splitHeadline(titleFor(ref), "Shared with Kunai"),
     line: [positionFor(ref), startFor(ref)].filter(Boolean).join(", "),
