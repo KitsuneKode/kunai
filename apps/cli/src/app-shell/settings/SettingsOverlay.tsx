@@ -101,6 +101,7 @@ export const SettingsOverlay = React.memo(function SettingsOverlay({
     const guidance = wrapText(submenu.subtitle, Math.min(space.width, 96), 3);
     return (
       <StagePage
+        active={pointer !== undefined}
         name={submenu.title}
         space={space}
         notice={notice}
@@ -161,6 +162,8 @@ export const SettingsOverlay = React.memo(function SettingsOverlay({
       onWheel={(direction) => pointer?.({ type: "scroll", direction })}
     >
       <StagePage
+        // Nothing leaves the page mid-action, except the button that stops it.
+        active={pointer !== undefined || (state.busy && cancellable === true)}
         name="Settings"
         find={
           state.searchFocused || searching
