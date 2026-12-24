@@ -662,6 +662,16 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
     const { runInstall } = await import("./services/update/run-install");
     process.exit(await runInstall(argv.slice(1)));
   }
+  if (argv[0] === "serve") {
+    const { runServe } = await import("./app/serve/run-serve");
+    try {
+      process.exit(await runServe(argv.slice(1)));
+    } catch (error) {
+      if (!(error instanceof CliUsageError)) throw error;
+      process.stderr.write(`kunai: ${error.message}\n`);
+      process.exit(2);
+    }
+  }
   if (argv[0] === "completion") {
     const { isCompletionShell, renderCompletionScript, COMPLETION_SHELLS } =
       await import("./services/completion/completion-script");

@@ -93,7 +93,7 @@
     "test:vhs:playback": "vhs test/vhs/playback-walkthrough.tape",
     "test:vhs:all": "bun run test:vhs:setup && bun run test:vhs:offline && bun run test:vhs:palette && bun run test:vhs:playback",
     "capture:settings": "bun run test/harness/capture-settings.tsx",
-    "typecheck": "bun tsc --noEmit",
+    "typecheck": "bun tsc --noEmit && bun tsc --noEmit -p src/app/serve/web",
     "lint": "oxlint --deny-warnings .",
     "fmt": "oxfmt --write .",
     "fmt:check": "oxfmt --check .",

@@ -86,6 +86,24 @@ describe("debug capabilities", () => {
     }
   });
 
+  test.each([
+    [true, []],
+    [false, ["written"]],
+  ])("a command with its own terminal text (terminal: %p) logs %j", (stderrIsTTY, expected) => {
+    const lines: string[] = [];
+    const core = bootstrapCoreInfra(
+      { ownsTerminal: true },
+      {
+        environment: {},
+        write: () => lines.push("written"),
+        isInteractiveShellMounted: () => false,
+        stderrIsTTY,
+      },
+    );
+    core.logger.warn("a source failed");
+    expect(lines).toEqual(expected);
+  });
+
   test("debug-off drops debug and info while preserving warning and error behavior", async () => {
     const lines: string[] = [];
     const core = bootstrapCoreInfra(
