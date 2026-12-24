@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "sponsors": "bun run scripts/sync-sponsors.ts",
-    "generate": "bun ../../scripts/packaging/render-installers.ts public --website && bun run scripts/sync-code-metadata.ts && bun run scripts/sync-repo-content.ts && fumadocs-mdx",
+    "generate": "bun ../../scripts/packaging/render-installers.ts public --website && bun run sync:content && fumadocs-mdx",
+    "sync:content": "bun run scripts/sync-code-metadata.ts && bun run scripts/sync-repo-content.ts",
     "verify:codegen": "bun run scripts/check-codegen-freshness.ts",
     "dev": "bun run generate && next dev",
     "build:app": "NEXT_TELEMETRY_DISABLED=1 next build",
