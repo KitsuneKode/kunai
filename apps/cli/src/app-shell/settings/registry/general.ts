@@ -79,6 +79,16 @@ export function generalSettingsRows(ctx: SettingsRegistryContext): SettingRowDef
     },
     {
       kind: "boolean",
+      id: "terminalStatus",
+      effectTiming: "immediate",
+      configKeys: ["terminalStatus"],
+      label: "Tab and taskbar",
+      detail: "What is playing as the tab's name, and how far along it is",
+      read: (config) => config.terminalStatus,
+      write: (config, value) => ({ ...config, terminalStatus: value }),
+    },
+    {
+      kind: "boolean",
       id: "desktopNotifications",
       effectTiming: "immediate",
       configKeys: ["desktopNotifications"],

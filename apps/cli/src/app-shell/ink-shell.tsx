@@ -93,6 +93,7 @@ import { closeSounds } from "./sound/sounds";
 import { useStageState } from "./stage/stage-store";
 import { stdinManager } from "./stdin-manager";
 import { getNextStreakMilestone } from "./streak-milestone";
+import { startTerminalStatus } from "./terminal-status";
 import { selectTransientRow } from "./transient-row";
 import { type ShellAction, type ShellStatusTone } from "./types";
 import { useSessionSelector } from "./use-session-selector";
@@ -570,9 +571,8 @@ export function AppRoot({ container }: { container: Container }) {
     [container],
   );
 
-  // Eager Discord presence: choosing Discord in settings opens the local IPC pipe here and
-  // after saves that enable Discord / change the Discord app id (applySettings disconnects first).
-  // Failures backoff inside PresenceServiceImpl; never block Ink on this task.
+  // Turning Discord on, or changing its app id, connects right away. Retries wait
+  // inside PresenceServiceImpl, so this never holds up a frame.
   const presenceProvider = container.config.presenceProvider;
   const presenceDiscordClientId = container.config.presenceDiscordClientId;
   useEffect(() => {
@@ -1123,9 +1123,7 @@ export function AppRoot({ container }: { container: Container }) {
               : headerStatusForRoot(rootStatus, rootStatusSummary.header).label
           }
           statusColor={statusColor(headerStatusForRoot(rootStatus, rootStatusSummary.header).tone)}
-          // Terminal size is noise at a comfortable size — only surface it when the
-          // terminal is cramped enough to actually affect the layout (then it reads
-          // as a useful "resize me" hint rather than permanent header clutter).
+          // Only worth saying when it is small enough to change the layout.
           size={shellWidth < 100 || shellHeight < 30 ? `${shellWidth}×${shellHeight}` : undefined}
           width={Math.max(0, shellWidth - 2)}
         />
@@ -1253,9 +1251,11 @@ export function launchSessionApp(container: Container) {
     throw error;
   }
   const exitPromise = rootShellInk.waitUntilExit();
+  const stopTerminalStatus = startTerminalStatus(container);
   rootShellExitPromise = exitPromise;
 
   const releaseShell = () => {
+    stopTerminalStatus();
     mouseSession?.dispose();
     sixelOverlayManager.discard();
     rootShellInk = null;

@@ -198,6 +198,7 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   downloadPath: "",
   tipsEnabled: true,
   sounds: true,
+  terminalStatus: true,
   openingSeen: false,
   seenTips: [],
   analytics: "unset",

@@ -30,6 +30,7 @@ const MOTION_GATE = /\breducedMotionEnabled\s*\(/;
 const FUNCTIONAL_OR_MOTION_TIMERS: ReadonlyMap<string, string> = new Map([
   ["apps/cli/src/app-shell/checklist-shell.tsx", "confirm delay before submit"],
   ["apps/cli/src/app-shell/download-status-monitor.ts", "download progress poll"],
+  ["apps/cli/src/app-shell/terminal-status.ts", "tab progress; never starts in plain mode"],
   ["apps/cli/src/app-shell/exit-shell.tsx", "exit fade already gated by reduced motion"],
   ["apps/cli/src/app-shell/hooks/use-calendar-now.ts", "wall-clock minute refresh"],
   ["apps/cli/src/app-shell/hooks/use-dwell-prefetch.ts", "dwell delay before prefetch"],

@@ -1,7 +1,3 @@
-// =============================================================================
-// Config Service Implementation
-// =============================================================================
-
 import {
   normalizeStremioAddonEntries,
   withStremioAddonName,
@@ -360,9 +356,8 @@ export class ConfigServiceImpl implements ConfigService {
       ...service.config,
       ...analyticsFields,
       analyticsNoticeShown: loaded.analyticsNoticeShown === true,
-      // The experimental opt-in is strict `true` plus a valid ISO ack — a
-      // hand-edited `"yes"` or a non-timestamp ack fails closed like the flag
-      // being absent, without discarding the rest of the file.
+      // Strictly `true` plus a real timestamp. Anything else counts as off,
+      // without discarding the rest of the file.
       experimentalStremioAddons: loaded.experimentalStremioAddons === true,
       stremioAddonsRiskAcknowledgedAt: normalizeStremioAddonsRiskAcknowledgedAt(
         loaded.stremioAddonsRiskAcknowledgedAt,
@@ -371,15 +366,15 @@ export class ConfigServiceImpl implements ConfigService {
       // `"no"` must not silently opt a user out of a feature they never saw.
       tipsEnabled: loaded.tipsEnabled !== false,
       sounds: loaded.sounds !== false,
+      terminalStatus: loaded.terminalStatus !== false,
       // Someone who already has settings has met Kunai. An update must not stop
       // them at the door.
       openingSeen: loaded.openingSeen ?? Object.keys(loaded).length > 0,
       desktopNotifications: loaded.desktopNotifications === true,
       seenTips: normalizeStringList(loaded.seenTips),
     };
-    // One debug line, not per-field: enough to see what normalization did on a
-    // bug report without spamming --debug. Secrets never land here — tokens are
-    // presence booleans, and the relay URL is host-only.
+    // One line shows what normalization did. No secrets: tokens are only named
+    // as present or not, and the relay URL is cut to its host.
     dbg("config", "normalized config on load", {
       provider: service.config.provider,
       providerPriority: service.config.providerPriority,
@@ -1024,6 +1019,10 @@ export class ConfigServiceImpl implements ConfigService {
 
   get sounds(): boolean {
     return this.config.sounds;
+  }
+
+  get terminalStatus(): boolean {
+    return this.config.terminalStatus;
   }
 
   get openingSeen(): boolean {

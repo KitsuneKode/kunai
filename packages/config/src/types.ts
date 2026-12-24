@@ -271,6 +271,8 @@ export interface KitsuneConfig {
   tipsEnabled: boolean;
   /** The opening, petting Kanna, and a finished download. Nothing else makes a sound. */
   sounds: boolean;
+  /** What is playing as the name of the tab, and its progress in the tab or taskbar. */
+  terminalStatus: boolean;
   /** The opening plays by itself once. `/welcome` plays it again. */
   openingSeen: boolean;
   /**

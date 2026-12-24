@@ -52,6 +52,7 @@ const NON_ANIMATION_INTERVAL_FILES: ReadonlyMap<string, string> = new Map([
     "notification, presence, and toast timers — not a glyph frame loop",
   ],
   ["apps/cli/src/app-shell/download-status-monitor.ts", "active download queue progress poll"],
+  ["apps/cli/src/app-shell/terminal-status.ts", "progress of what plays, for the tab"],
   [
     "apps/cli/src/app-shell/lists/downloads-list.tsx",
     "reads download progress, at most four times a second",
