@@ -4,7 +4,11 @@ import { decodePlaybackTargetWebCode, encodePlaybackTargetShortCode } from "@kun
 
 import docsArt from "../lib/brand/social-art/docs.json";
 import { headlineSize, socialCard } from "../lib/brand/social-card";
-import { clipLine, splitHeadline as splitHeadlineWith } from "../lib/brand/split-headline";
+import {
+  clipLine,
+  splitHeadline as splitHeadlineWith,
+  splitToFit,
+} from "../lib/brand/split-headline";
 import { positionFor, startFor, titleFor } from "../lib/share-presentation";
 
 /** The share card's empty-title fallback, which these cases were written against. */
@@ -63,6 +67,32 @@ describe("splitHeadline", () => {
     const lines = splitHeadline(`${"alpha ".repeat(12)}omega`);
     expect(lines).toHaveLength(2);
     for (const line of lines) expect(line.length).toBeLessThanOrEqual(22);
+  });
+});
+
+describe("splitToFit", () => {
+  const fit = (title: string) =>
+    splitToFit(title, "Shared with Kunai", (lines) => headlineSize(lines, 520));
+
+  test("a long title is set larger than two lines would allow", () => {
+    const title = "The Lord of the Rings: The Rings of Power";
+    expect(fit(title).join(" ")).toBe(title);
+    expect(headlineSize(fit(title), 520)).toBeGreaterThan(headlineSize(splitHeadline(title), 520));
+  });
+
+  test("a film with a very long name keeps every word", () => {
+    const title = "Dr. Strangelove or: How I Learned to Stop Worrying and Love the Bomb";
+    expect(fit(title).join(" ")).toBe(title);
+    expect(fit(title).length).toBeLessThanOrEqual(4);
+  });
+
+  test("a number never gets a line of its own", () => {
+    expect(fit("Caminandes 3: Llamigos")).not.toContain("3:");
+  });
+
+  test("a short, empty or single-word title is left as it was", () => {
+    expect(fit("Dune")).toEqual(["Dune"]);
+    expect(fit("  ")).toEqual(["Shared with Kunai"]);
   });
 });
 
@@ -144,6 +174,24 @@ describe("headlineSize", () => {
     );
     expect(headlineSize(["Attack on Titan The"], 1072)).toBeLessThan(168);
   });
+});
+
+test("each kind of title gets its own picture, small enough for a chat app", async () => {
+  const { default: shareCard } = await import("../app/w/[code]/opengraph-image");
+  const seen = new Set<string>();
+  for (const kind of ["movie", "series", "anime", "video"] as const) {
+    const code = encodePlaybackTargetShortCode({
+      kind,
+      title: "Sintel",
+      anchor: { by: "catalog", ns: "tmdb", id: "45745" },
+    });
+    const card = await shareCard({ params: Promise.resolve({ code: code ?? "" }) });
+    const bytes = new Uint8Array(await card.arrayBuffer());
+    // WhatsApp leaves out a preview above about 600 KB.
+    expect(bytes.length).toBeLessThan(300_000);
+    seen.add(Bun.hash(bytes).toString());
+  }
+  expect(seen.size).toBe(4);
 });
 
 test("a card is a JPEG small enough for a chat app to show", async () => {

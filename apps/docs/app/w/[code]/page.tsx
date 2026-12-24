@@ -36,6 +36,9 @@ export default async function SharePage({ params }: SharePageProps) {
   return shared ? <ValidShareLanding shared={shared} /> : <InvalidShareLanding />;
 }
 
+/** The page takes the color of its card. */
+const COLOR = { movie: "films", series: "series", anime: "anime", video: "youtube" } as const;
+
 function ValidShareLanding({ shared }: { readonly shared: ParsedKunaiShare }) {
   const { ref, action } = shared;
   const title = titleFor(ref);
@@ -44,7 +47,7 @@ function ValidShareLanding({ shared }: { readonly shared: ParsedKunaiShare }) {
 
   return (
     <main id="content">
-      <PageHead color="films" title={title}>
+      <PageHead color={COLOR[ref.kind]} title={title}>
         <p className="lead">
           {positionFor(ref)}
           {start ? `, ${start}` : ""}

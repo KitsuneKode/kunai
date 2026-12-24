@@ -9,6 +9,6 @@ export default function OpenGraphImage() {
   return socialCard({
     art,
     headline: ["Watch it", "from your", "terminal"],
-    line: "Films, series, anime and YouTube, played in mpv or VLC.",
+    line: "Films, series, anime and YouTube in mpv or VLC.",
   });
 }
