@@ -18,6 +18,7 @@ export const pageHtml = `<!doctype html>
 <div id="playing"></div>
 </section>
 <noscript>Kunai needs JavaScript turned on in this browser.</noscript>
+<link rel="modulepreload" href="/parts.js">
 <script src="/app.js" type="module"></script>
 </body>
 </html>

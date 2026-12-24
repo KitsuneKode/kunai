@@ -106,6 +106,17 @@ export async function migrateSyncTokensToVault(options: {
     ["anilist", CREDENTIAL_KEYS.anilistTokens],
     ["tmdb", CREDENTIAL_KEYS.tmdbTokens],
   ] as const) {
+    if (plaintext[slot] === null) {
+      // Disconnected while the keyring was away; an old login there must go too.
+      try {
+        await options.vault.delete(key);
+        delete remaining[slot];
+        migrated = true;
+      } catch {
+        dbg("credential-vault", `vault delete failed for ${key}; disconnect kept in the file`);
+      }
+      continue;
+    }
     const value = valid[slot];
     if (!value) continue;
     const blob = JSON.stringify(value);

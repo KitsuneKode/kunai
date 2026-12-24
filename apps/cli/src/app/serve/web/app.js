@@ -6,56 +6,18 @@
  * @typedef {{ view: "home" | "title", key?: string, query?: string }} Place
  */
 
+import { clock, code, h, message, meter, need, picture, Refused } from "./parts.js";
+
 const REPORT_EVERY_MS = 10_000;
 const START_LIMIT_MS = 30_000;
 const NEXT_IN_SECONDS = 8;
 const MAX_VERSIONS = 4;
-
-/**
- * @template {Element} T
- * @param {string} id
- * @param {new () => T} type
- */
-function need(id, type) {
-  const found = document.getElementById(id);
-  if (!(found instanceof type)) throw new Error(`The page has no ${id}`);
-  return found;
-}
 
 const view = need("view", HTMLElement);
 const player = need("player", HTMLElement);
 const video = need("video", HTMLVideoElement);
 const cover = need("cover", HTMLElement);
 const playing = need("playing", HTMLElement);
-
-/**
- * One element. Text only ever becomes text, so a title cannot be markup.
- *
- * @template {keyof HTMLElementTagNameMap} K
- * @param {K} tag
- * @param {Record<string, string | boolean | EventListener | undefined>} [props]
- * @param {(Node | string | undefined | null | false)[]} children
- */
-function h(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [name, value] of Object.entries(props)) {
-    if (typeof value === "function") node.addEventListener(name, value);
-    else if (value === true) node.setAttribute(name, "");
-    else if (typeof value === "string") node.setAttribute(name, value);
-  }
-  node.append(
-    ...children.filter((child) => child !== undefined && child !== null && child !== false),
-  );
-  return node;
-}
-
-class Refused extends Error {
-  /** @param {PhoneError} answer */
-  constructor(answer) {
-    super(answer.error);
-    this.answer = answer;
-  }
-}
 
 /**
  * @param {string} path
@@ -86,36 +48,10 @@ async function ask(path, body, signal) {
   throw new Refused(value);
 }
 
-/** @param {unknown} error */
-const message = (error) =>
-  error instanceof Error ? error.message : "That did not work. Try again.";
-
-/** @param {PhoneEpisodeRef} ref */
-const code = ({ season, episode }) => `S${season} E${episode}`;
-
 /** Titles seen so far, so the player can name what it is still looking for. @type {Map<string, string>} */
 const names = new Map();
 
 const KINDS = { anime: "Anime", series: "Series", film: "Film" };
-
-/** @param {number | undefined} value */
-function meter(value) {
-  if (!value) return null;
-  const fill = h("i");
-  fill.style.width = `${Math.round(value * 100)}%`;
-  return h("span", { class: "meter" }, fill);
-}
-
-/**
- * @param {string | undefined} src
- * @param {boolean} [soon]
- */
-function picture(src, soon = false) {
-  if (!src) return null;
-  const image = h("img", { src, alt: "", loading: soon ? "eager" : "lazy", decoding: "async" });
-  image.addEventListener("error", () => image.remove());
-  return image;
-}
 
 /**
  * @param {PhoneCard} card
@@ -398,8 +334,12 @@ async function showTitle(key, signal) {
 async function showEpisodes(key, { seasons, next }, signal) {
   const list = h("div");
   const picker = h("div", { class: "seasons", role: "group", "aria-label": "Season" });
+  let newest = 0;
   /** @param {number} season */
   const load = async (season) => {
+    newest += 1;
+    const mine = newest;
+    const stale = () => signal.aborted || mine !== newest;
     for (const button of picker.children)
       button.setAttribute(
         "aria-pressed",
@@ -410,14 +350,14 @@ async function showEpisodes(key, { seasons, next }, signal) {
       const parameters = new URLSearchParams({ key, season: String(season) });
       /** @type {{ episodes: PhoneEpisode[] }} */
       const { episodes } = await ask(`/api/episodes?${parameters}`, undefined, signal);
-      if (signal.aborted) return;
+      if (stale()) return;
       list.replaceChildren(
         ...(episodes.length > 0
           ? episodes.map((episode) => episodeButton(key, episode))
           : [waiting("No episodes listed yet.")]),
       );
     } catch (error) {
-      if (!signal.aborted) list.replaceChildren(problem(message(error), () => void load(season)));
+      if (!stale()) list.replaceChildren(problem(message(error), () => void load(season)));
     }
   };
   if (seasons.length > 1)
@@ -462,24 +402,18 @@ function episodeButton(key, episode) {
   );
 }
 
-/** @param {number} seconds */
-function clock(seconds) {
-  const whole = Math.floor(seconds);
-  const parts = [Math.floor(whole / 3600), Math.floor(whole / 60) % 60, whole % 60];
-  const shown = parts[0] ? parts : parts.slice(1);
-  return shown
-    .map((part, index) => (index === 0 ? String(part) : String(part).padStart(2, "0")))
-    .join(":");
-}
-
 /* Playing */
 
-/** @type {{ key: string, ref: PhoneEpisodeRef | undefined, play: PhonePlay | null, versions: number, reported: number, begun: boolean, work: AbortController } | null} */
+/** @type {{ key: string, ref: PhoneEpisodeRef | undefined, play: PhonePlay | null, versions: number, reported: number, begun: boolean, unsupported: boolean, work: AbortController } | null} */
 let now = null;
 /** @type {ReturnType<typeof setTimeout> | undefined} */
 let startLimit;
 /** @type {ReturnType<typeof setInterval> | undefined} */
 let countdown;
+let reports = 0;
+
+const NEEDS_ANOTHER_BROWSER =
+  "This browser cannot play the kind of stream Kunai found. Use Safari, or a current Chrome or Edge.";
 
 /**
  * @param {string} key
@@ -502,6 +436,7 @@ async function start(key, ref, from) {
     versions: 0,
     reported: 0,
     begun: false,
+    unsupported: false,
     work: new AbortController(),
   };
   await find(from);
@@ -515,7 +450,11 @@ async function start(key, ref, from) {
 async function find(from) {
   const mine = now;
   if (!mine) return;
-  const { key, ref, work } = mine;
+  // Asking twice in a row leaves only the newer question open.
+  mine.work.abort();
+  const work = new AbortController();
+  mine.work = work;
+  const { key, ref } = mine;
   const failed = mine.play?.session;
   mine.versions += 1;
   cover.textContent = failed
@@ -529,20 +468,20 @@ async function find(from) {
       { key, season: ref?.season, episode: ref?.episode, start: from, failed },
       work.signal,
     );
-    if (now !== mine) return;
-    if (play.kind === "hls" && !video.canPlayType("application/vnd.apple.mpegurl"))
-      throw new Refused({
-        error:
-          "This browser cannot play this kind of stream. Use Safari, or a current Chrome or Edge.",
-      });
+    if (now !== mine || work.signal.aborted) return;
     mine.play = play;
     mine.begun = false;
+    if (play.kind === "hls" && !video.canPlayType("application/vnd.apple.mpegurl")) {
+      // Another source may have a plain file.
+      mine.unsupported = true;
+      return another();
+    }
     cover.textContent = "Starting";
     open(play);
     drawPlaying();
   } catch (error) {
     if (now !== mine || work.signal.aborted) return;
-    fail(message(error));
+    fail(mine.unsupported ? NEEDS_ANOTHER_BROWSER : message(error));
   }
 }
 
@@ -557,6 +496,8 @@ function open(play) {
   video.addEventListener(
     "loadedmetadata",
     () => {
+      // The video before this one may have been closed while it was still loading.
+      if (now?.play !== play) return;
       if (play.start > 0) video.currentTime = play.start;
       const first = video.textTracks[0];
       if (first && play.showSubtitles) first.mode = "showing";
@@ -583,7 +524,9 @@ function another() {
   clearTimeout(startLimit);
   if (now.versions >= MAX_VERSIONS)
     return fail(
-      "None of the versions Kunai found plays in this browser. Try again later, or play it in Kunai.",
+      now.unsupported
+        ? NEEDS_ANOTHER_BROWSER
+        : "None of the versions Kunai found plays in this browser. Try again later, or play it in Kunai.",
     );
   void find(now.play.start);
 }
@@ -665,7 +608,13 @@ function report(state) {
   now.reported = Date.now();
   const duration = Number.isFinite(video.duration) ? video.duration : 0;
   /** @type {PhoneProgress} */
-  const body = { session: now.play.session, position: video.currentTime, duration, state };
+  const body = {
+    session: now.play.session,
+    position: video.currentTime,
+    duration,
+    state,
+    order: (reports += 1),
+  };
   if (state === "stopped") {
     now.begun = false;
     // Survives the page closing, which a normal request does not.
@@ -683,7 +632,7 @@ async function offerNext() {
   await ended;
   /** @type {PhoneTitle | null} */
   const title = await ask(`/api/title?${new URLSearchParams({ key: mine.key })}`).catch(() => null);
-  if (!title || now !== mine || code(title.next) === code(mine.ref)) return;
+  if (!title || now !== mine || mine.begun || code(title.next) === code(mine.ref)) return;
   const { next } = title;
   let left = NEXT_IN_SECONDS;
   const button = h("button", {
@@ -710,6 +659,12 @@ async function offerNext() {
 
 video.addEventListener("playing", () => {
   if (!now?.play) return;
+  if (countdown) {
+    // They went back into the episode that had ended, so the next one waits.
+    clearInterval(countdown);
+    countdown = undefined;
+    drawPlaying();
+  }
   now.begun = true;
   clearTimeout(startLimit);
   cover.textContent = "";

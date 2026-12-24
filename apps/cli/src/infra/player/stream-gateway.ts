@@ -294,6 +294,8 @@ export function createStreamGateway(options: StreamGatewayOptions = {}): StreamG
   let cancelIdle: (() => void) | null = null;
   let activeRequests = 0;
   let activeBodies = 0;
+  /** Ends each body still being sent. A mounted gateway has no server to close them for it. */
+  const endBody = new Set<() => void>();
 
   const resetIdle = () => {
     if (stopped) return;
@@ -309,9 +311,12 @@ export function createStreamGateway(options: StreamGatewayOptions = {}): StreamG
     const reader = response.body.getReader();
     activeBodies++;
     let finished = false;
+    const end = () => void reader.cancel("stopped").catch(() => {});
+    endBody.add(end);
     const finish = () => {
       if (finished) return;
       finished = true;
+      endBody.delete(end);
       reader.releaseLock();
       activeBodies--;
       resetIdle();
@@ -322,7 +327,9 @@ export function createStreamGateway(options: StreamGatewayOptions = {}): StreamG
           const { done, value } = await reader.read();
           if (done) {
             finish();
-            controller.close();
+            // Cut short, not complete: the player must not take it for the end of the video.
+            if (stopped) controller.error(new Error("playback stopped"));
+            else controller.close();
           } else {
             controller.enqueue(value);
           }
@@ -664,7 +671,10 @@ export function createStreamGateway(options: StreamGatewayOptions = {}): StreamG
     activeRequests++;
     resetIdle();
     try {
-      return keepAlive(await handleRequest(req));
+      const response = keepAlive(await handleRequest(req));
+      // It was stopped while the source was still answering.
+      if (stopped) for (const end of endBody) end();
+      return response;
     } finally {
       activeRequests--;
       resetIdle();
@@ -681,6 +691,7 @@ export function createStreamGateway(options: StreamGatewayOptions = {}): StreamG
     cancelIdle?.();
     cancelIdle = null;
     sessions.clear();
+    for (const end of endBody) end();
     void server?.stop(true);
   }
 

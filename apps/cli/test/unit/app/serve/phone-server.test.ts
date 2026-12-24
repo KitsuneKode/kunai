@@ -69,7 +69,8 @@ describe("before a phone connects", () => {
   test("it gets the empty page and nothing else", async () => {
     const { ask, played } = harness();
     expect((await ask("/")).status).toBe(200);
-    expect((await ask("/app.js")).headers.get("content-type")).toStartWith("text/javascript");
+    for (const script of ["/app.js", "/parts.js"])
+      expect((await ask(script)).headers.get("content-type")).toStartWith("text/javascript");
     for (const path of ["/api/home", "/api/title?key=film", "/s/x/0", "/api/anything"])
       expect((await ask(path)).status).toBe(401);
     expect((await ask("/api/play", { key: "film" })).status).toBe(401);
@@ -123,12 +124,15 @@ describe("after it connects", () => {
   test("a report that makes no sense is refused", async () => {
     const { ask, connect, reports } = harness();
     await connect();
-    const good = { session: "s", position: 90, duration: 60, state: "playing" };
+    const good = { session: "s", position: 90, duration: 60, state: "playing", order: 1 };
     expect((await ask("/api/progress", good)).status).toBe(200);
     // A position past the end would finish something nobody finished.
-    expect(reports).toEqual([{ session: "s", position: 60, duration: 60, state: "playing" }]);
+    expect(reports).toEqual([
+      { session: "s", position: 60, duration: 60, state: "playing", order: 1 },
+    ]);
     expect((await ask("/api/progress", { ...good, position: -1 })).status).toBe(400);
     expect(readProgress({ ...good, state: "exploded" })).toBeNull();
+    expect(readProgress({ ...good, order: 0 })).toBeNull();
     expect(readProgress({ ...good, duration: Number.NaN })).toBeNull();
   });
 });

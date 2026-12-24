@@ -72,6 +72,8 @@ export type PhoneProgress = {
   readonly position: number;
   readonly duration: number;
   readonly state: "playing" | "paused" | "seeked" | "ended" | "stopped";
+  /** Rises with every report, because the network may deliver them out of order. */
+  readonly order: number;
 };
 
 export type PhoneError = { readonly error: string; readonly pair?: true; readonly locked?: true };

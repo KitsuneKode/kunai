@@ -151,7 +151,10 @@ async function serve(container: Container, options: ServeOptions): Promise<numbe
     server = listen(0);
   }
   port = server.port;
-  for (const host of [...addresses, "localhost"]) hosts.add(`${host}:${port}`);
+  for (const host of [...addresses, "localhost"]) {
+    // As a browser writes it: port 80 is left out.
+    hosts.add(new URL(`http://${host}:${port}`).host);
+  }
 
   const plain = `http://${options.address ?? LOOPBACK}:${port}`;
   const link = `${plain}/#${gate.secret}`;

@@ -19,8 +19,11 @@ import type {
   PhoneSearch,
   PhoneTitle,
 } from "./phone-types";
+// oxlint-disable-next-line import/default -- imported as text
 import pageScript from "./web/app.js" with { type: "text" };
 import { pageHtml } from "./web/page";
+// oxlint-disable-next-line import/default -- imported as text
+import pageParts from "./web/parts.js" with { type: "text" };
 
 import pageStyle from "./web/style.css" with { type: "text" };
 
@@ -74,12 +77,14 @@ export function readProgress(body: JsonObject): PhoneProgress | null {
   const position = count(body.position, 0);
   const duration = count(body.duration, 0);
   const state = STATES.find((name) => name === body.state);
-  if (!session || position === undefined || duration === undefined || !state) return null;
+  const order = whole(body.order, 1);
+  if (!session || position === undefined || duration === undefined || !state || !order) return null;
   return {
     session,
     position: duration > 0 ? Math.min(position, duration) : position,
     duration,
     state,
+    order,
   };
 }
 
@@ -113,6 +118,7 @@ export function createPhoneHandler(deps: {
     if (request.method === "GET") {
       if (pathname === "/") return asset(pageHtml, "text/html");
       if (pathname === "/app.js") return asset(pageScript, "text/javascript");
+      if (pathname === "/parts.js") return asset(pageParts, "text/javascript");
       if (pathname === "/style.css") return asset(pageStyle, "text/css");
       if (pathname.startsWith("/g/")) return playback.media(request);
     }

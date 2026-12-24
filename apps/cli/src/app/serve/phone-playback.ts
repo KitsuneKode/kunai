@@ -21,6 +21,7 @@ import {
 import type { EpisodeInfo, PlaybackResult, StreamInfo, TitleInfo } from "@/domain/types";
 import { createStreamGateway, type StreamGateway } from "@/infra/player/stream-gateway";
 import { PlaybackHistoryLedger } from "@/services/continuation/playback-history-ledger";
+import { readBoundedBody } from "@/services/network/bounded-body";
 import type {
   PlaybackResolveInput,
   PlaybackResolveOutput,
@@ -32,6 +33,7 @@ import {
   resolveWyzieApiKey,
   selectAutomaticSubtitle,
 } from "@/subtitle";
+import { blockedLiteralTargetReason } from "@kunai/core";
 import type { HistoryProgress } from "@kunai/storage";
 
 import { historyLookup, modeOf, type KnownTitle } from "./phone-library";
@@ -77,6 +79,8 @@ type Session = {
   position: number;
   duration: number;
   paused: boolean;
+  /** The newest report taken from the page; an older one arriving late is dropped. */
+  heard: number;
 };
 
 export type PhoneContainer = Pick<Container, "historyRepository" | "playbackEventRepository"> & {
@@ -131,11 +135,11 @@ function languageLabel(language: string | undefined, display: string | undefined
   return named || display?.trim() || "Subtitles";
 }
 
-/** One subtitle per language, the chosen one first. */
+/** One subtitle per language, the chosen one first, from addresses the gateway will open. */
 export function phoneSubtitles(
   stream: Pick<StreamInfo, "subtitle" | "subtitleList">,
 ): readonly { readonly url: string; readonly label: string; readonly language: string }[] {
-  const tracks = (stream.subtitleList ?? []).filter((track) => /^https?:/i.test(track.url));
+  const tracks = stream.subtitleList ?? [];
   const chosen = stream.subtitle;
   const ordered = chosen
     ? [
@@ -151,7 +155,7 @@ export function phoneSubtitles(
       label: languageLabel(track.language, track.display),
     }))
     .filter(({ url, label }) => {
-      if (!/^https?:/i.test(url) || seen.has(label)) return false;
+      if (blockedLiteralTargetReason(url) !== null || seen.has(label)) return false;
       seen.add(label);
       return true;
     })
@@ -178,6 +182,8 @@ function resultOf(session: Session, ended: boolean): PlaybackResult {
  */
 export class PhonePlayback {
   private readonly devices = new Map<string, Session>();
+  /** The newest Play per device: an older one still looking must not replace it. */
+  private readonly newest = new Map<string, PhoneRequest>();
 
   constructor(
     private readonly container: PhoneContainer,
@@ -186,6 +192,7 @@ export class PhonePlayback {
 
   async play(request: PhoneRequest): Promise<PhonePlay | null> {
     const { device, title, episode, signal } = request;
+    this.newest.set(device, request);
     const before = this.devices.get(device);
     const retry = before !== undefined && before.id === request.failed;
     const blocked = retry ? [...before.blocked, before.streamUrl] : [];
@@ -203,6 +210,10 @@ export class PhonePlayback {
       if (signal.aborted) {
         opened.gateway.stop();
         signal.throwIfAborted();
+      }
+      if (this.newest.get(device) !== request) {
+        opened.gateway.stop();
+        return null;
       }
       this.stop(device);
       const subtitles = phoneSubtitles(stream);
@@ -222,6 +233,7 @@ export class PhonePlayback {
         position: request.start,
         duration: 0,
         paused: false,
+        heard: 0,
       };
       this.devices.set(device, session);
       return {
@@ -264,10 +276,9 @@ export class PhonePlayback {
     const path = session?.id === id ? session.subtitleUrls[index] : undefined;
     if (!session || !path) return new Response("not found", { status: 404 });
     const answer = await session.gateway.respond(new Request(`http://phone.local${path}`));
-    if (!answer.ok) return new Response("subtitle unavailable", { status: 502 });
-    const bytes = await answer.arrayBuffer();
-    const vtt =
-      bytes.byteLength > MAX_SUBTITLE_BYTES ? null : toWebVtt(new TextDecoder().decode(bytes));
+    if (!answer.ok || !answer.body) return new Response("subtitle unavailable", { status: 502 });
+    const bytes = await readBoundedBody(answer.body, MAX_SUBTITLE_BYTES);
+    const vtt = bytes && toWebVtt(new TextDecoder().decode(bytes));
     if (!vtt) return new Response("subtitle unavailable", { status: 415 });
     return new Response(vtt, { headers: { "content-type": "text/vtt; charset=utf-8" } });
   }
@@ -275,7 +286,8 @@ export class PhonePlayback {
   /** What the page says happened. True when the episode or film was finished by it. */
   progress(device: string, report: PhoneProgress): boolean {
     const session = this.devices.get(device);
-    if (!session || session.id !== report.session) return false;
+    if (!session || session.id !== report.session || report.order <= session.heard) return false;
+    session.heard = report.order;
     const { state } = report;
     session.duration = report.duration;
     if (!session.tracking) {
@@ -404,10 +416,16 @@ export class PhonePlayback {
       }),
     );
     if (!answer.ok || !answer.body) return null;
+    // The first chunk may be only a few bytes, too few to name the format.
     const reader = answer.body.getReader();
-    const { value } = await reader.read();
+    const head: number[] = [];
+    while (head.length < PROBE_BYTES) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      head.push(...value.subarray(0, PROBE_BYTES - head.length));
+    }
     await reader.cancel().catch(() => {});
-    return value ? browserMedia(answer.headers.get("content-type") ?? "", value) : null;
+    return browserMedia(answer.headers.get("content-type") ?? "", Uint8Array.from(head));
   }
 
   private newLedger(): PlaybackHistoryLedger {

@@ -179,6 +179,23 @@ describe("migrateSyncTokensToVault", () => {
     expect(JSON.parse(vault.store.get(CREDENTIAL_KEYS.anilistTokens)!)).toEqual(plaintext.anilist);
   });
 
+  test("a tracker disconnected while no keyring ran is disconnected in the keyring too", async () => {
+    const vault = fakeVault();
+    vault.store.set(CREDENTIAL_KEYS.anilistTokens, JSON.stringify(plaintext.anilist));
+    vault.store.set(CREDENTIAL_KEYS.tmdbTokens, JSON.stringify(plaintext.tmdb));
+    // The file stands in: connect again, then disconnect.
+    const standIn = new SyncTokenStore(fakePaths(dir));
+    await standIn.patchAniList(plaintext.anilist);
+    await standIn.patchAniList(undefined);
+    expect((await standIn.load()).anilist).toBeUndefined();
+
+    await migrateSyncTokensToVault({ paths: fakePaths(dir), vault });
+
+    expect(vault.store.has(CREDENTIAL_KEYS.anilistTokens)).toBe(false);
+    expect(vault.store.has(CREDENTIAL_KEYS.tmdbTokens)).toBe(true);
+    await expect(readFile(file(dir), "utf8")).rejects.toThrow();
+  });
+
   test("an invalid plaintext record stays in the file; the valid one migrates", async () => {
     const broken = { accessToken: "", userId: 9 };
     await writeFile(file(dir), JSON.stringify({ anilist: broken, tmdb: plaintext.tmdb }));

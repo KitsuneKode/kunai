@@ -29,11 +29,28 @@ const stream = (url: string, extra: Partial<StreamInfo> = {}): StreamInfo => ({
   ...extra,
 });
 
+/** Sends the chunks one read at a time, as a network does. */
+function inChunks(chunks: readonly string[]): ReadableStream<Uint8Array> {
+  const left = [...chunks];
+  return new ReadableStream(
+    {
+      pull(controller) {
+        const next = left.shift();
+        if (next === undefined) controller.close();
+        else controller.enqueue(Uint8Array.from(next, (letter) => letter.charCodeAt(0)));
+      },
+    },
+    { highWaterMark: 0 },
+  );
+}
+
 /** Real gateway, history and rules; only the sources and the network are made up. */
 function harness(input: {
   readonly streams: readonly StreamInfo[];
-  readonly files: Readonly<Record<string, string>>;
+  readonly files: Readonly<Record<string, string | readonly string[]>>;
   readonly wyzieApiKey?: string;
+  /** Runs before a source answers, to hold it back. */
+  readonly beforeAnswer?: (request: PlaybackResolveInput) => Promise<void>;
 }) {
   const db = stores.db(stores.dir("phone-playback"));
   const history = new HistoryRepository(db);
@@ -60,6 +77,7 @@ function harness(input: {
     playbackResolveWork: {
       resolve: async (request) => {
         asked.push(request);
+        await input.beforeAnswer?.(request);
         const blocked = new Set(request.blockedStreamUrls);
         return {
           stream: input.streams.find(({ url }) => !blocked.has(url)) ?? null,
@@ -77,7 +95,7 @@ function harness(input: {
           const file = input.files[url];
           return file === undefined
             ? new Response("gone", { status: 404 })
-            : new Response(Uint8Array.from(file, (letter) => letter.charCodeAt(0)));
+            : new Response(inChunks(typeof file === "string" ? [file] : file));
         },
       }),
     onSaved: (titleId) => saved.push(titleId),
@@ -140,6 +158,43 @@ describe("finding something a phone can play", () => {
     expect(fetched.map(({ url }) => url)).toEqual([B, C]);
   });
 
+  test("a format named only in the second chunk is still recognised", async () => {
+    const { play } = harness({
+      streams: [stream(B)],
+      files: { [B]: [MP4.slice(0, 4), MP4.slice(4)] },
+    });
+    expect((await play())?.kind).toBe("file");
+  });
+
+  test("an older Play that answers late does not replace the newer one", async () => {
+    const older = Promise.withResolvers<void>();
+    let asks = 0;
+    const { phone, play } = harness({
+      streams: [stream(B)],
+      files: { [B]: MP4 },
+      beforeAnswer: () => ((asks += 1) === 1 ? older.promise : Promise.resolve()),
+    });
+    const first = play();
+    const second = await play();
+    older.resolve();
+    expect(await first).toBeNull();
+    const media = await phone.media(new Request(`http://phone${second?.media}`));
+    expect(media.status).toBe(200);
+  });
+
+  test("a subtitle too large to be one is refused without reading it all", async () => {
+    const { play, phone } = harness({
+      streams: [stream(B, { subtitle: "https://subs.example/big.srt" })],
+      files: {
+        [B]: MP4,
+        "https://subs.example/big.srt": Array.from({ length: 12 }, () => "x".repeat(1_024 * 1_024)),
+      },
+    });
+    const playing = await play();
+    const answer = await phone.subtitle("phone", playing?.session ?? "", 0);
+    expect(answer.status).toBe(415);
+  });
+
   test("addons are never asked", async () => {
     const { play, asked } = harness({ streams: [stream(B)], files: { [B]: MP4 } });
     await play();
@@ -167,8 +222,12 @@ describe("keeping the place", () => {
   const watching = async () => {
     const setup = harness({ streams: [stream(B)], files: { [B]: MP4 } });
     const session = (await setup.play())?.session ?? "";
-    const tell = (state: "playing" | "paused" | "ended" | "stopped", position: number) =>
-      setup.phone.progress("phone", { session, state, position, duration: 1_400 });
+    let order = 0;
+    const tell = (
+      state: "playing" | "paused" | "ended" | "stopped",
+      position: number,
+      sent = (order += 1),
+    ) => setup.phone.progress("phone", { session, state, position, duration: 1_400, order: sent });
     return { ...setup, tell };
   };
 
@@ -179,6 +238,15 @@ describe("keeping the place", () => {
     expect(tell("stopped", 412)).toBe(false);
     expect(row()).toMatchObject({ positionSeconds: 412, durationSeconds: 1_400, completed: false });
     expect(saved).toEqual([SHOW.id]);
+  });
+
+  test("a report that arrives after a newer one changes nothing", async () => {
+    const { phone, tell, row } = await watching();
+    tell("playing", 0, 1);
+    tell("stopped", 412, 3);
+    tell("playing", 400, 2);
+    phone.close();
+    expect(row()?.positionSeconds).toBe(412);
   });
 
   test("a few seconds are not a watch", async () => {
@@ -212,8 +280,14 @@ describe("keeping the place", () => {
   test("another device cannot change it", async () => {
     const { phone, play, row } = harness({ streams: [stream(B)], files: { [B]: MP4 } });
     const session = (await play())?.session ?? "";
-    phone.progress("tablet", { session, state: "playing", position: 0, duration: 1_400 });
-    phone.progress("tablet", { session, state: "ended", position: 1_400, duration: 1_400 });
+    phone.progress("tablet", { session, state: "playing", position: 0, duration: 1_400, order: 1 });
+    phone.progress("tablet", {
+      session,
+      state: "ended",
+      position: 1_400,
+      duration: 1_400,
+      order: 2,
+    });
     expect(row()).toBeUndefined();
   });
 
@@ -225,6 +299,7 @@ describe("keeping the place", () => {
       state: "playing",
       position: 700,
       duration: 1_400,
+      order: 1,
     });
     phone.close();
     expect(row()?.positionSeconds).toBe(700);

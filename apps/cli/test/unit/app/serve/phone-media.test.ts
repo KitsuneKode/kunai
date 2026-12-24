@@ -43,6 +43,8 @@ describe("subtitles", () => {
         track("https://s.example/en-2.srt", "en"),
         { ...track("https://s.example/en-3.srt", "en"), display: "English2" },
         track("file:///etc/passwd", "de"),
+        // The gateway refuses home addresses, so offering one would shift every later language.
+        track("http://127.0.0.1/fr.srt", "fr"),
       ],
     });
     expect(list.map(({ url, label }) => [url, label])).toEqual([

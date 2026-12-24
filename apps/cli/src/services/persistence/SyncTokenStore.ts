@@ -84,9 +84,11 @@ export function parseSyncTokenDocument(raw: string): JsonObject | undefined {
 }
 
 /**
- * `document` with each tracker slot named in `patch` replaced or removed, and
- * everything else — the other tracker, an invalid record, fields a newer build
- * wrote — carried over untouched.
+ * `document` with each tracker slot named in `patch` replaced, and everything
+ * else — the other tracker, an invalid record, fields a newer build wrote —
+ * carried over untouched. A disconnected tracker is written as `null`: this file
+ * also stands in while no keyring runs, and the keyring may still hold the old
+ * login, which `migrateSyncTokensToVault` then removes.
  */
 function patchSyncTokenDocument(document: JsonObject, patch: SyncTokens) {
   const touched = (key: string) =>
@@ -94,7 +96,7 @@ function patchSyncTokenDocument(document: JsonObject, patch: SyncTokens) {
   const kept = Object.entries(document).filter(([key]) => !touched(key));
   const written = TRACKER_SLOTS.flatMap((slot) => {
     const value = patch[slot];
-    return Object.hasOwn(patch, slot) && value !== undefined ? [[slot, value] as const] : [];
+    return Object.hasOwn(patch, slot) ? [[slot, value ?? null] as const] : [];
   });
   return Object.fromEntries([...kept, ...written]);
 }
