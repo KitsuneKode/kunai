@@ -32,6 +32,8 @@ jobs:
     timeout-minutes: 30
     env:
       IMAGE: system-images;android-36;google_apis;x86_64
+      # Without this the two tools below disagree on where the phone is kept.
+      ANDROID_AVD_HOME: /home/runner/.android/avd
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # actions/checkout@v5
       - uses: ./.github/actions/setup-bun-monorepo
@@ -42,6 +44,7 @@ jobs:
         run: |
           echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
           manager="$ANDROID_HOME/cmdline-tools/latest/bin"
+          mkdir -p "$ANDROID_AVD_HOME"
           (yes || true) | "$manager/sdkmanager" --install \
             "build-tools;36.0.0" "platforms;android-36" platform-tools emulator "$IMAGE" >/dev/null
           echo no | "$manager/avdmanager" create avd --name phone --package "$IMAGE" --device pixel_6
@@ -52,6 +55,7 @@ jobs:
             | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -x phone
           nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim \
             -no-snapshot -gpu swiftshader_indirect -memory 4096 > "$RUNNER_TEMP/emulator.log" 2>&1 &
 
@@ -68,6 +72,7 @@ jobs:
       - name: Wait for the emulator
         timeout-minutes: 8
         run: |
+          pgrep -f 'avd phone' >/dev/null || { cat "$RUNNER_TEMP/emulator.log"; exit 1; }
           "$ANDROID_HOME/platform-tools/adb" wait-for-device shell \
             'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done'
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
