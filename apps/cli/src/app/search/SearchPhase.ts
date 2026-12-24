@@ -7,7 +7,7 @@ import {
 } from "@/app-shell/browse-idle-context";
 import { routeSearchShellAction } from "@/app-shell/command-router";
 import { resolveCommands } from "@/app-shell/commands";
-import { tipHandlers } from "@/app-shell/contextual-tips";
+import { noteWhatsNew, tipHandlers } from "@/app-shell/contextual-tips";
 import { noteForExternalOpenFailure } from "@/app-shell/external-open-fallback";
 import { openBrowseShell } from "@/app-shell/ink-shell";
 import { pickQueuedTitle } from "@/app-shell/lists/launch-from-list";
@@ -606,9 +606,8 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
           // snapshot of the user's own titles. Both die quietly: the band is an
           // enhancement surface, not an error surface.
           onSuggest: async (query, signal) => {
-            // Catalog suggestions are a network hop (TMDB/AniList through the
-            // registry). Offline sessions keep local rows only — the same gate
-            // dwell prefetch uses.
+            // Catalog suggestions are a network hop, so offline sessions keep local
+            // rows only, as dwell prefetch does.
             if (!container.connectivity.isOnline()) return [];
             const liveState = stateManager.getState();
             const suggestIntent = createSearchIntentEngine().fromText(query, {
@@ -786,6 +785,7 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
             toOption: (result, display) => mapBrowseResultOption(container, display, result),
           }),
         });
+        noteWhatsNew(container);
         recordCliStartupMilestone(diagnosticsService, "browse-mounted");
         const outcome = await outcomePromise;
         // A "loading" left behind by a closed screen belongs to no request.

@@ -2,6 +2,7 @@
 
 import type { Container } from "@/container";
 import { openExternalUrlAndWait } from "@/infra/shell/open-external-url";
+import { describeInstallStep, watchInstall } from "@/services/update/install-progress";
 import { resolveNotificationUpdateAction } from "@/services/update/notification-update-action";
 import { appReleasePageUrl } from "@/services/update/release-url";
 
@@ -12,6 +13,7 @@ import { describeUnmanagedUpdate } from "../update-notification-copy";
 export async function updateNow(
   container: Container,
   latestVersion: string | null,
+  say?: (words: string) => void,
 ): Promise<string> {
   const { installMethodKind: channel, currentVersion } = container.updateService;
   const action = resolveNotificationUpdateAction({ channel, currentVersion, latestVersion });
@@ -24,7 +26,10 @@ export async function updateNow(
       await openReleasePage(latestVersion);
       return action.message;
     case "self-update": {
-      const result = await container.binaryAutoUpdater.runOnce({ force: true });
+      const stopWatching = watchInstall((step) => say?.(describeInstallStep(step).words));
+      const result = await container.binaryAutoUpdater
+        .runOnce({ force: true })
+        .finally(stopWatching);
       if (result.status === "installed" || result.status === "pending-restart") {
         return `Kunai ${result.version} starts the next time you open it.`;
       }

@@ -78,7 +78,7 @@ export function buildRootGenericPickerOptions(
 
 export function getRootOverlayTitle(overlay: RootOwnedOverlay, _state: SessionState): string {
   if (overlay.type === "help") return "Help";
-  if (overlay.type === "guide") return "Guide";
+  if (overlay.type === "guide") return overlay.view === "new" ? "What's new" : "Guide";
   if (overlay.type === "about") return "About";
   if (overlay.type === "diagnostics") return "Diagnostics";
   if (overlay.type === "library") return "Downloads";

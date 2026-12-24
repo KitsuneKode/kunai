@@ -26,6 +26,7 @@ export const ROOT_OVERLAY_NAV_COMMANDS: ReadonlySet<ShellAction> = new Set([
   "presence",
   "help",
   "guide",
+  "whats-new",
   "about",
   "diagnostics",
   "downloads",
@@ -80,6 +81,8 @@ function overlayForCommand(action: ShellAction, state: SessionState): OverlaySta
       return { type: "about" };
     case "guide":
       return { type: "guide" };
+    case "whats-new":
+      return { type: "guide", view: "new" };
     default:
       return { type: "help" };
   }

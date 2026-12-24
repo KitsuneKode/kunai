@@ -13,6 +13,7 @@ import { Box, Text, useInput } from "ink";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { HelpShell } from "./help-shell";
+import { useUnveil } from "./hooks/use-unveil";
 import { helpSectionsForScope } from "./keybindings";
 import { MouseTarget } from "./mouse/MouseRegions";
 import { plainModeEnabled } from "./plain-mode";
@@ -22,7 +23,6 @@ import { palette } from "./shell-theme";
 import { StagePage, useStagePageSpace, type StagePageSpace } from "./stage/stage-page";
 import { PRESS } from "./stage/stage-parts";
 import { StageTitle } from "./stage/stage-title";
-import { useReveal } from "./stage/use-reveal";
 import {
   buildStatsView,
   STATS_KINDS,
@@ -39,6 +39,8 @@ import {
 } from "./stats-view";
 
 const NOTICE_MS = 3_000;
+/** Steps the year and the bars draw in with, as the page opens. */
+const DRAW_STEPS = 13;
 
 /** One set of choices on a line, the way a tab strip draws them. */
 function Choices({
@@ -270,7 +272,8 @@ export function StatsShell({
   const [notice, setNotice] = useState<{ text: string; failed: boolean } | null>(null);
   const [showKeys, setShowKeys] = useState(false);
   const space = useStagePageSpace(true);
-  const shown = useReveal();
+  // Quick at first, then settling.
+  const shown = 1 - (1 - useUnveil(DRAW_STEPS, true) / DRAW_STEPS) ** 3;
 
   const tab = statsTabFromIndex(tabIdx);
   const range = statsRangeFromIndex(rangeIdx);
