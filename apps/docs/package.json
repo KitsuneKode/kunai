@@ -21,8 +21,7 @@
     "fmt": "oxfmt --write .",
     "fmt:check": "oxfmt --check .",
     "test": "bun run ../../scripts/run-package-tests.ts 20000 test",
-    "clean": "rm -rf .next dist .source",
-    "smoke:charts": "bun run scripts/smoke-charts.ts"
+    "clean": "rm -rf .next dist .source"
   },
   "dependencies": {
     "@base-ui/react": "catalog:web",
@@ -41,7 +40,6 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "react-markdown": "catalog:web",
-    "recharts": "3.11.3",
     "remark-gfm": "catalog:web",
     "sharp": "0.35.6",
     "tailwind-merge": "catalog:web",

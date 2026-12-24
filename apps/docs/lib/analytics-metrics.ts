@@ -177,10 +177,6 @@ export function rankShareBuckets(
   return ranked;
 }
 
-export function formatUsageLine(metrics: DocsAnalyticsMetrics): string {
-  return `Installs active on ${metrics.day}: ${metrics.activeInstalls} · lifetime ${metrics.lifetimeInstalls}`;
-}
-
 export async function fetchDocsAnalyticsMetrics(options?: {
   readonly url?: string;
   readonly fetchImpl?: typeof fetch;
