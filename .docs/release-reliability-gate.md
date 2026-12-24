@@ -67,7 +67,8 @@ uses those same verified bytes rather than repacking them.
 For native release assets, the legacy `SHA256SUMS` name continues to cover the
 ten raw compatibility binaries because already-published installers and
 updaters request it. `SHA256SUMS.archives` separately covers every
-archive. Verification rejects
+archive. Small updates (`SHA256SUMS.differences`) are optional and left out of
+this exact set. Verification rejects
 missing, duplicate, unexpected, empty, oversized, hash-mismatched, or
 non-canonical assets. A canonical archive has one entry whose name is the raw
 asset name and no directory prefix; tar metadata is normalized with executable

@@ -12,7 +12,11 @@ declare global {
 export const embeddedReleaseKey = import.meta.kunaiReleasePublicKey ?? "";
 
 export const RELEASE_MANIFEST_NAMES = ["SHA256SUMS", "SHA256SUMS.archives"] as const;
-export type ReleaseManifestName = (typeof RELEASE_MANIFEST_NAMES)[number];
+/** Lists the difference files. A release may have none, so nothing requires it. */
+export const DIFFERENCE_MANIFEST_NAME = "SHA256SUMS.differences";
+export type ReleaseManifestName =
+  | (typeof RELEASE_MANIFEST_NAMES)[number]
+  | typeof DIFFERENCE_MANIFEST_NAME;
 
 export function releaseVerificationKey(spki: string) {
   const der = Buffer.from(spki, "base64");
@@ -31,7 +35,7 @@ export function releaseVerificationKey(spki: string) {
  *
  *     kunai-release-manifest v1\n
  *     version: <X.Y.Z>\n
- *     file: <SHA256SUMS | SHA256SUMS.archives>\n
+ *     file: <SHA256SUMS | SHA256SUMS.archives | SHA256SUMS.differences>\n
  *     sha256: <64 lowercase hex of the manifest bytes>\n
  *
  * Verifiers never parse a signed document. They rebuild this statement from the
@@ -48,7 +52,7 @@ export function releaseManifestStatement(
   if (parseCanonicalVersion(version) !== version) {
     throw new Error(`Release signature needs an exact X.Y.Z version, got ${version}`);
   }
-  if (!RELEASE_MANIFEST_NAMES.includes(name)) {
+  if (name !== DIFFERENCE_MANIFEST_NAME && !RELEASE_MANIFEST_NAMES.includes(name)) {
     throw new Error(`Not a signed release manifest: ${name}`);
   }
   const digest = createHash("sha256").update(manifest).digest("hex");

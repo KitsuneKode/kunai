@@ -117,7 +117,9 @@ export function formatInventory(inventory: WipInventory): string {
   }
   out.push(`Worktrees with uncommitted changes: ${inventory.dirtyWorktrees.length}`);
   for (const worktree of inventory.dirtyWorktrees) {
-    out.push(`  ${String(worktree.changes).padStart(4)} (${worktree.untracked} untracked)  ${worktree.path}`);
+    out.push(
+      `  ${String(worktree.changes).padStart(4)} (${worktree.untracked} untracked)  ${worktree.path}`,
+    );
   }
   out.push(`Stashes: ${inventory.stashes}`);
   if (isAtRisk(inventory)) {

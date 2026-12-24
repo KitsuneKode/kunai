@@ -1322,6 +1322,20 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      # What changed since the release before, so an update downloads a fraction
+      # of the archive. Added while the release is a draft, because a published
+      # one cannot change. Updates work without these files, so a failure here
+      # never holds a release back.
+      - name: Add small updates
+        continue-on-error: true
+        timeout-minutes: 8
+        run: |
+          bun scripts/packaging/release-differences.ts \
+            "${{ needs.confirmation.outputs.version }}" .release-download/native .release-download/differences
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          KUNAI_CHECKSUM_SIGNING_KEY: ${{ secrets.KUNAI_CHECKSUM_SIGNING_KEY }}
+
       - name: Promote draft to public latest
         run: |
           gh release edit "${{ needs.confirmation.outputs.tag }}" --draft=false --latest

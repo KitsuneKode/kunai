@@ -17,6 +17,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import pin from "../apps/cli/src/services/update/release-key.json";
+import { isReleaseDifferenceAsset } from "./packaging/release-differences";
 import { RELEASE_MARKER_NAMES, releaseMarkers } from "./packaging/release-markers";
 import { SUPPLEMENT_NAMES, releaseSupplements } from "./packaging/release-supplements";
 import {
@@ -235,7 +236,10 @@ async function main(): Promise<void> {
     tag,
   );
 
-  const descriptors = descriptorsFromRelease(release);
+  // Small updates are extra: a release without them, or with some, is complete.
+  const descriptors = descriptorsFromRelease(release).filter(
+    ({ name }) => !isReleaseDifferenceAsset(name),
+  );
   const requiredNames = [
     ...REQUIRED_RELEASE_ASSET_NAMES,
     ...SUPPLEMENT_NAMES,
