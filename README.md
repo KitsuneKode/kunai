@@ -150,7 +150,7 @@ titles, searches, sources, stream links or file paths.
 
 <!-- sponsors:start -->
 
-[See how your company can appear in this README](https://kunai.kitsunekode.in/support#tiers).
+[Join the wall or put your logo here](https://kunai.kitsunekode.in/support#spots).
 
 <!-- sponsors:end -->
 
