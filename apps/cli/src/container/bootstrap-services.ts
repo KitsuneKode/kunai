@@ -47,6 +47,7 @@ import { DownloadService } from "../services/download/DownloadService";
 import { createHistoryMetadataResolver } from "../services/history-metadata/create-history-metadata-resolver";
 import { HistoryMetadataHealer } from "../services/history-metadata/HistoryMetadataHealer";
 import { Connectivity } from "../services/network/Connectivity";
+import { isMachineOffline } from "../services/network/machine-offline";
 import { DesktopNotices } from "../services/notifications/desktop-notices";
 import { noticeKey } from "../services/notifications/NotificationEngine";
 import { NotificationService } from "../services/notifications/NotificationService";
@@ -209,6 +210,7 @@ export function bootstrapServices(input: {
     config,
     logger,
     isOnline: () => connectivity.isOnline(),
+    isMachineOffline: () => isMachineOffline(),
     ytDlpAvailable: options?.capabilitySnapshot?.ytDlp ?? false,
     ffprobeAvailable: Boolean(whichLive("ffprobe")),
     diagnostics: diagnosticsService,

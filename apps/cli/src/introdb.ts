@@ -5,6 +5,7 @@ import {
   classifyTimingThrownError,
   type PlaybackTimingSourceFetchResult,
 } from "@/infra/timing/PlaybackTimingSource";
+import { lookupFetch } from "@/services/network/lookup-fetch";
 
 const INTRODB_API = "https://api.theintrodb.org/v4/media";
 
@@ -43,7 +44,7 @@ export async function fetchPlaybackTimingMetadataDetailed(opts: {
   if (type === "series" && episode !== undefined) params.set("episode", String(episode));
 
   try {
-    const response = await fetch(`${INTRODB_API}?${params.toString()}`, {
+    const response = await lookupFetch(`${INTRODB_API}?${params.toString()}`, {
       // The caller's signal adds cancellation; it never removes the deadline.
       signal: withTimeoutSignal(signal, 4_000),
       headers: {

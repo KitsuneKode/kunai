@@ -55,7 +55,15 @@ import { downloadJobExternalIds, downloadTitleAliases } from "./download-identit
 import { downloadJobShellMode } from "./download-job-mode";
 
 export { downloadJobExternalIds, downloadTitleAliases } from "./download-identity";
+export { analyzeDownloadFailure } from "./download-failure";
+import { analyzeDownloadFailure, type DownloadFailureAnalysis } from "./download-failure";
 import { persistLanguageHintsFromEnqueueInput } from "./download-language-hints";
+import {
+  matchPartial,
+  notePartial,
+  openAttemptFolder,
+  removeAttemptFolder,
+} from "./download-partial";
 import { resolveDownloadOutputPath } from "./download-path-naming";
 import {
   estimateBytesForDownloadQuality,
@@ -64,7 +72,11 @@ import {
 } from "./download-quality-policy";
 import type { DownloadDeleteResult } from "./download-removal";
 import { DownloadRetryWake } from "./download-retry-wake";
-import { diskFullMessage, diskReserveMessage } from "./download-storage-messages";
+import {
+  diskFullMessage,
+  diskReserveMessage,
+  offlineWaitMessage,
+} from "./download-storage-messages";
 import { resolveDownloadFeatureState } from "./DownloadFeature";
 import {
   formatPlaybackDownloadStripe,
@@ -140,6 +152,7 @@ const DEFAULT_INACTIVE_WAIT_MS = 5_000;
  * loop, short enough that freeing space is noticed within one sitting.
  */
 const STORAGE_DEFERRAL_RETRY_MS = 30 * 60 * 1000;
+const OFFLINE_RETRY_MS = 60_000;
 const FFPROBE_DEADLINE_MS = 30_000;
 const FFPROBE_TERMINATION_GRACE_MS = 2_500;
 const FFPROBE_FORCE_WAIT_MS = 2_500;
@@ -324,11 +337,6 @@ type ArtifactValidationResult = {
   readonly durationMs?: number;
 };
 
-export type DownloadFailureAnalysis = {
-  readonly failureKind: string;
-  readonly retryable: boolean;
-};
-
 class ArtifactValidationTimeoutError extends Error {
   constructor() {
     super(`artifact-validation-timeout: ffprobe exceeded ${FFPROBE_DEADLINE_MS}ms deadline`);
@@ -422,6 +430,8 @@ export class DownloadService {
       /** Connectivity truth owned by the container. Queue workers pause while
        * offline instead of burning provider/yt-dlp attempts that cannot succeed. */
       readonly isOnline?: () => boolean;
+      /** Asked only after a transfer failed: is the connection itself gone? */
+      readonly isMachineOffline?: () => Promise<boolean>;
       readonly logger: Logger;
       readonly ytDlpAvailable: boolean;
       readonly resolveDownloadStream?: (
@@ -895,8 +905,7 @@ export class DownloadService {
     stopHeartbeat: () => void,
   ): Promise<DownloadJobRecord | null> {
     try {
-      await mkdir(dirname(claim.stagingDir), { recursive: true });
-      await mkdir(claim.stagingDir);
+      await openAttemptFolder(claim.stagingDir, next.stagingDir);
       const downloaded = await this.executeYtDlpDownload(owned, claim);
       const subtitleResult = await this.downloadSubtitleIfAvailable(downloaded);
       await this.persistOutputFileSize(downloaded);
@@ -949,10 +958,12 @@ export class DownloadService {
       const active = this.activeProcesses.get(next.id);
       const cancellation = this.cancellationRequests.get(next.id);
       const cancelled = active?.cancelRequested === true || cancellation !== undefined;
+      let keepPartial = false;
       const message = error instanceof Error ? error.message : String(error);
       const failedAt = monotonicNowIso();
       if (cancelled) {
         if (active?.cancelMode === "pause" || cancellation?.mode === "pause") {
+          keepPartial = true;
           this.deps.repo.pause(
             next.id,
             active?.cancelReason ?? cancellation?.reason ?? "download paused by shutdown",
@@ -979,14 +990,9 @@ export class DownloadService {
         const maxAttempts = fresh?.maxAttempts ?? next.maxAttempts;
         const retriesLeft = retryCount + 1 < maxAttempts;
         if (analysis.failureKind === "disk-full") {
-          // The pre-flight reserve check only sees the volume as it was before
-          // the transfer started. A disk that fills underneath a running job —
-          // because the estimate was low, or because something else consumed
-          // the space — used to land in `unknown`, which is retryable: the job
-          // re-downloaded from zero into the same full disk until it had spent
-          // every attempt. Defer it the way the pre-flight check defers, so
-          // both discoveries of the same condition behave the same and the
-          // retry budget survives to be useful once space is freed.
+          // The pre-flight check saw the volume before the transfer. When it
+          // fills underneath a running job, defer the way that check defers, so
+          // the retry budget is still there once space is freed.
           this.deps.repo.pause(
             next.id,
             diskFullMessage(),
@@ -1001,7 +1007,18 @@ export class DownloadService {
             message: "Download paused because the download volume filled during the transfer",
             context: { jobId: next.id },
           });
+        } else if (analysis.retryable && (await this.deps.isMachineOffline?.())) {
+          // Nothing is wrong with the source: wait without spending an attempt.
+          keepPartial = true;
+          this.deps.repo.pause(
+            next.id,
+            offlineWaitMessage(),
+            new Date(monotonicNowMs() + OFFLINE_RETRY_MS + retryJitterMs()).toISOString(),
+            failedAt,
+            claim,
+          );
         } else if (analysis.retryable && retriesLeft) {
+          keepPartial = true;
           // Jittered per attempt: a mass failure without it stamps identical
           // `next_retry_at` values that re-claim in lockstep and thunder.
           const retryAt = new Date(
@@ -1015,6 +1032,8 @@ export class DownloadService {
             this.jobClaims.get(next.id),
           );
         } else {
+          // A person may still retry a job that only ran out of attempts.
+          keepPartial = analysis.retryable;
           if (
             !this.deps.repo.fail(
               next.id,
@@ -1031,7 +1050,7 @@ export class DownloadService {
           if (failedJob) await this.deps.onTerminalFailure?.(failedJob, message);
         }
       }
-      await this.removeAttempt(claim);
+      if (!keepPartial) await this.removeAttempt(claim);
       this.deps.logger.warn("Download failed", { jobId: next.id, error: message });
       return this.deps.repo.get(next.id) ?? null;
     } finally {
@@ -1285,7 +1304,7 @@ export class DownloadService {
       return;
     }
     const claim = this.jobClaims.get(jobId);
-    if (claim) await this.removeAttempt(claim);
+    await this.removeAttempt(claim ?? { jobId, stagingDir: job.stagingDir });
     this.deps.repo.abort(jobId, new Date().toISOString(), claim);
   }
 
@@ -1435,6 +1454,7 @@ export class DownloadService {
           jobId,
           reason: "Download changed in another instance. Refresh and try again.",
         };
+      await this.removeAttempt({ jobId, stagingDir: job.stagingDir });
       this.emit({ type: "deleted", jobId });
       return { status: "deleted", jobId };
     } catch (cause) {
@@ -1465,9 +1485,12 @@ export class DownloadService {
     }
   }
 
-  private async removeAttempt(claim: DownloadClaimRef): Promise<void> {
+  private async removeAttempt(claim: {
+    readonly jobId: string;
+    readonly stagingDir?: string;
+  }): Promise<void> {
     try {
-      await rm(claim.stagingDir, { recursive: true, force: true });
+      await removeAttemptFolder(claim.stagingDir);
     } catch (cause) {
       this.deps.logger.warn("Download attempt cleanup needs retry", {
         jobId: claim.jobId,
@@ -1718,6 +1741,13 @@ export class DownloadService {
 
     args.push(...buildYtDlpDownloadStreamArgs(job.streamUrl, job.tempPath, job.headers));
 
+    const partial = {
+      providerId: resolved.providerId,
+      streamUrl: job.streamUrl,
+      quality: job.selectedQualityLabel,
+    };
+    await matchPartial(claim.stagingDir, partial);
+
     let lastProgressPersistAt = 0;
     let lastPersistedPercent = 0;
 
@@ -1762,6 +1792,7 @@ export class DownloadService {
       });
     });
     if (!started.owned) throw new StaleDownloadClaimError();
+    const noted = notePartial(claim.stagingDir, partial, handle.process.pid);
 
     const cancellation = this.cancellationRequests.get(job.id);
     this.activeProcesses.set(job.id, {
@@ -1772,7 +1803,7 @@ export class DownloadService {
       cancelReason: cancellation?.reason,
     });
 
-    const { exitCode, stderr } = await handle.completed;
+    const [{ exitCode, stderr }] = await Promise.all([handle.completed, noted]);
     if (!this.deps.repo.withRunningClaim(claim, () => {}).owned)
       throw new StaleDownloadClaimError();
 
@@ -2873,98 +2904,6 @@ function buildDownloadQueueAggregateMessage(failures: readonly unknown[]): strin
 function redactDownloadQueueAggregateText(value: string, maxStringLength: number): string {
   const redacted = redactDiagnosticValue(value, { maxStringLength });
   return typeof redacted === "string" ? redacted : "unknown failure";
-}
-
-export function analyzeDownloadFailure(message: string): DownloadFailureAnalysis {
-  const normalized = message.toLowerCase();
-  if (normalized.includes("artifact-validation-timeout")) {
-    return { failureKind: "artifact-timeout", retryable: false };
-  }
-  if (normalized.includes("artifact-invalid")) {
-    return { failureKind: "artifact-invalid", retryable: false };
-  }
-
-  // After `artifact-*` (our own terminal markers) and before scraped vendor
-  // errors; `processNextQueued` pauses disk-full instead of retrying.
-  if (isDiskExhaustionMessage(normalized)) {
-    return { failureKind: "disk-full", retryable: false };
-  }
-  if (
-    normalized === "aborted" ||
-    normalized.includes("download aborted") ||
-    normalized.includes("operation was aborted")
-  ) {
-    return { failureKind: "aborted", retryable: false };
-  }
-  if (
-    normalized.includes("invalid argument") ||
-    normalized.includes("unrecognized option") ||
-    normalized.includes("option not found") ||
-    normalized.includes("no such option")
-  ) {
-    return { failureKind: "ytdlp-config", retryable: false };
-  }
-  if (normalized.includes("cannot be downloaded")) {
-    return { failureKind: "unsupported", retryable: false };
-  }
-  if (
-    normalized.includes("refusing to download unsafe stream url") ||
-    normalized.includes("refusing to load unsafe stream url")
-  ) {
-    return { failureKind: "unsafe-url", retryable: false };
-  }
-  if (normalized.includes("unsupported url") || normalized.includes("protocol not found")) {
-    return { failureKind: "protocol", retryable: false };
-  }
-  if (
-    normalized.includes("http error 403") ||
-    normalized.includes("http error 401") ||
-    normalized.includes("forbidden") ||
-    normalized.includes("unauthorized")
-  ) {
-    return { failureKind: "http-auth", retryable: false };
-  }
-  if (
-    normalized.includes("http error 429") ||
-    normalized.includes("http error 408") ||
-    normalized.includes("too many requests")
-  ) {
-    return { failureKind: "http-client", retryable: true };
-  }
-  if (normalized.includes("http error 4")) {
-    return { failureKind: "http-client", retryable: false };
-  }
-  if (normalized.includes("http error 5")) {
-    return { failureKind: "http-server", retryable: true };
-  }
-  if (
-    normalized.includes("timed out") ||
-    normalized.includes("connection") ||
-    normalized.includes("unable to download webpage") ||
-    normalized.includes("network is unreachable")
-  ) {
-    return { failureKind: "network", retryable: true };
-  }
-  return { failureKind: "unknown", retryable: true };
-}
-
-/**
- * Every spelling of "the volume is full" that can reach us.
- *
- * Matched on phrases rather than the bare words "disk" or "space" so an
- * upstream message like `HTTP Error 500: disk backend unavailable` is not
- * claimed as a local storage failure.
- */
-function isDiskExhaustionMessage(normalized: string): boolean {
-  return (
-    // POSIX ENOSPC as yt-dlp, ffmpeg and node:fs each render it.
-    normalized.includes("no space left on device") ||
-    normalized.includes("enospc") ||
-    // Windows ERROR_DISK_FULL never uses the POSIX wording.
-    normalized.includes("not enough space on the disk") ||
-    // EDQUOT is a full disk from the writer's side: same cause and remedy.
-    normalized.includes("disk quota exceeded")
-  );
 }
 
 function resolveThumbnailArtifactPath(outputPath: string): string {
