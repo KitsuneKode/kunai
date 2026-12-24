@@ -173,6 +173,32 @@ export function joinMpvScriptOpts(...parts: readonly (string | undefined)[]): st
   return merged.join(",");
 }
 
+/**
+ * The same options as yt-dlp's own arguments, for a player that cannot run
+ * yt-dlp itself. Reads exactly what `joinMpvYtdlRawOptions` writes.
+ */
+export function ytdlCliArgsFromMpvRawOptions(raw: string | undefined): string[] {
+  const args: string[] = [];
+  let rest = new TextEncoder().encode(raw ?? "");
+  const text = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
+  while (rest.length > 0) {
+    const equals = rest.indexOf(0x3d);
+    if (equals <= 0) break;
+    const flag = text(rest.subarray(0, equals));
+    rest = rest.subarray(equals + 1);
+    // `%<bytes>%<value>`: the value may itself hold a comma.
+    const quoted = /^%(\d+)%/.exec(text(rest.subarray(0, 12)));
+    const comma = rest.indexOf(0x2c);
+    const start = quoted ? quoted[0].length : 0;
+    const end = quoted ? start + Number(quoted[1]) : comma === -1 ? rest.length : comma;
+    const value = text(rest.subarray(start, end));
+    args.push(`--${flag}`);
+    if (value) args.push(value);
+    rest = rest.subarray(Math.min(rest.length, end + 1));
+  }
+  return args;
+}
+
 function formatMpvKeyValueOption(key: string, value: string): string {
   return `${key}=${quoteMpvSuboptionValue(value)}`;
 }
