@@ -1,4 +1,3 @@
-import generatedMascot from "@/lib/generated-mascot.json";
 import { ImageResponse } from "next/og";
 
 import socialAssets from "./social-assets.json";
@@ -7,34 +6,37 @@ export const SOCIAL_SIZE = { width: 1200, height: 630 } as const;
 export const SOCIAL_TYPE = "image/jpeg";
 export const SOCIAL_TYPE_PNG = "image/png";
 
-const DISPLAY = Uint8Array.from(Buffer.from(socialAssets.font, "base64")).buffer;
+const font = (base64: string) => Uint8Array.from(Buffer.from(base64, "base64")).buffer;
+const FONTS = [
+  { name: "Kunai Display", data: font(socialAssets.display), style: "normal" as const },
+  { name: "Kunai Sans", data: font(socialAssets.text), style: "normal" as const },
+];
 
-const LARGEST = 108;
+const LARGEST = 168;
 
 /**
- * How wide Dela Gothic One sets a letter, in em, rounded up per group.
+ * How wide the display face sets a letter, in em, rounded up per group.
  * Anything not listed, such as a kanji or an emoji, is allowed the widest.
  */
 function letterWidth(letter: string): number {
-  if (/[\s.,:;!'’|()[\]ijlI]/.test(letter)) return 0.67;
-  if (/[a-ln-vx-z-]/.test(letter)) return 0.76;
-  if (/[A-LN-VX-Z0-9&?…]/.test(letter)) return 0.97;
-  return 1.12;
+  if (/[\s.,:;!'’|()[\]ijlI]/.test(letter)) return 0.32;
+  if (/[a-ln-vx-z-]/.test(letter)) return 0.52;
+  if (/[A-LN-VX-Z0-9&?…]/.test(letter)) return 0.7;
+  return 1;
 }
 
-/** The largest size at which every line stays inside the room the picture leaves. */
+/** The largest size at which the lines fit beside the picture and under the name. */
 export function headlineSize(lines: readonly string[], textWidth: number): number {
   const widest = Math.max(
     ...lines.map((line) => [...line].reduce((sum, letter) => sum + letterWidth(letter), 0)),
   );
-  return Math.min(LARGEST, Math.floor(textWidth / widest));
+  return Math.floor(Math.min(LARGEST, textWidth / widest, 330 / lines.length));
 }
 
 /** One of the pictures in `social-art`, and the room it leaves for words. */
 type SocialArt = {
   readonly art: string;
   readonly textWidth: number;
-  readonly credit?: string;
 };
 
 type SocialCard = {
@@ -44,8 +46,8 @@ type SocialCard = {
 };
 
 /**
- * What a Kunai link looks like in a chat: a picture, a few large words and one
- * line. It is read at thumbnail size, so anything smaller is left out.
+ * What a Kunai link looks like in a chat: one field of color, a few large words
+ * and a print. It is read at thumbnail size, so anything smaller is left out.
  *
  * This one is a PNG, for cards drawn while someone waits. Cards drawn at build
  * time use `socialCard`, which is smaller.
@@ -60,9 +62,9 @@ export function socialCardPng({ headline, line, art }: SocialCard): Response {
         flexDirection: "column",
         justifyContent: "space-between",
         position: "relative",
-        padding: "56px 64px",
-        background: "#090a2a",
-        color: "#fff1d6",
+        padding: "48px 56px 52px",
+        fontFamily: "Kunai Sans",
+        color: "#170d14",
       }}
     >
       <img
@@ -72,21 +74,17 @@ export function socialCardPng({ headline, line, art }: SocialCard): Response {
         height={630}
         style={{ position: "absolute", top: 0, left: 0 }}
       />
-      <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
-        {generatedMascot.mascotDataUrl ? (
-          <img src={generatedMascot.mascotDataUrl} alt="" width={72} height={72} />
-        ) : null}
-        <div style={{ display: "flex", fontFamily: "Dela Gothic One", fontSize: 38 }}>Kunai</div>
-      </div>
+      <div style={{ display: "flex", fontFamily: "Kunai Display", fontSize: 60 }}>Kunai</div>
       <div style={{ display: "flex", flexDirection: "column" }}>
         {headline.map((text) => (
           <div
             key={text}
             style={{
               display: "flex",
-              fontFamily: "Dela Gothic One",
+              fontFamily: "Kunai Display",
               fontSize: headlineSize(headline, art.textWidth),
-              lineHeight: 1.08,
+              letterSpacing: "-0.01em",
+              lineHeight: 0.92,
             }}
           >
             {text}
@@ -95,22 +93,17 @@ export function socialCardPng({ headline, line, art }: SocialCard): Response {
         <div
           style={{
             display: "flex",
-            marginTop: 26,
-            maxWidth: Math.min(780, art.textWidth),
-            fontSize: 32,
+            marginTop: 24,
+            maxWidth: art.textWidth - 40,
+            fontSize: 31,
             lineHeight: 1.35,
           }}
         >
           {line}
         </div>
-        {art.credit ? (
-          <div style={{ display: "flex", marginTop: 22, fontSize: 18, color: "#fff1d6b0" }}>
-            {art.credit}
-          </div>
-        ) : null}
       </div>
     </div>,
-    { ...SOCIAL_SIZE, fonts: [{ name: "Dela Gothic One", data: DISPLAY, style: "normal" }] },
+    { ...SOCIAL_SIZE, fonts: FONTS },
   );
 }
 

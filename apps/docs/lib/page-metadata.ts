@@ -15,21 +15,13 @@ export const SOCIAL_IMAGE = {
   url: "/opengraph-image",
   width: 1200,
   height: 630,
-  alt: "Kunai: type a title, watch it in mpv",
+  alt: "Kunai: watch films, series, anime and YouTube from your terminal",
 } as const;
 
 /** Same card, dedicated Twitter file-convention route. */
 export const TWITTER_IMAGE = {
   ...SOCIAL_IMAGE,
   url: "/twitter-image",
-} as const;
-
-/** The recording on the home page, for apps that play a video in the preview. */
-const SOCIAL_VIDEO = {
-  url: "/stage/recording.mp4",
-  width: 1600,
-  height: 900,
-  type: "video/mp4",
 } as const;
 
 /** SERP descriptions get the full 150–160; social cards truncate near 125. */
@@ -60,8 +52,6 @@ type PageMetadataInput = {
    * catch-all segment, which is what the docs tree is. Wins over `socialImage`.
    */
   readonly socialImageUrl?: string;
-  /** Offer the home page recording next to the card. */
-  readonly socialVideo?: boolean;
 };
 
 /** The docs card route for a docs page URL, e.g. `/docs/users/glossary`. */
@@ -88,7 +78,7 @@ export function buildPageMetadata(input: PageMetadataInput): Metadata {
   const url = docsCanonicalUrl(input.path);
   const socialDescription = socialDescriptionFor(input);
   const ownImage = input.socialImageUrl
-    ? { ...SOCIAL_IMAGE, url: input.socialImageUrl, alt: `Kunai docs: ${input.title}` }
+    ? { ...SOCIAL_IMAGE, url: input.socialImageUrl, alt: `Kunai guides: ${input.title}` }
     : null;
 
   const metadata: Metadata = {
@@ -106,7 +96,6 @@ export function buildPageMetadata(input: PageMetadataInput): Metadata {
         : input.socialImage === "segment"
           ? null
           : { images: [SOCIAL_IMAGE] }),
-      ...(input.socialVideo ? { videos: [SOCIAL_VIDEO] } : null),
     },
     twitter: {
       card: "summary_large_image",

@@ -2,8 +2,9 @@
 
 Latin subsets, served from here so the site makes no request to a font host.
 
-- Dela Gothic One, © The Dela Gothic Project Authors
-- Zen Kaku Gothic New, © The Zen Project Authors
-- Geist Mono, © The Geist Project Authors
+- `kunai-sans.woff2` and `kunai-display.woff2` are Mona Sans, © 2022 The Mona Sans Project Authors.
+  The first keeps the weights from 400 to 700. The second is the condensed cut at weight 900. "Mona"
+  is a reserved font name, so these changed files carry a different one.
+- `geist-mono.woff2` is Geist Mono, © The Geist Project Authors.
 
-All three are under the [SIL Open Font License 1.1](https://openfontlicense.org).
+Both are under the [SIL Open Font License 1.1](https://openfontlicense.org).

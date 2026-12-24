@@ -1,0 +1,393 @@
+/* Pages that stand on their own: support, help, releases, privacy, analytics, feedback, shared
+   links and the 404. */
+.head {
+  --focus: var(--ink);
+  margin-top: calc(var(--bar) * -1);
+  padding-block: calc(var(--bar) + clamp(2rem, 5vw, 5rem))
+    calc(var(--cut) + clamp(1.5rem, 4vw, 4rem));
+  background: var(--world);
+  color: var(--ink);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--cut)), 0 100%);
+}
+html:not([data-nav-compact]):has(.head) .bar {
+  --bar-text: var(--ink);
+  --focus: var(--ink);
+}
+html:not([data-nav-compact]):has(.head) .bar__install {
+  color: #fffdfa;
+}
+.head {
+  position: relative;
+}
+.head h1 {
+  max-width: 14ch;
+}
+.head:has(.head__print) .band__in > * {
+  max-width: min(36ch, 54%);
+}
+.head:has(.head__print) h1 {
+  max-width: 56%;
+}
+.head__print {
+  position: absolute;
+  /* Under the bar, whose links are ink and need the plain color behind them. */
+  top: var(--bar);
+  right: 0;
+  width: 42%;
+  height: calc(100% - var(--bar));
+  object-fit: cover;
+  object-position: 60% 40%;
+  clip-path: polygon(16% 0, 100% 0, 100% 100%, 0 100%);
+}
+@media (max-width: 760px) {
+  .head:has(.head__print) .band__in > * {
+    max-width: 36ch;
+  }
+  .head:has(.head__print) {
+    padding-bottom: 0;
+  }
+  .head__print {
+    position: static;
+    width: 100%;
+    height: 17rem;
+    margin-top: 2rem;
+    clip-path: polygon(0 var(--cut), 100% 0, 100% 100%, 0 100%);
+  }
+}
+.head .note {
+  margin-top: 1rem;
+}
+.head .actions {
+  margin-top: 1.75rem;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+}
+.sub {
+  margin-bottom: clamp(1.5rem, 3vw, 2.5rem);
+}
+
+/* Rows of "this, and what it means", ruled like a program. */
+.rows > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 0.55fr);
+  align-items: baseline;
+  gap: 0.5rem 2.5rem;
+  padding-block: 1.4rem;
+  border-top: 2px solid var(--color-fd-foreground);
+}
+.rows > li:last-child {
+  border-bottom: 2px solid var(--color-fd-foreground);
+}
+.rows :is(h2, h3) {
+  font:
+    700 1.25rem / 1.3 var(--font-sans),
+    sans-serif;
+}
+.rows > li > a {
+  justify-self: end;
+}
+.rows a {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+}
+
+/* ── Sponsor: what a placement looks like, not a description of it ── */
+.places {
+  display: grid;
+  gap: clamp(3rem, 6vw, 5rem);
+}
+.places > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr);
+  align-items: center;
+  gap: 1.5rem clamp(2rem, 5vw, 5rem);
+}
+.places h3 {
+  font:
+    900 clamp(2.25rem, 3.6vw, 3.5rem) / 0.95 var(--font-display),
+    sans-serif;
+}
+.places p {
+  max-width: 40ch;
+  margin-top: 0.75rem;
+}
+.places figure {
+  --field: var(--films);
+  position: relative;
+  padding: clamp(1.25rem, 3.5vw, 3rem);
+  border-radius: var(--kunai-radius-shell);
+  background: var(--field);
+  color: var(--ink);
+}
+.places [data-tier="boat"] figure {
+  --field: var(--series);
+}
+.places [data-tier="lantern"] figure {
+  --field: var(--anime);
+}
+.places figcaption {
+  margin-top: 1rem;
+  font-size: 0.9375rem;
+}
+.mock {
+  overflow: hidden;
+  border-radius: var(--kunai-radius-outer);
+  background: #fffdfa;
+  padding: clamp(1rem, 2.4vw, 2rem);
+}
+.mock > b {
+  display: block;
+  font:
+    900 clamp(1.5rem, 2.8vw, 2.5rem) / 0.95 var(--font-display),
+    sans-serif;
+}
+.mock > p {
+  margin-top: 0.4rem;
+  font-size: 0.9375rem;
+}
+.mock ul {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.75rem;
+  margin-top: 1.25rem;
+}
+/* A made-up company, drawn as a shape and a word so nobody reads it as a customer. */
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1.125rem;
+  font-weight: var(--kunai-weight-semibold);
+  white-space: nowrap;
+}
+.logo::before {
+  content: "";
+  width: 1.4em;
+  height: 1.4em;
+  background: var(--ink);
+  clip-path: polygon(30% 0, 100% 0, 70% 100%, 0 100%);
+}
+.logo--dim {
+  opacity: 0.55;
+}
+
+/* ── Help ── */
+.symptoms details {
+  border-top: 2px solid var(--color-fd-foreground);
+}
+.symptoms details:last-of-type {
+  border-bottom: 2px solid var(--color-fd-foreground);
+}
+.symptoms summary {
+  display: flex;
+  min-height: 4.5rem;
+  align-items: center;
+  padding-block: 0.75rem;
+  font:
+    900 clamp(1.75rem, 3.2vw, 3rem) / 1 var(--font-display),
+    sans-serif;
+  cursor: pointer;
+  list-style: none;
+}
+.symptoms summary::-webkit-details-marker {
+  display: none;
+}
+.symptoms [open] summary {
+  color: var(--world-text);
+}
+.symptoms ol {
+  display: grid;
+  gap: 1rem;
+  padding-block: 0.5rem 1.25rem;
+  scroll-margin-top: 12rem;
+}
+.symptoms li {
+  display: grid;
+  grid-template-columns: minmax(0, 18rem) minmax(0, 1fr);
+  align-items: center;
+  gap: 0.5rem 2rem;
+}
+.symptoms kbd {
+  width: fit-content;
+  padding: 0.55rem 0.9rem;
+  border-radius: var(--kunai-radius-inner);
+  background: var(--ink);
+  color: #fffdfa;
+  outline: 1px solid var(--kunai-line);
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+.symptoms details > p {
+  padding-bottom: 1.75rem;
+}
+
+/* ── Shared link ── */
+.shared {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(2rem, 5vw, 5rem);
+}
+.shared .install {
+  margin-top: 1.25rem;
+  color: inherit;
+}
+.shared .install__row {
+  outline: 1px solid var(--kunai-line);
+}
+.shared h2 {
+  margin-bottom: 0.75rem;
+}
+.shared__poster {
+  width: min(100%, 22rem);
+  height: auto;
+  border-radius: var(--kunai-radius-outer);
+}
+
+/* ── Nothing here ── */
+.lost {
+  clip-path: none;
+  min-height: 78svh;
+}
+/* The painting has Kanna on the left, where the words go. */
+.lost img {
+  scale: -1 1;
+}
+.lost .actions {
+  margin-top: 2rem;
+}
+
+/* ── Releases ── */
+.versions h3 {
+  font:
+    900 clamp(2.5rem, 4.6vw, 4.5rem) / 0.95 var(--font-display),
+    sans-serif;
+}
+.versions > li {
+  align-items: center;
+}
+.versions__date {
+  font-weight: var(--kunai-weight-semibold);
+}
+.release {
+  display: grid;
+  gap: clamp(3rem, 6vw, 5rem);
+}
+.release h2 {
+  font:
+    900 clamp(2rem, 3.4vw, 3.25rem) / 1 var(--font-display),
+    sans-serif;
+}
+.release .sub {
+  margin-bottom: 1.25rem;
+}
+.notes {
+  max-width: 70ch;
+}
+.notes--lead {
+  font-size: var(--kunai-text-lead);
+}
+.commands li {
+  display: grid;
+  grid-template-columns: minmax(0, 16rem) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.35rem 2rem;
+  padding-block: 0.9rem;
+  border-top: 1px solid var(--kunai-line-control);
+}
+.commands code {
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+.commands--files li {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+}
+.warn {
+  --focus: var(--ink);
+  display: grid;
+  gap: 1rem;
+  padding: clamp(1.5rem, 3vw, 2.5rem);
+  border-radius: var(--kunai-radius-outer);
+  background: var(--youtube);
+  color: var(--ink);
+}
+.warn ul {
+  padding-left: 1.25rem;
+  list-style: disc;
+}
+
+/* ── Long text: privacy, releases, analytics ── */
+/* The title stays beside its text, so a long policy can be skimmed down the left side. */
+.clause {
+  display: grid;
+  grid-template-columns: minmax(0, 0.6fr) minmax(0, 1fr);
+  gap: 1rem clamp(2rem, 6vw, 6rem);
+  padding-block: 2rem 2.5rem;
+  border-top: 2px solid var(--color-fd-foreground);
+  scroll-margin-top: var(--bar);
+}
+.clause h2 {
+  font:
+    900 clamp(1.875rem, 3vw, 2.75rem) / 1 var(--font-display),
+    sans-serif;
+  text-wrap: balance;
+}
+.clause > :not(h2) {
+  grid-column: 2;
+}
+.kunai-type-title {
+  font:
+    900 clamp(2.25rem, 4vw, 3.75rem) / 0.95 var(--font-display),
+    sans-serif;
+}
+.kunai-home table {
+  width: 100%;
+  margin-block: 1.5rem;
+  border-collapse: collapse;
+}
+.kunai-home :is(th, td) {
+  padding: 0.85rem 1.1rem 0.85rem 0;
+  border-bottom: 1px solid var(--kunai-line);
+  text-align: left;
+}
+
+@media (max-width: 860px) {
+  .rows > li,
+  .places > li,
+  .shared {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .clause > :not(h2) {
+    grid-column: 1;
+  }
+  .symptoms li,
+  .clause,
+  .commands li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rows > li > a {
+    justify-self: start;
+  }
+}
+
+/* When a page fails to load. */
+.broken {
+  display: grid;
+  min-height: 70vh;
+  align-content: center;
+  justify-items: start;
+  gap: 1.25rem;
+  width: var(--page);
+  margin-inline: auto;
+}
+.broken h1 {
+  max-width: 9em;
+  font-size: var(--kunai-text-title);
+  line-height: var(--kunai-leading-tight);
+}

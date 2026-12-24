@@ -7,10 +7,10 @@ export function SponsorFace({ sponsor }: { readonly sponsor: Sponsor }) {
   ) : (
     sponsor.name
   );
-  if (!sponsor.url) return <span className="stage-sponsor">{face}</span>;
+  if (!sponsor.url) return <span className="face">{face}</span>;
   return (
     <a
-      className="stage-sponsor"
+      className="face"
       href={sponsor.url}
       target="_blank"
       // Google asks for paid links to be marked; it changes nothing for a visitor.

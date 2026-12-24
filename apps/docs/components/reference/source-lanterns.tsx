@@ -1,22 +1,9 @@
 "use client";
 
-import { useInView } from "@/components/stage/use-in-view";
+import { Lantern } from "@/components/demo/lantern";
+import { useInView } from "@/components/demo/use-in-view";
 import type { SourceLantern } from "@/lib/provider-status";
 import { type CSSProperties, type KeyboardEvent, useId, useState } from "react";
-
-function Paper() {
-  return (
-    <svg viewBox="0 0 100 128" aria-hidden="true">
-      <path className="cord" d="M50 0v14M44 112v13M50 112v16M56 112v13" />
-      <ellipse className="paper" cx="50" cy="61" rx="46" ry="43" />
-      <path
-        className="ribs"
-        d="M14 34q36 11 72 0M5 52q45 13 90 0M5 70q45 13 90 0M14 88q36 11 72 0"
-      />
-      <path className="wood" d="M34 13h32v8H34zM34 101h32v8H34z" />
-    </svg>
-  );
-}
 
 const STEP = new Map([
   ["ArrowRight", 1],
@@ -53,7 +40,7 @@ export function SourceLanterns({
 
   return (
     <div className="source-group">
-      <h3 id={heading}>{name}</h3>
+      <h2 id={heading}>{name}</h2>
       <div
         ref={ref}
         className="source-line"
@@ -75,10 +62,9 @@ export function SourceLanterns({
             onClick={() => setAt(index)}
             onKeyDown={onKeyDown}
           >
-            <span className="source-lantern">
-              <Paper />
+            <Lantern>
               {lantern.seconds === null ? null : <b>{lantern.seconds.toFixed(1)} s</b>}
-            </span>
+            </Lantern>
             <span>{lantern.name}</span>
             <small>{lantern.said}</small>
           </button>
@@ -86,7 +72,7 @@ export function SourceLanterns({
       </div>
       {chosen ? (
         <div id={panel} className="source-told" role="tabpanel" aria-label={chosen.name}>
-          <h4>{chosen.name}</h4>
+          <h3>{chosen.name}</h3>
           <p>{chosen.why ?? `${chosen.about}.`}</p>
           {chosen.has.length > 0 ? (
             <ul>

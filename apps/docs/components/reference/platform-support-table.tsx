@@ -7,7 +7,7 @@ function playbackFor(os: string): string {
       if (target === "vlc") return "VLC";
       return target;
     });
-    return `${targets.join(" / ")} handoff`;
+    return targets.join(", ");
   }
   return codeMetadata.playerSupport.desktopManagedPlayers
     .map((player) => (player === "vlc" ? "VLC" : player))
@@ -36,9 +36,9 @@ export function PlatformSupportTable() {
       <table className="w-full border-collapse text-sm">
         <thead>
           <tr className="border-b text-left">
-            <th className="py-2 pr-4 font-medium">Target</th>
-            <th className="py-2 pr-4 font-medium">Playback</th>
-            <th className="py-2 pr-4 font-medium">Binary install</th>
+            <th className="py-2 pr-4 font-medium">System</th>
+            <th className="py-2 pr-4 font-medium">Plays in</th>
+            <th className="py-2 pr-4 font-medium">Installer</th>
             <th className="py-2 font-medium">Status</th>
           </tr>
         </thead>
@@ -49,17 +49,12 @@ export function PlatformSupportTable() {
                 {targetLabel(target.id, target.libc)}
               </td>
               <td className="py-3 pr-4 text-xs">{playbackFor(target.os)}</td>
-              <td className="py-3 pr-4 font-mono text-xs">
-                {installerFor(target.os)} → {target.out}
-              </td>
+              <td className="py-3 pr-4 font-mono text-xs">{installerFor(target.os)}</td>
               <td className="py-3 text-xs font-medium">{statusLabel(target.supportTier)}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      <p className="text-fd-muted-foreground mt-2 text-xs">
-        Generated from the Kunai {codeMetadata.cliVersion} release target contract.
-      </p>
     </div>
   );
 }

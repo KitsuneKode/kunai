@@ -1,0 +1,244 @@
+/* The usage counts: one bar for a day, in the color of its section. */
+.usage {
+  display: grid;
+  gap: var(--beat);
+}
+.usage section > p {
+  max-width: 60ch;
+  margin-top: 1rem;
+  text-wrap: pretty;
+}
+
+.days {
+  margin-top: clamp(1.5rem, 3vw, 2.5rem);
+}
+.days__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.days__read {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 1rem;
+  /* Two lines are kept free on a phone, so the bars stay put as you slide. */
+  min-height: 3.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.days__read strong {
+  font:
+    900 1.875rem/1 var(--font-display),
+    sans-serif;
+}
+.days__range {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  gap: 1.25rem;
+}
+.days__range button {
+  min-height: 2.75rem;
+  cursor: pointer;
+  text-underline-offset: 0.35em;
+  text-decoration-thickness: 3px;
+}
+.days__range [aria-pressed="true"] {
+  font-weight: var(--kunai-weight-semibold);
+  text-decoration-line: underline;
+}
+.days__bars {
+  position: relative;
+  display: flex;
+  height: clamp(11rem, 24vw, 19rem);
+  margin-top: 1.5rem;
+  border-bottom: 2px solid var(--color-fd-foreground);
+  cursor: crosshair;
+}
+.days__bars input {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+  touch-action: pan-y;
+}
+.days__bars:has(input:focus-visible) {
+  outline: 3px solid var(--color-fd-foreground);
+  outline-offset: 4px;
+}
+.days__scale {
+  position: absolute;
+  inset: 0 0 auto;
+  border-top: 1px solid var(--color-fd-border);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  color: var(--color-fd-muted-foreground);
+  pointer-events: none;
+}
+.days__day {
+  position: relative;
+  flex: 1 1 0;
+  display: flex;
+  align-items: end;
+  padding-inline: clamp(0.5px, 0.12vw, 2px);
+}
+.days__bar {
+  position: relative;
+  width: 100%;
+  background: var(--world);
+}
+/* The bars are light on paper, so an ink edge on top keeps their height easy to read. */
+.days__bar::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: var(--world-text);
+}
+.days__day[data-on] .days__bar {
+  background: var(--color-fd-foreground);
+}
+.days__day[data-on] .days__bar::before {
+  background: none;
+}
+/* A day that is far above the rest leaves the chart, and says how far. */
+.days__bar[data-cut]::after {
+  content: attr(data-cut);
+  position: absolute;
+  bottom: calc(100% + 0.25rem);
+  left: 50%;
+  translate: -50% 0;
+  font-weight: var(--kunai-weight-semibold);
+}
+.days__day[data-release]::after {
+  content: attr(data-release);
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 50%;
+  padding: 0.5rem 0 0 0.4rem;
+  border-left: 2px solid var(--color-fd-foreground);
+  font-size: 0.8125rem;
+  line-height: 1;
+}
+/* The last one would leave the page. */
+.days__day[data-release]:nth-last-child(-n + 12)::after {
+  left: auto;
+  right: 50%;
+  padding: 0.5rem 0.4rem 0 0;
+  border-left: 0;
+  border-right: 2px solid var(--color-fd-foreground);
+}
+.days__ends {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 1.75rem;
+  font-size: 0.875rem;
+  color: var(--color-fd-muted-foreground);
+}
+
+.usage__table {
+  margin-top: 1.5rem;
+}
+.usage__table summary {
+  width: fit-content;
+  min-height: 2.75rem;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+.usage table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.usage :is(th, td) {
+  padding: 0.6rem 1rem 0.6rem 0;
+  border-bottom: 1px solid var(--color-fd-border);
+  text-align: left;
+  font-weight: inherit;
+}
+.usage thead th {
+  font-weight: var(--kunai-weight-semibold);
+}
+.usage__parts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 2.5rem;
+  margin-top: 1.5rem;
+}
+.usage__parts caption {
+  text-align: left;
+  font-weight: var(--kunai-weight-semibold);
+}
+.usage__parts td {
+  width: 55%;
+}
+.usage__parts td span {
+  display: inline-block;
+  height: 0.9rem;
+  margin-right: 0.6rem;
+  background: var(--world);
+  vertical-align: -0.1rem;
+}
+
+.usage__sent {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: clamp(1.5rem, 5vw, 5rem);
+  align-items: center;
+}
+.usage__sent :is(p, ul) {
+  margin-top: 1rem;
+}
+.usage__sent li {
+  margin-top: 0.5rem;
+}
+.usage__sent :is(li code, a) {
+  font-weight: var(--kunai-weight-semibold);
+}
+.usage__sent a {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+.usage__sent pre {
+  overflow-x: auto;
+  padding: clamp(1.25rem, 3vw, 2.25rem);
+  background: var(--ink);
+  color: #fffdfa;
+  font-size: 0.9375rem;
+  line-height: 1.9;
+  white-space: pre-wrap;
+}
+.usage__print dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
+  gap: 1.75rem 4rem;
+  margin-top: 1.75rem;
+}
+.usage__print dt {
+  font-weight: var(--kunai-weight-semibold);
+}
+.usage__print dd {
+  margin-top: 0.25rem;
+  max-width: 52ch;
+}
+/* Two labels do not fit side by side on a phone. The newest one stays. */
+@media (max-width: 640px) {
+  .days__day[data-release]:has(~ [data-release])::after {
+    content: "";
+    padding-left: 0;
+    height: 0.6rem;
+  }
+}
+@media (max-width: 860px) {
+  .usage__sent {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

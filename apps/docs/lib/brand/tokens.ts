@@ -1,25 +1,7 @@
-/** Kunai brand palette for docs OG / favicon art (matches `.reference/design/brand/kunai-brand-system.md`). */
+/** The colors of the drawn mark, from `.reference/design/brand/kunai-brand-system.md`. */
 export const kunaiBrand = {
-  bg: "#100b0f",
-  surface: "#1c1620",
-  surfaceElevated: "#2a2030",
-  line: "#473b51",
-  lineSoft: "#281f2e",
-  text: "#f6eff4",
-  textDim: "#cabfca",
-  muted: "#beb1c0",
-  accent: "#ff8fb0",
-  accentDeep: "#d85f86",
-  accentSoft: "#ffc6d8",
-  accentFill: "#2c1622",
-  accentGlow: "rgba(255,143,176,0.12)",
   markFill: "#f28ea0",
   markStroke: "#cb6178",
   markSpark: "#f6c4cd",
-  ink: "#140d11",
-  typeAnime: "#d885f1",
-  typeSeries: "#4ad0cf",
-  typeMovie: "#ebc95c",
-  typeVideo: "#b4dc6a",
-  info: "#5fb6ff",
+  ink: "#170d14",
 } as const;

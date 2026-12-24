@@ -53,10 +53,7 @@ export default async function ReleaseTagPage({ params }: ReleaseTagPageProps) {
   if (!release) notFound();
 
   return (
-    <main
-      id="content"
-      className="kunai-home relative mx-auto flex w-full max-w-5xl flex-1 flex-col gap-10 px-6 py-14 md:px-10"
-    >
+    <main id="content">
       <ReleaseDetail release={release} />
     </main>
   );

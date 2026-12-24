@@ -1,16 +1,54 @@
 ---
-title: Commands and shortcuts
-description: Every Kunai shell command, playback shortcut, overlay, and safe action, plus the full searchable command registry generated straight from the CLI itself.
+title: "Keyboard shortcuts"
+searchTitle: "Kunai keyboard shortcuts and commands"
+description: "Find a key, or a command to type inside Kunai, for searching, playing, subtitles, episodes and sources."
 ---
 
-Kunai keeps the command palette context-aware. Press `/` in the shell to open the
-available actions for the current screen. During playback, the same actions stay
-available without losing the playing context.
+Type `/` in Kunai to see every command for the screen you are on. Press `?` for the list of keys.
 
-Press `?` in the shell for the full live help overlay. The table below is a
-deliberately reduced public reference generated from the keybinding registry.
+## Keys worth knowing
 
-## Personal Media Vocabulary
+| To                               | Press          |
+| -------------------------------- | -------------- |
+| Switch films, anime and YouTube  | `Tab`          |
+| Play the title you highlighted   | `Enter`        |
+| See its details                  | `→` or `Space` |
+| Save it for later                | `Ctrl+S`       |
+| Add it to Up Next                | `Ctrl+N`       |
+| Get a fresh stream               | `r`            |
+| Try the next source              | `Shift+F`      |
+| Choose a source                  | `o`            |
+| Choose the quality               | `k`            |
+| Next or previous episode         | `n` or `p`     |
+| Skip the intro, recap or credits | `b`            |
+| Go back                          | `Esc`          |
+| Go home from any screen          | `Ctrl+G`       |
+
+The keys for sources, quality and episodes work while a video plays, in the terminal and in mpv.
+
+## Control the player from the terminal
+
+While a video plays in mpv or VLC, Kunai is its remote:
+
+| To                              | Press                  |
+| ------------------------------- | ---------------------- |
+| Pause or resume                 | `Space`                |
+| Jump 10 seconds                 | `←` or `→`             |
+| Jump one minute                 | `Shift+←` or `Shift+→` |
+| Turn the sound up or down       | `↑` or `↓`             |
+| Play slower, faster or normally | `[`, `]` or `=`        |
+| Open Up Next                    | `w`                    |
+| Set a sleep timer               | `z`                    |
+
+You can also click the timeline to go to that moment.
+
+When the sleep timer runs out, the sound fades and the video stops. Kunai keeps your place. To keep watching, turn the sound up while it fades.
+
+## Every key
+
+<ShortcutTable />
+
+## Words for your lists
 
 - **Watchlist:** built-in watch-later list (`/watchlist`, `/wl`)
 - **Playlists:** durable named collections (`/playlists`; `/playlist` and `/pl` are aliases)
@@ -19,7 +57,7 @@ deliberately reduced public reference generated from the keybinding registry.
 - **Follow / Unfollow / Mute:** release attention, not saved-for-later state
 - **Favorites:** `/favorite` marks the title you are on. It is separate from your watchlist and queue
 
-## Global Commands
+## Commands you can use anywhere
 
 - `/search` starts a new search.
 - `/history` opens what you watched, one row per title. Enter carries on.
@@ -51,7 +89,7 @@ deliberately reduced public reference generated from the keybinding registry.
 alongside `/trending`, and also reachable with the `kunai --random` launch flag.
 The tray size follows **Settings → General → Discover tray size**.
 
-## Playback Commands
+## Commands while a video plays
 
 - `/recover` refreshes the active stream from the current provider and resumes.
 - `/recompute` bypasses stream cache and provider health memory for the current
@@ -71,17 +109,12 @@ The tray size follows **Settings → General → Discover tray size**.
 
 ## Playback speed
 
-Playback speed is available in the **mpv player window** using its native
-bindings: `[` / `]` decrease/increase speed by 10%, `{` / `}` halve/double it,
+Press `[` or `]` in the terminal to change the speed, and `=` for normal speed.
+
+The **mpv window** has its own keys for this: `[` / `]` decrease/increase speed by 10%, `{` / `}` halve/double it,
 and `Backspace` resets it to normal. Focus the player window for these keys;
 custom mpv input bindings can override them. See the
 [mpv controls reference](https://mpv.io/manual/master/#interactive-control).
-
-## Overlays
-
-Help, diagnostics, settings, notifications, history, downloads, and provider
-pickers are overlays. They should not destroy the underlying playback or browse
-context. Close the overlay to return where you were.
 
 ## Mouse in search results
 
@@ -101,7 +134,7 @@ a row, and the footer's confirm button submits.
 
 On a phone, the first tap highlights a title or row and the second tap opens it,
 so a stray tap only moves the cursor.
-Usage analytics requires Enter; mouse clicks never grant consent. Clicking a row
+Only a typed `y` counts your install for usage statistics; a click never does. Clicking a row
 never deletes a file or clears the queue: that takes the row's menu and a yes.
 
 ## Your lists
@@ -137,30 +170,18 @@ for piped input/output and `TERM=dumb`.
 
 ## Every shell command
 
-The full command registry, searchable. Generated from the CLI; it updates when
-you run `bun run --cwd apps/docs generate`.
+Search the whole list. It comes from the program itself.
 
 <CommandReference />
 
-## Stable Hotkeys
-
-<ShortcutTable />
-
-Locked chords worth calling out:
-
-- `Tab` cycles browse catalog mode (series / anime / YouTube).
-- Provider fallback during playback is `Shift+F`. Bare `f` is not bound.
-- During playback, live `m` opens the title control menu. The memory panel is
-  `/memory`, not a competing bare-key binding.
-
-## Reporting Problems
+## Report a problem
 
 Use `/diagnostics` first, then `/export-diagnostics` when you need a redacted
 support bundle. Use `/report-issue` to open the GitHub issue page.
 
-## Opening Docs
+## Open these guides
 
 Use `/docs` to open documentation. It opens the published site, `https://kunai.kitsunekode.in/docs`; set `KUNAI_DOCS_URL` to point at a local or preview docs origin instead.
 
-For the full generated command list, see [Feature tour](/docs/users/feature-tour#shell-commands).
-Launch flags are documented in [CLI Reference](/docs/users/cli-reference).
+For the full generated command list, see [Commands and sources](/docs/users/feature-tour#shell-commands).
+Launch flags are documented in [Command reference](/docs/users/cli-reference).

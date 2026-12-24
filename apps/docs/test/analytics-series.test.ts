@@ -1,39 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import {
-  compareVersions,
-  isFullySuppressed,
-  MAX_VERSION_BANDS,
-  parseDocsAnalyticsSeries,
-  shareBands,
-  type DocsAnalyticsSeries,
-} from "../lib/analytics-series";
-
-function series(
-  points: readonly {
-    day: string;
-    active?: number;
-    newInstalls?: number | null;
-    byVersion?: Record<string, number>;
-    byOs?: Record<string, number>;
-    byArch?: Record<string, number>;
-  }[],
-): DocsAnalyticsSeries {
-  return {
-    from: points[0]?.day ?? "",
-    to: points.at(-1)?.day ?? "",
-    updatedAt: "2026-08-26T00:05:00.000Z",
-    points: points.map((p) => ({
-      day: p.day,
-      activeInstalls: p.active ?? 10,
-      newInstalls: p.newInstalls ?? null,
-      lifetimeInstalls: 50,
-      byVersion: p.byVersion ?? { "0.3.0": 10 },
-      byOs: p.byOs ?? { linux: 10 },
-      byArch: p.byArch ?? { x64: 10 },
-    })),
-  };
-}
+import { parseDocsAnalyticsSeries } from "../lib/analytics-series";
 
 describe("parseDocsAnalyticsSeries", () => {
   const valid = {
@@ -154,57 +121,6 @@ describe("parseDocsAnalyticsSeries", () => {
   });
 });
 
-describe("shareBands", () => {
-  test("bands come back in version order, not by size", () => {
-    // The reader's question is "is the newest taking over" — sorting by
-    // magnitude would destroy exactly that reading.
-    const bands = shareBands(
-      series([{ day: "2026-08-01", byVersion: { "0.3.1": 5, "0.2.9": 40, "0.3.0": 20 } }]),
-    );
-    expect(bands).toEqual(["0.2.9", "0.3.0", "0.3.1"]);
-  });
-
-  test("the band count is capped at the ramp's validated ceiling", () => {
-    const byVersion = Object.fromEntries(
-      Array.from({ length: 9 }, (_, i) => [`0.${i}.0`, (i + 1) * 10]),
-    );
-    const bands = shareBands(series([{ day: "2026-08-01", byVersion }]));
-    expect(bands).toHaveLength(MAX_VERSION_BANDS);
-  });
-
-  test("the residual is never a band", () => {
-    const bands = shareBands(series([{ day: "2026-08-01", byVersion: { other: 40 } }]));
-    expect(bands).toEqual([]);
-  });
-});
-
-describe("the fully suppressed case — the live one today", () => {
-  test("a single install with everything folded reports as suppressed", () => {
-    const live = series([{ day: "2026-08-25", active: 1, byVersion: { other: 1 } }]);
-    expect(isFullySuppressed(live)).toBe(true);
-  });
-
-  test("one published band is enough to stop being suppressed", () => {
-    expect(isFullySuppressed(series([{ day: "2026-08-25", byVersion: { "0.3.0": 9 } }]))).toBe(
-      false,
-    );
-  });
-});
-
-describe("compareVersions", () => {
-  test("sorts numerically, so 0.10.0 lands after 0.9.0", () => {
-    expect(["0.10.0", "0.9.0", "0.2.5"].sort(compareVersions)).toEqual([
-      "0.2.5",
-      "0.9.0",
-      "0.10.0",
-    ]);
-  });
-
-  test("prerelease tags order after their release", () => {
-    expect(compareVersions("0.3.0", "0.3.0-rc1")).toBeLessThan(0);
-  });
-});
-
 describe("the parse boundary rejects what the x-scale cannot draw", () => {
   const days = (...list: string[]) =>
     parseDocsAnalyticsSeries({
@@ -239,38 +155,5 @@ describe("the parse boundary rejects what the x-scale cannot draw", () => {
 
   test("a duplicated day is refused so the window cannot double-count", () => {
     expect(days("2026-08-01", "2026-08-01")).toBeNull();
-  });
-});
-
-describe("shareBands across dimensions", () => {
-  const window = series([
-    {
-      day: "2026-08-01",
-      byVersion: { "0.9.0": 6, "0.10.0": 9 },
-      byOs: { linux: 9, darwin: 6 },
-      byArch: { x64: 15 },
-    },
-  ]);
-
-  test("versions stack in release order, not by size", () => {
-    // The reader's question is "is the newest taking over", so 0.10.0 must sort
-    // after 0.9.0 even though a plain string compare puts it first.
-    expect(shareBands(window, "byVersion")).toEqual(["0.9.0", "0.10.0"]);
-  });
-
-  test("platform and architecture keep descending-total order", () => {
-    // The chart copy promises "largest band first", so these must NOT be
-    // re-sorted alphabetically: linux (9) outranks darwin (6).
-    expect(shareBands(window, "byOs")).toEqual(["linux", "darwin"]);
-    expect(shareBands(window, "byArch")).toEqual(["x64"]);
-  });
-
-  test("suppression is judged per dimension", () => {
-    const mixed = series([
-      { day: "2026-08-01", byVersion: { other: 20 }, byOs: { linux: 20 }, byArch: { other: 20 } },
-    ]);
-    expect(isFullySuppressed(mixed, "byVersion")).toBe(true);
-    expect(isFullySuppressed(mixed, "byOs")).toBe(false);
-    expect(isFullySuppressed(mixed, "byArch")).toBe(true);
   });
 });

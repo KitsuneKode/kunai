@@ -9,7 +9,7 @@ Illustrated kitsune stills for docs, banners, OG, and the CLI companion. These a
 | `watch` | Watcher C1  | 404, docs hub, mischief    |
 | `idle`  | Watcher C2  | home, OG, nav, default pet |
 
-Site stills: `apps/docs/public/brand/fox/`. Banners: `kunai-fox-banner.tsx`. Raster masters: `.reference/design/brand/ip-as-logo-batch/`. Export with `bun .reference/design/brand/export-fox-assets.ts` then rebake `generated-mascot.json`.
+Site stills: `apps/docs/public/brand/fox/`. Raster masters: `.reference/design/brand/ip-as-logo-batch/`. Export with `bun .reference/design/brand/export-fox-assets.ts` then rebake `generated-mascot.json`.
 
 The blade mark (`kunai-mark.tsx`) stays on favicons and badges, and the nav loads the dedicated
 128px `nav.webp` rather than a pose still — the sheet draws that view as a head-and-shoulders bust

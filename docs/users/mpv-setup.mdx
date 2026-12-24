@@ -1,10 +1,10 @@
 ---
-title: Install and set up mpv
+title: "Set up mpv"
 searchTitle: "How to install mpv on Windows, macOS and Linux"
-description: "Install mpv on Windows, macOS, Arch, Ubuntu, Fedora or Alpine, put it on your PATH, and check that a terminal app like Kunai can find it."
+description: 'Install mpv on Windows, macOS, Arch, Ubuntu, Fedora or Alpine, check it, and fix "mpv is not recognized" or "command not found" with your PATH.'
 ---
 
-mpv is a free video player with almost no buttons. Kunai opens each video in it. If you already have VLC, Kunai can use that.
+mpv is a free video player with almost no buttons. Kunai opens each video in it. If you already have VLC, Kunai can use that. [mpv or VLC?](/docs/users/mpv-or-vlc)
 
 ## Install it
 
@@ -74,6 +74,16 @@ A version number means it is ready. Start `kunai` and play something.
 
 ## If mpv is not found
 
+The message depends on your terminal:
+
+```text
+mpv : The term 'mpv' is not recognized as the name of a cmdlet     (PowerShell)
+'mpv' is not recognized as an internal or external command         (Command Prompt)
+command not found: mpv                                             (macOS, Linux)
+```
+
+All three mean the same thing: mpv is not installed, or your terminal does not know where it is.
+
 An installer adds mpv to your PATH, the list of folders your terminal looks in. A terminal that was already open keeps the old list.
 
 1. Close every terminal window and open one again.
@@ -93,7 +103,7 @@ sub-font-size=48       # larger subtitles
 volume=80              # start quieter
 ```
 
-Kunai uses your mpv settings, and can also pass options of its own. See [Customization](/docs/users/customization).
+Kunai uses your mpv settings, and can also pass options of its own. See [Change settings](/docs/users/customization).
 
 ## Keys in mpv
 

@@ -1,7 +1,7 @@
 ---
-title: Watch YouTube in your terminal
+title: "YouTube"
 searchTitle: "How to watch YouTube in your terminal with mpv"
-description: "Search YouTube from the terminal and play it in mpv with Kunai: videos, Shorts, playlists and live streams, with the quality you choose and no Google account."
+description: "Play a YouTube link in mpv with one command, or search YouTube from the terminal with Kunai: videos, Shorts, playlists and live streams. No Google account."
 ---
 
 Kunai searches YouTube and plays the video in mpv or VLC. It keeps your place, and it does not need a Google account.
@@ -11,6 +11,14 @@ kunai -y -S "live coding"
 ```
 
 Inside Kunai, press `Tab` until you reach YouTube.
+
+If you already have a link, you do not need Kunai. With yt-dlp installed, mpv plays it:
+
+```sh
+mpv "https://www.youtube.com/watch?v=eRsGyueVLvQ"
+```
+
+Kunai adds the search, your history, playlists and quality choices around that.
 
 ## What you need
 
@@ -46,6 +54,14 @@ YouTube changes often, and yt-dlp follows a few days behind.
 1. Update yt-dlp the way you installed it.
 2. Press `r` in Kunai to try again.
 3. If it asks you to sign in or confirm your age, Kunai can pass on cookies from your browser. Read [what that means](/docs/users/providers#youtube) first.
+
+### "Sign in to confirm you're not a bot"
+
+This comes from YouTube, so yt-dlp and mpv get it too, not only Kunai. In Kunai it reads "YouTube is asking Kunai to prove it is not a bot".
+
+1. Turn off a VPN if you use one, or change its server.
+2. Wait a while and try again.
+3. If it stays, use the cookies in step 3 above.
 
 ## What it does not do
 

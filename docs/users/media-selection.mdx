@@ -1,6 +1,7 @@
 ---
-title: Media selection
-description: How Kunai picks a provider, source, and stream, then chooses quality, audio track, and subtitles, plus how to override each decision from the shell.
+title: "Choose what plays"
+searchTitle: "Choose quality, audio and subtitles in Kunai"
+description: "Pick a season, episode, quality, audio language or subtitle track, and save your choice for next time."
 status: shipped
 ---
 
@@ -37,7 +38,7 @@ Additional anime display preference:
 - `animeTitlePreference`: English, romaji, native, or provider-native title labels
 - `favoriteSources`: pin preferred source/server names to the top of pickers
 
-Configure in `/settings`. See [Customization](/docs/users/customization).
+Configure in `/settings`. See [Change settings](/docs/users/customization).
 
 ## Per-run playback overrides
 
@@ -127,7 +128,7 @@ Anime providers often expose:
 
 Kunai treats each as stream candidates in the same inventory model. The anime language profile selects defaults; pickers let you override per session.
 
-Default provider and fallback: `animeProvider`, `animeProviderPriority`; see [Providers](/docs/users/providers).
+Default provider and fallback: `animeProvider`, `animeProviderPriority`; see [Sources](/docs/users/providers).
 
 </Tab>
 <Tab value="Series / movies">
@@ -164,7 +165,7 @@ You can always override before or during playback.
 | Wrong subtitle language | `/source` → subtitle section                                  |
 | Want higher quality     | `/quality` if alternatives exist in inventory                 |
 | Stream stalled          | `r` recover first; then `/source` if inventory has alternates |
-| Provider exhausted      | `Shift+F` fallback; see [Providers](/docs/users/providers)    |
+| Provider exhausted      | `Shift+F` fallback; see [Sources](/docs/users/providers)      |
 | Inventory looks stale   | `/recompute` bypasses cache for current episode               |
 
 <Callout type="info" title="Inventory-bound switching">
@@ -182,7 +183,7 @@ Example flow:
 2. Playback fails; you fallback to VidLink and continue.
 3. Kunai may store VidLink preference for "Show X" on explicit pick.
 
-See [Customization](/docs/users/customization).
+See [Change settings](/docs/users/customization).
 
 ## Diagnostics for selection issues
 
@@ -193,4 +194,4 @@ When pickers look empty or wrong:
 3. `/recompute` if cache may be stale
 4. `/export-diagnostics` if reporting upstream
 
-More: [Diagnostics and reporting](/docs/users/diagnostics-and-reporting), [Troubleshooting](/docs/users/troubleshooting#no-stream-found).
+More: [Report a problem](/docs/users/diagnostics-and-reporting), [Troubleshooting](/docs/users/troubleshooting#no-stream-found).

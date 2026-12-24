@@ -51,14 +51,15 @@ describe("README quick-start extraction", () => {
     expect(() => extractReadmeQuickStart(broken)).toThrow(/canonical curl\|bash install/);
   });
 
-  test("hero preserves the canonical installer and first journey", () => {
+  test("the opening preserves the canonical installer and first journey", () => {
     const readme = readFileSync(README_PATH, "utf8");
-    const hero = readme.match(/<div align="center">([\s\S]*?)<\/div>/)?.[1];
-    expect(hero).toContain(EXPECTED_QUICK_START[0]);
+    // Everything a visitor sees before the first section.
+    const opening = readme.split(/^## /m)[0];
+    expect(opening).toContain(EXPECTED_QUICK_START[0]);
     // A bare `kunai` runs setup once and lands on titles to pick from. A chained
     // `kunai --setup && kunai -S ...` never reaches the search: setup opens the
     // interactive shell after saving.
-    expect(hero).toMatch(/^kunai\s+#/m);
-    expect(hero).not.toContain("&& kunai");
+    expect(opening).toMatch(/^kunai\s+#/m);
+    expect(opening).not.toContain("&& kunai");
   });
 });

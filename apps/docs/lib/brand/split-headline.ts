@@ -54,6 +54,44 @@ export function splitHeadline(title: string, emptyFallback: string): string[] {
   return [truncate(head), truncate(tail)];
 }
 
+/** Every way to break words over a number of lines, in order. */
+function breaks(words: readonly string[], lines: number): string[][] {
+  if (lines === 1) return [[words.join(" ")]];
+  return words
+    .slice(0, words.length - lines + 1)
+    .flatMap((_, at) =>
+      breaks(words.slice(at + 1), lines - 1).map((rest) => [
+        words.slice(0, at + 1).join(" "),
+        ...rest,
+      ]),
+    );
+}
+
+/**
+ * Break a title over one to four lines, whichever `sizeOf` can set largest.
+ *
+ * For a card with a wide picture. Two lines there left a long title at a third
+ * of the size a short one gets. A line of one or two letters is passed over, and
+ * a title too long for all that is cut as before.
+ */
+export function splitToFit(
+  title: string,
+  emptyFallback: string,
+  sizeOf: (lines: readonly string[]) => number,
+): string[] {
+  const words = title.trim().split(/\s+/);
+  const twoLines = splitHeadline(title, emptyFallback);
+  if (words.length < 2 || words.length > 18) return twoLines;
+  let best = words.join(" ").length > LINE_BUDGET * 2 ? [] : twoLines;
+  for (let lines = 1; lines <= Math.min(4, words.length); lines++) {
+    for (const split of breaks(words, lines)) {
+      if (split.some((line) => line.length < 3)) continue;
+      if (best.length === 0 || sizeOf(split) > sizeOf(best)) best = split;
+    }
+  }
+  return best;
+}
+
 /**
  * Fit a sentence to one line, ending on a word and marking the cut.
  *

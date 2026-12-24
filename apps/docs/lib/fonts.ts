@@ -1,32 +1,29 @@
 import localFont from "next/font/local";
 
 /**
- * Latin subsets of three open fonts (SIL OFL 1.1), kept in the repository.
- *
- * Two of them are Japanese families that Google serves as about 120 files each.
- * Shipping the one Latin file per weight keeps the page light and lets the site
- * build without the network.
+ * Latin subsets of two open fonts (SIL OFL 1.1), kept in the repository so the
+ * site builds, and loads, without a font host. See `app/fonts/README.md`.
  */
 
-/** Running text and controls. */
+/** Running text and controls. One variable file covers every weight the site uses. */
 export const fontSans = localFont({
-  src: [
-    { path: "../app/fonts/zen-kaku-gothic-new-400.woff2", weight: "400" },
-    { path: "../app/fonts/zen-kaku-gothic-new-500.woff2", weight: "500" },
-    { path: "../app/fonts/zen-kaku-gothic-new-700.woff2", weight: "700" },
-  ],
+  src: "../app/fonts/kunai-sans.woff2",
+  weight: "400 700",
   variable: "--font-sans",
   display: "swap",
 });
 
-/** Headings only: one very heavy weight, the lettering of a film poster. */
+/** Headings only: condensed and very heavy, the lettering of a film poster. */
 export const fontDisplay = localFont({
-  src: "../app/fonts/dela-gothic-one.woff2",
-  weight: "400",
+  src: "../app/fonts/kunai-display.woff2",
+  weight: "900",
   variable: "--font-display",
   display: "swap",
+  fallback: ["Impact", "Haettenschweiler", "Arial Narrow Bold", "sans-serif"],
+  adjustFontFallback: false,
 });
 
+/** The terminal, commands and code. */
 export const fontMono = localFont({
   src: "../app/fonts/geist-mono.woff2",
   weight: "400 700",

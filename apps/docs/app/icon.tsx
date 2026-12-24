@@ -2,7 +2,8 @@ import { KunaiMark } from "@/lib/brand/kunai-mark";
 import generatedMascot from "@/lib/generated-mascot.json";
 import { ImageResponse } from "next/og";
 
-export const size = { width: 32, height: 32 };
+/** Search results show this too, and Google asks for more than 48. */
+export const size = { width: 96, height: 96 };
 export const contentType = "image/png";
 
 /**
@@ -15,11 +16,10 @@ export const contentType = "image/png";
  * rather than a fourth source to keep in step.
  *
  * She survives the size: at 32 the ears, the muzzle and the squint all still
- * read. Below that a browser downscales this, which beats a 16px render of art
- * drawn at 928.
+ * read. A tab scales this down, which beats a 16px render of art drawn at 928.
  *
  * Full-bleed and transparent, unlike the OG cards and the home-screen tile. At
- * 32px a plate and a border are the difference between an ear reaching the edge
+ * tab size a plate and a border are the difference between an ear reaching the edge
  * and an ear touching a frame, and transparency is what lets her sit correctly
  * on a light tab strip and a dark one without picking a side.
  *
@@ -42,9 +42,15 @@ export default function Icon() {
     >
       {mascot.length > 0 ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={mascot} alt="" width={32} height={32} style={{ objectFit: "contain" }} />
+        <img
+          src={mascot}
+          alt=""
+          width={size.width}
+          height={size.height}
+          style={{ objectFit: "contain" }}
+        />
       ) : (
-        <KunaiMark size={24} />
+        <KunaiMark size={72} />
       )}
     </div>,
     { ...size },

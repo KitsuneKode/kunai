@@ -88,7 +88,7 @@ export function KannaBedButton({ className }: { readonly className?: string }) {
   return (
     <button
       type="button"
-      className={className ?? "kunai-kanna-button"}
+      className={className}
       onClick={() => bedtime.set(!inBed)}
       suppressHydrationWarning
     >

@@ -4,7 +4,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { ReleaseDetail } from "../components/releases/release-detail";
 import { MarkdownText } from "../components/shared/markdown-text";
-import { releaseNotesArtifacts, type ReleaseNotesArtifact } from "../lib/release-notes";
+import {
+  releaseDate,
+  releaseNotesArtifacts,
+  type ReleaseNotesArtifact,
+} from "../lib/release-notes";
 
 /**
  * Release notes regressed once already: `release-sections.tsx` interpolated raw
@@ -61,7 +65,7 @@ describe("release markdown rendering", () => {
     expect(html).toContain("<strong");
     expect(html).toContain(">bold</strong>");
     expect(html).not.toContain("**bold**");
-    expect(html).toContain("2026-09-01");
+    expect(html).toContain("September 1, 2026");
   });
 
   test("a section with both prose and a list keeps the prose", () => {
@@ -90,6 +94,6 @@ describe("release markdown rendering", () => {
     const html = renderToStaticMarkup(<ReleaseDetail release={release} />);
     expect(html).not.toContain("**");
     expect(html).toContain("<strong");
-    expect(html).toContain(release.date ?? "unreachable");
+    expect(html).toContain(releaseDate(release));
   });
 });

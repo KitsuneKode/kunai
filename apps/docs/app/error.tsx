@@ -1,10 +1,8 @@
 "use client";
 
-import { Button, buttonVariants } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
-import Link from "next/link";
 import { useEffect } from "react";
 
+// Every page downloads this file, so it stays plain: no router link, no component library.
 export default function Error({
   error,
   reset,
@@ -17,26 +15,16 @@ export default function Error({
   }, [error]);
 
   return (
-    <main
-      id="content"
-      className="mx-auto flex min-h-[60vh] w-full max-w-lg flex-col items-center justify-center gap-6 px-6 text-center"
-    >
-      <p className="kunai-type-caption">Something went wrong</p>
-      <h1 className="kunai-type-title text-2xl">This page failed to load</h1>
-      <p className="text-fd-muted-foreground text-sm text-pretty">
-        Try again. If playback or provider docs were open, check{" "}
-        <Link href="/docs/users/troubleshooting" className="text-fd-primary underline">
-          troubleshooting
-        </Link>{" "}
-        or return to the docs home.
-      </p>
-      <div className="flex flex-wrap justify-center gap-3">
-        <Button type="button" onClick={() => reset()}>
+    <main id="content" className="broken">
+      <h1>This page did not load</h1>
+      <p>Try again. If it keeps happening, the guides still work.</p>
+      <div className="actions">
+        <button type="button" className="button button--main" onClick={() => reset()}>
           Try again
-        </Button>
-        <Link href="/docs" className={cn(buttonVariants({ variant: "outline" }))}>
-          Open docs home
-        </Link>
+        </button>
+        <a className="link" href="/docs">
+          Read the guides
+        </a>
       </div>
     </main>
   );

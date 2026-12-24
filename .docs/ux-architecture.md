@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-23T14:10:05Z"
+lastReviewed: "2026-12-24"
 ---
 
 # Kunai — UX Architecture
@@ -103,12 +103,9 @@ The first interactive start without a target plays the opening (`playOpeningOnce
 - Reduced motion shows the lit picture at once: no film, no blinking, no music.
 - It writes `theme` and `defaultMode` only when someone finishes, and `sounds` when they press
   `m`. It never touches the analytics question.
-- Sounds are synthesized (`packages/design/src/opening/score.ts`, shared with the website) and played by whatever the computer has
+- Sounds are synthesized (`packages/design/src/opening/score.ts`) and played by whatever the computer has
   (`infra/sound/player.ts`). Outside the opening only petting Kanna
   and a finished download make one, and a download stays quiet while a video plays. Moving about stays silent.
-- The home page plays the same film (`apps/docs/lib/opening/`): a shader lights the same painting
-  and the same score is worked out in a worker. It only starts from a press, which is also what
-  lets a browser play sound. Without WebGL it shows the lit picture and the words at once.
 
 ### Hotkey philosophy
 
@@ -171,6 +168,13 @@ row's actions and a drag to reorder. Rows carry stable IDs through the shared
 Enter/mouse activation path; only the visible window renders and registers. The
 command palette removes list pointer ownership. A row that is starting gives feedback without claiming
 or closing the overlay.
+
+Everything that can be clicked answers the pointer before the click. A `MouseTarget` with
+`onClick` needs `lift`, `feedback`, `render` or `onHover`, and
+`apps/cli/test/unit/architecture/hover-coverage.test.ts` fails without one.
+
+`Ctrl+G`, or a click on Home in the header, goes back to the home screen from anywhere. During
+playback it stops the video and keeps your place. It waits while a settings action is running.
 
 Other surfaces currently receive unhandled vertical wheel reports as arrow
 keys. That is a keyboard fallback, not complete pointer support for their

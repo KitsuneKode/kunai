@@ -1,0 +1,56 @@
+---
+title: "mpv or VLC"
+searchTitle: "mpv or VLC for streaming from the terminal?"
+description: "Which player to use with a terminal streaming app: what mpv and VLC each do with Kunai, what VLC cannot do yet, and how to switch between them."
+---
+
+Use mpv if you have neither. Kunai does a little more in it, and YouTube starts sooner. If you already use VLC and like it, keep it. It plays everything too.
+
+## What works in each
+
+This table is about each player with Kunai, not on its own.
+
+| With Kunai                             | mpv | VLC                      |
+| -------------------------------------- | --- | ------------------------ |
+| Films, series and anime                | Yes | Yes                      |
+| YouTube                                | Yes | Yes, it starts slower    |
+| Resume, history and next episode       | Yes | Yes                      |
+| Next episode in the same window        | Yes | Yes                      |
+| Skip openings and credits by itself    | Yes | Yes                      |
+| A **Skip intro** prompt on the picture | Yes | Yes, press `Enter`       |
+| Next and previous episode by key       | Yes | Yes, `n` and `p`         |
+| Another source when one stops          | Yes | Yes                      |
+| Kunai's menu and sharing in the player | Yes | No, use the Kunai window |
+| Your own player settings               | Yes | Yes                      |
+| Play what you downloaded               | Yes | Yes                      |
+
+## Choose one
+
+With both installed, Kunai uses mpv. With only VLC, it uses VLC.
+
+```sh
+kunai --player vlc -S "Dune"      # this time only
+```
+
+To keep a choice, open `/settings`, then **Playback**, then **Player**. It counts from the next start.
+
+`kunai doctor` says which player it found.
+
+## Install it
+
+- **mpv:** one command on each system. [Install mpv](/docs/users/mpv-setup).
+- **VLC:** use the installer from [videolan.org](https://www.videolan.org/vlc/), or your package manager. On Arch, install `vlc-plugins-all` too, or VLC may play sound with no picture.
+
+IINA on a Mac is a separate app. Kunai needs mpv or VLC.
+
+## When one of them has a problem
+
+A stream that fails in both players is a problem with the source. Press `Shift+F` in the Kunai window to try the next one.
+
+If it fails in mpv only, start once without your own mpv settings:
+
+```sh
+kunai --mpv-clean -S "Dune"
+```
+
+More: [How VLC works with Kunai](/docs/users/playback-and-recovery#playing-in-vlc), [Fix playback](/docs/users/playback-and-recovery).

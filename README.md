@@ -1,43 +1,43 @@
 <div align="center">
 
-<img src=".reference/design/brand/readme-banner.webp" alt="Kunai: type a title, watch it in mpv" width="100%" />
+<img src=".reference/design/brand/readme-banner.webp" alt="Kunai: watch films, series, anime and YouTube from your terminal. Kanna the fox in a boat, on a pier, on a roof and on a hill." width="100%" />
 
 <h1>Kunai</h1>
 
-**Watch anime, films, series and YouTube from your terminal.**<br />
-Kunai finds a stream on third-party sites, checks it, and opens it in `mpv` or VLC.
+**Watch films, series, anime and YouTube from your terminal.**
 
-[![CI](https://github.com/KitsuneKode/kunai/actions/workflows/ci.yml/badge.svg)](https://github.com/KitsuneKode/kunai/actions/workflows/ci.yml)
-[![npm](https://img.shields.io/npm/v/@kitsunekode/kunai?color=ff8fb0&label=version)](https://www.npmjs.com/package/@kitsunekode/kunai)
-[![MIT license](https://img.shields.io/badge/license-MIT-7b79c9)](LICENSE)
+</div>
+
+Kunai is free and open source. It finds a stream on a third-party site, opens it in your player and remembers where you stopped. It plays in mpv or VLC. YouTube and downloads also need yt-dlp.
+
+[Set up a player](https://kunai.kitsunekode.in/docs/users/mpv-setup) / [See other install options](https://kunai.kitsunekode.in/docs/users/install-and-update)
 
 **Linux and macOS**
 
-```bash
+```sh
 curl -fsSL https://kunai.kitsunekode.in/install.sh | bash
 ```
 
-**Windows (PowerShell)**
+**Windows PowerShell**
 
 ```powershell
 irm https://kunai.kitsunekode.in/install.ps1 | iex
 ```
 
-```bash
-kunai                 # search for something to watch
-kunai -S "Frieren"    # or go straight to a search
+Then open a new terminal.
+
+```sh
+kunai                   # Open Kunai and pick a title
+kunai -S "Dune"         # Search for a film
+kunai -a -S "Frieren"   # Search for anime
+kunai --continue        # Pick up where you stopped
 ```
 
-<img src=".reference/design/brand/readme-demo.webp" alt="Petting Kanna the fox in Kunai, then a search for the film Sintel, which plays in mpv" width="100%" />
+<img src=".reference/design/brand/readme-demo.webp" alt="Someone pets Kanna the fox, searches for Sintel in Kunai and opens the film in mpv." width="100%" />
 
-<sub>Recorded in Kitty, waits trimmed. Films by <a href="https://studio.blender.org">Blender Studio</a>, CC BY.</sub>
+<sub>We shortened the waits in this Kitty recording. Films by <a href="https://studio.blender.org">Blender Studio</a>, CC BY.</sub>
 
-[Try it in your browser](https://kunai.kitsunekode.in) ·
-[Documentation](https://kunai.kitsunekode.in/docs) ·
-[Help](https://kunai.kitsunekode.in/help) ·
-[Releases](https://kunai.kitsunekode.in/releases)
-
-</div>
+[Try the browser demo](https://kunai.kitsunekode.in/#try) / [Play your first film](https://kunai.kitsunekode.in/docs/users/getting-started) / [Get help](https://kunai.kitsunekode.in/help) / [Releases](https://kunai.kitsunekode.in/releases) / [MIT license](LICENSE)
 
 <a id="features"></a>
 <a id="kunai-vs-ani-cli"></a>
@@ -65,7 +65,7 @@ curl -fsSL https://kunai.kitsunekode.in/install.sh | bash
 The installer checks the download against its checksum and puts one program in
 `~/.local/bin`. You do not need Node or Bun.
 
-Homebrew, Scoop, Arch, npm and manual downloads are in the
+Homebrew, Scoop, Arch, npm and Bun are in the
 [install guide](https://kunai.kitsunekode.in/docs/users/install-and-update).
 
 <a id="dependencies-by-platform"></a>
@@ -83,7 +83,7 @@ YouTube and downloads also need [yt-dlp](https://github.com/yt-dlp/yt-dlp#instal
 There are short guides for [Windows](https://kunai.kitsunekode.in/docs/users/windows),
 [macOS](https://kunai.kitsunekode.in/docs/users/macos) and
 [Linux](https://kunai.kitsunekode.in/docs/users/linux). The
-[platform guide](https://kunai.kitsunekode.in/docs/users/platforms) covers WSL and terminal pictures. Android in Termux is
+[list of systems](https://kunai.kitsunekode.in/docs/users/platforms) covers WSL and terminal pictures. Android in Termux is
 [experimental](https://kunai.kitsunekode.in/docs/users/android).
 
 ### Verify
@@ -144,16 +144,13 @@ on AniList and TMDB. List syncing and Discord are used only if you turn them on.
 titles, searches, sources, stream links or file paths.
 [Read what is stored and sent](https://kunai.kitsunekode.in/docs/users/reliability-and-privacy)
 
-## Help keep it working
+## Help keep streams working
 
-Streaming sites change often. The most useful thing you can send is
-[a report of a source that broke](https://github.com/KitsuneKode/kunai/issues/new?template=provider_issue.yml).
-Code and guide fixes are welcome too: start with [CONTRIBUTING.md](CONTRIBUTING.md).
-If Kunai is part of your evenings, you can [sponsor it](https://kunai.kitsunekode.in/support).
+[Report a broken source](https://github.com/KitsuneKode/kunai/issues/new?template=provider_issue.yml), [contribute a fix](CONTRIBUTING.md) or [sponsor Kunai](https://kunai.kitsunekode.in/support). Contributions help pay for source fixes, playback tests and clearer guides.
 
 <!-- sponsors:start -->
 
-No company sponsors Kunai yet. [Your logo could be here](https://kunai.kitsunekode.in/support).
+[See how your company can appear in this README](https://kunai.kitsunekode.in/support#tiers).
 
 <!-- sponsors:end -->
 

@@ -16,31 +16,29 @@ const copy: Record<
     title: "Kunai is in beta",
     body: (
       <>
-        It plays video in <strong>mpv</strong> or VLC, so you need one of them. Kunai hosts no
-        video. Streams come from third-party sites it has no ties to, and those change without
-        notice. Follow the law where you live and each site&apos;s terms.
+        Streams come from third-party sites that change without notice, so some titles won’t play.
+        Follow each site’s terms and the laws where you live.
       </>
     ),
   },
   privacy: {
     type: "idea",
-    title: "What stays, and what a report leaves out",
+    title: "What stays on this computer",
     body: (
       <>
-        Your history and playlists are kept on this computer. Stream links and caches can be thrown
-        away at any time. An exported report leaves out stream links, sign-in tokens and your home
-        folder.
+        Kunai saves your history and playlists here. A report you export leaves out stream links,
+        sign-in tokens and your home folder. Review it before you share it.
       </>
     ),
   },
   providers: {
     type: "warn",
-    title: "These are other people's sites",
+    title: "These are other people’s sites",
     body: (
       <>
         Kunai asks each source from your computer. It runs no streaming service, breaks no DRM and
-        cannot promise that a title is there. When a source fails, use <code>/recover</code>, then{" "}
-        <code>/fallback</code> or <code>Shift+F</code>, then <code>/diagnostics</code>.
+        can’t promise that a title is there. When a source fails, press <code>r</code>, then{" "}
+        <code>Shift+F</code>. <code>/diagnostics</code> shows what each source answered.
       </>
     ),
   },

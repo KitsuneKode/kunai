@@ -62,16 +62,7 @@ describe("softwareApplicationJsonLd", () => {
       "@type": string;
       softwareVersion?: string;
       downloadUrl?: string;
-      thumbnailUrl?: string;
-      contentUrl?: string;
-      uploadDate?: string;
     }>;
-    const video = schema.find((item) => item["@type"] === "VideoObject");
-    expect(video?.uploadDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    // The files the schema names are the ones the page serves.
-    for (const url of [video?.thumbnailUrl, video?.contentUrl]) {
-      expect(html).toContain(new URL(url ?? "").pathname);
-    }
     const application = schema.find((item) => item["@type"] === "SoftwareApplication");
     expect(application).toBeDefined();
     expect(application?.downloadUrl).toBe("https://github.com/KitsuneKode/kunai/releases/latest");

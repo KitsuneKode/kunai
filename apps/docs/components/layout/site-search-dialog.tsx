@@ -1,5 +1,8 @@
 "use client";
 
+/* eslint-disable import/no-unassigned-import */
+import "@/app/docs.css";
+/* eslint-enable import/no-unassigned-import */
 import { KunaiSearchDialog } from "@/components/search/kunai-search-dialog";
 import { RootProvider } from "fumadocs-ui/provider/next";
 

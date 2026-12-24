@@ -1,5 +1,6 @@
 ---
 title: Troubleshooting
+searchTitle: "Kunai errors: no stream, no subtitles or no mpv, fixed"
 description: "What to do when Kunai will not play, finds nothing, loses subtitles, says mpv is missing, or will not install. Find the symptom, then follow the steps."
 status: shipped
 ---
@@ -32,7 +33,7 @@ Kunai asked the streaming sites it knows, and none of them had something it coul
 2. Open `/diagnostics` and read what each source answered. The table below says what to do for each message.
 3. If the same source is always tried first and always fails, run `/reset-provider-health`, then `/clear-cache`.
 4. Update with `kunai upgrade`. Streaming sites move often, and updates follow them. Keep **Fix sources automatically** on in `/settings` to get those fixes between updates.
-5. To change which sources are tried first, see [Customization](/docs/users/customization).
+5. To change which sources are tried first, see [Change settings](/docs/users/customization).
 6. If the message mentions a captcha or a blocked country, another source is the quickest fix. If you run your own server, see [relays](/docs/users/providers#provider-geo-relay).
 
 ### What each message means
@@ -114,7 +115,7 @@ If your browser works and Kunai does not, a VPN, firewall or DNS filter may be b
 
 Kunai never goes online from `/library` by itself. It downloads again only when you ask.
 
-More: [Downloads and offline](/docs/users/downloads-and-offline).
+More: [Download a film or episode](/docs/users/downloads-and-offline).
 
 <a id="mpv-missing-or-not-found"></a>
 
@@ -148,7 +149,7 @@ If mpv is found but nothing plays, open a video file with `mpv` on its own. If t
 
 Kunai asks before it plays a link that came from another app. That is on purpose.
 
-More: [Share links](/docs/users/share-links).
+More: [Share a link](/docs/users/share-links).
 
 <a id="installer-and-path-issues"></a>
 

@@ -1,7 +1,7 @@
 ---
-title: Kunai and ani-cli
+title: "Compare Kunai and ani-cli"
 searchTitle: "Looking for an ani-cli alternative? Kunai compared"
-description: "An honest comparison of Kunai and ani-cli: what each one plays, where the streams come from, subtitles, Windows setup, and which to choose."
+description: "What Kunai and ani-cli each play, where their streams come from, how they handle subtitles, Windows and downloads, and which one to choose."
 ---
 
 Both find a stream and open it in your player, from the terminal. [ani-cli](https://github.com/pystardust/ani-cli) is a shell script for anime, and it is the reason Kunai exists. Kunai is a program that also plays films, series and YouTube.
@@ -25,14 +25,14 @@ You can have both. They do not touch each other's files.
 | Sub or dub              | Both, with `--dub`                       | Both, with `--dub` or a saved choice                            |
 | Skip openings           | With the ani-skip add-on, not on Windows | Built in, when timings exist                                    |
 | Downloads               | One episode or a range, to a folder      | A queue in the background, with a library to play from          |
-| Players                 | mpv, VLC, IINA                           | mpv, VLC                                                        |
+| Players                 | mpv, VLC, IINA                           | mpv or VLC                                                      |
 | Watch together          | Yes, with Syncplay                       | No. You can [share a link](/docs/users/share-links) to a moment |
-| What it needs to run    | `fzf`, `curl` and other shell tools      | Nothing besides a player                                        |
+| What it needs to run    | `fzf`, `curl` and other shell tools      | A player. Some anime sites also need `curl`                     |
 | Windows                 | Through Git Bash, or in WSL              | Runs in PowerShell. Beta                                        |
 | Android                 | In Termux                                | In Termux. Experimental                                         |
-| Price and licence       | Free, GPL-3.0                            | Free, MIT                                                       |
+| Price and license       | Free, GPL-3.0                            | Free, MIT                                                       |
 
-The ani-cli column comes from [its README](https://github.com/pystardust/ani-cli#readme), read on December 23, 2026. If it has changed, [tell us](https://github.com/KitsuneKode/kunai/issues) and we will correct this page.
+The ani-cli column comes from [its README](https://github.com/pystardust/ani-cli#readme), read on December 24, 2026. If it has changed, [tell us](https://github.com/KitsuneKode/kunai/issues) and we will correct this page.
 
 ## Coming from ani-cli
 
@@ -50,8 +50,7 @@ Kunai does not read ani-cli's history. Your first run starts empty.
 
 ## Other tools
 
-- [Viu](https://github.com/viu-media/viu) is built around an AniList account.
-- [mov-cli](https://github.com/mov-cli/mov-cli) plays films and series through plugins. Its README says it is no longer maintained.
+lobster, luffy, anipy-cli, jerry and others do a similar job. [See them side by side](/docs/users/terminal-apps-compared), with which ones are still maintained.
 
 ## Try it
 

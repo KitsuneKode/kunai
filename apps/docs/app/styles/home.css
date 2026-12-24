@@ -1,38 +1,705 @@
-/* Shared by the standalone pages: support, help, privacy, analytics, releases and the 404. */
-
-.kunai-section-head {
-  margin-bottom: clamp(2rem, 4vw, 3rem);
+/* The home page: flat fields of color with one slant between them. */
+.hero {
+  position: relative;
+  margin-top: calc(var(--bar) * -1);
+  padding-block: calc(var(--bar) + clamp(1rem, 2.2vw, 2.25rem)) calc(var(--cut) + var(--beat) * 0.6);
+  background: var(--world);
+  color: var(--ink);
+  --focus: var(--ink);
+  isolation: isolate;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--cut)), 0 100%);
 }
-
-.kunai-section-head h2 {
-  margin: 0;
-  max-width: 20ch;
-  font-family: var(--font-display), var(--font-sans), sans-serif;
-  font-size: var(--kunai-text-title);
-  line-height: 1.12;
+.hero__paint {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--world);
+}
+.hero__in {
+  width: var(--page);
+  margin-inline: auto;
+}
+.hero h1,
+.big {
+  font-family: var(--font-display), sans-serif;
   font-weight: var(--kunai-weight-display);
+  font-size: var(--kunai-text-display);
+  line-height: 0.92;
+  letter-spacing: -0.015em;
   text-wrap: balance;
-  color: var(--color-fd-foreground);
 }
-
-.kunai-home table {
-  width: 100%;
-  border-collapse: collapse;
-  margin-block: 1.5rem;
+/* Four words that are also the four channels. */
+.hero__turn {
+  white-space: nowrap;
 }
-
-.kunai-home :is(th, td) {
-  padding: 0.85rem 1.1rem;
-  border-bottom: 1px solid var(--kunai-line);
-  text-align: left;
+.hero__word {
+  margin-inline: 0 0.04em;
+  position: relative;
+  padding: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+  box-shadow: inset 0 -0.07em var(--ink);
+  transition: box-shadow 200ms var(--ease-out);
+}
+.hero__word[aria-pressed="true"] {
+  z-index: 1;
+  color: var(--world);
+  box-shadow: none;
+}
+.hero__word[aria-pressed="true"]::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0.03em -0.06em -0.06em;
+  background: var(--ink);
+  clip-path: polygon(0.08em 0, 100% 0, calc(100% - 0.08em) 100%, 0 100%);
+}
+@media (hover: hover) {
+  .hero__word:not([aria-pressed="true"]):hover {
+    box-shadow: inset 0 -0.2em var(--ink);
+  }
+}
+.hero__lead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  align-items: start;
+  gap: 1.5rem clamp(2rem, 5vw, 5rem);
+  margin-block: clamp(1.5rem, 2.6vw, 2.75rem) clamp(1.25rem, 2vw, 2rem);
+}
+.hero__lead > p {
+  max-width: 36ch;
+  font-size: var(--kunai-text-lead);
+  font-weight: var(--kunai-weight-medium);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.hero__phone {
+  display: none;
+}
+.note {
   font-size: 0.9375rem;
 }
+.hero .note {
+  order: 3;
+  max-width: 80ch;
+  margin-top: 1rem;
+}
+.note a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
 
-.kunai-home th {
-  color: var(--color-fd-foreground);
+/* ── Four kinds: printed in ink on their own color ── */
+.kinds {
+  --slant: clamp(2rem, 4.4vw, 5rem);
+  position: relative;
+  z-index: -1;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin-top: calc(var(--cut) * -1);
+  overflow: clip;
+  background: var(--youtube);
+  color: var(--ink);
+  --focus: var(--ink);
+}
+.kinds article {
+  position: relative;
+  display: flex;
+  min-height: clamp(30rem, 50vw, 60rem);
+  flex-direction: column;
+  padding: calc(var(--cut) + 2.5rem) 1rem calc(var(--cut) + 2rem) clamp(1.5rem, 2.6vw, 3rem);
+  isolation: isolate;
+}
+/* Each field, with its print, runs under the next one's slanted edge. */
+.kinds__field {
+  position: absolute;
+  z-index: -1;
+  inset: 0 calc(var(--slant) * -1) 0 0;
+  background: var(--world);
+}
+.kinds article:nth-child(n + 2) .kinds__field {
+  clip-path: polygon(var(--slant) 0, 100% 0, 100% 100%, 0 100%);
+}
+.kinds__field img {
+  position: absolute;
+  inset: auto 0 0;
+  width: 100%;
+  height: 62%;
+  object-fit: cover;
+  mask-image: linear-gradient(transparent, #000 30%);
+}
+.kinds article:nth-child(n + 2) {
+  margin-left: calc(var(--slant) * -0.5);
+  padding-left: calc(var(--slant) + 1rem);
+}
+.kinds h2 {
+  font-size: clamp(3rem, 6.2vw, 6.5rem);
+  line-height: 0.88;
+}
+.kinds h2 a {
+  text-decoration-line: none;
+  text-decoration-thickness: 0.06em;
+  text-underline-offset: 0.1em;
+}
+.kinds h2 a:is(:hover, :focus-visible) {
+  text-decoration-line: underline;
+}
+.kinds p {
+  max-width: 24ch;
+  margin-top: 1rem;
+  font-size: 1.125rem;
+  font-weight: var(--kunai-weight-medium);
+  line-height: 1.45;
+}
+.kinds__open {
+  width: fit-content;
+  min-height: 2.75rem;
+  margin-top: auto;
+  padding: 0.5rem 1.1rem;
+  border-radius: var(--kunai-radius-inner);
+  background: var(--ink);
+  color: #fffdfa;
+  font-weight: var(--kunai-weight-semibold);
+  cursor: pointer;
+}
+
+/* ── Shared section parts ── */
+.band {
+  position: relative;
+  padding-block: var(--beat);
+}
+.band__in {
+  width: var(--page);
+  margin-inline: auto;
+}
+.big--2 {
+  font-size: var(--kunai-text-title);
+  line-height: 0.94;
+}
+.lead {
+  max-width: 46ch;
+  margin-top: 1.25rem;
+  font-size: var(--kunai-text-lead);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.link {
+  font-weight: var(--kunai-weight-semibold);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.25em;
+}
+
+/* ── Sources ── */
+.sources {
+  --focus: #fffdfa;
+  overflow: clip;
+  margin-top: calc(var(--cut) * -1);
+  padding-block: calc(var(--beat) + var(--cut));
+  background: var(--ink);
+  color: #fbf4ee;
+  text-align: center;
+  clip-path: polygon(0 var(--cut), 100% 0, 100% calc(100% - var(--cut)), 0 100%);
+}
+.sources .lead {
+  margin-inline: auto;
+  color: #d9cbd2;
+}
+.lamps {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  margin-top: clamp(4rem, 7vw, 6rem);
+}
+.lamps__cord {
+  display: grid;
+  width: 100%;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  border-top: 2px solid #8f7a86;
+}
+.lamps__cord button {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  padding-bottom: 1rem;
+  cursor: pointer;
+}
+.lamps__cord .lantern {
+  width: min(9rem, 72%);
+}
+.lamps__cord [data-light="low"],
+.lamps__cord [data-light="out"] {
+  color: #c6b5be;
+}
+.lamps__cord [data-light="lit"] {
+  font-weight: var(--kunai-weight-semibold);
+}
+.lamps__cord button:active .lantern {
+  transform: rotate(4deg);
+}
+.lamps__said {
+  min-height: 3.2em;
+  margin-top: 1rem;
+  font-size: 1.25rem;
+}
+.lamps + .note {
+  margin-top: 1.5rem;
+}
+.lamps__hint,
+.lamps .button {
+  min-height: 3rem;
+}
+.lamps__hint {
+  color: #c6b5be;
+}
+
+/* ── Share a scene ── */
+.share .band__in {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr);
+  align-items: center;
+  gap: clamp(2rem, 5vw, 5rem);
+}
+.moment {
+  overflow: hidden;
+  border-radius: var(--kunai-radius-shell);
+  background: #0b0b0a;
+  color: #f5f3ee;
+  --focus: #fffdfa;
+}
+.moment__film {
+  overflow: hidden;
+  aspect-ratio: 640 / 272;
+}
+.moment__film img {
+  width: 400%;
+  max-width: none;
+  height: auto;
+}
+.moment__bar,
+.moment__link {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 1.25rem 0;
+}
+.moment__bar output {
+  min-width: 3.5ch;
+  font-family: var(--font-mono), monospace;
+}
+.moment__link {
+  padding-bottom: 1.1rem;
+}
+.moment__link a {
+  /* Holds the hidden label, which would otherwise widen the whole page on a phone. */
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-mono), monospace;
+  font-size: 0.9375rem;
+  text-overflow: ellipsis;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+  white-space: nowrap;
+}
+.share .note {
+  margin-top: 0.75rem;
+  color: var(--color-fd-muted-foreground);
+}
+
+/* ── Keys ── */
+.remote {
+  --focus: var(--ink);
+  z-index: -1;
+  margin-bottom: calc(var(--cut) * -1);
+  padding-block: calc(var(--beat) + var(--cut));
+  background: var(--anime);
+  color: var(--ink);
+  clip-path: polygon(0 var(--cut), 100% 0, 100% 100%, 0 100%);
+}
+.remote ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 2.75rem clamp(2rem, 4vw, 4rem);
+  margin-block: clamp(2.5rem, 5vw, 4.5rem) 2.5rem;
+}
+.remote li {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 0.9rem;
+  max-width: 26ch;
+  font-size: 1.25rem;
+  font-weight: var(--kunai-weight-medium);
+  line-height: 1.35;
+}
+.remote li span {
+  display: flex;
+  gap: 0.4rem;
+}
+.remote kbd {
+  display: grid;
+  min-width: 4.5rem;
+  height: 4.5rem;
+  place-items: center;
+  padding-inline: 1.1rem;
+  border-radius: var(--kunai-radius-outer);
+  background: var(--ink);
+  color: var(--anime);
+  font-family: var(--font-mono), monospace;
+  font-size: 1.75rem;
   font-weight: var(--kunai-weight-semibold);
 }
 
-.kunai-home td {
-  color: var(--color-fd-muted-foreground);
+/* ── A painting with words on its dark side ── */
+.view {
+  --focus: #fffdfa;
+  position: relative;
+  display: grid;
+  min-height: min(52rem, 78vw);
+  align-items: center;
+  background: var(--ink);
+  color: #fffdfa;
+  overflow: clip;
+  isolation: isolate;
+  clip-path: polygon(0 var(--cut), 100% 0, 100% calc(100% - var(--cut)), 0 100%);
+}
+.view picture {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+}
+.view picture::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgb(12 6 12 / 0.78), rgb(12 6 12 / 0.25) 55%, transparent 75%);
+}
+.view img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.view .lead {
+  max-width: 34ch;
+}
+.view .command {
+  margin-top: 1.5rem;
+  background: #33232e;
+}
+.command {
+  display: inline-block;
+  padding: 0.8rem 1.1rem;
+  border-radius: var(--kunai-radius-inner);
+  background: var(--ink);
+  color: #fffdfa;
+}
+
+/* ── Why it is safe to paste ── */
+.trust {
+  --focus: var(--ink);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--cut)), 0 100%);
+  margin-top: calc(var(--cut) * -1);
+  padding-block: calc(var(--beat) + var(--cut));
+  z-index: -1;
+  background: var(--series);
+  color: var(--ink);
+}
+.trust ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 2.5rem clamp(2rem, 4vw, 4rem);
+  margin-top: clamp(2.5rem, 5vw, 4.5rem);
+}
+.trust h3 {
+  font-size: 1.375rem;
+  font-weight: var(--kunai-weight-semibold);
+  line-height: 1.25;
+}
+.trust li p {
+  margin-block: 0.6rem 0.9rem;
+  max-width: 34ch;
+}
+
+/* ── Sponsors ── */
+.strip {
+  padding-top: calc(var(--beat) * 0.8);
+}
+.strip .band__in {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  align-items: end;
+  gap: 2rem clamp(2rem, 6vw, 6rem);
+}
+.strip ul {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.5rem 3rem;
+}
+.face {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  font-size: 1.25rem;
+  font-weight: var(--kunai-weight-semibold);
+}
+.face img {
+  width: auto;
+  max-width: 12.5rem;
+  height: 3rem;
+}
+
+/* ── Questions ── */
+.asked {
+  padding-top: 0;
+}
+.asked .band__in {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  align-items: start;
+  gap: 2rem clamp(2rem, 6vw, 6rem);
+}
+.asked h2 {
+  position: sticky;
+  top: calc(var(--bar) + 2rem);
+}
+.asked details {
+  border-top: 2px solid var(--color-fd-foreground);
+}
+.asked details:last-child {
+  border-bottom: 2px solid var(--color-fd-foreground);
+}
+.asked summary {
+  display: flex;
+  min-height: 4rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding-block: 1rem;
+  font-size: 1.25rem;
+  font-weight: var(--kunai-weight-semibold);
+  line-height: 1.3;
+  cursor: pointer;
+  list-style: none;
+}
+.asked summary::-webkit-details-marker {
+  display: none;
+}
+.asked summary::after {
+  content: "";
+  flex: none;
+  width: 0.7rem;
+  height: 0.7rem;
+  margin-right: 0.4rem;
+  border: solid;
+  border-width: 0 3px 3px 0;
+  rotate: 45deg;
+  transition: rotate 200ms var(--ease-out);
+}
+.asked [open] summary::after {
+  rotate: -135deg;
+}
+.asked details > p {
+  max-width: 60ch;
+  padding-bottom: 0.75rem;
+}
+.asked details > p:last-child {
+  padding-bottom: 1.75rem;
+}
+
+/* ── The end ── */
+.end {
+  clip-path: polygon(0 var(--cut), 100% 0, 100% 100%, 0 100%);
+}
+.end h2 {
+  max-width: 7.2em;
+}
+.end .install {
+  max-width: 44rem;
+  margin-top: 2rem;
+  color: #fffdfa;
+}
+.end .install__systems [aria-pressed="true"] {
+  background: var(--world, var(--films));
+  color: var(--ink);
+}
+.end .install__row {
+  outline: 1px solid #55424e;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero__paint[data-cut] {
+    animation: cut 620ms var(--ease-out);
+  }
+  .lamps__cord .lantern {
+    animation: sway 4.5s ease-in-out infinite alternate;
+  }
+  .lamps__cord button:nth-child(even) .lantern {
+    animation-delay: -2.3s;
+  }
+}
+@keyframes sway {
+  from {
+    transform: rotate(-1.6deg);
+  }
+  to {
+    transform: rotate(1.6deg);
+  }
+}
+
+@media (max-width: 1100px) {
+  .kinds {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .kinds article {
+    min-height: 27rem;
+    padding-block: 2.5rem;
+  }
+  .kinds article:nth-child(-n + 2) {
+    padding-top: calc(var(--cut) + 2.5rem);
+  }
+  .kinds article:nth-child(3) {
+    margin-left: 0;
+    padding-left: clamp(1.5rem, 4vw, 3rem);
+  }
+  .kinds article:nth-child(3) .kinds__field {
+    clip-path: none;
+  }
+  .kinds h2 {
+    font-size: 5rem;
+  }
+}
+
+@media (max-width: 860px) {
+  .hero__lead,
+  .share .band__in,
+  .strip .band__in,
+  .asked .band__in {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .asked h2 {
+    position: static;
+  }
+  .view {
+    min-height: 44rem;
+    align-items: start;
+    padding-top: calc(var(--cut) + 4rem);
+  }
+  /* The words stand above the painting here, not on it. */
+  .view picture {
+    inset: 17rem 0 0;
+    mask-image: linear-gradient(transparent, #000 11rem);
+  }
+  .view picture::after {
+    display: none;
+  }
+  .end {
+    min-height: 60rem;
+  }
+  .end picture {
+    top: 24rem;
+  }
+}
+
+@media (max-width: 600px) {
+  :root {
+    --kunai-text-display: clamp(3.15rem, 16.4vw, 5rem);
+  }
+  .kinds {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .kinds article,
+  .kinds article:nth-child(n) {
+    min-height: 31rem;
+    margin: 0;
+    padding: 2.75rem var(--gutter) 2rem;
+  }
+  .kinds article:first-child {
+    padding-top: calc(var(--cut) + 3rem);
+  }
+  .kinds article:nth-child(n) .kinds__field {
+    inset: calc(var(--cut) * -1) 0 0;
+    clip-path: polygon(0 var(--cut), 100% 0, 100% 100%, 0 100%);
+  }
+  .kinds__field img {
+    height: 60%;
+  }
+  .remote ul {
+    gap: 1rem;
+  }
+  .remote li {
+    max-width: none;
+    grid-template-columns: 9.5rem minmax(0, 1fr);
+    align-items: center;
+    font-size: 1.125rem;
+  }
+  .remote kbd {
+    min-width: 3.5rem;
+    height: 3.5rem;
+    padding-inline: 0.9rem;
+    font-size: 1.25rem;
+  }
+  .lamps__cord {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    row-gap: 1rem;
+  }
+  .lamps__cord button {
+    width: 33.3%;
+  }
+  .install__row {
+    flex-wrap: wrap;
+    padding: 0.5rem;
+  }
+  .install__row code {
+    flex: 1 0 100%;
+    padding-inline: 0.5rem;
+  }
+  .install__row .button {
+    flex: 1;
+  }
+}
+/* On a phone the command cannot run, so the page itself goes first. */
+@media (max-width: 860px) and (pointer: coarse) {
+  .hero__phone {
+    display: grid;
+    gap: 0.75rem;
+  }
+  .hero__in {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
+  }
+  .hero__lead {
+    display: contents;
+  }
+  .hero__in > .term-stage {
+    order: 1;
+  }
+  .hero__lead > .install {
+    order: 2;
+  }
+}
+
+/* Without scripts both commands are shown, and nothing pretends to be a button. */
+@media (scripting: none) {
+  .install__systems,
+  .install__row .button,
+  .hero__phone .button,
+  .kinds__open,
+  .lamps .lamps__hint {
+    display: none;
+  }
+  .install__row {
+    flex-wrap: wrap;
+  }
+  .install__row code[data-other] {
+    display: block;
+  }
 }

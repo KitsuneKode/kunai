@@ -1,76 +1,54 @@
 ---
-title: Continue watching and new episodes
-description: How Kunai reconciles watch history, decides what counts as a new episode, raises notifications, and keeps your continue-watching list accurate over time.
+title: "Continue watching"
+searchTitle: "Resume a series and follow new episodes in Kunai"
+description: "Resume a title where you stopped, play the next episode or follow a series to hear about new ones."
 ---
 
-Kunai uses local watch history as the source of truth for Continue Watching. It
-does not overwrite completed history just because a new episode appears.
+Kunai remembers what you watched and where you stopped. The list stays on your computer.
 
-## Continue Watching
+## Pick up where you stopped
 
-If an episode is unfinished, Continue Watching should resume that episode.
-Anything past ten seconds counts; a start that never got that far is not a
-resume point, so the row moves on to the next title with something to play.
+Open Kunai and choose a title on Home, or go straight back to the last one:
 
-Example:
+```sh
+kunai --continue
+```
 
-- Episode 7 is partially watched.
-- Episode 6 was completed later during a rewatch.
-- Continue Watching should still keep the unfinished Episode 7 reachable.
+`/history` lists everything you watched, one row per title. Enter carries on.
 
-Kunai stores the completed and unfinished facts separately, then chooses the
-least surprising continue target.
+Kunai keeps your place once you have watched more than ten seconds. An episode you left halfway stays on the list, even if you finish another one later.
 
-## Completed Latest Episode
+## Play the next episode
 
-When the latest watched episode is complete, Kunai can use cached release data
-to explain what comes next:
+When you finish an episode and the next one is out, Home offers it as **next up** and Enter starts it. `kunai --continue` picks the same one. That works for old series too: finish episode 3 and you get episode 4.
 
-- if the next episode has aired, the home screen's continue row becomes
-  **next up** (`▶ next · S01E04`) and Enter starts it. `kunai --continue`
-  picks the same episode. This covers a backlog too: finishing episode 3 of a
-  season that aired years ago offers episode 4.
-- if the next episode is released since you last watched, it is also a new
-  episode candidate.
-- if the next episode is scheduled but unreleased, Kunai should say it is
-  upcoming instead of pretending it is playable.
-- if release data is unavailable, Kunai should stay calm and keep the completed
-  history intact.
+If the next episode has a date but is not out yet, Kunai says when it airs. If it can’t find a date, your history stays as it is.
 
-Provider availability is checked only when the user chooses playback.
+Kunai looks for a stream only when you press play.
 
-## Notifications
+## Follow a series
 
-Follow a series and its new episodes show in `/notifications`, one row per title
-however many are out. Enter plays the next one you have not seen. Muting a title keeps it quiet,
-and a notice goes away once you have watched what it was about.
+Open a title and type `/follow`. Its new episodes then show in `/notifications`, one row per title. Enter plays the first one you have not seen.
 
-Nothing appears on your desktop unless you ask for it. "Show on the desktop too",
-in the notifications list or in Settings, turns that on while Kunai is open, and
-the same place turns it off.
+`/mute` keeps a title quiet and `/unfollow` stops following it. A notice goes away once you have watched the episode.
 
-## Up Next after a restart
+Nothing appears on your desktop unless you ask for it. Turn on **Show on the desktop too** in the notifications list or in `/settings`, and turn it off in the same place. It works while Kunai is open.
 
-What you had in Up Next is still there when you open Kunai again within two
-weeks. Nothing starts by itself. An older queue is offered in Up Next.
+## Keep a queue
 
-## Source preference on continue
+Highlight a title and press `Ctrl+N` to add it to Up Next. The list is on the home screen, and `w` opens it while a video plays. Your queue is still there when you open Kunai again within two weeks, and nothing in it starts by itself. An older queue is offered in Up Next.
 
-`continueSourcePreference` controls where a continue target plays from when both a ready download and an online route exist: `auto` prefers the download, `local` requires it, `stream` resolves online, and `ask` opens the same downloaded-copy-or-stream choice on interactive continue launches (the Home row, History, Calendar, and `--continue` in a terminal). The answer applies to that launch target; later episodes are chosen normally again. A non-interactive `--continue` cannot wait for keys, so `ask` falls back to streaming there rather than blocking or silently playing the download. When the network is unavailable and the download is the only playable route, Continue uses that local copy.
+## Watch a download or the stream
 
-## Offline Copies
+If you downloaded the episode, Kunai can play the file instead of finding a stream. The `continueSourcePreference` setting decides:
 
-If an exact local copy exists for the continue target, Kunai can surface it as a
-local option. It should not silently switch from online to offline playback for
-normal search results.
+| Value    | What plays                        |
+| -------- | --------------------------------- |
+| `auto`   | The download, if you have it      |
+| `local`  | Only the download                 |
+| `stream` | A stream                          |
+| `ask`    | Kunai asks each time you continue |
 
-Offline rows may show:
+The answer to `ask` counts for that one start. In a script Kunai cannot ask, so it streams. With no connection, Kunai plays the download if you have one.
 
-- duration
-- resume timestamp
-- percent watched
-- watched state
-- missing or invalid artifact state
-
-These are local facts from SQLite and the filesystem. Opening the offline
-library should not trigger provider calls.
+The library shows how long a download is, how far you got and whether the file is damaged. Opening it does not contact any source.

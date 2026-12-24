@@ -65,15 +65,14 @@ describe("SiteFooter", () => {
   });
 
   test("names every link group for assistive tech", () => {
-    for (const label of ["Docs", "Project", "Trust", "Also by KitsuneKode"]) {
+    for (const label of ["Guides", "Project", "Privacy and code", "Also by KitsuneKode"]) {
       expect(html).toContain(`aria-label="${label}"`);
     }
   });
 
-  test("keeps sibling links compact and includes a decorative signature", () => {
+  test("keeps sibling links compact", () => {
     expect(html).not.toContain(">Terminal tool<");
     expect(html).not.toContain(">CLI<");
-    expect(html).toContain('class="kunai-footer-wordmark"');
   });
 
   test("renders the footer landmark with the Kunai home link", () => {

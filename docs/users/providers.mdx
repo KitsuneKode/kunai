@@ -1,6 +1,7 @@
 ---
-title: Providers
-description: How Kunai chooses among third-party adapters, retries, recovers, and falls back when one fails, plus the live status table for every registered provider.
+title: "Sources"
+searchTitle: "Kunai sources: how streams are found and switched"
+description: "Learn how Kunai picks a stream, when it switches to another source, and what each source plays."
 status: shipped
 ---
 
@@ -57,9 +58,20 @@ FileSuN, VidBolt, AnimeOnsen, and AnimeParadise were retired on December 22, 202
 
 </ProviderDocSection>
 
+<ProviderDocSection id="anizone" title="AniZone">
+
+**Adapter role:** anime source with subtitles in several languages. Many shows also have dubs.
+
+**Config id:** `anizone`.
+
+**Caveats:** dubs vary by show. When there is no dub in English, Kunai plays the original audio and
+says so in the playback trace.
+
+</ProviderDocSection>
+
 <ProviderDocSection id="kickassanime" title="KickAssAnime">
 
-**Adapter role:** registered anime fallback. It matches titles against its own catalogue by name and year.
+**Adapter role:** registered anime fallback. It matches titles against its own catalog by name and year.
 
 **Config id:** `kickassanime`.
 
@@ -71,7 +83,7 @@ has no English audio, Kunai reports the fallback to subbed playback in the trace
 <ProviderDocSection id="animegg" title="AnimeGG">
 
 **Adapter role:** registered anime fallback. AnimeGG matches titles against its own
-catalogue and serves sub and dub from separate episode tabs.
+catalog and serves sub and dub from separate episode tabs.
 
 **Config id:** `animegg`.
 
@@ -80,7 +92,7 @@ attempt budget, so it is tried after the sources that did.
 
 **Caveats:** anime mode must be active. Subtitles are burned into the picture on subbed episodes, so
 there is no separate subtitle track to switch. Not every show has a dub, and Kunai says so in the
-playback trace when it falls back to the subbed version. Its catalogue is smaller than Miruro's, and
+playback trace when it falls back to the subbed version. Its catalog is smaller than Miruro's, and
 when more than one of its shows could be the one you picked, it steps aside rather than guess.
 
 </ProviderDocSection>
@@ -92,7 +104,7 @@ you can select with `/source`.
 
 **Config id:** `movy`.
 
-**Caveats:** some data-centre networks and VPNs are refused with HTTP 403. Kunai then moves to the
+**Caveats:** some data-center networks and VPNs are refused with HTTP 403. Kunai then moves to the
 next source.
 
 </ProviderDocSection>
@@ -111,7 +123,7 @@ stream authorization is out of date.
 
 <ProviderDocSection id="hianime" title="HiAnime">
 
-**Adapter role:** registered anime fallback. HiAnime has its own catalogue and
+**Adapter role:** registered anime fallback. HiAnime has its own catalog and
 search. It resolves the ZokoAnime
 server for each episode, the same one ani-cli uses, and hands the HLS ladder and subtitle tracks
 to the player.
@@ -120,8 +132,8 @@ to the player.
 
 **Caveats:** anime mode must be active. Sub and dub are separate episode fetches; a show without
 English audio plays subbed and says so in the playback trace. Each season is its own entry in
-HiAnime's catalogue, so a season jump is a new title rather than a deeper episode number. Only the
-ZokoAnime server is resolved; other servers the catalogue lists are observed but unsupported. On
+HiAnime's catalog, so a season jump is a new title rather than a deeper episode number. Only the
+ZokoAnime server is resolved; other servers the catalog lists are observed but unsupported. On
 networks where Kunai's own HTTP client meets Cloudflare, it falls back to `curl`.
 
 </ProviderDocSection>
@@ -155,7 +167,7 @@ depends on the server and some subtitles are burned into the video.
 
 **Config id:** `modiplay`.
 
-**Caveats:** its catalogue is smaller than the others, so expect it to miss newer titles. It has no separate subtitle files.
+**Caveats:** its catalog is smaller than the others, so expect it to miss newer titles. It has no separate subtitle files.
 
 </ProviderDocSection>
 
@@ -165,7 +177,7 @@ depends on the server and some subtitles are burned into the video.
 
 **Config id:** `punkflix`.
 
-**Caveats:** its catalogue misses some older films and shows.
+**Caveats:** its catalog misses some older films and shows.
 
 </ProviderDocSection>
 
@@ -191,7 +203,7 @@ depends on the server and some subtitles are burned into the video.
 
 <ProviderDocSection id="anilight" title="AniLight">
 
-**Adapter role:** the default anime provider. AniLight uses its own AniList-backed catalogue and separate sub/dub source queries.
+**Adapter role:** the default anime provider. AniLight uses its own AniList-backed catalog and separate sub/dub source queries.
 
 **Config id:** `anilight`.
 
@@ -233,7 +245,7 @@ for a collection. Playlists and channels are catalog collections
 (`youtube-playlist:…` / channel ids): pick a video inside them to play. Live
 and upcoming entries carry their own status badge (`● LIVE` for an active
 broadcast, `Upcoming` for a premiere that has not started, `Was Live` for an
-archived stream). Backends that omit a shape or status signal are labelled
+archived stream). Backends that omit a shape or status signal are labeled
 conservatively. Use `type:short` in YouTube search to narrow to Shorts; that query
 runs YouTube's own Shorts search through yt-dlp rather than filtering ordinary
 results, which never include Shorts. If it finds none, it says so instead of
@@ -323,7 +335,7 @@ The winning stream becomes input for the selected player with required headers a
 </Step>
 </Steps>
 
-More detail on pickers: [Media selection](/docs/users/media-selection).
+More detail on pickers: [Choose what plays](/docs/users/media-selection).
 
 ## Fallback chain configuration
 
@@ -368,7 +380,7 @@ Rules:
 - Providers not listed remain available **after** configured entries.
 - Per-title overrides in `titleProviderPreferences` win over history provider on resume.
 
-See [Customization](/docs/users/customization).
+See [Change settings](/docs/users/customization).
 
 ## Retry vs recover vs fallback
 

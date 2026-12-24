@@ -55,7 +55,7 @@ export async function loadProviderStatus(
   }
 }
 
-/** lit: it played. low: it answered, but not well or not to us. out: no answer. */
+/** lit: a stream in time. low: it answered, but late or not to us. out: no answer. */
 export type LanternLight = "lit" | "low" | "out";
 
 export type SourceLantern = {
@@ -71,19 +71,23 @@ export type SourceLantern = {
 };
 
 const SAID = {
-  healthy: { light: "lit", said: "works", why: null },
+  healthy: { light: "lit", said: "Stream found", why: null },
   degraded: {
     light: "low",
-    said: "unsteady",
-    why: "It answered, but was slow or had nothing to play this time.",
+    said: "Limited",
+    why: "The source answered late or didn’t return a stream for this title.",
   },
   blocked: {
     light: "low",
-    said: "refused us",
-    why: "It turns away servers like the one that runs this check. It may still work from your home.",
+    said: "Check blocked",
+    why: "The site refused this check. It may work from your connection.",
   },
-  down: { light: "out", said: "down", why: "The site says it is closed for repairs." },
-  dead: { light: "out", said: "no answer", why: "It did not answer." },
+  down: {
+    light: "out",
+    said: "Unavailable",
+    why: "The site reported that it was unavailable during the check.",
+  },
+  dead: { light: "out", said: "No response", why: "The check couldn’t reach this site." },
 } satisfies Record<
   ProviderSweepStatus,
   { readonly light: LanternLight; readonly said: string; readonly why: string | null }

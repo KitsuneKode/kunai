@@ -1,6 +1,7 @@
 ---
-title: Diagnostics and reporting
-description: Use Kunai diagnostics, support bundles, and traces to report a problem precisely, without leaking titles, queries, or anything else from your local machine.
+title: "Report a problem"
+searchTitle: "How to report a problem with Kunai"
+description: "Save a report about a failure in Kunai, review what it contains, and share it without your searches or stream links."
 status: shipped
 ---
 
@@ -124,7 +125,7 @@ Missing optional tools degrade gracefully; setup explains gaps.
 - Global fallback transitions
 - Failure class per attempt (timeout, empty, HTTP, offline)
 
-See [Providers](/docs/users/providers).
+See [Sources](/docs/users/providers).
 
 ### Playback and mpv
 
@@ -145,7 +146,7 @@ See [Providers](/docs/users/providers).
 - Privacy mode in effect
 - Unavailability reasons (missing client id, IPC unreachable)
 
-Configure presence in `/settings`; see [Customization](/docs/users/customization).
+Configure presence in `/settings`; see [Change settings](/docs/users/customization).
 
 ### Downloads and offline
 
@@ -176,7 +177,7 @@ After each run, spot-check `/diagnostics` or export a bundle if something looked
 
 Diagnostics stay on disk until you export them. Kunai does not phone home with traces.
 
-Support bundles align with [Reliability and privacy](/docs/users/reliability-and-privacy):
+Support bundles align with [Your data](/docs/users/reliability-and-privacy):
 
 - Durable user data (history, lists, downloads) is never deleted by cache maintenance
 - Cache rows are disposable and may be pruned at startup

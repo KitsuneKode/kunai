@@ -22,26 +22,26 @@ export type SupportWay = {
   readonly external: boolean;
 };
 
-/** Ways to help that cost nothing, ahead of the one that costs money. */
+/** Ways to help that cost nothing. */
 export function supportWays(): readonly SupportWay[] {
   return [
     {
       title: "Report a broken source",
-      body: "Say which one and what you saw. It is the most useful thing you can send.",
+      body: "Include the source, the title, the command, your system and what went wrong. Leave out private links and sign-in details.",
       href: docsGithubIssueTemplateUrl("provider_issue.yml"),
-      cta: "Open a report",
+      cta: "Report a source",
       external: true,
     },
     {
-      title: "Star the repository",
-      body: "It helps other people find Kunai.",
+      title: "Help others find Kunai",
+      body: "A star on GitHub puts it in front of more people.",
       href: docsGithubRepoUrl(),
-      cta: "Star on GitHub",
+      cta: "Star Kunai",
       external: true,
     },
     {
-      title: "Fix something",
-      body: "A guide, an unclear message or a source. Small changes are welcome.",
+      title: "Improve a guide or fix a bug",
+      body: "Start with a step that confused you or an error you can reproduce.",
       href: "/docs/developer/contribute",
       cta: "Read the contributor guide",
       external: false,
@@ -49,24 +49,21 @@ export function supportWays(): readonly SupportWay[] {
   ];
 }
 
-/** What sponsorship pays for, stated as work rather than as a target. */
+/** What sponsorship pays for, stated as work rather than as a target, each with something to check. */
 export const SPONSOR_FUNDS = [
   {
-    title: "Keeping sources working",
-    body: "Streaming sites change their keys and layouts often. Someone has to notice and fix it.",
+    title: "Fixing broken sources",
+    body: "When a streaming site changes, the maintainer checks what broke and updates how Kunai finds the video.",
+    proof: { label: "Latest source check", href: "/docs/users/provider-status" },
   },
   {
-    title: "A small server",
-    body: "It counts installs, only for people who said yes.",
+    title: "The usage counter",
+    body: "A small server counts installs, only for people who said yes.",
+    proof: { label: "What gets counted", href: "/analytics" },
   },
   {
-    title: "Testing and guides",
-    body: "Kunai runs on Linux, macOS and Windows, so changes are tested on all three.",
+    title: "Testing releases and guides",
+    body: "Checking playback and keeping instructions current for Linux, macOS and Windows.",
+    proof: { label: "What each release fixed", href: "/releases" },
   },
-] as const;
-
-/** What it does not buy. Said plainly because the absence is the promise. */
-export const SPONSOR_PROMISES = [
-  "Every feature stays free for everyone. There is no paid tier.",
-  "Sponsoring collects nothing about you beyond what GitHub already holds.",
 ] as const;

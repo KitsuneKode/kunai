@@ -1,6 +1,7 @@
 ---
-title: CLI reference
-description: Every Kunai launch flag, bootstrap flow, and mpv option, synced directly from the CLI help text so the table never drifts from the binary you actually run.
+title: "Command reference"
+searchTitle: "Kunai command-line options and flags"
+description: "Every option you can pass to kunai in your terminal, taken from the program’s own help text."
 ---
 
 Kunai is a terminal-first CLI. Most day-to-day work happens inside the interactive shell
@@ -8,8 +9,8 @@ after launch: history, provider pickers, recovery, and diagnostics are shell com
 not separate argv flags.
 
 This page lists **process flags** parsed from `kunai --help`. For shell commands, see
-[Commands and shortcuts](/docs/users/commands-and-shortcuts) or the generated command table
-on the [Feature tour](/docs/users/feature-tour).
+[Keyboard shortcuts](/docs/users/commands-and-shortcuts) or the generated command table
+on the [Commands and sources](/docs/users/feature-tour).
 
 ## Install and run
 
@@ -56,7 +57,7 @@ kunai diagnostics recent                        # readable output, most recent f
 kunai diagnostics recent --format jsonl         # one JSON object per line
 kunai diagnostics recent --format markdown      # human-readable table
 kunai diagnostics recent --limit 50             # cap how many events print
-kunai diagnostics recent --no-color             # readable output without colour
+kunai diagnostics recent --no-color             # readable output without color
 ```
 
 `--format` accepts `pretty`, `jsonl`, or `markdown`. Without `--format`, Kunai
@@ -64,7 +65,7 @@ prints the readable `pretty` output to a terminal and `jsonl` when the output is
 piped or redirected, so `kunai diagnostics recent > report.jsonl` and
 `kunai diagnostics recent | jq` behave exactly as before.
 
-Colour follows the terminal and turns off under `NO_COLOR` or `--no-color`. Use
+Color follows the terminal and turns off under `NO_COLOR` or `--no-color`. Use
 `--color` to keep it through a pipe.
 
 To stay readable, `pretty` shortens very long context values and says how much it
@@ -115,7 +116,7 @@ For a quick trial without installing, evaluate it in the current session;
 7. **Offline library first:** `--offline`: completed downloads only (same intent as `/library`).
 8. **Discover / calendar / random:** `--discover`, `--calendar`, `--random`: open those trays first without auto-play. If `discoverShowOnStartup` is enabled, Discover also opens first on a plain launch; a search, direct id, continue, history, offline, download, share-link, or explicit tray route takes precedence.
 9. **Share link handoff:** `--open <kunai://url>`: trusted launch without protocol confirmation; `--install-protocol-handler` registers the **Linux-only** OS handler.
-10. **Playback picks:** `-e` / `--episode <n>` (plus `--season <n>` for series) starts at a specific episode instead of the resume point or starting menu; `--quality`, `--audio`, `--sub`, `--dub` override the stream/track picks for this run only and never touch `config.json`. The overrides apply to YouTube as well as the anime/series/movie profiles. [Media selection](/docs/users/media-selection#per-run-playback-overrides) lists the accepted values; anything outside them is rejected as a usage error.
+10. **Playback picks:** `-e` / `--episode <n>` (plus `--season <n>` for series) starts at a specific episode instead of the resume point or starting menu; `--quality`, `--audio`, `--sub`, `--dub` override the stream/track picks for this run only and never touch `config.json`. The overrides apply to YouTube as well as the anime/series/movie profiles. [Choose what plays](/docs/users/media-selection#per-run-playback-overrides) lists the accepted values; anything outside them is rejected as a usage error.
 
 ## Share links
 
@@ -130,7 +131,7 @@ For a quick trial without installing, evaluate it in the current session;
 | `/downloads`                       | Download queue overlay                            |
 | `/library`                         | Offline library                                   |
 
-More: [Share links](/docs/users/share-links).
+More: [Share a link](/docs/users/share-links).
 
 ## Download modes (do not confuse)
 
@@ -153,7 +154,7 @@ More: [Share links](/docs/users/share-links).
   history, completion and recovery. If VLC is installed and mpv is not, `auto`
   plays in VLC. Android/Termux accepts `auto`, `mpv` and
   `vlc`: `auto` opens the chooser, while `mpv` and `vlc` target those installed
-  Android apps. See [Playback and recovery](/docs/users/playback-and-recovery)
+  Android apps. See [Fix playback](/docs/users/playback-and-recovery)
   for what each player supports.
 - **mpv:** `--mpv-debug`, `--mpv-clean`, `--no-user-mpv-config`, `--mpv-log-file <path>`, `--mpv-hwdec <mode>`, and `--mpv-avsync-recovery <on|off>` forward into the player for this run.
 - **Diagnostics:** `--debug` writes verbose logs to `./logs.txt`. `--debug-json` and `--debug-session` add structured traces for support bundles.

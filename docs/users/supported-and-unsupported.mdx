@@ -1,6 +1,7 @@
 ---
-title: What works and what does not
-description: What Kunai supports during beta, what is experimental and may change, and what is explicitly unsupported, so you know what to rely on before you install.
+title: "Features and limits"
+searchTitle: "What Kunai supports in beta, and what it does not"
+description: "See what works in the Kunai beta, what is experimental, and what depends on the source of a video."
 status: shipped
 ---
 
@@ -16,7 +17,7 @@ Use this codegen-backed table as the single product posture source. Narrative se
 
 ## CLI and install channels
 
-Install paths are documented once on [Getting started](/docs/users/getting-started) and [Install and update](/docs/users/install-and-update):
+Install paths are documented once on [Play your first film](/docs/users/getting-started) and [Install or update Kunai](/docs/users/install-and-update):
 
 - **Native binary** (`install.sh` / `install.ps1`): preferred; Bun runtime embedded, you do not need Bun
 - **Bun / npm global:** secondary; npm needs **Node** on `PATH` (Node launcher). `bun install -g` still needs Bun
@@ -24,7 +25,7 @@ Install paths are documented once on [Getting started](/docs/users/getting-start
 
 ## Providers
 
-Production providers are registered in the CLI container. The live table and per-provider notes live on [Providers](/docs/users/providers#active-providers).
+Production providers are registered in the CLI container. The live table and per-provider notes live on [Sources](/docs/users/providers#active-providers).
 
 <ProviderOrderTable />
 
@@ -34,7 +35,7 @@ Production providers are registered in the CLI container. The live table and per
 | Cineby                         | none              | Not in production engine (research module)         |
 | Playwright / browser providers | none              | Not supported in active runtime                    |
 
-Provider availability can change without notice. Fallback chains and recovery are expected; see [Providers](/docs/users/providers).
+Provider availability can change without notice. Fallback chains and recovery are expected; see [Sources](/docs/users/providers).
 
 ## Playback requirements
 
@@ -58,7 +59,7 @@ Provider availability can change without notice. Fallback chains and recovery ar
 | Silent online/offline mode switch         | **Not supported**; mode changes are explicit |
 | Automatic season batch download           | **Not supported**; per-title enrollment      |
 
-See [Downloads and offline](/docs/users/downloads-and-offline).
+See [Download a film or episode](/docs/users/downloads-and-offline).
 
 ## Diagnostics and privacy
 
@@ -70,7 +71,7 @@ See [Downloads and offline](/docs/users/downloads-and-offline).
 | Raw stream URLs in exports              | **Not supported**; redacted by design |
 | Automatic crash upload                  | **Not supported**                     |
 
-See [Reliability and privacy](/docs/users/reliability-and-privacy).
+See [Your data](/docs/users/reliability-and-privacy).
 
 ## Platform support
 
@@ -82,7 +83,7 @@ WSL uses the Linux environment, Linux players, PATH, and data rather than the Wi
 
 `kunai://` protocol registration is **Linux-only** (including WSL). Poster previews: Kitty on Kitty/Ghostty, iTerm2 inline images on iTerm2 and VSCode 1.80+, sixel where reported, otherwise built-in half-block. No external binary is used.
 
-More: [Platforms](/docs/users/platforms), [Install and update](/docs/users/install-and-update).
+More: [Supported systems](/docs/users/platforms), [Install or update Kunai](/docs/users/install-and-update).
 
 ## Disclaimer
 

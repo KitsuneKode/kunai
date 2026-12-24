@@ -1,159 +1,156 @@
-import { WorkshopShowcase } from "@/components/home/workshop-showcase";
 import { JsonLd } from "@/components/layout/json-ld";
-import { stagePicture } from "@/components/stage/art";
-import { Scene } from "@/components/stage/scene";
-import { Lantern } from "@/components/support/lantern";
+import { PageHead } from "@/components/layout/page-head";
+import { Placement } from "@/components/support/placement";
 import { SponsorWall } from "@/components/support/sponsor-wall";
+import { docsGithubDiscussionsUrl } from "@/lib/docs-github";
 import { pageBreadcrumbJsonLd } from "@/lib/json-ld";
 import { buildPageMetadata } from "@/lib/page-metadata";
-import { sceneSlots } from "@/lib/scene-slots";
-import { sponsors, sponsorsFor, tiers } from "@/lib/sponsors";
-import {
-  SPONSOR_FUNDS,
-  SPONSOR_PROMISES,
-  SPONSOR_URL,
-  SUPPORT_PATH,
-  supportWays,
-} from "@/lib/support";
+import { sponsorsFor, tiers } from "@/lib/sponsors";
+import { SPONSOR_FUNDS, SPONSOR_URL, SUPPORT_PATH, supportWays } from "@/lib/support";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense } from "react";
+import type { ReactNode } from "react";
 
 export const dynamic = "force-static";
 
 export const metadata: Metadata = buildPageMetadata({
-  title: "Sponsor Kunai, or help keep it working for free",
+  title: "Sponsor Kunai | Help fix streams and test releases",
   absoluteTitle: true,
   description:
-    "Kunai is free and MIT licensed. See what a person or a company gets for sponsoring it, where the money goes, and the ways to help that cost nothing.",
-  socialDescription: "Kunai is free and open source. Light a lantern, or bring your logo.",
+    "Support Kunai through GitHub Sponsors. See where your name or logo can appear and how contributions help fix sources, test playback and update guides.",
+  socialDescription: "Help fix broken streams and test playback on Linux, macOS and Windows.",
   path: SUPPORT_PATH,
   socialImage: "segment",
 });
 
-function SponsorButton() {
+function Out({
+  href,
+  className,
+  children,
+}: {
+  readonly href: string;
+  readonly className: string;
+  readonly children: ReactNode;
+}) {
   return (
-    <a
-      className="stage-button"
-      data-light=""
-      href={SPONSOR_URL}
-      target="_blank"
-      rel="noreferrer noopener"
-    >
-      Sponsor on GitHub
-      <b className="sr-only"> (opens in a new tab)</b>
+    <a href={href} className={className} target="_blank" rel="noreferrer noopener">
+      {children}
+      <span className="sr-only"> (opens in a new tab)</span>
     </a>
   );
 }
 
 export default function SupportPage() {
+  const listed = sponsorsFor("support");
   return (
-    <main className="stage" id="content">
-      <JsonLd data={pageBreadcrumbJsonLd("Support Kunai", SUPPORT_PATH)} />
-      <section className="stage-sea" data-lit={sponsors.length > 0 ? "" : undefined}>
-        <Scene
-          first
-          className="stage-sea__art"
-          slot={sceneSlots.support}
-          art={{ wide: stagePicture("lantern", "wide"), tall: stagePicture("lantern", "tall") }}
-        />
-        <div className="stage-in">
-          <div>
-            <h1>Help keep Kunai working</h1>
-            <p>Streaming sites change often. Keeping up with them takes regular work.</p>
-            <div className="stage-actions">
-              <SponsorButton />
-              <a href="#tiers">See what sponsors get</a>
-            </div>
+    <main id="content">
+      <JsonLd data={pageBreadcrumbJsonLd("Sponsor Kunai", SUPPORT_PATH)} />
+      <PageHead color="films" print="boat" title="Help keep Kunai playing">
+        <p className="lead">
+          When a site changes, an episode that played yesterday can stop working. Your support pays
+          for the time to find the change, fix it and test playback again.
+        </p>
+        <div className="actions">
+          <Out href={SPONSOR_URL} className="button button--ink">
+            Sponsor on GitHub
+          </Out>
+          <a href="#tiers" className="link">
+            See where you would appear
+          </a>
+        </div>
+      </PageHead>
+
+      <section className="band" id="tiers" aria-labelledby="tiers-title">
+        <div className="band__in">
+          <div className="sub">
+            <h2 id="tiers-title" className="big big--2">
+              Where sponsors appear
+            </h2>
+            <p className="lead">
+              Give once or monthly on GitHub, and choose the amount there. For a public listing,
+              agree on the placement and the amount before you pay.
+            </p>
           </div>
-          <Lantern />
+          <ul className="places">
+            {tiers.toReversed().map((tier) => (
+              <li key={tier.id} data-tier={tier.id}>
+                <div>
+                  <h3>{tier.title}</h3>
+                  <p>{tier.gives}</p>
+                  <p>{tier.suits}</p>
+                </div>
+                <Placement tier={tier.id} />
+              </li>
+            ))}
+          </ul>
+          <div className="actions" style={{ marginTop: "3rem" }}>
+            <Out href={docsGithubDiscussionsUrl()} className="button button--line">
+              Ask about a placement
+            </Out>
+            <p>
+              Questions are public, on GitHub Discussions. Names and logos are added by hand, with
+              your permission.
+            </p>
+          </div>
         </div>
       </section>
 
-      <section className="stage-in stage-section" id="tiers" aria-labelledby="tiers-title">
-        <div className="stage-head">
-          <h2 id="tiers-title">What sponsors get</h2>
-          <p>Give once or every month. You choose the amount on GitHub.</p>
-        </div>
-        <ul className="stage-tiers">
-          {tiers.map((tier) => (
-            <li key={tier.id} data-tier={tier.id}>
-              <img
-                src={stagePicture("lantern", "wide")}
-                alt=""
-                width={1920}
-                height={1080}
-                loading="lazy"
-              />
-              <p>{tier.for}</p>
-              <h3>{tier.title}</h3>
-              <ul>
-                {tier.gives.map((gift) => (
-                  <li key={gift}>{gift}</li>
-                ))}
-              </ul>
-            </li>
-          ))}
-        </ul>
-        <div className="stage-actions">
-          <SponsorButton />
-          <p>Names and logos are added by hand, and only if you want one.</p>
+      {listed.length > 0 ? (
+        <section className="band asked" aria-labelledby="sponsors">
+          <div className="band__in" style={{ display: "block" }}>
+            <h2 id="sponsors" className="big big--2 sub">
+              Sponsors
+            </h2>
+            <SponsorWall sponsors={listed} />
+          </div>
+        </section>
+      ) : null}
+
+      <section className="band" aria-labelledby="funds" style={{ paddingTop: 0 }}>
+        <div className="band__in">
+          <div className="sub">
+            <h2 id="funds" className="big big--2">
+              What it pays for
+            </h2>
+            <p className="lead">Every feature stays free for everyone. There is no paid tier.</p>
+          </div>
+          <ul className="rows">
+            {SPONSOR_FUNDS.map((item) => (
+              <li key={item.title}>
+                <h3>{item.title}</h3>
+                <p>{item.body}</p>
+                <Link href={item.proof.href} className="link">
+                  {item.proof.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
 
-      <section className="stage-in" aria-labelledby="sponsors">
-        <div className="stage-head">
-          <h2 id="sponsors">Sponsors</h2>
+      <section className="band" id="other-ways" aria-labelledby="ways" style={{ paddingTop: 0 }}>
+        <div className="band__in">
+          <h2 id="ways" className="big big--2 sub">
+            Help without paying
+          </h2>
+          <ul className="rows">
+            {supportWays().map((way) => (
+              <li key={way.title}>
+                <h3>{way.title}</h3>
+                <p>{way.body}</p>
+                {way.external ? (
+                  <Out href={way.href} className="link">
+                    {way.cta}
+                  </Out>
+                ) : (
+                  <Link href={way.href} className="link">
+                    {way.cta}
+                  </Link>
+                )}
+              </li>
+            ))}
+          </ul>
         </div>
-        <SponsorWall sponsors={sponsorsFor("support")} />
-      </section>
-
-      <section className="stage-in stage-section stage-funds" aria-labelledby="funds">
-        <div className="stage-head">
-          <h2 id="funds">Where the money goes</h2>
-          {SPONSOR_PROMISES.map((promise) => (
-            <p key={promise}>{promise}</p>
-          ))}
-        </div>
-        <ul>
-          {SPONSOR_FUNDS.map((item) => (
-            <li key={item.title}>
-              <h3>{item.title}</h3>
-              <p>{item.body}</p>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="stage-in" id="other-ways" aria-labelledby="ways">
-        <div className="stage-head">
-          <h2 id="ways">Help without paying</h2>
-        </div>
-        <ul className="stage-ways">
-          {supportWays().map((way) => (
-            <li key={way.title}>
-              <h3>{way.title}</h3>
-              <p>{way.body}</p>
-              {way.external ? (
-                <a href={way.href} target="_blank" rel="noreferrer noopener">
-                  {way.cta}
-                  <span className="sr-only"> (opens in a new tab)</span>
-                </a>
-              ) : (
-                <Link href={way.href}>{way.cta}</Link>
-              )}
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="stage-in stage-section" aria-labelledby="workshop">
-        <div className="stage-head">
-          <h2 id="workshop">More from the same maker</h2>
-        </div>
-        <Suspense fallback={null}>
-          <WorkshopShowcase />
-        </Suspense>
       </section>
     </main>
   );

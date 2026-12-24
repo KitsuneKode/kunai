@@ -1,0 +1,672 @@
+/* The working terminal, the player it opens, and paper lanterns. Sizes inside are in em, so the
+   whole screen scales with its frame the way a terminal does with its font. */
+.term-stage {
+  position: relative;
+  container-type: inline-size;
+  color: #f5f3ee;
+}
+.term {
+  --cell: #1b1b19;
+  --focus: #fffdfa;
+  position: relative;
+  display: grid;
+  height: 38em;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  overflow: hidden;
+  border-radius: var(--kunai-radius-shell);
+  background: #0b0b0a;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: clamp(0.8125rem, 1.24cqi, 1.3125rem);
+  line-height: 1.5;
+  isolation: isolate;
+}
+.term:focus-visible {
+  outline-offset: -3px;
+}
+.term button {
+  cursor: pointer;
+}
+.term__art,
+.term__art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.term__art {
+  z-index: -1;
+}
+.term__art img {
+  object-fit: cover;
+  object-position: 70% 40%;
+}
+.term__art img {
+  transition: opacity 260ms ease;
+}
+.term[data-view="finding"] .term__art img {
+  opacity: 0.5;
+}
+.term__art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, #0b0b0a 12%, rgb(11 11 10 / 0.72) 38%, transparent 70%),
+    linear-gradient(0deg, #0b0b0a 4%, rgb(11 11 10 / 0.6) 34%, transparent 62%),
+    linear-gradient(180deg, rgb(11 11 10 / 0.85), transparent 24%);
+}
+.term__dim {
+  color: #c9c5bb;
+}
+
+/* Top line: the app's three tabs, then the prompt. */
+.term__top {
+  display: grid;
+  padding: 1em 2em 0;
+}
+.term__tabs {
+  display: flex;
+  gap: 0.5em;
+  margin-left: -0.75em;
+}
+.term__tabs button {
+  padding: 0.35em 0.75em;
+  color: #c9c5bb;
+}
+.term__tabs [aria-pressed="true"] {
+  background: var(--world);
+  color: #0b0b0a;
+  font-weight: var(--kunai-weight-semibold);
+}
+.term__prompt {
+  display: flex;
+  align-items: center;
+  margin-top: 0.9em;
+  border-bottom: 2px solid #55524c;
+}
+.term__prompt::before {
+  content: "";
+  width: 0.6em;
+  height: 0.9em;
+  margin-right: 0.7em;
+  background: var(--world);
+  clip-path: polygon(0 0, 35% 0, 100% 50%, 35% 100%, 0 100%, 65% 50%);
+}
+.term__prompt:focus-within {
+  border-color: var(--world);
+}
+.term__prompt input {
+  flex: 1;
+  min-width: 0;
+  padding-block: 0.45em;
+  background: none;
+  caret-color: var(--world);
+  caret-shape: block;
+  outline: 0;
+  font: inherit;
+}
+.term__prompt input::placeholder {
+  color: #a8a398;
+  opacity: 1;
+}
+
+.term__body {
+  min-height: 0;
+  padding: 1.6em 2em 0;
+}
+.term__name {
+  font-size: 2.6em;
+  font-weight: var(--kunai-weight-semibold);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+.term__name + .term__dim {
+  margin-top: 0.5em;
+}
+.term__line {
+  max-width: 46ch;
+  margin-top: 0.9em;
+}
+.term__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75em;
+  margin-top: 1.3em;
+}
+.term__do {
+  padding: 0.3em 0.9em;
+  background: #33312c;
+}
+.term__do--main {
+  background: var(--rose);
+  color: #0b0b0a;
+}
+.term__home {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.term__shelf {
+  display: grid;
+  grid-auto-columns: 15em;
+  grid-auto-flow: column;
+  justify-content: start;
+  gap: 1em;
+}
+.term__shelf button {
+  display: grid;
+  width: 100%;
+  gap: 0.35em;
+  text-align: left;
+}
+.term__shelf button > span:last-child {
+  overflow: hidden;
+  color: #c9c5bb;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.term__poster {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #1b1b19;
+}
+.term__poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.term__poster i {
+  position: absolute;
+  inset: auto 0 0;
+  height: 0.3em;
+  background: linear-gradient(90deg, var(--world) calc(var(--at) * 100%), rgb(11 11 10 / 0.7) 0);
+}
+.term__shelf [aria-pressed="true"] .term__poster {
+  box-shadow: 0 0 0 0.2em var(--world);
+}
+.term__shelf [aria-pressed="true"] > span:last-child {
+  color: #f5f3ee;
+}
+
+.term__results {
+  max-width: 34em;
+}
+.term__results button {
+  display: grid;
+  width: 100%;
+  padding: 0.5em 0.9em;
+  border-left: 0.35em solid transparent;
+  text-align: left;
+}
+.term__results [aria-current="true"] {
+  border-color: var(--world);
+  background: #252522;
+}
+
+.term__map {
+  display: grid;
+  width: fit-content;
+  gap: 0.35em;
+  margin-top: 1.6em;
+}
+.term__map > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35em;
+}
+.term__map > div > span {
+  width: 2.4em;
+}
+.term__map button {
+  width: 3.1em;
+  height: 1.9em;
+  color: #a8a398;
+  font-size: 0.9375em;
+}
+.term__map [data-heat] {
+  background: color-mix(in oklab, var(--world) 24%, #1b1b19);
+  color: #f5f3ee;
+}
+.term__map [data-heat="2"] {
+  background: color-mix(in oklab, var(--world) 40%, #1b1b19);
+}
+.term__map [data-heat="3"] {
+  background: color-mix(in oklab, var(--world) 76%, #1b1b19);
+  color: #0b0b0a;
+}
+.term__map [data-heat="4"] {
+  background: var(--world);
+  color: #0b0b0a;
+}
+.term__map [aria-pressed="true"] {
+  outline: 0.2em solid #f5f3ee;
+  outline-offset: 0.1em;
+}
+
+.term__lanes {
+  display: grid;
+  max-width: 34em;
+  gap: 0.7em;
+  margin-top: 1.8em;
+}
+.term__lanes li {
+  display: grid;
+  grid-template-columns: 9em 1fr 8em;
+  align-items: center;
+  gap: 1em;
+}
+.term__lanes i,
+.term__volume i {
+  height: 0.3em;
+  background: linear-gradient(90deg, var(--world) calc(var(--share) * 100%), #3a3833 0);
+}
+.term__lanes [data-state="out"] {
+  color: #a8a398;
+}
+.term__lanes [data-state="out"] i {
+  background: #3a3833;
+}
+.term__lanes [data-state="won"] {
+  font-weight: var(--kunai-weight-semibold);
+}
+
+.term__remote .term__name {
+  max-width: 11em;
+  margin-top: 0.15em;
+}
+.term__time {
+  display: flex;
+  width: min(100%, 26em);
+  align-items: center;
+  gap: 1em;
+  margin-top: 1.4em;
+  font-variant-numeric: tabular-nums;
+}
+.term__time input,
+.moment__bar input {
+  flex: 1;
+  min-width: 0;
+  height: 2.5em;
+  appearance: none;
+  background: linear-gradient(90deg, var(--world) calc(var(--at) * 100%), #55524c 0) center / 100%
+    0.4em no-repeat;
+  cursor: pointer;
+}
+.term__time input::-webkit-slider-thumb,
+.moment__bar input::-webkit-slider-thumb {
+  width: 0.7em;
+  height: 1.5em;
+  appearance: none;
+  background: #f5f3ee;
+}
+.term__time input::-moz-range-thumb,
+.moment__bar input::-moz-range-thumb {
+  width: 0.7em;
+  height: 1.5em;
+  border: 0;
+  border-radius: 0;
+  background: #f5f3ee;
+}
+.term__volume {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  margin-top: 0.6em;
+  color: #c9c5bb;
+}
+.term__volume i {
+  width: 8em;
+}
+
+.term__keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.6em;
+  padding: 1em 2em 1.1em;
+  color: #c9c5bb;
+}
+.term__keys kbd {
+  color: #f5f3ee;
+  font: inherit;
+  font-weight: var(--kunai-weight-semibold);
+}
+@media (hover: hover) {
+  .term__keys button:hover,
+  .term__tabs button:hover {
+    color: #fffdfa;
+  }
+  .term__tabs [aria-pressed="true"]:hover {
+    color: #0b0b0a;
+  }
+  .term__do:hover {
+    background: #55524c;
+  }
+  .term__do--main:hover {
+    background: #ffb3ca;
+  }
+}
+
+/* The player is its own window, so it sits over the terminal and hangs off its edge. */
+.player {
+  position: absolute;
+  z-index: 1;
+  top: 16%;
+  right: -1.5%;
+  width: 58%;
+  overflow: hidden;
+  border-radius: var(--kunai-radius-outer);
+  background: #000;
+  box-shadow: 0 1.5rem 4rem rgb(0 0 0 / 0.55);
+}
+.player > p {
+  position: relative;
+  display: flex;
+  height: 2.25rem;
+  align-items: center;
+  padding-left: 0.9rem;
+  background: #2b2926;
+  font-size: 0.875rem;
+}
+.player > p button {
+  position: relative;
+  width: 2.75rem;
+  height: 100%;
+  margin-left: auto;
+  cursor: pointer;
+}
+.player > p button::before,
+.player > p button::after {
+  height: 2px;
+  inset: calc(50% - 1px) 32%;
+}
+.player__film {
+  --focus: #fffdfa;
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 2.35;
+  overflow: hidden;
+  cursor: pointer;
+}
+.player__film:focus-visible {
+  outline-offset: -5px;
+}
+.player__film > :is(video, img) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* Our own paintings keep their subject on the right. */
+.player__film > img {
+  width: 140%;
+  max-width: none;
+  margin-left: -40%;
+}
+.player__film[data-paused]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 3.25rem;
+  height: 3.75rem;
+  margin: auto;
+  border-inline: 1.1rem solid #fffdfa;
+}
+.player__seek {
+  position: absolute;
+  inset: auto 0 0;
+  height: 0.35rem;
+  background: rgb(0 0 0 / 0.5);
+}
+.player__seek i {
+  display: block;
+  height: 100%;
+  background: #fffdfa;
+  transform: scaleX(var(--at));
+  transform-origin: 0 50%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .term__art img[data-cut] {
+    animation: cut 620ms var(--ease-out);
+  }
+  .term__body {
+    animation: rise 260ms var(--ease-out);
+  }
+  .player {
+    animation: open 420ms var(--ease-out);
+  }
+  .player__film > img {
+    animation: drift 24s linear infinite alternate;
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.5em);
+  }
+}
+@keyframes open {
+  from {
+    clip-path: polygon(0 0, 0 0, -30% 100%, 0 100%);
+  }
+  to {
+    clip-path: polygon(0 0, 130% 0, 100% 100%, 0 100%);
+  }
+}
+@keyframes drift {
+  to {
+    transform: scale(1.12) translateX(-2%);
+  }
+}
+/* The one motion of the site: a cut from the left, on the same slant as every edge. */
+@keyframes cut {
+  from {
+    clip-path: polygon(0 0, 0 0, -30% 100%, 0 100%);
+  }
+  to {
+    clip-path: polygon(0 0, 130% 0, 100% 100%, 0 100%);
+  }
+}
+
+@media (pointer: coarse) {
+  .term__do,
+  .term__tabs button,
+  .term__keys button {
+    min-height: 2.75rem;
+  }
+}
+
+/* A narrow terminal: picture on top, words under it, and the remote below the player. */
+@container (max-width: 44rem) {
+  .term {
+    height: 41rem;
+    font-size: 0.875rem;
+  }
+  .term__top,
+  .term__body,
+  .term__keys {
+    padding-inline: 1.1rem;
+  }
+  .term__top {
+    padding-top: 0.6rem;
+  }
+  .term__tabs {
+    gap: 0;
+  }
+  .term__prompt {
+    margin-top: 0.4rem;
+  }
+  .term__prompt input {
+    font-size: 1rem;
+  }
+  .term__art img {
+    height: 68%;
+    object-position: 74% 30%;
+  }
+  .term:not([data-view="home"]) .term__art img {
+    opacity: 0.3;
+  }
+  .term__art::after {
+    height: 68.2%;
+    background:
+      linear-gradient(0deg, #0b0b0a 2%, rgb(11 11 10 / 0.5) 45%, transparent 75%),
+      linear-gradient(180deg, rgb(11 11 10 / 0.9), transparent 45%);
+  }
+  .term__body {
+    padding-top: 1rem;
+  }
+  /* The poster under your finger already does what these say. */
+  .term[data-view="home"] .term__keys {
+    display: none;
+  }
+  .term[data-view="home"] .term__body {
+    padding-bottom: 0.75rem;
+  }
+  .term__home {
+    justify-content: flex-end;
+    gap: 1.1rem;
+  }
+  .term__name {
+    font-size: 2em;
+  }
+  .term__line {
+    margin-top: 0.6em;
+  }
+  .term__row {
+    margin-top: 0.9em;
+  }
+  .term__shelf {
+    grid-auto-columns: 8.5rem;
+    margin-inline: -1.1rem;
+    overflow-x: auto;
+    padding: 0.25rem 1.1rem 0.5rem;
+    scrollbar-width: none;
+  }
+  .term__keys {
+    gap: 0 1.1rem;
+    padding-block: 0.4rem 0.6rem;
+    border-top: 1px solid #33312c;
+  }
+  .term__title {
+    padding-top: 3.5rem;
+  }
+  .term__finding {
+    padding-top: 5rem;
+  }
+  .term__lanes li {
+    grid-template-columns: 6.75rem 1fr 6rem;
+    gap: 0.6rem;
+  }
+  .term__map {
+    width: 100%;
+  }
+  .term__map > div {
+    display: grid;
+    grid-template-columns: 1.6rem repeat(7, 1fr);
+    gap: 0.25rem;
+  }
+  .term__map > div > span {
+    width: auto;
+  }
+  .term__map button {
+    width: 100%;
+    height: 2rem;
+    font-size: 0.8125rem;
+  }
+  .term__map button:nth-of-type(7n + 1):not(:first-of-type) {
+    grid-column: 2;
+  }
+  .term[data-view="playing"] .term__top {
+    opacity: 0;
+  }
+  .player {
+    top: 0;
+    right: 0;
+    width: 100%;
+    border-radius: var(--kunai-radius-shell) var(--kunai-radius-shell) 0 0;
+    box-shadow: none;
+  }
+  .player__film {
+    aspect-ratio: 16 / 9;
+  }
+  .term__remote {
+    padding-top: calc(56.25cqi - 1rem);
+  }
+}
+
+/* ── Paper lanterns ── */
+.lantern {
+  position: relative;
+  display: block;
+  width: 5rem;
+  transform-origin: 50% 0;
+}
+.lantern svg {
+  position: relative;
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+/* The light it throws. Only its strength changes, so lighting costs no repaint. */
+.lantern::before {
+  content: "";
+  position: absolute;
+  inset: -45% -60%;
+  background: radial-gradient(
+    closest-side,
+    rgb(235 201 92 / 0.5),
+    rgb(235 201 92 / 0.12) 50%,
+    transparent
+  );
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 300ms ease;
+}
+.lantern .cord {
+  fill: none;
+  stroke: #8f7a86;
+  stroke-width: 2;
+}
+.lantern .paper {
+  fill: transparent;
+  stroke: #8f7a86;
+  stroke-width: 2.5;
+  transition: fill 300ms ease;
+}
+.lantern .ribs {
+  fill: none;
+  stroke: #8f7a86;
+  stroke-width: 1.5;
+  opacity: 0.6;
+}
+.lantern .wood {
+  fill: #8f7a86;
+}
+[data-light="lit"] .lantern::before {
+  opacity: 1;
+}
+[data-light="lit"] .paper {
+  fill: var(--films);
+  stroke: #fff0c0;
+}
+[data-light="lit"] .ribs {
+  stroke: #a06a10;
+}
+[data-light="lit"] .wood {
+  fill: #7d2f1e;
+}
+[data-light="low"] .paper {
+  fill: #5c4a22;
+  stroke: #a98f45;
+}
+[data-light="low"] .ribs {
+  stroke: #a98f45;
+}
+[data-light="low"] .wood {
+  fill: #4b2436;
+}

@@ -1,0 +1,19 @@
+/* The docs framework and everything a guide shows. The search dialog brings this file along when
+   it opens on another page, so it compiles the classes of the whole site and stands alone. */
+@import "tailwindcss" source(none);
+@import "fumadocs-ui/css/shadcn.css";
+@import "fumadocs-ui/css/preset.css";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "./styles/theme.css";
+
+@source "../app";
+@source "../components";
+@source "../lib";
+@source "../../../docs/**/*.{md,mdx}";
+@source "../../../node_modules/fumadocs-ui/dist/**/*.js";
+
+/* Again, because the framework sets the same names to its own grays. */
+@import "./styles/tokens.css";
+@import "./styles/docs-chrome.css";
+@import "./styles/sources.css";

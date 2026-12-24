@@ -75,8 +75,8 @@ describe("0.3.0 public truth contract", () => {
     expect(readme.indexOf("### Install\n")).toBeGreaterThan(-1);
     expect(readme.indexOf("### Get a player\n")).toBeGreaterThan(readme.indexOf("### Install\n"));
 
-    // Getting started / QuickStartSteps must not present Bun global as the primary path.
-    expect(gettingStarted).toContain(NATIVE_INSTALL_SH);
+    // The first guide gets its install step from QuickStartSteps, which must not present Bun global as the primary path.
+    expect(gettingStarted).toContain("<QuickStartSteps />");
     expect(gettingStarted).toContain(VERSION_CHECK);
     expect(gettingStarted).toContain(MPV_VERSION_CHECK);
     expect(gettingStarted).not.toMatch(/Canonical path:.*bun install -g/i);
@@ -106,7 +106,7 @@ describe("0.3.0 public truth contract", () => {
     expect(joined).toMatch(
       /do not need Bun|no Bun|without Bun|Bun runtime embedded|embed(?:s|ded)? Bun/i,
     );
-    expect(gettingStarted).toMatch(/npm install -g[\s\S]{0,60}needs \*\*Node\*\*/i);
+    expect(installDoc).toMatch(/need Node[\s\S]{0,60}npm install -g/i);
     expect(cliReadme).toMatch(/Node launcher|does not need Bun|do not need Bun/i);
     expect(installDoc).toMatch(/bun install -g/i);
   });

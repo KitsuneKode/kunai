@@ -4,7 +4,6 @@
   "description": "Fumadocs-powered documentation site for Kunai user and developer docs.",
   "type": "module",
   "scripts": {
-    "recording": "bun run scripts/build-recording.ts",
     "sponsors": "bun run scripts/sync-sponsors.ts",
     "generate": "bun ../../scripts/packaging/render-installers.ts public --website && bun run scripts/sync-code-metadata.ts && bun run scripts/sync-repo-content.ts && fumadocs-mdx",
     "verify:codegen": "bun run scripts/check-codegen-freshness.ts",
@@ -15,12 +14,14 @@
     "typecheck:app": "bun tsc --noEmit",
     "typecheck": "bun run typecheck:app",
     "lint": "oxlint app components lib scripts test mdx-components.tsx next.config.mjs source.config.ts",
+    "history": "bun run scripts/full-history.ts",
+    "check:site": "bun run scripts/check-site.ts",
+    "indexnow": "bun run scripts/index-now.ts",
     "lighthouse:docs": "bun run scripts/lighthouse-docs.ts",
     "fmt": "oxfmt --write .",
     "fmt:check": "oxfmt --check .",
     "test": "bun run ../../scripts/run-package-tests.ts 20000 test",
-    "clean": "rm -rf .next dist .source",
-    "smoke:charts": "bun run scripts/smoke-charts.ts"
+    "clean": "rm -rf .next dist .source"
   },
   "dependencies": {
     "@base-ui/react": "catalog:web",
@@ -39,7 +40,6 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "react-markdown": "catalog:web",
-    "recharts": "3.11.3",
     "remark-gfm": "catalog:web",
     "sharp": "0.35.6",
     "tailwind-merge": "catalog:web",

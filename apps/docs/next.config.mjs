@@ -82,6 +82,8 @@ const config = {
         source: "/install.:ext(sh|ps1)",
         headers: [{ key: "Content-Type", value: "text/plain; charset=utf-8" }],
       },
+      // Pictures for link previews. The pages they belong to are what a search should find.
+      { source: "/og/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex" }] },
       {
         source: "/:path*",
         headers: [
@@ -91,6 +93,19 @@ const config = {
         ],
       },
     ];
+  },
+  // Every guide is also plain Markdown: at its own address with `.md` after it,
+  // and for any reader that asks for `text/markdown`.
+  async rewrites() {
+    const asksForMarkdown = [{ type: "header", key: "accept", value: "(.*)text/markdown(.*)" }];
+    return {
+      beforeFiles: [
+        { source: "/docs.md", destination: "/guide-text/docs" },
+        { source: "/docs/:path(.+)\\.md", destination: "/guide-text/docs/:path" },
+        { source: "/docs", has: asksForMarkdown, destination: "/guide-text/docs" },
+        { source: "/docs/:path*", has: asksForMarkdown, destination: "/guide-text/docs/:path*" },
+      ],
+    };
   },
   async redirects() {
     return [

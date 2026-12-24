@@ -11,7 +11,7 @@ export const contentType = "image/png";
  *
  * Same reasoning as `icon.tsx`: she is the identity and the blade is the
  * insignia. At 180 there is room for her to be drawn properly rather than
- * squeezed, so she gets the full tile with the gradient behind her.
+ * squeezed, so she gets the full tile, on ink.
  */
 export default function AppleIcon() {
   const mascot = generatedMascot.mascotDataUrl;
@@ -24,9 +24,7 @@ export default function AppleIcon() {
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        background: `linear-gradient(145deg, ${kunaiBrand.bg}, ${kunaiBrand.surfaceElevated})`,
-        borderRadius: 36,
-        border: `1px solid ${kunaiBrand.line}`,
+        background: kunaiBrand.ink,
       }}
     >
       {mascot.length > 0 ? (

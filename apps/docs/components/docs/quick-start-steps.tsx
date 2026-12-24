@@ -1,5 +1,5 @@
+import { CommandBlock } from "@/components/docs/command-block";
 import { NATIVE_INSTALL_PS1, NATIVE_INSTALL_SH } from "@/lib/install-commands";
-import { DynamicCodeBlock } from "fumadocs-ui/components/dynamic-codeblock";
 import { Step, Steps } from "fumadocs-ui/components/steps";
 import { Tab, Tabs } from "fumadocs-ui/components/tabs";
 import Link from "next/link";
@@ -12,55 +12,50 @@ const PLAYERS = [
   { system: "Windows", command: "winget install --id mpv-player.mpv-CI.MSVC -e" },
 ] as const;
 
+/** The three steps between a new computer and the search box. */
 export function QuickStartSteps() {
   return (
     <Steps>
       <Step>
-        <h3 className="text-fd-foreground m-0 text-lg font-medium">Install Kunai</h3>
-        <p className="text-fd-muted-foreground mt-2 text-sm leading-relaxed">
-          Run the command for your system. You don&apos;t need Node or Bun.
+        <h3>Install Kunai</h3>
+        <p>
+          Copy the command for your system and run it in Terminal or PowerShell. If you already
+          installed Kunai, skip this step.
         </p>
-        <Tabs items={["Linux, macOS", "Windows"]} className="mt-3">
-          <Tab value="Linux, macOS">
-            <DynamicCodeBlock lang="bash" code={NATIVE_INSTALL_SH} />
+        <Tabs items={["Linux and macOS", "Windows"]}>
+          <Tab value="Linux and macOS">
+            <CommandBlock command={NATIVE_INSTALL_SH} />
           </Tab>
           <Tab value="Windows">
-            <DynamicCodeBlock lang="powershell" code={NATIVE_INSTALL_PS1} />
+            <CommandBlock command={NATIVE_INSTALL_PS1} />
           </Tab>
         </Tabs>
-        <p className="text-fd-muted-foreground mt-2 text-sm leading-relaxed">
-          Homebrew, Scoop, Arch, npm and manual downloads are in{" "}
-          <Link href="/docs/users/install-and-update">Install and update</Link>.
+        <p>
+          <Link href="/docs/users/install-and-update">Other ways to install</Link>
         </p>
       </Step>
       <Step>
-        <h3 className="text-fd-foreground m-0 text-lg font-medium">Install a player</h3>
-        <p className="text-fd-muted-foreground mt-2 text-sm leading-relaxed">
-          Kunai plays video in <code>mpv</code>, or in VLC if you have that instead. Skip this if
-          you already have one.
+        <h3>Check your player</h3>
+        <p>
+          If you already have mpv or VLC, you’re ready to try a film. Otherwise, install mpv.
+          YouTube also needs yt-dlp.
         </p>
-        <Tabs items={PLAYERS.map((player) => player.system)} className="mt-3">
+        <Tabs items={PLAYERS.map((player) => player.system)}>
           {PLAYERS.map((player) => (
             <Tab key={player.system} value={player.system}>
-              <DynamicCodeBlock lang="bash" code={player.command} />
+              <CommandBlock command={player.command} />
             </Tab>
           ))}
         </Tabs>
-        <p className="text-fd-muted-foreground mt-2 text-sm leading-relaxed">
-          Kunai can&apos;t find it? See <Link href="/docs/users/mpv-setup">Install mpv</Link>.
+        <p>
+          <Link href="/docs/users/mpv-setup">Help with mpv</Link>
         </p>
       </Step>
       <Step>
-        <h3 className="text-fd-foreground m-0 text-lg font-medium">Search and pick a title</h3>
-        <p className="text-fd-muted-foreground mt-2 text-sm leading-relaxed">
-          Type <code>kunai</code>, then a title. Pick a result, choose an episode if it has any, and
-          the video opens.
-        </p>
-      </Step>
-      <Step>
-        <h3 className="text-fd-foreground m-0 text-lg font-medium">If a video stops</h3>
-        <p className="text-fd-muted-foreground mt-2 text-sm leading-relaxed">
-          Press <code>r</code> to try again, or <code>Shift+F</code> for the next source.
+        <h3>Open Kunai</h3>
+        <p>
+          In a new terminal, type <code>kunai</code> and press Enter. At the search box, type a
+          title and press Enter again.
         </p>
       </Step>
     </Steps>

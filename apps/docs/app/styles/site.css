@@ -1,0 +1,485 @@
+/* What every page outside the docs is made of: the bar, buttons, the install box, the footer. */
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* One focus ring everywhere: solid, and never the color it sits on. */
+:where(a, button, input, summary, [tabindex]):focus-visible {
+  outline: 3px solid var(--focus, var(--color-fd-ring));
+  outline-offset: 3px;
+}
+
+/* ── Buttons ── */
+.button {
+  display: inline-flex;
+  min-height: 3rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem 1.4rem;
+  border-radius: var(--kunai-radius-inner);
+  font-weight: var(--kunai-weight-semibold);
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    transform var(--dur-press) var(--ease-out),
+    background-color var(--dur-press) ease;
+}
+.button:active {
+  transform: scale(0.97);
+}
+.button > span {
+  animation: swap 220ms var(--ease-out);
+}
+@keyframes swap {
+  from {
+    opacity: 0;
+    transform: translateY(0.35em);
+  }
+}
+/* The one thing to press. It needs ink behind it. */
+.button--main {
+  background: var(--rose);
+  color: var(--ink);
+}
+.button--ink {
+  background: var(--ink);
+  color: #fffdfa;
+}
+.button--line {
+  border: 2px solid currentcolor;
+}
+@media (hover: hover) {
+  .button--main:hover {
+    background: #ffb3ca;
+  }
+  .button--ink:hover {
+    background: #3a2433;
+  }
+  .button--line:hover {
+    background: color-mix(in oklab, currentcolor 12%, transparent);
+  }
+}
+
+/* ── Install ── */
+.install {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  color: var(--ink);
+}
+.install__systems {
+  display: flex;
+  gap: 0.25rem;
+}
+.install__systems button {
+  min-height: 2.75rem;
+  padding-inline: 1rem;
+  border-radius: var(--kunai-radius-inner) var(--kunai-radius-inner) 0 0;
+  font-size: 0.9375rem;
+  font-weight: var(--kunai-weight-medium);
+  cursor: pointer;
+}
+.install__systems [aria-pressed="true"] {
+  background: var(--ink);
+  color: #fffdfa;
+}
+.install__row {
+  --focus: #fffdfa;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.6rem 0.6rem 0.6rem 1.25rem;
+  border-radius: 0 var(--kunai-radius-outer) var(--kunai-radius-outer) var(--kunai-radius-outer);
+  background: var(--ink);
+  color: #fffdfa;
+}
+.install__row code {
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  padding-block: 0.6rem;
+  font-size: clamp(0.8125rem, 1.05vw, 1rem);
+  white-space: nowrap;
+  scrollbar-width: none;
+}
+.install__row code[data-other] {
+  display: none;
+}
+.install__next {
+  min-height: 3.2em;
+  margin-top: 0.75rem;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+.install__next code {
+  padding: 0.1em 0.4em;
+  border-radius: 0.25rem;
+  background: var(--ink);
+  color: #fffdfa;
+  font-size: 0.9em;
+}
+.install a {
+  text-underline-offset: 0.2em;
+  text-decoration: underline;
+}
+
+/* ── Bar ── */
+.bar {
+  --bar-text: var(--color-fd-foreground);
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  height: var(--bar);
+  color: var(--bar-text);
+}
+/* On the home page the bar starts out as part of the painted field. */
+.bar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-bottom: 1px solid var(--kunai-line);
+  background: var(--kunai-bg);
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+html[data-nav-compact="true"] .bar::before {
+  opacity: 1;
+}
+html:not([data-nav-compact]):has(.hero) .bar {
+  --bar-text: var(--ink);
+  --focus: var(--ink);
+}
+.bar__in {
+  position: relative;
+  display: flex;
+  width: var(--page);
+  height: 100%;
+  align-items: center;
+  gap: 0.25rem;
+  margin-inline: auto;
+}
+.bar ul {
+  display: flex;
+}
+.bar__home {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  margin-right: auto;
+}
+.bar a:not(.bar__home, .bar__install, .skip),
+.site-search {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  padding-inline: 0.85rem;
+  border-radius: var(--kunai-radius-inner);
+  font-size: 1rem;
+  font-weight: var(--kunai-weight-medium);
+  white-space: nowrap;
+}
+.bar a[aria-current="page"] {
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 0.4em;
+}
+.site-search {
+  gap: 0.5rem;
+  cursor: pointer;
+}
+.bar__install {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  margin-left: 0.5rem;
+  padding-inline: 1.25rem;
+  border-radius: var(--kunai-radius-inner);
+  background: var(--bar-text);
+  color: light-dark(#fffdfa, var(--ink));
+  font-weight: var(--kunai-weight-semibold);
+}
+html:not([data-nav-compact]):has(.hero) .bar__install {
+  color: #fffdfa;
+}
+.bar__menu {
+  display: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  margin-right: -0.7rem;
+  cursor: pointer;
+}
+.bar__menu::before {
+  content: "";
+  width: 1.4rem;
+  height: 0.65rem;
+  border-block: 3px solid;
+}
+.bar .menu {
+  position: fixed;
+  inset: 0 0 auto;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: calc(env(safe-area-inset-top, 0px) + 1.25rem) var(--gutter) 2rem;
+  border: 0;
+  background: var(--world);
+  color: var(--ink);
+}
+.menu::backdrop {
+  background: rgb(23 13 20 / 0.6);
+}
+.bar .menu ul {
+  display: grid;
+}
+.bar .menu a {
+  min-height: 3.5rem;
+  padding: 0;
+  font:
+    900 2.75rem / 1 var(--font-display),
+    sans-serif;
+}
+.menu__close {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 0.85rem);
+  right: calc(var(--gutter) - 0.7rem);
+  width: 2.75rem;
+  height: 2.75rem;
+  cursor: pointer;
+}
+.menu__close::before,
+.menu__close::after,
+.player > p button::before,
+.player > p button::after {
+  content: "";
+  position: absolute;
+  inset: calc(50% - 1.5px) 22%;
+  background: currentcolor;
+  height: 3px;
+  rotate: 45deg;
+}
+.menu__close::after,
+.player > p button::after {
+  rotate: -45deg;
+}
+.skip {
+  position: absolute;
+  z-index: 1;
+  top: 0.75rem;
+  left: 0;
+  padding: 0.7rem 1rem;
+  border-radius: var(--kunai-radius-inner);
+  background: var(--ink);
+  color: #fffdfa;
+  translate: 0 -200%;
+}
+.skip:focus {
+  translate: 0 0;
+}
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font:
+    900 1.75rem / 1 var(--font-display),
+    sans-serif;
+}
+@media (hover: hover) {
+  .bar__in > nav:first-of-type a:hover,
+  .site-search:hover {
+    background: color-mix(in oklab, currentcolor 10%, transparent);
+  }
+}
+@media (max-width: 900px) {
+  :root {
+    --bar: 4rem;
+  }
+  .bar__in > nav:first-of-type,
+  .site-search span,
+  .site-search kbd {
+    display: none;
+  }
+  .bar__menu {
+    display: grid;
+  }
+}
+
+/* ── Footer: the four colors, then the ways out ── */
+.foot {
+  --focus: #fffdfa;
+  position: relative;
+  margin-top: auto;
+  background: var(--ink);
+  color: #fbf4ee;
+  color-scheme: dark;
+}
+.foot__strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  height: 0.75rem;
+}
+.foot__strip i:nth-child(1) {
+  background: var(--films);
+}
+.foot__strip i:nth-child(2) {
+  background: var(--series);
+}
+.foot__strip i:nth-child(3) {
+  background: var(--anime);
+}
+.foot__strip i:nth-child(4) {
+  background: var(--youtube);
+}
+.foot__in {
+  display: grid;
+  width: var(--page);
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 3rem clamp(3rem, 8vw, 9rem);
+  margin-inline: auto;
+  padding-block: clamp(3rem, 6vw, 5rem) 2rem;
+}
+.foot__name {
+  font:
+    900 clamp(5rem, 13vw, 13rem) / 0.76 var(--font-display),
+    sans-serif;
+  letter-spacing: -0.02em;
+}
+.foot__ways {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: 2rem;
+}
+.foot__ways h2 {
+  margin-bottom: 0.5rem;
+  font:
+    700 1rem / 1.4 var(--font-sans),
+    sans-serif;
+}
+.foot__ways a {
+  display: inline-flex;
+  min-height: 2.25rem;
+  align-items: center;
+  color: #c6b5be;
+}
+@media (pointer: coarse) {
+  .foot__ways a {
+    min-height: 2.75rem;
+  }
+}
+.foot__last {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+  color: #c6b5be;
+  font-size: 0.9375rem;
+}
+.foot__last p {
+  margin-right: auto;
+}
+.foot__last button {
+  min-height: 2.75rem;
+  cursor: pointer;
+}
+.look {
+  display: flex;
+  border: 1px solid #8f7a86;
+  border-radius: var(--kunai-radius-inner);
+}
+.look button {
+  padding-inline: 0.9rem;
+}
+.look [aria-pressed="true"] {
+  background: #fbf4ee;
+  color: var(--ink);
+}
+@media (max-width: 1000px) {
+  .foot__in {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .foot__name {
+    font-size: 36vw;
+  }
+}
+@media (hover: hover) {
+  .foot a:hover,
+  .foot__last > button:hover {
+    color: #fffdfa;
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
+}
+
+/* ── Shortcuts ── */
+.keys {
+  width: min(34rem, 100% - 2rem);
+  max-height: 85dvh;
+  margin: auto;
+  padding: 1.75rem;
+  border: 0;
+  border-radius: var(--kunai-radius-outer);
+  background: var(--world);
+  color: var(--ink);
+  --focus: var(--ink);
+}
+.keys::backdrop {
+  background: rgb(23 13 20 / 0.72);
+}
+.keys h2 {
+  font-size: 2.75rem;
+}
+.keys dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.6rem 1.25rem;
+  align-items: center;
+  margin-block: 1.25rem;
+}
+.keys kbd {
+  display: inline-grid;
+  min-width: 2.25rem;
+  height: 2.25rem;
+  place-items: center;
+  padding-inline: 0.5rem;
+  border-radius: 0.3rem;
+  background: var(--ink);
+  color: #fffdfa;
+  font-size: 0.9375rem;
+}
+.keys label {
+  display: flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+.keys input {
+  width: 1.35rem;
+  height: 1.35rem;
+  accent-color: var(--ink);
+}
+.toast {
+  position: fixed;
+  z-index: 60;
+  bottom: 1.5rem;
+  left: 50%;
+  padding: 0.8rem 1.2rem;
+  border-radius: var(--kunai-radius-inner);
+  background: var(--ink);
+  color: #fffdfa;
+  outline: 1px solid #55424e;
+  font-weight: var(--kunai-weight-medium);
+  translate: -50% 0;
+}
+.toast:empty {
+  display: none;
+}

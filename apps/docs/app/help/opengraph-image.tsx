@@ -1,4 +1,4 @@
-import art from "@/lib/brand/social-art/docs.json";
+import art from "@/lib/brand/social-art/help.json";
 import { SOCIAL_SIZE, SOCIAL_TYPE, socialCard } from "@/lib/brand/social-card";
 
 export const alt = "Kunai help: what to press when a title will not play.";
@@ -9,6 +9,6 @@ export default function OpenGraphImage() {
   return socialCard({
     art,
     headline: ["What went", "wrong?"],
-    line: "Kunai help: what to press when a title will not play.",
+    line: "What to press when a title will not play.",
   });
 }

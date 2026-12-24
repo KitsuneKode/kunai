@@ -39,10 +39,6 @@ describe("FUNDING.yml", () => {
 });
 
 describe("SponsorWall", () => {
-  test("an empty list says so", () => {
-    expect(renderToStaticMarkup(<SponsorWall sponsors={[]} />)).toContain("No sponsors yet");
-  });
-
   test("a populated list names each sponsor and links only those with a url", () => {
     const html = renderToStaticMarkup(
       <SponsorWall
@@ -52,7 +48,6 @@ describe("SponsorWall", () => {
         ]}
       />,
     );
-    expect(html).not.toContain("No sponsors yet");
     expect(html).toContain("Acme Anime Club");
     expect(html).toContain('href="https://example.test/"');
     expect(html).toContain("A friend");
@@ -64,7 +59,6 @@ describe("SponsorWall", () => {
     // Guards the declaration -> reader seam: adding a sponsor to the list must
     // be enough for them to appear, with no second place to edit.
     const html = renderToStaticMarkup(<SponsorWall sponsors={sponsorsFor("support")} />);
-    if (sponsors.length === 0) expect(html).toContain("No sponsors yet");
     for (const sponsor of sponsors) expect(html).toContain(sponsor.name);
   });
 });
@@ -84,10 +78,10 @@ describe("where a sponsor is shown", () => {
     expect(names("support")).toEqual(["Moon & Co", "Boat Works", "A friend"]);
   });
 
-  test("the home page keeps a place for the next one", () => {
+  test("the home page shows the logo, marks the link as paid and says how to join", () => {
     const html = renderToStaticMarkup(<SponsorStrip sponsors={sponsorsFor("home", list)} />);
     expect(html).toContain("Moon &amp; Co");
-    expect(html).toContain("Your logo here");
+    expect(html).toContain(`href="${SUPPORT_PATH}"`);
     expect(html).toContain('rel="sponsored');
   });
 
@@ -120,11 +114,11 @@ describe("support entry points", () => {
     expect(renderToStaticMarkup(<SiteFooter />)).toContain(`href="${SUPPORT_PATH}"`);
   });
 
-  test("the support page asks at the top and beside what it gives, and says the link leaves", () => {
+  test("the support page asks once, says the link leaves and shows every placement", () => {
     const html = supportMarkup();
-    expect(html.split(SPONSOR_URL)).toHaveLength(3);
+    expect(html.split(SPONSOR_URL)).toHaveLength(2);
     expect(html).toMatch(/Sponsor on GitHub.*opens in a new tab/);
-    for (const tier of tiers) for (const gift of tier.gives) expect(html).toContain(gift);
+    for (const tier of tiers) expect(html).toContain(tier.gives.replaceAll("'", "&#x27;"));
   });
 
   test("it promises that nothing is held back from people who do not pay", () => {

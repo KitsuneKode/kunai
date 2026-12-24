@@ -13,26 +13,6 @@ import { resolveAnalyticsMetricsUrl } from "./analytics-metrics";
 /** The residual bucket. Never a real version, OS, or arch value. */
 export const RESIDUAL_LABEL = "other";
 
-/**
- * How many named version bands the adoption chart draws before folding the rest
- * into the residual.
- *
- * This is a *color* limit, not an editorial one: the ordinal ramp is validated
- * at five steps and fails the adjacent-lightness check at six, so a sixth band
- * would be indistinguishable from its neighbour. See `app/styles/charts.css`.
- */
-export const MAX_VERSION_BANDS = 5;
-
-/**
- * The dimensions a rollup day is broken down by.
- *
- * All three are published per day and suppressed across the whole window
- * before they are ever fetched; the docs parser used to keep only `byVersion`
- * and drop the other two on the floor.
- */
-export const SHARE_DIMENSIONS = ["byVersion", "byOs", "byArch"] as const;
-export type ShareDimension = (typeof SHARE_DIMENSIONS)[number];
-
 export type SeriesPoint = {
   readonly day: string;
   readonly activeInstalls: number;
@@ -146,72 +126,6 @@ export function parseDocsAnalyticsSeries(raw: unknown): DocsAnalyticsSeries | nu
     parsed.push(next);
   }
   return { from, to, updatedAt, points: parsed };
-}
-
-/**
- * The bands worth drawing for one dimension.
- *
- * Versions are *ordered*, so version bands sort by version rather than by
- * size — the reader's question is "is the newest one taking over", and sorting
- * by magnitude destroys exactly that reading. OS and architecture are nominal:
- * they have no natural order, so they sort by size, largest band first. The
- * residual always sits first so the named bands stack above it.
- */
-export function shareBands(
-  series: DocsAnalyticsSeries,
-  dimension: ShareDimension = "byVersion",
-  limit: number = MAX_VERSION_BANDS,
-): readonly string[] {
-  const totals = new Map<string, number>();
-  for (const point of series.points) {
-    for (const [bucket, count] of Object.entries(point[dimension])) {
-      if (bucket === RESIDUAL_LABEL) continue;
-      totals.set(bucket, (totals.get(bucket) ?? 0) + count);
-    }
-  }
-  // Biggest-by-total decides WHICH bands survive the colour limit.
-  const kept = [...totals.entries()]
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .slice(0, limit)
-    .map(([bucket]) => bucket);
-  // Versions then re-sort into release order, because the reader's question is
-  // "is the newest taking over". Platform and architecture have no such order,
-  // so they keep the descending-total order they were selected in — which is
-  // what the chart copy promises ("largest band first"). Re-sorting them
-  // alphabetically would contradict it.
-  return dimension === "byVersion" ? [...kept].sort(compareVersions) : kept;
-}
-
-/** Numeric-aware version compare, so `0.10.0` sorts after `0.9.0`. */
-export function compareVersions(left: string, right: string): number {
-  const a = left.split(/[.-]/);
-  const b = right.split(/[.-]/);
-  for (let i = 0; i < Math.max(a.length, b.length); i++) {
-    const x = a[i] ?? "";
-    const y = b[i] ?? "";
-    const nx = Number.parseInt(x, 10);
-    const ny = Number.parseInt(y, 10);
-    if (Number.isFinite(nx) && Number.isFinite(ny) && nx !== ny) return nx - ny;
-    if (!Number.isFinite(nx) || !Number.isFinite(ny)) {
-      const cmp = x.localeCompare(y);
-      if (cmp !== 0) return cmp;
-    }
-  }
-  return 0;
-}
-
-/**
- * True when suppression has folded everything into the residual.
- *
- * With a small population this is the normal state, not a failure — the floor
- * is doing its job. The page says so rather than drawing an all-grey band and
- * letting the reader think the chart is broken.
- */
-export function isFullySuppressed(
-  series: DocsAnalyticsSeries,
-  dimension: ShareDimension = "byVersion",
-): boolean {
-  return shareBands(series, dimension).length === 0;
 }
 
 export function resolveAnalyticsSeriesUrl(): string {

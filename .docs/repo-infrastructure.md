@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: 2026-12-23T17:50:18Z
+lastReviewed: "2026-12-24T07:29:23Z"
 ---
 
 # Kunai — Repo Infrastructure
@@ -65,10 +65,9 @@ reason (deliberate re-run triggers such as revision ticks and retry tokens);
 lint is 0 errors and 0 warnings. Research workspaces and unpublished Kunai
 platform packages are not registry-updated.
 
-`next build` for `apps/docs` fails locally under Bun's isolated linker
-(Turbopack cannot resolve `victory-vendor/d3-*` or Redux's `combineReducers`
-through recharts); it fails the same way on main, CI's docs job does not run
-`next build`, and Vercel's build (its own install) is the production check.
+`bun run --cwd apps/docs build` works locally under Bun's isolated linker, checked
+on December 24, 2026, and CI's `Docs build` job runs `build:app`. Vercel's build (its own
+install) is still the production check.
 
 Changesets 3 requires the matching v2 action (pinned by commit), renamed
 `version-script`/`pr-title`/`commit-message` inputs, and explicit
@@ -567,7 +566,9 @@ that its canonical top-level directory matches the requested checkout. Worktrees
 and symlinked checkout paths remain supported. A shallow clone or a source
 archive, including one inside an unrelated repository, supplies no guide dates,
 rather than attributing every guide to the clone boundary or ancestor history. Use a
-full checkout (or Vercel's `VERCEL_DEEP_CLONE=true`) to publish per-file dates.
+full checkout to publish per-file dates. Vercel clones ten commits deep, so its build
+runs `bun run history` first (`apps/docs/scripts/full-history.ts`), which fetches the
+commits without file contents. If that fails the build goes on, without guide dates.
 The sitemap lists canonical content URLs and published release dates; the home
 page does not borrow the date of an unrelated guide. XML without a stylesheet
 is expected crawler output, not a broken page.
@@ -576,7 +577,8 @@ is expected crawler output, not a broken page.
 provenance, including home, support and privacy. It supplements readable HTML
 and JSON-LD; no separate AI ranking mechanism or guaranteed search placement is
 claimed. After deployment, sitemap submission and index coverage still require
-the site's Search Console owner; local builds cannot establish indexing.
+the site's Search Console owner ([search-console.md](./search-console.md)); local
+builds cannot establish indexing.
 
 ### October 22 watching candidate bundle measurement
 
