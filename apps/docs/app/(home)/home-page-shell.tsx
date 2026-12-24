@@ -7,12 +7,12 @@ import { SourceLine } from "@/components/home/source-line";
 import { Scene } from "@/components/layout/scene";
 import { SponsorStrip } from "@/components/support/sponsor-strip";
 import { demoSources } from "@/lib/demo/sources";
-import { homeKinds, homeQuestions, homeTrust } from "@/lib/home-content";
+import { homeKeys, homeKinds, homeQuestions, homeTrust } from "@/lib/home-content";
 import Link from "next/link";
 
 /**
  * Section order is the argument: use it and take it, what it plays, what it
- * does when a site fails, two things worth having, why it is safe. Doubts are
+ * does when a site fails, three things worth having, why it is safe. Doubts are
  * answered last, right above the second chance to copy the command.
  */
 export default function HomePageShell() {
@@ -95,6 +95,32 @@ export default function HomePageShell() {
             <ShareMoment />
             <p className="note">Sintel by Blender Foundation, CC BY.</p>
           </div>
+        </div>
+      </section>
+
+      <section className="band remote" aria-labelledby="remote">
+        <div className="band__in">
+          <h2 id="remote" className="big big--2">
+            Your terminal is the remote
+          </h2>
+          <p className="lead">
+            The video plays in its own window. Control it from Kunai with a key or a click.
+          </p>
+          <ul>
+            {homeKeys.map(({ keys, does }) => (
+              <li key={does}>
+                <span>
+                  {keys.map((key) => (
+                    <kbd key={key}>{key}</kbd>
+                  ))}
+                </span>
+                {does}
+              </li>
+            ))}
+          </ul>
+          <Link className="link" href="/docs/users/commands-and-shortcuts" prefetch={false}>
+            See every key
+          </Link>
         </div>
       </section>
 

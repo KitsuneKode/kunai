@@ -14,6 +14,7 @@ Type `/` in Kunai to see every command for the screen you are on. Press `?` for 
 | Play the title you highlighted   | `Enter`        |
 | See its details                  | `→` or `Space` |
 | Save it for later                | `Ctrl+S`       |
+| Add it to Up Next                | `Ctrl+N`       |
 | Get a fresh stream               | `r`            |
 | Try the next source              | `Shift+F`      |
 | Choose a source                  | `o`            |
@@ -21,8 +22,27 @@ Type `/` in Kunai to see every command for the screen you are on. Press `?` for 
 | Next or previous episode         | `n` or `p`     |
 | Skip the intro, recap or credits | `b`            |
 | Go back                          | `Esc`          |
+| Go home from any screen          | `Ctrl+G`       |
 
 The keys for sources, quality and episodes work while a video plays, in the terminal and in mpv.
+
+## Control the player from the terminal
+
+While a video plays in mpv or VLC, Kunai is its remote:
+
+| To                              | Press                  |
+| ------------------------------- | ---------------------- |
+| Pause or resume                 | `Space`                |
+| Jump 10 seconds                 | `←` or `→`             |
+| Jump one minute                 | `Shift+←` or `Shift+→` |
+| Turn the sound up or down       | `↑` or `↓`             |
+| Play slower, faster or normally | `[`, `]` or `=`        |
+| Open Up Next                    | `w`                    |
+| Set a sleep timer               | `z`                    |
+
+You can also click the timeline to go to that moment.
+
+When the sleep timer runs out, the sound fades and the video stops. Kunai keeps your place. To keep watching, turn the sound up while it fades.
 
 ## Every key
 
@@ -89,8 +109,9 @@ The tray size follows **Settings → General → Discover tray size**.
 
 ## Playback speed
 
-Playback speed is available in the **mpv player window** using its native
-bindings: `[` / `]` decrease/increase speed by 10%, `{` / `}` halve/double it,
+Press `[` or `]` in the terminal to change the speed, and `=` for normal speed.
+
+The **mpv window** has its own keys for this: `[` / `]` decrease/increase speed by 10%, `{` / `}` halve/double it,
 and `Backspace` resets it to normal. Focus the player window for these keys;
 custom mpv input bindings can override them. See the
 [mpv controls reference](https://mpv.io/manual/master/#interactive-control).

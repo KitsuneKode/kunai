@@ -18,7 +18,7 @@ export const homeKinds = [
   {
     kind: "series",
     title: "Series",
-    line: "Resume an episode, or start the next one from Home.",
+    line: "Every episode on one page, colored by its rating.",
   },
   {
     kind: "anime",
@@ -35,6 +35,16 @@ export const homeKinds = [
   readonly title: string;
   readonly line: string;
 }[];
+
+/** The keys that make the terminal a remote for the video in the other window. */
+export const homeKeys = [
+  { keys: ["Space"], does: "Pause or resume" },
+  { keys: ["←", "→"], does: "Jump 10 seconds" },
+  { keys: ["n"], does: "Play the next episode" },
+  { keys: ["w"], does: "See what’s up next" },
+  { keys: ["z"], does: "Fall asleep: the sound fades, then the video stops" },
+  { keys: ["Ctrl", "G"], does: "Go home from any screen" },
+] as const;
 
 type Proof = { readonly label: string; readonly href: string };
 

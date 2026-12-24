@@ -32,7 +32,7 @@ export type Demo = {
   readonly volume: number;
   /** Milliseconds into the search for a stream. */
   readonly waited: number;
-  /** Sources the visitor has turned down with `o`. */
+  /** Sources the visitor has turned down with Shift+F. */
   readonly passed: number;
 };
 
@@ -191,7 +191,7 @@ function press(demo: Demo, key: string): Demo {
     case "ArrowUp":
     case "ArrowDown":
       return { ...demo, volume: clamp(demo.volume - (tall ?? 0) * 5, 0, 100) };
-    case "o":
+    case "F":
       return title.kind === "youtube" ? demo : find(demo, title, demo.episode, demo.passed + 1);
     case "n":
       return title.seasons ? next(demo) : demo;

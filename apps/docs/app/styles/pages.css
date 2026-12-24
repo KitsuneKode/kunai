@@ -54,6 +54,9 @@ html:not([data-nav-compact]):has(.head) .bar__install {
     clip-path: polygon(0 var(--cut), 100% 0, 100% 100%, 0 100%);
   }
 }
+.head .note {
+  margin-top: 1rem;
+}
 .head .actions {
   margin-top: 1.75rem;
 }

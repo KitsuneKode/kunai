@@ -170,8 +170,13 @@ function Results({ demo, send }: Part) {
   );
 }
 
+/** How strong a cell's color is, from the steps the app uses. */
+const heat = (rating: number) => 1 + [7, 8, 8.8].filter((step) => rating >= step).length;
+
+/** Every episode as the app draws it: filled by its rating, or a bare number once it was watched. */
 function EpisodeMap({ demo, send }: Part) {
   const title = current(demo);
+  const watched = title.stopped?.episode ?? 0;
   const all = episodes(title);
   if (all.length === 0) return null;
   return (
@@ -184,16 +189,14 @@ function EpisodeMap({ demo, send }: Part) {
               <button
                 key={`${episode.season}-${episode.number}`}
                 type="button"
-                aria-label={`Season ${episode.season}, episode ${episode.number}, rated ${episode.rating}`}
+                aria-label={`Season ${episode.season}, episode ${episode.number}, rated ${episode.rating}${at < watched ? ", watched" : ""}`}
                 aria-pressed={at === demo.episode}
-                data-rated={
-                  episode.rating >= 8.5 ? "best" : episode.rating >= 7.5 ? "good" : undefined
-                }
+                data-heat={at < watched ? undefined : heat(episode.rating)}
                 onClick={() =>
                   send(at === demo.episode ? { type: "play" } : { type: "episode", at })
                 }
               >
-                {episode.rating.toFixed(1)}
+                {episode.number}
               </button>
             ) : null,
           )}
@@ -387,7 +390,7 @@ function hints(demo: Demo): readonly Hint[] {
         ["ArrowRight", "→", "10 s"],
         ["ArrowDown", "↓", "quieter"],
         ["ArrowUp", "↑", "louder"],
-        ...(kind === "youtube" ? [] : [["o", "o", "other source"] as const]),
+        ...(kind === "youtube" ? [] : [["F", "Shift+F", "other source"] as const]),
         ...(current(demo).seasons ? [["n", "n", "next"] as const] : []),
         ["q", "q", "stop"],
       ];

@@ -25,7 +25,7 @@ export type HelpSymptom = {
 export const helpSymptoms: readonly HelpSymptom[] = [
   {
     id: "wont-play",
-    title: "A title won't play, or it stopped",
+    title: "A title won’t play, or it stopped",
     fixes: [
       { press: "r", does: "Gets a fresh stream from the same source and picks up where you were." },
       { press: "Shift+F", does: "Tries the next source while it loads or plays." },
@@ -96,7 +96,7 @@ export const helpSymptoms: readonly HelpSymptom[] = [
   },
   {
     id: "install",
-    title: "It won't install, update or start",
+    title: "It won’t install, update or start",
     fixes: [
       {
         press: "kunai doctor",

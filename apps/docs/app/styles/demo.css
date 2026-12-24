@@ -225,16 +225,23 @@
 .term__map button {
   width: 3.1em;
   height: 1.9em;
-  background: color-mix(in oklab, var(--world) 22%, #1b1b19);
+  color: #a8a398;
   font-size: 0.9375em;
 }
-.term__map button[data-rated] {
-  background: color-mix(in oklab, var(--world) 74%, #1b1b19);
+.term__map [data-heat] {
+  background: color-mix(in oklab, var(--world) 24%, #1b1b19);
+  color: #f5f3ee;
+}
+.term__map [data-heat="2"] {
+  background: color-mix(in oklab, var(--world) 40%, #1b1b19);
+}
+.term__map [data-heat="3"] {
+  background: color-mix(in oklab, var(--world) 76%, #1b1b19);
   color: #0b0b0a;
 }
-.term__map button[data-rated="best"] {
+.term__map [data-heat="4"] {
   background: var(--world);
-  font-weight: var(--kunai-weight-semibold);
+  color: #0b0b0a;
 }
 .term__map [aria-pressed="true"] {
   outline: 0.2em solid #f5f3ee;

@@ -69,6 +69,10 @@ a:focus-visible .wordmark .kunai-fox {
   pointer-events: none;
 }
 
+.kanna[data-away] {
+  visibility: hidden;
+}
+
 .kanna__body {
   position: absolute;
   will-change: transform;
@@ -174,7 +178,8 @@ a:focus-visible .wordmark .kunai-fox {
 
 .kanna__bed {
   position: absolute;
-  left: calc(var(--kanna-size) * 0.4);
+  /* Reaches left from her, never past the right edge, which would widen the page on a phone. */
+  right: calc(var(--kanna-size) * 0.4);
   top: calc(var(--kanna-size) * -0.86);
   padding: 0.1rem 0.45rem;
   border: 1px solid var(--kunai-line);

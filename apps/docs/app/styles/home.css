@@ -186,6 +186,7 @@
 /* ── Sources ── */
 .sources {
   --focus: #fffdfa;
+  overflow: clip;
   margin-top: calc(var(--cut) * -1);
   padding-block: calc(var(--beat) + var(--cut));
   background: var(--ink);
@@ -281,6 +282,8 @@
   padding-bottom: 1.1rem;
 }
 .moment__link a {
+  /* Holds the hidden label, which would otherwise widen the whole page on a phone. */
+  position: relative;
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -294,6 +297,50 @@
 .share .note {
   margin-top: 0.75rem;
   color: var(--color-fd-muted-foreground);
+}
+
+/* ── Keys ── */
+.remote {
+  --focus: var(--ink);
+  z-index: -1;
+  margin-bottom: calc(var(--cut) * -1);
+  padding-block: calc(var(--beat) + var(--cut));
+  background: var(--anime);
+  color: var(--ink);
+  clip-path: polygon(0 var(--cut), 100% 0, 100% 100%, 0 100%);
+}
+.remote ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 2.75rem clamp(2rem, 4vw, 4rem);
+  margin-block: clamp(2.5rem, 5vw, 4.5rem) 2.5rem;
+}
+.remote li {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 0.9rem;
+  max-width: 26ch;
+  font-size: 1.25rem;
+  font-weight: var(--kunai-weight-medium);
+  line-height: 1.35;
+}
+.remote li span {
+  display: flex;
+  gap: 0.4rem;
+}
+.remote kbd {
+  display: grid;
+  min-width: 4.5rem;
+  height: 4.5rem;
+  place-items: center;
+  padding-inline: 1.1rem;
+  border-radius: var(--kunai-radius-outer);
+  background: var(--ink);
+  color: var(--anime);
+  font-family: var(--font-mono), monospace;
+  font-size: 1.75rem;
+  font-weight: var(--kunai-weight-semibold);
 }
 
 /* ── A painting with words on its dark side ── */
@@ -330,6 +377,7 @@
 }
 .view .command {
   margin-top: 1.5rem;
+  background: #33232e;
 }
 .command {
   display: inline-block;
@@ -531,13 +579,19 @@
     align-items: start;
     padding-top: calc(var(--cut) + 4rem);
   }
+  /* The words stand above the painting here, not on it. */
+  .view picture {
+    inset: 17rem 0 0;
+    mask-image: linear-gradient(transparent, #000 11rem);
+  }
   .view picture::after {
-    background: linear-gradient(
-      180deg,
-      rgb(12 6 12 / 0.8),
-      rgb(12 6 12 / 0.3) 55%,
-      transparent 80%
-    );
+    display: none;
+  }
+  .end {
+    min-height: 60rem;
+  }
+  .end picture {
+    top: 24rem;
   }
 }
 
@@ -550,7 +604,7 @@
   }
   .kinds article,
   .kinds article:nth-child(n) {
-    min-height: 29rem;
+    min-height: 31rem;
     margin: 0;
     padding: 2.75rem var(--gutter) 2rem;
   }
@@ -562,7 +616,22 @@
     clip-path: polygon(0 var(--cut), 100% 0, 100% 100%, 0 100%);
   }
   .kinds__field img {
-    height: 64%;
+    height: 60%;
+  }
+  .remote ul {
+    gap: 1rem;
+  }
+  .remote li {
+    max-width: none;
+    grid-template-columns: 9.5rem minmax(0, 1fr);
+    align-items: center;
+    font-size: 1.125rem;
+  }
+  .remote kbd {
+    min-width: 3.5rem;
+    height: 3.5rem;
+    padding-inline: 0.9rem;
+    font-size: 1.25rem;
   }
   .lamps__cord {
     display: flex;

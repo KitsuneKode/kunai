@@ -15,7 +15,7 @@
   }
 }
 /* On a phone the page is the only column. */
-@media (max-width: 767.98px) {
+@media (max-width: 1000px) {
   #nd-docs-layout {
     --fd-sidebar-width: 0px;
     --fd-toc-width: 0px;
@@ -95,7 +95,7 @@
 .guide-head:has(img) p {
   max-width: 34ch;
 }
-@media (max-width: 767.98px) {
+@media (max-width: 1000px) {
   .guide-head img {
     display: none;
   }
@@ -165,13 +165,18 @@
     text-underline-offset: 0.2em;
   }
 }
-@media (max-width: 640px) {
-  .doors,
-  .guides ul {
+/* The sidebar takes a third of a tablet, so the cards stack there too. */
+@media (max-width: 1000px) {
+  .doors {
     grid-template-columns: minmax(0, 1fr);
   }
   .doors a {
     min-height: 9rem;
+  }
+}
+@media (max-width: 640px) {
+  .guides ul {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -275,7 +280,7 @@
   border-bottom: 1px solid var(--kunai-line);
   font-size: 1rem;
 }
-@media (max-width: 767.98px) {
+@media (max-width: 1000px) {
   #nd-docs-layout :is(.prose :where(table), table) {
     display: block;
     width: max-content;

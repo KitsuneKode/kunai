@@ -21,7 +21,7 @@ export function generateMetadata(): Metadata {
       template: "%s | Kunai",
     },
     description:
-      "Install Kunai and play anime, films, series and YouTube in mpv. Find guides for search, subtitles, source recovery, offline downloads and privacy.",
+      "Watch films, series, anime and YouTube from your terminal. Kunai finds a stream and opens it in mpv or VLC.",
   };
   if (process.env.VERCEL_ENV === "preview") metadata.robots = { index: false, follow: true };
   return metadata;

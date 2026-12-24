@@ -112,6 +112,7 @@ export function letKannaOut(parent: HTMLElement): Undo {
 
   const root = element("kanna", parent);
   root.setAttribute("aria-hidden", "true");
+  root.toggleAttribute("data-away", true);
   root.style.setProperty("--kanna-size", `${size}px`);
   root.style.setProperty("--kanna-feet", `${frames.baseline / frames.frameSize}`);
   const body = element("kanna__body", root);
@@ -163,6 +164,8 @@ export function letKannaOut(parent: HTMLElement): Undo {
     const airborne = state.leap !== null || state.falling !== null || state.held;
     // In the air she may pass over a link. On her edge there is nothing under her.
     root.toggleAttribute("data-air", airborne && !state.held);
+    // Until there is an edge for her she has no place, which would be the corner of the page.
+    root.toggleAttribute("data-away", state.ledge === null && !airborne);
     root.toggleAttribute("data-held", state.held);
     sprite.show(view, again);
     if (state.leap) {

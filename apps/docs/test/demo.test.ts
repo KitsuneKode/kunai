@@ -66,7 +66,7 @@ describe("the home page terminal", () => {
   test("another source keeps the place in the film", () => {
     const names = ["A", "B", "C", "D"];
     const playing = wait(press(start("films"), "Enter"), 5000);
-    const again = wait(press(playing, "o"), 5000);
+    const again = wait(press(playing, "F"), 5000);
     expect(again.position).toBe(playing.position);
     expect(winner(names, again.passed)).not.toBe(winner(names, playing.passed));
   });
