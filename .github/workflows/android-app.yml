@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       live:
-        description: A title to search for and play, such as Night of the Living Dead
+        description: A title to search for and play instead of Night of the Living Dead
         required: false
 
 concurrency:
@@ -78,9 +78,16 @@ jobs:
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
 
       - name: Use the app
+        run: bun run --cwd apps/android test:device dist/kunai-x86_64.apk
+
+      # Needs a source that answers GitHub today, so a failure here says little about the app.
+      - name: Play a real film
+        continue-on-error: true
         env:
-          LIVE: ${{ inputs.live }}
-        run: bun run --cwd apps/android test:device dist/kunai-x86_64.apk ${LIVE:+--live "$LIVE"}
+          LIVE: ${{ inputs.live || 'Night of the Living Dead' }}
+        run: |
+          mv apps/android/dist/device "$RUNNER_TEMP/pictures"
+          bun run --cwd apps/android test:device dist/kunai-x86_64.apk --live "$LIVE"
 
       - name: Keep the pictures
         if: always()
@@ -89,6 +96,7 @@ jobs:
           name: android-app-pictures
           path: |
             apps/android/dist/device
+            ${{ runner.temp }}/pictures
             ${{ runner.temp }}/emulator.log
           retention-days: 7
 

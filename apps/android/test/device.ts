@@ -108,6 +108,12 @@ const playing = (paused: boolean) =>
     }),
   )}) ?? true`;
 
+/** What Android's own reader sees on the screen. */
+async function screen(): Promise<string> {
+  await shell("uiautomator", "dump", "/sdcard/kunai.xml");
+  return shell("cat", "/sdcard/kunai.xml");
+}
+
 const openApp = (...extra: string[]) =>
   shell("am", "start", "-W", "-n", `${APP}/.MainActivity`, ...extra);
 
@@ -119,6 +125,10 @@ async function run(): Promise<void> {
   await step("Opens to a page that is already connected", async () => {
     await openApp();
     await until("the search box", isTrue(`!!document.querySelector("input[type=search]")`), 90);
+    await until(
+      "the words over the page to go",
+      async () => !(await screen()).includes("Starting"),
+    );
   });
   await step("Stays inside its own address and keeps the secret out of it", () =>
     until("a clean address", isTrue(`location.hostname === "127.0.0.1" && location.hash === ""`)),
@@ -171,10 +181,11 @@ async function run(): Promise<void> {
   if (values.live) await playSomething(values.live);
   await step("When Kunai ends, the app says so and can start it again", async () => {
     await shell("run-as", APP, "pkill", "-f", "libkunai.so");
-    await until("the message", async () => {
-      await shell("uiautomator", "dump", "/sdcard/kunai.xml");
-      return (await shell("cat", "/sdcard/kunai.xml")).includes("Start again");
+    const words = await until("the message", async () => {
+      const seen = await screen();
+      return seen.includes("Start again") && seen;
     });
+    if (/Ctrl\+C|kunai serve/.test(words)) throw new Error("The app shows words for a terminal");
   });
   const memory = await shell("dumpsys", "meminfo", APP);
   console.log(/TOTAL PSS:.*/.exec(memory)?.[0] ?? "");
@@ -197,6 +208,19 @@ async function playSomething(title: string): Promise<void> {
       120,
     );
   });
+  await step("The film goes on in a small window", async () => {
+    await page(`(window.left = document.getElementById("video").currentTime) >= 0`);
+    await shell("input", "keyevent", "KEYCODE_HOME");
+    await until(
+      "a picture that moves outside the app",
+      isTrue(
+        `document.documentElement.className === "small-window" && document.getElementById("video").currentTime > window.left + 3`,
+      ),
+    );
+  });
+  await openApp();
+  await until("the whole page", isTrue(`document.documentElement.className === ""`));
+  await page("history.back() ?? true");
 }
 
 await run().catch(async (error: unknown) => {

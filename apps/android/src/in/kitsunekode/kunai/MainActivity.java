@@ -123,8 +123,17 @@ public final class MainActivity extends Activity implements Engine.Listener {
           @Override
           public void onPageFinished(WebView view, String url) {
             if (home == null) return;
-            note.setVisibility(View.GONE);
             view.setVisibility(View.VISIBLE);
+            LinearLayout covering = note;
+            // The words stay until the page has something to show, not an empty screen.
+            view.postVisualStateCallback(
+                0,
+                new WebView.VisualStateCallback() {
+                  @Override
+                  public void onComplete(long request) {
+                    covering.setVisibility(View.GONE);
+                  }
+                });
             Log.i(Engine.TAG, "The page is open");
           }
         });
@@ -315,12 +324,12 @@ public final class MainActivity extends Activity implements Engine.Listener {
   }
 
   @Override
-  public void onStopped(String lastWords) {
+  public void onStopped(String trouble) {
     home = null;
     keepAwake(false);
     PlaybackService.end();
     web.setVisibility(View.INVISIBLE);
-    say(getString(R.string.stopped), lastWords, getString(R.string.start_again));
+    say(getString(R.string.stopped), trouble, getString(R.string.start_again));
   }
 
   /** Words over the empty page, for the moments it cannot speak for itself. */
@@ -331,6 +340,7 @@ public final class MainActivity extends Activity implements Engine.Listener {
     note.setOrientation(LinearLayout.VERTICAL);
     note.setGravity(Gravity.CENTER);
     note.setPadding(edge, edge, edge, edge);
+    note.setBackgroundColor(getColor(R.color.ground));
     note.addView(text(words, 18, R.color.ink));
     if (!detail.isEmpty()) note.addView(text(detail, 13, R.color.dim));
     if (button != null) {

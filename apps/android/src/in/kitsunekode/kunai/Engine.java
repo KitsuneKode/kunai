@@ -24,7 +24,8 @@ final class Engine {
   interface Listener {
     void onReady(String link);
 
-    void onStopped(String lastWords);
+    /** @param trouble what Kunai said went wrong, or empty when it was only closed */
+    void onStopped(String trouble);
   }
 
   static final String TAG = "Kunai";
@@ -98,12 +99,23 @@ final class Engine {
     } catch (IOException closed) {
       // The program ended; what it said is already kept.
     }
+    String trouble = failed(from) ? String.join("\n", last) : "";
     main.post(
         () -> {
           if (process == from) {
             process = null;
-            listener.onStopped(String.join("\n", last));
+            listener.onStopped(trouble);
           }
         });
+  }
+
+  /** Ending by itself is 0, and Android ending it to free memory is 128 or more. */
+  private static boolean failed(Process ended) {
+    try {
+      int code = ended.waitFor();
+      return code > 0 && code < 128;
+    } catch (InterruptedException stopped) {
+      return false;
+    }
   }
 }
