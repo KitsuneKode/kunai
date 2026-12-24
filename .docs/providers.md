@@ -439,6 +439,7 @@ Provider priority is user-configurable:
   Revision 19 leads with Movy and retired FileSuN (its operator asks apps to
   stay away), VidBolt, AnimeOnsen and AnimeParadise (none plays any more).
   Revision 20 adds PunkFlix, Kaizoku Films and Kaizoku.
+  Revision 21 adds PirateXPlay.
   The picker preserves configured order regardless of provider health. For
   what each row says about its provider, see
   [title-provider-health-and-cache-reset.md](./title-provider-health-and-cache-reset.md).
@@ -836,6 +837,7 @@ only the contracts every provider must honour.
 | VidRock             | [vidrock.md](./provider-dossiers/vidrock.md)                                                                                  |
 | PunkFlix            | [punkflix.md](./provider-dossiers/punkflix.md)                                                                                |
 | Kaizoku             | [kaizoku.md](./provider-dossiers/kaizoku.md)                                                                                  |
+| PirateXPlay         | [piratexplay.md](./provider-dossiers/piratexplay.md)                                                                          |
 | Videasy (retired)   | [videasy.md](./provider-dossiers/videasy.md) — historical shutdown record                                                     |
 | HiAnime             | [hianime.md](./provider-dossiers/hianime.md)                                                                                  |
 | KickAssAnime        | [kickassanime.md](./provider-dossiers/kickassanime.md)                                                                        |
@@ -858,8 +860,8 @@ check the [mpv fixtures](../apps/cli/test/live/mpv-playback-fixtures.ts) and req
 decode of the requested frame count. Record a skipped player check as unverified.
 
 `anilight` is the **default** anime provider (`animeProvider: "anilight"`,
-`animeProviderPriority: ["anizone", "kaizoku", "anidap", "kickassanime", "hianime", "animegg", "allanime", "miruro"]`,
-provider-defaults revision 20). Revision 16 moved the lane default off HiAnime:
+`animeProviderPriority: ["anizone", "kaizoku", "anidap", "kickassanime", "piratexplay", "hianime", "animegg", "allanime", "miruro"]`,
+provider-defaults revision 21). Revision 16 moved the lane default off HiAnime:
 HiAnime is the richer residential provider but Cloudflare-blocks datacenter egress
 structurally — the 2026-12-17 release signoff failed its anime lane from GitHub
 runners twice while every lane passed residentially — and users behind filtered
@@ -976,6 +978,7 @@ default to the table — a bump alone stamps configs without changing them.
 | `punkflix`      | movie, series | direct-http | `packages/providers/src/punkflix/direct.ts`      |
 | `kaizoku-films` | movie, series | direct-http | `packages/providers/src/kaizoku-films/direct.ts` |
 | `kaizoku`       | anime         | direct-http | `packages/providers/src/kaizoku/direct.ts`       |
+| `piratexplay`   | anime         | direct-http | `packages/providers/src/piratexplay/direct.ts`   |
 | `anizone`       | anime         | direct-http | `packages/providers/src/anizone/direct.ts`       |
 | `animegg`       | anime         | direct-http | `packages/providers/src/animegg/direct.ts`       |
 | `kickassanime`  | anime         | direct-http | `packages/providers/src/kickassanime/direct.ts`  |

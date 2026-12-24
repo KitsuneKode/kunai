@@ -78,13 +78,14 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   // holds the *rest* of the order and must not repeat the lane default.
   // 2026-12-23 and 24, twelve titles each and how long a play usually took:
   // AniZone 10 (5.4 s), Kaizoku 11 (8.6 s), Anidap 12 (10.7 s), KickAssAnime 10
-  // (12 s), HiAnime 6 (18 s), AnimeGG 7 (19.3 s). The last two played nothing that day (CAPTCHA,
+  // (12 s), PirateXPlay 6 (13 s), HiAnime 6 (18 s), AnimeGG 7 (19.3 s). The last two played nothing that day (CAPTCHA,
   // unreachable) and stay because they can answer from other networks.
   animeProviderPriority: [
     "anizone",
     "kaizoku",
     "anidap",
     "kickassanime",
+    "piratexplay",
     "hianime",
     "animegg",
     "allanime",
@@ -114,7 +115,8 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   // Revision 19 leads with Movy, adds Cineruv and ModiPlay, and retires FileSuN
   // (its operator asks apps to stay away), VidBolt, AnimeOnsen and AnimeParadise.
   // Revision 20 adds PunkFlix, Kaizoku Films and Kaizoku.
-  providerDefaultsRevision: 20,
+  // Revision 21 adds PirateXPlay to the anime lane.
+  providerDefaultsRevision: 21,
   disabledProviders: [],
   stremioAddons: [],
   experimentalStremioAddons: false,

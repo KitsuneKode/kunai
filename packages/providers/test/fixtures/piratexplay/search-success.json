@@ -1,0 +1,21 @@
+{
+  "status": "success",
+  "current_page": 1,
+  "total_pages": 1,
+  "data": [
+    {
+      "tmdb": {
+        "title": "Naruto",
+        "type": "series",
+        "url": "naruto-season-5-46260"
+      }
+    },
+    {
+      "tmdb": {
+        "title": "A Silent Voice: The Movie (2016)",
+        "type": "movie",
+        "url": "a-silent-voice-the-movie-2016-378064"
+      }
+    }
+  ]
+}

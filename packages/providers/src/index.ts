@@ -13,6 +13,8 @@ export * from "./anizone/direct";
 export * from "./anizone/manifest";
 export * from "./kaizoku/direct";
 export * from "./kaizoku/manifest";
+export * from "./piratexplay/direct";
+export * from "./piratexplay/manifest";
 export * from "./cineruv/direct";
 export * from "./cineruv/manifest";
 export * from "./hianime/direct";

@@ -51,6 +51,15 @@ const config = {
       externalIds: { anilistId: "21" },
     },
   },
+  piratexplay: {
+    mode: "anime" as const,
+    title: {
+      id: "anilist:20",
+      type: "series" as const,
+      name: "Naruto",
+      externalIds: { anilistId: "20" },
+    },
+  },
   anidap: {
     mode: "anime" as const,
     title: {
@@ -77,7 +86,8 @@ if (!config) {
     JSON.stringify({
       ok: false,
       stage: "argv",
-      reason: "expected cineruv|modiplay|punkflix|kaizoku-films|anilight|kaizoku|anidap|anizone",
+      reason:
+        "expected cineruv|modiplay|punkflix|kaizoku-films|anilight|kaizoku|piratexplay|anidap|anizone",
     }),
   );
   process.exit(1);

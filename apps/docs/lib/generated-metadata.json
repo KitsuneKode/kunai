@@ -1,7 +1,7 @@
 {
   "version": "0.4.1",
   "cliVersion": "0.4.1",
-  "commandCount": 89,
+  "commandCount": 90,
   "providerIds": [
     "vidlink",
     "vidrock",
@@ -18,6 +18,7 @@
     "anilight",
     "kaizoku",
     "anizone",
+    "piratexplay",
     "anidap",
     "allanime",
     "youtube"
@@ -286,6 +287,21 @@
       ]
     },
     {
+      "id": "piratexplay",
+      "displayName": "PirateXPlay",
+      "description": "Anime with Japanese, English, Hindi, Tamil and Telugu audio",
+      "domain": "piratexplay.cc",
+      "recommended": false,
+      "mediaKinds": ["anime"],
+      "capabilities": ["search", "source-resolve", "subtitle-resolve", "quality-ranked"],
+      "notes": [
+        "Search is plain JSON; the episode page names a Ravok video, and one POST to Ravok returns the HLS master.",
+        "The master is kept whole, so every quality and audio language stays selectable in the player.",
+        "Search lists one row per series and its slug can name the latest season, so the asked season is tried first.",
+        "Many plays in a row are answered with HTTP 403 for a short while."
+      ]
+    },
+    {
       "id": "anidap",
       "displayName": "Anidap",
       "description": "Anime with subtitles or dubbed, from several servers",
@@ -359,9 +375,9 @@
     },
     {
       "id": "search",
-      "label": "Search",
-      "aliases": ["search", "find"],
-      "description": "Start a new search"
+      "label": "Home",
+      "aliases": ["home", "search", "find"],
+      "description": "Go back to the first screen and search"
     },
     {
       "id": "filters",
@@ -590,6 +606,12 @@
       "label": "Stop After Current",
       "aliases": ["stop-after", "stop-after-current", "one-more", "finish-episode"],
       "description": "Finish this episode, then stop"
+    },
+    {
+      "id": "sleep",
+      "label": "Sleep Timer",
+      "aliases": ["sleep", "sleep-timer", "timer", "bedtime"],
+      "description": "Fade the sound and stop after a while"
     },
     {
       "id": "replay",
@@ -1241,6 +1263,15 @@
       "order": 30
     },
     {
+      "id": "home",
+      "scope": "global",
+      "group": "Everywhere",
+      "keys": "Ctrl+G",
+      "label": "Go home from anywhere",
+      "tier": "core",
+      "order": 35
+    },
+    {
       "id": "browse-mode",
       "scope": "browse",
       "group": "While browsing",
@@ -1329,6 +1360,15 @@
       "label": "Download the highlighted title",
       "tier": "surface",
       "order": 220
+    },
+    {
+      "id": "browse-up-next",
+      "scope": "browse",
+      "group": "While browsing",
+      "keys": "Ctrl+N",
+      "label": "Add the highlighted title to Up Next",
+      "tier": "surface",
+      "order": 225
     },
     {
       "id": "browse-save",
@@ -1455,6 +1495,24 @@
       "label": "Stop after current episode",
       "tier": "surface",
       "order": 380
+    },
+    {
+      "id": "player-sleep",
+      "scope": "player",
+      "group": "In the player",
+      "keys": "z",
+      "label": "Stop by itself after a while",
+      "tier": "surface",
+      "order": 382
+    },
+    {
+      "id": "player-up-next",
+      "scope": "player",
+      "group": "In the player",
+      "keys": "w",
+      "label": "See what waits in Up Next",
+      "tier": "surface",
+      "order": 385
     },
     {
       "id": "player-diagnostics",
@@ -1584,7 +1642,7 @@
     }
   ],
   "providerDefaults": {
-    "revision": 20,
+    "revision": 21,
     "series": {
       "defaultProvider": "movy",
       "fallbackPriority": ["vidrock", "punkflix", "kaizoku-films", "cineruv", "vidlink", "rivestream", "modiplay"],
@@ -1592,8 +1650,29 @@
     },
     "anime": {
       "defaultProvider": "anilight",
-      "fallbackPriority": ["anizone", "kaizoku", "anidap", "kickassanime", "hianime", "animegg", "allanime", "miruro"],
-      "order": ["anilight", "anizone", "kaizoku", "anidap", "kickassanime", "hianime", "animegg", "allanime", "miruro"]
+      "fallbackPriority": [
+        "anizone",
+        "kaizoku",
+        "anidap",
+        "kickassanime",
+        "piratexplay",
+        "hianime",
+        "animegg",
+        "allanime",
+        "miruro"
+      ],
+      "order": [
+        "anilight",
+        "anizone",
+        "kaizoku",
+        "anidap",
+        "kickassanime",
+        "piratexplay",
+        "hianime",
+        "animegg",
+        "allanime",
+        "miruro"
+      ]
     },
     "youtube": {
       "defaultProvider": "youtube",

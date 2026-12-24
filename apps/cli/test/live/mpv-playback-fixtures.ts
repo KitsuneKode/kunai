@@ -139,6 +139,21 @@ export const MPV_PLAYBACK_FIXTURES = new Map<string, MpvFixture>([
     },
   ],
   [
+    "piratexplay",
+    {
+      title: {
+        id: "anilist:20",
+        type: "series",
+        name: "Naruto",
+        isAnime: true,
+        externalIds: { anilistId: "20" },
+      },
+      mode: "anime",
+      season: 1,
+      episode: 1,
+    },
+  ],
+  [
     "anidap",
     {
       title: {

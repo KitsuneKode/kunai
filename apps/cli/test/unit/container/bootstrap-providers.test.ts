@@ -140,6 +140,7 @@ describe("production provider defaults", () => {
       "miruro",
       "modiplay",
       "movy",
+      "piratexplay",
       "punkflix",
       "rivestream",
       "vidlink",

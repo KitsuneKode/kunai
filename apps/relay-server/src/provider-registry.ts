@@ -11,6 +11,7 @@ import {
   movyProviderModule,
   vidrockProviderModule,
   miruroProviderModule,
+  piratexplayProviderModule,
   rivestreamProviderModule,
   vidlinkProviderModule,
 } from "@kunai/providers";
@@ -39,6 +40,7 @@ export const relayProviderModules = [
   anidapProviderModule,
   kaizokuProviderModule,
   kaizokuFilmsProviderModule,
+  piratexplayProviderModule,
 ] as const;
 
 export const relayRegistry = buildProviderRelayRegistry(relayProviderModules);
