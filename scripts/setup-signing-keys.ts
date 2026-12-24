@@ -138,8 +138,7 @@ async function main(argv: readonly string[]): Promise<void> {
         : `GitHub secrets set in the ${SECRET_ENV} environment: KUNAI_CHECKSUM_SIGNING_KEY, KUNAI_PROVIDER_MANIFEST_SIGNING_KEY.`,
       `Public pins written: ${RELEASE_PIN}, ${MANIFEST_PIN} (key id ${material.manifestKeyId}).`,
       "",
-      "Next: review and commit the two pin files, then create the hotfix channel once:",
-      `  gh release create provider-manifest --repo ${REPO} --prerelease --title "Provider hotfix manifest" --notes "Signed provider hotfixes; not a Kunai release."`,
+      "Next: review and commit the two pin files.",
     ].join("\n"),
   );
 }

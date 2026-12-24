@@ -17,14 +17,9 @@ import {
 import { isJsonNumber, isJsonObject, isJsonString, type JsonValue } from "@kunai/types";
 
 import { embeddedReleaseKey } from "../update/checksum-signature";
-import {
-  fetchManifestResponse,
-  readResponseBytesBounded,
-  releaseUnreadBody,
-  type ManifestFetch,
-} from "./manifest-fetch";
+import { readPublishedFile, type ManifestFetch } from "./manifest-fetch";
 import { withManifestLock } from "./provider-hotfix-manifest";
-import { sourcePackUrl } from "./provider-manifest-pin";
+import { publishedUrl } from "./provider-manifest-pin";
 import { openSignedSourcePack } from "./source-pack-signature";
 
 declare global {
@@ -95,7 +90,7 @@ export function sourcePackStore(overrides: Partial<SourcePackStore> = {}): Sourc
     statePath: join(paths.configDir, "source-pack.json"),
     publicKey: embeddedReleaseKey,
     bundledRevision: import.meta.kunaiSourcesRevision ?? null,
-    urlFor: sourcePackUrl,
+    urlFor: publishedUrl,
     fetchImpl: fetch,
     now: Date.now,
     ...overrides,
@@ -196,16 +191,14 @@ async function download(
 ): Promise<Uint8Array<ArrayBuffer>> {
   const deadline = createDeadlineSignal(undefined, FETCH_TIMEOUT_MS);
   try {
-    const response = await fetchManifestResponse(
+    const found = await readPublishedFile(
       store.fetchImpl,
       store.urlFor(file),
       deadline.signal,
+      maxBytes,
     );
-    if (!response.ok) {
-      await releaseUnreadBody(response);
-      throw new Error(`HTTP ${response.status}`);
-    }
-    return await readResponseBytesBounded(response, maxBytes);
+    if (!found.ok) throw new Error(`HTTP ${found.status}`);
+    return found.bytes;
   } finally {
     deadline.release();
   }

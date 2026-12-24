@@ -1,8 +1,8 @@
 import pin from "./provider-manifest-pin.json";
 
 /**
- * The project's own signed hotfix channel: a fixed URL on the repository's
- * `provider-manifest` prerelease and the Ed25519 keys allowed to sign it.
+ * The project's own signed hotfix channel: a file on the repository's
+ * `published` branch and the Ed25519 keys allowed to sign it.
  *
  * Until `scripts/setup-signing-keys.ts` writes a key here, `publicKeysById` is
  * empty and nothing is fetched. An operator's own channel still wins:
@@ -28,7 +28,16 @@ export function defaultManifestUrl(
   return Object.keys(pinnedManifestPublicKeys()).length > 0 ? pin.url : undefined;
 }
 
-/** Source packs sit beside the pinned manifest, on the same prerelease. */
-export function sourcePackUrl(file: string): string {
+/** Everything published for installed apps sits beside the pinned manifest. */
+export function publishedUrl(file: string): string {
   return new URL(file, pin.url).toString();
+}
+
+/** The same file on another host. What Kunai runs or obeys is signed, so either will do. */
+export function backupUrlFor(url: string): string | undefined {
+  const home = publishedUrl(".");
+  if (!url.startsWith(home)) return undefined;
+  const backup = new URL(url.slice(home.length), pin.backupUrl);
+  // A tail such as `//other.example/x` would name a host of its own.
+  return backup.href.startsWith(new URL(".", pin.backupUrl).href) ? backup.href : undefined;
 }

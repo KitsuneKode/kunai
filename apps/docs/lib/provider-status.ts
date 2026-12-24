@@ -36,7 +36,7 @@ export type ProviderStatusFile = {
 };
 
 const PUBLISHED_URL =
-  "https://github.com/KitsuneKode/kunai/releases/download/provider-status/provider-status.json";
+  "https://raw.githubusercontent.com/KitsuneKode/kunai/published/provider-status.json";
 const ONE_HOUR_S = 3_600;
 
 // SAFETY: written by provider-status-sweep.ts with exactly this schema; the
