@@ -51,6 +51,22 @@ export function discoverVlcBinary(deps: VlcDiscoveryDeps = {}): string | null {
   return null;
 }
 
+const LINUX_PLUGINS = "/usr/lib/vlc/plugins";
+
+/**
+ * What an installed VLC cannot show because its plugins are separate packages,
+ * as on Arch. Null when both are there, or when VLC keeps its plugins elsewhere,
+ * where they come with VLC itself.
+ */
+export function missingVlcPlugin(
+  exists: (path: string) => boolean = existsSync,
+): "video" | "text" | null {
+  if (!exists(LINUX_PLUGINS)) return null;
+  if (!exists(posix.join(LINUX_PLUGINS, "codec/libavcodec_plugin.so"))) return "video";
+  if (!exists(posix.join(LINUX_PLUGINS, "text_renderer/libfreetype_plugin.so"))) return "text";
+  return null;
+}
+
 /** Where the user's own VLC preferences live, so a session can keep them. */
 export function userVlcConfigPath(
   input: {
@@ -104,6 +120,8 @@ export type VlcItem = {
   readonly startAtSeconds?: number;
   /** One subtitle, attached to this input only (a global one leaks into the next). */
   readonly subtitle?: string;
+  /** Sound that lives at its own address, as YouTube's does. */
+  readonly audioUrl?: string;
   /** The saved audio and subtitle choices, in the words mpv's options take. */
   readonly audioPreference?: string;
   readonly subtitlePreference?: string;
@@ -112,6 +130,8 @@ export type VlcItem = {
 export type VlcLaunchInput = VlcItem & {
   readonly port: number;
   readonly configPath: string;
+  /** Kunai's page for VLC's web interface (`vlc-page.ts`). */
+  readonly pagesDir: string;
   /** Test and headless hooks (`--intf=dummy`, `--vout=dummy`); empty in normal use. */
   readonly extraArgs?: readonly string[];
 };
@@ -126,14 +146,12 @@ export function vlcItemOptions(item: VlcItem): string[] {
   if (item.startAtSeconds !== undefined && item.startAtSeconds > 0) {
     options.push(`:start-time=${Math.floor(item.startAtSeconds)}`);
   }
-  if (item.subtitle) {
-    // Measured: `:input-slave` loads an HTTP subtitle; `:sub-file` does not.
-    options.push(
-      /^https?:\/\//i.test(item.subtitle)
-        ? `:input-slave=${item.subtitle}`
-        : `:sub-file=${item.subtitle}`,
-    );
-  }
+  // Measured: `:input-slave` loads an HTTP subtitle; `:sub-file` does not. It
+  // is one option with a `#` between addresses; a second one replaces the first.
+  const webSubtitle = item.subtitle && /^https?:\/\//i.test(item.subtitle);
+  const slaves = [item.audioUrl, webSubtitle ? item.subtitle : undefined].filter(Boolean);
+  if (slaves.length > 0) options.push(`:input-slave=${slaves.join("#")}`);
+  if (item.subtitle && !webSubtitle) options.push(`:sub-file=${item.subtitle}`);
   const audio = toMpvLanguageToken(item.audioPreference, { forSubtitle: false });
   // VLC has no word for "the original": its own first track is that.
   if (audio && audio !== "orig") options.push(`:audio-language=${audio}`);
@@ -170,6 +188,10 @@ export function buildVlcArgs(
     "--http-host=127.0.0.1",
     `--http-port=${input.port}`,
     `--config=${input.configPath}`,
+    `--http-src=${input.pagesDir}`,
+    // VLC's own next and previous start this file again; Kunai answers the keys.
+    "--key-next=",
+    "--key-prev=",
     // A user's single-instance setting would hand the URL to another VLC and
     // exit at once; Kunai needs its own process to observe and to stop.
     "--no-one-instance",
