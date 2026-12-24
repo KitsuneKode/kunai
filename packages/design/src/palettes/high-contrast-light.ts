@@ -52,6 +52,5 @@ export const highContrastLightPalette: ThemePalette = {
   typeSeries: "#004f4f",
   typeMovie: "#614200",
   typeVideo: "#3a4f00",
-  typeMixed: "#402d54",
   heatRamp: ["#eaeaea", "#e0a6bd", "#c95c86", "#a30040", "#8c0036"],
 };

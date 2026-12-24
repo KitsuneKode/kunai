@@ -34,7 +34,7 @@ const TMDB_ANIMATION_GENRE_ID = 16;
  * Domain code cannot load provider manifests, so this mirrors them;
  * `bootstrap-providers.test.ts` fails when a production manifest disagrees.
  */
-const ANIME_ONLY_PROVIDER_IDS: ReadonlySet<string> = new Set([
+export const ANIME_ONLY_PROVIDER_IDS: ReadonlySet<string> = new Set([
   "allanime",
   "anidb",
   "anidap",

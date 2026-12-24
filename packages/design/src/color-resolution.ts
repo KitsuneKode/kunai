@@ -74,7 +74,6 @@ const ANSI_FALLBACKS: Partial<Record<TokenName, FallbackPair>> = {
   typeSeries: { ansi256: "#5fd7d7", ansi16: "cyan" },
   typeMovie: { ansi256: "#ffd75f", ansi16: "yellowBright" },
   typeVideo: { ansi256: "#afd75f", ansi16: "greenBright" },
-  typeMixed: { ansi256: "#af87d7", ansi16: "gray" },
 };
 
 const HEAT_RAMP_FALLBACKS: Record<"ansi256" | "ansi16", ResolvedHeatRamp> = {

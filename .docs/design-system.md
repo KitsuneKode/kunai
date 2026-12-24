@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-24T08:00:00Z"
+lastReviewed: "2026-12-24T11:00:00Z"
 ---
 
 # Kunai — Terminal Design System (Sakura)
@@ -75,14 +75,14 @@ tokens.milestone                 // series-complete glyph and fill; text uses to
 tokens.text  tokens.textDim  tokens.muted  tokens.dim  tokens.faint
 
 // media-type hues
-tokens.typeAnime  tokens.typeSeries  tokens.typeMovie  tokens.typeVideo  tokens.typeMixed
+tokens.typeAnime  tokens.typeSeries  tokens.typeMovie  tokens.typeVideo
 tokens.heatRamp   // rose, 5-step
 ```
 
 Use the helpers, not raw tokens, where one exists:
 
 - `statusColor(tone)` — `success → ok`, `warning → accentDeep`, `error → danger`, `info`/`neutral → muted`.
-- `contentTintColor(kind)` — the hue of a title's kind. `ratingColor(heat, tint)` — episode ratings in that hue.
+- `contentTintColor(kind)` — the hue of a title's kind. `strengthColor(step, tint)` — that hue in five strengths, for episode ratings and days watched.
 - `heatColor(index)` — clamps into the rose ramp.
 
 ### Deprecated color-named tokens

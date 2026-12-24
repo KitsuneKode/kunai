@@ -47,6 +47,5 @@ export const catppuccinMochaPalette: ThemePalette = {
   typeSeries: "#94e2d5",
   typeMovie: "#f9e2af",
   typeVideo: "#fab387",
-  typeMixed: "#a6adc8",
   heatRamp: ["#313244", "#4c4470", "#7a63c0", "#a881d6", "#cba6f7"],
 };

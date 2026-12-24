@@ -32,6 +32,7 @@ const AUDITED_ANIMATED_FILES: ReadonlyMap<
   ["apps/cli/src/app-shell/post-play-shell.tsx", { gate: "reducedMotionEnabled" }],
   ["apps/cli/src/app-shell/loading-shell-runtime.ts", { gate: "reducedMotionEnabled" }],
   ["apps/cli/src/app-shell/stage/stage-lanterns.tsx", { gate: "useFrameTick" }],
+  ["apps/cli/src/app-shell/stage/use-reveal.ts", { gate: "reducedMotionEnabled" }],
 ]);
 
 /**

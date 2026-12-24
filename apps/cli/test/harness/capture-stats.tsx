@@ -1,6 +1,7 @@
 import { useStagePageSpace } from "@/app-shell/stage/stage-page";
 import { StatsBody } from "@/app-shell/stats-shell";
 import { buildStatsView } from "@/app-shell/stats-view";
+import { localDayKey } from "@/domain/calendar/local-day";
 import type { WatchStats } from "@/domain/lists/StatsService";
 import React from "react";
 
@@ -30,7 +31,7 @@ const sampleStats: WatchStats = {
   hourOfDay: [{ hour: 21, episodeCount: 40, totalSeconds: 50_000 }],
   dailyKindMix: [],
   heatmap: Array.from({ length: 120 }, (_, i) => ({
-    date: new Date(NOW.getTime() - i * 86_400_000).toISOString().slice(0, 10),
+    date: localDayKey(new Date(NOW.getTime() - i * 86_400_000)),
     watchedCount: i % 3 === 0 ? 2 : 0,
     totalSeconds: i % 3 === 0 ? 3600 : 0,
   })),
@@ -38,6 +39,7 @@ const sampleStats: WatchStats = {
     {
       titleId: "1",
       title: "MARRIAGETOXIN",
+      kind: "anime",
       episodeCount: 24,
       totalSeconds: 28_800,
     },

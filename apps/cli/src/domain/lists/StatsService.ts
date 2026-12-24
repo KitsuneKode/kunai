@@ -1,3 +1,5 @@
+import { localDayKey } from "@/domain/calendar/local-day";
+import { ANIME_ONLY_PROVIDER_IDS } from "@/domain/media/content-kind";
 import type { KunaiDatabase } from "@kunai/storage";
 import { WatchStatsRepository } from "@kunai/storage";
 
@@ -15,6 +17,7 @@ export interface DailyActivity {
 export interface ShowStat {
   readonly titleId: string;
   readonly title: string;
+  readonly kind: "anime" | "series" | "movie" | "video";
   readonly episodeCount: number;
   readonly totalSeconds: number;
 }
@@ -78,7 +81,7 @@ export class StatsService {
   private readonly repo: WatchStatsRepository;
 
   constructor(db: KunaiDatabase) {
-    this.repo = new WatchStatsRepository(db);
+    this.repo = new WatchStatsRepository(db, ANIME_ONLY_PROVIDER_IDS);
   }
 
   computeStreak(mediaKind?: "movie" | "series" | "anime" | "video"): {
@@ -89,8 +92,9 @@ export class StatsService {
 
     if (rows.length === 0) return { current: 0, longest: 0 };
 
-    const today = new Date().toISOString().slice(0, 10);
-    const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+    const now = new Date();
+    const today = localDayKey(now);
+    const yesterday = localDayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
 
     let current = 0;
     let longest = 0;
@@ -230,6 +234,7 @@ export class StatsService {
       topShows: showRows.map((row) => ({
         titleId: row.titleId,
         title: row.title,
+        kind: statKind(row.kind),
         episodeCount: row.episodeCount,
         totalSeconds: row.totalSeconds,
       })),
@@ -315,10 +320,14 @@ export class StatsService {
   }
 
   watchedToday(): boolean {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = localDayKey(new Date());
     const rows = this.repo.streakDates();
     return rows.includes(today);
   }
+}
+
+function statKind(kind: string): ShowStat["kind"] {
+  return kind === "anime" || kind === "movie" || kind === "video" ? kind : "series";
 }
 
 function windowStartIso(windowDays: number): string {

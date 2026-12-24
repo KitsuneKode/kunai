@@ -5,6 +5,7 @@ import { join } from "node:path";
 
 import { requestAppShutdown } from "@/app/session/shutdown-request";
 import type { Container } from "@/container";
+import { localDayKey } from "@/domain/calendar/local-day";
 import type { StatsFormatter } from "@/domain/lists/StatsFormatter";
 import type { StatsService } from "@/domain/lists/StatsService";
 import { copyToClipboard } from "@/infra/clipboard";
@@ -21,6 +22,7 @@ import { palette } from "./shell-theme";
 import { StagePage, useStagePageSpace, type StagePageSpace } from "./stage/stage-page";
 import { PRESS } from "./stage/stage-parts";
 import { StageTitle } from "./stage/stage-title";
+import { useReveal } from "./stage/use-reveal";
 import {
   buildStatsView,
   STATS_KINDS,
@@ -93,10 +95,12 @@ function Bars({
   heading,
   rows,
   width,
+  shown,
 }: {
   readonly heading: string;
   readonly rows: readonly StatsBarRow[];
   readonly width: number;
+  readonly shown: number;
 }) {
   const meta = Math.max(...rows.map((row) => measureColumns(row.meta)), 1);
   const bar = Math.max(6, Math.min(24, Math.floor(width * 0.28)));
@@ -108,13 +112,13 @@ function Bars({
       {rows.map((row) => {
         const name = truncateLine(row.label, label);
         if (plainModeEnabled()) return <Text key={row.id}>{`${row.label}: ${row.meta}`}</Text>;
-        const filled = row.share > 0 ? Math.max(1, Math.round(row.share * bar)) : 0;
+        const filled = row.share > 0 ? Math.max(1, Math.round(row.share * shown * bar)) : 0;
         return (
           <Text key={row.id} wrap="truncate">
             <Text color={palette.text}>
               {name + " ".repeat(Math.max(0, label - measureColumns(name)) + 2)}
             </Text>
-            <Text color={palette.accent}>{"━".repeat(filled)}</Text>
+            <Text color={row.color}>{"━".repeat(filled)}</Text>
             <Text color={palette.lineStrong}>{"─".repeat(bar - filled)}</Text>
             <Text color={palette.textDim}>{`  ${row.meta}`}</Text>
           </Text>
@@ -124,17 +128,24 @@ function Bars({
   );
 }
 
-function Year({ heatmap }: { readonly heatmap: NonNullable<StatsView["heatmap"]> }) {
+function Year({
+  heatmap,
+  shown,
+}: {
+  readonly heatmap: NonNullable<StatsView["heatmap"]>;
+  readonly shown: number;
+}) {
+  const lit = Math.ceil(heatmap.weeks.length * shown);
   return (
     <Box flexDirection="column" flexShrink={0}>
       <Text color={palette.muted}>{`    ${heatmap.months}`}</Text>
       {heatmap.days.map((day, at) => (
         <Text key={day.key}>
           <Text color={palette.muted}>{day.label.padEnd(4)}</Text>
-          {heatmap.weeks.map((week) => {
+          {heatmap.weeks.map((week, column) => {
             const cell = week.cells[at];
             return (
-              <Text key={week.start} color={cell?.color}>
+              <Text key={week.start} color={column < lit ? cell?.color : palette.line}>
                 {`${cell?.char ?? " "} `}
               </Text>
             );
@@ -178,11 +189,14 @@ export function StatsBody({
   space,
   onRange,
   onKind,
+  shown = 1,
 }: {
   readonly view: StatsView;
   readonly space: Pick<StagePageSpace, "width" | "rows">;
   readonly onRange?: (index: number) => void;
   readonly onKind?: (index: number) => void;
+  /** How much of the year and the bars has been drawn, 0 to 1. */
+  readonly shown?: number;
 }) {
   const width = Math.min(space.width, 112);
   const paired = width >= 84;
@@ -205,22 +219,24 @@ export function StatsBody({
             <StageTitle title={view.hero} width={width} size={2} />
             <Text color={palette.textDim}>{view.heroLine}</Text>
           </Box>
-          {view.heatmap && !plainModeEnabled() ? <Year heatmap={view.heatmap} /> : null}
+          {view.heatmap && !plainModeEnabled() ? (
+            <Year heatmap={view.heatmap} shown={shown} />
+          ) : null}
           {view.showMix ? <Mix view={view} width={width} /> : null}
           <Box flexDirection={paired ? "row" : "column"} columnGap={4} rowGap={1}>
             <Facts facts={view.facts} width={half} />
             {view.titles.length > 0 ? (
-              <Bars heading="Most watched" rows={view.titles} width={half} />
+              <Bars heading="Most watched" rows={view.titles} width={half} shown={shown} />
             ) : null}
           </Box>
         </Box>
       ) : view.tab === "titles" ? (
-        <Bars heading="Most watched" rows={view.titles} width={width} />
+        <Bars heading="Most watched" rows={view.titles} width={width} shown={shown} />
       ) : (
         <Box flexDirection="column" rowGap={1}>
           <Facts facts={view.habits} width={width} />
           {view.genres.length > 0 ? (
-            <Bars heading="Genres" rows={view.genres} width={width} />
+            <Bars heading="Genres" rows={view.genres} width={width} shown={shown} />
           ) : (
             <Text color={palette.muted}>Genres show up here when Kunai is online.</Text>
           )}
@@ -254,6 +270,7 @@ export function StatsShell({
   const [notice, setNotice] = useState<{ text: string; failed: boolean } | null>(null);
   const [showKeys, setShowKeys] = useState(false);
   const space = useStagePageSpace(true);
+  const shown = useReveal();
 
   const tab = statsTabFromIndex(tabIdx);
   const range = statsRangeFromIndex(rangeIdx);
@@ -311,7 +328,7 @@ export function StatsShell({
 
   const saveFiles = async () => {
     const dir = join(exportDir, "stats");
-    const base = join(dir, `kunai-stats-${new Date().toISOString().slice(0, 10)}`);
+    const base = join(dir, `kunai-stats-${localDayKey(new Date())}`);
     try {
       await mkdir(dir, { recursive: true });
       await Bun.write(`${base}.json`, statsService.exportStatsJson(windowDays, mediaKind));
@@ -393,7 +410,13 @@ export function StatsShell({
         { key: "Esc", label: "back", press: PRESS.escape },
       ]}
     >
-      <StatsBody view={view} space={space} onRange={setRangeIdx} onKind={setKindIdx} />
+      <StatsBody
+        view={view}
+        space={space}
+        onRange={setRangeIdx}
+        onKind={setKindIdx}
+        shown={shown}
+      />
     </StagePage>
   );
 }

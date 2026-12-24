@@ -17,7 +17,7 @@ import React, { useRef } from "react";
 import { useMouseRegion } from "../mouse/MouseRegions";
 import { useRowTap } from "../mouse/row-tap";
 import type { MouseEvent } from "../mouse/terminal-mouse";
-import { contentTintColor, onAccent, palette, ratingColor } from "../shell-theme";
+import { contentTintColor, onAccent, palette, strengthColor } from "../shell-theme";
 import type { EpisodeMap } from "./use-episode-map";
 
 /** Room for "S12↑ " before the first episode, or for the arrow alone. */
@@ -97,7 +97,7 @@ export function StageEpisodeMap({
               text={String(episode)
                 .padStart(cell - 1)
                 .padEnd(cell)}
-              heat={ratingColor(
+              heat={strengthColor(
                 ratingHeat(map.about({ season: row.season, episode })?.rating),
                 color,
               )}
