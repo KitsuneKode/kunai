@@ -118,7 +118,7 @@ describe("proof of ownership", () => {
 });
 
 describe("bun run check:site", () => {
-  const good = `<title>A</title><meta name="description" content="B"/><link rel="canonical" href="https://x.test/a"/><h1>A</h1><h2>B</h2>`;
+  const good = `<head><title>A</title><meta name="description" content="B"/><link rel="canonical" href="https://x.test/a"/></head><h1>A</h1><SCRIPT>"<h1>not a heading</h1>"</SCRIPT ><h2>B</h2>`;
   const answer = (body: string, status = 200) => ({ status, headers: new Headers(), body });
 
   test("a sound page has nothing to report, and a server error is named", () => {

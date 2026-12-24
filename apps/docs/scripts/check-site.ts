@@ -34,22 +34,39 @@ async function open(address: string): Promise<Answer> {
 
 const first = (text: string, pattern: RegExp) => text.match(pattern)?.[1] ?? "";
 
+/** What a search engine takes from a page. A parser, so text inside a script is never a heading. */
+function readPage(html: string) {
+  const page = { canonical: "", robots: "", title: "", description: "" };
+  const headings: number[] = [];
+  new HTMLRewriter()
+    .on('link[rel="canonical"]', {
+      element: (link) => void (page.canonical = link.getAttribute("href") ?? ""),
+    })
+    .on('meta[name="robots"]', {
+      element: (meta) => void (page.robots = meta.getAttribute("content") ?? ""),
+    })
+    .on('meta[name="description"]', {
+      element: (meta) => void (page.description = meta.getAttribute("content") ?? ""),
+    })
+    .on("head title", { text: (part) => void (page.title += part.text) })
+    .on("h1, h2, h3, h4, h5, h6", {
+      element: (heading) => void headings.push(Number(heading.tagName.slice(1))),
+    })
+    .transform(html);
+  return { ...page, headings };
+}
+
 /** What is wrong with one page, in words. */
 export function pageProblems(address: string, answer: Answer): string[] {
   if (answer.status !== 200) return [`answers ${answer.status}`];
   const problems: string[] = [];
-  const html = answer.body.replace(/<script[\s\S]*?<\/script>/g, "");
-  const canonical = first(html, /<link rel="canonical" href="([^"]*)"/);
+  const { canonical, robots, title, description, headings } = readPage(answer.body);
   if (canonical !== address) problems.push(`canonical is ${canonical || "missing"}`);
-  const robots = first(html, /<meta name="robots" content="([^"]*)"/);
   if (`${robots} ${answer.headers.get("x-robots-tag") ?? ""}`.includes("noindex")) {
     problems.push("is listed but says noindex");
   }
-  if (!first(html, /<title>([^<]*)<\/title>/)) problems.push("has no title");
-  if (!first(html, /<meta name="description" content="([^"]*)"/)) {
-    problems.push("has no description");
-  }
-  const headings = [...html.matchAll(/<h([1-6])[\s>]/g)].map((match) => Number(match[1]));
+  if (!title) problems.push("has no title");
+  if (!description) problems.push("has no description");
   if (headings.filter((level) => level === 1).length !== 1) problems.push("needs one h1");
   if (headings.some((level, index) => index > 0 && level > (headings[index - 1] ?? 6) + 1)) {
     problems.push("skips a heading level");
