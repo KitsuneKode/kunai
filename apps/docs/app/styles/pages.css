@@ -372,3 +372,19 @@ html:not([data-nav-compact]):has(.head) .bar__install {
     justify-self: start;
   }
 }
+
+/* When a page fails to load. */
+.broken {
+  display: grid;
+  min-height: 70vh;
+  align-content: center;
+  justify-items: start;
+  gap: 1.25rem;
+  width: var(--page);
+  margin-inline: auto;
+}
+.broken h1 {
+  max-width: 9em;
+  font-size: var(--kunai-text-title);
+  line-height: var(--kunai-leading-tight);
+}

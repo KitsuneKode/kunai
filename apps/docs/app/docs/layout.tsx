@@ -1,3 +1,6 @@
+/* eslint-disable import/no-unassigned-import */
+import "../docs.css";
+/* eslint-enable import/no-unassigned-import */
 import { MotionProvider } from "@/components/providers/motion-provider";
 import { SEARCH_FALLBACK_LINKS } from "@/components/search/kunai-search-empty";
 import { LazySearchDialog } from "@/components/search/lazy-search-dialog";

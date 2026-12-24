@@ -1,34 +1,35 @@
 "use client";
 
-import { Button, buttonVariants } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
-import Link from "next/link";
+const PAGE = {
+  display: "grid",
+  minHeight: "100dvh",
+  margin: 0,
+  placeContent: "center",
+  justifyItems: "start",
+  gap: "1rem",
+  padding: "1.5rem",
+  background: "#ebc95c",
+  color: "#170d14",
+  font: "1.125rem/1.5 system-ui, sans-serif",
+} as const;
 
-export default function GlobalError({
-  error,
-  reset,
-}: {
-  readonly error: Error & { digest?: string };
-  readonly reset: () => void;
-}) {
+/** The last resort, when even the layout failed. It has no stylesheet, so it carries its own. */
+export default function GlobalError({ reset }: { readonly reset: () => void }) {
   return (
     <html lang="en">
-      <body className="bg-fd-background text-fd-foreground flex min-h-screen flex-col items-center justify-center gap-6 px-6 text-center antialiased">
-        <p className="text-xs font-semibold tracking-widest text-[var(--kunai-accent)] uppercase">
-          Kunai Docs
-        </p>
-        <h1 className="text-2xl font-normal">The docs site hit an unexpected error</h1>
-        <p className="text-fd-muted-foreground max-w-md text-sm">
-          {error.message || "Reload the page or head back to the documentation home."}
-        </p>
-        <div className="flex flex-wrap justify-center gap-3">
-          <Button type="button" onClick={() => reset()}>
-            Reload
-          </Button>
-          <Link href="/" className={cn(buttonVariants({ variant: "outline" }))}>
-            Go home
-          </Link>
-        </div>
+      <body style={PAGE}>
+        <h1 style={{ margin: 0, fontSize: "2.5rem", lineHeight: 1 }}>This page did not load</h1>
+        <p style={{ margin: 0 }}>Try again. If it keeps happening, the guides still work.</p>
+        <button
+          type="button"
+          onClick={() => reset()}
+          style={{ minHeight: 44, padding: "0 1.25rem", font: "inherit", cursor: "pointer" }}
+        >
+          Try again
+        </button>
+        <a href="/docs" style={{ color: "inherit" }}>
+          Read the guides
+        </a>
       </body>
     </html>
   );

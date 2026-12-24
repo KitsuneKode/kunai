@@ -1,3 +1,6 @@
+/* eslint-disable import/no-unassigned-import */
+import "../styles/charts.css";
+/* eslint-enable import/no-unassigned-import */
 import { NpmSection } from "@/components/analytics/npm-downloads";
 import { TrendSection } from "@/components/analytics/trend-section";
 import { BreakdownSection, TrustSection, UsagePanel } from "@/components/analytics/usage-panel";

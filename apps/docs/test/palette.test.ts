@@ -81,8 +81,8 @@ describe("contrast in the light and the dark look", () => {
   });
 
   test("`border-input` resolves to the control border, not the decorative divider", () => {
-    const global = fs.readFileSync(path.resolve(STYLES, "../global.css"), "utf-8");
-    expect(global).toMatch(/--color-input:\s*var\(--kunai-line-control\)/);
+    const theme = fs.readFileSync(path.join(STYLES, "theme.css"), "utf-8");
+    expect(theme).toMatch(/--color-input:\s*var\(--kunai-line-control\)/);
   });
 });
 
