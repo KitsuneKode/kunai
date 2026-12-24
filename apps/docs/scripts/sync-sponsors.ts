@@ -24,12 +24,12 @@ async function fetchFace(github: string): Promise<void> {
   console.log(`Saved the picture of ${github}.`);
 }
 
-/** Public sponsors, through the `gh` command. A private one is never asked for. */
+/** Every page of public sponsors, through the `gh` command. A private one is never asked for. */
 async function publicSponsors(): Promise<readonly string[] | null> {
   const login = new URL(SPONSOR_URL).pathname.split("/").pop();
-  const query = `{user(login:"${login}"){sponsorshipsAsMaintainer(first:100,includePrivate:false,activeOnly:false){nodes{sponsorEntity{... on User{login} ... on Organization{login}}}}}}`;
+  const query = `query($endCursor:String){user(login:"${login}"){sponsorshipsAsMaintainer(first:100,after:$endCursor,includePrivate:false,activeOnly:false){nodes{sponsorEntity{... on User{login} ... on Organization{login}}}pageInfo{hasNextPage endCursor}}}}`;
   const jq = ".data.user.sponsorshipsAsMaintainer.nodes[].sponsorEntity.login";
-  const { exitCode, stdout } = await Bun.$`gh api graphql -f query=${query} --jq ${jq}`
+  const { exitCode, stdout } = await Bun.$`gh api graphql --paginate -f query=${query} --jq ${jq}`
     .nothrow()
     .quiet();
   return exitCode === 0 ? stdout.toString().split("\n").filter(Boolean) : null;
