@@ -29,12 +29,23 @@ gets:
   gateway, and external subtitles;
 - downloaded episodes offline.
 
-Not yet in VLC: an on-screen "Skip intro" prompt (VLC skips without one),
-Kunai's in-player menu and share key, switching audio or subtitle tracks from
-Kunai's Tracks panel, and streams that need yt-dlp (YouTube). Use
-`--player mpv` for those. On Linux, install VLC's ffmpeg decoder too (`vlc-plugin-ffmpeg` on Arch);
-without it VLC plays the sound but no picture, which Kunai now reports instead
-of calling it playback.
+- YouTube, which Kunai looks up with yt-dlp first.
+
+These keys work in VLC's own window while Kunai plays:
+
+| Key         | What it does                                           |
+| ----------- | ------------------------------------------------------ |
+| `Enter`     | Skips the intro, recap or credits when Kunai offers it |
+| `Backspace` | Starts over, for ten seconds after an episode resumes  |
+| `n`, `p`    | Next and previous episode                              |
+
+Not yet in VLC: Kunai's in-player menu and share key. Use `--player mpv` for
+those. VLC's toolbar Next and Previous buttons start the same episode again, so
+use the keys.
+
+On Arch, install `vlc-plugins-all` too. Without it VLC can play the sound with
+no picture, or leave out subtitles. `kunai doctor` tells you when a part is
+missing.
 
 ## Android external-player preview
 

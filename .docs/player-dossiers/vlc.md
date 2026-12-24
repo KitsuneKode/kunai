@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-23T14:10:05Z"
+lastReviewed: "2026-12-24"
 ---
 
 # Player: VLC (desktop)
@@ -9,7 +9,7 @@ lastReviewed: "2026-12-23T14:10:05Z"
 
 How `--player vlc` works on desktop, and the measurements it rests on. Code:
 `apps/cli/src/infra/player/vlc/` (`vlc-launch.ts`, `vlc-status.ts`,
-`vlc-player-service.ts`); capabilities `VLC_CAPABILITIES` in
+`vlc-page.ts`, `vlc-prompts.ts`, `vlc-player-service.ts`); capabilities `VLC_CAPABILITIES` in
 `apps/cli/src/domain/playback/player-capabilities.ts`.
 
 ## Model
@@ -67,8 +67,10 @@ and `subtitle_track` with the new stream's number. The saved languages become
 
 ## YouTube
 
-VLC cannot run yt-dlp, so `requiresYtdl` streams play in mpv when it is
-installed, and say so when it is not.
+VLC cannot run yt-dlp, so Kunai asks it for the addresses first
+(`findYoutubeMediaAddresses`, with the format and options mpv would get). Above
+360p YouTube keeps the sound apart: that address goes in `:input-slave`. When
+yt-dlp gives no address, mpv plays the video if it is installed.
 
 ## Auto-skip
 
@@ -80,8 +82,25 @@ mpv's player passes `autoNextEnabled: true`. The control implements
 `skipCurrentSegment` (the skip key, whatever the toggles), `updateTiming`
 (late timing), `updateAutoSkipEnabled` and `getTimingSnapshot`. Next-episode
 prefetch fires at mpv's credits-aware trigger
-(`resolveNearEofPrefetchTriggerSeconds`). There is no on-screen prompt: VLC has
-no Kunai overlay.
+(`resolveNearEofPrefetchTriggerSeconds`).
+
+## Prompts and keys in VLC's window
+
+VLC's web interface runs Lua, so Kunai serves its own `requests/status.json`
+(`--http-src`, `vlc-page.ts`). It is VLC's page plus two things: `say`, `ms` and
+`at` write text on the picture (`vlc.osd.message`), and `kunaikey` reports the
+last key pressed in the window, once (`key-pressed` on libvlc). Every request can
+carry the key, so all of them go through one function.
+
+`vlc-prompts.ts` decides what to say: "Skip intro? Press Enter" for a part that
+will not skip by itself, "Resumed at 18:32. Backspace starts over", and Kunai's
+notices (`showOsdMessage`). `n` and `p` ask Kunai for the next and previous
+episode. VLC's own `n` and `p` start the same file again, so they are unset; its
+toolbar buttons still do that.
+
+A poll runs every 500 ms, so a key takes up to that long. Text needs VLC's
+freetype plugin, which Arch packages apart: `missingVlcPlugin` finds it missing,
+and `kunai doctor` says so.
 
 ## Measured (VLC 3.0.24, Linux, generated media, 2026-11-25)
 
@@ -108,6 +127,10 @@ no Kunai overlay.
 | `pl_previous` after `in_play`                       | plays the previous file again; `pl_empty` before `in_play` prevents it                                                                                                                   |
 | `addsubtitle`                                       | loads a local path without showing it; HTTP is ignored. `subtitle_track&val=N` shows it, N from `Stream N` of type Subtitle, `-1` hides                                                  |
 | `:audio-language`, `:sub-language`                  | work per item, two or three letter codes; without them no embedded subtitle shows and the first audio plays                                                                              |
+| `vlc.osd.message` in a page                         | draws on the picture (seen on screen); a second one in the same channel replaces it                                                                                                      |
+| `key-pressed`                                       | Enter 13, Backspace 8, letters as ASCII; keeps its value until set back to 0, which triggers nothing                                                                                     |
+| `:input-slave` with two addresses                   | one option, joined with `#`                                                                                                                                                              |
+| Volume                                              | 256 to 128 confirmed with ALSA's `null` device; `--aout=dummy` always reports 0                                                                                                          |
 | `:no-spu`                                           | hides every subtitle; a later `subtitle_track` still works                                                                                                                               |
 | Arch packages                                       | `vlc` alone has no H.264 decoder, no subtitle text and no TS demuxer; `vlc-plugins-all` has all of them                                                                                  |
 
@@ -126,10 +149,8 @@ exiting without ever opening the input → `error`.
 
 ## Not yet
 
-An on-screen skip prompt, and the Kunai menu and share key inside the player.
-`stats.demuxreadbytes` rises for HTTP and HLS, so `networkEvidence` is possible
-but not used. Flatpak VLC is not
-used: its private `/tmp` cannot see the session config. macOS and Windows
+The Kunai menu and share key inside the player, and mpv's countdown before an
+automatic skip. Flatpak VLC is not used: its private `/tmp` cannot see the session config. macOS and Windows
 discovery paths are implemented but unmeasured; the native test
 (`apps/cli/test/integration/vlc-player-native.test.ts`) runs wherever VLC is
 installed.
