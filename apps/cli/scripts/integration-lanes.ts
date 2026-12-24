@@ -75,6 +75,7 @@ export async function runIntegrationLanes(
   const lanes = laneArgs.map((args) => {
     const child = Bun.spawn([...command, ...args], {
       cwd,
+      env: process.env,
       stdout: "pipe",
       stderr: "pipe",
       stdin: "ignore",
