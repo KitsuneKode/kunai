@@ -1,10 +1,10 @@
-/* Four colors, one for each kind of thing you can watch. The first three are the app's own, from
-   packages/design/src/tokens.ts; YouTube has none there, so this one belongs to the site. */
+/* Four colors, one for each kind of thing you can watch. They are the app's own: `typeMovie`,
+   `typeSeries`, `typeAnime` and `typeVideo` in packages/design/src/tokens.ts. */
 :root {
   --films: #ebc95c;
   --series: #4ad0cf;
   --anime: #d885f1;
-  --youtube: #ff7d66;
+  --youtube: #b4dc6a;
   --ink: #170d14;
   --paper: #fffdfa;
   /* Kanna, and the one thing to press. Only ever on ink: on the four colors it disappears. */
@@ -27,7 +27,7 @@
 }
 [data-kind="youtube"] {
   --world: var(--youtube);
-  --world-text: light-dark(#ad3119, #ff7d66);
+  --world-text: light-dark(#4b6400, #b4dc6a);
 }
 
 /* Follows the system, unless the visitor picked one with the switch in the footer. */

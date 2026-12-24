@@ -222,7 +222,7 @@ the page. The docs framework, its search dialog and its theme code load in
 `apps/docs/app/docs/layout.tsx` and nowhere else.
 
 The page is painted in the color of what you are watching: films gold, series teal, anime orchid,
-YouTube coral. `data-kind` on an element sets `--world` for everything inside it, and pink is kept
+YouTube leaf green, the same as in the app. `data-kind` on an element sets `--world` for everything inside it, and pink is kept
 for Kanna and the main button. Text on a color is always ink. The tokens are in
 `apps/docs/app/styles/tokens.css`, and `apps/docs/test/palette.test.ts` measures the contrast.
 One shape repeats: the slanted cut, `--cut`.
