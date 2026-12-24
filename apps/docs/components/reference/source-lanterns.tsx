@@ -40,7 +40,7 @@ export function SourceLanterns({
 
   return (
     <div className="source-group">
-      <h3 id={heading}>{name}</h3>
+      <h2 id={heading}>{name}</h2>
       <div
         ref={ref}
         className="source-line"
