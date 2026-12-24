@@ -97,9 +97,7 @@ const config = {
   // Every guide is also plain Markdown: at its own address with `.md` after it,
   // and for any reader that asks for `text/markdown`.
   async rewrites() {
-    const asksForMarkdown = [
-      { type: "header", key: "accept", value: "(.*)text/markdown(.*)" },
-    ];
+    const asksForMarkdown = [{ type: "header", key: "accept", value: "(.*)text/markdown(.*)" }];
     return {
       beforeFiles: [
         { source: "/docs.md", destination: "/guide-text/docs" },
