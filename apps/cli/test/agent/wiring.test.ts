@@ -1073,7 +1073,7 @@ describe("agent wiring · playback failure", () => {
           showFailure?.();
           await s.waitForFrame((f) => f.includes("VLC is not installed"), "VLC failure");
           const panel = s.frame().split("VLC is not installed")[1];
-          expect(panel).toContain("sudo pacman -S vlc vlc-plugin-ffmpeg");
+          expect(panel).toContain("sudo pacman -S vlc vlc-plugins-all");
           expect(panel).not.toContain("apt install");
           expect(s.inspect().history()).toEqual([]);
         },

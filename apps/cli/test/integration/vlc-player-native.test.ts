@@ -6,7 +6,8 @@ import { join } from "node:path";
 import { createPlaybackOutputGate } from "@/infra/player/playback-output-gate";
 import type { PlayerControlService } from "@/infra/player/PlayerControlService";
 import type { PlayerPlaybackEvent } from "@/infra/player/PlayerService";
-import { defaultVlcRuntime, VlcPlayerService } from "@/infra/player/vlc/vlc-player-service";
+import { VlcPlayerService } from "@/infra/player/vlc/vlc-player-service";
+import { defaultVlcRuntime } from "@/infra/player/vlc/vlc-runtime";
 import type { LocalPlaybackSource } from "@/services/offline/local-playback-source";
 
 import { nativeBinary } from "./helpers/native-binaries";
@@ -57,7 +58,13 @@ async function makeClip(path: string, seconds: number): Promise<void> {
 async function playThroughVlc(path: string, extraArgs: readonly string[]) {
   let active: Parameters<PlayerControlService["setActive"]>[0] = null;
   const service = new VlcPlayerService({
-    playerControl: { setActive: (control) => (active = control), getActive: () => active },
+    playerControl: {
+      setActive: (control) => (active = control),
+      getActive: () => active,
+      nextCurrentPlayback: async () => true,
+      previousCurrentPlayback: async () => true,
+    },
+    findYoutubeMedia: async () => null,
     runtime: {
       ...defaultVlcRuntime,
       // Headless: no window, no sound, the user's VLC interface not shown.
@@ -132,7 +139,13 @@ nativeTest(
 function headlessService(spawned: string[][]) {
   let active: Parameters<PlayerControlService["setActive"]>[0] = null;
   const service = new VlcPlayerService({
-    playerControl: { setActive: (control) => (active = control), getActive: () => active },
+    playerControl: {
+      setActive: (control) => (active = control),
+      getActive: () => active,
+      nextCurrentPlayback: async () => true,
+      previousCurrentPlayback: async () => true,
+    },
+    findYoutubeMedia: async () => null,
     runtime: {
       ...defaultVlcRuntime,
       spawn: (argv) => {

@@ -50,8 +50,7 @@ export function softwareApplicationJsonLd(input: {
     applicationSubCategory: "Command Line Media Player",
     operatingSystem: "Linux, macOS, Windows",
     ...(input.version ? { softwareVersion: input.version } : null),
-    softwareRequirements:
-      "mpv or VLC for films, series and anime; mpv and yt-dlp for YouTube; yt-dlp for downloads",
+    softwareRequirements: "mpv or VLC; yt-dlp for YouTube and downloads",
     downloadUrl: "https://github.com/KitsuneKode/kunai/releases/latest",
     license: "https://github.com/KitsuneKode/kunai/blob/main/LICENSE",
     isAccessibleForFree: true,

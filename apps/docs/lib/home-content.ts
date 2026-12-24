@@ -97,7 +97,7 @@ export const homeQuestions: readonly HomeQuestion[] = [
   {
     question: "What do I need to run Kunai?",
     answer:
-      "Kunai runs on Linux, macOS and Windows. Use mpv or VLC for films, series and anime. YouTube requires mpv and yt-dlp. Android support through Termux is experimental.",
+      "Kunai runs on Linux, macOS and Windows. It plays in mpv or VLC. YouTube also needs yt-dlp. Android support through Termux is experimental.",
     link: { label: "Choose your system", href: "/docs/users/platforms" },
   },
   {

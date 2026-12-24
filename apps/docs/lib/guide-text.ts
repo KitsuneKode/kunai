@@ -52,7 +52,7 @@ const systems = () =>
 const steps = () =>
   [
     `1. Install Kunai. On Linux and macOS, run \`${NATIVE_INSTALL_SH}\`. In Windows PowerShell, run \`${NATIVE_INSTALL_PS1}\`.`,
-    "2. Check that you have mpv or VLC. YouTube uses mpv and also needs yt-dlp.",
+    "2. Check that you have mpv or VLC. YouTube also needs yt-dlp.",
     "3. In a new terminal, type `kunai` and press Enter.",
   ].join("\n");
 const guides = (tag: string) => {

@@ -38,7 +38,7 @@ export function QuickStartSteps() {
         <h3>Check your player</h3>
         <p>
           If you already have mpv or VLC, you’re ready to try a film. Otherwise, install mpv.
-          YouTube uses mpv and also needs yt-dlp.
+          YouTube also needs yt-dlp.
         </p>
         <Tabs items={PLAYERS.map((player) => player.system)}>
           {PLAYERS.map((player) => (

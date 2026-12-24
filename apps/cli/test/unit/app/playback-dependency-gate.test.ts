@@ -65,8 +65,8 @@ describe("gatePlaybackDependencies", () => {
     expect(result.dependency).toBe("vlc");
     expect(result.problem.cause).toBe("vlc-missing");
     expect(result.problem.userMessage).toContain("--player mpv");
-    expect(result.problem.userMessage).toContain("sudo pacman -S vlc vlc-plugin-ffmpeg");
-    expect(result.remediation.commands).toContain("sudo pacman -S vlc vlc-plugin-ffmpeg");
+    expect(result.problem.userMessage).toContain("sudo pacman -S vlc vlc-plugins-all");
+    expect(result.remediation.commands).toContain("sudo pacman -S vlc vlc-plugins-all");
     expect(result.problem.userMessage).not.toContain("apt install mpv");
   });
 

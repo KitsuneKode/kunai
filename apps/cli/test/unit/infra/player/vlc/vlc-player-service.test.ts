@@ -7,12 +7,8 @@ import type { PlaybackResult, StreamInfo } from "@/domain/types";
 import type { ActivePlayerControl } from "@/infra/player/PlayerControlService";
 import type { PlayerOptions, PlayerPlaybackEvent } from "@/infra/player/PlayerService";
 import { stopSharedStreamGateway } from "@/infra/player/stream-gateway";
-import {
-  VlcLaunchError,
-  VlcPlayerService,
-  type VlcRuntime,
-  isSafeVlcTarget,
-} from "@/infra/player/vlc/vlc-player-service";
+import { VlcPlayerService } from "@/infra/player/vlc/vlc-player-service";
+import { isSafeVlcTarget, VlcLaunchError, type VlcRuntime } from "@/infra/player/vlc/vlc-runtime";
 import type { JsonValue } from "@kunai/types";
 
 afterEach(() => stopSharedStreamGateway());
@@ -123,8 +119,11 @@ function harness(script: Script, discovered?: string | null) {
         active = control;
       },
       getActive: () => active,
+      nextCurrentPlayback: async () => true,
+      previousCurrentPlayback: async () => true,
     },
     runtime: vlc.runtime,
+    findYoutubeMedia: async () => null,
   });
   const events: PlayerPlaybackEvent[] = [];
   const options: PlayerOptions = {
@@ -267,7 +266,7 @@ describe("VlcPlayerService", () => {
     const ytdl = harness(() => null);
     await expect(
       ytdl.service.play({ ...STREAM, requiresYtdl: true }, ytdl.options),
-    ).rejects.toThrow("mpv is not installed");
+    ).rejects.toThrow("or install mpv");
 
     // Provider targets are HTTP(S) only, as with mpv: no files, no other schemes.
     for (const unsafe of [

@@ -39,8 +39,8 @@ export const DETACHED_HANDOFF_CAPABILITIES: PlayerCapabilities = Object.freeze({
 /**
  * Desktop VLC, observed through its loopback HTTP interface (see
  * `infra/player/vlc/`). Headers reach it through the stream gateway; intro,
- * recap and credits skip by seeking (`vlc-auto-skip.ts`). Only the on-screen
- * prompts and keys Kunai adds to mpv's window are missing.
+ * recap and credits skip by seeking (`vlc-auto-skip.ts`), and prompts are
+ * written on the picture (`vlc-prompts.ts`).
  */
 export const VLC_CAPABILITIES: PlayerCapabilities = Object.freeze({
   observation: "managed",
@@ -50,7 +50,5 @@ export const VLC_CAPABILITIES: PlayerCapabilities = Object.freeze({
   progressEvents: true,
   completion: true,
   autoSkip: true,
-  // Kunai does not read VLC's byte counters, so a stalled startup gets the full
-  // budget rather than the 15 s no-data cut (see #780).
-  networkEvidence: false,
+  networkEvidence: true,
 });

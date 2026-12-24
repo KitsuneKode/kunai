@@ -106,7 +106,8 @@ export const MPV_INSTALL: PlatformInstall = {
 };
 
 export const VLC_INSTALL: PlatformInstall = {
-  arch: "sudo pacman -S vlc vlc-plugin-ffmpeg",
+  // Arch ships VLC in parts: `vlc` alone draws no subtitles and lacks decoders.
+  arch: "sudo pacman -S vlc vlc-plugins-all",
   debian: "sudo apt install vlc",
   fedora: "sudo dnf install vlc",
   suse: "sudo zypper install vlc",

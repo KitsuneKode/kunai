@@ -132,19 +132,28 @@ export function buildDependencyRows(
       : null),
   });
 
-  const vlcIssue = issue("vlc-missing");
+  const vlcPluginIssue = issue("vlc-plugin-missing");
+  const vlcIssue = issue("vlc-missing") ?? vlcPluginIssue;
   const vlcRequired = snapshot.vlcRequired;
   rows.push({
     id: "vlc",
     name: "VLC",
     scope: "always",
-    state: vlcRequired && !snapshot.vlc ? "degraded" : "ok",
+    state: vlcIssue ? "degraded" : "ok",
     role: "Plays the video",
-    detail: snapshot.vlc ? "found" : vlcRequired ? "not found" : "not required by selected player",
+    detail: vlcPluginIssue
+      ? "a plugin is missing"
+      : snapshot.vlc
+        ? "found"
+        : vlcRequired
+          ? "not found"
+          : "not required by selected player",
     fix: vlcIssue ? fixFor(vlcIssue.install, target) : null,
     ...(vlcRequired && !snapshot.vlc
       ? { consequence: "Nothing can play until this is installed." }
-      : null),
+      : vlcPluginIssue
+        ? { consequence: vlcPluginIssue.message }
+        : null),
   });
 
   const ytDlpIssue = issue("yt-dlp-missing");

@@ -51,6 +51,7 @@ function vlc(): Player {
     state: "playing",
     positionSeconds: 100,
     durationSeconds: 1_000,
+    readBytes: 0,
     displayedPictures: 1,
     rate: 1,
     volume: 179,

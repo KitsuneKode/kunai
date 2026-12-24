@@ -344,7 +344,7 @@ export function playerOptions(platform = detectPlayerPlatform()): readonly EnumO
     {
       value: "vlc",
       label: "VLC",
-      detail: android ? "Always this player" : "Always this player, except YouTube",
+      detail: "Always this player",
     },
   ];
 }

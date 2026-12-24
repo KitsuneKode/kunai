@@ -15,7 +15,7 @@ export const metadata: Metadata = buildPageMetadata({
   absoluteTitle: true,
   description: HOME_DESCRIPTION,
   socialDescription:
-    "Kunai opens films, series and anime in mpv or VLC. YouTube uses mpv. Free and open source.",
+    "Kunai opens films, series, anime and YouTube in mpv or VLC. Free and open source.",
   path: "/",
 });
 

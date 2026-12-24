@@ -8,7 +8,7 @@
 
 </div>
 
-Kunai is free and open source. It finds a stream on a third-party site, opens it in your player and remembers where you stopped. Use mpv or VLC for films, series and anime. YouTube needs mpv and yt-dlp. Downloads need yt-dlp too.
+Kunai is free and open source. It finds a stream on a third-party site, opens it in your player and remembers where you stopped. It plays in mpv or VLC. YouTube and downloads also need yt-dlp.
 
 [Set up a player](https://kunai.kitsunekode.in/docs/users/mpv-setup) / [See other install options](https://kunai.kitsunekode.in/docs/users/install-and-update)
 
