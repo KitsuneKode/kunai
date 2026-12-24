@@ -28,6 +28,9 @@ visibly different.
 - Active playback keeps destructive actions explicit. Opening a picker never
   changes source, quality, provider, or episode until a row is confirmed.
 
+- `Ctrl+G`, or a click on Home in the corner, goes home from any page. It stops
+  a playing video and keeps your place in it.
+
 ## Text Editing
 
 | Key                    | Action                        |
@@ -146,6 +149,13 @@ These keys are available while `mpv` is active and the shell is supervising it.
 | `Ctrl+R`    | Refresh / recover the current stream                                                                                                               |
 | `s`         | Reload subtitles                                                                                                                                   |
 | `b`         | Manually skip the currently offered timing segment                                                                                                 |
+| `Space`     | Pause, or carry on                                                                                                                                 |
+| `←` / `→`   | Back or forward 10 seconds; with `Shift`, one minute                                                                                               |
+| `↑` / `↓`   | Louder or quieter                                                                                                                                  |
+| `]` `[` `=` | Faster, slower, normal speed                                                                                                                       |
+| `0` to `9`  | Jump to that tenth of the video                                                                                                                    |
+| `w`         | Open Up Next                                                                                                                                       |
+| `z`         | Sleep timer; the sound fades, then the video stops                                                                                                 |
 | `m`         | Open title control menu                                                                                                                            |
 | `/memory`   | Toggle the temporary memory/health panel                                                                                                           |
 | `x`         | Toggle stop-after-current when available                                                                                                           |
