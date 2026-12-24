@@ -72,7 +72,7 @@ export default function HomePageShell() {
           </p>
           <SourceLine sources={sources.films.slice(0, 5)} />
           <p className="note">
-            Real sources, pretend outage.{" "}
+            These are real sources, but nothing here is really down.{" "}
             <Link href="/docs/users/provider-status" prefetch={false}>
               See the latest check
             </Link>

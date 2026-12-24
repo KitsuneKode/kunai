@@ -86,6 +86,11 @@ retry time elapses. A job left `running` after a crash is reclaimed only after i
 heartbeat lease expires, so a second Kunai process that still owns the job is not
 stolen. Completed files in `/library` are unaffected.
 
+A paused or interrupted download continues from what it already has, as long as
+the source still offers the same file. If the source sends a different one, Kunai
+starts that download again. When your computer loses its connection, the
+download waits and goes on by itself.
+
 ## Safety Rules
 
 - Kunai does not silently delete completed artifacts.

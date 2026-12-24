@@ -54,7 +54,7 @@ export function SourceLine({ sources }: { readonly sources: readonly string[] })
           Light them again
         </button>
       ) : (
-        <p className="lamps__hint">Blow one out.</p>
+        <p className="lamps__hint">Click a lantern to blow it out.</p>
       )}
     </div>
   );
