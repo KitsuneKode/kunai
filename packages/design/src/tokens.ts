@@ -95,7 +95,6 @@ const typeAnime = "#d885f1"; // orchid
 const typeSeries = "#4ad0cf"; // teal
 const typeMovie = "#ebc95c"; // gold
 const typeVideo = "#b4dc6a"; // young leaf, between gold and the mint of "done"
-const typeMixed = "#a48fb8"; // soft plum — the optical blend, for mixed days
 
 // Watch-activity heat ramp — rose, 5-step (brand-aligned; mint stays reserved
 // for success). Stats may overlay type hue per the paint-mix model in the spec.
@@ -151,7 +150,6 @@ export const tokens = {
   typeSeries,
   typeMovie,
   typeVideo,
-  typeMixed,
 
   heatRamp,
 } as const;

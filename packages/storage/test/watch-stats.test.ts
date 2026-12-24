@@ -11,7 +11,7 @@ afterEach(() => {
 
 function repos(): { history: HistoryRepository; stats: WatchStatsRepository } {
   const db = stores.store("watch-stats", "data");
-  return { history: new HistoryRepository(db), stats: new WatchStatsRepository(db) };
+  return { history: new HistoryRepository(db), stats: new WatchStatsRepository(db, ["allanime"]) };
 }
 
 const windowStart = "2026-06-01T00:00:00.000Z";
