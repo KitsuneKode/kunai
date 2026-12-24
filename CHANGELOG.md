@@ -2,6 +2,10 @@
 
 ## v0.5.0
 
+Kunai has a new look, starts faster and plays from more sources.
+
+Artwork fills the screen, everything answers to the mouse as well as the keyboard, and VLC now does nearly everything mpv does. Sources are repaired without a new version, downloads continue where they stopped, and Kanna the pink fox walks about while you choose. Everything that changed is below.
+
 When nothing plays, one screen says why with the best next step selected, and artwork stays put while a title loads.
 
 The install command now works on a Mac without Homebrew's OpenSSL and on a Windows PC without Git. The installers check the release signature themselves when OpenSSL 3 is missing. The install and troubleshooting guides are shorter and in plain words.
@@ -30,7 +34,7 @@ Redesign the terminal interface around full-screen artwork. Typing anywhere star
 Add Sumi Sakura, a neutral dark theme, and make it the default. Ember Dusk is still in `/theme`, and a theme you chose is kept.
 Playback has its own screens: which source is being asked, a remote with the time left, a countdown you can start or stop, and what to watch after.
 Kunai no longer hangs on "finding stream" when your chosen source is missing from this version. It says so, and `p` picks another.
-There is no setup to finish any more. Kunai opens on the search field, stops first only when no video player is installed, and `/setup` shows what this computer has.
+There is no setup to finish any more. `/setup` shows what this computer has.
 The usage question is asked once, when you quit, and shows the whole message.
 
 Up Next is on the home screen with every title in it, Ctrl+N adds the title you are looking at, and W shows the list while you watch.
@@ -86,7 +90,7 @@ Show the title you are watching in Discord's member list, with the poster and Ka
 
 Search forgives typos, opens pasted TMDB, IMDb, AniList, MyAnimeList, YouTube and Kunai links, lists recent searches with ↑, keeps your words when you change lane, and always offers a next step when nothing matches.
 
-The first start opens with a short film and its own music, then asks what you watch and which colours you like. Any key skips it, and `/welcome` plays it again. Petting Kanna makes her purr, and a finished download plays one note. Settings has a switch for all sounds.
+The first start opens with a short film and its own music, then asks what you watch and which colors you like. Any key skips it, and `/welcome` plays it again. Petting Kanna makes her purr, and a finished download plays one note. Settings has a switch for all sounds.
 
 History, Up Next, playlists, saved titles, downloads and notifications share one screen with artwork, the same keys and mouse, and undo for everything you remove.
 
@@ -187,7 +191,7 @@ If mpv has to reconnect while you are paused, it stays paused.
 
 When a network drops a connection before it opens, Kunai connects again at once instead of giving up on the source.
 
-If VLC is your player, YouTube videos open in mpv when you have it.
+A YouTube video that VLC cannot open plays in mpv when you have it.
 
 Artwork behind the text is smooth. Drawn lines no longer have jagged edges.
 
@@ -209,7 +213,7 @@ While something loads, Kunai lists every source it is asking and which ones don'
 
 Move to another source when a stream freezes for good, for example after a seek or a reload that never finishes, and keep your place. Waking the computer no longer counts as a frozen stream.
 
-Remove shared TMDB credentials from release builds. Catalog browsing uses keyless mirrors by default. For direct lookups, add a key in Settings → Accounts. To connect a TMDB account, set `KUNAI_TMDB_API_KEY` and restart Kunai. Existing sessions stay on disk while the key is missing.
+Remove shared TMDB credentials from release builds. Catalog browsing uses keyless mirrors by default. For direct lookups or to connect a TMDB account, add your own key in Settings → Accounts. Existing sessions stay on disk while the key is missing.
 
 The title menu is named after the title and lists only what you can do right now, and problems on the home screen are said in plain words.
 

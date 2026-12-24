@@ -220,7 +220,7 @@ You can browse without a key. To use TMDB directly when the mirrors are slow or 
 
 With your key, Kunai asks TMDB directly first. Without a key it uses third-party mirrors. Credentials never go to those mirrors. Your key is stored in your system's credential store (macOS Keychain, Windows Credential Manager, or Secret Service on Linux) when one is available, not in `config.json`. If TMDB ever rejects it, Kunai keeps working on its fallbacks and `/diagnostics` says so under **Service keys**.
 
-For TMDB account sync, set `KUNAI_TMDB_API_KEY` in your environment and restart Kunai. It overrides the catalog setting. You may need to reconnect when switching application keys.
+The same key connects your TMDB account. If you set `KUNAI_TMDB_API_KEY` in your environment, Kunai uses that one instead. You may need to connect again after changing keys.
 
 ## Provider domains
 

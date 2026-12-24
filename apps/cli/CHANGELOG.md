@@ -4,6 +4,10 @@
 
 ### Minor Changes
 
+- Kunai has a new look, starts faster and plays from more sources.
+
+  Artwork fills the screen, everything answers to the mouse as well as the keyboard, and VLC now does nearly everything mpv does. Sources are repaired without a new version, downloads continue where they stopped, and Kanna the pink fox walks about while you choose. Everything that changed is below.
+
 - [#941](https://github.com/KitsuneKode/kunai/pull/941) [`ac544aa`](https://github.com/KitsuneKode/kunai/commit/ac544aaec63c530ae9f5ceb41672cca8377b8c6f) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - When nothing plays, one screen says why with the best next step selected, and artwork stays put while a title loads.
 
 - [#941](https://github.com/KitsuneKode/kunai/pull/941) [`1dceac9`](https://github.com/KitsuneKode/kunai/commit/1dceac9a88481a64296cdd5eb908959a994df109) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - The install command now works on a Mac without Homebrew's OpenSSL and on a Windows PC without Git. The installers check the release signature themselves when OpenSSL 3 is missing. The install and troubleshooting guides are shorter and in plain words.
@@ -32,7 +36,7 @@
   Add Sumi Sakura, a neutral dark theme, and make it the default. Ember Dusk is still in `/theme`, and a theme you chose is kept.
   Playback has its own screens: which source is being asked, a remote with the time left, a countdown you can start or stop, and what to watch after.
   Kunai no longer hangs on "finding stream" when your chosen source is missing from this version. It says so, and `p` picks another.
-  There is no setup to finish any more. Kunai opens on the search field, stops first only when no video player is installed, and `/setup` shows what this computer has.
+  There is no setup to finish any more. `/setup` shows what this computer has.
   The usage question is asked once, when you quit, and shows the whole message.
 
 - [#952](https://github.com/KitsuneKode/kunai/pull/952) [`1ffd4ea`](https://github.com/KitsuneKode/kunai/commit/1ffd4eaeed14610c5c957104e30137811a173c75) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Up Next is on the home screen with every title in it, Ctrl+N adds the title you are looking at, and W shows the list while you watch.
@@ -88,7 +92,7 @@
 
 - [#941](https://github.com/KitsuneKode/kunai/pull/941) [`c1a5ccc`](https://github.com/KitsuneKode/kunai/commit/c1a5ccc54d96582ac4d1d3ed5fe44e90bc1b2d45) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Search forgives typos, opens pasted TMDB, IMDb, AniList, MyAnimeList, YouTube and Kunai links, lists recent searches with ↑, keeps your words when you change lane, and always offers a next step when nothing matches.
 
-- [#941](https://github.com/KitsuneKode/kunai/pull/941) [`4bad148`](https://github.com/KitsuneKode/kunai/commit/4bad148947df5052ebbfaf7176828a0c78fd091a) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - The first start opens with a short film and its own music, then asks what you watch and which colours you like. Any key skips it, and `/welcome` plays it again. Petting Kanna makes her purr, and a finished download plays one note. Settings has a switch for all sounds.
+- [#941](https://github.com/KitsuneKode/kunai/pull/941) [`4bad148`](https://github.com/KitsuneKode/kunai/commit/4bad148947df5052ebbfaf7176828a0c78fd091a) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - The first start opens with a short film and its own music, then asks what you watch and which colors you like. Any key skips it, and `/welcome` plays it again. Petting Kanna makes her purr, and a finished download plays one note. Settings has a switch for all sounds.
 
 - [#941](https://github.com/KitsuneKode/kunai/pull/941) [`24f43f6`](https://github.com/KitsuneKode/kunai/commit/24f43f6c3293d23f51aab42d2ef7a19391a39961) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - History, Up Next, playlists, saved titles, downloads and notifications share one screen with artwork, the same keys and mouse, and undo for everything you remove.
 
@@ -190,7 +194,7 @@
 
 - [#952](https://github.com/KitsuneKode/kunai/pull/952) [`6d2ef46`](https://github.com/KitsuneKode/kunai/commit/6d2ef46a5469dcdc40f79b2bbbd8894d7a1f2347) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - When a network drops a connection before it opens, Kunai connects again at once instead of giving up on the source.
 
-- [#946](https://github.com/KitsuneKode/kunai/pull/946) [`e6031dd`](https://github.com/KitsuneKode/kunai/commit/e6031dd2323f7e04c7d3ad087b53a1c037c57565) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - If VLC is your player, YouTube videos open in mpv when you have it.
+- [#946](https://github.com/KitsuneKode/kunai/pull/946) [`e6031dd`](https://github.com/KitsuneKode/kunai/commit/e6031dd2323f7e04c7d3ad087b53a1c037c57565) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - A YouTube video that VLC cannot open plays in mpv when you have it.
 
 - [#939](https://github.com/KitsuneKode/kunai/pull/939) [`7c358a7`](https://github.com/KitsuneKode/kunai/commit/7c358a763ef98c6c32a6636a21b084789f80ab80) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Artwork behind the text is smooth. Drawn lines no longer have jagged edges.
 
@@ -211,7 +215,7 @@
 
 - [#943](https://github.com/KitsuneKode/kunai/pull/943) [`88014cd`](https://github.com/KitsuneKode/kunai/commit/88014cd81250557034e76c54022e77dfb717e899) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Move to another source when a stream freezes for good, for example after a seek or a reload that never finishes, and keep your place. Waking the computer no longer counts as a frozen stream.
 
-- [#930](https://github.com/KitsuneKode/kunai/pull/930) [`c25b6ca`](https://github.com/KitsuneKode/kunai/commit/c25b6ca76351d6279cc0a4aa65716b4bc4c94504) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Remove shared TMDB credentials from release builds. Catalog browsing uses keyless mirrors by default. For direct lookups, add a key in Settings → Accounts. To connect a TMDB account, set `KUNAI_TMDB_API_KEY` and restart Kunai. Existing sessions stay on disk while the key is missing.
+- [#930](https://github.com/KitsuneKode/kunai/pull/930) [`c25b6ca`](https://github.com/KitsuneKode/kunai/commit/c25b6ca76351d6279cc0a4aa65716b4bc4c94504) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Remove shared TMDB credentials from release builds. Catalog browsing uses keyless mirrors by default. For direct lookups or to connect a TMDB account, add your own key in Settings → Accounts. Existing sessions stay on disk while the key is missing.
 
 - [#952](https://github.com/KitsuneKode/kunai/pull/952) [`7af9fb0`](https://github.com/KitsuneKode/kunai/commit/7af9fb02bcab435f8fbd5e8075aa89da9eaabe76) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - The title menu is named after the title and lists only what you can do right now, and problems on the home screen are said in plain words.
 
