@@ -5,9 +5,11 @@ const REPO_API = "https://api.github.com/repos/KitsuneKode/kunai";
 /**
  * Star count for the repo.
  *
- * Unauthenticated GitHub API allows ~60 requests/hour per IP, so this is cached
- * for an hour and every failure path returns `null` rather than throwing: the
- * star badge is decoration, and a rate-limited build must still render the page.
+ * Read once per build, never on a timer. This sits in the sidebar of every guide,
+ * and a timer here made every guide a page the server draws again, which search
+ * engines are sent to instead of the ready copy. Every failure path returns
+ * `null` rather than throwing: the star badge is decoration, and a rate-limited
+ * build must still render the page.
  * Callers render the plain "Star on GitHub" link when this is `null`.
  */
 export async function fetchGithubStarCount(): Promise<number | null> {
@@ -25,7 +27,7 @@ export async function fetchGithubStarCount(): Promise<number | null> {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       signal: AbortSignal.timeout(5000),
-      next: { revalidate: 3600 },
+      cache: "force-cache",
     });
     if (!response.ok) return null;
 

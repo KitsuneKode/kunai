@@ -16,7 +16,10 @@
 #     apps/relay-server packages/relay packages/providers packages/core \
 #     packages/types package.json bun.lock
 #
-#   # docs (root dir apps/docs) — `docs/` holds the site content, and
+#   # docs (root dir apps/docs) — only main and branches named `feat/website*` or
+#   #   `fix/site*` deploy; a build this script skips still uses up one of the 100
+#   #   daily deployments. In vercel.json the pattern must be `**`: `*` does not
+#   #   match a name with a slash, so every `feat/…` push used to deploy. `docs/` holds the site content, and
 #   # `bun run generate` embeds tables read from these apps/cli sources;
 #   # extend this list if sync-code-metadata.ts learns new inputs.
 #   bash "$(git rev-parse --show-toplevel)/scripts/vercel-ignored-build.sh" \

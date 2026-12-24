@@ -1,11 +1,11 @@
 import generatedMascot from "@/lib/generated-mascot.json";
 import { ImageResponse } from "next/og";
-import sharp from "sharp";
 
 import socialAssets from "./social-assets.json";
 
 export const SOCIAL_SIZE = { width: 1200, height: 630 } as const;
 export const SOCIAL_TYPE = "image/jpeg";
+export const SOCIAL_TYPE_PNG = "image/png";
 
 const DISPLAY = Uint8Array.from(Buffer.from(socialAssets.font, "base64")).buffer;
 
@@ -46,9 +46,12 @@ type SocialCard = {
 /**
  * What a Kunai link looks like in a chat: a picture, a few large words and one
  * line. It is read at thumbnail size, so anything smaller is left out.
+ *
+ * This one is a PNG, for cards drawn while someone waits. Cards drawn at build
+ * time use `socialCard`, which is smaller.
  */
-export async function socialCard({ headline, line, art }: SocialCard): Promise<Response> {
-  const card = new ImageResponse(
+export function socialCardPng({ headline, line, art }: SocialCard): Response {
+  return new ImageResponse(
     <div
       style={{
         width: "100%",
@@ -109,19 +112,24 @@ export async function socialCard({ headline, line, art }: SocialCard): Promise<R
     </div>,
     { ...SOCIAL_SIZE, fonts: [{ name: "Dela Gothic One", data: DISPLAY, style: "normal" }] },
   );
-  return smaller(card);
 }
 
 /**
- * The same card as a JPEG. ImageResponse only writes PNG, which made a painted
- * card a megabyte, and chat apps leave out a preview that large.
+ * The same card as a JPEG, for pages built ahead of time. ImageResponse only writes
+ * PNG, which made a painted card a megabyte, and chat apps leave out a preview that large.
+ *
+ * `sharp` is loaded here and never at the top of the file. Every page loads the
+ * card files to describe its own preview, and on Vercel `sharp` did not load in
+ * the server, so pages answered 500 to search engines and to chat apps.
  */
-async function smaller(card: Response): Promise<Response> {
-  const jpeg = await sharp(await card.arrayBuffer())
+export async function socialCard(card: SocialCard): Promise<Response> {
+  const png = socialCardPng(card);
+  const { default: sharp } = await import("sharp");
+  const jpeg = await sharp(await png.arrayBuffer())
     .jpeg({ quality: 82, mozjpeg: true })
     .toBuffer();
-  const headers = new Headers(card.headers);
+  const headers = new Headers(png.headers);
   headers.set("content-type", SOCIAL_TYPE);
   headers.delete("content-length");
-  return new Response(new Uint8Array(jpeg), { status: card.status, headers });
+  return new Response(new Uint8Array(jpeg), { status: png.status, headers });
 }

@@ -5,6 +5,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 export const dynamic = "force-static";
+// Every release has its page at build time, so an unknown one is a plain 404.
+export const dynamicParams = false;
 
 type ReleaseTagPageProps = {
   readonly params: Promise<{ readonly tag: string }>;
