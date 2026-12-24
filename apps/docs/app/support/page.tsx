@@ -79,7 +79,7 @@ export default function SupportPage() {
             </h2>
             <ul className="logos">
               {logos.map((sponsor) => (
-                <li key={sponsor.name}>
+                <li key={`${sponsor.spot} ${sponsor.name}`}>
                   <SponsorFace sponsor={sponsor} />
                 </li>
               ))}

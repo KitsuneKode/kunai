@@ -7,7 +7,7 @@ export function SponsorWall({ sponsors }: { readonly sponsors: readonly Sponsor[
   return (
     <ul className="wall">
       {sponsors.map((sponsor) => (
-        <li key={sponsor.name}>
+        <li key={`${sponsor.spot} ${sponsor.name}`}>
           <BackerFace sponsor={sponsor} />
         </li>
       ))}

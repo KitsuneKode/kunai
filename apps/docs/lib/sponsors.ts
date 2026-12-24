@@ -4,7 +4,8 @@
  * To add someone: add one entry to `sponsors` and run `bun run sponsors` in
  * `apps/docs`. It fetches the pictures and updates the README; the home page and
  * `/support` read this list. The same command names anybody who sponsors
- * publicly on GitHub and is missing here. The list is written by hand because a
+ * publicly on GitHub and is missing here, and any monthly sponsor here who has
+ * stopped. The list is written by hand because a
  * private sponsor asked not to be named.
  */
 

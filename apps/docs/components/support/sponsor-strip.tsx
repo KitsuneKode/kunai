@@ -30,7 +30,7 @@ export function SponsorStrip({
         {sponsors.length > 0 ? (
           <ul aria-label="Sponsors">
             {sponsors.map((sponsor) => (
-              <li key={sponsor.name}>
+              <li key={`${sponsor.spot} ${sponsor.name}`}>
                 <SponsorFace sponsor={sponsor} />
               </li>
             ))}
