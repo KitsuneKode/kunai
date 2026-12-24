@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app_name">Kunai</string>
+  <string name="search">Search</string>
+  <string name="search_in">Search in Kunai</string>
+  <string name="starting">Starting Kunai</string>
+  <string name="stopped">Kunai stopped</string>
+  <string name="start_again">Start again</string>
+  <string name="old_web_view">Android System WebView is too old</string>
+  <string name="update_web_view">Kunai needs it to draw its pages. Update it in the Play Store, then open Kunai again.</string>
+  <string name="now_playing">Now playing</string>
+  <string name="back_10">Back 10 seconds</string>
+  <string name="forward_10">Forward 10 seconds</string>
+  <string name="play">Play</string>
+  <string name="pause">Pause</string>
+</resources>

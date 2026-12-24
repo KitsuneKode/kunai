@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="in.kitsunekode.kunai">
+  <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+  <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+  <!-- extractNativeLibs: Android only runs a program it has unpacked itself. -->
+  <application
+    android:label="@string/app_name"
+    android:icon="@mipmap/icon"
+    android:theme="@style/Kunai"
+    android:allowBackup="false"
+    android:enableOnBackInvokedCallback="true"
+    android:extractNativeLibs="true"
+    android:networkSecurityConfig="@xml/network">
+    <activity
+      android:name=".MainActivity"
+      android:configChanges="orientation|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density|fontScale"
+      android:exported="true"
+      android:launchMode="singleTask"
+      android:supportsPictureInPicture="true"
+      android:windowSoftInputMode="adjustResize">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+      <intent-filter android:label="@string/search_in">
+        <action android:name="android.intent.action.PROCESS_TEXT" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:mimeType="text/plain" />
+      </intent-filter>
+      <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+    </activity>
+    <service
+      android:name=".PlaybackService"
+      android:exported="false"
+      android:foregroundServiceType="mediaPlayback" />
+  </application>
+</manifest>

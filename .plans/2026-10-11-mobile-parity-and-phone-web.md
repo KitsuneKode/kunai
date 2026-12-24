@@ -1,7 +1,7 @@
 ---
 status: active
 created: "2026-10-11"
-lastReviewed: "2026-12-24"
+lastReviewed: "2026-12-25"
 ---
 
 # Mobile parity and the phone web surface
@@ -124,6 +124,39 @@ section below is the first design; where they differ, this one holds.
 Left for later: YouTube, downloads, settings, sub/dub on the title page, a
 device list with revoke, Chromecast, and opening the page from inside the app.
 Not yet checked on a physical iPhone or Android phone.
+
+## M5 as built: an app to install (2026-12-25)
+
+The owner asked for Kunai on a phone with nothing else to set up.
+
+**Android: `apps/android`.** One APK per processor, with Kunai's own Android
+program inside it and the phone page as its screen. It adds what a browser tab
+cannot do: lock screen and headset controls, a small window over other apps,
+"Search in Kunai" on text picked anywhere, and a search shortcut on the icon.
+
+- Android runs no program that an app wrote or downloaded, only one it unpacked
+  from the app itself. So an update to Kunai is an update to the app.
+- Android 16's Live Updates leave out media, so the media notification is the
+  right surface, not a gap.
+- `kunai serve` stays on `127.0.0.1` with its secret, so other apps on the phone
+  cannot use it.
+
+Before it is published: one signing key kept by the owner for good, a release
+job, an update notice inside the app, and a pass on a real phone.
+
+**iPhone: not built.** An iPhone app cannot start a second program, so Kunai's
+sources have to run inside the app, in JavaScriptCore, with AVPlayer for video.
+
+- The source packages are nearly portable already. What stops them is
+  `node:crypto` in `shared/manifest-bundle.ts` and a few Bun and Node calls.
+- Installing without a paid Apple account means SideStore: the app is signed on
+  the phone with a free Apple ID and signed again every seven days. A Live
+  Activity needs an extension, which uses one more of that account's app ids.
+- No Mac is needed: a hosted macOS machine can build the unsigned app.
+
+Order: portable sources first (they also make the program smaller), then a bare
+app that searches and plays one film, then the lock screen and Dynamic Island.
+Until then an iPhone uses `kunai serve --wifi` and "Add to Home Screen".
 
 ## M3 — `kunai serve`: the phone web surface
 

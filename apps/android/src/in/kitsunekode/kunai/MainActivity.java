@@ -1,0 +1,395 @@
+package in.kitsunekode.kunai;
+
+import android.app.Activity;
+import android.app.PictureInPictureParams;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.content.pm.ActivityInfo;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageInfo;
+import android.content.res.Configuration;
+import android.graphics.Bitmap;
+import android.graphics.Insets;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.util.Log;
+import android.util.Rational;
+import android.view.Gravity;
+import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.window.OnBackInvokedDispatcher;
+import org.json.JSONException;
+
+/** Kunai's phone page, full screen, with Kunai running behind it on this phone. */
+public final class MainActivity extends Activity implements Engine.Listener {
+  /** The first Chromium that can lay the page out. */
+  private static final int OLDEST_WEB_VIEW = 88;
+
+  private Engine engine;
+  private FrameLayout root;
+  private WebView web;
+  private LinearLayout note;
+  private View fullScreen;
+  private WebChromeClient.CustomViewCallback fullScreenDone;
+  private Uri home;
+  /** Where the page goes once Kunai answers: "/" or a search from another app. */
+  private String place = "/";
+  private boolean focusSearch;
+  private boolean onScreen;
+  private boolean playing;
+
+  @Override
+  protected void onCreate(Bundle saved) {
+    super.onCreate(saved);
+    root = new FrameLayout(this);
+    root.setBackgroundColor(getColor(R.color.ground));
+    setContentView(root);
+    if (Build.VERSION.SDK_INT >= 30) {
+      getWindow().setDecorFitsSystemWindows(false);
+      root.setOnApplyWindowInsetsListener(
+          (view, insets) -> {
+            Insets edges =
+                insets.getInsets(
+                    WindowInsets.Type.systemBars()
+                        | WindowInsets.Type.displayCutout()
+                        | WindowInsets.Type.ime());
+            if (fullScreen == null && !isInPictureInPictureMode())
+              view.setPadding(edges.left, edges.top, edges.right, edges.bottom);
+            else view.setPadding(0, 0, 0, 0);
+            return WindowInsets.CONSUMED;
+          });
+    }
+    web = createPage();
+    root.addView(web);
+    if (Build.VERSION.SDK_INT >= 33)
+      getOnBackInvokedDispatcher()
+          .registerOnBackInvokedCallback(
+              OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::goBack);
+    PlaybackService.remote = script -> runOnUiThread(() -> runOnPlayer(script));
+    read(getIntent());
+    say(getString(R.string.starting), "", null);
+    engine = new Engine(this, this);
+    engine.start();
+  }
+
+  private WebView createPage() {
+    if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0)
+      WebView.setWebContentsDebuggingEnabled(true);
+    WebView page = new WebView(this);
+    page.setBackgroundColor(getColor(R.color.ground));
+    page.setOverScrollMode(View.OVER_SCROLL_NEVER);
+    page.setVisibility(View.INVISIBLE);
+    WebSettings settings = page.getSettings();
+    settings.setJavaScriptEnabled(true);
+    settings.setDomStorageEnabled(true);
+    settings.setAllowFileAccess(false);
+    settings.setAllowContentAccess(false);
+    // The next episode starts by itself, with no tap to allow it.
+    settings.setMediaPlaybackRequiresUserGesture(false);
+    page.addJavascriptInterface(new Bridge(), "KunaiApp");
+    page.setWebViewClient(
+        new WebViewClient() {
+          @Override
+          public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+            Uri to = request.getUrl();
+            // The bridge below is for Kunai's own page only, so nothing else opens here.
+            if (home != null && home.getAuthority().equals(to.getAuthority())) return false;
+            try {
+              startActivity(new Intent(Intent.ACTION_VIEW, to));
+            } catch (ActivityNotFoundException noBrowser) {
+              Log.w(Engine.TAG, "Nothing on this phone opens the link");
+            }
+            return true;
+          }
+
+          @Override
+          public void onPageStarted(WebView view, String url, Bitmap icon) {
+            keepAwake(false);
+            PlaybackService.end();
+          }
+
+          @Override
+          public void onPageFinished(WebView view, String url) {
+            if (home == null) return;
+            note.setVisibility(View.GONE);
+            view.setVisibility(View.VISIBLE);
+            Log.i(Engine.TAG, "The page is open");
+          }
+        });
+    page.setWebChromeClient(
+        new WebChromeClient() {
+          @Override
+          public void onShowCustomView(View view, CustomViewCallback done) {
+            showFullScreen(view, done);
+          }
+
+          @Override
+          public void onHideCustomView() {
+            leaveFullScreen();
+          }
+        });
+    return page;
+  }
+
+  /** The calls the page makes. They arrive on another thread. */
+  private final class Bridge {
+    @JavascriptInterface
+    public void playing(String json) {
+      runOnUiThread(
+          () -> {
+            try {
+              show(new Playing(json));
+            } catch (JSONException broken) {
+              Log.w(Engine.TAG, "The page said something this app cannot read");
+            }
+          });
+    }
+
+    @JavascriptInterface
+    public void closed() {
+      runOnUiThread(
+          () -> {
+            keepAwake(false);
+            PlaybackService.end();
+          });
+    }
+
+    @JavascriptInterface
+    public void ready() {
+      runOnUiThread(
+          () -> {
+            if (!focusSearch) return;
+            focusSearch = false;
+            web.requestFocus();
+            web.evaluateJavascript("document.querySelector('input[type=search]')?.focus()", null);
+          });
+    }
+  }
+
+  private void show(Playing now) {
+    keepAwake(!now.paused);
+    PlaybackService.show(this, now);
+    if (now.width > 0 && now.height > 0) setPictureInPictureParams(smallWindow(now));
+  }
+
+  private void keepAwake(boolean awake) {
+    playing = awake;
+    root.setKeepScreenOn(awake);
+    if (!awake && Build.VERSION.SDK_INT >= 31)
+      setPictureInPictureParams(
+          new PictureInPictureParams.Builder().setAutoEnterEnabled(false).build());
+  }
+
+  private PictureInPictureParams smallWindow(Playing now) {
+    // Android refuses shapes wider than 2.39:1 or taller than 1:2.39.
+    double shape = Math.max(0.42, Math.min(2.38, (double) now.width / now.height));
+    PictureInPictureParams.Builder window =
+        new PictureInPictureParams.Builder()
+            .setAspectRatio(new Rational((int) Math.round(shape * 1000), 1000));
+    if (Build.VERSION.SDK_INT >= 31) window.setAutoEnterEnabled(playing);
+    return window.build();
+  }
+
+  @Override
+  protected void onUserLeaveHint() {
+    // From Android 12 the system does this by itself, with a smoother change.
+    if (playing && Build.VERSION.SDK_INT < 31)
+      enterPictureInPictureMode(new PictureInPictureParams.Builder().build());
+  }
+
+  @Override
+  public void onPictureInPictureModeChanged(boolean small, Configuration configuration) {
+    root.requestApplyInsets();
+    web.evaluateJavascript(
+        "document.documentElement.classList.toggle('small-window', " + small + ")", null);
+  }
+
+  private void showFullScreen(View view, WebChromeClient.CustomViewCallback done) {
+    if (fullScreen != null) leaveFullScreen();
+    fullScreen = view;
+    fullScreenDone = done;
+    root.addView(view, new FrameLayout.LayoutParams(-1, -1));
+    setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+    showBars(false);
+  }
+
+  private void leaveFullScreen() {
+    if (fullScreen == null) return;
+    root.removeView(fullScreen);
+    fullScreen = null;
+    fullScreenDone.onCustomViewHidden();
+    setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+    showBars(true);
+  }
+
+  private void showBars(boolean shown) {
+    if (Build.VERSION.SDK_INT >= 30) {
+      WindowInsetsController bars = getWindow().getInsetsController();
+      if (bars == null) return;
+      bars.setSystemBarsBehavior(
+          WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+      if (shown) bars.show(WindowInsets.Type.systemBars());
+      else bars.hide(WindowInsets.Type.systemBars());
+      root.requestApplyInsets();
+    } else {
+      root.setSystemUiVisibility(
+          shown
+              ? View.SYSTEM_UI_FLAG_VISIBLE
+              : View.SYSTEM_UI_FLAG_FULLSCREEN
+                  | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                  | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+    }
+  }
+
+  @Override
+  public void onBackPressed() {
+    goBack();
+  }
+
+  private void goBack() {
+    if (fullScreen != null) leaveFullScreen();
+    else if (web.canGoBack()) web.goBack();
+    else moveTaskToBack(true);
+  }
+
+  @Override
+  protected void onNewIntent(Intent intent) {
+    super.onNewIntent(intent);
+    if (read(intent) && home != null) open("");
+  }
+
+  /** True when the intent asks for a place in the app. */
+  private boolean read(Intent intent) {
+    String action = String.valueOf(intent.getAction());
+    if (action.equals(Intent.ACTION_PROCESS_TEXT)) {
+      CharSequence words = intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT);
+      if (words == null || words.toString().trim().isEmpty()) return false;
+      place = "/?q=" + Uri.encode(words.toString().trim());
+      return true;
+    }
+    focusSearch = action.equals("in.kitsunekode.kunai.SEARCH");
+    if (focusSearch) place = "/";
+    return focusSearch;
+  }
+
+  @Override
+  public void onReady(String link) {
+    if (webViewIsOld()) {
+      say(getString(R.string.old_web_view), getString(R.string.update_web_view), null);
+      return;
+    }
+    home = Uri.parse(link);
+    open("#" + home.getFragment());
+  }
+
+  /**
+   * The secret goes along once. After that it would make a repeated address a jump inside the page
+   * instead of a new load.
+   */
+  private void open(String secret) {
+    web.loadUrl("http://" + home.getAuthority() + place + secret);
+    place = "/";
+  }
+
+  /** The page is drawn by a part of Android that the Play Store updates on its own. */
+  private static boolean webViewIsOld() {
+    PackageInfo drawer = WebView.getCurrentWebViewPackage();
+    if (drawer == null || drawer.versionName == null) return true;
+    try {
+      return Integer.parseInt(drawer.versionName.split("\\.")[0]) < OLDEST_WEB_VIEW;
+    } catch (NumberFormatException unknown) {
+      return false;
+    }
+  }
+
+  @Override
+  public void onStopped(String lastWords) {
+    home = null;
+    keepAwake(false);
+    PlaybackService.end();
+    web.setVisibility(View.INVISIBLE);
+    say(getString(R.string.stopped), lastWords, getString(R.string.start_again));
+  }
+
+  /** Words over the empty page, for the moments it cannot speak for itself. */
+  private void say(String words, String detail, String button) {
+    if (note != null) root.removeView(note);
+    int edge = Math.round(24 * getResources().getDisplayMetrics().density);
+    note = new LinearLayout(this);
+    note.setOrientation(LinearLayout.VERTICAL);
+    note.setGravity(Gravity.CENTER);
+    note.setPadding(edge, edge, edge, edge);
+    note.addView(text(words, 18, R.color.ink));
+    if (!detail.isEmpty()) note.addView(text(detail, 13, R.color.dim));
+    if (button != null) {
+      Button again = new Button(this);
+      again.setText(button);
+      again.setAllCaps(false);
+      again.setOnClickListener(
+          pressed -> {
+            say(getString(R.string.starting), "", null);
+            engine.start();
+          });
+      note.addView(again, new LinearLayout.LayoutParams(-2, -2));
+    }
+    root.addView(note, new FrameLayout.LayoutParams(-1, -1));
+  }
+
+  private TextView text(String words, int size, int color) {
+    TextView view = new TextView(this);
+    view.setText(words);
+    view.setTextSize(size);
+    view.setTextColor(getColor(color));
+    view.setGravity(Gravity.CENTER);
+    view.setPadding(0, 0, 0, size);
+    return view;
+  }
+
+  private void runOnPlayer(String script) {
+    web.evaluateJavascript(
+        "{ const video = document.getElementById('video'); " + script + " }", null);
+  }
+
+  boolean isOnScreen() {
+    return onScreen;
+  }
+
+  @Override
+  protected void onStart() {
+    super.onStart();
+    onScreen = true;
+    // Android may have ended Kunai while the app was away.
+    if (!engine.isRunning() && home != null) {
+      home = null;
+      engine.start();
+    }
+  }
+
+  @Override
+  protected void onStop() {
+    super.onStop();
+    onScreen = false;
+  }
+
+  @Override
+  protected void onDestroy() {
+    PlaybackService.remote = null;
+    PlaybackService.end();
+    engine.stop();
+    root.removeAllViews();
+    web.destroy();
+    super.onDestroy();
+  }
+}

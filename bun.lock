@@ -29,6 +29,14 @@
         "@types/node": "catalog:",
       },
     },
+    "apps/android": {
+      "name": "@kunai/android",
+      "devDependencies": {
+        "@types/bun": "catalog:",
+        "@types/node": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
     "apps/cli": {
       "name": "@kitsunekode/kunai",
       "version": "0.5.0",
@@ -556,6 +564,8 @@
     "@kitsunekode/kunai": ["@kitsunekode/kunai@workspace:apps/cli"],
 
     "@kunai/analytics-ingest": ["@kunai/analytics-ingest@workspace:apps/analytics-ingest"],
+
+    "@kunai/android": ["@kunai/android@workspace:apps/android"],
 
     "@kunai/config": ["@kunai/config@workspace:packages/config"],
 

@@ -2,7 +2,7 @@
  * The phone page. Served as it is written, so it stays plain JavaScript; the
  * types come from `phone-types.ts` and `web/tsconfig.json` checks them.
  *
- * @import { PhoneCard, PhoneEpisode, PhoneEpisodeRef, PhoneError, PhoneHome, PhoneLane, PhonePlay, PhoneProgress, PhoneSearch, PhoneTitle } from "../phone-types"
+ * @import { PhoneApp, PhoneCard, PhoneEpisode, PhoneEpisodeRef, PhoneError, PhoneHome, PhoneLane, PhoneNowPlaying, PhonePlay, PhoneProgress, PhoneSearch, PhoneTitle } from "../phone-types"
  * @typedef {{ view: "home" | "title", key?: string, query?: string }} Place
  */
 
@@ -18,6 +18,8 @@ const player = need("player", HTMLElement);
 const video = need("video", HTMLVideoElement);
 const cover = need("cover", HTMLElement);
 const playing = need("playing", HTMLElement);
+/** The Android app around this page. A browser has none. */
+const app = /** @type {{ KunaiApp?: PhoneApp }} */ (window).KunaiApp;
 
 /**
  * @param {string} path
@@ -112,7 +114,9 @@ async function show() {
   try {
     if (place.view === "title" && place.key) await showTitle(place.key, signal);
     else await showHome(place.query ?? "", signal);
-    if (!signal.aborted) scrollTo(0, scrolled.get(location.search) ?? 0);
+    if (signal.aborted) return;
+    scrollTo(0, scrolled.get(location.search) ?? 0);
+    app?.ready();
   } catch (error) {
     if (signal.aborted) return;
     if (error instanceof Refused && error.answer.pair) return;
@@ -534,6 +538,7 @@ function another() {
 /** @param {string} words */
 function fail(words) {
   clearTimeout(startLimit);
+  app?.closed();
   video.removeAttribute("src");
   video.replaceChildren();
   video.load();
@@ -587,6 +592,7 @@ function swap() {
 
 function close() {
   report("stopped");
+  app?.closed();
   now?.work.abort();
   now = null;
   clearTimeout(startLimit);
@@ -622,6 +628,24 @@ function report(state) {
     return undefined;
   }
   return ask("/api/progress", body).catch(() => ({ finished: false }));
+}
+
+/** Keeps the app's lock screen controls and small window in step with the video. */
+function tellApp() {
+  if (!app || !now?.play || !now.begun) return;
+  const { title, detail, poster } = now.play;
+  /** @type {PhoneNowPlaying} */
+  const state = {
+    title,
+    detail,
+    poster,
+    paused: video.paused,
+    position: video.currentTime,
+    duration: Number.isFinite(video.duration) ? video.duration : 0,
+    width: video.videoWidth,
+    height: video.videoHeight,
+  };
+  app.playing(JSON.stringify(state));
 }
 
 async function offerNext() {
@@ -685,6 +709,8 @@ video.addEventListener("error", () => {
   // It played and then broke: the same episode from here, from another version.
   swap();
 });
+
+for (const change of ["playing", "pause", "seeked"]) video.addEventListener(change, tellApp);
 
 addEventListener("pagehide", () => report("stopped"));
 addEventListener("popstate", () => {

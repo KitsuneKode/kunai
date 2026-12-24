@@ -1,0 +1,210 @@
+#!/usr/bin/env bun
+// Installs the app on the connected phone or emulator and uses it the way a
+// person would. Needs a --debug build, adb, and exactly one device.
+//
+//   bun run test/device.ts <app.apk> [--live "Night of the Living Dead"]
+//
+// --live also searches, plays and seeks a real title, so it needs a source that
+// answers today. Pictures of each step go to dist/device.
+
+import { mkdir } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { parseArgs } from "node:util";
+
+import { $ } from "bun";
+
+const APP = "in.kitsunekode.kunai";
+const DEVTOOLS_PORT = 9444;
+const PICTURES = join(import.meta.dirname, "../dist/device");
+
+const { values, positionals } = parseArgs({
+  allowPositionals: true,
+  options: { live: { type: "string" } },
+});
+const apk = resolve(positionals[0] ?? "");
+
+const shell = (...command: string[]) => $`adb shell ${command}`.quiet().nothrow().text();
+
+async function until<T>(what: string, look: () => Promise<T | false>, seconds = 60): Promise<T> {
+  const end = Date.now() + seconds * 1000;
+  let last: unknown;
+  while (Date.now() < end) {
+    try {
+      const found = await look();
+      if (found !== false) return found;
+    } catch (error) {
+      last = error;
+    }
+    await Bun.sleep(500);
+  }
+  throw new Error(`Not within ${seconds} seconds: ${what}`, { cause: last });
+}
+
+/** Runs one line inside the app's page. */
+async function page(expression: string): Promise<unknown> {
+  const pid = (await shell("pidof", APP)).trim();
+  await $`adb forward tcp:${DEVTOOLS_PORT} localabstract:webview_devtools_remote_${pid}`.quiet();
+  const list = await fetch(`http://127.0.0.1:${DEVTOOLS_PORT}/json`);
+  // SAFETY: Chromium's own list of open pages.
+  const pages = (await list.json()) as { webSocketDebuggerUrl: string; url: string }[];
+  const open = pages.find(({ url }) => url.startsWith("http://127.0.0.1:"));
+  if (!open) throw new Error("Kunai's page is not open");
+  const socket = new WebSocket(open.webSocketDebuggerUrl);
+  try {
+    return await new Promise((done, failed) => {
+      socket.addEventListener("error", () => failed(new Error("The page closed the connection")));
+      socket.addEventListener("open", () =>
+        socket.send(
+          JSON.stringify({
+            id: 1,
+            method: "Runtime.evaluate",
+            params: { expression, awaitPromise: true, returnByValue: true, userGesture: true },
+          }),
+        ),
+      );
+      socket.addEventListener("message", ({ data }) => {
+        const { result } = JSON.parse(String(data));
+        if (result?.exceptionDetails) failed(new Error(result.exceptionDetails.text));
+        else done(result?.result?.value);
+      });
+    });
+  } finally {
+    socket.close();
+  }
+}
+
+const PICKED_TEXT = [
+  "-a android.intent.action.PROCESS_TEXT",
+  "-t text/plain",
+  "--es android.intent.extra.PROCESS_TEXT",
+];
+
+const isTrue = (expression: string) => async () => (await page(expression)) === true;
+
+let steps = 0;
+async function step(name: string, act: () => Promise<unknown>): Promise<void> {
+  const began = Date.now();
+  await act();
+  steps += 1;
+  const file = `${steps}-${name.toLowerCase().replaceAll(/[^a-z]+/g, "-")}.png`;
+  await Bun.write(
+    join(PICTURES, file),
+    await $`adb exec-out screencap -p`.quiet().nothrow().arrayBuffer(),
+  );
+  console.log(`ok  ${name} (${((Date.now() - began) / 1000).toFixed(1)} s)`);
+}
+
+/** What the page would say about a film that is on. */
+const playing = (paused: boolean) =>
+  `KunaiApp.playing(${JSON.stringify(
+    JSON.stringify({
+      title: "Night of the Living Dead",
+      detail: "1968",
+      paused,
+      position: 61,
+      duration: 5760,
+      width: 1920,
+      height: 1080,
+    }),
+  )}) ?? true`;
+
+const openApp = (...extra: string[]) =>
+  shell("am", "start", "-W", "-n", `${APP}/.MainActivity`, ...extra);
+
+async function run(): Promise<void> {
+  await mkdir(PICTURES, { recursive: true });
+  await $`adb install -r ${apk}`.quiet();
+  await shell("am", "force-stop", APP);
+
+  await step("Opens to a page that is already connected", async () => {
+    await openApp();
+    await until("the search box", isTrue(`!!document.querySelector("input[type=search]")`), 90);
+  });
+  await step("Stays inside its own address and keeps the secret out of it", () =>
+    until("a clean address", isTrue(`location.hostname === "127.0.0.1" && location.hash === ""`)),
+  );
+  await step("The search shortcut puts the cursor in the box", async () => {
+    await openApp("-a", `${APP}.SEARCH`);
+    await until("the cursor", isTrue(`document.activeElement?.type === "search"`));
+  });
+  await step("Text picked in another app is searched, twice in a row", async () => {
+    for (const words of ["Nosferatu", "Nosferatu"]) {
+      await page("window.before = true");
+      await openApp(...PICKED_TEXT, words);
+      await until(
+        "a new search",
+        isTrue(`!window.before && new URLSearchParams(location.search).get("q") === "${words}"`),
+      );
+    }
+  });
+  await step("A film gets controls outside the app", async () => {
+    await page(playing(false));
+    await until("the media controls", async () => {
+      const [session, notice] = await Promise.all([
+        shell("dumpsys", "media_session"),
+        shell("dumpsys", "notification", "--noredact"),
+      ]);
+      return session.includes("Night of the Living Dead") && notice.includes(`pkg=${APP}`);
+    });
+  });
+  await step("Leaving the app keeps the film in a small window", async () => {
+    await shell("input", "keyevent", "KEYCODE_HOME");
+    await until("the small window", async () =>
+      /windowingMode=pinned/i.test(await shell("dumpsys", "activity", "activities")),
+    );
+    await until(
+      "the small layout",
+      isTrue(`document.documentElement.className === "small-window"`),
+    );
+  });
+  await step("Coming back closes the small window and Kunai is still on", async () => {
+    await openApp();
+    await until("the whole page", isTrue(`document.documentElement.className === ""`));
+  });
+  await step("Closing the film takes the controls away", async () => {
+    await page("KunaiApp.closed() ?? true");
+    await until(
+      "no controls",
+      async () => !(await shell("dumpsys", "media_session")).includes("Night of the Living Dead"),
+    );
+  });
+  if (values.live) await playSomething(values.live);
+  await step("When Kunai ends, the app says so and can start it again", async () => {
+    await shell("run-as", APP, "pkill", "-f", "libkunai.so");
+    await until("the message", async () => {
+      await shell("uiautomator", "dump", "/sdcard/kunai.xml");
+      return (await shell("cat", "/sdcard/kunai.xml")).includes("Start again");
+    });
+  });
+  const memory = await shell("dumpsys", "meminfo", APP);
+  console.log(/TOTAL PSS:.*/.exec(memory)?.[0] ?? "");
+}
+
+async function playSomething(title: string): Promise<void> {
+  await step(`Plays ${title}`, async () => {
+    await page(`location.assign("/?q=${encodeURIComponent(title)}") ?? true`);
+    await until(
+      "a result",
+      isTrue(
+        `document.querySelector(".grid .card")?.click() ?? !!document.querySelector(".grid .card")`,
+      ),
+    );
+    await until("its page", isTrue(`!!document.querySelector(".title .go")`));
+    await page(`document.querySelector(".title .go").click() ?? true`);
+    await until(
+      "a moving picture",
+      isTrue(`document.getElementById("video").currentTime > 3`),
+      120,
+    );
+  });
+}
+
+await run().catch(async (error: unknown) => {
+  await Bun.write(
+    join(PICTURES, "failed.png"),
+    await $`adb exec-out screencap -p`.quiet().nothrow().arrayBuffer(),
+  );
+  console.error(await $`adb logcat -d -t 400`.quiet().nothrow().text());
+  console.error(error);
+  process.exit(1);
+});
