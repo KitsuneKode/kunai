@@ -145,10 +145,11 @@ and `kunai doctor` says so.
 
 ## Pinned launch flags
 
-`--no-one-instance` and `--no-playlist-enqueue` (a user's single-instance
-setting would hand the URL to another VLC and exit), `--no-loop --no-repeat
---no-random` (the file must end), `--play-and-stop`, `--no-video-title-show`, and
-`--no-qt-privacy-ask` except on macOS, whose VLC has no Qt interface.
+`--no-loop --no-repeat --no-random` (the file must end), `--play-and-stop` and
+`--no-video-title-show`. Not on macOS: `--no-one-instance` and
+`--no-playlist-enqueue` (a user's single-instance setting would hand the URL to
+another VLC and exit), and `--no-qt-privacy-ask`. VLC for macOS has none of the
+three, and VLC closes at once on an option it does not know.
 
 ## End reasons
 

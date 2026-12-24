@@ -3,6 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { scrubbedChildEnv } from "@/infra/os/child-env";
 import { createPlaybackOutputGate } from "@/infra/player/playback-output-gate";
 import type { PlayerControlService } from "@/infra/player/PlayerControlService";
 import type { PlayerPlaybackEvent } from "@/infra/player/PlayerService";
@@ -17,6 +18,17 @@ import { nativeBinary } from "./helpers/native-binaries";
 const VLC_BIN = nativeBinary("vlc");
 const FFMPEG_BIN = nativeBinary("ffmpeg");
 const nativeTest = VLC_BIN && FFMPEG_BIN ? test : test.skip;
+
+/** On a runner nobody can look at, VLC's own words are the only clue to why it closed. */
+const spawnVlc: typeof defaultVlcRuntime.spawn = (argv) =>
+  process.env.KUNAI_REQUIRE_NATIVE === "1"
+    ? Bun.spawn([...argv], {
+        stdin: "ignore",
+        stdout: "inherit",
+        stderr: "inherit",
+        env: scrubbedChildEnv(),
+      })
+    : defaultVlcRuntime.spawn(argv);
 
 let tempDir: string | null = null;
 afterEach(async () => {
@@ -71,6 +83,7 @@ async function playThroughVlc(path: string, extraArgs: readonly string[]) {
     findYoutubeMedia: async () => null,
     runtime: {
       ...defaultVlcRuntime,
+      spawn: spawnVlc,
       // Headless: no window, no sound, the user's VLC interface not shown.
       extraArgs: ["--intf=dummy", "--vout=dummy", "--aout=dummy", ...extraArgs],
       // Two clock seconds instead of ten keeps the run short.
@@ -158,7 +171,7 @@ function headlessService(spawned: string[][]) {
       ...defaultVlcRuntime,
       spawn: (argv) => {
         spawned.push([...argv]);
-        return defaultVlcRuntime.spawn(argv);
+        return spawnVlc(argv);
       },
       extraArgs: ["--intf=dummy", "--vout=dummy", "--aout=dummy"],
       createPlaybackOutputGate: () => createPlaybackOutputGate(2),
