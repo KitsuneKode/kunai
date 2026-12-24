@@ -1,12 +1,12 @@
 {
-    "version": "0.4.1",
+    "version": "0.5.0",
     "description": "Terminal-first streaming CLI for anime, series, and movies, played in mpv",
     "homepage": "https://kunai.kitsunekode.in",
     "license": "MIT",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/KitsuneKode/kunai/releases/download/v0.4.1/kunai-windows-x64.zip",
-            "hash": "0bbe65ff8a74416ca25ce8bb3f6162b87fc4c6cb42c0783f9189ddbe83866ce5",
+            "url": "https://github.com/KitsuneKode/kunai/releases/download/v0.5.0/kunai-windows-x64.zip",
+            "hash": "34b06eef73bf6f8ad6a74ed0c768ff866f10192e83c064ddf3a810906aa85946",
             "bin": [
                 [
                     "kunai-windows-x64.exe",
@@ -15,8 +15,8 @@
             ]
         },
         "arm64": {
-            "url": "https://github.com/KitsuneKode/kunai/releases/download/v0.4.1/kunai-windows-arm64.zip",
-            "hash": "165ad9b465976a558079b35191aeb9393a954849ecf7f28c9d0ddfe0c81d1c1e",
+            "url": "https://github.com/KitsuneKode/kunai/releases/download/v0.5.0/kunai-windows-arm64.zip",
+            "hash": "76bbb6621fce6a38093bb774e88b42e4ed9769eeecef3928785ee9826a3abbac",
             "bin": [
                 [
                     "kunai-windows-arm64.exe",
