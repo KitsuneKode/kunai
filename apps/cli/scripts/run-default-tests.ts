@@ -19,6 +19,9 @@ if (process.env.TURBO_HASH) {
   process.exit(0);
 }
 
+// The same clock for JavaScript and SQLite; see test-suite-run.ts.
+process.env.TZ ??= "Etc/UTC";
+
 const cwd = join(import.meta.dir, "..");
 const extraArgs = process.argv.slice(2);
 
@@ -41,6 +44,7 @@ function timeoutMsFlag(): string {
 async function run(cmd: string[]): Promise<number> {
   const proc = Bun.spawn(cmd, {
     cwd,
+    env: process.env,
     stdout: "inherit",
     stderr: "inherit",
     stdin: "inherit",
