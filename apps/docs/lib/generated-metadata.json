@@ -1,7 +1,7 @@
 {
   "version": "0.4.1",
   "cliVersion": "0.4.1",
-  "commandCount": 90,
+  "commandCount": 91,
   "providerIds": [
     "vidlink",
     "vidrock",
@@ -546,6 +546,12 @@
       "label": "Guide",
       "aliases": ["guide", "tour", "learn", "start-here", "features"],
       "description": "Everything Kunai can do, by task"
+    },
+    {
+      "id": "whats-new",
+      "label": "What's New",
+      "aliases": ["new", "whats-new", "changes"],
+      "description": "What the newest version added"
     },
     {
       "id": "menu",
