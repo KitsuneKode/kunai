@@ -83,6 +83,37 @@ function open(
   return { ui, host, calls, orders, press: (...keys: string[]) => ui.stdin.enqueue(keys) };
 }
 
+test("a running action says Opening until it has words of its own", async () => {
+  const work = Promise.withResolvers<void>();
+  let say = (_words: string) => {};
+  function Notices() {
+    const [notice, setNotice] = useState("3 new");
+    say = setNotice;
+    return (
+      <InListHost host={listHostFixture()}>
+        <StageList
+          name="Things"
+          items={rows(1)}
+          idOf={(row) => row.id}
+          textOf={(row) => row.title}
+          rowOf={(row) => ({ title: row.title })}
+          actionsOf={() => [{ id: "go", label: "Go", run: () => work.promise }]}
+          empty={{ title: "Nothing here" }}
+          notice={notice}
+        />
+      </InListHost>
+    );
+  }
+  const ui = renderWithPointer(<Notices />, { columns: 110, rows: 30 });
+  ({ unmount } = ui);
+  ui.stdin.enqueue([KEYS.enter]);
+  expect(ui.lastFrame()).toContain("Opening");
+  act(() => say("Downloading, 15 of 30 MB"));
+  expect(ui.lastFrame()).toContain("Downloading, 15 of 30 MB");
+  expect(ui.lastFrame()).not.toContain("Opening");
+  await act(async () => work.resolve());
+});
+
 describe("keys", () => {
   test("Enter does the first thing for the row in focus, and arrows wrap", () => {
     const { calls, press } = open();

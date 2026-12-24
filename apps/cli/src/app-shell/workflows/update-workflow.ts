@@ -3,7 +3,6 @@
 import { chooseFromListShell } from "@/app-shell/pickers";
 import type { Container } from "@/container";
 import type { BinaryAutoUpdateResult } from "@/services/update/BinaryAutoUpdater";
-import type { InstallMethodKind } from "@/services/update/install-method";
 import type { UpdateCheckResult } from "@/services/update/UpdateService";
 import { createElement } from "react";
 
@@ -22,7 +21,8 @@ type UpdateChoice =
 
 type UpdateLook = {
   readonly check: UpdateCheckResult;
-  readonly channel: InstallMethodKind;
+  /** Kunai can replace this copy itself. */
+  readonly canInstall: boolean;
   /** Installed on disk and newer than the one running. */
   readonly pending: string | null;
   readonly failure: string | null;
@@ -42,21 +42,42 @@ export async function openUpdatePage(container: Container): Promise<void> {
   }
 }
 
-/** Null when they left the page before it was done. The install carries on. */
-async function watchUpdate(container: Container, install: boolean): Promise<UpdateLook | null> {
-  let look: UpdateLook | null = null;
+type Seen = { look: UpdateLook | null; problem: Error | null; left: boolean };
+
+/**
+ * Null when they left the page before it was done. The install carries on, and
+ * says so on whatever page they are on if it fails.
+ */
+export async function watchUpdate(
+  container: Container,
+  install: boolean,
+  lookFor = lookForUpdate,
+): Promise<UpdateLook | null> {
+  const seen: Seen = { look: null, problem: null, left: false };
   const how = await mountRootContent<"finished" | "left">({
     kind: "picker",
     fallbackValue: "left",
     renderContent: (finish) =>
       createElement(UpdateProgress, {
         work: async () => {
-          look = await lookForUpdate(container, install);
+          try {
+            seen.look = await lookFor(container, install);
+          } catch (error) {
+            seen.problem = error instanceof Error ? error : new Error(String(error));
+          }
+          const note = seen.problem?.message ?? seen.look?.failure;
+          if (seen.left && note) {
+            container.stateManager.dispatch({ type: "SET_PLAYBACK_FEEDBACK", note });
+          }
         },
         onDone: finish,
       }),
   }).result;
-  return how === "finished" ? look : null;
+  // Also when another page took its place, which no key press says.
+  seen.left = how === "left";
+  if (seen.left) return null;
+  if (seen.problem) throw seen.problem;
+  return seen.look;
 }
 
 async function lookForUpdate(container: Container, install: boolean): Promise<UpdateLook> {
@@ -69,10 +90,11 @@ async function lookForUpdate(container: Container, install: boolean): Promise<Up
     manifests.inspectInstallManifest(),
     container.updateService.checkForUpdate({ force: true }),
   ]);
-  const channel =
-    inspection.status === "loaded" ? (inspection.manifest?.method ?? "unknown") : "unknown";
+  const manifest = inspection.status === "loaded" ? inspection.manifest : null;
+  // An older single-file install has to be moved first, which `kunai upgrade` does.
+  const canInstall = manifest ? manifests.isVersionedBinaryManifest(manifest) : false;
   const ran =
-    channel === "binary" && install && check.status === "update-available"
+    canInstall && install && check.status === "update-available"
       ? await container.binaryAutoUpdater.runOnce({ force: true })
       : null;
   const [pending, diagnostics] = await Promise.all([
@@ -81,7 +103,7 @@ async function lookForUpdate(container: Container, install: boolean): Promise<Up
   ]);
   return {
     check,
-    channel,
+    canInstall,
     pending,
     failure: ran && failureOf(ran),
     troubles: diagnostics
@@ -120,7 +142,7 @@ async function askWhatNext(container: Container, look: UpdateLook): Promise<Upda
     container.config.getRaw();
   const { check, pending } = look;
   const isOut = check.status === "update-available";
-  const canInstall = isOut && !pending && look.channel === "binary";
+  const canInstall = isOut && !pending && look.canInstall;
   const options: { value: UpdateChoice; label: string; detail?: string }[] = [];
   if (canInstall) {
     const label = look.failure ? "Try again" : `Install Kunai ${check.latestVersion}`;
@@ -147,7 +169,7 @@ async function askWhatNext(container: Container, look: UpdateLook): Promise<Upda
   );
   return await chooseFromListShell({
     title: "Update",
-    subtitle: [describeUpdate(look), pending ? null : check.guidance, look.troubles]
+    subtitle: [describeUpdate(look), pending || canInstall ? null : check.guidance, look.troubles]
       .filter(Boolean)
       .join(" "),
     options,

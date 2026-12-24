@@ -12,5 +12,6 @@ export function describeUnmanagedUpdate(
   const action = resolveNotificationUpdateAction({ channel, currentVersion, latestVersion });
   if (action.kind === "run-command") return action.message;
   if (action.kind === "open-release-page") return action.message;
+  if (channel === "binary") return "Update this copy with: kunai upgrade";
   return "Update Kunai with the tool you installed it with.";
 }

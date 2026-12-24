@@ -1,9 +1,6 @@
-import {
-  plainModeEnabled,
-  plainModeEnvOverridden,
-  terminalRequiresPlainMode,
-} from "@/app-shell/plain-mode";
+import { plainModeEnabled, plainModeEnvOverridden } from "@/app-shell/plain-mode";
 import { stripCurrentLabel } from "@/domain/current-label";
+import { terminalRequiresPlainMode } from "@/infra/shell/plain-environment";
 
 import { isSettingVisible } from "./gates";
 import { firstSelectableRowIndex } from "./navigation";

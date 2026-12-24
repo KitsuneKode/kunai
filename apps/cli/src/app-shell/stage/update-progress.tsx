@@ -1,7 +1,8 @@
 // An update being fetched, for whoever asked to see it
 //
 // Leaving does not stop it: the install belongs to the updater, and this page
-// only watches. It closes itself when `work` is done.
+// only watches. It closes itself when `work` is done. What went wrong is for
+// whoever passed `work` to say.
 
 import {
   describeInstallStep,

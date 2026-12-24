@@ -58,6 +58,7 @@ test("a server that does not say the size gets no bar", () => {
 function draw(isTTY: boolean, env: NodeJS.ProcessEnv) {
   let text = "";
   let clock = 0;
+  reportInstallStep(null);
   const stop = showInstallProgress(
     {
       isTTY,
@@ -88,4 +89,10 @@ test("a terminal gets one line, redrawn a few times and cleared at the end", () 
 
 test("a pipe gets each step once, in words", () => {
   expect(draw(false, {})).toBe("Downloading.\nInstalling.\n");
+});
+
+test("a screen reader gets words, and KUNAI_PLAIN=0 does not", () => {
+  expect(draw(true, { INK_SCREEN_READER: "true" })).toBe("Downloading.\nInstalling.\n");
+  expect(draw(true, { KUNAI_PLAIN: "1" })).toBe("Downloading.\nInstalling.\n");
+  expect(draw(true, { KUNAI_PLAIN: "0", NO_COLOR: "1" })).toContain("━");
 });
