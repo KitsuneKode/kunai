@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-24T07:49:00Z"
+lastReviewed: "2026-12-24"
 ---
 
 # Feature Map
