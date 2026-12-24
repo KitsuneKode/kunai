@@ -26,7 +26,10 @@ describe("home page", () => {
   });
 
   test("names every kind of thing Kunai plays, and where the video comes from", () => {
-    for (const kind of homeKinds) expect(text).toContain(kind.title.toLowerCase());
+    for (const kind of homeKinds) {
+      expect(text).toContain(kind.title.toLowerCase());
+      expect(html).toContain(`href="${kind.guide}"`);
+    }
     expect(text).toContain("third-party");
   });
 

@@ -1,8 +1,9 @@
 import type { Kind } from "./demo/titles";
 import type { DocNavGroup } from "./doc-navigation";
 
-/** The two guides about one kind of video wear that kind's color. */
+/** A guide about one kind of video wears that kind's color. */
 const KIND_GUIDES = new Map<string, Kind>([
+  ["/docs/users/films-and-series", "films"],
   ["/docs/users/anime", "anime"],
   ["/docs/users/youtube", "youtube"],
 ]);

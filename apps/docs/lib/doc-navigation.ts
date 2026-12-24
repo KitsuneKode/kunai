@@ -111,6 +111,20 @@ export const docNavEntries: readonly DocNavEntry[] = [
     surfaces: ["hub"],
   },
   {
+    title: "mpv or VLC",
+    href: "/docs/users/mpv-or-vlc",
+    description: "See what each player does with Kunai and switch between them.",
+    group: "setup",
+    surfaces: ["hub"],
+  },
+  {
+    title: "Compare terminal video apps",
+    href: "/docs/users/terminal-apps-compared",
+    description: "See what similar apps play and which are still maintained.",
+    group: "setup",
+    surfaces: ["hub"],
+  },
+  {
     title: "Compare Kunai and ani-cli",
     href: "/docs/users/kunai-and-ani-cli",
     description: "Compare anime searches, players and downloads.",
@@ -132,6 +146,13 @@ export const docNavEntries: readonly DocNavEntry[] = [
     surfaces: ["hub"],
   },
   // Daily
+  {
+    title: "Films and series",
+    href: "/docs/users/films-and-series",
+    description: "Search for a film, or go straight to an episode.",
+    group: "daily",
+    surfaces: ["hub"],
+  },
   {
     title: "Anime",
     href: "/docs/users/anime",

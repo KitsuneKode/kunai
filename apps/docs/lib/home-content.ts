@@ -14,26 +14,32 @@ export const homeKinds = [
     kind: "films",
     title: "Films",
     line: "Choose the quality, audio and subtitles the source offers.",
+    guide: "/docs/users/films-and-series",
   },
   {
     kind: "series",
     title: "Series",
     line: "Every episode on one page, colored by its rating.",
+    guide: "/docs/users/films-and-series#watch-a-series",
   },
   {
     kind: "anime",
     title: "Anime",
     line: "Subtitles or a dub, and openings skipped when the timing is known.",
+    guide: "/docs/users/anime",
   },
   {
     kind: "youtube",
     title: "YouTube",
     line: "Videos, Shorts and playlists, played in mpv.",
+    guide: "/docs/users/youtube",
   },
 ] as const satisfies readonly {
   readonly kind: Kind;
   readonly title: string;
   readonly line: string;
+  /** How to watch it, step by step. */
+  readonly guide: string;
 }[];
 
 /** The keys that make the terminal a remote for the video in the other window. */

@@ -54,7 +54,11 @@ export default function HomePageShell() {
                 decoding="async"
               />
             </div>
-            <h2>{kind.title}</h2>
+            <h2>
+              <Link href={kind.guide} prefetch={false}>
+                {kind.title}
+              </Link>
+            </h2>
             <p>{kind.line}</p>
             <KindButton kind={kind.kind}>Try it in the demo</KindButton>
           </article>

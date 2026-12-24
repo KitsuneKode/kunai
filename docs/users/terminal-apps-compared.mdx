@@ -1,0 +1,54 @@
+---
+title: "Terminal video apps compared"
+searchTitle: "Terminal apps for movies, anime and YouTube, compared"
+description: "ani-cli, lobster, luffy, anipy-cli, jerry, Viu, yt-x, mov-cli and Kunai: what each one plays, how it runs on Windows, and whether it is still maintained."
+---
+
+These apps do one job: you search in a terminal, and the video opens in your player. They differ in what they play and in who still looks after them. We make Kunai, so check our word against the links.
+
+## Start with what you watch
+
+- **Only anime:** [ani-cli](https://github.com/pystardust/ani-cli) is a small script with setup guides for many systems, Steam Deck and iPhone included. [anipy-cli](https://github.com/sdaqo/anipy-cli) works with AniList and MyAnimeList.
+- **Films and series:** [lobster](https://github.com/justchokingaround/lobster) is a shell script. [luffy](https://github.com/DemonKingSwarn/luffy) is a program that plays anime too.
+- **Films, series, anime and YouTube in one app:** Kunai.
+
+## Side by side
+
+| App       | Plays                         | Windows                  | Player                      | Last release              | License |
+| --------- | ----------------------------- | ------------------------ | --------------------------- | ------------------------- | ------- |
+| ani-cli   | Anime                         | Git Bash or WSL          | mpv, VLC, IINA              | 5.2, Nov 2026             | GPL-3.0 |
+| anipy-cli | Anime                         | Yes, with Python         | mpv, VLC, IINA              | 3.10.1, Sep 2026          | GPL-3.0 |
+| jerry     | Anime                         | Git Bash                 | mpv                         | 1.9.9, Feb 2024           | GPL-3.0 |
+| lobster   | Films, series                 | Git Bash                 | mpv, VLC                    | 4.6.2, Mar 2026           | GPL-2.0 |
+| luffy     | Films, series, anime          | Yes, with Scoop          | mpv, VLC, IINA              | 1.2.1, May 2026           | GPL-3.0 |
+| Kunai     | Films, series, anime, YouTube | Yes, in PowerShell. Beta | mpv, VLC. YouTube needs mpv | [See releases](/releases) | MIT     |
+
+lobster and jerry have both changed on GitHub since their last release.
+
+### No longer maintained
+
+These may still work, but do not expect a fix when a site changes.
+
+| App                                           | Plays                          | What its page says                   | Last release     |
+| --------------------------------------------- | ------------------------------ | ------------------------------------ | ---------------- |
+| [Viu](https://github.com/viu-media/viu)       | Anime, with AniList            | Archived on GitHub                   | 3.5.0, May 2026  |
+| [yt-x](https://github.com/Benexl/yt-x)        | YouTube                        | Archived on GitHub                   | 0.8.7, Oct 2026  |
+| [mov-cli](https://github.com/mov-cli/mov-cli) | Depends on the plugins you add | Its README says it is not maintained | 4.4.19, Mar 2025 |
+
+These facts come from each project's own page and releases, read on December 24, 2026. If one has changed, [tell us](https://github.com/KitsuneKode/kunai/issues) and we will correct it.
+
+## What to check before you choose
+
+- **When it last changed.** Streaming sites change often, and an app that nobody updates stops finding videos.
+- **How many sites it can use.** With one site, you wait when that site is down.
+- **Your system.** Shell scripts need `fzf`, `curl` and other tools. On Windows that means Git Bash or WSL.
+- **Your player.** Most start with mpv. [mpv or VLC with Kunai](/docs/users/mpv-or-vlc).
+
+None of these apps hosts the video, and none can promise that a title is there.
+
+## More about Kunai
+
+- [Compare Kunai and ani-cli](/docs/users/kunai-and-ani-cli), command by command
+- [Watch films and series](/docs/users/films-and-series)
+- [Watch anime](/docs/users/anime)
+- [Watch YouTube](/docs/users/youtube)

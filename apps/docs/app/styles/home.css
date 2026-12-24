@@ -137,6 +137,14 @@
   font-size: clamp(3rem, 6.2vw, 6.5rem);
   line-height: 0.88;
 }
+.kinds h2 a {
+  text-decoration-line: none;
+  text-decoration-thickness: 0.06em;
+  text-underline-offset: 0.1em;
+}
+.kinds h2 a:is(:hover, :focus-visible) {
+  text-decoration-line: underline;
+}
 .kinds p {
   max-width: 24ch;
   margin-top: 1rem;
