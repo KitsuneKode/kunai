@@ -1,5 +1,6 @@
 import type { PlaybackGeneration } from "@/domain/playback/playback-generation";
 import { VLC_CAPABILITIES } from "@/domain/playback/player-capabilities";
+import { emitPlayerKeyRequest } from "@/domain/playback/player-key-requests";
 import type { PlaybackResult, StreamInfo } from "@/domain/types";
 import { formatTimestamp } from "@/services/continuation/history-progress";
 import type { LocalPlaybackSource } from "@/services/offline/local-playback-source";
@@ -44,6 +45,7 @@ import {
   writeVlcSessionConfig,
   type VlcItem,
 } from "./vlc-launch";
+import { vlcMenuItems } from "./vlc-menu";
 import { buildVlcSayQuery, vlcKeyIn, writeVlcPages, type VlcMessagePlace } from "./vlc-page";
 import { createVlcPrompts } from "./vlc-prompts";
 import { createVlcRemote } from "./vlc-remote";
@@ -133,7 +135,14 @@ export class VlcPlayerService implements PlayerService {
     private readonly deps: {
       readonly playerControl: Pick<
         PlayerControlService,
-        "setActive" | "getActive" | "nextCurrentPlayback" | "previousCurrentPlayback"
+        | "setActive"
+        | "getActive"
+        | "nextCurrentPlayback"
+        | "previousCurrentPlayback"
+        | "pickSourceCurrentPlayback"
+        | "pickQualityCurrentPlayback"
+        | "cycleAudioCurrentPlayback"
+        | "refreshCurrentPlayback"
       >;
       readonly runtime?: VlcRuntime;
       /** Asks yt-dlp where a YouTube video is; null when it cannot say. */
@@ -541,7 +550,52 @@ export class VlcPlayerService implements PlayerService {
           ? playerControl.nextCurrentPlayback("vlc-window")
           : playerControl.previousCurrentPlayback("vlc-window"));
       },
+      menu: () => vlcMenuItems(options, skips.autoSkipEnabled()),
+      choose: (action) => {
+        const { playerControl } = this.deps;
+        switch (action) {
+          case "copy-link":
+            void copyLink();
+            return;
+          case "source":
+            prompts.notice("Pick a source in the Kunai window");
+            void playerControl.pickSourceCurrentPlayback("vlc-window");
+            return;
+          case "quality":
+            prompts.notice("Pick the quality in the Kunai window");
+            void playerControl.pickQualityCurrentPlayback("vlc-window");
+            return;
+          case "episode":
+            prompts.notice("Pick an episode in the Kunai window");
+            emitPlayerKeyRequest("player-episode");
+            return;
+          case "auto-skip":
+            emitPlayerKeyRequest("player-autoskip");
+            return;
+          case "sub-or-dub":
+            prompts.notice("Switching between sub and dub");
+            void playerControl.cycleAudioCurrentPlayback("vlc-window");
+            return;
+          case "reload":
+            prompts.notice("Reloading the stream");
+            void playerControl.refreshCurrentPlayback("vlc-window");
+        }
+      },
     });
+    const copyLink = async (): Promise<void> => {
+      const shared = options.shareLinkContext;
+      if (!shared) return;
+      const position = Math.max(0, Math.round(lastOpen?.positionSeconds ?? 0));
+      const result = await runtime.copyShareLink({
+        mode: shared.mode,
+        title: shared.title,
+        episode: shared.episode,
+        providerId: shared.providerId,
+        ...(position > 0 && { startSeconds: position }),
+      });
+      shared.onCopied?.(result);
+      prompts.notice(result?.copied ? "Link copied" : "The link is in the Kunai window");
+    };
     // A skip that ends the file can stop VLC before the next poll, so where it
     // was sent is where it counts as being.
     const seekTo = async (seconds: number) => {
@@ -607,10 +661,14 @@ export class VlcPlayerService implements PlayerService {
       },
       getStatsSnapshot: () => buildPlaybackStatsSnapshot(stats),
       skipCurrentSegment: skipHere,
-      showOsdMessage: async (text, durationMs) => await say(text, durationMs, "top"),
+      showOsdMessage: async (text, durationMs) => prompts.notice(text, durationMs),
       move: createVlcRemote({ status: readStatus, command, seekTo }),
       updateTiming: (timing) => skips.setTiming(timing),
-      updateAutoSkipEnabled: (enabled) => skips.setAutoSkipEnabled(enabled),
+      updateAutoSkipEnabled: (enabled) => {
+        if (enabled === skips.autoSkipEnabled()) return;
+        skips.setAutoSkipEnabled(enabled);
+        prompts.notice(enabled ? "Skips intros by itself" : "Skips nothing by itself");
+      },
       getTimingSnapshot: () => skips.timing(),
       selectSubtitle: async (selection) => await showSubtitle(selection.subtitleUrl),
       attachSubtitles: async ({ primarySubtitle }) => {
@@ -686,10 +744,12 @@ export class VlcPlayerService implements PlayerService {
           }
           options.onProgress?.(sample.positionSeconds);
           const skip = skips.observe(sample.positionSeconds);
-          if (skip) {
-            await seekTo(skip.endSeconds);
-            emit({ type: "segment-skipped", kind: skip.kind, automatic: true });
-            prompts.skipped(skip.kind);
+          if (skip.kind === "now") {
+            await seekTo(skip.part.endSeconds);
+            emit({ type: "segment-skipped", kind: skip.part.kind, automatic: true });
+            prompts.skipped(skip.part.kind);
+          } else if (skip.kind === "soon") {
+            prompts.countDown(skip.part, skip.seconds);
           } else {
             prompts.offerSkip(skips.waiting());
           }

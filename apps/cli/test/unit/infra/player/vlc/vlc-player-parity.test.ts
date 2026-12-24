@@ -5,6 +5,7 @@ import { join } from "node:path";
 
 import type { PlaybackGeneration } from "@/domain/playback/playback-generation";
 import { MANAGED_MPV_CAPABILITIES } from "@/domain/playback/player-capabilities";
+import { subscribePlayerKeyRequests } from "@/domain/playback/player-key-requests";
 import type { PlaybackTimingMetadata, StreamInfo } from "@/domain/types";
 import type { ActivePlayerControl } from "@/infra/player/PlayerControlService";
 import type {
@@ -15,6 +16,7 @@ import type {
 import { stopSharedStreamGateway } from "@/infra/player/stream-gateway";
 import { type FindYoutubeMedia, VlcPlayerService } from "@/infra/player/vlc/vlc-player-service";
 import type { VlcRuntime } from "@/infra/player/vlc/vlc-runtime";
+import type { ShareLinkContext } from "@/infra/share/copy-share-link";
 import type { JsonValue } from "@kunai/types";
 
 afterEach(() => stopSharedStreamGateway());
@@ -35,6 +37,7 @@ function fakeVlc(answersCommand: (command: string) => void = () => {}) {
   let clock = 1_000_000;
   const asked: string[] = [];
   const downloads: string[] = [];
+  const copied: ShareLinkContext[] = [];
   let online = true;
   const launchWaiters: Array<{ count: number; resolve: () => void }> = [];
   const runtime: VlcRuntime = {
@@ -77,6 +80,10 @@ function fakeVlc(answersCommand: (command: string) => void = () => {}) {
       asked.push(url);
       return online;
     },
+    copyShareLink: async (moment) => {
+      copied.push(moment);
+      return { url: "https://kunai.example/w/abc", copied: true };
+    },
     downloadSubtitle: async (url) => {
       downloads.push(url);
       return { bytes: new TextEncoder().encode("1"), extension: "srt" };
@@ -95,6 +102,7 @@ function fakeVlc(answersCommand: (command: string) => void = () => {}) {
     kills,
     asked,
     downloads,
+    copied,
     settle,
     goOffline: () => {
       online = false;
@@ -180,6 +188,22 @@ function harness(
         asked.push("previous");
         return true;
       },
+      pickSourceCurrentPlayback: async () => {
+        asked.push("source");
+        return true;
+      },
+      pickQualityCurrentPlayback: async () => {
+        asked.push("quality");
+        return true;
+      },
+      cycleAudioCurrentPlayback: async () => {
+        asked.push("sub or dub");
+        return true;
+      },
+      refreshCurrentPlayback: async () => {
+        asked.push("reload");
+        return true;
+      },
     },
     runtime: vlc.runtime,
     findYoutubeMedia,
@@ -243,7 +267,7 @@ describe("VLC auto-skip", () => {
     expect(seeks(h.vlc.requests)).toEqual([]);
     h.active()?.updateTiming?.(TIMING);
     expect(h.active()?.getTimingSnapshot?.()).toBe(TIMING);
-    await playFrom(h, 40, 2);
+    await playFrom(h, 40, 5);
     expect(seeks(h.vlc.requests)).toEqual(["90"]);
     await h.vlc.exit();
     await playback;
@@ -371,7 +395,7 @@ describe("VLC positions Kunai can trust", () => {
       h.options({ timing: { ...TIMING, credits: [{ startMs: 1_300_000, endMs: 1_440_000 }] } }),
     );
     await h.vlc.launched();
-    await playFrom(h, 1_290, 11);
+    await playFrom(h, 1_290, 14);
     expect(seeks(h.vlc.requests)).toEqual(["1440"]);
     // Measured: VLC stops within 300 ms of that seek, before another poll.
     h.vlc.setAnswer(() => STOPPED);
@@ -518,6 +542,9 @@ async function press(h: ReturnType<typeof harness>, key: number, position: numbe
   await h.vlc.poll();
 }
 
+const KEY_1 = "1".charCodeAt(0);
+/** As VLC reports it: the character, plus its own flag for Shift. */
+const SHIFT_QUESTION_MARK = 0x0200_0000 + "?".charCodeAt(0);
 const ENTER = 13;
 const BACKSPACE = 8;
 
@@ -560,6 +587,106 @@ describe("inside VLC's window", () => {
     // VLC's own next and previous would start this file again.
     expect(h.vlc.launches[0]).toContain("--key-next=");
     expect(h.vlc.launches[0]).toContain("--key-prev=");
+    await h.vlc.exit();
+    await playback;
+  });
+
+  test("an automatic skip counts down on the picture first", async () => {
+    const h = harness();
+    const playback = h.service.play(STREAM, h.options({ timing: TIMING }));
+    await h.vlc.launched();
+    await playFrom(h, 28, 7);
+    expect(said(h.vlc.requests)).toEqual([
+      "Skip intro in 3 s",
+      "Skip intro in 2 s",
+      "Skip intro in 1 s",
+      "Skipped intro",
+    ]);
+    await h.vlc.exit();
+    await playback;
+  });
+
+  test("? opens Kunai's menu, and a number there does what it says", async () => {
+    const h = harness();
+    const copies: boolean[] = [];
+    const playback = h.service.play(
+      STREAM,
+      h.options({
+        shareLinkContext: {
+          mode: "anime",
+          title: { id: "1", type: "series", name: "Show" },
+          episode: { season: 1, episode: 1 },
+          onCopied: (result) => copies.push(result?.copied ?? false),
+        },
+      }),
+    );
+    await h.vlc.launched();
+    await playFrom(h, 5, 3);
+    // A number means nothing until the menu is open.
+    await press(h, KEY_1, 8);
+    expect(h.vlc.copied).toEqual([]);
+
+    await press(h, SHIFT_QUESTION_MARK, 9);
+    expect(said(h.vlc.requests).at(-1)).toBe(
+      [
+        "Kunai",
+        "1   Copy a link to this moment",
+        "2   Another source",
+        "3   Quality",
+        "4   Sub or dub",
+        "5   Reload the stream",
+        "6   Episodes",
+        "7   Stop skipping by itself",
+        "?   Close",
+      ].join("\n"),
+    );
+    await press(h, KEY_1, 10);
+    // Where the last poll saw the picture, half a second ago.
+    expect(h.vlc.copied[0]?.startSeconds).toBe(9);
+    expect(copies).toEqual([true]);
+    expect(said(h.vlc.requests).at(-1)).toBe("Link copied");
+
+    for (const [number, position] of [
+      [2, 11],
+      [3, 13],
+      [4, 15],
+      [5, 17],
+    ] as const) {
+      await press(h, SHIFT_QUESTION_MARK, position);
+      await press(h, KEY_1 + number - 1, position + 1);
+    }
+    expect(h.asked).toEqual(["source", "quality", "sub or dub", "reload"]);
+
+    const requested: string[] = [];
+    const unsubscribe = subscribePlayerKeyRequests((id) => requested.push(id));
+    for (const number of [6, 7]) {
+      await press(h, SHIFT_QUESTION_MARK, 20 + number);
+      await press(h, KEY_1 + number - 1, 20 + number);
+    }
+    unsubscribe();
+    expect(requested).toEqual(["player-episode", "player-autoskip"]);
+    await h.vlc.exit();
+    await playback;
+  });
+
+  test("the menu closes on ? again, by itself, and when Kunai writes something else", async () => {
+    const h = harness();
+    const playback = h.service.play(STREAM, h.options());
+    await h.vlc.launched();
+    await playFrom(h, 5, 3);
+    await press(h, SHIFT_QUESTION_MARK, 8);
+    await press(h, SHIFT_QUESTION_MARK, 9);
+    expect(said(h.vlc.requests).at(-1)).toBe(" ");
+    await press(h, KEY_1, 10);
+
+    await press(h, SHIFT_QUESTION_MARK, 11);
+    await playFrom(h, 12, 21);
+    await press(h, KEY_1, 34);
+
+    await press(h, SHIFT_QUESTION_MARK, 35);
+    await h.active()?.showOsdMessage?.("This is the last episode.", 2_500);
+    await press(h, KEY_1, 36);
+    expect(h.asked).toEqual([]);
     await h.vlc.exit();
     await playback;
   });

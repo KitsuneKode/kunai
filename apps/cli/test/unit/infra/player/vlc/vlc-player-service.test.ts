@@ -56,6 +56,7 @@ function fakeVlc(script: Script, discovered: string | null = "/usr/bin/vlc") {
     },
     clearTimeout: () => {},
     now: () => 1_000_000 + step * 500,
+    copyShareLink: async () => null,
     streamAnswers: async () => true,
   };
   const flush = async () => {
@@ -121,6 +122,10 @@ function harness(script: Script, discovered?: string | null) {
       getActive: () => active,
       nextCurrentPlayback: async () => true,
       previousCurrentPlayback: async () => true,
+      pickSourceCurrentPlayback: async () => true,
+      pickQualityCurrentPlayback: async () => true,
+      cycleAudioCurrentPlayback: async () => true,
+      refreshCurrentPlayback: async () => true,
     },
     runtime: vlc.runtime,
     findYoutubeMedia: async () => null,

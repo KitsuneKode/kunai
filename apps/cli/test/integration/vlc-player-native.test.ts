@@ -63,6 +63,10 @@ async function playThroughVlc(path: string, extraArgs: readonly string[]) {
       getActive: () => active,
       nextCurrentPlayback: async () => true,
       previousCurrentPlayback: async () => true,
+      pickSourceCurrentPlayback: async () => true,
+      pickQualityCurrentPlayback: async () => true,
+      cycleAudioCurrentPlayback: async () => true,
+      refreshCurrentPlayback: async () => true,
     },
     findYoutubeMedia: async () => null,
     runtime: {
@@ -144,6 +148,10 @@ function headlessService(spawned: string[][]) {
       getActive: () => active,
       nextCurrentPlayback: async () => true,
       previousCurrentPlayback: async () => true,
+      pickSourceCurrentPlayback: async () => true,
+      pickQualityCurrentPlayback: async () => true,
+      cycleAudioCurrentPlayback: async () => true,
+      refreshCurrentPlayback: async () => true,
     },
     findYoutubeMedia: async () => null,
     runtime: {
