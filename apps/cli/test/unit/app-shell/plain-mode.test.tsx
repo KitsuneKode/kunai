@@ -421,6 +421,8 @@ describe("plain / screen-reader rendering across every shell surface", () => {
     );
     const guide = captureFrame(
       <GuideShell
+        name="Guide"
+        aside="Everything Kunai can do"
         sections={[
           {
             title: "Browse",

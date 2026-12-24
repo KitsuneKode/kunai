@@ -52,12 +52,7 @@ import {
 } from "./diagnostics-panel.model";
 import { PALETTE_WORKFLOW_ACTIONS } from "./dispatch-palette-command";
 import { resolveEscStack, type EscLayer } from "./esc-stack";
-import {
-  buildGuideRows,
-  GUIDE_COMMAND_IDS,
-  GUIDE_SURFACE_NOTE,
-  type GuideRow,
-} from "./guide-model";
+import { buildGuideRows, guideCommandIds, GUIDE_SURFACE_NOTE, type GuideRow } from "./guide-model";
 import { GuideShell } from "./guide-shell";
 import { HelpShell } from "./help-shell";
 import { routeOverlayInput } from "./input-router";
@@ -104,6 +99,7 @@ import type { BrowseShellResult, FooterAction, ShellAction, ShellPanelLine } fro
 import { toShellAction } from "./types";
 import { useSourceOptions, useSourceRack } from "./use-source-rack";
 import { useShellDimensions } from "./use-viewport-policy";
+import { guidePage } from "./whats-new";
 
 export { buildHelpTabRows, HELP_TABS, helpTabRows, HelpShell } from "./help-shell";
 
@@ -674,8 +670,10 @@ export function RootOverlayShell({
   }
 
   if (overlay.type === "guide") {
+    const { directory, ...page } = guidePage(overlay.view);
     const guideSections = buildGuideRows({
-      commands: resolveCommands(state, GUIDE_COMMAND_IDS),
+      directory,
+      commands: resolveCommands(state, guideCommandIds(directory)),
       runnableHere: GUIDE_RUNNABLE_HERE,
       searchSurface: GUIDE_SEARCH_SURFACE,
       searchOpen: getRootContentSession()?.kind === "browse",
@@ -706,6 +704,8 @@ export function RootOverlayShell({
     };
     return wrapWithLayout(
       <GuideShell
+        key={page.name}
+        {...page}
         sections={guideSections}
         commandMode={commandMode}
         panel={palettePanel}

@@ -42,6 +42,7 @@ test("bootstrap network failure opens browse once with retained query and recove
   const container = {
     stateManager,
     connectivity,
+    updateService: { currentVersion: "0.4.1" },
     logger,
     diagnosticsService: { record: (event: unknown) => diagnostics.push(event) },
     config: {
@@ -117,6 +118,7 @@ test("offline onSuggest returns no catalog rows and never calls the registry, wh
   const container = {
     stateManager,
     connectivity,
+    updateService: { currentVersion: "0.4.1" },
     logger,
     diagnosticsService: { record: () => {} },
     config: {

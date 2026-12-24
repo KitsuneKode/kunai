@@ -28,6 +28,9 @@ export const DEFAULT_CHECKSUM_DOWNLOAD_POLICY: DownloadPolicy = {
 
 export type FetchLike = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 
+/** Bytes so far, and how many there will be when the server says. */
+export type DownloadProgress = (receivedBytes: number, totalBytes: number | null) => void;
+
 export type DownloadResult = {
   readonly path: string;
   readonly sizeBytes: number;
@@ -262,10 +265,13 @@ async function streamResponseToFile(input: {
   readonly maxBytes: number;
   readonly stallDeadlineMs: number;
   readonly signal: AbortSignal;
+  readonly onProgress?: DownloadProgress;
 }): Promise<{ readonly sizeBytes: number; readonly sha256: string }> {
   const contentLength = input.response.headers.get("content-length");
+  let totalBytes: number | null = null;
   if (contentLength !== null) {
     const declared = Number(contentLength);
+    if (Number.isFinite(declared) && declared > 0) totalBytes = declared;
     if (Number.isFinite(declared) && declared > input.maxBytes) {
       throw new DownloadError(
         "DOWNLOAD_SIZE",
@@ -332,6 +338,7 @@ async function streamResponseToFile(input: {
         const result = await fileHandle.write(chunk, offset, length);
         return result.bytesWritten;
       }, bytes);
+      input.onProgress?.(sizeBytes, totalBytes);
     }
   } catch (error) {
     await cancelReaderBounded(reader);
@@ -393,6 +400,7 @@ async function attemptDownload(input: {
   readonly policy: DownloadPolicy;
   readonly signal: AbortSignal;
   readonly deadlineAt: number;
+  readonly onProgress?: DownloadProgress;
 }): Promise<{ readonly sizeBytes: number; readonly sha256: string }> {
   const remaining = remainingMs(input.deadlineAt);
   if (remaining <= 0 || input.signal.aborted) {
@@ -441,6 +449,7 @@ async function attemptDownload(input: {
       maxBytes: input.policy.maxBytes,
       stallDeadlineMs: input.policy.stallDeadlineMs,
       signal: combined,
+      onProgress: input.onProgress,
     });
   } finally {
     attemptDeadline.clear();
@@ -459,6 +468,7 @@ export async function downloadToFile(input: {
   readonly fetchImpl?: FetchLike;
   readonly policy?: DownloadPolicy;
   readonly signal?: AbortSignal;
+  readonly onProgress?: DownloadProgress;
 }): Promise<DownloadResult> {
   const policy = mergePolicy(input.policy);
   const fetchImpl = input.fetchImpl ?? fetch;
@@ -483,6 +493,7 @@ export async function downloadToFile(input: {
         policy,
         signal: callerSignal ?? new AbortController().signal,
         deadlineAt,
+        onProgress: input.onProgress,
       });
       return {
         path: input.destinationPath,

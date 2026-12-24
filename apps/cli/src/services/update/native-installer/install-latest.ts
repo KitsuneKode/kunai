@@ -8,6 +8,7 @@ import {
   verifyReleaseManifestSignature,
 } from "../checksum-signature";
 import { readInstallManifest, writeInstallManifestUnderActivation } from "../install-manifest";
+import { reportInstallStep } from "../install-progress";
 import { fetchLatestVersion } from "../latest-version";
 import {
   detectPlatform,
@@ -34,6 +35,7 @@ import {
   DEFAULT_CHECKSUM_DOWNLOAD_POLICY,
   DownloadError,
   downloadToFile,
+  type DownloadProgress,
   type FetchLike,
 } from "./download";
 import {
@@ -106,6 +108,9 @@ export type InstallLatestOptions = {
   readonly markerEnv?: ReleaseMarkerEnv;
 };
 
+const showDownload: DownloadProgress = (receivedBytes, totalBytes) =>
+  reportInstallStep({ kind: "downloading", receivedBytes, totalBytes });
+
 let inFlightInstall: Promise<InstallLatestResult> | null = null;
 
 /**
@@ -115,6 +120,7 @@ let inFlightInstall: Promise<InstallLatestResult> | null = null;
 export function installLatest(options: InstallLatestOptions): Promise<InstallLatestResult> {
   if (inFlightInstall) return inFlightInstall;
   const promise = installLatestImpl(options).finally(() => {
+    reportInstallStep(null);
     if (inFlightInstall === promise) inFlightInstall = null;
   });
   inFlightInstall = promise;
@@ -304,6 +310,7 @@ async function installLatestImpl(options: InstallLatestOptions): Promise<Install
                 ...DEFAULT_BINARY_DOWNLOAD_POLICY,
                 maxBytes: releaseTarget.maxArchiveBytes,
               },
+              onProgress: showDownload,
             });
           } catch (error) {
             if (error instanceof DownloadError && (error.status === 404 || error.status === 410)) {
@@ -323,6 +330,7 @@ async function installLatestImpl(options: InstallLatestOptions): Promise<Install
           archiveUrl &&
           stagedArchive
         ) {
+          reportInstallStep({ kind: "checking" });
           if (!verifyChecksum(archiveDownload.sha256, expectedArchive)) {
             throw new Error(`Checksum mismatch for ${archiveName}`);
           }
@@ -350,7 +358,9 @@ async function installLatestImpl(options: InstallLatestOptions): Promise<Install
             destinationPath: stagedBinary,
             fetchImpl,
             policy: DEFAULT_BINARY_DOWNLOAD_POLICY,
+            onProgress: showDownload,
           });
+          reportInstallStep({ kind: "checking" });
           if (!verifyChecksum(downloaded.sha256, expected)) {
             throw new Error(`Checksum mismatch for ${assetName}`);
           }
@@ -358,6 +368,7 @@ async function installLatestImpl(options: InstallLatestOptions): Promise<Install
           artifactSizeBytes = downloaded.sizeBytes;
         }
 
+        reportInstallStep({ kind: "installing" });
         const publishVersion = async () => {
           await mkdir(dirname(versionPath), { recursive: true });
           await atomicInstallBinaryFromFile(stagedBinary, versionPath);

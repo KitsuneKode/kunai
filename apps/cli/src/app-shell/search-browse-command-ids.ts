@@ -66,6 +66,7 @@ export const SEARCH_BROWSE_COMMAND_IDS = [
   "update",
   "help",
   "guide",
+  "whats-new",
   "about",
   "menu",
   "quit",

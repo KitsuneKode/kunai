@@ -237,6 +237,10 @@ const actionHandlers: Record<string, ActionHandler | undefined> = {
     c.stateManager.dispatch({ type: "OPEN_OVERLAY", overlay: { type: "guide" } });
     return "handled";
   },
+  "whats-new": async (c) => {
+    c.stateManager.dispatch({ type: "OPEN_OVERLAY", overlay: { type: "guide", view: "new" } });
+    return "handled";
+  },
   docs: async (c) => {
     await openDocsUrl(c);
     return "handled";
@@ -625,7 +629,8 @@ async function handleReportIssue(container: Container): Promise<"handled"> {
 }
 
 async function handleUpdate(container: Container): Promise<"handled"> {
-  await openUpdateShell(container);
+  const { openUpdatePage } = await import("./update-workflow");
+  await openUpdatePage(container);
   return "handled";
 }
 
@@ -710,81 +715,6 @@ async function handleAnalytics(container: Container): Promise<"handled"> {
     return "handled";
   }
   return "handled";
-}
-
-async function openUpdateShell(container: Container): Promise<void> {
-  const [updaterMod, installerMod, manifestMod] = await Promise.all([
-    import("@/services/update/BinaryAutoUpdater"),
-    import("@/services/update/native-installer"),
-    import("@/services/update/install-manifest"),
-  ]);
-  const [inspection, updateCheck] = await Promise.all([
-    manifestMod.inspectInstallManifest(),
-    container.updateService.checkForUpdate({ force: true }),
-  ]);
-  const { autoApplyBinaryUpdates: autoApply, updateChecksEnabled: checksOn } =
-    container.config.getRaw();
-  const channel =
-    inspection.status === "loaded" ? (inspection.manifest?.method ?? "unknown") : "unknown";
-  if (channel === "binary" && autoApply) await container.binaryAutoUpdater.runOnce({ force: true });
-  const [pending, diagnostics] = await Promise.all([
-    updaterMod.getPendingRestartVersion(updateCheck.currentVersion),
-    installerMod.getInstallDiagnostics(),
-  ]);
-  const diagText = diagnostics
-    // What is fine, such as which file runs, is for `kunai doctor`.
-    .filter((d) => d.level !== "info" && d.code !== "ok")
-    .map((d) => d.message)
-    .join(" ");
-
-  const status = pending
-    ? `Kunai ${pending} is ready. Restart Kunai to use it.`
-    : updateCheck.status === "update-available"
-      ? `Kunai ${updateCheck.latestVersion} is out. You have ${updateCheck.currentVersion}.`
-      : updateCheck.status === "up-to-date"
-        ? `You have the newest version, ${updateCheck.currentVersion}.`
-        : updateCheck.status === "error"
-          ? `Could not check for updates: ${updateCheck.error ?? "unknown error"}.`
-          : `Update checks are ${updateCheck.status === "disabled" ? "off" : updateCheck.status}.`;
-  const subtitle = [status, updateCheck.guidance, diagText].filter(Boolean).join(" ");
-
-  const choice = await chooseFromListShell({
-    title: "Update",
-    subtitle,
-    options: [
-      ...(updateCheck.status === "update-available"
-        ? [{ value: "snooze" as const, label: "Remind me in a week" }]
-        : []),
-      {
-        value: "toggle-auto" as const,
-        label: autoApply ? "Stop installing updates by itself" : "Install updates by itself",
-        detail: autoApply
-          ? "Kunai will only tell you about them"
-          : "In the background, ready the next time you start Kunai",
-      },
-      checksOn
-        ? {
-            value: "disable" as const,
-            label: "Stop checking for updates",
-            detail: "/update still checks when you ask",
-          }
-        : {
-            value: "enable" as const,
-            label: "Check for updates when Kunai starts",
-          },
-      { value: "back" as const, label: "Back" },
-    ],
-  });
-
-  if (choice === "snooze") {
-    await container.updateService.snoozeForDays(7);
-  } else if (choice === "toggle-auto") {
-    await container.binaryAutoUpdater.setAutoApply(!autoApply);
-  } else if (choice === "disable") {
-    await container.updateService.setChecksEnabled(false);
-  } else if (choice === "enable") {
-    await container.updateService.setChecksEnabled(true);
-  }
 }
 
 export async function enqueueCurrentPlaybackDownload({

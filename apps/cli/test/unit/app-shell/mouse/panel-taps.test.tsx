@@ -50,6 +50,8 @@ describe("Guide rows take taps", () => {
   function render(commandMode: boolean, activated: string[]) {
     return renderWithPointer(
       <GuideShell
+        name="Guide"
+        aside="Everything Kunai can do"
         sections={sections}
         commandMode={commandMode}
         statusNote={null}
