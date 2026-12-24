@@ -6,6 +6,9 @@ import { buildPageMetadata } from "@/lib/page-metadata";
 import { latestReleaseNotesArtifact } from "@/lib/release-notes";
 import type { Metadata, Viewport } from "next";
 
+/** Hourly, so a week-long sponsor starts and ends on its Monday without a deploy. */
+export const revalidate = 3600;
+
 /** The one string most people read before deciding whether to open the page. */
 const HOME_DESCRIPTION =
   "Find films, series, anime and YouTube in your terminal. Kunai is free and open source. Watch in mpv and resume later on Linux, macOS or Windows.";
