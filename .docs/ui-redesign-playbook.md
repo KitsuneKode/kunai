@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-24"
+lastReviewed: "2026-12-24T07:29:23Z"
 ---
 
 # Kunai — UI Redesign Playbook
@@ -239,4 +239,8 @@ share cards use them.
 
 Every guide is also Markdown at its own address with `.md` after it. After a deploy,
 `bun run indexnow` in `apps/docs` lists the pages that changed and `--send` tells the search engines
-that use IndexNow. It needs `INDEXNOW_KEY` here and on the site.
+that use IndexNow. It needs `INDEXNOW_KEY` here and on the site. `bun run check:site` opens every page
+as a crawler would. A page that reads a share picture must not load `sharp` when it starts:
+`apps/docs/test/page-functions.test.ts` checks that. The owner's steps are in
+[search-console.md](./search-console.md), and the page for each search in
+[search-keywords.md](./search-keywords.md).

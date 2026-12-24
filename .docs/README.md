@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-11-24T20:12:20Z"
+lastReviewed: "2026-12-24T07:29:23Z"
 ---
 
 # Kunai internal docs
@@ -52,12 +52,14 @@ Download removal receipts and caller behavior: [features/download-removal.md](./
 
 ## Contracts and policy
 
-| Subject                               | File                                                             |
-| ------------------------------------- | ---------------------------------------------------------------- |
-| Analytics consent, payload, redaction | [analytics-privacy-contract.md](./analytics-privacy-contract.md) |
-| Lint rules and the anti-slop advisory | [lint-policy.md](./lint-policy.md)                               |
-| Release gating                        | [release-reliability-gate.md](./release-reliability-gate.md)     |
-| Decisions of record                   | [adr/](./adr/)                                                   |
+| Subject                                  | File                                                             |
+| ---------------------------------------- | ---------------------------------------------------------------- |
+| Analytics consent, payload, redaction    | [analytics-privacy-contract.md](./analytics-privacy-contract.md) |
+| Lint rules and the anti-slop advisory    | [lint-policy.md](./lint-policy.md)                               |
+| Release gating                           | [release-reliability-gate.md](./release-reliability-gate.md)     |
+| Searches, and the page that answers each | [search-keywords.md](./search-keywords.md)                       |
+| Search Console and Bing, for the owner   | [search-console.md](./search-console.md)                         |
+| Decisions of record                      | [adr/](./adr/)                                                   |
 
 ## Working on it
 
