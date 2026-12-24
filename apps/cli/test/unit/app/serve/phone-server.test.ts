@@ -66,6 +66,12 @@ function harness() {
 }
 
 describe("before a phone connects", () => {
+  test("a stream's address opens without the cookie, but never as a page of ours", async () => {
+    const answer = await harness().ask("/g/token/media");
+    expect(await answer.text()).toBe("video");
+    expect(answer.headers.get("content-security-policy")).toStartWith("sandbox");
+  });
+
   test("it gets the empty page and nothing else", async () => {
     const { ask, played } = harness();
     expect((await ask("/")).status).toBe(200);

@@ -120,7 +120,12 @@ export function createPhoneHandler(deps: {
       if (pathname === "/app.js") return asset(pageScript, "text/javascript");
       if (pathname === "/parts.js") return asset(pageParts, "text/javascript");
       if (pathname === "/style.css") return asset(pageStyle, "text/css");
-      if (pathname.startsWith("/g/")) return playback.media(request);
+      if (pathname.startsWith("/g/")) {
+        // A source that answers with a web page must not get to run it as this one.
+        const media = await playback.media(request);
+        media.headers.set("content-security-policy", "sandbox; default-src 'none'");
+        return media;
+      }
     }
     const post = request.method === "POST";
     const body = post ? await request.json().catch(() => null) : {};

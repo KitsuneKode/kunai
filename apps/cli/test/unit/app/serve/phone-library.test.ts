@@ -67,12 +67,19 @@ test("home starts with what you were watching, then Up Next", async () => {
 });
 
 test("a title page opens on the episode and the second you left", async () => {
-  const { phone, watch } = library();
+  const askedFor: string[] = [];
+  const { phone, watch } = library({
+    seasons: async (id) => {
+      askedFor.push(id);
+      return [1, 2];
+    },
+  });
   watch("tmdb:1", "Half Watched", 1_800);
   const key = (await phone.home(quiet)).rows[0]?.cards[0]?.key ?? "";
   const title = await phone.title(key, quiet);
   expect(title?.next).toEqual({ season: 2, episode: 3, resumeSeconds: 1_800 });
   expect(title?.seasons).toEqual([1, 2]);
+  expect(askedFor).toEqual(["1"]);
 });
 
 test("episodes show what is finished and how far the rest got", async () => {
