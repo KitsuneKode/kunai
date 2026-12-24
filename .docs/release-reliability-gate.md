@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-22T20:07:30Z"
+lastReviewed: "2026-12-25"
 ---
 
 # Kunai Release Reliability Gate
@@ -126,6 +126,11 @@ header, type, name, size, checksum, padding, and two-block trailer before asking
 the host `tar` to stream only the verified member. Absolute/traversal paths,
 links, reparse entries, duplicates, extra/missing/wrong payloads, malformed
 containers, and size bombs fail closed and leave no staging or activation state.
+
+Before the archive, the TypeScript updater tries the small update for the version
+it has (`native-installer/release-difference.ts`): signed list, checked file,
+rebuilt program checked against `SHA256SUMS`. Any failure there continues with
+the archive under the rules above, so it can only save a download.
 
 Only HTTP 404/410 from `SHA256SUMS.archives` or the archive asset selects the raw
 compatibility path for older releases. Timeouts, 5xx responses, checksum
