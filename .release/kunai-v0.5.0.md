@@ -1,5 +1,7 @@
 # Kunai 0.5.0
 
+Released 2026-12-24
+
 Kunai has a new look, starts faster and plays from more sources.
 
 Artwork fills the screen, everything answers to the mouse as well as the keyboard, and VLC now does nearly everything mpv does. Sources are repaired without a new version, downloads continue where they stopped, and Kanna the pink fox walks about while you choose. Everything that changed is below.
