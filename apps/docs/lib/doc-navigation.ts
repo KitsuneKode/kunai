@@ -104,6 +104,13 @@ export const docNavEntries: readonly DocNavEntry[] = [
     surfaces: ["hub"],
   },
   {
+    title: "Watch on a phone",
+    href: "/docs/users/phone",
+    description: "Open Kunai from your computer in an iPhone or Android browser.",
+    group: "systems",
+    surfaces: ["hub"],
+  },
+  {
     title: "Set up mpv",
     href: "/docs/users/mpv-setup",
     description: "Install the player and check that Kunai can find it.",
