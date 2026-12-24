@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-23"
+lastReviewed: "2026-12-24"
 ---
 
 # Kunai — UI Redesign Playbook

@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-23T14:10:05Z"
+lastReviewed: "2026-12-24"
 ---
 
 # Kunai — UX Architecture
@@ -168,6 +168,13 @@ row's actions and a drag to reorder. Rows carry stable IDs through the shared
 Enter/mouse activation path; only the visible window renders and registers. The
 command palette removes list pointer ownership. A row that is starting gives feedback without claiming
 or closing the overlay.
+
+Everything that can be clicked answers the pointer before the click. A `MouseTarget` with
+`onClick` needs `lift`, `feedback`, `render` or `onHover`, and
+`apps/cli/test/unit/architecture/hover-coverage.test.ts` fails without one.
+
+`Ctrl+G`, or a click on Home in the header, goes back to the home screen from anywhere. During
+playback it stops the video and keeps your place. It waits while a settings action is running.
 
 Other surfaces currently receive unhandled vertical wheel reports as arrow
 keys. That is a keyboard fallback, not complete pointer support for their
