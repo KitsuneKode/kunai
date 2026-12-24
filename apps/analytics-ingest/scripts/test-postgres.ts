@@ -24,8 +24,8 @@ const keep = process.argv.includes("--keep");
  * convention needs public DNS, so it fails offline and behind split-horizon
  * resolvers. `127.0.0.1` needs no resolution anywhere, on any platform.
  */
-const LOCAL_PORT = 55432;
-const LOCAL_FETCH_ENDPOINT = "http://127.0.0.1:54444/sql";
+const LOCAL_PORT = 25432;
+const LOCAL_FETCH_ENDPOINT = "http://127.0.0.1:24444/sql";
 
 const external = process.env.ANALYTICS_TEST_DATABASE_URL?.trim();
 

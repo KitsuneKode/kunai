@@ -18,7 +18,9 @@
 # proxy answer 502. Secret scanners flag this line; see .gitguardian.yaml.
 #
 # Ports are deliberately non-default so this never collides with — or writes
-# into — a Postgres the developer is already running on 5432.
+# into — a Postgres the developer is already running on 5432. They stay below
+# 32768, where Linux starts handing out ports for outgoing connections: a port
+# above that is sometimes taken already, and the run fails at random.
 
 services:
   postgres:
@@ -28,7 +30,7 @@ services:
       POSTGRES_PASSWORD: kunai
       POSTGRES_DB: kunai_analytics
     ports:
-      - "55432:5432"
+      - "127.0.0.1:25432:5432"
     # No named volume: every run starts from an empty database, so a test
     # run can never inherit rows from the previous one.
     tmpfs:
@@ -50,7 +52,7 @@ services:
     environment:
       PG_CONNECTION_STRING: postgres://kunai:kunai@postgres:5432/kunai_analytics
     ports:
-      - "54444:4444"
+      - "127.0.0.1:24444:4444"
     depends_on:
       postgres:
         condition: service_healthy
