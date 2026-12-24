@@ -12,7 +12,13 @@ function makeStatsService(): { service: StatsService; history: HistoryRepository
 
 // Relative timestamps keep these fixtures inside the default 30-day stats
 // window regardless of when the suite runs (absolute dates silently expire).
-const daysAgo = (days: number): string => new Date(Date.now() - days * 86_400_000).toISOString();
+/** Noon on that calendar day, so a clock change never skips or repeats one. */
+const daysAgo = (days: number): string => {
+  const day = new Date();
+  day.setDate(day.getDate() - days);
+  if (days > 0) day.setHours(12, 0, 0, 0);
+  return day.toISOString();
+};
 
 test("getStats uses watched_seconds and completed episodes for honesty", () => {
   const { service, history } = makeStatsService();

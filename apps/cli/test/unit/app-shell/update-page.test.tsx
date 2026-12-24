@@ -1,7 +1,9 @@
 import { afterEach, expect, test } from "bun:test";
 
+import { forceCloseRootContent, getRootContentSession } from "@/app-shell/root-content-state";
 import { UpdateProgress } from "@/app-shell/stage/update-progress";
-import { describeUpdate } from "@/app-shell/workflows/update-workflow";
+import { describeUpdate, watchUpdate } from "@/app-shell/workflows/update-workflow";
+import type { Container } from "@/container";
 import { reportInstallStep } from "@/services/update/install-progress";
 import React, { act } from "react";
 
@@ -55,7 +57,7 @@ test("Escape leaves at once, and the work goes on", async () => {
 
 const look = {
   check: { status: "update-available", currentVersion: "0.4.1", latestVersion: "0.5.0" },
-  channel: "binary",
+  canInstall: true,
   pending: null,
   failure: null,
   troubles: "",
@@ -69,4 +71,32 @@ test("the page afterwards says what is true: out, ready, or why not", () => {
   expect(describeUpdate({ ...look, failure: "The update did not install: disk full" })).toBe(
     "The update did not install: disk full",
   );
+});
+
+test("an install that fails after they left the page is still reported", async () => {
+  const notes: string[] = [];
+  const stateManager = {
+    dispatch: (action) => {
+      if (action.type === "SET_PLAYBACK_FEEDBACK" && action.note) notes.push(action.note);
+    },
+  } as Container["stateManager"];
+  const container = { stateManager } as Container;
+  const work = Promise.withResolvers<typeof look>();
+  const watching = watchUpdate(container, true, () => work.promise);
+  const page = render(getRootContentSession()?.element ?? <></>, { columns: 80, rows: 24 });
+  await settle();
+  forceCloseRootContent("left");
+  expect(await watching).toBeNull();
+  page.unmount();
+
+  work.reject(new Error("disk full"));
+  await settle();
+  expect(notes).toEqual(["disk full"]);
+});
+
+test("a check that breaks is thrown to whoever opened the page", async () => {
+  const watching = watchUpdate({} as Container, false, () => Promise.reject(new Error("no disk")));
+  const page = render(getRootContentSession()?.element ?? <></>, { columns: 80, rows: 24 });
+  await expect(watching).rejects.toThrow("no disk");
+  page.unmount();
 });

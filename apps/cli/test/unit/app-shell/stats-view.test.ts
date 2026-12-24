@@ -1,20 +1,31 @@
-import { expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, test } from "bun:test";
 
 import { buildStatsView } from "@/app-shell/stats-view";
 import { StatsService } from "@/domain/lists/StatsService";
 import { HistoryRepository, openKunaiDatabase, runMigrations } from "@kunai/storage";
 
-function viewAfterHalfAnEpisode() {
+// Amounts show as shapes there, whatever colors the run was started with.
+let plainBefore: string | undefined;
+beforeEach(() => {
+  plainBefore = process.env.KUNAI_PLAIN;
+  process.env.KUNAI_PLAIN = "1";
+});
+afterEach(() => {
+  if (plainBefore === undefined) delete process.env.KUNAI_PLAIN;
+  else process.env.KUNAI_PLAIN = plainBefore;
+});
+
+function viewAfter(positionSeconds: number, watchedSeconds: number, completed: boolean) {
   const db = openKunaiDatabase(":memory:");
   runMigrations(db, "data");
   const now = new Date();
   new HistoryRepository(db).upsertProgress({
     title: { id: "a", kind: "anime", title: "Frieren" },
     episode: { season: 1, episode: 1 },
-    positionSeconds: 900,
+    positionSeconds,
     durationSeconds: 1_500,
-    completed: false,
-    watchedSeconds: 900,
+    completed,
+    watchedSeconds,
     providerId: "anilight",
     updatedAt: now.toISOString(),
   });
@@ -28,10 +39,14 @@ function viewAfterHalfAnEpisode() {
   });
 }
 
-test("time spent on an unfinished episode shows in the year", () => {
-  const view = viewAfterHalfAnEpisode();
+const viewAfterHalfAnEpisode = () => viewAfter(900, 900, false);
+
+test.each([
+  ["time spent on an unfinished episode", 900, 900, false],
+  ["an episode marked watched by hand", 1_500, 0, true],
+] as const)("%s shows in the year", (_what, position, watched, completed) => {
+  const view = viewAfter(position, watched, completed);
   const cells = view.heatmap?.weeks.flatMap((week) => week.cells) ?? [];
-  // Test runs have no color, so the amount shows as a shape.
   expect(cells.filter((cell) => cell.char.trim() !== "" && cell.char !== "·")).toHaveLength(1);
 });
 

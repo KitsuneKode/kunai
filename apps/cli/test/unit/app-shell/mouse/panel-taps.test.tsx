@@ -47,12 +47,13 @@ describe("Guide rows take taps", () => {
     },
   ];
 
-  function render(commandMode: boolean, activated: string[]) {
+  function render(commandMode: boolean, activated: string[], unveil = false) {
     return renderWithPointer(
       <GuideShell
         name="Guide"
         aside="Everything Kunai can do"
         sections={sections}
+        unveil={unveil}
         commandMode={commandMode}
         statusNote={null}
         onActivate={(row) => activated.push(row.invocation)}
@@ -70,6 +71,15 @@ describe("Guide rows take taps", () => {
     expect(ui.lastFrame()).toMatch(/▌ \/calendar/);
     ui.click("guide:row:calendar");
     expect(activated).toEqual(["/calendar"]);
+  });
+
+  test("Enter waits until the row it would run has been drawn", () => {
+    const activated: string[] = [];
+    const ui = render(false, activated, true);
+    expect(ui.lastFrame()).not.toContain("/history");
+    ui.stdin.enqueue(["\r"]);
+    expect(activated).toEqual([]);
+    ui.unmount();
   });
 
   test("the wheel stops at the last entry instead of wrapping", () => {

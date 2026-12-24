@@ -11,7 +11,7 @@ const STEP_MS = 35;
  */
 export function useUnveil(rows: number, on: boolean): number {
   const [shown, setShown] = useState(() => (on && !reducedMotionEnabled() ? 0 : rows));
-  const waiting = on && shown < rows;
+  const waiting = on && !reducedMotionEnabled() && shown < rows;
   useEffect(() => {
     if (!waiting) return;
     const timer = setInterval(() => setShown((count) => count + 1), STEP_MS);

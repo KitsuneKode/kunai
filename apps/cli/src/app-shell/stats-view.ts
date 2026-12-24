@@ -122,7 +122,10 @@ function buildHeatmap(
   weekCount: number,
   now: Date,
 ): NonNullable<StatsView["heatmap"]> {
-  const watched = new Map(stats.heatmap.map((day) => [day.date, day.totalSeconds]));
+  const watched = new Map(
+    // Marked watched by hand counts, though it took no time.
+    stats.heatmap.map((day) => [day.date, day.totalSeconds || Math.min(day.watchedCount, 1)]),
+  );
   const most = Math.max(...stats.heatmap.map((day) => day.totalSeconds), 1);
   const plain = plainModeEnabled() || palette.accent === "";
   const day = new Date(now);

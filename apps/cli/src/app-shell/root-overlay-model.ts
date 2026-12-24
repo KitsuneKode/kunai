@@ -45,6 +45,8 @@ export function getRootOverlayResetKey(overlay: RootOwnedOverlay): string {
   if (overlay.type === "season_picker") {
     return `${overlay.type}:${overlay.options.map((option) => option.value).join(",")}`;
   }
+  // The guide and what is new are two pages, each with its own place and note.
+  if (overlay.type === "guide") return `${overlay.type}:${overlay.view ?? "all"}`;
   return overlay.type;
 }
 

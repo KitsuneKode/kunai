@@ -64,6 +64,14 @@ export function GuideShell({
   const space = useStagePageSpace();
   const width = Math.min(space.width, STAGE_ROW_MAX);
 
+  const selectedLine = lines.findIndex((line) => line.kind === "entry" && line.entryIndex === at);
+  const { start, end } = stageWindow(
+    lines.map((line, index) => (line.kind === "header" && index > 0 ? 2 : 1)),
+    selectedLine,
+    Math.max(1, space.rows - 1),
+  );
+  const shown = useUnveil(end - start, unveil);
+
   useInput(
     (_input, key) => {
       if (entries.length === 0) return;
@@ -71,17 +79,12 @@ export function GuideShell({
         setSelectedIndex((at + (key.upArrow ? -1 : 1) + entries.length) % entries.length);
         return;
       }
-      if (key.return && selected) onActivate(selected);
+      // Enter answers only for a row that has been drawn.
+      if (key.return && selected && selectedLine - start < shown) onActivate(selected);
     },
     { isActive: !commandMode },
   );
 
-  const { start, end } = stageWindow(
-    lines.map((line, index) => (line.kind === "header" && index > 0 ? 2 : 1)),
-    lines.findIndex((line) => line.kind === "entry" && line.entryIndex === at),
-    Math.max(1, space.rows - 1),
-  );
-  const shown = useUnveil(end - start, unveil);
   const rowsIn = (from: number, to: number) =>
     lines.slice(from, to).filter((line) => line.kind === "entry").length;
   const labelColumns = Math.max(...entries.map((row) => measureColumns(row.invocation)), 1);

@@ -188,10 +188,13 @@ export function StageList<T>(props: StageListProps<T>) {
 
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  /** The notice from before the running action, so its own words can take over. */
+  const [oldNotice, setOldNotice] = useState(props.notice);
   const running = useRef(false);
   const run = (action: ListAction | undefined, confirmed = false) => {
     if (!action || running.current) return;
     setFailure(null);
+    setOldNotice(props.notice);
     if (action.opensMenu) {
       patch({ menu: 1 });
       return;
@@ -478,7 +481,10 @@ export function StageList<T>(props: StageListProps<T>) {
           },
         ];
 
-  const notice = state.confirm?.confirm ?? failure ?? (busy ? "Opening" : props.notice);
+  const notice =
+    state.confirm?.confirm ??
+    failure ??
+    (busy && props.notice === oldNotice ? "Opening" : props.notice);
   const noticeColor = state.confirm || failure ? palette.warn : palette.textDim;
   const nothing = shown.length === 0;
 

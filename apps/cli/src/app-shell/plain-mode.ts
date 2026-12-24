@@ -13,7 +13,7 @@
 //      `0`/`false`/`off`/`no` explicitly disables even if config enables it)
 //   3. Live config / session override (`--plain` launch flag or `config.plainMode`)
 
-const OFF_VALUES = new Set(["0", "false", "off", "no"]);
+import { plainModeFromEnvironment } from "@/infra/shell/plain-environment";
 
 let preferenceSource: () => boolean = () => false;
 
@@ -25,13 +25,9 @@ export function setPlainModePreferenceSource(source: () => boolean): void {
   preferenceSource = source;
 }
 
-export function terminalRequiresPlainMode(env: NodeJS.ProcessEnv = process.env): boolean {
-  return env.INK_SCREEN_READER === "true" || env.TERM === "dumb";
-}
-
 /** Whether terminal or environment settings take precedence over the preference. */
 export function plainModeEnvOverridden(env: NodeJS.ProcessEnv = process.env): boolean {
-  return terminalRequiresPlainMode(env) || (env.KUNAI_PLAIN ?? "").trim() !== "";
+  return plainModeFromEnvironment(env) !== null;
 }
 
 /**
@@ -43,10 +39,7 @@ export function plainModeEnabled(
   env: NodeJS.ProcessEnv = process.env,
   preference: () => boolean = preferenceSource,
 ): boolean {
-  if (terminalRequiresPlainMode(env)) return true;
-  const raw = env.KUNAI_PLAIN?.trim().toLowerCase() ?? "";
-  if (raw !== "") return !OFF_VALUES.has(raw);
-  return preference();
+  return plainModeFromEnvironment(env) ?? preference();
 }
 
 // ── Shared plain-mode presentation vocabulary ────────────────────────────────

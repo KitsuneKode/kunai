@@ -394,7 +394,10 @@ function kindWhereClause(
     };
   }
   if (mediaKind === "movie") {
-    return { kindClause: " AND media_kind = 'movie'", params: [windowStartIso] };
+    return {
+      kindClause: ` AND NOT ${animeMatch} AND media_kind = 'movie'`,
+      params: [windowStartIso],
+    };
   }
   return { kindClause: " AND media_kind = ?", params: [windowStartIso, mediaKind] };
 }
@@ -419,7 +422,7 @@ function streakKindWhereClause(
     };
   }
   if (mediaKind === "movie") {
-    return { kindClause: " AND media_kind = 'movie'", params: [] };
+    return { kindClause: ` AND NOT ${animeMatch} AND media_kind = 'movie'`, params: [] };
   }
   return { kindClause: " AND media_kind = ?", params: [mediaKind] };
 }
