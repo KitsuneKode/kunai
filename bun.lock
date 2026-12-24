@@ -31,7 +31,7 @@
     },
     "apps/cli": {
       "name": "@kitsunekode/kunai",
-      "version": "0.4.1",
+      "version": "0.5.0",
       "bin": {
         "kunai": "dist/kunai.mjs",
       },
@@ -54,16 +54,16 @@
         "zod": "catalog:",
       },
       "optionalDependencies": {
-        "@kitsunekode/kunai-android-arm64": "0.4.1",
-        "@kitsunekode/kunai-android-x64": "0.4.1",
-        "@kitsunekode/kunai-darwin-arm64": "0.4.1",
-        "@kitsunekode/kunai-darwin-x64": "0.4.1",
-        "@kitsunekode/kunai-linux-arm64": "0.4.1",
-        "@kitsunekode/kunai-linux-arm64-musl": "0.4.1",
-        "@kitsunekode/kunai-linux-x64": "0.4.1",
-        "@kitsunekode/kunai-linux-x64-musl": "0.4.1",
-        "@kitsunekode/kunai-windows-arm64": "0.4.1",
-        "@kitsunekode/kunai-windows-x64": "0.4.1",
+        "@kitsunekode/kunai-android-arm64": "0.5.0",
+        "@kitsunekode/kunai-android-x64": "0.5.0",
+        "@kitsunekode/kunai-darwin-arm64": "0.5.0",
+        "@kitsunekode/kunai-darwin-x64": "0.5.0",
+        "@kitsunekode/kunai-linux-arm64": "0.5.0",
+        "@kitsunekode/kunai-linux-arm64-musl": "0.5.0",
+        "@kitsunekode/kunai-linux-x64": "0.5.0",
+        "@kitsunekode/kunai-linux-x64-musl": "0.5.0",
+        "@kitsunekode/kunai-windows-arm64": "0.5.0",
+        "@kitsunekode/kunai-windows-x64": "0.5.0",
       },
       "peerDependencies": {
         "typescript": "catalog:",
@@ -554,26 +554,6 @@
     "@jridgewell/trace-mapping": ["@jridgewell/trace-mapping@0.3.31", "", { "dependencies": { "@jridgewell/resolve-uri": "^3.1.0", "@jridgewell/sourcemap-codec": "^1.4.14" } }, "sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw=="],
 
     "@kitsunekode/kunai": ["@kitsunekode/kunai@workspace:apps/cli"],
-
-    "@kitsunekode/kunai-android-arm64": ["@kitsunekode/kunai-android-arm64@0.4.1", "", { "os": "android", "cpu": "arm64" }, "sha512-2jBAvVAnBFJy/7pI88yN8DNuA99qGvmgyRsOKYBCKz0dBCwkNIQkLG6pnY4h9g6i7juNVihHRNoEFCiqFzIcTg=="],
-
-    "@kitsunekode/kunai-android-x64": ["@kitsunekode/kunai-android-x64@0.4.1", "", { "os": "android", "cpu": "x64" }, "sha512-mqFhI4IHkY3XTfdjgXPd/ZB6SKqRQ90N/tuVt06wvadbEm92rU6XqVC9Aai6XHYvQHlVtZG9dJISD6TeoS1Y0w=="],
-
-    "@kitsunekode/kunai-darwin-arm64": ["@kitsunekode/kunai-darwin-arm64@0.4.1", "", { "os": "darwin", "cpu": "arm64" }, "sha512-CFX54hssMQR3lklv9olHj56UhMR19k87mHcyTcAIbnk/zJvaBlpL6JA4s9WR3r7ayq/ulTw9syMBv6MUFR7fyg=="],
-
-    "@kitsunekode/kunai-darwin-x64": ["@kitsunekode/kunai-darwin-x64@0.4.1", "", { "os": "darwin", "cpu": "x64" }, "sha512-LcTZTwAp4B45dsqgHELCEXVHHeQAQIpK4sqVHTf6cuX96ULhIQ0eppoOiDKCvT2D/y+3SqDo6KPP38Pha71gfQ=="],
-
-    "@kitsunekode/kunai-linux-arm64": ["@kitsunekode/kunai-linux-arm64@0.4.1", "", { "os": "linux", "cpu": "arm64", "libc": "glibc" }, "sha512-NhsxQMV6SIewQKt7g36D72XQidTGz6XQPMaRmPJcZ4V8ECdr3nUE5e51rzKfARfTtPJrRI/DBmn7onGr8a8uhg=="],
-
-    "@kitsunekode/kunai-linux-arm64-musl": ["@kitsunekode/kunai-linux-arm64-musl@0.4.1", "", { "os": "linux", "cpu": "arm64", "libc": "musl" }, "sha512-H0qpEGVX6dObyDOg2sJpzug4vBlkq07lQ2Qf5k6xXda+H4zJ8pChsT8uwnrVVBeACutEyGZQnMG9T58ye2gn9w=="],
-
-    "@kitsunekode/kunai-linux-x64": ["@kitsunekode/kunai-linux-x64@0.4.1", "", { "os": "linux", "cpu": "x64", "libc": "glibc" }, "sha512-GPAjBOmdzBurMzrjdLj81AVWiKJh1LbiJT8oCDwyj/mJG6z7Y30Lqg5VyAjgaQUSd4QgeVth/bHDe+NtPu97Kg=="],
-
-    "@kitsunekode/kunai-linux-x64-musl": ["@kitsunekode/kunai-linux-x64-musl@0.4.1", "", { "os": "linux", "cpu": "x64", "libc": "musl" }, "sha512-b9RCL9odS8ig1Caj5vT3uSMc6r0/BSVKo3S+/x6dm8QhfTntLyYItQF4LtRwk0g3Mioi6MivspifZrE0jLExOA=="],
-
-    "@kitsunekode/kunai-windows-arm64": ["@kitsunekode/kunai-windows-arm64@0.4.1", "", { "os": "win32", "cpu": "arm64" }, "sha512-lpXXIMM17U3M2v14pj6z+eq7FKBic0D9drVEXk2gAas/0aX27ERspCA75KLBeK4p+BkfSTMe6ffRZFId+sHeWw=="],
-
-    "@kitsunekode/kunai-windows-x64": ["@kitsunekode/kunai-windows-x64@0.4.1", "", { "os": "win32", "cpu": "x64" }, "sha512-B801ws2HiJBXaMcstZHSZo/rCimHOvWXjOVqxJIyMXadX1yRG13gsF3wPsMITwbW/96sJPhSn1GdAGXkvZRHqg=="],
 
     "@kunai/analytics-ingest": ["@kunai/analytics-ingest@workspace:apps/analytics-ingest"],
 

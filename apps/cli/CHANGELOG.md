@@ -1,5 +1,240 @@
 # @kitsunekode/kunai
 
+## 0.5.0
+
+### Minor Changes
+
+- Kunai has a new look, starts faster and plays from more sources.
+
+  Artwork fills the screen, everything answers to the mouse as well as the keyboard, and VLC now does nearly everything mpv does. Sources are repaired without a new version, downloads continue where they stopped, and Kanna the pink fox walks about while you choose. Everything that changed is below.
+
+- [#941](https://github.com/KitsuneKode/kunai/pull/941) [`ac544aa`](https://github.com/KitsuneKode/kunai/commit/ac544aaec63c530ae9f5ceb41672cca8377b8c6f) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - When nothing plays, one screen says why with the best next step selected, and artwork stays put while a title loads.
+
+- [#941](https://github.com/KitsuneKode/kunai/pull/941) [`1dceac9`](https://github.com/KitsuneKode/kunai/commit/1dceac9a88481a64296cdd5eb908959a994df109) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - The install command now works on a Mac without Homebrew's OpenSSL and on a Windows PC without Git. The installers check the release signature themselves when OpenSSL 3 is missing. The install and troubleshooting guides are shorter and in plain words.
+
+- [#946](https://github.com/KitsuneKode/kunai/pull/946) [`6e9db40`](https://github.com/KitsuneKode/kunai/commit/6e9db40ffa2fd1cb138e22f4591efd29316a1703) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - New episode notices arrive again for anime and for shows you follow but have not started, a new season gets one of its own, and the calendar lists every show you watch or follow.
+
+- [#931](https://github.com/KitsuneKode/kunai/pull/931) [`0651f3d`](https://github.com/KitsuneKode/kunai/commit/0651f3d28aeaddd5cac51d34a525caa2d83df551) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Start faster and use less memory in the compiled binary.
+  Add AniZone as an anime source and try the movie and series sources that answer best first.
+  Keep the search line, pop-ups and keys working on small terminals.
+  Keep YouTube subtitles on between videos and explain when a video is unavailable.
+  Retry downloads after a dropped connection, and report a failed settings save instead of overwriting the file.
+
+- [#952](https://github.com/KitsuneKode/kunai/pull/952) [`c3f3271`](https://github.com/KitsuneKode/kunai/commit/c3f3271465393b8264fccc1a6e3cd6f48b42068a) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Anime, series, films and videos each have their own color across the app, and the three sections are tabs you can click on the home screen.
+
+- [#952](https://github.com/KitsuneKode/kunai/pull/952) [`4c3cbe0`](https://github.com/KitsuneKode/kunai/commit/4c3cbe0ed1973114b30375fa2f8ecd33fa7ecf2e) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - `kunai doctor` now says whether Kunai can play, tries your catalogs and first few sources, and shows only the fixes for your system. The full install report moved to `kunai doctor --all`.
+
+- [#943](https://github.com/KitsuneKode/kunai/pull/943) [`404edf2`](https://github.com/KitsuneKode/kunai/commit/404edf2feb44974b1c0f4f61a35857e518be2986) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Watch a trailer inside the title's page in Kitty and Ghostty. Settings has a switch that opens trailers in the player window instead.
+
+- [#941](https://github.com/KitsuneKode/kunai/pull/941) [`6d71641`](https://github.com/KitsuneKode/kunai/commit/6d71641b163be60e3a853d1fde74c7b96dd514d1) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - The episode and season lists show the title, stills and what each episode is about; Tab changes season, Space marks an episode watched, and every letter finds.
+
+- [#941](https://github.com/KitsuneKode/kunai/pull/941) [`e2c3dfd`](https://github.com/KitsuneKode/kunai/commit/e2c3dfd367887eab125ed7e390df3587ee2c9e17) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Films and shows with many languages or qualities start sooner. Movy and Rivestream no longer check the same stream twice before playing.
+
+- [#946](https://github.com/KitsuneKode/kunai/pull/946) [`25bce88`](https://github.com/KitsuneKode/kunai/commit/25bce88e24776269850c4f957ed29bcb1a19db8f) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Pictures stay put in Kitty and Ghostty while a window is resized, and are sent to the terminal once instead of on every size, page and key.
+
+- [#932](https://github.com/KitsuneKode/kunai/pull/932) [`7c05752`](https://github.com/KitsuneKode/kunai/commit/7c05752549c8fb22895029ee29ab5529b31d1e1f) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Redesign the terminal interface around full-screen artwork. Typing anywhere starts a search, and `/` opens every command.
+  Add Sumi Sakura, a neutral dark theme, and make it the default. Ember Dusk is still in `/theme`, and a theme you chose is kept.
+  Playback has its own screens: which source is being asked, a remote with the time left, a countdown you can start or stop, and what to watch after.
+  Kunai no longer hangs on "finding stream" when your chosen source is missing from this version. It says so, and `p` picks another.
+  There is no setup to finish any more. `/setup` shows what this computer has.
+  The usage question is asked once, when you quit, and shows the whole message.
+
+- [#952](https://github.com/KitsuneKode/kunai/pull/952) [`1ffd4ea`](https://github.com/KitsuneKode/kunai/commit/1ffd4eaeed14610c5c957104e30137811a173c75) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Up Next is on the home screen with every title in it, Ctrl+N adds the title you are looking at, and W shows the list while you watch.
+
+- [#941](https://github.com/KitsuneKode/kunai/pull/941) [`02bc6f0`](https://github.com/KitsuneKode/kunai/commit/02bc6f0804c9a07e16f86cdfab2fb9e822501248) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Finishing a film or series gets its own moment, with picks that say why they are there and leave out what you have already watched.
+
+- [#952](https://github.com/KitsuneKode/kunai/pull/952) [`6d2ef46`](https://github.com/KitsuneKode/kunai/commit/6d2ef46a5469dcdc40f79b2bbbd8894d7a1f2347) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Three more sources: PunkFlix and Kaizoku Films for films and series, and Kaizoku for anime.
+
+- [#952](https://github.com/KitsuneKode/kunai/pull/952) [`072d996`](https://github.com/KitsuneKode/kunai/commit/072d99663ecc2759dee94b4015ffb2a902610e3f) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - PirateXPlay is a new anime source with Hindi, Tamil and Telugu audio next to Japanese and English.
+
+- [#941](https://github.com/KitsuneKode/kunai/pull/941) [`c03f2a1`](https://github.com/KitsuneKode/kunai/commit/c03f2a12948c21790c89d8b63602c4daae0a6cba) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Press `?` in the player for its keys, an ignored resume prompt now resumes, and messages in the player use plain words.
+
+- [#944](https://github.com/KitsuneKode/kunai/pull/944) [`ea83e33`](https://github.com/KitsuneKode/kunai/commit/ea83e33555ece4e6738435f98cc5d9028e55f92e) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - If Kunai ever closes because of an error, it now says so in plain words, keeps the details in a private file and gives you a link to report it.
+
+- [#952](https://github.com/KitsuneKode/kunai/pull/952) [`f8502b1`](https://github.com/KitsuneKode/kunai/commit/f8502b1729ba419826c3aea7c256a3f68c19f311) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Downloads continue from where they stopped after a pause, a crash or a lost connection, and wait for your connection to come back instead of failing.
+
+- [#952](https://github.com/KitsuneKode/kunai/pull/952) [`15c082c`](https://github.com/KitsuneKode/kunai/commit/15c082c308ef89900c582612f890e9dae56671ef) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - The terminal tab is named after what is playing, and shows its progress and that of downloads in terminals that can.
+
+- [#941](https://github.com/KitsuneKode/kunai/pull/941) [`3dec928`](https://github.com/KitsuneKode/kunai/commit/3dec928e7b64397e633d4fba120cccb997cb76e7) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Stop the next episode with Esc the moment you press it, and right click a title for its page.
+
+- [#941](https://github.com/KitsuneKode/kunai/pull/941) [`aa406e0`](https://github.com/KitsuneKode/kunai/commit/aa406e0bdb7f0fd3f631ab2fd5e5fd435d5191b8) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Kanna, the pink fox, now walks about on screen in Kitty and Ghostty: click her to pet her, type /kanna to call her over, and /pet to hide her.
+
+- [#942](https://github.com/KitsuneKode/kunai/pull/942) [`b93fdb6`](https://github.com/KitsuneKode/kunai/commit/b93fdb647f12fc8f5b25671999e967ab6165d280) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Every page now shares one layout, and every message says what happened and what to do next in plain words. The command list opens on the commands that work where you are. The source list marks the one in use. A TMDB key typed into Settings is enough to connect your account, with no restart. `/welcome` plays the opening film again whenever you like.
+
+- [#941](https://github.com/KitsuneKode/kunai/pull/941) [`29d451a`](https://github.com/KitsuneKode/kunai/commit/29d451aebd98719397af864589f2011374446847) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Picks say why they are there, change every day, leave out what you have watched, and take one key to save or turn down.
+
+- [#952](https://github.com/KitsuneKode/kunai/pull/952) [`00baf4f`](https://github.com/KitsuneKode/kunai/commit/00baf4f05bed29d968ea12b6d0760be7f45804d2) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - `/sources` shows every source as a paper lantern that lights when it plays. Try one or all of them there, and switch to the one you like. Kanna looks around while they are tried and brings the news.
+
+- [#952](https://github.com/KitsuneKode/kunai/pull/952) [`7af9fb0`](https://github.com/KitsuneKode/kunai/commit/7af9fb02bcab435f8fbd5e8075aa89da9eaabe76) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Z sets a sleep timer: when it runs out the sound fades, playback stops, and your place is kept. Turn the sound up while it fades to keep watching.
+
+- [#948](https://github.com/KitsuneKode/kunai/pull/948) [`75b3419`](https://github.com/KitsuneKode/kunai/commit/75b34198557c0dc5c3655c290ded389a8e80caab) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Search, trending, schedules and posters keep working on networks that block TMDB or AniList by name.
+
+- [#941](https://github.com/KitsuneKode/kunai/pull/941) [`cd8418d`](https://github.com/KitsuneKode/kunai/commit/cd8418d91e018d1de473cfcc4a8225c9e9b79e58) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - The installer says less, and offers to open Kunai when it is done
+
+  It names the folder it installed to and the one command you need, and pressing Enter
+  starts Kunai in the same window. It never asks with `--yes`, in CI or into a file.
+
+- [#941](https://github.com/KitsuneKode/kunai/pull/941) [`0b8401e`](https://github.com/KitsuneKode/kunai/commit/0b8401e7567ebc4a79afe0c2df3972134e2e5130) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Up Next is still there after a restart, and playlists can be played, shuffled and continued.
+
+- [#938](https://github.com/KitsuneKode/kunai/pull/938) [`48f3460`](https://github.com/KitsuneKode/kunai/commit/48f3460faccd4b2de09ab4c224d65a11343208da) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - macOS, Windows and Linux ARM get the fast-starting build that only Linux x64 had. Kunai opens sooner there and uses much less memory.
+
+- [#941](https://github.com/KitsuneKode/kunai/pull/941) [`9c3b845`](https://github.com/KitsuneKode/kunai/commit/9c3b845a78b85d387285933e858971be297c3b71) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Up Next has one clear rule: a series you started keeps going before the queue, and an episode you queued is followed by the rest of the queue.
+
+- [#946](https://github.com/KitsuneKode/kunai/pull/946) [`e6031dd`](https://github.com/KitsuneKode/kunai/commit/e6031dd2323f7e04c7d3ad087b53a1c037c57565) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - VLC does nearly everything mpv does: switch source, quality, audio and subtitles while watching, use your saved languages, and move to another source when a stream dies. You can choose it in Settings.
+
+- [#952](https://github.com/KitsuneKode/kunai/pull/952) [`9130089`](https://github.com/KitsuneKode/kunai/commit/9130089d731932fb44550dacb82e87003b466b7b) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - The playing screen is now a remote: Space pauses, the arrows jump and change the volume, `[` and `]` change the speed, and a click on the timeline goes there. It works with mpv and VLC.
+
+- [#952](https://github.com/KitsuneKode/kunai/pull/952) [`8eb1b43`](https://github.com/KitsuneKode/kunai/commit/8eb1b43be80eb188c58445271e42d14880d25577) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Press Ctrl+G, type /home or click Home to go back to the first screen from anywhere.
+
+- [#956](https://github.com/KitsuneKode/kunai/pull/956) [`1ee557f`](https://github.com/KitsuneKode/kunai/commit/1ee557fa03f9593f2fe75753405a501dddca4f65) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - See an update as it downloads, in `/update` and in `kunai upgrade`, and leave the page while it carries on. `/update` can now install a new version when updates are not automatic, and `/new` lists what the newest version added, each one Enter away.
+
+- [#943](https://github.com/KitsuneKode/kunai/pull/943) [`31ee8fa`](https://github.com/KitsuneKode/kunai/commit/31ee8faf239222ca0a49536ee0cd16f291168ba1) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Show the title you are watching in Discord's member list, with the poster and Kanna on its corner. The progress bar now stops when you pause.
+
+- [#941](https://github.com/KitsuneKode/kunai/pull/941) [`c1a5ccc`](https://github.com/KitsuneKode/kunai/commit/c1a5ccc54d96582ac4d1d3ed5fe44e90bc1b2d45) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Search forgives typos, opens pasted TMDB, IMDb, AniList, MyAnimeList, YouTube and Kunai links, lists recent searches with ↑, keeps your words when you change lane, and always offers a next step when nothing matches.
+
+- [#941](https://github.com/KitsuneKode/kunai/pull/941) [`4bad148`](https://github.com/KitsuneKode/kunai/commit/4bad148947df5052ebbfaf7176828a0c78fd091a) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - The first start opens with a short film and its own music, then asks what you watch and which colors you like. Any key skips it, and `/welcome` plays it again. Petting Kanna makes her purr, and a finished download plays one note. Settings has a switch for all sounds.
+
+- [#941](https://github.com/KitsuneKode/kunai/pull/941) [`24f43f6`](https://github.com/KitsuneKode/kunai/commit/24f43f6c3293d23f51aab42d2ef7a19391a39961) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - History, Up Next, playlists, saved titles, downloads and notifications share one screen with artwork, the same keys and mouse, and undo for everything you remove.
+
+- [#944](https://github.com/KitsuneKode/kunai/pull/944) [`7d2c248`](https://github.com/KitsuneKode/kunai/commit/7d2c248a28b8a020836dd6e7c44e9b40a88d6c27) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Show wide artwork beside the text in Windows Terminal, WezTerm, iTerm2, Konsole and VS Code, on every page, and draw sharper pictures in terminals that only have text.
+
+- [#941](https://github.com/KitsuneKode/kunai/pull/941) [`a44984f`](https://github.com/KitsuneKode/kunai/commit/a44984f04d8ee0456f78f433c9542044c76750bb) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Notifications are grouped by title, never repeat, go away once you have watched the episode, and can show on your desktop if you turn that on.
+
+- [#952](https://github.com/KitsuneKode/kunai/pull/952) [`6ff1287`](https://github.com/KitsuneKode/kunai/commit/6ff128718c0ee275657b22190d669fbc5cb7440c) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - A series now shows all its episodes on its page, colored by rating, with the ones you watched set apart. Press ↓ or click to pick one, and it plays.
+
+- [#941](https://github.com/KitsuneKode/kunai/pull/941) [`24f43f6`](https://github.com/KitsuneKode/kunai/commit/24f43f6c3293d23f51aab42d2ef7a19391a39961) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - The calendar opens on today with the titles you follow first, plays what is out, and says in plain words when the rest arrives.
+
+- [#941](https://github.com/KitsuneKode/kunai/pull/941) [`5ab9f9f`](https://github.com/KitsuneKode/kunai/commit/5ab9f9f5ea12309e601350061b62b6d655c6544c) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Sources, servers, quality, audio and subtitles are one list with tabs, and Esc closes it at once.
+
+- [#934](https://github.com/KitsuneKode/kunai/pull/934) [`00a397c`](https://github.com/KitsuneKode/kunai/commit/00a397c6002315d4c19c7e685091198657008420) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Start films and series with Movy, and add Cineruv and ModiPlay behind it.
+  Retire FileSuN, whose operator asks apps to stay away, and three sources that no longer play: VidBolt, AnimeOnsen and AnimeParadise.
+  Find more anime on every source by also searching a show's other names.
+  Look up source addresses faster when one lookup server is slow.
+
+- [#941](https://github.com/KitsuneKode/kunai/pull/941) [`60d453a`](https://github.com/KitsuneKode/kunai/commit/60d453a8aa70d322994dc2c5cbd60de1a7e1602c) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Sources get fixed without a new version. When a site changes, Kunai downloads the repaired, signed sources by itself and uses them right away. `kunai providers rollback` undoes an update, and Settings can turn this off.
+
+- [#955](https://github.com/KitsuneKode/kunai/pull/955) [`4d0f55f`](https://github.com/KitsuneKode/kunai/commit/4d0f55f27183f27f7fb91a09ad4fe882a5f282a2) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - VLC does more of what mpv does.
+
+  - Kunai now writes in VLC's window: an offer to skip an intro that will not skip by itself (Enter), an offer to start over after resuming (Backspace), and its notices.
+  - `n` and `p` in VLC's window play the next and previous episode. They used to start the same episode again.
+  - YouTube plays in VLC, with yt-dlp.
+  - A stream that sends nothing is given up after 15 seconds, as in mpv.
+  - `kunai doctor` says when VLC is missing the plugin that draws subtitles or the one that decodes most videos.
+
+- [#936](https://github.com/KitsuneKode/kunai/pull/936) [`563015a`](https://github.com/KitsuneKode/kunai/commit/563015a6aaf34e82d3b506c11934170556168676) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Say what each screen, setting, command and error means in plain words.
+  Call the sites Kunai plays from "sources" everywhere, and use the same names for films, favorites, the queue and the schedule on every screen.
+  Tell people what to press when a search finds nothing or a video stops.
+
+- [#938](https://github.com/KitsuneKode/kunai/pull/938) [`4c97161`](https://github.com/KitsuneKode/kunai/commit/4c971611b674cc693d1b84a667014615a62071e3) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - The Linux binary is another 17 MB smaller and opens faster the first time after a reboot. Kunai now leaves out the parts of its runtime it never uses.
+
+- [#944](https://github.com/KitsuneKode/kunai/pull/944) [`5307c25`](https://github.com/KitsuneKode/kunai/commit/5307c25ef79c26f461a995fce3d113f5e8d33804) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Buttons, key hints and rows now light up under the pointer, so you can see what a click will press.
+
+- [#937](https://github.com/KitsuneKode/kunai/pull/937) [`91505a3`](https://github.com/KitsuneKode/kunai/commit/91505a31f4e8e4aa39766db74d1a971d86d2bf44) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Kunai starts faster and downloads smaller. The search line appears sooner because clean-up work now waits until the first screen is up, and the Linux binary is about 10 MB smaller.
+
+### Patch Changes
+
+- [#952](https://github.com/KitsuneKode/kunai/pull/952) [`6d2ef46`](https://github.com/KitsuneKode/kunai/commit/6d2ef46a5469dcdc40f79b2bbbd8894d7a1f2347) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - The quality you choose in Settings now also applies to streams that carry every quality at once, so 1080p starts sooner than 4K.
+
+- [#944](https://github.com/KitsuneKode/kunai/pull/944) [`5307c25`](https://github.com/KitsuneKode/kunai/commit/5307c25ef79c26f461a995fce3d113f5e8d33804) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Buttons are readable in terminals with 16 colors, and a window that is too small says which side to stretch.
+
+- [#946](https://github.com/KitsuneKode/kunai/pull/946) [`faf9957`](https://github.com/KitsuneKode/kunai/commit/faf9957e75c386e2db09a74f05c7d8c47071f54c) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Subtitles picked in Kunai now load in VLC whatever language VLC is set to.
+
+- [#933](https://github.com/KitsuneKode/kunai/pull/933) [`f97a13a`](https://github.com/KitsuneKode/kunai/commit/f97a13a64a131f0b5d1aaec18e9e5dcc1d46bcef) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Stop using MoanaTV, which sends other apps a notice instead of the film.
+  Try the next source when one sends a clip under 30 seconds in place of a title, and leave your history alone.
+
+- [#946](https://github.com/KitsuneKode/kunai/pull/946) [`25bce88`](https://github.com/KitsuneKode/kunai/commit/25bce88e24776269850c4f957ed29bcb1a19db8f) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Making a Kitty window narrower no longer leaves scrambled rows behind, and Ctrl+L redraws every page.
+
+- [#952](https://github.com/KitsuneKode/kunai/pull/952) [`733aa23`](https://github.com/KitsuneKode/kunai/commit/733aa2356d8b00bd8c7dada21cf6ede5790f15e1) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - When the first sources are slow to answer, a backup starts sooner, so fewer titles make you wait.
+
+- [#948](https://github.com/KitsuneKode/kunai/pull/948) [`4d69565`](https://github.com/KitsuneKode/kunai/commit/4d69565eb60a3b3fb12ab684f4bffacce33a5d2c) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - The terminal no longer repaints when a playback update changes nothing, which saves battery while you watch.
+
+- [#946](https://github.com/KitsuneKode/kunai/pull/946) [`5cb9b00`](https://github.com/KitsuneKode/kunai/commit/5cb9b00576242f2f8d24eae2de1a9e600d102c62) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Closing the terminal window is no longer treated as a crash, so it leaves no crash report behind.
+
+- [#941](https://github.com/KitsuneKode/kunai/pull/941) [`ab94700`](https://github.com/KitsuneKode/kunai/commit/ab9470099372d27ce4e970684905083e8f282725) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - The home picture appears with the first screen and is brighter. A search with one misspelled word finds the title you meant. The next episode starts after 5 seconds instead of 3, and a title you already saved is no longer removed when you choose to save it.
+
+- [#899](https://github.com/KitsuneKode/kunai/pull/899) [`f21153c`](https://github.com/KitsuneKode/kunai/commit/f21153cd5d56d7d4f216894597341473fe3def52) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Respect mpv’s configured HTTP backend during ordinary playback and omit unused
+  FFmpeg reconnect hints on curl-default builds. Keep addon files on FFmpeg when
+  curl support is detected so the redirect limit applies. Filter credentials from
+  mpv capability probes using the same rules as playback.
+
+- [#952](https://github.com/KitsuneKode/kunai/pull/952) [`0b890c7`](https://github.com/KitsuneKode/kunai/commit/0b890c7252afd23ed9a3a6b6d4c9f0b038ae3be0) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Stopping a video no longer closes Kunai when mpv shuts down a moment earlier than expected.
+
+- [#908](https://github.com/KitsuneKode/kunai/pull/908) [`1041846`](https://github.com/KitsuneKode/kunai/commit/1041846a5946c4e70a41000746fb2f05f214cbe9) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Make installation more reliable on Linux and macOS.
+
+  ### Fixes
+  - Installing two versions at once can no longer discard an in-progress transaction while checking for abandoned downloads.
+  - Retrying an interrupted installation cleans up abandoned temporary records and tolerates concurrent removal of the empty transaction directory.
+  - The Linux installer recognizes musl when `ldd --version` prints its identity and exits with an error.
+
+- [#946](https://github.com/KitsuneKode/kunai/pull/946) [`faf9957`](https://github.com/KitsuneKode/kunai/commit/faf9957e75c386e2db09a74f05c7d8c47071f54c) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - A notice about the next season no longer comes for a sequel you already started or muted, and season finales are no longer missed when you follow many shows.
+
+- [#957](https://github.com/KitsuneKode/kunai/pull/957) [`4550da7`](https://github.com/KitsuneKode/kunai/commit/4550da731675ed5dc1080729a2021bb8bdf2a565) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - `/stats` counts days, streaks and hours in your own time zone instead of UTC. Anime from every anime source counts as anime, and a day you watched shows in the year even if you finished nothing. Each day has the color of what you watched most, and each title's bar the color of its kind.
+
+- [#933](https://github.com/KitsuneKode/kunai/pull/933) [`f97a13a`](https://github.com/KitsuneKode/kunai/commit/f97a13a64a131f0b5d1aaec18e9e5dcc1d46bcef) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Keep the published source status up to date again, so the docs show which sources work today.
+
+- [#944](https://github.com/KitsuneKode/kunai/pull/944) [`7d2c248`](https://github.com/KitsuneKode/kunai/commit/7d2c248a28b8a020836dd6e7c44e9b40a88d6c27) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Send each picture once in terminals without Kitty graphics, so posters no longer blink when text beside them changes.
+
+- [#929](https://github.com/KitsuneKode/kunai/pull/929) [`067b500`](https://github.com/KitsuneKode/kunai/commit/067b500ea647ea0a93fb42ca14b740bd85e8b608) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Offer Korean audio and subtitles in setup, settings and shell completions.
+  Show named dubs separately in Tracks and keep each language paired with its own source labels.
+  Keep the current resolution when switching languages if a matching stream is available.
+  Prefer a marked original audio track over a default dub in mpv and show measured
+  resolve times on healthy provider rows.
+
+  Switch to a waiting provider after a full attempt timeout. Keep trying alternatives
+  when two providers share one unreachable DNS host or a provider cancels itself.
+
+  Use YouTube's available audio languages when choosing a track, preserve explicit
+  format choices, and recognize portrait video and 4K labels when applying quality limits.
+
+- [#941](https://github.com/KitsuneKode/kunai/pull/941) [`955fa86`](https://github.com/KitsuneKode/kunai/commit/955fa8611db8f9a7c9c13db5d0c21cd85989a77c) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - "Original" audio plays the language a film or series was made in. A Spanish series no longer starts in English because its source lists English first.
+
+- [#932](https://github.com/KitsuneKode/kunai/pull/932) [`7c05752`](https://github.com/KitsuneKode/kunai/commit/7c05752549c8fb22895029ee29ab5529b31d1e1f) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Show "Auto-skip in 3s" on the skip button when an intro will be skipped for you, and stop putting quotation marks around its label.
+
+- [#946](https://github.com/KitsuneKode/kunai/pull/946) [`e6031dd`](https://github.com/KitsuneKode/kunai/commit/e6031dd2323f7e04c7d3ad087b53a1c037c57565) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - If mpv has to reconnect while you are paused, it stays paused.
+
+- [#952](https://github.com/KitsuneKode/kunai/pull/952) [`6d2ef46`](https://github.com/KitsuneKode/kunai/commit/6d2ef46a5469dcdc40f79b2bbbd8894d7a1f2347) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - When a network drops a connection before it opens, Kunai connects again at once instead of giving up on the source.
+
+- [#946](https://github.com/KitsuneKode/kunai/pull/946) [`e6031dd`](https://github.com/KitsuneKode/kunai/commit/e6031dd2323f7e04c7d3ad087b53a1c037c57565) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - A YouTube video that VLC cannot open plays in mpv when you have it.
+
+- [#939](https://github.com/KitsuneKode/kunai/pull/939) [`7c358a7`](https://github.com/KitsuneKode/kunai/commit/7c358a763ef98c6c32a6636a21b084789f80ab80) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Artwork behind the text is smooth. Drawn lines no longer have jagged edges.
+
+- [#908](https://github.com/KitsuneKode/kunai/pull/908) [`1041846`](https://github.com/KitsuneKode/kunai/commit/1041846a5946c4e70a41000746fb2f05f214cbe9) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Fix first-run permission checks in `kunai doctor`.
+
+  ### Fixes
+  - A new profile can start inside nested folders that do not exist yet. Doctor checks the nearest existing directory without writing files and reports paths blocked by regular files.
+
+- [#943](https://github.com/KitsuneKode/kunai/pull/943) [`0ef1a00`](https://github.com/KitsuneKode/kunai/commit/0ef1a000ab2a4f2c703ee724f547ac1c192f331e) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Stay on the finished episode when you dismiss the countdown or choose to stop after it.
+
+- [#941](https://github.com/KitsuneKode/kunai/pull/941) [`46d39a5`](https://github.com/KitsuneKode/kunai/commit/46d39a54f6ab0fb9de25077a7d564f4b17df49fa) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Title pages and results agree on episode counts, a finished season no longer says airing, and YouTube shows channel, length and age in plain words.
+
+- [#946](https://github.com/KitsuneKode/kunai/pull/946) [`9eac3ef`](https://github.com/KitsuneKode/kunai/commit/9eac3ef472d329028b37ee2fc5f597159f4d4abe) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Pictures from the page underneath no longer appear on top of History and other lists in Sixel terminals, and terminals with 16 colors show the wide artwork.
+
+- [#946](https://github.com/KitsuneKode/kunai/pull/946) [`e6031dd`](https://github.com/KitsuneKode/kunai/commit/e6031dd2323f7e04c7d3ad087b53a1c037c57565) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - VLC remembers the right place after you rewind, an episode counts as finished when Kunai skips its credits, and pressing Stop in VLC returns you to Kunai.
+
+- [#941](https://github.com/KitsuneKode/kunai/pull/941) [`b18fd03`](https://github.com/KitsuneKode/kunai/commit/b18fd0350d1c2953741a0f47cc5efbc0fd2fa9c5) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - While something loads, Kunai lists every source it is asking and which ones don't have it. A title nobody has is reported sooner, and "Buffering" goes away as soon as the picture moves again.
+
+- [#943](https://github.com/KitsuneKode/kunai/pull/943) [`88014cd`](https://github.com/KitsuneKode/kunai/commit/88014cd81250557034e76c54022e77dfb717e899) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Move to another source when a stream freezes for good, for example after a seek or a reload that never finishes, and keep your place. Waking the computer no longer counts as a frozen stream.
+
+- [#930](https://github.com/KitsuneKode/kunai/pull/930) [`c25b6ca`](https://github.com/KitsuneKode/kunai/commit/c25b6ca76351d6279cc0a4aa65716b4bc4c94504) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Remove shared TMDB credentials from release builds. Catalog browsing uses keyless mirrors by default. For direct lookups or to connect a TMDB account, add your own key in Settings → Accounts. Existing sessions stay on disk while the key is missing.
+
+- [#952](https://github.com/KitsuneKode/kunai/pull/952) [`7af9fb0`](https://github.com/KitsuneKode/kunai/commit/7af9fb02bcab435f8fbd5e8075aa89da9eaabe76) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - The title menu is named after the title and lists only what you can do right now, and problems on the home screen are said in plain words.
+
+- [#952](https://github.com/KitsuneKode/kunai/pull/952) [`1ffd4ea`](https://github.com/KitsuneKode/kunai/commit/1ffd4eaeed14610c5c957104e30137811a173c75) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - An episode picked from Up Next now plays right away instead of asking where to start.
+
+- [#947](https://github.com/KitsuneKode/kunai/pull/947) [`3f2756f`](https://github.com/KitsuneKode/kunai/commit/3f2756f22584ec761b62b8644004dbc30a7b48cf) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Source fixes can reach installed copies of Kunai between releases, with a second address when the first is blocked.
+
+- [#948](https://github.com/KitsuneKode/kunai/pull/948) [`75b3419`](https://github.com/KitsuneKode/kunai/commit/75b34198557c0dc5c3655c290ded389a8e80caab) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Changing episodes no longer waits again and again for a subtitle track that mpv stopped answering for.
+
+- [#944](https://github.com/KitsuneKode/kunai/pull/944) [`ea83e33`](https://github.com/KitsuneKode/kunai/commit/ea83e33555ece4e6738435f98cc5d9028e55f92e) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Remove picture and subtitle files left in the temp folder when a terminal was closed or Kunai stopped early.
+
+- [#941](https://github.com/KitsuneKode/kunai/pull/941) [`22b087a`](https://github.com/KitsuneKode/kunai/commit/22b087adfae5300a9849e8f9a8d111475b09be5a) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - When a source fails, Kunai now tries the backups in the order that worked best across twelve films and series and twelve anime.
+
+- [#933](https://github.com/KitsuneKode/kunai/pull/933) [`f97a13a`](https://github.com/KitsuneKode/kunai/commit/f97a13a64a131f0b5d1aaec18e9e5dcc1d46bcef) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Answer an anime search from the next source when the first one is slow, instead of waiting for it to give up.
+
+- [#941](https://github.com/KitsuneKode/kunai/pull/941) [`f48efa9`](https://github.com/KitsuneKode/kunai/commit/f48efa92686531533ff25bce6986f6f1a6f0abed) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - The failed screen says what happened: no stream was found, and which sources were asked. If your system has no install command for the player, Kunai links to its download page.
+
+- [#943](https://github.com/KitsuneKode/kunai/pull/943) [`88014cd`](https://github.com/KitsuneKode/kunai/commit/88014cd81250557034e76c54022e77dfb717e899) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Try a failed download again when its waiting time is over, without needing another download to start.
+
 ## 0.4.1
 
 ### Patch Changes
