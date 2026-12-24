@@ -1,3 +1,5 @@
+import { plainModeFromEnvironment } from "@/infra/shell/plain-environment";
+
 import { describeInstallStep, watchInstall, type InstallStep } from "./install-progress";
 
 const BAR_COLUMNS = 28;
@@ -33,7 +35,7 @@ export function showInstallProgress(
   env: NodeJS.ProcessEnv = process.env,
   now: () => number = Date.now,
 ): () => void {
-  const redraw = output.isTTY === true && env.TERM !== "dumb" && !env.KUNAI_PLAIN;
+  const redraw = output.isTTY === true && plainModeFromEnvironment(env) !== true;
   let drawnAt = Number.NEGATIVE_INFINITY;
   let kind: InstallStep["kind"] | null = null;
   const stop = watchInstall((step) => {

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { ratingColor } from "@/app-shell/shell-theme";
+import { strengthColor } from "@/app-shell/shell-theme";
 import { listThemes, wcagContrastRatio } from "@kunai/design";
 
 const KINDS = ["typeAnime", "typeSeries", "typeMovie", "typeVideo"] as const;
@@ -24,13 +24,13 @@ describe.each(listThemes().map((theme) => [theme.name, theme.palette] as const))
 
 describe("episode ratings", () => {
   test("get closer to the colour of the show the better the episode", () => {
-    const steps = [1, 2, 3, 4].map((heat) => ratingColor(heat, "#4ad0cf"));
+    const steps = [1, 2, 3, 4].map((heat) => strengthColor(heat, "#4ad0cf"));
     expect(new Set(steps).size).toBe(4);
     expect(steps.at(-1)).toBe("#4ad0cf");
   });
 
   test("stay in named colours on a terminal that has only those", () => {
-    expect(ratingColor(4, "cyan")).toBe("cyan");
-    expect(ratingColor(1, "cyan")).not.toBe("cyan");
+    expect(strengthColor(4, "cyan")).toBe("cyan");
+    expect(strengthColor(1, "cyan")).not.toBe("cyan");
   });
 });

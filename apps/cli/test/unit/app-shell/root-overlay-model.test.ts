@@ -1,9 +1,19 @@
 import { describe, expect, test } from "bun:test";
 
-import { buildRootGenericPickerOptions, getRootOverlayTitle } from "@/app-shell/root-overlay-model";
+import {
+  buildRootGenericPickerOptions,
+  getRootOverlayResetKey,
+  getRootOverlayTitle,
+} from "@/app-shell/root-overlay-model";
 import type { SessionState } from "@/domain/session/SessionState";
 
 describe("root overlay picker model", () => {
+  test("the guide and what is new do not share a place or a note", () => {
+    expect(getRootOverlayResetKey({ type: "guide" })).not.toBe(
+      getRootOverlayResetKey({ type: "guide", view: "new" }),
+    );
+  });
+
   test("preserves preview image URLs for root-owned media pickers", () => {
     const options = buildRootGenericPickerOptions({
       type: "episode_picker",

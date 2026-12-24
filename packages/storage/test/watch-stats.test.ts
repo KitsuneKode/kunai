@@ -11,7 +11,7 @@ afterEach(() => {
 
 function repos(): { history: HistoryRepository; stats: WatchStatsRepository } {
   const db = stores.store("watch-stats", "data");
-  return { history: new HistoryRepository(db), stats: new WatchStatsRepository(db) };
+  return { history: new HistoryRepository(db), stats: new WatchStatsRepository(db, ["allanime"]) };
 }
 
 const windowStart = "2026-06-01T00:00:00.000Z";
@@ -36,7 +36,9 @@ test("activity window uses last_watched_at when it is newer than updated_at", ()
 
   const days = stats.dailyActivitySince(windowStart);
   expect(days).toHaveLength(1);
-  expect(days[0]?.date).toBe("2026-06-20");
+  // The day is the viewer's own, so the same instant is the 21st east of UTC+12.
+  const watched = new Date("2026-06-20T12:00:00.000Z");
+  expect(days[0]?.date).toBe(`2026-06-${watched.getDate()}`);
 });
 
 test("rows outside activity window are excluded from totals", () => {
@@ -98,6 +100,21 @@ test("anime kind filter uses corrected provider markers", () => {
   expect(animeTotals.totalSeconds).toBe(1_000);
   expect(seriesTotals.rowCount).toBe(1);
   expect(seriesTotals.totalSeconds).toBe(500);
+});
+
+test("an anime stored as a film counts as anime, not as a film too", () => {
+  const { history, stats } = repos();
+  history.upsertProgress({
+    title: { id: "aa:film", kind: "movie", title: "Anime Film" },
+    positionSeconds: 1_000,
+    durationSeconds: 1_000,
+    completed: true,
+    watchedSeconds: 1_000,
+    providerId: "allanime",
+    updatedAt: "2026-06-20T12:00:00.000Z",
+  });
+  expect(stats.totalsSince(windowStart, "anime").rowCount).toBe(1);
+  expect(stats.totalsSince(windowStart, "movie").rowCount).toBe(0);
 });
 
 test("seriesCompleted counts only series with every in-window episode completed", () => {

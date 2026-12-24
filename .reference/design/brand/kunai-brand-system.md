@@ -110,7 +110,6 @@ canvas, the panel and the selection fill. `danger` stays for borders and art.
 | typeAnime  | `#d885f1` | orchid  |
 | typeSeries | `#4ad0cf` | teal    |
 | typeMovie  | `#ebc95c` | gold    |
-| typeMixed  | `#968a98` | neutral |
 
 ### 1.1 refinements (measured, not restyled)
 

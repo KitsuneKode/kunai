@@ -1,16 +1,12 @@
 // What the Stats page says, worked out before anything is drawn
 
+import { localDayKey } from "@/domain/calendar/local-day";
 import type { DailyKindMix, TypeBreakdown, WatchStats } from "@/domain/lists/StatsService";
 import { ALL_TIME_STATS_WINDOW_DAYS } from "@/domain/lists/StatsService";
 
 import { heatBucket } from "./format/heatmap";
 import { plainModeEnabled } from "./plain-mode";
-import {
-  contentTintColor,
-  palette,
-  resolveStatsTintColor,
-  statsHeatCellColor,
-} from "./shell-theme";
+import { contentTintColor, dayKindColor, palette, strengthColor } from "./shell-theme";
 
 export const STATS_TABS = ["overview", "titles", "insights"] as const;
 export type StatsTab = (typeof STATS_TABS)[number];
@@ -51,6 +47,7 @@ export type StatsBarRow = {
   /** Against the longest bar in its list. */
   readonly share: number;
   readonly meta: string;
+  readonly color: string;
 };
 
 type HeatCell = { readonly char: string; readonly color: string };
@@ -98,7 +95,8 @@ function duration(seconds: number): string {
   const hours = Math.floor(seconds / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
   if (hours >= 100) return `${hours}h`;
-  return hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`;
+  if (hours === 0) return `${minutes}m`;
+  return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`;
 }
 
 function shortDate(date: string): string {
@@ -124,8 +122,11 @@ function buildHeatmap(
   weekCount: number,
   now: Date,
 ): NonNullable<StatsView["heatmap"]> {
-  const watched = new Map(stats.heatmap.map((day) => [day.date, day.watchedCount]));
-  const most = Math.max(...stats.heatmap.map((day) => day.watchedCount), 1);
+  const watched = new Map(
+    // Marked watched by hand counts, though it took no time.
+    stats.heatmap.map((day) => [day.date, day.totalSeconds || Math.min(day.watchedCount, 1)]),
+  );
+  const most = Math.max(...stats.heatmap.map((day) => day.totalSeconds), 1);
   const plain = plainModeEnabled() || palette.accent === "";
   const day = new Date(now);
   // Noon, so a clock change never repeats or skips a date.
@@ -137,22 +138,20 @@ function buildHeatmap(
   let months = "";
   let month = -1;
   for (let week = 0; week < weekCount; week += 1) {
-    const start = day.toISOString().slice(0, 10);
+    const start = localDayKey(day);
     if (day.getMonth() !== month && months.length <= week * 2) {
       month = day.getMonth();
       months = `${months.padEnd(week * 2)}${day.toLocaleDateString("en-US", { month: "short" })} `;
     }
     const cells: HeatCell[] = [];
     for (let at = 0; at < 7; at += 1) {
-      const date = day.toISOString().slice(0, 10);
+      const date = localDayKey(day);
       const bucket = heatBucket(watched.get(date) ?? 0, most);
-      const tint = resolveStatsTintColor({
-        kindFilter: kind,
-        mix: kindMix(stats.dailyKindMix, date),
-      });
+      const tint =
+        kind === "all" ? dayKindColor(kindMix(stats.dailyKindMix, date)) : contentTintColor(kind);
       cells.push({
         char: day.getTime() > last ? " " : plain ? (HEAT_CHARS[bucket] ?? "·") : "■",
-        color: bucket === 0 ? palette.line : statsHeatCellColor(bucket, tint),
+        color: bucket === 0 ? palette.line : strengthColor(bucket, tint),
       });
       day.setDate(day.getDate() + 1);
     }
@@ -204,10 +203,11 @@ function bars(
     readonly label: string;
     readonly seconds: number;
     readonly meta: string;
+    readonly color: string;
   }[],
 ): StatsBarRow[] {
   const most = Math.max(...rows.map((row) => row.seconds), 1);
-  return rows.map(({ id, label, seconds, meta }) => ({ id, label, meta, share: seconds / most }));
+  return rows.map(({ seconds, ...row }) => ({ ...row, share: seconds / most }));
 }
 
 export function buildStatsView(input: {
@@ -260,7 +260,9 @@ export function buildStatsView(input: {
         ? `${count(hours, "hour")} watched`
         : `${count(Math.floor(stats.totalSeconds / 60), "minute")} watched`,
     heroLine: [
-      `${count(stats.totalEpisodes, "video")} on ${count(stats.activeDays, "day")}.`,
+      stats.totalEpisodes > 0
+        ? `${count(stats.totalEpisodes, "video")} on ${count(stats.activeDays, "day")}.`
+        : "Nothing finished yet.",
       compared,
     ]
       .filter(Boolean)
@@ -275,7 +277,7 @@ export function buildStatsView(input: {
       },
       {
         label: "On a day you watch",
-        value: count(Math.round(stats.avgEpisodesPerDay * 10) / 10, "video"),
+        value: duration(stats.totalSeconds / Math.max(1, stats.activeDays)),
       },
       ...(stats.mostActiveDay
         ? [{ label: "Busiest day", value: shortDate(stats.mostActiveDay) }]
@@ -305,6 +307,7 @@ export function buildStatsView(input: {
         id: show.titleId,
         label: show.title,
         seconds: show.totalSeconds,
+        color: contentTintColor(show.kind),
         meta: `${show.episodeCount > 1 ? `${show.episodeCount} episodes, ` : ""}${duration(show.totalSeconds)}`,
       })),
     ),
@@ -313,6 +316,7 @@ export function buildStatsView(input: {
         id: String(genre.genreId),
         label: genre.label,
         seconds: genre.totalSeconds,
+        color: kind === "all" ? palette.accent : contentTintColor(kind),
         meta: duration(genre.totalSeconds),
       })),
     ),

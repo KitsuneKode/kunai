@@ -22,6 +22,7 @@ export interface WatchStatsWeekRow {
 export interface WatchStatsShowRow {
   readonly titleId: string;
   readonly title: string;
+  readonly kind: string;
   readonly episodeCount: number;
   readonly totalSeconds: number;
 }
@@ -57,30 +58,44 @@ export interface WatchStatsTitleSecondsRow {
   readonly totalSeconds: number;
 }
 
-/** Mirrors correctedHistoryMediaKind — anime-only providers and AniList/MAL ids win. */
-const ANIME_MATCH_SQL = `(
-  provider_id IN ('allanime', 'miruro')
+const ACTIVITY_TS = "COALESCE(last_watched_at, updated_at)";
+/** Times are stored in UTC. A day, a week and an hour are the viewer's own. */
+const ACTIVITY_DAY = `date(${ACTIVITY_TS}, 'localtime')`;
+
+const quoted = (value: string): string => `'${value.replaceAll("'", "''")}'`;
+
+/** Mirrors correctedHistoryMediaKind: anime-only sources and AniList/MAL ids win. */
+function animeMatchSql(animeSourceIds: Iterable<string>): string {
+  return `(
+  COALESCE(provider_id, '') IN (${[...animeSourceIds].map(quoted).join(", ")})
   OR json_extract(external_ids_json, '$.anilistId') IS NOT NULL
   OR json_extract(external_ids_json, '$.malId') IS NOT NULL
 )`;
-
-const CORRECTED_KIND_SQL = `CASE
-  WHEN ${ANIME_MATCH_SQL} THEN 'anime'
-  WHEN media_kind = 'anime' THEN 'series'
-  ELSE media_kind
-END`;
-
-const ACTIVITY_TS = "COALESCE(last_watched_at, updated_at)";
+}
 
 /**
  * SQL aggregation for watch stats — shared by StatsService and future recommendation
  * affinity queries. Uses watched_seconds (engaged time) and completed for honesty.
  */
 export class WatchStatsRepository {
-  constructor(private readonly db: KunaiDatabase) {}
+  private readonly animeMatch: string;
+  private readonly correctedKind: string;
+
+  /** `animeSourceIds`: the sources that only carry anime. The caller knows them. */
+  constructor(
+    private readonly db: KunaiDatabase,
+    animeSourceIds: Iterable<string>,
+  ) {
+    this.animeMatch = animeMatchSql(animeSourceIds);
+    this.correctedKind = `CASE
+  WHEN ${this.animeMatch} THEN 'anime'
+  WHEN media_kind = 'anime' THEN 'series'
+  ELSE media_kind
+END`;
+  }
 
   totalsSince(windowStartIso: string, mediaKind?: string): WatchStatsTotalsRow {
-    const { kindClause, params } = kindWhereClause(mediaKind, windowStartIso);
+    const { kindClause, params } = kindWhereClause(mediaKind, windowStartIso, this.animeMatch);
     return (
       this.db
         .query<WatchStatsTotalsRow, string[]>(
@@ -90,7 +105,7 @@ export class WatchStatsRepository {
                 title_id,
                 completed,
                 watched_seconds,
-                ${CORRECTED_KIND_SQL} AS corrected_kind
+                ${this.correctedKind} AS corrected_kind
               FROM history_progress
               WHERE ${ACTIVITY_TS} >= ?${kindClause}
             )
@@ -120,17 +135,17 @@ export class WatchStatsRepository {
   }
 
   dailyActivitySince(windowStartIso: string, mediaKind?: string): readonly WatchStatsDayRow[] {
-    const { kindClause, params } = kindWhereClause(mediaKind, windowStartIso);
+    const { kindClause, params } = kindWhereClause(mediaKind, windowStartIso, this.animeMatch);
     return this.db
       .query<{ date: string; watched_count: number; total_seconds: number }, typeof params>(
         `
           SELECT
-            date(${ACTIVITY_TS}) AS date,
+            ${ACTIVITY_DAY} AS date,
             COALESCE(SUM(CASE WHEN completed = 1 THEN 1 ELSE 0 END), 0) AS watched_count,
             COALESCE(SUM(watched_seconds), 0) AS total_seconds
           FROM history_progress
           WHERE ${ACTIVITY_TS} >= ?${kindClause}
-          GROUP BY date(${ACTIVITY_TS})
+          GROUP BY ${ACTIVITY_DAY}
           ORDER BY date ASC
         `,
       )
@@ -143,12 +158,12 @@ export class WatchStatsRepository {
   }
 
   weeklyBucketsSince(windowStartIso: string, mediaKind?: string): readonly WatchStatsWeekRow[] {
-    const { kindClause, params } = kindWhereClause(mediaKind, windowStartIso);
+    const { kindClause, params } = kindWhereClause(mediaKind, windowStartIso, this.animeMatch);
     return this.db
       .query<{ week: string; watched_count: number; total_seconds: number }, typeof params>(
         `
           SELECT
-            strftime('%Y-W%W', ${ACTIVITY_TS}) AS week,
+            strftime('%Y-W%W', ${ACTIVITY_TS}, 'localtime') AS week,
             COALESCE(SUM(CASE WHEN completed = 1 THEN 1 ELSE 0 END), 0) AS watched_count,
             COALESCE(SUM(watched_seconds), 0) AS total_seconds
           FROM history_progress
@@ -166,12 +181,12 @@ export class WatchStatsRepository {
   }
 
   kindBreakdownSince(windowStartIso: string, mediaKind?: string): readonly WatchStatsKindRow[] {
-    const { kindClause, params } = kindWhereClause(mediaKind, windowStartIso);
+    const { kindClause, params } = kindWhereClause(mediaKind, windowStartIso, this.animeMatch);
     return this.db
       .query<{ kind: string; total_seconds: number }, typeof params>(
         `
           SELECT
-            ${CORRECTED_KIND_SQL} AS kind,
+            ${this.correctedKind} AS kind,
             COALESCE(SUM(watched_seconds), 0) AS total_seconds
           FROM history_progress
           WHERE ${ACTIVITY_TS} >= ?${kindClause}
@@ -186,17 +201,17 @@ export class WatchStatsRepository {
   }
 
   dailyKindMixSince(windowStartIso: string, mediaKind?: string): readonly WatchStatsDailyKindRow[] {
-    const { kindClause, params } = kindWhereClause(mediaKind, windowStartIso);
+    const { kindClause, params } = kindWhereClause(mediaKind, windowStartIso, this.animeMatch);
     return this.db
       .query<{ date: string; kind: string; total_seconds: number }, typeof params>(
         `
           SELECT
-            date(${ACTIVITY_TS}) AS date,
-            ${CORRECTED_KIND_SQL} AS kind,
+            ${ACTIVITY_DAY} AS date,
+            ${this.correctedKind} AS kind,
             COALESCE(SUM(watched_seconds), 0) AS total_seconds
           FROM history_progress
           WHERE ${ACTIVITY_TS} >= ?${kindClause}
-          GROUP BY date(${ACTIVITY_TS}), kind
+          GROUP BY ${ACTIVITY_DAY}, kind
           ORDER BY date ASC
         `,
       )
@@ -213,16 +228,23 @@ export class WatchStatsRepository {
     mediaKind?: string,
     limit = 10,
   ): readonly WatchStatsShowRow[] {
-    const { kindClause, params } = kindWhereClause(mediaKind, windowStartIso);
+    const { kindClause, params } = kindWhereClause(mediaKind, windowStartIso, this.animeMatch);
     return this.db
       .query<
-        { title_id: string; title: string; episode_count: number; total_seconds: number },
+        {
+          title_id: string;
+          title: string;
+          kind: string;
+          episode_count: number;
+          total_seconds: number;
+        },
         [...typeof params, number]
       >(
         `
           SELECT
             title_id,
             MAX(title) AS title,
+            MIN(${this.correctedKind}) AS kind,
             COALESCE(SUM(CASE WHEN completed = 1 THEN 1 ELSE 0 END), 0) AS episode_count,
             COALESCE(SUM(watched_seconds), 0) AS total_seconds
           FROM history_progress
@@ -236,6 +258,7 @@ export class WatchStatsRepository {
       .map((row) => ({
         titleId: row.title_id,
         title: row.title,
+        kind: row.kind,
         episodeCount: row.episode_count,
         totalSeconds: row.total_seconds,
       }));
@@ -245,7 +268,7 @@ export class WatchStatsRepository {
     windowStartIso: string,
     mediaKind?: string,
   ): readonly WatchStatsProviderRow[] {
-    const { kindClause, params } = kindWhereClause(mediaKind, windowStartIso);
+    const { kindClause, params } = kindWhereClause(mediaKind, windowStartIso, this.animeMatch);
     return this.db
       .query<{ provider_id: string; episode_count: number; total_seconds: number }, typeof params>(
         `
@@ -270,12 +293,12 @@ export class WatchStatsRepository {
   }
 
   hourOfDaySince(windowStartIso: string, mediaKind?: string): readonly WatchStatsHourRow[] {
-    const { kindClause, params } = kindWhereClause(mediaKind, windowStartIso);
+    const { kindClause, params } = kindWhereClause(mediaKind, windowStartIso, this.animeMatch);
     return this.db
       .query<{ hour: number; episode_count: number; total_seconds: number }, typeof params>(
         `
           SELECT
-            CAST(strftime('%H', ${ACTIVITY_TS}) AS INTEGER) AS hour,
+            CAST(strftime('%H', ${ACTIVITY_TS}, 'localtime') AS INTEGER) AS hour,
             COALESCE(SUM(CASE WHEN completed = 1 THEN 1 ELSE 0 END), 0) AS episode_count,
             COALESCE(SUM(watched_seconds), 0) AS total_seconds
           FROM history_progress
@@ -300,7 +323,7 @@ export class WatchStatsRepository {
     mediaKind?: string,
     limit = 50,
   ): readonly WatchStatsTitleSecondsRow[] {
-    const { kindClause, params } = kindWhereClause(mediaKind, windowStartIso);
+    const { kindClause, params } = kindWhereClause(mediaKind, windowStartIso, this.animeMatch);
     return this.db
       .query<
         {
@@ -338,11 +361,11 @@ export class WatchStatsRepository {
   }
 
   streakDates(mediaKind?: string): readonly string[] {
-    const { kindClause, params } = streakKindWhereClause(mediaKind);
+    const { kindClause, params } = streakKindWhereClause(mediaKind, this.animeMatch);
     return this.db
       .query<{ date: string }, string[]>(
         `
-          SELECT DISTINCT date(${ACTIVITY_TS}) AS date
+          SELECT DISTINCT ${ACTIVITY_DAY} AS date
           FROM history_progress
           WHERE (completed = 1 OR position_seconds >= 300)${kindClause}
           ORDER BY date DESC
@@ -356,26 +379,33 @@ export class WatchStatsRepository {
 function kindWhereClause(
   mediaKind: string | undefined,
   windowStartIso: string,
+  animeMatch: string,
 ): { kindClause: string; params: [string] | [string, string] } {
   if (!mediaKind) {
     return { kindClause: "", params: [windowStartIso] };
   }
   if (mediaKind === "anime") {
-    return { kindClause: ` AND ${ANIME_MATCH_SQL}`, params: [windowStartIso] };
+    return { kindClause: ` AND ${animeMatch}`, params: [windowStartIso] };
   }
   if (mediaKind === "series") {
     return {
-      kindClause: ` AND NOT ${ANIME_MATCH_SQL} AND media_kind IN ('series', 'anime')`,
+      kindClause: ` AND NOT ${animeMatch} AND media_kind IN ('series', 'anime')`,
       params: [windowStartIso],
     };
   }
   if (mediaKind === "movie") {
-    return { kindClause: " AND media_kind = 'movie'", params: [windowStartIso] };
+    return {
+      kindClause: ` AND NOT ${animeMatch} AND media_kind = 'movie'`,
+      params: [windowStartIso],
+    };
   }
   return { kindClause: " AND media_kind = ?", params: [windowStartIso, mediaKind] };
 }
 
-function streakKindWhereClause(mediaKind: string | undefined): {
+function streakKindWhereClause(
+  mediaKind: string | undefined,
+  animeMatch: string,
+): {
   kindClause: string;
   params: string[];
 } {
@@ -383,16 +413,16 @@ function streakKindWhereClause(mediaKind: string | undefined): {
     return { kindClause: "", params: [] };
   }
   if (mediaKind === "anime") {
-    return { kindClause: ` AND ${ANIME_MATCH_SQL}`, params: [] };
+    return { kindClause: ` AND ${animeMatch}`, params: [] };
   }
   if (mediaKind === "series") {
     return {
-      kindClause: ` AND NOT ${ANIME_MATCH_SQL} AND media_kind IN ('series', 'anime')`,
+      kindClause: ` AND NOT ${animeMatch} AND media_kind IN ('series', 'anime')`,
       params: [],
     };
   }
   if (mediaKind === "movie") {
-    return { kindClause: " AND media_kind = 'movie'", params: [] };
+    return { kindClause: ` AND NOT ${animeMatch} AND media_kind = 'movie'`, params: [] };
   }
   return { kindClause: " AND media_kind = ?", params: [mediaKind] };
 }

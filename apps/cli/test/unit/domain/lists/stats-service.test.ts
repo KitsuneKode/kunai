@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 
 import { StatsService } from "@/domain/lists/StatsService";
+import { ANIME_ONLY_PROVIDER_IDS } from "@/domain/media/content-kind";
 import { HistoryRepository, openKunaiDatabase, runMigrations } from "@kunai/storage";
 
 function makeStatsService(): { service: StatsService; history: HistoryRepository } {
@@ -11,7 +12,13 @@ function makeStatsService(): { service: StatsService; history: HistoryRepository
 
 // Relative timestamps keep these fixtures inside the default 30-day stats
 // window regardless of when the suite runs (absolute dates silently expire).
-const daysAgo = (days: number): string => new Date(Date.now() - days * 86_400_000).toISOString();
+/** Noon on that calendar day, so a clock change never skips or repeats one. */
+const daysAgo = (days: number): string => {
+  const day = new Date();
+  day.setDate(day.getDate() - days);
+  if (days > 0) day.setHours(12, 0, 0, 0);
+  return day.toISOString();
+};
 
 test("getStats uses watched_seconds and completed episodes for honesty", () => {
   const { service, history } = makeStatsService();
@@ -116,9 +123,7 @@ test("anime kind filter uses corrected provider markers", () => {
 
 test("computeStreak breaks on gaps and counts longest run", () => {
   const { service, history } = makeStatsService();
-  const day = (offset: number) =>
-    new Date(Date.now() - offset * 86_400_000).toISOString().slice(0, 10);
-  const days = [day(0), day(1), day(3), day(4), day(5)];
+  const days = [0, 1, 3, 4, 5].map(daysAgo);
 
   for (const [index, watchDay] of days.entries()) {
     history.upsertProgress({
@@ -128,7 +133,7 @@ test("computeStreak breaks on gaps and counts longest run", () => {
       durationSeconds: 1_000,
       completed: true,
       watchedSeconds: 1_000,
-      updatedAt: `${watchDay}T20:00:00.000Z`,
+      updatedAt: watchDay,
     });
   }
 
@@ -267,4 +272,29 @@ test("getStats includes video kind in type breakdown", () => {
   const stats = service.getStats(30, "video");
   expect(stats.typeBreakdown.videoSeconds).toBe(600);
   expect(stats.totalSeconds).toBe(600);
+});
+
+test("anime from any anime source counts as anime, and a row without a source stays a series", () => {
+  const { service, history } = makeStatsService();
+  const watch = (id: string, providerId?: string) =>
+    history.upsertProgress({
+      title: { id, kind: "series", title: id },
+      episode: { season: 1, episode: 1 },
+      positionSeconds: 1_000,
+      durationSeconds: 1_000,
+      completed: true,
+      watchedSeconds: 1_000,
+      providerId,
+      updatedAt: daysAgo(2),
+    });
+  for (const id of ANIME_ONLY_PROVIDER_IDS) watch(`via-${id}`, id);
+  watch("drama", "vidlink");
+  watch("no-source");
+
+  expect(service.getStats(30, "anime").totalEpisodes).toBe(ANIME_ONLY_PROVIDER_IDS.size);
+  const series = service.getStats(30, "series");
+  expect(series.topShows.map((show) => [show.title, show.kind]).toSorted()).toEqual([
+    ["drama", "series"],
+    ["no-source", "series"],
+  ]);
 });

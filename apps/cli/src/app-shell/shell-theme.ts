@@ -118,9 +118,6 @@ export const palette = {
   get typeVideo() {
     return tokens.typeVideo;
   },
-  get typeMixed() {
-    return tokens.typeMixed;
-  },
 
   // ---- text ramp ----
   get text() {
@@ -218,54 +215,19 @@ function mixHexColors(leftHex: string, rightHex: string, ratio: number): string 
   return formatHexColor(mixRgb(parseHexColor(leftHex), parseHexColor(rightHex), ratio));
 }
 
-/** Stats-only paint-mix: intensity ramp brightness × media-type hue identity. */
-export function statsHeatCellColor(intensityIndex: number, tintHex: string): string {
-  if (intensityIndex <= 0) return heatColor(0);
-  const intensity = heatColor(intensityIndex);
-  if (!tintHex || !intensity) return "";
-  const mixRatio = 0.28 + (intensityIndex / 4) * 0.52;
-  return mixHexColors(tintHex, intensity, mixRatio);
-}
+type WatchedKind = "anime" | "series" | "movie" | "video";
 
-export function resolveStatsTintColor(input: {
-  readonly kindFilter: "all" | "anime" | "series" | "movie" | "video";
-  readonly mix: {
-    readonly anime: number;
-    readonly series: number;
-    readonly movie: number;
-    readonly video: number;
-  } | null;
-}): string {
-  if (input.kindFilter !== "all") return contentTintColor(input.kindFilter);
-  if (!input.mix) return palette.typeMixed;
-  const total = input.mix.anime + input.mix.series + input.mix.movie + input.mix.video;
-  if (total <= 0) return heatColor(0);
-  const activeKinds = [
-    input.mix.anime > 0,
-    input.mix.series > 0,
-    input.mix.movie > 0,
-    input.mix.video > 0,
-  ].filter(Boolean).length;
-  if (activeKinds >= 2) {
-    if (!palette.typeAnime || !palette.typeSeries || !palette.typeMovie || !palette.typeVideo) {
-      return "";
-    }
-    let blended = parseHexColor(palette.typeAnime);
-    blended = mixRgb(blended, parseHexColor(palette.typeSeries), input.mix.series / total);
-    blended = mixRgb(blended, parseHexColor(palette.typeMovie), input.mix.movie / total);
-    blended = mixRgb(blended, parseHexColor(palette.typeVideo), input.mix.video / total);
-    return formatHexColor(blended);
-  }
-  if (input.mix.anime > 0) return palette.typeAnime;
-  if (input.mix.series > 0) return palette.typeSeries;
-  if (input.mix.video > 0) return palette.typeVideo;
-  return palette.typeMovie;
+/** A day on the stats page takes the color of what was watched the longest. */
+export function dayKindColor(mix: Readonly<Record<WatchedKind, number>> | null): string {
+  const kinds: readonly WatchedKind[] = ["anime", "series", "movie", "video"];
+  const most = kinds.toSorted((left, right) => (mix?.[right] ?? 0) - (mix?.[left] ?? 0))[0];
+  return contentTintColor(most ?? "series");
 }
 
 const RATING_SHARES = [0, 0.3, 0.5, 0.74, 1] as const;
 
-/** Episode ratings, in the hue of the show: 0 has no votes, 4 stands out. */
-export function ratingColor(heat: number, tint: string): string {
+/** One hue in five strengths, for episode ratings and days watched: 0 is nothing, 4 stands out. */
+export function strengthColor(heat: number, tint: string): string {
   const share = RATING_SHARES[heat] ?? 0;
   if (share === 0) return heatColor(0);
   if (!tint.startsWith("#")) return heat > 1 ? tint : heatColor(heat);

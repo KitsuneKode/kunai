@@ -1,12 +1,7 @@
-import type { DailyActivity, ShowStat, WatchStats } from "./StatsService";
+import type { ShowStat, WatchStats } from "./StatsService";
 
 const BAR_FULL = "█";
 const BAR_EMPTY = "░";
-const HEATMAP_NONE = "·";
-const HEATMAP_LOW = "░";
-const HEATMAP_MED = "▒";
-const HEATMAP_HIGH = "▓";
-const HEATMAP_MAX = "█";
 
 function formatDuration(seconds: number): string {
   const h = Math.floor(seconds / 3600);
@@ -16,97 +11,7 @@ function formatDuration(seconds: number): string {
   return `${h}h ${m}m`;
 }
 
-function heatmapChar(count: number, max: number): string {
-  if (count === 0) return HEATMAP_NONE;
-  if (max === 0) return HEATMAP_LOW;
-  const ratio = count / max;
-  if (ratio < 0.25) return HEATMAP_LOW;
-  if (ratio < 0.5) return HEATMAP_MED;
-  if (ratio < 0.75) return HEATMAP_HIGH;
-  return HEATMAP_MAX;
-}
-
 export class StatsFormatter {
-  formatHeatmap(heatmap: readonly DailyActivity[]): string {
-    if (heatmap.length === 0) return "No data yet.";
-
-    const byDate = new Map<string, number>();
-    for (const d of heatmap) {
-      byDate.set(d.date, d.watchedCount);
-    }
-
-    const maxCount = Math.max(...heatmap.map((d) => d.watchedCount), 1);
-
-    const now = new Date();
-    const endDate = new Date(now);
-    endDate.setHours(0, 0, 0, 0);
-    const startDate = new Date(endDate);
-    startDate.setFullYear(endDate.getFullYear() - 1);
-
-    const MONTHS = [
-      "Jan",
-      "Feb",
-      "Mar",
-      "Apr",
-      "May",
-      "Jun",
-      "Jul",
-      "Aug",
-      "Sep",
-      "Oct",
-      "Nov",
-      "Dec",
-    ];
-    const weeks: string[][] = [];
-    let week: string[] = [];
-    const cur = new Date(startDate);
-
-    while (cur.getDay() !== 0) {
-      week.push("");
-      cur.setDate(cur.getDate() - cur.getDay());
-    }
-    cur.setTime(startDate.getTime());
-
-    let cursorTime = startDate.getTime();
-    const endTime = endDate.getTime();
-    while (cursorTime <= endTime) {
-      const d = new Date(cursorTime);
-      const dateStr = d.toISOString().slice(0, 10);
-      const count = byDate.get(dateStr) ?? 0;
-      week.push(heatmapChar(count, maxCount));
-      if (d.getDay() === 6) {
-        weeks.push(week);
-        week = [];
-      }
-      cursorTime += 86_400_000;
-    }
-    if (week.length > 0) {
-      while (week.length < 7) week.push(" ");
-      weeks.push(week);
-    }
-
-    const rows: string[] = [];
-    const DAY_LABELS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"] as const;
-    for (let day = 0; day < 7; day++) {
-      const label = DAY_LABELS[day as 0 | 1 | 2 | 3 | 4 | 5 | 6];
-      const cells = weeks.map((w) => w[day] ?? " ").join(" ");
-      rows.push(`${label} ${cells}`);
-    }
-
-    const monthRow = weeks
-      .map((_, i) => {
-        if (i === 0) return "";
-        const d = new Date(startDate);
-        d.setDate(d.getDate() + i * 7);
-        const monthLabel = MONTHS[d.getMonth()];
-        if (d.getDate() <= 7 && monthLabel) return monthLabel.slice(0, 1);
-        return " ";
-      })
-      .join(" ");
-
-    return ["   " + monthRow, ...rows].join("\n");
-  }
-
   formatTopShows(shows: readonly ShowStat[]): string {
     if (shows.length === 0) return "No shows watched yet.";
 
@@ -142,7 +47,9 @@ export class StatsFormatter {
 
     // Only the good news is worth a line: nobody wants a scolding for a busy week.
     const more = lastWeek && thisWeek.watchedCount > lastWeek.watchedCount;
+    const time = formatDuration(thisWeek.totalSeconds);
+    if (thisWeek.watchedCount === 0) return `You watched ${time} this week`;
     const count = `${thisWeek.watchedCount} ${thisWeek.watchedCount === 1 ? "episode" : "episodes"}`;
-    return `You watched ${count} this week, ${formatDuration(thisWeek.totalSeconds)}${more ? ", more than last week" : ""}`;
+    return `You watched ${count} this week, ${time}${more ? ", more than last week" : ""}`;
   }
 }
