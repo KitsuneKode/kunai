@@ -1,23 +1,19 @@
 ---
-title: Provider status
-description: Daily live check on every registered provider, covering upstream reachability, resolve health, lane counts, and known gate reasons.
+title: Source status
+description: Which of Kunai's sources play today, how fast each one answers, and why one is dark. Checked every day.
 status: shipped
 ---
 
-A scheduled job tries a fixture title through every production provider once a day from the hosted runner's network. Access and resolve times can differ on your network.
+Once a day Kunai asks every source for a well-known title. A lit lantern played it, and the number is how long it took.
 
 <ProviderStatusBoard />
 
-## What the statuses mean
+## Check from your own connection
 
-- **Working** means the fixture returned streams before the default attempt deadline.
-- **Limited** means the provider exhausted its sources or returned them after the default deadline (`degraded`), or the resolver observed an access refusal (`blocked`).
-- **Down** means the front door reported maintenance (`down`) or failed to answer and the resolver returned no streams or refusal (`dead`).
+This check runs on a server, and some sites turn servers away. To see how they do from your home, type `/sources` in Kunai. `Space` tries the source in focus, `Tab` tries them all, and `Enter` switches to the one you like.
 
-The sweep gives each provider up to 30 seconds to resolve. The note distinguishes a resolve within that window from one that also fit the default 12-second attempt budget. Qualification measures the fixture's resolver through stream discovery and ends before the player opens the stream.
+## When your source is dark
 
-## How this affects playback
+You don't have to do anything. If a source fails, Kunai [moves to the next one](/docs/users/providers) by itself and uses it less from then on.
 
-You do not need this page to have a good experience. Kunai's provider-health tracking already demotes a provider that fails, and [fallback cycling moves to the next candidate automatically](/docs/users/providers). This board exists so you can tell _why_ a provider is struggling and whether it is you or them.
-
-If your configured default provider shows **Down** here for days, pick another in [Settings → Sources](/docs/users/customization); the board shows which ones are working right now. When nothing resolves at all, that is a different failure class: see [playback and recovery](/docs/users/playback-and-recovery) for the fallback chain and [diagnostics](/docs/users/diagnostics-and-reporting) for the redacted support bundle.
+If your usual source stays dark for days, pick another in **Sources** or change the order in [Settings](/docs/users/customization). If nothing plays at all, the cause is usually somewhere else: see [playback and recovery](/docs/users/playback-and-recovery).

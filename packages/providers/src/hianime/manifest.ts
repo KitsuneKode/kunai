@@ -9,7 +9,7 @@ export const hianimeManifest = defineProviderManifest({
   id: HIANIME_PROVIDER_ID,
   displayName: "HiAnime",
   aliases: ["hianime.fm", "hianime.at"],
-  description: "Anime episodes in sub and dub via HiAnime (ani-cli parity lane)",
+  description: "Anime with subtitles or dubbed",
   domain: "hianime.fm",
   // The shipped anime-lane default — anidb.app answers 503 at the origin.
   recommended: true,

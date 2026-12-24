@@ -156,15 +156,16 @@ export function planQualityStepDown(
   const rank = selected?.qualityRank;
   if (!result || !selected?.url || !sourceId || rank === undefined) return null;
   if (rank <= QUALITY_STEP_DOWN_CEILING || current?.sourceId === sourceId) return null;
-  const hasLowerRung = result.streams.some(
+  const onSource = result.streams.filter((row) => row.sourceId === sourceId && Boolean(row.url));
+  // Listed alone, an adaptive playlist carries its lower rungs inside it.
+  const adaptive = selected.protocol === "hls" && onSource.length === 1;
+  const hasLowerRung = onSource.some(
     (stream) =>
-      stream.sourceId === sourceId &&
-      Boolean(stream.url) &&
       stream.url !== selected.url &&
       (stream.qualityRank ?? 0) > 0 &&
       (stream.qualityRank ?? 0) <= QUALITY_STEP_DOWN_CEILING,
   );
-  return hasLowerRung ? { sourceId, maxRank: QUALITY_STEP_DOWN_CEILING } : null;
+  return hasLowerRung || adaptive ? { sourceId, maxRank: QUALITY_STEP_DOWN_CEILING } : null;
 }
 
 /**

@@ -8,12 +8,6 @@ import {
   type TrackCapability,
   type TrackCapabilitySection,
 } from "@/domain/playback/track-capabilities";
-import {
-  providerMetadataMatchesLane,
-  providerPickerLanesForTitle,
-  providerPriorityForLane,
-} from "@/domain/provider-lane";
-import { resolveTitleLaneEligibility } from "@/domain/provider-lane-contract";
 import { rankFuzzyMatches } from "@/domain/session/fuzzy-match";
 import { type SessionState } from "@/domain/session/SessionState";
 import type { SearchResult } from "@/domain/types";
@@ -70,14 +64,8 @@ import { routeOverlayInput } from "./input-router";
 import { helpSectionsForScope } from "./keybindings";
 import { type PanelOverlayState } from "./lists/list-overlay-state";
 import { isOverlayCancelActive, shouldHandleOverlayEscape } from "./overlay-input-safety";
-import { providerPickerSources } from "./overlay-provider-picker";
 import { pickPaletteTitle } from "./palette-title-launch";
-import {
-  buildAboutPanelLines,
-  buildDiagnosticsPanelLines,
-  buildProviderPickerOptions,
-  sortProvidersByConfigPriority,
-} from "./panel-data";
+import { buildAboutPanelLines, buildDiagnosticsPanelLines } from "./panel-data";
 import { plainTimerAllowed } from "./plain-mode";
 import { readingEnd, ReadingPage } from "./reading-page";
 import { resolveRootOverlayCommand, ROOT_OVERLAY_NAV_COMMANDS } from "./root-overlay-commands";
@@ -114,6 +102,7 @@ import {
 import { TracksPanelShell } from "./tracks-panel-shell";
 import type { BrowseShellResult, FooterAction, ShellAction, ShellPanelLine } from "./types";
 import { toShellAction } from "./types";
+import { useSourceOptions, useSourceRack } from "./use-source-rack";
 import { useShellDimensions } from "./use-viewport-policy";
 
 export { buildHelpTabRows, HELP_TABS, helpTabRows, HelpShell } from "./help-shell";
@@ -133,31 +122,7 @@ export function RootOverlayShell({
 }) {
   const { cols, rows } = useShellDimensions();
   const overlayInitialIndex = getRootOverlayInitialIndex(overlay);
-  const rawConfig = container.config.getRaw();
-  const providerOptions = useMemo(() => {
-    if (overlay.type !== "provider_picker") return [];
-    // Dual-lane: a linked title (e.g. anime with a TMDB id) can also use the
-    // other lane's providers; the resolve adapter maps kind/episode.
-    const pickerLanes = providerPickerLanesForTitle(
-      overlay.lane,
-      state.currentTitle ? resolveTitleLaneEligibility(state.currentTitle) : null,
-    );
-    return buildProviderPickerOptions({
-      providers: sortProvidersByConfigPriority({
-        providers: container.providerRegistry
-          .getAll()
-          .map((p) => p.metadata)
-          .filter((metadata) =>
-            pickerLanes.some((lane) => providerMetadataMatchesLane(metadata, lane)),
-          ),
-        priority: providerPriorityForLane(rawConfig, overlay.lane),
-      }),
-      currentProvider: overlay.currentProvider,
-      previewImageUrl: state.currentTitle?.posterUrl,
-      ...providerPickerSources(container, state.currentTitle?.id, cols),
-      isCrossLane: (metadata) => !providerMetadataMatchesLane(metadata, overlay.lane),
-    });
-  }, [overlay, container, rawConfig, state.currentTitle, cols]);
+  const providerOptions = useSourceOptions({ overlay, container, state, cols });
   const providerInitialIndex =
     overlay.type === "provider_picker"
       ? Math.max(
@@ -302,6 +267,15 @@ export function RootOverlayShell({
       ),
     [genericPickerOptions, episodeMarks, pickerFilterQuery],
   );
+  const sourceRack = useSourceRack({
+    open: overlay.type === "provider_picker",
+    online: !offlineMode.active,
+    container,
+    options: filteredProviderOptions,
+    index: selectedIndex,
+    filtering: filterQuery !== "",
+    onMove: setSelectedIndex,
+  });
   const title = getRootOverlayTitle(overlay, state);
   const footerActions: readonly FooterAction[] = [
     { key: "/", label: "commands", action: "command-mode" },
@@ -554,6 +528,7 @@ export function RootOverlayShell({
       })();
       return;
     }
+    if (sourceRack.handleKey(input, key)) return;
     if (key.upArrow || key.downArrow) {
       if (isRootChoiceOverlay(overlay)) {
         if (isRootMediaPickerOverlay(overlay) && overlay.id) {
@@ -790,6 +765,8 @@ export function RootOverlayShell({
         index={selectedIndex}
         find={{ value: filterQuery, cursor: filterEditor.cursor }}
         panel={palettePanel}
+        checks={sourceRack.checks}
+        published={sourceRack.published}
         onSelect={pickerActions.taps?.select}
         onActivate={pickerActions.taps?.activate}
       />,

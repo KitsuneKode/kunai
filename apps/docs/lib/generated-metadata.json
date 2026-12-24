@@ -1,7 +1,7 @@
 {
   "version": "0.4.1",
   "cliVersion": "0.4.1",
-  "commandCount": 89,
+  "commandCount": 90,
   "providerIds": [
     "vidlink",
     "vidrock",
@@ -9,12 +9,16 @@
     "movy",
     "cineruv",
     "modiplay",
+    "punkflix",
+    "kaizoku-films",
     "hianime",
     "miruro",
     "animegg",
     "kickassanime",
     "anilight",
+    "kaizoku",
     "anizone",
+    "piratexplay",
     "anidap",
     "allanime",
     "youtube"
@@ -23,7 +27,7 @@
     {
       "id": "vidlink",
       "displayName": "VidLink",
-      "description": "Movies and series with multi-language subtitles",
+      "description": "Films and series with subtitles in many languages",
       "domain": "vidlink.pro",
       "recommended": true,
       "mediaKinds": ["movie", "series"],
@@ -37,9 +41,9 @@
     {
       "id": "vidrock",
       "displayName": "VidRock",
-      "description": "Backup source for movies and series with direct video files",
+      "description": "Films and series as plain video files",
       "domain": "vidrock.net",
-      "recommended": false,
+      "recommended": true,
       "mediaKinds": ["movie", "series"],
       "capabilities": ["source-resolve", "multi-source", "quality-ranked"],
       "notes": [
@@ -56,7 +60,7 @@
     {
       "id": "rivestream",
       "displayName": "Rivestream",
-      "description": "Mirror-aggregator for movies/series; coverage varies by title",
+      "description": "Films and series from several servers. Some titles are missing",
       "domain": "rivestream.app",
       "recommended": true,
       "mediaKinds": ["movie", "series"],
@@ -66,9 +70,9 @@
     {
       "id": "movy",
       "displayName": "Movy",
-      "description": "Movies and series via a multi-lane source aggregator",
+      "description": "Films and series from several servers",
       "domain": "movy.sx",
-      "recommended": false,
+      "recommended": true,
       "mediaKinds": ["movie", "series"],
       "capabilities": ["source-resolve", "subtitle-resolve", "quality-ranked", "multi-source"],
       "notes": [
@@ -81,7 +85,7 @@
     {
       "id": "cineruv",
       "displayName": "Cineruv",
-      "description": "Movies and series through Cineruv's multi-source API (CineJoy, VidZee, VidNest)",
+      "description": "Films and series from several servers",
       "domain": "cineruv.website",
       "recommended": false,
       "mediaKinds": ["movie", "series"],
@@ -96,7 +100,7 @@
     {
       "id": "modiplay",
       "displayName": "ModiPlay",
-      "description": "Movies and series through ModiPlay's vsembed dual-audio HLS backend",
+      "description": "Films and series, some with a second language",
       "domain": "rozgarlelo.modiplay.xyz",
       "recommended": false,
       "mediaKinds": ["movie", "series"],
@@ -108,9 +112,38 @@
       ]
     },
     {
+      "id": "punkflix",
+      "displayName": "PunkFlix",
+      "description": "Films and series in 1080p and 4K, many with more than one audio language",
+      "domain": "punkflix.net",
+      "recommended": false,
+      "mediaKinds": ["movie", "series"],
+      "capabilities": ["source-resolve", "subtitle-resolve", "quality-ranked"],
+      "notes": [
+        "Unencrypted TMDB-addressed JSON API: GET punkflix.net/{movie|tv}/...json.",
+        "Serves 720p-2160p fMP4 HLS on media.punkflix.net, frequently with multi-audio (hi/en, de/en) and WebVTT subtitles.",
+        "Uses the VidCine web origin as Referer/Origin for HLS requests; segments carry fMP4 bytes with image/jpeg labels.",
+        "Local HTTP only: no browser, credentials, or relay."
+      ]
+    },
+    {
+      "id": "kaizoku-films",
+      "displayName": "Kaizoku Films",
+      "description": "Films and series up to 4K from several servers",
+      "domain": "movies.kaizoku.site",
+      "recommended": true,
+      "mediaKinds": ["movie", "series"],
+      "capabilities": ["source-resolve", "subtitle-resolve", "multi-source", "quality-ranked"],
+      "notes": [
+        "One GET per server, keyed by TMDB id. Each server is a different upstream with its own video host.",
+        "The best server is asked first and alone; the others fill its gaps two at a time.",
+        "A server that is cooling down answers 429 with code COOLDOWN; it is skipped, never retried."
+      ]
+    },
+    {
       "id": "hianime",
       "displayName": "HiAnime",
-      "description": "Anime episodes in sub and dub via HiAnime (ani-cli parity lane)",
+      "description": "Anime with subtitles or dubbed",
       "domain": "hianime.fm",
       "recommended": true,
       "mediaKinds": ["anime"],
@@ -134,9 +167,9 @@
     {
       "id": "miruro",
       "displayName": "Miruro",
-      "description": "Primary anime source — sub and dub from many backends behind one AniList-keyed pipe",
+      "description": "Anime with subtitles or dubbed, from several servers",
       "domain": "www.miruro.bz",
-      "recommended": true,
+      "recommended": false,
       "mediaKinds": ["anime"],
       "capabilities": [
         "search",
@@ -166,7 +199,7 @@
     {
       "id": "animegg",
       "displayName": "AnimeGG",
-      "description": "Independent anime source — direct MP4s, sub and dub, no AniList dependency",
+      "description": "Anime with subtitles or dubbed, as plain video files",
       "domain": "www.animegg.org",
       "recommended": true,
       "mediaKinds": ["anime"],
@@ -186,7 +219,7 @@
     {
       "id": "kickassanime",
       "displayName": "KickAssAnime",
-      "description": "Independent anime source — HLS with separate subtitle tracks, sub and dub",
+      "description": "Anime with subtitles or dubbed",
       "domain": "kaa.al",
       "recommended": true,
       "mediaKinds": ["anime"],
@@ -206,7 +239,7 @@
     {
       "id": "anilight",
       "displayName": "AniLight",
-      "description": "Anime episodes in sub and dub through AniLight's AniList-native API",
+      "description": "Anime with subtitles or dubbed",
       "domain": "anilight.live",
       "recommended": false,
       "mediaKinds": ["anime"],
@@ -225,9 +258,23 @@
       ]
     },
     {
+      "id": "kaizoku",
+      "displayName": "Kaizoku",
+      "description": "Anime with Japanese and English audio and many subtitle languages",
+      "domain": "kaizoku.site",
+      "recommended": true,
+      "mediaKinds": ["anime"],
+      "capabilities": ["source-resolve", "subtitle-resolve", "multi-source", "quality-ranked"],
+      "notes": [
+        "One POST per episode, keyed by AniList id and sub or dub. The answer names one upstream server and an attempt id.",
+        "Sending that attempt id back as `failed` returns the next server, so a dead stream moves on inside this source.",
+        "Subtitle rows often carry no language. The file name inside the proxied address does (`eng_3.ass`), so it is read from there."
+      ]
+    },
+    {
       "id": "anizone",
       "displayName": "AniZone",
-      "description": "Independent anime origin — AES-128 HLS with multi-audio renditions and multi-language soft subtitles",
+      "description": "Anime with subtitles in several languages",
       "domain": "anizone.to",
       "recommended": true,
       "mediaKinds": ["anime"],
@@ -240,9 +287,24 @@
       ]
     },
     {
+      "id": "piratexplay",
+      "displayName": "PirateXPlay",
+      "description": "Anime with Japanese, English, Hindi, Tamil and Telugu audio",
+      "domain": "piratexplay.cc",
+      "recommended": false,
+      "mediaKinds": ["anime"],
+      "capabilities": ["search", "source-resolve", "subtitle-resolve", "quality-ranked"],
+      "notes": [
+        "Search is plain JSON; the episode page names a Ravok video, and one POST to Ravok returns the HLS master.",
+        "The master is kept whole, so every quality and audio language stays selectable in the player.",
+        "Search lists one row per series and its slug can name the latest season, so the asked season is tried first.",
+        "Many plays in a row are answered with HTTP 403 for a short while."
+      ]
+    },
+    {
       "id": "anidap",
       "displayName": "Anidap",
-      "description": "Anime episodes in sub and dub through Anidap's catalog and server slots",
+      "description": "Anime with subtitles or dubbed, from several servers",
       "domain": "anidap.lol",
       "recommended": false,
       "mediaKinds": ["anime"],
@@ -263,7 +325,7 @@
     {
       "id": "allanime",
       "displayName": "AllManga",
-      "description": "Anime episodes in sub and dub — the ani-cli parity source",
+      "description": "Anime with subtitles or dubbed",
       "domain": "mkissa.to",
       "recommended": false,
       "mediaKinds": ["anime"],
@@ -278,7 +340,7 @@
     {
       "id": "youtube",
       "displayName": "YouTube",
-      "description": "YouTube via Invidious search and yt-dlp playback",
+      "description": "YouTube videos",
       "domain": "youtube.com",
       "recommended": true,
       "mediaKinds": ["video"],
@@ -313,9 +375,9 @@
     },
     {
       "id": "search",
-      "label": "Search",
-      "aliases": ["search", "find"],
-      "description": "Start a new search"
+      "label": "Home",
+      "aliases": ["home", "search", "find"],
+      "description": "Go back to the first screen and search"
     },
     {
       "id": "filters",
@@ -380,7 +442,7 @@
     {
       "id": "providers",
       "label": "Source Settings",
-      "aliases": ["providers", "sources", "provider-settings", "default-provider"],
+      "aliases": ["providers", "provider-settings", "default-provider"],
       "description": "Choose which sources Kunai tries, and in what order"
     },
     {
@@ -439,9 +501,9 @@
     },
     {
       "id": "provider",
-      "label": "Switch Source",
-      "aliases": ["provider", "switch-provider"],
-      "description": "Use another source for now"
+      "label": "Sources",
+      "aliases": ["sources", "provider", "switch-provider"],
+      "description": "See which sources play today, and switch"
     },
     {
       "id": "continue",
@@ -544,6 +606,12 @@
       "label": "Stop After Current",
       "aliases": ["stop-after", "stop-after-current", "one-more", "finish-episode"],
       "description": "Finish this episode, then stop"
+    },
+    {
+      "id": "sleep",
+      "label": "Sleep Timer",
+      "aliases": ["sleep", "sleep-timer", "timer", "bedtime"],
+      "description": "Fade the sound and stop after a while"
     },
     {
       "id": "replay",
@@ -1195,6 +1263,15 @@
       "order": 30
     },
     {
+      "id": "home",
+      "scope": "global",
+      "group": "Everywhere",
+      "keys": "Ctrl+G",
+      "label": "Go home from anywhere",
+      "tier": "core",
+      "order": 35
+    },
+    {
       "id": "browse-mode",
       "scope": "browse",
       "group": "While browsing",
@@ -1283,6 +1360,15 @@
       "label": "Download the highlighted title",
       "tier": "surface",
       "order": 220
+    },
+    {
+      "id": "browse-up-next",
+      "scope": "browse",
+      "group": "While browsing",
+      "keys": "Ctrl+N",
+      "label": "Add the highlighted title to Up Next",
+      "tier": "surface",
+      "order": 225
     },
     {
       "id": "browse-save",
@@ -1409,6 +1495,24 @@
       "label": "Stop after current episode",
       "tier": "surface",
       "order": 380
+    },
+    {
+      "id": "player-sleep",
+      "scope": "player",
+      "group": "In the player",
+      "keys": "z",
+      "label": "Stop by itself after a while",
+      "tier": "surface",
+      "order": 382
+    },
+    {
+      "id": "player-up-next",
+      "scope": "player",
+      "group": "In the player",
+      "keys": "w",
+      "label": "See what waits in Up Next",
+      "tier": "surface",
+      "order": 385
     },
     {
       "id": "player-diagnostics",
@@ -1538,16 +1642,37 @@
     }
   ],
   "providerDefaults": {
-    "revision": 19,
+    "revision": 21,
     "series": {
       "defaultProvider": "movy",
-      "fallbackPriority": ["vidrock", "cineruv", "vidlink", "rivestream", "modiplay"],
-      "order": ["movy", "vidrock", "cineruv", "vidlink", "rivestream", "modiplay"]
+      "fallbackPriority": ["vidrock", "punkflix", "kaizoku-films", "cineruv", "vidlink", "rivestream", "modiplay"],
+      "order": ["movy", "vidrock", "punkflix", "kaizoku-films", "cineruv", "vidlink", "rivestream", "modiplay"]
     },
     "anime": {
       "defaultProvider": "anilight",
-      "fallbackPriority": ["anizone", "anidap", "kickassanime", "hianime", "animegg", "allanime", "miruro"],
-      "order": ["anilight", "anizone", "anidap", "kickassanime", "hianime", "animegg", "allanime", "miruro"]
+      "fallbackPriority": [
+        "anizone",
+        "kaizoku",
+        "anidap",
+        "kickassanime",
+        "piratexplay",
+        "hianime",
+        "animegg",
+        "allanime",
+        "miruro"
+      ],
+      "order": [
+        "anilight",
+        "anizone",
+        "kaizoku",
+        "anidap",
+        "kickassanime",
+        "piratexplay",
+        "hianime",
+        "animegg",
+        "allanime",
+        "miruro"
+      ]
     },
     "youtube": {
       "defaultProvider": "youtube",

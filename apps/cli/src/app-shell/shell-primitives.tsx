@@ -345,6 +345,7 @@ export function Footer({
                 active={Boolean(activateFooter(action, role))}
                 onClick={activateFooter(action, role)}
                 feedback={!line && Boolean(activateFooter(action, role))}
+                lift={line}
                 key={`${action.key}-${action.label}`}
               >
                 <Box

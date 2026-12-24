@@ -103,7 +103,7 @@ test("helpSectionsForScope returns only the chords live on the surface plus glob
   expect(playerItems.length).toBe(bindingsForScope("player").length);
   // Player-only chord shows up; an unrelated browse-only chord does not.
   expect(playerItems.some((item) => item.label.toLowerCase().includes("quality"))).toBe(true);
-  expect(playerItems.some((item) => item.label.includes("Up Next"))).toBe(false);
+  expect(playerItems.some((item) => item.label === "Type anywhere to search")).toBe(false);
   // Globals are always reachable, so the "back" chord is documented everywhere.
   expect(playerItems.some((item) => item.keys.toLowerCase().includes("esc"))).toBe(true);
 });

@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { EventEmitter } from "node:events";
 import type { ClientRequest } from "node:http";
 import { Readable, Writable } from "node:stream";
 
@@ -605,3 +606,84 @@ function nextTurn(): Promise<void> {
     setTimeout(resolve, 0);
   });
 }
+
+/** A request that reports its socket, like node:http does, and then does what `play` says. */
+function connectingRequest(play: (outgoing: ClientRequest, socket: EventEmitter) => void) {
+  const outgoing = writableRequest();
+  const socket = new EventEmitter();
+  queueMicrotask(() => {
+    outgoing.emit("socket", socket);
+    play(outgoing, socket);
+  });
+  return outgoing;
+}
+
+const reset = () => Object.assign(new Error("connection reset"), { code: "ECONNRESET" });
+
+test("a connection that dies while being set up is opened again, for a POST too", async () => {
+  const attempts: string[] = [];
+  const transport = createPinnedRelayTransport({
+    resolveAddresses: async () => [publicAddress, { address: "93.184.216.35", family: 4 }],
+    request(options, onResponse) {
+      attempts.push(String(options.hostname));
+      const lastTry = attempts.length === 4;
+      return connectingRequest((outgoing, socket) => {
+        if (!lastTry) return void outgoing.emit("error", reset());
+        socket.emit("secureConnect");
+        onResponse(nodeResponse("ok"));
+      });
+    },
+    maxRequestBodyBytes: 64,
+    maxResponseBodyBytes: 64,
+    connectAttempts: 4,
+  });
+
+  const response = await transport("https://upstream.example.test/", { method: "POST", body: "q" });
+  expect(await response.text()).toBe("ok");
+  expect(attempts).toEqual(["93.184.216.34", "93.184.216.35", "93.184.216.34", "93.184.216.35"]);
+});
+
+test("a POST that was sent before the connection died is not sent twice", async () => {
+  let attempts = 0;
+  const transport = createPinnedRelayTransport({
+    resolveAddresses: async () => [publicAddress],
+    request() {
+      attempts += 1;
+      return connectingRequest((outgoing, socket) => {
+        socket.emit("secureConnect");
+        outgoing.emit("error", reset());
+      });
+    },
+    maxRequestBodyBytes: 64,
+    maxResponseBodyBytes: 64,
+    connectAttempts: 4,
+  });
+
+  await expect(
+    transport("https://upstream.example.test/", { method: "POST", body: "q" }),
+  ).rejects.toMatchObject({ code: "ECONNRESET" });
+  expect(attempts).toBe(1);
+});
+
+test("an address that never finishes connecting gives way to the next one", async () => {
+  const attempts: string[] = [];
+  const transport = createPinnedRelayTransport({
+    resolveAddresses: async () => [publicAddress, { address: "93.184.216.35", family: 4 }],
+    request(options, onResponse) {
+      attempts.push(String(options.hostname));
+      const silent = attempts.length === 1;
+      return connectingRequest((_outgoing, socket) => {
+        if (silent) return;
+        socket.emit("secureConnect");
+        onResponse(nodeResponse("ok"));
+      });
+    },
+    maxRequestBodyBytes: 64,
+    maxResponseBodyBytes: 64,
+    connectTimeoutMs: 1,
+  });
+
+  const response = await transport("https://upstream.example.test/");
+  expect(await response.text()).toBe("ok");
+  expect(attempts).toEqual(["93.184.216.34", "93.184.216.35"]);
+});

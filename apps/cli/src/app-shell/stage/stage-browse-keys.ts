@@ -5,7 +5,7 @@
 
 import type { ShellMode } from "@/domain/types";
 
-import { PRESS, type StageKey } from "./stage-parts";
+import { PRESS, type StageKey, type StageTab } from "./stage-parts";
 
 export type BrowseStage =
   | { readonly kind: "open" }
@@ -21,13 +21,15 @@ export type BrowseStage =
       readonly action?: string;
       readonly choices: number;
       readonly trailer?: boolean;
+      /** The grid of episodes: the keys are in it, or one ↓ away. */
+      readonly episodes?: "in" | "below";
     };
 
 export const LANES = [
-  { id: "series", label: "Series & films" },
-  { id: "anime", label: "Anime" },
-  { id: "youtube", label: "YouTube" },
-] as const satisfies readonly { readonly id: ShellMode; readonly label: string }[];
+  { id: "series", label: "Series & films", tint: "series" },
+  { id: "anime", label: "Anime", tint: "anime" },
+  { id: "youtube", label: "YouTube", tint: "video" },
+] as const satisfies readonly StageTab<ShellMode>[];
 
 function nextLane(mode: ShellMode): string {
   const index = LANES.findIndex((lane) => lane.id === mode);
@@ -37,6 +39,7 @@ function nextLane(mode: ShellMode): string {
 const enter = (label: string): StageKey => ({ key: "Enter", label, press: PRESS.enter });
 const esc = (label: string): StageKey => ({ key: "Esc", label, press: PRESS.escape });
 const space: StageKey = { key: "Space", label: "details", press: PRESS.space };
+const queue: StageKey = { key: "Ctrl+N", label: "up next", press: "\x0e" };
 const COMMANDS: StageKey = { key: "/", label: "commands", press: PRESS.slash };
 
 export function browseStageKeys(stage: BrowseStage, mode: ShellMode): readonly StageKey[] {
@@ -51,6 +54,7 @@ export function browseStageKeys(stage: BrowseStage, mode: ShellMode): readonly S
         ...(stage.verb ? [{ key: "↑↓←→", label: "move" }] : []),
         COMMANDS,
         lane,
+        ...(stage.details ? [queue] : []),
       ];
     case "typing":
       return [
@@ -69,12 +73,13 @@ export function browseStageKeys(stage: BrowseStage, mode: ShellMode): readonly S
         ? [
             enter("play"),
             { key: "Ctrl+S", label: "save", press: "\x13" },
-            { key: "Ctrl+X", label: "not interested", press: "\x18" },
             COMMANDS,
+            { key: "Ctrl+X", label: "not interested", press: "\x18" },
             esc("home"),
             { key: "→", label: "details" },
+            queue,
           ]
-        : [enter("play"), { key: "→", label: "details" }, esc("home"), COMMANDS, lane];
+        : [enter("play"), { key: "→", label: "details" }, esc("home"), COMMANDS, lane, queue];
     case "no-results":
       return [esc("home"), lane, COMMANDS];
     case "loading":
@@ -85,16 +90,22 @@ export function browseStageKeys(stage: BrowseStage, mode: ShellMode): readonly S
       return [enter("done"), esc("close")];
     case "details":
       return [
-        ...(stage.action ? [enter(stage.action.toLowerCase())] : []),
+        ...(stage.action ? [enter(stage.action)] : []),
         ...(stage.trailer
           ? [
               { key: "Space", label: "pause", press: PRESS.space },
               { key: "m", label: "mute", press: "m" },
             ]
           : []),
-        ...(stage.choices > 1 ? [{ key: "←→", label: "choose" }] : []),
+        ...(stage.episodes === "in"
+          ? [{ key: "↑↓←→", label: "move" }]
+          : stage.choices > 1
+            ? [{ key: "←→", label: "choose" }]
+            : []),
+        ...(stage.episodes === "below" ? [{ key: "↓", label: "episodes", press: PRESS.down }] : []),
         esc(stage.trailer ? "stop" : "back"),
         COMMANDS,
+        { key: "Ctrl+G", label: "home", press: PRESS.home },
       ];
   }
 }

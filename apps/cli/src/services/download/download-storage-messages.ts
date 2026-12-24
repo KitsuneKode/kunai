@@ -12,3 +12,8 @@ export function diskReserveMessage(requiredBytes: number): string {
 export function diskFullMessage(): string {
   return "Download paused because the download volume ran out of space. Free space, then retry it from /downloads.";
 }
+
+/** Resumes by itself: the queue looks again every minute while Kunai is open. */
+export function offlineWaitMessage(): string {
+  return "Waiting for your connection. The download continues when you are back online.";
+}

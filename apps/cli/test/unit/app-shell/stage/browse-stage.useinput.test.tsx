@@ -19,6 +19,7 @@ const DOWN = "\x1b[B";
 const RIGHT = "\x1b[C";
 const ENTER = "\r";
 const CTRL_Z = "\x1a";
+const CTRL_N = "\x0e";
 
 let storageRoot = "";
 let restoreEnv: () => void = () => undefined;
@@ -221,6 +222,36 @@ describe("suggestions", () => {
     await shell.press(DOWN, DOWN, "\x18");
     expect(shell.frame()).toContain("Prophecy");
     expect(shell.frame()).not.toContain("not interested");
+  });
+});
+
+describe("Up Next", () => {
+  test("one key adds the title in focus from results, from its page and from home", async () => {
+    using shell = mount(results);
+    await shell.press(DOWN);
+    expect(shell.frame()).toContain("Ctrl+N up next");
+    await shell.press(CTRL_N, DOWN, RIGHT, CTRL_N);
+    expect(shell.calls).toEqual(["queue:Dune", "queue:Dune: Prophecy"]);
+
+    using home = mount({ idleContext: HOME_CONTEXT });
+    await home.press(CTRL_N);
+    expect(home.calls).toEqual([`queue:${HOME_CONTEXT.continueWatching?.title}`]);
+  });
+
+  test("what waits is on home, and Enter starts the row in focus", async () => {
+    const started: string[] = [];
+    const waiting = (entryId: string, title: string) =>
+      ({ entryId, title, titleId: `tmdb:${entryId}`, mediaKind: "movie" }) as const;
+    using shell = mount({
+      idleContext: { upNext: { total: 2, titles: [waiting("1", "Dune"), waiting("2", "Heat")] } },
+      onQueuedPick: (id) => started.push(id),
+    });
+    expect(shell.frame()).toContain("Up Next (2)");
+    expect(shell.frame()).toContain("Plays next");
+    await shell.press(DOWN, ENTER);
+    expect(started).toEqual(["2"]);
+    await shell.press(DOWN, ENTER);
+    expect(shell.calls).toEqual(["up-next:"]);
   });
 });
 

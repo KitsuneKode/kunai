@@ -225,6 +225,11 @@ describe("4K step-down before abandoning a source", () => {
     expect(planQualityStepDown(result, null)).toEqual({ sourceId: "a", maxRank: 1080 });
   });
 
+  test("a 4K adaptive playlist steps down too: its lower rungs are inside it", () => {
+    const result = resolved("a-2160", [rung("a-2160", "a", 2160), rung("b-1080", "b", 1080)]);
+    expect(planQualityStepDown(result, null)).toEqual({ sourceId: "a", maxRank: 1080 });
+  });
+
   test("once per source: after stepping down, the next failure leaves the source", () => {
     const result = resolved("a-2160", [rung("a-2160", "a", 2160), rung("a-1080", "a", 1080)]);
     expect(planQualityStepDown(result, { sourceId: "a", maxRank: 1080 })).toBeNull();
@@ -234,7 +239,10 @@ describe("4K step-down before abandoning a source", () => {
     // Only 4K on this source (the lower rung is elsewhere).
     expect(
       planQualityStepDown(
-        resolved("a-2160", [rung("a-2160", "a", 2160), rung("b-1080", "b", 1080)]),
+        resolved("a-2160", [
+          { ...rung("a-2160", "a", 2160), protocol: "mp4" },
+          rung("b-1080", "b", 1080),
+        ]),
         null,
       ),
     ).toBeNull();

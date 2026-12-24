@@ -19,4 +19,4 @@
       Film  6.2
 
 
-    Enter play   → details   Esc home   / commands   Tab Anime
+    Enter play   → details   Esc home   / commands   Tab Anime   Ctrl+N up next

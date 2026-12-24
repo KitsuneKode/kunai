@@ -35,8 +35,9 @@ From a repo clone (contributor-oriented), use `bun run dev -- <flags>` so Bun fo
 | `kunai rollback`            | Roll back to the previous verified local version    |
 | `kunai rollback --list`     | List local verified rollback candidates             |
 | `kunai rollback --to <ver>` | Roll back to an explicit verified version           |
-| `kunai doctor`              | Read-only install health (PATH, ownership)          |
-| `kunai doctor --json`       | Same report as JSON                                 |
+| `kunai doctor`              | Checks that Kunai can play, and says what to fix    |
+| `kunai doctor --all`        | Every path, version and lock of the install         |
+| `kunai doctor --json`       | The `--all` report as JSON                          |
 | `kunai doctor --strict`     | Exit non-zero on any warning, for scripts           |
 | `kunai uninstall`           | Ownership-aware removal                             |
 | `kunai uninstall --purge`   | Also delete config/history/cache                    |

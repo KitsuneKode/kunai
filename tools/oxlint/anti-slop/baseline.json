@@ -1,11 +1,11 @@
 {
   "anti-slop(no-chained-type-assertions)": 252,
   "anti-slop(no-conditional-empty-object-spread)": 255,
-  "anti-slop(no-known-value-widening)": 330,
+  "anti-slop(no-known-value-widening)": 329,
   "anti-slop(no-module-load-env-read)": 56,
   "anti-slop(no-object-parameters)": 2,
   "anti-slop(no-reflect-get)": 2,
-  "anti-slop(no-runtime-typeof)": 753,
+  "anti-slop(no-runtime-typeof)": 752,
   "anti-slop(no-unknown-parameters)": 279,
   "anti-slop(no-unknown-returns)": 57,
   "anti-slop(no-unsafe-dictionary-type)": 309,

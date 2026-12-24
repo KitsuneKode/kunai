@@ -66,6 +66,7 @@ export const PALETTE_WORKFLOW_ACTIONS: ReadonlySet<ShellAction> = new Set([
   "image-pane",
   "pet",
   "call-kanna",
+  "search",
   "welcome",
   "theme",
   "watch",
@@ -99,6 +100,7 @@ export const PALETTE_WORKFLOW_ACTIONS: ReadonlySet<ShellAction> = new Set([
   "mark-up-to-episode",
   "playlist-add",
   "queue-season",
+  "sleep",
   "mark-anime",
   "mark-series",
 ]);
@@ -215,13 +217,10 @@ export async function dispatchPaletteCommand(
   if (action === "notifications") {
     return routeNotificationsInbox(container, workflows);
   }
-  // Playback keeps /provider as the tracks-panel provider section; browse and
-  // overlays use the Providers hub (session switch vs sticky defaults).
+  // During playback this is the provider section of the tracks panel. Everywhere
+  // else it falls through to the Sources page.
   if (action === "provider" && _surface === "playback") {
     return "provider";
-  }
-  if (action === "providers" || action === "provider") {
-    return workflows.runAction("providers", container);
   }
   if (action === "up-next") return openRootQueueSelection(container, workflows, "up-next");
   if (action === "playlists" || action === "playlist") {

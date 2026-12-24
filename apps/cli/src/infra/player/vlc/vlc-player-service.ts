@@ -51,6 +51,7 @@ import {
   writeVlcSessionConfig,
   type VlcItem,
 } from "./vlc-launch";
+import { createVlcRemote } from "./vlc-remote";
 import {
   applyVlcStatus,
   isVlcSeek,
@@ -552,7 +553,6 @@ export class VlcPlayerService implements PlayerService {
 
     const readStatus = async (): Promise<VlcStatus | null> =>
       parseVlcStatus(await runtime.getJson(session.statusUrl, session.headers));
-    // VLC may already be gone; the end path settles the result either way.
     const command = async (query: string): Promise<void> => {
       await runtime.getJson(`${session.statusUrl}?${query}`, session.headers);
     };
@@ -627,6 +627,7 @@ export class VlcPlayerService implements PlayerService {
         emit({ type: "segment-skipped", kind: segment.kind, automatic: false });
         return true;
       },
+      move: createVlcRemote({ status: readStatus, command, seekTo }),
       updateTiming: (timing) => skips.setTiming(timing),
       updateAutoSkipEnabled: (enabled) => skips.setAutoSkipEnabled(enabled),
       getTimingSnapshot: () => skips.timing(),

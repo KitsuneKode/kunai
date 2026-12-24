@@ -61,6 +61,7 @@ describe("optimistic playback start", () => {
         getState: () => ({ provider: "vidking" }),
         dispatch: (action: StateTransition) => recordTransition(dispatched, action),
       },
+      workControl: { beginLaunch: () => {}, endLaunch: () => {} },
       config: {
         animeTitlePreference: "provider",
         animeLanguageProfile: { audio: "original", subtitle: "en" },
@@ -107,6 +108,7 @@ describe("optimistic playback start", () => {
         getState: () => ({ provider: "allanime" }),
         dispatch: (action: StateTransition) => recordTransition(dispatched, action),
       },
+      workControl: { beginLaunch: () => {}, endLaunch: () => {} },
       config: {
         animeTitlePreference: "provider",
         animeLanguageProfile: { audio: "original", subtitle: "en" },

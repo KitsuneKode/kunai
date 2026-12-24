@@ -141,7 +141,7 @@ depends on the server and some subtitles are burned into the video.
 
 <ProviderDocSection id="cineruv" title="Cineruv">
 
-**Adapter role:** the first movies/series fallback. Cineruv lists several independent servers per title, each selectable with `/source`, usually at 1080p with soft subtitles.
+**Adapter role:** registered movies/series fallback. Cineruv lists several independent servers per title, each selectable with `/source`, usually at 1080p with soft subtitles.
 
 **Config id:** `cineruv`.
 
@@ -159,6 +159,36 @@ depends on the server and some subtitles are burned into the video.
 
 </ProviderDocSection>
 
+<ProviderDocSection id="punkflix" title="PunkFlix">
+
+**Adapter role:** registered movies/series fallback. It played ten of twelve test titles on December 24, 2026, usually within eight seconds.
+
+**Config id:** `punkflix`.
+
+**Caveats:** its catalogue misses some older films and shows.
+
+</ProviderDocSection>
+
+<ProviderDocSection id="kaizoku-films" title="Kaizoku Films">
+
+**Adapter role:** registered movies/series fallback. It asks up to seven servers in turn, the one with the highest quality first, so it often finds a title the others miss. Many films are in 4K.
+
+**Config id:** `kaizoku-films`.
+
+**Caveats:** a play usually takes about fourteen seconds to start. Its address refuses connections on some networks; Kunai tries again a few times on its own.
+
+</ProviderDocSection>
+
+<ProviderDocSection id="kaizoku" title="Kaizoku">
+
+**Adapter role:** registered anime fallback with sub and dub, several servers per episode and subtitles in many languages.
+
+**Config id:** `kaizoku`.
+
+**Caveats:** its address refuses connections on some networks; Kunai tries again a few times on its own.
+
+</ProviderDocSection>
+
 <ProviderDocSection id="anilight" title="AniLight">
 
 **Adapter role:** the default anime provider. AniLight uses its own AniList-backed catalogue and separate sub/dub source queries.
@@ -166,6 +196,16 @@ depends on the server and some subtitles are burned into the video.
 **Config id:** `anilight`.
 
 **Caveats:** media is served through AniLight's declared proxy. Subbed episodes can carry soft captions; dub availability is title- and episode-specific, and Kunai does not silently substitute sub for a requested dub.
+
+</ProviderDocSection>
+
+<ProviderDocSection id="piratexplay" title="PirateXPlay">
+
+**Adapter role:** registered anime fallback with Japanese, English, Hindi, Tamil and Telugu audio in one stream.
+
+**Config id:** `piratexplay`.
+
+**Caveats:** which languages an episode has depends on the title, and many plays in a row can be refused for a short while.
 
 </ProviderDocSection>
 
@@ -292,9 +332,24 @@ Configure order in `/settings` or `~/.config/kunai/config.json`:
 ```json
 {
   "provider": "movy",
-  "providerPriority": ["vidrock", "cineruv", "vidlink", "rivestream", "modiplay"],
+  "providerPriority": [
+    "vidrock",
+    "punkflix",
+    "kaizoku-films",
+    "cineruv",
+    "vidlink",
+    "rivestream",
+    "modiplay"
+  ],
   "animeProvider": "anilight",
-  "animeProviderPriority": ["anizone", "anidap", "kickassanime", "hianime"]
+  "animeProviderPriority": [
+    "anizone",
+    "kaizoku",
+    "anidap",
+    "kickassanime",
+    "piratexplay",
+    "hianime"
+  ]
 }
 ```
 

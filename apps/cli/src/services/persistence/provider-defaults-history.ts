@@ -216,6 +216,20 @@ const INHERITED_ANIME_DEFAULTS: readonly {
       ],
     ],
   })),
+  // Revision 20 adds Kaizoku behind AniZone.
+  {
+    revision: 19,
+    animeProvider: "anilight",
+    priorities: [["anizone", "anidap", "kickassanime", "hianime", "animegg", "allanime", "miruro"]],
+  },
+  // Revision 21 adds PirateXPlay behind KickAssAnime.
+  {
+    revision: 20,
+    animeProvider: "anilight",
+    priorities: [
+      ["anizone", "kaizoku", "anidap", "kickassanime", "hianime", "animegg", "allanime", "miruro"],
+    ],
+  },
 ];
 
 export function shouldMigrateInheritedAnimeDefaults(loaded: Partial<KitsuneConfig>): boolean {
@@ -333,6 +347,11 @@ const INHERITED_SERIES_DEFAULTS: readonly {
     revision: 18,
     provider: "vidlink",
     priorities: [["rivestream", "movy", "vidrock", "vidbolt", "filesun"]],
+  },
+  {
+    revision: 19,
+    provider: "movy",
+    priorities: [["vidrock", "cineruv", "vidlink", "rivestream", "modiplay"]],
   },
 ];
 

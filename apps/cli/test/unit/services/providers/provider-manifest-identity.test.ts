@@ -9,7 +9,7 @@ const roster = await loadProductionProviderModules({
 });
 
 describe("production provider manifests · names", () => {
-  test("no alias is shared, so every 'Known as' names exactly one provider", () => {
+  test("no alias is shared, so every other name names exactly one provider", () => {
     // VidLink and VidRock both carried "P-Stream" — the shared engine family
     // (packages/providers/src/shared/direct-stream-source.ts), which neither
     // site is known by. A name two rows share identifies neither.

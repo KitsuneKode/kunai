@@ -101,6 +101,7 @@ function ResultLine({
 }) {
   const plain = plainModeEnabled();
   const mark = selected ? (plain ? "> " : "▌ ") : "  ";
+  const tint = contentTintColor(row.tint);
   const end = [favorite ? (plain ? "favorite" : "♥") : "", row.year ?? ""]
     .filter(Boolean)
     .join(" ");
@@ -111,12 +112,16 @@ function ResultLine({
   const spare = nameWidth - measureColumns(title) - 2;
   const original = row.original && measureColumns(row.original) <= spare ? row.original : undefined;
   const ground = selected && !plain ? palette.surfaceActive : undefined;
+  // What you have seen is said in the colour of "done", wherever it stands in the line.
+  const said = secondLine(row, width - 2 - measureColumns(row.kind));
+  const [words = "", done, ...rest] = said.split(/(\bWatched\b[^,]*)/);
+  const after = rest.join("");
   const pad = nameWidth - measureColumns(title) - (original ? measureColumns(original) + 2 : 0);
   return (
     <Box flexDirection="column" flexShrink={0} marginBottom={gap ? 1 : 0}>
       <Box width={width} backgroundColor={ground}>
         <Box flexShrink={0}>
-          <Text color={palette.accent}>{mark}</Text>
+          <Text color={tint}>{mark}</Text>
         </Box>
         <Text wrap="truncate" color={palette.muted}>
           <Text bold color={palette.text}>
@@ -129,11 +134,13 @@ function ResultLine({
       </Box>
       <Box width={width} backgroundColor={ground}>
         <Box flexShrink={0}>
-          <Text color={palette.accent}>{mark}</Text>
+          <Text color={tint}>{mark}</Text>
         </Box>
         <Text wrap="truncate" color={palette.textDim}>
-          <Text color={contentTintColor(row.tint)}>{row.kind}</Text>
-          {secondLine(row, width - 2 - measureColumns(row.kind))}
+          <Text color={tint}>{row.kind}</Text>
+          {words}
+          {done ? <Text color={palette.ok}>{done}</Text> : null}
+          {after}
         </Text>
       </Box>
     </Box>

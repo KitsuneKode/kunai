@@ -28,10 +28,9 @@ export const MIRURO_SERVER_TRY_ORDER = [
 export const miruroManifest = defineProviderManifest({
   id: MIRURO_PROVIDER_ID,
   displayName: "Miruro",
-  description:
-    "Primary anime source — sub and dub from many backends behind one AniList-keyed pipe",
+  description: "Anime with subtitles or dubbed, from several servers",
   domain: "www.miruro.bz",
-  recommended: true,
+  recommended: false,
   mediaKinds: ["anime"],
   catalogIdentity: "anilist",
   capabilities: [

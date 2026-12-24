@@ -5,6 +5,7 @@
 
 import { PressRow } from "@/app-shell/mouse/PickRow";
 import type { TitleDetail } from "@/domain/catalog/title-detail";
+import type { ContentKind } from "@/domain/media/content-kind";
 import type { PostPlayState } from "@/domain/playback/post-play-state";
 import type { ContentType } from "@/domain/types";
 import { Box, Text } from "ink";
@@ -52,6 +53,7 @@ export type PostPlayShellProps = {
   currentSeason?: number;
   /** Catalog structure: anime films keep kind anime with type movie. */
   titleType?: ContentType;
+  contentKind?: ContentKind;
   posterUrl?: string;
   nextEpisodeThumbUrl?: string;
   titleDetail?: TitleDetail;
@@ -272,6 +274,7 @@ export const PostPlayShell = React.memo(function PostPlayShell({
                 <StageBar
                   share={view.progressBar.percent / 100}
                   width={Math.max(8, Math.min(34, textWidth - 16))}
+                  tint={props.contentKind}
                 />
                 <Text color={palette.textDim}>{`  ${view.progressBar.label}`}</Text>
               </Box>

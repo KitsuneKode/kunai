@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-22"
+lastReviewed: "2026-12-24T19:00:00Z"
 ---
 
 # Kunai — Quickstart
@@ -27,8 +27,8 @@ Use this doc for setup, local execution, and common environment issues. Architec
   enough**, because Cloudflare fingerprints the TLS handshake, not just the
   User-Agent. Kunai discovers curl-impersonate wrappers from `PATH`
   (`curl_<browser><version>`, e.g. `curl_chrome150`) and picks the newest desktop
-  build automatically; plain `curl` is the fallback. `kunai doctor` distinguishes
-  the three states: `curl=ok (chrome150)`, `curl=plain (no CF bypass)`, and
+  build automatically; plain `curl` is the fallback. `kunai doctor --all` tells
+  the three states apart: `curl=ok (chrome150)`, `curl=plain (no CF bypass)`, and
   `curl=missing`.
 
   Install curl-impersonate with `brew install lexiforest/tap/curl-impersonate`

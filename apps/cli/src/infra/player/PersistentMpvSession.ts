@@ -65,6 +65,7 @@ import { mpvIpcFailureEvents } from "./mpv-ipc-failure-events";
 import type { MpvNetworkBackend } from "./mpv-network-backend";
 import { shouldEmitPlaybackProgress } from "./mpv-playback-kernel";
 import { needsMpvNetworkPreflight, type MpvUrlKind } from "./mpv-playback-url";
+import { moveMpv } from "./mpv-remote";
 import type { MpvRuntimeOptions } from "./mpv-runtime-options";
 import { resolveMpvRuntimeOptions } from "./mpv-runtime-probe";
 import {
@@ -341,9 +342,8 @@ export class PersistentMpvSession {
         const result = await this.ipcSession.send(["stop"], 1_000);
         if (!result.ok) this.mpv?.kill("SIGTERM");
       },
-      reloadSubtitles: async () => {
-        await this.reloadSubtitles();
-      },
+      reloadSubtitles: async () => await this.reloadSubtitles(),
+      move: async (move) => await moveMpv(this.ipcSession, move),
       selectSubtitle: async (selection) => await this.selectSubtitle(selection),
       attachSubtitles: async (attachment) => await this.attachSubtitles(attachment),
       skipCurrentSegment: async () => this.skipCurrentSegment(),
@@ -637,16 +637,12 @@ export class PersistentMpvSession {
 
     const target = this.mpv;
 
-    if (this.ipcSession) {
-      this.abortResumeChoiceWaitForCycleEnd();
-      void this.ipcSession.send(["set_property", "user-data/kunai-loading", ""], 400);
-      const result = await this.ipcSession.send(["quit"], 500);
-      if (!result.ok) {
-        target?.kill("SIGTERM");
-      }
-    } else {
-      target?.kill("SIGTERM");
-    }
+    // Held for both messages: mpv going away on the first one empties the field.
+    const ipc = this.ipcSession;
+    if (ipc) this.abortResumeChoiceWaitForCycleEnd();
+    void ipc?.send(["set_property", "user-data/kunai-loading", ""], 400);
+    const asked = await ipc?.send(["quit"], 500);
+    if (!asked?.ok) target?.kill("SIGTERM");
 
     let closed = await this.waitForProcessClose(target, 800);
     if (!closed) {
@@ -1184,10 +1180,11 @@ export class PersistentMpvSession {
     readonly subtitleUrl: string | null;
     readonly subtitleTracks?: readonly SubtitleTrack[];
   }): Promise<boolean> {
-    if (!this.ipcSession) return false;
+    const ipc = this.ipcSession;
+    if (!ipc) return false;
     const generation = this.cycleGeneration;
     if (!selection.subtitleUrl) {
-      const result = await this.ipcSession.send(["set_property", "sid", "no"], 1_000);
+      const result = await ipc.send(["set_property", "sid", "no"], 1_000);
       if (!this.isGenerationCurrent(generation)) return false;
       if (result.ok) {
         this.currentOptions = { ...this.currentOptions, subtitlePreference: "none" };
@@ -1202,7 +1199,7 @@ export class PersistentMpvSession {
     this.subtitleManager.resetSelectionObservation();
     // Refresh file-local IDs before selecting: a picker must not grow mpv's
     // external inventory on each click or replay IDs from a replaced file.
-    const tracks = await this.ipcSession.send(["get_property", "track-list"], 1_000);
+    const tracks = await ipc.send(["get_property", "track-list"], 1_000);
     if (!this.isGenerationCurrent(generation)) return false;
     if (tracks.ok && Array.isArray(tracks.response.data))
       this.subtitleManager.updateTrackList(tracks.response.data);
@@ -1212,7 +1209,7 @@ export class PersistentMpvSession {
       : undefined;
     let selected = false;
     if (existingId !== undefined) {
-      const result = await this.ipcSession.send(["set_property", "sid", existingId], 1_000);
+      const result = await ipc.send(["set_property", "sid", existingId], 1_000);
       selected = result.ok;
       // mpv need not re-emit an unchanged sid; an acknowledged selection is
       // authoritative for late-attachment policy in this file generation.
@@ -1220,7 +1217,7 @@ export class PersistentMpvSession {
         this.subtitleManager.noteSelectedSubtitle(existingId);
     } else {
       const attached = await this.subtitleManager.attachSubtitles(
-        this.ipcSession,
+        ipc,
         {
           primarySubtitle: selection.subtitleUrl,
           subtitleTracks: selection.subtitleTracks?.filter(
@@ -1236,7 +1233,7 @@ export class PersistentMpvSession {
       if (this.currentOptions === selectingOptions) this.currentOptions = previousOptions;
       return false;
     }
-    const visibility = await this.ipcSession.send(["set_property", "sub-visibility", true], 1_000);
+    const visibility = await ipc.send(["set_property", "sub-visibility", true], 1_000);
     if (!this.isGenerationCurrent(generation) || !visibility.ok) return false;
     return true;
   }

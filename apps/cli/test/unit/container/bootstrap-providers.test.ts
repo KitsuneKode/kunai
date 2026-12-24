@@ -23,7 +23,7 @@ describe("production provider defaults", () => {
     );
     const smokeIds = cliPackage.scripts["test:live:providers"]
       .split(" && ")
-      .map((step: string) => step.match(/^bun run test:live:([a-z]+)$/)?.[1]);
+      .map((step: string) => step.match(/^bun run test:live:([a-z-]+)$/)?.[1]);
     expect(smokeIds.sort()).toEqual(modules.map((module) => module.providerId).sort());
     expect(cliPackage.scripts["test:live:anidb"]).toBeUndefined();
     expect(rootPackage.scripts["test:live:anidb"]).toBeUndefined();
@@ -134,10 +134,14 @@ describe("production provider defaults", () => {
       "anizone",
       "cineruv",
       "hianime",
+      "kaizoku",
+      "kaizoku-films",
       "kickassanime",
       "miruro",
       "modiplay",
       "movy",
+      "piratexplay",
+      "punkflix",
       "rivestream",
       "vidlink",
       "vidrock",

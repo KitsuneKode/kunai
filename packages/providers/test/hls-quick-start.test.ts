@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { quickStartHlsMaster } from "../src/shared/hls-quick-start";
+import { limitHlsMasterQuality, quickStartHlsMaster } from "../src/shared/hls-quick-start";
 
 const audio = (name: string, language: string, extra = "") =>
   `#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="aac",NAME="${name}",LANGUAGE="${language}",${extra}URI="${language}.m3u8"`;
@@ -22,7 +22,7 @@ const NINE_LANGUAGES = [
 ];
 
 const kept = (lines: readonly string[], preference?: string) => {
-  const result = quickStartHlsMaster(lines.join("\n"), preference);
+  const result = quickStartHlsMaster(lines.join("\n"), { audio: preference });
   return result && [...result.text.matchAll(/TYPE=AUDIO.*URI="([^"]+)"/g)].map(([, uri]) => uri);
 };
 
@@ -63,4 +63,39 @@ test("keeps every track of a list with no languages and no default", () => {
 test("changes nothing when there is nothing to drop", () => {
   expect(quickStartHlsMaster("#EXTM3U\n#EXTINF:3,\n1.ts\n#EXT-X-ENDLIST")).toBeNull();
   expect(quickStartHlsMaster("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\n1080.m3u8")).toBeNull();
+});
+
+test("limits a list to the quality asked for and keeps everything below it", () => {
+  const master = NINE_LANGUAGES.join("\n");
+  const limited = limitHlsMasterQuality(master, "720p");
+  expect(limited).toContain("360.m3u8");
+  expect(limited).not.toContain("1080");
+  expect(limited.match(/TYPE=AUDIO/g)).toHaveLength(5);
+
+  expect(limitHlsMasterQuality(master, "best")).toBe(master);
+  expect(limitHlsMasterQuality(master, undefined)).toBe(master);
+  // Nothing that small exists, so the smallest one is left.
+  expect(limitHlsMasterQuality(master, "240p")).toContain("360.m3u8");
+  // A list of segments has no qualities to drop.
+  expect(limitHlsMasterQuality("#EXTM3U\n#EXTINF:3,\n1.ts", "720p")).toContain("1.ts");
+});
+
+test("keeps the quality asked for, and the nearest lower one when it is missing", () => {
+  const variant = (size: string, uri: string) =>
+    `#EXT-X-STREAM-INF:BANDWIDTH=${Number(size.split("x")[0]) * 1000},RESOLUTION=${size}\n${uri}`;
+  const master = [
+    "#EXTM3U",
+    variant("640x360", "360.m3u8"),
+    variant("1920x1088", "1080.m3u8"),
+    variant("3840x2160", "2160.m3u8"),
+  ].join("\n");
+  const picks = (quality?: string) => quickStartHlsMaster(master, { quality })?.variantUri;
+
+  expect(picks()).toBe("2160.m3u8");
+  expect(picks("best")).toBe("2160.m3u8");
+  expect(picks("4k")).toBe("2160.m3u8");
+  expect(picks("1080p")).toBe("1080.m3u8");
+  expect(picks("720p")).toBe("360.m3u8");
+  // Nothing that small exists, so the smallest one plays.
+  expect(picks("240p")).toBe("360.m3u8");
 });

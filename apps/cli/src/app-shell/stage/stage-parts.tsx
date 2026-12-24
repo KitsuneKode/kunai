@@ -3,6 +3,7 @@
 // One line of keys, one button, one progress bar, one row of tabs. A surface
 // arranges these; it does not restyle them.
 
+import type { ContentKind } from "@/domain/media/content-kind";
 import { Box, Text } from "ink";
 import React from "react";
 
@@ -10,7 +11,7 @@ import { MouseTarget, usePressKey } from "../mouse/MouseRegions";
 import { plainModeEnabled } from "../plain-mode";
 import { useShellCommandModeOpen } from "../shell-command-mode";
 import { measureColumns, truncateLine } from "../shell-text";
-import { onAccent, palette } from "../shell-theme";
+import { contentTintColor, onAccent, palette } from "../shell-theme";
 
 /** Side margin of the stage. The root already pads one column. */
 export function stageMargin(columns: number): number {
@@ -32,19 +33,25 @@ export const PRESS = {
   down: "\x1b[B",
   slash: "/",
   space: " ",
+  /** Ctrl+G */
+  home: "\x07",
 } as const;
 
-/** Keep the hints that fit, in order; the first is the one that matters most. */
+const keyColumns = (item: StageKey) => measureColumns(item.key) + measureColumns(item.label) + 4;
+
+/** Keep the hints that fit, in order. The first matters most, and the way out always stays. */
 export function fitStageKeys(keys: readonly StageKey[], width: number): readonly StageKey[] {
-  const kept: StageKey[] = [];
-  let used = 0;
-  for (const item of keys) {
-    const size = measureColumns(item.key) + measureColumns(item.label) + (kept.length > 0 ? 4 : 1);
-    if (used + size > width) break;
-    used += size;
-    kept.push(item);
-  }
-  return kept;
+  const total = keys.reduce((sum, item) => sum + keyColumns(item), -3);
+  if (total <= width) return keys;
+  const exit = keys.find(({ key }) => key === "Esc");
+  let left = width + 3 - (exit ? keyColumns(exit) : 0);
+  let full = false;
+  return keys.filter((item) => {
+    if (item === exit) return true;
+    full ||= keyColumns(item) > left;
+    left -= keyColumns(item);
+    return !full;
+  });
 }
 
 export function StageKeyRow({
@@ -88,6 +95,27 @@ export function StageKeyRow({
   );
 }
 
+/** The way out of everything, in the same corner of every page. */
+export function StageHomeLink({ active = true }: { readonly active?: boolean }) {
+  const press = usePressKey();
+  if (plainModeEnabled()) return null;
+  return (
+    <MouseTarget
+      id="stage:home"
+      active={active && press !== null}
+      onClick={() => press?.(PRESS.home)}
+      render={(state) => (
+        <Text
+          color={state === "idle" ? palette.muted : palette.accent}
+          underline={state !== "idle"}
+        >
+          Home
+        </Text>
+      )}
+    />
+  );
+}
+
 export function StageButton({
   label,
   keyLabel = "Enter",
@@ -124,12 +152,21 @@ export function StageButton({
   );
 }
 
-export function StageBar({ share, width }: { readonly share: number; readonly width: number }) {
+export function StageBar({
+  share,
+  width,
+  tint,
+}: {
+  readonly share: number;
+  readonly width: number;
+  /** The kind of the title it measures. Time running out is rose. */
+  readonly tint?: ContentKind;
+}) {
   if (plainModeEnabled()) return <Text>{`${Math.round(share * 100)}%`}</Text>;
   const filled = Math.max(0, Math.min(width, Math.round(share * width)));
   return (
     <Text>
-      <Text color={palette.accent}>{"━".repeat(filled)}</Text>
+      <Text color={tint ? contentTintColor(tint) : palette.accent}>{"━".repeat(filled)}</Text>
       <Text color={palette.lineStrong}>{"─".repeat(width - filled)}</Text>
     </Text>
   );
@@ -193,10 +230,13 @@ export function StageFact({
   label,
   value,
   width,
+  onPress,
 }: {
   readonly label: string;
   readonly value: string | null | undefined;
   readonly width: number;
+  /** Set when the fact is also a way to the page behind it. */
+  readonly onPress?: () => void;
 }) {
   if (!value) return null;
   if (plainModeEnabled()) return <Text>{truncateLine(`${label}: ${value}`, width)}</Text>;
@@ -205,14 +245,29 @@ export function StageFact({
       <Box width={FACT_LABEL_COLUMNS} flexShrink={0}>
         <Text color={palette.muted}>{label}</Text>
       </Box>
-      <Text color={palette.text}>
-        {truncateLine(value, Math.max(8, width - FACT_LABEL_COLUMNS))}
-      </Text>
+      <MouseTarget
+        id={`stage:fact:${label}`}
+        active={onPress !== undefined}
+        onClick={() => onPress?.()}
+        render={(state) => (
+          <Text
+            color={state === "idle" ? palette.text : palette.accent}
+            underline={state !== "idle"}
+          >
+            {truncateLine(value, Math.max(8, width - FACT_LABEL_COLUMNS))}
+          </Text>
+        )}
+      />
     </Box>
   );
 }
 
-export type StageTab = { readonly id: string; readonly label: string };
+export type StageTab<Id extends string = string> = {
+  readonly id: Id;
+  readonly label: string;
+  /** Set when the tab holds one kind of title. */
+  readonly tint?: ContentKind;
+};
 
 /** The names that fit, always with the one you are on among them. */
 export function fitStageTabs(
@@ -237,19 +292,19 @@ export function fitStageTabs(
   }
 }
 
-export function StageTabs({
+export function StageTabs<Id extends string>({
   tabs,
   selected,
   active = true,
   width,
   onSelect,
 }: {
-  readonly tabs: readonly StageTab[];
+  readonly tabs: readonly StageTab<Id>[];
   readonly selected: string;
   readonly active?: boolean;
   /** Columns to stay inside; names move closer before one is lost. */
   readonly width?: number;
-  readonly onSelect: (id: string) => void;
+  readonly onSelect: (id: Id) => void;
 }) {
   const names = tabs.reduce((sum, tab) => sum + measureColumns(tab.label), 0);
   const fits = (gap: number) => width === undefined || names + (tabs.length - 1) * gap <= width;
@@ -270,14 +325,19 @@ export function StageTabs({
             id={`stage:tab:${tab.id}`}
             active={active}
             onClick={() => onSelect(tab.id)}
-          >
-            <Text>
-              {index > 0 ? gap : ""}
-              <Text bold={on} underline={on} color={on ? palette.text : palette.muted}>
-                {label}
-              </Text>
-            </Text>
-          </MouseTarget>
+            render={(state) => {
+              const lit = on || state !== "idle";
+              const tint = tab.tint ? contentTintColor(tab.tint) : palette.text;
+              return (
+                <Text>
+                  {index > 0 ? gap : ""}
+                  <Text bold={on} underline={lit} color={lit ? tint : palette.muted}>
+                    {label}
+                  </Text>
+                </Text>
+              );
+            }}
+          />
         );
       })}
       {end < tabs.length ? <Text color={palette.muted}>{`${gap}…`}</Text> : null}

@@ -59,6 +59,20 @@ export const PRODUCTION_PROVIDER_MATRIX: readonly ProviderMatrixEntry[] = [
     fixture: "Fight Club (1999)",
   },
   {
+    provider: "punkflix",
+    command: ["bun", "test/live/provider-batch1.smoke.ts", "punkflix"],
+    playbackCommand: mpvPlayback("punkflix"),
+    media: "movie",
+    fixture: "Dune (2021)",
+  },
+  {
+    provider: "kaizoku-films",
+    command: ["bun", "test/live/provider-batch1.smoke.ts", "kaizoku-films"],
+    playbackCommand: mpvPlayback("kaizoku-films"),
+    media: "movie",
+    fixture: "Dune (2021)",
+  },
+  {
     provider: "hianime",
     command: ["bun", "test/live/hianime-naruto.smoke.ts"],
     playbackCommand: mpvPlayback("hianime"),
@@ -93,6 +107,20 @@ export const PRODUCTION_PROVIDER_MATRIX: readonly ProviderMatrixEntry[] = [
     playbackCommand: mpvPlayback("anilight"),
     media: "anime",
     fixture: "One Piece E01",
+  },
+  {
+    provider: "kaizoku",
+    command: ["bun", "test/live/provider-batch1.smoke.ts", "kaizoku"],
+    playbackCommand: mpvPlayback("kaizoku"),
+    media: "anime",
+    fixture: "One Piece E01",
+  },
+  {
+    provider: "piratexplay",
+    command: ["bun", "test/live/provider-batch1.smoke.ts", "piratexplay"],
+    playbackCommand: mpvPlayback("piratexplay"),
+    media: "anime",
+    fixture: "Naruto E01",
   },
   {
     provider: "anidap",

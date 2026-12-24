@@ -33,6 +33,8 @@ import {
 import type { HdrMode, PrePlayConfirmMode } from "@kunai/config";
 import type { StreamCandidate, SubtitleCandidate } from "@kunai/types";
 
+import { qualityLimitFor } from "./picked-quality";
+
 function isPlayableStreamCandidate(stream: StreamCandidate): boolean {
   return typeof stream.url === "string" && stream.url.length > 0;
 }
@@ -493,7 +495,17 @@ function hdrPreferenceScore(candidate: StreamCandidate, hdrMode: HdrMode | undef
   return 0;
 }
 
+/** Applies the pick, and says how good a rung of an adaptive playlist it may open. */
 export function applyPreferredStreamSelection(
+  ...input: Parameters<typeof selectPreferredStream>
+): StreamInfo {
+  const [, selection, qualityPreference] = input;
+  const stream = selectPreferredStream(...input);
+  const qualityLimit = qualityLimitFor(stream, selection.streamId, qualityPreference);
+  return stream.qualityLimit === qualityLimit ? stream : { ...stream, qualityLimit };
+}
+
+function selectPreferredStream(
   stream: StreamInfo,
   selection: StreamSelectionIntent,
   qualityPreference?: string,

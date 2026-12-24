@@ -27,7 +27,7 @@ const HISTORY: readonly FixtureRow[] = [
     end: "yesterday",
     kind: { label: "Series", tint: "series" },
     facts: "New episode",
-    tone: "accent",
+    tone: "new",
     about: ["New episode"],
   },
   {

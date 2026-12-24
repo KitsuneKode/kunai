@@ -3,6 +3,7 @@ import type { HiddenTitlesControl } from "@/app-shell/types";
 import type { Container } from "@/container";
 import { titleKeys } from "@/domain/catalog/title-keys";
 import { mediaItemFromSearchResult } from "@/domain/media/media-item-adapters";
+import { getEpisodeIdentityKey } from "@/domain/media/media-item-identity";
 import type { SearchResult } from "@/domain/types";
 import { createContainerMediaActionRouter } from "@/services/media-actions/create-container-media-action-router";
 import { hiddenTitles } from "@/services/persistence/hidden-titles";
@@ -22,19 +23,23 @@ type RowMutations = Pick<
 >;
 
 /** What a key or a click can change about the title in focus without leaving the list. */
-export function browseRowMutations(container: Container): RowMutations {
+export function browseRowMutations(
+  container: Container,
+  /** Home shows both lists, so it reads them again. */
+  onListsChanged: () => void,
+): RowMutations {
   return {
     onQueueSelected: async (result) => {
+      const item = mediaItemFromSearchResult(result);
+      // Pressed twice, it would play twice.
+      if (container.queueService.getQueuedEpisodeKeys().has(getEpisodeIdentityKey(item))) {
+        return `${chooseSearchResultTitle(result, container.config.animeTitlePreference)} is already in Up Next`;
+      }
       const router = createContainerMediaActionRouter(container);
-      await router.run({
-        actionId: "add-to-up-next",
-        item: mediaItemFromSearchResult(result),
-        source: "search",
-      });
-      container.stateManager.dispatch({
-        type: "SET_PLAYBACK_FEEDBACK",
-        note: `Added ${chooseSearchResultTitle(result, container.config.animeTitlePreference)} to Up Next.`,
-      });
+      await router.run({ actionId: "add-to-up-next", item, source: "search" });
+      onListsChanged();
+      // The undo line already says it, with the way back.
+      return "";
     },
     isSaved: (result) =>
       container.listService.isInWatchlist(mediaItemFromSearchResult(result).titleId),
@@ -42,6 +47,7 @@ export function browseRowMutations(container: Container): RowMutations {
       const router = createContainerMediaActionRouter(container);
       const item = mediaItemFromSearchResult(result);
       await router.run({ actionId: "toggle-watchlist", item, source: "search" });
+      onListsChanged();
       // The undo line already says it, with the way back.
       return "";
     },

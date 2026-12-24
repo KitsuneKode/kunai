@@ -130,7 +130,7 @@ export function createContainerMediaActionRouter(
         // containers built without the service (partial test stubs).
         const enqueue = () => void container.queueService.enqueueMediaItem(item, placement);
         if (container.sessionUndo) {
-          container.sessionUndo.withQueueChange("added to queue", "queue add", enqueue);
+          container.sessionUndo.withQueueChange(`Added ${item.title} to Up Next`, "add", enqueue);
         } else {
           enqueue();
         }

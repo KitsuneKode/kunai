@@ -2795,4 +2795,29 @@ describe("PersistentMpvSession IPC socket drop", () => {
       await session.close();
     }
   });
+
+  test("closing survives mpv going away on the first goodbye", async () => {
+    let closing = false;
+    const harness = createHarness({
+      beforeSend() {
+        if (closing) harness.callbacks().onClose?.("session closed");
+      },
+    });
+    const session = await PersistentMpvSession.create({
+      stream: createStream(),
+      options: { displayTitle: "Goodbye", primarySubtitle: null, onPlaybackEvent: () => {} },
+      kitsuneConfig: testDouble<KitsuneConfig>({
+        mpvInProcessStreamReconnect: false,
+        mpvInProcessStreamReconnectMaxAttempts: 0,
+        mpvKunaiScriptOpts: {},
+      }),
+      onControlReady() {},
+      runtime: harness.runtime,
+    });
+    closing = true;
+    harness.endProcess();
+    await session.close();
+    expect(harness.commands.at(-1)).toEqual(["quit"]);
+    expect(session.isAlive()).toBe(false);
+  });
 });

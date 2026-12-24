@@ -20,7 +20,7 @@ import { useStageState } from "../stage/stage-store";
 import { onPicturesLost } from "../terminal-pictures";
 import { useShellDimensions } from "../use-viewport-policy";
 import { letKannaRoam, type KannaRoamer } from "./roamer";
-import { kannaIsOut, sceneFor } from "./roaming";
+import { kannaIsOut, sceneFor, shownToKanna, subscribeShownToKanna } from "./roaming";
 import { readScreen } from "./screen";
 import { loadKannaStrip } from "./strips";
 
@@ -118,7 +118,7 @@ export function KannaRoam({ state }: { readonly state: SessionState }) {
   const out = !bare && cell !== null && cols >= MIN_COLUMNS && rows >= MIN_ROWS && kannaMayRoam();
   const tall = rows >= ROOMY_ROWS;
   const still = reducedMotionEnabled();
-  const scene = sceneFor(state);
+  const scene = useSyncExternalStore(subscribeShownToKanna, shownToKanna) ?? sceneFor(state);
   const finishedSeries = state.watchTimeSummary !== null;
 
   useEffect(() => {

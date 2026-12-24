@@ -108,6 +108,18 @@ export function playQueueRow(container: Container, queueEntryId: string): void {
   });
 }
 
+/** The same from home, which has no list to say why it could not. */
+export function pickQueuedTitle(container: Container, queueEntryId: string): void {
+  try {
+    playQueueRow(container, queueEntryId);
+  } catch (error) {
+    container.stateManager.dispatch({
+      type: "SET_PLAYBACK_FEEDBACK",
+      note: error instanceof Error ? error.message : "That one could not start.",
+    });
+  }
+}
+
 /** Details belong to the search screen, so not over something that plays or just did. */
 export function canOpenDetails(container: Container): boolean {
   return !isPlaying(container) && !isAfterPlaying();

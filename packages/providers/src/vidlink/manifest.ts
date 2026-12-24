@@ -5,7 +5,7 @@ export const VIDLINK_PROVIDER_ID = "vidlink" as const;
 export const vidlinkManifest = defineProviderManifest({
   id: VIDLINK_PROVIDER_ID,
   displayName: "VidLink",
-  description: "Movies and series with multi-language subtitles",
+  description: "Films and series with subtitles in many languages",
   domain: "vidlink.pro",
   recommended: true,
   mediaKinds: ["movie", "series"],

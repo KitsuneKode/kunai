@@ -20,5 +20,6 @@ export const kunaiBrand = {
   typeAnime: "#d885f1",
   typeSeries: "#4ad0cf",
   typeMovie: "#ebc95c",
+  typeVideo: "#b4dc6a",
   info: "#5fb6ff",
 } as const;

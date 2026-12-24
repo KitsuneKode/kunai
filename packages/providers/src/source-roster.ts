@@ -46,6 +46,16 @@ export const SOURCE_ROSTER = [
     load: async () => (await import("./modiplay/direct")).modiplayProviderModule,
   },
   {
+    id: "punkflix",
+    lane: "series",
+    load: async () => (await import("./punkflix/direct")).punkflixProviderModule,
+  },
+  {
+    id: "kaizoku-films",
+    lane: "series",
+    load: async () => (await import("./kaizoku-films/direct")).kaizokuFilmsProviderModule,
+  },
+  {
     id: "hianime",
     lane: "anime",
     load: async () => (await import("./hianime/direct")).hianimeProviderModule,
@@ -71,9 +81,19 @@ export const SOURCE_ROSTER = [
     load: async () => (await import("./anilight/direct")).anilightProviderModule,
   },
   {
+    id: "kaizoku",
+    lane: "anime",
+    load: async () => (await import("./kaizoku/direct")).kaizokuProviderModule,
+  },
+  {
     id: "anizone",
     lane: "anime",
     load: async () => (await import("./anizone/direct")).anizoneProviderModule,
+  },
+  {
+    id: "piratexplay",
+    lane: "anime",
+    load: async () => (await import("./piratexplay/direct")).piratexplayProviderModule,
   },
   {
     id: "anidap",

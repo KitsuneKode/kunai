@@ -64,6 +64,7 @@ export const GUIDE_SECTIONS: readonly GuideSection[] = [
       { command: "toggle-autoplay" },
       { command: "toggle-autoskip" },
       { command: "stop-after-current" },
+      { command: "sleep" },
     ],
   },
   {
@@ -83,6 +84,7 @@ export const GUIDE_SECTIONS: readonly GuideSection[] = [
     title: "Make it yours",
     entries: [
       { command: "settings" },
+      { command: "provider" },
       { command: "providers" },
       { command: "image-pane" },
       { command: "pet" },

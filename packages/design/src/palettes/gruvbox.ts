@@ -43,9 +43,10 @@ export const gruvboxPalette: ThemePalette = {
   dim: "#aba08e",
   faint: "#504945",
 
-  typeAnime: "#d3869b",
+  typeAnime: "#e0a5b4",
   typeSeries: "#8ec07c",
   typeMovie: "#fabd2f",
+  typeVideo: "#92b3a6",
   typeMixed: "#a89984",
   heatRamp: ["#3c3836", "#5e402a", "#8a4a26", "#d65d0e", "#fe8019"],
 };

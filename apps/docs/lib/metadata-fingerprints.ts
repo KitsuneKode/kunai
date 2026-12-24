@@ -100,6 +100,7 @@ export function computeCliSourceFingerprint(root = DEFAULT_ROOT): string {
     "apps/cli/src/container.ts",
     "apps/cli/src/container/bootstrap-providers.ts",
     "apps/cli/src/domain/session/command-registry.ts",
+    "apps/cli/src/domain/session/command-list.ts",
     "apps/cli/src/cli-args.ts",
     "apps/cli/src/app-shell/keybindings.ts",
   ];

@@ -94,7 +94,7 @@ async function runBootstrapSearch(): Promise<void> {
     },
     searchRegistry: { getDefault: () => ({ metadata: { id: "tmdb" } }) },
     providerRegistry: { get: () => provider, getDefaultForMode: () => provider },
-    queueService: { peekNext: () => null },
+    queueService: { getUnplayed: () => [] },
     releaseProgressCache: {
       summarizeActive: () => ({ episodeCount: 0, titleCount: 0 }),
       getByTitleIds: () => new Map(),

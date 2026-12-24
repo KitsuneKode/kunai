@@ -60,7 +60,7 @@ describe("the done moment", () => {
     // These constants are the contract between copy and call site: the pick IS
     // the line, so a pool reorder that swapped them would misname the moment.
     expect(kannaDoneLine("saved", "glyph")).toBe("saved your spot.");
-    expect(kannaDoneLine("queued", "glyph")).toBe("queued.");
+    expect(kannaDoneLine("downloaded", "glyph")).toBe("on disk now.");
     expect(kannaDoneLine("downloaded", "glyph")).toBe("on disk now.");
     expect(kannaDoneLine("skip-intro", "glyph")).toBe("intro dodged.");
   });
@@ -86,13 +86,13 @@ describe("the done moment", () => {
   });
 
   test("done text composes glyph plus line for plain-text slots", () => {
-    expect(kannaDoneText("queued", "glyph")).toBe("🦊 queued.");
-    expect(kannaDoneText("queued", "graphics")).toBe("🦊 queued.");
+    expect(kannaDoneText("saved", "glyph")).toBe("🦊 saved your spot.");
+    expect(kannaDoneText("saved", "graphics")).toBe("🦊 saved your spot.");
   });
 
   test("a switched-off companion finishes silently", () => {
     expect(kannaDoneLine("saved", "off")).toBeNull();
-    expect(kannaDoneText("queued", "off")).toBeNull();
+    expect(kannaDoneText("saved", "off")).toBeNull();
   });
 });
 

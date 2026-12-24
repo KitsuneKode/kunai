@@ -76,7 +76,9 @@ test("playing footer leads with the next episode and keeps one command entry", (
   expect(actions.filter((action) => action.action === "command-mode")).toHaveLength(1);
   expect(actions.map((action) => action.action)).toContain("pick-episode");
   expect(actions.map((action) => action.action)).toContain("next");
-  expect(actions.length).toBeLessThanOrEqual(6);
+  // Pause is the key used most, so it goes first and has its own place.
+  expect(actions[0]).toMatchObject({ key: "Space", label: "pause" });
+  expect(actions.length).toBeLessThanOrEqual(7);
 });
 
 test("movie footer offers only applicable playback navigation", () => {
@@ -85,7 +87,8 @@ test("movie footer offers only applicable playback navigation", () => {
     operation: "playing",
     isSeriesPlayback: false,
   });
-  expect(actions.map((action) => action.action)).toEqual([
+  expect(actions.map((action) => action.action ?? action.key)).toEqual([
+    "Space",
     "quit",
     "source",
     "quality",

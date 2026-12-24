@@ -338,8 +338,8 @@ export async function probeCapabilities(
       id: "curl-invocation-failed",
       severity: "degraded",
       message:
-        `Resolved curl invocation failed to execute (${resolvedCurl.path}). ` +
-        "Anime providers cannot use this helper until it is repaired.",
+        `curl is installed but does not run (${resolvedCurl.path}). ` +
+        "Some anime sources need it, so anime search may come back empty.",
       install,
       remediation:
         resolvedCurl.impersonates && platform === "win32"

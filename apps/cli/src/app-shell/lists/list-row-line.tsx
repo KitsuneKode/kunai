@@ -11,17 +11,18 @@ import type { ListRow, ListTone } from "./list-model";
 const BAR_COLUMNS = 10;
 
 export function toneColor(tone: ListTone | undefined): string {
-  if (tone === "accent") return palette.accent;
+  if (tone === "new") return palette.info;
+  if (tone === "done") return palette.ok;
   if (tone === "warn") return palette.warn;
   if (tone === "danger") return palette.dangerText;
   return palette.textDim;
 }
 
-function Bar({ share }: { readonly share: number }) {
+function Bar({ share, color }: { readonly share: number; readonly color: string }) {
   const filled = Math.max(0, Math.min(BAR_COLUMNS, Math.round(share * BAR_COLUMNS)));
   return (
     <>
-      <Text color={palette.accent}>{"━".repeat(filled)}</Text>
+      <Text color={color}>{"━".repeat(filled)}</Text>
       <Text color={palette.lineStrong}>{"─".repeat(BAR_COLUMNS - filled)}</Text>
     </>
   );
@@ -56,6 +57,7 @@ export function ListRowLine({
       .join(", "),
   );
   const kind = row.kind?.label ?? "";
+  const tint = row.kind ? contentTintColor(row.kind.tint) : palette.accent;
   const factsRoom = width - 2 - (bar ? BAR_COLUMNS + 3 : 0);
   const kindWidth = kind ? measureColumns(kind) + 2 : 0;
   const shownFacts = facts ? truncateLine(facts, Math.max(4, factsRoom - kindWidth)) : "";
@@ -68,7 +70,7 @@ export function ListRowLine({
     <>
       <Box width={width} backgroundColor={ground}>
         <Text wrap="truncate" color={palette.muted}>
-          <Text color={palette.accent}>{mark}</Text>
+          <Text color={tint}>{mark}</Text>
           <Text bold={!row.quiet || selected} color={row.quiet ? palette.textDim : palette.text}>
             {name}
           </Text>
@@ -79,15 +81,13 @@ export function ListRowLine({
       </Box>
       <Box width={width} backgroundColor={ground}>
         <Text wrap="truncate" color={row.quiet && !row.tone ? palette.muted : toneColor(row.tone)}>
-          <Text color={palette.accent}>{mark}</Text>
-          {row.kind ? (
-            <Text color={row.quiet ? palette.muted : contentTintColor(row.kind.tint)}>{kind}</Text>
-          ) : null}
+          <Text color={tint}>{mark}</Text>
+          {row.kind ? <Text color={row.quiet ? palette.muted : tint}>{kind}</Text> : null}
           {kind && shownFacts ? "  " : ""}
           {shownFacts}
           {factsPad}
           {bar ? "  " : ""}
-          {bar ? <Bar share={share} /> : null}
+          {bar ? <Bar share={share} color={tint} /> : null}
           {bar ? " " : ""}
         </Text>
       </Box>

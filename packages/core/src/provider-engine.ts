@@ -18,6 +18,7 @@ import {
   guardEndpointHealthAgainstCancellation,
   ProviderAttemptTimeoutError,
 } from "./provider-attempt-cancellation";
+import type { ProviderEngineObserver } from "./provider-engine-events";
 import {
   createAttemptTimeoutError,
   elapsedMs,
@@ -71,6 +72,13 @@ export interface ProviderEngineOptions {
   readonly hedgeDelayMs?: number;
   /** Providers allowed to resolve concurrently while hedging. Default 2. */
   readonly maxConcurrentCandidates?: number;
+  /**
+   * When every running provider is still silent after `STALLED_AFTER_HEDGES`
+   * hedge delays, start this many more, one per such wait. Without it three
+   * slow providers hold back a fourth that would have answered at once.
+   * Default 0.
+   */
+  readonly extraCandidatesWhenStalled?: number;
 }
 
 export type ProviderFetchPortFactory = (providerId: ProviderId) => ProviderFetchPort | undefined;
@@ -101,69 +109,6 @@ type MutableFailureAttempt = {
   result?: ProviderResolveResult;
 };
 
-export type ProviderEngineEvent =
-  | {
-      readonly type: "provider-attempt-started";
-      readonly providerId: ProviderId;
-      readonly attempt: number;
-      readonly at: string;
-    }
-  | {
-      readonly type: "provider-attempt-succeeded";
-      readonly providerId: ProviderId;
-      readonly attempt: number;
-      readonly at: string;
-      readonly elapsedMs: number;
-    }
-  | {
-      readonly type: "provider-attempt-failed";
-      readonly providerId: ProviderId;
-      readonly attempt: number;
-      readonly at: string;
-      readonly elapsedMs: number;
-      readonly failure: ProviderFailure;
-    }
-  | {
-      readonly type: "provider-retry-scheduled";
-      readonly providerId: ProviderId;
-      readonly nextAttempt: number;
-      readonly at: string;
-      readonly delayMs: number;
-    }
-  | {
-      readonly type: "provider-fallback-started";
-      readonly fromProviderId: ProviderId;
-      readonly toProviderId: ProviderId;
-      readonly at: string;
-      readonly failure: ProviderFailure;
-    }
-  | {
-      /**
-       * A candidate was started *alongside* a still-running one rather than
-       * after it failed. Distinct from fallback so traces do not imply the
-       * previous provider was finished.
-       */
-      readonly type: "provider-hedge-started";
-      readonly fromProviderId: ProviderId;
-      readonly toProviderId: ProviderId;
-      readonly at: string;
-      readonly hedgeDelayMs: number;
-    }
-  | {
-      /**
-       * Fallback stopped with candidates still untried. Without this, an
-       * offline break looks identical to "no candidates remained" in traces.
-       */
-      readonly type: "provider-fallback-halted";
-      readonly fromProviderId: ProviderId;
-      readonly skippedProviderIds: readonly ProviderId[];
-      readonly reason: "offline";
-      readonly at: string;
-      readonly failure: ProviderFailure;
-    };
-
-export type ProviderEngineObserver = (event: ProviderEngineEvent) => void;
-
 const DEFAULT_MAX_ATTEMPTS = 3;
 const DEFAULT_TIMEOUT_MS = 30_000;
 const DEFAULT_RETRY_DELAY_MS = 250;
@@ -176,6 +121,8 @@ const DEFAULT_RETRY_DELAY_MS = 250;
 const OFFLINE_EVIDENCE_MAX_ATTEMPTS = 2;
 const DEFAULT_HEDGE_DELAY_MS = 0;
 const DEFAULT_MAX_CONCURRENT_CANDIDATES = 3;
+/** Quiet hedge delays before a provider may start beyond the usual limit. */
+const STALLED_AFTER_HEDGES = 3;
 
 export class ProviderEngine {
   private readonly modulesById = new Map<ProviderId, CoreProviderModule>();
@@ -192,6 +139,7 @@ export class ProviderEngine {
   private readonly consecutiveOfflineThreshold: number;
   private readonly hedgeDelayMs: number;
   private readonly maxConcurrentCandidates: number;
+  private readonly extraCandidatesWhenStalled: number;
 
   constructor(opts: ProviderEngineOptions) {
     this.modules = opts.modules;
@@ -200,6 +148,7 @@ export class ProviderEngine {
     this.retryDelayMs = opts.retryDelayMs ?? DEFAULT_RETRY_DELAY_MS;
     this.consecutiveOfflineThreshold =
       opts.consecutiveOfflineThreshold ?? DEFAULT_CONSECUTIVE_OFFLINE_THRESHOLD;
+    this.extraCandidatesWhenStalled = Math.max(0, opts.extraCandidatesWhenStalled ?? 0);
     this.hedgeDelayMs = Math.max(0, opts.hedgeDelayMs ?? DEFAULT_HEDGE_DELAY_MS);
     this.maxConcurrentCandidates = Math.max(
       1,
@@ -606,10 +555,12 @@ export class ProviderEngine {
       while (inFlight.size > 0) {
         if (signal?.aborted) break;
 
+        const full = inFlight.size >= this.maxConcurrentCandidates;
         const canHedge =
           offlineEvidence.verdict !== "offline" &&
           nextIndex < candidateIds.length &&
-          inFlight.size < this.maxConcurrentCandidates;
+          inFlight.size < this.maxConcurrentCandidates + this.extraCandidatesWhenStalled;
+        const hedgeDelayMs = full ? this.hedgeDelayMs * STALLED_AFTER_HEDGES : this.hedgeDelayMs;
 
         let hedgeTimer: ReturnType<typeof setTimeout> | null = null;
         const racers: Array<Promise<Settlement | "hedge">> = [...inFlight.values()].map(
@@ -618,7 +569,7 @@ export class ProviderEngine {
         if (canHedge) {
           racers.push(
             new Promise<"hedge">((resolve) => {
-              hedgeTimer = setTimeout(() => resolve("hedge"), this.hedgeDelayMs);
+              hedgeTimer = setTimeout(() => resolve("hedge"), hedgeDelayMs);
             }),
           );
         }
@@ -635,7 +586,7 @@ export class ProviderEngine {
               fromProviderId: slowest.providerId,
               toProviderId: hedgedProviderId,
               at: this.now(),
-              hedgeDelayMs: this.hedgeDelayMs,
+              hedgeDelayMs,
             });
           }
           continue;

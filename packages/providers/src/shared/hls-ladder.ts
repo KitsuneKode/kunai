@@ -1,4 +1,4 @@
-import type { ProviderFetchPort, VideoDynamicRange } from "@kunai/types";
+import type { ProviderFetchPort, ProviderRuntimeContext, VideoDynamicRange } from "@kunai/types";
 
 import { readBoundedTextBody } from "./bounded-text-body";
 import { isHlsMasterPlaylist, isHlsPlaylistUrl } from "./hls-manifest";
@@ -191,6 +191,28 @@ export async function expandHlsMasterInventory(
   }
 }
 
+/**
+ * The best quality and the languages a playlist offers. An unreadable one says
+ * nothing here; the shared stream check decides whether it plays.
+ */
+export async function describeHlsPlaylist(
+  context: ProviderRuntimeContext,
+  url: string,
+  options: { readonly timeoutMs: number; readonly headers?: Record<string, string> },
+): Promise<{
+  readonly qualityClass: number | undefined;
+  readonly audioLanguages: readonly string[];
+}> {
+  const { variants, audioLanguages } = await expandHlsMasterInventory({
+    fetch: context.fetch?.fetch.bind(context.fetch) ?? fetch,
+    resolvesLocally: context.fetch?.resolvesLocally,
+    masterUrl: url,
+    headers: options.headers,
+    signal: createTimeoutSignal(context.signal, options.timeoutMs),
+  });
+  return { qualityClass: variants[0]?.qualityRank || undefined, audioLanguages };
+}
+
 export type HlsAudioRendition = {
   /** Raw LANGUAGE attribute (`jpn`, `en-US`), as written in the manifest. */
   readonly language?: string;
@@ -287,6 +309,21 @@ export function detectHlsVariantDynamicRange(streamInfLine: string): VideoDynami
   if (videoRange === "SDR") return "sdr";
   const name = hlsAttribute(streamInfLine, "NAME");
   return detectDynamicRangeFromLabel(name);
+}
+
+/**
+ * The label people know a quality class by. Encodes are rarely exact (1916x1036
+ * is sold as 1080p), so each label covers everything nearer to it than to its
+ * neighbours.
+ */
+export function qualityLabelForClass(qualityClass: number | undefined): string | undefined {
+  if (!qualityClass || qualityClass <= 0) return undefined;
+  if (qualityClass >= 1800) return "2160p";
+  if (qualityClass >= 1260) return "1440p";
+  if (qualityClass >= 900) return "1080p";
+  if (qualityClass >= 600) return "720p";
+  if (qualityClass >= 420) return "480p";
+  return "360p";
 }
 
 /** Highest declared variant height (`RESOLUTION=WxH`) in an HLS master playlist. */

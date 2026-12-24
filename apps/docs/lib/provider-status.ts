@@ -1,15 +1,7 @@
+import { codeMetadata, type ProviderMetadata } from "./code-metadata";
 import generated from "./generated-provider-status.json";
 
 export type ProviderSweepStatus = "healthy" | "degraded" | "blocked" | "down" | "dead";
-
-/** What the status board shows. The raw sweep status stays on the row as detail. */
-export type ProviderDisplayStatus = "working" | "limited" | "down";
-
-export function displayStatus(status: ProviderSweepStatus): ProviderDisplayStatus {
-  if (status === "healthy") return "working";
-  if (status === "degraded" || status === "blocked") return "limited";
-  return "down";
-}
 
 export type ProviderStatusRow = {
   readonly id: string;
@@ -61,4 +53,103 @@ export async function loadProviderStatus(
   } catch {
     return bundled;
   }
+}
+
+/** lit: it played. low: it answered, but not well or not to us. out: no answer. */
+export type LanternLight = "lit" | "low" | "out";
+
+export type SourceLantern = {
+  readonly id: string;
+  readonly name: string;
+  readonly light: LanternLight;
+  readonly said: string;
+  readonly seconds: number | null;
+  readonly about: string;
+  /** What it had for the title we asked for, each a few words. */
+  readonly has: readonly string[];
+  readonly why: string | null;
+};
+
+const SAID = {
+  healthy: { light: "lit", said: "works", why: null },
+  degraded: {
+    light: "low",
+    said: "unsteady",
+    why: "It answered, but was slow or had nothing to play this time.",
+  },
+  blocked: {
+    light: "low",
+    said: "refused us",
+    why: "It turns away servers like the one that runs this check. It may still work from your home.",
+  },
+  down: { light: "out", said: "down", why: "The site says it is closed for repairs." },
+  dead: { light: "out", said: "no answer", why: "It did not answer." },
+} satisfies Record<
+  ProviderSweepStatus,
+  { readonly light: LanternLight; readonly said: string; readonly why: string | null }
+>;
+
+const languageName = new Intl.DisplayNames("en", { type: "language", fallback: "none" });
+
+function languages(codes: readonly string[]): string | null {
+  const names = new Set<string>();
+  for (const code of codes) {
+    try {
+      const name = languageName.of(code);
+      if (name) names.add(name);
+    } catch {
+      // Not a language code, so there is nothing to call it.
+    }
+  }
+  return names.size > 0 ? `Audio in ${new Intl.ListFormat("en").format([...names])}` : null;
+}
+
+function whatItHas(row: ProviderStatusRow): readonly string[] {
+  const tallest = Math.max(0, ...row.qualities.map((quality) => Number.parseInt(quality, 10) || 0));
+  return [
+    tallest > 0 ? `Up to ${tallest}p` : null,
+    languages(row.audioLanguages),
+    row.subtitleLanes > 0
+      ? `${row.subtitleLanes} subtitle ${row.subtitleLanes === 1 ? "track" : "tracks"}`
+      : null,
+  ].filter((fact) => fact !== null);
+}
+
+const BRIGHTNESS = { lit: 0, low: 1, out: 2 } satisfies Record<LanternLight, number>;
+
+function toLantern(source: ProviderMetadata, row: ProviderStatusRow): SourceLantern {
+  const { light, said, why } = SAID[row.effectiveStatus];
+  return {
+    id: source.id,
+    name: source.displayName,
+    light,
+    said,
+    seconds: light === "lit" && row.resolveMs ? row.resolveMs / 1_000 : null,
+    about: source.description,
+    has: light === "lit" ? whatItHas(row) : [],
+    why,
+  };
+}
+
+/** The daily check as two lines of lanterns, quickest first. Retired sources are left out. */
+export function sourceLanterns(
+  status: ProviderStatusFile,
+  sources: readonly ProviderMetadata[] = codeMetadata.providers,
+) {
+  const rows = new Map(status.providers.map((row) => [row.id, row]));
+  const hang = (wanted: (source: ProviderMetadata) => boolean) =>
+    sources
+      .filter(wanted)
+      .flatMap((source) => {
+        const row = rows.get(source.id);
+        return row ? [toLantern(source, row)] : [];
+      })
+      .toSorted(
+        (a, b) => BRIGHTNESS[a.light] - BRIGHTNESS[b.light] || (a.seconds ?? 0) - (b.seconds ?? 0),
+      );
+  const isAnime = (source: ProviderMetadata) => source.mediaKinds.includes("anime");
+  return [
+    { name: "Films, series and YouTube", lanterns: hang((source) => !isAnime(source)) },
+    { name: "Anime", lanterns: hang(isAnime) },
+  ].filter(({ lanterns }) => lanterns.length > 0);
 }

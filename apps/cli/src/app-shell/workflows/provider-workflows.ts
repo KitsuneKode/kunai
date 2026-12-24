@@ -9,13 +9,13 @@ import { persistSettingsDraft } from "../settings/persist";
 type ProvidersHubChoice = "session" | "defaults" | "toggle" | "definitions";
 type SourceUpdatesAction = "update" | "undo" | "back";
 
-export async function handleProviderPicker(container: Container): Promise<"handled"> {
+async function handleProviderPicker(container: Container): Promise<"handled"> {
   await openSessionProviderPicker(container);
   return "handled";
 }
 
 /** Single entry for /providers: session switch, sticky defaults, switches, or updates. */
-export async function handleProvidersHub(container: Container): Promise<"handled"> {
+async function handleProvidersHub(container: Container): Promise<"handled"> {
   const state = container.stateManager.getState();
   const currentName =
     container.providerRegistry.get(state.provider)?.metadata.name ?? state.provider;
@@ -67,6 +67,9 @@ export async function handleProvidersHub(container: Container): Promise<"handled
   if (choice === "definitions") return handleSourceUpdates(container);
   return "handled";
 }
+
+/** `/sources` shows the lanterns; `/providers` holds the order, switches and updates. */
+export const sourceActions = { provider: handleProviderPicker, providers: handleProvidersHub };
 
 /** See which sources are in use, check for fixes, or undo the last update. */
 async function handleSourceUpdates(container: Container): Promise<"handled"> {

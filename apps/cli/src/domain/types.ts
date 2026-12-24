@@ -79,7 +79,14 @@ export interface TitleInfo {
   /** Deterministic anime detection carried from the TMDB classifier — for the persisted content kind only (never routing). */
   readonly isAnime?: boolean;
   readonly episodeCount?: number;
-  readonly launchSource?: "search" | "history" | "continue" | "offline-library" | "notification";
+  /** `picked`: the user chose this very episode, so nothing asks where to start. */
+  readonly launchSource?:
+    | "search"
+    | "picked"
+    | "history"
+    | "continue"
+    | "offline-library"
+    | "notification";
   /** One-shot local/online answer already chosen for this launch, if any. */
   readonly playbackSourceOverride?: "local" | "online";
   /**
@@ -134,6 +141,8 @@ export interface StreamInfo {
   readonly playbackSubtitle?: PlaybackSubtitleObservation;
   /** Presentation authority only; local player access still requires a validated LocalPlaybackSource. */
   readonly playbackSourceKind?: "local";
+  /** The best quality to open from an adaptive playlist: a hand pick, else the setting. */
+  readonly qualityLimit?: string;
   readonly url: string;
   readonly deferredLocator?: string;
   readonly headers: Record<string, string>;

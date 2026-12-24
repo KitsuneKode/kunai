@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: 2026-12-23T17:42:43Z
+lastReviewed: "2026-12-24T18:00:00Z"
 ---
 
 # Kunai — Provider Guide
@@ -26,9 +26,10 @@ Qualification describes that fixture and runner, before player handoff. An
 explicit resolver refusal takes precedence over the front-door HEAD hint, and
 URLs and query strings are stripped before publishing notes or logging them.
 
-`.github/scripts/publish-provider-status.sh` puts that file on the `published`
-branch. It never commits to `main`, which accepts changes only through pull
-requests. The newer observation wins, and publishing the same one twice changes nothing. The
+`.github/scripts/publish-provider-status.sh` uploads that file to the
+`provider-status` prerelease. It never commits: `main` accepts changes only
+through pull requests, so the daily commit it used to make was refused. The
+newer observation wins, and publishing the same one twice changes nothing. The
 status page reads the published file hourly and falls back to the copy in the
 repository. If the scheduled sweep itself breaks, the workflow opens one issue.
 
@@ -261,15 +262,9 @@ below is for the smaller case of moving a host or switching a source off.
   sources stay.
 - **Publishing.** `.github/workflows/source-pack.yml` builds the pack, tries
   every source, and waits for approval of `release-production`. It then signs,
-  runs the pack in the newest released app, and pushes it to the `published`
-  branch. CI runs a pack in a compiled binary on every change, since only a
-  compiled binary can prove that it works.
-- **Where it is read from.** `.github/scripts/publish-files.sh` writes source
-  packs, the hotfix manifest and the daily status to the `published` branch.
-  Apps read it from `raw.githubusercontent.com`, then from jsDelivr when that
-  host fails or is silent for five seconds (`manifest-fetch.ts`). These files
-  were release assets until 2026-12-23. The repository locks its releases, so
-  no file could be added to one, and nothing had ever been published.
+  runs the pack in the newest released app, and uploads to the
+  `provider-manifest` release. CI runs a pack in a compiled binary on every
+  change, since only a compiled binary can prove that it works.
 
 ### Signed provider hotfix manifest
 
@@ -284,7 +279,8 @@ always the fallback.
 
 - **Trust.** Envelopes are Ed25519-signed. The project's own channel is pinned
   in `apps/cli/src/services/providers/provider-manifest-pin.json`: a fixed URL
-  on the repository's `published` branch plus the public keys allowed to sign it (read by `provider-manifest-pin.ts`). The channel is inert while no
+  on the repository's `provider-manifest` prerelease plus the public keys allowed
+  to sign it (read by `provider-manifest-pin.ts`). The channel is inert while no
   key is pinned; `scripts/setup-signing-keys.ts` pins one. An operator's own
   channel replaces the pin entirely: `KUNAI_PROVIDER_MANIFEST_PUBKEYS` takes
   precedence, and with operator keys the pinned URL is never used, so a fork's
@@ -342,8 +338,7 @@ always the fallback.
   (clamped to the `setTimeout` ceiling and re-armed) that restores it.
 - **Authoring.** `scripts/generate-hotfix-manifest.ts` builds an unsigned
   manifest (optionally from a provider status report);
-  `scripts/sign-provider-manifest.ts sign` signs it, and
-  `.github/scripts/publish-files.sh` publishes it as `provider-manifest.json`.
+  `scripts/sign-provider-manifest.ts sign` signs it.
 
 `kunai capabilities --json` (`apps/cli/src/services/agent/run-capabilities.ts`)
 publishes the machine-readable contract scripts and agents can rely on —
@@ -437,12 +432,14 @@ Provider priority is user-configurable:
 - `provider` / `animeProvider` remain the default provider for a new session mode.
 - `providerPriority` controls movie/series fallback and picker order.
   New profiles start with `movy`. The fallback order in
-  `packages/config/src/defaults.ts` is `["vidrock", "cineruv", "vidlink", "rivestream", "modiplay"]`.
+  `packages/config/src/defaults.ts` is `["vidrock", "punkflix", "kaizoku-films", "cineruv", "vidlink", "rivestream", "modiplay"]`.
   Revision 15 retired Videasy and removed saved `videasy` and `vidking` entries.
   Revision 18 retired MoanaTV: it answers other apps with a fifteen second
   notice asking people to watch on its own site, for every title.
   Revision 19 leads with Movy and retired FileSuN (its operator asks apps to
   stay away), VidBolt, AnimeOnsen and AnimeParadise (none plays any more).
+  Revision 20 adds PunkFlix, Kaizoku Films and Kaizoku.
+  Revision 21 adds PirateXPlay.
   The picker preserves configured order regardless of provider health. For
   what each row says about its provider, see
   [title-provider-health-and-cache-reset.md](./title-provider-health-and-cache-reset.md).
@@ -838,6 +835,9 @@ only the contracts every provider must honour.
 | Movy                | [movy.md](./provider-dossiers/movy.md)                                                                                        |
 | Rivestream          | [rivestream.md](./provider-dossiers/rivestream.md)                                                                            |
 | VidRock             | [vidrock.md](./provider-dossiers/vidrock.md)                                                                                  |
+| PunkFlix            | [punkflix.md](./provider-dossiers/punkflix.md)                                                                                |
+| Kaizoku             | [kaizoku.md](./provider-dossiers/kaizoku.md)                                                                                  |
+| PirateXPlay         | [piratexplay.md](./provider-dossiers/piratexplay.md)                                                                          |
 | Videasy (retired)   | [videasy.md](./provider-dossiers/videasy.md) — historical shutdown record                                                     |
 | HiAnime             | [hianime.md](./provider-dossiers/hianime.md)                                                                                  |
 | KickAssAnime        | [kickassanime.md](./provider-dossiers/kickassanime.md)                                                                        |
@@ -860,14 +860,14 @@ check the [mpv fixtures](../apps/cli/test/live/mpv-playback-fixtures.ts) and req
 decode of the requested frame count. Record a skipped player check as unverified.
 
 `anilight` is the **default** anime provider (`animeProvider: "anilight"`,
-`animeProviderPriority: ["anizone", "anidap", "kickassanime", "hianime", "animegg", "allanime", "miruro"]`,
-provider-defaults revision 19). Revision 16 moved the lane default off HiAnime:
+`animeProviderPriority: ["anizone", "kaizoku", "anidap", "kickassanime", "piratexplay", "hianime", "animegg", "allanime", "miruro"]`,
+provider-defaults revision 21). Revision 16 moved the lane default off HiAnime:
 HiAnime is the richer residential provider but Cloudflare-blocks datacenter egress
 structurally — the 2026-12-17 release signoff failed its anime lane from GitHub
 runners twice while every lane passed residentially — and users behind filtered
 networks share that vantage shape, while AniLight resolved and probed from every
-vantage with full sub+dub coverage. Revision 19 orders the fallbacks by
-twelve titles each on 2026-12-23 (how many played, then how soon); captcha-gated AllAnime and unreachable Miruro sit
+vantage with full sub+dub coverage. Revisions 19 and 20 order the fallbacks by
+twelve titles each on 2026-12-23 and 24 (how many played, then how soon); captcha-gated AllAnime and unreachable Miruro sit
 at the tail. The lead
 originally moved off AniDB when anidb.app stopped
 serving the old origin (HTTP 302 to an unrelated site, 2026-10-24), matching
@@ -967,23 +967,27 @@ builds was released.
 A future lane-default change must bump the revision **and** add the previous
 default to the table — a bump alone stamps configs without changing them.
 
-| ID             | Content Types | Runtime     | Module Location                                 |
-| -------------- | ------------- | ----------- | ----------------------------------------------- |
-| `vidlink`      | movie, series | direct-http | `packages/providers/src/vidlink/direct.ts`      |
-| `rivestream`   | movie, series | direct-http | `packages/providers/src/rivestream/direct.ts`   |
-| `movy`         | movie, series | direct-http | `packages/providers/src/movy/direct.ts`         |
-| `vidrock`      | movie, series | direct-http | `packages/providers/src/vidrock/direct.ts`      |
-| `cineruv`      | movie, series | direct-http | `packages/providers/src/cineruv/direct.ts`      |
-| `modiplay`     | movie, series | direct-http | `packages/providers/src/modiplay/direct.ts`     |
-| `anizone`      | anime         | direct-http | `packages/providers/src/anizone/direct.ts`      |
-| `animegg`      | anime         | direct-http | `packages/providers/src/animegg/direct.ts`      |
-| `kickassanime` | anime         | direct-http | `packages/providers/src/kickassanime/direct.ts` |
-| `allanime`     | anime         | direct-http | `packages/providers/src/allmanga/direct.ts`     |
-| `hianime`      | anime         | direct-http | `packages/providers/src/hianime/direct.ts`      |
-| `miruro`       | anime         | direct-http | `packages/providers/src/miruro/direct.ts`       |
-| `anilight`     | anime         | direct-http | `packages/providers/src/anilight/direct.ts`     |
-| `anidap`       | anime         | direct-http | `packages/providers/src/anidap/direct.ts`       |
-| `youtube`      | video         | direct-http | `packages/providers/src/youtube/direct.ts`      |
+| ID              | Content Types | Runtime     | Module Location                                  |
+| --------------- | ------------- | ----------- | ------------------------------------------------ |
+| `vidlink`       | movie, series | direct-http | `packages/providers/src/vidlink/direct.ts`       |
+| `rivestream`    | movie, series | direct-http | `packages/providers/src/rivestream/direct.ts`    |
+| `movy`          | movie, series | direct-http | `packages/providers/src/movy/direct.ts`          |
+| `vidrock`       | movie, series | direct-http | `packages/providers/src/vidrock/direct.ts`       |
+| `cineruv`       | movie, series | direct-http | `packages/providers/src/cineruv/direct.ts`       |
+| `modiplay`      | movie, series | direct-http | `packages/providers/src/modiplay/direct.ts`      |
+| `punkflix`      | movie, series | direct-http | `packages/providers/src/punkflix/direct.ts`      |
+| `kaizoku-films` | movie, series | direct-http | `packages/providers/src/kaizoku-films/direct.ts` |
+| `kaizoku`       | anime         | direct-http | `packages/providers/src/kaizoku/direct.ts`       |
+| `piratexplay`   | anime         | direct-http | `packages/providers/src/piratexplay/direct.ts`   |
+| `anizone`       | anime         | direct-http | `packages/providers/src/anizone/direct.ts`       |
+| `animegg`       | anime         | direct-http | `packages/providers/src/animegg/direct.ts`       |
+| `kickassanime`  | anime         | direct-http | `packages/providers/src/kickassanime/direct.ts`  |
+| `allanime`      | anime         | direct-http | `packages/providers/src/allmanga/direct.ts`      |
+| `hianime`       | anime         | direct-http | `packages/providers/src/hianime/direct.ts`       |
+| `miruro`        | anime         | direct-http | `packages/providers/src/miruro/direct.ts`        |
+| `anilight`      | anime         | direct-http | `packages/providers/src/anilight/direct.ts`      |
+| `anidap`        | anime         | direct-http | `packages/providers/src/anidap/direct.ts`        |
+| `youtube`       | video         | direct-http | `packages/providers/src/youtube/direct.ts`       |
 
 ### Anime catalog identity
 

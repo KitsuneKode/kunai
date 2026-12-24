@@ -10,9 +10,11 @@ import {
   fetchGuardedStreamTarget,
   isHlsMasterPlaylist,
   isHlsPlaylistUrl,
+  limitHlsMasterQuality,
   quickStartHlsMaster,
   resolveHlsPlaylistUrl,
   shouldMaterializeHlsManifest,
+  type PlaylistPreference,
 } from "@kunai/providers";
 
 export type MaterializedHlsManifest = {
@@ -58,7 +60,7 @@ export async function materializeHlsManifestForPlayback(
   stream: StreamInfo,
   onSkipped?: (reason: HlsMaterializeSkipReason, detail?: string, httpStatus?: number) => void,
   callerSignal?: AbortSignal,
-  audioPreference?: string,
+  preference?: PlaylistPreference,
 ): Promise<MaterializedHlsManifest | null> {
   const manifestUrl = stream.url;
   if (!manifestUrl?.startsWith("http") || !isHlsStream(stream)) {
@@ -114,7 +116,9 @@ export async function materializeHlsManifestForPlayback(
       onSkipped?.("fetch-failed", `manifest body exceeds ${MAX_MANIFEST_BYTES} bytes`);
       return null;
     }
-    manifestText = body;
+    // Kept through every fallback below: a dead or live best quality must not
+    // bring back one that is above what was asked for.
+    manifestText = limitHlsMasterQuality(body, preference?.quality);
   } catch (error: unknown) {
     // Connection reset / TLS rejection / timeout mid-body: the CDN likely
     // blocks Bun's fetch fingerprint the same way those CDNs block mpv. mpv
@@ -130,7 +134,7 @@ export async function materializeHlsManifestForPlayback(
     manifestText,
     manifestBaseUrl,
     headers,
-    audioPreference,
+    preference,
     callerSignal,
   );
   if (
@@ -187,10 +191,10 @@ async function checkedQuickStart(
   manifestText: string,
   manifestBaseUrl: string,
   headers: Record<string, string>,
-  audioPreference: string | undefined,
+  preference: PlaylistPreference | undefined,
   callerSignal: AbortSignal | undefined,
 ): Promise<string | null> {
-  const master = quickStartHlsMaster(manifestText, audioPreference);
+  const master = quickStartHlsMaster(manifestText, preference);
   if (!master) return null;
   const deadline = createDeadlineSignal(callerSignal, QUICK_START_CHECK_TIMEOUT_MS);
   try {

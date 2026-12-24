@@ -1,5 +1,5 @@
 # browse-home · medium (100×45)
-    ❯  Type a title                                                               Series & films
+    ❯  Type a title                                           Series & films    Anime    YouTube
 
     Frieren: Beyond Journey's End
     Episode 9
@@ -9,4 +9,4 @@
     Continue    New    Saved
     ▌ Frieren: Beyond Journey's End                                    Episode 9, 9 min left
 
-    Enter resume   Space details   ↑↓←→ move   / commands   Tab Anime
+    Enter resume   Space details   ↑↓←→ move   / commands   Tab Anime   Ctrl+N up next

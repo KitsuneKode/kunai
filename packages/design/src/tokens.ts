@@ -7,10 +7,14 @@
 // orchid — so every signal is its own color. The cool info-blue is the
 // deliberate temperature counterweight to the warm dusk.
 //
-// THE ONE RULE: color encodes state, focus, or content-kind — never identity
-// for its own sake. Titles win by weight, not hue. Provider, audio language,
-// and episode codes stay muted text. Media-type hue (anime/series/movie) is
-// allowed where type is the data: the Stats surface and the Calendar surface.
+// THE ONE RULE: one colour, one meaning.
+//   rose    what Enter does, the text cursor, letters that matched, Kanna
+//   kind    orchid anime, teal series, gold film, leaf video: the kind word, and
+//           what belongs to that title (its row marker, progress, tab, timeline)
+//   mint    done: watched, downloaded, playing as it should
+//   blue    new: out now, a new episode
+//   amber   needs a look; red is for what failed
+// Titles win by weight, not hue. Sources, languages and episode codes stay muted.
 //
 // Brand authority: .reference/design/brand/kunai-brand-system.md (Ember Dusk token table).
 
@@ -86,10 +90,11 @@ const dim = "#a494a7"; // Lc 47
 // Decorative only (1.6:1 on bg): rules and disabled glyphs, never text a user has to read.
 const faint = "#3a3340";
 
-// Media-type hues — Stats + Calendar surfaces (see THE ONE RULE above).
+// Media-type hues: the kind word, and everything on the page that belongs to the title.
 const typeAnime = "#d885f1"; // orchid
 const typeSeries = "#4ad0cf"; // teal
 const typeMovie = "#ebc95c"; // gold
+const typeVideo = "#b4dc6a"; // young leaf, between gold and the mint of "done"
 const typeMixed = "#a48fb8"; // soft plum — the optical blend, for mixed days
 
 // Watch-activity heat ramp — rose, 5-step (brand-aligned; mint stays reserved
@@ -141,10 +146,11 @@ export const tokens = {
   dim,
   faint,
 
-  // ---- media-type hues (Stats only) ----
+  // ---- media-type hues ----
   typeAnime,
   typeSeries,
   typeMovie,
+  typeVideo,
   typeMixed,
 
   heatRamp,

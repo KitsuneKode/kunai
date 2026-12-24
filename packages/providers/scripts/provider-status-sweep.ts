@@ -27,6 +27,7 @@ import {
   type StreamCandidate,
 } from "@kunai/types";
 
+import { checkTitleFor } from "../src/check-titles";
 import { PROVIDER_ROSTER, type ProviderLane } from "../src/roster";
 import { configureYoutubeProvider, createYoutubeMetadataService } from "../src/youtube/index";
 import { FRONT_DOORS } from "./front-doors";
@@ -85,42 +86,6 @@ const resolveContext = (signal: AbortSignal): ProviderRuntimeContext => ({
   },
 });
 
-const MOVIE_INPUT: ProviderResolveInput = {
-  allowedRuntimes: ["direct-http"],
-  intent: "play",
-  mediaKind: "movie",
-  title: { id: "tmdb:550", kind: "movie", title: "Fight Club", tmdbId: "550" },
-  episode: { season: 1, episode: 1 },
-};
-
-const ONE_PIECE_ANILIST: ProviderResolveInput = {
-  allowedRuntimes: ["direct-http"],
-  intent: "play",
-  mediaKind: "anime",
-  title: { id: "anilist:21", kind: "anime", title: "One Piece", anilistId: "21" },
-  episode: { season: 1, episode: 1 },
-};
-
-const ALLMANGA_ONE_PIECE: ProviderResolveInput = {
-  allowedRuntimes: ["direct-http"],
-  intent: "play",
-  mediaKind: "anime",
-  title: { id: "allanime:ReooPAxPMsHM4KPMY", kind: "anime", title: "One Piece" },
-  episode: { season: 1, episode: 1 },
-};
-
-const YOUTUBE_INPUT: ProviderResolveInput = {
-  allowedRuntimes: ["direct-http"],
-  intent: "play",
-  mediaKind: "video",
-  title: {
-    id: "youtube:dQw4w9WgXcQ",
-    kind: "video",
-    title: "Rick Astley - Never Gonna Give You Up",
-  },
-  episode: { season: 1, episode: 1 },
-};
-
 interface ProbeSpec {
   readonly id: string;
   readonly lane: ProviderLane;
@@ -129,17 +94,6 @@ interface ProbeSpec {
   readonly input: ProviderResolveInput;
 }
 
-const LANE_FIXTURE = {
-  series: MOVIE_INPUT,
-  anime: ONE_PIECE_ANILIST,
-  youtube: YOUTUBE_INPUT,
-} satisfies Record<ProviderLane, ProviderResolveInput>;
-
-/** Sources whose catalogue does not answer the lane's usual title. */
-const OWN_FIXTURE: Readonly<Record<string, ProviderResolveInput>> = {
-  allanime: ALLMANGA_ONE_PIECE,
-};
-
 // Exported for the roster tests. Guarded below so importing this never runs the sweep.
 export const PROBES: readonly ProbeSpec[] = await Promise.all(
   PROVIDER_ROSTER.map(async ({ id, lane, load }) => ({
@@ -147,7 +101,7 @@ export const PROBES: readonly ProbeSpec[] = await Promise.all(
     lane,
     frontDoor: FRONT_DOORS[id],
     module: await load(),
-    input: OWN_FIXTURE[id] ?? LANE_FIXTURE[lane],
+    input: checkTitleFor(id, lane),
   })),
 );
 

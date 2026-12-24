@@ -192,6 +192,8 @@ export function useShellInput({
       return;
     }
 
+    // Footer letters are plain: Ctrl+G must not also press g.
+    if (key.ctrl || key.meta) return;
     const matchKey = input.toLowerCase();
     const footerAction = footerActions.find(
       (action) => action.key === matchKey && !action.disabled,

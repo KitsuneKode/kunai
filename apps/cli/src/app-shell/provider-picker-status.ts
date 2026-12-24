@@ -39,9 +39,15 @@ export type ProviderPickerStatus = {
   readonly reason?: string;
   /** The whole story in one line, for the footer of the highlighted row. */
   readonly explanation: string;
+  /** How long it usually takes, for one that works. */
+  readonly resolveMs?: number;
 };
 
 type Clause = string | null | undefined;
+
+export function formatResolveSeconds(ms: number): string {
+  return ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`;
+}
 
 function plural(count: number, singular: string): string {
   return `${count} ${singular}${count === 1 ? "" : "s"}`;
@@ -145,16 +151,17 @@ export function resolveProviderPickerStatus(
     if (!health.streakAgedOut) {
       const ms = health.stored?.medianResolveMs;
       const speed =
-        ms && Number.isFinite(ms) && ms > 0
-          ? `usually ready in ${ms < 1000 ? ms + " ms" : (ms / 1000).toFixed(1) + " s"}`
-          : null;
-      return state(
-        "success",
-        `worked ${age}`,
-        "works",
-        [`last worked ${age}`, speed, quarantined],
-        join([quarantined, speed]) || null,
-      );
+        ms && Number.isFinite(ms) && ms > 0 ? `usually ready in ${formatResolveSeconds(ms)}` : null;
+      return {
+        ...state(
+          "success",
+          `worked ${age}`,
+          "works",
+          [`last worked ${age}`, speed, quarantined],
+          join([quarantined, speed]) || null,
+        ),
+        resolveMs: speed ? ms : undefined,
+      };
     }
     // An aged-out streak falls through to the aged evidence copy below: the
     // last recorded outcome was a failure, so "last worked" would

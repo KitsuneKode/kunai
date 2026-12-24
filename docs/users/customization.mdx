@@ -10,7 +10,7 @@ Kunai stores preferences locally. Most settings are editable from `/settings` or
 
 | Section | What lives there |
 | --- | --- |
-| **General** | Startup mode, footer hints, theme, Mascot & tips, sounds, tips (with **Reset tips**), language/subtitle profiles, and Discover |
+| **General** | Startup mode, footer hints, theme, Mascot & tips, sounds, tab and taskbar, tips (with **Reset tips**), language/subtitle profiles, and Discover |
 | **Sources** | Default providers, fallback priority, provider switches, user-owned provider relay, and YouTube metadata/cookies/SponsorBlock |
 | **Playback & Offline** | Recovery mode, startup priority, confirm-before-play, autoplay/skip controls, offline downloads, cleanup, and download path |
 | **Accounts & Sync** | AniList & TMDB tracker sync and pause controls, plus local Discord Rich Presence |
@@ -147,6 +147,7 @@ See [Media selection](/docs/users/media-selection) for how profiles flow into re
 | `discoverMode` | What `/discover` mixes: `auto` (default), `unified`, `anime-only` (anime series and films), or `series-only` |
 | `discoverItemLimit` | Rows the Discover tray shows (default `24`) |
 | `sounds` | The intro, Kanna's purr and one note for a finished download (default `true`). Silent over SSH, in plain mode and while a video plays |
+| `terminalStatus` | Names the tab after what is playing (default `true`). Playback and downloads also show their progress in the tab or taskbar in Windows Terminal, WezTerm, Konsole 26.04 and Ptyxis 48; Kitty, Ghostty and iTerm2 show it for downloads |
 | `powerSaverMode` | Suppress background network and speculative work |
 | `recommendationRailEnabled` | Show the recommendation rail after playback (default `true`) |
 

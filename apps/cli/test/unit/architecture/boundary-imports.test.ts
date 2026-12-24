@@ -132,6 +132,8 @@ const ALLOWED_APP_SHELL_IMPORTS_BY_FILE = new Map<string, readonly string[]>([
       // lives in app-shell beside the other bridge modules.
       "@/app-shell/palette-title-launch",
       "@/app-shell/root-queue-bridge",
+      // An Up Next row picked on home starts the way it does from the list.
+      "@/app-shell/lists/launch-from-list",
       "@/app-shell/ink-shell",
       "@/app-shell/pickers",
       // The remount gate parks browse while a detached overlay workflow's

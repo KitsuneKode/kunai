@@ -32,6 +32,7 @@ export async function GET() {
     "",
     "## Pages",
     "",
+    `- [All guides in one file](${docsSiteUrl}/llms-full.txt): Every page below, as plain text`,
     `- [Kunai](${docsSiteUrl}/): What it does, a recording of it, and the install command`,
     `- [Help](${docsSiteUrl}/help): What to press when something goes wrong, by symptom`,
     ...pages.map(

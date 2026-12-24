@@ -6,8 +6,7 @@ export const anizoneManifest = defineProviderManifest({
   id: ANIZONE_PROVIDER_ID,
   displayName: "AniZone",
   aliases: ["anizone.to"],
-  description:
-    "Independent anime origin — AES-128 HLS with multi-audio renditions and multi-language soft subtitles",
+  description: "Anime with subtitles in several languages",
   domain: "anizone.to",
   recommended: true,
   mediaKinds: ["anime"],

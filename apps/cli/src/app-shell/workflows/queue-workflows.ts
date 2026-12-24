@@ -5,6 +5,8 @@ import type { EpisodeInfo as PlaybackEpisodeInfo, TitleInfo } from "@/domain/typ
 import { fetchEpisodes } from "@/tmdb";
 import type { MediaKind } from "@kunai/types";
 
+import { plural } from "../lists/list-words";
+
 export function resolveCurrentMediaKind(state: SessionState): MediaKind {
   const title = state.currentTitle;
   if (state.mode === "anime" || title?.isAnime === true) return "anime";
@@ -40,7 +42,7 @@ export async function handlePlaylistAdd(container: Container): Promise<"handled"
       { placement: "end", source: "manual" },
     );
   if (container.sessionUndo) {
-    container.sessionUndo.withQueueChange("added to queue", "queue add", enqueue);
+    container.sessionUndo.withQueueChange(`Added ${title.name} to Up Next`, "add", enqueue);
   } else {
     enqueue();
   }
@@ -99,8 +101,8 @@ export async function handleQueueSeason(container: Container): Promise<"handled"
   };
   if (container.sessionUndo) {
     container.sessionUndo.withQueueChange(
-      `queued ${plan.episodes.length} episode(s)`,
-      "season queue",
+      `Added ${plural(plan.episodes.length, "episode")} to Up Next`,
+      "add",
       enqueueSeason,
     );
   } else {

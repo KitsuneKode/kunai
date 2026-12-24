@@ -6,9 +6,9 @@ export const vidrockManifest = defineProviderManifest({
   id: VIDROCK_PROVIDER_ID,
   displayName: "VidRock",
   aliases: ["Granite"],
-  description: "Backup source for movies and series with direct video files",
+  description: "Films and series as plain video files",
   domain: "vidrock.net",
-  recommended: false,
+  recommended: true,
   mediaKinds: ["movie", "series"],
   capabilities: ["source-resolve", "multi-source", "quality-ranked"],
   runtimePorts: [

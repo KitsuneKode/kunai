@@ -2,7 +2,7 @@
 title: Kunai CLI Keybindings
 description: Screen-by-screen keybinding map for the Kunai terminal shell.
 status: current
-lastReviewed: "2026-12-23T07:38:27Z"
+lastReviewed: "2026-12-24T18:00:00Z"
 ---
 
 # Kunai CLI Keybindings
@@ -27,6 +27,9 @@ visibly different.
   the surface explicitly has no focused input.
 - Active playback keeps destructive actions explicit. Opening a picker never
   changes source, quality, provider, or episode until a row is confirmed.
+
+- `Ctrl+G`, or a click on Home in the corner, goes home from any page. It stops
+  a playing video and keeps your place in it.
 
 ## Text Editing
 
@@ -62,7 +65,7 @@ Saving, queueing, following, downloading and favouriting the title in focus are
 | `Ctrl+Z`            | Undo the last list, queue or follow change              |
 | `Esc`               | Back one view; clear while typing                       |
 
-Use `/provider` from browse or playback command surfaces to change provider. From browse it opens the provider actions menu (switch for this session, defaults and priority, on/off switches, definitions) and the picker is its first row; a session switch does not rewrite the saved default. While playing, the same command opens the sources panel at its Source tab instead. Provider switching should stay explicit; opening the provider picker does not change provider until a row is confirmed. Its footer is the whole key reference — `[↑↓] select`, `[enter] switch`, `[esc] close` (`show all` while a filter is typed), `[/] commands` — and a chip a narrow terminal drops is named in the footer's text line instead.
+Use `/sources` (or `/provider`) to see which sources play and to change source. From browse it opens the Sources page: arrows move between lanterns, `Space` tries the one in focus, `Tab` tries them all, `Enter` uses it until Kunai quits, and typing narrows the list. A switch does not rewrite the saved default; `/providers` holds the order, the on/off switches and source updates. While playing, the same command opens the sources panel at its Source tab instead. Opening the page never changes the source by itself. The way out (`Esc`) stays in the footer at every width.
 
 ## Mouse in browse results
 
@@ -146,6 +149,13 @@ These keys are available while `mpv` is active and the shell is supervising it.
 | `Ctrl+R`    | Refresh / recover the current stream                                                                                                               |
 | `s`         | Reload subtitles                                                                                                                                   |
 | `b`         | Manually skip the currently offered timing segment                                                                                                 |
+| `Space`     | Pause, or carry on                                                                                                                                 |
+| `←` / `→`   | Back or forward 10 seconds; with `Shift`, one minute                                                                                               |
+| `↑` / `↓`   | Louder or quieter                                                                                                                                  |
+| `]` `[` `=` | Faster, slower, normal speed                                                                                                                       |
+| `0` to `9`  | Jump to that tenth of the video                                                                                                                    |
+| `w`         | Open Up Next                                                                                                                                       |
+| `z`         | Sleep timer; the sound fades, then the video stops                                                                                                 |
 | `m`         | Open title control menu                                                                                                                            |
 | `/memory`   | Toggle the temporary memory/health panel                                                                                                           |
 | `x`         | Toggle stop-after-current when available                                                                                                           |

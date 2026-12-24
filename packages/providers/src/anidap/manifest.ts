@@ -6,7 +6,7 @@ export const anidapManifest = defineProviderManifest({
   id: ANIDAP_PROVIDER_ID,
   displayName: "Anidap",
   aliases: ["anidap.lol"],
-  description: "Anime episodes in sub and dub through Anidap's catalog and server slots",
+  description: "Anime with subtitles or dubbed, from several servers",
   domain: "anidap.lol",
   recommended: false,
   mediaKinds: ["anime"],

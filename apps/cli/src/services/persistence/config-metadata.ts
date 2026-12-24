@@ -71,6 +71,15 @@ export const CONFIG_METADATA = [
     options: ["on", "off"],
   },
   {
+    key: "terminalStatus",
+    label: "Tab and taskbar",
+    section: "general",
+    effect: "immediate",
+    privacy: "local",
+    editable: true,
+    options: ["on", "off"],
+  },
+  {
     key: "theme",
     label: "Theme",
     section: "general",

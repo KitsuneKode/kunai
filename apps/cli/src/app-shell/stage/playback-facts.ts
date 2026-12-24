@@ -167,6 +167,7 @@ export function plainQuality(label: string | undefined): string | undefined {
   const [size, ...rest] = label?.split(/ · |, /u) ?? [];
   // A source that does not say hands over the file type, which answers nothing.
   if (size && FILE_TYPE.test(size)) return undefined;
+  if (size?.toLowerCase() === "auto") return "Automatic";
   const fast = rest.some((part) => /^(?:4[89]|5\d|6\d|1\d\d)\s?fps$/iu.test(part));
   return size && fast && size.endsWith("p") ? `${size}60` : size;
 }

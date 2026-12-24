@@ -1,4 +1,5 @@
 import type { StreamInfo } from "@/domain/types";
+import type { PlaylistPreference } from "@kunai/providers";
 
 import {
   materializeDeferredMediaForPlayback,
@@ -19,19 +20,17 @@ export async function materializePlaybackMediaForPlayback(
   stream: StreamInfo,
   onHlsSkipped?: (reason: HlsMaterializeSkipReason, detail?: string, httpStatus?: number) => void,
   callerSignal?: AbortSignal,
-  audioPreference?: string,
+  preference?: PlaylistPreference,
 ): Promise<MaterializedPlaybackMedia> {
   const deferred = await materializeDeferredMediaForPlayback(stream);
   if (stream.deferredLocator) {
     return { ...deferred, kind: "dash-mpd" };
   }
 
-  const hls = await materializeHlsManifestForPlayback(
-    deferred.stream,
-    onHlsSkipped,
-    callerSignal,
-    audioPreference,
-  );
+  const hls = await materializeHlsManifestForPlayback(deferred.stream, onHlsSkipped, callerSignal, {
+    ...preference,
+    quality: stream.qualityLimit ?? preference?.quality,
+  });
   if (hls) {
     return { ...hls, kind: "hls-manifest" };
   }
