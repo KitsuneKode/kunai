@@ -1,14 +1,9 @@
 import type { PlaybackGeneration } from "@/domain/playback/playback-generation";
 import { VLC_CAPABILITIES } from "@/domain/playback/player-capabilities";
-import { emitPlayerKeyRequest } from "@/domain/playback/player-key-requests";
 import type { PlaybackResult, StreamInfo } from "@/domain/types";
 import { formatTimestamp } from "@/services/continuation/history-progress";
 import type { LocalPlaybackSource } from "@/services/offline/local-playback-source";
-import { materializeDeferredMediaDocument } from "@/services/playback/deferred-media-materializer";
-import {
-  checkStremioPlaybackPreflight,
-  isStremioPlayback,
-} from "@/services/playback/stream-health-check";
+import { isStremioPlayback } from "@/services/playback/stream-health-check";
 import { isJsonString, type JsonValue } from "@kunai/types";
 
 import { unrecoverableStallEvent } from "../mpv-in-process-reconnect";
@@ -36,7 +31,6 @@ import type {
   PlayerService,
 } from "../PlayerService";
 import { promptlessResumeStartAt } from "../promptless-resume-start";
-import { getSharedStreamGateway, type GatewaySession } from "../stream-gateway";
 import { resolvePlayerSubtitle, SubtitleFiles } from "../subtitle-files";
 import { createVlcSkipTracker, vlcSeekTarget } from "./vlc-auto-skip";
 import {
@@ -45,7 +39,7 @@ import {
   writeVlcSessionConfig,
   type VlcItem,
 } from "./vlc-launch";
-import { vlcMenuItems } from "./vlc-menu";
+import { chooseVlcMenuItem, vlcMenuItems } from "./vlc-menu";
 import { buildVlcSayQuery, vlcKeyIn, writeVlcPages, type VlcMessagePlace } from "./vlc-page";
 import { createVlcPrompts } from "./vlc-prompts";
 import { createVlcRemote } from "./vlc-remote";
@@ -64,6 +58,7 @@ import {
   vlcTrackList,
   type VlcStatus,
 } from "./vlc-status";
+import { prepareVlcTarget } from "./vlc-target";
 
 const POLL_INTERVAL_MS = 500;
 /** VLC lists a subtitle file shortly after it is told to load it. */
@@ -290,7 +285,7 @@ export class VlcPlayerService implements PlayerService {
         this.session = null;
         await this.endSession(previous);
       }
-      const target = await this.prepareTarget(stream, options, cleanups);
+      const target = await prepareVlcTarget(stream, options, cleanups);
       const item: VlcItem = {
         url: target.url,
         title: options.displayTitle,
@@ -423,54 +418,6 @@ export class VlcPlayerService implements PlayerService {
     await session.dispose();
   }
 
-  /** The URL and subtitle VLC opens: direct, or through the loopback gateway. */
-  private async prepareTarget(
-    stream: StreamInfo,
-    options: PlayerOptions,
-    cleanups: Array<() => Promise<void> | void>,
-  ): Promise<{
-    readonly url: string;
-    readonly subtitle?: string;
-    /** Where the stream really is, to ask it again when VLC stops partway. None for a file. */
-    readonly address?: StreamAddress;
-  }> {
-    const subtitle = stream.subtitle?.trim() || undefined;
-    if (options.localPlaybackSource) {
-      return subtitle ? { url: stream.url, subtitle } : { url: stream.url };
-    }
-    // Addon streams get mpv's strict direct-media check before VLC sees them.
-    if (isStremioPlayback(stream)) {
-      const preflight = await checkStremioPlaybackPreflight(stream, options.abortSignal);
-      if (preflight.status !== "reachable") {
-        throw new VlcLaunchError("unsupported-stream", "Addon stream failed playback preflight.");
-      }
-    }
-    let document: Parameters<GatewaySessionFactory>[0]["document"];
-    if (stream.deferredLocator?.trim()) {
-      const materialized = await materializeDeferredMediaDocument(stream);
-      cleanups.push(async () => await materialized.cleanup());
-      document = {
-        text: materialized.text,
-        contentType: materialized.contentType,
-        remoteUrls: materialized.remoteUrls,
-      };
-    }
-    const needsHeaders = Object.values(stream.headers).some((value) => value.trim().length > 0);
-    // A generated document is ours; the media it names is what can go away.
-    const addressUrl = document ? document.remoteUrls[0] : stream.url;
-    const address = addressUrl ? { url: addressUrl, headers: stream.headers } : undefined;
-    if (!document && !needsHeaders) return { url: stream.url, subtitle, address };
-    // Exactly the candidate's headers, injected by the gateway: VLC itself can
-    // send only Referer and User-Agent, and the probed request had them all.
-    const gateway: GatewaySession = getSharedStreamGateway().registerSession({
-      ...(document ? { document } : { url: stream.url }),
-      headers: stream.headers,
-      subtitles: subtitle ? [subtitle] : [],
-    });
-    cleanups.push(() => gateway.stop());
-    return { url: gateway.mediaUrl, subtitle: gateway.subtitleUrls[0], address };
-  }
-
   /** Watch one file until it ends, VLC exits, or Kunai stops it. */
   private async observe(input: {
     readonly session: VlcSession;
@@ -551,36 +498,12 @@ export class VlcPlayerService implements PlayerService {
           : playerControl.previousCurrentPlayback("vlc-window"));
       },
       menu: () => vlcMenuItems(options, skips.autoSkipEnabled()),
-      choose: (action) => {
-        const { playerControl } = this.deps;
-        switch (action) {
-          case "copy-link":
-            void copyLink();
-            return;
-          case "source":
-            prompts.notice("Pick a source in the Kunai window");
-            void playerControl.pickSourceCurrentPlayback("vlc-window");
-            return;
-          case "quality":
-            prompts.notice("Pick the quality in the Kunai window");
-            void playerControl.pickQualityCurrentPlayback("vlc-window");
-            return;
-          case "episode":
-            prompts.notice("Pick an episode in the Kunai window");
-            emitPlayerKeyRequest("player-episode");
-            return;
-          case "auto-skip":
-            emitPlayerKeyRequest("player-autoskip");
-            return;
-          case "sub-or-dub":
-            prompts.notice("Switching between sub and dub");
-            void playerControl.cycleAudioCurrentPlayback("vlc-window");
-            return;
-          case "reload":
-            prompts.notice("Reloading the stream");
-            void playerControl.refreshCurrentPlayback("vlc-window");
-        }
-      },
+      choose: (action) =>
+        chooseVlcMenuItem(action, {
+          player: this.deps.playerControl,
+          notice: (text) => prompts.notice(text),
+          copyLink: () => void copyLink(),
+        }),
     });
     const copyLink = async (): Promise<void> => {
       const shared = options.shareLinkContext;
@@ -849,5 +772,3 @@ export class VlcPlayerService implements PlayerService {
     return finalizePlaybackResult(stats, { socketPathCleanedUp: true });
   }
 }
-
-type GatewaySessionFactory = ReturnType<typeof getSharedStreamGateway>["registerSession"];

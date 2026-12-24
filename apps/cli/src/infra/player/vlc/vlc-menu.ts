@@ -1,3 +1,6 @@
+import { emitPlayerKeyRequest } from "@/domain/playback/player-key-requests";
+
+import type { PlayerControlService } from "../PlayerControlService";
 import type { PlayerOptions } from "../PlayerService";
 
 /** How long the menu waits for a number before it closes itself. */
@@ -45,4 +48,48 @@ export function vlcMenuItems(
 export function vlcMenuText(items: readonly VlcMenuItem[]): string {
   const lines = items.map((item, index) => `${index + 1}   ${item.label}`);
   return ["Kunai", ...lines, "?   Close"].join("\n");
+}
+
+/** Do what a number in the menu stands for. Lists open in Kunai's own window. */
+export function chooseVlcMenuItem(
+  action: VlcMenuAction,
+  to: {
+    readonly player: Pick<
+      PlayerControlService,
+      | "pickSourceCurrentPlayback"
+      | "pickQualityCurrentPlayback"
+      | "cycleAudioCurrentPlayback"
+      | "refreshCurrentPlayback"
+    >;
+    readonly notice: (text: string) => void;
+    readonly copyLink: () => void;
+  },
+): void {
+  switch (action) {
+    case "copy-link":
+      to.copyLink();
+      return;
+    case "source":
+      to.notice("Pick a source in the Kunai window");
+      void to.player.pickSourceCurrentPlayback("vlc-window");
+      return;
+    case "quality":
+      to.notice("Pick the quality in the Kunai window");
+      void to.player.pickQualityCurrentPlayback("vlc-window");
+      return;
+    case "episode":
+      to.notice("Pick an episode in the Kunai window");
+      emitPlayerKeyRequest("player-episode");
+      return;
+    case "auto-skip":
+      emitPlayerKeyRequest("player-autoskip");
+      return;
+    case "sub-or-dub":
+      to.notice("Switching between sub and dub");
+      void to.player.cycleAudioCurrentPlayback("vlc-window");
+      return;
+    case "reload":
+      to.notice("Reloading the stream");
+      void to.player.refreshCurrentPlayback("vlc-window");
+  }
 }
