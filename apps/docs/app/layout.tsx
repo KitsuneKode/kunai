@@ -10,6 +10,7 @@ import { SiteFooter } from "@/components/layout/site-footer";
 import { fontClassNames } from "@/lib/fonts";
 /* eslint-enable import/no-unassigned-import */
 import { docsSiteUrl } from "@/lib/site";
+import { siteVerification } from "@/lib/site-verification";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 
@@ -23,6 +24,8 @@ export function generateMetadata(): Metadata {
     description:
       "Watch films, series, anime and YouTube from your terminal. Kunai finds a stream and opens it in mpv or VLC.",
   };
+  const verification = siteVerification(process.env);
+  if (verification) metadata.verification = verification;
   if (process.env.VERCEL_ENV === "preview") metadata.robots = { index: false, follow: true };
   return metadata;
 }

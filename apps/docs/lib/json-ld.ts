@@ -17,6 +17,8 @@ export function websiteJsonLd() {
     "@context": "https://schema.org",
     "@type": "WebSite",
     name: "Kunai",
+    // The name Google falls back to when another site called Kunai is better known.
+    alternateName: new URL(docsSiteUrl).hostname,
     url: docsSiteUrl,
     description: "Watch films, series, anime and YouTube from your terminal.",
   };
