@@ -13,6 +13,7 @@ import { resolveCatalogPosterUrl } from "@/domain/catalog/resolve-catalog-poster
 import { classifyPersistedKind } from "@/domain/media/content-kind";
 import { seasonEpisodeCode } from "@/domain/media/spoken-episode";
 import type { EpisodeInfo, EpisodePickerOption, SearchResult, TitleInfo } from "@/domain/types";
+import { createKeyedJoiner } from "@/infra/concurrency/keyed-joiner";
 import { fetchTitlePage } from "@/services/catalog/title-page";
 import { historyProviderLane, isFinished } from "@/services/continuation/history-progress";
 import { searchTitles } from "@/services/search/SearchRoutingService";
@@ -89,7 +90,8 @@ function fraction(row: HistoryProgress | undefined): number | undefined {
  */
 export class PhoneLibrary {
   private readonly titles = new Map<string, KnownTitle>();
-  private readonly prepared = new Map<string, Promise<TitleInfo>>();
+  private readonly prepared = new Map<string, TitleInfo>();
+  private readonly preparing = createKeyedJoiner<TitleInfo>();
   private readonly animeEpisodes = new Map<string, readonly EpisodePickerOption[] | undefined>();
 
   constructor(
@@ -246,18 +248,21 @@ export class PhoneLibrary {
   }
 
   /** Finding an anime's id on its source can take several searches, so each title does it once. */
-  private prepare(known: KnownTitle, signal: AbortSignal): Promise<TitleInfo> {
+  private async prepare(known: KnownTitle, signal: AbortSignal): Promise<TitleInfo> {
     const id = `${known.lane}:${known.title.type}:${known.title.id}`;
-    const running = this.prepared.get(id);
-    if (running) return running;
-    const work = this.findIdentity(known, signal);
-    this.prepared.set(id, work);
-    // A cancelled or failed search must not be the answer for the rest of the evening.
-    work.then(
-      () => signal.aborted && this.prepared.delete(id),
-      () => this.prepared.delete(id),
+    return (
+      this.prepared.get(id) ??
+      (await this.preparing.join(
+        id,
+        async (upstream) => {
+          const title = await this.findIdentity(known, upstream);
+          // A cancelled search must not be the answer for the rest of the evening.
+          if (!upstream.aborted) this.prepared.set(id, title);
+          return title;
+        },
+        { signal },
+      ))
     );
-    return work;
   }
 
   private async findIdentity({ title, lane }: KnownTitle, signal: AbortSignal): Promise<TitleInfo> {

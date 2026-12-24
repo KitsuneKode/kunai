@@ -5,6 +5,7 @@ import {
   SUBTITLE_PREFERENCE_OPTIONS,
 } from "@/domain/media/media-preferences";
 import { parsePlayerChoice, type PlayerChoice } from "@/domain/playback/player-choice";
+import { editDistance } from "@/domain/search/title-closeness";
 import type { MpvRuntimeOptions } from "@/infra/player/mpv-runtime-options";
 import { HDR_MODES, isHdrMode, type HdrMode } from "@kunai/config";
 import { isMpvHwdecMode, MPV_HWDEC_MODES, type MpvHwdecMode } from "@kunai/config";
@@ -520,28 +521,6 @@ function normalizeCliArgv(argv: readonly string[]): {
     normalized.push(arg);
   }
   return { argv: normalized, errors };
-}
-
-/**
- * Levenshtein distance — the typo gate for subcommand near-misses. Seven words
- * of dictionary need no library.
- */
-function editDistance(a: string, b: string): number {
-  let previous = Array.from({ length: b.length + 1 }, (_, i) => i);
-  for (let i = 1; i <= a.length; i++) {
-    const current: number[] = [i];
-    for (let j = 1; j <= b.length; j++) {
-      // Indices are bounded by the loop — the `?? 0`s satisfy
-      // noUncheckedIndexedAccess without non-null assertions.
-      current[j] = Math.min(
-        (previous[j] ?? 0) + 1,
-        (current[j - 1] ?? 0) + 1,
-        (previous[j - 1] ?? 0) + (a[i - 1] === b[j - 1] ? 0 : 1),
-      );
-    }
-    previous = current;
-  }
-  return previous[b.length] ?? a.length;
 }
 
 /**

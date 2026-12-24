@@ -88,7 +88,14 @@ function welcome(input: {
 }
 
 export async function runServe(argv: readonly string[]): Promise<number> {
-  const options = readServeOptions(argv);
+  let options: ServeOptions;
+  try {
+    options = readServeOptions(argv);
+  } catch (error) {
+    if (!(error instanceof CliUsageError)) throw error;
+    process.stderr.write(`kunai: ${error.message}\n`);
+    return 2;
+  }
   const container = await createContainer({ ownsTerminal: true });
   try {
     activateCachedProviderHotfixManifest(container);
