@@ -30,6 +30,7 @@ export type AppCommandId =
   | "docs"
   | "help"
   | "guide"
+  | "whats-new"
   | "about"
   | "update"
   | "image-pane"
@@ -298,6 +299,12 @@ export const COMMANDS: readonly AppCommand[] = [
     label: "Guide",
     aliases: ["guide", "tour", "learn", "start-here", "features"],
     description: "Everything Kunai can do, by task",
+  },
+  {
+    id: "whats-new",
+    label: "What's New",
+    aliases: ["new", "whats-new", "changes"],
+    description: "What the newest version added",
   },
   {
     id: "menu",

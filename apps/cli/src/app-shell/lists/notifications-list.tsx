@@ -116,7 +116,7 @@ export function NotificationsList({ container }: { readonly container: Container
             label: "Update now",
             run: async () => {
               setNotice("Updating.");
-              setNotice(await updateNow(container, version));
+              setNotice(await updateNow(container, version, setNotice));
             },
           },
           { id: "changes", label: "See what is new", run: () => openReleasePage(version) },

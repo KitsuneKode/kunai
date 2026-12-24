@@ -46,6 +46,7 @@ export type ShellAction =
   | "docs"
   | "help"
   | "guide"
+  | "whats-new"
   | "about"
   | "update"
   | "image-pane"
@@ -579,6 +580,7 @@ export function toShellAction(commandId: AppCommandId): ShellAction {
     case "docs":
     case "help":
     case "guide":
+    case "whats-new":
     case "about":
     case "update":
     case "image-pane":

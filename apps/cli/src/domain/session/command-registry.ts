@@ -53,6 +53,7 @@ export const COMMAND_CONTEXTS = {
     "docs",
     "help",
     "guide",
+    "whats-new",
     "about",
     "update",
     "search",
@@ -115,6 +116,7 @@ export const COMMAND_CONTEXTS = {
     "setup",
     "help",
     "guide",
+    "whats-new",
     "menu",
     "about",
     "update",
@@ -187,6 +189,7 @@ export const COMMAND_CONTEXTS = {
     "setup",
     "help",
     "guide",
+    "whats-new",
     "menu",
     "about",
     "update",
@@ -217,6 +220,7 @@ export const COMMAND_CONTEXTS = {
     "docs",
     "help",
     "guide",
+    "whats-new",
     "about",
     "search",
     "quit",
@@ -401,6 +405,7 @@ function resolveCommandState(id: AppCommandId, state: SessionState): ResolvedCom
     case "docs":
     case "help":
     case "guide":
+    case "whats-new":
     case "about":
     case "update":
     case "clear-cache":
