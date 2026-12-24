@@ -53,13 +53,16 @@ function versionCode(version: string): string {
 async function signingKey(): Promise<{ store: string; password: string }> {
   const store = process.env.KUNAI_ANDROID_KEYSTORE;
   if (store) return { store: resolve(store), password: setting("KUNAI_ANDROID_KEYSTORE_PASSWORD") };
-  const test = { store: join(DIST, "test-key.p12"), password: "kunai-test" };
-  if (!(await Bun.file(test.store).exists())) {
+  const test = join(DIST, "test-key.p12");
+  const secret = Bun.file(join(DIST, "test-key.txt"));
+  if (!(await secret.exists())) await secret.write(crypto.randomUUID());
+  const password = await secret.text();
+  if (!(await Bun.file(test).exists())) {
     await $`${java("keytool")} -genkeypair -alias kunai -dname ${"CN=Kunai test build"} \
-      -keyalg RSA -keysize 3072 -validity 10000 -storetype PKCS12 \
-      -keystore ${test.store} -storepass ${test.password}`.quiet();
+  -keyalg RSA -keysize 3072 -validity 10000 -storetype PKCS12 \
+  -keystore ${test} -storepass ${password}`.quiet();
   }
-  return test;
+  return { store: test, password };
 }
 
 const { values } = parseArgs({
