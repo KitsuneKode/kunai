@@ -13,6 +13,7 @@ import { anilistCatalogStructure } from "@/domain/media/anilist-format";
 import { clipProse } from "@/domain/text-display";
 import type { SearchResult, TitleAlias } from "@/domain/types";
 import { withTimeoutSignal } from "@/infra/abort/timeout-signal";
+import { lookupFetch, type LookupFetch } from "@/services/network/lookup-fetch";
 
 const KITSU_ANIME_BASE = "https://kitsu.app/api/edge/anime";
 const KITSU_FIELDS =
@@ -187,7 +188,7 @@ export function kitsuExternalIds(
 async function fetchKitsuMapped(
   url: string,
   signal: AbortSignal | undefined,
-  fetchImpl: typeof fetch,
+  fetchImpl: LookupFetch,
 ): Promise<SearchResult[]> {
   let response: Response;
   try {
@@ -232,7 +233,7 @@ async function fetchKitsuMapped(
  */
 export async function loadKitsuAnimeTrending(
   signal?: AbortSignal,
-  fetchImpl: typeof fetch = fetch,
+  fetchImpl: LookupFetch = lookupFetch,
   now: Date = new Date(),
 ): Promise<SearchResult[]> {
   let seasonal: SearchResult[] = [];

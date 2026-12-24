@@ -38,7 +38,6 @@ describe("production provider defaults", () => {
       new URL("../../../src/container/bootstrap-providers.ts", import.meta.url),
     ).text();
     expect(source).not.toContain("videasySessionToken");
-    expect(source).not.toContain("videasyAppId");
     expect(source).not.toContain("KUNAI_VIDEASY_SESSION_TOKEN");
     expect(source).not.toContain("isVideasyFamilyProvider");
   });

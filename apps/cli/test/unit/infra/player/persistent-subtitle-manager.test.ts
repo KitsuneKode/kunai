@@ -144,6 +144,47 @@ describe("PersistentSubtitleManager", () => {
     expect(manager.cachedExternalSubtitleIds()).toEqual([]);
   });
 
+  test("a track mpv never answers for is tried twice, not at every episode", async () => {
+    const commands: unknown[][] = [];
+    const ipc: MpvIpcSession = {
+      async send(command) {
+        commands.push([...command]);
+        return { ok: false, command, requestId: commands.length, error: "timeout" };
+      },
+      sendUnchecked() {},
+      async close() {},
+    };
+    const manager = new PersistentSubtitleManager();
+    manager.updateTrackList([{ id: 4, type: "sub", external: true }]);
+
+    for (let episode = 0; episode < 4; episode += 1) await manager.removeExternalSubtitles(ipc);
+
+    expect(commands).toEqual([
+      ["sub-remove", 4],
+      ["sub-remove", 4],
+    ]);
+  });
+
+  test("a track list that arrives during removal is kept", async () => {
+    const manager = new PersistentSubtitleManager();
+    const ipc: MpvIpcSession = {
+      async send(command) {
+        manager.updateTrackList([
+          { id: 2, type: "sub", external: true },
+          { id: 9, type: "sub", external: true },
+        ]);
+        return { ok: true, command, requestId: 1, response: {} };
+      },
+      sendUnchecked() {},
+      async close() {},
+    };
+    manager.updateTrackList([{ id: 2, type: "sub", external: true }]);
+
+    await manager.removeExternalSubtitles(ipc);
+
+    expect(manager.cachedExternalSubtitleIds()).toEqual([9]);
+  });
+
   test("replacement still attaches when mpv refuses a stale sub-remove", async () => {
     const { ipc, commands } = createFakeIpc("sub-remove");
     const manager = new PersistentSubtitleManager(() => true, fakeLocalize);
@@ -174,7 +215,8 @@ describe("PersistentSubtitleManager", () => {
           ok: false,
           command,
           requestId: commands.length,
-          error: "session closed",
+          error: "socket error",
+          sessionEnded: true,
         };
       },
       sendUnchecked() {},

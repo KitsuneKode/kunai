@@ -106,7 +106,14 @@ export type MpvIpcSessionState =
 
 export type MpvIpcCommandResult =
   | { ok: true; command: readonly unknown[]; requestId: number; response: MpvIpcMessage }
-  | { ok: false; command: readonly unknown[]; requestId: number; error: string };
+  | {
+      ok: false;
+      command: readonly unknown[];
+      requestId: number;
+      error: string;
+      /** mpv never answered and will not: the connection is gone or stuck. */
+      sessionEnded?: true;
+    };
 
 /**
  * mpv's answer to `get_property` for a property with no current value (for
@@ -222,6 +229,7 @@ export async function openMpvIpcSession(options: MpvIpcSessionOptions): Promise<
         command: pending.command,
         requestId,
         error: requestId === timedOutRequestId ? "timeout" : error,
+        sessionEnded: true,
       });
     }
   };
@@ -352,6 +360,7 @@ export async function openMpvIpcSession(options: MpvIpcSessionOptions): Promise<
             command,
             requestId,
             error: "session closed",
+            sessionEnded: true,
           };
           resolve(result);
           options.onCommandResult?.(result);
@@ -396,6 +405,7 @@ export async function openMpvIpcSession(options: MpvIpcSessionOptions): Promise<
             command,
             requestId,
             error: error instanceof Error ? error.message : String(error),
+            sessionEnded: true,
           });
         }
       });

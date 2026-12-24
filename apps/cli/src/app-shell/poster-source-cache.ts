@@ -13,6 +13,7 @@ import { resolveCatalogPosterUrl } from "@/domain/catalog/resolve-catalog-poster
 import { MAX_POSTER_SOURCE_BYTES } from "@/image/native-image";
 import { createKeyedJoiner } from "@/infra/concurrency/keyed-joiner";
 import { readBoundedBody } from "@/services/network/bounded-body";
+import { lookupFetch } from "@/services/network/lookup-fetch";
 import { observeOnlineIfBound } from "@/services/network/network-observation";
 
 import { ByteBudgetLruCache } from "./poster-byte-cache";
@@ -137,7 +138,7 @@ async function readRemotePosterSource(
   const timeout = AbortSignal.timeout(5000);
   const fetchSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
   const response = await observeOnlineIfBound("poster-error", () =>
-    fetch(url, {
+    lookupFetch(url, {
       signal: fetchSignal,
       // Ask for images: negotiating servers then serve bytes we can use (or
       // 406) instead of an HTML error page we would only discard below.

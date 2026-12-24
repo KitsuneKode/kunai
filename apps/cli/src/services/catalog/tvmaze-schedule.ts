@@ -20,6 +20,7 @@ import {
   type ExternalShowIds,
   type WikidataFetch,
 } from "@/services/catalog/wikidata-search";
+import { lookupFetch } from "@/services/network/lookup-fetch";
 import { isJsonNumber, isJsonObject, isJsonString, type JsonValue } from "@kunai/types";
 
 const TVMAZE_API = "https://api.tvmaze.com";
@@ -92,7 +93,7 @@ async function fetchSchedule(
   path: string,
   options: TvmazeScheduleOptions,
 ): Promise<TvmazeScheduledShow[]> {
-  const fetchImpl = options.fetchImpl ?? fetch;
+  const fetchImpl = options.fetchImpl ?? lookupFetch;
   let response: Response;
   try {
     response = await fetchImpl(`${TVMAZE_API}${path}`, {

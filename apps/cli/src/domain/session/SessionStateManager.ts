@@ -2,6 +2,8 @@
 //
 // Centralized state management with transition logging.
 
+import { isDeepStrictEqual } from "node:util";
+
 import type { Logger } from "@/infra/logger/Logger";
 
 import type { SessionState, StateTransition } from "./SessionState";
@@ -75,7 +77,12 @@ export class SessionStateManagerImpl implements SessionStateManager {
 
   dispatch(transition: StateTransition): void {
     const prevState = this.state;
-    this.state = reduceState(prevState, transition);
+    const nextState = reduceState(prevState, transition);
+    if (isDeepStrictEqual(prevState, nextState)) {
+      this.state = prevState;
+      return;
+    }
+    this.state = nextState;
 
     // Log transition for debugging
     this.deps.logger.debug("State transition", {

@@ -154,7 +154,7 @@ export function providerDnsSettingsRows(): SettingRowDef[] {
       configKeys: ["providerDns"],
       label: "Look up addresses privately",
       detail:
-        "Ask Cloudflare (1.1.1.1) where a source is, over HTTPS, before your own network. Video always uses your own network",
+        "Ask Cloudflare (1.1.1.1) where a source is, over HTTPS, and where titles and posters are when your network hides them. Video always uses your own network",
       envOverride: "KUNAI_DOH_DISABLE",
       read: (config) => config.providerDns !== "system",
       write: (config, value) => ({ ...config, providerDns: value ? "doh" : "system" }),

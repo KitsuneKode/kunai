@@ -52,7 +52,6 @@ import {
   normalizeRunwayTarget,
   normalizeStartupPriority,
   normalizeStringList,
-  normalizeVideasyAppId,
   normalizeVideasySessionExpiresAt,
   isExpiredVideasySession,
 } from "./config-scalar-normalizers";
@@ -234,8 +233,6 @@ export class ConfigServiceImpl implements ConfigService {
   );
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
   private saveTimeoutMs = 300;
-  /** Set when load() auto-migrated legacy videasyAppId to bc-frontend. */
-  videasyAppIdMigratedOnLoad = false;
 
   constructor(
     private store: ConfigStore,
@@ -350,10 +347,6 @@ export class ConfigServiceImpl implements ConfigService {
         loaded.videasySessionExpiresAt,
         loaded.videasySessionToken,
       ),
-      videasyAppId: normalizeVideasyAppId(
-        loaded.videasyAppId,
-        normalizeOptionalSecret(loaded.videasySessionToken),
-      ),
       providerRelay: normalizeProviderRelayConfig(loaded.providerRelay),
       titleProviderPreferences: normalizeTitleProviderPreferences(loaded.titleProviderPreferences),
     };
@@ -405,7 +398,6 @@ export class ConfigServiceImpl implements ConfigService {
       migratedAnimeDefaults,
       migratedSeriesDefaults,
     });
-    const migratedVideasyAppId = shouldPersistVideasyAppIdMigration(loaded, service.config);
     // Vault lane: hydrate the in-memory token from the vault when config.json
     // no longer carries it, or migrate plaintext that predates the vault. The
     // scrubbed write below is what removes it from disk — the in-memory config
@@ -460,7 +452,6 @@ export class ConfigServiceImpl implements ConfigService {
     if (
       requiresExplicitAnalyticsConsent ||
       repairedAnalyticsIdentity ||
-      migratedVideasyAppId ||
       vaultResave ||
       migratedAnimeDefaults ||
       migratedSeriesDefaults ||
@@ -470,7 +461,6 @@ export class ConfigServiceImpl implements ConfigService {
       // persist would merge over the live file and drop them.
       service.needsFullConfigWrite = true;
       await service.persistConfigNow(true);
-      service.videasyAppIdMigratedOnLoad = migratedVideasyAppId;
     }
     return service;
   }
@@ -933,10 +923,6 @@ export class ConfigServiceImpl implements ConfigService {
     return this.config.videasySessionExpiresAt;
   }
 
-  get videasyAppId(): KitsuneConfig["videasyAppId"] {
-    return this.config.videasyAppId;
-  }
-
   get downloadsEnabled(): boolean {
     return this.config.downloadsEnabled;
   }
@@ -1307,14 +1293,6 @@ export class ConfigServiceImpl implements ConfigService {
             ),
           }
         : null),
-      ...(partial.videasyAppId !== undefined
-        ? {
-            videasyAppId: normalizeVideasyAppId(
-              partial.videasyAppId,
-              partial.videasySessionToken ?? this.config.videasySessionToken,
-            ),
-          }
-        : null),
       ...(partial.titleProviderPreferences !== undefined
         ? {
             titleProviderPreferences: normalizeTitleProviderPreferences(
@@ -1442,17 +1420,6 @@ function applyRetiredProductionProviderNormalization(config: KitsuneConfig): Kit
     retiredProductionProviderFieldSlice(config),
   );
   return { ...config, ...normalized };
-}
-
-function shouldPersistVideasyAppIdMigration(
-  loaded: Partial<KitsuneConfig>,
-  normalized: KitsuneConfig,
-): boolean {
-  return (
-    loaded.videasyAppId === "vidking" &&
-    !normalizeOptionalSecret(loaded.videasySessionToken) &&
-    normalized.videasyAppId === "bc-frontend"
-  );
 }
 
 /** An update split into what to persist and which launch-flag fields stay overridden. */

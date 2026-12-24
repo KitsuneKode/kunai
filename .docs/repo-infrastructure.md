@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-22T20:39:00Z"
+lastReviewed: 2026-12-23T17:50:18Z
 ---
 
 # Kunai — Repo Infrastructure
@@ -148,7 +148,12 @@ bun run ci:affected  # other branches
 ```
 
 Both run preflight (including root documentation/workflow formatting), types,
-lint, formatting and tests. Only `bun run ci` additionally runs
+lint, formatting and tests. `ci:affected` asks Turbo for the union once and then
+runs typecheck, lint, formatting, and tests in one affected graph, so independent
+packages/tasks can share Turbo concurrency instead of waiting behind four
+sequential Turbo invocations. The zero-affected fallback is preserved: when no
+workspace package is selected, the same union runs as one full graph rather than
+vacuously passing. Only `bun run ci` additionally runs
 `verify:parity-references` and `verify:doc-coverage`; `ci:affected` omits those
 two verifiers. The hosted CI job matrix has its own path conditions described
 below, so a successful branch pre-push does not establish that those hosted
