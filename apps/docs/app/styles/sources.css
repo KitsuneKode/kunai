@@ -77,7 +77,7 @@
   max-width: 60ch;
   margin-top: 1rem;
 }
-.source-told h4 {
+.source-told h3 {
   margin: 0;
   font-size: 1.125rem;
   font-weight: var(--kunai-weight-semibold);

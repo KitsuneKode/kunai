@@ -72,7 +72,7 @@ export function SourceLanterns({
       </div>
       {chosen ? (
         <div id={panel} className="source-told" role="tabpanel" aria-label={chosen.name}>
-          <h4>{chosen.name}</h4>
+          <h3>{chosen.name}</h3>
           <p>{chosen.why ?? `${chosen.about}.`}</p>
           {chosen.has.length > 0 ? (
             <ul>

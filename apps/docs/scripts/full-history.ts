@@ -36,15 +36,17 @@ export async function fetchFullHistory(root: string, url: string): Promise<boole
   }
 }
 
-if (import.meta.main) {
+async function main() {
+  const { VERCEL, VERCEL_GIT_REPO_OWNER, VERCEL_GIT_REPO_SLUG } = process.env;
   // Only on the build server. A contributor's shallow clone is theirs to change.
-  if (process.env.VERCEL) {
-    const owner = process.env.VERCEL_GIT_REPO_OWNER ?? "KitsuneKode";
-    const name = process.env.VERCEL_GIT_REPO_SLUG ?? "kunai";
-    const complete = await fetchFullHistory(
-      path.resolve(import.meta.dir, "../../.."),
-      `https://github.com/${owner}/${name}.git`,
-    );
-    console.log(complete ? "The full commit history is here." : "Building without page dates.");
-  }
+  if (!VERCEL) return;
+  const owner = VERCEL_GIT_REPO_OWNER ?? "KitsuneKode";
+  const name = VERCEL_GIT_REPO_SLUG ?? "kunai";
+  const complete = await fetchFullHistory(
+    path.resolve(import.meta.dir, "../../.."),
+    `https://github.com/${owner}/${name}.git`,
+  );
+  console.log(complete ? "The full commit history is here." : "Building without page dates.");
 }
+
+if (import.meta.main) await main();
