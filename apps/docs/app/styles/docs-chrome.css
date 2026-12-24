@@ -15,7 +15,7 @@
   }
 }
 /* On a phone the page is the only column. */
-@media (max-width: 1000px) {
+@media (max-width: 767.98px) {
   #nd-docs-layout {
     --fd-sidebar-width: 0px;
     --fd-toc-width: 0px;
@@ -280,7 +280,7 @@
   border-bottom: 1px solid var(--kunai-line);
   font-size: 1rem;
 }
-@media (max-width: 1000px) {
+@media (max-width: 767.98px) {
   #nd-docs-layout :is(.prose :where(table), table) {
     display: block;
     width: max-content;
