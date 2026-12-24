@@ -898,8 +898,7 @@ export function BrowseShell<T>({
     }
   }, [displayOptions.length, focusZone]);
 
-  // Keep AppHeader destination in sync with the live browse surface (trending /
-  // recommendations / surprise / search) — ink-shell reads this store.
+  // ink-shell names this page in its header from what is on screen here.
   useEffect(() => {
     setBrowseDestinationLabel(
       resolveBrowseDestinationLabel({
@@ -1626,6 +1625,7 @@ export function BrowseShell<T>({
         <Box justifyContent="space-between" flexShrink={0}>
           <MouseTarget
             id="browse:search"
+            lift
             active={pointerActive}
             flexShrink={0}
             flexDirection="column"

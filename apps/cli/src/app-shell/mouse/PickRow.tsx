@@ -43,6 +43,7 @@ export function PickRow(props: {
   return (
     <MouseTarget
       id={props.id}
+      lift
       onClick={() => {
         if (index === selectedIndex) return pressKey("\r");
         const step = index > selectedIndex ? "\x1b[B" : "\x1b[A";

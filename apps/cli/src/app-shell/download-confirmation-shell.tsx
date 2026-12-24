@@ -265,6 +265,7 @@ export function DownloadConfirmationContent({
                 ) : null}
                 <MouseTarget
                   id={`download-confirm:${row.id}`}
+                  lift
                   flexShrink={0}
                   onClick={() => {
                     if (tapRow(row.id, index === at) === "activate") run(row);

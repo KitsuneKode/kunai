@@ -178,6 +178,7 @@ export function CommandPalette({
       <MouseTarget
         key={view.id}
         id={view.id}
+        lift
         flexShrink={0}
         active={Boolean(pointer)}
         onHover={row.kind === "command" ? undefined : () => pointer?.select(index)}

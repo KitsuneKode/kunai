@@ -10,6 +10,7 @@
       Plain text for screen readers                                     Off
       Kanna                                                              On
       Sounds                                                             On
+      Tab and taskbar                                                    On
       Desktop notifications                                             Off
       Tips                                                               On
       Reset tips
