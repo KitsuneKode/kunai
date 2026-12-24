@@ -153,11 +153,9 @@ Short, precise, a little dry. "Finds the playable stream." "Nothing fabricated."
 - `apps/docs/components/brand/kunai-fox.tsx` — live SVG character
 - `trace-kanna.mjs` — regenerates `kanna.svg` from the raster masters
 - `export-fox-assets.ts` — rasterizes `kanna.svg` into the site stills, the OG mascot, and the CLI stills, animation strips and motion manifest
-- `generate-social-cards.mjs` — docs OG + GitHub social SVG/PNG exports
-- `kunai-social-docs.svg` / `kunai-social-docs.png` — docs Open Graph master (1200×630)
-- `kunai-social-github.svg` — GitHub social master (1280×640)
+- `launch/` — pictures for posts, the GitHub preview, and the scenes behind the site's cards
 - `kunai-mascot-og.png` — mascot raster for dynamic OG renders
 - `palette-board.mjs` → `palette-current.svg` / `palette-proposed.svg` — token comparison board
 - `kunai-brand-system.md` — this file
-- `image-prompts.md` — optional raster prompts (hero/GIF); social cards are generated in-repo
-- `.github/social-preview.png` — preferred GitHub repo Settings → Social preview export (under 1 MB); if the generator falls back to JPEG, it removes the oversized PNG and writes `.github/social-preview.jpg` instead — upload whichever path is printed as `GitHub upload:` when you run `generate-social-cards.mjs`
+- `image-prompts.md` — optional raster prompts (hero/GIF); the site draws its own share cards
+- `.github/social-preview.png` — upload it in the GitHub repo under Settings, Social preview
