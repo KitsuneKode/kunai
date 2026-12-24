@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 
 import { PhonePlayback, type PhoneContainer, type PhoneRequest } from "@/app/serve/phone-playback";
 import type { StreamInfo, TitleInfo } from "@/domain/types";
@@ -10,7 +10,10 @@ import { HistoryRepository, PlaybackEventRepository } from "@kunai/storage";
 import { createTempStoreRegistry } from "../../../helpers/temp-store";
 
 const stores = createTempStoreRegistry();
-afterEach(() => stores.cleanup());
+afterEach(() => {
+  setSystemTime();
+  stores.cleanup();
+});
 
 const MP4 = "\0\0\0\x20ftypisom-and-the-rest";
 const MKV = "\x1aE\xdf\xa3matroska";
@@ -247,6 +250,22 @@ describe("keeping the place", () => {
     tell("playing", 400, 2);
     phone.close();
     expect(row()?.positionSeconds).toBe(412);
+  });
+
+  test("an address that was left works for a while, then no more", async () => {
+    const { play, phone } = harness({ streams: [stream(B)], files: { [B]: MP4 } });
+    const playing = await play();
+    const status = async () =>
+      (await phone.media(new Request(`http://phone${playing?.media}`))).status;
+    const report = { session: playing?.session ?? "", duration: 1_400 };
+    const left = new Date("2026-12-25T10:00:00.000Z");
+    setSystemTime(left);
+    phone.progress("phone", { ...report, state: "playing", position: 0, order: 1 });
+    phone.progress("phone", { ...report, state: "ended", position: 1_400, order: 2 });
+    setSystemTime(left.getTime() + 60_000);
+    expect(await status()).toBe(200);
+    setSystemTime(left.getTime() + 60 * 60_000);
+    expect(await status()).toBe(404);
   });
 
   test("a few seconds are not a watch", async () => {

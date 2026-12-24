@@ -10,6 +10,7 @@ import { enrichSelectedTitleIdentity } from "@/app/search/enrich-selected-title"
 import { resolveShellModeForSearchResult } from "@/app/search/search-selection-routing";
 import type { Container } from "@/container";
 import { resolveCatalogPosterUrl } from "@/domain/catalog/resolve-catalog-poster-url";
+import { resolveProvenNumericTmdbId } from "@/domain/catalog/tmdb-identity";
 import { classifyPersistedKind } from "@/domain/media/content-kind";
 import { seasonEpisodeCode } from "@/domain/media/spoken-episode";
 import type { EpisodeInfo, EpisodePickerOption, SearchResult, TitleInfo } from "@/domain/types";
@@ -59,6 +60,9 @@ function poster(candidate: string | null | undefined, size = "w342"): string | u
   const tmdb = candidate?.replace(/^(https:\/\/image\.tmdb\.org\/t\/p\/)w\d+/, `$1${size}`);
   return resolveCatalogPosterUrl(tmdb, { tmdbSize: size }) ?? undefined;
 }
+
+/** The catalog wants a bare number; older history rows keep it behind "tmdb:". */
+const catalogId = (title: TitleInfo) => resolveProvenNumericTmdbId(title, "series") ?? title.id;
 
 /** How the history knows a title: under the kind it was saved as, or by an id both catalogs share. */
 export function historyLookup({ title, lane }: KnownTitle): HistoryTitleLookup {
@@ -226,7 +230,7 @@ export class PhoneLibrary {
         }),
       );
     }
-    const rows = await this.catalog.episodes(known.title.id, season);
+    const rows = await this.catalog.episodes(catalogId(known.title), season);
     return (rows ?? []).map((row) =>
       withProgress({
         season,
@@ -312,7 +316,7 @@ export class PhoneLibrary {
   private async seasonsOf({ title, lane }: KnownTitle): Promise<readonly number[]> {
     if (title.type !== "series") return [];
     if (lane === "anime") return [1];
-    return (await this.catalog.seasons(title.id)) ?? [];
+    return (await this.catalog.seasons(catalogId(title))) ?? [];
   }
 
   private nextFor(known: KnownTitle): PhoneEpisodeRef {

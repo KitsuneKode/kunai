@@ -511,8 +511,11 @@ function open(play) {
   clearTimeout(startLimit);
   startLimit = setTimeout(another, START_LIMIT_MS);
   // A browser that wants another tap leaves its own Play button on the picture.
-  video.play().catch(() => {
-    if (video.readyState > 0) cover.textContent = "";
+  video.play().catch((error) => {
+    if (now?.play !== play) return;
+    const wantsTap = error instanceof DOMException && error.name === "NotAllowedError";
+    if (wantsTap) clearTimeout(startLimit);
+    if (wantsTap || video.readyState > 0) cover.textContent = "";
   });
   if ("mediaSession" in navigator) {
     navigator.mediaSession.metadata = new MediaMetadata({

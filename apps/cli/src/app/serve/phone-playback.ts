@@ -47,6 +47,8 @@ const PROBE_BYTES = 1_024;
 const MAX_SUBTITLES = 12;
 /** How long a film may wait for subtitles its source did not send. */
 const SUBTITLE_SEARCH_MS = 5_000;
+/** How long a page that ended or closed can still play the same address. */
+const COME_BACK_MS = 30 * 60_000;
 const MAX_SUBTITLE_BYTES = 4 * 1_024 * 1_024;
 
 type BrowserMedia = "hls" | "file";
@@ -81,6 +83,8 @@ type Session = {
   paused: boolean;
   /** The newest report taken from the page; an older one arriving late is dropped. */
   heard: number;
+  /** When the page said it had ended or closed, until it plays again. */
+  leftAt?: number;
 };
 
 export type PhoneContainer = Pick<Container, "historyRepository" | "playbackEventRepository"> & {
@@ -262,12 +266,16 @@ export class PhonePlayback {
   /**
    * `/g/…`: the stream itself. Its address holds 128 random bits and works
    * only while it plays, and that is what lets it in: an Apple TV asked to
-   * show the video fetches it without the phone's cookie.
+   * show the video fetches it without the phone's cookie. A page that was left
+   * can come back for a while, then the address is over.
    */
   async media(request: Request): Promise<Response> {
     const token = new URL(request.url).pathname.split("/")[2];
     const session = [...this.devices.values()].find((playing) => playing.token === token);
-    return session ? session.gateway.respond(request) : new Response("not found", { status: 404 });
+    const over = session?.leftAt !== undefined && Date.now() - session.leftAt > COME_BACK_MS;
+    if (over) session.gateway.stop();
+    if (!session || over) return new Response("not found", { status: 404 });
+    return session.gateway.respond(request);
   }
 
   /** `/s/…`: a subtitle, turned into the one format a browser reads. */
@@ -290,6 +298,7 @@ export class PhonePlayback {
     session.heard = report.order;
     const { state } = report;
     session.duration = report.duration;
+    session.leftAt = state === "ended" || state === "stopped" ? Date.now() : undefined;
     if (!session.tracking) {
       // Nothing to save until it plays; a page coming back from the background starts again here.
       if (state !== "playing") return false;
