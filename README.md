@@ -1,6 +1,9 @@
 <div align="center">
 
-<img src=".reference/design/brand/readme-banner.webp" alt="Kunai: watch films, series, anime and YouTube from your terminal. Kanna the fox in a boat, on a pier, on a roof and on a hill." width="100%" />
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset=".reference/design/brand/readme-banner.webp" />
+  <img src=".reference/design/brand/readme-loop.webp" alt="Kunai: watch films, series, anime and YouTube from your terminal. Type a title, press Enter, and it opens in mpv. It skips intros, keeps your place and tries another source when one is down." width="100%" />
+</picture>
 
 <h1>Kunai</h1>
 
