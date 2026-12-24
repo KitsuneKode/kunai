@@ -359,6 +359,26 @@ describe("createCredentialVault backend selection", () => {
     expect(fallbacks).toEqual(["file"]);
   });
 
+  test("secret-tool with no keyring to talk to selects file fallback", async () => {
+    const paths = fakePaths(dir);
+    const fallbacks: string[] = [];
+    const vault = await createCredentialVault({
+      paths,
+      env: {},
+      platform: "linux",
+      which: () => "/usr/bin/secret-tool",
+      spawn: async () => ({
+        exitCode: 1,
+        stdout: "",
+        stderr: "secret-tool: Cannot autolaunch D-Bus without X11 $DISPLAY",
+        timedOut: false,
+      }),
+      onFallback: (_backend, reason) => fallbacks.push(reason),
+    });
+    expect(vault.backend).toBe("file");
+    expect(fallbacks).toEqual(["secret-service backend unavailable on linux"]);
+  });
+
   test("file backend round-trips through an owner-only file", async () => {
     const vault = await createCredentialVault({
       paths: fakePaths(dir),
