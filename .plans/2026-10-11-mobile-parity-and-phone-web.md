@@ -147,14 +147,19 @@ job, an update notice inside the app, and a pass on a real phone.
 **iPhone: not built.** An iPhone app cannot start a second program, so Kunai's
 sources have to run inside the app, in JavaScriptCore, with AVPlayer for video.
 
-- The source packages are nearly portable already. What stops them is
-  `node:crypto` in `shared/manifest-bundle.ts` and a few Bun and Node calls.
+- The sources need no change. They already ship as a pack that reaches Bun and
+  Node only through `packages/providers/src/pack/host.ts`. The app needs a
+  second host with the same names: hash, gunzip, sleep, AES-256-GCM, SHA-256,
+  HMAC and Ed25519 checks. All sources bundle to about 900 KB.
+- What the host cannot give is a second program, so YouTube (`yt-dlp`) and the
+  sources that need `curl-impersonate` stay off on an iPhone.
 - Installing without a paid Apple account means SideStore: the app is signed on
   the phone with a free Apple ID and signed again every seven days. A Live
   Activity needs an extension, which uses one more of that account's app ids.
 - No Mac is needed: a hosted macOS machine can build the unsigned app.
 
-Order: portable sources first (they also make the program smaller), then a bare
+Order: the second host first, tested on this repo's Bun because it is the same
+engine, then a bare
 app that searches and plays one film, then the lock screen and Dynamic Island.
 Until then an iPhone uses `kunai serve --wifi` and "Add to Home Screen".
 

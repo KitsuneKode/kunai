@@ -15,6 +15,7 @@ import { $ } from "bun";
 
 const APP = "in.kitsunekode.kunai";
 const DEVTOOLS_PORT = 9444;
+const PAGE_ANSWER_MS = 20_000;
 const PICTURES = join(import.meta.dirname, "../dist/device");
 
 const { values, positionals } = parseArgs({
@@ -23,7 +24,20 @@ const { values, positionals } = parseArgs({
 });
 const apk = resolve(positionals[0] ?? "");
 
-const shell = (...command: string[]) => $`adb shell ${command}`.quiet().nothrow().text();
+/** One adb command. It is given up after half a minute, because adb waits forever for a phone that is gone. */
+async function adb(...command: string[]): Promise<Response> {
+  const ran = Bun.spawn(["adb", ...command], { stdout: "pipe", stderr: "ignore", timeout: 30_000 });
+  const said = await new Response(ran.stdout).arrayBuffer();
+  await ran.exited;
+  return new Response(said);
+}
+
+const shell = async (...command: string[]) => (await adb("shell", ...command)).text();
+
+/** What is on the screen now, kept as a file. */
+async function takePicture(name: string): Promise<void> {
+  await Bun.write(join(PICTURES, name), await adb("exec-out", "screencap", "-p"));
+}
 
 async function until<T>(what: string, look: () => Promise<T | false>, seconds = 60): Promise<T> {
   const end = Date.now() + seconds * 1000;
@@ -43,8 +57,10 @@ async function until<T>(what: string, look: () => Promise<T | false>, seconds = 
 /** Runs one line inside the app's page and says whether it came out as true. */
 async function page(expression: string): Promise<boolean> {
   const pid = (await shell("pidof", APP)).trim();
-  await $`adb forward tcp:${DEVTOOLS_PORT} localabstract:webview_devtools_remote_${pid}`.quiet();
-  const list = await fetch(`http://127.0.0.1:${DEVTOOLS_PORT}/json`);
+  await adb("forward", `tcp:${DEVTOOLS_PORT}`, `localabstract:webview_devtools_remote_${pid}`);
+  const list = await fetch(`http://127.0.0.1:${DEVTOOLS_PORT}/json`, {
+    signal: AbortSignal.timeout(PAGE_ANSWER_MS),
+  });
   // SAFETY: Chromium's own list of open pages.
   const pages = (await list.json()) as { webSocketDebuggerUrl: string; url: string }[];
   const open = pages.find(({ url }) => url.startsWith("http://127.0.0.1:"));
@@ -52,6 +68,7 @@ async function page(expression: string): Promise<boolean> {
   const socket = new WebSocket(open.webSocketDebuggerUrl);
   try {
     return await new Promise((done, failed) => {
+      setTimeout(() => failed(new Error("The page did not answer")), PAGE_ANSWER_MS).unref();
       socket.addEventListener("error", () => failed(new Error("The page closed the connection")));
       socket.addEventListener("open", () =>
         socket.send(
@@ -87,10 +104,7 @@ async function step(name: string, act: () => Promise<unknown>): Promise<void> {
   await act();
   steps += 1;
   const file = `${steps}-${name.toLowerCase().replaceAll(/[^a-z]+/g, "-")}.png`;
-  await Bun.write(
-    join(PICTURES, file),
-    await $`adb exec-out screencap -p`.quiet().nothrow().arrayBuffer(),
-  );
+  await takePicture(file);
   console.log(`ok  ${name} (${((Date.now() - began) / 1000).toFixed(1)} s)`);
 }
 
@@ -224,11 +238,11 @@ async function playSomething(title: string): Promise<void> {
 }
 
 await run().catch(async (error: unknown) => {
-  await Bun.write(
-    join(PICTURES, "failed.png"),
-    await $`adb exec-out screencap -p`.quiet().nothrow().arrayBuffer(),
-  );
-  console.error(await $`adb logcat -d -t 400`.quiet().nothrow().text());
-  console.error(error);
+  const there = (await (await adb("get-state")).text()).trim() === "device";
+  console.error(there ? error : `The phone or emulator stopped answering. ${String(error)}`);
+  if (there) {
+    await takePicture("failed.png");
+    console.error(await (await adb("logcat", "-d", "-t", "400")).text());
+  }
   process.exit(1);
 });
