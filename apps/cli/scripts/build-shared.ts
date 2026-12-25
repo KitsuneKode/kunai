@@ -1064,7 +1064,21 @@ export function totalMetafileInputBytes(metafile: BunBuildMetafile): number {
 // 3427 KiB is the smallest whole-KiB budget over that and leaves 186 bytes.
 // AnimeGG's shorter way to a stream: Bun 1.5.0 measured 3,510,409 bytes, no new
 // dependency. 3429 KiB is the smallest whole-KiB budget over that and leaves 887.
-export const NPM_BUNDLE_BUDGET_KB = 3_429;
+// The phone page's list, genres, settings, trailers and player choices, and getting
+// a frozen video going again: Bun 1.5.0 measured 3,533,808 bytes, no new dependency.
+// 3451 KiB is the smallest whole-KiB budget over that and leaves 16 bytes.
+// One place on the list and in the history for a title both catalogs number:
+// Bun 1.5.0 measured 3,534,786 bytes, no new dependency. 3452 KiB is the smallest
+// whole-KiB budget over that and leaves 62.
+// YouTube chapters, SponsorBlock while streaming, sound only, community titles and
+// channel and playlist search:
+// Bun 1.5.0 measured 3,547,617 bytes, no new dependency. 3465 KiB is the smallest
+// whole-KiB budget over that and leaves 543.
+// Sources that hold up: the last days' results decide the order, and a start that
+// failed is not counted as one that worked:
+// Bun 1.5.0 measured 3,550,882 bytes, no new dependency. 3468 KiB is the smallest
+// whole-KiB budget over that and leaves 350.
+export const NPM_BUNDLE_BUDGET_KB = 3_468;
 
 /** Packed-size ratchet for the public Node launcher manifest, script, and license. */
 export const NPM_PACK_PACKED_BUDGET_BYTES = 32 * 1024;

@@ -70,7 +70,7 @@ export function providerResolveResultToStreamInfo(
 
   const subtitleSource = resolveSubtitleSource(result.subtitles, subtitleList);
   const liveMetadata = selected.metadata as
-    | { readonly isLive?: boolean; readonly liveStatus?: string }
+    | { readonly isLive?: boolean; readonly liveStatus?: string; readonly audioOnly?: boolean }
     | undefined;
 
   return {
@@ -89,6 +89,7 @@ export function providerResolveResultToStreamInfo(
     // profile on a stream that is genuinely broadcasting.
     isLive: liveMetadata?.isLive === true || liveMetadata?.liveStatus === "live",
     liveStatus: liveMetadata?.liveStatus,
+    ...(liveMetadata?.audioOnly === true ? { audioOnly: true } : undefined),
     subtitle: pickedSubtitle?.url,
     subtitleList,
     subtitleSource,

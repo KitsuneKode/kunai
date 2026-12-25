@@ -1,0 +1,208 @@
+/**
+ * The page of one title.
+ *
+ * @import { PhoneCard, PhonePerson, PhoneTitle } from "../phone-types"
+ */
+
+import { factsOf, KINDS, row } from "./cards.js";
+import { episodeList } from "./episodes.js";
+import { clock, code, flips, h, icon, message, picture } from "./parts.js";
+import { drawing, go, settle } from "./places.js";
+import { start } from "./player.js";
+import { problem, titleBones } from "./states.js";
+import { art, ask, cards, listed, openOutside } from "./talk.js";
+
+/**
+ * @param {HTMLElement} view
+ * @param {string} key
+ * @param {AbortSignal} signal
+ */
+export async function showTitle(view, key, signal) {
+  const back = h(
+    "button",
+    {
+      class: "back",
+      type: "button",
+      "aria-label": "Back",
+      click: () => (history.length > 1 ? history.back() : go({ view: "home" })),
+    },
+    icon("back"),
+  );
+  const top = h("div", { class: "backdrop" }, picture(art.get(key), true), back);
+  const rest = h("div", {}, titleBones());
+  // What the list already said is drawn at once.
+  const card = cards.get(key);
+  view.replaceChildren(
+    top,
+    ...(card
+      ? [
+          h(
+            "div",
+            { class: "title" },
+            h("h1", {}, card.title),
+            h("p", { class: "small dim" }, ...factsOf(card)),
+          ),
+        ]
+      : []),
+    rest,
+  );
+  scrollTo(0, 0);
+  document.title = `${card?.title ?? "Title"} | Kunai`;
+  try {
+    // From the last home, a title can be opened before Kunai has listed it again.
+    await listed();
+    /** @type {PhoneTitle} */
+    const title = await ask(`/api/title?${new URLSearchParams({ key })}`, undefined, signal);
+    if (signal.aborted) return;
+    draw(view, key, title, top, signal);
+  } catch (error) {
+    if (!signal.aborted) rest.replaceChildren(problem(message(error), drawing.show));
+  }
+}
+
+/**
+ * A button that is on or off, changes at once and goes back when Kunai says no.
+ *
+ * @param {boolean} on
+ * @param {[string, string]} words Off, on.
+ * @param {(on: boolean) => Promise<unknown>} change
+ */
+function toggle(on, words, change) {
+  const button = h("button", { class: "quiet", type: "button" });
+  return flips(
+    button,
+    on,
+    (now) => {
+      button.setAttribute("aria-pressed", String(now));
+      button.replaceChildren(icon(now ? "done" : "add"), words[now ? 1 : 0]);
+    },
+    change,
+  );
+}
+
+/** @param {PhonePerson} person */
+const face = ({ name, role, photo }) =>
+  h(
+    "div",
+    { class: "face" },
+    h("span", { class: "photo" }, name.slice(0, 1), picture(photo)),
+    h("strong", {}, name),
+    role ? h("small", {}, role) : null,
+  );
+
+/**
+ * @param {HTMLElement} view
+ * @param {string} key
+ * @param {PhoneTitle} title
+ * @param {HTMLElement} top
+ * @param {AbortSignal} signal
+ */
+function draw(view, key, title, top, signal) {
+  const { card, next, seasons, trailer } = title;
+  document.title = `${card.title} | Kunai`;
+  cards.set(key, card);
+  if (title.backdrop && !art.has(key)) {
+    art.set(key, title.backdrop);
+    top.prepend(picture(title.backdrop, true) ?? "");
+  }
+  const series = seasons.length > 0;
+  const resuming = next.resumeSeconds > 0;
+  const label = series
+    ? `${resuming ? "Continue" : "Play"} ${code(next)}`
+    : resuming
+      ? `Continue from ${clock(next.resumeSeconds)}`
+      : "Play";
+  const overview = title.overview
+    ? h(
+        "p",
+        { class: "clamp dim", click: () => overview?.classList.toggle("clamp") },
+        title.overview,
+      )
+    : null;
+  const similar = h("div");
+  view.replaceChildren(
+    top,
+    h(
+      "div",
+      { class: "title" },
+      h("h1", {}, card.title),
+      h(
+        "p",
+        { class: "small dim" },
+        h("span", { class: card.kind }, KINDS[card.kind]),
+        ...[...title.facts, ...title.genres.slice(0, 3)].map((fact) => `, ${fact}`),
+      ),
+      title.note ? h("p", { class: "small" }, title.note) : null,
+      h(
+        "button",
+        { class: "go", type: "button", click: () => void start(key, series ? next : undefined) },
+        icon("play"),
+        label,
+      ),
+      h(
+        "div",
+        { class: "actions" },
+        toggle(title.saved, ["My list", "On my list"], (on) => ask("/api/save", { key, on })),
+        // A series whose seasons did not load is still a series.
+        series || card.kind === "series"
+          ? null
+          : toggle(title.finished === true, ["Watched", "Watched"], (on) =>
+              ask("/api/watched", { key, on }),
+            ),
+        trailer
+          ? h(
+              "button",
+              { class: "quiet", type: "button", click: () => openOutside(trailer) },
+              "Trailer",
+            )
+          : null,
+        resuming
+          ? h(
+              "button",
+              {
+                class: "quiet",
+                type: "button",
+                click: () => void start(key, series ? next : undefined, 0),
+              },
+              "Play from the start",
+            )
+          : null,
+      ),
+      overview,
+    ),
+    ...(series
+      ? [
+          episodeList({
+            key,
+            seasons,
+            at: next,
+            choose: (episode) => void start(key, episode),
+            signal,
+          }),
+        ]
+      : []),
+    ...(title.cast.length > 0
+      ? [
+          h(
+            "section",
+            { class: "row" },
+            h("h2", {}, "Cast"),
+            h("div", { class: "strip" }, ...title.cast.map(face)),
+          ),
+        ]
+      : []),
+    similar,
+  );
+  settle();
+  void addSimilar(similar, key, signal);
+}
+
+/** Without it the page is only shorter. @param {HTMLElement} place @param {string} key @param {AbortSignal} signal */
+async function addSimilar(place, key, signal) {
+  /** @type {{ cards: PhoneCard[] } | null} */
+  const found = await ask(`/api/similar?${new URLSearchParams({ key })}`, undefined, signal).catch(
+    () => null,
+  );
+  if (!signal.aborted && found && found.cards.length > 0)
+    place.replaceChildren(row("More like this", found.cards));
+}

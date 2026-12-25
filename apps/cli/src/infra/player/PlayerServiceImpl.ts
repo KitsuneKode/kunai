@@ -62,6 +62,7 @@ import type {
   PlayerService,
 } from "./PlayerService";
 import { promptlessResumeStartAt } from "./promptless-resume-start";
+import { streamLoadOptions } from "./stream-load-options";
 type PlaybackTargets = Pick<PlayerCycleOptions, "urlKind" | "subtitleUrlKind" | "subtitleMedia">;
 
 export class PlayerServiceImpl implements PlayerService {
@@ -741,11 +742,8 @@ export class PlayerServiceImpl implements PlayerService {
         subtitleTracks: stream.subtitleList,
         displayTitle: options.displayTitle,
         startAt: stream.isLive ? undefined : promptlessResumeStartAt(options),
-        requiresYtdl: stream.requiresYtdl,
+        ...streamLoadOptions(stream),
         resolveGate: stream,
-        ytdlFormat: stream.ytdlFormat,
-        ytdlRawOptions: stream.ytdlRawOptions,
-        isLive: stream.isLive,
         attach: options.attach,
         timing: options.timing,
         stremioAddon: isStremioPlayback(stream),

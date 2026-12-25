@@ -7,7 +7,8 @@ export interface HeadlessSearchContainer {
   readonly config: Pick<
     Container["config"],
     "offlineMode" | "provider" | "animeProvider" | "youtubeProvider" | "animeLanguageProfile"
-  >;
+  > &
+    Partial<Pick<Container["config"], "youtubeLanguageProfile" | "youtubeMetadata">>;
   readonly providerRegistry: Container["providerRegistry"];
   readonly searchRegistry: Pick<SearchRegistry, "getDefault" | "getForProvider">;
 }
@@ -50,6 +51,8 @@ export async function runHeadlessSearchJson(options: HeadlessSearchOptions): Pro
       mode: options.mode,
       providerId,
       animeLanguageProfile: config.animeLanguageProfile,
+      youtubeLanguageProfile: config.youtubeLanguageProfile,
+      youtubeDearrow: config.youtubeMetadata?.dearrow === true,
       providerRegistry: options.container.providerRegistry,
       searchRegistry: options.container.searchRegistry,
       signal: options.signal,

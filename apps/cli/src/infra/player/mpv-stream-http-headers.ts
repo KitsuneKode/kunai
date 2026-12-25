@@ -291,6 +291,7 @@ export type PersistentLoadfileOptions = {
   readonly alang?: string;
   readonly slang?: string;
   readonly sid?: "no" | "auto";
+  readonly vid?: "no" | "auto";
   readonly "subs-fallback"?: "no" | "default" | "yes";
   readonly "chapters-file"?: string;
   /** mpv's `--ytdl` is a yes/no flag: whether ytdl_hook runs at all. */
@@ -352,6 +353,7 @@ export type PersistentLoadfileMediaOptions = {
   readonly ytdlFormat?: string;
   readonly ytdlRawOptions?: string;
   readonly isLive?: boolean;
+  readonly audioOnly?: boolean;
   readonly urlKind?: MpvUrlKind;
   /** Kunai audio setting: a language code, or the mode "sub"/"dub". */
   readonly audioPreference?: string;
@@ -391,6 +393,11 @@ export function buildPersistentLoadfileOptions(
     loadOptions["tls-verify"] = "no";
   }
 
+  if (ytdlOptions?.audioOnly === true) {
+    loadOptions.vid = "no";
+  } else if (ytdlOptions?.audioOnly === false) {
+    loadOptions.vid = "auto";
+  }
   if (ytdlOptions?.chaptersFile) {
     loadOptions["chapters-file"] = ytdlOptions.chaptersFile;
   }

@@ -125,6 +125,8 @@ export type VlcItem = {
   /** The saved audio and subtitle choices, in the words mpv's options take. */
   readonly audioPreference?: string;
   readonly subtitlePreference?: string;
+  /** Play sound only without decoding video. */
+  readonly audioOnly?: boolean;
 };
 
 export type VlcLaunchInput = VlcItem & {
@@ -158,6 +160,7 @@ export function vlcItemOptions(item: VlcItem): string[] {
   const subtitles = toMpvLanguageToken(item.subtitlePreference, { forSubtitle: true });
   if (subtitles === "no") options.push(":no-spu");
   else if (subtitles && subtitles !== "orig") options.push(`:sub-language=${subtitles}`);
+  if (item.audioOnly) options.push(":no-video");
   return options;
 }
 

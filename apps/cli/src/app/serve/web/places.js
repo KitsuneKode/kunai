@@ -1,0 +1,49 @@
+/**
+ * Where the page is. The address keeps it, so Back and a reload both work.
+ *
+ * @import { PhoneLane } from "../phone-types"
+ * @typedef {"home" | "search" | "list" | "settings"} Tab
+ * @typedef {{ view: Tab | "title", key?: string, query?: string, genre?: string, lane?: PhoneLane }} Place
+ */
+
+/** @type {Map<string, number>} */
+const scrolled = new Map();
+
+/** What draws a place. `app.js` fills it in. */
+export const drawing = { show: () => {} };
+
+/** @returns {Place} */
+export function here() {
+  const query = new URLSearchParams(location.search);
+  const key = query.get("title");
+  if (key) return { view: "title", key };
+  const lane = query.get("lane") === "anime" ? "anime" : "screen";
+  const genre = query.get("genre");
+  if (genre) return { view: "search", genre, lane };
+  const page = query.get("page");
+  if (page === "list" || page === "settings") return { view: page };
+  const words = query.get("q") ?? "";
+  return words || page === "search" ? { view: "search", query: words } : { view: "home" };
+}
+
+/** @param {Place} place */
+export function addressOf({ view, key, query, genre, lane }) {
+  const words = new URLSearchParams();
+  if (key) words.set("title", key);
+  else if (genre) {
+    words.set("genre", genre);
+    words.set("lane", lane ?? "screen");
+  } else if (query) words.set("q", query);
+  else if (view !== "home") words.set("page", view);
+  return words.size > 0 ? `/?${words}` : "/";
+}
+
+/** @param {Place} place */
+export function go(place) {
+  scrolled.set(location.search, scrollY);
+  history.pushState(null, "", addressOf(place));
+  drawing.show();
+}
+
+/** Puts a page back where it was left, once enough of it is there. */
+export const settle = () => scrollTo(0, scrolled.get(location.search) ?? 0);

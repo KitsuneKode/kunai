@@ -26,7 +26,15 @@ const MARKER_KINDS = [
   { key: "intro", title: "Intro", fallbackMs: 90_000 },
   { key: "credits", title: "Credits", fallbackMs: 90_000 },
   { key: "preview", title: "Preview", fallbackMs: 30_000 },
+  { key: "sponsor", title: "Sponsor", fallbackMs: 30_000 },
 ] as const;
+
+function sanitizeChapterTitle(title: string): string {
+  return title
+    .replace(/[\r\n]+/g, " ")
+    .replace(/[\\=;#]/g, "\\$&")
+    .trim();
+}
 
 /**
  * Builds non-overlapping, continuous chapter segments from timing metadata.
@@ -47,9 +55,39 @@ export function buildChapterSegmentsFromTiming(
       markers.push({
         startMs: Math.round(startMs),
         endMs: Math.round(hasEnd ? endMs : startMs + fallbackMs),
-        title,
+        title: range.label?.trim() || title,
       });
     }
+  }
+
+  const creatorChapters = (timing.chapters ?? [])
+    .filter(
+      (ch) => Number.isFinite(ch.startMs) && Number.isFinite(ch.endMs) && ch.endMs > ch.startMs,
+    )
+    .map((ch) => ({
+      startMs: Math.max(0, Math.round(ch.startMs)),
+      endMs: Math.round(ch.endMs),
+      title: ch.title.trim(),
+    }))
+    .filter((ch) => ch.title.length > 0)
+    .sort((a, b) => a.startMs - b.startMs);
+
+  if (creatorChapters.length > 0) {
+    if (markers.length === 0) return creatorChapters;
+    const combined = [...creatorChapters, ...markers].sort(
+      (a, b) => a.startMs - b.startMs || a.endMs - b.endMs,
+    );
+    const out: ChapterSegment[] = [];
+    for (let i = 0; i < combined.length; i++) {
+      const item = combined[i];
+      if (!item) continue;
+      const next = combined[i + 1];
+      const endMs = next
+        ? Math.max(item.startMs + 100, Math.min(item.endMs, next.startMs))
+        : item.endMs;
+      out.push({ startMs: item.startMs, endMs, title: item.title });
+    }
+    return out;
   }
 
   if (markers.length === 0) return [];
@@ -127,7 +165,7 @@ export function buildFfmetadataChaptersFromTiming(
     lines.push("TIMEBASE=1/1000");
     lines.push(`START=${ch.startMs}`);
     lines.push(`END=${ch.endMs}`);
-    lines.push(`title=${ch.title}\n`);
+    lines.push(`title=${sanitizeChapterTitle(ch.title)}\n`);
   }
 
   return lines.join("\n");

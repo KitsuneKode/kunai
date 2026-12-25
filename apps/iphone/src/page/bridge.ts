@@ -18,6 +18,7 @@ export type Question =
     }
   | { readonly read: string }
   | { readonly write: string; readonly data: string }
+  | { readonly open: string }
   | { readonly closed: true };
 
 export type Answer = {

@@ -20,6 +20,9 @@ import {
 } from "@/domain/playback/progress-engage-policy";
 import type { EpisodeInfo, PlaybackResult, StreamInfo, TitleInfo } from "@/domain/types";
 import { createStreamGateway, type StreamGateway } from "@/infra/player/stream-gateway";
+import { AniSkipTimingSource } from "@/infra/timing/AniSkipTimingSource";
+import { IntroDbTimingSource } from "@/infra/timing/IntroDbTimingSource";
+import { PlaybackTimingAggregator } from "@/infra/timing/PlaybackTimingAggregator";
 import { PlaybackHistoryLedger } from "@/services/continuation/playback-history-ledger";
 import { readBoundedBody } from "@/services/network/bounded-body";
 import type {
@@ -41,7 +44,14 @@ import { firstToPlay, type Look, type Pace } from "./first-to-play";
 import { historyLookup, modeOf, type KnownTitle } from "./phone-library";
 import { type BrowserMedia, browserMedia, opensAlone } from "./phone-opens";
 import { toWebVtt } from "./phone-subtitles";
-import type { PhoneAsked, PhonePlay, PhoneProgress, PhoneSubtitle } from "./phone-types";
+import type {
+  PhoneAsked,
+  PhoneAudio,
+  PhonePlay,
+  PhoneProgress,
+  PhoneSkip,
+  PhoneSubtitle,
+} from "./phone-types";
 
 /** Streams looked at for one Play before saying none of them suits a browser. */
 const MAX_STREAMS = 5;
@@ -65,6 +75,10 @@ export type PhoneRequest = {
   readonly start: number;
   /** The session the browser could not play, so its stream is not offered again. */
   readonly failed?: string;
+  /** The one source to ask, when someone picked it. */
+  readonly source?: string;
+  /** What an anime should speak this time, whatever the settings say. */
+  readonly audio?: PhoneAudio;
   readonly signal: AbortSignal;
 };
 
@@ -97,6 +111,9 @@ export type PhoneContainer = Pick<Container, "historyRepository" | "playbackEven
     Pick<
       Container["config"],
       | "autoNext"
+      | "skipCredits"
+      | "skipIntro"
+      | "skipRecap"
       | "favoriteSources"
       | "getRaw"
       | "quitNearEndThresholdMode"
@@ -116,6 +133,7 @@ export type PhoneContainer = Pick<Container, "historyRepository" | "playbackEven
 export type PhonePlaybackOptions = {
   readonly openGateway?: () => StreamGateway;
   readonly searchSubtitles?: typeof resolveSubtitlesByTmdbId;
+  readonly timing?: Pick<PlaybackTimingAggregator, "resolve">;
   readonly openingLimitMs?: number;
   /**
    * Only when the page runs on the machine Kunai runs on, so both reach the same
@@ -151,6 +169,17 @@ type Found = {
 };
 /** What a Play has asked so far. A retry goes on from the one before it. */
 type Trail = { readonly blocked: string[]; readonly asked: Set<string> };
+
+const communityTiming = new PlaybackTimingAggregator([IntroDbTimingSource, AniSkipTimingSource]);
+
+/** What the chosen stream speaks. A source without a dub answers with the original. */
+function spoken({ providerResolveResult, audioLanguages }: StreamInfo): PhoneAudio {
+  const chosen = providerResolveResult?.streams.find(
+    ({ id }) => id === providerResolveResult.selectedStreamId,
+  );
+  const says = chosen?.presentation ?? (audioLanguages?.includes("en") ? "dub" : "sub");
+  return says === "dub" ? "dub" : "original";
+}
 
 /** The language's name, else what the source calls the track. */
 function languageLabel(language: string | undefined, display: string | undefined): string {
@@ -281,6 +310,12 @@ export class PhonePlayback {
       start: request.start,
       source:
         this.container.providerRegistry.getMetadata(found.providerId)?.name ?? found.providerId,
+      sourceId: found.providerId,
+      sources: this.sourcesOf(request).map((id) => ({
+        id,
+        name: this.container.providerRegistry.getMetadata(id)?.name ?? id,
+      })),
+      audio: request.known.lane === "anime" ? spoken(stream) : undefined,
       showSubtitles: Boolean(stream.subtitle),
       autoNext: this.container.config.autoNext,
       subtitles: phoneSubtitles(stream).map(({ label, language }, index): PhoneSubtitle => ({
@@ -289,6 +324,41 @@ export class PhonePlayback {
         language,
       })),
     };
+  }
+
+  /** Where people usually skip ahead, for what a device is playing. */
+  async skips(device: string, id: string, signal: AbortSignal): Promise<readonly PhoneSkip[]> {
+    const session = this.devices.get(device);
+    if (session?.id !== id) return [];
+    const { title, episode, known, providerId } = session;
+    const mode =
+      known.lane === "anime" ? "anime" : title.type === "movie" ? "movie" : ("series" as const);
+    const timing = await (this.options.timing ?? communityTiming).resolve(
+      title,
+      episode,
+      mode,
+      signal,
+      { providerId },
+    );
+    if (!timing) return [];
+    const { skipIntro, skipRecap, skipCredits } = this.container.config;
+    const alone = { intro: skipIntro, recap: skipRecap, credits: skipCredits, preview: false };
+    return (["recap", "intro", "credits", "preview"] as const).flatMap((kind) =>
+      timing[kind].flatMap(({ startMs, endMs }): readonly PhoneSkip[] => {
+        const from = (startMs ?? 0) / 1_000;
+        return endMs && endMs / 1_000 > from
+          ? [{ kind, from, to: endMs / 1_000, alone: alone[kind] }]
+          : [];
+      }),
+    );
+  }
+
+  /** Every source that may have a title. */
+  private sourcesOf({ title, known }: PhoneRequest): readonly string[] {
+    return this.container.providerRegistry
+      .getCompatible(title, modeOf(known.lane))
+      .map(({ metadata }) => metadata.id)
+      .filter((id) => !isStremioAddonProviderId(id));
   }
 
   /** Asks a source and then the next, the way Kunai does for mpv. */
@@ -322,14 +392,9 @@ export class PhonePlayback {
     { blocked, asked }: Trail,
     { first, get }: NonNullable<PhonePlaybackOptions["direct"]>,
   ): Promise<Found | null> {
-    const { device, title, known, providerId } = request;
-    const compatible = new Set(
-      this.container.providerRegistry
-        .getCompatible(title, modeOf(known.lane))
-        .map(({ metadata }) => metadata.id)
-        .filter((id) => !isStremioAddonProviderId(id)),
-    );
-    const order = [...new Set([...first, providerId, ...compatible])]
+    const { device, providerId, source } = request;
+    const compatible = new Set(this.sourcesOf(request));
+    const order = [...new Set(source ? [source] : [...first, providerId, ...compatible])]
       .filter((id) => compatible.has(id))
       .slice(0, MAX_RACING);
     // What was asked before may still have another version, after the ones that were not.
@@ -453,20 +518,16 @@ export class PhonePlayback {
    * Where to ask, in order. A stream that would not start is often a slow site,
    * and its next file is as slow, so what was asked before comes after the others.
    */
-  private sourcesFor(
-    { title, known, providerId }: PhoneRequest,
-    asked: ReadonlySet<string>,
-  ): string[] {
+  private sourcesFor(request: PhoneRequest, asked: ReadonlySet<string>): string[] {
+    const { providerId, source } = request;
+    if (source) return this.sourcesOf(request).includes(source) ? [source] : [];
     if (asked.size === 0) return [providerId];
-    const others = this.container.providerRegistry
-      .getCompatible(title, modeOf(known.lane))
-      .map(({ metadata }) => metadata.id)
-      .filter((id) => !asked.has(id) && !isStremioAddonProviderId(id));
+    const others = this.sourcesOf(request).filter((id) => !asked.has(id));
     return [...others.slice(0, MAX_STREAMS - 1), providerId];
   }
 
   private resolve(
-    { title, episode, known, providerId, signal }: PhoneRequest,
+    { title, episode, known, providerId, source, audio, signal }: PhoneRequest,
     blocked: readonly string[],
     alone = false,
   ) {
@@ -479,13 +540,13 @@ export class PhonePlayback {
         episode,
         mode,
         providerId,
-        audioPreference: playbackAudioPreference(profile),
+        audioPreference: audio ?? playbackAudioPreference(profile),
         subtitlePreference: playbackSubtitlePreference(profile),
         qualityPreference: playbackQualityPreference(profile),
         startupPriority: config.startupPriority,
         favoriteSourceNames: config.favoriteSources,
-        // In a race the others are already being asked.
-        recoveryMode: alone ? "manual" : config.recoveryMode,
+        // In a race the others are already being asked, and a picked source stands alone.
+        recoveryMode: alone || source ? "manual" : config.recoveryMode,
         preferFreshStream: blocked.length > 0,
         blockedStreamUrls: blocked,
         excludeStremioAddons: true,

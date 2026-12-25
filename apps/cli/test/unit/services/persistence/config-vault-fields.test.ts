@@ -105,6 +105,18 @@ describe("config-vault-fields", () => {
     expect(dirty).toEqual([]);
   });
 
+  test("a YouTube switch is not read as clearing the saved token", () => {
+    const prev = makeConfig({});
+    for (const change of [{ audioOnly: true }, { dearrow: true }]) {
+      const next = makeConfig({
+        youtubeMetadata: { ...DEFAULT_CONFIG.youtubeMetadata, ...change },
+      });
+      expect(
+        collectDirtyVaultFields(prev, next, { youtubeMetadata: next.youtubeMetadata }),
+      ).toEqual([]);
+    }
+  });
+
   test("collectDirtyVaultFields detects secret rotation, explicit clear, and flat updates", () => {
     const prev = makeConfig({
       youtubeMetadata: { ...DEFAULT_CONFIG.youtubeMetadata, poToken: "po-1" },

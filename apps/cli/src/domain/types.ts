@@ -159,6 +159,7 @@ export interface StreamInfo {
   readonly ytdlRawOptions?: string;
   readonly isLive?: boolean;
   readonly liveStatus?: string;
+  readonly audioOnly?: boolean;
   readonly providerResolveResult?: SharedProviderResolveResult;
   readonly cacheProvenance?:
     | "fresh"
@@ -218,6 +219,8 @@ export interface SearchResult {
   readonly artwork?: ProviderArtworkInfo;
   readonly languageEvidence?: readonly ProviderLanguageEvidence[];
   readonly durationSeconds?: number;
+  /** Where a pasted link asks this video to start. */
+  readonly startSeconds?: number;
   readonly channelTitle?: string;
   readonly channelId?: string;
   readonly viewCount?: number;
@@ -290,6 +293,13 @@ export function isDetachedHandoffResult(
 export interface PlaybackTimingSegment {
   readonly startMs: number | null;
   readonly endMs: number | null;
+  readonly label?: string;
+}
+
+export interface PlaybackChapter {
+  readonly startMs: number;
+  readonly endMs: number;
+  readonly title: string;
 }
 
 export interface PlaybackTimingMetadata {
@@ -299,6 +309,10 @@ export interface PlaybackTimingMetadata {
   readonly recap: readonly PlaybackTimingSegment[];
   readonly credits: readonly PlaybackTimingSegment[];
   readonly preview: readonly PlaybackTimingSegment[];
+  /** YouTube SponsorBlock skip spans; kept apart from `credits` so outro never marks completion. */
+  readonly sponsor?: readonly PlaybackTimingSegment[];
+  /** Creator chapter markers (e.g. YouTube chapters) for player chapter navigation. */
+  readonly chapters?: readonly PlaybackChapter[];
 }
 
 // Metadata for UI display
