@@ -66,6 +66,34 @@ test("home starts with what you were watching, then Up Next", async () => {
   expect(rows[1]?.cards[0]).toMatchObject({ title: "Waiting", kind: "film" });
 });
 
+test("a new home has a row of films and series and one of anime", async () => {
+  const popular = (id: string, title: string) => ({
+    results: [{ id, title, type: "series", year: "2026", overview: "", posterPath: null }],
+  });
+  const { rows } = await library({
+    trending: async (mode) =>
+      (mode === "anime" ? popular("9", "Drawn") : popular("8", "Filmed")) as never,
+  }).phone.home(quiet);
+  expect(rows.map(({ label, cards }) => [label, cards[0]?.title])).toEqual([
+    ["Popular films and series this week", "Filmed"],
+    ["Popular anime this week", "Drawn"],
+  ]);
+});
+
+test("one catalog that does not answer leaves the other row", async () => {
+  const { rows } = await library({
+    trending: async (mode) => {
+      if (mode !== "anime") throw new Error("offline");
+      return {
+        results: [
+          { id: "9", title: "Drawn", type: "series", year: "2026", overview: "", posterPath: null },
+        ],
+      } as never;
+    },
+  }).phone.home(quiet);
+  expect(rows.map(({ label }) => label)).toEqual(["Popular anime this week"]);
+});
+
 test("a title page opens on the episode and the second you left", async () => {
   const askedFor: string[] = [];
   const { phone, watch } = library({

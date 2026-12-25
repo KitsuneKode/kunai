@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-24"
+lastReviewed: "2026-12-25"
 ---
 
 # Feature Map
@@ -40,6 +40,7 @@ cli-args.ts → main.ts → container/ → app/bootstrap → app/session (Sessio
 | `--open` / `kunai://` protocol                                      | `apps/cli/src/domain/share/*`, `app/bootstrap/resolve-share-target.ts`                                             | [share-links.md](./share-links.md)                                                                          |
 | Container / DI wiring                                               | `apps/cli/src/container/*` (`container.ts` is a barrel)                                                            | [architecture.md](./architecture.md)                                                                        |
 | Mobile terminal host proof                                          | `apps/mobile/src/entry.ts`, `application/*`, `runtime/{android,ashell}/*`                                          | [mobile-terminal-runtime.md](./mobile-terminal-runtime.md) · [mobile-device-lab.md](./mobile-device-lab.md) |
+| Android app                                                         | `apps/android/src/in/kitsunekode/kunai/*.java`, `apps/android/scripts/build.ts`, `apps/android/test/device.ts`     | [2026-10-11-mobile-parity-and-phone-web.md](../.plans/2026-10-11-mobile-parity-and-phone-web.md)            |
 
 ## Shell (Ink)
 

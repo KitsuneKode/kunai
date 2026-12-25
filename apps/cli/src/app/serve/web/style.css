@@ -455,6 +455,20 @@ input::-webkit-search-cancel-button {
     aspect-ratio: auto;
   }
 }
+/* The Android app's small window over other apps: the picture and nothing else. */
+.small-window #player {
+  overflow: hidden;
+  padding: 0;
+}
+.small-window #screen video {
+  height: 100dvh;
+  aspect-ratio: auto;
+}
+.small-window #playing,
+.small-window video::-webkit-media-controls {
+  display: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;

@@ -129,19 +129,25 @@ export class PhoneLibrary {
   }
 
   async home(signal: AbortSignal): Promise<PhoneHome> {
-    const lane: PhoneLane = this.container.config.defaultMode === "anime" ? "anime" : "screen";
-    const trending = await this.catalog.trending(modeOf(lane), signal).catch(() => null);
+    const lanes: readonly PhoneLane[] =
+      this.container.config.defaultMode === "anime" ? ["anime", "screen"] : ["screen", "anime"];
+    const popular = await Promise.all(lanes.map((lane) => this.popularRow(lane, signal)));
     const rows = [
       { label: "Continue watching", cards: this.continueCards() },
       { label: "Up Next", cards: this.queueCards() },
-      {
-        label: trending ? describeTrending(trending) : "Popular this week",
-        cards: (trending?.results ?? [])
-          .slice(0, ROW_LIMIT)
-          .map((result) => this.card(result, lane)),
-      },
+      ...popular,
     ];
     return { rows: rows.filter((row) => row.cards.length > 0) };
+  }
+
+  private async popularRow(lane: PhoneLane, signal: AbortSignal) {
+    const found = await this.catalog.trending(modeOf(lane), signal).catch(() => null);
+    if (!found) return { label: "", cards: [] };
+    const what = lane === "anime" ? "anime" : "films and series";
+    return {
+      label: describeTrending(found, undefined, what),
+      cards: found.results.slice(0, ROW_LIMIT).map((result) => this.card(result, lane)),
+    };
   }
 
   async search(query: string, lane: PhoneLane, signal: AbortSignal): Promise<PhoneSearch> {

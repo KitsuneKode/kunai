@@ -77,3 +77,24 @@ export type PhoneProgress = {
 };
 
 export type PhoneError = { readonly error: string; readonly pair?: true; readonly locked?: true };
+
+/** What the Android app shows on the lock screen. `Playing.java` reads it. Times are in seconds. */
+export type PhoneNowPlaying = {
+  readonly title: string;
+  readonly detail: string | undefined;
+  readonly poster: string | undefined;
+  readonly paused: boolean;
+  readonly position: number;
+  readonly duration: number;
+  readonly width: number;
+  readonly height: number;
+};
+
+/** What the Android app (`apps/android`) adds to the page as `window.KunaiApp`. */
+export type PhoneApp = {
+  /** Takes `PhoneNowPlaying` as JSON: Android's bridge carries plain text only. */
+  readonly playing: (json: string) => void;
+  readonly closed: () => void;
+  /** The page is drawn, so the app can put the cursor in the search box. */
+  readonly ready: () => void;
+};

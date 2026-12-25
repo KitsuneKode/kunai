@@ -75,7 +75,7 @@ describe("before a phone connects", () => {
   test("it gets the empty page and nothing else", async () => {
     const { ask, played } = harness();
     expect((await ask("/")).status).toBe(200);
-    for (const script of ["/app.js", "/parts.js"])
+    for (const script of ["/app.js", "/parts.js", "/stream.js", "/hls.js"])
       expect((await ask(script)).headers.get("content-type")).toStartWith("text/javascript");
     for (const path of ["/api/home", "/api/title?key=film", "/s/x/0", "/api/anything"])
       expect((await ask(path)).status).toBe(401);

@@ -7,3 +7,12 @@ declare module "*/web/parts.js" {
   const source: string;
   export default source;
 }
+declare module "*/web/stream.js" {
+  const source: string;
+  export default source;
+}
+/** Kept as a file: it is large, and most phones never ask for it. */
+declare module "hls.js/dist/hls.min.mjs" {
+  const path: string;
+  export default path;
+}

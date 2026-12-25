@@ -1,7 +1,7 @@
 /**
  * The pieces the phone page is drawn from. Nothing here keeps state.
  *
- * @import { PhoneEpisodeRef, PhoneError } from "../phone-types"
+ * @import { PhoneEpisode, PhoneEpisodeRef, PhoneError, PhoneNowPlaying, PhonePlay } from "../phone-types"
  */
 
 /**
@@ -78,4 +78,66 @@ export function clock(seconds) {
   return shown
     .map((part, index) => (index === 0 ? String(part) : String(part).padStart(2, "0")))
     .join(":");
+}
+
+/**
+ * @param {PhoneEpisode} episode
+ * @param {() => void} click
+ */
+export function episodeButton(episode, click) {
+  const facts = [
+    episode.finished ? "Watched" : undefined,
+    episode.minutes ? `${episode.minutes} min` : undefined,
+  ].filter((fact) => fact !== undefined);
+  return h(
+    "button",
+    { class: "episode", type: "button", click },
+    h(
+      "span",
+      { class: "still" },
+      String(episode.episode),
+      picture(episode.still),
+      meter(episode.progress),
+    ),
+    h(
+      "span",
+      {},
+      h("strong", {}, `${episode.episode}. ${episode.name}`),
+      facts.length > 0 && h("small", { class: "dim small" }, facts.join(", ")),
+    ),
+  );
+}
+
+/**
+ * What the app shows about the video on its lock screen controls.
+ *
+ * @param {PhonePlay} play
+ * @param {HTMLVideoElement} video
+ * @returns {PhoneNowPlaying}
+ */
+export function nowPlaying({ title, detail, poster }, video) {
+  return {
+    title,
+    detail,
+    poster,
+    paused: video.paused,
+    position: video.currentTime,
+    duration: Number.isFinite(video.duration) ? video.duration : 0,
+    width: video.videoWidth,
+    height: video.videoHeight,
+  };
+}
+
+/**
+ * @param {string} words
+ * @param {() => void} again
+ */
+export function problem(words, again) {
+  for (const old of document.querySelectorAll("#view .note")) old.remove();
+  return h(
+    "div",
+    { class: "note", role: "alert" },
+    h("p", {}, words),
+    h("button", { class: "quiet", type: "button", click: again }, "Try again"),
+  );
 }
