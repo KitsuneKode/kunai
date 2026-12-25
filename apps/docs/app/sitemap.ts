@@ -17,6 +17,7 @@ const PAGE_FILES = {
     "apps/docs/lib/sponsors.ts",
   ],
   "/help": ["apps/docs/lib/help-content.ts"],
+  "/phone": ["apps/docs/app/phone/page.tsx"],
   "/privacy": ["apps/docs/app/privacy/page.tsx"],
 } as const;
 

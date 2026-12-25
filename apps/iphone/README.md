@@ -22,7 +22,10 @@ It needs iOS 17.1 or newer. Older versions give a page no way to play video in p
 
 ## Install
 
-In Scriptable, tap `+`, paste this and tap the play button. It adds a script called
+[kunai.kitsunekode.in/phone](https://kunai.kitsunekode.in/phone) has a button for each
+step. It serves `src/host/Kunai.js` as a `.scriptable` file, which Scriptable adds.
+
+Without the site: in Scriptable, tap `+`, paste this and tap the play button. It adds a script called
 Kunai and opens it.
 
 ```js
