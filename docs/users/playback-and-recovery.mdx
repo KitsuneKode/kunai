@@ -140,8 +140,8 @@ gets:
   tracker sync;
 - completion and the next episode, startup-stall and "video isn't decoding"
   recovery to another source;
-- auto-skip of intros, recaps and credits (the same toggles as mpv, and the
-  skip key for a segment you are in), by seeking past them;
+- auto-skip of intros, recaps and credits, after a three-second count on the
+  picture, with the same toggles as mpv;
 - autoplay in one window: the next episode opens in the VLC window you are
   already watching instead of a new one;
 - provider streams that need special headers, through Kunai's local stream
@@ -157,8 +157,13 @@ These keys work in VLC's own window while Kunai plays:
 | `Enter`     | Skips the intro, recap or credits when Kunai offers it |
 | `Backspace` | Starts over, for ten seconds after an episode resumes  |
 | `n`, `p`    | Next and previous episode                              |
+| `?`         | Opens Kunai's menu on the picture                      |
 
-Not yet in VLC: Kunai's own menu and share key. Use `--player mpv` for those.
+In the menu, press a number: copy a link to this moment, pick another source,
+quality or episode, switch between sub and dub, reload the stream, or turn
+automatic skipping on and off. It lists only what the title has, and closes by
+itself after ten seconds.
+
 VLC's toolbar Next and Previous buttons start the same episode again, so use
 the keys.
 

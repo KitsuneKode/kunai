@@ -392,7 +392,7 @@ export async function launchPlayback(input: PlayerLaunchInput): Promise<Playback
       onShareCopied: (shareCopy) => {
         updatePlaybackFeedback(context, {
           note: shareCopy?.copied
-            ? "Share link copied from mpv."
+            ? "Link copied."
             : shareCopy
               ? `Share link (copy manually): ${shareCopy.url}`
               : "Could not build a share link for this title.",

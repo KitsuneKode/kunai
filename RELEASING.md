@@ -219,6 +219,12 @@ when an older release returns HTTP 404/410 for its archive metadata or asset.
 Do not dispatch a release until the complete archive-consumer stack and these
 protected preservation gates are green.
 
+A release may also carry small updates: `<program>.from-<previous version>.zst`,
+listed in `SHA256SUMS.differences`. The publish job makes them from the previous
+release while the new one is a draft. The updater tries them first and falls back
+to the archive whatever goes wrong, so they are never required and a failure there
+does not stop a release. The rebuilt program must match the signed `SHA256SUMS`.
+
 The blocking native matrix downloads this preserved candidate on Linux, macOS,
 and Windows. Each host serves only its exact archive and both checksum
 manifests from a loopback fixture, runs the checked-out production installer in
@@ -381,14 +387,14 @@ binaries do not embed the pin.
 
 ### Signed statement format (`kunai-release-manifest v1`)
 
-`SHA256SUMS.sig` and `SHA256SUMS.archives.sig` are raw 64-byte Ed25519
-signatures. Neither covers the manifest bytes directly. Each covers this
+`SHA256SUMS.sig`, `SHA256SUMS.archives.sig` and `SHA256SUMS.differences.sig` are
+raw 64-byte Ed25519 signatures. None covers the manifest bytes directly. Each covers this
 statement, ASCII, LF line endings, one trailing LF, nothing else:
 
 ```text
 kunai-release-manifest v1
 version: <X.Y.Z>
-file: <SHA256SUMS | SHA256SUMS.archives>
+file: <SHA256SUMS | SHA256SUMS.archives | SHA256SUMS.differences>
 sha256: <64 lowercase hex digits: SHA-256 of the manifest bytes>
 ```
 

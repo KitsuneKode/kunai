@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-22T20:07:30Z"
+lastReviewed: "2026-12-25"
 ---
 
 # Kunai Release Reliability Gate
@@ -67,7 +67,8 @@ uses those same verified bytes rather than repacking them.
 For native release assets, the legacy `SHA256SUMS` name continues to cover the
 ten raw compatibility binaries because already-published installers and
 updaters request it. `SHA256SUMS.archives` separately covers every
-archive. Verification rejects
+archive. Small updates (`SHA256SUMS.differences`) are optional and left out of
+this exact set. Verification rejects
 missing, duplicate, unexpected, empty, oversized, hash-mismatched, or
 non-canonical assets. A canonical archive has one entry whose name is the raw
 asset name and no directory prefix; tar metadata is normalized with executable
@@ -125,6 +126,11 @@ header, type, name, size, checksum, padding, and two-block trailer before asking
 the host `tar` to stream only the verified member. Absolute/traversal paths,
 links, reparse entries, duplicates, extra/missing/wrong payloads, malformed
 containers, and size bombs fail closed and leave no staging or activation state.
+
+Before the archive, the TypeScript updater tries the small update for the version
+it has (`native-installer/release-difference.ts`): signed list, checked file,
+rebuilt program checked against `SHA256SUMS`. Any failure there continues with
+the archive under the rules above, so it can only save a download.
 
 Only HTTP 404/410 from `SHA256SUMS.archives` or the archive asset selects the raw
 compatibility path for older releases. Timeouts, 5xx responses, checksum

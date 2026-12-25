@@ -30,6 +30,7 @@ import {
 import { shouldWriteReleaseChecksums } from "../../../../../scripts/release-binary-checksums";
 import {
   assertExpectedReleaseState,
+  releaseDownloadArguments,
   verifyDownloadedReleaseAssets,
 } from "../../../../../scripts/verify-github-release-assets";
 import { verifyReleaseArtifactDirectory } from "../../../../../scripts/verify-release-artifact-directory";
@@ -561,6 +562,11 @@ describe("release workflow candidate-before-publication contract", () => {
     expect(pub.match(/--attestation-repo/g)).toHaveLength(2);
     expect(pub.match(/--attestation-source-digest/g)).toHaveLength(2);
     expect(pub).toContain("--expect-public");
+  });
+
+  test("verification downloads the required files and no small update", () => {
+    const args = releaseDownloadArguments("v1.0.0", "/tmp/x", ["kunai-linux-x64", "SHA256SUMS"]);
+    expect(args.slice(-4)).toEqual(["--pattern", "kunai-linux-x64", "--pattern", "SHA256SUMS"]);
   });
 
   test("release-state verification fails closed for draft and public boundaries", () => {

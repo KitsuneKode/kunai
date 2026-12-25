@@ -1,0 +1,71 @@
+name: VLC player
+
+# Plays through a real VLC on macOS and Windows. The parity jobs in ci.yml
+# install mpv only, so without this the paths VLC is found at, its settings file
+# and its control interface would be code nobody has run on those systems.
+#
+# Not a merge gate: it installs a desktop app from a public mirror. It runs when
+# the VLC code changes, and weekly, since a new VLC can change its answers.
+
+on:
+  pull_request:
+    paths:
+      - "apps/cli/src/infra/player/vlc/**"
+      - "apps/cli/test/integration/vlc-player-native.test.ts"
+      - ".github/workflows/vlc-player.yml"
+  schedule:
+    - cron: "41 5 * * 3" # Wednesdays 05:41 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vlc-player-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Automated builds and installed-binary checks must never create analytics identities.
+  DO_NOT_TRACK: "1"
+
+jobs:
+  play:
+    name: Real VLC on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-latest]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-bun-monorepo
+        with:
+          turbo-cache-prefix: vlc-player
+          skip-turbo-cache: "true"
+
+      - name: Install VLC and ffmpeg (macOS)
+        if: runner.os == 'macOS'
+        timeout-minutes: 10
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+          HOMEBREW_NO_ENV_HINTS: "1"
+        run: |
+          brew install --cask vlc
+          brew install ffmpeg
+
+      - name: Install VLC and ffmpeg (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        timeout-minutes: 10
+        run: choco install vlc ffmpeg --yes --no-progress
+
+      - name: Play through VLC
+        timeout-minutes: 8
+        shell: bash
+        env:
+          KUNAI_REQUIRE_NATIVE: "1"
+        run: bun run --cwd apps/cli test:file -- test/integration/vlc-player-native.test.ts
