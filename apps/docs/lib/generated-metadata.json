@@ -1,6 +1,6 @@
 {
-  "version": "0.5.0",
-  "cliVersion": "0.5.0",
+  "version": "0.6.0",
+  "cliVersion": "0.6.0",
   "commandCount": 91,
   "providerIds": [
     "vidlink",
