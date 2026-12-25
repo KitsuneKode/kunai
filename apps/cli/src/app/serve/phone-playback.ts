@@ -114,6 +114,8 @@ export type PhonePlaybackOptions = {
   readonly openGateway?: () => StreamGateway;
   readonly searchSubtitles?: typeof resolveSubtitlesByTmdbId;
   readonly openingLimitMs?: number;
+  /** Only when the page runs on the machine Kunai runs on, so both reach the same addresses. */
+  readonly direct?: boolean;
   /** Told after the history has it, so a watch on the phone reaches AniList and Trakt too. */
   readonly onSaved?: (titleId: string, saved: HistoryProgress) => void;
 };
@@ -131,6 +133,16 @@ export function browserMedia(contentType: string, head: Uint8Array): BrowserMedi
     return "hls";
   // ISO media (MP4) names itself in its fifth to eighth byte. Matroska, DASH and FLV do not play.
   return text.slice(4, 8) === "ftyp" ? "file" : null;
+}
+
+/** The address a page can open by itself. One whose source wants headers only answers Kunai. */
+export function directAddress({
+  url,
+  headers,
+}: Pick<StreamInfo, "url" | "headers">): string | undefined {
+  const wanted = new Headers(headers);
+  const picky = wanted.has("referer") || wanted.has("origin") || wanted.has("cookie");
+  return url.startsWith("https://") && !picky ? url : undefined;
 }
 
 const languageNames = new Intl.DisplayNames(["en"], { type: "language", fallback: "none" });
@@ -246,6 +258,7 @@ export class PhonePlayback {
       return {
         session: session.id,
         media: opened.mediaUrl,
+        direct: this.options.direct ? directAddress(stream) : undefined,
         kind: opened.kind,
         title: title.name,
         detail:

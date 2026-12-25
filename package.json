@@ -8,6 +8,7 @@
       "apps/cli",
       "apps/mobile",
       "apps/docs",
+      "apps/iphone",
       "apps/relay-server",
       "apps/analytics-ingest",
       "packages/*"

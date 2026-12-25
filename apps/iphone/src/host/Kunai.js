@@ -1,0 +1,136 @@
+// Variables used by Scriptable.
+// These must be at the very top of the file. Do not edit.
+// icon-color: pink; icon-glyph: play-circle;
+
+// Kunai for iPhone, run by the free app Scriptable.
+// The page beside this script is Kunai itself. This script fetches for it, keeps its files,
+// and brings a newer page when there is one.
+
+const HOME = "https://raw.githubusercontent.com/KitsuneKode/kunai/iphone-page/";
+const files = FileManager.local();
+const folder = files.joinPath(files.documentsDirectory(), "kunai");
+const at = (name) => files.joinPath(folder, name);
+const KEPT = ["settings.json", "library.sqlite", "cache.sqlite", "next.json"];
+
+if (!files.fileExists(folder)) files.createDirectory(folder, true);
+
+async function download(name) {
+  const request = new Request(HOME + name);
+  const data = await request.load();
+  if (request.response.statusCode !== 200)
+    throw new Error(`${name} answered ${request.response.statusCode}`);
+  return data;
+}
+
+/** Fetches the page, and this script, when there is a newer one. The next start uses them. */
+async function update() {
+  const version = await download("version.txt");
+  const wanted = version.toRawString().trim();
+  const have = files.fileExists(at("version.txt"))
+    ? files.readString(at("version.txt")).trim()
+    : "";
+  if (wanted === have) return;
+  const [page, script] = [await download("page.html"), await download("Kunai.js")];
+  files.write(at("page.html"), page);
+  const own = files.isFileStoredIniCloud(module.filename) ? FileManager.iCloud() : files;
+  own.write(module.filename, script);
+  files.write(at("version.txt"), version);
+}
+
+/** Text that stays readable on any poster. */
+function onPoster(text, strength) {
+  text.textColor = new Color("#ffffff", strength);
+  text.shadowColor = Color.black();
+  text.shadowRadius = 6;
+}
+
+/** What to go on with, for the Home Screen and the Lock Screen. A tap opens Kunai. */
+async function widget() {
+  const next = files.fileExists(at("next.json"))
+    ? JSON.parse(files.readString(at("next.json")))
+    : { title: "Kunai", detail: "Open it to find something to watch" };
+  const card = new ListWidget();
+  card.url = URLScheme.forRunningScript();
+  const small = (config.widgetFamily ?? "").startsWith("accessory");
+  if (!small) {
+    card.backgroundColor = new Color("#0b0b0a");
+    const poster = next.poster
+      ? await new Request(next.poster).loadImage().catch(() => null)
+      : null;
+    if (poster) card.backgroundImage = poster;
+    card.addSpacer();
+  }
+  const title = card.addText(next.title);
+  title.font = Font.semiboldSystemFont(small ? 13 : 16);
+  title.lineLimit = 2;
+  if (!small) onPoster(title, 1);
+  if (next.detail) {
+    const detail = card.addText(next.detail);
+    detail.font = Font.systemFont(small ? 12 : 13);
+    if (!small) onPoster(detail, 0.85);
+  }
+  Script.setWidget(card);
+}
+
+const view = new WebView();
+let open = true;
+
+const say = (code) => view.evaluateJavaScript(`${code}; 0`);
+const text = (value) => JSON.stringify(String(value ?? ""));
+
+async function fetchFor(id, { url, method, headers, body, follow }) {
+  const request = new Request(url);
+  request.method = method;
+  request.headers = headers;
+  request.timeoutInterval = 30;
+  if (body) request.body = Data.fromBase64String(body);
+  if (!follow) request.onRedirect = () => null;
+  const data = await request.load();
+  const { statusCode, headers: said, url: last } = request.response;
+  // Cookies are not among the headers Scriptable gives.
+  const cookies = (request.response.cookies ?? []).map(({ name, value }) => `${name}=${value}`);
+  const all = cookies.length > 0 ? { ...said, "set-cookie": cookies.join(", ") } : said;
+  await say(
+    `kunai.reply(${id}, ${statusCode}, "${data?.toBase64String() ?? ""}", ${JSON.stringify(all ?? {})}, ${text(last ?? url)})`,
+  );
+}
+
+async function answer(question) {
+  const { id, fetch, read, write, data } = JSON.parse(question);
+  try {
+    if (fetch) return await fetchFor(id, fetch);
+    const name = read ?? write;
+    if (!KEPT.includes(name)) throw new Error("not one of Kunai's files");
+    if (read) {
+      const found = files.fileExists(at(name)) ? files.read(at(name)).toBase64String() : null;
+      return await say(
+        `kunai.reply(${id}, ${found === null ? 404 : 200}, "${found ?? ""}", {}, "")`,
+      );
+    }
+    files.write(at(name), Data.fromBase64String(data));
+    await say(`kunai.reply(${id}, 200, "", {}, "")`);
+  } catch (error) {
+    if (open) await say(`kunai.fail(${id}, ${text(error)})`).catch(() => {});
+  }
+}
+
+async function listen() {
+  while (open) {
+    const question = await view.evaluateJavaScript("kunai.next(completion)", true);
+    if (question) void answer(question);
+  }
+}
+
+async function run() {
+  if (!files.fileExists(at("page.html"))) await update();
+  await view.loadHTML(files.readString(at("page.html")), "https://kunai.invalid/");
+  const closed = view.present(true).then(() => {
+    open = false;
+  });
+  await Promise.race([closed, listen()]);
+  // Ready for the next start, without making this one wait.
+  await update().catch(() => {});
+}
+
+await(config.runsInWidget ? widget() : run());
+Script.complete();

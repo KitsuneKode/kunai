@@ -19,7 +19,7 @@ import {
   problem,
   Refused,
 } from "./parts.js";
-import { canHelp, playInPieces } from "./stream.js";
+import { canHelp, loadTrack, playInPieces, wantsPieces } from "./stream.js";
 
 const REPORT_EVERY_MS = 10_000;
 const START_LIMIT_MS = 30_000;
@@ -391,7 +391,6 @@ let reports = 0;
 
 const NEEDS_ANOTHER_BROWSER =
   "This browser cannot play the kind of stream Kunai found. Use a current version of it, or of Chrome, Firefox or Safari.";
-const OPENS_HLS = video.canPlayType("application/vnd.apple.mpegurl") !== "";
 
 /**
  * @param {string} key
@@ -451,7 +450,7 @@ async function find(from) {
     mine.play = play;
     mine.begun = false;
     mine.pieces = false;
-    if (play.kind === "hls" && !OPENS_HLS && !canHelp()) {
+    if (wantsPieces(play, video) && !canHelp()) {
       // Another source may have a plain file.
       mine.unsupported = true;
       return another();
@@ -469,12 +468,14 @@ async function find(from) {
 function open(play) {
   letGo();
   video.replaceChildren(
-    ...play.subtitles.map(({ src, label, language }) =>
-      h("track", { kind: "subtitles", src, label, srclang: language }),
-    ),
+    ...play.subtitles.map(({ src, label, language }) => {
+      const track = h("track", { kind: "subtitles", label, srclang: language });
+      queueMicrotask(() => void loadTrack(track, src).catch(() => {}));
+      return track;
+    }),
   );
-  if (play.kind === "hls" && !OPENS_HLS) void openInPieces(play, play.start);
-  else video.src = play.media;
+  if (wantsPieces(play, video)) void openInPieces(play, play.start);
+  else video.src = play.direct ?? play.media;
   video.addEventListener(
     "loadedmetadata",
     () => {
@@ -521,7 +522,7 @@ async function openInPieces(play, from) {
   clearTimeout(startLimit);
   startLimit = setTimeout(another, START_LIMIT_MS);
   try {
-    const release = await playInPieces(video, play.media, from, broke);
+    const release = await playInPieces(video, play, from, broke);
     if (now?.play !== play) return release();
     letGo = release;
     roll(play);
