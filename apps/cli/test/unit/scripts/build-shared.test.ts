@@ -105,8 +105,10 @@ test("the program carries a small phone page that stands on its own", async () =
   });
   const program = (await built.outputs[0]?.text()) ?? "";
   expect(program).toContain("/api/progress");
-  expect(program).not.toContain("./parts.js");
-  expect(program.length).toBeLessThan((await Bun.file(join(page, "app.js")).text()).length * 0.7);
+  expect(program).not.toMatch(/from\s*"\.\//);
+  const written = await Array.fromAsync(new Bun.Glob("*.js").scan({ cwd: page, absolute: true }));
+  const sizes = await Promise.all(written.map((path) => Bun.file(path).text()));
+  expect(program.length).toBeLessThan(sizes.join("").length * 0.7);
 });
 
 test("the program carries the stream player squeezed, and not as a script", async () => {
@@ -304,11 +306,11 @@ describe("release build shared options", () => {
     // Pinned on purpose: raising the ratchet has to be a deliberate edit with a
     // documented measurement in build-shared.ts, not a number that drifts up
     // whenever a bundle grows.
-    // Last raised 3419 → 3420 for asking sources side by side, measured with
+    // Last raised 3420 → 3427 for the phone page's states, measured with
     // Bun 1.5.0 (see build-shared.ts).
-    expect(NPM_BUNDLE_BUDGET_KB).toBe(3_420);
-    expect(() => assertNpmBundleBudget(3_502_080)).not.toThrow();
-    expect(() => assertNpmBundleBudget(3_502_081)).toThrow("budget 3420 KiB");
+    expect(NPM_BUNDLE_BUDGET_KB).toBe(3_427);
+    expect(() => assertNpmBundleBudget(3_509_248)).not.toThrow();
+    expect(() => assertNpmBundleBudget(3_509_249)).toThrow("budget 3427 KiB");
   });
 
   test("enforces per-target compiled binary size budget and supports bytecode opt-in", () => {

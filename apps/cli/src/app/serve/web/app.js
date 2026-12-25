@@ -2,7 +2,7 @@
  * The phone page. Served as it is written, so it stays plain JavaScript; the
  * types come from `phone-types.ts` and `web/tsconfig.json` checks them.
  *
- * @import { PhoneApp, PhoneCard, PhoneEpisode, PhoneEpisodeRef, PhoneError, PhoneHome, PhoneLane, PhoneNowPlaying, PhonePlay, PhoneProgress, PhoneSearch, PhoneTitle } from "../phone-types"
+ * @import { PhoneCard, PhoneEpisode, PhoneEpisodeRef, PhoneError, PhoneHome, PhoneLane, PhoneSearch, PhoneTitle } from "../phone-types"
  * @typedef {{ view: "home" | "title", key?: string, query?: string }} Place
  */
 
@@ -11,71 +11,38 @@ import {
   code,
   episodeButton,
   h,
+  icon,
   message,
   meter,
   need,
-  nowPlaying,
   picture,
-  problem,
   Refused,
 } from "./parts.js";
-import { canHelp, loadTrack, playInPieces, wantsPieces } from "./stream.js";
+import { close, isOpen, start } from "./player.js";
+import { episodeBones, homeBones, notice, problem, searchBones, titleBones } from "./states.js";
+import { app, art, ask, cards, lastHome, listed, newHome, unpaired } from "./talk.js";
 
-const REPORT_EVERY_MS = 10_000;
-const START_LIMIT_MS = 30_000;
-const NEXT_IN_SECONDS = 8;
-const MAX_VERSIONS = 4;
-
+const TYPING_MS = 350;
 const view = need("view", HTMLElement);
-const player = need("player", HTMLElement);
-const video = need("video", HTMLVideoElement);
-const cover = need("cover", HTMLElement);
-const playing = need("playing", HTMLElement);
-/** The Android app around this page. A browser has none. */
-const app = /** @type {{ KunaiApp?: PhoneApp }} */ (window).KunaiApp;
-
-/**
- * @param {string} path
- * @param {object} [body]
- * @param {AbortSignal} [signal]
- */
-async function ask(path, body, signal) {
-  let answer;
-  try {
-    answer = await fetch(path, {
-      method: body ? "POST" : "GET",
-      headers: body ? { "content-type": "application/json" } : {},
-      body: body && JSON.stringify(body),
-      signal: signal ?? null,
-      // Where you stopped still arrives when the page closes.
-      keepalive: path === "/api/progress",
-    });
-  } catch (error) {
-    if (signal?.aborted) throw error;
-    throw new Refused({
-      error:
-        "Kunai did not answer. Check that it is still running and that you are on the same Wi-Fi.",
-    });
-  }
-  const value = await answer
-    .json()
-    .catch(() => ({ error: "Kunai sent something this page could not read." }));
-  if (answer.ok) return value;
-  if (value.pair) showPairing();
-  throw new Refused(value);
-}
-
-/** Titles seen so far, so the player can name what it is still looking for. @type {Map<string, string>} */
-const names = new Map();
 
 const KINDS = { anime: "Anime", series: "Series", film: "Film" };
+
+/** Where Play goes when Kunai has not said: the start. @param {PhoneCard} card */
+const firstOf = ({ kind, episode }) =>
+  episode ?? (kind === "film" ? undefined : { season: 1, episode: 1 });
+
+/** @param {PhoneCard} card */
+const factsOf = (card) => [
+  h("span", { class: card.kind }, KINDS[card.kind]),
+  card.year && card.year !== "?" ? ` ${card.year}` : null,
+];
 
 /**
  * @param {PhoneCard} card
  * @param {boolean} [resume]
  */
 function cardButton(card, resume = false) {
-  names.set(card.key, card.title);
+  cards.set(card.key, card);
   return h(
     "button",
     {
@@ -86,11 +53,40 @@ function cardButton(card, resume = false) {
     },
     h("span", { class: "poster" }, card.title, picture(card.poster), meter(card.progress)),
     h("strong", {}, card.title),
+    h("small", {}, ...(card.detail ? [card.detail] : factsOf(card))),
+  );
+}
+
+/** The first thing on the home page: what you were watching, or the most popular title. @param {PhoneCard} card */
+function leadCard(card) {
+  cards.set(card.key, card);
+  const resuming = card.detail !== undefined;
+  const open = () => go({ view: "title", key: card.key });
+  return h(
+    "section",
+    { class: "lead", "aria-label": card.title },
     h(
-      "small",
-      {},
-      card.detail ?? h("span", { class: card.kind }, KINDS[card.kind]),
-      !card.detail && card.year ? ` ${card.year}` : null,
+      "button",
+      { class: "lead-picture", type: "button", "aria-label": `About ${card.title}`, click: open },
+      picture(card.poster?.replace("/w342/", "/w780/"), true),
+    ),
+    h(
+      "div",
+      { class: "lead-words" },
+      h("h1", {}, card.title),
+      h("p", { class: "small dim" }, ...(card.detail ? [card.detail] : factsOf(card))),
+      card.progress ? h("div", { class: "lead-meter" }, meter(card.progress)) : null,
+      h(
+        "div",
+        { class: "actions" },
+        h(
+          "button",
+          { class: "go", type: "button", click: () => void start(card.key, firstOf(card)) },
+          icon("play"),
+          resuming ? "Continue" : "Play",
+        ),
+        h("button", { class: "quiet", type: "button", click: open }, "Details"),
+      ),
     ),
   );
 }
@@ -126,72 +122,81 @@ async function show() {
   loading = new AbortController();
   const { signal } = loading;
   const place = here();
-  try {
-    if (place.view === "title" && place.key) await showTitle(place.key, signal);
-    else await showHome(place.query ?? "", signal);
-    if (signal.aborted) return;
-    scrollTo(0, scrolled.get(location.search) ?? 0);
-    app?.ready();
-  } catch (error) {
-    if (signal.aborted) return;
-    if (error instanceof Refused && error.answer.pair) return;
-    view.append(problem(message(error), () => void show()));
-  }
+  if (place.view === "title" && place.key) await showTitle(place.key, signal);
+  else await showHome(place.query ?? "", signal);
+  if (!signal.aborted) app?.ready();
 }
 
-/** @param {string} words */
-const waiting = (words) => h("div", { class: "note dim", role: "status" }, words);
+/** Puts a page back where it was left, once enough of it is there. */
+const settle = () => scrollTo(0, scrolled.get(location.search) ?? 0);
 
 /* Home and search */
 
-/** @param {string} query */
-function searchBar(query) {
-  const input = h("input", {
-    type: "search",
-    name: "q",
-    value: query,
-    placeholder: "Search",
-    "aria-label": "Search",
-    enterkeyhint: "search",
-    autocomplete: "off",
-    autocapitalize: "off",
-    spellcheck: "false",
-  });
+const input = h("input", {
+  type: "search",
+  name: "q",
+  placeholder: "Search",
+  "aria-label": "Search",
+  enterkeyhint: "search",
+  autocomplete: "off",
+  autocapitalize: "off",
+  spellcheck: "false",
+});
+const lanes = h("div", { class: "lanes", role: "group", "aria-label": "Search in" });
+const body = h("div");
+/** @type {ReturnType<typeof setTimeout> | undefined} */
+let typing;
+
+/** Goes to what is in the search box. While typing, one step back leaves the whole search. */
+function search() {
+  clearTimeout(typing);
+  const query = input.value.trim();
+  const before = here().query ?? "";
+  if (query === before) return;
+  if (!before || !query) return go({ view: "home", query });
+  history.replaceState(null, "", `/?${new URLSearchParams({ q: query })}`);
+  void show();
+}
+
+input.addEventListener("input", () => {
+  clearTimeout(typing);
+  const { length } = input.value.trim();
+  if (length !== 1) typing = setTimeout(search, length === 0 ? 0 : TYPING_MS);
+});
+const bar = h(
+  "header",
+  { class: "bar" },
+  h(
+    "form",
+    {
+      role: "search",
+      submit: (event) => {
+        event.preventDefault();
+        input.blur();
+        search();
+      },
+    },
+    input,
+  ),
+  lanes,
+);
+
+/** @param {PhoneLane} to */
+function chooseLane(to) {
+  lane = to;
+  localStorage.setItem("kunai-lane", to);
+  void show();
+}
+
+function drawLanes() {
   /** @param {PhoneLane} name @param {string} label */
   const choice = (name, label) =>
     h(
       "button",
-      {
-        type: "button",
-        "aria-pressed": String(lane === name),
-        click: () => {
-          lane = name;
-          localStorage.setItem("kunai-lane", name);
-          if (input.value.trim() !== query) return go({ view: "home", query: input.value.trim() });
-          void show();
-        },
-      },
+      { type: "button", "aria-pressed": String(lane === name), click: () => chooseLane(name) },
       label,
     );
-  return h(
-    "header",
-    { class: "bar" },
-    h(
-      "form",
-      {
-        role: "search",
-        submit: (event) => {
-          event.preventDefault();
-          input.blur();
-          go({ view: "home", query: input.value.trim() });
-        },
-      },
-      input,
-    ),
-    query
-      ? h("div", { class: "lanes" }, choice("screen", "Films and series"), choice("anime", "Anime"))
-      : null,
-  );
+  lanes.replaceChildren(choice("screen", "Films and series"), choice("anime", "Anime"));
 }
 
 /**
@@ -200,64 +205,122 @@ function searchBar(query) {
  */
 async function showHome(query, signal) {
   document.title = query ? `${query} | Kunai` : "Kunai";
-  view.replaceChildren(searchBar(query), waiting(query ? "Searching" : "Loading"));
-  const bar = view.firstElementChild ?? "";
-  if (query) {
-    const parameters = new URLSearchParams({ q: query, lane });
-    /** @type {PhoneSearch} */
-    const found = await ask(`/api/search?${parameters}`, undefined, signal);
-    if (signal.aborted) return;
-    if (found.cards.length > 0) {
-      view.replaceChildren(
-        bar,
-        h("div", { class: "grid" }, ...found.cards.map((card) => cardButton(card))),
-      );
-      return;
-    }
-    const other = lane === "anime" ? "Films and series" : "Anime";
-    view.replaceChildren(
-      bar,
-      h(
-        "div",
-        { class: "note" },
-        h(
-          "p",
-          {},
-          found.failed
-            ? "Search is not answering right now. Try again in a minute."
-            : `Nothing found for ${query}. Check the spelling, or look in ${other}.`,
-        ),
-      ),
-    );
+  if (document.activeElement !== input) input.value = query;
+  // Moving the box would close the keyboard someone is typing on.
+  if (bar.parentElement !== view) view.replaceChildren(bar, body);
+  lanes.hidden = !query;
+  if (query) await showFound(query, signal);
+  else await showRows(signal);
+}
+
+/**
+ * @param {string} query
+ * @param {AbortSignal} signal
+ */
+async function showFound(query, signal) {
+  drawLanes();
+  // What was found for the letters so far stays, a little paler, until the next arrives.
+  if (body.querySelector(".found")) body.classList.add("old");
+  else body.replaceChildren(searchBones());
+  /** @type {PhoneSearch} */
+  let found;
+  try {
+    found = await ask(`/api/search?${new URLSearchParams({ q: query, lane })}`, undefined, signal);
+  } catch (error) {
+    if (!signal.aborted) refused(error, body);
     return;
   }
-  /** @type {PhoneHome} */
-  const home = await ask("/api/home", undefined, signal);
   if (signal.aborted) return;
-  view.replaceChildren(
-    bar,
-    ...home.rows.map(({ label, cards }) =>
-      h(
-        "section",
-        { class: "row" },
-        h("h2", {}, label),
-        h(
-          "div",
-          { class: "strip" },
-          ...cards.map((card) => cardButton(card, card.detail !== undefined)),
+  body.classList.remove("old");
+  if (found.cards.length > 0) {
+    body.replaceChildren(
+      h("div", { class: "grid found" }, ...found.cards.map((card) => cardButton(card))),
+    );
+    return settle();
+  }
+  const other = lane === "anime" ? "Films and series" : "Anime";
+  body.replaceChildren(
+    found.failed
+      ? problem("Search is not answering right now.", () => void show())
+      : problem(
+          `Nothing found for ${query}. Check the spelling, or look in the other list.`,
+          () => chooseLane(lane === "anime" ? "screen" : "anime"),
+          `Search in ${other}`,
         ),
-      ),
-    ),
-    ...(home.rows.length === 0
-      ? [
-          h(
-            "div",
-            { class: "note" },
-            h("p", {}, "Search for a film, a series or an anime to start."),
-          ),
-        ]
-      : []),
   );
+}
+
+/** Says why something is missing, unless the page has already gone to the pairing code. @param {unknown} error @param {HTMLElement} place */
+function refused(error, place) {
+  if (error instanceof Refused && error.answer.pair) return;
+  place.classList.remove("old");
+  place.replaceChildren(problem(message(error), () => void show()));
+}
+
+/** @type {{ home: PhoneHome | null, rows: Node[] }} */
+let drawn = { home: null, rows: [] };
+
+/** @param {PhoneHome} home */
+function drawRows(home) {
+  // Drawn once and kept, so each row stays where a finger left it.
+  if (!drawn.home || JSON.stringify(drawn.home) !== JSON.stringify(home)) {
+    const [lead] = home.rows[0]?.cards ?? [];
+    drawn = {
+      home,
+      rows: [
+        ...(lead ? [leadCard(lead)] : []),
+        ...home.rows
+          .map(({ label, cards: all }) => ({ label, some: all.filter((card) => card !== lead) }))
+          .filter(({ some }) => some.length > 0)
+          .map(({ label, some }) =>
+            h(
+              "section",
+              { class: "row" },
+              h("h2", {}, label),
+              h(
+                "div",
+                { class: "strip" },
+                ...some.map((card) => cardButton(card, card.detail !== undefined)),
+              ),
+            ),
+          ),
+      ],
+    };
+  }
+  if (body.firstChild !== drawn.rows[0] || body.childNodes.length !== drawn.rows.length)
+    body.replaceChildren(...drawn.rows);
+  body.classList.remove("old");
+}
+
+/** @param {AbortSignal} signal */
+async function showRows(signal) {
+  const last = lastHome();
+  if (last && last.rows.length > 0) {
+    drawRows(last);
+    settle();
+  } else body.replaceChildren(homeBones());
+  try {
+    const home = await newHome();
+    if (signal.aborted) return;
+    if (home.failed && last) {
+      body.prepend(notice("The newest titles did not load.", () => void show()));
+      return;
+    }
+    if (home.rows.length > 0) drawRows(home);
+    if (home.failed)
+      return body[home.rows.length > 0 ? "append" : "replaceChildren"](
+        problem("The popular titles did not load. Check your connection.", () => void show()),
+      );
+    if (home.rows.length === 0)
+      body.replaceChildren(
+        problem("Search for a film, a series or an anime to start.", () => input.focus(), "Search"),
+      );
+    if (!last) settle();
+  } catch (error) {
+    if (signal.aborted) return;
+    if (last) body.prepend(notice(message(error), () => void show()));
+    else refused(error, body);
+  }
 }
 
 /* One title */
@@ -272,17 +335,57 @@ async function showTitle(key, signal) {
     {
       class: "back",
       type: "button",
+      "aria-label": "Back",
       click: () => (history.length > 1 ? history.back() : go({ view: "home" })),
     },
-    "Back",
+    icon("back"),
   );
-  view.replaceChildren(back, waiting("Loading"));
-  /** @type {PhoneTitle} */
-  const title = await ask(`/api/title?${new URLSearchParams({ key })}`, undefined, signal);
-  if (signal.aborted) return;
+  const top = h("div", { class: "backdrop" }, picture(art.get(key), true), back);
+  const rest = h("div", {}, titleBones());
+  // What the list already said is drawn at once.
+  const card = cards.get(key);
+  view.replaceChildren(
+    top,
+    ...(card
+      ? [
+          h(
+            "div",
+            { class: "title" },
+            h("h1", {}, card.title),
+            h("p", { class: "small dim" }, ...factsOf(card)),
+          ),
+        ]
+      : []),
+    rest,
+  );
+  scrollTo(0, 0);
+  document.title = `${card?.title ?? "Title"} | Kunai`;
+  try {
+    // From the last home, a title can be opened before Kunai has listed it again.
+    await listed();
+    /** @type {PhoneTitle} */
+    const title = await ask(`/api/title?${new URLSearchParams({ key })}`, undefined, signal);
+    if (signal.aborted) return;
+    drawTitle(key, title, top, signal);
+  } catch (error) {
+    if (!signal.aborted) refused(error, rest);
+  }
+}
+
+/**
+ * @param {string} key
+ * @param {PhoneTitle} title
+ * @param {HTMLElement} top
+ * @param {AbortSignal} signal
+ */
+function drawTitle(key, title, top, signal) {
   const { card, next, seasons } = title;
   document.title = `${card.title} | Kunai`;
-  names.set(key, card.title);
+  cards.set(key, card);
+  if (title.backdrop && !art.has(key)) {
+    art.set(key, title.backdrop);
+    top.prepend(picture(title.backdrop, true) ?? "");
+  }
   const series = seasons.length > 0;
   const resuming = next.resumeSeconds > 0;
   const label = series
@@ -298,8 +401,7 @@ async function showTitle(key, signal) {
       )
     : null;
   view.replaceChildren(
-    back,
-    title.backdrop ? h("div", { class: "backdrop" }, picture(title.backdrop, true)) : "",
+    top,
     h(
       "div",
       { class: "title" },
@@ -310,9 +412,11 @@ async function showTitle(key, signal) {
         h("span", { class: card.kind }, KINDS[card.kind]),
         ...[...title.facts, ...title.genres.slice(0, 3)].map((fact) => `, ${fact}`),
       ),
+      title.note ? h("p", { class: "small" }, title.note) : null,
       h(
         "button",
         { class: "go", type: "button", click: () => void start(key, series ? next : undefined) },
+        icon("play"),
         label,
       ),
       resuming &&
@@ -328,7 +432,8 @@ async function showTitle(key, signal) {
       overview,
     ),
   );
-  if (series) await showEpisodes(key, title, signal);
+  settle();
+  if (series) void showEpisodes(key, title, signal);
 }
 
 /**
@@ -350,7 +455,7 @@ async function showEpisodes(key, { seasons, next }, signal) {
         "aria-pressed",
         String(button.getAttribute("data-season") === String(season)),
       );
-    list.replaceChildren(waiting("Loading episodes"));
+    list.replaceChildren(episodeBones());
     try {
       const parameters = new URLSearchParams({ key, season: String(season) });
       /** @type {{ episodes: PhoneEpisode[] }} */
@@ -359,7 +464,7 @@ async function showEpisodes(key, { seasons, next }, signal) {
       list.replaceChildren(
         ...(episodes.length > 0
           ? episodes.map((episode) => episodeButton(episode, () => void start(key, episode)))
-          : [waiting("No episodes listed yet.")]),
+          : [h("div", { class: "note dim" }, "No episodes listed yet.")]),
       );
     } catch (error) {
       if (!stale()) list.replaceChildren(problem(message(error), () => void load(season)));
@@ -379,359 +484,13 @@ async function showEpisodes(key, { seasons, next }, signal) {
   await load(seasons.includes(next.season) ? next.season : (seasons[0] ?? 1));
 }
 
-/* Playing */
-
-/** @type {{ key: string, ref: PhoneEpisodeRef | undefined, play: PhonePlay | null, versions: number, reported: number, begun: boolean, unsupported: boolean, pieces: boolean, work: AbortController } | null} */
-let now = null;
-/** @type {ReturnType<typeof setTimeout> | undefined} */
-let startLimit;
-/** @type {ReturnType<typeof setInterval> | undefined} */
-let countdown;
-/** Lets go of a stream the page itself puts together. */
-let letGo = () => {};
-let reports = 0;
-
-const NEEDS_ANOTHER_BROWSER =
-  "This browser cannot play the kind of stream Kunai found. Use a current version of it, or of Chrome, Firefox or Safari.";
-
-/**
- * @param {string} key
- * @param {PhoneEpisodeRef} [ref]
- * @param {number} [from]
- */
-async function start(key, ref, from) {
-  void report("stopped");
-  // Inside the tap: iPhones only let a video start later if it was touched now.
-  video.load();
-  now?.work.abort();
-  clearInterval(countdown);
-  if (player.hidden) history.pushState({ player: true }, "");
-  player.hidden = false;
-  document.body.style.overflow = "hidden";
-  now = {
-    key,
-    ref,
-    play: null,
-    versions: 0,
-    reported: 0,
-    begun: false,
-    unsupported: false,
-    pieces: false,
-    work: new AbortController(),
-  };
-  await find(from);
-}
-
-/**
- * Asks Kunai for a stream, and again for another when this browser cannot play it.
- *
- * @param {number} [from]
- */
-async function find(from) {
-  const mine = now;
-  if (!mine) return;
-  // Asking twice in a row leaves only the newer question open.
-  mine.work.abort();
-  const work = new AbortController();
-  mine.work = work;
-  const { key, ref } = mine;
-  const failed = mine.play?.session;
-  mine.versions += 1;
-  cover.textContent = failed
-    ? "That version did not play here. Trying another."
-    : "Finding a source";
-  drawPlaying();
-  try {
-    /** @type {PhonePlay} */
-    const play = await ask(
-      "/api/play",
-      { key, season: ref?.season, episode: ref?.episode, start: from, failed },
-      work.signal,
-    );
-    if (now !== mine || work.signal.aborted) return;
-    mine.play = play;
-    mine.begun = false;
-    mine.pieces = false;
-    if (wantsPieces(play, video) && !canHelp()) {
-      // Another source may have a plain file.
-      mine.unsupported = true;
-      return another();
-    }
-    cover.textContent = "Starting";
-    open(play);
-    drawPlaying();
-  } catch (error) {
-    if (now !== mine || work.signal.aborted) return;
-    fail(mine.unsupported ? NEEDS_ANOTHER_BROWSER : message(error));
-  }
-}
-
-/** @param {PhonePlay} play */
-function open(play) {
-  letGo();
-  video.replaceChildren(
-    ...play.subtitles.map(({ src, label, language }) => {
-      const track = h("track", { kind: "subtitles", label, srclang: language });
-      queueMicrotask(() => void loadTrack(track, src).catch(() => {}));
-      return track;
-    }),
-  );
-  if (wantsPieces(play, video)) void openInPieces(play, play.start);
-  else video.src = play.direct ?? play.media;
-  video.addEventListener(
-    "loadedmetadata",
-    () => {
-      // The video before this one may have been closed while it was still loading.
-      if (now?.play !== play) return;
-      if (play.start > 0) video.currentTime = play.start;
-      const first = video.textTracks[0];
-      if (first && play.showSubtitles) first.mode = "showing";
-    },
-    { once: true },
-  );
-  clearTimeout(startLimit);
-  startLimit = setTimeout(another, START_LIMIT_MS);
-  roll(play);
-  if ("mediaSession" in navigator) {
-    navigator.mediaSession.metadata = new MediaMetadata({
-      title: play.detail ? `${play.title}, ${play.detail}` : play.title,
-      artist: "Kunai",
-      artwork: play.poster ? [{ src: play.poster }] : [],
-    });
-  }
-}
-
-/** @param {PhonePlay} play */
-function roll(play) {
-  // A browser that wants another tap leaves its own Play button on the picture.
-  video.play().catch((error) => {
-    if (now?.play !== play) return;
-    const wantsTap = error instanceof DOMException && error.name === "NotAllowedError";
-    if (wantsTap) clearTimeout(startLimit);
-    if (wantsTap || video.readyState > 0) cover.textContent = "";
-  });
-}
-
-/**
- * @param {PhonePlay} play
- * @param {number} from
- */
-async function openInPieces(play, from) {
-  if (!now) return;
-  now.pieces = true;
-  now.begun = false;
-  letGo();
-  clearTimeout(startLimit);
-  startLimit = setTimeout(another, START_LIMIT_MS);
-  try {
-    const release = await playInPieces(video, play, from, broke);
-    if (now?.play !== play) return release();
-    letGo = release;
-    roll(play);
-  } catch {
-    if (now?.play === play) another();
-  }
-}
-
-/**
- * Web views on older Android say they open HLS and even that it plays, then
- * break at one cut into MP4 pieces. The same stream gets a second chance.
- *
- * @param {number} from
- */
-function mend(from) {
-  if (now?.play?.kind !== "hls" || now.pieces || !canHelp()) return false;
-  void openInPieces(now.play, from);
-  return true;
-}
-
-function another() {
-  if (!now?.play || now.begun) return;
-  clearTimeout(startLimit);
-  if (mend(now.play.start)) return;
-  if (now.versions >= MAX_VERSIONS)
-    return fail(
-      now.unsupported
-        ? NEEDS_ANOTHER_BROWSER
-        : "None of the versions Kunai found plays in this browser. Try again later, or play it in Kunai.",
-    );
-  void find(now.play.start);
-}
-
-/** @param {string} words */
-function fail(words) {
-  clearTimeout(startLimit);
-  app?.closed();
-  letGo();
-  video.removeAttribute("src");
-  video.replaceChildren();
-  video.load();
-  cover.textContent = "";
-  drawPlaying(words);
-}
-
-/** @param {string} [trouble] */
-function drawPlaying(trouble) {
-  if (!now) return;
-  const { key, ref, play } = now;
-  playing.replaceChildren(
-    h(
-      "div",
-      {},
-      play && h("h2", {}, play.title),
-      play &&
-        h(
-          "p",
-          { class: "small dim" },
-          [play.detail, `from ${play.source}`].filter(Boolean).join(", "),
-        ),
-    ),
-    trouble ? h("p", { class: "bad", role: "alert" }, trouble) : "",
-    h(
-      "div",
-      { class: "actions" },
-      trouble &&
-        h(
-          "button",
-          { class: "go", type: "button", click: () => void start(key, ref) },
-          "Try again",
-        ),
-      play &&
-        !trouble &&
-        h("button", { class: "quiet", type: "button", click: swap }, "Try another version"),
-      h("button", { class: "quiet", type: "button", click: () => history.back() }, "Close"),
-    ),
-  );
-}
-
-function broke() {
-  if (!now?.play) return;
-  if (!now.begun) return another();
-  if (mend(video.currentTime || now.play.start)) return;
-  // It played and then broke: the same episode from here, from another version.
-  swap();
-}
-
-/** Someone watching a bad copy asks for a different one and keeps their place. */
-function swap() {
-  if (!now?.play) return;
-  const at = video.currentTime;
-  void report("stopped");
-  video.pause();
-  now.versions = 0;
-  void find(at);
-}
-
-function close() {
-  const told = report("stopped");
-  app?.closed();
-  now?.work.abort();
-  now = null;
-  clearTimeout(startLimit);
-  clearInterval(countdown);
-  player.hidden = true;
-  document.body.style.overflow = "";
-  cover.textContent = "";
-  letGo();
-  video.removeAttribute("src");
-  video.replaceChildren();
-  video.load();
-  return told;
-}
-
-/**
- * @param {PhoneProgress["state"]} state
- * @returns {Promise<{ finished: boolean }> | undefined}
- */
-function report(state) {
-  if (!now?.play || !now.begun) return undefined;
-  now.reported = Date.now();
-  const duration = Number.isFinite(video.duration) ? video.duration : 0;
-  /** @type {PhoneProgress} */
-  const body = {
-    session: now.play.session,
-    position: video.currentTime,
-    duration,
-    state,
-    order: (reports += 1),
-  };
-  if (state === "stopped") now.begun = false;
-  return ask("/api/progress", body).catch(() => ({ finished: false }));
-}
-
-/** Keeps the app's lock screen controls and small window in step with the video. */
-function tellApp() {
-  if (!app || !now?.play || !now.begun) return;
-  app.playing(JSON.stringify(nowPlaying(now.play, video)));
-}
-
-async function offerNext() {
-  const mine = now;
-  const ended = report("ended");
-  if (!mine?.ref || !ended) return;
-  mine.begun = false;
-  await ended;
-  /** @type {PhoneTitle | null} */
-  const title = await ask(`/api/title?${new URLSearchParams({ key: mine.key })}`).catch(() => null);
-  if (!title || now !== mine || mine.begun || code(title.next) === code(mine.ref)) return;
-  const { next } = title;
-  let left = NEXT_IN_SECONDS;
-  const button = h("button", {
-    class: "go",
-    type: "button",
-    click: () => void start(mine.key, next),
-  });
-  const label = () => {
-    button.textContent = mine.play?.autoNext
-      ? `Play ${code(next)} (${left})`
-      : `Play ${code(next)}`;
-  };
-  label();
-  playing.prepend(button);
-  if (!mine.play?.autoNext) return;
-  countdown = setInterval(() => {
-    left -= 1;
-    label();
-    if (left > 0) return;
-    clearInterval(countdown);
-    void start(mine.key, next);
-  }, 1_000);
-}
-
-video.addEventListener("playing", () => {
-  if (!now?.play) return;
-  if (countdown) {
-    // They went back into the episode that had ended, so the next one waits.
-    clearInterval(countdown);
-    countdown = undefined;
-    drawPlaying();
-  }
-  now.begun = true;
-  clearTimeout(startLimit);
-  cover.textContent = "";
-  void report("playing");
-});
-video.addEventListener("timeupdate", () => {
-  if (now?.begun && !video.paused && Date.now() - now.reported >= REPORT_EVERY_MS)
-    void report("playing");
-});
-video.addEventListener("pause", () => {
-  if (!video.ended) void report("paused");
-});
-video.addEventListener("seeked", () => void report("seeked"));
-video.addEventListener("ended", () => void offerNext());
-video.addEventListener("error", () => {
-  // Pieces that will not play are first mended by the part that puts them together.
-  if (video.getAttribute("src") && !now?.pieces) broke();
-});
-
-for (const change of ["playing", "pause", "seeked"]) video.addEventListener(change, tellApp);
-
-addEventListener("pagehide", () => void report("stopped"));
 addEventListener("popstate", async () => {
   // The page behind the player shows your place, so it waits for it to be kept.
-  if (!player.hidden) await Promise.race([close(), new Promise((done) => setTimeout(done, 1_000))]);
+  if (isOpen()) await Promise.race([close(), new Promise((done) => setTimeout(done, 1_000))]);
   void show();
+});
+addEventListener("online", () => {
+  if (view.querySelector(".note, .notice")) void show();
 });
 
 /* Connecting */
@@ -739,8 +498,8 @@ addEventListener("popstate", async () => {
 /** @param {string} [words] */
 function showPairing(words) {
   loading.abort();
-  if (!player.hidden) close();
-  const input = h("input", {
+  if (isOpen()) close();
+  const digits = h("input", {
     name: "code",
     inputmode: "numeric",
     autocomplete: "one-time-code",
@@ -760,10 +519,10 @@ function showPairing(words) {
         {
           submit: (event) => {
             event.preventDefault();
-            void pair({ code: input.value }, said);
+            void pair({ code: digits.value }, said);
           },
         },
-        h("label", {}, "Code", input),
+        h("label", {}, "Code", digits),
         h("button", { class: "go", type: "submit" }, "Connect"),
       ),
       said,
@@ -781,12 +540,14 @@ async function pair(attempt, said) {
   );
   if (answer?.ok) return show();
   /** @type {PhoneError} */
-  const refused = (await answer?.json().catch(() => null)) ?? {
+  const answered = (await answer?.json().catch(() => null)) ?? {
     error: "Kunai did not answer. Check that it is still running.",
   };
-  if (said) said.textContent = refused.error;
-  else showPairing(refused.error);
+  if (said) said.textContent = answered.error;
+  else showPairing(answered.error);
 }
+
+unpaired.show = () => showPairing();
 
 const secret = location.hash.slice(1);
 // Out of the address bar at once, so it is not shared or saved with a bookmark.

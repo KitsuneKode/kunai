@@ -10,8 +10,8 @@ const BUFFER = {
   maxMaxBufferLength: 60,
   maxBufferSize: 30_000_000,
   backBufferLength: 20,
-  // What a home line usually carries, so the first picture is not the smallest one.
-  abrEwmaDefaultEstimate: 6_000_000,
+  // Low enough to start soon on a slow line. A quick one gets a sharper picture in seconds.
+  abrEwmaDefaultEstimate: 3_000_000,
 };
 
 /**

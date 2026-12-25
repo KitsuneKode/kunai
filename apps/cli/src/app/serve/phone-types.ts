@@ -16,12 +16,18 @@ export type PhoneCard = {
   readonly progress?: number;
   /** Where Play goes, for a title already started. */
   readonly episode?: PhoneEpisodeRef;
+  /** A film so new that sources seldom have it. */
+  readonly tooNew?: true;
 };
 
 export type PhoneEpisodeRef = { readonly season: number; readonly episode: number };
 
 export type PhoneRow = { readonly label: string; readonly cards: readonly PhoneCard[] };
-export type PhoneHome = { readonly rows: readonly PhoneRow[] };
+export type PhoneHome = {
+  readonly rows: readonly PhoneRow[];
+  /** A list of popular titles that did not load, so the page can offer to try again. */
+  readonly failed?: true;
+};
 export type PhoneSearch = { readonly cards: readonly PhoneCard[]; readonly failed: boolean };
 
 export type PhoneTitle = {
@@ -31,6 +37,8 @@ export type PhoneTitle = {
   /** Short facts in reading order: year, length, rating. */
   readonly facts: readonly string[];
   readonly genres: readonly string[];
+  /** Why this one may not play yet. */
+  readonly note?: string;
   /** Empty for a film. */
   readonly seasons: readonly number[];
   /** What the Play button starts. */

@@ -559,6 +559,7 @@ async function loadTmdbDiscoveryList(signal?: AbortSignal): Promise<SearchResult
         posterPath: readString(record.poster_path) || null,
         posterSource: readString(record.poster_path) ? "TMDB" : undefined,
         artwork: catalogBackdropArtwork(readString(record.backdrop_path)),
+        release: { airDate: readString(record.release_date) || undefined },
         metadataSource: "TMDB trending",
         rating: typeof record.vote_average === "number" ? record.vote_average : null,
         popularity: typeof record.popularity === "number" ? record.popularity : null,

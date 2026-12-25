@@ -60,14 +60,38 @@ export function meter(value) {
 }
 
 /**
+ * A picture that fades in once it is there, over the plain colour it stands on.
+ *
  * @param {string | undefined} src
  * @param {boolean} [soon]
  */
 export function picture(src, soon = false) {
   if (!src) return null;
-  const image = h("img", { src, alt: "", loading: soon ? "eager" : "lazy", decoding: "async" });
+  const image = h("img", { alt: "", loading: soon ? "eager" : "lazy", decoding: "async" });
+  image.addEventListener("load", () => image.classList.add("in"));
   image.addEventListener("error", () => image.remove());
+  image.src = src;
   return image;
+}
+
+const ICONS = {
+  back: "M15 5l-7 7 7 7",
+  play: "M8 5.5v13l10.5-6.5z",
+  done: "M5 12.5l4.5 4.5L19 7.5",
+  none: "M7 12h10",
+  failed: "M6 6l12 12M18 6L6 18",
+};
+
+/** @param {keyof typeof ICONS} name */
+export function icon(name) {
+  const drawing = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  drawing.setAttribute("viewBox", "0 0 24 24");
+  drawing.setAttribute("aria-hidden", "true");
+  drawing.setAttribute("class", `icon ${name}`);
+  const line = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  line.setAttribute("d", ICONS[name]);
+  drawing.append(line);
+  return drawing;
 }
 
 /** @param {number} seconds */
@@ -126,18 +150,4 @@ export function nowPlaying({ title, detail, poster }, video) {
     width: video.videoWidth,
     height: video.videoHeight,
   };
-}
-
-/**
- * @param {string} words
- * @param {() => void} again
- */
-export function problem(words, again) {
-  for (const old of document.querySelectorAll("#view .note")) old.remove();
-  return h(
-    "div",
-    { class: "note", role: "alert" },
-    h("p", {}, words),
-    h("button", { class: "quiet", type: "button", click: again }, "Try again"),
-  );
 }

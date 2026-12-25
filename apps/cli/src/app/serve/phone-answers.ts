@@ -132,10 +132,7 @@ export function createPhoneAnswers(deps: {
     });
     return playing
       ? json(playing)
-      : refuse(
-          "No source has a version a phone can play right now. Try again later, or play it in Kunai.",
-          404,
-        );
+      : refuse("No source had a stream this phone can play. Try again in a few minutes.", 404);
   }
 
   return async (request, body, device, signal) => {

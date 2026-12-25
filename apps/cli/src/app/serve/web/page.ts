@@ -14,11 +14,10 @@ export const pageHtml = `<!doctype html>
 <body>
 <main id="view" tabindex="-1"></main>
 <section id="player" hidden aria-label="Player">
-<div id="screen"><video id="video" controls playsinline preload="metadata"></video><p id="cover" role="status"></p></div>
+<div id="screen"><video id="video" controls playsinline preload="metadata"></video><div id="cover" role="status"></div></div>
 <div id="playing"></div>
 </section>
 <noscript>Kunai needs JavaScript turned on in this browser.</noscript>
-<link rel="modulepreload" href="/parts.js">
 <script src="/app.js" type="module"></script>
 </body>
 </html>
