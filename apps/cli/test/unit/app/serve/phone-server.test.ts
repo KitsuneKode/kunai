@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
 
+import { readProgress } from "@/app/serve/phone-answers";
 import { createPhoneGate } from "@/app/serve/phone-gate";
 import type { PhoneRequest } from "@/app/serve/phone-playback";
-import { createPhoneHandler, listenForPhones, readProgress } from "@/app/serve/phone-server";
+import { createPhoneHandler, listenForPhones } from "@/app/serve/phone-server";
 import type { PhoneProgress } from "@/app/serve/phone-types";
 import type { TitleInfo } from "@/domain/types";
 

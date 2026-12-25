@@ -327,7 +327,7 @@ export class PhoneLibrary {
     };
   }
 
-  private continueCards(): readonly PhoneCard[] {
+  continueCards(): readonly PhoneCard[] {
     return this.container.continueWatchingService.recentRow(ROW_LIMIT).flatMap((decision) => {
       const { anchor } = decision;
       if (!anchor || (decision.state !== "resume" && decision.state !== "next-up")) return [];

@@ -26,9 +26,12 @@ export default function HomePageShell() {
             where you stopped.
           </p>
           <div className="hero__phone">
+            <Link className="button button--ink" href="/phone" prefetch={false}>
+              Get it on your iPhone
+            </Link>
             <SendLink />
             <Link className="link" href="/docs/users/android" prefetch={false}>
-              Try the Android setup (experimental)
+              Try it on Android (experimental)
             </Link>
           </div>
           <InstallBox id="install">

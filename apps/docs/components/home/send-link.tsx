@@ -27,7 +27,7 @@ export function SendLink() {
   };
 
   return (
-    <button type="button" className="button button--ink send" onClick={() => void send()}>
+    <button type="button" className="link send" onClick={() => void send()}>
       <span key={String(copied)}>{copied ? "Link copied" : "Send this page to your computer"}</span>
     </button>
   );

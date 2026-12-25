@@ -55,6 +55,8 @@ export type PhoneSubtitle = {
 export type PhonePlay = {
   readonly session: string;
   readonly media: string;
+  /** The stream's own address, when this page may open it without Kunai in between. */
+  readonly direct?: string;
   readonly kind: "hls" | "file";
   readonly title: string;
   readonly detail?: string;
@@ -74,6 +76,22 @@ export type PhoneProgress = {
   readonly state: "playing" | "paused" | "seeked" | "ended" | "stopped";
   /** Rises with every report, because the network may deliver them out of order. */
   readonly order: number;
+};
+
+/**
+ * On an iPhone all of Kunai runs inside the page (`apps/iphone`), under this
+ * name on `window`. A `<video>` or `<track>` cannot reach it there, `fetch` can.
+ */
+export type PhoneInside = {
+  /** hls.js, which came with the page. */
+  readonly player: () => Promise<typeof import("hls.js")>;
+  /** Plays a plain file whose site only answers Kunai. Resolves to what lets go of it. */
+  readonly playFile: (
+    video: HTMLVideoElement,
+    address: string,
+    start: number,
+    onTrouble: () => void,
+  ) => Promise<() => void>;
 };
 
 export type PhoneError = { readonly error: string; readonly pair?: true; readonly locked?: true };

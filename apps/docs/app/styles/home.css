@@ -671,6 +671,9 @@
     display: grid;
     gap: 0.75rem;
   }
+  .hero__phone .link {
+    justify-self: start;
+  }
   .hero__in {
     display: grid;
     grid-template-columns: minmax(0, 1fr);

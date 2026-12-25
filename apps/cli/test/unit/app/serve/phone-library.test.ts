@@ -47,7 +47,7 @@ function library(catalog: Partial<PhoneCatalog> = {}) {
     episodes: async () => null as never,
     ...catalog,
   });
-  return { phone, queue, watch };
+  return { phone, queue, watch, history };
 }
 
 test("home starts with what you were watching, then Up Next", async () => {
@@ -92,6 +92,19 @@ test("one catalog that does not answer leaves the other row", async () => {
     },
   }).phone.home(quiet);
   expect(rows.map(({ label }) => label)).toEqual(["Popular anime this week"]);
+});
+
+test("a film goes on from the second you left", async () => {
+  const { phone, history } = library({ seasons: async () => null as never });
+  history.upsertProgress({
+    title: { id: "tmdb:7", kind: "movie", title: "Half Seen" },
+    positionSeconds: 1_500,
+    durationSeconds: 5_700,
+    completed: false,
+    providerId: "demo",
+  });
+  const key = (await phone.home(quiet)).rows[0]?.cards[0]?.key ?? "";
+  expect((await phone.title(key, quiet))?.next.resumeSeconds).toBe(1_500);
 });
 
 test("a title page opens on the episode and the second you left", async () => {
