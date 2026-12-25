@@ -1,3 +1,4 @@
+import { Phones } from "@/components/home/phones";
 import { JsonLd } from "@/components/layout/json-ld";
 import { PageHead } from "@/components/layout/page-head";
 import { ANDROID_APP_URL } from "@/lib/install-commands";
@@ -94,29 +95,31 @@ export default function PhonePage() {
   return (
     <main id="content">
       <JsonLd data={pageBreadcrumbJsonLd("Kunai on your phone", "/phone")} />
-      <PageHead color="films" print="transmitter" title="Kunai on your phone">
+      <PageHead color="films" title="Kunai on your phone">
         <p className="lead">
           Films, series and anime, without a computer or an account. Open this page on the phone.
         </p>
       </PageHead>
 
-      <section className="band" aria-labelledby="iphone">
-        <div className="band__in">
-          <h2 id="iphone" className="big big--2 sub">
-            On an iPhone
-          </h2>
-          <p>Use Safari. You need iOS 17.1 or newer.</p>
-          <Steps steps={IPHONE} />
-        </div>
-      </section>
-
-      <section className="band" aria-labelledby="android" style={{ paddingTop: 0 }}>
-        <div className="band__in">
-          <h2 id="android" className="big big--2 sub">
-            On Android
-          </h2>
-          <p>You need Android 9 or newer and a 64-bit ARM phone.</p>
-          <Steps steps={ANDROID} />
+      <section className="band" aria-label="Install">
+        <div className="band__in setup">
+          <div className="setup__steps">
+            <div>
+              <h2 id="iphone" className="big big--2 sub">
+                On an iPhone
+              </h2>
+              <p>Use Safari. You need iOS 17.1 or newer.</p>
+              <Steps steps={IPHONE} />
+            </div>
+            <div>
+              <h2 id="android" className="big big--2 sub">
+                On Android
+              </h2>
+              <p>You need Android 9 or newer and a 64-bit ARM phone.</p>
+              <Steps steps={ANDROID} />
+            </div>
+          </div>
+          <Phones />
         </div>
       </section>
 

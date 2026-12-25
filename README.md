@@ -57,6 +57,14 @@ kunai --continue        # Pick up where you stopped
 
 Kunai is in beta. What a title offers, from quality to subtitles, depends on the site it comes from.
 
+## On your phone
+
+<a href="https://kunai.kitsunekode.in/phone"><img src=".reference/design/brand/readme-phones.webp" alt="Kunai on an iPhone and an Android phone. On one, someone plays Sintel. On the other, they search for a series and look through its episodes." width="100%" /></a>
+
+Open [kunai.kitsunekode.in/phone](https://kunai.kitsunekode.in/phone) on the phone. Android gets an app to download. On an iPhone, Kunai runs inside [Scriptable](https://scriptable.app), a free app from the App Store. Neither needs a computer.
+
+<sub>This is the real phone page with sample titles. Sintel, Tears of Steel and Cosmos Laundromat by <a href="https://studio.blender.org">Blender Studio</a>, CC BY.</sub>
+
 ## Quick start
 
 ### Install
