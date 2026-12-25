@@ -347,6 +347,8 @@ public final class MainActivity extends Activity implements Engine.Listener {
       Button again = new Button(this);
       again.setText(button);
       again.setAllCaps(false);
+      again.setTextColor(getColor(R.color.ground));
+      again.setBackgroundTintList(getColorStateList(R.color.action));
       again.setOnClickListener(
           pressed -> {
             say(getString(R.string.starting), "", null);

@@ -197,7 +197,7 @@ async function playSomething(title: string): Promise<void> {
     await until(
       "a result",
       isTrue(
-        `document.querySelector(".grid .card")?.click() ?? !!document.querySelector(".grid .card")`,
+        `(() => { const card = document.querySelector(".grid .card"); card?.click(); return !!card; })()`,
       ),
     );
     await until("its page", isTrue(`!!document.querySelector(".title .go")`));

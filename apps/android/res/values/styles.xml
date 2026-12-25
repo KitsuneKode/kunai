@@ -2,6 +2,7 @@
 <resources>
   <!-- The same ground, ink and sakura as the phone page. -->
   <color name="ground">#0b0b0a</color>
+  <color name="action">#ff8fb0</color>
   <color name="ink">#f5f3ee</color>
   <color name="dim">#a9a59b</color>
   <color name="sakura">#ff8fb0</color>
