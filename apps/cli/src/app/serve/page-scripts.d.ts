@@ -11,6 +11,10 @@ declare module "*/web/states.js" {
   const source: string;
   export default source;
 }
+declare module "*/web/steady.js" {
+  const source: string;
+  export default source;
+}
 declare module "*/web/talk.js" {
   const source: string;
   export default source;

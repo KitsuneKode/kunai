@@ -163,9 +163,17 @@ async function answer(question) {
   }
 }
 
+const pause = (time) => new Promise((done) => Timer.schedule(time, false, done));
+
 async function listen() {
   while (page.open) {
-    const question = await view.evaluateJavaScript("kunai.next(completion)", true);
+    // A slow phone says the page is loaded before Kunai in it has started.
+    const question = await view
+      .evaluateJavaScript(
+        "window.kunai ? kunai.next(completion) : setTimeout(completion, 100)",
+        true,
+      )
+      .catch(() => pause(200));
     if (question) void answer(question);
   }
 }
