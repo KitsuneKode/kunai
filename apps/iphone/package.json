@@ -1,0 +1,32 @@
+{
+  "name": "@kunai/iphone",
+  "private": true,
+  "description": "Kunai on an iPhone without the App Store: its page, sources and history inside the free app Scriptable.",
+  "type": "module",
+  "scripts": {
+    "page": "bun run scripts/build.ts",
+    "signature": "bun run scripts/signature.ts",
+    "test": "bun run ../../scripts/run-package-tests.ts 20000 test",
+    "test:file": "bun test",
+    "typecheck": "bun tsc --noEmit",
+    "lint": "oxlint .",
+    "fmt": "oxfmt --write .",
+    "fmt:check": "oxfmt --check ."
+  },
+  "dependencies": {
+    "@noble/ed25519": "3.3.0"
+  },
+  "devDependencies": {
+    "@kunai/storage": "workspace:*",
+    "@noble/ciphers": "2.5.0",
+    "@noble/hashes": "2.5.1",
+    "@types/bun": "catalog:",
+    "@types/node": "catalog:",
+    "@types/sql.js": "1.16.1",
+    "fflate": "0.8.4",
+    "hls.js": "1.7.5",
+    "mediabunny": "1.66.8",
+    "sql.js": "1.17.0",
+    "typescript": "catalog:"
+  }
+}

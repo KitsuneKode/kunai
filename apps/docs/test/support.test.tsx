@@ -11,11 +11,16 @@ import { SponsorStrip } from "../components/support/sponsor-strip";
 import { SponsorWall } from "../components/support/sponsor-wall";
 import { docsSiteUrl } from "../lib/site";
 import {
+  facePath,
+  homeLogos,
+  mondayOf,
+  nextFreeWeek,
   readmeSponsors,
+  runningLogos,
   type Sponsor,
   sponsors,
-  sponsorsFor,
-  tiers,
+  spots,
+  wall,
   withSponsors,
 } from "../lib/sponsors";
 import { SPONSOR_URL, SUPPORT_PATH, supportWays } from "../lib/support";
@@ -38,73 +43,114 @@ describe("FUNDING.yml", () => {
   });
 });
 
-describe("SponsorWall", () => {
-  test("a populated list names each sponsor and links only those with a url", () => {
-    const html = renderToStaticMarkup(
-      <SponsorWall
-        sponsors={[
-          { name: "Acme Anime Club", tier: "boat", url: "https://example.test/" },
-          { name: "A friend", tier: "lantern" },
-        ]}
-      />,
-    );
-    expect(html).toContain("Acme Anime Club");
-    expect(html).toContain('href="https://example.test/"');
-    expect(html).toContain("A friend");
-    // A sponsor with no url is plain text, never a dead link.
-    expect(html.match(/<a /g)).toHaveLength(1);
+const friend: Sponsor = { name: "A friend", spot: "wall", since: "2026-12-01" };
+const boat: Sponsor = {
+  name: "Boat Works",
+  spot: "readme",
+  since: "2026-12-03",
+  logo: "/sponsors/boat.svg",
+};
+const moon: Sponsor = {
+  name: "Moon & Co",
+  spot: "home",
+  since: "2026-12-04",
+  url: "https://example.test/?a=1&b=2",
+};
+const launch: Sponsor = {
+  name: "Launch Inc",
+  spot: "week",
+  since: "2026-12-02",
+  weeks: ["2026-12-28", "2027-01-04"],
+};
+const list: readonly Sponsor[] = [moon, launch, boat, friend];
+const names = (some: readonly Sponsor[]) => some.map((sponsor) => sponsor.name);
+const at = (day: string) => Date.parse(`${day}T12:00:00Z`);
+
+describe("the supporters wall", () => {
+  test("names everyone who ever gave, in the order they came, even after they stop", () => {
+    const stopped: Sponsor = { ...boat, ended: true };
+    expect(names(wall([moon, launch, stopped, friend]))).toEqual([
+      "A friend",
+      "Launch Inc",
+      "Boat Works",
+      "Moon & Co",
+    ]);
   });
 
-  test("the committed list is what the page renders", () => {
-    // Guards the declaration -> reader seam: adding a sponsor to the list must
-    // be enough for them to appear, with no second place to edit.
-    const html = renderToStaticMarkup(<SponsorWall sponsors={sponsorsFor("support")} />);
-    for (const sponsor of sponsors) expect(html).toContain(sponsor.name);
+  test("a GitHub name gives a picture from this site and a link; a bare name gives neither", () => {
+    const html = renderToStaticMarkup(
+      <SponsorWall sponsors={[{ ...friend, name: "Octo", github: "OctoCat" }, friend]} />,
+    );
+    expect(html).toContain('src="/sponsors/people/octocat.png"');
+    expect(html).toContain('href="https://github.com/OctoCat"');
+    // A sponsor with no address is plain text, never a dead link.
+    expect(html.match(/<a /g)).toHaveLength(1);
   });
 });
 
-describe("where a sponsor is shown", () => {
-  const list: readonly Sponsor[] = [
-    { name: "A friend", tier: "lantern" },
-    { name: "Boat Works", tier: "boat", logo: "/sponsors/boat.svg" },
-    { name: "Moon & Co", tier: "moon", url: "https://example.test/?a=1&b=2" },
-  ];
-  const names = (place: Parameters<typeof sponsorsFor>[0]) =>
-    sponsorsFor(place, list).map((sponsor) => sponsor.name);
+describe("where a logo is shown", () => {
+  test("a week runs from its Monday to the end of its Sunday, then the logo comes down", () => {
+    expect(names(homeLogos(at("2026-12-27"), list))).toEqual(["Moon & Co"]);
+    expect(names(homeLogos(at("2026-12-28"), list))).toEqual(["Moon & Co", "Launch Inc"]);
+    expect(names(homeLogos(Date.parse("2027-01-10T23:59:59Z"), list))).toContain("Launch Inc");
+    expect(names(homeLogos(at("2027-01-11"), list))).toEqual(["Moon & Co"]);
+  });
 
-  test("each tier appears where its card says, the leading ones first", () => {
-    expect(names("home")).toEqual(["Moon & Co"]);
-    expect(names("readme")).toEqual(["Moon & Co", "Boat Works"]);
-    expect(names("support")).toEqual(["Moon & Co", "Boat Works", "A friend"]);
+  test("the next free week skips the weeks somebody has", () => {
+    expect(nextFreeWeek(at("2026-12-24"), [])).toBe("2026-12-28");
+    expect(nextFreeWeek(at("2026-12-24"), list)).toBe("2027-01-11");
+    // A Monday is already running, so it is never on offer.
+    expect(nextFreeWeek(at("2026-12-28"), [])).toBe("2027-01-04");
+  });
+
+  test("a monthly sponsor who stops loses the logo and keeps the name", () => {
+    const stopped = list.map((sponsor): Sponsor =>
+      sponsor.spot === "home" ? { ...sponsor, ended: true } : sponsor,
+    );
+    expect(names(runningLogos(at("2026-12-28"), stopped))).toEqual(["Launch Inc", "Boat Works"]);
+    expect(readmeSponsors(docsSiteUrl, stopped)).toContain("Moon &amp; Co");
   });
 
   test("the home page shows the logo, marks the link as paid and says how to join", () => {
-    const html = renderToStaticMarkup(<SponsorStrip sponsors={sponsorsFor("home", list)} />);
+    const html = renderToStaticMarkup(
+      <SponsorStrip sponsors={homeLogos(at("2026-12-28"), list)} />,
+    );
     expect(html).toContain("Moon &amp; Co");
     expect(html).toContain(`href="${SUPPORT_PATH}"`);
     expect(html).toContain('rel="sponsored');
   });
 
-  test("the README shows logos and names, and nothing outside its markers moves", () => {
+  test("the README shows logos and the wall, and nothing outside its markers moves", () => {
     const block = readmeSponsors(docsSiteUrl, list);
     expect(block).toContain(`src="${docsSiteUrl}/sponsors/boat.svg"`);
-    expect(block).toContain("Moon &amp; Co");
-    expect(block).not.toContain("A friend");
+    expect(block).toContain("A friend");
     const empty = `before\n${readmeSponsors(docsSiteUrl, [])}\nafter\n`;
     expect(withSponsors(empty, block)).toBe(`before\n${block}\nafter\n`);
     expect(() => withSponsors("no markers", block)).toThrow("sponsors:start");
   });
+});
 
-  test("the committed README shows the committed list", () => {
+describe("the committed list", () => {
+  test("is what the README shows", () => {
     const readme = fs.readFileSync(path.join(REPO_ROOT, "README.md"), "utf-8");
     // Out of date? Run `bun run sponsors` in apps/docs.
     expect(readme).toContain(readmeSponsors(docsSiteUrl));
   });
 
-  test("a logo in the list is a file in the repo", () => {
-    for (const { logo } of sponsors) {
-      if (logo) expect(fs.existsSync(path.join(REPO_ROOT, "apps/docs/public", logo))).toBe(true);
+  test("has a file in the repo for every logo and face", () => {
+    const pictures = sponsors.flatMap(({ logo, github }) => [
+      ...(logo ? [logo] : []),
+      ...(github ? [facePath(github)] : []),
+    ]);
+    for (const picture of pictures) {
+      expect(fs.existsSync(path.join(REPO_ROOT, "apps/docs/public", picture))).toBe(true);
     }
+  });
+
+  test("uses Mondays, and gives no week to two companies", () => {
+    const weeks = sponsors.flatMap((sponsor) => (sponsor.spot === "week" ? sponsor.weeks : []));
+    for (const week of weeks) expect(mondayOf(at(week))).toBe(week);
+    expect(new Set(weeks).size).toBe(weeks.length);
   });
 });
 
@@ -114,11 +160,11 @@ describe("support entry points", () => {
     expect(renderToStaticMarkup(<SiteFooter />)).toContain(`href="${SUPPORT_PATH}"`);
   });
 
-  test("the support page asks once, says the link leaves and shows every placement", () => {
+  test("the support page asks once, says the link leaves and shows every spot", () => {
     const html = supportMarkup();
     expect(html.split(SPONSOR_URL)).toHaveLength(2);
     expect(html).toMatch(/Sponsor on GitHub.*opens in a new tab/);
-    for (const tier of tiers) expect(html).toContain(tier.gives.replaceAll("'", "&#x27;"));
+    for (const spot of spots) expect(html).toContain(spot.gives.replaceAll("'", "&#x27;"));
   });
 
   test("it promises that nothing is held back from people who do not pay", () => {

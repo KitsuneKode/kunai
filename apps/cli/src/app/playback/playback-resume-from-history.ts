@@ -15,7 +15,10 @@ export function resumeSecondsFromHistoryForEpisode(
   title: HistoryTitleLookup,
   episode: EpisodeInfo,
 ): number {
-  for (const episodeIdentity of candidateResumeEpisodeIdentities(episode)) {
+  // A film's place is kept without an episode, whatever number the caller gave it.
+  const identities =
+    title.kind === "movie" ? [undefined] : candidateResumeEpisodeIdentities(episode);
+  for (const episodeIdentity of identities) {
     const entry = historyRepository.getProgressForTitleIdentity(title, episodeIdentity);
     if (!entry) continue;
     if (isFinished(entry)) return 0;

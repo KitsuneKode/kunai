@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-24"
+lastReviewed: "2026-12-24T18:26:00Z"
 ---
 
 # Player: VLC (desktop)
@@ -9,7 +9,7 @@ lastReviewed: "2026-12-24"
 
 How `--player vlc` works on desktop, and the measurements it rests on. Code:
 `apps/cli/src/infra/player/vlc/` (`vlc-launch.ts`, `vlc-status.ts`,
-`vlc-page.ts`, `vlc-prompts.ts`, `vlc-player-service.ts`); capabilities `VLC_CAPABILITIES` in
+`vlc-page.ts`, `vlc-prompts.ts`, `vlc-menu.ts`, `vlc-player-service.ts`); capabilities `VLC_CAPABILITIES` in
 `apps/cli/src/domain/playback/player-capabilities.ts`.
 
 ## Model
@@ -74,10 +74,12 @@ yt-dlp gives no address, mpv plays the video if it is installed.
 
 ## Auto-skip
 
-`vlc-auto-skip.ts` runs mpv's instant path with mpv's functions
-(`playback-skip.ts`, `playbackSkipConfig`): inside an enabled recap, intro or
-credits segment, seek once to its end and emit `segment-skipped`; a backward
-seek re-arms segments still ahead. Credits skip whenever auto-skip is on, as
+`vlc-auto-skip.ts` decides with mpv's functions (`playback-skip.ts`,
+`playbackSkipConfig`): inside an enabled recap, intro or credits segment it
+counts down from three on the picture ("Skip intro in 3 s"), then seeks once to
+the end and emits `segment-skipped`. The count follows the picture's position,
+so it waits while paused; a part shorter than six seconds skips halfway. A
+backward seek re-arms segments still ahead. Credits skip whenever auto-skip is on, as
 mpv's player passes `autoNextEnabled: true`. The control implements
 `skipCurrentSegment` (the skip key, whatever the toggles), `updateTiming`
 (late timing), `updateAutoSkipEnabled` and `getTimingSnapshot`. Next-episode
@@ -97,6 +99,13 @@ will not skip by itself, "Resumed at 18:32. Backspace starts over", and Kunai's
 notices (`showOsdMessage`). `n` and `p` ask Kunai for the next and previous
 episode. VLC's own `n` and `p` start the same file again, so they are unset; its
 toolbar buttons still do that.
+
+`?` opens Kunai's menu (`vlc-menu.ts`), and a number picks from it. Letters
+would also trigger VLC's own action for that letter; the number keys and `?` are
+free in VLC 3. VLC reports `?` with its Shift flag (`0x02000000`). The menu lists
+only what the file has, closes after ten seconds, and closes when another message
+is written, since both share one place on the picture. Links go through the same
+`copyShareLinkForContext` as mpv's.
 
 A poll runs every 500 ms, so a key takes up to that long. Text needs VLC's
 freetype plugin, which Arch packages apart: `missingVlcPlugin` finds it missing,
@@ -136,10 +145,11 @@ and `kunai doctor` says so.
 
 ## Pinned launch flags
 
-`--no-one-instance` and `--no-playlist-enqueue` (a user's single-instance
-setting would hand the URL to another VLC and exit), `--no-loop --no-repeat
---no-random` (the file must end), `--play-and-stop`, `--no-video-title-show`, and
-`--no-qt-privacy-ask` except on macOS, whose VLC has no Qt interface.
+`--no-loop --no-repeat --no-random` (the file must end), `--play-and-stop` and
+`--no-video-title-show`. Not on macOS: `--no-one-instance` and
+`--no-playlist-enqueue` (a user's single-instance setting would hand the URL to
+another VLC and exit), and `--no-qt-privacy-ask`. VLC for macOS has none of the
+three, and VLC closes at once on an option it does not know.
 
 ## End reasons
 
@@ -147,10 +157,13 @@ VLC exits 0 for a finished file and a closed window alike. Within 3 s of the end
 → `eof` (through the premature-EOF guard); a Kunai or user stop → `quit`; VLC
 exiting without ever opening the input → `error`.
 
-## Not yet
+## Not used
 
-The Kunai menu and share key inside the player, and mpv's countdown before an
-automatic skip. Flatpak VLC is not used: its private `/tmp` cannot see the session config. macOS and Windows
-discovery paths are implemented but unmeasured; the native test
-(`apps/cli/test/integration/vlc-player-native.test.ts`) runs wherever VLC is
-installed.
+Flatpak VLC: its private `/tmp` cannot see the session config.
+
+## Tested where
+
+`vlc-player-native.test.ts` plays through real VLC wherever it is installed.
+`.github/workflows/vlc-player.yml` runs it on macOS and Windows when this code
+changes, and weekly. That job has no window, so its keys and text are checked by
+hand.

@@ -1,0 +1,169 @@
+/* Two phones with the phone page in them, turned a little so their edges show. */
+.phones__stage {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  perspective: 90rem;
+}
+.phone {
+  --edge: #4a4247;
+  position: relative;
+  width: clamp(8.5rem, 34vw, 17.5rem);
+  flex: none;
+  padding: 0.5rem;
+  border-radius: 2.6rem;
+  background: #0b0b0a;
+}
+.phone[data-phone="iphone"] {
+  z-index: 1;
+  transform: rotateY(20deg) rotateX(5deg) rotateZ(-2deg);
+  box-shadow:
+    inset 0 0 0 2px #6d6268,
+    1px 0 var(--edge),
+    2px 1px var(--edge),
+    3px 1px var(--edge),
+    4px 1px var(--edge),
+    5px 2px var(--edge),
+    6px 2px var(--edge),
+    7px 2px #2b2529,
+    2.5rem 3rem 4rem -1.5rem rgb(20 8 16 / 45%);
+}
+.phone[data-phone="android"] {
+  margin: 3.5rem 0 0 -1.25rem;
+  border-radius: 2rem;
+  transform: rotateY(-18deg) rotateX(5deg) rotateZ(2deg);
+  box-shadow:
+    inset 0 0 0 2px #6d6268,
+    -1px 0 var(--edge),
+    -2px 1px var(--edge),
+    -3px 1px var(--edge),
+    -4px 1px var(--edge),
+    -5px 2px var(--edge),
+    -6px 2px var(--edge),
+    -7px 2px #2b2529,
+    -1rem 3rem 4rem -1.5rem rgb(20 8 16 / 45%);
+}
+/* The strip beside the camera, where a phone keeps its clock. */
+.phone::before {
+  display: block;
+  height: 2.1rem;
+  background: radial-gradient(circle at center, #26211f 0.32rem, transparent 0.36rem);
+  content: "";
+}
+.phone[data-phone="iphone"]::before {
+  background: linear-gradient(#26211f, #26211f) center / 4.5rem 1.15rem no-repeat;
+  clip-path: inset(0.45rem calc(50% - 2.25rem) round 1rem);
+}
+.phone video {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 0 0 2.1rem 2.1rem;
+}
+.phone[data-phone="android"] video {
+  border-radius: 0 0 1.5rem 1.5rem;
+}
+.phones .note {
+  max-width: 52ch;
+  margin: 3rem auto 0;
+}
+.phones .note .link {
+  margin-right: 0.75em;
+  cursor: pointer;
+}
+
+.pocket .band__in {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(2rem, 5vw, 5rem);
+}
+/* The phone page: the steps, with the phones beside them, standing in the colored top. */
+.setup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: clamp(2rem, 5vw, 5rem);
+}
+.setup .phones {
+  position: sticky;
+  z-index: 1;
+  top: 6rem;
+  align-self: start;
+  margin-top: -22rem;
+}
+.setup__steps {
+  display: grid;
+  gap: clamp(3rem, 6vw, 5rem);
+}
+.scan {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+}
+.scan img {
+  flex: none;
+}
+/* Nobody can point a phone at its own screen. */
+@media (max-width: 860px), (hover: none) {
+  .scan {
+    display: none;
+  }
+}
+.setup__steps h2 + p {
+  margin-block: 1rem 1.5rem;
+}
+.setup .rows.taps > li {
+  display: block;
+}
+.setup .rows.taps > li > p {
+  margin-block: 0.5rem 1rem;
+}
+.setup .rows.taps > li > a {
+  position: static;
+  display: inline-flex;
+}
+.pocket .button {
+  margin-top: 2rem;
+}
+@media (max-width: 860px) {
+  .pocket .band__in {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .setup {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .setup .phones {
+    position: static;
+    order: -1;
+    margin-top: calc(var(--beat) * -1 - 1rem);
+  }
+  /* The words first, then the picture of them. */
+  .pocket .phones {
+    order: 1;
+  }
+}
+@media (max-width: 480px) {
+  .phone {
+    width: 40vw;
+    padding: 0.35rem;
+    border-radius: 1.9rem;
+  }
+  .phone::before {
+    height: 1.6rem;
+    scale: 0.8;
+  }
+  .phone video {
+    border-radius: 0 0 1.6rem 1.6rem;
+  }
+}
+
+/* In a guide the column is narrow and the text styles add their own margins. */
+.prose .phones {
+  margin-block: 2.5rem;
+}
+.prose .phone {
+  width: clamp(8rem, 30vw, 14rem);
+}
+.prose .phone video {
+  margin: 0;
+}

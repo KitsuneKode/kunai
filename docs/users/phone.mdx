@@ -1,0 +1,64 @@
+---
+title: "Watch on a phone"
+searchTitle: "Watch Kunai on an iPhone or Android phone over Wi-Fi"
+description: "Run kunai serve on your computer and watch films, series and anime in the browser of an iPhone, iPad or Android phone. Your place is kept on both."
+---
+
+Your computer runs Kunai, and the phone opens it as a web page. There is nothing to install on the
+phone. What you watch there goes into the same history, so you can stop on the phone and go on at the
+computer.
+
+No computer at hand? [Put Kunai on the phone itself](/phone).
+
+<Phones />
+
+## Connect a phone
+
+1. Connect the phone and the computer to the same Wi-Fi.
+2. On the computer, run:
+
+```sh
+kunai serve --wifi
+```
+
+3. Point the phone's camera at the square code in the terminal, and open the link.
+
+If the camera does not read it, open the address printed under it and type the six-digit code. Leave
+the terminal open while you watch. Press `Ctrl+C` to stop, which also disconnects every phone.
+
+Use Safari on an iPhone or iPad, and Chrome or Firefox on Android. On a computer, any current browser
+works.
+
+## What you can do there
+
+- Go on with what you were watching, and play what is in Up Next.
+- Search films, series and anime.
+- Pick a season and an episode, with subtitles where the source has them.
+- Choose **Try another version** when the picture or the sound is wrong.
+
+When an episode ends, the next one starts, unless you turned that off in `/settings`. YouTube,
+downloads and settings are not on the phone yet.
+
+Some sources send a kind of video only a player such as mpv can open. Kunai checks before it answers,
+and looks for one the phone can play. A title can therefore play on the computer and not on the phone.
+
+## Who can use it
+
+`kunai serve` alone opens the page on this computer only. `--wifi` opens it to your home network, and
+a phone has to connect first, with the link or the code.
+
+- The code stops working after five wrong tries. A new one is made each time you start.
+- Anyone who connects can search, watch and see your history. They cannot change settings or reach
+  your files.
+- Kunai refuses every address outside a home network, even if your router lets one through.
+- The page uses plain `http`, as other devices on a home network do. Someone else on the same Wi-Fi
+  could read what passes, so do not use `--wifi` in a café or a hotel.
+
+## If the phone cannot open it
+
+- Check that both are on the same Wi-Fi. A guest network often keeps devices apart.
+- Let Kunai through the computer's firewall. It uses port 8486.
+- If the computer has more than one network, choose one with
+  `kunai serve --address 192.168.1.20`, using your own address.
+
+Every option is in the [command line reference](/docs/users/cli-reference#watch-on-a-phone).

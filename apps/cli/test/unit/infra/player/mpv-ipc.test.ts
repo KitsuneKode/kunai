@@ -156,6 +156,19 @@ describe("mpv-ipc", () => {
     );
   });
 
+  test("a file's options go to mpv by name, since 0.38 moved their place", () => {
+    const options = { start: "562" };
+    expect(
+      JSON.parse(buildMpvIpcCommand(["loadfile", "https://x/e.m3u8", "replace", -1, options], 7)),
+    ).toEqual({
+      command: { name: "loadfile", url: "https://x/e.m3u8", flags: "replace", options },
+      request_id: 7,
+    });
+    expect(JSON.parse(buildMpvIpcCommand(["loadfile", "a.mkv", "replace"]))).toEqual({
+      command: ["loadfile", "a.mkv", "replace"],
+    });
+  });
+
   test("builds playback control ipc commands", () => {
     expect(buildMpvIpcCommand(["quit"])).toBe(`${JSON.stringify({ command: ["quit"] })}\n`);
     expect(buildMpvIpcCommand(["sub-reload"])).toBe(

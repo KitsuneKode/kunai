@@ -247,8 +247,10 @@ async function probeBackend(
   try {
     if (backend === "secret-service") {
       if (!which("secret-tool")) return undefined;
-      // A lookup on a nonexistent key exercises the daemon round-trip; exit 1
-      // (not found) still proves the service answered. A killed spawn does not.
+      // A lookup on a nonexistent key exercises the daemon round-trip; a silent
+      // exit 1 (not found) still proves the service answered. A killed spawn does
+      // not, and neither does exit 1 with a message: that is how libsecret says
+      // it could not reach a keyring at all.
       // Backend selection must follow the bounded probe result. A separate
       // short race can hide existing native entries behind an empty file vault
       // when a healthy daemon is slow (for example while unlocking at login).
@@ -257,7 +259,8 @@ async function probeBackend(
         "",
         SECRET_SERVICE_PROBE_TIMEOUT_MS,
       );
-      return out.exitCode <= 1 && !out.timedOut ? secretServiceVault(spawn) : undefined;
+      const answered = out.exitCode === 0 || (out.exitCode === 1 && out.stderr.trim() === "");
+      return answered && !out.timedOut ? secretServiceVault(spawn) : undefined;
     }
     if (backend === "keychain") {
       return which("security") ? keychainVault(spawn) : undefined;

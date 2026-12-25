@@ -225,6 +225,8 @@ export interface ContainerOptions {
   appVersion?: string;
   debugJson?: boolean;
   debugSession?: boolean;
+  /** The command keeps the terminal for its own text, so log lines stay out of it. */
+  ownsTerminal?: boolean;
   /**
    * Test-only provider module override (compiled binary smokes).
    * Production startup never sets this; prefer `loadCompiledSmokeProviderOverride`.

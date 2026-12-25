@@ -140,10 +140,18 @@ export type StreamGatewayOptions = {
    *  without real sleeps. */
   readonly timers?: GatewayTimers;
   readonly idleTimeoutMs?: number;
+  /**
+   * Answer through another server's `respond` calls instead of opening a port.
+   * Every address the gateway writes is then relative to that server's root.
+   */
+  readonly mounted?: boolean;
 };
 
 export type StreamGateway = {
+  /** Empty when mounted. */
   readonly baseUrl: string;
+  /** Answers one `/g/…` request; the gateway's own port uses it too. */
+  readonly respond: (req: Request) => Promise<Response>;
   readonly isStopped: () => boolean;
   readonly registerSession: (input: RegisterGatewaySessionInput) => GatewaySession;
   readonly stop: () => void;
@@ -286,6 +294,8 @@ export function createStreamGateway(options: StreamGatewayOptions = {}): StreamG
   let cancelIdle: (() => void) | null = null;
   let activeRequests = 0;
   let activeBodies = 0;
+  /** Ends each body still being sent. A mounted gateway has no server to close them for it. */
+  const endBody = new Set<() => void>();
 
   const resetIdle = () => {
     if (stopped) return;
@@ -301,9 +311,12 @@ export function createStreamGateway(options: StreamGatewayOptions = {}): StreamG
     const reader = response.body.getReader();
     activeBodies++;
     let finished = false;
+    const end = () => void reader.cancel("stopped").catch(() => {});
+    endBody.add(end);
     const finish = () => {
       if (finished) return;
       finished = true;
+      endBody.delete(end);
       reader.releaseLock();
       activeBodies--;
       resetIdle();
@@ -314,7 +327,9 @@ export function createStreamGateway(options: StreamGatewayOptions = {}): StreamG
           const { done, value } = await reader.read();
           if (done) {
             finish();
-            controller.close();
+            // Cut short, not complete: the player must not take it for the end of the video.
+            if (stopped) controller.error(new Error("playback stopped"));
+            else controller.close();
           } else {
             controller.enqueue(value);
           }
@@ -403,7 +418,7 @@ export function createStreamGateway(options: StreamGatewayOptions = {}): StreamG
     },
     firstChunk: Buffer | null,
     cap: number,
-  ): Promise<Buffer> {
+  ): Promise<Buffer<ArrayBuffer>> {
     const chunks: Uint8Array[] = firstChunk ? [new Uint8Array(firstChunk)] : [];
     let total = firstChunk?.byteLength ?? 0;
     if (total > cap) {
@@ -510,7 +525,7 @@ export function createStreamGateway(options: StreamGatewayOptions = {}): StreamG
       return new Response(streamed, { status, headers });
     }
 
-    let full: Buffer;
+    let full: Buffer<ArrayBuffer>;
     try {
       full = await readRestFromReader(reader, head, MAX_PLAYLIST_BYTES);
     } catch {
@@ -553,7 +568,7 @@ export function createStreamGateway(options: StreamGatewayOptions = {}): StreamG
   async function handleRequest(req: Request): Promise<Response> {
     if (stopped) return new Response("gateway stopped", { status: 503 });
     const path = new URL(req.url).pathname;
-    const baseGateway = `http://127.0.0.1:${server.port}`;
+    const baseGateway = gateway.baseUrl;
 
     const match =
       path.match(MEDIA_ROUTE) ??
@@ -652,20 +667,23 @@ export function createStreamGateway(options: StreamGatewayOptions = {}): StreamG
     }
   }
 
-  const server: Server<undefined> = Bun.serve({
-    hostname: "127.0.0.1",
-    port: 0,
-    async fetch(req) {
-      activeRequests++;
+  async function respond(req: Request): Promise<Response> {
+    activeRequests++;
+    resetIdle();
+    try {
+      const response = keepAlive(await handleRequest(req));
+      // It was stopped while the source was still answering.
+      if (stopped) for (const end of endBody) end();
+      return response;
+    } finally {
+      activeRequests--;
       resetIdle();
-      try {
-        return keepAlive(await handleRequest(req));
-      } finally {
-        activeRequests--;
-        resetIdle();
-      }
-    },
-  });
+    }
+  }
+
+  const server: Server<undefined> | null = options.mounted
+    ? null
+    : Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: respond });
 
   function stop() {
     if (stopped) return;
@@ -673,11 +691,13 @@ export function createStreamGateway(options: StreamGatewayOptions = {}): StreamG
     cancelIdle?.();
     cancelIdle = null;
     sessions.clear();
-    server.stop(true);
+    for (const end of endBody) end();
+    void server?.stop(true);
   }
 
   const gateway: StreamGateway = {
-    baseUrl: `http://127.0.0.1:${server.port}`,
+    baseUrl: server ? `http://127.0.0.1:${server.port}` : "",
+    respond,
     isStopped: () => stopped,
     registerSession(input) {
       if (stopped) throw new Error("stream gateway is stopped");

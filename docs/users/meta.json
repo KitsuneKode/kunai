@@ -29,6 +29,7 @@
     "macos",
     "linux",
     "android",
+    "phone",
     "---Sources---",
     "provider-status",
     "providers",

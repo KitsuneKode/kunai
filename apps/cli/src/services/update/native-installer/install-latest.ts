@@ -3,6 +3,7 @@ import { mkdir, readFile, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 import {
+  DIFFERENCE_MANIFEST_NAME,
   embeddedReleaseKey,
   type ReleaseManifestName,
   verifyReleaseManifestSignature,
@@ -56,7 +57,8 @@ import {
   updateLauncher,
 } from "./launcher";
 import { isMuslEnvironmentSync } from "./musl";
-import { extractReleaseArchiveFile } from "./release-archive";
+import { extractReleaseArchiveFile, type ExtractedReleaseBinary } from "./release-archive";
+import { applyReleaseDifference, releaseDifferenceName } from "./release-difference";
 import {
   beginInstallTransaction,
   cleanupAbandonedTransactions,
@@ -248,6 +250,52 @@ async function installLatestImpl(options: InstallLatestOptions): Promise<Install
           throw new Error(`No checksum entry for ${assetName}`);
         }
 
+        const smallStaging = join(staging, "small-update");
+        async function fromDifference(wanted: string): Promise<ExtractedReleaseBinary | null> {
+          const from =
+            manifest?.method === "binary" ? parseCanonicalVersion(manifest.activeVersion) : null;
+          const to = parseCanonicalVersion(signedVersion);
+          if (!from || !releaseTarget || !to || compareCanonicalVersions(from, to) >= 0)
+            return null;
+          const oldBinaryPath = versionBinaryPath(layout, from);
+          if (!existsSync(oldBinaryPath)) return null;
+          await mkdir(smallStaging, { recursive: true });
+          const listPath = join(smallStaging, DIFFERENCE_MANIFEST_NAME);
+          const listUrl = `${dlBase}/download/${tag}/${DIFFERENCE_MANIFEST_NAME}`;
+          await downloadToFile({
+            url: listUrl,
+            destinationPath: listPath,
+            fetchImpl,
+            policy: { ...DEFAULT_CHECKSUM_DOWNLOAD_POLICY, maxAttempts: 1 },
+          });
+          const list = await authenticatedManifest(DIFFERENCE_MANIFEST_NAME, listPath, listUrl);
+          const name = releaseDifferenceName(assetName, from);
+          const listed = pickChecksum(list, name);
+          if (!listed) return null;
+          const differencePath = join(smallStaging, name);
+          const downloaded = await downloadToFile({
+            url: `${dlBase}/download/${tag}/${name}`,
+            destinationPath: differencePath,
+            fetchImpl,
+            policy: { ...DEFAULT_BINARY_DOWNLOAD_POLICY, maxBytes: releaseTarget.maxArchiveBytes },
+            onProgress: showDownload,
+          });
+          if (!verifyChecksum(downloaded.sha256, listed)) return null;
+          reportInstallStep({ kind: "checking" });
+          const rebuilt = await applyReleaseDifference({
+            differencePath,
+            oldBinaryPath,
+            outputPath: stagedBinary,
+            target: releaseTarget,
+          });
+          return verifyChecksum(rebuilt.sha256, wanted) ? rebuilt : null;
+        }
+        // Whatever goes wrong with the small download, the full one below still runs.
+        const rebuilt = await fromDifference(expected).catch(() => null);
+        // The full download may need the space these take.
+        await rm(smallStaging, { recursive: true, force: true }).catch(() => {});
+        if (!rebuilt) await rm(stagedBinary, { force: true }).catch(() => {});
+
         let artifactSha256: string;
         let artifactSizeBytes: number;
         let archiveProvenance:
@@ -260,7 +308,7 @@ async function installLatestImpl(options: InstallLatestOptions): Promise<Install
           | undefined;
 
         let archiveManifestAvailable = Boolean(
-          releaseTarget && archiveName && archiveUrl && stagedArchive,
+          !rebuilt && releaseTarget && archiveName && archiveUrl && stagedArchive,
         );
         if (archiveManifestAvailable) {
           try {
@@ -321,7 +369,10 @@ async function installLatestImpl(options: InstallLatestOptions): Promise<Install
           }
         }
 
-        if (
+        if (rebuilt) {
+          artifactSha256 = rebuilt.sha256;
+          artifactSizeBytes = rebuilt.sizeBytes;
+        } else if (
           archiveManifestAvailable &&
           archiveDownload &&
           expectedArchive &&

@@ -5,6 +5,7 @@ import {
   SUBTITLE_PREFERENCE_OPTIONS,
 } from "@/domain/media/media-preferences";
 import { parsePlayerChoice, type PlayerChoice } from "@/domain/playback/player-choice";
+import { editDistance } from "@/domain/search/title-closeness";
 import type { MpvRuntimeOptions } from "@/infra/player/mpv-runtime-options";
 import { HDR_MODES, isHdrMode, type HdrMode } from "@kunai/config";
 import { isMpvHwdecMode, MPV_HWDEC_MODES, type MpvHwdecMode } from "@kunai/config";
@@ -138,6 +139,11 @@ DIAGNOSTICS
   -h, --help                 Show this help
   -v, --version              Print the version
 
+PHONE
+  kunai serve                  Open Kunai as a web page on this computer
+  kunai serve --wifi           Open it for phones on your Wi-Fi too, with a code to connect
+                               (--address <ip> to choose the network, --port <n>, --no-open)
+
 MAINTENANCE
   kunai install                Install or reinstall Kunai (binary default)
   kunai upgrade                Update to the latest release
@@ -181,6 +187,7 @@ Inside the app, press / for the command palette and ? for keyboard help.
  * four shell scripts by hand.
  */
 export const CLI_SUBCOMMANDS: readonly string[] = [
+  "serve",
   "install",
   "upgrade",
   "rollback",
@@ -270,6 +277,10 @@ export const KNOWN_FLAGS: ReadonlySet<string> = new Set([
   "--list",
   "--to",
   "--stdin",
+  "--wifi",
+  "--no-open",
+  "--port",
+  "--address",
 ]);
 
 export const VALUE_FLAGS: ReadonlySet<string> = new Set([
@@ -298,6 +309,8 @@ export const VALUE_FLAGS: ReadonlySet<string> = new Set([
   "--limit",
   "--url",
   "--to",
+  "--port",
+  "--address",
 ]);
 
 type CliFlagOptions = {
@@ -463,6 +476,10 @@ const SUBCOMMAND_ONLY_FLAGS: ReadonlySet<string> = new Set([
   "--no-color",
   "--url",
   "--force",
+  "--wifi",
+  "--no-open",
+  "--port",
+  "--address",
 ]);
 
 function normalizeCliArgv(argv: readonly string[]): {
@@ -507,28 +524,6 @@ function normalizeCliArgv(argv: readonly string[]): {
 }
 
 /**
- * Levenshtein distance — the typo gate for subcommand near-misses. Seven words
- * of dictionary need no library.
- */
-function editDistance(a: string, b: string): number {
-  let previous = Array.from({ length: b.length + 1 }, (_, i) => i);
-  for (let i = 1; i <= a.length; i++) {
-    const current: number[] = [i];
-    for (let j = 1; j <= b.length; j++) {
-      // Indices are bounded by the loop — the `?? 0`s satisfy
-      // noUncheckedIndexedAccess without non-null assertions.
-      current[j] = Math.min(
-        (previous[j] ?? 0) + 1,
-        (current[j - 1] ?? 0) + 1,
-        (previous[j - 1] ?? 0) + (a[i - 1] === b[j - 1] ? 0 : 1),
-      );
-    }
-    previous = current;
-  }
-  return previous[b.length] ?? a.length;
-}
-
-/**
  * A first positional is a query only if it does not look like a mistyped
  * maintenance command. Distance ≤ 2 catches the real typos (`kunai doctro`,
  * `kunai upgarde`); words under 4 chars are exempt so `kunai tv` stays a
@@ -536,9 +531,11 @@ function editDistance(a: string, b: string): number {
  */
 function nearestSubcommand(word: string): string | undefined {
   if (word.length < 4) return undefined;
+  // "serve" is one or two letters from Seven, Nerve and Steve, which are films.
+  const commands = CLI_SUBCOMMANDS.filter((command) => command !== "serve" || word === command);
   let best: string | undefined;
   let bestDistance = Number.POSITIVE_INFINITY;
-  for (const command of CLI_SUBCOMMANDS) {
+  for (const command of commands) {
     const distance = editDistance(word, command);
     if (distance < bestDistance) {
       bestDistance = distance;

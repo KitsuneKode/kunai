@@ -114,6 +114,31 @@ async function tmux(args: string[]): Promise<string> {
   return out;
 }
 
+/**
+ * `kill-session` only hangs up on the app and returns. The app then saves its
+ * state on the way out, so removing its folder before it is gone lets a late
+ * save bring the folder back. A pane leads its own process group.
+ */
+async function groupGone(leader: number): Promise<void> {
+  const alive = (): boolean => {
+    try {
+      process.kill(-leader, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const deadline = Date.now() + EXIT_TIMEOUT_MS;
+  while (alive()) {
+    if (Date.now() > deadline) {
+      process.kill(-leader, "SIGKILL");
+      return;
+    }
+    await Bun.sleep(20);
+  }
+}
+
+const EXIT_TIMEOUT_MS = 5_000;
 const SETTLE_POLLS = 3;
 const SETTLE_TIMEOUT_MS = 15_000;
 const DEATH_TIMEOUT_MS = 15_000;
@@ -188,6 +213,18 @@ export async function startTmuxSession(options: TmuxSessionOptions = {}): Promis
     // A start that never became a session must not leak the sandbox it made.
     if (ownProfile) disposeIsolatedCliProfile(profile);
     throw error;
+  }
+}
+
+/** Waits until a process that was told to stop is gone, for five seconds at most. */
+async function exitOf(pid: number): Promise<void> {
+  for (let look = 0; look < 100; look += 1) {
+    try {
+      process.kill(pid, 0);
+    } catch {
+      return;
+    }
+    await Bun.sleep(50);
   }
 }
 
@@ -482,11 +519,20 @@ export function attachTmuxSession(input: {
     async stop() {
       if (stopped) return;
       stopped = true;
+      const app = Number(
+        await tmux(["display-message", "-p", "-t", name, "#{pane_pid}"]).catch(() => ""),
+      );
       try {
+        const leader = Number(
+          await tmux(["display-message", "-p", "-t", name, "#{?pane_dead,0,#{pane_pid}}"]),
+        );
         await tmux(["kill-session", "-t", name]);
+        if (leader > 1) await groupGone(leader);
       } catch {
         // already dead — fine
       }
+      // It still saves on its way out, and would make the folder below again.
+      if (app > 0) await exitOf(app);
       if (!input.keepProfile) disposeIsolatedCliProfile(profile);
     },
   };

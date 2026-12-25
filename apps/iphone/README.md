@@ -1,0 +1,68 @@
+# Kunai for iPhone
+
+All of Kunai on an iPhone, with no App Store page, no Apple developer account,
+no computer and nothing to renew every week. It runs inside
+[Scriptable](https://scriptable.app), a free app that runs scripts.
+
+`dist/page.html` is Kunai itself: the page from `apps/cli/src/app/serve/web`,
+the sources, the history and SQLite in one file. `src/host/Kunai.js` is the script
+around it. A web page may not send a `Referer` or read another site's answer, and
+the script can, so the script fetches for the page and keeps its files.
+
+| Part                     | What it does                                                                |
+| ------------------------ | --------------------------------------------------------------------------- |
+| `src/host/Kunai.js`      | Fetches, keeps four files, updates itself, draws the widget                 |
+| `src/page/bridge.ts`     | Questions from the page to the script, and the answers                      |
+| `src/page/kunai.ts`      | Puts Kunai together without the terminal, mpv or downloads                  |
+| `src/page/plain-file.ts` | Plays an MP4 or MKV whose site only answers Kunai, a piece at a time        |
+| `src/page/stand-ins/`    | `bun:sqlite`, `node:crypto` and `node:fs` as far as those parts need them   |
+| `src/signed-copy.ts`     | What the release workflow signs                                             |
+| `check.js`               | One minute on a real iPhone: which of these things its Safari really allows |
+
+It needs iOS 17.1 or newer. Older versions give a page no way to play video in pieces.
+
+## Install
+
+[kunai.kitsunekode.in/phone](https://kunai.kitsunekode.in/phone) has a button for each
+step. It serves the script as a `.scriptable` file, which Scriptable adds.
+
+Without the site: in Scriptable, tap `+`, paste this and tap the play button. It adds a script called
+Kunai and opens it.
+
+```js
+const f = module.filename.replace(/[^/]+$/, "Kunai.js");
+const c = FileManager.local().isFileStoredIniCloud(module.filename)
+  ? FileManager.iCloud()
+  : FileManager.local();
+c.writeString(
+  f,
+  await new Request(
+    "https://raw.githubusercontent.com/KitsuneKode/kunai/iphone-page/Kunai.js",
+  ).loadString(),
+);
+Safari.open("scriptable:///run/Kunai");
+```
+
+For an icon on the Home Screen, open the script's settings and choose Add to Home
+Screen. For what you were watching, add a Scriptable widget and pick Kunai as its script.
+
+## Build and try
+
+```sh
+bun run --cwd apps/iphone page   # dist/page.html, Kunai.js, version.txt
+bun run --cwd apps/iphone test
+```
+
+Phones take their files from the `iphone-page` branch. When Kunai closes, the script reads
+`kunai.signed` there. If its number is higher than the one the phone has, it fetches
+`page.html` and `Kunai.js`, and uses them from the next start only when the release key signed
+them. `version.txt` is for scripts from before that check.
+
+The check is `src/host/signature.ts`. After a change to it, run `bun run signature`, which
+packs it into `signature.min.js`. It stands after the script in every copy.
+
+## Publish
+
+Run the `iPhone release` workflow on `main` and approve it. It builds the page, signs it
+with the release key and puts it on `iphone-page` with `kunai.signed`: the signature, a
+number that only goes up, and the SHA-256 of `page.html` and `Kunai.js`.

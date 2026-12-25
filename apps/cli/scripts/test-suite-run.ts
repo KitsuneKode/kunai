@@ -16,6 +16,11 @@ import {
 } from "./integration-lanes";
 import { timeoutFlagFor } from "./test-suite-timeout";
 
+// Bun's test runner puts JavaScript in UTC and leaves SQLite on the computer's
+// own clock, so "today" differs between the two for hours each day. One zone for
+// both; set TZ to try another.
+process.env.TZ ??= "Etc/UTC";
+
 const cwd = join(import.meta.dir, "..");
 const passthrough = process.argv.slice(2);
 const suite = passthrough[0];
@@ -75,6 +80,7 @@ if (suite === "integration") {
 
 const proc = Bun.spawn(bunTestArgs(testArgs), {
   cwd,
+  env: process.env,
   stdout: "inherit",
   stderr: "inherit",
   stdin: "inherit",

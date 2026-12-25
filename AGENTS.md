@@ -5,6 +5,7 @@ Terminal-first Bun CLI that finds direct video streams (anime, series, movies, Y
 ## Project map
 
 - `apps/cli` - the CLI: `domain/` rules, `services/` and `infra/` I/O, `app/` flows, `app-shell/` Ink UI
+- `apps/android` - the Android app: a screen around the same program
 - `apps/docs` - public site, with its content in `docs/`
 - `packages/providers` - stream sources; `packages/storage` - user paths and SQLite
 - `.docs/` - current internal docs; `.plans/` - unfinished work; `.archive/` - history, never cite it

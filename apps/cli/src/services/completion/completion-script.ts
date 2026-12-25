@@ -263,3 +263,16 @@ export function renderCompletionScript(shell: CompletionShell): string {
       return powershellScript();
   }
 }
+
+/** `kunai completion <shell>`: writes the script and returns the exit code. */
+export function runCompletion(shell: string | undefined): number {
+  if (shell === undefined || !isCompletionShell(shell)) {
+    process.stderr.write(
+      `kunai completion <${COMPLETION_SHELLS.join("|")}>\n` +
+        (shell === undefined ? "Missing shell name.\n" : `Unsupported shell: ${shell}\n`),
+    );
+    return 2;
+  }
+  process.stdout.write(renderCompletionScript(shell));
+  return 0;
+}

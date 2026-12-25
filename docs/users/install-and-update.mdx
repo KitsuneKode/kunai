@@ -166,6 +166,8 @@ Run `kunai uninstall`. Your history, settings and downloads stay.
 
 Kunai looks for a new version when it starts, without slowing the start. If you used the install command, it downloads the new version and uses it the next time you open Kunai. With npm, Bun or a package manager, it only tells you.
 
+When you update from the version just before, Kunai downloads only what changed and builds the new version from the one you have. It then checks the result like any other download. If that does not work, it downloads the whole version.
+
 To change this, open `/settings` and turn off **Auto-install updates** or **Update checks**. `/update` checks right away, and shows the update command for the way you installed Kunai.
 
 <a id="unsigned-binaries-beta"></a>

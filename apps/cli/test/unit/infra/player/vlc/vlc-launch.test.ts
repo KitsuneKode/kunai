@@ -115,7 +115,6 @@ describe("buildVlcArgs", () => {
     expect(args).toContain("--http-host=127.0.0.1");
     expect(args).toContain("--http-port=41234");
     expect(args).toContain("--config=/tmp/kunai-vlc-x/vlcrc");
-    expect(args).toContain("--no-one-instance");
     expect(args).toContain("--play-and-stop");
     expect(args.some((arg) => arg.includes("password"))).toBe(false);
   });
@@ -151,11 +150,14 @@ describe("keeping the window for the next episode", () => {
     title: "Show · S1E1",
   };
 
-  test("the option only VLC's Qt interface knows is left out on macOS", () => {
-    expect(buildVlcArgs(base, "linux")).toContain("--no-qt-privacy-ask");
-    expect(buildVlcArgs(base, "win32")).toContain("--no-qt-privacy-ask");
-    expect(buildVlcArgs(base, "darwin").some((arg) => arg.includes("qt"))).toBe(false);
-  });
+  test.each(["--no-qt-privacy-ask", "--no-one-instance", "--no-playlist-enqueue"])(
+    "VLC for macOS does not know %s and would not start with it",
+    (option) => {
+      expect(buildVlcArgs(base, "linux")).toContain(option);
+      expect(buildVlcArgs(base, "win32")).toContain(option);
+      expect(buildVlcArgs(base, "darwin")).not.toContain(option);
+    },
+  );
 
   test("saved languages go to the file, and Off keeps every subtitle hidden", () => {
     const options = (audioPreference: string, subtitlePreference: string) =>

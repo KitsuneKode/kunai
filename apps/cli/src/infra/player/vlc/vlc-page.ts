@@ -44,8 +44,8 @@ export async function writeVlcPages(sessionDir: string): Promise<string> {
   return root;
 }
 
-/** Where a message goes: prompts sit low like mpv's, notices at the top. */
-export type VlcMessagePlace = "bottom-right" | "top";
+/** Where a message goes: prompts sit low like mpv's, notices at the top, the menu at the left, where its lines align. */
+export type VlcMessagePlace = "bottom-right" | "top" | "left";
 
 /** The query that writes `text` on the picture. */
 export function buildVlcSayQuery(text: string, ms: number, at: VlcMessagePlace): string {
@@ -53,12 +53,24 @@ export function buildVlcSayQuery(text: string, ms: number, at: VlcMessagePlace):
 }
 
 /** VLC's key codes for the keys Kunai answers inside its window. */
-export type VlcKey = "enter" | "backspace" | "n" | "p";
+export type VlcKey =
+  | { readonly kind: "enter" | "backspace" | "n" | "p" | "menu" }
+  /** 1 to 9. VLC gives the number keys no work of their own. */
+  | { readonly kind: "number"; readonly number: number };
+/** VLC adds this to the code when Shift is held, as it is for `?` on most keyboards. */
+const SHIFT = 0x0200_0000;
+const QUESTION_MARK = 63;
 const KEYS = new Map<number, VlcKey>([
-  [13, "enter"],
-  [8, "backspace"],
-  [110, "n"],
-  [112, "p"],
+  [13, { kind: "enter" }],
+  [8, { kind: "backspace" }],
+  [110, { kind: "n" }],
+  [112, { kind: "p" }],
+  [QUESTION_MARK, { kind: "menu" }],
+  [SHIFT + QUESTION_MARK, { kind: "menu" }],
+  ...Array.from({ length: 9 }, (_, index): [number, VlcKey] => [
+    "1".charCodeAt(0) + index,
+    { kind: "number", number: index + 1 },
+  ]),
 ]);
 
 /** The key pressed in VLC's window since the last answer, when it is one of ours. */

@@ -34,6 +34,7 @@ import {
   trimFor,
   trimOptionFor,
   type BunBuildMetafile,
+  phonePagePlugin,
 } from "../../../scripts/build-shared";
 
 function metafile(inputs: readonly string[]): BunBuildMetafile {
@@ -90,6 +91,39 @@ describe("release build shared guards", () => {
 
     expect(topReleaseInputs(graph, 1)).toEqual([{ path: "src/large.ts", bytes: 100 }]);
   });
+});
+
+test("the program carries a small phone page that stands on its own", async () => {
+  const cli = join(import.meta.dirname, "../../..");
+  const page = join(cli, "src/app/serve/web");
+  const built = await Bun.build({
+    entrypoints: ["/entry.ts"],
+    files: {
+      "/entry.ts": `import page from ${JSON.stringify(join(page, "app.js"))} with { type: "text" }; export default page;`,
+    },
+    plugins: [phonePagePlugin(cli)],
+  });
+  const program = (await built.outputs[0]?.text()) ?? "";
+  expect(program).toContain("/api/progress");
+  expect(program).not.toContain("./parts.js");
+  expect(program.length).toBeLessThan((await Bun.file(join(page, "app.js")).text()).length * 0.7);
+});
+
+test("the program carries the stream player squeezed, and not as a script", async () => {
+  const cli = join(import.meta.dir, "../../..");
+  const built = await Bun.build({
+    entrypoints: ["/entry.ts"],
+    root: cli,
+    files: {
+      "/entry.ts": `import player from "hls.js/dist/hls.min.mjs" with { type: "file" }; export default player;`,
+    },
+    plugins: [phonePagePlugin(cli)],
+    target: "bun",
+  });
+  const player = built.outputs.find(({ kind }) => kind === "asset");
+  expect(player?.path).toEndWith(".gz");
+  const script = Bun.gunzipSync(await player!.arrayBuffer());
+  expect(new TextDecoder().decode(script)).toContain("recoverMediaError");
 });
 
 describe("smoke release key", () => {
@@ -270,11 +304,11 @@ describe("release build shared options", () => {
     // Pinned on purpose: raising the ratchet has to be a deliberate edit with a
     // documented measurement in build-shared.ts, not a number that drifts up
     // whenever a bundle grows.
-    // Last raised 3375 → 3391 for the AniZone origin and the TUI, player and
-    // YouTube fixes, measured with Bun 1.5.0 (see build-shared.ts).
-    expect(NPM_BUNDLE_BUDGET_KB).toBe(3_391);
-    expect(() => assertNpmBundleBudget(3_472_384)).not.toThrow();
-    expect(() => assertNpmBundleBudget(3_472_385)).toThrow("budget 3391 KiB");
+    // Last raised 3391 → 3419 for the phone page and VLC's menu, measured with
+    // Bun 1.5.0 (see build-shared.ts).
+    expect(NPM_BUNDLE_BUDGET_KB).toBe(3_419);
+    expect(() => assertNpmBundleBudget(3_501_056)).not.toThrow();
+    expect(() => assertNpmBundleBudget(3_501_057)).toThrow("budget 3419 KiB");
   });
 
   test("enforces per-target compiled binary size budget and supports bytecode opt-in", () => {

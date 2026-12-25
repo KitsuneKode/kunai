@@ -23,8 +23,9 @@ export async function loadDiscoveryList(
 export function describeTrending(
   section: Pick<CatalogTrendingSection, "staleSince">,
   now: number = Date.now(),
+  what = "",
 ): string {
-  const name = "Popular this week";
+  const name = what ? `Popular ${what} this week` : "Popular this week";
   const age = section.staleSince === undefined ? "" : formatRelativeAge(section.staleSince, now);
   return age ? `${name}, saved ${age}` : name;
 }

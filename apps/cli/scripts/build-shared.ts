@@ -7,8 +7,8 @@
 // Keeping release stubs, defines, and graph guards in one place avoids drift
 // between the two outputs (a previous bug: `bun build --compile` could not
 // resolve `react-devtools-core` because it lacked the bundle's stub plugin).
-import { readFileSync, statSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { basename, join, resolve } from "node:path";
 
 import { isJsonString } from "@kunai/types";
 import type { BunPlugin } from "bun";
@@ -104,6 +104,60 @@ function cliVersionManifestPlugin(root: string): BunPlugin {
         }
         return { contents: JSON.stringify({ version }), loader: "json" };
       });
+    },
+  };
+}
+
+const squeezedPlayers = new Map<string, Promise<string>>();
+
+/**
+ * The page's stream player, squeezed and no longer named like a script: the trim
+ * keeps 3 MB of Bun for one it finds. Made once, as every target is built at the same time.
+ */
+function squeezedStreamPlayer(root: string): Promise<string> {
+  const made = squeezedPlayers.get(root);
+  if (made) return made;
+  const making = (async () => {
+    const path = resolve(root, "dist/phone/hls.js.gz");
+    const plain = Bun.file(Bun.resolveSync("hls.js/dist/hls.min.mjs", root));
+    await Bun.write(path, Bun.gzipSync(await plain.arrayBuffer(), { level: 9 }));
+    return path;
+  })();
+  squeezedPlayers.set(root, making);
+  return making;
+}
+
+/**
+ * The phone page is kept as text in the program. Its source is written to be
+ * read, so the build ships a small copy, with `parts.js` already inside `app.js`.
+ */
+export function phonePagePlugin(root: string): BunPlugin {
+  const page = resolve(root, "src/app/serve/web");
+  return {
+    name: "kunai-phone-page",
+    async setup(build) {
+      // Trees made for the tests of other build steps have no page.
+      if (!existsSync(page)) return;
+      const small = new Map<string, string>();
+      const built = await Bun.build({
+        entrypoints: ["app.js", "parts.js", "stream.js", "style.css"].map((name) =>
+          join(page, name),
+        ),
+        minify: true,
+        target: "browser",
+        naming: "[name].[ext]",
+      });
+      for (const file of built.outputs) small.set(basename(file.path), await file.text());
+      const player = await squeezedStreamPlayer(root);
+      build.onResolve({ filter: /^hls\.js\/dist\/hls\.min\.mjs$/ }, () => ({ path: player }));
+      build.onLoad(
+        { filter: /[\\/]serve[\\/]web[\\/](?:app\.js|parts\.js|stream\.js|style\.css)$/ },
+        ({ path }) => {
+          const contents = small.get(basename(path));
+          if (!contents) throw new Error(`[build] the phone page has no small copy of ${path}`);
+          return { contents, loader: "text" };
+        },
+      );
     },
   };
 }
@@ -230,6 +284,7 @@ export function releaseBuildBaseOptions(
       reactDevtoolsStubPlugin(root),
       cliVersionManifestPlugin(root),
       sharedAnsiStylesPlugin(root),
+      phonePagePlugin(root),
     ],
     metafile: true,
     tsconfig: join(root, "tsconfig.json"),
@@ -999,7 +1054,12 @@ export function totalMetafileInputBytes(metafile: BunBuildMetafile): number {
 // The AniZone anime origin (+12.3 KB) with the TUI layout, player and YouTube
 // fixes: Bun 1.5.0 measured 3,471,903 bytes, no new dependency. 3391 KiB is the
 // smallest whole-KiB budget over that measurement and leaves 481 bytes.
-export const NPM_BUNDLE_BUDGET_KB = 3_391;
+// `kunai serve` (the phone page, its server, pairing, playback and QR encoder)
+// on main's 3,439,078 bytes: Bun 1.5.0 measured 3,497,750 (+58,672, no new
+// dependency). 31 KB of it is the page's own script and styles, sent to the
+// phone as they are. VLC's menu, measured alone on the same main, adds 2,778.
+// 3419 KiB is the smallest whole-KiB budget over both and leaves 528 bytes.
+export const NPM_BUNDLE_BUDGET_KB = 3_419;
 
 /** Packed-size ratchet for the public Node launcher manifest, script, and license. */
 export const NPM_PACK_PACKED_BUDGET_BYTES = 32 * 1024;

@@ -192,10 +192,6 @@ export function buildVlcArgs(
     // VLC's own next and previous start this file again; Kunai answers the keys.
     "--key-next=",
     "--key-prev=",
-    // A user's single-instance setting would hand the URL to another VLC and
-    // exit at once; Kunai needs its own process to observe and to stop.
-    "--no-one-instance",
-    "--no-playlist-enqueue",
     // Loop/repeat/random from the user's config would keep the file from ending.
     "--no-loop",
     "--no-repeat",
@@ -204,8 +200,13 @@ export function buildVlcArgs(
     // closed are different things. Kunai closes it when nothing follows.
     "--play-and-stop",
     "--no-video-title-show",
-    // VLC for macOS has no Qt interface, and refuses to start on an unknown option.
-    ...(platform === "darwin" ? [] : ["--no-qt-privacy-ask"]),
+    // VLC refuses to start on an option it does not know, and VLC for macOS has
+    // no single-instance setting and no Qt interface. Elsewhere, a user's
+    // single-instance setting would hand the URL to another VLC and exit at
+    // once; Kunai needs its own process to observe and to stop.
+    ...(platform === "darwin"
+      ? []
+      : ["--no-one-instance", "--no-playlist-enqueue", "--no-qt-privacy-ask"]),
     ...(input.extraArgs ?? []),
     input.url,
     ...vlcItemOptions(input),

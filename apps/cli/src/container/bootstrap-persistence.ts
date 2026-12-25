@@ -202,7 +202,7 @@ export function bootstrapCoreInfra(
   const stderrIsTTY = runtime.stderrIsTTY ?? process.stderr.isTTY === true;
   const logger = new StructuredLogger({
     debug: debugCapabilities.enabled,
-    console: () => !shellMounted() || !stderrIsTTY,
+    console: () => !stderrIsTTY || !(shellMounted() || options?.ownsTerminal === true),
     file: debugCapabilities.file
       ? join(runtime.workingDirectory ?? process.cwd(), "logs.txt")
       : undefined,

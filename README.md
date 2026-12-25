@@ -1,6 +1,9 @@
 <div align="center">
 
-<img src=".reference/design/brand/readme-banner.webp" alt="Kunai: watch films, series, anime and YouTube from your terminal. Kanna the fox in a boat, on a pier, on a roof and on a hill." width="100%" />
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset=".reference/design/brand/readme-banner.webp" />
+  <img src=".reference/design/brand/readme-loop.webp" alt="Kunai: watch films, series, anime and YouTube from your terminal. Type a title, press Enter, and it opens in mpv. It skips intros, keeps your place and tries another source when one is down." width="100%" />
+</picture>
 
 <h1>Kunai</h1>
 
@@ -53,6 +56,14 @@ kunai --continue        # Pick up where you stopped
 - **Private by default.** No account. History stays on your machine. Usage counting is off until you turn it on.
 
 Kunai is in beta. What a title offers, from quality to subtitles, depends on the site it comes from.
+
+## On your phone
+
+<a href="https://kunai.kitsunekode.in/phone"><img src=".reference/design/brand/readme-phones.webp" alt="Kunai on an iPhone and an Android phone. On one, someone plays Sintel. On the other, they search for a series and look through its episodes." width="100%" /></a>
+
+Open [kunai.kitsunekode.in/phone](https://kunai.kitsunekode.in/phone) on the phone. Android gets an app to download. On an iPhone, Kunai runs inside [Scriptable](https://scriptable.app), a free app from the App Store. Neither needs a computer.
+
+<sub>This is the real phone page with sample titles. Sintel, Tears of Steel and Cosmos Laundromat by <a href="https://studio.blender.org">Blender Studio</a>, CC BY.</sub>
 
 ## Quick start
 
@@ -150,7 +161,7 @@ titles, searches, sources, stream links or file paths.
 
 <!-- sponsors:start -->
 
-[See how your company can appear in this README](https://kunai.kitsunekode.in/support#tiers).
+[Join the wall or put your logo here](https://kunai.kitsunekode.in/support#spots).
 
 <!-- sponsors:end -->
 

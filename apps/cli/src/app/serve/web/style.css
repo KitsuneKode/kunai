@@ -1,0 +1,476 @@
+:root {
+  --ground: #0b0b0a;
+  --surface: #131311;
+  --raised: #1d1c1a;
+  --line: #2a2926;
+  --ink: #f5f3ee;
+  --dim: #a9a59b;
+  --sakura: #ff8fb0;
+  --anime: #d885f1;
+  --series: #4ad0cf;
+  --film: #ebc95c;
+  --bad: #ff8a7a;
+  --edge: max(1rem, env(safe-area-inset-left));
+  --out: cubic-bezier(0.23, 1, 0.32, 1);
+  color-scheme: dark;
+  background: var(--ground);
+  color: var(--ink);
+  font:
+    1rem/1.45 system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  min-height: 100dvh;
+  padding: env(safe-area-inset-top) 0 calc(2rem + env(safe-area-inset-bottom));
+}
+[hidden] {
+  display: none !important;
+}
+main:focus {
+  outline: none;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+  text-wrap: pretty;
+}
+h1 {
+  font-size: 1.75rem;
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+h2 {
+  font-size: 1.125rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+button {
+  border: 0;
+  padding: 0;
+  background: none;
+  text-align: inherit;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 2px solid var(--sakura);
+  outline-offset: 3px;
+}
+.dim {
+  color: var(--dim);
+}
+.small {
+  font-size: 0.875rem;
+}
+.anime {
+  color: var(--anime);
+}
+.series {
+  color: var(--series);
+}
+.film {
+  color: var(--film);
+}
+
+/* Search stays in reach at the top of every list. */
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.75rem var(--edge);
+  background: var(--ground);
+}
+.bar form {
+  display: flex;
+  gap: 0.5rem;
+}
+.bar input {
+  flex: 1;
+  min-width: 0;
+  height: 2.875rem;
+  padding: 0 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--surface);
+  font-size: 1rem;
+}
+input::placeholder {
+  color: var(--dim);
+}
+input::-webkit-search-cancel-button {
+  filter: grayscale(1);
+}
+.lanes {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.1875rem;
+  border-radius: 0.75rem;
+  background: var(--surface);
+}
+.lanes button {
+  flex: 1;
+  min-height: 2.5rem;
+  border-radius: 0.5625rem;
+  text-align: center;
+  color: var(--dim);
+  transition:
+    background-color 160ms var(--out),
+    color 160ms var(--out);
+}
+.lanes [aria-pressed="true"] {
+  background: var(--raised);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.row {
+  margin-top: 1.25rem;
+}
+.row h2 {
+  padding: 0 var(--edge) 0.625rem;
+}
+.strip {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: var(--edge);
+  padding: 0 var(--edge) 0.25rem;
+  scrollbar-width: none;
+}
+.strip::-webkit-scrollbar {
+  display: none;
+}
+.strip .card {
+  flex: 0 0 min(8.25rem, 36vw);
+  scroll-snap-align: start;
+}
+.grid {
+  display: grid;
+  align-items: start;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: 1.125rem 0.75rem;
+  padding: 0.5rem var(--edge) 0;
+}
+.card {
+  display: block;
+  min-width: 0;
+  transition: transform 160ms var(--out);
+}
+.card:active,
+.go:active,
+.quiet:active {
+  transform: scale(0.97);
+}
+.poster {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 2 / 3;
+  margin-bottom: 0.5rem;
+  overflow: hidden;
+  border-radius: 0.625rem;
+  background: var(--raised);
+  color: var(--dim);
+  font-size: 0.8125rem;
+  text-align: center;
+}
+.poster img,
+.still img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.card strong {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.card small {
+  display: block;
+  margin-top: 0.125rem;
+  font-size: 0.8125rem;
+  color: var(--dim);
+}
+.meter {
+  position: absolute;
+  inset: auto 0 0;
+  height: 0.25rem;
+  background: rgb(0 0 0 / 0.55);
+}
+.meter i {
+  display: block;
+  height: 100%;
+  background: var(--sakura);
+}
+
+.note {
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+  padding: 2rem var(--edge);
+}
+.go,
+.quiet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3rem;
+  padding: 0 1.25rem;
+  border-radius: 0.75rem;
+  font-weight: 650;
+  transition: transform 160ms var(--out);
+}
+.go {
+  background: var(--sakura);
+  color: #1b0a10;
+}
+.quiet {
+  background: var(--raised);
+}
+.go[disabled] {
+  opacity: 0.55;
+}
+
+.hero {
+  position: relative;
+  padding: 0.5rem var(--edge) 0;
+}
+.backdrop {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  max-height: 46vh;
+  width: 100%;
+  background: var(--surface);
+}
+.backdrop img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 var(--edge);
+  color: var(--dim);
+}
+.title {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem var(--edge) 0;
+}
+.title .go {
+  width: 100%;
+}
+.clamp {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+.seasons {
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+  padding: 1.25rem var(--edge) 0.5rem;
+  scrollbar-width: none;
+}
+.seasons button {
+  flex: none;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border-radius: 0.75rem;
+  background: var(--surface);
+  color: var(--dim);
+}
+.seasons [aria-pressed="true"] {
+  background: var(--raised);
+  color: var(--ink);
+  font-weight: 600;
+}
+.episode {
+  display: grid;
+  grid-template-columns: 7.5rem 1fr;
+  gap: 0.875rem;
+  align-items: center;
+  width: 100%;
+  padding: 0.5rem var(--edge);
+}
+.episode:active {
+  background: var(--surface);
+}
+.still {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 0.5rem;
+  background: var(--raised);
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+.episode strong {
+  display: block;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+#player {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  background: var(--ground);
+}
+#screen {
+  position: relative;
+  background: #000;
+}
+#screen video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 100dvh;
+}
+#cover {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: #000;
+  color: var(--dim);
+  text-align: center;
+}
+#cover:empty {
+  display: none;
+}
+#playing {
+  display: grid;
+  gap: 0.875rem;
+  padding: 1rem var(--edge) 2rem;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+}
+.bad {
+  color: var(--bad);
+}
+
+.pair {
+  display: grid;
+  gap: 1.25rem;
+  align-content: center;
+  min-height: 85dvh;
+  max-width: 26rem;
+  margin: 0 auto;
+  padding: 1.5rem var(--edge);
+}
+.pair form {
+  display: grid;
+  gap: 0.75rem;
+}
+.pair label {
+  display: grid;
+  gap: 0.5rem;
+}
+.pair input {
+  width: 100%;
+  height: 3.5rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--surface);
+  font-size: 1.625rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.25em;
+  text-align: center;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .card:hover strong,
+  .episode:hover strong {
+    color: var(--sakura);
+  }
+  .quiet:hover,
+  .seasons button:hover {
+    background: var(--line);
+  }
+}
+@media (min-width: 60rem) {
+  #player {
+    padding-inline: max(1rem, calc((100vw - 70rem) / 2));
+  }
+  .title,
+  .episode,
+  .clamp {
+    max-width: 48rem;
+  }
+  .title .go {
+    width: auto;
+    justify-self: start;
+  }
+}
+@media (orientation: landscape) and (max-height: 30rem) {
+  #screen video {
+    height: 100dvh;
+    aspect-ratio: auto;
+  }
+}
+/* The Android app's small window over other apps: the picture and nothing else. */
+.small-window #player {
+  overflow: hidden;
+  padding: 0;
+}
+.small-window #screen video {
+  height: 100dvh;
+  aspect-ratio: auto;
+}
+.small-window #playing,
+.small-window video::-webkit-media-controls {
+  display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}

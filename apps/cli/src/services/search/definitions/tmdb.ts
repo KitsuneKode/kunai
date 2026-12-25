@@ -33,7 +33,9 @@ export class TMDBSearchService implements SearchService {
       this.deps.logger.info("TMDB search complete", { query, count: results.length });
       return results;
     } catch (e) {
-      this.deps.logger.error("TMDB search failed", { query, error: String(e) });
+      // Typing on, or leaving the page, cancels a search. That is not a failure.
+      if (!signal?.aborted)
+        this.deps.logger.error("TMDB search failed", { query, error: String(e) });
       throw e;
     }
   }

@@ -3,6 +3,7 @@ import { rm } from "node:fs/promises";
 import type { StreamInfo } from "@/domain/types";
 import { createPrivateTempDir } from "@/infra/fs/temp-dir";
 import { scrubbedChildEnv } from "@/infra/os/child-env";
+import { copyShareLinkForContext, type ShareLinkContext } from "@/infra/share/copy-share-link";
 import type { LocalPlaybackSource } from "@/services/offline/local-playback-source";
 import { streamStillAnswers } from "@/services/playback/stream-health-check";
 import type { JsonValue } from "@kunai/types";
@@ -44,6 +45,10 @@ export type VlcRuntime = {
   readonly now: () => number;
   /** False only when the address clearly no longer serves the stream. */
   readonly streamAnswers: (stream: StreamAddress) => Promise<boolean>;
+  /** Null when the title cannot be put in a link. */
+  readonly copyShareLink: (
+    moment: ShareLinkContext,
+  ) => Promise<{ readonly url: string; readonly copied: boolean } | null>;
   readonly downloadSubtitle?: ConstructorParameters<typeof SubtitleFiles>[0];
   /** Extra argv for headless runs (`--intf=dummy`, `--vout=dummy`); empty normally. */
   readonly extraArgs?: readonly string[];
@@ -111,4 +116,5 @@ export const defaultVlcRuntime: VlcRuntime = {
   clearTimeout: (handle) => clearTimeout(handle),
   now: () => Date.now(),
   streamAnswers: streamStillAnswers,
+  copyShareLink: async (moment) => await copyShareLinkForContext(moment),
 };

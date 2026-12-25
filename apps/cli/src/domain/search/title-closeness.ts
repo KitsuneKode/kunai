@@ -20,7 +20,7 @@ function withoutArticle(folded: string): string {
 }
 
 /** Edits between two words; swapping two neighbours counts as one. */
-function editDistance(left: string, right: string): number {
+export function editDistance(left: string, right: string): number {
   const a = Array.from(left);
   const b = Array.from(right);
   let beforeLast: number[] = [];

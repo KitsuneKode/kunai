@@ -100,7 +100,7 @@ function assertRelayUpstreamUrl(url: string): URL {
 export type HlsRelayCurlResponse = {
   readonly status: number;
   readonly contentType: string;
-  readonly body: Buffer;
+  readonly body: Buffer<ArrayBuffer>;
   readonly redirectUrl: string | null;
   /** Complete curl stdout, including the fixed metadata trailer. */
   readonly receivedBytes?: number;

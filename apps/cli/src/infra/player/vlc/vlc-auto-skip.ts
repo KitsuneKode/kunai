@@ -11,15 +11,22 @@ import {
 
 /**
  * Intro, recap and credits skipping for VLC, decided by the same functions
- * mpv uses (`playback-skip.ts`). Inside an enabled segment VLC seeks to its end
- * once, without mpv's countdown. A backward seek re-arms segments still ahead, as it does in mpv.
+ * mpv uses (`playback-skip.ts`). Inside an enabled segment VLC counts down as
+ * mpv does, then seeks to its end once. The count follows the picture, so it
+ * waits while playback is paused. A backward seek re-arms segments still ahead.
  */
+export type VlcSkipMoment =
+  | { readonly kind: "none" }
+  | { readonly kind: "soon"; readonly part: ActivePlaybackSkip; readonly seconds: number }
+  /** Already marked done. */
+  | { readonly kind: "now"; readonly part: ActivePlaybackSkip };
+
 export type VlcSkipTracker = {
   readonly timing: () => PlaybackTimingMetadata | null;
   readonly setTiming: (timing: PlaybackTimingMetadata | null) => void;
   readonly setAutoSkipEnabled: (enabled: boolean) => void;
-  /** The segment to skip now, already marked done; null when there is none. */
-  readonly observe: (positionSeconds: number) => ActivePlaybackSkip | null;
+  readonly autoSkipEnabled: () => boolean;
+  readonly observe: (positionSeconds: number) => VlcSkipMoment;
   /** The segment under the playhead that nothing has skipped, to offer it. */
   readonly waiting: () => ActivePlaybackSkip | null;
   /** The user's skip key: the segment under the playhead whatever the toggles, once. */
@@ -28,6 +35,9 @@ export type VlcSkipTracker = {
 
 /** Small jitter between polls is not a seek; only a real step back re-arms. */
 const BACKWARD_SEEK_SECONDS = 0.5;
+/** mpv's countdown. A part too short for it skips halfway through. */
+const COUNTDOWN_SECONDS = 3;
+const NOTHING: VlcSkipMoment = { kind: "none" };
 
 export function createVlcSkipTracker(
   initial: PlaybackSkipOptions & { readonly timing?: PlaybackTimingMetadata | null },
@@ -36,6 +46,7 @@ export function createVlcSkipTracker(
   let options: PlaybackSkipOptions = initial;
   let skipped = new Set<string>();
   let lastPosition: number | null = null;
+  let counting: { readonly key: string; readonly from: number } | null = null;
 
   const take = (segment: ActivePlaybackSkip | null): ActivePlaybackSkip | null => {
     if (!segment || skipped.has(segment.key)) return null;
@@ -51,12 +62,26 @@ export function createVlcSkipTracker(
     setAutoSkipEnabled: (enabled) => {
       options = { ...options, autoSkipEnabled: enabled };
     },
+    autoSkipEnabled: () => options.autoSkipEnabled !== false,
     observe: (positionSeconds) => {
       if (lastPosition !== null && positionSeconds + BACKWARD_SEEK_SECONDS < lastPosition) {
         skipped = pruneSkippedPlaybackSegmentKeys(skipped, timing, positionSeconds);
       }
       lastPosition = positionSeconds;
-      return take(findActivePlaybackSkip(timing, positionSeconds, playbackSkipConfig(options)));
+      const part = findActivePlaybackSkip(timing, positionSeconds, playbackSkipConfig(options));
+      if (!part || skipped.has(part.key)) {
+        counting = null;
+        return NOTHING;
+      }
+      if (counting?.key !== part.key || positionSeconds < counting.from) {
+        counting = { key: part.key, from: positionSeconds };
+      }
+      const wait = Math.min(COUNTDOWN_SECONDS, (part.endSeconds - counting.from) / 2);
+      const seconds = counting.from + wait - positionSeconds;
+      if (seconds > 0) return { kind: "soon", part, seconds: Math.ceil(seconds) };
+      counting = null;
+      skipped.add(part.key);
+      return { kind: "now", part };
     },
     waiting: () => {
       const segment =
