@@ -198,12 +198,15 @@ function draw(view, key, title, top, signal) {
     similar,
   );
   settle();
-  void ask(`/api/similar?${new URLSearchParams({ key })}`, undefined, signal).then(
-    (/** @type {{ cards: PhoneCard[] }} */ found) => {
-      if (!signal.aborted && found.cards.length > 0)
-        similar.replaceChildren(row("More like this", found.cards));
-    },
-    // Without it the page is only shorter.
-    () => {},
+  void addSimilar(similar, key, signal);
+}
+
+/** Without it the page is only shorter. @param {HTMLElement} place @param {string} key @param {AbortSignal} signal */
+async function addSimilar(place, key, signal) {
+  /** @type {{ cards: PhoneCard[] } | null} */
+  const found = await ask(`/api/similar?${new URLSearchParams({ key })}`, undefined, signal).catch(
+    () => null,
   );
+  if (!signal.aborted && found && found.cards.length > 0)
+    place.replaceChildren(row("More like this", found.cards));
 }
