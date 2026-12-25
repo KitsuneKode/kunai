@@ -5,6 +5,7 @@ import {
   type EffectiveProviderHealth,
 } from "@/services/playback/provider-health-policy";
 import { orderProviderCandidates } from "@/services/playback/provider-ordering";
+import type { CachedPublishedCheck } from "@/services/playback/published-check";
 import type { MediaKind, ProviderHealth, ProviderId } from "@kunai/types";
 
 export type ProviderCandidatePlannerModule = {
@@ -20,6 +21,7 @@ export type ProviderCandidatePlannerInput = {
   readonly recoveryMode: RecoveryMode;
   readonly modules: readonly ProviderCandidatePlannerModule[];
   readonly getProviderHealth?: (providerId: ProviderId) => ProviderHealth | undefined;
+  readonly publishedCheck?: CachedPublishedCheck | null;
   readonly ignoreProviderHealth?: boolean;
   readonly now?: () => Date;
   readonly suggestion?: {
@@ -61,10 +63,46 @@ export type ProviderCandidatePlan = {
   readonly orderNote?: string;
 };
 
+/**
+ * Combine local provider health with today's published daily sweep. Local
+ * evidence written on or after the sweep always wins; otherwise a source that
+ * failed the sweep (non-blocked) is treated as degraded so healthy sources lead.
+ */
+export function resolveEffectiveHealthWithPublished(
+  providerId: ProviderId,
+  stored: ProviderHealth | undefined,
+  publishedCheck: CachedPublishedCheck | null | undefined,
+  now: Date = new Date(),
+): EffectiveProviderHealth | undefined {
+  const effective = resolveEffectiveProviderHealth(stored, now);
+  if (!publishedCheck || publishedCheck.check.get(providerId) !== false) return effective;
+  const localMs = stored?.checkedAt ? Date.parse(stored.checkedAt) : Number.NaN;
+  if (Number.isFinite(localMs) && localMs >= publishedCheck.generatedAtMs) return effective;
+  if (
+    !effective ||
+    effective.effectiveStatus === "healthy" ||
+    effective.effectiveStatus === "unknown"
+  ) {
+    return {
+      providerId,
+      stored,
+      effectiveStatus: "degraded",
+      checkedAt: effective?.checkedAt,
+      consecutiveFailures: effective?.consecutiveFailures,
+      recentFailureRate: effective?.recentFailureRate,
+      healedByTtl: false,
+      streakAgedOut: false,
+    };
+  }
+  return effective;
+}
+
 export function planProviderCandidates(
   input: ProviderCandidatePlannerInput,
 ): ProviderCandidatePlan {
   const now = input.now ?? (() => new Date());
+  const nowDate = now();
+  const publishedCheck = input.ignoreProviderHealth === true ? null : input.publishedCheck;
   const skippedFallbackProviders: SkippedFallbackProvider[] = [];
   // Captured during eligibility filtering so ordering reuses the same verdict
   // instead of resolving effective health a second time.
@@ -84,7 +122,12 @@ export function planProviderCandidates(
     .filter((module) => {
       if (input.ignoreProviderHealth === true) return true;
       const stored = input.getProviderHealth?.(module.providerId);
-      const effective = resolveEffectiveProviderHealth(stored, now());
+      const effective = resolveEffectiveHealthWithPublished(
+        module.providerId,
+        stored,
+        publishedCheck,
+        nowDate,
+      );
       effectiveHealthById[module.providerId] = effective;
       if (!isProviderFallbackEligible(effective)) {
         if (effective)
@@ -127,24 +170,42 @@ export function planProviderCandidates(
     fallbacks.includes(input.suggestion.suggestedProviderId)
       ? input.suggestion.suggestedProviderId
       : undefined;
-  // The selected provider normally leads. While its health is `down` (recent
-  // definitive failures, healing by TTL) it goes last instead of spending the
-  // first attempt; it is still tried, so a recovered provider is noticed.
+  // The selected provider normally leads. While its health is `down` it goes
+  // last; while `degraded` (recent local failures, poor stream survival, or a
+  // failing daily check) healthy fallbacks go ahead of it instead of wasting
+  // the first attempt. It stays in the list so recovery is still noticed.
   const primaryHealth =
     input.ignoreProviderHealth === true
       ? undefined
-      : resolveEffectiveProviderHealth(input.getProviderHealth?.(primary), now());
+      : resolveEffectiveHealthWithPublished(
+          primary,
+          input.getProviderHealth?.(primary),
+          publishedCheck,
+          nowDate,
+        );
   const primaryDown = !isProviderFallbackEligible(primaryHealth) && primaryHealth !== undefined;
   const rest = fallbacks.filter((id) => id !== suggested);
+  const healthyRest = rest.filter((id) => effectiveHealthById[id]?.effectiveStatus !== "degraded");
+  const primaryDegraded =
+    !primaryDown && primaryHealth?.effectiveStatus === "degraded" && healthyRest.length > 0;
   const candidateIds: ProviderId[] = suggested ? [suggested] : [];
-  if (!primaryDown) candidateIds.push(primary);
-  candidateIds.push(...rest);
-  if (primaryDown) candidateIds.push(primary);
+  if (primaryDegraded) {
+    const degradedRest = rest.filter(
+      (id) => effectiveHealthById[id]?.effectiveStatus === "degraded",
+    );
+    candidateIds.push(...healthyRest, primary, ...degradedRest);
+  } else {
+    if (!primaryDown) candidateIds.push(primary);
+    candidateIds.push(...rest);
+    if (primaryDown) candidateIds.push(primary);
+  }
   const notes = [
     suggested ? `Trying ${name(suggested)} first: it worked for this title before.` : undefined,
     primaryDown
       ? `${name(primary)} is down (${primaryHealth?.consecutiveFailures ?? "repeated"} failures), so it is tried last.`
-      : undefined,
+      : primaryDegraded && !suggested && candidateIds[0]
+        ? `${name(primary)} struggled recently, so trying ${name(candidateIds[0])} first.`
+        : undefined,
   ].filter((note): note is string => note !== undefined);
   return {
     candidateIds,

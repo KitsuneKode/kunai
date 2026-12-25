@@ -95,6 +95,18 @@ function nextResolveLatency(
  * slower-moving signal and is deliberately not allowed to set status on its
  * own here; that judgement lives in `provider-health-policy`.
  */
+/**
+ * Fold one player-observed stream outcome into the rolling survival rate.
+ * A single failure starts at 0.5 so one glitch does not demote a provider; a
+ * second failure drops to 0.35 and demotes it, and a single real play heals it.
+ */
+export function nextStreamSurvivalRate(previous: number | undefined, survived: boolean): number {
+  const prior = sanitizeRate(previous);
+  if (prior === undefined) return survived ? 1 : 0.5;
+  const raw = prior * FAILURE_RATE_DECAY + (survived ? FAILURE_RATE_STEP : 0);
+  return Math.max(0, Math.min(1, raw));
+}
+
 export function computeProviderHealthUpdate(
   existing: ProviderHealth | undefined,
   delta: ProviderHealthDelta,
@@ -116,6 +128,6 @@ export function computeProviderHealthUpdate(
     observations: nextObservations(existing?.observations),
     consecutiveFailures,
     subtitleSuccessRate: undefined,
-    streamSurvivalRate: undefined,
+    streamSurvivalRate: existing?.streamSurvivalRate,
   };
 }
