@@ -75,7 +75,7 @@ const limit = setTimeout(() => running.kill(), LIMIT_MS);
 const start = performance.now();
 let rest = "";
 let finished = "";
-const shots: Promise<void>[] = [];
+const shots: Promise<number>[] = [];
 for await (const chunk of running.stdout.pipeThrough(new TextDecoderStream())) {
   const lines = (rest + chunk).split(/\r?\n/);
   rest = lines.pop() ?? "";
@@ -90,7 +90,7 @@ for await (const chunk of running.stdout.pipeThrough(new TextDecoderStream())) {
         $`xcrun simctl io ${phone.udid} screenshot ${join(pictures, `${shot[1]}${shot[2]}.png`)}`
           .quiet()
           .nothrow()
-          .then(() => {}),
+          .then(({ exitCode }) => exitCode),
       );
     finished ||= /DRIVE FINISHED (.*)/.exec(line)?.[1] ?? "";
   }
