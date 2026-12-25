@@ -38,6 +38,13 @@ set gets a test key made on that computer, so it can never update a published ap
 A published app needs one key, kept for good, in `KUNAI_ANDROID_KEYSTORE` and
 `KUNAI_ANDROID_KEYSTORE_PASSWORD`. If it is lost, everyone has to uninstall first.
 
+## Publish
+
+After a Kunai version is out, run the `Android release` workflow with that version. It
+wraps the program from that release, signs it, waits for the owner's approval and makes a
+release named `android-v0.6.0`. The key is in the `release-production` environment as
+`KUNAI_ANDROID_KEYSTORE_BASE64` and `KUNAI_ANDROID_KEYSTORE_PASSWORD`.
+
 ## Test on a device
 
 ```sh
