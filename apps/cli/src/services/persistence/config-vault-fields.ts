@@ -99,7 +99,9 @@ function sameNonSecretYoutubeMetadata(
     prev.cookiesFromBrowser === next.cookiesFromBrowser &&
     prev.cookiesFile === next.cookiesFile &&
     prev.extractorArgs === next.extractorArgs &&
-    prev.sponsorblockRemove === next.sponsorblockRemove
+    prev.sponsorblockRemove === next.sponsorblockRemove &&
+    prev.audioOnly === next.audioOnly &&
+    prev.dearrow === next.dearrow
   );
 }
 

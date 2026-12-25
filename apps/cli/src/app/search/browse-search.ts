@@ -72,12 +72,8 @@ export async function runBrowseSearch(input: BrowseSearchInput): Promise<BrowseS
   if (link) {
     const words = link.kind === "share" ? await openShareLink(link, input) : null;
     if (words === null) {
-      const results = await titlesBehind(link, signal);
-      if (link.kind === "youtube" && link.startSeconds && results.length > 0) {
-        primeShareBootstrapStartSeconds(link.startSeconds);
-      }
       return {
-        results,
+        results: await titlesBehind(link, signal),
         resolvedLane: shellModeToProviderLane(mode),
         sourceId: "link",
         sourceName: "Link",

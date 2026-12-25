@@ -67,6 +67,7 @@ export async function lookupYoutubeLink(
         (link.of === "video" ? `https://i.ytimg.com/vi/${link.id}/hqdefault.jpg` : null),
       channelTitle: read("author_name"),
       resultKind: link.of,
+      ...(link.startSeconds === undefined ? undefined : { startSeconds: link.startSeconds }),
       resolvedLane: "youtube",
       metadataSource: "YouTube",
       externalIds: link.of === "video" ? { youtubeId: link.id } : { youtubePlaylistId: link.id },

@@ -86,9 +86,10 @@ wrapper, not `runProviderCycle`.
   proof that all clients support it. Exact selectors fail if unavailable instead
   of silently substituting another video format. Video-only formats use best
   audio; separate audio-language/bitrate choices are not exposed by this ladder.
-- SponsorBlock categories are forwarded to yt-dlp/mpv. Forwarding and metadata
-  tests do not prove sponsored segments are removed during streaming, and give
-  no Premium-equivalent or ad-free playback guarantee.
+- SponsorBlock while streaming is a timing source
+  (`apps/cli/src/services/youtube/SponsorBlockTimingSource.ts`), so mpv and VLC skip
+  the same way. Only downloads pass the categories to yt-dlp. It gives no
+  Premium-equivalent or ad-free playback guarantee.
 - Desktop speed uses native mpv bindings, documented in the public shortcuts
   guide. Mobile is the separate terminal entrypoint in `apps/mobile/src/entry.ts`,
   with player handoff rather than a web layout or desktop mpv controls. Physical

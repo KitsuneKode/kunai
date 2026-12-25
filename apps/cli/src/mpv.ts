@@ -819,19 +819,12 @@ export function buildMpvArgs(
     // Completion depends on that event: without it the result stays unknown and history
     // is never marked completed.
     // idle=yes keeps the process alive between episodes.
-    args.push("--keep-open=no");
-    args.push("--idle=yes");
+    args.push("--keep-open=no", "--idle=yes");
   } else {
-    args.push("--keep-open=no");
-    args.push("--idle=no");
+    args.push("--keep-open=no", "--idle=no");
   }
   // yes, never immediate — immediate trips the libplacebo double color-management surface kill on Wayland (mpv#17641).
-  if (opts.audioOnly) {
-    args.push("--vid=no");
-    args.push("--force-window=no");
-  } else {
-    args.push("--force-window=yes");
-  }
+  args.push(...(opts.audioOnly ? ["--vid=no", "--force-window=no"] : ["--force-window=yes"]));
   // Kunai resumes via `--start` / IPC when `shouldApplyStartAtSeek(startAt)`. mpv defaults
   // `--resume-playback=yes`, which restores watch-later positions on load — that clashes
   // with explicit episode changes (N / auto-next) and looks like a stale resume offset.

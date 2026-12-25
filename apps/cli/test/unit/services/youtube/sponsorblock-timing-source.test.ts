@@ -9,7 +9,7 @@ import {
   parseSponsorBlockCategories,
   sponsorBlockHashPrefix,
   SponsorBlockTimingSource,
-} from "@/infra/timing/SponsorBlockTimingSource";
+} from "@/services/youtube/SponsorBlockTimingSource";
 import { configureYoutubeProvider } from "@kunai/providers/youtube";
 
 afterEach(() => {

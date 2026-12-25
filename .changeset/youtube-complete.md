@@ -2,9 +2,11 @@
 "@kitsunekode/kunai": minor
 ---
 
-YouTube playback is more dependable and adds native chapters, SponsorBlock skipping, audio-only mode, and opt-in DeArrow titles.
+YouTube does more, and says why when it can't:
 
-- Channel and playlist searches now query YouTube's own filters, and pasted YouTube links preserve video timestamps, open playlists as series, and open channel handles and IDs.
-- Ended live recordings, upcoming events, DRM-protected videos, and missing formats fail closed with clear reasons instead of handing unplayable URLs to the player.
-- 4K HDR formats carry dynamic range metadata, multi-audio videos lock onto the creator's original language by default, and creator chapters load into mpv alongside k-anonymous SponsorBlock skip segments (for both mpv and VLC).
-- Added opt-in YouTube settings for audio-only playback (mpv and VLC) and DeArrow community titles.
+- A video's own chapters show in mpv.
+- The sponsor segments you choose in settings are skipped while you watch, in mpv and VLC.
+- New settings: Audio only, for music and podcasts, and DeArrow titles, which swap clickbait titles for ones the community wrote.
+- Videos dubbed into several languages start in the language they were made in.
+- Searching for channels finds channels. Pasted links to channels, playlists and a moment in a video open where they should.
+- HDR qualities are marked HDR, and a live stream that ended, a premiere that hasn't started or a protected video says so.

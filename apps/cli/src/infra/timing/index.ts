@@ -1,12 +1,5 @@
 export { AniSkipTimingSource } from "./AniSkipTimingSource";
 export { IntroDbTimingSource } from "./IntroDbTimingSource";
-export {
-  clearSponsorBlockCache,
-  fetchSponsorBlockSegments,
-  parseSponsorBlockCategories,
-  sponsorBlockHashPrefix,
-  SponsorBlockTimingSource,
-} from "./SponsorBlockTimingSource";
 export { mergeTimingMetadata } from "./merge-timing";
 export {
   buildChapterSegmentsFromTiming,

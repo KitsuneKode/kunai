@@ -113,7 +113,7 @@ const RULES: readonly Rule[] = [
   {
     code: "unsupported-title",
     terminal: true,
-    message: "No playable YouTube format was available for this video",
+    message: "YouTube gave no format that plays. Update yt-dlp, then try again",
     patterns: [/requested format is not available/i, /no video formats found/i],
   },
   // Generic last: yt-dlp prefixes several specific refusals with "Video

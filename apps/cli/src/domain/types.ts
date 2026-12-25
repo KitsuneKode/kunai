@@ -219,6 +219,8 @@ export interface SearchResult {
   readonly artwork?: ProviderArtworkInfo;
   readonly languageEvidence?: readonly ProviderLanguageEvidence[];
   readonly durationSeconds?: number;
+  /** Where a pasted link asks this video to start. */
+  readonly startSeconds?: number;
   readonly channelTitle?: string;
   readonly channelId?: string;
   readonly viewCount?: number;

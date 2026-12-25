@@ -11,7 +11,6 @@ import {
   AniSkipTimingSource,
   IntroDbTimingSource,
   PlaybackTimingAggregator,
-  SponsorBlockTimingSource,
   type PlaybackTimingOutcomeClass,
   type PlaybackTimingSourceOutcome,
 } from "@/infra/timing";
@@ -19,6 +18,7 @@ import {
   buildPlaybackDiagnosticEvent,
   type DiagnosticFailureClass,
 } from "@/services/diagnostics/diagnostic-event-helpers";
+import { SponsorBlockTimingSource } from "@/services/youtube/SponsorBlockTimingSource";
 
 const timingAggregator = new PlaybackTimingAggregator([
   IntroDbTimingSource,

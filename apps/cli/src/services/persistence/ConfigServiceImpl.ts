@@ -85,6 +85,7 @@ import {
 import { relayHostForDebug } from "./relay-host-for-debug";
 import type { TuningConfig } from "./tuning";
 import { resolveTuning } from "./tuning";
+import { normalizeYoutubeMetadata } from "./youtube-config";
 
 function normalizeSeriesProvider<T>(value: T, fallback = DEFAULT_CONFIG.provider): string {
   // Config JSON is untrusted at load: a number or object here must degrade to
@@ -172,38 +173,6 @@ function normalizeProviderRelayConfig<T>(value: T): ProviderRelayConfig {
 function normalizeRelayBaseUrl<T>(value: T): string {
   if (typeof value !== "string") return "";
   return normalizeRelayBaseUrlValue(value) ?? "";
-}
-
-/**
- * The config schema validates `providerRelay` only and preserves the rest verbatim,
- * so a hand-edited `config.json` can put a number or an object where a string
- * belongs. `.trim()` on that throws inside `load()`, which takes down startup for a
- * field nothing critical depends on.
- */
-function trimmedConfigString<T>(value: T): string | undefined {
-  return typeof value === "string" && value.trim() ? value.trim() : undefined;
-}
-
-function normalizeYoutubeMetadata(
-  value: KitsuneConfig["youtubeMetadata"] | undefined,
-): KitsuneConfig["youtubeMetadata"] {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    return { ...DEFAULT_CONFIG.youtubeMetadata };
-  }
-  const entries = {
-    instanceUrl: trimmedConfigString(value.instanceUrl),
-    pipedApiUrl: trimmedConfigString(value.pipedApiUrl),
-    cookiesFromBrowser: trimmedConfigString(value.cookiesFromBrowser),
-    cookiesFile: trimmedConfigString(value.cookiesFile),
-    extractorArgs: trimmedConfigString(value.extractorArgs),
-    poToken: trimmedConfigString(value.poToken),
-    sponsorblockRemove: trimmedConfigString(value.sponsorblockRemove),
-    audioOnly: value.audioOnly === true ? true : value.audioOnly === false ? false : undefined,
-    dearrow: value.dearrow === true ? true : value.dearrow === false ? false : undefined,
-  };
-  return Object.fromEntries(
-    Object.entries(entries).filter(([, entry]) => entry !== undefined),
-  ) as KitsuneConfig["youtubeMetadata"];
 }
 
 export class ConfigServiceImpl implements ConfigService {

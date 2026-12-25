@@ -58,3 +58,12 @@ test("a pasted channel handle opens as a YouTube channel series without network 
     externalIds: { youtubeChannelId: "@BlenderOfficial" },
   });
 });
+
+test("a link's start time stays on the video it names", async () => {
+  const [found] = await lookupYoutubeLink(
+    { of: "video", id: "jNQXAC9IVRw", startSeconds: 90 },
+    undefined,
+    async () => Response.json({ title: "Me at the zoo" }),
+  );
+  expect(found?.startSeconds).toBe(90);
+});

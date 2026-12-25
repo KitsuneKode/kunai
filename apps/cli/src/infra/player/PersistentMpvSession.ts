@@ -109,6 +109,7 @@ import { createPlaybackWatchdog, type PlaybackWatchdog } from "./playback-watchd
 import { buildPlaybackStatsSnapshot } from "./PlaybackStatsSnapshot";
 import type { ActivePlayerControl } from "./PlayerControlService";
 import type { LateSubtitleAttachment, PlayerPlaybackEvent } from "./PlayerService";
+import { streamLoadOptions } from "./stream-load-options";
 import { extractExternalSubtitleIds } from "./subtitle-track-cache";
 
 export { buildPersistentLoadfileCommand } from "./mpv-stream-http-headers";
@@ -512,15 +513,9 @@ export class PersistentMpvSession {
             stream.isLive ? undefined : options.startAt,
             stream.headers,
             {
-              requiresYtdl: stream.requiresYtdl,
-              ytdlFormat: stream.ytdlFormat,
-              ytdlRawOptions: stream.ytdlRawOptions,
-              isLive: stream.isLive,
-              audioOnly: stream.audioOnly
-                ? true
-                : this.playbackStream.audioOnly
-                  ? false
-                  : undefined,
+              ...streamLoadOptions(stream),
+              // A video after sound only has to bring the picture back.
+              audioOnly: stream.audioOnly || (this.playbackStream.audioOnly ? false : undefined),
               urlKind: options.urlKind,
               audioPreference: options.audioPreference,
               subtitlePreference: options.subtitlePreference,
@@ -731,11 +726,7 @@ export class PersistentMpvSession {
         ...launchSubs,
         displayTitle: this.initialOptions.displayTitle,
         startAt: this.initialStream.isLive ? undefined : this.initialOptions.startAt,
-        isLive: this.initialStream.isLive,
-        audioOnly: this.initialStream.audioOnly,
-        requiresYtdl: this.initialStream.requiresYtdl,
-        ytdlFormat: this.initialStream.ytdlFormat,
-        ytdlRawOptions: this.initialStream.ytdlRawOptions,
+        ...streamLoadOptions(this.initialStream),
         stremioAddon: isStremioPlayback(this.initialStream),
         chaptersFile: this.currentChaptersFilePath,
       },
@@ -1867,11 +1858,7 @@ export class PersistentMpvSession {
           shouldSeek ? seekSeconds : 0,
           this.playbackStream.headers,
           {
-            requiresYtdl: this.playbackStream.requiresYtdl,
-            ytdlFormat: this.playbackStream.ytdlFormat,
-            ytdlRawOptions: this.playbackStream.ytdlRawOptions,
-            isLive: this.playbackStream.isLive,
-            audioOnly: this.playbackStream.audioOnly,
+            ...streamLoadOptions(this.playbackStream),
             urlKind: opts.urlKind,
             audioPreference: opts.audioPreference,
             subtitlePreference: opts.subtitlePreference,

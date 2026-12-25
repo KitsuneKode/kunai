@@ -55,7 +55,7 @@ describe("normalizeYtDlpVideoInfo", () => {
     expect(metadata.subtitles.find((track) => track.language === "es")?.source).toBe("auto");
   });
 
-  test("extracts alternate audio languages from the same yt-dlp payload without bumping schema", () => {
+  test("extracts alternate audio languages from the same yt-dlp payload", () => {
     const metadata = normalizeYtDlpVideoInfo(
       {
         id: "multiAudio1",
@@ -80,7 +80,7 @@ describe("normalizeYtDlpVideoInfo", () => {
       },
       "multiAudio1",
     );
-    expect(metadata.schemaVersion).toBe(4);
+    expect(metadata.schemaVersion).toBe(YOUTUBE_METADATA_SCHEMA_VERSION);
     expect(metadata.audioLanguages).toEqual(["en", "es"]);
     expect(metadata.originalAudioLanguage).toBe("en");
   });

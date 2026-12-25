@@ -53,7 +53,7 @@ describe("youtube metadata failure classification", () => {
     [
       "ERROR: [youtube] abc: Requested format is not available. Use --list-formats",
       "unsupported-title",
-      "playable youtube format",
+      "update yt-dlp",
     ],
   ])("%s is terminal", (stderr, code, fragment) => {
     const classified = classifyYoutubeMetadataFailure(new Error(stderr));

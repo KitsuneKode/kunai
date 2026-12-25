@@ -586,9 +586,6 @@ function selectPreferredStream(
   const keepCurrentSubtitle =
     !stream.subtitle || !currentProviderSubtitle || selectedSubtitleUrls.has(stream.subtitle);
 
-  const selectedAudioOnly =
-    selected.metadata && "audioOnly" in selected.metadata && selected.metadata.audioOnly === true;
-
   return {
     ...stream,
     playbackSubtitle: undefined,
@@ -597,15 +594,14 @@ function selectPreferredStream(
     audioLanguages: selected.audioLanguages ? [...selected.audioLanguages] : undefined,
     hardSubLanguage: selected.hardSubLanguage,
     requiresYtdl: selected.requiresYtdl,
-    audioOnly: selectedAudioOnly || undefined,
+    audioOnly: selected.metadata?.audioOnly === true || undefined,
     ytdlFormat: selected.requiresYtdl ? resolveYtdlFormatFromCandidate(selected) : undefined,
     ytdlRawOptions: selected.requiresYtdl
       ? resolveYoutubeYtdlRawOptions(selected, subtitlePreference)
       : undefined,
     subtitle: keepCurrentSubtitle ? stream.subtitle : undefined,
     subtitleSource: keepCurrentSubtitle ? stream.subtitleSource : "none",
-    // The gate attested the previous selection's URL and headers. A changed
-    // pick was never probed, so the attestation must not travel with it.
+    // A changed pick was never probed: what the gate said of the old one must not travel with it.
     providerResolveResult: reselectResolveResultStream(result, selected.id),
   };
 }

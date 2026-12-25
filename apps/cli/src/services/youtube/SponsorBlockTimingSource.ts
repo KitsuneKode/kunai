@@ -6,10 +6,6 @@ import type {
   PlaybackTimingSegment,
   TitleInfo,
 } from "@/domain/types";
-import { setBoundedMapEntry } from "@kunai/core";
-import { getYoutubeProviderConfig, parseYoutubeCatalogId } from "@kunai/providers/youtube";
-import { isJsonNumber, isJsonObject, isJsonString, type JsonValue } from "@kunai/types";
-
 import {
   classifyTimingHttpStatus,
   classifyTimingThrownError,
@@ -17,7 +13,10 @@ import {
   type PlaybackTimingSource,
   type PlaybackTimingSourceFetchResult,
   type TimingContentMode,
-} from "./PlaybackTimingSource";
+} from "@/infra/timing";
+import { setBoundedMapEntry } from "@kunai/core";
+import { getYoutubeProviderConfig, parseYoutubeCatalogId } from "@kunai/providers/youtube";
+import { isJsonNumber, isJsonObject, isJsonString, type JsonValue } from "@kunai/types";
 
 const SPONSORBLOCK_API_BASE = "https://sponsor.ajay.app/api/skipSegments";
 const SPONSORBLOCK_TIMEOUT_MS = 3_500;

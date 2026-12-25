@@ -1,7 +1,7 @@
 import type { VideoDynamicRange } from "@kunai/types";
 
-// Bumped for format-level quality identity; older height-only cache rows must refetch.
-export const YOUTUBE_METADATA_SCHEMA_VERSION = 4 as const;
+// Bumped for chapters, HDR and the original audio language; older cache rows must refetch.
+export const YOUTUBE_METADATA_SCHEMA_VERSION = 5 as const;
 
 export type YoutubeVideoQuality = {
   readonly label: string;
