@@ -7,8 +7,8 @@
 // Keeping release stubs, defines, and graph guards in one place avoids drift
 // between the two outputs (a previous bug: `bun build --compile` could not
 // resolve `react-devtools-core` because it lacked the bundle's stub plugin).
-import { readFileSync, statSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { basename, join, resolve } from "node:path";
 
 import { isJsonString } from "@kunai/types";
 import type { BunPlugin } from "bun";
@@ -104,6 +104,37 @@ function cliVersionManifestPlugin(root: string): BunPlugin {
         }
         return { contents: JSON.stringify({ version }), loader: "json" };
       });
+    },
+  };
+}
+
+/**
+ * The phone page is kept as text in the program. Its source is written to be
+ * read, so the build ships a small copy, with `parts.js` already inside `app.js`.
+ */
+export function phonePagePlugin(root: string): BunPlugin {
+  const page = resolve(root, "src/app/serve/web");
+  return {
+    name: "kunai-phone-page",
+    async setup(build) {
+      // Trees made for the tests of other build steps have no page.
+      if (!existsSync(page)) return;
+      const small = new Map<string, string>();
+      const built = await Bun.build({
+        entrypoints: ["app.js", "parts.js", "style.css"].map((name) => join(page, name)),
+        minify: true,
+        target: "browser",
+        naming: "[name].[ext]",
+      });
+      for (const file of built.outputs) small.set(basename(file.path), await file.text());
+      build.onLoad(
+        { filter: /[\\/]serve[\\/]web[\\/](?:app\.js|parts\.js|style\.css)$/ },
+        ({ path }) => {
+          const contents = small.get(basename(path));
+          if (!contents) throw new Error(`[build] the phone page has no small copy of ${path}`);
+          return { contents, loader: "text" };
+        },
+      );
     },
   };
 }
@@ -230,6 +261,7 @@ export function releaseBuildBaseOptions(
       reactDevtoolsStubPlugin(root),
       cliVersionManifestPlugin(root),
       sharedAnsiStylesPlugin(root),
+      phonePagePlugin(root),
     ],
     metafile: true,
     tsconfig: join(root, "tsconfig.json"),
