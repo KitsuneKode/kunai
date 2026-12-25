@@ -1,9 +1,10 @@
 import { episodeIdentityForHistory } from "@/app/playback/playback-history-identity";
 import type { Container } from "@/container";
 import type { MediaItemIdentity } from "@/domain/media/media-item-identity";
+import { resolveCanonicalCatalogTitleId } from "@kunai/core";
 import type { MediaKind } from "@kunai/types";
 
-import { historyLookup, type KnownTitle, type PhoneLibrary } from "./phone-library";
+import { historyLookup, isListed, type KnownTitle, type PhoneLibrary } from "./phone-library";
 import type { PhoneEpisodeRef, PhoneShelf as Shelf } from "./phone-types";
 
 /** What someone does with a title besides playing it: keep it, tick it off, forget it. */
@@ -29,8 +30,10 @@ export class PhoneShelf {
       title: title.name,
       externalIds: title.externalIds,
     } satisfies MediaItemIdentity;
-    if (present) this.container.listService.addToWatchlist(item);
-    else this.container.listService.removeFromWatchlist(title.id);
+    const { listService } = this.container;
+    const already = listService.getWatchlist().filter((one) => isListed(one, known));
+    if (!present) for (const { titleId } of already) listService.removeFromWatchlist(titleId);
+    else if (already.length === 0) listService.addToWatchlist(item);
     this.onListed?.(item, present);
   }
 
@@ -42,17 +45,30 @@ export class PhoneShelf {
     signal: AbortSignal,
   ): Promise<void> {
     const { title, episode } = await this.library.playable(known, ref, signal);
-    const { id, kind, externalIds } = historyLookup({ ...known, title });
+    const lookup = historyLookup({ ...known, title });
+    const { kind, externalIds } = lookup;
     const { historyRepository } = this.container;
     const identity = {
-      id,
+      id: resolveCanonicalCatalogTitleId(lookup),
       kind: kind as MediaKind,
       title: title.name,
       externalIds,
     };
     const number = episodeIdentityForHistory(title, episode);
-    if (watched) historyRepository.markWatched(identity, number);
-    else historyRepository.markUnwatched(identity, number);
+    // It may already be in the history under another catalog's number for the same title.
+    const rows = historyRepository
+      .listByTitleIdentity(lookup)
+      .filter(
+        (row) =>
+          title.type === "movie" ||
+          ((row.season ?? 1) === (number?.season ?? 1) &&
+            (row.episode ?? row.absoluteEpisode) === (number?.episode ?? number?.absoluteEpisode)),
+      )
+      .map((row) => ({ title: { ...identity, id: row.titleId, kind: row.mediaKind }, row }));
+    const places = rows.length > 0 ? rows : [{ title: identity, row: number }];
+    for (const place of places)
+      if (watched) historyRepository.markWatched(place.title, place.row);
+      else historyRepository.markUnwatched(place.title, place.row);
   }
 
   /** Takes a title out of the history, under every number it was saved with. */

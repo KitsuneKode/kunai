@@ -4,7 +4,7 @@
  * @import { PhoneEpisode, PhoneEpisodeRef } from "../phone-types"
  */
 
-import { h, icon, message, meter, picture } from "./parts.js";
+import { flips, h, icon, message, meter, picture } from "./parts.js";
 import { episodeBones, problem } from "./states.js";
 import { ask } from "./talk.js";
 
@@ -49,25 +49,20 @@ export async function around(key, seasons, ref, signal) {
   };
 }
 
-/** @param {string} key @param {PhoneEpisode} episode */
-function tick(key, episode) {
-  let on = episode.finished === true;
+/** @param {string} key @param {PhoneEpisode} episode @param {(on: boolean) => void} ticked */
+function tick(key, episode, ticked) {
   const button = h("button", { class: "step tick", type: "button" }, icon("done"));
-  const draw = () => {
-    button.setAttribute("aria-pressed", String(on));
-    button.setAttribute("aria-label", `Episode ${episode.episode} watched`);
-  };
-  draw();
-  button.addEventListener("click", async () => {
-    on = !on;
-    draw();
-    const { season, episode: number } = episode;
-    await ask("/api/watched", { key, season, episode: number, on }).catch(() => {
-      on = !on;
-      draw();
-    });
-  });
-  return button;
+  const { season, episode: number } = episode;
+  button.setAttribute("aria-label", `Episode ${number} watched`);
+  return flips(
+    button,
+    episode.finished === true,
+    (on) => button.setAttribute("aria-pressed", String(on)),
+    async (on) => {
+      await ask("/api/watched", { key, season, episode: number, on });
+      ticked(on);
+    },
+  );
 }
 
 /**
@@ -75,8 +70,9 @@ function tick(key, episode) {
  * @param {PhoneEpisode} episode
  * @param {boolean} playing
  * @param {() => void} click
+ * @param {(on: boolean) => void} ticked
  */
-function episodeRow(key, episode, playing, click) {
+function episodeRow(key, episode, playing, click, ticked) {
   const facts = [
     playing ? "Playing" : undefined,
     episode.minutes ? `${episode.minutes} min` : undefined,
@@ -101,7 +97,7 @@ function episodeRow(key, episode, playing, click) {
         facts.length > 0 && h("small", { class: "dim small" }, facts.join(", ")),
       ),
     ),
-    tick(key, episode),
+    tick(key, episode, ticked),
   );
 }
 
@@ -135,12 +131,22 @@ export function episodeList({ key, seasons, at, playing = false, choose, signal 
       const draw = (part) => {
         for (const [index, button] of [...parts.children].entries())
           button.setAttribute("aria-pressed", String(index === part));
+        const first = part * PART;
         rows.replaceChildren(
-          ...episodes
-            .slice(part * PART, count > 0 ? (part + 1) * PART : undefined)
-            .map((episode) =>
-              episodeRow(key, episode, playing && same(episode, at), () => choose(episode)),
+          ...episodes.slice(first, count > 0 ? first + PART : undefined).map((episode, index) =>
+            episodeRow(
+              key,
+              episode,
+              playing && same(episode, at),
+              () => choose(episode),
+              // The other parts are drawn again from here.
+              (finished) =>
+                (episodes[first + index] = {
+                  ...episode,
+                  finished: finished || undefined,
+                }),
             ),
+          ),
         );
       };
       for (let part = 0; part < count; part += 1) {

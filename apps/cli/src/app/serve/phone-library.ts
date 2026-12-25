@@ -20,7 +20,9 @@ import { fetchTitlePage } from "@/services/catalog/title-page";
 import { historyProviderLane, isFinished } from "@/services/continuation/history-progress";
 import { searchTitles } from "@/services/search/SearchRoutingService";
 import { fetchEpisodes, fetchSeasons } from "@/tmdb";
+import { resolveCanonicalCatalogTitleId } from "@kunai/core";
 import type { HistoryProgress, HistoryTitleLookup, ListItem, QueueEntry } from "@kunai/storage";
+import type { ProviderExternalIds } from "@kunai/types";
 
 import { genreIntent } from "./phone-genres";
 import type {
@@ -96,6 +98,20 @@ export function historyLookup({ title, lane }: KnownTitle): HistoryTitleLookup {
     title: title.name,
     externalIds: title.externalIds,
   };
+}
+
+/** One title can be on the list as `123` from a search and as `tmdb:123` from the history. */
+export function isListed(
+  item: { titleId: string; mediaKind: string; externalIds?: ProviderExternalIds },
+  known: KnownTitle,
+): boolean {
+  const { id, kind, externalIds } = historyLookup(known);
+  if (item.mediaKind !== kind) return false;
+  const [one, other] = [
+    { id: item.titleId, kind, externalIds: item.externalIds },
+    { id, kind, externalIds },
+  ].map((title) => resolveCanonicalCatalogTitleId(title).replace(/^tmdb:/, ""));
+  return one === other;
 }
 
 function timeLeft(row: HistoryProgress): string | undefined {
@@ -285,7 +301,7 @@ export class PhoneLibrary {
       genres: detail?.genres ?? [],
       note: newTitleNote(title, this.now(), detail?.releaseDate),
       seasons,
-      saved: this.container.listService.isInWatchlist(title.id),
+      saved: this.container.listService.getWatchlist().some((item) => isListed(item, known)),
       finished:
         title.type === "movie" && this.lastOf(known).some((row) => isFinished(row))
           ? true
@@ -494,7 +510,10 @@ export class PhoneLibrary {
   }
 
   /** My list, the newest first. It keeps no posters, so a missing one is looked up. */
-  async savedCards(signal: AbortSignal, limit = MAX_TITLES): Promise<readonly PhoneCard[]> {
+  async savedCards(
+    signal: AbortSignal,
+    limit = MAX_TITLES - WATCHED_LIMIT,
+  ): Promise<readonly PhoneCard[]> {
     const items = this.container.listService.getWatchlist().toReversed().slice(0, limit);
     const cards = await Promise.all(
       items.map(async (item) => {

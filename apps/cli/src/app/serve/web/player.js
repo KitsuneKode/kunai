@@ -60,9 +60,21 @@ function show(words, mark = h("i", { class: "spin" })) {
 
 const uncover = () => cover.replaceChildren();
 
-/** Where they are. A video that broke says 0, which is not where they were. */
-const place = () =>
-  video.readyState > 0 && video.currentTime > 0 ? video.currentTime : (now?.at ?? 0);
+/** Where they are. A video that broke, or has yet to start, says 0, which is not where they were. */
+const place = () => (video.readyState > 0 && now?.begun ? video.currentTime : (now?.at ?? 0));
+
+/**
+ * What the phone's own previous and next buttons do. Left alone, they would
+ * still lead to the series that played before this film.
+ *
+ * @param {(() => void) | null} before
+ * @param {(() => void) | null} after
+ */
+function neighbours(before, after) {
+  if (!("mediaSession" in navigator)) return;
+  navigator.mediaSession.setActionHandler("previoustrack", before);
+  navigator.mediaSession.setActionHandler("nexttrack", after);
+}
 
 /** Follows which sources Kunai is asking, until it has an answer. @param {AbortSignal} signal */
 function watchSearch(signal) {
@@ -98,6 +110,7 @@ export async function start(key, ref, from) {
   // The next episode goes on in the language picked for this one.
   const audio = now?.key === key ? now.audio : undefined;
   now?.whole.abort();
+  neighbours(null, null);
   episodes.replaceChildren();
   player.scrollTo(0, 0);
   // Inside the tap: iPhones only let a video start later if it was touched now.
@@ -326,6 +339,9 @@ async function findSkips(play) {
   if (now?.play === play && found) now.skips = found.skips;
 }
 
+/** @type {PhoneSkip | undefined} */
+let offered;
+
 /** Jumps over an intro when the settings say so, and offers to when they do not. */
 function offerSkip() {
   if (!now?.begun) return;
@@ -338,7 +354,8 @@ function offerSkip() {
     return;
   }
   const name = part ? `Skip ${SKIPS[part.kind]}` : "";
-  if (skip.textContent === name) return;
+  if (skip.textContent === name && offered === part) return;
+  offered = part;
   skip.replaceChildren(
     part
       ? h(
@@ -375,13 +392,11 @@ async function findEpisodes() {
   mine.near = await around(key, seasons, ref, signal).catch(() => ({}));
   if (now !== mine) return;
   drawPlaying();
-  if (!("mediaSession" in navigator)) return;
   const { before, after } = mine.near;
-  navigator.mediaSession.setActionHandler(
-    "previoustrack",
+  neighbours(
     before ? () => void start(key, before) : null,
+    after ? () => void start(key, after) : null,
   );
-  navigator.mediaSession.setActionHandler("nexttrack", after ? () => void start(key, after) : null);
 }
 
 /** Another source or language, from the same second. @param {{ source?: string, audio?: PhoneAudio }} wish */
@@ -641,7 +656,8 @@ video.addEventListener("playing", () => {
 });
 video.addEventListener("timeupdate", offerSkip);
 video.addEventListener("timeupdate", () => {
-  if (now?.begun && !video.paused && Date.now() - now.reported >= REPORT_EVERY_MS)
+  // While it jumps, the new place is not a place they watched up to.
+  if (now?.begun && !video.paused && !video.seeking && Date.now() - now.reported >= REPORT_EVERY_MS)
     void report("playing");
 });
 video.addEventListener("pause", () => {
@@ -671,7 +687,7 @@ const look = steady(video, {
   },
 });
 setInterval(() => {
-  if (now?.begun && video.readyState > 0 && video.currentTime > 0) now.at = video.currentTime;
+  if (now?.begun && video.readyState > 0) now.at = video.currentTime;
   look(Boolean(now?.begun && now.wanted && !video.ended));
 }, 1_000);
 

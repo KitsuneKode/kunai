@@ -130,3 +130,32 @@ export function nowPlaying({ title, detail, poster }, video) {
     height: video.videoHeight,
   };
 }
+
+/**
+ * Makes a button that changes at once and goes back when Kunai says no. A tap
+ * waits for the one before it, so the button and Kunai cannot end up apart.
+ *
+ * @template {HTMLElement} T
+ * @param {T} button
+ * @param {boolean} on
+ * @param {(on: boolean) => void} show
+ * @param {(on: boolean) => Promise<unknown>} change
+ */
+export function flips(button, on, show, change) {
+  let busy = false;
+  show(on);
+  button.addEventListener("click", async () => {
+    if (busy) return;
+    busy = true;
+    on = !on;
+    show(on);
+    try {
+      await change(on);
+    } catch {
+      on = !on;
+      show(on);
+    }
+    busy = false;
+  });
+  return button;
+}

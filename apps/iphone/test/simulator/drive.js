@@ -36,7 +36,10 @@
     video.addEventListener(event, () => tell("video", event, state()));
 
   tell("agent", navigator.userAgent, "managed", "ManagedMediaSource" in window);
-  await until(() => find("#view button.card, #view .note p"), 40);
+  // Sources that are down leave a note about their titles. Any other note means Kunai is not there.
+  const home = () =>
+    find("#view button.card") || find("#view .note p")?.innerText.startsWith("The popular titles");
+  if (await until(() => !find("#tabs").hidden && home(), 40)) tell("STARTED");
   tell(
     "home",
     performance.now().toFixed(0),

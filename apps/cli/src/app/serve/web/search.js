@@ -112,6 +112,8 @@ const genres = (lane) =>
  */
 export async function showSearch(view, query, signal) {
   document.title = query ? `${query} | Kunai` : "Search | Kunai";
+  // Letters still waiting to be searched must not pull someone back from another page.
+  signal.addEventListener("abort", () => clearTimeout(typing), { once: true });
   if (document.activeElement !== input) input.value = query;
   // Moving the box would close the keyboard someone is typing on.
   if (bar.parentElement !== view) view.replaceChildren(bar, body);

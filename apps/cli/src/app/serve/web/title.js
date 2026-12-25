@@ -6,7 +6,7 @@
 
 import { factsOf, KINDS, row } from "./cards.js";
 import { episodeList } from "./episodes.js";
-import { clock, code, h, icon, message, picture } from "./parts.js";
+import { clock, code, flips, h, icon, message, picture } from "./parts.js";
 import { drawing, go, settle } from "./places.js";
 import { start } from "./player.js";
 import { problem, titleBones } from "./states.js";
@@ -69,20 +69,15 @@ export async function showTitle(view, key, signal) {
  */
 function toggle(on, words, change) {
   const button = h("button", { class: "quiet", type: "button" });
-  const show = () => {
-    button.setAttribute("aria-pressed", String(on));
-    button.replaceChildren(icon(on ? "done" : "add"), words[on ? 1 : 0]);
-  };
-  show();
-  button.addEventListener("click", async () => {
-    on = !on;
-    show();
-    await change(on).catch(() => {
-      on = !on;
-      show();
-    });
-  });
-  return button;
+  return flips(
+    button,
+    on,
+    (now) => {
+      button.setAttribute("aria-pressed", String(now));
+      button.replaceChildren(icon(now ? "done" : "add"), words[now ? 1 : 0]);
+    },
+    change,
+  );
 }
 
 /** @param {PhonePerson} person */
@@ -148,7 +143,8 @@ function draw(view, key, title, top, signal) {
         "div",
         { class: "actions" },
         toggle(title.saved, ["My list", "On my list"], (on) => ask("/api/save", { key, on })),
-        series
+        // A series whose seasons did not load is still a series.
+        series || card.kind === "series"
           ? null
           : toggle(title.finished === true, ["Watched", "Watched"], (on) =>
               ask("/api/watched", { key, on }),

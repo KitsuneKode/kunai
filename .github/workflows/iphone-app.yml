@@ -41,7 +41,7 @@ jobs:
         run: bun run --cwd apps/iphone simulator ${{ matrix.inline }} 2>&1 | tee "$RUNNER_TEMP/iphone.log"
       # Sources come and go, but Kunai itself always has to start.
       - name: It started
-        run: grep -E "DRIVE home .* [1-9][0-9]* titles" "$RUNNER_TEMP/iphone.log"
+        run: grep "DRIVE STARTED" "$RUNNER_TEMP/iphone.log"
       - name: Keep the pictures
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # actions/upload-artifact@v7

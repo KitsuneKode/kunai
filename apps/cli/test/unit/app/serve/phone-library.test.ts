@@ -262,6 +262,49 @@ test("an episode can be ticked off and back without playing it", async () => {
   expect(await finished()).toEqual([false, false]);
 });
 
+test("a title saved in the terminal and again on the phone is on the list once", async () => {
+  const { phone, shelf } = library(
+    finds({ ...film("5", "Keeper", "2020-01-01"), externalIds: { tmdbId: "5" } }),
+  );
+  const { key, known } = await first(phone);
+  const fromHistory = { ...known, title: { ...known.title, id: "tmdb:5" } };
+  shelf.save(fromHistory, true);
+  expect((await phone.title(key, quiet))?.saved).toBe(true);
+  shelf.save(known, true);
+  expect((await shelf.all(quiet)).saved).toHaveLength(1);
+  shelf.save(known, false);
+  expect((await shelf.all(quiet)).saved).toEqual([]);
+});
+
+test("an episode played from a search is ticked where the history has it", async () => {
+  const { phone, shelf, watch, history } = library({
+    ...finds({
+      ...film("1", "Half Watched", "2020-01-01"),
+      type: "series",
+      externalIds: { tmdbId: "1" },
+    }),
+    episodes: async () => [{ number: 3 }, { number: 4 }] as never,
+  });
+  watch("tmdb:1", "Half Watched", 1_800);
+  const { known } = await first(phone);
+  await shelf.tick(known, { season: 2, episode: 3 }, true, quiet);
+  await shelf.tick(known, { season: 2, episode: 4 }, true, quiet);
+  const rows = history.listByTitleIdentity({ id: "tmdb:1", kind: "series", title: "Half Watched" });
+  expect(
+    rows.map(({ titleId, episode, completed }) => [titleId, episode, completed]).toSorted(),
+  ).toEqual([
+    ["tmdb:1", 3, true],
+    ["tmdb:1", 4, true],
+  ]);
+  await shelf.tick(known, { season: 2, episode: 3 }, false, quiet);
+  expect(
+    history
+      .listByTitleIdentity({ id: "tmdb:1", kind: "series", title: "Half Watched" })
+      .filter(({ completed }) => completed)
+      .map(({ episode }) => episode),
+  ).toEqual([4]);
+});
+
 test("a forgotten title leaves the history and Continue watching", async () => {
   const { phone, shelf, watch } = library();
   watch("tmdb:1", "Half Watched", 1_800);

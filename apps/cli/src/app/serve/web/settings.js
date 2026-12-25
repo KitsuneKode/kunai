@@ -11,6 +11,14 @@ import { ask, inside } from "./talk.js";
 
 const LANGUAGES = "en es pt fr de it nl pl tr ru ar hi id vi th ja ko zh".split(" ");
 const names = new Intl.DisplayNames(["en"], { type: "language" });
+/** The terminal can also ask every time, which is no language. @param {string} language */
+export const languageName = (language) => {
+  try {
+    return names.of(language) ?? language;
+  } catch {
+    return "Ask in the terminal";
+  }
+};
 
 /**
  * One choice from a few, in the phone's own picker.
@@ -18,12 +26,17 @@ const names = new Intl.DisplayNames(["en"], { type: "language" });
  * @param {string} label
  * @param {string} chosen
  * @param {readonly (readonly [string, string])[]} options
- * @param {(value: string) => unknown} change
+ * @param {(value: string) => unknown} change Answers false when it was not kept.
  */
 export function choice(label, chosen, options, change) {
   const select = h("select", {}, ...options.map(([value, name]) => h("option", { value }, name)));
   select.value = chosen;
-  select.addEventListener("change", () => void change(select.value));
+  let kept = chosen;
+  select.addEventListener("change", async () => {
+    const wish = select.value;
+    if ((await change(wish)) === false) select.value = kept;
+    else kept = wish;
+  });
   return h("label", { class: "choice" }, h("span", {}, label), select);
 }
 
@@ -41,14 +54,21 @@ export async function showSettings(view, signal) {
     said.textContent = "";
     try {
       await ask("/api/settings", change);
+      return true;
     } catch (error) {
       said.textContent = message(error);
+      return false;
     }
   };
-  /** @param {string} label @param {string} more @param {boolean} on @param {(on: boolean) => unknown} change */
+  /** @param {string} label @param {string} more @param {boolean} on @param {(on: boolean) => Promise<boolean>} change */
   const toggle = (label, more, on, change) => {
     const box = h("input", { type: "checkbox", role: "switch", checked: on });
-    box.addEventListener("change", () => void change(box.checked));
+    let kept = on;
+    box.addEventListener("change", async () => {
+      const wish = box.checked;
+      if (await change(wish)) kept = wish;
+      else box.checked = kept;
+    });
     return h(
       "label",
       { class: "choice" },
@@ -68,7 +88,7 @@ export async function showSettings(view, signal) {
         [
           ["none", "Off"],
           ...(known ? LANGUAGES : [now.subtitles, ...LANGUAGES]).map(
-            (language) => /** @type {const} */ ([language, names.of(language) ?? language]),
+            (language) => /** @type {const} */ ([language, languageName(language)]),
           ),
         ],
         (subtitles) => save({ subtitles }),

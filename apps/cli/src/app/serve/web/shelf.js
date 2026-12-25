@@ -19,10 +19,11 @@ function watchedCard(card) {
   );
   const whole = h("div", { class: "kept" }, cardButton(card), remove);
   remove.addEventListener("click", () => {
+    const words = h("p", { class: "small", role: "status" }, "Remove it, and your place in it?");
     const sure = h(
       "div",
       { class: "sure" },
-      h("p", { class: "small" }, "Remove it, and your place in it?"),
+      words,
       h(
         "button",
         {
@@ -33,7 +34,8 @@ function watchedCard(card) {
               await ask("/api/forget", { key: card.key });
               whole.remove();
             } catch (error) {
-              sure.replaceChildren(h("p", { class: "small bad", role: "alert" }, message(error)));
+              words.classList.add("bad");
+              words.textContent = message(error);
             }
           },
         },
