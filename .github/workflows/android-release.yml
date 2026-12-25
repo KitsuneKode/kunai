@@ -1,0 +1,97 @@
+name: Android release
+
+# Publishes the Android app for a version that is already out. It wraps the Android
+# program from that release, so both run the same bytes. The app gets a release of its
+# own (android-v0.6.0) because a published release here can't take new files, and it is
+# never "latest", because the installers and `kunai update` read that one.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: A published version, such as 0.6.0
+        required: true
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+permissions: {}
+
+env:
+  # Automated builds and installed-binary checks must never create analytics identities.
+  DO_NOT_TRACK: "1"
+
+jobs:
+  publish:
+    name: Sign and publish the app
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Holds the signing key, and waits for the owner's approval.
+    environment: release-production
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      - name: Check the version
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::not a version"; exit 1; }
+          draft="$(gh release view "v$VERSION" -R "$GITHUB_REPOSITORY" --json isDraft -q .isDraft)"
+          [[ "$draft" == false ]] || { echo "::error::v$VERSION is not published"; exit 1; }
+
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # actions/checkout@v5
+        with:
+          ref: refs/tags/v${{ inputs.version }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup-bun-monorepo
+        with:
+          turbo-cache-prefix: android-release
+          skip-turbo-cache: "true"
+
+      - name: Install the Android tools
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "build-tools;36.0.0" "platforms;android-36" >/dev/null
+
+      - name: Get the published program
+        run: |
+          set -euo pipefail
+          gh release download "v$VERSION" -R "$GITHUB_REPOSITORY" \
+            --pattern kunai-android-arm64 --dir "$RUNNER_TEMP/program"
+          gh attestation verify "$RUNNER_TEMP/program/kunai-android-arm64" \
+            --repo "$GITHUB_REPOSITORY" --source-digest "$(git rev-parse HEAD)"
+
+      - name: Build and sign the app
+        env:
+          KEYSTORE: ${{ secrets.KUNAI_ANDROID_KEYSTORE_BASE64 }}
+          KUNAI_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.KUNAI_ANDROID_KEYSTORE_PASSWORD }}
+          KUNAI_ANDROID_KEYSTORE: ${{ runner.temp }}/kunai-android.p12
+          # A phone refuses an update signed with any other key.
+          CERTIFICATE: 2b6c1ce5fed88bc0be6de5d2892c0d53ec2b5922aeb52503e654e75187266b43
+        run: |
+          set -euo pipefail
+          [[ -n "$KEYSTORE" ]] || { echo "::error::the signing key is not set"; exit 1; }
+          trap 'rm -f "$KUNAI_ANDROID_KEYSTORE"' EXIT
+          (umask 077; base64 --decode <<<"$KEYSTORE" > "$KUNAI_ANDROID_KEYSTORE")
+          bun run --cwd apps/android apk \
+            --program "$RUNNER_TEMP/program/kunai-android-arm64" --out "$RUNNER_TEMP/Kunai.apk"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$RUNNER_TEMP/Kunai.apk" \
+            | grep -q "certificate SHA-256 digest: $CERTIFICATE$" \
+            || { echo "::error::signed with another key"; exit 1; }
+
+      - name: Attest the app
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # actions/attest@v4
+        with:
+          subject-path: ${{ runner.temp }}/Kunai.apk
+
+      - name: Publish the app
+        run: |
+          set -euo pipefail
+          gh release create "android-v$VERSION" "$RUNNER_TEMP/Kunai.apk" -R "$GITHUB_REPOSITORY" \
+            --target "$(git rev-parse HEAD)" --latest=false --title "Kunai $VERSION for Android" \
+            --notes "Download Kunai.apk on the phone and open it. Needs Android 9 or newer and a 64-bit phone. What is new: https://github.com/$GITHUB_REPOSITORY/releases/tag/v$VERSION"
