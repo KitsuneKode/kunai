@@ -1,0 +1,102 @@
+// Plays an HLS stream in a browser that cannot open one by itself: Firefox,
+// Android web views too old for streams cut into MP4 pieces, and an iPhone with
+// Kunai in the page.
+
+/** @import { PhoneInside, PhonePlay } from "../phone-types" */
+
+/** Kept small on purpose: a phone has little memory, and the stream comes from this home. */
+const BUFFER = {
+  maxBufferLength: 30,
+  maxMaxBufferLength: 60,
+  maxBufferSize: 30_000_000,
+  backBufferLength: 20,
+  // What a home line usually carries, so the first picture is not the smallest one.
+  abrEwmaDefaultEstimate: 6_000_000,
+};
+
+/**
+ * Fetched only when needed: most browsers never ask for it. A whole address, as
+ * a build on Windows takes "/hls.js" for a file on its own disk.
+ */
+const STREAM_PLAYER = new URL("/hls.js", location.origin).href;
+
+/** Kunai itself, when it runs in this page. @type {PhoneInside | undefined} */
+const inside = /** @type {{ KunaiInside?: PhoneInside }} */ (globalThis).KunaiInside;
+
+/** Whether this browser takes the address of an HLS stream. Kunai in the page has no address. */
+const opensHls = (/** @type {HTMLVideoElement} */ video) =>
+  !inside && video.canPlayType("application/vnd.apple.mpegurl") !== "";
+
+/** iPhones have the second one from iOS 17.1. */
+export const canHelp = () => "MediaSource" in globalThis || "ManagedMediaSource" in globalThis;
+
+/**
+ * Whether the page itself has to put a stream together, because the video element cannot open it.
+ *
+ * @param {PhonePlay} play
+ * @param {HTMLVideoElement} video
+ */
+export const wantsPieces = ({ kind, direct }, video) =>
+  !direct && (inside !== undefined || (kind === "hls" && !opensHls(video)));
+
+/**
+ * @param {HTMLTrackElement} track
+ * @param {string} address
+ */
+export async function loadTrack(track, address) {
+  if (!inside) {
+    track.src = address;
+    return;
+  }
+  const film = track.parentElement;
+  // The film goes first: only the chosen subtitles are worth fetching before it plays.
+  if (film && track.previousElementSibling)
+    await new Promise((ready) => film.addEventListener("playing", ready, { once: true }));
+  if (!track.isConnected) return;
+  const answer = await fetch(address);
+  if (answer.ok && track.isConnected) track.src = URL.createObjectURL(await answer.blob());
+}
+
+/**
+ * @param {HTMLVideoElement} video
+ * @param {PhonePlay} play
+ * @param {number} start
+ * @param {() => void} onTrouble Told once, when it cannot go on.
+ * @returns {Promise<() => void>} Lets go of the video and its memory.
+ */
+export async function playInPieces(video, { media: address, kind }, start, onTrouble) {
+  if (inside && kind === "file") return inside.playFile(video, address, start, onTrouble);
+  /** @type {typeof import("hls.js")} */
+  const player = await (inside ? inside.player() : import(STREAM_PLAYER));
+  const { default: Hls, FetchLoader } = player;
+  // Safari hands a page the video's memory only when AirPlay is off.
+  if (!("MediaSource" in globalThis)) video.disableRemotePlayback = true;
+  const hls = new Hls({
+    ...BUFFER,
+    loader: inside ? FetchLoader : Hls.DefaultConfig.loader,
+    startPosition: start > 0 ? start : -1,
+    // The page sends its own subtitles, and its rules allow no worker.
+    enableWorker: false,
+    timelineController: undefined,
+    subtitleTrackController: undefined,
+    subtitleStreamController: undefined,
+  });
+  let mended = false;
+  let over = false;
+  hls.on(Hls.Events.ERROR, (_, { fatal, type }) => {
+    if (!fatal || over) return;
+    if (type === Hls.ErrorTypes.MEDIA_ERROR && !mended) {
+      mended = true;
+      hls.recoverMediaError();
+      return;
+    }
+    over = true;
+    onTrouble();
+  });
+  hls.attachMedia(video);
+  hls.loadSource(address);
+  return () => {
+    if (hls.media) hls.destroy();
+    over = true;
+  };
+}

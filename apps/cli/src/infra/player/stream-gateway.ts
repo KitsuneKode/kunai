@@ -418,7 +418,7 @@ export function createStreamGateway(options: StreamGatewayOptions = {}): StreamG
     },
     firstChunk: Buffer | null,
     cap: number,
-  ): Promise<Buffer> {
+  ): Promise<Buffer<ArrayBuffer>> {
     const chunks: Uint8Array[] = firstChunk ? [new Uint8Array(firstChunk)] : [];
     let total = firstChunk?.byteLength ?? 0;
     if (total > cap) {
@@ -525,7 +525,7 @@ export function createStreamGateway(options: StreamGatewayOptions = {}): StreamG
       return new Response(streamed, { status, headers });
     }
 
-    let full: Buffer;
+    let full: Buffer<ArrayBuffer>;
     try {
       full = await readRestFromReader(reader, head, MAX_PLAYLIST_BYTES);
     } catch {

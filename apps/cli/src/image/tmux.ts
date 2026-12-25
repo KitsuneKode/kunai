@@ -57,7 +57,7 @@ export async function readTmuxGraphicsContext(
       ],
       { env, stdout: "pipe", stderr: "ignore", timeout: 100 },
     );
-    const [output, code] = await Promise.all([command.stdout.text(), command.exited]);
+    const [output, code] = await Promise.all([new Response(command.stdout).text(), command.exited]);
     if (code !== 0) return;
     const [version, passthrough = "", clientTerm = "", attached, features = ""] = output
       .trim()

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- The same ground, ink and sakura as the phone page. -->
+  <color name="ground">#0b0b0a</color>
+  <color name="ink">#f5f3ee</color>
+  <color name="dim">#a9a59b</color>
+  <color name="sakura">#ff8fb0</color>
+  <style name="Kunai" parent="@android:style/Theme.Material.NoActionBar">
+    <item name="android:colorAccent">@color/sakura</item>
+    <item name="android:navigationBarColor">@color/ground</item>
+    <item name="android:statusBarColor">@color/ground</item>
+    <item name="android:windowBackground">@color/ground</item>
+    <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+  </style>
+</resources>

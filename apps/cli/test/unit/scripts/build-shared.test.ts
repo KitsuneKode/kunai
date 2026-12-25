@@ -34,6 +34,7 @@ import {
   trimFor,
   trimOptionFor,
   type BunBuildMetafile,
+  phonePagePlugin,
 } from "../../../scripts/build-shared";
 
 function metafile(inputs: readonly string[]): BunBuildMetafile {
@@ -90,6 +91,39 @@ describe("release build shared guards", () => {
 
     expect(topReleaseInputs(graph, 1)).toEqual([{ path: "src/large.ts", bytes: 100 }]);
   });
+});
+
+test("the program carries a small phone page that stands on its own", async () => {
+  const cli = join(import.meta.dirname, "../../..");
+  const page = join(cli, "src/app/serve/web");
+  const built = await Bun.build({
+    entrypoints: ["/entry.ts"],
+    files: {
+      "/entry.ts": `import page from ${JSON.stringify(join(page, "app.js"))} with { type: "text" }; export default page;`,
+    },
+    plugins: [phonePagePlugin(cli)],
+  });
+  const program = (await built.outputs[0]?.text()) ?? "";
+  expect(program).toContain("/api/progress");
+  expect(program).not.toContain("./parts.js");
+  expect(program.length).toBeLessThan((await Bun.file(join(page, "app.js")).text()).length * 0.7);
+});
+
+test("the program carries the stream player squeezed, and not as a script", async () => {
+  const cli = join(import.meta.dir, "../../..");
+  const built = await Bun.build({
+    entrypoints: ["/entry.ts"],
+    root: cli,
+    files: {
+      "/entry.ts": `import player from "hls.js/dist/hls.min.mjs" with { type: "file" }; export default player;`,
+    },
+    plugins: [phonePagePlugin(cli)],
+    target: "bun",
+  });
+  const player = built.outputs.find(({ kind }) => kind === "asset");
+  expect(player?.path).toEndWith(".gz");
+  const script = Bun.gunzipSync(await player!.arrayBuffer());
+  expect(new TextDecoder().decode(script)).toContain("recoverMediaError");
 });
 
 describe("smoke release key", () => {

@@ -1,0 +1,19 @@
+{
+  "name": "@kunai/android",
+  "private": true,
+  "description": "The Android app: a small screen around Kunai's own Android program.",
+  "type": "module",
+  "scripts": {
+    "apk": "bun run scripts/build.ts",
+    "typecheck": "bun tsc --noEmit",
+    "lint": "oxlint .",
+    "fmt": "oxfmt --write .",
+    "fmt:check": "oxfmt --check .",
+    "test:device": "bun run test/device.ts"
+  },
+  "devDependencies": {
+    "@types/bun": "catalog:",
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
+  }
+}

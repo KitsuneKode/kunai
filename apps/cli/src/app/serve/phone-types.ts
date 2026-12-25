@@ -55,6 +55,8 @@ export type PhoneSubtitle = {
 export type PhonePlay = {
   readonly session: string;
   readonly media: string;
+  /** The stream's own address, when this page may open it without Kunai in between. */
+  readonly direct?: string;
   readonly kind: "hls" | "file";
   readonly title: string;
   readonly detail?: string;
@@ -76,4 +78,41 @@ export type PhoneProgress = {
   readonly order: number;
 };
 
+/**
+ * On an iPhone all of Kunai runs inside the page (`apps/iphone`), under this
+ * name on `window`. A `<video>` or `<track>` cannot reach it there, `fetch` can.
+ */
+export type PhoneInside = {
+  /** hls.js, which came with the page. */
+  readonly player: () => Promise<typeof import("hls.js")>;
+  /** Plays a plain file whose site only answers Kunai. Resolves to what lets go of it. */
+  readonly playFile: (
+    video: HTMLVideoElement,
+    address: string,
+    start: number,
+    onTrouble: () => void,
+  ) => Promise<() => void>;
+};
+
 export type PhoneError = { readonly error: string; readonly pair?: true; readonly locked?: true };
+
+/** What the Android app shows on the lock screen. `Playing.java` reads it. Times are in seconds. */
+export type PhoneNowPlaying = {
+  readonly title: string;
+  readonly detail: string | undefined;
+  readonly poster: string | undefined;
+  readonly paused: boolean;
+  readonly position: number;
+  readonly duration: number;
+  readonly width: number;
+  readonly height: number;
+};
+
+/** What the Android app (`apps/android`) adds to the page as `window.KunaiApp`. */
+export type PhoneApp = {
+  /** Takes `PhoneNowPlaying` as JSON: Android's bridge carries plain text only. */
+  readonly playing: (json: string) => void;
+  readonly closed: () => void;
+  /** The page is drawn, so the app can put the cursor in the search box. */
+  readonly ready: () => void;
+};

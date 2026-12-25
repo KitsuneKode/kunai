@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- .reference/design/brand/kunai-mark.svg, centred in the part of the icon every launcher keeps. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+  <group android:translateX="22" android:translateY="18">
+    <path android:fillColor="#f28ea0" android:strokeColor="#cb6178" android:strokeWidth="1.5" android:strokeLineJoin="round" android:pathData="M32,59L50,31L45.5,13L37,29L32,33L27,29L18.5,13L14,31z" />
+    <path android:strokeColor="#cb6178" android:strokeWidth="1.4" android:strokeAlpha="0.7" android:strokeLineCap="round" android:pathData="M32,33L32,59" />
+    <path android:fillColor="#140d11" android:pathData="M24,35h4v4h-4zM36,35h4v4h-4z" />
+    <path android:strokeColor="#f6c4cd" android:strokeWidth="1.6" android:strokeLineCap="round" android:pathData="M22,22l3,4M42,22l-3,4" />
+  </group>
+</vector>

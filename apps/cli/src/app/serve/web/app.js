@@ -2,11 +2,24 @@
  * The phone page. Served as it is written, so it stays plain JavaScript; the
  * types come from `phone-types.ts` and `web/tsconfig.json` checks them.
  *
- * @import { PhoneCard, PhoneEpisode, PhoneEpisodeRef, PhoneError, PhoneHome, PhoneLane, PhonePlay, PhoneProgress, PhoneSearch, PhoneTitle } from "../phone-types"
+ * @import { PhoneApp, PhoneCard, PhoneEpisode, PhoneEpisodeRef, PhoneError, PhoneHome, PhoneLane, PhoneNowPlaying, PhonePlay, PhoneProgress, PhoneSearch, PhoneTitle } from "../phone-types"
  * @typedef {{ view: "home" | "title", key?: string, query?: string }} Place
  */
 
-import { clock, code, h, message, meter, need, picture, Refused } from "./parts.js";
+import {
+  clock,
+  code,
+  episodeButton,
+  h,
+  message,
+  meter,
+  need,
+  nowPlaying,
+  picture,
+  problem,
+  Refused,
+} from "./parts.js";
+import { canHelp, loadTrack, playInPieces, wantsPieces } from "./stream.js";
 
 const REPORT_EVERY_MS = 10_000;
 const START_LIMIT_MS = 30_000;
@@ -18,6 +31,8 @@ const player = need("player", HTMLElement);
 const video = need("video", HTMLVideoElement);
 const cover = need("cover", HTMLElement);
 const playing = need("playing", HTMLElement);
+/** The Android app around this page. A browser has none. */
+const app = /** @type {{ KunaiApp?: PhoneApp }} */ (window).KunaiApp;
 
 /**
  * @param {string} path
@@ -32,6 +47,8 @@ async function ask(path, body, signal) {
       headers: body ? { "content-type": "application/json" } : {},
       body: body && JSON.stringify(body),
       signal: signal ?? null,
+      // Where you stopped still arrives when the page closes.
+      keepalive: path === "/api/progress",
     });
   } catch (error) {
     if (signal?.aborted) throw error;
@@ -112,26 +129,14 @@ async function show() {
   try {
     if (place.view === "title" && place.key) await showTitle(place.key, signal);
     else await showHome(place.query ?? "", signal);
-    if (!signal.aborted) scrollTo(0, scrolled.get(location.search) ?? 0);
+    if (signal.aborted) return;
+    scrollTo(0, scrolled.get(location.search) ?? 0);
+    app?.ready();
   } catch (error) {
     if (signal.aborted) return;
     if (error instanceof Refused && error.answer.pair) return;
     view.append(problem(message(error), () => void show()));
   }
-}
-
-/**
- * @param {string} words
- * @param {() => void} again
- */
-function problem(words, again) {
-  for (const old of view.querySelectorAll(".note")) old.remove();
-  return h(
-    "div",
-    { class: "note", role: "alert" },
-    h("p", {}, words),
-    h("button", { class: "quiet", type: "button", click: again }, "Try again"),
-  );
 }
 
 /** @param {string} words */
@@ -353,7 +358,7 @@ async function showEpisodes(key, { seasons, next }, signal) {
       if (stale()) return;
       list.replaceChildren(
         ...(episodes.length > 0
-          ? episodes.map((episode) => episodeButton(key, episode))
+          ? episodes.map((episode) => episodeButton(episode, () => void start(key, episode)))
           : [waiting("No episodes listed yet.")]),
       );
     } catch (error) {
@@ -374,46 +379,20 @@ async function showEpisodes(key, { seasons, next }, signal) {
   await load(seasons.includes(next.season) ? next.season : (seasons[0] ?? 1));
 }
 
-/**
- * @param {string} key
- * @param {PhoneEpisode} episode
- */
-function episodeButton(key, episode) {
-  const facts = [
-    episode.finished ? "Watched" : undefined,
-    episode.minutes ? `${episode.minutes} min` : undefined,
-  ].filter((fact) => fact !== undefined);
-  return h(
-    "button",
-    { class: "episode", type: "button", click: () => void start(key, episode) },
-    h(
-      "span",
-      { class: "still" },
-      String(episode.episode),
-      picture(episode.still),
-      meter(episode.progress),
-    ),
-    h(
-      "span",
-      {},
-      h("strong", {}, `${episode.episode}. ${episode.name}`),
-      facts.length > 0 && h("small", { class: "dim small" }, facts.join(", ")),
-    ),
-  );
-}
-
 /* Playing */
 
-/** @type {{ key: string, ref: PhoneEpisodeRef | undefined, play: PhonePlay | null, versions: number, reported: number, begun: boolean, unsupported: boolean, work: AbortController } | null} */
+/** @type {{ key: string, ref: PhoneEpisodeRef | undefined, play: PhonePlay | null, versions: number, reported: number, begun: boolean, unsupported: boolean, pieces: boolean, work: AbortController } | null} */
 let now = null;
 /** @type {ReturnType<typeof setTimeout> | undefined} */
 let startLimit;
 /** @type {ReturnType<typeof setInterval> | undefined} */
 let countdown;
+/** Lets go of a stream the page itself puts together. */
+let letGo = () => {};
 let reports = 0;
 
 const NEEDS_ANOTHER_BROWSER =
-  "This browser cannot play the kind of stream Kunai found. Use Safari, or a current Chrome or Edge.";
+  "This browser cannot play the kind of stream Kunai found. Use a current version of it, or of Chrome, Firefox or Safari.";
 
 /**
  * @param {string} key
@@ -421,7 +400,7 @@ const NEEDS_ANOTHER_BROWSER =
  * @param {number} [from]
  */
 async function start(key, ref, from) {
-  report("stopped");
+  void report("stopped");
   // Inside the tap: iPhones only let a video start later if it was touched now.
   video.load();
   now?.work.abort();
@@ -437,6 +416,7 @@ async function start(key, ref, from) {
     reported: 0,
     begun: false,
     unsupported: false,
+    pieces: false,
     work: new AbortController(),
   };
   await find(from);
@@ -471,7 +451,8 @@ async function find(from) {
     if (now !== mine || work.signal.aborted) return;
     mine.play = play;
     mine.begun = false;
-    if (play.kind === "hls" && !video.canPlayType("application/vnd.apple.mpegurl")) {
+    mine.pieces = false;
+    if (wantsPieces(play, video) && !canHelp()) {
       // Another source may have a plain file.
       mine.unsupported = true;
       return another();
@@ -487,12 +468,16 @@ async function find(from) {
 
 /** @param {PhonePlay} play */
 function open(play) {
+  letGo();
   video.replaceChildren(
-    ...play.subtitles.map(({ src, label, language }) =>
-      h("track", { kind: "subtitles", src, label, srclang: language }),
-    ),
+    ...play.subtitles.map(({ src, label, language }) => {
+      const track = h("track", { kind: "subtitles", label, srclang: language });
+      queueMicrotask(() => void loadTrack(track, src).catch(() => {}));
+      return track;
+    }),
   );
-  video.src = play.media;
+  if (wantsPieces(play, video)) void openInPieces(play, play.start);
+  else video.src = play.direct ?? play.media;
   video.addEventListener(
     "loadedmetadata",
     () => {
@@ -506,13 +491,7 @@ function open(play) {
   );
   clearTimeout(startLimit);
   startLimit = setTimeout(another, START_LIMIT_MS);
-  // A browser that wants another tap leaves its own Play button on the picture.
-  video.play().catch((error) => {
-    if (now?.play !== play) return;
-    const wantsTap = error instanceof DOMException && error.name === "NotAllowedError";
-    if (wantsTap) clearTimeout(startLimit);
-    if (wantsTap || video.readyState > 0) cover.textContent = "";
-  });
+  roll(play);
   if ("mediaSession" in navigator) {
     navigator.mediaSession.metadata = new MediaMetadata({
       title: play.detail ? `${play.title}, ${play.detail}` : play.title,
@@ -522,9 +501,54 @@ function open(play) {
   }
 }
 
+/** @param {PhonePlay} play */
+function roll(play) {
+  // A browser that wants another tap leaves its own Play button on the picture.
+  video.play().catch((error) => {
+    if (now?.play !== play) return;
+    const wantsTap = error instanceof DOMException && error.name === "NotAllowedError";
+    if (wantsTap) clearTimeout(startLimit);
+    if (wantsTap || video.readyState > 0) cover.textContent = "";
+  });
+}
+
+/**
+ * @param {PhonePlay} play
+ * @param {number} from
+ */
+async function openInPieces(play, from) {
+  if (!now) return;
+  now.pieces = true;
+  now.begun = false;
+  letGo();
+  clearTimeout(startLimit);
+  startLimit = setTimeout(another, START_LIMIT_MS);
+  try {
+    const release = await playInPieces(video, play, from, broke);
+    if (now?.play !== play) return release();
+    letGo = release;
+    roll(play);
+  } catch {
+    if (now?.play === play) another();
+  }
+}
+
+/**
+ * Web views on older Android say they open HLS and even that it plays, then
+ * break at one cut into MP4 pieces. The same stream gets a second chance.
+ *
+ * @param {number} from
+ */
+function mend(from) {
+  if (now?.play?.kind !== "hls" || now.pieces || !canHelp()) return false;
+  void openInPieces(now.play, from);
+  return true;
+}
+
 function another() {
   if (!now?.play || now.begun) return;
   clearTimeout(startLimit);
+  if (mend(now.play.start)) return;
   if (now.versions >= MAX_VERSIONS)
     return fail(
       now.unsupported
@@ -537,6 +561,8 @@ function another() {
 /** @param {string} words */
 function fail(words) {
   clearTimeout(startLimit);
+  app?.closed();
+  letGo();
   video.removeAttribute("src");
   video.replaceChildren();
   video.load();
@@ -578,18 +604,27 @@ function drawPlaying(trouble) {
   );
 }
 
+function broke() {
+  if (!now?.play) return;
+  if (!now.begun) return another();
+  if (mend(video.currentTime || now.play.start)) return;
+  // It played and then broke: the same episode from here, from another version.
+  swap();
+}
+
 /** Someone watching a bad copy asks for a different one and keeps their place. */
 function swap() {
   if (!now?.play) return;
   const at = video.currentTime;
-  report("stopped");
+  void report("stopped");
   video.pause();
   now.versions = 0;
   void find(at);
 }
 
 function close() {
-  report("stopped");
+  const told = report("stopped");
+  app?.closed();
   now?.work.abort();
   now = null;
   clearTimeout(startLimit);
@@ -597,9 +632,11 @@ function close() {
   player.hidden = true;
   document.body.style.overflow = "";
   cover.textContent = "";
+  letGo();
   video.removeAttribute("src");
   video.replaceChildren();
   video.load();
+  return told;
 }
 
 /**
@@ -618,13 +655,14 @@ function report(state) {
     state,
     order: (reports += 1),
   };
-  if (state === "stopped") {
-    now.begun = false;
-    // Survives the page closing, which a normal request does not.
-    navigator.sendBeacon("/api/progress", JSON.stringify(body));
-    return undefined;
-  }
+  if (state === "stopped") now.begun = false;
   return ask("/api/progress", body).catch(() => ({ finished: false }));
+}
+
+/** Keeps the app's lock screen controls and small window in step with the video. */
+function tellApp() {
+  if (!app || !now?.play || !now.begun) return;
+  app.playing(JSON.stringify(nowPlaying(now.play, video)));
 }
 
 async function offerNext() {
@@ -683,16 +721,16 @@ video.addEventListener("pause", () => {
 video.addEventListener("seeked", () => void report("seeked"));
 video.addEventListener("ended", () => void offerNext());
 video.addEventListener("error", () => {
-  if (!now?.play || !video.getAttribute("src")) return;
-  if (!now.begun) return another();
-  // It played and then broke: the same episode from here, from another version.
-  swap();
+  // Pieces that will not play are first mended by the part that puts them together.
+  if (video.getAttribute("src") && !now?.pieces) broke();
 });
 
-addEventListener("pagehide", () => report("stopped"));
-addEventListener("popstate", () => {
-  const wasPlaying = !player.hidden;
-  if (wasPlaying) close();
+for (const change of ["playing", "pause", "seeked"]) video.addEventListener(change, tellApp);
+
+addEventListener("pagehide", () => void report("stopped"));
+addEventListener("popstate", async () => {
+  // The page behind the player shows your place, so it waits for it to be kept.
+  if (!player.hidden) await Promise.race([close(), new Promise((done) => setTimeout(done, 1_000))]);
   void show();
 });
 

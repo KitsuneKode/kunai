@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+  <shortcut
+    android:shortcutId="search"
+    android:icon="@drawable/search"
+    android:shortcutShortLabel="@string/search"
+    android:shortcutLongLabel="@string/search_in">
+    <intent
+      android:action="in.kitsunekode.kunai.SEARCH"
+      android:targetPackage="in.kitsunekode.kunai"
+      android:targetClass="in.kitsunekode.kunai.MainActivity" />
+  </shortcut>
+</shortcuts>

@@ -216,6 +216,18 @@ export async function startTmuxSession(options: TmuxSessionOptions = {}): Promis
   }
 }
 
+/** Waits until a process that was told to stop is gone, for five seconds at most. */
+async function exitOf(pid: number): Promise<void> {
+  for (let look = 0; look < 100; look += 1) {
+    try {
+      process.kill(pid, 0);
+    } catch {
+      return;
+    }
+    await Bun.sleep(50);
+  }
+}
+
 /** Quote one literal POSIX shell argument, including apostrophes/newlines. */
 function shellQuote(value: string): string {
   return "'" + value.replaceAll("'", "'\"'\"'") + "'";
@@ -507,6 +519,9 @@ export function attachTmuxSession(input: {
     async stop() {
       if (stopped) return;
       stopped = true;
+      const app = Number(
+        await tmux(["display-message", "-p", "-t", name, "#{pane_pid}"]).catch(() => ""),
+      );
       try {
         const leader = Number(
           await tmux(["display-message", "-p", "-t", name, "#{?pane_dead,0,#{pane_pid}}"]),
@@ -516,6 +531,8 @@ export function attachTmuxSession(input: {
       } catch {
         // already dead — fine
       }
+      // It still saves on its way out, and would make the folder below again.
+      if (app > 0) await exitOf(app);
       if (!input.keepProfile) disposeIsolatedCliProfile(profile);
     },
   };

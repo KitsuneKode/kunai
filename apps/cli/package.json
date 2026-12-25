@@ -144,6 +144,7 @@
     "@kunai/types": "workspace:*",
     "@types/bun": "catalog:",
     "@types/react": "catalog:",
+    "hls.js": "1.7.5",
     "jpeg-js": "^0.4.4",
     "zod": "catalog:"
   },
