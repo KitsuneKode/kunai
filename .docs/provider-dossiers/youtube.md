@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-11-27"
+lastReviewed: "2026-12-25T21:03:10Z"
 ---
 
 # Provider: YouTube (`youtube`)
