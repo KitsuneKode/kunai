@@ -163,37 +163,6 @@ export function phonePagePlugin(root: string): BunPlugin {
 }
 
 /**
- * The phone page is kept as text in the program. Its source is written to be
- * read, so the build ships a small copy, with `parts.js` already inside `app.js`.
- */
-export function phonePagePlugin(root: string): BunPlugin {
-  const page = resolve(root, "src/app/serve/web");
-  return {
-    name: "kunai-phone-page",
-    async setup(build) {
-      // Trees made for the tests of other build steps have no page.
-      if (!existsSync(page)) return;
-      const small = new Map<string, string>();
-      const built = await Bun.build({
-        entrypoints: ["app.js", "parts.js", "style.css"].map((name) => join(page, name)),
-        minify: true,
-        target: "browser",
-        naming: "[name].[ext]",
-      });
-      for (const file of built.outputs) small.set(basename(file.path), await file.text());
-      build.onLoad(
-        { filter: /[\\/]serve[\\/]web[\\/](?:app\.js|parts\.js|style\.css)$/ },
-        ({ path }) => {
-          const contents = small.get(basename(path));
-          if (!contents) throw new Error(`[build] the phone page has no small copy of ${path}`);
-          return { contents, loader: "text" };
-        },
-      );
-    },
-  };
-}
-
-/**
  * Keep the unpublished dev bundle slim: Android handoff DASH parsing pulls in
  * `@xmldom/xmldom`, which is large but already a declared runtime dependency.
  * `bun run start` resolves it from node_modules; compiled binaries still bundle
