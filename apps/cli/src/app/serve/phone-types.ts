@@ -69,6 +69,12 @@ export type PhonePlay = {
   readonly subtitles: readonly PhoneSubtitle[];
 };
 
+/** One source of the search that is going on. */
+export type PhoneAsked = {
+  readonly source: string;
+  readonly state: "asking" | "nothing" | "found";
+};
+
 export type PhoneProgress = {
   readonly session: string;
   readonly position: number;

@@ -39,6 +39,7 @@ function harness() {
       },
       media: async () => new Response("video"),
       subtitle: async () => new Response("WEBVTT"),
+      asked: () => [],
       progress: (_device, report) => {
         reports.push(report);
         return true;

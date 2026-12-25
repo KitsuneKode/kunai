@@ -1059,7 +1059,10 @@ export function totalMetafileInputBytes(metafile: BunBuildMetafile): number {
 // dependency). 31 KB of it is the page's own script and styles, sent to the
 // phone as they are. VLC's menu, measured alone on the same main, adds 2,778.
 // 3419 KiB is the smallest whole-KiB budget over both and leaves 528 bytes.
-export const NPM_BUNDLE_BUDGET_KB = 3_419;
+// Asking sources side by side for a phone that opens streams itself, and saying
+// which were asked: Bun 1.5.0 measured 3,501,725 bytes, no new dependency.
+// 3420 KiB is the smallest whole-KiB budget over that and leaves 355 bytes.
+export const NPM_BUNDLE_BUDGET_KB = 3_420;
 
 /** Packed-size ratchet for the public Node launcher manifest, script, and license. */
 export const NPM_PACK_PACKED_BUDGET_BYTES = 32 * 1024;

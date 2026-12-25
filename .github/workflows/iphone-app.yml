@@ -1,0 +1,50 @@
+name: iPhone app
+
+# Uses Kunai for the iPhone in Apple's simulator, with real sources. Those can refuse
+# GitHub's computers on any day, so this shows how it went and never blocks a change.
+on:
+  pull_request:
+    paths:
+      - "apps/iphone/**"
+      - "apps/cli/src/app/serve/**"
+      - ".github/workflows/iphone-app.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: iphone-app-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # Automated builds and installed-binary checks must never create analytics identities.
+  DO_NOT_TRACK: "1"
+
+jobs:
+  simulator:
+    name: Use it in the simulator (inline ${{ matrix.inline }})
+    runs-on: macos-26
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        inline: ["1", "0"]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # actions/checkout@v5
+      - uses: ./.github/actions/setup-bun-monorepo
+        with:
+          turbo-cache-prefix: iphone-app
+      - run: bun run --cwd apps/iphone page
+      - name: Use it
+        continue-on-error: true
+        run: bun run --cwd apps/iphone simulator ${{ matrix.inline }} 2>&1 | tee "$RUNNER_TEMP/iphone.log"
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # actions/upload-artifact@v7
+        with:
+          name: iphone-pictures-inline-${{ matrix.inline }}
+          path: |
+            apps/iphone/dist/simulator/*.png
+            ${{ runner.temp }}/iphone.log
+          retention-days: 7
