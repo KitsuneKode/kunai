@@ -1062,7 +1062,9 @@ export function totalMetafileInputBytes(metafile: BunBuildMetafile): number {
 // The phone page's loading, failure and report screens, with the copies of its
 // scripts that nothing asked for removed: 3,509,062 bytes, no new dependency.
 // 3427 KiB is the smallest whole-KiB budget over that and leaves 186 bytes.
-export const NPM_BUNDLE_BUDGET_KB = 3_427;
+// AnimeGG's shorter way to a stream: Bun 1.5.0 measured 3,510,409 bytes, no new
+// dependency. 3429 KiB is the smallest whole-KiB budget over that and leaves 887.
+export const NPM_BUNDLE_BUDGET_KB = 3_429;
 
 /** Packed-size ratchet for the public Node launcher manifest, script, and license. */
 export const NPM_PACK_PACKED_BUDGET_BYTES = 32 * 1024;
