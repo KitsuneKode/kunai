@@ -5,6 +5,8 @@ import {
   type JsonObject,
   type LooseJsonValue,
 } from "@kunai/types";
+import type { BunFile } from "bun";
+import streamPlayer from "hls.js/dist/hls.min.mjs" with { type: "file" };
 
 import { isHomeAddress, isOwnRequest, type PairAttempt, type PhoneGate } from "./phone-gate";
 import type { PhoneLibrary } from "./phone-library";
@@ -24,6 +26,8 @@ import pageScript from "./web/app.js" with { type: "text" };
 import { pageHtml } from "./web/page";
 // oxlint-disable-next-line import/default -- imported as text
 import pageParts from "./web/parts.js" with { type: "text" };
+// oxlint-disable-next-line import/default -- imported as text
+import pageStream from "./web/stream.js" with { type: "text" };
 
 import pageStyle from "./web/style.css" with { type: "text" };
 
@@ -36,7 +40,8 @@ const PAGE_POLICY = [
   "script-src 'self'",
   "style-src 'self'",
   "img-src 'self' https: data:",
-  "media-src 'self'",
+  // `blob:` is a stream the page puts together itself.
+  "media-src 'self' blob:",
   "connect-src 'self'",
   "base-uri 'none'",
   "form-action 'none'",
@@ -119,6 +124,8 @@ export function createPhoneHandler(deps: {
       if (pathname === "/") return asset(pageHtml, "text/html");
       if (pathname === "/app.js") return asset(pageScript, "text/javascript");
       if (pathname === "/parts.js") return asset(pageParts, "text/javascript");
+      if (pathname === "/stream.js") return asset(pageStream, "text/javascript");
+      if (pathname === "/hls.js") return streamPlayerScript();
       if (pathname === "/style.css") return asset(pageStyle, "text/css");
       if (pathname.startsWith("/g/")) {
         // A source that answers with a web page must not get to run it as this one.
@@ -234,7 +241,14 @@ export function createPhoneHandler(deps: {
   };
 }
 
-function asset(content: string, type: string): Response {
+/** The build squeezes this one, see `phonePagePlugin`. */
+function streamPlayerScript(): Response {
+  const answer = asset(Bun.file(streamPlayer), "text/javascript");
+  if (streamPlayer.endsWith(".gz")) answer.headers.set("content-encoding", "gzip");
+  return answer;
+}
+
+function asset(content: string | BunFile, type: string): Response {
   return new Response(content, {
     headers: { ...SAFE_HEADERS, "content-type": `${type}; charset=utf-8` },
   });

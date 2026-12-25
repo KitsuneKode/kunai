@@ -108,6 +108,25 @@ function cliVersionManifestPlugin(root: string): BunPlugin {
   };
 }
 
+const squeezedPlayers = new Map<string, Promise<string>>();
+
+/**
+ * The page's stream player, squeezed and no longer named like a script: the trim
+ * keeps 3 MB of Bun for one it finds. Made once, as every target is built at the same time.
+ */
+function squeezedStreamPlayer(root: string): Promise<string> {
+  const made = squeezedPlayers.get(root);
+  if (made) return made;
+  const making = (async () => {
+    const path = resolve(root, "dist/phone/hls.js.gz");
+    const plain = Bun.file(Bun.resolveSync("hls.js/dist/hls.min.mjs", root));
+    await Bun.write(path, Bun.gzipSync(await plain.arrayBuffer(), { level: 9 }));
+    return path;
+  })();
+  squeezedPlayers.set(root, making);
+  return making;
+}
+
 /**
  * The phone page is kept as text in the program. Its source is written to be
  * read, so the build ships a small copy, with `parts.js` already inside `app.js`.
@@ -121,14 +140,20 @@ export function phonePagePlugin(root: string): BunPlugin {
       if (!existsSync(page)) return;
       const small = new Map<string, string>();
       const built = await Bun.build({
-        entrypoints: ["app.js", "parts.js", "style.css"].map((name) => join(page, name)),
+        entrypoints: ["app.js", "parts.js", "stream.js", "style.css"].map((name) =>
+          join(page, name),
+        ),
+        // The page asks for this one itself, on the few browsers that need it.
+        external: ["/hls.js"],
         minify: true,
         target: "browser",
         naming: "[name].[ext]",
       });
       for (const file of built.outputs) small.set(basename(file.path), await file.text());
+      const player = await squeezedStreamPlayer(root);
+      build.onResolve({ filter: /^hls\.js\/dist\/hls\.min\.mjs$/ }, () => ({ path: player }));
       build.onLoad(
-        { filter: /[\\/]serve[\\/]web[\\/](?:app\.js|parts\.js|style\.css)$/ },
+        { filter: /[\\/]serve[\\/]web[\\/](?:app\.js|parts\.js|stream\.js|style\.css)$/ },
         ({ path }) => {
           const contents = small.get(basename(path));
           if (!contents) throw new Error(`[build] the phone page has no small copy of ${path}`);

@@ -109,6 +109,23 @@ test("the program carries a small phone page that stands on its own", async () =
   expect(program.length).toBeLessThan((await Bun.file(join(page, "app.js")).text()).length * 0.7);
 });
 
+test("the program carries the stream player squeezed, and not as a script", async () => {
+  const cli = join(import.meta.dir, "../../..");
+  const built = await Bun.build({
+    entrypoints: ["/entry.ts"],
+    root: cli,
+    files: {
+      "/entry.ts": `import player from "hls.js/dist/hls.min.mjs" with { type: "file" }; export default player;`,
+    },
+    plugins: [phonePagePlugin(cli)],
+    target: "bun",
+  });
+  const player = built.outputs.find(({ kind }) => kind === "asset");
+  expect(player?.path).toEndWith(".gz");
+  const script = Bun.gunzipSync(await player!.arrayBuffer());
+  expect(new TextDecoder().decode(script)).toContain("recoverMediaError");
+});
+
 describe("smoke release key", () => {
   const SMOKE = "MCowBQYDK2VwAyEAUU26Z7GccwDq+0IxOiY7wv/BiIiYAQW5E48/1C4hZF0=";
   const embedded = (env: Readonly<Record<string, string | undefined>>) =>
