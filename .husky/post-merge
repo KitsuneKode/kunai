@@ -1,0 +1,5 @@
+#!/usr/bin/env sh
+# New code with old packages fails with errors that point at the code.
+if ! git diff --quiet ORIG_HEAD HEAD -- bun.lock 2>/dev/null; then
+  echo "Packages changed. Run: bun install"
+fi
