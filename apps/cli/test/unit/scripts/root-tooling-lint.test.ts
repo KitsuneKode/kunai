@@ -99,9 +99,9 @@ describe("root tooling lint", () => {
     const workflow = Bun.YAML.parse(
       await Bun.file(join(root, ".github/workflows/ci.yml")).text(),
     ) as {
-      jobs: { lint: { steps: { name?: string; run?: string }[] } };
+      jobs: { static: { steps: { name?: string; run?: string }[] } };
     };
-    const lanes = workflow.jobs.lint.steps.filter((step) => step.name?.startsWith("Lint ("));
+    const lanes = workflow.jobs.static.steps.filter((step) => step.name?.startsWith("Lint ("));
     expect(lanes).toHaveLength(2);
     for (const lane of lanes) {
       const tasks = turboTaskArgs(lane.run!);

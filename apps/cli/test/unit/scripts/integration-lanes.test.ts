@@ -3,12 +3,15 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import {
+  INTEGRATION_SETS,
   INTEGRATION_TIMINGS_FILE,
   integrationLaneCount,
+  integrationSetFiles,
   laneCommands,
   laneShards,
   runIntegrationLanes,
   shardForLanes,
+  skippedIntegrationFiles,
   SHARED_DIST_FILES,
 } from "../../../scripts/integration-lanes";
 
@@ -66,4 +69,30 @@ test("files that use the checkout's dist run together, once, and in no other lan
   for (const args of [...first.slice(0, 2), ...second]) {
     for (const file of SHARED_DIST_FILES) expect(args).toContain(`--path-ignore-patterns=${file}`);
   }
+});
+
+test("a skipped set leaves every lane, and names only files that exist", () => {
+  const skipped = skippedIntegrationFiles("pwsh,mpv");
+  expect(skipped).toEqual([...INTEGRATION_SETS.pwsh, ...INTEGRATION_SETS.mpv]);
+  for (const args of laneCommands({ index: 2, count: 2 }, 2, skipped)) {
+    for (const file of skipped) expect(args).toContain(`--path-ignore-patterns=${file}`);
+  }
+  const every = Object.values(INTEGRATION_SETS).flat();
+  expect(every.filter((file) => !existsSync(join(CLI_ROOT, file)))).toEqual([]);
+  expect(skippedIntegrationFiles(undefined)).toEqual([]);
+});
+
+test("a mistyped set fails instead of skipping or running nothing", () => {
+  expect(() => skippedIntegrationFiles("pwsh,mvp")).toThrow('unknown integration set "mvp"');
+  expect(() => integrationSetFiles([])).toThrow("at least one");
+});
+
+test("skipping all integration tests is a clean exit, and a typo is not", () => {
+  const run = (skip: string) =>
+    Bun.spawnSync([process.execPath, "scripts/test-suite-run.ts", "integration"], {
+      cwd: CLI_ROOT,
+      env: { ...process.env, KUNAI_INTEGRATION_SKIP: skip },
+    });
+  expect(run("all").exitCode).toBe(0);
+  expect(run("typo").exitCode).not.toBe(0);
 });
