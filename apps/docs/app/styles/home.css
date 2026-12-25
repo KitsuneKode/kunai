@@ -694,7 +694,7 @@
 @media (scripting: none) {
   .install__systems,
   .install__row .button,
-  .hero__phone .button,
+  .hero__phone button,
   .kinds__open,
   .lamps .lamps__hint {
     display: none;
