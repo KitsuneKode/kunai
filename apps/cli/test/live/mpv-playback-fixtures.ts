@@ -154,6 +154,21 @@ export const MPV_PLAYBACK_FIXTURES = new Map<string, MpvFixture>([
     },
   ],
   [
+    "koianime",
+    {
+      title: {
+        id: "anilist:154587",
+        type: "series",
+        name: "Frieren: Beyond Journey's End",
+        isAnime: true,
+        externalIds: { anilistId: "154587" },
+      },
+      mode: "anime",
+      season: 1,
+      episode: 1,
+    },
+  ],
+  [
     "anidap",
     {
       title: {

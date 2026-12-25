@@ -137,6 +137,7 @@ describe("production provider defaults", () => {
       "kaizoku",
       "kaizoku-films",
       "kickassanime",
+      "koianime",
       "miruro",
       "modiplay",
       "movy",

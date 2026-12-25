@@ -137,6 +137,13 @@ export const PRODUCTION_PROVIDER_MATRIX: readonly ProviderMatrixEntry[] = [
     fixture: "One Piece E01 (AES-128 HLS, multi-audio + softsubs)",
   },
   {
+    provider: "koianime",
+    command: ["bun", "test/live/provider-batch1.smoke.ts", "koianime"],
+    playbackCommand: mpvPlayback("koianime"),
+    media: "anime",
+    fixture: "Frieren E01 (dual-audio HLS + ASS/SRT softsubs)",
+  },
+  {
     provider: "allanime",
     command: ["bun", "test/live/allanime-demonslayer.smoke.ts"],
     playbackCommand: mpvPlayback("allanime"),

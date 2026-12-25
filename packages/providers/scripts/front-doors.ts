@@ -22,5 +22,6 @@ export const FRONT_DOORS = {
   piratexplay: "https://piratexplay.cc",
   anidap: "https://anidap.lol",
   allanime: "https://api.allanime.day",
+  koianime: "https://koianime.lol",
   youtube: "https://www.youtube.com",
 } as const satisfies Readonly<Record<ProductionProviderId, string>>;

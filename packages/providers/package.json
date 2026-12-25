@@ -15,6 +15,7 @@
     "./anizone": "./src/anizone/direct.ts",
     "./check-titles": "./src/check-titles.ts",
     "./kaizoku": "./src/kaizoku/direct.ts",
+    "./koianime": "./src/koianime/direct.ts",
     "./piratexplay": "./src/piratexplay/direct.ts",
     "./cineruv": "./src/cineruv/direct.ts",
     "./kickassanime": "./src/kickassanime/direct.ts",

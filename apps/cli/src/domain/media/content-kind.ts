@@ -46,6 +46,7 @@ export const ANIME_ONLY_PROVIDER_IDS: ReadonlySet<string> = new Set([
   "hianime",
   "kaizoku",
   "kickassanime",
+  "koianime",
   "miruro",
   "piratexplay",
 ]);
