@@ -324,5 +324,35 @@ ytdlpTest(
     expect(selected313?.metadata?.formatId).toBe("313");
     expect(selected313?.metadata?.ytdlFormat).toBe("313+ba[language~='(?i)^ja(?:[-_]|$)']/313+ba");
     expect(fetches).toBe(2);
+
+    // Default "original" audio on a multi-audio video explicitly targets the original language.
+    const origResult = await resolve(
+      { ...buildResolveInput(), qualityPreference: "4K", preferredAudioLanguage: "original" },
+      TEST_CONTEXT,
+    );
+    const selectedOrig = origResult.streams.find(
+      (stream) => stream.id === origResult.selectedStreamId,
+    );
+    expect(selectedOrig?.metadata?.ytdlFormat).toBe("401+ba[language~='(?i)^en(?:[-_]|$)']/401+ba");
+
+    // Audio-only mode emits a dedicated audio selector and marks audioOnly on metadata.
+    configureYoutubeProvider({
+      extractorArgs: "youtube:player_client=visionos,web",
+      audioOnly: true,
+      metadataService: {
+        get: () => metadata,
+        getOrFetch: async () => metadata,
+      },
+    });
+    const audioOnlyResult = await resolve(
+      { ...buildResolveInput(), preferredAudioLanguage: "es" },
+      TEST_CONTEXT,
+    );
+    const audioStream = audioOnlyResult.streams.find(
+      (stream) => stream.id === audioOnlyResult.selectedStreamId,
+    );
+    expect(audioStream?.qualityLabel).toBe("Audio only");
+    expect(audioStream?.metadata?.audioOnly).toBe(true);
+    expect(audioStream?.metadata?.ytdlFormat).toBe("ba[language~='(?i)^es(?:[-_]|$)']/ba/b");
   },
 );

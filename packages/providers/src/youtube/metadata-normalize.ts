@@ -2,11 +2,13 @@ import { isJsonObject, isJsonString } from "@kunai/types";
 
 import {
   YOUTUBE_METADATA_SCHEMA_VERSION,
+  type YoutubeVideoChapter,
   type YoutubeVideoMetadata,
   type YoutubeVideoSubtitle,
 } from "./youtube-metadata";
 import {
   extractYoutubeAudioLanguages,
+  extractYoutubeOriginalAudioLanguage,
   mapYtDlpFormatsToQualityLabels,
   type YtDlpVideoInfo,
 } from "./yt-dlp-metadata";
@@ -27,12 +29,39 @@ export function parseUploadDate(info: YtDlpVideoInfo): string | undefined {
   return undefined;
 }
 
+const MAX_YOUTUBE_CHAPTERS = 200;
+
+function normalizeChapters(info: YtDlpVideoInfo): readonly YoutubeVideoChapter[] {
+  const out: YoutubeVideoChapter[] = [];
+  for (const chapter of info.chapters ?? []) {
+    const start = chapter.start_time;
+    const end = chapter.end_time;
+    const title = chapter.title?.trim();
+    if (
+      start === undefined ||
+      end === undefined ||
+      !Number.isFinite(start) ||
+      !Number.isFinite(end) ||
+      start < 0 ||
+      end <= start ||
+      !title
+    ) {
+      continue;
+    }
+    out.push({ startSeconds: start, endSeconds: end, title });
+    if (out.length >= MAX_YOUTUBE_CHAPTERS) break;
+  }
+  return out;
+}
+
 export function normalizeYtDlpVideoInfo(
   info: YtDlpVideoInfo,
   videoId: string,
 ): YoutubeVideoMetadata {
   const qualities = mapYtDlpFormatsToQualityLabels(info.formats);
   const audioLanguages = extractYoutubeAudioLanguages(info.formats, info.language);
+  const originalAudioLanguage = extractYoutubeOriginalAudioLanguage(info.formats, info.language);
+  const chapters = normalizeChapters(info);
   return {
     schemaVersion: YOUTUBE_METADATA_SCHEMA_VERSION,
     videoId: info.id ?? videoId,
@@ -48,6 +77,8 @@ export function normalizeYtDlpVideoInfo(
     liveStatus: info.live_status,
     qualities,
     ...(audioLanguages.length > 0 ? { audioLanguages } : undefined),
+    ...(originalAudioLanguage ? { originalAudioLanguage } : undefined),
+    ...(chapters.length > 0 ? { chapters } : undefined),
     subtitles: mapSubtitleTracks(info),
   };
 }

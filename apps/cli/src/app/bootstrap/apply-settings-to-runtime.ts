@@ -125,5 +125,10 @@ export async function applySettingsToRuntime({
   if (JSON.stringify(before.youtubeMetadata) !== JSON.stringify(next.youtubeMetadata)) {
     const { applyYoutubeProviderConfig } = await import("@/container/configure-youtube-provider");
     applyYoutubeProviderConfig(next, container.cacheDb, { purgeCache: true });
+    if ((before.youtubeMetadata.audioOnly === true) !== (next.youtubeMetadata.audioOnly === true)) {
+      // Saved streams were chosen with or without the picture; ask again.
+      await container.cacheStore.clear().catch(() => undefined);
+      await container.sourceInventory.deleteByProvider("youtube");
+    }
   }
 }

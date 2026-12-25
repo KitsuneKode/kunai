@@ -84,8 +84,12 @@ export interface YouTubeMetadataConfig {
   readonly extractorArgs?: string;
   /** Proof of Origin (PO) token passed to yt-dlp to unlock DASH streams. */
   readonly poToken?: string;
-  /** Comma-separated SponsorBlock categories passed to yt-dlp on play/download (e.g. sponsor,intro). */
+  /** Comma-separated SponsorBlock categories passed to yt-dlp on download and used for native streaming skips (e.g. sponsor,intro). */
   readonly sponsorblockRemove?: string;
+  /** Play YouTube audio without opening video decode (music, podcasts). */
+  readonly audioOnly?: boolean;
+  /** Opt-in DeArrow crowdsourced titles on YouTube search results. */
+  readonly dearrow?: boolean;
 }
 
 /** One Stremio addon the user added. */
