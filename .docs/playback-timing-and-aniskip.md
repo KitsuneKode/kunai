@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-22T15:11:40Z"
+lastReviewed: "2026-12-25T15:20:00Z"
 ---
 
 # Playback timing, IntroDB, and AniSkip
@@ -30,7 +30,7 @@ PlaybackPhase
 - **Empty or malformed timing:** missing buckets are empty; `end_ms: 0` means no segment. Invalid, reversed or negative boundaries cannot become skip windows. Cancellation remains distinct from timeout, offline and HTTP failure.
 - **Requires a TMDB id** in the query. Anime providers that use opaque catalog ids (e.g. AllAnime `_id`) are **not** valid IntroDB keys.
 - **IntroDB in anime mode:** `IntroDbTimingSource` only runs when `title.id` looks like a numeric TMDB id (`apps/cli/src/infra/timing/IntroDbTimingSource.ts`). Otherwise IntroDB is skipped so AniSkip is not blocked by useless calls.
-- **Segments without `end_ms`:** IntroDB may return open-ended credits. Skip logic ignores segments without a finite end; see `.plans/kunai-execution-passes-and-cli-modes.md` for rationale.
+- **Segments without `end_ms`:** IntroDB may return open-ended credits. Skip logic ignores segments without a finite end; see `.archive/plans/kunai-execution-passes-and-cli-modes.md` for rationale.
 - **Autoskip policy:** config is the parent gate. `skipIntro`, `skipCredits`, and optional `skipRecap` enable automatic skipping; the per-session autoskip pause (`u` during playback) suppresses automatic skipping without changing config. Manual skip prompts can still appear for finite known segments.
 - **Autoplay prefetch:** persistent playback uses credible credits timing as the earliest safe trigger for the next episode. Without credits evidence it uses an adaptive near-end window, beginning around 90 percent watched while remaining in the final few minutes, so fallback has time without warming fragile URLs too early.
 - **Auto-next handoff:** after **natural EOF**, Kunai shows the short inline auto-next countdown and uses a prefetched prepared stream only when episode/provider/source/audio/quality intent still matches. It waits about three seconds by default, extending toward eight seconds only after concrete readiness evidence such as a validated cache/inventory hit or provider candidates. Manual **N** means next episode and follows the same exact-match rule; recover/refresh resolves fresh. **P** / episode picker cancel in-flight prefetch.
@@ -140,7 +140,7 @@ No `aniskip.ts` change required if `title.id` is always numeric AniList or TMDB 
 ### 5. Verification checklist
 
 - [ ] Confirm `SessionState.provider` equals your manifest `id` when your provider is selected.
-- [ ] With anime mode + your provider, play an episode with known AniSkip data: intro/credits seek once (see diagnostics / `.plans/kunai-execution-passes-and-cli-modes.md`).
+- [ ] With anime mode + your provider, play an episode with known AniSkip data: intro/credits seek once (see diagnostics / `.archive/plans/kunai-execution-passes-and-cli-modes.md`).
 - [ ] If IntroDB should apply: `title.id` must be TMDB-shaped for anime, or use non–anime-mode TMDB browse paths.
 - [ ] Run `bun run typecheck`, `bun run lint`, `bun run fmt`; add or extend unit tests if you add non-trivial resolution logic.
 

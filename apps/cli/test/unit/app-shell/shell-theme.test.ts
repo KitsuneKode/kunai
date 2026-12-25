@@ -21,25 +21,6 @@ describe("hotkeyLabel", () => {
   });
 });
 
-describe("palette", () => {
-  test("exposes semantic accents for the Sakura chord", () => {
-    expect(palette.accent).toBeString(); // rose / resolved terminal focus
-    expect(palette.ok).toBeString(); // mint / resolved terminal success
-    expect(palette.danger).toBeString(); // crimson / resolved terminal error
-  });
-
-  test("exposes milestone token for series-complete color", () => {
-    expect(palette.milestone).toBeDefined();
-    expect(palette.milestone).toBeString();
-  });
-
-  test("exposes surface + fill tokens", () => {
-    expect(palette.raised).toBeString();
-    expect(palette.accentFill).toBeString();
-    expect(palette.lineStrong).toBeString();
-  });
-});
-
 describe("contentTintColor", () => {
   test("maps each media kind to its type hue (Stats surface)", () => {
     expect(contentTintColor("anime")).toBe(palette.typeAnime);

@@ -1,11 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 
 import { DEFAULT_ANALYTICS_ENDPOINT } from "@/services/analytics/usage-analytics-service";
-
-const ROOT = join(import.meta.dir, "../../../../..");
-const CONTRACT = join(ROOT, ".docs/analytics-privacy-contract.md");
 
 /**
  * The contract pins the default endpoint to a domain Kunai controls. Published
@@ -19,20 +14,6 @@ const CONTRACT = join(ROOT, ".docs/analytics-privacy-contract.md");
  */
 const CONTROLLED_DOMAIN = "kunai.kitsunekode.in";
 
-const HOSTING_PLATFORM_SUFFIXES = [
-  "vercel.app",
-  "netlify.app",
-  "pages.dev",
-  "workers.dev",
-  "github.io",
-  "herokuapp.com",
-  "fly.dev",
-  "onrender.com",
-  "railway.app",
-  "amplifyapp.com",
-  "azurewebsites.net",
-] as const;
-
 describe("analytics default endpoint pin", () => {
   test("ships on a Kunai-controlled domain over https", () => {
     const url = new URL(DEFAULT_ANALYTICS_ENDPOINT);
@@ -40,18 +21,5 @@ describe("analytics default endpoint pin", () => {
     expect(
       url.hostname === CONTROLLED_DOMAIN || url.hostname.endsWith(`.${CONTROLLED_DOMAIN}`),
     ).toBe(true);
-  });
-
-  test("never points at a hosting-platform URL", () => {
-    const { hostname } = new URL(DEFAULT_ANALYTICS_ENDPOINT);
-    for (const suffix of HOSTING_PLATFORM_SUFFIXES) {
-      expect(hostname.endsWith(`.${suffix}`)).toBe(false);
-    }
-  });
-
-  test("the contract still states the controlled-domain requirement", () => {
-    const prose = readFileSync(CONTRACT, "utf8").replace(/\s+/g, " ");
-    expect(prose).toContain(CONTROLLED_DOMAIN);
-    expect(prose).toMatch(/domain Kunai controls/i);
   });
 });

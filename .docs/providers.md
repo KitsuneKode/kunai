@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-24T18:00:00Z"
+lastReviewed: "2026-12-25T15:20:00Z"
 ---
 
 # Kunai — Provider Guide
@@ -10,8 +10,6 @@ lastReviewed: "2026-12-24T18:00:00Z"
 Use this doc when adding a provider, changing provider capabilities, or debugging stream resolution. It should explain the current contracts clearly without over-prescribing implementation style.
 
 For new providers and major provider rewrites, start with the intake workflow in [.docs/provider-intake.md](./provider-intake.md) before writing scraper code. Provider work should produce a dossier first when the shape of the site is not already well understood.
-
-For concrete example patterns and demo provider shapes, use [.docs/provider-examples.md](./provider-examples.md).
 
 For **auto-skip timing** (IntroDB + AniSkip), **MAL / catalog identity** for anime, and **templates for wiring new anime providers** into that pipeline, read [.docs/playback-timing-and-aniskip.md](./playback-timing-and-aniskip.md).
 
@@ -678,7 +676,6 @@ Use:
 
 - [.docs/provider-intake.md](./provider-intake.md) for the dossier-first research flow
 - [.docs/provider-agent-workflow.md](./provider-agent-workflow.md) for repo-local agent instructions
-- [.docs/provider-examples.md](./provider-examples.md) for concrete implementation patterns
 - [.plans/provider-hardening.md](../.plans/provider-hardening.md) for the broader hardening roadmap
 - `packages/providers/src/_template.ts` for the new-provider boilerplate
 
@@ -838,7 +835,7 @@ only the contracts every provider must honour.
 | PunkFlix            | [punkflix.md](./provider-dossiers/punkflix.md)                                                                                |
 | Kaizoku             | [kaizoku.md](./provider-dossiers/kaizoku.md)                                                                                  |
 | PirateXPlay         | [piratexplay.md](./provider-dossiers/piratexplay.md)                                                                          |
-| Videasy (retired)   | [videasy.md](./provider-dossiers/videasy.md) — historical shutdown record                                                     |
+| Videasy (retired)   | [videasy.md](../.archive/docs/provider-dossiers/videasy.md) — historical shutdown record                                      |
 | HiAnime             | [hianime.md](./provider-dossiers/hianime.md)                                                                                  |
 | KickAssAnime        | [kickassanime.md](./provider-dossiers/kickassanime.md)                                                                        |
 | AnimeGG             | [animegg.md](./provider-dossiers/animegg.md)                                                                                  |
@@ -848,8 +845,8 @@ only the contracts every provider must honour.
 
 Cineby is not a production provider. The standalone Cineby and RGShows
 research modules were removed. Videasy is retired.
-The [Cineby](./provider-dossiers/cineby.md) and
-[Cineby Anime](./provider-dossiers/cineby-anime.md) dossiers are research
+The [Cineby](../.archive/docs/provider-dossiers/cineby.md) and
+[Cineby Anime](../.archive/docs/provider-dossiers/cineby-anime.md) dossiers are research
 material, not active contracts.
 
 Active providers are the entries of `PROVIDER_ROSTER` in `packages/providers/src/roster.ts`;
@@ -1001,7 +998,7 @@ Provider manifests expose `catalogIdentity` (`provider-native` | `anilist` | `tm
 - **AniDB (`anidb`)** — **removed** (2026-10-24 retired, module since deleted). The
   AniSkip MAL lookup helper (`packages/providers/src/shared/anidb-identity.ts`) and the retired-id
   config migration remain; historic `providerNativeIds` stay readable. See
-  [anidb-runtime-contract.md](./provider-dossiers/anidb-runtime-contract.md).
+  [anidb-runtime-contract.md](../.archive/docs/provider-dossiers/anidb-runtime-contract.md).
 - **AllAnime (`allanime`)** — `provider-native`, registered as a fallback and
   manually selectable. AniList-backed discovery
   results are remapped to opaque AllAnime show ids before resolve; `externalIds.anilistId` is
@@ -1015,7 +1012,7 @@ Provider manifests expose `catalogIdentity` (`provider-native` | `anilist` | `tm
   season-relative `episode` and `absoluteEpisode`, their APIs receive the
   season-relative value. Absolute numbering is used only for an absolute-only
   request. AniDB's former catalog-proven routing policy is recorded in
-  [its runtime contract](./provider-dossiers/anidb-runtime-contract.md).
+  [its runtime contract](../.archive/docs/provider-dossiers/anidb-runtime-contract.md).
 - **AllAnime provider-native episode identity** — episode catalog rows remain
   1-based in Kunai, but each row carries its exact AllAnime string (including
   `0`, duplicate values, and `OVA` / `SP` labels) through the CLI catalog

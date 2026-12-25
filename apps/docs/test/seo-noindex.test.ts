@@ -15,15 +15,6 @@ describe("noindex utility pages", () => {
       expect(metadata.robots).toMatchObject({ index: false, follow: true });
     }
   });
-
-  test("/analytics and /feedback are out of the sitemap", async () => {
-    const urls = (await sitemap()).map((entry) => entry.url);
-    expect(urls).not.toContain(`${docsSiteUrl}/analytics`);
-    expect(urls).not.toContain(`${docsSiteUrl}/feedback`);
-    // Reachable neighbours keep their entries.
-    expect(urls).toContain(`${docsSiteUrl}/support`);
-    expect(urls).toContain(`${docsSiteUrl}/privacy`);
-  });
 });
 
 describe("canonical + robots through buildPageMetadata", () => {

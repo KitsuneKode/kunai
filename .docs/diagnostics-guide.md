@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-11-28T11:04:26Z"
+lastReviewed: "2026-12-25T15:20:00Z"
 ---
 
 # Kunai — Diagnostics Guide
@@ -293,13 +293,13 @@ The app records subtitle availability and late attachment without blocking the
 first playable stream. A late subtitle outcome is useful evidence, not proof
 that provider resolve was slow.
 
-To test Videasy without the Ink shell, run the live provider smoke test:
+To test one provider without the Ink shell, run its live smoke:
 
 ```sh
-KITSUNE_CLEAR_CACHE=1 KITSUNE_DEBUG=1 bun run test:live:videasy 1 2 2> debug.log
+KITSUNE_CLEAR_CACHE=1 KITSUNE_DEBUG=1 bun run test:live:vidlink 2> debug.log
 ```
 
-This currently targets Bloodhounds (`tmdb:127529`) and prints a JSON summary with stream, subtitle, cache, and evidence fields. Use it when the shell UI is getting in the way of provider debugging.
+It prints a JSON summary with stream, subtitle, cache and evidence fields.
 
 ## What To Look For
 

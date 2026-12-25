@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-23"
+lastReviewed: "2026-12-25T15:20:00Z"
 ---
 
 # Playback Source Inventory Contract
@@ -11,7 +11,7 @@ Use this doc when changing provider retry behavior, source/quality/language swit
 
 This is a narrow contract doc. For broader context, read:
 
-- [.plans/provider-result-contract.md](../.plans/provider-result-contract.md) for provider ownership.
+- [.archive/plans/provider-result-contract.md](../.archive/plans/provider-result-contract.md) for provider ownership.
 - [.plans/search-service.md](../.plans/search-service.md) for catalog/search ownership.
 - [.docs/ux-architecture.md](./ux-architecture.md) for shell and overlay behavior.
 - [.docs/provider-dossiers/](./provider-dossiers/) and `.reference/experiments/scratchpads/provider-*/*.md` for provider evidence.

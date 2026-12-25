@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, jest, test } from "bun:test";
 
 import { ConfigServiceImpl } from "@/services/persistence/ConfigServiceImpl";
 import { DEFAULT_CONFIG, type KitsuneConfig } from "@/services/persistence/ConfigStore";
@@ -47,15 +47,16 @@ describe("ConfigService.save debounce", () => {
     const store = createCountingStore();
     const service = await ConfigServiceImpl.load(store);
 
-    const startedAt = Date.now();
-    const pending = service.save();
-    await service.flushPending();
-    await pending;
-
+    // The clock never moves, so the debounce timer cannot be what saved it.
+    jest.useFakeTimers();
+    try {
+      const pending = service.save();
+      await service.flushPending();
+      await pending;
+    } finally {
+      jest.useRealTimers();
+    }
     expect(store.saves).toBe(1);
-    // Must stay below the 300ms debounce window to prove flush bypassed it;
-    // 280 leaves scheduler margin on loaded runners without losing the proof.
-    expect(Date.now() - startedAt).toBeLessThan(280);
   });
 
   test("flushPending with nothing pending is a no-op", async () => {

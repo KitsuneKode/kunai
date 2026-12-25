@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-23T07:38:27Z"
+lastReviewed: "2026-12-25T15:20:00Z"
 ---
 
 # Kunai — Runtime Architecture
@@ -20,7 +20,7 @@ Read next:
 - current runtime and invariants: this file
 - target runtime direction: [.docs/architecture-v2.md](./architecture-v2.md)
 - shell and interaction model: [.docs/ux-architecture.md](./ux-architecture.md)
-- implementation sequencing: [.plans/persistent-shell-implementation.md](../.plans/persistent-shell-implementation.md)
+- implementation sequencing: [.archive/plans/persistent-shell-implementation.md](../.archive/plans/persistent-shell-implementation.md)
 
 ## System Shape
 
@@ -91,7 +91,6 @@ For new providers or major provider hardening, do not jump straight from this do
 
 - [.docs/provider-intake.md](./provider-intake.md)
 - [.docs/provider-agent-workflow.md](./provider-agent-workflow.md)
-- [.docs/provider-examples.md](./provider-examples.md)
 
 ## Why Key Decisions Exist
 

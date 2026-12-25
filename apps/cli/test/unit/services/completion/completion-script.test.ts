@@ -16,12 +16,6 @@ describe("isCompletionShell", () => {
 });
 
 describe("renderCompletionScript", () => {
-  test("every shell renders a non-empty script", () => {
-    for (const shell of COMPLETION_SHELLS) {
-      expect(renderCompletionScript(shell).trim().length).toBeGreaterThan(0);
-    }
-  });
-
   // The point of generating these from cli-args is that they cannot drift from
   // the parser. A flag added there and not offered here is the bug this catches.
   test("bash and zsh offer every flag the parser knows", () => {

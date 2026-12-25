@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-24T19:00:00Z"
+lastReviewed: "2026-12-25T15:20:00Z"
 ---
 
 # Kunai Debugging Map
@@ -145,12 +145,8 @@ writer to stdout, and three things in this app are not Ink.
 
 `clearRootContentTransitionFrame()` in `shell-screen-clear.ts` clears the old frame only for pictures drawn over the text (Sixel, inline, direct Kitty), through the mounted Ink root. Everywhere else a page change writes nothing extra and Ink replaces the lines that differ. Rows left over after a resize are the job of `useWholeFrame` in the same file, which does nothing in plain mode, where the frame is on the primary screen.
 
-Note while reading that code: `ink-external-clear-desync.test.tsx` still pins the
-desync itself (13 erase-line ops, 12 cursor-up ops, aimed at a cursor the clear
-already moved home), because it is real and load-bearing if anything ever stops
-the `ESC[2J` from landing. Its sibling `clearShellScreen()` documents the
-opposite rule — "the raw ANSI clear is intentionally omitted, Ink's reconciler
-handles repaint" — so the two disagree and one of them is wrong.
+Ink aims its next erase at the old cursor after that raw clear. This is real, and
+it matters if the `ESC[2J` ever stops landing.
 
 **Still open:** the interaction between the
 image renderer actually in use and the host terminal. Reproducing needs the

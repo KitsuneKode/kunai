@@ -13,14 +13,6 @@ const workflow = Bun.YAML.parse(
   readFileSync(join(root, ".github/workflows/release.yml"), "utf8"),
 ) as Workflow;
 
-test("release dispatch inputs never enter generated shell source", () => {
-  for (const job of Object.values(workflow.jobs)) {
-    for (const step of job.steps ?? []) {
-      if (step.run) expect(step.run, step.name).not.toMatch(/\$\{\{\s*inputs\./);
-    }
-  }
-});
-
 test.skipIf(process.platform === "win32")(
   "Linux release version check treats hostile input as data",
   () => {

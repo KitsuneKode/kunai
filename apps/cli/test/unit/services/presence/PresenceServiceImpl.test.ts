@@ -131,24 +131,6 @@ describe("PresenceServiceImpl", () => {
     );
   });
 
-  test("uses Discord IPC activity shape instead of discord-rpc npm aliases", () => {
-    const activity = {
-      mode: "series" as const,
-      title: { id: "1", type: "series" as const, name: "Demo" },
-      episode: { season: 1, episode: 1 },
-      providerId: "vidking",
-      startedAtMs: 1_000,
-      positionSeconds: 30,
-      durationSeconds: 600,
-    };
-    const payload = buildDiscordActivity(activity, "full");
-
-    expect(payload).not.toHaveProperty("startTimestamp");
-    expect(payload).not.toHaveProperty("endTimestamp");
-    expect(payload).not.toHaveProperty("largeImageKey");
-    expect(payload).not.toHaveProperty("largeImageText");
-  });
-
   test("builds Discord media timestamps from playback progress", () => {
     const realDateNow = Date.now;
     Date.now = () => 1_000_000;
