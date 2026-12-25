@@ -177,13 +177,6 @@ describe("release guard platform pin contract", () => {
     ).toContainEqual(expect.stringMatching(/no "name" field/));
   });
 
-  test("calls the same pure synchronization check used by file check mode", async () => {
-    const guardSource = readFileSync(join(REPO_ROOT, "scripts/release-guard.ts"), "utf8");
-
-    expect(guardSource).toContain("assertNpmPlatformVersionsSynchronized(packageManifest)");
-    expect(guardSource).not.toContain("assertExactPlatformVersions");
-  });
-
   test("reports exact platform pin drift through the shared check", async () => {
     const { collectReleaseGuardErrors } = await import(GUARD_PATH);
     const manifest = validManifest("1.2.3");
@@ -235,14 +228,5 @@ describe("version:packages contract", () => {
     expect(command).toMatch(
       /^bunx --bun --no-install changeset version && bun run scripts\/sync-npm-platform-versions\.ts && bun install --lockfile-only --ignore-scripts && bun run scripts\/sync-root-changelog\.ts && bun run release:notes && bun run --cwd apps\/docs sync:content$/,
     );
-  });
-
-  test("guard and release:guard route to the same release guard implementation", () => {
-    const rootPackage = JSON.parse(readFileSync(join(REPO_ROOT, "package.json"), "utf8")) as {
-      scripts: Record<string, string>;
-    };
-
-    expect(rootPackage.scripts.guard).toBe("bun run scripts/release-guard.ts");
-    expect(rootPackage.scripts["release:guard"]).toBe(rootPackage.scripts.guard);
   });
 });

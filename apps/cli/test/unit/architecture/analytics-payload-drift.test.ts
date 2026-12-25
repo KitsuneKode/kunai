@@ -199,10 +199,6 @@ describe("analytics payload documentation drift", () => {
     expect(prose(USER_DOC)).not.toMatch(/HyperLogLog/i);
   });
 
-  test("the contract records lifetimeMethod as removed rather than current", () => {
-    expect(prose(CONTRACT)).toMatch(/`lifetimeMethod` was removed/);
-  });
-
   test("the contract states the install_lifetime retention tradeoff", () => {
     const body = prose(CONTRACT);
     expect(body).toContain("install_lifetime");

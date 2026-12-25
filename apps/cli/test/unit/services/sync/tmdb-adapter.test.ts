@@ -299,16 +299,6 @@ describe("TmdbAdapter.refreshIdentity", () => {
 describe("TmdbAdapter capabilities", () => {
   const adapter = new TmdbAdapter(tokenStore, "test-key");
 
-  /**
-   * TMDB v3 has no episode-progress endpoint. The old `pushWatched()`, now
-   * removed,
-   * pretended otherwise by POSTing `watchlist: false` — which does not record
-   * progress, it removes the title from the watchlist.
-   */
-  test("does not claim episode progress", () => {
-    expect(adapter.capabilities.episodeProgress).toBe(false);
-  });
-
   test("claims exactly watchlist and favourite membership", () => {
     expect(adapter.capabilities).toEqual({
       episodeProgress: false,
@@ -317,12 +307,6 @@ describe("TmdbAdapter capabilities", () => {
       pullLists: false,
       rating: false,
     });
-  });
-
-  /** Nothing on this branch reads remote lists or writes ratings. */
-  test("claims neither pull nor rating", () => {
-    expect(adapter.capabilities.pullLists).toBe(false);
-    expect(adapter.capabilities.rating).toBe(false);
   });
 });
 

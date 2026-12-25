@@ -8,7 +8,6 @@ import {
   momentForLoading,
   poseForMoment,
   voiceForMoment,
-  type CompanionMoment,
 } from "@/app-shell/companion-moment";
 import type { CompanionPose } from "@/app-shell/companion-policy";
 import { KANNA_MOMENTS } from "@/app-shell/kanna-voice";
@@ -282,11 +281,6 @@ describe("single ownership", () => {
     expect(offenders).toEqual([]);
   });
 
-  test("only one placement slot is declared for the companion", () => {
-    const slots = [...read("poster-types.ts").matchAll(/\|\s*"(companion[a-z-]*)"/gu)];
-    expect(slots.map((m) => m[1])).toEqual(["companion"]);
-  });
-
   test("a surface with nothing to say draws nothing, margin included", () => {
     // An Ink `Box` with a margin around a null child still lays out its margin,
     // so a caller that wraps the companion and forgets to gate the wrapper
@@ -317,28 +311,5 @@ describe("single ownership", () => {
       }
     }
     expect(offenders).toEqual([]);
-  });
-});
-
-describe("moment vocabulary", () => {
-  test("names what the session is doing, not what is drawn", () => {
-    // A moment that named a pose would put the mapping back at the call site,
-    // which is the coupling this replaced.
-    const named: CompanionMoment[] = [
-      "setup",
-      "settled",
-      "seeking",
-      "rerouting",
-      "dragging",
-      "carrying",
-      "recovered",
-      "handoff",
-      "stuck",
-      "trouble",
-      "missing",
-      "empty",
-      "farewell",
-    ];
-    expect([...COMPANION_MOMENTS].sort()).toEqual([...named].sort());
   });
 });

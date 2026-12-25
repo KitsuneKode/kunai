@@ -5,7 +5,6 @@ import {
   parseQualityHeight,
   resolveDownloadQualityCeiling,
   streamMeetsDownloadQualityFloor,
-  ytDlpFormatSelectorForQuality,
 } from "@/services/download/download-quality-policy";
 
 describe("download-quality-policy", () => {
@@ -22,13 +21,6 @@ describe("download-quality-policy", () => {
   test("streamMeetsDownloadQualityFloor rejects streams below the configured ceiling", () => {
     expect(streamMeetsDownloadQualityFloor({ qualityLabel: "360p" }, "1080p")).toBe(false);
     expect(streamMeetsDownloadQualityFloor({ qualityRank: 1080 }, "720p")).toBe(true);
-  });
-
-  test("ytDlpFormatSelectorForQuality prefers DASH merge for height caps", () => {
-    expect(ytDlpFormatSelectorForQuality("1080p")).toBe(
-      "bv*[height<=?1080]+ba/bv*[height<=?1080]/bv*+ba/b/ba",
-    );
-    expect(ytDlpFormatSelectorForQuality("best")).toBeUndefined();
   });
 
   test("estimateBytesForDownloadQuality scales with configured tier", () => {

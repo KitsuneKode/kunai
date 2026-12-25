@@ -32,8 +32,6 @@ describe("docs analytics metrics", () => {
     ).toBeNull();
     expect(parseDocsAnalyticsMetrics({ ...v2, sneaky: 1 })).toBeNull();
   });
-
-  test("the home line names both numbers", () => {});
 });
 
 /**

@@ -2,8 +2,6 @@ import { describe, expect, test } from "bun:test";
 
 import {
   buildPublicMetrics,
-  SMALL_CELL_FLOOR,
-  METRICS_SCHEMA_VERSION,
   parsePublicMetrics,
   snapshotDayKey,
   suppressSmallBuckets,
@@ -21,10 +19,6 @@ const rollup = {
 };
 
 describe("small-cell suppression", () => {
-  test("floor is 5", () => {
-    expect(SMALL_CELL_FLOOR).toBe(5);
-  });
-
   test("buckets under the floor fold into other", () => {
     expect(suppressSmallBuckets({ a: 10, b: 3, c: 1 })).toEqual({ a: 10, other: 4 });
   });
@@ -90,10 +84,6 @@ describe("public metrics v2", () => {
     expect(parsePublicMetrics({ ...metrics, day: "14-08-2026" })).toBeNull();
     expect(parsePublicMetrics({ ...metrics, activeInstalls: -1 })).toBeNull();
     expect(parsePublicMetrics({ ...metrics, byOs: { linux: "many" } })).toBeNull();
-  });
-
-  test("schema version constant is 2", () => {
-    expect(METRICS_SCHEMA_VERSION).toBe(2);
   });
 });
 

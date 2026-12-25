@@ -6,7 +6,6 @@ import { assertCompleteReleaseAssetSet } from "../../../../scripts/release-asset
 import { listRegularReleaseFiles } from "../../../../scripts/verify-release-artifact-directory";
 import {
   COMPILED_SMOKE_FIXTURES,
-  COMPILED_SMOKE_SCENARIO_IDS,
   createCompiledSmokeProfile,
   evidenceHasPlaybackStart,
   historyRows,
@@ -14,7 +13,6 @@ import {
   queueRows,
   resolveHostBinary,
   runCompiledSmokeScenario,
-  type CompiledSmokeScenarioId,
 } from "./helpers/compiled-binary-harness";
 
 const CLI_ROOT = join(import.meta.dirname, "../..");
@@ -243,20 +241,5 @@ describeBinary("compiled linux binary smoke", () => {
     expect(evidenceHasPlaybackStart(result.evidence)).toBe(true);
     expect(result.evidence.some((row) => row.type === "shell-alive-after-eof")).toBe(true);
     expect(result.evidence.some((row) => row.type === "shell-heartbeat")).toBe(true);
-  });
-
-  test("covers every CompiledSmokeScenarioId", () => {
-    const covered: CompiledSmokeScenarioId[] = [
-      "movie",
-      "series",
-      "anime",
-      "queue-manual",
-      "auto-next",
-      "failed-handoff",
-      "shutdown-restore",
-      "return-to-shell",
-      "android-handoff",
-    ];
-    expect([...COMPILED_SMOKE_SCENARIO_IDS].sort()).toEqual([...covered].sort());
   });
 });

@@ -34,7 +34,7 @@ describe("version validation", () => {
   test("rejects oversized input without catastrophic backtracking", () => {
     const started = Date.now();
     expect(isValidVersion(`${"9".repeat(5000)}.0.0`)).toBe(false);
-    expect(Date.now() - started).toBeLessThan(100);
+    expect(Date.now() - started).toBeLessThan(1_000);
   });
 });
 

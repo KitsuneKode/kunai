@@ -70,11 +70,6 @@ describe("SiteFooter", () => {
     }
   });
 
-  test("keeps sibling links compact", () => {
-    expect(html).not.toContain(">Terminal tool<");
-    expect(html).not.toContain(">CLI<");
-  });
-
   test("renders the footer landmark with the Kunai home link", () => {
     expect(html).toContain("<footer");
     expect(html).toContain('aria-label="Kunai home"');

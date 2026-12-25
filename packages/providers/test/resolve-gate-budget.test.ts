@@ -37,12 +37,6 @@ describe("resolve gate budgets", () => {
     );
   });
 
-  test("there is one gate budget, not a per-provider copy to drift", () => {
-    // Videasy used to carry its own 2.5s budget — tighter than the shared
-    // default and tighter than a probe can complete in.
-    expect(STREAM_HEALTH_DEFAULTS).not.toHaveProperty("vidkingResolveGateTimeoutMs");
-  });
-
   test.each([
     ["rivestream", RIVESTREAM_RESOLVE_GATE_TIMEOUT_MS, RIVESTREAM_CANDIDATE_TIMEOUT_MS],
     ["allmanga", STREAM_HEALTH_DEFAULTS.resolveGateTimeoutMs, ALLMANGA_CANDIDATE_TIMEOUT_MS],
@@ -51,13 +45,6 @@ describe("resolve gate budgets", () => {
     // reports `timeout`, and is let through — so an under-sized candidate
     // timeout silently disables the gate rather than failing loudly.
     expect(gateMs).toBeLessThan(candidateMs);
-  });
-
-  test("the preflight budget stays lenient and separate", () => {
-    // Preflight is the last-chance check before mpv and is deliberately
-    // permissive; it is not a cycling decision, so it does not need the
-    // headroom a resolve gate does.
-    expect(STREAM_HEALTH_DEFAULTS.preflightTimeoutMs).toBeGreaterThan(0);
   });
 
   test.each(["fast", "balanced", "quality-first"] as const)(

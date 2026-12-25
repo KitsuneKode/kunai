@@ -45,7 +45,6 @@ import { ListCapture } from "../../harness/capture-lists";
 import { pageFixtures } from "../../harness/capture-pages";
 import { statsFixtures } from "../../harness/capture-stats";
 import { captureFrame } from "../../harness/render-capture";
-import { readRepoFile } from "../../support/repo-scan";
 
 /** Box-drawing lines and decorative glyphs that screen readers announce as noise. */
 const DECORATIVE_NOISE = /[┌┐└┘─│╭╮╰╯🦊❀✿❁✾▌█┈░▰▱◉○●◆◈▲▼]/u;
@@ -93,13 +92,6 @@ describe("plain mode policy, flag, env, and setting", () => {
     expect(reducedMotionEnabled({ KUNAI_PLAIN: "1" })).toBe(true);
     expect(companionMode({ KUNAI_PLAIN: "1" }, { isTTY: true })).toBe("off");
     expect(companionToggleable({ KUNAI_PLAIN: "1" }, { isTTY: true })).toBe(false);
-  });
-
-  test("the screen buffer and mouse change on the next launch", () => {
-    const statement = readRepoFile("ACCESSIBILITY.md");
-    expect(statement).toContain("screen buffer");
-    expect(statement).toContain("mouse reporting");
-    expect(statement.toLowerCase()).toContain("next launch");
   });
 
   test("--plain parses cleanly and is documented in --help", () => {

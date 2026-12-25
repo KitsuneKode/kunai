@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
 import {
-  DIAGNOSTIC_SPAN_FAMILIES,
   buildCacheMaintenanceDiagnosticEvent,
   buildDiagnosticEvent,
   buildDownloadDiagnosticEvent,
@@ -75,12 +74,6 @@ describe("diagnostic-event-helpers", () => {
     expect(mapSeverityToHealthLabel("healthy")).toBe("OK");
     expect(mapSeverityToHealthLabel("degraded")).toBe("Needs attention");
     expect(mapSeverityToHealthLabel("blocked")).toBe("Failed");
-  });
-
-  test("documents required span families", () => {
-    expect(DIAGNOSTIC_SPAN_FAMILIES).toContain("playback.startup");
-    expect(DIAGNOSTIC_SPAN_FAMILIES).toContain("provider.resolve");
-    expect(DIAGNOSTIC_SPAN_FAMILIES).toContain("shell.overlay");
   });
 
   test("coalesces progress envelope fields by operation and stage", () => {

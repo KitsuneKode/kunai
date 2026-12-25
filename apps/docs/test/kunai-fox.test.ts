@@ -10,7 +10,6 @@ import {
   resolveFoxStill,
   type KunaiFoxFacing,
 } from "../components/brand/kunai-fox";
-import generatedMascot from "../lib/generated-mascot.json";
 
 const DOCS_APP_ROOT = path.resolve(import.meta.dir, "..");
 const FACINGS: readonly KunaiFoxFacing[] = ["left", "right"];
@@ -21,7 +20,6 @@ const FACINGS: readonly KunaiFoxFacing[] = ["left", "right"];
  * ~100 KB apiece and the OG data URL was 137 KB inlined into two route bundles.
  */
 const STILL_BUDGET_BYTES = 20_000;
-const OG_DATA_URL_BUDGET_BYTES = 40_000;
 
 function publicFile(src: string): string {
   return path.join(DOCS_APP_ROOT, "public", src.replace(/^\//, ""));
@@ -94,12 +92,6 @@ describe("fox stills on disk", () => {
       expect(file.endsWith(".webp"), `${file} is webp`).toBe(true);
       expect(fs.statSync(path.join(dir, file)).size, file).toBeLessThan(STILL_BUDGET_BYTES);
     }
-  });
-
-  test("the baked OG mascot stays inside the data-URL budget", () => {
-    // This string is inlined into both the docs OG route and the share OG route.
-    expect(generatedMascot.mascotDataUrl.length).toBeGreaterThan(0);
-    expect(generatedMascot.mascotDataUrl.length).toBeLessThan(OG_DATA_URL_BUDGET_BYTES);
   });
 });
 

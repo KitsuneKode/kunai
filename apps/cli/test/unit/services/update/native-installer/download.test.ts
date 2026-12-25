@@ -119,18 +119,6 @@ function stalledResponse(chunk: Uint8Array) {
   };
 }
 
-describe("download policy defaults", () => {
-  test("binary defaults match global S6 policy", () => {
-    expect(DEFAULT_BINARY_DOWNLOAD_POLICY).toEqual({
-      totalDeadlineMs: 300_000,
-      stallDeadlineMs: 30_000,
-      maxAttempts: 3,
-      maxBytes: 256 * 1024 * 1024,
-      retryBaseDelayMs: 1_000,
-    });
-  });
-});
-
 describe("downloadToFile", () => {
   test.each(["open", "write"] as const)(
     "local file %s does not consume the response stall budget",

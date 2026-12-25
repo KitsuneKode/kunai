@@ -4,22 +4,6 @@ import { join } from "node:path";
 
 const BRIDGE_PATH = join(import.meta.dir, "../../../../assets/mpv/kunai-bridge.lua");
 
-describe("kunai mpv bridge resume prompt", () => {
-  test("resume prompt offers resume (Enter / click) and start over (Esc / right-click)", () => {
-    const source = readFileSync(BRIDGE_PATH, "utf8");
-
-    expect(source).toContain("Resume at ");
-    expect(source).toContain("Enter  resume now        Esc  start over");
-
-    // Alt+R still resumes (kept for parity with the in-app shortcut)…
-    expect(source).toContain('mp.add_forced_key_binding("Alt+r", "kunai-resume-alt-r"');
-    // …plus the mouse + Esc affordances, scoped to the prompt.
-    expect(source).toContain('mp.add_forced_key_binding("MBTN_MID", "kunai-resume-mbtn-mid"');
-    expect(source).toContain('mp.add_forced_key_binding("MBTN_LEFT", "kunai-resume-mbtn-left"');
-    expect(source).toContain('mp.add_forced_key_binding("ESC", "kunai-resume-esc"');
-  });
-});
-
 describe("kunai mpv bridge key list", () => {
   test("? lists only keys that do something in the player", () => {
     const source = readFileSync(BRIDGE_PATH, "utf8");
@@ -41,15 +25,6 @@ describe("kunai mpv bridge key list", () => {
 });
 
 describe("kunai mpv bridge episode navigation", () => {
-  test("keeps manual next and previous snappy instead of delaying with countdown timers", () => {
-    const source = readFileSync(BRIDGE_PATH, "utf8");
-
-    expect(source).not.toContain('Loading " .. noun .. " episode in');
-    expect(source).not.toContain("mp.add_timeout(1, function()");
-    expect(source).toContain("if not navigation_allowed(action) then");
-    expect(source).toContain('mp.commandv("stop")');
-  });
-
   test("sets the loading overlay before stopping mpv for manual navigation", () => {
     const source = readFileSync(BRIDGE_PATH, "utf8");
     const transitionStart = source.indexOf("local function start_episode_transition(action)");

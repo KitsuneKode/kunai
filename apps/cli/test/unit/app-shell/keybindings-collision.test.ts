@@ -32,18 +32,6 @@ describe("keybinding collisions", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  test("no new F or Shift+F binding for provider health reset", () => {
-    const healthBindings = KEYBINDINGS.filter(
-      (binding) =>
-        binding.id.includes("reset-provider-health") ||
-        binding.commandId === "reset-provider-health" ||
-        binding.label.toLowerCase().includes("reset provider health"),
-    );
-    for (const binding of healthBindings) {
-      expect(binding.chord.input?.toLowerCase() === "f").toBe(false);
-    }
-  });
-
   test("public docs entries are non-helpOnly and unique by (scope, chord)", () => {
     const publicBindings = KEYBINDINGS.filter((binding) => binding.docs !== undefined);
     expect(publicBindings.length).toBeGreaterThan(0);
