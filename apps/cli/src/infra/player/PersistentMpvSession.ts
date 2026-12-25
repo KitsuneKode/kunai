@@ -387,15 +387,8 @@ export class PersistentMpvSession {
     const cfg = opts.kitsuneConfig;
     session.mpvInProcessStreamReconnectEnabled = cfg.mpvInProcessStreamReconnect !== false;
     const maxAttempts = cfg.mpvInProcessStreamReconnectMaxAttempts;
-    // The fallback is the shipped default, not a number of its own. It read 3
-    // while the default has been 1 and `ConfigServiceImpl` has capped persisted
-    // values at 1 — so a config that reached here without the key got a budget
-    // the CLI does not offer anywhere in its UI.
-    //
-    // `RECONNECT_ATTEMPT_CEILING` stays above that cap on purpose: it bounds a
-    // raw config object handed straight to this factory (compiled smoke, the
-    // session harness), which never passes through the persisted clamp. It is a
-    // structural guard against a nonsense value, not the user-facing policy.
+    // Fallback to the shipped default (`MPV_IN_PROCESS_RECONNECT_MAX_ATTEMPTS`).
+    // `RECONNECT_ATTEMPT_CEILING` bounds raw factory configs in harnesses.
     session.mpvInProcessStreamReconnectMaxAttempts =
       typeof maxAttempts === "number" && Number.isFinite(maxAttempts)
         ? Math.max(0, Math.min(RECONNECT_ATTEMPT_CEILING, Math.trunc(maxAttempts)))
@@ -434,6 +427,8 @@ export class PersistentMpvSession {
       throw new Error("Persistent MPV session is already playing");
     }
 
+    const previousAudioOnly = this.playbackStream.audioOnly === true;
+    const clearExternalAudio = Boolean(this.playbackStream.audioUrl) && !stream.audioUrl;
     this.playbackStream = stream;
     const cycle = this.beginCycle(options, { acceptPlaybackProperties: false });
     this.resetCycleState();
@@ -515,7 +510,8 @@ export class PersistentMpvSession {
             {
               ...streamLoadOptions(stream),
               // A video after sound only has to bring the picture back.
-              audioOnly: stream.audioOnly || (this.playbackStream.audioOnly ? false : undefined),
+              audioOnly: stream.audioOnly || (previousAudioOnly ? false : undefined),
+              clearExternalAudio,
               urlKind: options.urlKind,
               audioPreference: options.audioPreference,
               subtitlePreference: options.subtitlePreference,
@@ -691,14 +687,12 @@ export class PersistentMpvSession {
         headers: this.initialStream.headers ?? {},
         requiresYtdl: this.initialStream.requiresYtdl,
         ytdlRawOptions: this.initialStream.ytdlRawOptions,
+        audioUrl: this.initialStream.audioUrl,
       },
       this.ipcEndpoint,
     );
-    // Registered before any handler can fire: a persistent session scopes
-    // `--include` inside the initial file's `--{ ... --}` group and mpv reads
-    // it lazily at file-entry processing, so deletion must wait for
-    // file-loaded/end-file or process exit — `releaseInitialConf` covers all
-    // three, and create()'s catch covers errors before spawn.
+    // Registered before any handler: mpv reads the scoped `--include` lazily, so
+    // deletion waits for file-loaded/end-file/exit (create()'s catch covers pre-spawn).
     this.initialConfCleanup = sensitiveConf?.cleanup ?? null;
     const canProbeMpv = this.runtime.spawn === defaultPersistentMpvSessionRuntime.spawn;
     const mpvProbeInvocation = canProbeMpv

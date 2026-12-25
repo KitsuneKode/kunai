@@ -284,9 +284,7 @@ test("4K verification pins an explicit format and refuses foreign URLs or option
   const request = { url: "https://www.youtube.com/watch?v=fixture", youtube4kFormat: "313+ba" };
   const { args } = buildMpvPlaybackRequest(request);
   expect(args).toContain("--ytdl-format=313+ba");
-  expect(args).toContain(
-    "--ytdl-raw-options=ignore-config=,extractor-args=youtube:player_client=visionos",
-  );
+  expect(args).toContain("--ytdl-raw-options=ignore-config=");
   expect(() => buildMpvPlaybackRequest({ ...request, url: "https://example.org/" })).toThrow();
   expect(() =>
     buildMpvPlaybackRequest({ ...request, youtube4kFormat: "313+ba,config=bad" }),

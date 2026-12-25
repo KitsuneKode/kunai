@@ -22,6 +22,12 @@ import { extractYtDlpVideoInfo, type YtDlpExtractOptions } from "./yt-dlp-metada
 const MAX_MEMORY_CACHE_ENTRIES = 64;
 export const YOUTUBE_METADATA_TTL_MS = 15 * 60 * 1000;
 
+export type YoutubeMetadataJoiner = (
+  videoId: string,
+  work: (signal: AbortSignal) => Promise<YoutubeVideoMetadata | null>,
+  signal?: AbortSignal,
+) => Promise<YoutubeVideoMetadata | null>;
+
 export type CreateYoutubeMetadataServiceOptions = {
   readonly now?: () => number;
   readonly cache?: YoutubeMetadataCachePort;
@@ -29,19 +35,9 @@ export type CreateYoutubeMetadataServiceOptions = {
   readonly extract?: typeof extractYtDlpVideoInfo;
   readonly rateLimitBackoff?: YoutubeRateLimitBackoff;
   readonly rateLimitBackoffOptions?: YoutubeRateLimitBackoffOptions;
+  /** Optional keyed joiner so concurrent callers for one videoId share one yt-dlp lookup. */
+  readonly join?: YoutubeMetadataJoiner;
 };
-
-type InFlightEntry = {
-  readonly controller: AbortController;
-  readonly promise: Promise<YoutubeVideoMetadata | null>;
-  waiters: number;
-};
-
-function abortError(signal: AbortSignal): Error {
-  return signal.reason instanceof Error
-    ? signal.reason
-    : new DOMException("The operation was aborted.", "AbortError");
-}
 
 function effectiveCacheExpiryMs(metadata: YoutubeVideoMetadata, nowMs: number): number {
   const defaultExpiry = nowMs + YOUTUBE_METADATA_TTL_MS;
@@ -67,7 +63,6 @@ export function createYoutubeMetadataService(
   const memoryCache = options.cache
     ? null
     : new Map<string, { value: YoutubeVideoMetadata; expires: number }>();
-  const inFlight = new Map<string, InFlightEntry>();
 
   function get(videoId: string): YoutubeVideoMetadata | null {
     const nowMs = now();
@@ -94,102 +89,43 @@ export function createYoutubeMetadataService(
     memoryCache?.delete(videoId);
   }
 
-  function joinInFlight(
+  async function fetchFresh(
     videoId: string,
     watchUrl: string,
     signal?: AbortSignal,
   ): Promise<YoutubeVideoMetadata | null> {
-    if (signal?.aborted) return Promise.reject(abortError(signal));
-
-    let entry = inFlight.get(videoId);
-    if (!entry || entry.controller.signal.aborted) {
-      const controller = new AbortController();
-      const promise = (async (): Promise<YoutubeVideoMetadata | null> => {
-        try {
-          await backoff.waitIfNeeded(controller.signal);
-          const raw = await extract(watchUrl, {
-            ...options.extractOptions,
-            signal: controller.signal,
-          });
-          backoff.recordSuccess();
-          const normalized = normalizeYtDlpVideoInfo(raw, videoId);
-          const nowMs = now();
-          const cacheable = !normalized.isLive && normalized.liveStatus !== "is_upcoming";
-          if (cacheable) {
-            if (options.cache) {
-              options.cache.set(videoId, normalized);
-            } else if (memoryCache) {
-              const expires = effectiveCacheExpiryMs(normalized, nowMs);
-              if (expires > nowMs) {
-                setBoundedMapEntry(
-                  memoryCache,
-                  videoId,
-                  { value: normalized, expires },
-                  MAX_MEMORY_CACHE_ENTRIES,
-                );
-              }
-            }
-          }
-          return normalized;
-        } catch (error) {
-          if (!controller.signal.aborted) {
-            if (classifyYoutubeMetadataFailure(error).code === "rate-limited") {
-              backoff.recordRateLimit();
-            }
-          }
-          throw error;
-        } finally {
-          if (inFlight.get(videoId) === entry) {
-            inFlight.delete(videoId);
+    try {
+      await backoff.waitIfNeeded(signal);
+      const raw = await extract(watchUrl, {
+        ...options.extractOptions,
+        signal,
+      });
+      backoff.recordSuccess();
+      const normalized = normalizeYtDlpVideoInfo(raw, videoId);
+      const nowMs = now();
+      const cacheable = !normalized.isLive && normalized.liveStatus !== "is_upcoming";
+      if (cacheable) {
+        if (options.cache) {
+          options.cache.set(videoId, normalized);
+        } else if (memoryCache) {
+          const expires = effectiveCacheExpiryMs(normalized, nowMs);
+          if (expires > nowMs) {
+            setBoundedMapEntry(
+              memoryCache,
+              videoId,
+              { value: normalized, expires },
+              MAX_MEMORY_CACHE_ENTRIES,
+            );
           }
         }
-      })();
-      entry = { controller, promise, waiters: 0 };
-      inFlight.set(videoId, entry);
+      }
+      return normalized;
+    } catch (error) {
+      if (!signal?.aborted && classifyYoutubeMetadataFailure(error).code === "rate-limited") {
+        backoff.recordRateLimit();
+      }
+      throw error;
     }
-
-    const active = entry;
-    active.waiters += 1;
-    return new Promise<YoutubeVideoMetadata | null>((resolve, reject) => {
-      let settled = false;
-      const cleanup = () => {
-        signal?.removeEventListener("abort", onAbort);
-      };
-      const onAbort = () => {
-        if (settled) return;
-        settled = true;
-        cleanup();
-        active.waiters = Math.max(0, active.waiters - 1);
-        if (active.waiters === 0) {
-          if (inFlight.get(videoId) === active) inFlight.delete(videoId);
-          active.controller.abort(signal?.reason);
-        }
-        reject(
-          signal
-            ? abortError(signal)
-            : new DOMException("The operation was aborted.", "AbortError"),
-        );
-      };
-      signal?.addEventListener("abort", onAbort, { once: true });
-      void active.promise.then(
-        (value) => {
-          if (settled) return undefined;
-          settled = true;
-          cleanup();
-          active.waiters = Math.max(0, active.waiters - 1);
-          resolve(value);
-          return undefined;
-        },
-        (error) => {
-          if (settled) return undefined;
-          settled = true;
-          cleanup();
-          active.waiters = Math.max(0, active.waiters - 1);
-          reject(error);
-          return undefined;
-        },
-      );
-    });
   }
 
   return {
@@ -204,7 +140,14 @@ export function createYoutubeMetadataService(
       const cached = get(videoId);
       if (cached) return cached;
       if (fetchOptions.skipIfRateLimited && backoff.remainingMs() > 0) return null;
-      return joinInFlight(videoId, watchUrl, fetchOptions.signal);
+      if (options.join) {
+        return options.join(
+          videoId,
+          (upstream) => fetchFresh(videoId, watchUrl, upstream),
+          fetchOptions.signal,
+        );
+      }
+      return fetchFresh(videoId, watchUrl, fetchOptions.signal);
     },
   };
 }

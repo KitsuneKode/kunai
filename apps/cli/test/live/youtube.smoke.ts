@@ -273,14 +273,11 @@ if (topQualityStream?.url && topYtdlFormat && hasMpv()) {
   }
 }
 
-// Measured against real YouTube on 2026-08-27 with yt-dlp 2026.08.19 and no PO
-// token: `visionos` returned 48 formats topping out at 2160p, while `web`,
-// `mweb`, `tv_simply` and `android` each returned 5 formats capped at 360p, and
-// `ios` failed extraction outright. The first lane is the one that has to work,
-// because the later lanes are a playback fallback, not a quality one.
-if (defaultPlayerClients[0] !== "visionos") {
+// By default Kunai leaves player_client unset so yt-dlp picks its own current
+// clients instead of pinning a client list that drifts out of date.
+if (defaultPlayerClients.length !== 0) {
   qualityFailures.push({
-    reason: "expected_visionos_first_player_client",
+    reason: "expected_ytdlp_default_player_clients",
     defaultPlayerClients,
   });
 }

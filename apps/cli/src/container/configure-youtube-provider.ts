@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 
+import { createKeyedJoiner } from "@/infra/concurrency/keyed-joiner";
 import type { KitsuneConfig } from "@/services/persistence/ConfigService";
 import {
   configureYoutubeProvider,
@@ -120,8 +121,10 @@ export function applyYoutubeProviderConfig(
     },
   };
 
+  const joiner = createKeyedJoiner<YoutubeVideoMetadata | null>();
   const metadataService = createYoutubeMetadataService({
     cache: cachePort,
+    join: (videoId, work, signal) => joiner.join(videoId, work, { signal }),
     extractOptions: {
       cookiesFromBrowser: config.youtubeMetadata.cookiesFromBrowser,
       cookiesFile: config.youtubeMetadata.cookiesFile,

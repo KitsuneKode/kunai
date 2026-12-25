@@ -31,7 +31,9 @@ describe("buildMpvArgs youtube playback", () => {
 
     expect(args.some((arg) => arg.startsWith("--ytdl-format="))).toBe(true);
     expect(args.includes("--ytdl=no")).toBe(false);
-    expect(args).toContain("--ytdl-raw-options=sub-langs=%4%(?!),ignore-config=");
+    expect(args).toContain(
+      "--ytdl-raw-options=retry-sleep=%13%http:exp=1:20,sub-langs=%4%(?!),ignore-config=",
+    );
   });
 
   test("maps youtube subtitle preference to mpv slang aliases", () => {
@@ -65,9 +67,11 @@ describe("buildMpvArgs youtube playback", () => {
     );
 
     expect(args).toContain(
-      "--ytdl-raw-options=sponsorblock-remove=%13%sponsor,intro,no-live-from-start=,sub-langs=%4%(?!),ignore-config=",
+      "--ytdl-raw-options=sponsorblock-remove=%13%sponsor,intro,no-live-from-start=,retry-sleep=%13%http:exp=1:20,sub-langs=%4%(?!),ignore-config=",
     );
-    expect(args).toContain("--script-opts=ytdlautoformat-domains=");
+    expect(args).toContain(
+      "--script-opts=ytdlautoformat-domains=,ytdl_hook-exclude=%19%%.googlevideo%.com/",
+    );
   });
 
   test("configures low-latency demuxer and disables start seeking for live streams", () => {
@@ -92,19 +96,14 @@ describe("buildMpvArgs youtube playback", () => {
 });
 
 describe("shipped YouTube extractor-args default", () => {
-  test("the default is set and names only clients that serve playable media URLs", () => {
-    expect(DEFAULT_CONFIG.youtubeMetadata.extractorArgs).toBe(DEFAULT_YOUTUBE_EXTRACTOR_ARGS);
-    expect(DEFAULT_YOUTUBE_EXTRACTOR_ARGS).toMatch(/^youtube:player_client=/);
-
-    const clients = DEFAULT_YOUTUBE_EXTRACTOR_ARGS.split("=")[1]?.split(",") ?? [];
-    // More than one, so a single client rotating out does not break playback.
-    expect(clients.length).toBeGreaterThan(1);
-    for (const client of clients) {
-      expect(["web", "android", "ios", "visionos"]).toContain(client);
-    }
+  test("the default leaves player_client unset so yt-dlp picks its own current clients", () => {
+    expect(DEFAULT_YOUTUBE_EXTRACTOR_ARGS).toBe("");
+    expect(DEFAULT_CONFIG.youtubeMetadata.extractorArgs).toBeUndefined();
+    expect(parseYoutubePlayerClients(DEFAULT_YOUTUBE_EXTRACTOR_ARGS)).toEqual([]);
   });
 
-  test("the default survives the trip into mpv's ytdl-raw-options", () => {
+  test("a user-configured extractor-args value survives the trip into mpv's ytdl-raw-options", () => {
+    const customArgs = "youtube:player_client=tv,web";
     const args = buildMpvArgs(
       {
         url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
@@ -113,7 +112,7 @@ describe("shipped YouTube extractor-args default", () => {
         displayTitle: "Never Gonna Give You Up",
         requiresYtdl: true,
         ytdlRawOptions: joinMpvYtdlRawOptions(
-          buildYoutubeMpvYtdlRawOptions({ extractorArgs: DEFAULT_YOUTUBE_EXTRACTOR_ARGS }),
+          buildYoutubeMpvYtdlRawOptions({ extractorArgs: customArgs }),
         ),
       },
       null,
@@ -121,9 +120,7 @@ describe("shipped YouTube extractor-args default", () => {
 
     const rawOptions = args.find((arg) => arg.startsWith("--ytdl-raw-options="));
     expect(rawOptions).toBeDefined();
-    expect(rawOptions).toContain(
-      `extractor-args=%${DEFAULT_YOUTUBE_EXTRACTOR_ARGS.length}%${DEFAULT_YOUTUBE_EXTRACTOR_ARGS}`,
-    );
+    expect(rawOptions).toContain(`extractor-args=%${customArgs.length}%${customArgs}`);
   });
 });
 
@@ -145,7 +142,9 @@ describe("live streams on the persistent session", () => {
     expect(options["demuxer-readahead-secs"]).toBe("10");
     expect(options["demuxer-max-bytes"]).toBe("32MiB");
     expect(options["cache-pause-wait"]).toBe("1");
-    expect(options["ytdl-raw-options"]).toBe("sub-langs=%4%(?!),ignore-config=");
+    expect(options["ytdl-raw-options"]).toBe(
+      "retry-sleep=%13%http:exp=1:20,sub-langs=%4%(?!),ignore-config=",
+    );
     expect(options["demuxer-lavf-o"]).toContain("reconnect_max_retries=5");
   });
 
@@ -241,20 +240,14 @@ describe("live streams on the persistent session", () => {
 });
 
 describe("default player clients", () => {
-  test("the first failover lane is the client that needs no PO token", () => {
-    // Kunai gives each client its own source lane and walks them in order. yt-dlp
-    // *skips* formats whose GVS PO-token policy is unmet, so a token-gated client in
-    // front spends a whole lane on formats that were never going to be offered.
-    // visionos is the only client in INNERTUBE_CLIENTS with no GVS policy, which is
-    // why yt-dlp's own _DEFAULT_CLIENTS leads with it too.
-    const clients = parseYoutubePlayerClients(DEFAULT_YOUTUBE_EXTRACTOR_ARGS);
-    expect(clients[0]).toBe("visionos");
-    expect(clients.length).toBeGreaterThan(1);
-  });
+  test("leaves player_client unset by default and splits user-configured clients per lane", () => {
+    expect(parseYoutubePlayerClients(DEFAULT_YOUTUBE_EXTRACTOR_ARGS)).toEqual([]);
 
-  test("every default client survives the per-lane rewrite as a single-client value", () => {
-    for (const client of parseYoutubePlayerClients(DEFAULT_YOUTUBE_EXTRACTOR_ARGS)) {
-      const lane = withYoutubePlayerClient(DEFAULT_YOUTUBE_EXTRACTOR_ARGS, client);
+    const custom = "youtube:player_client=tv,web";
+    const clients = parseYoutubePlayerClients(custom);
+    expect(clients).toEqual(["tv", "web"]);
+    for (const client of clients) {
+      const lane = withYoutubePlayerClient(custom, client);
       expect(parseYoutubePlayerClients(lane)).toEqual([client]);
       // One `youtube:` prefix only — a second one turns the key into `youtube:<key>`.
       expect(lane.split("youtube:").length - 1).toBe(1);

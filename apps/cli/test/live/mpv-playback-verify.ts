@@ -148,8 +148,12 @@ export function buildMpvPlaybackRequest(input: PlaybackInput, png?: PngOutput) {
       args.push(`--ytdl-format=${input.youtube4kFormat}`);
     }
     const [client] = parseYoutubePlayerClients(DEFAULT_YOUTUBE_EXTRACTOR_ARGS);
-    if (!client || !/^[a-z0-9_-]+$/.test(client)) throw new Error("Missing YouTube fixture client");
-    args.push(`--ytdl-raw-options=ignore-config=,extractor-args=youtube:player_client=${client}`);
+    if (client && !/^[a-z0-9_-]+$/.test(client)) throw new Error("Invalid YouTube fixture client");
+    args.push(
+      client
+        ? `--ytdl-raw-options=ignore-config=,extractor-args=youtube:player_client=${client}`
+        : "--ytdl-raw-options=ignore-config=",
+    );
   }
   if (shouldDisableMpvTlsVerify(input.url, input.headers)) args.push("--tls-verify=no");
   // A one-line playlist on stdin also keeps signed stream URLs out of argv.

@@ -32,6 +32,10 @@ import type {
 } from "../PlayerService";
 import { promptlessResumeStartAt } from "../promptless-resume-start";
 import { resolvePlayerSubtitle, SubtitleFiles } from "../subtitle-files";
+import {
+  runWithDirectYoutubeFallback,
+  toDirectYoutubePlaybackStream,
+} from "../youtube-direct-playback";
 import { createVlcSkipTracker, vlcSeekTarget } from "./vlc-auto-skip";
 import {
   buildVlcArgs,
@@ -208,7 +212,25 @@ export class VlcPlayerService implements PlayerService {
     if (this.fileInFlight) {
       throw new VlcLaunchError("no-control", "VLC is already playing a file for Kunai.");
     }
-    if (stream.requiresYtdl) return await this.playYoutube(stream, options);
+    if (stream.requiresYtdl) {
+      const direct = toDirectYoutubePlaybackStream(stream, this.runtime.now());
+      if (!direct) return await this.playYoutube(stream, options);
+      return await runWithDirectYoutubeFallback({
+        publish: (event) =>
+          options.onPlaybackEvent?.({
+            generation: { process: this.process || 1, cycle: this.session?.cycle ?? 1 },
+            event,
+          }),
+        aborted: () => options.abortSignal?.aborted === true,
+        runDirect: (gated) =>
+          this.playFile(
+            direct,
+            { ...options, onPlaybackEvent: (env) => gated(env.event) },
+            direct.audioUrl,
+          ),
+        runFallback: () => this.playYoutube(stream, options),
+      });
+    }
     return await this.playFile(stream, options);
   }
 

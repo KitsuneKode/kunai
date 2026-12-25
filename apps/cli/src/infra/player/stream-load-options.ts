@@ -7,4 +7,5 @@ export const streamLoadOptions = (stream: StreamInfo) => ({
   ytdlRawOptions: stream.ytdlRawOptions,
   isLive: stream.isLive,
   audioOnly: stream.audioOnly,
+  audioUrl: stream.audioUrl,
 });

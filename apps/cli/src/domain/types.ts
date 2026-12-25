@@ -136,6 +136,13 @@ export type PlaybackSubtitleObservation = {
   readonly title?: string;
 };
 
+export interface DirectMediaAddress {
+  readonly url: string;
+  readonly audioUrl?: string;
+  readonly headers: Record<string, string>;
+  readonly expiresAt?: number;
+}
+
 export interface StreamInfo {
   /** File-local player observation; never provider extraction evidence. */
   readonly playbackSubtitle?: PlaybackSubtitleObservation;
@@ -160,6 +167,10 @@ export interface StreamInfo {
   readonly isLive?: boolean;
   readonly liveStatus?: string;
   readonly audioOnly?: boolean;
+  /** External audio track URL paired with a video-only direct stream (e.g. YouTube adaptive). */
+  readonly audioUrl?: string;
+  /** Resolved direct media addresses from the first yt-dlp lookup, with watch URL kept as fallback. */
+  readonly directMedia?: DirectMediaAddress;
   readonly providerResolveResult?: SharedProviderResolveResult;
   readonly cacheProvenance?:
     | "fresh"

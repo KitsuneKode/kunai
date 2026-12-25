@@ -49,8 +49,18 @@ describe("youtube HTTP 429 exponential backoff", () => {
       releaseFirst = resolve;
     });
 
+    const inFlight = new Map<string, Promise<unknown>>();
     const service = createYoutubeMetadataService({
       now: () => now,
+      join: (videoId, work, signal) => {
+        const existing = inFlight.get(videoId);
+        if (existing) return existing as ReturnType<typeof work>;
+        const controller = new AbortController();
+        signal?.addEventListener("abort", () => controller.abort(signal.reason), { once: true });
+        const task = work(controller.signal).finally(() => inFlight.delete(videoId));
+        inFlight.set(videoId, task);
+        return task;
+      },
       rateLimitBackoffOptions: {
         baseDelayMs: 2_000,
         maxDelayMs: 16_000,
