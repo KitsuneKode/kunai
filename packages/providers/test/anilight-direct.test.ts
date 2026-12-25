@@ -80,6 +80,19 @@ describe("AniLight direct resolver", () => {
     });
   });
 
+  test("an episode's name is text, not markup", async () => {
+    const context = contextReturning((url) => {
+      if (url.includes("/anime/check-exists")) return Response.json(fixture.checkExists);
+      const watch = structuredClone(fixture.watch);
+      Object.assign(watch.episodes[0] ?? {}, {
+        title: "Kakashi&#39;s <i>Final</i> Decision, 1 < 2 > 0",
+      });
+      return Response.json(watch);
+    });
+    const rows = await anilightProviderModule.listEpisodes?.({ title: INPUT.title }, context);
+    expect(rows?.[0]?.name).toBe("Kakashi's Final Decision, 1 < 2 > 0");
+  });
+
   test("resolves a recorded sub payload through the declared media proxy with soft subtitles", async () => {
     const result = await anilightProviderModule.resolve(INPUT, anilightContext());
 

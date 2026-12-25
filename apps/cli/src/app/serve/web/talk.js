@@ -2,7 +2,7 @@
  * How the phone page asks Kunai for things, what it has heard so far, and the
  * steps it keeps for a report.
  *
- * @import { PhoneApp, PhoneCard, PhoneHome } from "../phone-types"
+ * @import { PhoneApp, PhoneCard, PhoneHome, PhoneInside } from "../phone-types"
  */
 
 import { Refused } from "./parts.js";
@@ -12,6 +12,13 @@ export const inside = "KunaiInside" in globalThis;
 /** The Android app around this page. A browser has none. */
 export const app = /** @type {{ KunaiApp?: PhoneApp }} */ (/** @type {unknown} */ (window))
   .KunaiApp;
+
+/** A trailer is on another site, so it opens there. @param {string} address */
+export function openOutside(address) {
+  const { KunaiInside } = /** @type {{ KunaiInside?: PhoneInside }} */ (globalThis);
+  if (KunaiInside) KunaiInside.openOutside(address);
+  else open(address, "_blank", "noopener");
+}
 
 const HOME = "kunai-home";
 

@@ -31,6 +31,7 @@ export type SearchResult = {
   /** Deterministic anime detection (anime-classifier) for routing + badge. */
   isAnime?: boolean;
   externalIds?: { readonly tmdbId?: string };
+  release?: { readonly airDate?: string };
 };
 
 // The catalog mirrors speak the TMDB /3 API. No API key is needed for the
@@ -105,6 +106,9 @@ function tmdbRecordToSearchResult(
     popularity: typeof r.popularity === "number" ? r.popularity : null,
     isAnime: classifyRecordAnime(r),
     externalIds: { tmdbId: String(r.id) },
+    release: {
+      airDate: readString(r.release_date) || readString(r.first_air_date) || undefined,
+    },
   };
 }
 
