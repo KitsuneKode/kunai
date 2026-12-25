@@ -548,17 +548,17 @@ async function loadTmdbDiscoveryList(signal?: AbortSignal): Promise<SearchResult
     .slice(0, 12)
     .map((record): SearchResult => {
       const type = record.media_type === "tv" ? "series" : "movie";
+      const out = readString(record.release_date);
       return {
         id: String(record.id),
         type,
         title: readString(record.title) || readString(record.name) || "Unknown",
-        year:
-          (readString(record.release_date) || readString(record.first_air_date)).split("-")[0] ||
-          "?",
+        year: (out || readString(record.first_air_date)).split("-")[0] || "?",
         overview: clipProse(readString(record.overview)),
         posterPath: readString(record.poster_path) || null,
         posterSource: readString(record.poster_path) ? "TMDB" : undefined,
         artwork: catalogBackdropArtwork(readString(record.backdrop_path)),
+        release: { airDate: out || undefined },
         metadataSource: "TMDB trending",
         rating: typeof record.vote_average === "number" ? record.vote_average : null,
         popularity: typeof record.popularity === "number" ? record.popularity : null,

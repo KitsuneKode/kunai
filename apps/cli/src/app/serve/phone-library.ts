@@ -34,6 +34,9 @@ import type {
 /** A page asks for one title at a time, so this only has to outlast a long evening of browsing. */
 const MAX_TITLES = 2_000;
 const ROW_LIMIT = 20;
+const STALE_MS = 24 * 60 * 60_000;
+/** A film is in cinemas for about this long before it can be watched at home. */
+const CINEMA_MS = 45 * 24 * 60 * 60_000;
 
 export type KnownTitle = { readonly title: TitleInfo; readonly lane: PhoneLane };
 
@@ -59,6 +62,17 @@ export const modeOf = (lane: PhoneLane) => (lane === "anime" ? "anime" : "series
 function poster(candidate: string | null | undefined, size = "w342"): string | undefined {
   const tmdb = candidate?.replace(/^(https:\/\/image\.tmdb\.org\/t\/p\/)w\d+/, `$1${size}`);
   return resolveCatalogPosterUrl(tmdb, { tmdbSize: size }) ?? undefined;
+}
+
+const day = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
+
+/** Said about a film that has just come out or is still to come. */
+function newFilmNote(film: TitleInfo, now: number, date = film.release?.airDate) {
+  const out = film.type === "movie" && date ? Date.parse(date) : Number.NaN;
+  if (Number.isNaN(out) || out < now - CINEMA_MS) return undefined;
+  return out > now
+    ? `Comes out on ${day.format(out)}, so sources do not have it yet.`
+    : `Came out on ${day.format(out)}. Sources often do not have a film this new.`;
 }
 
 /** The catalog wants a bare number; older history rows keep it behind "tmdb:". */
@@ -110,6 +124,7 @@ export class PhoneLibrary {
       | "catalogIdentityService"
     >,
     private readonly catalog: PhoneCatalog = liveCatalog,
+    private readonly now: () => number = Date.now,
   ) {}
 
   known(key: string): KnownTitle | undefined {
@@ -135,18 +150,35 @@ export class PhoneLibrary {
     const rows = [
       { label: "Continue watching", cards: this.continueCards() },
       { label: "Up Next", cards: this.queueCards() },
-      ...popular,
+      ...popular.filter((row) => row !== null),
     ];
-    return { rows: rows.filter((row) => row.cards.length > 0) };
+    return {
+      rows: rows.filter((row) => row.cards.length > 0),
+      failed: popular.includes(null) || undefined,
+    };
   }
 
   private async popularRow(lane: PhoneLane, signal: AbortSignal) {
     const found = await this.catalog.trending(modeOf(lane), signal).catch(() => null);
-    if (!found) return { label: "", cards: [] };
+    if (!found) return null;
     const what = lane === "anime" ? "anime" : "films and series";
     return {
-      label: describeTrending(found, undefined, what),
-      cards: found.results.slice(0, ROW_LIMIT).map((result) => this.card(result, lane)),
+      // A copy from earlier today is as good as a new one.
+      label: describeTrending(
+        {
+          staleSince:
+            found.staleSince && found.staleSince < this.now() - STALE_MS
+              ? found.staleSince
+              : undefined,
+        },
+        this.now(),
+        what,
+      ),
+      // What can be watched tonight goes first.
+      cards: found.results
+        .slice(0, ROW_LIMIT)
+        .map((result) => this.card(result, lane))
+        .toSorted((one, two) => Number(one.tooNew ?? false) - Number(two.tooNew ?? false)),
     };
   }
 
@@ -191,6 +223,7 @@ export class PhoneLibrary {
         score ? `${score.toFixed(1)} out of 10` : undefined,
       ].filter((fact): fact is string => Boolean(fact)),
       genres: detail?.genres ?? [],
+      note: newFilmNote(title, this.now(), detail?.releaseDate),
       seasons,
       next: {
         ...next,
@@ -404,6 +437,7 @@ export class PhoneLibrary {
       kind: kind === "anime" ? "anime" : title.type === "movie" ? "film" : "series",
       year: title.year || undefined,
       poster: poster(title.posterUrl),
+      tooNew: newFilmNote(title, this.now()) ? true : undefined,
     };
   }
 

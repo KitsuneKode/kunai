@@ -75,21 +75,29 @@ const limit = setTimeout(() => running.kill(), LIMIT_MS);
 const start = performance.now();
 let rest = "";
 let finished = "";
+const shots: Promise<number>[] = [];
 for await (const chunk of running.stdout.pipeThrough(new TextDecoderStream())) {
   const lines = (rest + chunk).split(/\r?\n/);
   rest = lines.pop() ?? "";
   for (const line of lines) {
+    // The simulator says this about its own player, hundreds of times.
+    if (line.includes("hasMediaCharacteristic")) continue;
     console.log(`${((performance.now() - start) / 1000).toFixed(1).padStart(6)} ${line}`);
     const shot = /DRIVE SHOT (\w+) ?(\d*)/.exec(line);
+    // Bun starts a command when something waits for it.
     if (shot)
-      void $`xcrun simctl io ${phone.udid} screenshot ${join(pictures, `${shot[1]}${shot[2]}.png`)}`
-        .quiet()
-        .nothrow();
+      shots.push(
+        $`xcrun simctl io ${phone.udid} screenshot ${join(pictures, `${shot[1]}${shot[2]}.png`)}`
+          .quiet()
+          .nothrow()
+          .then(({ exitCode }) => exitCode),
+      );
     finished ||= /DRIVE FINISHED (.*)/.exec(line)?.[1] ?? "";
   }
   if (finished) break;
 }
 clearTimeout(limit);
+await Promise.all(shots);
 running.kill();
 await $`xcrun simctl terminate ${phone.udid} ${ID}`.quiet().nothrow();
 console.log(finished ? `Played ${finished}.` : "It did not get to the end.");

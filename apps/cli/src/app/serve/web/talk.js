@@ -1,0 +1,119 @@
+/**
+ * How the phone page asks Kunai for things, what it has heard so far, and the
+ * steps it keeps for a report.
+ *
+ * @import { PhoneApp, PhoneCard, PhoneHome } from "../phone-types"
+ */
+
+import { Refused } from "./parts.js";
+
+/** On an iPhone all of Kunai runs inside this page, so there is no computer to lose. */
+export const inside = "KunaiInside" in globalThis;
+/** The Android app around this page. A browser has none. */
+export const app = /** @type {{ KunaiApp?: PhoneApp }} */ (/** @type {unknown} */ (window))
+  .KunaiApp;
+
+const HOME = "kunai-home";
+
+/** Titles seen so far, so the next screen can be drawn before Kunai answers. @type {Map<string, PhoneCard>} */
+export const cards = new Map();
+
+/** The wide picture of a title that was opened, for the player. @type {Map<string, string>} */
+export const art = new Map();
+
+/** What the page does when it is not connected. `app.js` fills it in. */
+export const unpaired = { show: () => {} };
+
+function noAnswer() {
+  if (navigator.onLine === false) return "Your phone is offline. Connect it and try again.";
+  return inside || app
+    ? "Kunai did not answer. Close it and open it again."
+    : "Kunai did not answer. Check that it is still running and that you are on the same Wi-Fi.";
+}
+
+/**
+ * @param {string} path
+ * @param {object} [body]
+ * @param {AbortSignal} [signal]
+ */
+export async function ask(path, body, signal) {
+  let answer;
+  try {
+    answer = await fetch(path, {
+      method: body ? "POST" : "GET",
+      headers: body ? { "content-type": "application/json" } : {},
+      body: body && JSON.stringify(body),
+      signal: signal ?? null,
+      // Where you stopped still arrives when the page closes.
+      keepalive: path === "/api/progress",
+    });
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    throw new Refused({ error: noAnswer() });
+  }
+  const value = await answer
+    .json()
+    .catch(() => ({ error: "Kunai sent something this page could not read." }));
+  if (answer.ok) return value;
+  if (value.pair) unpaired.show();
+  throw new Refused(value);
+}
+
+/* The last home, so a start does not begin with an empty screen. */
+
+/** @type {{ last: PhoneHome | null, coming: Promise<unknown> }} */
+const home = { last: null, coming: Promise.resolve() };
+
+/** Only an app keeps it: a browser may be someone else's. */
+export function lastHome() {
+  if (home.last || !(inside || app)) return home.last;
+  try {
+    home.last = JSON.parse(localStorage.getItem(HOME) ?? "null");
+  } catch {
+    // Without it the start only looks emptier.
+  }
+  return home.last;
+}
+
+/** @returns {Promise<PhoneHome>} */
+export function newHome() {
+  const coming = ask("/api/home").then((/** @type {PhoneHome} */ found) => {
+    // One without its popular titles would hide the good one next time.
+    if (!found.failed) home.last = found;
+    try {
+      if ((inside || app) && !found.failed) localStorage.setItem(HOME, JSON.stringify(found));
+    } catch {
+      // A phone may keep nothing for the page.
+    }
+    return found;
+  });
+  home.coming = coming.catch(() => {});
+  return coming;
+}
+
+/** Kunai knows a title once it has listed it, and the last home is drawn before that. */
+export const listed = () => home.coming;
+
+/* Steps, for a report. They never leave the phone unless someone copies them. */
+
+/** @type {{ since: number, steps: string[], last: string }} */
+const diary = { since: 0, steps: [], last: "" };
+
+/** @param {string} title */
+export function begin(title) {
+  diary.since = performance.now();
+  diary.steps = [title];
+  diary.last = "";
+}
+
+/** @param {string} step */
+export function took(step) {
+  if (step === diary.last || diary.steps.length > 60) return;
+  diary.last = step;
+  diary.steps.push(`${((performance.now() - diary.since) / 1_000).toFixed(1)} s ${step}`);
+}
+
+export function report() {
+  const where = inside ? "Kunai for iPhone" : app ? "Kunai for Android" : "Kunai in a browser";
+  return [where, navigator.userAgent, ...diary.steps].join("\n");
+}

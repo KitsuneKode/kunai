@@ -52,6 +52,12 @@ const IPHONE: readonly Step[] = [
     href: "scriptable:///run/Kunai",
     tap: "Open Kunai",
   },
+  {
+    title: "Put it on your Home Screen",
+    after: "The next page has Kunai's own icon and shows which two buttons to tap.",
+    href: "/phone/open",
+    tap: "Get the icon",
+  },
 ];
 
 const ANDROID: readonly Step[] = [
@@ -136,13 +142,6 @@ export default function PhonePage() {
             Good to know
           </h2>
           <ul className="rows">
-            <li>
-              <h3>An icon on the iPhone Home Screen</h3>
-              <p>
-                In Scriptable, tap the three dots on Kunai, open its settings and choose Add to Home
-                Screen.
-              </p>
-            </li>
             <li>
               <h3>What you were watching, on the iPhone Home Screen</h3>
               <p>Add a Scriptable widget, hold it, tap Edit Widget and choose Kunai.</p>

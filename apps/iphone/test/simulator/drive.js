@@ -32,12 +32,12 @@
     video.addEventListener(event, () => tell("video", event, state()));
 
   tell("agent", navigator.userAgent, "managed", "ManagedMediaSource" in window);
-  await until(() => find("#view .card, #view .note p"), 40);
+  await until(() => find("#view button.card, #view .note p"), 40);
   tell(
     "home",
     performance.now().toFixed(0),
     "ms",
-    document.querySelectorAll(".card").length,
+    document.querySelectorAll("button.card").length,
     "titles",
   );
   tell("SHOT home");
@@ -55,7 +55,7 @@
     const lanes = await until(() => find(".lanes"), 10);
     lanes?.children[lane === "anime" ? 1 : 0]?.click();
     await wait(300);
-    const card = await until(() => find("#view .grid .card"), 40);
+    const card = await until(() => find("#view .found .card"), 40);
     tell("SHOT search", index);
     await wait(800);
     if (!card) {

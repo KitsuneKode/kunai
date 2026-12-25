@@ -181,7 +181,7 @@ input::-webkit-search-cancel-button {
   min-width: 0;
   transition: transform 160ms var(--out);
 }
-.card:active,
+button.card:active,
 .go:active,
 .quiet:active {
   transform: scale(0.97);
@@ -206,6 +206,17 @@ input::-webkit-search-cancel-button {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+img {
+  opacity: 0;
+  transition: opacity 220ms var(--out);
+}
+img.in {
+  opacity: 1;
+}
+.old {
+  opacity: 0.45;
+  transition: opacity 160ms var(--out);
 }
 .card strong {
   display: -webkit-box;
@@ -241,11 +252,37 @@ input::-webkit-search-cancel-button {
   justify-items: start;
   padding: 2rem var(--edge);
 }
+.notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0 var(--edge) 0.75rem;
+  padding-left: 1rem;
+  border-radius: 0.75rem;
+  background: var(--surface);
+  font-size: 0.875rem;
+}
+.notice button {
+  flex: none;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  font-weight: 600;
+}
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
 .go,
 .quiet {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 0.375rem;
   min-height: 3rem;
   padding: 0 1.25rem;
   border-radius: 0.75rem;
@@ -263,10 +300,68 @@ input::-webkit-search-cancel-button {
   opacity: 0.55;
 }
 
-.hero {
-  position: relative;
-  padding: 0.5rem var(--edge) 0;
+.icon {
+  flex: none;
+  width: 1.375rem;
+  height: 1.375rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
+.icon.play {
+  fill: currentcolor;
+  stroke: none;
+}
+
+/* What to watch first: one large picture, its name and one button. */
+.lead {
+  position: relative;
+  margin: 0 var(--edge);
+  overflow: hidden;
+  border-radius: 1rem;
+  background: var(--raised);
+}
+.lead-picture {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  max-height: 62vh;
+}
+.lead-picture img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+.lead-words {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  gap: 0.5rem;
+  padding: 6rem 1rem 1rem;
+  background: linear-gradient(transparent, rgb(11 11 10 / 0.82) 45%, rgb(11 11 10 / 0.96));
+  pointer-events: none;
+}
+.lead-words .dim {
+  color: #d6d2c8;
+}
+.lead-words .actions {
+  margin-top: 0.375rem;
+  pointer-events: auto;
+}
+.lead-words .go {
+  flex: 1;
+}
+.lead-meter {
+  position: relative;
+  height: 0.25rem;
+  overflow: hidden;
+  border-radius: 0.125rem;
+}
+
 .backdrop {
   position: relative;
   aspect-ratio: 16 / 9;
@@ -275,16 +370,21 @@ input::-webkit-search-cancel-button {
   background: var(--surface);
 }
 .backdrop img {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 .back {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.75rem;
-  padding: 0 var(--edge);
-  color: var(--dim);
+  position: absolute;
+  top: 0.5rem;
+  left: max(0.5rem, env(safe-area-inset-left));
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  background: rgb(11 11 10 / 0.7);
 }
 .title {
   display: grid;
@@ -373,15 +473,126 @@ input::-webkit-search-cancel-button {
   position: absolute;
   inset: 0;
   display: grid;
-  place-items: center;
+  align-content: center;
+  justify-items: center;
+  gap: 0.75rem;
   padding: 1rem;
   background: #000;
-  color: var(--dim);
   text-align: center;
 }
 #cover:empty {
   display: none;
 }
+#cover img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+#cover img.in {
+  opacity: 0.3;
+}
+#cover :not(img) {
+  position: relative;
+}
+.tap {
+  display: grid;
+  place-items: center;
+  width: 4.5rem;
+  height: 4.5rem;
+  border-radius: 50%;
+  background: var(--sakura);
+  color: #1b0a10;
+}
+.tap .icon {
+  width: 2.25rem;
+  height: 2.25rem;
+}
+.spin {
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 3px solid rgb(245 243 238 / 0.25);
+  border-top-color: var(--ink);
+  border-radius: 50%;
+  animation: spin 700ms linear infinite;
+}
+.small-spin {
+  width: 1rem;
+  height: 1rem;
+  margin: 0.1875rem;
+  border-width: 2px;
+}
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.asked {
+  display: grid;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.asked li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.5rem;
+}
+.asked small {
+  margin-left: auto;
+  font-size: 0.875rem;
+  color: var(--dim);
+}
+.asked .nothing {
+  color: var(--dim);
+}
+.report {
+  width: 100%;
+  height: 9rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--surface);
+  color: inherit;
+  font-size: 1rem;
+}
+
+/* The shape of what is coming, in the place it will take. */
+.bones {
+  animation: breathe 1.4s ease-in-out infinite alternate;
+}
+@keyframes breathe {
+  to {
+    opacity: 0.5;
+  }
+}
+.bone {
+  display: block;
+  border-radius: 0.375rem;
+  background: var(--raised);
+}
+.bone.lead {
+  aspect-ratio: 4 / 5;
+  max-height: 62vh;
+  border-radius: 1rem;
+}
+.bone.poster,
+.bone.still {
+  border-radius: 0.5rem;
+}
+.bone.line {
+  height: 0.875rem;
+  margin-bottom: 0.5rem;
+}
+.bone.short {
+  width: 55%;
+}
+.bone.label {
+  width: 11rem;
+  margin: 0 var(--edge) 0.875rem;
+}
+
 #playing {
   display: grid;
   gap: 0.875rem;
@@ -439,6 +650,12 @@ input::-webkit-search-cancel-button {
   #player {
     padding-inline: max(1rem, calc((100vw - 70rem) / 2));
   }
+  .lead-picture {
+    aspect-ratio: 21 / 9;
+  }
+  .lead-words .go {
+    flex: none;
+  }
   .title,
   .episode,
   .clamp {
@@ -470,7 +687,15 @@ input::-webkit-search-cancel-button {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *,
+  .bones {
     transition: none !important;
+  }
+  .bones {
+    animation: none;
+  }
+  /* Still turning, as it says that Kunai is at work, only calmer. */
+  .spin {
+    animation-duration: 2s;
   }
 }

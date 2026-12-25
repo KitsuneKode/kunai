@@ -129,7 +129,7 @@ function squeezedStreamPlayer(root: string): Promise<string> {
 
 /**
  * The phone page is kept as text in the program. Its source is written to be
- * read, so the build ships a small copy, with `parts.js` already inside `app.js`.
+ * read, so the build ships a small copy, with the other scripts already inside `app.js`.
  */
 export function phonePagePlugin(root: string): BunPlugin {
   const page = resolve(root, "src/app/serve/web");
@@ -140,23 +140,20 @@ export function phonePagePlugin(root: string): BunPlugin {
       if (!existsSync(page)) return;
       const small = new Map<string, string>();
       const built = await Bun.build({
-        entrypoints: ["app.js", "parts.js", "stream.js", "style.css"].map((name) =>
-          join(page, name),
-        ),
+        entrypoints: [join(page, "app.js"), join(page, "style.css")],
         minify: true,
         target: "browser",
         naming: "[name].[ext]",
       });
       for (const file of built.outputs) small.set(basename(file.path), await file.text());
+      if (!small.get("app.js") || !small.get("style.css"))
+        throw new Error("[build] the phone page has no small copy");
       const player = await squeezedStreamPlayer(root);
       build.onResolve({ filter: /^hls\.js\/dist\/hls\.min\.mjs$/ }, () => ({ path: player }));
       build.onLoad(
-        { filter: /[\\/]serve[\\/]web[\\/](?:app\.js|parts\.js|stream\.js|style\.css)$/ },
-        ({ path }) => {
-          const contents = small.get(basename(path));
-          if (!contents) throw new Error(`[build] the phone page has no small copy of ${path}`);
-          return { contents, loader: "text" };
-        },
+        { filter: /[\\/]serve[\\/]web[\\/]\w+\.(?:js|css)$/ },
+        // Nothing asks for the ones inside `app.js` any more.
+        ({ path }) => ({ contents: small.get(basename(path)) ?? "", loader: "text" }),
       );
     },
   };
@@ -1062,7 +1059,10 @@ export function totalMetafileInputBytes(metafile: BunBuildMetafile): number {
 // Asking sources side by side for a phone that opens streams itself, and saying
 // which were asked: Bun 1.5.0 measured 3,501,725 bytes, no new dependency.
 // 3420 KiB is the smallest whole-KiB budget over that and leaves 355 bytes.
-export const NPM_BUNDLE_BUDGET_KB = 3_420;
+// The phone page's loading, failure and report screens, with the copies of its
+// scripts that nothing asked for removed: 3,509,062 bytes, no new dependency.
+// 3427 KiB is the smallest whole-KiB budget over that and leaves 186 bytes.
+export const NPM_BUNDLE_BUDGET_KB = 3_427;
 
 /** Packed-size ratchet for the public Node launcher manifest, script, and license. */
 export const NPM_PACK_PACKED_BUDGET_BYTES = 32 * 1024;

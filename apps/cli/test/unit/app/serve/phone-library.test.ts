@@ -12,6 +12,7 @@ import { createContainerFixture } from "../../../support/container-fixture";
 const stores = createTempStoreRegistry();
 afterEach(() => stores.cleanup());
 
+const TODAY = Date.parse("2026-12-26T00:00:00Z");
 const quiet = new AbortController().signal;
 
 function library(catalog: Partial<PhoneCatalog> = {}) {
@@ -39,14 +40,15 @@ function library(catalog: Partial<PhoneCatalog> = {}) {
       updatedAt: "2026-12-01T10:00:00.000Z",
       lastWatchedAt: "2026-12-01T10:00:00.000Z",
     });
-  const phone = new PhoneLibrary(container, {
+  const answers: PhoneCatalog = {
     search: async () => ({ results: [], providerSearchFailures: [] }) as never,
     trending: async () => null as never,
     page: async () => null as never,
     seasons: async () => [1, 2],
     episodes: async () => null as never,
     ...catalog,
-  });
+  };
+  const phone = new PhoneLibrary(container, answers, () => TODAY);
   return { phone, queue, watch, history };
 }
 
@@ -81,7 +83,7 @@ test("a new home has a row of films and series and one of anime", async () => {
 });
 
 test("one catalog that does not answer leaves the other row", async () => {
-  const { rows } = await library({
+  const { rows, failed } = await library({
     trending: async (mode) => {
       if (mode !== "anime") throw new Error("offline");
       return {
@@ -92,6 +94,56 @@ test("one catalog that does not answer leaves the other row", async () => {
     },
   }).phone.home(quiet);
   expect(rows.map(({ label }) => label)).toEqual(["Popular anime this week"]);
+  expect(failed).toBe(true);
+});
+
+const film = (id: string, title: string, airDate: string) => ({
+  id,
+  title,
+  type: "movie",
+  year: "2026",
+  overview: "",
+  posterPath: null,
+  release: { airDate },
+});
+
+test("films still in cinemas come after what can be watched, and say so", async () => {
+  const { phone } = library({
+    trending: async (mode) =>
+      ({
+        results:
+          mode === "anime"
+            ? []
+            : [
+                film("1", "Just Out", "2026-12-18"),
+                film("2", "Not Yet", "2027-01-15"),
+                film("3", "Been Out", "2026-06-01"),
+              ],
+      }) as never,
+  });
+  const cards = (await phone.home(quiet)).rows[0]?.cards ?? [];
+  expect(cards.map(({ title, tooNew }) => [title, tooNew])).toEqual([
+    ["Been Out", undefined],
+    ["Just Out", true],
+    ["Not Yet", true],
+  ]);
+  const notes = await Promise.all(cards.map(({ key }) => phone.title(key, quiet)));
+  expect(notes.map((title) => title?.note)).toEqual([
+    undefined,
+    "Came out on Dec 18, 2026. Sources often do not have a film this new.",
+    "Comes out on Jan 15, 2027, so sources do not have it yet.",
+  ]);
+});
+
+test("only a list saved before today says how old it is", async () => {
+  const saved = async (hours: number) => {
+    const staleSince = TODAY - hours * 60 * 60_000;
+    const results = [film("3", "Been Out", "2026-06-01")];
+    const { phone } = library({ trending: async () => ({ results, staleSince }) as never });
+    return (await phone.home(quiet)).rows[0]?.label;
+  };
+  expect(await saved(1)).toBe("Popular films and series this week");
+  expect(await saved(72)).toBe("Popular films and series this week, saved 3d ago");
 });
 
 test("a film goes on from the second you left", async () => {

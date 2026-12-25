@@ -167,3 +167,41 @@
 .prose .phone video {
   margin: 0;
 }
+
+/* The page behind Kunai's icon on an iPhone: how to add it, or only the way in. */
+.to-home {
+  display: grid;
+  justify-items: start;
+  gap: 1.75rem;
+  width: min(34rem, var(--page));
+  margin-inline: auto;
+  padding-block: clamp(2rem, 6vw, 5rem);
+}
+.to-home img {
+  border-radius: 1.6rem;
+}
+.to-home__steps {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+}
+.to-home ol {
+  display: grid;
+  gap: 0.5rem;
+  padding-left: 1.25rem;
+  list-style: decimal;
+}
+.to-home .button {
+  min-height: 3.25rem;
+}
+@media (display-mode: standalone) {
+  body:has(.to-home) > :not(.to-home):not(:has(.to-home)),
+  .to-home__steps {
+    display: none;
+  }
+  .to-home {
+    min-height: 100dvh;
+    align-content: center;
+    justify-items: center;
+  }
+}

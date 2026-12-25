@@ -58,7 +58,6 @@ const inline = (await script.text()).replaceAll("</script", "<\\/script");
 
 const page = pageHtml
   .replace('<link rel="stylesheet" href="/style.css">', () => `<style>${style}</style>`)
-  .replace('<link rel="modulepreload" href="/parts.js">\n', "")
   .replace(
     '<script src="/app.js" type="module"></script>',
     () =>
