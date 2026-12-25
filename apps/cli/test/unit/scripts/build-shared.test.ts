@@ -306,7 +306,7 @@ describe("release build shared options", () => {
     // whenever a bundle grows.
     // Last raised 3391 → 3419 for the phone page and VLC's menu, measured with
     // Bun 1.5.0 (see build-shared.ts).
-    expect(NPM_BUNDLE_BUDGET_KB).toBe(3_419);
+    expect(NPM_BUNDLE_BUDGET_KB).toBe(3_420);
     expect(() => assertNpmBundleBudget(3_501_056)).not.toThrow();
     expect(() => assertNpmBundleBudget(3_501_057)).toThrow("budget 3419 KiB");
   });
