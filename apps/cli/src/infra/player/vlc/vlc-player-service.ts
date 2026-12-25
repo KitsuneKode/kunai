@@ -3,11 +3,7 @@ import { VLC_CAPABILITIES } from "@/domain/playback/player-capabilities";
 import type { PlaybackResult, StreamInfo } from "@/domain/types";
 import { formatTimestamp } from "@/services/continuation/history-progress";
 import type { LocalPlaybackSource } from "@/services/offline/local-playback-source";
-import { materializeDeferredMediaDocument } from "@/services/playback/deferred-media-materializer";
-import {
-  checkStremioPlaybackPreflight,
-  isStremioPlayback,
-} from "@/services/playback/stream-health-check";
+import { isStremioPlayback } from "@/services/playback/stream-health-check";
 import { isJsonString, type JsonValue } from "@kunai/types";
 
 import { unrecoverableStallEvent } from "../mpv-in-process-reconnect";
@@ -35,7 +31,6 @@ import type {
   PlayerService,
 } from "../PlayerService";
 import { promptlessResumeStartAt } from "../promptless-resume-start";
-import { getSharedStreamGateway, type GatewaySession } from "../stream-gateway";
 import { resolvePlayerSubtitle, SubtitleFiles } from "../subtitle-files";
 import { createVlcSkipTracker, vlcSeekTarget } from "./vlc-auto-skip";
 import {
@@ -44,6 +39,7 @@ import {
   writeVlcSessionConfig,
   type VlcItem,
 } from "./vlc-launch";
+import { chooseVlcMenuItem, vlcMenuItems } from "./vlc-menu";
 import { buildVlcSayQuery, vlcKeyIn, writeVlcPages, type VlcMessagePlace } from "./vlc-page";
 import { createVlcPrompts } from "./vlc-prompts";
 import { createVlcRemote } from "./vlc-remote";
@@ -62,6 +58,7 @@ import {
   vlcTrackList,
   type VlcStatus,
 } from "./vlc-status";
+import { prepareVlcTarget } from "./vlc-target";
 
 const POLL_INTERVAL_MS = 500;
 /** VLC lists a subtitle file shortly after it is told to load it. */
@@ -133,7 +130,14 @@ export class VlcPlayerService implements PlayerService {
     private readonly deps: {
       readonly playerControl: Pick<
         PlayerControlService,
-        "setActive" | "getActive" | "nextCurrentPlayback" | "previousCurrentPlayback"
+        | "setActive"
+        | "getActive"
+        | "nextCurrentPlayback"
+        | "previousCurrentPlayback"
+        | "pickSourceCurrentPlayback"
+        | "pickQualityCurrentPlayback"
+        | "cycleAudioCurrentPlayback"
+        | "refreshCurrentPlayback"
       >;
       readonly runtime?: VlcRuntime;
       /** Asks yt-dlp where a YouTube video is; null when it cannot say. */
@@ -281,7 +285,7 @@ export class VlcPlayerService implements PlayerService {
         this.session = null;
         await this.endSession(previous);
       }
-      const target = await this.prepareTarget(stream, options, cleanups);
+      const target = await prepareVlcTarget(stream, options, cleanups);
       const item: VlcItem = {
         url: target.url,
         title: options.displayTitle,
@@ -414,54 +418,6 @@ export class VlcPlayerService implements PlayerService {
     await session.dispose();
   }
 
-  /** The URL and subtitle VLC opens: direct, or through the loopback gateway. */
-  private async prepareTarget(
-    stream: StreamInfo,
-    options: PlayerOptions,
-    cleanups: Array<() => Promise<void> | void>,
-  ): Promise<{
-    readonly url: string;
-    readonly subtitle?: string;
-    /** Where the stream really is, to ask it again when VLC stops partway. None for a file. */
-    readonly address?: StreamAddress;
-  }> {
-    const subtitle = stream.subtitle?.trim() || undefined;
-    if (options.localPlaybackSource) {
-      return subtitle ? { url: stream.url, subtitle } : { url: stream.url };
-    }
-    // Addon streams get mpv's strict direct-media check before VLC sees them.
-    if (isStremioPlayback(stream)) {
-      const preflight = await checkStremioPlaybackPreflight(stream, options.abortSignal);
-      if (preflight.status !== "reachable") {
-        throw new VlcLaunchError("unsupported-stream", "Addon stream failed playback preflight.");
-      }
-    }
-    let document: Parameters<GatewaySessionFactory>[0]["document"];
-    if (stream.deferredLocator?.trim()) {
-      const materialized = await materializeDeferredMediaDocument(stream);
-      cleanups.push(async () => await materialized.cleanup());
-      document = {
-        text: materialized.text,
-        contentType: materialized.contentType,
-        remoteUrls: materialized.remoteUrls,
-      };
-    }
-    const needsHeaders = Object.values(stream.headers).some((value) => value.trim().length > 0);
-    // A generated document is ours; the media it names is what can go away.
-    const addressUrl = document ? document.remoteUrls[0] : stream.url;
-    const address = addressUrl ? { url: addressUrl, headers: stream.headers } : undefined;
-    if (!document && !needsHeaders) return { url: stream.url, subtitle, address };
-    // Exactly the candidate's headers, injected by the gateway: VLC itself can
-    // send only Referer and User-Agent, and the probed request had them all.
-    const gateway: GatewaySession = getSharedStreamGateway().registerSession({
-      ...(document ? { document } : { url: stream.url }),
-      headers: stream.headers,
-      subtitles: subtitle ? [subtitle] : [],
-    });
-    cleanups.push(() => gateway.stop());
-    return { url: gateway.mediaUrl, subtitle: gateway.subtitleUrls[0], address };
-  }
-
   /** Watch one file until it ends, VLC exits, or Kunai stops it. */
   private async observe(input: {
     readonly session: VlcSession;
@@ -541,7 +497,28 @@ export class VlcPlayerService implements PlayerService {
           ? playerControl.nextCurrentPlayback("vlc-window")
           : playerControl.previousCurrentPlayback("vlc-window"));
       },
+      menu: () => vlcMenuItems(options, skips.autoSkipEnabled()),
+      choose: (action) =>
+        chooseVlcMenuItem(action, {
+          player: this.deps.playerControl,
+          notice: (text) => prompts.notice(text),
+          copyLink: () => void copyLink(),
+        }),
     });
+    const copyLink = async (): Promise<void> => {
+      const shared = options.shareLinkContext;
+      if (!shared) return;
+      const position = Math.max(0, Math.round(lastOpen?.positionSeconds ?? 0));
+      const result = await runtime.copyShareLink({
+        mode: shared.mode,
+        title: shared.title,
+        episode: shared.episode,
+        providerId: shared.providerId,
+        ...(position > 0 && { startSeconds: position }),
+      });
+      shared.onCopied?.(result);
+      prompts.notice(result?.copied ? "Link copied" : "The link is in the Kunai window");
+    };
     // A skip that ends the file can stop VLC before the next poll, so where it
     // was sent is where it counts as being.
     const seekTo = async (seconds: number) => {
@@ -607,10 +584,14 @@ export class VlcPlayerService implements PlayerService {
       },
       getStatsSnapshot: () => buildPlaybackStatsSnapshot(stats),
       skipCurrentSegment: skipHere,
-      showOsdMessage: async (text, durationMs) => await say(text, durationMs, "top"),
+      showOsdMessage: async (text, durationMs) => prompts.notice(text, durationMs),
       move: createVlcRemote({ status: readStatus, command, seekTo }),
       updateTiming: (timing) => skips.setTiming(timing),
-      updateAutoSkipEnabled: (enabled) => skips.setAutoSkipEnabled(enabled),
+      updateAutoSkipEnabled: (enabled) => {
+        if (enabled === skips.autoSkipEnabled()) return;
+        skips.setAutoSkipEnabled(enabled);
+        prompts.notice(enabled ? "Skips intros by itself" : "Skips nothing by itself");
+      },
       getTimingSnapshot: () => skips.timing(),
       selectSubtitle: async (selection) => await showSubtitle(selection.subtitleUrl),
       attachSubtitles: async ({ primarySubtitle }) => {
@@ -686,10 +667,12 @@ export class VlcPlayerService implements PlayerService {
           }
           options.onProgress?.(sample.positionSeconds);
           const skip = skips.observe(sample.positionSeconds);
-          if (skip) {
-            await seekTo(skip.endSeconds);
-            emit({ type: "segment-skipped", kind: skip.kind, automatic: true });
-            prompts.skipped(skip.kind);
+          if (skip.kind === "now") {
+            await seekTo(skip.part.endSeconds);
+            emit({ type: "segment-skipped", kind: skip.part.kind, automatic: true });
+            prompts.skipped(skip.part.kind);
+          } else if (skip.kind === "soon") {
+            prompts.countDown(skip.part, skip.seconds);
           } else {
             prompts.offerSkip(skips.waiting());
           }
@@ -789,5 +772,3 @@ export class VlcPlayerService implements PlayerService {
     return finalizePlaybackResult(stats, { socketPathCleanedUp: true });
   }
 }
-
-type GatewaySessionFactory = ReturnType<typeof getSharedStreamGateway>["registerSession"];

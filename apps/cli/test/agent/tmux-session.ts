@@ -114,6 +114,31 @@ async function tmux(args: string[]): Promise<string> {
   return out;
 }
 
+/**
+ * `kill-session` only hangs up on the app and returns. The app then saves its
+ * state on the way out, so removing its folder before it is gone lets a late
+ * save bring the folder back. A pane leads its own process group.
+ */
+async function groupGone(leader: number): Promise<void> {
+  const alive = (): boolean => {
+    try {
+      process.kill(-leader, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const deadline = Date.now() + EXIT_TIMEOUT_MS;
+  while (alive()) {
+    if (Date.now() > deadline) {
+      process.kill(-leader, "SIGKILL");
+      return;
+    }
+    await Bun.sleep(20);
+  }
+}
+
+const EXIT_TIMEOUT_MS = 5_000;
 const SETTLE_POLLS = 3;
 const SETTLE_TIMEOUT_MS = 15_000;
 const DEATH_TIMEOUT_MS = 15_000;
@@ -483,7 +508,11 @@ export function attachTmuxSession(input: {
       if (stopped) return;
       stopped = true;
       try {
+        const leader = Number(
+          await tmux(["display-message", "-p", "-t", name, "#{?pane_dead,0,#{pane_pid}}"]),
+        );
         await tmux(["kill-session", "-t", name]);
+        if (leader > 1) await groupGone(leader);
       } catch {
         // already dead — fine
       }
