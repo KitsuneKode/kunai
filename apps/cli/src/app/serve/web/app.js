@@ -392,7 +392,7 @@ let letGo = () => {};
 let reports = 0;
 
 const NEEDS_ANOTHER_BROWSER =
-  "This browser cannot play the kind of stream Kunai found. Use Safari, or a current Chrome or Edge.";
+  "This browser cannot play the kind of stream Kunai found. Use a current version of it, or of Chrome, Firefox or Safari.";
 const OPENS_HLS = video.canPlayType("application/vnd.apple.mpegurl") !== "";
 
 /**
