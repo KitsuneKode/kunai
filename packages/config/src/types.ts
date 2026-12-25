@@ -198,6 +198,10 @@ export interface KitsuneConfig {
   plainMode: boolean;
   powerSaverMode: boolean;
   skipRecap: boolean;
+  /** Next goes past episodes MyAnimeList lists as filler. */
+  skipFillerEpisodes: boolean;
+  /** The same for whole recap episodes; `skipRecap` is the part inside an episode. */
+  skipRecapEpisodes: boolean;
   skipIntro: boolean;
   skipPreview: boolean;
   skipCredits: boolean;
