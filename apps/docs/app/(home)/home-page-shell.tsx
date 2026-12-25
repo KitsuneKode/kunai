@@ -27,12 +27,9 @@ export default function HomePageShell() {
           </p>
           <div className="hero__phone">
             <Link className="button button--ink" href="/phone" prefetch={false}>
-              Get it on your iPhone
+              Get it on your phone
             </Link>
             <SendLink />
-            <Link className="link" href="/docs/users/android" prefetch={false}>
-              Try it on Android (experimental)
-            </Link>
           </div>
           <InstallBox id="install">
             Free and open source, no account. You also need{" "}
