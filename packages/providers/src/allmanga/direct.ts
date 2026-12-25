@@ -232,7 +232,7 @@ export const allmangaProviderModule: CoreProviderModule = {
       throw error;
     }
     if (!showId) return null;
-    return fetchAllMangaEpisodeCatalog({
+    const episodes = await fetchAllMangaEpisodeCatalog({
       context,
       apiUrl: ALLANIME_API_URL,
       referer: ALLANIME_REFERER,
@@ -240,6 +240,10 @@ export const allmangaProviderModule: CoreProviderModule = {
       showId,
       mode,
       signal: context.signal,
+    });
+    return episodes.map((episode) => {
+      const number = Number(episode.providerEpisodeIdentity?.value);
+      return Number.isFinite(number) && number !== episode.index ? { ...episode, number } : episode;
     });
   },
   async resolve(input, context) {

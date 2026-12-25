@@ -2,6 +2,7 @@ export * from "./anime-audio-intent";
 export * from "./provider-title-match";
 export * from "./catalog-id";
 export * from "./anime-metadata";
+export * from "./jikan-episodes";
 export * from "./anime-source-presentation";
 export * from "./known-catalog";
 export * from "./hls-manifest";
