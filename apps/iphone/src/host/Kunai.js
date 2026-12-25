@@ -48,7 +48,9 @@ function opened(note, { signedWith }) {
     bytes(Data.fromBase64String(part)),
   );
   const parts =
-    /^kunai-iphone 1\nnumber (\d+)\npage\.html ([0-9a-f]{64})\nKunai\.js ([0-9a-f]{64})\n$/.exec(says);
+    /^kunai-iphone 1\nnumber (\d+)\npage\.html ([0-9a-f]{64})\nKunai\.js ([0-9a-f]{64})\n$/.exec(
+      says,
+    );
   if (!parts || !signedWith(key, signature, bytes(Data.fromString(says))))
     throw new Error("This copy of Kunai is not signed by Kunai, so it was not used.");
   return { number: Number(parts[1]), pageHash: parts[2], scriptHash: parts[3] };
