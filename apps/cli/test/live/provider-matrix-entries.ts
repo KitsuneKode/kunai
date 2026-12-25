@@ -73,6 +73,13 @@ export const PRODUCTION_PROVIDER_MATRIX: readonly ProviderMatrixEntry[] = [
     fixture: "Dune (2021)",
   },
   {
+    provider: "imovies",
+    command: ["bun", "test/live/provider-batch1.smoke.ts", "imovies"],
+    playbackCommand: mpvPlayback("imovies"),
+    media: "movie",
+    fixture: "Dune (2021)",
+  },
+  {
     provider: "hianime",
     command: ["bun", "test/live/hianime-naruto.smoke.ts"],
     playbackCommand: mpvPlayback("hianime"),

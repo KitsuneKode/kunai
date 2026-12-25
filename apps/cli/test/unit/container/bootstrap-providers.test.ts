@@ -134,6 +134,7 @@ describe("production provider defaults", () => {
       "anizone",
       "cineruv",
       "hianime",
+      "imovies",
       "kaizoku",
       "kaizoku-films",
       "kickassanime",
