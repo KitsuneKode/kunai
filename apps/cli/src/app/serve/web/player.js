@@ -401,24 +401,27 @@ function choices(play) {
   const tracks = [...video.textTracks];
   const shown = tracks.findIndex(({ mode }) => mode === "showing");
   const chosen = video.readyState > 0 ? shown : play.showSubtitles ? 0 : -1;
+  // After the ones Kunai found come those the film brings itself.
+  const names = tracks.flatMap(({ kind, label, language }, index) =>
+    kind === "metadata" || kind === "chapters"
+      ? []
+      : [
+          /** @type {const} */ ([
+            String(index),
+            play.subtitles[index]?.label || label || language || "In the video",
+          ]),
+        ],
+  );
   return h(
     "div",
     { class: "choices" },
-    play.subtitles.length > 0
-      ? choice(
-          "Subtitles",
-          String(chosen),
-          [
-            ["-1", "Off"],
-            ...play.subtitles.map(
-              ({ label }, index) => /** @type {const} */ ([String(index), label]),
-            ),
-          ],
-          (value) => {
-            for (const [index, track] of [...video.textTracks].entries())
+    names.length > 0
+      ? choice("Subtitles", String(chosen), [["-1", "Off"], ...names], (value) => {
+          for (const [index, track] of [...video.textTracks].entries()) {
+            if (track.kind !== "metadata")
               track.mode = index === Number(value) ? "showing" : "disabled";
-          },
-        )
+          }
+        })
       : null,
     play.audio
       ? choice(
