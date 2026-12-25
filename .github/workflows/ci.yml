@@ -397,7 +397,7 @@ jobs:
 
       - name: Test CLI (shard ${{ matrix.shard }}/2)
         env:
-          # The `windows-installer` job runs install.ps1's tests.
+          # The `installer-pwsh` jobs run install.ps1's tests.
           KUNAI_INTEGRATION_SKIP: pwsh
         # Step-level bound so a wedged suite is attributed here rather than
         # surfacing as an unexplained job cancellation with no failing step.
@@ -419,7 +419,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Test Windows storage lifecycle
-        if: matrix.shard == 2
+        if: matrix.shard == 1
         # SQLite handles and temp-directory teardown have Windows-specific
         # locking semantics that the Linux package leg cannot exercise.
         #
@@ -432,26 +432,34 @@ jobs:
         timeout-minutes: 6
         run: bun run --cwd packages/storage test
 
-  windows-installer:
-    name: Windows installer
+  installer-pwsh:
+    name: install.ps1 (${{ matrix.os }}, ${{ matrix.part }})
     needs: changes
     if: needs.changes.outputs.installer == 'true'
-    runs-on: windows-latest
+    runs-on: ${{ matrix.os }}-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu, windows]
+        # Every test starts pwsh, so each file gets a machine of its own.
+        part: [install, lifecycle]
 
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # actions/checkout@v5
       - uses: ./.github/actions/setup-bun-monorepo
         with:
-          turbo-cache-prefix: windows-installer
+          turbo-cache-prefix: installer-pwsh
           skip-turbo-cache: "true"
 
+      # Without pwsh these tests skip themselves and still pass, so the step
+      # itself runs in pwsh and fails when it is missing.
       - name: Test install.ps1
         timeout-minutes: 10
         shell: pwsh
         env:
           KUNAI_TEST_TIMEOUT_MS: "60000"
-        run: bun run --cwd apps/cli test:integration:set pwsh
+        run: bun run --cwd apps/cli test:integration:set pwsh-${{ matrix.part }}
 
   windows-binary:
     name: Windows binary
@@ -719,15 +727,11 @@ jobs:
           turbo-cache-prefix: installer-scripts
           skip-turbo-cache: "true"
 
-      - name: Test both installers
+      - name: Test install.sh
         timeout-minutes: 8
         env:
           KUNAI_TEST_TIMEOUT_MS: "60000"
-        run: |
-          set -euo pipefail
-          # Without pwsh the install.ps1 tests skip themselves and still pass.
-          pwsh -NoProfile -Command 'exit 0'
-          bun run --cwd apps/cli test:integration:set pwsh installer
+        run: bun run --cwd apps/cli test:integration:set installer
 
   build-cli:
     name: Build CLI + npm pack guard
@@ -1044,7 +1048,7 @@ jobs:
         analytics-postgres,
         agent-real-mpv,
         windows-cli,
-        windows-installer,
+        installer-pwsh,
         windows-binary,
         macos-cli,
         macos-mpv,

@@ -30,6 +30,9 @@ const integrationFile = (name: string) => `test/integration/${name}.test.ts`;
  */
 export const INTEGRATION_SETS = {
   pwsh: ["install-scripts-pwsh", "install-scripts-pwsh-lifecycle"].map(integrationFile),
+  // The two halves of `pwsh`: each is slow enough to need a machine of its own.
+  "pwsh-install": [integrationFile("install-scripts-pwsh")],
+  "pwsh-lifecycle": [integrationFile("install-scripts-pwsh-lifecycle")],
   installer: ["install-scripts", "signed-installers", "installer-analytics-privacy"].map(
     integrationFile,
   ),

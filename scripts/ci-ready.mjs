@@ -21,7 +21,7 @@ function main() {
     "analytics-postgres": outputs.analytics === "true",
     "agent-real-mpv": onMain && (cli || installer),
     "windows-cli": cli || installer,
-    "windows-installer": installer,
+    "installer-pwsh": installer,
     "windows-binary": cli || installer,
     "macos-cli": cli || installer,
     "macos-mpv": cli || installer,

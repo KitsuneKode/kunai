@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-25T06:06:45Z"
+lastReviewed: "2026-12-25T15:30:00Z"
 ---
 
 # Kunai — Repo Infrastructure
@@ -232,23 +232,23 @@ The invariant is enforced two ways:
 
 **Parallel jobs** (`.github/workflows/ci.yml`):
 
-| Job                 | What it proves                                                           | Runs when        |
-| ------------------- | ------------------------------------------------------------------------ | ---------------- |
-| `static`            | formatting, lint, types, feature-map coverage, cited doc paths           | always           |
-| `test`              | unit tests of every package                                              | always           |
-| `cli-integration`   | CLI integration tests without the installers, then the agent loop        | CLI or installer |
-| `installer-scripts` | shellcheck, shfmt, PSScriptAnalyzer, and both installers' tests on Linux | installer        |
-| `windows-cli`       | CLI tests in two halves, real mpv, storage suite                         | CLI or installer |
-| `windows-installer` | `install.ps1` tests on the system it ships to                            | installer        |
-| `windows-binary`    | compiled binary through the Node npm launcher                            | CLI or installer |
-| `macos-cli`         | CLI tests in two halves, `install.sh` on BSD tools, storage suite        | CLI or installer |
-| `macos-mpv`         | the native mpv tests; the only Mac job that installs mpv                 | CLI or installer |
-| `macos-binary`      | compiled, unsigned-binary install                                        | CLI or installer |
-| `build-cli`         | npm bundle, `pkg:check`, compiled smoke, README quick-start commands     | CLI or installer |
-| `build-binaries`    | two Linux targets and a signed source pack                               | CLI or installer |
-| `installer-docker`  | every PR scenario, one job each for glibc and musl                       | installer        |
-| `checks-docs`       | docs site build and metadata freshness                                   | docs             |
-| `agent-real-mpv`    | the agent loop with a real player                                        | CLI, `main` only |
+| Job                 | What it proves                                                       | Runs when        |
+| ------------------- | -------------------------------------------------------------------- | ---------------- |
+| `static`            | formatting, lint, types, feature-map coverage, cited doc paths       | always           |
+| `test`              | unit tests of every package                                          | always           |
+| `cli-integration`   | CLI integration tests without the installers, then the agent loop    | CLI or installer |
+| `installer-scripts` | shellcheck, shfmt, PSScriptAnalyzer, and `install.sh` tests on Linux | installer        |
+| `windows-cli`       | CLI tests in two halves, real mpv, storage suite                     | CLI or installer |
+| `installer-pwsh`    | `install.ps1` tests on Linux and Windows, one file per machine       | installer        |
+| `windows-binary`    | compiled binary through the Node npm launcher                        | CLI or installer |
+| `macos-cli`         | CLI tests in two halves, `install.sh` on BSD tools, storage suite    | CLI or installer |
+| `macos-mpv`         | the native mpv tests; the only Mac job that installs mpv             | CLI or installer |
+| `macos-binary`      | compiled, unsigned-binary install                                    | CLI or installer |
+| `build-cli`         | npm bundle, `pkg:check`, compiled smoke, README quick-start commands | CLI or installer |
+| `build-binaries`    | two Linux targets and a signed source pack                           | CLI or installer |
+| `installer-docker`  | every PR scenario, one job each for glibc and musl                   | installer        |
+| `checks-docs`       | docs site build and metadata freshness                               | docs             |
+| `agent-real-mpv`    | the agent loop with a real player                                    | CLI, `main` only |
 
 Integration tests that need a job of their own are named once, in
 `INTEGRATION_SETS` (`apps/cli/scripts/integration-lanes.ts`). A job leaves a set
@@ -417,7 +417,7 @@ protocol; release promotion and attestation remain downstream protected gates.
 `windows-cli` is a blocking `windows-latest` job, sharded two ways. Each shard
 provisions native mpv, so the real named-pipe IPC contract is mandatory, and
 runs its half of the CLI unit and integration files (`--shard=N/2` through the
-`test:unit` / `test:integration` scripts, so unit stays `--parallel`). Shard 2
+`test:unit` / `test:integration` scripts, so unit stays `--parallel`). Shard 1
 also runs the storage package suite, including Windows SQLite teardown.
 `windows-binary` runs the compiled Windows binary through the plain Node npm
 launcher with Bun absent from the child PATH.
