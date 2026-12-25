@@ -16,6 +16,7 @@ the script can, so the script fetches for the page and keeps its files.
 | `src/page/kunai.ts`      | Puts Kunai together without the terminal, mpv or downloads                  |
 | `src/page/plain-file.ts` | Plays an MP4 or MKV whose site only answers Kunai, a piece at a time        |
 | `src/page/stand-ins/`    | `bun:sqlite`, `node:crypto` and `node:fs` as far as those parts need them   |
+| `src/signed-copy.ts`     | What the release workflow signs                                             |
 | `check.js`               | One minute on a real iPhone: which of these things its Safari really allows |
 
 It needs iOS 17.1 or newer. Older versions give a page no way to play video in pieces.
@@ -55,3 +56,9 @@ bun run --cwd apps/iphone test
 Phones take those three files from the `iphone-page` branch. A phone that finds
 another `version.txt` there fetches the rest when Kunai closes and uses it from the
 next start.
+
+## Publish
+
+Run the `iPhone release` workflow on `main` and approve it. It builds the page, signs it
+with the release key and puts it on `iphone-page` with `kunai.signed`: the signature, a
+number that only goes up, and the SHA-256 of `page.html` and `Kunai.js`.
