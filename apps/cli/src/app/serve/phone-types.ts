@@ -16,7 +16,7 @@ export type PhoneCard = {
   readonly progress?: number;
   /** Where Play goes, for a title already started. */
   readonly episode?: PhoneEpisodeRef;
-  /** A film so new that sources seldom have it. */
+  /** Still to come, or a film so new that sources seldom have it. */
   readonly tooNew?: true;
 };
 
@@ -41,9 +41,36 @@ export type PhoneTitle = {
   readonly note?: string;
   /** Empty for a film. */
   readonly seasons: readonly number[];
+  /** Whether it is on My list. */
+  readonly saved: boolean;
+  /** Whether the whole film was watched. */
+  readonly finished?: true;
+  readonly cast: readonly PhonePerson[];
+  readonly trailer?: string;
   /** What the Play button starts. */
   readonly next: PhoneEpisodeRef & { readonly resumeSeconds: number };
 };
+
+export type PhonePerson = {
+  readonly name: string;
+  readonly role?: string;
+  readonly photo?: string;
+};
+
+/** What someone kept, and what they watched, newest first. */
+export type PhoneShelf = {
+  readonly saved: readonly PhoneCard[];
+  readonly watched: readonly PhoneCard[];
+};
+
+export type PhoneSettings = {
+  /** A language such as `en`, or `none`. */
+  readonly subtitles: string;
+  readonly animeAudio: PhoneAudio;
+  readonly autoNext: boolean;
+  readonly skipIntro: boolean;
+};
+export type PhoneAudio = "original" | "dub";
 
 export type PhoneEpisode = PhoneEpisodeRef & {
   readonly name: string;
@@ -71,10 +98,24 @@ export type PhonePlay = {
   readonly poster?: string;
   readonly start: number;
   readonly source: string;
+  readonly sourceId: string;
+  /** Every source that may have this title, for someone who wants another one. */
+  readonly sources: readonly { readonly id: string; readonly name: string }[];
+  /** Only for anime: what this stream speaks. */
+  readonly audio?: PhoneAudio;
   /** Whether the settings ask for subtitles on this title. */
   readonly showSubtitles: boolean;
   readonly autoNext: boolean;
   readonly subtitles: readonly PhoneSubtitle[];
+};
+
+/** A part people often jump over. Times are in seconds. */
+export type PhoneSkip = {
+  readonly kind: "intro" | "recap" | "credits" | "preview";
+  readonly from: number;
+  readonly to: number;
+  /** Whether the settings say to jump over it without asking. */
+  readonly alone: boolean;
 };
 
 /** One source of the search that is going on. */
@@ -106,6 +147,8 @@ export type PhoneInside = {
     start: number,
     onTrouble: () => void,
   ) => Promise<() => void>;
+  /** Opens a trailer outside Kunai. */
+  readonly openOutside: (address: string) => void;
 };
 
 export type PhoneError = { readonly error: string; readonly pair?: true; readonly locked?: true };

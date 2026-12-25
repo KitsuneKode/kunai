@@ -23,6 +23,34 @@ declare module "*/web/stream.js" {
   const source: string;
   export default source;
 }
+declare module "*/web/cards.js" {
+  const source: string;
+  export default source;
+}
+declare module "*/web/episodes.js" {
+  const source: string;
+  export default source;
+}
+declare module "*/web/places.js" {
+  const source: string;
+  export default source;
+}
+declare module "*/web/search.js" {
+  const source: string;
+  export default source;
+}
+declare module "*/web/settings.js" {
+  const source: string;
+  export default source;
+}
+declare module "*/web/shelf.js" {
+  const source: string;
+  export default source;
+}
+declare module "*/web/title.js" {
+  const source: string;
+  export default source;
+}
 /** Kept as a file: it is large, and most phones never ask for it. */
 declare module "hls.js/dist/hls.min.mjs" {
   const path: string;

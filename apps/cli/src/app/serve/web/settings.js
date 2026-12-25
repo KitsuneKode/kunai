@@ -1,0 +1,106 @@
+/**
+ * The settings that matter on a phone.
+ *
+ * @import { PhoneSettings } from "../phone-types"
+ */
+
+import { h, message } from "./parts.js";
+import { drawing } from "./places.js";
+import { problem } from "./states.js";
+import { ask, inside } from "./talk.js";
+
+const LANGUAGES = "en es pt fr de it nl pl tr ru ar hi id vi th ja ko zh".split(" ");
+const names = new Intl.DisplayNames(["en"], { type: "language" });
+
+/**
+ * One choice from a few, in the phone's own picker.
+ *
+ * @param {string} label
+ * @param {string} chosen
+ * @param {readonly (readonly [string, string])[]} options
+ * @param {(value: string) => unknown} change
+ */
+export function choice(label, chosen, options, change) {
+  const select = h("select", {}, ...options.map(([value, name]) => h("option", { value }, name)));
+  select.value = chosen;
+  select.addEventListener("change", () => void change(select.value));
+  return h("label", { class: "choice" }, h("span", {}, label), select);
+}
+
+/**
+ * @param {HTMLElement} view
+ * @param {AbortSignal} signal
+ */
+export async function showSettings(view, signal) {
+  document.title = "Settings | Kunai";
+  const body = h("div", { class: "options" });
+  view.replaceChildren(h("header", { class: "heading" }, h("h1", {}, "Settings")), body);
+  const said = h("p", { class: "bad small", role: "alert" });
+  /** @param {Partial<PhoneSettings>} change */
+  const save = async (change) => {
+    said.textContent = "";
+    try {
+      await ask("/api/settings", change);
+    } catch (error) {
+      said.textContent = message(error);
+    }
+  };
+  /** @param {string} label @param {string} more @param {boolean} on @param {(on: boolean) => unknown} change */
+  const toggle = (label, more, on, change) => {
+    const box = h("input", { type: "checkbox", role: "switch", checked: on });
+    box.addEventListener("change", () => void change(box.checked));
+    return h(
+      "label",
+      { class: "choice" },
+      h("span", {}, label, h("small", { class: "dim" }, more)),
+      box,
+    );
+  };
+  try {
+    /** @type {PhoneSettings} */
+    const now = await ask("/api/settings", undefined, signal);
+    if (signal.aborted) return;
+    const known = LANGUAGES.includes(now.subtitles) || now.subtitles === "none";
+    body.replaceChildren(
+      choice(
+        "Subtitles",
+        now.subtitles,
+        [
+          ["none", "Off"],
+          ...(known ? LANGUAGES : [now.subtitles, ...LANGUAGES]).map(
+            (language) => /** @type {const} */ ([language, names.of(language) ?? language]),
+          ),
+        ],
+        (subtitles) => save({ subtitles }),
+      ),
+      choice(
+        "Anime audio",
+        now.animeAudio,
+        [
+          ["original", "Japanese"],
+          ["dub", "English dub"],
+        ],
+        (audio) => save({ animeAudio: audio === "dub" ? "dub" : "original" }),
+      ),
+      toggle("Play the next episode", "Starts by itself when one ends", now.autoNext, (autoNext) =>
+        save({ autoNext }),
+      ),
+      toggle(
+        "Skip intros",
+        "Where Kunai knows when they start and end",
+        now.skipIntro,
+        (skipIntro) => save({ skipIntro }),
+      ),
+      said,
+      h(
+        "p",
+        { class: "small dim" },
+        inside
+          ? "Your list, history and settings stay on this iPhone."
+          : "These belong to the Kunai you are connected to, so they change there too.",
+      ),
+    );
+  } catch (error) {
+    if (!signal.aborted) body.replaceChildren(problem(message(error), drawing.show));
+  }
+}

@@ -140,7 +140,7 @@ async function run(): Promise<void> {
 
   await step("Opens to a page that is already connected", async () => {
     await openApp();
-    await until("the search box", isTrue(`!!document.querySelector("input[type=search]")`), 90);
+    await until("the home page", isTrue(`!!document.querySelector("#tabs a")`), 90);
     await until(
       "the words over the page to go",
       async () => !(await screen()).includes("Starting"),

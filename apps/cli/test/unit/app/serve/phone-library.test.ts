@@ -1,10 +1,12 @@
 import { afterEach, expect, test } from "bun:test";
 
 import { PhoneLibrary, type PhoneCatalog } from "@/app/serve/phone-library";
+import { PhoneShelf } from "@/app/serve/phone-shelf";
 import type { Container } from "@/container";
+import { ListService } from "@/domain/lists/ListService";
 import { QueueService } from "@/domain/queue/QueueService";
 import { ContinueWatchingService } from "@/services/continuation/ContinueWatchingService";
-import { HistoryRepository, QueueRepository } from "@kunai/storage";
+import { HistoryRepository, ListRepository, QueueRepository } from "@kunai/storage";
 
 import { createTempStoreRegistry } from "../../../helpers/temp-store";
 import { createContainerFixture } from "../../../support/container-fixture";
@@ -15,7 +17,7 @@ afterEach(() => stores.cleanup());
 const TODAY = Date.parse("2026-12-26T00:00:00Z");
 const quiet = new AbortController().signal;
 
-function library(catalog: Partial<PhoneCatalog> = {}) {
+function library(catalog: Partial<PhoneCatalog> = {}, similar: readonly object[] = []) {
   const db = stores.db(stores.dir("phone-library"));
   const history = new HistoryRepository(db);
   const queue = new QueueService(new QueueRepository(db), "test");
@@ -23,6 +25,10 @@ function library(catalog: Partial<PhoneCatalog> = {}) {
     historyRepository: history,
     continueWatchingService: new ContinueWatchingService(history),
     queueService: queue,
+    listService: new ListService(new ListRepository(db)),
+    recommendationService: {
+      getForTitle: async () => ({ label: "", reason: "similar", items: similar }),
+    } as never,
     config: {
       defaultMode: "series",
       provider: "demo",
@@ -49,7 +55,11 @@ function library(catalog: Partial<PhoneCatalog> = {}) {
     ...catalog,
   };
   const phone = new PhoneLibrary(container, answers, () => TODAY);
-  return { phone, queue, watch, history };
+  const listed: unknown[] = [];
+  const shelf = new PhoneShelf(container, phone, ({ titleId }, present) => {
+    listed.push([titleId, present]);
+  });
+  return { phone, queue, watch, history, shelf, listed };
 }
 
 test("home starts with what you were watching, then Up Next", async () => {
@@ -204,4 +214,99 @@ test("a search that found nothing says whether the source answered", async () =>
     }).phone.search("dune", "screen", quiet);
   expect((await answer(0)).failed).toBe(false);
   expect((await answer(1)).failed).toBe(true);
+});
+
+/** The first title a search finds, the way the page gets to one. */
+async function first(phone: PhoneLibrary) {
+  const [card] = (await phone.search("any", "screen", quiet)).cards;
+  const known = card && phone.known(card.key);
+  if (!card || !known) throw new Error("nothing was found");
+  return { key: card.key, known };
+}
+const finds = (...results: readonly object[]) => ({ search: async () => ({ results }) as never });
+
+test("a saved title is on My list with its poster until it is taken off", async () => {
+  const { phone, shelf, listed } = library({
+    ...finds(film("5", "Keeper", "2020-01-01")),
+    page: async () => ({ artwork: { poster: "https://image.tmdb.org/t/p/w500/k.jpg" } }) as never,
+  });
+  const { key, known } = await first(phone);
+  shelf.save(known, true);
+  expect((await phone.title(key, quiet))?.saved).toBe(true);
+  const { saved } = await shelf.all(quiet);
+  expect(saved).toMatchObject([
+    { title: "Keeper", kind: "film", poster: "https://image.tmdb.org/t/p/w342/k.jpg" },
+  ]);
+  expect((await phone.home(quiet)).rows.map(({ label }) => label)).toEqual(["My list"]);
+  shelf.save(known, false);
+  expect((await shelf.all(quiet)).saved).toEqual([]);
+  expect(listed).toEqual([
+    ["5", true],
+    ["5", false],
+  ]);
+});
+
+test("an episode can be ticked off and back without playing it", async () => {
+  const { phone, shelf, watch } = library({
+    episodes: async () => [{ number: 3 }, { number: 4 }] as never,
+  });
+  watch("tmdb:1", "Half Watched", 1_800);
+  const key = (await phone.home(quiet)).rows[0]?.cards[0]?.key ?? "";
+  const known = phone.known(key);
+  if (!known) throw new Error("not listed");
+  const finished = async () =>
+    (await phone.episodes(key, 2, quiet))?.map((episode) => episode.finished ?? false);
+  await shelf.tick(known, { season: 2, episode: 4 }, true, quiet);
+  expect(await finished()).toEqual([false, true]);
+  await shelf.tick(known, { season: 2, episode: 4 }, false, quiet);
+  expect(await finished()).toEqual([false, false]);
+});
+
+test("a forgotten title leaves the history and Continue watching", async () => {
+  const { phone, shelf, watch } = library();
+  watch("tmdb:1", "Half Watched", 1_800);
+  watch("tmdb:2", "Seen", 3_000, true);
+  const { watched } = await shelf.all(quiet);
+  expect(watched.map(({ title, detail }) => [title, detail]).toSorted()).toEqual([
+    ["Half Watched", "S2 E3, 20 min left"],
+    ["Seen", "S2 E3, Watched"],
+  ]);
+  const known = phone.known(watched.find(({ title }) => title === "Half Watched")?.key ?? "");
+  if (!known) throw new Error("not listed");
+  shelf.forget(known);
+  expect((await shelf.all(quiet)).watched.map(({ title }) => title)).toEqual(["Seen"]);
+});
+
+test("a genre asks the catalog for that genre only, and what can be watched goes first", async () => {
+  const asked: unknown[] = [];
+  const { phone } = library({
+    search: async (intent) => {
+      asked.push(intent);
+      return {
+        results: [film("1", "Not Yet", "2027-01-15"), film("2", "Been Out", "2020-06-01")],
+      } as never;
+    },
+  });
+  const found = await phone.genre("horror", "screen", quiet);
+  expect(found?.cards.map(({ title }) => title)).toEqual(["Been Out", "Not Yet"]);
+  expect(asked).toMatchObject([{ query: "", filters: { genres: ["horror"], type: "movie" } }]);
+  expect(await phone.genre("made up", "screen", quiet)).toBeNull();
+});
+
+test("a series still to come says so, and one that just started does not", async () => {
+  const series = (airDate: string) => ({ ...film("1", "Show", airDate), type: "series" });
+  const note = async (airDate: string) => {
+    const { phone } = library(finds(series(airDate)));
+    return (await phone.title((await first(phone)).key, quiet))?.note;
+  };
+  expect(await note("2027-02-01")).toStartWith("Comes out on Feb 1, 2027");
+  expect(await note("2026-12-20")).toBeUndefined();
+});
+
+test("the home page ends with titles like the last one watched", async () => {
+  const { phone, watch } = library({}, [film("8", "Close to It", "2020-01-01")]);
+  watch("tmdb:1", "Half Watched", 1_800);
+  const last = (await phone.home(quiet)).rows.at(-1);
+  expect(last?.label).toBe("Because you watched Half Watched");
+  expect(last?.cards.map(({ title }) => title)).toEqual(["Close to It"]);
 });

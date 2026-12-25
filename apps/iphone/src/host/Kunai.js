@@ -137,10 +137,17 @@ async function fetchFor(id, { url, method, headers, body, follow }) {
 }
 
 async function answer(question) {
-  const { id, fetch, read, write, data, closed } = JSON.parse(question);
+  const { id, fetch, read, write, data, open, closed } = JSON.parse(question);
   if (closed) return page.done();
   try {
     if (fetch) return await fetchFor(id, fetch);
+    if (open) {
+      // Only trailers. A page must not get to open any other app.
+      if (!/^https:\/\/(?:www\.)?(?:youtube|dailymotion)\.com\//.test(open))
+        throw new Error("not a trailer");
+      Safari.open(open);
+      return await say(`kunai.reply(${id}, 200, "", {}, "")`);
+    }
     const name = read ?? write;
     if (!KEPT.has(name)) throw new Error("not one of Kunai's files");
     if (read) {

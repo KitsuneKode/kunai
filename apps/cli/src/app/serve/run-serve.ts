@@ -2,13 +2,18 @@ import { activateCachedProviderHotfixManifest } from "@/app/providers/provider-d
 import { CliUsageError } from "@/cli-args";
 import { createContainer, disposeContainer, type Container } from "@/container";
 import { openExternalUrl } from "@/infra/shell/open-external-url";
-import { queueHistoryMirror } from "@/services/media-actions/create-container-media-action-router";
+import {
+  mirrorListMembershipChange,
+  queueHistoryMirror,
+} from "@/services/media-actions/create-container-media-action-router";
 
 import { homeAddresses, type HomeAddress } from "./home-network";
 import { createPhoneGate } from "./phone-gate";
 import { PhoneLibrary } from "./phone-library";
 import { PhonePlayback } from "./phone-playback";
 import { createPhoneHandler, listenForPhones } from "./phone-server";
+import { changeSettings, readSettings } from "./phone-settings";
+import { PhoneShelf } from "./phone-shelf";
 import { drawQrCode, qrCode } from "./qr-code";
 
 export const SERVE_PORT = 8486;
@@ -80,7 +85,7 @@ function welcome(input: {
       : `Open ${input.link} on a phone on the same Wi-Fi.`,
     `Or open ${input.plain} and type the code ${code}`,
     "",
-    "Anyone on this Wi-Fi with the code can search, watch and see your history until you stop this.",
+    "Anyone on this Wi-Fi with the code can search, watch, and change your history, list and settings until you stop this.",
     "If the phone finds nothing, let Kunai through this computer's firewall.",
     "",
     "Press Ctrl+C to stop.",
@@ -119,11 +124,20 @@ async function serve(container: Container, options: ServeOptions): Promise<numbe
   const playback = new PhonePlayback(container, {
     onSaved: (titleId, saved) => queueHistoryMirror(container, titleId, saved),
   });
+  const library = new PhoneLibrary(container);
+  const shelf = new PhoneShelf(container, library, (item, present) => {
+    void mirrorListMembershipChange(container, item, { list: "watchlist", present });
+  });
   const handler = createPhoneHandler({
     gate,
     hosts,
-    library: new PhoneLibrary(container),
+    library,
     playback,
+    shelf,
+    settings: {
+      read: () => readSettings(container.config),
+      change: (body) => changeSettings(container.config, body),
+    },
     closing: stopping.signal,
     onError: (message) =>
       container.diagnosticsService.record({
