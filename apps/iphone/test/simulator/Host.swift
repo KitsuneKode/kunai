@@ -136,7 +136,8 @@ final class Host: UIResponder, UIApplicationDelegate, WKNavigationDelegate, WKSc
     let address = asked.forProperty("url").toString()!
     guard let url = URL(string: address) else {
       say("request - bad address \(address)")
-      return void(done.call(withArguments: ["bad address"]))
+      done.call(withArguments: ["bad address"])
+      return
     }
     var request = URLRequest(url: url)
     request.httpMethod = asked.forProperty("method").toString()
