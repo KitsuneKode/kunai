@@ -304,11 +304,11 @@ describe("release build shared options", () => {
     // Pinned on purpose: raising the ratchet has to be a deliberate edit with a
     // documented measurement in build-shared.ts, not a number that drifts up
     // whenever a bundle grows.
-    // Last raised 3391 → 3419 for the phone page and VLC's menu, measured with
+    // Last raised 3419 → 3420 for asking sources side by side, measured with
     // Bun 1.5.0 (see build-shared.ts).
     expect(NPM_BUNDLE_BUDGET_KB).toBe(3_420);
-    expect(() => assertNpmBundleBudget(3_501_056)).not.toThrow();
-    expect(() => assertNpmBundleBudget(3_501_057)).toThrow("budget 3419 KiB");
+    expect(() => assertNpmBundleBudget(3_502_080)).not.toThrow();
+    expect(() => assertNpmBundleBudget(3_502_081)).toThrow("budget 3420 KiB");
   });
 
   test("enforces per-target compiled binary size budget and supports bytecode opt-in", () => {
