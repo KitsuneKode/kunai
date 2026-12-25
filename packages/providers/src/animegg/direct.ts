@@ -456,9 +456,7 @@ export const animeggProviderModule: CoreProviderModule = {
     const gated = await selectVerifiedStream({
       streams: [
         resolvedSelected,
-        ...selection.ordered
-          .filter((stream) => stream.id !== resolvedSelected.id)
-          .map((stream) => stream),
+        ...selection.ordered.filter((stream) => stream.id !== resolvedSelected.id),
       ],
       context,
       signal: context.signal,
