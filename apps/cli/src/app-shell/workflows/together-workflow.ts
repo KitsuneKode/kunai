@@ -25,8 +25,21 @@ const random = (below: number) => {
   return value % below;
 };
 
-const tell = ({ stateManager }: Container, note: string) =>
+/** Words for the screen: on the room's line while something plays, else where notes go. */
+function tell({ stateManager, watchTogether }: Container, note: string): void {
+  watchTogether.note(note);
   stateManager.dispatch({ type: "SET_PLAYBACK_FEEDBACK", note });
+}
+
+/** Something the person has to see before going on. */
+async function explain(words: string): Promise<void> {
+  await chooseFromListShell({
+    title: "Watch together",
+    subtitle: words,
+    filter: "never",
+    options: [{ value: true, label: "OK" }],
+  });
+}
 
 /** Why there can be no room here, or null. */
 function whyNot({ watchTogether, config, stateManager }: Container): string | null {
@@ -98,9 +111,13 @@ function roomLink({ stateManager }: Container, room: WatchRoomRef): string | nul
 async function copyRoomLink(container: Container, room: WatchRoomRef): Promise<void> {
   const link = roomLink(container, room);
   const address = link ?? `${room.server}/${room.name}`;
-  const copied = await copyToClipboard(address);
-  const what = link ? "Room link" : "Room address";
-  tell(container, copied ? `${what} copied. Send it to your friends` : `${what}: ${address}`);
+  if (await copyToClipboard(address)) {
+    tell(container, `Room ${link ? "link" : "address"} copied. Send it to your friends`);
+    return;
+  }
+  // No clipboard here, so the link itself has to be on the screen.
+  const { openShareQrShell } = await import("@/app-shell/share-qr-shell");
+  await openShareQrShell({ title: "Watch together", url: address, shortCode: null, copied: false });
 }
 
 /** Go in, asking for the password when the last try needed one. */
@@ -119,7 +136,7 @@ async function enter(container: Container, room: WatchRoomRef): Promise<void> {
   }
   watchTogether.join(room, password);
   if (isOperatorRoom(room.name)) {
-    tell(container, "Only this room's operators can pause and jump for everyone");
+    await explain("Only this room's operators can pause and jump for everyone");
   }
 }
 
@@ -128,7 +145,7 @@ export async function openWatchTogether(container: Container): Promise<"handled"
   if (container.watchTogether.getState()) return await openRoom(container);
   const reason = whyNot(container);
   if (reason) {
-    tell(container, reason);
+    await explain(reason);
     return "handled";
   }
   const { config, stateManager } = container;
@@ -188,7 +205,7 @@ async function joinTyped(container: Container): Promise<boolean> {
   if (typed === null) return false;
   const ref = parsePlaybackTargetRef(typed);
   if (ref && !ref.room) {
-    tell(container, "That link opens a title, but has no room in it");
+    await explain("That link opens a title, but has no room in it");
     return false;
   }
   if (ref) {
@@ -199,7 +216,7 @@ async function joinTyped(container: Container): Promise<boolean> {
   }
   const room = parseRoom(typed, container.config.getRaw().watchTogether.server);
   if (!room) {
-    tell(container, "That is not a room name. They have up to 35 letters");
+    await explain("That is not a room name. They have up to 35 letters");
     return false;
   }
   return await askToJoin(container, room);
@@ -209,7 +226,7 @@ async function joinTyped(container: Container): Promise<boolean> {
 export async function askToJoin(container: Container, room: WatchRoomRef): Promise<boolean> {
   const reason = whyNot(container);
   if (reason) {
-    tell(container, reason);
+    await explain(reason);
     return false;
   }
   for (;;) {
@@ -242,7 +259,7 @@ async function openRoom(container: Container): Promise<"handled"> {
   const link = connection === "on" ? `${encrypted ? "encrypted" : "not encrypted"}` : "connecting";
   const picked = await chooseFromListShell<"go" | "stay" | "copy" | "say" | "leave">({
     title: people.length > 0 ? describePeople(people) : "Watch together",
-    subtitle: [`Room ${room.name} on ${host}, ${link}`, motd].filter(Boolean).join(". "),
+    subtitle: `Room ${room.name} on ${host}, ${link}${motd && `. The server says: ${motd}`}`,
     filter: "never",
     options: [
       ...(offer

@@ -136,7 +136,14 @@ export function createWatchTogether(deps: WatchTogetherDeps) {
   const gapsSaid = new Set<string>();
 
   const seconds = () => deps.now() / 1_000;
-  const shown = (name: string) => plainText(name, LONGEST_NAME) || "Someone";
+  /** The server adds "_" to a name that is taken in any of its rooms, not only in this one. */
+  const shown = (name: string) => {
+    const bare = name.replace(/_+$/, "");
+    const alone = ![...seats.keys()].some(
+      (other) => other !== name && other.replace(/_+$/, "") === bare,
+    );
+    return plainText(alone ? bare : name, LONGEST_NAME) || "Someone";
+  };
   const show = (change: Partial<RoomState>) => {
     if (!state) return;
     state = { ...state, ...change };
@@ -328,6 +335,8 @@ export function createWatchTogether(deps: WatchTogetherDeps) {
       seek: change.seek,
     });
     client.changed(change.seek);
+    // What someone else did before this is over now.
+    if (state?.line) show({ line: null });
     return true;
   };
 
@@ -601,6 +610,8 @@ export function createWatchTogether(deps: WatchTogetherDeps) {
     },
     leave,
     answer,
+    /** One line for the person here only. */
+    note: (words: string) => say(words, false),
     chat(message: string): void {
       client?.chat(message);
       say(`${shown(me)}: ${plainText(message, LONGEST_LINE)}`, false);

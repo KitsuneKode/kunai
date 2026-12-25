@@ -105,8 +105,8 @@ export function createFakeSyncplayServer(clock: ReturnType<typeof createFakeCloc
     });
     to.clientClock = 0;
   };
-  const tell = (message: JsonObject, except?: Watcher) => {
-    for (const watcher of watchers) if (watcher !== except) watcher.send(message);
+  const tell = (room: string, message: JsonObject) => {
+    for (const watcher of watchers) if (watcher.room === room) watcher.send(message);
   };
 
   const onState = (from: Watcher, body: JsonObject) => {
@@ -145,7 +145,7 @@ export function createFakeSyncplayServer(clock: ReturnType<typeof createFakeCloc
       if (!live) return;
       live = false;
       if (watcher && watchers.delete(watcher)) {
-        tell({
+        tell(watcher.room, {
           Set: {
             user: { [watcher.name]: { room: { name: watcher.room }, event: { left: true } } },
           },
@@ -194,7 +194,7 @@ export function createFakeSyncplayServer(clock: ReturnType<typeof createFakeCloc
             features: { chat: true, maxChatMessageLength: 150 },
           },
         });
-        tell({
+        tell(mine.room, {
           Set: {
             user: {
               [name]: {
@@ -216,6 +216,7 @@ export function createFakeSyncplayServer(clock: ReturnType<typeof createFakeCloc
       if ("List" in message) {
         const people: Record<string, JsonObject> = {};
         for (const one of watchers) {
+          if (one.room !== watcher.room) continue;
           people[one.name] = { file: one.file ?? {}, isReady: one.ready, features: one.features };
         }
         send({ List: { [watcher.room]: people } });
@@ -224,15 +225,19 @@ export function createFakeSyncplayServer(clock: ReturnType<typeof createFakeCloc
         const { file, ready } = message.Set;
         if (file !== undefined) {
           watcher.file = file;
-          tell({ Set: { user: { [watcher.name]: { room: { name: watcher.room }, file } } } });
+          tell(watcher.room, {
+            Set: { user: { [watcher.name]: { room: { name: watcher.room }, file } } },
+          });
         }
         if (isJsonObject(ready)) {
           watcher.ready = ready.isReady === true;
-          tell({ Set: { ready: { username: watcher.name, isReady: watcher.ready } } });
+          tell(watcher.room, {
+            Set: { ready: { username: watcher.name, isReady: watcher.ready } },
+          });
         }
       }
       if (isJsonString(message.Chat)) {
-        tell({ Chat: { username: watcher.name, message: message.Chat } });
+        tell(watcher.room, { Chat: { username: watcher.name, message: message.Chat } });
       }
       if (isJsonObject(message.State)) onState(watcher, message.State);
     };

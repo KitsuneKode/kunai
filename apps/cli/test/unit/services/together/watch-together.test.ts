@@ -238,6 +238,19 @@ describe("in a room", () => {
   });
 });
 
+test("a name another room has taken still reads as it was typed", () => {
+  const { clock, server, seat } = cinema();
+  const stranger = seat("Sam");
+  stranger.together.join({ room: { ...ROOM, name: "elsewhere" }, name: "Sam", hideTitle: false });
+  clock.pass(1);
+  const sam = seat("Sam");
+  sam.play(EPISODE);
+  sam.join();
+  clock.pass(2);
+  expect(server.names()).toContain("Sam_");
+  expect(sam.people()).toEqual(["Sam watching"]);
+});
+
 describe("waiting", () => {
   test("everyone stops while someone loads, and goes on when they are ready", () => {
     const { clock, sam, ana } = two();

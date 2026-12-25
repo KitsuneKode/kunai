@@ -78,7 +78,7 @@ export function isOperatorRoom(name: string): boolean {
 
 /** Anything from the network, safe to print on one line. */
 export function plainText(raw: string, length: number): string {
-  return sanitizeTerminalText(raw).replace(/\s+/g, " ").trim().slice(0, length);
+  return sanitizeTerminalText(raw.replace(/\s+/g, " ")).trim().slice(0, length);
 }
 
 export function cleanName(typed: string): string {
