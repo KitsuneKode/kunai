@@ -101,7 +101,7 @@ const PICKED_TEXT = [
 const isTrue = (expression: string) => () => page(expression);
 
 let steps = 0;
-async function step(name: string, act: () => Promise<unknown>): Promise<void> {
+async function step<T>(name: string, act: () => Promise<T>): Promise<void> {
   const began = Date.now();
   await act();
   steps += 1;
