@@ -39,6 +39,7 @@ import { BackgroundWorkScheduler } from "../services/background/BackgroundWorkSc
 import { fetchArmIdGraph } from "../services/catalog/arm-client";
 import { CatalogIdentityService } from "../services/catalog/CatalogIdentityService";
 import { createCatalogScheduleService } from "../services/catalog/CatalogScheduleService";
+import { createEpisodeMarksService } from "../services/catalog/create-episode-marks-service";
 import { ResultEnrichmentService } from "../services/catalog/ResultEnrichmentService";
 import { TimelineService } from "../services/catalog/TimelineService";
 import { bindTitleDetailCrosswalk, fetchTitleDetail } from "../services/catalog/TitleDetailService";
@@ -453,6 +454,7 @@ export function bootstrapServices(input: {
     arm: { fetchIds: fetchArmIdGraph },
     cache: persistence.catalogCrosswalk,
   });
+  const episodeMarks = createEpisodeMarksService(recommendationCache);
   // Let title-detail resolution reuse the cached AniList->TMDB mapping instead
   // of inferring a catalog from the id's shape. High confidence only: a wrong
   // TMDB id renders an unrelated title, which is strictly worse than resolving
@@ -584,6 +586,7 @@ export function bootstrapServices(input: {
     timelineService,
     resultEnrichmentService,
     catalogIdentityService,
+    episodeMarks,
     historyMetadataHealer,
     historyCatalogEpisodeCounts,
     updateService,

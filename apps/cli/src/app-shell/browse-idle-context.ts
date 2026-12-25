@@ -39,6 +39,7 @@ type IdleContextContainer = Pick<
   | "listService"
   | "followedTitleRepository"
   | "config"
+  | "episodeMarks"
 >;
 
 function queuedHomeTitles(
@@ -120,6 +121,7 @@ export async function buildBrowseIdleContext(
       return cachedContinuationSignals({
         entry: anchor,
         releaseProgress: releaseByTitle.get(titleId),
+        container,
         offline: offlineContinuationSignal(
           false,
           asset?.season !== undefined && asset.episode !== undefined

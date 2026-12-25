@@ -534,6 +534,7 @@ export function isPostPlayPlaybackRestartResult(
     result === "resume" ||
     result === "replay" ||
     result === "next" ||
+    result === "play-skipped" ||
     result === "previous" ||
     result === "next-season" ||
     result === "recover" ||

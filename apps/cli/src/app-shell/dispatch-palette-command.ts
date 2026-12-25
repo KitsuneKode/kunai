@@ -26,6 +26,7 @@ export type PaletteCommandResult =
   | "stop-after-current"
   | "resume"
   | "next"
+  | "play-skipped"
   | "previous"
   | "next-season"
   | "replay"

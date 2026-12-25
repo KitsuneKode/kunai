@@ -41,6 +41,7 @@ describe("command registry contexts", () => {
       "playlist-add",
       "queue-season",
       "next",
+      "play-skipped",
       "previous",
       "toggle-autoplay",
       "toggle-autoskip",
@@ -108,6 +109,7 @@ describe("command registry contexts", () => {
   test("keeps post-playback commands as the broader safe menu", () => {
     expect([...COMMAND_CONTEXTS.postPlayback]).toEqual([
       "next",
+      "play-skipped",
       "replay",
       "mark-anime",
       "mark-series",

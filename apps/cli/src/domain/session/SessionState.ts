@@ -27,6 +27,7 @@ import type {
   TitleInfo,
   VideoMeta,
 } from "../types";
+import type { EpisodeNavigationState } from "./episode-navigation";
 import { rankFuzzyMatches } from "./fuzzy-match";
 import {
   DEFAULT_LAYOUT_PREFERENCES,
@@ -85,20 +86,7 @@ export function isPlaybackTransportStarted(status: PlaybackStatus): boolean {
 
 export type SearchStatus = "idle" | "loading" | "ready" | "error";
 
-export interface EpisodeNavigationState {
-  readonly hasPrevious: boolean;
-  readonly hasNext: boolean;
-  readonly hasNextSeason: boolean;
-  readonly hasUpcomingNext: boolean;
-  readonly previousLabel?: string;
-  readonly nextLabel?: string;
-  readonly nextSeasonLabel?: string;
-  readonly upcomingNextLabel?: string;
-  readonly previousUnavailableReason?: string;
-  readonly nextUnavailableReason?: string;
-  readonly nextSeasonUnavailableReason?: string;
-}
-
+export type { EpisodeNavigationState };
 export type { OverlayPickerOption, PickerOverlayState } from "./picker-overlay";
 
 export type OverlayState =

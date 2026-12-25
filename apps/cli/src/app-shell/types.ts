@@ -99,6 +99,7 @@ export type ShellAction =
   | "sync-disconnect"
   | "pick-episode"
   | "next"
+  | "play-skipped"
   | "previous"
   | "next-season"
   | "clear-cache"
@@ -602,6 +603,7 @@ export function toShellAction(commandId: AppCommandId): ShellAction {
     case "memory":
     case "pick-episode":
     case "next":
+    case "play-skipped":
     case "previous":
     case "next-season":
     case "clear-cache":

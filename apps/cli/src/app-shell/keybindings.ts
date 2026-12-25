@@ -135,6 +135,16 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
     docs: { tier: "core", order: 80 },
   },
   {
+    id: "player-skipped",
+    chord: { input: "t" },
+    label: "Play the filler or recap that Next goes past",
+    hintLabel: "play skipped",
+    scope: "player",
+    group: "In the player",
+    commandId: "play-skipped",
+    docs: { tier: "surface", order: 85 },
+  },
+  {
     id: "player-previous",
     chord: { input: "p" },
     display: "p, Shift+P",
@@ -401,6 +411,16 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
     hintLabel: "diagnostics",
     scope: "postPlayback",
     group: "After playback",
+  },
+  {
+    id: "post-skipped",
+    chord: { input: "t" },
+    label: "Play the filler or recap that Next goes past",
+    hintLabel: "play skipped",
+    scope: "postPlayback",
+    group: "After playback",
+    commandId: "play-skipped",
+    docs: { tier: "surface", order: 545 },
   },
   {
     id: "post-episode",

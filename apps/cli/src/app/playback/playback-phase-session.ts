@@ -47,9 +47,8 @@ export type PlaybackPhaseHost = {
   readonly ledger: PlaybackLedgerSlot;
   readonly prefetchTiming?: EpisodePrefetchTiming;
   /** The episode auto-next countdown, owned by the phase. */
-  readonly runAutoNextCountdown: (
-    episode: EpisodeInfo,
-  ) => Promise<"continue" | "cancelled" | "skipped">;
+  /** Counts down, then answers with the episode to play, or null when it was stopped. */
+  readonly runAutoNextCountdown: (episode: EpisodeInfo) => Promise<EpisodeInfo | null>;
 };
 
 export type PlaybackPhaseSession = {
@@ -239,6 +238,10 @@ export function createPlaybackLoopState(
       readonly resumeInterruptedAutoplay?: boolean;
     } = {},
   ) => {
+    const { skipped } = stateManager.getState().episodeNavigation;
+    const landedPast =
+      skipped?.landsOn?.season === target.season && skipped.landsOn.episode === target.episode;
+    const arrivedPast = landedPast ? skipped.note : undefined;
     const result = await applyPlaybackEpisodeNavigation({
       episode: target,
       session: run.playbackSession,
@@ -249,10 +252,12 @@ export function createPlaybackLoopState(
       effects: {
         cancelPrefetch: (reason) => episodePrefetch.cancel(reason),
         showLoadingOverlay: (targetEpisode) =>
-          applyMpvEpisodeLoadingOverlay(playerControl.getActive(), targetEpisode),
+          applyMpvEpisodeLoadingOverlay(playerControl.getActive(), targetEpisode, arrivedPast),
         startNavigationToEpisode,
-        selectEpisode: (targetEpisode) =>
-          stateManager.dispatch({ type: "SELECT_EPISODE", episode: targetEpisode }),
+        selectEpisode: (targetEpisode) => {
+          stateManager.dispatch({ type: "SELECT_EPISODE", episode: targetEpisode });
+          stateManager.dispatch({ type: "SET_EPISODE_NAVIGATION", navigation: { arrivedPast } });
+        },
         setStopAfterCurrent: (enabled) =>
           stateManager.dispatch({ type: "SET_SESSION_STOP_AFTER_CURRENT", enabled }),
         setAutoplayPaused: (paused) =>

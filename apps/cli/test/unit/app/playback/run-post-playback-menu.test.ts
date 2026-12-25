@@ -131,7 +131,7 @@ function createDeps(overrides: Partial<PostPlaybackMenuDeps> = {}): TestDeps {
     routeShellAction: async (action) => action,
     updatePlaybackFeedback: () => {},
     transitionPlaybackSession: (session) => session,
-    runAutoNextCountdown: async () => "cancelled",
+    runAutoNextCountdown: async () => null,
     navigatePlaybackEpisode: async () => startFromBeginning(),
     completeSourceTrackPick: async () => startFromBeginning(),
     handoffNextEpisodePrefetch: async () => {},
@@ -288,7 +288,7 @@ describe("runPostPlaybackMenu", () => {
     const deps = createDeps({
       runAutoNextCountdown: async () => {
         countdownOffered = true;
-        return "cancelled";
+        return null;
       },
       openPlaybackShell: async () => "quit",
     });
@@ -314,7 +314,7 @@ describe("runPostPlaybackMenu", () => {
     const deps = createDeps({
       runAutoNextCountdown: async () => {
         countdownCalls += 1;
-        return "cancelled";
+        return null;
       },
       openPlaybackShell: async () => "quit",
     });

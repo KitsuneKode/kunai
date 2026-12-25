@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { buildTracksPanelData } from "@/app-shell/tracks-panel-data";
 import { prepareOfflinePlaybackLaunch } from "@/app/offline/offline-playback-launch";
 import { createContainer, disposeContainer } from "@/container";
-import type { PlaybackResult, StreamInfo, TitleInfo } from "@/domain/types";
+import type { EpisodeInfo, PlaybackResult, StreamInfo, TitleInfo } from "@/domain/types";
 import type { PlayerOptions } from "@/infra/player/PlayerService";
 import { DownloadJobsRepository } from "@kunai/storage";
 
@@ -287,7 +287,9 @@ async function main() {
     // The countdown UI has its own injected-clock tests; bypass only that UI
     // wait while exercising the real phase's EOF policy and prefetch handoff.
     const phase = new PlaybackPhase();
-    Object.assign(phase, { runAutoNextCountdown: async () => "continue" });
+    Object.assign(phase, {
+      runAutoNextCountdown: async (...[, next]: [object, EpisodeInfo]) => next,
+    });
     const result = await phase.execute(title, { container, signal: stop.signal });
     console.log(
       "RESULT " +

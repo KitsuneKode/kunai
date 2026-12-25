@@ -7,6 +7,7 @@ import {
   hasDualContinueSources,
   type ContinueSourcePreference,
 } from "@/services/continuation/continuation-source";
+import { historyEpisodeSkip } from "@/services/continuation/history-episode-skip";
 import {
   correctedHistoryMediaKind,
   historyContentType,
@@ -87,7 +88,7 @@ export function historyDataFor(
     container.historyCatalogEpisodeCounts,
   );
   const context: HistoryPickerOptionsContext = {
-    nextReleases: readCachedHistoryNextReleases(pairs, cached),
+    nextReleases: readCachedHistoryNextReleases(pairs, cached, historyEpisodeSkip(container)),
     projections: readCachedHistoryProjections(pairs, container, cached, catalogBounds),
     releaseSignals: readCachedHistoryReleaseSignals(pairs, cached),
     catalogBounds,

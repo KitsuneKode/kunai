@@ -10,6 +10,7 @@
 
 import { withTimeoutSignal } from "@/infra/abort/timeout-signal";
 import { lookupFetch } from "@/services/network/lookup-fetch";
+import { isJsonObject, type JsonValue } from "@kunai/types";
 
 export const ARM_IDS_API = "https://arm.haglund.dev/api/v2/ids";
 export const ARM_TMDB_API = "https://arm.haglund.dev/api/v2/themoviedb";
@@ -107,6 +108,42 @@ export async function fetchArmIdGraph(
     }
     const payload = (await res.json()) as unknown;
     return parseArmIdsPayload(payload);
+  } catch {
+    return undefined;
+  }
+}
+
+/** One MyAnimeList entry that makes up part of a TMDB show. */
+export type ArmShowEntry = {
+  readonly malId: string;
+  /** The TMDB season it belongs to, or null when ARM does not name one. */
+  readonly season: number | null;
+};
+
+/** Every TV entry of a TMDB payload. Films and specials (season 0) are not episodes of it. */
+export function parseArmShowEntries(payload: JsonValue): readonly ArmShowEntry[] {
+  if (!Array.isArray(payload)) return [];
+  return payload.flatMap((row: JsonValue) => {
+    if (!isJsonObject(row) || (row.media !== "TV" && row.media !== "ONA")) return [];
+    const malId = numericIdToString(row.myanimelist);
+    const season = parseRow(row)?.tmdbSeason ?? null;
+    return malId && season !== 0 ? [{ malId, season }] : [];
+  });
+}
+
+/** The MyAnimeList entries of a TMDB show: empty when it is not an anime, undefined on failure. */
+export async function fetchArmShowEntries(
+  tmdbId: string,
+  signal?: AbortSignal,
+): Promise<readonly ArmShowEntry[] | undefined> {
+  try {
+    const res = await lookupFetch(`${ARM_TMDB_API}?id=${encodeURIComponent(tmdbId)}`, {
+      signal: withTimeoutSignal(signal, ARM_TIMEOUT_MS),
+      headers: { accept: "application/json" },
+    });
+    if (res.ok) return parseArmShowEntries((await res.json()) as JsonValue);
+    await res.body?.cancel().catch(() => undefined);
+    return res.status === 404 ? [] : undefined;
   } catch {
     return undefined;
   }

@@ -1296,6 +1296,7 @@ local HELP_KEYS = {
 	{ "m", "title-control-menu" },
 	{ "d", "player-diagnostics" },
 	{ "w", "player-up-next" },
+	{ "t", "player-skipped" },
 }
 for _, entry in ipairs(HELP_KEYS) do
 	mp.add_forced_key_binding(entry[1], "kunai-help-" .. entry[2], help_key(entry[2]), { repeatable = false })
