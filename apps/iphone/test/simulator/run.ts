@@ -8,6 +8,8 @@ import { join } from "node:path";
 
 import { $ } from "bun";
 
+/** `0` plays in the iPhone's full-screen player only, as some apps ask of their pages. */
+const inline = process.argv[2] === "0" ? "0" : "1";
 const LIMIT_MS = 9 * 60_000;
 const ID = "dev.kunai.simulator";
 const here = import.meta.dir;
@@ -53,11 +55,22 @@ if (phone.state !== "Booted") await $`xcrun simctl boot ${phone.udid}`;
 await $`xcrun simctl bootstatus ${phone.udid}`.quiet();
 await $`xcrun simctl install ${phone.udid} ${app}`;
 
-const running = Bun.spawn(["xcrun", "simctl", "launch", "--console-pty", phone.udid, ID], {
-  env: { ...process.env, SIMCTL_CHILD_INLINE: process.env.INLINE ?? "1" },
-  stdout: "pipe",
-  stderr: "inherit",
-});
+const running = Bun.spawn(
+  [
+    "env",
+    `SIMCTL_CHILD_INLINE=${inline}`,
+    "xcrun",
+    "simctl",
+    "launch",
+    "--console-pty",
+    phone.udid,
+    ID,
+  ],
+  {
+    stdout: "pipe",
+    stderr: "inherit",
+  },
+);
 const limit = setTimeout(() => running.kill(), LIMIT_MS);
 const start = performance.now();
 let rest = "";

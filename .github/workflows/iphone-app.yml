@@ -38,9 +38,7 @@ jobs:
       - run: bun run --cwd apps/iphone page
       - name: Use it
         continue-on-error: true
-        env:
-          INLINE: ${{ matrix.inline }}
-        run: bun run --cwd apps/iphone simulator 2>&1 | tee "$RUNNER_TEMP/iphone.log"
+        run: bun run --cwd apps/iphone simulator ${{ matrix.inline }} 2>&1 | tee "$RUNNER_TEMP/iphone.log"
       - name: Keep the pictures
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # actions/upload-artifact@v7
