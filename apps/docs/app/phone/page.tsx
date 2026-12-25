@@ -65,7 +65,8 @@ const ANDROID: readonly Step[] = [
     after: (
       <>
         Open the file when it is there. Android asks once whether your browser may install apps.
-        Allow it, go back and tap <b>Install</b>.
+        Allow it, go back and tap <b>Install</b>. You can turn that off again afterwards, in
+        Android's settings under <b>Install unknown apps</b>.
       </>
     ),
   },
@@ -114,7 +115,7 @@ export default function PhonePage() {
           <h2 id="android" className="big big--2 sub">
             On Android
           </h2>
-          <p>You need Android 9 or newer and a 64-bit phone.</p>
+          <p>You need Android 9 or newer and a 64-bit ARM phone.</p>
           <Steps steps={ANDROID} />
         </div>
       </section>
