@@ -20,6 +20,7 @@ import type {
 } from "@kunai/types";
 
 import { createExhaustedResult, emitTraceEvent } from "../shared/resolve-helpers";
+import { buildDirectYoutubeMediaForQuality } from "./direct-media";
 import { mapFlatSearchEntry, mapYtDlpLiveStatus } from "./flat-search-entry";
 import { formatDurationSeconds } from "./format-duration";
 import { buildYoutubeWatchUrl, parseYoutubeCatalogId } from "./ids";
@@ -84,6 +85,14 @@ function resolveMetadataService(config: YoutubeProviderConfig): YoutubeMetadataS
 
 export function getCachedYoutubeVideoMetadata(videoId: string): YoutubeVideoMetadata | null {
   return globalYoutubeConfig.metadataService?.get(videoId) ?? null;
+}
+
+export function invalidateYoutubeVideoMetadata(videoId: string): void {
+  globalYoutubeConfig.metadataService?.invalidate?.(videoId);
+}
+
+export function getYoutubeRateLimitRemainingMs(): number {
+  return globalYoutubeConfig.metadataService?.getRateLimitRemainingMs?.() ?? 0;
 }
 
 export function getYoutubeProviderConfig(): Readonly<YoutubeProviderConfig> {
@@ -589,43 +598,60 @@ async function resolveYoutube(
               : audioLangs,
         }));
 
+    const nowMs = Date.parse(context.now()) || Date.now();
     const streams: StreamCandidate[] = lanes.flatMap((lane, laneIndex) =>
-      preparedQualities.map(({ entry, variantId, ytdlFormat, audioLanguages }) => ({
-        id: streamId(entry.formatId, lane.client),
-        providerId: YOUTUBE_PROVIDER_ID,
-        sourceId: lane.sourceId,
-        variantId,
-        url: watchUrl,
-        protocol: "youtube" as const,
-        container: "unknown" as const,
-        qualityLabel: entry.label,
-        qualityRank: entry.rank,
-        dynamicRange: entry.dynamicRange,
-        audioLanguages,
-        requiresYtdl: true,
-        headers: {},
-        // Later lanes are fallbacks, so rank them below the first.
-        confidence: (ytInfo ? 0.95 : 0.85) - laneIndex * 0.05,
-        cachePolicy,
-        metadata: {
-          ytdlFormat,
-          formatId: mappedFormats.length > 0 && !audioOnly ? entry.formatId : undefined,
-          // Read back by the player so each lane asks yt-dlp for its own client
-          // rather than the global default.
-          extractorArgs: lane.extractorArgs,
-          playerClient: lane.client,
-          videoId,
-          durationSeconds: ytInfo?.durationSeconds,
-          isLive,
-          liveStatus,
-          audioOnly,
-          originalAudioLanguage: ytInfo?.originalAudioLanguage,
-          ...(ytInfo?.chapters?.length ? { chapters: ytInfo.chapters } : undefined),
-          // Read back by diagnostics: a resolve that ran without metadata has an
-          // unverified quality ladder, so a wrong rendition is explainable.
-          metadataUnavailable,
-        },
-      })),
+      preparedQualities.map(({ entry, variantId, ytdlFormat, audioLanguages }) => {
+        // Direct media addresses belong to the primary lane that extracted them;
+        // fallback lanes (when the user configured multiple clients) run ytdl_hook
+        // with their own client instead of replaying lane 0's addresses.
+        const directMedia =
+          laneIndex === 0 && ytInfo
+            ? buildDirectYoutubeMediaForQuality({
+                quality: entry,
+                audioTracks: ytInfo.audioTracks,
+                preferredAudioLanguage: preferredAudio,
+                audioOnly,
+                now: nowMs,
+              })
+            : undefined;
+        return {
+          id: streamId(entry.formatId, lane.client),
+          providerId: YOUTUBE_PROVIDER_ID,
+          sourceId: lane.sourceId,
+          variantId,
+          url: watchUrl,
+          protocol: "youtube" as const,
+          container: "unknown" as const,
+          qualityLabel: entry.label,
+          qualityRank: entry.rank,
+          dynamicRange: entry.dynamicRange,
+          audioLanguages,
+          requiresYtdl: true,
+          headers: {},
+          // Later lanes are fallbacks, so rank them below the first.
+          confidence: (ytInfo ? 0.95 : 0.85) - laneIndex * 0.05,
+          cachePolicy,
+          metadata: {
+            ytdlFormat,
+            formatId: mappedFormats.length > 0 && !audioOnly ? entry.formatId : undefined,
+            // Read back by the player so each lane asks yt-dlp for its own client
+            // rather than the global default.
+            extractorArgs: lane.extractorArgs,
+            playerClient: lane.client,
+            videoId,
+            durationSeconds: ytInfo?.durationSeconds,
+            isLive,
+            liveStatus,
+            audioOnly,
+            originalAudioLanguage: ytInfo?.originalAudioLanguage,
+            ...(directMedia ? { directMedia } : undefined),
+            ...(ytInfo?.chapters?.length ? { chapters: ytInfo.chapters } : undefined),
+            // Read back by diagnostics: a resolve that ran without metadata has an
+            // unverified quality ladder, so a wrong rendition is explainable.
+            metadataUnavailable,
+          },
+        };
+      }),
     );
 
     const primaryLane = lanes[0];

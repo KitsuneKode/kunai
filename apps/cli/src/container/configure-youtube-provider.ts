@@ -4,7 +4,9 @@ import type { KitsuneConfig } from "@/services/persistence/ConfigService";
 import {
   configureYoutubeProvider,
   createYoutubeMetadataService,
+  earliestYoutubeMetadataExpiryMs,
   parseCachedYoutubeMetadata,
+  YOUTUBE_DIRECT_URL_EXPIRY_MARGIN_MS,
   YOUTUBE_METADATA_TTL_MS,
   YOUTUBE_METADATA_SCHEMA_VERSION,
 } from "@kunai/providers/youtube";
@@ -94,14 +96,27 @@ export function applyYoutubeProviderConfig(
       return normalized;
     },
     set(videoId: string, metadata: YoutubeVideoMetadata): void {
-      const now = new Date();
+      if (metadata.isLive || metadata.liveStatus === "is_upcoming") return;
+      const nowMs = Date.now();
+      const earliestUrlExpiry = earliestYoutubeMetadataExpiryMs(metadata);
+      const maxExpiryMs =
+        earliestUrlExpiry !== undefined
+          ? Math.min(
+              nowMs + YOUTUBE_METADATA_TTL_MS,
+              earliestUrlExpiry - YOUTUBE_DIRECT_URL_EXPIRY_MARGIN_MS,
+            )
+          : nowMs + YOUTUBE_METADATA_TTL_MS;
+      if (maxExpiryMs <= nowMs) return;
       youtubeMetadataCache.upsert({
         videoId,
         payloadJson: JSON.stringify(metadata),
         source: "yt-dlp",
-        fetchedAt: now.toISOString(),
-        expiresAt: new Date(now.getTime() + YOUTUBE_METADATA_TTL_MS).toISOString(),
+        fetchedAt: new Date(nowMs).toISOString(),
+        expiresAt: new Date(maxExpiryMs).toISOString(),
       });
+    },
+    delete(videoId: string): void {
+      youtubeMetadataCache.delete(videoId);
     },
   };
 
