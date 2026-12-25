@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-25T15:30:00Z"
+lastReviewed: "2026-12-25T15:45:00Z"
 ---
 
 # Kunai — Repo Infrastructure
@@ -238,7 +238,7 @@ The invariant is enforced two ways:
 | `test`              | unit tests of every package                                          | always           |
 | `cli-integration`   | CLI integration tests without the installers, then the agent loop    | CLI or installer |
 | `installer-scripts` | shellcheck, shfmt, PSScriptAnalyzer, and `install.sh` tests on Linux | installer        |
-| `windows-cli`       | CLI tests in two halves, real mpv, storage suite                     | CLI or installer |
+| `windows-cli`       | CLI tests in three parts, real mpv, storage suite                    | CLI or installer |
 | `installer-pwsh`    | `install.ps1` tests on Linux and Windows, one file per machine       | installer        |
 | `windows-binary`    | compiled binary through the Node npm launcher                        | CLI or installer |
 | `macos-cli`         | CLI tests in two halves, `install.sh` on BSD tools, storage suite    | CLI or installer |
@@ -414,9 +414,9 @@ protocol; release promotion and attestation remain downstream protected gates.
 
 ### Windows parity
 
-`windows-cli` is a blocking `windows-latest` job, sharded two ways. Each shard
+`windows-cli` is a blocking `windows-latest` job, sharded three ways. Each shard
 provisions native mpv, so the real named-pipe IPC contract is mandatory, and
-runs its half of the CLI unit and integration files (`--shard=N/2` through the
+runs its third of the CLI unit and integration files (`--shard=N/3` through the
 `test:unit` / `test:integration` scripts, so unit stays `--parallel`). Shard 1
 also runs the storage package suite, including Windows SQLite teardown.
 `windows-binary` runs the compiled Windows binary through the plain Node npm

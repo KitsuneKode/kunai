@@ -365,7 +365,7 @@ jobs:
           echo "Every Postgres-gated case executed against a real database."
 
   windows-cli:
-    name: Windows CLI parity (${{ matrix.shard }}/2)
+    name: Windows CLI parity (${{ matrix.shard }}/3)
     needs: changes
     if: >-
       needs.changes.outputs.cli == 'true' ||
@@ -375,7 +375,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
 
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # actions/checkout@v5
@@ -395,13 +395,13 @@ jobs:
         timeout-minutes: 8
         run: ./.github/scripts/provision-windows-mpv.ps1
 
-      - name: Test CLI (shard ${{ matrix.shard }}/2)
+      - name: Test CLI (shard ${{ matrix.shard }}/3)
         env:
           # The `installer-pwsh` jobs run install.ps1's tests.
           KUNAI_INTEGRATION_SKIP: pwsh
         # Step-level bound so a wedged suite is attributed here rather than
         # surfacing as an unexplained job cancellation with no failing step.
-        # Each shard runs half the files of both suites (Bun's --shard), with
+        # Each shard runs a third of the files of both suites (Bun's --shard), with
         # the scripts' own flags (unit stays --parallel). The 60s per-test
         # timeout is the same starvation guard the unsharded leg had: under
         # full-suite load a different scheduling-heavy test loses the scripts'
@@ -413,9 +413,9 @@ jobs:
         # stop on a native command's failure by itself, hence the checks.
         shell: pwsh
         run: |
-          bun run --cwd apps/cli test:unit --shard=${{ matrix.shard }}/2 --timeout=60000
+          bun run --cwd apps/cli test:unit --shard=${{ matrix.shard }}/3 --timeout=60000
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          bun run --cwd apps/cli test:integration --shard=${{ matrix.shard }}/2 --timeout=60000
+          bun run --cwd apps/cli test:integration --shard=${{ matrix.shard }}/3 --timeout=60000
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Test Windows storage lifecycle
