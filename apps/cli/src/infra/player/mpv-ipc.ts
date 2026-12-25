@@ -140,10 +140,23 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/**
+ * mpv 0.38 moved `loadfile`'s options from the third argument to the fourth, so
+ * by position they fit only one side of it, and Ubuntu 24.04 still ships 0.37.
+ * By name they fit both.
+ */
+function commandForAnyMpv(command: readonly unknown[]): unknown {
+  const [name, url, flags, , options] = command;
+  return name === "loadfile" && isObject(options) ? { name, url, flags, options } : command;
+}
+
 /** Encode one newline-delimited mpv command, optionally correlated with a response. */
 export function buildMpvIpcCommand(command: readonly unknown[], requestId?: number): string {
+  const sent = commandForAnyMpv(command);
   const payload =
-    requestId === undefined ? { command } : { command, request_id: Math.trunc(requestId) };
+    requestId === undefined
+      ? { command: sent }
+      : { command: sent, request_id: Math.trunc(requestId) };
   return `${JSON.stringify(payload)}\n`;
 }
 
