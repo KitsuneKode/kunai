@@ -306,11 +306,11 @@ describe("release build shared options", () => {
     // Pinned on purpose: raising the ratchet has to be a deliberate edit with a
     // documented measurement in build-shared.ts, not a number that drifts up
     // whenever a bundle grows.
-    // Last raised 3420 → 3427 for the phone page's states, measured with
+    // Last raised 3427 → 3429 for AnimeGG's shorter way to a stream, measured with
     // Bun 1.5.0 (see build-shared.ts).
-    expect(NPM_BUNDLE_BUDGET_KB).toBe(3_427);
-    expect(() => assertNpmBundleBudget(3_509_248)).not.toThrow();
-    expect(() => assertNpmBundleBudget(3_509_249)).toThrow("budget 3427 KiB");
+    expect(NPM_BUNDLE_BUDGET_KB).toBe(3_429);
+    expect(() => assertNpmBundleBudget(3_511_296)).not.toThrow();
+    expect(() => assertNpmBundleBudget(3_511_297)).toThrow("budget 3429 KiB");
   });
 
   test("enforces per-target compiled binary size budget and supports bytecode opt-in", () => {
