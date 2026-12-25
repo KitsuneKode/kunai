@@ -1,5 +1,33 @@
 # @kitsunekode/kunai
 
+## 0.6.0
+
+### Minor Changes
+
+- [#967](https://github.com/KitsuneKode/kunai/pull/967) [`a7c2b5a`](https://github.com/KitsuneKode/kunai/commit/a7c2b5a6efe797e14d059f2e840de60b3322975a) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Kunai now plays on your phone, and VLC works on a Mac.
+
+  Open Kunai on a phone over your Wi-Fi, or put it on an iPhone by itself from kunai.kitsunekode.in/phone. VLC has Kunai's own menu, and updates download only what changed.
+
+- [#961](https://github.com/KitsuneKode/kunai/pull/961) [`dccfdbb`](https://github.com/KitsuneKode/kunai/commit/dccfdbbad75bf0c672b864b6564980db86a118f8) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Press `?` in VLC for Kunai's menu: copy a link to this moment, pick another source, quality or episode, switch between sub and dub, reload, or turn automatic skipping off. An automatic skip now counts down from three on the picture first, as it does in mpv.
+
+- [#964](https://github.com/KitsuneKode/kunai/pull/964) [`cc01d62`](https://github.com/KitsuneKode/kunai/commit/cc01d620265e679f98e5ab84399d24ae60a26401) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - The phone page now plays in Firefox and other browsers that cannot open these streams by themselves.
+
+- [#960](https://github.com/KitsuneKode/kunai/pull/960) [`2ec05e9`](https://github.com/KitsuneKode/kunai/commit/2ec05e9902fd8b7547f5638f9549b0122cd2c0fb) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - `kunai serve --wifi` opens Kunai in the browser of an iPhone, iPad or Android phone. Scan the code in the terminal, then search, pick an episode and watch. Your place is kept on both. Without `--wifi` the page stays on this computer.
+
+- [#965](https://github.com/KitsuneKode/kunai/pull/965) [`38cccc7`](https://github.com/KitsuneKode/kunai/commit/38cccc72bfbf7a97e5e5056709bbb47fde96e281) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Updates download only what changed since the last version, then build the new one from the program you have. The result is checked like a full download, and Kunai fetches the whole version if anything is off. This starts with the update after this one.
+
+### Patch Changes
+
+- [#970](https://github.com/KitsuneKode/kunai/pull/970) [`1f31412`](https://github.com/KitsuneKode/kunai/commit/1f31412dfba3cfdfe0e05bd36261fa7c20702be9) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - When a stream does not start on a phone, Kunai asks another source next. It used to try another file from the same slow one.
+
+- [#961](https://github.com/KitsuneKode/kunai/pull/961) [`1e42452`](https://github.com/KitsuneKode/kunai/commit/1e424527aae76b06de518c620230d35ee5ff14c3) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - VLC opens on a Mac. Kunai started it with two settings that VLC for macOS does not have, so it closed again at once.
+
+- [#960](https://github.com/KitsuneKode/kunai/pull/960) [`88c940d`](https://github.com/KitsuneKode/kunai/commit/88c940d37be0ca054e10c8bec01084c9aaa6947c) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - On a Linux machine with no running keyring, such as one you reach over SSH, you can now connect AniList and TMDB. Kunai keeps the login in a file only you can read, and no longer warns about tracker logins you never made.
+
+- [#960](https://github.com/KitsuneKode/kunai/pull/960) [`5cb299e`](https://github.com/KitsuneKode/kunai/commit/5cb299ef2520100972c969c821eb1f78e56ce02f) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - An episode paused on one screen and finished on another keeps the newer place when the first player closes.
+
+- [#963](https://github.com/KitsuneKode/kunai/pull/963) [`7a81aec`](https://github.com/KitsuneKode/kunai/commit/7a81aec512de0607aa573e068a8c4e7e8305e79b) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - The next episode plays in the open window with mpv 0.37 and older, such as the one in Ubuntu 24.04. mpv refused Kunai's command there.
+
 ## 0.5.0
 
 ### Minor Changes

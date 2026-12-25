@@ -1,6 +1,24 @@
 [
   {
     "schemaVersion": 2,
+    "status": "staged",
+    "publishedAt": null,
+    "packageName": "@kitsunekode/kunai",
+    "version": "0.6.0",
+    "tag": "v0.6.0",
+    "title": "Kunai 0.6.0",
+    "date": null,
+    "summary": "Kunai now plays on your phone, and VLC works on a Mac.\n\nOpen Kunai on a phone over your Wi-Fi, or put it on an iPhone by itself from kunai.kitsunekode.in/phone. VLC has Kunai's own menu, and updates download only what changed.\n\nPress `?` in VLC for Kunai's menu: copy a link to this moment, pick another source, quality or episode, switch between sub and dub, reload, or turn automatic skipping off. An automatic skip now counts down from three on the picture first, as it does in mpv.\n\nThe phone page now plays in Firefox and other browsers that cannot open these streams by themselves.\n\n`kunai serve --wifi` opens Kunai in the browser of an iPhone, iPad or Android phone. Scan the code in the terminal, then search, pick an episode and watch. Your place is kept on both. Without `--wifi` the page stays on this computer.\n\nUpdates download only what changed since the last version, then build the new one from the program you have. The result is checked like a full download, and Kunai fetches the whole version if anything is off. This starts with the update after this one.\n\nWhen a stream does not start on a phone, Kunai asks another source next. It used to try another file from the same slow one.\n\nVLC opens on a Mac. Kunai started it with two settings that VLC for macOS does not have, so it closed again at once.\n\nOn a Linux machine with no running keyring, such as one you reach over SSH, you can now connect AniList and TMDB. Kunai keeps the login in a file only you can read, and no longer warns about tracker logins you never made.\n\nAn episode paused on one screen and finished on another keeps the newer place when the first player closes.\n\nThe next episode plays in the open window with mpv 0.37 and older, such as the one in Ubuntu 24.04. mpv refused Kunai's command there.",
+    "sections": [],
+    "changelogBody": "Kunai now plays on your phone, and VLC works on a Mac.\n\nOpen Kunai on a phone over your Wi-Fi, or put it on an iPhone by itself from kunai.kitsunekode.in/phone. VLC has Kunai's own menu, and updates download only what changed.\n\nPress `?` in VLC for Kunai's menu: copy a link to this moment, pick another source, quality or episode, switch between sub and dub, reload, or turn automatic skipping off. An automatic skip now counts down from three on the picture first, as it does in mpv.\n\nThe phone page now plays in Firefox and other browsers that cannot open these streams by themselves.\n\n`kunai serve --wifi` opens Kunai in the browser of an iPhone, iPad or Android phone. Scan the code in the terminal, then search, pick an episode and watch. Your place is kept on both. Without `--wifi` the page stays on this computer.\n\nUpdates download only what changed since the last version, then build the new one from the program you have. The result is checked like a full download, and Kunai fetches the whole version if anything is off. This starts with the update after this one.\n\nWhen a stream does not start on a phone, Kunai asks another source next. It used to try another file from the same slow one.\n\nVLC opens on a Mac. Kunai started it with two settings that VLC for macOS does not have, so it closed again at once.\n\nOn a Linux machine with no running keyring, such as one you reach over SSH, you can now connect AniList and TMDB. Kunai keeps the login in a file only you can read, and no longer warns about tracker logins you never made.\n\nAn episode paused on one screen and finished on another keeps the newer place when the first player closes.\n\nThe next episode plays in the open window with mpv 0.37 and older, such as the one in Ubuntu 24.04. mpv refused Kunai's command there.",
+    "install": {
+      "npm": "npm install -g @kitsunekode/kunai@0.6.0",
+      "bunx": "bunx @kitsunekode/kunai@0.6.0",
+      "binaryLatest": "https://github.com/KitsuneKode/kunai/releases/latest"
+    }
+  },
+  {
+    "schemaVersion": 2,
     "status": "published",
     "publishedAt": "2026-12-24T13:41:54Z",
     "packageName": "@kitsunekode/kunai",

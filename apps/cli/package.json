@@ -1,6 +1,6 @@
 {
   "name": "@kitsunekode/kunai",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Watch anime, movies, TV series and YouTube from your terminal with mpv. Search, switch sources, resume playback and queue offline downloads.",
   "keywords": [
     "ani-cli-alternative",
@@ -151,16 +151,16 @@
     "typescript": "catalog:"
   },
   "optionalDependencies": {
-    "@kitsunekode/kunai-android-arm64": "0.5.0",
-    "@kitsunekode/kunai-android-x64": "0.5.0",
-    "@kitsunekode/kunai-darwin-arm64": "0.5.0",
-    "@kitsunekode/kunai-darwin-x64": "0.5.0",
-    "@kitsunekode/kunai-linux-arm64": "0.5.0",
-    "@kitsunekode/kunai-linux-arm64-musl": "0.5.0",
-    "@kitsunekode/kunai-linux-x64": "0.5.0",
-    "@kitsunekode/kunai-linux-x64-musl": "0.5.0",
-    "@kitsunekode/kunai-windows-arm64": "0.5.0",
-    "@kitsunekode/kunai-windows-x64": "0.5.0"
+    "@kitsunekode/kunai-android-arm64": "0.6.0",
+    "@kitsunekode/kunai-android-x64": "0.6.0",
+    "@kitsunekode/kunai-darwin-arm64": "0.6.0",
+    "@kitsunekode/kunai-darwin-x64": "0.6.0",
+    "@kitsunekode/kunai-linux-arm64": "0.6.0",
+    "@kitsunekode/kunai-linux-arm64-musl": "0.6.0",
+    "@kitsunekode/kunai-linux-x64": "0.6.0",
+    "@kitsunekode/kunai-linux-x64-musl": "0.6.0",
+    "@kitsunekode/kunai-windows-arm64": "0.6.0",
+    "@kitsunekode/kunai-windows-x64": "0.6.0"
   },
   "engines": {
     "bun": ">=1.5.0"
