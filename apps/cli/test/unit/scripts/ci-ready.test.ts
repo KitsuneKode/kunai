@@ -10,7 +10,7 @@ const ids = [
   "analytics-postgres",
   "agent-real-mpv",
   "windows-cli",
-  "windows-installer",
+  "installer-pwsh",
   "windows-binary",
   "macos-cli",
   "macos-mpv",
