@@ -29,16 +29,13 @@ Merge the feature PR. Push to `main` opens or updates the Changesets version PR 
 
 </Step>
 <Step>
-### Regenerate docs metadata
+### Check the website's copy of the version
+
+The version PR updates `lib/generated-metadata.json` and `lib/generated-release-notes.json` itself: `version:packages` ends with `sync:content`. The site reads no other copy of `.release/*.json`, so confirm both files are in the PR. If you edit release notes by hand, refresh them:
 
 ```sh
-bun run --cwd apps/docs generate
-git add apps/docs/lib/generated-metadata.json apps/docs/lib/generated-release-notes.json
+bun run --cwd apps/docs sync:content
 ```
-
-Confirm `cliSourceRevision` and fingerprints updated in the committed JSON.
-
-`lib/generated-release-notes.json` is the docs site's only copy of `.release/*.json`; the pages no longer read that directory at runtime, so a new release artifact reaches the site only through this step. `scripts/check-codegen-freshness.ts` fails CI if you skip it.
 
 </Step>
 <Step>
