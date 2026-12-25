@@ -143,8 +143,6 @@ export function phonePagePlugin(root: string): BunPlugin {
         entrypoints: ["app.js", "parts.js", "stream.js", "style.css"].map((name) =>
           join(page, name),
         ),
-        // The page asks for this one itself, on the few browsers that need it.
-        external: ["/hls.js"],
         minify: true,
         target: "browser",
         naming: "[name].[ext]",

@@ -6,7 +6,19 @@
  * @typedef {{ view: "home" | "title", key?: string, query?: string }} Place
  */
 
-import { clock, code, episodeButton, h, message, meter, need, picture, Refused } from "./parts.js";
+import {
+  clock,
+  code,
+  episodeButton,
+  h,
+  message,
+  meter,
+  need,
+  nowPlaying,
+  picture,
+  problem,
+  Refused,
+} from "./parts.js";
 import { canHelp, playInPieces } from "./stream.js";
 
 const REPORT_EVERY_MS = 10_000;
@@ -123,20 +135,6 @@ async function show() {
     if (error instanceof Refused && error.answer.pair) return;
     view.append(problem(message(error), () => void show()));
   }
-}
-
-/**
- * @param {string} words
- * @param {() => void} again
- */
-function problem(words, again) {
-  for (const old of view.querySelectorAll(".note")) old.remove();
-  return h(
-    "div",
-    { class: "note", role: "alert" },
-    h("p", {}, words),
-    h("button", { class: "quiet", type: "button", click: again }, "Try again"),
-  );
 }
 
 /** @param {string} words */
@@ -475,7 +473,7 @@ function open(play) {
       h("track", { kind: "subtitles", src, label, srclang: language }),
     ),
   );
-  if (play.kind === "hls" && !OPENS_HLS) void openInPieces(play);
+  if (play.kind === "hls" && !OPENS_HLS) void openInPieces(play, play.start);
   else video.src = play.media;
   video.addEventListener(
     "loadedmetadata",
@@ -511,15 +509,19 @@ function roll(play) {
   });
 }
 
-/** @param {PhonePlay} play */
-async function openInPieces(play) {
+/**
+ * @param {PhonePlay} play
+ * @param {number} from
+ */
+async function openInPieces(play, from) {
   if (!now) return;
   now.pieces = true;
+  now.begun = false;
   letGo();
   clearTimeout(startLimit);
   startLimit = setTimeout(another, START_LIMIT_MS);
   try {
-    const release = await playInPieces(video, play.media, play.start, broke);
+    const release = await playInPieces(video, play.media, from, broke);
     if (now?.play !== play) return release();
     letGo = release;
     roll(play);
@@ -528,11 +530,22 @@ async function openInPieces(play) {
   }
 }
 
+/**
+ * Web views on older Android say they open HLS and even that it plays, then
+ * break at one cut into MP4 pieces. The same stream gets a second chance.
+ *
+ * @param {number} from
+ */
+function mend(from) {
+  if (now?.play?.kind !== "hls" || now.pieces || !canHelp()) return false;
+  void openInPieces(now.play, from);
+  return true;
+}
+
 function another() {
   if (!now?.play || now.begun) return;
   clearTimeout(startLimit);
-  // Web views on older Android say they open HLS, then stop at one cut into MP4 pieces.
-  if (now.play.kind === "hls" && !now.pieces && canHelp()) return void openInPieces(now.play);
+  if (mend(now.play.start)) return;
   if (now.versions >= MAX_VERSIONS)
     return fail(
       now.unsupported
@@ -591,6 +604,7 @@ function drawPlaying(trouble) {
 function broke() {
   if (!now?.play) return;
   if (!now.begun) return another();
+  if (mend(video.currentTime || now.play.start)) return;
   // It played and then broke: the same episode from here, from another version.
   swap();
 }
@@ -649,19 +663,7 @@ function report(state) {
 /** Keeps the app's lock screen controls and small window in step with the video. */
 function tellApp() {
   if (!app || !now?.play || !now.begun) return;
-  const { title, detail, poster } = now.play;
-  /** @type {PhoneNowPlaying} */
-  const state = {
-    title,
-    detail,
-    poster,
-    paused: video.paused,
-    position: video.currentTime,
-    duration: Number.isFinite(video.duration) ? video.duration : 0,
-    width: video.videoWidth,
-    height: video.videoHeight,
-  };
-  app.playing(JSON.stringify(state));
+  app.playing(JSON.stringify(nowPlaying(now.play, video)));
 }
 
 async function offerNext() {

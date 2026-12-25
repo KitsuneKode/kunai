@@ -1,4 +1,3 @@
-// @ts-check
 // Plays an HLS stream in a browser that cannot open one by itself: Firefox, and
 // Android web views too old for streams cut into MP4 pieces.
 
@@ -12,8 +11,11 @@ const BUFFER = {
   abrEwmaDefaultEstimate: 6_000_000,
 };
 
-/** Fetched only when needed: most browsers never ask for it. */
-const STREAM_PLAYER = "/hls.js";
+/**
+ * Fetched only when needed: most browsers never ask for it. A whole address, as
+ * a build on Windows takes "/hls.js" for a file on its own disk.
+ */
+const STREAM_PLAYER = new URL("/hls.js", location.origin).href;
 
 /** iPhones have no `MediaSource` and need none: Safari opens every HLS stream itself. */
 export const canHelp = () => "MediaSource" in globalThis;
