@@ -46,6 +46,35 @@ const PLAYLIST_BODY = [
   "#EXT-X-ENDLIST",
 ].join("\n");
 
+test("stopping a gateway that shares a server ends the download it was sending", async () => {
+  const ended = Promise.withResolvers<string>();
+  const gw = start({
+    mounted: true,
+    fetchImpl: async () =>
+      new Response(
+        new ReadableStream<Uint8Array>({
+          pull: (controller) => controller.enqueue(new Uint8Array(64)),
+          cancel: () => ended.resolve("source closed"),
+        }),
+        { headers: { "content-type": "video/mp4" } },
+      ),
+  });
+  const { mediaUrl } = gw.registerSession({
+    url: "https://cdn.example.com/movie.mp4",
+    headers: {},
+  });
+  const response = await gw.respond(new Request(`http://phone.local${mediaUrl}`));
+  const reader = response.body?.getReader();
+  await reader?.read();
+  gw.stop();
+  expect(await ended.promise).toBe("source closed");
+  // An error, not an end: a player would take an end for the end of the film.
+  const drain = async () => {
+    while (!(await reader?.read())?.done);
+  };
+  expect(drain()).rejects.toThrow("playback stopped");
+});
+
 describe("android stream gateway", () => {
   test.each([0x20, 0x3c])("opaque Range byte %s keeps its 206 response", async (byte) => {
     const gw = start({

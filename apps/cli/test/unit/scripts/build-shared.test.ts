@@ -270,11 +270,11 @@ describe("release build shared options", () => {
     // Pinned on purpose: raising the ratchet has to be a deliberate edit with a
     // documented measurement in build-shared.ts, not a number that drifts up
     // whenever a bundle grows.
-    // Last raised 3375 → 3391 for the AniZone origin and the TUI, player and
-    // YouTube fixes, measured with Bun 1.5.0 (see build-shared.ts).
-    expect(NPM_BUNDLE_BUDGET_KB).toBe(3_391);
-    expect(() => assertNpmBundleBudget(3_472_384)).not.toThrow();
-    expect(() => assertNpmBundleBudget(3_472_385)).toThrow("budget 3391 KiB");
+    // Last raised 3391 → 3419 for the phone page and VLC's menu, measured with
+    // Bun 1.5.0 (see build-shared.ts).
+    expect(NPM_BUNDLE_BUDGET_KB).toBe(3_419);
+    expect(() => assertNpmBundleBudget(3_501_056)).not.toThrow();
+    expect(() => assertNpmBundleBudget(3_501_057)).toThrow("budget 3419 KiB");
   });
 
   test("enforces per-target compiled binary size budget and supports bytecode opt-in", () => {

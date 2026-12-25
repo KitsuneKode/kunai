@@ -999,7 +999,12 @@ export function totalMetafileInputBytes(metafile: BunBuildMetafile): number {
 // The AniZone anime origin (+12.3 KB) with the TUI layout, player and YouTube
 // fixes: Bun 1.5.0 measured 3,471,903 bytes, no new dependency. 3391 KiB is the
 // smallest whole-KiB budget over that measurement and leaves 481 bytes.
-export const NPM_BUNDLE_BUDGET_KB = 3_391;
+// `kunai serve` (the phone page, its server, pairing, playback and QR encoder)
+// on main's 3,439,078 bytes: Bun 1.5.0 measured 3,497,750 (+58,672, no new
+// dependency). 31 KB of it is the page's own script and styles, sent to the
+// phone as they are. VLC's menu, measured alone on the same main, adds 2,778.
+// 3419 KiB is the smallest whole-KiB budget over both and leaves 528 bytes.
+export const NPM_BUNDLE_BUDGET_KB = 3_419;
 
 /** Packed-size ratchet for the public Node launcher manifest, script, and license. */
 export const NPM_PACK_PACKED_BUDGET_BYTES = 32 * 1024;

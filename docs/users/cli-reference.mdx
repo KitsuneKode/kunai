@@ -88,6 +88,18 @@ Neither command sends anything, and neither can turn analytics on: do that in
 `/settings` or `/analytics`. See
 [Reliability and Privacy](/docs/users/reliability-and-privacy#usage-analytics).
 
+## Watch on a phone
+
+`kunai serve` opens Kunai as a web page. See [Watch on a phone](/docs/users/phone).
+
+| Option           | What it does                                                          |
+| ---------------- | --------------------------------------------------------------------- |
+| none             | Opens the page in this computer's browser. Nothing else can reach it. |
+| `--wifi`         | Also opens it to phones on your Wi-Fi, with a code to connect.        |
+| `--address <ip>` | The same, on the network you name.                                    |
+| `--port <n>`     | Uses this port instead of 8486.                                       |
+| `--no-open`      | Does not open the browser.                                            |
+
 ## Shell completions
 
 `kunai completion <shell>` prints a completion script for `bash`, `zsh`, `fish`,

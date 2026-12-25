@@ -179,6 +179,56 @@ describe("migrateSyncTokensToVault", () => {
     expect(JSON.parse(vault.store.get(CREDENTIAL_KEYS.anilistTokens)!)).toEqual(plaintext.anilist);
   });
 
+  test("a tracker disconnected while no keyring ran is disconnected in the keyring too", async () => {
+    const vault = fakeVault();
+    vault.store.set(CREDENTIAL_KEYS.anilistTokens, JSON.stringify(plaintext.anilist));
+    vault.store.set(CREDENTIAL_KEYS.tmdbTokens, JSON.stringify(plaintext.tmdb));
+    // The file stands in: connect again, then disconnect.
+    const standIn = new SyncTokenStore(fakePaths(dir));
+    await standIn.patchAniList(plaintext.anilist);
+    await standIn.patchAniList(undefined);
+    expect((await standIn.load()).anilist).toBeUndefined();
+
+    await migrateSyncTokensToVault({ paths: fakePaths(dir), vault });
+
+    expect(vault.store.has(CREDENTIAL_KEYS.anilistTokens)).toBe(false);
+    expect(vault.store.has(CREDENTIAL_KEYS.tmdbTokens)).toBe(true);
+    await expect(readFile(file(dir), "utf8")).rejects.toThrow();
+  });
+
+  test("a login the keyring would not delete stays disconnected until a new one is made", async () => {
+    const stored = JSON.stringify(plaintext.anilist);
+    const vault = fakeVault({
+      delete: async () => {
+        throw new Error("keyring locked");
+      },
+    });
+    vault.store.set(CREDENTIAL_KEYS.anilistTokens, stored);
+    await new SyncTokenStore(fakePaths(dir)).patchAniList(undefined);
+
+    await migrateSyncTokensToVault({ paths: fakePaths(dir), vault });
+    const store = new SyncTokenStore(fakePaths(dir), vaultSyncTokenFileIo(vault));
+    expect(vault.store.get(CREDENTIAL_KEYS.anilistTokens)).toBe(stored);
+    expect((await store.load()).anilist).toBeUndefined();
+
+    // The next start must not take the new login for the one that was disconnected.
+    const next = { userId: 9, accessToken: "new" };
+    await store.patchAniList(next);
+    await migrateSyncTokensToVault({ paths: fakePaths(dir), vault });
+    expect((await store.load()).anilist).toEqual(next);
+  });
+
+  test("a login saved in the file does not replace a later one in the keyring", async () => {
+    const vault = fakeVault();
+    await new SyncTokenStore(fakePaths(dir)).patchAniList(plaintext.anilist);
+    const newer = { userId: 9, accessToken: "newer" };
+    const store = new SyncTokenStore(fakePaths(dir), vaultSyncTokenFileIo(vault));
+    await store.patchAniList(newer);
+
+    await migrateSyncTokensToVault({ paths: fakePaths(dir), vault });
+    expect((await store.load()).anilist).toEqual(newer);
+  });
+
   test("an invalid plaintext record stays in the file; the valid one migrates", async () => {
     const broken = { accessToken: "", userId: 9 };
     await writeFile(file(dir), JSON.stringify({ anilist: broken, tmdb: plaintext.tmdb }));
@@ -357,6 +407,26 @@ describe("createCredentialVault backend selection", () => {
     });
     expect(vault.backend).toBe("file");
     expect(fallbacks).toEqual(["file"]);
+  });
+
+  test("secret-tool with no keyring to talk to selects file fallback", async () => {
+    const paths = fakePaths(dir);
+    const fallbacks: string[] = [];
+    const vault = await createCredentialVault({
+      paths,
+      env: {},
+      platform: "linux",
+      which: () => "/usr/bin/secret-tool",
+      spawn: async () => ({
+        exitCode: 1,
+        stdout: "",
+        stderr: "secret-tool: Cannot autolaunch D-Bus without X11 $DISPLAY",
+        timedOut: false,
+      }),
+      onFallback: (_backend, reason) => fallbacks.push(reason),
+    });
+    expect(vault.backend).toBe("file");
+    expect(fallbacks).toEqual(["secret-service backend unavailable on linux"]);
   });
 
   test("file backend round-trips through an owner-only file", async () => {

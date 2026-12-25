@@ -1,0 +1,79 @@
+/** What the phone page and its server say to each other. Types only: the page is built from this file too. */
+
+export type PhoneLane = "screen" | "anime";
+export type PhoneKind = "film" | "series" | "anime";
+
+export type PhoneCard = {
+  /** The server's name for a title it has shown. The page never sends a title of its own. */
+  readonly key: string;
+  readonly title: string;
+  readonly kind: PhoneKind;
+  readonly year?: string;
+  readonly poster?: string;
+  /** Such as `S2 E3, 24 min left`. */
+  readonly detail?: string;
+  /** 0 to 1. */
+  readonly progress?: number;
+  /** Where Play goes, for a title already started. */
+  readonly episode?: PhoneEpisodeRef;
+};
+
+export type PhoneEpisodeRef = { readonly season: number; readonly episode: number };
+
+export type PhoneRow = { readonly label: string; readonly cards: readonly PhoneCard[] };
+export type PhoneHome = { readonly rows: readonly PhoneRow[] };
+export type PhoneSearch = { readonly cards: readonly PhoneCard[]; readonly failed: boolean };
+
+export type PhoneTitle = {
+  readonly card: PhoneCard;
+  readonly overview?: string;
+  readonly backdrop?: string;
+  /** Short facts in reading order: year, length, rating. */
+  readonly facts: readonly string[];
+  readonly genres: readonly string[];
+  /** Empty for a film. */
+  readonly seasons: readonly number[];
+  /** What the Play button starts. */
+  readonly next: PhoneEpisodeRef & { readonly resumeSeconds: number };
+};
+
+export type PhoneEpisode = PhoneEpisodeRef & {
+  readonly name: string;
+  readonly overview?: string;
+  readonly still?: string;
+  readonly minutes?: number;
+  readonly progress?: number;
+  readonly finished?: true;
+};
+
+export type PhoneSubtitle = {
+  readonly src: string;
+  readonly label: string;
+  readonly language: string;
+};
+
+export type PhonePlay = {
+  readonly session: string;
+  readonly media: string;
+  readonly kind: "hls" | "file";
+  readonly title: string;
+  readonly detail?: string;
+  readonly poster?: string;
+  readonly start: number;
+  readonly source: string;
+  /** Whether the settings ask for subtitles on this title. */
+  readonly showSubtitles: boolean;
+  readonly autoNext: boolean;
+  readonly subtitles: readonly PhoneSubtitle[];
+};
+
+export type PhoneProgress = {
+  readonly session: string;
+  readonly position: number;
+  readonly duration: number;
+  readonly state: "playing" | "paused" | "seeked" | "ended" | "stopped";
+  /** Rises with every report, because the network may deliver them out of order. */
+  readonly order: number;
+};
+
+export type PhoneError = { readonly error: string; readonly pair?: true; readonly locked?: true };

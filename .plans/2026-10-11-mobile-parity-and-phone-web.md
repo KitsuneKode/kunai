@@ -1,7 +1,7 @@
 ---
 status: active
 created: "2026-10-11"
-lastReviewed: "2026-11-24"
+lastReviewed: "2026-12-24"
 ---
 
 # Mobile parity and the phone web surface
@@ -93,6 +93,37 @@ take headers (Android intents; any future launch-only player):
 Edge cases: HLS with AES keys (rewrite `#EXT-X-KEY` URIs), relative URIs,
 byte-range playlists, servers that 403 on missing Origin, players that open
 several connections at once, Termux being backgrounded (doc `termux-wake-lock`).
+
+## M3 as built (2026-12-24)
+
+The owner asked for iPhones too, which cannot run the CLI. So the page plays in
+the phone's own browser, and home Wi-Fi came forward from "a later plan". The
+section below is the first design; where they differ, this one holds.
+
+- **Wi-Fi is off by default.** `kunai serve` binds `127.0.0.1`. `--wifi` adds one
+  private IPv4 address of this computer, never `0.0.0.0`. Requests from an
+  address outside a home network are refused even when a router forwards them.
+- **Pairing.** A 128-bit secret in the link's fragment, or a six-digit code that
+  stops after five wrong tries. Either is exchanged for an
+  `HttpOnly; SameSite=Strict` cookie that lives until `kunai serve` stops. `Host`
+  and `Origin` are checked on every request.
+- **Plain http on the home network.** A certificate a phone trusts for a private
+  address needs a domain and a server of ours. Someone on the same Wi-Fi can read
+  the traffic; the user guide says so.
+- **The media route needs no cookie.** AirPlay hands the address to the Apple TV,
+  which has none. The address holds 128 random bits and ends with the playback.
+- **Only what a browser plays.** `phone-playback.ts` reads the first bytes
+  through the same stream gateway (mounted, no port of its own) and takes HLS or
+  MP4. Anything else is blocked and the next candidate resolved. If the browser
+  still cannot play it, the page asks again and that stream is not offered twice.
+- **Real progress.** The page reports the position, and `PlaybackHistoryLedger`
+  saves it by the rules mpv follows.
+- **The page is plain JavaScript**, checked by `web/tsconfig.json` through its
+  JSDoc types and embedded as text. It needs no build step.
+
+Left for later: YouTube, downloads, settings, sub/dub on the title page, a
+device list with revoke, Chromecast, and opening the page from inside the app.
+Not yet checked on a physical iPhone or Android phone.
 
 ## M3 — `kunai serve`: the phone web surface
 

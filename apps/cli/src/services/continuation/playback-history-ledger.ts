@@ -3,6 +3,8 @@ import type { HistoryRepository, PlaybackEventRepository } from "@kunai/storage"
 import type { EpisodeIdentity, MediaKind, ProviderId, TitleIdentity } from "@kunai/types";
 
 const CHECKPOINT_INTERVAL_MS = 30_000;
+/** Closer than this is the same place: a player rounds it differently when it closes. */
+const SAME_PLACE_SECONDS = 2;
 
 export type PlaybackHistoryLedgerContext = {
   readonly title: TitleIdentity;
@@ -23,6 +25,8 @@ export class PlaybackHistoryLedger {
   private paused = false;
   private lastCheckpointAt = 0;
   private durationSeconds = 0;
+  /** When this player last moved, to compare with what another screen saved since. */
+  private lastMovedAt = "";
 
   constructor(
     private readonly historyRepository: HistoryRepository,
@@ -42,12 +46,14 @@ export class PlaybackHistoryLedger {
     this.paused = false;
     this.lastCheckpointAt = Date.now();
     this.durationSeconds = 0;
+    this.moved();
     this.recordEvent("start", { positionSeconds: this.lastPositionSeconds });
   }
 
   onProgress(positionSeconds: number, durationSeconds: number): void {
     if (!this.context) return;
     this.durationSeconds = durationSeconds;
+    const moving = positionSeconds !== this.lastPositionSeconds;
     if (!this.paused && positionSeconds > this.lastPositionSeconds) {
       this.engagedSeconds += positionSeconds - this.lastPositionSeconds;
     }
@@ -58,6 +64,7 @@ export class PlaybackHistoryLedger {
       this.checkpoint();
       this.lastCheckpointAt = now;
     }
+    if (moving) this.moved();
   }
 
   onPaused(positionSeconds: number, durationSeconds: number): void {
@@ -66,18 +73,21 @@ export class PlaybackHistoryLedger {
     this.durationSeconds = durationSeconds;
     this.recordEvent("pause", { positionSeconds, durationSeconds });
     this.checkpoint();
+    this.moved();
   }
 
   onResumed(positionSeconds: number, durationSeconds: number): void {
     this.paused = false;
     this.lastPositionSeconds = positionSeconds;
     this.durationSeconds = durationSeconds;
+    this.moved();
     this.recordEvent("resume", { positionSeconds, durationSeconds });
   }
 
   onSeek(positionSeconds: number, durationSeconds: number): void {
     this.lastPositionSeconds = positionSeconds;
     this.durationSeconds = durationSeconds;
+    this.moved();
     this.recordEvent("seek", { positionSeconds, durationSeconds });
   }
 
@@ -90,6 +100,10 @@ export class PlaybackHistoryLedger {
     readonly bumpLastWatched?: boolean;
   }): void {
     if (!this.context) return;
+    const stoodStill =
+      this.paused ||
+      Math.abs(input.positionSeconds - this.lastPositionSeconds) < SAME_PLACE_SECONDS;
+    if (stoodStill && this.continuedElsewhere()) return this.discard();
     this.durationSeconds = input.durationSeconds;
     this.lastPositionSeconds = input.positionSeconds;
     if (input.completed && input.durationSeconds > 0) {
@@ -152,7 +166,7 @@ export class PlaybackHistoryLedger {
   }
 
   checkpoint(): void {
-    if (!this.context) return;
+    if (!this.context || this.continuedElsewhere()) return;
     try {
       const existing = this.historyRepository.getProgress(this.context.title, this.context.episode);
       const isDnsCheckpoint = isDidNotStartProgress({
@@ -187,6 +201,30 @@ export class PlaybackHistoryLedger {
       // drops this checkpoint — the next interval retries — instead of
       // propagating through the mpv event callback into a fatal shutdown.
       this.onWriteError?.(error instanceof Error ? error : new Error(String(error)));
+    }
+  }
+
+  private moved(): void {
+    this.lastMovedAt = new Date().toISOString();
+  }
+
+  /**
+   * True when another screen saved a different place after this one last moved:
+   * paused on the computer, finished on the phone. Closing the player that was
+   * left behind must not put the older place back.
+   */
+  private continuedElsewhere(): boolean {
+    if (!this.context) return false;
+    try {
+      const saved = this.historyRepository.getProgress(this.context.title, this.context.episode);
+      return (
+        saved !== undefined &&
+        saved.updatedAt > this.lastMovedAt &&
+        Math.abs(saved.positionSeconds - this.lastPositionSeconds) >= SAME_PLACE_SECONDS
+      );
+    } catch {
+      // The write that follows meets the same fault and reports it.
+      return false;
     }
   }
 
