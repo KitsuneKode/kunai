@@ -25,17 +25,16 @@ export async function openDisk(): Promise<void> {
   );
 }
 
-const writing = new Map<string, Promise<unknown>>();
+let writing: Promise<unknown> = Promise.resolve();
 
 export function put(path: string, bytes: Uint8Array<ArrayBuffer>): void {
   files.set(path, bytes);
   const name = KEPT.get(path);
   if (!name || (name === "cache.sqlite" && bytes.length > MAX_CACHE_BYTES)) return;
-  // One at a time per file, so an older copy never lands on a newer one.
-  const before = writing.get(name) ?? Promise.resolve();
+  // One after another, so an older copy never lands on a newer one.
   const write = () => ask({ write: name, data: toBase64(files.get(path) ?? bytes) });
-  writing.set(name, before.then(write, write));
+  writing = writing.then(write, write);
 }
 
 /** Done when everything handed over so far is on the phone. */
-export const written = () => Promise.all(writing.values());
+export const written = () => writing;
