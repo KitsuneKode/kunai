@@ -14,6 +14,7 @@ import { isStremioAddonProviderId } from "@kunai/providers";
 import { buildProviderRelayRegistry, createRelayFetchPort } from "@kunai/relay";
 import { ProviderCacheRepository } from "@kunai/storage";
 
+import { addAnimeOnlyProviderIds } from "../domain/media/content-kind";
 import {
   isStremioAddonInstalled,
   stremioAddonsEnabled,
@@ -113,9 +114,15 @@ export async function bootstrapProviders(
     : await loadConfiguredProviderModules(config, providerPriority);
   // Injected modules are the ones to run: no downloaded pack may replace them.
   const store = sourcePackStore(providerModulesOverride ? { bundledRevision: null } : {});
+  const added = await loadAddedSources(store, bundled);
+  addAnimeOnlyProviderIds(
+    added
+      .filter(({ manifest }) => manifest.mediaKinds.every((kind) => kind === "anime"))
+      .map(({ providerId }) => providerId),
+  );
   const sourceUpdates = createSourceUpdates({
     bundled,
-    added: await loadAddedSources(store, bundled),
+    added,
     store,
     automatic: () => config.getRaw().sourceUpdates,
     offline: () => config.offlineMode,
