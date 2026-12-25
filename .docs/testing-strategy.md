@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-23T07:38:27Z"
+lastReviewed: "2026-12-25T06:06:45Z"
 ---
 
 # Kunai — Testing Strategy
@@ -538,12 +538,7 @@ bun run test:installer:docker
 - Uses `HOME=/tmp/kunai-home` only — never reads or writes the host's `~/.config/kunai` or `~/.local/bin`
 - Skipped in default unit runs unless `KUNAI_INSTALLER_DOCKER=1` (set by CI `installer-docker` job)
 
-**CI job order** (`.github/workflows/ci.yml`):
-
-1. `changes` — path filter (`cli` vs `installer`)
-2. `fmt`, `lint`, `typecheck`, `test` — separate jobs, always
-3. `build-binaries` — linux glibc + musl when `cli` or `installer` paths change; uploads artifact
-4. `installer-docker` — only when `installer` paths change; reuses binaries artifact, caches Docker images, runs `run-local.sh --skip-build --skip-image-build`
+CI jobs: [repo-infrastructure.md](./repo-infrastructure.md#ci).
 
 Local equivalent: `KUNAI_INSTALLER_DOCKER=1 bun run test:installer:docker`
 

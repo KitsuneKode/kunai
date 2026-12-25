@@ -29,13 +29,17 @@ runs:
     - name: Use project-local Windows store
       if: runner.os == 'Windows'
       shell: bash
-      run: echo "BUN_INSTALL_GLOBAL_STORE=0" >> "$GITHUB_ENV"
+      # The package cache moves to the workspace disk: unpacking it on C: took
+      # 55 of this action's 79 seconds.
+      run: |
+        echo "BUN_INSTALL_GLOBAL_STORE=0" >> "$GITHUB_ENV"
+        echo "BUN_INSTALL_CACHE_DIR=$RUNNER_TEMP/bun-cache" >> "$GITHUB_ENV"
 
     - name: Restore Bun install store
       uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # actions/cache/restore@v5
       id: bun-store
       with:
-        path: ~/.bun/install/cache
+        path: ${{ runner.os == 'Windows' && format('{0}/bun-cache', runner.temp) || '~/.bun/install/cache' }}
         # v4 excludes archives containing unreadable Windows global-store links.
         # Keep restore prefixes specific to the Bun version/install configuration.
         key: ${{ runner.os }}-bun-store-v4-${{ hashFiles('package.json', 'bunfig.toml') }}-${{ hashFiles('bun.lock', 'patches/*.patch') }}
@@ -66,7 +70,7 @@ runs:
       run: |
         if ! bunx --no-install oxfmt --version >/dev/null 2>&1; then
           echo "::warning::Bun install store failed the oxfmt probe; rebuilding cold"
-          rm -rf "$HOME/.bun/install/cache"
+          rm -rf "${BUN_INSTALL_CACHE_DIR:-$HOME/.bun/install/cache}"
           bun install --frozen-lockfile
           bunx --no-install oxfmt --version
         fi
@@ -79,5 +83,5 @@ runs:
       if: steps.bun-store.outputs.cache-hit != 'true'
       uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # actions/cache/save@v5
       with:
-        path: ~/.bun/install/cache
+        path: ${{ runner.os == 'Windows' && format('{0}/bun-cache', runner.temp) || '~/.bun/install/cache' }}
         key: ${{ runner.os }}-bun-store-v4-${{ hashFiles('package.json', 'bunfig.toml') }}-${{ hashFiles('bun.lock', 'patches/*.patch') }}

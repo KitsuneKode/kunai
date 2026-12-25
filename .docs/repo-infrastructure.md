@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-24T07:29:23Z"
+lastReviewed: "2026-12-25T06:06:45Z"
 ---
 
 # Kunai — Repo Infrastructure
@@ -181,10 +181,7 @@ Pull requests and pushes to `main` use the composite setup action
 [`.github/actions/setup-bun-monorepo`](../.github/actions/setup-bun-monorepo/action.yml):
 Bun store cache, per-job `.turbo` cache prefixes, `TURBO_SCM_BASE` on PRs, and
 `TURBO_TOKEN` / `TURBO_TEAM` for remote Turbo cache. The README CI badge points
-at `.github/workflows/ci.yml`, which runs the Linux test job plus blocking
-Windows and macOS legs: each OS has a two-way sharded test job (`windows-cli`,
-`macos-cli`) and a separate compiled-binary job (`windows-binary`,
-`macos-binary`), so the slowest suite and the binary checks run side by side.
+at `.github/workflows/ci.yml`.
 
 ### Checkout is caller-owned
 
@@ -235,36 +232,41 @@ The invariant is enforced two ways:
 
 **Parallel jobs** (`.github/workflows/ci.yml`):
 
-| Job                   | PR                                                                                                                                    | Main         |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| `fmt`                 | `scripts/ci-affected-run.ts fmt:check` + `fmt:root:check` for root-owned files                                                        | full + root  |
-| `lint`                | `scripts/ci-affected-run.ts lint` + changed-file anti-slop advisory + count baseline                                                  | full         |
-| `typecheck`           | `scripts/ci-affected-run.ts typecheck` (task is `cache: false` — always a real run)                                                   | full         |
-| `test`                | `scripts/ci-affected-run.ts test` (CLI splits into `test:unit` + `test:integration`; test tasks are deliberately uncached everywhere) | full         |
-| `windows-cli`         | CLI tests in two `--shard` halves + storage suite when CLI paths change                                                               | same on main |
-| `windows-binary`      | root typecheck + compiled binary through the Node npm launcher when CLI paths change                                                  | same on main |
-| `macos-cli`           | CLI tests in two `--shard` halves + storage suite (native mpv) when CLI paths change                                                  | same on main |
-| `macos-binary`        | root typecheck + compiled, unsigned-binary install smoke when CLI paths change                                                        | same on main |
-| `agent-real-mpv`      | not run                                                                                                                               | L3 real-mpv  |
-| `build-cli`           | `bun run build` + `bun run pkg:check` when CLI paths change                                                                           | same on main |
-| `build-binaries`      | 2 Linux targets via Turbo when CLI/installer paths change                                                                             | same         |
-| `checks-docs`         | docs gate when docs paths change                                                                                                      | same         |
-| `checks-doc-coverage` | `verify:doc-coverage` when a scanned code root or the feature map changes                                                             | same         |
+| Job                 | What it proves                                                           | Runs when        |
+| ------------------- | ------------------------------------------------------------------------ | ---------------- |
+| `static`            | formatting, lint, types, feature-map coverage, cited doc paths           | always           |
+| `test`              | unit tests of every package                                              | always           |
+| `cli-integration`   | CLI integration tests without the installers, then the agent loop        | CLI or installer |
+| `installer-scripts` | shellcheck, shfmt, PSScriptAnalyzer, and both installers' tests on Linux | installer        |
+| `windows-cli`       | CLI tests in two halves, real mpv, storage suite                         | CLI or installer |
+| `windows-installer` | `install.ps1` tests on the system it ships to                            | installer        |
+| `windows-binary`    | compiled binary through the Node npm launcher                            | CLI or installer |
+| `macos-cli`         | CLI tests in two halves, `install.sh` on BSD tools, storage suite        | CLI or installer |
+| `macos-mpv`         | the native mpv tests; the only Mac job that installs mpv                 | CLI or installer |
+| `macos-binary`      | compiled, unsigned-binary install                                        | CLI or installer |
+| `build-cli`         | npm bundle, `pkg:check`, compiled smoke, README quick-start commands     | CLI or installer |
+| `build-binaries`    | two Linux targets and a signed source pack                               | CLI or installer |
+| `installer-docker`  | every PR scenario, one job each for glibc and musl                       | installer        |
+| `checks-docs`       | docs site build and metadata freshness                                   | docs             |
+| `agent-real-mpv`    | the agent loop with a real player                                        | CLI, `main` only |
 
-Format, lint, typecheck, and test jobs retain Turbo run summaries for seven days,
+Integration tests that need a job of their own are named once, in
+`INTEGRATION_SETS` (`apps/cli/scripts/integration-lanes.ts`). A job leaves a set
+out with `KUNAI_INTEGRATION_SKIP=pwsh,mpv` and another runs it with
+`bun run --cwd apps/cli test:integration:set pwsh`. Both variables are unset
+locally, so `bun run test` still runs everything.
+
+macOS runs at most five jobs at once on this plan, and all systems together
+twenty. Prefer making a job shorter to adding another.
+
+The static and test jobs retain Turbo run summaries for seven days,
 including failed attempts. The Linux test job also retains its combined output;
 `pipefail` preserves the test failure when output is piped through `tee`. Artifact
 names include the run attempt so retries retain distinct evidence.
 
-Formatting runs independently of typecheck. Provider registration changes in
+Provider registration changes in
 `packages/providers/src/roster.ts` reach the docs freshness gate;
 `apps/cli/test/unit/scripts/ci-ready.test.ts` guards that selection.
-
-`checks-doc-coverage` is separate from `checks-docs` on purpose. Its trigger is
-every directory the gate scans (`apps/cli/src/{services,domain,infra,app}`,
-`packages/**`), because a new unrouted directory arrives as new _code_ files and
-would otherwise skip the check meant to catch it. It runs `setup-bun` without
-`bun install` — the script imports only `node:fs` and `node:path`.
 
 `scripts/ci-affected-run.ts` wraps `--affected` because a PR touching only
 non-package files (`.github/`, `install.sh`, `tools/`, `docs/`, `.docs/`) used
@@ -289,7 +291,8 @@ history, which is why every `checkout` in the workflow pins `fetch-depth: 0`; on
 a checkout without the base ref the freshness half skips with a notice rather
 than failing on the shape of the clone.
 
-The v4 Bun cache covers `~/.bun/install/cache`, with an OS and install-configuration
+The v4 Bun cache covers `~/.bun/install/cache` (`$RUNNER_TEMP/bun-cache` on
+Windows, whose `C:` disk is slow to unpack onto), with an OS and install-configuration
 partition (`package.json` and `bunfig.toml`) before the lockfile/patch fingerprint.
 Fallback restores stay inside that partition; older generations are excluded.
 Windows CI exports `BUN_INSTALL_GLOBAL_STORE=0` before frozen installation so
@@ -416,9 +419,8 @@ provisions native mpv, so the real named-pipe IPC contract is mandatory, and
 runs its half of the CLI unit and integration files (`--shard=N/2` through the
 `test:unit` / `test:integration` scripts, so unit stays `--parallel`). Shard 2
 also runs the storage package suite, including Windows SQLite teardown.
-`windows-binary` runs the workspace typecheck and the compiled Windows binary
-through the plain Node npm launcher with Bun absent from the child PATH. The
-macOS pair (`macos-cli`, `macos-binary`) has the same shape.
+`windows-binary` runs the compiled Windows binary through the plain Node npm
+launcher with Bun absent from the child PATH.
 
 Native mpv provisioning is owned by
 `.github/scripts/provision-windows-mpv.ps1`. CI downloads a pinned official mpv

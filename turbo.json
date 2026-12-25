@@ -50,7 +50,7 @@
     "test:integration": {
       "dependsOn": ["transit"],
       "cache": false,
-      "env": ["KUNAI_TEST_TIMEOUT_MS"],
+      "env": ["KUNAI_INTEGRATION_SKIP", "KUNAI_TEST_TIMEOUT_MS"],
       "outputs": []
     },
     "test:agent": {
