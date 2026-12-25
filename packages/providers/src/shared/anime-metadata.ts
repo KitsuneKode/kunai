@@ -362,6 +362,12 @@ export function mergeExternalEpisodeMetadataInto(
   }
 }
 
+/** The show's own number, when a special between two episodes pushed the position past it. */
+export function numberOffPosition(raw: string, position: number): { readonly number?: number } {
+  const number = Number(raw);
+  return Number.isFinite(number) && number !== position ? { number } : {};
+}
+
 export function parseAllMangaEpisodeNumber(episode: ProviderEpisodeOption): number {
   const fromDetail = episode.detail?.replace(/^Source episode\s+/i, "").trim();
   const raw = fromDetail || episode.label.replace(/^Episode\s+/i, "").trim();

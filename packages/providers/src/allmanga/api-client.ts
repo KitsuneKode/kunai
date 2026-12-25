@@ -10,6 +10,7 @@ import {
   fetchAnimeEpisodeMetadataByNumber,
   getSeededEpisodeMetadata,
   mergeExternalEpisodeMetadataInto,
+  numberOffPosition,
   parseAllMangaEpisodeNumber,
   seedEpisodeMetadataFromProvider,
   shouldSkipExternalEpisodeMetadataEnrichment,
@@ -101,6 +102,7 @@ export type AllMangaSearchResult = {
 
 export type AllMangaEpisodeOption = {
   readonly index: number;
+  readonly number?: number;
   readonly label: string;
   readonly providerEpisodeIdentity?: ProviderEpisodeIdentity;
   readonly detail?: string;
@@ -1093,11 +1095,14 @@ export async function fetchAllMangaEpisodeCatalog(opts: {
   const { context, apiUrl, referer, ua, showId, mode, signal } = opts;
   const info = await loadShowCatalogInfo(context, apiUrl, referer, ua, showId, signal);
   const episodeStrings = (info.detail[mode] ?? []) as string[];
+  const anilistId = info.aniListId ? String(info.aniListId) : undefined;
+  const malId = info.malId ? String(info.malId) : undefined;
 
   const baseEpisodes = [...episodeStrings]
     .sort(compareEpisodeStrings)
     .map((episodeString, index) => ({
       index: index + 1,
+      ...numberOffPosition(episodeString, index + 1),
       label: `Episode ${episodeString}`,
       providerEpisodeIdentity: {
         providerId: ALLANIME_PROVIDER_ID,
@@ -1105,17 +1110,12 @@ export async function fetchAllMangaEpisodeCatalog(opts: {
       },
       detail: episodeString,
       totalEpisodeCount: info.episodeCount,
-      externalIds: {
-        anilistId: info.aniListId ? String(info.aniListId) : undefined,
-        malId: info.malId ? String(info.malId) : undefined,
-      },
+      externalIds: { anilistId, malId },
       artwork: {
         thumbnailUrl: info.thumbnail,
       },
     }));
 
-  const anilistId = info.aniListId ? String(info.aniListId) : undefined;
-  const malId = info.malId ? String(info.malId) : undefined;
   const metadataCacheKey = allMangaEpisodeMetadataCacheKey(showId, mode);
   const metadata = new Map<number, AnimeEpisodeMetadata>();
   const seeded = getSeededEpisodeMetadata(metadataCacheKey);
