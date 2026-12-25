@@ -36,7 +36,7 @@ export function releaseSigningKeys() {
 export function signedStatementBytes(
   scenario: SignedStatementScenario,
   version: string,
-  name: "SHA256SUMS" | "SHA256SUMS.archives",
+  name: "SHA256SUMS" | "SHA256SUMS.archives" | "SHA256SUMS.differences",
   manifest: string | Uint8Array,
 ): Buffer {
   const digest = createHash("sha256").update(manifest).digest("hex");
@@ -84,7 +84,7 @@ export function signStatement(
   privateKey: KeyObject,
   scenario: SignedStatementScenario,
   version: string,
-  name: "SHA256SUMS" | "SHA256SUMS.archives",
+  name: "SHA256SUMS" | "SHA256SUMS.archives" | "SHA256SUMS.differences",
   manifest: string | Uint8Array,
 ): Buffer {
   return sign(null, signedStatementBytes(scenario, version, name, manifest), privateKey);

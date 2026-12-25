@@ -42,6 +42,7 @@ import {
   type ReleaseBinaryTarget,
 } from "@/services/update/platform-assets";
 
+import { createReleaseDifference } from "../../../../../../../scripts/packaging/release-differences";
 import {
   createReleaseArchive,
   createZstdReleaseArchive,
@@ -49,6 +50,7 @@ import {
 import {
   releaseSigningKeys,
   SIGNED_STATEMENT_SCENARIOS,
+  type SignedStatementScenario,
   signStatement,
   statementFor,
 } from "../../../../support/release-signing";
@@ -894,6 +896,81 @@ describe("installLatest", () => {
     expect(meta.verification).toBe("release-checksum");
     expect(meta.artifactSha256).toBe(digest);
     expect(await verifyStoredVersion(layout, "3.1.4")).toMatchObject({ status: "verified" });
+  });
+
+  describe("a small update", () => {
+    const { privateKey, spki } = releaseSigningKeys();
+    const asset = hostAssetName();
+    const oldProgram = Buffer.from("the same words ".repeat(400));
+    const newProgram = Buffer.concat([oldProgram, Buffer.from("and new ones")]);
+
+    /** What an update keeps on disk while it works. */
+    async function stagedFiles(layout: Parameters<typeof stagingDirForVersion>[0]) {
+      const root = stagingDirForVersion(layout, "1.1.0");
+      const entries = await readdir(root, { recursive: true, withFileTypes: true });
+      return entries.filter((entry) => entry.isFile()).map((entry) => entry.name);
+    }
+
+    /** 1.0.0 is installed. 1.1.0 is published with the difference file it is given. */
+    async function updateWith(difference: Uint8Array, scenario: SignedStatementScenario = "valid") {
+      const { layout } = await makeLayout();
+      const first = releaseFixture(layout, "1.0.0", "explicit", oldProgram.toString());
+      expect(await installLatest(first)).toMatchObject({ status: "installed" });
+      const name = `${asset}.from-1.0.0.zst`;
+      const files = new Map<string, string | Uint8Array>([
+        ["SHA256SUMS", sumsFor(asset, sha256Hex(newProgram))],
+        ["SHA256SUMS.differences", sumsFor(name, sha256Hex(difference))],
+        [name, difference],
+        [asset, newProgram],
+      ]);
+      for (const list of ["SHA256SUMS", "SHA256SUMS.differences"] as const) {
+        const signed = list === "SHA256SUMS" ? "valid" : scenario;
+        const text = String(files.get(list));
+        files.set(`${list}.sig`, signStatement(privateKey, signed, "1.1.0", list, text));
+      }
+      const requested: string[] = [];
+      let leftOver: readonly string[] = [];
+      const result = await installLatest({
+        intent: "upgrade",
+        layout,
+        version: "1.1.0",
+        dlBase: "https://example.test/releases",
+        releasePublicKey: spki,
+        fetchImpl: async (input) => {
+          const file = String(input).split("/").at(-1) ?? "";
+          requested.push(file);
+          if (file === asset) leftOver = await stagedFiles(layout);
+          const body = files.get(file);
+          return body ? new Response(body) : new Response(null, { status: 404 });
+        },
+      });
+      expect(result).toMatchObject({ status: "installed", version: "1.1.0" });
+      expect(leftOver.filter((path) => !/SHA256SUMS(\.archives)?(\.sig)?$/.test(path))).toEqual([]);
+      expect(await readFile(versionBinaryPath(layout, "1.1.0"))).toEqual(newProgram);
+      expect((await verifyStoredVersion(layout, "1.1.0")).status).toBe("verified");
+      return requested;
+    }
+
+    test("rebuilds the new version from the installed one", async () => {
+      const requested = await updateWith(createReleaseDifference(oldProgram, newProgram));
+      expect(requested).toContain(`${asset}.from-1.0.0.zst`);
+      expect(requested).not.toContain(asset);
+    });
+
+    test.each([
+      ["was made for another program", createReleaseDifference(Buffer.from("other"), oldProgram)],
+      ["is cut short", createReleaseDifference(oldProgram, newProgram).subarray(0, 9)],
+      ["is not a difference", Buffer.from("<html>Not found</html>")],
+    ])("downloads the whole version when the file %s", async (_, difference) => {
+      expect(await updateWith(difference)).toContain(asset);
+    });
+
+    test("does not open a file whose list is signed for something else", async () => {
+      const difference = createReleaseDifference(oldProgram, newProgram);
+      const requested = await updateWith(difference, "other manifest name");
+      expect(requested).not.toContain(`${asset}.from-1.0.0.zst`);
+      expect(requested).toContain(asset);
+    });
   });
 
   describe("update.marker", () => {
