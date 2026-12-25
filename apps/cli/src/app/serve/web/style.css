@@ -665,18 +665,36 @@ img.in {
   overflow-wrap: anywhere;
 }
 
+/* What scrolls by must not run into the clock. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 4;
+  height: env(safe-area-inset-top);
+  background: var(--ground);
+}
 #player {
   position: fixed;
   inset: 0;
   z-index: 5;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  padding-bottom: env(safe-area-inset-bottom);
   background: var(--ground);
 }
 #screen {
   position: relative;
+  z-index: 1;
+  padding-top: env(safe-area-inset-top);
   background: #000;
+}
+/* The film stays in view above the episodes. Held sideways, it is the whole screen. */
+@media (orientation: portrait) {
+  #screen {
+    position: sticky;
+    top: 0;
+  }
 }
 #screen video {
   display: block;
