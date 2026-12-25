@@ -295,7 +295,7 @@ public final class MainActivity extends Activity implements Engine.Listener {
       return true;
     }
     focusSearch = action.equals("in.kitsunekode.kunai.SEARCH");
-    if (focusSearch) place = "/";
+    if (focusSearch) place = "/?page=search";
     return focusSearch;
   }
 

@@ -46,7 +46,8 @@ export function stripScriptBlocks(body: string): string {
  *
  * Faithful to the regex it replaces: a tag needs at least one character between
  * the brackets, so a literal `<>` is text, and an unclosed `<` keeps the rest of
- * the string as text rather than discarding it.
+ * the string as text rather than discarding it. As in HTML, a tag starts with a
+ * letter, `/`, `!` or `?`, so `1 < 2 > 0` is text too.
  *
  * Run it after `stripScriptBlocks`, never instead of it: one pass over
  * `<<script>script>alert(1)</script>` leaves a live `<script` behind.
@@ -57,13 +58,13 @@ export function stripTags(value: string): string {
   for (;;) {
     const open = value.indexOf("<", cursor);
     if (open === -1) return out + value.slice(cursor);
-    const close = value.indexOf(">", open + 1);
-    if (close === -1) return out + value.slice(cursor);
-    if (close === open + 1) {
-      out += value.slice(cursor, close + 1);
-      cursor = close + 1;
+    if (!/[a-z/!?]/i.test(value.charAt(open + 1))) {
+      out += value.slice(cursor, open + 1);
+      cursor = open + 1;
       continue;
     }
+    const close = value.indexOf(">", open + 1);
+    if (close === -1) return out + value.slice(cursor);
     out += `${value.slice(cursor, open)} `;
     cursor = close + 1;
   }

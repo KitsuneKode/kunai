@@ -69,13 +69,19 @@ export type InvidiousClientOptions = {
   readonly signal?: AbortSignal;
 };
 
+export type InvidiousSearchType = "all" | "video" | "playlist" | "channel";
+
+export type InvidiousSearchOptions = InvidiousClientOptions & {
+  readonly type?: InvidiousSearchType;
+};
+
 export async function invidiousSearch(
   query: string,
-  options: InvidiousClientOptions = {},
+  options: InvidiousSearchOptions = {},
 ): Promise<readonly InvidiousSearchItem[]> {
   const params = new URLSearchParams({
     q: query,
-    type: "all",
+    type: options.type ?? "all",
     sort_by: "relevance",
   });
   return requestInvidiousJson<readonly InvidiousSearchItem[]>(

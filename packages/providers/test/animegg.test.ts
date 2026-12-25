@@ -10,6 +10,7 @@ import {
   animeggStreamUrl,
   parseAnimeggEmbedSources,
   parseAnimeggEpisodeNumbers,
+  parseAnimeggEpisodePath,
   parseAnimeggEpisodeTabs,
   parseAnimeggSearchResults,
 } from "../src/animegg/site";
@@ -128,6 +129,19 @@ describe("parseAnimeggEpisodeNumbers", () => {
   test("a slug with regex characters cannot break the match", () => {
     expect(parseAnimeggEpisodeNumbers('<a href="/a.b-episode-3">x</a>', "a.b")).toEqual([3]);
     expect(parseAnimeggEpisodeNumbers('<a href="/axb-episode-3">x</a>', "a.b")).toEqual([]);
+  });
+});
+
+describe("parseAnimeggEpisodePath", () => {
+  test("finds the real episode path when the episode slug differs from the series slug", () => {
+    const html = `
+      <a href="/other-show-episode-1">unrelated</a>
+      <a href="/shingeki-no-kyojin-episode-19" class="anm_det_pop">19</a>
+      <a href="/shingeki-no-kyojin-episode-1" class="anm_det_pop">1</a>
+    `;
+    expect(parseAnimeggEpisodePath(html, 1)).toBe("/shingeki-no-kyojin-episode-1");
+    expect(parseAnimeggEpisodePath(html, 19)).toBe("/shingeki-no-kyojin-episode-19");
+    expect(parseAnimeggEpisodePath(html, 2)).toBeNull();
   });
 });
 
@@ -574,5 +588,103 @@ describe("AnimeGG resolve gate", () => {
         (url) => url.includes("deadhost.example/720") || url.includes("deadhost.example/480"),
       ),
     ).toEqual([]);
+  });
+
+  test("falls back to the series page episode link on a 404 episode URL", async () => {
+    const requested: string[] = [];
+    const result = await animeggProviderModule.resolve(
+      {
+        title: {
+          id: "anilist:16498",
+          kind: "anime",
+          title: "Attack on Titan",
+          externalIds: { providerNativeIds: { animegg: "attack-on-titan" } },
+        },
+        episode: { episode: 1 },
+        mediaKind: "anime",
+        intent: "play",
+        allowedRuntimes: ["direct-http"],
+      },
+      {
+        now: () => "2026-12-25T00:00:00.000Z",
+        fetch: {
+          runtime: "direct-http",
+          fetch: async (input) => {
+            const url = String(input);
+            requested.push(url);
+            if (url.endsWith("/attack-on-titan-episode-1")) {
+              return new Response("not found", { status: 404 });
+            }
+            if (url.endsWith("/series/attack-on-titan")) {
+              return new Response(
+                '<a href="/shingeki-no-kyojin-episode-1" class="anm_det_pop">1</a>',
+              );
+            }
+            if (url.endsWith("/shingeki-no-kyojin-episode-1")) {
+              return new Response(EPISODE_HTML);
+            }
+            if (url.includes("/embed/")) return new Response(EMBED_HTML);
+            return new Response(null, {
+              headers: { "content-type": "video/mp4", "content-length": "1024" },
+            });
+          },
+        },
+      },
+    );
+
+    expect(result.status).toBe("resolved");
+    const selected = result.streams.find((stream) => stream.id === result.selectedStreamId);
+    expect(selected?.headers?.referer).toBe("https://www.animegg.org/shingeki-no-kyojin-episode-1");
+    expect(requested).toContain("https://www.animegg.org/series/attack-on-titan");
+  });
+
+  test("resolves /play redirects once so mpv receives the final https stream URL", async () => {
+    const result = await animeggProviderModule.resolve(
+      {
+        title: {
+          id: "anilist:21",
+          kind: "anime",
+          title: "One Piece",
+          externalIds: { providerNativeIds: { animegg: "one-piece" } },
+        },
+        episode: { episode: 1 },
+        mediaKind: "anime",
+        intent: "play",
+        allowedRuntimes: ["direct-http"],
+        qualityPreference: "1080p",
+      },
+      {
+        now: () => "2026-12-25T00:00:00.000Z",
+        fetch: {
+          runtime: "direct-http",
+          fetch: async (input) => {
+            const url = String(input);
+            if (url.includes("/embed/")) return new Response(EMBED_HTML);
+            if (url.startsWith("https://www.animegg.org/play/")) {
+              return new Response(null, {
+                status: 302,
+                headers: { location: "https://cdn-hop.example/1" },
+              });
+            }
+            if (url === "https://cdn-hop.example/1") {
+              return new Response(null, {
+                status: 302,
+                headers: { location: "https://final-cdn.example/video.mp4" },
+              });
+            }
+            if (url === "https://final-cdn.example/video.mp4") {
+              return new Response(null, {
+                headers: { "content-type": "video/mp4", "content-length": "1024" },
+              });
+            }
+            return new Response(EPISODE_HTML);
+          },
+        },
+      },
+    );
+
+    expect(result.status).toBe("resolved");
+    const selected = result.streams.find((stream) => stream.id === result.selectedStreamId);
+    expect(selected?.url).toBe("https://final-cdn.example/video.mp4");
   });
 });

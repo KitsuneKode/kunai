@@ -1,12 +1,13 @@
 import type { PlaybackTimingMetadata, PlaybackTimingSegment } from "@/domain/types";
 
-export type PlaybackSkipKind = "recap" | "intro" | "preview" | "credits";
+export type PlaybackSkipKind = "recap" | "intro" | "preview" | "credits" | "sponsor";
 
 export interface PlaybackSkipConfig {
   readonly skipRecap: boolean;
   readonly skipIntro: boolean;
   readonly skipPreview: boolean;
   readonly skipCredits: boolean;
+  readonly skipSponsor?: boolean;
   readonly autoNextEnabled: boolean;
 }
 
@@ -36,6 +37,7 @@ function segmentGroups(timing: PlaybackTimingMetadata | null | undefined): reado
     ["intro", timing.intro ?? []],
     ["preview", timing.preview ?? []],
     ["credits", timing.credits ?? []],
+    ["sponsor", timing.sponsor ?? []],
   ] as const;
 }
 
@@ -56,6 +58,7 @@ export function playbackSkipConfig(options: PlaybackSkipOptions): PlaybackSkipCo
     skipIntro: on && (options.skipIntro ?? true),
     skipPreview: false,
     skipCredits: on && (options.skipCredits ?? true),
+    skipSponsor: on,
     autoNextEnabled: on && (options.autoNextEnabled ?? false),
   };
 }
@@ -74,6 +77,9 @@ export function isPlaybackAutoSkipEnabled(
     case "credits":
       // hybrid: skip credits when the toggle is on OR autoNext is active
       return config.skipCredits || config.autoNextEnabled;
+    case "sponsor":
+      // SponsorBlock segments are only fetched for categories the user opted into.
+      return config.skipSponsor !== false;
   }
 }
 
@@ -127,6 +133,8 @@ export function playbackSkipKindLabel(kind: PlaybackSkipKind): string {
       return "Skip credits";
     case "preview":
       return "Skip preview";
+    case "sponsor":
+      return "Skip sponsor";
   }
 }
 

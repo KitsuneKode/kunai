@@ -29,8 +29,13 @@ type Kept = ReturnType<typeof data>;
 const text = (value: string) => new TextEncoder().encode(value);
 
 /** Runs the script once in an engine that has plain JavaScript and Scriptable, nothing else. */
-async function start(served: Record<string, string>, kept = new Map<string, string>()) {
+async function start(
+  served: Record<string, string>,
+  kept = new Map<string, string>(),
+  answers: string[] = [],
+) {
   const shown: string[] = [];
+  const asked: string[] = [];
   const files = {
     documentsDirectory: () => "/d",
     joinPath: (a: string, b: string) => `${a}/${b}`,
@@ -59,9 +64,14 @@ async function start(served: Record<string, string>, kept = new Map<string, stri
     },
     WebView: class {
       loadHTML = (html: string) => Promise.resolve(shown.push(html));
-      present = () => Promise.resolve();
-      evaluateJavaScript = (code: string) =>
-        code.startsWith("kunai.next") ? new Promise(() => {}) : Promise.reject(new Error("closed"));
+      present = () => new Promise((done) => setImmediate(done));
+      evaluateJavaScript = (code: string) => {
+        if (!code.includes("kunai.next")) return Promise.reject(new Error("closed"));
+        const answer = answers.shift();
+        asked.push(answer ?? "waits");
+        if (answer === "not there yet") return Promise.reject(new Error("no such variable"));
+        return answer === undefined ? new Promise(() => {}) : Promise.resolve(null);
+      };
     },
     Timer: { schedule: (_: number, __: boolean, done: () => void) => done() },
     Script: { complete: () => {} },
@@ -70,7 +80,7 @@ async function start(served: Record<string, string>, kept = new Map<string, stri
   await vm.runInContext(`(async () => {${script}\n})()`, context).catch((error: Error) => {
     failed = error.message;
   });
-  return { shown, kept, failed };
+  return { shown, kept, failed, asked };
 }
 
 function site(number: number, page: string, key = keys.privateKey) {
@@ -113,4 +123,9 @@ test("a first start says why when the copy is not Kunai's", async () => {
 test("the script trusts the release key, and carries the check from this repository", async () => {
   expect(KEY.exec(source)?.[1]).toBe(raw(Buffer.from(pin.ed25519Spki, "base64")));
   expect(await packedSignature()).toBe(packed);
+});
+
+test("a page that starts late is asked again until it answers", async () => {
+  const { asked } = await start(site(5, "five"), undefined, ["not there yet", "nothing to ask"]);
+  expect(asked).toEqual(["not there yet", "nothing to ask", "waits"]);
 });

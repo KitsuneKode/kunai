@@ -8,8 +8,10 @@ import {
 
 import type { PhoneLibrary } from "./phone-library";
 import type { PhonePlayback } from "./phone-playback";
+import type { PhoneShelf } from "./phone-shelf";
 import type {
   PhoneAsked,
+  PhoneCard,
   PhoneEpisode,
   PhoneError,
   PhoneHome,
@@ -17,6 +19,9 @@ import type {
   PhonePlay,
   PhoneProgress,
   PhoneSearch,
+  PhoneSettings,
+  PhoneShelf as Shelf,
+  PhoneSkip,
   PhoneTitle,
 } from "./phone-types";
 
@@ -37,6 +42,11 @@ type Answer =
   | PhoneError
   | { readonly episodes: readonly PhoneEpisode[] }
   | { readonly asked: readonly PhoneAsked[] }
+  | Shelf
+  | PhoneSettings
+  | { readonly cards: readonly PhoneCard[] }
+  | { readonly skips: readonly PhoneSkip[] }
+  | { readonly done: true }
   | { readonly finished: boolean }
   | { readonly paired: true };
 
@@ -72,22 +82,47 @@ export function json(value: Answer, status = 200, headers: Record<string, string
 export const refuse = (error: string, status: number, extra: Partial<PhoneError> = {}) =>
   json({ error, ...extra }, status);
 
+const CHANGES: ReadonlySet<string> = new Set([
+  "/api/save",
+  "/api/watched",
+  "/api/forget",
+  "/api/settings",
+]);
+
 const NOT_FOUND = "Kunai does not know this title any more. Search for it again.";
 export const BAD_REQUEST = "The page sent something Kunai could not read. Reload it.";
+
+export type PhoneAnswersDeps = {
+  readonly library: Pick<
+    PhoneLibrary,
+    | "home"
+    | "search"
+    | "genre"
+    | "similar"
+    | "title"
+    | "episodes"
+    | "known"
+    | "playable"
+    | "providerFor"
+    | "resumeAt"
+  >;
+  readonly playback: Pick<PhonePlayback, "play" | "subtitle" | "progress" | "asked" | "skips">;
+  readonly shelf: Pick<PhoneShelf, "all" | "save" | "tick" | "forget">;
+  readonly settings: {
+    readonly read: () => PhoneSettings;
+    readonly change: (body: JsonObject) => Promise<PhoneSettings | null>;
+  };
+};
 
 /**
  * What the page asks once it is let in: titles, episodes, a stream, and what
  * was watched. The server asks it for each device that connected; on an iPhone
  * the page asks it inside itself (`apps/iphone`).
  */
-export function createPhoneAnswers(deps: {
-  readonly library: Pick<
-    PhoneLibrary,
-    "home" | "search" | "title" | "episodes" | "known" | "playable" | "providerFor" | "resumeAt"
-  >;
-  readonly playback: Pick<PhonePlayback, "play" | "subtitle" | "progress" | "asked">;
-}): (request: Request, body: JsonObject, device: string, signal: AbortSignal) => Promise<Response> {
-  const { library, playback } = deps;
+export function createPhoneAnswers(
+  deps: PhoneAnswersDeps,
+): (request: Request, body: JsonObject, device: string, signal: AbortSignal) => Promise<Response> {
+  const { library, playback, shelf, settings } = deps;
 
   async function browse(url: URL, signal: AbortSignal): Promise<Response> {
     const key = url.searchParams.get("key") ?? "";
@@ -101,6 +136,19 @@ export function createPhoneAnswers(deps: {
           query ? await library.search(query, lane, signal) : { cards: [], failed: false },
         );
       }
+      case "/api/genre": {
+        const lane: PhoneLane = url.searchParams.get("lane") === "anime" ? "anime" : "screen";
+        const found = await library.genre(url.searchParams.get("name") ?? "", lane, signal);
+        return found ? json(found) : refuse(BAD_REQUEST, 400);
+      }
+      case "/api/similar": {
+        const found = await library.similar(key, signal);
+        return found ? json({ cards: found }) : refuse(NOT_FOUND, 404);
+      }
+      case "/api/shelf":
+        return json(await shelf.all(signal));
+      case "/api/settings":
+        return json(settings.read());
       case "/api/title": {
         const title = await library.title(key, signal);
         return title ? json(title) : refuse(NOT_FOUND, 404);
@@ -113,6 +161,27 @@ export function createPhoneAnswers(deps: {
       default:
         return refuse("Not found.", 404);
     }
+  }
+
+  /** Changes to the history and My list. */
+  async function change(pathname: string, body: JsonObject, signal: AbortSignal) {
+    if (pathname === "/api/settings") {
+      const changed = await settings.change(body);
+      return changed ? json(changed) : refuse(BAD_REQUEST, 400);
+    }
+    const known = library.known(text(body.key) ?? "");
+    if (!known) return refuse(NOT_FOUND, 404);
+    if (pathname === "/api/forget") shelf.forget(known);
+    else {
+      const { on } = body;
+      if (on !== true && on !== false) return refuse(BAD_REQUEST, 400);
+      if (pathname === "/api/save") shelf.save(known, on);
+      else {
+        const ref = { season: whole(body.season, 0) ?? 1, episode: whole(body.episode, 0) ?? 1 };
+        await shelf.tick(known, ref, on, signal);
+      }
+    }
+    return json({ done: true });
   }
 
   async function play(device: string, body: JsonObject, signal: AbortSignal): Promise<Response> {
@@ -128,11 +197,17 @@ export function createPhoneAnswers(deps: {
       providerId: library.providerFor(known.lane),
       start: count(body.start, 0) ?? library.resumeAt(known, { season, episode }),
       failed: text(body.failed),
+      source: text(body.source),
+      audio: body.audio === "dub" || body.audio === "original" ? body.audio : undefined,
       signal,
     });
-    return playing
-      ? json(playing)
-      : refuse("No source had a stream this phone can play. Try again in a few minutes.", 404);
+    if (playing) return json(playing);
+    return refuse(
+      body.source
+        ? "This source had no stream this phone can play. Choose another one."
+        : "No source had a stream this phone can play. Try again in a few minutes.",
+      404,
+    );
   }
 
   return async (request, body, device, signal) => {
@@ -140,6 +215,7 @@ export function createPhoneAnswers(deps: {
     const { pathname } = url;
     if (request.method === "POST") {
       if (pathname === "/api/play") return play(device, body, signal);
+      if (CHANGES.has(pathname)) return change(pathname, body, signal);
       const report = pathname === "/api/progress" ? readProgress(body) : null;
       if (pathname !== "/api/progress") return refuse("Not found.", 404);
       return report
@@ -147,6 +223,10 @@ export function createPhoneAnswers(deps: {
         : refuse(BAD_REQUEST, 400);
     }
     if (pathname === "/api/asked") return json({ asked: playback.asked(device) });
+    if (pathname === "/api/skips")
+      return json({
+        skips: await playback.skips(device, url.searchParams.get("session") ?? "", signal),
+      });
     const subtitle = /^\/s\/([0-9a-f-]{36})\/(\d{1,2})$/.exec(pathname);
     if (subtitle?.[1]) return playback.subtitle(device, subtitle[1], Number(subtitle[2]));
     return browse(url, signal);

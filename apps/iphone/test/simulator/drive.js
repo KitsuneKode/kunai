@@ -17,6 +17,10 @@
     }
     return null;
   };
+  const go = (address) => {
+    history.pushState(null, "", address);
+    dispatchEvent(new PopStateEvent("popstate"));
+  };
   const video = find("#video");
   const state = () =>
     [
@@ -32,7 +36,10 @@
     video.addEventListener(event, () => tell("video", event, state()));
 
   tell("agent", navigator.userAgent, "managed", "ManagedMediaSource" in window);
-  await until(() => find("#view button.card, #view .note p"), 40);
+  // Sources that are down leave a note about their titles. Any other note means Kunai is not there.
+  const home = () =>
+    find("#view button.card") || find("#view .note p")?.innerText.startsWith("The popular titles");
+  if (await until(() => !find("#tabs").hidden && home(), 40)) tell("STARTED");
   tell(
     "home",
     performance.now().toFixed(0),
@@ -43,8 +50,8 @@
   tell("SHOT home");
   await wait(1500);
   let played = 0;
-  for (const [index, [lane, name]] of TITLES.entries()) {
-    localStorage.setItem("kunai-lane", lane);
+  for (const [index, [kind, name]] of TITLES.entries()) {
+    go("/?page=search");
     const input = await until(() => find("input[type=search]"), 20);
     if (!input) {
       tell("no search box", find("#view").innerText.slice(0, 200));
@@ -52,10 +59,15 @@
     }
     input.value = name;
     input.form.requestSubmit();
-    const lanes = await until(() => find(".lanes"), 10);
-    lanes?.children[lane === "anime" ? 1 : 0]?.click();
     await wait(300);
-    const card = await until(() => find("#view .found .card"), 40);
+    // Films and anime are listed together, so the kind on the card says which one is meant.
+    const card = await until(
+      () =>
+        [...document.querySelectorAll("#view .found .card")].find(
+          (each) => each.innerText.includes("Anime") === (kind === "anime"),
+        ),
+      40,
+    );
     tell("SHOT search", index);
     await wait(800);
     if (!card) {
@@ -91,6 +103,17 @@
       );
       tell("SHOT playing", index);
       await wait(800);
+      const choices = [...document.querySelectorAll("#player select")];
+      tell(
+        "choices",
+        choices.map((each) => each.selectedOptions[0]?.text).join(", "),
+        document.querySelectorAll("#episodes .episode-play").length,
+        "episodes",
+      );
+      find("#episodes .episode-play")?.scrollIntoView({ block: "center" });
+      await wait(300);
+      tell("SHOT below", index);
+      await wait(800);
       video.currentTime = 600;
       const before = performance.now();
       await until(() => video.currentTime > 603, 40);
@@ -108,9 +131,15 @@
     }
     history.back();
     await wait(2500);
-    history.pushState(null, "", "/");
-    dispatchEvent(new PopStateEvent("popstate"));
-    await wait(1500);
+  }
+  for (const [name, address] of [
+    ["list", "/?page=list"],
+    ["settings", "/?page=settings"],
+  ]) {
+    go(address);
+    await wait(2500);
+    tell("SHOT", name);
+    await wait(800);
   }
   tell("SHOT end");
   await wait(1500);

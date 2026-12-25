@@ -64,6 +64,7 @@ function harness(input: {
   readonly openingLimitMs?: number;
   readonly direct?: PhonePlaybackOptions["direct"];
   readonly race?: PhonePlaybackOptions["race"];
+  readonly timing?: PhonePlaybackOptions["timing"];
   /** Runs before a source answers, to hold it back. */
   readonly beforeAnswer?: (request: PlaybackResolveInput) => Promise<void>;
 }) {
@@ -87,6 +88,9 @@ function harness(input: {
       movieLanguageProfile: PROFILE,
       youtubeLanguageProfile: PROFILE,
       autoNext: true,
+      skipCredits: false,
+      skipIntro: true,
+      skipRecap: false,
       favoriteSources: [],
       quitNearEndThresholdMode: "credits-or-90-percent",
       recoveryMode: "guided",
@@ -126,6 +130,7 @@ function harness(input: {
     openingLimitMs: input.openingLimitMs,
     direct: input.direct,
     race: input.race,
+    timing: input.timing,
     searchSubtitles: async () => ({
       list: [{ url: "https://subs.example/en.srt", language: "en" }],
       selected: "https://subs.example/en.srt",
@@ -157,6 +162,56 @@ const B = "https://cdn.example/b.mp4";
 const C = "https://cdn.example/c.mp4";
 
 describe("finding something a phone can play", () => {
+  test("a picked source is the only one asked, and a made-up one is not", async () => {
+    const { play, asked } = harness({
+      sources: ["demo", "other"],
+      streams: [
+        { ...stream(B), from: "demo" },
+        { ...stream(C), from: "other" },
+      ],
+      files: { [B]: MP4, [C]: MP4 },
+    });
+    const playing = await play({ source: "other" });
+    expect(playing?.sourceId).toBe("other");
+    expect(playing?.sources.map(({ id }) => id)).toEqual(["demo", "other"]);
+    expect(asked.map(({ providerId }) => providerId)).toEqual(["other"]);
+    expect(await play({ source: "elsewhere" })).toBeNull();
+  });
+
+  test("a dub is asked for, and the phone is told what it really got", async () => {
+    const { play, asked } = harness({
+      streams: [stream(B, { audioLanguages: ["ja"] })],
+      files: { [B]: MP4 },
+    });
+    const playing = await play({ audio: "dub", known: { title: SHOW, lane: "anime" } });
+    expect(asked[0]?.audioPreference).toBe("dub");
+    expect(playing?.audio).toBe("original");
+  });
+
+  test("the parts to skip are in seconds, and only the ones with an end", async () => {
+    const { phone, play } = harness({
+      streams: [stream(B)],
+      files: { [B]: MP4 },
+      timing: {
+        resolve: async () => ({
+          tmdbId: "1",
+          type: "series",
+          intro: [{ startMs: 30_000, endMs: 90_000 }],
+          recap: [{ startMs: null, endMs: 20_000 }],
+          credits: [{ startMs: 1_300_000, endMs: null }],
+          preview: [],
+        }),
+      },
+    });
+    const session = (await play())?.session ?? "";
+    const quiet = new AbortController().signal;
+    expect(await phone.skips("phone", session, quiet)).toEqual([
+      { kind: "recap", from: 0, to: 20, alone: false },
+      { kind: "intro", from: 30, to: 90, alone: true },
+    ]);
+    expect(await phone.skips("another phone", session, quiet)).toEqual([]);
+  });
+
   test("a stream mpv would take but a browser cannot is passed over", async () => {
     const { play, asked, fetched } = harness({
       streams: [stream(A), stream(B)],

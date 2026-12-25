@@ -20,14 +20,41 @@ describe("parsePastedLink", () => {
       "https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL123456789012",
       { kind: "youtube", of: "video", id: "dQw4w9WgXcQ" },
     ],
-    ["https://youtu.be/dQw4w9WgXcQ?t=43", { kind: "youtube", of: "video", id: "dQw4w9WgXcQ" }],
+    [
+      "https://youtu.be/dQw4w9WgXcQ?t=43",
+      { kind: "youtube", of: "video", id: "dQw4w9WgXcQ", startSeconds: 43 },
+    ],
+    [
+      "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=1m30s",
+      { kind: "youtube", of: "video", id: "dQw4w9WgXcQ", startSeconds: 90 },
+    ],
+    [
+      "https://www.youtube.com/watch?v=dQw4w9WgXcQ&start=125",
+      { kind: "youtube", of: "video", id: "dQw4w9WgXcQ", startSeconds: 125 },
+    ],
+    [
+      "https://www.youtube.com/embed/dQw4w9WgXcQ?t=1h2m3s",
+      { kind: "youtube", of: "video", id: "dQw4w9WgXcQ", startSeconds: 3723 },
+    ],
     [
       "https://www.youtube.com/shorts/dQw4w9WgXcQ",
       { kind: "youtube", of: "video", id: "dQw4w9WgXcQ" },
     ],
     [
+      "https://www.youtube.com/live/dQw4w9WgXcQ",
+      { kind: "youtube", of: "video", id: "dQw4w9WgXcQ" },
+    ],
+    [
       "https://www.youtube.com/playlist?list=PL123456789012",
       { kind: "youtube", of: "playlist", id: "PL123456789012" },
+    ],
+    [
+      "https://www.youtube.com/channel/UCSMOQeBJ2RAnuFungnQOxLg",
+      { kind: "youtube", of: "channel", id: "UCSMOQeBJ2RAnuFungnQOxLg" },
+    ],
+    [
+      "https://www.youtube.com/@BlenderOfficial",
+      { kind: "youtube", of: "channel", id: "@BlenderOfficial" },
     ],
     ["https://example.com/watch/1", { kind: "unknown", host: "example.com" }],
     ["https://evil.example/?u=youtu.be/dQw4w9WgXcQ", { kind: "unknown", host: "evil.example" }],

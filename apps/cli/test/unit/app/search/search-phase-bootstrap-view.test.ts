@@ -90,6 +90,7 @@ async function runBootstrapSearch(): Promise<void> {
       offlineMode: false,
       animeLanguageProfile: { audio: "original", subtitle: "en" },
       youtubeLanguageProfile: { audio: "original", subtitle: "none" },
+      youtubeMetadata: {},
       animeTitlePreference: "provider",
       getRaw: () => ({}),
     },

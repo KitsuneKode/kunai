@@ -594,14 +594,14 @@ function selectPreferredStream(
     audioLanguages: selected.audioLanguages ? [...selected.audioLanguages] : undefined,
     hardSubLanguage: selected.hardSubLanguage,
     requiresYtdl: selected.requiresYtdl,
+    audioOnly: selected.metadata?.audioOnly === true || undefined,
     ytdlFormat: selected.requiresYtdl ? resolveYtdlFormatFromCandidate(selected) : undefined,
     ytdlRawOptions: selected.requiresYtdl
       ? resolveYoutubeYtdlRawOptions(selected, subtitlePreference)
       : undefined,
     subtitle: keepCurrentSubtitle ? stream.subtitle : undefined,
     subtitleSource: keepCurrentSubtitle ? stream.subtitleSource : "none",
-    // The gate attested the previous selection's URL and headers. A changed
-    // pick was never probed, so the attestation must not travel with it.
+    // A changed pick was never probed: what the gate said of the old one must not travel with it.
     providerResolveResult: reselectResolveResultStream(result, selected.id),
   };
 }

@@ -11,9 +11,15 @@ const MAX_AGE_MS = 3 * 24 * 60 * 60 * 1_000;
 /** What Kunai's own daily check found, by source id. */
 export type PublishedCheck = ReadonlyMap<string, boolean>;
 
-function readCheck(value: JsonValue, nowMs: number): PublishedCheck | null {
+export type CachedPublishedCheck = {
+  readonly check: PublishedCheck;
+  readonly generatedAtMs: number;
+};
+
+function readCheck(value: JsonValue, nowMs: number): CachedPublishedCheck | null {
   if (!isJsonObject(value) || !isJsonString(value.generatedAt)) return null;
-  const age = nowMs - Date.parse(value.generatedAt);
+  const generatedAtMs = Date.parse(value.generatedAt);
+  const age = nowMs - generatedAtMs;
   if (!(age < MAX_AGE_MS) || !Array.isArray(value.providers)) return null;
   const found = new Map<string, boolean>();
   for (const row of value.providers) {
@@ -21,10 +27,17 @@ function readCheck(value: JsonValue, nowMs: number): PublishedCheck | null {
     if (!isJsonObject(row) || !isJsonString(row.id) || row.effectiveStatus === "blocked") continue;
     found.set(row.id, row.effectiveStatus === "healthy");
   }
-  return found;
+  return { check: found, generatedAtMs };
 }
 
 let last: { readonly at: number; readonly check: Promise<PublishedCheck | null> } | null = null;
+let settled: CachedPublishedCheck | null = null;
+
+/** Today's cached daily check without blocking or fetching, or null when absent/expired. */
+export function peekPublishedCheck(nowMs = Date.now()): CachedPublishedCheck | null {
+  if (!settled) return null;
+  return nowMs - settled.generatedAtMs < MAX_AGE_MS ? settled : null;
+}
 
 /** Today's published check, or null when there is none or it can't be read. */
 export function loadPublishedCheck(
@@ -41,7 +54,9 @@ export function loadPublishedCheck(
     );
     if (!file.ok) return null;
     const value: JsonValue = JSON.parse(new TextDecoder().decode(file.bytes));
-    return readCheck(value, nowMs);
+    const parsed = readCheck(value, nowMs);
+    settled = parsed;
+    return parsed?.check ?? null;
   })().catch(() => {
     last = null;
     return null;
@@ -52,4 +67,5 @@ export function loadPublishedCheck(
 
 export function forgetPublishedCheckForTest(): void {
   last = null;
+  settled = null;
 }

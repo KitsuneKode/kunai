@@ -1,11 +1,14 @@
 import { bodyOf, createPhoneAnswers, refuse } from "@/app/serve/phone-answers";
 import { PhoneLibrary } from "@/app/serve/phone-library";
 import { PhonePlayback } from "@/app/serve/phone-playback";
+import { changeSettings, readSettings } from "@/app/serve/phone-settings";
+import { PhoneShelf } from "@/app/serve/phone-shelf";
 import { bootstrapCoreInfra, bootstrapPersistence } from "@/container/bootstrap-persistence";
 import { bootstrapProviders } from "@/container/bootstrap-providers";
 import { fetchArmIdGraph } from "@/services/catalog/arm-client";
 import { CatalogIdentityService } from "@/services/catalog/CatalogIdentityService";
 import { ContinueWatchingService } from "@/services/continuation/ContinueWatchingService";
+import { RecommendationServiceImpl } from "@/services/recommendations/RecommendationServiceImpl";
 import { SEARCH_SERVICE_DEFINITIONS } from "@/services/search/definitions";
 import { SearchRegistryImpl } from "@/services/search/SearchRegistry";
 
@@ -55,6 +58,7 @@ export async function startKunai(): Promise<(request: Request) => Promise<Respon
     ...persistence,
     ...providers,
     continueWatchingService: new ContinueWatchingService(persistence.historyRepository),
+    recommendationService: new RecommendationServiceImpl(persistence.recommendationCache),
     searchRegistry: new SearchRegistryImpl(core, [...SEARCH_SERVICE_DEFINITIONS]),
     catalogIdentityService: new CatalogIdentityService({
       arm: { fetchIds: fetchArmIdGraph },
@@ -63,7 +67,15 @@ export async function startKunai(): Promise<(request: Request) => Promise<Respon
   };
   const playback = new PhonePlayback(container, { direct: { first: OPENS_ALONE } });
   const library = new PhoneLibrary(container);
-  const answers = createPhoneAnswers({ library, playback });
+  const answers = createPhoneAnswers({
+    library,
+    playback,
+    shelf: new PhoneShelf(container, library),
+    settings: {
+      read: () => readSettings(persistence.config),
+      change: (body) => changeSettings(persistence.config, body),
+    },
+  });
 
   // The page is about to go: stop what plays, then write everything down.
   scriptSide.close = () => {

@@ -2,10 +2,12 @@ import { describe, expect, test } from "bun:test";
 
 import type { YtDlpProcess } from "../../src/youtube/spawn-ytdlp";
 import {
+  buildAudioOnlyYtdlFormatSelector,
   buildExactYtdlFormatSelector,
   buildYtdlFormatSelector,
   defaultYtdlPlaybackFormat,
   extractYoutubeAudioLanguages,
+  extractYoutubeOriginalAudioLanguage,
   extractYtDlpVideoInfo,
   mapYtDlpFormatsToQualityLabels,
   normalizeYoutubeAudioLanguage,
@@ -180,6 +182,68 @@ describe("mapYtDlpFormatsToQualityLabels", () => {
     ]);
     expect(mapped[0]?.label).toContain("2160p");
     expect(mapped[2]?.language).toBe("en");
+  });
+  test("extractYoutubeOriginalAudioLanguage prefers original track over dubs", () => {
+    expect(
+      extractYoutubeOriginalAudioLanguage(
+        [
+          {
+            format_id: "140-0",
+            vcodec: "none",
+            acodec: "mp4a",
+            language: "es-419",
+            language_preference: -1,
+            format_note: "Spanish, medium",
+          },
+          {
+            format_id: "140-23",
+            vcodec: "none",
+            acodec: "mp4a",
+            language: "en-US",
+            language_preference: 10,
+            format_note: "English (US) original (default), medium",
+          },
+        ],
+        "fr",
+      ),
+    ).toBe("en");
+    expect(extractYoutubeOriginalAudioLanguage([], "ja-JP")).toBe("ja");
+  });
+
+  test("buildAudioOnlyYtdlFormatSelector selects best audio with optional language preference", () => {
+    expect(buildAudioOnlyYtdlFormatSelector()).toBe("ba/b");
+    expect(buildAudioOnlyYtdlFormatSelector("en-US")).toBe(
+      "ba[language~='(?i)^en(?:[-_]|$)']/ba/b",
+    );
+    expect(buildAudioOnlyYtdlFormatSelector("original")).toBe("ba/b");
+  });
+
+  test("preserves HDR dynamic range and shows HDR badge in quality label", () => {
+    const mapped = mapYtDlpFormatsToQualityLabels([
+      {
+        format_id: "642",
+        width: 3840,
+        height: 2160,
+        vcodec: "vp09.02.51.10",
+        acodec: "none",
+        fps: 60,
+        tbr: 32570,
+        dynamic_range: "HDR10",
+      },
+      {
+        format_id: "313",
+        width: 3840,
+        height: 2160,
+        vcodec: "vp9",
+        acodec: "none",
+        fps: 30,
+        dynamic_range: "SDR",
+      },
+    ]);
+    expect(mapped[0]?.dynamicRange).toBe("hdr10");
+    expect(mapped[0]?.label).toContain("HDR10");
+    expect(mapped[1]?.dynamicRange).toBe("sdr");
+    expect(mapped[1]?.label).not.toContain("HDR");
   });
 });
 

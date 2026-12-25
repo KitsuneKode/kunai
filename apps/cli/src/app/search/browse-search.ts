@@ -94,6 +94,7 @@ export async function runBrowseSearch(input: BrowseSearchInput): Promise<BrowseS
       providerId: container.stateManager.getState().provider,
       animeLanguageProfile: container.config.animeLanguageProfile,
       youtubeLanguageProfile: container.config.youtubeLanguageProfile,
+      youtubeDearrow: container.config.youtubeMetadata.dearrow === true,
       signal,
       searchRegistry: container.searchRegistry,
       providerRegistry: container.providerRegistry,

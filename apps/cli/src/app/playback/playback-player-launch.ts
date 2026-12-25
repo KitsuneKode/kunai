@@ -430,6 +430,7 @@ export async function playEpisode(
   // Pass loading handle so launchPlayback can update it in-place (no shell flicker).
   const startIntent = run.pendingStart;
   run.pendingStart = startFromBeginning();
+  run.lastStart = startIntent;
 
   if (context.signal.aborted) {
     stateManager.dispatch({ type: "SET_PLAYBACK_STATUS", status: "idle" });
@@ -496,7 +497,8 @@ export async function playEpisode(
     throw error;
   }
 
-  if (didPlaybackFailToStart(result) || result.watchedSeconds === 0) {
+  const playedProgress = Math.max(result.watchedSeconds, result.lastReliableProgressSeconds ?? 0);
+  if (playedProgress <= 0 || (didPlaybackFailToStart(result) && playedProgress <= 10)) {
     run.pendingStart = startIntent;
   }
 

@@ -87,7 +87,10 @@ export async function playInPieces(video, { media: address, kind }, start, onTro
     if (!fatal || over) return;
     if (type === Hls.ErrorTypes.MEDIA_ERROR && !mended) {
       mended = true;
+      const going = !video.paused;
       hls.recoverMediaError();
+      // Taking the video off and on again leaves it paused.
+      if (going) void video.play().catch(() => {});
       return;
     }
     over = true;

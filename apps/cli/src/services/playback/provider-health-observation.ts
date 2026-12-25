@@ -88,6 +88,18 @@ function nextResolveLatency(
 }
 
 /**
+ * Fold one player-observed stream outcome into the rolling survival rate.
+ * A single failure starts at 0.5 so one glitch does not demote a provider; a
+ * second failure drops to 0.35 and demotes it, and a single real play heals it.
+ */
+export function nextStreamSurvivalRate(previous: number | undefined, survived: boolean): number {
+  const prior = sanitizeRate(previous);
+  if (prior === undefined) return survived ? 1 : 0.5;
+  const raw = prior * FAILURE_RATE_DECAY + (survived ? FAILURE_RATE_STEP : 0);
+  return Math.max(0, Math.min(1, raw));
+}
+
+/**
  * Fold one resolve outcome into a provider's stored health record.
  *
  * Status still keys off the consecutive-failure streak, which is what makes a
@@ -116,6 +128,6 @@ export function computeProviderHealthUpdate(
     observations: nextObservations(existing?.observations),
     consecutiveFailures,
     subtitleSuccessRate: undefined,
-    streamSurvivalRate: undefined,
+    streamSurvivalRate: existing?.streamSurvivalRate,
   };
 }

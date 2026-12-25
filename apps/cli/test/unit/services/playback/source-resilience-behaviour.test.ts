@@ -1,0 +1,418 @@
+import { afterEach, describe, expect, test } from "bun:test";
+
+import { orderFallbackProviders } from "@/app/playback/playback-provider-fallback";
+import type { EpisodeInfo, StreamInfo, TitleInfo } from "@/domain/types";
+import type { CacheStore } from "@/services/persistence/CacheStore";
+import { PlaybackResolveService } from "@/services/playback/PlaybackResolveService";
+import { resolveEffectiveProviderHealth } from "@/services/playback/provider-health-policy";
+import {
+  forgetPublishedCheckForTest,
+  loadPublishedCheck,
+  peekPublishedCheck,
+} from "@/services/playback/published-check";
+import { recordPlaybackStreamOutcome } from "@/services/playback/record-source-outcome";
+import { createProviderEngine, defineProviderManifest, type CoreProviderModule } from "@kunai/core";
+import { resolveDirectStreamSource } from "@kunai/providers";
+import type { ProviderHealth, ProviderId } from "@kunai/types";
+
+const TITLE: TitleInfo = { id: "438631", name: "Dune", type: "movie", year: "2021" };
+const EPISODE: EpisodeInfo = { season: 1, episode: 1 };
+
+/** Valid 10-packet MPEG-TS payload (188-byte sync cadence, >1 KiB) for real verifyCandidateStream. */
+function fakeTsSegmentBytes(): Uint8Array {
+  const bytes = new Uint8Array(188 * 8);
+  for (let packet = 0; packet < 8; packet += 1) {
+    bytes[packet * 188] = 0x47;
+  }
+  return bytes;
+}
+
+const VALID_PLAYLIST = "#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:6.0,\nseg0.ts\n#EXT-X-ENDLIST\n";
+
+type FakeSiteRoute = {
+  readonly apiUrl: string;
+  readonly streamUrl: string;
+  readonly segmentStatus?: number;
+};
+
+/**
+ * Fake HTTP transport implementing a real provider API + HLS playlist + MPEG-TS
+ * segment host, so `resolveDirectStreamSource` runs the real `verifyCandidateStream`
+ * gate without any live network.
+ */
+function createFakeSitesFetch(sites: Readonly<Record<string, FakeSiteRoute>>) {
+  const hits: string[] = [];
+  const fetchImpl = async (input: string | URL | Request): Promise<Response> => {
+    const url = input instanceof Request ? input.url : String(input);
+    hits.push(url);
+    for (const site of Object.values(sites)) {
+      if (url === site.apiUrl) {
+        return new Response(JSON.stringify({ url: site.streamUrl }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      if (url === site.streamUrl) {
+        return new Response(VALID_PLAYLIST, {
+          status: 200,
+          headers: { "content-type": "application/vnd.apple.mpegurl" },
+        });
+      }
+      if (url === new URL("seg0.ts", site.streamUrl).href) {
+        const status = site.segmentStatus ?? 200;
+        if (status >= 400) return new Response("denied", { status });
+        return new Response(fakeTsSegmentBytes(), {
+          status: 206,
+          headers: { "content-type": "video/mp2t" },
+        });
+      }
+    }
+    return new Response("not found", { status: 404 });
+  };
+  return { fetchImpl, hits };
+}
+
+function createFakeSiteModule(id: string, route: FakeSiteRoute): CoreProviderModule {
+  return {
+    providerId: id,
+    manifest: defineProviderManifest({
+      id,
+      displayName: id,
+      description: "Fake site",
+      domain: new URL(route.apiUrl).hostname,
+      recommended: true,
+      mediaKinds: ["movie", "series"],
+      capabilities: ["source-resolve"],
+      runtimePorts: [
+        {
+          runtime: "direct-http",
+          operations: ["resolve-stream"],
+          browserSafe: false,
+          relaySafe: false,
+          localOnly: true,
+        },
+      ],
+      cachePolicy: {
+        ttlClass: "stream-manifest",
+        scope: "local",
+        keyParts: ["provider", id, "media-kind", "title", "season", "episode"],
+      },
+      browserSafe: false,
+      relaySafe: false,
+    }),
+    resolve(input, context) {
+      return resolveDirectStreamSource({
+        providerId: id,
+        host: new URL(route.apiUrl).hostname,
+        label: id,
+        input,
+        context,
+        resolveGateProbe: true,
+        async fetchPayload({ context: ctx }) {
+          const fetcher = ctx.fetch?.fetch ?? fetch;
+          const res = await fetcher(route.apiUrl, { signal: ctx.signal });
+          if (!res.ok) return null;
+          const json = (await res.json()) as { url?: string };
+          return json.url ? { streams: [{ url: json.url, qualityHint: "1080p" }] } : null;
+        },
+      });
+    },
+  };
+}
+
+function createMemoryCache(): CacheStore {
+  const map = new Map<string, StreamInfo>();
+  return {
+    get: async (key) => map.get(key) ?? null,
+    set: async (key, value) => {
+      map.set(key, value);
+    },
+    delete: async (key) => {
+      map.delete(key);
+    },
+    clear: async () => {
+      map.clear();
+    },
+    prune: async () => {},
+    ttl: 60_000,
+  };
+}
+
+function createHealthStore(initial: readonly ProviderHealth[] = []) {
+  const map = new Map<ProviderId, ProviderHealth>(initial.map((row) => [row.providerId, row]));
+  return {
+    get: (id: ProviderId) => map.get(id),
+    set: (row: ProviderHealth) => {
+      map.set(row.providerId, row);
+    },
+  };
+}
+
+afterEach(forgetPublishedCheckForTest);
+
+describe("source resilience behaviour (fake sites + real verifyCandidateStream)", () => {
+  test("blocked dead stream URL falls through to a working backup fake site instead of returning null", async () => {
+    const sites = {
+      "site-a": {
+        apiUrl: "https://api-a.invalid/movie/438631",
+        streamUrl: "https://cdn-a.invalid/placeholder/master.m3u8",
+      },
+      "site-b": {
+        apiUrl: "https://api-b.invalid/movie/438631",
+        streamUrl: "https://cdn-b.invalid/real/master.m3u8",
+      },
+    } as const;
+    const { fetchImpl } = createFakeSitesFetch(sites);
+    const engine = createProviderEngine({
+      modules: [
+        createFakeSiteModule("site-a", sites["site-a"]),
+        createFakeSiteModule("site-b", sites["site-b"]),
+      ],
+      fetch: { runtime: "direct-http", fetch: fetchImpl, probeFetch: fetchImpl },
+      maxAttempts: 2,
+      retryDelayMs: 0,
+    });
+    const service = new PlaybackResolveService({
+      engine,
+      cacheStore: createMemoryCache(),
+    });
+
+    // Site A already returned a placeholder/dead URL that failed in mpv and was
+    // recorded in blockedStreamUrls. Re-resolving must move on to Site B.
+    const resolved = await service.resolve({
+      title: TITLE,
+      episode: EPISODE,
+      mode: "series",
+      providerId: "site-a",
+      audioPreference: "original",
+      subtitlePreference: "none",
+      blockedStreamUrls: [sites["site-a"].streamUrl],
+      signal: new AbortController().signal,
+    });
+
+    expect(resolved.providerId).toBe("site-b");
+    expect(resolved.stream?.url).toBe(sites["site-b"].streamUrl);
+    expect(resolved.stream?.providerResolveResult?.streamReachabilityVerified).toBe(true);
+  });
+
+  test("repeated player-side failures demote a fake site across titles even when its API keeps resolving", async () => {
+    const sites = {
+      "site-a": {
+        apiUrl: "https://api-a.invalid/movie/438631",
+        streamUrl: "https://cdn-a.invalid/notice-clip/master.m3u8",
+      },
+      "site-b": {
+        apiUrl: "https://api-b.invalid/movie/438631",
+        streamUrl: "https://cdn-b.invalid/real/master.m3u8",
+      },
+    } as const;
+    const { fetchImpl, hits } = createFakeSitesFetch(sites);
+    const health = createHealthStore();
+    const nowIso = () => new Date().toISOString();
+
+    const engine = createProviderEngine({
+      modules: [
+        createFakeSiteModule("site-a", sites["site-a"]),
+        createFakeSiteModule("site-b", sites["site-b"]),
+      ],
+      fetch: { runtime: "direct-http", fetch: fetchImpl, probeFetch: fetchImpl },
+      maxAttempts: 1,
+      retryDelayMs: 0,
+    });
+    const service = new PlaybackResolveService({
+      engine,
+      cacheStore: createMemoryCache(),
+      providerHealth: health,
+    });
+
+    // Play 1 & Play 2: Site A's API + probe pass, so resolve records success,
+    // then mpv rejects the clip (e.g. 15s placeholder notice) and records a
+    // player-side stream failure.
+    for (let play = 1; play <= 2; play += 1) {
+      const out = await service.resolve({
+        title: { ...TITLE, id: String(100 + play) },
+        episode: EPISODE,
+        mode: "series",
+        providerId: "site-a",
+        audioPreference: "original",
+        subtitlePreference: "none",
+        signal: new AbortController().signal,
+      });
+      expect(out.providerId).toBe("site-a");
+      recordPlaybackStreamOutcome(health, {
+        providerId: "site-a",
+        survived: false,
+        at: nowIso(),
+      });
+    }
+
+    // Two player failures dropped streamSurvivalRate to 0.35 -> degraded, even
+    // though resolve kept returning success in between.
+    expect(resolveEffectiveProviderHealth(health.get("site-a"))?.effectiveStatus).toBe("degraded");
+
+    // Play 3: Site B now leads automatically, without wasting a request on Site A.
+    hits.length = 0;
+    const third = await service.resolve({
+      title: { ...TITLE, id: "103" },
+      episode: EPISODE,
+      mode: "series",
+      providerId: "site-a",
+      audioPreference: "original",
+      subtitlePreference: "none",
+      signal: new AbortController().signal,
+    });
+    expect(third.providerId).toBe("site-b");
+    expect(third.stream?.url).toBe(sites["site-b"].streamUrl);
+    expect(hits.some((url) => url.startsWith("https://api-a.invalid"))).toBe(false);
+
+    // One real play on Site A heals it back to healthy.
+    recordPlaybackStreamOutcome(health, {
+      providerId: "site-a",
+      survived: true,
+      at: nowIso(),
+    });
+    expect(resolveEffectiveProviderHealth(health.get("site-a"))?.effectiveStatus).toBe("healthy");
+  });
+
+  test("today's daily published check steers a fresh install past a site that died upstream", async () => {
+    const nowMs = Date.now();
+    const generatedAt = new Date(nowMs - 60_000).toISOString();
+    await loadPublishedCheck(
+      async () =>
+        new Response(
+          JSON.stringify({
+            generatedAt,
+            providers: [
+              { id: "site-a", effectiveStatus: "down" },
+              { id: "site-b", effectiveStatus: "healthy" },
+              { id: "site-c", effectiveStatus: "blocked" },
+            ],
+          }),
+          { status: 200 },
+        ),
+      nowMs,
+    );
+    expect(peekPublishedCheck(nowMs)?.check.get("site-a")).toBe(false);
+
+    const sites = {
+      "site-a": {
+        apiUrl: "https://api-a.invalid/movie/438631",
+        streamUrl: "https://cdn-a.invalid/master.m3u8",
+        segmentStatus: 404,
+      },
+      "site-b": {
+        apiUrl: "https://api-b.invalid/movie/438631",
+        streamUrl: "https://cdn-b.invalid/master.m3u8",
+      },
+      "site-c": {
+        apiUrl: "https://api-c.invalid/movie/438631",
+        streamUrl: "https://cdn-c.invalid/master.m3u8",
+      },
+    } as const;
+    const { fetchImpl, hits } = createFakeSitesFetch(sites);
+    const health = createHealthStore();
+    const engine = createProviderEngine({
+      modules: [
+        createFakeSiteModule("site-a", sites["site-a"]),
+        createFakeSiteModule("site-b", sites["site-b"]),
+        createFakeSiteModule("site-c", sites["site-c"]),
+      ],
+      fetch: { runtime: "direct-http", fetch: fetchImpl, probeFetch: fetchImpl },
+      maxAttempts: 1,
+      retryDelayMs: 0,
+    });
+    const service = new PlaybackResolveService({
+      engine,
+      cacheStore: createMemoryCache(),
+      providerHealth: health,
+    });
+
+    // Fresh install has no local health yet: daily sweep already knows site-a is
+    // down, so site-b leads on the very first play without touching site-a.
+    const first = await service.resolve({
+      title: TITLE,
+      episode: EPISODE,
+      mode: "series",
+      providerId: "site-a",
+      audioPreference: "original",
+      subtitlePreference: "none",
+      signal: new AbortController().signal,
+    });
+    expect(first.providerId).toBe("site-b");
+    expect(hits.some((url) => url.startsWith("https://api-a.invalid"))).toBe(false);
+
+    // Explicit user choice (keepPrimaryFirst) still leads even when daily check says down.
+    const explicit = await service.resolve({
+      title: { ...TITLE, id: "438632" },
+      episode: EPISODE,
+      mode: "series",
+      providerId: "site-a",
+      audioPreference: "original",
+      subtitlePreference: "none",
+      keepPrimaryFirst: true,
+      signal: new AbortController().signal,
+    });
+    expect(explicit.attempts[0]?.providerId).toBe("site-a");
+    expect(explicit.providerId).toBe("site-b");
+
+    // Post-playback failover ordering also puts healthy site-b and runner-blocked
+    // site-c ahead of sweep-down site-a.
+    const ordered = orderFallbackProviders({ providerHealth: health }, [
+      { metadata: { id: "site-a" } },
+      { metadata: { id: "site-c" } },
+      { metadata: { id: "site-b" } },
+    ]);
+    expect(ordered.map((p) => p.metadata.id)).toEqual(["site-b", "site-c", "site-a"]);
+
+    // Local evidence newer than the sweep overrides it (e.g. site-a works on
+    // this user's network).
+    health.set({
+      providerId: "site-a",
+      status: "healthy",
+      checkedAt: new Date(nowMs + 60_000).toISOString(),
+      consecutiveFailures: 0,
+      medianResolveMs: 1,
+    });
+    const orderedAfterLocal = orderFallbackProviders({ providerHealth: health }, [
+      { metadata: { id: "site-a" } },
+      { metadata: { id: "site-c" } },
+    ]);
+    expect(orderedAfterLocal[0]?.metadata.id).toBe("site-a");
+
+    // So does a play from the day before the check: the check ran on one
+    // server, and a source that works here must not be passed over.
+    const plays = [{ metadata: { id: "site-a" } }, { metadata: { id: "site-c" } }];
+    const seenAt = (hoursAgo: number) =>
+      health.set({
+        providerId: "site-a",
+        status: "healthy",
+        checkedAt: new Date(Date.now() - hoursAgo * 3_600_000).toISOString(),
+        consecutiveFailures: 0,
+      });
+    seenAt(24);
+    expect(orderFallbackProviders({ providerHealth: health }, plays)[0]?.metadata.id).toBe(
+      "site-a",
+    );
+    seenAt(24 * 4);
+    expect(orderFallbackProviders({ providerHealth: health }, plays)[0]?.metadata.id).toBe(
+      "site-c",
+    );
+  });
+
+  test("a film that plays clears an old verdict instead of renewing it", () => {
+    const health = createHealthStore();
+    health.set({
+      providerId: "site-a",
+      status: "down",
+      checkedAt: new Date(Date.now() - 3 * 3_600_000).toISOString(),
+      consecutiveFailures: 6,
+      streamSurvivalRate: 0.2,
+    });
+    recordPlaybackStreamOutcome(health, {
+      providerId: "site-a",
+      survived: true,
+      at: new Date().toISOString(),
+    });
+    expect(resolveEffectiveProviderHealth(health.get("site-a"))?.effectiveStatus).toBe("healthy");
+  });
+});

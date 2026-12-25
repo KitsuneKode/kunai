@@ -103,10 +103,9 @@ export async function readyEpisodeStream(
       : (playbackTimingByEpisode.get(fallbackCacheKey) ?? null));
   run.localEpisodeTiming = null;
   recordStartupMark("timing-ready", stream);
-  const playbackTiming = mergeTimingMetadata(
-    fetchedPlaybackTiming,
-    extractProviderNativeTiming(stream, title),
-  );
+  const playbackTiming = stream.isLive
+    ? null
+    : mergeTimingMetadata(fetchedPlaybackTiming, extractProviderNativeTiming(stream, title));
   if (playbackTiming) {
     const timingCacheKey = playbackTimingCacheKey(
       title,

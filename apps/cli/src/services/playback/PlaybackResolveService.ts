@@ -52,6 +52,7 @@ import { resolveEffectiveProviderHealth } from "./provider-health-policy";
 import { resolveProviderTotalDeadlineMs } from "./provider-resolve-budget-policy";
 import { planProviderCandidates } from "./ProviderCandidatePlanner";
 import type { ProviderEndpointHealthService } from "./ProviderEndpointHealthService";
+import { peekPublishedCheck } from "./published-check";
 import { recordSourceOutcome } from "./record-source-outcome";
 import {
   cancellationReasonFromSignal,
@@ -349,7 +350,7 @@ export class PlaybackResolveService {
     const cacheKey = this.buildCacheKey(input, input.providerId);
     // Cache reads are best-effort: a failing store (disk full, corrupt DB) must
     // degrade to a live resolve rather than take the whole playback down.
-    let cachedStream = providerAdmitted ? await this.readCachedStream(input, cacheKey) : null;
+    let cachedStream = providerAdmitted ? await this.readCachedStream(cacheKey) : null;
     let cacheBecameStale = false;
     if (cachedStream && !isAdmittedProducer(cachedStream.providerResolveResult?.providerId)) {
       // An addon-produced cache entry is dropped before any health probe when
@@ -546,6 +547,7 @@ export class PlaybackResolveService {
         input.ignoreProviderHealth === true
           ? undefined
           : (providerId) => this.deps.providerHealth?.get(providerId),
+      publishedCheck: input.ignoreProviderHealth === true ? null : peekPublishedCheck(),
       ignoreProviderHealth: input.ignoreProviderHealth,
       suggestion: titleSuggestion,
       keepPrimaryFirst: input.keepPrimaryFirst,
@@ -633,11 +635,18 @@ export class PlaybackResolveService {
       candidateCount: compatibleIds.length,
     });
 
+    const acceptResult = input.blockedStreamUrls?.length
+      ? (result: ProviderResolveResult) =>
+          result.streams.some(
+            (s) => !isBlockedStreamUrl(s.url ?? s.deferredLocator, input.blockedStreamUrls),
+          )
+      : undefined;
     let engineResult = await this.deps.engine.resolveWithFallback(
       resolveInput,
       compatibleIds,
       resolveSignal,
       (event) => input.onEvent?.({ type: "provider-engine-event", event }),
+      acceptResult,
     );
     const emitAttempts = (
       attempts: readonly ProviderEngineResolveAttempt[],
@@ -942,17 +951,12 @@ export class PlaybackResolveService {
     });
   }
 
-  /** Cache reads are best-effort; playback can still resolve live without SQLite. */
-  private async readCachedStream(
-    input: PlaybackResolveInput,
-    cacheKey: string,
-  ): Promise<StreamInfo | null> {
+  /**
+   * Cache reads are best-effort; playback can still resolve live without SQLite.
+   * One key only: falling back to the unscoped one would ignore a pinned source.
+   */
+  private async readCachedStream(cacheKey: string): Promise<StreamInfo | null> {
     try {
-      // The old vidking fallback here was dead weight that turned harmful:
-      // `buildCacheKey(input, "vidking")` resolves the vidking→videasy alias
-      // and drops the selection scope, so it read the unscoped canonical key —
-      // the same key a pinned resolve just missed, resurrecting the unpinned
-      // stream and silently ignoring the user's source pin.
       return await this.deps.cacheStore.get(cacheKey);
     } catch {
       return null;
@@ -968,12 +972,7 @@ export class PlaybackResolveService {
     }
   }
 
-  /**
-   * Source inventory shares the disposable cache database with stream cache.
-   * Its production service already records and absorbs repository failures;
-   * keep the orchestration boundary defensive too so an alternate port cannot
-   * turn a cache-only fault into a playback failure.
-   */
+  /** Best-effort as well: a cache fault here must not become a playback failure. */
   private async readSourceInventory(
     input: SourceInventoryCacheInput,
   ): Promise<{ readonly inventory: ProviderResolveResult; readonly createdAt?: string } | null> {
