@@ -1,0 +1,106 @@
+name: Try emulator settings
+
+on:
+  push:
+    branches: ["try/android-emulator"]
+
+concurrency:
+  group: android-app-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # Automated builds and installed-binary checks must never create analytics identities.
+  DO_NOT_TRACK: "1"
+
+jobs:
+  app:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: swangle, api: 36, flags: "-gpu swangle" }
+          - { name: lavapipe, api: 36, flags: "-gpu lavapipe" }
+          - { name: no-vulkan, api: 36, flags: "-gpu swiftshader_indirect -feature -Vulkan" }
+          - { name: android-34, api: 34, flags: "-gpu swiftshader_indirect" }
+          - { name: android-34-swangle, api: 34, flags: "-gpu swangle" }
+    timeout-minutes: 30
+    env:
+      IMAGE: system-images;android-${{ matrix.api }};google_apis;x86_64
+      # Without this the two tools below disagree on where the phone is kept.
+      ANDROID_AVD_HOME: /home/runner/.android/avd
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # actions/checkout@v5
+      - uses: ./.github/actions/setup-bun-monorepo
+        with:
+          turbo-cache-prefix: android-app
+
+      - name: Install the Android tools
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          manager="$ANDROID_HOME/cmdline-tools/latest/bin"
+          mkdir -p "$ANDROID_AVD_HOME"
+          (yes || true) | "$manager/sdkmanager" --install \
+            "build-tools;36.0.0" "platforms;android-36" platform-tools emulator "$IMAGE" >/dev/null
+          echo no | "$manager/avdmanager" create avd --name phone --package "$IMAGE" --device pixel_6
+
+      - name: Start the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -x phone
+          # The decoder the emulator shares with this computer takes it down when a film starts.
+          "$ANDROID_HOME/emulator/emulator" -help-gpu || true
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim \
+            -no-snapshot ${{ matrix.flags }} -memory 4096 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+
+      - name: Build Kunai for Android
+        run: >-
+          bun run --cwd apps/cli build:binaries --
+          --only android-arm64 --only android-x64 --output-directory "$RUNNER_TEMP/programs"
+
+      - name: Build the apps
+        run: |
+          bun run --cwd apps/android apk --program "$RUNNER_TEMP/programs/kunai-android-arm64"
+          bun run --cwd apps/android apk --program "$RUNNER_TEMP/programs/kunai-android-x64" --debug
+
+      - name: Wait for the emulator
+        timeout-minutes: 8
+        run: |
+          pgrep -f 'avd phone' >/dev/null || { cat "$RUNNER_TEMP/emulator.log"; exit 1; }
+          "$ANDROID_HOME/platform-tools/adb" wait-for-device shell \
+            'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done'
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+
+      # Needs a source that answers GitHub today, so a failure here says little about the app.
+      - name: Play a real film
+        timeout-minutes: 7
+        env:
+          LIVE: Night of the Living Dead
+        run: |
+          bun run --cwd apps/android test:device dist/kunai-x86_64.apk --live "$LIVE"
+
+      - name: What happened to it
+        if: always()
+        run: |
+          pgrep -af qemu | cut -c1-120 || echo "the emulator is gone"
+          free -m; sudo dmesg | tail -n 15
+          timeout 20 adb logcat -d -t 300 | grep -iE "fatal|codec|surfaceflinger|crash|kunai" | tail -n 40 || true
+          tail -n 30 "$RUNNER_TEMP/emulator.log"
+
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # actions/upload-artifact@v7
+        with:
+          name: pictures-${{ matrix.name }}
+          path: |
+            apps/android/dist/device
+            ${{ runner.temp }}/pictures
+            ${{ runner.temp }}/emulator.log
+          retention-days: 7
