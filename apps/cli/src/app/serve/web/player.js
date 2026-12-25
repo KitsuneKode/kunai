@@ -61,7 +61,8 @@ function show(words, mark = h("i", { class: "spin" })) {
 const uncover = () => cover.replaceChildren();
 
 /** Where they are. A video that broke says 0, which is not where they were. */
-const place = () => (video.readyState > 0 && video.currentTime > 0 ? video.currentTime : (now?.at ?? 0));
+const place = () =>
+  video.readyState > 0 && video.currentTime > 0 ? video.currentTime : (now?.at ?? 0);
 
 /** Follows which sources Kunai is asking, until it has an answer. @param {AbortSignal} signal */
 function watchSearch(signal) {
