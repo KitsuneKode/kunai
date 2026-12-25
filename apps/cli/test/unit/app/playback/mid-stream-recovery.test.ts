@@ -4,7 +4,9 @@ import { createPlaybackSessionState } from "@/app/playback/playback-session-cont
 import { planStartupFailover } from "@/app/playback/playback-source-failover";
 import {
   recoveryStartIntent,
+  secondsPlayedFrom,
   startAtResumePoint,
+  startEpisodeNavigation,
   startFromBeginning,
 } from "@/app/playback/playback-start-intent";
 import { resolvePlaybackResultDecision } from "@/app/playback/policies/playback-result-policy";
@@ -52,6 +54,14 @@ describe("mid-stream death and multi-hop recovery", () => {
         providerHopUsed: true,
       }),
     ).toEqual({ kind: "give-up" });
+  });
+
+  test("a stream that dies at its resume point did not play, so it earns no new retries", () => {
+    expect(secondsPlayedFrom(startAtResumePoint(1200), 1200)).toBe(0);
+    expect(secondsPlayedFrom(startEpisodeNavigation({ targetResumeSeconds: 1200 }), 1201)).toBe(1);
+    expect(secondsPlayedFrom(startEpisodeNavigation({ targetResumeSeconds: 1200 }), 0)).toBe(0);
+    expect(secondsPlayedFrom(startAtResumePoint(1200), 1500)).toBe(300);
+    expect(secondsPlayedFrom(startFromBeginning(), 45)).toBe(45);
   });
 
   test("rewinding from a resume point and dying mid-stream resumes at the rewound second", () => {

@@ -378,5 +378,41 @@ describe("source resilience behaviour (fake sites + real verifyCandidateStream)"
       { metadata: { id: "site-c" } },
     ]);
     expect(orderedAfterLocal[0]?.metadata.id).toBe("site-a");
+
+    // So does a play from the day before the check: the check ran on one
+    // server, and a source that works here must not be passed over.
+    const plays = [{ metadata: { id: "site-a" } }, { metadata: { id: "site-c" } }];
+    const seenAt = (hoursAgo: number) =>
+      health.set({
+        providerId: "site-a",
+        status: "healthy",
+        checkedAt: new Date(Date.now() - hoursAgo * 3_600_000).toISOString(),
+        consecutiveFailures: 0,
+      });
+    seenAt(24);
+    expect(orderFallbackProviders({ providerHealth: health }, plays)[0]?.metadata.id).toBe(
+      "site-a",
+    );
+    seenAt(24 * 4);
+    expect(orderFallbackProviders({ providerHealth: health }, plays)[0]?.metadata.id).toBe(
+      "site-c",
+    );
+  });
+
+  test("a film that plays clears an old verdict instead of renewing it", () => {
+    const health = createHealthStore();
+    health.set({
+      providerId: "site-a",
+      status: "down",
+      checkedAt: new Date(Date.now() - 3 * 3_600_000).toISOString(),
+      consecutiveFailures: 6,
+      streamSurvivalRate: 0.2,
+    });
+    recordPlaybackStreamOutcome(health, {
+      providerId: "site-a",
+      survived: true,
+      at: new Date().toISOString(),
+    });
+    expect(resolveEffectiveProviderHealth(health.get("site-a"))?.effectiveStatus).toBe("healthy");
   });
 });

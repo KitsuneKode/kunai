@@ -66,11 +66,11 @@ export function recordPlaybackStreamOutcome(
     const streamSurvivalRate = nextStreamSurvivalRate(existing?.streamSurvivalRate, input.survived);
     const next = input.survived
       ? {
-          ...(existing ?? {
-            providerId: input.providerId,
-            status: "healthy" as const,
-            checkedAt: input.at,
-          }),
+          ...existing,
+          providerId: input.providerId,
+          // It played, so an older verdict must not be renewed with the time.
+          status: "healthy" as const,
+          consecutiveFailures: 0,
           checkedAt: input.at,
           streamSurvivalRate,
         }

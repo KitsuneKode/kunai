@@ -430,6 +430,7 @@ export async function playEpisode(
   // Pass loading handle so launchPlayback can update it in-place (no shell flicker).
   const startIntent = run.pendingStart;
   run.pendingStart = startFromBeginning();
+  run.lastStart = startIntent;
 
   if (context.signal.aborted) {
     stateManager.dispatch({ type: "SET_PLAYBACK_STATUS", status: "idle" });

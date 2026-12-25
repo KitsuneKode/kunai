@@ -88,14 +88,6 @@ function nextResolveLatency(
 }
 
 /**
- * Fold one resolve outcome into a provider's stored health record.
- *
- * Status still keys off the consecutive-failure streak, which is what makes a
- * provider recover the instant it succeeds again. The failure rate is the
- * slower-moving signal and is deliberately not allowed to set status on its
- * own here; that judgement lives in `provider-health-policy`.
- */
-/**
  * Fold one player-observed stream outcome into the rolling survival rate.
  * A single failure starts at 0.5 so one glitch does not demote a provider; a
  * second failure drops to 0.35 and demotes it, and a single real play heals it.
@@ -107,6 +99,14 @@ export function nextStreamSurvivalRate(previous: number | undefined, survived: b
   return Math.max(0, Math.min(1, raw));
 }
 
+/**
+ * Fold one resolve outcome into a provider's stored health record.
+ *
+ * Status still keys off the consecutive-failure streak, which is what makes a
+ * provider recover the instant it succeeds again. The failure rate is the
+ * slower-moving signal and is deliberately not allowed to set status on its
+ * own here; that judgement lives in `provider-health-policy`.
+ */
 export function computeProviderHealthUpdate(
   existing: ProviderHealth | undefined,
   delta: ProviderHealthDelta,

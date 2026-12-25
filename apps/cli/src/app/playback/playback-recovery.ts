@@ -50,6 +50,7 @@ import {
 } from "@/app/playback/playback-source-failover";
 import {
   recoveryStartIntent,
+  secondsPlayedFrom,
   startAtResumePoint,
   startEpisodeNavigation,
 } from "@/app/playback/playback-start-intent";
@@ -129,7 +130,7 @@ export async function recoverAfterPlayback(
       result.suspectedDeadStream === true ||
       didPlaybackFailToStart(result));
   const streamPlayedBeforeDeath =
-    result.watchedSeconds > PLACEHOLDER_CLIP_MAX_SECONDS &&
+    secondsPlayedFrom(run.lastStart, result.watchedSeconds) > PLACEHOLDER_CLIP_MAX_SECONDS &&
     result.streamRejectedBeforePlayerLaunch !== true;
   if (shouldInvalidateStreamCache) {
     const invalidateProviderId = providerHandoff.successfulProviderId;

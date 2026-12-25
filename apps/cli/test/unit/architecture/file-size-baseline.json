@@ -17,7 +17,7 @@
   "apps/cli/src/services/diagnostics/diagnostics-insight.ts": 979,
   "apps/cli/src/services/download/DownloadService.ts": 2943,
   "apps/cli/src/services/persistence/ConfigServiceImpl.ts": 1436,
-  "apps/cli/src/services/playback/PlaybackResolveService.ts": 1221,
+  "apps/cli/src/services/playback/PlaybackResolveService.ts": 1222,
   "apps/cli/src/services/playback/PlaybackSourceInventoryProjection.ts": 1081,
   "apps/cli/src/services/presence/PresenceServiceImpl.ts": 906,
   "apps/cli/src/services/sync/SyncService.ts": 883,

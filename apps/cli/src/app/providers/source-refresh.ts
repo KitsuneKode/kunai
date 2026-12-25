@@ -21,9 +21,8 @@ type RefreshContainer = Pick<
 export async function refreshSourcesAfterStartup(container: RefreshContainer): Promise<void> {
   await container.sourceUpdates.ready();
   const { offlineMode, sourceUpdates } = container.config.getRaw();
-  if (offlineMode) return;
+  if (offlineMode || !sourceUpdates) return;
   void loadPublishedCheck();
-  if (!sourceUpdates) return;
 
   const [pack, manifest] = await Promise.all([
     container.sourceUpdates.refresh("background"),

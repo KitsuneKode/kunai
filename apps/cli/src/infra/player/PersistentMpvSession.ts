@@ -121,7 +121,7 @@ export {
 const IN_PROCESS_RECONNECT_BASE_BACKOFF_MS = 1_800;
 const IN_PROCESS_RECONNECT_MAX_BACKOFF_MS = 16_000;
 /** How long an accepted reload may go without a file before the source is given up. */
-const RELOAD_DEADLINE_MS = 12_000;
+const RELOAD_DEADLINE_MS = 30_000;
 /**
  * Upper bound on a reconnect budget handed to `create` in a raw config object.
  * Well above the persisted cap (`MPV_IN_PROCESS_RECONNECT_MAX_ATTEMPTS`) so the

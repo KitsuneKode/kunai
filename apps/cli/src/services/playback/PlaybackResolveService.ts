@@ -350,7 +350,7 @@ export class PlaybackResolveService {
     const cacheKey = this.buildCacheKey(input, input.providerId);
     // Cache reads are best-effort: a failing store (disk full, corrupt DB) must
     // degrade to a live resolve rather than take the whole playback down.
-    let cachedStream = providerAdmitted ? await this.readCachedStream(input, cacheKey) : null;
+    let cachedStream = providerAdmitted ? await this.readCachedStream(cacheKey) : null;
     let cacheBecameStale = false;
     if (cachedStream && !isAdmittedProducer(cachedStream.providerResolveResult?.providerId)) {
       // An addon-produced cache entry is dropped before any health probe when
@@ -951,11 +951,11 @@ export class PlaybackResolveService {
     });
   }
 
-  /** Cache reads are best-effort; playback can still resolve live without SQLite. */
-  private async readCachedStream(
-    _input: PlaybackResolveInput,
-    cacheKey: string,
-  ): Promise<StreamInfo | null> {
+  /**
+   * Cache reads are best-effort; playback can still resolve live without SQLite.
+   * One key only: falling back to the unscoped one would ignore a pinned source.
+   */
+  private async readCachedStream(cacheKey: string): Promise<StreamInfo | null> {
     try {
       return await this.deps.cacheStore.get(cacheKey);
     } catch {
@@ -972,6 +972,7 @@ export class PlaybackResolveService {
     }
   }
 
+  /** Best-effort as well: a cache fault here must not become a playback failure. */
   private async readSourceInventory(
     input: SourceInventoryCacheInput,
   ): Promise<{ readonly inventory: ProviderResolveResult; readonly createdAt?: string } | null> {

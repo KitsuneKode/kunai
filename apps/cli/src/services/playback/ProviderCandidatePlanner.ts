@@ -63,10 +63,15 @@ export type ProviderCandidatePlan = {
   readonly orderNote?: string;
 };
 
+/** How long what this machine saw outranks the published check. */
+const LOCAL_EVIDENCE_MS = 3 * 24 * 60 * 60 * 1_000;
+
 /**
- * Combine local provider health with today's published daily sweep. Local
- * evidence written on or after the sweep always wins; otherwise a source that
- * failed the sweep (non-blocked) is treated as degraded so healthy sources lead.
+ * Combine local provider health with the published daily check. The check runs
+ * on one server, so it only speaks for a source this machine has not used
+ * lately: a local record from the last three days wins, good or bad, because a
+ * source that works here must not be passed over. Otherwise a source that
+ * failed the check counts as degraded, so healthy sources lead.
  */
 export function resolveEffectiveHealthWithPublished(
   providerId: ProviderId,
@@ -77,7 +82,7 @@ export function resolveEffectiveHealthWithPublished(
   const effective = resolveEffectiveProviderHealth(stored, now);
   if (!publishedCheck || publishedCheck.check.get(providerId) !== false) return effective;
   const localMs = stored?.checkedAt ? Date.parse(stored.checkedAt) : Number.NaN;
-  if (Number.isFinite(localMs) && localMs >= publishedCheck.generatedAtMs) return effective;
+  if (now.getTime() - localMs < LOCAL_EVIDENCE_MS) return effective;
   if (
     !effective ||
     effective.effectiveStatus === "healthy" ||
