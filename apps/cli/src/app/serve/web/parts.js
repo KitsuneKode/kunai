@@ -1,7 +1,7 @@
 /**
  * The pieces the phone page is drawn from. Nothing here keeps state.
  *
- * @import { PhoneEpisode, PhoneEpisodeRef, PhoneError, PhoneNowPlaying, PhonePlay } from "../phone-types"
+ * @import { PhoneEpisodeRef, PhoneError, PhoneNowPlaying, PhonePlay } from "../phone-types"
  */
 
 /**
@@ -80,6 +80,13 @@ const ICONS = {
   done: "M5 12.5l4.5 4.5L19 7.5",
   none: "M7 12h10",
   failed: "M6 6l12 12M18 6L6 18",
+  add: "M12 5v14M5 12h14",
+  before: "M18 6l-9 6 9 6zM6 6v12",
+  after: "M6 6l9 6-9 6zM18 6v12",
+  home: "M4 11l8-7 8 7v9h-5v-6H9v6H4z",
+  search: "M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L20 20",
+  list: "M7 4h10v16l-5-4-5 4z",
+  settings: "M4 8h9M17 8h3M4 16h3M11 16h9M15 5.5v5M9 13.5v5",
 };
 
 /** @param {keyof typeof ICONS} name */
@@ -105,34 +112,6 @@ export function clock(seconds) {
 }
 
 /**
- * @param {PhoneEpisode} episode
- * @param {() => void} click
- */
-export function episodeButton(episode, click) {
-  const facts = [
-    episode.finished ? "Watched" : undefined,
-    episode.minutes ? `${episode.minutes} min` : undefined,
-  ].filter((fact) => fact !== undefined);
-  return h(
-    "button",
-    { class: "episode", type: "button", click },
-    h(
-      "span",
-      { class: "still" },
-      String(episode.episode),
-      picture(episode.still),
-      meter(episode.progress),
-    ),
-    h(
-      "span",
-      {},
-      h("strong", {}, `${episode.episode}. ${episode.name}`),
-      facts.length > 0 && h("small", { class: "dim small" }, facts.join(", ")),
-    ),
-  );
-}
-
-/**
  * What the app shows about the video on its lock screen controls.
  *
  * @param {PhonePlay} play
@@ -150,4 +129,33 @@ export function nowPlaying({ title, detail, poster }, video) {
     width: video.videoWidth,
     height: video.videoHeight,
   };
+}
+
+/**
+ * Makes a button that changes at once and goes back when Kunai says no. A tap
+ * waits for the one before it, so the button and Kunai cannot end up apart.
+ *
+ * @template {HTMLElement} T
+ * @param {T} button
+ * @param {boolean} on
+ * @param {(on: boolean) => void} show
+ * @param {(on: boolean) => Promise<unknown>} change
+ */
+export function flips(button, on, show, change) {
+  let busy = false;
+  show(on);
+  button.addEventListener("click", async () => {
+    if (busy) return;
+    busy = true;
+    on = !on;
+    show(on);
+    try {
+      await change(on);
+    } catch {
+      on = !on;
+      show(on);
+    }
+    busy = false;
+  });
+  return button;
 }
