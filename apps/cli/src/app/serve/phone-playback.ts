@@ -34,6 +34,7 @@ import {
   selectAutomaticSubtitle,
 } from "@/subtitle";
 import { blockedLiteralTargetReason } from "@kunai/core";
+import { isStremioAddonProviderId } from "@kunai/providers";
 import type { HistoryProgress } from "@kunai/storage";
 
 import { historyLookup, modeOf, type KnownTitle } from "./phone-library";
@@ -78,6 +79,8 @@ type Session = {
   readonly token: string;
   readonly subtitleUrls: readonly string[];
   readonly blocked: readonly string[];
+  /** Sources asked so far. Another version comes from the rest first. */
+  readonly askedSources: readonly string[];
   readonly ledger: PlaybackHistoryLedger;
   tracking: boolean;
   position: number;
@@ -106,7 +109,7 @@ export type PhoneContainer = Pick<Container, "historyRepository" | "playbackEven
       request: PlaybackResolveWorkRequest,
     ) => Promise<Pick<PlaybackResolveOutput, "stream" | "providerId">>;
   };
-  readonly providerRegistry: Pick<Container["providerRegistry"], "getMetadata">;
+  readonly providerRegistry: Pick<Container["providerRegistry"], "getCompatible" | "getMetadata">;
   readonly diagnosticsService: Pick<Container["diagnosticsService"], "record">;
 };
 
@@ -215,10 +218,20 @@ export class PhonePlayback {
     const before = this.devices.get(device);
     const retry = before !== undefined && before.id === request.failed;
     const blocked = retry ? [...before.blocked, before.streamUrl] : [];
+    const askedSources = new Set(retry ? before.askedSources : []);
+    const sources = this.sourcesFor(request, askedSources);
     for (let tried = 0; tried < MAX_STREAMS; tried += 1) {
       signal.throwIfAborted();
-      const found = await this.resolve(request, [...blocked]);
-      if (!found.stream || blocked.includes(found.stream.url)) return null;
+      const [source] = sources;
+      if (!source) return null;
+      const found = await this.resolve({ ...request, providerId: source }, [...blocked]);
+      // Asked for one source, the finder may fall back to another.
+      const askedBefore = sources.length > 1 && askedSources.has(found.providerId);
+      askedSources.add(source).add(found.providerId);
+      if (!found.stream || askedBefore || blocked.includes(found.stream.url)) {
+        sources.shift();
+        continue;
+      }
       const stream = await this.withSubtitles(found.stream, request);
       // A generated document is always DASH, which no phone browser opens by itself.
       const opened = stream.deferredLocator?.trim() ? null : await this.open(stream, signal);
@@ -247,6 +260,7 @@ export class PhonePlayback {
         token: opened.token,
         subtitleUrls: opened.subtitleUrls,
         blocked,
+        askedSources: [...askedSources],
         ledger: this.newLedger(),
         tracking: false,
         position: request.start,
@@ -350,6 +364,22 @@ export class PhonePlayback {
 
   close(): void {
     for (const device of this.devices.keys()) this.stop(device);
+  }
+
+  /**
+   * Where to ask, in order. A stream that would not start is often a slow site,
+   * and its next file is as slow, so what was asked before comes after the others.
+   */
+  private sourcesFor(
+    { title, known, providerId }: PhoneRequest,
+    asked: ReadonlySet<string>,
+  ): string[] {
+    if (asked.size === 0) return [providerId];
+    const others = this.container.providerRegistry
+      .getCompatible(title, modeOf(known.lane))
+      .map(({ metadata }) => metadata.id)
+      .filter((id) => !asked.has(id) && !isStremioAddonProviderId(id));
+    return [...others.slice(0, MAX_STREAMS - 1), providerId];
   }
 
   private resolve(
