@@ -55,7 +55,9 @@ async function until<T>(what: string, look: () => Promise<T | false>, seconds = 
 }
 
 /** Runs one line inside the app's page and says whether it came out as true. */
-async function page(expression: string): Promise<boolean> {
+const page = async (expression: string) => (await valueOf(expression)) === true;
+
+async function valueOf(expression: string): Promise<unknown> {
   const pid = (await shell("pidof", APP)).trim();
   await adb("forward", `tcp:${DEVTOOLS_PORT}`, `localabstract:webview_devtools_remote_${pid}`);
   const list = await fetch(`http://127.0.0.1:${DEVTOOLS_PORT}/json`, {
@@ -82,7 +84,7 @@ async function page(expression: string): Promise<boolean> {
       socket.addEventListener("message", ({ data }) => {
         const { result } = JSON.parse(String(data));
         if (result?.exceptionDetails) failed(new Error(result.exceptionDetails.text));
-        else done(result?.result?.value === true);
+        else done(result?.result?.value);
       });
     });
   } finally {
@@ -205,6 +207,26 @@ async function run(): Promise<void> {
   console.log(/TOTAL PSS:.*/.exec(memory)?.[0] ?? "");
 }
 
+/** Notes what the page is offered and why the video refused it, for the log of a failed run. */
+const NOTE_TRIES = `(() => {
+  const video = document.getElementById("video");
+  const ask = window.fetch;
+  window.tries = [{ hls: video.canPlayType("application/vnd.apple.mpegurl"), browser: navigator.userAgent }];
+  window.fetch = async (...request) => {
+    const answer = await ask(...request);
+    if (String(request[0]).startsWith("/api/play")) {
+      const said = await answer.clone().json().catch(() => ({}));
+      window.tries.push({ status: answer.status, kind: said.kind, source: said.source, error: said.error });
+    }
+    return answer;
+  };
+  for (const change of ["error", "loadedmetadata", "playing", "stalled"])
+    video.addEventListener(change, () =>
+      window.tries.push({ change, code: video.error?.code, words: video.error?.message, wide: video.videoWidth }),
+    );
+  return true;
+})()`;
+
 async function playSomething(title: string): Promise<void> {
   await step(`Plays ${title}`, async () => {
     await page(`location.assign("/?q=${encodeURIComponent(title)}") ?? true`);
@@ -215,12 +237,19 @@ async function playSomething(title: string): Promise<void> {
       ),
     );
     await until("its page", isTrue(`!!document.querySelector(".title .go")`));
+    await page(NOTE_TRIES);
     await page(`document.querySelector(".title .go").click() ?? true`);
-    await until(
-      "a moving picture",
-      isTrue(`document.getElementById("video").currentTime > 3`),
-      120,
-    );
+    const moves = `document.getElementById("video").currentTime > 3`;
+    try {
+      await until(
+        "a picture or a reason",
+        isTrue(`${moves} || !!document.querySelector(".bad")`),
+        120,
+      );
+      if (!(await page(moves))) throw new Error("The page gave up");
+    } finally {
+      console.log(await valueOf(`window.tries.map((tried) => JSON.stringify(tried)).join("\\n")`));
+    }
   });
   await step("The film goes on in a small window", async () => {
     await page(`(window.left = document.getElementById("video").currentTime) >= 0`);

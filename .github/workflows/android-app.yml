@@ -56,9 +56,9 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
           "$ANDROID_HOME/emulator/emulator" -list-avds | grep -x phone
-          # The decoder the emulator shares with this computer takes it down when a film starts.
+          # With swiftshader_indirect the emulator goes down when a film starts.
           nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim \
-            -no-snapshot -gpu swiftshader_indirect -feature -HardwareDecoder -memory 4096 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+            -no-snapshot -gpu swangle -memory 4096 > "$RUNNER_TEMP/emulator.log" 2>&1 &
 
       - name: Build Kunai for Android
         run: >-

@@ -144,6 +144,12 @@ public final class MainActivity extends Activity implements Engine.Listener {
             showFullScreen(view, done);
           }
 
+          /** Nothing, so the page's own black shows until the film does, not Android's grey sign. */
+          @Override
+          public Bitmap getDefaultVideoPoster() {
+            return Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
+          }
+
           @Override
           public void onHideCustomView() {
             leaveFullScreen();
