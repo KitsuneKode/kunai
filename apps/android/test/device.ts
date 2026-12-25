@@ -57,7 +57,7 @@ async function until<T>(what: string, look: () => Promise<T | false>, seconds = 
 /** Runs one line inside the app's page and says whether it came out as true. */
 const page = async (expression: string) => (await valueOf(expression)) === true;
 
-async function valueOf(expression: string): Promise<unknown> {
+async function valueOf(expression: string): Promise<string | boolean | undefined> {
   const pid = (await shell("pidof", APP)).trim();
   await adb("forward", `tcp:${DEVTOOLS_PORT}`, `localabstract:webview_devtools_remote_${pid}`);
   const list = await fetch(`http://127.0.0.1:${DEVTOOLS_PORT}/json`, {
