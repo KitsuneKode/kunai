@@ -5,12 +5,16 @@
   "type": "module",
   "scripts": {
     "page": "bun run scripts/build.ts",
+    "signature": "bun run scripts/signature.ts",
     "test": "bun run ../../scripts/run-package-tests.ts 20000 test",
     "test:file": "bun test",
     "typecheck": "bun tsc --noEmit",
     "lint": "oxlint .",
     "fmt": "oxfmt --write .",
     "fmt:check": "oxfmt --check ."
+  },
+  "dependencies": {
+    "@noble/ed25519": "3.3.0"
   },
   "devDependencies": {
     "@kunai/storage": "workspace:*",

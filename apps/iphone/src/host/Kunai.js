@@ -7,6 +7,8 @@
 // and brings a newer page when there is one.
 
 const HOME = "https://raw.githubusercontent.com/KitsuneKode/kunai/iphone-page/";
+/** The public half of the key that signs every Kunai release. */
+const KEY = "FRQ+w7ZnVG+h5M1CV2pUBn+WokxqtZ8eQZVfMY/7J4I=";
 const files = FileManager.local();
 const folder = files.joinPath(files.documentsDirectory(), "kunai");
 const at = (name) => files.joinPath(folder, name);
@@ -36,19 +38,41 @@ async function download(name) {
   return data;
 }
 
+const bytes = (data) => Uint8Array.from(data.getBytes());
+
+/** Reads the note beside a newer Kunai: which files belong to it. Only Kunai's own key signs one. */
+function opened(note, { signedWith }) {
+  const end = note.indexOf("\n");
+  const says = note.slice(end + 1);
+  const [key, signature] = [KEY, note.slice(0, end)].map((part) =>
+    bytes(Data.fromBase64String(part)),
+  );
+  const parts =
+    /^kunai-iphone 1\nnumber (\d+)\npage\.html ([0-9a-f]{64})\nKunai\.js ([0-9a-f]{64})\n$/.exec(says);
+  if (!parts || !signedWith(key, signature, bytes(Data.fromString(says))))
+    throw new Error("This copy of Kunai is not signed by Kunai, so it was not used.");
+  return { number: Number(parts[1]), pageHash: parts[2], scriptHash: parts[3] };
+}
+
 /** Fetches the page, and this script, when there is a newer one. The next start uses them. */
 async function update() {
-  const version = await download("version.txt");
-  const wanted = version.toRawString().trim();
-  const have = files.fileExists(at("version.txt"))
-    ? files.readString(at("version.txt")).trim()
-    : "";
-  if (wanted === have) return;
+  const check = signatures();
+  const { number, pageHash, scriptHash } = opened(
+    (await download("kunai.signed")).toRawString(),
+    check,
+  );
+  const have =
+    files.fileExists(at("page.html")) && files.fileExists(at("number.txt"))
+      ? Number(files.readString(at("number.txt")))
+      : 0;
+  if (number <= have) return;
   const [page, script] = [await download("page.html"), await download("Kunai.js")];
+  if (check.digest(bytes(page)) !== pageHash || check.digest(bytes(script)) !== scriptHash)
+    throw new Error("Kunai did not arrive whole. Open it again in a few minutes.");
   files.write(at("page.html"), page);
   const own = files.isFileStoredIniCloud(module.filename) ? FileManager.iCloud() : files;
   own.write(module.filename, script);
-  files.write(at("version.txt"), version);
+  files.writeString(at("number.txt"), String(number));
 }
 
 /** Text that stays readable on any poster. */
