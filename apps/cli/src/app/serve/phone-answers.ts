@@ -9,6 +9,7 @@ import {
 import type { PhoneLibrary } from "./phone-library";
 import type { PhonePlayback } from "./phone-playback";
 import type {
+  PhoneAsked,
   PhoneEpisode,
   PhoneError,
   PhoneHome,
@@ -35,6 +36,7 @@ type Answer =
   | PhonePlay
   | PhoneError
   | { readonly episodes: readonly PhoneEpisode[] }
+  | { readonly asked: readonly PhoneAsked[] }
   | { readonly finished: boolean }
   | { readonly paired: true };
 
@@ -83,7 +85,7 @@ export function createPhoneAnswers(deps: {
     PhoneLibrary,
     "home" | "search" | "title" | "episodes" | "known" | "playable" | "providerFor" | "resumeAt"
   >;
-  readonly playback: Pick<PhonePlayback, "play" | "subtitle" | "progress">;
+  readonly playback: Pick<PhonePlayback, "play" | "subtitle" | "progress" | "asked">;
 }): (request: Request, body: JsonObject, device: string, signal: AbortSignal) => Promise<Response> {
   const { library, playback } = deps;
 
@@ -130,10 +132,7 @@ export function createPhoneAnswers(deps: {
     });
     return playing
       ? json(playing)
-      : refuse(
-          "No source has a version a phone can play right now. Try again later, or play it in Kunai.",
-          404,
-        );
+      : refuse("No source had a stream this phone can play. Try again in a few minutes.", 404);
   }
 
   return async (request, body, device, signal) => {
@@ -147,6 +146,7 @@ export function createPhoneAnswers(deps: {
         ? json({ finished: playback.progress(device, report) })
         : refuse(BAD_REQUEST, 400);
     }
+    if (pathname === "/api/asked") return json({ asked: playback.asked(device) });
     const subtitle = /^\/s\/([0-9a-f-]{36})\/(\d{1,2})$/.exec(pathname);
     if (subtitle?.[1]) return playback.subtitle(device, subtitle[1], Number(subtitle[2]));
     return browse(url, signal);

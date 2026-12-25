@@ -1,0 +1,124 @@
+/**
+ * What the phone page shows while something is on its way, and when it did not come.
+ *
+ * @import { PhoneAsked } from "../phone-types"
+ */
+
+import { h, icon } from "./parts.js";
+import { report } from "./talk.js";
+
+const bone = (/** @type {string} */ name) => h("span", { class: `bone ${name}` });
+
+/** @param {number} count */
+const times = (count) => Array.from({ length: count }, (_, index) => index);
+
+/** Said to a screen reader; everyone else sees the shapes. @param {string} words */
+const said = (words) => h("p", { class: "unseen", role: "status" }, words);
+
+const cardBones = () =>
+  h("div", { class: "card" }, bone("poster"), bone("line"), bone("line short"));
+
+export const homeBones = () =>
+  h(
+    "div",
+    { class: "bones" },
+    said("Loading"),
+    bone("lead"),
+    ...times(2).map(() =>
+      h(
+        "div",
+        { class: "row" },
+        bone("line label"),
+        h("div", { class: "strip" }, ...times(4).map(cardBones)),
+      ),
+    ),
+  );
+
+export const searchBones = () =>
+  h(
+    "div",
+    { class: "bones" },
+    said("Searching"),
+    h("div", { class: "grid" }, ...times(9).map(cardBones)),
+  );
+
+export const titleBones = () =>
+  h("div", { class: "bones title" }, said("Loading"), ...["line", "line", "line short"].map(bone));
+
+export const episodeBones = () =>
+  h(
+    "div",
+    { class: "bones" },
+    said("Loading episodes"),
+    ...times(5).map(() =>
+      h(
+        "div",
+        { class: "episode" },
+        bone("still"),
+        h("span", {}, bone("line"), bone("line short")),
+      ),
+    ),
+  );
+
+/**
+ * Something that did not load, and what to do about it.
+ *
+ * @param {string} words
+ * @param {() => void} act
+ * @param {string} [label]
+ */
+export const problem = (words, act, label = "Try again") =>
+  h(
+    "div",
+    { class: "note", role: "alert" },
+    h("p", {}, words),
+    h("button", { class: "quiet", type: "button", click: act }, label),
+  );
+
+/** The same, small, above things that are still there to use. @param {string} words @param {() => void} again */
+export const notice = (words, again) =>
+  h(
+    "div",
+    { class: "notice", role: "status" },
+    h("p", {}, words),
+    h("button", { type: "button", click: again }, "Try again"),
+  );
+
+const SAID = { asking: "Asking", nothing: "No stream", found: "Found it" };
+
+/** @param {readonly PhoneAsked[]} sources */
+export const askedList = (sources) =>
+  h(
+    "ul",
+    { class: "asked" },
+    ...sources.map(({ source, state }) =>
+      h(
+        "li",
+        { class: state },
+        state === "asking"
+          ? h("i", { class: "spin small-spin" })
+          : icon(state === "found" ? "done" : "none"),
+        h("span", {}, source),
+        h("small", {}, SAID[state]),
+      ),
+    ),
+  );
+
+/** For when a title does not play: the text holds what was tried, and leaves the phone only by hand. */
+export function reportButton() {
+  const button = h("button", { class: "quiet", type: "button" }, "Copy report");
+  button.addEventListener("click", async () => {
+    const words = report();
+    try {
+      await navigator.clipboard.writeText(words);
+      button.textContent = "Copied";
+    } catch {
+      // Some web views let no page near the clipboard. A person can still copy it.
+      const text = h("textarea", { class: "report", readonly: true, "aria-label": "Report" });
+      text.value = words;
+      button.replaceWith(text);
+      text.select();
+    }
+  });
+  return button;
+}

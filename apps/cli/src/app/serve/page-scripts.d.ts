@@ -3,6 +3,18 @@ declare module "*/web/app.js" {
   const source: string;
   export default source;
 }
+declare module "*/web/player.js" {
+  const source: string;
+  export default source;
+}
+declare module "*/web/states.js" {
+  const source: string;
+  export default source;
+}
+declare module "*/web/talk.js" {
+  const source: string;
+  export default source;
+}
 declare module "*/web/parts.js" {
   const source: string;
   export default source;

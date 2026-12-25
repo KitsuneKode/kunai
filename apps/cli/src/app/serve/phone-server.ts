@@ -19,7 +19,13 @@ import { pageHtml } from "./web/page";
 // oxlint-disable-next-line import/default -- imported as text
 import pageParts from "./web/parts.js" with { type: "text" };
 // oxlint-disable-next-line import/default -- imported as text
+import pagePlayer from "./web/player.js" with { type: "text" };
+// oxlint-disable-next-line import/default -- imported as text
+import pageStates from "./web/states.js" with { type: "text" };
+// oxlint-disable-next-line import/default -- imported as text
 import pageStream from "./web/stream.js" with { type: "text" };
+// oxlint-disable-next-line import/default -- imported as text
+import pageTalk from "./web/talk.js" with { type: "text" };
 
 import pageStyle from "./web/style.css" with { type: "text" };
 
@@ -41,6 +47,15 @@ const PAGE_POLICY = [
 
 const PAGE_HEADERS = { ...SAFE_HEADERS, "content-security-policy": PAGE_POLICY } as const;
 
+const PAGE_SCRIPTS: ReadonlyMap<string, string> = new Map([
+  ["/app.js", pageScript],
+  ["/parts.js", pageParts],
+  ["/player.js", pagePlayer],
+  ["/states.js", pageStates],
+  ["/stream.js", pageStream],
+  ["/talk.js", pageTalk],
+]);
+
 export type PhoneServer = { readonly port: number; readonly stop: () => Promise<void> };
 
 /** Answers one request. Kept apart from the ports so tests can call it. */
@@ -51,7 +66,7 @@ export function createPhoneHandler(deps: {
     PhoneLibrary,
     "home" | "search" | "title" | "episodes" | "known" | "playable" | "providerFor" | "resumeAt"
   >;
-  readonly playback: Pick<PhonePlayback, "play" | "media" | "subtitle" | "progress">;
+  readonly playback: Pick<PhonePlayback, "play" | "media" | "subtitle" | "progress" | "asked">;
   readonly closing: AbortSignal;
   readonly onError?: (message: string) => void;
 }): (request: Request, peer: string | undefined) => Promise<Response> {
@@ -63,9 +78,8 @@ export function createPhoneHandler(deps: {
     const { pathname } = url;
     if (request.method === "GET") {
       if (pathname === "/") return asset(pageHtml, "text/html");
-      if (pathname === "/app.js") return asset(pageScript, "text/javascript");
-      if (pathname === "/parts.js") return asset(pageParts, "text/javascript");
-      if (pathname === "/stream.js") return asset(pageStream, "text/javascript");
+      const script = PAGE_SCRIPTS.get(pathname);
+      if (script) return asset(script, "text/javascript");
       if (pathname === "/hls.js") return streamPlayerScript();
       if (pathname === "/style.css") return asset(pageStyle, "text/css");
       if (pathname.startsWith("/g/")) {

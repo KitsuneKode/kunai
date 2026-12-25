@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 
 import {
-  directAddress,
   PhonePlayback,
   type PhoneContainer,
+  type PhonePlaybackOptions,
   type PhoneRequest,
 } from "@/app/serve/phone-playback";
 import type { StreamInfo, TitleInfo } from "@/domain/types";
@@ -62,6 +62,8 @@ function harness(input: {
   readonly files: Readonly<Record<string, string | readonly string[] | null>>;
   readonly wyzieApiKey?: string;
   readonly openingLimitMs?: number;
+  readonly direct?: PhonePlaybackOptions["direct"];
+  readonly race?: PhonePlaybackOptions["race"];
   /** Runs before a source answers, to hold it back. */
   readonly beforeAnswer?: (request: PlaybackResolveInput) => Promise<void>;
 }) {
@@ -122,6 +124,8 @@ function harness(input: {
       }),
     onSaved: (titleId) => saved.push(titleId),
     openingLimitMs: input.openingLimitMs,
+    direct: input.direct,
+    race: input.race,
     searchSubtitles: async () => ({
       list: [{ url: "https://subs.example/en.srt", language: "en" }],
       selected: "https://subs.example/en.srt",
@@ -375,10 +379,61 @@ describe("keeping the place", () => {
   });
 });
 
-test("the phone opens a stream itself only when the site asks for nothing a page cannot send", () => {
-  const url = "https://cdn.test/film.mp4";
-  expect(directAddress({ url, headers: { "User-Agent": "x" } })).toBe(url);
-  expect(directAddress({ url, headers: { Referer: "https://site.test/" } })).toBeUndefined();
-  expect(directAddress({ url, headers: { cookie: "a=1" } })).toBeUndefined();
-  expect(directAddress({ url: "http://cdn.test/film.mp4", headers: {} })).toBeUndefined();
+describe("on the phone itself", () => {
+  const site = (answers: Readonly<Record<string, string>>) =>
+    (async (input: string | URL | Request) => {
+      const file = answers[String(input)];
+      return file === undefined
+        ? new Response("no", { status: 403 })
+        : new Response(file, { status: 206 });
+    }) as typeof fetch;
+  const race = { nextAfterMs: 5, patienceMs: 40, atOnce: 3 };
+
+  test("a stream its own player opens wins over one that needs Kunai", async () => {
+    const { play, phone } = harness({
+      sources: ["picky", "open"],
+      streams: [
+        { ...stream(B), from: "picky" },
+        { ...stream(C), from: "open" },
+      ],
+      files: { [B]: MP4, [C]: MP4 },
+      race,
+      direct: { first: [], get: site({ [C]: MP4 }) },
+    });
+    expect(await play({ providerId: "picky" })).toMatchObject({ source: "open", direct: C });
+    expect(phone.asked("phone")).toEqual([
+      { source: "picky", state: "found" },
+      { source: "open", state: "found" },
+    ]);
+  });
+
+  test("one that needs Kunai is used when nothing better comes", async () => {
+    const { play, phone } = harness({
+      sources: ["empty", "picky"],
+      streams: [{ ...stream(B), from: "picky" }],
+      files: { [B]: MP4 },
+      race,
+      direct: { first: ["empty"], get: site({}) },
+    });
+    const playing = await play({ providerId: "picky" });
+    expect(playing).toMatchObject({ source: "picky" });
+    expect(playing?.direct).toBeUndefined();
+    expect(phone.asked("phone")[0]).toEqual({ source: "empty", state: "nothing" });
+  });
+
+  test("a source that never answers does not hold the film back", async () => {
+    const { play, asked } = harness({
+      sources: ["slow", "open"],
+      streams: [{ ...stream(C), from: "open" }],
+      files: { [C]: MP4 },
+      race,
+      direct: { first: ["slow"], get: site({ [C]: MP4 }) },
+      beforeAnswer: ({ providerId }) =>
+        providerId === "slow" ? new Promise(() => {}) : Promise.resolve(),
+    });
+    expect((await play({ providerId: "open" }))?.direct).toBe(C);
+    expect(asked[0]?.signal.aborted).toBe(true);
+    // Each source answers for itself: the others are already being asked.
+    expect(asked.map(({ recoveryMode }) => recoveryMode)).toEqual(["manual", "manual"]);
+  });
 });

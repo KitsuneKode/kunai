@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "page": "bun run scripts/build.ts",
+    "simulator": "bun run test/simulator/run.ts",
     "signature": "bun run scripts/signature.ts",
     "test": "bun run ../../scripts/run-package-tests.ts 20000 test",
     "test:file": "bun test",

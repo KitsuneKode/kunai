@@ -1,0 +1,121 @@
+// Uses the page the way a person does, and says what it sees. Runs inside the page.
+(async () => {
+  const TITLES = [
+    ["screen", "Night of the Living Dead"],
+    ["screen", "Breaking Bad"],
+    ["anime", "One Piece"],
+  ];
+  const PLAY_LIMIT = 90;
+  const wait = (time) => new Promise((done) => setTimeout(done, time));
+  const tell = (...words) => console.log("DRIVE", ...words);
+  const find = (name) => document.querySelector(name);
+  const until = async (test, seconds) => {
+    for (let left = seconds * 4; left > 0; left -= 1) {
+      const found = test();
+      if (found) return found;
+      await wait(250);
+    }
+    return null;
+  };
+  const video = find("#video");
+  const state = () =>
+    [
+      `at ${video.currentTime.toFixed(1)}`,
+      `ready ${video.readyState}`,
+      `network ${video.networkState}`,
+      video.error ? `error ${video.error.code} ${video.error.message}` : "",
+      (video.currentSrc || video.src || "no address").slice(0, 60),
+      `"${find("#cover").innerText.replaceAll("\n", " / ")}"`,
+      `"${find("#playing").innerText.replaceAll("\n", " / ").slice(0, 160)}"`,
+    ].join(" ");
+  for (const event of ["loadstart", "loadedmetadata", "canplay", "playing", "stalled", "error"])
+    video.addEventListener(event, () => tell("video", event, state()));
+
+  tell("agent", navigator.userAgent, "managed", "ManagedMediaSource" in window);
+  await until(() => find("#view button.card, #view .note p"), 40);
+  tell(
+    "home",
+    performance.now().toFixed(0),
+    "ms",
+    document.querySelectorAll("button.card").length,
+    "titles",
+  );
+  tell("SHOT home");
+  await wait(1500);
+  let played = 0;
+  for (const [index, [lane, name]] of TITLES.entries()) {
+    localStorage.setItem("kunai-lane", lane);
+    const input = await until(() => find("input[type=search]"), 20);
+    if (!input) {
+      tell("no search box", find("#view").innerText.slice(0, 200));
+      break;
+    }
+    input.value = name;
+    input.form.requestSubmit();
+    const lanes = await until(() => find(".lanes"), 10);
+    lanes?.children[lane === "anime" ? 1 : 0]?.click();
+    await wait(300);
+    const card = await until(() => find("#view .found .card"), 40);
+    tell("SHOT search", index);
+    await wait(800);
+    if (!card) {
+      tell("RESULT", name, "not found:", find("#view").innerText.slice(0, 200));
+      continue;
+    }
+    card.click();
+    await until(() => find(".title .go"), 40);
+    tell("SHOT title", index);
+    await wait(800);
+    const start = performance.now();
+    console.log("TAP .title .go");
+    await wait(2500);
+    tell("SHOT finding", index);
+    let last = "";
+    const done = await until(() => {
+      const seen = find("#cover").innerText + find("#playing").innerText;
+      if (seen !== last) tell("sees", state());
+      last = seen;
+      return video.currentTime > 3 || find("#player [role=alert]");
+    }, PLAY_LIMIT);
+    const seconds = ((performance.now() - start) / 1000).toFixed(1);
+    if (video.currentTime > 3) {
+      played += 1;
+      tell(
+        "RESULT",
+        name,
+        "plays after",
+        seconds,
+        "s",
+        state(),
+        `${video.videoWidth}x${video.videoHeight}`,
+      );
+      tell("SHOT playing", index);
+      await wait(800);
+      video.currentTime = 600;
+      const before = performance.now();
+      await until(() => video.currentTime > 603, 40);
+      tell(
+        "jump",
+        video.currentTime > 603,
+        ((performance.now() - before) / 1000).toFixed(1),
+        "s",
+        state(),
+      );
+    } else {
+      tell("RESULT", name, done ? "refused after" : "nothing after", seconds, "s", state());
+      tell("SHOT failed", index);
+      await wait(800);
+    }
+    history.back();
+    await wait(2500);
+    history.pushState(null, "", "/");
+    dispatchEvent(new PopStateEvent("popstate"));
+    await wait(1500);
+  }
+  tell("SHOT end");
+  await wait(1500);
+  tell("FINISHED", played, "of", TITLES.length);
+})();
+// The value the app gets back from running this file.
+// oxlint-disable-next-line no-unused-expressions
+0;
