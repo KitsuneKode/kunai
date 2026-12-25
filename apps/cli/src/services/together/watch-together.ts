@@ -43,7 +43,6 @@ export type RoomPlayer = {
   readonly file: object;
   readonly read: () => PlayerReading | null;
   readonly move: (move: SyncMove) => void;
-  readonly say: (words: string) => void;
 };
 
 export type EpisodeRef = { readonly season: number; readonly episode: number };
@@ -86,6 +85,8 @@ export type WatchTogetherDeps = {
   /** A video is being found or opened. */
   readonly opening: () => boolean;
   readonly goTo: (episode: EpisodeRef) => void;
+  /** Show one line wherever the person is looking. */
+  readonly say: (words: string) => void;
   readonly now: () => number;
   readonly later: Later;
   readonly log?: (what: string, detail: Record<string, string | number | boolean | null>) => void;
@@ -104,7 +105,7 @@ const isSame = (match: FileMatch) => match.kind === "same" || match.kind === "un
 export function createWatchTogether(deps: WatchTogetherDeps) {
   const listeners = new Set<() => void>();
   let state: RoomState | null = null;
-  let stopped: SyncplayStop | null = null;
+  let stopped: { readonly why: SyncplayStop; readonly server: string } | null = null;
   let joined: JoinOptions | null = null;
   let client: SyncplayClient | null = null;
   let callOffTick = () => {};
@@ -141,11 +142,10 @@ export function createWatchTogether(deps: WatchTogetherDeps) {
     state = { ...state, ...change };
     for (const listener of listeners) listener();
   };
-  const say = (words: string, osd = true) => {
-    deps.log?.("line", { words });
+  const say = (words: string, aloud = true) => {
     lineUntil = seconds() + LINE_SECONDS;
     show({ line: { words } });
-    if (osd) deps.player()?.say(words);
+    if (aloud) deps.say(words);
   };
   const run = (moves: readonly SyncMove[]) => {
     const player = moves.length > 0 ? deps.player() : null;
@@ -227,7 +227,7 @@ export function createWatchTogether(deps: WatchTogetherDeps) {
     if (key === declined || (mine && roomWords.episode(mine) === key)) return;
     if (offer && roomWords.episode(offer.at) === key) return;
     offer = { who: shown(name), at, until: seconds() + OFFER_SECONDS };
-    deps.player()?.say(roomWords.offer(offer.who, at));
+    deps.say(roomWords.offer(offer.who, at));
     showOffer();
   };
   const showOffer = () => {
@@ -585,9 +585,9 @@ export function createWatchTogether(deps: WatchTogetherDeps) {
           },
           stopped: (why) => {
             deps.log?.("stopped", { why: why.kind });
-            deps.player()?.say(roomWords.stopped(why));
             leave();
-            stopped = why;
+            deps.say(roomWords.stopped(why));
+            stopped = { why, server: options.room.server };
             for (const listener of listeners) listener();
           },
           local: () => {

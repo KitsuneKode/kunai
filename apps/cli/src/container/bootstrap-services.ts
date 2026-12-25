@@ -4,6 +4,10 @@ import { join } from "node:path";
 import { continueLastQueue } from "@/domain/queue/restore-queue-session";
 import { ActivePlaybackCheckpoint } from "@/services/continuation/active-playback-checkpoint";
 import { createSessionSleepTimer } from "@/services/playback/session-sleep-timer";
+import {
+  createSessionWatchTogether,
+  type SessionDeps as TogetherDeps,
+} from "@/services/together/session-watch-together";
 import { limitHlsMasterQuality } from "@kunai/providers";
 import { findYoutubeMediaAddresses } from "@kunai/providers/youtube";
 import { getKunaiPaths, type DownloadJobRecord } from "@kunai/storage";
@@ -94,6 +98,8 @@ export function bootstrapServices(input: {
   readonly persistence: PersistenceBootstrap;
   readonly providers: ProviderBootstrap;
   readonly disposeHandles: ContainerDisposeHandles;
+  /** What watching together needs of the shell. */
+  readonly together: Pick<TogetherDeps, "ask" | "open">;
 }): ServicesBootstrap {
   const { options, persistence, providers, disposeHandles } = input;
   const { logger, tracer, sessionId } = persistence.core;
@@ -148,6 +154,14 @@ export function bootstrapServices(input: {
   const playerControl = new PlayerControlServiceImpl({ logger, diagnostics: diagnosticsService });
   const workControl = new WorkControlServiceImpl({ logger, diagnostics: diagnosticsService });
   const sleepTimer = createSessionSleepTimer({ stateManager, playerControl, workControl });
+  const watchTogether = createSessionWatchTogether({
+    stateManager,
+    playerControl,
+    config,
+    logger,
+    supported: playerMode.kind !== "android-handoff",
+    ...input.together,
+  });
   const playerPresentation: PlayerPresentationPort = {
     isInteractiveShellMounted,
   };
@@ -545,6 +559,7 @@ export function bootstrapServices(input: {
     playerControl,
     workControl,
     sleepTimer,
+    watchTogether,
     storage,
     historyRepository,
     playbackEventRepository,

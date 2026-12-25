@@ -56,6 +56,7 @@ import { ShellFrame } from "./shell-frame";
 import { ResizeBlocker } from "./shell-primitives";
 import { APP_LABEL } from "./shell-theme";
 import type { SendMove } from "./stage/use-player-remote";
+import { togetherLabel } from "./together-label";
 import type {
   LoadingShellState,
   PlaybackRecommendationRailItem,
@@ -348,13 +349,20 @@ export function PlaybackRootContent(input: PlaybackRootContentInput) {
     }),
     [activePlaybackStatsSnapshot, input, state.playbackNote],
   );
-  const { sleepTimer } = input.container;
+  const { sleepTimer, watchTogether } = input.container;
   const sleepLabel = sleepWords(
     useSyncExternalStore(sleepTimer.subscribe, sleepTimer.getState, sleepTimer.getState),
   );
+  const roomLabel = togetherLabel(
+    useSyncExternalStore(watchTogether.subscribe, watchTogether.getState, watchTogether.getState),
+  );
   const loadingState = useMemo(
-    () => ({ ...buildPlaybackRootLoadingShellState(statsInput), sleepLabel }),
-    [statsInput, sleepLabel],
+    () => ({
+      ...buildPlaybackRootLoadingShellState(statsInput),
+      sleepLabel,
+      togetherLabel: roomLabel,
+    }),
+    [statsInput, sleepLabel, roomLabel],
   );
 
   const answerCountdown = (answer: "start" | "stop") => {

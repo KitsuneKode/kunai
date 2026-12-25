@@ -23,6 +23,16 @@ export async function createContainer(options?: ContainerOptions): Promise<Conta
     persistence,
     providers,
     disposeHandles,
+    together: {
+      ask: async (room) => {
+        const { askToJoin } = await import("@/app-shell/workflows/together-workflow");
+        await askToJoin(container, room);
+      },
+      open: (launch) =>
+        void import("@/app-shell/palette-title-launch").then(({ launchPaletteTitle }) =>
+          launchPaletteTitle(container, launch),
+        ),
+    },
   });
 
   const container: Container = {

@@ -6,7 +6,7 @@ import {
   MPV_IN_PROCESS_RECONNECT_MAX_ATTEMPTS,
   type PrePlayConfirmMode,
 } from "@kunai/config";
-import { isJsonString, type StartupPriority } from "@kunai/types";
+import { isJsonObject, isJsonString, type StartupPriority } from "@kunai/types";
 
 import type { KitsuneConfig, RecoveryMode } from "./ConfigService";
 
@@ -120,4 +120,19 @@ export function normalizeModePatch(partial: Partial<KitsuneConfig>): Partial<Kit
     ...(partial.hdrMode !== undefined ? { hdrMode: normalizeHdrMode(partial.hdrMode) } : null),
     ...(partial.mpvHwdec !== undefined ? { mpvHwdec: normalizeMpvHwdec(partial.mpvHwdec) } : null),
   };
+}
+
+export function normalizeTitleProviderPreferences(
+  value: Record<string, string> | undefined,
+): Record<string, string> {
+  if (!isJsonObject(value)) return {};
+  const normalized: Record<string, string> = {};
+  for (const [titleId, providerId] of Object.entries(value)) {
+    if (!isJsonString(providerId)) continue;
+    const trimmedTitleId = titleId.trim();
+    const trimmedProviderId = providerId.trim();
+    if (!trimmedTitleId || !trimmedProviderId) continue;
+    normalized[trimmedTitleId] = trimmedProviderId;
+  }
+  return normalized;
 }

@@ -92,6 +92,8 @@ export type ShellAction =
   | "playlist-add"
   | "queue-season"
   | "sleep"
+  | "together"
+  | "leave-room"
   | "stats"
   | "sync"
   | "sync-connect-anilist"
@@ -285,6 +287,8 @@ export type LoadingShellState = {
   queueLabel?: string;
   /** "In 24 min", while the sleep timer runs. */
   sleepLabel?: string | null;
+  /** Who is in the room, or what just happened there. */
+  togetherLabel?: string | null;
   latestIssue?: string | null;
   /**
    * Structured resolve/playback problem. Authoritative for alarm UI.
@@ -619,6 +623,8 @@ export function toShellAction(commandId: AppCommandId): ShellAction {
     case "playlist-add":
     case "queue-season":
     case "sleep":
+    case "together":
+    case "leave-room":
     case "stats":
     case "sync":
     case "sync-connect-anilist":

@@ -38,7 +38,7 @@ export const roomWords = {
   stopped: (why: SyncplayStop): string => {
     switch (why.kind) {
       case "password":
-        return "This server needs its password";
+        return "This server needs its password. Join again to type it";
       case "certificate":
         return "The server could not prove who it is, so Kunai did not join";
       case "refused":

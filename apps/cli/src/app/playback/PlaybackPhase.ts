@@ -136,6 +136,8 @@ export class PlaybackPhase implements Phase<TitleInfo, PlaybackOutcome> {
       const blocked = await gatePlaybackStart(session, title);
       if (blocked) return blocked;
 
+      // A link that led here can invite to a room. That is asked before anything plays.
+      await context.container.watchTogether.answerInvite();
       const bootstrap = await bootstrapPlaybackEpisode(session, title);
       if (bootstrap.kind === "exit") return bootstrap.result;
 

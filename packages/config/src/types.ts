@@ -16,6 +16,18 @@ export type QuitNearEndBehavior = "continue" | "pause";
 
 export type QuitNearEndThresholdMode = "credits-or-90-percent" | "percent-only" | "seconds-only";
 
+/** What Kunai brings along to a room when people watch together. */
+export type WatchTogetherConfig = {
+  /** The name others see. */
+  name: string;
+  /** `host:port` for rooms made here. Empty uses Syncplay's public servers. */
+  server: string;
+  /** New rooms stop for someone whose video is loading. */
+  wait: boolean;
+  /** Send a code in place of the title. */
+  hideTitle: boolean;
+};
+
 export type PresenceProvider = "off" | "discord";
 
 export type PresencePrivacy = "full" | "private";
@@ -228,6 +240,7 @@ export interface KitsuneConfig {
   presencePrivacy: PresencePrivacy;
   presenceDiscordClientId: string;
   presenceDiscordOpenUrl: string;
+  watchTogether: WatchTogetherConfig;
   videasySessionToken: string;
   providerRelay: ProviderRelayConfig;
   videasySessionExpiresAt: number;

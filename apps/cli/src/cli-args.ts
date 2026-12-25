@@ -57,6 +57,7 @@ export type CliArgs = {
   downloadPath?: string;
   handoffUrl?: string;
   openUrl?: string;
+  join?: string;
   installProtocolHandler: boolean;
   dryRun: boolean;
   json: boolean;
@@ -126,6 +127,7 @@ mpv
 PATHS & INTEGRATION
       --download-path <dir>  Override the download directory
       --open <url>           Open a trusted kunai:// share link
+      --join <link or room>  Watch together: join a room (also host:port/room)
       --install-protocol-handler  Register the Linux-only kunai:// URL handler
       --handoff-url <url>    Internal: open a kunai:// deep link
       --dry-run              Print what would happen, change nothing
@@ -250,6 +252,7 @@ export const KNOWN_FLAGS: ReadonlySet<string> = new Set([
   "--download",
   "--download-path",
   "--open",
+  "--join",
   "--handoff-url",
   "--install-protocol-handler",
   "--dry-run",
@@ -299,6 +302,7 @@ export const VALUE_FLAGS: ReadonlySet<string> = new Set([
   "--sub",
   "--download-path",
   "--open",
+  "--join",
   "--handoff-url",
   "--mpv-log-file",
   "--player",
@@ -350,6 +354,7 @@ type CliFlagOptions = {
   readonly downloadPath?: string;
   readonly handoffUrl?: string;
   readonly open?: string;
+  readonly join?: string;
   readonly installProtocolHandler?: boolean;
   readonly dryRun?: boolean;
   readonly json?: boolean;
@@ -421,6 +426,7 @@ const LAUNCH_FLAGS: ReadonlySet<string> = new Set([
   "--download",
   "--download-path",
   "--open",
+  "--join",
   "--handoff-url",
   "--install-protocol-handler",
   "--dry-run",
@@ -735,11 +741,12 @@ export function parseCliArgs(argv: readonly string[]): CliArgs {
   args.downloadPath = options.downloadPath;
   args.openUrl = options.open;
   args.handoffUrl = options.handoffUrl;
-  if (args.openUrl && args.handoffUrl) {
+  args.join = options.join;
+  if ([args.openUrl, args.handoffUrl, args.join].filter(Boolean).length > 1) {
     // `--open` is the trusted local channel and `--handoff-url` the untrusted
     // desktop-handler one; accepting both would silently upgrade whichever a
     // tokenizing launcher smuggled into argv.
-    throw new CliUsageError("--open and --handoff-url are mutually exclusive");
+    throw new CliUsageError("--open, --handoff-url and --join are mutually exclusive");
   }
   if (args.handoffUrl && /\s/.test(args.handoffUrl)) {
     // A kunai:// URL never contains whitespace; finding any means something

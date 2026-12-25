@@ -56,6 +56,7 @@ function cinema() {
       later: clock.later,
       watching: () => watching,
       opening: () => opening,
+      say: (words) => said.push(words),
       goTo: (episode) => {
         wentTo.push(episode);
         start({ title: watching?.title ?? "", episode });
@@ -82,7 +83,6 @@ function cinema() {
                 if (move.kind === "rate") film.rate = move.rate;
                 if (move.kind === "go") film.position = move.to;
               },
-              say: (words) => said.push(words),
             }
           : null,
     });
