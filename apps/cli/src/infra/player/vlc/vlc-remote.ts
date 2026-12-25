@@ -19,6 +19,14 @@ export function createVlcRemote(vlc: {
       await vlc.command("command=pl_pause");
       return {};
     }
+    if (move.kind === "hold") {
+      await vlc.command(`command=${move.paused ? "pl_forcepause" : "pl_forceresume"}`);
+      return {};
+    }
+    if (move.kind === "rate") {
+      await vlc.command(`command=rate&val=${move.rate}`);
+      return { speed: move.rate };
+    }
     if (move.kind === "go") {
       await vlc.seekTo(move.to);
       return {};
