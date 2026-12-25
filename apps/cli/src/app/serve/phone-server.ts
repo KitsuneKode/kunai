@@ -51,7 +51,7 @@ export function createPhoneHandler(deps: {
     PhoneLibrary,
     "home" | "search" | "title" | "episodes" | "known" | "playable" | "providerFor" | "resumeAt"
   >;
-  readonly playback: Pick<PhonePlayback, "play" | "media" | "subtitle" | "progress">;
+  readonly playback: Pick<PhonePlayback, "play" | "media" | "subtitle" | "progress" | "asked">;
   readonly closing: AbortSignal;
   readonly onError?: (message: string) => void;
 }): (request: Request, peer: string | undefined) => Promise<Response> {

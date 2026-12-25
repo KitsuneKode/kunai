@@ -15,6 +15,21 @@ import { settleAll } from "./stand-ins/sqlite";
 
 const PHONE = "phone";
 
+/**
+ * Sources whose streams opened in a phone's own player on 2026-12-25, quickest first.
+ * Only an order: each stream is still tried before it is used, and the rest come after.
+ */
+const OPENS_ALONE = [
+  "kaizoku-films",
+  "cineruv",
+  "rivestream",
+  "anilight",
+  "anizone",
+  "kaizoku",
+  "kickassanime",
+  "hianime",
+];
+
 /** Leaves the first thing to go on with where the widget finds it. */
 async function tellWidget(library: PhoneLibrary): Promise<void> {
   const next = library.continueCards()[0];
@@ -46,7 +61,7 @@ export async function startKunai(): Promise<(request: Request) => Promise<Respon
       cache: persistence.catalogCrosswalk,
     }),
   };
-  const playback = new PhonePlayback(container, { direct: true });
+  const playback = new PhonePlayback(container, { direct: { first: OPENS_ALONE } });
   const library = new PhoneLibrary(container);
   const answers = createPhoneAnswers({ library, playback });
 
