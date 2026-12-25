@@ -746,6 +746,7 @@ export class PlayerServiceImpl implements PlayerService {
         ytdlFormat: stream.ytdlFormat,
         ytdlRawOptions: stream.ytdlRawOptions,
         isLive: stream.isLive,
+        audioOnly: stream.audioOnly,
         attach: options.attach,
         timing: options.timing,
         stremioAddon: isStremioPlayback(stream),

@@ -39,6 +39,22 @@ describe("youtube metadata failure classification", () => {
       "blocked",
       "payment or rental",
     ],
+    [
+      "ERROR: [youtube] jfKfPfyJRdk: This live stream recording is not available.",
+      "not-found",
+      "live stream recording",
+    ],
+    [
+      "ERROR: [youtube] abc: This live event will begin in 2 hours.",
+      "unsupported-title",
+      "not started",
+    ],
+    ["ERROR: [youtube] abc: This video is DRM protected", "blocked", "drm-protected"],
+    [
+      "ERROR: [youtube] abc: Requested format is not available. Use --list-formats",
+      "unsupported-title",
+      "playable youtube format",
+    ],
   ])("%s is terminal", (stderr, code, fragment) => {
     const classified = classifyYoutubeMetadataFailure(new Error(stderr));
     expect(classified.terminal).toBe(true);

@@ -82,6 +82,27 @@ describe("normalizeYtDlpVideoInfo", () => {
     );
     expect(metadata.schemaVersion).toBe(4);
     expect(metadata.audioLanguages).toEqual(["en", "es"]);
+    expect(metadata.originalAudioLanguage).toBe("en");
+  });
+
+  test("normalizes valid creator chapters and drops malformed spans", () => {
+    const metadata = normalizeYtDlpVideoInfo(
+      {
+        id: "chap1234567",
+        title: "Chapters video",
+        chapters: [
+          { start_time: 0, end_time: 67, title: "Intro" },
+          { start_time: 67, end_time: 162, title: "Main topic" },
+          { start_time: 200, end_time: 100, title: "Inverted" },
+          { start_time: 300, end_time: 400, title: "   " },
+        ],
+      },
+      "chap1234567",
+    );
+    expect(metadata.chapters).toEqual([
+      { startSeconds: 0, endSeconds: 67, title: "Intro" },
+      { startSeconds: 67, endSeconds: 162, title: "Main topic" },
+    ]);
   });
 });
 

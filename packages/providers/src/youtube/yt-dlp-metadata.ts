@@ -1,4 +1,4 @@
-import { isJsonString } from "@kunai/types";
+import { isJsonString, type VideoDynamicRange } from "@kunai/types";
 
 import { normalizeIsoLanguageCode } from "../shared/subtitle-helpers";
 import { youtubeQualityHeight } from "./quality-selection";
@@ -12,14 +12,22 @@ export type YtDlpFormatInfo = {
   readonly width?: number;
   readonly vcodec?: string;
   readonly acodec?: string;
+  readonly dynamic_range?: string;
   readonly language?: string;
   readonly language_preference?: number;
+  readonly format_note?: string;
   readonly abr?: number;
   readonly tbr?: number;
   readonly fps?: number;
   readonly format?: string;
   readonly protocol?: string;
   readonly url?: string;
+};
+
+export type YtDlpChapterInfo = {
+  readonly start_time?: number;
+  readonly end_time?: number;
+  readonly title?: string;
 };
 
 export type YtDlpVideoInfo = {
@@ -36,6 +44,7 @@ export type YtDlpVideoInfo = {
   readonly is_live?: boolean;
   readonly live_status?: string;
   readonly language?: string;
+  readonly chapters?: readonly YtDlpChapterInfo[];
   readonly formats?: readonly YtDlpFormatInfo[];
   readonly subtitles?: Record<string, readonly { readonly ext?: string; readonly url?: string }[]>;
   readonly automatic_captions?: Record<
@@ -133,6 +142,28 @@ export function buildExactYtdlFormatSelector(
   return hasAudio === false ? base : `${base}/${formatId}`;
 }
 
+export function buildAudioOnlyYtdlFormatSelector(audioLanguage?: string): string {
+  const pref = audioPrefFilter(audioLanguage);
+  return pref ? `${pref}/ba/b` : "ba/b";
+}
+
+function normalizeDynamicRange(value: string | undefined): VideoDynamicRange | undefined {
+  const raw = value?.trim().toLowerCase();
+  if (!raw) return undefined;
+  if (raw === "sdr") return "sdr";
+  if (raw.includes("dolby") || raw === "dv") return "dolby-vision";
+  if (raw.includes("hlg")) return "hlg";
+  if (raw.includes("hdr")) return "hdr10";
+  return undefined;
+}
+
+function dynamicRangeLabel(value: VideoDynamicRange | undefined): string | undefined {
+  if (value === "dolby-vision") return "DV";
+  if (value === "hdr10") return "HDR10";
+  if (value === "hlg") return "HLG";
+  return undefined;
+}
+
 function codecLabel(codec: string | undefined): string | undefined {
   if (!codec || codec === "none") return undefined;
   if (/^avc/i.test(codec)) return "H.264";
@@ -140,6 +171,35 @@ function codecLabel(codec: string | undefined): string | undefined {
   if (/^vp0?9/i.test(codec)) return "VP9";
   if (/^av0?1/i.test(codec)) return "AV1";
   return codec;
+}
+
+/**
+ * Identify the creator's original audio language on multi-audio videos.
+ * yt-dlp scores the original track with `language_preference > 0` (typically 10)
+ * and notes `"original"` in `format_note`, while dubs sit at `-1`.
+ */
+export function extractYoutubeOriginalAudioLanguage(
+  formats: readonly YtDlpFormatInfo[] | undefined,
+  fallbackLanguage?: string,
+): string | undefined {
+  let bestLang: string | undefined;
+  let bestScore = -Infinity;
+  for (const format of formats ?? []) {
+    if (!format.acodec || format.acodec === "none") continue;
+    const lang = normalizeYoutubeAudioLanguage(format.language);
+    if (!lang) continue;
+    const pref =
+      format.language_preference !== undefined && Number.isFinite(format.language_preference)
+        ? format.language_preference
+        : 0;
+    const noteOriginal = /\boriginal\b/i.test(format.format_note ?? "");
+    const score = pref + (noteOriginal ? 100 : 0);
+    if ((pref > 0 || noteOriginal) && score > bestScore) {
+      bestScore = score;
+      bestLang = lang;
+    }
+  }
+  return bestLang ?? normalizeYoutubeAudioLanguage(fallbackLanguage);
 }
 
 export function extractYoutubeAudioLanguages(
@@ -213,14 +273,23 @@ export function mapYtDlpFormatsToQualityLabels(
       : undefined;
     const hasAudio = format.acodec ? format.acodec !== "none" : undefined;
     const language = hasAudio === true ? normalizeYoutubeAudioLanguage(format.language) : undefined;
+    const dynamicRange = normalizeDynamicRange(format.dynamic_range);
     out.push({
-      label: [`${height}p`, codecLabel(format.vcodec), fps, bitrate, `#${formatId}`]
+      label: [
+        `${height}p`,
+        codecLabel(format.vcodec),
+        fps,
+        dynamicRangeLabel(dynamicRange),
+        bitrate,
+        `#${formatId}`,
+      ]
         .filter(Boolean)
         .join(" · "),
       rank: height,
       formatId,
       hasAudio,
       ...(language ? { language } : undefined),
+      ...(dynamicRange ? { dynamicRange } : undefined),
     });
   }
   return out;

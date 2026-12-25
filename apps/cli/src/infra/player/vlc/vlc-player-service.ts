@@ -299,6 +299,7 @@ export class VlcPlayerService implements PlayerService {
         audioUrl,
         audioPreference: options.audioPreference,
         subtitlePreference: options.subtitlePreference,
+        ...(stream.audioOnly ? { audioOnly: true } : undefined),
       };
       if (session) {
         // Without this VLC keeps the old file in its list, and its own Previous

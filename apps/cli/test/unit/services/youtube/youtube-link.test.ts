@@ -30,3 +30,31 @@ test("a deleted video is not offered", async () => {
     await lookupYoutubeLink(video, undefined, async () => new Response("", { status: 404 })),
   ).toEqual([]);
 });
+
+test("a pasted playlist opens as a series with its playlist id", async () => {
+  const [found] = await lookupYoutubeLink(
+    { of: "playlist", id: "PL123456789012" },
+    undefined,
+    async () => Response.json({ title: "Open Movies", author_name: "Blender" }),
+  );
+  expect(found).toMatchObject({
+    id: "youtube-playlist:PL123456789012",
+    type: "series",
+    title: "Open Movies",
+    resultKind: "playlist",
+    resolvedLane: "youtube",
+    externalIds: { youtubePlaylistId: "PL123456789012" },
+  });
+});
+
+test("a pasted channel handle opens as a YouTube channel series without network lookup", async () => {
+  const [found] = await lookupYoutubeLink({ of: "channel", id: "@BlenderOfficial" });
+  expect(found).toMatchObject({
+    id: "youtube-channel:@BlenderOfficial",
+    type: "series",
+    title: "@BlenderOfficial",
+    resultKind: "channel",
+    resolvedLane: "youtube",
+    externalIds: { youtubeChannelId: "@BlenderOfficial" },
+  });
+});

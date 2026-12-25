@@ -198,6 +198,8 @@ function normalizeYoutubeMetadata(
     extractorArgs: trimmedConfigString(value.extractorArgs),
     poToken: trimmedConfigString(value.poToken),
     sponsorblockRemove: trimmedConfigString(value.sponsorblockRemove),
+    audioOnly: value.audioOnly === true ? true : value.audioOnly === false ? false : undefined,
+    dearrow: value.dearrow === true ? true : value.dearrow === false ? false : undefined,
   };
   return Object.fromEntries(
     Object.entries(entries).filter(([, entry]) => entry !== undefined),

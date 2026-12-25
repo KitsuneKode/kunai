@@ -92,6 +92,30 @@ const RULES: readonly Rule[] = [
       /who has blocked it on copyright grounds/i,
     ],
   },
+  {
+    code: "blocked",
+    terminal: true,
+    message: "This YouTube video is DRM-protected and cannot be played",
+    patterns: [/drm protected/i, /this video is drm/i],
+  },
+  {
+    code: "unsupported-title",
+    terminal: true,
+    message: "This YouTube live event or premiere has not started yet",
+    patterns: [/live event will begin/i, /premieres in /i, /this premiere will begin/i],
+  },
+  {
+    code: "not-found",
+    terminal: true,
+    message: "This YouTube live stream recording is not available",
+    patterns: [/live stream recording is not available/i],
+  },
+  {
+    code: "unsupported-title",
+    terminal: true,
+    message: "No playable YouTube format was available for this video",
+    patterns: [/requested format is not available/i, /no video formats found/i],
+  },
   // Generic last: yt-dlp prefixes several specific refusals with "Video
   // unavailable", so the precise rules above must get first refusal.
   {

@@ -5,14 +5,38 @@ import { isJsonObject, isJsonString, type JsonValue } from "@kunai/types";
 const OEMBED_TIMEOUT_MS = 4_000;
 
 /**
- * The video or playlist behind a YouTube link, named by YouTube's own oEmbed
- * endpoint. Empty when YouTube says the video is private or gone.
+ * The video, playlist, or channel behind a YouTube link. Videos and playlists
+ * are named by YouTube's oEmbed endpoint (empty when private or gone); channels
+ * open straight into their upload listing.
  */
 export async function lookupYoutubeLink(
-  link: { readonly of: "video" | "playlist"; readonly id: string },
+  link: {
+    readonly of: "video" | "playlist" | "channel";
+    readonly id: string;
+    readonly startSeconds?: number;
+  },
   signal?: AbortSignal,
   fetchImpl: (url: string, init: RequestInit) => Promise<Response> = fetch,
 ): Promise<SearchResult[]> {
+  if (link.of === "channel") {
+    const title = link.id.startsWith("@") ? link.id : "YouTube channel";
+    return [
+      {
+        id: `youtube-channel:${link.id}`,
+        type: "series",
+        title,
+        year: "",
+        overview: "",
+        posterPath: null,
+        channelTitle: title,
+        channelId: link.id,
+        resultKind: "channel",
+        resolvedLane: "youtube",
+        metadataSource: "YouTube",
+        externalIds: { youtubeChannelId: link.id },
+      },
+    ];
+  }
   const target =
     link.of === "video"
       ? `https://www.youtube.com/watch?v=${link.id}`
@@ -34,7 +58,7 @@ export async function lookupYoutubeLink(
   return [
     {
       id: link.of === "video" ? `youtube:${link.id}` : `youtube-playlist:${link.id}`,
-      type: "movie",
+      type: link.of === "video" ? "movie" : "series",
       title: read("title") ?? (link.of === "video" ? "YouTube video" : "YouTube playlist"),
       year: "",
       overview: "",
@@ -45,6 +69,7 @@ export async function lookupYoutubeLink(
       resultKind: link.of,
       resolvedLane: "youtube",
       metadataSource: "YouTube",
+      externalIds: link.of === "video" ? { youtubeId: link.id } : { youtubePlaylistId: link.id },
     },
   ];
 }

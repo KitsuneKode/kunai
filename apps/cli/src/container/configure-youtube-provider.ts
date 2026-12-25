@@ -123,6 +123,7 @@ export function applyYoutubeProviderConfig(
     extractorArgs: config.youtubeMetadata.extractorArgs,
     poToken: config.youtubeMetadata.poToken,
     sponsorblockRemove: config.youtubeMetadata.sponsorblockRemove,
+    audioOnly: config.youtubeMetadata.audioOnly === true,
     metadataService,
   });
 }

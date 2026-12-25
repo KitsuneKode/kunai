@@ -126,6 +126,7 @@ export async function launchMpv(opts: {
   ytdlFormat?: string;
   ytdlRawOptions?: string;
   isLive?: boolean;
+  audioOnly?: boolean;
   /** Stremio addon file: strict preflight before spawn + file-local confinement args. */
   stremioAddon?: boolean;
   /** Cancelled before spawn refuses the launch; during playback it is ignored. */
@@ -701,6 +702,7 @@ export function buildMpvArgs(
     ytdlFormat?: string;
     ytdlRawOptions?: string;
     isLive?: boolean;
+    audioOnly?: boolean;
     /** Stremio addon file: confine this file's network behavior via `--{ ... --}`. */
     stremioAddon?: boolean;
     /** Local subtitle files owned by this playback. */
@@ -824,7 +826,12 @@ export function buildMpvArgs(
     args.push("--idle=no");
   }
   // yes, never immediate — immediate trips the libplacebo double color-management surface kill on Wayland (mpv#17641).
-  args.push("--force-window=yes");
+  if (opts.audioOnly) {
+    args.push("--vid=no");
+    args.push("--force-window=no");
+  } else {
+    args.push("--force-window=yes");
+  }
   // Kunai resumes via `--start` / IPC when `shouldApplyStartAtSeek(startAt)`. mpv defaults
   // `--resume-playback=yes`, which restores watch-later positions on load — that clashes
   // with explicit episode changes (N / auto-next) and looks like a stale resume offset.

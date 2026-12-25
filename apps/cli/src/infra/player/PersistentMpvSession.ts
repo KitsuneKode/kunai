@@ -516,6 +516,11 @@ export class PersistentMpvSession {
               ytdlFormat: stream.ytdlFormat,
               ytdlRawOptions: stream.ytdlRawOptions,
               isLive: stream.isLive,
+              audioOnly: stream.audioOnly
+                ? true
+                : this.playbackStream.audioOnly
+                  ? false
+                  : undefined,
               urlKind: options.urlKind,
               audioPreference: options.audioPreference,
               subtitlePreference: options.subtitlePreference,
@@ -727,6 +732,7 @@ export class PersistentMpvSession {
         displayTitle: this.initialOptions.displayTitle,
         startAt: this.initialStream.isLive ? undefined : this.initialOptions.startAt,
         isLive: this.initialStream.isLive,
+        audioOnly: this.initialStream.audioOnly,
         requiresYtdl: this.initialStream.requiresYtdl,
         ytdlFormat: this.initialStream.ytdlFormat,
         ytdlRawOptions: this.initialStream.ytdlRawOptions,
@@ -1865,6 +1871,7 @@ export class PersistentMpvSession {
             ytdlFormat: this.playbackStream.ytdlFormat,
             ytdlRawOptions: this.playbackStream.ytdlRawOptions,
             isLive: this.playbackStream.isLive,
+            audioOnly: this.playbackStream.audioOnly,
             urlKind: opts.urlKind,
             audioPreference: opts.audioPreference,
             subtitlePreference: opts.subtitlePreference,

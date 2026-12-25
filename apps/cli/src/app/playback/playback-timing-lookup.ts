@@ -11,6 +11,7 @@ import {
   AniSkipTimingSource,
   IntroDbTimingSource,
   PlaybackTimingAggregator,
+  SponsorBlockTimingSource,
   type PlaybackTimingOutcomeClass,
   type PlaybackTimingSourceOutcome,
 } from "@/infra/timing";
@@ -19,7 +20,11 @@ import {
   type DiagnosticFailureClass,
 } from "@/services/diagnostics/diagnostic-event-helpers";
 
-const timingAggregator = new PlaybackTimingAggregator([IntroDbTimingSource, AniSkipTimingSource]);
+const timingAggregator = new PlaybackTimingAggregator([
+  IntroDbTimingSource,
+  AniSkipTimingSource,
+  SponsorBlockTimingSource,
+]);
 
 export function playbackTimingCacheKey(
   title: TitleInfo,
