@@ -231,8 +231,10 @@ below is for the smaller case of moving a host or switching a source off.
 
 - **What is in it.** All sources except YouTube (`SOURCE_ROSTER` in
   `packages/providers/src/source-roster.ts`), bundled into one script of about
-  120 KB. A pack updates sources the app already ships. A new source still needs
-  a release, because the app holds its name, order and settings.
+  120 KB. A pack also brings sources the app never shipped (Kunai 0.7 and later;
+  older apps ignore them). They join at the next start, after the shipped ones
+  unless the hotfix manifest's lane order says otherwise, and leave when the pack
+  is rolled back. A retired id never comes back this way.
 - **Contract.** `packages/providers/src/pack/` is the whole boundary.
   `format.ts` is the manifest, `host.ts` the only things a pack may import
   (`PACK_BUILTINS`, `PACK_BUN_APIS`). Apps already installed cannot be changed,

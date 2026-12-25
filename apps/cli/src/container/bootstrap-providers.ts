@@ -43,7 +43,11 @@ import { reloadProviderRegistryPriority } from "../services/providers/provider-r
 import type { ProviderRegistry } from "../services/providers/ProviderRegistry";
 import { createProviderRegistry } from "../services/providers/ProviderRegistry";
 import { sourcePackStore } from "../services/providers/source-pack";
-import { createSourceUpdates, type SourceUpdates } from "../services/providers/source-updates";
+import {
+  createSourceUpdates,
+  loadAddedSources,
+  type SourceUpdates,
+} from "../services/providers/source-updates";
 import { createStremioAddonModules } from "../services/providers/stremio-addon-modules";
 import type { PersistenceBootstrap } from "./bootstrap-persistence";
 import { applyYoutubeProviderConfig } from "./configure-youtube-provider";
@@ -104,12 +108,15 @@ export async function bootstrapProviders(
   const readConsent = (): StremioAddonsConsent =>
     config.readStremioAddonsConsent?.() ?? config.getRaw();
   const addonsEnabled = () => stremioAddonsEnabled(readConsent());
+  const bundled = providerModulesOverride
+    ? orderProviderModulesByPriority([...providerModulesOverride], providerPriority)
+    : await loadConfiguredProviderModules(config, providerPriority);
+  // Injected modules are the ones to run: no downloaded pack may replace them.
+  const store = sourcePackStore(providerModulesOverride ? { bundledRevision: null } : {});
   const sourceUpdates = createSourceUpdates({
-    bundled: providerModulesOverride
-      ? orderProviderModulesByPriority([...providerModulesOverride], providerPriority)
-      : await loadConfiguredProviderModules(config, providerPriority),
-    // Injected modules are the ones to run: no downloaded pack may replace them.
-    store: sourcePackStore(providerModulesOverride ? { bundledRevision: null } : {}),
+    bundled,
+    added: await loadAddedSources(store, bundled),
+    store,
     automatic: () => config.getRaw().sourceUpdates,
     offline: () => config.offlineMode,
   });
