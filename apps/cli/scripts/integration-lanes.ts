@@ -54,8 +54,15 @@ export function integrationSetFiles(names: readonly string[]): readonly string[]
   });
 }
 
-/** `KUNAI_INTEGRATION_SKIP`: comma-separated sets another CI job runs. Empty runs everything. */
-export function skippedIntegrationFiles(value: string | undefined): readonly string[] {
+/**
+ * What `KUNAI_INTEGRATION_SKIP` leaves to other CI jobs: `all`, or the files of
+ * its comma-separated sets. Unset runs everything.
+ */
+export function skippedIntegrationFiles(
+  env: NodeJS.ProcessEnv = process.env,
+): "all" | readonly string[] {
+  const value = env.KUNAI_INTEGRATION_SKIP;
+  if (value === "all") return value;
   return value ? integrationSetFiles(value.split(",")) : [];
 }
 

@@ -72,18 +72,20 @@ test("files that use the checkout's dist run together, once, and in no other lan
 });
 
 test("a skipped set leaves every lane, and names only files that exist", () => {
-  const skipped = skippedIntegrationFiles("pwsh,mpv");
-  expect(skipped).toEqual([...INTEGRATION_SETS.pwsh, ...INTEGRATION_SETS.mpv]);
+  const skipped = [...INTEGRATION_SETS.pwsh, ...INTEGRATION_SETS.mpv];
+  expect(skippedIntegrationFiles({ KUNAI_INTEGRATION_SKIP: "pwsh,mpv" })).toEqual(skipped);
   for (const args of laneCommands({ index: 2, count: 2 }, 2, skipped)) {
     for (const file of skipped) expect(args).toContain(`--path-ignore-patterns=${file}`);
   }
   const every = Object.values(INTEGRATION_SETS).flat();
   expect(every.filter((file) => !existsSync(join(CLI_ROOT, file)))).toEqual([]);
-  expect(skippedIntegrationFiles(undefined)).toEqual([]);
+  expect(skippedIntegrationFiles({})).toEqual([]);
 });
 
 test("a mistyped set fails instead of skipping or running nothing", () => {
-  expect(() => skippedIntegrationFiles("pwsh,mvp")).toThrow('unknown integration set "mvp"');
+  expect(() => skippedIntegrationFiles({ KUNAI_INTEGRATION_SKIP: "pwsh,mvp" })).toThrow(
+    'unknown integration set "mvp"',
+  );
   expect(() => integrationSetFiles([])).toThrow("at least one");
 });
 

@@ -45,12 +45,11 @@ if (suite === "set") {
   process.exit(await runIntegrationLanes(bunTestArgs([baselineTimeout]), files, cwd));
 }
 
-if (suite === "integration" && process.env.KUNAI_INTEGRATION_SKIP === "all") {
+const skipped = suite === "integration" ? skippedIntegrationFiles() : [];
+if (skipped === "all") {
   console.log("test-suite-run: KUNAI_INTEGRATION_SKIP=all, another CI job runs these tests");
   process.exit(0);
 }
-const skipped =
-  suite === "integration" ? skippedIntegrationFiles(process.env.KUNAI_INTEGRATION_SKIP) : [];
 
 let testArgs: string[];
 switch (suite) {
