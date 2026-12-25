@@ -1,7 +1,6 @@
 import { bodyOf, createPhoneAnswers, refuse } from "@/app/serve/phone-answers";
 import { PhoneLibrary } from "@/app/serve/phone-library";
 import { PhonePlayback } from "@/app/serve/phone-playback";
-import type { PhoneHome } from "@/app/serve/phone-types";
 import { bootstrapCoreInfra, bootstrapPersistence } from "@/container/bootstrap-persistence";
 import { bootstrapProviders } from "@/container/bootstrap-providers";
 import { fetchArmIdGraph } from "@/services/catalog/arm-client";
@@ -10,15 +9,15 @@ import { ContinueWatchingService } from "@/services/continuation/ContinueWatchin
 import { SEARCH_SERVICE_DEFINITIONS } from "@/services/search/definitions";
 import { SearchRegistryImpl } from "@/services/search/SearchRegistry";
 
-import { ask, toBase64 } from "./bridge";
+import { ask, scriptSide, toBase64 } from "./bridge";
+import { written } from "./disk";
+import { settleAll } from "./stand-ins/sqlite";
 
 const PHONE = "phone";
 
 /** Leaves the first thing to go on with where the widget finds it. */
-async function tellWidget(answer: Response): Promise<void> {
-  // SAFETY: `/api/home` answers with exactly this, from the same build.
-  const { rows } = (await answer.json()) as PhoneHome;
-  const next = rows.find((row) => row.label === "Continue watching")?.cards[0];
+async function tellWidget(library: PhoneLibrary): Promise<void> {
+  const next = library.continueCards()[0];
   if (!next) return;
   const { title, detail, poster } = next;
   const data = toBase64(new TextEncoder().encode(JSON.stringify({ title, detail, poster })));
@@ -48,7 +47,15 @@ export async function startKunai(): Promise<(request: Request) => Promise<Respon
     }),
   };
   const playback = new PhonePlayback(container, { direct: true });
-  const answers = createPhoneAnswers({ library: new PhoneLibrary(container), playback });
+  const library = new PhoneLibrary(container);
+  const answers = createPhoneAnswers({ library, playback });
+
+  // The page is about to go: stop what plays, then write everything down.
+  scriptSide.close = () => {
+    playback.close();
+    settleAll();
+    void Promise.allSettled([tellWidget(library), written()]).then(() => ask({ closed: true }));
+  };
 
   return async (request) => {
     try {
@@ -57,7 +64,7 @@ export async function startKunai(): Promise<(request: Request) => Promise<Respon
       const body = await bodyOf(request);
       if (!body) return refuse("The page sent something Kunai could not read.", 400);
       const answer = await answers(request, body, PHONE, request.signal);
-      if (pathname === "/api/home" && answer.ok) void tellWidget(answer.clone());
+      if (pathname === "/api/home") void tellWidget(library);
       return answer;
     } catch (error) {
       if (request.signal.aborted) return refuse("Stopped.", 499);

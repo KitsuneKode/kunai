@@ -118,6 +118,7 @@
     "apps/iphone": {
       "name": "@kunai/iphone",
       "devDependencies": {
+        "@kunai/storage": "workspace:*",
         "@noble/ciphers": "2.5.0",
         "@noble/hashes": "2.5.1",
         "@types/bun": "catalog:",

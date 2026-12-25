@@ -257,7 +257,7 @@ async function keepUp({
   readonly start: number;
   readonly signal: AbortSignal;
 }): Promise<void> {
-  let from: number | null = start;
+  const next: { from: number | null } = { from: start };
   let place = start;
   // A jump outside what is ready starts the wrapping again at the new place.
   video.addEventListener(
@@ -265,17 +265,17 @@ async function keepUp({
     () => {
       const { currentTime } = video;
       const onItsWay = Math.abs(currentTime - place) < PIECE_SECONDS;
-      if (!onItsWay && shelf.readyAfter(currentTime) === 0) from = currentTime;
+      if (!onItsWay && shelf.readyAfter(currentTime) === 0) next.from = currentTime;
     },
     { signal },
   );
   while (!signal.aborted) {
-    if (from === null) {
+    if (next.from === null) {
       await Promise.race([happened(video, "seeking"), happened(signal, "abort")]);
       continue;
     }
-    place = from;
-    from = null;
+    place = next.from;
+    next.from = null;
     await shelf.clear();
     let adding = Promise.resolve();
     const finished = await wrap(
@@ -286,9 +286,9 @@ async function keepUp({
       },
       async () => {
         await adding;
-        while (!signal.aborted && from === null && shelf.readyAfter(video.currentTime) > AHEAD)
+        while (!signal.aborted && next.from === null && shelf.readyAfter(video.currentTime) > AHEAD)
           await Promise.race([happened(video, "timeupdate", "seeking"), happened(signal, "abort")]);
-        return !signal.aborted && from === null;
+        return !signal.aborted && next.from === null;
       },
     );
     await adding;

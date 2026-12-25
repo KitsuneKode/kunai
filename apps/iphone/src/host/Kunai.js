@@ -10,9 +10,23 @@ const HOME = "https://raw.githubusercontent.com/KitsuneKode/kunai/iphone-page/";
 const files = FileManager.local();
 const folder = files.joinPath(files.documentsDirectory(), "kunai");
 const at = (name) => files.joinPath(folder, name);
-const KEPT = ["settings.json", "library.sqlite", "cache.sqlite", "next.json"];
+const KEPT = new Set(["settings.json", "library.sqlite", "cache.sqlite", "next.json"]);
+
+/** The page answers at once. This is for one the phone has already thrown away. */
+const CLOSING_MS = 4_000;
 
 if (!files.fileExists(folder)) files.createDirectory(folder, true);
+
+/** Puts the new copy beside the old one first, so closing half-way never costs the history. */
+function keep(name, data) {
+  files.write(at(`${name}.new`), data);
+  files.move(at(`${name}.new`), at(name));
+}
+
+function kept(name) {
+  const place = [at(name), at(`${name}.new`)].find((path) => files.fileExists(path));
+  return place ? files.read(place) : null;
+}
 
 async function download(name) {
   const request = new Request(HOME + name);
@@ -46,8 +60,9 @@ function onPoster(text, strength) {
 
 /** What to go on with, for the Home Screen and the Lock Screen. A tap opens Kunai. */
 async function widget() {
-  const next = files.fileExists(at("next.json"))
-    ? JSON.parse(files.readString(at("next.json")))
+  const last = kept("next.json");
+  const next = last
+    ? JSON.parse(last.toRawString())
     : { title: "Kunai", detail: "Open it to find something to watch" };
   const card = new ListWidget();
   card.url = URLScheme.forRunningScript();
@@ -73,7 +88,7 @@ async function widget() {
 }
 
 const view = new WebView();
-let open = true;
+const page = { open: true, done: () => {} };
 
 const say = (code) => view.evaluateJavaScript(`${code}; 0`);
 const text = (value) => JSON.stringify(String(value ?? ""));
@@ -96,26 +111,27 @@ async function fetchFor(id, { url, method, headers, body, follow }) {
 }
 
 async function answer(question) {
-  const { id, fetch, read, write, data } = JSON.parse(question);
+  const { id, fetch, read, write, data, closed } = JSON.parse(question);
+  if (closed) return page.done();
   try {
     if (fetch) return await fetchFor(id, fetch);
     const name = read ?? write;
-    if (!KEPT.includes(name)) throw new Error("not one of Kunai's files");
+    if (!KEPT.has(name)) throw new Error("not one of Kunai's files");
     if (read) {
-      const found = files.fileExists(at(name)) ? files.read(at(name)).toBase64String() : null;
+      const found = kept(name);
       return await say(
-        `kunai.reply(${id}, ${found === null ? 404 : 200}, "${found ?? ""}", {}, "")`,
+        `kunai.reply(${id}, ${found ? 200 : 404}, "${found?.toBase64String() ?? ""}", {}, "")`,
       );
     }
-    files.write(at(name), Data.fromBase64String(data));
+    keep(name, Data.fromBase64String(data));
     await say(`kunai.reply(${id}, 200, "", {}, "")`);
   } catch (error) {
-    if (open) await say(`kunai.fail(${id}, ${text(error)})`).catch(() => {});
+    if (page.open) await say(`kunai.fail(${id}, ${text(error)})`).catch(() => {});
   }
 }
 
 async function listen() {
-  while (open) {
+  while (page.open) {
     const question = await view.evaluateJavaScript("kunai.next(completion)", true);
     if (question) void answer(question);
   }
@@ -124,10 +140,21 @@ async function listen() {
 async function run() {
   if (!files.fileExists(at("page.html"))) await update();
   await view.loadHTML(files.readString(at("page.html")), "https://kunai.invalid/");
-  const closed = view.present(true).then(() => {
-    open = false;
+  void listen();
+  await view.present(true);
+  // What was playing, and the place in it, still have to be written down.
+  const closed = new Promise((done) => {
+    page.done = done;
+    Timer.schedule(CLOSING_MS, false, done);
   });
-  await Promise.race([closed, listen()]);
+  await Promise.race([
+    closed,
+    say("kunai.close()").then(
+      () => closed,
+      () => {},
+    ),
+  ]);
+  page.open = false;
   // Ready for the next start, without making this one wait.
   await update().catch(() => {});
 }

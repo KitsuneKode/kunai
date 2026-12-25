@@ -9,6 +9,8 @@ type Row = Record<string, Value>;
 
 /** Long enough to put one film's burst of writes into a single save. */
 const SAVE_AFTER_MS = 1_500;
+/** Looked-up titles can be looked up again, and their file is far bigger. */
+const SAVE_CACHE_AFTER_MS = 15_000;
 
 let sqlite: SqlJsStatic | null = null;
 
@@ -103,6 +105,11 @@ function rowOf(statement: Statement): Row {
   return row;
 }
 
+const opened = new Set<Database>();
+export function settleAll(): void {
+  for (const database of opened) database.settle();
+}
+
 export class Database {
   engine: Engine;
   saves = 0;
@@ -111,6 +118,7 @@ export class Database {
   private readonly queries = new Map<string, Query>();
 
   constructor(readonly filename: string) {
+    opened.add(this);
     if (!sqlite) throw new Error("the database was opened before SQLite was ready");
     this.engine = new sqlite.Database(files.get(filename));
   }
@@ -180,7 +188,8 @@ export class Database {
   }
 
   changed(): void {
-    this.saving ??= setTimeout(() => this.save(), SAVE_AFTER_MS);
+    const wait = this.filename.includes("cache") ? SAVE_CACHE_AFTER_MS : SAVE_AFTER_MS;
+    this.saving ??= setTimeout(() => this.save(), wait);
   }
 
   /** Copies the database to the phone's own storage. */
@@ -194,7 +203,13 @@ export class Database {
     put(this.filename, bytes);
   }
 
+  /** Saves now what would be saved in a moment. */
+  settle(): void {
+    if (this.saving !== undefined) this.save();
+  }
+
   close(): void {
+    opened.delete(this);
     this.save();
     this.engine.close();
   }

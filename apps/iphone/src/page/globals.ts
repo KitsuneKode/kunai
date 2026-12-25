@@ -80,9 +80,3 @@ Object.assign(globalThis, {
   },
   fetch: fetchFromPage,
 });
-
-// The last report before the page closes goes the same way as every other one.
-navigator.sendBeacon = (address, body) => {
-  void fetchFromPage(address, { method: "POST", body: body ?? null });
-  return true;
-};

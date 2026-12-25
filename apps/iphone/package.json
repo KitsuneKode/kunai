@@ -5,12 +5,15 @@
   "type": "module",
   "scripts": {
     "page": "bun run scripts/build.ts",
+    "test": "bun run ../../scripts/run-package-tests.ts 20000 test",
+    "test:file": "bun test",
     "typecheck": "bun tsc --noEmit",
     "lint": "oxlint .",
     "fmt": "oxfmt --write .",
     "fmt:check": "oxfmt --check ."
   },
   "devDependencies": {
+    "@kunai/storage": "workspace:*",
     "@noble/ciphers": "2.5.0",
     "@noble/hashes": "2.5.1",
     "@types/bun": "catalog:",

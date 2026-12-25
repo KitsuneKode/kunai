@@ -1,4 +1,5 @@
 /** Bun's `path` for browsers has no Windows half. Nothing on a phone has a Windows path. */
+// oxlint-disable-next-line unicorn/prefer-node-protocol -- `node:path` leads back to this file
 import path from "path";
 
 export const {

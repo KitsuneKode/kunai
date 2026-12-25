@@ -47,6 +47,8 @@ async function ask(path, body, signal) {
       headers: body ? { "content-type": "application/json" } : {},
       body: body && JSON.stringify(body),
       signal: signal ?? null,
+      // Where you stopped still arrives when the page closes.
+      keepalive: path === "/api/progress",
     });
   } catch (error) {
     if (signal?.aborted) throw error;
@@ -398,7 +400,7 @@ const NEEDS_ANOTHER_BROWSER =
  * @param {number} [from]
  */
 async function start(key, ref, from) {
-  report("stopped");
+  void report("stopped");
   // Inside the tap: iPhones only let a video start later if it was touched now.
   video.load();
   now?.work.abort();
@@ -614,14 +616,14 @@ function broke() {
 function swap() {
   if (!now?.play) return;
   const at = video.currentTime;
-  report("stopped");
+  void report("stopped");
   video.pause();
   now.versions = 0;
   void find(at);
 }
 
 function close() {
-  report("stopped");
+  const told = report("stopped");
   app?.closed();
   now?.work.abort();
   now = null;
@@ -634,6 +636,7 @@ function close() {
   video.removeAttribute("src");
   video.replaceChildren();
   video.load();
+  return told;
 }
 
 /**
@@ -652,12 +655,7 @@ function report(state) {
     state,
     order: (reports += 1),
   };
-  if (state === "stopped") {
-    now.begun = false;
-    // Survives the page closing, which a normal request does not.
-    navigator.sendBeacon("/api/progress", JSON.stringify(body));
-    return undefined;
-  }
+  if (state === "stopped") now.begun = false;
   return ask("/api/progress", body).catch(() => ({ finished: false }));
 }
 
@@ -729,10 +727,10 @@ video.addEventListener("error", () => {
 
 for (const change of ["playing", "pause", "seeked"]) video.addEventListener(change, tellApp);
 
-addEventListener("pagehide", () => report("stopped"));
-addEventListener("popstate", () => {
-  const wasPlaying = !player.hidden;
-  if (wasPlaying) close();
+addEventListener("pagehide", () => void report("stopped"));
+addEventListener("popstate", async () => {
+  // The page behind the player shows your place, so it waits for it to be kept.
+  if (!player.hidden) await Promise.race([close(), new Promise((done) => setTimeout(done, 1_000))]);
   void show();
 });
 

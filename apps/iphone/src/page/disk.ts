@@ -36,3 +36,6 @@ export function put(path: string, bytes: Uint8Array<ArrayBuffer>): void {
   const write = () => ask({ write: name, data: toBase64(files.get(path) ?? bytes) });
   writing.set(name, before.then(write, write));
 }
+
+/** Done when everything handed over so far is on the phone. */
+export const written = () => Promise.all(writing.values());

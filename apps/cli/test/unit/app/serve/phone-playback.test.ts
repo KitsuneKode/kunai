@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 
-import { PhonePlayback, type PhoneContainer, type PhoneRequest } from "@/app/serve/phone-playback";
+import {
+  directAddress,
+  PhonePlayback,
+  type PhoneContainer,
+  type PhoneRequest,
+} from "@/app/serve/phone-playback";
 import type { StreamInfo, TitleInfo } from "@/domain/types";
 import { createStreamGateway } from "@/infra/player/stream-gateway";
 import { DEFAULT_CONFIG } from "@/services/persistence/ConfigStore";
@@ -340,4 +345,12 @@ describe("keeping the place", () => {
     const after = await phone.media(new Request(`http://phone${playing?.media}`));
     expect(after.status).toBe(404);
   });
+});
+
+test("the phone opens a stream itself only when the site asks for nothing a page cannot send", () => {
+  const url = "https://cdn.test/film.mp4";
+  expect(directAddress({ url, headers: { "User-Agent": "x" } })).toBe(url);
+  expect(directAddress({ url, headers: { Referer: "https://site.test/" } })).toBeUndefined();
+  expect(directAddress({ url, headers: { cookie: "a=1" } })).toBeUndefined();
+  expect(directAddress({ url: "http://cdn.test/film.mp4", headers: {} })).toBeUndefined();
 });

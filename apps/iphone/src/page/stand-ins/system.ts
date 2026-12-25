@@ -35,5 +35,7 @@ export {
   notHere as spawnSync,
   notHere as zstdDecompressSync,
 };
-export class Agent {}
+export class Agent {
+  readonly keepAlive = false;
+}
 export default { homedir, tmpdir, hostname };

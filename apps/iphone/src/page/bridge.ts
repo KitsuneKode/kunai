@@ -17,7 +17,8 @@ export type Question =
       };
     }
   | { readonly read: string }
-  | { readonly write: string; readonly data: string };
+  | { readonly write: string; readonly data: string }
+  | { readonly closed: true };
 
 export type Answer = {
   readonly status: number;
@@ -55,6 +56,8 @@ export function ask(question: Question): Promise<Answer> {
 
 /** What the script calls. Kept to plain text and numbers, which is all that crosses. */
 export const scriptSide = {
+  /** Set once there is something to finish. */
+  close(): void {},
   next(taker: (question: string) => void): void {
     take = taker;
     hand();
