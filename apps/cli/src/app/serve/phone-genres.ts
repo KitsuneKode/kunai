@@ -6,8 +6,8 @@ import type { PhoneLane } from "./phone-types";
 const FILMS_ONLY: ReadonlySet<string> = new Set(["horror", "thriller"]);
 
 /** What the page offers, by the names the catalogs know. */
-export const GENRES: Readonly<Record<PhoneLane, readonly string[]>> = {
-  screen: [
+const GENRES = {
+  screen: new Set([
     "action",
     "comedy",
     "drama",
@@ -20,8 +20,8 @@ export const GENRES: Readonly<Record<PhoneLane, readonly string[]>> = {
     "animation",
     "family",
     "documentary",
-  ],
-  anime: [
+  ]),
+  anime: new Set([
     "action",
     "adventure",
     "comedy",
@@ -32,11 +32,11 @@ export const GENRES: Readonly<Record<PhoneLane, readonly string[]>> = {
     "sports",
     "supernatural",
     "psychological",
-  ],
+  ]),
 };
 
 export function genreIntent(name: string, lane: PhoneLane): SearchIntent | null {
-  if (!GENRES[lane].includes(name)) return null;
+  if (!GENRES[lane].has(name)) return null;
   return {
     query: "",
     mode: lane === "anime" ? "anime" : "all",

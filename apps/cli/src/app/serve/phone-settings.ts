@@ -1,5 +1,5 @@
 import type { Container } from "@/container";
-import type { JsonObject } from "@kunai/types";
+import { isJsonString, type JsonObject } from "@kunai/types";
 
 import type { PhoneSettings } from "./phone-types";
 
@@ -23,7 +23,7 @@ export async function changeSettings(
   const raw = config.getRaw();
   const change: Parameters<Config["update"]>[0] = {};
   if (subtitles !== undefined) {
-    if (typeof subtitles !== "string" || !/^(?:none|[a-z]{2})$/.test(subtitles)) return null;
+    if (!isJsonString(subtitles) || !/^(?:none|[a-z]{2})$/.test(subtitles)) return null;
     change.movieLanguageProfile = { ...raw.movieLanguageProfile, subtitle: subtitles };
     change.seriesLanguageProfile = { ...raw.seriesLanguageProfile, subtitle: subtitles };
     change.animeLanguageProfile = { ...raw.animeLanguageProfile, subtitle: subtitles };
@@ -37,7 +37,7 @@ export async function changeSettings(
   }
   for (const [name, value] of Object.entries({ autoNext, skipIntro })) {
     if (value === undefined) continue;
-    if (typeof value !== "boolean") return null;
+    if (value !== true && value !== false) return null;
     Object.assign(change, { [name]: value });
   }
   await config.update(change);

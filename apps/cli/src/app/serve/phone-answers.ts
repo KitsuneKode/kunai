@@ -174,7 +174,7 @@ export function createPhoneAnswers(
     if (pathname === "/api/forget") shelf.forget(known);
     else {
       const { on } = body;
-      if (typeof on !== "boolean") return refuse(BAD_REQUEST, 400);
+      if (on !== true && on !== false) return refuse(BAD_REQUEST, 400);
       if (pathname === "/api/save") shelf.save(known, on);
       else {
         const ref = { season: whole(body.season, 0) ?? 1, episode: whole(body.episode, 0) ?? 1 };
