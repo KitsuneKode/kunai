@@ -10,6 +10,7 @@ import type { StreamInfo, TitleInfo } from "@/domain/types";
 import { createStreamGateway } from "@/infra/player/stream-gateway";
 import { DEFAULT_CONFIG } from "@/services/persistence/ConfigStore";
 import type { PlaybackResolveInput } from "@/services/playback/PlaybackResolveService";
+import type { Provider } from "@/services/providers/Provider";
 import { HistoryRepository, PlaybackEventRepository } from "@kunai/storage";
 
 import { createTempStoreRegistry } from "../../../helpers/temp-store";
@@ -54,7 +55,9 @@ function inChunks(chunks: readonly string[]): ReadableStream<Uint8Array> {
 
 /** Real gateway, history and rules; only the sources and the network are made up. */
 function harness(input: {
-  readonly streams: readonly StreamInfo[];
+  /** One with a `from` only comes from that source. */
+  readonly streams: readonly (StreamInfo & { readonly from?: string })[];
+  readonly sources?: readonly string[];
   /** `null` answers and then never sends a byte. */
   readonly files: Readonly<Record<string, string | readonly string[] | null>>;
   readonly wyzieApiKey?: string;
@@ -70,7 +73,11 @@ function harness(input: {
   const container: PhoneContainer = {
     historyRepository: history,
     playbackEventRepository: new PlaybackEventRepository(db),
-    providerRegistry: { getMetadata: () => undefined },
+    providerRegistry: {
+      getMetadata: () => undefined,
+      getCompatible: () =>
+        (input.sources ?? ["demo"]).map((id) => ({ metadata: { id } }) as Provider),
+    },
     diagnosticsService: { record: () => {} },
     config: {
       animeLanguageProfile: PROFILE,
@@ -90,8 +97,12 @@ function harness(input: {
         await input.beforeAnswer?.(request);
         const blocked = new Set(request.blockedStreamUrls);
         return {
-          stream: input.streams.find(({ url }) => !blocked.has(url)) ?? null,
-          providerId: "demo",
+          stream:
+            input.streams.find(
+              ({ url, from }) =>
+                !blocked.has(url) && (from === undefined || from === request.providerId),
+            ) ?? null,
+          providerId: request.providerId,
         };
       },
     },
@@ -179,6 +190,23 @@ describe("finding something a phone can play", () => {
     const first = await play();
     await play({ failed: first?.session });
     expect(fetched.map(({ url }) => url)).toEqual([B, C]);
+  });
+
+  test("after a failure the other sources come before the same one again", async () => {
+    const { play, asked } = harness({
+      sources: ["demo", "empty", "other"],
+      streams: [
+        { ...stream(A), from: "demo" },
+        { ...stream(B), from: "demo" },
+        { ...stream(C), from: "other" },
+      ],
+      files: { [A]: MP4, [B]: MP4, [C]: MP4 },
+    });
+    const first = await play();
+    const second = await play({ failed: first?.session });
+    const third = await play({ failed: second?.session });
+    expect(third?.source).toBe("demo");
+    expect(asked.map(({ providerId }) => providerId)).toEqual(["demo", "empty", "other", "demo"]);
   });
 
   test("a format named only in the second chunk is still recognised", async () => {
