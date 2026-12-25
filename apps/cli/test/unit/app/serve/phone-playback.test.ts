@@ -50,8 +50,10 @@ function inChunks(chunks: readonly string[]): ReadableStream<Uint8Array> {
 /** Real gateway, history and rules; only the sources and the network are made up. */
 function harness(input: {
   readonly streams: readonly StreamInfo[];
-  readonly files: Readonly<Record<string, string | readonly string[]>>;
+  /** `null` answers and then never sends a byte. */
+  readonly files: Readonly<Record<string, string | readonly string[] | null>>;
   readonly wyzieApiKey?: string;
+  readonly openingLimitMs?: number;
   /** Runs before a source answers, to hold it back. */
   readonly beforeAnswer?: (request: PlaybackResolveInput) => Promise<void>;
 }) {
@@ -96,12 +98,14 @@ function harness(input: {
         fetchImpl: async (url, init) => {
           fetched.push({ url, referer: new Headers(init.headers).get("referer") });
           const file = input.files[url];
+          if (file === null) return new Response(new ReadableStream());
           return file === undefined
             ? new Response("gone", { status: 404 })
             : new Response(inChunks(typeof file === "string" ? [file] : file));
         },
       }),
     onSaved: (titleId) => saved.push(titleId),
+    openingLimitMs: input.openingLimitMs,
     searchSubtitles: async () => ({
       list: [{ url: "https://subs.example/en.srt", language: "en" }],
       selected: "https://subs.example/en.srt",
@@ -144,6 +148,17 @@ describe("finding something a phone can play", () => {
     // The source sees its own headers, and the phone never sees the source.
     expect(fetched.at(-1)).toEqual({ url: B, referer: "https://source.example/" });
     expect(playing?.media).toMatch(/^\/g\/[0-9a-f]{32}\/media$/);
+  });
+
+  test("a source that answers and then goes silent is passed over", async () => {
+    const silent = "https://cdn.example/silent";
+    const film = "https://cdn.example/film";
+    const { play } = harness({
+      streams: [stream(silent), stream(film)],
+      files: { [silent]: null, [film]: MP4 },
+      openingLimitMs: 250,
+    });
+    expect((await play())?.kind).toBe("file");
   });
 
   test("nothing playable is null, not a guess", async () => {

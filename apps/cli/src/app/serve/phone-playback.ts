@@ -44,6 +44,8 @@ import type { PhonePlay, PhoneProgress, PhoneSubtitle } from "./phone-types";
 const MAX_STREAMS = 5;
 /** Enough to tell a playlist, an MP4 and a Matroska file apart. */
 const PROBE_BYTES = 1_024;
+/** A source that answers and then sends nothing is given up after this, for the next one. */
+const OPENING_LIMIT_MS = 10_000;
 const MAX_SUBTITLES = 12;
 /** How long a film may wait for subtitles its source did not send. */
 const SUBTITLE_SEARCH_MS = 5_000;
@@ -111,6 +113,7 @@ export type PhoneContainer = Pick<Container, "historyRepository" | "playbackEven
 export type PhonePlaybackOptions = {
   readonly openGateway?: () => StreamGateway;
   readonly searchSubtitles?: typeof resolveSubtitlesByTmdbId;
+  readonly openingLimitMs?: number;
   /** Told after the history has it, so a watch on the phone reaches AniList and Trakt too. */
   readonly onSaved?: (titleId: string, saved: HistoryProgress) => void;
 };
@@ -406,7 +409,16 @@ export class PhonePlayback {
       headers: stream.headers,
       subtitles: phoneSubtitles(stream).map(({ url }) => url),
     });
-    const kind = await this.kindOf(gateway, mediaUrl, signal).catch(() => null);
+    const limit = AbortSignal.any([
+      signal,
+      AbortSignal.timeout(this.options.openingLimitMs ?? OPENING_LIMIT_MS),
+    ]);
+    const over = new Promise<never>((_, reject) => {
+      limit.addEventListener("abort", () => reject(limit.reason), { once: true });
+    });
+    const kind = await Promise.race([this.kindOf(gateway, mediaUrl, limit), over]).catch(
+      () => null,
+    );
     const token = mediaUrl.split("/")[2];
     if (kind && token) return { gateway, mediaUrl, subtitleUrls, kind, token };
     gateway.stop();
