@@ -104,6 +104,13 @@ export default function PhonePage() {
       <section className="band" aria-label="Install">
         <div className="band__in setup">
           <div className="setup__steps">
+            <p className="scan">
+              <img src="/phone-qr.svg" alt="" width="104" height="104" />
+              <span>
+                Reading this on a computer? Point the phone&apos;s camera at the code to open this
+                page there.
+              </span>
+            </p>
             <div>
               <h2 id="iphone" className="big big--2 sub">
                 On an iPhone
@@ -141,10 +148,23 @@ export default function PhonePage() {
               <p>Add a Scriptable widget, hold it, tap Edit Widget and choose Kunai.</p>
             </li>
             <li>
+              <h3>Is it safe?</h3>
+              <p>
+                Apple reviews Scriptable, but neither Apple nor Google has reviewed Kunai. On an
+                iPhone, it never asks for your photos, contacts or location. The Android app can use
+                the internet and keep a video playing, nothing more. Your history is kept on the
+                phone.
+              </p>
+              <a href="https://github.com/KitsuneKode/kunai" className="link">
+                Read the code
+              </a>
+            </li>
+            <li>
               <h3>Updates</h3>
               <p>
                 On an iPhone, Kunai fetches a newer version when you close it. On Android, download
-                it here again. What you watched stays.
+                it here again. What you watched stays. Each update is signed, and the phone refuses
+                one that was changed on the way.
               </p>
             </li>
             <li>

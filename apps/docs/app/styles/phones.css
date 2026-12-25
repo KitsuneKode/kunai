@@ -95,6 +95,20 @@
   display: grid;
   gap: clamp(3rem, 6vw, 5rem);
 }
+.scan {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+}
+.scan img {
+  flex: none;
+}
+/* Nobody can point a phone at its own screen. */
+@media (max-width: 860px), (hover: none) {
+  .scan {
+    display: none;
+  }
+}
 .setup__steps h2 + p {
   margin-block: 1rem 1.5rem;
 }

@@ -24,7 +24,7 @@ It needs iOS 17.1 or newer. Older versions give a page no way to play video in p
 ## Install
 
 [kunai.kitsunekode.in/phone](https://kunai.kitsunekode.in/phone) has a button for each
-step. It serves `src/host/Kunai.js` as a `.scriptable` file, which Scriptable adds.
+step. It serves the script as a `.scriptable` file, which Scriptable adds.
 
 Without the site: in Scriptable, tap `+`, paste this and tap the play button. It adds a script called
 Kunai and opens it.
@@ -53,9 +53,13 @@ bun run --cwd apps/iphone page   # dist/page.html, Kunai.js, version.txt
 bun run --cwd apps/iphone test
 ```
 
-Phones take those three files from the `iphone-page` branch. A phone that finds
-another `version.txt` there fetches the rest when Kunai closes and uses it from the
-next start.
+Phones take their files from the `iphone-page` branch. When Kunai closes, the script reads
+`kunai.signed` there. If its number is higher than the one the phone has, it fetches
+`page.html` and `Kunai.js`, and uses them from the next start only when the release key signed
+them. `version.txt` is for scripts from before that check.
+
+The check is `src/host/signature.ts`. After a change to it, run `bun run signature`, which
+packs it into `signature.min.js`. It stands after the script in every copy.
 
 ## Publish
 
