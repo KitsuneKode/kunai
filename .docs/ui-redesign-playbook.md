@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-24T07:29:23Z"
+lastReviewed: "2026-12-25T15:20:00Z"
 ---
 
 # Kunai — UI Redesign Playbook
@@ -13,7 +13,7 @@ The product direction is already set by:
 
 - [.docs/design-system.md](./design-system.md)
 - [.docs/ux-architecture.md](./ux-architecture.md)
-- [.plans/persistent-shell-implementation.md](../.plans/persistent-shell-implementation.md)
+- [.archive/plans/persistent-shell-implementation.md](../.archive/plans/persistent-shell-implementation.md)
 
 This file turns those decisions into implementation guidance for real UI passes.
 

@@ -10,9 +10,9 @@ Use this file for the engineering sequence that turns the agreed product directi
 
 This plan is intentionally implementation-oriented. Product intent lives in:
 
-- [.archive/docs/product-prd.md](../.archive/docs/product-prd.md)
-- [.docs/ux-architecture.md](../.docs/ux-architecture.md)
-- [.docs/architecture-v2.md](../.docs/architecture-v2.md)
+- [.archive/docs/product-prd.md](../docs/product-prd.md)
+- [.docs/ux-architecture.md](../../.docs/ux-architecture.md)
+- [.docs/architecture-v2.md](../../.docs/architecture-v2.md)
 
 ## Objective
 
@@ -45,8 +45,8 @@ Goal:
 
 Tasks:
 
-- keep [.docs/architecture.md](../.docs/architecture.md) as canonical current-runtime entry doc
-- keep [.docs/architecture-v2.md](../.docs/architecture-v2.md) as target-runtime doc
+- keep [.docs/architecture.md](../../.docs/architecture.md) as canonical current-runtime entry doc
+- keep [.docs/architecture-v2.md](../../.docs/architecture-v2.md) as target-runtime doc
 - route `AGENTS.md` to the right doc set
 - document `index.ts` as legacy runtime path and `src/main.ts` as target path
 
