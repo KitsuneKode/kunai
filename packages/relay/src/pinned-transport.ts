@@ -5,7 +5,7 @@ import {
   type IncomingMessage,
   type RequestOptions,
 } from "node:http";
-import { request as httpsRequest } from "node:https";
+import { type Agent, request as httpsRequest } from "node:https";
 import { isIP } from "node:net";
 
 import { RelayValidationError } from "./forward-headers";
@@ -46,6 +46,12 @@ export interface PinnedRelayTransportOptions {
    * they are being set up; the next one usually works. Defaults to one per address.
    */
   readonly connectAttempts?: number;
+  /**
+   * Keeps HTTPS connections open between reads. It pools by address and site
+   * name, so a kept connection was checked like a new one. Defaults to a new
+   * connection each time.
+   */
+  readonly agent?: Agent;
 }
 
 interface DiagnosticProviderContext {
@@ -142,7 +148,9 @@ export function createPinnedRelayTransport(options: PinnedRelayTransportOptions)
         path: `${url.pathname}${url.search}`,
         method,
         headers,
-        agent: false,
+        // Only for reads: a kept connection can close as it is used, and only a
+        // read can be sent again without risk.
+        agent: options.agent && url.protocol === "https:" && isRead(method) ? options.agent : false,
         signal: init.signal ?? undefined,
       };
       if (url.protocol === "https:" && literalFamily === 0) {
@@ -301,7 +309,9 @@ function sendBoundedRequest(
 
     outbound.on("error", settleReject);
     outbound.once("socket", (socket) => {
+      // A failure here still means "try again": the server had closed it.
       connecting = true;
+      if (outbound.reusedSocket) return;
       if (connectTimeoutMs !== undefined) {
         connectTimer = setTimeout(() => {
           settleReject(
@@ -348,9 +358,12 @@ function shouldRetryAddress(
     return index + 1 < limits.attempts && isRetryableConnectionError(cause.attemptCause);
   }
   if (index + 1 >= limits.answers) return false;
-  const normalizedMethod = method.toUpperCase();
-  if (normalizedMethod !== "GET" && normalizedMethod !== "HEAD") return false;
+  if (!isRead(method)) return false;
   return isRetryableConnectionError(cause.attemptCause);
+}
+
+function isRead(method: string): boolean {
+  return ["GET", "HEAD"].includes(method.toUpperCase());
 }
 
 function isRetryableConnectionError(cause: Error): boolean {

@@ -1,4 +1,5 @@
 import { isYoutubeWatchUrl } from "../youtube/ids";
+import type { ReadPlaylist } from "./playlists-just-read";
 import {
   isHlsManifestUrl,
   isStreamReachableForPlaybackPreflight,
@@ -70,6 +71,8 @@ export type StreamHealthCheckInput = {
   readonly requiresYtdl?: boolean;
   /** Strict addon media proof: no playlists, no redirects, verified prefix only. */
   readonly requireDirectMedia?: boolean;
+  /** This address's playlist, when it was read a moment ago. */
+  readonly playlist?: ReadPlaylist;
 };
 
 export type StreamHealthResult = {
@@ -147,6 +150,7 @@ export async function runStreamHealthCheck(
     fetchImpl: input.fetchImpl,
     resolvesLocally: input.resolvesLocally,
     requireDirectMedia: input.requireDirectMedia,
+    playlist: input.playlist,
     timeoutMs: plan.timeoutMs,
     signal: input.signal,
   });

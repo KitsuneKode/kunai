@@ -1,5 +1,6 @@
 import type { ProviderRuntimeContext, StreamCandidate } from "@kunai/types";
 
+import { takePlaylist } from "./playlists-just-read";
 import { runStreamHealthCheck, STREAM_HEALTH_DEFAULTS } from "./stream-health";
 import {
   isStreamReachableForResolve,
@@ -92,6 +93,7 @@ export async function verifyCandidateStream({
     fetchImpl: (context.fetch?.probeFetch ?? context.fetch?.fetch)?.bind(context.fetch),
     resolvesLocally: context.fetch?.resolvesLocally,
     requireDirectMedia,
+    playlist: takePlaylist(context, url, stream.headers),
     timeoutMs,
     signal: signal ?? context.signal,
   });

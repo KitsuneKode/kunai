@@ -14,6 +14,7 @@ import {
   type DirectStreamPayload,
   type DirectSubtitleInput,
 } from "../shared/direct-stream-source";
+import { firstThenSoon } from "../shared/first-then-soon";
 import { expandHlsMasterInventory, isHlsDeadHostStatus } from "../shared/hls-ladder";
 import { requireEffectiveProviderHost, getProviderCryptoOverride } from "../shared/hotfix-runtime";
 import { readJsonObjectBody } from "../shared/json-body";
@@ -110,6 +111,15 @@ export function resolveVidrockDirect(
       const apiBase = effectiveVidrockApiBase();
       const origin = effectiveVidrockOrigin();
       const referer = effectiveVidrockReferer();
+      // Needs only the title, so it runs beside the lookup, not after it.
+      const sidecar = fetchVdrkSubtitles({
+        mediaKind: resolveInput.mediaKind === "series" ? "series" : "movie",
+        tmdbId,
+        season,
+        episode,
+        context: ctx,
+        headers: { "user-agent": STREAM_USER_AGENT, referer, origin },
+      });
       const response = await providerFetch(ctx, `${apiBase}/${path}`, {
         headers: { Origin: origin, Referer: referer, "User-Agent": USER_AGENT },
         signal: directStreamFetchSignal(ctx.signal, VIDROCK_FETCH_TIMEOUT_MS),
@@ -172,7 +182,7 @@ export function resolveVidrockDirect(
       }
 
       const [laneResults, sidecarSubtitles] = await Promise.all([
-        Promise.all(
+        firstThenSoon(
           decryptedLanes.map(async ({ name, url, audioLanguages }) => {
             const laneStreams: DirectStreamInput[] = [];
             const laneSubtitles: DirectSubtitleInput[] = [];
@@ -237,23 +247,13 @@ export function resolveVidrockDirect(
             }
             return { laneStreams, laneSubtitles };
           }),
+          ({ laneStreams }) => laneStreams.length > 0,
         ),
-        fetchVdrkSubtitles({
-          mediaKind: resolveInput.mediaKind === "series" ? "series" : "movie",
-          tmdbId,
-          season,
-          episode,
-          context: ctx,
-          headers: {
-            "user-agent": STREAM_USER_AGENT,
-            referer: effectiveVidrockReferer(),
-            origin: effectiveVidrockOrigin(),
-          },
-        }),
+        sidecar,
       ]);
-      for (const { laneStreams, laneSubtitles } of laneResults) {
-        streams.push(...laneStreams);
-        subtitles.push(...laneSubtitles);
+      for (const lane of laneResults) {
+        streams.push(...(lane?.laneStreams ?? []));
+        subtitles.push(...(lane?.laneSubtitles ?? []));
       }
       if (subtitles.length === 0 && sidecarSubtitles.length > 0) {
         for (const track of sidecarSubtitles) {

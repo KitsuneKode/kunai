@@ -16,6 +16,7 @@ import {
   resolveHlsPlaylistUrl,
   resolveHlsSegmentUrl,
 } from "./hls-manifest";
+import type { ReadPlaylist } from "./playlists-just-read";
 import { isDefinitiveHttpStatus, isDefinitiveNetworkError } from "./refusal-classification";
 import {
   hasFragmentedMp4Prefix,
@@ -71,6 +72,8 @@ export type ProbeStreamReachabilityInput = {
    * a `reachable` verdict then means one self-contained file was confirmed.
    */
   readonly requireDirectMedia?: boolean;
+  /** This address's playlist, when it was read a moment ago. The video is still fetched. */
+  readonly playlist?: ReadPlaylist;
   readonly timeoutMs?: number;
   readonly signal?: AbortSignal;
 };
@@ -138,7 +141,7 @@ export async function probeStreamReachability(
     return probeDirectMedia(input, fetchImpl, resolveNamesFor);
   }
 
-  if (isHlsPlaylistUrl(input.url)) {
+  if (input.playlist || isHlsPlaylistUrl(input.url)) {
     return probeHlsManifest(
       fetchImpl,
       input.url,
@@ -146,6 +149,7 @@ export async function probeStreamReachability(
       remaining,
       input.signal,
       resolveNamesFor,
+      input.playlist,
     );
   }
 
@@ -234,19 +238,15 @@ async function probeHlsManifest(
   remaining: () => number,
   parentSignal: AbortSignal | undefined,
   resolveNamesFor: (url: string) => boolean,
+  playlist?: ReadPlaylist,
 ): Promise<StreamReachabilityProbeResult> {
   if (parentSignal?.aborted || remaining() <= 0) {
     return { status: "timeout" };
   }
 
-  const master = await fetchPlaylistText(
-    fetchImpl,
-    url,
-    headers,
-    remaining,
-    parentSignal,
-    resolveNamesFor,
-  );
+  const master = playlist
+    ? { status: "ok" as const, ...playlist }
+    : await fetchPlaylistText(fetchImpl, url, headers, remaining, parentSignal, resolveNamesFor);
   if (master.status !== "ok") {
     return master.result;
   }
