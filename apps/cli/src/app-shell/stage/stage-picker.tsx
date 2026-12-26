@@ -59,6 +59,7 @@ export type StagePickerKind = keyof typeof NOUNS;
 function PickerLine({
   row,
   badge,
+  mark: word,
   tone,
   selected,
   numberWidth,
@@ -67,6 +68,7 @@ function PickerLine({
 }: {
   readonly row: PickerRow;
   readonly badge?: string;
+  readonly mark?: string;
   readonly tone: ShellPickerOption<string>["tone"];
   readonly selected: boolean;
   readonly numberWidth: number;
@@ -76,7 +78,8 @@ function PickerLine({
   const plain = plainModeEnabled();
   const mark = selected ? (plain ? "> " : "▌ ") : "  ";
   const lead = row.number ? `${row.number.padStart(numberWidth)}  ` : "";
-  const end = [showFacts ? row.facts : "", badge ?? ""].filter(Boolean).join("  ");
+  const facts = [word, showFacts ? row.facts : ""].filter(Boolean).join(", ");
+  const end = [facts, badge ?? ""].filter(Boolean).join("  ");
   const endWidth = end ? measureColumns(end) + 2 : 0;
   const nameWidth = Math.max(8, width - 2 - lead.length - endWidth);
   const name = truncateLine(row.name, nameWidth);
@@ -90,11 +93,9 @@ function PickerLine({
           {name}
         </Text>
         {end ? " ".repeat(pad + 2) : ""}
-        {showFacts ? row.facts : ""}
+        {facts}
         {badge ? (
-          <Text
-            color={semanticToneColor(tone)}
-          >{`${showFacts && row.facts ? "  " : ""}${badge}`}</Text>
+          <Text color={semanticToneColor(tone)}>{`${facts ? "  " : ""}${badge}`}</Text>
         ) : null}
       </Text>
     </Box>
@@ -228,6 +229,7 @@ export function StagePicker({
                   <PickerLine
                     row={current}
                     badge={option.badge}
+                    mark={option.mark}
                     tone={option.tone}
                     selected={selected}
                     numberWidth={numberWidth}
@@ -250,8 +252,10 @@ export function StagePicker({
               <Text bold color={palette.text}>
                 {truncateLine(row.name, sideWidth)}
               </Text>
-              {row.facts ? (
-                <Text color={palette.textDim}>{truncateLine(row.facts, sideWidth)}</Text>
+              {picked.mark || row.facts ? (
+                <Text color={palette.textDim}>
+                  {truncateLine([picked.mark, row.facts].filter(Boolean).join(", "), sideWidth)}
+                </Text>
               ) : null}
               {picked.previewBody
                 ? wrapText(sanitizeTerminalText(picked.previewBody), sideWidth, 5).map((text) => (

@@ -20,6 +20,9 @@ import type { MouseEvent } from "../mouse/terminal-mouse";
 import { contentTintColor, onAccent, palette, strengthColor } from "../shell-theme";
 import type { EpisodeMap } from "./use-episode-map";
 
+/** Behind the number of an episode that is filler or a recap. */
+export const FILLER_DOT = "·";
+
 /** Room for "S12↑ " before the first episode, or for the arrow alone. */
 export const labelColumns = (manySeasons: boolean) => (manySeasons ? 5 : 2);
 
@@ -94,9 +97,9 @@ export function StageEpisodeMap({
           {row.episodes.map((episode) => (
             <Cell
               key={episode}
-              text={String(episode)
-                .padStart(cell - 1)
-                .padEnd(cell)}
+              text={`${String(episode).padStart(cell - 1)}${
+                map.mark({ season: row.season, episode }) ? FILLER_DOT : " "
+              }`}
               heat={strengthColor(
                 ratingHeat(map.about({ season: row.season, episode })?.rating),
                 color,

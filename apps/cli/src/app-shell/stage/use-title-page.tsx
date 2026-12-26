@@ -4,6 +4,7 @@
 // happens on the page itself, keys included, is here.
 
 import type { EpisodeAt } from "@/domain/media/episode-map";
+import { describeFillerCount } from "@/domain/media/episode-marks";
 import { seasonEpisodeCode } from "@/domain/media/spoken-episode";
 import type { SearchResult, ShellMode } from "@/domain/types";
 import { peekTitleDetail } from "@/services/catalog/title-page";
@@ -15,6 +16,7 @@ import { isTypedCharacter } from "../browse-focus-zone";
 import type { BrowseShellProps, DetailsSheetLocalContext } from "../browse-shell-props";
 import { buildBrowseDetailsSheetSeed } from "../browse-shell-view";
 import { buildDetailsSheet, type DetailsSheetModel } from "../details-sheet.model";
+import { useEpisodeMarks } from "../hooks/use-episode-marks";
 import { loadDetailsSheet } from "../load-details-sheet";
 import { clearRootContentTransitionFrame } from "../shell-screen-clear";
 import type { BrowseShellOption } from "../types";
@@ -54,6 +56,7 @@ function episodesOf(
     tmdbId: value.externalIds?.tmdbId ?? own,
     oneRun: value.resolvedLane ? value.resolvedLane === "anime" : isAnime,
     seen: local.seen,
+    marksFor: local.marksFor,
   };
 }
 
@@ -177,8 +180,11 @@ export function useTitlePageView<T>(
     () => (target?.episodes ? { ...target.episodes, sheet: target.sheet } : null),
     [target],
   );
+  const marks = useEpisodeMarks(
+    episodePage?.marksFor?.({ ...episodePage, aired: episodePage.sheet.seasons.aired }) ?? null,
+  );
   const map = useEpisodeMap(
-    episodePage,
+    episodePage && { ...episodePage, marks },
     { width: layout.textWidth, rows: layout.mapRows },
     loadSeason,
   );
@@ -210,6 +216,7 @@ export function useTitlePageView<T>(
         selected={selected ? null : target.action}
         layout={layout}
         episodes={episodes}
+        fillerCount={describeFillerCount(marks)}
         trailer={trailer.view}
         active={active}
         onRun={(index) => {

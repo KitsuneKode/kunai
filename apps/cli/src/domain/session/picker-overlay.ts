@@ -1,5 +1,7 @@
 // What a picker overlay carries: its rows, and where the reader is in them
 
+import type { EpisodePickerOption } from "@/domain/types";
+
 export interface OverlayPickerOption {
   readonly value: string;
   readonly label: string;
@@ -19,4 +21,6 @@ export type PickerOverlayState = {
   readonly emptyMessage?: string;
   /** Episodes only: the opener answers the switch-season value with the seasons. */
   readonly canSwitchSeason?: boolean;
+  /** Episodes only: the source's own list, when it is not the one that is playing. */
+  readonly sourceEpisodes?: readonly EpisodePickerOption[];
 };

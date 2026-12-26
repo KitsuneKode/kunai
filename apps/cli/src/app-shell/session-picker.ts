@@ -1,5 +1,6 @@
 import type { OverlayPickerOption, PickerModalOverlayState } from "@/domain/session/SessionState";
 import type { SessionStateManager } from "@/domain/session/SessionStateManager";
+import type { EpisodePickerOption } from "@/domain/types";
 
 type PickerOverlayInputBase = {
   readonly options: readonly OverlayPickerOption[];
@@ -20,6 +21,7 @@ type PickerOverlayInput =
       readonly season: number;
       readonly initialIndex?: number;
       readonly canSwitchSeason?: boolean;
+      readonly sourceEpisodes?: readonly EpisodePickerOption[];
     } & PickerOverlayInputBase)
   | ({ readonly type: "recommendation_picker" } & PickerOverlayInputBase);
 

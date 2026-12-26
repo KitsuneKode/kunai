@@ -3,6 +3,7 @@ import type {
   DetailsSheetAvailability,
   DetailsSheetHistory,
 } from "@/app-shell/details-sheet.model";
+import type { EpisodeMarksSource, TitlePageEpisodes } from "@/app-shell/episode-marks-source";
 import type { OpenInlineTrailer } from "@/app-shell/stage/stage-trailer";
 import type {
   BrowseIdleContextLoader,
@@ -26,6 +27,8 @@ export type DetailsSheetLocalContext = {
   readonly availability: DetailsSheetAvailability | null;
   /** Every episode you started, oldest first. */
   readonly seen?: readonly SeenEpisode[];
+  /** The filler and recap marks for the episodes the page shows. */
+  readonly marksFor?: (shown: TitlePageEpisodes) => EpisodeMarksSource | null;
 };
 
 export type BrowseShellProps<T> = {
