@@ -889,7 +889,7 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
     { effectivePlayerChoice },
     { resolveMachinePlayerMode },
     { checkDeps },
-    { createContainer, disposeContainer },
+    { createShellContainer, disposeContainer },
     { resolveSessionConfigOverrides },
     {
       formatBootstrapWarning,
@@ -904,7 +904,7 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
     import("@/domain/playback/player-choice"),
     import("@/infra/player/installed-players"),
     import("@/ui"),
-    import("@/container"),
+    import("@/app-shell/shell-container"),
     import("@/app/session/session-overrides"),
     import("@/app/bootstrap/bootstrap-intent"),
     import("@/app/bootstrap/startup-config-peek"),
@@ -934,7 +934,7 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
   ]);
 
   // Bootstrap the DI container
-  const container = await createContainer({
+  const container = await createShellContainer({
     debug: args.debug,
     debugJson: args.debugJson,
     debugSession: args.debugSession,
