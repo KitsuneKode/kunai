@@ -80,7 +80,13 @@ export function createRoomSync() {
       at: now,
     };
   };
-  const go = (to: number, paused: boolean, now: number): SyncMove => {
+  /** Inside this copy: a jump past its end would finish it, and mark it watched. */
+  const inside = (position: number) => {
+    const end = player && player.duration > 0 ? player.duration - 1 : Infinity;
+    return Math.max(0, Math.min(position, end));
+  };
+  const go = (target: number, paused: boolean, now: number): SyncMove => {
+    const to = inside(target);
     going = { position: to, paused, at: now };
     behindSince = null;
     return { kind: "go", to };
