@@ -161,7 +161,7 @@ export function episodeList({ key, seasons, at, playing = false, choose, signal 
           h(
             "button",
             { type: "button", click: () => draw(part) },
-            `${first?.episode} to ${(last ?? episodes.at(-1))?.episode}`,
+            `${first?.episode} to ${(last ?? episodes[episodes.length - 1])?.episode}`,
           ),
         );
       }

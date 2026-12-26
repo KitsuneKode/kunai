@@ -190,15 +190,17 @@ function draw(view, key, title, top, signal) {
   const primary = view.querySelector(".title .go");
   if (primary instanceof HTMLButtonElement)
     primary.addEventListener("click", () => void start(key, series ? next : undefined));
+  let refresh = 0;
   addEventListener(
     "librarychange",
     async (event) => {
       if (!(event instanceof CustomEvent) || event.detail !== key) return;
+      const request = ++refresh;
       /** @type {PhoneTitle|null} */
       const latest = await askKnown("/api/title?" + new URLSearchParams({ key }), signal).catch(
         () => null,
       );
-      if (!latest || signal.aborted) return;
+      if (!latest || signal.aborted || request !== refresh) return;
       const action = view.querySelector(".title .go");
       if (action instanceof HTMLButtonElement) {
         next = latest.next;

@@ -678,8 +678,7 @@ body::before {
     --player-bottom: env(safe-area-inset-bottom);
   }
 }
-:fullscreen #screen,
-#screen:fullscreen {
+:root:fullscreen #screen {
   --player-bottom: env(safe-area-inset-bottom);
 }
 /* The film stays in view above the episodes. Held sideways, it is the whole screen. */
@@ -702,13 +701,15 @@ body::before {
   max-height: min(100dvh, 42rem);
   border: 0;
 }
-#screen:has(iframe) :is(video, #cover, #skip) {
+#screen.external video,
+#screen.external #cover,
+#screen.external #skip {
   display: none;
 }
 #skip {
   position: absolute;
   right: max(1rem, env(safe-area-inset-right));
-  bottom: calc(var(--s3) + var(--player-bottom));
+  bottom: calc(var(--target) + var(--s1) + var(--player-bottom));
   z-index: 3;
 }
 #skip .quiet {
@@ -940,6 +941,7 @@ body::before {
 }
 @media (orientation: landscape) and (max-height: 30rem) {
   #screen video {
+    height: 100vh;
     height: 100dvh;
     aspect-ratio: auto;
   }
@@ -1087,6 +1089,7 @@ input[type="url"] {
   background: var(--surface);
   border-radius: var(--sheet) var(--sheet) 0 0;
   width: min(100%, 42rem);
+  max-height: 95vh;
   max-height: calc(var(--available, 100dvh) - env(safe-area-inset-top) - 0.75rem);
   overflow: auto;
   overscroll-behavior: contain;
@@ -1245,14 +1248,6 @@ input[type="url"] {
   touch-action: manipulation;
   transition: opacity var(--quick);
 }
-.transport.asleep:not(:focus-within) {
-  opacity: 0;
-  pointer-events: none;
-}
-.transport.asleep:not(:has(:focus-visible)) {
-  opacity: 0;
-  pointer-events: none;
-}
 .transport .step {
   color: white;
   background: #0009;
@@ -1319,11 +1314,16 @@ input[type="url"] {
   left: 50%;
   z-index: 5;
 }
-#screen:has(#cover:not(:empty), iframe) .transport,
+#screen.covered-video .transport,
+#screen.external .transport,
 .small-window .transport,
 .small-window .hint,
-.locked
-  :is(.tools button:not(:nth-child(2)), .timeline, .transport-center, #skip, #playing, #episodes) {
+.locked .tools button:not(:nth-child(2)),
+.locked .timeline,
+.locked .transport-center,
+.locked #skip,
+.locked #playing,
+.locked #episodes {
   display: none;
 }
 .locked .tools {
@@ -1333,33 +1333,23 @@ input[type="url"] {
   background: var(--sakura);
   color: black;
 }
-#screen:fullscreen video {
-  height: 100%;
-  max-height: none;
-}
-#screen:fullscreen .sheet {
-  display: none;
-}
-#screen:has(.transport:not(.asleep), .transport:focus-within) #skip {
-  bottom: calc(var(--target) + var(--s1) + var(--player-bottom));
-}
 #skip .quiet {
   min-height: var(--target);
   padding: 0 var(--s3);
   font-size: var(--fact);
 }
-#screen:has(#cover:not(:empty)) #skip {
+#screen.covered-video #skip {
   display: none;
 }
 @media (orientation: landscape) and (max-height: 30rem) {
   #screen video {
     max-height: 100dvh;
   }
-  #screen:has(#cover:not(:empty)) {
+  #screen.covered-video {
     max-height: 45dvh;
     overflow: hidden;
   }
-  #screen:has(#cover:not(:empty)) video {
+  #screen.covered-video video {
     height: 45dvh;
   }
 }
@@ -1398,11 +1388,8 @@ input[type="url"] {
   background: black;
 }
 .transport.asleep {
+  opacity: 0;
   pointer-events: none;
-}
-.transport.asleep:has(:focus-visible) {
-  pointer-events: auto;
-  opacity: 1;
 }
 .bubble {
   left: clamp(2rem, var(--position), 100% - 2rem);
@@ -1420,9 +1407,16 @@ input[type="url"] {
 #player {
   translate: 0 var(--pull, 0);
 }
-:root:fullscreen #screen video {
-  max-height: 100dvh;
-  height: 100dvh;
+/* The fullscreen target is the document so playback options remain available.
+   Loading and failure states still need their Cancel or Retry actions. */
+:root:fullscreen #screen:not(.covered-video):not(.external) video {
+  max-height: none;
+  height: calc(100vh - env(safe-area-inset-top));
+  height: calc(100dvh - env(safe-area-inset-top));
+}
+:root:fullscreen #screen:not(.covered-video):not(.external) ~ #playing,
+:root:fullscreen #screen:not(.covered-video):not(.external) ~ #episodes {
+  display: none;
 }
 :root:fullscreen #player {
   padding: 0;
@@ -1449,28 +1443,31 @@ input[type="url"] {
 #playing .actions .quiet {
   padding-inline: var(--s3);
 }
-#screen:has(.bubble:not([hidden])) :is(.hint, #skip) {
+#screen.scrubbing .hint,
+#screen.scrubbing #skip {
   visibility: hidden;
 }
 #screen .transport-center .step {
   position: relative;
 }
-.transport-center :is(.advance, .rewind) {
+.transport-center .advance,
+.transport-center .rewind {
   width: 2rem;
   height: 2rem;
   stroke-width: 1.5;
 }
-.transport-center button:has(.advance, .rewind)::after {
+.transport-center button[data-icon="advance"]::after,
+.transport-center button[data-icon="rewind"]::after {
   content: "10";
   position: absolute;
   top: calc(50% - 0.3rem);
   font-size: 0.75rem;
   font-weight: 700;
 }
-.transport-center button:has(.advance)::after {
+.transport-center button[data-icon="advance"]::after {
   left: calc(50% - 0.65rem);
 }
-.transport-center button:has(.rewind)::after {
+.transport-center button[data-icon="rewind"]::after {
   right: calc(50% - 0.65rem);
 }
 #playing details .quiet {

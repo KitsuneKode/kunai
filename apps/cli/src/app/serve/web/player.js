@@ -7,7 +7,7 @@
 import { controls } from "./controls.js";
 import { asksOutside, showElsewhere } from "./elsewhere.js";
 import { around, episodeList, marksOf } from "./episodes.js";
-import { present, sheet, dismiss } from "./layers.js";
+import { present, sheet, dismiss, dismissAbove } from "./layers.js";
 import { code, h, icon, message, need, nowPlaying, picture } from "./parts.js";
 import { choice } from "./settings.js";
 import { askedList, reportButton } from "./states.js";
@@ -49,7 +49,7 @@ const SKIPS = { intro: "intro", recap: "recap", credits: "credits", preview: "pr
 
 export const isOpen = () => !player.hidden;
 
-/** @type {{ key: string, ref: PhoneEpisodeRef | undefined, play: PhonePlay | null, versions: number, reported: number, begun: boolean, unsupported: boolean, pieces: boolean, asked: Map<string, PhoneAsked>, slow: boolean, work: AbortController, audio: PhoneAudio | undefined, source: string | undefined, skips: readonly PhoneSkip[], skipped: Set<PhoneSkip>, at: number, wanted: boolean, reopened: boolean, near: PhoneAround, whole: AbortController, outside: (PhoneElsewhere & { at: number, duration: number }) | null } | null} */
+/** @type {{ key: string, ref: PhoneEpisodeRef | undefined, play: PhonePlay | null, versions: number, reported: number, begun: boolean, unsupported: boolean, pieces: boolean, asked: Map<string, PhoneAsked>, work: AbortController, audio: PhoneAudio | undefined, source: string | undefined, skips: readonly PhoneSkip[], skipped: Set<PhoneSkip>, at: number, wanted: boolean, reopened: boolean, near: PhoneAround, whole: AbortController, outside: (PhoneElsewhere & { at: number, duration: number }) | null } | null} */
 let now = null;
 /** @type {ReturnType<typeof setTimeout> | undefined} */
 let startLimit;
@@ -68,6 +68,7 @@ let reports = 0;
  * @param {Node} [mark]
  */
 function show(words, mark = h("i", { class: "spin" })) {
+  screen.classList.add("covered-video");
   const image = now ? (art.get(now.key) ?? cards.get(now.key)?.poster) : undefined;
   // The same picture stays put while the words under it change.
   const old = cover.querySelector("img");
@@ -75,7 +76,10 @@ function show(words, mark = h("i", { class: "spin" })) {
   cover.replaceChildren(...(still ? [still] : []), mark, h("p", {}, words));
 }
 
-const uncover = () => cover.replaceChildren();
+function uncover() {
+  screen.classList.remove("covered-video");
+  cover.replaceChildren();
+}
 
 /** Where they are. A video that broke, or has yet to start, says 0, which is not where they were. */
 const place = () =>
@@ -100,7 +104,12 @@ function neighbours(before, after) {
  */
 function watchSearch(signal, from) {
   const mine = now;
-  const begun = performance.now();
+  // A slow status endpoint must not suppress the fallback. Leave focused controls mounted.
+  const slow = setTimeout(() => {
+    if (signal.aborted || !mine || now !== mine || mine.play) return;
+    for (const item of playing.querySelectorAll("[data-wait]")) item.removeAttribute("hidden");
+  }, SLOW_AFTER_MS);
+  signal.addEventListener("abort", () => clearTimeout(slow), { once: true });
   // A stalled status request must not leave Cancel as the only action indefinitely.
   clearTimeout(startLimit);
   startLimit = setTimeout(() => {
@@ -119,9 +128,11 @@ function watchSearch(signal, from) {
       if (mine.asked.get(one.source)?.state !== one.state) took(`${one.source}: ${one.state}`);
       mine.asked.set(one.source, one);
     }
-    const elapsed = performance.now() - begun;
-    mine.slow = elapsed > SLOW_AFTER_MS;
-    if (!mine.play && !playing.contains(document.activeElement)) drawPlaying();
+    const details = playing.querySelector("details");
+    if (details && mine.asked.size) {
+      details.hidden = false;
+      details.querySelector(".asked")?.replaceWith(askedList([...mine.asked.values()]));
+    }
     looking = setTimeout(look, LOOK_EVERY_MS);
   };
   clearTimeout(looking);
@@ -162,7 +173,6 @@ export async function start(key, ref, from) {
     unsupported: false,
     pieces: false,
     asked: new Map(),
-    slow: false,
     work: new AbortController(),
     audio,
     source: worked.get(key),
@@ -186,6 +196,8 @@ export async function start(key, ref, from) {
  * @param {boolean} [picked] Someone chose where it comes from, so nothing has failed.
  */
 async function find(from, picked = false, unavailable = false) {
+  // Includes automatic episode changes, remote controls and recovery after stalls.
+  dismissAbove(player);
   const mine = now;
   if (!mine) return;
   leaveOutside();
@@ -280,6 +292,7 @@ async function playOutside() {
     const outside = { ...found, at: found.start, duration: 0 };
     mine.outside = outside;
     took(`in the player of ${new URL(found.address).host}`);
+    screen.classList.add("external");
     letGo = showElsewhere(screen, found.address, ({ event, at, duration }) => {
       if (now?.outside !== outside) return;
       if (event !== "ended") outside.at = at;
@@ -414,6 +427,7 @@ function another(sameAgain = true) {
 }
 
 function unload() {
+  screen.classList.remove("external");
   letGo();
   letGo = () => {};
   video.removeAttribute("src");
@@ -423,6 +437,9 @@ function unload() {
 
 /** @param {string} words */
 function fail(words) {
+  dismissAbove(player);
+  now?.work.abort();
+  if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
   clearTimeout(startLimit);
   clearTimeout(looking);
   app?.closed();
@@ -512,7 +529,6 @@ async function findEpisodes() {
 /** Another source or language, from the same second. @param {{ source?: string, audio?: PhoneAudio }} wish */
 function pick(wish) {
   if (!now?.play) return;
-  dismiss();
   const at = place();
   void report("stopped");
   video.pause();
@@ -603,10 +619,7 @@ function choices(play) {
       "button",
       {
         class: "quiet",
-        click: () => {
-          dismiss();
-          swap();
-        },
+        click: swap,
       },
       "Try another version",
     ),
@@ -616,7 +629,7 @@ function choices(play) {
 /** @param {string} [trouble] */
 function drawPlaying(trouble) {
   if (!now) return;
-  const { key, ref, play, asked, slow, near, audio, outside } = now;
+  const { key, ref, play, asked, near, audio, outside } = now;
   const { before, after } = near;
   refreshControls(Boolean(after && play && !trouble));
   const title = play?.title ?? cards.get(key)?.title ?? "";
@@ -624,7 +637,8 @@ function drawPlaying(trouble) {
   const detail = [play?.detail ?? (ref && code(ref)), from && `from ${from}`];
   const list = (play || outside) && !trouble ? [] : [...asked.values()];
   // The Android app lends its page a bridge, which every frame in it could call.
-  const mayLeave = !app && !play && !outside && (trouble || slow);
+  const pending = !play && !outside && !trouble;
+  const mayLeave = !app && !play && !outside;
   const expanded = playing.querySelector("details")?.open;
   playing.replaceChildren(
     h(
@@ -646,7 +660,13 @@ function drawPlaying(trouble) {
       mayLeave &&
         h(
           "button",
-          { class: "quiet", type: "button", click: () => void playOutside() },
+          {
+            class: "quiet",
+            type: "button",
+            hidden: pending,
+            "data-wait": pending,
+            click: () => void playOutside(),
+          },
           "Use the web player",
         ),
       outside &&
@@ -690,24 +710,28 @@ function drawPlaying(trouble) {
           "Playback options",
         )
       : "",
-    list.length > 0 || trouble
+    pending || list.length > 0 || trouble
       ? h(
           "details",
-          { open: expanded },
+          { open: expanded, hidden: pending && !list.length },
           h("summary", {}, "Source details"),
-          list.length > 0 && askedList(list),
+          (pending || list.length > 0) && askedList(list),
           trouble && reportButton(),
         )
       : "",
     mayLeave || outside
       ? h(
           "p",
-          { class: "small dim" },
+          { class: "small dim", hidden: pending, "data-wait": pending },
           "The web player is a page from vidora.ac. Its picture and subtitle settings are its own.",
         )
       : "",
-    slow && !play && !outside && !trouble
-      ? h("p", { class: "small dim" }, "Still looking. Some sources are slow to answer.")
+    pending
+      ? h(
+          "p",
+          { class: "small dim", role: "status", hidden: true, "data-wait": true },
+          "Still looking. Some sources are slow to answer.",
+        )
       : "",
   );
 }

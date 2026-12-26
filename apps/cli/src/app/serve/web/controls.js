@@ -12,7 +12,11 @@ import { clock, h, icon } from "./parts.js";
 export function controls(video, player, screen, options, next) {
   /** @param {string} name @param {Parameters<typeof icon>[0]} symbol @param {()=>void} click */
   function button(name, symbol, click) {
-    return h("button", { class: "step", "aria-label": name, title: name, click }, icon(symbol));
+    return h(
+      "button",
+      { class: "step", "data-icon": symbol, "aria-label": name, title: name, click },
+      icon(symbol),
+    );
   }
   const status = h("output", { class: "hint", hidden: true });
   /** @type {ReturnType<typeof setTimeout>|undefined} */
@@ -72,6 +76,7 @@ export function controls(video, player, screen, options, next) {
   }
   seek.addEventListener("input", () => {
     status.hidden = true;
+    screen.classList.add("scrubbing");
     bubble.hidden = false;
     bubble.textContent = clock(seek.valueAsNumber);
     bubble.style.setProperty("--position", (100 * seek.valueAsNumber) / Number(seek.max) + "%");
@@ -80,10 +85,12 @@ export function controls(video, player, screen, options, next) {
   });
   seek.addEventListener("change", () => {
     video.currentTime = seek.valueAsNumber;
+    screen.classList.remove("scrubbing");
     bubble.hidden = true;
     reveal();
   });
   seek.addEventListener("pointercancel", () => {
+    screen.classList.remove("scrubbing");
     bubble.hidden = true;
     tick();
     reveal();
@@ -100,6 +107,12 @@ export function controls(video, player, screen, options, next) {
     } catch {
       tell("Turn your phone sideways");
     }
+  });
+  document.addEventListener("fullscreenchange", () => {
+    if (document.fullscreenElement) player.scrollTop = 0;
+    full.title = document.fullscreenElement ? "Exit full screen" : "Full screen";
+    full.setAttribute("aria-label", full.title);
+    reveal();
   });
   const mini = button("Picture in picture", "mini", async () => {
     try {
@@ -139,8 +152,12 @@ export function controls(video, player, screen, options, next) {
     bar.classList.remove("asleep");
     if (!video.paused || locked())
       hide = setTimeout(() => {
-        if (bubble.hidden && !bar.matches(":focus-visible, :has(:focus-visible)"))
-          bar.classList.add("asleep");
+        const focused = document.activeElement;
+        const keyboard =
+          focused &&
+          bar.contains(focused) &&
+          (!CSS.supports("selector(:focus-visible)") || focused.matches(":focus-visible"));
+        if (bubble.hidden && !keyboard) bar.classList.add("asleep");
       }, 3200);
   }
   let last = 0,
@@ -172,6 +189,7 @@ export function controls(video, player, screen, options, next) {
     lock.title = "Lock controls";
     lock.setAttribute("aria-label", lock.title);
     lock.setAttribute("aria-pressed", "false");
+    screen.classList.remove("scrubbing");
     bubble.hidden = status.hidden = true;
     last = 0;
     state();
