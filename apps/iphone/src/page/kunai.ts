@@ -98,7 +98,10 @@ export async function startKunai(): Promise<(request: Request) => Promise<Respon
       const body = await bodyOf(request);
       if (!body) return refuse("The page sent something Kunai could not read.", 400);
       const answer = await answers(request, body, PHONE, signal);
-      if (stopped.aborted && !answer.ok) return refuse(STOPPED, 503);
+      // The home screen answers with what it has, and says so when the rest failed.
+      const lacks =
+        !answer.ok || (pathname === "/api/home" && (await answer.clone().json()).failed === true);
+      if (stopped.aborted && lacks) return refuse(STOPPED, 503);
       if (pathname === "/api/home") void tellWidget(library);
       return answer;
     } catch (error) {

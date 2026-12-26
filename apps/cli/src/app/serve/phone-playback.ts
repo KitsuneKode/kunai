@@ -372,6 +372,7 @@ export class PhonePlayback {
   /** Asks a source and then the next, the way Kunai does for mpv. */
   private async oneByOne(request: PhoneRequest, { blocked, asked }: Trail): Promise<Found | null> {
     const sources = this.sourcesFor(request, asked);
+    const unplayable = new Set<string>();
     for (let tried = 0; tried < MAX_STREAMS; tried += 1) {
       request.signal.throwIfAborted();
       const [source] = sources;
@@ -382,7 +383,8 @@ export class PhonePlayback {
       const askedBefore = sources.length > 1 && asked.has(found.providerId);
       asked.add(source).add(found.providerId);
       if (!found.stream || askedBefore || blocked.includes(found.stream.url)) {
-        this.tell(request.device, source, found.stream ? "nothing" : whyNothing(found.attempts));
+        const why = found.stream ? "nothing" : whyNothing(found.attempts);
+        this.tell(request.device, source, unplayable.has(source) ? "unplayable" : why);
         sources.shift();
         continue;
       }
@@ -390,6 +392,8 @@ export class PhonePlayback {
       const opened = await this.open(stream, request.signal);
       if (opened) return { stream, providerId: found.providerId, opened };
       blocked.push(stream.url);
+      unplayable.add(source);
+      this.tell(request.device, source, "unplayable");
     }
     return null;
   }
