@@ -23,6 +23,10 @@ declare module "*/web/parts.js" {
   const source: string;
   export default source;
 }
+declare module "*/web/elsewhere.js" {
+  const source: string;
+  export default source;
+}
 declare module "*/web/stream.js" {
   const source: string;
   export default source;

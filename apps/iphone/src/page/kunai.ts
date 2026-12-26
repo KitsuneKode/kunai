@@ -20,18 +20,20 @@ import { settleAll } from "./stand-ins/sqlite";
 const PHONE = "phone";
 
 /**
- * Sources whose streams opened in a phone's own player on 2026-12-26, quickest first.
- * Only an order to begin with: what this phone finds out about each source changes it, each
- * stream is still tried before it is used, and the rest come after.
+ * Sources whose streams opened in a phone's own player on 2026-12-26, the ones with
+ * quick video servers first. Only an order to begin with: what this phone finds out about
+ * each source changes it, each stream is still tried before it is used, and the rest come after.
  */
 const OPENS_ALONE = [
+  "vidrock",
+  "imovies",
   "cineruv",
   "kaizoku-films",
   "rivestream",
-  "anilight",
-  "kickassanime",
-  "hianime",
   "anizone",
+  "anilight",
+  "hianime",
+  "kickassanime",
   "kaizoku",
 ];
 

@@ -16,7 +16,7 @@ import {
   PlaybackEventRepository,
   ProviderHealthRepository,
 } from "@kunai/storage";
-import type { ResolveErrorCode } from "@kunai/types";
+import type { ResolveErrorCode, StreamCandidate } from "@kunai/types";
 
 import { createTempStoreRegistry } from "../../../helpers/temp-store";
 
@@ -172,7 +172,8 @@ function harness(input: {
       { id: SHOW.id, kind: "series", title: SHOW.name, externalIds: SHOW.externalIds },
       { season: 1, episode: 3 },
     );
-  return { phone, play, ready, row, asked, fetched, saved, providerHealth };
+  const elsewhere = (request: Partial<PhoneRequest> = {}) => phone.elsewhere(wanted(request));
+  return { phone, play, elsewhere, ready, row, asked, fetched, saved, providerHealth };
 }
 
 const A = "https://cdn.example/a.mkv";
@@ -462,6 +463,16 @@ test("a source whose stream does not open keeps saying so", async () => {
   expect(phone.asked("phone")).toEqual([{ source: "broken", state: "unplayable" }]);
 });
 
+test("what the web player plays is kept in the history", async () => {
+  const { phone, elsewhere, row } = harness({ streams: [], files: {} });
+  const session = elsewhere({ start: 61.5 })?.session ?? "";
+  const report = { session, duration: 1_400 } as const;
+  phone.progress("phone", { ...report, position: 62, state: "playing", order: 1 });
+  phone.progress("phone", { ...report, position: 700, state: "playing", order: 2 });
+  phone.stop("phone");
+  expect(row()).toMatchObject({ positionSeconds: 700, completed: false });
+});
+
 describe("on the phone itself", () => {
   const site = (answers: Readonly<Record<string, string>>) =>
     (async (input: string | URL | Request) => {
@@ -488,6 +499,51 @@ describe("on the phone itself", () => {
       { source: "picky", state: "found" },
       { source: "open", state: "found" },
     ]);
+  });
+
+  test("a source's quicker server wins over the one it picked, in the same version", async () => {
+    const listed = (id: string, url: string, more: Partial<StreamCandidate> = {}) => ({
+      id,
+      providerId: "open",
+      url,
+      protocol: "mp4" as const,
+      confidence: 1,
+      cachePolicy: { ttlClass: "stream-manifest" as const, scope: "local" as const, keyParts: [] },
+      ...more,
+    });
+    const { play } = harness({
+      sources: ["open"],
+      streams: [
+        {
+          ...stream(B),
+          from: "open",
+          providerResolveResult: {
+            status: "resolved",
+            providerId: "open",
+            selectedStreamId: "closed",
+            streams: [
+              listed("closed", B),
+              listed("dubbed", A, { audioLanguages: ["en"] }),
+              listed("quick", C),
+            ],
+            subtitles: [],
+            trace: {
+              id: "trace",
+              startedAt: FAILED.at,
+              title: { id: SHOW.id, kind: "series", title: SHOW.name },
+              cacheHit: false,
+              steps: [],
+              failures: [],
+            },
+            failures: [],
+          },
+        },
+      ],
+      files: { [A]: MP4, [B]: MP4, [C]: MP4 },
+      race,
+      direct: { first: [], get: site({ [A]: MP4, [C]: MP4 }) },
+    });
+    expect(await play({ providerId: "open" })).toMatchObject({ source: "open", direct: C });
   });
 
   test("one that needs Kunai is used when nothing better comes", async () => {

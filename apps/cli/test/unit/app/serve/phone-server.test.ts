@@ -53,6 +53,7 @@ function harness() {
         return null;
       },
       ready: async () => {},
+      elsewhere: () => null,
       media: async () => new Response("video"),
       subtitle: async () => new Response("WEBVTT"),
       asked: () => [],
