@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-25T19:42:33Z"
+lastReviewed: "2026-12-26T00:27:12Z"
 ---
 
 # Feature Map
@@ -33,7 +33,7 @@ cli-args.ts → main.ts → container/ → app/bootstrap → app/session (Sessio
 
 | Feature                                                             | Owned by                                                                                                                              | Docs                                                                                                        |
 | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Flag parsing (33 flags)                                             | `apps/cli/src/cli-args.ts`, re-exported as `main.ts` `parseArgs()`                                                                    | `docs/users/cli-reference.mdx` (generated from `--help`)                                                    |
+| Flag parsing                                                        | `apps/cli/src/cli-args.ts`, re-exported as `main.ts` `parseArgs()`                                                                    | `docs/users/cli-reference.mdx` (generated from `--help`)                                                    |
 | Modes: `-a` anime, `-y` youtube, `-m` minimal, `-z` zen, `-q` quick | `apps/cli/src/app/session/*`                                                                                                          | [.plans/kunai-execution-passes-and-cli-modes.md](../.plans/kunai-execution-passes-and-cli-modes.md)         |
 | Bootstrap, first run, `--setup`                                     | `apps/cli/src/app/bootstrap/*`, `app-shell/workflows/first-run.ts`                                                                    | [download-offline-onboarding.md](./download-offline-onboarding.md)                                          |
 | The opening (`/welcome`), its pictures and its sound                | `apps/cli/src/app-shell/opening/*`, `app-shell/sound/*`, `infra/sound/player.ts`, `app-shell/workflows/welcome.ts`                    | [ux-architecture.md](./ux-architecture.md#the-opening)                                                      |

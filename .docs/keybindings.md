@@ -2,7 +2,7 @@
 title: Kunai CLI Keybindings
 description: Screen-by-screen keybinding map for the Kunai terminal shell.
 status: current
-lastReviewed: "2026-12-24T20:00:00Z"
+lastReviewed: "2026-12-26T00:27:12Z"
 ---
 
 # Kunai CLI Keybindings
