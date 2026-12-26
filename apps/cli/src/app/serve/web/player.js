@@ -353,13 +353,14 @@ function mend(from) {
 
 function tooSlow() {
   took("no picture in time");
-  another();
+  // Its server was already asked without Kunai between: the same one is no quicker with it.
+  another(!now?.play?.direct || now.source !== undefined);
 }
 
-function another() {
+function another(sameAgain = true) {
   if (!now?.play || now.begun) return;
   clearTimeout(startLimit);
-  if (mend(now.at)) return;
+  if (sameAgain && mend(now.at)) return;
   if (now.versions >= MAX_VERSIONS)
     return fail(
       now.unsupported
