@@ -136,6 +136,8 @@ type LiveSession = {
 export type StreamGatewayOptions = {
   /** Injected for tests; the platform fetch gets DNS re-validation per hop. */
   readonly fetchImpl?: StreamReachabilityFetch;
+  /** Resolver seam for tests; production uses the system resolver and pins its answer. */
+  readonly resolveAddresses?: (host: string) => Promise<readonly string[]>;
   /** Injected for tests — a fake scheduler lets idle shutdown be asserted
    *  without real sleeps. */
   readonly timers?: GatewayTimers;
@@ -281,6 +283,7 @@ function passthroughResponseHeaders(upstream: Response, contentType?: string): H
 
 export function createStreamGateway(options: StreamGatewayOptions = {}): StreamGateway {
   const fetchImpl = options.fetchImpl ?? fetch;
+  const resolveAddresses = options.resolveAddresses;
   const timers: GatewayTimers = options.timers ?? {
     schedule: (cb, ms) => {
       const handle = setTimeout(cb, ms);
@@ -306,9 +309,15 @@ export function createStreamGateway(options: StreamGatewayOptions = {}): StreamG
     }, idleTimeoutMs);
   };
 
-  function keepAlive(response: Response): Response {
-    if (!response.body) return response;
-    const reader = response.body.getReader();
+  const trackedResponses = new WeakSet<Response>();
+
+  /** Stream a body directly from one reader with stop/idle tracking — no double ReadableStream hop. */
+  function createTrackedStreamResponse(
+    reader: ReadableStreamDefaultReader<Uint8Array>,
+    peeked: Uint8Array | null,
+    status: number,
+    headers: Headers,
+  ): Response {
     activeBodies++;
     let finished = false;
     const end = () => void reader.cancel("stopped").catch(() => {});
@@ -322,6 +331,9 @@ export function createStreamGateway(options: StreamGatewayOptions = {}): StreamG
       resetIdle();
     };
     const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        if (peeked) controller.enqueue(peeked);
+      },
       async pull(controller) {
         try {
           const { done, value } = await reader.read();
@@ -330,7 +342,7 @@ export function createStreamGateway(options: StreamGatewayOptions = {}): StreamG
             // Cut short, not complete: the player must not take it for the end of the video.
             if (stopped) controller.error(new Error("playback stopped"));
             else controller.close();
-          } else {
+          } else if (value) {
             controller.enqueue(value);
           }
         } catch (error) {
@@ -346,7 +358,19 @@ export function createStreamGateway(options: StreamGatewayOptions = {}): StreamG
         }
       },
     });
-    return new Response(body, { status: response.status, headers: response.headers });
+    const response = new Response(body, { status, headers });
+    trackedResponses.add(response);
+    return response;
+  }
+
+  function keepAlive(response: Response): Response {
+    if (!response.body || trackedResponses.has(response)) return response;
+    return createTrackedStreamResponse(
+      response.body.getReader(),
+      null,
+      response.status,
+      response.headers,
+    );
   }
 
   type UpstreamResult =
@@ -398,6 +422,7 @@ export function createStreamGateway(options: StreamGatewayOptions = {}): StreamG
       url,
       init: { headers },
       signal,
+      ...(resolveAddresses ? { resolveAddresses } : null),
     });
     if (outcome.kind === "blocked") return { kind: "refused" };
     if (outcome.kind === "timeout") return { kind: "timeout" };
@@ -455,6 +480,10 @@ export function createStreamGateway(options: StreamGatewayOptions = {}): StreamG
     const upstream = result.response;
     const finalUrl = result.finalUrl;
     const status = upstream.status;
+    if (status >= 300 && status < 400) {
+      await upstream.body?.cancel().catch(() => undefined);
+      return new Response("too many redirects", { status: 502 });
+    }
     const headers = passthroughResponseHeaders(upstream);
     const contentType = upstream.headers.get("content-type") ?? "";
     const hlsHint = isHlsPlaylistUrl(finalUrl) || /mpegurl/i.test(contentType);
@@ -470,7 +499,10 @@ export function createStreamGateway(options: StreamGatewayOptions = {}): StreamG
       reader.releaseLock();
       throw error;
     }
-    let head = first.done || !first.value ? null : Buffer.from(first.value);
+    let head =
+      first.done || !first.value
+        ? null
+        : Buffer.from(first.value.buffer, first.value.byteOffset, first.value.byteLength);
     let sniffed = head ? classifyManifestPrefix(head.subarray(0, MAX_SNIFF_BYTES)) : "media";
     if (!dashHint && !hlsHint) {
       try {
@@ -479,7 +511,9 @@ export function createStreamGateway(options: StreamGatewayOptions = {}): StreamG
           first = await reader.read();
           if (first.done) break;
           if (first.value)
-            head = head ? Buffer.concat([head, first.value]) : Buffer.from(first.value);
+            head = head
+              ? Buffer.concat([head, first.value])
+              : Buffer.from(first.value.buffer, first.value.byteOffset, first.value.byteLength);
           sniffed = head ? classifyManifestPrefix(head.subarray(0, MAX_SNIFF_BYTES)) : "media";
         }
       } catch (error) {
@@ -500,29 +534,9 @@ export function createStreamGateway(options: StreamGatewayOptions = {}): StreamG
     const sniffedPlaylist = !dashHint && !hlsHint && sniffed === "hls";
 
     if (!dashHint && !hlsHint && !sniffedPlaylist) {
-      // Binary or text passthrough: re-emit the peeked chunk, then stream.
-      const peeked = head;
-      const streamed = new ReadableStream<Uint8Array>({
-        start(controller) {
-          if (peeked) controller.enqueue(new Uint8Array(peeked));
-        },
-        async pull(controller) {
-          try {
-            const { done, value } = await reader.read();
-            if (done) {
-              controller.close();
-            } else if (value) {
-              controller.enqueue(value);
-            }
-          } catch (error) {
-            controller.error(error);
-          }
-        },
-        cancel() {
-          void reader.cancel().catch(() => {});
-        },
-      });
-      return new Response(streamed, { status, headers });
+      // Binary or text passthrough: re-emit the peeked chunk, then stream
+      // directly from one tracked reader with no whole-segment buffering.
+      return createTrackedStreamResponse(reader, head, status, headers);
     }
 
     let full: Buffer<ArrayBuffer>;
@@ -683,7 +697,7 @@ export function createStreamGateway(options: StreamGatewayOptions = {}): StreamG
 
   const server: Server<undefined> | null = options.mounted
     ? null
-    : Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: respond });
+    : Bun.serve({ hostname: "127.0.0.1", port: 0, idleTimeout: 0, fetch: respond });
 
   function stop() {
     if (stopped) return;
