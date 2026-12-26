@@ -11,12 +11,15 @@ import {
   SAFE_HEADERS,
   text,
 } from "./phone-answers";
+import { ELSEWHERE } from "./phone-elsewhere";
 import { isHomeAddress, isOwnRequest, type PairAttempt, type PhoneGate } from "./phone-gate";
 import type { PhonePlayback } from "./phone-playback";
 // oxlint-disable-next-line import/default -- imported as text
 import pageScript from "./web/app.js" with { type: "text" };
 // oxlint-disable-next-line import/default -- imported as text
 import pageCards from "./web/cards.js" with { type: "text" };
+// oxlint-disable-next-line import/default -- imported as text
+import pageElsewhere from "./web/elsewhere.js" with { type: "text" };
 // oxlint-disable-next-line import/default -- imported as text
 import pageEpisodes from "./web/episodes.js" with { type: "text" };
 import { pageHtml } from "./web/page";
@@ -47,7 +50,10 @@ import pageStyle from "./web/style.css" with { type: "text" };
 
 const MAX_BODY_BYTES = 8 * 1_024;
 
-/** The page may load its own files and posters. It runs nothing else and sits in no frame. */
+/**
+ * The page may load its own files and posters, and show one other player in a closed frame.
+ * It runs nothing else and sits in no frame itself.
+ */
 const PAGE_POLICY = [
   "default-src 'none'",
   "script-src 'self'",
@@ -56,6 +62,7 @@ const PAGE_POLICY = [
   // `blob:` is a stream the page puts together itself.
   "media-src 'self' blob:",
   "connect-src 'self'",
+  `frame-src ${ELSEWHERE}`,
   "base-uri 'none'",
   "form-action 'none'",
   "frame-ancestors 'none'",
@@ -67,6 +74,7 @@ const PAGE_SCRIPTS: ReadonlyMap<string, string> = new Map([
   ["/app.js", pageScript],
   ["/parts.js", pageParts],
   ["/cards.js", pageCards],
+  ["/elsewhere.js", pageElsewhere],
   ["/episodes.js", pageEpisodes],
   ["/places.js", pagePlaces],
   ["/search.js", pageSearch],

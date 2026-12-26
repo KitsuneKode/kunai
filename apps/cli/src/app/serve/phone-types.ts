@@ -134,6 +134,16 @@ export type PhonePlay = {
   readonly subtitles: readonly PhoneSubtitle[];
 };
 
+/** A player from another site, in place of a stream. */
+export type PhoneElsewhere = {
+  readonly session: string;
+  readonly address: string;
+  readonly title: string;
+  readonly detail?: string;
+  readonly start: number;
+  readonly autoNext: boolean;
+};
+
 /** A part people often jump over. Times are in seconds. */
 export type PhoneSkip = {
   readonly kind: "intro" | "recap" | "credits" | "preview";
