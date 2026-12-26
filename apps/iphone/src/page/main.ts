@@ -14,15 +14,17 @@ const inside: PhoneInside = {
 /** The script around the page calls these by name. */
 Object.assign(window, { kunai: scriptSide, KunaiInside: inside });
 
-function wasm(): Uint8Array<ArrayBuffer> {
+async function wasm(): Promise<Uint8Array<ArrayBuffer>> {
   const held = document.getElementById("sqlite");
   const bytes = fromBase64(held?.textContent ?? "");
   held?.remove();
-  return bytes;
+  // Keep SQLite compressed in the single-file page, inflate alongside the disk reads.
+  const data = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return new Uint8Array(await new Response(data).arrayBuffer());
 }
 
 try {
-  await Promise.all([openDisk(), openSqlite(wasm())]);
+  await Promise.all([openDisk(), wasm().then(openSqlite)]);
   performance.mark("files");
   const { startKunai } = await import("./kunai");
   performance.mark("code");

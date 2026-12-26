@@ -64,3 +64,15 @@ declare module "hls.js/dist/hls.min.mjs" {
   const path: string;
   export default path;
 }
+declare module "*/web/controls.js" {
+  const source: string;
+  export default source;
+}
+declare module "*/web/layers.js" {
+  const source: string;
+  export default source;
+}
+declare module "*/web/media.js" {
+  const source: string;
+  export default source;
+}
