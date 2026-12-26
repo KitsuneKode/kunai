@@ -14,6 +14,31 @@ const BUFFER = {
   abrEwmaDefaultEstimate: 3_000_000,
 };
 
+/** How long one answer may take inside the iPhone script. */
+const WHOLE_ANSWER_MS = 60_000;
+
+/**
+ * The iPhone script hands over an answer only once all of it is there, so its first byte
+ * comes as late as its last. The usual ten seconds for a first byte would throw a slow
+ * piece away when it is nearly done, and start it again for ever.
+ *
+ * @param {Pick<import("hls.js").HlsConfig, "fragLoadPolicy" | "playlistLoadPolicy" | "manifestLoadPolicy">} usual
+ */
+export function patient({ fragLoadPolicy, playlistLoadPolicy, manifestLoadPolicy }) {
+  const longer = (/** @type {import("hls.js").LoadPolicy} */ policy) => ({
+    default: {
+      ...policy.default,
+      maxTimeToFirstByteMs: WHOLE_ANSWER_MS,
+      maxLoadTimeMs: Math.max(policy.default.maxLoadTimeMs, WHOLE_ANSWER_MS),
+    },
+  });
+  return {
+    fragLoadPolicy: longer(fragLoadPolicy),
+    playlistLoadPolicy: longer(playlistLoadPolicy),
+    manifestLoadPolicy: longer(manifestLoadPolicy),
+  };
+}
+
 /**
  * Fetched only when needed: most browsers never ask for it. A whole address, as
  * a build on Windows takes "/hls.js" for a file on its own disk.
@@ -86,6 +111,7 @@ export async function playInPieces(video, { media: address, kind }, start, onTro
   const hls = new Hls({
     ...BUFFER,
     loader: inside ? FetchLoader : Hls.DefaultConfig.loader,
+    ...(inside && patient(Hls.DefaultConfig)),
     startPosition: start > 0 ? start : -1,
     // The page sends its own subtitles, and its rules allow no worker.
     enableWorker: false,
