@@ -87,6 +87,10 @@ export function resolvePlaybackBindingEffect(
       return handlers.onCommandAction ? { kind: "shell-action", action: "menu" } : null;
     case "player-sleep":
       return handlers.onCommandAction ? { kind: "shell-action", action: "sleep" } : null;
+    case "player-together":
+      return handlers.onCommandAction ? { kind: "shell-action", action: "together" } : null;
+    case "player-leave-room":
+      return handlers.onCommandAction ? { kind: "shell-action", action: "leave-room" } : null;
     case "player-up-next":
       return handlers.onCommandAction ? { kind: "shell-action", action: "up-next" } : null;
     case "player-diagnostics":

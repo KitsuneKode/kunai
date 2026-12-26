@@ -1,7 +1,7 @@
 {
   "version": "0.6.0",
   "cliVersion": "0.6.0",
-  "commandCount": 91,
+  "commandCount": 93,
   "providerIds": [
     "vidlink",
     "vidrock",
@@ -651,6 +651,18 @@
       "description": "Fade the sound and stop after a while"
     },
     {
+      "id": "together",
+      "label": "Watch Together",
+      "aliases": ["together", "watch-together", "party", "watch-party", "room", "syncplay", "join"],
+      "description": "Play, pause and jump along with friends"
+    },
+    {
+      "id": "leave-room",
+      "label": "Leave the Room",
+      "aliases": ["leave", "leave-room", "stay"],
+      "description": "Go on watching alone"
+    },
+    {
       "id": "replay",
       "label": "Replay",
       "aliases": ["replay", "restart"],
@@ -1114,6 +1126,11 @@
     },
     {
       "short": "",
+      "long": "--join",
+      "description": "Watch together: join a room (also host:port/room)"
+    },
+    {
+      "short": "",
       "long": "--install-protocol-handler",
       "description": "Register the Linux-only kunai:// URL handler"
     },
@@ -1541,6 +1558,24 @@
       "label": "Stop by itself after a while",
       "tier": "surface",
       "order": 382
+    },
+    {
+      "id": "player-together",
+      "scope": "player",
+      "group": "In the player",
+      "keys": "t",
+      "label": "Watch together with friends",
+      "tier": "surface",
+      "order": 383
+    },
+    {
+      "id": "player-leave-room",
+      "scope": "player",
+      "group": "In the player",
+      "keys": "y",
+      "label": "Leave the room, or stay on this episode when the others go on",
+      "tier": "surface",
+      "order": 384
     },
     {
       "id": "player-up-next",

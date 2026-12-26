@@ -1085,7 +1085,10 @@ export function totalMetafileInputBytes(metafile: BunBuildMetafile): number {
 // Two new sources, KOIanime and iMovies:
 // Bun 1.5.0 measured 3,561,653 bytes, no new dependency. 3479 KiB is the smallest
 // whole-KiB budget over that and leaves 843.
-export const NPM_BUNDLE_BUDGET_KB = 3_479;
+// Watching together: a Syncplay client over Node's own sockets, and its screens:
+// Bun 1.5.0 measured 3,596,295 bytes, no new dependency. 3513 KiB is the smallest
+// whole-KiB budget over that and leaves 1017.
+export const NPM_BUNDLE_BUDGET_KB = 3_513;
 
 /** Packed-size ratchet for the public Node launcher manifest, script, and license. */
 export const NPM_PACK_PACKED_BUDGET_BYTES = 32 * 1024;

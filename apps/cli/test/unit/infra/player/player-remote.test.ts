@@ -31,7 +31,8 @@ function mpv(): Player {
     const key = name ?? "";
     if (verb === "cycle") props.set(key, !props.get(key));
     if (verb === "add") props.set(key, Math.min(130, Number(props.get(key)) + Number(value)));
-    if (verb === "set_property") props.set(key, value === "false" ? false : Number(value));
+    if (verb === "set_property")
+      props.set(key, value === "true" || (value !== "false" && Number(value)));
     if (verb === "seek") at = value === "relative" ? at + Number(key) : Number(key);
     return {
       ok: true as const,
@@ -67,6 +68,8 @@ function vlc(): Player {
       const value = Number(asked.get("val"));
       if (asked.get("command") === "pl_pause")
         status = { ...status, state: status.state === "paused" ? "playing" : "paused" };
+      if (asked.get("command") === "pl_forcepause") status = { ...status, state: "paused" };
+      if (asked.get("command") === "pl_forceresume") status = { ...status, state: "playing" };
       if (asked.get("command") === "volume") status = { ...status, volume: value };
       if (asked.get("command") === "rate") status = { ...status, rate: value };
     },
@@ -113,6 +116,17 @@ describe.each([
     expect(await player.move({ kind: "level" })).toEqual({ volume: 70 });
     await player.move({ kind: "level", volume: 0 });
     expect(await player.move({ kind: "level" })).toEqual({ volume: 0 });
+  });
+
+  test("a hold or a rate lands the same however often it is sent", async () => {
+    const player = open();
+    for (let time = 0; time < 2; time += 1) {
+      await player.move({ kind: "hold", paused: true });
+      await player.move({ kind: "rate", rate: 0.95 });
+    }
+    expect(player.now()).toMatchObject({ paused: true, speed: 0.95 });
+    await player.move({ kind: "hold", paused: false });
+    expect(player.now().paused).toBe(false);
   });
 
   test("speed goes in steps and back to normal", async () => {

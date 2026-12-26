@@ -8,6 +8,7 @@ import { privacySettingsRows } from "./privacy";
 import { providerSettingsRows } from "./providers";
 import { relaySettingsRows } from "./relay";
 import { syncSettingsRows } from "./sync";
+import { togetherSettingsRows } from "./together";
 import { youtubeSettingsRows } from "./youtube";
 
 export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingRowDef[] {
@@ -23,11 +24,12 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingRowD
       id: "section:accounts",
       label: "Accounts",
       tabLabel: "Accounts",
-      detail: "AniList, TMDB, Discord and your own keys",
+      detail: "AniList, TMDB, Discord, watching together and your own keys",
     },
     ...syncSettingsRows(ctx),
     ...keySettingsRows(ctx),
     ...presenceSettingsRows(ctx),
+    ...togetherSettingsRows(),
     ...privacySettingsRows(ctx),
   ];
 }

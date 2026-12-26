@@ -41,6 +41,8 @@ export type AppCommandId =
   | "toggle-autoskip"
   | "stop-after-current"
   | "sleep"
+  | "together"
+  | "leave-room"
   | "replay"
   | "recover"
   | "recompute"
@@ -371,6 +373,18 @@ export const COMMANDS: readonly AppCommand[] = [
     label: "Sleep Timer",
     aliases: ["sleep", "sleep-timer", "timer", "bedtime"],
     description: "Fade the sound and stop after a while",
+  },
+  {
+    id: "together",
+    label: "Watch Together",
+    aliases: ["together", "watch-together", "party", "watch-party", "room", "syncplay", "join"],
+    description: "Play, pause and jump along with friends",
+  },
+  {
+    id: "leave-room",
+    label: "Leave the Room",
+    aliases: ["leave", "leave-room", "stay"],
+    description: "Go on watching alone",
   },
   {
     id: "replay",

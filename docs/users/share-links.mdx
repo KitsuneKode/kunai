@@ -46,6 +46,10 @@ Post-playback and History rows also expose **Share link** / **Copy share link** 
 
 Reads an HTTPS URL, a `kunai://` URL, or a compact `k1…` code from your clipboard, resolves it against your local catalog and providers, and launches mpv with any shared timestamp applied once on the first play.
 
+## Invite someone to watch with you
+
+A link can also invite people to a room, where play, pause and jumps are shared. Choose **Watch together** while a video plays, or type `/together`. See [Watch together](/docs/users/watch-together).
+
 ## Launch from the terminal
 
 Trusted open (no confirmation prompt):
@@ -86,6 +90,9 @@ kunai://play?q=<query>&kind=...   # search fallback when no catalog id is known
 | `s` / `e` | Season and episode (1-based)                                                                                                                 |
 | `t`       | Start offset in seconds, `1m23s`, or `1:23`                                                                                                  |
 | `src`     | Optional provider hint                                                                                                                       |
+| `room`    | Room to join, for watching together. Always comes with `rs`                                                                                  |
+| `rs`      | The room's Syncplay server, as `host:port`                                                                                                   |
+| `rw`      | `0` when the room does not wait for someone who is loading                                                                                   |
 | `sq`      | Optional quality hint                                                                                                                        |
 
 ## Examples

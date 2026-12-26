@@ -1,0 +1,78 @@
+---
+title: "Watch together"
+searchTitle: "Watch a film or series together from the terminal"
+description: "Press play, pause and jump with friends far away. Each of you plays your own copy, in Kunai or in Syncplay."
+---
+
+You and your friends start the same film or episode, each on your own computer. When one of you plays, pauses or jumps, it happens for everyone.
+
+Only those moves are shared. The video never goes through a friend's computer, so your source and your quality stay yours.
+
+## Start a room
+
+1. Play something and press `t` in Kunai or mpv. You can also type `/together`. [Every key and command](/docs/users/commands-and-shortcuts).
+2. Choose **Make a room and copy its link**.
+3. Send the link to your friends.
+
+They open the link and choose **Join in Kunai**. If that does not work on their computer, they copy the link and type `/watch` in Kunai, as with [any shared link](/docs/users/share-links). From a terminal it is:
+
+```sh
+kunai --join "<link>"
+```
+
+Someone without Kunai sees on the link's page how to install it.
+
+## While you watch
+
+The **Together** line shows who is here and what they just did.
+
+- **Someone's video is loading.** Everyone waits, for 45 seconds at most. Press play to go on without them.
+- **Someone is a little ahead.** Their video runs 5% slower until it is right again. If they are far off, it jumps.
+- **Someone's copy is longer or shorter.** Kunai tells you, because scenes may then not line up.
+- **Someone starts another episode.** You go there too after 10 seconds. Press `y` to stay.
+- **You lose the connection.** Your video keeps playing, and Kunai joins again by itself.
+
+Press `y` to leave the room. Your video keeps playing. Choose **Say something** in `/together` to send the room a message.
+
+## With friends who use Syncplay
+
+Rooms run on [Syncplay](https://syncplay.pl), a free program with public servers. A friend with Syncplay and their own copy of the film can join your room: they type its server and room name, which `/together` shows.
+
+To join their room, type its name in **Join a room**, or run:
+
+```sh
+kunai --join "syncplay.pl:8999/movie-night"
+```
+
+When a friend's Syncplay joins, it may pause the room or go back to the start. Jump to where you were, and everyone follows.
+
+## What others see
+
+Kunai asks before you join. Then the owner of the server and everyone in the room see:
+
+- the name you picked, which is **Guest** until you change it
+- the title, the episode and its length
+- where you are in it, and whether you are ready
+
+The server also sees your internet address. Kunai never sends your source or its address.
+
+Choose **Title: shown to the room** to send a code instead of the title. People with the same title still match. Someone who guesses the title can check their guess against the code.
+
+A room has no lock. Whoever has its link or name can join, so send it only to your friends.
+
+## Settings
+
+Under **Watch together** in `/settings`:
+
+| Setting                  | What it does                                         |
+| ------------------------ | ---------------------------------------------------- |
+| Your name in rooms       | What the others see                                  |
+| Hide the title           | Sends a code instead of the title                    |
+| Wait for everyone        | Rooms you make pause while someone's video loads     |
+| Your own Syncplay server | Used for rooms you make, in place of the public ones |
+
+## What does not work
+
+- Live streams, because there is no shared place to jump to.
+- Players that Kunai cannot steer, such as those on Android and iPhone. You need [mpv or VLC](/docs/users/mpv-or-vlc) on a computer.
+- The `t` and `y` keys in VLC's window. Press them in Kunai.

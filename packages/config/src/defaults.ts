@@ -169,6 +169,7 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   presencePrivacy: "full",
   presenceDiscordClientId: "",
   presenceDiscordOpenUrl: "",
+  watchTogether: { name: "Guest", server: "", wait: true, hideTitle: false },
   videasySessionToken: "",
   providerRelay: {
     enabled: true,

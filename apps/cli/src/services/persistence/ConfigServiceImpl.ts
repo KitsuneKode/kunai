@@ -48,6 +48,7 @@ import {
   normalizeRunwayTarget,
   normalizeStartupPriority,
   normalizeStringList,
+  normalizeTitleProviderPreferences,
   normalizeVideasySessionExpiresAt,
   isExpiredVideasySession,
 } from "./config-scalar-normalizers";
@@ -129,21 +130,6 @@ function normalizeLanguageProfile<T>(profile: T): KitsuneConfig["animeLanguagePr
     subtitle: normalizeSubtitlePreference(profile.subtitle),
     quality: normalizeQualityPreference(profile.quality),
   };
-}
-
-function normalizeTitleProviderPreferences(
-  value: Record<string, string> | undefined,
-): Record<string, string> {
-  if (!isJsonObject(value)) return {};
-  const normalized: Record<string, string> = {};
-  for (const [titleId, providerId] of Object.entries(value)) {
-    if (!isJsonString(providerId)) continue;
-    const trimmedTitleId = titleId.trim();
-    const trimmedProviderId = providerId.trim();
-    if (!trimmedTitleId || !trimmedProviderId) continue;
-    normalized[trimmedTitleId] = trimmedProviderId;
-  }
-  return normalized;
 }
 
 function normalizeProviderRelayConfig<T>(value: T): ProviderRelayConfig {
@@ -871,6 +857,10 @@ export class ConfigServiceImpl implements ConfigService {
 
   get presenceDiscordOpenUrl(): string {
     return this.config.presenceDiscordOpenUrl;
+  }
+
+  get watchTogether(): KitsuneConfig["watchTogether"] {
+    return this.config.watchTogether;
   }
 
   get videasySessionToken(): string {

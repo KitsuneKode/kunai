@@ -19,9 +19,10 @@ export async function generateMetadata({ params }: SharePageProps): Promise<Meta
   const shared = decodePlaybackTargetWebCode(code);
   if (!shared) return { title: "Invalid share link", robots: { index: false, follow: false } };
   const title = titleFor(shared.ref);
+  const { room } = shared.ref;
   return {
     ...buildPageMetadata({
-      title: `${title}, shared with you`,
+      title: room ? `Watch ${title} together` : `${title}, shared with you`,
       description: `${positionFor(shared.ref)}. Open it in Kunai, or install Kunai first.`,
       path: `/w/${code}`,
       socialImage: "segment",
@@ -57,10 +58,21 @@ function ValidShareLanding({ shared }: { readonly shared: ParsedKunaiShare }) {
               Kunai will search for this title and open the first match.
             </>
           ) : null}
+          {ref.room ? (
+            <>
+              <br />
+              This is an invitation to watch it together. You each play your own copy, and play,
+              pause and jumps are shared.
+            </>
+          ) : null}
         </p>
         <div className="actions">
           <a className="button button--ink" href={encodePlaybackTargetRef(ref, action)}>
-            {action === "download" ? "Download in Kunai" : "Open in Kunai"}
+            {action === "download"
+              ? "Download in Kunai"
+              : ref.room
+                ? "Join in Kunai"
+                : "Open in Kunai"}
           </a>
         </div>
       </PageHead>
@@ -71,8 +83,12 @@ function ValidShareLanding({ shared }: { readonly shared: ParsedKunaiShare }) {
             <p>Install Kunai and copy this link. Then type /watch in Kunai.</p>
             <InstallBox />
             <p className="note">
-              This page stores nothing. Anyone with the link can see the title.{" "}
-              <Link href="/docs/users/share-links">How sharing works</Link>
+              {ref.room
+                ? "This page stores nothing. Anyone with the link can join the room. "
+                : "This page stores nothing. Anyone with the link can see the title. "}
+              <Link href={ref.room ? "/docs/users/watch-together" : "/docs/users/share-links"}>
+                {ref.room ? "How watching together works" : "How sharing works"}
+              </Link>
             </p>
           </div>
           {poster ? <img className="shared__poster" src={poster} alt="" /> : null}

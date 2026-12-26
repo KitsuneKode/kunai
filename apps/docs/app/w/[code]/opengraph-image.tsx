@@ -49,6 +49,8 @@ export default async function ShareOpenGraphImage({
     headline: splitToFit(titleFor(ref), "Shared with Kunai", (lines) =>
       headlineSize(lines, art.textWidth),
     ),
-    line: [positionFor(ref), startFor(ref)].filter(Boolean).join(", "),
+    line: [ref.room && "Watch together", positionFor(ref), startFor(ref)]
+      .filter(Boolean)
+      .join(", "),
   });
 }

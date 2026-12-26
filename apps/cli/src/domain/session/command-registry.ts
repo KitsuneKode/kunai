@@ -34,6 +34,8 @@ export const COMMAND_CONTEXTS = {
     // nothing is selected, which is better discovery than not listing them.
     "playlist-add",
     "queue-season",
+    "together",
+    "leave-room",
     "setup",
     "settings",
     "theme",
@@ -95,6 +97,8 @@ export const COMMAND_CONTEXTS = {
     "toggle-autoskip",
     "stop-after-current",
     "sleep",
+    "together",
+    "leave-room",
     "downloads",
     "library",
     "notifications",
@@ -166,6 +170,8 @@ export const COMMAND_CONTEXTS = {
     "toggle-autoskip",
     "stop-after-current",
     "sleep",
+    "together",
+    "leave-room",
     "previous",
     "next-season",
     "provider",
@@ -384,6 +390,8 @@ function resolveCommandState(id: AppCommandId, state: SessionState): ResolvedCom
     isPlaybackSessionActive(state.playbackStatus) || state.playbackStatus === "error";
 
   switch (id) {
+    case "together":
+    case "leave-room":
     case "setup":
     case "search":
     case "filters":
@@ -483,29 +491,13 @@ function resolveCommandState(id: AppCommandId, state: SessionState): ResolvedCom
       }
       return { enabled: true };
 
-    case "toggle-autoplay":
-      if (state.currentTitle?.type !== "series" || !hasEpisode) {
-        return {
-          enabled: false,
-          reason: "Only for episodes.",
-        };
-      }
-      return { enabled: true };
-
-    case "toggle-autoskip":
-      if (state.currentTitle?.type !== "series" || !hasEpisode) {
-        return {
-          enabled: false,
-          reason: "Only for episodes.",
-        };
-      }
-      return { enabled: true };
-
     case "sleep":
       return isPlaybackSessionActive(state.playbackStatus) || state.autoNext
         ? { enabled: true }
         : { enabled: false, reason: "Play something first." };
 
+    case "toggle-autoplay":
+    case "toggle-autoskip":
     case "stop-after-current":
       if (state.currentTitle?.type !== "series" || !hasEpisode) {
         return {

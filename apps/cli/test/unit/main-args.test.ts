@@ -217,6 +217,10 @@ test("parseArgs rejects --open combined with --handoff-url", () => {
       "kunai://play?cat=tmdb%3A438631",
     ]),
   ).toThrow(CliUsageError);
+  expect(() => parseArgs(["--join", "night", "--open", "kunai://play?cat=tmdb%3A1"])).toThrow(
+    CliUsageError,
+  );
+  expect(parseArgs(["--join", "night"]).join).toBe("night");
 });
 
 test("parseArgs rejects whitespace inside a handoff URL", () => {

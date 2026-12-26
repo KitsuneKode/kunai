@@ -122,11 +122,13 @@ export function applyTitleProviderPreferenceToSession(
   if (provider) {
     const providerLane = resolveProviderLaneFromMetadata(provider.metadata);
     if (mode && !providerLaneMatchesMode(providerLane, mode)) return false;
-    container.stateManager.dispatch({
-      type: "SET_MODE",
-      mode: providerLaneToShellMode(providerLane),
-      provider: preferred,
-    });
+    const wanted = providerLaneToShellMode(providerLane);
+    // SET_MODE forgets the title that is being opened, so only for a real change of mode.
+    container.stateManager.dispatch(
+      state.mode === wanted
+        ? { type: "SET_PROVIDER", provider: preferred }
+        : { type: "SET_MODE", mode: wanted, provider: preferred },
+    );
   } else {
     container.stateManager.dispatch({ type: "SET_PROVIDER", provider: preferred });
   }

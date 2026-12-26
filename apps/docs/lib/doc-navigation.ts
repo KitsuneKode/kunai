@@ -182,6 +182,13 @@ export const docNavEntries: readonly DocNavEntry[] = [
     surfaces: ["hub"],
   },
   {
+    title: "Watch together",
+    href: "/docs/users/watch-together",
+    description: "Play, pause and jump with friends far away.",
+    group: "daily",
+    surfaces: ["hub"],
+  },
+  {
     title: "Commands and sources",
     href: "/docs/users/feature-tour",
     description: "Look up what each command and source supports.",
