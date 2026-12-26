@@ -31,5 +31,5 @@
   "packages/storage/src/migrations.ts": 1240,
   "packages/storage/src/repositories/download-jobs.ts": 1148,
   "packages/storage/src/repositories/history.ts": 1048,
-  "packages/types/src/index.ts": 888
+  "packages/types/src/index.ts": 870
 }

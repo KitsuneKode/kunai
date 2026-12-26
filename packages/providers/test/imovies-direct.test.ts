@@ -108,6 +108,20 @@ describe("iMovies direct resolver", () => {
     expect(result.streams[0]?.sourceId).toContain("castle");
   });
 
+  test("a request given up while Prime answers is cancelled, not a missing title", async () => {
+    const stop = new AbortController();
+    const context = contextWith((url) => {
+      if (!url.includes("/api/stream/direct/prime/")) return undefined;
+      stop.abort();
+      throw new DOMException("stopped", "AbortError");
+    });
+    const result = await imoviesProviderModule.resolve(MOVIE_INPUT, {
+      ...context,
+      signal: stop.signal,
+    });
+    expect(result.failures.at(-1)?.code).toBe("cancelled");
+  });
+
   test("addresses TV episodes via /api/stream/tv/{tmdb}/{season}/{episode}", async () => {
     const seen: string[] = [];
     const result = await imoviesProviderModule.resolve(

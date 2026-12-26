@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-26T00:54:11Z"
+lastReviewed: "2026-12-26T01:32:35Z"
 ---
 
 # Kunai — Provider Guide
@@ -259,8 +259,8 @@ below is for the smaller case of moving a host or switching a source off.
   ones (`source-updates.ts`, `live-sources.ts`).
 - **Ways back.** `kunai providers rollback` returns to the previous pack, then to
   the bundled sources, and automatic updates stay off until someone asks for
-  one. `reset` removes packs. "Fix sources automatically" in Settings turns the
-  whole thing off. A pack that does not load is refused for good and the bundled
+  one. `reset` removes packs. "Fix sources automatically" in Settings stops the
+  checks; an update that is already installed stays in use. A pack that does not load is refused for good and the bundled
   sources stay.
 - **Publishing.** `.github/workflows/source-pack.yml` builds the pack, tries
   every source, and waits for approval of `release-production`. It then signs,

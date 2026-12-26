@@ -230,7 +230,10 @@ export async function updateSourcePack(
     const opened = openSignedSourcePack(JSON.parse(text) as JsonValue, store.publicKey);
     if (!opened.ok) return { status: "failed", reason: opened.reason };
     const { manifest } = opened.signed;
-    await change(store, () => ({ checkedAtMs: store.now(), hold: false }));
+    await change(store, (state) => ({
+      checkedAtMs: store.now(),
+      hold: options.asked ? false : state.hold,
+    }));
 
     if (manifest.api !== SOURCE_PACK_API) {
       return options.asked
@@ -262,14 +265,21 @@ export async function updateSourcePack(
     const modules = await runSourcePack(code, manifest.sources);
     mkdirSync(store.dir, { recursive: true });
     await writeAtomicText(scriptPath(store, manifest), code);
-    const after = await change(store, (state) => ({
-      active: opened.signed,
-      previous:
-        state.active?.manifest.revision === manifest.revision ? state.previous : state.active,
-      highestRevision: Math.max(state.highestRevision, manifest.revision),
-      refused: null,
-    }));
+    let undone = false;
+    const after = await change(store, (state) => {
+      // Someone undid the sources while this was downloading: what they chose stands.
+      undone = state.hold;
+      if (undone) return { refused: null };
+      return {
+        active: opened.signed,
+        previous:
+          state.active?.manifest.revision === manifest.revision ? state.previous : state.active,
+        highestRevision: Math.max(state.highestRevision, manifest.revision),
+        refused: null,
+      };
+    });
     removeOldScripts(store, after);
+    if (undone) return { status: "skipped" };
     return { status: "updated", manifest, modules };
   } catch (error) {
     return { status: "failed", reason: error instanceof Error ? error.message : String(error) };

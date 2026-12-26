@@ -20,6 +20,8 @@ export type SourceUpdateReason = "background" | "source-down" | "asked";
 /** The running app's side of source packs: load the installed one, fetch newer ones, undo. */
 export type SourceUpdates = {
   readonly modules: readonly CoreProviderModule[];
+  /** False for a source whose update was taken back while the app runs. */
+  readonly has: (providerId: string) => boolean;
   /** Load the installed pack once. Called after the first frame, or by the first source call. */
   readonly ready: () => Promise<void>;
   readonly refresh: (why: SourceUpdateReason) => Promise<SourcePackUpdate>;
@@ -59,7 +61,8 @@ export function createSourceUpdates(input: {
 
   async function load(): Promise<void> {
     const pack = await loadActiveSourcePack(store);
-    if (pack) live.use(pack.modules);
+    // Another Kunai may have undone the update since this one read it at start.
+    live.use(pack?.modules ?? []);
   }
   function ready(): Promise<void> {
     loading ??= load();
@@ -68,6 +71,7 @@ export function createSourceUpdates(input: {
 
   return {
     modules: live.modules,
+    has: live.has,
     ready,
     revision: () => activeSourcePack(store)?.revision ?? null,
     async refresh(why) {
