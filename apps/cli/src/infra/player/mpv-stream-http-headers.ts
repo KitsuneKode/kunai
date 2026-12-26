@@ -292,6 +292,7 @@ export type PersistentLoadfileOptions = {
   readonly slang?: string;
   readonly sid?: "no" | "auto";
   readonly vid?: "no" | "auto";
+  readonly "force-window"?: "no" | "yes";
   readonly "subs-fallback"?: "no" | "default" | "yes";
   readonly "chapters-file"?: string;
   /** mpv's `--ytdl` is a yes/no flag: whether ytdl_hook runs at all. */
@@ -395,8 +396,10 @@ export function buildPersistentLoadfileOptions(
 
   if (ytdlOptions?.audioOnly === true) {
     loadOptions.vid = "no";
+    loadOptions["force-window"] = "no";
   } else if (ytdlOptions?.audioOnly === false) {
     loadOptions.vid = "auto";
+    loadOptions["force-window"] = "yes";
   }
   if (ytdlOptions?.chaptersFile) {
     loadOptions["chapters-file"] = ytdlOptions.chaptersFile;

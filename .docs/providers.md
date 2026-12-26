@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-24T18:00:00Z"
+lastReviewed: "2026-12-25T21:04:59Z"
 ---
 
 # Kunai — Provider Guide
@@ -231,8 +231,10 @@ below is for the smaller case of moving a host or switching a source off.
 
 - **What is in it.** All sources except YouTube (`SOURCE_ROSTER` in
   `packages/providers/src/source-roster.ts`), bundled into one script of about
-  120 KB. A pack updates sources the app already ships. A new source still needs
-  a release, because the app holds its name, order and settings.
+  120 KB. A pack also brings sources the app never shipped (Kunai 0.7 and later;
+  older apps ignore them). They join at the next start, after the shipped ones
+  unless the hotfix manifest's lane order says otherwise, and leave when the pack
+  is rolled back. A retired id never comes back this way.
 - **Contract.** `packages/providers/src/pack/` is the whole boundary.
   `format.ts` is the manifest, `host.ts` the only things a pack may import
   (`PACK_BUILTINS`, `PACK_BUN_APIS`). Apps already installed cannot be changed,
@@ -432,7 +434,7 @@ Provider priority is user-configurable:
 - `provider` / `animeProvider` remain the default provider for a new session mode.
 - `providerPriority` controls movie/series fallback and picker order.
   New profiles start with `movy`. The fallback order in
-  `packages/config/src/defaults.ts` is `["vidrock", "punkflix", "kaizoku-films", "cineruv", "vidlink", "rivestream", "modiplay"]`.
+  `packages/config/src/defaults.ts` is `["vidrock", "punkflix", "kaizoku-films", "cineruv", "vidlink", "imovies", "rivestream", "modiplay"]`.
   Revision 15 retired Videasy and removed saved `videasy` and `vidking` entries.
   Revision 18 retired MoanaTV: it answers other apps with a fifteen second
   notice asking people to watch on its own site, for every title.
@@ -836,6 +838,7 @@ only the contracts every provider must honour.
 | Rivestream          | [rivestream.md](./provider-dossiers/rivestream.md)                                                                            |
 | VidRock             | [vidrock.md](./provider-dossiers/vidrock.md)                                                                                  |
 | PunkFlix            | [punkflix.md](./provider-dossiers/punkflix.md)                                                                                |
+| iMovies             | [imovies.md](./provider-dossiers/imovies.md)                                                                                  |
 | Kaizoku             | [kaizoku.md](./provider-dossiers/kaizoku.md)                                                                                  |
 | PirateXPlay         | [piratexplay.md](./provider-dossiers/piratexplay.md)                                                                          |
 | Videasy (retired)   | [videasy.md](./provider-dossiers/videasy.md) — historical shutdown record                                                     |
@@ -860,8 +863,8 @@ check the [mpv fixtures](../apps/cli/test/live/mpv-playback-fixtures.ts) and req
 decode of the requested frame count. Record a skipped player check as unverified.
 
 `anilight` is the **default** anime provider (`animeProvider: "anilight"`,
-`animeProviderPriority: ["anizone", "kaizoku", "anidap", "kickassanime", "piratexplay", "hianime", "animegg", "allanime", "miruro"]`,
-provider-defaults revision 21). Revision 16 moved the lane default off HiAnime:
+`animeProviderPriority: ["anizone", "kaizoku", "anidap", "kickassanime", "piratexplay", "koianime", "hianime", "animegg", "allanime", "miruro"]`,
+provider-defaults revision 22). Revision 16 moved the lane default off HiAnime:
 HiAnime is the richer residential provider but Cloudflare-blocks datacenter egress
 structurally — the 2026-12-17 release signoff failed its anime lane from GitHub
 runners twice while every lane passed residentially — and users behind filtered
@@ -977,6 +980,7 @@ default to the table — a bump alone stamps configs without changing them.
 | `modiplay`      | movie, series | direct-http | `packages/providers/src/modiplay/direct.ts`      |
 | `punkflix`      | movie, series | direct-http | `packages/providers/src/punkflix/direct.ts`      |
 | `kaizoku-films` | movie, series | direct-http | `packages/providers/src/kaizoku-films/direct.ts` |
+| `imovies`       | movie, series | direct-http | `packages/providers/src/imovies/direct.ts`       |
 | `kaizoku`       | anime         | direct-http | `packages/providers/src/kaizoku/direct.ts`       |
 | `piratexplay`   | anime         | direct-http | `packages/providers/src/piratexplay/direct.ts`   |
 | `anizone`       | anime         | direct-http | `packages/providers/src/anizone/direct.ts`       |

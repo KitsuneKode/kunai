@@ -15,7 +15,7 @@ import {
   updateSourcePack,
   type SourcePackStore,
 } from "@/services/providers/source-pack";
-import { createSourceUpdates } from "@/services/providers/source-updates";
+import { createSourceUpdates, loadAddedSources } from "@/services/providers/source-updates";
 import {
   createProviderRuntimeContext,
   ProviderResolveFailureError,
@@ -284,6 +284,44 @@ test("a running call finishes on its version; the next call uses the new one", a
   expect(live.modules).toHaveLength(1);
   live.use([]);
   expect(source?.manifest.displayName).toBe("bundled");
+});
+
+test("a source the app never shipped joins at the next start, and goes when the update does", async () => {
+  const bundled = [fake("bundled")];
+  const start = async () =>
+    createSourceUpdates({
+      bundled,
+      added: await loadAddedSources(store(), bundled),
+      store: store(),
+      automatic: () => true,
+      offline: () => false,
+    });
+  const ids = (updates: Awaited<ReturnType<typeof start>>) =>
+    updates.modules.map(({ providerId }) => providerId);
+
+  publish(2_000, script("fixed"));
+  const first = await start();
+  await first.refresh("asked");
+  expect(ids(await start())).toEqual(["vidlink"]);
+
+  publish(3_000, script("hello", "newsource"), { sources: ["newsource"] });
+  expect((await first.refresh("asked")).status).toBe("updated");
+  expect(ids(first)).toEqual(["vidlink"]);
+  expect(await answer(first.modules)).toBe("bundled");
+
+  const second = await start();
+  expect(ids(second)).toEqual(["vidlink", "newsource"]);
+  expect(await answer(second.modules.slice(1))).toBe("hello");
+
+  await second.rollback();
+  expect(await answer(second.modules.slice(1))).toContain("taken back");
+  expect(ids(await start())).toEqual(["vidlink"]);
+});
+
+test("a retired source does not come back with an update", async () => {
+  publish(2_000, script("old", "vidking"), { sources: ["vidking"] });
+  await updateSourcePack(store());
+  expect(await loadAddedSources(store(), [fake("bundled")])).toEqual([]);
 });
 
 test("the app applies an update at once, checks at most every few hours, and obeys the setting", async () => {

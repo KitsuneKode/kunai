@@ -56,12 +56,14 @@ const PROVIDER_ID_CONSTANTS: Record<string, string> = {
   RIVESTREAM_PROVIDER_ID: "rivestream",
   VIDROCK_PROVIDER_ID: "vidrock",
   KAIZOKU_PROVIDER_ID: "kaizoku",
+  KOIANIME_PROVIDER_ID: "koianime",
   CINERUV_PROVIDER_ID: "cineruv",
   MODIPLAY_PROVIDER_ID: "modiplay",
   PIRATEXPLAY_PROVIDER_ID: "piratexplay",
   PUNKFLIX_PROVIDER_ID: "punkflix",
   VIDLINK_PROVIDER_ID: "vidlink",
   KAIZOKU_FILMS_PROVIDER_ID: "kaizoku-films",
+  IMOVIES_PROVIDER_ID: "imovies",
   YOUTUBE_PROVIDER_ID: "youtube",
 };
 

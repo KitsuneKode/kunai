@@ -306,11 +306,11 @@ describe("release build shared options", () => {
     // Pinned on purpose: raising the ratchet has to be a deliberate edit with a
     // documented measurement in build-shared.ts, not a number that drifts up
     // whenever a bundle grows.
-    // Last raised 3452 → 3465 for YouTube's chapters, sponsor skipping and searches, measured with
+    // Last raised 3479 → 3513 for watching together, measured with
     // Bun 1.5.0 (see build-shared.ts).
-    expect(NPM_BUNDLE_BUDGET_KB).toBe(3_465);
-    expect(() => assertNpmBundleBudget(3_548_160)).not.toThrow();
-    expect(() => assertNpmBundleBudget(3_548_161)).toThrow("budget 3465 KiB");
+    expect(NPM_BUNDLE_BUDGET_KB).toBe(3_513);
+    expect(() => assertNpmBundleBudget(3_597_312)).not.toThrow();
+    expect(() => assertNpmBundleBudget(3_597_313)).toThrow("budget 3513 KiB");
   });
 
   test("enforces per-target compiled binary size budget and supports bytecode opt-in", () => {

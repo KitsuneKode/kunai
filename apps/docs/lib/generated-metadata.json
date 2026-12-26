@@ -11,6 +11,7 @@
     "modiplay",
     "punkflix",
     "kaizoku-films",
+    "imovies",
     "hianime",
     "miruro",
     "animegg",
@@ -21,6 +22,7 @@
     "piratexplay",
     "anidap",
     "allanime",
+    "koianime",
     "youtube"
   ],
   "providers": [
@@ -138,6 +140,21 @@
         "One GET per server, keyed by TMDB id. Each server is a different upstream with its own video host.",
         "The best server is asked first and alone; the others fill its gaps two at a time.",
         "A server that is cooling down answers 429 with code COOLDOWN; it is skipped, never retried."
+      ]
+    },
+    {
+      "id": "imovies",
+      "displayName": "iMovies",
+      "description": "Films and series up to 4K via Prime (thugtv.st) with direct HLS fallbacks",
+      "domain": "imovies.st",
+      "recommended": false,
+      "mediaKinds": ["movie", "series"],
+      "capabilities": ["source-resolve", "subtitle-resolve", "multi-source", "quality-ranked"],
+      "notes": [
+        "Unencrypted TMDB-addressed JSON API: GET imovies.st/api/stream/{movie|tv}/{tmdbId}[/{s}/{e}].",
+        "Prioritizes Prime (media2.thugtv.st, up to 4K, distinct from existing roster CDNs) resolved via /api{resolvePath}.",
+        "Falls back to other direct HLS lanes (MovieBox when available, Citadel on img1.hscow.com which overlaps Cineruv VidZee v6).",
+        "Skips iframe embed entries; local HTTP only."
       ]
     },
     {
@@ -335,6 +352,20 @@
         "The active CLI path is browserless; unsupported extracted embeds should return deterministic failure.",
         "Source inventory: Default, Yt-mp4, S-mp4, Mp4 (mp4upload scrape), Luf-Mp4, Ak. Filemoon is gone.",
         "2026-10: mkissa crypto rotates buildId + every derivation constant together (81 → 119 → 140 → 171 → 177 → 181 → 189; 177 moved the boot payload to group/lane/host/buildId/epoch and added an env-gated mask XOR; 181 moved it to buildId:group:host:epoch:lane; 189 moved it to epoch|lane|group|host|buildId). GET persisted queries miss on 189, so episode resolve POSTs the desktop document once. Pinning the buildId alone is rejected invalid_boot_token. ani-cli v5 moved primary to anidb.app."
+      ]
+    },
+    {
+      "id": "koianime",
+      "displayName": "KOIanime",
+      "description": "Dual-audio anime HLS (1080p) with styled ASS/SRT subtitles via FlixCloud",
+      "domain": "koianime.lol",
+      "recommended": false,
+      "mediaKinds": ["anime"],
+      "capabilities": ["source-resolve", "subtitle-resolve", "quality-ranked"],
+      "notes": [
+        "Queries `hd1` by AniList id, episode, and `sub` or `dub`. KOIanime proxies the FlixCloud HLS master as plain `#EXTM3U` carrying both `jpn` and `eng` audio tracks when available.",
+        "External subtitles are served directly from `lostdreamland.cc` (`.ass` and `.srt`), with full translations sorted ahead of signs/songs, forced, OCR, and AI dubtitle tracks.",
+        "Other KOIanime slots (`hd2`–`hd4`) are skipped because they returned empty, 502, or 501 (protected gate player)."
       ]
     },
     {
@@ -1683,11 +1714,30 @@
     }
   ],
   "providerDefaults": {
-    "revision": 21,
+    "revision": 22,
     "series": {
       "defaultProvider": "movy",
-      "fallbackPriority": ["vidrock", "punkflix", "kaizoku-films", "cineruv", "vidlink", "rivestream", "modiplay"],
-      "order": ["movy", "vidrock", "punkflix", "kaizoku-films", "cineruv", "vidlink", "rivestream", "modiplay"]
+      "fallbackPriority": [
+        "vidrock",
+        "punkflix",
+        "kaizoku-films",
+        "cineruv",
+        "vidlink",
+        "imovies",
+        "rivestream",
+        "modiplay"
+      ],
+      "order": [
+        "movy",
+        "vidrock",
+        "punkflix",
+        "kaizoku-films",
+        "cineruv",
+        "vidlink",
+        "imovies",
+        "rivestream",
+        "modiplay"
+      ]
     },
     "anime": {
       "defaultProvider": "anilight",
@@ -1697,6 +1747,7 @@
         "anidap",
         "kickassanime",
         "piratexplay",
+        "koianime",
         "hianime",
         "animegg",
         "allanime",
@@ -1709,6 +1760,7 @@
         "anidap",
         "kickassanime",
         "piratexplay",
+        "koianime",
         "hianime",
         "animegg",
         "allanime",

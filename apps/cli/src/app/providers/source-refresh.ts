@@ -1,4 +1,5 @@
 import type { Container } from "@/container";
+import { loadPublishedCheck } from "@/services/playback/published-check";
 import {
   getActiveProviderHotfixManifest,
   groupProvidersByLane,
@@ -21,6 +22,7 @@ export async function refreshSourcesAfterStartup(container: RefreshContainer): P
   await container.sourceUpdates.ready();
   const { offlineMode, sourceUpdates } = container.config.getRaw();
   if (offlineMode || !sourceUpdates) return;
+  void loadPublishedCheck();
 
   const [pack, manifest] = await Promise.all([
     container.sourceUpdates.refresh("background"),

@@ -20,7 +20,7 @@ export async function checkLive(): Promise<readonly LiveCheck[]> {
     { getKunaiPaths },
     bootstrap,
     { createProviderPrioritySnapshot },
-    { createSourceUpdates },
+    { createSourceUpdates, loadAddedSources },
     { sourcePackStore },
     tmdb,
     { postAniListGraphql },
@@ -50,11 +50,14 @@ export async function checkLive(): Promise<readonly LiveCheck[]> {
     () => undefined,
   );
   core.setProviderDohResolver(dohResolver);
+  const bundled = await bootstrap.loadProductionProviderModules(
+    createProviderPrioritySnapshot(settings),
+  );
+  const store = sourcePackStore();
   const { modules } = createSourceUpdates({
-    bundled: await bootstrap.loadProductionProviderModules(
-      createProviderPrioritySnapshot(settings),
-    ),
-    store: sourcePackStore(),
+    bundled,
+    added: await loadAddedSources(store, bundled),
+    store,
     automatic: () => false,
     offline: () => true,
   });

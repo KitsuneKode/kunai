@@ -25,6 +25,8 @@ export interface PlaybackRunState {
   playbackSession: PlaybackSessionState;
   /** How the next iteration should start the episode (beginning/resume/navigation). */
   pendingStart: PlaybackStartIntent;
+  /** Where the play that just ended was asked to begin. */
+  lastStart: PlaybackStartIntent;
   /** Provider override active only for this session, distinct from the configured provider. */
   sessionSoftProviderId: string | null;
   /** Source-refresh intent queued by a menu/recover action for the next resolve. */
@@ -65,6 +67,7 @@ export function createPlaybackRunState(init: {
   return {
     playbackSession: init.playbackSession,
     pendingStart: init.pendingStart,
+    lastStart: init.pendingStart,
     sessionSoftProviderId: null,
     pendingSourceRefreshAction: null,
     pendingRecomputeSources: false,

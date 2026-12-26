@@ -21,6 +21,7 @@
 //     playback-post-play-entry.ts    the post-play menu
 // =============================================================================
 
+import { consumeShareBootstrapStartSeconds } from "@/app/bootstrap/share-bootstrap-start";
 import type { EpisodePrefetchTiming } from "@/app/playback/episode-prefetch";
 import { resetLateSubtitleLookups } from "@/app/playback/late-subtitle-resolver";
 import {
@@ -134,7 +135,11 @@ export class PlaybackPhase implements Phase<TitleInfo, PlaybackOutcome> {
 
     try {
       const blocked = await gatePlaybackStart(session, title);
-      if (blocked) return blocked;
+      if (blocked) {
+        // A link's start time belongs to this title, not to the next one picked.
+        consumeShareBootstrapStartSeconds();
+        return blocked;
+      }
 
       // A link that led here can invite to a room. That is asked before anything plays.
       await context.container.watchTogether.answerInvite();

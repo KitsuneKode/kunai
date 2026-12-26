@@ -122,3 +122,65 @@ test("writeMpvChaptersFile and removeMpvChaptersFile manage chapter files correc
     rmSync(cacheDir, { recursive: true, force: true });
   }
 });
+
+const NO_MARKS = {
+  tmdbId: "yt",
+  type: "movie",
+  intro: [],
+  credits: [],
+  recap: [],
+  preview: [],
+} as const;
+
+test("a creator's chapter resumes after a sponsor inside it", () => {
+  const segments = buildChapterSegmentsFromTiming({
+    ...NO_MARKS,
+    chapters: [
+      { startMs: 0, endMs: 60_000, title: "Opening" },
+      { startMs: 60_000, endMs: 180_000, title: "Build" },
+    ],
+    sponsor: [{ startMs: 30_000, endMs: 55_000 }],
+  });
+  expect(segments).toEqual([
+    { startMs: 0, endMs: 30_000, title: "Opening" },
+    { startMs: 30_000, endMs: 55_000, title: "Sponsor" },
+    { startMs: 55_000, endMs: 60_000, title: "Opening" },
+    { startMs: 60_000, endMs: 180_000, title: "Build" },
+  ]);
+});
+
+test("a sponsor that starts with a chapter, or runs into the next, never overlaps it", () => {
+  const segments = buildChapterSegmentsFromTiming({
+    ...NO_MARKS,
+    chapters: [
+      { startMs: 0, endMs: 60_000, title: "Opening" },
+      { startMs: 60_000, endMs: 180_000, title: "Build" },
+    ],
+    sponsor: [
+      { startMs: 0, endMs: 10_000 },
+      { startMs: 50_000, endMs: 70_000 },
+    ],
+  });
+  expect(segments.map(({ startMs, endMs }) => [startMs, endMs])).toEqual([
+    [0, 10_000],
+    [10_000, 50_000],
+    [50_000, 70_000],
+    [70_000, 180_000],
+  ]);
+});
+
+test("the video goes on after its last sponsor", () => {
+  const segments = buildChapterSegmentsFromTiming({
+    ...NO_MARKS,
+    sponsor: [{ startMs: 30_000, endMs: 55_000, label: "Self-promo" }],
+  });
+  expect(segments.at(-1)).toMatchObject({ startMs: 55_000, title: "Episode" });
+});
+
+test("a very short chapter nothing cuts is kept", () => {
+  const chapters = [
+    { startMs: 0, endMs: 500, title: "Opening" },
+    { startMs: 500, endMs: 60_000, title: "Main" },
+  ];
+  expect(buildChapterSegmentsFromTiming({ ...NO_MARKS, chapters })).toEqual(chapters);
+});

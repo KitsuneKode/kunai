@@ -230,6 +230,24 @@ const INHERITED_ANIME_DEFAULTS: readonly {
       ["anizone", "kaizoku", "anidap", "kickassanime", "hianime", "animegg", "allanime", "miruro"],
     ],
   },
+  // Revision 21 shipped in v0.5.0. Revision 22 adds KOIanime behind PirateXPlay.
+  {
+    revision: 21,
+    animeProvider: "anilight",
+    priorities: [
+      [
+        "anizone",
+        "kaizoku",
+        "anidap",
+        "kickassanime",
+        "piratexplay",
+        "hianime",
+        "animegg",
+        "allanime",
+        "miruro",
+      ],
+    ],
+  },
 ];
 
 export function shouldMigrateInheritedAnimeDefaults(loaded: Partial<KitsuneConfig>): boolean {
@@ -353,6 +371,14 @@ const INHERITED_SERIES_DEFAULTS: readonly {
     provider: "movy",
     priorities: [["vidrock", "cineruv", "vidlink", "rivestream", "modiplay"]],
   },
+  // Revisions 20-21 added PunkFlix and Kaizoku. Revision 22 adds iMovies.
+  ...[20, 21].map((revision) => ({
+    revision,
+    provider: "movy",
+    priorities: [
+      ["vidrock", "punkflix", "kaizoku-films", "cineruv", "vidlink", "rivestream", "modiplay"],
+    ],
+  })),
 ];
 
 /**

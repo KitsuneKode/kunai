@@ -36,6 +36,39 @@ function sanitizeChapterTitle(title: string): string {
     .trim();
 }
 
+/** Shorter leftovers than this are not worth a chapter of their own. */
+const MIN_PIECE_MS = 1_000;
+
+/** The creator's chapters with each marked range cut out, and the chapter resuming after it. */
+function splitChaptersAround(
+  chapters: readonly ChapterSegment[],
+  markers: readonly ChapterSegment[],
+): readonly ChapterSegment[] {
+  const cuts = markers
+    .map(({ startMs, endMs, title }, index) => ({
+      startMs,
+      endMs: Math.min(endMs, markers[index + 1]?.startMs ?? endMs),
+      title,
+    }))
+    .filter((cut) => cut.endMs > cut.startMs);
+  const pieces: ChapterSegment[] = [...cuts];
+  chapters.forEach((chapter, index) => {
+    const end = Math.min(chapter.endMs, chapters[index + 1]?.startMs ?? chapter.endMs);
+    let from = chapter.startMs;
+    for (const cut of cuts) {
+      if (cut.endMs <= from || cut.startMs >= end) continue;
+      if (cut.startMs - from >= MIN_PIECE_MS) {
+        pieces.push({ startMs: from, endMs: cut.startMs, title: chapter.title });
+      }
+      from = Math.max(from, cut.endMs);
+    }
+    if (from === chapter.startMs ? end > from : end - from >= MIN_PIECE_MS) {
+      pieces.push({ startMs: from, endMs: end, title: chapter.title });
+    }
+  });
+  return pieces.sort((a, b) => a.startMs - b.startMs);
+}
+
 /**
  * Builds non-overlapping, continuous chapter segments from timing metadata.
  */
@@ -45,7 +78,7 @@ export function buildChapterSegmentsFromTiming(
 ): readonly ChapterSegment[] {
   if (!timing) return [];
 
-  const markers: Array<{ startMs: number; endMs: number; title: string }> = [];
+  const markers: Array<ChapterSegment & { readonly key: string }> = [];
   for (const { key, title, fallbackMs } of MARKER_KINDS) {
     for (const range of timing[key] ?? []) {
       const startMs = range?.startMs;
@@ -53,6 +86,7 @@ export function buildChapterSegmentsFromTiming(
       const endMs = range.endMs;
       const hasEnd = endMs !== undefined && endMs !== null && endMs > startMs;
       markers.push({
+        key,
         startMs: Math.round(startMs),
         endMs: Math.round(hasEnd ? endMs : startMs + fallbackMs),
         title: range.label?.trim() || title,
@@ -72,27 +106,11 @@ export function buildChapterSegmentsFromTiming(
     .filter((ch) => ch.title.length > 0)
     .sort((a, b) => a.startMs - b.startMs);
 
-  if (creatorChapters.length > 0) {
-    if (markers.length === 0) return creatorChapters;
-    const combined = [...creatorChapters, ...markers].sort(
-      (a, b) => a.startMs - b.startMs || a.endMs - b.endMs,
-    );
-    const out: ChapterSegment[] = [];
-    for (let i = 0; i < combined.length; i++) {
-      const item = combined[i];
-      if (!item) continue;
-      const next = combined[i + 1];
-      const endMs = next
-        ? Math.max(item.startMs + 100, Math.min(item.endMs, next.startMs))
-        : item.endMs;
-      out.push({ startMs: item.startMs, endMs, title: item.title });
-    }
-    return out;
-  }
+  markers.sort((a, b) => a.startMs - b.startMs || a.endMs - b.endMs);
+
+  if (creatorChapters.length > 0) return splitChaptersAround(creatorChapters, markers);
 
   if (markers.length === 0) return [];
-
-  markers.sort((a, b) => a.startMs - b.startMs);
 
   const chapters: ChapterSegment[] = [];
   let cursor = 0;
@@ -136,7 +154,7 @@ export function buildChapterSegmentsFromTiming(
       endMs: Math.max(cursor + 1000, fallbackDurationMs),
       title: "Epilogue",
     });
-  } else if (lastMarker?.title === "Intro" || lastMarker?.title === "Recap") {
+  } else if (lastMarker && ["intro", "recap", "sponsor"].includes(lastMarker.key)) {
     chapters.push({
       startMs: cursor,
       endMs: Math.max(cursor + 1000, fallbackDurationMs),
