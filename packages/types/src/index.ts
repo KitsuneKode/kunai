@@ -483,6 +483,8 @@ export interface ProviderHealth {
   readonly consecutiveFailures?: number;
   readonly subtitleSuccessRate?: number;
   readonly streamSurvivalRate?: number;
+  /** When a player last said how a stream went. Checks renew `checkedAt`, never this. */
+  readonly streamObservedAt?: string;
 }
 
 export interface ProviderHealthDelta {

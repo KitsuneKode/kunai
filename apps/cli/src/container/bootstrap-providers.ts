@@ -186,10 +186,12 @@ export async function bootstrapProviders(
 
   // An addon id is available only while the experimental feature is on and the
   // addon is still installed — read fresh so a standalone disable is honoured
-  // by every registry lookup without restarting.
+  // by every registry lookup without restarting. A source whose update was undone
+  // goes the same way, or playback would still use what it found earlier.
   const isProviderAvailable = (id: string) =>
-    !isStremioAddonProviderId(id) ||
-    (addonsEnabled() && isStremioAddonInstalled(config.stremioAddons, id));
+    isStremioAddonProviderId(id)
+      ? addonsEnabled() && isStremioAddonInstalled(config.stremioAddons, id)
+      : sourceUpdates.has(id);
   const providerRegistry = createProviderRegistry(
     engine,
     {

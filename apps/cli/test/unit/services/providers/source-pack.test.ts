@@ -79,9 +79,18 @@ function store(overrides: Partial<SourcePackStore> = {}): SourcePackStore {
   };
 }
 
+const manifestOf = (id: string) => ({
+  id,
+  displayName: id,
+  domain: `${id}.example`,
+  mediaKinds: ["movie"],
+  capabilities: [],
+  runtimePorts: [],
+});
+
 /** A pack with one source that answers with `says`. */
 function script(says: string, id = "vidlink"): string {
-  return `kunaiHost.provide(async () => [{ providerId: "${id}", manifest: { id: "${id}" },
+  return `kunaiHost.provide(async () => [{ providerId: "${id}", manifest: ${JSON.stringify(manifestOf(id))},
     resolve: async () => { throw new Error(decodeURIComponent("${encodeURIComponent(says)}")); } }]);`;
 }
 
@@ -188,6 +197,34 @@ test("a pack that fails is refused once and never tried again", async () => {
 
   publish(2_001, script("repaired"));
   expect((await updateSourcePack(store())).status).toBe("updated");
+});
+
+test("a source without what the app reads at start is refused, not started", async () => {
+  const bare = `kunaiHost.provide(async () => [{ providerId: "newsource",
+    manifest: { id: "newsource" }, resolve: async () => null }]);`;
+  publish(2_000, bare, { sources: ["newsource"] });
+  expect(await updateSourcePack(store())).toMatchObject({
+    status: "failed",
+    reason: "newsource is not a usable source",
+  });
+  expect(await loadAddedSources(store(), [fake("bundled")])).toEqual([]);
+});
+
+test("a rollback during an automatic update wins over it", async () => {
+  publish(2_000, script("first"));
+  await updateSourcePack(store());
+  publish(3_000, script("second"));
+  const slow = store();
+  const update = await updateSourcePack({
+    ...slow,
+    fetchImpl: async (url, init) => {
+      if (url.includes("3000")) await rollbackSourcePack(store());
+      return slow.fetchImpl(url, init);
+    },
+  });
+  expect(update.status).toBe("skipped");
+  expect(activeSourcePack(store())).toBeNull();
+  expect(readSourcePackState(store())).toMatchObject({ hold: true, refused: null });
 });
 
 test("a pack must hold the sources it is signed for, and no built-in it was not given", async () => {
@@ -314,8 +351,26 @@ test("a source the app never shipped joins at the next start, and goes when the 
   expect(await answer(second.modules.slice(1))).toBe("hello");
 
   await second.rollback();
+  // Not only its searches: what it found before must not play either.
+  expect(second.has("newsource")).toBe(false);
+  expect(second.has("vidlink")).toBe(true);
   expect(await answer(second.modules.slice(1))).toContain("taken back");
   expect(ids(await start())).toEqual(["vidlink"]);
+});
+
+test("an update undone by another Kunai is gone at the first call", async () => {
+  publish(2_000, script("hello", "newsource"), { sources: ["newsource"] });
+  await updateSourcePack(store());
+  const bundled = [fake("bundled")];
+  const updates = createSourceUpdates({
+    bundled,
+    added: await loadAddedSources(store(), bundled),
+    store: store(),
+    automatic: () => true,
+    offline: () => false,
+  });
+  await rollbackSourcePack(store());
+  expect(await answer(updates.modules.slice(1))).toContain("taken back");
 });
 
 test("a retired source does not come back with an update", async () => {
