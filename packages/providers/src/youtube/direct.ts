@@ -519,8 +519,12 @@ async function resolveYoutube(
             },
           ];
     const explicitFormatPick = Boolean(input.qualityPreference?.trim().startsWith("#"));
+    const ceiling = youtubeQualityHeight(input.qualityPreference) ?? Number.POSITIVE_INFINITY;
+    // Never above the quality someone asked for, even when only that one has sound in it.
     const liveMuxedQualities =
-      isLive && !explicitFormatPick ? qualityLabels.filter((entry) => entry.hasAudio === true) : [];
+      isLive && !explicitFormatPick
+        ? qualityLabels.filter((entry) => entry.hasAudio === true && entry.rank <= ceiling)
+        : [];
     const selectedQuality = selectYoutubeQuality(
       liveMuxedQualities.length > 0 ? liveMuxedQualities : qualityLabels,
       input.qualityPreference,

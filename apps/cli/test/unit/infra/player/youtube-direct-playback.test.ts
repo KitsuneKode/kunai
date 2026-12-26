@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { isStreamTimestampFresh } from "@/domain/playback/in-memory-stream-replay-policy";
 import type { PlaybackResult, StreamInfo } from "@/domain/types";
 import { buildPersistentLoadfileOptions } from "@/infra/player/mpv-stream-http-headers";
+import type { ActivePlayerControl } from "@/infra/player/PlayerControlService";
 import type { PlayerPlaybackEvent } from "@/infra/player/PlayerService";
 import { PlayerServiceImpl } from "@/infra/player/PlayerServiceImpl";
 import {
@@ -95,6 +96,13 @@ describe("youtube direct playback", () => {
     expect(
       shouldFallbackDirectYoutubePlayback(makePlaybackResult({ watchedSeconds: 12 }), false),
     ).toBe(false);
+    // A resume point is not progress: nothing has played yet.
+    expect(
+      shouldFallbackDirectYoutubePlayback(
+        makePlaybackResult({ lastReliableProgressSeconds: 600 }),
+        false,
+      ),
+    ).toBe(true);
   });
 
   test("event gate suppresses failure/close noise when falling back and flushes on normal finish", async () => {
@@ -122,6 +130,16 @@ describe("youtube direct playback", () => {
     expect(flushed).toEqual([]);
     gate.flush();
     expect(flushed.map((e) => e.type)).toEqual(["player-closed"]);
+  });
+
+  test("a stall held back during the opening is told before the picture, not after", () => {
+    const told: PlayerPlaybackEvent["type"][] = [];
+    const gate = createDirectFallbackEventGate((event) => told.push(event.type));
+    gate.publish({ type: "ipc-stalled", command: "loadfile", error: "timeout" });
+    expect(told).toEqual([]);
+    gate.publish({ type: "playback-started" });
+    gate.flush();
+    expect(told).toEqual(["ipc-stalled", "playback-started"]);
   });
 
   test("passes audioUrl through buildMpvArgs and persistent loadfile without unloading ytdl_hook", () => {
@@ -229,5 +247,47 @@ describe("youtube direct playback", () => {
     expect(result.endReason).toBe("eof");
     expect(emitted.some((e) => e.type === "ipc-command-failed")).toBe(false);
     expect(diagnostics.some((d) => d.operation === "mpv.youtube.direct-fallback")).toBe(true);
+  });
+
+  test("a player closed for good is not opened again by the fallback", async () => {
+    let launches = 0;
+    let control: ActivePlayerControl | null = null;
+    const player = new PlayerServiceImpl({
+      logger: { debug() {}, info() {}, warn() {}, error() {} } as never,
+      tracer: { startSpan: () => ({ end() {} }) } as never,
+      diagnostics: { record() {} },
+      playerControl: {
+        setActive: (next: ActivePlayerControl | null) => {
+          control = next;
+        },
+        getActive: () => control,
+      } as never,
+      config: {
+        startupPriority: "fast",
+        hdrMode: "auto",
+        mpvHwdec: "mpv-default",
+        mpvAvsyncRecovery: true,
+        getRaw: () => ({}),
+      } as never,
+      launchMpv: async (opts) => {
+        launches += 1;
+        opts.onControlReady?.({ id: "window", stop: async () => {} } as never);
+        await control?.stop("user");
+        return makePlaybackResult({ endReason: "error" });
+      },
+    });
+    const stream = makeYoutubeStream({
+      directMedia: {
+        url: "https://rr2---sn-a.googlevideo.com/videoplayback?expire=9999999999&itag=137",
+        headers: {},
+        expiresAt: 9_999_999_999_000,
+      },
+    });
+    await player.play(stream, {
+      url: stream.url,
+      displayTitle: "Test Video",
+      playbackMode: "manual",
+    });
+    expect(launches).toBe(1);
   });
 });

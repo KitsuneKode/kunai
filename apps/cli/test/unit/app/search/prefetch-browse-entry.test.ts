@@ -185,6 +185,37 @@ describe("prefetchBrowseEntrySelection", () => {
     });
   });
 
+  test("track choices made for another title are left out of the preparation", async () => {
+    const audioFor = async (currentTitleId: string) => {
+      const inputs: StreamPrefetchInput[] = [];
+      await prefetchBrowseEntrySelection({
+        container: {
+          ...makeContainer({
+            onPrefetchStream: async (input) => {
+              inputs.push(input);
+              return null;
+            },
+          }),
+          stateManager: {
+            getState: () => ({
+              currentTitle: { id: currentTitleId },
+              playbackTrackPreferences: { audio: "fr" },
+            }),
+          } as never,
+        },
+        result: searchResult({ id: "youtube:dQw4w9WgXcQ", type: "movie", resultKind: "video" }),
+        fallbackMode: "youtube",
+        providerId: "youtube",
+        signal: signal(),
+        warmedAnimeEpisodeCaches: new Set(),
+        loaders: noopLoaders().loaders,
+      });
+      return inputs[0]?.audioPreference;
+    };
+    expect(await audioFor("youtube:another")).toBe("en");
+    expect(await audioFor("youtube:dQw4w9WgXcQ")).toBe("fr");
+  });
+
   test("youtube channels, playlists, premieres, paid videos, and rate-limited sessions skip dwell prefetch", async () => {
     const { loaders } = noopLoaders();
     let prefetches = 0;

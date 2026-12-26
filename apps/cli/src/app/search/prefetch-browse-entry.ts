@@ -55,6 +55,12 @@ const DEFAULT_LOADERS: BrowseEntryPrefetchLoaders = {
   youtubeRateLimitRemainingMs: getYoutubeRateLimitRemainingMs,
 };
 
+/** Track choices made for another title would prepare a stream Enter cannot use. */
+function trackOverridesFor(container: BrowseEntryPrefetchContainer, titleId: string) {
+  const state = container.stateManager?.getState();
+  return state?.currentTitle?.id === titleId ? state.playbackTrackPreferences : undefined;
+}
+
 /**
  * Prefetch the select-path work for one rested result. Callers dedupe per
  * result id before calling; the returned promise resolves when the warm is
@@ -98,7 +104,7 @@ export async function prefetchBrowseEntrySelection(args: {
         mode: "youtube",
         title,
         config: container.config.getRaw(),
-        overrides: container.stateManager?.getState().playbackTrackPreferences,
+        overrides: trackOverridesFor(container, title.id),
       });
       await container.playbackResolveWork.prefetch(
         {
@@ -202,7 +208,7 @@ export async function prefetchBrowseEntrySelection(args: {
         mode: selectionMode,
         title,
         config: container.config.getRaw(),
-        overrides: container.stateManager?.getState().playbackTrackPreferences,
+        overrides: trackOverridesFor(container, title.id),
       });
       const streamProviderId =
         selectionMode === args.fallbackMode

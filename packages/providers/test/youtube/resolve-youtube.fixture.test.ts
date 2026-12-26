@@ -97,6 +97,34 @@ describe("resolveYoutube", () => {
     expect(result.streams.length).toBeGreaterThan(0);
   });
 
+  ytdlpTest("a live stream never goes above the quality asked for", async () => {
+    const format = (format_id: string, height: number, acodec: string) => ({
+      format_id,
+      height,
+      vcodec: "avc1",
+      acodec,
+      tbr: height,
+    });
+    const info = normalizeYtDlpVideoInfo(
+      {
+        id: FIXTURE_VIDEO_ID,
+        title: "Live",
+        is_live: true,
+        formats: [format("high", 1080, "mp4a"), format("low", 480, "none")],
+      },
+      FIXTURE_VIDEO_ID,
+    );
+    configureYoutubeProvider({ metadataCache: { get: () => info, set: () => {} } });
+    const resolve = youtubeProviderModule.resolve;
+    if (!resolve) throw new Error("YouTube provider resolve adapter is not configured");
+    const result = await resolve(
+      { ...buildResolveInput(), qualityPreference: "480p" },
+      TEST_CONTEXT,
+    );
+    const selected = result.streams.find((stream) => stream.id === result.selectedStreamId);
+    expect(selected?.qualityLabel).toContain("480");
+  });
+
   /**
    * Each configured player client becomes its own source. Clients fail
    * independently — one answers 403 on media URLs while another plays the same

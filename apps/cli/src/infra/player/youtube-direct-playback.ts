@@ -64,16 +64,15 @@ export function shouldFallbackDirectYoutubePlayback(
   if (aborted) return false;
   const failed = result.endReason === "error" || result.suspectedDeadStream === true;
   if (!failed) return false;
-  const progress = Math.max(
-    result.watchedSeconds,
-    result.lastNonZeroPositionSeconds ?? 0,
-    result.lastReliableProgressSeconds ?? 0,
-  );
+  // Not `lastReliableProgressSeconds`: a resume point is written there before
+  // anything has played.
+  const progress = Math.max(result.watchedSeconds, result.lastNonZeroPositionSeconds ?? 0);
   return progress === 0;
 }
 
 const SUPPRESSIBLE_FALLBACK_EVENTS = new Set<PlayerPlaybackEvent["type"]>([
   "ipc-command-failed",
+  "ipc-stalled",
   "player-closed",
   "stream-stalled",
   "stream-unrecoverable",
@@ -86,10 +85,17 @@ const SUPPRESSIBLE_FALLBACK_EVENTS = new Set<PlayerPlaybackEvent["type"]>([
 export function createDirectFallbackEventGate(publish: (event: PlayerPlaybackEvent) => void) {
   let held: PlayerPlaybackEvent[] = [];
   let outputStarted = false;
+  const flush = () => {
+    const pending = held;
+    held = [];
+    for (const event of pending) publish(event);
+  };
   return {
     publish(event: PlayerPlaybackEvent) {
       if (event.type === "playback-started" || event.type === "playback-progress") {
         outputStarted = true;
+        // Told in order, or an old stall would follow the picture.
+        flush();
       }
       if (!outputStarted && SUPPRESSIBLE_FALLBACK_EVENTS.has(event.type)) {
         held.push(event);
@@ -97,11 +103,7 @@ export function createDirectFallbackEventGate(publish: (event: PlayerPlaybackEve
       }
       publish(event);
     },
-    flush() {
-      const pending = held;
-      held = [];
-      for (const event of pending) publish(event);
-    },
+    flush,
     discard() {
       held = [];
     },

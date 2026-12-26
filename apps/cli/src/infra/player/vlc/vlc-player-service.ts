@@ -759,6 +759,8 @@ export class VlcPlayerService implements PlayerService {
     if (session.exited || !session.keepOpen) emit({ type: "player-closed" });
 
     const final = opened();
+    // VLC stays open when it cannot play something, so a clean exit is a person.
+    const closedByViewer = session.exited && session.connected && session.exitCode === 0;
     const endedNaturally =
       stopRequested === null &&
       final !== null &&
@@ -766,7 +768,7 @@ export class VlcPlayerService implements PlayerService {
       final.positionSeconds >= final.durationSeconds - NATURAL_END_SLACK_SECONDS;
     if (endedNaturally) {
       applyEndFileEvent(stats, "eof", runtime.now());
-    } else if (stopRequested === null && final === null) {
+    } else if (stopRequested === null && final === null && !closedByViewer) {
       // VLC never opened the input: it could not play it.
       applyEndFileEvent(stats, "error", runtime.now(), {
         fileError: session.connected

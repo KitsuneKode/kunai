@@ -113,7 +113,11 @@ export async function invalidateEpisodePlaybackCaches(input: {
 
   if (input.providerId === "youtube") {
     const parsed = parseYoutubeCatalogId(input.title.id);
-    const videoId = parsed.kind === "video" ? parsed.nativeId : input.title.externalIds?.youtubeId;
+    // In a playlist or channel the video is the episode, not the title.
+    const videoId =
+      parsed.kind === "video"
+        ? parsed.nativeId
+        : (input.episode.externalIds?.youtubeId ?? input.title.externalIds?.youtubeId);
     if (videoId) {
       try {
         invalidateYoutubeVideoMetadata(videoId);

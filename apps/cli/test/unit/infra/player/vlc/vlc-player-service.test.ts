@@ -240,6 +240,16 @@ describe("VlcPlayerService", () => {
     expect((await playing).endReason).toBe("error");
   });
 
+  test("closing VLC while it is still opening is a quit, not a broken source", async () => {
+    const h = harness(() => ({ state: "opening", time: 0, length: 0, information: {} }));
+    const playing = h.service.play(STREAM, h.options);
+    await h.vlc.spawned;
+    for (let i = 0; i < 4; i += 1) await h.vlc.poll();
+    expect(types(h.events)).toContain("ipc-connected");
+    await h.vlc.exit(0);
+    expect((await playing).endReason).not.toBe("error");
+  });
+
   test("Kunai's stop sends pl_stop, ends the process, and reads as a quit", async () => {
     const h = harness((step) => status({ position: step * 2, length: 1400, displayed: step * 20 }));
     const playing = h.service.play(STREAM, h.options);

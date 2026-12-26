@@ -128,6 +128,9 @@ export class PlayerServiceImpl implements PlayerService {
     this.stopActiveHlsRelay("session-release");
   }
 
+  /** Set when someone stops playback, so a failed first try is not tried again. */
+  private stopRequested = false;
+
   private isCurrentGeneration(generation: PlaybackGeneration): boolean {
     return isSamePlaybackGeneration(generation, this.currentGeneration);
   }
@@ -207,13 +210,16 @@ export class PlayerServiceImpl implements PlayerService {
     generation: PlaybackGeneration,
     retiredGeneration: PlaybackGeneration | null,
   ): Promise<PlaybackResult> {
-    const publish = wrapPlaybackEventDiagnostics({
-      generation,
-      handler: options.onPlaybackEvent,
-      correlation: options.correlation,
-      isCurrentGeneration: (candidate) => this.isCurrentGeneration(candidate),
-      diagnostics: this.deps.diagnostics,
-    });
+    const publisherFor = (owner: PlaybackGeneration) =>
+      wrapPlaybackEventDiagnostics({
+        generation: owner,
+        handler: options.onPlaybackEvent,
+        correlation: options.correlation,
+        isCurrentGeneration: (candidate) => this.isCurrentGeneration(candidate),
+        diagnostics: this.deps.diagnostics,
+      });
+    const publish = publisherFor(generation);
+    this.stopRequested = false;
     let terminalHlsFailure: { readonly detail?: string; readonly httpStatus?: number } | null =
       null;
     const stremioAddon = isStremioPlayback(stream);
@@ -376,7 +382,8 @@ export class PlayerServiceImpl implements PlayerService {
       const result = directYoutubeStream
         ? await runWithDirectYoutubeFallback({
             publish,
-            aborted: () => options.abortSignal?.aborted === true,
+            aborted: () =>
+              this.stopRequested || this.shuttingDown || options.abortSignal?.aborted === true,
             runDirect: (gated) => runAttempt(playbackStream, gated, retiredGeneration),
             onFallback: () =>
               this.deps.diagnostics.record(
@@ -385,7 +392,14 @@ export class PlayerServiceImpl implements PlayerService {
                   correlation: options.correlation,
                 }),
               ),
-            runFallback: () => runAttempt(stream, publish, null),
+            runFallback: () => {
+              if (this.isCurrentGeneration(generation)) return runAttempt(stream, publish, null);
+              // The first window is gone, so this one needs its own generation,
+              // or everything it reports would be thrown away.
+              const replacement = this.activateGeneration(false);
+              options.onGenerationActivated?.(replacement);
+              return runAttempt(stream, publisherFor(replacement), null);
+            },
           })
         : await runAttempt(playbackStream, publish, retiredGeneration);
 
@@ -562,12 +576,14 @@ export class PlayerServiceImpl implements PlayerService {
     return {
       ...control,
       stop: async (reason?: string) => {
+        this.stopRequested = true;
         this.invalidateProcessGeneration();
         await control.stop(reason);
       },
       ...(control.stopCurrentFile
         ? {
             stopCurrentFile: async (reason?: string) => {
+              this.stopRequested = true;
               this.invalidateCycleGeneration();
               await control.stopCurrentFile?.(reason);
             },

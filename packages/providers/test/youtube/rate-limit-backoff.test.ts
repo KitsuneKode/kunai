@@ -39,6 +39,25 @@ describe("youtube HTTP 429 exponential backoff", () => {
     expect(backoff.recordRateLimit()).toBe(2_000);
   });
 
+  test("a wait made longer while waiting is waited out in full", async () => {
+    let now = 0;
+    const sleeps: number[] = [];
+    const backoff = createYoutubeRateLimitBackoff({
+      baseDelayMs: 2_000,
+      maxDelayMs: 10_000,
+      now: () => now,
+      sleep: async (ms) => {
+        sleeps.push(ms);
+        if (sleeps.length === 1) backoff.recordRateLimit();
+        now += ms;
+      },
+    });
+    backoff.recordRateLimit();
+    await backoff.waitIfNeeded();
+    expect(sleeps).toHaveLength(2);
+    expect(backoff.remainingMs()).toBe(0);
+  });
+
   test("metadata service backs off on 429, skips background prefetch during cooldown, and deduplicates in-flight fetches", async () => {
     let now = 50_000;
     const sleeps: number[] = [];

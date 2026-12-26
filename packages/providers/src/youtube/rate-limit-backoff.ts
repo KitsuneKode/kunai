@@ -77,9 +77,10 @@ export function createYoutubeRateLimitBackoff(
     remainingMs,
     async waitIfNeeded(signal?: AbortSignal) {
       if (signal?.aborted) throw abortError(signal);
-      const waitMs = remainingMs();
-      if (waitMs <= 0) return;
-      await sleep(waitMs, signal);
+      // Another lookup may be turned away meanwhile, which makes the wait longer.
+      for (let waitMs = remainingMs(); waitMs > 0; waitMs = remainingMs()) {
+        await sleep(waitMs, signal);
+      }
     },
   };
 }
