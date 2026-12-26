@@ -239,7 +239,7 @@ async function playOutside() {
     const outside = { ...found, at: found.start, duration: 0 };
     mine.outside = outside;
     took(`in the player of ${new URL(found.address).host}`);
-    letGo = showElsewhere(pictureArea, found.address, ({ event, at, duration }) => {
+    letGo = showElsewhere(screen, found.address, ({ event, at, duration }) => {
       if (now?.outside !== outside) return;
       if (event !== "ended") outside.at = at;
       outside.duration = duration || outside.duration;
@@ -668,14 +668,14 @@ export function close() {
  * @returns {Promise<{ finished: boolean }> | undefined}
  */
 function report(state) {
-  const playing = now?.outside ?? now?.play;
-  if (!now || !playing || !now.begun) return undefined;
+  const shown = now?.outside ?? now?.play;
+  if (!now || !shown || !now.begun) return undefined;
   now.reported = Date.now();
   const length = now.outside?.duration ?? video.duration;
   const duration = Number.isFinite(length) ? length : 0;
   /** @type {PhoneProgress} */
   const body = {
-    session: playing.session,
+    session: shown.session,
     position: state === "ended" && !now.outside ? video.currentTime : place(),
     duration,
     state,
