@@ -176,3 +176,11 @@ test("the video goes on after its last sponsor", () => {
   });
   expect(segments.at(-1)).toMatchObject({ startMs: 55_000, title: "Episode" });
 });
+
+test("a very short chapter nothing cuts is kept", () => {
+  const chapters = [
+    { startMs: 0, endMs: 500, title: "Opening" },
+    { startMs: 500, endMs: 60_000, title: "Main" },
+  ];
+  expect(buildChapterSegmentsFromTiming({ ...NO_MARKS, chapters })).toEqual(chapters);
+});

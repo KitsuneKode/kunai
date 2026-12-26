@@ -270,5 +270,6 @@ test("a channel's saved streams follow the video, not its place in the list", ()
       subtitlePreference: "none",
     });
   expect(key(4, "dQw4w9WgXcQ")).toBe(key(3, "dQw4w9WgXcQ"));
+  expect(key(3, "DQw4w9WgXcQ")).not.toBe(key(3, "dQw4w9WgXcQ"));
   expect(key(3, "aircAruvnKk")).not.toBe(key(3, "dQw4w9WgXcQ"));
 });

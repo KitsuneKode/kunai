@@ -14,6 +14,7 @@ import { isStremioAddonProviderId } from "@kunai/providers";
 import { buildProviderRelayRegistry, createRelayFetchPort } from "@kunai/relay";
 import { ProviderCacheRepository } from "@kunai/storage";
 
+import { addAnimeOnlyProviderIds } from "../domain/media/content-kind";
 import {
   isStremioAddonInstalled,
   stremioAddonsEnabled,
@@ -114,10 +115,16 @@ export async function bootstrapProviders(
     : await loadConfiguredProviderModules(config, providerPriority);
   // Injected modules are the ones to run: no downloaded pack may replace them.
   const store = sourcePackStore(providerModulesOverride ? { bundledRevision: null } : {});
+  const added = await loadAddedSources(store, bundled);
+  addAnimeOnlyProviderIds(
+    added
+      .filter(({ manifest }) => manifest.mediaKinds.every((kind) => kind === "anime"))
+      .map(({ providerId }) => providerId),
+  );
   usePublishedCheckWhen(() => config.getRaw().sourceUpdates);
   const sourceUpdates = createSourceUpdates({
     bundled,
-    added: await loadAddedSources(store, bundled),
+    added,
     store,
     automatic: () => config.getRaw().sourceUpdates,
     offline: () => config.offlineMode,
@@ -179,10 +186,12 @@ export async function bootstrapProviders(
 
   // An addon id is available only while the experimental feature is on and the
   // addon is still installed — read fresh so a standalone disable is honoured
-  // by every registry lookup without restarting.
+  // by every registry lookup without restarting. A source whose update was undone
+  // goes the same way, or playback would still use what it found earlier.
   const isProviderAvailable = (id: string) =>
-    !isStremioAddonProviderId(id) ||
-    (addonsEnabled() && isStremioAddonInstalled(config.stremioAddons, id));
+    isStremioAddonProviderId(id)
+      ? addonsEnabled() && isStremioAddonInstalled(config.stremioAddons, id)
+      : sourceUpdates.has(id);
   const providerRegistry = createProviderRegistry(
     engine,
     {

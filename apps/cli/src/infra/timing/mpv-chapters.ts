@@ -62,7 +62,7 @@ function splitChaptersAround(
       }
       from = Math.max(from, cut.endMs);
     }
-    if (end - from >= MIN_PIECE_MS) {
+    if (from === chapter.startMs ? end > from : end - from >= MIN_PIECE_MS) {
       pieces.push({ startMs: from, endMs: end, title: chapter.title });
     }
   });

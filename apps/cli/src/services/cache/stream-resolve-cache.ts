@@ -33,6 +33,12 @@ export function resolveVariant(providerId: string): string {
     : "";
 }
 
+/** Keys are lowercased and YouTube ids tell `a` from `A`, so the id is written in hex. */
+function videoKey(episode: Pick<EpisodeInfo, "externalIds">): string | undefined {
+  const id = episode.externalIds?.youtubeId;
+  return id ? Buffer.from(id).toString("hex") : undefined;
+}
+
 /**
  * The title a saved source list belongs to. A channel's rows move down with
  * every upload, so a row that knows its video is saved under that video.
@@ -41,7 +47,7 @@ export function rowTitleId(
   title: Pick<TitleInfo, "id">,
   episode: Pick<EpisodeInfo, "externalIds">,
 ): string {
-  const video = episode.externalIds?.youtubeId;
+  const video = videoKey(episode);
   return video ? `${title.id}#${video}` : title.id;
 }
 
@@ -110,7 +116,7 @@ function resolveToken(
             encodeProviderEpisodeIdentity(input.episode.providerEpisodeIdentity),
           ].join("-")
         : // A channel's rows move with every upload; the video does not.
-          normalizePart(input.episode.externalIds?.youtubeId ?? input.episode.episode);
+          normalizePart(videoKey(input.episode) ?? input.episode.episode);
     case "audio":
       return normalizePart(input.audioPreference);
     case "subtitle":

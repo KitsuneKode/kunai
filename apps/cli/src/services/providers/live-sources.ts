@@ -11,6 +11,8 @@ export type LiveSources = {
   readonly modules: readonly CoreProviderModule[];
   /** Use these versions. A source missing here goes back to its bundled one, if it has one. */
   readonly use: (updated: readonly CoreProviderModule[]) => void;
+  /** False for a source whose update was taken back. */
+  readonly has: (providerId: string) => boolean;
 };
 
 export function createLiveSources(
@@ -22,7 +24,9 @@ export function createLiveSources(
 ): LiveSources {
   const all = [...bundled, ...added];
   const known = new Set(all.map(({ providerId }) => providerId));
-  const current = new Map(all.map((module) => [module.providerId, module]));
+  const current = new Map<string, CoreProviderModule>(
+    all.map((module) => [module.providerId, module]),
+  );
   const live = (original: CoreProviderModule): CoreProviderModule => {
     const id = original.providerId;
     const now = () => current.get(id);
@@ -56,6 +60,7 @@ export function createLiveSources(
   };
   return {
     modules: all.map(live),
+    has: (providerId) => current.has(providerId),
     use(updated) {
       current.clear();
       for (const module of bundled) current.set(module.providerId, module);

@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 
 import {
+  addAnimeOnlyProviderIds,
+  isAnimeOnlyProviderId,
   classifyPersistedKind,
   mediaLanguageProfileFor,
   resolveContentKind,
@@ -85,4 +87,10 @@ test("mediaLanguageProfileFor picks the profile matching content kind (movie not
   expect(
     mediaLanguageProfileFor({ mode: "series", currentTitle: { type: "series" }, ...profiles }),
   ).toBe(profiles.seriesLanguageProfile);
+});
+
+test("an anime source that came with an update is known as one", () => {
+  expect(isAnimeOnlyProviderId("came-with-an-update")).toBe(false);
+  addAnimeOnlyProviderIds(["came-with-an-update"]);
+  expect(isAnimeOnlyProviderId("came-with-an-update")).toBe(true);
 });

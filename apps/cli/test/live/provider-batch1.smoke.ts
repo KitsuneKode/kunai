@@ -33,6 +33,10 @@ const config = {
     mode: "series" as const,
     title: { id: "438631", type: "movie" as const, name: "Dune", year: "2021" },
   },
+  imovies: {
+    mode: "series" as const,
+    title: { id: "438631", type: "movie" as const, name: "Dune", year: "2021" },
+  },
   anilight: {
     mode: "anime" as const,
     title: {
@@ -79,6 +83,15 @@ const config = {
       externalIds: { anilistId: "21" },
     },
   },
+  koianime: {
+    mode: "anime" as const,
+    title: {
+      id: "anilist:154587",
+      type: "series" as const,
+      name: "Frieren: Beyond Journey's End",
+      externalIds: { anilistId: "154587" },
+    },
+  },
 }[providerId];
 
 if (!config) {
@@ -87,7 +100,7 @@ if (!config) {
       ok: false,
       stage: "argv",
       reason:
-        "expected cineruv|modiplay|punkflix|kaizoku-films|anilight|kaizoku|piratexplay|anidap|anizone",
+        "expected cineruv|modiplay|punkflix|kaizoku-films|imovies|anilight|kaizoku|piratexplay|anidap|anizone|koianime",
     }),
   );
   process.exit(1);
