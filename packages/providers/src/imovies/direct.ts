@@ -140,7 +140,8 @@ async function resolvePrimeRow(
     );
     if (resolved?.status !== "ready" || !resolved.source?.url) return null;
     return resolved.source;
-  } catch {
+  } catch (error) {
+    if (context.signal?.aborted) throw error;
     // Prime answers "busy" transiently; let direct HLS siblings fill the request.
     return null;
   }

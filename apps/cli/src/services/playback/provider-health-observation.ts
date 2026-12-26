@@ -103,8 +103,15 @@ export function nextStreamSurvivalRate(previous: number | undefined, survived: b
   return Math.min(1, Math.max(0.5, prior * FAILURE_RATE_DECAY + FAILURE_RATE_STEP));
 }
 
-function isRecent(existing: ProviderHealth | undefined, at: string): boolean {
-  return !(Date.parse(at) - Date.parse(existing?.checkedAt ?? "") >= DEGRADED_HEAL_MS);
+/** What the player last saw, for as long as it says anything about now. */
+function recentStreamEvidence(
+  existing: ProviderHealth | undefined,
+  at: string,
+): Pick<ProviderHealth, "streamSurvivalRate" | "streamObservedAt"> {
+  const streamObservedAt = existing?.streamObservedAt ?? existing?.checkedAt;
+  if (Date.parse(at) - Date.parse(streamObservedAt ?? "") >= DEGRADED_HEAL_MS) return {};
+  const { streamSurvivalRate } = existing ?? {};
+  return streamSurvivalRate === undefined ? {} : { streamSurvivalRate, streamObservedAt };
 }
 
 /**
@@ -137,6 +144,6 @@ export function computeProviderHealthUpdate(
     consecutiveFailures,
     subtitleSuccessRate: undefined,
     // This update renews `checkedAt`, which must not make old player failures recent again.
-    streamSurvivalRate: isRecent(existing, delta.at) ? existing?.streamSurvivalRate : undefined,
+    ...recentStreamEvidence(existing, delta.at),
   };
 }

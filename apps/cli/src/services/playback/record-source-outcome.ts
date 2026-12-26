@@ -64,6 +64,7 @@ export function recordPlaybackStreamOutcome(
         at: input.at,
       }),
       streamSurvivalRate: nextStreamSurvivalRate(existing?.streamSurvivalRate, input.survived),
+      streamObservedAt: input.at,
     };
     store.set(next);
     if (next.status === "down" && !input.survived && !input.stalled) {
