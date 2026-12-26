@@ -1,6 +1,7 @@
 /**
  * Shared `bun test` entry for Turbo suite tasks (`test:unit`, `test:integration`,
- * `test:agent`, `test:future`, `test:file`).
+ * `test:agent`, `test:future`, `test:file`), and `set <name...>` for the
+ * integration sets CI gives a job of their own.
  *
  * Honors `KUNAI_TEST_TIMEOUT_MS`. The integration suite runs in balanced lanes
  * unless the arguments narrow it (see `integration-lanes.ts`).
@@ -10,9 +11,11 @@ import { join } from "node:path";
 
 import {
   integrationLaneCount,
+  integrationSetFiles,
   laneCommands,
   runIntegrationLanes,
   shardForLanes,
+  skippedIntegrationFiles,
 } from "./integration-lanes";
 import { timeoutFlagFor } from "./test-suite-timeout";
 
@@ -32,13 +35,34 @@ function bunTestArgs(testArgs: string[]): string[] {
 
 const baselineTimeout = timeoutFlagFor();
 
+if (suite === "set") {
+  if (extraArgs.includes("mpv") && !Bun.which("mpv")) {
+    console.error("test-suite-run: the mpv set needs mpv on PATH; without it every test skips");
+    process.exit(1);
+  }
+  // One process per file: each mostly waits on the shells or players it starts.
+  const files = integrationSetFiles(extraArgs).map((file) => [file]);
+  process.exit(await runIntegrationLanes(bunTestArgs([baselineTimeout]), files, cwd));
+}
+
+const skipped = suite === "integration" ? skippedIntegrationFiles() : [];
+if (skipped === "all") {
+  console.log("test-suite-run: KUNAI_INTEGRATION_SKIP=all, another CI job runs these tests");
+  process.exit(0);
+}
+
 let testArgs: string[];
 switch (suite) {
   case "unit":
     testArgs = ["test/unit", baselineTimeout, "--parallel", ...extraArgs];
     break;
   case "integration":
-    testArgs = ["test/integration", baselineTimeout, ...extraArgs];
+    testArgs = [
+      "test/integration",
+      baselineTimeout,
+      ...skipped.map((file) => `--path-ignore-patterns=${file}`),
+      ...extraArgs,
+    ];
     break;
   case "agent":
     testArgs = ["test/agent", baselineTimeout, ...extraArgs];
@@ -58,7 +82,7 @@ switch (suite) {
     break;
   default:
     console.error(
-      `test-suite-run: unknown suite ${JSON.stringify(suite)} (expected unit|integration|agent|future|file)`,
+      `test-suite-run: unknown suite ${JSON.stringify(suite)} (expected unit|integration|set|agent|future|file)`,
     );
     process.exit(2);
 }
@@ -71,7 +95,7 @@ if (suite === "integration") {
     process.exit(
       await runIntegrationLanes(
         bunTestArgs([baselineTimeout, ...timeouts]),
-        laneCommands(shard, lanes),
+        laneCommands(shard, lanes, skipped),
         cwd,
       ),
     );

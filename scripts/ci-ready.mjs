@@ -5,7 +5,7 @@ function main() {
   const event = process.env.GITHUB_EVENT_NAME;
   const outputs = needs.changes?.outputs ?? {};
   const errors = [];
-  for (const key of ["cli", "installer", "docs", "doc-coverage", "analytics", "release-scripts"]) {
+  for (const key of ["cli", "installer", "docs", "analytics", "release-scripts"]) {
     if (!["true", "false"].includes(outputs[key]))
       errors.push(`Invalid or missing path filter: ${key}`);
   }
@@ -15,20 +15,20 @@ function main() {
   const installer = outputs.installer === "true";
   const required = {
     changes: true,
-    fmt: true,
-    lint: true,
-    typecheck: true,
+    static: true,
     test: true,
+    "cli-integration": cli || installer,
     "analytics-postgres": outputs.analytics === "true",
     "agent-real-mpv": onMain && (cli || installer),
     "windows-cli": cli || installer,
+    "installer-pwsh": installer,
     "windows-binary": cli || installer,
     "macos-cli": cli || installer,
+    "macos-mpv": cli || installer,
     "macos-binary": cli || installer,
-    "installer-lint": installer,
-    "build-cli": cli,
+    "installer-scripts": installer,
+    "build-cli": cli || installer,
     "checks-docs": outputs.docs === "true",
-    "checks-doc-coverage": outputs["doc-coverage"] === "true",
     "build-binaries": cli || installer,
     "installer-docker": installer,
     "installer-scenarios": installer,

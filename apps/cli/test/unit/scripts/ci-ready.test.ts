@@ -4,20 +4,20 @@ import { resolve } from "node:path";
 const root = resolve(import.meta.dir, "../../../../..");
 const ids = [
   "changes",
-  "fmt",
-  "lint",
-  "typecheck",
+  "static",
   "test",
+  "cli-integration",
   "analytics-postgres",
   "agent-real-mpv",
   "windows-cli",
+  "installer-pwsh",
   "windows-binary",
   "macos-cli",
+  "macos-mpv",
   "macos-binary",
-  "installer-lint",
+  "installer-scripts",
   "build-cli",
   "checks-docs",
-  "checks-doc-coverage",
   "build-binaries",
   "installer-docker",
   "installer-scenarios",
@@ -29,16 +29,13 @@ function fixture() {
     ids.map((id) => [
       id,
       {
-        result: ["changes", "fmt", "lint", "typecheck", "test"].includes(id)
-          ? "success"
-          : "skipped",
+        result: ["changes", "static", "test"].includes(id) ? "success" : "skipped",
         outputs:
           id === "changes"
             ? {
                 cli: "false",
                 installer: "false",
                 docs: "false",
-                "doc-coverage": "false",
                 analytics: "false",
                 "release-scripts": "false",
               }
@@ -114,10 +111,12 @@ test("main honors path filters for docs-only pushes and requires agent-real-mpv 
   cliPush.changes!.outputs.cli = "true";
   expect(check(cliPush, "push").exitCode).toBe(1);
   for (const id of [
+    "cli-integration",
     "agent-real-mpv",
     "windows-cli",
     "windows-binary",
     "macos-cli",
+    "macos-mpv",
     "macos-binary",
     "build-cli",
     "build-binaries",
@@ -141,14 +140,14 @@ test("aggregate waits for every job and evaluates failures without running after
 });
 
 for (const [path, expected] of [
-  ["apps/cli/src/main.ts", ["cli", "doc-coverage"]],
+  ["apps/cli/src/main.ts", ["cli"]],
   ["docs/users/quickstart.mdx", ["docs"]],
-  ["packages/providers/src/roster.ts", ["cli", "docs", "doc-coverage"]],
+  ["packages/providers/src/roster.ts", ["cli", "docs"]],
   ["install.sh", ["installer"]],
   ["package.json", ["cli", "docs", "installer", "analytics"]],
   ["scripts/ci-ready.mjs", ["cli"]],
   [".github/scripts/open-release-metadata-pr.sh", ["cli"]],
-  [".github/workflows/ci.yml", ["cli", "docs", "installer", "analytics", "doc-coverage"]],
+  [".github/workflows/ci.yml", ["cli", "docs", "installer", "analytics"]],
 ] as const) {
   test(`changed path selects required lanes: ${path}`, async () => {
     // SAFETY: parses the repo's own committed ci.yml; a shape change fails the

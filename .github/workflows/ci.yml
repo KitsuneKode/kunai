@@ -32,7 +32,6 @@ jobs:
       analytics: ${{ steps.filter.outputs.analytics }}
       cli: ${{ steps.filter.outputs.cli }}
       docs: ${{ steps.filter.outputs.docs }}
-      doc-coverage: ${{ steps.filter.outputs.doc-coverage }}
       installer: ${{ steps.filter.outputs.installer }}
       installer-matrix: ${{ steps.installer-matrix.outputs.cells }}
       release-scripts: ${{ steps.filter.outputs.release-scripts }}
@@ -47,7 +46,8 @@ jobs:
         run: |
           cells="$(bash apps/cli/test/docker/native-installer/run-local.sh \
             --list-scenarios --gate pr \
-            | jq -Rsc 'split("\n") | map(select(length > 0) | split("\t") | {scenario: .[0], variant: .[1]})')"
+            | jq -Rsc 'split("\n") | map(select(length > 0) | split("\t"))
+                | group_by(.[1]) | map({variant: .[0][1], scenarios: (map(.[0]) | join(" "))})')"
           echo "cells=$cells" >> "$GITHUB_OUTPUT"
           echo "PR-gate installer cells: $cells"
 
@@ -96,19 +96,6 @@ jobs:
               - 'turbo.json'
               - 'package.json'
               - 'bun.lock'
-            # verify:doc-coverage fails when a code area has no route in the
-            # feature map. A new directory arrives as new files, so the trigger
-            # has to be the scanned roots themselves — not just doc paths, or a
-            # pure-code PR would add an unrouted directory and skip the gate
-            # that exists to catch exactly that.
-            doc-coverage:
-              - '.github/workflows/ci.yml'
-              - 'apps/**'
-              - 'packages/**'
-              - 'scripts/*.ts'
-              - '.docs/**'
-              - 'scripts/verify-doc-coverage.ts'
-              - 'scripts/verify-doc-paths.ts'
             release-scripts:
               - '.github/workflows/release.yml'
               - 'scripts/publish-npm-release.ts'
@@ -120,9 +107,12 @@ jobs:
               - 'apps/cli/src/services/update/**'
               - 'apps/cli/test/docker/**'
               - 'apps/cli/test/integration/compiled-binary-smoke.test.ts'
-              - 'apps/cli/test/integration/install-scripts.test.ts'
-              - 'apps/cli/test/integration/install-scripts-pwsh.test.ts'
-              - 'apps/cli/test/integration/install-scripts-pwsh-lifecycle.test.ts'
+              - 'apps/cli/test/integration/install*.test.ts'
+              - 'apps/cli/test/integration/signed-installers.test.ts'
+              - 'apps/cli/scripts/test-suite-run.ts'
+              - 'apps/cli/scripts/integration-lanes.ts'
+              - 'scripts/packaging/**'
+              - 'README.md'
               - 'apps/cli/test/integration/helpers/install-pwsh-harness.ts'
               - 'apps/cli/test/integration/helpers/installer-script-harness.ts'
               - 'apps/cli/test/integration/helpers/readme-command-harness.ts'
@@ -141,19 +131,22 @@ jobs:
               - '.github/workflows/installer-matrix.yml'
               - '.github/actions/setup-bun-monorepo/**'
 
-  fmt:
-    name: Format check
+  static:
+    name: Format, lint, types and docs
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
+    # One job, because each check is shorter than the setup it needs. Every check
+    # runs even after another failed, so one push shows every problem.
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # actions/checkout@v5
         with:
           fetch-depth: 0
           filter: blob:none
-      - uses: ./.github/actions/setup-bun-monorepo
+      - id: setup
+        uses: ./.github/actions/setup-bun-monorepo
         with:
-          turbo-cache-prefix: fmt
+          turbo-cache-prefix: static
 
       - name: Format check (affected on PR, full when nothing is affected)
         if: github.event_name == 'pull_request'
@@ -166,86 +159,46 @@ jobs:
       # Root-owned files (workflows, scripts/, root configs, docs/) are not in
       # any workspace, so turbo never checks them — this must always run.
       - name: Format check (root files)
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: bun run fmt:root:check
 
-      - name: Retain verification evidence
-        if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
-        with:
-          name: verification-fmt-${{ github.run_attempt }}
-          retention-days: 7
-          include-hidden-files: true
-          if-no-files-found: ignore
-          path: |
-            .turbo/runs/*.json
-
-  lint:
-    name: Lint
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # actions/checkout@v5
-        with:
-          fetch-depth: 0
-          filter: blob:none
-      - uses: ./.github/actions/setup-bun-monorepo
-        with:
-          turbo-cache-prefix: lint
-
       - name: Lint (affected on PR, full when nothing is affected)
-        if: github.event_name == 'pull_request'
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && github.event_name == 'pull_request' }}
         run: bun run scripts/ci-affected-run.ts lint "//#lint:root" --summarize
 
       - name: Lint (full on main)
-        if: github.event_name == 'push'
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && github.event_name == 'push' }}
         run: bunx turbo run lint //#lint:root --summarize
 
       - name: Anti-slop changed-file advisory
-        if: github.event_name == 'pull_request'
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && github.event_name == 'pull_request' }}
         run: bun run lint:anti-slop:changed
 
       - name: Anti-slop count baseline
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: bun run lint:anti-slop:baseline
 
-      - name: Retain verification evidence
-        if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
-        with:
-          name: verification-lint-${{ github.run_attempt }}
-          retention-days: 7
-          include-hidden-files: true
-          if-no-files-found: ignore
-          path: |
-            .turbo/runs/*.json
-
-  typecheck:
-    name: Typecheck
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # actions/checkout@v5
-        with:
-          fetch-depth: 0
-          filter: blob:none
-      - uses: ./.github/actions/setup-bun-monorepo
-        with:
-          turbo-cache-prefix: typecheck
-
       - name: Typecheck (affected on PR, full when nothing is affected)
-        if: github.event_name == 'pull_request'
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && github.event_name == 'pull_request' }}
         run: bun run scripts/ci-affected-run.ts typecheck --summarize
 
       - name: Typecheck (full on main)
-        if: github.event_name == 'push'
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && github.event_name == 'push' }}
         run: bunx turbo run typecheck --summarize
+
+      # Runs for code changes too: a new source directory needs a row in the
+      # feature map, and source comments cite doc paths.
+      - name: Verify the feature map and cited paths
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          bun run verify:doc-coverage
+          bun run verify:doc-paths
 
       - name: Retain verification evidence
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
-          name: verification-typecheck-${{ github.run_attempt }}
+          name: verification-static-${{ github.run_attempt }}
           retention-days: 7
           include-hidden-files: true
           if-no-files-found: ignore
@@ -262,6 +215,8 @@ jobs:
       # starvation failures; rerunning without raising the cap just moves which
       # file loses under parallel load.
       KUNAI_TEST_TIMEOUT_MS: "60000"
+      # The `cli-integration` and `installer-scripts` jobs run these.
+      KUNAI_INTEGRATION_SKIP: all
 
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # actions/checkout@v5
@@ -309,11 +264,39 @@ jobs:
             .turbo/runs/*.json
             ci-test.log
 
+  cli-integration:
+    name: CLI integration and agent loop
+    needs: changes
+    if: >-
+      needs.changes.outputs.cli == 'true' ||
+      needs.changes.outputs.installer == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      KUNAI_TEST_TIMEOUT_MS: "60000"
+      # `installer-scripts` runs both when an installer changed.
+      KUNAI_INTEGRATION_SKIP: pwsh,installer
+
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # actions/checkout@v5
+      - uses: ./.github/actions/setup-bun-monorepo
+        with:
+          turbo-cache-prefix: cli-integration
+          skip-turbo-cache: "true"
+
+      - name: Install yt-dlp presence stub (never invoked by tests)
+        run: |
+          sudo install -m 0755 .github/scripts/yt-dlp-ci-stub.sh /usr/local/bin/yt-dlp
+          yt-dlp --version
+
+      - name: Test CLI integration
+        timeout-minutes: 8
+        run: bun run --cwd apps/cli test:integration
+
       - name: Test agent verification loop
-        # L2 in-process wiring checks — real AppRoot + real SessionController +
-        # real container, no tmux/mpv needed (the real-mpv tier self-gates).
-        # ~3s. Deliberately not folded into `test`: it owns its own timeout
-        # semantics and should stay visibly separate in job output.
+        # Real AppRoot, SessionController and container in one process; no tmux
+        # or mpv needed (the real-mpv tier skips itself).
+        if: ${{ !cancelled() }}
         timeout-minutes: 5
         run: bun run test:agent
 
@@ -382,7 +365,7 @@ jobs:
           echo "Every Postgres-gated case executed against a real database."
 
   windows-cli:
-    name: Windows CLI parity (${{ matrix.shard }}/2)
+    name: Windows CLI parity (${{ matrix.shard }}/3)
     needs: changes
     if: >-
       needs.changes.outputs.cli == 'true' ||
@@ -392,7 +375,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
 
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # actions/checkout@v5
@@ -412,10 +395,13 @@ jobs:
         timeout-minutes: 8
         run: ./.github/scripts/provision-windows-mpv.ps1
 
-      - name: Test CLI (shard ${{ matrix.shard }}/2)
+      - name: Test CLI (shard ${{ matrix.shard }}/3)
+        env:
+          # The `installer-pwsh` jobs run install.ps1's tests.
+          KUNAI_INTEGRATION_SKIP: pwsh
         # Step-level bound so a wedged suite is attributed here rather than
         # surfacing as an unexplained job cancellation with no failing step.
-        # Each shard runs half the files of both suites (Bun's --shard), with
+        # Each shard runs a third of the files of both suites (Bun's --shard), with
         # the scripts' own flags (unit stays --parallel). The 60s per-test
         # timeout is the same starvation guard the unsharded leg had: under
         # full-suite load a different scheduling-heavy test loses the scripts'
@@ -427,14 +413,13 @@ jobs:
         # stop on a native command's failure by itself, hence the checks.
         shell: pwsh
         run: |
-          bun run --cwd apps/cli test:unit --shard=${{ matrix.shard }}/2 --timeout=60000
+          bun run --cwd apps/cli test:unit --shard=${{ matrix.shard }}/3 --timeout=60000
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          bun run --cwd apps/cli test:integration --shard=${{ matrix.shard }}/2 --timeout=60000
+          bun run --cwd apps/cli test:integration --shard=${{ matrix.shard }}/3 --timeout=60000
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Test Windows storage lifecycle
-        # Shard 2: the first one always holds the slowest file (install.ps1).
-        if: matrix.shard == 2
+        if: matrix.shard == 1
         # SQLite handles and temp-directory teardown have Windows-specific
         # locking semantics that the Linux package leg cannot exercise.
         #
@@ -447,9 +432,38 @@ jobs:
         timeout-minutes: 6
         run: bun run --cwd packages/storage test
 
+  installer-pwsh:
+    name: install.ps1 (${{ matrix.os }}, ${{ matrix.part }})
+    needs: changes
+    if: needs.changes.outputs.installer == 'true'
+    runs-on: ${{ matrix.os }}-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu, windows]
+        # Every test starts pwsh, so each file gets a machine of its own.
+        part: [install, lifecycle]
+
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # actions/checkout@v5
+      - uses: ./.github/actions/setup-bun-monorepo
+        with:
+          turbo-cache-prefix: installer-pwsh
+          skip-turbo-cache: "true"
+
+      # Without pwsh these tests skip themselves and still pass, so the step
+      # itself runs in pwsh and fails when it is missing.
+      - name: Test install.ps1
+        timeout-minutes: 10
+        shell: pwsh
+        env:
+          KUNAI_TEST_TIMEOUT_MS: "60000"
+        run: bun run --cwd apps/cli test:integration:set pwsh-${{ matrix.part }}
+
   windows-binary:
     name: Windows binary
-    needs: [changes, typecheck]
+    needs: changes
     if: >-
       needs.changes.outputs.cli == 'true' ||
       needs.changes.outputs.installer == 'true'
@@ -494,30 +508,15 @@ jobs:
           turbo-cache-prefix: macos-cli
           skip-turbo-cache: "true"
 
-      - name: Cache Homebrew bottles for mpv
-        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # actions/cache@v5
-        with:
-          path: ~/Library/Caches/Homebrew
-          key: macos-15-brew-mpv-v1
-          restore-keys: |
-            macos-15-brew-mpv-
-
-      - name: Provision native mpv
-        timeout-minutes: 10
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: "1"
-          HOMEBREW_NO_INSTALL_CLEANUP: "1"
-          HOMEBREW_NO_ENV_HINTS: "1"
-        run: |
-          brew install mpv
-          mpv --version
-
       # macOS runs the POSIX suites that Windows skips, but against BSD
       # userland rather than GNU: `sed -i`, `date`, `readlink`, and `mktemp`
       # all take different flags there. install.sh is the macOS bootstrap too,
       # so a GNU-only flag in it is a broken install for every Mac user and
       # the Linux leg cannot see it.
       - name: Test CLI (shard ${{ matrix.shard }}/2)
+        env:
+          # install.ps1 is tested on Windows and Linux; `macos-mpv` has the player.
+          KUNAI_INTEGRATION_SKIP: pwsh,mpv
         # Step-level bound so a wedged suite is attributed here rather than
         # surfacing as an unexplained job cancellation with no failing step.
         # Each shard runs half the files of both suites (Bun's --shard), with
@@ -539,9 +538,59 @@ jobs:
         timeout-minutes: 3
         run: bun run --cwd packages/storage test
 
+  macos-mpv:
+    name: macOS real mpv
+    needs: changes
+    if: >-
+      needs.changes.outputs.cli == 'true' ||
+      needs.changes.outputs.installer == 'true'
+    runs-on: macos-15
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # actions/checkout@v5
+
+      - name: Cache Homebrew bottles for mpv
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # actions/cache@v5
+        with:
+          path: ~/Library/Caches/Homebrew
+          key: macos-15-brew-mpv-v1
+          restore-keys: |
+            macos-15-brew-mpv-
+
+      # The slowest step here, so it runs beside the Bun setup.
+      - name: Start installing mpv
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+          HOMEBREW_NO_ENV_HINTS: "1"
+        run: |
+          nohup bash -c 'brew install mpv; echo $? > "$RUNNER_TEMP/mpv.exit"' \
+            > "$RUNNER_TEMP/mpv.log" 2>&1 &
+
+      - uses: ./.github/actions/setup-bun-monorepo
+        with:
+          turbo-cache-prefix: macos-mpv
+          skip-turbo-cache: "true"
+
+      - name: Wait for mpv
+        timeout-minutes: 10
+        run: |
+          until [ -f "$RUNNER_TEMP/mpv.exit" ]; do sleep 1; done
+          cat "$RUNNER_TEMP/mpv.log"
+          [ "$(cat "$RUNNER_TEMP/mpv.exit")" = 0 ]
+          mpv --version
+          ffmpeg -version | head -1
+
+      - name: Test playback with real mpv
+        timeout-minutes: 5
+        env:
+          KUNAI_TEST_TIMEOUT_MS: "60000"
+        run: bun run --cwd apps/cli test:integration:set mpv
+
   macos-binary:
     name: macOS binary
-    needs: [changes, typecheck]
+    needs: changes
     if: >-
       needs.changes.outputs.cli == 'true' ||
       needs.changes.outputs.installer == 'true'
@@ -644,8 +693,8 @@ jobs:
             || { echo "installed binary failed codesign --verify" >&2; exit 1; }
           echo "macOS end-to-end install ok"
 
-  installer-lint:
-    name: Installer script lint
+  installer-scripts:
+    name: Installer script lint and tests
     needs: changes
     if: needs.changes.outputs.installer == 'true'
     runs-on: ubuntu-latest
@@ -673,30 +722,23 @@ jobs:
           $issues = Invoke-ScriptAnalyzer -Path install.ps1 -Severity Error -ErrorAction Stop
           if ($issues) { $issues | Format-Table; exit 1 }
 
-      # The pwsh installer suite is gated on the interpreter, not the OS, and
-      # ubuntu runners ship pwsh — so it can run here in seconds instead of
-      # waiting on the Windows leg. It skips silently on any machine without
-      # pwsh (every contributor's, typically), which is exactly how a
-      # PowerShell-only regression stays invisible until CI. Running it on the
-      # cheapest runner that can is what makes that window small.
       - uses: ./.github/actions/setup-bun-monorepo
         with:
-          turbo-cache-prefix: installer-pwsh
+          turbo-cache-prefix: installer-scripts
           skip-turbo-cache: "true"
 
-      - name: Test PowerShell installer under pwsh
+      - name: Test install.sh
         timeout-minutes: 8
-        run: |
-          set -euo pipefail
-          # Fail loudly if the suite silently skips: a green "0 fail" from a
-          # skipped file is the failure mode this step exists to prevent.
-          pwsh -NoProfile -Command 'exit 0'
-          bun run --cwd apps/cli test:file -- test/integration/install-scripts-pwsh.test.ts test/integration/install-scripts-pwsh-lifecycle.test.ts
+        env:
+          KUNAI_TEST_TIMEOUT_MS: "60000"
+        run: bun run --cwd apps/cli test:integration:set installer
 
   build-cli:
     name: Build CLI + npm pack guard
-    needs: [changes, typecheck]
-    if: needs.changes.outputs.cli == 'true'
+    needs: changes
+    if: >-
+      needs.changes.outputs.cli == 'true' ||
+      needs.changes.outputs.installer == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -720,6 +762,14 @@ jobs:
         env:
           KUNAI_BINARY_SMOKE: "1"
         run: bun run --cwd apps/cli test:file -- test/integration/compiled-binary-smoke.test.ts
+
+      - name: README quick-start commands (fixture-assets)
+        # The version the README documents is the package's own; never a literal.
+        run: >-
+          bun run verify:readme:commands --
+          --mode fixture-assets
+          --version "$(bun -e 'console.log(require("./apps/cli/package.json").version)')"
+          --binary apps/cli/dist/bin/kunai-linux-x64
 
   checks-docs:
     name: Docs build
@@ -763,37 +813,9 @@ jobs:
           bun run --cwd apps/docs test
           bun run --cwd apps/docs build:app
 
-  # Deliberately its own job rather than a step in Docs build: the coverage gate
-  # has a much broader trigger (any code directory) than the docs site build, and
-  # folding it in would either run the site build on every service edit or leave
-  # the gate skipped on the PRs most likely to trip it.
-  checks-doc-coverage:
-    name: Docs coverage
-    needs: changes
-    if: needs.changes.outputs.doc-coverage == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # actions/checkout@v5
-
-      # No `bun install`: these scripts import only node:fs, node:path, and
-      # Bun.Glob, so the workspace install would be pure latency here.
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # oven-sh/setup-bun@v2
-        with:
-          bun-version-file: package.json
-
-      - name: Verify every code area is routed in the feature map
-        run: bun run verify:doc-coverage
-
-      # verify:doc-paths also scans source comments, so it belongs on a filter
-      # that fires for code changes. The docs job runs it too, for doc-only PRs.
-      - name: Verify cited paths resolve
-        run: bun run verify:doc-paths
-
   build-binaries:
     name: Build linux binaries
-    needs: [changes, typecheck]
+    needs: changes
     if: needs.changes.outputs.cli == 'true' || needs.changes.outputs.installer == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -860,7 +882,7 @@ jobs:
             apps/cli/dist/bin/release-smoke-key.pem
 
   installer-docker:
-    name: Native installer ${{ matrix.scenario }} / ${{ matrix.variant }}
+    name: Native installer ${{ matrix.variant }}
     needs: [changes, build-binaries]
     if: needs.changes.outputs.installer == 'true'
     runs-on: ubuntu-latest
@@ -922,31 +944,22 @@ jobs:
           rm -rf /tmp/.buildx-cache
           mv /tmp/.buildx-cache-new /tmp/.buildx-cache || true
 
-      - name: Run scenario ${{ matrix.scenario }} / ${{ matrix.variant }}
+      - name: Run every PR scenario on ${{ matrix.variant }}
         env:
           KUNAI_INSTALLER_DOCKER: "1"
           KUNAI_SMOKE_SIGNING_KEY: ${{ github.workspace }}/apps/cli/dist/bin/release-smoke-key.pem
-        run: >-
-          bash apps/cli/test/docker/native-installer/run-local.sh
-          --skip-build
-          --skip-image-build
-          --only ${{ matrix.variant }}
-          --scenario ${{ matrix.scenario }}
-
-      - uses: ./.github/actions/setup-bun-monorepo
-        if: matrix.scenario == 'full-lifecycle' && matrix.variant == 'glibc'
-        with:
-          turbo-cache-prefix: installer-docker-readme
-          skip-turbo-cache: "true"
-
-      - name: README quick-start commands (fixture-assets)
-        if: matrix.scenario == 'full-lifecycle' && matrix.variant == 'glibc'
-        # The version the README documents is the package's own; never a literal.
-        run: >-
-          bun run verify:readme:commands --
-          --mode fixture-assets
-          --version "$(bun -e 'console.log(require("./apps/cli/package.json").version)')"
-          --binary apps/cli/dist/bin/kunai-linux-x64
+          SCENARIOS: ${{ matrix.scenarios }}
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          failed=0
+          for scenario in $SCENARIOS; do
+            echo "::group::$scenario / $VARIANT"
+            bash apps/cli/test/docker/native-installer/run-local.sh \
+              --skip-build --skip-image-build --only "$VARIANT" --scenario "$scenario" ||
+              { failed=1; echo "::error::$scenario / $VARIANT failed"; }
+            echo "::endgroup::"
+          done
+          exit "$failed"
 
   installer-scenarios:
     name: Installer ownership scenarios
@@ -1029,20 +1042,20 @@ jobs:
     needs:
       [
         changes,
-        fmt,
-        lint,
-        typecheck,
+        static,
         test,
+        cli-integration,
         analytics-postgres,
         agent-real-mpv,
         windows-cli,
+        installer-pwsh,
         windows-binary,
         macos-cli,
+        macos-mpv,
         macos-binary,
-        installer-lint,
+        installer-scripts,
         build-cli,
         checks-docs,
-        checks-doc-coverage,
         build-binaries,
         installer-docker,
         installer-scenarios,
