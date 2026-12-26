@@ -335,6 +335,120 @@ async function transitions(page, width) {
   console.log(width, "focused fallback, cover, lock, small window and idle controls passed");
 }
 
+// Keep the web player and file readers fully offline, including during a stalled replacement.
+async function playerEdges(page, width, height) {
+  const click = (selector) => page.locator(selector).first().click();
+  const home = async () => {
+    await page.goto("https://kunai.invalid/");
+    await page.waitForSelector(".lead .go");
+  };
+  const checks = {};
+  await home();
+  await page.evaluate(() => (window.noSource = true));
+  await click(".lead .go");
+  await page.getByRole("button", { name: "Use the web player" }).click();
+  await page.waitForSelector("#screen iframe");
+  await page.setViewportSize({ width: height, height: width });
+  await page.waitForFunction(() => innerWidth > innerHeight);
+  checks.fullFrame = await page.evaluate(() => {
+    const frame = document.querySelector("#screen iframe").getBoundingClientRect();
+    const box = document.querySelector("#screen").getBoundingClientRect();
+    return (
+      frame.bottom <= box.bottom + 1 &&
+      frame.bottom <= innerHeight + 1 &&
+      frame.height >= innerHeight - 1
+    );
+  });
+  await page.setViewportSize({ width, height });
+  await home();
+  await click('[data-tab="search"]');
+  await page.fill("input[type=search]", "Sintel");
+  await click(".found .card");
+  await click(".episode-link button");
+  await page
+    .locator(".panel .episode-play")
+    .first()
+    .evaluate((button) => {
+      for (const type of ["touchstart", "touchend"]) {
+        const point = new Touch({
+          identifier: 1,
+          target: button,
+          clientX: type === "touchstart" ? 6 : 130,
+          clientY: 410,
+        });
+        button.dispatchEvent(
+          new TouchEvent(type, {
+            bubbles: true,
+            touches: type === "touchstart" ? [point] : [],
+            changedTouches: [point],
+          }),
+        );
+      }
+    });
+  await page.waitForFunction(() => !document.querySelector(".sheet[aria-label=Episodes]"));
+  checks.episodeBack = await page.evaluate(
+    () => !document.querySelector(".details").inert && !window.plays.length,
+  );
+  await home();
+  await page.evaluate(() => {
+    window.pieces = true;
+    // Simulate the attachment and disposal contract while decoding the local sample.
+    window.KunaiInside.playFile = async (video, url) => {
+      video.src = url;
+      return () => (window.released = true);
+    };
+  });
+  await click(".lead .go");
+  await page.waitForSelector("#skip button");
+  await page.evaluate(() => document.querySelector("#video").pause());
+  checks.unchangedScrub = await page.locator(".timeline input").evaluate(async (seek) => {
+    const start = seek.value;
+    for (const value of ["25", start]) {
+      seek.value = value;
+      seek.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    seek.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+    await new Promise(requestAnimationFrame);
+    return (
+      document.querySelector(".bubble").hidden &&
+      !document.querySelector("#screen").classList.contains("scrubbing") &&
+      getComputedStyle(document.querySelector("#skip")).visibility === "visible"
+    );
+  });
+  await page.locator(".timeline input").evaluate((seek) => {
+    seek.value = "26";
+    seek.dispatchEvent(new Event("input", { bubbles: true }));
+    seek.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+    seek.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await page.waitForFunction(() =>
+    window.reports.some((r) => r.state === "seeked" && r.position === 26),
+  );
+  await page.evaluate(() => (window.waiting = true));
+  await click(".options-button");
+  await page.locator(".choices select").first().selectOption("Archive");
+  await page.waitForFunction(() => window.plays.length === 2);
+  checks.releasedBeforeLookup = await page.evaluate(
+    () =>
+      !!window.released &&
+      !document.querySelector("#video").hasAttribute("src") &&
+      window.plays[1].start === 26,
+  );
+  await home();
+  await page.evaluate(() => (window.pendingFile = true));
+  await click(".lead .go");
+  await page.waitForFunction(() => window.rangeStarted);
+  await page.evaluate(() => (window.waiting = true));
+  await click(".options-button");
+  await click(".choices button");
+  await page.waitForFunction(() => window.plays.length === 2);
+  checks.abortedPendingRange = await page.evaluate(
+    () => !!window.rangeStopped && window.plays[1].failed === "spring-1-1",
+  );
+  console.log(width, checks);
+  assert.ok(Object.values(checks).every(Boolean));
+}
+
 async function main() {
   const html = readFileSync(join(__dirname, "../../dist/page.html"));
   const dir = mkdtempSync(join(tmpdir(), "kunai-clip-"));
@@ -385,6 +499,8 @@ async function main() {
       await page.addInitScript({ path: join(__dirname, "fixture.js") });
       await page.route("**/*", (route) => {
         const url = new URL(route.request().url());
+        if (url.href === "https://player.invalid/frame")
+          return route.fulfill({ contentType: "text/html", body: "<body>Offline fixture</body>" });
         if (url.origin !== "https://kunai.invalid") return route.abort();
         if (url.pathname === "/")
           return route.fulfill({ body: html, contentType: "text/html; charset=utf-8" });
@@ -405,6 +521,7 @@ async function main() {
       await exercise(page, width, height);
       await regressions(page, clip, width, height);
       await transitions(page, width);
+      await playerEdges(page, width, height);
       assert.deepEqual(errors, []);
       await page.close();
     }

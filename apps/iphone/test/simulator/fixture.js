@@ -145,6 +145,26 @@
         return reply({ after: { season, episode: episode + 1 } });
       case "/api/skips":
         return reply({ skips: [{ kind: "intro", from: 10, to: 21, alone: false }] });
+      case "/api/elsewhere":
+        return reply({
+          address: "https://player.invalid/frame",
+          title: card.title,
+          session,
+          start: 12,
+          autoNext: false,
+        });
+      case "/pending.mp4":
+        window.rangeStarted = true;
+        return new Promise((_, reject) =>
+          options.signal.addEventListener(
+            "abort",
+            () => {
+              window.rangeStopped = true;
+              reject(options.signal.reason);
+            },
+            { once: true },
+          ),
+        );
       case "/api/play":
         window.plays.push(b);
         if (window.expired)
@@ -160,8 +180,8 @@
           return Response.json({ error: "No source answered." }, { status: 502 });
         return reply({
           session,
-          media: "/test.mp4",
-          direct: "/test.mp4",
+          media: window.pendingFile ? "/pending.mp4" : "/test.mp4",
+          direct: window.pendingFile || window.pieces ? undefined : "/test.mp4",
           kind: "file",
           title: card.title,
           detail: b.episode ? "S" + season + " E" + episode : "",
