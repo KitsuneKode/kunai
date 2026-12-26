@@ -57,6 +57,19 @@ function makePlaybackResult(
   };
 }
 
+// SAFETY: deliberately partial stubs; the player reads only the members set here.
+const PLAYER_PARTS = {
+  logger: { debug() {}, info() {}, warn() {}, error() {} } as never,
+  tracer: { startSpan: () => ({ end() {} }) } as never,
+  config: {
+    startupPriority: "fast",
+    hdrMode: "auto",
+    mpvHwdec: "mpv-default",
+    mpvAvsyncRecovery: true,
+    getRaw: () => ({}),
+  } as never,
+};
+
 describe("youtube direct playback", () => {
   test("recognizes googlevideo.com URLs and rejects other hosts", () => {
     expect(isYoutubeDirectMediaUrl("https://rr2---sn-a.googlevideo.com/videoplayback")).toBe(true);
@@ -195,17 +208,9 @@ describe("youtube direct playback", () => {
     const diagnostics: Array<{ operation?: string }> = [];
 
     const player = new PlayerServiceImpl({
-      logger: { debug() {}, info() {}, warn() {}, error() {} } as never,
-      tracer: { startSpan: () => ({ end() {} }) } as never,
+      ...PLAYER_PARTS,
       diagnostics: { record: (event) => diagnostics.push(event) },
       playerControl: { setActive() {}, getActive: () => null } as never,
-      config: {
-        startupPriority: "fast",
-        hdrMode: "auto",
-        mpvHwdec: "mpv-default",
-        mpvAvsyncRecovery: true,
-        getRaw: () => ({}),
-      } as never,
       launchMpv: async (opts) => {
         launches.push({
           url: opts.url,
@@ -253,24 +258,18 @@ describe("youtube direct playback", () => {
     let launches = 0;
     let control: ActivePlayerControl | null = null;
     const player = new PlayerServiceImpl({
-      logger: { debug() {}, info() {}, warn() {}, error() {} } as never,
-      tracer: { startSpan: () => ({ end() {} }) } as never,
+      ...PLAYER_PARTS,
       diagnostics: { record() {} },
+      // SAFETY: only these two members are used here.
       playerControl: {
         setActive: (next: ActivePlayerControl | null) => {
           control = next;
         },
         getActive: () => control,
       } as never,
-      config: {
-        startupPriority: "fast",
-        hdrMode: "auto",
-        mpvHwdec: "mpv-default",
-        mpvAvsyncRecovery: true,
-        getRaw: () => ({}),
-      } as never,
       launchMpv: async (opts) => {
         launches += 1;
+        // SAFETY: only `stop` is used here.
         opts.onControlReady?.({ id: "window", stop: async () => {} } as never);
         await control?.stop("user");
         return makePlaybackResult({ endReason: "error" });

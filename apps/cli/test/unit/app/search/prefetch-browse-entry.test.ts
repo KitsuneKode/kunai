@@ -196,6 +196,7 @@ describe("prefetchBrowseEntrySelection", () => {
               return null;
             },
           }),
+          // SAFETY: only these two parts of the state are read.
           stateManager: {
             getState: () => ({
               currentTitle: { id: currentTitleId },
