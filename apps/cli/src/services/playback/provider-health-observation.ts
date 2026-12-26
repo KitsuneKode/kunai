@@ -95,8 +95,9 @@ function nextResolveLatency(
 export function nextStreamSurvivalRate(previous: number | undefined, survived: boolean): number {
   const prior = sanitizeRate(previous);
   if (prior === undefined) return survived ? 1 : 0.5;
-  const raw = prior * FAILURE_RATE_DECAY + (survived ? FAILURE_RATE_STEP : 0);
-  return Math.max(0, Math.min(1, raw));
+  if (!survived) return prior * FAILURE_RATE_DECAY;
+  // However long it had been failing, it plays now: back to one failure short of demotion.
+  return Math.min(1, Math.max(0.5, prior * FAILURE_RATE_DECAY + FAILURE_RATE_STEP));
 }
 
 /**

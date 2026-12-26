@@ -62,6 +62,13 @@ describe("parsePastedLink", () => {
     expect(parsePastedLink(text)).toEqual(link);
   });
 
+  test.each(["https://www.youtube.com/@café", "https://www.youtube.com/@caf%C3%A9/videos"])(
+    "%s opens the channel",
+    (text) => {
+      expect(parsePastedLink(text)).toEqual({ kind: "youtube", of: "channel", id: "@café" });
+    },
+  );
+
   test("a Kunai share link keeps its episode and minute", () => {
     const ref = {
       anchor: { by: "catalog", ns: "tmdb", id: "95396" },

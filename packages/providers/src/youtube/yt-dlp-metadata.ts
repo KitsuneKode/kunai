@@ -74,6 +74,9 @@ export async function extractYtDlpVideoInfo(
     "--no-download",
     "--no-warnings",
     "--no-playlist",
+    // Playback names its own format, so one in the person's yt-dlp config must not fail this.
+    "--format",
+    BASE_YTDL_PLAYBACK_FORMAT,
     ...buildYoutubeYtdlCliArgs(options),
   ];
   // The watch URL is provider/catalog-influenced. `--` before it makes a

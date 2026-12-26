@@ -58,6 +58,14 @@ function youtubeTimestampFromUrl(url: URL): number | undefined {
   return parseYoutubeTimestampSeconds(hashMatch?.[1]);
 }
 
+function decoded(segment: string): string | null {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return null;
+  }
+}
+
 function youtubeLink(url: URL, host: string): PastedLink | null {
   const path = url.pathname.split("/").filter(Boolean);
   const list = url.searchParams.get("list");
@@ -81,8 +89,10 @@ function youtubeLink(url: URL, host: string): PastedLink | null {
   if (path[0] === "channel" && path[1] && /^UC[\w-]{20,}$/u.test(path[1])) {
     return { kind: "youtube", of: "channel", id: path[1] };
   }
-  if (path[0] && /^@[\w.-]{2,64}$/u.test(path[0])) {
-    return { kind: "youtube", of: "channel", id: path[0] };
+  const handle = path[0]?.startsWith("@") || path[0]?.startsWith("%40") ? decoded(path[0]) : null;
+  // Handles may use any script: youtube.com/@café.
+  if (handle && /^@[\p{L}\p{M}\p{N}_.\u00B7-]{2,64}$/u.test(handle)) {
+    return { kind: "youtube", of: "channel", id: handle };
   }
   return null;
 }

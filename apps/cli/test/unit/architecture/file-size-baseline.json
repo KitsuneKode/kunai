@@ -6,7 +6,7 @@
   "apps/cli/src/app/playback/run-post-playback-menu.ts": 991,
   "apps/cli/src/app/search/SearchPhase.ts": 1076,
   "apps/cli/src/domain/session/SessionState.ts": 952,
-  "apps/cli/src/infra/player/PersistentMpvSession.ts": 1975,
+  "apps/cli/src/infra/player/PersistentMpvSession.ts": 1973,
   "apps/cli/src/infra/player/PlayerControlServiceImpl.ts": 803,
   "apps/cli/src/infra/player/PlayerServiceImpl.ts": 997,
   "apps/cli/src/main.ts": 1424,
