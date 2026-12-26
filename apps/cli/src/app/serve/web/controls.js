@@ -83,18 +83,21 @@ export function controls(video, player, screen, options, next) {
     seek.setAttribute("aria-valuetext", bubble.textContent);
     clearTimeout(hide);
   });
+  function endScrub() {
+    if (bubble.hidden) return;
+    screen.classList.remove("scrubbing");
+    bubble.hidden = true;
+    // The range's native change can follow pointerup. Do not overwrite its value first.
+    requestAnimationFrame(tick);
+    reveal();
+  }
   seek.addEventListener("change", () => {
     video.currentTime = seek.valueAsNumber;
-    screen.classList.remove("scrubbing");
-    bubble.hidden = true;
-    reveal();
+    endScrub();
   });
-  seek.addEventListener("pointercancel", () => {
-    screen.classList.remove("scrubbing");
-    bubble.hidden = true;
-    tick();
-    reveal();
-  });
+  // Releasing at the starting value may produce no change event.
+  for (const event of ["pointerup", "pointercancel", "touchend", "touchcancel", "blur"])
+    seek.addEventListener(event, endScrub);
   const system =
     /** @type {HTMLVideoElement & {webkitEnterFullscreen?:()=>void,webkitSetPresentationMode?:(mode:string)=>void,webkitSupportsPresentationMode?:(mode:string)=>boolean}} */ (
       video

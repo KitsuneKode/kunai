@@ -200,11 +200,12 @@ addEventListener(
       !t ||
       e.touches.length !== 1 ||
       !(e.target instanceof Element) ||
-      e.target.closest("input,select,button,iframe")
+      e.target.closest("input,select,textarea,iframe")
     )
       return;
     const root = top()?.root;
-    const down = !!e.target.closest(".handle");
+    // Episode buttons span the entire row, including the Back gesture area.
+    const down = !e.target.closest("button") && !!e.target.closest(".handle");
     if ((down || t.clientX < 22) && !root?.classList.contains("locked"))
       drag = { x: t.clientX, y: t.clientY, down, root };
   },
