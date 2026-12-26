@@ -1,6 +1,5 @@
 // Finds a stream before it is asked for, so pressing Enter has less to wait for.
 
-import { parsePickerValue } from "@/app-shell/session-picker";
 import {
   playbackAudioPreference,
   playbackQualityPreference,
@@ -8,6 +7,7 @@ import {
 } from "@/app/playback/playback-profile-context";
 import type { Container } from "@/container";
 import { rankFuzzyMatches } from "@/domain/session/fuzzy-match";
+import { parsePickerValue } from "@/domain/session/picker-value";
 import type { SessionState } from "@/domain/session/SessionState";
 import type { EpisodeInfo, ShellMode, TitleInfo } from "@/domain/types";
 

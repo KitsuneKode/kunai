@@ -297,3 +297,16 @@ async function prepareNextToWatch(args: {
     signal,
   });
 }
+
+/** Prepares a row once. One that was left before it was ready may be prepared again. */
+export function prefetchRestedRow(
+  prepared: Set<string>,
+  args: Parameters<typeof prefetchBrowseEntrySelection>[0],
+): void {
+  const { result, signal } = args;
+  if (prepared.has(result.id)) return;
+  prepared.add(result.id);
+  const leave = () => prepared.delete(result.id);
+  signal.addEventListener("abort", leave, { once: true });
+  void prefetchBrowseEntrySelection(args).finally(() => signal.removeEventListener("abort", leave));
+}
