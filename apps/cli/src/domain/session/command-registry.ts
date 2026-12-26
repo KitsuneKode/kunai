@@ -47,6 +47,7 @@ export const COMMAND_CONTEXTS = {
     "sync",
     "provider",
     "providers",
+    "add-source",
     "presence",
     "analytics",
     "analytics-show",
@@ -116,6 +117,7 @@ export const COMMAND_CONTEXTS = {
     "settings",
     "theme",
     "providers",
+    "add-source",
     "presence",
     "analytics",
     "analytics-show",
@@ -192,6 +194,7 @@ export const COMMAND_CONTEXTS = {
     "settings",
     "theme",
     "providers",
+    "add-source",
     "presence",
     "analytics",
     "analytics-show",
@@ -215,6 +218,7 @@ export const COMMAND_CONTEXTS = {
   modalPicker: [
     "settings",
     "providers",
+    "add-source",
     "presence",
     "analytics",
     "analytics-show",
@@ -385,6 +389,7 @@ function resolveCommandState(id: AppCommandId, state: SessionState): ResolvedCom
     case "random":
     case "surprise":
     case "settings":
+    case "add-source":
     case "theme":
     case "presence":
     case "analytics":

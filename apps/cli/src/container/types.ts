@@ -66,6 +66,7 @@ import type { TitlePlaybackSourceService } from "../services/playback/TitlePlayb
 import type { TitleProviderHealthService } from "../services/playback/TitleProviderHealthService";
 import type { DurablePlaylistService } from "../services/playlists/DurablePlaylistService";
 import type { PresenceService } from "../services/presence/PresenceService";
+import type { InspectPastedStremioAddonResult } from "../services/providers/inspect-stremio-addon";
 import type { ProviderRegistry } from "../services/providers/ProviderRegistry";
 import type { SourceUpdates } from "../services/providers/source-updates";
 import type { RecommendationService } from "../services/recommendations/RecommendationService";
@@ -102,6 +103,10 @@ export interface Container {
   readonly providerRegistry: ProviderRegistry;
   readonly sourceUpdates: SourceUpdates;
   readonly syncStremioAddons?: () => void;
+  readonly inspectStremioAddon?: (
+    input: string,
+    options?: { readonly signal?: AbortSignal },
+  ) => Promise<InspectPastedStremioAddonResult>;
   readonly searchRegistry: SearchRegistry;
 
   // Infrastructure

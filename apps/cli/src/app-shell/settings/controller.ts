@@ -27,6 +27,7 @@ export type SettingsKeyResult = {
   readonly statusMessage?: string | null;
   readonly closeOverlay?: boolean;
   readonly runActionId?: string;
+  readonly inspectInput?: { readonly settingId: string; readonly buffer: string };
   readonly handled: boolean;
 };
 
@@ -65,6 +66,17 @@ function commitTextInput(
   if (error) {
     return { handled: true, state: { ...state, error }, persist: undefined };
   }
+  if (def.inspect && buffer.trim() && state.inputMode.active) {
+    return {
+      handled: true,
+      state: {
+        ...state,
+        error: null,
+        inputMode: { ...state.inputMode, checking: true, confirm: undefined },
+      },
+      inspectInput: { settingId: def.id, buffer },
+    };
+  }
   const next = def.apply(state.draft, buffer);
   return {
     handled: true,
@@ -76,6 +88,29 @@ function commitTextInput(
     },
     persist: "immediate",
     statusMessage: buffer.trim() ? "Saved." : "Cleared.",
+  };
+}
+
+export function resolveTextConfirmChoice(
+  state: SettingsUiState,
+  def: Extract<SettingRowDef, { kind: "text" }>,
+  keep: boolean,
+): SettingsKeyResult {
+  if (!state.inputMode.active || !state.inputMode.confirm) return { handled: true, state };
+  if (!keep) {
+    return {
+      handled: true,
+      state: { ...state, inputMode: { active: false }, error: null },
+      statusMessage: "Source not kept.",
+    };
+  }
+  const { canonicalValue, displayName } = state.inputMode.confirm;
+  const next = def.apply(state.draft, canonicalValue, displayName);
+  return {
+    handled: true,
+    state: { ...state, draft: next, inputMode: { active: false }, error: null },
+    persist: "immediate",
+    statusMessage: "Source added.",
   };
 }
 
@@ -255,6 +290,34 @@ export function handleSettingsKey(
     const def = page.defById.get(state.inputMode.settingId);
     if (def?.kind !== "text") {
       return { handled: true, state: exitSettingsInputMode(state, true) };
+    }
+
+    if (state.inputMode.checking) {
+      return { handled: true, state };
+    }
+
+    if (state.inputMode.confirm) {
+      const confirm = state.inputMode.confirm;
+      if (key.escape) {
+        return resolveTextConfirmChoice(state, def, false);
+      }
+      if (key.leftArrow || key.rightArrow || key.upArrow || key.downArrow || key.tab) {
+        return {
+          handled: true,
+          state: {
+            ...state,
+            inputMode: {
+              ...state.inputMode,
+              confirm: { ...confirm, choiceIndex: confirm.choiceIndex === 0 ? 1 : 0 },
+            },
+          },
+        };
+      }
+      if (key.return) {
+        const keep = confirm.defaultKeep ? confirm.choiceIndex === 0 : confirm.choiceIndex === 1;
+        return resolveTextConfirmChoice(state, def, keep);
+      }
+      return { handled: true, state };
     }
 
     if (key.escape) {

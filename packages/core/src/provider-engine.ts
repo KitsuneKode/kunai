@@ -24,7 +24,10 @@ import {
   elapsedMs,
   failureFromResolveError,
   isAttemptTimeoutError,
+  resolveFetchPort,
+  sleepWithAbort,
   withAttemptResolveMs,
+  type ProviderFetchPortFactory,
 } from "./provider-engine-helpers";
 import { isOfflineNetworkFailure } from "./provider-failure-classifier";
 import { resolveProviderIdAlias } from "./provider-id-aliases";
@@ -81,7 +84,7 @@ export interface ProviderEngineOptions {
   readonly extraCandidatesWhenStalled?: number;
 }
 
-export type ProviderFetchPortFactory = (providerId: ProviderId) => ProviderFetchPort | undefined;
+export type { ProviderFetchPortFactory } from "./provider-engine-helpers";
 
 export interface ProviderEngineResolveAttempt {
   readonly providerId: ProviderId;
@@ -345,7 +348,7 @@ export class ProviderEngine {
         delayMs: this.retryDelayMs,
       });
       if (this.retryDelayMs > 0) {
-        await this.sleepWithAbort(this.retryDelayMs, signal);
+        await sleepWithAbort(this.retryDelayMs, signal);
       }
     }
 
@@ -781,32 +784,9 @@ export class ProviderEngine {
     }
   }
 
-  private sleepWithAbort(ms: number, signal?: AbortSignal): Promise<void> {
-    if (signal?.aborted) throw this.abortError();
-    return new Promise<void>((resolve, reject) => {
-      const onAbort = () => {
-        clearTimeout(timer);
-        reject(this.abortError());
-      };
-      const timer = setTimeout(() => {
-        signal?.removeEventListener("abort", onAbort);
-        resolve();
-      }, ms);
-      signal?.addEventListener("abort", onAbort, { once: true });
-    });
-  }
-
   private abortError(): Error {
     return new ProviderResolveAbortError();
   }
-}
-
-function resolveFetchPort(
-  fetchPort: ProviderFetchPort | ProviderFetchPortFactory | undefined,
-  providerId: ProviderId,
-): ProviderFetchPort | undefined {
-  if (!fetchPort) return undefined;
-  return typeof fetchPort === "function" ? fetchPort(providerId) : fetchPort;
 }
 
 export function createProviderEngine(opts: ProviderEngineOptions): ProviderEngine {
