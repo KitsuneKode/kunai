@@ -239,7 +239,7 @@ async function playOutside() {
     const outside = { ...found, at: found.start, duration: 0 };
     mine.outside = outside;
     took(`in the player of ${new URL(found.address).host}`);
-    letGo = showElsewhere(screen, found.address, ({ event, at, duration }) => {
+    letGo = showElsewhere(pictureArea, found.address, ({ event, at, duration }) => {
       if (now?.outside !== outside) return;
       if (event !== "ended") outside.at = at;
       outside.duration = duration || outside.duration;
