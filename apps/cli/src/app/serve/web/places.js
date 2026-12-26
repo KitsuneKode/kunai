@@ -25,6 +25,9 @@ export function remember() {
   if (scrolled.size > 40) scrolled.delete(scrolled.keys().next().value ?? "");
 }
 
+/** A browser history jump can cross both modal entries and a tab change. */
+export const atCurrentPage = () => addressOf(current) === addressOf(here());
+
 export function arrived() {
   current = here();
 }
@@ -32,7 +35,7 @@ export function arrived() {
 /** @param {Tab} tab */
 export function switchTab(tab) {
   if (current.view !== tab) return go(tabs.get(tab) ?? { view: tab });
-  if (current.query || current.genre) return go({ view: tab }, true);
+  if (current.query || current.genre) return returnToSearch();
   scrollTo({
     top: 0,
     behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
@@ -70,8 +73,19 @@ export function go(place, replace = false) {
   if (place.view === "title" && place.key) return drawing.title(place.key);
   remember();
   if (replace) history.replaceState(history.state, "", addressOf(place));
-  else history.pushState({ back: true }, "", addressOf(place));
+  else
+    history.pushState(
+      { back: true, fromSearch: addressOf(current) === addressOf({ view: "search" }) },
+      "",
+      addressOf(place),
+    );
   drawing.show();
+}
+
+/** A restored genre may have another tab behind it, or no history at all. */
+export function returnToSearch() {
+  if (history.state?.fromSearch) history.back();
+  else go({ view: "search" }, true);
 }
 
 /** Restore the vertical position only after the content has real dimensions. */

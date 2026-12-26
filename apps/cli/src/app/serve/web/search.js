@@ -6,7 +6,7 @@
 
 import { grid } from "./cards.js";
 import { h, icon, message } from "./parts.js";
-import { drawing, go, here, settle } from "./places.js";
+import { drawing, go, here, returnToSearch, settle } from "./places.js";
 import { problem, searchBones } from "./states.js";
 import { ask } from "./talk.js";
 
@@ -63,7 +63,8 @@ function search() {
   const query = input.value.trim();
   const before = here().query ?? "";
   if (query === before) return;
-  if (!before && query) return go({ view: "search", query });
+  if (!query) return returnToSearch();
+  if (!before) return go({ view: "search", query });
   go({ view: "search", query }, true);
 }
 
@@ -225,7 +226,7 @@ const heading = (title) =>
         class: "step",
         type: "button",
         "aria-label": "Back",
-        click: () => go({ view: "search" }, true),
+        click: returnToSearch,
       },
       icon("back"),
     ),

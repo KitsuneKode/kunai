@@ -11,7 +11,17 @@ import { leadCard, row } from "./cards.js";
 import { covered, sheet, unwind } from "./layers.js";
 import { sources } from "./media.js";
 import { h, icon, message, need } from "./parts.js";
-import { addressOf, arrived, drawing, go, here, remember, settle, switchTab } from "./places.js";
+import {
+  addressOf,
+  arrived,
+  atCurrentPage,
+  drawing,
+  go,
+  here,
+  remember,
+  settle,
+  switchTab,
+} from "./places.js";
 import { showGenre, showSearch } from "./search.js";
 import { showSettings } from "./settings.js";
 import { showShelf } from "./shelf.js";
@@ -211,7 +221,8 @@ addEventListener("popstate", () => {
   if (!wasOpen) remember();
   unwind(history.state?.layer);
   if (covered()) return;
-  if (wasOpen) return refreshLibrary();
+  if (wasOpen && atCurrentPage()) return refreshLibrary();
+  if (wasOpen) remember();
   void show();
 });
 addEventListener("online", () => {

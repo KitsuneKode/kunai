@@ -106,7 +106,11 @@ addEventListener("keydown", (e) => {
     dismiss();
   }
   if (e.key !== "Tab") return;
-  const stops = [...root.querySelectorAll("a[href],button,input,select,[tabindex='0']")].filter(
+  const stops = [
+    ...root.querySelectorAll(
+      "a[href],button,input,select,summary,textarea,video[controls],[tabindex='0']",
+    ),
+  ].filter(
     (/** @returns {node is HTMLElement} */ node) =>
       node instanceof HTMLElement && node.getClientRects().length > 0 && !node.matches(":disabled"),
   );
