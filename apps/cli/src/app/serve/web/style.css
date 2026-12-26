@@ -702,6 +702,16 @@ body::before {
   aspect-ratio: 16 / 9;
   max-height: 100dvh;
 }
+#screen iframe {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 100dvh;
+  border: 0;
+}
+#screen:has(iframe) :is(video, #cover, #skip) {
+  display: none;
+}
 #skip {
   position: absolute;
   right: max(1rem, env(safe-area-inset-right));

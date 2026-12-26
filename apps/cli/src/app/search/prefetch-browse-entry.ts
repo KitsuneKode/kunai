@@ -16,16 +16,22 @@
 // writes, and never runs while offline — it exists only to make Enter fast.
 // =============================================================================
 
+import { episodeInfoFromSelection } from "@/app/bootstrap/episode-info-from-catalog";
 import { titleInfoFromSearchResult } from "@/app/bootstrap/title-info";
 import { mapAnimeDiscoveryResultToProviderNative } from "@/app/discover/anime-provider-mapping";
-import { playbackLanguageProfile } from "@/app/playback/playback-profile-context";
+import { launchSkips } from "@/app/playback/playback-episode-marks";
+import { playbackEpisodeCatalogLanguages } from "@/app/playback/playback-profile-context";
+import { resolveTitleProviderPreferenceForTitle } from "@/app/playback/playback-provider-switch";
+import { prepareEpisodeStream } from "@/app/playback/prepare-episode-stream";
 import { chooseSearchResultTitle } from "@/app/search/browse-option-mappers";
 import { enrichSelectedTitleIdentity } from "@/app/search/enrich-selected-title";
 import { resolveShellModeForSearchResult } from "@/app/search/search-selection-routing";
 import type { Container } from "@/container";
 import { usesProviderNativeEpisodeCatalog } from "@/domain/media/provider-native-episodes";
-import type { SearchResult, ShellMode } from "@/domain/types";
+import { providerLaneMatchesMode, resolveProviderLaneFromMetadata } from "@/domain/provider-lane";
+import type { SearchResult, ShellMode, TitleInfo } from "@/domain/types";
 import { fetchTitleDetail } from "@/services/catalog/TitleDetailService";
+import { isFinished } from "@/services/continuation/history-progress";
 import { fetchSeriesData } from "@/tmdb";
 import { getYoutubeRateLimitRemainingMs } from "@kunai/providers/youtube";
 
@@ -33,7 +39,7 @@ export type BrowseEntryPrefetchContainer = Pick<
   Container,
   "connectivity" | "config" | "catalogIdentityService" | "providerRegistry" | "historyRepository"
 > &
-  Partial<Pick<Container, "playbackResolveWork" | "stateManager">>;
+  Partial<Pick<Container, "playbackResolveWork" | "stateManager" | "episodeMarks">>;
 
 /**
  * Injectable seam for tests — the codebase convention over `mock.module`,
@@ -54,12 +60,6 @@ const DEFAULT_LOADERS: BrowseEntryPrefetchLoaders = {
   fetchSeries: fetchSeriesData,
   youtubeRateLimitRemainingMs: getYoutubeRateLimitRemainingMs,
 };
-
-/** Track choices made for another title would prepare a stream Enter cannot use. */
-function trackOverridesFor(container: BrowseEntryPrefetchContainer, titleId: string) {
-  const state = container.stateManager?.getState();
-  return state?.currentTitle?.id === titleId ? state.playbackTrackPreferences : undefined;
-}
 
 /**
  * Prefetch the select-path work for one rested result. Callers dedupe per
@@ -94,36 +94,21 @@ export async function prefetchBrowseEntrySelection(args: {
       result.paid === true ||
       loaders.youtubeRateLimitRemainingMs() > 0 ||
       !container.playbackResolveWork ||
-      !container.config.getRaw
+      !container.stateManager
     ) {
       return;
     }
-    try {
-      const title = titleInfoFromSearchResult(result, result.title);
-      const profile = playbackLanguageProfile({
+    const { playbackResolveWork, stateManager } = container;
+    await prepareEpisodeStream(
+      { ...container, playbackResolveWork, stateManager },
+      {
+        title: titleInfoFromSearchResult(result, result.title),
+        episode: { season: 1, episode: 1 },
         mode: "youtube",
-        title,
-        config: container.config.getRaw(),
-        overrides: trackOverridesFor(container, title.id),
-      });
-      await container.playbackResolveWork.prefetch(
-        {
-          title,
-          episode: { season: 1, episode: 1 },
-          mode: "youtube",
-          providerId: "youtube",
-          audioPreference: profile.audio,
-          subtitlePreference: profile.subtitle,
-          qualityPreference: profile.quality,
-          startupPriority: container.config.startupPriority,
-          recoveryMode: container.config.recoveryMode,
-          signal,
-        },
-        { intentKind: "prefetch", budgetLane: "background" },
-      );
-    } catch {
-      // Silent by contract: a failed or aborted dwell warm never surfaces.
-    }
+        providerId: "youtube",
+        signal,
+      },
+    );
     return;
   }
 
@@ -152,6 +137,11 @@ export async function prefetchBrowseEntrySelection(args: {
     if (signal.aborted) return;
 
     const isAnime = selectionMode === "anime" || title.isAnime === true;
+    const { playbackResolveWork, stateManager } = container;
+    const sessionProviderId = (anime: boolean) =>
+      selectionMode === args.fallbackMode
+        ? args.providerId
+        : (container.providerRegistry.getDefault(anime)?.metadata.id ?? args.providerId);
     const tasks: Promise<unknown>[] = [
       loaders.fetchDetail(title.id, title.type, signal, {
         externalIds: title.externalIds,
@@ -194,48 +184,129 @@ export async function prefetchBrowseEntrySelection(args: {
         })?.season;
         tasks.push(loaders.fetchSeries(title.id, historySeason));
       }
-    } else if (
-      title.type === "movie" &&
-      !isAnime &&
-      container.playbackResolveWork &&
-      container.config.getRaw
-    ) {
+    } else if (title.type === "movie" && !isAnime && playbackResolveWork && stateManager) {
       // Movies go straight from Enter to playback with no episode picker in
-      // between. Warming the stream on a rested row populates the exact stream
-      // cache PlaybackPhase reads (and joins in-flight if Enter lands early),
-      // while aborting immediately when the cursor moves away.
-      const profile = playbackLanguageProfile({
-        mode: selectionMode,
-        title,
-        config: container.config.getRaw(),
-        overrides: trackOverridesFor(container, title.id),
-      });
-      const streamProviderId =
-        selectionMode === args.fallbackMode
-          ? args.providerId
-          : (container.providerRegistry.getDefault(false)?.metadata.id ?? args.providerId);
+      // between, so the stream itself can be ready when Enter lands.
       tasks.push(
-        container.playbackResolveWork.prefetch(
+        prepareEpisodeStream(
+          { ...container, playbackResolveWork, stateManager },
           {
             title,
             episode: { season: 1, episode: 1 },
             mode: selectionMode,
-            providerId: streamProviderId,
-            audioPreference: profile.audio,
-            subtitlePreference: profile.subtitle,
-            qualityPreference: profile.quality,
-            startupPriority: container.config.startupPriority,
-            recoveryMode: container.config.recoveryMode,
+            providerId: sessionProviderId(false),
             signal,
           },
-          { intentKind: "prefetch", budgetLane: "background" },
         ),
       );
     }
 
     await Promise.allSettled(tasks);
+
+    if (title.type === "series" && playbackResolveWork && stateManager && !signal.aborted) {
+      await prepareNextToWatch({
+        container: { ...container, playbackResolveWork, stateManager },
+        title,
+        isAnime,
+        mode: selectionMode,
+        providerId: sessionProviderId(isAnime),
+        signal,
+      });
+    }
   } catch {
     // A prefetch exists to make Enter fast — every failure is silent and the
     // real path retries what it still needs.
   }
+}
+
+/**
+ * A series with saved progress plays straight from Enter: the episode left
+ * unfinished, or the one after a finished one. That stream can be ready too.
+ */
+async function prepareNextToWatch(args: {
+  readonly container: BrowseEntryPrefetchContainer &
+    Pick<Container, "playbackResolveWork" | "stateManager">;
+  readonly title: TitleInfo;
+  readonly isAnime: boolean;
+  readonly mode: ShellMode;
+  readonly providerId: string;
+  readonly signal: AbortSignal;
+}): Promise<void> {
+  const { container, title, mode, signal } = args;
+  const history = container.historyRepository.getLatestForTitleIdentity({
+    id: title.id,
+    kind: args.isAnime ? "anime" : "series",
+    externalIds: title.externalIds,
+  });
+  if (!history) return;
+  const finished = isFinished(history);
+  if (!finished && !(history.positionSeconds > 0)) return;
+
+  const preferredId = resolveTitleProviderPreferenceForTitle(
+    container.config.getRaw(),
+    title,
+    mode,
+  );
+  const preferred = preferredId ? container.providerRegistry.get(preferredId) : undefined;
+  const provider =
+    preferred && providerLaneMatchesMode(resolveProviderLaneFromMetadata(preferred.metadata), mode)
+      ? preferred
+      : container.providerRegistry.get(args.providerId);
+  if (!provider) return;
+
+  const native = usesProviderNativeEpisodeCatalog(mode, title.id);
+  const animeEpisodes = native
+    ? ((await provider.listEpisodes?.(
+        {
+          title,
+          ...playbackEpisodeCatalogLanguages({ mode, title, config: container.config }),
+        },
+        signal,
+      )) ?? undefined)
+    : undefined;
+  const { episodeMarks } = container;
+  const watched = history.episode ?? history.absoluteEpisode;
+  const at = finished
+    ? await (
+        await import("@/session-flow")
+      ).resolveNextHistoryEpisode({
+        currentId: title.id,
+        isAnime: native,
+        history,
+        animeEpisodeCount: title.episodeCount,
+        animeEpisodes,
+        applySkips: episodeMarks
+          ? launchSkips({ ...container, episodeMarks }, title, animeEpisodes).apply
+          : undefined,
+      })
+    : watched !== undefined
+      ? { season: native ? 1 : (history.season ?? 1), episode: watched }
+      : null;
+  if (!at || signal.aborted) return;
+  await prepareEpisodeStream(container, {
+    title,
+    episode: episodeInfoFromSelection({
+      season: at.season,
+      episode: at.episode,
+      isAnime: native,
+      titleId: title.id,
+      animeEpisodes,
+    }),
+    mode,
+    providerId: provider.metadata.id,
+    signal,
+  });
+}
+
+/** Prepares a row once. One that was left before it was ready may be prepared again. */
+export function prefetchRestedRow(
+  prepared: Set<string>,
+  args: Parameters<typeof prefetchBrowseEntrySelection>[0],
+): void {
+  const { result, signal } = args;
+  if (prepared.has(result.id)) return;
+  prepared.add(result.id);
+  const leave = () => prepared.delete(result.id);
+  signal.addEventListener("abort", leave, { once: true });
+  void prefetchBrowseEntrySelection(args).finally(() => signal.removeEventListener("abort", leave));
 }

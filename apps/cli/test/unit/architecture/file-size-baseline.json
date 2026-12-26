@@ -4,7 +4,7 @@
   "apps/cli/src/app-shell/workflows/shell-workflows.ts": 1232,
   "apps/cli/src/app/playback/playback-stream-acquire.ts": 844,
   "apps/cli/src/app/playback/run-post-playback-menu.ts": 988,
-  "apps/cli/src/app/search/SearchPhase.ts": 1076,
+  "apps/cli/src/app/search/SearchPhase.ts": 1074,
   "apps/cli/src/domain/session/SessionState.ts": 940,
   "apps/cli/src/infra/player/PersistentMpvSession.ts": 1966,
   "apps/cli/src/infra/player/PlayerControlServiceImpl.ts": 803,

@@ -1,9 +1,10 @@
 /**
  * The player over the page: finds a stream, starts it, and says what is happening meanwhile.
  *
- * @import { PhoneAround, PhoneAsked, PhoneAudio, PhoneEpisodeRef, PhonePlay, PhoneProgress, PhoneSkip, PhoneTitle } from "../phone-types"
+ * @import { PhoneAround, PhoneAsked, PhoneAudio, PhoneElsewhere, PhoneEpisodeRef, PhonePlay, PhoneProgress, PhoneSkip, PhoneTitle } from "../phone-types"
  */
 
+import { asksOutside, showElsewhere } from "./elsewhere.js";
 import { around, episodeList, marksOf } from "./episodes.js";
 import { code, h, icon, message, need, nowPlaying, picture } from "./parts.js";
 import { choice } from "./settings.js";
@@ -22,6 +23,7 @@ const NEXT_IN_SECONDS = 8;
 const MAX_VERSIONS = 4;
 
 const player = need("player", HTMLElement);
+const screen = need("screen", HTMLElement);
 const video = need("video", HTMLVideoElement);
 const cover = need("cover", HTMLElement);
 const playing = need("playing", HTMLElement);
@@ -32,7 +34,7 @@ const SKIPS = { intro: "intro", recap: "recap", credits: "credits", preview: "pr
 
 export const isOpen = () => !player.hidden;
 
-/** @type {{ key: string, ref: PhoneEpisodeRef | undefined, play: PhonePlay | null, versions: number, reported: number, begun: boolean, unsupported: boolean, pieces: boolean, asked: Map<string, PhoneAsked>, slow: boolean, work: AbortController, audio: PhoneAudio | undefined, source: string | undefined, skips: readonly PhoneSkip[], skipped: Set<PhoneSkip>, at: number, wanted: boolean, reopened: boolean, near: PhoneAround, whole: AbortController } | null} */
+/** @type {{ key: string, ref: PhoneEpisodeRef | undefined, play: PhonePlay | null, versions: number, reported: number, begun: boolean, unsupported: boolean, pieces: boolean, asked: Map<string, PhoneAsked>, slow: boolean, work: AbortController, audio: PhoneAudio | undefined, source: string | undefined, skips: readonly PhoneSkip[], skipped: Set<PhoneSkip>, at: number, wanted: boolean, reopened: boolean, near: PhoneAround, whole: AbortController, outside: (PhoneElsewhere & { at: number, duration: number }) | null } | null} */
 let now = null;
 /** @type {ReturnType<typeof setTimeout> | undefined} */
 let startLimit;
@@ -61,7 +63,8 @@ function show(words, mark = h("i", { class: "spin" })) {
 const uncover = () => cover.replaceChildren();
 
 /** Where they are. A video that broke, or has yet to start, says 0, which is not where they were. */
-const place = () => (video.readyState > 0 && now?.begun ? video.currentTime : (now?.at ?? 0));
+const place = () =>
+  now?.outside?.at ?? (video.readyState > 0 && now?.begun ? video.currentTime : (now?.at ?? 0));
 
 /**
  * What the phone's own previous and next buttons do. Left alone, they would
@@ -109,6 +112,7 @@ export async function start(key, ref, from) {
   void report("stopped");
   // The next episode goes on in the language picked for this one.
   const audio = now?.key === key ? now.audio : undefined;
+  leaveOutside();
   now?.whole.abort();
   neighbours(null, null);
   episodes.replaceChildren();
@@ -141,6 +145,7 @@ export async function start(key, ref, from) {
     wanted: false,
     reopened: false,
     whole: new AbortController(),
+    outside: null,
   };
   begin([cards.get(key)?.title ?? key, ref && code(ref)].filter(Boolean).join(" "));
   await find(from);
@@ -155,6 +160,7 @@ export async function start(key, ref, from) {
 async function find(from, picked = false) {
   const mine = now;
   if (!mine) return;
+  leaveOutside();
   // Asking twice in a row leaves only the newer question open.
   mine.work.abort();
   const work = new AbortController();
@@ -201,6 +207,54 @@ async function find(from, picked = false) {
   } catch (error) {
     if (now !== mine || work.signal.aborted) return;
     fail(mine.unsupported ? NEEDS_ANOTHER_BROWSER : message(error));
+  }
+}
+
+/** Takes the other site's player away, if it is there. */
+function leaveOutside() {
+  if (!now?.outside) return;
+  now.outside = null;
+  letGo();
+  letGo = () => {};
+}
+
+/** Plays on another site's player, which needs no stream and no script from Kunai. */
+async function playOutside() {
+  const mine = now;
+  if (!mine) return;
+  mine.work.abort();
+  const work = new AbortController();
+  mine.work = work;
+  clearTimeout(looking);
+  clearTimeout(startLimit);
+  try {
+    /** @type {PhoneElsewhere} */
+    const found = await ask("/api/elsewhere", asksOutside(mine), work.signal);
+    if (now !== mine || work.signal.aborted) return;
+    letGo();
+    video.removeAttribute("src");
+    video.load();
+    mine.play = null;
+    mine.begun = false;
+    const outside = { ...found, at: found.start, duration: 0 };
+    mine.outside = outside;
+    took(`in the player of ${new URL(found.address).host}`);
+    letGo = showElsewhere(screen, found.address, ({ event, at, duration }) => {
+      if (now?.outside !== outside) return;
+      if (event !== "ended") outside.at = at;
+      outside.duration = duration || outside.duration;
+      if (event === "ended") return void offerNext();
+      if (event === "pause") return void report("paused");
+      if (event === "seeked") return void report("seeked");
+      if (!mine.begun) {
+        mine.begun = true;
+        void findEpisodes();
+      } else if (event === "timeupdate" && Date.now() - mine.reported < REPORT_EVERY_MS) return;
+      void report("playing");
+    });
+    drawPlaying();
+  } catch (error) {
+    if (now === mine && !work.signal.aborted) fail(message(error));
   }
 }
 
@@ -478,11 +532,14 @@ function choices(play) {
 /** @param {string} [trouble] */
 function drawPlaying(trouble) {
   if (!now) return;
-  const { key, ref, play, asked, slow, near, audio } = now;
+  const { key, ref, play, asked, slow, near, audio, outside } = now;
   const { before, after } = near;
   const title = play?.title ?? cards.get(key)?.title ?? "";
-  const detail = [play?.detail ?? (ref && code(ref)), play && `from ${play.source}`];
-  const list = play && !trouble ? [] : [...asked.values()];
+  const from = outside ? new URL(outside.address).host : play?.source;
+  const detail = [play?.detail ?? (ref && code(ref)), from && `from ${from}`];
+  const list = (play || outside) && !trouble ? [] : [...asked.values()];
+  // The Android app lends its page a bridge, which every frame in it could call.
+  const mayLeave = !app && !play && !outside && (trouble || slow);
   playing.replaceChildren(
     h(
       "div",
@@ -499,6 +556,18 @@ function drawPlaying(trouble) {
           "button",
           { class: "go", type: "button", click: () => void start(key, ref) },
           "Try again",
+        ),
+      mayLeave &&
+        h(
+          "button",
+          { class: "quiet", type: "button", click: () => void playOutside() },
+          "Use the web player",
+        ),
+      outside &&
+        h(
+          "button",
+          { class: "quiet", type: "button", click: () => void start(key, ref, place()) },
+          "Find a stream instead",
         ),
       !trouble &&
         before &&
@@ -523,7 +592,7 @@ function drawPlaying(trouble) {
       h(
         "button",
         { class: "quiet", type: "button", click: () => history.back() },
-        play || trouble ? "Close" : "Cancel",
+        play || outside || trouble ? "Close" : "Cancel",
       ),
     ),
     ...(trouble ? [] : skipNote(key, near)),
@@ -532,7 +601,14 @@ function drawPlaying(trouble) {
       : "",
     play && !trouble ? choices(play) : "",
     list.length > 0 ? askedList(list) : "",
-    slow && !play && !trouble
+    mayLeave || outside
+      ? h(
+          "p",
+          { class: "small dim" },
+          "The web player is a page from vidora.ac. Its picture and subtitle settings are its own.",
+        )
+      : "",
+    slow && !play && !outside && !trouble
       ? h("p", { class: "small dim" }, "Still looking. Some sources are slow to answer.")
       : "",
   );
@@ -592,13 +668,15 @@ export function close() {
  * @returns {Promise<{ finished: boolean }> | undefined}
  */
 function report(state) {
-  if (!now?.play || !now.begun) return undefined;
+  const shown = now?.outside ?? now?.play;
+  if (!now || !shown || !now.begun) return undefined;
   now.reported = Date.now();
-  const duration = Number.isFinite(video.duration) ? video.duration : 0;
+  const length = now.outside?.duration ?? video.duration;
+  const duration = Number.isFinite(length) ? length : 0;
   /** @type {PhoneProgress} */
   const body = {
-    session: now.play.session,
-    position: state === "ended" ? video.currentTime : place(),
+    session: shown.session,
+    position: state === "ended" && !now.outside ? video.currentTime : place(),
     duration,
     state,
     order: (reports += 1),
@@ -648,13 +726,13 @@ async function offerNext() {
     click: () => void start(mine.key, next),
   });
   const label = () => {
-    button.textContent = mine.play?.autoNext
+    button.textContent = (mine.outside ?? mine.play)?.autoNext
       ? `Play ${code(next)} (${left})`
       : `Play ${code(next)}`;
   };
   label();
   playing.prepend(button);
-  if (!mine.play?.autoNext) return;
+  if (!(mine.outside ?? mine.play)?.autoNext) return;
   countdown = setInterval(() => {
     left -= 1;
     label();
@@ -714,7 +792,7 @@ const look = steady(video, {
 });
 setInterval(() => {
   if (now?.begun && video.readyState > 0) now.at = video.currentTime;
-  look(Boolean(now?.begun && now.wanted && !video.ended));
+  look(Boolean(now?.begun && now.wanted && !now.outside && !video.ended));
 }, 1_000);
 
 addEventListener("pagehide", () => void report("stopped"));

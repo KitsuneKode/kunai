@@ -1185,6 +1185,8 @@ describe("PersistentMpvSession fake IPC lifecycle harness", () => {
     harness.callbacks().onEndFile({ reason: "error", observedAt: 6 });
     await flushAsyncWork();
     harness.callbacks().onFileLoaded?.({ observedAt: 18_100 });
+    // The subtitle is written to a real file first, which takes as long as the disk does.
+    await waitFor(() => harness.commands.some(([name]) => name === "sub-add"));
     await flushAsyncWork();
 
     expect(harness.commands).toContainEqual([

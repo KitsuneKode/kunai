@@ -42,13 +42,16 @@ import { isStremioAddonProviderId } from "@kunai/providers";
 import type { HistoryProgress } from "@kunai/storage";
 
 import { firstToPlay, type Look, type Pace } from "./first-to-play";
+import { elsewhere, NO_GATEWAY } from "./phone-elsewhere";
 import { historyLookup, modeOf, type KnownTitle } from "./phone-library";
 import { type BrowserMedia, browserMedia, opensAlone } from "./phone-opens";
+import { type Place, quickestPlace } from "./phone-quickest";
 import { bestFirst, whyNothing } from "./phone-sources";
 import { toWebVtt } from "./phone-subtitles";
 import type {
   PhoneAsked,
   PhoneAudio,
+  PhoneElsewhere,
   PhonePlay,
   PhoneProgress,
   PhoneSkip,
@@ -91,7 +94,7 @@ type Session = {
   readonly episode: EpisodeInfo;
   readonly providerId: string;
   readonly streamUrl: string;
-  readonly gateway: StreamGateway;
+  readonly gateway: Pick<StreamGateway, "respond" | "stop">;
   readonly token: string;
   readonly subtitleUrls: readonly string[];
   readonly blocked: readonly string[];
@@ -287,23 +290,14 @@ export class PhonePlayback {
     }
     this.stop(device);
     const session: Session = {
+      ...this.newSession(request, found.providerId),
       id: crypto.randomUUID(),
-      known: request.known,
-      title,
-      episode,
-      providerId: found.providerId,
       streamUrl: stream.url,
       gateway: opened.gateway,
       token: opened.token,
       subtitleUrls: opened.subtitleUrls,
       blocked: trail.blocked,
       askedSources: [...trail.asked],
-      ledger: this.newLedger(),
-      tracking: false,
-      position: request.start,
-      duration: 0,
-      paused: false,
-      heard: 0,
     };
     this.devices.set(device, session);
     return {
@@ -332,6 +326,35 @@ export class PhonePlayback {
         language,
       })),
     };
+  }
+
+  /** Another site's player instead of a stream. What it reports is kept like any other play. */
+  elsewhere(request: PhoneRequest): PhoneElsewhere | null {
+    const { device, known, title, episode, start, providerId } = request;
+    const { config } = this.container;
+    const audio = playbackAudioPreference({ mode: modeOf(known.lane), title, config });
+    const address = elsewhere(title, known, episode, {
+      start,
+      audio: request.audio ?? (audio === "dub" || audio === "en" ? "dub" : "original"),
+    });
+    if (!address) return null;
+    // A search that is still going must not take its place.
+    this.newest.set(device, request);
+    this.stop(device);
+    const id = crypto.randomUUID();
+    this.devices.set(device, {
+      ...this.newSession(request, providerId),
+      id,
+      streamUrl: address,
+      gateway: NO_GATEWAY,
+      token: "",
+      subtitleUrls: [],
+      blocked: [],
+      askedSources: [],
+    });
+    const detail =
+      title.type === "series" ? seasonEpisodeCode(episode.season, episode.episode) : undefined;
+    return { session: id, address, title: title.name, detail, start, autoNext: config.autoNext };
   }
 
   /** Where people usually skip ahead, for what a device is playing. */
@@ -457,11 +480,13 @@ export class PhonePlayback {
           signal,
           AbortSignal.timeout(this.options.openingLimitMs ?? OPENING_LIMIT_MS),
         ]);
-        const [stream, kind] = await Promise.all([
+        const opens = (at: Place) => opensAlone(at, limit, get).catch(() => null);
+        const [subtitled, { place, alone }] = await Promise.all([
           this.withSubtitles(bare, { ...request, signal }),
-          bare.deferredLocator?.trim() ? null : opensAlone(bare, limit, get).catch(() => null),
+          quickestPlace(bare, blocked, opens),
         ]);
-        const opened = kind ? this.register(stream, kind) : await this.open(stream, signal);
+        const stream = place === bare ? subtitled : { ...subtitled, ...place };
+        const opened = alone ? this.register(stream, alone.kind) : await this.open(stream, signal);
         if (!opened) {
           if (signal.aborted) return null;
           had = "unplayable";
@@ -473,8 +498,12 @@ export class PhonePlayback {
           blocked.push(stream.url);
           return null;
         }
-        const direct = kind ? stream.url : undefined;
-        return { found: { stream, providerId: answer.providerId, opened, direct }, best: !!kind };
+        const direct = alone ? stream.url : undefined;
+        return {
+          found: { stream, providerId: answer.providerId, opened, direct },
+          best: alone?.quick === true,
+          poor: alone?.quick === false,
+        };
       } finally {
         if (!signal.aborted) this.tell(device, id, had);
       }
@@ -704,6 +733,12 @@ export class PhonePlayback {
     }
     await reader.cancel().catch(() => {});
     return browserMedia(answer.headers.get("content-type") ?? "", Uint8Array.from(head));
+  }
+
+  private newSession({ known, title, episode, start }: PhoneRequest, providerId: string) {
+    const ledger = this.newLedger();
+    const quiet = { tracking: false, position: start, duration: 0, paused: false, heard: 0 };
+    return { known, title, episode, providerId, ledger, ...quiet };
   }
 
   private newLedger(): PlaybackHistoryLedger {

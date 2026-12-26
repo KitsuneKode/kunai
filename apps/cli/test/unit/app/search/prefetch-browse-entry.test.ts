@@ -14,6 +14,7 @@ import {
   type BrowseEntryPrefetchLoaders,
 } from "@/app/search/prefetch-browse-entry";
 import type { SearchResult, TitleInfo } from "@/domain/types";
+import type { HistoryProgress } from "@kunai/storage";
 import type { ProviderEpisodeOption } from "@kunai/types";
 
 function searchResult(overrides: Partial<SearchResult> = {}): SearchResult {
@@ -37,6 +38,7 @@ type StreamPrefetchRequest = Parameters<StreamPrefetchFn>[1];
 function makeContainer(args: {
   readonly online?: boolean;
   readonly historySeason?: number;
+  readonly history?: Partial<HistoryProgress>;
   readonly onListEpisodes?: (title: TitleInfo) => Promise<readonly ProviderEpisodeOption[] | null>;
   readonly onPrefetchStream?: (
     input: StreamPrefetchInput,
@@ -46,7 +48,7 @@ function makeContainer(args: {
   const listCalls: TitleInfo[] = [];
   const onListEpisodes = args.onListEpisodes;
   const provider = {
-    metadata: { id: "allanime" },
+    metadata: { id: "allanime", mediaKinds: ["series", "anime"] },
     listEpisodes: onListEpisodes
       ? async ({ title }: { title: TitleInfo }) => {
           listCalls.push(title);
@@ -59,6 +61,7 @@ function makeContainer(args: {
     seriesLanguageProfile: { audio: "en", subtitle: "en", quality: "1080p" },
     movieLanguageProfile: { audio: "en", subtitle: "en", quality: "1080p" },
     youtubeLanguageProfile: { audio: "en", subtitle: "en", quality: "1080p" },
+    titleProviderPreferences: {},
   };
   // SAFETY: deliberately partial stub — prefetch reads only the members
   // defined here; the rest of the container is unused in these tests.
@@ -78,8 +81,10 @@ function makeContainer(args: {
     },
     historyRepository: {
       getLatestForTitleIdentity: () =>
-        args.historySeason !== undefined ? { season: args.historySeason } : undefined,
+        args.history ??
+        (args.historySeason !== undefined ? { season: args.historySeason } : undefined),
     },
+    stateManager: { getState: () => ({ currentTitle: null }) },
     playbackResolveWork: args.onPrefetchStream ? { prefetch: args.onPrefetchStream } : undefined,
   } as never;
 }
@@ -350,6 +355,30 @@ describe("prefetchBrowseEntrySelection", () => {
       loaders,
     });
     expect(prefetches).toBe(0);
+  });
+
+  test("a series left halfway has its episode ready, a new one asks for nothing", async () => {
+    const prepared: StreamPrefetchInput[] = [];
+    const rest = (history?: Partial<HistoryProgress>) =>
+      prefetchBrowseEntrySelection({
+        container: makeContainer({
+          history,
+          onPrefetchStream: async (input) => {
+            prepared.push(input);
+            return null;
+          },
+        }),
+        result: searchResult({ id: "42" }),
+        fallbackMode: "series",
+        providerId: "vidlink",
+        signal: signal(),
+        warmedAnimeEpisodeCaches: new Set(),
+        loaders: noopLoaders().loaders,
+      });
+    await rest();
+    expect(prepared).toHaveLength(0);
+    await rest({ season: 2, episode: 5, positionSeconds: 600, durationSeconds: 2_700 });
+    expect(prepared.map(({ episode }) => episode)).toMatchObject([{ season: 2, episode: 5 }]);
   });
 
   test("stream prefetch failure is swallowed silently", async () => {

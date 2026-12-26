@@ -13,6 +13,7 @@ import type {
   PhoneAround,
   PhoneAsked,
   PhoneCard,
+  PhoneElsewhere,
   PhoneEpisode,
   PhoneError,
   PhoneHome,
@@ -41,6 +42,7 @@ type Answer =
   | PhoneSearch
   | PhoneTitle
   | PhonePlay
+  | PhoneElsewhere
   | PhoneError
   | { readonly episodes: readonly PhoneEpisode[] }
   | { readonly asked: readonly PhoneAsked[] }
@@ -114,7 +116,7 @@ export type PhoneAnswersDeps = {
   >;
   readonly playback: Pick<
     PhonePlayback,
-    "play" | "ready" | "subtitle" | "progress" | "asked" | "skips"
+    "play" | "ready" | "elsewhere" | "subtitle" | "progress" | "asked" | "skips"
   >;
   readonly shelf: Pick<PhoneShelf, "all" | "save" | "tick" | "forget">;
   readonly settings: {
@@ -234,6 +236,13 @@ export function createPhoneAnswers(
     return json({ done: true });
   }
 
+  async function elsewhere(device: string, body: JsonObject, signal: AbortSignal) {
+    const request = await wanted(device, body, signal);
+    if (!request) return refuse(NOT_FOUND, 404);
+    const found = playback.elsewhere(request);
+    return found ? json(found) : refuse("The web player does not have this title.", 404);
+  }
+
   async function play(device: string, body: JsonObject, signal: AbortSignal): Promise<Response> {
     const request = await wanted(device, body, signal);
     if (!request) return refuse(NOT_FOUND, 404);
@@ -252,6 +261,7 @@ export function createPhoneAnswers(
     const { pathname } = url;
     if (request.method === "POST") {
       if (pathname === "/api/play") return play(device, body, signal);
+      if (pathname === "/api/elsewhere") return elsewhere(device, body, signal);
       if (pathname === "/api/ready") return ready(device, body, signal);
       if (CHANGES.has(pathname)) return change(pathname, body, signal);
       const report = pathname === "/api/progress" ? readProgress(body) : null;
