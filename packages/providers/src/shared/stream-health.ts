@@ -62,14 +62,15 @@ export type StreamHealthCheckInput = {
   readonly force?: boolean;
   readonly fetchImpl?: StreamReachabilityFetch;
   readonly resolvesLocally?: (url: string) => boolean;
+  readonly resolveAddresses?: (host: string) => Promise<readonly string[]>;
   readonly timeoutMs?: number;
   readonly signal?: AbortSignal;
   readonly now?: number;
   readonly staleAfterMs?: number;
   readonly playbackTrustMs?: number;
   readonly requiresYtdl?: boolean;
-  /** Strict addon media proof: no playlists, no redirects, verified prefix only. */
-  readonly requireDirectMedia?: boolean;
+  /** Strict addon media proof: guarded direct files and verified HLS only. */
+  readonly requireVerifiedMedia?: boolean;
 };
 
 export type StreamHealthResult = {
@@ -104,12 +105,16 @@ export function planStreamHealth(input: StreamHealthCheckInput): StreamHealthPla
       (input.phase === "playback-preflight"
         ? STREAM_HEALTH_DEFAULTS.preflightTimeoutMs
         : STREAM_HEALTH_DEFAULTS.resolveGateTimeoutMs),
-    strategy: input.requireDirectMedia ? "range-direct-media" : probeStrategyForUrl(input.url),
+    strategy: input.requireVerifiedMedia
+      ? isHlsManifestUrl(input.url)
+        ? "hls-manifest-get"
+        : "range-direct-media"
+      : probeStrategyForUrl(input.url),
   };
 
   // A strict preflight always probes: a fresh resolve attestation covers the
   // URL it verified, not an addon's right to skip the strict media check.
-  if (input.requireDirectMedia && input.phase === "playback-preflight") {
+  if (input.requireVerifiedMedia && input.phase === "playback-preflight") {
     return probePlan(context, "forced");
   }
 
@@ -146,14 +151,15 @@ export async function runStreamHealthCheck(
     headers: input.headers,
     fetchImpl: input.fetchImpl,
     resolvesLocally: input.resolvesLocally,
-    requireDirectMedia: input.requireDirectMedia,
+    resolveAddresses: input.resolveAddresses,
+    requireVerifiedMedia: input.requireVerifiedMedia,
     timeoutMs: plan.timeoutMs,
     signal: input.signal,
   });
 
   if (
     input.phase === "resolve-gate" &&
-    !(input.requireDirectMedia && input.signal?.aborted) &&
+    !(input.requireVerifiedMedia && input.signal?.aborted) &&
     shouldRetryResolveGateProbe(probe)
   ) {
     probe = await probeStreamReachability({
@@ -161,16 +167,17 @@ export async function runStreamHealthCheck(
       headers: input.headers,
       fetchImpl: input.fetchImpl,
       resolvesLocally: input.resolvesLocally,
-      requireDirectMedia: input.requireDirectMedia,
+      resolveAddresses: input.resolveAddresses,
+      requireVerifiedMedia: input.requireVerifiedMedia,
       timeoutMs: plan.timeoutMs,
       signal: input.signal,
     });
   }
 
   return {
-    // A strict probe answers "is there a playable file", not "is the URL
+    // A strict probe answers "is there playable media", not "is the URL
     // alive" — anything short of positive evidence fails it.
-    healthy: input.requireDirectMedia
+    healthy: input.requireVerifiedMedia
       ? probe.status === "reachable"
       : evaluateStreamHealth(input.phase, probe),
     probed: true,

@@ -119,7 +119,7 @@ describe("resolve gate retry budget", () => {
       const verdict = await verifyCandidateStream({
         stream: { url: "https://cdn.example/movie.mp4", headers: {} },
         context,
-        requireDirectMedia: true,
+        requireVerifiedMedia: true,
         timeoutMs: resolveGateBudgetMs(2_200),
       });
       expect(recorded).toEqual([850, 850]);

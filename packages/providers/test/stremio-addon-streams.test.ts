@@ -89,6 +89,7 @@ describe("addon stream classification", () => {
       { url: "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567" },
       { url: "http://192.168.1.20:8080/video.mp4" },
       { url: "http://localhost:11470/abc/0" },
+      { url: "https://cdn.example.com/master.mpd" },
       { name: "nothing playable here" },
       "not an object",
       { url: "https://user:pw@cdn.example.com/video.mp4" },
@@ -101,11 +102,12 @@ describe("addon stream classification", () => {
       "external-page": 1,
       "unsupported-scheme": 1,
       "private-address": 2,
+      dash: 1,
       invalid: 3,
     });
-    expect(unsupportedTotal).toBe(10);
+    expect(unsupportedTotal).toBe(11);
     expect(describeUnsupportedAddonStreams(unsupported)).toBe(
-      "2 torrent, 1 YouTube id, 1 external page, 1 unsupported URL scheme, 2 private address, 3 invalid entry",
+      "2 torrent, 1 YouTube id, 1 external page, 1 unsupported URL scheme, 2 private address, 1 DASH stream, 3 invalid entry",
     );
   });
 

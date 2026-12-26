@@ -113,12 +113,26 @@ describe("stream health cache policy", () => {
         cachedAt: now - 30_000,
         now,
         streamReachabilityVerified: true,
-        requireDirectMedia: true,
+        requireVerifiedMedia: true,
       }),
     ).toMatchObject({
       shouldProbe: true,
       strategy: "range-direct-media",
       policyReason: "forced-direct",
+    });
+    expect(
+      planStreamHealth({
+        phase: "playback-preflight",
+        url: "https://cdn.example/master.m3u8",
+        cachedAt: now - 30_000,
+        now,
+        streamReachabilityVerified: true,
+        requireVerifiedMedia: true,
+      }),
+    ).toMatchObject({
+      shouldProbe: true,
+      strategy: "hls-manifest-get",
+      policyReason: "forced-hls",
     });
     // The same input without the strict flag takes the attestation shortcut.
     expect(
