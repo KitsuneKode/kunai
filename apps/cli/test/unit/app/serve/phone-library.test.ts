@@ -1,10 +1,12 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 
 import { PhoneLibrary, type PhoneCatalog } from "@/app/serve/phone-library";
 import { PhoneShelf } from "@/app/serve/phone-shelf";
 import type { Container } from "@/container";
 import { ListService } from "@/domain/lists/ListService";
 import { QueueService } from "@/domain/queue/QueueService";
+import { createEpisodeMarksCache } from "@/services/catalog/episode-marks-cache";
+import { EpisodeMarksService } from "@/services/catalog/EpisodeMarksService";
 import { ContinueWatchingService } from "@/services/continuation/ContinueWatchingService";
 import { HistoryRepository, ListRepository, QueueRepository } from "@kunai/storage";
 
@@ -17,7 +19,11 @@ afterEach(() => stores.cleanup());
 const TODAY = Date.parse("2026-12-26T00:00:00Z");
 const quiet = new AbortController().signal;
 
-function library(catalog: Partial<PhoneCatalog> = {}, similar: readonly object[] = []) {
+function library(
+  catalog: Partial<PhoneCatalog> = {},
+  similar: readonly object[] = [],
+  filler: { episodeMarks?: EpisodeMarksService; skipFillerEpisodes?: boolean } = {},
+) {
   const db = stores.db(stores.dir("phone-library"));
   const history = new HistoryRepository(db);
   const queue = new QueueService(new QueueRepository(db), "test");
@@ -25,6 +31,7 @@ function library(catalog: Partial<PhoneCatalog> = {}, similar: readonly object[]
     historyRepository: history,
     continueWatchingService: new ContinueWatchingService(history),
     queueService: queue,
+    episodeMarks: filler.episodeMarks ?? ({ peek: () => null } as never),
     listService: new ListService(new ListRepository(db)),
     recommendationService: {
       getForTitle: async () => ({ label: "", reason: "similar", items: similar }),
@@ -33,6 +40,8 @@ function library(catalog: Partial<PhoneCatalog> = {}, similar: readonly object[]
       defaultMode: "series",
       provider: "demo",
       animeProvider: "demo-anime",
+      skipFillerEpisodes: filler.skipFillerEpisodes ?? false,
+      skipRecapEpisodes: false,
     } as Container["config"],
   });
   const watch = (id: string, title: string, at: number, completed = false) =>
@@ -352,4 +361,109 @@ test("the home page ends with titles like the last one watched", async () => {
   const last = (await phone.home(quiet)).rows.at(-1);
   expect(last?.label).toBe("Because you watched Half Watched");
   expect(last?.cards.map(({ title }) => title)).toEqual(["Close to It"]);
+});
+
+describe("filler on the phone", () => {
+  const week = (index: number) =>
+    new Date(Date.parse("2020-01-01") + index * 7 * 86_400_000).toISOString().slice(0, 10);
+  const FILLER = [4, 5, 6];
+  /** One TMDB season of 8, of which 4 to 6 are filler and nothing else is out. */
+  const show = (rules: { filler?: boolean; answers?: boolean }) => {
+    const episodeMarks = new EpisodeMarksService({
+      cache: createEpisodeMarksCache({ get: () => undefined, set: () => {} }),
+      loadList: async () => ({
+        complete: rules.answers !== false,
+        episodes: Array.from({ length: 8 }, (_, index) => ({
+          number: index + 1,
+          airDate: week(index),
+          filler: FILLER.includes(index + 1),
+          recap: false,
+        })),
+      }),
+      findMalId: async () => null,
+      findShowEntries: async () => [{ malId: "20", season: 1 }],
+      loadSeasons: async () => [1],
+      loadEpisodes: async () => rows,
+    });
+    const rows = Array.from({ length: 8 }, (_, index) => ({
+      number: index + 1,
+      name: `Part ${index + 1}`,
+      airDate: week(index),
+      overview: "",
+    }));
+    const made = library(
+      {
+        seasons: async () => [1],
+        episodes: async () => rows,
+        search: async () =>
+          ({
+            results: [
+              {
+                id: "46260",
+                type: "series",
+                title: "Ninja",
+                isAnime: true,
+                resolvedLane: "series",
+              },
+            ],
+          }) as never,
+      },
+      [],
+      { episodeMarks, skipFillerEpisodes: rules.filler === true },
+    );
+    const open = async () => {
+      const key = (await made.phone.search("ninja", "screen", quiet)).cards[0]?.key ?? "";
+      return { key, marks: await made.phone.marks(key, quiet) };
+    };
+    return { ...made, open };
+  };
+
+  test("is counted and marked for the list", async () => {
+    const { marks } = await show({}).open();
+    expect(marks?.count).toBe("3 of 8 are filler");
+    expect(marks?.marks.map(({ episode }) => episode)).toEqual(FILLER);
+  });
+
+  test("Next goes past it when asked to, says so, and can still open it", async () => {
+    const { phone, open } = show({ filler: true });
+    const { key } = await open();
+    expect(await phone.around(key, { season: 1, episode: 3 }, quiet)).toEqual({
+      before: { season: 1, episode: 2 },
+      after: { season: 1, episode: 7 },
+      mark: undefined,
+      note: "Skips 3 filler episodes",
+      skipped: { season: 1, episode: 4 },
+    });
+  });
+
+  test("Next only says so when skipping is off", async () => {
+    const { phone, open } = show({});
+    const { key } = await open();
+    expect(await phone.around(key, { season: 1, episode: 3 }, quiet)).toMatchObject({
+      after: { season: 1, episode: 4 },
+      mark: "filler",
+    });
+  });
+
+  test("says when the skip settings can't be followed", async () => {
+    const { marks } = await show({ filler: true, answers: false }).open();
+    expect(marks).toMatchObject({ marks: [], missing: "Filler could not be looked up" });
+  });
+
+  test("Play goes on after a finished episode, and nothing gets marked as watched", async () => {
+    const { phone, open, history } = show({ filler: true });
+    const { key } = await open();
+    history.upsertProgress({
+      title: { id: "46260", kind: "series", title: "Ninja" },
+      episode: { season: 1, episode: 3 },
+      positionSeconds: 1_400,
+      durationSeconds: 1_400,
+      completed: true,
+      providerId: "demo",
+      updatedAt: "2026-12-01T10:00:00.000Z",
+      lastWatchedAt: "2026-12-01T10:00:00.000Z",
+    });
+    expect((await phone.title(key, quiet))?.next).toMatchObject({ season: 1, episode: 7 });
+    expect(history.listByTitle("46260")).toHaveLength(1);
+  });
 });

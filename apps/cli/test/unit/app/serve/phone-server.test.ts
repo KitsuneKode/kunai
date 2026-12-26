@@ -40,6 +40,8 @@ function harness() {
       similar: async () => null,
       title: async () => null,
       episodes: async () => null,
+      marks: async () => null,
+      around: async () => null,
       known: (key) => (key === "film" ? { title: FILM, lane: "screen" } : undefined),
       playable: async ({ title }, ref) => ({ title, episode: { ...ref } }),
       providerFor: () => "demo",

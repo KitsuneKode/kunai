@@ -69,6 +69,8 @@ export type PhoneSettings = {
   readonly animeAudio: PhoneAudio;
   readonly autoNext: boolean;
   readonly skipIntro: boolean;
+  readonly skipFillerEpisodes: boolean;
+  readonly skipRecapEpisodes: boolean;
 };
 export type PhoneAudio = "original" | "dub";
 
@@ -79,6 +81,29 @@ export type PhoneEpisode = PhoneEpisodeRef & {
   readonly minutes?: number;
   readonly progress?: number;
   readonly finished?: true;
+};
+
+export type PhoneMark = "filler" | "recap";
+
+/** Which episodes of a series are filler or a recap. Empty when nobody can say for sure. */
+export type PhoneMarks = {
+  readonly marks: readonly (PhoneEpisodeRef & { readonly mark: PhoneMark })[];
+  /** "24 of 220 are filler". */
+  readonly count?: string;
+  /** Why the skip settings can't be followed here. */
+  readonly missing?: string;
+};
+
+/** Where Previous and Next lead from one episode. */
+export type PhoneAround = {
+  readonly before?: PhoneEpisodeRef;
+  readonly after?: PhoneEpisodeRef;
+  /** Set when `after` is filler or a recap itself. */
+  readonly mark?: PhoneMark;
+  /** "Skips 3 filler episodes", or that only those are left. */
+  readonly note?: string;
+  /** The first episode Next goes past. */
+  readonly skipped?: PhoneEpisodeRef;
 };
 
 export type PhoneSubtitle = {

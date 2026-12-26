@@ -24,13 +24,16 @@ import { resolveCanonicalCatalogTitleId } from "@kunai/core";
 import type { HistoryProgress, HistoryTitleLookup, ListItem, QueueEntry } from "@kunai/storage";
 import type { ProviderExternalIds } from "@kunai/types";
 
+import { phoneAround, phoneMarks, type PhoneEpisodeList } from "./phone-around";
 import { genreIntent } from "./phone-genres";
 import type {
+  PhoneAround,
   PhoneCard,
   PhoneEpisode,
   PhoneEpisodeRef,
   PhoneHome,
   PhoneLane,
+  PhoneMarks,
   PhoneRow,
   PhoneSearch,
   PhoneTitle,
@@ -150,6 +153,7 @@ export class PhoneLibrary {
       | "catalogIdentityService"
       | "listService"
       | "recommendationService"
+      | "episodeMarks"
     >,
     private readonly catalog: PhoneCatalog = liveCatalog,
     private readonly now: () => number = Date.now,
@@ -286,7 +290,7 @@ export class PhoneLibrary {
         .catch(() => null),
       this.seasonsOf(known),
     ]);
-    const next = this.nextFor(known);
+    const next = await this.nextFor(known, detail?.airedEpisodes);
     const minutes = detail?.runtimeMinutes;
     const score = detail?.score;
     return {
@@ -361,6 +365,33 @@ export class PhoneLibrary {
         minutes: row.runtimeMinutes,
       }),
     );
+  }
+
+  /** Which of its episodes are filler or a recap, or null when the page made the key up. */
+  async marks(key: string, signal: AbortSignal): Promise<PhoneMarks | null> {
+    const list = await this.listOf(this.titles.get(key), signal);
+    return list && phoneMarks(this.container, list);
+  }
+
+  /** Where Previous and Next lead from an episode. */
+  async around(
+    key: string,
+    ref: PhoneEpisodeRef,
+    signal: AbortSignal,
+  ): Promise<PhoneAround | null> {
+    const list = await this.listOf(this.titles.get(key), signal);
+    return list && phoneAround(this.container, this.catalog, list, ref);
+  }
+
+  private async listOf(
+    known: KnownTitle | undefined,
+    signal: AbortSignal,
+  ): Promise<PhoneEpisodeList | null> {
+    if (!known || known.title.type !== "series") return null;
+    if (known.lane !== "anime") return { title: { ...known.title, id: catalogId(known.title) } };
+    const options = (await this.animeOptions(known, signal)) ?? [];
+    const title = await this.prepare(known, signal);
+    return { title, source: { providerId: this.providerFor("anime"), options } };
   }
 
   /** The title as its sources know it, and the episode with whatever its source needs to find it. */
@@ -443,12 +474,34 @@ export class PhoneLibrary {
     return this.container.historyRepository.listByTitleIdentity(historyLookup(known));
   }
 
-  private nextFor(known: KnownTitle): PhoneEpisodeRef {
-    const decision = this.container.continueWatchingService.projectTitle(historyLookup(known));
-    return {
-      season: decision.season ?? decision.anchor?.season ?? 1,
-      episode: decision.episode ?? decision.anchor?.episode ?? 1,
+  private async nextFor(known: KnownTitle, aired: number | undefined): Promise<PhoneEpisodeRef> {
+    const { state, season, episode, anchor } = this.container.continueWatchingService.projectTitle(
+      historyLookup(known),
+    );
+    const at = {
+      season: season ?? anchor?.season ?? 1,
+      episode: episode ?? anchor?.episode ?? anchor?.absoluteEpisode ?? 1,
     };
+    if (state !== "up-to-date" || known.title.type !== "series") return at;
+    // The last one is finished, so Play goes on. Finding an anime on its source
+    // can take a while; the catalog already said how many episodes are out.
+    const list: PhoneEpisodeList =
+      known.lane === "anime"
+        ? {
+            title: known.title,
+            source: {
+              providerId: this.providerFor("anime"),
+              options: Array.from({ length: aired ?? 0 }, (_, index) => ({
+                index: index + 1,
+                label: `Episode ${index + 1}`,
+              })),
+            },
+          }
+        : { title: { ...known.title, id: catalogId(known.title) } };
+    const { after } = await phoneAround(this.container, this.catalog, list, at).catch(
+      (): PhoneAround => ({}),
+    );
+    return after ?? at;
   }
 
   continueCards(): readonly PhoneCard[] {
