@@ -105,8 +105,8 @@ export function createFakeSyncplayServer(clock: ReturnType<typeof createFakeCloc
     });
     to.clientClock = 0;
   };
-  const tell = (room: string, message: JsonObject) => {
-    for (const watcher of watchers) if (watcher.room === room) watcher.send(message);
+  const tell = (name: string, message: JsonObject) => {
+    for (const watcher of watchers) if (watcher.room === name) watcher.send(message);
   };
 
   const onState = (from: Watcher, body: JsonObject) => {
