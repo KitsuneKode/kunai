@@ -1095,7 +1095,10 @@ export function totalMetafileInputBytes(metafile: BunBuildMetafile): number {
 // Playing the YouTube addresses the first lookup found, with a silent way back:
 // Bun 1.5.0 measured 3,634,207 bytes, no new dependency. 3550 KiB is the smallest
 // whole-KiB budget over that and leaves 993.
-export const NPM_BUNDLE_BUDGET_KB = 3_550;
+// The phone page finds a stream ahead, and asks the sources that worked there first:
+// Bun 1.5.0 measured 3,636,860 bytes, no new dependency. 3552 KiB is the smallest
+// whole-KiB budget over that and leaves 388.
+export const NPM_BUNDLE_BUDGET_KB = 3_552;
 
 /** Packed-size ratchet for the public Node launcher manifest, script, and license. */
 export const NPM_PACK_PACKED_BUDGET_BYTES = 32 * 1024;
