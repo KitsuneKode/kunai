@@ -4,8 +4,7 @@ import type { AutoNextNotice } from "@/domain/playback/auto-next-notice";
 import { Box, Text } from "ink";
 import React from "react";
 
-import { skippedKeyHint } from "../episode-notes";
-import { truncateLine } from "../shell-text";
+import { withSkippedKey } from "../episode-notes";
 import { palette } from "../shell-theme";
 import { splitEpisodeLabel } from "./playback-facts";
 import { StageArt, stageArtBeside } from "./stage-art";
@@ -56,14 +55,11 @@ export function StageNext({
         />
         {notice.skipped ? (
           <Text color={palette.muted}>
-            {truncateLine(
-              waiting
-                ? `${notice.skipped.note}. ${skippedKeyHint(notice.skipped)}.`
-                : answer === "skipped"
-                  ? `Playing ${notice.skipped.firstLabel} instead`
-                  : notice.skipped.note,
-              textWidth,
-            )}
+            {waiting
+              ? withSkippedKey(notice.skipped.note, notice.skipped.firstLabel)
+              : answer === "skipped"
+                ? `Playing ${notice.skipped.firstLabel} instead`
+                : notice.skipped.note}
           </Text>
         ) : null}
         {waiting ? (

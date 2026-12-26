@@ -9,6 +9,7 @@ import type { AppCommandId } from "@/domain/session/command-list";
 import { Box, Text, type DOMElement } from "ink";
 import React from "react";
 
+import { SKIPPED_KEY } from "../episode-notes";
 import { MouseTarget, useMouseRegion } from "../mouse/MouseRegions";
 import { plainModeEnabled } from "../plain-mode";
 import { FailoverBanner } from "../primitives/FailoverBanner";
@@ -210,9 +211,10 @@ export function StagePlaying({
               }
               width={textWidth}
             />
+            <StageFact label="Ahead" value={notes?.skipLine} width={textWidth} />
             <StageFact
-              label="Ahead"
-              value={notes?.skipLine}
+              label={`Press ${SKIPPED_KEY}`}
+              value={notes?.skippedLabel && `Plays ${notes.skippedLabel}`}
               width={textWidth}
               onPress={opens("play-skipped")}
             />

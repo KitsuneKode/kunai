@@ -271,9 +271,7 @@ export const PostPlayShell = React.memo(function PostPlayShell({
         <Box width={width} justifyContent="space-between" paddingTop={headroom} flexShrink={0}>
           <Box flexDirection="column" width={textWidth}>
             <StageHead {...headline} width={textWidth} size={roomy ? 3 : 2} />
-            {view.skipLine ? (
-              <Text color={palette.muted}>{truncateLine(view.skipLine, textWidth)}</Text>
-            ) : null}
+            {view.skipLine ? <Text color={palette.muted}>{view.skipLine}</Text> : null}
             {view.progressBar ? (
               <Box>
                 <StageBar

@@ -45,7 +45,8 @@ describe("filler while something plays", () => {
       <LoadingShell state={{ ...playing, episodeNotes: episodeNotes(navigation) }} />,
       size,
     );
-    expect(frame).toContain("Skips 3 filler episodes. Press t to play S1 E26.");
+    expect(frame).toMatch(/Ahead +Skips 3 filler episodes/);
+    expect(frame).toMatch(/Press t +Plays S1 E26/);
   });
 
   test("the playing screen marks a next episode that is filler itself", () => {

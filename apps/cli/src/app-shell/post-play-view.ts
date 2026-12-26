@@ -8,7 +8,7 @@ import type { TitleDetail } from "@/domain/catalog/title-detail";
 import type { PostPlayState } from "@/domain/playback/post-play-state";
 import { formatTimestamp } from "@/services/continuation/history-progress";
 
-import type { EpisodeNotes } from "./episode-notes";
+import { type EpisodeNotes, withSkippedKey } from "./episode-notes";
 import { formatRuntimeMinutes, minutesLeftLabel } from "./human-time";
 import { resolveKeybinding, resolvePostPlaybackBindingResult } from "./keybinding-runtime";
 import { resolvePostPlayContinueResult } from "./post-play-footer-actions";
@@ -235,7 +235,10 @@ export function buildPostPlayView(props: BuildPostPlayViewProps): PostPlayView {
   const { kind } = props.postPlayState;
   // Only where Next is the question: not after a stop, and not when nothing started.
   const asksNext = !props.resumeLabel && kind !== "did-not-start" && kind !== "external-handoff";
-  return asksNext ? { ...view, skipLine: props.episodeNotes?.skipLine } : view;
+  const { skipLine, skippedLabel } = props.episodeNotes ?? {};
+  return asksNext && skipLine
+    ? { ...view, skipLine: withSkippedKey(skipLine, skippedLabel) }
+    : view;
 }
 
 function buildPostPlaySurface(props: BuildPostPlayViewProps): PostPlayView {
