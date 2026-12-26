@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 
+import { resolveVariant } from "@/services/cache/stream-resolve-cache";
 import type { DiagnosticsService } from "@/services/diagnostics/DiagnosticsService";
 import {
   getDefaultTtlMs,
@@ -197,7 +198,7 @@ export function buildSourceInventoryCacheKey(input: SourceInventoryCacheInput): 
 export function buildSourceInventoryCachePreimage(input: SourceInventoryCacheInput): string {
   return [
     input.schemaVersion ?? SOURCE_INVENTORY_SCHEMA_VERSION,
-    normalizePart(input.providerId),
+    normalizePart(input.providerId) + resolveVariant(input.providerId),
     normalizePart(input.mediaKind),
     normalizePart(input.titleId),
     normalizePart(input.season),

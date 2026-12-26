@@ -27,6 +27,9 @@ describe("SponsorBlockTimingSource", () => {
       "intro",
     ]);
     expect(parseSponsorBlockCategories("all")).toContain("outro");
+    const withoutFiller = parseSponsorBlockCategories("-filler, all");
+    expect(withoutFiller).toHaveLength(7);
+    expect(withoutFiller).not.toContain("filler");
   });
 
   test("queries by 4-char SHA-256 hash prefix, matches exact videoID, and deduplicates overlaps", async () => {
@@ -123,7 +126,12 @@ describe("SponsorBlockTimingSource", () => {
     expect(vlc.observe(35).kind).toBe("now");
 
     const chapters = buildChapterSegmentsFromTiming(timing);
-    expect(chapters.map((c) => c.title)).toEqual(["Intro=Part;1", "Sponsor", "Main topic"]);
+    expect(chapters.map((c) => c.title)).toEqual([
+      "Intro=Part;1",
+      "Sponsor",
+      "Intro=Part;1",
+      "Main topic",
+    ]);
     const ffmeta = buildFfmetadataChaptersFromTiming(timing);
     expect(ffmeta).toContain("title=Intro\\=Part\\;1");
   });

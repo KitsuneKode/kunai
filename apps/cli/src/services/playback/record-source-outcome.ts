@@ -57,31 +57,14 @@ export function recordPlaybackStreamOutcome(
   }
   try {
     const existing = store.get(input.providerId);
-    if (
-      input.survived &&
-      (existing?.streamSurvivalRate === undefined || existing.streamSurvivalRate >= 1)
-    ) {
-      return;
-    }
-    const streamSurvivalRate = nextStreamSurvivalRate(existing?.streamSurvivalRate, input.survived);
-    const next = input.survived
-      ? {
-          ...existing,
-          providerId: input.providerId,
-          // It played, so an older verdict must not be renewed with the time.
-          status: "healthy" as const,
-          consecutiveFailures: 0,
-          checkedAt: input.at,
-          streamSurvivalRate,
-        }
-      : {
-          ...computeProviderHealthUpdate(existing, {
-            providerId: input.providerId,
-            outcome: input.stalled ? "stalled" : "failure",
-            at: input.at,
-          }),
-          streamSurvivalRate,
-        };
+    const next = {
+      ...computeProviderHealthUpdate(existing, {
+        providerId: input.providerId,
+        outcome: input.survived ? "success" : input.stalled ? "stalled" : "failure",
+        at: input.at,
+      }),
+      streamSurvivalRate: nextStreamSurvivalRate(existing?.streamSurvivalRate, input.survived),
+    };
     store.set(next);
     if (next.status === "down" && !input.survived && !input.stalled) {
       onDown?.(input.providerId);

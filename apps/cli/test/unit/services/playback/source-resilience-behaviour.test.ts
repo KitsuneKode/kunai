@@ -263,7 +263,7 @@ describe("source resilience behaviour (fake sites + real verifyCandidateStream)"
     });
     expect(third.providerId).toBe("site-b");
     expect(third.stream?.url).toBe(sites["site-b"].streamUrl);
-    expect(hits.some((url) => url.startsWith("https://api-a.invalid"))).toBe(false);
+    expect(hits.some((url) => new URL(url).hostname === "api-a.invalid")).toBe(false);
 
     // One real play on Site A heals it back to healthy.
     recordPlaybackStreamOutcome(health, {
@@ -339,7 +339,7 @@ describe("source resilience behaviour (fake sites + real verifyCandidateStream)"
       signal: new AbortController().signal,
     });
     expect(first.providerId).toBe("site-b");
-    expect(hits.some((url) => url.startsWith("https://api-a.invalid"))).toBe(false);
+    expect(hits.some((url) => new URL(url).hostname === "api-a.invalid")).toBe(false);
 
     // Explicit user choice (keepPrimaryFirst) still leads even when daily check says down.
     const explicit = await service.resolve({

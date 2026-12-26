@@ -27,6 +27,7 @@ import {
   resolveProviderHedgeDelayMs,
   resolveProviderMaxAttempts,
 } from "../services/playback/provider-resolve-budget-policy";
+import { usePublishedCheckWhen } from "../services/playback/published-check";
 import { StreamHealthService } from "../services/playback/StreamHealthService";
 import { createProviderCachePort } from "../services/providers/provider-cache-port";
 import {
@@ -113,6 +114,7 @@ export async function bootstrapProviders(
     : await loadConfiguredProviderModules(config, providerPriority);
   // Injected modules are the ones to run: no downloaded pack may replace them.
   const store = sourcePackStore(providerModulesOverride ? { bundledRevision: null } : {});
+  usePublishedCheckWhen(() => config.getRaw().sourceUpdates);
   const sourceUpdates = createSourceUpdates({
     bundled,
     added: await loadAddedSources(store, bundled),

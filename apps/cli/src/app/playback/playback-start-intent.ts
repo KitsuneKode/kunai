@@ -60,6 +60,8 @@ export function recoveryStartIntent(
  * stream that dies on its first second at a 20:00 resume still says 20:00.
  */
 export function secondsPlayedFrom(started: PlaybackStartIntent, positionSeconds: number): number {
+  // No position means it never started, wherever it was asked to start from.
+  if (!(positionSeconds > 0)) return 0;
   const fromStart = Math.abs(positionSeconds - started.startAt);
   // An offered resume may or may not have been taken; the nearer start is the safe reading.
   return started.resumePromptAt > 0
