@@ -8,6 +8,7 @@ import {
   resolveHlsSegmentUrl,
   type StreamReachabilityFetch,
 } from "@kunai/core";
+import { isDirectMediaPrefix } from "@kunai/providers";
 import type { Server } from "bun";
 
 import {
@@ -77,6 +78,26 @@ function looksLikePlaylistHead(chunk: Buffer): boolean {
   return chunk.subarray(offset, offset + 7).equals(HLS_PLAYLIST_MAGIC);
 }
 
+/** Enough of a file to tell what it is. */
+const EVIDENCE_BYTES = 256;
+/** Shorter than any list with an address in it, and as long as an AES key. */
+const HARMLESS_BYTES = 16;
+const TEXT_SUBTITLES = /^\ufeff?(?:WEBVTT|\d+\s*[\r\n]|\[Script Info\])/;
+/** Lists that mpv, VLC or FFmpeg open by themselves, and any other with an address on a line. */
+const OTHER_LISTS =
+  /^[\ufeff\s]*(?:ffconcat|(?:# )?mpv EDL|\[(?:playlist|reference)\]|<|RTSPtext|SMILtext)|(?:^|[\r\n\0])\s*(?:file\d*\s*=?\s*)?["']?[a-z][a-z0-9+.-]{1,9}:\/\//i;
+
+/**
+ * Whether the start of a playlist's part is a list of its own. Encrypted parts have no
+ * recognizable start, so this names what may not pass, not what may.
+ */
+export function isOtherList(head: Uint8Array): boolean {
+  if (head.byteLength <= HARMLESS_BYTES) return false;
+  const text = new TextDecoder("latin1").decode(head);
+  if (TEXT_SUBTITLES.test(new TextDecoder().decode(head))) return false;
+  return OTHER_LISTS.test(text) || /^[\t\n\f\r -~]{12}/.test(text);
+}
+
 /** `#EXTM3U`, as bytes — the same magic hls-relay sniffs. */
 const HLS_PLAYLIST_MAGIC = Buffer.from("#EXTM3U", "latin1");
 
@@ -113,6 +134,11 @@ export type RegisterGatewaySessionInput = {
   readonly subtitles?: readonly string[];
   /** In-memory manifest document served at `/doc` instead of `/media`. */
   readonly document?: StreamGatewayDocument;
+  /**
+   * For a source nobody vouches for. It was checked before, and can answer differently now,
+   * so only media and HLS reach the player: no other kind of playlist it would follow itself.
+   */
+  readonly untrusted?: boolean;
 };
 
 export type GatewaySession = {
@@ -128,6 +154,7 @@ type LiveSession = {
   readonly credentialOrigin: string | null;
   readonly subtitles: readonly string[];
   readonly document?: StreamGatewayDocument;
+  readonly untrusted: boolean;
   readonly allowedOrigins: Set<string>;
   readonly dashTemplates: Map<string, DashTemplate>;
   readonly dashTemplateIds: Map<string, string>;
@@ -212,21 +239,25 @@ export function rewritePlaylistForGateway(
     allowedOrigins.add(origin);
     return upstreamGatewayUrl(baseGateway, token, full);
   };
-  return text
-    .split(/\r?\n/)
-    .map((line) => {
-      const t = line.trim();
-      if (!t) return line;
-      if (t.startsWith("#")) {
-        if (!/URI="/i.test(t)) return line;
-        return line.replace(
-          /URI="([^"]+)"/gi,
-          (_m: string, uri: string) => `URI="${rewrite(uri)}"`,
-        );
-      }
-      return rewrite(t);
-    })
-    .join("\n");
+  return (
+    text
+      // FFmpeg also ends a line at a lone CR or a NUL. An address behind one would be missed here.
+      .split(/\r\n|[\n\r\0]/)
+      .map((line) => {
+        const t = line.trim();
+        if (!t) return line;
+        if (t.startsWith("#")) {
+          // FFmpeg takes the value without quotes, or with only the first one, too.
+          return line.replace(
+            /(URI=)(?:"([^"]*)"?|([^,\s"]+))/gi,
+            (_all, name: string, quoted?: string, bare?: string) =>
+              `${name}"${rewrite(quoted ?? bare ?? "")}"`,
+          );
+        }
+        return rewrite(t);
+      })
+      .join("\n")
+  );
 }
 
 /** Rewrite DASH addressing through guarded static or registered template routes. */
@@ -439,6 +470,19 @@ export function createStreamGateway(options: StreamGatewayOptions = {}): StreamG
       : new Response("upstream timeout", { status: 504 });
   }
 
+  /** Whether the player may have what starts like this. The start is what a player goes by. */
+  function mayPass(
+    entry: boolean,
+    head: Buffer,
+    { status, headers }: Pick<Response, "status" | "headers">,
+  ): boolean {
+    const from = /^bytes (\d+)-/.exec(headers.get("content-range")?.trim() ?? "")?.[1];
+    if (status === 206 && from !== undefined && Number(from) > 0) return true;
+    if (status >= 400 || head.byteLength <= HARMLESS_BYTES) return true;
+    // The entry is what the check before playback looked at, so it can be held to the same.
+    return entry ? isDirectMediaPrefix(head, false) : !isOtherList(head);
+  }
+
   /** Read the rest of an already-peeked body, bounded — for the playlist path. */
   async function readRestFromReader(
     reader: {
@@ -480,6 +524,7 @@ export function createStreamGateway(options: StreamGatewayOptions = {}): StreamG
     session: LiveSession,
     result: Extract<UpstreamResult, { kind: "response" }>,
     baseGateway: string,
+    entry = false,
   ): Promise<Response> {
     const upstream = result.response;
     const finalUrl = result.finalUrl;
@@ -536,6 +581,24 @@ export function createStreamGateway(options: StreamGatewayOptions = {}): StreamG
     // Progressive bytes pass through as soon as their prefix rules out a
     // manifest. Only an ambiguous text prefix waits for another bounded read.
     const sniffedPlaylist = !dashHint && !hlsHint && sniffed === "hls";
+    if (session.untrusted) {
+      while (!first.done && (head?.byteLength ?? 0) < EVIDENCE_BYTES) {
+        first = await reader.read();
+        if (first.value) head = Buffer.concat([head ?? Buffer.alloc(0), first.value]);
+      }
+      const bytes = head ?? Buffer.alloc(0);
+      const allowed = looksLikePlaylistHead(bytes)
+        ? // Without one of its tags near the top, mpv takes it for a list of separate films.
+          bytes.subarray(0, 1_024).includes("#EXT-X-")
+        : !dashHint && mayPass(entry, bytes, upstream);
+      if (!allowed) {
+        await reader.cancel().catch(() => {});
+        reader.releaseLock();
+        return new Response("not media", { status: 502 });
+      }
+      if (!/^(?:video|audio)\/(?!.*(?:mpegurl|scpls))/i.test(contentType))
+        headers.set("content-type", "application/octet-stream");
+    }
 
     if (!dashHint && !hlsHint && !sniffedPlaylist) {
       // Binary or text passthrough: re-emit the peeked chunk, then stream
@@ -675,7 +738,7 @@ export function createStreamGateway(options: StreamGatewayOptions = {}): StreamG
         req.signal,
       );
       if (upstream.kind !== "response") return refusedOrTimeout(upstream);
-      return await serveUpstreamMedia(session, upstream, baseGateway);
+      return await serveUpstreamMedia(session, upstream, baseGateway, true);
     } catch (error) {
       if (error instanceof UnsupportedDashManifestError)
         return new Response("unsupported DASH manifest", { status: 422 });
@@ -759,6 +822,7 @@ export function createStreamGateway(options: StreamGatewayOptions = {}): StreamG
         credentialOrigin,
         subtitles,
         document: input.document,
+        untrusted: input.untrusted === true,
         allowedOrigins,
         dashTemplates: new Map(),
         dashTemplateIds: new Map(),

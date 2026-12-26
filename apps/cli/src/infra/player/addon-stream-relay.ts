@@ -66,6 +66,7 @@ export async function prepareAddonStreamTarget(input: {
       url: input.stream.url,
       headers: input.stream.headers,
       subtitles: input.relaySubtitles ?? [],
+      untrusted: true,
     });
     if (input.abortSignal?.aborted) {
       gateway.stop();

@@ -25,7 +25,7 @@ async function waitForCondition(predicate: () => boolean): Promise<void> {
 
 const LOOPBACK_MEDIA_RE = /^http:\/\/127\.0\.0\.1:\d+\/g\/([0-9a-f]{32})\/media$/;
 
-function tsSegment(packets = 6): Uint8Array {
+function tsSegment(packets = 6): Uint8Array<ArrayBuffer> {
   const bytes = new Uint8Array(188 * packets);
   for (let i = 0; i < packets; i += 1) bytes[i * 188] = 0x47;
   return bytes;
@@ -89,7 +89,7 @@ describe("addon stream relay security (resolve, preflight, and mid-playback)", (
         }
         if (logicalUrl === "https://cdn.example/mid.m3u8") {
           return new Response(
-            `#EXTM3U\n#EXTINF:4.0,\nhttps://cdn.example/good.ts\n#EXTINF:4.0,\n${badSegmentUri}\n`,
+            `#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXTINF:4.0,\nhttps://cdn.example/good.ts\n#EXTINF:4.0,\n${badSegmentUri}\n`,
             { headers: { "content-type": "application/vnd.apple.mpegurl" } },
           );
         }
@@ -279,6 +279,66 @@ describe("addon stream relay security (resolve, preflight, and mid-playback)", (
       for (const line of variantLines) expect(line).toStartWith(`${gw.baseUrl}/g/`);
     } finally {
       gw.stop();
+    }
+  });
+});
+
+describe("an addon that answers differently after the check", () => {
+  const ENTRY = "https://cdn.example/film";
+  const PART = "https://cdn.example/part.ts";
+  const HLS = `#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXTINF:4,\n${PART}\n`;
+  const LAN = "http://192.168.1.25/admin";
+
+  /** What the player gets for the entry, and for the first part when the entry is a playlist. */
+  async function served(files: Readonly<Record<string, string | Uint8Array<ArrayBuffer>>>) {
+    const prepared = await prepareAddonStreamTarget({
+      stream: { url: ENTRY, headers: {} },
+      checkPreflight: async () => ({ status: "reachable" }),
+      openGateway: () =>
+        createStreamGateway({
+          resolveAddresses: async () => ["93.184.216.34"],
+          fetchImpl: async (url) =>
+            new Response(files[url.includes("part.ts") ? PART : ENTRY], {
+              headers: { "content-type": "audio/x-mpegurl" },
+            }),
+        }),
+    });
+    if (!prepared.ok) throw new Error("refused");
+    try {
+      const entry = await fetch(prepared.target.url);
+      const text = await entry.text();
+      const next = text.split("\n").find((line) => line.startsWith("http://127.0.0.1"));
+      return { entry, text, part: next ? await fetch(next) : undefined };
+    } finally {
+      prepared.target.stop();
+    }
+  }
+
+  test.each([
+    ["EDL", `# mpv EDL v0\n${LAN}\n`],
+    ["ffconcat", `ffconcat version 1.0\nfile '${LAN}'\n`],
+    ["PLS", `[playlist]\nFile1=${LAN}\n`],
+    ["ASX", `<asx version="3"><entry><ref href="${LAN}"/></entry></asx>`],
+    ["plain list", `#\u0001 looks like media\n${LAN}\n`],
+    ["DASH", `<MPD><BaseURL>${LAN}</BaseURL></MPD>`],
+  ])("cannot give the player a list of another kind (%s)", async (_kind, list) => {
+    expect((await served({ [ENTRY]: list })).entry.status).toBe(502);
+    expect((await served({ [ENTRY]: HLS, [PART]: list })).part?.status).toBe(502);
+  });
+
+  test("cannot pass a list of films off as one stream", async () => {
+    expect((await served({ [ENTRY]: `#EXTM3U\n${PART}\n` })).entry.status).toBe(502);
+  });
+
+  test("still gets its media, keys and subtitles through, never as a playlist type", async () => {
+    for (const part of [
+      tsSegment(),
+      new Uint8Array(16).fill(65),
+      "WEBVTT\n\n00:00.000 --> 00:01.000\nhi\n",
+    ]) {
+      const { part: got } = await served({ [ENTRY]: HLS, [PART]: part });
+      expect(got?.status).toBe(200);
+      expect(got?.headers.get("content-type")).toBe("application/octet-stream");
     }
   });
 });
