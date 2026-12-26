@@ -187,4 +187,44 @@ describe("production roster construction", () => {
 
     expect(modules.some((module) => isStremioAddonProviderId(module.providerId))).toBe(true);
   });
+
+  test("ProviderEngine, ProviderRegistry, and getOrderedModules add and remove addons live without restart", async () => {
+    const { createProviderEngine } = await import("@kunai/core");
+    const { createProviderRegistry } = await import("@/services/providers/ProviderRegistry");
+    const { createStremioAddonModules } =
+      await import("@/services/providers/stremio-addon-modules");
+    const config = await ConfigServiceImpl.load(
+      new MemoryConfigStore({
+        providerPriority: ["s1"],
+        experimentalStremioAddons: true,
+        stremioAddonsRiskAcknowledgedAt: new Date(1000).toISOString(),
+        stremioAddons: [],
+      }),
+    );
+
+    const engine = createProviderEngine({ modules: [createModule("s1", ["movie", "series"])] });
+    const registry = createProviderRegistry(engine, { providerPriority: ["s1"] });
+    const getOrdered = createOrderedModulesGetter(config, () => engine.modules);
+
+    expect(getOrdered().map((m) => m.providerId)).toEqual(["s1"]);
+    expect(registry.getAllIds()).toEqual(["s1"]);
+
+    // Add an addon live mid-session.
+    await config.update({ stremioAddons: [{ url: "https://live.example.com/manifest.json" }] });
+    const [addonMod] = createStremioAddonModules({ getEntries: () => config.stremioAddons });
+    if (!addonMod) throw new Error("expected addon module");
+    engine.registerModule(addonMod);
+    registry.syncModules();
+
+    expect(getOrdered().map((m) => m.providerId)).toEqual(["s1", addonMod.providerId]);
+    expect(registry.get(addonMod.providerId)).toBeDefined();
+
+    // Remove the addon live mid-session.
+    await config.update({ stremioAddons: [] });
+    engine.unregisterModule(addonMod.providerId);
+    registry.syncModules();
+
+    expect(getOrdered().map((m) => m.providerId)).toEqual(["s1"]);
+    expect(registry.get(addonMod.providerId)).toBeUndefined();
+  });
 });

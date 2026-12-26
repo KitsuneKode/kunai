@@ -61,7 +61,7 @@ export type CandidateStreamVerdict =
  * timeout, a non-definitive error, or a skipped probe is not evidence of a
  * dead stream — treating it as one trades a working source for a slow link,
  * and playback preflight still runs before mpv receives the handoff.
- * `requireDirectMedia` is the exception: there only positive direct-media
+ * `requireVerifiedMedia` is the exception: there only positive media
  * evidence accepts, because inconclusive answers are exactly what a rotating
  * or challenged addon endpoint looks like.
  */
@@ -70,14 +70,14 @@ export async function verifyCandidateStream({
   context,
   signal,
   timeoutMs = STREAM_HEALTH_DEFAULTS.resolveGateTimeoutMs,
-  requireDirectMedia,
+  requireVerifiedMedia,
 }: {
   readonly stream: Pick<StreamCandidate, "url" | "headers">;
   readonly context: ProviderRuntimeContext;
   readonly signal?: AbortSignal;
   readonly timeoutMs?: number;
-  /** Strict addon media proof: only positive direct-media evidence verifies. */
-  readonly requireDirectMedia?: boolean;
+  /** Strict addon media proof: only positive media evidence verifies. */
+  readonly requireVerifiedMedia?: boolean;
 }): Promise<CandidateStreamVerdict> {
   const url = stream.url?.trim();
   if (!url) return { accepted: false, reason: "candidate has no stream url" };
@@ -91,14 +91,14 @@ export async function verifyCandidateStream({
     // when metadata goes through DoH, so the probed and played requests agree.
     fetchImpl: (context.fetch?.probeFetch ?? context.fetch?.fetch)?.bind(context.fetch),
     resolvesLocally: context.fetch?.resolvesLocally,
-    requireDirectMedia,
+    requireVerifiedMedia,
     timeoutMs,
     signal: signal ?? context.signal,
   });
 
   const probe = health.probe;
   if (probe?.status === "reachable") return { accepted: true, verified: true };
-  if (!requireDirectMedia && (!probe || isStreamReachableForResolve(probe))) {
+  if (!requireVerifiedMedia && (!probe || isStreamReachableForResolve(probe))) {
     return { accepted: true, verified: false };
   }
   return {
@@ -160,9 +160,8 @@ export async function selectVerifiedStream<
   /**
    * Strict opt-in: only a positively verified probe accepts — an accepted but
    * unverified verdict (timeout, skipped, non-definitive refusal) rejects.
-   * This is deliberately not `requireDirectMedia`: that mode's URL denylist
-   * refuses HLS playlists outright, while this gate keeps the standard HLS
-   * probe, which already answers `reachable` only on positive segment evidence.
+   * Unlike `requireVerifiedMedia`, this keeps the standard provider probe
+   * without byte-level verification on direct files.
    */
   readonly requireVerifiedStream?: boolean;
 }): Promise<VerifiedStreamSelection<TStream>> {

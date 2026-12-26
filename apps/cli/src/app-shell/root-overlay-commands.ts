@@ -6,6 +6,7 @@
 
 import type { Container } from "@/container";
 import { shellModeToProviderLane } from "@/domain/provider-lane";
+import { stremioAddonsEnabled } from "@/domain/provider/stremio-addons";
 import type { OverlayState, SessionState } from "@/domain/session/SessionState";
 
 import { CALENDAR_TABS, PALETTE_WORKFLOW_ACTIONS } from "./dispatch-palette-command";
@@ -23,6 +24,7 @@ import type { ShellAction } from "./types";
  */
 export const ROOT_OVERLAY_NAV_COMMANDS: ReadonlySet<ShellAction> = new Set([
   "settings",
+  "add-source",
   "presence",
   "help",
   "guide",
@@ -45,7 +47,11 @@ export const ROOT_OVERLAY_NAV_COMMANDS: ReadonlySet<ShellAction> = new Set([
   "series-calendar",
 ]);
 
-function overlayForCommand(action: ShellAction, state: SessionState): OverlayState {
+function overlayForCommand(
+  action: ShellAction,
+  state: SessionState,
+  container: Container,
+): OverlayState {
   const calendarTab = CALENDAR_TABS[action];
   if (calendarTab) return { type: "calendar", view: calendarTab };
   switch (action) {
@@ -75,6 +81,13 @@ function overlayForCommand(action: ShellAction, state: SessionState): OverlaySta
       return { type: "library", view: "queue" };
     case "settings":
       return { type: "settings" };
+    case "add-source":
+      return {
+        type: "settings",
+        initialSectionId: stremioAddonsEnabled(container.config.getRaw())
+          ? "stremioAddonAdd"
+          : "experimentalStremioAddons",
+      };
     case "presence":
       return { type: "settings", initialSectionId: "subheading:presence" };
     case "about":
@@ -117,7 +130,10 @@ export function resolveRootOverlayCommand({
       void openDiagnosticsOverlay(container, "diagnostics-overlay-command");
       return;
     }
-    stateManager.dispatch({ type: "OPEN_OVERLAY", overlay: overlayForCommand(action, state) });
+    stateManager.dispatch({
+      type: "OPEN_OVERLAY",
+      overlay: overlayForCommand(action, state, container),
+    });
     return;
   }
   if (PALETTE_WORKFLOW_ACTIONS.has(action)) {

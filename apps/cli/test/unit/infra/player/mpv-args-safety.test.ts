@@ -171,30 +171,22 @@ describe("mpv URL safety", () => {
     expect(args).toContain("--user-agent=kunai");
   });
 
-  test("an addon file gets file-local confinement and no mp4upload exception", () => {
+  test("a relayed loopback gateway URL disables ytdl and never gets the mp4upload exception", () => {
+    const gatewayUrl = "http://127.0.0.1:43210/g/0123456789abcdef0123456789abcdef/media";
     const args = buildMpvArgs(
       {
-        // An mp4upload host would normally earn the `--tls-verify=no`
-        // exception — the addon flag must suppress it.
-        url: "https://www6.mp4upload.com/d/file.mp4",
-        headers: { Referer: "https://www.mp4upload.com" },
+        url: gatewayUrl,
+        headers: {},
         subtitle: null,
         displayTitle: "Addon stream",
-        stremioAddon: true,
       },
       null,
     );
-    const block = args.slice(args.indexOf("--{") + 1, args.indexOf("--}"));
-    expect(block).toEqual([
-      "--stream-lavf-o=max_redirects=0",
-      "--load-unsafe-playlists=no",
-      "--tls-verify=yes",
-      "https://www6.mp4upload.com/d/file.mp4",
-    ]);
     expect(args).toContain("--ytdl=no");
-    // The mp4upload Referer exception cannot cancel the block's TLS check.
     expect(args).not.toContain("--tls-verify=no");
     expect(args).not.toContain("--ytdl=yes");
+    expect(args.at(-2)).toBe("--");
+    expect(args.at(-1)).toBe(gatewayUrl);
   });
 
   test("a non-addon stream keeps the plain URL tail and normal flags", () => {

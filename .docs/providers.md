@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-26T05:38:39Z"
+lastReviewed: "2026-12-26T14:30:00Z"
 ---
 
 # Kunai — Provider Guide
@@ -1122,8 +1122,11 @@ never helps; the name has to resolve correctly the first time.
 A user can add Stremio addons as extra movie and series providers. They are the
 one kind of provider module that does not come from this repository:
 `loadProductionProviderModules()` appends one module per stored manifest URL
-after the bundled roster, and returns exactly the bundled roster when none is
-installed. Rules, limits and lifecycle are in
+after the bundled roster, and `syncStremioAddons` keeps the running engine and
+registry in sync when addons are enabled, disabled, added, or removed without a
+restart. All addon streams for desktop mpv and VLC route through Kunai's
+loopback `StreamGateway` (`addon-stream-relay.ts`) so redirecting files and HLS
+playlists play safely. Rules, limits and lifecycle are in
 [features/stremio-addons.md](./features/stremio-addons.md).
 
 ## User Overrides

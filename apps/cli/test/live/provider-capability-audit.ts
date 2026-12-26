@@ -908,7 +908,7 @@ async function probeSelectedStream(
     const probe = await probeStreamReachability({
       url: stream.url,
       headers: stream.headers,
-      requireDirectMedia: !playlist,
+      requireVerifiedMedia: !playlist,
       timeoutMs: 5_000,
     });
     const reachable = smokeStreamReachable(probe);

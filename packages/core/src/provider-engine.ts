@@ -24,7 +24,10 @@ import {
   elapsedMs,
   failureFromResolveError,
   isAttemptTimeoutError,
+  resolveFetchPort,
+  sleepWithAbort,
   withAttemptResolveMs,
+  type ProviderFetchPortFactory,
 } from "./provider-engine-helpers";
 import { isOfflineNetworkFailure } from "./provider-failure-classifier";
 import { resolveProviderIdAlias } from "./provider-id-aliases";
@@ -81,7 +84,7 @@ export interface ProviderEngineOptions {
   readonly extraCandidatesWhenStalled?: number;
 }
 
-export type ProviderFetchPortFactory = (providerId: ProviderId) => ProviderFetchPort | undefined;
+export type { ProviderFetchPortFactory } from "./provider-engine-helpers";
 
 export interface ProviderEngineResolveAttempt {
   readonly providerId: ProviderId;
@@ -126,7 +129,10 @@ const STALLED_AFTER_HEDGES = 3;
 
 export class ProviderEngine {
   private readonly modulesById = new Map<ProviderId, CoreProviderModule>();
-  readonly modules: readonly CoreProviderModule[];
+  private _modules: CoreProviderModule[];
+  get modules(): readonly CoreProviderModule[] {
+    return this._modules;
+  }
   private readonly maxAttempts: number;
   private readonly attemptTimeoutMs: number;
   private readonly retryDelayMs: number;
@@ -142,7 +148,7 @@ export class ProviderEngine {
   private readonly extraCandidatesWhenStalled: number;
 
   constructor(opts: ProviderEngineOptions) {
-    this.modules = opts.modules;
+    this._modules = [...opts.modules];
     this.maxAttempts = opts.maxAttempts ?? DEFAULT_MAX_ATTEMPTS;
     this.attemptTimeoutMs = opts.attemptTimeoutMs ?? DEFAULT_TIMEOUT_MS;
     this.retryDelayMs = opts.retryDelayMs ?? DEFAULT_RETRY_DELAY_MS;
@@ -167,6 +173,19 @@ export class ProviderEngine {
       }
       this.modulesById.set(module.providerId, module);
     }
+  }
+
+  /** Add a provider module live without restarting the engine. */
+  registerModule(module: CoreProviderModule): void {
+    if (this.modulesById.has(module.providerId)) return;
+    this.modulesById.set(module.providerId, module);
+    this._modules = [...this._modules, module];
+  }
+
+  /** Remove a provider module live so future lookups and resolves stop using it. */
+  unregisterModule(providerId: ProviderId): void {
+    if (!this.modulesById.delete(providerId)) return;
+    this._modules = this._modules.filter((module) => module.providerId !== providerId);
   }
 
   get(providerId: ProviderId): CoreProviderModule | undefined {
@@ -329,7 +348,7 @@ export class ProviderEngine {
         delayMs: this.retryDelayMs,
       });
       if (this.retryDelayMs > 0) {
-        await this.sleepWithAbort(this.retryDelayMs, signal);
+        await sleepWithAbort(this.retryDelayMs, signal);
       }
     }
 
@@ -765,32 +784,9 @@ export class ProviderEngine {
     }
   }
 
-  private sleepWithAbort(ms: number, signal?: AbortSignal): Promise<void> {
-    if (signal?.aborted) throw this.abortError();
-    return new Promise<void>((resolve, reject) => {
-      const onAbort = () => {
-        clearTimeout(timer);
-        reject(this.abortError());
-      };
-      const timer = setTimeout(() => {
-        signal?.removeEventListener("abort", onAbort);
-        resolve();
-      }, ms);
-      signal?.addEventListener("abort", onAbort, { once: true });
-    });
-  }
-
   private abortError(): Error {
     return new ProviderResolveAbortError();
   }
-}
-
-function resolveFetchPort(
-  fetchPort: ProviderFetchPort | ProviderFetchPortFactory | undefined,
-  providerId: ProviderId,
-): ProviderFetchPort | undefined {
-  if (!fetchPort) return undefined;
-  return typeof fetchPort === "function" ? fetchPort(providerId) : fetchPort;
 }
 
 export function createProviderEngine(opts: ProviderEngineOptions): ProviderEngine {

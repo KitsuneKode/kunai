@@ -30,6 +30,7 @@ export type ShellAction =
   | "settings"
   | "theme"
   | "providers"
+  | "add-source"
   | "presence"
   | "analytics"
   | "analytics-show"
@@ -574,6 +575,7 @@ export function toShellAction(commandId: AppCommandId): ShellAction {
     case "settings":
     case "theme":
     case "providers":
+    case "add-source":
     case "presence":
     case "analytics":
     case "analytics-show":
