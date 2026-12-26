@@ -41,16 +41,22 @@ export function parseSponsorBlockCategories(raw: string | undefined): readonly s
   const trimmed = raw?.trim();
   if (!trimmed) return [];
   const out = new Set<string>();
+  const excluded = new Set<string>();
   for (const part of trimmed.split(",")) {
     const key = part.trim().toLowerCase();
     if (!key || key === "none" || key === "off") continue;
+    // yt-dlp reads the same setting, and there `all,-filler` leaves filler alone.
+    if (key.startsWith("-")) {
+      excluded.add(key.slice(1));
+      continue;
+    }
     if (key === "all" || key === "default") {
       for (const category of ALL_CATEGORIES) out.add(category);
       continue;
     }
     if (CATEGORY_LABELS.has(key)) out.add(key);
   }
-  return [...out];
+  return [...out].filter((category) => !excluded.has(category));
 }
 
 export function sponsorBlockHashPrefix(videoId: string): string {

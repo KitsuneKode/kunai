@@ -33,9 +33,16 @@ function readCheck(value: JsonValue, nowMs: number): CachedPublishedCheck | null
 let last: { readonly at: number; readonly check: Promise<PublishedCheck | null> } | null = null;
 let settled: CachedPublishedCheck | null = null;
 
+let wanted: () => boolean = () => true;
+
+/** Whether the check may decide which source goes first: the "Fix sources automatically" setting. */
+export function usePublishedCheckWhen(enabled: () => boolean): void {
+  wanted = enabled;
+}
+
 /** Today's cached daily check without blocking or fetching, or null when absent/expired. */
 export function peekPublishedCheck(nowMs = Date.now()): CachedPublishedCheck | null {
-  if (!settled) return null;
+  if (!settled || !wanted()) return null;
   return nowMs - settled.generatedAtMs < MAX_AGE_MS ? settled : null;
 }
 
@@ -66,6 +73,7 @@ export function loadPublishedCheck(
 }
 
 export function forgetPublishedCheckForTest(): void {
+  wanted = () => true;
   last = null;
   settled = null;
 }

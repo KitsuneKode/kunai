@@ -5,6 +5,7 @@
 
 import type { TitleInfo, EpisodeInfo, ShellMode } from "@/domain/types";
 import type { CoreProviderManifest } from "@kunai/core";
+import { getYoutubeProviderConfig, YOUTUBE_PROVIDER_ID } from "@kunai/providers";
 import { encodeProviderEpisodeIdentity, type StartupPriority } from "@kunai/types";
 
 /** Preimage for API-style resolves (hashed by CacheStore implementation). */
@@ -22,7 +23,26 @@ export function buildApiStreamResolveCacheKey(input: {
   readonly selectedStreamId?: string;
 }): string {
   const parts = buildManifestDrivenPolicyParts(input);
-  return `api-resolve:${parts.join(":")}`;
+  return `api-resolve:${parts.join(":")}${resolveVariant(input.providerId)}`;
+}
+
+/** YouTube with sound only saves streams a video play must not reuse, and the other way round. */
+export function resolveVariant(providerId: string): string {
+  return providerId === YOUTUBE_PROVIDER_ID && getYoutubeProviderConfig().audioOnly === true
+    ? ":sound-only"
+    : "";
+}
+
+/**
+ * The title a saved source list belongs to. A channel's rows move down with
+ * every upload, so a row that knows its video is saved under that video.
+ */
+export function rowTitleId(
+  title: Pick<TitleInfo, "id">,
+  episode: Pick<EpisodeInfo, "externalIds">,
+): string {
+  const video = episode.externalIds?.youtubeId;
+  return video ? `${title.id}#${video}` : title.id;
 }
 
 function buildManifestDrivenPolicyParts(input: {
@@ -89,7 +109,8 @@ function resolveToken(
             normalizePart(input.episode.episode),
             encodeProviderEpisodeIdentity(input.episode.providerEpisodeIdentity),
           ].join("-")
-        : normalizePart(input.episode.episode);
+        : // A channel's rows move with every upload; the video does not.
+          normalizePart(input.episode.externalIds?.youtubeId ?? input.episode.episode);
     case "audio":
       return normalizePart(input.audioPreference);
     case "subtitle":

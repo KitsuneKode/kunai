@@ -1679,11 +1679,30 @@
     }
   ],
   "providerDefaults": {
-    "revision": 21,
+    "revision": 22,
     "series": {
       "defaultProvider": "movy",
-      "fallbackPriority": ["vidrock", "punkflix", "kaizoku-films", "cineruv", "vidlink", "rivestream", "modiplay"],
-      "order": ["movy", "vidrock", "punkflix", "kaizoku-films", "cineruv", "vidlink", "rivestream", "modiplay"]
+      "fallbackPriority": [
+        "vidrock",
+        "punkflix",
+        "kaizoku-films",
+        "cineruv",
+        "vidlink",
+        "imovies",
+        "rivestream",
+        "modiplay"
+      ],
+      "order": [
+        "movy",
+        "vidrock",
+        "punkflix",
+        "kaizoku-films",
+        "cineruv",
+        "vidlink",
+        "imovies",
+        "rivestream",
+        "modiplay"
+      ]
     },
     "anime": {
       "defaultProvider": "anilight",
@@ -1693,6 +1712,7 @@
         "anidap",
         "kickassanime",
         "piratexplay",
+        "koianime",
         "hianime",
         "animegg",
         "allanime",
@@ -1705,6 +1725,7 @@
         "anidap",
         "kickassanime",
         "piratexplay",
+        "koianime",
         "hianime",
         "animegg",
         "allanime",

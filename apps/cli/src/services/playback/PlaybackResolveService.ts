@@ -15,7 +15,7 @@ import {
 } from "@/domain/recovery/RecoveryPolicy";
 import type { EpisodeInfo, ShellMode, StreamInfo, TitleInfo } from "@/domain/types";
 import { withTimeoutSignal } from "@/infra/abort/timeout-signal";
-import { buildApiStreamResolveCacheKey } from "@/services/cache/stream-resolve-cache";
+import { buildApiStreamResolveCacheKey, rowTitleId } from "@/services/cache/stream-resolve-cache";
 import {
   createCorrelationId,
   type DiagnosticCorrelation,
@@ -431,7 +431,7 @@ export class PlaybackResolveService {
     const inventoryInput = {
       providerId: input.providerId,
       mediaKind: resolveInput.mediaKind,
-      titleId: input.title.id,
+      titleId: rowTitleId(input.title, input.episode),
       season: input.episode.season,
       episode: input.episode.episode,
       providerEpisodeIdentity: input.episode.providerEpisodeIdentity,

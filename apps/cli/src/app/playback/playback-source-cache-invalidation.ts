@@ -5,7 +5,7 @@ import {
   playbackSubtitlePreference,
 } from "@/app/playback/playback-profile-context";
 import type { EpisodeInfo, ShellMode, TitleInfo } from "@/domain/types";
-import { buildApiStreamResolveCacheKey } from "@/services/cache/stream-resolve-cache";
+import { buildApiStreamResolveCacheKey, rowTitleId } from "@/services/cache/stream-resolve-cache";
 import type { CacheStore } from "@/services/persistence/CacheStore";
 import type { KitsuneConfig } from "@/services/persistence/ConfigService";
 import type {
@@ -26,7 +26,7 @@ export function buildSourceInventoryCacheInput(
   return {
     providerId,
     mediaKind: mode === "youtube" ? "video" : mode === "anime" ? "anime" : title.type,
-    titleId: title.id,
+    titleId: rowTitleId(title, episode),
     season: episode.season,
     episode: episode.episode,
     providerEpisodeIdentity: episode.providerEpisodeIdentity,

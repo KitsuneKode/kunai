@@ -174,7 +174,13 @@ function withEpisodeCatalogIdentity(title: TitleInfo, episode: EpisodeInfo | und
 
   const anilistId = title.externalIds?.anilistId ?? discovered.anilistId;
   const malId = title.externalIds?.malId ?? discovered.malId;
-  if (anilistId === title.externalIds?.anilistId && malId === title.externalIds?.malId) {
+  // A channel or playlist row names its own video; its place in the list moves with every upload.
+  const youtubeId = discovered.youtubeId ?? title.externalIds?.youtubeId;
+  if (
+    anilistId === title.externalIds?.anilistId &&
+    malId === title.externalIds?.malId &&
+    youtubeId === title.externalIds?.youtubeId
+  ) {
     return title;
   }
 
@@ -184,6 +190,7 @@ function withEpisodeCatalogIdentity(title: TitleInfo, episode: EpisodeInfo | und
       ...title.externalIds,
       ...(anilistId !== undefined ? { anilistId } : null),
       ...(malId !== undefined ? { malId } : null),
+      ...(youtubeId !== undefined ? { youtubeId } : null),
     },
   };
 }
