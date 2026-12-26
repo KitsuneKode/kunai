@@ -33,7 +33,11 @@ import { YOUTUBE_PROVIDER_ID, youtubeManifest } from "./manifest";
 import { mapInvidiousSearchResults, mapPipedSearchResults } from "./map-search-result";
 import { classifyYoutubeMetadataFailure } from "./metadata-failure";
 import { pipedSearch } from "./piped-client";
-import { selectYoutubeQuality, youtubeQualityHeight } from "./quality-selection";
+import {
+  preferLiveWithSound,
+  selectYoutubeQuality,
+  youtubeQualityHeight,
+} from "./quality-selection";
 import { spawnYtDlpWithTimeout } from "./spawn-ytdlp";
 import { boundYoutubeSubtitleTracks } from "./subtitle-language";
 import type {
@@ -518,15 +522,8 @@ async function resolveYoutube(
               formatId: fallbackLabel,
             },
           ];
-    const explicitFormatPick = Boolean(input.qualityPreference?.trim().startsWith("#"));
-    const ceiling = youtubeQualityHeight(input.qualityPreference) ?? Number.POSITIVE_INFINITY;
-    // Never above the quality someone asked for, even when only that one has sound in it.
-    const liveMuxedQualities =
-      isLive && !explicitFormatPick
-        ? qualityLabels.filter((entry) => entry.hasAudio === true && entry.rank <= ceiling)
-        : [];
     const selectedQuality = selectYoutubeQuality(
-      liveMuxedQualities.length > 0 ? liveMuxedQualities : qualityLabels,
+      isLive ? preferLiveWithSound(qualityLabels, input.qualityPreference) : qualityLabels,
       input.qualityPreference,
     );
 

@@ -26,6 +26,7 @@ import { isTerminalHlsHttpStatus } from "@/services/playback/hls-manifest-materi
 import { materializePlaybackMediaForPlayback } from "@/services/playback/playback-media-materializer";
 import { isStremioPlayback } from "@/services/playback/stream-health-check";
 
+import { beforeStopping } from "./before-stopping";
 import {
   startHlsRelay,
   streamNeedsHlsRelay,
@@ -563,33 +564,13 @@ export class PlayerServiceImpl implements PlayerService {
     }
     if (!this.isCurrentGeneration(generation)) return;
     this.activeControlGeneration = generation;
-    this.deps.playerControl.setActive(this.guardControlGenerations(control));
-  }
-
-  /**
-   * Stop is authoritative, so it retires its generation *before* the command
-   * leaves for mpv. Otherwise the events mpv emits while quitting — end-file,
-   * a final progress tick, a reconnect completion — would still look current
-   * and could revive a session the user just stopped.
-   */
-  private guardControlGenerations(control: ActivePlayerControl): ActivePlayerControl {
-    return {
-      ...control,
-      stop: async (reason?: string) => {
+    this.deps.playerControl.setActive(
+      beforeStopping(control, (what) => {
         this.stopRequested = true;
-        this.invalidateProcessGeneration();
-        await control.stop(reason);
-      },
-      ...(control.stopCurrentFile
-        ? {
-            stopCurrentFile: async (reason?: string) => {
-              this.stopRequested = true;
-              this.invalidateCycleGeneration();
-              await control.stopCurrentFile?.(reason);
-            },
-          }
-        : null),
-    };
+        if (what === "player") this.invalidateProcessGeneration();
+        else this.invalidateCycleGeneration();
+      }),
+    );
   }
 
   /**
