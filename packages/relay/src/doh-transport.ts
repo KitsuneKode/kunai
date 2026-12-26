@@ -1,7 +1,13 @@
 import { Agent } from "node:https";
 import { brotliDecompressSync, gunzipSync, inflateSync, zstdDecompressSync } from "node:zlib";
 
-import { proxyAppliesTo, shouldBypassDoh, type DohAddress, type DohResolver } from "@kunai/core";
+import {
+  firstAnswer,
+  proxyAppliesTo,
+  shouldBypassDoh,
+  type DohAddress,
+  type DohResolver,
+} from "@kunai/core";
 
 import { RelayValidationError } from "./forward-headers";
 import { createPinnedRelayTransport } from "./pinned-transport";
@@ -14,6 +20,8 @@ const MAX_RESPONSE_BODY_BYTES = 64 * 1024 * 1024;
 /** A distant server needs well under a second to connect; past this the address is dead. */
 const CONNECT_TIMEOUT_MS = 2_500;
 const CONNECT_ATTEMPTS = 5;
+/** Most sites answer within a second or two; past this one more try runs beside the first. */
+const QUIET_SITE_MS = 3_500;
 /** A source asks the same site several times in a row, seconds apart. */
 const KEEP_CONNECTION_MS = 15_000;
 const REDIRECT_STATUSES: ReadonlySet<number> = new Set([301, 302, 303, 307, 308]);
@@ -67,9 +75,15 @@ export function createDohFetch(options: DohFetchOptions): RelayFetch {
     }
     const answers = await options.resolver.resolve(url.hostname, init.signal ?? undefined);
     if (!answers) return baseFetch(url, { ...init, redirect: "manual" });
-    const pinned = createTransport(answers);
+    const dial = (from: readonly DohAddress[]) => (signal: AbortSignal) =>
+      createTransport(from)(url, { ...init, signal });
+    // Asking twice is only safe for reads.
+    const isRead = init.method === "GET" || init.method === "HEAD";
+    const attempts = isRead ? [dial(answers), dial([...answers].reverse())] : [dial(answers)];
     try {
-      return decodeContent(await pinned(url, init));
+      return decodeContent(
+        await firstAnswer(attempts, { quietMs: QUIET_SITE_MS, signal: init.signal ?? undefined }),
+      );
     } catch (error) {
       // A public name answering with a private address is either split-horizon
       // DNS or a hostile answer; either way the system resolver is the status quo.

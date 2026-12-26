@@ -107,7 +107,10 @@ describe("createDohFetch", () => {
       },
       env: {},
     });
-    const connection = { tls: { serverName: "cdn.example.com" }, proxy: false };
+    const connection: RequestInit & { tls: { serverName: string }; proxy: false } = {
+      tls: { serverName: "cdn.example.com" },
+      proxy: false,
+    };
     await doh("https://93.184.216.34/a", connection);
     expect(seen[0]?.init).toMatchObject(connection);
     expect(seen[1]?.url).toBe("https://other.example.com/b");
