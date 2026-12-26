@@ -227,7 +227,7 @@ export function isGuardedPlatformFetch(fetchImpl: StreamReachabilityFetch): bool
 }
 
 /** Past this an address that said nothing gets company from the host's other one. */
-const QUIET_ADDRESS_MS = 2_000;
+const QUIET_ADDRESS_MS = 1_500;
 
 function discardBody(response: Response): void {
   void response.body?.cancel().catch(() => undefined);

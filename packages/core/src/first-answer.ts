@@ -1,3 +1,6 @@
+/** Lets an attempt that shows signs of life ask for more time, or `null` for all it needs. */
+export type WaitLonger = (quietMs: number | null) => void;
+
 /**
  * Tries one way to reach a server, and the next one as soon as the first fails
  * or stays quiet for `quietMs`. Whichever answers first wins and the rest stop.
@@ -5,7 +8,7 @@
  * fail used to cost a play eight seconds or more.
  */
 export async function firstAnswer<T>(
-  attempts: readonly ((signal: AbortSignal) => Promise<T>)[],
+  attempts: readonly ((signal: AbortSignal, waitLonger: WaitLonger) => Promise<T>)[],
   options: {
     readonly quietMs: number;
     readonly signal?: AbortSignal;
@@ -28,8 +31,14 @@ export async function firstAnswer<T>(
     const own = new AbortController();
     running.push(own);
     timer = setTimeout(start, options.quietMs);
+    const turn = next;
+    const waitLonger: WaitLonger = (quietMs) => {
+      if (done || turn !== next) return;
+      clearTimeout(timer);
+      if (quietMs !== null) timer = setTimeout(start, quietMs);
+    };
     const signal = options.signal ? AbortSignal.any([options.signal, own.signal]) : own.signal;
-    attempt(signal).then(
+    attempt(signal, waitLonger).then(
       (answer) => {
         if (done) return options.discard?.(answer);
         done = true;

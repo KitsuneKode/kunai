@@ -52,6 +52,8 @@ export interface PinnedRelayTransportOptions {
    * connection each time.
    */
   readonly agent?: Agent;
+  /** Told when a connection is open, and when its answer starts to arrive. */
+  readonly onProgress?: (stage: "connected" | "answering") => void;
 }
 
 interface DiagnosticProviderContext {
@@ -164,6 +166,7 @@ export function createPinnedRelayTransport(options: PinnedRelayTransportOptions)
           body,
           options.maxResponseBodyBytes,
           options.connectTimeoutMs,
+          options.onProgress,
         );
       } catch (error) {
         if (error instanceof RelayRequestAttemptError && !error.responseStarted) {
@@ -245,6 +248,7 @@ function sendBoundedRequest(
   body: Uint8Array,
   maxResponseBodyBytes: number,
   connectTimeoutMs: number | undefined,
+  onProgress: PinnedRelayTransportOptions["onProgress"],
 ): Promise<Response> {
   return new Promise((resolve, reject) => {
     let settled = false;
@@ -262,6 +266,7 @@ function sendBoundedRequest(
     try {
       outbound = dispatch(requestOptions, (upstream) => {
         responseStarted = true;
+        onProgress?.("answering");
         const declaredLength = parseContentLength(upstream.headers["content-length"]);
         if (declaredLength !== null && declaredLength > maxResponseBodyBytes) {
           const error = responseTooLargeError();
@@ -311,7 +316,10 @@ function sendBoundedRequest(
     outbound.once("socket", (socket) => {
       // A failure here still means "try again": the server had closed it.
       connecting = true;
-      if (outbound.reusedSocket) return;
+      if (outbound.reusedSocket) {
+        onProgress?.("connected");
+        return;
+      }
       if (connectTimeoutMs !== undefined) {
         connectTimer = setTimeout(() => {
           settleReject(
@@ -323,6 +331,7 @@ function sendBoundedRequest(
       socket.once(requestOptions.protocol === "https:" ? "secureConnect" : "connect", () => {
         connecting = false;
         clearTimeout(connectTimer);
+        onProgress?.("connected");
       });
     });
     outbound.end(body.byteLength > 0 ? body : undefined);

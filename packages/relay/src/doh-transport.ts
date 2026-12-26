@@ -7,10 +7,11 @@ import {
   shouldBypassDoh,
   type DohAddress,
   type DohResolver,
+  type WaitLonger,
 } from "@kunai/core";
 
 import { RelayValidationError } from "./forward-headers";
-import { createPinnedRelayTransport } from "./pinned-transport";
+import { createPinnedRelayTransport, type PinnedRelayTransportOptions } from "./pinned-transport";
 import type { RelayFetch, RelayTransport } from "./types";
 
 const MAX_REDIRECTS = 5;
@@ -20,8 +21,14 @@ const MAX_RESPONSE_BODY_BYTES = 64 * 1024 * 1024;
 /** A distant server needs well under a second to connect; past this the address is dead. */
 const CONNECT_TIMEOUT_MS = 2_500;
 const CONNECT_ATTEMPTS = 5;
-/** Most sites answer within a second or two; past this one more try runs beside the first. */
-const QUIET_SITE_MS = 3_500;
+/**
+ * How long a read waits before one more try runs beside it: briefly while the
+ * connection opens, longer once it is open. An answer that is arriving is left alone.
+ */
+const SLOW_CONNECTION_MS = 900;
+const SLOW_ANSWER_MS = 3_000;
+/** What `decodeContent` can open. A page of 2.5 MB is often 0.4 MB when packed. */
+const ACCEPT_ENCODING = "gzip, deflate, br, zstd";
 /** A source asks the same site several times in a row, seconds apart. */
 const KEEP_CONNECTION_MS = 15_000;
 const REDIRECT_STATUSES: ReadonlySet<number> = new Set([301, 302, 303, 307, 308]);
@@ -35,7 +42,10 @@ export interface DohFetchOptions {
    * Builds the transport that dials a resolved answer set. Defaults to the
    * relay's pinned transport (TLS verified against the original hostname).
    */
-  readonly createTransport?: (answers: readonly DohAddress[]) => RelayTransport;
+  readonly createTransport?: (
+    answers: readonly DohAddress[],
+    onProgress?: PinnedRelayTransportOptions["onProgress"],
+  ) => RelayTransport;
 }
 
 /**
@@ -59,7 +69,7 @@ export function createDohFetch(options: DohFetchOptions): RelayFetch {
   const agent = new Agent({ keepAlive: true, maxFreeSockets: 2, timeout: KEEP_CONNECTION_MS });
   const createTransport =
     options.createTransport ??
-    ((answers: readonly DohAddress[]) =>
+    ((answers: readonly DohAddress[], onProgress?: PinnedRelayTransportOptions["onProgress"]) =>
       createPinnedRelayTransport({
         resolveAddresses: async () => answers,
         maxRequestBodyBytes: MAX_REQUEST_BODY_BYTES,
@@ -67,6 +77,7 @@ export function createDohFetch(options: DohFetchOptions): RelayFetch {
         connectTimeoutMs: CONNECT_TIMEOUT_MS,
         connectAttempts: CONNECT_ATTEMPTS,
         agent,
+        onProgress,
       }));
 
   const hop = async (url: URL, init: RequestInit): Promise<Response> => {
@@ -75,14 +86,23 @@ export function createDohFetch(options: DohFetchOptions): RelayFetch {
     }
     const answers = await options.resolver.resolve(url.hostname, init.signal ?? undefined);
     if (!answers) return baseFetch(url, { ...init, redirect: "manual" });
-    const dial = (from: readonly DohAddress[]) => (signal: AbortSignal) =>
-      createTransport(from)(url, { ...init, signal });
+    const headers = new Headers(init.headers);
+    if (!headers.has("accept-encoding")) headers.set("accept-encoding", ACCEPT_ENCODING);
+    const dial = (from: readonly DohAddress[]) => (signal: AbortSignal, waitLonger: WaitLonger) => {
+      const transport = createTransport(from, (stage) =>
+        waitLonger(stage === "connected" ? SLOW_ANSWER_MS : null),
+      );
+      return transport(url, { ...init, headers, signal });
+    };
     // Asking twice is only safe for reads.
     const isRead = init.method === "GET" || init.method === "HEAD";
     const attempts = isRead ? [dial(answers), dial([...answers].reverse())] : [dial(answers)];
     try {
       return decodeContent(
-        await firstAnswer(attempts, { quietMs: QUIET_SITE_MS, signal: init.signal ?? undefined }),
+        await firstAnswer(attempts, {
+          quietMs: SLOW_CONNECTION_MS,
+          signal: init.signal ?? undefined,
+        }),
       );
     } catch (error) {
       // A public name answering with a private address is either split-horizon
