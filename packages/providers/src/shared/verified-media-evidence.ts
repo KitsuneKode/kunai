@@ -57,13 +57,9 @@ export function headersForTargetOrigin(
   targetUrl: string,
   credentialOrigin: string | null,
   headers: Record<string, string>,
-): Record<string, string> {
+) {
   if (!credentialOrigin || originOfUrl(targetUrl) === credentialOrigin) return headers;
-  const filtered: Record<string, string> = {};
-  filterCrossOriginStreamHeaders(headers).forEach((value, name) => {
-    filtered[name] = value;
-  });
-  return filtered;
+  return Object.fromEntries(filterCrossOriginStreamHeaders(headers).entries());
 }
 
 export function looksLikeHlsPlaylistText(text: string): boolean {
