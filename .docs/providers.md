@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-26T15:00:00Z"
+lastReviewed: "2026-12-26T17:00:00Z"
 ---
 
 # Kunai — Provider Guide
@@ -433,8 +433,8 @@ Provider priority is user-configurable:
 
 - `provider` / `animeProvider` remain the default provider for a new session mode.
 - `providerPriority` controls movie/series fallback and picker order.
-  New profiles start with `movy`. The fallback order in
-  `packages/config/src/defaults.ts` is `["vidrock", "punkflix", "kaizoku-films", "cineruv", "vidlink", "imovies", "rivestream", "modiplay"]`.
+  New profiles start with `vidrock`. The fallback order in
+  `packages/config/src/defaults.ts` is `["cineruv", "kaizoku-films", "imovies", "punkflix", "movy", "vidlink", "rivestream", "modiplay"]`.
   Revision 15 retired Videasy and removed saved `videasy` and `vidking` entries.
   Revision 18 retired MoanaTV: it answers other apps with a fifteen second
   notice asking people to watch on its own site, for every title.
@@ -862,16 +862,15 @@ Use its reachability results to diagnose resolution and HTTP failures. For playb
 check the [mpv fixtures](../apps/cli/test/live/mpv-playback-fixtures.ts) and require a successful
 decode of the requested frame count. Record a skipped player check as unverified.
 
-`anilight` is the **default** anime provider (`animeProvider: "anilight"`,
-`animeProviderPriority: ["anizone", "kaizoku", "anidap", "kickassanime", "piratexplay", "koianime", "hianime", "animegg", "allanime", "miruro"]`,
-provider-defaults revision 22). Revision 16 moved the lane default off HiAnime:
-HiAnime is the richer residential provider but Cloudflare-blocks datacenter egress
-structurally — the 2026-12-17 release signoff failed its anime lane from GitHub
-runners twice while every lane passed residentially — and users behind filtered
-networks share that vantage shape, while AniLight resolved and probed from every
-vantage with full sub+dub coverage. Revisions 19 and 20 order the fallbacks by
-twelve titles each on 2026-12-23 and 24 (how many played, then how soon); captcha-gated AllAnime and unreachable Miruro sit
-at the tail. The lead
+`anizone` is the **default** anime provider (`animeProvider: "anizone"`,
+`animeProviderPriority: ["animegg", "anidap", "hianime", "kaizoku", "koianime", "kickassanime", "anilight", "piratexplay", "allanime", "miruro"]`,
+provider-defaults revision 23). Revision 23 orders both lanes by whether a source's
+video server sends faster than the picture plays, measured on 2026-12-26: a stream that
+opens and then trickles is worse than one that takes longer to find. AniLight led from
+revision 16 because it answers from every network, datacenters included, which HiAnime
+does not; its server sent only 38 to 127 kB/s on four of
+five titles. Captcha-gated AllAnime
+and unreachable Miruro sit at the tail. The lead
 originally moved off AniDB when anidb.app stopped
 serving the old origin (HTTP 302 to an unrelated site, 2026-10-24), matching
 ani-cli's earlier move to HiAnime (c99221d). The AniDB provider module was

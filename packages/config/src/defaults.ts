@@ -40,10 +40,11 @@ export const DEFAULT_YOUTUBE_EXTRACTOR_ARGS = "youtube:player_client=visionos,we
 
 export const DEFAULT_CONFIG: KitsuneConfig = {
   defaultMode: "series",
-  // Movy leads films and series: it played every one of six titles in the
-  // 2026-12-22 sweep, in 4 to 9 seconds. VidLink led until revision 19, but the
-  // key service it depends on refuses requests in bursts.
-  provider: "movy",
+  // Revision 23 orders both lanes by whether a source's video server sends faster
+  // than the picture plays, measured on 2026-12-26 from one line in India. Opening is
+  // not enough: a server slower than the film plays as a picture that keeps stopping.
+  // VidRock kept up on 6 of 6 titles. Movy, the default before it, sent 114 to 396 kB/s.
+  provider: "vidrock",
   // HiAnime leads the anime lane. AniDB was removed from the production roster
   // when anidb.app began redirecting to an unrelated site (HTTP 302 to
   // anilab.so, 2026-10-24); ani-cli had already moved to HiAnime (c99221d).
@@ -56,40 +57,41 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   // vantage shape. AniLight resolved and probed from every vantage in the
   // same sweeps with full sub+dub coverage. HiAnime stays first fallback, so
   // networks that reach it keep its depth.
-  animeProvider: "anilight",
+  // Revision 23 moves the lane to AniZone, which kept up on 4 of 5 titles with sound
+  // and subtitles in several languages. AniLight still answers from every network,
+  // but its server sent 38 to 127 kB/s on 4 of 5 titles.
+  animeProvider: "anizone",
   youtubeProvider: "youtube",
   // `createProviderPrioritySnapshot` prepends `provider` to this array, so it
-  // holds the *rest* of the order, not the lane default. 2026-12-23 and 24,
-  // twelve titles each and how long a play usually took: VidRock 9 (6.5 s),
-  // PunkFlix 10 (7.6 s), Kaizoku Films 12 (13.8 s), Cineruv 8 (15.6 s), VidLink
-  // 6 (6.3 s), Rivestream 5 (6.8 s), ModiPlay 4 (a smaller catalogue, but on
-  // hosts none of the others use).
+  // holds the *rest* of the order, not the lane default. Titles whose server kept
+  // up on 2026-12-26: Cineruv 6 of 6, Kaizoku Films 3 of 4, iMovies 2 of 2, PunkFlix
+  // 2 of 6. VidLink's key service refused half of the requests.
   providerPriority: [
-    "vidrock",
-    "punkflix",
-    "kaizoku-films",
     "cineruv",
-    "vidlink",
+    "kaizoku-films",
     "imovies",
+    "punkflix",
+    "movy",
+    "vidlink",
     "rivestream",
     "modiplay",
   ],
   // Ordering, not an allowlist: every registered anime module stays reachable.
   // `createProviderPrioritySnapshot` prepends `animeProvider`, so this array
   // holds the *rest* of the order and must not repeat the lane default.
-  // 2026-12-23 and 24, twelve titles each and how long a play usually took:
-  // AniZone 10 (5.4 s), Kaizoku 11 (8.6 s), Anidap 12 (10.7 s), KickAssAnime 10
-  // (12 s), PirateXPlay 6 (13 s), HiAnime 6 (18 s), AnimeGG 7 (19.3 s). The last two played nothing that day (CAPTCHA,
-  // unreachable) and stay because they can answer from other networks.
+  // Titles whose server kept up on 2026-12-26: AnimeGG 5 of 5 (found in 5 to 6 s, some
+  // titles only in 360p), Anidap 4 of 4 (found in 8 to 20 s), HiAnime 4 of 5, Kaizoku
+  // 2 of 4, KOIanime 3 of 5, KickAssAnime 2 of 3 (found in 10 to 22 s). The last two played
+  // nothing (CAPTCHA, unreachable) and stay because they can answer from other networks.
   animeProviderPriority: [
-    "anizone",
-    "kaizoku",
-    "anidap",
-    "kickassanime",
-    "piratexplay",
-    "koianime",
-    "hianime",
     "animegg",
+    "anidap",
+    "hianime",
+    "kaizoku",
+    "koianime",
+    "kickassanime",
+    "anilight",
+    "piratexplay",
     "allanime",
     "miruro",
   ],
@@ -119,7 +121,8 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   // Revision 20 adds PunkFlix, Kaizoku Films and Kaizoku.
   // Revision 21 adds PirateXPlay to the anime lane.
   // Revision 22 adds iMovies and KOIanime behind the sources that start sooner or play more.
-  providerDefaultsRevision: 22,
+  // Revision 23 puts the sources first whose servers keep up with the picture.
+  providerDefaultsRevision: 23,
   disabledProviders: [],
   stremioAddons: [],
   experimentalStremioAddons: false,

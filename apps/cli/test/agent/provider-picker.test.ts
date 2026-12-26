@@ -132,12 +132,9 @@ describe("agent wiring · provider picker", () => {
 
       // Picker order stays the configured order: being down does not sink
       // Rivestream below a source that is healthy or was never checked.
-      const places = ["VidLink", "iMovies", "Rivestream", "ModiPlay"].map((name) =>
-        frame.indexOf(name),
-      );
-      expect(DEFAULT_CONFIG.providerPriority.slice(-4)).toEqual([
+      const places = ["VidLink", "Rivestream", "ModiPlay"].map((name) => frame.indexOf(name));
+      expect(DEFAULT_CONFIG.providerPriority.slice(-3)).toEqual([
         "vidlink",
-        "imovies",
         "rivestream",
         "modiplay",
       ]);
