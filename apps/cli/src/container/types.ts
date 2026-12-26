@@ -75,7 +75,10 @@ import type { SearchServiceDefinition } from "../services/search/SearchService";
 import type { SessionUndoService } from "../services/session-undo/session-undo-service";
 import type { SyncAuthAvailability } from "../services/sync/auth-contract";
 import type { SyncService } from "../services/sync/SyncService";
-import type { SessionWatchTogether } from "../services/together/session-watch-together";
+import type {
+  SessionDeps,
+  SessionWatchTogether,
+} from "../services/together/session-watch-together";
 import type { BinaryAutoUpdater } from "../services/update/BinaryAutoUpdater";
 import type { UpdateService } from "../services/update/UpdateService";
 import type { CapabilitySnapshot } from "../ui";
@@ -216,6 +219,15 @@ export function effectiveFooterHints(
  */
 export type ContainerDeps<T extends keyof Container> = Pick<Container, T>;
 
+/** The screens watching together needs. The shell brings them, so that nothing else loads them. */
+export type TogetherScreens = {
+  readonly ask: (
+    container: Container,
+    ...asked: Parameters<SessionDeps["ask"]>
+  ) => ReturnType<SessionDeps["ask"]>;
+  readonly open: (container: Container, ...launch: Parameters<SessionDeps["open"]>) => void;
+};
+
 export interface ContainerOptions {
   debug?: boolean;
   mpv?: MpvRuntimeOptions;
@@ -225,6 +237,8 @@ export interface ContainerOptions {
   /** Already resolved by startup; container bootstrap only rediscovers when embedding/tests omit it. */
   playerMode?: PlayerMode;
   appVersion?: string;
+  /** Left out where nobody can be asked, such as `kunai serve`. */
+  together?: TogetherScreens;
   debugJson?: boolean;
   debugSession?: boolean;
   /** The command keeps the terminal for its own text, so log lines stay out of it. */
