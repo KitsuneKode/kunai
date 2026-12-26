@@ -62,7 +62,8 @@ export function recoveryStartIntent(
 export function secondsPlayedFrom(started: PlaybackStartIntent, positionSeconds: number): number {
   // No position means it never started, wherever it was asked to start from.
   if (!(positionSeconds > 0)) return 0;
-  const fromStart = Math.abs(positionSeconds - started.startAt);
+  // Never more than the position itself: a resume that failed to seek plays from 0:00.
+  const fromStart = Math.min(positionSeconds, Math.abs(positionSeconds - started.startAt));
   // An offered resume may or may not have been taken; the nearer start is the safe reading.
   return started.resumePromptAt > 0
     ? Math.min(fromStart, Math.abs(positionSeconds - started.resumePromptAt))

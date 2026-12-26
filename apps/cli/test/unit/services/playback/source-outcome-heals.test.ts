@@ -49,4 +49,6 @@ test("a play also heals a source that only its checks had marked down", () => {
 test("a resume that never started played nothing", () => {
   expect(secondsPlayedFrom(startAtResumePoint(1200), 0)).toBe(0);
   expect(secondsPlayedFrom(startAtResumePoint(1200), 1500)).toBe(300);
+  // The jump to 20:00 failed and the stream died a second in.
+  expect(secondsPlayedFrom(startAtResumePoint(1200), 1)).toBe(1);
 });
