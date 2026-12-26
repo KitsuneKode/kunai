@@ -236,6 +236,105 @@ async function regressions(page, clip, width, height) {
   await page.waitForFunction(() => document.querySelector("#video").currentTime > 12);
 }
 
+// Transitions that originate outside the currently focused sheet.
+async function transitions(page, width) {
+  const click = (selector) => page.locator(selector).first().click();
+  await page.goto("https://kunai.invalid/");
+  await page.waitForSelector(".lead .go");
+  await click('[data-tab="search"]');
+  await page.fill('input[type="search"]', "Sintel");
+  await click(".found .card");
+  await page.waitForSelector(".title .go");
+  const depth = await page.evaluate(() => history.length);
+  await page.goBack();
+  await page.waitForSelector(".details", { state: "detached" });
+  await page.goForward();
+  await page.waitForSelector(".title .go");
+  assert.equal(await page.evaluate(() => history.length), depth);
+  assert.equal(await page.locator("#view input[type=search]").inputValue(), "Sintel");
+  await click(".episode-link button");
+  await click(".episodes .tick");
+  await page.waitForFunction(() =>
+    document.querySelector(".title .go").textContent.includes("S1 E2"),
+  );
+  await page.goBack();
+  await page.evaluate(() => {
+    const set = navigator.mediaSession.setActionHandler.bind(navigator.mediaSession);
+    navigator.mediaSession.setActionHandler = (action, handler) => {
+      if (action === "nexttrack") window.nextEpisode = handler;
+      set(action, handler);
+    };
+  });
+  await click(".title .go");
+  await page.waitForFunction(() => !!window.nextEpisode);
+  assert.equal(await page.evaluate(() => window.plays[0].episode), 2);
+  await click(".options-button");
+  await page.evaluate(() => window.nextEpisode());
+  await page.waitForFunction(
+    () => window.plays[1]?.episode === 3 && !document.querySelector("#player").inert,
+  );
+  assert.equal(await page.locator(".choices").count(), 0);
+  await page.goBack();
+  await page.waitForSelector("#player", { state: "hidden" });
+  assert.equal(await page.locator(".details:not([inert])").count(), 1);
+  // Losing the session while a title is open must return to the original results.
+  await page.evaluate(() => (window.expired = true));
+  await click(".title .go");
+  await page.waitForSelector(".pair");
+  await page.fill("[name=code]", "123456");
+  await click(".pair .go");
+  await page.waitForSelector(".found .card");
+  assert.equal(await page.evaluate(() => location.search), "?q=Sintel");
+  assert.equal(await page.evaluate(() => Boolean(history.state?.layer)), false);
+  assert.equal(await page.locator("[role=dialog]:visible").count(), 0);
+  console.log(
+    width,
+    "Forward, watched primary action, remote next with options and re-pairing passed",
+  );
+  await page.goto("https://kunai.invalid/");
+  await page.waitForSelector(".lead .go");
+  await page.evaluate(() => (window.waiting = true));
+  await click(".lead .go");
+  await click("#playing summary");
+  await page.focus("#playing summary");
+  await page.evaluate(() => (window.updated = true));
+  await page.waitForFunction(() =>
+    document.querySelector(".asked")?.textContent.includes("Archive"),
+  );
+  await page.waitForSelector("#playing button[data-wait]");
+  assert.ok(
+    await page.evaluate(
+      () =>
+        document.activeElement.matches("summary") &&
+        document.querySelector("#playing details").open,
+    ),
+  );
+  assert.equal(await page.locator(".transport").isVisible(), false);
+  await page.goBack();
+  await page.waitForSelector("#player", { state: "hidden" });
+  await page.evaluate(() => {
+    window.waiting = false;
+    const matches = Element.prototype.matches;
+    Element.prototype.matches = function (selector) {
+      if (selector.includes(":has(")) throw new SyntaxError("unsupported selector");
+      return matches.call(this, selector);
+    };
+  });
+  await click(".lead .go");
+  await page.waitForSelector("#skip button");
+  assert.ok(
+    await page.evaluate(() => !document.querySelector("style").textContent.includes(":has(")),
+  );
+  await click('[aria-label="Lock controls"]');
+  assert.equal(await page.locator(".timeline").isVisible(), false);
+  await click('[aria-label="Unlock controls"]');
+  await page.evaluate(() => document.documentElement.classList.add("small-window"));
+  assert.equal(await page.locator(".transport").isVisible(), false);
+  await page.evaluate(() => document.documentElement.classList.remove("small-window"));
+  await page.waitForSelector(".transport.asleep", { state: "attached" });
+  console.log(width, "focused fallback, cover, lock, small window and idle controls passed");
+}
+
 async function main() {
   const html = readFileSync(join(__dirname, "../../dist/page.html"));
   const dir = mkdtempSync(join(tmpdir(), "kunai-clip-"));
@@ -305,6 +404,7 @@ async function main() {
       });
       await exercise(page, width, height);
       await regressions(page, clip, width, height);
+      await transitions(page, width);
       assert.deepEqual(errors, []);
       await page.close();
     }

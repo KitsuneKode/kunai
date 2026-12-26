@@ -40,6 +40,7 @@
       cards: [...cards.slice(4 + i * 2), ...cards.slice(0, 4 + i * 2)],
     })),
   ];
+  const nextEpisode = new Map();
   const historyCards = cards.slice(0, 5);
   const progress = new Map();
   const saved = new Set(["sintel", "tears", "wing"]);
@@ -71,6 +72,16 @@
     const session = card.key + "-" + season + "-" + episode;
     const reply = (data) => Response.json(data);
     switch (url.pathname) {
+      case "/api/pair":
+        window.expired = false;
+        return reply({});
+      case "/api/watched":
+        nextEpisode.set(card.key, b.on ? episode + 1 : episode);
+        return reply({});
+      case "/api/asked":
+        return reply({
+          asked: [{ source: window.updated ? "Archive" : "Studio", state: "asking" }],
+        });
       case "/api/home":
         await new Promise((r) => setTimeout(r, 140));
         return reply({ rows });
@@ -112,7 +123,11 @@
           seasons: card.kind === "film" ? [] : [1, 2],
           saved: saved.has(card.key),
           cast: [],
-          next: { season: 1, episode: 1, resumeSeconds: progress.get(session) ?? 12 },
+          next: {
+            season: 1,
+            episode: nextEpisode.get(card.key) ?? 1,
+            resumeSeconds: progress.get(session) ?? 12,
+          },
         });
       case "/api/marks":
         return reply({ marks: [{ season, episode: 3, mark: "filler" }] });
@@ -132,7 +147,9 @@
         return reply({ skips: [{ kind: "intro", from: 10, to: 21, alone: false }] });
       case "/api/play":
         window.plays.push(b);
-        if (window.stallSource && b.source) {
+        if (window.expired)
+          return Response.json({ pair: true, error: "Pair again" }, { status: 401 });
+        if (window.waiting || (window.stallSource && b.source)) {
           return new Promise((_, reject) =>
             options.signal.addEventListener("abort", () => reject(options.signal.reason), {
               once: true,
