@@ -40,6 +40,7 @@
       cards: [...cards.slice(4 + i * 2), ...cards.slice(0, 4 + i * 2)],
     })),
   ];
+  const historyCards = cards.slice(0, 5);
   const progress = new Map();
   const saved = new Set(["sintel", "tears", "wing"]);
   const settings = {
@@ -86,7 +87,10 @@
       case "/api/similar":
         return reply({ cards });
       case "/api/shelf":
-        return reply({ saved: cards.filter((c) => saved.has(c.key)), watched: cards.slice(0, 5) });
+        return reply({ saved: cards.filter((c) => saved.has(c.key)), watched: historyCards });
+      case "/api/forget":
+        historyCards.splice(historyCards.indexOf(card), 1);
+        return reply({});
       case "/api/save":
         if (b.on) saved.add(b.key);
         else saved.delete(b.key);
@@ -128,6 +132,13 @@
         return reply({ skips: [{ kind: "intro", from: 10, to: 21, alone: false }] });
       case "/api/play":
         window.plays.push(b);
+        if (window.stallSource && b.source) {
+          return new Promise((_, reject) =>
+            options.signal.addEventListener("abort", () => reject(options.signal.reason), {
+              once: true,
+            }),
+          );
+        }
         if (window.noSource)
           return Response.json({ error: "No source answered." }, { status: 502 });
         return reply({

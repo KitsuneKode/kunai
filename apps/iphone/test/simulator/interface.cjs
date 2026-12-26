@@ -104,6 +104,138 @@ async function exercise(page, width, height) {
   );
 }
 
+// Exercise the WebView history stack with the platform's multi-entry Back action.
+async function regressions(page, clip, width, height) {
+  const click = (selector) => page.locator(selector).first().click();
+  const home = async () => {
+    await page.goto("https://kunai.invalid/");
+    await page.waitForSelector(".lead .go");
+  };
+  const check = (name, actual) => {
+    assert.ok(actual, name);
+    console.log(width, name);
+  };
+  await home();
+  await click('[data-tab="search"]');
+  await click(".genres button");
+  await click('.heading [aria-label="Back"]');
+  await page.waitForSelector(".genres");
+  await page.goBack();
+  check("genre consumes one entry", (await page.locator("#view .home").count()) === 1);
+  await home();
+  await click('[data-tab="search"]');
+  await page.fill("input[type=search]", "Spring");
+  await click(".found .card");
+  await click(".title .go");
+  await page.evaluate(() => history.go(-4));
+  await page.waitForFunction(() => !location.search && !document.querySelector("#view").inert);
+  check("multi-entry Back returns to Home", (await page.locator("#view .home").count()) === 1);
+  await home();
+  await click('[data-tab="list"]');
+  const neighbor = await page.locator(".kept .card").nth(1).elementHandle();
+  await click(".remove");
+  await click(".source .go");
+  await page.waitForFunction(() => !document.querySelector("#view").inert);
+  check(
+    "remove keeps neighbor mounted and focused",
+    await neighbor.evaluate((n) => n.isConnected && document.activeElement === n),
+  );
+
+  await home();
+  await page.evaluate(() => {
+    window.noSource = true;
+    Object.defineProperty(navigator, "clipboard", { value: undefined });
+  });
+  await click(".lead .go");
+  await page.waitForSelector("#playing summary");
+  await page.focus("#playing .actions button:last-child");
+  await page.keyboard.press("Tab");
+  check(
+    "Tab reaches source details",
+    await page.evaluate(() => document.activeElement.matches("summary")),
+  );
+  await click("#playing summary");
+  await click("#playing details button");
+  await page.focus("#playing textarea");
+  await page.keyboard.press("Tab");
+  check(
+    "report wraps to retry",
+    await page.evaluate(() => document.activeElement.matches("#playing .go")),
+  );
+
+  await home();
+  await page.evaluate(() => {
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      HTMLMediaElement.prototype.play = play;
+      return Promise.reject(new DOMException("Gesture required", "NotAllowedError"));
+    };
+  });
+  await click(".brand button");
+  await click(".source button:nth-child(2)");
+  await page
+    .locator("input[type=file]")
+    .setInputFiles({ name: "sample.mp4", mimeType: "video/mp4", buffer: clip });
+  await page.waitForSelector(".source video + [role=alert]:not(:empty)");
+  await page.locator(".source video").evaluate((v) => v.play());
+  check(
+    "manual play clears autoplay warning",
+    (await page.locator(".source video + [role=alert]").textContent()) === "",
+  );
+
+  await home();
+  // Inject an inset only in this test. Desktop headless Chromium normally reports zero.
+  await page.evaluate(() => {
+    const css = document.querySelector("style");
+    css.textContent = css.textContent.replaceAll("env(safe-area-inset-bottom)", "34px");
+  });
+  await click(".lead .go");
+  await page.waitForSelector("#skip button");
+  await page.evaluate(() => document.querySelector("#video").pause());
+  check(
+    "portrait uses full video height",
+    await page.locator(".transport").evaluate((n) => getComputedStyle(n).paddingBottom === "0px"),
+  );
+  await page.setViewportSize({ width: height, height: width });
+  await page.waitForFunction(() => innerWidth > innerHeight);
+  check(
+    "Skip clears landscape timeline",
+    await page.evaluate(
+      () =>
+        document.querySelector("#skip").getBoundingClientRect().bottom <=
+        document.querySelector(".timeline").getBoundingClientRect().top,
+    ),
+  );
+  await page.setViewportSize({ width, height });
+  await page.goBack();
+  await page.waitForFunction(() => document.querySelector("#player").hidden);
+  // Fire just the watchdog. No wall-clock sleeps or changes to the media clock.
+  await page.evaluate(() => {
+    window.stallSource = true;
+    const schedule = window.setTimeout;
+    window.setTimeout = (fn, ms, ...args) => {
+      if (ms === 45000) {
+        window.expire = fn;
+        return 0;
+      }
+      return schedule(fn, ms, ...args);
+    };
+  });
+  await click(".lead .go");
+  await page.waitForFunction(
+    () => window.plays.length === 2 && window.plays[1].source === "Studio",
+  );
+  await page.evaluate(() => window.expire());
+  await page.waitForFunction(
+    () => window.plays.length > 2 || document.querySelector("#playing [role=alert]"),
+  );
+  check(
+    "cached source timeout falls back once",
+    await page.evaluate(() => window.plays.length === 3 && !window.plays[2].source),
+  );
+  await page.waitForFunction(() => document.querySelector("#video").currentTime > 12);
+}
+
 async function main() {
   const html = readFileSync(join(__dirname, "../../dist/page.html"));
   const dir = mkdtempSync(join(tmpdir(), "kunai-clip-"));
@@ -172,6 +304,7 @@ async function main() {
         return route.abort();
       });
       await exercise(page, width, height);
+      await regressions(page, clip, width, height);
       assert.deepEqual(errors, []);
       await page.close();
     }
