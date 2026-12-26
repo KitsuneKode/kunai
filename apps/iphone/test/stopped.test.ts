@@ -1,13 +1,19 @@
 import { afterEach, beforeEach, expect, jest, test } from "bun:test";
 
 import { ask, scriptSide, scriptStopped } from "../src/page/bridge";
+import { files, HOME, put, written } from "../src/page/disk";
 import { phoneScript } from "./phone-script";
 
 const site = { url: "https://site.test/a", method: "GET", headers: {}, follow: true } as const;
 const second = () => jest.advanceTimersByTime(1_000);
 
 beforeEach(() => void jest.useFakeTimers());
-afterEach(() => {
+afterEach(async () => {
+  // Nothing may wait on into the next test.
+  scriptThatStops();
+  const last = Promise.allSettled([ask({ fetch: site })]);
+  for (let at = 0; at < 8; at += 1) second();
+  await last;
   phoneScript();
   jest.useRealTimers();
 });
@@ -41,4 +47,34 @@ test("a script that comes back is asked again", async () => {
   phoneScript(() => ({ status: 204 }));
   expect(scriptStopped().aborted).toBe(false);
   expect((await ask({ fetch: site })).status).toBe(204);
+});
+
+test("a script that stops while a site is still answering is noticed too", async () => {
+  let listening = true;
+  const listen = () => scriptSide.next(() => void (listening && listen()));
+  listen();
+  const answer = Promise.allSettled([ask({ fetch: site })]);
+  for (let at = 0; at < 30; at += 1) second();
+  expect(scriptStopped().aborted).toBe(false);
+  listening = false;
+  for (let at = 0; at < 14; at += 1) second();
+  expect(scriptStopped().aborted).toBe(true);
+  expect((await answer)[0]?.status).toBe("rejected");
+});
+
+test("what could not be saved is saved when the script is back", async () => {
+  const path = `${HOME}/.local/share/kunai/kunai-data.sqlite`;
+  scriptThatStops();
+  put(path, new Uint8Array([1]));
+  put(path, new Uint8Array([1, 2]));
+  await Promise.resolve();
+  for (let at = 0; at < 8; at += 1) second();
+  await written();
+  // One more change while nobody is there to keep it.
+  put(path, new Uint8Array([1, 2, 3]));
+  await written();
+  const { kept } = phoneScript();
+  await written();
+  expect(kept.get("library.sqlite")).toBe(btoa("\u0001\u0002\u0003"));
+  files.delete(path);
 });

@@ -40,8 +40,15 @@ let count = 0;
 
 /** How long the script may stay away before the page takes it for stopped. */
 const AWAY_SECONDS = 8;
-let away: ReturnType<typeof setInterval> | undefined;
+/** How long an answer may take before the page checks that the script is still there. */
+const CHECK_SECONDS = 5;
+/** Not a question: a script that is there takes it and comes back for the next one. */
+const STILL_THERE = JSON.stringify({ id: 0, here: true });
+let quiet = 0;
+let handed = false;
+let ticking: ReturnType<typeof setInterval> | undefined;
 let stop = new AbortController();
+const returns = new Set<() => void>();
 
 /**
  * iOS ends the script when it was started from a Shortcut, or after a while in the
@@ -49,30 +56,54 @@ let stop = new AbortController();
  */
 export const scriptStopped = (): AbortSignal => stop.signal;
 
+/** Calls `back` each time a script that was stopped is there again. */
+export function onScriptBack(back: () => void): void {
+  returns.add(back);
+}
+
 /**
  * The script comes back for the next question at once, so staying away means it is gone.
  * Counted in ticks: a phone that slept fires one of them, where a clock would say hours.
  */
-function expectBack(): void {
-  let left = AWAY_SECONDS;
-  clearInterval(away);
-  away = setInterval(() => {
-    left -= 1;
-    if (left > 0) return;
-    clearInterval(away);
-    questions.length = 0;
-    stop.abort(new Error("iOS stopped the script"));
-    for (const { failed } of waiting.values()) failed(new TypeError("The script was stopped"));
-    waiting.clear();
+function watch(): void {
+  ticking ??= setInterval(() => {
+    quiet += 1;
+    if (handed) {
+      if (quiet >= AWAY_SECONDS) giveUp();
+    } else if (waiting.size === 0) rest();
+    // It may have stopped after it came back, with an answer still to give.
+    else if (quiet >= CHECK_SECONDS) give(STILL_THERE);
   }, 1_000);
 }
 
-function hand(): void {
-  if (!take || questions.length === 0) return;
+function rest(): void {
+  clearInterval(ticking);
+  ticking = undefined;
+}
+
+function giveUp(): void {
+  rest();
+  handed = false;
+  questions.length = 0;
+  stop.abort(new Error("iOS stopped the script"));
+  for (const { failed } of waiting.values()) failed(new TypeError("The script was stopped"));
+  waiting.clear();
+}
+
+function give(question: string): void {
+  if (!take) return;
   const taker = take;
   take = null;
-  expectBack();
-  taker(questions.shift() ?? "");
+  quiet = 0;
+  handed = true;
+  watch();
+  taker(question);
+}
+
+function hand(): void {
+  if (!take) return;
+  const question = questions.shift();
+  if (question !== undefined) give(question);
 }
 
 export function ask(question: Question): Promise<Answer> {
@@ -91,10 +122,13 @@ export const scriptSide = {
   /** Set once there is something to finish. */
   close(): void {},
   next(taker: (question: string) => void): void {
-    clearInterval(away);
-    if (stop.signal.aborted) stop = new AbortController();
+    quiet = 0;
+    handed = false;
     take = taker;
+    const wasStopped = stop.signal.aborted;
+    if (wasStopped) stop = new AbortController();
     hand();
+    if (wasStopped) for (const back of returns) back();
   },
   reply(
     id: number,

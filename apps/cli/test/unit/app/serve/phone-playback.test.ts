@@ -452,6 +452,16 @@ describe("keeping the place", () => {
   });
 });
 
+test("a source whose stream does not open keeps saying so", async () => {
+  const { play, phone } = harness({
+    sources: ["broken"],
+    streams: [{ ...stream(B), from: "broken" }],
+    files: {},
+  });
+  await play({ providerId: "broken" }).catch(() => null);
+  expect(phone.asked("phone")).toEqual([{ source: "broken", state: "unplayable" }]);
+});
+
 describe("on the phone itself", () => {
   const site = (answers: Readonly<Record<string, string>>) =>
     (async (input: string | URL | Request) => {
