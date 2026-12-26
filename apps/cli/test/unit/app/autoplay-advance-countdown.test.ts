@@ -144,3 +144,28 @@ test("an answer is taken the moment it is given, not on the next second", async 
   expect(await result).toBe("cancelled");
   expect(manager.getState().autoNext).toBeNull();
 });
+
+test("asking for the skipped episode ends the countdown at once and says so", async () => {
+  const manager = new SessionStateManagerImpl({ logger });
+  const skipped = {
+    first: { season: 1, episode: 26 },
+    firstLabel: "S1 E26",
+    note: "Skipped 3 filler episodes",
+    landsOn: { season: 1, episode: 29 },
+  };
+  const ticks: number[] = [];
+  const result = await runVisibleAdvanceCountdown(manager, {
+    next: { kind: "episode", label: "S1 E29", skipped },
+    isCancelled: () => false,
+    onTick: (left) => {
+      ticks.push(left);
+      const notice = manager.getState().autoNext;
+      if (notice) {
+        manager.dispatch({ type: "SET_AUTO_NEXT", notice: { ...notice, answer: "skipped" } });
+      }
+    },
+    sleep: async () => {},
+  });
+  expect(result).toBe("instead");
+  expect(ticks).toHaveLength(1);
+});

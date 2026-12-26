@@ -10,6 +10,10 @@ import {
   MANAGED_MPV_CAPABILITIES,
 } from "@/domain/playback/player-capabilities";
 
+type ActivePlaybackState = ReturnType<
+  ActivePlaybackCommandDispatchDeps["stateManager"]["getState"]
+>;
+
 describe("dispatchActivePlaybackCommand", () => {
   test("fallback cancels active work before asking player control to fallback", async () => {
     const calls: string[] = [];
@@ -468,3 +472,59 @@ function createDeps(
     ...overrides,
   };
 }
+
+describe("playing what Next skips", () => {
+  const skipped = {
+    first: { season: 1, episode: 26 },
+    firstLabel: "S1 E26",
+    note: "Skipped 3 filler episodes",
+    landsOn: { season: 1, episode: 29 },
+  };
+  const run = async (state: Partial<ActivePlaybackState>) => {
+    const calls: string[] = [];
+    const deps = createDeps(calls);
+    const dispatched: unknown[] = [];
+    const base = deps.stateManager.getState();
+    const outcome = await dispatchActivePlaybackCommand("play-skipped", {
+      deps: {
+        ...deps,
+        playerControl: {
+          ...deps.playerControl,
+          selectCurrentPlaybackEpisode: async (episode) => {
+            calls.push(`select:${episode.season}:${episode.episode}`);
+          },
+        },
+        stateManager: {
+          getState: () => ({ ...base, ...state }),
+          dispatch: (transition) => void dispatched.push(transition),
+        },
+      },
+      capabilities: MANAGED_MPV_CAPABILITIES,
+      canGoNext: true,
+      canGoPrevious: true,
+      canToggleAutoplay: true,
+    });
+    return { outcome, calls, dispatched };
+  };
+
+  test("opens the first skipped episode", async () => {
+    const { outcome, calls } = await run({ episodeNavigation: { skipped } });
+    expect(outcome).toBe("handled");
+    expect(calls).toEqual(["select:1:26"]);
+  });
+
+  test("during the countdown it answers the countdown instead of moving the player", async () => {
+    const autoNext = { kind: "episode", label: "S1 E29", secondsLeft: 3, secondsTotal: 5 } as const;
+    const { calls, dispatched } = await run({ episodeNavigation: { skipped }, autoNext });
+    expect(calls).toEqual([]);
+    expect(dispatched).toEqual([
+      { type: "SET_AUTO_NEXT", notice: { ...autoNext, answer: "skipped" } },
+    ]);
+  });
+
+  test("does nothing when nothing is skipped", async () => {
+    const { outcome, calls } = await run({ episodeNavigation: {} });
+    expect(outcome).toBe("ignored");
+    expect(calls).toEqual([]);
+  });
+});
