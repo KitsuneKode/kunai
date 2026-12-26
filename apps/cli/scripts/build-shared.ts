@@ -1102,7 +1102,11 @@ export function totalMetafileInputBytes(metafile: BunBuildMetafile): number {
 // the relay every addon stream plays through so it cannot reach this network.
 // Bun 1.5.0 measured 3,652,235 bytes, no new dependency. 3567 KiB is the smallest
 // whole-KiB budget over that and leaves 373.
-export const NPM_BUNDLE_BUDGET_KB = 3_567;
+// Raised for sources that answer sooner: a second connection beside a quiet one,
+// kept connections, and stream checks that overlap.
+// Bun 1.5.0 measured 3,655,393 bytes, no new dependency. 3570 KiB is the smallest
+// whole-KiB budget over that and leaves 287.
+export const NPM_BUNDLE_BUDGET_KB = 3_570;
 
 /** Packed-size ratchet for the public Node launcher manifest, script, and license. */
 export const NPM_PACK_PACKED_BUDGET_BYTES = 32 * 1024;

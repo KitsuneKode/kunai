@@ -19,6 +19,7 @@ export * from "./resolver";
 export * from "./trace";
 export * from "./trace-summary";
 export * from "./hls-url";
+export * from "./first-answer";
 export * from "./stream-target-guard";
 export * from "./doh-resolver";
 export * from "./timeout-signal";

@@ -1,9 +1,10 @@
 import type { ProviderRuntimeContext, StreamCandidate } from "@kunai/types";
 
+import { takePlaylist } from "./playlists-just-read";
+import { streamUrlHost } from "./refusal-classification";
 import { runStreamHealthCheck, STREAM_HEALTH_DEFAULTS } from "./stream-health";
 import {
   isStreamReachableForResolve,
-  streamUrlHost,
   type StreamReachabilityProbeResult,
 } from "./stream-reachability";
 
@@ -92,6 +93,7 @@ export async function verifyCandidateStream({
     fetchImpl: (context.fetch?.probeFetch ?? context.fetch?.fetch)?.bind(context.fetch),
     resolvesLocally: context.fetch?.resolvesLocally,
     requireVerifiedMedia,
+    playlist: takePlaylist(context, url, stream.headers),
     timeoutMs,
     signal: signal ?? context.signal,
   });
@@ -107,6 +109,53 @@ export async function verifyCandidateStream({
       probe?.status === "unreachable" ? probe.reason : `stream probe ${probe?.status ?? "skipped"}`,
     ...(probe ? { probe } : null),
   };
+}
+
+/** Past this a stream still being checked gets the next one checked beside it. */
+const SLOW_CHECK_MS = 1_500;
+
+/**
+ * Checks streams in order of preference and hands back each verdict as it comes.
+ * The next check starts when one ends or takes long, so a slow first server no
+ * longer holds up a good second one. Leaving the loop stops whatever still runs.
+ */
+export async function* checkStreamsInTurn<TStream>(
+  nextStream: () => TStream | undefined,
+  check: (stream: TStream, signal: AbortSignal) => Promise<CandidateStreamVerdict>,
+  parentSignal: AbortSignal | undefined,
+  slowMs: number = SLOW_CHECK_MS,
+): AsyncGenerator<{ readonly stream: TStream; readonly verdict: CandidateStreamVerdict }> {
+  const stop = new AbortController();
+  const signal = parentSignal ? AbortSignal.any([parentSignal, stop.signal]) : stop.signal;
+  const running = new Set<
+    Promise<{ readonly stream: TStream; readonly verdict: CandidateStreamVerdict }>
+  >();
+  const slow = Symbol("slow");
+  try {
+    for (;;) {
+      const stream = nextStream();
+      if (stream !== undefined) {
+        const job = check(stream, signal).then((verdict) => ({ stream, verdict }));
+        running.add(job);
+        // Its outcome is read below; this only keeps a stopped one quiet.
+        job.then(undefined, () => undefined);
+      }
+      if (running.size === 0) return;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const patience = new Promise<typeof slow>((resolve) => {
+        if (stream !== undefined) timer = setTimeout(() => resolve(slow), slowMs);
+      });
+      const first = await Promise.race([
+        patience,
+        ...[...running].map((job) => job.then((done) => ({ job, done }))),
+      ]).finally(() => clearTimeout(timer));
+      if (first === slow) continue;
+      running.delete(first.job);
+      yield first.done;
+    }
+  } finally {
+    stop.abort();
+  }
 }
 
 export type VerifiedStreamSelection<TStream> =
@@ -169,17 +218,28 @@ export async function selectVerifiedStream<
   let probes = 0;
   const refusals = new Set<string>();
 
-  for (const stream of streams) {
-    if (isStreamRefused(stream, refusals)) continue;
-    if (maxProbes !== undefined && probes >= maxProbes) break;
+  const waiting = [...streams];
+  // Evidence against a host counts for every stream not yet started.
+  const nextStream = (): TStream | undefined => {
+    if (maxProbes !== undefined && probes >= maxProbes) return undefined;
+    const at = waiting.findIndex((stream) => !isStreamRefused(stream, refusals));
+    if (at === -1) return undefined;
     probes += 1;
-
-    const verdict = await verifyCandidateStream({
+    return waiting.splice(0, at + 1).at(-1);
+  };
+  const check = (stream: TStream, checkSignal: AbortSignal) =>
+    verifyCandidateStream({
       stream,
       context,
-      ...(signal === undefined ? null : { signal }),
+      signal: checkSignal,
       ...(timeoutMs === undefined ? null : { timeoutMs }),
     });
+
+  for await (const { stream, verdict } of checkStreamsInTurn(
+    nextStream,
+    check,
+    signal ?? context.signal,
+  )) {
     if (verdict.accepted) {
       if (!requireVerifiedStream || verdict.verified) {
         return { accepted: true, stream, verified: verdict.verified, refusals };

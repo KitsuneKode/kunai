@@ -2,6 +2,7 @@ import type { ProviderFetchPort, ProviderRuntimeContext, VideoDynamicRange } fro
 
 import { readBoundedTextBody } from "./bounded-text-body";
 import { isHlsMasterPlaylist, isHlsPlaylistUrl } from "./hls-manifest";
+import { keepPlaylist, type ReadPlaylist } from "./playlists-just-read";
 import {
   detectDynamicRangeFromLabel,
   normalizeQualityLabel,
@@ -79,6 +80,8 @@ export type ExpandHlsMasterPlaylistOptions = {
   readonly masterUrl: string;
   readonly headers?: Record<string, string>;
   readonly signal?: AbortSignal;
+  /** Told the playlist once it is known to be one. */
+  readonly onPlaylist?: (playlist: ReadPlaylist) => void;
   /** Cap variants after sort (highest quality first). */
   readonly maxVariants?: number;
 };
@@ -145,6 +148,7 @@ export async function expandHlsMasterInventory(
     if (!/^\s*#EXTM3U(?:\s|$)/.test(text)) {
       return empty({ kind: "not-master", httpStatus: response.status });
     }
+    options.onPlaylist?.({ text, finalUrl: baseUrl });
     if (!isHlsMasterPlaylist(text)) {
       return { ...empty({ kind: "not-master", httpStatus: response.status }), isHls: true };
     }
@@ -209,6 +213,7 @@ export async function describeHlsPlaylist(
     masterUrl: url,
     headers: options.headers,
     signal: createTimeoutSignal(context.signal, options.timeoutMs),
+    onPlaylist: (playlist) => keepPlaylist(context, url, options.headers, playlist),
   });
   return { qualityClass: variants[0]?.qualityRank || undefined, audioLanguages };
 }

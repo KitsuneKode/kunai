@@ -44,3 +44,11 @@ export function isDefinitiveNetworkError(message: string): boolean {
     lower.includes("url using bad/illegal format")
   );
 }
+
+export function streamUrlHost(url: string | undefined): string {
+  try {
+    return new URL(url ?? "").host.toLowerCase();
+  } catch {
+    return "";
+  }
+}
