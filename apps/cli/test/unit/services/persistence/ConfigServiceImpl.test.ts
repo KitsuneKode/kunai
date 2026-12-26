@@ -349,7 +349,7 @@ describe("ConfigServiceImpl", () => {
     expect((await store.load()).movieLanguageProfile?.quality).toBe("720p");
   });
 
-  test("moves an inherited AniDB anime default to AniLight, keeping the rest behind it", async () => {
+  test("moves an inherited AniDB anime default to the current one, keeping the rest behind it", async () => {
     // ConfigStore saves the whole merged config, so this pair sits on disk for
     // every user who saved any setting while AniDB was the shipped default.
     const store = new MemoryConfigStore({
@@ -358,15 +358,15 @@ describe("ConfigServiceImpl", () => {
     });
     const service = await ConfigServiceImpl.load(store);
 
-    expect(service.animeProvider).toBe("anilight");
+    expect(service.animeProvider).toBe(DEFAULT_CONFIG.animeProvider);
     expect(service.animeProviderPriority).toEqual([...DEFAULT_CONFIG.animeProviderPriority]);
     const persisted = await store.load();
-    expect(persisted.animeProvider).toBe("anilight");
+    expect(persisted.animeProvider).toBe(DEFAULT_CONFIG.animeProvider);
     expect(persisted.animeProviderPriority).toEqual([...DEFAULT_CONFIG.animeProviderPriority]);
     expect(persisted.providerDefaultsRevision).toBe(DEFAULT_CONFIG.providerDefaultsRevision);
   });
 
-  test("moves inherited Miruro defaults from revisions 1 and 2 to AniLight", async () => {
+  test("moves inherited Miruro defaults from revisions 1 and 2 to the current ones", async () => {
     // Revision 1's list grew twice across stacked changes, and revision 2 added
     // the independent backends; a build released between any of them left one
     // of these on disk.
@@ -382,7 +382,7 @@ describe("ConfigServiceImpl", () => {
       });
       const service = await ConfigServiceImpl.load(store);
 
-      expect(service.animeProvider).toBe("anilight");
+      expect(service.animeProvider).toBe(DEFAULT_CONFIG.animeProvider);
       expect(service.animeProviderPriority).toEqual([...DEFAULT_CONFIG.animeProviderPriority]);
       expect((await store.load()).providerDefaultsRevision).toBe(
         DEFAULT_CONFIG.providerDefaultsRevision,
@@ -398,7 +398,7 @@ describe("ConfigServiceImpl", () => {
     });
     const service = await ConfigServiceImpl.load(store);
 
-    expect(service.animeProvider).toBe("anilight");
+    expect(service.animeProvider).toBe(DEFAULT_CONFIG.animeProvider);
     expect(service.animeProviderPriority).toEqual([]);
   });
 
@@ -417,7 +417,7 @@ describe("ConfigServiceImpl", () => {
     const store = new MemoryConfigStore({ animeProvider: "anidb" });
     const service = await ConfigServiceImpl.load(store);
 
-    expect(service.animeProvider).toBe("anilight");
+    expect(service.animeProvider).toBe(DEFAULT_CONFIG.animeProvider);
     expect(service.animeProviderPriority).toEqual([...DEFAULT_CONFIG.animeProviderPriority]);
   });
 
@@ -449,21 +449,21 @@ describe("ConfigServiceImpl", () => {
       animeProviderPriority: ["anidb"],
     });
     const service = await ConfigServiceImpl.load(store);
-    expect(service.animeProvider).toBe("anilight");
+    expect(service.animeProvider).toBe(DEFAULT_CONFIG.animeProvider);
 
     await service.update({ animeProvider: "anidb", animeProviderPriority: ["anidb"] });
     await service.save();
 
     const reloaded = await ConfigServiceImpl.load(store);
-    expect(reloaded.animeProvider).toBe("anilight");
+    expect(reloaded.animeProvider).toBe(DEFAULT_CONFIG.animeProvider);
     expect(reloaded.animeProviderPriority).toEqual([]);
   });
 
-  test("a fresh install starts on AniLight without writing a config file", async () => {
+  test("a fresh install starts on the defaults without writing a config file", async () => {
     const store = new MemoryConfigStore({});
     const service = await ConfigServiceImpl.load(store);
 
-    expect(service.animeProvider).toBe("anilight");
+    expect(service.animeProvider).toBe(DEFAULT_CONFIG.animeProvider);
     expect(await store.load()).toEqual({});
   });
 
@@ -548,7 +548,7 @@ describe("ConfigServiceImpl", () => {
       });
       const service = await ConfigServiceImpl.load(store);
 
-      expect(service.animeProvider).toBe("anilight");
+      expect(service.animeProvider).toBe(DEFAULT_CONFIG.animeProvider);
       expect(service.animeProviderPriority).toEqual(["allanime", "miruro"]);
     });
 
@@ -561,7 +561,7 @@ describe("ConfigServiceImpl", () => {
       await ConfigServiceImpl.load(store);
 
       const persisted = await store.load();
-      expect(persisted.animeProvider).toBe("anilight");
+      expect(persisted.animeProvider).toBe(DEFAULT_CONFIG.animeProvider);
       expect(persisted.animeProviderPriority).toEqual([]);
     });
 
@@ -649,6 +649,50 @@ describe("ConfigServiceImpl", () => {
       expect((await ConfigServiceImpl.load(custom)).animeProviderPriority).toEqual(customOrder);
     });
 
+    test("untouched defaults from revision 22 move to the sources whose servers keep up", async () => {
+      const shipped = {
+        provider: "movy",
+        providerPriority: [
+          "vidrock",
+          "punkflix",
+          "kaizoku-films",
+          "cineruv",
+          "vidlink",
+          "imovies",
+          "rivestream",
+          "modiplay",
+        ],
+        animeProvider: "anilight",
+        animeProviderPriority: [
+          "anizone",
+          "kaizoku",
+          "anidap",
+          "kickassanime",
+          "piratexplay",
+          "koianime",
+          "hianime",
+          "animegg",
+          "allanime",
+          "miruro",
+        ],
+        providerDefaultsRevision: 22,
+      };
+      const store = new MemoryConfigStore(shipped);
+      const moved = await ConfigServiceImpl.load(store);
+      expect(moved.getRaw()).toMatchObject({
+        provider: "vidrock",
+        providerPriority: DEFAULT_CONFIG.providerPriority,
+        animeProvider: "anizone",
+        animeProviderPriority: DEFAULT_CONFIG.animeProviderPriority,
+      });
+
+      const own = [...shipped.providerPriority].toReversed();
+      const kept = await ConfigServiceImpl.load(
+        new MemoryConfigStore({ ...shipped, providerPriority: own }),
+      );
+      expect(kept.getRaw()).toMatchObject({ provider: "movy", providerPriority: own });
+    });
+
     test("revision 9 moves an untouched revision-7 order in both lanes, and only that", async () => {
       const untouched = new MemoryConfigStore({
         provider: "vidlink",
@@ -701,7 +745,7 @@ describe("ConfigServiceImpl", () => {
       });
       const service = await ConfigServiceImpl.load(store);
 
-      expect(service.animeProvider).toBe("anilight");
+      expect(service.animeProvider).toBe(DEFAULT_CONFIG.animeProvider);
       expect(service.animeProviderPriority).toEqual([]);
     });
 
@@ -847,7 +891,7 @@ describe("ConfigServiceImpl", () => {
       });
       const service = await ConfigServiceImpl.load(store);
 
-      expect(service.animeProvider).toBe("anilight");
+      expect(service.animeProvider).toBe(DEFAULT_CONFIG.animeProvider);
       expect(service.animeProviderPriority).toEqual([...DEFAULT_CONFIG.animeProviderPriority]);
     });
 
@@ -861,7 +905,7 @@ describe("ConfigServiceImpl", () => {
       });
       const service = await ConfigServiceImpl.load(store);
 
-      expect(service.animeProvider).toBe("anilight");
+      expect(service.animeProvider).toBe(DEFAULT_CONFIG.animeProvider);
       expect(service.animeProviderPriority).toEqual([...DEFAULT_CONFIG.animeProviderPriority]);
     });
   });
@@ -1119,7 +1163,7 @@ describe("ConfigServiceImpl untrusted-shape hardening", () => {
       });
       const service = await ConfigServiceImpl.load(store);
 
-      expect(service.animeProvider).toBe("anilight");
+      expect(service.animeProvider).toBe(DEFAULT_CONFIG.animeProvider);
       expect(service.animeProviderPriority).toEqual(["kickassanime", "miruro"]);
     });
 
@@ -1130,7 +1174,7 @@ describe("ConfigServiceImpl untrusted-shape hardening", () => {
       const service = await ConfigServiceImpl.load(store);
 
       expect(service.disabledProviders).toEqual([]);
-      expect(service.animeProvider).toBe("anilight");
+      expect(service.animeProvider).toBe(DEFAULT_CONFIG.animeProvider);
     });
 
     test("drops title pins that still point at anidb", async () => {
@@ -1163,7 +1207,7 @@ describe("ConfigServiceImpl untrusted-shape hardening", () => {
         animeProviderPriority: ["anidb", "allanime"],
       });
 
-      expect(service.animeProvider).toBe("anilight");
+      expect(service.animeProvider).toBe(DEFAULT_CONFIG.animeProvider);
       expect(service.animeProviderPriority).toEqual(["allanime"]);
     });
   });

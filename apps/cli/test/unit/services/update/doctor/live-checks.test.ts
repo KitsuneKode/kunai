@@ -34,7 +34,7 @@ function check(overrides: Partial<LiveCheckDependencies> = {}) {
   return runLiveChecks({
     config: DEFAULT_CONFIG,
     modules,
-    engine: engineWith(["movy", "anilight"]),
+    engine: engineWith([DEFAULT_CONFIG.provider, DEFAULT_CONFIG.animeProvider]),
     filmCatalog: async () => ({}),
     animeCatalog: async () => ({}),
     now: () => 0,
@@ -50,14 +50,14 @@ describe("the live half of kunai doctor", () => {
   test("names the source that had the video", async () => {
     const [catalogs, films, anime] = await check();
     expect(catalogs?.state).toBe("ok");
-    expect(films).toMatchObject({ state: "ok", detail: "Movy found a video in 0.1 s" });
-    expect(anime?.detail).toStartWith("AniLight");
+    expect(films).toMatchObject({ state: "ok", detail: "VidRock found a video in 0.1 s" });
+    expect(anime?.detail).toStartWith("AniZone");
   });
 
   test("a backup counts when the first source is down", async () => {
-    const [, films] = await check({ engine: engineWith(["vidrock"]) });
+    const [, films] = await check({ engine: engineWith(["cineruv"]) });
     expect(films).toMatchObject({ state: "ok" });
-    expect(films?.detail).toStartWith("VidRock");
+    expect(films?.detail).toStartWith("Cineruv");
   });
 
   test("follows the user's order and skips sources they turned off", async () => {
@@ -75,7 +75,7 @@ describe("the live half of kunai doctor", () => {
   });
 
   test("one dead lane points at the Sources page", async () => {
-    const [, films, anime] = await check({ engine: engineWith(["movy"]) });
+    const [, films, anime] = await check({ engine: engineWith([DEFAULT_CONFIG.provider]) });
     expect(films?.state).toBe("ok");
     expect(anime).toMatchObject({ state: "problem" });
     expect(anime?.fix).toContain("/sources");

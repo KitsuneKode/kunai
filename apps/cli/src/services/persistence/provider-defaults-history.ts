@@ -248,6 +248,25 @@ const INHERITED_ANIME_DEFAULTS: readonly {
       ],
     ],
   },
+  // Revision 23 orders the lane by how fast the servers send, and leads with AniZone.
+  {
+    revision: 22,
+    animeProvider: "anilight",
+    priorities: [
+      [
+        "anizone",
+        "kaizoku",
+        "anidap",
+        "kickassanime",
+        "piratexplay",
+        "koianime",
+        "hianime",
+        "animegg",
+        "allanime",
+        "miruro",
+      ],
+    ],
+  },
 ];
 
 export function shouldMigrateInheritedAnimeDefaults(loaded: Partial<KitsuneConfig>): boolean {
@@ -379,6 +398,23 @@ const INHERITED_SERIES_DEFAULTS: readonly {
       ["vidrock", "punkflix", "kaizoku-films", "cineruv", "vidlink", "rivestream", "modiplay"],
     ],
   })),
+  // Revision 23 leads with VidRock and orders the rest by how fast the servers send.
+  {
+    revision: 22,
+    provider: "movy",
+    priorities: [
+      [
+        "vidrock",
+        "punkflix",
+        "kaizoku-films",
+        "cineruv",
+        "vidlink",
+        "imovies",
+        "rivestream",
+        "modiplay",
+      ],
+    ],
+  },
 ];
 
 /**
