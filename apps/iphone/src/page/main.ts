@@ -23,16 +23,30 @@ async function wasm(): Promise<Uint8Array<ArrayBuffer>> {
   return new Uint8Array(await new Response(data).arrayBuffer());
 }
 
-try {
+async function boot() {
   await Promise.all([openDisk(), wasm().then(openSqlite)]);
   performance.mark("files");
   const { startKunai } = await import("./kunai");
   performance.mark("code");
-  answerWith(await startKunai());
+  const answer = await startKunai();
   performance.mark("kunai");
-  await import("@/app/serve/web/app.js");
+  return answer;
+}
+
+try {
+  // Cached rows and navigation need no database. Gate requests, not the first
+  // frame, on Scriptable reading the library and SQLite opening it.
+  const ready = boot();
+  answerWith(async (request) => {
+    const answer = await ready;
+    request.signal.throwIfAborted();
+    return answer(request);
+  });
+  await Promise.all([ready, import("@/app/serve/web/app.js")]);
 } catch (error) {
   console.error(error instanceof Error ? error.stack : String(error));
+  const tabs = document.getElementById("tabs");
+  if (tabs) tabs.hidden = true;
   const view = document.getElementById("view");
   if (view)
     view.textContent = `Kunai could not start. ${error instanceof Error ? error.message : ""}`;

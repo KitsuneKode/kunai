@@ -28,14 +28,12 @@
   const rows = [
     {
       label: "Continue watching",
-      cards: cards
-        .slice(0, 4)
-        .map((c, i) => ({
-          ...c,
-          detail: i === 1 ? "S1 E2 · 7 min left" : "5 min left",
-          progress: 0.4 + i * 0.1,
-          episode: i === 1 ? { season: 1, episode: 2 } : undefined,
-        })),
+      cards: cards.slice(0, 4).map((c, i) => ({
+        ...c,
+        detail: i === 1 ? "S1 E2 · 7 min left" : "5 min left",
+        progress: 0.4 + i * 0.1,
+        episode: i === 1 ? { season: 1, episode: 2 } : undefined,
+      })),
     },
     ...["Open movies", "Short films", "Animation"].map((label, i) => ({
       label,
@@ -60,6 +58,9 @@
       for (const e of list.getEntries()) if (!e.hadRecentInput) window.shifts += e.value;
     }).observe({ type: "layout-shift", buffered: true });
   async function answer(input, options) {
+    // Stand in for the API only after the real startup work has finished.
+    while (window.kunai && !performance.getEntriesByName("kunai", "mark").length)
+      await new Promise((done) => setTimeout(done, 10));
     const url = new URL(input, location.href);
     const p = url.searchParams,
       b = JSON.parse(options?.body || "{}");
