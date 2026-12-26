@@ -1,5 +1,11 @@
 import { z } from "zod";
 
+import {
+  stremioAddonDisplayLabel,
+  stremioAddonHasPrivateConfiguration,
+  type StremioAddonRef,
+} from "./addon-url";
+
 /**
  * The public Stremio addon protocol, as far as Kunai reads it.
  *
@@ -231,4 +237,118 @@ export function describeManifestResources(manifest: StremioManifest): StremioMan
     for (const type of resource.types ?? manifest.types) streamTypes.add(type);
   }
   return { streamTypes: [...streamTypes], otherResources: [...otherResources] };
+}
+
+export type StremioAddonCapabilityKind =
+  | "playable"
+  | "torrents-only"
+  | "no-streams"
+  | "needs-configuration"
+  | "incompatible";
+
+/** One-line capability report derived strictly from the addon's manifest (never includes the URL). */
+export interface StremioAddonManifestInspection {
+  readonly displayName: string;
+  readonly host: string;
+  readonly movie: boolean;
+  readonly series: boolean;
+  readonly offersStreams: boolean;
+  readonly torrentsOnly: boolean;
+  readonly kind: StremioAddonCapabilityKind;
+  readonly summary: string;
+  /** Non-null when Kunai cannot play streams from this addon as configured. */
+  readonly unusableReason: string | null;
+}
+
+export function inspectStremioAddonManifest(
+  manifest: StremioManifest,
+  addon: Pick<StremioAddonRef, "host" | "manifestUrl">,
+): StremioAddonManifestInspection {
+  const displayName =
+    (stremioAddonHasPrivateConfiguration(addon.manifestUrl)
+      ? undefined
+      : toDisplayText(manifest.name, 60)) ?? stremioAddonDisplayLabel(addon);
+  const label = displayName.includes(addon.host) ? displayName : `${displayName} (${addon.host})`;
+
+  if (manifest.behaviorHints?.configurationRequired === true) {
+    return {
+      displayName,
+      host: addon.host,
+      movie: false,
+      series: false,
+      offersStreams: false,
+      torrentsOnly: false,
+      kind: "needs-configuration",
+      summary: `${label}: needs setup on its own page first`,
+      unusableReason:
+        "the addon must be configured on its own page first; add the manifest URL it gives you after that",
+    };
+  }
+
+  const hasStreamResource = manifest.resources.some((resource) => resource.name === "stream");
+  if (!hasStreamResource) {
+    const hasCatalog = manifest.resources.some((resource) => resource.name === "catalog");
+    return {
+      displayName,
+      host: addon.host,
+      movie: false,
+      series: false,
+      offersStreams: false,
+      torrentsOnly: false,
+      kind: "no-streams",
+      summary: hasCatalog
+        ? `${label}: offers no streams (catalog only)`
+        : `${label}: offers no streams`,
+      unusableReason: "the addon does not provide streams",
+    };
+  }
+
+  if (manifest.behaviorHints?.p2p === true) {
+    return {
+      displayName,
+      host: addon.host,
+      movie: false,
+      series: false,
+      offersStreams: true,
+      torrentsOnly: true,
+      kind: "torrents-only",
+      summary: `${label}: offers only torrents (Kunai cannot play torrents)`,
+      unusableReason: "the addon offers only torrents",
+    };
+  }
+
+  const movie = manifestServesStream(manifest, "movie");
+  const series = manifestServesStream(manifest, "series");
+  if (movie.served || series.served) {
+    const scope =
+      movie.served && series.served
+        ? "films and series"
+        : movie.served
+          ? "films only"
+          : "series only";
+    return {
+      displayName,
+      host: addon.host,
+      movie: movie.served,
+      series: series.served,
+      offersStreams: true,
+      torrentsOnly: false,
+      kind: "playable",
+      summary: `${label}: ${scope}`,
+      unusableReason: null,
+    };
+  }
+
+  const reason = movie.reason === "the addon has no movie streams" ? series.reason : movie.reason;
+  return {
+    displayName,
+    host: addon.host,
+    movie: false,
+    series: false,
+    offersStreams: true,
+    torrentsOnly: false,
+    kind: "incompatible",
+    summary: `${label}: offers no film or series streams Kunai can use`,
+    unusableReason: reason,
+  };
 }

@@ -82,6 +82,52 @@ export function parseStremioAddonUrl(input: string): StremioAddonUrlResult {
 }
 
 /**
+ * Accept the forms a user really copies from an addon page or chat:
+ * - `https://…/manifest.json` (with optional trailing slash or surrounding spaces)
+ * - `stremio://…` (with or without `/manifest.json`)
+ * - the addon's home address (`https://addon.example` or `https://addon.example/`)
+ * - its configuration page (`https://addon.example/configure` or `…/<cfg>/configure/`)
+ *
+ * Normalizes to `https://…/manifest.json` and delegates every security check
+ * (HTTPS only, public host only, no credentials, no query string) to
+ * {@link parseStremioAddonUrl}.
+ */
+export function parsePastedStremioAddonUrl(input: string): StremioAddonUrlResult {
+  const trimmed = input.trim();
+  if (!trimmed) return { ok: false, reason: "Paste an addon address." };
+  const candidate = trimmed.replace(/^stremio:\/\//i, "https://");
+
+  let url: URL;
+  try {
+    url = new URL(candidate);
+  } catch {
+    return { ok: false, reason: "That is not a URL. Paste the addon's address." };
+  }
+  if (url.protocol !== "https:") {
+    return { ok: false, reason: "Addon URLs must start with https:// or stremio://." };
+  }
+  if (url.username || url.password) {
+    return { ok: false, reason: "Addon URLs must not contain a username or password." };
+  }
+  if (url.search) {
+    return {
+      ok: false,
+      reason: "Addon URLs must not have a query string (the part after ?).",
+    };
+  }
+  url.hash = "";
+  const pathname = url.pathname.replace(/\/+$/, "");
+  if (pathname.endsWith(MANIFEST_SUFFIX)) {
+    url.pathname = pathname;
+  } else if (pathname.endsWith("/configure")) {
+    url.pathname = `${pathname.slice(0, -"/configure".length)}${MANIFEST_SUFFIX}`;
+  } else {
+    url.pathname = `${pathname}${MANIFEST_SUFFIX}`;
+  }
+  return parseStremioAddonUrl(url.href);
+}
+
+/**
  * Same URL, same id, on every machine and every release: the id is stored in
  * the user's provider order, switches and per-title choices. The hash keeps two
  * configurations of one addon host apart without putting the path, which may

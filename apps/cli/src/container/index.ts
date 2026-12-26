@@ -38,6 +38,7 @@ export async function createContainer(options?: ContainerOptions): Promise<Conta
     providerRegistry: providers.providerRegistry,
     playbackResolveWork: providers.playbackResolveWork,
     sourceUpdates: providers.sourceUpdates,
+    syncStremioAddons: providers.syncStremioAddons,
     ...services,
   };
 

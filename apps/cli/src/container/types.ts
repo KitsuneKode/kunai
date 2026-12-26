@@ -101,6 +101,7 @@ export interface Container {
   readonly engine: ProviderEngine;
   readonly providerRegistry: ProviderRegistry;
   readonly sourceUpdates: SourceUpdates;
+  readonly syncStremioAddons?: () => void;
   readonly searchRegistry: SearchRegistry;
 
   // Infrastructure

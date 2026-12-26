@@ -17,6 +17,7 @@ import { ProviderCacheRepository } from "@kunai/storage";
 import { addAnimeOnlyProviderIds } from "../domain/media/content-kind";
 import {
   isStremioAddonInstalled,
+  readInstalledStremioAddons,
   stremioAddonsEnabled,
   type StremioAddonsConsent,
 } from "../domain/provider/stremio-addons";
@@ -59,6 +60,8 @@ export type ProviderBootstrap = {
   readonly providerRegistry: ProviderRegistry;
   readonly playbackResolveWork: PlaybackResolveWorkService;
   readonly sourceUpdates: SourceUpdates;
+  /** Reconcile installed Stremio addon modules live without restarting. */
+  readonly syncStremioAddons: () => void;
 };
 
 /**
@@ -156,12 +159,13 @@ export async function bootstrapProviders(
         "The configured provider relay is unreachable or broken; relay-routed providers are falling back to direct connections. Redeploy the relay or turn it off in settings → providers → relay.",
     });
   };
+  let liveEngine: ProviderEngine | undefined;
   const createProviderFetchPort = (providerId: (typeof providerModules)[number]["providerId"]) =>
     createRelayFetchPort({
       providerId,
       dohResolver,
-      // Built per call: a source update can change which hosts a source uses.
-      registry: buildProviderRelayRegistry(providerModules),
+      // Built per call: a source update or live addon change can alter known hosts.
+      registry: buildProviderRelayRegistry(liveEngine ? liveEngine.modules : providerModules),
       relayConfig: config.getRaw().providerRelay,
       env: {
         baseUrl: process.env.KUNAI_RELAY_BASE_URL,
@@ -183,11 +187,11 @@ export async function bootstrapProviders(
     cache: providerCachePort,
     titleBridge: titleBridgePort,
   });
+  liveEngine = engine;
 
   // An addon id is available only while the experimental feature is on and the
-  // addon is still installed — read fresh so a standalone disable is honoured
-  // by every registry lookup without restarting. A source whose update was undone
-  // goes the same way, or playback would still use what it found earlier.
+  // addon is still installed — read fresh so a standalone disable or live add
+  // is honoured by every registry lookup without restarting.
   const isProviderAvailable = (id: string) =>
     isStremioAddonProviderId(id)
       ? addonsEnabled() && isStremioAddonInstalled(config.stremioAddons, id)
@@ -201,9 +205,43 @@ export async function bootstrapProviders(
     isProviderAvailable,
   );
 
+  const syncStremioAddons = (): void => {
+    if (providerModulesOverride) return;
+    const desired = addonsEnabled() ? readInstalledStremioAddons(config.stremioAddons) : [];
+    const desiredIds = new Set(desired.map((addon) => addon.providerId));
+    for (const module of engine.modules) {
+      if (isStremioAddonProviderId(module.providerId) && !desiredIds.has(module.providerId)) {
+        engine.unregisterModule(module.providerId);
+      }
+    }
+    const existingIds = new Set(engine.modules.map((module) => module.providerId));
+    const missingEntries = desired
+      .filter((addon) => !existingIds.has(addon.providerId))
+      .map((addon) => addon.entry);
+    if (missingEntries.length > 0) {
+      const addedModules = createStremioAddonModules({
+        getEntries: () => missingEntries,
+        isEnabled: () => addonsEnabled(),
+        onName: (addon, name) => {
+          void config.recordStremioAddonName(addon.manifestUrl, name).catch(() => {});
+        },
+      });
+      // Re-bind each module's `isInstalled` check to live config entries.
+      const liveModules = createStremioAddonModules({
+        getEntries: () => config.stremioAddons,
+        isEnabled: addonsEnabled,
+        onName: (addon, name) => {
+          void config.recordStremioAddonName(addon.manifestUrl, name).catch(() => {});
+        },
+      }).filter((mod) => addedModules.some((candidate) => candidate.providerId === mod.providerId));
+      for (const mod of liveModules) engine.registerModule(mod);
+    }
+    providerRegistry.syncModules();
+  };
+
   const getOrderedModules = createOrderedModulesGetter(
     config,
-    providerModules,
+    () => engine.modules,
     getActiveProviderHotfixManifest,
     (module) => isProviderAvailable(module.providerId),
   );
@@ -236,7 +274,7 @@ export async function bootstrapProviders(
     {
       onCompletedLedger: (ledger) => diagnosticsService.recordResolveWorkLedger(ledger),
       stremioAddonsAvailable: () =>
-        providerModules.some((module) => isStremioAddonProviderId(module.providerId)) &&
+        engine.modules.some((module) => isStremioAddonProviderId(module.providerId)) &&
         addonsEnabled(),
     },
   );
@@ -246,6 +284,7 @@ export async function bootstrapProviders(
     providerRegistry,
     playbackResolveWork,
     sourceUpdates,
+    syncStremioAddons,
   };
 }
 
@@ -288,7 +327,7 @@ export async function loadConfiguredProviderModules(
  */
 export function createOrderedModulesGetter(
   config: OrderedModulesConfig,
-  providerModules: readonly CoreProviderModule[],
+  providerModules: readonly CoreProviderModule[] | (() => readonly CoreProviderModule[]),
   getManifest: () => ProviderHotfixManifest | null = getActiveProviderHotfixManifest,
   /**
    * Live admission checked after the memoized ordering, on every call — a
@@ -297,9 +336,13 @@ export function createOrderedModulesGetter(
    */
   admitModule?: (module: CoreProviderModule) => boolean,
 ): () => readonly CoreProviderModule[] {
+  const readModules = Array.isArray(providerModules)
+    ? () => providerModules
+    : (providerModules as () => readonly CoreProviderModule[]);
   let cacheKey: string | null = null;
-  let ordered: readonly CoreProviderModule[] = providerModules;
+  let ordered: readonly CoreProviderModule[] = readModules();
   return () => {
+    const liveModules = readModules();
     const manifest = getManifest();
     const effective = applyHotfixToProviderBootstrap(
       createProviderPrioritySnapshot(config),
@@ -308,6 +351,7 @@ export function createOrderedModulesGetter(
     );
     const raw = config.getRaw();
     const key = [
+      liveModules.map((module) => module.providerId).join(","),
       effective.priority.providerPriority.join(","),
       effective.priority.animeProviderPriority.join(","),
       (effective.priority.youtubeProviderPriority ?? []).join(","),
@@ -318,7 +362,7 @@ export function createOrderedModulesGetter(
     if (key !== cacheKey) {
       cacheKey = key;
       ordered = filterEnabledProviderModules(
-        orderProviderModulesByPriority(providerModules, effective.priority),
+        orderProviderModulesByPriority(liveModules, effective.priority),
         effective.disabledProviderIds,
       );
     }
