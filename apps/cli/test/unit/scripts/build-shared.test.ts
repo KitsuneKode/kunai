@@ -308,7 +308,7 @@ describe("release build shared options", () => {
     // whenever a bundle grows.
     // Last raised 3513 → 3538 for filler and recap marks, measured with
     // Bun 1.5.0 (see build-shared.ts).
-    expect(NPM_BUNDLE_BUDGET_KB).toBe(3_537);
+    expect(NPM_BUNDLE_BUDGET_KB).toBe(3_538);
     expect(() => assertNpmBundleBudget(3_622_912)).not.toThrow();
     expect(() => assertNpmBundleBudget(3_622_913)).toThrow("budget 3538 KiB");
   });
