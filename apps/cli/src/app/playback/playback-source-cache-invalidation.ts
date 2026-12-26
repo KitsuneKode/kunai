@@ -13,6 +13,7 @@ import type {
   SourceInventoryService,
 } from "@/services/playback/SourceInventoryService";
 import type { CoreProviderManifest } from "@kunai/core";
+import { invalidateYoutubeVideoMetadata, parseYoutubeCatalogId } from "@kunai/providers/youtube";
 
 export function buildSourceInventoryCacheInput(
   providerId: string,
@@ -108,5 +109,21 @@ export async function invalidateEpisodePlaybackCaches(input: {
     );
   } catch {
     // best-effort
+  }
+
+  if (input.providerId === "youtube") {
+    const parsed = parseYoutubeCatalogId(input.title.id);
+    // In a playlist or channel the video is the episode, not the title.
+    const videoId =
+      parsed.kind === "video"
+        ? parsed.nativeId
+        : (input.episode.externalIds?.youtubeId ?? input.title.externalIds?.youtubeId);
+    if (videoId) {
+      try {
+        invalidateYoutubeVideoMetadata(videoId);
+      } catch {
+        // best-effort
+      }
+    }
   }
 }

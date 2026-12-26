@@ -146,7 +146,8 @@ export type PhoneSkip = {
 /** One source of the search that is going on. */
 export type PhoneAsked = {
   readonly source: string;
-  readonly state: "asking" | "nothing" | "found";
+  /** `unreachable`: the site did not answer. `unplayable`: it had a stream, which did not open. */
+  readonly state: "asking" | "nothing" | "unreachable" | "unplayable" | "found";
 };
 
 export type PhoneProgress = {

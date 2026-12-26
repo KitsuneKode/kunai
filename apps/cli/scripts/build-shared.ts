@@ -1092,7 +1092,21 @@ export function totalMetafileInputBytes(metafile: BunBuildMetafile): number {
 // together.
 // Bun 1.5.0 measured 3,622,457 bytes, no new dependency. 3538 KiB is the smallest
 // whole-KiB budget over that and leaves 455.
-export const NPM_BUNDLE_BUDGET_KB = 3_538;
+// Playing the YouTube addresses the first lookup found, with a silent way back:
+// Bun 1.5.0 measured 3,634,207 bytes, no new dependency. 3550 KiB is the smallest
+// whole-KiB budget over that and leaves 993.
+// The phone page finds a stream ahead, and asks the sources that worked there first:
+// Bun 1.5.0 measured 3,636,860 bytes, no new dependency. 3552 KiB is the smallest
+// whole-KiB budget over that and leaves 388.
+// Raised for adding Stremio addons from Settings: the check before saving, and
+// the relay every addon stream plays through so it cannot reach this network.
+// Bun 1.5.0 measured 3,652,235 bytes, no new dependency. 3567 KiB is the smallest
+// whole-KiB budget over that and leaves 373.
+// Raised for sources that answer sooner: a second connection beside a quiet one,
+// kept connections, and stream checks that overlap.
+// Bun 1.5.0 measured 3,655,393 bytes, no new dependency. 3570 KiB is the smallest
+// whole-KiB budget over that and leaves 287.
+export const NPM_BUNDLE_BUDGET_KB = 3_570;
 
 /** Packed-size ratchet for the public Node launcher manifest, script, and license. */
 export const NPM_PACK_PACKED_BUDGET_BYTES = 32 * 1024;

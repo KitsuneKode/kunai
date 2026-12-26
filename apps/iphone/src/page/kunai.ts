@@ -13,26 +13,29 @@ import { RecommendationServiceImpl } from "@/services/recommendations/Recommenda
 import { SEARCH_SERVICE_DEFINITIONS } from "@/services/search/definitions";
 import { SearchRegistryImpl } from "@/services/search/SearchRegistry";
 
-import { ask, scriptSide, toBase64 } from "./bridge";
+import { ask, scriptSide, scriptStopped, toBase64 } from "./bridge";
 import { written } from "./disk";
 import { settleAll } from "./stand-ins/sqlite";
 
 const PHONE = "phone";
 
 /**
- * Sources whose streams opened in a phone's own player on 2026-12-25, quickest first.
- * Only an order: each stream is still tried before it is used, and the rest come after.
+ * Sources whose streams opened in a phone's own player on 2026-12-26, quickest first.
+ * Only an order to begin with: what this phone finds out about each source changes it, each
+ * stream is still tried before it is used, and the rest come after.
  */
 const OPENS_ALONE = [
-  "kaizoku-films",
   "cineruv",
+  "kaizoku-films",
   "rivestream",
   "anilight",
-  "anizone",
-  "kaizoku",
   "kickassanime",
   "hianime",
+  "anizone",
+  "kaizoku",
 ];
+
+const STOPPED = "iOS stopped Kunai in the background. Close Kunai and open it again.";
 
 /** Leaves the first thing to go on with where the widget finds it. */
 async function tellWidget(library: PhoneLibrary): Promise<void> {
@@ -87,16 +90,20 @@ export async function startKunai(): Promise<(request: Request) => Promise<Respon
   };
 
   return async (request) => {
+    const stopped = scriptStopped();
+    const signal = AbortSignal.any([request.signal, stopped]);
     try {
       const { pathname } = new URL(request.url);
       if (pathname.startsWith("/g/")) return await playback.media(request);
       const body = await bodyOf(request);
       if (!body) return refuse("The page sent something Kunai could not read.", 400);
-      const answer = await answers(request, body, PHONE, request.signal);
+      const answer = await answers(request, body, PHONE, signal);
+      if (stopped.aborted && !answer.ok) return refuse(STOPPED, 503);
       if (pathname === "/api/home") void tellWidget(library);
       return answer;
     } catch (error) {
       if (request.signal.aborted) return refuse("Stopped.", 499);
+      if (stopped.aborted) return refuse(STOPPED, 503);
       console.warn(error instanceof Error ? (error.stack ?? error.message) : String(error));
       return refuse("That did not work. Try again.", 502);
     }

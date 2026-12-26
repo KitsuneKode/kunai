@@ -92,6 +92,7 @@ export type ServicesBootstrap = Omit<
   | "providerRegistry"
   | "playbackResolveWork"
   | "sourceUpdates"
+  | "syncStremioAddons"
 >;
 
 export function bootstrapServices(input: {

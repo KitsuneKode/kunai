@@ -1,5 +1,6 @@
 import { DEFAULT_CONFIG, type KitsuneConfig, type StremioAddonConfigEntry } from "@kunai/config";
 import {
+  parsePastedStremioAddonUrl,
   parseStremioAddonUrl,
   scrubStremioAddonText,
   stremioAddonDisplayLabel,
@@ -9,8 +10,11 @@ import {
 } from "@kunai/providers/stremio-addon";
 import { isJsonObject, isJsonString, type LooseJsonValue } from "@kunai/types";
 
-// Layers that must not reach provider runtime (app-shell) use this re-export.
-export { isStremioAddonProviderId } from "@kunai/providers/stremio-addon";
+// Layers that must not reach provider runtime (app-shell) use these re-exports.
+export {
+  isStremioAddonProviderId,
+  parsePastedStremioAddonUrl,
+} from "@kunai/providers/stremio-addon";
 
 /**
  * Most addons one install may hold. Every installed addon is one more source
@@ -188,7 +192,7 @@ export function addStremioAddon(
   url: string,
   name?: string,
 ): AddStremioAddonResult {
-  const parsed = parseStremioAddonUrl(url);
+  const parsed = parsePastedStremioAddonUrl(url);
   if (!parsed.ok) return parsed;
   const installed = readInstalledStremioAddons(current);
   const existing = installed.find((addon) => addon.providerId === parsed.addon.providerId);
@@ -239,7 +243,7 @@ export function findInstalledStremioAddon(
   if (/^\d+$/.test(wanted)) return installed[Number.parseInt(wanted, 10) - 1];
   const byId = installed.find((addon) => addon.providerId === wanted);
   if (byId) return byId;
-  const asUrl = parseStremioAddonUrl(wanted);
+  const asUrl = parsePastedStremioAddonUrl(wanted);
   if (asUrl.ok) return installed.find((addon) => addon.providerId === asUrl.addon.providerId);
   const lower = wanted.toLowerCase();
   const matches = installed.filter(

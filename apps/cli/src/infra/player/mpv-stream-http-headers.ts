@@ -1,4 +1,4 @@
-import { shouldDisableCurlForAddon, type MpvNetworkBackend } from "./mpv-network-backend";
+import type { MpvNetworkBackend } from "./mpv-network-backend";
 import {
   isAllowedMpvUrl,
   isLocalHlsManifestPlaybackUrl,
@@ -7,6 +7,7 @@ import {
   type MpvUrlKind,
 } from "./mpv-playback-url";
 import { shouldApplyStartAtSeek } from "./mpv-start-seek";
+import { isYoutubeDirectMediaUrl } from "./youtube-direct-playback";
 
 /**
  * Last-resort selector when a caller hands us no format. Must stay equal to the
@@ -18,7 +19,7 @@ export const DEFAULT_MPV_YTDL_FORMAT = "bv*+ba/b/ba";
 /** mpv's hook otherwise requests subtitles itself and opens their URLs directly. */
 export function guardedYtdlRawOptions(rawOptions?: string): string {
   const raw = rawOptions?.trim();
-  return `${raw ? `${raw},` : ""}sub-langs=%4%(?!),ignore-config=`;
+  return `${raw ? `${raw},` : ""}retry-sleep=%13%http:exp=1:20,sub-langs=%4%(?!),ignore-config=`;
 }
 
 export const LOCAL_HLS_DEMUXER_LAVF_OPTIONS =
@@ -286,6 +287,8 @@ export type PersistentLoadfileOptions = {
   readonly "user-agent"?: string;
   readonly "http-header-fields"?: string;
   readonly "http-header-fields-clr"?: string;
+  readonly "audio-files-clr"?: string;
+  readonly "audio-files-append"?: string;
   readonly "tls-verify"?: string;
   /** Audio language for this file; see {@link toMpvLanguageToken}. */
   readonly alang?: string;
@@ -355,14 +358,15 @@ export type PersistentLoadfileMediaOptions = {
   readonly ytdlRawOptions?: string;
   readonly isLive?: boolean;
   readonly audioOnly?: boolean;
+  readonly audioUrl?: string;
+  /** Clear external audio tracks attached to the previous file in this persistent session. */
+  readonly clearExternalAudio?: boolean;
   readonly urlKind?: MpvUrlKind;
   /** Kunai audio setting: a language code, or the mode "sub"/"dub". */
   readonly audioPreference?: string;
   readonly subtitlePreference?: string;
   /** Ephemeral chapters file path containing chapter markers. */
   readonly chaptersFile?: string | null;
-  /** Stremio addon file: confine this file's network behavior (see docs). */
-  readonly stremioAddon?: boolean;
   /** Probed mpv HTTP backend. Omitting it preserves the legacy lavf behavior for pure/test callers. */
   readonly networkBackend?: MpvNetworkBackend;
 };
@@ -389,6 +393,12 @@ export function buildPersistentLoadfileOptions(
     loadOptions["http-header-fields"] = headerFields.join(",");
   } else {
     loadOptions["http-header-fields-clr"] = "";
+  }
+  if (ytdlOptions?.audioUrl && isAllowedMpvUrl(ytdlOptions.audioUrl, "remote")) {
+    loadOptions["audio-files-clr"] = "";
+    loadOptions["audio-files-append"] = ytdlOptions.audioUrl;
+  } else if (ytdlOptions?.clearExternalAudio) {
+    loadOptions["audio-files-clr"] = "";
   }
   if (shouldDisableMpvTlsVerify(url, headers)) {
     loadOptions["tls-verify"] = "no";
@@ -436,10 +446,13 @@ export function buildPersistentLoadfileOptions(
     loadOptions.ytdl = "yes";
     loadOptions["ytdl-format"] = ytdlOptions?.ytdlFormat ?? DEFAULT_MPV_YTDL_FORMAT;
     loadOptions["ytdl-raw-options"] = guardedYtdlRawOptions(ytdlOptions?.ytdlRawOptions);
-  } else if (isRemoteHlsManifestPlaybackUrl(url)) {
+  } else if (
+    (isRemoteHlsManifestPlaybackUrl(url) && !isYoutubeDirectMediaUrl(url)) ||
+    /^http:\/\/127\.0\.0\.1:\d+\/g\/[0-9a-f]{32}\//i.test(url.trim())
+  ) {
     loadOptions.ytdl = "no";
   }
-  const useCurlBackend = ytdlOptions?.networkBackend === "curl" && !ytdlOptions.stremioAddon;
+  const useCurlBackend = ytdlOptions?.networkBackend === "curl";
   const demuxerLavfOptions = composeDemuxerLavfOptions(
     !useCurlBackend && ytdlOptions?.isLive ? LIVE_DEMUXER_LAVF_OPTIONS : undefined,
     isLocalHlsManifestPlaybackUrl(url) ? LOCAL_HLS_DEMUXER_LAVF_OPTIONS : undefined,
@@ -452,18 +465,6 @@ export function buildPersistentLoadfileOptions(
 
   if (ytdlOptions?.isLive) {
     Object.assign(loadOptions, LIVE_DEMUXER_OPTIONS);
-  }
-
-  if (ytdlOptions?.stremioAddon) {
-    // Per-file confinement, best effort: `max_redirects` exists on FFmpeg
-    // 8.1+/7.1.4's HTTP protocol (unknown builds may ignore it — the strict
-    // preflight is the guarantee), and the rest fence off playlists and the
-    // mp4upload TLS exception for this file only.
-    if (shouldDisableCurlForAddon(ytdlOptions.networkBackend)) loadOptions["curl-enabled"] = "no";
-    loadOptions["stream-lavf-o"] = "max_redirects=0";
-    loadOptions["load-unsafe-playlists"] = "no";
-    loadOptions["tls-verify"] = "yes";
-    loadOptions.ytdl = "no";
   }
 
   return loadOptions as PersistentLoadfileOptions;

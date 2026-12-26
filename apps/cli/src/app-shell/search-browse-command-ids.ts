@@ -15,6 +15,7 @@ export const SEARCH_BROWSE_COMMAND_IDS = [
   "stats",
   "provider",
   "providers",
+  "add-source",
   "library",
   "downloads",
   "notifications",

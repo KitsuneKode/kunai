@@ -16,6 +16,7 @@ export * from "./provider-episode-number";
 export * from "./resolve-helpers";
 export { readBoundedTextBody } from "./bounded-text-body";
 export * from "./stream-reachability";
+export { isDirectMediaPrefix } from "./verified-media-evidence";
 export * from "./stream-health";
 export * from "./manifest-bundle";
 export * from "./hotfix-runtime";

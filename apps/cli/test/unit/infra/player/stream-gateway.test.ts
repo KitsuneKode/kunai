@@ -464,6 +464,28 @@ describe("android stream gateway", () => {
     }
   });
 
+  // FFmpeg ends a line at a lone CR or a NUL, and reads tag values without quotes.
+  test.each([
+    ["behind a lone CR", "#EXTINF:4,\rhttp://192.168.1.25/a.ts"],
+    ["behind a NUL", "#EXTINF:4,\0http://192.168.1.25/a.ts"],
+    ["without quotes", "#EXT-X-KEY:METHOD=AES-128,URI=http://192.168.1.25/key,IV=0x1"],
+    ["with one quote", '#EXT-X-MAP:URI="http://192.168.1.25/init.mp4'],
+  ])("an address %s does not reach the player", async (_where, line) => {
+    const body = `#EXTM3U\n#EXT-X-TARGETDURATION:4\n${line}\n#EXTINF:4,\nseg-0.ts\n`;
+    const { fetchImpl } = recordingFetch({ [MASTER_URL]: { body } });
+    const gw = start({ fetchImpl });
+    try {
+      const text = await (
+        await fetch(gw.registerSession({ url: MASTER_URL, headers: {} }).mediaUrl)
+      ).text();
+      expect(text).not.toContain("192.168.1.25");
+      expect(text).toContain("/blocked");
+      expect(text).toContain("/f/");
+    } finally {
+      gw.stop();
+    }
+  });
+
   test("a blocked playlist URI cannot escape to the external player", async () => {
     const evilPlaylist = [
       "#EXTM3U",
