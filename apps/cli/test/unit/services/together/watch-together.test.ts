@@ -268,6 +268,57 @@ describe("waiting", () => {
     expect(apart(sam, ana)).toBeLessThan(1);
   });
 
+  test("two people who open it together both play, however close they are ready", () => {
+    const standing: string[] = [];
+    for (let gap = 0; gap <= 2; gap += 0.1) {
+      for (const fills of [0, 0.5, 1, 1.5]) {
+        const { clock, seat } = cinema();
+        const [sam, ana] = [seat("Sam"), seat("Ana")];
+        for (const one of [sam, ana]) {
+          one.join();
+          one.start(EPISODE);
+        }
+        clock.pass(8);
+        // An open player still fills its cache before the picture moves.
+        const open = (one: typeof sam) => {
+          one.play(EPISODE);
+          one.load(true);
+          clock.later(() => one.load(false), fills * 1_000);
+        };
+        open(sam);
+        clock.later(() => open(ana), gap * 1_000);
+        clock.pass(12);
+        if (sam.paused() || ana.paused() || apart(sam, ana) > 1) {
+          standing.push(`${gap.toFixed(1)} ${fills}`);
+        }
+      }
+    }
+    expect(standing).toEqual([]);
+  });
+
+  test("the last one to be ready lets the room go on", () => {
+    const { clock, sam, ana } = two();
+    for (const one of [sam, ana]) one.load(true);
+    clock.pass(6);
+    ana.load(false);
+    clock.pass(5);
+    sam.load(false);
+    clock.pass(4);
+    expect([sam.paused(), ana.paused()]).toEqual([false, false]);
+    expect(apart(sam, ana)).toBeLessThan(1);
+  });
+
+  test("when one is ready and the other never is, the ready one still gets to watch", () => {
+    const { clock, sam, ana } = two();
+    for (const one of [sam, ana]) one.load(true);
+    clock.pass(6);
+    ana.load(false);
+    clock.pass(30);
+    expect(ana.paused()).toBe(true);
+    clock.pass(60);
+    expect(ana.paused()).toBe(false);
+  });
+
   test("not in a room that does not want it", () => {
     const { clock, sam, ana } = two({ wait: false });
     ana.load(true);

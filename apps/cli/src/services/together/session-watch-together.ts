@@ -98,7 +98,7 @@ export function createSessionWatchTogether(deps: SessionDeps): SessionWatchToget
       if (playerControl.getActive()) {
         void playerControl.selectCurrentPlaybackEpisode(episode, REASON);
       } else if (currentTitle) {
-        deps.open({ title: currentTitle, episode });
+        deps.open({ title: { ...currentTitle, launchSource: "picked" }, episode });
       }
     },
     log: (what, detail) => logger.debug(`Watch together: ${what}`, detail),

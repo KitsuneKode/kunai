@@ -132,6 +132,8 @@ export function createWatchTogether(deps: WatchTogetherDeps) {
   let loadingSince: number | null = null;
   /** The room stands still because of us, since then. */
   let held: number | null = null;
+  /** We are ready, but someone else was not, so the room still waits for us to start it. */
+  let owed: number | null = null;
   /** Someone pressed play without waiting, so this once we don't stop them again. */
   let waived = false;
   let saidReady: boolean | null = null;
@@ -217,7 +219,7 @@ export function createWatchTogether(deps: WatchTogetherDeps) {
     client?.file({ name: joined.hideTitle ? hiddenFileName(name) : name, duration });
   };
   const apart = () => {
-    if (held !== null) letGo();
+    if (held !== null || owed !== null) letGo(true);
     run(sync.apart());
   };
 
@@ -308,11 +310,18 @@ export function createWatchTogether(deps: WatchTogetherDeps) {
     run(sync.apart());
   };
 
-  const letGo = () => {
+  const someoneLoads = () =>
+    company(deps.watching()).some(([, seat]) => seat.kunai && seat.ready === false);
+  const letGo = (going = false) => {
+    const alreadyOwed = owed !== null;
     held = null;
-    const waiting = company(deps.watching()).some(([, seat]) => seat.kunai && seat.ready === false);
-    if (waiting || deps.player()?.read()?.paused) return;
-    sync.steer(false, seconds());
+    owed = null;
+    if (!alreadyOwed && deps.player()?.read()?.paused) return;
+    if (!going && someoneLoads()) {
+      owed = seconds();
+      return;
+    }
+    run(sync.steer(false, seconds()));
     client?.changed(false);
   };
 
@@ -340,6 +349,7 @@ export function createWatchTogether(deps: WatchTogetherDeps) {
       position: reading.position,
       seek: change.seek,
     });
+    if (!reading.paused) owed = null;
     client.changed(change.seek);
     // What someone else did before this is over now.
     if (state?.line) show({ line: null });
@@ -354,6 +364,7 @@ export function createWatchTogether(deps: WatchTogetherDeps) {
       waived = false;
       if (known) setReady(file !== null);
       if (held !== null) letGo();
+      else if (owed !== null && (!someoneLoads() || now - owed >= WAIT_AT_MOST)) letGo(true);
       return;
     }
     loadingSince ??= now;
@@ -441,6 +452,9 @@ export function createWatchTogether(deps: WatchTogetherDeps) {
       held = null;
       waived = true;
     }
+    if (!play.paused) owed = null;
+    // Pressing play for the room goes for whoever is loading but was not the one to stop it.
+    if (!mine && turned && !play.paused && !play.seek && loadingSince !== null) waived = true;
     const busy = look();
     const told = sync.isTogether() && !busy && !mine && play.by !== null;
     run(sync.hear({ ...moment, seek: play.seek, mine: mine || !same }, now, busy));
@@ -542,6 +556,7 @@ export function createWatchTogether(deps: WatchTogetherDeps) {
     known = false;
     announced = "";
     held = null;
+    owed = null;
     saidReady = null;
     leader = null;
     // The film goes on. Whoever is still there says where when we are back.
@@ -554,7 +569,7 @@ export function createWatchTogether(deps: WatchTogetherDeps) {
 
   const leave = () => {
     if (!client) return;
-    if (held !== null) letGo();
+    if (held !== null || owed !== null) letGo(true);
     client.leave();
     client = null;
     callOffTick();
@@ -614,7 +629,9 @@ export function createWatchTogether(deps: WatchTogetherDeps) {
           },
           local: () => {
             const at = sync.report(seconds());
-            return known && at ? { ...at, paused: held !== null || at.paused } : null;
+            return known && at
+              ? { ...at, paused: held !== null || owed !== null || at.paused }
+              : null;
           },
         },
       });

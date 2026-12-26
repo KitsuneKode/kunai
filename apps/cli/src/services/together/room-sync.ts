@@ -196,11 +196,17 @@ export function createRoomSync() {
       room = { position: news.position, paused: news.paused, at: news.at };
     },
 
-    /** Pause or resume the room without touching the player here. */
-    steer(paused: boolean, now: number): void {
+    /**
+     * Pause or resume the room for someone who loads. The player here is left
+     * alone, unless the room had paused it and now goes on.
+     */
+    steer(paused: boolean, now: number): SyncMove[] {
       const from = together && !fresh ? playerAt(now) : null;
       if (from) room = { position: from.position, paused, at: now };
       else if (room) room = { position: whereIs(room, now), paused, at: now };
+      if (paused || !from?.paused) return [];
+      holding = { paused: false, at: now };
+      return [{ kind: "hold", paused: false }];
     },
 
     /** What the server is told: where this copy is, or is about to be. */
