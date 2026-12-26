@@ -1,7 +1,6 @@
 import type { EpisodeMarks } from "@/domain/media/episode-marks";
+import type { EpisodeMarksSource } from "@/services/catalog/episode-marks-source";
 import { useEffect, useMemo, useState } from "react";
-
-import type { EpisodeMarksSource } from "../episode-marks-source";
 
 /** The marks a list shows: what is saved at once, and the rest when it is found. */
 export function useEpisodeMarks(source: EpisodeMarksSource | null): EpisodeMarks | null {

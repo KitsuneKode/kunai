@@ -109,7 +109,6 @@ export function createJikanEpisodeClient(deps: JikanEpisodeClientDeps = {}): Jik
     maxEntries: MAX_LISTS,
     now,
   });
-  const running = new Map<number, Promise<JikanEpisodeList>>();
   let sentAt: number[] = [];
   let downUntil = 0;
   let turn: Promise<void> = Promise.resolve();
@@ -163,8 +162,39 @@ export function createJikanEpisodeClient(deps: JikanEpisodeClientDeps = {}): Jik
     }
   };
 
-  const inTurn = (url: string, fetchWith: JikanFetch): Promise<JikanPage | null> => {
-    const page = turn.then(() => requestPage(url, fetchWith));
+  /** Reads the next page of a list. Null while there is more of it to read. */
+  const readOn = async (malId: number, fetchWith: JikanFetch): Promise<JikanEpisodeList | null> => {
+    const cached = complete.get(malId);
+    if (cached) return cached;
+    const before = partial.get(malId);
+    const episodes = new Map((before?.episodes ?? []).map((row) => [row.number, row]));
+    const page = before?.nextPage ?? 1;
+    const listed = () => [...episodes.values()].toSorted((a, b) => a.number - b.number);
+    const answer =
+      page > MAX_PAGES
+        ? null
+        : await requestPage(`${JIKAN_BASE}/anime/${malId}/episodes?page=${page}`, fetchWith);
+    // An empty page that promises more is a page that failed to load.
+    if (answer === null || (answer.hasNext && answer.rows.length === 0)) {
+      return { episodes: listed(), complete: false };
+    }
+    for (const row of answer.rows) episodes.set(row.number, row);
+    if (answer.hasNext) {
+      partial.set(malId, { episodes: listed(), nextPage: page + 1 });
+      return null;
+    }
+    const list = { episodes: listed(), complete: true };
+    complete.set(malId, list);
+    partial.delete(malId);
+    return list;
+  };
+
+  /**
+   * One page at a time, whoever asked. Two that want the same show read it
+   * together: each turn goes on from where the last one stopped.
+   */
+  const inTurn = (malId: number, fetchWith: JikanFetch): Promise<JikanEpisodeList | null> => {
+    const page = turn.then(() => readOn(malId, fetchWith));
     turn = page.then(
       () => undefined,
       () => undefined,
@@ -172,42 +202,15 @@ export function createJikanEpisodeClient(deps: JikanEpisodeClientDeps = {}): Jik
     return page;
   };
 
-  const read = async (malId: number, fetchWith: JikanFetch): Promise<JikanEpisodeList> => {
-    const before = partial.get(malId);
-    const episodes = new Map((before?.episodes ?? []).map((row) => [row.number, row]));
-    let page = before?.nextPage ?? 1;
-    const listed = () => [...episodes.values()].toSorted((a, b) => a.number - b.number);
-
-    for (;;) {
-      const answer = await inTurn(`${JIKAN_BASE}/anime/${malId}/episodes?page=${page}`, fetchWith);
-      // An empty page that promises more is a page that failed to load.
-      const failed = answer === null || (answer.hasNext && answer.rows.length === 0);
-      if (failed || page > MAX_PAGES) {
-        const sofar = listed();
-        if (sofar.length > 0) partial.set(malId, { episodes: sofar, nextPage: page });
-        return { episodes: sofar, complete: false };
-      }
-      for (const row of answer.rows) episodes.set(row.number, row);
-      if (!answer.hasNext) {
-        const list = { episodes: listed(), complete: true };
-        complete.set(malId, list);
-        partial.delete(malId);
-        return list;
-      }
-      page += 1;
-    }
-  };
-
   return {
-    load(malId, fetchWith = systemFetch) {
-      if (!Number.isSafeInteger(malId) || malId < 1) return Promise.resolve(NOTHING);
+    async load(malId, fetchWith = systemFetch) {
+      if (!Number.isSafeInteger(malId) || malId < 1) return NOTHING;
       const cached = complete.get(malId);
-      if (cached) return Promise.resolve(cached);
-      const joined = running.get(malId);
-      if (joined) return joined;
-      const job = read(malId, fetchWith).finally(() => running.delete(malId));
-      running.set(malId, job);
-      return job;
+      if (cached) return cached;
+      for (;;) {
+        const list = await inTurn(malId, fetchWith);
+        if (list) return list;
+      }
     },
     clearForTest() {
       complete.clear();

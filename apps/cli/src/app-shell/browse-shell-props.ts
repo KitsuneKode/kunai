@@ -3,7 +3,6 @@ import type {
   DetailsSheetAvailability,
   DetailsSheetHistory,
 } from "@/app-shell/details-sheet.model";
-import type { EpisodeMarksSource, TitlePageEpisodes } from "@/app-shell/episode-marks-source";
 import type { OpenInlineTrailer } from "@/app-shell/stage/stage-trailer";
 import type {
   BrowseIdleContextLoader,
@@ -18,6 +17,10 @@ import type { LocalTitleEntry } from "@/domain/palette/local-title-index";
 import type { SearchSuggestion } from "@/domain/search/suggestion-engine";
 import type { ContextualTipMoment } from "@/domain/session/contextual-tips";
 import type { ShellMode } from "@/domain/types";
+import type {
+  EpisodeMarksSource,
+  TitlePageEpisodes,
+} from "@/services/catalog/episode-marks-source";
 import type { KitsuneConfig } from "@/services/persistence/ConfigService";
 
 export type BrowseQueryDraft = { value: string; mode: ShellMode };

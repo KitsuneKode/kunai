@@ -1,11 +1,11 @@
+import type { Container } from "@/container";
+import type { SeenEpisode } from "@/domain/media/episode-map";
+import type { SearchResult } from "@/domain/types";
 import {
   titlePageMarksSource,
   type EpisodeMarksSource,
   type TitlePageEpisodes,
-} from "@/app-shell/episode-marks-source";
-import type { Container } from "@/container";
-import type { SeenEpisode } from "@/domain/media/episode-map";
-import type { SearchResult } from "@/domain/types";
+} from "@/services/catalog/episode-marks-source";
 import { isFinished } from "@/services/continuation/history-progress";
 
 /** The details sheet's local inputs (structurally its history and availability). */

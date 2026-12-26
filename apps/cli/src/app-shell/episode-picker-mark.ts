@@ -1,11 +1,11 @@
 import type { Container } from "@/container";
 import { episodeMarkWord, markOfEpisode, type EpisodeMarks } from "@/domain/media/episode-marks";
 import type { OverlayState } from "@/domain/session/SessionState";
+import { pickerMarksSource } from "@/services/catalog/episode-marks-source";
 import { isFinished } from "@/services/continuation/history-progress";
 import { createContainerMediaActionRouter } from "@/services/media-actions/create-container-media-action-router";
 import { useMemo } from "react";
 
-import { pickerMarksSource } from "./episode-marks-source";
 import { useEpisodeMarks } from "./hooks/use-episode-marks";
 import type { ShellPickerOption } from "./types";
 
