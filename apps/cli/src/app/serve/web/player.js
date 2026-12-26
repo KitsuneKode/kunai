@@ -327,8 +327,8 @@ function fail(words) {
   if (navigator.onLine === false) words = "Your phone is offline. Connect it and try again.";
   took(words);
   show("Did not play", icon("failed"));
-  for (const one of now?.asked.values() ?? [])
-    if (one.state === "asking") now?.asked.set(one.source, { ...one, state: "nothing" });
+  // One that had not answered yet did not say that it has nothing.
+  for (const [name, { state }] of now?.asked ?? []) if (state === "asking") now?.asked.delete(name);
   drawPlaying(words);
 }
 

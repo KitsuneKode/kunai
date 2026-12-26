@@ -786,7 +786,7 @@ body::before {
   font-size: 0.875rem;
   color: var(--dim);
 }
-.asked .nothing {
+.asked :is(.nothing, .unreachable, .unplayable) {
   color: var(--dim);
 }
 .report {

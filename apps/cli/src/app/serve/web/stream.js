@@ -39,6 +39,18 @@ export const canHelp = () => "MediaSource" in globalThis || "ManagedMediaSource"
 export const wantsPieces = ({ kind, direct }, video) =>
   !direct && (inside !== undefined || (kind === "hls" && !opensHls(video)));
 
+/** Here or in the phone's own player: both turn a track on by its mode. @param {HTMLTrackElement} track @param {TextTrackList} all */
+const chosen = ({ track }, all) =>
+  new Promise((done) => {
+    const look = () => {
+      if (track.mode === "disabled") return;
+      all.removeEventListener("change", look);
+      done(true);
+    };
+    all.addEventListener("change", look);
+    look();
+  });
+
 /**
  * @param {HTMLTrackElement} track
  * @param {string} address
@@ -49,9 +61,9 @@ export async function loadTrack(track, address) {
     return;
   }
   const film = track.parentElement;
-  // The film goes first: only the chosen subtitles are worth fetching before it plays.
-  if (film && track.previousElementSibling)
-    await new Promise((ready) => film.addEventListener("playing", ready, { once: true }));
+  // A film can have twenty of them, and fetching them all holds up its picture.
+  if (film instanceof HTMLVideoElement && track.previousElementSibling)
+    await chosen(track, film.textTracks);
   if (!track.isConnected) return;
   const answer = await fetch(address);
   if (answer.ok && track.isConnected) track.src = URL.createObjectURL(await answer.blob());
