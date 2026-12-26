@@ -98,9 +98,16 @@ function neighbours(before, after) {
 function watchSearch(signal) {
   const mine = now;
   const begun = performance.now();
+  // A stalled status request must not leave Cancel as the only action indefinitely.
+  clearTimeout(startLimit);
+  startLimit = setTimeout(() => {
+    if (!mine || signal.aborted || now !== mine || mine.play) return;
+    mine.work.abort();
+    fail("No source started in 45 seconds. Check your connection and try again.");
+  }, 45_000);
   const look = async () => {
     const found = await ask("/api/asked", undefined, signal).catch(() => null);
-    if (signal.aborted || now !== mine || !mine) return;
+    if (signal.aborted || now !== mine || !mine || mine.play) return;
     /** @type {readonly PhoneAsked[]} */
     const asked = found?.asked ?? [];
     for (const one of asked) {
@@ -108,11 +115,6 @@ function watchSearch(signal) {
       mine.asked.set(one.source, one);
     }
     const elapsed = performance.now() - begun;
-    if (elapsed > 45000 && !mine.play) {
-      mine.work.abort();
-      fail("No source started in 45 seconds. Check your connection and try again.");
-      return;
-    }
     mine.slow = elapsed > SLOW_AFTER_MS;
     if (!mine.play && !playing.contains(document.activeElement)) drawPlaying();
     looking = setTimeout(look, LOOK_EVERY_MS);
@@ -178,7 +180,7 @@ export async function start(key, ref, from) {
  * @param {number} [from]
  * @param {boolean} [picked] Someone chose where it comes from, so nothing has failed.
  */
-async function find(from, picked = false) {
+async function find(from, picked = false, unavailable = false) {
   const mine = now;
   if (!mine) return;
   leaveOutside();
@@ -201,17 +203,20 @@ async function find(from, picked = false) {
   // The search before this one was called off, so those never answered.
   for (const [name, { state }] of mine.asked) if (state === "asking") mine.asked.delete(name);
   show(
-    failed
-      ? "That source didn’t play. Trying another…"
-      : source
-        ? "Trying your source…"
-        : "Finding a source…",
+    unavailable
+      ? "That source didn’t answer. Trying the others…"
+      : failed
+        ? "That source didn’t play. Trying another…"
+        : source
+          ? "Trying your source…"
+          : "Finding a source…",
   );
   drawPlaying();
   watchSearch(work.signal);
   try {
     // From the last home, a title can be tapped before Kunai has listed it again.
     await listed();
+    if (now !== mine || work.signal.aborted) return;
     /** @type {PhonePlay} */
     const play = await ask(
       "/api/play",
@@ -239,9 +244,7 @@ async function find(from, picked = false) {
     if (source) {
       worked.delete(key);
       mine.source = undefined;
-      show("That source didn’t answer. Trying the others…");
-      await new Promise((done) => setTimeout(done, 650));
-      if (now === mine && !work.signal.aborted) await find(from);
+      await find(from, false, true);
       return;
     }
     fail(mine.unsupported ? NEEDS_ANOTHER_BROWSER : message(error));
@@ -589,7 +592,9 @@ function choices(play) {
       [0.75, 1, 1.25, 1.5, 2].map(
         (rate) => /** @type {const} */ ([String(rate), rate === 1 ? "Normal" : `${rate} times`]),
       ),
-      (rate) => (video.playbackRate = Number(rate)),
+      (rate) => {
+        video.defaultPlaybackRate = video.playbackRate = Number(rate);
+      },
     ),
   );
 }

@@ -1122,7 +1122,7 @@ input[type="url"] {
   right: var(--edge);
   top: 0.7rem;
 }
-.details .handle:after {
+.details .handle::after {
   content: "";
   position: absolute;
   top: 0;
@@ -1409,4 +1409,16 @@ input[type="url"] {
 }
 :root:fullscreen .tools {
   padding-top: var(--s3);
+}
+
+#playing summary {
+  min-height: var(--target);
+  padding-block: var(--s3);
+  cursor: pointer;
+}
+#playing details {
+  color: var(--dim);
+}
+#playing .options-button {
+  justify-self: start;
 }

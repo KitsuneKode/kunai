@@ -48,6 +48,24 @@ For an icon on the Home Screen, open
 page. Do not use Add to Home Screen in the script's settings, or a Shortcut with Run Script: iOS
 stops a script that a Shortcut started, and then nothing plays. For what you were watching, add a Scriptable widget and pick Kunai as its script.
 
+## Try a private build on iPhone
+
+Build the page and run `bun run apps/iphone/scripts/preview.ts` from the repository root.
+Transfer **Kunai Preview.scriptable** from this app’s dist folder to Files, open it in
+Scriptable and run **Kunai Preview** there. Keep the original script. The preview embeds
+its own page, uses a separate library and web origin, and never checks for updates.
+Removing the preview script leaves its test library in the separate kunai-preview folder.
+
+Open **Watch from** to choose a downloaded video, paste a direct HTTPS media link from
+your own server or open a YouTube search. Files stay local. YouTube handles its own
+playback. Private links play in the iPhone web view and open externally on paired pages.
+The phone has no background download queue.
+
+Check [the interface spec](INTERFACE.md) on a phone with text enlarged and VoiceOver on.
+Try a rotation during playback, a swipe from the leading edge, dragging a sheet down
+with the keyboard open, inline and system fullscreen, picture in picture if offered,
+backgrounding, reopening and resuming. Check the regular Kunai library stayed separate.
+
 ## Build and try
 
 ```sh
@@ -55,7 +73,13 @@ bun run --cwd apps/iphone page   # dist/page.html, Kunai.js, version.txt
 bun run --cwd apps/iphone test
 ```
 
-Phones take their files from the `iphone-page` branch. When Kunai closes, the script reads
+The offline interaction simulator runs with `node apps/iphone/test/simulator/interface.cjs`
+after building the page. It needs ffmpeg with libx264 and a locally installed playwright-core
+with Chromium. Set `BROWSER` to a Chromium executable if using a separate installation.
+It simulates the disk and catalog, blocks outside requests and decodes a synthetic clip.
+The separate Mac simulator script uses live sites.
+
+Released phones take their files from the `iphone-page` branch. When Kunai closes, the script reads
 `kunai.signed` there. If its number is higher than the one the phone has, it fetches
 `page.html` and `Kunai.js`, and uses them from the next start only when the release key signed
 them. `version.txt` is for scripts from before that check.

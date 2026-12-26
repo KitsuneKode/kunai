@@ -29,7 +29,8 @@ export function controls(video, player, screen, options, next) {
   const locked = () => player.classList.contains("locked");
   const lock = button("Lock controls", "lock", () => {
     const on = player.classList.toggle("locked");
-    lock.setAttribute("aria-label", on ? "Unlock controls" : "Lock controls");
+    lock.title = on ? "Unlock controls" : "Lock controls";
+    lock.setAttribute("aria-label", lock.title);
     lock.setAttribute("aria-pressed", String(on));
     reveal();
   });
@@ -38,7 +39,8 @@ export function controls(video, player, screen, options, next) {
     else video.pause();
   });
   function state() {
-    play.setAttribute("aria-label", video.paused ? "Play" : "Pause");
+    play.title = video.paused ? "Play" : "Pause";
+    play.setAttribute("aria-label", play.title);
     play.replaceChildren(icon(video.paused ? "play" : "pause"));
     reveal();
   }
@@ -166,7 +168,8 @@ export function controls(video, player, screen, options, next) {
   bar.addEventListener("click", reveal);
   video.addEventListener("emptied", () => {
     player.classList.remove("locked");
-    lock.setAttribute("aria-label", "Lock controls");
+    lock.title = "Lock controls";
+    lock.setAttribute("aria-label", lock.title);
     lock.setAttribute("aria-pressed", "false");
     bubble.hidden = status.hidden = true;
     last = 0;
