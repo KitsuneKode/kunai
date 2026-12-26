@@ -446,7 +446,10 @@ describe("PersistentMpvSession addon relay lifecycle", () => {
         stallKind: "network-read-dead",
         secondsWithoutProgress: 8,
       });
-      await waitForCondition(() => h.commands.some((cmd) => cmd[0] === "loadfile"));
+      await waitForCondition(
+        () =>
+          h.commands.some((cmd) => cmd[0] === "loadfile") && h.gateways[0]?.isStopped() === true,
+      );
       expect(preflightUrls).toEqual([
         "https://addon-cdn.example/ep1.m3u8",
         "https://addon-cdn.example/ep1.m3u8",
