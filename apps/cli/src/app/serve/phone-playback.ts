@@ -30,6 +30,7 @@ import type {
   PlaybackResolveOutput,
 } from "@/services/playback/PlaybackResolveService";
 import type { PlaybackResolveWorkRequest } from "@/services/playback/PlaybackResolveWorkService";
+import { recordPlaybackStreamOutcome } from "@/services/playback/record-source-outcome";
 import {
   mergeSubtitleTracks,
   resolveSubtitlesByTmdbId,
@@ -43,6 +44,7 @@ import type { HistoryProgress } from "@kunai/storage";
 import { firstToPlay, type Look, type Pace } from "./first-to-play";
 import { historyLookup, modeOf, type KnownTitle } from "./phone-library";
 import { type BrowserMedia, browserMedia, opensAlone } from "./phone-opens";
+import { bestFirst, whyNothing } from "./phone-sources";
 import { toWebVtt } from "./phone-subtitles";
 import type {
   PhoneAsked,
@@ -124,8 +126,13 @@ export type PhoneContainer = Pick<Container, "historyRepository" | "playbackEven
     readonly resolve: (
       input: PlaybackResolveInput,
       request: PlaybackResolveWorkRequest,
-    ) => Promise<Pick<PlaybackResolveOutput, "stream" | "providerId">>;
+    ) => Promise<
+      Pick<PlaybackResolveOutput, "stream" | "providerId"> &
+        Partial<Pick<PlaybackResolveOutput, "attempts">>
+    >;
   };
+  /** What was found out about each source before, here. */
+  readonly providerHealth?: Pick<Container["providerHealth"], "get" | "set">;
   readonly providerRegistry: Pick<Container["providerRegistry"], "getCompatible" | "getMetadata">;
   readonly diagnosticsService: Pick<Container["diagnosticsService"], "record">;
 };
@@ -151,6 +158,7 @@ const languageNames = new Intl.DisplayNames(["en"], { type: "language", fallback
 /** Sources asked at once, and how far apart they start, when the phone opens streams itself. */
 const RACE = { nextAfterMs: 2_500, patienceMs: 6_000, atOnce: 3 } as const;
 const MAX_RACING = 9;
+const READY_SOURCES = 2;
 
 /** A stream that was opened and answers with something this phone can play. */
 type Opened = {
@@ -374,7 +382,7 @@ export class PhonePlayback {
       const askedBefore = sources.length > 1 && asked.has(found.providerId);
       asked.add(source).add(found.providerId);
       if (!found.stream || askedBefore || blocked.includes(found.stream.url)) {
-        this.tell(request.device, source, "nothing");
+        this.tell(request.device, source, found.stream ? "nothing" : whyNothing(found.attempts));
         sources.shift();
         continue;
       }
@@ -386,17 +394,45 @@ export class PhonePlayback {
     return null;
   }
 
+  private raceOrder(request: PhoneRequest, first: readonly string[]): readonly string[] {
+    const { providerId, source } = request;
+    const compatible = new Set(this.sourcesOf(request));
+    const ids = [...new Set(source ? [source] : [...first, providerId, ...compatible])];
+    return bestFirst(
+      ids.filter((id) => compatible.has(id)),
+      first,
+      this.container.providerHealth,
+    ).slice(0, MAX_RACING);
+  }
+
+  /**
+   * Finds a stream before Play is tapped, so the tap has less to wait for. One source at a
+   * time, and two at the most: most titles that are opened are only looked at.
+   */
+  async ready(request: PhoneRequest): Promise<void> {
+    const { direct } = this.options;
+    const sources = direct
+      ? this.raceOrder(request, direct.first).slice(0, READY_SOURCES)
+      : [request.providerId];
+    for (const providerId of sources) {
+      if (request.signal.aborted) return;
+      const { stream } = await this.resolve({ ...request, providerId }, [], {
+        alone: direct !== undefined,
+        early: true,
+      });
+      if (stream) return;
+    }
+  }
+
   /** Asks several sources at once, for the first stream the phone's own player opens. */
   private race(
     request: PhoneRequest,
     { blocked, asked }: Trail,
     { first, get }: NonNullable<PhonePlaybackOptions["direct"]>,
   ): Promise<Found | null> {
-    const { device, providerId, source } = request;
-    const compatible = new Set(this.sourcesOf(request));
-    const order = [...new Set(source ? [source] : [...first, providerId, ...compatible])]
-      .filter((id) => compatible.has(id))
-      .slice(0, MAX_RACING);
+    const { device } = request;
+    const { providerHealth } = this.container;
+    const order = this.raceOrder(request, first);
     // What was asked before may still have another version, after the ones that were not.
     const places = [
       ...order.filter((id) => !asked.has(id)),
@@ -404,10 +440,14 @@ export class PhonePlayback {
     ];
     const look = async (id: string, signal: AbortSignal): Promise<Look<Found> | null> => {
       this.tell(device, id, "asking");
+      let had: PhoneAsked["state"] = "nothing";
       try {
-        const answer = await this.resolve({ ...request, providerId: id, signal }, blocked, true);
+        const answer = await this.resolve({ ...request, providerId: id, signal }, blocked, {
+          alone: true,
+        });
         asked.add(id);
         const { stream: bare } = answer;
+        if (!bare) had = whyNothing(answer.attempts);
         if (!bare || blocked.includes(bare.url)) return null;
         const limit = AbortSignal.any([
           signal,
@@ -419,13 +459,20 @@ export class PhonePlayback {
         ]);
         const opened = kind ? this.register(stream, kind) : await this.open(stream, signal);
         if (!opened) {
+          if (signal.aborted) return null;
+          had = "unplayable";
+          // Finding a stream already counted for this source, and nobody can watch this one.
+          if (providerHealth) {
+            const at = new Date().toISOString();
+            recordPlaybackStreamOutcome(providerHealth, { providerId: id, survived: false, at });
+          }
           blocked.push(stream.url);
           return null;
         }
         const direct = kind ? stream.url : undefined;
         return { found: { stream, providerId: answer.providerId, opened, direct }, best: !!kind };
       } finally {
-        if (!signal.aborted) this.tell(device, id, "nothing");
+        if (!signal.aborted) this.tell(device, id, had);
       }
     };
     return firstToPlay(
@@ -529,7 +576,7 @@ export class PhonePlayback {
   private resolve(
     { title, episode, known, providerId, source, audio, signal }: PhoneRequest,
     blocked: readonly string[],
-    alone = false,
+    { alone = false, early = false } = {},
   ) {
     const { config } = this.container;
     const mode = modeOf(known.lane);
@@ -552,7 +599,9 @@ export class PhonePlayback {
         excludeStremioAddons: true,
         signal,
       },
-      { intentKind: "playback", budgetLane: "user-blocking" },
+      early
+        ? { intentKind: "prefetch", budgetLane: "background" }
+        : { intentKind: "playback", budgetLane: "user-blocking" },
     );
   }
 

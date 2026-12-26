@@ -140,6 +140,7 @@ export class PhoneLibrary {
   private readonly prepared = new Map<string, TitleInfo>();
   private readonly preparing = createKeyedJoiner<TitleInfo>();
   private readonly animeEpisodes = new Map<string, readonly EpisodePickerOption[] | undefined>();
+  private readonly listing = createKeyedJoiner<readonly EpisodePickerOption[] | undefined>();
 
   constructor(
     private readonly container: Pick<
@@ -281,6 +282,9 @@ export class PhoneLibrary {
     const known = this.titles.get(key);
     if (!known) return null;
     const { title } = known;
+    // The page asks for these next. A list that is on its way by then comes sooner.
+    if (title.type === "series")
+      void this.episodes(key, this.placeOf(known).season, signal).catch(() => {});
     const [detail, seasons] = await Promise.all([
       this.catalog
         .page(title.id, title.type, signal, {
@@ -450,18 +454,26 @@ export class PhoneLibrary {
 
   private async animeOptions(known: KnownTitle, signal: AbortSignal) {
     const title = await this.prepare(known, signal);
-    return getAnimeEpisodeOptions({
-      title,
+    const providerId = this.providerFor("anime");
+    const languages = playbackEpisodeCatalogLanguages({
       mode: "anime",
-      provider: this.container.providerRegistry.get(this.providerFor("anime")),
-      cache: this.animeEpisodes,
-      languages: playbackEpisodeCatalogLanguages({
-        mode: "anime",
-        title,
-        config: this.container.config,
-      }),
-      signal,
+      title,
+      config: this.container.config,
     });
+    // The page, the player and the filler marks all ask for this list at the same moment.
+    return this.listing.join(
+      [providerId, title.id, languages.audioPreference].join(":"),
+      (upstream) =>
+        getAnimeEpisodeOptions({
+          title,
+          mode: "anime",
+          provider: this.container.providerRegistry.get(providerId),
+          cache: this.animeEpisodes,
+          languages,
+          signal: upstream,
+        }),
+      { signal },
+    );
   }
 
   private async seasonsOf({ title, lane }: KnownTitle): Promise<readonly number[]> {
@@ -474,14 +486,20 @@ export class PhoneLibrary {
     return this.container.historyRepository.listByTitleIdentity(historyLookup(known));
   }
 
-  private async nextFor(known: KnownTitle, aired: number | undefined): Promise<PhoneEpisodeRef> {
+  /** Where someone is in a title, from the history alone. */
+  private placeOf(known: KnownTitle) {
     const { state, season, episode, anchor } = this.container.continueWatchingService.projectTitle(
       historyLookup(known),
     );
-    const at = {
+    return {
+      state,
       season: season ?? anchor?.season ?? 1,
       episode: episode ?? anchor?.episode ?? anchor?.absoluteEpisode ?? 1,
     };
+  }
+
+  private async nextFor(known: KnownTitle, aired: number | undefined): Promise<PhoneEpisodeRef> {
+    const { state, ...at } = this.placeOf(known);
     if (state !== "up-to-date" || known.title.type !== "series") return at;
     // The last one is finished, so Play goes on. Finding an anime on its source
     // can take a while; the catalog already said how many episodes are out.

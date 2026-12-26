@@ -19,11 +19,12 @@ import {
 import {
   describeManifestResources,
   fetchStremioManifest,
-  manifestServesStream,
-  parseStremioAddonUrl,
+  inspectStremioAddonManifest,
+  parsePastedStremioAddonUrl,
   scrubStremioAddonText,
   stremioAddonDisplayLabel,
   toDisplayText,
+  type StremioAddonManifestInspection,
   type StremioManifest,
 } from "@kunai/providers/stremio-addon";
 import type { ProviderRuntimeContext } from "@kunai/types";
@@ -59,6 +60,11 @@ export interface RunAddonsCommandOptions {
   readonly acceptRisk?: boolean;
   /** Test override for an interactive confirmation. */
   readonly confirmEnable?: () => Promise<boolean>;
+  /** Test override for confirming whether to keep an inspected addon. */
+  readonly confirmKeep?: (
+    summary: string,
+    inspection: StremioAddonManifestInspection,
+  ) => Promise<boolean>;
   /** Defaults to the process terminal streams. */
   readonly consentTerminal?: ConsentTerminal;
   /** Where the risk warning goes. Defaults to stderr so `--json` stdout stays one object. */
@@ -137,6 +143,7 @@ type AddonsCommandOutput =
       readonly addon: AddonSummary;
       readonly movie: boolean;
       readonly series: boolean;
+      readonly summary?: string;
     }
   | {
       readonly ok: true;
@@ -155,24 +162,15 @@ type AddonsCommandOutput =
  * only lists catalogs, or only answers ids Kunai cannot map to, would sit in
  * the provider order and never return a stream.
  */
-function describeUsability(manifest: StremioManifest): AddonUsability {
-  if (manifest.behaviorHints?.configurationRequired === true) {
-    return {
-      movie: false,
-      series: false,
-      reason:
-        "the addon must be configured on its own page first; add the manifest URL it gives you after that",
-    };
-  }
-  const movie = manifestServesStream(manifest, "movie");
-  const series = manifestServesStream(manifest, "series");
-  if (movie.served || series.served) {
-    return { movie: movie.served, series: series.served, reason: null };
-  }
+function describeUsability(
+  manifest: StremioManifest,
+  addon: Pick<InstalledStremioAddon, "host" | "manifestUrl">,
+): AddonUsability {
+  const inspected = inspectStremioAddonManifest(manifest, addon);
   return {
-    movie: false,
-    series: false,
-    reason: movie.reason === "the addon has no movie streams" ? series.reason : movie.reason,
+    movie: inspected.movie,
+    series: inspected.series,
+    reason: inspected.unusableReason,
   };
 }
 
@@ -231,6 +229,37 @@ async function promptAcceptAddonsRisk(
     rl.question("Enable Stremio addons? [y/N] ", (answer) => {
       const normalized = answer.trim().toLowerCase();
       resolve(!input.readableEnded && (normalized === "y" || normalized === "yes"));
+    });
+  });
+  try {
+    return await result;
+  } finally {
+    rl.close();
+  }
+}
+
+async function promptKeepAddon(
+  input: Readable,
+  output: NodeJS.WritableStream,
+  defaultYes: boolean,
+): Promise<boolean> {
+  const { createInterface } = await import("node:readline");
+  if (input.readableEnded || input.destroyed) return false;
+  const rl = createInterface({ input, output, terminal: false });
+  const result = new Promise<boolean>((resolve) => {
+    const decline = () => resolve(false);
+    input.once("close", decline);
+    rl.once("close", () => {
+      input.off("close", decline);
+      decline();
+    });
+    rl.once("error", decline);
+    const prompt = defaultYes ? "Keep this source? [Y/n] " : "Keep this source anyway? [y/N] ";
+    rl.question(prompt, (answer) => {
+      if (input.readableEnded) return resolve(false);
+      const normalized = answer.trim().toLowerCase();
+      if (!normalized) return resolve(defaultYes);
+      resolve(normalized === "y" || normalized === "yes");
     });
   });
   try {
@@ -407,25 +436,48 @@ export async function runAddonsCommand(options: RunAddonsCommandOptions): Promis
       }
     }
     if (!target) return fail(2, "missing the addon's manifest URL.");
-    const parsed = parseStremioAddonUrl(target);
+    const parsed = parsePastedStremioAddonUrl(target);
     if (!parsed.ok) return fail(2, parsed.reason);
 
     // The manifest is read before anything is stored: an address that is not
-    // a Stremio addon, or one Kunai could never get a stream from, is refused
-    // here instead of sitting in the provider order doing nothing.
+    // a Stremio addon, or one Kunai could never get a stream from, is inspected
+    // here instead of sitting in the source order silently doing nothing.
     let manifest: StremioManifest;
     try {
       manifest = await fetchStremioManifest(parsed.addon, { context });
     } catch (error) {
       return fail(1, `${errorMessage(error)}. Nothing was added.`);
     }
-    const usability = describeUsability(manifest);
-    if (usability.reason) {
-      // The name is the addon's own text; it is printed only after cleaning.
+    const inspection = inspectStremioAddonManifest(manifest, parsed.addon);
+    const isInteractiveTty =
+      !json &&
+      !options.stdin &&
+      (Boolean(options.consentTerminal) || !options.write) &&
+      Boolean(terminal.stdout.isTTY && terminal.stderr.isTTY && terminal.stdin.isTTY);
+    const confirmKeep =
+      options.confirmKeep ??
+      (isInteractiveTty
+        ? (_summary: string, info: StremioAddonManifestInspection) =>
+            promptKeepAddon(terminal.stdin, terminal.stderr, info.kind === "playable")
+        : undefined);
+
+    if (confirmKeep) {
+      writeWarning(`${inspection.summary}\n`);
+      if (!(await confirmKeep(inspection.summary, inspection))) {
+        return fail(1, "Nothing was kept.");
+      }
+      if (inspection.kind === "needs-configuration" && inspection.unusableReason) {
+        return fail(
+          1,
+          `"${inspection.displayName}" cannot be used: ${inspection.unusableReason}. Nothing was added.`,
+        );
+      }
+    } else if (inspection.unusableReason) {
+      // Non-interactive callers refuse unusable addons cleanly without saving.
       const shown =
         cleanStremioAddonName(manifest.name, parsed.addon.manifestUrl) ??
         stremioAddonDisplayLabel(parsed.addon);
-      return fail(1, `"${shown}" cannot be used: ${usability.reason}. Nothing was added.`);
+      return fail(1, `"${shown}" cannot be used: ${inspection.unusableReason}. Nothing was added.`);
     }
 
     const result = addStremioAddon(config.stremioAddons, parsed.addon.manifestUrl, manifest.name);
@@ -440,9 +492,6 @@ export async function runAddonsCommand(options: RunAddonsCommandOptions): Promis
       return fail(1, "could not save addon consent to the active config.");
     }
 
-    const kinds = [usability.movie ? "movies" : null, usability.series ? "series" : null]
-      .filter(Boolean)
-      .join(" and ");
     emit(
       {
         ok: true,
@@ -455,13 +504,13 @@ export async function runAddonsCommand(options: RunAddonsCommandOptions): Promis
           ),
           true,
         ),
-        movie: usability.movie,
-        series: usability.series,
+        movie: inspection.movie,
+        series: inspection.series,
+        summary: inspection.summary,
       },
       result.added
         ? [
-            `Added "${result.addon.displayName}" (${result.addon.host}) for ${kinds}.`,
-            "Kunai asks it after your other providers, starting the next time Kunai opens.",
+            `Added ${inspection.summary}.`,
             "Change its place in the order, or switch it off, in Settings → Sources.",
           ].join("\n")
         : `"${result.addon.displayName}" (${result.addon.host}) is already installed.`,
@@ -535,7 +584,7 @@ export async function runAddonsCommand(options: RunAddonsCommandOptions): Promis
       const summary = summarize(addon, installed.indexOf(addon), true);
       try {
         const manifest = await fetchStremioManifest(addon, { context });
-        const usability = describeUsability(manifest);
+        const usability = describeUsability(manifest, addon);
         const resources = describeManifestResources(manifest);
         return {
           ...summary,

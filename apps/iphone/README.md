@@ -43,8 +43,10 @@ c.writeString(
 Safari.open("scriptable:///run/Kunai");
 ```
 
-For an icon on the Home Screen, open the script's settings and choose Add to Home
-Screen. For what you were watching, add a Scriptable widget and pick Kunai as its script.
+For an icon on the Home Screen, open
+[kunai.kitsunekode.in/phone/open](https://kunai.kitsunekode.in/phone/open) in Safari and add that
+page. Do not use Add to Home Screen in the script's settings, or a Shortcut with Run Script: iOS
+stops a script that a Shortcut started, and then nothing plays. For what you were watching, add a Scriptable widget and pick Kunai as its script.
 
 ## Build and try
 

@@ -17,7 +17,7 @@ import { registerMpvProcess, terminateMpvProcess } from "@/infra/player/mpv-proc
 import { isSubtitleIpcCommand } from "@/infra/player/mpv-subtitle-tracks";
 import {
   SubtitleFiles,
-  prepareLaunchSubtitles,
+  openWithSubtitlesOnDisk,
   resolvePlayerSubtitle,
 } from "@/infra/player/subtitle-files";
 import { copyShareLinkForContext } from "@/infra/share/copy-share-link";
@@ -26,13 +26,14 @@ import { dbg } from "@/logger";
 import { buildMpvArgs, shouldApplyStartAtSeek, writeMpvSensitiveConf } from "@/mpv";
 import type { KitsuneConfig } from "@/services/persistence/ConfigService";
 import { resolveTuning } from "@/services/persistence/tuning";
-import {
-  checkStremioPlaybackPreflight,
-  checkStreamPreflight,
-  isStremioPlayback,
-} from "@/services/playback/stream-health-check";
+import { checkStreamPreflight, isStremioPlayback } from "@/services/playback/stream-health-check";
 import { MPV_IN_PROCESS_RECONNECT_MAX_ATTEMPTS } from "@kunai/config";
 
+import {
+  AddonRelaySlot,
+  describeAddonPreflightRefusal,
+  type AddonStreamRelayTarget,
+} from "./addon-stream-relay";
 import {
   buildKunaiBridgeScriptOptsArg,
   isEphemeralKunaiLuaScript,
@@ -143,11 +144,10 @@ export class PersistentMpvSession {
   private activeCycle: PlayerCycleState | null = null;
   /**
    * Set synchronously by close()/termination, before any await. Bootstrap work
-   * that was already in flight for the outgoing process checks this after each
-   * await, so a late endpoint wait or IPC open cannot install a resource,
-   * publish an event, or activate player control on a retired session.
+   * in flight checks it after each await, so nothing late lands on a retired session.
    */
   private retired = false;
+  private quitting = false; // mpv reports a quit before its process is gone
   private ownedSubtitleFiles: SubtitleFiles | undefined;
   private subtitleFiles(): SubtitleFiles {
     return (this.ownedSubtitleFiles ??= new SubtitleFiles(
@@ -208,6 +208,7 @@ export class PersistentMpvSession {
    * is consumed by then) or on process termination.
    */
   private initialConfCleanup: (() => Promise<void>) | null = null;
+  private readonly addonRelay = new AddonRelaySlot(() => this.runtime);
   private currentPositionSeconds = 0;
   private skippedSegments = new Set<string>();
   private currentOptions: PlayerCycleOptions;
@@ -387,15 +388,8 @@ export class PersistentMpvSession {
     const cfg = opts.kitsuneConfig;
     session.mpvInProcessStreamReconnectEnabled = cfg.mpvInProcessStreamReconnect !== false;
     const maxAttempts = cfg.mpvInProcessStreamReconnectMaxAttempts;
-    // The fallback is the shipped default, not a number of its own. It read 3
-    // while the default has been 1 and `ConfigServiceImpl` has capped persisted
-    // values at 1 — so a config that reached here without the key got a budget
-    // the CLI does not offer anywhere in its UI.
-    //
-    // `RECONNECT_ATTEMPT_CEILING` stays above that cap on purpose: it bounds a
-    // raw config object handed straight to this factory (compiled smoke, the
-    // session harness), which never passes through the persisted clamp. It is a
-    // structural guard against a nonsense value, not the user-facing policy.
+    // Fallback to the shipped default (`MPV_IN_PROCESS_RECONNECT_MAX_ATTEMPTS`).
+    // `RECONNECT_ATTEMPT_CEILING` bounds raw factory configs in harnesses.
     session.mpvInProcessStreamReconnectMaxAttempts =
       typeof maxAttempts === "number" && Number.isFinite(maxAttempts)
         ? Math.max(0, Math.min(RECONNECT_ATTEMPT_CEILING, Math.trunc(maxAttempts)))
@@ -434,6 +428,7 @@ export class PersistentMpvSession {
       throw new Error("Persistent MPV session is already playing");
     }
 
+    const clearExternalAudio = Boolean(this.playbackStream.audioUrl) && !stream.audioUrl;
     this.playbackStream = stream;
     const cycle = this.beginCycle(options, { acceptPlaybackProperties: false });
     this.resetCycleState();
@@ -488,42 +483,35 @@ export class PersistentMpvSession {
       void removeMpvChaptersFile(oldChapters);
     }
 
-    // Addon files are verified one request at a time: the strict preflight
-    // must pass — and the cycle must still be current — before a loadfile is
-    // ever written to the wire.
-    const addonPreflight = addon
-      ? await (this.runtime.checkAddonPreflight ?? checkStremioPlaybackPreflight)(
-          stream,
-          options.abortSignal,
-        )
+    const preparedAddon = addon
+      ? await this.addonRelay.prepare(stream, options.abortSignal)
       : undefined;
-    // A result that arrived after this cycle was retired belongs to a dead
-    // owner: touching pending-load bookkeeping now would clear the NEW owner.
     if (addon && (!this.isGenerationCurrent(generation) || this.activeCycle !== cycle)) {
+      if (preparedAddon?.ok) preparedAddon.target.stop();
       return await cycle.promise;
     }
-    const addonRefused =
-      addonPreflight !== undefined &&
-      (addonPreflight.status !== "reachable" || options.abortSignal?.aborted);
+    const addonRefused = preparedAddon !== undefined && !preparedAddon.ok;
     const loadResult = addonRefused
       ? undefined
       : await this.ipcSession?.send(
           buildPersistentLoadfileCommand(
-            stream.url,
+            preparedAddon?.ok ? preparedAddon.target.url : stream.url,
             stream.isLive ? undefined : options.startAt,
-            stream.headers,
+            preparedAddon?.ok ? preparedAddon.target.headers : stream.headers,
             {
               ...streamLoadOptions(stream, this.initialStream),
+              clearExternalAudio,
               urlKind: options.urlKind,
               audioPreference: options.audioPreference,
               subtitlePreference: options.subtitlePreference,
               chaptersFile: this.currentChaptersFilePath,
-              stremioAddon: addon,
               networkBackend: this.mpvNetworkBackend,
             },
           ),
           3_000,
         );
+    if (loadResult?.ok) this.addonRelay.replace(preparedAddon?.ok ? preparedAddon.target : null);
+    else if (preparedAddon?.ok) preparedAddon.target.stop();
 
     const preflight = await preflightPromise;
     if (
@@ -531,13 +519,7 @@ export class PersistentMpvSession {
       (preflight.status === "unreachable" && preflight.definitive && !loadResult?.ok)
     ) {
       const error = addonRefused
-        ? `addon stream refused: ${
-            addonPreflight.status === "unreachable"
-              ? addonPreflight.reason
-              : addonPreflight.status === "reachable"
-                ? "playback superseded"
-                : addonPreflight.status
-          }`
+        ? `addon stream refused: ${describeAddonPreflightRefusal(preparedAddon)}`
         : `stream unreachable: ${preflight.status === "unreachable" ? preflight.reason : ""}`;
       void this.ipcSession?.send(["set_property", "user-data/kunai-loading", ""], 500);
       options.onPlaybackEvent?.({
@@ -584,7 +566,7 @@ export class PersistentMpvSession {
   }
 
   isReusable(): boolean {
-    return this.alive && this.mpv !== null && this.ipcSession !== null;
+    return this.alive && !this.quitting && this.mpv !== null && this.ipcSession !== null;
   }
 
   getControl(): ActivePlayerControl {
@@ -683,21 +665,6 @@ export class PersistentMpvSession {
       }
     }
 
-    const sensitiveConf = await writeMpvSensitiveConf(
-      {
-        url: this.initialStream.url,
-        headers: this.initialStream.headers ?? {},
-        requiresYtdl: this.initialStream.requiresYtdl,
-        ytdlRawOptions: this.initialStream.ytdlRawOptions,
-      },
-      this.ipcEndpoint,
-    );
-    // Registered before any handler can fire: a persistent session scopes
-    // `--include` inside the initial file's `--{ ... --}` group and mpv reads
-    // it lazily at file-entry processing, so deletion must wait for
-    // file-loaded/end-file or process exit — `releaseInitialConf` covers all
-    // three, and create()'s catch covers errors before spawn.
-    this.initialConfCleanup = sensitiveConf?.cleanup ?? null;
     const canProbeMpv = this.runtime.spawn === defaultPersistentMpvSessionRuntime.spawn;
     const mpvProbeInvocation = canProbeMpv
       ? discoverMpvInvocation({
@@ -707,25 +674,60 @@ export class PersistentMpvSession {
       : null;
     const effectiveMpvOptions = await resolveMpvRuntimeOptions(mpvOptions, mpvProbeInvocation);
     this.mpvNetworkBackend = effectiveMpvOptions.networkBackend;
-    const launchSubs = await prepareLaunchSubtitles(
+    const launchSubs = await openWithSubtitlesOnDisk(
       { ...this.initialOptions, subtitle: this.initialOptions.primarySubtitle },
       this.subtitleFiles(),
     );
     if (this.initialOptions.abortSignal?.aborted || this.retired) {
       return this.handleProcessTermination({ code: 1, signal: null });
     }
+
+    let initialUrl = this.initialStream.url;
+    let initialHeaders = this.initialStream.headers ?? {};
+    if (isStremioPlayback(this.initialStream)) {
+      const prepared = await this.addonRelay.prepare(
+        this.initialStream,
+        this.initialOptions.abortSignal,
+      );
+      if (this.retired || !prepared.ok) {
+        if (prepared.ok) prepared.target.stop();
+        else if (!this.retired) {
+          this.currentCycleOptions().onPlaybackEvent?.({
+            type: "ipc-command-failed",
+            command: "spawn",
+            error: "addon stream refused: playback preflight failed",
+          });
+        }
+        return this.handleProcessTermination({ code: 1, signal: null });
+      }
+      this.addonRelay.replace(prepared.target);
+      ({ url: initialUrl, headers: initialHeaders } = prepared.target);
+    }
+
+    const sensitiveConf = await writeMpvSensitiveConf(
+      {
+        url: initialUrl,
+        headers: initialHeaders,
+        requiresYtdl: this.initialStream.requiresYtdl,
+        ytdlRawOptions: this.initialStream.ytdlRawOptions,
+        audioUrl: this.initialStream.audioUrl,
+      },
+      this.ipcEndpoint,
+    );
+    // Registered before any handler: mpv reads the scoped `--include` lazily, so
+    // deletion waits for file-loaded/end-file/exit (create()'s catch covers pre-spawn).
+    this.initialConfCleanup = sensitiveConf?.cleanup ?? null;
     const args = buildMpvArgs(
       {
-        url: this.initialStream.url,
+        url: initialUrl,
         urlKind: this.initialOptions.urlKind,
-        headers: this.initialStream.headers ?? {},
+        headers: initialHeaders,
         audioPreference: this.initialOptions.audioPreference,
         subtitlePreference: this.initialOptions.subtitlePreference,
         ...launchSubs,
         displayTitle: this.initialOptions.displayTitle,
         startAt: this.initialStream.isLive ? undefined : this.initialOptions.startAt,
         ...streamLoadOptions(this.initialStream),
-        stremioAddon: isStremioPlayback(this.initialStream),
         chaptersFile: this.currentChaptersFilePath,
       },
       ipcServerCliArg(this.ipcEndpoint),
@@ -775,24 +777,6 @@ export class PersistentMpvSession {
       });
       await this.handleProcessTermination({ code: 1, signal: null });
       return;
-    }
-
-    // The initial addon file goes on argv, so refusal must precede spawn —
-    // there is no loadfile interception point for the first file.
-    if (isStremioPlayback(this.initialStream)) {
-      const preflight = await (this.runtime.checkAddonPreflight ?? checkStremioPlaybackPreflight)(
-        this.initialStream,
-        this.initialOptions.abortSignal,
-      );
-      if (preflight.status !== "reachable" || this.initialOptions.abortSignal?.aborted) {
-        this.currentCycleOptions().onPlaybackEvent?.({
-          type: "ipc-command-failed",
-          command: "spawn",
-          error: "addon stream refused: playback preflight failed",
-        });
-        await this.handleProcessTermination({ code: 1, signal: null });
-        return;
-      }
     }
 
     const proc = this.runtime.spawn([...mpvInvocation.argv, ...args], {
@@ -1595,6 +1579,7 @@ export class PersistentMpvSession {
       const active = this.activeCycle;
       this.activeCycle = null;
 
+      this.addonRelay.replace(null);
       await this.releaseInitialConf();
       await this.closeIpcSession();
       if (this.ownedSubtitleFiles) {
@@ -1728,6 +1713,7 @@ export class PersistentMpvSession {
       }
     }
 
+    this.quitting = result.endReason === "quit";
     this.activeCycle = null;
     active.resolve(result);
   }
@@ -1814,20 +1800,18 @@ export class PersistentMpvSession {
     try {
       opts.onPlaybackEvent?.(reconnectEvent("started", this.reconnectTryCount, trigger));
 
-      // An addon reload is strict-checked before anything is mutated: a stale
-      // or refused verdict must leave no pending owner and no replaced stats.
-      const reconnectAddon = isStremioPlayback(this.playbackStream);
-      if (reconnectAddon) {
-        const preflight = await (this.runtime.checkAddonPreflight ?? checkStremioPlaybackPreflight)(
-          this.playbackStream,
-          opts.abortSignal,
-        );
-        // A stale continuation must not clear a new owner's reconnectInFlight.
-        if (!isCurrent()) return false;
-        if (preflight.status !== "reachable" || opts.abortSignal?.aborted) {
+      let nextAddonRelay: AddonStreamRelayTarget | null = null;
+      if (isStremioPlayback(this.playbackStream)) {
+        const prepared = await this.addonRelay.prepare(this.playbackStream, opts.abortSignal);
+        if (!isCurrent()) {
+          if (prepared.ok) prepared.target.stop();
+          return false;
+        }
+        if (!prepared.ok) {
           this.reconnectInFlight = false;
           return false;
         }
+        nextAddonRelay = prepared.target;
       }
 
       const savedEndReason = active.stats.endReason;
@@ -1850,28 +1834,37 @@ export class PersistentMpvSession {
       this.clearReadyWorkFallback();
       this.pendingReadyWork = null;
 
-      const loadResult = await this.ipcSession.send(
-        buildPersistentLoadfileCommand(
-          this.playbackStream.url,
-          shouldSeek ? seekSeconds : 0,
-          this.playbackStream.headers,
-          {
-            ...streamLoadOptions(this.playbackStream, this.initialStream),
-            urlKind: opts.urlKind,
-            audioPreference: opts.audioPreference,
-            subtitlePreference: opts.subtitlePreference,
-            chaptersFile: this.currentChaptersFilePath ?? undefined,
-            stremioAddon: reconnectAddon,
-            networkBackend: this.mpvNetworkBackend,
-          },
-        ),
-        12_000,
-      );
+      const loadResult = await this.ipcSession
+        .send(
+          buildPersistentLoadfileCommand(
+            nextAddonRelay ? nextAddonRelay.url : this.playbackStream.url,
+            shouldSeek ? seekSeconds : 0,
+            nextAddonRelay ? nextAddonRelay.headers : this.playbackStream.headers,
+            {
+              ...streamLoadOptions(this.playbackStream, this.initialStream),
+              urlKind: opts.urlKind,
+              audioPreference: opts.audioPreference,
+              subtitlePreference: opts.subtitlePreference,
+              chaptersFile: this.currentChaptersFilePath ?? undefined,
+              networkBackend: this.mpvNetworkBackend,
+            },
+          ),
+          12_000,
+        )
+        .catch((error) => {
+          nextAddonRelay?.stop();
+          throw error;
+        });
       if (!loadResult.ok) {
+        nextAddonRelay?.stop();
         this.clearPendingFileLoadIf(reconnectLoadId, reconnectGeneration);
         throw new Error(loadResult.error ?? "loadfile failed");
       }
-      if (!this.isGenerationCurrent(reconnectGeneration)) return false;
+      if (!this.isGenerationCurrent(reconnectGeneration)) {
+        nextAddonRelay?.stop();
+        return false;
+      }
+      if (nextAddonRelay) this.addonRelay.replace(nextAddonRelay);
       void this.expectReloadedFile(reconnectLoadId, reconnectGeneration, trigger);
 
       this.reconnectBackoffUntilMs = 0;

@@ -7,7 +7,7 @@ import { plainTimerAllowed } from "../plain-mode";
 import { useStagePageSpace } from "../stage/stage-page";
 import { buildSettingsPage, resolveSettingsInitialLocation } from "./build-page";
 import { buildSettingsSubmenuView } from "./build-submenu";
-import { handleSettingsKey, type SettingsKeyResult } from "./controller";
+import { handleSettingsKey, resolveTextConfirmChoice, type SettingsKeyResult } from "./controller";
 import { clampSelectedIndex } from "./navigation";
 import { createSettingsDraftWriter } from "./persist";
 import { handleSettingsPointer } from "./pointer";
@@ -43,6 +43,7 @@ export function SettingsShell({
   readonly onStatus: (message: string | null) => void;
 }) {
   const activeActionRef = useRef<{ id: string; controller: AbortController } | null>(null);
+  const inspectAbortRef = useRef<AbortController | null>(null);
   const [state, setState] = useState<SettingsUiState>(() => {
     // Seed the draft from the live consent too — a standalone `kunai addons
     // disable` between startup and opening Settings must show "off".
@@ -156,6 +157,9 @@ export function SettingsShell({
     async (draft: SettingsUiState["draft"], phase: "editing" | "closing") => {
       try {
         await persistence.save(draft);
+        if (phase === "editing") {
+          setState((current) => ({ ...current, revision: current.revision + 1 }));
+        }
       } catch (error) {
         const detail = error instanceof Error ? error.message : String(error);
         container.diagnosticsService.record({
@@ -204,7 +208,68 @@ export function SettingsShell({
     return () => clearTimeout(timer);
   }, [state.draft, container, saveDraft]);
 
-  useEffect(() => () => activeActionRef.current?.controller.abort(), []);
+  useEffect(
+    () => () => {
+      activeActionRef.current?.controller.abort();
+      inspectAbortRef.current?.abort();
+    },
+    [],
+  );
+
+  const runTextInspect = useCallback(
+    async (settingId: string, buffer: string) => {
+      inspectAbortRef.current?.abort();
+      const def = page.defById.get(settingId);
+      if (!def || def.kind !== "text" || !def.inspect) return;
+      const controller = new AbortController();
+      inspectAbortRef.current = controller;
+      try {
+        const result = await def.inspect(buffer, registryCtx, controller.signal);
+        if (controller.signal.aborted || inspectAbortRef.current !== controller) return;
+        setState((current) => {
+          if (!current.inputMode.active || current.inputMode.settingId !== settingId) {
+            return current;
+          }
+          if (!result.ok) {
+            return {
+              ...current,
+              error: result.reason,
+              inputMode: { ...current.inputMode, checking: false, confirm: undefined },
+            };
+          }
+          return {
+            ...current,
+            error: null,
+            inputMode: {
+              ...current.inputMode,
+              checking: false,
+              confirm: {
+                summary: result.summary,
+                canonicalValue: result.canonicalValue,
+                displayName: result.displayName,
+                defaultKeep: result.defaultKeep,
+                choiceIndex: 0,
+              },
+            },
+          };
+        });
+      } catch {
+        if (controller.signal.aborted || inspectAbortRef.current !== controller) return;
+        setState((current) =>
+          current.inputMode.active && current.inputMode.settingId === settingId
+            ? {
+                ...current,
+                error: "The source could not be reached.",
+                inputMode: { ...current.inputMode, checking: false, confirm: undefined },
+              }
+            : current,
+        );
+      } finally {
+        if (inspectAbortRef.current === controller) inspectAbortRef.current = null;
+      }
+    },
+    [page.defById, registryCtx],
+  );
 
   const applyResult = (result: SettingsKeyResult) => {
     if (!result.handled || activeActionRef.current) return;
@@ -244,11 +309,30 @@ export function SettingsShell({
     if (result.runActionId) {
       void runAction(result.runActionId);
     }
+    if (result.inspectInput) {
+      void runTextInspect(result.inspectInput.settingId, result.inspectInput.buffer);
+    }
   };
 
   useInput(
     (input, key) => {
       if (commandMode) return;
+      if (state.inputMode.active && state.inputMode.checking) {
+        if (key.escape) {
+          inspectAbortRef.current?.abort();
+          inspectAbortRef.current = null;
+          setState((current) =>
+            current.inputMode.active
+              ? {
+                  ...current,
+                  error: null,
+                  inputMode: { ...current.inputMode, checking: false, confirm: undefined },
+                }
+              : current,
+          );
+        }
+        return;
+      }
       const activeActionId = activeActionRef.current?.id ?? state.activeActionId;
       if (state.busy || activeActionRef.current) {
         const activeDef = activeActionId ? page.defById.get(activeActionId) : null;
@@ -283,6 +367,16 @@ export function SettingsShell({
       status={status}
       cancellable={running?.kind === "action" && running.cancellable === true}
       panel={panel}
+      onConfirmChoice={
+        !commandMode && state.inputMode.active && state.inputMode.confirm
+          ? (keep) => {
+              const def = state.inputMode.active
+                ? page.defById.get(state.inputMode.settingId)
+                : undefined;
+              if (def?.kind === "text") applyResult(resolveTextConfirmChoice(state, def, keep));
+            }
+          : undefined
+      }
       pointer={
         commandMode || state.busy
           ? undefined

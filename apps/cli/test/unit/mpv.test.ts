@@ -406,7 +406,9 @@ test("a persistent session carries the ytdl guard even when it launches on a dir
     "/tmp/kunai-test.sock",
     { persistent: true },
   );
-  expect(args).toContain("--script-opts=ytdlautoformat-domains=");
+  expect(args).toContain(
+    "--script-opts=ytdlautoformat-domains=,ytdl_hook-exclude=%19%%.googlevideo%.com/",
+  );
 });
 
 test("a persistent launch scopes request options to the initial file", () => {
@@ -449,43 +451,14 @@ test("a persistent launch scopes request options to the initial file", () => {
   ).toBe(false);
 });
 
-test("a persistent addon launch keeps request options inside its file group", () => {
+test("a persistent loopback gateway launch confines --ytdl=no to its file group", () => {
+  const gatewayUrl = "http://127.0.0.1:43210/g/0123456789abcdef0123456789abcdef/media";
   const args = buildMpvArgs(
     {
-      url: "https://cdn.example/episode.mp4",
-      headers: { Referer: "https://provider.example/" },
-      subtitle: null,
-      displayTitle: "Ep 1",
-      stremioAddon: true,
-    },
-    "/tmp/kunai-test.sock",
-    { persistent: true },
-  );
-
-  const open = args.indexOf("--{");
-  const close = args.indexOf("--}");
-  expect(open).toBeGreaterThanOrEqual(0);
-  expect(close).toBeGreaterThan(open);
-  const scoped = args.slice(open + 1, close);
-  expect(scoped).toEqual([
-    "--referrer=https://provider.example/",
-    "--stream-lavf-o=max_redirects=0",
-    "--load-unsafe-playlists=no",
-    "--tls-verify=yes",
-    "--ytdl=no",
-    "https://cdn.example/episode.mp4",
-  ]);
-  expect(args.filter((arg) => arg.startsWith("--referrer="))).toHaveLength(1);
-});
-
-test("a persistent addon launch confines --ytdl=no to the addon file group", () => {
-  const args = buildMpvArgs(
-    {
-      url: "https://cdn.example/episode.mp4",
+      url: gatewayUrl,
       headers: {},
       subtitle: null,
       displayTitle: "Ep 1",
-      stremioAddon: true,
     },
     "/tmp/kunai-test.sock",
     { persistent: true },
@@ -501,8 +474,8 @@ test("a persistent addon launch confines --ytdl=no to the addon file group", () 
   expect(args.filter((arg) => arg === "--ytdl=no")).toHaveLength(1);
   expect(ytdlOff).toBeGreaterThan(open);
   expect(ytdlOff).toBeLessThan(close);
-  expect(args.indexOf("https://cdn.example/episode.mp4")).toBeGreaterThan(open);
-  expect(args.indexOf("https://cdn.example/episode.mp4")).toBeLessThan(close);
+  expect(args.indexOf(gatewayUrl)).toBeGreaterThan(open);
+  expect(args.indexOf(gatewayUrl)).toBeLessThan(close);
 });
 
 test("an ordinary persistent direct stream is not ytdl-disabled", () => {
@@ -514,21 +487,20 @@ test("an ordinary persistent direct stream is not ytdl-disabled", () => {
   expect(args).not.toContain("--ytdl=no");
 });
 
-test("a one-shot addon launch keeps its process-wide --ytdl=no only", () => {
+test("a one-shot loopback gateway launch keeps --ytdl=no process-wide", () => {
+  const gatewayUrl = "http://127.0.0.1:43210/g/0123456789abcdef0123456789abcdef/media";
   const args = buildMpvArgs(
     {
-      url: "https://cdn.example/episode.mp4",
+      url: gatewayUrl,
       headers: {},
       subtitle: null,
       displayTitle: "Ep 1",
-      stremioAddon: true,
     },
     null,
     {},
   );
-  const occurrences = args.flatMap((arg, index) => (arg === "--ytdl=no" ? [index] : []));
-  expect(occurrences).toHaveLength(1);
-  expect(occurrences[0]).toBeLessThan(args.indexOf("--{"));
+  expect(args.filter((arg) => arg === "--ytdl=no")).toHaveLength(1);
+  expect(args.at(-1)).toBe(gatewayUrl);
 });
 
 test("a one-shot direct stream does not get the ytdl guard", () => {

@@ -1,5 +1,5 @@
 import { spawnYtDlpWithTimeout, type YtDlpSpawn } from "./spawn-ytdlp";
-import { ytdlCliArgsFromMpvRawOptions } from "./ytdl-options";
+import { YOUTUBE_YTDLP_RETRY_SLEEP_EXPR, ytdlCliArgsFromMpvRawOptions } from "./ytdl-options";
 
 const TIMEOUT_MS = 30_000;
 
@@ -28,6 +28,8 @@ export async function findYoutubeMediaAddresses(input: {
         "--get-url",
         "--no-playlist",
         "--no-warnings",
+        "--retry-sleep",
+        YOUTUBE_YTDLP_RETRY_SLEEP_EXPR,
         ...(input.format ? ["--format", input.format] : []),
         ...ytdlCliArgsFromMpvRawOptions(input.mpvRawOptions),
         "--",

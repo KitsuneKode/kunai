@@ -1,4 +1,5 @@
 import { bindNetworkObserver } from "../services/network/network-observation";
+import { inspectPastedStremioAddon } from "../services/providers/inspect-stremio-addon";
 import { bootstrapCoreInfra, bootstrapPersistence } from "./bootstrap-persistence";
 import { bootstrapProviders } from "./bootstrap-providers";
 import { bootstrapServices } from "./bootstrap-services";
@@ -38,6 +39,8 @@ export async function createContainer(options?: ContainerOptions): Promise<Conta
     providerRegistry: providers.providerRegistry,
     playbackResolveWork: providers.playbackResolveWork,
     sourceUpdates: providers.sourceUpdates,
+    syncStremioAddons: providers.syncStremioAddons,
+    inspectStremioAddon: inspectPastedStremioAddon,
     ...services,
   };
 

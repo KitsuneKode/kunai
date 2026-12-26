@@ -1,12 +1,38 @@
 import type {
   ProviderFailure,
+  ProviderFetchPort,
   ProviderId,
   ProviderResolveInput,
   ProviderResolveResult,
   ProviderTraceEvent,
 } from "@kunai/types";
 
-import { ProviderResolveFailureError } from "./resolver";
+import { ProviderResolveAbortError, ProviderResolveFailureError } from "./resolver";
+
+export type ProviderFetchPortFactory = (providerId: ProviderId) => ProviderFetchPort | undefined;
+
+export function resolveFetchPort(
+  fetchPort: ProviderFetchPort | ProviderFetchPortFactory | undefined,
+  providerId: ProviderId,
+): ProviderFetchPort | undefined {
+  if (!fetchPort) return undefined;
+  return typeof fetchPort === "function" ? fetchPort(providerId) : fetchPort;
+}
+
+export function sleepWithAbort(ms: number, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) throw new ProviderResolveAbortError();
+  return new Promise<void>((resolve, reject) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new ProviderResolveAbortError());
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
 
 export function createTimeoutResolveResult({
   input,

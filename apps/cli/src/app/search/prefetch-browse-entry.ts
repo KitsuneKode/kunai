@@ -33,6 +33,7 @@ import type { SearchResult, ShellMode, TitleInfo } from "@/domain/types";
 import { fetchTitleDetail } from "@/services/catalog/TitleDetailService";
 import { isFinished } from "@/services/continuation/history-progress";
 import { fetchSeriesData } from "@/tmdb";
+import { getYoutubeRateLimitRemainingMs } from "@kunai/providers/youtube";
 
 export type BrowseEntryPrefetchContainer = Pick<
   Container,
@@ -49,6 +50,7 @@ export type BrowseEntryPrefetchLoaders = {
   readonly enrich: typeof enrichSelectedTitleIdentity;
   readonly fetchDetail: typeof fetchTitleDetail;
   readonly fetchSeries: typeof fetchSeriesData;
+  readonly youtubeRateLimitRemainingMs: () => number;
 };
 
 const DEFAULT_LOADERS: BrowseEntryPrefetchLoaders = {
@@ -56,6 +58,7 @@ const DEFAULT_LOADERS: BrowseEntryPrefetchLoaders = {
   enrich: enrichSelectedTitleIdentity,
   fetchDetail: fetchTitleDetail,
   fetchSeries: fetchSeriesData,
+  youtubeRateLimitRemainingMs: getYoutubeRateLimitRemainingMs,
 };
 
 /**
@@ -78,12 +81,36 @@ export async function prefetchBrowseEntrySelection(args: {
   const { container, result, signal } = args;
   if (signal.aborted || !container.connectivity.isOnline()) return;
 
-  const selectionMode = resolveShellModeForSearchResult(result, args.fallbackMode);
-  // YouTube entries resolve straight into provider playback — there is no
-  // catalog/episode chain to warm.
-  if (selectionMode === "youtube") return;
-
   const loaders: BrowseEntryPrefetchLoaders = { ...DEFAULT_LOADERS, ...args.loaders };
+
+  const selectionMode = resolveShellModeForSearchResult(result, args.fallbackMode);
+  if (selectionMode === "youtube") {
+    // Only playable single-video/Short rows go straight into playback on Enter;
+    // channels, playlists, premieres, paid videos, and rate-limited sessions stay untouched.
+    if (
+      result.resultKind === "channel" ||
+      result.resultKind === "playlist" ||
+      result.liveStatus === "upcoming" ||
+      result.paid === true ||
+      loaders.youtubeRateLimitRemainingMs() > 0 ||
+      !container.playbackResolveWork ||
+      !container.stateManager
+    ) {
+      return;
+    }
+    const { playbackResolveWork, stateManager } = container;
+    await prepareEpisodeStream(
+      { ...container, playbackResolveWork, stateManager },
+      {
+        title: titleInfoFromSearchResult(result, result.title),
+        episode: { season: 1, episode: 1 },
+        mode: "youtube",
+        providerId: "youtube",
+        signal,
+      },
+    );
+    return;
+  }
 
   try {
     const selected =

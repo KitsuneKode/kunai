@@ -85,6 +85,19 @@ describe("the failed screen", () => {
     expect(view("no-stream", { can }).actions).toEqual(["back"]);
   });
 
+  test("offers Add a source on no-stream when available, and not on unrelated failures", () => {
+    const withAdd = view("no-stream", { can: { ...ALL, "add-source": true } });
+    expect(withAdd.actions).toEqual(["source", "add-source", "retry", "tracks", "back"]);
+
+    const offline = buildFailureView({
+      problem: buildProviderResolveProblem({
+        attempts: [{ failure: { message: "getaddrinfo ENOTFOUND api.example.test" } }],
+      }),
+      can: { ...ALL, "add-source": true },
+    });
+    expect(offline.actions).toEqual(["retry", "back"]);
+  });
+
   test("an unknown failure says what was reported, without terminal escapes", () => {
     const said = buildFailureView({ problem: null, message: "\u001b[31mboom\u001b[0m", can: ALL });
     expect(said.headline).toBe("It did not start");

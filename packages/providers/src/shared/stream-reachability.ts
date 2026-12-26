@@ -6,7 +6,7 @@ import {
   type StreamReachabilityFetch,
 } from "@kunai/core";
 
-import { MAX_PROBE_BODY_BYTES, readBoundedTextBody } from "./bounded-text-body";
+import { readBoundedTextBody } from "./bounded-text-body";
 import {
   HLS_SEGMENT_PROBE_MIN_BYTES,
   isHlsMasterPlaylist,
@@ -17,15 +17,31 @@ import {
   resolveHlsSegmentUrl,
 } from "./hls-manifest";
 import type { ReadPlaylist } from "./playlists-just-read";
-import { isDefinitiveHttpStatus, isDefinitiveNetworkError } from "./refusal-classification";
+import {
+  isDefinitiveHttpStatus,
+  isDefinitiveNetworkError,
+  streamUrlHost,
+} from "./refusal-classification";
 import {
   hasFragmentedMp4Prefix,
   hasImageContainerMagic,
   hasTransportStreamSync,
   hasTransportStreamSyncAnywhere,
   isHlsContentType,
-  readIsoBox,
 } from "./segment-evidence";
+import {
+  blockedHlsTagUri,
+  DASH_MANIFEST_URL_DENY,
+  DASH_UNSUPPORTED_REASON,
+  DIRECT_MEDIA_PROBE_PREFIX_BYTES,
+  headersForTargetOrigin,
+  isDirectMediaPrefix,
+  looksLikeDashPrefix,
+  looksLikeHlsPlaylistText,
+  originOfUrl,
+  parseDirectMediaRange,
+  readPrefixBytes,
+} from "./verified-media-evidence";
 
 // The fetch-guard chain lives in @kunai/core so other runtimes (the Android
 // stream gateway under infra/player) can share the DNS/private-address rules
@@ -67,11 +83,14 @@ export type ProbeStreamReachabilityInput = {
    */
   readonly resolvesLocally?: (url: string) => boolean;
   /**
-   * Strict mode for addon streams (beta): refuse playlists, redirects and
-   * anything that is not positive direct-media evidence in a bounded prefix —
-   * a `reachable` verdict then means one self-contained file was confirmed.
+   * Strict mode for addon streams: accept direct MP4/MKV/WebM files (following
+   * guarded redirects hop by hop) and HLS playlists backed by a verifiable
+   * real media segment (every hop guarded). Refuses DASH, timeouts, and
+   * inconclusive answers.
    */
-  readonly requireDirectMedia?: boolean;
+  readonly requireVerifiedMedia?: boolean;
+  /** Resolver seam for tests; production uses the system resolver and pins its answer. */
+  readonly resolveAddresses?: (host: string) => Promise<readonly string[]>;
   /** This address's playlist, when it was read a moment ago. The video is still fetched. */
   readonly playlist?: ReadPlaylist;
   readonly timeoutMs?: number;
@@ -81,45 +100,6 @@ export type ProbeStreamReachabilityInput = {
 const DEFAULT_PROBE_TIMEOUT_MS = 3_000;
 const FMP4_PROBE_PREFIX_BYTES = 64 * 1024;
 const SEGMENT_RANGE_HEADER = `bytes=0-${FMP4_PROBE_PREFIX_BYTES - 1}`;
-// A body read past this after the prefix is already gathered is a server
-// ignoring Range and dumping the whole segment on us — cap the bleed.
-
-/** Capture a bounded prefix; stop early once positive media evidence is sufficient. */
-async function readPrefixBytes(
-  body: ReadableStream<Uint8Array> | null,
-  maxBytes: number,
-  acceptPrefix?: (prefix: Uint8Array) => boolean,
-): Promise<Uint8Array> {
-  if (!body) return new Uint8Array(0);
-  const reader = body.getReader();
-  const prefix = new Uint8Array(Math.min(maxBytes, MAX_PROBE_BODY_BYTES));
-  let seen = 0;
-  let nextCheck = HLS_SEGMENT_PROBE_MIN_BYTES;
-  try {
-    while (seen < prefix.byteLength) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (value) {
-        const count = Math.min(value.byteLength, prefix.byteLength - seen);
-        prefix.set(value.subarray(0, count), seen);
-        seen += count;
-        if (acceptPrefix && seen >= nextCheck) {
-          if (acceptPrefix(prefix.subarray(0, seen))) break;
-          // Bound structural rechecks even when the server trickles tiny chunks.
-          nextCheck = seen + HLS_SEGMENT_PROBE_MIN_BYTES;
-        }
-      }
-    }
-    await reader.cancel("probe-satisfied").catch(() => {});
-    return prefix.subarray(0, seen);
-  } catch (error) {
-    // Preserve abort/network classification rather than reporting a short body.
-    await reader.cancel("probe-failed").catch(() => {});
-    throw error;
-  } finally {
-    reader.releaseLock();
-  }
-}
 
 /** Quick manifest/segment probe used before accepting a provider candidate or handing off to mpv. */
 export async function probeStreamReachability(
@@ -135,10 +115,12 @@ export async function probeStreamReachability(
   // Compare against the captured platform fetch, not `input.fetchImpl ===
   // undefined`: defaulting to a stubbed `globalThis.fetch` used to keep DNS
   // on and treat documentation hosts as blocked-target.
-  const resolveNamesFor = input.resolvesLocally ?? (() => isGuardedPlatformFetch(fetchImpl));
+  const resolveNamesFor =
+    input.resolvesLocally ??
+    (() => Boolean(input.resolveAddresses) || isGuardedPlatformFetch(fetchImpl));
 
-  if (input.requireDirectMedia) {
-    return probeDirectMedia(input, fetchImpl, resolveNamesFor);
+  if (input.requireVerifiedMedia) {
+    return probeVerifiedMedia(input, fetchImpl, remaining, resolveNamesFor);
   }
 
   if (input.playlist || isHlsPlaylistUrl(input.url)) {
@@ -149,7 +131,7 @@ export async function probeStreamReachability(
       remaining,
       input.signal,
       resolveNamesFor,
-      input.playlist,
+      { resolveAddresses: input.resolveAddresses, playlist: input.playlist },
     );
   }
 
@@ -160,6 +142,7 @@ export async function probeStreamReachability(
       remainingMs: remaining,
       parentSignal: input.signal,
       resolveNamesFor,
+      resolveAddresses: input.resolveAddresses,
     });
     if (head.status === "reachable") {
       if (isHlsContentType(head.contentType)) {
@@ -170,6 +153,7 @@ export async function probeStreamReachability(
           remaining,
           input.signal,
           resolveNamesFor,
+          { resolveAddresses: input.resolveAddresses },
         );
       }
       return head;
@@ -188,6 +172,7 @@ export async function probeStreamReachability(
     remainingMs: remaining,
     parentSignal: input.signal,
     resolveNamesFor,
+    resolveAddresses: input.resolveAddresses,
     healthyStatus: (status) => (status >= 200 && status < 300) || status === 206,
   });
   if (get.status === "reachable" && isHlsContentType(get.contentType)) {
@@ -198,6 +183,7 @@ export async function probeStreamReachability(
       remaining,
       input.signal,
       resolveNamesFor,
+      { resolveAddresses: input.resolveAddresses },
     );
   }
   return get;
@@ -227,9 +213,12 @@ export function shouldAbortPlaybackForPreflight(
   return probe.status === "unreachable" && probe.definitive && !ipcConnected;
 }
 
-export function isHlsManifestUrl(url: string): boolean {
-  return isHlsPlaylistUrl(url);
-}
+type HlsProbeOptions = {
+  readonly resolveAddresses?: (host: string) => Promise<readonly string[]>;
+  readonly strictSegmentEvidence?: boolean;
+  readonly credentialOrigin?: string | null;
+  readonly playlist?: ReadPlaylist;
+};
 
 async function probeHlsManifest(
   fetchImpl: StreamReachabilityFetch,
@@ -238,24 +227,64 @@ async function probeHlsManifest(
   remaining: () => number,
   parentSignal: AbortSignal | undefined,
   resolveNamesFor: (url: string) => boolean,
-  playlist?: ReadPlaylist,
+  options: HlsProbeOptions = {},
 ): Promise<StreamReachabilityProbeResult> {
   if (parentSignal?.aborted || remaining() <= 0) {
     return { status: "timeout" };
   }
 
-  const master = playlist
-    ? { status: "ok" as const, ...playlist }
-    : await fetchPlaylistText(fetchImpl, url, headers, remaining, parentSignal, resolveNamesFor);
+  const credentialOrigin = options.credentialOrigin ?? originOfUrl(url);
+  const master = options.playlist
+    ? { status: "ok" as const, ...options.playlist }
+    : await fetchPlaylistText(
+        fetchImpl,
+        url,
+        headersForTargetOrigin(url, credentialOrigin, headers),
+        remaining,
+        parentSignal,
+        resolveNamesFor,
+        options.resolveAddresses,
+      );
   if (master.status !== "ok") {
     return master.result;
   }
 
-  let mediaPlaylistUrl = master.finalUrl;
-  let mediaPlaylistText = master.text;
+  return probeLoadedHlsManifest(
+    fetchImpl,
+    master.text,
+    master.finalUrl,
+    headers,
+    remaining,
+    parentSignal,
+    resolveNamesFor,
+    { ...options, credentialOrigin },
+  );
+}
 
-  if (isHlsMasterPlaylist(master.text)) {
-    const variantPath = parseFirstHlsVariantPath(master.text);
+async function probeLoadedHlsManifest(
+  fetchImpl: StreamReachabilityFetch,
+  initialText: string,
+  initialFinalUrl: string,
+  headers: Record<string, string>,
+  remaining: () => number,
+  parentSignal: AbortSignal | undefined,
+  resolveNamesFor: (url: string) => boolean,
+  options: HlsProbeOptions = {},
+): Promise<StreamReachabilityProbeResult> {
+  const credentialOrigin = options.credentialOrigin ?? originOfUrl(initialFinalUrl);
+  if (options.strictSegmentEvidence && !looksLikeHlsPlaylistText(initialText)) {
+    return {
+      status: "unreachable",
+      reason: "HLS playlist missing #EXTM3U header",
+      definitive: true,
+    };
+  }
+
+  let mediaPlaylistUrl = initialFinalUrl;
+  let mediaPlaylistText = initialText;
+
+  if (isHlsMasterPlaylist(initialText)) {
+    const variantPath = parseFirstHlsVariantPath(initialText);
     if (!variantPath) {
       return {
         status: "unreachable",
@@ -267,23 +296,38 @@ async function probeHlsManifest(
     // fetchPlaylistText is what keeps it pointing somewhere public.
     // Relative variant URIs resolve against the redirected master URL, not the
     // initial URL before redirects.
-    mediaPlaylistUrl = resolveHlsPlaylistUrl(master.finalUrl, variantPath);
+    mediaPlaylistUrl = resolveHlsPlaylistUrl(initialFinalUrl, variantPath);
     if (parentSignal?.aborted || remaining() <= 0) {
       return { status: "timeout" };
     }
     const variant = await fetchPlaylistText(
       fetchImpl,
       mediaPlaylistUrl,
-      headers,
+      headersForTargetOrigin(mediaPlaylistUrl, credentialOrigin, headers),
       remaining,
       parentSignal,
       resolveNamesFor,
+      options.resolveAddresses,
     );
     if (variant.status !== "ok") {
       return variant.result;
     }
     mediaPlaylistUrl = variant.finalUrl;
     mediaPlaylistText = variant.text;
+    if (options.strictSegmentEvidence && !looksLikeHlsPlaylistText(mediaPlaylistText)) {
+      return {
+        status: "unreachable",
+        reason: "HLS media playlist missing #EXTM3U header",
+        definitive: true,
+      };
+    }
+  }
+
+  if (options.strictSegmentEvidence) {
+    const blockedTag = blockedHlsTagUri(mediaPlaylistText, mediaPlaylistUrl);
+    if (blockedTag) {
+      return hostUnreachable(`HLS tag blocked: ${blockedTag.reason}`, true, blockedTag.url);
+    }
   }
 
   const segmentPath = parseFirstHlsMediaSegmentPath(mediaPlaylistText);
@@ -297,13 +341,19 @@ async function probeHlsManifest(
   }
 
   const segmentUrl = resolveHlsSegmentUrl(mediaPlaylistUrl, segmentPath);
+  const encrypted = /#EXT-X-KEY:[^\r\n]*METHOD=(?:AES-128|SAMPLE-AES)/i.test(mediaPlaylistText);
   return probeHlsMediaSegment(
     fetchImpl,
     segmentUrl,
-    headers,
+    headersForTargetOrigin(segmentUrl, credentialOrigin, headers),
     remaining,
     parentSignal,
     resolveNamesFor,
+    {
+      resolveAddresses: options.resolveAddresses,
+      strictSegmentEvidence: options.strictSegmentEvidence,
+      encrypted,
+    },
   );
 }
 
@@ -314,6 +364,7 @@ async function fetchPlaylistText(
   remaining: () => number,
   parentSignal: AbortSignal | undefined,
   resolveNamesFor: (url: string) => boolean,
+  resolveAddresses?: (host: string) => Promise<readonly string[]>,
 ): Promise<
   | { readonly status: "ok"; readonly text: string; readonly finalUrl: string }
   | { readonly status: "fail"; readonly result: StreamReachabilityProbeResult }
@@ -334,6 +385,7 @@ async function fetchPlaylistText(
       remaining,
       parentSignal,
       resolveNamesFor,
+      resolveAddresses,
     });
     if (outcome.kind === "timeout") {
       return { status: "fail", result: { status: "timeout" } };
@@ -388,6 +440,11 @@ async function probeHlsMediaSegment(
   remaining: () => number,
   parentSignal: AbortSignal | undefined,
   resolveNamesFor: (url: string) => boolean,
+  options: {
+    readonly resolveAddresses?: (host: string) => Promise<readonly string[]>;
+    readonly strictSegmentEvidence?: boolean;
+    readonly encrypted?: boolean;
+  } = {},
 ): Promise<StreamReachabilityProbeResult> {
   if (parentSignal?.aborted || remaining() <= 0) {
     return { status: "timeout" };
@@ -408,6 +465,7 @@ async function probeHlsMediaSegment(
       remaining,
       parentSignal,
       resolveNamesFor,
+      resolveAddresses: options.resolveAddresses,
     });
     if (outcome.kind === "timeout") return { status: "timeout" };
     if (outcome.kind === "blocked") {
@@ -431,14 +489,23 @@ async function probeHlsMediaSegment(
     // Image-labelled segments are either decoys or TS behind a disguise; read
     // far enough to tell, stopping as soon as media evidence appears.
     const imageLabeled = contentType.startsWith("image/");
+    const strictUnencrypted = Boolean(options.strictSegmentEvidence && !options.encrypted);
+    const hasPositiveSegmentMedia = (prefix: Uint8Array) =>
+      hasTransportStreamSyncAnywhere(prefix) ||
+      hasFragmentedMp4Prefix(prefix) ||
+      isDirectMediaPrefix(prefix, false);
     const firstBytes = await readPrefixBytes(
       response.body,
-      htmlLabeled || imageLabeled ? FMP4_PROBE_PREFIX_BYTES : HLS_SEGMENT_PROBE_MIN_BYTES,
+      htmlLabeled || imageLabeled || strictUnencrypted
+        ? FMP4_PROBE_PREFIX_BYTES
+        : HLS_SEGMENT_PROBE_MIN_BYTES,
       htmlLabeled
         ? (prefix) => hasTransportStreamSync(prefix) || hasFragmentedMp4Prefix(prefix)
-        : imageLabeled
-          ? (prefix) => hasTransportStreamSyncAnywhere(prefix) || hasFragmentedMp4Prefix(prefix)
-          : undefined,
+        : strictUnencrypted
+          ? hasPositiveSegmentMedia
+          : imageLabeled
+            ? (prefix) => hasTransportStreamSyncAnywhere(prefix) || hasFragmentedMp4Prefix(prefix)
+            : undefined,
     );
     // Some media CDNs mislabel TS/fMP4 as HTML. Only positive media evidence may
     // override that refusal; HTML, short bodies and ambiguous text still fail.
@@ -472,6 +539,27 @@ async function probeHlsMediaSegment(
       };
     }
 
+    if (strictUnencrypted && !hasPositiveSegmentMedia(firstBytes)) {
+      return {
+        status: "unreachable",
+        reason: "HLS segment lacks verifiable media bytes",
+        definitive: true,
+      };
+    }
+    if (
+      options.strictSegmentEvidence &&
+      options.encrypted &&
+      (contentType.startsWith("text/") ||
+        contentType.includes("application/json") ||
+        contentType.includes("application/xml"))
+    ) {
+      return {
+        status: "unreachable",
+        reason: `HLS segment unreachable: unexpected content-type ${contentType}`,
+        definitive: true,
+      };
+    }
+
     return { status: "reachable" };
   } catch (error) {
     if (deadline.signal.aborted || parentSignal?.aborted) {
@@ -498,6 +586,7 @@ async function probeHttpStatus(
     readonly parentSignal?: AbortSignal;
     readonly healthyStatus?: (status: number) => boolean;
     readonly resolveNamesFor: (url: string) => boolean;
+    readonly resolveAddresses?: (host: string) => Promise<readonly string[]>;
   },
 ): Promise<StreamReachabilityProbeResult> {
   if (options.parentSignal?.aborted) {
@@ -521,6 +610,7 @@ async function probeHttpStatus(
       remaining: options.remainingMs,
       parentSignal: options.parentSignal,
       resolveNamesFor: options.resolveNamesFor,
+      resolveAddresses: options.resolveAddresses,
     });
     if (outcome.kind === "timeout") return { status: "timeout" };
     if (outcome.kind === "blocked") {
@@ -551,194 +641,21 @@ async function probeHttpStatus(
   }
 }
 
-/** Strict addon probes read this many bytes of evidence and nothing more. */
-const DIRECT_MEDIA_PROBE_PREFIX_BYTES = 4096;
-/** Playlist-looking paths are refused before any request is dispatched. */
-const DIRECT_MEDIA_URL_DENY = /\.(?:m3u8?|mpd)$/i;
-
-interface EbmlVint {
-  readonly value: number;
-  readonly end: number;
-}
-
 /**
- * One EBML variable-length integer at `offset`. With `keepMarker` the leading
- * marker bit stays in the value (element IDs); without it the marker is
- * stripped (element sizes) and the all-ones "unknown length" form is refused.
+ * The addon strict probe: verifies either a direct MP4-family/Matroska/WebM
+ * file (following guarded redirects hop by hop) or an HLS playlist backed by
+ * positive segment evidence (every hop guarded). DASH manifests, timeouts,
+ * and unclear answers are refused.
  */
-function readEbmlVint(
-  view: DataView,
-  offset: number,
-  limit: number,
-  keepMarker: boolean,
-): EbmlVint | null {
-  if (offset >= limit) return null;
-  const first = view.getUint8(offset);
-  if (first === 0) return null;
-  let marker = 0x80;
-  let width = 1;
-  while ((first & marker) === 0) {
-    marker >>= 1;
-    width += 1;
-  }
-  const end = offset + width;
-  if (end > limit || (keepMarker && width > 4)) return null;
-  let value = keepMarker ? first : first & (marker - 1);
-  let allOnes = value === marker - 1;
-  for (let index = offset + 1; index < end; index += 1) {
-    const byte = view.getUint8(index);
-    value = value * 256 + byte;
-    allOnes = allOnes && byte === 0xff;
-  }
-  return Number.isSafeInteger(value) && (keepMarker || !allOnes) ? { value, end } : null;
-}
-
-/**
- * The EBML magic is only a container claim; the DocType element inside the
- * header is what names the format as "webm" or "matroska". Anything else —
- * a truncated header, an unsupported DocType, "webm" bytes under an unrelated
- * element ID — is not positive media evidence.
- */
-/** Where the EBML header ends when it names a webm/matroska DocType, else null. */
-function matroskaHeaderEnd(view: DataView): number | null {
-  const header = readEbmlVint(view, 4, view.byteLength, false);
-  if (!header) return null;
-  const end = header.end + header.value;
-  if (end > view.byteLength) return null;
-  let docType: string | undefined;
-  for (let offset = header.end; offset < end;) {
-    const id = readEbmlVint(view, offset, end, true);
-    if (!id) return null;
-    const size = readEbmlVint(view, id.end, end, false);
-    if (!size || size.value > end - size.end) return null;
-    offset = size.end + size.value;
-    if (id.value !== 0x4282) continue;
-    if (docType !== undefined) return null;
-    const bytes = new Uint8Array(view.buffer, view.byteOffset + size.end, size.value);
-    let decoded = new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes);
-    while (decoded.endsWith("\0")) decoded = decoded.slice(0, -1);
-    docType = decoded;
-  }
-  return docType === "webm" || docType === "matroska" ? end : null;
-}
-
-const MATROSKA_SEGMENT_ID = 0x18538067;
-
-/**
- * A complete Matroska/WebM body must continue past its EBML header into a
- * Segment element with payload; a body that ends at the header is a header
- * with no media. The Segment size may be the "unknown length" form streams use.
- */
-function hasMatroskaSegment(view: DataView, headerEnd: number): boolean {
-  const id = readEbmlVint(view, headerEnd, view.byteLength, true);
-  if (!id || id.value !== MATROSKA_SEGMENT_ID || id.end >= view.byteLength) return false;
-  const first = view.getUint8(id.end);
-  if (first === 0) return false;
-  let width = 1;
-  for (let marker = 0x80; (first & marker) === 0; marker >>= 1) width += 1;
-  return id.end + width < view.byteLength;
-}
-
-interface DirectMediaRange {
-  readonly length: number;
-  readonly complete: boolean;
-}
-
-/**
- * The only partial answer with evidentiary value is `bytes 0-N` — the same
- * leading span the probe asked for. A missing, malformed, nonzero-offset, or
- * impossible Content-Range means the server did not honor the request shape.
- */
-function parseDirectMediaRange(value: string | null): DirectMediaRange | null {
-  const match = /^bytes 0-([0-9]+)\/([0-9]+|\*)$/i.exec(value ?? "");
-  if (!match) return null;
-  const last = Number(match[1]);
-  if (!Number.isSafeInteger(last) || last >= DIRECT_MEDIA_PROBE_PREFIX_BYTES) return null;
-  const length = last + 1;
-  if (match[2] === "*") return { length, complete: false };
-  const total = Number(match[2]);
-  return Number.isSafeInteger(total) && total >= length
-    ? { length, complete: total === length }
-    : null;
-}
-
-/**
- * Positive identification of a self-contained media file prefix.
- *
- * MP4-family files open with an `ftyp` box whose own payload must hold a major
- * brand and minor version; on a *complete* body the prefix must run past that
- * first box, because a file that ends at its `ftyp` is a header with no media.
- * Matroska/WebM open with the EBML magic and name their DocType inside the
- * header, so the magic alone is not enough either.
- */
-function isDirectMediaPrefix(prefix: Uint8Array, complete: boolean): boolean {
-  if (prefix.byteLength < 8) return false;
-  const view = new DataView(prefix.buffer, prefix.byteOffset, prefix.byteLength);
-  if (view.getUint32(0) === 0x1a45dfa3) {
-    const headerEnd = matroskaHeaderEnd(view);
-    if (headerEnd === null) return false;
-    return !complete || hasMatroskaSegment(view, headerEnd);
-  }
-  const box = readIsoBox(view, 0);
-  if (!box || box.type !== "ftyp" || box.end - box.payload < 8 || box.end > view.byteLength) {
-    return false;
-  }
-  // A complete body must also hold at least one more complete, known top-level
-  // box — an ftyp header alone, or trailing bytes that parse as nothing, is a
-  // header with no media.
-  return !complete || hasCompleteMp4Boxes(view, box.end);
-}
-
-/** Top-level ISO boxes that count as media evidence after `ftyp`. */
-const MP4_TOP_LEVEL_BOXES = new Set([
-  "moov",
-  "mdat",
-  "moof",
-  "free",
-  "skip",
-  "wide",
-  "sidx",
-  "styp",
-  "pdin",
-  "meta",
-  "mfra",
-]);
-
-/**
- * Every box after `ftyp` must parse and fit the body. Unknown-but-complete
- * boxes are tolerated either side of the media boxes — `known` requires at
- * least one recognized top-level box, so a prefix of nothing but foreign
- * boxes still refuses.
- */
-function hasCompleteMp4Boxes(view: DataView, offset: number): boolean {
-  let known = false;
-  while (offset < view.byteLength) {
-    const next = readIsoBox(view, offset);
-    if (!next) return false;
-    const end = next.end === Number.POSITIVE_INFINITY ? view.byteLength : next.end;
-    if (end > view.byteLength || (next.type === "uuid" && end - next.payload < 16)) return false;
-    known ||= MP4_TOP_LEVEL_BOXES.has(next.type);
-    offset = end;
-  }
-  return known;
-}
-
-/**
- * The addon strict probe: one redirect-free range GET whose body must prove a
- * direct MP4-family or Matroska/WebM file. Playlist URLs are refused before
- * the request exists, and every non-2xx answer — including any redirect —
- * ends the probe. A rotating manifest can never answer this shape, which is
- * the point: `reachable` here attests a bounded media object, not just a live
- * URL.
- */
-async function probeDirectMedia(
+async function probeVerifiedMedia(
   input: ProbeStreamReachabilityInput,
   fetchImpl: StreamReachabilityFetch,
+  remaining: () => number,
   resolveNamesFor: (url: string) => boolean,
 ): Promise<StreamReachabilityProbeResult> {
   try {
-    if (DIRECT_MEDIA_URL_DENY.test(new URL(input.url).pathname)) {
-      return { status: "unreachable", reason: "unsupported-direct-media", definitive: true };
+    if (DASH_MANIFEST_URL_DENY.test(new URL(input.url).pathname)) {
+      return { status: "unreachable", reason: DASH_UNSUPPORTED_REASON, definitive: true };
     }
   } catch {
     // An unparseable URL is refused by the guarded fetch below.
@@ -752,6 +669,21 @@ async function probeDirectMedia(
   });
   if (hasCustomRange) {
     return { status: "unreachable", reason: "unsupported-direct-media", definitive: true };
+  }
+  if (isHlsPlaylistUrl(input.url)) {
+    return probeHlsManifest(
+      fetchImpl,
+      input.url,
+      headers,
+      remaining,
+      input.signal,
+      resolveNamesFor,
+      {
+        resolveAddresses: input.resolveAddresses,
+        strictSegmentEvidence: true,
+        credentialOrigin: originOfUrl(input.url),
+      },
+    );
   }
   const signal = input.signal
     ? AbortSignal.any([
@@ -773,7 +705,8 @@ async function probeDirectMedia(
       remaining: () => 1,
       parentSignal: signal,
       resolveNamesFor,
-      followRedirects: false,
+      resolveAddresses: input.resolveAddresses,
+      followRedirects: true,
     });
     if (outcome.kind === "timeout") return { status: "timeout" };
     if (outcome.kind === "blocked") {
@@ -782,7 +715,7 @@ async function probeDirectMedia(
     const response = outcome.response;
     if (response.status >= 300 && response.status < 400) {
       await response.body?.cancel().catch(() => undefined);
-      return { status: "unreachable", reason: "redirect-refused", definitive: true };
+      return { status: "unreachable", reason: "too-many-redirects", definitive: true };
     }
     if (response.status < 200 || response.status >= 300) {
       await response.body?.cancel().catch(() => undefined);
@@ -791,6 +724,59 @@ async function probeDirectMedia(
         reason: `HTTP ${response.status}`,
         definitive: isDefinitiveHttpStatus(response.status),
       };
+    }
+    const contentType = response.headers.get("content-type") ?? "";
+    const finalPathname = (() => {
+      try {
+        return new URL(outcome.finalUrl).pathname;
+      } catch {
+        return "";
+      }
+    })();
+    if (DASH_MANIFEST_URL_DENY.test(finalPathname) || /dash\+xml/i.test(contentType)) {
+      await response.body?.cancel().catch(() => undefined);
+      return { status: "unreachable", reason: DASH_UNSUPPORTED_REASON, definitive: true };
+    }
+    const credentialOrigin = originOfUrl(input.url);
+    if (isHlsPlaylistUrl(outcome.finalUrl) || isHlsContentType(contentType)) {
+      if (response.status === 200) {
+        const text = await readBoundedTextBody(response.body);
+        if (text === null) {
+          return {
+            status: "unreachable",
+            reason: "playlist body empty or above probe cap",
+            definitive: true,
+          };
+        }
+        return probeLoadedHlsManifest(
+          fetchImpl,
+          text,
+          outcome.finalUrl,
+          headers,
+          remaining,
+          signal,
+          resolveNamesFor,
+          {
+            resolveAddresses: input.resolveAddresses,
+            strictSegmentEvidence: true,
+            credentialOrigin,
+          },
+        );
+      }
+      await response.body?.cancel().catch(() => undefined);
+      return probeHlsManifest(
+        fetchImpl,
+        outcome.finalUrl,
+        headers,
+        remaining,
+        signal,
+        resolveNamesFor,
+        {
+          resolveAddresses: input.resolveAddresses,
+          strictSegmentEvidence: true,
+          credentialOrigin,
+        },
+      );
     }
     const range =
       response.status === 206 ? parseDirectMediaRange(response.headers.get("content-range")) : null;
@@ -814,6 +800,25 @@ async function probeDirectMedia(
       response.body,
       (range?.length ?? DIRECT_MEDIA_PROBE_PREFIX_BYTES) + 1,
     );
+    const sniffedText = new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes.subarray(0, 64));
+    if (looksLikeHlsPlaylistText(sniffedText)) {
+      return probeHlsManifest(
+        fetchImpl,
+        outcome.finalUrl,
+        headers,
+        remaining,
+        signal,
+        resolveNamesFor,
+        {
+          resolveAddresses: input.resolveAddresses,
+          strictSegmentEvidence: true,
+          credentialOrigin,
+        },
+      );
+    }
+    if (looksLikeDashPrefix(bytes)) {
+      return { status: "unreachable", reason: DASH_UNSUPPORTED_REASON, definitive: true };
+    }
     if (range && bytes.byteLength !== range.length) {
       return { status: "unreachable", reason: "unsupported-direct-media", definitive: true };
     }
@@ -845,12 +850,4 @@ function hostUnreachable(
     refusalScope: "host",
     refusalHost: streamUrlHost(url),
   };
-}
-
-export function streamUrlHost(url: string | undefined): string {
-  try {
-    return new URL(url ?? "").host.toLowerCase();
-  } catch {
-    return "";
-  }
 }

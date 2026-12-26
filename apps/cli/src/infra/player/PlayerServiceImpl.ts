@@ -26,6 +26,7 @@ import { isTerminalHlsHttpStatus } from "@/services/playback/hls-manifest-materi
 import { materializePlaybackMediaForPlayback } from "@/services/playback/playback-media-materializer";
 import { isStremioPlayback } from "@/services/playback/stream-health-check";
 
+import { beforeStopping } from "./before-stopping";
 import {
   startHlsRelay,
   streamNeedsHlsRelay,
@@ -50,11 +51,7 @@ import {
 } from "./playback-failure-classifier";
 import type { PlayerPresentationPort } from "./player-presentation-port";
 import { nonInteractivePlayerPresentation } from "./player-presentation-port";
-import type {
-  ActivePlayerControl,
-  MpvRequestedAction,
-  PlayerControlService,
-} from "./PlayerControlService";
+import type { MpvRequestedAction, PlayerControlService } from "./PlayerControlService";
 import type {
   PlayerOptions,
   PlayerPlaybackEvent,
@@ -63,6 +60,12 @@ import type {
 } from "./PlayerService";
 import { promptlessResumeStartAt } from "./promptless-resume-start";
 import { streamLoadOptions } from "./stream-load-options";
+import {
+  directYoutubeFallbackDiagnosticContext,
+  runWithDirectYoutubeFallback,
+  safeUrlHost,
+  toDirectYoutubePlaybackStream,
+} from "./youtube-direct-playback";
 type PlaybackTargets = Pick<PlayerCycleOptions, "urlKind" | "subtitleUrlKind" | "subtitleMedia">;
 
 export class PlayerServiceImpl implements PlayerService {
@@ -121,6 +124,9 @@ export class PlayerServiceImpl implements PlayerService {
     this.invalidateProcessGeneration();
     this.stopActiveHlsRelay("session-release");
   }
+
+  /** Set when someone stops playback, so a failed first try is not tried again. */
+  private stopRequested = false;
 
   private isCurrentGeneration(generation: PlaybackGeneration): boolean {
     return isSamePlaybackGeneration(generation, this.currentGeneration);
@@ -201,56 +207,55 @@ export class PlayerServiceImpl implements PlayerService {
     generation: PlaybackGeneration,
     retiredGeneration: PlaybackGeneration | null,
   ): Promise<PlaybackResult> {
-    const publish = wrapPlaybackEventDiagnostics({
-      generation,
-      handler: options.onPlaybackEvent,
-      correlation: options.correlation,
-      isCurrentGeneration: (candidate) => this.isCurrentGeneration(candidate),
-      diagnostics: this.deps.diagnostics,
-    });
+    const publisherFor = (owner: PlaybackGeneration) =>
+      wrapPlaybackEventDiagnostics({
+        generation: owner,
+        handler: options.onPlaybackEvent,
+        correlation: options.correlation,
+        isCurrentGeneration: (candidate) => this.isCurrentGeneration(candidate),
+        diagnostics: this.deps.diagnostics,
+      });
+    const publish = publisherFor(generation);
+    this.stopRequested = false;
     let terminalHlsFailure: { readonly detail?: string; readonly httpStatus?: number } | null =
       null;
-    // Addon streams are remote direct-media files that must reach mpv exactly
-    // as verified: no manifest materialization and no HLS relay.
     const stremioAddon = isStremioPlayback(stream);
-    const materialized = stremioAddon
-      ? {
-          stream,
-          kind: "none" as const,
-          cleanup: async () => {},
-        }
-      : await materializePlaybackMediaForPlayback(
-          stream,
-          (reason, detail, httpStatus) => {
-            if (
-              reason === "blocked-target" ||
-              (reason === "http-error" && isTerminalHlsHttpStatus(httpStatus))
-            ) {
-              terminalHlsFailure = { detail, httpStatus };
-              return;
-            }
-            // Falling through to the direct URL is fine, but a CDN that blocks our fetch
-            // must be visible: look here first when a stream plays only in a browser.
-            if (reason !== "fetch-failed" && reason !== "http-error") return;
-            this.deps.diagnostics.record(
-              buildPlaybackDiagnosticEvent({
-                operation: "mpv.hls-manifest.materialize-skipped",
-                status: "failed",
-                severity: "degraded",
-                failureClass: "http",
-                message: "HLS manifest prefetch failed — using the direct stream URL",
-                correlation: options.correlation,
-                context: {
-                  reason,
-                  detail: detail?.slice(0, 160),
-                  streamHost: safeUrlHost(stream.url),
-                },
-              }),
-            );
-          },
-          options.abortSignal,
-          { audio: options.audioPreference, quality: options.qualityPreference },
-        );
+    const directYoutubeStream = toDirectYoutubePlaybackStream(stream);
+    const materialized =
+      stremioAddon || directYoutubeStream
+        ? { stream: directYoutubeStream ?? stream, kind: "none" as const, cleanup: async () => {} }
+        : await materializePlaybackMediaForPlayback(
+            stream,
+            (reason, detail, httpStatus) => {
+              if (
+                reason === "blocked-target" ||
+                (reason === "http-error" && isTerminalHlsHttpStatus(httpStatus))
+              ) {
+                terminalHlsFailure = { detail, httpStatus };
+                return;
+              }
+              // Falling through to the direct URL is fine, but a CDN that blocks our fetch
+              // must be visible: look here first when a stream plays only in a browser.
+              if (reason !== "fetch-failed" && reason !== "http-error") return;
+              this.deps.diagnostics.record(
+                buildPlaybackDiagnosticEvent({
+                  operation: "mpv.hls-manifest.materialize-skipped",
+                  status: "failed",
+                  severity: "degraded",
+                  failureClass: "http",
+                  message: "HLS manifest prefetch failed — using the direct stream URL",
+                  correlation: options.correlation,
+                  context: {
+                    reason,
+                    detail: detail?.slice(0, 160),
+                    streamHost: safeUrlHost(stream.url),
+                  },
+                }),
+              );
+            },
+            options.abortSignal,
+            { audio: options.audioPreference, quality: options.qualityPreference },
+          );
     if (terminalHlsFailure !== null) {
       const failure = terminalHlsFailure as {
         readonly detail?: string;
@@ -302,7 +307,9 @@ export class PlayerServiceImpl implements PlayerService {
 
     // Stop any prior cycle relay before starting a new one (autoplay-chain source swaps).
     this.stopActiveHlsRelay("session-release");
-    if (!stremioAddon) playbackStream = this.maybeStartHlsRelay(playbackStream, options);
+    if (!stremioAddon && !directYoutubeStream) {
+      playbackStream = this.maybeStartHlsRelay(playbackStream, options);
+    }
 
     publish({ type: "launching-player" });
     const presentation = this.deps.presentation ?? nonInteractivePlayerPresentation;
@@ -360,22 +367,38 @@ export class PlayerServiceImpl implements PlayerService {
           ? "local"
           : "remote";
       const targets: PlaybackTargets = { urlKind, subtitleUrlKind, subtitleMedia: stream };
-      const result =
+      const runAttempt = (
+        candidate: StreamInfo,
+        emit: (event: PlayerPlaybackEvent) => void,
+        retire: PlaybackGeneration | null,
+      ) =>
         options.playbackMode === "autoplay-chain"
-          ? await this.playAutoplayChainStream(
-              playbackStream,
-              options,
-              targets,
-              publish,
-              retiredGeneration,
-            )
-          : await this.playOneShotStream(
-              playbackStream,
-              options,
-              targets,
-              publish,
-              retiredGeneration,
-            );
+          ? this.playAutoplayChainStream(candidate, options, targets, emit, retire)
+          : this.playOneShotStream(candidate, options, targets, emit, retire);
+
+      const result = directYoutubeStream
+        ? await runWithDirectYoutubeFallback({
+            publish,
+            aborted: () =>
+              this.stopRequested || this.shuttingDown || options.abortSignal?.aborted === true,
+            runDirect: (gated) => runAttempt(playbackStream, gated, retiredGeneration),
+            onFallback: () =>
+              this.deps.diagnostics.record(
+                buildPlaybackDiagnosticEvent({
+                  ...directYoutubeFallbackDiagnosticContext(playbackStream.url),
+                  correlation: options.correlation,
+                }),
+              ),
+            runFallback: () => {
+              if (this.isCurrentGeneration(generation)) return runAttempt(stream, publish, null);
+              // The first window is gone, so this one needs its own generation,
+              // or everything it reports would be thrown away.
+              const replacement = this.activateGeneration(false);
+              options.onGenerationActivated?.(replacement);
+              return runAttempt(stream, publisherFor(replacement), null);
+            },
+          })
+        : await runAttempt(playbackStream, publish, retiredGeneration);
 
       this.deps.logger.info("MPV playback complete", {
         watchedSeconds: result.watchedSeconds,
@@ -537,31 +560,13 @@ export class PlayerServiceImpl implements PlayerService {
     }
     if (!this.isCurrentGeneration(generation)) return;
     this.activeControlGeneration = generation;
-    this.deps.playerControl.setActive(this.guardControlGenerations(control));
-  }
-
-  /**
-   * Stop is authoritative, so it retires its generation *before* the command
-   * leaves for mpv. Otherwise the events mpv emits while quitting — end-file,
-   * a final progress tick, a reconnect completion — would still look current
-   * and could revive a session the user just stopped.
-   */
-  private guardControlGenerations(control: ActivePlayerControl): ActivePlayerControl {
-    return {
-      ...control,
-      stop: async (reason?: string) => {
-        this.invalidateProcessGeneration();
-        await control.stop(reason);
-      },
-      ...(control.stopCurrentFile
-        ? {
-            stopCurrentFile: async (reason?: string) => {
-              this.invalidateCycleGeneration();
-              await control.stopCurrentFile?.(reason);
-            },
-          }
-        : null),
-    };
+    this.deps.playerControl.setActive(
+      beforeStopping(control, (what) => {
+        this.stopRequested = true;
+        if (what === "player") this.invalidateProcessGeneration();
+        else this.invalidateCycleGeneration();
+      }),
+    );
   }
 
   /**
@@ -956,11 +961,7 @@ export class PlayerServiceImpl implements PlayerService {
           context: { error: message.slice(0, 160), streamHost: safeUrlHost(stream.url) },
         }),
       );
-      // Degrade to the direct URL instead of failing playback outright. The relay
-      // exists because these CDNs reject mpv's TLS handshake, so a direct attempt
-      // will probably fail too — but "probably" is not "certainly", and a missing
-      // curl or an unavailable local port must not be the reason a stream that
-      // used to play now cannot start at all.
+      // Degrade to the direct URL instead of failing outright when curl or a port is missing.
       this.deps.logger.warn("HLS relay unavailable — falling back to the direct stream URL", {
         error: message,
         streamHost: safeUrlHost(stream.url),
@@ -985,13 +986,4 @@ function formatLocalPlaybackTitle(source: LocalPlaybackSource): string {
     episode: source.episode,
   });
   return `${source.titleName}, ${positionLabel ?? kindLabel}`;
-}
-
-function safeUrlHost(url: string | null | undefined): string | null {
-  if (!url) return null;
-  try {
-    return new URL(url).hostname;
-  } catch {
-    return null;
-  }
 }

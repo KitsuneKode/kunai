@@ -5,6 +5,7 @@ import { join, relative } from "node:path";
 
 import {
   SubtitleFiles,
+  openWithSubtitlesOnDisk,
   prepareLaunchSubtitles,
   resolvePlayerSubtitle,
 } from "@/infra/player/subtitle-files";
@@ -185,4 +186,20 @@ describe("prepareLaunchSubtitles", () => {
     expect(existsSync(path)).toBe(false);
     expect(existsSync(dir)).toBe(false);
   });
+});
+
+test("a slow subtitle server does not hold back the window, and is asked only once", async () => {
+  const answer = Promise.withResolvers<{ bytes: Uint8Array; extension: "srt" }>();
+  let asked = 0;
+  const files = new SubtitleFiles(() => {
+    asked += 1;
+    return answer.promise;
+  });
+  const url = "https://subs.example.com/en.srt";
+  const now = await openWithSubtitlesOnDisk({ subtitle: url, subtitleTracks: [{ url }] }, files);
+  expect(now.subtitle).toBeNull();
+  answer.resolve({ bytes: new TextEncoder().encode(SRT), extension: "srt" });
+  expect(await files.localize(url)).toMatch(/\.srt$/);
+  expect(asked).toBe(1);
+  await files.close();
 });

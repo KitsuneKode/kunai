@@ -7,6 +7,7 @@ import {
 } from "@kunai/providers";
 import type { ProviderResolveResult, SubtitleCandidate } from "@kunai/types";
 
+import { extractDirectMediaFromCandidate } from "./direct-media-extract";
 import {
   resolveYtdlFormatFromCandidate,
   resolveYoutubeYtdlRawOptions,
@@ -90,6 +91,7 @@ export function providerResolveResultToStreamInfo(
     isLive: liveMetadata?.isLive === true || liveMetadata?.liveStatus === "live",
     liveStatus: liveMetadata?.liveStatus,
     ...(liveMetadata?.audioOnly === true ? { audioOnly: true } : undefined),
+    directMedia: extractDirectMediaFromCandidate(selected),
     subtitle: pickedSubtitle?.url,
     subtitleList,
     subtitleSource,

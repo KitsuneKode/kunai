@@ -30,6 +30,8 @@ export interface ProviderRegistry {
   getDefaultForMode(mode: ShellMode): Provider;
   getMetadata(id: string): ProviderMetadata | undefined;
   setPriority(options: ProviderRegistryOptions): void;
+  /** Reconcile registered providers with live additions/removals on the engine. */
+  syncModules(): void;
 }
 
 export interface ProviderRegistryOptions {
@@ -60,117 +62,131 @@ export class ProviderRegistryImpl implements ProviderRegistry {
     private readonly isAvailable: (id: string) => boolean = () => true,
   ) {
     this.rebuildPriorityRanks();
-    for (const module of engine.modules) {
-      const lane = resolveProviderLaneFromModule(module);
-      const shellMode: ShellMode =
-        lane === "youtube" ? "youtube" : lane === "anime" ? "anime" : "series";
-      const provider = createProviderFromModule(module, {
-        mode: shellMode,
-        search: module.search
-          ? async (query, opts, signal?) => {
-              if (!isProviderEnabled(this.options.disabledProviderIds, module.providerId))
-                return null;
-              const results = await module.search?.(
-                {
-                  query,
-                  preferredAudioLanguage: opts.audioPreference,
-                  preferredSubtitleLanguage: opts.subtitlePreference,
-                  preferredResultKind: opts.resultKind,
-                },
-                this.engine.createRuntimeContext(module.providerId, signal),
-              );
-              if (!results) return null;
-              return results.map((r): import("@/domain/types").SearchResult => ({
-                id: r.id,
-                type: r.type,
-                title: r.title,
-                titleAliases: [
-                  ...(r.englishTitle ? [{ kind: "english" as const, value: r.englishTitle }] : []),
-                  ...(r.nativeTitle ? [{ kind: "native" as const, value: r.nativeTitle }] : []),
-                  ...(r.altNames ?? [])
-                    .slice(0, 3)
-                    .map((v) => ({ kind: "synonym" as const, value: v })),
-                ],
-                year: r.year ?? "",
-                overview: r.overview ?? "",
-                posterPath: r.posterPath ?? null,
-                posterSource: r.posterPath ? ("provider" as const) : undefined,
-                metadataSource: r.metadataSource,
-                rating: r.rating ?? null,
-                popularity: r.popularity ?? null,
-                episodeCount: r.episodeCount,
-                availableAudioModes: r.availableAudioModes,
-                subtitleAvailability: r.subtitleAvailability,
-                externalIds: r.externalIds,
-                release: r.release,
-                artwork: r.artwork,
-                languageEvidence: r.languageEvidence,
-                durationSeconds: r.durationSeconds,
-                channelTitle: r.channelTitle,
-                channelId: r.channelId,
-                viewCount: r.viewCount,
-                publishedAt: r.publishedAt,
-                liveStatus: r.liveStatus,
-                premium: r.premium,
-                paid: r.paid,
-                resultKind: r.resultKind,
-              }));
-            }
-          : undefined,
-        listEpisodes: module.listEpisodes
-          ? async (request, signal?) => {
-              if (!isProviderEnabled(this.options.disabledProviderIds, module.providerId))
-                return null;
-              // Build the title exactly as `resolve` does. Hand-rolling
-              // `{id, kind, title}` here dropped externalIds/anilistId/tmdbId, so
-              // AllAnime's AniList->native bridge and Miruro's numeric-id lookup
-              // had nothing to read and episode listing only worked when the raw
-              // session id happened to already be native.
-              const kindOverride: MediaKind = module.manifest.mediaKinds.includes("anime")
-                ? "anime"
-                : module.manifest.mediaKinds.includes("video")
-                  ? "video"
-                  : request.title.type;
-              const episodes = await module.listEpisodes?.(
-                {
-                  title: titleToCoreIdentity(
-                    request.title,
-                    shellMode,
-                    resolveProviderCatalogIdentity(module.manifest),
-                    module.providerId,
-                    kindOverride,
-                  ),
-                  ...(request.audioPreference !== undefined
-                    ? { preferredAudioLanguage: request.audioPreference }
-                    : {}),
-                  ...(request.subtitlePreference !== undefined
-                    ? { preferredSubtitleLanguage: request.subtitlePreference }
-                    : {}),
-                },
-                this.engine.createRuntimeContext(module.providerId, signal),
-              );
-              if (!episodes) return null;
-              return episodes.map((ep) => ({
-                index: ep.index,
-                number: ep.number,
-                label: ep.label,
-                providerEpisodeIdentity: ep.providerEpisodeIdentity,
-                name: ep.name,
-                mark: ep.mark,
-                detail: ep.detail,
-                previewImageUrl: ep.artwork?.thumbnailUrl,
-                airDate: ep.release?.airDate,
-                overview: ep.detail,
-                externalIds: ep.externalIds,
-                release: ep.release,
-                artwork: ep.artwork,
-                totalEpisodeCount: ep.totalEpisodeCount,
-              }));
-            }
-          : undefined,
-      });
-      this.providersById.set(module.manifest.id, provider);
+    this.syncModules();
+  }
+
+  syncModules(): void {
+    const liveIds = new Set(this.engine.modules.map((module) => module.manifest.id));
+    for (const id of this.providersById.keys()) {
+      if (!liveIds.has(id)) this.providersById.delete(id);
     }
+    for (const module of this.engine.modules) {
+      if (!this.providersById.has(module.manifest.id)) {
+        this.registerModule(module);
+      }
+    }
+  }
+
+  private registerModule(module: ProviderEngine["modules"][number]): void {
+    const lane = resolveProviderLaneFromModule(module);
+    const shellMode: ShellMode =
+      lane === "youtube" ? "youtube" : lane === "anime" ? "anime" : "series";
+    const provider = createProviderFromModule(module, {
+      mode: shellMode,
+      search: module.search
+        ? async (query, opts, signal?) => {
+            if (!isProviderEnabled(this.options.disabledProviderIds, module.providerId))
+              return null;
+            const results = await module.search?.(
+              {
+                query,
+                preferredAudioLanguage: opts.audioPreference,
+                preferredSubtitleLanguage: opts.subtitlePreference,
+                preferredResultKind: opts.resultKind,
+              },
+              this.engine.createRuntimeContext(module.providerId, signal),
+            );
+            if (!results) return null;
+            return results.map((r): import("@/domain/types").SearchResult => ({
+              id: r.id,
+              type: r.type,
+              title: r.title,
+              titleAliases: [
+                ...(r.englishTitle ? [{ kind: "english" as const, value: r.englishTitle }] : []),
+                ...(r.nativeTitle ? [{ kind: "native" as const, value: r.nativeTitle }] : []),
+                ...(r.altNames ?? [])
+                  .slice(0, 3)
+                  .map((v) => ({ kind: "synonym" as const, value: v })),
+              ],
+              year: r.year ?? "",
+              overview: r.overview ?? "",
+              posterPath: r.posterPath ?? null,
+              posterSource: r.posterPath ? ("provider" as const) : undefined,
+              metadataSource: r.metadataSource,
+              rating: r.rating ?? null,
+              popularity: r.popularity ?? null,
+              episodeCount: r.episodeCount,
+              availableAudioModes: r.availableAudioModes,
+              subtitleAvailability: r.subtitleAvailability,
+              externalIds: r.externalIds,
+              release: r.release,
+              artwork: r.artwork,
+              languageEvidence: r.languageEvidence,
+              durationSeconds: r.durationSeconds,
+              channelTitle: r.channelTitle,
+              channelId: r.channelId,
+              viewCount: r.viewCount,
+              publishedAt: r.publishedAt,
+              liveStatus: r.liveStatus,
+              premium: r.premium,
+              paid: r.paid,
+              resultKind: r.resultKind,
+            }));
+          }
+        : undefined,
+      listEpisodes: module.listEpisodes
+        ? async (request, signal?) => {
+            if (!isProviderEnabled(this.options.disabledProviderIds, module.providerId))
+              return null;
+            // Build the title exactly as `resolve` does. Hand-rolling
+            // `{id, kind, title}` here dropped externalIds/anilistId/tmdbId, so
+            // AllAnime's AniList->native bridge and Miruro's numeric-id lookup
+            // had nothing to read and episode listing only worked when the raw
+            // session id happened to already be native.
+            const kindOverride: MediaKind = module.manifest.mediaKinds.includes("anime")
+              ? "anime"
+              : module.manifest.mediaKinds.includes("video")
+                ? "video"
+                : request.title.type;
+            const episodes = await module.listEpisodes?.(
+              {
+                title: titleToCoreIdentity(
+                  request.title,
+                  shellMode,
+                  resolveProviderCatalogIdentity(module.manifest),
+                  module.providerId,
+                  kindOverride,
+                ),
+                ...(request.audioPreference !== undefined
+                  ? { preferredAudioLanguage: request.audioPreference }
+                  : {}),
+                ...(request.subtitlePreference !== undefined
+                  ? { preferredSubtitleLanguage: request.subtitlePreference }
+                  : {}),
+              },
+              this.engine.createRuntimeContext(module.providerId, signal),
+            );
+            if (!episodes) return null;
+            return episodes.map((ep) => ({
+              index: ep.index,
+              number: ep.number,
+              label: ep.label,
+              providerEpisodeIdentity: ep.providerEpisodeIdentity,
+              name: ep.name,
+              mark: ep.mark,
+              detail: ep.detail,
+              previewImageUrl: ep.artwork?.thumbnailUrl,
+              airDate: ep.release?.airDate,
+              overview: ep.detail,
+              externalIds: ep.externalIds,
+              release: ep.release,
+              artwork: ep.artwork,
+              totalEpisodeCount: ep.totalEpisodeCount,
+            }));
+          }
+        : undefined,
+    });
+    this.providersById.set(module.manifest.id, provider);
   }
 
   get(id: string): Provider | undefined {
