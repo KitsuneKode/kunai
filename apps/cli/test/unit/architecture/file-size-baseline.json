@@ -27,7 +27,7 @@
   "packages/providers/src/miruro/direct.ts": 1935,
   "packages/providers/src/movy/direct.ts": 903,
   "packages/providers/src/rivestream/direct.ts": 1272,
-  "packages/providers/src/shared/stream-reachability.ts": 855,
+  "packages/providers/src/shared/stream-reachability.ts": 853,
   "packages/storage/src/migrations.ts": 1240,
   "packages/storage/src/repositories/download-jobs.ts": 1148,
   "packages/storage/src/repositories/history.ts": 1048,
