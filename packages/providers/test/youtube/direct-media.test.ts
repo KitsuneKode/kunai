@@ -183,4 +183,59 @@ describe("youtube direct media extraction", () => {
       selectYoutubeDirectAudioTrack(metadata.audioTracks, undefined, FUTURE_NOW_MS),
     ).toBeUndefined();
   });
+
+  test("for live streams, only muxed manifests go direct and split live video-only falls back", () => {
+    const metadata = normalizeYtDlpVideoInfo(
+      {
+        id: "live1234567",
+        is_live: true,
+        formats: [
+          {
+            format_id: "270",
+            height: 1080,
+            vcodec: "avc1",
+            acodec: "none",
+            protocol: "m3u8_native",
+            url: `https://manifest.googlevideo.com/api/manifest/hls_playlist/expire/${FUTURE_EXPIRE_SEC}/itag/270/playlist/index.m3u8`,
+          },
+          {
+            format_id: "96",
+            height: 1080,
+            vcodec: "avc1",
+            acodec: "mp4a.40.2",
+            protocol: "m3u8_native",
+            url: `https://manifest.googlevideo.com/api/manifest/hls_playlist/expire/${FUTURE_EXPIRE_SEC}/itag/96/playlist/index.m3u8`,
+          },
+          {
+            format_id: "234",
+            vcodec: "none",
+            audio_ext: "mp4",
+            protocol: "m3u8_native",
+            url: `https://manifest.googlevideo.com/api/manifest/hls_playlist/expire/${FUTURE_EXPIRE_SEC}/itag/234/playlist/index.m3u8`,
+          },
+        ],
+      },
+      "live1234567",
+    );
+    const split = metadata.qualities.find((q) => q.formatId === "270");
+    const muxed = metadata.qualities.find((q) => q.formatId === "96");
+    if (!split || !muxed) throw new Error("Expected live formats");
+
+    expect(
+      buildDirectYoutubeMediaForQuality({
+        quality: split,
+        audioTracks: metadata.audioTracks,
+        isLive: true,
+        now: FUTURE_NOW_MS,
+      }),
+    ).toBeUndefined();
+    const directMuxed = buildDirectYoutubeMediaForQuality({
+      quality: muxed,
+      audioTracks: metadata.audioTracks,
+      isLive: true,
+      now: FUTURE_NOW_MS,
+    });
+    expect(directMuxed?.url).toContain("/itag/96/");
+    expect(directMuxed?.audioUrl).toBeUndefined();
+  });
 });

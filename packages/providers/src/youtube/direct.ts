@@ -518,7 +518,13 @@ async function resolveYoutube(
               formatId: fallbackLabel,
             },
           ];
-    const selectedQuality = selectYoutubeQuality(qualityLabels, input.qualityPreference);
+    const explicitFormatPick = Boolean(input.qualityPreference?.trim().startsWith("#"));
+    const liveMuxedQualities =
+      isLive && !explicitFormatPick ? qualityLabels.filter((entry) => entry.hasAudio === true) : [];
+    const selectedQuality = selectYoutubeQuality(
+      liveMuxedQualities.length > 0 ? liveMuxedQualities : qualityLabels,
+      input.qualityPreference,
+    );
 
     // One source per player client. Clients fail independently — one answers 403 on
     // media URLs while another plays the same video — and which one works rotates
@@ -611,6 +617,7 @@ async function resolveYoutube(
                 audioTracks: ytInfo.audioTracks,
                 preferredAudioLanguage: preferredAudio,
                 audioOnly,
+                isLive,
                 now: nowMs,
               })
             : undefined;

@@ -155,6 +155,7 @@ export function buildDirectYoutubeMediaForQuality(input: {
   readonly audioTracks?: readonly YoutubeVideoAudioTrack[];
   readonly preferredAudioLanguage?: string;
   readonly audioOnly?: boolean;
+  readonly isLive?: boolean;
   readonly now?: number;
 }): YoutubeDirectMedia | undefined {
   const now = input.now ?? Date.now();
@@ -188,6 +189,10 @@ export function buildDirectYoutubeMediaForQuality(input: {
       ...(quality.expiresAt !== undefined ? { expiresAt: quality.expiresAt } : undefined),
     };
   }
+
+  // Separate live video + audio HLS manifests carry independent rolling segment
+  // sequences and stall mpv's --audio-file sync; only muxed live manifests go direct.
+  if (input.isLive) return undefined;
 
   const audio = selectYoutubeDirectAudioTrack(input.audioTracks, input.preferredAudioLanguage, now);
   if (!audio) return undefined;
