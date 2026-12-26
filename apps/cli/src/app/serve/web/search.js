@@ -6,11 +6,11 @@
 
 import { grid } from "./cards.js";
 import { h, icon, message } from "./parts.js";
-import { addressOf, drawing, go, here, settle } from "./places.js";
+import { drawing, go, here, settle } from "./places.js";
 import { problem, searchBones } from "./states.js";
 import { ask } from "./talk.js";
 
-const TYPING_MS = 350;
+const TYPING_MS = 210;
 
 /** Names as the catalogs know them, and as people read them. @type {Record<PhoneLane, [string, string][]>} */
 const GENRES = {
@@ -64,18 +64,18 @@ function search() {
   const before = here().query ?? "";
   if (query === before) return;
   if (!before && query) return go({ view: "search", query });
-  history.replaceState(null, "", addressOf({ view: "search", query }));
-  drawing.show();
+  go({ view: "search", query }, true);
 }
 
 input.addEventListener("input", () => {
   clearTimeout(typing);
   const { length } = input.value.trim();
-  if (length !== 1) typing = setTimeout(search, length === 0 ? 0 : TYPING_MS);
+  typing = setTimeout(search, length === 0 ? 0 : TYPING_MS);
 });
 const bar = h(
   "header",
   { class: "bar" },
+  h("h1", {}, "Search"),
   h(
     "form",
     {
@@ -116,7 +116,10 @@ export async function showSearch(view, query, signal) {
   signal.addEventListener("abort", () => clearTimeout(typing), { once: true });
   if (document.activeElement !== input) input.value = query;
   // Moving the box would close the keyboard someone is typing on.
-  if (bar.parentElement !== view) view.replaceChildren(bar, body);
+  if (bar.parentElement !== view) {
+    view.replaceChildren(bar, body);
+    if (!query) input.focus({ preventScroll: true });
+  }
   if (!query) {
     body.classList.remove("old");
     body.replaceChildren(genres("screen"), genres("anime"));
@@ -218,7 +221,12 @@ const heading = (title) =>
     { class: "heading" },
     h(
       "button",
-      { class: "step", type: "button", "aria-label": "Back", click: () => history.back() },
+      {
+        class: "step",
+        type: "button",
+        "aria-label": "Back",
+        click: () => go({ view: "search" }, true),
+      },
       icon("back"),
     ),
     h("h1", {}, title),

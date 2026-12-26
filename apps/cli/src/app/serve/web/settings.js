@@ -5,7 +5,7 @@
  */
 
 import { h, message } from "./parts.js";
-import { drawing } from "./places.js";
+import { drawing, settle } from "./places.js";
 import { problem } from "./states.js";
 import { ask, inside } from "./talk.js";
 
@@ -34,8 +34,10 @@ export function choice(label, chosen, options, change) {
   let kept = chosen;
   select.addEventListener("change", async () => {
     const wish = select.value;
+    select.disabled = true;
     if ((await change(wish)) === false) select.value = kept;
     else kept = wish;
+    select.disabled = false;
   });
   return h("label", { class: "choice" }, h("span", {}, label), select);
 }
@@ -46,7 +48,11 @@ export function choice(label, chosen, options, change) {
  */
 export async function showSettings(view, signal) {
   document.title = "Settings | Kunai";
-  const body = h("div", { class: "options" });
+  const body = h(
+    "div",
+    { class: "options" },
+    h("p", { class: "dim", role: "status" }, "Loading settings…"),
+  );
   view.replaceChildren(h("header", { class: "heading" }, h("h1", {}, "Settings")), body);
   const said = h("p", { class: "bad small", role: "alert" });
   /** @param {Partial<PhoneSettings>} change */
@@ -66,8 +72,10 @@ export async function showSettings(view, signal) {
     let kept = on;
     box.addEventListener("change", async () => {
       const wish = box.checked;
+      box.disabled = true;
       if (await change(wish)) kept = wish;
       else box.checked = kept;
+      box.disabled = false;
     });
     return h(
       "label",
@@ -82,6 +90,7 @@ export async function showSettings(view, signal) {
     if (signal.aborted) return;
     const known = LANGUAGES.includes(now.subtitles) || now.subtitles === "none";
     body.replaceChildren(
+      h("h2", {}, "Language"),
       choice(
         "Subtitles",
         now.subtitles,
@@ -102,6 +111,7 @@ export async function showSettings(view, signal) {
         ],
         (audio) => save({ animeAudio: audio === "dub" ? "dub" : "original" }),
       ),
+      h("h2", {}, "Playback"),
       toggle("Play the next episode", "Starts by itself when one ends", now.autoNext, (autoNext) =>
         save({ autoNext }),
       ),
@@ -132,6 +142,7 @@ export async function showSettings(view, signal) {
           : "These belong to the Kunai you are connected to, so they change there too.",
       ),
     );
+    settle();
   } catch (error) {
     if (!signal.aborted) body.replaceChildren(problem(message(error), drawing.show));
   }

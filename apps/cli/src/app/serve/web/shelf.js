@@ -5,10 +5,11 @@
  */
 
 import { cardButton, grid } from "./cards.js";
+import { dismiss, sheet } from "./layers.js";
 import { h, icon, message } from "./parts.js";
 import { drawing, go, settle } from "./places.js";
 import { problem, searchBones } from "./states.js";
-import { ask, listed } from "./talk.js";
+import { ask } from "./talk.js";
 
 /** Asks once more in its own place, because the history does not come back. @param {PhoneCard} card */
 function watchedCard(card) {
@@ -22,7 +23,7 @@ function watchedCard(card) {
     const words = h("p", { class: "small", role: "status" }, "Remove it, and your place in it?");
     const sure = h(
       "div",
-      { class: "sure" },
+      { class: "source" },
       words,
       h(
         "button",
@@ -32,7 +33,10 @@ function watchedCard(card) {
           click: async () => {
             try {
               await ask("/api/forget", { key: card.key });
-              whole.remove();
+              if (sure.isConnected) {
+                whole.remove();
+                dismiss();
+              }
             } catch (error) {
               words.classList.add("bad");
               words.textContent = message(error);
@@ -41,9 +45,9 @@ function watchedCard(card) {
         },
         "Remove",
       ),
-      h("button", { class: "quiet", type: "button", click: () => sure.remove() }, "Keep"),
+      h("button", { class: "quiet", type: "button", click: dismiss }, "Keep"),
     );
-    whole.append(sure);
+    sheet("Remove " + card.title + "?", sure);
   });
   return whole;
 }
@@ -57,7 +61,6 @@ export async function showShelf(view, signal) {
   const body = h("div", {}, searchBones());
   view.replaceChildren(h("header", { class: "heading" }, h("h1", {}, "My list")), body);
   try {
-    await listed();
     /** @type {PhoneShelf} */
     const { saved, watched } = await ask("/api/shelf", undefined, signal);
     if (signal.aborted) return;
@@ -74,7 +77,7 @@ export async function showShelf(view, signal) {
             h(
               "section",
               { class: "row" },
-              h("h2", {}, "Watched"),
+              h("h2", {}, "History"),
               h("div", { class: "grid" }, ...watched.map(watchedCard)),
             ),
           ]

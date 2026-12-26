@@ -6,11 +6,38 @@
  * @typedef {{ view: Tab | "title", key?: string, query?: string, genre?: string, lane?: PhoneLane }} Place
  */
 
-/** @type {Map<string, number>} */
+history.scrollRestoration = "manual";
+/** @type {Map<string,{y:number,rows:number[]}>} */
 const scrolled = new Map();
 
 /** What draws a place. `app.js` fills it in. */
-export const drawing = { show: () => {} };
+export const drawing = { show: () => {}, title: (/** @type {string} */ _key) => {} };
+/** @type {Map<Tab,Place>} */
+const tabs = new Map();
+let current = here();
+export function remember() {
+  if (current.view === "title") return;
+  tabs.set(current.view, current);
+  scrolled.set(addressOf(current), {
+    y: scrollY,
+    rows: [...document.querySelectorAll("#view .strip")].map((row) => row.scrollLeft),
+  });
+  if (scrolled.size > 40) scrolled.delete(scrolled.keys().next().value ?? "");
+}
+
+export function arrived() {
+  current = here();
+}
+
+/** @param {Tab} tab */
+export function switchTab(tab) {
+  if (current.view !== tab) return go(tabs.get(tab) ?? { view: tab });
+  if (current.query || current.genre) return go({ view: tab }, true);
+  scrollTo({
+    top: 0,
+    behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+  });
+}
 
 /** @returns {Place} */
 export function here() {
@@ -38,12 +65,21 @@ export function addressOf({ view, key, query, genre, lane }) {
   return words.size > 0 ? `/?${words}` : "/";
 }
 
-/** @param {Place} place */
-export function go(place) {
-  scrolled.set(location.search, scrollY);
-  history.pushState(null, "", addressOf(place));
+/** @param {Place} place @param {boolean} [replace] */
+export function go(place, replace = false) {
+  if (place.view === "title" && place.key) return drawing.title(place.key);
+  remember();
+  if (replace) history.replaceState(history.state, "", addressOf(place));
+  else history.pushState({ back: true }, "", addressOf(place));
   drawing.show();
 }
 
-/** Puts a page back where it was left, once enough of it is there. */
-export const settle = () => scrollTo(0, scrolled.get(location.search) ?? 0);
+/** Restore the vertical position only after the content has real dimensions. */
+export function settle() {
+  const saved = scrolled.get(addressOf(current));
+  scrollTo(0, saved?.y ?? 0);
+  if (saved)
+    document
+      .querySelectorAll("#view .strip")
+      .forEach((row, i) => (row.scrollLeft = saved.rows[i] ?? 0));
+}
