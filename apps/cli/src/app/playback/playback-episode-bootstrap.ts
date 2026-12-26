@@ -30,6 +30,10 @@ import {
   startEpisodeNavigation,
   startFromEpisodeSelection,
 } from "@/app/playback/playback-start-intent";
+import {
+  prepareEpisodeStream,
+  watchHighlightedEpisode,
+} from "@/app/playback/prepare-episode-stream";
 import type { PhaseResult } from "@/app/session/Phase";
 import { applyCatalogDetailToTitle } from "@/domain/catalog/apply-title-detail";
 import { classifyPersistedKind } from "@/domain/media/content-kind";
@@ -321,6 +325,26 @@ export async function bootstrapPlaybackEpisode(
           : await startNavigationToEpisode(episode);
     } else {
       const { chooseStartingEpisode } = await import("@/session-flow");
+      const stopWatching = skipRemotePreparation
+        ? undefined
+        : watchHighlightedEpisode({
+            stateManager,
+            onRest: (at, signal) => {
+              const { mode, provider: providerId } = stateManager.getState();
+              void prepareEpisodeStream(container, {
+                title,
+                episode: episodeInfoFromSelection({
+                  ...at,
+                  isAnime: usesNativeEpisodes,
+                  titleId: title.id,
+                  animeEpisodes: initialAnimeEpisodes,
+                }),
+                mode,
+                providerId,
+                signal,
+              });
+            },
+          });
       const outcome = await chooseStartingEpisode({
         currentId: title.id,
         isAnime: usesNativeEpisodes,
@@ -330,7 +354,7 @@ export async function bootstrapPlaybackEpisode(
         getHistoryEntry: () => Promise.resolve(history),
         applySkips: skips.apply,
         container,
-      });
+      }).finally(() => stopWatching?.());
 
       if (outcome.kind !== "selected") {
         // A catalog failure is not a cancel. Both used to unwind silently,

@@ -98,6 +98,73 @@ describe("PlaybackResolveWorkService", () => {
     expect(joined.workLedger.joinedBudgetLanes).toEqual(["near-need", "user-blocking"]);
   });
 
+  describe("a head start whose reader left", () => {
+    const begin = () => {
+      const signals: AbortSignal[] = [];
+      const timers = new Set<() => void>();
+      const answers: ((value: PlaybackResolveCoordinatorOutput) => void)[] = [];
+      const service = new PlaybackResolveWorkService(
+        {
+          resolve: (input) => {
+            if (input.signal) signals.push(input.signal);
+            return new Promise((resolve) => answers.push(resolve));
+          },
+        },
+        {
+          startTimer: (run) => {
+            timers.add(run);
+            return () => timers.delete(run);
+          },
+        },
+      );
+      const reader = new AbortController();
+      const headStart = service
+        .resolve(
+          { ...baseInput(), signal: reader.signal },
+          { intentKind: "prefetch", budgetLane: "background" },
+        )
+        .catch(() => null);
+      return { service, signals, timers, answers, reader, headStart };
+    };
+    const playback = { intentKind: "playback", budgetLane: "user-blocking" } as const;
+
+    test("is taken over by playback instead of starting again", async () => {
+      const { service, signals, answers, reader, timers } = begin();
+      reader.abort();
+      const played = service.resolve(baseInput(), playback);
+      for (const run of timers) run();
+      expect(signals).toHaveLength(1);
+      expect(signals[0]?.aborted).toBe(false);
+      answers[0]?.(output);
+      expect((await played).providerId).toBe("vidking");
+    });
+
+    test("stops when something else is asked for", async () => {
+      const { service, signals, answers, reader, timers } = begin();
+      reader.abort();
+      const other = service.resolve(
+        { ...baseInput(), episode: { season: 1, episode: 9 } },
+        playback,
+      );
+      expect(signals[0]?.aborted).toBe(true);
+      expect(timers.size).toBe(0);
+      for (const answer of answers) answer(output);
+      await other;
+    });
+
+    test("stops by itself when nobody takes over, and at once on a worded reason", () => {
+      const left = begin();
+      left.reader.abort();
+      expect(left.signals[0]?.aborted).toBe(false);
+      for (const run of left.timers) run();
+      expect(left.signals[0]?.aborted).toBe(true);
+      const closed = begin();
+      closed.reader.abort("shutdown");
+      expect(closed.signals[0]?.aborted).toBe(true);
+      expect(closed.timers.size).toBe(0);
+    });
+  });
+
   test("does not join download work to a matching playback resolve", async () => {
     let calls = 0;
     const service = new PlaybackResolveWorkService({

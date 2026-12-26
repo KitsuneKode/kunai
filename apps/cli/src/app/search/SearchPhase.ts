@@ -638,6 +638,9 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
           onPrefetchOption: (result, signal) => {
             if (this.dwellPrefetchedResultIds.has(result.id)) return;
             this.dwellPrefetchedResultIds.add(result.id);
+            // Left before it was ready: resting here again starts it again.
+            const leave = () => this.dwellPrefetchedResultIds.delete(result.id);
+            signal.addEventListener("abort", leave, { once: true });
             void prefetchBrowseEntrySelection({
               container,
               result,
@@ -645,7 +648,7 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
               providerId: stateManager.getState().provider,
               signal,
               warmedAnimeEpisodeCaches: this.warmedAnimeEpisodeCaches,
-            });
+            }).finally(() => signal.removeEventListener("abort", leave));
           },
           // `z` on the browse surface pops the session journal — the router
           // callbacks below are what journaled those entries in the first place.
