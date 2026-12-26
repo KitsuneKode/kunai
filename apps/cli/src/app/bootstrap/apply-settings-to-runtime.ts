@@ -47,6 +47,8 @@ export async function applySettingsToRuntime({
     setDesignTheme(next.theme);
   }
 
+  container.syncStremioAddons?.();
+
   const effectiveProviders = applyHotfixToProviderBootstrap(
     createProviderPrioritySnapshot(next),
     next.disabledProviders,

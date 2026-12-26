@@ -14,6 +14,7 @@ export type AppCommandId =
   | "settings"
   | "theme"
   | "providers"
+  | "add-source"
   | "presence"
   | "analytics"
   | "analytics-show"
@@ -199,6 +200,12 @@ export const COMMANDS: readonly AppCommand[] = [
     label: "Source Settings",
     aliases: ["providers", "provider-settings", "default-provider"],
     description: "Choose which sources Kunai tries, and in what order",
+  },
+  {
+    id: "add-source",
+    label: "Add a source",
+    aliases: ["add-source", "add source", "addons", "stremio", "add-addon"],
+    description: "Paste a Stremio addon address",
   },
   {
     id: "presence",

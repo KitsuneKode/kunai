@@ -140,11 +140,92 @@ describe("kunai addons add", () => {
     // name is stored or shown — only the host-only label is.
     expect(config.state.stremioAddons).toEqual([{ url: A }]);
     expect(config.calls).toEqual({ saved: 1, flushed: 1 });
-    expect(output).toContain(
-      'Added "addon @ a.example.com" (a.example.com) for movies and series.',
-    );
-    expect(output).toContain("next time Kunai opens");
+    expect(output).toContain("Added addon @ a.example.com: films and series.");
     expect(output).not.toContain(TOKEN);
+  });
+
+  test.each([
+    ["home URL", "  https://b.example.com  ", B],
+    ["home URL with trailing slash", "https://b.example.com/", B],
+    ["configure page", "https://b.example.com/configure", B],
+    ["configure page with trailing slash", "https://b.example.com/configure/", B],
+    ["stremio home URL", "stremio://b.example.com/", B],
+    ["manifest with trailing slash", "https://b.example.com/manifest.json/", B],
+    ["configured /configure page", ` https://a.example.com/${TOKEN}/configure/ `, A],
+  ])("accepts pasted %s and fetches its /manifest.json", async (_label, pasted, canonical) => {
+    const config = memoryConfig(ENABLED);
+    const context = contextAnswering(() => manifestResponse());
+
+    const { code, output } = await run({ subcommand: "add", target: pasted, config, context });
+
+    expect(code).toBe(0);
+    expect(context.requested).toEqual([canonical]);
+    expect(config.state.stremioAddons[0]?.url).toBe(canonical);
+    expect(output).not.toContain(TOKEN);
+  });
+
+  test("says what the addon can do in one line and asks before keeping it", async () => {
+    const config = memoryConfig(ENABLED);
+    const seen: string[] = [];
+
+    const declined = await run({
+      subcommand: "add",
+      target: B,
+      config,
+      context: contextAnswering(() => manifestResponse({ ...MANIFEST, types: ["movie"] })),
+      confirmKeep: async (summary) => {
+        seen.push(summary);
+        return false;
+      },
+    });
+    expect(declined.code).toBe(1);
+    expect(seen).toEqual(["Example Streams (b.example.com): films only"]);
+    expect(config.state.stremioAddons).toEqual([]);
+
+    const torrent = await run({
+      subcommand: "add",
+      target: B,
+      config,
+      context: contextAnswering(() =>
+        manifestResponse({ ...MANIFEST, behaviorHints: { p2p: true } }),
+      ),
+      confirmKeep: async (summary) => {
+        seen.push(summary);
+        return false;
+      },
+    });
+    expect(torrent.code).toBe(1);
+    expect(seen[1]).toContain("offers only torrents");
+    expect(config.state.stremioAddons).toEqual([]);
+
+    const catalogOnly = await run({
+      subcommand: "add",
+      target: B,
+      config,
+      context: contextAnswering(() => manifestResponse({ ...MANIFEST, resources: ["catalog"] })),
+      confirmKeep: async (summary) => {
+        seen.push(summary);
+        return false;
+      },
+    });
+    expect(catalogOnly.code).toBe(1);
+    expect(seen[2]).toContain("offers no streams (catalog only)");
+    expect(config.state.stremioAddons).toEqual([]);
+
+    const accepted = await run({
+      subcommand: "add",
+      target: A,
+      config,
+      context: contextAnswering(() => manifestResponse({ ...MANIFEST, types: ["series"] })),
+      confirmKeep: async (summary) => {
+        seen.push(summary);
+        return true;
+      },
+    });
+    expect(accepted.code).toBe(0);
+    expect(seen[3]).toBe("addon @ a.example.com: series only");
+    expect(seen.join("\n")).not.toContain(TOKEN);
+    expect(config.state.stremioAddons).toEqual([{ url: A }]);
   });
 
   test("accepts the stremio:// form of the same address", async () => {

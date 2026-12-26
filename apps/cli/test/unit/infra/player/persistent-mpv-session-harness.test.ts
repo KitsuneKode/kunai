@@ -1948,7 +1948,7 @@ describe("PersistentMpvSession addon strict preflight", () => {
     }
   });
 
-  test("a reachable strict preflight sends exactly one loadfile with file-local confinement", async () => {
+  test("a reachable strict preflight sends exactly one loadfile with a loopback gateway URL", async () => {
     const harness = createHarness();
     harness.runtime.checkAddonPreflight = async () => ({ status: "reachable" });
     const session = await PersistentMpvSession.create({
@@ -1964,25 +1964,20 @@ describe("PersistentMpvSession addon strict preflight", () => {
       harness.callbacks().onFileLoaded?.({ observedAt: 1 });
       harness.callbacks().onEndFile({ reason: "eof", observedAt: 2 });
       await flushAsyncWork();
-      const playback = session.play(addonStream(), {
-        displayTitle: "Addon episode",
-        primarySubtitle: null,
-      });
-      await waitFor(() =>
-        harness.commands.some(
-          (command) =>
-            command[0] === "loadfile" && command[1] === "https://cdn.example/episode.mp4",
-        ),
+      const playback = session.play(
+        addonStream({ headers: { Authorization: "Bearer addon-secret" } }),
+        {
+          displayTitle: "Addon episode",
+          primarySubtitle: null,
+        },
       );
+      await waitFor(() => harness.commands.some((command) => command[0] === "loadfile"));
       const loads = harness.commands.filter((command) => command[0] === "loadfile");
       expect(loads).toHaveLength(1);
-      expect(loads[0]?.[4]).toMatchObject({
-        "curl-enabled": "no",
-        "stream-lavf-o": "max_redirects=0",
-        "load-unsafe-playlists": "no",
-        "tls-verify": "yes",
-        ytdl: "no",
-      });
+      expect(loads[0]?.[1]).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/g\/[0-9a-f]{32}\/media$/);
+      expect(loads[0]?.[1]).not.toContain("cdn.example");
+      expect(loads[0]?.[4]).toMatchObject({ ytdl: "no" });
+      expect(JSON.stringify(loads[0])).not.toContain("addon-secret");
       harness.callbacks().onFileLoaded?.({ observedAt: 3 });
       harness.callbacks().onEndFile({ reason: "eof", observedAt: 4 });
       await playback;

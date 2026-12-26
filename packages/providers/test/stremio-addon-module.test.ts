@@ -358,62 +358,88 @@ describe("stremio addon provider", () => {
     expect(result.failures[0]?.message).toContain("did not provide a verified stream");
   });
 
-  test("playlist URLs and playlist bodies are refused without a child fetch", async () => {
+  test("verified HLS playlists are accepted while DASH and private playlist targets are refused", async () => {
+    const tsSegment = new Uint8Array(188 * 6);
+    for (let i = 0; i < 6; i += 1) tsSegment[i * 188] = 0x47;
     const fetched: string[] = [];
     const h = harness({
       streams: {
         streams: [
-          { url: "https://cdn.example.com/master.m3u8" },
-          { url: "https://cdn.example.com/extensionless" },
+          { url: "https://cdn.example.com/private.m3u8" },
           { url: "https://cdn.example.com/manifest" },
+          { url: "https://cdn.example.com/master.m3u8" },
         ],
       },
       media: (url) => {
         fetched.push(url);
-        if (new URL(url).pathname === "/extensionless") {
-          // An HLS master naming a child the probe must never ask for.
+        if (url === "https://cdn.example.com/private.m3u8") {
+          return new Response("#EXTM3U\n#EXTINF:4.0,\nhttp://127.0.0.1/secret.ts\n");
+        }
+        if (url === "https://cdn.example.com/manifest") {
           return new Response(
-            "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nhttps://child.invalid/seg.m3u8\n",
+            '<?xml version="1.0"?><MPD xmlns="urn:mpeg:dash:schema:mpd:2011"><Period/></MPD>',
           );
         }
-        return new Response(
-          '<?xml version="1.0"?><MPD xmlns="urn:mpeg:dash:schema:mpd:2011"><Period/></MPD>',
-        );
+        if (url === "https://cdn.example.com/master.m3u8") {
+          return new Response("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=800000\n720p/index.m3u8\n");
+        }
+        if (url === "https://cdn.example.com/720p/index.m3u8") {
+          return new Response("#EXTM3U\n#EXTINF:4.0,\nseg0.ts\n");
+        }
+        return new Response(tsSegment, { status: 206, headers: { "content-type": "video/mp2t" } });
       },
     });
 
     const result = await addonModule().resolve(movieInput(), h.context);
 
-    expect(result.status).toBe("exhausted");
-    expect(result.streams).toEqual([]);
-    // `.m3u8` is refused before a request exists; extensionless playlist bodies
-    // each cost exactly one bounded GET and no child is ever fetched.
-    expect([...fetched].sort()).toEqual(
-      ["https://cdn.example.com/extensionless", "https://cdn.example.com/manifest"].sort(),
-    );
-    expect(fetched.some((url) => url.includes("child.invalid"))).toBe(false);
+    expect(result.status).toBe("resolved");
+    expect(result.streams.map((stream) => stream.url)).toEqual([
+      "https://cdn.example.com/master.m3u8",
+    ]);
+    expect(fetched.some((url) => url.includes("127.0.0.1"))).toBe(false);
     expect(result.trace.events?.some((event) => event.type === "source:failed")).toBe(true);
   });
 
-  test("a redirect answer is refused rather than followed, and the trace names no URL", async () => {
+  test("public redirects are followed through the guard; redirects to private hosts are refused without leaking URLs", async () => {
     const fetched: string[] = [];
     const h = harness({
-      streams: { streams: [{ url: "https://cdn.example.com/a.mp4" }] },
+      streams: {
+        streams: [
+          { url: "https://cdn.example.com/evil.mp4" },
+          { url: "https://cdn.example.com/good.mp4" },
+        ],
+      },
       media: (url) => {
         fetched.push(url);
-        return new Response(null, {
-          status: 302,
-          headers: { location: "https://cdn.example.com/redirected.mp4" },
-        });
+        if (url === "https://cdn.example.com/evil.mp4") {
+          return new Response(null, {
+            status: 302,
+            headers: { location: "http://192.168.1.50/private.mp4" },
+          });
+        }
+        if (url === "https://cdn.example.com/good.mp4") {
+          return new Response(null, {
+            status: 302,
+            headers: { location: "https://cdn.example.com/redirected.mp4" },
+          });
+        }
+        return directMediaResponse();
       },
     });
 
     const result = await addonModule().resolve(movieInput(), h.context);
 
-    expect(result.status).toBe("exhausted");
-    expect(fetched).toEqual(["https://cdn.example.com/a.mp4"]);
-    expect(JSON.stringify(result.trace.events)).not.toContain("redirected.mp4");
-    expect(JSON.stringify(result.trace.events)).not.toContain("a.mp4");
+    expect(result.status).toBe("resolved");
+    expect(result.streams.map((stream) => stream.url)).toEqual([
+      "https://cdn.example.com/good.mp4",
+    ]);
+    expect(fetched).toEqual([
+      "https://cdn.example.com/evil.mp4",
+      "https://cdn.example.com/good.mp4",
+      "https://cdn.example.com/redirected.mp4",
+    ]);
+    expect(JSON.stringify(result.trace.events)).not.toContain("192.168.1.50");
+    expect(JSON.stringify(result.trace.events)).not.toContain("evil.mp4");
   });
 
   test("a pathless URL serving a real MP4 prefix is accepted", async () => {

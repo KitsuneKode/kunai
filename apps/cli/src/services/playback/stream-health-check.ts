@@ -1,4 +1,5 @@
 export {
+  isDirectMediaPrefix,
   runStreamHealthCheck as checkStreamHealthDetailed,
   shouldAbortPlaybackForPreflight,
   STREAM_HEALTH_DEFAULTS,
@@ -35,10 +36,11 @@ export async function checkStreamPreflight(
     readonly cachedAt?: number | null;
     readonly streamReachabilityVerified?: boolean;
     readonly requiresYtdl?: boolean;
-    /** Strict addon media proof: playlists, redirects and unverified bodies fail. */
-    readonly requireDirectMedia?: boolean;
+    /** Strict addon media proof: guarded direct files and verified HLS only. */
+    readonly requireVerifiedMedia?: boolean;
     readonly signal?: AbortSignal;
     readonly fetchImpl?: StreamReachabilityFetch;
+    readonly resolveAddresses?: (host: string) => Promise<readonly string[]>;
   } = {},
 ): Promise<StreamReachabilityProbeResult> {
   const result = await runStreamHealthCheck({
@@ -48,10 +50,11 @@ export async function checkStreamPreflight(
     cachedAt: options.cachedAt,
     streamReachabilityVerified: options.streamReachabilityVerified,
     requiresYtdl: options.requiresYtdl,
-    requireDirectMedia: options.requireDirectMedia,
+    requireVerifiedMedia: options.requireVerifiedMedia,
     timeoutMs,
     signal: options.signal,
     fetchImpl: options.fetchImpl,
+    resolveAddresses: options.resolveAddresses,
   });
   return result.probe ?? { status: "reachable" };
 }
@@ -73,20 +76,25 @@ export async function streamStillAnswers(stream: {
 
 /**
  * Strict preflight for a Stremio addon stream: a fresh guarded request that
- * only passes on positive direct-media evidence — no playlists, redirects or
- * attestation shortcuts, since a resolve-gate pass covers the URL it probed,
- * not this moment's media answer.
+ * passes only on positive media evidence (direct file bytes or a verified HLS
+ * segment) with every redirect and playlist hop checked by the guard.
  */
 export async function checkStremioPlaybackPreflight(
   stream: { readonly url: string; readonly headers?: Record<string, string> },
   signal?: AbortSignal,
+  options?: {
+    readonly fetchImpl?: StreamReachabilityFetch;
+    readonly resolveAddresses?: (host: string) => Promise<readonly string[]>;
+  },
 ): Promise<StreamReachabilityProbeResult> {
   const result = await runStreamHealthCheck({
     phase: "playback-preflight",
     url: stream.url,
     headers: stream.headers,
-    requireDirectMedia: true,
+    requireVerifiedMedia: true,
     signal,
+    fetchImpl: options?.fetchImpl,
+    resolveAddresses: options?.resolveAddresses,
   });
   return result.probe ?? { status: "reachable" };
 }

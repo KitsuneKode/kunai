@@ -1,4 +1,5 @@
 import type { Container } from "@/container";
+import { stremioAddonsEnabled } from "@/domain/provider/stremio-addons";
 import type { OfflineMode } from "@/domain/session/offline-mode";
 import type { SessionState } from "@/domain/session/SessionState";
 import type { SessionStateManager } from "@/domain/session/SessionStateManager";
@@ -93,6 +94,7 @@ export function renderErrorRootContent(
   const fixFor = (id: string) => rows.find((row) => row.id === id)?.fix ?? null;
   const problem = state.playbackProblem;
   const canOpenTracks = Boolean(state.stream) && !isMissingTool(problem?.cause);
+  const canAddSource = problem?.cause === "no-stream" && state.mode === "series";
   const message = state.playbackError || problem?.userMessage;
 
   return (
@@ -104,7 +106,12 @@ export function renderErrorRootContent(
         message,
         source: container.providerRegistry.get(state.provider)?.metadata.name,
         asked: state.askedSources.map(({ name }) => name),
-        can: { retry: true, source: Boolean(state.currentTitle), tracks: canOpenTracks },
+        can: {
+          retry: true,
+          source: Boolean(state.currentTitle),
+          "add-source": canAddSource,
+          tracks: canOpenTracks,
+        },
         commands: {
           player: fixFor(problem?.cause === "vlc-missing" ? "vlc" : "mpv"),
           ytDlp: fixFor("yt-dlp"),
@@ -122,6 +129,21 @@ export function renderErrorRootContent(
           ? extractErrorDebugExcerpt(peekPlaybackShellError())
           : null,
       })}
+      onAddSource={
+        canAddSource
+          ? () => {
+              stateManager.dispatch({
+                type: "OPEN_OVERLAY",
+                overlay: {
+                  type: "settings",
+                  initialSectionId: stremioAddonsEnabled(container.config.getRaw())
+                    ? "stremioAddonAdd"
+                    : "experimentalStremioAddons",
+                },
+              });
+            }
+          : undefined
+      }
       onOpenTracks={
         canOpenTracks
           ? () => {
