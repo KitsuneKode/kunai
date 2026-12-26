@@ -1,5 +1,7 @@
 import type { ProviderHealth, ProviderId } from "@kunai/types";
 
+import { DEGRADED_HEAL_MS } from "./provider-health-observation";
+
 export type EffectiveProviderHealthStatus = ProviderHealth["status"] | "unknown";
 
 export type EffectiveProviderHealth = {
@@ -18,7 +20,6 @@ export type EffectiveProviderHealth = {
   readonly streakAgedOut: boolean;
 };
 
-const DEGRADED_HEAL_MS = 60 * 60 * 1000;
 const DOWN_TO_DEGRADED_MS = 4 * 60 * 60 * 1000;
 const DOWN_TO_HEALTHY_MS = 8 * 60 * 60 * 1000;
 

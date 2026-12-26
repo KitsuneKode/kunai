@@ -52,3 +52,15 @@ test("a resume that never started played nothing", () => {
   // The jump to 20:00 failed and the stream died a second in.
   expect(secondsPlayedFrom(startAtResumePoint(1200), 1)).toBe(1);
 });
+
+test("a good check hours later does not bring old player failures back", () => {
+  const health = store();
+  for (const minute of [0, 1]) {
+    recordPlaybackStreamOutcome(health, { providerId: SITE, survived: false, at: at(minute) });
+  }
+  // Right after them, a check alone proves nothing.
+  recordSourceOutcome(health, { providerId: SITE, outcome: "success", at: at(2) });
+  expect(health.status(2)).toBe("degraded");
+  recordSourceOutcome(health, { providerId: SITE, outcome: "success", at: at(122) });
+  expect(health.status(122)).toBe("healthy");
+});
