@@ -84,7 +84,13 @@ export const notice = (words, again) =>
     h("button", { type: "button", click: again }, "Try again"),
   );
 
-const SAID = { asking: "Asking", nothing: "No stream", found: "Found it" };
+const SAID = {
+  asking: "Asking",
+  nothing: "No stream",
+  unreachable: "Can't reach it",
+  unplayable: "Stream did not open",
+  found: "Found it",
+};
 
 /** @param {readonly PhoneAsked[]} sources */
 export const askedList = (sources) =>

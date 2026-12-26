@@ -10,7 +10,10 @@ import { clock, code, flips, h, icon, message, picture } from "./parts.js";
 import { drawing, go, settle } from "./places.js";
 import { start } from "./player.js";
 import { problem, titleBones } from "./states.js";
-import { art, ask, cards, listed, openOutside } from "./talk.js";
+import { art, ask, askKnown, cards, openOutside } from "./talk.js";
+
+/** Long enough to tell reading a title from passing by. */
+const STAYS_MS = 400;
 
 /**
  * @param {HTMLElement} view
@@ -49,10 +52,8 @@ export async function showTitle(view, key, signal) {
   scrollTo(0, 0);
   document.title = `${card?.title ?? "Title"} | Kunai`;
   try {
-    // From the last home, a title can be opened before Kunai has listed it again.
-    await listed();
     /** @type {PhoneTitle} */
-    const title = await ask(`/api/title?${new URLSearchParams({ key })}`, undefined, signal);
+    const title = await askKnown(`/api/title?${new URLSearchParams({ key })}`, signal);
     if (signal.aborted) return;
     draw(view, key, title, top, signal);
   } catch (error) {
@@ -195,6 +196,11 @@ function draw(view, key, title, top, signal) {
   );
   settle();
   void addSimilar(similar, key, signal);
+  // Someone who stays on the page will probably tap Play, so Kunai looks for the stream now.
+  setTimeout(() => {
+    const words = { key, season: next.season, episode: next.episode };
+    if (!signal.aborted) void ask("/api/ready", words, signal).catch(() => {});
+  }, STAYS_MS);
 }
 
 /** Without it the page is only shorter. @param {HTMLElement} place @param {string} key @param {AbortSignal} signal */

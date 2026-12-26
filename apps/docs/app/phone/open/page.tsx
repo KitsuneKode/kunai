@@ -34,6 +34,10 @@ export default function OpenPage() {
           </li>
         </ol>
         <p>The icon opens Kunai. If your iPhone asks to open Scriptable, tap Open.</p>
+        <p>
+          Already have a Kunai icon made with Shortcuts? Remove it and use this one. iOS stops what
+          a Shortcut starts, and then nothing plays.
+        </p>
         <Link href="/phone" className="link">
           Don&apos;t have Kunai yet?
         </Link>
