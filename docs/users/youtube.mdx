@@ -27,6 +27,8 @@ Kunai adds the search, your history, playlists and quality choices around that.
 
 `kunai --setup` shows whether both are there.
 
+Kunai looks each video up once with yt-dlp and hands mpv or VLC the media addresses it found, along with subtitles and chapters. Resting the highlight on a video in search results starts that lookup early. If a found address expires after a long pause or stops working after a network change, Kunai falls back to yt-dlp playback automatically. By default, yt-dlp chooses its own YouTube clients unless you set extra yt-dlp options in `/settings`.
+
 ## What you can play
 
 | Kind      | How                                                       |

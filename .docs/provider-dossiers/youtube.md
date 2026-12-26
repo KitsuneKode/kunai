@@ -35,9 +35,7 @@ fixture. The first hosted observation with the tools installed is pending.
   movie/series adapter. Identity is a YouTube watch URL or ytsearch result.
 - **Production module:** `packages/providers/src/youtube/*` (in
   `loadProductionProviderModules()`).
-- **Split:** metadata via Invidious/Piped instance pool; playback via
-  `youtube.com` watch URLs handed to mpv's `ytdl` hook — Kunai never fetches
-  the media bytes itself.
+- **Split:** search metadata via Invidious/Piped instance pool (with yt-dlp fallback); playback extracts direct video/audio addresses, headers, subtitles, chapters, and `expire` timestamps in a single `yt-dlp -J` pass and hands them directly to mpv or VLC, falling back silently to `youtube.com` watch URLs via mpv's `ytdl_hook` (or `findYoutubeMediaAddresses` for VLC) when a direct address is absent, expired, or fails to open.
 - **`relaySafe: false` + `localOnly: true`, by design:** resolve and playback
   both depend on a local `yt-dlp` binary — `Bun.spawn` in `spawn-ytdlp.ts`.
   Nothing about the lane can run in a serverless relay; declaring it would
@@ -79,13 +77,15 @@ wrapper, not `runProviderCycle`.
 
 ## Known gaps
 
-- The normalized metadata schema is v4: format IDs survive height/codec/FPS/bitrate
-  labels. Older normalized schemas refetch rather than inventing exact IDs.
-- Connection lanes request the same video with different extractor clients.
-  Availability can differ; a format discovered during metadata extraction is not
-  proof that all clients support it. Exact selectors fail if unavailable instead
-  of silently substituting another video format. Video-only formats use best
-  audio; separate audio-language/bitrate choices are not exposed by this ladder.
+- The normalized metadata schema is v6: format IDs, direct playable URLs,
+  paired audio tracks, sanitized headers, and `expire` timestamps survive
+  caching (capped to the earliest URL `expire` minus a 60 s margin). Older
+  normalized schemas refetch rather than inventing exact IDs or URLs.
+- Default `extractorArgs` is unset so yt-dlp chooses its own current clients
+  unless the user explicitly configures one. When the user configures multiple
+  clients, connection lanes request each client separately; availability can
+  still differ across clients. HTTP 429 responses trigger exponential backoff in
+  both yt-dlp (`--retry-sleep http:exp=1:20`) and Kunai's metadata service.
 - SponsorBlock while streaming is a timing source
   (`apps/cli/src/services/youtube/SponsorBlockTimingSource.ts`), so mpv and VLC skip
   the same way. Only downloads pass the categories to yt-dlp. It gives no
