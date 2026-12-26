@@ -8,6 +8,7 @@ import {
 } from "./youtube-metadata";
 import {
   extractYoutubeAudioLanguages,
+  extractYoutubeAudioTracks,
   extractYoutubeOriginalAudioLanguage,
   mapYtDlpFormatsToQualityLabels,
   type YtDlpVideoInfo,
@@ -59,6 +60,7 @@ export function normalizeYtDlpVideoInfo(
   videoId: string,
 ): YoutubeVideoMetadata {
   const qualities = mapYtDlpFormatsToQualityLabels(info.formats);
+  const audioTracks = extractYoutubeAudioTracks(info.formats);
   const audioLanguages = extractYoutubeAudioLanguages(info.formats, info.language);
   const originalAudioLanguage = extractYoutubeOriginalAudioLanguage(info.formats, info.language);
   const chapters = normalizeChapters(info);
@@ -76,6 +78,7 @@ export function normalizeYtDlpVideoInfo(
     isLive: info.is_live === true,
     liveStatus: info.live_status,
     qualities,
+    ...(audioTracks.length > 0 ? { audioTracks } : undefined),
     ...(audioLanguages.length > 0 ? { audioLanguages } : undefined),
     ...(originalAudioLanguage ? { originalAudioLanguage } : undefined),
     ...(chapters.length > 0 ? { chapters } : undefined),

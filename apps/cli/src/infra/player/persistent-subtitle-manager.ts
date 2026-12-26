@@ -155,7 +155,8 @@ export class PersistentSubtitleManager {
         [
           "sub-add",
           safePrimary,
-          this.selectionEnabled() ? "select" : "auto",
+          // The download took a while; a track picked meanwhile stays picked.
+          this.shouldSelectLatePrimary() ? "select" : "auto",
           primary.title,
           primary.language,
         ],

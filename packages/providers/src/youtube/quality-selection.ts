@@ -1,4 +1,5 @@
 export type YoutubeQualityEntry = {
+  readonly hasAudio?: boolean;
   readonly label: string;
   readonly rank: number;
   readonly formatId: string;
@@ -53,4 +54,18 @@ export function selectYoutubeQuality(
     if (entry.rank < smallest.rank) smallest = entry;
   }
   return bestUnderCeiling ?? smallest;
+}
+
+/**
+ * Live formats with sound in them open directly, so they are preferred, but
+ * never above the quality asked for and never over a format picked by id.
+ */
+export function preferLiveWithSound(
+  entries: readonly YoutubeQualityEntry[],
+  qualityPreference: string | undefined,
+): readonly YoutubeQualityEntry[] {
+  if (qualityPreference?.trim().startsWith("#")) return entries;
+  const ceiling = youtubeQualityHeight(qualityPreference) ?? Number.POSITIVE_INFINITY;
+  const withSound = entries.filter((entry) => entry.hasAudio === true && entry.rank <= ceiling);
+  return withSound.length > 0 ? withSound : entries;
 }

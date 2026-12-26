@@ -1699,7 +1699,7 @@ export class DownloadService {
       "--fragment-retries",
       "10",
       "--retry-sleep",
-      "2",
+      job.mediaKind === "video" || job.providerId === "youtube" ? "http:exp=2:30" : "2",
       // A hung socket on a flaky provider must fail (and retry) rather than keep
       // the process — and its buffered fragments — alive forever.
       "--socket-timeout",

@@ -1207,6 +1207,8 @@ describe("PersistentMpvSession fake IPC lifecycle harness", () => {
     const playbackResult = session.waitForCurrentPlayback();
     harness.callbacks().onEndFile({ reason: "quit", observedAt: 18_200 });
     await playbackResult;
+    // Still closing: the next video must get a window of its own.
+    expect(session.isReusable()).toBe(false);
   });
 
   for (const fileError of ["loading failed", "unrecognized file format"]) {
@@ -2184,6 +2186,7 @@ const providerSubtitleTracks = [
 ];
 
 test("bundled provider startup argv contains only guarded, owned subtitle files", async () => {
+  const attached = Promise.withResolvers<void>();
   const harness = createSubtitleGuardHarness();
   const session = await PersistentMpvSession.create({
     stream: createStream(),
@@ -2191,6 +2194,9 @@ test("bundled provider startup argv contains only guarded, owned subtitle files"
       displayTitle: "Provider subtitles",
       primarySubtitle: providerSubtitleTracks[0]!.url,
       subtitleTracks: providerSubtitleTracks,
+      onPlaybackEvent: (event) => {
+        if (event.type === "subtitle-attached") attached.resolve();
+      },
     },
     // SAFETY: the harness supplies runtime; no user config is loaded.
     kitsuneConfig: { mpvInProcessStreamReconnect: false } as never,
@@ -2199,9 +2205,13 @@ test("bundled provider startup argv contains only guarded, owned subtitle files"
   });
   let path: string | undefined;
   try {
-    const subtitleArgs = harness.argv.filter((arg) => arg.startsWith("--sub-file="));
-    expect(subtitleArgs).toHaveLength(1);
-    path = subtitleArgs[0]?.slice("--sub-file=".length);
+    // The window opens without waiting for the download; the subtitle joins it.
+    expect(harness.argv.filter((arg) => arg.startsWith("--sub-file="))).toEqual([]);
+    harness.callbacks().onFileLoaded?.({ observedAt: 1 });
+    await attached.promise;
+    const additions = harness.commands.filter((command) => command[0] === "sub-add");
+    expect(additions).toHaveLength(1);
+    path = String(additions[0]?.[1]);
     expect(path && isAbsolute(path)).toBe(true);
     expect(await Bun.file(path!).text()).toBe(TEST_SUBTITLE);
     expect(harness.requests.sort()).toEqual([

@@ -43,6 +43,19 @@ async function fakeLocalize(url: string): Promise<string | null> {
 }
 
 describe("PersistentSubtitleManager", () => {
+  test("a track picked while the subtitle downloads stays picked", async () => {
+    const { ipc, commands } = createFakeIpc();
+    const manager = new PersistentSubtitleManager(
+      () => true,
+      async (url) => {
+        manager.noteSelectedSubtitle(3);
+        return fakeLocalize(url);
+      },
+    );
+    await manager.replaceSubtitleInventory(ipc, "https://subs.example/main.vtt");
+    expect(commands).toEqual([["sub-add", "/local/main.vtt", "auto", "", ""]]);
+  });
+
   test("accepts a verified local primary subtitle during persistent replacement", async () => {
     const { ipc, commands } = createFakeIpc();
     const manager = new PersistentSubtitleManager();

@@ -11,4 +11,5 @@ export const streamLoadOptions = (stream: StreamInfo, launchedWith?: StreamInfo)
   ytdlRawOptions: stream.ytdlRawOptions,
   isLive: stream.isLive,
   audioOnly: stream.audioOnly || (launchedWith?.audioOnly ? false : undefined),
+  audioUrl: stream.audioUrl,
 });
