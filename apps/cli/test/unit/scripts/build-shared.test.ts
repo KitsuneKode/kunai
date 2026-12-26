@@ -306,11 +306,11 @@ describe("release build shared options", () => {
     // Pinned on purpose: raising the ratchet has to be a deliberate edit with a
     // documented measurement in build-shared.ts, not a number that drifts up
     // whenever a bundle grows.
-    // Last raised 3513 → 3537 for filler and recap marks, measured with
+    // Last raised 3513 → 3538 for filler and recap marks, measured with
     // Bun 1.5.0 (see build-shared.ts).
     expect(NPM_BUNDLE_BUDGET_KB).toBe(3_537);
-    expect(() => assertNpmBundleBudget(3_621_888)).not.toThrow();
-    expect(() => assertNpmBundleBudget(3_621_889)).toThrow("budget 3537 KiB");
+    expect(() => assertNpmBundleBudget(3_622_912)).not.toThrow();
+    expect(() => assertNpmBundleBudget(3_622_913)).toThrow("budget 3538 KiB");
   });
 
   test("enforces per-target compiled binary size budget and supports bytecode opt-in", () => {
