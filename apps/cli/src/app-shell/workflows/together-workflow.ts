@@ -298,6 +298,9 @@ export async function leaveRoom(container: Container): Promise<"handled"> {
   if (state?.offer) {
     container.watchTogether.answer("stay");
     tell(container, "You stay on this episode");
+  } else if (state?.goingTo) {
+    // Meant for the offer that just ran out, not for the whole room.
+    tell(container, `Going to ${roomWords.episode(state.goingTo)}. Leave the room from /together`);
   } else if (state) leave(container);
   else tell(container, "You are not in a room");
   return "handled";

@@ -64,6 +64,8 @@ export type RoomState = {
   readonly people: readonly RoomMember[];
   readonly line: RoomLine | null;
   readonly offer: EpisodeOffer | null;
+  /** The offer was taken, and that episode is being opened. */
+  readonly goingTo: EpisodeRef | null;
   /** Whether the server passes messages on. */
   readonly chat: boolean;
   /** What the server's owner wants people to read. */
@@ -117,6 +119,8 @@ export function createWatchTogether(deps: WatchTogetherDeps) {
   let known = false;
   let file: object | null = null;
   let fileKey = "";
+  /** The file the room knows we are opening. */
+  let announced = "";
   /** Followed the room with the previous file, so the next one takes it along. */
   let movedOn = false;
   /** Whose other film or episode the room is following without us. */
@@ -284,6 +288,8 @@ export function createWatchTogether(deps: WatchTogetherDeps) {
 
   const attach = (player: RoomPlayer, reading: PlayerReading) => {
     file = player.file;
+    announced = "";
+    if (state?.goingTo) show({ goingTo: null });
     sync.newFile();
     sync.read(reading);
     // Whatever speed the last one had, the room has one.
@@ -378,9 +384,12 @@ export function createWatchTogether(deps: WatchTogetherDeps) {
     if (key !== fileKey) {
       fileKey = key;
       declined = "";
-      // Said before it plays, so the others know what we are loading.
-      if (known && deps.opening()) sayFile(0);
       refresh();
+    }
+    if (known && !file && announced !== key && mine && deps.opening()) {
+      // Said before it plays, so the others know what we are loading.
+      announced = key;
+      sayFile(0);
     }
     if (!file && player && mine) {
       const reading = player.read();
@@ -406,8 +415,10 @@ export function createWatchTogether(deps: WatchTogetherDeps) {
     const { at } = offer;
     offer = null;
     showOffer();
-    if (choice === "go") deps.goTo(at);
-    else declined = roomWords.episode(at);
+    if (choice === "go") {
+      show({ goingTo: at });
+      deps.goTo(at);
+    } else declined = roomWords.episode(at);
   };
 
   const hearState = (news: Extract<SyncplayNews, { kind: "state" }>) => {
@@ -529,6 +540,7 @@ export function createWatchTogether(deps: WatchTogetherDeps) {
 
   const disconnected = () => {
     known = false;
+    announced = "";
     held = null;
     saidReady = null;
     leader = null;
@@ -569,6 +581,7 @@ export function createWatchTogether(deps: WatchTogetherDeps) {
         people: [],
         line: null,
         offer: null,
+        goingTo: null,
         chat: false,
         motd: "",
       };

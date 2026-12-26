@@ -311,6 +311,21 @@ describe("the next episode", () => {
     expect(sam.at()).toBeGreaterThan(5);
   });
 
+  test("is offered as soon as someone opens it, before it plays", () => {
+    const { clock, sam, ana } = two();
+    sam.start({ ...EPISODE, episode: NEXT });
+    clock.pass(1);
+    expect(ana.together.getState()?.offer).toMatchObject(NEXT);
+    clock.pass(12);
+    expect(ana.together.getState()?.goingTo).toEqual(NEXT);
+    ana.play({ ...EPISODE, episode: NEXT });
+    sam.play({ ...EPISODE, episode: NEXT });
+    clock.pass(4);
+    expect(ana.together.getState()?.goingTo).toBeNull();
+    expect(apart(sam, ana)).toBeLessThan(1);
+    expect(sam.at()).toBeLessThan(10);
+  });
+
   test("leaves whoever stays alone, both ways", () => {
     const { clock, sam, ana } = two();
     sam.play({ ...EPISODE, episode: NEXT });
