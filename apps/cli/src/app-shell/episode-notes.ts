@@ -15,7 +15,7 @@ export type EpisodeNotes = {
 };
 
 /** The key is `player-skipped` and `post-skipped` in the keybindings. */
-export const SKIPPED_KEY = "t";
+export const SKIPPED_KEY = "B";
 
 export function withSkippedKey(line: string, skippedLabel: string | undefined): string {
   return skippedLabel ? `${line}. Press ${SKIPPED_KEY} to play ${skippedLabel}.` : line;

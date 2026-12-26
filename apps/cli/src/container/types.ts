@@ -76,6 +76,7 @@ import type { SearchServiceDefinition } from "../services/search/SearchService";
 import type { SessionUndoService } from "../services/session-undo/session-undo-service";
 import type { SyncAuthAvailability } from "../services/sync/auth-contract";
 import type { SyncService } from "../services/sync/SyncService";
+import type { SessionWatchTogether } from "../services/together/session-watch-together";
 import type { BinaryAutoUpdater } from "../services/update/BinaryAutoUpdater";
 import type { UpdateService } from "../services/update/UpdateService";
 import type { CapabilitySnapshot } from "../ui";
@@ -104,6 +105,7 @@ export interface Container {
   readonly playerControl: PlayerControlService;
   readonly workControl: WorkControlService;
   readonly sleepTimer: SleepTimer;
+  readonly watchTogether: SessionWatchTogether;
   readonly storage: StorageService;
 
   // Persistence stores

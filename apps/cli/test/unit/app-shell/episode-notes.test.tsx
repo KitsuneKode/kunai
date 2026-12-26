@@ -46,7 +46,7 @@ describe("filler while something plays", () => {
       size,
     );
     expect(frame).toMatch(/Ahead +Skips 3 filler episodes/);
-    expect(frame).toMatch(/Press t +Plays S1 E26/);
+    expect(frame).toMatch(/Press B +Plays S1 E26/);
   });
 
   test("the playing screen marks a next episode that is filler itself", () => {
@@ -90,7 +90,7 @@ describe("filler while something plays", () => {
         />,
         size,
       );
-    expect(at()).toContain("Skipped 3 filler episodes. Press t to play S1 E26.");
+    expect(at()).toContain("Skipped 3 filler episodes. Press B to play S1 E26.");
     expect(at("skipped")).toContain("Playing S1 E26 instead");
   });
 
@@ -109,7 +109,7 @@ describe("filler while something plays", () => {
       />,
       size,
     );
-    expect(frame).toContain("Only filler episodes are left. Press t to play S1 E26.");
+    expect(frame).toContain("Only filler episodes are left. Press B to play S1 E26.");
   });
 
   test("Up Next carries the same note", () => {

@@ -2,7 +2,7 @@
 title: Kunai CLI Keybindings
 description: Screen-by-screen keybinding map for the Kunai terminal shell.
 status: current
-lastReviewed: "2026-12-24T20:00:00Z"
+lastReviewed: "2026-12-26T00:27:12Z"
 ---
 
 # Kunai CLI Keybindings
@@ -138,7 +138,7 @@ These keys are available while `mpv` is active and the shell is supervising it.
 | `n`         | Next episode, starting from the beginning with mpv resume prompt when applicable                                                                   |
 | `p`         | Previous episode, starting from the beginning with mpv resume prompt when applicable                                                               |
 | Media keys  | Next/previous media keys do the same as `n` / `p` when they reach mpv (window focused, or macOS/Windows media keys); MPRIS desktop controls do not |
-| `t`         | Play the first filler or recap episode Next goes past, when a skip setting is on                                                                   |
+| `B`         | Play the first filler or recap episode Next goes past, when a skip setting is on                                                                   |
 | `a`         | Pause/resume autoplay for the current chain                                                                                                        |
 | `u`         | Pause/resume autoskip for the current title/session                                                                                                |
 | `e`         | Open episode picker without changing episode until selection is confirmed                                                                          |
@@ -157,6 +157,8 @@ These keys are available while `mpv` is active and the shell is supervising it.
 | `0` to `9`  | Jump to that tenth of the video                                                                                                                    |
 | `w`         | Open Up Next                                                                                                                                       |
 | `z`         | Sleep timer; the sound fades, then the video stops                                                                                                 |
+| `t`         | Watch together: make, join or see a room                                                                                                           |
+| `y`         | In a room: stay on this episode when the others go on, else leave the room                                                                         |
 | `m`         | Open title control menu                                                                                                                            |
 | `/memory`   | Toggle the temporary memory/health panel                                                                                                           |
 | `x`         | Toggle stop-after-current when available                                                                                                           |
@@ -178,9 +180,9 @@ While the next episode counts down:
 | `n` | Start it now                 |
 | `q` | Stop here                    |
 | `a` | Stop here, turn autoplay off |
-| `t` | Play the skipped episode     |
+| `B` | Play the skipped episode     |
 
-After an episode, `t` does the same.
+After an episode, `B` does the same.
 
 ## Playback Loading And Resolving
 

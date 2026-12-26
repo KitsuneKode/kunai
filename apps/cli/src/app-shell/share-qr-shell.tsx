@@ -20,11 +20,13 @@ export function ShareQrShell({
   title,
   url,
   shortCode,
+  copied,
   onBack,
 }: {
   readonly title: string;
   readonly url: string;
   readonly shortCode: string | null;
+  readonly copied: boolean;
   readonly onBack: () => void;
 }) {
   const { cols, rows } = useShellDimensions();
@@ -60,7 +62,9 @@ export function ShareQrShell({
       </Text>
       {fits && shortCode ? <Text color={palette.textDim}>{`Code ${shortCode}`}</Text> : null}
       <Box marginTop={1}>
-        <Text color={palette.muted}>The link is copied too. Paste it anywhere.</Text>
+        <Text color={palette.muted}>
+          {copied ? "The link is copied too. Paste it anywhere." : url}
+        </Text>
       </Box>
     </Box>
   );
@@ -87,6 +91,7 @@ export function openShareQrShell(input: {
   readonly title: string;
   readonly url: string;
   readonly shortCode: string | null;
+  readonly copied: boolean;
 }): Promise<void> {
   const session = mountRootContent<undefined>({
     kind: "picker",

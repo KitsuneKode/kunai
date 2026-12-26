@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { encodePlaybackTargetWebUrl } from "@kunai/types";
+import { encodePlaybackTargetWebUrl, parseKunaiShareUrl } from "@kunai/types";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import SharePage, { generateMetadata } from "../app/w/[code]/page";
@@ -54,6 +54,28 @@ test("share landing says when a link only searches, and never for an exact match
   expect(searched).toContain("open the first match");
   expect(exact).not.toContain("open the first match");
   expect(exact).toContain("from the start");
+});
+
+test("an invitation says so, and its room goes on to Kunai", async () => {
+  const room = { name: "kunai-abc123", server: "syncplay.pl:8997", wait: false };
+  const url = encodePlaybackTargetWebUrl(
+    {
+      anchor: { by: "catalog", ns: "tmdb", id: "1396" },
+      kind: "series",
+      season: 1,
+      episode: 3,
+      title: "Breaking Bad",
+      room,
+    },
+    "play",
+  );
+  const html = renderToStaticMarkup(
+    await SharePage({ params: Promise.resolve({ code: webCode(url) }) }),
+  );
+  const link = /href="(kunai:[^"]+)"/.exec(html)?.[1]?.replaceAll("&amp;", "&") ?? "";
+
+  expect(parseKunaiShareUrl(link)?.ref.room).toEqual(room);
+  expect(html).toContain("/docs/users/watch-together");
 });
 
 test("malformed or truncated share codes render recovery guidance instead of throwing", async () => {

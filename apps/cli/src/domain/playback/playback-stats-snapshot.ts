@@ -4,6 +4,7 @@ export type PlaybackStatsSnapshot = {
   readonly cacheAheadSeconds?: number;
   readonly cacheSpeedBytesPerSecond?: number;
   readonly bufferingPercent?: number;
+  readonly paused?: boolean;
   readonly seeking?: boolean;
   readonly pausedForCache?: boolean;
   readonly voConfigured?: boolean;

@@ -1,3 +1,4 @@
+import { isRetiredProductionProviderId } from "@kunai/config";
 import type { CoreProviderModule } from "@kunai/core";
 
 import { createLiveSources } from "./live-sources";
@@ -27,8 +28,25 @@ export type SourceUpdates = {
   readonly revision: () => number | null;
 };
 
+/**
+ * Sources the installed update has and this app did not ship with. The update is
+ * run before the first screen only when it has one.
+ */
+export async function loadAddedSources(
+  store: SourcePackStore,
+  bundled: readonly CoreProviderModule[],
+): Promise<readonly CoreProviderModule[]> {
+  const shipped = new Set(bundled.map(({ providerId }) => providerId));
+  const isNew = (id: string) => !shipped.has(id) && !isRetiredProductionProviderId(id);
+  if (!activeSourcePack(store)?.sources.some(isNew)) return [];
+  const pack = await loadActiveSourcePack(store);
+  return (pack?.modules ?? []).filter(({ providerId }) => isNew(providerId));
+}
+
 export function createSourceUpdates(input: {
   readonly bundled: readonly CoreProviderModule[];
+  /** From `loadAddedSources`. */
+  readonly added?: readonly CoreProviderModule[];
   readonly store: SourcePackStore;
   /** The `sourceUpdates` setting. A person who asks is not stopped by it. */
   readonly automatic: () => boolean;
@@ -37,7 +55,7 @@ export function createSourceUpdates(input: {
   const { store } = input;
   let loading: Promise<void> | null = null;
   let lastUrgentAt = Number.NEGATIVE_INFINITY;
-  const live = createLiveSources(input.bundled, () => ready());
+  const live = createLiveSources(input.bundled, () => ready(), input.added);
 
   async function load(): Promise<void> {
     const pack = await loadActiveSourcePack(store);

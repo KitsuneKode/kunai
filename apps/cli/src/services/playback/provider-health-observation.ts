@@ -13,6 +13,9 @@
 
 import type { ProviderHealth, ProviderHealthDelta } from "@kunai/types";
 
+/** After this long, a failure says nothing about now. */
+export const DEGRADED_HEAL_MS = 60 * 60 * 1000;
+
 /** Weight retained from prior history on each update. */
 export const FAILURE_RATE_DECAY = 0.7;
 
@@ -88,6 +91,23 @@ function nextResolveLatency(
 }
 
 /**
+ * Fold one player-observed stream outcome into the rolling survival rate.
+ * A single failure starts at 0.5 so one glitch does not demote a provider; a
+ * second failure drops to 0.35 and demotes it, and a single real play heals it.
+ */
+export function nextStreamSurvivalRate(previous: number | undefined, survived: boolean): number {
+  const prior = sanitizeRate(previous);
+  if (prior === undefined) return survived ? 1 : 0.5;
+  if (!survived) return prior * FAILURE_RATE_DECAY;
+  // However long it had been failing, it plays now: back to one failure short of demotion.
+  return Math.min(1, Math.max(0.5, prior * FAILURE_RATE_DECAY + FAILURE_RATE_STEP));
+}
+
+function isRecent(existing: ProviderHealth | undefined, at: string): boolean {
+  return !(Date.parse(at) - Date.parse(existing?.checkedAt ?? "") >= DEGRADED_HEAL_MS);
+}
+
+/**
  * Fold one resolve outcome into a provider's stored health record.
  *
  * Status still keys off the consecutive-failure streak, which is what makes a
@@ -116,6 +136,7 @@ export function computeProviderHealthUpdate(
     observations: nextObservations(existing?.observations),
     consecutiveFailures,
     subtitleSuccessRate: undefined,
-    streamSurvivalRate: undefined,
+    // This update renews `checkedAt`, which must not make old player failures recent again.
+    streamSurvivalRate: isRecent(existing, delta.at) ? existing?.streamSurvivalRate : undefined,
   };
 }

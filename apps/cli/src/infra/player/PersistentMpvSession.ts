@@ -513,9 +513,7 @@ export class PersistentMpvSession {
             stream.isLive ? undefined : options.startAt,
             stream.headers,
             {
-              ...streamLoadOptions(stream),
-              // A video after sound only has to bring the picture back.
-              audioOnly: stream.audioOnly || (this.playbackStream.audioOnly ? false : undefined),
+              ...streamLoadOptions(stream, this.initialStream),
               urlKind: options.urlKind,
               audioPreference: options.audioPreference,
               subtitlePreference: options.subtitlePreference,
@@ -1858,7 +1856,7 @@ export class PersistentMpvSession {
           shouldSeek ? seekSeconds : 0,
           this.playbackStream.headers,
           {
-            ...streamLoadOptions(this.playbackStream),
+            ...streamLoadOptions(this.playbackStream, this.initialStream),
             urlKind: opts.urlKind,
             audioPreference: opts.audioPreference,
             subtitlePreference: opts.subtitlePreference,

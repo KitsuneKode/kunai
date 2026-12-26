@@ -136,7 +136,7 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
   },
   {
     id: "player-skipped",
-    chord: { input: "t" },
+    chord: { input: "B" },
     label: "Play the filler or recap that Next goes past",
     hintLabel: "play skipped",
     scope: "player",
@@ -268,6 +268,24 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
     scope: "player",
     group: "In the player",
     docs: { tier: "surface", order: 382 },
+  },
+  {
+    id: "player-together",
+    chord: { input: "t" },
+    label: "Watch together with friends",
+    hintLabel: "together",
+    scope: "player",
+    group: "In the player",
+    docs: { tier: "surface", order: 383 },
+  },
+  {
+    id: "player-leave-room",
+    chord: { input: "y" },
+    label: "Leave the room, or stay on this episode when the others go on",
+    hintLabel: "leave room",
+    scope: "player",
+    group: "In the player",
+    docs: { tier: "surface", order: 384 },
   },
   {
     id: "player-up-next",
@@ -414,7 +432,7 @@ export const KEYBINDINGS: readonly KeyBinding[] = [
   },
   {
     id: "post-skipped",
-    chord: { input: "t" },
+    chord: { input: "B" },
     label: "Play the filler or recap that Next goes past",
     hintLabel: "play skipped",
     scope: "postPlayback",

@@ -70,6 +70,7 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
     "kaizoku-films",
     "cineruv",
     "vidlink",
+    "imovies",
     "rivestream",
     "modiplay",
   ],
@@ -86,6 +87,7 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
     "anidap",
     "kickassanime",
     "piratexplay",
+    "koianime",
     "hianime",
     "animegg",
     "allanime",
@@ -116,7 +118,8 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   // (its operator asks apps to stay away), VidBolt, AnimeOnsen and AnimeParadise.
   // Revision 20 adds PunkFlix, Kaizoku Films and Kaizoku.
   // Revision 21 adds PirateXPlay to the anime lane.
-  providerDefaultsRevision: 21,
+  // Revision 22 adds iMovies and KOIanime behind the sources that start sooner or play more.
+  providerDefaultsRevision: 22,
   disabledProviders: [],
   stremioAddons: [],
   experimentalStremioAddons: false,
@@ -168,6 +171,7 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   presencePrivacy: "full",
   presenceDiscordClientId: "",
   presenceDiscordOpenUrl: "",
+  watchTogether: { name: "Guest", server: "", wait: true, hideTitle: false },
   videasySessionToken: "",
   providerRelay: {
     enabled: true,

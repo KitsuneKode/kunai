@@ -265,6 +265,12 @@ export function StagePlaying({
               onPress={opens("sleep")}
             />
             <StageFact
+              label="Together"
+              value={state.togetherLabel}
+              width={textWidth}
+              onPress={opens("together")}
+            />
+            <StageFact
               label="Autoplay"
               value={
                 state.stopAfterCurrent ? "Stops after this" : state.autoplayPaused ? "Off" : null

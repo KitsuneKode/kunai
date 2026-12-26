@@ -9,7 +9,11 @@ export type PlayerMove =
   /** Exactly this loud, or only asks when left out. Leaves mute alone. */
   | { readonly kind: "level"; readonly volume?: number }
   /** One step faster or slower, or 0 for normal speed. */
-  | { readonly kind: "speed"; readonly step: 1 | 0 | -1 };
+  | { readonly kind: "speed"; readonly step: 1 | 0 | -1 }
+  /** Paused or playing, whatever it was before. */
+  | { readonly kind: "hold"; readonly paused: boolean }
+  /** Exactly this speed. */
+  | { readonly kind: "rate"; readonly rate: number };
 
 /** What the player says after a move that has no picture of its own. */
 export type PlayerLevels = {

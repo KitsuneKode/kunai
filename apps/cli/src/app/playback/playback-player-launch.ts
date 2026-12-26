@@ -30,7 +30,7 @@ import {
   playbackSubtitlePreference,
 } from "@/app/playback/playback-profile-context";
 import { didPlaybackFailToStart } from "@/app/playback/playback-session-controller";
-import { startFromBeginning } from "@/app/playback/playback-start-intent";
+import { startAtResumePoint, startFromBeginning } from "@/app/playback/playback-start-intent";
 import type { ReadyEpisodeStream } from "@/app/playback/playback-stream-ready";
 import { runPlaybackSession } from "@/app/playback/run-playback-session";
 import { describePlaybackSubtitleStatus } from "@/app/playback/subtitle-status";
@@ -428,8 +428,13 @@ export async function playEpisode(
   const { maybePrefetchNext } = prefetch;
   // Play in MPV — consume the pending resume position on the first play only.
   // Pass loading handle so launchPlayback can update it in-place (no shell flicker).
-  const startIntent = run.pendingStart;
+  const roomSeconds = context.container.watchTogether.startHere();
+  const startIntent =
+    roomSeconds === null
+      ? run.pendingStart
+      : startAtResumePoint(roomSeconds, { suppressResumePrompt: true });
   run.pendingStart = startFromBeginning();
+  run.lastStart = startIntent;
 
   if (context.signal.aborted) {
     stateManager.dispatch({ type: "SET_PLAYBACK_STATUS", status: "idle" });
@@ -496,7 +501,8 @@ export async function playEpisode(
     throw error;
   }
 
-  if (didPlaybackFailToStart(result) || result.watchedSeconds === 0) {
+  const playedProgress = Math.max(result.watchedSeconds, result.lastReliableProgressSeconds ?? 0);
+  if (playedProgress <= 0 || (didPlaybackFailToStart(result) && playedProgress <= 10)) {
     run.pendingStart = startIntent;
   }
 
