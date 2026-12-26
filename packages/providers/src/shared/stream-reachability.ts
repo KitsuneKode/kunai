@@ -17,7 +17,11 @@ import {
   resolveHlsSegmentUrl,
 } from "./hls-manifest";
 import type { ReadPlaylist } from "./playlists-just-read";
-import { isDefinitiveHttpStatus, isDefinitiveNetworkError } from "./refusal-classification";
+import {
+  isDefinitiveHttpStatus,
+  isDefinitiveNetworkError,
+  streamUrlHost,
+} from "./refusal-classification";
 import {
   hasFragmentedMp4Prefix,
   hasImageContainerMagic,
@@ -207,10 +211,6 @@ export function shouldAbortPlaybackForPreflight(
   ipcConnected: boolean,
 ): boolean {
   return probe.status === "unreachable" && probe.definitive && !ipcConnected;
-}
-
-export function isHlsManifestUrl(url: string): boolean {
-  return isHlsPlaylistUrl(url);
 }
 
 type HlsProbeOptions = {
@@ -850,12 +850,4 @@ function hostUnreachable(
     refusalScope: "host",
     refusalHost: streamUrlHost(url),
   };
-}
-
-export function streamUrlHost(url: string | undefined): string {
-  try {
-    return new URL(url ?? "").host.toLowerCase();
-  } catch {
-    return "";
-  }
 }

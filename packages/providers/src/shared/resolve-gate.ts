@@ -1,10 +1,10 @@
 import type { ProviderRuntimeContext, StreamCandidate } from "@kunai/types";
 
 import { takePlaylist } from "./playlists-just-read";
+import { streamUrlHost } from "./refusal-classification";
 import { runStreamHealthCheck, STREAM_HEALTH_DEFAULTS } from "./stream-health";
 import {
   isStreamReachableForResolve,
-  streamUrlHost,
   type StreamReachabilityProbeResult,
 } from "./stream-reachability";
 

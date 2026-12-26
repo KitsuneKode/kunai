@@ -1,7 +1,7 @@
 import { isYoutubeWatchUrl } from "../youtube/ids";
+import { isHlsPlaylistUrl } from "./hls-manifest";
 import type { ReadPlaylist } from "./playlists-just-read";
 import {
-  isHlsManifestUrl,
   isStreamReachableForPlaybackPreflight,
   isStreamReachableForResolve,
   probeStreamReachability,
@@ -109,7 +109,7 @@ export function planStreamHealth(input: StreamHealthCheckInput): StreamHealthPla
         ? STREAM_HEALTH_DEFAULTS.preflightTimeoutMs
         : STREAM_HEALTH_DEFAULTS.resolveGateTimeoutMs),
     strategy: input.requireVerifiedMedia
-      ? isHlsManifestUrl(input.url)
+      ? isHlsPlaylistUrl(input.url)
         ? "hls-manifest-get"
         : "range-direct-media"
       : probeStrategyForUrl(input.url),
@@ -313,7 +313,7 @@ function resolveAgeMs(cachedAt: number | null | undefined, now: number): number 
 }
 
 function probeStrategyForUrl(url: string): Exclude<StreamHealthStrategy, "none"> {
-  return isHlsManifestUrl(url) ? "hls-manifest-get" : "head-then-range";
+  return isHlsPlaylistUrl(url) ? "hls-manifest-get" : "head-then-range";
 }
 
 function isYoutubeAttestedStream(input: StreamHealthCheckInput): boolean {
