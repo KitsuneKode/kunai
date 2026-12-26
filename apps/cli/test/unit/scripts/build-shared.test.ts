@@ -306,11 +306,11 @@ describe("release build shared options", () => {
     // Pinned on purpose: raising the ratchet has to be a deliberate edit with a
     // documented measurement in build-shared.ts, not a number that drifts up
     // whenever a bundle grows.
-    // Last raised 3468 → 3469 for saving channel streams by video, not by row, measured with
+    // Last raised 3469 → 3478 for the KOIanime and iMovies sources, measured with
     // Bun 1.5.0 (see build-shared.ts).
-    expect(NPM_BUNDLE_BUDGET_KB).toBe(3_469);
-    expect(() => assertNpmBundleBudget(3_552_256)).not.toThrow();
-    expect(() => assertNpmBundleBudget(3_552_257)).toThrow("budget 3469 KiB");
+    expect(NPM_BUNDLE_BUDGET_KB).toBe(3_478);
+    expect(() => assertNpmBundleBudget(3_561_472)).not.toThrow();
+    expect(() => assertNpmBundleBudget(3_561_473)).toThrow("budget 3478 KiB");
   });
 
   test("enforces per-target compiled binary size budget and supports bytecode opt-in", () => {
