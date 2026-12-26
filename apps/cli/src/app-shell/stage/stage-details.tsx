@@ -188,10 +188,10 @@ function TitleFacts({
   const { facts, your } = sheet;
   const seasons = sheet.seasons.items.length;
   const length = [
-    facts.episodes,
+    // "24 of 220 are filler" says how many there are too.
+    fillerCount ?? facts.episodes,
     seasons > 1 && !facts.episodes ? `${seasons} seasons` : null,
     facts.runtime,
-    fillerCount,
   ];
   return (
     <Box flexDirection="column">
