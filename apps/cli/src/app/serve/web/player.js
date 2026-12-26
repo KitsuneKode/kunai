@@ -214,8 +214,7 @@ async function find(from, picked = false) {
 function leaveOutside() {
   if (!now?.outside) return;
   now.outside = null;
-  letGo();
-  letGo = () => {};
+  unload();
 }
 
 /** Plays on another site's player, which needs no stream and no script from Kunai. */
@@ -231,9 +230,7 @@ async function playOutside() {
     /** @type {PhoneElsewhere} */
     const found = await ask("/api/elsewhere", asksOutside(mine), work.signal);
     if (now !== mine || work.signal.aborted) return;
-    letGo();
-    video.removeAttribute("src");
-    video.load();
+    unload();
     mine.play = null;
     mine.begun = false;
     const outside = { ...found, at: found.start, duration: 0 };
@@ -367,7 +364,17 @@ function another(sameAgain = true) {
         ? NEEDS_ANOTHER_BROWSER
         : `Kunai found ${MAX_VERSIONS} streams and none of them started. Try again in a few minutes.`,
     );
+  // A server that answers late must not be heard while another is looked for.
+  unload();
   void find(now.at);
+}
+
+function unload() {
+  letGo();
+  letGo = () => {};
+  video.removeAttribute("src");
+  video.replaceChildren();
+  video.load();
 }
 
 /** @param {string} words */
@@ -375,10 +382,7 @@ function fail(words) {
   clearTimeout(startLimit);
   clearTimeout(looking);
   app?.closed();
-  letGo();
-  video.removeAttribute("src");
-  video.replaceChildren();
-  video.load();
+  unload();
   if (navigator.onLine === false) words = "Your phone is offline. Connect it and try again.";
   took(words);
   show("Did not play", icon("failed"));
@@ -657,10 +661,7 @@ export function close() {
   player.hidden = true;
   document.body.style.overflow = "";
   uncover();
-  letGo();
-  video.removeAttribute("src");
-  video.replaceChildren();
-  video.load();
+  unload();
   return told;
 }
 
