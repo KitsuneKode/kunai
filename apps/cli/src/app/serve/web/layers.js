@@ -7,7 +7,14 @@ const main = need("view", HTMLElement);
 const tabs = need("tabs", HTMLElement);
 /** @type {{root: HTMLElement, opener: Element|null, end: () => void, id: number}[]} */
 const stack = [];
+// A reload can keep the same URL and history state but none of its modal DOM.
+// Never match a freshly allocated ID to a transient sheet from the old document.
+const documentStart = performance.timeOrigin;
+if (history.state?.layer) history.replaceState(null, "");
 let serial = 0;
+let discarded = 0;
+const containsLayer = (/** @type {number} */ id) => stack.some((item) => item.id === id);
+
 // Safari doesn't focus buttons on touch. Keep the triggering control for VoiceOver.
 /** @type {Element|null} */
 let trigger = null;
@@ -20,7 +27,7 @@ document.addEventListener(
   },
   true,
 );
-const top = () => stack.at(-1);
+const top = () => stack[stack.length - 1];
 export const covered = () => stack.length > 0;
 
 let closing = false;
@@ -30,10 +37,21 @@ function sync() {
   for (const entry of stack) entry.root.inert = entry !== top();
 }
 
-/** @param {HTMLElement} root @param {()=>void} end @param {string} [address] */
-export function present(root, end, address) {
-  const id = ++serial;
-  history.pushState({ layer: id }, "", address);
+/** @param {HTMLElement} root @param {()=>void} end @param {string} [address] @param {number} [restoreId] */
+export function present(root, end, address, restoreId) {
+  const id = restoreId ?? ++serial;
+  if (!restoreId)
+    history.pushState(
+      {
+        layer: id,
+        documentStart,
+        parent: top()?.id,
+        title: !!address,
+        base: history.state?.base ?? location.search,
+      },
+      "",
+      address,
+    );
   stack.push({ root, end, id, opener: trigger ?? document.activeElement });
   root.style.setProperty("--level", String(5 + stack.length));
   root.hidden = false;
@@ -42,6 +60,52 @@ export function present(root, end, address) {
   root.setAttribute("aria-modal", "true");
   sync();
   root.focus({ preventScroll: true });
+}
+
+/** Only video-owned sheets close when playback changes. Keep the episode picker below.
+ * @param {HTMLElement} owner */
+export function dismissAbove(owner) {
+  const index = stack.findIndex((item) => item.root === owner);
+  if (index < 0 || index === stack.length - 1 || closing) return;
+  closing = true;
+  history.go(index + 1 - stack.length);
+}
+
+/** Pairing invalidates every modal in the previous session, including Forward entries. */
+export function resetLayers() {
+  discarded = serial;
+  const depth = stack.length;
+  const pending = closing;
+  unwind();
+  if (!depth) return Promise.resolve();
+  return new Promise((resolve) => {
+    const reachedPage = () => {
+      if (history.state?.layer && history.state.documentStart === documentStart) {
+        history.back();
+        return;
+      }
+      removeEventListener("popstate", reachedPage);
+      resolve(undefined);
+    };
+    addEventListener("popstate", reachedPage);
+    if (!pending) history.go(-depth);
+  });
+}
+
+/** Restore an existing layer or reuse a closed title's history entry on Forward.
+ * Transient menus and playback sessions cannot be resumed by a history entry alone. */
+export function reconcile() {
+  if (history.state?.layer && history.state.documentStart !== documentStart)
+    history.replaceState(null, "");
+  const state = history.state;
+  if (!state?.layer || containsLayer(state.layer)) {
+    unwind(state?.layer);
+    return false;
+  }
+  if (state.title && state.layer > discarded && (!state.parent || containsLayer(state.parent)))
+    return true;
+  history.back();
+  return null;
 }
 
 export function dismiss() {
@@ -65,8 +129,8 @@ export function unwind(id) {
   }
 }
 
-/** @param {string} name @param {HTMLElement} content @param {()=>void} [end] @param {string} [address] */
-export function sheet(name, content, end, address) {
+/** @param {string} name @param {HTMLElement} content @param {()=>void} [end] @param {string} [address] @param {number} [restoreId] */
+export function sheet(name, content, end, address, restoreId) {
   const close = h(
     "button",
     { class: "step", "aria-label": "Close " + name, click: dismiss },
@@ -93,6 +157,7 @@ export function sheet(name, content, end, address) {
       end?.();
     },
     address,
+    restoreId,
   );
   return root;
 }
@@ -115,7 +180,7 @@ addEventListener("keydown", (e) => {
       node instanceof HTMLElement && node.getClientRects().length > 0 && !node.matches(":disabled"),
   );
   const first = stops[0],
-    last = stops.at(-1);
+    last = stops[stops.length - 1];
   if (document.activeElement === root || document.activeElement === (e.shiftKey ? first : last)) {
     e.preventDefault();
     const target = e.shiftKey ? last : first;

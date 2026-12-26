@@ -8,7 +8,7 @@
  */
 
 import { leadCard, row } from "./cards.js";
-import { covered, sheet, unwind } from "./layers.js";
+import { covered, sheet, reconcile, resetLayers } from "./layers.js";
 import { sources } from "./media.js";
 import { h, icon, message, need } from "./parts.js";
 import {
@@ -62,12 +62,11 @@ let loading = new AbortController();
 /** A title belongs to the tab it was opened from. @type {Tab} */
 let tab = "home";
 
-async function show() {
+async function show(place = here()) {
   loading.abort();
   loading = new AbortController();
   const { signal } = loading;
-  arrived();
-  const place = here();
+  arrived(place);
   if (place.view === "title" && place.key) {
     history.replaceState(null, "", "/");
     void show();
@@ -88,7 +87,8 @@ async function show() {
 }
 drawing.show = () => void show();
 
-drawing.title = (key) => {
+/** @param {string} key @param {number} [restoreId] */
+function openTitle(key, restoreId) {
   const controller = new AbortController();
   const content = h("div");
   const previous = document.title;
@@ -100,10 +100,12 @@ drawing.title = (key) => {
       document.title = previous;
     },
     addressOf({ view: "title", key }),
+    restoreId,
   );
   root.classList.add("details");
   void showTitle(content, key, controller.signal);
-};
+}
+drawing.title = openTitle;
 
 /* Home */
 
@@ -216,10 +218,21 @@ addEventListener("librarychange", () => {
   changed = true;
   refreshLibrary();
 });
+/** @type {Promise<unknown>|undefined} */
+let pairing;
 addEventListener("popstate", () => {
+  if (pairing) return;
   const wasOpen = covered();
   if (!wasOpen) remember();
-  unwind(history.state?.layer);
+  const restore = reconcile();
+  if (restore === null) return;
+  if (restore) {
+    const place = here();
+    const base = here(history.state.base);
+    if (!covered() && !atCurrentPage(base)) void show(base);
+    if (place.key) openTitle(place.key, history.state.layer);
+    return;
+  }
   if (covered()) return;
   if (wasOpen && atCurrentPage()) return refreshLibrary();
   if (wasOpen) remember();
@@ -234,8 +247,8 @@ addEventListener("online", () => {
 /** @param {string} [words] */
 function showPairing(words) {
   loading.abort();
-  unwind();
   tabs.hidden = true;
+  pairing ??= resetLayers();
   const digits = h("input", {
     name: "code",
     inputmode: "numeric",
@@ -280,7 +293,11 @@ async function pair(attempt, said) {
   const answer = await fetch("/api/pair", { method: "POST", body: JSON.stringify(attempt) }).catch(
     () => null,
   );
-  if (answer?.ok) return show();
+  if (answer?.ok) {
+    await pairing;
+    pairing = undefined;
+    return show();
+  }
   /** @type {PhoneError} */
   const answered = (await answer?.json().catch(() => null)) ?? {
     error: "Kunai did not answer. Check that it is still running.",

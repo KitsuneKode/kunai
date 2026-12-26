@@ -26,10 +26,10 @@ export function remember() {
 }
 
 /** A browser history jump can cross both modal entries and a tab change. */
-export const atCurrentPage = () => addressOf(current) === addressOf(here());
+export const atCurrentPage = (place = here()) => addressOf(current) === addressOf(place);
 
-export function arrived() {
-  current = here();
+export function arrived(place = here()) {
+  current = place;
 }
 
 /** @param {Tab} tab */
@@ -43,8 +43,8 @@ export function switchTab(tab) {
 }
 
 /** @returns {Place} */
-export function here() {
-  const query = new URLSearchParams(location.search);
+export function here(search = location.search) {
+  const query = new URLSearchParams(search);
   const key = query.get("title");
   if (key) return { view: "title", key };
   const lane = query.get("lane") === "anime" ? "anime" : "screen";
@@ -65,7 +65,7 @@ export function addressOf({ view, key, query, genre, lane }) {
     words.set("lane", lane ?? "screen");
   } else if (query) words.set("q", query);
   else if (view !== "home") words.set("page", view);
-  return words.size > 0 ? `/?${words}` : "/";
+  return words.toString() ? `/?${words}` : "/";
 }
 
 /** @param {Place} place @param {boolean} [replace] */
