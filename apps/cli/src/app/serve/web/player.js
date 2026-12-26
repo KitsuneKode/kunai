@@ -4,7 +4,7 @@
  * @import { PhoneAround, PhoneAsked, PhoneAudio, PhoneElsewhere, PhoneEpisodeRef, PhonePlay, PhoneProgress, PhoneSkip, PhoneTitle } from "../phone-types"
  */
 
-import { showElsewhere } from "./elsewhere.js";
+import { asksOutside, showElsewhere } from "./elsewhere.js";
 import { around, episodeList, marksOf } from "./episodes.js";
 import { code, h, icon, message, need, nowPlaying, picture } from "./parts.js";
 import { choice } from "./settings.js";
@@ -227,14 +227,9 @@ async function playOutside() {
   mine.work = work;
   clearTimeout(looking);
   clearTimeout(startLimit);
-  const { key, ref, audio } = mine;
   try {
     /** @type {PhoneElsewhere} */
-    const found = await ask(
-      "/api/elsewhere",
-      { key, season: ref?.season, episode: ref?.episode, start: mine.at || undefined, audio },
-      work.signal,
-    );
+    const found = await ask("/api/elsewhere", asksOutside(mine), work.signal);
     if (now !== mine || work.signal.aborted) return;
     letGo();
     video.removeAttribute("src");

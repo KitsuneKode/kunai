@@ -50,3 +50,16 @@ export function showElsewhere(parent, address, tell) {
     frame.remove();
   };
 }
+
+/**
+ * What the page asks Kunai to find the other player.
+ *
+ * @param {{ key: string, ref?: import("../phone-types").PhoneEpisodeRef, at: number, audio?: import("../phone-types").PhoneAudio }} playing
+ */
+export const asksOutside = ({ key, ref, at, audio }) => ({
+  key,
+  season: ref?.season,
+  episode: ref?.episode,
+  start: at || undefined,
+  audio,
+});
