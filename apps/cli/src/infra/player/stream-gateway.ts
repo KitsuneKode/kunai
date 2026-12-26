@@ -313,7 +313,11 @@ export function createStreamGateway(options: StreamGatewayOptions = {}): StreamG
 
   /** Stream a body directly from one reader with stop/idle tracking — no double ReadableStream hop. */
   function createTrackedStreamResponse(
-    reader: ReadableStreamDefaultReader<Uint8Array>,
+    reader: {
+      read: () => Promise<{ done: boolean; value?: Uint8Array }>;
+      cancel: (reason?: unknown) => Promise<void>;
+      releaseLock: () => void;
+    },
     peeked: Uint8Array | null,
     status: number,
     headers: Headers,

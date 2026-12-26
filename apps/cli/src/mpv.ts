@@ -5,6 +5,10 @@ import { join } from "node:path";
 import type { PlaybackResult, SubtitleTrack } from "@/domain/types";
 import { createPrivateTempDir } from "@/infra/fs/temp-dir";
 import { scrubbedChildEnv } from "@/infra/os/child-env";
+import {
+  prepareAddonStreamTarget,
+  type AddonStreamRelayTarget,
+} from "@/infra/player/addon-stream-relay";
 import { discoverMpvInvocation } from "@/infra/player/mpv-discovery";
 import { resolveMpvHdrArgs } from "@/infra/player/mpv-hdr";
 import type { MpvIpcSession } from "@/infra/player/mpv-ipc";
@@ -18,7 +22,6 @@ import {
   shouldUnlinkUnixSocket,
 } from "@/infra/player/mpv-ipc-endpoint";
 import { mpvIpcFailureEvents } from "@/infra/player/mpv-ipc-failure-events";
-import { shouldDisableCurlForAddon } from "@/infra/player/mpv-network-backend";
 import {
   createPlaybackProgressThrottleState,
   shouldEmitPlaybackProgress,
@@ -96,10 +99,7 @@ import {
 } from "@/infra/player/subtitle-files";
 import { removeMpvChaptersFile, writeMpvChaptersFile } from "@/infra/timing";
 import { dbg } from "@/logger";
-import {
-  checkStremioPlaybackPreflight,
-  shouldAbortPlaybackForPreflight,
-} from "@/services/playback/stream-health-check";
+import { shouldAbortPlaybackForPreflight } from "@/services/playback/stream-health-check";
 import type { StreamPreflightResult } from "@/services/playback/stream-health-check";
 
 export {
@@ -127,7 +127,7 @@ export async function launchMpv(opts: {
   ytdlRawOptions?: string;
   isLive?: boolean;
   audioOnly?: boolean;
-  /** Stremio addon file: strict preflight before spawn + file-local confinement args. */
+  /** Stremio addon stream: strict preflight and guarded loopback relay before spawn. */
   stremioAddon?: boolean;
   /** Cancelled before spawn refuses the launch; during playback it is ignored. */
   abortSignal?: AbortSignal;
@@ -161,6 +161,7 @@ export async function launchMpv(opts: {
     undefined,
     opts.stremioAddon ? undefined : (opts.subtitleMedia ?? opts),
   );
+  let addonRelay: AddonStreamRelayTarget | null = null;
   try {
     const mpvInvocation = discoverMpvInvocation();
     if (!mpvInvocation) {
@@ -170,7 +171,31 @@ export async function launchMpv(opts: {
     const launchSubs = await prepareLaunchSubtitles(opts, subtitleFiles);
     if (opts.abortSignal?.aborted)
       throw new PlaybackAbortedError("playback aborted before mpv launch");
-    const launchOpts = { ...opts, ...launchSubs };
+
+    let playbackUrl = opts.url;
+    let playbackHeaders = opts.headers;
+    if (opts.stremioAddon) {
+      const prepared = await prepareAddonStreamTarget({
+        stream: { url: opts.url, headers: opts.headers },
+        abortSignal: opts.abortSignal,
+      });
+      if (!prepared.ok) {
+        if (prepared.aborted) {
+          throw new PlaybackAbortedError("playback aborted before mpv launch");
+        }
+        throw new MpvLaunchError("unsafe-target", "Addon stream failed playback preflight");
+      }
+      addonRelay = prepared.target;
+      playbackUrl = prepared.target.url;
+      playbackHeaders = prepared.target.headers;
+    }
+
+    const launchOpts = {
+      ...opts,
+      ...launchSubs,
+      url: playbackUrl,
+      headers: playbackHeaders,
+    };
     const sensitiveConf = await writeMpvSensitiveConf(launchOpts, ipcEndpoint);
     const args = buildMpvArgs({ ...launchOpts, chaptersFile }, ipcServerCliArg(ipcEndpoint), {
       mpv: effectiveMpv,
@@ -188,26 +213,6 @@ export async function launchMpv(opts: {
       const escalation = unrecoverableStallEvent(event);
       if (escalation) baseEmit(escalation);
     };
-
-    // Addon files get one last strict check after every argument and file is
-    // prepared, so refusal happens before the process exists at all.
-    if (opts.stremioAddon) {
-      if (opts.abortSignal?.aborted) {
-        await sensitiveConf?.cleanup();
-        throw new PlaybackAbortedError("playback aborted before mpv launch");
-      }
-      const preflight = await checkStremioPlaybackPreflight(
-        { url: opts.url, headers: opts.headers },
-        opts.abortSignal,
-      );
-      if (preflight.status !== "reachable" || opts.abortSignal?.aborted) {
-        await sensitiveConf?.cleanup();
-        if (opts.abortSignal?.aborted) {
-          throw new PlaybackAbortedError("playback aborted before mpv launch");
-        }
-        throw new MpvLaunchError("unsafe-target", "Addon stream failed playback preflight");
-      }
-    }
 
     const stdio = opts.attach ? ("inherit" as const) : ("ignore" as const);
     let mpv: ReturnType<typeof Bun.spawn>;
@@ -247,6 +252,7 @@ export async function launchMpv(opts: {
       unregisterMpv();
     }
   } finally {
+    addonRelay?.stop();
     await subtitleFiles.close().catch(() => {});
     if (chaptersFile) {
       await removeMpvChaptersFile(chaptersFile).catch(() => {});
@@ -703,8 +709,6 @@ export function buildMpvArgs(
     ytdlRawOptions?: string;
     isLive?: boolean;
     audioOnly?: boolean;
-    /** Stremio addon file: confine this file's network behavior via `--{ ... --}`. */
-    stremioAddon?: boolean;
     /** Local subtitle files owned by this playback. */
     localSubtitlePaths?: ReadonlySet<string>;
     chaptersFile?: string | null;
@@ -735,22 +739,23 @@ export function buildMpvArgs(
 
   const args: string[] = [];
 
-  if (opts.stremioAddon) {
-    // One-shot only: `--ytdl=no` is process-wide, so a persistent session
-    // disables it per file in `buildPersistentLoadfileOptions` instead.
-    if (config?.persistent !== true) args.push("--ytdl=no");
-  } else if (isYoutubeWatchUrl(opts.url) || opts.requiresYtdl) {
+  const isGatewayLoopbackUrl = /^http:\/\/127\.0\.0\.1:\d+\/g\/[0-9a-f]{32}\//i.test(
+    opts.url.trim(),
+  );
+  if (isYoutubeWatchUrl(opts.url) || opts.requiresYtdl) {
     args.push("--ytdl=yes");
     args.push(`--ytdl-format=${opts.ytdlFormat ?? DEFAULT_MPV_YTDL_FORMAT}`);
     // `ytdl-raw-options` (may carry a po_token) is emitted through the
     // sensitive sink below — it must not ride argv when a conf path exists.
-  } else if (opts.url.toLowerCase().includes(".m3u8") && config?.persistent !== true) {
+  } else if (
+    (opts.url.toLowerCase().includes(".m3u8") || isGatewayLoopbackUrl) &&
+    config?.persistent !== true
+  ) {
     // One-shot only. `--ytdl=no` is process-wide and a later per-file
     // `ytdl: "yes"` cannot lift it, so a persistent session launched on an HLS
-    // stream could never play a YouTube URL handed to it over IPC afterwards —
-    // mpv reported the loadfile as successful and then produced no video at all.
-    // The persistent path already disables ytdl per file for remote HLS in
-    // `buildPersistentLoadfileOptions`, which is the correct scope.
+    // or gateway stream could never play a YouTube URL handed to it over IPC
+    // afterwards. The persistent path disables ytdl per file in the file group
+    // and in `buildPersistentLoadfileOptions`, which is the correct scope.
     args.push("--ytdl=no");
   }
 
@@ -775,9 +780,7 @@ export function buildMpvArgs(
   }
   if (!config?.persistent) args.push(...requestOptions);
   // ani-cli plays mp4upload with --tls-verify=no; without it mpv rejects some hosts.
-  // The mp4upload exception never applies to an addon file — its block carries
-  // `--tls-verify=yes` and must not be cancelled by a process-level "no".
-  const disableTlsVerify = !opts.stremioAddon && shouldDisableMpvTlsVerify(opts.url, opts.headers);
+  const disableTlsVerify = shouldDisableMpvTlsVerify(opts.url, opts.headers);
   if (disableTlsVerify && !config?.persistent) args.push("--tls-verify=no");
 
   for (const file of allowedLaunchSubtitleFiles(opts)) {
@@ -841,7 +844,7 @@ export function buildMpvArgs(
   // reconnect fragment is intentionally absent: ffmpeg never consumes it there
   // and mpv logs one dead AVOption warning per key.
   const backend = config?.mpv?.networkBackend;
-  const useCurlBackend = backend === "curl" && !opts.stremioAddon;
+  const useCurlBackend = backend === "curl";
   const fastStart = config?.mpv?.startupPriority === "fast";
   let reconnectLavfOptions: string | undefined;
   if (opts.isLive) {
@@ -903,37 +906,20 @@ export function buildMpvArgs(
     if (scriptOpts) args.push(`--script-opts=${scriptOpts}`);
   }
 
-  if (opts.stremioAddon) {
-    // File-local confinement for this addon file only: no redirects at the
-    // lavf layer (FFmpeg 8.1+/7.1.4 `max_redirects`; older builds may ignore
-    // it, which is why the strict preflight exists), no unsafe playlists, and
-    // TLS verification regardless of any user-level mpv.conf. Best effort —
-    // mpv fetches the URL separately after preflight. For
-    // a persistent session the same per-file set rides the initial argv here
-    // and every IPC loadfile, including `--ytdl=no` (one-shot already carries
-    // it process-wide above).
-    args.push(
-      "--{",
-      ...(config?.persistent ? requestOptions : []),
-      // Only lavf consumes max_redirects. Restore the configured backend on the next file.
-      ...(shouldDisableCurlForAddon(backend) ? ["--curl-enabled=no"] : []),
-      "--stream-lavf-o=max_redirects=0",
-      "--load-unsafe-playlists=no",
-      "--tls-verify=yes",
-      ...(config?.persistent ? ["--ytdl=no"] : []),
-      opts.url,
-      "--}",
-    );
-  } else if (config?.persistent && (disableTlsVerify || requestOptions.length > 0)) {
+  if (
+    config?.persistent &&
+    (disableTlsVerify || requestOptions.length > 0 || isGatewayLoopbackUrl)
+  ) {
     // mpv restores the user's baseline after this file, just as loadfile's
     // per-file options do for replacements and reconnects — so this file's
-    // request options (and the validated TLS exception, when it applies) ride
-    // inside the scope. The validated target cannot be parsed as a
-    // command-line option.
+    // request options (and the validated TLS exception, or per-file ytdl=no
+    // for loopback gateway URLs) ride inside the scope. The validated target
+    // cannot be parsed as a command-line option.
     args.push(
       "--{",
       ...requestOptions,
       ...(disableTlsVerify ? ["--tls-verify=no"] : []),
+      ...(isGatewayLoopbackUrl ? ["--ytdl=no"] : []),
       opts.url,
       "--}",
     );

@@ -96,3 +96,38 @@ export function describeAddonPreflightRefusal(
     ? result.preflight.reason
     : result.preflight.status;
 }
+
+/**
+ * Mutable single-slot relay owner for a persistent player process: keeps the
+ * currently playing episode's relay alive until its replacement is accepted,
+ * and stops every retired relay cleanly on swap or teardown.
+ */
+export class AddonRelaySlot {
+  private active: AddonStreamRelayTarget | null = null;
+
+  constructor(
+    private readonly getDeps?: () => {
+      readonly checkAddonPreflight?: typeof checkStremioPlaybackPreflight;
+      readonly openAddonGateway?: () => StreamGateway;
+    },
+  ) {}
+
+  replace(next: AddonStreamRelayTarget | null): void {
+    const previous = this.active;
+    this.active = next;
+    if (previous && previous !== next) previous.stop();
+  }
+
+  prepare(
+    stream: Pick<StreamInfo, "url" | "headers"> & { readonly subtitle?: string | null },
+    abortSignal?: AbortSignal,
+  ): Promise<PrepareAddonStreamResult> {
+    const deps = this.getDeps?.();
+    return prepareAddonStreamTarget({
+      stream,
+      abortSignal,
+      checkPreflight: deps?.checkAddonPreflight,
+      openGateway: deps?.openAddonGateway,
+    });
+  }
+}

@@ -110,51 +110,6 @@ describe("curl backend playback options", () => {
     expect(args.some((arg) => arg.includes("reconnect="))).toBe(false);
   });
 
-  test("only addon files force lavf when curl is available, regardless of its default", async () => {
-    const url = "https://cdn.example/episode.mp4";
-    for (const value of ["yes", "no"]) {
-      const networkBackend = await probeMpvNetworkBackend(
-        { argv: ["mpv-addon-test", value], via: "path" },
-        async () => ({ ok: true, stdout: ` --curl-enabled Flag (default: ${value})` }),
-      );
-      for (const persistent of [false, true]) {
-        const args = buildMpvArgs(
-          { url, headers: {}, subtitle: null, displayTitle: "Addon", stremioAddon: true },
-          null,
-          { persistent, mpv: { networkBackend } },
-        );
-        expect(args).not.toContain("--curl-enabled=yes");
-        const block = args.slice(args.indexOf("--{") + 1, args.indexOf("--}"));
-        expect(block).toContain("--curl-enabled=no");
-        expect(block).toContain("--stream-lavf-o=max_redirects=0");
-      }
-      const addon = buildPersistentLoadfileOptions(
-        url,
-        0,
-        {},
-        { networkBackend, stremioAddon: true },
-      );
-      expect(addon).toMatchObject({ "curl-enabled": "no", "stream-lavf-o": "max_redirects=0" });
-      expect(buildPersistentLoadfileOptions(url, 0, {}, { networkBackend })).not.toHaveProperty(
-        "curl-enabled",
-      );
-    }
-    const unprobed = buildPersistentLoadfileOptions(
-      url,
-      0,
-      {},
-      { networkBackend: "unknown", stremioAddon: true },
-    );
-    expect(unprobed).toHaveProperty("curl-enabled", "no");
-    const legacy = buildPersistentLoadfileOptions(
-      url,
-      0,
-      {},
-      { networkBackend: "lavf", stremioAddon: true },
-    );
-    expect(legacy).not.toHaveProperty("curl-enabled");
-  });
-
   test("fast and live launches leave curl retry policy to mpv", () => {
     const fast = buildMpvArgs(
       { url: "https://cdn.example/vod.mp4", headers: {}, subtitle: null, displayTitle: "Fast" },
