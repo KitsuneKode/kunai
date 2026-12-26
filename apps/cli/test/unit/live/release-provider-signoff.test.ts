@@ -261,15 +261,15 @@ describe("release provider signoff", () => {
 describe("release provider route derivation", () => {
   test("derives signoff providers from production defaults", () => {
     const cases = buildReleaseProviderRouteCases(DEFAULT_CONFIG, [
-      "movy",
-      "anilight",
+      "vidrock",
+      "anizone",
       "anidb",
       "youtube",
     ]);
     expect(cases.map((route) => [route.lane, route.configuredProvider])).toEqual([
-      ["movie", "movy"],
-      ["series", "movy"],
-      ["anime", "anilight"],
+      ["movie", "vidrock"],
+      ["series", "vidrock"],
+      ["anime", "anizone"],
     ]);
   });
 
