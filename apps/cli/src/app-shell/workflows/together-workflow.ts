@@ -1,3 +1,5 @@
+import { randomInt } from "node:crypto";
+
 import { chooseFromListShell, chooseTextInputShell, type ShellOption } from "@/app-shell/pickers";
 import { describePeople } from "@/app-shell/together-label";
 import type { Container } from "@/container";
@@ -20,10 +22,7 @@ import {
 import { copyToClipboard } from "@/infra/clipboard";
 import { roomWords } from "@/services/together/room-words";
 
-const random = (below: number) => {
-  const [value = 0] = crypto.getRandomValues(new Uint32Array(1));
-  return value % below;
-};
+const random = (below: number) => randomInt(below);
 
 /** Words for the screen: on the room's line while something plays, else where notes go. */
 function tell({ stateManager, watchTogether }: Container, note: string): void {
