@@ -68,8 +68,8 @@ export async function ask(path, body, signal) {
 
 /* The last home, so a start does not begin with an empty screen. */
 
-/** @type {{ last: PhoneHome | null, coming: Promise<unknown> }} */
-const home = { last: null, coming: Promise.resolve() };
+/** @type {{ last: PhoneHome | null, coming: Promise<unknown>, here: boolean }} */
+const home = { last: null, coming: Promise.resolve(), here: true };
 
 /** Only an app keeps it: a browser may be someone else's. */
 export function lastHome() {
@@ -94,12 +94,32 @@ export function newHome() {
     }
     return found;
   });
-  home.coming = coming.catch(() => {});
+  home.here = false;
+  home.coming = coming.then(
+    () => (home.here = true),
+    () => (home.here = true),
+  );
   return coming;
 }
 
 /** Kunai knows a title once it has listed it, and the last home is drawn before that. */
 export const listed = () => home.coming;
+
+/**
+ * Asks about a title at once, and again when Kunai has listed it: most are known long
+ * before the whole home is here.
+ *
+ * @param {string} path @param {AbortSignal} signal
+ */
+export async function askKnown(path, signal) {
+  try {
+    return await ask(path, undefined, signal);
+  } catch (error) {
+    if (signal.aborted || home.here) throw error;
+    await listed();
+    return ask(path, undefined, signal);
+  }
+}
 
 /* Steps, for a report. They never leave the phone unless someone copies them. */
 

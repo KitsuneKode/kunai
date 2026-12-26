@@ -52,6 +52,7 @@ function harness() {
         played.push(request);
         return null;
       },
+      ready: async () => {},
       media: async () => new Response("video"),
       subtitle: async () => new Response("WEBVTT"),
       asked: () => [],

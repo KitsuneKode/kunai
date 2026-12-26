@@ -7,7 +7,7 @@ import {
 } from "@kunai/types";
 
 import type { PhoneLibrary } from "./phone-library";
-import type { PhonePlayback } from "./phone-playback";
+import type { PhonePlayback, PhoneRequest } from "./phone-playback";
 import type { PhoneShelf } from "./phone-shelf";
 import type {
   PhoneAround,
@@ -112,7 +112,10 @@ export type PhoneAnswersDeps = {
     | "providerFor"
     | "resumeAt"
   >;
-  readonly playback: Pick<PhonePlayback, "play" | "subtitle" | "progress" | "asked" | "skips">;
+  readonly playback: Pick<
+    PhonePlayback,
+    "play" | "ready" | "subtitle" | "progress" | "asked" | "skips"
+  >;
   readonly shelf: Pick<PhoneShelf, "all" | "save" | "tick" | "forget">;
   readonly settings: {
     readonly read: () => PhoneSettings;
@@ -200,13 +203,17 @@ export function createPhoneAnswers(
     return json({ done: true });
   }
 
-  async function play(device: string, body: JsonObject, signal: AbortSignal): Promise<Response> {
+  async function wanted(
+    device: string,
+    body: JsonObject,
+    signal: AbortSignal,
+  ): Promise<PhoneRequest | null> {
     const known = library.known(text(body.key) ?? "");
-    if (!known) return refuse(NOT_FOUND, 404);
+    if (!known) return null;
     const season = whole(body.season, 0) ?? 1;
     const episode = whole(body.episode, 0) ?? 1;
     const target = await library.playable(known, { season, episode }, signal);
-    const playing = await playback.play({
+    return {
       device,
       known,
       ...target,
@@ -216,7 +223,21 @@ export function createPhoneAnswers(
       source: text(body.source),
       audio: body.audio === "dub" || body.audio === "original" ? body.audio : undefined,
       signal,
-    });
+    };
+  }
+
+  /** The page says what will probably be played next. */
+  async function ready(device: string, body: JsonObject, signal: AbortSignal): Promise<Response> {
+    const request = await wanted(device, body, signal);
+    if (!request) return refuse(NOT_FOUND, 404);
+    await playback.ready(request);
+    return json({ done: true });
+  }
+
+  async function play(device: string, body: JsonObject, signal: AbortSignal): Promise<Response> {
+    const request = await wanted(device, body, signal);
+    if (!request) return refuse(NOT_FOUND, 404);
+    const playing = await playback.play(request);
     if (playing) return json(playing);
     return refuse(
       body.source
@@ -231,6 +252,7 @@ export function createPhoneAnswers(
     const { pathname } = url;
     if (request.method === "POST") {
       if (pathname === "/api/play") return play(device, body, signal);
+      if (pathname === "/api/ready") return ready(device, body, signal);
       if (CHANGES.has(pathname)) return change(pathname, body, signal);
       const report = pathname === "/api/progress" ? readProgress(body) : null;
       if (pathname !== "/api/progress") return refuse("Not found.", 404);
