@@ -92,6 +92,31 @@ describe("createDohFetch", () => {
     expect(native.calls).toHaveLength(3);
   });
 
+  test("a checked address keeps the site name it was checked for, and loses it on another site", async () => {
+    const seen: { readonly url: string; readonly init?: RequestInit }[] = [];
+    const doh = createDohFetch({
+      resolver: resolverOf(() => null),
+      baseFetch: async (input, init) => {
+        seen.push({ url: String(input), init });
+        return seen.length === 1
+          ? new Response(null, {
+              status: 302,
+              headers: { location: "https://other.example.com/b" },
+            })
+          : new Response("ok");
+      },
+      env: {},
+    });
+    const connection: RequestInit & { tls: { serverName: string }; proxy: false } = {
+      tls: { serverName: "cdn.example.com" },
+      proxy: false,
+    };
+    await doh("https://93.184.216.34/a", connection);
+    expect(seen[0]?.init).toMatchObject(connection);
+    expect(seen[1]?.url).toBe("https://other.example.com/b");
+    expect(seen[1]?.init).not.toHaveProperty("tls");
+  });
+
   test("no DoH answer means system DNS, exactly as before", async () => {
     const native = nativeSpy();
     const doh = createDohFetch({

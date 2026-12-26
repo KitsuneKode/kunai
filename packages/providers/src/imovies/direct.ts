@@ -188,7 +188,7 @@ async function fetchPayload(
     if (!qualityHint || sourceKey === "prime") {
       const playlist = await describeHlsPlaylist(context, href, {
         timeoutMs: 6_000,
-        headers: { ...PLAYBACK_HEADERS, Accept: "application/vnd.apple.mpegurl,*/*" },
+        headers: PLAYBACK_HEADERS,
       });
       qualityHint = qualityLabelForClass(playlist.qualityClass) ?? qualityHint;
       if (playlist.audioLanguages.length > 0) {

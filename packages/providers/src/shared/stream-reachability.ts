@@ -16,7 +16,12 @@ import {
   resolveHlsPlaylistUrl,
   resolveHlsSegmentUrl,
 } from "./hls-manifest";
-import { isDefinitiveHttpStatus, isDefinitiveNetworkError } from "./refusal-classification";
+import type { ReadPlaylist } from "./playlists-just-read";
+import {
+  isDefinitiveHttpStatus,
+  isDefinitiveNetworkError,
+  streamUrlHost,
+} from "./refusal-classification";
 import {
   hasFragmentedMp4Prefix,
   hasImageContainerMagic,
@@ -86,6 +91,8 @@ export type ProbeStreamReachabilityInput = {
   readonly requireVerifiedMedia?: boolean;
   /** Resolver seam for tests; production uses the system resolver and pins its answer. */
   readonly resolveAddresses?: (host: string) => Promise<readonly string[]>;
+  /** This address's playlist, when it was read a moment ago. The video is still fetched. */
+  readonly playlist?: ReadPlaylist;
   readonly timeoutMs?: number;
   readonly signal?: AbortSignal;
 };
@@ -116,7 +123,7 @@ export async function probeStreamReachability(
     return probeVerifiedMedia(input, fetchImpl, remaining, resolveNamesFor);
   }
 
-  if (isHlsPlaylistUrl(input.url)) {
+  if (input.playlist || isHlsPlaylistUrl(input.url)) {
     return probeHlsManifest(
       fetchImpl,
       input.url,
@@ -124,7 +131,7 @@ export async function probeStreamReachability(
       remaining,
       input.signal,
       resolveNamesFor,
-      { resolveAddresses: input.resolveAddresses },
+      { resolveAddresses: input.resolveAddresses, playlist: input.playlist },
     );
   }
 
@@ -206,14 +213,11 @@ export function shouldAbortPlaybackForPreflight(
   return probe.status === "unreachable" && probe.definitive && !ipcConnected;
 }
 
-export function isHlsManifestUrl(url: string): boolean {
-  return isHlsPlaylistUrl(url);
-}
-
 type HlsProbeOptions = {
   readonly resolveAddresses?: (host: string) => Promise<readonly string[]>;
   readonly strictSegmentEvidence?: boolean;
   readonly credentialOrigin?: string | null;
+  readonly playlist?: ReadPlaylist;
 };
 
 async function probeHlsManifest(
@@ -230,15 +234,17 @@ async function probeHlsManifest(
   }
 
   const credentialOrigin = options.credentialOrigin ?? originOfUrl(url);
-  const master = await fetchPlaylistText(
-    fetchImpl,
-    url,
-    headersForTargetOrigin(url, credentialOrigin, headers),
-    remaining,
-    parentSignal,
-    resolveNamesFor,
-    options.resolveAddresses,
-  );
+  const master = options.playlist
+    ? { status: "ok" as const, ...options.playlist }
+    : await fetchPlaylistText(
+        fetchImpl,
+        url,
+        headersForTargetOrigin(url, credentialOrigin, headers),
+        remaining,
+        parentSignal,
+        resolveNamesFor,
+        options.resolveAddresses,
+      );
   if (master.status !== "ok") {
     return master.result;
   }
@@ -844,12 +850,4 @@ function hostUnreachable(
     refusalScope: "host",
     refusalHost: streamUrlHost(url),
   };
-}
-
-export function streamUrlHost(url: string | undefined): string {
-  try {
-    return new URL(url ?? "").host.toLowerCase();
-  } catch {
-    return "";
-  }
 }

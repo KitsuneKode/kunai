@@ -19,9 +19,9 @@ export function createKaizokuClient(providerId: string, label: string, timeoutMs
 
   /** The API usually says "Auto", so the playlist is read for the real quality. */
   const describePlaylist = async (context: ProviderRuntimeContext, url: string) => {
+    // Asked the way the player asks: without headers of its own.
     const { qualityClass, audioLanguages } = await describeHlsPlaylist(context, url, {
       timeoutMs: 5_000,
-      headers: { "User-Agent": CHROME_137_USER_AGENT },
     });
     return { qualityHint: qualityLabelForClass(qualityClass), audioLanguages };
   };

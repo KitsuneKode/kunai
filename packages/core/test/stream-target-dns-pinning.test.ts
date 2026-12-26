@@ -57,6 +57,26 @@ describe("stream fetch DNS binding", () => {
     expect(calls[1]?.init).toMatchObject({ tls: { serverName: "cdn.example" } });
   });
 
+  test("stays with the address that answered, but only while DNS still names it", async () => {
+    const urls: string[] = [];
+    const ask = (addresses: string[]) =>
+      fetchProbeTarget({
+        url: "https://steady.example/video",
+        init: {},
+        remaining: () => 1000,
+        resolveNamesFor: () => true,
+        resolveAddresses: async () => addresses,
+        fetchImpl: async (url) => {
+          urls.push(new URL(url).hostname);
+          return new Response("media");
+        },
+      });
+    await ask(["93.184.216.34", "93.184.216.35"]);
+    await ask(["93.184.216.35", "93.184.216.34"]);
+    await ask(["93.184.216.35", "93.184.216.36"]);
+    expect(urls).toEqual(["93.184.216.34", "93.184.216.34", "93.184.216.35"]);
+  });
+
   test("tries IPv4 first and one other address when the first refuses", async () => {
     const reach = async (addresses: string[], refuses: (url: string) => boolean) => {
       const urls: string[] = [];

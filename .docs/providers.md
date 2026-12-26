@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-26T14:30:00Z"
+lastReviewed: "2026-12-26T15:00:00Z"
 ---
 
 # Kunai — Provider Guide
@@ -1107,12 +1107,20 @@ never helps; the name has to resolve correctly the first time.
 - **Metadata only.** `createRelayFetchPort` routes provider `fetch` through
   `createDohFetch` (`packages/relay/src/doh-transport.ts`): pinned dial of the
   DoH answer with TLS verified against the original hostname, redirects
-  followed hop by hop, `Content-Encoding` decoded. IP literals, `localhost`,
+  followed hop by hop, `Content-Encoding` decoded. Reads ask for packed pages,
+  keep their connection for 15 s, and open a second connection when the first
+  stays quiet (`firstAnswer` in `packages/core/src/first-answer.ts`). A request
+  already pinned to an address keeps its `tls.serverName`. IP literals, `localhost`,
   single-label and private-suffix names, proxied requests, NXDOMAIN, and public
   names answering with private addresses all go to native fetch unchanged.
 - **Probes never use DoH.** The player resolves media hosts with system DNS, so
   the port's `probeFetch` does too and `verifyCandidateStream` probes with it.
   A probe that resolved through DoH could approve a stream mpv cannot reach.
+- **Checks overlap, and never repeat a read.** `selectVerifiedStream` starts the
+  next check when one takes over 1.5 s. A playlist a source read for its
+  qualities is handed to the check once (`playlists-just-read.ts`); the video
+  itself is always fetched. `firstThenSoon` waits 0.8 s more for a source's
+  other servers once one has answered.
 - **curl-impersonate** callers add `curlResolveArgs(url)`: `--resolve` with the
   shared answer, or nothing. `--doh-url` was rejected because curl does not fall
   back to system DNS when the DoH endpoint is blocked.
