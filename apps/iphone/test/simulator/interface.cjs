@@ -2,7 +2,8 @@
 // video is a silent, locally generated MP4. All other requests fail closed.
 const assert = require("node:assert/strict");
 const { execFileSync } = require("node:child_process");
-const { readFileSync } = require("node:fs");
+const { tmpdir } = require("node:os");
+const { readFileSync, mkdtempSync, rmSync } = require("node:fs");
 const { join } = require("node:path");
 const { chromium } = require("playwright-core");
 
@@ -58,9 +59,32 @@ async function exercise(page, width, height) {
   assert.equal(await page.evaluate(() => window.plays.at(-1).source), "Studio");
   await back("Episodes");
   await back("Title");
-  await page.keyboard.press("Escape");
+  // The leading edge belongs to Back. A drag from the center must leave the sheet open.
+  const swipe = (x) =>
+    page.locator(".details .backdrop").evaluate((target, start) => {
+      for (const type of ["touchstart", "touchend"]) {
+        const point = new Touch({
+          identifier: 7,
+          target,
+          clientX: type === "touchstart" ? start : start + 110,
+          clientY: 110,
+        });
+        target.dispatchEvent(
+          new TouchEvent(type, {
+            bubbles: true,
+            touches: type === "touchstart" ? [point] : [],
+            changedTouches: [point],
+          }),
+        );
+      }
+    }, x);
+  await swipe(90);
+  assert.equal(await active().getAttribute("aria-label"), "Title");
+  await swipe(6);
   await until(() => !document.querySelector("#view").inert);
   assert.ok(await page.evaluate(() => document.activeElement.matches(".found .card")));
+  await input.fill("S");
+  await until(() => new URLSearchParams(location.search).get("q") === "S");
   await tab("home");
   await until(() => scrollY === 240);
   await page.evaluate(() => {
@@ -76,32 +100,38 @@ async function exercise(page, width, height) {
   await until(() => !document.querySelector("#view").inert);
   console.log(
     width,
-    "tabs, scroll, nested Back, focus, season, rotation, seek, resume and retry passed",
+    "tabs, scroll, nested Back, edge swipe, focus, season, rotation, seek, resume and retry passed",
   );
 }
 
 async function main() {
   const html = readFileSync(join(__dirname, "../../dist/page.html"));
-  const clip = execFileSync("ffmpeg", [
-    "-loglevel",
-    "error",
-    "-f",
-    "lavfi",
-    "-i",
-    "color=c=navy:s=320x180:r=8:d=60",
-    "-an",
-    "-c:v",
-    "libx264",
-    "-threads",
-    "1",
-    "-g",
-    "8",
-    "-movflags",
-    "frag_keyframe+empty_moov",
-    "-f",
-    "mp4",
-    "pipe:1",
-  ]);
+  const dir = mkdtempSync(join(tmpdir(), "kunai-clip-"));
+  let clip;
+  try {
+    const file = join(dir, "clip.mp4");
+    execFileSync("ffmpeg", [
+      "-loglevel",
+      "error",
+      "-f",
+      "lavfi",
+      "-i",
+      "color=c=navy:s=320x180:r=8:d=60",
+      "-an",
+      "-c:v",
+      "libx264",
+      "-threads",
+      "1",
+      "-g",
+      "8",
+      "-movflags",
+      "faststart",
+      file,
+    ]);
+    clip = readFileSync(file);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
   const browser = await chromium.launch({
     headless: true,
     executablePath: process.env.BROWSER,
@@ -127,8 +157,18 @@ async function main() {
         if (url.origin !== "https://kunai.invalid") return route.abort();
         if (url.pathname === "/")
           return route.fulfill({ body: html, contentType: "text/html; charset=utf-8" });
-        if (url.pathname === "/test.mp4")
-          return route.fulfill({ body: clip, contentType: "video/mp4" });
+        if (url.pathname === "/test.mp4") {
+          const start = Number(route.request().headers().range?.match(/\d+/)?.[0] || 0);
+          return route.fulfill({
+            body: clip.subarray(start),
+            contentType: "video/mp4",
+            status: 206,
+            headers: {
+              "accept-ranges": "bytes",
+              "content-range": "bytes " + start + "-" + (clip.length - 1) + "/" + clip.length,
+            },
+          });
+        }
         return route.abort();
       });
       await exercise(page, width, height);

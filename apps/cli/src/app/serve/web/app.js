@@ -129,7 +129,7 @@ async function showHome(signal) {
     "header",
     { class: "brand" },
     h("strong", {}, h("span", { class: "kanna", "aria-hidden": "true" }), "Kunai"),
-    h("button", { class: "quiet", click: sources }, icon("server"), "Watch from"),
+    h("button", { class: "quiet", click: sources }, icon("server"), "Sources"),
   );
   view.replaceChildren(brand, body);
   const last = lastHome();

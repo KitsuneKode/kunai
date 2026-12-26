@@ -71,6 +71,7 @@ export function controls(video, player, screen, options, next) {
     seek.setAttribute("aria-valuetext", stamp.textContent);
   }
   seek.addEventListener("input", () => {
+    status.hidden = true;
     bubble.hidden = false;
     bubble.textContent = clock(seek.valueAsNumber);
     bubble.style.setProperty("--position", (100 * seek.valueAsNumber) / Number(seek.max) + "%");

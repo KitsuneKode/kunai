@@ -596,6 +596,17 @@ function choices(play) {
         video.defaultPlaybackRate = video.playbackRate = Number(rate);
       },
     ),
+    h(
+      "button",
+      {
+        class: "quiet",
+        click: () => {
+          dismiss();
+          swap();
+        },
+      },
+      "Try another version",
+    ),
   );
 }
 
@@ -657,10 +668,7 @@ function drawPlaying(trouble) {
           code(after),
           icon("after"),
         ),
-      play &&
-        !trouble &&
-        h("button", { class: "quiet", type: "button", click: swap }, "Try another version"),
-      trouble && reportButton(),
+
       h(
         "button",
         { class: "quiet", type: "button", click: dismiss },
@@ -679,8 +687,14 @@ function drawPlaying(trouble) {
           "Playback options",
         )
       : "",
-    list.length > 0
-      ? h("details", { open: expanded }, h("summary", {}, "Source details"), askedList(list))
+    list.length > 0 || trouble
+      ? h(
+          "details",
+          { open: expanded },
+          h("summary", {}, "Source details"),
+          list.length > 0 && askedList(list),
+          trouble && reportButton(),
+        )
       : "",
     mayLeave || outside
       ? h(

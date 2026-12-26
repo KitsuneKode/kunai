@@ -56,7 +56,7 @@ Scriptable and run **Kunai Preview** there. Keep the original script. The previe
 its own page, uses a separate library and web origin, and never checks for updates.
 Removing the preview script leaves its test library in the separate kunai-preview folder.
 
-Open **Watch from** to choose a downloaded video, paste a direct HTTPS media link from
+Open **Sources** to choose a downloaded video, paste a direct HTTPS media link from
 your own server or open a YouTube search. Files stay local. YouTube handles its own
 playback. Private links play in the iPhone web view and open externally on paired pages.
 The phone has no background download queue.
