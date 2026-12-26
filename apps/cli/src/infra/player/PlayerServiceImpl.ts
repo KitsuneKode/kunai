@@ -51,11 +51,7 @@ import {
 } from "./playback-failure-classifier";
 import type { PlayerPresentationPort } from "./player-presentation-port";
 import { nonInteractivePlayerPresentation } from "./player-presentation-port";
-import type {
-  ActivePlayerControl,
-  MpvRequestedAction,
-  PlayerControlService,
-} from "./PlayerControlService";
+import type { MpvRequestedAction, PlayerControlService } from "./PlayerControlService";
 import type {
   PlayerOptions,
   PlayerPlaybackEvent,

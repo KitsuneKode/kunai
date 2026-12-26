@@ -8,7 +8,7 @@
   "apps/cli/src/domain/session/SessionState.ts": 940,
   "apps/cli/src/infra/player/PersistentMpvSession.ts": 1966,
   "apps/cli/src/infra/player/PlayerControlServiceImpl.ts": 803,
-  "apps/cli/src/infra/player/PlayerServiceImpl.ts": 993,
+  "apps/cli/src/infra/player/PlayerServiceImpl.ts": 989,
   "apps/cli/src/main.ts": 1407,
   "apps/cli/src/mpv.ts": 1019,
   "apps/cli/src/services/catalog/CatalogDiscoveryService.ts": 875,
