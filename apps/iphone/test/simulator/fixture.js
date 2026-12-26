@@ -1,0 +1,169 @@
+// Inject before the page. Exercise the actual single-file build, including SQLite startup,
+// with a fake Scriptable disk and a closed catalog. No network requests to providers.
+(() => {
+  const films = [
+    "Spring",
+    "Sintel",
+    "Tears of Steel",
+    "Charge",
+    "Sprite Fright",
+    "Wing It!",
+    "Coffee Run",
+    "Hero",
+    "Glass Half",
+    "Elephants Dream",
+    "Big Buck Bunny",
+    "Cosmos Laundromat",
+  ];
+  const cards = films.map((title, i) => {
+    const key = title.split(" ")[0].toLowerCase();
+    return {
+      title,
+      key,
+      poster: "/art/" + key + ".webp",
+      kind: i === 1 ? "series" : i === 7 ? "anime" : "film",
+      year: String([2019, 2010, 2012, 2022, 2021, 2023, 2020, 2018, 2015, 2006, 2008, 2015][i]),
+    };
+  });
+  const rows = [
+    {
+      label: "Continue watching",
+      cards: cards
+        .slice(0, 4)
+        .map((c, i) => ({
+          ...c,
+          detail: i === 1 ? "S1 E2 · 7 min left" : "5 min left",
+          progress: 0.4 + i * 0.1,
+          episode: i === 1 ? { season: 1, episode: 2 } : undefined,
+        })),
+    },
+    ...["Open movies", "Short films", "Animation"].map((label, i) => ({
+      label,
+      cards: [...cards.slice(4 + i * 2), ...cards.slice(0, 4 + i * 2)],
+    })),
+  ];
+  const progress = new Map();
+  const saved = new Set(["sintel", "tears", "wing"]);
+  const settings = {
+    subtitles: "en",
+    animeAudio: "original",
+    autoNext: true,
+    skipIntro: false,
+    skipFillerEpisodes: true,
+    skipRecapEpisodes: false,
+  };
+  window.reports = [];
+  window.plays = [];
+  window.shifts = 0;
+  if (PerformanceObserver.supportedEntryTypes.includes("layout-shift"))
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries()) if (!e.hadRecentInput) window.shifts += e.value;
+    }).observe({ type: "layout-shift", buffered: true });
+  async function answer(input, options) {
+    const url = new URL(input, location.href);
+    const p = url.searchParams,
+      b = JSON.parse(options?.body || "{}");
+    const card = cards.find((c) => c.key === (p.get("key") || b.key)) || cards[0];
+    const season = Number(p.get("season") || b.season || 1);
+    const episode = Number(p.get("episode") || b.episode || 1);
+    const session = card.key + "-" + season + "-" + episode;
+    const reply = (data) => Response.json(data);
+    switch (url.pathname) {
+      case "/api/home":
+        await new Promise((r) => setTimeout(r, 140));
+        return reply({ rows });
+      case "/api/search":
+        return reply({
+          cards: cards.filter(
+            (c) =>
+              (c.kind === "anime") === (p.get("lane") === "anime") &&
+              c.title.toLowerCase().includes(p.get("q").toLowerCase()),
+          ),
+          failed: false,
+        });
+      case "/api/genre":
+      case "/api/similar":
+        return reply({ cards });
+      case "/api/shelf":
+        return reply({ saved: cards.filter((c) => saved.has(c.key)), watched: cards.slice(0, 5) });
+      case "/api/save":
+        if (b.on) saved.add(b.key);
+        else saved.delete(b.key);
+        return reply({});
+      case "/api/settings":
+        return reply(Object.assign(settings, b));
+      case "/api/title":
+        return reply({
+          card,
+          backdrop: ["sintel", "spring"].includes(card.key)
+            ? "/art/" + card.key + ".png"
+            : card.poster,
+          overview:
+            card.key === "spring"
+              ? "A shepherd and her dog wake ancient spirits in a mountain valley."
+              : "On a journey through the mountains, a traveler follows the trail of a lost friend.",
+          facts: [card.year, "14 min"],
+          genres: ["Adventure"],
+          seasons: card.kind === "film" ? [] : [1, 2],
+          saved: saved.has(card.key),
+          cast: [],
+          next: { season: 1, episode: 1, resumeSeconds: progress.get(session) ?? 12 },
+        });
+      case "/api/marks":
+        return reply({ marks: [{ season, episode: 3, mark: "filler" }] });
+      case "/api/episodes":
+        return reply({
+          episodes: ["The journey", "Snowfall", "A visitor", "First light"].map((name, i) => ({
+            name,
+            season,
+            episode: i + 1,
+            still: cards[i + season].poster,
+            minutes: 14,
+          })),
+        });
+      case "/api/around":
+        return reply({ after: { season, episode: episode + 1 } });
+      case "/api/skips":
+        return reply({ skips: [{ kind: "intro", from: 10, to: 21, alone: false }] });
+      case "/api/play":
+        window.plays.push(b);
+        if (window.noSource)
+          return Response.json({ error: "No source answered." }, { status: 502 });
+        return reply({
+          session,
+          media: "/test.mp4",
+          direct: "/test.mp4",
+          kind: "file",
+          title: card.title,
+          detail: b.episode ? "S" + season + " E" + episode : "",
+          start: b.start ?? progress.get(session) ?? 12,
+          source: b.source || "Studio",
+          sourceId: b.source || "Studio",
+          sources: ["Studio", "Archive"].map((id) => ({ id, name: id })),
+          subtitles: [],
+          autoNext: false,
+          audio: card.kind === "anime" ? "original" : undefined,
+        });
+      case "/api/progress":
+        window.reports.push(b);
+        progress.set(b.session, b.position);
+        return reply({ finished: false });
+      default:
+        return reply({});
+    }
+  }
+  Object.defineProperty(window, "fetch", { configurable: true, get: () => answer, set: () => {} });
+  const ready = setInterval(() => {
+    if (!window.kunai) return;
+    clearInterval(ready);
+    function next() {
+      window.kunai.next((raw) => {
+        const { id, read, fetch } = JSON.parse(raw);
+        if (fetch) throw new Error("Unexpected external request");
+        window.kunai.reply(id, read ? 404 : 200, "", {}, "");
+        queueMicrotask(next);
+      });
+    }
+    next();
+  }, 5);
+})();

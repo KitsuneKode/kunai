@@ -9,11 +9,11 @@ Get back to a film in one tap. Follow [Apple’s tab](https://developer.apple.co
 - **Layers** run from page to sticky search to tabs to a modal stack. A title opens above its row, episodes above a title, player above its origin, options above playback. Only the top receives focus. Close, Escape, Back, leading-edge swipe and pulling the handle dismiss one level and return focus. Revisit a tab to resume, reselect to return to its start. Center sheets on wide screens. Keep video and controls inside landscape insets.
 - **Motion** gives immediate press feedback, 160 ms control transitions, 240 ms entrances. Loading pulses last 1.4 s. Reduced motion removes animation. Screen readers get labeled tabs, dialogs, switches and time values.
 
-| Screen | Loading | Empty | Failure and offline recovery |
-| --- | --- | --- | --- |
-| Pair and Home | Connect state, reserved poster slots or last Home | Find a title or open personal media | Correct the code or retry, keep cached rows |
-| Search | Keep the keyboard and prior results | Genres or edit query | Retry the catalog after reconnecting |
-| Title and episodes | Keep title and image slots | Hide absent facts, explain empty seasons | Retry the failed part or close |
-| My list and history | Grid placeholders | Find something | Retry the library, keep failed removals |
-| Settings | Announce load | Show current defaults | Roll back a failed change and explain |
-| Sources and player | Show the current step and Cancel | Only offer available tracks and actions | Retry playback, correct a link or choose another local file. Keep diagnostics secondary |
+| Screen              | Loading                                           | Empty                                    | Failure and offline recovery                                                            |
+| ------------------- | ------------------------------------------------- | ---------------------------------------- | --------------------------------------------------------------------------------------- |
+| Pair and Home       | Connect state, reserved poster slots or last Home | Find a title or open personal media      | Correct the code or retry, keep cached rows                                             |
+| Search              | Keep the keyboard and prior results               | Genres or edit query                     | Retry the catalog after reconnecting                                                    |
+| Title and episodes  | Keep title and image slots                        | Hide absent facts, explain empty seasons | Retry the failed part or close                                                          |
+| My list and history | Grid placeholders                                 | Find something                           | Retry the library, keep failed removals                                                 |
+| Settings            | Announce load                                     | Show current defaults                    | Roll back a failed change and explain                                                   |
+| Sources and player  | Show the current step and Cancel                  | Only offer available tracks and actions  | Retry playback, correct a link or choose another local file. Keep diagnostics secondary |
