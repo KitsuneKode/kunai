@@ -26,6 +26,7 @@ export type CommandContextId = RegisteredCommandContextId;
 
 const POST_PLAYBACK_SURFACE_COMMANDS: readonly AppCommandId[] = [
   "next",
+  "play-skipped",
   "previous",
   "replay",
   "recover",

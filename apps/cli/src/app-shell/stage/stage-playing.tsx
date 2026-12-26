@@ -9,6 +9,7 @@ import type { AppCommandId } from "@/domain/session/command-list";
 import { Box, Text, type DOMElement } from "ink";
 import React from "react";
 
+import { SKIPPED_KEY } from "../episode-notes";
 import { MouseTarget, useMouseRegion } from "../mouse/MouseRegions";
 import { plainModeEnabled } from "../plain-mode";
 import { FailoverBanner } from "../primitives/FailoverBanner";
@@ -42,6 +43,9 @@ function isStarting({ currentPosition, duration, playerCapabilities }: LoadingSh
   if (playerCapabilities?.observation === "detached") return false;
   return currentPosition === undefined || duration === undefined || !(duration > 0);
 }
+
+/** How long into an episode the screen still says what was skipped to get to it. */
+const ARRIVED_SECONDS = 60;
 
 function PlaybackLine({
   state,
@@ -119,6 +123,7 @@ export function StagePlaying({
     state.upNextLabel?.trim() && state.upNextLabel !== state.queueNextLabel
       ? splitEpisodeLabel(state.upNextLabel)
       : undefined;
+  const notes = state.episodeNotes;
   const part = canSkip ? skippablePart(state.skipTiming, state.currentPosition) : null;
   const status = state.paused
     ? "Paused"
@@ -195,11 +200,27 @@ export function StagePlaying({
               label="Next"
               value={
                 next
-                  ? [next.number, next.name && spokenEpisode(next.name)].filter(Boolean).join(", ")
+                  ? [
+                      next.number,
+                      next.name && spokenEpisode(next.name),
+                      state.hasNextEpisode && notes?.nextMark,
+                    ]
+                      .filter(Boolean)
+                      .join(", ")
                   : undefined
               }
               width={textWidth}
             />
+            <StageFact label="Ahead" value={notes?.skipLine} width={textWidth} />
+            <StageFact
+              label={`Press ${SKIPPED_KEY}`}
+              value={notes?.skippedLabel && `Plays ${notes.skippedLabel}`}
+              width={textWidth}
+              onPress={opens("play-skipped")}
+            />
+            {(state.currentPosition ?? 0) < ARRIVED_SECONDS && notes?.arrivedPast ? (
+              <Text color={palette.muted}>{notes.arrivedPast}</Text>
+            ) : null}
             <StageFact
               label="Up Next"
               value={state.queueLabel}

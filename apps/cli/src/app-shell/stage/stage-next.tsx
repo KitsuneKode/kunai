@@ -4,6 +4,7 @@ import type { AutoNextNotice } from "@/domain/playback/auto-next-notice";
 import { Box, Text } from "ink";
 import React from "react";
 
+import { withSkippedKey } from "../episode-notes";
 import { palette } from "../shell-theme";
 import { splitEpisodeLabel } from "./playback-facts";
 import { StageArt, stageArtBeside } from "./stage-art";
@@ -52,6 +53,15 @@ export function StageNext({
           share={waiting ? 1 - secondsLeft / Math.max(1, secondsTotal) : 1}
           width={Math.min(34, textWidth)}
         />
+        {notice.skipped ? (
+          <Text color={palette.muted}>
+            {waiting
+              ? withSkippedKey(notice.skipped.note, notice.skipped.firstLabel)
+              : answer === "skipped"
+                ? `Playing ${notice.skipped.firstLabel} instead`
+                : notice.skipped.note}
+          </Text>
+        ) : null}
         {waiting ? (
           <Box marginTop={1} columnGap={3}>
             <StageButton label="Play now" />

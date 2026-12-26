@@ -1,7 +1,7 @@
 /**
  * The episodes of a series, on its own page and under the player.
  *
- * @import { PhoneEpisode, PhoneEpisodeRef } from "../phone-types"
+ * @import { PhoneAround, PhoneEpisode, PhoneEpisodeRef, PhoneMark, PhoneMarks } from "../phone-types"
  */
 
 import { flips, h, icon, message, meter, picture } from "./parts.js";
@@ -25,29 +25,26 @@ const PART = 50;
 const same = (one, other) => one.season === other?.season && one.episode === other.episode;
 
 /**
- * The episodes either side of one, across seasons.
+ * Where Previous and Next lead from one, across seasons.
  *
  * @param {string} key
- * @param {readonly number[]} seasons
  * @param {PhoneEpisodeRef} ref
- * @param {AbortSignal} signal
- * @returns {Promise<{ before?: PhoneEpisodeRef, after?: PhoneEpisodeRef }>}
+ * @param {AbortSignal} [signal]
+ * @returns {Promise<PhoneAround>}
  */
-export async function around(key, seasons, ref, signal) {
-  const episodes = await episodesOf(key, ref.season, signal);
-  const at = episodes.findIndex((episode) => same(episode, ref));
-  if (at === -1) return {};
-  const season = seasons.indexOf(ref.season);
-  const next = seasons[season + 1];
-  // Specials come before the first season and lead nowhere.
-  const last = ref.season > 1 ? seasons[season - 1] : undefined;
-  return {
-    before: episodes[at - 1] ?? (last ? (await episodesOf(key, last, signal)).at(-1) : undefined),
-    after:
-      episodes[at + 1] ??
-      (next && ref.season > 0 ? (await episodesOf(key, next, signal))[0] : undefined),
-  };
-}
+export const around = (key, { season, episode }, signal) =>
+  ask(
+    `/api/around?${new URLSearchParams({ key, season: String(season), episode: String(episode) })}`,
+    undefined,
+    signal,
+  );
+
+/** Which are filler or a recap. Kunai may have to look that up first. @param {string} key @param {AbortSignal} signal @returns {Promise<PhoneMarks>} */
+export const marksOf = (key, signal) =>
+  ask(`/api/marks?${new URLSearchParams({ key })}`, undefined, signal);
+
+/** @type {Record<PhoneMark, string>} */
+const MARKS = { filler: "Filler", recap: "Recap" };
 
 /** @param {string} key @param {PhoneEpisode} episode @param {(on: boolean) => void} ticked */
 function tick(key, episode, ticked) {
@@ -68,15 +65,17 @@ function tick(key, episode, ticked) {
 /**
  * @param {string} key
  * @param {PhoneEpisode} episode
+ * @param {PhoneMark | undefined} mark
  * @param {boolean} playing
  * @param {() => void} click
  * @param {(on: boolean) => void} ticked
  */
-function episodeRow(key, episode, playing, click, ticked) {
+function episodeRow(key, episode, mark, playing, click, ticked) {
   const facts = [
+    mark && MARKS[mark],
     playing ? "Playing" : undefined,
     episode.minutes ? `${episode.minutes} min` : undefined,
-  ].filter((fact) => fact !== undefined);
+  ].filter(Boolean);
   return h(
     "div",
     { class: `episode${playing ? " playing" : ""}` },
@@ -107,7 +106,11 @@ function episodeRow(key, episode, playing, click, ticked) {
 export function episodeList({ key, seasons, at, playing = false, choose, signal }) {
   const list = h("div");
   const picker = h("div", { class: "seasons", role: "group", "aria-label": "Season" });
+  const about = h("p", { class: "small dim" });
+  /** @type {PhoneMarks["marks"]} */
+  let marks = [];
   let newest = 0;
+  let redraw = () => {};
   /** @param {number} season */
   const load = async (season) => {
     newest += 1;
@@ -131,12 +134,14 @@ export function episodeList({ key, seasons, at, playing = false, choose, signal 
       const draw = (part) => {
         for (const [index, button] of [...parts.children].entries())
           button.setAttribute("aria-pressed", String(index === part));
+        redraw = () => draw(part);
         const first = part * PART;
         rows.replaceChildren(
           ...episodes.slice(first, count > 0 ? first + PART : undefined).map((episode, index) =>
             episodeRow(
               key,
               episode,
+              marks.find((one) => same(one, episode))?.mark,
               playing && same(episode, at),
               () => choose(episode),
               // The other parts are drawn again from here.
@@ -180,5 +185,14 @@ export function episodeList({ key, seasons, at, playing = false, choose, signal 
       ),
     );
   void load(seasons.includes(at.season) ? at.season : (seasons[0] ?? 1));
-  return h("section", { class: "episodes", "aria-label": "Episodes" }, picker, list);
+  // The list does not wait for this, and is as good without it.
+  const mark = async () => {
+    const found = await marksOf(key, signal).catch(() => null);
+    if (!found || signal.aborted) return;
+    ({ marks } = found);
+    about.textContent = found.count ?? found.missing ?? "";
+    if (marks.length > 0) redraw();
+  };
+  void mark();
+  return h("section", { class: "episodes", "aria-label": "Episodes" }, picker, about, list);
 }

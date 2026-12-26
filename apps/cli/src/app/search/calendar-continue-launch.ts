@@ -11,6 +11,7 @@ import {
 } from "@/services/continuation/continuation-diagnostics";
 import { projectionFromViewDecision } from "@/services/continuation/continuation-policy";
 import type { ContinuationSignals } from "@/services/continuation/ContinueWatchingService";
+import { historyEpisodeSkip } from "@/services/continuation/history-episode-skip";
 import {
   historyContentType,
   readLatestHistoryByTitle,
@@ -81,6 +82,7 @@ export function resolveCalendarContinueSelection(
     | "offlineAssetService"
     | "config"
     | "diagnosticsService"
+    | "episodeMarks"
   >,
   result: SearchResult,
 ): RootHistorySelection | null {
@@ -111,7 +113,7 @@ export function resolveCalendarContinueSelection(
   if (!decision.target || !decision.primaryAction) return null;
 
   const projection = projectionFromViewDecision(decision);
-  const nextRelease = continueReleaseFromProjection(progress, entry);
+  const nextRelease = continueReleaseFromProjection(progress, entry, historyEpisodeSkip(container));
   const preference = container.config.continueSourcePreference ?? "auto";
   const selection = buildRootHistorySelection(
     { titleId: continuation.targetTitleId, entry },

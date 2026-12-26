@@ -118,6 +118,9 @@ export function StageFinding({
           />
         ))}
       </Box>
+      {state.episodeNotes?.arrivedPast ? (
+        <Text color={palette.textDim}>{state.episodeNotes.arrivedPast}</Text>
+      ) : null}
       {held === null || held === undefined ? null : (
         <Text color={palette.textDim}>{`Starts again at ${formatTimestamp(held)}`}</Text>
       )}

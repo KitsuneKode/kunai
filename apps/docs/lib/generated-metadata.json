@@ -1,7 +1,7 @@
 {
   "version": "0.6.0",
   "cliVersion": "0.6.0",
-  "commandCount": 93,
+  "commandCount": 94,
   "providerIds": [
     "vidlink",
     "vidrock",
@@ -840,6 +840,12 @@
       "description": "Play the next episode"
     },
     {
+      "id": "play-skipped",
+      "label": "Play Skipped Episode",
+      "aliases": ["play-skipped", "filler", "skipped"],
+      "description": "Play the filler or recap that Next goes past"
+    },
+    {
       "id": "previous",
       "label": "Previous Episode",
       "aliases": ["previous", "prev", "p"],
@@ -1371,6 +1377,15 @@
       "order": 80
     },
     {
+      "id": "player-skipped",
+      "scope": "player",
+      "group": "In the player",
+      "keys": "B",
+      "label": "Play the filler or recap that Next goes past",
+      "tier": "surface",
+      "order": 85
+    },
+    {
       "id": "player-previous",
       "scope": "player",
       "group": "In the player",
@@ -1666,6 +1681,15 @@
       "label": "Choose source",
       "tier": "surface",
       "order": 540
+    },
+    {
+      "id": "post-skipped",
+      "scope": "postPlayback",
+      "group": "After playback",
+      "keys": "B",
+      "label": "Play the filler or recap that Next goes past",
+      "tier": "surface",
+      "order": 545
     },
     {
       "id": "post-episode",

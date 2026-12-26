@@ -16,7 +16,6 @@ import {
   type StremioAddonConfigEntry,
 } from "@kunai/config";
 import { migrateLegacyProviderId } from "@kunai/providers";
-import { normalizeRelayBaseUrl as normalizeRelayBaseUrlValue } from "@kunai/relay";
 import {
   isJsonObject,
   isJsonString,
@@ -83,6 +82,7 @@ import {
   shouldMigrateInheritedAnimeDefaults,
   shouldMigrateInheritedSeriesDefaults,
 } from "./provider-defaults-history";
+import { normalizeProviderRelayConfig } from "./provider-relay-config";
 import { relayHostForDebug } from "./relay-host-for-debug";
 import type { TuningConfig } from "./tuning";
 import { resolveTuning } from "./tuning";
@@ -130,35 +130,6 @@ function normalizeLanguageProfile<T>(profile: T): KitsuneConfig["animeLanguagePr
     subtitle: normalizeSubtitlePreference(profile.subtitle),
     quality: normalizeQualityPreference(profile.quality),
   };
-}
-
-function normalizeProviderRelayConfig<T>(value: T): ProviderRelayConfig {
-  if (!value || typeof value !== "object") return DEFAULT_CONFIG.providerRelay;
-  const raw = value as Partial<ProviderRelayConfig>;
-  const baseUrl = normalizeRelayBaseUrl(raw.baseUrl);
-  const providers: Record<string, { enabled?: boolean }> = {};
-  if (raw.providers && typeof raw.providers === "object") {
-    for (const [providerId, providerConfig] of Object.entries(raw.providers)) {
-      if (!providerId.trim() || !providerConfig || typeof providerConfig !== "object") continue;
-      providers[providerId.trim()] = {
-        ...(typeof providerConfig.enabled === "boolean"
-          ? { enabled: providerConfig.enabled }
-          : null),
-      };
-    }
-  }
-  return {
-    ...(typeof raw.enabled === "boolean" ? { enabled: raw.enabled } : null),
-    baseUrl,
-    token: normalizeOptionalSecret(raw.token),
-    fallbackToDirect: raw.fallbackToDirect !== false,
-    providers,
-  };
-}
-
-function normalizeRelayBaseUrl<T>(value: T): string {
-  if (typeof value !== "string") return "";
-  return normalizeRelayBaseUrlValue(value) ?? "";
 }
 
 export class ConfigServiceImpl implements ConfigService {
@@ -793,6 +764,14 @@ export class ConfigServiceImpl implements ConfigService {
 
   get skipRecap(): boolean {
     return this.config.skipRecap;
+  }
+
+  get skipFillerEpisodes(): boolean {
+    return this.config.skipFillerEpisodes;
+  }
+
+  get skipRecapEpisodes(): boolean {
+    return this.config.skipRecapEpisodes;
   }
 
   get skipIntro(): boolean {

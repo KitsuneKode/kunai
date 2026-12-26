@@ -133,6 +133,7 @@ describe("buildBrowseIdleContext", () => {
 
   test("Continue hero uses the resume floor (>10s), the same as --continue, and skips did-not-start rows", async () => {
     const container = {
+      config: { skipFillerEpisodes: false, skipRecapEpisodes: false },
       queueService: {
         getUnplayed: () => [],
       },

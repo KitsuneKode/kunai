@@ -101,6 +101,7 @@ export type ShellAction =
   | "sync-disconnect"
   | "pick-episode"
   | "next"
+  | "play-skipped"
   | "previous"
   | "next-season"
   | "clear-cache"
@@ -279,6 +280,8 @@ export type LoadingShellState = {
   subtitleTrack?: string;
   nextEpisodeLabel?: string;
   previousEpisodeLabel?: string;
+  /** Filler and recap around this episode. */
+  episodeNotes?: import("./episode-notes").EpisodeNotes;
   hasNextEpisode?: boolean;
   hasPreviousEpisode?: boolean;
   /** What plays after this — the next episode, else the Up Next queue head. */
@@ -476,6 +479,8 @@ export type ShellPickerOption<T> = {
   previewImageUrl?: string;
   tone?: ShellStatusTone;
   badge?: string;
+  /** "Filler" or "Recap": said on the row itself, wherever the detail goes. */
+  mark?: string;
   /** Title used for poster initials in history picker rows. */
   posterTitle?: string;
   /** Colored █░ progress bar rendered under history picker rows. */
@@ -606,6 +611,7 @@ export function toShellAction(commandId: AppCommandId): ShellAction {
     case "memory":
     case "pick-episode":
     case "next":
+    case "play-skipped":
     case "previous":
     case "next-season":
     case "clear-cache":

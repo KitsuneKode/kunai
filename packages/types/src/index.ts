@@ -1,3 +1,5 @@
+import type { ProviderEpisodeOption } from "./episode-option";
+
 export type MediaKind = "movie" | "series" | "anime" | "video";
 
 export type ProviderLane = "anime" | "series" | "youtube";
@@ -9,6 +11,7 @@ export type YouTubeResultKind = "video" | "short" | "playlist" | "channel";
 
 import type { ProviderHealthDelta } from "./provider-health";
 
+export type * from "./episode-option";
 export type * from "./provider-cycle";
 export type * from "./provider-health";
 export * from "./provider-http-error";
@@ -787,19 +790,6 @@ export interface ProviderEpisodeListInput {
   readonly title: TitleIdentity;
   readonly preferredAudioLanguage?: string;
   readonly preferredSubtitleLanguage?: string;
-}
-
-export interface ProviderEpisodeOption {
-  readonly index: number;
-  readonly label: string;
-  readonly providerEpisodeIdentity?: ProviderEpisodeIdentity;
-  /** Canonical episode title when the provider catalog supplies one (separate from display label). */
-  readonly name?: string;
-  readonly detail?: string;
-  readonly totalEpisodeCount?: number;
-  readonly externalIds?: ProviderExternalIds;
-  readonly release?: ProviderReleaseInfo;
-  readonly artwork?: ProviderArtworkInfo;
 }
 
 export interface ProviderResolveResult extends ProviderSourceInventory {

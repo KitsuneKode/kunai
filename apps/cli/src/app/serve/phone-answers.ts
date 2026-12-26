@@ -10,12 +10,14 @@ import type { PhoneLibrary } from "./phone-library";
 import type { PhonePlayback } from "./phone-playback";
 import type { PhoneShelf } from "./phone-shelf";
 import type {
+  PhoneAround,
   PhoneAsked,
   PhoneCard,
   PhoneEpisode,
   PhoneError,
   PhoneHome,
   PhoneLane,
+  PhoneMarks,
   PhonePlay,
   PhoneProgress,
   PhoneSearch,
@@ -42,6 +44,8 @@ type Answer =
   | PhoneError
   | { readonly episodes: readonly PhoneEpisode[] }
   | { readonly asked: readonly PhoneAsked[] }
+  | PhoneMarks
+  | PhoneAround
   | Shelf
   | PhoneSettings
   | { readonly cards: readonly PhoneCard[] }
@@ -101,6 +105,8 @@ export type PhoneAnswersDeps = {
     | "similar"
     | "title"
     | "episodes"
+    | "marks"
+    | "around"
     | "known"
     | "playable"
     | "providerFor"
@@ -157,6 +163,16 @@ export function createPhoneAnswers(
         const season = whole(Number(url.searchParams.get("season")), 0) ?? 1;
         const episodes = await library.episodes(key, season, signal);
         return episodes ? json({ episodes }) : refuse(NOT_FOUND, 404);
+      }
+      case "/api/marks": {
+        const marks = await library.marks(key, signal);
+        return marks ? json(marks) : refuse(NOT_FOUND, 404);
+      }
+      case "/api/around": {
+        const number = (name: string) => whole(Number(url.searchParams.get(name)), 0) ?? 1;
+        const ref = { season: number("season"), episode: number("episode") };
+        const found = await library.around(key, ref, signal);
+        return found ? json(found) : refuse(NOT_FOUND, 404);
       }
       default:
         return refuse("Not found.", 404);

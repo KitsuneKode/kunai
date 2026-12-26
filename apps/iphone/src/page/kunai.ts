@@ -7,6 +7,7 @@ import { bootstrapCoreInfra, bootstrapPersistence } from "@/container/bootstrap-
 import { bootstrapProviders } from "@/container/bootstrap-providers";
 import { fetchArmIdGraph } from "@/services/catalog/arm-client";
 import { CatalogIdentityService } from "@/services/catalog/CatalogIdentityService";
+import { createEpisodeMarksService } from "@/services/catalog/create-episode-marks-service";
 import { ContinueWatchingService } from "@/services/continuation/ContinueWatchingService";
 import { RecommendationServiceImpl } from "@/services/recommendations/RecommendationServiceImpl";
 import { SEARCH_SERVICE_DEFINITIONS } from "@/services/search/definitions";
@@ -59,6 +60,7 @@ export async function startKunai(): Promise<(request: Request) => Promise<Respon
     ...providers,
     continueWatchingService: new ContinueWatchingService(persistence.historyRepository),
     recommendationService: new RecommendationServiceImpl(persistence.recommendationCache),
+    episodeMarks: createEpisodeMarksService(persistence.recommendationCache),
     searchRegistry: new SearchRegistryImpl(core, [...SEARCH_SERVICE_DEFINITIONS]),
     catalogIdentityService: new CatalogIdentityService({
       arm: { fetchIds: fetchArmIdGraph },

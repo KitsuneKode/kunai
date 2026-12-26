@@ -135,6 +135,7 @@ async function open(
     readonly mode?: ShellMode;
     readonly seen?: DetailsSheetLocalContext["seen"];
     readonly load?: LoadSeason;
+    readonly marksFor?: DetailsSheetLocalContext["marksFor"];
   } = {},
 ) {
   const played: (EpisodeAt | "title")[] = [];
@@ -142,7 +143,7 @@ async function open(
     <Page
       value={input.value ?? show}
       mode={input.mode ?? "series"}
-      local={{ history: null, availability: null, seen: input.seen }}
+      local={{ history: null, availability: null, seen: input.seen, marksFor: input.marksFor }}
       load={input.load ?? loadSeason}
       onPlay={(at) => played.push(at)}
     />,
@@ -273,6 +274,39 @@ test("a film has no grid", async () => {
   const page = await open({ value: { ...show, id: "78", type: "movie" } });
   try {
     expect(page.dispatcher.debugRegions().map((row) => row.id)).not.toContain("details:episodes");
+  } finally {
+    page.unmount();
+  }
+});
+
+test("filler is counted on the page, dotted in the grid and named on the episode", async () => {
+  const asked: unknown[] = [];
+  const marks = {
+    whole: true,
+    episodes: [1, 2, 3, 4, 5].map((episode) =>
+      episode === 1 || episode === 4
+        ? ({ season: 1, episode, mark: "filler" } as const)
+        : { season: 1, episode },
+    ),
+  };
+  const page = await open({
+    mode: "anime",
+    value: { ...show, id: "900", isAnime: true, externalIds: { anilistId: "900" } },
+    marksFor: (shown) => {
+      asked.push(shown.aired);
+      return shown.aired
+        ? { key: String(shown.aired), peek: () => null, load: async () => marks }
+        : null;
+    },
+  });
+  try {
+    await page.until("2 of 5 are filler (·)");
+    expect(asked).toContain(5);
+    expect(page.lastFrame()).toContain("4·");
+    await page.press(KEYS.down);
+    await page.until("Episode 1");
+    expect(page.lastFrame()).not.toContain("2 of 5 are filler");
+    expect(page.lastFrame()).toContain("filler");
   } finally {
     page.unmount();
   }

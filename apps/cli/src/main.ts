@@ -279,13 +279,13 @@ async function maybeResolveContinueTitle(
   );
   const nextReadyByTitle = readNextReadyOfflineEpisodes(recentEntries, container);
   const decision = container.continueWatchingService.startupCandidate({
-    // The same 100 rows the signals above were read for: the newest title with
-    // something to play, which is not always the newest title.
+    // The rows the signals were read for. The newest title may have nothing left to play.
     scanLimit: 100,
     signalsByTitle: (titleId, anchor) =>
       cachedContinuationSignals({
         entry: anchor,
         releaseProgress: releaseProgress.get(titleId),
+        container,
         offline: offlineContinuationSignal(
           offlinePolicies.get(titleId)?.enrolled === true,
           nextReadyByTitle.get(titleId),

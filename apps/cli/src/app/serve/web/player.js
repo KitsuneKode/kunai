@@ -1,10 +1,10 @@
 /**
  * The player over the page: finds a stream, starts it, and says what is happening meanwhile.
  *
- * @import { PhoneAsked, PhoneAudio, PhoneEpisodeRef, PhonePlay, PhoneProgress, PhoneSkip, PhoneTitle } from "../phone-types"
+ * @import { PhoneAround, PhoneAsked, PhoneAudio, PhoneEpisodeRef, PhonePlay, PhoneProgress, PhoneSkip, PhoneTitle } from "../phone-types"
  */
 
-import { around, episodeList } from "./episodes.js";
+import { around, episodeList, marksOf } from "./episodes.js";
 import { code, h, icon, message, need, nowPlaying, picture } from "./parts.js";
 import { choice } from "./settings.js";
 import { askedList, reportButton } from "./states.js";
@@ -32,7 +32,7 @@ const SKIPS = { intro: "intro", recap: "recap", credits: "credits", preview: "pr
 
 export const isOpen = () => !player.hidden;
 
-/** @type {{ key: string, ref: PhoneEpisodeRef | undefined, play: PhonePlay | null, versions: number, reported: number, begun: boolean, unsupported: boolean, pieces: boolean, asked: Map<string, PhoneAsked>, slow: boolean, work: AbortController, audio: PhoneAudio | undefined, source: string | undefined, skips: readonly PhoneSkip[], skipped: Set<PhoneSkip>, at: number, wanted: boolean, reopened: boolean, near: { before?: PhoneEpisodeRef, after?: PhoneEpisodeRef }, whole: AbortController } | null} */
+/** @type {{ key: string, ref: PhoneEpisodeRef | undefined, play: PhonePlay | null, versions: number, reported: number, begun: boolean, unsupported: boolean, pieces: boolean, asked: Map<string, PhoneAsked>, slow: boolean, work: AbortController, audio: PhoneAudio | undefined, source: string | undefined, skips: readonly PhoneSkip[], skipped: Set<PhoneSkip>, at: number, wanted: boolean, reopened: boolean, near: PhoneAround, whole: AbortController } | null} */
 let now = null;
 /** @type {ReturnType<typeof setTimeout> | undefined} */
 let startLimit;
@@ -389,14 +389,21 @@ async function findEpisodes() {
       signal,
     }),
   );
-  mine.near = await around(key, seasons, ref, signal).catch(() => ({}));
-  if (now !== mine) return;
-  drawPlaying();
-  const { before, after } = mine.near;
-  neighbours(
-    before ? () => void start(key, before) : null,
-    after ? () => void start(key, after) : null,
-  );
+  const look = async () => {
+    mine.near = await around(key, ref, signal).catch(() => mine.near);
+    if (now !== mine) return;
+    // Once the video has ended, the offer of the next one stands there.
+    if (mine.begun) drawPlaying();
+    const { before, after } = mine.near;
+    neighbours(
+      before ? () => void start(key, before) : null,
+      after ? () => void start(key, after) : null,
+    );
+  };
+  await look();
+  // What is filler can take a moment to look up, and may move the next one.
+  const found = await marksOf(key, signal).catch(() => null);
+  if (found && found.marks.length > 0) await look();
 }
 
 /** Another source or language, from the same second. @param {{ source?: string, audio?: PhoneAudio }} wish */
@@ -519,6 +526,7 @@ function drawPlaying(trouble) {
         play || trouble ? "Close" : "Cancel",
       ),
     ),
+    ...(trouble ? [] : skipNote(key, near)),
     play && !trouble && audio === "dub" && play.audio === "original"
       ? h("p", { class: "small" }, "No dub found here, so this is the original.")
       : "",
@@ -605,16 +613,34 @@ function tellApp() {
   app.playing(JSON.stringify(nowPlaying(now.play, video)));
 }
 
+/** What Next goes past, and the way to watch it all the same. @param {string} key @param {PhoneAround} near */
+function skipNote(key, { note, skipped, mark, after }) {
+  const said =
+    note ?? (mark && after ? `${code(after)} is ${mark === "recap" ? "a recap" : mark}` : "");
+  return [
+    said ? h("p", { class: "small dim" }, said) : "",
+    skipped
+      ? h(
+          "button",
+          { class: "quiet", type: "button", click: () => void start(key, skipped) },
+          `Play ${code(skipped)}`,
+        )
+      : "",
+  ];
+}
+
 async function offerNext() {
   const mine = now;
   const ended = report("ended");
   if (!mine?.ref || !ended) return;
   mine.begun = false;
   await ended;
-  /** @type {PhoneTitle | null} */
-  const title = await ask(`/api/title?${new URLSearchParams({ key: mine.key })}`).catch(() => null);
-  if (!title || now !== mine || mine.begun || code(title.next) === code(mine.ref)) return;
-  const { next } = title;
+  const near = await around(mine.key, mine.ref).catch(() => mine.near);
+  if (now !== mine || mine.begun) return;
+  mine.near = near;
+  drawPlaying();
+  const { after: next } = near;
+  if (!next) return;
   let left = NEXT_IN_SECONDS;
   const button = h("button", {
     class: "go",

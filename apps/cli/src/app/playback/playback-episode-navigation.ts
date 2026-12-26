@@ -66,12 +66,12 @@ export async function applyPlaybackEpisodeNavigation(input: {
 export function buildEpisodeNavigationTransitionContext(input: {
   readonly titleId: string;
   readonly episode: EpisodeInfo;
-  readonly source?: "next" | "previous" | "next-season" | "episode-picker";
+  readonly source?: "next" | "previous" | "next-season" | "skipped" | "episode-picker";
 }): {
   readonly titleId: string;
   readonly season: number;
   readonly episode: number;
-  readonly source?: "next" | "previous" | "next-season" | "episode-picker";
+  readonly source?: "next" | "previous" | "next-season" | "skipped" | "episode-picker";
 } {
   return {
     titleId: input.titleId,

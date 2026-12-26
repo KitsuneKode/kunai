@@ -18,6 +18,7 @@ export const CONTEXT_COMMAND_IDS = new Set<AppCommandId>([
   "memory",
   "pick-episode",
   "next",
+  "play-skipped",
   "previous",
   "next-season",
   "download",

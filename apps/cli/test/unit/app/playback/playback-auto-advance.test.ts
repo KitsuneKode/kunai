@@ -129,14 +129,15 @@ function createHarness(options: {
       signal: abortController.signal,
     },
     host: {
-      runAutoNextCountdown: async () => {
+      runAutoNextCountdown: async (episode) => {
         if (options.countdownResult === "cancelled") {
           container.stateManager.dispatch({
             type: "SET_SESSION_AUTOPLAY_PAUSED",
             paused: true,
           });
+          return null;
         }
-        return options.countdownResult ?? "continue";
+        return episode;
       },
     },
     title: { id: "tmdb:1", name: "Current Show", type: "series" },

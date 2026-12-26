@@ -139,6 +139,8 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   favoriteSources: [],
   resumeStartChoicePrompt: true,
   skipRecap: false,
+  skipFillerEpisodes: false,
+  skipRecapEpisodes: false,
   skipIntro: true,
   skipPreview: false,
   skipCredits: true,

@@ -55,6 +55,7 @@ export const GUIDE_SECTIONS: readonly GuideSection[] = [
     title: "While it's playing",
     entries: [
       { command: "next" },
+      { command: "play-skipped" },
       { command: "previous" },
       { command: "pick-episode" },
       { command: "replay" },

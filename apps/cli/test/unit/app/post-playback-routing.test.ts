@@ -70,3 +70,17 @@ describe("post playback routing", () => {
     expect(resolvePostPlaybackTrackPanelSection("download")).toBeNull();
   });
 });
+
+test("after an episode, the skipped one can still be played", () => {
+  const route = (from: EpisodeAvailability) =>
+    resolvePostPlaybackEpisodeNavigationRoute({
+      action: "play-skipped",
+      titleType: "series",
+      availability: from,
+    });
+  const skippedNextEpisode = { season: 1, episode: 5 };
+  expect(route({ ...availability, skippedNextEpisode })).toMatchObject({
+    episode: skippedNextEpisode,
+  });
+  expect(route(availability)).toBeNull();
+});

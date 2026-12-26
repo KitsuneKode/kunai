@@ -38,6 +38,7 @@ import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore 
 import { COMMAND_CONTEXTS, resolveCommandContext } from "./commands";
 import { companionMode } from "./companion-policy";
 import { notePaletteCommand, noteTipMoment } from "./contextual-tips";
+import { episodeNotes } from "./episode-notes";
 import { kannaText, stablePick } from "./kanna-voice";
 import { isUndoKey } from "./keybinding-runtime";
 import { LoadingShell } from "./loading-shell";
@@ -236,6 +237,7 @@ export function buildPlaybackRootLoadingShellState(
       : undefined,
     subtitleTrack: compactPlaybackSubtitleStatus(playbackSubtitleStatus),
     nextEpisodeLabel: state.episodeNavigation.nextLabel,
+    episodeNotes: episodeNotes(state.episodeNavigation),
     previousEpisodeLabel: state.episodeNavigation.previousLabel,
     hasNextEpisode: state.episodeNavigation.hasNext,
     hasPreviousEpisode: state.episodeNavigation.hasPrevious,
@@ -706,6 +708,7 @@ function PlaybackShell({
           title={state.title}
           episodeLabel={state.episodeLabel ?? ""}
           nextEpisodeLabel={state.nextEpisodeLabel}
+          episodeNotes={episodeNotes(container.stateManager.getState().episodeNavigation)}
           queueNextLabel={state.queueNextLabel}
           queueNextEntryId={state.queueNextEntryId}
           resumeLabel={state.resumeLabel}

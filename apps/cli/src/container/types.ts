@@ -35,6 +35,7 @@ import type { AttentionRefreshWorker } from "../services/attention/AttentionRefr
 import type { BackgroundWorkScheduler } from "../services/background/BackgroundWorkScheduler";
 import type { CatalogIdentityService } from "../services/catalog/CatalogIdentityService";
 import type { CatalogScheduleService } from "../services/catalog/CatalogScheduleService";
+import type { EpisodeMarksService } from "../services/catalog/EpisodeMarksService";
 import type { ResultEnrichmentService } from "../services/catalog/ResultEnrichmentService";
 import type { TimelineService } from "../services/catalog/TimelineService";
 import type { ContinuationProjectionService } from "../services/continuation/ContinuationProjectionService";
@@ -158,6 +159,8 @@ export interface Container {
   readonly timelineService: TimelineService;
   readonly resultEnrichmentService: ResultEnrichmentService;
   readonly catalogIdentityService: CatalogIdentityService;
+  /** Which episodes of an anime are filler or recap. */
+  readonly episodeMarks: EpisodeMarksService;
   readonly historyMetadataHealer: HistoryMetadataHealer;
   /** Session-scoped catalog episode totals learned from metadata heal (titleId → count). */
   readonly historyCatalogEpisodeCounts: Map<string, number>;

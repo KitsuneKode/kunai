@@ -1296,6 +1296,7 @@ local HELP_KEYS = {
 	{ "m", "title-control-menu" },
 	{ "d", "player-diagnostics" },
 	{ "w", "player-up-next" },
+	{ "B", "player-skipped" },
 	{ "t", "player-together" },
 	{ "y", "player-leave-room" },
 }

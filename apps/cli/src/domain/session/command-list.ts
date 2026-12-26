@@ -69,6 +69,7 @@ export type AppCommandId =
   | "mark-up-to-episode"
   | "pick-episode"
   | "next"
+  | "play-skipped"
   | "previous"
   | "next-season"
   | "clear-cache"
@@ -562,6 +563,12 @@ export const COMMANDS: readonly AppCommand[] = [
     label: "Next Episode",
     aliases: ["next", "n"],
     description: "Play the next episode",
+  },
+  {
+    id: "play-skipped",
+    label: "Play Skipped Episode",
+    aliases: ["play-skipped", "filler", "skipped"],
+    description: "Play the filler or recap that Next goes past",
   },
   {
     id: "previous",
