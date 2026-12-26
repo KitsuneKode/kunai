@@ -12,6 +12,7 @@ function watch(name, url, release) {
     void video.play().catch(() => {
       error.textContent = "Couldn’t start this video. Try Play or choose an MP4 file.";
     });
+  video.addEventListener("playing", () => (error.textContent = ""));
   video.addEventListener(
     "error",
     () => (error.textContent = "This video won’t open here. Choose another MP4 or check the link."),

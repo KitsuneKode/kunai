@@ -94,8 +94,11 @@ function neighbours(before, after) {
   navigator.mediaSession.setActionHandler("nexttrack", after);
 }
 
-/** Follows which sources Kunai is asking, until it has an answer. @param {AbortSignal} signal */
-function watchSearch(signal) {
+/** Follows which sources Kunai is asking, until it has an answer.
+ * @param {AbortSignal} signal
+ * @param {number | undefined} from
+ */
+function watchSearch(signal, from) {
   const mine = now;
   const begun = performance.now();
   // A stalled status request must not leave Cancel as the only action indefinitely.
@@ -103,6 +106,8 @@ function watchSearch(signal) {
   startLimit = setTimeout(() => {
     if (!mine || signal.aborted || now !== mine || mine.play) return;
     mine.work.abort();
+    // A remembered or manually chosen source gets one automatic fallback, at the same second.
+    if (mine.source) return void find(from, false, true);
     fail("No source started in 45 seconds. Check your connection and try again.");
   }, 45_000);
   const look = async () => {
@@ -212,7 +217,7 @@ async function find(from, picked = false, unavailable = false) {
           : "Finding a source…",
   );
   drawPlaying();
-  watchSearch(work.signal);
+  watchSearch(work.signal, from);
   try {
     // From the last home, a title can be tapped before Kunai has listed it again.
     await listed();
@@ -242,8 +247,6 @@ async function find(from, picked = false, unavailable = false) {
   } catch (error) {
     if (now !== mine || work.signal.aborted) return;
     if (source) {
-      worked.delete(key);
-      mine.source = undefined;
       await find(from, false, true);
       return;
     }

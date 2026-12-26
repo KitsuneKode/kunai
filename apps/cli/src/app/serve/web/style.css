@@ -666,10 +666,21 @@ body::before {
   background: var(--ground);
 }
 #screen {
+  --player-bottom: 0px;
   position: relative;
   z-index: 1;
   padding-top: env(safe-area-inset-top);
   background: #000;
+}
+/* Only edge-to-edge video reaches the home indicator. */
+@media (orientation: landscape) {
+  #screen {
+    --player-bottom: env(safe-area-inset-bottom);
+  }
+}
+:fullscreen #screen,
+#screen:fullscreen {
+  --player-bottom: env(safe-area-inset-bottom);
 }
 /* The film stays in view above the episodes. Held sideways, it is the whole screen. */
 @media (orientation: portrait) {
@@ -697,7 +708,7 @@ body::before {
 #skip {
   position: absolute;
   right: max(1rem, env(safe-area-inset-right));
-  bottom: max(3.5rem, env(safe-area-inset-bottom));
+  bottom: calc(var(--s3) + var(--player-bottom));
   z-index: 3;
 }
 #skip .quiet {
@@ -1229,7 +1240,7 @@ input[type="url"] {
   grid-template-rows: 1fr auto 1fr;
   align-items: center;
   padding-inline: max(var(--s2), env(safe-area-inset-left), env(safe-area-inset-right));
-  padding-bottom: env(safe-area-inset-bottom);
+  padding-bottom: var(--player-bottom);
   background: linear-gradient(#0009, transparent 40%, transparent 55%, #000b);
   touch-action: manipulation;
   transition: opacity var(--quick);
@@ -1329,8 +1340,8 @@ input[type="url"] {
 #screen:fullscreen .sheet {
   display: none;
 }
-#screen:has(.transport:not(.asleep)) #skip {
-  bottom: 3rem;
+#screen:has(.transport:not(.asleep), .transport:focus-within) #skip {
+  bottom: calc(var(--target) + var(--s1) + var(--player-bottom));
 }
 #skip .quiet {
   min-height: var(--target);
