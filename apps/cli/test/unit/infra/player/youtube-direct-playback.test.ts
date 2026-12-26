@@ -36,7 +36,9 @@ function makeYoutubeStream(overrides: Partial<StreamInfo> = {}): StreamInfo {
   };
 }
 
-function makePlaybackResult(overrides: Partial<PlaybackResult> = {}): PlaybackResult {
+function makePlaybackResult(
+  overrides: Partial<Extract<PlaybackResult, { readonly resultSource?: "ipc" | "unknown" }>> = {},
+): PlaybackResult {
   return {
     watchedSeconds: 0,
     duration: 0,

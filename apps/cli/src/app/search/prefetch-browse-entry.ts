@@ -27,6 +27,7 @@ import { usesProviderNativeEpisodeCatalog } from "@/domain/media/provider-native
 import type { SearchResult, ShellMode } from "@/domain/types";
 import { fetchTitleDetail } from "@/services/catalog/TitleDetailService";
 import { fetchSeriesData } from "@/tmdb";
+import { getYoutubeRateLimitRemainingMs } from "@kunai/providers/youtube";
 
 export type BrowseEntryPrefetchContainer = Pick<
   Container,
@@ -43,6 +44,7 @@ export type BrowseEntryPrefetchLoaders = {
   readonly enrich: typeof enrichSelectedTitleIdentity;
   readonly fetchDetail: typeof fetchTitleDetail;
   readonly fetchSeries: typeof fetchSeriesData;
+  readonly youtubeRateLimitRemainingMs: () => number;
 };
 
 const DEFAULT_LOADERS: BrowseEntryPrefetchLoaders = {
@@ -50,6 +52,7 @@ const DEFAULT_LOADERS: BrowseEntryPrefetchLoaders = {
   enrich: enrichSelectedTitleIdentity,
   fetchDetail: fetchTitleDetail,
   fetchSeries: fetchSeriesData,
+  youtubeRateLimitRemainingMs: getYoutubeRateLimitRemainingMs,
 };
 
 /**
@@ -72,12 +75,51 @@ export async function prefetchBrowseEntrySelection(args: {
   const { container, result, signal } = args;
   if (signal.aborted || !container.connectivity.isOnline()) return;
 
-  const selectionMode = resolveShellModeForSearchResult(result, args.fallbackMode);
-  // YouTube entries resolve straight into provider playback — there is no
-  // catalog/episode chain to warm.
-  if (selectionMode === "youtube") return;
-
   const loaders: BrowseEntryPrefetchLoaders = { ...DEFAULT_LOADERS, ...args.loaders };
+
+  const selectionMode = resolveShellModeForSearchResult(result, args.fallbackMode);
+  if (selectionMode === "youtube") {
+    // Only playable single-video/Short rows go straight into playback on Enter;
+    // channels, playlists, premieres, paid videos, and rate-limited sessions stay untouched.
+    if (
+      result.resultKind === "channel" ||
+      result.resultKind === "playlist" ||
+      result.liveStatus === "upcoming" ||
+      result.paid === true ||
+      loaders.youtubeRateLimitRemainingMs() > 0 ||
+      !container.playbackResolveWork ||
+      !container.config.getRaw
+    ) {
+      return;
+    }
+    try {
+      const title = titleInfoFromSearchResult(result, result.title);
+      const profile = playbackLanguageProfile({
+        mode: "youtube",
+        title,
+        config: container.config.getRaw(),
+        overrides: container.stateManager?.getState().playbackTrackPreferences,
+      });
+      await container.playbackResolveWork.prefetch(
+        {
+          title,
+          episode: { season: 1, episode: 1 },
+          mode: "youtube",
+          providerId: "youtube",
+          audioPreference: profile.audio,
+          subtitlePreference: profile.subtitle,
+          qualityPreference: profile.quality,
+          startupPriority: container.config.startupPriority,
+          recoveryMode: container.config.recoveryMode,
+          signal,
+        },
+        { intentKind: "prefetch", budgetLane: "background" },
+      );
+    } catch {
+      // Silent by contract: a failed or aborted dwell warm never surfaces.
+    }
+    return;
+  }
 
   try {
     const selected =
