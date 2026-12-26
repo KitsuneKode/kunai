@@ -27,6 +27,7 @@ import {
   resolveProviderHedgeDelayMs,
   resolveProviderMaxAttempts,
 } from "../services/playback/provider-resolve-budget-policy";
+import { usePublishedCheckWhen } from "../services/playback/published-check";
 import { StreamHealthService } from "../services/playback/StreamHealthService";
 import { createProviderCachePort } from "../services/providers/provider-cache-port";
 import {
@@ -104,6 +105,7 @@ export async function bootstrapProviders(
   const readConsent = (): StremioAddonsConsent =>
     config.readStremioAddonsConsent?.() ?? config.getRaw();
   const addonsEnabled = () => stremioAddonsEnabled(readConsent());
+  usePublishedCheckWhen(() => config.getRaw().sourceUpdates);
   const sourceUpdates = createSourceUpdates({
     bundled: providerModulesOverride
       ? orderProviderModulesByPriority([...providerModulesOverride], providerPriority)

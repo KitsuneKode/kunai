@@ -529,15 +529,10 @@ export async function acquireEpisodeStream(
               ? "fallback"
               : "fresh";
       resolveAttempts = resolveResult.attempts;
-      if (resolveAttempts.length > 0) {
-        // Every provider the chain touched this cycle — successes,
-        // failures, and aborted in-flight candidates — is marked tried
-        // so a later Shift+F walks forward instead of looping back.
-        stateManager.dispatch({
-          type: "RECORD_FALLBACK_TRIED_PROVIDERS",
-          providerIds: resolveAttempts.map((resolveAttempt) => resolveAttempt.providerId),
-        });
-      }
+      // Record only settled attempts; aborted hedged siblings stay eligible.
+      const settledIds = resolveAttempts.filter((a) => !a.aborted).map((a) => a.providerId);
+      if (settledIds.length > 0)
+        stateManager.dispatch({ type: "RECORD_FALLBACK_TRIED_PROVIDERS", providerIds: settledIds });
       if (stream) recordStartupMark("resolve-complete", stream);
 
       for (const [attemptIndex, resolveAttempt] of resolveAttempts.entries()) {

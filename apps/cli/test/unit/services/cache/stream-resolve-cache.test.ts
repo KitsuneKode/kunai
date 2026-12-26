@@ -257,3 +257,18 @@ test("a manifest with a missing or malformed cachePolicy degrades to a plain key
     }),
   ).not.toThrow();
 });
+
+test("a channel's saved streams follow the video, not its place in the list", () => {
+  const key = (episode: number, youtubeId: string) =>
+    buildApiStreamResolveCacheKey({
+      providerId: "youtube",
+      providerManifest: youtubeManifest,
+      title: { id: "youtube:@channel", type: "series", name: "Channel" },
+      episode: { season: 1, episode, externalIds: { youtubeId } },
+      mode: "youtube",
+      audioPreference: "original",
+      subtitlePreference: "none",
+    });
+  expect(key(4, "dQw4w9WgXcQ")).toBe(key(3, "dQw4w9WgXcQ"));
+  expect(key(3, "aircAruvnKk")).not.toBe(key(3, "dQw4w9WgXcQ"));
+});

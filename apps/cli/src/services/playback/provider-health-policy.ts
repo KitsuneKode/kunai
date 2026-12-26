@@ -36,7 +36,17 @@ const SUSTAINED_FAILURE_RATE = 0.75;
  */
 const MIN_RATE_OBSERVATIONS = 4;
 
-function hasSustainedFailures(stored: ProviderHealth): boolean {
+const LOW_STREAM_SURVIVAL_RATE = 0.35;
+
+function hasSustainedFailures(stored: ProviderHealth, ageMs: number): boolean {
+  if (
+    stored.streamSurvivalRate !== undefined &&
+    Number.isFinite(stored.streamSurvivalRate) &&
+    stored.streamSurvivalRate <= LOW_STREAM_SURVIVAL_RATE &&
+    ageMs < DEGRADED_HEAL_MS
+  ) {
+    return true;
+  }
   const { recentFailureRate: rate, observations } = stored;
   if (rate === undefined || observations === undefined) return false;
   return observations >= MIN_RATE_OBSERVATIONS && rate >= SUSTAINED_FAILURE_RATE;
@@ -59,7 +69,7 @@ export function resolveEffectiveProviderHealth(
   // A sustained failure rate demotes, but never promotes: a `down` provider
   // with a clean rate stays down until its TTL or a real success heals it.
   const effectiveStatus =
-    agedStatus === "healthy" && hasSustainedFailures(stored) ? "degraded" : agedStatus;
+    agedStatus === "healthy" && hasSustainedFailures(stored, ageMs) ? "degraded" : agedStatus;
 
   const rawStreak = stored.consecutiveFailures ?? 0;
   // A failure streak is evidence with a half-life: two failures read as
