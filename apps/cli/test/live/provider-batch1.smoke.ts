@@ -33,6 +33,10 @@ const config = {
     mode: "series" as const,
     title: { id: "438631", type: "movie" as const, name: "Dune", year: "2021" },
   },
+  imovies: {
+    mode: "series" as const,
+    title: { id: "438631", type: "movie" as const, name: "Dune", year: "2021" },
+  },
   anilight: {
     mode: "anime" as const,
     title: {
@@ -96,7 +100,7 @@ if (!config) {
       ok: false,
       stage: "argv",
       reason:
-        "expected cineruv|modiplay|punkflix|kaizoku-films|anilight|kaizoku|piratexplay|anidap|anizone|koianime",
+        "expected cineruv|modiplay|punkflix|kaizoku-films|imovies|anilight|kaizoku|piratexplay|anidap|anizone|koianime",
     }),
   );
   process.exit(1);

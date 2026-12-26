@@ -19,6 +19,8 @@ export * from "./piratexplay/direct";
 export * from "./piratexplay/manifest";
 export * from "./cineruv/direct";
 export * from "./cineruv/manifest";
+export * from "./imovies/direct";
+export * from "./imovies/manifest";
 export * from "./hianime/direct";
 export * from "./hianime/manifest";
 export * from "./kickassanime/direct";

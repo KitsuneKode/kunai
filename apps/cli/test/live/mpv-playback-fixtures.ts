@@ -67,6 +67,13 @@ export const MPV_PLAYBACK_FIXTURES = new Map<string, MpvFixture>([
     },
   ],
   [
+    "imovies",
+    {
+      title: { id: "438631", type: "movie", name: "Dune", year: "2021" },
+      mode: "series",
+    },
+  ],
+  [
     "hianime",
     {
       title: { id: "naruto-1335", type: "series", name: "Naruto", isAnime: true },

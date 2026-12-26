@@ -56,6 +56,11 @@ export const SOURCE_ROSTER = [
     load: async () => (await import("./kaizoku-films/direct")).kaizokuFilmsProviderModule,
   },
   {
+    id: "imovies",
+    lane: "series",
+    load: async () => (await import("./imovies/direct")).imoviesProviderModule,
+  },
+  {
     id: "hianime",
     lane: "anime",
     load: async () => (await import("./hianime/direct")).hianimeProviderModule,

@@ -12,6 +12,7 @@ export const FRONT_DOORS = {
   modiplay: "https://rozgarlelo.modiplay.xyz",
   punkflix: "https://punkflix.net",
   "kaizoku-films": "https://movies.kaizoku.site",
+  imovies: "https://imovies.st",
   hianime: "https://hianime.fm",
   miruro: "https://www.miruro.bz",
   animegg: "https://www.animegg.org",

@@ -63,6 +63,7 @@ const PROVIDER_ID_CONSTANTS: Record<string, string> = {
   PUNKFLIX_PROVIDER_ID: "punkflix",
   VIDLINK_PROVIDER_ID: "vidlink",
   KAIZOKU_FILMS_PROVIDER_ID: "kaizoku-films",
+  IMOVIES_PROVIDER_ID: "imovies",
   YOUTUBE_PROVIDER_ID: "youtube",
 };
 
