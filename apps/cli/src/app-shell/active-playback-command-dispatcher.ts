@@ -39,7 +39,7 @@ export type ActivePlaybackCommandDispatchDeps = {
     readonly selectCurrentPlaybackEpisode?: (
       episode: EpisodeInfo,
       reason: string,
-    ) => Promise<unknown> | unknown;
+    ) => Promise<boolean> | boolean;
     readonly previousCurrentPlayback: (reason: string) => Promise<unknown> | unknown;
     readonly returnToSearchFromPlayback: (reason: string) => Promise<unknown> | unknown;
     readonly recoverCurrentPlayback: (reason: string) => Promise<unknown> | unknown;

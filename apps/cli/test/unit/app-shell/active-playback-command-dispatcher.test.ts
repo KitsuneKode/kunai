@@ -492,6 +492,7 @@ describe("playing what Next skips", () => {
           ...deps.playerControl,
           selectCurrentPlaybackEpisode: async (episode) => {
             calls.push(`select:${episode.season}:${episode.episode}`);
+            return true;
           },
         },
         stateManager: {
