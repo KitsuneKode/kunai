@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
+import { resolvePlaybackEpisodeEntry } from "@/app-shell/title-control/smart-auto-launch";
 import {
   resolveShareTarget,
   shareTitleCatalogIdForAnimeMapping,
@@ -241,4 +242,26 @@ describe("resolveShareTarget", () => {
     expect(out.download).toBe(true);
     expect(out.title.type).toBe("movie");
   });
+});
+
+describe("a link that names an episode", () => {
+  it.each(["cat=tmdb:1396&kind=series", "cat=anilist:21&kind=anime"])(
+    "plays it without asking where to start: %s",
+    async (what) => {
+      const ref = parsePlaybackTargetRef(`kunai://play?${what}&s=1&e=3`);
+      if (!ref) throw new Error("the link did not parse");
+      const { title, episode } = await resolveShareTarget(ref, createResolverContainer());
+      const entry = resolvePlaybackEpisodeEntry({
+        titleId: title.id,
+        titleType: title.type,
+        isAnime: title.isAnime === true,
+        launchSource: title.launchSource,
+        preselectedEpisode: episode,
+        history: { season: 1, episode: 7, positionSeconds: 600, completed: false },
+        flags: {},
+      });
+
+      expect(entry).toMatchObject({ kind: "auto", selection: { season: 1, episode: 3 } });
+    },
+  );
 });

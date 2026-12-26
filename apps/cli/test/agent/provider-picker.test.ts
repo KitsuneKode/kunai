@@ -109,7 +109,7 @@ async function withPicker(
 
 describe("agent wiring · provider picker", () => {
   it("every row states where it stands, and one line carries the keys", async () => {
-    await withPicker("provider-picker-wide", 140, async (s) => {
+    await withPicker("provider-picker-wide", 160, async (s) => {
       const frame = s.frame();
 
       // Stores: the one in use, a clean resolve, a failure streak, nothing recorded.
@@ -132,9 +132,12 @@ describe("agent wiring · provider picker", () => {
 
       // Picker order stays the configured order: being down does not sink
       // Rivestream below a source that is healthy or was never checked.
-      const places = ["VidLink", "Rivestream", "ModiPlay"].map((name) => frame.indexOf(name));
-      expect(DEFAULT_CONFIG.providerPriority.slice(-3)).toEqual([
+      const places = ["VidLink", "iMovies", "Rivestream", "ModiPlay"].map((name) =>
+        frame.indexOf(name),
+      );
+      expect(DEFAULT_CONFIG.providerPriority.slice(-4)).toEqual([
         "vidlink",
+        "imovies",
         "rivestream",
         "modiplay",
       ]);
@@ -160,7 +163,7 @@ describe("agent wiring · provider picker", () => {
   }, 30_000);
 
   it("Space tries the source in focus and shows how it went", async () => {
-    await withPicker("provider-picker-try", 140, async (s) => {
+    await withPicker("provider-picker-try", 160, async (s) => {
       s.press(" ");
       // This drive has no network, so an honest answer is the only right one.
       await s.waitForFrame((f) => stateOf(f, "Movy").includes("no answer"), "Movy was tried");

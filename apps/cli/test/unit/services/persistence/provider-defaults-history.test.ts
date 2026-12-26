@@ -134,4 +134,37 @@ describe("provider-defaults-history", () => {
       shouldMigrateInheritedSeriesDefaults({ ...written, providerPriority: ["movy", "vidrock"] }),
     ).toBe(false);
   });
+
+  test("a settings file v0.5.0 wrote gains iMovies and KOIanime", () => {
+    const written = {
+      providerDefaultsRevision: 21,
+      provider: "movy",
+      providerPriority: [
+        "vidrock",
+        "punkflix",
+        "kaizoku-films",
+        "cineruv",
+        "vidlink",
+        "rivestream",
+        "modiplay",
+      ],
+      animeProvider: "anilight",
+      animeProviderPriority: [
+        "anizone",
+        "kaizoku",
+        "anidap",
+        "kickassanime",
+        "piratexplay",
+        "hianime",
+        "animegg",
+        "allanime",
+        "miruro",
+      ],
+    };
+    expect(shouldMigrateInheritedSeriesDefaults(written)).toBe(true);
+    expect(shouldMigrateInheritedAnimeDefaults(written)).toBe(true);
+    expect(
+      shouldMigrateInheritedAnimeDefaults({ ...written, animeProviderPriority: ["hianime"] }),
+    ).toBe(false);
+  });
 });

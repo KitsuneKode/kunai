@@ -23,6 +23,10 @@ export async function createContainer(options?: ContainerOptions): Promise<Conta
     persistence,
     providers,
     disposeHandles,
+    together: {
+      ask: async (room) => options?.together?.ask(container, room),
+      open: (launch) => options?.together?.open(container, launch),
+    },
   });
 
   const container: Container = {

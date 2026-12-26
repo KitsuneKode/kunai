@@ -191,6 +191,7 @@ export async function openAnimeEpisodeListPicker(
         episodes.map((episode) => episode.index),
         currentEpisode,
       ),
+      sourceEpisodes: episodes,
       options: episodes.map((episode) => ({
         value: String(episode.index),
         label: episode.label,

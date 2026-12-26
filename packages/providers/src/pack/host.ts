@@ -81,7 +81,14 @@ export async function runSourcePack(
     throw new Error(`the pack holds ${found.join(", ")}, not ${expectedIds.join(", ")}`);
   }
   for (const module of modules) {
-    if (module.manifest?.id !== module.providerId || !module.resolve) {
+    const { manifest } = module;
+    // The app reads these before it plays anything, so one without them would stop it at start.
+    const complete =
+      manifest?.id === module.providerId &&
+      Boolean(manifest.displayName && manifest.domain) &&
+      [manifest.mediaKinds, manifest.capabilities, manifest.runtimePorts].every(Array.isArray) &&
+      manifest.mediaKinds.length > 0;
+    if (!complete || !module.resolve) {
       throw new Error(`${module.providerId} is not a usable source`);
     }
   }

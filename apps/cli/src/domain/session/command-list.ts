@@ -41,6 +41,8 @@ export type AppCommandId =
   | "toggle-autoskip"
   | "stop-after-current"
   | "sleep"
+  | "together"
+  | "leave-room"
   | "replay"
   | "recover"
   | "recompute"
@@ -67,6 +69,7 @@ export type AppCommandId =
   | "mark-up-to-episode"
   | "pick-episode"
   | "next"
+  | "play-skipped"
   | "previous"
   | "next-season"
   | "clear-cache"
@@ -373,6 +376,18 @@ export const COMMANDS: readonly AppCommand[] = [
     description: "Fade the sound and stop after a while",
   },
   {
+    id: "together",
+    label: "Watch Together",
+    aliases: ["together", "watch-together", "party", "watch-party", "room", "syncplay", "join"],
+    description: "Play, pause and jump along with friends",
+  },
+  {
+    id: "leave-room",
+    label: "Leave the Room",
+    aliases: ["leave", "leave-room", "stay"],
+    description: "Go on watching alone",
+  },
+  {
     id: "replay",
     label: "Replay",
     aliases: ["replay", "restart"],
@@ -548,6 +563,12 @@ export const COMMANDS: readonly AppCommand[] = [
     label: "Next Episode",
     aliases: ["next", "n"],
     description: "Play the next episode",
+  },
+  {
+    id: "play-skipped",
+    label: "Play Skipped Episode",
+    aliases: ["play-skipped", "filler", "skipped"],
+    description: "Play the filler or recap that Next goes past",
   },
   {
     id: "previous",

@@ -25,12 +25,15 @@ export type YoutubeMetadataFailure = {
   readonly message: string;
   /** Terminal failures stop the lane; transient ones degrade it. */
   readonly terminal: boolean;
+  /** Another yt-dlp player client may still answer: the refusal is about the client, not the video. */
+  readonly clientMayMatter: boolean;
 };
 
 type Rule = {
   readonly code: ResolveErrorCode;
   readonly terminal: boolean;
   readonly message: string;
+  readonly clientMayMatter?: true;
   readonly patterns: readonly RegExp[];
 };
 
@@ -79,6 +82,7 @@ const RULES: readonly Rule[] = [
     terminal: true,
     message:
       "YouTube is asking Kunai to prove it is not a bot — try again later or configure cookies",
+    clientMayMatter: true,
     patterns: [/confirm you'?re not a bot/i, /not a bot/i],
   },
   {
@@ -114,6 +118,7 @@ const RULES: readonly Rule[] = [
     code: "unsupported-title",
     terminal: true,
     message: "YouTube gave no format that plays. Update yt-dlp, then try again",
+    clientMayMatter: true,
     patterns: [/requested format is not available/i, /no video formats found/i],
   },
   // Generic last: yt-dlp prefixes several specific refusals with "Video
@@ -162,7 +167,12 @@ export function classifyYoutubeMetadataFailure(error: unknown): YoutubeMetadataF
 
   for (const rule of RULES) {
     if (rule.patterns.some((pattern) => pattern.test(text))) {
-      return { code: rule.code, message: rule.message, terminal: rule.terminal };
+      return {
+        code: rule.code,
+        message: rule.message,
+        terminal: rule.terminal,
+        clientMayMatter: rule.clientMayMatter === true,
+      };
     }
   }
 
@@ -171,5 +181,6 @@ export function classifyYoutubeMetadataFailure(error: unknown): YoutubeMetadataF
     code: "parse-failed",
     message: "yt-dlp metadata failed",
     terminal: false,
+    clientMayMatter: true,
   };
 }

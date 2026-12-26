@@ -258,6 +258,14 @@ export const CONFIG_METADATA = [
     editable: true,
   },
   {
+    key: "watchTogether",
+    label: "Watch together",
+    section: "presence",
+    effect: "next-playback",
+    privacy: "sensitive",
+    editable: true,
+  },
+  {
     key: "providerPriority",
     label: "Series and films order",
     section: "providers",

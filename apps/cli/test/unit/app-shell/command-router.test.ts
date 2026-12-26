@@ -133,6 +133,7 @@ describe("resolveCommandContext scoped surfaces", () => {
 
     expect(commands).toEqual([
       "next",
+      "play-skipped",
       "previous",
       "replay",
       "recover",

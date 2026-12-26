@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-25T21:03:10Z"
+lastReviewed: "2026-12-26T05:38:39Z"
 ---
 
 # Provider: YouTube (`youtube`)
@@ -81,10 +81,11 @@ wrapper, not `runProviderCycle`.
   paired audio tracks, sanitized headers, and `expire` timestamps survive
   caching (capped to the earliest URL `expire` minus a 60 s margin). Older
   normalized schemas refetch rather than inventing exact IDs or URLs.
-- Default `extractorArgs` is unset so yt-dlp chooses its own current clients
-  unless the user explicitly configures one. When the user configures multiple
-  clients, connection lanes request each client separately; availability can
-  still differ across clients. HTTP 429 responses trigger exponential backoff in
+- Default `extractorArgs` asks for `visionos,web`: about 2 s sooner than yt-dlp's
+  own choice, with the same top qualities. When those clients are refused, the
+  lookup runs once more without the argument and yt-dlp chooses. Several clients
+  are also separate connection lanes, and availability can differ between them.
+  HTTP 429 responses trigger exponential backoff in
   both yt-dlp (`--retry-sleep http:exp=1:20`) and Kunai's metadata service.
 - SponsorBlock while streaming is a timing source
   (`apps/cli/src/services/youtube/SponsorBlockTimingSource.ts`), so mpv and VLC skip

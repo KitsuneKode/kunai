@@ -1,5 +1,6 @@
+import { describeSkippedEpisodes, type MarkedEpisode } from "@/domain/media/episode-marks";
 import { seasonEpisodeCode } from "@/domain/media/spoken-episode";
-import type { EpisodeNavigationState } from "@/domain/session/SessionState";
+import type { EpisodeNavigationState, SkippedByNext } from "@/domain/session/episode-navigation";
 import type {
   EpisodeInfo,
   EpisodePickerOption,
@@ -8,6 +9,7 @@ import type {
   TitleInfo,
 } from "@/domain/types";
 import { isPlayableEpisode } from "@/services/catalog/tmdb-release";
+import type { EpisodeMark } from "@kunai/types";
 
 export type QuitNearEndBehavior = "continue" | "pause";
 
@@ -60,6 +62,12 @@ export type EpisodeAvailability = {
   animeNextReleaseUnknown: boolean;
   /** True when TMDB returned null for seasons or episodes — network unreachable. */
   tmdbUnavailable: boolean;
+  /** What `nextEpisode` itself is, when it is not part of the story. */
+  nextMark?: EpisodeMark;
+  /** The episodes `nextEpisode` goes past because of the skip settings. */
+  skipped?: readonly MarkedEpisode[];
+  /** The first of them: what Next would open with the settings off. */
+  skippedNextEpisode?: EpisodeInfo;
 };
 
 export function getCompletionThresholdSeconds(
@@ -239,6 +247,8 @@ export function describeAutoplayCatalogCaughtUpBanner(
   isAnime: boolean,
 ): string | null {
   if (availability.nextEpisode !== null) return null;
+  const onlySkipped = describeOnlySkippedLeft(availability);
+  if (onlySkipped) return `Autoplay paused. ${onlySkipped}`;
   if (isAnime) {
     if (availability.animeNextReleaseUnknown) {
       return "Autoplay paused: next episode is not confirmed in the catalog yet (release timing unknown).";
@@ -384,10 +394,20 @@ export async function resolveEpisodeAvailability({
   };
 }
 
+/** Every episode left is one the skip settings leave out. */
+function describeOnlySkippedLeft(availability: EpisodeAvailability): string | null {
+  if (availability.nextEpisode !== null || !availability.skipped?.length) return null;
+  const marks = new Set(availability.skipped.map((row) => row.mark));
+  if (marks.size > 1) return "Only filler and recap episodes are left.";
+  return marks.has("recap") ? "Only recap episodes are left." : "Only filler episodes are left.";
+}
+
 function describeSeriesNextUnavailableReason(
   availability: EpisodeAvailability,
   isAnime?: boolean,
 ): string {
+  const onlySkipped = describeOnlySkippedLeft(availability);
+  if (onlySkipped) return onlySkipped;
   if (!isAnime) {
     const upcoming = availability.upcomingNext;
     if (upcoming) {
@@ -415,6 +435,9 @@ export function toEpisodeNavigationState(
       hasNext: false,
       hasNextSeason: false,
       hasUpcomingNext: false,
+      nextMark: undefined,
+      skipNote: undefined,
+      skipped: undefined,
       previousUnavailableReason: "A film has no episodes.",
       nextUnavailableReason: "A film has no episodes.",
       nextSeasonUnavailableReason: "A film has no seasons.",
@@ -446,6 +469,21 @@ export function toEpisodeNavigationState(
         : undefined,
     nextSeasonUnavailableReason:
       availability.nextSeasonEpisode === null ? "No later season is out yet." : undefined,
+    nextMark: availability.nextMark,
+    skipNote: describeSkippedEpisodes(availability.skipped ?? [], "Skips") ?? undefined,
+    skipped: toSkippedByNext(availability),
+  };
+}
+
+function toSkippedByNext(availability: EpisodeAvailability): SkippedByNext | undefined {
+  const { skipped, skippedNextEpisode, nextEpisode } = availability;
+  const note = describeSkippedEpisodes(skipped ?? []);
+  if (!note || !skippedNextEpisode) return undefined;
+  return {
+    first: skippedNextEpisode,
+    firstLabel: formatEpisodeLabel(skippedNextEpisode),
+    note,
+    landsOn: nextEpisode,
   };
 }
 

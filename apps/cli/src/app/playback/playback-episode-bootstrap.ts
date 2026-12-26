@@ -13,6 +13,7 @@ import { shouldOfferContinueSourcePrompt } from "@/app/playback/continue-source-
 import { resolveLocalEpisodePlayback } from "@/app/playback/episode-playback-source";
 import { gatePlaybackDependencies } from "@/app/playback/playback-dependency-gate";
 import { getAnimeEpisodeOptions } from "@/app/playback/playback-episode-catalog";
+import { launchSkips } from "@/app/playback/playback-episode-marks";
 import { type PlaybackOutcome } from "@/app/playback/playback-outcome";
 import {
   updatePlaybackFeedback,
@@ -197,6 +198,7 @@ export async function bootstrapPlaybackEpisode(
     },
   });
 
+  let arrivedPast: string | undefined;
   let providerSwitchSeqBeforeEpisodePicker = stateManager.getState().providerSwitchSeq;
   const shellMode = stateManager.getState().mode;
   const usesNativeEpisodes = usesProviderNativeEpisodeCatalog(shellMode, title.id);
@@ -267,6 +269,7 @@ export async function bootstrapPlaybackEpisode(
     // something: a finished last episode and no explicit pick. It runs the
     // same loader the starting menu would, so this adds no fetch the menu
     // path wasn't already paying — it just answers before opening one.
+    const skips = launchSkips(container, title, initialAnimeEpisodes);
     const nextEpisode =
       !isOfflineLaunch && !preselectedEpisode && history && isFinished(history)
         ? await (async () => {
@@ -277,6 +280,7 @@ export async function bootstrapPlaybackEpisode(
               history,
               animeEpisodeCount: title.episodeCount,
               animeEpisodes: initialAnimeEpisodes,
+              applySkips: skips.apply,
             }).catch(() => null);
           })()
         : null;
@@ -324,6 +328,7 @@ export async function bootstrapPlaybackEpisode(
         animeEpisodes: initialAnimeEpisodes,
         flags: requestFlags,
         getHistoryEntry: () => Promise.resolve(history),
+        applySkips: skips.apply,
         container,
       });
 
@@ -370,6 +375,10 @@ export async function bootstrapPlaybackEpisode(
           : await startNavigationToEpisode(episode);
     }
     run.pendingStart = sharedStartOverride(bootstrapStartSeconds) ?? run.pendingStart;
+    const watched = history?.episode ?? history?.absoluteEpisode;
+    if (history && watched !== undefined && isFinished(history)) {
+      arrivedPast = skips.note({ season: history.season ?? 1, episode: watched }, episode);
+    }
   } else {
     // Movies have no season/episode axis but still carry saved progress.
     // Offer Resume/Restart when there is a resumable position; otherwise play
@@ -416,6 +425,7 @@ export async function bootstrapPlaybackEpisode(
     playbackSourceOverride: title.playbackSourceOverride,
   });
   stateManager.dispatch({ type: "SELECT_EPISODE", episode });
+  stateManager.dispatch({ type: "SET_EPISODE_NAVIGATION", navigation: { arrivedPast } });
   run.playbackSession = transitionPlaybackSession(
     context,
     run.playbackSession,

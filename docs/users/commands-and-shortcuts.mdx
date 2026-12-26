@@ -20,6 +20,7 @@ Type `/` in Kunai to see every command for the screen you are on. Press `?` for 
 | Choose a source                  | `o`            |
 | Choose the quality               | `k`            |
 | Next or previous episode         | `n` or `p`     |
+| Play a filler episode Next skips | `B`            |
 | Skip the intro, recap or credits | `b`            |
 | Go back                          | `Esc`          |
 | Go home from any screen          | `Ctrl+G`       |
@@ -30,15 +31,17 @@ The keys for sources, quality and episodes work while a video plays, in the term
 
 While a video plays in mpv or VLC, Kunai is its remote:
 
-| To                              | Press                  |
-| ------------------------------- | ---------------------- |
-| Pause or resume                 | `Space`                |
-| Jump 10 seconds                 | `←` or `→`             |
-| Jump one minute                 | `Shift+←` or `Shift+→` |
-| Turn the sound up or down       | `↑` or `↓`             |
-| Play slower, faster or normally | `[`, `]` or `=`        |
-| Open Up Next                    | `w`                    |
-| Set a sleep timer               | `z`                    |
+| To                                      | Press                  |
+| --------------------------------------- | ---------------------- |
+| Pause or resume                         | `Space`                |
+| Jump 10 seconds                         | `←` or `→`             |
+| Jump one minute                         | `Shift+←` or `Shift+→` |
+| Turn the sound up or down               | `↑` or `↓`             |
+| Play slower, faster or normally         | `[`, `]` or `=`        |
+| Open Up Next                            | `w`                    |
+| Set a sleep timer                       | `z`                    |
+| Watch together                          | `t`                    |
+| Stay on this episode, or leave the room | `y`                    |
 
 You can also click the timeline to go to that moment.
 
@@ -82,6 +85,8 @@ When the sleep timer runs out, the sound fades and the video stops. Kunai keeps 
 - `/filters` opens guided search facets (type, year, library, and more).
 - `/share` copies a catalog-anchored HTTPS play link to the clipboard.
 - `/share --qr` shows a compact HTTPS QR and also copies the full link.
+- `/together` makes a room to watch in, joins one, or shows the one you are in.
+- `/leave-room` leaves it. Your video keeps playing.
 - `/watch` accepts HTTPS, compact `k1…`, or `kunai://` clipboard input and launches playback.
 
 `/stats` is on the default browse palette. Tracker sync is experimental and lives under

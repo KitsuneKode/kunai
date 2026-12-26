@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-24T18:00:00Z"
+lastReviewed: "2026-12-26T05:38:39Z"
 ---
 
 # Kunai — Provider Guide
@@ -231,8 +231,10 @@ below is for the smaller case of moving a host or switching a source off.
 
 - **What is in it.** All sources except YouTube (`SOURCE_ROSTER` in
   `packages/providers/src/source-roster.ts`), bundled into one script of about
-  120 KB. A pack updates sources the app already ships. A new source still needs
-  a release, because the app holds its name, order and settings.
+  120 KB. A pack also brings sources the app never shipped (Kunai 0.7 and later;
+  older apps ignore them). They join at the next start, after the shipped ones
+  unless the hotfix manifest's lane order says otherwise, and leave when the pack
+  is rolled back. A retired id never comes back this way.
 - **Contract.** `packages/providers/src/pack/` is the whole boundary.
   `format.ts` is the manifest, `host.ts` the only things a pack may import
   (`PACK_BUILTINS`, `PACK_BUN_APIS`). Apps already installed cannot be changed,
@@ -257,8 +259,8 @@ below is for the smaller case of moving a host or switching a source off.
   ones (`source-updates.ts`, `live-sources.ts`).
 - **Ways back.** `kunai providers rollback` returns to the previous pack, then to
   the bundled sources, and automatic updates stay off until someone asks for
-  one. `reset` removes packs. "Fix sources automatically" in Settings turns the
-  whole thing off. A pack that does not load is refused for good and the bundled
+  one. `reset` removes packs. "Fix sources automatically" in Settings stops the
+  checks; an update that is already installed stays in use. A pack that does not load is refused for good and the bundled
   sources stay.
 - **Publishing.** `.github/workflows/source-pack.yml` builds the pack, tries
   every source, and waits for approval of `release-production`. It then signs,
@@ -432,7 +434,7 @@ Provider priority is user-configurable:
 - `provider` / `animeProvider` remain the default provider for a new session mode.
 - `providerPriority` controls movie/series fallback and picker order.
   New profiles start with `movy`. The fallback order in
-  `packages/config/src/defaults.ts` is `["vidrock", "punkflix", "kaizoku-films", "cineruv", "vidlink", "rivestream", "modiplay"]`.
+  `packages/config/src/defaults.ts` is `["vidrock", "punkflix", "kaizoku-films", "cineruv", "vidlink", "imovies", "rivestream", "modiplay"]`.
   Revision 15 retired Videasy and removed saved `videasy` and `vidking` entries.
   Revision 18 retired MoanaTV: it answers other apps with a fifteen second
   notice asking people to watch on its own site, for every title.
@@ -631,7 +633,7 @@ Third lane provider for standalone videos, Shorts, playlists, and channels.
 - **History:** persisted as `mediaKind: "video"`; resume/continue restores youtube shell mode; playlist rows label `#N`.
 - **Share:** `kunai://` links use `cat=youtube:VIDEO_ID` and `kind=video`.
 - **Settings:** `/settings` → Sources → YouTube section for Invidious instance, Piped URL, cookies, extractor args, PO token, SponsorBlock categories (`config.youtubeMetadata.*`). Rebinds provider without restart.
-- **Extractor args are one `youtube:` prefix.** yt-dlp strips `IE_KEY:` exactly once and splits the rest on `;`, so `youtube:a=1;youtube:b=2` parses `b` as the key `youtube:b` and the value is never read. Everything that edits these args goes through the parse/serialize pair in `packages/providers/src/youtube/ytdl-options.ts`. By default `extractorArgs` is empty so yt-dlp chooses its own current player clients unless the user sets one; HTTP 429 responses back off exponentially both inside yt-dlp (`--retry-sleep http:exp=1:20`) and across Kunai's metadata lookups (`packages/providers/src/youtube/rate-limit-backoff.ts`).
+- **Extractor args are one `youtube:` prefix.** yt-dlp strips `IE_KEY:` exactly once and splits the rest on `;`, so `youtube:a=1;youtube:b=2` parses `b` as the key `youtube:b` and the value is never read. Everything that edits these args goes through the parse/serialize pair in `packages/providers/src/youtube/ytdl-options.ts`. The default asks for `visionos,web`, which answers about 2 s sooner than yt-dlp's own choice with the same top qualities (five videos, 2026-12-26, yt-dlp 2026.12.12). When those clients are refused, the lookup runs once more and yt-dlp chooses. A value the user sets is used as it is; HTTP 429 responses back off exponentially both inside yt-dlp (`--retry-sleep http:exp=1:20`) and across Kunai's metadata lookups (`packages/providers/src/youtube/rate-limit-backoff.ts`).
 - **Diagnostics:** `/diagnostics` shows yt-dlp version and Invidious health (`youtube.ytdlp.probe`, `youtube.invidious.health` events).
 - **Stats:** watch time aggregates under the `video` kind in `/stats`.
 - **Dependencies:** `yt-dlp` required for playback and downloads; search can work via Invidious/Piped without it.
@@ -836,6 +838,7 @@ only the contracts every provider must honour.
 | Rivestream          | [rivestream.md](./provider-dossiers/rivestream.md)                                                                            |
 | VidRock             | [vidrock.md](./provider-dossiers/vidrock.md)                                                                                  |
 | PunkFlix            | [punkflix.md](./provider-dossiers/punkflix.md)                                                                                |
+| iMovies             | [imovies.md](./provider-dossiers/imovies.md)                                                                                  |
 | Kaizoku             | [kaizoku.md](./provider-dossiers/kaizoku.md)                                                                                  |
 | PirateXPlay         | [piratexplay.md](./provider-dossiers/piratexplay.md)                                                                          |
 | Videasy (retired)   | [videasy.md](./provider-dossiers/videasy.md) — historical shutdown record                                                     |
@@ -860,8 +863,8 @@ check the [mpv fixtures](../apps/cli/test/live/mpv-playback-fixtures.ts) and req
 decode of the requested frame count. Record a skipped player check as unverified.
 
 `anilight` is the **default** anime provider (`animeProvider: "anilight"`,
-`animeProviderPriority: ["anizone", "kaizoku", "anidap", "kickassanime", "piratexplay", "hianime", "animegg", "allanime", "miruro"]`,
-provider-defaults revision 21). Revision 16 moved the lane default off HiAnime:
+`animeProviderPriority: ["anizone", "kaizoku", "anidap", "kickassanime", "piratexplay", "koianime", "hianime", "animegg", "allanime", "miruro"]`,
+provider-defaults revision 22). Revision 16 moved the lane default off HiAnime:
 HiAnime is the richer residential provider but Cloudflare-blocks datacenter egress
 structurally — the 2026-12-17 release signoff failed its anime lane from GitHub
 runners twice while every lane passed residentially — and users behind filtered
@@ -977,6 +980,7 @@ default to the table — a bump alone stamps configs without changing them.
 | `modiplay`      | movie, series | direct-http | `packages/providers/src/modiplay/direct.ts`      |
 | `punkflix`      | movie, series | direct-http | `packages/providers/src/punkflix/direct.ts`      |
 | `kaizoku-films` | movie, series | direct-http | `packages/providers/src/kaizoku-films/direct.ts` |
+| `imovies`       | movie, series | direct-http | `packages/providers/src/imovies/direct.ts`       |
 | `kaizoku`       | anime         | direct-http | `packages/providers/src/kaizoku/direct.ts`       |
 | `piratexplay`   | anime         | direct-http | `packages/providers/src/piratexplay/direct.ts`   |
 | `anizone`       | anime         | direct-http | `packages/providers/src/anizone/direct.ts`       |
@@ -1074,7 +1078,7 @@ History and continuation use **canonical catalog ids** as the merge key (`anilis
 Default hot path prefers provider-native episode titles:
 
 - **Miruro** — pipe `episodes` entries (title, description, image, airDate). When ≥80% of catalog episodes have titles after merge, AniList/Jikan enrichment is skipped.
-- **AllAnime** — resolve-time `tobeparsed` `episodeInfo` seeds a per-show cache; `listEpisodes` uses seeded metadata when coverage is sufficient, otherwise falls back to AniList/Jikan via `fetchAnimeEpisodeMetadataByNumber` (deprecated for default hot path, kept for sparse catalogs and filler/recap flags).
+- **AllAnime** — resolve-time `tobeparsed` `episodeInfo` seeds a per-show cache; `listEpisodes` uses seeded metadata when coverage is sufficient, otherwise falls back to AniList/Jikan via `fetchAnimeEpisodeMetadataByNumber` (deprecated for default hot path, kept for sparse catalogs). Filler and recap marks do not come from here: `EpisodeMarksService` looks them up for every source.
 
 All active providers implement `CoreProviderModule` with `resolve(input, context) → ProviderResolveResult`. Resolution flows through `ProviderEngine` which handles retry, timeout, and fallback. Candidate providers can live in `packages/providers` or `.reference/experiments`, but they do not join `PROVIDER_ROSTER` until they pass the quality gate.
 

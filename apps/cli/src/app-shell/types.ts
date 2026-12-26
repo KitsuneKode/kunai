@@ -92,6 +92,8 @@ export type ShellAction =
   | "playlist-add"
   | "queue-season"
   | "sleep"
+  | "together"
+  | "leave-room"
   | "stats"
   | "sync"
   | "sync-connect-anilist"
@@ -99,6 +101,7 @@ export type ShellAction =
   | "sync-disconnect"
   | "pick-episode"
   | "next"
+  | "play-skipped"
   | "previous"
   | "next-season"
   | "clear-cache"
@@ -277,6 +280,8 @@ export type LoadingShellState = {
   subtitleTrack?: string;
   nextEpisodeLabel?: string;
   previousEpisodeLabel?: string;
+  /** Filler and recap around this episode. */
+  episodeNotes?: import("./episode-notes").EpisodeNotes;
   hasNextEpisode?: boolean;
   hasPreviousEpisode?: boolean;
   /** What plays after this — the next episode, else the Up Next queue head. */
@@ -285,6 +290,8 @@ export type LoadingShellState = {
   queueLabel?: string;
   /** "In 24 min", while the sleep timer runs. */
   sleepLabel?: string | null;
+  /** Who is in the room, or what just happened there. */
+  togetherLabel?: string | null;
   latestIssue?: string | null;
   /**
    * Structured resolve/playback problem. Authoritative for alarm UI.
@@ -472,6 +479,8 @@ export type ShellPickerOption<T> = {
   previewImageUrl?: string;
   tone?: ShellStatusTone;
   badge?: string;
+  /** "Filler" or "Recap": said on the row itself, wherever the detail goes. */
+  mark?: string;
   /** Title used for poster initials in history picker rows. */
   posterTitle?: string;
   /** Colored █░ progress bar rendered under history picker rows. */
@@ -602,6 +611,7 @@ export function toShellAction(commandId: AppCommandId): ShellAction {
     case "memory":
     case "pick-episode":
     case "next":
+    case "play-skipped":
     case "previous":
     case "next-season":
     case "clear-cache":
@@ -619,6 +629,8 @@ export function toShellAction(commandId: AppCommandId): ShellAction {
     case "playlist-add":
     case "queue-season":
     case "sleep":
+    case "together":
+    case "leave-room":
     case "stats":
     case "sync":
     case "sync-connect-anilist":

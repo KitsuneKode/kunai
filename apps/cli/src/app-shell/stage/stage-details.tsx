@@ -18,7 +18,7 @@ import { plainModeEnabled } from "../plain-mode";
 import { sanitizeTerminalText, truncateLine, wrapText } from "../shell-text";
 import { contentTintColor, palette } from "../shell-theme";
 import { StageArt, stageArtBeside } from "./stage-art";
-import { StageEpisodeMap } from "./stage-episode-map";
+import { FILLER_DOT, StageEpisodeMap } from "./stage-episode-map";
 import { StageActions, StageFact } from "./stage-parts";
 import { StageTitle } from "./stage-title";
 import type { EpisodeMap } from "./use-episode-map";
@@ -84,6 +84,7 @@ export function StageDetails({
   selected,
   layout,
   episodes,
+  fillerCount,
   trailer,
   active,
   onRun,
@@ -95,6 +96,8 @@ export function StageDetails({
   readonly selected: number | null;
   readonly layout: ReturnType<typeof detailsLayout>;
   readonly episodes: EpisodeMap | null;
+  /** "24 of 220 are filler", when that is known of every episode. */
+  readonly fillerCount?: string | null;
   /** Plays in place of the summary and the facts, so it can be large. */
   readonly trailer?: ((width: number, rows: number) => React.ReactNode) | null;
   readonly active: boolean;
@@ -154,7 +157,16 @@ export function StageDetails({
         {trailer ? null : about && episodes ? (
           <EpisodeWords at={about} map={episodes} width={textWidth} roomy={roomy} />
         ) : (
-          <TitleFacts sheet={sheet} width={textWidth} roomy={roomy} />
+          <TitleFacts
+            sheet={sheet}
+            width={textWidth}
+            roomy={roomy}
+            fillerCount={
+              fillerCount && episodes && !plainModeEnabled()
+                ? `${fillerCount} (${FILLER_DOT})`
+                : fillerCount
+            }
+          />
         )}
       </Box>
       <StageArt {...layout.picture} />
@@ -166,15 +178,18 @@ function TitleFacts({
   sheet,
   width,
   roomy,
+  fillerCount,
 }: {
   readonly sheet: DetailsSheetModel;
   readonly width: number;
   readonly roomy: boolean;
+  readonly fillerCount?: string | null;
 }) {
   const { facts, your } = sheet;
   const seasons = sheet.seasons.items.length;
   const length = [
-    facts.episodes,
+    // "24 of 220 are filler" says how many there are too.
+    fillerCount ?? facts.episodes,
     seasons > 1 && !facts.episodes ? `${seasons} seasons` : null,
     facts.runtime,
   ];
@@ -219,6 +234,7 @@ function EpisodeWords({
     formatEpisodeAirDate(row?.airDate),
     row?.runtimeMinutes ? `${row.runtimeMinutes} min` : null,
     map.watched(at) ? "watched" : null,
+    map.mark(at),
   ];
   const story = cleanEpisodeSynopsis(row?.overview) ?? "";
   return (

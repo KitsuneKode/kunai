@@ -6,19 +6,28 @@ import type { PhoneSettings } from "./phone-types";
 type Config = Pick<Container["config"], "getRaw" | "update" | "save">;
 
 export function readSettings(config: Config): PhoneSettings {
-  const { movieLanguageProfile, animeLanguageProfile, autoNext, skipIntro } = config.getRaw();
+  const { movieLanguageProfile, animeLanguageProfile, ...raw } = config.getRaw();
   return {
     subtitles: movieLanguageProfile.subtitle,
     animeAudio: ["dub", "en"].includes(animeLanguageProfile.audio) ? "dub" : "original",
-    autoNext,
-    skipIntro,
+    autoNext: raw.autoNext,
+    skipIntro: raw.skipIntro,
+    skipFillerEpisodes: raw.skipFillerEpisodes,
+    skipRecapEpisodes: raw.skipRecapEpisodes,
   };
 }
+
+const SWITCHES = [
+  "autoNext",
+  "skipIntro",
+  "skipFillerEpisodes",
+  "skipRecapEpisodes",
+] as const satisfies readonly (keyof PhoneSettings)[];
 
 /** Takes the settings the page sent and leaves the rest. Null when one makes no sense. */
 export async function changeSettings(
   config: Config,
-  { subtitles, animeAudio, autoNext, skipIntro }: JsonObject,
+  { subtitles, animeAudio, ...rest }: JsonObject,
 ): Promise<PhoneSettings | null> {
   const raw = config.getRaw();
   const change: Parameters<Config["update"]>[0] = {};
@@ -35,7 +44,8 @@ export async function changeSettings(
       audio: animeAudio,
     };
   }
-  for (const [name, value] of Object.entries({ autoNext, skipIntro })) {
+  for (const name of SWITCHES) {
+    const value = rest[name];
     if (value === undefined) continue;
     if (value !== true && value !== false) return null;
     Object.assign(change, { [name]: value });

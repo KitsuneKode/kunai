@@ -62,7 +62,12 @@ export async function shareTarget(
   }
   if (options.qr) {
     const { openShareQrShell } = await import("@/app-shell/share-qr-shell");
-    await openShareQrShell({ title: title.name, url: shared.qrUrl, shortCode: shared.shortCode });
+    await openShareQrShell({
+      title: title.name,
+      url: shared.qrUrl,
+      shortCode: shared.shortCode,
+      copied: shared.copied,
+    });
   }
   container.stateManager.dispatch({
     type: "SET_PLAYBACK_FEEDBACK",

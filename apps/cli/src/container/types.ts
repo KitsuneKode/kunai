@@ -35,6 +35,7 @@ import type { AttentionRefreshWorker } from "../services/attention/AttentionRefr
 import type { BackgroundWorkScheduler } from "../services/background/BackgroundWorkScheduler";
 import type { CatalogIdentityService } from "../services/catalog/CatalogIdentityService";
 import type { CatalogScheduleService } from "../services/catalog/CatalogScheduleService";
+import type { EpisodeMarksService } from "../services/catalog/EpisodeMarksService";
 import type { ResultEnrichmentService } from "../services/catalog/ResultEnrichmentService";
 import type { TimelineService } from "../services/catalog/TimelineService";
 import type { ContinuationProjectionService } from "../services/continuation/ContinuationProjectionService";
@@ -75,6 +76,10 @@ import type { SearchServiceDefinition } from "../services/search/SearchService";
 import type { SessionUndoService } from "../services/session-undo/session-undo-service";
 import type { SyncAuthAvailability } from "../services/sync/auth-contract";
 import type { SyncService } from "../services/sync/SyncService";
+import type {
+  SessionDeps,
+  SessionWatchTogether,
+} from "../services/together/session-watch-together";
 import type { BinaryAutoUpdater } from "../services/update/BinaryAutoUpdater";
 import type { UpdateService } from "../services/update/UpdateService";
 import type { CapabilitySnapshot } from "../ui";
@@ -103,6 +108,7 @@ export interface Container {
   readonly playerControl: PlayerControlService;
   readonly workControl: WorkControlService;
   readonly sleepTimer: SleepTimer;
+  readonly watchTogether: SessionWatchTogether;
   readonly storage: StorageService;
 
   // Persistence stores
@@ -153,6 +159,8 @@ export interface Container {
   readonly timelineService: TimelineService;
   readonly resultEnrichmentService: ResultEnrichmentService;
   readonly catalogIdentityService: CatalogIdentityService;
+  /** Which episodes of an anime are filler or recap. */
+  readonly episodeMarks: EpisodeMarksService;
   readonly historyMetadataHealer: HistoryMetadataHealer;
   /** Session-scoped catalog episode totals learned from metadata heal (titleId → count). */
   readonly historyCatalogEpisodeCounts: Map<string, number>;
@@ -214,6 +222,15 @@ export function effectiveFooterHints(
  */
 export type ContainerDeps<T extends keyof Container> = Pick<Container, T>;
 
+/** The screens watching together needs. The shell brings them, so that nothing else loads them. */
+export type TogetherScreens = {
+  readonly ask: (
+    container: Container,
+    ...asked: Parameters<SessionDeps["ask"]>
+  ) => ReturnType<SessionDeps["ask"]>;
+  readonly open: (container: Container, ...launch: Parameters<SessionDeps["open"]>) => void;
+};
+
 export interface ContainerOptions {
   debug?: boolean;
   mpv?: MpvRuntimeOptions;
@@ -223,6 +240,8 @@ export interface ContainerOptions {
   /** Already resolved by startup; container bootstrap only rediscovers when embedding/tests omit it. */
   playerMode?: PlayerMode;
   appVersion?: string;
+  /** Left out where nobody can be asked, such as `kunai serve`. */
+  together?: TogetherScreens;
   debugJson?: boolean;
   debugSession?: boolean;
   /** The command keeps the terminal for its own text, so log lines stay out of it. */

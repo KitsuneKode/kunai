@@ -152,9 +152,11 @@ export class ProviderRegistryImpl implements ProviderRegistry {
               if (!episodes) return null;
               return episodes.map((ep) => ({
                 index: ep.index,
+                number: ep.number,
                 label: ep.label,
                 providerEpisodeIdentity: ep.providerEpisodeIdentity,
                 name: ep.name,
+                mark: ep.mark,
                 detail: ep.detail,
                 previewImageUrl: ep.artwork?.thumbnailUrl,
                 airDate: ep.release?.airDate,

@@ -6,6 +6,7 @@
 // =============================================================================
 
 import type {
+  EpisodeMark,
   ProviderArtworkInfo,
   ProviderExternalIds,
   ProviderLane,
@@ -115,6 +116,9 @@ export interface EpisodeInfo {
 
 export interface EpisodePickerOption {
   readonly index: number;
+  /** The show's own number, when a source's position in its list is not it. */
+  readonly number?: number;
+  readonly mark?: EpisodeMark;
   readonly label: string;
   readonly providerEpisodeIdentity?: ProviderEpisodeIdentity;
   readonly name?: string;

@@ -17,6 +17,10 @@ import type { LocalTitleEntry } from "@/domain/palette/local-title-index";
 import type { SearchSuggestion } from "@/domain/search/suggestion-engine";
 import type { ContextualTipMoment } from "@/domain/session/contextual-tips";
 import type { ShellMode } from "@/domain/types";
+import type {
+  EpisodeMarksSource,
+  TitlePageEpisodes,
+} from "@/services/catalog/episode-marks-source";
 import type { KitsuneConfig } from "@/services/persistence/ConfigService";
 
 export type BrowseQueryDraft = { value: string; mode: ShellMode };
@@ -26,6 +30,8 @@ export type DetailsSheetLocalContext = {
   readonly availability: DetailsSheetAvailability | null;
   /** Every episode you started, oldest first. */
   readonly seen?: readonly SeenEpisode[];
+  /** The filler and recap marks for the episodes the page shows. */
+  readonly marksFor?: (shown: TitlePageEpisodes) => EpisodeMarksSource | null;
 };
 
 export type BrowseShellProps<T> = {

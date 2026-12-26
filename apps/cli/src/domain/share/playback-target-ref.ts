@@ -7,6 +7,8 @@ export {
   encodePlaybackTargetWebUrl,
   formatSecondsForUrl,
   KUNAI_WEB_SHARE_ORIGIN,
+  MAX_WATCH_ROOM_NAME,
+  normalizeWatchServer,
   parseKunaiShareUrl,
   parsePlaybackTargetRef,
   parseTimestampToSeconds,
@@ -18,5 +20,6 @@ export type {
   ParsedKunaiShare,
   PlaybackTargetRef,
   ShareAnchor,
+  WatchRoomRef,
   WebSharePresentation,
 } from "@kunai/types";

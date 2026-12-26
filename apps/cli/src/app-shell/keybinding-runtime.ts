@@ -87,8 +87,14 @@ export function resolvePlaybackBindingEffect(
       return handlers.onCommandAction ? { kind: "shell-action", action: "menu" } : null;
     case "player-sleep":
       return handlers.onCommandAction ? { kind: "shell-action", action: "sleep" } : null;
+    case "player-together":
+      return handlers.onCommandAction ? { kind: "shell-action", action: "together" } : null;
+    case "player-leave-room":
+      return handlers.onCommandAction ? { kind: "shell-action", action: "leave-room" } : null;
     case "player-up-next":
       return handlers.onCommandAction ? { kind: "shell-action", action: "up-next" } : null;
+    case "player-skipped":
+      return handlers.onCommandAction ? { kind: "shell-action", action: "play-skipped" } : null;
     case "player-diagnostics":
       return handlers.onCommandAction ? { kind: "shell-action", action: "diagnostics" } : null;
     case "help":
@@ -118,6 +124,8 @@ export function resolvePostPlaybackBindingResult(binding: KeyBinding): PlaybackS
       return "source";
     case "post-diagnostics":
       return "diagnostics";
+    case "post-skipped":
+      return "play-skipped";
     case "post-episode":
       return "pick-episode";
     case "post-title-control-menu":

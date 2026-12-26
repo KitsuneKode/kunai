@@ -3,6 +3,7 @@ import { getModeSwitchTarget } from "@/domain/session/mode-target";
 import { applyOfflineCommandAvailability } from "@/domain/session/offline-command-availability";
 
 import { COMMANDS, type AppCommand, type AppCommandId } from "./command-list";
+import { labelEpisodeCommand, skippedCommandState } from "./episode-command-state";
 import { rankFuzzyMatches } from "./fuzzy-match";
 import { isPlaybackSessionActive, type SessionState } from "./SessionState";
 import { TYPED_ONLY } from "./typed-only-commands";
@@ -34,6 +35,8 @@ export const COMMAND_CONTEXTS = {
     // nothing is selected, which is better discovery than not listing them.
     "playlist-add",
     "queue-season",
+    "together",
+    "leave-room",
     "setup",
     "settings",
     "theme",
@@ -90,11 +93,14 @@ export const COMMAND_CONTEXTS = {
     "playlist-add",
     "queue-season",
     "next",
+    "play-skipped",
     "previous",
     "toggle-autoplay",
     "toggle-autoskip",
     "stop-after-current",
     "sleep",
+    "together",
+    "leave-room",
     "downloads",
     "library",
     "notifications",
@@ -125,6 +131,7 @@ export const COMMAND_CONTEXTS = {
   ],
   postPlayback: [
     "next",
+    "play-skipped",
     "replay",
     "mark-anime",
     "mark-series",
@@ -166,6 +173,8 @@ export const COMMAND_CONTEXTS = {
     "toggle-autoskip",
     "stop-after-current",
     "sleep",
+    "together",
+    "leave-room",
     "previous",
     "next-season",
     "provider",
@@ -301,29 +310,8 @@ function resolveCommandPresentation(command: AppCommand, state: SessionState): A
     };
   }
 
-  if (command.id === "next" && state.episodeNavigation.nextLabel) {
-    return {
-      ...command,
-      label: `Next ${state.episodeNavigation.nextLabel}`,
-      description: "Play the next episode",
-    };
-  }
-
-  if (command.id === "previous" && state.episodeNavigation.previousLabel) {
-    return {
-      ...command,
-      label: `Previous ${state.episodeNavigation.previousLabel}`,
-      description: "Play the previous episode",
-    };
-  }
-
-  if (command.id === "next-season" && state.episodeNavigation.nextSeasonLabel) {
-    return {
-      ...command,
-      label: `Next Season ${state.episodeNavigation.nextSeasonLabel}`,
-      description: "Play the next season",
-    };
-  }
+  const episodeCommand = labelEpisodeCommand(command, state.episodeNavigation);
+  if (episodeCommand) return episodeCommand;
 
   if (command.id === "toggle-autoplay") {
     return {
@@ -384,6 +372,8 @@ function resolveCommandState(id: AppCommandId, state: SessionState): ResolvedCom
     isPlaybackSessionActive(state.playbackStatus) || state.playbackStatus === "error";
 
   switch (id) {
+    case "together":
+    case "leave-room":
     case "setup":
     case "search":
     case "filters":
@@ -483,29 +473,13 @@ function resolveCommandState(id: AppCommandId, state: SessionState): ResolvedCom
       }
       return { enabled: true };
 
-    case "toggle-autoplay":
-      if (state.currentTitle?.type !== "series" || !hasEpisode) {
-        return {
-          enabled: false,
-          reason: "Only for episodes.",
-        };
-      }
-      return { enabled: true };
-
-    case "toggle-autoskip":
-      if (state.currentTitle?.type !== "series" || !hasEpisode) {
-        return {
-          enabled: false,
-          reason: "Only for episodes.",
-        };
-      }
-      return { enabled: true };
-
     case "sleep":
       return isPlaybackSessionActive(state.playbackStatus) || state.autoNext
         ? { enabled: true }
         : { enabled: false, reason: "Play something first." };
 
+    case "toggle-autoplay":
+    case "toggle-autoskip":
     case "stop-after-current":
       if (state.currentTitle?.type !== "series" || !hasEpisode) {
         return {
@@ -731,9 +705,10 @@ function resolveCommandState(id: AppCommandId, state: SessionState): ResolvedCom
             reason: state.episodeNavigation.nextUnavailableReason ?? "No later episode is out yet.",
           };
 
-    case "downloads":
-      return { enabled: true };
+    case "play-skipped":
+      return skippedCommandState(state.episodeNavigation);
 
+    case "downloads":
     case "library":
       return { enabled: true };
 

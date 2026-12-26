@@ -34,7 +34,7 @@ const TMDB_ANIMATION_GENRE_ID = 16;
  * Domain code cannot load provider manifests, so this mirrors them;
  * `bootstrap-providers.test.ts` fails when a production manifest disagrees.
  */
-export const ANIME_ONLY_PROVIDER_IDS: ReadonlySet<string> = new Set([
+const animeOnlyProviderIds = new Set([
   "allanime",
   "anidb",
   "anidap",
@@ -46,13 +46,20 @@ export const ANIME_ONLY_PROVIDER_IDS: ReadonlySet<string> = new Set([
   "hianime",
   "kaizoku",
   "kickassanime",
+  "koianime",
   "miruro",
   "piratexplay",
 ]);
+export const ANIME_ONLY_PROVIDER_IDS: ReadonlySet<string> = animeOnlyProviderIds;
 
 export function isAnimeOnlyProviderId(providerId: string | undefined | null): boolean {
   if (providerId === undefined || providerId === null) return false;
   return ANIME_ONLY_PROVIDER_IDS.has(providerId);
+}
+
+/** Anime sources that came with a source update, which the list above cannot name. */
+export function addAnimeOnlyProviderIds(ids: Iterable<string>): void {
+  for (const id of ids) animeOnlyProviderIds.add(id);
 }
 
 /**

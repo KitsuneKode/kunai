@@ -12,6 +12,7 @@ export const FRONT_DOORS = {
   modiplay: "https://rozgarlelo.modiplay.xyz",
   punkflix: "https://punkflix.net",
   "kaizoku-films": "https://movies.kaizoku.site",
+  imovies: "https://imovies.st",
   hianime: "https://hianime.fm",
   miruro: "https://www.miruro.bz",
   animegg: "https://www.animegg.org",
@@ -22,5 +23,6 @@ export const FRONT_DOORS = {
   piratexplay: "https://piratexplay.cc",
   anidap: "https://anidap.lol",
   allanime: "https://api.allanime.day",
+  koianime: "https://koianime.lol",
   youtube: "https://www.youtube.com",
 } as const satisfies Readonly<Record<ProductionProviderId, string>>;

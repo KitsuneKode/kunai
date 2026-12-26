@@ -33,6 +33,11 @@ export type CreateYoutubeMetadataServiceOptions = {
   readonly cache?: YoutubeMetadataCachePort;
   readonly extractOptions?: Omit<YtDlpExtractOptions, "signal">;
   readonly extract?: typeof extractYtDlpVideoInfo;
+  /**
+   * The extractor args are Kunai's own quick choice of clients, not the user's:
+   * when those clients are refused, ask once more and let yt-dlp choose.
+   */
+  readonly retryWithYtDlpClients?: boolean;
   readonly rateLimitBackoff?: YoutubeRateLimitBackoff;
   readonly rateLimitBackoffOptions?: YoutubeRateLimitBackoffOptions;
   /** Optional keyed joiner so concurrent callers for one videoId share one yt-dlp lookup. */
@@ -89,6 +94,20 @@ export function createYoutubeMetadataService(
     memoryCache?.delete(videoId);
   }
 
+  async function ask(watchUrl: string, signal?: AbortSignal) {
+    try {
+      return await extract(watchUrl, { ...options.extractOptions, signal });
+    } catch (error) {
+      if (!options.retryWithYtDlpClients || signal?.aborted) throw error;
+      if (!classifyYoutubeMetadataFailure(error).clientMayMatter) throw error;
+      return await extract(watchUrl, {
+        ...options.extractOptions,
+        extractorArgs: undefined,
+        signal,
+      });
+    }
+  }
+
   async function fetchFresh(
     videoId: string,
     watchUrl: string,
@@ -96,10 +115,7 @@ export function createYoutubeMetadataService(
   ): Promise<YoutubeVideoMetadata | null> {
     try {
       await backoff.waitIfNeeded(signal);
-      const raw = await extract(watchUrl, {
-        ...options.extractOptions,
-        signal,
-      });
+      const raw = await ask(watchUrl, signal);
       backoff.recordSuccess();
       const normalized = normalizeYtDlpVideoInfo(raw, videoId);
       const nowMs = now();

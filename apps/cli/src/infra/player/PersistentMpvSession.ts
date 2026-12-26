@@ -427,7 +427,6 @@ export class PersistentMpvSession {
       throw new Error("Persistent MPV session is already playing");
     }
 
-    const previousAudioOnly = this.playbackStream.audioOnly === true;
     const clearExternalAudio = Boolean(this.playbackStream.audioUrl) && !stream.audioUrl;
     this.playbackStream = stream;
     const cycle = this.beginCycle(options, { acceptPlaybackProperties: false });
@@ -508,9 +507,7 @@ export class PersistentMpvSession {
             stream.isLive ? undefined : options.startAt,
             stream.headers,
             {
-              ...streamLoadOptions(stream),
-              // A video after sound only has to bring the picture back.
-              audioOnly: stream.audioOnly || (previousAudioOnly ? false : undefined),
+              ...streamLoadOptions(stream, this.initialStream),
               clearExternalAudio,
               urlKind: options.urlKind,
               audioPreference: options.audioPreference,
@@ -1852,7 +1849,7 @@ export class PersistentMpvSession {
           shouldSeek ? seekSeconds : 0,
           this.playbackStream.headers,
           {
-            ...streamLoadOptions(this.playbackStream),
+            ...streamLoadOptions(this.playbackStream, this.initialStream),
             urlKind: opts.urlKind,
             audioPreference: opts.audioPreference,
             subtitlePreference: opts.subtitlePreference,

@@ -38,7 +38,6 @@ import {
   type CliArgs,
 } from "@/cli-args";
 import type { createContainer } from "@/container";
-import type { KunaiShareAction, PlaybackTargetRef } from "@/domain/share/playback-target-ref";
 import type { EpisodeInfo, SearchResult, TitleInfo } from "@/domain/types";
 import { isProcessEntrypoint } from "@/infra/build/entrypoint";
 import { isClosedTerminal } from "@/infra/closed-terminal";
@@ -61,12 +60,6 @@ export function buildHelpText(): string {
 export function parseArgs(argv: readonly string[]): CliArgs {
   return parseCliArgs(argv);
 }
-
-type PendingShareLaunch = {
-  readonly action: KunaiShareAction;
-  readonly ref: PlaybackTargetRef;
-  readonly trusted: boolean;
-};
 
 let globalController: SessionController | null = null;
 let globalContainer: Awaited<ReturnType<typeof createContainer>> | null = null;
@@ -286,13 +279,13 @@ async function maybeResolveContinueTitle(
   );
   const nextReadyByTitle = readNextReadyOfflineEpisodes(recentEntries, container);
   const decision = container.continueWatchingService.startupCandidate({
-    // The same 100 rows the signals above were read for: the newest title with
-    // something to play, which is not always the newest title.
+    // The rows the signals were read for. The newest title may have nothing left to play.
     scanLimit: 100,
     signalsByTitle: (titleId, anchor) =>
       cachedContinuationSignals({
         entry: anchor,
         releaseProgress: releaseProgress.get(titleId),
+        container,
         offline: offlineContinuationSignal(
           offlinePolicies.get(titleId)?.enrolled === true,
           nextReadyByTitle.get(titleId),
@@ -746,26 +739,15 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
   // pure and rejects invalid input, so doing it first means a bad URL exits
   // without having taken a lock or pruned anything — and it lets `--dry-run`
   // report the share action while still returning before any state changes.
-  let pendingShareLaunch: PendingShareLaunch | null = null;
-  if (args.openUrl) {
-    const { parseKunaiShareUrl } = await import("@/domain/share/playback-target-ref");
-    const parsed = parseKunaiShareUrl(args.openUrl);
-    if (!parsed) {
-      console.error("Invalid kunai:// share URL passed to --open.");
-      process.exitCode = 1;
-      return;
-    }
-    pendingShareLaunch = { ...parsed, trusted: true };
-  } else if (args.handoffUrl) {
-    const { parseKunaiHandoffUrl } = await import("@/app/bootstrap/handoff-url");
-    const handoff = parseKunaiHandoffUrl(args.handoffUrl);
-    if (!handoff) {
-      console.error("Invalid kunai:// handoff URL. Refusing to run external action.");
-      process.exitCode = 1;
-      return;
-    }
-    pendingShareLaunch = { action: handoff.action, ref: handoff.ref, trusted: false };
+  const { joinRoomFromFlag, readShareLaunch } =
+    await import("@/app/bootstrap/pending-share-launch");
+  const shareReading = readShareLaunch(args);
+  if ("error" in shareReading) {
+    console.error(shareReading.error);
+    process.exitCode = 1;
+    return;
   }
+  const pendingShareLaunch = shareReading.launch;
   const protocolHandoff: KunaiHandoffLaunch | null = pendingShareLaunch
     ? {
         action: pendingShareLaunch.action,
@@ -907,7 +889,7 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
     { effectivePlayerChoice },
     { resolveMachinePlayerMode },
     { checkDeps },
-    { createContainer, disposeContainer },
+    { createShellContainer, disposeContainer },
     { resolveSessionConfigOverrides },
     {
       formatBootstrapWarning,
@@ -922,7 +904,7 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
     import("@/domain/playback/player-choice"),
     import("@/infra/player/installed-players"),
     import("@/ui"),
-    import("@/container"),
+    import("@/app-shell/shell-container"),
     import("@/app/session/session-overrides"),
     import("@/app/bootstrap/bootstrap-intent"),
     import("@/app/bootstrap/startup-config-peek"),
@@ -952,7 +934,7 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
   ]);
 
   // Bootstrap the DI container
-  const container = await createContainer({
+  const container = await createShellContainer({
     debug: args.debug,
     debugJson: args.debugJson,
     debugSession: args.debugSession,
@@ -1292,6 +1274,7 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
     else {
       await playOpeningOnce(container, Boolean(args.initialRoute) || startupTarget());
       await askForMissingPlayer(container);
+      await joinRoomFromFlag(args, { ...container.watchTogether, config });
     }
   }
   openOfflineLibrary(args, container);

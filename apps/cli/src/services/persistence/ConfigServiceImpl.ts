@@ -16,7 +16,6 @@ import {
   type StremioAddonConfigEntry,
 } from "@kunai/config";
 import { migrateLegacyProviderId } from "@kunai/providers";
-import { normalizeRelayBaseUrl as normalizeRelayBaseUrlValue } from "@kunai/relay";
 import {
   isJsonObject,
   isJsonString,
@@ -48,6 +47,7 @@ import {
   normalizeRunwayTarget,
   normalizeStartupPriority,
   normalizeStringList,
+  normalizeTitleProviderPreferences,
   normalizeVideasySessionExpiresAt,
   isExpiredVideasySession,
 } from "./config-scalar-normalizers";
@@ -82,6 +82,7 @@ import {
   shouldMigrateInheritedAnimeDefaults,
   shouldMigrateInheritedSeriesDefaults,
 } from "./provider-defaults-history";
+import { normalizeProviderRelayConfig } from "./provider-relay-config";
 import { relayHostForDebug } from "./relay-host-for-debug";
 import type { TuningConfig } from "./tuning";
 import { resolveTuning } from "./tuning";
@@ -129,50 +130,6 @@ function normalizeLanguageProfile<T>(profile: T): KitsuneConfig["animeLanguagePr
     subtitle: normalizeSubtitlePreference(profile.subtitle),
     quality: normalizeQualityPreference(profile.quality),
   };
-}
-
-function normalizeTitleProviderPreferences(
-  value: Record<string, string> | undefined,
-): Record<string, string> {
-  if (!isJsonObject(value)) return {};
-  const normalized: Record<string, string> = {};
-  for (const [titleId, providerId] of Object.entries(value)) {
-    if (!isJsonString(providerId)) continue;
-    const trimmedTitleId = titleId.trim();
-    const trimmedProviderId = providerId.trim();
-    if (!trimmedTitleId || !trimmedProviderId) continue;
-    normalized[trimmedTitleId] = trimmedProviderId;
-  }
-  return normalized;
-}
-
-function normalizeProviderRelayConfig<T>(value: T): ProviderRelayConfig {
-  if (!value || typeof value !== "object") return DEFAULT_CONFIG.providerRelay;
-  const raw = value as Partial<ProviderRelayConfig>;
-  const baseUrl = normalizeRelayBaseUrl(raw.baseUrl);
-  const providers: Record<string, { enabled?: boolean }> = {};
-  if (raw.providers && typeof raw.providers === "object") {
-    for (const [providerId, providerConfig] of Object.entries(raw.providers)) {
-      if (!providerId.trim() || !providerConfig || typeof providerConfig !== "object") continue;
-      providers[providerId.trim()] = {
-        ...(typeof providerConfig.enabled === "boolean"
-          ? { enabled: providerConfig.enabled }
-          : null),
-      };
-    }
-  }
-  return {
-    ...(typeof raw.enabled === "boolean" ? { enabled: raw.enabled } : null),
-    baseUrl,
-    token: normalizeOptionalSecret(raw.token),
-    fallbackToDirect: raw.fallbackToDirect !== false,
-    providers,
-  };
-}
-
-function normalizeRelayBaseUrl<T>(value: T): string {
-  if (typeof value !== "string") return "";
-  return normalizeRelayBaseUrlValue(value) ?? "";
 }
 
 export class ConfigServiceImpl implements ConfigService {
@@ -809,6 +766,14 @@ export class ConfigServiceImpl implements ConfigService {
     return this.config.skipRecap;
   }
 
+  get skipFillerEpisodes(): boolean {
+    return this.config.skipFillerEpisodes;
+  }
+
+  get skipRecapEpisodes(): boolean {
+    return this.config.skipRecapEpisodes;
+  }
+
   get skipIntro(): boolean {
     return this.config.skipIntro;
   }
@@ -871,6 +836,10 @@ export class ConfigServiceImpl implements ConfigService {
 
   get presenceDiscordOpenUrl(): string {
     return this.config.presenceDiscordOpenUrl;
+  }
+
+  get watchTogether(): KitsuneConfig["watchTogether"] {
+    return this.config.watchTogether;
   }
 
   get videasySessionToken(): string {

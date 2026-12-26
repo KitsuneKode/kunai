@@ -111,6 +111,18 @@ export async function showSettings(view, signal) {
         now.skipIntro,
         (skipIntro) => save({ skipIntro }),
       ),
+      toggle(
+        "Skip filler episodes",
+        "Next goes past anime episodes that are filler",
+        now.skipFillerEpisodes,
+        (skipFillerEpisodes) => save({ skipFillerEpisodes }),
+      ),
+      toggle(
+        "Skip recap episodes",
+        "Next goes past anime episodes that only look back",
+        now.skipRecapEpisodes,
+        (skipRecapEpisodes) => save({ skipRecapEpisodes }),
+      ),
       said,
       h(
         "p",

@@ -26,6 +26,7 @@ export type PaletteCommandResult =
   | "stop-after-current"
   | "resume"
   | "next"
+  | "play-skipped"
   | "previous"
   | "next-season"
   | "replay"
@@ -101,6 +102,8 @@ export const PALETTE_WORKFLOW_ACTIONS: ReadonlySet<ShellAction> = new Set([
   "playlist-add",
   "queue-season",
   "sleep",
+  "together",
+  "leave-room",
   "mark-anime",
   "mark-series",
 ]);

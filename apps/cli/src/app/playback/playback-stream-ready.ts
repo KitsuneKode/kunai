@@ -120,7 +120,7 @@ export async function readyEpisodeStream(
   const effectiveTiming = { current: playbackTiming };
   if (
     shouldFetchPlaybackTiming({
-      networkAllowed: playbackNetworkAllowed,
+      networkAllowed: playbackNetworkAllowed && !stream.isLive,
       hasTiming: playbackTiming !== null,
     })
   ) {

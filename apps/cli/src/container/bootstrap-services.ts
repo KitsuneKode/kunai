@@ -4,6 +4,10 @@ import { join } from "node:path";
 import { continueLastQueue } from "@/domain/queue/restore-queue-session";
 import { ActivePlaybackCheckpoint } from "@/services/continuation/active-playback-checkpoint";
 import { createSessionSleepTimer } from "@/services/playback/session-sleep-timer";
+import {
+  createSessionWatchTogether,
+  type SessionDeps as TogetherDeps,
+} from "@/services/together/session-watch-together";
 import { limitHlsMasterQuality } from "@kunai/providers";
 import { findYoutubeMediaAddresses } from "@kunai/providers/youtube";
 import { getKunaiPaths, type DownloadJobRecord } from "@kunai/storage";
@@ -39,6 +43,7 @@ import { BackgroundWorkScheduler } from "../services/background/BackgroundWorkSc
 import { fetchArmIdGraph } from "../services/catalog/arm-client";
 import { CatalogIdentityService } from "../services/catalog/CatalogIdentityService";
 import { createCatalogScheduleService } from "../services/catalog/CatalogScheduleService";
+import { createEpisodeMarksService } from "../services/catalog/create-episode-marks-service";
 import { ResultEnrichmentService } from "../services/catalog/ResultEnrichmentService";
 import { TimelineService } from "../services/catalog/TimelineService";
 import { bindTitleDetailCrosswalk, fetchTitleDetail } from "../services/catalog/TitleDetailService";
@@ -94,6 +99,8 @@ export function bootstrapServices(input: {
   readonly persistence: PersistenceBootstrap;
   readonly providers: ProviderBootstrap;
   readonly disposeHandles: ContainerDisposeHandles;
+  /** What watching together needs of the shell. */
+  readonly together: Pick<TogetherDeps, "ask" | "open">;
 }): ServicesBootstrap {
   const { options, persistence, providers, disposeHandles } = input;
   const { logger, tracer, sessionId } = persistence.core;
@@ -148,6 +155,14 @@ export function bootstrapServices(input: {
   const playerControl = new PlayerControlServiceImpl({ logger, diagnostics: diagnosticsService });
   const workControl = new WorkControlServiceImpl({ logger, diagnostics: diagnosticsService });
   const sleepTimer = createSessionSleepTimer({ stateManager, playerControl, workControl });
+  const watchTogether = createSessionWatchTogether({
+    stateManager,
+    playerControl,
+    config,
+    logger,
+    supported: playerMode.kind !== "android-handoff",
+    ...input.together,
+  });
   const playerPresentation: PlayerPresentationPort = {
     isInteractiveShellMounted,
   };
@@ -453,6 +468,7 @@ export function bootstrapServices(input: {
     arm: { fetchIds: fetchArmIdGraph },
     cache: persistence.catalogCrosswalk,
   });
+  const episodeMarks = createEpisodeMarksService(recommendationCache);
   // Let title-detail resolution reuse the cached AniList->TMDB mapping instead
   // of inferring a catalog from the id's shape. High confidence only: a wrong
   // TMDB id renders an unrelated title, which is strictly worse than resolving
@@ -545,6 +561,7 @@ export function bootstrapServices(input: {
     playerControl,
     workControl,
     sleepTimer,
+    watchTogether,
     storage,
     historyRepository,
     playbackEventRepository,
@@ -584,6 +601,7 @@ export function bootstrapServices(input: {
     timelineService,
     resultEnrichmentService,
     catalogIdentityService,
+    episodeMarks,
     historyMetadataHealer,
     historyCatalogEpisodeCounts,
     updateService,

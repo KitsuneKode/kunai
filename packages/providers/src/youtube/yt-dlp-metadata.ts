@@ -86,6 +86,9 @@ export async function extractYtDlpVideoInfo(
     "--no-playlist",
     "--retry-sleep",
     YOUTUBE_YTDLP_RETRY_SLEEP_EXPR,
+    // Playback names its own format, so one in the person's yt-dlp config must not fail this.
+    "--format",
+    BASE_YTDL_PLAYBACK_FORMAT,
     ...buildYoutubeYtdlCliArgs(options),
   ];
   // The watch URL is provider/catalog-influenced. `--` before it makes a

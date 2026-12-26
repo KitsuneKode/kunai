@@ -1,7 +1,8 @@
-import type { ProviderEpisodeOption } from "@kunai/types";
+import type { EpisodeMark, ProviderEpisodeOption } from "@kunai/types";
 
+import { jikanEpisodes, type JikanEpisodeClient } from "./jikan-episodes";
 import { TTLCache } from "./provider-cache";
-import { createTimeoutSignal } from "./timeout-signal";
+import { createTimeoutSignal, sleepAbortable } from "./timeout-signal";
 
 export type AnimeEpisodeMetadataSource =
   | "anidb"
@@ -109,16 +110,7 @@ export function pipeEpisodeMetadataTitleCoverage(
   return titled / entries.length;
 }
 
-const JIKAN_BASE = "https://api.jikan.moe/v4";
 const ANILIST_GRAPHQL = "https://graphql.anilist.co";
-
-type JikanEpisode = {
-  readonly mal_id?: number;
-  readonly title?: string;
-  readonly aired?: string;
-  readonly filler?: boolean;
-  readonly recap?: boolean;
-};
 
 type AniListStreamingEpisode = {
   readonly title?: string | null;
@@ -166,19 +158,6 @@ function mergeEpisodeMetadata(
   });
 }
 
-async function fetchJson<T>(url: string, signal?: AbortSignal): Promise<T | null> {
-  try {
-    const response = await fetch(url, {
-      signal: createTimeoutSignal(signal, 20_000),
-      headers: { Accept: "application/json" },
-    });
-    if (!response.ok) return null;
-    return (await response.json()) as T;
-  } catch {
-    return null;
-  }
-}
-
 /**
  * Episode metadata plus whether the network pass that produced it finished.
  *
@@ -191,49 +170,36 @@ type EpisodeMetadataFetch = {
   readonly complete: boolean;
 };
 
-/** Guard against an unbounded catalog; also a reason a pass is incomplete. */
-const JIKAN_MAX_PAGES = 50;
+/**
+ * How long a list waits for Jikan's titles. A long show takes many seconds and
+ * a Jikan that is down takes longer still; the reading goes on after this, so
+ * the next list has them.
+ */
+const JIKAN_TITLES_WAIT_MS = 3_000;
 
+/**
+ * Titles and air dates only. Jikan's filler and recap flags count the way
+ * MyAnimeList counts, which a source may not: the app matches the two lists
+ * before it marks anything.
+ */
 async function fetchJikanEpisodes(
   malId: number,
+  client: JikanEpisodeClient,
   signal?: AbortSignal,
 ): Promise<EpisodeMetadataFetch> {
+  const list = await Promise.race([
+    client.load(malId),
+    sleepAbortable(JIKAN_TITLES_WAIT_MS, signal).then(() => null),
+  ]);
   const episodes = new Map<number, AnimeEpisodeMetadata>();
-  let page = 1;
-
-  for (;;) {
-    const payload = await fetchJson<{
-      readonly data?: readonly JikanEpisode[];
-      readonly pagination?: { readonly has_next_page?: boolean };
-    }>(`${JIKAN_BASE}/anime/${malId}/episodes?page=${page}`, signal);
-
-    // `fetchJson` returns null for a non-OK response *or* a thrown request, so
-    // null here is a transport failure — not an empty page. It used to fall
-    // through to `rows = []`, which set `hasNext` false and returned the pages
-    // gathered so far as though pagination had completed.
-    if (payload === null) return { episodes, complete: false };
-
-    const rows = payload.data ?? [];
-    for (const row of rows) {
-      const number = row.mal_id;
-      if (!number || number < 1) continue;
-      mergeEpisodeMetadata(episodes, number, {
-        title: row.title?.trim() || undefined,
-        airDate: row.aired ? row.aired.slice(0, 10) : undefined,
-        isFiller: row.filler === true ? true : undefined,
-        isRecap: row.recap === true ? true : undefined,
-        source: "jikan",
-      });
-    }
-
-    if (payload.pagination?.has_next_page !== true || rows.length === 0) {
-      return { episodes, complete: true };
-    }
-
-    page += 1;
-    // Stopping at the ceiling is a truncated catalog, not a finished one.
-    if (page > JIKAN_MAX_PAGES) return { episodes, complete: false };
+  for (const row of list?.episodes ?? []) {
+    mergeEpisodeMetadata(episodes, row.number, {
+      title: row.title,
+      airDate: row.airDate,
+      source: "jikan",
+    });
   }
+  return { episodes, complete: list?.complete === true };
 }
 
 async function fetchAniListStreamingEpisodes(
@@ -319,13 +285,14 @@ export type EpisodeMetadataPass = "full" | "artwork";
  *
  * @deprecated Prefer provider-native episode metadata (Miruro pipe, AllManga
  * episodeInfo cache via `seedEpisodeMetadataFromProvider`). Keep for sparse
- * catalogs, filler/recap flags, and offline backfill when provider coverage
+ * catalogs and offline backfill when provider coverage
  * is below `EPISODE_METADATA_COVERAGE_THRESHOLD`.
  */
 export async function fetchAnimeEpisodeMetadataByNumber(
   ids: { readonly anilistId?: string; readonly malId?: string },
   signal?: AbortSignal,
   pass: EpisodeMetadataPass = "full",
+  client: JikanEpisodeClient = jikanEpisodes,
 ): Promise<Map<number, AnimeEpisodeMetadata>> {
   // A completed full pass already contains everything the artwork pass would
   // fetch, so it answers both; the reverse is not true.
@@ -347,7 +314,7 @@ export async function fetchAnimeEpisodeMetadataByNumber(
   }
 
   if (pass === "full" && Number.isFinite(malId) && malId > 0) {
-    const jikan = await fetchJikanEpisodes(malId, signal);
+    const jikan = await fetchJikanEpisodes(malId, client, signal);
     for (const [number, meta] of jikan.episodes) {
       mergeEpisodeMetadata(merged, number, meta);
     }
@@ -357,7 +324,7 @@ export async function fetchAnimeEpisodeMetadataByNumber(
   // Return what was gathered — partial metadata is still better than none for
   // *this* call — but only freeze it for 30 days when every source that ran
   // finished. A single transient 429 used to pin an incomplete episode list,
-  // with missing titles, air dates and filler flags, for a month.
+  // with missing titles and air dates, for a month.
   //
   // An aborted request is incomplete by the same rule: the caller cancelled, so
   // what arrived is not evidence about the catalog.
@@ -395,6 +362,12 @@ export function mergeExternalEpisodeMetadataInto(
   }
 }
 
+/** The show's own number, when a special between two episodes pushed the position past it. */
+export function numberOffPosition(raw: string, position: number): { readonly number?: number } {
+  const number = Number(raw);
+  return Number.isFinite(number) && number !== position ? { number } : {};
+}
+
 export function parseAllMangaEpisodeNumber(episode: ProviderEpisodeOption): number {
   const fromDetail = episode.detail?.replace(/^Source episode\s+/i, "").trim();
   const raw = fromDetail || episode.label.replace(/^Episode\s+/i, "").trim();
@@ -402,13 +375,16 @@ export function parseAllMangaEpisodeNumber(episode: ProviderEpisodeOption): numb
   return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : episode.index;
 }
 
-export function formatAnimeEpisodeLabel(
-  number: number,
-  title?: string,
-  flags?: { filler?: boolean },
-): string {
-  const base = title?.trim() ? `Episode ${number} · ${title.trim()}` : `Episode ${number}`;
-  return flags?.filler ? `${base} · Filler` : base;
+export function formatAnimeEpisodeLabel(number: number, title?: string): string {
+  return title?.trim() ? `Episode ${number} · ${title.trim()}` : `Episode ${number}`;
+}
+
+/** The mark a source puts on its own episode, when it marks them at all. */
+export function animeEpisodeMark(
+  meta: Pick<AnimeEpisodeMetadata, "isFiller" | "isRecap"> | undefined,
+): EpisodeMark | undefined {
+  if (meta?.isFiller) return "filler";
+  return meta?.isRecap ? "recap" : undefined;
 }
 
 export function enrichEpisodeOptionsWithAnimeMetadata(
@@ -426,7 +402,7 @@ export function enrichEpisodeOptionsWithAnimeMetadata(
     return {
       ...episode,
       name: title,
-      label: formatAnimeEpisodeLabel(number, title, { filler: meta.isFiller }),
+      label: formatAnimeEpisodeLabel(number, title),
       detail: synopsis || episode.detail,
       release: meta.airDate ? { ...episode.release, airDate: meta.airDate } : episode.release,
       artwork: meta.thumbnail

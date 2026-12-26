@@ -5,9 +5,12 @@ import type { ActivePlayerControl } from "@/infra/player/PlayerControlService";
 export async function applyMpvEpisodeLoadingOverlay(
   control: ActivePlayerControl | null,
   episode: EpisodeInfo,
+  /** "Skipped 3 filler episodes", for somebody who only sees the player. */
+  skipped?: string,
 ): Promise<void> {
   if (!control) return;
-  const label = spokenSeasonEpisode(episode.season, episode.episode);
+  const spoken = spokenSeasonEpisode(episode.season, episode.episode);
+  const label = skipped ? `${spoken}. ${skipped}` : spoken;
   if (control.setEpisodeTransitionLoading) {
     await control.setEpisodeTransitionLoading(label);
   } else {

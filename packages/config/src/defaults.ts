@@ -23,10 +23,20 @@ export const DEFAULT_OFFLINE_RUNWAY_TARGET = 2;
 export const MPV_IN_PROCESS_RECONNECT_MAX_ATTEMPTS = 1;
 
 /**
- * Default yt-dlp `--extractor-args` for YouTube: empty so yt-dlp chooses its own
- * current player clients unless the user explicitly configures one in Settings.
+ * yt-dlp player clients Kunai asks for by default.
+ *
+ * This mirrors yt-dlp's own unauthenticated default (`_DEFAULT_CLIENTS` in
+ * `yt_dlp/extractor/youtube/_video.py`), and the order is the whole point.
+ * `visionos` is the only client with no GVS PO-token policy, so its formats are
+ * always usable; `web` declares `required=True` for HTTPS and DASH, and yt-dlp
+ * *skips* formats whose PO token is missing rather than trying them. Kunai turns
+ * each client into its own failover lane, so leading with a token-gated client
+ * spends a whole lane on formats that were never going to be offered.
+ *
+ * This is a default, not a pin — Settings › Sources › YouTube › extractor args overrides it,
+ * and it should be revisited whenever yt-dlp's own client order changes.
  */
-export const DEFAULT_YOUTUBE_EXTRACTOR_ARGS = "";
+export const DEFAULT_YOUTUBE_EXTRACTOR_ARGS = "youtube:player_client=visionos,web";
 
 export const DEFAULT_CONFIG: KitsuneConfig = {
   defaultMode: "series",
@@ -60,6 +70,7 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
     "kaizoku-films",
     "cineruv",
     "vidlink",
+    "imovies",
     "rivestream",
     "modiplay",
   ],
@@ -76,6 +87,7 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
     "anidap",
     "kickassanime",
     "piratexplay",
+    "koianime",
     "hianime",
     "animegg",
     "allanime",
@@ -106,14 +118,15 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   // (its operator asks apps to stay away), VidBolt, AnimeOnsen and AnimeParadise.
   // Revision 20 adds PunkFlix, Kaizoku Films and Kaizoku.
   // Revision 21 adds PirateXPlay to the anime lane.
-  providerDefaultsRevision: 21,
+  // Revision 22 adds iMovies and KOIanime behind the sources that start sooner or play more.
+  providerDefaultsRevision: 22,
   disabledProviders: [],
   stremioAddons: [],
   experimentalStremioAddons: false,
   stremioAddonsRiskAcknowledgedAt: "",
   youtubeProviderPriority: ["youtube"],
   youtubeLanguageProfile: { audio: "original", subtitle: "en", quality: "1080p" },
-  youtubeMetadata: {},
+  youtubeMetadata: { extractorArgs: DEFAULT_YOUTUBE_EXTRACTOR_ARGS },
   wyzieApiKey: "",
   tmdbApiKey: "",
   animeLanguageProfile: { audio: "original", subtitle: "en", quality: "best" },
@@ -126,6 +139,8 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   favoriteSources: [],
   resumeStartChoicePrompt: true,
   skipRecap: false,
+  skipFillerEpisodes: false,
+  skipRecapEpisodes: false,
   skipIntro: true,
   skipPreview: false,
   skipCredits: true,
@@ -156,6 +171,7 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   presencePrivacy: "full",
   presenceDiscordClientId: "",
   presenceDiscordOpenUrl: "",
+  watchTogether: { name: "Guest", server: "", wait: true, hideTitle: false },
   videasySessionToken: "",
   providerRelay: {
     enabled: true,

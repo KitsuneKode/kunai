@@ -11,6 +11,7 @@ import type { ContentType } from "@/domain/types";
 import { Box, Text } from "ink";
 import React from "react";
 
+import type { EpisodeNotes } from "./episode-notes";
 import { resolveSeasonAwarePosterUrl } from "./media-art";
 import { reducedMotionEnabled } from "./motion-policy";
 import { plainModeEnabled } from "./plain-mode";
@@ -40,6 +41,7 @@ export type PostPlayShellProps = {
   title: string;
   episodeLabel: string;
   nextEpisodeLabel?: string;
+  episodeNotes?: EpisodeNotes;
   queueNextLabel?: string;
   /** Exact queue row id snapped with `queueNextLabel` from one `peekNext()`. */
   queueNextEntryId?: string;
@@ -269,6 +271,7 @@ export const PostPlayShell = React.memo(function PostPlayShell({
         <Box width={width} justifyContent="space-between" paddingTop={headroom} flexShrink={0}>
           <Box flexDirection="column" width={textWidth}>
             <StageHead {...headline} width={textWidth} size={roomy ? 3 : 2} />
+            {view.skipLine ? <Text color={palette.muted}>{view.skipLine}</Text> : null}
             {view.progressBar ? (
               <Box>
                 <StageBar

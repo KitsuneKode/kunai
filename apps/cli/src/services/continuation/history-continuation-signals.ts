@@ -2,6 +2,10 @@ import type { CatalogEpisodeBounds } from "@/domain/continuation/catalog-episode
 import type { ContinueHistoryRelease } from "@/domain/continuation/history-reconciliation";
 import type { OfflineEpisodeRef } from "@/services/continuation/continuation-engine";
 import type { ContinuationSignals } from "@/services/continuation/ContinueWatchingService";
+import {
+  historyEpisodeSkip,
+  type EpisodeSkipContainer,
+} from "@/services/continuation/history-episode-skip";
 import { historyContentType } from "@/services/continuation/history-progress";
 import { continueReleaseFromProjection } from "@/services/continuation/release-next-episode";
 import type { HistoryProgress, ReleaseProgressProjection } from "@kunai/storage";
@@ -52,14 +56,17 @@ export function cachedContinuationSignals(input: {
   readonly entry: HistoryProgress;
   readonly releaseProgress?: ReleaseProgressProjection;
   readonly offline?: ContinuationSignals["offline"];
+  /** Where the skip settings and the saved marks are. */
+  readonly container?: EpisodeSkipContainer;
 }): ContinuationSignals {
-  const { entry, releaseProgress } = input;
+  const { entry, releaseProgress, container } = input;
+  const skip = container && historyEpisodeSkip(container);
   const newSeason = releaseProgress?.newSeason;
   return {
     ...continuationSignalsForHistoryEntry({
       titleId: entry.titleId,
       entry,
-      nextRelease: continueReleaseFromProjection(releaseProgress, entry),
+      nextRelease: continueReleaseFromProjection(releaseProgress, entry, skip),
       releaseProgress,
       offline: input.offline,
     }),

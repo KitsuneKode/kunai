@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 
 import { createKeyedJoiner } from "@/infra/concurrency/keyed-joiner";
 import type { KitsuneConfig } from "@/services/persistence/ConfigService";
+import { DEFAULT_YOUTUBE_EXTRACTOR_ARGS } from "@kunai/config";
 import {
   configureYoutubeProvider,
   createYoutubeMetadataService,
@@ -124,6 +125,7 @@ export function applyYoutubeProviderConfig(
   const joiner = createKeyedJoiner<YoutubeVideoMetadata | null>();
   const metadataService = createYoutubeMetadataService({
     cache: cachePort,
+    retryWithYtDlpClients: config.youtubeMetadata.extractorArgs === DEFAULT_YOUTUBE_EXTRACTOR_ARGS,
     join: (videoId, work, signal) => joiner.join(videoId, work, { signal }),
     extractOptions: {
       cookiesFromBrowser: config.youtubeMetadata.cookiesFromBrowser,

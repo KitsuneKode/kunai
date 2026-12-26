@@ -67,6 +67,13 @@ export const MPV_PLAYBACK_FIXTURES = new Map<string, MpvFixture>([
     },
   ],
   [
+    "imovies",
+    {
+      title: { id: "438631", type: "movie", name: "Dune", year: "2021" },
+      mode: "series",
+    },
+  ],
+  [
     "hianime",
     {
       title: { id: "naruto-1335", type: "series", name: "Naruto", isAnime: true },
@@ -147,6 +154,21 @@ export const MPV_PLAYBACK_FIXTURES = new Map<string, MpvFixture>([
         name: "Naruto",
         isAnime: true,
         externalIds: { anilistId: "20" },
+      },
+      mode: "anime",
+      season: 1,
+      episode: 1,
+    },
+  ],
+  [
+    "koianime",
+    {
+      title: {
+        id: "anilist:154587",
+        type: "series",
+        name: "Frieren: Beyond Journey's End",
+        isAnime: true,
+        externalIds: { anilistId: "154587" },
       },
       mode: "anime",
       season: 1,

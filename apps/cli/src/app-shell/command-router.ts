@@ -30,6 +30,7 @@ type RoutedActionResult =
   | "stop-after-current"
   | "resume"
   | "next"
+  | "play-skipped"
   | "previous"
   | "next-season"
   | "replay"
@@ -56,6 +57,7 @@ function playbackPassthrough(action: ShellAction): RoutedActionResult | null {
   if (action === "stop-after-current") return "stop-after-current";
   if (action === "resume") return "resume";
   if (action === "next") return "next";
+  if (action === "play-skipped") return "play-skipped";
   if (action === "previous") return "previous";
   if (action === "next-season") return "next-season";
   if (action === "replay") return "replay";
