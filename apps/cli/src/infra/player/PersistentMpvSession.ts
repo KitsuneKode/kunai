@@ -17,7 +17,7 @@ import { registerMpvProcess, terminateMpvProcess } from "@/infra/player/mpv-proc
 import { isSubtitleIpcCommand } from "@/infra/player/mpv-subtitle-tracks";
 import {
   SubtitleFiles,
-  prepareLaunchSubtitles,
+  openWithSubtitlesOnDisk,
   resolvePlayerSubtitle,
 } from "@/infra/player/subtitle-files";
 import { copyShareLinkForContext } from "@/infra/share/copy-share-link";
@@ -143,11 +143,10 @@ export class PersistentMpvSession {
   private activeCycle: PlayerCycleState | null = null;
   /**
    * Set synchronously by close()/termination, before any await. Bootstrap work
-   * that was already in flight for the outgoing process checks this after each
-   * await, so a late endpoint wait or IPC open cannot install a resource,
-   * publish an event, or activate player control on a retired session.
+   * in flight checks it after each await, so nothing late lands on a retired session.
    */
   private retired = false;
+  private quitting = false; // mpv reports a quit before its process is gone
   private ownedSubtitleFiles: SubtitleFiles | undefined;
   private subtitleFiles(): SubtitleFiles {
     return (this.ownedSubtitleFiles ??= new SubtitleFiles(
@@ -579,7 +578,7 @@ export class PersistentMpvSession {
   }
 
   isReusable(): boolean {
-    return this.alive && this.mpv !== null && this.ipcSession !== null;
+    return this.alive && !this.quitting && this.mpv !== null && this.ipcSession !== null;
   }
 
   getControl(): ActivePlayerControl {
@@ -700,7 +699,7 @@ export class PersistentMpvSession {
       : null;
     const effectiveMpvOptions = await resolveMpvRuntimeOptions(mpvOptions, mpvProbeInvocation);
     this.mpvNetworkBackend = effectiveMpvOptions.networkBackend;
-    const launchSubs = await prepareLaunchSubtitles(
+    const launchSubs = await openWithSubtitlesOnDisk(
       { ...this.initialOptions, subtitle: this.initialOptions.primarySubtitle },
       this.subtitleFiles(),
     );
@@ -1721,6 +1720,7 @@ export class PersistentMpvSession {
       }
     }
 
+    this.quitting = result.endReason === "quit";
     this.activeCycle = null;
     active.resolve(result);
   }
