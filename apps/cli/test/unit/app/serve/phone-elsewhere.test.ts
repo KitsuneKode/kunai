@@ -33,7 +33,7 @@ test("a title without the number the site knows it by has no web player", () => 
 });
 
 test("only messages the page knows count, and nonsense numbers are zero", () => {
-  const says = (data: object) => heardFrom({ type: "PLAYER_EVENT", data });
+  const says = (data: Record<string, unknown>) => heardFrom({ type: "PLAYER_EVENT", data });
   expect(says({ event: "timeupdate", currentTime: 12.5, duration: 100 })).toEqual({
     event: "timeupdate",
     at: 12.5,
