@@ -137,7 +137,9 @@ async function fetchFor(id, { url, method, headers, body, follow }) {
 }
 
 async function answer(question) {
-  const { id, fetch, read, write, data, open, closed } = JSON.parse(question);
+  const { id, fetch, read, write, data, open, closed, here } = JSON.parse(question);
+  // The page only wanted to know that this script still runs.
+  if (here) return;
   if (closed) return page.done();
   try {
     if (fetch) return await fetchFor(id, fetch);
