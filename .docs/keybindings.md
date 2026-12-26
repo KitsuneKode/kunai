@@ -138,6 +138,7 @@ These keys are available while `mpv` is active and the shell is supervising it.
 | `n`         | Next episode, starting from the beginning with mpv resume prompt when applicable                                                                   |
 | `p`         | Previous episode, starting from the beginning with mpv resume prompt when applicable                                                               |
 | Media keys  | Next/previous media keys do the same as `n` / `p` when they reach mpv (window focused, or macOS/Windows media keys); MPRIS desktop controls do not |
+| `t`         | Play the first filler or recap episode Next goes past, when a skip setting is on                                                                   |
 | `a`         | Pause/resume autoplay for the current chain                                                                                                        |
 | `u`         | Pause/resume autoskip for the current title/session                                                                                                |
 | `e`         | Open episode picker without changing episode until selection is confirmed                                                                          |
@@ -177,6 +178,9 @@ While the next episode counts down:
 | `n` | Start it now                 |
 | `q` | Stop here                    |
 | `a` | Stop here, turn autoplay off |
+| `t` | Play the skipped episode     |
+
+After an episode, `t` does the same.
 
 ## Playback Loading And Resolving
 

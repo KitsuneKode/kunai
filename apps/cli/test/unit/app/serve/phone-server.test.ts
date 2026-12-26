@@ -175,11 +175,17 @@ describe("after it connects", () => {
       "fr",
     ]);
     expect(animeLanguageProfile).toMatchObject({ subtitle: "fr", audio: "dub" });
+    for (const on of [true, false]) {
+      const change = { skipFillerEpisodes: on, skipRecapEpisodes: on };
+      expect(await (await ask("/api/settings", change)).json()).toMatchObject(change);
+      expect(settings()).toMatchObject(change);
+    }
     const before = settings();
     for (const [name, value] of [
       ["subtitles", "../x"],
       ["animeAudio", "loud"],
       ["autoNext", "on"],
+      ["skipFillerEpisodes", 1],
     ] as const)
       expect((await ask("/api/settings", { [name]: value })).status).toBe(400);
     expect(settings()).toEqual(before);
