@@ -17,7 +17,7 @@ import { registerMpvProcess, terminateMpvProcess } from "@/infra/player/mpv-proc
 import { isSubtitleIpcCommand } from "@/infra/player/mpv-subtitle-tracks";
 import {
   SubtitleFiles,
-  prepareLaunchSubtitles,
+  openWithSubtitlesOnDisk,
   resolvePlayerSubtitle,
 } from "@/infra/player/subtitle-files";
 import { copyShareLinkForContext } from "@/infra/share/copy-share-link";
@@ -144,11 +144,10 @@ export class PersistentMpvSession {
   private activeCycle: PlayerCycleState | null = null;
   /**
    * Set synchronously by close()/termination, before any await. Bootstrap work
-   * that was already in flight for the outgoing process checks this after each
-   * await, so a late endpoint wait or IPC open cannot install a resource,
-   * publish an event, or activate player control on a retired session.
+   * in flight checks it after each await, so nothing late lands on a retired session.
    */
   private retired = false;
+  private quitting = false; // mpv reports a quit before its process is gone
   private ownedSubtitleFiles: SubtitleFiles | undefined;
   private subtitleFiles(): SubtitleFiles {
     return (this.ownedSubtitleFiles ??= new SubtitleFiles(
@@ -389,15 +388,8 @@ export class PersistentMpvSession {
     const cfg = opts.kitsuneConfig;
     session.mpvInProcessStreamReconnectEnabled = cfg.mpvInProcessStreamReconnect !== false;
     const maxAttempts = cfg.mpvInProcessStreamReconnectMaxAttempts;
-    // The fallback is the shipped default, not a number of its own. It read 3
-    // while the default has been 1 and `ConfigServiceImpl` has capped persisted
-    // values at 1 — so a config that reached here without the key got a budget
-    // the CLI does not offer anywhere in its UI.
-    //
-    // `RECONNECT_ATTEMPT_CEILING` stays above that cap on purpose: it bounds a
-    // raw config object handed straight to this factory (compiled smoke, the
-    // session harness), which never passes through the persisted clamp. It is a
-    // structural guard against a nonsense value, not the user-facing policy.
+    // Fallback to the shipped default (`MPV_IN_PROCESS_RECONNECT_MAX_ATTEMPTS`).
+    // `RECONNECT_ATTEMPT_CEILING` bounds raw factory configs in harnesses.
     session.mpvInProcessStreamReconnectMaxAttempts =
       typeof maxAttempts === "number" && Number.isFinite(maxAttempts)
         ? Math.max(0, Math.min(RECONNECT_ATTEMPT_CEILING, Math.trunc(maxAttempts)))
@@ -436,6 +428,7 @@ export class PersistentMpvSession {
       throw new Error("Persistent MPV session is already playing");
     }
 
+    const clearExternalAudio = Boolean(this.playbackStream.audioUrl) && !stream.audioUrl;
     this.playbackStream = stream;
     const cycle = this.beginCycle(options, { acceptPlaybackProperties: false });
     this.resetCycleState();
@@ -507,6 +500,7 @@ export class PersistentMpvSession {
             preparedAddon?.ok ? preparedAddon.target.headers : stream.headers,
             {
               ...streamLoadOptions(stream, this.initialStream),
+              clearExternalAudio,
               urlKind: options.urlKind,
               audioPreference: options.audioPreference,
               subtitlePreference: options.subtitlePreference,
@@ -572,7 +566,7 @@ export class PersistentMpvSession {
   }
 
   isReusable(): boolean {
-    return this.alive && this.mpv !== null && this.ipcSession !== null;
+    return this.alive && !this.quitting && this.mpv !== null && this.ipcSession !== null;
   }
 
   getControl(): ActivePlayerControl {
@@ -680,7 +674,7 @@ export class PersistentMpvSession {
       : null;
     const effectiveMpvOptions = await resolveMpvRuntimeOptions(mpvOptions, mpvProbeInvocation);
     this.mpvNetworkBackend = effectiveMpvOptions.networkBackend;
-    const launchSubs = await prepareLaunchSubtitles(
+    const launchSubs = await openWithSubtitlesOnDisk(
       { ...this.initialOptions, subtitle: this.initialOptions.primarySubtitle },
       this.subtitleFiles(),
     );
@@ -716,14 +710,12 @@ export class PersistentMpvSession {
         headers: initialHeaders,
         requiresYtdl: this.initialStream.requiresYtdl,
         ytdlRawOptions: this.initialStream.ytdlRawOptions,
+        audioUrl: this.initialStream.audioUrl,
       },
       this.ipcEndpoint,
     );
-    // Registered before any handler can fire: a persistent session scopes
-    // `--include` inside the initial file's `--{ ... --}` group and mpv reads
-    // it lazily at file-entry processing, so deletion must wait for
-    // file-loaded/end-file or process exit — `releaseInitialConf` covers all
-    // three, and create()'s catch covers errors before spawn.
+    // Registered before any handler: mpv reads the scoped `--include` lazily, so
+    // deletion waits for file-loaded/end-file/exit (create()'s catch covers pre-spawn).
     this.initialConfCleanup = sensitiveConf?.cleanup ?? null;
     const args = buildMpvArgs(
       {
@@ -1721,6 +1713,7 @@ export class PersistentMpvSession {
       }
     }
 
+    this.quitting = result.endReason === "quit";
     this.activeCycle = null;
     active.resolve(result);
   }

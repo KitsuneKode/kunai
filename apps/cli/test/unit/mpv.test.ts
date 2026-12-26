@@ -406,7 +406,9 @@ test("a persistent session carries the ytdl guard even when it launches on a dir
     "/tmp/kunai-test.sock",
     { persistent: true },
   );
-  expect(args).toContain("--script-opts=ytdlautoformat-domains=");
+  expect(args).toContain(
+    "--script-opts=ytdlautoformat-domains=,ytdl_hook-exclude=%19%%.googlevideo%.com/",
+  );
 });
 
 test("a persistent launch scopes request options to the initial file", () => {

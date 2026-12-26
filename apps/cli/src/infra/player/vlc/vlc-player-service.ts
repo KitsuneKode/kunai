@@ -32,6 +32,10 @@ import type {
 } from "../PlayerService";
 import { promptlessResumeStartAt } from "../promptless-resume-start";
 import { resolvePlayerSubtitle, SubtitleFiles } from "../subtitle-files";
+import {
+  runWithDirectYoutubeFallback,
+  toDirectYoutubePlaybackStream,
+} from "../youtube-direct-playback";
 import { createVlcSkipTracker, vlcSeekTarget } from "./vlc-auto-skip";
 import {
   buildVlcArgs,
@@ -208,7 +212,25 @@ export class VlcPlayerService implements PlayerService {
     if (this.fileInFlight) {
       throw new VlcLaunchError("no-control", "VLC is already playing a file for Kunai.");
     }
-    if (stream.requiresYtdl) return await this.playYoutube(stream, options);
+    if (stream.requiresYtdl) {
+      const direct = toDirectYoutubePlaybackStream(stream, this.runtime.now());
+      if (!direct) return await this.playYoutube(stream, options);
+      return await runWithDirectYoutubeFallback({
+        publish: (event) =>
+          options.onPlaybackEvent?.({
+            generation: { process: this.process || 1, cycle: this.session?.cycle ?? 1 },
+            event,
+          }),
+        aborted: () => options.abortSignal?.aborted === true,
+        runDirect: (gated) =>
+          this.playFile(
+            direct,
+            { ...options, onPlaybackEvent: (env) => gated(env.event) },
+            direct.audioUrl,
+          ),
+        runFallback: () => this.playYoutube(stream, options),
+      });
+    }
     return await this.playFile(stream, options);
   }
 
@@ -737,6 +759,8 @@ export class VlcPlayerService implements PlayerService {
     if (session.exited || !session.keepOpen) emit({ type: "player-closed" });
 
     const final = opened();
+    // VLC stays open when it cannot play something, so a clean exit is a person.
+    const closedByViewer = session.exited && session.connected && session.exitCode === 0;
     const endedNaturally =
       stopRequested === null &&
       final !== null &&
@@ -744,7 +768,7 @@ export class VlcPlayerService implements PlayerService {
       final.positionSeconds >= final.durationSeconds - NATURAL_END_SLACK_SECONDS;
     if (endedNaturally) {
       applyEndFileEvent(stats, "eof", runtime.now());
-    } else if (stopRequested === null && final === null) {
+    } else if (stopRequested === null && final === null && !closedByViewer) {
       // VLC never opened the input: it could not play it.
       applyEndFileEvent(stats, "error", runtime.now(), {
         fileError: session.connected

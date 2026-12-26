@@ -97,6 +97,7 @@ import {
   type SubtitleMediaRequest,
   resolvePlayerSubtitle,
 } from "@/infra/player/subtitle-files";
+import { isYoutubeDirectMediaUrl } from "@/infra/player/youtube-direct-playback";
 import { removeMpvChaptersFile, writeMpvChaptersFile } from "@/infra/timing";
 import { dbg } from "@/logger";
 import { shouldAbortPlaybackForPreflight } from "@/services/playback/stream-health-check";
@@ -127,6 +128,7 @@ export async function launchMpv(opts: {
   ytdlRawOptions?: string;
   isLive?: boolean;
   audioOnly?: boolean;
+  audioUrl?: string;
   /** Stremio addon stream: strict preflight and guarded loopback relay before spawn. */
   stremioAddon?: boolean;
   /** Cancelled before spawn refuses the launch; during playback it is ignored. */
@@ -623,12 +625,16 @@ export function collectSensitiveMpvOptions(opts: {
   readonly headers?: Record<string, string>;
   readonly requiresYtdl?: boolean;
   readonly ytdlRawOptions?: string;
+  readonly audioUrl?: string;
 }): string[] {
   const lines: string[] = [];
   const { origin, extraFields } = normalizeStreamHttpHeaders(opts.headers);
   const headerFields = [...(origin ? [`Origin: ${origin}`] : []), ...extraFields];
   if (headerFields.length > 0) {
     lines.push(`http-header-fields=${headerFields.join(",")}`);
+  }
+  if (opts.audioUrl && isAllowedMpvUrl(opts.audioUrl, "remote")) {
+    lines.push(`audio-files-append=${opts.audioUrl}`);
   }
   if (isYoutubeWatchUrl(opts.url) || opts.requiresYtdl) {
     lines.push(`ytdl-raw-options=${guardedYtdlRawOptions(opts.ytdlRawOptions)}`);
@@ -642,16 +648,9 @@ function quoteMpvConfValue(value: string): string {
 }
 
 /**
- * Write the sensitive options into an owner-only conf file placed next to the
- * IPC socket (itself in a private directory) — or a fresh private dir on
- * Windows, where the endpoint is a named pipe with no filesystem path. Returns
- * the path for {@link buildMpvArgs}' `sensitiveOptionsPath`, or null when no
- * sensitive options exist for this stream.
- *
- * Lifetime: one-shot mpv parses the include at startup, so the caller may
- * delete the file as soon as the IPC endpoint is provably live. Persistent mpv
- * reads it when the first file's scoped local options are applied; retain it
- * until that file settles or the process exits.
+ * Write credential-bearing options into an owner-only conf file next to the IPC
+ * socket (or a private temp dir on Windows). One-shot mpv parses `--include` at
+ * startup; persistent mpv reads it lazily when processing the initial file entry.
  */
 export async function writeMpvSensitiveConf(
   opts: {
@@ -659,6 +658,7 @@ export async function writeMpvSensitiveConf(
     readonly headers?: Record<string, string>;
     readonly requiresYtdl?: boolean;
     readonly ytdlRawOptions?: string;
+    readonly audioUrl?: string;
   },
   ipcEndpoint: ReturnType<typeof createMpvIpcEndpoint>,
 ): Promise<{ readonly path: string; readonly cleanup: () => Promise<void> } | null> {
@@ -709,6 +709,7 @@ export function buildMpvArgs(
     ytdlRawOptions?: string;
     isLive?: boolean;
     audioOnly?: boolean;
+    audioUrl?: string;
     /** Local subtitle files owned by this playback. */
     localSubtitlePaths?: ReadonlySet<string>;
     chaptersFile?: string | null;
@@ -748,14 +749,13 @@ export function buildMpvArgs(
     // `ytdl-raw-options` (may carry a po_token) is emitted through the
     // sensitive sink below — it must not ride argv when a conf path exists.
   } else if (
-    (opts.url.toLowerCase().includes(".m3u8") || isGatewayLoopbackUrl) &&
+    (opts.url.toLowerCase().includes(".m3u8") ||
+      isGatewayLoopbackUrl ||
+      isYoutubeDirectMediaUrl(opts.url)) &&
     config?.persistent !== true
   ) {
-    // One-shot only. `--ytdl=no` is process-wide and a later per-file
-    // `ytdl: "yes"` cannot lift it, so a persistent session launched on an HLS
-    // or gateway stream could never play a YouTube URL handed to it over IPC
-    // afterwards. The persistent path disables ytdl per file in the file group
-    // and in `buildPersistentLoadfileOptions`, which is the correct scope.
+    // One-shot only: `--ytdl=no` is process-wide and would prevent a persistent
+    // session from falling back to a YouTube watch URL over IPC.
     args.push("--ytdl=no");
   }
 

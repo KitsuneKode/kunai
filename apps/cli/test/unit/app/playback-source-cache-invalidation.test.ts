@@ -8,6 +8,7 @@ import { loadProductionProviderModules } from "@/container/bootstrap-providers";
 import { buildApiStreamResolveCacheKey } from "@/services/cache/stream-resolve-cache";
 import type { CacheStore } from "@/services/persistence/CacheStore";
 import type { KitsuneConfig } from "@/services/persistence/ConfigService";
+import { configureYoutubeProvider, toYoutubePlaylistCatalogId } from "@kunai/providers/youtube";
 import type { ProviderEpisodeIdentity } from "@kunai/types";
 
 const config = {
@@ -212,4 +213,28 @@ test("inventory and recovery keys consume session track overrides without changi
   });
   expect(deleted).toEqual([expected]);
   expect(config.seriesLanguageProfile.subtitle).toBe("none");
+});
+
+test("recovering a playlist episode forgets that episode's video", async () => {
+  const forgotten: string[] = [];
+  configureYoutubeProvider({
+    metadataService: {
+      get: () => null,
+      getOrFetch: async () => null,
+      invalidate: (videoId) => {
+        forgotten.push(videoId);
+      },
+    },
+  });
+  await invalidateEpisodePlaybackCaches({
+    providerId: "youtube",
+    title: { id: toYoutubePlaylistCatalogId("PL123"), type: "series", name: "Playlist" },
+    episode: { season: 1, episode: 2, externalIds: { youtubeId: "jNQXAC9IVRw" } },
+    mode: "youtube",
+    config,
+    cacheStore: cacheStoreWithDelete(async () => {}),
+    sourceInventory: { delete: async () => {} },
+  });
+  configureYoutubeProvider({});
+  expect(forgotten).toEqual(["jNQXAC9IVRw"]);
 });

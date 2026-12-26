@@ -7,6 +7,7 @@ import {
   type MpvUrlKind,
 } from "./mpv-playback-url";
 import { shouldApplyStartAtSeek } from "./mpv-start-seek";
+import { isYoutubeDirectMediaUrl } from "./youtube-direct-playback";
 
 /**
  * Last-resort selector when a caller hands us no format. Must stay equal to the
@@ -18,7 +19,7 @@ export const DEFAULT_MPV_YTDL_FORMAT = "bv*+ba/b/ba";
 /** mpv's hook otherwise requests subtitles itself and opens their URLs directly. */
 export function guardedYtdlRawOptions(rawOptions?: string): string {
   const raw = rawOptions?.trim();
-  return `${raw ? `${raw},` : ""}sub-langs=%4%(?!),ignore-config=`;
+  return `${raw ? `${raw},` : ""}retry-sleep=%13%http:exp=1:20,sub-langs=%4%(?!),ignore-config=`;
 }
 
 export const LOCAL_HLS_DEMUXER_LAVF_OPTIONS =
@@ -286,6 +287,8 @@ export type PersistentLoadfileOptions = {
   readonly "user-agent"?: string;
   readonly "http-header-fields"?: string;
   readonly "http-header-fields-clr"?: string;
+  readonly "audio-files-clr"?: string;
+  readonly "audio-files-append"?: string;
   readonly "tls-verify"?: string;
   /** Audio language for this file; see {@link toMpvLanguageToken}. */
   readonly alang?: string;
@@ -355,6 +358,9 @@ export type PersistentLoadfileMediaOptions = {
   readonly ytdlRawOptions?: string;
   readonly isLive?: boolean;
   readonly audioOnly?: boolean;
+  readonly audioUrl?: string;
+  /** Clear external audio tracks attached to the previous file in this persistent session. */
+  readonly clearExternalAudio?: boolean;
   readonly urlKind?: MpvUrlKind;
   /** Kunai audio setting: a language code, or the mode "sub"/"dub". */
   readonly audioPreference?: string;
@@ -387,6 +393,12 @@ export function buildPersistentLoadfileOptions(
     loadOptions["http-header-fields"] = headerFields.join(",");
   } else {
     loadOptions["http-header-fields-clr"] = "";
+  }
+  if (ytdlOptions?.audioUrl && isAllowedMpvUrl(ytdlOptions.audioUrl, "remote")) {
+    loadOptions["audio-files-clr"] = "";
+    loadOptions["audio-files-append"] = ytdlOptions.audioUrl;
+  } else if (ytdlOptions?.clearExternalAudio) {
+    loadOptions["audio-files-clr"] = "";
   }
   if (shouldDisableMpvTlsVerify(url, headers)) {
     loadOptions["tls-verify"] = "no";
@@ -435,7 +447,7 @@ export function buildPersistentLoadfileOptions(
     loadOptions["ytdl-format"] = ytdlOptions?.ytdlFormat ?? DEFAULT_MPV_YTDL_FORMAT;
     loadOptions["ytdl-raw-options"] = guardedYtdlRawOptions(ytdlOptions?.ytdlRawOptions);
   } else if (
-    isRemoteHlsManifestPlaybackUrl(url) ||
+    (isRemoteHlsManifestPlaybackUrl(url) && !isYoutubeDirectMediaUrl(url)) ||
     /^http:\/\/127\.0\.0\.1:\d+\/g\/[0-9a-f]{32}\//i.test(url.trim())
   ) {
     loadOptions.ytdl = "no";

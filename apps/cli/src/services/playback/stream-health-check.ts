@@ -1,4 +1,5 @@
 export {
+  isDirectMediaPrefix,
   runStreamHealthCheck as checkStreamHealthDetailed,
   shouldAbortPlaybackForPreflight,
   STREAM_HEALTH_DEFAULTS,

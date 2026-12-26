@@ -122,6 +122,7 @@ function noopLoaders() {
         calls.fetchSeries.push({ id, season });
         return { seasons: [1], episodes: [] };
       }) as never,
+      youtubeRateLimitRemainingMs: () => 0,
     },
   };
 }
@@ -145,19 +146,113 @@ describe("prefetchBrowseEntrySelection", () => {
     expect(calls.fetchDetail).toHaveLength(0);
   });
 
-  test("youtube results have no catalog chain to warm", async () => {
+  test("youtube video and Short rows warm playback resolve on dwell without catalog calls", async () => {
     const { calls, loaders } = noopLoaders();
+    const streamPrefetches: { input: StreamPrefetchInput; lane: string }[] = [];
+    const controller = new AbortController();
     await prefetchBrowseEntrySelection({
-      container: makeContainer({}),
-      result: searchResult({ id: "youtube:abc", resultKind: "video" }),
+      container: makeContainer({
+        onPrefetchStream: async (input, request) => {
+          streamPrefetches.push({ input, lane: request.budgetLane });
+          return null;
+        },
+      }),
+      result: searchResult({
+        id: "youtube:dQw4w9WgXcQ",
+        type: "movie",
+        title: "Example Video",
+        resultKind: "video",
+        externalIds: { youtubeId: "dQw4w9WgXcQ" },
+      }),
       fallbackMode: "youtube",
       providerId: "youtube",
-      signal: signal(),
+      signal: controller.signal,
       warmedAnimeEpisodeCaches: new Set(),
       loaders,
     });
     expect(calls.enrich).toBe(0);
     expect(calls.fetchDetail).toHaveLength(0);
+    expect(streamPrefetches).toHaveLength(1);
+    expect(streamPrefetches[0]?.lane).toBe("background");
+    expect(streamPrefetches[0]?.input).toMatchObject({
+      episode: { season: 1, episode: 1 },
+      mode: "youtube",
+      providerId: "youtube",
+      audioPreference: "en",
+      subtitlePreference: "en",
+      qualityPreference: "1080p",
+      signal: controller.signal,
+    });
+  });
+
+  test("track choices made for another title are left out of the preparation", async () => {
+    const audioFor = async (currentTitleId: string) => {
+      const inputs: StreamPrefetchInput[] = [];
+      await prefetchBrowseEntrySelection({
+        container: {
+          ...makeContainer({
+            onPrefetchStream: async (input) => {
+              inputs.push(input);
+              return null;
+            },
+          }),
+          // SAFETY: only these two parts of the state are read.
+          stateManager: {
+            getState: () => ({
+              currentTitle: { id: currentTitleId },
+              playbackTrackPreferences: { audio: "fr" },
+            }),
+          } as never,
+        },
+        result: searchResult({ id: "youtube:dQw4w9WgXcQ", type: "movie", resultKind: "video" }),
+        fallbackMode: "youtube",
+        providerId: "youtube",
+        signal: signal(),
+        warmedAnimeEpisodeCaches: new Set(),
+        loaders: noopLoaders().loaders,
+      });
+      return inputs[0]?.audioPreference;
+    };
+    expect(await audioFor("youtube:another")).toBe("en");
+    expect(await audioFor("youtube:dQw4w9WgXcQ")).toBe("fr");
+  });
+
+  test("youtube channels, playlists, premieres, paid videos, and rate-limited sessions skip dwell prefetch", async () => {
+    const { loaders } = noopLoaders();
+    let prefetches = 0;
+    const container = makeContainer({
+      onPrefetchStream: async () => {
+        prefetches += 1;
+        return null;
+      },
+    });
+    const skipped: Partial<SearchResult>[] = [
+      { id: "youtube:channel:UC123", resultKind: "channel" },
+      { id: "youtube:playlist:PL123", resultKind: "playlist" },
+      { id: "youtube:abc", resultKind: "video", liveStatus: "upcoming" },
+      { id: "youtube:def", resultKind: "video", paid: true },
+    ];
+    for (const entry of skipped) {
+      await prefetchBrowseEntrySelection({
+        container,
+        result: searchResult(entry),
+        fallbackMode: "youtube",
+        providerId: "youtube",
+        signal: signal(),
+        warmedAnimeEpisodeCaches: new Set(),
+        loaders,
+      });
+    }
+    await prefetchBrowseEntrySelection({
+      container,
+      result: searchResult({ id: "youtube:ghi", resultKind: "video" }),
+      fallbackMode: "youtube",
+      providerId: "youtube",
+      signal: signal(),
+      warmedAnimeEpisodeCaches: new Set(),
+      loaders: { ...loaders, youtubeRateLimitRemainingMs: () => 5_000 },
+    });
+    expect(prefetches).toBe(0);
   });
 
   test("an already-aborted signal exits before any work", async () => {

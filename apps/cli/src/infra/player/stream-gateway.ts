@@ -8,7 +8,6 @@ import {
   resolveHlsSegmentUrl,
   type StreamReachabilityFetch,
 } from "@kunai/core";
-import { isDirectMediaPrefix } from "@kunai/providers";
 import type { Server } from "bun";
 
 import {
@@ -24,6 +23,7 @@ import {
   normalizeStreamHttpHeaders,
   type NormalizedStreamHttpHeaders,
 } from "./mpv-stream-http-headers";
+import { EVIDENCE_BYTES, isMediaType, looksLikePlaylistHead, mayPass } from "./untrusted-media";
 
 /**
  * Loopback media gateway for launch-only players.
@@ -56,51 +56,6 @@ const DEFAULT_IDLE_TIMEOUT_MS = 12 * 60 * 60_000;
 /** Playlists and MPDs are small; a hostile body is not allowed to be a movie. */
 const MAX_PLAYLIST_BYTES = 4 * 1024 * 1024;
 const MAX_SNIFF_BYTES = 16 * 1024;
-/**
- * `#EXTM3U` tolerant of a UTF-8 BOM or stray leading whitespace — some CDNs
- * prefix the magic, and an exact-offset match would stream the playlist
- * through unrewritten with its URIs bypassing the gateway.
- */
-function looksLikePlaylistHead(chunk: Buffer): boolean {
-  let offset = 0;
-  if (chunk.byteLength >= 3 && chunk[0] === 0xef && chunk[1] === 0xbb && chunk[2] === 0xbf) {
-    offset = 3;
-  }
-  while (
-    offset < chunk.byteLength &&
-    (chunk[offset] === 0x20 ||
-      chunk[offset] === 0x09 ||
-      chunk[offset] === 0x0a ||
-      chunk[offset] === 0x0d)
-  ) {
-    offset += 1;
-  }
-  return chunk.subarray(offset, offset + 7).equals(HLS_PLAYLIST_MAGIC);
-}
-
-/** Enough of a file to tell what it is. */
-const EVIDENCE_BYTES = 256;
-/** Shorter than any list with an address in it, and as long as an AES key. */
-const HARMLESS_BYTES = 16;
-const TEXT_SUBTITLES = /^\ufeff?(?:WEBVTT|\d+\s*[\r\n]|\[Script Info\])/;
-/** Lists that mpv, VLC or FFmpeg open by themselves, and any other with an address on a line. */
-const OTHER_LISTS =
-  /^[\ufeff\s]*(?:ffconcat|(?:# )?mpv EDL|\[(?:playlist|reference)\]|<|RTSPtext|SMILtext)|(?:^|[\r\n\0])\s*(?:file\d*\s*=?\s*)?["']?[a-z][a-z0-9+.-]{1,9}:\/\//i;
-
-/**
- * Whether the start of a playlist's part is a list of its own. Encrypted parts have no
- * recognizable start, so this names what may not pass, not what may.
- */
-export function isOtherList(head: Uint8Array): boolean {
-  if (head.byteLength <= HARMLESS_BYTES) return false;
-  const text = new TextDecoder("latin1").decode(head);
-  if (TEXT_SUBTITLES.test(new TextDecoder().decode(head))) return false;
-  return OTHER_LISTS.test(text) || /^[\t\n\f\r -~]{12}/.test(text);
-}
-
-/** `#EXTM3U`, as bytes — the same magic hls-relay sniffs. */
-const HLS_PLAYLIST_MAGIC = Buffer.from("#EXTM3U", "latin1");
-
 const SUBTITLE_ROUTE = /^\/g\/([0-9a-f]{32})\/sub\/(\d+)$/;
 const FETCH_ROUTE = /^\/g\/([0-9a-f]{32})\/f\/([A-Za-z0-9_-]+=*)$/;
 const MEDIA_ROUTE = /^\/g\/([0-9a-f]{32})\/media$/;
@@ -470,19 +425,6 @@ export function createStreamGateway(options: StreamGatewayOptions = {}): StreamG
       : new Response("upstream timeout", { status: 504 });
   }
 
-  /** Whether the player may have what starts like this. The start is what a player goes by. */
-  function mayPass(
-    entry: boolean,
-    head: Buffer,
-    { status, headers }: Pick<Response, "status" | "headers">,
-  ): boolean {
-    const from = /^bytes (\d+)-/.exec(headers.get("content-range")?.trim() ?? "")?.[1];
-    if (status === 206 && from !== undefined && Number(from) > 0) return true;
-    if (status >= 400 || head.byteLength <= HARMLESS_BYTES) return true;
-    // The entry is what the check before playback looked at, so it can be held to the same.
-    return entry ? isDirectMediaPrefix(head, false) : !isOtherList(head);
-  }
-
   /** Read the rest of an already-peeked body, bounded — for the playlist path. */
   async function readRestFromReader(
     reader: {
@@ -586,18 +528,13 @@ export function createStreamGateway(options: StreamGatewayOptions = {}): StreamG
         first = await reader.read();
         if (first.value) head = Buffer.concat([head ?? Buffer.alloc(0), first.value]);
       }
-      const bytes = head ?? Buffer.alloc(0);
-      const allowed = looksLikePlaylistHead(bytes)
-        ? // Without one of its tags near the top, mpv takes it for a list of separate films.
-          bytes.subarray(0, 1_024).includes("#EXT-X-")
-        : !dashHint && mayPass(entry, bytes, upstream);
+      const allowed = !dashHint && mayPass(entry, head ?? Buffer.alloc(0), upstream);
       if (!allowed) {
         await reader.cancel().catch(() => {});
         reader.releaseLock();
         return new Response("not media", { status: 502 });
       }
-      if (!/^(?:video|audio)\/(?!.*(?:mpegurl|scpls))/i.test(contentType))
-        headers.set("content-type", "application/octet-stream");
+      if (!isMediaType(contentType)) headers.set("content-type", "application/octet-stream");
     }
 
     if (!dashHint && !hlsHint && !sniffedPlaylist) {
