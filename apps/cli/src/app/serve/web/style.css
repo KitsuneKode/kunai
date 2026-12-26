@@ -940,6 +940,7 @@ body::before {
   }
 }
 @media (orientation: landscape) and (max-height: 30rem) {
+  #screen iframe,
   #screen video {
     height: 100vh;
     height: 100dvh;
@@ -1342,6 +1343,7 @@ input[type="url"] {
   display: none;
 }
 @media (orientation: landscape) and (max-height: 30rem) {
+  #screen iframe,
   #screen video {
     max-height: 100dvh;
   }

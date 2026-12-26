@@ -206,7 +206,11 @@ async function find(from, picked = false, unavailable = false) {
   const work = new AbortController();
   mine.work = work;
   const { key, ref } = mine;
-  const failed = picked ? undefined : mine.play?.session;
+  const previous = mine.play;
+  const failed = picked ? undefined : previous?.session;
+  // Stop buffering as soon as we switch, even if the next lookup never answers.
+  mine.play = null;
+  if (previous) unload();
   // A picked source that fails makes room for the others.
   if (!picked) {
     mine.source = undefined;
@@ -216,7 +220,6 @@ async function find(from, picked = false, unavailable = false) {
   mine.skips = [];
   skip.replaceChildren();
   mine.versions += 1;
-  mine.play = null;
   // The search before this one was called off, so those never answered.
   for (const [name, { state }] of mine.asked) if (state === "asking") mine.asked.delete(name);
   show(
@@ -292,6 +295,7 @@ async function playOutside() {
     const outside = { ...found, at: found.start, duration: 0 };
     mine.outside = outside;
     took(`in the player of ${new URL(found.address).host}`);
+    uncover();
     screen.classList.add("external");
     letGo = showElsewhere(screen, found.address, ({ event, at, duration }) => {
       if (now?.outside !== outside) return;
@@ -380,13 +384,14 @@ async function openInPieces(play, from) {
   letGo();
   clearTimeout(startLimit);
   startLimit = setTimeout(tooSlow, START_LIMIT_MS);
+  const { signal } = now.work;
   try {
-    const release = await playInPieces(video, play, from, broke);
-    if (now?.play !== play) return release();
+    const release = await playInPieces(video, play, from, broke, signal);
+    if (signal.aborted || now?.play !== play) return release();
     letGo = release;
     roll(play);
   } catch {
-    if (now?.play === play) another();
+    if (!signal.aborted && now?.play === play) another();
   }
 }
 
@@ -421,8 +426,6 @@ function another(sameAgain = true) {
         ? NEEDS_ANOTHER_BROWSER
         : `Kunai found ${MAX_VERSIONS} streams and none of them started. Try again in a few minutes.`,
     );
-  // A server that answers late must not be heard while another is looked for.
-  unload();
   void find(now.at);
 }
 

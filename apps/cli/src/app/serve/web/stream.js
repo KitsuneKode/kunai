@@ -99,12 +99,14 @@ export async function loadTrack(track, address) {
  * @param {PhonePlay} play
  * @param {number} start
  * @param {() => void} onTrouble Told once, when it cannot go on.
+ * @param {AbortSignal} signal Cancels setup before a release callback is available.
  * @returns {Promise<() => void>} Lets go of the video and its memory.
  */
-export async function playInPieces(video, { media: address, kind }, start, onTrouble) {
-  if (inside && kind === "file") return inside.playFile(video, address, start, onTrouble);
+export async function playInPieces(video, { media: address, kind }, start, onTrouble, signal) {
+  if (inside && kind === "file") return inside.playFile(video, address, start, onTrouble, signal);
   /** @type {typeof import("hls.js")} */
   const player = await (inside ? inside.player() : import(STREAM_PLAYER));
+  if (signal.aborted) return () => {};
   const { default: Hls, FetchLoader } = player;
   // Safari hands a page the video's memory only when AirPlay is off.
   if (!("MediaSource" in globalThis)) video.disableRemotePlayback = true;
