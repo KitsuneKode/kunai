@@ -83,15 +83,11 @@ const SUPPRESSIBLE_FALLBACK_EVENTS = new Set<PlayerPlaybackEvent["type"]>([
  * Hold failure/close events during a direct YouTube attempt until we know
  * whether it succeeded or fell back silently to ytdl_hook.
  */
-export function createDirectFallbackEventGate(publish: (event: PlayerPlaybackEvent) => void): {
-  readonly publish: (event: PlayerPlaybackEvent) => void;
-  readonly flush: () => void;
-  readonly discard: () => void;
-} {
+export function createDirectFallbackEventGate(publish: (event: PlayerPlaybackEvent) => void) {
   let held: PlayerPlaybackEvent[] = [];
   let outputStarted = false;
   return {
-    publish(event) {
+    publish(event: PlayerPlaybackEvent) {
       if (event.type === "playback-started" || event.type === "playback-progress") {
         outputStarted = true;
       }

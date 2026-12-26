@@ -68,12 +68,9 @@ export function isDirectPlayableYoutubeProtocol(protocol: string | undefined): b
  * Keep HTTP headers mpv and VLC can send verbatim without triggering mpv's
  * comma-delimited `http-header-fields` drops (`Accept`, `Accept-Language`).
  */
-export function sanitizeYoutubeMediaHeaders(
-  headers: Readonly<Record<string, string>> | undefined,
-): Record<string, string> {
-  const out: Record<string, string> = {};
-  if (!headers) return out;
-  for (const [rawName, rawValue] of Object.entries(headers)) {
+export function sanitizeYoutubeMediaHeaders(headers: YoutubeDirectMedia["headers"] | undefined) {
+  const out = new Map<string, string>();
+  for (const [rawName, rawValue] of Object.entries(headers ?? {})) {
     const name = rawName.trim();
     if (!name || !isJsonString(rawValue)) continue;
     const lower = name.toLowerCase();
@@ -83,20 +80,13 @@ export function sanitizeYoutubeMediaHeaders(
     // Dedicated mpv options (`user-agent`, `referer`) accept commas; extra
     // `http-header-fields` entries cannot contain commas.
     if (lower !== "user-agent" && lower !== "referer" && value.includes(",")) continue;
-    out[name] = value;
+    out.set(name, value);
   }
-  return out;
+  return Object.fromEntries(out);
 }
 
 function isUsableDirectUrl(url: string | undefined): url is string {
   return isJsonString(url) && /^https:\/\//i.test(url.trim());
-}
-
-function mergeDirectHeaders(
-  primary: Readonly<Record<string, string>> | undefined,
-  secondary: Readonly<Record<string, string>> | undefined,
-): Record<string, string> {
-  return { ...secondary, ...primary };
 }
 
 function minExpiry(a: number | undefined, b: number | undefined): number | undefined {
@@ -200,7 +190,7 @@ export function buildDirectYoutubeMediaForQuality(input: {
   return {
     url: quality.url,
     audioUrl: audio.url,
-    headers: sanitizeYoutubeMediaHeaders(mergeDirectHeaders(quality.headers, audio.headers)),
+    headers: sanitizeYoutubeMediaHeaders({ ...audio.headers, ...quality.headers }),
     ...(expiresAt !== undefined ? { expiresAt } : undefined),
   };
 }
