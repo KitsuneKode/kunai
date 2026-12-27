@@ -210,6 +210,58 @@ describe("SyncService drain", () => {
     expect(continuations).toHaveLength(0);
   });
 
+  test("a second window's newer choice is not undone by an older queued one", async () => {
+    const repo = outbox("memory");
+    const other: TrackerOperation = {
+      ...anilistFavourite,
+      target: { tracker: "anilist", anilistId: 7, mediaKind: "anime" },
+    };
+    const sentFor438631: boolean[] = [];
+    const record = (operation: TrackerOperation) => {
+      if (
+        operation.kind === "favorite-membership:set" &&
+        trackerOperationDedupeKey(operation) === trackerOperationDedupeKey(anilistFavourite)
+      ) {
+        sentFor438631.push(operation.present);
+      }
+    };
+    const second = adapter("anilist", (operation) => {
+      record(operation);
+      return syncOk();
+    });
+    const secondWindow = createSyncService({
+      adapters: [second.adapter],
+      outbox: repo,
+      config: configPort(),
+    });
+    let interrupted = false;
+    const first = adapter("anilist", async (operation) => {
+      record(operation);
+      if (!interrupted) {
+        interrupted = true;
+        // The first window holds both rows. While its first request is out, the
+        // user removes the other title in a second window, which delivers it.
+        seedOperation(repo, { ...anilistFavourite, present: false });
+        await secondWindow.drain();
+      }
+      return syncOk();
+    });
+    const firstWindow = createSyncService({
+      adapters: [first.adapter],
+      outbox: repo,
+      config: configPort(),
+    });
+    seedOperation(repo, other);
+    seedOperation(repo, anilistFavourite);
+
+    const summary = await firstWindow.drain();
+
+    expect(sentFor438631).toEqual([false]);
+    expect(first.calls).toEqual([other]);
+    expect(summary).toMatchObject({ claimed: 2, succeeded: 1, superseded: 1, failed: 0 });
+    expect(repo.counts().pending).toBe(0);
+  });
+
   test("a zero or negative drain limit cannot wedge the queue", async () => {
     // Both limits spin at 0, and differently: batchSize 0 makes
     // `claimed < batchSize` false forever inside drainBatches, while a pass

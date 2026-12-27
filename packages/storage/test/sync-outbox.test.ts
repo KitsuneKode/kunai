@@ -488,6 +488,24 @@ test("resetNeedsReauth reopens only the matching tracker without altering genera
   expect(repo.resetNeedsReauth("anilist", at(2_000))).toBe(0);
 });
 
+test("confirming renews an owned claim and refuses a lost one", () => {
+  const db = stores.store("sync-outbox-confirm");
+  const repo = new SyncOutboxRepository(db, { claimLeaseMs: 1_000 });
+
+  repo.enqueue(progressA, T0);
+  const [owned] = repo.claimDue(1, T0);
+  if (!owned) throw new Error("expected a claim");
+
+  expect(repo.confirm(owned, at(900))).toBe("applied");
+  expect(repo.claimDue(1, at(1_500))).toHaveLength(0);
+
+  const [reclaimed] = repo.claimDue(1, at(1_900));
+  if (!reclaimed) throw new Error("expected the expired lease to be reclaimed");
+  expect(repo.confirm(owned, at(1_950))).toBe("not-claimed");
+  expect(repo.complete(reclaimed)).toBe("applied");
+  expect(repo.confirm(reclaimed, at(1_960))).toBe("not-claimed");
+});
+
 test("the default claim lease is five minutes", () => {
   const db = stores.store("sync-outbox-default-lease");
   const repo = new SyncOutboxRepository(db);

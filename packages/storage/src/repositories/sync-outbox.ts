@@ -244,6 +244,16 @@ export class SyncOutboxRepository {
     return claim();
   }
 
+  /**
+   * Renew a claim right before its request goes out. A batch is claimed at once
+   * and sent one by one, so a later row can be replaced, delivered or reclaimed
+   * by another process while it waits. Anything but `applied` must not be sent.
+   */
+  confirm(item: SyncOutboxClaimRef, now = new Date()): SyncOutboxMutationResult {
+    const nowIso = now.toISOString();
+    return this.transition(item, "claimed_at = ?, updated_at = ?", [nowIso, nowIso]);
+  }
+
   /** Delivery succeeded: drop the row, unless newer intent replaced it. */
   complete(item: SyncOutboxClaimRef): SyncOutboxMutationResult {
     const changes = this.db

@@ -256,6 +256,15 @@ function clampDrainLimit(value: number | undefined, fallback: number): number {
   return Math.max(1, Math.floor(value));
 }
 
+type DeliveryBucket =
+  | "succeeded"
+  | "skipped"
+  | "retrying"
+  | "needsReauth"
+  | "deadLettered"
+  | "released"
+  | "deferred";
+
 export class SyncService {
   private readonly adaptersById = new Map<TrackerId, SyncAdapter>();
   private readonly outbox: SyncOutboxRepository;
@@ -630,7 +639,8 @@ export class SyncService {
       }
 
       const result = await this.deliver(claim, options);
-      if (result.transition === "superseded") tally.superseded += 1;
+      // Losing the claim is never a success: another process owns the outcome.
+      if (result.transition !== "applied") tally.superseded += 1;
       else tally[result.bucket] += 1;
       if (result.failure) failures.push(result.failure);
       if (result.retryAfterMs !== undefined) {
@@ -656,14 +666,7 @@ export class SyncService {
     options?: SyncMutationOptions,
   ): Promise<{
     transition: string;
-    bucket:
-      | "succeeded"
-      | "skipped"
-      | "retrying"
-      | "needsReauth"
-      | "deadLettered"
-      | "released"
-      | "deferred";
+    bucket: DeliveryBucket;
     failure?: string;
     retryAfterMs?: number;
   }> {
@@ -707,6 +710,10 @@ export class SyncService {
       return { transition: "applied", bucket: "released" };
     }
 
+    // Nothing may await between this check and the request.
+    const claimed = this.outbox.confirm(claim, this.now());
+    if (claimed !== "applied") return { transition: claimed, bucket: "released" };
+
     const outcome = await this.applyWithShutdown(adapter, operation, options);
     return this.recordOutcome(claim, adapter, outcome);
   }
@@ -742,14 +749,7 @@ export class SyncService {
     outcome: SyncOutcome,
   ): {
     transition: string;
-    bucket:
-      | "succeeded"
-      | "skipped"
-      | "retrying"
-      | "needsReauth"
-      | "deadLettered"
-      | "released"
-      | "deferred";
+    bucket: DeliveryBucket;
     failure?: string;
     /** Set only when the tracker named a wait, so the drain can stop asking. */
     retryAfterMs?: number;
