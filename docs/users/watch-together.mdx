@@ -46,6 +46,19 @@ kunai --join "syncplay.pl:8999/movie-night"
 
 When a friend's Syncplay joins, it may pause the room or go back to the start. Jump to where you were, and everyone follows.
 
+## Password-protected servers
+
+If a private server asks for a password, join the same server again in Kunai and enter it
+when prompted. Use a unique password for that server. Keep it out of the room link.
+
+Kunai sends the password digest only after establishing an encrypted TLS connection.
+If the server declines encryption or its certificate fails verification, Kunai stops.
+Ask the operator for the TLS-enabled address and port. Use the hostname on the certificate.
+
+[Syncplay’s server](https://github.com/Syncplay/syncplay/blob/master/syncplay/server.py)
+expects an MD5 digest. Anyone who obtains that digest can use it to sign in. TLS protects
+it in transit, but the server still receives it. Choose a server you trust.
+
 ## What others see
 
 Kunai asks before you join. Then the owner of the server and everyone in the room see:
@@ -58,7 +71,7 @@ The server also sees your internet address. Kunai never sends your source or its
 
 Choose **Title: shown to the room** to send a code instead of the title. People with the same title still match. Someone who guesses the title can check their guess against the code.
 
-A room has no lock. Whoever has its link or name can join, so send it only to your friends.
+A server password controls access to the server. Anyone on that server who knows your room name can join, so share the link only with friends.
 
 ## Settings
 

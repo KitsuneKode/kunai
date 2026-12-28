@@ -86,7 +86,7 @@ export function getRootOverlayTitle(overlay: RootOwnedOverlay, _state: SessionSt
   if (overlay.type === "library") return "Downloads";
   if (overlay.type === "saved") return "Saved";
   if (overlay.type === "history") return "History";
-  if (overlay.type === "queue") return "Up Next";
+  if (overlay.type === "queue") return "Queue";
   if (overlay.type === "notifications") return "Notifications";
   if (overlay.type === "calendar") return "Calendar";
   if (overlay.type === "settings") return "Settings";

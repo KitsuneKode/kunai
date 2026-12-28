@@ -89,6 +89,7 @@ const SAID = {
   asking: "Asking",
   nothing: "No stream",
   unreachable: "Can't reach it",
+  timeout: "Timed out",
   unplayable: "Stream did not open",
   found: "Found it",
 };

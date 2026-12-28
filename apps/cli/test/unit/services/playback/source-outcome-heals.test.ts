@@ -1,12 +1,16 @@
-import { expect, test } from "bun:test";
+import { beforeEach, expect, test } from "bun:test";
 
 import { secondsPlayedFrom, startAtResumePoint } from "@/app/playback/playback-start-intent";
+import { bindNetworkObserver } from "@/services/network/network-observation";
 import { resolveEffectiveProviderHealth } from "@/services/playback/provider-health-policy";
 import {
   recordPlaybackStreamOutcome,
   recordSourceOutcome,
 } from "@/services/playback/record-source-outcome";
 import type { ProviderHealth, ProviderId } from "@kunai/types";
+
+// The serial future-clock suite can inherit an offline observer from an earlier app.
+beforeEach(() => bindNetworkObserver(undefined));
 
 // SAFETY: any string is a provider id at runtime; the brand is compile-time only.
 const SITE = "site-a" as ProviderId;

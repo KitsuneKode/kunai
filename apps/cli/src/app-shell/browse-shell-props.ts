@@ -60,7 +60,8 @@ export type BrowseShellProps<T> = {
   onLoadRecommendations?: (isCurrent: () => boolean) => Promise<BrowseShellSearchResponse<T>>;
   settings?: KitsuneConfig;
   /** May answer with what to say instead of "Added". */
-  onQueueSelected?: (value: T) => Promise<string | void> | string | void;
+  isQueued?: (value: T) => boolean;
+  onQueueSelected?: (value: T, entryId?: string) => Promise<string | void> | string | void;
   /** Saves the title, or takes it off again; resolves to the line to show. */
   onWatchlistSelected?: (value: T) => Promise<string | void> | string | void;
   /** Live lookup, like `isFavorite`. */

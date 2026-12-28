@@ -203,8 +203,17 @@ export async function locateAnimeggShow(
 
   const query = title.title.trim();
   if (!query) return null;
-  const rows = parseAnimeggSearchResults(await fetchText(animeggSearchPath(query), context));
-  const match = matchProviderCatalogTitle(rows, { title: query });
+  const aliases = [...new Set((title.aliases ?? []).map((name) => name.trim()))].filter(
+    (name) => name && name.toLowerCase() !== query.toLowerCase(),
+  );
+  let rows = parseAnimeggSearchResults(await fetchText(animeggSearchPath(query), context));
+  // Retry one alternate spelling only on a genuine catalog miss. An ambiguous
+  // result, explicit refusal or transport failure is not an invitation to guess.
+  if (rows.length === 0 && aliases[0]) {
+    context.signal?.throwIfAborted();
+    rows = parseAnimeggSearchResults(await fetchText(animeggSearchPath(aliases[0]), context));
+  }
+  const match = matchProviderCatalogTitle(rows, { title: query, altNames: aliases });
   if (!match) return null;
 
   if (bridgeKey) context.titleBridge?.set({ ...bridgeKey, nativeId: match.slug });

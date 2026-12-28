@@ -3,6 +3,7 @@ import type { StreamInfo } from "@/domain/types";
 import type { PlaybackResolveOutput } from "@/services/playback/PlaybackResolveService";
 import { resolveEffectiveProviderHealth } from "@/services/playback/provider-health-policy";
 import {
+  independentPlayersFirst,
   orderAfterFailedStart,
   orderProviderCandidates,
 } from "@/services/playback/provider-ordering";
@@ -16,6 +17,7 @@ export function whyNothing(
   attempts: PlaybackResolveOutput["attempts"] | undefined,
 ): PhoneAsked["state"] {
   const codes = (attempts ?? []).flatMap(({ failure }) => (failure ? [failure.code] : []));
+  if (codes.length && codes.every((code) => code === "timeout")) return "timeout";
   return codes.length > 0 && codes.every((code) => NOT_REACHED.has(code))
     ? "unreachable"
     : "nothing";
@@ -39,7 +41,7 @@ export function bestFirst(
       found && !opensAlone.includes(id) ? { ...found, stored: undefined } : found,
     ] as const;
   });
-  return orderProviderCandidates(ids, Object.fromEntries(known));
+  return independentPlayersFirst(orderProviderCandidates(ids, Object.fromEntries(known)));
 }
 
 /**

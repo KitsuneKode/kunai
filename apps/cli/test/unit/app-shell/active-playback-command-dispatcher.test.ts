@@ -19,6 +19,7 @@ type ActivePlaybackState = ReturnType<
 afterEach(clearHomeRequest);
 
 describe("dispatchActivePlaybackCommand", () => {
+  afterEach(clearHomeRequest);
   test("fallback cancels active work before asking player control to fallback", async () => {
     const calls: string[] = [];
     const deps = createDeps(calls, {

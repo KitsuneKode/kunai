@@ -7,6 +7,7 @@
 import { h, message } from "./parts.js";
 import { drawing, settle } from "./places.js";
 import { problem } from "./states.js";
+import { soundtrack } from "./stream.js";
 import { ask, inside } from "./talk.js";
 
 const LANGUAGES = "en es pt fr de it nl pl tr ru ar hi id vi th ja ko zh".split(" ");
@@ -29,7 +30,11 @@ export const languageName = (language) => {
  * @param {(value: string) => unknown} change Answers false when it was not kept.
  */
 export function choice(label, chosen, options, change) {
-  const select = h("select", {}, ...options.map(([value, name]) => h("option", { value }, name)));
+  const select = h(
+    "select",
+    { "aria-label": label },
+    ...options.map(([value, name]) => h("option", { value }, name)),
+  );
   select.value = chosen;
   let kept = chosen;
   select.addEventListener("change", async () => {
@@ -156,10 +161,7 @@ export async function showSettings(view, signal) {
  * @param {() => void} swap
  */
 export function playbackChoices(play, video, played, pick, swap) {
-  const audioTracks =
-    /** @type {{audioTracks?: ArrayLike<{label:string,language:string,enabled:boolean}>}} */ (video)
-      .audioTracks;
-  const embedded = Array.from(audioTracks ?? []);
+  const sound = soundtrack(video);
   const tracks = [...video.textTracks];
   const shown = tracks.findIndex(({ mode }) => mode === "showing");
   const chosen = video.readyState > 0 ? shown : play.showSubtitles ? 0 : -1;
@@ -185,17 +187,28 @@ export function playbackChoices(play, video, played, pick, swap) {
           }
         })
       : null,
-    embedded.length > 1
+    sound.tracks.length > 1
       ? choice(
           "Audio track",
-          String(embedded.findIndex((track) => track.enabled)),
-          embedded.map((track, index) => [
-            String(index),
-            track.label || track.language || "Track " + (index + 1),
-          ]),
-          (value) => embedded.forEach((track, index) => (track.enabled = index === Number(value))),
+          String(Math.max(0, sound.selected)),
+          sound.tracks.map((track, index) => {
+            const language =
+              track.language && track.language !== "und" ? languageName(track.language) : "";
+            const label = track.label && track.label !== language ? track.label : "";
+            return [
+              String(index),
+              [language, label].filter(Boolean).join(" · ") || "Track " + (index + 1),
+            ];
+          }),
+          (value) => sound.choose(Number(value)),
         )
-      : null,
+      : !play.audio
+        ? h(
+            "p",
+            { class: "small dim" },
+            "No alternate audio in this stream. Try another source for a different language.",
+          )
+        : null,
     play.audio
       ? choice(
           "Audio",

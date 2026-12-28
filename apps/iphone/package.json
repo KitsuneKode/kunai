@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "page": "bun run scripts/build.ts",
+    "test:interface": "bun run page && node test/simulator/interface.cjs",
     "simulator": "bun run test/simulator/run.ts",
     "signature": "bun run scripts/signature.ts",
     "test": "bun run ../../scripts/run-package-tests.ts 20000 test",
@@ -27,6 +28,7 @@
     "fflate": "0.8.4",
     "hls.js": "1.7.5",
     "mediabunny": "1.66.8",
+    "playwright-core": "1.66.0",
     "sql.js": "1.17.0",
     "typescript": "catalog:"
   }

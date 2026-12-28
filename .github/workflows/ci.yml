@@ -31,6 +31,7 @@ jobs:
     outputs:
       analytics: ${{ steps.filter.outputs.analytics }}
       cli: ${{ steps.filter.outputs.cli }}
+      phone: ${{ steps.filter.outputs.phone }}
       docs: ${{ steps.filter.outputs.docs }}
       installer: ${{ steps.filter.outputs.installer }}
       installer-matrix: ${{ steps.installer-matrix.outputs.cells }}
@@ -66,6 +67,19 @@ jobs:
               - 'bun.lock'
               - '.github/workflows/ci.yml'
               - '.github/actions/setup-bun-monorepo/**'
+            phone:
+              - 'apps/iphone/**'
+              - 'apps/cli/src/**'
+              - 'apps/cli/package.json'
+              - 'apps/cli/tsconfig.json'
+              - 'packages/**'
+              - 'package.json'
+              - 'bun.lock'
+              - 'bunfig.toml'
+              - 'tsconfig.base.json'
+              - 'patches/**'
+              - '.github/actions/setup-bun-monorepo/**'
+              - '.github/workflows/ci.yml'
             cli:
               # Shared runtime, dependency and test inputs outside the workspaces.
               - 'tsconfig.base.json'
@@ -259,6 +273,22 @@ jobs:
         run: |
           set -o pipefail
           bunx turbo run test --summarize 2>&1 | tee ci-test.log
+
+      # Keep the offline player in the required Test job. The separate iOS
+      # simulator uses live sites whose availability can vary between runs.
+      - name: Play a local clip and exercise the phone interface
+        if: needs.changes.outputs.phone != 'false'
+        timeout-minutes: 6
+        env:
+          TURBO_TOKEN: ""
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          BROWSER="$(command -v google-chrome)"
+          export BROWSER
+          bun run --cwd apps/iphone test:interface
 
       - name: Retain verification evidence
         if: always()

@@ -1,5 +1,17 @@
 # @kitsunekode/kunai
 
+## 0.7.1
+
+### Patch Changes
+
+- [#1004](https://github.com/KitsuneKode/kunai/pull/1004) [`c79af9a`](https://github.com/KitsuneKode/kunai/commit/c79af9ab443c9557855a2bd3b132b74c44e3fb42) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Press Ctrl+N to add or remove the selected title from Queue. On larger terminals Ctrl+E expands a short queue when the search field is empty. Update settings now show their current state.
+
+  The phone player can turn sideways and switch compatible soundtracks. The iPhone app reads saved titles locally, waits for Scriptable to acknowledge library changes and retries pending writes when it reconnects.
+
+  The phone tries independent sources sooner and starts on the first verified fast mirror for the same audio and subtitle version. If the sources time out, Kunai says so. AnimeGG also checks an alternate catalog name when the first name returns no results.
+
+  Downloads share a limited number of parallel requests and fail if a required video fragment is missing. Password-protected Syncplay rooms require an encrypted connection.
+
 ## 0.7.0
 
 ### Minor Changes

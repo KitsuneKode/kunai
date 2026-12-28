@@ -653,15 +653,15 @@ export const COMMANDS: readonly AppCommand[] = [
   },
   {
     id: "up-next",
-    label: "Up Next",
-    aliases: ["up-next", "upnext", "queue", "queue-playlist"],
+    label: "Queue",
+    aliases: ["queue", "up-next", "upnext", "queue-playlist"],
     description: "What plays next",
   },
   {
     id: "playlist-add",
-    label: "Add to Up Next",
+    label: "Toggle Queue",
     aliases: ["add-to-up-next", "playlist-add", "pl-add", "queue-add", "add-to-queue"],
-    description: "Play this title after the ones already there",
+    description: "Add or remove this title",
   },
   {
     id: "queue-season",

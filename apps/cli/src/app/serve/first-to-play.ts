@@ -13,7 +13,7 @@ export type Pace = {
   readonly patienceMs: number;
   /** Asked together. As many again join them when these say nothing. */
   readonly atOnce: number;
-  /** Release stalled slots while there are still sources waiting for a turn. */
+  /** Bound each attempt, including the final batch when every source stalls. */
   readonly attemptMs?: number;
 };
 
@@ -94,7 +94,7 @@ export function firstToPlay<P, T>(
       // of any stream they return later without decrementing running twice.
       const slot = new AbortController();
       const expired = () => {
-        if (over || !left.length) return;
+        if (over) return;
         slot.abort(new DOMException("Source timed out", "TimeoutError"));
         heard(null);
       };
@@ -109,7 +109,7 @@ export function firstToPlay<P, T>(
       };
       const combined = AbortSignal.any([stop.signal, slot.signal]);
       look(place, combined).then(finish, () => finish(null));
-      soon = setTimeout(() => ask(), nextAfterMs);
+      if (left.length) soon = setTimeout(() => ask(true), nextAfterMs);
     };
 
     if (signal.aborted) return leave();

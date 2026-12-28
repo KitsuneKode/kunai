@@ -7,7 +7,7 @@ import { releaseNotesArtifacts } from "../lib/release-notes";
 import { source } from "../lib/source";
 
 describe("the release feed", () => {
-  const [published] = releaseNotesArtifacts.filter(({ status }) => status === "published");
+  const published = releaseNotesArtifacts.find(({ status }) => status === "published");
   if (!published) throw new Error("the site has no published release");
 
   test("lists released versions only", () => {

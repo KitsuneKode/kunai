@@ -102,13 +102,34 @@ export function controls(video, player, screen, options, next) {
     /** @type {HTMLVideoElement & {webkitEnterFullscreen?:()=>void,webkitSetPresentationMode?:(mode:string)=>void,webkitSupportsPresentationMode?:(mode:string)=>boolean}} */ (
       video
     );
+  const portrait = matchMedia("(orientation: portrait)");
+  /** @param {boolean} on */
+  function setSideways(on) {
+    player.classList.toggle("sideways", on);
+    player.scrollTop = 0;
+    rotate.setAttribute("aria-pressed", String(on));
+    rotate.title = on ? "Return to portrait" : "Watch sideways";
+    rotate.setAttribute("aria-label", rotate.title);
+    reveal();
+  }
+  const rotate = button("Watch sideways", "rotate", () =>
+    setSideways(!player.classList.contains("sideways")),
+  );
+  rotate.setAttribute("aria-pressed", "false");
+  const rotated = () => {
+    rotate.hidden = !portrait.matches;
+    if (!portrait.matches && player.classList.contains("sideways")) setSideways(false);
+  };
+  portrait.addEventListener("change", rotated);
+  rotated();
   const full = button("Full screen", "expand", async () => {
     try {
       if (system.webkitEnterFullscreen) system.webkitEnterFullscreen();
       else if (document.fullscreenElement) await document.exitFullscreen();
       else await document.documentElement.requestFullscreen();
     } catch {
-      tell("Turn your phone sideways");
+      if (portrait.matches) setSideways(true);
+      else tell("Full screen unavailable");
     }
   });
   document.addEventListener("fullscreenchange", () => {
@@ -136,6 +157,7 @@ export function controls(video, player, screen, options, next) {
       lock,
       mini,
       more,
+      rotate,
       full,
     ),
     h(
@@ -168,7 +190,9 @@ export function controls(video, player, screen, options, next) {
   screen.addEventListener("click", (e) => {
     if (!(e.target instanceof Element) || e.target.closest("button,input,#cover,#skip")) return;
     const rect = screen.getBoundingClientRect();
-    const at = (e.clientX - rect.left) / rect.width;
+    const at = player.classList.contains("sideways")
+      ? (e.clientY - rect.top) / rect.height
+      : (e.clientX - rect.left) / rect.width;
     const zone = at < 0.4 ? -1 : at > 0.6 ? 1 : 0;
     const time = performance.now();
     if (!locked() && zone && zone === side && time - last < 320) {
@@ -188,6 +212,7 @@ export function controls(video, player, screen, options, next) {
   bar.addEventListener("focusin", reveal);
   bar.addEventListener("click", reveal);
   video.addEventListener("emptied", () => {
+    if (player.classList.contains("sideways")) setSideways(false);
     player.classList.remove("locked");
     lock.title = "Lock controls";
     lock.setAttribute("aria-label", lock.title);

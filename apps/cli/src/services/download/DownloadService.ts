@@ -57,6 +57,7 @@ import { downloadJobShellMode } from "./download-job-mode";
 export { downloadJobExternalIds, downloadTitleAliases } from "./download-identity";
 export { analyzeDownloadFailure } from "./download-failure";
 import { analyzeDownloadFailure, type DownloadFailureAnalysis } from "./download-failure";
+import { downloadFragments, downloadWorkerCount } from "./download-fragments";
 import { persistLanguageHintsFromEnqueueInput } from "./download-language-hints";
 import {
   matchPartial,
@@ -324,6 +325,7 @@ type DownloadQueueWorkerContext = {
 };
 
 type ActiveDownloadProcess = {
+  readonly fragments: number;
   readonly process: ManagedProcess;
   readonly cancel?: (reason?: string) => void;
   readonly releaseIo?: () => void;
@@ -382,7 +384,8 @@ class StaleDownloadClaimError extends Error {
 export class DownloadService {
   private readonly transferControllers = new Map<string, AbortController>();
   private readonly jobClaims = new Map<string, DownloadClaimRef>();
-  private queueWorkerRunning = false;
+  // Zero between passes. A settings change cannot resize a running worker pool.
+  private queueWorkers = 0;
   // A kick that lands while workers are mid-pass must not be dropped: without
   // this, a job enqueued after workers paged past it sat invisible until the
   // next external kick. Coalesced into one follow-up pass in the finally below.
@@ -1102,7 +1105,7 @@ export class DownloadService {
    * re-queued or adopted — on the next kick instead of stranding the job.
    */
   kickQueue(source: DownloadQueueKickSource): void {
-    if (this.queueWorkerRunning) {
+    if (this.queueWorkers) {
       this.pendingKick = true;
       return;
     }
@@ -1112,7 +1115,7 @@ export class DownloadService {
       failureContext = context;
     })
       .then(() => {
-        if (this.shutdownRequested || this.queueWorkerRunning) return;
+        if (this.shutdownRequested || this.queueWorkers) return;
         return this.retryWake.schedule(this.deps.repo.nextRetryDueAt());
       })
       .catch((cause: unknown) => {
@@ -1127,10 +1130,10 @@ export class DownloadService {
   private async processQueuePass(
     onFailure?: (context: DownloadQueueFailureContext) => void,
   ): Promise<void> {
-    if (this.queueWorkerRunning || this.shutdownRequested) {
+    if (this.queueWorkers || this.shutdownRequested) {
       return;
     }
-    this.queueWorkerRunning = true;
+    this.queueWorkers = downloadWorkerCount(this.deps.config.maxConcurrentDownloads);
     let failureContext: DownloadQueueFailureContext | undefined;
     let stage: DownloadQueuePassStage = "resume-paused";
     try {
@@ -1140,16 +1143,10 @@ export class DownloadService {
       }
       stage = "reconcile";
       await this.reconcileInterruptedJobs();
-      // Run up to `maxConcurrentDownloads` workers in parallel; each drains the
-      // queue (claim → download) until no eligible job remains. The atomic claim
-      // in processNextQueued keeps two workers off the same job.
-      const limit = Math.max(
-        1,
-        Math.min(5, Math.trunc(this.deps.config.maxConcurrentDownloads) || 1),
-      );
+      // Each worker drains the queue. Atomic claims keep workers off the same job.
       stage = "worker";
       const workerContexts = Array.from(
-        { length: limit },
+        { length: this.queueWorkers },
         (_, workerIndex): DownloadQueueWorkerContext => ({ workerIndex }),
       );
       const worker = async (context: DownloadQueueWorkerContext): Promise<void> => {
@@ -1194,7 +1191,7 @@ export class DownloadService {
       onFailure?.(failureContext ?? { stage });
       throw error;
     } finally {
-      this.queueWorkerRunning = false;
+      this.queueWorkers = 0;
       if (this.pendingKick && !this.shutdownRequested) {
         this.pendingKick = false;
         this.kickQueue("queue-coalesced");
@@ -1673,19 +1670,8 @@ export class DownloadService {
     // Re-reading durable metadata must not replace this attempt namespace.
     job = { ...job, tempPath: attemptPath };
 
-    // Bound TOTAL in-flight HLS fragments across all parallel downloads. 16/job
-    // buffered ~GBs of fragments in RAM; ×N parallel workers blew memory to
-    // 10s of GB. Keep the aggregate near ~8 fragments by dividing the budget
-    // across the configured parallelism (and ffmpeg buffers add on top, so stay
-    // conservative). Single download → 8; 3 parallel → ~2-3 each.
-    const parallelDownloads = Math.max(
-      1,
-      Math.min(5, Math.trunc(this.deps.config.maxConcurrentDownloads) || 1),
-    );
-    const fragmentConcurrency = Math.max(2, Math.floor(8 / parallelDownloads));
     const args = [
-      "--concurrent-fragments",
-      String(fragmentConcurrency),
+      "--abort-on-unavailable-fragments",
       // Cap HTTP read buffering so a stalled fragment can't balloon memory.
       "--buffer-size",
       "16K",
@@ -1774,6 +1760,12 @@ export class DownloadService {
       lastPersistedPercent = clamped;
     };
 
+    // Allocate after asynchronous preparation so a simultaneous start sees this claim.
+    const fragments = downloadFragments(
+      this.queueWorkers || this.deps.config.maxConcurrentDownloads,
+      this.activeProcesses.values(),
+    );
+    args.unshift("--concurrent-fragments", String(fragments));
     let handle!: ReturnType<typeof runYtDlpProcess>;
     const started = this.deps.repo.withRunningClaim(claim, () => {
       if (this.cancellationRequests.has(job.id)) throw new Error("download aborted");
@@ -1796,6 +1788,7 @@ export class DownloadService {
 
     const cancellation = this.cancellationRequests.get(job.id);
     this.activeProcesses.set(job.id, {
+      fragments,
       process: handle.process,
       cancel: handle.cancel,
       cancelRequested: cancellation !== undefined,
@@ -1981,7 +1974,7 @@ export class DownloadService {
         const active = this.activeProcesses.get(jobId);
         return active ? [[jobId, active] as [string, ActiveDownloadProcess]] : [];
       });
-      if (entries.length > 0 || !this.queueWorkerRunning) {
+      if (entries.length > 0 || !this.queueWorkers) {
         return entries;
       }
       await Bun.sleep(10);
@@ -2041,6 +2034,7 @@ export class DownloadService {
     const trackingKey = ownedJobId ?? `__probe__:${crypto.randomUUID()}`;
     const cancellation = ownedJobId ? this.cancellationRequests.get(ownedJobId) : undefined;
     this.activeProcesses.set(trackingKey, {
+      fragments: 0,
       process: proc,
       releaseIo: () => {
         void stdoutReader.cancel().catch(() => undefined);

@@ -87,8 +87,11 @@ Nothing is sent until you make or join a room, and Kunai asks first. Then the ow
 Syncplay server and everyone in the room see the name you picked (Guest by default), the title
 and episode, its length, where you are in it, and whether you are ready. The server also sees
 your internet address. Turn on **Hide the title** in Settings to send a code instead of the title.
-Kunai never sends the stream address or your source. See
-[Watch together](/docs/users/watch-together).
+Kunai never sends the stream address or your source.
+
+For a [password-protected server](/docs/users/watch-together#password-protected-servers),
+Kunai requires TLS. Syncplay uses a reusable MD5 digest, so use a unique server password.
+Rooms without a password can still connect without encryption if the server lacks TLS.
 
 ## Offline And Downloads
 
