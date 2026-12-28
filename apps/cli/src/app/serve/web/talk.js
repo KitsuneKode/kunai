@@ -100,9 +100,9 @@ export function newHome(showLocal) {
     local = ask("/api/local-home")
       .then((found) => (found?.rows?.length ? found : null))
       .catch(() => null);
-    void local.then((rows) => {
-      if (rows && pending && home.coming === done) showLocal?.(rows);
-    });
+    void local.then((rows) =>
+      rows && pending && home.coming === done ? showLocal?.(rows) : undefined,
+    );
   }
   const coming = ask("/api/home").then((/** @type {PhoneHome} */ found) => {
     // One without its popular titles would hide the good one next time.

@@ -64,7 +64,7 @@ module.exports = async function persistence(browser, html, clip) {
     await page.waitForFunction(() => performance.getEntriesByName("kunai", "mark").length > 0);
     return page;
   }
-  async function ask(page, path, body) {
+  async function ask(page, route, payload) {
     return page.evaluate(
       async ({ path, body }) => {
         const reply = await fetch(
@@ -79,7 +79,7 @@ module.exports = async function persistence(browser, html, clip) {
         );
         return reply.json();
       },
-      { path, body },
+      { path: route, body: payload },
     );
   }
   const page = await open();
