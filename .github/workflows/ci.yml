@@ -67,6 +67,12 @@ jobs:
               - '.github/workflows/ci.yml'
               - '.github/actions/setup-bun-monorepo/**'
             cli:
+              # Shared runtime, dependency and test inputs outside the workspaces.
+              - 'tsconfig.base.json'
+              - 'bunfig.toml'
+              - 'patches/*.patch'
+              - 'test/helpers/**'
+              - '.github/scripts/yt-dlp-ci-stub.sh'
               - '.github/scripts/open-release-metadata-pr.sh'
               - '.github/workflows/ci.yml'
               - '.github/actions/setup-bun-monorepo/**'
@@ -207,6 +213,8 @@ jobs:
 
   test:
     name: Test
+    needs: changes
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -215,8 +223,8 @@ jobs:
       # starvation failures; rerunning without raising the cap just moves which
       # file loses under parallel load.
       KUNAI_TEST_TIMEOUT_MS: "60000"
-      # CLI integration and the dedicated installer jobs run these.
-      KUNAI_INTEGRATION_SKIP: all
+      # Keep Turbo's normal integration coverage if no dedicated jobs run.
+      KUNAI_INTEGRATION_SKIP: ${{ (needs.changes.outputs.cli == 'true' || needs.changes.outputs.installer == 'true') && 'all' || '' }}
 
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # actions/checkout@v5
@@ -567,8 +575,13 @@ jobs:
           HOMEBREW_NO_INSTALL_CLEANUP: "1"
           HOMEBREW_NO_ENV_HINTS: "1"
         run: |
-          nohup bash -c 'brew install mpv; echo $? > "$RUNNER_TEMP/mpv.exit"' \
-            > "$RUNNER_TEMP/mpv.log" 2>&1 &
+          # Publish only a complete status, including a failed brew exit code.
+          nohup bash -c '
+            status=0
+            brew install mpv || status=$?
+            echo "$status" > "$RUNNER_TEMP/mpv.exit.tmp" &&
+              mv "$RUNNER_TEMP/mpv.exit.tmp" "$RUNNER_TEMP/mpv.exit"
+          ' > "$RUNNER_TEMP/mpv.log" 2>&1 &
 
       - uses: ./.github/actions/setup-bun-monorepo
         with:
@@ -699,9 +712,7 @@ jobs:
   installer-lint:
     name: Installer script lint
     needs: changes
-    if: >-
-      needs.changes.outputs.cli == 'true' ||
-      needs.changes.outputs.installer == 'true'
+    if: needs.changes.outputs.installer == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
 

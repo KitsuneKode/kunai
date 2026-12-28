@@ -208,7 +208,8 @@ The installer-lint job registers the default `PSGallery` repository when a
 fresh runner has none, then installs `PSScriptAnalyzer` explicitly from that
 repository. Registration, installation and analyzer invocation errors remain
 fatal. Linux installer tests run in a separate job with a fresh checkout, so
-a gallery failure cannot prevent them from running. CI requires both jobs.
+a gallery failure cannot prevent them from running. Installer changes require
+both jobs. CLI-only changes run the installer tests without contacting the gallery.
 
 A local composite (`uses: ./.github/actions/...`) is loaded from the workspace,
 so GitHub can only resolve it once the repository is already on disk. If the
@@ -236,9 +237,9 @@ The invariant is enforced two ways:
 | Job                 | What it proves                                                       | Runs when        |
 | ------------------- | -------------------------------------------------------------------- | ---------------- |
 | `static`            | formatting, lint, types, feature-map coverage, cited doc paths       | always           |
-| `test`              | unit tests of every package                                          | always           |
+| `test`              | package tests, including CLI integration without dedicated jobs      | always           |
 | `cli-integration`   | CLI integration tests without the installers, then the agent loop    | CLI or installer |
-| `installer-lint`    | shellcheck, shfmt and PSScriptAnalyzer                               | CLI or installer |
+| `installer-lint`    | shellcheck, shfmt and PSScriptAnalyzer                               | installer        |
 | `installer-scripts` | Linux installer, signature and privacy tests                         | CLI or installer |
 | `windows-cli`       | CLI tests in three parts, real mpv, storage suite                    | CLI or installer |
 | `installer-pwsh`    | `install.ps1` tests on Linux and Windows, one file per machine       | CLI or installer |
@@ -251,6 +252,10 @@ The invariant is enforced two ways:
 | `installer-docker`  | every PR scenario, one job each for glibc and musl                   | installer        |
 | `checks-docs`       | docs site build and metadata freshness                               | docs             |
 | `agent-real-mpv`    | the agent loop with a real player                                    | CLI, `main` only |
+
+Shared CLI inputs include the root TypeScript and Bun configuration, dependency
+patches, the test helpers and the yt-dlp stub. When neither the CLI nor installer
+filter matches, the general test job keeps Turbo’s normal integration selection.
 
 Integration tests that need a job of their own are named once, in
 `INTEGRATION_SETS` (`apps/cli/scripts/integration-lanes.ts`). A job leaves a set

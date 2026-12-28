@@ -26,7 +26,7 @@ function main() {
     "macos-cli": cli || installer,
     "macos-mpv": cli || installer,
     "macos-binary": cli || installer,
-    "installer-lint": cli || installer,
+    "installer-lint": installer,
     "installer-scripts": cli || installer,
     "build-cli": cli || installer,
     "checks-docs": outputs.docs === "true",

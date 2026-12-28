@@ -92,7 +92,7 @@ test("rejects an unexpected skip after CLI changes", () => {
   expect(result.stderr.toString()).toContain("windows-cli");
 });
 
-test.each(["installer-pwsh", "installer-scripts", "installer-lint"])(
+test.each(["installer-pwsh", "installer-scripts"])(
   "CLI changes require the dedicated %s job even when the installer filter is false",
   (id) => {
     const needs = fixture();
@@ -104,6 +104,20 @@ test.each(["installer-pwsh", "installer-scripts", "installer-lint"])(
     expect(result.stderr.toString()).toContain(id);
   },
 );
+
+test("installer changes require lint, while CLI-only changes still require both test jobs", () => {
+  const needs = fixture();
+  for (const id of ids) needs[id]!.result = "success";
+  needs.changes!.outputs.cli = "true";
+  needs["installer-lint"]!.result = "skipped";
+  expect(check(needs).exitCode).toBe(0);
+  needs.changes!.outputs.installer = "true";
+  const skipped = check(needs);
+  expect(skipped.exitCode).toBe(1);
+  expect(skipped.stderr.toString()).toContain("installer-lint");
+  needs["installer-lint"]!.result = "failure";
+  expect(check(needs).exitCode).toBe(1);
+});
 
 test("does not forgive failures in an optional job", () => {
   const needs = fixture();
@@ -128,7 +142,6 @@ test("main honors path filters for docs-only pushes and requires agent-real-mpv 
     "cli-integration",
     "agent-real-mpv",
     "installer-pwsh",
-    "installer-lint",
     "installer-scripts",
     "windows-cli",
     "windows-binary",
@@ -166,19 +179,52 @@ test("aggregate waits for every job and evaluates failures without running after
       .filter((id) => id !== "ci-ready")
       .sort(),
   );
-  // The dedicated installer jobs must run alongside CLI integration.
+  // The dedicated test jobs must run alongside CLI integration.
+  expect(workflow.jobs["installer-lint"]?.if).toBe("needs.changes.outputs.installer == 'true'");
   const integration = workflow.jobs["cli-integration"]?.if;
   expect(integration).toBe(
     "needs.changes.outputs.cli == 'true' || needs.changes.outputs.installer == 'true'",
   );
-  for (const id of ["installer-scripts", "installer-pwsh", "installer-lint"])
+  for (const id of ["installer-scripts", "installer-pwsh"])
     expect(workflow.jobs[id]?.if).toBe(integration);
   expect(workflow.jobs["ci-ready"]?.if).toBe("${{ !cancelled() }}");
+});
+
+test("Test only hands off CLI integration when the replacement jobs run", async () => {
+  // SAFETY: inspect the committed workflow's job conditions and environment only.
+  const { jobs } = Bun.YAML.parse(
+    await Bun.file(resolve(root, ".github/workflows/ci.yml")).text(),
+  ) as { jobs: Record<string, { needs?: string; if?: string; env?: Record<string, string> }> };
+  expect(jobs.test?.needs).toBe("changes");
+  expect(jobs.test?.env?.KUNAI_INTEGRATION_SKIP).toBe(
+    "${{ (" + jobs["cli-integration"]?.if + ") && 'all' || '' }}",
+  );
+});
+
+test("macOS publishes Homebrew status only after writing the complete result", async () => {
+  // SAFETY: inspect the committed workflow. Do not execute workflow commands.
+  const { jobs } = Bun.YAML.parse(
+    await Bun.file(resolve(root, ".github/workflows/ci.yml")).text(),
+  ) as { jobs: Record<string, { steps: { name?: string; run?: string }[] }> };
+  const steps = jobs["macos-mpv"]!.steps;
+  const start = steps.find((step) => step.name === "Start installing mpv")!.run;
+  expect(start).toContain('> "$RUNNER_TEMP/mpv.exit.tmp"');
+  expect(start).toContain('mv "$RUNNER_TEMP/mpv.exit.tmp" "$RUNNER_TEMP/mpv.exit"');
+  expect(start).not.toContain('> "$RUNNER_TEMP/mpv.exit"');
+  expect(steps.find((step) => step.name === "Wait for mpv")!.run).toContain(
+    'cat "$RUNNER_TEMP/mpv.exit"',
+  );
 });
 
 for (const [path, expected] of [
   ["apps/cli/src/main.ts", ["cli"]],
   ["bun.lock", ["cli", "docs"]],
+  ["tsconfig.base.json", ["cli"]],
+  ["bunfig.toml", ["cli"]],
+  ["patches/braces@3.0.3.patch", ["cli"]],
+  ["test/helpers/install-test-storage.ts", ["cli"]],
+  ["test/helpers/test-scratch.ts", ["cli"]],
+  [".github/scripts/yt-dlp-ci-stub.sh", ["cli"]],
   ["packages/storage/src/paths.ts", ["cli"]],
   ["docs/users/quickstart.mdx", ["docs"]],
   ["packages/providers/src/roster.ts", ["cli", "docs"]],
