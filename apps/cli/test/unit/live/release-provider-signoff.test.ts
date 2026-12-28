@@ -266,9 +266,9 @@ describe("release provider route derivation", () => {
       PROVIDER_ROSTER.map(({ id }) => id),
     );
     expect(cases.map((route) => [route.lane, route.configuredProvider])).toEqual([
-      ["movie", "vidrock"],
-      ["series", "vidrock"],
-      ["anime", "hianime"],
+      ["movie", "imovies"],
+      ["series", "imovies"],
+      ["anime", "kaizoku"],
     ]);
   });
 
@@ -392,6 +392,30 @@ describe("release provider route derivation", () => {
     );
 
     expect(title.id).toBe("anilist:21828");
+  });
+
+  test("a spinoff alone cannot satisfy the release fixture", async () => {
+    await expect(
+      resolveReleaseAnimeSearchTitle(
+        CATALOG_ONLY_ROUTE,
+        {},
+        { audio: "original", subtitle: "en" },
+        {
+          catalog: {
+            search: async () => [
+              {
+                id: "anilist:1",
+                type: "series",
+                title: "Naruto Spinoff",
+                year: "2012",
+                overview: "",
+                posterPath: null,
+              },
+            ],
+          },
+        },
+      ),
+    ).rejects.toThrow('no exact match for "Naruto"');
   });
 
   test("a catalog route that finds nothing is still provider drift", async () => {

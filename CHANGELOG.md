@@ -2,6 +2,8 @@
 
 ## v0.7.0
 
+Use `kunai update` or `kunai upgrade` to get the latest release. Kunai shows progress while it checks, downloads and installs. Failed automatic checks retry after half an hour while Kunai is open.
+
 iMovies is a new source for films and series, up to 4K when its own server has the title.
 
 KOIanime is a new anime source: 1080p, Japanese and English sound in one stream, and styled subtitles.
@@ -16,13 +18,13 @@ A shared link to an episode plays that episode, instead of asking where to start
 
 Sources find a stream sooner and fail less often. Kunai asks for packed pages, keeps connections open between requests, tries a second connection when the first goes quiet, and no longer waits for a source's slowest server. Video qualities also show up for sources where the list was missing.
 
-Add Cyneva and Vumeto for films and TV, and AnimeLok and Anime Salt for anime. HiAnime leads anime playback. Automatic retries share a startup deadline across providers. Kunai checks video segments before accepting declared HLS streams and moves on sooner when a provider refuses playback. Existing custom orders and disabled sources stay in place.
+Add Cyneva and Vumeto for films and TV, and AnimeLok and Anime Salt for anime. Automatic retries share a startup deadline across providers. Kunai checks video segments before accepting declared HLS streams and moves on sooner when a provider refuses playback. Existing custom orders and disabled sources stay in place.
 
 Episodes start sooner. Resting on an episode, or on a series you are part way through, gets its stream ready, so pressing Enter continues that search instead of starting over.
 
 New sources now arrive on their own, without updating Kunai. They join the list the next time you start it, and `kunai providers rollback` goes back to the sources you had before that update.
 
-Films and series now start with VidRock and anime with HiAnime. Automatic retries favor sources that started more of the titles we tested. If you chose your own source or order, it stays as it is.
+Films and series now start with iMovies and anime with Kaizoku. VidRock and HiAnime are next in line. Automatic retries favor sources that started more of the titles we tested. If you chose your own source or order, it stays as it is.
 
 The phone page and Kunai for iPhone start more titles, and sooner. Kunai asks several sources at once and prefers a stream the phone's own player can open by itself.
 

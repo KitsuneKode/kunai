@@ -149,6 +149,7 @@ PHONE
 MAINTENANCE
   kunai install                Install or reinstall Kunai (binary default)
   kunai upgrade                Update to the latest release
+  kunai update                 Same as upgrade, including --check
   kunai upgrade --check        Report whether an update is available
   kunai rollback               Go back to the previous version
   kunai rollback --list        List the versions you can go back to
@@ -182,16 +183,12 @@ Inside the app, press / for the command palette and ? for keyboard help.
 `;
 }
 
-/**
- * Every `kunai <word>` maintenance subcommand dispatched in `runCli` before the
- * shell boots. Shell completions are generated from this list, so a new
- * subcommand becomes completable by being added here rather than by editing
- * four shell scripts by hand.
- */
+/** Maintenance commands dispatched before shell startup, also used by shell completions. */
 export const CLI_SUBCOMMANDS: readonly string[] = [
   "serve",
   "install",
   "upgrade",
+  "update",
   "rollback",
   "doctor",
   "capabilities",

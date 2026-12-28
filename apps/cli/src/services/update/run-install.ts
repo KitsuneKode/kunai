@@ -10,6 +10,7 @@ import {
 } from "./install-manifest";
 import { checkInstall, getInstallDiagnostics, installLatest } from "./native-installer";
 import { DEFAULT_DL_BASE } from "./native-installer/install-layout";
+import { showInstallProgress } from "./upgrade-line";
 import { normalizeRequestedVersion, type CanonicalVersion } from "./version";
 
 const PKG = "@kitsunekode/kunai";
@@ -185,11 +186,15 @@ export async function runInstall(
   if (method === "binary") {
     const version = positional ?? "latest";
     console.log(`Installing kunai (${version})…`);
+    const hideProgress = showInstallProgress(
+      process.stdout,
+      argv.includes("--plain") ? { ...process.env, KUNAI_PLAIN: "1" } : process.env,
+    );
     const result = await installLatest({
       intent: version === "latest" ? "install-latest" : "explicit",
       version: version === "latest" ? undefined : version,
       force,
-    });
+    }).finally(hideProgress);
     if (result.status === "failed") {
       console.error(result.error);
       return 1;

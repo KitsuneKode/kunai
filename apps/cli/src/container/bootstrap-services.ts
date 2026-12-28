@@ -547,6 +547,7 @@ export function bootstrapServices(input: {
   });
   const binaryAutoUpdater = new BinaryAutoUpdater({
     config,
+    diagnostics: diagnosticsService,
     currentVersion: options?.appVersion ?? "0.0.0",
   });
   const usageAnalytics = new UsageAnalyticsService({

@@ -1,12 +1,8 @@
-import { existsSync } from "node:fs";
-
 import { updateSignalFromCheck } from "@/services/notifications/notification-update-signal";
 import type { NotificationService } from "@/services/notifications/NotificationService";
 import type { ConfigService } from "@/services/persistence/ConfigService";
 
 import type { BinaryAutoUpdater } from "./BinaryAutoUpdater";
-import { readInstallManifest } from "./install-manifest";
-import { detectInstallMethod } from "./install-method";
 import type { UpdateService } from "./UpdateService";
 
 type BackgroundUpdateDeps = {
@@ -21,33 +17,30 @@ export async function startBackgroundUpdate(
   deps: BackgroundUpdateDeps,
   currentVersion: string,
 ): Promise<void> {
-  try {
-    const manifest = await readInstallManifest();
-    const channel = manifest?.method ?? detectInstallMethod({ fileExists: existsSync }).kind;
-
-    if (channel === "binary" && deps.config.getRaw().autoApplyBinaryUpdates) {
-      const result = await deps.binaryAutoUpdater.runOnce();
-      if (
-        (result.status === "installed" || result.status === "pending-restart") &&
-        "version" in result
-      ) {
-        deps.notificationService.recordSignals([
-          {
-            type: "app-update",
-            currentVersion,
-            latestVersion: result.version,
-            pendingRestart: true,
-          },
-        ]);
+  const check = async () => {
+    if (deps.config.getRaw().offlineMode) return;
+    try {
+      if (deps.config.getRaw().autoApplyBinaryUpdates) {
+        const result = await deps.binaryAutoUpdater.runOnce();
+        if (result.status === "installed" || result.status === "pending-restart") {
+          deps.notificationService.recordSignals([
+            {
+              type: "app-update",
+              currentVersion,
+              latestVersion: result.version,
+              pendingRestart: true,
+            },
+          ]);
+        }
+        // Flat binaries and package-managed installs still need version notifications.
+        if (result.status !== "not-applicable") return;
       }
-      // `runOnce` just checked, so only the interval is started.
-      deps.binaryAutoUpdater.startBackground({ runImmediately: false });
-      return;
+      const signal = updateSignalFromCheck(await deps.updateService.checkForUpdate());
+      if (signal) deps.notificationService.recordSignals([signal]);
+    } catch {
+      // checkForUpdate records its own failures, and startup never waits for this.
     }
-
-    const signal = updateSignalFromCheck(await deps.updateService.checkForUpdate());
-    if (signal) deps.notificationService.recordSignals([signal]);
-  } catch {
-    // checkForUpdate records its own failures, and startup never waits for this.
-  }
+  };
+  deps.binaryAutoUpdater.startBackground({ runImmediately: false, check });
+  await check();
 }

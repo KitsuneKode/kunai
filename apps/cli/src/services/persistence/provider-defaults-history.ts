@@ -305,6 +305,26 @@ const INHERITED_ANIME_DEFAULTS: readonly {
     ],
   },
   {
+    revision: 26,
+    animeProvider: "hianime",
+    priorities: [
+      [
+        "kaizoku",
+        "koianime",
+        "anizone",
+        "anilight",
+        "kickassanime",
+        "animegg",
+        "piratexplay",
+        "animesalt",
+        "animelok",
+        "anidap",
+        "allanime",
+        "miruro",
+      ],
+    ],
+  },
+  {
     revision: 25,
     animeProvider: "hianime",
     priorities: [
@@ -502,6 +522,24 @@ const INHERITED_SERIES_DEFAULTS: readonly {
         "vidlink",
         "cyneva",
         "modiplay",
+      ],
+    ],
+  },
+  {
+    revision: 26,
+    provider: "vidrock",
+    priorities: [
+      [
+        "imovies",
+        "kaizoku-films",
+        "punkflix",
+        "movy",
+        "cyneva",
+        "rivestream",
+        "cineruv",
+        "vumeto",
+        "modiplay",
+        "vidlink",
       ],
     ],
   },

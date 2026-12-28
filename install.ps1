@@ -623,7 +623,9 @@ function Write-DownloadProgress {
   $mins = [int][Math]::Floor($Seconds / 60)
   $secs = [int]($Seconds % 60)
   $name = if ($Label.Length -gt 22) { $Label.Substring(0, 22) } else { $Label.PadRight(22) }
-  $line = ' {0} {1,9} {2,9}/s {3:00}:{4:00}' -f $name, (Format-ByteSize $Received), (Format-ByteSize $rate), $mins, $secs
+  $mark = if ($env:NO_MOTION -or $env:KUNAI_REDUCED_MOTION -or ($Total -gt 0 -and $Received -ge $Total)) { ' ' } else { '|/-\'[[int][Math]::Floor($Seconds * 5) % 4] }
+  $size = Format-ByteSize $Received
+  $line = '{5} {0} {1,9} {2,9}/s {3:00}:{4:00}' -f $name, $size, (Format-ByteSize $rate), $mins, $secs, $mark
 
   if ($Total -gt 0) {
     $percent = [Math]::Min(100, [int](($Received * 100) / $Total))
@@ -634,6 +636,9 @@ function Write-DownloadProgress {
 
   $width = 80
   try { if ($Host.UI.RawUI.WindowSize.Width -gt 40) { $width = [Math]::Min(100, $Host.UI.RawUI.WindowSize.Width) } } catch { $width = 80 }
+  if ($line.Length -gt $width -and $Total -gt 0) {
+    $line = '{0} {1} [{2}] {3,3}%' -f $mark, $size, $bar, $percent
+  }
   if ($line.Length -gt $width) { $line = $line.Substring(0, $width) }
   [Console]::Write("`r" + $line.PadRight($width))
 }
@@ -716,13 +721,23 @@ function Invoke-BoundedDownload {
         # A progress line is for a payload on a console. The two checksum
         # manifests are a few hundred bytes and finish before a bar could
         # render, and their cap is the natural boundary.
-        $showProgress = (-not [Console]::IsOutputRedirected) -and ($MaxBytes -gt $DownloadProgressMinBytes)
+        $showProgress = (-not [Console]::IsOutputRedirected) -and ($MaxBytes -gt $DownloadProgressMinBytes) -and ($env:TERM -ne "dumb") -and ($env:INK_SCREEN_READER -ne "true") -and ($env:KUNAI_PLAIN -notmatch "^(1|true|yes|on)$")
         $progressStarted = [DateTime]::UtcNow
         $lastDraw = [DateTime]::MinValue
+        $wait = [System.Diagnostics.Stopwatch]::new()
         while ($true) {
           $readTask = $stream.ReadAsync($buffer, 0, $buffer.Length, $cts.Token)
-          if (-not $readTask.Wait($DownloadStallMs, $cts.Token)) {
-            throw "Download stalled for $Label (no progress within ${DownloadStallMs}ms)."
+          $wait.Restart()
+          $left = $DownloadStallMs
+          while (-not $readTask.Wait([int][Math]::Min([long]200, [long]$left), $cts.Token)) {
+            $left = $DownloadStallMs - $wait.ElapsedMilliseconds
+            if ($left -le 0) {
+              throw "Download stalled for $Label (no progress within ${DownloadStallMs}ms)."
+            }
+            if ($showProgress) {
+              Write-DownloadProgress -Label $Label -Received $total -Total $expected -Seconds ([DateTime]::UtcNow - $progressStarted).TotalSeconds
+              $lastDraw = [DateTime]::UtcNow
+            }
           }
           $read = $readTask.Result
           if ($read -le 0) { break }

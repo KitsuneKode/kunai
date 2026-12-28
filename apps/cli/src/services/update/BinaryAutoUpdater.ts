@@ -1,3 +1,4 @@
+import type { DiagnosticsService } from "@/services/diagnostics/DiagnosticsService";
 import { persistedAnalyticsConsent } from "@/services/persistence/analytics-consent";
 import type { ConfigService, KitsuneConfig } from "@/services/persistence/ConfigService";
 
@@ -57,6 +58,7 @@ export function resolveAutoUpdateGate(input: {
 }
 
 type BinaryAutoUpdateDeps = {
+  readonly diagnostics?: Pick<DiagnosticsService, "record">;
   readonly config: Pick<ConfigService, "getRaw" | "update" | "save">;
   readonly currentVersion: string;
   readonly now?: () => number;
@@ -104,12 +106,8 @@ export class BinaryAutoUpdater {
         throw new Error("Could not resolve latest version");
       }
 
-      await this.deps.config.update(
-        updateCheckCachePatch({ now: this.now(), latestVersion: latest, failed: false }),
-      );
-      await this.deps.config.save();
-
       if (compareVersions(latest, normalizeVersion(this.deps.currentVersion)) <= 0) {
+        await this.recordCheck(latest, false);
         return { status: "up-to-date" };
       }
 
@@ -123,6 +121,7 @@ export class BinaryAutoUpdater {
             ? "update.marker"
             : undefined,
       });
+      await this.recordCheck(latest, result.status === "failed" || result.status === "skipped");
       if (result.status === "installed") {
         return { status: "installed", version: result.version };
       }
@@ -138,22 +137,44 @@ export class BinaryAutoUpdater {
       return { status: "error", error: result.error };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      await this.deps.config.update(
-        updateCheckCachePatch({ now: this.now(), latestVersion: null, failed: true }),
-      );
-      await this.deps.config.save();
+      await this.recordCheck(null, true);
       return { status: "error", error: message };
     }
   }
 
-  startBackground(options: { readonly runImmediately?: boolean } = {}): void {
-    if (options.runImmediately !== false) void this.runOnce().catch(() => {});
+  // Scheduling metadata is best effort. Once the installer commits a version,
+  // even a full disk must not turn its restart notice into a failed update.
+  private async recordCheck(latestVersion: string | null, failed: boolean): Promise<void> {
+    try {
+      await this.deps.config.update(
+        updateCheckCachePatch({ now: this.now(), latestVersion, failed }),
+      );
+      await this.deps.config.save();
+    } catch {
+      try {
+        this.deps.diagnostics?.record({
+          category: "update",
+          level: "warn",
+          operation: "update.schedule",
+          message: "Could not save the update check schedule",
+        });
+      } catch {
+        // The diagnostics trace can be on the same unwritable disk.
+      }
+    }
+  }
+
+  startBackground(
+    options: { readonly runImmediately?: boolean; readonly check?: () => Promise<void> } = {},
+  ): void {
+    const check = options.check ?? (() => this.runOnce());
+    if (options.runImmediately !== false) void check().catch(() => {});
     if (this.intervalHandle) return;
     this.intervalHandle = setInterval(() => {
       const now = Date.now();
       if (now - this.lastBackgroundRun < BACKGROUND_INTERVAL_MS) return;
       this.lastBackgroundRun = now;
-      void this.runOnce().catch(() => {});
+      void check().catch(() => {});
     }, BACKGROUND_INTERVAL_MS);
     this.intervalHandle.unref?.();
   }

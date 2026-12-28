@@ -80,7 +80,7 @@ export async function prepareCliProfile(
         !writesDiagnostics &&
         (["doctor", "capabilities", "completion", "diagnostics"].includes(command) ||
           (command === "rollback" && (argv.includes("--list") || argv.includes("--dry-run"))) ||
-          (command === "upgrade" && argv.includes("--check")) ||
+          ((command === "upgrade" || command === "update") && argv.includes("--check")) ||
           (!maintenance && (fastPath || argv.includes("--dry-run"))));
       checkDesktopProfile(readOnly ? "inspect" : "prepare");
     }

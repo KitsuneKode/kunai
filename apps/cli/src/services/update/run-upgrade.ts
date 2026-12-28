@@ -26,6 +26,7 @@ const DEFAULT_DL_BASE = "https://github.com/KitsuneKode/kunai/releases";
 
 export type RunUpgradeOptions = {
   readonly checkOnly?: boolean;
+  readonly plain?: boolean;
   readonly currentVersion: string;
   /** Test seam. Mirrors `RunInstallPorts` so both commands share one shape. */
   readonly ports?: Partial<RunUpgradePorts>;
@@ -44,6 +45,18 @@ export interface RunUpgradePorts {
   readonly withManifestPublication: <T>(version: string, fn: () => Promise<T>) => Promise<T | null>;
   /** Usage analytics is on; only then is `update.marker` fetched. */
   readonly readAnalyticsConsented: () => Promise<boolean>;
+}
+
+export async function runUpgradeCommand(argv: readonly string[], currentVersion: string) {
+  if (argv.some((arg) => !["--check", "--plain"].includes(arg))) {
+    console.log("Usage: kunai update [--check] [--plain]  (alias: kunai upgrade)");
+    return argv.includes("--help") || argv.includes("-h") ? 0 : 1;
+  }
+  return runUpgrade({
+    currentVersion,
+    checkOnly: argv.includes("--check"),
+    plain: argv.includes("--plain"),
+  });
 }
 
 const defaultPorts: RunUpgradePorts = {
@@ -70,6 +83,7 @@ export async function runUpgrade(opts: RunUpgradeOptions): Promise<number> {
   // With no manifest, a different method, or a flat layout, upgrading would
   // reach past the profile into an account-wide installation.
   if (
+    !opts.checkOnly &&
     opts.ports === undefined &&
     getKunaiPaths().profileDir !== undefined &&
     (!manifest || manifest.method !== "binary" || !manifest.versionedPath)
@@ -92,7 +106,9 @@ export async function runUpgrade(opts: RunUpgradeOptions): Promise<number> {
     }
   }
 
-  const latest = await ports.resolveLatestVersion(channel);
+  const env = opts.plain ? { ...process.env, KUNAI_PLAIN: "1" } : process.env;
+  const hideCheck = showInstallProgress(process.stdout, env, Date.now, "Checking for updates");
+  const latest = await ports.resolveLatestVersion(channel).finally(hideCheck);
   if (!latest) {
     console.error("Could not resolve the latest version (network/API). Try again later.");
     return 1;
@@ -168,7 +184,7 @@ export async function runUpgrade(opts: RunUpgradeOptions): Promise<number> {
   if (channel === "binary" || plan.kind === "self-replace") {
     await migrateFlatInstall({ manifest, currentVersion: opts.currentVersion });
     const releaseMarker = (await ports.readAnalyticsConsented()) ? "update.marker" : undefined;
-    const hideProgress = showInstallProgress();
+    const hideProgress = showInstallProgress(process.stdout, env);
     const result = await installLatest({
       intent: "upgrade",
       version: latest,

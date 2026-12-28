@@ -45,10 +45,15 @@ export type InstallStepView = {
 export function describeInstallStep(step: InstallStep): InstallStepView {
   switch (step.kind) {
     case "downloading": {
-      const got = Math.floor(step.receivedBytes / MEGABYTE);
-      if (step.totalBytes === null) return { share: null, words: `Downloading, ${got} MB so far` };
+      const size = step.receivedBytes < MEGABYTE ? 1000 : MEGABYTE;
+      const unit = size === MEGABYTE ? "MB" : "kB";
+      const got = Math.floor(step.receivedBytes / size);
+      if (!step.totalBytes || step.totalBytes < 0) {
+        return { share: null, words: "Downloading, " + got + " " + unit + " so far" };
+      }
       const share = Math.min(1, step.receivedBytes / step.totalBytes) * DOWNLOAD_SHARE;
-      return { share, words: `Downloading, ${got} of ${Math.ceil(step.totalBytes / MEGABYTE)} MB` };
+      const total = Math.ceil(step.totalBytes / size);
+      return { share, words: "Downloading, " + got + " of " + total + " " + unit };
     }
     case "checking":
       return { share: DOWNLOAD_SHARE, words: "Checking the download" };

@@ -100,3 +100,12 @@ test("a check that breaks is thrown to whoever opened the page", async () => {
   await expect(watching).rejects.toThrow("no disk");
   page.unmount();
 });
+
+test("an unknown size still shows bytes and explains what Escape does", async () => {
+  using page = open();
+  act(() => reportInstallStep({ kind: "downloading", receivedBytes: 3500000, totalBytes: null }));
+  await settle();
+  expect(page.frame()).toContain("3 MB so far");
+  expect(page.frame()).toContain("leave it running");
+  expect(page.frame()).not.toContain("%");
+});

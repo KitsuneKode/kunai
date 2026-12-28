@@ -34,6 +34,7 @@ test("buildCliHelpText describes canonical launch flags", () => {
   expect(help).toContain("kunai rollback --to <ver>");
   expect(help).toContain("kunai rollback --dry-run");
   expect(help).toContain("kunai install");
+  expect(help).toContain("kunai update ");
   expect(help).toContain("kunai upgrade");
   expect(help).toContain("kunai upgrade --check");
   expect(help).toContain("kunai uninstall");

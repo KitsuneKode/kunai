@@ -14,6 +14,7 @@ import React, { useEffect, useRef, useState } from "react";
 
 import { CompanionHost } from "../CompanionHost";
 import { plainModeEnabled } from "../plain-mode";
+import { SakuraPetal } from "../primitives/SakuraPetal";
 import { PRESS, StageBar } from "./stage-parts";
 import { noteLines, StageNote, StageScreen } from "./stage-screen";
 
@@ -38,8 +39,16 @@ export function UpdateProgress({
     let waiting: ReturnType<typeof setTimeout> | null = null;
     let next = LOOKING;
     const redrawMs = plainModeEnabled() ? PLAIN_REDRAW_MS : REDRAW_MS;
+    let phase = "";
     const stopWatching = watchInstall((step) => {
       next = describeInstallStep(step);
+      if (phase !== step.kind) {
+        phase = step.kind;
+        if (waiting) clearTimeout(waiting);
+        waiting = null;
+        setView(next);
+        return;
+      }
       waiting ??= setTimeout(() => {
         waiting = null;
         setView(next);
@@ -61,22 +70,29 @@ export function UpdateProgress({
     if (key.escape) onDone("left");
   });
   const { share, words } = view;
-  const moving = share !== null;
+  const moving = view !== LOOKING;
 
   return (
     <StageScreen
       title="Update"
-      lines={(width) => 1 + (moving ? 2 + noteLines(LEAVE, width).length : 0)}
+      lines={(width) =>
+        noteLines(words, Math.max(1, width - 2)).length +
+        (share === null ? 0 : 2) +
+        (moving ? noteLines(LEAVE, width).length : 0)
+      }
       keys={[{ key: "Esc", label: moving ? "leave it running" : "back", press: PRESS.escape }]}
     >
       {({ width, roomy }) => (
         <>
-          {moving ? (
+          {share !== null ? (
             <Box marginBottom={1} flexShrink={0}>
               <StageBar share={share} width={Math.min(BAR_MAX, width)} />
             </Box>
           ) : null}
-          <StageNote text={words} width={width} />
+          <Box flexShrink={0} gap={1}>
+            <SakuraPetal />
+            <StageNote text={words} width={Math.max(1, width - 2)} />
+          </Box>
           {moving ? <StageNote text={LEAVE} width={width} /> : null}
           {roomy ? <CompanionHost moment="setup" rows={5} marginTop={2} /> : null}
         </>

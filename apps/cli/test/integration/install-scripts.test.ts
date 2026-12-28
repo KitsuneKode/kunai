@@ -283,6 +283,27 @@ function runInstallShForAndroid(machine: "aarch64" | "x86_64"): {
   }
 }
 
+test.skipIf(process.platform === "win32")(
+  "install.sh keeps the percentage visible when byte counts grow",
+  () => {
+    const source = readFileSync(INSTALL_SH, "utf8");
+    const script = [
+      "set -eu",
+      source.match(/^human_bytes\(\) \{[\s\S]*?^\}/m)?.[0],
+      source.match(/^render_download_progress\(\) \{[\s\S]*?^\}/m)?.[0],
+      "COLUMNS=80",
+      "render_download_progress kunai-linux-x64.tar.gz 1024000 1024000 1",
+      "COLUMNS=48",
+      "render_download_progress kunai-linux-x64.tar.gz 512000 1024000 1 0",
+    ].join("\n");
+    const result = spawnSync("bash", ["-c", script], { encoding: "utf8" });
+    expect(result.status, result.stderr).toBe(0);
+    const [, full, compact] = result.stdout.split("\r");
+    expect(full?.trimEnd()).toEndWith("100%");
+    expect(compact?.trimEnd()).toEndWith("50%");
+  },
+);
+
 describe("install.sh dry-run", () => {
   test.each([
     ["aarch64", "android-arm64-bionic", "kunai-android-arm64.tar.gz"],

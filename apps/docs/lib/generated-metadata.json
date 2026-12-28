@@ -1788,11 +1788,11 @@
     }
   ],
   "providerDefaults": {
-    "revision": 26,
+    "revision": 27,
     "series": {
-      "defaultProvider": "vidrock",
+      "defaultProvider": "imovies",
       "fallbackPriority": [
-        "imovies",
+        "vidrock",
         "kaizoku-films",
         "punkflix",
         "movy",
@@ -1804,8 +1804,8 @@
         "vidlink"
       ],
       "order": [
-        "vidrock",
         "imovies",
+        "vidrock",
         "kaizoku-films",
         "punkflix",
         "movy",
@@ -1818,9 +1818,9 @@
       ]
     },
     "anime": {
-      "defaultProvider": "hianime",
+      "defaultProvider": "kaizoku",
       "fallbackPriority": [
-        "kaizoku",
+        "hianime",
         "koianime",
         "anizone",
         "anilight",
@@ -1834,8 +1834,8 @@
         "miruro"
       ],
       "order": [
-        "hianime",
         "kaizoku",
+        "hianime",
         "koianime",
         "anizone",
         "anilight",
